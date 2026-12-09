@@ -22,6 +22,7 @@
 #include "formats/ne.h"
 #include "formats/records.h"
 #include "formats/res16.h"
+#include "formats/zip.h"
 
 using namespace is;
 using namespace is::desk;
@@ -403,4 +404,50 @@ TEST_CASE("scene: IGRAPHIC.DLL #6600 100 and 105 at 1024x768 (golden)") {
         write_mask(fs::path(out) / "host-105-unsure.pgm", i105);
         MESSAGE("wrote the host rasterisations to ", std::string(out));
     }
+}
+
+// Scenes 110 and 115, the Hall of Justice: record types 4 (the flat triangle, ISPACE.DLL
+// seg8:0x50ec) and 5 (the disc, ISPACE.DLL seg8:0x4206) draw the star and its ring. The CRC-32 are
+// those of the original's own frames, ships-0003 k1/f6-47 rows 380 ... 767 and k1/f6-50 rows
+// 570 ... 767 at depth 24 (work/analysis/m5/s5-hall.md, facts T1 and T2) [ORACLE ships-0003].
+TEST_CASE("scene: IGRAPHIC.DLL #6600 110 and 115, the star discs of the Hall (golden)") {
+    const fs::path dir = original_dir();
+    const fs::path gf = find_ci(dir, "IGRAPHIC.DLL");
+    if (gf.empty()) {
+        MESSAGE("skipped: IS_ORIGINAL_DIR not available");
+        return;
+    }
+    const fmt::NeModule graphics = fmt::NeModule::load(gf);
+    Inputs in;
+    in.W = 1024;
+    in.H = 768;
+    in.cx = 1024;
+    in.cy = 768;
+    in.depth = 24;
+    const auto none = [](Pattern) { return scene_raster::PatternBits{}; };
+    const auto rows_crc = [&](int id, int y0, int& blts) {
+        const fmt::Scene6600 raw = fmt::load_scene6600(graphics, id);
+        const Scene sc = decode(raw);
+        const Render r = render(raw, in);
+        blts = 0;
+        for (const Op& o : r.ops)
+            if (o.kind == Op::kPatBlt && o.record > 0 &&
+                (sc.records[static_cast<std::size_t>(o.record)].type == 4 || sc.records[static_cast<std::size_t>(o.record)].type == 5))
+                ++blts;
+        const scene_raster::Image im = scene_raster::rasterise(r, 1024, 768, none);
+        std::vector<std::uint8_t> rgb;
+        for (int y = y0; y < 768; ++y)
+            for (int x = 0; x < 1024; ++x) {
+                const std::uint32_t c = im.at(x, y);
+                rgb.push_back(static_cast<std::uint8_t>(c >> 16));
+                rgb.push_back(static_cast<std::uint8_t>(c >> 8));
+                rgb.push_back(static_cast<std::uint8_t>(c));
+            }
+        return fmt::crc32(rgb.data(), rgb.size());
+    };
+    int blts = 0;
+    CHECK(rows_crc(110, 380, blts) == 0xd0d19698u);
+    CHECK(blts == 1808);  // the PatBlts of scene 110's ten records of types 4 and 5
+    CHECK(rows_crc(115, 570, blts) == 0x891699e1u);
+    CHECK(blts == 782);
 }

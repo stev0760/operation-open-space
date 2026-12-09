@@ -7,6 +7,7 @@
 #include "hud/target.h"
 #include "world/pilot.h"
 #include "world/relations.h"
+#include "world/roster.h"
 #include "world/world.h"
 
 namespace is::hud {
@@ -102,37 +103,13 @@ int name_gender(std::string& buf) {
 
 std::string pilot_name_8e60(const world::World& w, ActivityHost& h, int i) {
     if (i < 0 || i >= world::kShipCount) return {};
-    const world::ShipRecord& S = w.ships[static_cast<std::size_t>(i)];
-    if (S.roster_index >= 0) {  // [BYTES seg17:0x8e7c-0x8eb3]
-        if (static_cast<std::size_t>(S.roster_index) >= w.roster.size()) {  // [DESIGN ADR 0016 decision 2]
-            log_site("seg17:0x8e60 for a roster record the port does not hold: no name", "seg17:0x8e7c");
-            return {};
-        }
-        std::string s;
-        for (char c : w.roster[static_cast<std::size_t>(S.roster_index)].name) {
-            if (c == 0) break;
-            s += c;
-        }
-        return s;
-    }
-    using world::add16;
-    using world::mul16;
-    const std::int16_t c = ship_sb(S, world::pw::kClass);
-    const std::int16_t ii = static_cast<std::int16_t>(i);
-    std::int16_t ax = add16(add16(ii, ii), 3);
-    ax = mul16(ax, add16(c, 2));
-    ax = mul16(ax, add16(ii, 6));
-    ax = mul16(ax, add16(ii, 7));
-    ax = add16(ax, ax);
-    const std::int16_t d = add16(c, 3);
-    std::int16_t q = 0;
-    if (d != 0)
-        q = world::idiv16(ax, d);
-    else
-        h.todo("seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
     std::string officer;
-    h.load(788, officer, 0x28);
-    return officer + " " + std::to_string(add16(q, 0x3bc));
+    if (w.ships[static_cast<std::size_t>(i)].roster_index < 0) h.load(788, officer, 0x28);
+    const world::ShipName8e60 n = world::name_8e60(w, w.ships[static_cast<std::size_t>(i)], i, officer);
+    if (n.missing_record)  // [DESIGN ADR 0016 decision 2]
+        log_site("seg17:0x8e60 for a roster record the port does not hold: no name", "seg17:0x8e7c");
+    if (n.zero_divisor) h.todo("seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
+    return n.text;
 }
 
 std::string object_name(const world::World& w, ActivityHost& h, int caps, int pool, int rec, int mode,

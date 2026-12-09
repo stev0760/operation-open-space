@@ -240,7 +240,7 @@ One row per binding. MAINACCEL and FACTACCEL are the accelerator tables in ENG_L
 | FLT-11 | Body-thrusting ships: frames animate instead of a thruster flame | [MANUAL Editing Ship Bitmaps] [BYTES seg13:0x341 seg13:0x378] [BYTES seg14:0x1f41 seg14:0x1f5a seg14:0x21da seg11:0xb122] | manual | verified | wip | unknown |
 | FLT-12 | Wings modelled as thin planes and the fuselage as a cone; wings shield the fuselage | [MANUAL Editing Ship Bitmaps] | manual | none | todo | unknown |
 | FLT-13 | Game time scales with the frame rate; calibrated for 36 frames/s | [MANUAL Game Settings] [BYTES seg7:0xb32] [BYTES seg7:0xcd3 seg13:0x255 seg13:0x224 seg13:0x233] | manual | verified | done | unknown |
-| FLT-14 | Being pulled by a fan | [BYTES ENG_LANG.DLL STRING 33] id 515 [BYTES ENG_LANG.DLL STRING 137] id 2179 | strings | none | todo | unknown |
+| FLT-14 | Being pulled by a fan | [BYTES ENG_LANG.DLL STRING 33] id 515 [BYTES ENG_LANG.DLL STRING 137] id 2179 [BYTES seg12:0x58fb] | code | verified | todo | unknown |
 | FLT-15 | The wave world wraps: x past DGROUP:0x5a0 × 8 and y past DGROUP:0x5a2 × 8 return to 0, negative values to the far edge | [BYTES seg8:0x1b54] [BYTES DGROUP:0x5a0] [BYTES seg8:0x1bdc seg8:0x1be0] | code | verified | done | unknown |
 | FLT-16 | Knock-back tumble: a gun-shot hit on a live ship sets the tumble flag and locks out control until now + 12 × damage (120 × for a pool-8 target); a fuel-weapon pickup tumbles for 1200 ms; UNCERTAINTY tumbles every other ship for 3500 ms; the per-frame heading step of seg13:0xd7–0x13b [OPEN] | [BYTES seg8:0x7a95 seg8:0x7ad6 seg8:0x7b00 seg13:0x1edb seg11:0x9e05] [BYTES seg8:0x68a5] | code | verified | done | unknown |
 | FLT-17 | Tail smoke: a ship on screen with Engine below 50 starts a grey puff behind it (seg7:0x5b68, one of 20 shared records), which the smoke mover seg7:0x5e04 grows through the five strip cells and ends at counter 54; the puff's birth point against core-0005 is [OPEN] | [BYTES seg13:0x6dd seg7:0x5b68 seg7:0x5e04 DGROUP:0x58bc] [ORACLE core-0005] [ORACLE core-0006] | oracle | verified | done | demo |
@@ -288,25 +288,25 @@ Every hazard ENG_LANG names: strings 2170–2181 (plurals 12170–12181), plus r
 
 | ID | Feature | Evidence | Spec | RE | Port | Edition |
 |---|---|---|---|---|---|---|
-| HAZ-01 | Viruses: plasma balls that infect icons with lightning, strike nearby objects, then recharge | [MANUAL Hazards] [BYTES ENG_LANG.DLL 5000 304] [BYTES ENG_LANG.DLL STRING 11] id 170 | manual | none | todo | unknown |
+| HAZ-01 | Viruses: plasma balls that infect icons with lightning, strike nearby objects, then recharge | [MANUAL Hazards] [BYTES ENG_LANG.DLL 5000 304] [BYTES ENG_LANG.DLL STRING 11] id 170 [BYTES seg12:0x532c seg10:0xa26] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
 | HAZ-02 | Virused icons: a virused capture costs 1.00 icon of resources, scores nothing and hands the ship to the computer pilot (FLT-09) | [MANUAL Icons] [BYTES ENG_LANG.DLL 5000 321] [BYTES seg13:0x18d7 seg13:0x18e5 seg3:0xfdd] [BYTES ENG_LANG.DLL STRING 41] id 652 | manual | verified | wip | unknown |
 | HAZ-03 | Rocks: various sizes, massive and hard; hot rocks melt icons (seg7:0x4d86); a live melt against the oracle is [OPEN] | [MANUAL QuickStart] [MANUAL Dealing With Other Ships] [BYTES ENG_LANG.DLL 5000 302] [BYTES ENG_LANG.DLL STRING 10] id 153 [ORACLE runtime-0001] [BYTES seg7:0x5090 seg7:0x5163 seg7:0x5171 seg7:0x521b seg7:0x5196 seg7:0x400c seg7:0x3f65] [BYTES seg7:0x4d86] [ORACLE core-0005] | oracle | verified | done | demo |
-| HAZ-04 | FIRE BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2170 | strings | none | todo | unknown |
-| HAZ-05 | SNOW BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2171 | strings | none | todo | unknown |
-| HAZ-06 | COURSE FLAG | [BYTES ENG_LANG.DLL STRING 136] id 2172 [MANUAL Race Courses] [BYTES seg4:0x215c] | strings | located | todo | unknown |
-| HAZ-07 | WALL | [BYTES ENG_LANG.DLL STRING 136] id 2173 [MANUAL Race Courses] | strings | none | todo | unknown |
-| HAZ-08 | GUN TURRET (help keyword Turrets) | [BYTES ENG_LANG.DLL STRING 136] id 2174 | strings | none | todo | unknown |
-| HAZ-09 | MINE LAYER | [BYTES ENG_LANG.DLL STRING 136] id 2175 | strings | none | todo | unknown |
-| HAZ-10 | MISSILE LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2176 | strings | none | todo | unknown |
-| HAZ-11 | FLAME THROWER | [BYTES ENG_LANG.DLL STRING 137] id 2177 | strings | none | todo | unknown |
-| HAZ-12 | SNOW BLOWER | [BYTES ENG_LANG.DLL STRING 137] id 2178 | strings | none | todo | unknown |
-| HAZ-13 | FAN | [BYTES ENG_LANG.DLL STRING 137] id 2179 [BYTES ENG_LANG.DLL STRING 33] id 515 | strings | none | todo | unknown |
-| HAZ-14 | DOUGHNUT LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2180 [MANUAL Laws of Inner Space] | strings | none | todo | unknown |
-| HAZ-15 | BATTERY LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2181 | strings | none | todo | unknown |
+| HAZ-04 | FIRE BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2170 [BYTES seg12:0x390e seg9:0x18a4] | code | verified | todo | unknown |
+| HAZ-05 | SNOW BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2171 [BYTES seg12:0x390e seg9:0x18a4] | code | verified | todo | unknown |
+| HAZ-06 | COURSE FLAG | [BYTES ENG_LANG.DLL STRING 136] id 2172 [MANUAL Race Courses] [BYTES seg4:0x215c] [BYTES seg12:0x390e] | strings | located | todo | unknown |
+| HAZ-07 | WALL | [BYTES ENG_LANG.DLL STRING 136] id 2173 [MANUAL Race Courses] [BYTES seg12:0x390e] | strings | located | todo | unknown |
+| HAZ-08 | GUN TURRET (help keyword Turrets) | [BYTES ENG_LANG.DLL STRING 136] id 2174 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
+| HAZ-09 | MINE LAYER | [BYTES ENG_LANG.DLL STRING 136] id 2175 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] | code | verified | todo | unknown |
+| HAZ-10 | MISSILE LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2176 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
+| HAZ-11 | FLAME THROWER | [BYTES ENG_LANG.DLL STRING 137] id 2177 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
+| HAZ-12 | SNOW BLOWER | [BYTES ENG_LANG.DLL STRING 137] id 2178 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
+| HAZ-13 | FAN | [BYTES ENG_LANG.DLL STRING 137] id 2179 [BYTES ENG_LANG.DLL STRING 33] id 515 [BYTES seg12:0x58fb] | code | verified | todo | unknown |
+| HAZ-14 | DOUGHNUT LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2180 [MANUAL Laws of Inner Space] [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] | code | verified | todo | unknown |
+| HAZ-15 | BATTERY LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2181 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] | code | verified | todo | unknown |
 | HAZ-16 | Gate Block | [BYTES ENG_LANG.DLL STRING 23] id 362 | strings | none | todo | unknown |
-| HAZ-17 | Hazard Block (help keyword Blocks) | [BYTES ENG_LANG.DLL STRING 23] id 363 [BYTES ENG_LANG.DLL STRING 75] id 1192 | strings | none | todo | unknown |
-| HAZ-18 | Hazard count by wave and difficulty; Gentle has fewer objects | [MANUAL Game Settings] [MANUAL Race Courses] | manual | none | todo | unknown |
-| HAZ-19 | Hazard summary text: harmless or shooting at nearby ships, how hard to destroy | [BYTES ENG_LANG.DLL STRING 190] id 3025 | strings | none | todo | unknown |
+| HAZ-17 | Hazard Block (help keyword Blocks) | [BYTES ENG_LANG.DLL STRING 23] id 363 [BYTES ENG_LANG.DLL STRING 75] id 1192 [BYTES seg9:0x18a4] | code | verified | todo | unknown |
+| HAZ-18 | Hazard count by wave and difficulty; Gentle has fewer objects | [MANUAL Game Settings] [MANUAL Race Courses] [BYTES seg9:0x3202 seg9:0x41b7 seg9:0x4896] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
+| HAZ-19 | Hazard summary text: harmless or shooting at nearby ships, how hard to destroy | [BYTES ENG_LANG.DLL STRING 190] id 3025 [BYTES seg17:0x7614] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
 | HAZ-20 | Rock break-up: a big rock past max_damage whose heat was above 6 before the hit splits into three small rocks (mass 350, extent 168, max_damage 300, heat 9) at fixed offsets; a small rock past max_damage is destroyed | [BYTES seg7:0x5171 seg7:0x5179 seg7:0x521b seg7:0x5450 seg7:0x5196 seg7:0x51af] | code | verified | done | unknown |
 
 ## SHIP: Ship systems and powerups
@@ -427,7 +427,7 @@ The nine crimes of the Laws of Inner Space topic, with the charge text the Hall 
 | AI-03 | Activity reports on request ("Capturing ...", "Fleeing From ...") | [MANUAL Dealing With Other Ships] [BYTES ENG_LANG.DLL STRING 29] ids 456–463 [BYTES ENG_LANG.DLL STRING 30] ids 464–479 [BYTES ENG_LANG.DLL STRING 31] ids 480–495 [BYTES ENG_LANG.DLL STRING 32] ids 496–511 [BYTES ENG_LANG.DLL STRING 33] ids 512–516 [BYTES ENG_LANG.DLL STRING 66] ids 1040–1048 [BYTES seg3:0x1d0a] | manual | understood | done | unknown |
 | AI-04 | Messages from ships: help requests, progress, challenges | [MANUAL General] [BYTES ENG_LANG.DLL STRING 88] ids 1404–1407 [BYTES ENG_LANG.DLL STRING 189] id 3020 [BYTES seg3:0x6ec] [BYTES seg13:0x8570] | manual | understood | done | unknown |
 | AI-05 | Fight challenges accepted or declined | [MANUAL Dealing With Other Ships] [BYTES ENG_LANG.DLL STRING 21] ids 332–335 [BYTES ENG_LANG.DLL STRING 22] ids 336–338 [BYTES ENG_LANG.DLL STRING 23] ids 354–358 [BYTES seg13:0x915c] | manual | verified | done | unknown |
-| AI-06 | Defenders: created by icons, more and fiercer at higher waves; attack attackers; hunt you when their icon dies | [MANUAL Icons] [BYTES ENG_LANG.DLL 5000 305] [BYTES ENG_LANG.DLL STRING 10] id 154 [BYTES seg13:0x9a18] [BYTES seg13:0x9ae8] | manual | understood | wip | unknown |
+| AI-06 | Defenders: launched by icons every 10 s from the second wave on, more of them at higher levels; they attack whoever hits their icon or their owner; when their icon leaves play they fly to the gate and leave | [MANUAL Icons] [BYTES ENG_LANG.DLL 5000 305] [BYTES ENG_LANG.DLL STRING 10] id 154 [BYTES seg13:0x9a18] [BYTES seg13:0x9ae8] [BYTES seg8:0x9464 seg8:0x8256 seg8:0x99ce seg8:0x95f2] [ORACLE ships-0006] | oracle | verified | wip | unknown |
 | AI-07 | Captured icon's defenders orbit and defend the player and take Alt commands | [MANUAL Icons] [BYTES ENG_LANG.DLL 5000 305] [BYTES seg13:0x1b5e seg13:0x1ba4 seg13:0x1bba] [BYTES ENG_LANG.DLL STRING 36] id 575 [BYTES seg11:0x70bb] | manual | verified | wip | unknown |
 | AI-08 | Mid-wave arrivals announced (Pirate, Knight, Patrolman) | [BYTES ENG_LANG.DLL STRING 44] ids 695–703 [BYTES ENG_LANG.DLL STRING 45] ids 704–707 [BYTES ENG_LANG.DLL STRING 46] id 730 [BYTES seg4:0x7e2a seg13:0xae68] | strings | verified | done | unknown |
 | AI-09 | All ships oppose viruses | [MANUAL Hazards] [BYTES seg13:0x7ba2] | manual | understood | wip | unknown |

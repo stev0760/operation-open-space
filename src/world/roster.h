@@ -129,6 +129,24 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
 // cut at ' ' or a final 'S', plus its index) is roster_build.h roster_name (M5 s3).
 void roster_pilot_name(RosterRecord& r, const std::string& pilot);
 
+// seg17:0x8e60(i, buf) [BYTES seg17:0x8e60-0x8f1c], the name of ship i (`s` is its record). With a
+// roster record (ship word +0xd6 >= 0, signed) it is the record's string +0x65 [BYTES
+// seg17:0x8e6f-0x8eb3]: the pilot for the player, "<team> <index>" for the others (seg9:0x5be0).
+// Without one (an Enforcer) it is string 788 "Officer", " " (DGROUP:0xced) and the decimal of
+// lo16(2 * lo16(lo16(lo16((2i + 3) * (c + 2)) * (i + 6)) * (i + 7))) / (c + 3) + 956 with c = sbyte
+// +0x5e, the class (16-bit `imul` low words, CWD, `idiv`) [BYTES seg17:0x8ebd-0x8ee5]. The one copy
+// of the routine: the HUD (hud/hooks.cpp), the activity text (hud/activity.cpp) and the Hall
+// (hall/hall.cpp) pass their own string 788 and log, each in its own way, the two reads the
+// original leaves undefined [DESIGN ADR 0016 decisions 2 and 4]: `missing_record`, a roster index
+// past the records the port holds (the name is empty), and `zero_divisor`, c + 3 = 0, which no
+// class byte gives (the quotient is 0).
+struct ShipName8e60 {
+    std::string text;
+    bool missing_record = false;
+    bool zero_divisor = false;
+};
+ShipName8e60 name_8e60(const World& w, const ShipRecord& s, int i, const std::string& officer);
+
 // seg14:0x1430(i) after its seg14:0x1b84 (the design): the per-placement resets and, for a ship
 // with a roster record, the roster -> ship fill: weapons (remapped, written back), the systems
 // sign-extended from +0x38 ... +0x3b, fuel = 40 x +0x1c (unsigned `mul`, raised to 2/3 of the

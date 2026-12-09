@@ -182,45 +182,18 @@ std::string ship_design_name(int i) {
     return n >= 0 && n < world::kShipCount ? wd.design_names[static_cast<std::size_t>(n)] : std::string();
 }
 
-// seg17:0x8e60(i, buf) [BYTES seg17:0x8e60-0x8f1c] (read for the integration; no verifier has
-// checked it): a ship with a roster record (+0xd6 >= 0, signed) gets its record's string +0x65
-// (the pilot for the player, "<team> <index>" for the others, seg9:0x5be0); a ship without one
-// (an Enforcer) string 788 "Officer", DGROUP:0xced " " and the decimal of
-// lo16(2·lo16(lo16(lo16((2i + 3)·(c + 2))·(i + 6))·(i + 7))) / (c + 3) + 956 with c = sbyte
-// +0x5e (16-bit `imul` low words, CWD, `idiv`) [BYTES seg17:0x8ebd-0x8ee5]. A zero divisor (c =
-// -3, which no class byte holds) gives 0 [DESIGN ADR 0016].
+// seg17:0x8e60(i, buf) for the HUD's lines: world/roster.h name_8e60 with string 788 from the
+// language module; a zero divisor is logged once [DESIGN ADR 0016].
 std::string ship_name_8e60(int i) {
     world::World& wd = world::current();
     if (i < 0 || i >= world::kShipCount) return {};
     const world::ShipRecord& S = wd.ship(i);
-    if (S.roster_index >= 0) {
-        if (static_cast<std::size_t>(S.roster_index) >= wd.roster.size()) return {};  // [DESIGN ADR 0016]
-        const auto& n = wd.roster[static_cast<std::size_t>(S.roster_index)].name;
-        std::string s;
-        for (char c : n) {
-            if (c == 0) break;
-            s += c;
-        }
-        return s;
-    }
-    using world::add16;
-    using world::mul16;
-    const std::int16_t c = world::sbyte_at(S, 0x5e);
-    const std::int16_t ii = static_cast<std::int16_t>(i);
-    std::int16_t ax = add16(add16(ii, ii), 3);
-    ax = mul16(ax, add16(c, 2));
-    ax = mul16(ax, add16(ii, 6));
-    ax = mul16(ax, add16(ii, 7));
-    ax = add16(ax, ax);
-    const std::int16_t d = add16(c, 3);
-    std::int16_t q = 0;
-    if (d != 0) {
-        q = world::idiv16(ax, d);
-    } else {
+    const world::ShipName8e60 n = world::name_8e60(wd, S, i, S.roster_index < 0 ? lang_text(788) : std::string());
+    if (n.zero_divisor) {
         static bool once = false;
         world::guard_todo(once, "seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
     }
-    return lang_text(788) + " " + std::to_string(add16(q, 0x3bc));
+    return n.text;
 }
 
 // seg13:0x218a(team, buf): INI [Teams] Team<team + 1>, 20 bytes [BYTES seg13:0x2197-0x21fa].

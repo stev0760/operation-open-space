@@ -542,17 +542,17 @@ This section covers what the loading code shows. [resources.md](resources.md) ho
   | Offset | Size | Field |
   |---|---|---|
   | +0x00 | byte | resolved flag of the layout solver; record 0 has it set |
-  | +0x01, +0x03, +0x05 | word | X, Y (depth), Z (height) |
+  | +0x01, +0x03, +0x05 | word | X, Y (depth), Z (height); type 4: the x of its three floor points (+0x01, +0x03, +0x05) with their depths at +0x07, +0x09, +0x0b, all after the layout solver |
   | +0x07, +0x09, +0x0b | word | SX, SY, SZ; the end point of a line |
   | +0x0d, +0x0f, +0x11 | word | position codes per axis |
   | +0x13, +0x15, +0x17 | word | size codes per axis (a line's end-point codes) |
   | +0x19 | word | string id, type 1 only: a value above 1 is loaded with LoadString; −13, −12, −11 and −10 copy the CPU, display-driver, sound-card and net-card texts |
   | +0x1b, +0x1c | byte | parent record and second parent (the end point of a line) |
   | +0x1d | signed byte | colour index, −1 for none |
-  | +0x1e | byte | primitive: 1 box (ISPACE.DLL seg8:0x28de), 2 line (seg8:0x5470), 3 seg8:0x3874, 4 seg8:0x50ec, 5 seg8:0x4206 |
+  | +0x1e | byte | primitive: 1 box (ISPACE.DLL seg8:0x28de), 2 line (seg8:0x5470), 3 the cylinder seg8:0x3874, 4 the flat triangle seg8:0x50ec, 5 the disc seg8:0x4206 ([ispace.md](ispace.md#scene-record-types-4-and-5-the-star-disc)) |
   | +0x1f | signed byte | type 1 only: output slot when ≥ 0, condition when below −1 |
   | +0x20 | signed byte | brightness: the shade level is lo16(the colour's peak channel × the sign-extended value) / 50, so a value of 128 or more gives a negative level |
-  | +0x21 | byte | type 1: 1 a black square inset in the front face, 2 … 99 that many vents across its lower half, 100 a pattern brush from BITMAP METAL, 120 one from graphic 76; type 3: 1 a cross near the top of the front |
+  | +0x21 | byte | type 4: the points' height, 10·sext8(f21) world units; type 5: unread; type 1: 1 a black square inset in the front face, 2 … 99 that many vents across its lower half, 100 a pattern brush from BITMAP METAL, 120 one from graphic 76; type 3: 1 a cross near the top of the front |
   | +0x22 | byte | type 1: the number of pin pairs on the visible side face |
   | +0x23 | byte | type 1: the text's size factor; 0 draws no text, and the top-face text also needs a value other than 1000 |
   | +0x24 | byte | type 1: 0 puts the text on the top face, any other value on the front face |

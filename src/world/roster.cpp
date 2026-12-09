@@ -11,6 +11,7 @@
 #include "shell/rng.h"
 #include "world/cheats.h"
 #include "world/collide.h"
+#include "world/pilot.h"
 #include "world/player_sheet.h"
 #include "world/roster_build.h"
 #include "world/weapon_load.h"
@@ -792,6 +793,37 @@ int roster_add(World& w, int slot, const fmt::ShipRecord& shp, int shp_index, in
                const std::function<void()>& beep) {
     AddHost h(shp, shp_index, rng, beep);
     return roster_take(w, h, slot, shp_index, r0);
+}
+
+
+ShipName8e60 name_8e60(const World& w, const ShipRecord& s, int i, const std::string& officer) {
+    ShipName8e60 out;
+    if (s.roster_index >= 0) {  // [BYTES seg17:0x8e6f-0x8eb3]
+        if (static_cast<std::size_t>(s.roster_index) >= w.roster.size()) {
+            out.missing_record = true;
+            return out;
+        }
+        for (char c : w.roster[static_cast<std::size_t>(s.roster_index)].name) {
+            if (c == 0) break;
+            out.text += c;
+        }
+        return out;
+    }
+    const std::int16_t c = ship_sb(s, pw::kClass);  // [BYTES seg17:0x8ebd-0x8ee5]
+    const std::int16_t ii = lo16(i);
+    std::int16_t ax = add16(add16(ii, ii), 3);
+    ax = mul16(ax, add16(c, 2));
+    ax = mul16(ax, add16(ii, 6));
+    ax = mul16(ax, add16(ii, 7));
+    ax = add16(ax, ax);
+    const std::int16_t d = add16(c, 3);
+    std::int16_t q = 0;
+    if (d != 0)
+        q = idiv16(ax, d);
+    else
+        out.zero_divisor = true;
+    out.text = officer + " " + std::to_string(add16(q, 0x3bc));  // DGROUP:0xced [BYTES seg17:0x8ee5]
+    return out;
 }
 
 }  // namespace is::world

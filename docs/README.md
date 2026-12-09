@@ -20,7 +20,9 @@ What the original's code does, each claim tagged with its evidence and confirmed
 | [`ships.md`](re/ships.md) | Computer ships: roster, entry, pictures and perspective shifting |
 | [`pilots.md`](re/pilots.md) | Computer pilots: the tick's ship calls, the flight AI, the order executor, the player's commands to ships and the reactions |
 | [`law.md`](re/law.md) | The law: the crimes, the crime routine, the Enforcers' arrest, the warrant, the Hall of Justice and the cheat keys |
-| [`ship-contact.md`](re/ship-contact.md) | Computer ships in contact: damage, death, capture and defenders |
+| [`ship-contact.md`](re/ship-contact.md) | Computer ships in contact: damage, death and capture |
+| [`defenders.md`](re/defenders.md) | Defenders (pool 2): the count and launch, the entry, the mover, the shot, the death, ownership and the Alt keys |
+| [`hazards.md`](re/hazards.md) | Viruses (pool 9) and hazards (pool 8): the generator's choice, the class table, placement, movers, effects, the virused icon and ship, the briefing pages |
 | [`sound.md`](re/sound.md) | Sound and music |
 | [`ispace.md`](re/ispace.md) | ISPACE.DLL: palette, bitmaps, sound and dialogs |
 | [`palette-tables.md`](re/palette-tables.md) | ISPACE.DLL's colour tables |

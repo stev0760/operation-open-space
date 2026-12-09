@@ -43,6 +43,16 @@ i32 sar32(i32 v, int n) { return v >= 0 ? (v >> n) : static_cast<i32>(~(~v >> n)
 int half16(i32 v) { return idiv16(v, 2); }
 int abs16(i32 v) { const int x = lo16(v); return lo16(x < 0 ? -x : x); }  // ISPACE.DLL seg2:0x802
 i32 labs32(i32 v) { return v < 0 ? static_cast<i32>(0u - static_cast<std::uint32_t>(v)) : v; }  // seg2:0x824
+// ISPACE.DLL seg6:0x7f52(q, x) (`retf 8`; q is the first push, x the last): three passes of
+// { x < 2 (signed) -> x = 2; x += (q - x * x) / (2x) } [BYTES ISPACE.DLL seg6:0x7f5f-0x7fc5]. It
+// returns AX only; every caller takes the low word. The cylinder and the disc share it.
+i32 isqrt3(i32 q, i32 x) {
+    for (int k = 0; k < 3; ++k) {
+        if (x < 2) x = 2;
+        x += ldiv(q - mul(x, x), mul(x, 2));
+    }
+    return x;
+}
 
 int word_at(const std::uint8_t* p, std::size_t o) {
     return static_cast<std::int16_t>(p[o] | (p[o + 1] << 8));
@@ -846,13 +856,7 @@ struct Drawer {
         i32 Ry[2] = {lo16(bot_f - bot_m), lo16(top_f - top_m)};
         if (Ry[1] == 0) Ry[1] = 1;                         // [BYTES ISPACE.DLL seg8:0x3b39-0x3b5d]
         if (Ry[0] == 0) Ry[0] = 1;
-        auto isq = [](i32 g, i32 Q) {                      // ISPACE.DLL seg6:0x7f52 [BYTES ISPACE.DLL seg6:0x7f5f-0x7fbd]
-            for (int k = 0; k < 3; ++k) {
-                if (g < 2) g = 2;
-                g += ldiv(Q - mul(g, g), mul(g, 2));
-            }
-            return g;
-        };
+        auto isq = [](i32 g, i32 Q) { return isqrt3(Q, g); };  // ISPACE.DLL seg6:0x7f52
         const i32 dc = lo16(p.c6c - p.d2e);
         auto depth_level = [&](int yi) { return ldiv(mul(L2, mul(lo16(yi - p.d2e), lo16(yi - p.d2e))), mul(dc, dc)); };
         // The side [BYTES ISPACE.DLL seg8:0x3b62-0x3dd3].
@@ -917,6 +921,150 @@ struct Drawer {
                 }
             }
             pl = nl, pr = nr;
+        }
+    }
+
+    // The flat triangle ISPACE.DLL seg8:0x50ec, type 4 (work/analysis/m5/s5-hall.md 1.3): three
+    // floor points (x, depth) = (pos[i], size[i]) after the layout solver, each raised by
+    // h = s * k / 1000 with k = lo16(10 * sext8(+0x21)) (`mov al, 10; imul byte; cwd`), drawn as
+    // two strip fills: from point 1 to the row of point 2, then on to point 3 [BYTES ISPACE.DLL
+    // seg8:0x50fb-0x537b seg8:0x537e-0x541b seg8:0x541e-0x5464]; the call [BYTES ISPACE.DLL
+    // seg8:0x19d4-0x1a55]. The stars of scenes 110 and 115 are five of them each. Yb1 = Yb3
+    // divides by zero in the original (seg8:0x53b7); `ldiv` gives 0 [DESIGN ADR 0016 decision 4]; no scene
+    // has such a record.
+    void triangle(const Record& r, int col, int peak, int L) {
+        const i32 k = lo16(10 * r.f21);
+        int x[3], yb[3], h[3];
+        for (int i = 0; i < 3; ++i) {
+            const i32 s = p.scale(r.size[i]);
+            yb[i] = p.yb(s);
+            x[i] = lo16(p.centre(yb[i]) + lo16(ldiv(mul(r.pos[i], s), 1000)));
+            h[i] = lo16(ldiv(mul(s, k), 1000));
+        }
+        std::array<Point, 4> P{};
+        // The point of the edge 1-3 at point 2's row: a 16 x 16 `imul` kept whole over the `cwd`
+        // of Yb1 - Yb3 [BYTES ISPACE.DLL seg8:0x537e-0x53c0].
+        const i32 num = static_cast<i32>(lo16(x[0] - x[2])) * static_cast<i32>(lo16(yb[0] - yb[1]));
+        const int xi = lo16(x[0] - lo16(ldiv(num, lo16(yb[0] - yb[2]))));
+        P[0].y = P[1].y = lo16(yb[1] - h[1]);
+        P[0].x = xi;
+        P[1].x = x[1];
+        if (xi > x[1]) {  // signed `jle` [BYTES ISPACE.DLL seg8:0x53dc]
+            P[1].x = xi;
+            P[0].x = x[1];
+        }
+        P[2].x = P[3].x = x[0];
+        P[2].y = P[3].y = lo16(yb[0] - h[0]);
+        strip_fill(out.ops, hd(), p, P, col, peak, L, yb[0], yb[1], true, index);  // [BYTES ISPACE.DLL seg8:0x53ff-0x541b]
+        // The back edge of the first half becomes the front edge of the second.
+        P[3].x = P[0].x;
+        P[2].x = P[1].x;
+        P[3].y = P[2].y = P[0].y;
+        P[0].x = P[1].x = x[2];
+        P[0].y = P[1].y = lo16(yb[2] - h[2]);
+        strip_fill(out.ops, hd(), p, P, col, peak, L, yb[1], yb[2], true, index);  // [BYTES ISPACE.DLL seg8:0x5448-0x5464]
+    }
+
+    // The disc ISPACE.DLL seg8:0x4206, type 5 (work/analysis/m5/s5-hall.md 1.4): a short cylinder
+    // of diameter SX lying on the floor at depth Y ... Y + SX, its rim SZ high from Z. The call
+    // pushes the cylinder's list [BYTES ISPACE.DLL seg8:0x193f-0x19bf]; SY is read only for the
+    // middle depth, the pushed +0x21 byte never. Columns along the far edge and then the near
+    // edge (the rim), each one brush and one PatBlt, then the top cap in rows with the
+    // cylinder's staircases at their ends [BYTES ISPACE.DLL seg8:0x4216-0x450c
+    // seg8:0x4512-0x487a seg8:0x487d-0x4bfb seg8:0x4bfe-0x50dd]. The ring of scene 110 and the
+    // pads of both scenes are discs. A step of 0 loops for ever in the original and Rs = 0
+    // faults (seg8:0x4535); the port ends the loop [DESIGN ADR 0016 decision 4]; no scene reaches either.
+    void disc(i32 X, i32 Y, i32 Z, i32 SX, i32 SY, i32 SZ, int col, int peak, int L) {
+        const i32 L2 = lo16(2 * L);
+        const i32 R = ldiv(SX, 2);
+        const i32 sf = p.scale(Y);
+        const int ybf = p.yb(sf);
+        const i32 zpf = ldiv(mul(Z, sf), 1000), szpf = ldiv(mul(SZ, sf), 1000);
+        const i32 sm = p.scale(ldiv(SY, 2) + Y);
+        const int ybm = p.yb(sm);
+        const i32 xpm = ldiv(mul(X, sm), 1000), sxm = ldiv(mul(SX, sm), 1000);
+        const int cm = lo16(p.centre(ybm) + lo16(xpm));
+        const int hm = lo16(ldiv(sxm, 2));
+        const int left_m = lo16(cm - hm), right_m = lo16(hm + cm);
+        const i32 zpm = ldiv(mul(Z, sm), 1000), szpm = ldiv(mul(SZ, sm), 1000);
+        const int bot_m = lo16(ybm - lo16(zpm));
+        const i32 Rs = half16(lo16(right_m - left_m));
+        const int bot_f = lo16(ybf - lo16(zpf));
+        const int top_m = lo16(bot_m - lo16(szpm));
+        const int top_f = lo16(bot_f - lo16(szpf));
+        i32 Ry = lo16(top_f - top_m);
+        if (Ry == 0) Ry = 1;
+        const i32 Xl = X - ldiv(SX, 2), Xr = ldiv(SX, 2) + X, Yfar = SX + Y;
+        const i32 dc = lo16(p.c6c - p.d2e);
+        const auto depth_level = [&](int yb) {
+            return lo16(ldiv(mul(L2, mul(lo16(yb - p.d2e), lo16(yb - p.d2e))), mul(dc, dc)));
+        };
+        // The edge columns: the far edge, then the near edge. A sample is the circle's point at
+        // x = xw; the column from the sample before to this one is drawn where the projected x
+        // moved the loop's way (`jg` at seg8:0x477a, `jl` at seg8:0x4afb), and never for the first
+        // sample, whose "before" is unwritten.
+        int cx = 0, ct = 0, cb = 0;
+        const i32 dx = ldiv(SX, Rs);
+        for (int far = 1; far >= 0; --far) {
+            for (i32 xw = Xl; xw < ldiv(0, Rs) + Xr; xw += dx) {
+                const i32 negsq = mul(X - xw, xw - X);
+                const i32 Q = mul(R, R) + negsq;
+                const i32 g = labs32(R) - ldiv(mul(labs32(xw - X), 3), 4);
+                const i32 root = lo16(isqrt3(Q, g));
+                const i32 depth = far ? root + R + Y : R - root + Y;
+                const i32 s = p.scale(depth);
+                const int pt = ct, pb = cb, px = cx;
+                const int ybw = p.yb(s);
+                cx = lo16(p.centre(ybw) + lo16(ldiv(mul(xw, s), 1000)));
+                cb = lo16(ybw - lo16(ldiv(mul(Z, s), 1000)));
+                ct = lo16(cb - lo16(ldiv(mul(SZ, lo16(s)), 1000)));  // sext(lo16(s)) here
+                if (xw > Xl && (far ? px > cx : px < cx)) {
+                    // F = 128 * negsq / (Xl - X)^2 + 192 (`shl` by 7 through seg3:0x1ca), capped
+                    // at 0xfff after the depth level [BYTES ISPACE.DLL seg8:0x47ec-0x47fb].
+                    const i32 F = ldiv(mul(negsq, 128), mul(Xl - X, Xl - X)) + 192;
+                    i32 v = ldiv(mul(F, depth_level(ybw)), 128);
+                    if (v > 0xfff) v = 0xfff;
+                    brush(shade_colour(hd(), col, peak, lo16(sar32(v, 1))), far ? 0x4838 : 0x4bb9);
+                    blt(px, pt, lo16(cx - px), lo16(pb - pt));
+                }
+                if (dx <= 0) break;  // [DESIGN ADR 0016 decision 4]
+            }
+        }
+        // The top cap, rows from the far depth to the near one [BYTES ISPACE.DLL
+        // seg8:0x4bfe-0x50dd]; it starts from the last edge sample's top and x.
+        if (!(top_m > p.d2e)) return;  // signed `jg` [BYTES ISPACE.DLL seg8:0x4c1b]
+        const i32 Yc = R + Y;
+        const i32 step = ldiv(SX, Ry < 2 ? 2 : Ry);
+        int cy = ct, cxl = cx, cxr = 0, pl = 0, pr = 0;
+        for (i32 yw = Yfar; Y - step < yw; yw -= step) {
+            const i32 s = p.scale(yw);
+            const i32 negsq = mul(Yc - yw, yw - Yc);
+            const i32 Q = mul(R, R) + negsq;
+            const int ppy = cy, pxl = cxl, pxr = cxr;
+            const i32 g = labs32(R) - ldiv(mul(labs32(yw - Yc), 3), 4);
+            const i32 hw = lo16(isqrt3(Q, g));
+            const int ybr = p.yb(s);
+            cxl = lo16(p.centre(ybr) + lo16(ldiv(mul(X - hw, s), 1000)));
+            cxr = lo16(p.centre(ybr) + lo16(ldiv(mul(hw + X, s), 1000)));
+            const i32 s16 = lo16(s);
+            const int a = lo16(ldiv(mul(SZ, s16), -1000));
+            const int b = lo16(ldiv(mul(Z, s16), 1000));
+            cy = lo16(ybr + lo16(-(b - a)));
+            if (Yfar > yw) {
+                const int hh = lo16(cy - ppy);
+                brush(shade_colour(hd(), col, peak, sar16(depth_level(ybr), 1)), 0x506d);
+                blt(pxl, ppy, lo16(pxr - pxl), hh);
+                if (Yfar - step > yw) {  // the staircases at both ends, from the third row on
+                    for (int kk = 1; kk < hh; ++kk) {
+                        if (pl > pxl) blt(pl, ppy - hh + kk, idiv16(mul16(pxl - pl, kk), hh), 1);
+                        else if (pl < pxl) blt(pxl, ppy - kk + hh - 1, idiv16(mul16(pl - pxl, kk), hh), 1);
+                        if (pr > pxr) blt(pxr, ppy - kk + hh - 1, idiv16(mul16(pr - pxr, kk), hh), 1);
+                        else if (pr < pxr) blt(pr, ppy - hh + kk, idiv16(mul16(pxr - pr, kk), hh), 1);
+                    }
+                }
+                pl = pxl, pr = pxr;
+            }
+            if (step <= 0) break;  // [DESIGN ADR 0016 decision 4]
         }
     }
 
@@ -1110,11 +1258,15 @@ Render render(const fmt::Scene6600& raw, const Inputs& in) {
         case 2:  // seg8:0x5470 twice [BYTES ISPACE.DLL seg8:0x1a58-0x1af8]
             d.line(r, col, peak, L);
             break;
+        case 5:  // [BYTES ISPACE.DLL seg8:0x192d-0x19bf]
+            d.disc(r.pos[0], r.pos[1], r.pos[2], r.size[0], r.size[1], r.size[2], col, peak, L);
+            break;
+        case 4:  // [BYTES ISPACE.DLL seg8:0x19c2-0x1a55]
+            d.triangle(r, col, peak, L);
+            break;
         default:
-            // Types 4 (ISPACE.DLL seg8:0x50ec) and 5 (ISPACE.DLL seg8:0x4206) draw nothing here
-            // [OPEN: reading the two routines settles them; only scenes 110 (state 8) and 115 use
-            // them, scenes 100 and 105 have none]. Any other type draws nothing in the bytes
-            // [BYTES ISPACE.DLL seg8:0x189d seg8:0x1935 seg8:0x19ca seg8:0x1a62].
+            // Any other type draws nothing in the bytes [BYTES ISPACE.DLL seg8:0x189d seg8:0x1935
+            // seg8:0x19ca seg8:0x1a62]. Only scenes 110 and 115 (state 8) hold types 4 and 5.
             break;
         }
     }

@@ -10,6 +10,7 @@
 #include "world/pilot.h"
 #include "world/purchases.h"
 #include "world/records.h"
+#include "world/roster.h"
 #include "world/visit.h"
 #include "world/world.h"
 
@@ -98,33 +99,12 @@ std::string hall_clock(const Clock& t) {
 
 std::string officer_name(const world::World& w, int i, const Lang& lang) {
     const world::ShipRecord& S = ship_or_scratch(w, i);
-    if (S.roster_index >= 0) {  // [BYTES seg17:0x8e6f-0x8e96]
-        const world::RosterRecord* r =
-            static_cast<std::size_t>(S.roster_index) < w.roster.size() ? &w.roster[static_cast<std::size_t>(S.roster_index)] : nullptr;
-        std::string s;
-        if (r)
-            for (char c : r->name) {
-                if (c == 0) break;
-                s += c;
-            }
-        return s;
-    }
-    const std::int16_t c = world::ship_sb(S, 0x5e);
-    const std::int16_t ii = lo16(i);
-    std::int16_t ax = add16(add16(ii, ii), 3);
-    ax = mul16(ax, add16(c, 2));
-    ax = mul16(ax, add16(ii, 6));
-    ax = mul16(ax, add16(ii, 7));
-    ax = add16(ax, ax);
-    const std::int16_t d = add16(c, 3);
-    std::int16_t q = 0;
-    if (d != 0) {
-        q = idiv16(ax, d);
-    } else {
+    const world::ShipName8e60 n = world::name_8e60(w, S, i, S.roster_index < 0 ? L(lang, 788) : std::string());
+    if (n.zero_divisor) {
         static bool once = false;  // [DESIGN ADR 0016 decision 4]
         world::guard_todo(once, "seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
     }
-    return L(lang, 788) + " " + std::to_string(add16(q, 0x3bc));  // DGROUP:0xced [BYTES seg17:0x8ee5]
+    return n.text;
 }
 
 int confiscate(world::ShipRecord& s, int k) {

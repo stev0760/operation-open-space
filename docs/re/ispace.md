@@ -109,7 +109,7 @@ The ordinal-to-slot pairs come from the lookups at seg10:0x67e7–0x6ad3. The en
     - It renders R = 2 rows when b3 = 1 and F > 1, and R = F otherwise. With R ≠ F, row 0 is frame 0 and row 1 is frame F − 1. [BYTES ISPACE.DLL seg6:0x2d8 seg6:0x2e3 seg6:0x18cb seg6:0x18d8]
     - Its source colours are the entries at the far pointer DGROUP:0x1178 + 4, and its working palette is DGROUP:0x116c[slot] + 4, kept in DGROUP:0x1168. seg5:0x26a2 fills DGROUP:0x1178 from the DIB's 16 colour-table entries (peRed from RGBQUAD +2, peGreen +1, peBlue +0) when DGROUP:0x1ea4 = 0 or DGROUP:0x1e9a < 8, and ordinal 1 clears DGROUP:0x1ea4 on its normal exit. [BYTES ISPACE.DLL seg6:0x221 seg6:0x241 seg5:0x2bec seg5:0x2c6d seg5:0x5fd seg5:0x602]
     - In the third case's duplicate test seg5:0x2b0b-0x2b28 compares the byte at [bp − 0x5c + k] with [bp − 0x5c + j] for every j < k. Only that case writes the bytes (seg5:0x2afc), so an entry of the first case leaves the stack's residue in its byte, and an equal residue skips seg5:0x61b2 ([ADR 0016](../decisions/0016-undefined-reads.md) decision 1). [BYTES ISPACE.DLL seg5:0x2afc seg5:0x2b0b-0x2b2c seg5:0x2f57]
-  - **Brightness.** Each source colour 0–9 gets L = seg6:0x7f52(m, q) + 5, with R' = r − (r >> 2), G' = g, B' = (b >> 1) + (b >> 3), m = (R' + G' + B')/3 and q = (R'² + G'² + B'²)/3. seg6:0x7f52(x, q) repeats three times x = max(x, 2), x += (q − x²)/(2x) and returns x, in signed 32-bit arithmetic that truncates (seg3:0xfe multiply, seg3:0x130 divide). [BYTES ISPACE.DLL seg6:0x1176 seg6:0x1231 seg6:0x1247 seg6:0x1263 seg6:0x7f64 seg6:0x7fc5]
+  - **Brightness.** Each source colour 0–9 gets L = seg6:0x7f52(q, m) + 5, with R' = r − (r >> 2), G' = g, B' = (b >> 1) + (b >> 3), m = (R' + G' + B')/3 and q = (R'² + G'² + B'²)/3. seg6:0x7f52(q, x) repeats three times x = max(x, 2), x += (q − x²)/(2x) and returns x, in signed 32-bit arithmetic that truncates (seg3:0xfe multiply, seg3:0x130 divide). [BYTES ISPACE.DLL seg6:0x1176 seg6:0x1231 seg6:0x1247 seg6:0x1263 seg6:0x7f64 seg6:0x7fc5]
   - **Colour ramps.** With mode = ISPACE.DLL DGROUP:0x1e9c[slot], a colour's ramp bounds are the words DGROUP:0x1398 and DGROUP:0x139a at (mode·19 + DGROUP:0x1dea[mode·25 + id])·4, each divided by 4 with truncation toward zero. The brightness of a ramp end uses working-palette entry DGROUP:0x1168 + 4·lo with R' = r − (r >> 2), G' = g and B' = b >> 1. Layer 0 keeps lo, hi, T1 and T0 per group k in DGROUP:0x1108, DGROUP:0x111c, DGROUP:0x1130 and DGROUP:0x1144; layer 1 in DGROUP:0x1ca4, DGROUP:0x1cae, DGROUP:0x1cb8 and DGROUP:0x1cc2. [BYTES ISPACE.DLL seg6:0xe1a seg6:0xe51 seg6:0xe5f seg6:0xee5 seg6:0xeee seg6:0x4cd2 seg6:0x51dd]
     - **Scheme-12 classifier.** When b1 = 12, each colour c = 0 … 9 gets its ramp id from seg5:0x66ea(r, g, b) (cdecl, three bytes), with r, g, b bytes 0, 1, 2 of entry c at DGROUP:0x1178 + 4 (call site seg6:0x12c6). When b2 = 12, colours 10 … 14 do the same at seg6:0x1850. seg5:0x66ea raises each byte to at least 1 and returns one of the ids 0–13 except 6 and 12. [BYTES ISPACE.DLL seg6:0x12b7 seg6:0x12c6 seg6:0x1841 seg6:0x1850 seg5:0x66f9 seg5:0x6723 seg5:0x6b67]
     - The thresholds by which seg5:0x66ea picks an id, and what seg5:0x6f58 and seg5:0x61b2 do, are [OPEN]; seg5:0x6b72, the walk to the nearest ramp entry, is read under ordinal 12. [BYTES ISPACE.DLL seg5:0x66ea seg5:0x6f58 seg5:0x61b2 seg5:0x6b72]
@@ -230,7 +230,7 @@ The ordinal-to-slot pairs come from the lookups at seg10:0x67e7–0x6ad3. The en
   - **The flags ISPACE.DLL DGROUP:0x1eaa and DGROUP:0x1eac.** In the load, seg5:0x26a2 sets DGROUP:0x1eaa = 1 and clears it at the first colour 0–9 that is brighter than the one before it (starting from 1000); it sets DGROUP:0x1eac = 1 and clears it likewise over colours 10–14; then it forces DGROUP:0x1eaa = 1 when a ≠ 12 and DGROUP:0x1eac = 1 when b ≠ 12. It writes the layer-0 ramp into the working palette only when DGROUP:0x1ea4 or DGROUP:0x1eaa is non-zero, and the layer-1 ramp only when DGROUP:0x1ea4 or DGROUP:0x1eac is ([palette-tables.md](palette-tables.md#title-palette-at-8-bpp)). seg7:0x12d8 then sets b1 = 100 when DGROUP:0x1eaa ≠ 0 and b2 = 100 when DGROUP:0x1eac ≠ 0. So at depth ≥ 8 a scheme byte other than 12 always becomes 100, and 12 stays 12 only when that layer's colours brighten somewhere along the table. [BYTES ISPACE.DLL seg5:0x2c9b-0x2caa seg5:0x2ec2 seg5:0x2fde seg5:0x2fe4 seg5:0x30f8-0x3118 seg5:0x311e-0x312c seg5:0x32c9-0x32d7 seg7:0x1541-0x1551]
   - **Measures and buffers.** W = biWidth and H = biHeight. seg5:0x22e6(&header, W, H, 4) rewrites the loaded header and seg5:0x24be(dib) gives the bits. Four planes P0 … P3 and a class buffer C, each GlobalAlloc(0x42, 4H²) and so zero-filled, have their handles at ISPACE.DLL DGROUP:0xda8 + 2k and DGROUP:0xe68 and their far pointers at DGROUP:0xec8 + 4k and DGROUP:0x1048. The plane stride is 2H. Only source columns and rows below H are read, so a body strip renders its first frame: the TRANSFORMER's 132 × 33 strip gives its first 33 × 33 cell. [BYTES ISPACE.DLL seg7:0x13fb-0x1424 seg7:0x1487-0x14ee seg7:0x2004 seg7:0x304e-0x3055 seg7:0x30b9-0x30db]
     - seg5:0x22e6(header far, long w, long h, bpp) (cdecl) zeroes 40 bytes, writes biSize 40, biWidth, biHeight and biPlanes 1, rounds bpp up to 1, 4, 8 or 24 and sets biSizeImage = (((bpp·w + 31) & ~0x18) >> 3)·h, the 4-byte-aligned row times h, because the shift drops bits 0–2. seg5:0x24be(dib far) returns dib + biSize + the colour table's size from seg5:0x252e, the pointer to the bits. [BYTES ISPACE.DLL seg5:0x22f0-0x2399 seg5:0x24c8-0x24da]
-  - **Brightness.** Each colour k = 0 … 14 gets L[k] = seg6:0x7f52(m, q), with R' = r − (r sar 2), G' = g, B' = (b sar 1) + (b sar 3), m = (R' + G' + B')/3 and q = (R'² + G'² + B'²)/3, stored without an added constant (ordinal 2 adds 5). [BYTES ISPACE.DLL seg7:0x15ab-0x168a seg7:0x1add-0x1bbc seg6:0x7f64-0x7fc5]
+  - **Brightness.** Each colour k = 0 … 14 gets L[k] = seg6:0x7f52(q, m), with R' = r − (r sar 2), G' = g, B' = (b sar 1) + (b sar 3), m = (R' + G' + B')/3 and q = (R'² + G'² + B'²)/3, stored without an added constant (ordinal 2 adds 5). [BYTES ISPACE.DLL seg7:0x15ab-0x168a seg7:0x1add-0x1bbc seg6:0x7f64-0x7fc5]
   - **Groups** (depth ≥ 8). With b1 ≠ 12 it calls seg7:0x4ee8(slot, b1 + 100, 0, 10, 0) and puts colours 0–9 in group 0; with b2 ≠ 12 it calls seg7:0x4ee8(slot, b2 + 100, 0, 5, 10) and puts colours 10–14 in group 0. With b1 = 12, every maximal run of consecutive colours 0–9 whose seg5:0x66ea ids are equal gets one call seg7:0x4ee8(slot, id, group, run length, first colour) and the next group number; the id slot after colour 9 still holds its initial 100, so colour 9 always ends a run. Colours 10–14 do the same with b2 = 12. [BYTES ISPACE.DLL seg7:0x1555-0x156a seg7:0x1708-0x174a seg7:0x1c3a-0x1c7d seg7:0x1a4c-0x1a9c]
   - **The ramp builder ISPACE.DLL seg7:0x4ee8(slot, c, group, count, first)** (cdecl, five words): [BYTES ISPACE.DLL seg7:0x4ef7-0x4f09 seg7:0x4fe9 seg7:0x5386]
     - first ≥ 10 selects layer 1 and subtracts 10; c ≥ 100 adds 2 to the mode, so layer 0 runs mode 0 or 2 and layer 1 mode 1 or 3. c = −1 returns at once. For c < 14 the switch at seg7:0x4fc8 (table seg7:0x4fcd) picks the scheme row R: 0 → 8, 1 → 4, 2 → 0, 3 → 15, 4 → 10, 5 → 1, 6 → 3, 7 → 5, 8 → 7, 9 → 17, 10 → 13, 11 → 14, 12 → 6, 13 → 2 ([palette-tables.md](palette-tables.md#ten-colour-schemes), the c column); 14 ≤ c < 100 leaves R unset. [BYTES ISPACE.DLL seg7:0x4f2d-0x4fe7 seg7:0x4f5c-0x4fcd]
@@ -448,13 +448,13 @@ The ordinal-to-slot pairs come from the lookups at seg10:0x67e7–0x6ad3. The en
     |---|---|---|---|
     | 100, the desk | seg15:0xd9b (state 0), seg15:0x3405 (state 9) | 1, 2, 3 | conditions only |
     | 105, the motherboard corridor | seg15:0x31fd (state 6) | 1, 2, 3 | patterns, bevel, vents, pins, texts, the plate, conditions; type 3's cross |
-    | 110 | seg15:0x3284 (state 8) | 1, 3, 4, 5 | f21 = 7 and 253 on type 4 |
-    | 115 | seg15:0x903, in seg15:0x760 (the state-8 scene, [law.md](law.md)) | 1, 3, 4, 5 | f21 = 4 on type 4 |
+    | 110 | seg15:0x3284 (state 8) | 1, 3, 4, 5 | f21 = 7 and −3 (253) on type 4: heights of 70 and −30 world units |
+    | 115 | seg15:0x903, in seg15:0x760 (the state-8 scene, [law.md](law.md)) | 1, 3, 4, 5 | f21 = 4 on type 4: height 40 |
     | 120 | seg15:0x332b (state 9) | 1 | none |
 
     [BYTES IGRAPHIC.DLL 6600 100] [BYTES IGRAPHIC.DLL 6600 105] [BYTES IGRAPHIC.DLL 6600 110] [BYTES IGRAPHIC.DLL 6600 115] [BYTES IGRAPHIC.DLL 6600 120] [BYTES seg15:0x31fd seg15:0x3284 seg15:0x332b seg15:0x3405 seg15:0x903]
   - **Scene 105** at 1024 × 768 has d28 = 1024, d2c = 512, d2e = 154, d4c = 819, c6c = 629, d48 = 927 and d44 = 927. Record 1 gives slot 0 = (−255, 618, 1281, 629) and record 3 slot 1 = (419, 201, 457, 238), neither with the left-face adjustment; core-0003's board ends at y 628 and the far screen between the two computers is black at x 418–458, y 200–238. [BYTES IGRAPHIC.DLL 6600 105] [BYTES ISPACE.DLL seg8:0x0 seg8:0x2920-0x2aaa seg8:0x1832-0x188e] [ORACLE core-0003]
-  - The type-4 and type-5 primitives seg8:0x50ec and seg8:0x4206, which only scenes 110 (state 8) and 115 use, are [OPEN]. [BYTES ISPACE.DLL seg8:0x50ec seg8:0x4206]
+  - The type-4 and type-5 primitives seg8:0x50ec and seg8:0x4206, which only scenes 110 (state 8) and 115 use, are in [Scene record types 4 and 5](#scene-record-types-4-and-5-the-star-disc). [BYTES ISPACE.DLL seg8:0x50ec seg8:0x4206]
 - **33, bitmap font:** maps each character to a glyph of the font bitmap in ISPACE.DLL DGROUP:0x1ea2. It stretches the glyph into `hdc` with a brush of `colour`. `align` 2 right-aligns and 6 centres. The INSPACE wrapper passes cells of 18×20, 12×18 or 9×10 pixels for fonts 0, 1 and 2. [BYTES ISPACE.DLL seg8:0x37a] [BYTES seg10:0x94d6]
   - **Font bitmap.** IGRAPHIC.DLL BITMAP `ALPHABET` is a 1-bpp BI_RGB DIB of 828×20 with colour table [ffffff, 000000]: glyph pixels are index 0 (white), the background index 1. It is one row of 46 cells of 18×20; cell n starts at (18n, 0). Cells 0–25 are A–Z, 26 `\`, 27 '(', 28 ')', 29 ':', 30 '!', 31 '?', 32 ',', 33 '.', 34 '-', 35–44 '0'–'9' and 45 '%'; letters and digits are slanted, segmented shapes. [BYTES IGRAPHIC.DLL BITMAP ALPHABET] [BYTES ISPACE.DLL seg8:0x519 seg8:0x520 seg8:0x522]
   - **Frame.** Ordinal 33 is pascal (`retf 0x16`): hdc [bp+0x1a], hPal [bp+0x18], cell height [bp+0x16], cell width [bp+0x14], align [bp+0x12], colour dword [bp+0xe], x [bp+0xc], y [bp+0xa], text far [bp+6]. [BYTES ISPACE.DLL seg8:0x37a seg8:0x5a9 seg8:0x4a7]
@@ -482,6 +482,290 @@ The ordinal-to-slot pairs come from the lookups at seg10:0x67e7–0x6ad3. The en
     - **Time-out.** seg9:0x3ffe returns the loop's AH: 3 after a normal exit, with both axis bits 0. When a counter's high word reaches 3 the loop runs `xor ax, ax`, so it returns 0, and that axis's DGROUP:0x229e or DGROUP:0x22a0 is clamped to 0xffff. Ordinal 41 treats 0 as the failed read: MessageBeep and 0xA7, on which INSPACE seg11:0x72ce clears `JoyStick` DGROUP:0x8ff4. An axis bit that stays 1, as on a port with no joystick, ends this way. [BYTES ISPACE.DLL seg9:0x4060 seg9:0x406f seg9:0x4079 seg9:0x408a seg9:0x4094 seg9:0x40aa seg9:0x40c2 seg9:0x40c6 seg9:0x3ebf seg9:0x3ec9] [BYTES seg11:0x72ce seg11:0x72d3]
     - What Wine returns for `in al, 0x201` is [OPEN]. [BYTES ISPACE.DLL seg9:0x400d]
   - It always scales each position word to position × 771 / 1000 + 14 (ISPACE.DLL DGROUP:0x229e and ISPACE.DLL DGROUP:0x22a0). A calibration, when set up, scales the result further. [BYTES ISPACE.DLL seg9:0x3ed4] [BYTES ISPACE.DLL seg9:0x3f06] [BYTES ISPACE.DLL seg9:0x3f51]
+
+### Scene record types 4 and 5 (the star disc)
+
+Types 4 and 5 of the scene renderer (ordinal 32) draw the five-pointed stars and the discs of scenes 110 and 115 (the Hall of Justice's landing and the Hall proper, [law.md](law.md)). Type 4 (ISPACE.DLL seg8:0x50ec) is a flat triangle on three floor points, type 5 (ISPACE.DLL seg8:0x4206) a disc: a short cylinder of diameter SX lying on the floor. In this section `seg2`, `seg3`, `seg6` and `seg8` addresses are ISPACE.DLL's; the notation is `mul` = ISPACE.DLL seg3:0xfe (32 × 32, low 32 bits), `ldiv` = ISPACE.DLL seg3:0x130 (signed 32-bit, truncating; the dividend is the dword pushed last, [win16-translation.md](win16-translation.md)), `lo16` = the low word sign-extended, `sext` = sign extension, `isqrt(q, x)` = ISPACE.DLL seg6:0x7f52. `s(y)`, `Yb(s)` and `centre(Yb)` are the box's projection ("Box projection" above). A rendering of both primitives at 1024 × 768 matches the oracle frames of [ORACLE ships-0003] (scene 110, the first Hall frame; scene 115, the Hall with the monitor text) in every pixel except the overlays the Hall draws itself (the ship sprite and the monitor slot): rows 380 to 767 of scene 110 and rows 570 to 767 of scene 115 have the CRC-32 of their RGB bytes 0xd0d19698 and 0x891699e1 in both. Flipping the far-edge loop's test to `jl` changes 238 (scene 110) and 206 (scene 115) pixels there, which confirms the `jg` reading. Scene 110 draws 1808 PatBlts and scene 115 782 for these records. [ORACLE ships-0003]
+
+The record walk (above) visits records 1 ... n − 1 in index order and skips a record whose
+colour and slot bytes are both negative [BYTES ISPACE.DLL seg8:0x1afb-0x1b42]. The type switch in
+seg8:0x15ec tests byte +0x1e for 3, then 5, then 4, then 2 (type 1 earlier) [BYTES ISPACE.DLL
+seg8:0x1895-0x18a4 seg8:0x192d-0x193c seg8:0x19c2-0x19d1 seg8:0x1a58-0x1a69]. Types 4 and 5:
+- test no condition byte and write no output slot (the slot write is inside the type-1 branch,
+  above) and have no text; every record of types 4 and 5 in scenes 110 and 115 has a colour
+  ≥ 0 and slot −1, so all are drawn;
+- compute col = sext8(+0x1d), peak = byte DGROUP:0x1c42[col] (zero-extended), and the level
+  L = trunc(lo16(colour[col][peak] · sext8(+0x20)) / 50) exactly as type 3 (`cbw`, 16 x 16 `imul`,
+  `cwd`, `idiv 0x32`) [BYTES ISPACE.DLL seg8:0x193f-0x198c seg8:0x19d4-0x1a19].
+
+**Type 5 call** (seg8:0x193f-0x19bf, then `add sp, 0x22` at seg8:0x1927): cdecl, far frame
+(`push cs; call near`), arguments from [bp+6] up:
+
+| [bp+] | width | value |
+|---|---|---|
+| +0x06 | dword | X = sext(word +0x01) |
+| +0x0a | dword | Y = sext(word +0x03) (depth) |
+| +0x0e | dword | Z = sext(word +0x05) (height) |
+| +0x12 | dword | SX = sext(word +0x07) |
+| +0x16 | dword | SY = sext(word +0x09) |
+| +0x1a | dword | SZ = sext(word +0x0b) |
+| +0x1e | word | col |
+| +0x20 | word | peak |
+| +0x22 | word | L |
+| +0x24 | word | sext8(f21), **never read** by seg8:0x4206 |
+| +0x26 | word | 2, used by seg8:0x4206 only as scratch (overwritten) |
+
+The same list as the cylinder's call (seg8:0x18a7-0x1924) [BYTES ISPACE.DLL seg8:0x193f-0x19bf].
+
+**Type 4 call** (seg8:0x19d4-0x1a55): cdecl, far frame, `add sp, 0x22`; the dwords are pushed in a
+different order [BYTES ISPACE.DLL seg8:0x1a19-0x1a52]:
+
+| [bp+] | width | value |
+|---|---|---|
+| +0x06 | dword | sext(word +0x01) = x1 |
+| +0x0a | dword | sext(word +0x07) = depth1 |
+| +0x0e | dword | sext(word +0x03) = x2 |
+| +0x12 | dword | sext(word +0x09) = depth2 |
+| +0x16 | dword | sext(word +0x05) = x3 |
+| +0x1a | dword | sext(word +0x0b) = depth3 |
+| +0x1e | dword | k = sext(AX) with AX = 10 · sext8(f21): `mov al, 0xa; imul byte ptr es:[bx+0x21]; cwd` (8-bit signed multiply) |
+| +0x22 | word | col |
+| +0x24 | word | peak |
+| +0x26 | word | L |
+
+So a type-4 record holds three floor points (x, depth) = (+1, +7), (+3, +9), (+5, +0xb), all
+**after the layout solver** (the solver treats them as pos[0..2] and size[0..2]: x2 gets the
+parent's Y added, x3 the parent's Z and SZ; scene 110's records 30 and 31 thus have x3 = 510, not
+500, and the oracle shows exactly that). The renderer takes the solver's resolved `pos` and `size` with no special case.
+
+#### The records of scenes 110 and 115
+
+Headers ([formats.md](formats.md) "Header colours") [BYTES IGRAPHIC.DLL 6600 110] [BYTES IGRAPHIC.DLL 6600 115]:
+- Scene 110: colours (255,255,255), (0,128,255), (255,235,80); count 3; divisors 4, 4, 8; dark
+  (12,12,12), (0,0,40), (60,54,19); peaks 0, 2, 0; ramps 60, 53, 24 shades. Dwords +0x5c 500
+  (mode 6), +0x60 263 (mode 7), +0x64 600, +0x68 800.
+- Scene 115: colours (255,255,255), (0,100,200); count 2; divisors 4, 4; dark (12,12,12),
+  (0,32,96); peaks 0, 2; ramps 60, 26 shades. Dwords 500 (mode 6), 632 (mode 7), 1200, 900.
+- Projection at W = 1024, H = 768 (the Hall passes W, H and zero override words, law.md):
+  scene 110 d28 1024, d2c 512, d2e 201, c6c 614, d4c 614, d48 806, d44 806; scene 115 d28 1024,
+  d2c 512, d2e 485, c6c 691, d4c 1228, d48 402, d44 402.
+
+Records of types 4 and 5, resolved by the layout solver at 1024 x 768:
+
+| scene | rec | type | pos (+1, +3, +5) | size (+7, +9, +0xb) | col | bright | f21 | L |
+|---|---|---|---|---|---|---|---|---|
+| 110 | 28 | 5 | 500, 650, 10 | 250, 250, 30 | 0 | 60 | 0 | 306 |
+| 110 | 29 | 5 | 500, 662, 40 | 225, 225, 30 | 0 | 65 | 0 | 331 |
+| 110 | 30 | 4 | 434, 500, 510 | 683, 731, 887 | 1 | 50 | 7 | 255 |
+| 110 | 31 | 4 | 566, 500, 510 | 683, 731, 887 | 1 | 50 | 7 | 255 |
+| 110 | 32 | 4 | 500, 607, 403 | 731, 809, 810 | 1 | 50 | 7 | 255 |
+| 110 | 55 | 5 | 500, −10, −40 | 700, 700, 20 | 1 | 50 | 0 | 255 |
+| 110 | 56 | 5 | 500, 40, −20 | 600, 600, 0 | 0 | 0 | 0 | 0 |
+| 110 | 57 | 4 | 323, 500, 510 | 107, 235, 650 | 1 | 50 | −3 (253) | 255 |
+| 110 | 58 | 4 | 677, 500, 510 | 107, 235, 650 | 1 | 50 | −3 | 255 |
+| 110 | 59 | 4 | 500, 786, 224 | 235, 442, 443 | 1 | 50 | −3 | 255 |
+| 115 | 17 | 5 | 500, −200, −20 | 500, 500, 30 | 0 | 25 | 0 | 127 |
+| 115 | 18 | 5 | 500, −175, 10 | 450, 450, 30 | 0 | 30 | 0 | 153 |
+| 115 | 19 | 4 | 367, 500, 500 | −132, −36, 275 | 1 | 40 | 4 | 160 |
+| 115 | 20 | 4 | 633, 500, 500 | −132, −36, 275 | 1 | 40 | 4 | 160 |
+| 115 | 21 | 4 | 500, 715, 286 | −36, 119, 120 | 1 | 40 | 4 | 160 |
+
+What they are: a five-pointed star is three triangles, two "legs" (bottom tip, inner bottom vertex,
+top tip: records 30/31, 57/58, 19/20) and the cross-bar (inner bottom vertex, right tip, left tip:
+32, 59, 21). Scene 110: the far pedestal's two discs 28 and 29 carry the small star 30–32 raised 70
+units; the big blue ring is disc 55 with the black disc 56 (level 0, SZ 0) over its middle, and the
+big star 57–59 lies 30 units below the floor plane on it. Scene 115 (the Hall proper): the two
+white discs 17 (lower, wider) and 18 under the ship's pedestal, with the blue star 19–21 raised 40
+units. In both scenes the points of each triangle run front to back (depth1 ≤ depth2 ≤ depth3),
+which the fill relies on (below).
+
+Order against the other types: index order only. Scene 110 draws 28, 29 and the small star after
+the pillars and stairs (records ≤ 27) and before the pedestal column 33 (type 3) and box 34; the
+ring, the black disc and the big star (55–59) last. Scene 115 draws 17–21 after the stairs and
+pillars (2–16) and before the pedestal column 22 (type 3) and the stand box 23 (slot 1), which
+therefore cover the discs' middle.
+
+#### Type 4: seg8:0x50ec, the flat triangle (333 instructions)
+
+```
+// cdecl; args as in 1.1. All "word" results are lo16 of the value shown.
+// P = mul(d4c, d3c), d3c = DGROUP:0xd3c = sext(d28) (the box's projection above)
+for i in 1..3 (point i = (x_i, depth_i)):                  [seg8:0x50fb-0x51c0, 0x51e9-0x5291, 0x52b7-0x537b]
+    s_i  = ldiv(P, ldiv(mul(depth_i, d3c), 1000) + d4c)    // dword, = Projection::scale(depth_i)
+    Yb_i = word(ldiv(mul(s_i, d48), 2000)) + d2e           // = Projection::yb(s_i)
+    x_i' = word( word(ldiv(sext16(c6c − Yb_i) * 1000, d44))   // 16x16 imul kept whole
+               + word(ldiv(mul(x_i, s_i), 1000))
+               + trunc16((W − d28) / 2) )                   // = Projection::centre(Yb_i) + lo16(x_i·s_i/1000)
+    h_i  = word(ldiv(mul(s_i, k), 1000))                    // [bp-0x16], [bp-0x1a], [bp-0x1e]
+// first half: from point 1 (front) to the depth of point 2       [seg8:0x537e-0x541b]
+xi = word(x1' − word(ldiv((i32)sext16(x1' − x3') * (i32)sext16(Yb1 − Yb2),   // 16x16 `imul si`, 32-bit product
+                           sext16(Yb1 − Yb3))))                               // `cwd` divisor; Yb1 = Yb3 faults
+P0 = (xi, Yb2 − h2), P1 = (x2', Yb2 − h2)
+if (xi > x2') swap P0.x, P1.x                                  // signed `jle` at seg8:0x53dc
+P2 = P3 = (x1', Yb1 − h1)
+seg8:0x1fe6(P, col, peak, L, A = Yb1, B = Yb2, 2, rows = 1)
+// second half: from the depth of point 2 to point 3 (back)        [seg8:0x541e-0x5464]
+P3 = (P0.x, P0.y), P2 = (P1.x, P1.y)          // the previous back edge becomes the front edge
+P0 = P1 = (x3', Yb3 − h3)
+seg8:0x1fe6(P, col, peak, L, A = Yb2, B = Yb3, 2, rows = 1)
+```
+
+The point array is at [bp−0x3e]: P0 = ([bp−0x3e], [bp−0x3c]), P1 = ([bp−0x3a], [bp−0x38]),
+P2 = ([bp−0x36], [bp−0x34]), P3 = ([bp−0x32], [bp−0x30]); the strip filler reads P[k] at +4k
+(seg8:0x1ffa-0x2010) [BYTES ISPACE.DLL seg8:0x1ffa-0x2010]. Its arguments are (points far,
+colour, peak, level, A, B, a word it overwrites with 5, rows flag) (the strip filler above), here pushed
+`1, 2, B, A, L, peak, col, ss:[bp−0x3e]` [BYTES ISPACE.DLL seg8:0x53ff-0x541b seg8:0x5448-0x5464].
+Note the first half's left/right P0.x/P1.x are the projected x2' and xi (the point on the edge
+1–3 at Yb2's row, interpolated by Yb), both at the height h2 of point 2. No GDI call of its own,
+no rand(), no sound, no slot. The shading is the strip filler's: each strip's level
+sar16(lo16(L2·(Yi − d2e)²/(c6c − d2e)²), 1), L2 = sext(lo16(2L)) (the strip filler above), so the
+star is darker at the back.
+
+#### Type 5: seg8:0x4206, the disc (1338 instructions)
+
+Locals and their roles (all `[bp−n]`): 0x74/0x72 L2 dword; 0x9c/0x9a R dword; 0xc0/0xbe s_f;
+0xc2 Yb_f; 0xc6 zp_f; 0xca szp_f; 0x0e/0x0c s (current sample); 0xcc Yb_m; 0xd0 xp_m; 0xd4 sxp_m;
+0x42 centre_m; 0x8c / 0x84 left_m; 0x88 / 0x80 right_m; 0x8a bot_m; 0x82 top_m; 0x86 bot_f; 0x7e
+top_f; 0x1e/0x1c Ry dword; 0x1a/0x18 Rs dword; 0x94/0x92 Xl; 0x98/0x96 Xr; 0xac/0xaa Y + SX;
+0xb0/0xae Y; 0xa0/0x9e the loop variable (xw, later yw); 0xb4/0xb2 Yc = Y + R; 0x38, 0x3a, 0x3c
+the current sample's x, bottom, top (cap: x_left, —, y); 0x36 the cap's x_right; 0xba, 0xb8,
+0xb6, 0xbc the previous sample's x, bottom, top, x_right; 0x60/0x64/0x5e/0x62 the last drawn
+strip's left/right/y; 0x68/0x6c the strip before it (pl, pr); 0x6e the old brush.
+
+```
+// set-up                                                        [seg8:0x4216-0x450c]
+L2  = sext(word(2·L))                                           // [bp-0x74] dword
+R   = ldiv(SX, 2)                                               // [bp-0x9c] dword, 32-bit divide
+s_f = s(Y);  Yb_f = Yb(s_f)
+zp_f = ldiv(mul(Z, s_f), 1000);  szp_f = ldiv(mul(SZ, s_f), 1000)
+s_m = s(ldiv(SY, 2) + Y);  Yb_m = Yb(s_m)                       // SY is read only here
+xp_m = ldiv(mul(X, s_m), 1000);  sxp_m = ldiv(mul(SX, s_m), 1000)
+centre_m = word(centre(Yb_m) + word(xp_m))
+hm = word(ldiv(sxp_m, 2))
+left_m = centre_m − hm;  right_m = hm + centre_m
+bot_m = Yb_m − word(ldiv(mul(Z, s_m), 1000))
+top_m = bot_m − word(ldiv(mul(SZ, s_m), 1000))
+Rs  = sext(trunc16((right_m − left_m) / 2))                     // `cwd; sub ax,dx; sar ax,1; cwd`
+bot_f = Yb_f − word(zp_f);  top_f = bot_f − word(szp_f)
+Ry  = sext(word(top_f − top_m));  if (Ry == 0) Ry = 1           // [bp-0x1e] dword
+Xl  = X − ldiv(SX, 2);  Xr = ldiv(SX, 2) + X;  Yfar = SX + Y    // 32-bit
+dc2 = mul(sext(c6c − d2e), sext(c6c − d2e))
+K(Yb) = ldiv(mul(L2, mul(sext16(Yb − d2e), sext16(Yb − d2e))), dc2)   // pushes: dc², L2, (Yb−d2e)²
+// a sample on the circle's edge at x = xw (both side loops)       [seg8:0x4556-0x4757, 0x48d3-0x4ad8]
+sample(xw, far):
+    negsq = mul(X − xw, xw − X)                                 // [bp-0xd4] = −(xw − X)²
+    q     = mul(R, R) + negsq                                   // [bp-0x78]
+    g     = labs32(R) − ldiv(mul(labs32(xw − X), 3), 4)         // seg2:0x824 twice; 3|d|/4
+    r     = sext(word(isqrt(q, g)))                             // seg6:0x7f52, AX only, then `cwd`
+    depth = far ? r + R + Y : R − r + Y                         // far edge / near edge
+    s     = s(depth);  Yb = Yb(s)                               // [bp-0xe], [bp-0x5a] = [bp-0xd8]
+    x     = word(centre(Yb) + word(ldiv(mul(xw, s), 1000)))     // [bp-0x38]
+    (dead: ldiv(mul(Z, sext(word(s))), −1000) is computed and dropped at seg8:0x46eb / 0x4a6c)
+    bottom = word(word(ldiv(mul(Z, s), −1000)) + word(ldiv(mul(s, d48), 2000)) + d2e)   // = Yb − word(Z·s/1000)
+    top    = bottom − word(ldiv(mul(SZ, sext(word(s))), 1000))  // note sext(lo16(s)) here
+// loop 1, far edge; loop 2, near edge                             [seg8:0x4512-0x487a, 0x487d-0x4bfb]
+for far in (1, 0):
+    for (xw = Xl; xw < ldiv(0, Rs) + Xr; xw += ldiv(SX, Rs)):  // ldiv(0, Rs) = 0; Rs = 0 faults
+        prev = (x, bottom, top)                                 // saved before the sample: [bp-0xba], [bp-0xb8], [bp-0xb6]
+        sample(xw, far)
+        if !(xw > Xl): continue                                 // the first sample never draws
+        if far  and !(prev.x > x): continue                     // `jg`  at seg8:0x477a
+        if !far and !(prev.x < x): continue                     // `jl`  at seg8:0x4afb
+        F = ldiv(mul(negsq, 128), mul(Xl − X, Xl − X)) + 192    // `shl` by 7 through seg3:0x1ca; + 0xc0 with adc
+        v = ldiv(mul(F, sext(word(K(Yb)))), 128)
+        if v > 0xfff (signed 32): v = 0xfff
+        level = word(v sar 1)                                   // 32-bit `sar dx,1; rcr ax,1`
+        brush = CreateSolidBrush(seg8:0x27f0(col, peak, level)); old = SelectObject(DC, brush)
+        PatBlt(DC, prev.x, prev.top, word(x − prev.x), word(prev.bottom − prev.top), PATCOPY)
+        DeleteObject(SelectObject(DC, old))
+// the top cap                                                   [seg8:0x4bfe-0x50dd]
+Yc = R + Y
+if !(top_m > d2e): return                                       // signed `jg` at seg8:0x4c1b
+step = ldiv(SX, Ry < 2 ? 2 : Ry)                                // max(Ry, 2), signed 32-bit test
+cap: prev row values start as loop 2's last (x, top) and an unwritten [bp-0x36]
+for (yw = Yfar; Y − step < yw; yw −= step):                     // signed 32-bit compare
+    s = s(yw)
+    q = mul(R, R) + mul(Yc − yw, yw − Yc)
+    prev = (xl, y, xr)                                          // [bp-0xba], [bp-0xb6], [bp-0xbc]
+    g  = labs32(R) − ldiv(mul(labs32(yw − Yc), 3), 4)
+    hw = sext(word(isqrt(q, g)))                                // called twice with the same (q, g)
+    Ybr = Yb(s)                                                 // [bp-0x5a]
+    xl = word(centre(Ybr) + word(ldiv(mul(X − hw, s), 1000)))   // [bp-0x38]
+    xr = word(centre(Ybr) + word(ldiv(mul(hw + X, s), 1000)))   // [bp-0x36]
+    s16 = sext(word(s))
+    y  = word(Ybr − (word(ldiv(mul(Z, s16), 1000)) − word(ldiv(mul(SZ, s16), −1000))))   // = Ybr − Zp − SZp
+    if !(Yfar > yw): continue                                   // the first row draws nothing
+    h = word(y − prev.y)                                        // [bp+0x26], [bp-0xde]
+    level = sar16(word(K(Ybr)), 1)                              // 16-bit `sar ax, 1`
+    brush = CreateSolidBrush(seg8:0x27f0(col, peak, level)); old = SelectObject(DC, brush)
+    PatBlt(DC, prev.xl, prev.y, word(prev.xr − prev.xl), h, PATCOPY)
+    nl, nr, ny = prev.xl, prev.xr, prev.y
+    if (Yfar − step > yw):                                      // from the third row on
+        for k = 1 .. h − 1:                                     // 16-bit: w = idiv16(mul16(d, k), h)
+            if (pl > nl) PatBlt(DC, pl, ny − h + k,     (nl − pl)·k/h, 1, PATCOPY)
+            elif (pl < nl) PatBlt(DC, nl, ny − k + h − 1, (pl − nl)·k/h, 1, PATCOPY)
+            if (pr > nr) PatBlt(DC, nr, ny − k + h − 1, (pr − nr)·k/h, 1, PATCOPY)
+            elif (pr < nr) PatBlt(DC, pr, ny − h + k,     (nr − pr)·k/h, 1, PATCOPY)
+    pl, pr = nl, nr
+    DeleteObject(SelectObject(DC, old))                         // after the staircases
+```
+
+Notes for the implementer:
+- Widths: every `word(...)` is a 16-bit register value; sums of words wrap at 16 bits; the
+  products and quotients named `mul`/`ldiv` are 32-bit. `labs32` is ISPACE.DLL seg2:0x824 (a cdecl
+  one-dword call, `add sp, 4`; above). The shift by 7 is ISPACE.DLL seg3:0x1ca (DX:AX by CL)
+  [BYTES ISPACE.DLL seg8:0x47ec-0x47fb seg8:0x4b6d-0x4b7c].
+- `isqrt(q, x)` = ISPACE.DLL seg6:0x7f52 (`retf 8`): **q is the first push** ([bp+0xa]) and **x the
+  last** ([bp+6]); three passes of { if x < 2 (signed 32) then x = 2; x += ldiv(q − mul(x, x),
+  mul(x, 2)) }; it returns AX only, which every caller sign-extends with `cwd` [BYTES ISPACE.DLL
+  seg6:0x7f5f-0x7fc5 seg8:0x45ea-0x45f1 seg8:0x4967-0x496e seg8:0x4e91-0x4e98 seg8:0x4f3f-0x4f4a].
+  In declaration order ([pitfalls.md](pitfalls.md) "Calls are written in declaration order") it is seg6:0x7f52(q, x); the cylinder uses the same routine. With q = 0 (the far tip
+  and the side ends) three steps do not converge: the cap's first drawn strip is about R/32 wide,
+  the original's shape.
+- seg8:0x27f0(colour, peak, level) is pascal (`retf 6`), here pushed `col, peak, level` after the
+  hdc that SelectObject consumes [BYTES ISPACE.DLL seg8:0x47c4-0x4840 seg8:0x4b45-0x4bc1
+  seg8:0x501d-0x5075].
+- The far-edge loop draws only where the projected x of successive samples falls (rounding steps
+  near the ends; for scenes 110 and 115 it draws 3 columns of record 17 and 2 of record 18, then
+  the cap covers most of them). The near-edge loop is the visible rim band. Uninitialised locals
+  (the first sample's prev values, the cap's first prev x_right, pl/pr before the first strip)
+  never reach GDI: the first sample of each loop and the first two cap rows skip the reads.
+- The cap's last row can lie past Y (yw ≤ Y, q < 0): its hw is garbage but only its y is used
+  (the h of the last strip).
+- Loops that would hang or fault in the original, none reached by the five scenes: Rs = 0 (divide
+  fault at seg8:0x4535), ldiv(SX, Rs) = 0 or ldiv(SX, max(Ry, 2)) = 0 (an endless loop), Yb1 = Yb3
+  in type 4 (divide fault at seg8:0x53b7).  A zero step is an endless loop (an ADR 0016 site).
+- GDI: only CreateSolidBrush, SelectObject, PatBlt (PATCOPY 0x00F00021) and DeleteObject on the
+  memory DC ISPACE.DLL DGROUP:0x1c66 [BYTES ISPACE.DLL seg8:0x4206-0x50e8]; one brush per column
+  or row, created, selected, used and deleted (the staircases use the row's brush). No rand(), no
+  sound, no slot.
+- Palette entries: through seg8:0x27f0 only, the colour's command-6 ramp DGROUP:0x1c4c[col] ...
+  DGROUP:0x1c56[col] at 8 bpp, PALETTERGB above (above). Scene 110 uses ramps 0 (white, 60
+  shades) and 1 (blue, 53); scene 115 ramps 0 (60) and 1 (blue, 26).
+#### How the disc looks in the oracle
+
+Frames: **k1/f6-47** (13:13:47, the first Hall frame, scene 110: the corridor, the big blue ring and
+star in front, the small star on the far pedestal under the arriving ship) and **k1/f6-50** (scene
+115: the pillars, the monitor, the stairs and the two white discs with the blue star; f6-48 ...
+f6-95 all hold scene 115 with the monitor text). Measured visible extents (from the oracle pixels
+owned by each record; x, y inclusive):
+- Scene 115 lower disc (r17): x 260..764 (centre 512, half-width 252), y 662..754; greys (70,70,70)
+  ... (255,255,255); (512, 750) = (255,255,255), (270, 700) = (94,94,94). Upper disc (r18): x
+  286..738 (centre 512, half-width 226), y 620..713; (80,80,80) ... (255,255,255); (330, 645) =
+  (142,142,142). Star (r19–21): x 313..713, y 634..671; (0,65,131) ... (0,100,201); (400, 660) =
+  (0,90,180).
+- Scene 110 ring (r55): x 264..758 (centre 511, half-width 247), y 402..660; (0,27,55) ...
+  (0,128,255); (512, 655) = (0,128,255), (300, 560) = (0,88,176). Inner black disc (r56): x
+  304..719, y 409..606. Big star (r57–59): x 349..680, y 412..581; (0,29,58) ... (0,91,183);
+  (512, 500) = (0,57,115). Pedestal discs (r28, r29): x 456..567, y 339..393.
+
+These are depth-24 colours (the oracle's Wine); a 256-colour display maps them through the command-6 ramps as for scenes 100 and 105 ([ADR 0007](../decisions/0007-palette.md)).
+
+---------------------------------------------------------------------------------------------------
+#### Guards the arithmetic needs
+- seg8:0x50ec divides by sext(Yb1 − Yb3) (seg8:0x53a5-0x53b7), zero when points 1 and 3 project to the same row. seg8:0x4206 divides by Rs in every loop test and step (seg8:0x452b-0x4535, seg8:0x4512-0x451e and the near-loop copies), zero when right_m − left_m is −1, 0 or 1 (a disc under 2 px wide at its middle depth); by (c6c − d2e)² in K (seg8:0x478e-0x47bc, seg8:0x4b0f-0x4b3d, seg8:0x502f-0x505e), zero when header +0x68·H/1000 equals d2e; and by ldiv(SX, 2)² in F (zero for SX of −1 … 1). What seg3:0x130 does with a zero divisor is not known; the original faults (ADR 0016 sites). [BYTES ISPACE.DLL seg8:0x53a5-0x53b7 seg8:0x452b-0x4535]
+- A far-edge column is drawn only when prev_x > cur_x, so its width cur_x − prev_x is always negative; the left-side staircases always have negative widths; the heights prev_bottom − prev_top and cur_y − prev_y can be negative too. The rendering matched the oracle only with Wine's rule for a PatBlt of negative extent (the rectangle spans x + w + 1 … x, [REF Wine dlls/gdi32 get_bounding_rect]); real Windows may place such a rectangle one pixel differently. [OPEN]
+- [bp+0x24] (sext8(+0x21)) is never read by the disc, so byte +0x21 has no effect on a type-5 record; [bp+0x26] (the pushed 2) is reused as a scratch word. [BYTES ISPACE.DLL seg8:0x4206-0x50e8]
 
 ## What ISPACE.DLL owns
 | Area | Owner | Evidence |
