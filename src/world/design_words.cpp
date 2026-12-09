@@ -56,7 +56,10 @@ std::int16_t design_half_side(std::int16_t side, int size_level) {
 
 std::int16_t design_band(std::int8_t bod_1a, int size_level) {
     const std::int16_t v = static_cast<std::int16_t>(bod_1a);              // cbw [BYTES seg14:0x2070]
-    const std::int16_t sh = w16(static_cast<long>(v) << (size_level & 0x1f));  // shl ax, cl [BYTES seg14:0x207e]
+    // shl ax, cl [BYTES seg14:0x207e]; the word is shifted unsigned, since C++17 leaves a left
+    // shift of a negative value undefined
+    const std::uint32_t u = static_cast<std::uint32_t>(static_cast<std::uint16_t>(v)) << (size_level & 0x1f);
+    const std::int16_t sh = w16(static_cast<long>(u & 0xffffu));
     return half16(static_cast<std::int16_t>(sh >> 1));                        // sar 1; cwd; sub; sar 1 [BYTES seg14:0x2080-0x208b]
 }
 

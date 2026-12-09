@@ -146,8 +146,9 @@ void player_stats(Setup& st) {
     ps.score = static_cast<long>(w.score);                        // dword DGROUP:0x1e58
     ps.captured = world::word_at(s, 0xd2);                        // DGROUP:0x7162
     ps.destroyed = world::word_at(s, 0xd0);                       // DGROUP:0x7160
-    ps.credit = static_cast<long>(static_cast<std::uint16_t>(s.wdc)) |
-                (static_cast<long>(s.wde) << 16);                 // dword +0xdc DGROUP:0x716c
+    // dword +0xdc DGROUP:0x716c; the high word is multiplied, since C++17 leaves a left shift of
+    // a negative value undefined
+    ps.credit = static_cast<long>(s.wde) * 65536 + static_cast<long>(static_cast<std::uint16_t>(s.wdc));
     ps.resources = world::word_at(s, 0xce);                       // DGROUP:0x715e
     // seg17:0x4068: ship word +0x26 = 100 around seg13:0x33d6(ship), which stores +0xd8, and
     // +0x26 back [BYTES seg17:0x407b-0x4096]. The original runs it when the page is typed; the

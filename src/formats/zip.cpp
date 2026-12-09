@@ -56,6 +56,13 @@ public:
         if (pos_ >= n_) throw FormatError("deflate: stream truncated");
         return p_[pos_++];
     }
+    // Two bytes, low first. The reads are separate statements: the operands of `|` have no fixed
+    // order of evaluation, so `byte() | (byte() << 8)` may take the high byte first.
+    std::uint16_t word() {
+        const std::uint32_t lo = byte();
+        const std::uint32_t hi = byte();
+        return static_cast<std::uint16_t>(lo | (hi << 8));
+    }
 
 private:
     const std::uint8_t* p_;
@@ -154,8 +161,8 @@ std::vector<std::uint8_t> inflate(const std::uint8_t* p, std::size_t n, std::siz
         const std::uint32_t type = br.bits(2);
         if (type == 0) {  // stored (RFC 1951 3.2.4)
             br.align();
-            const std::uint16_t len = static_cast<std::uint16_t>(br.byte() | (br.byte() << 8));
-            const std::uint16_t nlen = static_cast<std::uint16_t>(br.byte() | (br.byte() << 8));
+            const std::uint16_t len = br.word();
+            const std::uint16_t nlen = br.word();
             if (static_cast<std::uint16_t>(~nlen) != len) throw FormatError("deflate: bad stored length");
             if (len > limit - out.size()) over_limit();
             for (std::uint32_t k = 0; k < len; ++k) out.push_back(br.byte());

@@ -608,7 +608,7 @@ bool ship_page_stats(world::World& w, int i, ShipStats& st, const std::function<
     st.score = static_cast<long>(w.score);       // dword DGROUP:0x1e58
     st.captured = world::word_at(s, 0xd2);       // +0xd2
     st.destroyed = world::word_at(s, 0xd0);      // +0xd0
-    st.credit = static_cast<long>(static_cast<std::uint16_t>(s.wdc)) | (static_cast<long>(s.wde) << 16);  // +0xdc
+    st.credit = static_cast<long>(s.wde) * 65536 + static_cast<long>(static_cast<std::uint16_t>(s.wdc));  // +0xdc
     st.resources = world::word_at(s, 0xce);      // +0xce
     // seg17:0x4068: ship word +0x26 = 100 around seg13:0x33d6(ship) and restored [BYTES
     // seg17:0x407b-0x4096]; the records do not change during the briefing, so the port rates the
