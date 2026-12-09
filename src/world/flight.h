@@ -153,7 +153,8 @@ public:
     // seg11:0x5daa seg11:0x5db9]. The defaults: none.
     virtual std::int16_t special_places() { return 0; }
     virtual RingPlace special_place(int k) { return (void)k, RingPlace{}; }
-    // seg13:0x59e8(ship, 0x0e) [OPEN].
+    // seg13:0x59e8(14, ship): 1 when the ship shows in a target display or the Smart window
+    // (target_shown.h); the default answers 0.
     virtual bool seg13_59e8(int ship) { return (void)ship, false; }
     // Command mode's "drifting" line (seg11:0x6550-0x65a2) [OPEN].
     virtual void command_mode_line() {}

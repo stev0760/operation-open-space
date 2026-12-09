@@ -51,6 +51,12 @@ enum class Img : int {
     // seg13:0x5c22's ship-pool picture [BYTES seg13:0x5cdd-0x5ce9 seg13:0x60c8-0x60cd] (M5 s3
     // fixer).
     kShipSprite,
+    // DGROUP:0x39e8[0]: the defenders' DEF sheet (gfx/def_sheet.h), the source of seg13:0x5c22's
+    // pool-2 picture [BYTES seg13:0x5cb0-0x5cda] (M5 s5).
+    kDefSheet,
+    // DGROUP:0x3a14 (image slot 0x16): the nine virus cells of seg10:0x58ce, the source of
+    // seg13:0x5c22's pool-9 picture [BYTES seg13:0x5cfd] (M5 s5).
+    kVirusCells,
     kCount
 };
 
@@ -122,10 +128,12 @@ public:
                            int b) = 0;
     virtual void set_pixel(Img dst, int x, int y, Colour c) = 0;
     // SetStretchBltMode(dst, COLORONCOLOR) and StretchBlt(dst, x, y, w, h, src, sx, sy, sw, sh,
-    // rop): seg13:0x5c22's picture [BYTES seg13:0x5c93-0x5c98 seg13:0x60e1]. A canvas without
-    // the call draws nothing (the default).
+    // rop) with `brush` selected in the destination for the call (MERGECOPY uses it, the pool-2
+    // picture): seg13:0x5c22's picture [BYTES seg13:0x5c93-0x5c98 seg13:0x60e1 seg13:0x5cc6-0x5cda
+    // seg13:0x60e6-0x60f2]. A canvas without the call draws nothing (the default).
     virtual void stretch_blt(Img /*dst*/, int /*x*/, int /*y*/, int /*w*/, int /*h*/, Img /*src*/,
-                             int /*sx*/, int /*sy*/, int /*sw*/, int /*sh*/, std::uint32_t /*rop*/) {}
+                             int /*sx*/, int /*sy*/, int /*sw*/, int /*sh*/, std::uint32_t /*rop*/,
+                             const Brush& /*brush*/ = Brush::none()) {}
     // seg10:0x949c, ISPACE.DLL ordinal 34: the bevelled frame of `style`.
     virtual void frame(Img dst, int x, int y, int w, int h, int style) = 0;
     // seg10:0x94c4, ISPACE.DLL ordinal 33: the bitmap font on the window DC.

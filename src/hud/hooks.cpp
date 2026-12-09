@@ -23,6 +23,8 @@
 #include "formats/ships.h"
 #include "gfx/launch_ship.h"
 #include "gfx/ship_flame.h"
+#include "hud/defender_draw.h"
+#include "hud/defender_menu.h"
 #include "hud/design.h"
 #include "hud/gdi_canvas.h"
 #include "hud/hooks.h"
@@ -44,6 +46,8 @@
 #include "world/callin.h"
 #include "world/cheats.h"
 #include "world/commands.h"
+#include "world/defenders.h"
+#include "world/effects.h"
 #include "world/flight.h"
 #include "world/flight_hooks.h"
 #include "world/hooks.h"
@@ -55,6 +59,8 @@
 #include "world/roster.h"
 #include "world/roster_build.h"
 #include "world/shift.h"
+#include "world/target_shown.h"
+#include "world/viruses.h"
 #include "world/visit.h"
 #include "world/world.h"
 #include "dialogs/ambulance_options.h"
@@ -177,7 +183,14 @@ std::string lang_text(int id) {
 // seg3:0x19b8-0x1a1d] (read for the integration; no verifier has checked it).
 std::string ship_design_name(int i) {
     world::World& wd = world::current();
-    if (i < 0 || i >= world::kShipCount) return {};
+    if (i < 0 || i >= world::kShipCount) {
+        // A ship record outside the eight (seg3:0xf4's defender owner word DGROUP:0x5306 + 0x24k
+        // for an owner pool other than 0) reads past DGROUP:0x7090 in the original; the port names
+        // nothing and logs once [DESIGN ADR 0016 decision 2].
+        static bool once = false;
+        world::guard_todo(once, "a target's ship record outside the eight names no design", "seg3:0x2f0");
+        return {};
+    }
     const int n = wd.ship(i).design_index;
     return n >= 0 && n < world::kShipCount ? wd.design_names[static_cast<std::size_t>(n)] : std::string();
 }
@@ -468,15 +481,11 @@ public:
                        : 1;
         };
         v.ship_147 = [](int r) { return r >= 0 && r < world::kShipCount ? int{w().ship(r).radar_hide} : 0; };
-        // The defender table DGROUP:0x52fe (world/collide.h CollideGlobals::defenders); an entry
-        // past its end reads 0 / -1 / 0 [DESIGN].
-        const auto def = [](int r) -> const world::DefenderEntry* {
-            const auto& d = world::collide_globals().defenders;
-            return r >= 0 && r < static_cast<int>(d.size()) ? &d[static_cast<std::size_t>(r)] : nullptr;
-        };
-        v.def_00 = [def](int r) { return def(r) ? int{def(r)->w00} : 0; };
-        v.def_pool = [def](int r) { return def(r) ? int{def(r)->owner_pool} : -1; };
-        v.def_rec = [def](int r) { return def(r) ? int{def(r)->owner_rec} : 0; };
+        // The defender entry DGROUP:0x52ec + 0x24·r (world/defenders.h); past the 32 entries it
+        // reads 0 [DESIGN ADR 0016 decision 2] (M5 s5).
+        v.def_00 = [](int r) { return int{world::defender_table().at(r).state}; };
+        v.def_pool = [](int r) { return int{world::defender_table().at(r).owner_pool}; };
+        v.def_rec = [](int r) { return int{world::defender_table().at(r).owner_rec}; };
         v.gate_post_live = [](int r) { return world::gate_post_live(w(), r); };
         return v;
     }
@@ -527,8 +536,17 @@ public:
             out.cloaked = s.be8;
             out.obj_w28 = world::word_at(o, 0x28);
         }
+        // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state DGROUP:0x52fe
+        // + 0x24·r (seg13:0x5c22 cases 2 and 9) (M5 s5).
+        if (p == 2 || p == 9) {
+            out.obj_w28 = world::word_at(o, 0x28);
+            out.b6a = world::effect_state().dg_b6a;
+            if (p == 2) out.def_state = world::defender_table().at(r).state;
+        }
         if (g_canvas) {
             g_canvas->set_image(Img::kIconStrip, world::icon_strip());
+            if (p == 2) g_canvas->set_image(Img::kDefSheet, world::slot_image(0));      // DGROUP:0x39e8
+            if (p == 9) g_canvas->set_image(Img::kVirusCells, world::slot_image(0x16));  // DGROUP:0x3a14
             // Slot 14 + r, the icon's own image (hud/icon_images.h) (M4 s5 ICONS).
             if (p == 0 && r < world::kIconRecords)
                 g_canvas->set_image(Img::kIconOwn, world::slot_image(world::kIconOwnSlot + r));
@@ -673,6 +691,16 @@ public:
             // seg3:0x3c7].
             t8718_ = lang(0x8a3);
             t960a_ = lang(0x8a4);
+        } else if (p == 2) {
+            // seg3:0x2f0-0x393: "Defender" + string 2210 (none in ENG_LANG.DLL: empty), and "Icon N"
+            // or the owner ship's design name (hud/defender_draw.h defender_target_lines) (M5 s5).
+            const world::Defender& e = world::defender_table().at(r);
+            const TargetLines t = defender_target_lines(lang(0x9a), lang(0x8a2), e.owner_pool, e.owner_rec,
+                                                        lang(0x98), ship_design_name(e.owner_rec));
+            t8718_ = t.t8718;
+            t960a_ = t.t960a;
+        } else if (p == 9) {
+            t8718_ = virus_target_lines(lang(0xaa)).t8718;  // seg3:0x3d7-0x3db, seg3:0x40b-0x428 (M5 s5)
         } else if (target_kind(p, r) != 0) {
             // seg3:0x3fb-0x419: an exit gate (seg13:0x371c != 0), string 585 "Exit Gate"
             // (hud/target.h gate_label) (M4 s4 fixer B).
@@ -1588,6 +1616,40 @@ void install_hud_hooks(App& app) {
     wl.smart_window = [] { return smart_exists(); };  // DGROUP:0x95fe != 0
     wl.all_ships_notice = [](int n) { all_ships_notice(n); };
     world::wave_links().watch_window = [] { return watch_exists(); };  // DGROUP:0x95fc != 0
+    // seg13:0x59e8's words (world/target_shown.h) for its three callers: the icon dissolve, the
+    // ship mover's body thrust and the virus mover (M5 s5).
+    world::set_target_shown_source([] {
+        world::TargetShownWords s;
+        s.icon_column = icon_column_exists();          // DGROUP:0x9458
+        s.smart_window = smart_exists();               // DGROUP:0x95fe
+        s.watch_window = watch_exists();               // DGROUP:0x95fc
+        s.info_mode = world::frame_globals().info_mode;  // DGROUP:0xa76, the frame's copy
+        s.ship_pool = world::current().roles.ships;                 // DGROUP:0x9324
+        if (Hud* h = ::is::hud::hud())
+            for (int k = 0; k < 3; ++k) {
+                s.mark_pool[k] = static_cast<std::int16_t>(h->info().mark(k).pool);  // DGROUP:0x6e54 + 0x1e·k
+                s.mark_rec[k] = static_cast<std::int16_t>(h->info().mark(k).rec);    // DGROUP:0x6e52 + 0x1e·k
+            }
+        return s;
+    });
+    world::virus_links().shown = [](int pool, int rec) { return world::target_shown(pool, rec); };  // seg12:0x5510
+    // seg2:0x170e on the window's menu DGROUP:0x90fa (hud/defender_menu.h) (M5 s5).
+    world::wave_links().menu_refresh = [] {
+        world::World& wd = world::current();
+        MenuRefreshWords m;
+        m.menu_on = g.keys.menu;                            // DGROUP:0x90f6
+        // The callers run inside the wave frame, whose copies of DGROUP:0x9134 and 0x95bc are live.
+        m.play_mode = world::flight_globals().play_mode;    // DGROUP:0x9134
+        m.all_ships = smart_rows_count();                   // DGROUP:0x95fa
+        m.icons_left = wd.icons_b;                          // DGROUP:0x91fc
+        m.player_game = world::flight_globals().demo;       // DGROUP:0x95bc
+        m.screen_state = static_cast<int>(g.game.state());  // DGROUP:0x90f4
+        m.defenders = player_defender_count(wd.pools.in_use(2), wd.player, [](int k) {
+            const world::Defender& e = world::defender_table().at(k);
+            return DefenderOwner{e.owner_pool, e.owner_rec};
+        });
+        apply_menu_plan(g.menu, menu_refresh_plan(m));
+    };
     world::wave_end_links().watch_windows = [](int m) { return watch_windows(m); };  // seg13:0x65f2(m)
     // seg3:0x1d0a's demo give-up calls seg4:0x78(s) [BYTES seg3:0x2223-0x2226] (WATCH binding 9);
     // the design byte +0x44 (body byte +9 bit 0x20) has no home in the port's design words, so

@@ -54,10 +54,10 @@ public:
 
 class CHost : public CommandHost {
 public:
-    std::vector<DefenderEntry> table;
+    DefenderTable table;  // a local DGROUP:0x52ec
     void capture_count(int, int) override {}
     void attitude_change(World&, int, int, int, int, int, int) override {}
-    std::vector<DefenderEntry>* defenders() override { return &table; }
+    DefenderTable* defenders() override { return &table; }
 };
 
 struct Rig {

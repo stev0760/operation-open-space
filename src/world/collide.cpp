@@ -31,11 +31,6 @@ ScreenPoint screen_of(CollideCtx& x, const ObjectRecord& o) {
     return world_to_screen(x.view, o.x, o.y, x.g.wave_kind, x.g.dg_9eb5, x.g.dg_9130);
 }
 
-DefenderEntry g_scratch_defender{};
-DefenderEntry& defender(CollideGlobals& c, int k) {
-    if (k < 0 || k >= static_cast<int>(c.defenders.size())) return g_scratch_defender = DefenderEntry{};
-    return c.defenders[static_cast<std::size_t>(k)];
-}
 template <typename T, std::size_t N>
 T& entry(std::array<T, N>& a, int k, T& scratch) {
     if (k < 0 || k >= static_cast<int>(N)) return scratch = T{};
@@ -473,6 +468,7 @@ std::int16_t call_on_damage(CollideCtx& x, int pool, int rec, std::int16_t a) {
     // seg16:0x85e, the ambulance's: `xor ax, ax` between the prologue and the epilogue, no
     // write (s3-contact-verify.md claim 1) [BYTES seg16:0x868] (M5 s3 CONTACT, D5).
     if (id == kDamagePool7) return 0;
+    if (id == kDamagePool2) return defender_on_damage(x, pool, rec, a);  // seg8:0x95f2 (defenders.h) (M5 s5)
     // seg7:0x2652, the generic handler of the missiles and the other generic records (missile.h
     // generic_on_damage); its far call through +0x66 is CollideHost::on_destroy (M4 s2 fixer).
     if (id == kDamageGeneric) {
@@ -621,12 +617,12 @@ std::int16_t dispatch(CollideCtx& x, int tp, int tr, int xp, int xr, std::int16_
                 }
             }
             if ((tp == ships || tp == 0) && c.w0b0c != 0) {
-                const DefenderEntry& dc = defender(c, cr);
-                if (cp == ships || (cp == 2 && !(dc.owner_pool == tp && dc.owner_rec == tr))) {
-                    for (int k = 0; k < static_cast<int>(c.defenders.size()); ++k) {
-                        const DefenderEntry& d = c.defenders[static_cast<std::size_t>(k)];
-                        if (d.owner_pool == tp && d.owner_rec == tr) x.h.seg8_9028(k, 10, cp, cr);
-                    }
+                // Entry cr is read only for cp = 2 [BYTES seg8:0x6159-0x619b]
+                if (cp == ships || (cp == 2 && !(defender_table().at(cr).owner_pool == tp &&
+                                                 defender_table().at(cr).owner_rec == tr))) {
+                    // [BYTES seg8:0x619b-0x61d4] (defenders.h defenders_on_attacker)
+                    defenders_on_attacker(w, defender_table(), tp, tr, cp, cr,
+                                          [&x](int k, int s, int p, int r) { x.h.seg8_9028(k, s, p, r); });
                     if (cp == ships && tp == ships) {
                         if (!(xp == ships && big == 0)) attack_reaction(x, tr, cr, a, 1);  // seg4:0x5e8e
                         const ShipRecord& ts = ship_at(w, tr);
@@ -664,7 +660,7 @@ std::int16_t dispatch(CollideCtx& x, int tp, int tr, int xp, int xr, std::int16_
             entry(c.pool11_856a, xr, g_scratch_word) == tr)
             disp = 0;
         if (tp == 2) {
-            const DefenderEntry& d = defender(c, tr);
+            const Defender& d = defender_table().at(tr);  // DGROUP:0x5304 / 0x5306 + 0x24·tr (M5 s5)
             if ((d.owner_pool == xp && d.owner_rec == xr) || xp == 2) disp = 0;
             a = sub16(0, a);
         }
@@ -831,31 +827,17 @@ void kill_score(CollideCtx& x, int pool, int rec, std::int16_t a, std::int16_t r
 // ---- seg8:0x99ce
 
 void seg8_99ce(CollideCtx& x, int tp, int tr, int cp, int cr, std::int16_t res) {
-    (void)res;
-    World& w = x.w;
-    CollideGlobals& c = x.c;
-    // An icon remembers who hit it, by the literal pool 0xe [BYTES seg8:0x99dc-0x99fc]
-    if (tp == 0 && (cp == 9 || cp == 0xe) && tr >= 0 && tr < kIconRecords) {
-        w.icons[static_cast<std::size_t>(tr)].b0a = static_cast<std::uint8_t>(cp);
-        w.icons[static_cast<std::size_t>(tr)].b0b = static_cast<std::uint8_t>(cr);
-    }
-    // The first idle defender aimed at the target turns on the attacker [BYTES seg8:0x9a00-0x9aa9]
-    for (int k = 0; k < static_cast<int>(c.defenders.size()); ++k) {
-        if (obj(w, 2, k).state != 0) continue;
-        if (cp != 0xe && cp != 2) continue;
-        if (cp == 2) {
-            const DefenderEntry& d = defender(c, cr);
-            if (d.w00 != 0xf) continue;
-            const DefenderEntry& e = c.defenders[static_cast<std::size_t>(k)];
-            if (e.owner_pool == d.owner_pool && e.owner_rec == d.owner_rec) continue;
-        }
-        const DefenderEntry& e = c.defenders[static_cast<std::size_t>(k)];
-        if (e.owner_pool != tp || e.owner_rec != tr) continue;
-        if (e.owner_pool == cp && e.owner_rec == cr) continue;
-        if (e.w00 == 0xf) continue;
-        x.h.seg8_9028(k, 0xf, cp, cr);
-        return;
-    }
+    (void)res;  // the fifth argument is not read
+    // The icon's bytes +0x0a / +0x0b and the first idle defender owned by T turned on the
+    // attacker (defenders.h defender_hit_tail) [BYTES seg8:0x99ce-0x9ab6] (M5 s5)
+    defender_hit_tail(x.w, defender_table(), tp, tr, cp, cr,
+                      [&x](int k, int s, int p, int r) { x.h.seg8_9028(k, s, p, r); });
+}
+
+// ---- seg8:0x9028
+
+void CollideHost::seg8_9028(int k, int code, int pool, int rec) {
+    defender_target_change(defender_table(), k, code, pool, rec);  // [BYTES seg8:0x9028-0x90f1] (M5 s5)
 }
 
 }  // namespace is::world

@@ -1,5 +1,6 @@
 #include "hud/info.h"
 
+#include "world/effects.h"
 #include "world/icon_mover.h"
 #include "world/world.h"
 
@@ -376,6 +377,16 @@ void Info::target_picture(int flag) {
     if (p.picture && p.slot == 5 && c_.has(Img::kLogoStrip))
         c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kLogoStrip, p.sx, p.sy, p.sw, p.sh,
                        kSrcCopy);
+    // Pools 2 and 9: slot 0 with MERGECOPY and the brush DGROUP:0x576c[E.state + DGROUP:0xb6a], slot
+    // 0x16 SRCCOPY [BYTES seg13:0x5cb0-0x5cda seg13:0x5cfd seg13:0x60bd-0x60f2] (M5 s5).
+    if (p.pool_picture) {
+        const Img src = p.slot == 0 ? Img::kDefSheet : Img::kVirusCells;
+        if (c_.has(src))
+            c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, src, p.sx, p.sy, p.sw, p.sh, p.rop,
+                           p.brush >= 0 && p.brush < world::kEffectBrushes
+                               ? Brush::solid(world::kEffectBrushColours[static_cast<std::size_t>(p.brush)])
+                               : Brush::none());
+    }
 }
 
 void Info::target_picture_now(int flag) {

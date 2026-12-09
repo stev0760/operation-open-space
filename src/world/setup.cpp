@@ -6,6 +6,7 @@
 #include "world/ambulance.h"
 #include "world/collide.h"
 #include "world/damage.h"
+#include "world/defenders.h"
 #include "world/fuel_balls.h"
 #include "world/icon_effects.h"
 #include "world/purchases.h"
@@ -856,7 +857,13 @@ void load(World& w, SetupHost& h) {
     // GlobalReAlloc of pools 0 .. DGROUP:0x9324 [BYTES seg9:0x25c0-0x2619].
     for (int q = 0; q <= w.roles.ships; ++q) p.realloc(q);
     apply_templates(w);
-    // seg10:0x69a and the graphics loads of seg9:0x22b4 are the renderer's [DESIGN].
+    // seg10:0x69a, the defender entries' template (defenders.h) [BYTES seg9:0x2646 seg9:0x264b] (M5 s5)
+    defender_entry_template(w, defender_table());
+    // The graphics loads of seg9:0x22b4 are the renderer's [DESIGN]; the two the briefing's pages
+    // read (slot 0, the DEF sheet, and slot 0x16, the virus cells) run here, in every load, as the
+    // original's chain does at both of its calls [BYTES seg9:0x26a7-0x26b5 seg9:0x2707-0x2710
+    // seg9:0x5d3c seg10:0xad] (M5 s5 fixer, review M1).
+    if (h.load_graphics) h.load_graphics(w);
     w.w94e2 = i16((w.categories[3] + w.categories[4]) * 2 + w.categories[1] + w.categories[2] + w.categories[0]);
     say(h, "world: load seg9:0x22b4 wave " + std::to_string(w.wave) + ": " + describe_counts(w));
 }

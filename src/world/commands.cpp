@@ -122,24 +122,6 @@ CommandWords& command_words() {
     static CommandWords cw;
     return cw;
 }
-CommandWords::DefenderWords& CommandWords::def(int k) {
-    if (k < 0) {
-        static DefenderWords scratch;
-        scratch = DefenderWords{};
-        return scratch;
-    }
-    if (static_cast<std::size_t>(k) >= defender.size()) defender.resize(static_cast<std::size_t>(k) + 1);
-    return defender[static_cast<std::size_t>(k)];
-}
-std::uint32_t& CommandWords::def_timer(int k) {
-    if (k < 0) {
-        static std::uint32_t scratch;
-        scratch = 0;
-        return scratch;
-    }
-    if (static_cast<std::size_t>(k) >= timer.size()) timer.resize(static_cast<std::size_t>(k) + 1);
-    return timer[static_cast<std::size_t>(k)];
-}
 
 // ---- CommandHost defaults (ruling R3)
 void CommandHost::capture_count(int ship, int v) {  // seg13:0x4eec through the program's missile links
@@ -150,17 +132,16 @@ void CommandHost::attitude_change(World& w, int a, int b, int dt, int ds, int pr
     ::is::world::attitude_change(w, a, b, dt, ds, prop, kind);  // seg13:0x2714 (relations.h)
 }
 void CommandHost::order_notice(int) { log_site("the Strategy order notice (M8)", "seg3:0x33b4"); }
-std::vector<DefenderEntry>* CommandHost::defenders() {
-    log_site("the defender table", "DGROUP:0x52fe");
-    return nullptr;
-}
+DefenderTable* CommandHost::defenders() { return &defender_table(); }  // DGROUP:0x52ec (M5 s5)
 void CommandHost::drop_pod(int, int) { log_site("the resource pack drop (death.h drop_pod)", "seg13:0x498e"); }
 
 namespace {
-DefenderEntry* entry(CommandCtx& c, int k) {
-    std::vector<DefenderEntry>* t = c.h.defenders();
-    if (!t || k < 0 || k >= static_cast<int>(t->size())) return nullptr;
-    return &(*t)[static_cast<std::size_t>(k)];
+// Entry k of the table, null outside its 32 entries (the loops stop there) [DESIGN ADR 0016
+// decision 2].
+Defender* entry(CommandCtx& c, int k) {
+    DefenderTable* t = c.h.defenders();
+    if (!t || !t->holds(k)) return nullptr;
+    return &t->at(k);
 }
 int defender_count(CommandCtx& c) { return c.p.pools.in_use(2); }  // DGROUP:0x940a
 }  // namespace
@@ -716,31 +697,9 @@ void gas_command(CommandCtx& c, int asker) {
 // 5 clears word +0x02 and raises the state to 5; any other state raises it to s (max), and 15
 // clears the homing flag; the target words take (pool, rec).
 void defender_order(CommandCtx& c, int k, int s, int pool, int rec) {
-    DefenderEntry* e = entry(c, k);
-    if (!e) return;
-    if (e->owner_pool == kShips) {
-        if (e->w00 == 15) return;
-        if (pool == kShips && e->owner_rec == rec) return;
-    }
-    if (e->owner_pool == pool && e->owner_rec == rec) return;
-    if (pool == 2) {
-        if (const DefenderEntry* o = entry(c, rec); o) {
-            if (o->owner_pool == e->owner_pool && o->owner_rec == e->owner_rec) return;
-        } else {
-            // DGROUP:0x5304 + 0x24·rec past the table [DESIGN ADR 0016 decision 2]: reads 0
-            log_site("seg8:0x9028's pool-2 entry past the defender table reads 0", "seg8:0x907e");
-            if (e->owner_pool == 0 && e->owner_rec == 0) return;
-        }
-    }
-    if (s == 5) {
-        c.cw.def(k).w02 = 0;
-        if (e->w00 <= 5) e->w00 = 5;
-    } else {
-        if (!(e->w00 >= s)) e->w00 = static_cast<std::int16_t>(s);
-    }
-    e->killer_pool = static_cast<std::int16_t>(pool);
-    e->killer_rec = static_cast<std::int16_t>(rec);
-    if (s != 5 && s == 15) c.cw.def(k).homing = 0;
+    DefenderTable* t = c.h.defenders();
+    if (!t) return;
+    defender_target_change(*t, k, s, pool, rec);  // defenders.h [BYTES seg8:0x9028-0x90f1] (M5 s5)
 }
 
 // seg13:0x9a18(i, pool, rec) [BYTES seg13:0x9a18-0x9ae6]
@@ -754,15 +713,15 @@ void send_defenders(CommandCtx& c, int i, int pool, int rec) {
     if (c.p.obj(pool, rec).state != 0) return;
     int lastk = -1;  // [bp-8]
     for (int k = 0; k < defender_count(c); ++k) {
-        DefenderEntry* e = entry(c, k);
+        Defender* e = entry(c, k);
         if (!e) break;
         if (e->owner_pool != kShips || e->owner_rec != i) continue;
-        if (e->killer_pool == pool && e->killer_rec == rec && e->w00 == 15) continue;
+        if (e->target_pool == pool && e->target_rec == rec && e->state == 15) continue;
         if (c.p.obj(2, k).state != 0) continue;                            // DGROUP:0x1e00
-        e->w00 = 15;
-        e->killer_pool = static_cast<std::int16_t>(pool);
-        e->killer_rec = static_cast<std::int16_t>(rec);
-        c.cw.def(k).homing = 0;                                            // DGROUP:0x52f6 + 0x24k [BYTES seg13:0x9ab1]
+        e->state = 15;
+        e->target_pool = static_cast<std::int16_t>(pool);
+        e->target_rec = static_cast<std::int16_t>(rec);
+        e->homing = 0;                                                     // DGROUP:0x52f6 + 0x24k [BYTES seg13:0x9ab1]
         lastk = k;
     }
     if (lastk >= 0) c.p.host.sound(0x15, 2, lastk, 1);                     // seg10:0x754a(0x15, 2, k, 1)
@@ -772,15 +731,15 @@ void send_defenders(CommandCtx& c, int i, int pool, int rec) {
 void defenders_return(CommandCtx& c, int i) {
     int lastk = -1;  // [bp-6], with k = [bp-4] = 0 from the one dword store
     for (int k = 0; k < defender_count(c); ++k) {
-        DefenderEntry* e = entry(c, k);
+        Defender* e = entry(c, k);
         if (!e) break;
-        if (e->owner_pool != kShips || e->owner_rec != i || e->w00 != 15) continue;
-        e->w00 = 0;
+        if (e->owner_pool != kShips || e->owner_rec != i || e->state != 15) continue;
+        e->state = 0;
         const ObjectRecord& owner = c.p.obj(e->owner_pool, e->owner_rec);  // DGROUP:0x1df8 + 4·(+0x06)
         ObjectRecord& def = c.p.obj(2, k);                                 // DGROUP:0x1e00
         // -(owner - defender): the defender's offset from its owner, per axis [BYTES seg13:0x9b23-0x9b7b]
-        c.cw.def(k).dx = sub16(def.x, owner.x);
-        c.cw.def(k).dy = sub16(def.y, owner.y);
+        e->ox = sub16(def.x, owner.x);  // DGROUP:0x52ec + 0x24k
+        e->oy = sub16(def.y, owner.y);  // DGROUP:0x52ee + 0x24k
         def.damage = 0;                                                    // object word +0x1e [BYTES seg13:0x9b7f]
         lastk = k;
     }
@@ -791,88 +750,13 @@ void defenders_return(CommandCtx& c, int i) {
 void defenders_leave(CommandCtx& c) {
     int lastk = -1;  // [bp-0x16]
     for (int k = 0; k < defender_count(c); ++k) {
-        DefenderEntry* e = entry(c, k);
+        Defender* e = entry(c, k);
         if (!e) break;
         if (e->owner_pool != c.p.g.ship_pool || e->owner_rec != player(c)) continue;  // DGROUP:0x9324
         defender_order(c, k, 15, 12, 1);
         lastk = k;
     }
     if (lastk >= 0) c.p.host.sound(0x15, 2, lastk, 1);
-}
-
-// The pool-2 mover's state 15 [BYTES seg8:0x8f5b-0x9000 seg8:0x8300-0x847e]
-bool defender_attack_step(CommandCtx& c, int k, bool steer_frame) {
-    DefenderEntry* e = entry(c, k);
-    if (!e || e->w00 != 15) return false;
-    // A target record past the pool's allocated count DGROUP:0x92ec + 2·pool (`jge` passes
-    // equality) [BYTES seg8:0x8f68-0x8f7c]
-    const int tp = e->killer_pool;
-    const std::int16_t alloc = tp >= 0 && tp < kPoolCount ? c.p.pools.allocated(tp) : std::int16_t{0};
-    if (!(alloc >= e->killer_rec)) {
-        c.p.pools.bad_index_count = add16(c.p.pools.bad_index_count, 1);  // DGROUP:0x9498
-        e->killer_pool = 12;
-        e->killer_rec = 1;
-    }
-    if (c.p.obj(e->killer_pool, e->killer_rec).state != 0) {              // [BYTES seg8:0x8f85-0x8fb0]
-        e->killer_pool = 12;
-        e->killer_rec = 1;
-    }
-    ObjectRecord& o = c.p.obj(2, k);
-    const std::uint32_t t = c.cw.def_timer(k);                             // dword +0x0e DGROUP:0x530c
-    if (!steer_frame || !(t < now(c))) {                                   // [BYTES seg8:0x8fb4-0x8fd6]
-        // The spin while the timer runs [BYTES seg8:0x844e-0x847e]
-        if (t > now(c)) {
-            o.frame = add16(o.frame, 1);
-            if (o.frame > 15) o.frame = 0;
-        }
-        return true;
-    }
-    // The aim: a cloaked ship target's guess +0x14a / +0x14c [BYTES seg8:0x8fda-0x9000]
-    std::int16_t tx = 0, ty = 0;
-    if (e->killer_pool == kShips && ship_b(ship(c, e->killer_rec, "seg8:0x8fe3"), pw::kCloaked) != 0) {
-        tx = w(c, e->killer_rec, pw::kGuessX, "seg8:0x8ff2");
-        ty = w(c, e->killer_rec, pw::kGuessY, "seg8:0x8ff9");
-    } else {
-        const ObjectRecord& tg = c.p.obj(e->killer_pool, e->killer_rec);
-        tx = tg.x;
-        ty = tg.y;
-    }
-    // seg8:0x285a(defender, target): [bp-0x36] = target - defender in x, [bp-0x38] in y
-    std::int16_t ox = 0, oy = 0;
-    std::int16_t dist = cells_between(o, tx, ty, ox, oy);                  // [BYTES seg8:0x8325-0x836f]
-    if (dist < 4) dist = 4;
-    if (dist == 0) dist = 1;
-    CommandWords::DefenderWords& dw = c.cw.def(k);
-    if (dw.homing == 0) {
-        // -100·o / d into [bp-6] / [bp-4], which nothing reads [BYTES seg8:0x8386-0x8399]
-        if (dist > 220) dw.homing = 1;                                    // [BYTES seg8:0x839c-0x83a5]
-        return true;
-    }
-    const std::int16_t q = sar16(dist, 2);
-    const std::int16_t ax = idiv16(shl16(ox, 3), q);                       // [BYTES seg8:0x83ae-0x83cd]
-    const std::int16_t ay = idiv16(shl16(oy, 3), q);
-    o.vx = add16(o.vx, ax);
-    o.vy = add16(o.vy, ay);
-    o.frame = direction16(ay, ax);                                         // seg8:0x19b0(den = ax, num = ay)
-    if (o.vx > 70) o.vx = 70;                                              // [BYTES seg8:0x83fc-0x8446]
-    if (o.vy > 70) o.vy = 70;
-    if (o.vx < -70) o.vx = -70;
-    if (o.vy < -70) o.vy = -70;
-    return true;
-}
-
-// The pool-2 mover's head [BYTES seg8:0x8277-0x82c0]
-bool defender_mover_head(CommandCtx& c) {
-    c.cw.steer = 0;
-    if (!(c.cw.steer_due >= now(c))) {                                     // `jae` skips [BYTES seg8:0x827d-0x8286]
-        std::int16_t t = shl16(sub16(0x37, c.p.w.wave), 2);                // (55 - DGROUP:0x91f8) << 2
-        if (t < 0x6e) t = 0x6e;
-        c.cw.steer_due = now(c) + static_cast<std::uint32_t>(static_cast<std::int32_t>(t));  // `cdq; add; adc`
-        c.cw.steer = 1;
-    }
-    if (c.cw.w1874 >= 4) c.cw.w1874 = 0;                                   // [BYTES seg8:0x82b3-0x82c2]
-    else c.cw.w1874 = add16(c.cw.w1874, 1);
-    return c.cw.steer != 0;
 }
 
 // ---- seg13:0x4ac4(s), Ctrl+Alt+S [BYTES seg13:0x4ac4-0x4b9e]

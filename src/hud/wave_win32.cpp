@@ -37,6 +37,7 @@
 #include "world/callin.h"
 #include "world/draw.h"
 #include "world/effects.h"
+#include "gfx/def_sheet.h"
 #include "settings/settings.h"
 #include "world/damage.h"
 #include "world/design_words.h"
@@ -61,7 +62,9 @@
 #include "world/smoke.h"
 #include "world/sprite.h"
 #include "world/tank.h"
+#include "world/target_shown.h"
 #include "world/tether.h"
+#include "world/viruses.h"
 #include "world/visibility.h"
 #include "world/weapon_load.h"
 #include "world/wildcard.h"
@@ -150,11 +153,11 @@ world::DcId strip_dc() {
 // The dissolve's calls into the HUD (world/draw.h DissolveHooks) (M4 s2 DISPLAY): seg7:0x65aa(0,
 // i) at the last step redraws the icon's column row and the target display's picture
 // [BYTES seg7:0x3b93] (core.md "The icon after capture"); seg7:0x2080(0, -1) changes nothing for
-// pool 0 [BYTES seg7:0x208d seg7:0x20c9]; seg13:0x59e8 is [OPEN] (0: an off-screen icon's
-// dissolve stops after its count step, as before).
+// pool 0 [BYTES seg7:0x208d seg7:0x20c9]; seg13:0x59e8(0, i) is world/target_shown.h's (M5 s5).
 class HudDissolveHooks final : public world::DissolveHooks {
 public:
     void seg7_65aa(int a, int i) override { refresh_object(a, i); }
+    bool seg13_59e8(int a, int i) override { return world::target_shown(a, i); }
 };
 HudDissolveHooks g_dissolve_hooks;
 
@@ -821,12 +824,14 @@ void roster_build(world::World& wd, int mode) {
 }
 
 // The effect's calls outside the drawing (world/entry_effect.h): the sounds through M7's
-// seg10:0x754a and the vanish's end (world/gate_exit.h vanish_end) (M4 s1 fixer); seg2:0x170e's
-// menu state is the shell's [OPEN].
+// seg10:0x754a, the vanish's end (world/gate_exit.h vanish_end) (M4 s1 fixer) and seg2:0x170e,
+// the menu refresh (hud/defender_menu.h) (M5 s5).
 class WaveEntryHooks final : public world::EntryHooks {
 public:
     void sound(int id, int pool, int rec, int arg) override { is::sound::play_at(id, pool, rec, arg); }
-    void menu_refresh() override { todo_once("menu state after the entry", "seg2:0x170e"); }
+    void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x1ae1] (M5 s5)
+        if (world::wave_links().menu_refresh) world::wave_links().menu_refresh();
+    }
     void vanished(int pool, int rec) override {
         world::run_vanish_end(pool, rec, world::flight_globals().now);  // [BYTES seg7:0x181e-0x19ff]
     }
@@ -925,6 +930,31 @@ void make_logo_strip() {
     world::rescale_image(*g_blit, g_images, 5, world::kDcNone, -1, w().size, w().w740);
 }
 
+// seg10:0x464a, image slot 0 (DGROUP:0x39e8): BITMAP DEF built into the 16-heading sheet
+// (gfx/def_sheet.h), then seg10:0x6308(0, -1, -1, -1) at DGROUP:0x9156 [BYTES seg10:0x464a-0x49d3]
+// (M5 s5). Both callers find the slot empty (the load tests it, the rescale frees it).
+void make_def_image() {
+    if (!ready() || !g.store || g_images[0] != world::kDcNone) return;
+    fmt::Dib def;
+    try {
+        def = g.store->bitmap("DEF", assets::kGraphicsDll);
+    } catch (const std::exception& x) {
+        todo_once(std::string("BITMAP DEF: ") + x.what(), "seg10:0x464a");
+        return;
+    }
+    const gfx::DefSheetPixels px = gfx::def_sheet_pixels(def, gfx::kDefGap);
+    if (px.w <= 0) return;
+    g_images[0] = g_blit->create_image_from(px.w, px.h, px.px);
+    std::int16_t dg_740 = 0;  // slot 0 never sets it
+    world::rescale_image(*g_blit, g_images, 0, world::kDcNone, -1, w().size, dg_740);
+}
+
+// seg10:0x58ce(1), image slot 0x16 (DGROUP:0x3a14): the nine virus cells (world/viruses.h
+// build_virus_cells) [BYTES seg10:0x58ce-0x5b2f] (M5 s5).
+void make_virus_cells() {
+    if (ready()) world::build_virus_cells(*g_blit, g_images, enhance_word(), w().size);
+}
+
 }  // namespace
 
 void load_wave_resources() {
@@ -940,6 +970,13 @@ void load_wave_resources() {
     // (seg9:0x26e5) and the wave's brushes [BYTES seg9:0x22b4 seg9:0x26e5] (M3 s4 fixer, review
     // H1).
     world::build_wave_images(*g_blit, g_images, w().w740, enhance_word(), w().size);
+    // seg9:0x26a7-0x26b5: seg10:0x464a when DGROUP:0x932e != 0 and slot 0 is empty; seg9:0x2707-
+    // 0x2710: seg10:0x58ce(1) when DGROUP:0x9418 != 0 (M5 s5). Each load runs them as well
+    // (load_graphics below, world/hooks.h on_load_graphics); this call covers seg10:0x0's load
+    // when it ran before the HUD's images were ready, and builds nothing twice (the slot-0 test,
+    // seg10:0x58ce's own DGROUP:0x3a14 test with DGROUP:0x9130 = 0).
+    if (w().pool2_units != 0 && g_images[0] == world::kDcNone) make_def_image();
+    if (w().pools.in_use(world::kPool9) != 0) make_virus_cells();
     // seg10:0x4b2e's tail, the rope pens DGROUP:0x3b44 ... 0x3b4a, and seg9:0x2722's
     // seg10:0x561a, the hook sheet IGRAPHIC 180 into image slot 3 (world/tether.h) (M4 s7 TETHER).
     world::make_rope_pens(*g_blit, world::tether_state());
@@ -1128,11 +1165,12 @@ public:
     void gate_images() override {
         if (ready()) world::build_gate_images(*g_blit, g_images, world::wave_graphics(), w().size);
     }
-    // seg10:0x58ce(1), slot 0x16: the load builds it in a wave with pool-9 records (DGROUP:0x9418
-    // != 0) [BYTES seg9:0x2707-0x2710], which the port's load does not yet (the intro keeps its
-    // logo cells in its own canvas, intro/intro.h kCredits): logged once (ruling R3) (M4 s8 fixer,
-    // review L2).
-    void logo_cells() override { todo_once("the logo cells of slot 0x16 (no port builder)", "seg10:0x58ce"); }
+    // seg10:0x58ce(1), slot 0x16, the virus cells (world/viruses.h) [BYTES seg10:0x959d]; the
+    // rescale freed the slot just before (the intro keeps its logo cells in its own canvas,
+    // intro/intro.h kCredits) (M5 s5).
+    void logo_cells() override { make_virus_cells(); }
+    // seg10:0x464a, slot 0, the DEF sheet [BYTES seg10:0x9644-0x9651] (M5 s5).
+    void def_image() override { make_def_image(); }
     void tank_image() override {
         if (ready()) world::build_tank_image(*g_blit, g_images, w().w9214, g_tank_made_for, w().size);
     }
@@ -1458,6 +1496,15 @@ void install_wave(app::App& app) {
         // seg14:0x11a8 for the player (M5 s1 SPRITE) when the placement ran the player-only
         // set-up; seg14:0x0(-1) on the RosterHost built every ship's sheet (M5 s3 integrate).
         if (!world::roster_placed()) build_player_sheet(wd);
+    });
+    // The load seg9:0x22b4's DEF sheet and virus cells inside each load, the briefing entry's at
+    // seg9:0x5d3c included, with the generator's DGROUP:0x932e (before seg9:0x5e64's rewrite) and
+    // DGROUP:0x9418: the briefing's virus page (phase 6, slot 0x16) and defenders page (phase 7,
+    // slot 0) find them built [BYTES seg9:0x26a7-0x26b5 seg9:0x2707-0x2710 seg9:0x5d3c
+    // seg17:0x1c98-0x1cde seg17:0x1a19] (M5 s5 fixer, review M1).
+    world::on_load_graphics([](world::World& wd) {
+        if (wd.pool2_units != 0 && g_images[0] == world::kDcNone) make_def_image();
+        if (wd.pools.in_use(world::kPool9) != 0) make_virus_cells();
     });
     // seg14:0x0(mode) on the program's RosterHost (world/hooks.h on_roster_build) (M5 s3 integrate).
     world::on_roster_build([](world::World& wd, int mode) { roster_build(wd, mode); });

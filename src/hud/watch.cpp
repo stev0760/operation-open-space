@@ -2,6 +2,8 @@
 // too: without Win32 there is no window, so they do nothing.
 #include "hud/watch.h"
 
+#include "world/effects.h"
+
 namespace is::hud {
 
 namespace {
@@ -90,6 +92,16 @@ void draw_cell(Canvas& c, WatchHost& h, const CellPlan& p) {
         c.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kGatePicture, p.sx, p.sy, p.sw, p.sh, kSrcCopy);
     if (p.picture && p.slot == 5 && c.has(Img::kLogoStrip))
         c.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kLogoStrip, p.sx, p.sy, p.sw, p.sh, kSrcCopy);
+    // Pools 2 and 9: slot 0 with MERGECOPY and the brush DGROUP:0x576c[E.state + DGROUP:0xb6a], slot
+    // 0x16 SRCCOPY [BYTES seg13:0x5cb0-0x5cda seg13:0x5cfd seg13:0x60bd-0x60f2] (M5 s5).
+    if (p.pool_picture) {
+        const Img src = p.slot == 0 ? Img::kDefSheet : Img::kVirusCells;
+        if (c.has(src))
+            c.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, src, p.sx, p.sy, p.sw, p.sh, p.rop,
+                          p.brush >= 0 && p.brush < world::kEffectBrushes
+                              ? Brush::solid(world::kEffectBrushColours[static_cast<std::size_t>(p.brush)])
+                              : Brush::none());
+    }
 }
 
 namespace {
@@ -219,6 +231,7 @@ bool watch_exists() { return false; }
 void smart_create() {}
 void smart_destroy() {}
 bool smart_exists() { return false; }
+int smart_rows_count() { return 0; }
 void watch_ship(int) {}
 void watch_tail() {}
 void smart_row(int, int) {}

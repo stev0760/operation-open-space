@@ -169,6 +169,13 @@ public:
     // sw, sh, SRCCOPY).
     virtual void slot_blit(int /*slot*/, int /*x*/, int /*y*/, int /*w*/, int /*h*/, int /*sx*/,
                            int /*sy*/, int /*sw*/, int /*sh*/) {}
+    // Phase 7's picture (M5 stage 5): SelectObject(dc, a solid brush of `brush`, the plain RGB
+    // COLORREF of DGROUP:0x576c[n]), SetStretchBltMode(dc, mode), seg10:0x9962(0, dc, x, y, w, h,
+    // DGROUP:0x39e8[slot], sx, sy, sw, sh, MERGECOPY) and the old brush back [BYTES
+    // seg17:0x19c3-0x1a28 seg17:0x1a5b-0x1aca]. An empty slot draws nothing (a StretchBlt from
+    // DC 0 fails).
+    virtual void slot_merge(int /*slot*/, Colour /*brush*/, int /*mode*/, int /*x*/, int /*y*/, int /*w*/,
+                            int /*h*/, int /*sx*/, int /*sy*/, int /*sw*/, int /*sh*/) {}
 };
 
 // The image slots the briefing draws from (DGROUP:0x39e8[n], shell.md "Image slots"): slot 5
@@ -176,6 +183,23 @@ public:
 // slot 0x16 the viruses' slot. A ship's sheet is slot 0x28 + ship word +0x50 (DGROUP:0x70e0 +
 // 0x15a * ship), the ship's own index (seg14:0xd0a) [BYTES seg17:0x2109-0x211a seg14:0xd0a].
 constexpr int kSlotStrip = 5, kSlotRocks = 7, kSlotViruses = 0x16, kSlotShipBase = 0x28;
+// Slot 0, the defenders' sheet of seg10:0x464a (gfx/def_sheet.h), which phase 7 stretches from.
+constexpr int kSlotDefenders = 0;
+
+// The cell `size` +0x22 and gutter `gap` +0x24 of pool-2 record 0 (phase 7) and pool-9 record 0
+// (phase 6, slide-in kind 9) as the object template seg10:0xb94 writes them at Size L (byte
+// DGROUP:0x9156, signed `sar`): pool 2 (14 << L) >> 1 and (2 << L) >> 1 [BYTES seg10:0xd31-0xd4e],
+// pool 9 (38 << L) >> 1 and (4 << L) >> 1 [BYTES seg10:0x11ec-0x121c]; at Size 1 14, 2, 38, 4. The
+// pages read the records' words [BYTES seg17:0x19e4-0x19f4 seg17:0x1c1e-0x1c58]; the port takes
+// them from the template's rule, which every load runs before the briefing [DESIGN].
+int defender_cell(int size_level);
+int defender_gutter(int size_level);
+int virus_cell(int size_level);
+int virus_gutter(int size_level);
+// Phase 7's brush DGROUP:0x5780[n] = DGROUP:0x576c[10 + n], n = min(t, 49 - t) / 5 for the pulse
+// t = DGROUP:0x18b4 [BYTES seg17:0x1a48-0x1a69]: the COLORREF seg10:0x4b2e gave it (world/effects.h
+// kEffectBrushColours, the blues 10 ... 14). n outside 0 ... 4 gives 0 [DESIGN: t stays 0 ... 49].
+Colour defenders_page_brush(int t);
 // The colour of the placeholder outline the port draws where a slot's picture is not loaded
 // yet [OPEN: the pools' images come with the wave set-up, M3].
 constexpr Colour kPlaceholder = 0x02808080;
@@ -291,7 +315,9 @@ bool page_wraps(int phase);
 int slide_in_frames(int kind);
 // seg17:0x1b3e's constants per kind [BYTES seg17:0x1b68-0x1c10]: the image slot, the frame
 // count, the cells and the base size, plus the source cell and gutter of the pool record
-// DGROUP:0x1df8[kind] + 0x70r (+0x22, +0x24).
+// DGROUP:0x1df8[kind] + 0x70r (+0x22, +0x24), r = 0 but for kind 8 (DGROUP:0x946e) [BYTES
+// seg17:0x1b4c seg17:0x1be9-0x1bec seg17:0x1c1e-0x1c58]. Kind 9's are pool-9 record 0's at Size 1
+// (virus_cell, virus_gutter); slide_in takes them at the Setup's Size.
 struct SlideKind {
     int slot = 0, frames = 0, cells = 0, base = 0;
     int cell = 0, gutter = 0;

@@ -165,6 +165,12 @@ struct CellPlan {
     bool ship = false;
     bool cloak = false;
     static constexpr std::uint32_t kCloakRop = 0x00A000C9;  // [BYTES seg13:0x611b]
+    // Pools 2 and 9 (seg13:0x5c22 cases 2 and 9, hud/defender_draw.h plan_pool_picture):
+    // `picture` from slot 0 (the DEF sheet, MERGECOPY with the brush DGROUP:0x576c[brush]) or slot
+    // 0x16 (the virus cells, SRCCOPY) [BYTES seg13:0x5cb0-0x5cda seg13:0x5cfd] (M5 s5).
+    bool pool_picture = false;
+    std::uint32_t rop = 0x00CC0020;  // SRCCOPY
+    int brush = -1;
 };
 
 struct CellInputs {
@@ -195,6 +201,10 @@ struct CellInputs {
     int ship_slot = 0;
     int cloaked = 0;
     int obj_w28 = 0;
+    // Pool 2: the entry state DGROUP:0x52fe + 0x24·rec and the colour step DGROUP:0xb6a, the
+    // brush index of seg13:0x5cbc-0x5cc6 (M5 s5).
+    int def_state = 0;
+    int b6a = 0;
 };
 
 // seg13:0x5a6a(hdc, x, y, pool, rec, mark, flag, scale): `glint_counter` is the mark's +0x14

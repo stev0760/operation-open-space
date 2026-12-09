@@ -174,12 +174,17 @@ void GdiCanvas::set_pixel(Img dst, int x, int y, Colour c) {
 }
 
 void GdiCanvas::stretch_blt(Img dst, int x, int y, int w, int h, Img src, int sx, int sy, int sw,
-                            int sh, std::uint32_t rop) {
+                            int sh, std::uint32_t rop, const Brush& brush) {
     HDC d = dc(dst), s = dc(src);
     if (!d || !s) return;
+    bool owned = false;
+    HBRUSH b = make_brush(brush, &owned);  // seg13:0x5cc6's SelectObject (pool 2) (M5 s5)
+    HGDIOBJ old = b ? SelectObject(d, b) : nullptr;
     const int mode = SetStretchBltMode(d, COLORONCOLOR);  // seg13:0x5c98: mode 3
     StretchBlt(d, x, y, w, h, s, sx, sy, sw, sh, rop);
     SetStretchBltMode(d, mode);
+    if (old) SelectObject(d, old);  // seg13:0x60e6-0x60f2
+    if (owned && b) DeleteObject(b);
 }
 
 void GdiCanvas::frame(Img dst, int x, int y, int w, int h, int style) {

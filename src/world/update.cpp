@@ -5,6 +5,8 @@
 #include "world/shift.h"
 
 #include "world/damage.h"
+#include "world/defender_mover.h"
+#include "world/defenders.h"
 #include "world/fragments.h"
 #include "world/fuel_balls.h"
 #include "world/icon_mover.h"
@@ -14,6 +16,7 @@
 #include "world/pods.h"
 #include "world/tank.h"
 #include "world/tether.h"
+#include "world/viruses.h"
 
 namespace is::world {
 
@@ -50,14 +53,13 @@ World* g_frame_world = nullptr;
 
 void set_frame_world(World* w) { g_frame_world = w; }
 
-// seg8:0x9464 and seg8:0x9564: the defenders' own movers are out of M5 stage 4 (ruling R3).
+// seg8:0x9464 and seg8:0x9564, the defenders' launch and its warning on the frame's World
+// (defenders.h); wave_pass holds a FrameScope, so frame_ctx is set (M5 s5).
 void UpdateHost::seg8_9464() {
-    static bool once = false;
-    guard_todo(once, "the defenders' 10 s launch (seg8:0x9464), a host call of M5 stage 4", "seg8:0x9464");
+    if (frame_ctx) launch_defenders(*frame_ctx);  // [BYTES seg7:0x8ad]
 }
 void UpdateHost::seg8_9564() {
-    static bool once = false;
-    guard_todo(once, "the defenders' launch warning (seg8:0x9564), a host call of M5 stage 4", "seg8:0x9564");
+    if (frame_ctx) launch_warning(*frame_ctx);  // [BYTES seg7:0x8d0]
 }
 
 World* UpdateHost::frame_world(Pools& pools) {
@@ -636,12 +638,18 @@ void wave_frame(UpdateCtx& c) {
     // 10. The movers in their order [BYTES seg7:0xcd3-0xd2e]
     move_ships(c.flight);  // seg13:0x0
     move_rocks(c);         // seg7:0x3bae
-    h.mover(Mover::k12_532c);
+    if (World* w = h.frame_world(c.flight.pools))  // seg12:0x532c, the pool-9 mover (viruses.h) (M5 s5)
+        move_viruses(c, *w);
+    else
+        h.mover(Mover::k12_532c);
     if (World* w = h.frame_world(c.flight.pools))  // seg12:0x633e (M3 s4 DRAW)
         move_pool8(c, *w);
     else
         h.mover(Mover::k12_633e);
-    h.mover(Mover::k8_8256);
+    if (World* w = h.frame_world(c.flight.pools))  // seg8:0x8256, the pool-2 mover (defender_mover.h) (M5 s5)
+        move_defenders(c, *w);
+    else
+        h.mover(Mover::k8_8256);
     if (World* w = h.frame_world(c.flight.pools))  // seg7:0x309c (M4 s2 CAPTURE)
         move_icons(c, *w);
     else

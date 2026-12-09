@@ -42,6 +42,8 @@ void smart_create();
 // seg13:0x6362: DestroyWindow(DGROUP:0x95fe), DGROUP:0x95fe = 0.
 void smart_destroy();
 bool smart_exists();  // DGROUP:0x95fe != 0
+// DGROUP:0x95fa, the Smart window's ship rows (seg2:0x170e's Ship Cmds and Watch items) (M5 s5).
+int smart_rows_count();
 // seg13:0x6890(i)'s windows part (from seg13:0x675e's 5000 ms ship loop): seg13:0x6450(0, 2, i)
 // with an IS_SMART window and i != the player, then seg13:0x50b0(0, 2) when the watch window
 // exists and its mark is (ship pool, i) [BYTES seg13:0x6890-0x68da]. The left display's

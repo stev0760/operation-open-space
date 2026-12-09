@@ -33,6 +33,8 @@
 #include "world/cheats.h"
 #include "world/commands.h"
 #include "world/death.h"
+#include "world/defender_mover.h"
+#include "world/defenders.h"
 #include "world/fuel_balls.h"
 #include "world/icon_effects.h"
 #include "world/law.h"
@@ -55,7 +57,9 @@
 #include "world/shots.h"
 #include "world/smoke.h"
 #include "world/tank.h"
+#include "world/target_shown.h"
 #include "world/tether.h"
+#include "world/viruses.h"
 #include "world/visibility.h"
 #include "world/wildcard.h"
 #include "world/world.h"
@@ -151,6 +155,12 @@ public:
     void dissolve(int i) override {
         if (g_links.dissolve) g_links.dissolve(i);
     }
+    void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) (M5 s5)
+        if (g_links.menu_refresh) g_links.menu_refresh();
+    }
+    // seg13:0x59e8(14, ship), the ship mover's body thrust: the literal 14 [BYTES seg13:0x291-0x297]
+    // (world/target_shown.h, the HUD's words) (M5 s5).
+    bool seg13_59e8(int ship) override { return target_shown(14, ship); }
     void stars(int arg) override {
         if (g_links.stars) g_links.stars(arg);
     }
@@ -644,20 +654,8 @@ public:
         c.d8e00 = c.d8e04 = 0;
     }
     std::int16_t weapon_word(int w, int off) override { return missile_state().words.word(w, off); }  // DGROUP:0x2f54
-    // DGROUP:0x52fe + 0x24·k + off (collide.h CollideGlobals::defenders).
-    std::int16_t defender_word(int k, int off) override {
-        const auto& d = rt().h().collide_globals().defenders;
-        if (k < 0 || k >= static_cast<int>(d.size())) return 0;  // [DESIGN ADR 0016 decision 2]
-        const DefenderEntry& e = d[static_cast<std::size_t>(k)];
-        switch (off) {
-        case 0x00: return e.w00;
-        case 0x06: return e.owner_pool;
-        case 0x08: return e.owner_rec;
-        case 0x0a: return e.killer_pool;
-        case 0x0c: return e.killer_rec;
-        default: todo_once("the defender word +0x" + hex_word(off), "DGROUP:0x52fe"); return 0;
-        }
-    }
+    // DGROUP:0x52fe + 0x24·k + off, the defender entry from its base (defenders.h) (M5 s5).
+    std::int16_t defender_word(int k, int off) override { return defender_table().at(k).word_b(off); }
     // DGROUP:0x9146 and the bytes DGROUP:0x507c / 0x50e0 of the last visibility pass.
     int visible_count() override {
         const VisibilityGlobals* v = last_visibility();
@@ -789,6 +787,20 @@ void bind_pilot_links() {
     t.seg13_2714 = [](int a, int b, int dt, int ds, int prop, int kind) {  // seg13:0x2714
         if (rt().world) attitude_change(*rt().world, a, b, dt, ds, prop, kind);
     };
+    t.seg8_9ab8 = [] {  // seg8:0x9ab8 (defenders.h defenders_gate_check) [BYTES seg7:0x107a] (M5 s5)
+        Runtime& r = rt();
+        if (!r.world) return;
+        struct Gate final : DefenderHost {
+            void sound(int id, int pool, int rec, int mode) override { rt().h().sound(id, pool, rec, mode); }
+            void gate_exit(int pool, int rec) override { rt().h().gate_passed(pool, rec); }  // seg12:0x2288
+        } fwd;
+        DefenderCtx c{*r.world, defender_table(), fwd};
+        c.now = r.g.now;
+        defenders_gate_check(c);
+    };
+    t.seg8_9b4e = [] {  // seg8:0x9b4e (defenders.h ship_defenders_tick) [BYTES seg7:0x1174] (M5 s5)
+        if (rt().world) ship_defenders_tick(*rt().world, defender_table());
+    };
     AttitudeOut& ao = attitude_links();
     ao.message = [](int recipient, int pool, int rec, int code) {  // seg3:0x6ec
         Runtime& r = rt();
@@ -845,7 +857,7 @@ void DefaultHost::seg13_b93a() {
 }
 
 // The commands' calls PilotHost does not carry (commands.h CommandHost, COMMANDS binding B1):
-// the defender table DGROUP:0x52fe (collide.h CollideGlobals::defenders) and seg13:0x498e, the
+// the defender table DGROUP:0x52ec (CommandHost's default, defenders.h defender_table()) and seg13:0x498e, the
 // resource pack (death.h drop_pod on the program's EffectCtx, as effects.cpp's seg16:0xb3c).
 // capture_count and attitude_change keep CommandHost's defaults (missile_links().capture_count,
 // relations.h attitude_change); seg3:0x33b4 stays logged (M8).
@@ -853,7 +865,6 @@ template <typename F>
 void with_effects(F f);
 class ProgramCommandHost final : public CommandHost {
 public:
-    std::vector<DefenderEntry>* defenders() override { return &rt().h().collide_globals().defenders; }
     void drop_pod(int s, int flag) override {
         with_effects([&](EffectCtx& c) { ::is::world::drop_pod(c, s, flag); });  // seg13:0x498e(s, flag)
     }
@@ -1363,6 +1374,7 @@ void sync_out(Runtime& r) {
     w.w9140 = r.f.entry_pending;
     w.w0a76 = r.f.info_mode;
     w.play_mode = r.g.play_mode;
+    w.player_game = r.g.demo;  // DGROUP:0x95bc: the think's hand-back writes 1 [BYTES seg4:0x4cc seg4:0x5d8] (M5 s5)
 }
 
 UpdateCtx make_ctx(Runtime& r) {
@@ -1488,33 +1500,11 @@ void DefaultHost::mover(Mover m) {
         SmokeCtx c = program_smoke_ctx(r);
         return move_smoke(c);
     }
-    // seg8:0x8256: the head (DGROUP:0x9452, 0x186c, 0x1874; commands.h defender_mover_head)
-    // [BYTES seg8:0x8277-0x82c0], then the colour cycle seg8:0x82c6-0x82f4 (the sparks'
-    // DGROUP:0xb6a, effects.h effect_colour_cycle) before its first test of pool 2 (M4 s5
-    // EFFECTS), then a defender in state 15 steers through commands.h defender_attack_step in
-    // place of seg8:0x8f5b-0x9000 (COMMANDS binding B9). The entry loop's other states (0, 5, 10)
-    // and its tail seg8:0x8484 are the defenders' own movers, out of M5 stage 4 (ruling R3): no
-    // defender is launched while seg8:0x9464 is a host call, so the loop finds none.
+    // seg8:0x8256 runs as defender_mover.h move_defenders from update.cpp when the frame has a
+    // World; without one only its head runs (DGROUP:0x9452, 0x186c, 0x1874 and the colour cycle
+    // DGROUP:0xb6a), with no wave word (DGROUP:0x91f8 read as 0) (M5 s5).
     if (m == Mover::k8_8256) {
-        bool steer = false;
-        command_links().with_ctx([&](CommandCtx& c) { steer = defender_mover_head(c); });
-        effect_colour_cycle(effect_state(), r.g.now);
-        if (r.world) {
-            const auto& d = r.h().collide_globals().defenders;
-            for (int k = 0; k < r.world->pools.in_use(2) && k < static_cast<int>(d.size()); ++k) {
-                // The loop head runs for every entry: the mark tests on DGROUP:0x1870 and the
-                // heading from the velocity [BYTES seg8:0x8ecb-0x8f45] (the defenders' own mover,
-                // ruling R3); then an entry whose pool-2 object is not in play goes to the next k
-                // before the state switch (review L2) [BYTES seg8:0x8f4a-0x8f57].
-                todo_once("the defenders' mover loop head (DGROUP:0x1870, the heading)", "seg8:0x8ecb");
-                if (r.world->pools.records(2) > k && r.world->pools.rec(2, k).state != 0) continue;
-                if (d[static_cast<std::size_t>(k)].w00 != 15) {
-                    todo_once("the defenders' mover, states other than 15 and the tail", "seg8:0x8484");
-                    continue;
-                }
-                command_links().with_ctx([&](CommandCtx& c) { defender_attack_step(c, k, steer); });
-            }
-        }
+        defender_mover_head(defender_mover_state(), effect_state(), r.g.now, r.world ? r.world->wave : 0);
         return;
     }
     todo_once("wave mover", mover_address(m));

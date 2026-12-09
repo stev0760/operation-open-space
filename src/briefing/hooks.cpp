@@ -27,7 +27,9 @@
 #include "briefing/debriefing.h"
 #include "briefing/gdi_canvas.h"
 #include "formats/ne.h"
+#include "world/flight_hooks.h"
 #include "world/hooks.h"
+#include "world/viruses.h"
 
 namespace is::briefing {
 
@@ -190,6 +192,14 @@ Setup make_setup() {
     // The icon records DGROUP:0x57b4 + 0x23k of the wave set-up (src/world/setup.h) that ran
     // just before: DGROUP:0x91fe records, word +0x18 of each pool-0 record, the found names.
     const world::World& w = world::current();
+    // The pool words the phase table tests, the allocated counts DGROUP:0x92ec + 2p as the
+    // entry's load and rewrite left them: DGROUP:0x92f2 (pool 3, phase 4), DGROUP:0x92fe (pool 9,
+    // phase 6, the viruses' page) and DGROUP:0x92f0 (pool 2 after the rewrite, phase 7)
+    // [BYTES seg17:0x226 seg17:0x269 seg17:0x2ac seg9:0x2530-0x2538 seg9:0x5ee4] (M5 s5 fixer:
+    // the page was skipped in every virus wave, compare c3 against hazards-0001).
+    st.flags.f92f2 = w.pools.allocated(world::kPoolRocks);
+    st.flags.f92fe = w.pools.allocated(world::kPool9);
+    st.flags.f92f0 = w.pools.allocated(2);
     st.icons = w.icons_c;
     for (int k = 0; k < st.icons && k < world::kIconRecords; ++k) {
         st.gone.push_back(w.pools.records(world::kPoolIcons) > k &&
@@ -514,18 +524,34 @@ void install_briefing_hooks(App& app) {
         if (prev_teardown) prev_teardown(s);
         g_handoff = false;
     };
-    // ESC in a player game posts 0x991 (seg11:0x6c54) once DGROUP:0x934e > 2 (signed, `jle`):
-    // World::w934e, the wave's seconds that seg11:0x1f1e counts (src/hud panels.cpp) [BYTES
-    // seg11:0x6c40-0x6c54] (M5 s4 integrate, KEYS binding 7).
+    // The head of the key-up decode, seg11:0x6b72-0x6c67 (world/viruses.h key_up_exit): ESC in a
+    // player game posts 0x991 (seg11:0x6c54) once DGROUP:0x934e > 2 (signed, `jle`), World::w934e
+    // the wave's seconds that seg11:0x1f1e counts (src/hud panels.cpp) (M5 s4 integrate, KEYS
+    // binding 7); ESC or 'R' while DGROUP:0x95bc = 0 (the demo, or a virused player's ship the
+    // computer flies) ends the game to the title (M5 s5).
     auto prev_route = h.route_input;
     h.route_input = [prev_route](shell::GameState& s, const shell::Input& in) {
-        if (s.state() == shell::kWave && in.msg == shell::kWmKeyUp &&
-            in.wparam == shell::kVkEscape) {
-            if (world::current().w934e > 2) {
+        if (s.state() == shell::kWave && in.msg == shell::kWmKeyUp) {
+            const world::World& w = world::current();
+            // DGROUP:0x38c9 is not in the port (the race's, M6): 0 [DESIGN].
+            switch (world::key_up_exit(static_cast<std::uint16_t>(in.wparam), w.player_game, w.kind,
+                                       world::flight_globals().dg_9eb5, static_cast<std::uint8_t>(w.w9eb4), 0,
+                                       w.w934e)) {
+            case world::KeyUpExit::kAbort:
                 log("state 1: ESC posts 0x991");
                 if (!post(kMsgAbort)) log("state 1: the 0x991 post failed");
+                return;
+            case world::KeyUpExit::kHeld: return;
+            case world::KeyUpExit::kRaceEnd: todo_once("the race's ESC end", "seg11:0x6bb7"); return;
+            case world::KeyUpExit::kGameOver:
+                // DGROUP:0x13de = 1, DGROUP:0x968e = 0, then seg9:0xd6c, which finds the request
+                // pending [BYTES seg11:0x6c5b-0x6c67].
+                log("state 1: ESC/R while DGROUP:0x95bc = 0 ends the game");
+                s.request(shell::kIntro);
+                s.enter_game_over();
+                return;
+            case world::KeyUpExit::kNone: break;
             }
-            return;
         }
         if (prev_route) prev_route(s, in);
     };

@@ -5,6 +5,7 @@
 #include <map>
 #include <string>
 
+#include "world/defenders.h"
 #include "world/pilot_orders.h"
 #include "world/world.h"
 
@@ -130,11 +131,12 @@ void reactions(CommandCtx& c, int i) {
         }
         n = add16(n, 1);
     }
-    if (std::vector<DefenderEntry>* t = c.h.defenders(); t) {
-        for (int k2 = 0; k2 < c.p.pools.in_use(2) && k2 < static_cast<int>(t->size()); ++k2) {
+    if (DefenderTable* t = c.h.defenders(); t) {
+        // k2 < DGROUP:0x940a; the entry DGROUP:0x52ec + 0x24·k2 (defenders.h) (M5 s5)
+        for (int k2 = 0; k2 < c.p.pools.in_use(2); ++k2) {
             if (c.p.obj(2, k2).state != 0) continue;                       // DGROUP:0x1e00
-            const DefenderEntry& e = (*t)[static_cast<std::size_t>(k2)];
-            if (e.killer_pool == kShips && e.killer_rec == i && e.w00 == 10) n = add16(n, 1);
+            const Defender& e = t->at(k2);
+            if (e.target_pool == kShips && e.target_rec == i && e.state == 10) n = add16(n, 1);
         }
     }
     if (wobj != -1) {

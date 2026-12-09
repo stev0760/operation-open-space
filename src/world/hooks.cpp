@@ -17,11 +17,13 @@ namespace {
 World g_world;
 std::function<void(World&)> g_on_wave_start;
 std::function<void(World&)> g_on_placement;
+std::function<void(World&)> g_on_load_graphics;
 std::function<void(World&, int)> g_roster_build;
 }  // namespace
 World& current() { return g_world; }
 void on_wave_start(std::function<void(World&)> f) { g_on_wave_start = std::move(f); }
 void on_briefing_placement(std::function<void(World&)> f) { g_on_placement = std::move(f); }
+void on_load_graphics(std::function<void(World&)> f) { g_on_load_graphics = std::move(f); }
 void on_roster_build(std::function<void(World&, int)> f) { g_roster_build = std::move(f); }
 bool run_roster_build(World& w, int mode) {
     if (!g_roster_build) return false;
@@ -328,6 +330,10 @@ std::unique_ptr<SetupHost> make_host() {
     h->ship_setup = [](World& w) { ship_setup_player(w); };  // seg14 (M3 s2 fixer)
     // The design team word DGROUP:0x970a + 0xad·n (roster_build.h design_team) (M5 s3 integrate).
     h->design_type = [](int design) { return design_team(g_world, design); };
+    // The load's DEF sheet and virus cells (hooks.h on_load_graphics) (M5 s5 fixer, review M1).
+    h->load_graphics = [](World& w) {
+        if (g_on_load_graphics) g_on_load_graphics(w);
+    };
     return h;
 }
 
@@ -623,7 +629,9 @@ public:
     }
     // The vanish's seg7:0x19d6 -> seg12:0x3778 (draw.h draw_lines with tether.h's hooks) (M4 s7 TETHER).
     void lines() override { draw_lines(current(), current().roles.ships, kDcWindow, program_link_hooks()); }
-    void menu_refresh() override { todo_once("menu state after the vanish", "seg2:0x170e"); }
+    void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x19fa] (M5 s5)
+        if (wave_links().menu_refresh) wave_links().menu_refresh();
+    }
     // W(weapon)+0x1e from the program's weapon words (collide.h weapon_word) [BYTES seg7:0x1988].
     std::int16_t weapon_word_1e(int weapon) override { return weapon_word(weapon, 0x1e); }
     std::string lang(int id) override {

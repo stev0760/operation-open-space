@@ -1,5 +1,7 @@
 #include "hud/target.h"
 
+#include "hud/defender_draw.h"
+
 namespace is::hud {
 
 namespace {
@@ -221,6 +223,16 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         c.dy = w16(off + in.y) >> s;
         c.dw = c.dh = a;
         c.picture = true;
+        return c;
+    }
+    if (in.pool == 2 || in.pool == 9) {  // seg13:0x5c22 cases 2 and 9 (hud/defender_draw.h) (M5 s5)
+        const PoolPicture q = plan_pool_picture(in, in.def_state, in.b6a);
+        c.picture = c.pool_picture = q.picture;
+        c.slot = q.slot;
+        c.dx = q.dx, c.dy = q.dy, c.dw = q.dw, c.dh = q.dh;
+        c.sx = q.sx, c.sy = q.sy, c.sw = q.sw, c.sh = q.sh;
+        c.rop = q.rop;
+        c.brush = q.brush;
         return c;
     }
     if (in.pool != 0) {

@@ -76,13 +76,13 @@ public:
     std::vector<std::array<int, 6>> attitudes;
     std::vector<int> notices;
     std::vector<std::array<int, 2>> pods;
-    std::vector<DefenderEntry> table;
+    DefenderTable table;  // a local DGROUP:0x52ec
     void capture_count(int s, int v) override { counts.push_back({s, v}); }
     void attitude_change(World&, int a, int b, int dt, int ds, int prop, int kind) override {
         attitudes.push_back({a, b, dt, ds, prop, kind});
     }
     void order_notice(int n) override { notices.push_back(n); }
-    std::vector<DefenderEntry>* defenders() override { return &table; }
+    DefenderTable* defenders() override { return &table; }
     void drop_pod(int s, int f) override { pods.push_back({s, f}); }
 };
 
@@ -511,19 +511,18 @@ TEST_CASE("seg13:0x9a18, 0x9ae8 and Alt+E: the defenders' words") {
     Rig r;
     r.w.pools.set_in_use(2, 3);
     r.w.pools.set_in_use(3, 2);
-    r.ch.table.resize(3);
     for (int k = 0; k < 3; ++k) {
-        r.ch.table[static_cast<std::size_t>(k)].owner_pool = 14;
-        r.ch.table[static_cast<std::size_t>(k)].owner_rec = k == 2 ? 1 : 0;
-        r.cw.def(k).homing = 1;
+        r.ch.table.at(k).owner_pool = 14;
+        r.ch.table.at(k).owner_rec = static_cast<std::int16_t>(k == 2 ? 1 : 0);
+        r.ch.table.at(k).homing = 1;
     }
     send_defenders(r.c, 0, 3, 1);  // Alt+A at a rock
-    CHECK(r.ch.table[0].w00 == 15);
-    CHECK(r.ch.table[1].killer_pool == 3);
-    CHECK(r.ch.table[1].killer_rec == 1);
-    CHECK(r.ch.table[2].w00 == 0);  // another owner
-    CHECK(r.cw.def(0).homing == 0);  // DGROUP:0x52f6 [BYTES seg13:0x9ab1]
-    CHECK(r.cw.def(2).homing == 1);
+    CHECK(r.ch.table.at(0).state == 15);
+    CHECK(r.ch.table.at(1).target_pool == 3);
+    CHECK(r.ch.table.at(1).target_rec == 1);
+    CHECK(r.ch.table.at(2).state == 0);  // another owner
+    CHECK(r.ch.table.at(0).homing == 0);  // DGROUP:0x52f6 [BYTES seg13:0x9ab1]
+    CHECK(r.ch.table.at(2).homing == 1);
     CHECK(r.host.sounds == std::vector<std::array<int, 4>>{{0x15, 2, 1, 1}});
     r.o(14, 0).x = 1000;
     r.o(14, 0).y = 2000;
@@ -531,56 +530,20 @@ TEST_CASE("seg13:0x9a18, 0x9ae8 and Alt+E: the defenders' words") {
     r.o(2, 0).y = 1950;
     r.o(2, 0).damage = 9;
     defenders_return(r.c, 0);  // Alt+H
-    CHECK(r.ch.table[0].w00 == 0);
-    CHECK(r.cw.def(0).dx == 100);
-    CHECK(r.cw.def(0).dy == -50);
+    CHECK(r.ch.table.at(0).state == 0);
+    CHECK(r.ch.table.at(0).ox == 100);  // DGROUP:0x52ec
+    CHECK(r.ch.table.at(0).oy == -50);  // DGROUP:0x52ee
     CHECK(r.o(2, 0).damage == 0);
     // Alt+E: state 15 toward (12, 1); an entry already in state 15 keeps its target
-    r.ch.table[1].w00 = 15;
+    r.ch.table.at(1).state = 15;
     defenders_leave(r.c);
-    CHECK(r.ch.table[0].w00 == 15);
-    CHECK(r.ch.table[0].killer_pool == 12);
-    CHECK(r.ch.table[0].killer_rec == 1);
-    CHECK(r.ch.table[1].killer_pool == 3);  // seg8:0x9028 returns for an owned entry in state 15
+    CHECK(r.ch.table.at(0).state == 15);
+    CHECK(r.ch.table.at(0).target_pool == 12);
+    CHECK(r.ch.table.at(0).target_rec == 1);
+    CHECK(r.ch.table.at(1).target_pool == 3);  // seg8:0x9028 returns for an owned entry in state 15
 }
 
-TEST_CASE("seg8:0x8256 state 15: no thrust until 220 cells, then lo16(8·o) / (d >> 2), clamped") {
-    Rig r;
-    r.w.pools.set_in_use(2, 1);
-    r.w.pools.set_in_use(3, 2);
-    r.ch.table.resize(1);
-    DefenderEntry& e = r.ch.table[0];
-    e.w00 = 15;
-    e.killer_pool = 3;
-    e.killer_rec = 1;
-    r.o(2, 0).x = 0;
-    r.o(2, 0).y = 0;
-    r.o(3, 1).x = 8 * 100;  // 100 cells away in x
-    r.o(3, 1).y = 0;
-    CHECK(defender_attack_step(r.c, 0, true));
-    CHECK(r.cw.def(0).homing == 0);  // d = 100 <= 220
-    CHECK(r.o(2, 0).vx == 0);
-    r.o(3, 1).x = 8 * 300;
-    defender_attack_step(r.c, 0, true);
-    CHECK(r.cw.def(0).homing == 1);
-    CHECK(r.o(2, 0).vx == 0);
-    defender_attack_step(r.c, 0, true);  // d = 300: 8·300 / 75 = 32
-    CHECK(r.o(2, 0).vx == 32);
-    CHECK(r.o(2, 0).vy == 0);
-    defender_attack_step(r.c, 0, true);
-    defender_attack_step(r.c, 0, true);
-    CHECK(r.o(2, 0).vx == 70);  // clamped
-    // A target out of play becomes (12, 1)
-    r.o(3, 1).state = 1;
-    defender_attack_step(r.c, 0, false);
-    CHECK(e.killer_pool == 12);
-    CHECK(e.killer_rec == 1);
-    // The spin while the timer runs, on a frame without steering
-    r.cw.def_timer(0) = r.g.now + 100;
-    r.o(2, 0).frame = 15;
-    defender_attack_step(r.c, 0, false);
-    CHECK(r.o(2, 0).frame == 0);
-}
+// seg8:0x8256's state 15 and its head are defender_mover.h's (tests/test_world_defender_mover.cpp).
 
 TEST_CASE("seg13:0x4ac4 Ctrl+Alt+S: the pod, then the first hunter without a roster record arrests") {
     Rig r;
@@ -659,21 +622,3 @@ TEST_CASE("The keys: Ctrl, Alt and neither call the bytes' routines in order (se
     CHECK(q.host.msgs == std::vector<Msg>{{0, 7, 0, 0x32}});
 }
 
-TEST_CASE("seg8:0x8256's head: DGROUP:0x9452 on a steering frame every max(4·(55 - wave), 110) ms") {
-    Rig r;
-    r.w.wave = 3;  // (55 - 3)·4 = 208
-    CHECK(defender_mover_head(r.c));
-    CHECK(r.cw.steer_due == 100208u);
-    CHECK(r.cw.w1874 == 1);
-    r.g.now = 100208;
-    CHECK_FALSE(defender_mover_head(r.c));  // not below now
-    r.g.now = 100209;
-    CHECK(defender_mover_head(r.c));
-    r.w.wave = 40;  // 60 < 110
-    r.g.now = 200000;
-    CHECK(defender_mover_head(r.c));
-    CHECK(r.cw.steer_due == 200110u);
-    r.cw.w1874 = 4;
-    defender_mover_head(r.c);
-    CHECK(r.cw.w1874 == 0);
-}

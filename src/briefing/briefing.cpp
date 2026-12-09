@@ -1,6 +1,7 @@
 #include "briefing/briefing.h"
 
 #include "briefing/lang_format.h"
+#include "world/effects.h"
 #include "world/relations.h"
 #include "world/world.h"
 
@@ -480,9 +481,27 @@ SlideKind slide_kind(int kind) {
     // Kind 8: slot word DGROUP:0x3d6e + 0x34c and base byte DGROUP:0x4d98 + 0x14 * word
     // DGROUP:0x3d80 + 0x34c, both M3 [OPEN: seg17:0x1be9]; the port uses base 40.
     case 8: return {-1, 0x70, 0x10, 40, 40, 6};  // -1: no slot the port knows
-    case 9: return {kSlotViruses, 0x66, 0x09, 0x26, 37, 5};
+    // Kind 9, the viruses' page: slot 0x16 (DGROUP:0x3a14, IGRAPHIC #340's nine cells at 5 + 42k,
+    // seg10:0x58ce) and pool-9 record 0's cell 38 and gutter 4 at Size 1 (virus_cell,
+    // virus_gutter), so each frame stretches a 38 x 38 window at 4 + 42·(a/2) with the cell's black
+    // column and row at its top-left [BYTES seg17:0x1bd3-0x1be7 seg17:0x1c1e-0x1c58
+    // seg17:0x1ca3-0x1cde] (M5 stage 5, track PICTURES).
+    case 9: return {kSlotViruses, 0x66, 0x09, 0x26, 38, 4};
     default: return {};
     }
+}
+
+int defender_cell(int size_level) { return (14 << size_level) >> 1; }   // [BYTES seg10:0xd31-0xd3e]
+int defender_gutter(int size_level) { return (2 << size_level) >> 1; }  // [BYTES seg10:0xd41-0xd4e]
+int virus_cell(int size_level) { return (38 << size_level) >> 1; }      // [BYTES seg10:0x11ec-0x11ff]
+int virus_gutter(int size_level) { return (4 << size_level) >> 1; }     // [BYTES seg10:0x1211-0x121c]
+
+Colour defenders_page_brush(int t) {
+    // t < 25 ? t : 49 - t, `cdq; idiv 5`, the word DGROUP:0x5780 + 2n [BYTES seg17:0x1a48-0x1a69]
+    const int m = t < 0x19 ? t : 0x31 - t;
+    const int n = m / 5;
+    if (n < 0 || n > 4) return world::kEffectBrushColours[10];
+    return world::kEffectBrushColours[static_cast<std::size_t>(10 + n)];
 }
 
 void crt_flash(Canvas& c, Host& h, int x, int y) {
@@ -865,7 +884,11 @@ void Briefing::slide_draw(const SlideKind& k, int x, int y, int sz, int sx, int 
 int Briefing::slide_in(int init, int kind) {
     // seg17:0x1b3e(init, kind) [BYTES seg17:0x1b3e-0x20f8]. x uses W = DGROUP:0x608c (the
     // play-area width), y the page DGROUP:0x6086 / DGROUP:0x608a.
-    const SlideKind k = slide_kind(kind);
+    SlideKind k = slide_kind(kind);
+    if (kind == 9) {  // pool-9 record 0's words at the wave's Size [BYTES seg17:0x1c2e seg17:0x1c54]
+        k.cell = virus_cell(setup_.size_level);
+        k.gutter = virus_gutter(setup_.size_level);
+    }
     const int W = setup_.W;
     const int T = box_.pt, Yb = box_.pb;
     if (init) {
@@ -963,38 +986,46 @@ int Briefing::race(int init) {
 }
 
 int Briefing::defenders(int init) {
-    // seg17:0x193c, phase 7 [BYTES seg17:0x194f seg17:0x1991 seg17:0x19b1 seg17:0x19ba
-    // seg17:0x1a37 seg17:0x1a69 seg17:0x1a80 seg17:0x1aa5 seg17:0x1ab1 seg17:0x1b25].
+    // seg17:0x193c, phase 7 (M5 stage 5, track PICTURES: read whole from the listing)
+    // [BYTES seg17:0x193c-0x1b3c]. Every return 0 also clears DGROUP:0x9474, the help window's
+    // instant-page flag [BYTES seg17:0x1958-0x195a], which the port's state 3 does not keep
+    // (DGROUP:0x9460 = 0, the help window closed).
     if (init) {
-        t18b0_ = 0;
+        t18b0_ = 0;  // [BYTES seg17:0x194f]
         return 0;
     }
-    // seg17:0x55e2(-1): 12530 upper-cased, Arial 15 x 10, 0x020080FF.
+    // seg17:0x55e2(-1): 12530 "Defenders" through seg11:0x3fd4(buf, 1), Arial 15 x 10 weight 0,
+    // 0x020080FF, background 0, TRANSPARENT, TA_LEFT at (DGROUP:0x6084 + 40, DGROUP:0x6086 + 20)
+    // [BYTES seg17:0x55ef-0x56ab] [BYTES ENG_LANG.DLL STRING 784] id 12530.
     auto label = [&] {
         c_.text(Font{15, 10, 0}, 0x020080FF, kTaLeft, box_.pl + 40, box_.pt + 20,
                 upper_name(h_.lang(12530) + " "));
     };
-    // The pool-2 cell stretched to 13 x 13 with MERGECOPY and brush DGROUP:0x5780[i]: the
-    // port fills the square with a grey of the pulse step [OPEN: the brushes and the cell].
-    auto pulse = [&](int i) {
-        const Colour grey = 0x02000000u | static_cast<Colour>(0x30 + 0x30 * i) * 0x010101u;
-        c_.fill(box_.pr / 2 - 200, pages_oy_ + 50, 13, 13, grey);
+    // The pool-2 cell (pool-2 record 0's gutter and cell: heading 0, row 0, with the black column
+    // and row of its border) stretched to 13 x 13 at (DGROUP:0x6088 / 2 - 200, DGROUP:0x5002 + 50)
+    // with stretch mode 2, MERGECOPY and brush DGROUP:0x5780[n] [BYTES seg17:0x19c3-0x1a28
+    // seg17:0x1a5b-0x1aca].
+    auto picture = [&](int t) {
+        const int g = defender_gutter(setup_.size_level), s = defender_cell(setup_.size_level);
+        c_.slot_merge(kSlotDefenders, defenders_page_brush(t), 2, box_.pr / 2 - 200, pages_oy_ + 50, 13, 13, g, g,
+                      s, s);
     };
     if (sub() == 0) {
-        set_sub(1);
-        pages_ox_ = box_.pr - 0x140;
-        pages_oy_ = box_.pt + 0x1e;
-        load_page(cur_phase_, cur_phase_, 4500);
-        label();
-        t18b4_ = 0;
-        h_.todo("briefing defenders: the pool-2 cell and brushes DGROUP:0x5780", "seg17:0x193c");
-        pulse(0);
+        set_sub(1);                    // [BYTES seg17:0x1991]
+        pages_ox_ = box_.pr - 0x140;   // DGROUP:0x5000 [BYTES seg17:0x1995-0x199b]
+        pages_oy_ = box_.pt + 0x1e;    // DGROUP:0x5002 [BYTES seg17:0x199e-0x19a4]
+        load_page(cur_phase_, cur_phase_, 4500);  // seg17:0x30b0(phase, 4500) [BYTES seg17:0x19a7-0x19b1]
+        label();                       // [BYTES seg17:0x19b7-0x19ba]
+        t18b4_ = 0;                    // [BYTES seg17:0x19be-0x19c0]
+        picture(0);                    // brush DGROUP:0x5780, n = 0 [BYTES seg17:0x19c7]
     } else if (sub() == 1) {
-        label();
-        t18b4_ = t18b4_ + 1 > 49 ? 0 : t18b4_ + 1;
-        pulse(std::min(t18b4_, 49 - t18b4_) / 5);
-        if (pages_.step(now_, 0, 0, cur_phase_) == 2) set_sub(2);
+        label();                                  // [BYTES seg17:0x1a30-0x1a33]
+        t18b4_ = t18b4_ + 1 > 49 ? 0 : t18b4_ + 1;  // [BYTES seg17:0x1a37-0x1a42]
+        picture(t18b4_);                          // [BYTES seg17:0x1a48-0x1aca]
+        if (pages_.step(now_, 0, 0, cur_phase_) == 2) set_sub(2);  // [BYTES seg17:0x1b03-0x1b1e]
     } else {
+        // DGROUP:0x18b0 = now + 1000, then 1 once it is below now [BYTES seg17:0x1960-0x1976
+        // seg17:0x1b25-0x1b2f].
         if (t18b0_ == 0) t18b0_ = now_ + 1000;
         else if (t18b0_ < now_) return 1;
     }

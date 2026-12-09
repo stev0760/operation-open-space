@@ -137,6 +137,8 @@ gfx::ImagePtr GdiCanvas::slot_image(int slot) {
     // A ship's sheet, slot 0x28 + i of DGROUP:0x39e8, comes from the wave's image table
     // (src/world/world.h slot_image) [BYTES seg17:0x2109-0x211a seg17:0x255e-0x2563].
     if (slot >= kSlotShipBase) return world::slot_image(slot);
+    // Slots 0 and 0x16, the DEF sheet and the virus cells the load built (M5 s5).
+    if (slot == kSlotDefenders || slot == kSlotViruses) return world::slot_image(slot);
     if (slot != kSlotStrip) return {};
     if (!strip_tried_) {
         strip_tried_ = true;
@@ -152,6 +154,26 @@ gfx::ImagePtr GdiCanvas::slot_image(int slot) {
 bool GdiCanvas::has_slot(int slot) { return slot_image(slot) != nullptr; }
 
 bool GdiCanvas::ship_sheets_linked() { return world::slot_images_linked(); }
+
+// Phase 7's picture: the brush, the stretch mode and seg10:0x9962's MERGECOPY StretchBlt [BYTES
+// seg17:0x19c3-0x1a28] (M5 s5).
+void GdiCanvas::slot_merge(int slot, Colour brush, int mode, int x, int y, int w, int h, int sx, int sy, int sw,
+                           int sh) {
+    const gfx::ImagePtr img = slot_image(slot);
+    if (!img) return;
+    HBRUSH b = CreateSolidBrush(gfx_.dc_colour(brush));
+    HGDIOBJ old = SelectObject(dc(), b);
+    const int om = SetStretchBltMode(dc(), mode);
+    StretchBlt(dc(), x, y, w, h, img->hdc(), sx, sy, sw, sh, 0x00C000CA);  // MERGECOPY
+    // The original leaves mode 2 set on DGROUP:0x13dc after the stretch [BYTES seg17:0x19d3-0x19d9
+    // seg17:0x1a21-0x1a28]; the port restores the mode, because its surface DC is shared with
+    // drawing whose original sets its own mode (seg17:0x600, seg17:0x1c9e: mode 3) and with the
+    // port's own GDI calls, so no pixel of the original depends on the mode left [DESIGN] (M5 s5
+    // fixer, review L6).
+    SetStretchBltMode(dc(), om);
+    SelectObject(dc(), old);
+    DeleteObject(b);
+}
 
 void GdiCanvas::slot_blit(int slot, int x, int y, int w, int h, int sx, int sy, int sw, int sh) {
     const gfx::ImagePtr img = slot_image(slot);

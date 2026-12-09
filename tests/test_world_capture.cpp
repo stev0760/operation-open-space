@@ -201,19 +201,21 @@ TEST_CASE("capture: the sound choice [BYTES seg13:0x1bba-0x1c04]") {
 
 TEST_CASE("capture: defenders change hands, sound 0x69 first, score (n + 4)·1000 [BYTES seg13:0x1b5c-0x1c3e]") {
     Rig r;
-    r.w.pools.set_in_use(2, 3);
-    r.cg.defenders.resize(3);
-    r.cg.defenders[0] = DefenderEntry{0, 0, 1, 0, 0};  // the icon's
-    r.cg.defenders[1] = DefenderEntry{0, 0, 2, 0, 0};  // another icon's
-    r.cg.defenders[2] = DefenderEntry{0, 0, 1, 0, 0};
+    r.w.pools.set_in_use(2, 3);  // pool-2 records 0 ... 2 in play (state 0)
+    DefenderTable& t = defender_table();
+    t.reset();
+    t.at(0).owner_pool = 0, t.at(0).owner_rec = 1;  // the icon's
+    t.at(1).owner_pool = 0, t.at(1).owner_rec = 2;  // another icon's
+    t.at(2).owner_pool = 0, t.at(2).owner_rec = 1;
     touch(r.c, 0, pool_rec(kPoolIcons, 1));
     CHECK(r.w.w9602 == 2);
-    CHECK(r.cg.defenders[0].owner_pool == kPoolShips);
-    CHECK(r.cg.defenders[1].owner_pool == 0);
-    CHECK(r.cg.defenders[2].owner_rec == 0);
+    CHECK(t.at(0).owner_pool == kPoolShips);
+    CHECK(t.at(1).owner_pool == 0);
+    CHECK(t.at(2).owner_rec == 0);
     CHECK(r.cap.plays == std::vector<int>{0x69});
     CHECK(r.cap.sounds == std::vector<Sound>{{0x66, 0, 1, 1}});
     CHECK(r.w.score == 6000u);
+    t.reset();
 }
 
 TEST_CASE("capture: the counters, DGROUP:0x91fc and the directory record [BYTES seg7:0x5a46 seg7:0x5ae8]") {

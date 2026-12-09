@@ -27,6 +27,8 @@
 #include "hud/wave.h"
 #include "settings/settings.h"
 #include "shell/game_state.h"
+#include "world/defenders.h"
+#include "world/effects.h"
 #include "world/flight_hooks.h"
 #include "world/hooks.h"
 #include "world/icon_mover.h"
@@ -156,12 +158,17 @@ public:
         if (HDC h = dc(d); h && g.gfx) SetPixel(h, x, y, g.gfx->dc_colour(c));
     }
     void stretch_blt(Img d, int x, int y, int cx, int cy, Img s, int sx, int sy, int sw, int sh,
-                     std::uint32_t rop) override {
+                     std::uint32_t rop, const Brush& br = Brush::none()) override {
         HDC a = dc(d), b = dc(s);
         if (!a || !b) return;
+        bool owned = false;
+        HBRUSH hb = brush(br, &owned);  // seg13:0x5cc6's SelectObject (pool 2) (M5 s5)
+        HGDIOBJ old = hb ? SelectObject(a, hb) : nullptr;
         const int mode = SetStretchBltMode(a, COLORONCOLOR);  // seg13:0x5c98
         StretchBlt(a, x, y, cx, cy, b, sx, sy, sw, sh, rop);
         SetStretchBltMode(a, mode);
+        if (old) SelectObject(a, old);  // seg13:0x60e6-0x60f2
+        if (owned && hb) DeleteObject(hb);
     }
     void frame(Img, int, int, int, int, int) override {}
     void font_text(int, int, Colour, int, int, const std::string&) override {}
@@ -273,18 +280,15 @@ public:
     }
     int defenders() const override { return w().pools.in_use(2); }  // DGROUP:0x940a
     DefenderWords defender(int k) const override {
+        // DGROUP:0x52ec + 0x24·k (world/defenders.h); outside the 32 entries the table's scratch
+        // entry reads 0 and logs once [DESIGN ADR 0016 decision 2] (M5 s5).
+        const world::Defender& e = world::defender_table().at(k);
         DefenderWords d;
-        const auto& v = world::collide_globals().defenders;
-        if (k < 0 || k >= static_cast<int>(v.size())) {  // past the table: 0 [DESIGN ADR 0016 decision 2]
-            todo_once("the watch window's defender entry past DGROUP:0x52fe's table reads 0", "seg13:0x537e");
-            return d;
-        }
-        const world::DefenderEntry& e = v[static_cast<std::size_t>(k)];
-        d.state = e.w00;
+        d.state = e.state;
         d.owner_pool = e.owner_pool;
         d.owner_rec = e.owner_rec;
-        d.target_pool = e.killer_pool;
-        d.target_rec = e.killer_rec;
+        d.target_pool = e.target_pool;
+        d.target_rec = e.target_rec;
         return d;
     }
     int object_state(int p, int r) const override {
@@ -375,8 +379,16 @@ public:
             out.cloaked = s.be8;
             out.obj_w28 = world::word_at(o, 0x28);
         }
+        // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state (M5 s5).
+        if (p == 2 || p == 9) {
+            out.obj_w28 = world::word_at(o, 0x28);
+            out.b6a = world::effect_state().dg_b6a;
+            if (p == 2) out.def_state = world::defender_table().at(r).state;
+        }
         if (canvas) {  // the sources as the HUD's cell() sets them on its canvas
             canvas->src[static_cast<std::size_t>(Img::kIconStrip)] = world::icon_strip();
+            if (p == 2) canvas->src[static_cast<std::size_t>(Img::kDefSheet)] = world::slot_image(0);
+            if (p == 9) canvas->src[static_cast<std::size_t>(Img::kVirusCells)] = world::slot_image(0x16);
             if (p == 0 && r < world::kIconRecords)
                 canvas->src[static_cast<std::size_t>(Img::kIconOwn)] = world::slot_image(world::kIconOwnSlot + r);
             if (ship) canvas->src[static_cast<std::size_t>(Img::kShipSprite)] = world::slot_image(out.ship_slot + 0x28);
@@ -411,13 +423,11 @@ private:
                                                                                          : 1;
         };
         v.ship_147 = [](int r) { return r >= 0 && r < world::kShipCount ? int{w().ship(r).radar_hide} : 0; };
-        const auto def = [](int r) -> const world::DefenderEntry* {
-            const auto& d = world::collide_globals().defenders;
-            return r >= 0 && r < static_cast<int>(d.size()) ? &d[static_cast<std::size_t>(r)] : nullptr;
-        };
-        v.def_00 = [def](int r) { return def(r) ? int{def(r)->w00} : 0; };
-        v.def_pool = [def](int r) { return def(r) ? int{def(r)->owner_pool} : -1; };
-        v.def_rec = [def](int r) { return def(r) ? int{def(r)->owner_rec} : 0; };
+        // The defender entry DGROUP:0x52ec + 0x24·r (world/defenders.h); past the 32 entries it
+        // reads 0 [DESIGN ADR 0016 decision 2] (M5 s5).
+        v.def_00 = [](int r) { return int{world::defender_table().at(r).state}; };
+        v.def_pool = [](int r) { return int{world::defender_table().at(r).owner_pool}; };
+        v.def_rec = [](int r) { return int{world::defender_table().at(r).owner_rec}; };
         v.gate_post_live = [](int r) { return world::gate_post_live(w(), r); };
         return v;
     }
@@ -693,6 +703,7 @@ void smart_destroy() {
 }
 
 bool smart_exists() { return g_smart != nullptr; }
+int smart_rows_count() { return g_ws.rows; }  // DGROUP:0x95fa
 
 void watch_ship(int i) {
     // seg13:0x6890(i) [BYTES seg13:0x6890-0x68da]

@@ -145,18 +145,9 @@ void good(CaptureCtx& c, int ship, int pool, int rec) {
             w.rating += 1000u;  // `add dword [0x5078], 0x3e8`
         }
     }
-    // The defenders (pool 2, DGROUP:0x1e00, below DGROUP:0x940a) [BYTES seg13:0x1b5c-0x1ba4];
-    // the entries DGROUP:0x5304 / 0x5306 are CollideGlobals::defenders (M5's ships use them).
-    w.w9602 = 0;
-    for (int k = 0; k < w.pools.in_use(2) && k < w.pools.records(2); ++k) {
-        if (w.pools.rec(2, k).state != 0) continue;
-        if (k >= static_cast<int>(c.x.c.defenders.size())) break;  // [DESIGN] the port's table size
-        DefenderEntry& d = c.x.c.defenders[static_cast<std::size_t>(k)];
-        if (d.owner_pool != 0 || d.owner_rec != rec) continue;
-        d.owner_pool = g.ship_pool;
-        d.owner_rec = static_cast<std::int16_t>(ship);
-        w.w9602 = add16(w.w9602, 1);
-    }
+    // The icon's defenders in play pass to the ship, state, offset and target kept; DGROUP:0x9602
+    // counts them (defenders.h defenders_hand_over) [BYTES seg13:0x1b5c-0x1ba4] (M5 s5).
+    w.w9602 = defenders_hand_over(w, defender_table(), rec, g.ship_pool, ship);
     if (w.w9602 != 0) {  // [BYTES seg13:0x1ba6-0x1bb4]
         c.h.menu_refresh();  // seg2:0x170e
         c.h.play(0x69);      // seg10:0x744c(0x69): only the reset call (s2-capture.md 6)

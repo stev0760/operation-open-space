@@ -40,8 +40,8 @@ class DissolveHooks {
 public:
     virtual ~DissolveHooks() = default;
     // seg13:0x59e8(0, i): an off-screen icon's dissolve returns at once when it gives 0
-    // (world.md "Icon dissolve", "Off screen"; C081) [BYTES seg7:0x3a86 seg7:0x3a92]; what
-    // seg13:0x59e8 tests is [OPEN].
+    // (world.md "Icon dissolve", "Off screen"; C081) [BYTES seg7:0x3a86 seg7:0x3a92]; the
+    // program's answer is target_shown.h target_shown(0, i).
     virtual bool seg13_59e8(int a, int i) { return (void)a, (void)i, false; }
     // seg7:0x65aa(0, i) and seg7:0x2080(0, -1) after the last step (world.md "Icon dissolve",
     // "End"; C083) [BYTES seg7:0x3b8d seg7:0x3b9d]; what they do is [OPEN].

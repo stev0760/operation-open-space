@@ -394,10 +394,12 @@ TEST_CASE("collide: DGROUP:0xb0c = 0 skips the defender block and the hit histor
     ObjectRecord& ic = r.w.pools.rec(0, 0);
     ic.owner_pool = -1;
     ic.mass = 100;
-    DefenderEntry d;
-    d.owner_pool = 0;
-    d.owner_rec = 0;
-    r.c.defenders.push_back(d);
+    // Defender 0 owned by the icon, its pool-2 record 0 in play (the tail tests `state`).
+    defender_table().reset();
+    defender_table().at(0).owner_pool = 0;
+    defender_table().at(0).owner_rec = 0;
+    r.w.pools.resize(2, 1);
+    r.w.pools.set_in_use(2, 1);
     dispatch(r.x, 0, 0, kPoolShips, 0, 4);
     const auto join = [](const std::vector<std::string>& v) {
         std::string t;
@@ -411,4 +413,5 @@ TEST_CASE("collide: DGROUP:0xb0c = 0 skips the defender block and the hit histor
     r.c.w0b0c = 0;
     dispatch(r.x, 0, 0, kPoolShips, 0, 4);
     CHECK(join(r.h.book) == tail);
+    defender_table().reset();
 }

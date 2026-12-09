@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "world/collide.h"
+#include "world/defenders.h"
 #include "world/pilot_think.h"
 
 namespace is::world {
@@ -49,27 +50,9 @@ struct CommandWords {
     // DGROUP:0x1c8e + 2i: the wave (DGROUP:0x91f8) of ship i's last "time for the ambulance"
     // (seg13:0x9bb8) [BYTES seg13:0x9c36-0x9c66].
     std::array<std::int16_t, 8> ambulance_wave{};
-    // The pool-2 defender words below the entry base DGROUP:0x52fe + 0x24·k (s4-commands.md 5):
-    // the orbit offset from the owner (DGROUP:0x52ec / 0x52ee + 0x24k, seg13:0x9ae8) and the
-    // homing flag (DGROUP:0x52f6 + 0x24k, seg13:0x9a18, the mover's state 15). Index k as the
-    // defender table's (collide.h CollideGlobals::defenders); grown on demand [DESIGN].
-    struct DefenderWords {
-        std::int16_t dx = 0;      // -0x12 DGROUP:0x52ec
-        std::int16_t dy = 0;      // -0x10 DGROUP:0x52ee
-        std::int16_t homing = 0;  // -0x08 DGROUP:0x52f6
-        std::int16_t w02 = 0;     // +0x02 DGROUP:0x5300 (seg8:0x9028 clears it for state 5)
-    };
-    std::vector<DefenderWords> defender;
-    DefenderWords& def(int k);
-    // The entry's dword +0x0e (DGROUP:0x530c + 0x24k), the mover's timer, read by state 15
-    // [BYTES seg8:0x844e-0x847e]; collide.h DefenderEntry has no home for it [DESIGN].
-    std::vector<std::uint32_t> timer;
-    std::uint32_t& def_timer(int k);
-    // The pool-2 mover's head (seg8:0x8277-0x82c0): DGROUP:0x9452, 1 on a steering frame; its
-    // deadline dword DGROUP:0x186c; the 0 ... 4 counter DGROUP:0x1874.
-    std::int16_t steer = 0;          // DGROUP:0x9452
-    std::uint32_t steer_due = 0;     // DGROUP:0x186c
-    std::int16_t w1874 = 0;          // DGROUP:0x1874
+    // The pool-2 defender entries DGROUP:0x52ec + 0x24·k are defenders.h Defender (the orbit
+    // offset, the homing flag, the row, the spin deadline); the mover's head words DGROUP:0x9452,
+    // 0x186c and 0x1874 are defender_mover.h DefenderMoverState's (M5 s5).
 };
 CommandWords& command_words();  // the program's (one set, as DGROUP is)
 
@@ -86,9 +69,9 @@ public:
     virtual void attitude_change(World& w, int a, int b, int dt, int ds, int prop, int kind);
     // seg3:0x33b4(n), the Strategy player's order notice (M8).
     virtual void order_notice(int n);
-    // The pool-2 defender table DGROUP:0x52fe + 0x24·k (collide.h CollideGlobals::defenders);
-    // null while unbound.
-    virtual std::vector<DefenderEntry>* defenders();
+    // The pool-2 defender table DGROUP:0x52ec + 0x24·k; the default is the program's
+    // defenders.h defender_table() (a test passes its own).
+    virtual DefenderTable* defenders();
     // seg13:0x498e(s, flag), cdecl: the resource pack (death.h drop_pod).
     virtual void drop_pod(int s, int flag);
 };
@@ -113,8 +96,7 @@ std::int16_t capture_command(CommandCtx& c, int asker);        // seg13:0x9ce0: 
 void exit_command(CommandCtx& c, int asker);                   // seg13:0x9f3e
 void gas_command(CommandCtx& c, int asker);                    // seg13:0xa01c
 void send_defenders(CommandCtx& c, int i, int pool, int rec);  // seg13:0x9a18
-// seg8:0x9028(k, s, pool, rec), cdecl: defender k's new state (raised to s; 5 clears word +0x02,
-// 15 the homing flag) and target, unless the target is its owner or a defender of the same owner.
+// seg8:0x9028(k, s, pool, rec), cdecl: defenders.h defender_target_change on the host's table.
 void defender_order(CommandCtx& c, int k, int s, int pool, int rec);
 void defenders_return(CommandCtx& c, int i);                   // seg13:0x9ae8
 void defenders_leave(CommandCtx& c);                           // seg11:0x70bb-0x7113 (Alt+E)
@@ -129,17 +111,7 @@ void strategy_exit(CommandCtx& c);                             // seg13:0xa3c8 (
 void strategy_gas(CommandCtx& c);                              // seg13:0xa47c (G)
 void strategy_help(CommandCtx& c);                             // seg13:0xa4f4 (D)
 void strategy_needs(CommandCtx& c);                            // seg13:0xa568 (S)
-// The pool-2 mover seg8:0x8256's state 15 for defender k (s4-commands.md 5): the (12, 1)
-// fallbacks, then the spin, or, on a frame whose DGROUP:0x9452 the mover's head set (steer_frame)
-// with the entry's timer dword +0x0e passed, the homing on the target. The integrator's mover
-// calls it for an entry in state 15 and goes on with its tail (seg8:0x8484); false when the entry
-// is not in state 15.
-bool defender_attack_step(CommandCtx& c, int k, bool steer_frame);
-// The pool-2 mover's head, once per pass before its loop [BYTES seg8:0x8277-0x82c0]: DGROUP:0x9452
-// = 0; once dword DGROUP:0x186c < now (unsigned) it becomes now + sext(max(4·(55 - DGROUP:0x91f8),
-// 110)) (16-bit `shl 2`) and DGROUP:0x9452 = 1; DGROUP:0x1874 counts 0 ... 4. Returns
-// DGROUP:0x9452, the steer_frame of defender_attack_step.
-bool defender_mover_head(CommandCtx& c);
+// The pool-2 mover seg8:0x8256 (its head and state 15) is defender_mover.h's (M5 s5).
 
 // --- The key handlers (seg11:0x6b64's WM_KEYDOWN letters) ---------------------------------------
 // ctrl and alt are the decode's flags [bp-0x1c] and [bp-0x1a]: GetKeyState(VK_CONTROL) /

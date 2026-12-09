@@ -6,6 +6,7 @@
 
 #include <array>
 
+#include "world/defenders.h"
 #include "world/pilot_orders.h"
 #include "world/pilot_tick.h"
 #include "world/world.h"
@@ -1012,7 +1013,7 @@ void think(PilotCtx& c, int i) {
 // --- more PilotHost defaults ------------------------------------------------------------------------
 namespace {
 struct Once2 {
-    bool wword = false, dword_ = false, vcount = false, ventry = false, mark = false;
+    bool wword = false, vcount = false, ventry = false, mark = false;
     bool estimate0 = false, help = false;
 } g_once2;
 }  // namespace
@@ -1020,9 +1021,8 @@ std::int16_t PilotHost::weapon_word(int, int) {
     guard_todo(g_once2.wword, "the weapon table", "DGROUP:0x2f54");
     return 0;
 }
-std::int16_t PilotHost::defender_word(int, int) {
-    guard_todo(g_once2.dword_, "the defender table (stage 4)", "DGROUP:0x52fe");
-    return 0;
+std::int16_t PilotHost::defender_word(int k, int off) {
+    return defender_table().at(k).word_b(off);  // DGROUP:0x52fe + 0x24·k + off (defenders.h) (M5 s5)
 }
 int PilotHost::visible_count() {
     guard_todo(g_once2.vcount, "the visibility list", "DGROUP:0x9146");

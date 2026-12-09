@@ -41,7 +41,7 @@ public:
     virtual void play(int id) { (void)id; }
     // seg3:0x6ec(recipient, pool, rec, code): the message display (src/hud messages).
     virtual void message(int ship, int pool, int rec, int code) { (void)ship, (void)pool, (void)rec, (void)code; }
-    // seg2:0x170e: the menu state after the defenders change hands [OPEN: not read].
+    // seg2:0x170e: the menu refresh after the defenders change hands (hud/defender_menu.h).
     virtual void menu_refresh() {}
     // ENG_LANG string id (LoadString of DGROUP:0x9212, 0x28 bytes: at most 39 characters).
     virtual std::string lang(int id) { return (void)id, std::string{}; }

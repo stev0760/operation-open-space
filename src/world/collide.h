@@ -22,6 +22,7 @@
 
 #include "shell/rng.h"
 #include "world/flight.h"
+#include "world/defenders.h"
 #include "world/view.h"
 #include "world/visibility.h"
 #include "world/world.h"
@@ -79,12 +80,8 @@ struct Pool5Entry {
 };
 // A missile's entry DGROUP:0x66e0 + 0x1c·rec (pool 6) is records.h MissileSlot, Pools::missile(rec)
 // [BYTES seg8:0x602d seg8:0x6c71].
-// A defender entry DGROUP:0x52fe + 0x24·k, k < DGROUP:0x940a (structs.md "Other wave tables").
-struct DefenderEntry {
-    std::int16_t w00 = 0;                       // +0x00 DGROUP:0x52fe
-    std::int16_t owner_pool = -1, owner_rec = 0;  // +0x06, +0x08 DGROUP:0x5304, 0x5306
-    std::int16_t killer_pool = 0, killer_rec = 0;  // +0x0a, +0x0c DGROUP:0x5308, 0x530a
-};
+// A defender entry DGROUP:0x52ec + 0x24·k is defenders.h Defender, the program's table
+// defender_table() (M5 s5).
 // A shot slot of the 0x94-byte table DGROUP:0x6098 as seg8:0x45e0 reads it [BYTES seg8:0x47a7
 // seg8:0x47ae seg8:0x47b5 seg8:0x47bc seg8:0x47cb seg8:0x47d4].
 struct ShotSlotView {
@@ -140,7 +137,6 @@ struct CollideGlobals {
     Rect16 other;   // DGROUP:0x5150, the candidate's square
     Rect16 meet;    // DGROUP:0x5158, IntersectRect's output
     std::array<Pool5Entry, 32> pool5{};
-    std::vector<DefenderEntry> defenders;  // DGROUP:0x940a of them
     std::array<std::int16_t, 32> pool11_856a{};        // DGROUP:0x856a + 0x34·rec [OPEN]
     // The icon fragments of seg7:0x2768 (DGROUP:0x57c3, DGROUP:0x6038) are World's (IconRecord::
     // fragment, World::fragment_icon).
@@ -236,7 +232,9 @@ public:
     // the info display while it shows the ship that changed (relations.h AttitudeOut).
     virtual std::int16_t info_mode() { return 0; }
     virtual void info_paint() {}
-    virtual void seg8_9028(int k, int code, int pool, int rec) { (void)k, (void)code, (void)pool, (void)rec; }
+    // seg8:0x9028(k, code, pool, rec), the defender's target change (defenders.h
+    // defender_target_change on defender_table()).
+    virtual void seg8_9028(int k, int code, int pool, int rec);
     virtual void seg8_81f8(int pool, int rec) { (void)pool, (void)rec; }
     virtual void seg11_947a(int pool, int rec, int arg) { (void)pool, (void)rec, (void)arg; }
     virtual void seg12_3498(int tpool, int trec, int xrec) { (void)tpool, (void)trec, (void)xrec; }

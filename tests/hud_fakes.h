@@ -81,10 +81,11 @@ public:
         calls.push_back(c);
     }
     void stretch_blt(Img dst, int x, int y, int w, int h, Img src, int sx, int sy, int sw, int sh,
-                     std::uint32_t rop) override {
+                     std::uint32_t rop, const Brush& brush = Brush::none()) override {
         Call c;
         c.op = Call::kStretch, c.dst = dst, c.x = x, c.y = y, c.w = w, c.h = h, c.src = src;
         c.sx = sx, c.sy = sy, c.sw = sw, c.sh = sh, c.rop = rop;
+        c.brush = brush;
         calls.push_back(c);
     }
     void frame(Img dst, int x, int y, int w, int h, int style) override {

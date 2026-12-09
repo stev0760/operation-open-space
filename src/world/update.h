@@ -97,8 +97,8 @@ public:
     // seg11:0x4e0a(ship), the gun: the default runs shots.h fire on the frame World with
     // shots() and shot_host(); nothing without a World (M4 s2 fixer).
     virtual void fire(int ship);
-    // seg8:0x9464 and seg8:0x9564, the defenders' 10 s launch and its warning (the defenders'
-    // movers are out of M5 stage 4, ruling R3): the defaults log once [BYTES seg7:0x891 seg7:0x8bc].
+    // seg8:0x9464 and seg8:0x9564, the defenders' 10 s launch and its warning: the defaults run
+    // defenders.h launch_defenders / launch_warning on the frame's World [BYTES seg7:0x891 seg7:0x8bc].
     virtual void seg8_9464();
     virtual void seg8_9564();
     virtual void seg7_2128() {}  // seg7:0x2128, the violence decay (aggression.h; the program's host runs it)
@@ -188,6 +188,8 @@ public:
     virtual void post_hit(int rec, std::uint16_t hit);
     // seg12:0x2288(pool, rec): a ship passes the gate, the gate exit [OPEN: not read].
     virtual void gate_passed(int pool, int rec) { (void)pool, (void)rec; }
+    // seg2:0x170e, the menu refresh (the program's: hud/defender_menu.h); the default does nothing.
+    virtual void menu_refresh() {}
     // seg13:0x2f30 after seg12:0x1f7a's AI words for ship k (M5).
     virtual void gate_ai(int ship) { (void)ship; }
     // seg12:0x3778's erase and its seg7:0x2080 call (draw.h LinkHooks); null draws nothing.
@@ -286,6 +288,7 @@ private:
         // (seg13:0x1f59) (M4 s3 FUEL).
         void seg12_e5c(int rec) override { u->tank_dissolve(rec); }
         void seg12_129e(int pool, int rec) override { u->pod_dissolve(pool, rec); }
+        void menu_refresh() override { u->menu_refresh(); }  // seg2:0x170e [BYTES seg13:0x1ba6] (M5 s5)
     };
     class ShotForward final : public ShotHost {
     public:

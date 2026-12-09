@@ -49,6 +49,11 @@ struct SetupHost {
     std::function<std::int16_t(int design)> design_type;
     // seg8:0x0, the view recentred on the player at the wave start (flight role).
     std::function<void(World&)> recentre;
+    // The drawing side of the load's graphics chain that the briefing reads, run at its place in
+    // every load (seg9:0x26a7-0x26b5 the DEF sheet, seg9:0x2707-0x2710 the virus cells), with the
+    // generator's DGROUP:0x932e and DGROUP:0x9418 before the briefing entry's rewrite (M5 s5
+    // fixer, review M1). Unset: nothing.
+    std::function<void(World&)> load_graphics;
 };
 
 // The DGROUP words the set-up reads before anything writes them: DGROUP:0x986 ... 0x990 from the

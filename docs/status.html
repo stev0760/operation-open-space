@@ -49,16 +49,16 @@ ul{margin:0;padding-left:1.2em;max-width:65ch} li{margin:3px 0}
 <main>
 <header>
   <h1>Operation: Open Space, status on 9 December 2026</h1>
-  <p class="muted" style="margin-top:8px">The other ships are in the wave. From wave 2 on, computer ships enter by the gate, pick goals, capture, fire, die and drop pods, and the P key shifts to a teammate. The law is in the port: a crime is witnessed and warned, an Enforcer arrests with the handcuffs and escorts the ship to the Hall of Justice, which types the charges and takes the fine. The commands to other ships and the Ship Watch window work too. The Hall of Justice now matches the original frame by frame, its star disc included. The defenders, the viruses and the hazards are read and verified against the original; porting them is next.</p>
+  <p class="muted" style="margin-top:8px">The other ships are in the wave. From wave 2 on, computer ships enter by the gate, pick goals, capture, fire, die and drop pods, and the P key shifts to a teammate. The law is in the port: a crime is witnessed and warned, an Enforcer arrests with the handcuffs and escorts the ship to the Hall of Justice, which types the charges and takes the fine. The commands to other ships and the Ship Watch window work too. The Hall of Justice matches the original frame by frame. The defenders and the viruses are in the port now: from the second wave on the icons launch defenders every 10 seconds, a captured icon's defenders orbit the ship that took it and obey its commands, and the viruses charge, strike and infect icons. The hazards are read and verified against the original; porting them is next.</p>
 </header>
 
 <section>
-  <h2>Feature checklist: 329 of 663 rows ported</h2>
+  <h2>Feature checklist: 337 of 663 rows ported</h2>
   <p class="sub">Each row is one behaviour of the original. "Verified" means compared against the original running under Wine.</p>
   <div class="bar big" id="total"></div>
   <div class="legend">
-    <span><b class="v"></b>Verified <strong>60</strong></span><span><b class="d"></b>Done <strong>269</strong></span>
-    <span><b class="w"></b>In progress <strong>67</strong></span><span><b class="t" style="outline:1px solid var(--line)"></b>Not started <strong>267</strong></span>
+    <span><b class="v"></b>Verified <strong>60</strong></span><span><b class="d"></b>Done <strong>277</strong></span>
+    <span><b class="w"></b>In progress <strong>61</strong></span><span><b class="t" style="outline:1px solid var(--line)"></b>Not started <strong>265</strong></span>
   </div>
 </section>
 
@@ -75,17 +75,17 @@ ul{margin:0;padding-left:1.2em;max-width:65ch} li{margin:3px 0}
 
 <section>
   <h2>Commits per working day</h2>
-  <p class="sub">97 commits since 23 October. Days without commits are left out.</p>
+  <p class="sub">98 commits since 23 October. Days without commits are left out.</p>
   <div class="cols" id="cols"></div><div class="xl" id="xl"></div>
 </section>
 
 <section>
   <h2>Size of the work</h2>
   <div class="facts">
-    <div><b>101,600</b><span>lines of port source</span></div>
-    <div><b>1,613</b><span>port test cases, all passing under Wine</span></div>
-    <div><b>2,209</b><span>fact tests pinning the original's bytes</span></div>
-    <div><b>35</b><span>recordings of the original (digests)</span></div>
+    <div><b>104,300</b><span>lines of port source</span></div>
+    <div><b>1,713</b><span>port test cases, all passing under Wine</span></div>
+    <div><b>2,261</b><span>fact tests pinning the original's bytes</span></div>
+    <div><b>36</b><span>recordings of the original (digests)</span></div>
     <div><b>17</b><span>design decision records</span></div>
   </div>
 </section>
@@ -93,23 +93,23 @@ ul{margin:0;padding-left:1.2em;max-width:65ch} li{margin:3px 0}
 <section>
   <h2>What is next</h2>
   <ul>
-    <li><strong>M5 stage 5, the port:</strong> the defenders (launched by icons every 10 seconds, orbiting a ship that captures their icon) and the viruses. The hazards (blocks, turrets, launchers, fans) follow as their own stage.</li>
-    <li><strong>Flights of the original:</strong> recordings that need real flying (a fight at a defended icon, a virus striking the ship, each hazard approached and destroyed, a ship destroyed, the fight with a Patrol officer) are flown by hand in a recorded session.</li>
-    <li><strong>Real Windows:</strong> nothing has been run outside Wine yet. One question waits for a look at the original on a Windows 98 machine: whether the icon column stays on screen during the ambulance visit and in the Hall of Justice.</li>
+    <li><strong>M5 stage 6, the hazards:</strong> blocks, turrets, launchers and fans. They were read and verified in stage 5; a short reading round for two routines comes first, then the port.</li>
+    <li><strong>Flights of the original:</strong> recordings that need real flying (a fight at a defended icon, commands to an owned defender, a virus striking the ship, a virused icon captured, each hazard approached and destroyed, a ship destroyed, the fight with a Patrol officer) are flown by hand in a recorded session.</li>
+    <li><strong>Real Windows:</strong> nothing has been run outside Wine yet. Some questions wait for a look at the original on a Windows 98 machine: whether the icon column stays on screen during the ambulance visit and in the Hall of Justice, and how the landed ship's edge and the typing cursor look at 256 colours.</li>
     <li><strong>Ship sets:</strong> the Military Vehicles and Nations of the World sets have arrived; reading them belongs to the Ship Factory milestone (M8).</li>
   </ul>
 </section>
 </main>
 <script>
-const A=[["Key bindings and mouse",4,50,8,24],["Windows, dialogs and panels",11,32,1,15],["Navigation and waves",11,7,3,2],["Flight model",0,13,2,2],["Weapons",2,25,2,1],["Hazards",0,2,1,17],["Ship systems and powerups",3,12,3,4],["Teams and attitudes",0,6,2,10],["Laws and Enforcers",0,22,2,0],["Ambulance, credit and fuel",8,12,3,0],["Computer ships",0,6,4,2],["Races and duels",0,0,1,19],["Inner Demon and Noble Weapons",0,0,0,13],["Settings dialogs",0,2,0,31],["INI keys",11,53,28,51],["Sound and music",5,7,1,0],["Ship Factory",0,0,0,29],["Screen savers",0,0,0,15],["Modes, demo and sessions",3,7,4,14],["Install, protection and help",2,13,2,18]];
+const A=[["Key bindings and mouse",4,53,5,24],["Windows, dialogs and panels",11,32,2,14],["Navigation and waves",11,7,3,2],["Flight model",0,14,1,2],["Weapons",2,25,2,1],["Hazards",0,4,0,16],["Ship systems and powerups",3,12,3,4],["Teams and attitudes",0,6,2,10],["Laws and Enforcers",0,22,2,0],["Ambulance, credit and fuel",8,12,3,0],["Computer ships",0,8,2,2],["Races and duels",0,0,1,19],["Inner Demon and Noble Weapons",0,0,0,13],["Settings dialogs",0,2,0,31],["INI keys",11,53,28,51],["Sound and music",5,7,1,0],["Ship Factory",0,0,0,29],["Screen savers",0,0,0,15],["Modes, demo and sessions",3,7,4,14],["Install, protection and help",2,13,2,18]];
 const K=["v","d","w","t"],N=["verified","done","in progress","not started"];
 const bar=(c)=>c.map((n,i)=>n?`<i class="${K[i]}" style="flex:${n}" title="${n} ${N[i]}"></i>`:"").join("");
-document.getElementById("total").innerHTML=bar([60,269,67,267]);
+document.getElementById("total").innerHTML=bar([60,277,61,265]);
 document.getElementById("areas").innerHTML=A.map(([l,...c])=>{const t=c[0]+c[1]+c[2]+c[3];
   return `<div class="lab">${l}</div><div class="bar">${bar(c)}</div><div class="n">${c[0]+c[1]} / ${t}</div>`}).join("");
-const M=[["M1 Foundations: readers for every original file format","Done","ok"],["M2 Shell: window, intro, dialogs, installer","Done","ok"],["M3 World: Navigation, wave generation, flight, status display","In progress","part"],["M4 Core loop: capture, damage, weapons, ambulance, saved games","Done","ok"],["M5 Ships and AI: teams, Enforcers, laws, hazards","Other ships fly and the law works; defenders, viruses and hazards are read, not yet ported","part"],["M6 Specials: races, duels, Inner Demon","Not started",""],["M7 Audio: own mixer, MIDI through OPL3 or a SoundFont","Nearly done","part"],["M8 Extras: Ship Factory, screen savers","Not started",""],["M9 Release","Not started",""],["M10 Quality pass: the remaster","Not started",""]];
+const M=[["M1 Foundations: readers for every original file format","Done","ok"],["M2 Shell: window, intro, dialogs, installer","Done","ok"],["M3 World: Navigation, wave generation, flight, status display","In progress","part"],["M4 Core loop: capture, damage, weapons, ambulance, saved games","Done","ok"],["M5 Ships and AI: teams, Enforcers, laws, hazards","Other ships fly, the law works, defenders and viruses are ported; the hazards are read, not yet ported","part"],["M6 Specials: races, duels, Inner Demon","Not started",""],["M7 Audio: own mixer, MIDI through OPL3 or a SoundFont","Nearly done","part"],["M8 Extras: Ship Factory, screen savers","Not started",""],["M9 Release","Not started",""],["M10 Quality pass: the remaster","Not started",""]];
 document.getElementById("ms").innerHTML=M.map(m=>`<tr><td>${m[0]}</td><td><span class="pill ${m[2]}">${m[1]}</span></td></tr>`).join("");
-const C=[["Oct 23",3],["24",23],["25",14],["26",7],["27",6],["28",4],["Nov 1",7],["2",4],["5",1],["6",4],["8",4],["9",3],["10",4],["11",6],["14",1],["15",2],["16",1],["21",2],["Dec 9",1]];
+const C=[["Oct 23",3],["24",23],["25",14],["26",7],["27",6],["28",4],["Nov 1",7],["2",4],["5",1],["6",4],["8",4],["9",3],["10",4],["11",6],["14",1],["15",2],["16",1],["21",2],["Dec 9",2]];
 document.getElementById("cols").innerHTML=C.map(c=>`<div style="height:${c[1]/23*100}%" title="${c[0]}: ${c[1]} commits"><span>${c[1]}</span></div>`).join("");
 document.getElementById("xl").innerHTML=C.map(c=>`<span>${c[0]}</span>`).join("");
 </script>

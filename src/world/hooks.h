@@ -53,6 +53,10 @@ void on_wave_start(std::function<void(World&)> f);
 // of the briefing draws from [BYTES seg9:0x688a seg14:0xc7e seg14:0xd32]. src/hud sets it; the
 // world hooks run it after enter_briefing's placement (M5 s2 BRIEFING).
 void on_briefing_placement(std::function<void(World&)> f);
+// The load seg9:0x22b4's DEF sheet (seg10:0x464a, slot 0) and virus cells (seg10:0x58ce(1), slot
+// 0x16), run inside each load (setup.h SetupHost::load_graphics): the briefing's pages 6 and 7
+// draw from them [BYTES seg9:0x26a7-0x26b5 seg9:0x2707-0x2710]. src/hud sets it (M5 s5 fixer).
+void on_load_graphics(std::function<void(World&)> f);
 // The design mass DGROUP:0x9704 + 0xad·design of the ship set-up, for seg11:0x1bcc: design word
 // +0x32 of World::design_ratings, which seg14:0x1b84 fills for every ship (roster_build.h
 // design_fill_portable) (0 for a design outside 0 ... 7) (M3 s2 fixer; M5 s3 integrate, STEER B4).

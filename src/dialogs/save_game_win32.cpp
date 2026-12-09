@@ -266,7 +266,9 @@ int program_restore(int player) {
     return r;
 }
 
-void program_save_lastgame() { program_save(0, 0, session_player()); }
+// seg6:0x885c(0, 0) names the file by the live DGROUP:0x95bc: demogame.sav for 0 (the demo, or a
+// virused player's ship the computer flies) [BYTES seg6:0x88d2 seg6:0x88dd seg7:0x687] (M5 s5).
+void program_save_lastgame() { program_save(0, 0, world::current().player_game != 0 ? 1 : 0); }
 
 void sync_records_to_nav() { save::sync_to_nav(world::current(), nav::records()); }
 void sync_records_from_nav() { save::sync_from_nav(nav::records(), world::current()); }

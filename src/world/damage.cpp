@@ -188,19 +188,17 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
     // 13. Death [BYTES seg8:0x4c95-0x4d41]
     if (S.w26 < 1 && !(x.dg_943a == ships && x.dg_943c == ship) && x.dg_943a != 11) {
         x.h.ship_destroyed(ships, ship);  // seg16:0x8e4
-        for (DefenderEntry& e : c.defenders) {
-            if (e.owner_pool != ships || e.owner_rec != ship) continue;
-            e.w00 = 0xf;
-            if (x.dg_943a == 0x1e) {
-                const ShotSlotView sh = x.h.shot(x.dg_943c);
-                e.killer_pool = sh.owner_pool;
-                e.killer_rec = sh.owner_rec;
-            } else if (x.dg_943a == 6) {
-                const MissileSlot& m = x.w.pools.missile(x.dg_943c);  // DGROUP:0x66e0 (records.h)
-                e.killer_pool = m.launcher_pool;
-                e.killer_rec = m.launcher_rec;
-            }
+        // The defenders owned by the ship go to state 15 on the killer (defenders.h
+        // defenders_owner_died) [BYTES seg8:0x4cd1-0x4d3c] (M5 s5)
+        DeathCredit credit;  // [BYTES seg8:0x4cd8-0x4cf4 seg8:0x4d1f-0x4d38]
+        if (x.dg_943a == 0x1e) {
+            const ShotSlotView sh = x.h.shot(x.dg_943c);  // +0x7a / +0x7c
+            credit = DeathCredit{true, sh.owner_pool, sh.owner_rec};
+        } else if (x.dg_943a == 6) {
+            const MissileSlot& m = x.w.pools.missile(x.dg_943c);  // DGROUP:0x66e8 / 0x66ea (records.h)
+            credit = DeathCredit{true, m.launcher_pool, m.launcher_rec};
         }
+        defenders_owner_died(x.w, defender_table(), ships, ship, credit);
         return 1;
     }
     // 14. Otherwise [BYTES seg8:0x4d43-0x4d52]
