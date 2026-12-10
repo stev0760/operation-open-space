@@ -40,6 +40,8 @@ The Hermes-era docs in `../innerspace-rea/` (read-only archive) are **not** a so
 - **Modernisations get an ADR** in `docs/decisions/` before they are implemented.
 - **Faults of the original that depend on CPU speed are fixed, not matched** (ADR 0009). Reads the original leaves undefined follow ADR 0016.
 - **Git:** commit with the GitHub noreply identity (check `git config user.email` first), and push only when the user asks. The repository is public.
+  - The hooks in `tools/githooks/` refuse a commit or a push that carries a home directory with an account name or an e-mail other than the noreply one, in any file version or commit message on the way. Enable them in every clone with `git config core.hooksPath tools/githooks`, and never pass `--no-verify`.
+  - Files brought in from outside the repository (an older workspace, another tool's output, logs) are scanned for personal data before they are staged.
 
 ## Memory safety and code hygiene
 The port is modern C++17, not a transliteration of 16-bit code: it reproduces the original's results, never its memory habits. These rules bind new code; a violation met in a file being worked on is fixed there when small and reported when not.

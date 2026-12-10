@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuses a commit that stages a personal directory name or uses a personal e-mail.
+exec python3 "$(dirname "$0")/personal_paths.py" staged

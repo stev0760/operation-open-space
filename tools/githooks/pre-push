@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a push that would send a personal directory name or a personal e-mail,
+# in any file version or commit message on the way, not only in the newest.
+exec python3 "$(dirname "$0")/personal_paths.py" push "$1"

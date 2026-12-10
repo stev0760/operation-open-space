@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuses a commit whose message carries a personal directory name.
+exec python3 "$(dirname "$0")/personal_paths.py" message "$1"
