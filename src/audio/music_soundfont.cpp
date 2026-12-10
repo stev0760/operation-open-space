@@ -12,18 +12,8 @@
 
 #include "audio/synth.h"
 
-// The one translation unit that holds TinySoundFont's implementation (third_party/tsf).
-#if defined(__GNUC__)
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wunused-function"
-#pragma GCC diagnostic ignored "-Wsign-compare"
-#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
-#endif
-#define TSF_IMPLEMENTATION
+// TinySoundFont's declarations; its implementation is src/audio/tsf_impl.cpp.
 #include "tsf.h"
-#if defined(__GNUC__)
-#pragma GCC diagnostic pop
-#endif
 
 namespace is::audio::music {
 

@@ -14,13 +14,17 @@
       "toolchainFile": "${sourceDir}/cmake/mingw-i686.cmake" },
     { "name": "mingw-x64-release", "inherits": "mingw-x64",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
-    { "name": "host", "inherits": "base", "displayName": "Native build of the portable libraries and tests" }
+    { "name": "host", "inherits": "base", "displayName": "Native build of the portable libraries and tests" },
+    { "name": "host-san", "inherits": "base",
+      "displayName": "Checked native build: address, leak and undefined-behaviour sanitizers",
+      "cacheVariables": { "IS_SANITIZE": "ON" } }
   ],
   "buildPresets": [
     { "name": "mingw-x64", "configurePreset": "mingw-x64" },
     { "name": "mingw-i686", "configurePreset": "mingw-i686" },
     { "name": "mingw-x64-release", "configurePreset": "mingw-x64-release" },
-    { "name": "host", "configurePreset": "host" }
+    { "name": "host", "configurePreset": "host" },
+    { "name": "host-san", "configurePreset": "host-san" }
   ],
   "testPresets": [
     {
@@ -30,6 +34,9 @@
     },
     { "name": "mingw-x64", "inherits": "base", "configurePreset": "mingw-x64" },
     { "name": "mingw-i686", "inherits": "base", "configurePreset": "mingw-i686" },
-    { "name": "host", "inherits": "base", "configurePreset": "host" }
+    { "name": "host", "inherits": "base", "configurePreset": "host" },
+    { "name": "host-san", "inherits": "base", "configurePreset": "host-san",
+      "environment": { "ASAN_OPTIONS": "detect_leaks=1:strict_string_checks=1:detect_stack_use_after_return=1",
+                       "UBSAN_OPTIONS": "print_stacktrace=1" } }
   ]
 }

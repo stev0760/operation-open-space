@@ -71,9 +71,16 @@ foreach(_part audio dialogs help briefing nav install desk world hud hall)
   endif()
 endforeach()
 # The soundfont music synth (ADR 0011 decision 3) includes TinySoundFont (third_party/tsf, MIT);
-# src/audio/music_soundfont.cpp holds its implementation.
+# src/audio/tsf_impl.cpp holds its implementation, apart from the port's own code. The checked
+# build exempts that one file from the shift check: tsf.h shifts a negative generator amount
+# left (tsf_region_operator), which C++17 leaves undefined and every compiler in use computes as
+# two's complement; the file is kept as upstream ships it (third_party/tsf/README.md).
 if(TARGET isaudio)
   target_include_directories(isaudio PRIVATE ${CMAKE_SOURCE_DIR}/third_party/tsf)
+  if(IS_SANITIZE)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/audio/tsf_impl.cpp
+                                PROPERTIES COMPILE_OPTIONS "-fno-sanitize=shift")
+  endif()
 endif()
 # The opl3 music synth (ADR 0011 decision 3). The Fat Man bank (third_party/fatman-2op, MIT) is
 # embedded from its .wopl at configure time as a byte array in a generated header under the build

@@ -21,6 +21,24 @@ set(IS_ASSETS_DIR "${CMAKE_SOURCE_DIR}/work/assets" CACHE PATH
     "isre res output, the reference for the golden tests (skipped when absent)")
 
 add_compile_options(-Wall -Wextra -Wpedantic $<$<BOOL:${IS_WERROR}>:-Werror>)
+# Debug builds, the Windows ones included, check every index and dereference the standard
+# library can check (std::array, std::vector, std::string, std::optional, smart pointers): a
+# violation aborts with a message instead of reading a neighbour.
+add_compile_definitions($<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
+# The checked build (preset host-san): the native tests under the address, leak and
+# undefined-behaviour sanitizers, with the standard library's debug mode. Any finding ends the
+# test run with a stack trace. MinGW has no sanitizer runtime, so the Win32-only sources are not
+# covered by it.
+option(IS_SANITIZE "Build the native tests with the address and undefined-behaviour sanitizers" OFF)
+if(IS_SANITIZE)
+  if(WIN32)
+    message(FATAL_ERROR "IS_SANITIZE is for the native host build (preset host-san)")
+  endif()
+  add_compile_options(-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all
+                      -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined,float-cast-overflow)
+  add_compile_definitions(_GLIBCXX_DEBUG _GLIBCXX_DEBUG_PEDANTIC)
+endif()
 if(WIN32)
   add_compile_definitions(UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0601)
   add_link_options(-static -static-libgcc -static-libstdc++)
