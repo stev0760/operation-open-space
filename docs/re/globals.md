@@ -489,6 +489,21 @@ This page covers the DGROUP globals that drive the game, the code that reads the
 
 - A "—" in the writer column means that no writer is listed here, not that none exists. [DESIGN]
 
+### Hazard globals (pool 8 and the special places)
+
+| Address | Size | Type | Meaning | Writers | Readers |
+|---|---|---|---|---|---|
+| DGROUP:0x4f2c | 160 | place entry[10] | the special places' 16-byte entries ([hazards.md](hazards.md) 3.9) [BYTES seg9:0x48f1-0x5bd2] | seg9:0x4896, revisit seg9:0x45d3-0x4680 | placement, seg12:0x7006, seg12:0x6ed8, seg11:0x5d7e |
+| DGROUP:0x9344 | 2 | int | the place entry count (0 … 10) | seg9:0x3231 (0), seg9:0x4896, revisit seg9:0x4671 | placement, movers |
+| DGROUP:0x240c, DGROUP:0x2410 | 4 + 4 | long | sign-extended copies of the view origin; seg9:0x4896 overwrites them with each centre try | seg8:0x0, seg9:0x4c80, seg9:0x4cca | seg8:0x29ea |
+| DGROUP:0x92fc | 2 | int | the allocated pool-8 record count (the revisit guard reads the previous load's value; BSS 0 before the first load), written with DGROUP:0x9416 [BYTES seg9:0x252c-0x257e seg9:0x52c1-0x52fc seg9:0x5acf] | seg9:0x24d3-0x257e, seg9:0x4896 | seg9:0x45a8, seg9:0x4896 |
+| DGROUP:0x93b0 | 2 | BOOL | the placement seg9:0x6624's latch: set when it runs, cleared at the briefing entry seg9:0x5d24 [BYTES seg9:0x6633-0x663c] | seg9:0x663c (1), seg9:0x5d24 (0) | seg9:0x6633 |
+| DGROUP:0x381a … DGROUP:0x38c1 | 6 per slot | int[3] | the hazard image cache keys A, B, sel of slots 0x17 … 0x1b ([hazards.md](hazards.md) 3.10) | seg10:0x18b0, seg10:0x1dd8 (A, B := 0), seg10:0x22e (A, B := −1), seg10:0x9e46 (all := −1) | seg10:0x18b0, seg10:0x1dd8 |
+| DGROUP:0x6938 | 16 per mark | struct | the FAN's dust marks (count DGROUP:0x94a0 = (Detail + 1)/2 + 2; first-FAN flag DGROUP:0x949e) | seg12:0x5636 | seg12:0x5636, seg12:0x633e |
+| DGROUP:0x946e | 2 | int | the pool-8 record the briefing's phase 8 or 9 names (DGROUP:0x9416 when none) [BYTES seg17:0x4b9-0x4f7] | seg17:0x3b2 | seg17:0x1b3e |
+| DGROUP:0x1c2e | 4 | DWORD | the virus recharge deadline, never reset | seg12:0x5626 | seg12:0x54dc |
+| DGROUP:0x9214 | 2 | int | the meal state 0 … 4 set from the INI meal times ([core.md](core.md) "Meal re-check"; 0 none); slot 4's key DGROUP:0x17c0 | seg15:0xf3b, seg10:0x9672 | seg10:0x565a, world.md "Fuel tanks" |
+
 ### ISPACE.DLL globals of the renderers
 | Address | Size | Meaning | Writers | Readers |
 |---|---|---|---|---|

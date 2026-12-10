@@ -11,7 +11,7 @@
 
 ## How to get a wave with hazards
 - **Dodge City (duel), row 119:** all four entries that started were kind 7 with hazards (`x2`, `h1`, `h2`, `y7`) and one opponent that attacks the player at once ("I'M ATTACKING YOU." in the watch panel, a Speed Demons ship in `h2`), so the player is damaged by the opponent as well as by the hazards. [ORACLE hazards-0001]
-- **Tools, row 221:** kind 3 (`y1` 21 hazard blocks, `h4` 17), kind 4 (`y2`, 16) and kind 5 (`h5`, 19 records of class 16) came out of the same row on different entries. Kind 3 briefing line: "HAZARD BLOCKS MAKE FLYING DANGEROUS!" followed by "WATCH OUT FOR THE HAZARD BLOCKS IN THIS WAVE." Kind 4: "A VOLATILE COMBINATION OF HAZARDS AWAITS YOU." and "WATCH OUT FOR THE ROCKS AND HAZARD BLOCKS IN THIS WAVE." [ORACLE hazards-0001]
+- **Tools, row 221:** kind 3 (`y1` 21 hazard blocks, `h4` 17), kind 4 (`y2`, 16) and kind 5 (`h5`, 19 records: 8 with weapon word 1, the guns of a gun turret, and 11 with 16) came out of the same row on different entries. Kind 3 briefing line: "HAZARD BLOCKS MAKE FLYING DANGEROUS!" followed by "WATCH OUT FOR THE HAZARD BLOCKS IN THIS WAVE." Kind 4: "A VOLATILE COMBINATION OF HAZARDS AWAITS YOU." and "WATCH OUT FOR THE ROCKS AND HAZARD BLOCKS IN THIS WAVE." [ORACLE hazards-0001]
 
 ## Waves tried
 Values read 1 s after the wave start: DGROUP:0x9320 kind, DGROUP:0x9338, DGROUP:0x932a budget, the counts DGROUP:0x933a ... 0x9342, DGROUP:0x9344, the in-use counts DGROUP:0x9406 + 2p of pools 3, 4, 8, 9, 12, 14 and DGROUP:0x9316. Every wave was wave 3 of the game (DGROUP:0x91f8 = 2); the level DGROUP:0x9334 read 0 in every row. [ORACLE hazards-0001]
@@ -34,7 +34,7 @@ Values read 1 s after the wave start: DGROUP:0x9320 kind, DGROUP:0x9338, DGROUP:
 | `h5` | tools, Complex=3 | 5 | 3 | 252 | 0 1 0 0 19 | 1 | pool 8: 21 | 1 | not read |
 
 - The kinds agree with [world.md](../../docs/re/world.md#difficulty-inputs) and the analysts' reading (kind 2 viruses, 3 blocks, 4 volatile mix, 5 guns, 7 duel). The first `2 · DGROUP:0x9318` pool-8 records are gate posts: in `h1`, `h2`, `h4`, `h5` records 0 and 1 have table word DGROUP:0x3d5a = 0 and DGROUP:0x3d6c = 3, stand still and lie 1472 units apart (`x1`, `h1`: x 19280 and 20752, 9480 and 10952). [ORACLE hazards-0001]
-- Pool-8 table (`cls.py`, words DGROUP:0x3d5a + 0x34 · rec / DGROUP:0x3d6c + 0x34 · rec): `h2` records 2 ... 9 = 5 / 1, records 10 ... 12 = 4 / 2; `h1` records 2 ... 5 = 5 / 1 and 6 ... 8 = 16 / 2; `h5` records 2 ... 20 = 16 / 2; `h4` records 2 ... 18 = 5 / 1. 16 is the doughnut launcher of [law.md](../../docs/re/law.md). [ORACLE hazards-0001]
+- Pool-8 table (`cls.py`, words DGROUP:0x3d5a + 0x34 · rec / DGROUP:0x3d6c + 0x34 · rec): `h2` records 2 ... 9 = 5 / 1, records 10 ... 12 = 4 / 2; `h1` records 2 ... 5 = 5 / 1 and 6 ... 8 = 16 / 2; `h5` records 2 ... 9 = 1 / 2 and 10 ... 20 = 16 / 2; `h4` records 2 ... 18 = 5 / 1. 16 is the doughnut launcher of [law.md](../../docs/re/law.md). [ORACLE hazards-0001]
 - The Y key (next hazard target) named the records it reached "SNOW BLOWER" in `h2` (nine presses; the target display shows a blue ball with a cone and the name in green) and "Exit Gate" in `h4`, where every hazard has DGROUP:0x3d6c = 1: the blocks are not Y targets. [ORACLE hazards-0001]
 
 ## The briefing's hazard pages (a picture at the left, the text typed at the right; `x2/brief*`, `y7/brief*`)

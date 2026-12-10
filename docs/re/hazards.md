@@ -96,7 +96,7 @@ For every allocated record i < DGROUP:0x92fe [BYTES seg10:0x11e4-0x12b2]:
 | `fixed` | +0x54 | byte | 0 | seg10:0x1299 |
 | byte +0x2f | +0x2f | byte | 7 (no reader in the virus code) | seg10:0x12a2 |
 
-- **No charge.** Neither the template nor the placement writes byte +0x50 (`charge`), dword +0x4c (`radar_color`), word +0x26 aside from the placement's draw, or `damage` +0x1e. The pool blocks are zero-filled at start-up (GlobalAlloc 0x42, [structs.md](structs.md) "Allocation") and grown with GlobalReAlloc(…, 0x42), so a record's +0x50 and +0x1e are 0 the first time its index is used in the process and otherwise keep what the last wave left there; whether any other site resets them is [OPEN] (a scan of every store to object +0x1e and +0x50 finds no pool-9 site). [BYTES seg10:0x11ec-0x12a7 seg10:0xa26-0xb93 seg6:0x1bb1 seg9:0x2619]
+- **No charge.** Neither the template nor the placement writes byte +0x50 (`charge`), dword +0x4c (`radar_color`), word +0x26 aside from the placement's draw, or `damage` +0x1e. The pool blocks are zero-filled at start-up (GlobalAlloc 0x42, [structs.md](structs.md) "Allocation") and grown with GlobalReAlloc(…, 0x42), so a record's +0x50 and +0x1e are 0 the first time its index is used in the process and otherwise keep what the last wave left there; no other site resets them: every store to object byte +0x50 (14 sites: seg8:0x2296, seg9:0xf43, seg10:0x880, seg11:0x1cfa, seg11:0x8010, seg11:0xa429, seg11:0xa45a, seg11:0xa48c, seg11:0xa497, seg11:0xae87, seg12:0x217, seg12:0x227, seg12:0xe1f, seg12:0x54f8) and to object word +0x1e in seg9 and seg10 is a different pool or the virus recharge, and none runs between waves for pool 9 [BYTES seg12:0x54f8 seg11:0xa429 seg10:0x11ec-0x12a7 seg10:0xa26-0xb93]. The first virus pass of a wave recharges every live virus at once, because the deadline dword DGROUP:0x1c2e (written only at seg12:0x5626/0x5629) holds 0 or an earlier time (strict unsigned `<`); the next passes follow 1000 ms apart [BYTES seg12:0x54dc-0x54f8 seg12:0x5612-0x5629] [ORACLE hazards-0001] (all nine viruses read charge 2 at 1.64 s after the state-1 store, 3 at about 2.07 s, then +1 every 1.03 s). [BYTES seg10:0x11ec-0x12a7 seg10:0xa26-0xb93 seg6:0x1bb1 seg9:0x2619]
   - The `damage` word is the same: a virus record index reused from an earlier wave starts with the damage its predecessor had when the wave ended (the live ones at most 80, a destroyed one above 80 but its `state` is reset to 0 by the placement). A dead predecessor's `damage` > 80 makes the next hit destroy the new virus at once (seg7:0x2652 skips its "already past" test for pool 9, core.md line 964). [BYTES seg7:0x2678-0x2686 seg10:0xae5]
 
 #### The placement seg10:0xa26(i) (cdecl, `retf`, i at [bp+6]) [BYTES seg10:0xa26-0xb93]
@@ -308,7 +308,7 @@ Fields (offset from DGROUP:0x4d90 + 0x14·c; every reader listed with its addres
 | +0x03 | byte | weapon w (signed): copied into entry +0x0a (DGROUP:0x3d5a); 0xff = none (the FAN); 5 FIREBALLS gets the kind-4 bonus | seg9:0x1915 seg9:0x192c seg9:0x1a91 seg9:0x1b54 seg9:0x4233 seg9:0x4391 seg10:0x9e8e seg8:0x7524 seg17:0x7684 |
 | +0x04 | byte | burst flag (turret only = 1): copied into entry +0x18 (DGROUP:0x3d68); enables the gun-shot bursts of seg12:0x5636 | seg9:0x1a9a |
 | +0x05 | byte | level needed (compared with DGROUP:0x9334 in the picks; +3 is the class's weight in DGROUP:0x992) | seg9:0x3307 seg9:0x41ef seg9:0x4294 seg9:0x429f seg9:0x436f seg9:0x46d6 |
-| +0x06 | byte | 1 for rows 1 and 2 only; no reader found in the xrefs [OPEN] | — |
+| +0x06 | byte | 1 for rows 1 and 2, 0 for rows 3 and 4; write-only: no instruction reads it (stores at seg10:0x30e6, 0x30ec, 0x3115, 0x311e; no indexed, word or dword operand covers it) [BYTES seg10:0x30e1-0x311e] | — |
 | +0x07 | byte | pick weight (score += 5·byte) | seg9:0x422c |
 | +0x08 | byte | cell side in px at Size 1 (written by seg10:0x18b0) | seg9:0x1c82 seg9:0x1c9e seg10:0x9ee8 seg17:0x1c08 |
 | +0x09 | byte | cell gap in px (written by seg10:0x18b0) | seg9:0x1c5e seg10:0x9eca |
@@ -343,7 +343,7 @@ Rows (stores at seg10:0x3007-0x31fc; the probe's wave dump holds the same bytes)
 
 The gate part (records 0 … 2g − 1, g = DGROUP:0x9318) is landed (world.md "Gates"). The hazard part runs for k = 2g … DGROUP:0x9416 − 1 (pool-8 in-use count) [BYTES seg9:0x1667-0x166f seg9:0x1dc6-0x1dcc].
 
-**Before the loop.** seg9:0x4896 (special places, 3.9) runs when DGROUP:0x94b0 ≠ 0 and DGROUP:0x9320 ≠ 6 [BYTES seg9:0x1655-0x1664].
+**Before the loop.** seg9:0x4896 (special places, 3.9) runs when DGROUP:0x94b0 ≠ 0 and DGROUP:0x9320 ≠ 6 [BYTES seg9:0x1655-0x1664]. seg9:0x6624 (the placement's caller) is latched by DGROUP:0x93b0 (tested at seg9:0x6633, set at seg9:0x663c, cleared only at seg9:0x5d24 in seg9:0x5cca), so in state 3 the placement runs once per briefing entry: the calls at the inits of the briefing's phases 8 and 9 (seg17:0x4c7, seg17:0x507) and the other seg17 callers return at once [BYTES seg9:0x6633-0x663c seg9:0x5d24 seg9:0x5e5d seg17:0x4c3-0x4cc].
 
 **Per record k, in order** [BYTES seg9:0x1dd0-0x1e51 seg9:0x1672-0x1dc3]:
 1. object +0x08 = +0x00 = −1000, +0x0a = +0x02 = −1000.
@@ -364,9 +364,9 @@ The gate part (records 0 … 2g − 1, g = DGROUP:0x9318) is landed (world.md "G
 
 **rand() order per hazard record (new directory, outside a race and a place):** the position pairs (x then y) until accepted; for a FAN one parity draw; `% 7`; `% ((wave + 1)·200)`; `% 2`. A revisit or a place member skips the position and FAN draws but keeps the last three [BYTES seg9:0x16fa seg9:0x170a seg9:0x1b7b seg9:0x1cc4 seg9:0x1cdc seg9:0x1d05 seg9:0x1d35]. seg10:0x18b0 and seg10:0x533a draw none (their call lists hold no seg5:0xdc).
 
-**After the loop** [BYTES seg9:0x1e54-0x1ff9]: seg10:0x1dd8() (frees the image builder's scratch DCs); for each place p (skipping one whose centre x or y equals place p − 1's: the second ring of a two-ring place, whose entry repeats the centre, seg9:0x4f06) icon number n (counting up from 0, the pool-0 record DGROUP:0x1df8 + n) gets `fixed` 1, vx = vy = 0, x = centre x − 128, y = centre y − 128, and DGROUP:0x992 += (end − first + 5)·2 — **the special places put an icon in the middle of a ring of hazards**; race: icons in a row (M6); directory byte +0xad = g (race 0xff − race variant); **directory dword +4k = (x, y) for every k < DGROUP:0x9416** (not only k < 40, so a pool 8 above 40 records overwrites the record's bytes +0xa0 on: "Later stages"); race: seg9:0x2012 (M6).
+**After the loop** [BYTES seg9:0x1e54-0x1ff9]: seg10:0x1dd8() (the image cache's eviction, 3.10); for each place p (skipping one whose centre x or y equals place p − 1's: the second ring of a two-ring place, whose entry repeats the centre, seg9:0x4f06) icon number n (counting up from 0, the pool-0 record DGROUP:0x1df8 + n) gets `fixed` 1, vx = vy = 0, x = centre x − 128, y = centre y − 128, and DGROUP:0x992 += (end − first + 5)·2 — **the special places put an icon in the middle of a ring of hazards**; race: icons in a row (M6); directory byte +0xad = g (race 0xff − race variant); **directory dword +4k = (x, y) for every k < DGROUP:0x9416** (not only k < 40, so a pool 8 above 40 records overwrites the record's bytes +0xa0 on: "Later stages"); race: seg9:0x2012 (M6).
 
-Other placement fields: every hazard gets object +0x18 = 0, +0x1e = 0 (new directory), +0x24 = (5 << Size) >> 1 before the class template, +0x54 = 1, words +0 and +8 = −1000, +2 and +0xa = −1000 and entry +0x32 = place or −1 (seg9:0x167a, seg9:0x1876-0x189f, seg9:0x1dd8-0x1e05, seg9:0x16c5, seg9:0x16e1). Guns get entry +0x1e = seg10:0x18b0(entry +0x22, +0x20, +0x2a, FAN flag, class) and seg10:0x533a(weapon) when weapon > 0 and W+0x0a ≠ 0, object +0x24 = (byte +9 << Size) >> 1, +0x22 = (byte +8 << Size) >> 1, +0x20 = byte +8 << 3 unscaled, and `state` = 1 when max_damage < seg9:0x88ba(damage), so a revisited gun past its maximum starts destroyed (seg9:0x1b03-0x1b2c, seg9:0x1c18-0x1cb3). Every record whose class is not 3 or 4 (blocks 1-2 and all guns) moves x and y by −(extent/2) (signed, halved toward 0) after its draws, also on a revisit (seg9:0x1d48-0x1d8c); whether a revisit drifts depends on whether the routine that writes directory dword +4k stores x, y or x + extent/2 [OPEN]. The place members' `fixed` is 1 (the stores at seg9:0x16d0 and seg9:0x189f, the gun's class byte +2 at seg9:0x1abe/0x1adb, and the member loop at seg9:0x1da2-0x1dbe: the last store wins). The directory save writes dword +4k for every k < DGROUP:0x9416, so a pool 8 above 40 records overwrites the record's bytes +0xa0 on (races and revisits of an older record; ADR 0016 site). [BYTES seg9:0x16d0 seg9:0x189f seg9:0x1ab3-0x1adb seg9:0x1da2-0x1dbe seg9:0x1fc7-0x1ff9]
+Other placement fields: every hazard gets object +0x18 = 0, +0x1e = 0 (new directory), +0x24 = (5 << Size) >> 1 before the class template, +0x54 = 1, words +0 and +8 = −1000, +2 and +0xa = −1000 and entry +0x32 = place or −1 (seg9:0x167a, seg9:0x1876-0x189f, seg9:0x1dd8-0x1e05, seg9:0x16c5, seg9:0x16e1). Guns get entry +0x1e = seg10:0x18b0(entry +0x22, +0x20, +0x2a, FAN flag, class) and seg10:0x533a(weapon) when weapon > 0 and W+0x0a ≠ 0, object +0x24 = (byte +9 << Size) >> 1, +0x22 = (byte +8 << Size) >> 1, +0x20 = byte +8 << 3 unscaled, and `state` = 1 when max_damage < seg9:0x88ba(damage), so a revisited gun past its maximum starts destroyed (seg9:0x1b03-0x1b2c, seg9:0x1c18-0x1cb3). Every record whose class is not 3 or 4 (blocks 1-2 and all guns) moves x and y by −(extent/2) (signed, halved toward 0) after its draws, also on a revisit (seg9:0x1d48-0x1d8c); because a revisit reads (x, y) back from directory dword +4k, which the tail loop stores after the shift, **every revisit moves each non-race hazard by −extent/2 on both axes** (3.9, "The corner shift") [BYTES seg9:0x1d48-0x1d8c seg9:0x1fc7-0x1ff9] [ORACLE hazards-0002]. A new-ring member's own x/y (seg9:0x4896) is kept (seg9:0x16d9 → seg9:0x1801) and shifted too, until the formation mover's first call rewrites it from the centre. The place members' `fixed` is 1 (the stores at seg9:0x16d0 and seg9:0x189f, the gun's class byte +2 at seg9:0x1abe/0x1adb, and the member loop at seg9:0x1da2-0x1dbe: the last store wins). The directory save writes dword +4k for every k < DGROUP:0x9416, so a pool 8 above 40 records overwrites the record's bytes +0xa0 on (races and revisits of an older record; ADR 0016 site). [BYTES seg9:0x16d0 seg9:0x189f seg9:0x1ab3-0x1adb seg9:0x1da2-0x1dbe seg9:0x1fc7-0x1ff9]
 
 A SNOW BLOCK (weapon 4) and a SNOW BLOWER keep whatever byte +0x2f the pool-8 block held (GlobalReAlloc keeps old bytes), so a reused record can carry the previous wave's heat into a snow block, which then draws hot or steams (ADR 0016 site). [BYTES seg9:0x1a29-0x1a3a seg9:0x1b36-0x1b45]
 
@@ -385,7 +385,7 @@ A SNOW BLOCK (weapon 4) and a SNOW BLOWER keep whatever byte +0x2f the pool-8 bl
 | +0x18 | DGROUP:0x3d68 | word | burst flag (class byte +4) | seg9:0x1a9f / seg12:0x5757 seg12:0x60ad |
 | +0x1a | DGROUP:0x3d6a | word | burst count | seg12:0x577d seg12:0x5787 seg12:0x6265 |
 | +0x1c | DGROUP:0x3d6c | word | kind: 1 block, 2 gun class, 3 gate post | placement / seg12:0x63a5 ... |
-| +0x1e | DGROUP:0x3d6e | word | image slot (result of seg10:0x18b0) | seg9:0x1cb3 seg10:0x9f33 / seg12:0x6296 seg17:0x1bf2 seg13:0x5d52 seg7:0x2e66 |
+| +0x1e | DGROUP:0x3d6e | word | image slot (result of seg10:0x18b0); written for gun records only, read for every pool-8 record by the target display (3.10) | seg9:0x1cb3 seg10:0x9f33 / seg12:0x6296 seg17:0x1bf2 seg13:0x5d52 seg7:0x2e66 |
 | +0x20 | DGROUP:0x3d70 | word | graphic A (class +0x0e) | seg9:0x1a7c |
 | +0x22 | DGROUP:0x3d72 | word | graphic B (class +0x10) | seg9:0x1a84 |
 | +0x26 | DGROUP:0x3d76 | word | target pool (−1 none) | seg12:0x56e1 seg12:0x5747 |
@@ -395,7 +395,7 @@ A SNOW BLOCK (weapon 4) and a SNOW BLOWER keep whatever byte +0x2f the pool-8 bl
 | +0x2e | DGROUP:0x3d7e | word | the place member's angle (seg9:0x4896, seg12:0x7006); saved at directory +0xfe + 2k | seg9:0x535c … seg12:0x707d … |
 | +0x30 | DGROUP:0x3d80 | word | class (gate posts −1) | seg9:0x193c seg9:0x1bc8 |
 | +0x32 | DGROUP:0x3d82 | word | special place index, −1 none | seg9:0x16c5 seg9:0x16e1 / seg12:0x6eeb |
-| +0x12-+0x16, +0x24 | — | — | no reference in the xrefs [OPEN] | — |
+| +0x12 … +0x17, +0x24, +0x25 | — | — | never read or written (BSS, 0); a port may leave them out [BYTES seg9:0x1cfa seg15:0x1c70 seg15:0x1c88] | — |
 
 - Entry +0x08 has no effect: its only reader, seg12:0x3d1e, computes x − 64 into a register that the following pushes never use. [BYTES seg12:0x3d1e-0x3d5c]
 
@@ -416,6 +416,13 @@ wrap obj.x, obj.y into 0 … 8·DGROUP:0x5a0 / 8·DGROUP:0x5a2 (one add or subtr
 The formation turns about its centre by rate_p/8 degrees every second frame; the members do not call the integrator for position (their `fixed` byte is 1, 3.7), so x/y come only from here and the velocity words only feed the collision response and the radar. seg6:0x71b2 and seg6:0x720c are sin128 and cos128.
 
 The angles run 0 … 2880 inclusive and every member moves whatever its `state` (seg12:0x7076-0x709a). [BYTES seg12:0x7076-0x709a]
+
+Further facts of the mover [BYTES seg12:0x7006-0x7255]:
+- The radius is entry word +4 (DGROUP:0x4f30 + 16p): the unshrunk R for a 3- or 5-member first ring with a second ring, so those members jump from 3R/4 (or max(3R/5, 1200)) to R at the first call [BYTES seg12:0x713e seg12:0x719c seg9:0x4a00 seg9:0x4b06 seg9:0x4b86].
+- The loop runs k = first … end − 1 (`cmp [end], k; jg`) of every entry p < DGROUP:0x9344 with no test against DGROUP:0x9416 and none of the record's state: after the cap a range may reach records past the in-use count, which the mover still writes; a class-1 entry (first = end, 3.9) moves nothing [BYTES seg12:0x7064-0x7076 seg12:0x7235-0x724a].
+- The wrap tests y first (seg12:0x7218-0x722f, then seg12:0x701d-0x702e) and then x (seg12:0x7032-0x705d); 8H and 8W themselves stay unwrapped (`jle`, `jge`).
+- The angle step `add [si + 0x3d7e], ax` sets the sign flag that `jns` tests, so a8 < 0 gets +2880 and then a8 > 2880 gets −2880. The sine term is sext(sin128(d)) + seg5:0x110(seg5:0x314(f, sin128(d + 1) − sin128(d)), 8), the cosine likewise; vx = seg5:0x110((R·rate)·s, −82000) and vy = seg5:0x110((c·R)·rate, 82000), the constants pushed as `push −2; push 0xbfb0` and `push 1; push 0x4050` [BYTES seg12:0x707d-0x709a seg12:0x71bb-0x71bd seg12:0x71e4-0x71e6].
+- Oracle: hazards-0001 `h4` place 0 (records 2-6, five members, entry +0x2e 72° apart) fits a circle of radius about 1924 about (22991, 6826), and the velocity words (−4, 3) at 232.7° and (1, −5) at 17.4° match the formula with rate −2 and R = 1920 or 1928 [ORACLE hazards-0001]; hazards-0002 measured the formation in motion: the place entry does not change while the ring turns, members stay between R − 14 and R + 44, the position changes every 41 ms (101 ms at rate −2), the turn is 2.5 degrees per second per rate unit and the angle word changes by 20 units per second per rate unit modulo 2880 (`m3` member 2 from 2640 to 384 in 5.21 s at rate 6), positions are exact integers at every 40 ms [ORACLE hazards-0002].
 
 
 ### 3.5 The fire permission seg12:0x6ed8(r)
@@ -438,6 +445,11 @@ member whose heading is exactly perpendicular to the centre (dot = 0) fires; onc
 gone (captured or destroyed) every member fires; a type-2 member never fires towards the centre.
 
 The "dot product" is lo16(hx·vx) + lo16(hy·vy) in 16 bits (`imul` keeps ax only), hx and hy the words DGROUP:0x1050/0x1052 + 4·frame and v = screen(centre) − the object's words +0/+2; "alive" is: place word +6 (DGROUP:0x4f32) in 0 … 7 and pool-0 record `state` 0. [BYTES seg12:0x6ef5-0x6f2b seg12:0x6f9c-0x6ffb]
+
+Further facts [BYTES seg12:0x6ed8-0x7005]:
+- The `rand()` % 25 of a type-0 place whose icon is not alive never changes the result: when t = L/3 + Detail + 2 > r it returns 1, otherwise it falls through to the dot test, which returns 1 for a dead icon whatever the type (seg12:0x6fef-0x6ff3). The draw only advances the stream, once per call of a type-0 member after its icon is gone [BYTES seg12:0x6f6a-0x6f97 seg12:0x6fe2-0x6ff3].
+- So types 0 and 1 behave alike (they differ only by that draw): with a live icon a member fires only when dot = 0 exactly; with the icon gone it always fires. Type 2 refuses dot > 0 (heading towards the centre) whatever the icon and allows dot ≤ 0. A type other than 0 … 2 (stale or restored bytes) behaves like type 1 without the dot < 0 test.
+- A record whose entry +0x32 is −1 returns 1 with no draw. "Alive" tests entry word +6 (= the place index q) as a pool-0 record, not the icon the placement moved (they agree unless two consecutive places share a centre coordinate, 3.9). (sx, sy) = seg8:0x29ea(cx, cy) is the centre on screen; d = (sx, sy) − the member's words +0/+2; hx, hy are DGROUP:0x1050/0x1052 + 4·(record word +0x28) [BYTES seg12:0x6ee7-0x6f24 seg12:0x6f2b-0x6f67 seg12:0x6f9c-0x6fbd].
 
 
 ### 3.6 The pool-8 mover and the blocks (seg12:0x633e, seg12:0x390e)
@@ -492,37 +504,438 @@ With s = ±1 from step 8, every frame the FAN is on screen and healthy:
 - **Gun shots**: for slots j < DGROUP:0x598 + DGROUP:0x594 with +0x76 > 0 and +0x74 > +0x76 (DGROUP:0x610e/0x610c + 0x94j), head (+0x30, +0x48 = DGROUP:0x60c8/0x60e0): d as above (min 40, max 399); f = (s·(max(150·DGROUP:0x9334, 3000) + 1500)/d)/2; slot +0x70 += lo16((dx·f)/d), +0x72 += lo16((dy·f)/d), +0x82 = 1 (DGROUP:0x6108/0x610a/0x611a + 0x94j).
 - **Dust**: the marks DGROUP:0x6938 + 16k, k < DGROUP:0x94a0 = (Detail + 1)/2 + 2: +0 x, +2 y, +4/+6 screen x/y, +8 vx, +0xa vy, +0xc age, +0xe life. A mark with age ≤ 0 or ≥ life is reborn: age 1, screen (`rand()` % W, `rand()` % H) (W, H = DGROUP:0x90ea/0x90ec), life = `rand()` % 30 + 90 (+ `rand()` % 100 + 20 when `rand()` % 10 = 2), world point = seg8:0x2bbe(screen), vx = `rand()` % 12 − 6, vy = `rand()` % 12 − 6. Otherwise, d < 1000: d = max(d, 40), f = ((1000 − d)²/((12 − min(level, 10))·50000) + 1)·s, vx += (dx·f)/d, vy += (dy·f)/d; then only on the first FAN of the frame (DGROUP:0x949e ≠ 0): age += 1, x += vx, y += vy (wrapped), PatBlt BLACKNESS (2 << S) >> 1 square at the old screen point, new screen point = seg8:0x29ea(x, y), off screen → age 0, else age < life → SelectObject(brush DGROUP:0x3b60[age % 5]) and PatBlt 0x00F00021 (PATCOPY) of the square, brush back. After the marks DGROUP:0x949e = 0, so the pool-8 mover's step 3 (world.md) erases the marks only when no FAN ran.
 - The FAN never fires (its weapon is −1/−3).
+- **Dust marks, the full pass** (the count DGROUP:0x94a0 = (Detail + 1)/2 + 2 is set by the pool-8 mover's head every pass: 2, 3, 3, 4 for Detail 0 … 3 [BYTES seg12:0x634b-0x6356]): the marks are made only by seg12:0x5636 for an on-screen FAN (or in a race) and are never reset between waves. A reseed (age ≤ 0 or ≥ life) writes the world point +0/+2, age 1, life, vx, vy (six or seven `rand()` in that order: `% W`, `% H`, `% 30`, `% 10`, [`% 100`], then `% 12`, `% 12`) but **not** the screen words +4/+6, which keep the last drawn point, so the next erase blacks that old point. Otherwise the force, and only for the first FAN of the pass (DGROUP:0x949e ≠ 0): age += 1; x += vx, wrapping to 0 above 8·DGROUP:0x5a0 and to 8·DGROUP:0x5a0 below 0 (signed, strict), y likewise with DGROUP:0x5a2; (sx, sy) = seg8:0x29ea(x, y); q = (2 << Size) sar 1 (1, 2, 4 px); PatBlt BLACKNESS q × q at the old +4/+6, then +4/+6 = (sx, sy); off screen (sx < 0, sx > DGROUP:0x90ea, sy < 0 or sy > DGROUP:0x90ec, inclusive) → age 0, else age < life (signed) → brush DGROUP:0x3b60 + 2·(age % 5) (five cyan shades, 00ffff 00d7e6 00afcd 0082a0 006482 at `Bright` 0) PatBlt PATCOPY q × q. After the loop DGROUP:0x949e = 0. The pool-8 mover's erase pass runs only when no FAN ran in the pass and blacks every mark with age ≠ 0 and age < life (signed): it runs in every wave (pool 8 always holds the gate posts), so marks left with 0 < age < life by a FAN wave black their last squares every pass of every later wave until a FAN runs again, q × q black holes at fixed screen points over whatever is drawn there. [BYTES seg12:0x5c0c-0x5cef seg12:0x5cf2-0x5d94 seg12:0x5ed8-0x5ef5 seg12:0x5bbc-0x5c08 seg12:0x5ec4-0x5ef8 seg12:0x6408-0x6458]
+- The FAN's frame turns one cell per wave frame only while on screen (or in a race; seg12:0x57bd-0x57cb skip the step and the draw otherwise), by weapon + 2 (+1 blowing, −1 sucking), regardless of damage or hold (3.7 step 8, 3.10). [BYTES seg12:0x5884-0x58e0 seg12:0x57bd-0x57cb]
 
 The FAN's effects (objects, shots, marks) run only for an on-screen FAN or in a race, and the object loop has no `state` test; only the first FAN of a pass (DGROUP:0x949e ≠ 0) ages, moves and wraps the marks at 8W/8H, erases the old square with BLACKNESS, draws marks with age < life in brush DGROUP:0x3b60 + 2·(age % 5) (PATCOPY), sets age 0 for a mark off screen and clears DGROUP:0x949e (seg12:0x5bbc-0x5c8a, seg12:0x5ec4-0x5ef8). The only readers of the marks besides seg12:0x5636 are the pool-8 mover's erase pass (seg12:0x6416-0x644a). A mark within 1000 cells of a FAN gets v += (d⃗·F)/d with d⃗ = FAN − mark, d = max(d, 40) and F = s·((1000 − d)²/(50000·(12 − min(L, 10))) + 1) (seg12:0x5dc3-0x5ec0). [BYTES seg12:0x5bbc-0x5ef8]
 
 
 ### 3.9 The special places, seg9:0x4896
 
-Called once by the placement for a new directory outside a race (seg9:0x1664). What is read:
-- **Budget** [BYTES seg9:0x48a6-0x493a]: n = DGROUP:0x933e; + DGROUP:0x4ee0 when DGROUP:0x4ee0 ≠ 0 and (class DGROUP:0x4ed4 is stationary (byte +2 ≠ 0) or `rand()` % 3 < 2 — the draw happens only for a moving class); + DGROUP:0x4ee2 when ≠ 0 and class DGROUP:0x4ed6 is stationary; then n = lo16(min(DGROUP:0x9334/2 + 5, 9)·n)/9 (signed halving); n = 0 → the tail only (seg9:0x589b). Places' first/end words for all 10 entries are cleared, DGROUP:0x9344 = 0.
-- **One place per loop** (seg9:0x496a-0x5047, at most 5 places, while the remaining budget > 2): m = `rand()` % 6 + 3 members; with budget > 15 and `rand()` % 20 = 0, m = 16; m = 7 becomes 4; phase = `rand()` % 16; R = ((`rand()` % 75 + 18·m + 120) << 3) as a dword, stored in the place's +4 (DGROUP:0x4f30); rate +0xe (DGROUP:0x4f3a) = `rand()` % (2·(level + 7)) − level − 7 (level = DGROUP:0x9334). With level > 2, `rand()` % 3 < 2, budget − m > 2, `Detail` > 0 and (`Detail` ≥ 2 or m < [the 3rd-draw bound]) and `Complex` > 1 a second, concentric ring is added: m = 4 (`rand()` % 3 < 2: 4 members, radius 14R/10, phase + 2·(`rand()` % 2); else 8 members, radius 185R/100, phase + 1), m = 3 (radius 3R/4 for the first ring, 3 members, phase (+ 8 when `rand()` even), outer radius 2R), m = 5 (5 members, phase + 8, R' = max(3R/5, 1200), outer = R'·223/100), rate of the second ring = ±the first's (`rand()` % 4 = 1 negates). The centre (cx, cy) = (`rand()` % (8·W − 2R) + R, same for y) (32-bit `%` seg5:0x1aa) is redrawn until it is at least R/8 + 200 cells from every gate's odd pool-12 record and (R_j + R)/8 + 200 from every earlier place. Member i of a ring sits at angle a = 360·i/m + 22·phase degrees: x = cos128(a)·R/128 + cx, y = sin128(a)·R/128 + cy (32-bit products), wrapped into the world; a % 360 is kept and later stored ·8 into entry +0x2e [BYTES seg9:0x4e14-0x4eac seg9:0x535c].
-- **Members to pool-8 records** (seg9:0x5037-0x5866): the places are filled first from the blocks (records 2g …), then from gun class 0 (2g + DGROUP:0x933e …), then class 1; a source with too few records for its rings is raised: DGROUP:0x933e (seg9:0x523a, also directory bytes +0xa2 and +0xa5), DGROUP:0x4ee0[k] (seg9:0x5269, directory +0xa7 + k) and DGROUP:0x9342 (seg9:0x52ab, directory +0xa4); a larger total grows pool 8 (DGROUP:0x9416 = DGROUP:0x92fc = the new count, GlobalReAlloc of DGROUP:0x9110 at seg9:0x52eb). Each member gets x/y and entry +0x2e; each place gets first/end (DGROUP:0x4f2c/0x4f2e), its icon number +6 (DGROUP:0x4f32), its type +8 (DGROUP:0x4f34: 0, 1 or 2, chosen per ring kind and by `rand()` at seg9:0x560d/0x5824).
-- **The cap** (seg9:0x5a29-0x5ad5): above 40 pool-8 records the count becomes 40 (DGROUP:0x9416 = DGROUP:0x92fc = 40) and DGROUP:0x933e drops by the excess (seg9:0x5ab9).
-- **Saved** into the directory record (seg9:0x5ae5-0x5bd2): bytes +0x232 + p first, +0x23c + p end, +0x246 + p radius/80, +0x250 + p icon, +0x25a + p type, word pair +0x26f + 4p centre, +0x265 + p rate, +0x264 the count (formats.md's directory record; the revisit reads them back at seg9:0x458c-0x4677 with radius = 80·byte, signed `imul byte`).
-- Note: when seg9:0x523a raises DGROUP:0x933e it does not update DGROUP:0x4ee4 in memory (only directory byte +0xa5), so the placement's split "k < 2g + DGROUP:0x4ee4 → class DGROUP:0x4ee8" gives the added blocks class DGROUP:0x4eea [BYTES seg9:0x5223-0x5248 seg9:0x1902-0x1939].
+seg9:0x4896 is near (`push cs; call`) from seg9:0x1664 only, inside the placement seg9:0x10d4 after the gate posts and before the hazard records; it runs when DGROUP:0x94b0 ≠ 0 and DGROUP:0x9320 ≠ 6 [BYTES seg9:0x1655-0x1664]. It takes no arguments, keeps a 0x188-byte frame and ends with `retf` at seg9:0x5bdd [BYTES seg9:0x48a0 seg9:0x5bdd]. The generator zeroes DGROUP:0x9344 at its start (seg9:0x3231), so the routine starts with DGROUP:0x9344 = 0 [BYTES seg9:0x3231]. A process's first wave always reads a filled class table, because every state-1 request refills it at seg10:0xb4 after the first load and seg9:0x4896 runs only in the placement after the counting load (seg9:0x5d3c, seg9:0x5e5d) [BYTES seg10:0xa7-0xb4 seg9:0x5d3c seg9:0x5e5d]. [OPEN] seg9:0x6624 has five callers in seg17 (seg17:0x4c7, 0x507 in seg17:0x3b2; seg17:0x651, 0xa80 in seg17:0x600; seg17:0x226c in seg17:0x20fa) that were not traced to a process's first placement; if one of them ran it, the first run's class picks would have come from the empty table and DGROUP:0x4ed4/0x4ed6 could be −1.
 
-Corrections and additions to the per-place recipe [BYTES seg9:0x49ab-0x4a1e seg9:0x4a22-0x4bf8 seg9:0x4ed8-0x4f0e seg9:0x5bbb-0x5bd2]:
-- The index p of the formulas above is the table entry index [bp−0x17e], not the place number: a place with a second ring takes two entries (seg9:0x4ef4, seg9:0x4f0e), the second with the same centre, the radius word DGROUP:0x4f40 + 16p (1.4R or 1.85R for 4 members, 2·(3R/4) for 3, 2.23·max(3R/5, 1200) for 5) and the rate DGROUP:0x4f4a + 16p = ±rate (negated when `rand()` % 4 = 1). For 3- and 5-member places the first ring keeps the unshrunk R in DGROUP:0x4f30 while the centre spacing uses the shrunk value. DGROUP:0x9344 on return is the entry count (seg9:0x5bce-0x5bd2), up to 10.
-- Second rings need level > 2, `rand()` % 3 < 2, budget − m > 2, DGROUP:0x9208 ≥ 2, DGROUP:0x8ff8 > 1 and m ∈ {3, 4, 5}. The per-place draw order is `rand()` % 6, [% 20], % 16, % 75, % (2(L + 7)), [% 3, % 3 or % 2, % 4]. The centre x = rand mod (8W − 2R*) + R*, y likewise (32-bit seg5:0x1aa), R* = max(R, R2), retried until it is at least R*/8 + 200 cells from every gate's odd pool-12 record (k·0xe0 + 0x74, unlike the even records of the hazard test) and (R*_j + R*)/8 + 200 from every earlier place (seg9:0x4c3f-0x4db7). The member and type assignment of entries +0/+2/+6/+8 and the entry +0x2e angles are at seg9:0x5300-0x5898 (the rands at seg9:0x560d and seg9:0x5824 choose the types). A fixed first class (byte +2 ≠ 0) adds DGROUP:0x4ee0 to the budget without a draw, and DGROUP:0x4ee2 only when the second class is fixed.
-- The trim at seg9:0x589b-0x5a2e drops last places while 2g + all members > 40, and the 40-record cap takes the excess from the guns (DGROUP:0x4ee2 first, else DGROUP:0x4ee0, which can go negative when the excess exceeds it) or, when the excess ≥ DGROUP:0x9342, from the blocks (seg9:0x5a32-0x5ad5).
-- seg9:0x5248 also writes the raised block count into directory byte +0xa5, the saved DGROUP:0x4ee4 (seg9:0x446f), so a revisit restores DGROUP:0x4ee4 = the raised count (all blocks then take DGROUP:0x4ee8) while the new-directory wave gave the extra blocks DGROUP:0x4eea. The same routine raises DGROUP:0x4ee0/0x4ee2 (seg9:0x5269), DGROUP:0x9342 (seg9:0x52ab) and DGROUP:0x9416/0x92fc with a GlobalReAlloc (seg9:0x52c1-0x52fc), and can lower DGROUP:0x4ee4 with DGROUP:0x933e in the 40-record cap (seg9:0x5aa2-0x5ab9). [BYTES seg9:0x521a-0x5248 seg9:0x4456-0x446f seg9:0x456d]
-- The full list of the rands of the ring recipes and the type draws is not written down here [OPEN].
+Notation: L = DGROUP:0x9334 (the level after the generator's changes), g = DGROUP:0x9318, Detail = DGROUP:0x9208, Complex = DGROUP:0x8ff8, 8W = DGROUP:0x5a0 << 3 and 8H = DGROUP:0x5a2 << 3 (16-bit; 25600 each). `/` truncates toward zero (16-bit `idiv`, or seg5:0x110 for 32-bit), `%` is the signed remainder (16-bit `idiv`, or seg5:0x1aa for 32-bit), `sar` is arithmetic, lo16() drops a high word. "Entry p" is the 16-byte place entry DGROUP:0x4f2c + 16p (7.3 of this section, below); "record k" the 0x70-byte pool-8 object; "pool-8 entry k" the 0x34-byte entry. The routine's `rand()` calls are the 15 far calls of seg5:0xdc at seg9:0x48c0, 0x496a, 0x4989, 0x49ab, 0x49ba, 0x4a06, 0x4a29, 0x4a6e, 0x4a84, 0x4b11, 0x4baa, 0x4c65, 0x4caf, 0x560d and 0x5824; its other callees (seg5:0x110 the 32-bit signed divide, seg5:0x1aa the 32-bit signed remainder, seg5:0x346 the 32-bit `sar` by cl, sin128 seg6:0x71b2, cos128 seg6:0x720c, the distance seg8:0x285a, GlobalUnlock, GlobalReAlloc, GlobalLock) draw none [BYTES seg9:0x4896-0x5bdd].
+
+**The draws in order** (H = head, P = per place, C = per centre try, T = per gun second ring in the copy loop):
+
+| Draw | Site | Modulus | When |
+|---|---|---|---|
+| H1 | seg9:0x48c0 | 3 | DGROUP:0x4ee0 ≠ 0 and class DGROUP:0x4ed4 moving (byte +2 = 0) |
+| P1 | seg9:0x496a | 6 | every place (m = P1 + 3) |
+| P2 | seg9:0x4989 | 20 | remaining budget > 15 (0 → m = 16) |
+| P3 | seg9:0x49ab | 16 | every place (phase) |
+| P4 | seg9:0x49ba | 75 | every place (radius) |
+| P5 | seg9:0x4a06 | 2(L + 7) | every place (rate) |
+| P6 | seg9:0x4a29 | 3 | L > 2 |
+| P7 | seg9:0x4a6e | 3 | second-ring tests passed and m = 4 |
+| P8 | seg9:0x4a84 | 2 | P7 < 2 |
+| P9 | seg9:0x4b11 | raw, `test al, 1` | second-ring tests passed and m = 3 |
+| P10 | seg9:0x4baa | 4 | m2 > 0 (the rate sign) |
+| C1, C2 | seg9:0x4c65, 0x4caf | 32-bit span, x then y | every centre try |
+| T1, T2 | seg9:0x560d, 0x5824 | L | a gun second ring, L ≥ 8 |
+
+After the centre draws (C) the only later draws are T. [BYTES seg9:0x48c0 seg9:0x496a seg9:0x4989 seg9:0x49ab seg9:0x49ba seg9:0x4a06 seg9:0x4a29 seg9:0x4a6e seg9:0x4a84 seg9:0x4b11 seg9:0x4baa seg9:0x4c65 seg9:0x4caf seg9:0x560d seg9:0x5824]
+
+#### The budget (seg9:0x48a6-0x4966)
+
+```
+int16 n = W933e;                                         // blocks
+if (W4ee0 != 0) {
+    if (classbyte(W4ed4, +2) != 0) n += W4ee0;           // stationary: no draw
+    else if (rand() % 3 < 2)      n += W4ee0;            // draw H1, a moving class 0 only
+}
+if (W4ee2 != 0 && classbyte(W4ed6, +2) != 0) n += W4ee2; // never a draw; a moving class 1 never adds
+for (p = 0; p < 10; ++p) place[p].first = place[p].end = 0;   // +4 ... +0xe are NOT cleared
+pe = 0;                                                  // the entry counter
+int16 f = L / 2 + 5;  if (f > 9) f = 9;                  // L/2: cwd; sub ax,dx; sar 1
+n = lo16(f * n) / 9;                                     // 16-bit imul, CWD drops the high word, idiv 9
+if (n == 0) goto trim;                                   // seg9:0x589b, no place
+remaining = n;  for (q = 0; q < 5; ++q) m1[q] = m2[q] = 0;
+W9344 = 0;  j = 0;
+```
+[BYTES seg9:0x48a6-0x4966]
+
+#### One place per loop (seg9:0x496a-0x5047)
+
+```
+do {
+    m = rand() % 6 + 3;                                  // P1
+    m2 = 0;
+    if (remaining > 15) if (rand() % 20 == 0) m = 16;    // P2, signed compare
+    if (m == 7) m = 4;                                   // before the radius
+    phase = rand() % 16;                                 // P3
+    int16 t = ((rand() % 75) + 18*m + 120) << 3;         // P4; max (74 + 288 + 120)·8 = 3856
+    int32 R1 = t, R2 = 0;  Rstar[q] = R1;  q = W9344;
+    place[pe].radius = t;                                // entry +4: the UNSHRUNK R
+    place[pe].rate = rand() % (2*(L + 7)) - L - 7;       // P5; 16-bit idiv
+    if (L > 2) {                                         // signed compare
+        r = rand() % 3;                                  // P6, only when L > 2
+        if (r < 2 && remaining - m > 2 && Detail > 0
+            && (Detail >= 2 || m < 3)                    // the 3 is P6's divisor left in cx: Detail >= 2 decides
+            && Complex > 1) {
+            if (m == 4) {
+                if (rand() % 3 < 2) { m2 = 4; phase2 = phase + 2*(rand() % 2); R2 = (R1*14)/10; }   // P7, P8
+                else                { m2 = 8; R2 = (R1*185)/100; phase2 = phase + 1; }
+            }
+            if (m == 3) { R1 = (R1*3)/4; m2 = 3; phase2 = (rand() & 1) ? phase : phase + 8; R2 = R1 + R1; }   // P9
+            if (m == 5) { m2 = 5; phase2 = phase + 8; R1 = (R1*3)/5; if (R1 < 1200) R1 = 1200; R2 = (R1*223)/100; }
+            if (m2 > 0) {
+                place[pe+1].rate = (rand() % 4 == 1) ? -place[pe].rate : place[pe].rate;   // P10
+                place[pe+1].radius = lo16(R2);
+            }
+        }
+    }
+    m1[q] = m;  m2[q] = m2;
+    Rstar[q] = (R2 < R1) ? R1 : R2;                      // signed 32-bit, R1 after any shrink
+    ... the centre, the members (below) ...
+    remaining -= m2 + m;  ++W9344;
+} while (W9344 < 5 && remaining > 2);
+```
+The first place is unconditional. All products are 32-bit (`imul ecx` / `idiv ecx`, signed). [BYTES seg9:0x496a-0x4c35 seg9:0x502f-0x5047]
+
+- R lies in 8·(18m + 120) … 8·(18m + 194): 3 members 1392-1984, 4: 1536-2128, 5: 1680-2272, 6: 1824-2416, 8: 2112-2704, 16: 3264-3856; the rate lies in −L − 7 … L + 6 (1/8 degree per second frame). [BYTES seg9:0x49ba-0x4a1e]
+- A second ring needs L > 2, P6 < 2, remaining − m > 2, **Detail ≥ 2** (at Detail 1 the code compares m with cx, which still holds P6's divisor 3, and m ≥ 3 always), Complex > 1 and m ∈ {3, 4, 5}; any other m passes the tests and gets none [BYTES seg9:0x4a2e seg9:0x4a50-0x4a64 seg9:0x4a67 seg9:0x4ae6 seg9:0x4b38 seg9:0x4ba3]. A level ≥ 3 wave draws P6 for every place whether or not a ring follows.
+- The radii: m = 4 gives 4 inner and 4 outer at 1.4R, or 4 + 8 at 1.85R; m = 3 gives 3 at 3R/4 and 3 at 2·(3R/4); m = 5 gives 5 at R' = max(3R/5, 1200) and 5 at 2.23R'. Entry +4 of the first ring keeps the unshrunk R for m = 3 and 5 while its members are placed at the shrunk R1 [BYTES seg9:0x4a00 seg9:0x4b06 seg9:0x4b86 seg9:0x4be1 seg9:0x4e57].
+- The index `pe` is the table entry index, not the place number: a place with a second ring takes two entries, the second with the same centre [BYTES seg9:0x4ef4 seg9:0x4f0e].
+
+#### The centre (seg9:0x4c39-0x4db7)
+
+```
+do {
+    int32 span = (int32)(int16)(W5a0 << 3) - 2*Rstar[q];
+    cx = lo16((int32)rand() % span) + lo16(Rstar[q]);    // C1, seg5:0x1aa
+    DG_240c = (int32)cx;                                 // dword
+    span = (int32)(int16)(W5a2 << 3) - 2*Rstar[q];
+    cy = lo16((int32)rand() % span) + lo16(Rstar[q]);    // C2
+    DG_2410 = (int32)cy;
+    ok = 1;
+    for (i = 0; i < g; ++i)                              // the gates' odd pool-12 records 2i + 1
+        if ((int32)dist(centre, rec12[2i+1].xy) < (Rstar[q] sar 3) + 200) ok = 0;
+    for (i = 0; i < q; ++i)                              // earlier places
+        if ((int32)dist(centre, centre[i]) < ((Rstar[i] + Rstar[q]) sar 3) + 200) ok = 0;
+} while (!ok);                                           // no bound on the tries
+```
+dist = seg8:0x285a in 1/8-unit cells; both compares are signed 32-bit (a try fails when d < limit); both loops run to the end. The centre lies in [R*, 25600 − R*) on each axis. The gate test reads record 2i + 1 (`es:[bx + 0xe0·i + 0x74]`), the hazard placement's gate test the even record 2i. Each try overwrites the dwords DGROUP:0x240c/0x2410 (the view origin's sign-extended copies that seg8:0x29ea reads and seg8:0x0 rewrites every wave frame), so after the routine they hold the last place's centre. [BYTES seg9:0x4c39-0x4db7 seg9:0x4c80-0x4c85 seg9:0x4cca-0x4ccf seg9:0x4d0e-0x4d18 seg9:0x172f-0x1738 seg5:0x1aa seg5:0x346]
+
+#### The members (seg9:0x4dbb-0x5047)
+
+```
+for (i = 0; i < m; ++i) put(i, m, phase, R1);
+place[pe].cx = cx; place[pe].cy = cy; ++pe;
+if (m2 > 0) { place[pe].cx = cx; place[pe].cy = cy; ++pe; }
+for (i = 0; i < m2; ++i) put(i, m2, phase2, R2);
+put(i, mm, ph, int32 RR):
+    int16 a = lo16((int32)(360*i) / (int32)mm) + 22*ph;  // a < 866
+    int16 s = sin128(a), c = cos128(a);                  // table DGROUP:0xf00; a may exceed 360
+    int16 y = lo16(((int32)s * RR) / 128) + cy;
+    int16 x = lo16(((int32)c * RR) / 128) + cx;
+    ang[j] = a % 360;
+    if (y > 8H) y -= 8H; else if (y < 0) y += 8H;        // y first, one step; 8H itself stays
+    if (x > 8W) x -= 8W; else if (x < 0) x += 8W;
+    memx[j] = x; memy[j] = y; ++j;                       // j counts over all places, never reset
+```
+The immediates 0x168 at seg9:0x4e23, 0x4eb4, 0x4f7a, 0x500b are 360 (not the string "SmWnd" the listing annotates). [BYTES seg9:0x4dbb-0x5047]
+
+#### Which source fills which ring (seg9:0x504b-0x5204)
+
+```
+state = 1; c = 0; takenB = 0; takenG[0] = takenG[1] = 0;
+for (q = 0; q < 5; ++q) src1[q] = src2[q] = 10;          // 10 = none
+if (W933e != 0) {                                        // blocks first
+    do {
+        src1[c] = 0; state = 2; takenB += m1[c];
+        if (takenB < W933e) { if (m2[c] > 0) { takenB += m2[c]; src2[c] = 0; } ++c; state = 1; }
+    } while (takenB < W933e && c < W9344);
+}
+if (takenB < W933e) takenB = W933e;
+for (k = 0; k < 2; ++k) {                                // gun classes W4ee0[k]; the stationary byte is not looked at
+    if (W4ee0[k] == 0) continue;
+    if (state == 2) { if (m2[c] > 0) { takenG[k] = m2[c]; src2[c] = k + 1; } ++c; state = 1; }   // the pending second ring
+    while (takenG[k] < W4ee0[k] && c < W9344) {
+        state = 2; src1[c] = k + 1; takenG[k] += m1[c];
+        if (takenG[k] >= W4ee0[k]) break;
+        if (m2[c] > 0) { takenG[k] += m2[c]; src2[c] = k + 1; }
+        state = 1; ++c;
+    }
+    if (takenG[k] < W4ee0[k]) takenG[k] = W4ee0[k];
+}
+```
+A source always takes a whole ring; the excess raises the count. A second ring can be left without a source (src2 = 10) only when the last source ran out on the first ring of the last place and no later source has a count. [BYTES seg9:0x504b-0x5204 seg9:0x50a9-0x50d0 seg9:0x5199-0x51c2]
+
+#### Raises and the pool's growth (seg9:0x5206-0x52fc)
+
+```
+total = 2g + takenG[1] + takenG[0] + takenB;             // 16-bit
+if (takenB > W933e) { dir[+0xa2] = lo8(takenB); W933e = takenB; dir[+0xa5] = lo8(takenB); }   // W4ee4 is NOT changed
+for (k = 0; k < 2; ++k)
+    if (takenG[k] > W4ee0[k]) {
+        W4ee0[k] = takenG[k];  dir[+0xa7 + k] = lo8(takenG[k]);
+        dir[+0xa4] = lo8(takenG[1]) + lo8(takenG[0]);    // 8-bit add
+        W9342 = (int8)dir[+0xa4];                        // CBW
+    }
+if (total > W92fc) {                                     // signed
+    W9416 = W92fc = total;  GlobalUnlock(W9110);
+    W9110 = GlobalReAlloc(W9110, (int32)max(total, 1) * 0x70, 0x42);    // MOVEABLE | ZEROINIT
+    DG_1e18 = GlobalLock(W9110);
+}
+```
+dir[] is the current directory record at far DGROUP:0x69f4 + 0x297·DGROUP:0x94a2. Old records keep every byte, new records are zero. Because DGROUP:0x4ee4 stays, the placement's split gives the raised blocks class DGROUP:0x4eea (3.2 step 5); a revisit restores DGROUP:0x4ee4 from directory byte +0xa5, the raised count, so all blocks then take DGROUP:0x4ee8. [BYTES seg9:0x5206-0x52fc seg9:0x4456-0x446f seg9:0x1902-0x1939]
+
+#### Copying the members and filling the entries (seg9:0x5300-0x5866)
+
+```
+j = 0; rb = 0; r0 = 0; r1 = 0; pe = 0;
+for (q = 0; q < W9344; ++q) {
+    if (src1[q] == 0) ring(BLOCK, m1[q], type = 0);
+    if (src2[q] == 0) ring(BLOCK, m2[q], type = 2);
+    if (src1[q] == 1) ring(G0, m1[q], type = gunFirst(q));
+    if (src2[q] == 1) ring(G0, m2[q], type = gunSecond());      // seg9:0x560d
+    if (src1[q] == 2) ring(G1, m1[q], type = gunFirst(q));
+    if (src2[q] == 2) ring(G1, m2[q], type = gunSecond());      // seg9:0x5824
+}
+ring(src, mm, type):
+    base = src == BLOCK ? 2g + rb : src == G0 ? 2g + r0 + W933e : 2g + r1 + W933e + W4ee0;
+    place[pe].first = base;
+    for (i = 0; i < mm; ++i) {
+        k = the base re-read with the cursor;
+        rec8[k].x (+4) = memx[j];  rec8[k].y (+6) = memy[j];  ent8[k].+0x2e = ang[j] << 3;  ++j;
+        if (src == BLOCK) ++rb; else ++r0;               // class 1 increments r0, never r1
+    }
+    place[pe].end = base recomputed;                     // class 1: = first
+    place[pe].type = type;  place[pe].icon (+6) = q;  ++pe;
+gunFirst(q): (m2[q] != 0 && L < 7) ? 1 : (L < 2 ? 2 : 0);
+gunSecond(): L >= 8 ? (rand() % L < 4 ? 2 : 0) : 2;     // T1/T2, 16-bit idiv by DGROUP:0x9334
+```
+- **The class-1 cursor never advances.** Both class-1 loops read [bp−0x174] for the record but increment [bp−0x176] (seg9:0x56d7, 0x57e9). A class-1 ring's entry has first = end = 2g + DGROUP:0x933e + DGROUP:0x4ee0 (an empty range) and every member writes x, y and +0x2e of that one record (the last member wins). The formation mover moves nobody for that entry; the placement finds no member in it and gives the class-1 records random positions (avoiding the place's circle); the entry's centre still gets an icon (below) and enters the score word as 2·(0 + 5). The extra r0 increments are harmless: no class-0 ring is copied after a class-1 ring. A moving class 1 that never entered the budget still takes rings. [BYTES seg9:0x565f seg9:0x56d7 seg9:0x56ef seg9:0x57e9 seg9:0x5801 seg9:0x16ae-0x16b8]
+- Members keep the generation order (place by place, first ring then second ring); a ring without a source is always the very last, so j never skips. Nothing else is written to a member (no `fixed`, no velocity: the placement sets `fixed`, the formation mover the velocity). An entry gets +0 first, +2 end, +4 radius, +6 = q, +8 type, +0xa/+0xc centre, +0xe rate. The generation-time numbering of +4, +0xa, +0xc, +0xe and the copy-time numbering of +0, +2, +6, +8 agree because unassigned rings exist only after every count is met. [BYTES seg9:0x5300-0x5314 seg9:0x5390 seg9:0x5442 seg9:0x5504-0x553d seg9:0x5606-0x5632 seg9:0x570b-0x5744 seg9:0x581d-0x5849 seg9:0x5396 seg9:0x5448 seg9:0x5543 seg9:0x5638 seg9:0x574a seg9:0x584f]
+- Types: blocks 0 (first ring) and 2 (second ring) at every level; a gun first ring 1 when its place has a second ring (m2 ≠ 0, L ≥ 3) and L < 7, else 2 when L < 2, else 0; a gun second ring 2 below level 8 and from level 8 one draw: `rand()` % L < 4 → 2, else 0.
+
+#### The trim and the cap (seg9:0x589b-0x5ad5)
+
+```
+trim:                                                    // also the n == 0 path
+for (;;) {
+    t = 2g;  for (q = 0; q < W9344; ++q) t += m2[q] + m1[q];
+    if (t <= 40) break;
+    N = W9344;  --pe;                                    // the first ring's entry
+    switch (src1[N-1]) { 0: dir[+0xa2] -= lo8(m1), dir[+0xa5] -= lo8(m1);
+                         1, 2: dir[+0xa4] -= lo8(m1), and dir[+0xa7] (1) or dir[+0xa8] (2) -= lo8(m1); }
+    if (m2[N-1] != 0) { --pe; same switch on src2[N-1] (10: nothing) }      // also when src2 == 10: no entry was made
+    --W9344;
+}
+if (W92fc > 40) {                                        // the cap
+    ex = W92fc - 40;
+    if (ex < W9342) {
+        W9342 -= ex;  dir[+0xa4] = lo8(W9342);
+        if (ex < W4ee2) { W4ee2 -= ex; dir[+0xa8] = lo8(W4ee2); }
+        else            { W4ee0 -= ex; dir[+0xa7] = lo8(W4ee0); }        // can go negative
+    } else {
+        W4ee4 -= ex;  dir[+0xa5] = lo8(W4ee4);           // can go negative
+        W933e -= ex;  dir[+0xa2] = lo8(W933e);           // can go negative
+    }
+    W9416 = W92fc = 40;                                  // no GlobalReAlloc
+}
+```
+- The trim changes only directory bytes and the entry count: the dropped places' records keep their ring positions in memory and the placement treats them as free hazards (+0x32 = −1, a random position, redrawn until at least 150 cells from every gate's even pool-12 record, (entry +4 sar 3) + 200 cells from every counted centre and 80 cells from every earlier record). On a revisit the directory holds fewer records of that source, so later records shift down onto other records' saved positions, damage and angles.
+- A dropped place whose second ring had no source still takes two entries off: the previous place loses its last entry from the count; the placement then gives that entry's records +0x32 = −1, the mover skips them and the icon loop counts one place fewer.
+- The cap reads the allocated count DGROUP:0x92fc (equal to DGROUP:0x9416 here). When 0 < DGROUP:0x4ee2 ≤ ex the guns branch takes the whole excess from DGROUP:0x4ee0, which goes negative when ex > DGROUP:0x4ee0; the blocks branch (ex ≥ DGROUP:0x9342, e.g. 2g = 8, 35 blocks, 35 guns) can make DGROUP:0x4ee4 and DGROUP:0x933e negative. The phase gates of the briefing test ≠ 0, so a negative count still shows a page.
+- **After seg9:0x4896 pool 8 holds at most 40 records in every new-directory wave outside a race**, on the n = 0 path too: the load's cap of 80 (seg9:0x2571) matters only for races and revisits. Place ranges can end past 40 after the cap; the formation mover still writes those records (3.4). hazards-0002's largest pool 8 was 36 (`rv4`, with 4 gate posts) [ORACLE hazards-0002].
+[BYTES seg9:0x589b-0x5ad5 seg9:0x58d4 seg9:0x5984 seg9:0x5875 seg9:0x16f5-0x17e7 seg9:0x1655-0x1664 seg9:0x493a seg9:0x2571]
+
+#### The save (seg9:0x5ad8-0x5bd2)
+
+For all 10 entries p (not only the counted ones): dir[+0x232 + p] = lo8(first), [+0x23c + p] = lo8(end), [+0x246 + p] = lo8(radius / 80) (16-bit signed idiv by 0x50), [+0x250 + p] = lo8(+6), [+0x25a + p] = lo8(type), words [+0x26f + 4p] = cx and [+0x271 + 4p] = cy, [+0x265 + p] = lo8(rate). Then dir[+0x264] = lo8(pe) and DGROUP:0x9344 = pe, the entry count after the trim [BYTES seg9:0x5ad8-0x5bd2]. The head clears only +0/+2 of the entries, so entries ≥ pe keep +4 … +0xe from an earlier wave (or a revisit's restore of another directory) and the save writes them into the directory bytes +0x246 … +0x26e. The radius loses precision on a round trip: 80·(R/80) toward zero [BYTES seg9:0x48f1-0x4911 seg9:0x4607-0x4611].
+
+#### The revisit (seg9:0x44ff-0x4680, in the generator; seg9:0x4896 does not run)
+
+The restore runs when DGROUP:0x94b0 = 0 and DGROUP:0x94e = 0 (seg9:0x3ef6).
+- Counts: DGROUP:0x933a + 2c = sext8(+0xa0 + c), c < 5; for k < 2: DGROUP:0x4ee0[k] = sext8(+0xa7 + k), DGROUP:0x4ee8[k] = sext8(+0xa9 + k), DGROUP:0x4ee4[k] = sext8(+0xa5 + k), DGROUP:0x4ed4[k] = sext8(+0xab + k) [BYTES seg9:0x44ff-0x4585].
+- **The stale-count guard.** For each p < 10, when the zero-extended byte +0x232 + p is greater than DGROUP:0x92fc (a signed compare), the bytes +0x23c + p and then +0x232 + p become 0 in the record, for good (the record is saved with the game). DGROUP:0x92fc is written by the load at seg9:0x252c-0x257e, after the generator (seg9:0x2495), so the guard sees the previous load's pool-8 count: after a wave whose pool 8 was smaller than a place's first index (any hazard-free wave has 2g records), a revisit empties that place. Before the first load of a process the count word is 0 (BSS; the start-up allocation seg6:0x1b62 locks ten-record blocks but its writers are only seg9:0x24d3-0x257e, seg14:0xa33, seg12:0x2e28, seg7:0x52c7, seg7:0x575c, seg13:0x48 and seg9:0x4896), so a game restored right after start-up whose first wave revisits a directory empties every place of that directory (all first bytes are ≥ 2g ≥ 2 > 0). Only the first byte is tested; the end byte is not. [BYTES seg9:0x45a3-0x45ce seg9:0x2495 seg9:0x2520-0x257e seg6:0x1b62-0x1bc8 seg9:0x24d3-0x257e]
+- Entries: first = sext8(+0x232 + p), end = sext8(+0x23c + p), radius = 80·sext8(+0x246 + p) (`mov al, 0x50; imul byte`), +6 = sext8(+0x250 + p), +8 = sext8(+0x25a + p), the centre dword = +0x26f + 4p, rate = sext8(+0x265 + p); DGROUP:0x9344 = sext8(+0x264), DGROUP:0x9318 = sext8(+0xad) [BYTES seg9:0x45d3-0x4680]. A revisit's radii are R rounded down to a multiple of 80, the rates and types are kept and the entry count is the trimmed one. [ORACLE hazards-0002] (`rv1` 1856 → 1840 and 2120 → 2080, `rv4` 2536 → 2480; unchanged on the next revisit).
+- The placement then takes per record k: damage = word +0xae + 2k, entry +0x2e = word +0xfe + 2k, (x, y) = dword +4k, entry +0x32 = the last p with first ≤ k < end, else −1; no position or FAN draws; the three tail draws stay (3.2) [BYTES seg9:0x1813-0x1866 seg9:0x1e12-0x1e4d]. Words +0xae + 2k (the damage, negated for weapon −3) and +0xfe + 2k (entry +0x2e, the member's angle at that moment) are written for every k < DGROUP:0x9416 by the wave end seg9:0x2828 (only when DGROUP:0x91f8 > 0) and by seg6:0x99b6 (caller seg10:0x863d), so the rings resume at the angles they had then; neither writes dword +4k [BYTES seg9:0x314c-0x31c8 seg6:0x9dd3-0x9e4f seg9:0x2b14-0x2b19].
+- **The corner shift.** The only writer of directory dword +4k is the placement's tail loop seg9:0x1fc7-0x1ff9, which stores record k's current x and y after the per-record loop for k < DGROUP:0x9416 (a scan of every `imul …, 0x297` site with a `shl …, 2` index and an `es:` store finds only it and the place-centre stores of seg9:0x5b7b). The per-record loop shifts x and y by −(extent/2) (`cwd; and dx, 1; add; sar 1`, toward zero) for every record whose class word (entry +0x30) is not 3 or 4, with no new-directory test (seg9:0x1d48-0x1d8c), and a revisit reads (x, y) back from dword +4k, so the shift applies to the already shifted value: **every revisit moves each non-race hazard by −extent/2 on both axes** (−136 units for extent 272, −104 for a gun turret's 208), with no wrap. A moving gun class restarts from its last placement point, not from where it was when the player left. Place members are moved back onto their ring by the formation mover at its first call, but the placement's shift moves them first (their own +4/+6 are kept at seg9:0x16d9 → seg9:0x1801 and then shifted). [BYTES seg9:0x1813-0x1829 seg9:0x1868-0x187a seg9:0x1d48-0x1d8c seg9:0x1fc7-0x1ff9 seg9:0x16d9 seg9:0x1801-0x1811] [ORACLE hazards-0002] (`rv1`: 26 of 30 records dx = dy = −136 against B0, the 4 others gate posts; `rv2` 21 of 23; `rv4` 31 of 36 with a gun turret at (−104, −104); again −136 from the first to the second revisit; the directory's position dwords carry the same).
+- **A restore in a fresh start** keeps the counts, class picks and kinds but the places' `first` and `end` words come back 0 and no member moves (0 of 23 records moved between the wave's first frame and 5 s later in `rs2`, 13 of 23 in `sv_1`, the same wave before the save) [ORACLE hazards-0002]. A same-session revisit keeps `first` and `end` (the table was not cleared) and its ring turns. This is the stale-count guard at work: DGROUP:0x92fc is 0 before the first load of a process, so every first byte of the directory (all ≥ 2g > 0) is zeroed together with its end byte; the three entries' words 2, 6, 9 and 15 became 0 in `rs2` [ORACLE hazards-0002].
+- **The icons.** The placement's loop seg9:0x1e59-0x1ef2 moves icon n to (cx − 128, cy − 128), `fixed` 1, vx = vy = 0, and adds 2·(end − first + 5) to DGROUP:0x992, for entry 0 always and for entry e > 0 only when its centre x and y both differ from the previous entry's (so a ring pair counts once); a class-1 ring (first = end) adds 10. The fire permission (3.5) tests the icon numbered by entry +6 = q; the two agree unless two consecutive places share a centre coordinate (then a place gets no icon and the later ones shift by one). [BYTES seg9:0x1e59-0x1ef2 seg12:0x6f01 seg9:0x1ed5-0x1ee5]
+
+#### The level (as far as it changes the places)
+
+DGROUP:0x9334 is as the generator leaves it (seg9:0x484c from the rating, globals.md; for a level ≥ 1 new directory one of five recipes `rand()` % 5 at seg9:0x3821: 0 none, 1 L −= 1 or L = max(L − 2, 1) when T > 35, 2 L −= 1 on an even draw, 3 L += 6, 4 L += 1, then the opponent steps seg9:0x3cff and seg9:0x3d1d can add 1 each; the level-0 fall-back sets L = 1) [BYTES seg9:0x37b6 seg9:0x3821-0x3847 seg9:0x384a-0x388b seg9:0x38c2-0x38fc seg9:0x399f-0x39b6 seg9:0x39be-0x39f1 seg9:0x3cff seg9:0x3d1d]. Through L the places change in four ways: the budget factor min(L/2 + 5, 9)/9, the rate range, second rings from L ≥ 3 and the gun types (thresholds 2, 7, 8 and the T draws from L ≥ 8). Nothing in seg9:0x4896 reads DGROUP:0x990 or the seen bytes DGROUP:0x1822 + c; they act through the generator's picks (1.1).
+
+#### Faults of the routine that a port keeps or decides (ADR 0016)
+
+- **The members' stack room.** Members j ≥ 40 overrun the frame: x/y slots [bp + 4j − 0x110] for j = 40 … 44 are the centres of places 0 … 4 (member 44 is place 4's own centre, so later members of that place use the overwritten centre); the angle slots [bp + 2j − 0x5c] for j = 41, 42 are the sin/cos temporaries, 43 and 44 unknown locals, j = 45 the saved DS (popped at seg9:0x5bda as a selector), 46 the saved BP, 47 and 48 the far return address; x/y reach them at j ≥ 67. Reachable when the places hold 41 or more members (a budget around 38 and more, with Complex 4 and many blocks, or 16-member rings); the trim to 40 comes after the damage. [BYTES seg9:0x4e83 seg9:0x4eac seg9:0x4ec0 seg9:0x4fda seg9:0x5003 seg9:0x5017 seg9:0x4c76 seg9:0x4cc0 seg9:0x5bd7-0x5bdd]
+- **The unbounded centre retry.** Five places with large R* (m = 16 or 8-member outer rings, R* up to 3936) can leave no centre that clears every gate and every earlier place, and the loop never ends. [BYTES seg9:0x4c3f-0x4db7]
+- **Side-table entries past 80.** The copy loops store entry +0x2e at DGROUP:0x3d7e + 0x34k; k ≥ 80 writes into the class table DGROUP:0x4d90 (k = 80 → row 2, bytes +6/+7). Reachable only after the stack fault (about 72 members). [BYTES seg9:0x535c seg9:0x540e seg9:0x54cc seg9:0x55ce seg9:0x56cf seg9:0x57e1]
+- **Ranges past the in-use count.** After the cap the mover writes x, y, vx, vy of records ≥ 40, which lie inside the unshrunk block; nothing else reads them. [BYTES seg12:0x7064-0x7076 seg9:0x5a32-0x5ad5]
+- **A saved entry count above 10** (only a damaged saved game): the placement, the mover and the fire permission read entries past DGROUP:0x4fcb (DGROUP:0x4fcc is the briefing's resource pointer). [BYTES seg9:0x4671-0x4677]
+- **GlobalReAlloc failure** (seg9:0x52eb) makes every later pool-8 access fault. [BYTES seg9:0x52eb]
+- **The oracle.** hazards-0002 dumped 39 first waves (34 with hazards): 1 place in 21 waves, 2 in 9, 3 in 3; the place entries' types 0 and 2, R 1408 … 2632, rates −7 … 6 (never 0), members 3, 4, 5, 6 and 8 (0 in 3 entries); every wave read L = 0, so a second ring (L > 2) and the classes 6, 9 and 12 (level bytes 6, 6, 7, out of reach of the pick score at level 0) were not met [ORACLE hazards-0002] [OPEN]. The ring fits of hazards-0001 (`h4` place 0: 5 members 576 apart, radius about 1924; place 1: 6 members 480 apart, about 2250; `h5` 8 members 360 apart, about 2290; `h1` 4 blocks 720 apart, `h2` 8 blocks 360 apart) lie in the ranges above [ORACLE hazards-0001]. The members' distance from the centre stays between R − 14 and R + 44 during the motion, the position changes every 41 ms (101 ms at rate −2), the turn is 2.5 degrees per second per rate unit and the angle word +0x2e changes by 20 units per second per rate unit modulo 2880 [ORACLE hazards-0002] (consistent with 3.4).
+
+Dumps taken after the generator and the placement have run (the snapshot `B0`, 0.2 s after the last draw of DGROUP:0x144c, equal to `B1`) are the ones to compare with; the snapshot `P`, taken while the placement still draws, is not. [ORACLE hazards-0002]
+
+#### The place entry DGROUP:0x4f2c + 16p: every word with its writers and readers
+
+| Off | Address | Meaning | Writers | Readers |
+|---|---|---|---|---|
+| +0 | DGROUP:0x4f2c | first record | seg9:0x4904 (clear), 0x53c1, 0x5477, 0x5579, 0x5672, 0x5784, 0x588e; revisit seg9:0x45f6 | placement seg9:0x16ae, 0x1847, 0x1dab, 0x1edc; mover seg12:0x7243; save seg9:0x5ae5 |
+| +2 | DGROUP:0x4f2e | one past the last record | seg9:0x4900 (clear), 0x538c, 0x543e, 0x5500, 0x5602, 0x5707, 0x5819; revisit seg9:0x4603 | seg9:0x16b4, 0x184d, 0x1db1, 0x1ed8; seg12:0x706d; seg9:0x5b04 |
+| +4 | DGROUP:0x4f30 | radius R (units) | seg9:0x4a00 (first ring, unshrunk), seg9:0x4be1 (as DGROUP:0x4f40 + 16p: R2); revisit seg9:0x4611 (80·byte) | placement exclusion seg9:0x1781; pilots seg11:0x5db9; mover seg12:0x713e, 0x719c, 0x71c6, 0x71f0; save seg9:0x5b20 |
+| +6 | DGROUP:0x4f32 | place index q (the icon to test) | seg9:0x539a, 0x544c, 0x554e, 0x5643, 0x5755, 0x585a; revisit seg9:0x461e | fire permission seg12:0x6f01; save seg9:0x5b3e |
+| +8 | DGROUP:0x4f34 | type 0, 1, 2 | seg9:0x5390, 0x5442, 0x5518, 0x552e, 0x553d, 0x5623, 0x5632, 0x571f, 0x5735, 0x5744, 0x583a, 0x5849; revisit seg9:0x462b | seg12:0x6f6a, 0x6fc6, 0x6fcd, 0x6fe8; save seg9:0x5b57 |
+| +0xa | DGROUP:0x4f36 | centre x | seg9:0x4eec, 0x4f06; revisit seg9:0x4641 (dword) | placement seg9:0x1772 (dword), icon loop seg9:0x1e70 (and 0x1e74 as DGROUP:0x4f26 + 16p, the previous entry's), 0x1eb9; pilots seg11:0x5daa (dword); seg12:0x6f35, 0x7181; save seg9:0x5b70 |
+| +0xc | DGROUP:0x4f38 | centre y | seg9:0x4ef0, 0x4f0a; revisit seg9:0x4641 | seg9:0x1e7a (and 0x1e7e), 0x1ec5; seg12:0x6f31, 0x71af; save seg9:0x5b74 |
+| +0xe | DGROUP:0x4f3a | rate (1/8 degree per second frame) | seg9:0x4a1e, seg9:0x4bd2 (as DGROUP:0x4f4a + 16p: ±rate of the second ring); revisit seg9:0x4654 | mover seg12:0x7079, 0x71ca, 0x71e9; save seg9:0x5b93; seg9:0x4bbf/0x4bce (copy) |
+
+The table is 10 entries × 16 bytes = 0xa0, DGROUP:0x4f2c … DGROUP:0x4fcb; the pool-8 side table DGROUP:0x3d50 + 0x34·k (k < 80) ends at DGROUP:0x4d8f just below the class table DGROUP:0x4d90. [BYTES seg9:0x4904 seg9:0x4900 seg9:0x4a00 seg9:0x4be1]
 
 
 ### 3.10 The images: seg10:0x18b0 and its cache
 
-- **Cache.** seg10:0x18b0(B, A, sel, mirror, class) (far, cdecl; B = entry +0x22, A = +0x20, sel = +0x2a) looks for slot s in 0x17 … 0x1b whose key words DGROUP:0x381c + 6s = B, DGROUP:0x381a + 6s = A and DGROUP:0x381e + 6s = sel all match and returns s; otherwise it takes the last slot of 0x17 … 0x1b whose DC word DGROUP:0x39e8 + 2s is 0, stores the key there, and with no free slot returns 1 (the gate posts' sheet) [BYTES seg10:0x18bf-0x1938]. The rescale frees slots 0x17 … 0x1b and writes 0xffff into the three key words (shell.md item 3), so the key table is DGROUP:0x381a + 6s for s = 0x17 … 0x1b, i.e. DGROUP:0x38a4 … 0x38c1.
-- **Build** [BYTES seg10:0x193e-0x1dc8]: with B ≠ −1 it loads graphic B (seg10:0x6c02(B, 3, −1)) and measures it (GetObject, seg10:0x86ca); it renders graphic A through seg10:0x6ee6 (the sheet renderer, ISPACE.DLL ordinal 2's path, ispace.md) with a colour scheme byte 9 (sel = 1), 15 (sel = 4) or 12 (otherwise) and a palette flag from DGROUP:0x931e and the state; it then composes 16 rotated cells (seg6:0x720c/0x71b2 per heading, BitBlts of B over A), scales with seg10:0x6308 when needed, sets the gap 4 or 6 by the side's parity and stores the side and the gap into class bytes +0x08 and +0x09 (seg10:0x1dc1, seg10:0x1dc8). The exact geometry (the arguments of seg10:0x6ee6, the rotated overlay of graphic B, seg10:0x6308, the slot sizes) is [OPEN]; graphics A are IGRAPHIC.DLL ids 620, 640 and 850, graphics B 610, 630 and 700.
-- **seg10:0x1dd8()**, called once after the placement loop, releases the builder's scratch DC and bitmap (SelectObject, DeleteDC, DeleteObject, SelectPalette) [BYTES seg10:0x1dd8-0x1eb5].
-- **seg10:0x533a(w)** (the weapon sheet, shared with the launcher; slot 0x30 … 0x38 into W(w)−4) is called for a gun class whose weapon has a launch kind (MINE LAYER, MISSILE LAUNCHER, BATTERY LAUNCHER, DOUGHNUT LAUNCHER) so their missiles have pictures (structs.md "Weapon records" −4).
-- **Draw**: blocks draw from slots 1/2 (the gate-post sheet, cells 2 and 3: the post sheet is 4 cells, world.md "Gate images"); gun classes from slot entry +0x1e with src_x = frame·(size + gap) + gap, row 0 (src_y = gap from seg9:0x6624), seg8:0xb76 kind 3, unmasked; the briefing's slide-in kind 8 stretches the same slot (shell.md).
+seg10:0x18b0(B, A, sel, fan, cls) is far cdecl (`retf`, callers `add sp, 0xa`): B = [bp+6] (entry +0x22, DGROUP:0x3d72, the base graphic, −1 none), A = [bp+8] (entry +0x20, DGROUP:0x3d70, the turning graphic), sel = [bp+0xa] (entry +0x2a, class byte +1 sign-extended), fan = [bp+0xc] (1 when class byte +3 = 0xff), cls = [bp+0xe] (entry +0x30). Both callers push in this order: the placement at seg9:0x1c18-0x1c27 and the rescale at seg10:0x9ea5-0x9eb4. The result goes to entry +0x1e (DGROUP:0x3d6e) at seg9:0x1cb3 and seg10:0x9f33, the only two writers of that word; the readers are seg7:0x2e66, seg12:0x6296, seg13:0x5d52 and seg17:0x1bf2. It draws no `rand()`, plays no sound and reads no Size word (DGROUP:0x9156): **the build is always at the Size-1 geometry**, and seg10:0x6308(slot, 1, 1, 1) at the end scales the finished sheet to the current Size. At Size 2 a hazard is therefore the doubled 1x picture, unlike a ship, which renders at 2x. [BYTES seg10:0x18b0-0x1dd7 seg9:0x1c18-0x1c32 seg10:0x9ea5-0x9ebf seg9:0x1cb3 seg10:0x9f33 seg9:0x1b4a-0x1b62 seg10:0x9e89-0x9e9c]
 
-seg10:0x18b0 is cdecl: A = [bp+8] = entry +0x20 → key +0, B = [bp+6] = entry +0x22 → key +2, sel = [bp+0xa] = entry +0x2a → key +4, [bp+0xc] the FAN flag, [bp+0xe] the class. The key test runs for every slot whether or not its handle DGROUP:0x39e8[s] is 0, so a slot whose key still matches is returned even when freed; seg10:0x2b3-0x2c9 resets keys +0/+2 of the five slots to −1 (not +4). Byte +8 is the side rounded up to even and byte +9 the gap, 4 when the side was odd and 6 when it was even; the cache-hit return (seg10:0x1908) and the no-free-slot return 1 (seg10:0x1911) skip both stores, so with five live hazard slots and a new key a never-built class keeps 0 there and its records get extent 0. [BYTES seg10:0x18bf-0x1938 seg10:0x2b3-0x2c5 seg9:0x1c18-0x1c32 seg10:0x1da5-0x1dc8]
+#### The graphics and the classes
+
+IGRAPHIC.DLL type #4000, all single-frame square 4-bpp DIBs with a 16-entry colour table (index 15 = 000000 in each): 610 17 × 17 (grey ball B), 620 13 × 13 (turret barrel A), 630 22 × 22 (orange ball B), 640 17 × 17 (cone/nozzle pointing up A), 700 22 × 22 (blue ball B, the shape of 630 in a blue table; 5 of the 280 bytes of pixel data differ from 630), 850 31 × 31 (the FAN, three arms, A). [BYTES IGRAPHIC.DLL 4000 610] [BYTES IGRAPHIC.DLL 4000 620] [BYTES IGRAPHIC.DLL 4000 630] [BYTES IGRAPHIC.DLL 4000 640] [BYTES IGRAPHIC.DLL 4000 700] [BYTES IGRAPHIC.DLL 4000 850]
+
+| Class | Name | A | B | sel | scheme | fan | wA | wB | side | build gap | sheet W × H | stored +8/+9 | extent |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 5 | GUN TURRET | 620 | 610 | 3 | 12 | 0 | 13 | 17 | 25 | 5 | 485 × 35 | 26/4 | 208 |
+| 6 | MINE LAYER | 640 | 610 | 3 | 12 | 0 | 17 | 17 | 33 | 5 | 613 × 43 | 34/4 | 272 |
+| 7 | MISSILE LAUNCHER | 640 | 610 | 2 | 12 | 0 | 17 | 17 | 33 | 5 | 613 × 43 | 34/4 | 272 |
+| 8 | FLAME THROWER | 640 | 630 | 2 | 12 | 0 | 17 | 22 | 33 | 5 | 613 × 43 | 34/4 | 272 |
+| 9 | FAN | 850 | −1 | 3 | 12 | 1 | 31 | 0 | 31 | 5 | 581 × 41 | 32/4 | 256 |
+| 10 | SNOW BLOWER | 640 | 700 | 1 | 9 | 0 | 17 | 22 | 33 | 5 | 613 × 43 | 34/4 | 272 |
+| 11 | DOUGHNUT LAUNCHER | 640 | 610 | 4 | 15 | 0 | 17 | 17 | 33 | 5 | 613 × 43 | 34/4 | 272 |
+| 12 | BATTERY LAUNCHER | 640 | 700 | 2 | 12 | 0 | 17 | 22 | 33 | 5 | 613 × 43 | 34/4 | 272 |
+
+The eight keys (A, B, sel) are all different, so each class has its own slot. wA and wB are ISPACE ordinal 5 (the height of the last ordinal-1 bitmap) after the loads. The extent is the placement's value sext(byte +8) << 3 (unscaled); the oracle reads 272 for the snow blower and doughnut launcher records [ORACLE hazards-0001]. Only the FAN has no B; the B loop is not gated by the fan flag. Scheme 9 and 15 recolour A's 4-bpp table through ISPACE.DLL seg5:0x26a2 (the ship renderer's rows; the port's `scheme_ramp_id` gives ramp 0 for 9 and 3 for 15); 12 keeps A's own colours and classes them with seg5:0x66ea. The oracle's snow blower shows a blue A [ORACLE hazards-0001]; the doughnut launcher's scheme-15 colours were not compared with a port picture [OPEN]. [BYTES seg10:0x2ffa-0x3208 seg10:0x19cd-0x19e5 seg10:0x301f seg10:0x3053-0x305c seg10:0x3079 seg10:0x3090 seg10:0x30c4-0x30ca seg10:0x3186-0x31c8]
+
+#### The cache
+
+```
+free = 0
+for s = 0x17 .. 0x1b:                                   // 16-bit signed compares
+    if DC[s] == 0: free = s                             // the LAST free slot wins
+    if key_B[s] == B and key_A[s] == A and key_sel[s] == sel: return s   // even when DC[s] == 0
+if free == 0 or free >= 0x1c: return 1                  // no free slot: slot 1, no keys, no build
+key_B[free] = B ; key_A[free] = A ; key_sel[free] = sel
+```
+key_A[s] = DGROUP:0x381a + 6s, key_B[s] = DGROUP:0x381c + 6s, key_sel[s] = DGROUP:0x381e + 6s (s = 0x17 … 0x1b are DGROUP:0x38a4 … 0x38c1); DC[s] = DGROUP:0x39e8 + 2s, BMP[s] = DGROUP:0x3ad0 + 2s, OLD[s] = DGROUP:0x3974 + 2s, PAL[s] = DGROUP:0x3a5c + 2s. A hit skips everything below, including the class-byte stores. The first build of a placement takes slot 0x1b, the next 0x1a. The scratch slot 0x1c (DC DGROUP:0x3a20, BMP DGROUP:0x3b08, OLD DGROUP:0x39ac, PAL DGROUP:0x3a94) is named by no other code. [BYTES seg10:0x18bf-0x193a seg10:0x1a12-0x1a30 seg10:0x1d05 seg10:0x1d4e seg10:0x18cb-0x1908]
+
+#### The build (cache miss, free slot s)
+
+Every value is a signed 16-bit word; `/2` is `cwd; sub ax, dx; sar ax, 1` (toward zero); GDI calls are Pascal.
+```
+S1  [seg10:0x193e-0x1987]  if B != -1: hB = seg10:0x6c02(B, 3, -1) (ordinal 1, a plain load at depth >= 8);
+        GetObject (result never read); dcB = CreateCompatibleDC(DGROUP:0x13dc); SelectObject(dcB, hB);
+        wB = seg10:0x86ca()  (ordinal 5)       else wB = 0, dcB = 0
+S3  [seg10:0x1997-0x19e5]  selector = 1 if (DGROUP:0x90f4 == 1 and dword DGROUP:0x1e68 != 0 and DGROUP:0x931e == 1)
+                                        or DGROUP:0x931e == 2, else 0;   scheme = 9 if sel == 1, 15 if sel == 4, else 12
+S4  [seg10:0x19e9-0x1a0f]  seg10:0x6ee6(0x1c, A, far DGROUP:0x700 (""), 1, 100, sel, sel, 1, -1, scheme, scheme, 0, selector)
+        (seg10:0x6ee6 frees slot 0x1c first if its DC is live; w2 = 100 >= 100 becomes 0 and no seg10:0x6308 follows;
+         w6 = -1 becomes 0; ordinal 2 renders A as a 16-heading sheet, gap 0, N = 4 directions filled to 16 by quarter
+         turns, cell d at (d*wA, 0), wA x wA; selector 1 takes ISPACE.DLL seg6:0x78ba -> ordinal 17, the quick sheet [OPEN]
+         for the port)
+S5  [seg10:0x1a12-0x1a4e]  deselect slot 0x1c; hM = seg10:0x6ec6(DGROUP:0x3b08) (ordinal 6: 1-bpp mask, 1 where the A pixel is
+        RGB(0,0,0)); reselect; dcM = CreateCompatibleDC; SelectObject(dcM, hM)
+S6  [seg10:0x1a51-0x1a7f]  hAr = seg10:0x6c02(A, 0, -1); wA = seg10:0x86ca(); DeleteObject(hAr)
+S7  [seg10:0x1a80-0x1ad6]  side = 2*wA - 1 if 2*wA > wB and fan == 0; wA if wA > wB and fan != 0; else wB
+S8  [seg10:0x1a94-0x1ab2]  s = the last slot of 0x17 .. 0x1b with DC == 0 (the render touched only slot 0x1c)
+S9  [seg10:0x1ab4-0x1ad8]  g = 5 if side odd else 6
+S10 [seg10:0x1add-0x1b56]  W = (side << 4) + 17*g; H = 2*g + side; DC[s] = CreateCompatibleDC(DGROUP:0x13dc);
+        BMP[s] = CreateCompatibleBitmap(DGROUP:0x13dc, W, H); OLD[s] = SelectObject(DC[s], BMP[s]);
+        when DGROUP:0x920e != 0: SelectPalette(dcB, ...) and PAL[s] = SelectPalette(DC[s], ...)
+S11 [seg10:0x1b5a-0x1b81]  PatBlt(DC[s], 0, 0, W, H, BLACKNESS)
+S12 [seg10:0x1b86-0x1c13]  B != -1: o = (side - wB)/2; for i = 0..15: BitBlt(DC[s], o + (g + side)*i + g, o + g, wB, wB, dcB, 0, 0, SRCCOPY);
+        then release dcB and hB
+S13 half = wA/2
+S14 [seg10:0x1c2f-0x1d17]  fan == 0:  a = 270; for i = 0..15:
+        ox = trunc(lo16(cos128(a)*half)/128) + half;  oy = half - trunc(lo16(sin128(a)*half)/128)
+        X = (g + side)*i + side/2 - ox + g;  Y = side/2 - oy + g
+        BitBlt(DC[s], X, Y, wA, wA, dcM, i*wA, 0, SRCAND 0x008800C6)          // A's mask
+        BitBlt(DC[s], X, Y, wA, wA, DGROUP:0x3a20, i*wA, 0, SRCPAINT 0x00EE0086)   // A's colours
+        a -= ((i + 1) % 2) + 22
+S14' [seg10:0x1d1a-0x1d6c]  fan != 0:  o = (side - wA)/2; for i: BitBlt(DC[s], (g + side)*i + o + g, o + g, wA, wA, DGROUP:0x3a20, i*wA, 0, SRCCOPY)
+S15 [seg10:0x1d6e-0x1d8f]  seg10:0x552(0x1c, 0) (slot 0x1c is not on its keep list); release dcM and hM
+S16 [seg10:0x1d94-0x1da2]  seg10:0x6308(s, 1, 1, 1): returns at once at Size 1; at Size 0 and 2 replaces BMP[s] by a
+        ((W << Size) sar 1) x ((H << Size) sar 1) copy through seg10:0x9962 (StretchBlt COLORONCOLOR; ISPACE ordinal 36
+        for a doubling at 2 .. 8 bpp)
+S17 [seg10:0x1da5-0x1dcc]  odd side: g = 4, side += 1; else g = 6; byte DGROUP:0x4d98 + 0x14*cls = lo8(side);
+        byte DGROUP:0x4d99 + 0x14*cls = lo8(g); return s
+```
+**A is pasted over B** (B is copied into every cell with SRCCOPY, A's 16 headings come from the ordinal-2 render in slot 0x1c and are pasted with A's mask and colour, so A's black is transparent); A's centre is offset from the cell centre by half·(−cos a, sin a)/128 so the barrel or cone sticks out of the base in the heading's direction (heading 0 up, 4 right, 8 down, 12 left: clockwise). The FAN copies A's 16 rotations with SRCCOPY. The stored cell is the built cell plus one black column on its left and one black row on top. [BYTES seg10:0x193e-0x1dcc]
+
+Constants of the pasting (the table of sin128/cos128 at DGROUP:0xf00 is not symmetric, cos(112) = −49 but cos(247) = −51: copy it, do not compute):
+
+| i | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| a | 270 | 247 | 225 | 202 | 180 | 157 | 135 | 112 | 90 | 67 | 45 | 22 | 0 | −23 | −45 | −68 |
+| cos128 | 0 | −51 | −92 | −119 | −128 | −119 | −92 | −49 | 0 | 51 | 92 | 119 | 128 | 119 | 92 | 49 |
+| sin128 | −128 | −119 | −92 | −49 | 0 | 51 | 92 | 119 | 128 | 119 | 92 | 49 | 0 | −51 | −92 | −119 |
+| A top-left, side 25 / wA 13 | 6,0 | 8,1 | 10,2 | 11,4 | 12,6 | 11,8 | 10,10 | 8,11 | 6,12 | 4,11 | 2,10 | 1,8 | 0,6 | 1,4 | 2,2 | 4,1 |
+| A top-left, side 33 / wA 17 | 8,0 | 11,1 | 13,3 | 15,5 | 16,8 | 15,11 | 13,13 | 11,15 | 8,16 | 5,15 | 3,13 | 1,11 | 0,8 | 1,5 | 3,3 | 5,1 |
+
+(A's top-left inside the built cell, (X − cell_left, Y − g) with cell_left = g + (g + side)·i; add 1 to both for the stored cell.) B sits at ((side − wB)/2, (side − wB)/2): (4, 4) for the turret, (8, 8) for 610 under side 33, (5, 5) for 630 and 700. [BYTES seg10:0x1c56-0x1cfe seg10:0x1b9d-0x1bbe seg6:0x720c seg6:0x71b2 DGROUP:0xf00]
+
+#### The slot at each Size
+
+| | Size 0 | Size 1 | Size 2 |
+|---|---|---|---|
+| turret sheet | 242 × 17 | 485 × 35 | 970 × 70 |
+| side-33 sheet | 306 × 21 | 613 × 43 | 1226 × 86 |
+| FAN sheet | 290 × 20 | 581 × 41 | 1162 × 82 |
+| object `size` +0x22 = (byte +8 << S) sar 1 | 13 / 17 / 16 | 26 / 34 / 32 | 52 / 68 / 64 |
+| object `gap` +0x24 = (4 << S) sar 1 | 2 | 4 | 8 |
+| src_x of frame f = f·(size + gap) + gap | 15f + 2 / 19f + 2 / 18f + 2 | 30f + 4 / 38f + 4 / 36f + 4 | 60f + 8 / 76f + 8 / 72f + 8 |
+
+The cells of the scaled sheet land on the scaled grid exactly at Size 2 and within the halving's rounding at Size 0. [BYTES seg9:0x1c55-0x1caa seg10:0x63c5-0x641f]
+
+#### The eviction seg10:0x1dd8 and the life of the cache
+
+seg10:0x1dd8() (far, no arguments; its only caller is the placement at seg9:0x1e54, after the hazard loop, so the wave's own builds run while the previous slots are still live) frees every live slot 0x17 … 0x1b whose key matches neither of the wave's two gun classes DGROUP:0x4ed4[0 … 1]: for each live slot s and class q the keep test is key_B[s] = word DGROUP:0x4da0 + 0x14q (class word +0x10), key_A[s] = word DGROUP:0x4d9e + 0x14q (+0x0e) and key_sel[s] = sext(byte DGROUP:0x4d91 + 0x14q). A freed slot: SelectPalette(DC, PAL, 0) when PAL ≠ 0, SelectObject(DC, OLD), DeleteDC, DC = 0, key_B = key_A = **0**, DeleteObject(BMP), BMP = 0; key_sel and PAL are left. It draws no `rand()`. [BYTES seg10:0x1dd8-0x1eb5 seg9:0x1e54 seg10:0x1dee-0x1e27 seg10:0x1e2f-0x1e45 seg10:0x1e67-0x1e75 seg10:0x1e79-0x1e88]
+
+| Site | Frees | Keys | When |
+|---|---|---|---|
+| seg10:0x1dd8 | slots whose key is not one of DGROUP:0x4ed4[0 … 1] | A, B := 0 | after every placement |
+| seg10:0x522(f) | all slots 0 … 0x39 through seg10:0x552(k, f); 0x17 … 0x1c are not on seg10:0x552's force-0 keep list (4, 5, 6, 7, 0xa … 0xc, 1, 2, 0x16, 8, 9, 0x22) | none | the state-1 entry seg10:0x0 (seg10:0x47, f = 0), the load seg9:0x22b4 when DGROUP:0x92e2 ≠ 0 (seg9:0x240d, f = 1), the teardown seg10:0x136 (seg10:0x15b) |
+| seg10:0x22e, k = 0 … 5 | (its seg10:0x136 call frees) | A, B := 0xffff for slots 0x17 … 0x1c (the sixth entry, slot 0x1c, is read by nobody); sel untouched | the game-over entry seg9:0xd6c (seg9:0xda9), the state teardown seg10:0x1fe when the state being left is 1, the exit (seg6:0x19e4) |
+| the rescale seg10:0x9e46 | slots 0x17 … 0x1b through seg10:0x552(k, 1) | all three := 0xffff | the pool-8 block of seg10:0x9a2a |
+| seg10:0x61a | every live slot 0 … 0x39, no keep list | none | the shutdown path only (seg10:0x330 at seg10:0x4b2, from seg6:0x1a28) |
+| seg10:0xa856 / seg10:0xa90c | deletes the DC of every live slot except the player's ship slot, 0xa, 0xc, 0x22, 7, 6, 9, 8 and keeps the bitmap (marks DGROUP:0x3b9c + 2k); the second recreates the DCs | none | the visit seg16:0xcfe (seg16:0xd77 / seg16:0x1be6, seg16:0x1c2f) and seg18 (seg18:0x39d / seg18:0xfa, seg18:0x638); between the two a slot 0x17 … 0x1b has DC 0 and its keys still match |
+
+[BYTES seg10:0x522-0x550 seg10:0x56c-0x5bb seg10:0x47 seg9:0x240b-0x2412 seg10:0x15b seg10:0x2ae-0x2c9 seg9:0xda9 seg10:0x20b-0x222 seg6:0x19e4 seg10:0x9e46-0x9e72 seg10:0x628-0x68f seg10:0xa864-0xa900 seg10:0xa91a-0xa961]
+
+- **The cache spans the waves of a game.** A wave whose gun class was already built in the previous wave and kept by seg10:0x1dd8 reuses the slot and its class bytes +8/+9 with no build. The debriefing → briefing path (DGROUP:0x1e70 → seg9:0x5cca) frees nothing; only the first wave of a game passes seg10:0x0's seg10:0x522(0).
+- **At most four slots are live at a build** (seg10:0x1dd8 leaves at most the two classes of the last placement, a placement builds at most two new keys, the rescale frees all five first), so the no-free-slot return 1 is not reached in the game's flow, and the case "five live hazard slots and a new key leave a never-built class with extent 0" cannot occur.
+- **A hit on a freed slot.** The key test ignores DC[s]. seg10:0x522 frees the DCs but keeps the keys; only seg10:0x22e resets them, and seg10:0x1fe calls it only when the state being left is 1. Two paths leave keys whose DC is 0: a new game or restore entered from a state other than 1 after a wave with gun hazards, and the load's seg10:0x522(1) when DGROUP:0x92e2 ≠ 0 (an INI Size change while slot 0x28 had no DC, or a saved game's header read). The next placement whose class equals a key kept by the last eviction then gets that slot back with DC 0: its gun hazards draw nothing (seg8:0xb76 blits from DC 0), the briefing and target display show nothing, the break-up has no source. Whether the game's menus reach these paths is [OPEN]; the bytes' behaviour is defined, so a port that keeps the keys across these frees reproduces it. [BYTES seg9:0x23e4-0x2412 seg10:0x7fb8-0x7fbd seg10:0x803c seg6:0x95ed seg10:0x18d4-0x1908]
+- seg10:0x2ae-0x2c9 runs k = 0 … 5 (`jle 5`), so it also writes DGROUP:0x38c2 and DGROUP:0x38c4; no instruction reads them.
+
+#### The rescale of the hazard slots (shell.md "Rescale" has the pass)
+
+1. The images step (every rescale in state 1): seg10:0x6308(k, −1, −1, −2) for k = 0 … 0x39 except 0x20, at the temporary Size delta + 1; live hazard slots are doubled or halved in place (their DC and bitmap words change, the keys do not); slot 0x1c has DC 0 and returns 0. [BYTES seg10:0x9ae7-0x9b26]
+2. The object words: the pool loop scales `size`/`gap` of every pool-8 record (+0x12 = +0x24), not `extent`. After 1 → 0 (or 2 → 1 without the reload) the scaled sheets stay, the class bytes +8/+9 keep the Size-1 values and the cells line up: (byte << S) sar 1 equals the scaled words. [BYTES seg10:0x9ba0-0x9cb5]
+3. The pool-8 block (reload flag, or new Size 2 with `Enhance`; the pass stored the new Size at seg10:0x9b82 and cleared `Quick` DGROUP:0x931e at seg10:0x9a56, so every rebuild takes selector 0): for k = 0x17 … 0x1b seg10:0x552(k, 1) and all three keys := 0xffff; then for each pool-8 entry j < DGROUP:0x9416 (dead records included) with kind word 2 and class ≥ 5 seg10:0x18b0(+0x22, +0x20, +0x2a, fan, class): the first record of a class builds at the Size-1 geometry and seg10:0x6308(s, 1, 1, 1) scales it to the new Size, later records of the class hit the cache; then +0x24 = (byte +9 << Size) sar 1, +0x22 = (byte +8 << Size) sar 1, +0x20 = +0x22 << 3, seg10:0x533a(w) when w > 0 and W(w)+0x0a ≠ 0, entry +0x1e = the slot. Classes 3 and 4 keep their images; a kind-2 record of class ≤ 2 becomes kind 1 (shell.md [OPEN]). After the five frees the first class built takes slot 0x1b, the second 0x1a. seg10:0x1dd8 is not called by the rescale. [BYTES seg10:0x9e46-0x9f5c seg10:0x9a50-0x9a56 seg10:0x9b82 seg10:0x9eba]
+4. Which transition rebuilds what: 1 → 2 with `Enhance`: freed and rebuilt at 1x, then doubled by S16 (the image step's doubling is thrown away); 2 → 1 at depth < 8 with `Enhance`, and 0 → 1: the reload path, rebuilt at 1x (S16 returns at once); 1 → 0 and 2 → 1 otherwise: only the image step's halving. After 1 → 2 → 1 the extent stays at the doubled 8·side (the hazard block does not run on the way back), so the target display's a = 68 at Size 1.
+
+#### seg10:0x533a for a hazard's weapon
+
+The launched weapon's image slot (slots 0x30 … 0x38 into W(w)−4; structs.md "Weapon records", core.md) is called by the placement (seg9:0x1c4f) and the rescale (seg10:0x9f28) once per gun record, not per class, when entry +0x0a (weapon) > 0 and W(w)+0x0a (DGROUP:0x2f5e + 0x50w) ≠ 0, that is for the MINE LAYER (10), MISSILE LAUNCHER (11), BATTERY LAUNCHER (14) and DOUGHNUT LAUNCHER (16); the FLAME THROWER (5), SNOW BLOWER (4), GUN TURRET (1) and the FAN never call it. Repeated calls find the weapon's graphic already in a live slot and only re-point W(w)−4. The selector inside is the same test as S3 (seg10:0x53b3-0x53de): at the placement (state 3) `Quick` = 2, in the rescale 0. A new slot writes pool-6 record 0's +0x22 = W(w)−8 and +0x24 = W(w)−6; weapons 10 and 16 (W+0x06 = 4) take the animation-4 sheet seg10:0x4412(k, 6, W−2, W+0x26), the others seg10:0x6ee6(k, W−2, "", 2, 0x63, W+0x1a, W+0x1c, 1, 0, 12, 12, 0, sel). With all nine slots live and no match it assigns nothing and W(w)−4 keeps its old value. [BYTES seg10:0x533a-0x546b seg9:0x1c38-0x1c54 seg10:0x9f10-0x9f2b seg10:0x5357-0x538d seg10:0x5431-0x5445]
+
+#### The gun mover's draw and the target display
+
+- **The draw.** seg12:0x5636 latches `size` = +0x22 and `gap` = +0x24 at its entry (seg12:0x5662-0x566d) and at the draw sets +0x10 = lo16(+0x28·(size + gap)) + gap, then seg8:0xb76(cbw(lo8 r) | 0x800, 3, DC[word DGROUP:0x3d6e + 0x34r], 0); +0x12 is the gap (seg9:0x6624; the rescale's +0x12 = +0x24), so the cell is (f·(size + gap) + gap, gap, size, size) of the slot. seg8:0xb76 tests its kind only against 4, 5, 6 and 7, so kind 3 takes the generic sprite path (world.md "Sprites"): the erase and a SRCCOPY of the size × size cell with no brush; a hazard's picture is opaque black around its ball. Only `state` 0 records are dispatched; a gun record off screen outside a race goes to the collision step without drawing; a destroyed record (`state` 1) is no longer drawn. [BYTES seg12:0x5662-0x566d seg12:0x6269-0x62a2 seg8:0xbb4 seg8:0xbba seg8:0xc85 seg8:0xc8d seg8:0xd6d seg8:0xdb5]
+- **The turning.** The step block (seg12:0x5884-0x58e0): weapon −1 or −3 → step = weapon + 2, otherwise 1; frame +0x28 += step; < 0 → 15, > 15 → 0. It is reached unconditionally only for weapons −1/−3, and by any other gun when strength/2 (+0x2c sar 1) < damage +0x1e or when the entry dword +0x04 is above the clock DGROUP:0x1e50 (unsigned); a non-fan gun then turns +1 per call and jumps to the draw (seg12:0x58f8) without firing. seg12:0x57bd-0x57cb skip the step and the draw (to seg12:0x62a7) when `on_screen` (+0x1a) = 0 and DGROUP:0x9320 ≠ 6, so a FAN turns one cell (22.5°) per wave frame, clockwise when blowing, anticlockwise when sucking, only on screen or in a race. [BYTES seg12:0x5847-0x58f8 seg12:0x57bd-0x57cb seg12:0x62a7] [ORACLE hazards-0003] (a launcher near the player changes its frame word by one heading per 8 frames, 222 ms at 36 frames per second: the shared 8-frame window of 3.5)
+- **The target display** (seg13:0x5c22 case 8): a = +0x20 sar 3, size = +0x22, gap = +0x24, sy = +0x12, sx = lo16(+0x28·(gap + size)) + gap; slot = word DGROUP:0x3d6e + 0x34·rec for every pool-8 record; seg13:0x371c returns 0 outside pool 12, so a dead record is drawn too; off = (43 − a)/2; StretchBlt(hdc, (off + x) sar s, (off + y) sar s, a sar s, a sar s, DC[slot], sx, sy, size, size, SRCCOPY) after SetStretchBltMode(hdc, 3). a = extent/8 = the Size-1 side whatever Size is after a placement (the extent is unscaled), so the target display stretches the scaled cell back to 26/34/32 px: 2x at Size 0, 1:1 at Size 1, halved at Size 2; after a live rescale that rebuilt hazards a = the scaled side·8/8, at Size 2 68, off = −12, and the picture spills 12 px past each side of the 45-px cell. [BYTES seg13:0x5c30-0x5c90 seg13:0x5d4e-0x5d59 seg13:0x5dcf-0x5ddc seg13:0x5f1e-0x5f46 seg13:0x6070-0x60e1] [ORACLE hazards-0001] (the snow blower's cell 1:1, B 700 matching 336 of 396 pixels, A blue at heading 0)
+- **Blocks and gate posts as the target.** Entry +0x1e is written only for gun records (seg9:0x1cb3, seg10:0x9f33), but case 8 reads it for every pool-8 record: a kind-1 or kind-3 record picked by Ctrl+T (seg13:0x2206, or code 0 of seg3:0x65e) shows DC[stale word]: 0 at process start, which is slot 0, the DEF sheet (a 34 × 34 cut at (f·40 + 6, 6) of the 259 × 35 sheet, partly outside it), or a hazard slot index left by an earlier wave's gun record at the same entry index, whose DC may be 0. Y takes only kind-2 records with weapon > 0. [BYTES seg13:0x5d4e-0x5d59 seg9:0x1cb3 seg10:0x9f33]
+- **The oracle.** The snow blower records of hazards-0001's `h2` read size 34, gap 4, src_y 4, src_x = 38·frame + 4 for every frame 0 … 15, extent 272, slot 27 = 0x1b, A 640, B 700, sel 1 at Size 1 [ORACLE hazards-0001]. In hazards-0002 the cells cut from the play area show, at Size 1, missile launcher 16 of 16 headings, flame thrower 16, doughnut launcher 16, snow blower 7, gun turret 5, the four block frame words 0, 4, 8, 12 of each block class showing one picture; at Size 0 the gun turret 16 of 16, the flame thrower 17 cells (16 headings and one state-1 cell), the fire block four frames; at Size 2 a gun turret about 36 px across beside the 55-px ship (no cells cut) [ORACLE hazards-0002]. The Size cannot be set through the INI: the saved game's header byte +0x171 sets it (formats.md) [ORACLE hazards-0002]. Looks: gun turret a grey ball with a barrel, missile launcher a grey ball with an orange pointer, doughnut launcher a grey ball with a funnel, flame thrower an orange glowing ball with a yellow cone, snow blower a blue glowing ball with a cone, fire block a red-orange block with studs, snow block a pale pink-grey block with studs. Cells at Size 2, the missing turret and snow-blower headings and the blocks hot, steaming and as rubble were not obtained [OPEN].
+
+#### Faults of the builder (ADR 0016)
+
+- seg10:0x18b0's [bp−0x26] (dcB's saved palette) is written only when DGROUP:0x920e ≠ 0 and tested on every B ≠ −1 path, so with no palette SelectPalette(dcB, residue, 0) runs just before DeleteDC: no visible effect. [BYTES seg10:0x1b22-0x1b3d seg10:0x1bea-0x1bf8]
+- PAL[s] is written only when DGROUP:0x920e ≠ 0; seg10:0x552 and seg10:0x1dd8 test it before SelectPalette and never clear it, so with no palette a slot frees with the previous occupant's word. [BYTES seg10:0x1b56 seg10:0x5c2-0x5d3 seg10:0x1e34-0x1e45]
+- seg10:0x1dd8 indexes the class table by DGROUP:0x4ed4[k] with no range test: a class of −1 (left by a process's first generator run that picked no class, or restored from a directory byte 0xff) reads words DGROUP:0x4d8c and DGROUP:0x4d8a and byte DGROUP:0x4d7d, outside the table; only whether a live slot is kept depends on it. [BYTES seg10:0x1dfb-0x1e15]
+- The target display's stale slot word for blocks and posts, and the briefing's kind 8 with no record of the class (shell.md "Phases 8 and 9"), read entries of the 80-entry table past the in-use count.
+- The no-free-slot return 1 and a cache hit on a DC-0 slot are defined behaviour of the bytes (above). Draws from DC 0 draw nothing.
 
 
 ### 3.11 A hazard hit and destroyed
@@ -533,6 +946,7 @@ seg10:0x18b0 is cdecl: A = [bp+8] = entry +0x20 → key +0, B = [bp+6] = entry +
 - **Destroyed gun class** (`on_destroy` seg7:0x2e02): the break-up into 25 pieces cut from its image slot DGROUP:0x39e8[entry +0x1e], sound 0x1a FLANGE (core.md "The break-up"); `state` 1.
 - **Score** (seg8:0x7be8, globals.md): P[8] = 3400 to score and rating for the kill, + 3400 more rating for a `fixed` record (every place member and every stationary class); per hit W[8] = 4 × amount, ×3 for `mass` > 2000 (blocks, FAN).
 - **Law**: destroying a DOUGHNUT LAUNCHER (entry +0x0a = 16) while it is the credited ship's attack goal is crime 6 (law.md table row 6) [BYTES seg8:0x6543-0x655e].
+- **Oracle** [ORACLE hazards-0003]: a missile launcher (max_damage 100) hit by the held gun rose in steps of +3 (the first four +2) at 0.12-0.3 s intervals, 34 steps to state 1 at damage 103 in 7.2 s, its frame word changing at every step (the hold spin of 3.7 step 8); the score rose by exactly +3400 in the sample of the state change for three gun kills and for the ram kill of a doughnut launcher record (P[8] above); three sounds fired within 0.1 s of a death (selectors 0557, 056f, 064f; the slots are not resolved [OPEN]); a launcher died at damage 120 and 138 when its last step overshot. A fire block's and a snow block's heat byte +0x2f rose by 1-3 within 20-80 ms of a damage step and fell by 1 every 3.0 s (3.6 step 2); a block past max_damage 120 stayed at damage 142 with `state` 0 for 170 s (rubble, no more damage). The doughnut launchers of one wave collided with each other (damage steps +6, +36, +36) and died with no score step. The in-use count DGROUP:0x9416 read 29 at a wave's start, 28 after the first flame thrower died and 27 after launcher 23 and stayed 27 after two more deaths: which deaths shrink the count is [OPEN]. A score step of +1000 with no player action (seven times in 12 minutes, four of them with a damage step of 22 on a launcher and a pool-6 record for 0.1 s) has no known origin [OPEN]. A launcher fired rarely (seven bursts of one or two missiles in about 150 s of holds at 650-1300 units), a launcher above half its max_damage only spins, and no doughnut was seen to fire in 7 minutes. [ORACLE hazards-0003]
 - **Revisit**: the damage words are saved at directory +0xae + 2k (seg6:0x9e2c, the save/leave path) and restored; a gun class past `max_damage` is placed dead (`state` 1, seg9:0x1b28), a block past it is rubble.
 
 ### 3.12 How the rest of the game sees a hazard
@@ -540,13 +954,14 @@ seg10:0x18b0 is cdecl: A = [bp+8] = entry +0x20 → key +0, B = [bp+6] = entry +
 - **Radar** (world.md "Radar fields", landed): kind 1 and 2 brush 4 (grey) through seg11:0x39d8; posts brush 1.
 - **Target display / names** (shell.md "%# and %D", landed): kind 1 → 363 "Hazard Block", kind 2 → the class name word +0x12 (+10000 plural), kind 3 → 362 "Gate Block". Y (target code 3, seg3:0x65e) selects only kind-2 records with weapon > 0 (world.md "Suit test"), so the FAN, the blocks and the posts are not Y targets.
 - **Pilots** (pilots.md, landed): the goal costs read the hazard entry with the pool number 8 as the index (a landed original fault); the hazard step treats a pool-8 obstacle with weapon −3 as app 5. The 16-byte table DGROUP:0x4f30 of [pilots.md](pilots.md) is the special places table DGROUP:0x4f2c + 16k seen from +4: word +0 there is the ring radius R (DGROUP:0x4f30) and the dword +6 the centre (DGROUP:0x4f36/0x4f38); seg11:0x5ab6's cap ×7/3 applies to a ship flying within ±40 cells of a formation's ring, ×2/3 elsewhere inside R/8 + 100 cells [BYTES seg9:0x4a00 seg9:0x4eec seg11:0x5d7e-0x5db9].
-- **Briefing** seg17:0x7614(i) [BYTES seg17:0x7614-0x76e3]: q = DGROUP:0x4ed4[i]; it formats 3025 with (10000 + name, byte +2 → %? 2073 MOVING / 2072 STATIONARY, w ≤ 0 → "POSE NO THREAT", w > 0 → "SHOOT %? AT NEARBY SHIPS" with %? = (w = 1) → index 1 2077 THEIR GUNS, else index 0 the weapon name 186 + w, 10000 + name, difficulty). A store of 2089 "ILLEGAL" for q = 11 (DOUGHNUT LAUNCHER) at seg17:0x762e is always overwritten by the difficulty (dead). The briefing's categories 2, 4 and 5 ([shell.md](shell.md)): category 2 (DGROUP:0x933e) names pool-8 record 2g, the first hazard block (kind 1 → "Hazard Blocks"); category 4 (DGROUP:0x4ee0) names record 2g + DGROUP:0x933e, the first record of gun class DGROUP:0x4ed4; category 5 (DGROUP:0x4ee2) names record 2g + DGROUP:0x4ee6 + DGROUP:0x4ee4 + DGROUP:0x4ee0, the first record of class DGROUP:0x4ed6 — the same index as 2g + DGROUP:0x933e + DGROUP:0x4ee0 unless seg9:0x4896 raised DGROUP:0x933e (3.9) [BYTES seg9:0x18a4-0x18b0 seg9:0x1a4c-0x1a65 seg9:0x41b7-0x41dd seg9:0x4311-0x4334].
+- **Target name.** seg3:0xf4 names a pool-8 target only when its entry word +0x1c is 2 and word +0x0a is positive: seg3:0x1542(0, 8, rec, buf, 0), the class name word DGROUP:0x4da2 + 0x14·class with its caret pair cut, into DGROUP:0x8718; DGROUP:0x960a and DGROUP:0x9628 keep the empty strings of DGROUP:0x13c0/DGROUP:0x13c1; seg3:0x0 refuses every other pool-8 record before the text path, so the buffer copy of the failing path is dead [BYTES seg3:0x3e3-0x3f9 seg3:0x40b-0x428 seg3:0x1b1-0x1c6 seg3:0xbe-0xd4 seg3:0x12c-0x14d]. A pool-9 or pool-11 target takes seg3:0x1542(0, pool, rec, buf, 0) the same way [BYTES seg3:0x3d7-0x3e1].
+- **Briefing** (the pages of phases 8 and 9, their slide-in and init are in shell.md "Phases 8 and 9") seg17:0x7614(i) [BYTES seg17:0x7614-0x76e3]: q = DGROUP:0x4ed4[i]; it formats 3025 with (10000 + name, byte +2 → %? 2073 MOVING / 2072 STATIONARY, w ≤ 0 → "POSE NO THREAT", w > 0 → "SHOOT %? AT NEARBY SHIPS" with %? = (w = 1) → index 1 2077 THEIR GUNS, else index 0 the weapon name 186 + w, 10000 + name, difficulty). A store of 2089 "ILLEGAL" for q = 11 (DOUGHNUT LAUNCHER) at seg17:0x762e is always overwritten by the difficulty (dead). The briefing's categories 2, 4 and 5 ([shell.md](shell.md)): category 2 (DGROUP:0x933e) names pool-8 record 2g, the first hazard block (kind 1 → "Hazard Blocks"); category 4 (DGROUP:0x4ee0) names record 2g + DGROUP:0x933e, the first record of gun class DGROUP:0x4ed4; category 5 (DGROUP:0x4ee2) names record 2g + DGROUP:0x4ee6 + DGROUP:0x4ee4 + DGROUP:0x4ee0, the first record of class DGROUP:0x4ed6 — the same index as 2g + DGROUP:0x933e + DGROUP:0x4ee0 unless seg9:0x4896 raised DGROUP:0x933e (3.9) [BYTES seg9:0x18a4-0x18b0 seg9:0x1a4c-0x1a65 seg9:0x41b7-0x41dd seg9:0x4311-0x4334].
 ## 4. The oracle's readings
 
 Every wave of these runs was wave 3 of the game (DGROUP:0x91f8 = 2) at level 0. [ORACLE hazards-0001]
 
 - **Virus waves** came from the Navigation row `tools`: three of nine entries were kind 2 (13, 9 and 17 viruses for DGROUP:0x9340 = 13, 9 and 17; `Complex=4` gave the budget 1200 and 17 viruses), the others kinds 3, 4, 5 or −1. The briefing text and the virus page match 1.3 and 2.7. [ORACLE hazards-0001]
-- **Hazard waves.** Dodge City (duel) gave kind 7 with hazards in all four entries, always with an opponent that attacks at once. `tools` gave kind 3 (17 and 21 blocks), kind 4 (16) and kind 5 (19 records of class 16, the doughnut launcher). The kinds agree with 1.1. [ORACLE hazards-0001]
+- **Hazard waves.** Dodge City (duel) gave kind 7 with hazards in all four entries, always with an opponent that attacks at once. `tools` gave kind 3 (17 and 21 blocks), kind 4 (16) and kind 5 (19 records: 8 gun turrets, weapon word 1, and 11 doughnut launchers, weapon word 16). The kinds agree with 1.1. [ORACLE hazards-0001]
 - **Pool-8 table.** The first 2g records are gate posts: records 0 and 1 have table word DGROUP:0x3d5a = 0 and DGROUP:0x3d6c = 3, stand still and lie 1472 units apart. The words DGROUP:0x3d5a + 0x34·rec / DGROUP:0x3d6c + 0x34·rec read 5 / 1 for FIRE BLOCKs, 4 / 2 for SNOW BLOWERs and 16 / 2 for DOUGHNUT LAUNCHERs. The Y key named a record "SNOW BLOWER"; in a wave whose hazards are all kind 1 it reached "Exit Gate", so the blocks are not Y targets. [ORACLE hazards-0001]
 - **Briefing pages.** Gun turret: "GUN TURRETS ARE STATIONARY HAZARDS IN THIS WAVE THAT SHOOT THEIR GUNS AT NEARBY SHIPS. GUN TURRETS ARE HARD TO DESTROY."; flame thrower: "… MOVING HAZARDS … SHOOT FIREBALLS AT NEARBY SHIPS … NOT TOO HARD TO DESTROY."; missile launcher: "… STATIONARY … SHOOT DUMB MISSILES … HARD TO DESTROY."; the virus page; the duel text of the lower pane. The pages of fire block, snow block, snow blower, mine layer, fan, battery launcher and doughnut launcher were not seen. [ORACLE hazards-0001]
 - **Hazard records.** Word +0x20 of a pool-8 record reads 272 for every class met; `damage` rises in steps and `state` became 1 at 103 (a class with weapon 4, max_damage 100) and 113 (weapon 16, max_damage 100), as 3.11 gives. The blocks of a place move at (±9, 0) or (0, ±9) per axis (the formation mover's velocity words); the doughnut launchers stood still. [ORACLE hazards-0001]
@@ -555,8 +970,23 @@ Every wave of these runs was wave 3 of the game (DGROUP:0x91f8 = 2) at level 0. 
 - **Computer ships did most of the damage** in every hazard run (blue plasma balls, "DANGER: ENGINE TROUBLE", the player's `state` 1 after 81 s in one run), so these runs do not isolate a hazard's own damage, or what a fire block, snow block or fan does to velocity and heat. [ORACLE hazards-0001]
 - **Not obtained:** two undisturbed minutes of one virus; the bolt striking an icon and the overlay's frames; a controlled approach with god mode off and on; a virused icon captured (the ship out of control, its goal, the end line); a virused icon destroyed with a Patrolman present; every hazard-effect measurement; what each class fires, how often and from how far; the gun hits needed per class; death frames, pods and scores of hazards; a doughnut launcher destroyed with a Patrolman present. [OPEN]
 
+### Stage 6 runs
+
+hazards-0002 dumped 39 first waves of the original as bytes (counts, class picks, place table, pool-8 table and objects, directory record) at the Navigation window, the briefing (`B0`, 0.2 s after the last draw), the wave's first frame and 1 s and 5 s later, and the debriefing; hazards-0003 flew Dodge City waves in god mode. [ORACLE hazards-0002] [ORACLE hazards-0003]
+- **Waves.** Kinds met: 3 (blocks) 4 waves, 4 (mixed) 5, 5 (guns) 1, 7 (duel) 22, 2 (viruses) 6, −1 (a revisit) 1; 34 waves had hazards. Classes met: fire block 30 waves, snow block 9, gun turret 11, missile launcher 4, flame thrower 13, snow blower 5, doughnut launcher 13. Never met in 39 waves: mine layer, fan, battery launcher (their level bytes 6, 6, 7 put their pick scores at 20 … 109, 30 … 119 and −10 … 79 against 120 … 229 for the others at level 0, so no level-0 wave can pick them); every wave read L = 0, so no second ring occurred. [ORACLE hazards-0002] [OPEN]
+- **Places.** 1 place in 21 waves, 2 in 9, 3 in 3, none in 6; entry types 0 and 2; rates never 0; members between `first` and `end` lie on the ring (3.9). The class table is identical in every dump except the word at +8 of rows 5, 7, 8, 10 and 11 (0 or a handle that appears once the class has a built picture, 0x41a / 0x422). [ORACLE hazards-0002]
+- **The replay.** The first wave after a restore runs `srand(low word of GetCurrentTime)` at the Enter click (the seed equals the tick DGROUP:0x1e50 about 2.01 s before the snapshot `P`), the load screen then draws for about 2 s, and the generator follows; 41 of 47 seeds were seen as writes in a 5 ms log, the rest by stepping the LCG back to a state below 0x10000 (rng.md) and agreeing with the tick to 5 … 6 ms. A second `srand`, the briefing's, follows the placement (2040 … 2085 ms after the first seed in the first round, 18 … 42 ms in later rounds). Draws from the seed to the end of the set-up: 132 … 821 (132 for the restored wave). For a normal next wave entered from the Navigation window after the debriefing the seed is inferred (the orbit finds one 127 … 536 draws before the end of the set-up, the tick at the snapshot is the seed + 5 or 6 ms) and **contradicts** world.md "Order" item 3 and the static call graph (seg9:0x5cca stores state 3 and calls the load without seg2:0x1ac8; no srand was found between the Navigation window and the generator): which routine seeds there is [OPEN]. A port test replays a first wave from the seed and the draw count. [ORACLE hazards-0002] [OPEN]
+- **Revisits** (`rv1`, `rv2`, `rv4`, a saved wave `sv_1` restored in a fresh start as `rs2`): counts, class picks, kinds, classes and places are equal; the radius R of every place floors to a multiple of 80 on the first revisit and stays; every non-gate record moves by (−136, −136) per visit (a gun turret by (−104, −104)); damage words come back (directory +0xae + 2k); the angle words resume (3.9). After a restore in a fresh start the places' `first` and `end` words are 0 and no member moves. [ORACLE hazards-0002]
+- **Briefing.** One page per gun class in the order of the picks (DGROUP:0x4ed4 first), texts as in shell.md "Phases 8 and 9"; the icons page comes first in a tools wave and the virus page next in a kind-2 wave; ship pages and the "REALITY CHECK" page come after the hazard pages. Typing takes 1.2 … 2.4 s, the picture stays 5.3 … 8.2 s, the text clears 1.0 … 1.3 s after the picture goes and the next page's picture starts 8.2 … 8.7 s after the previous page's. There is no page for the fire block and the snow block; the lower pane's first sentence names the kind. The Y key named only gun-class records and the gate; the target display's picture turns with the record's heading. [ORACLE hazards-0002]
+- **Gate posts.** In `b05` and `rv1` (two gates) records 2 and 3, the second gate's posts, moved by +528 and −528 (`b05`) and +512 and −512 (`rv1`) units in x in 5 s; records 0 and 1 did not. [ORACLE hazards-0002]
+- **Route to a hazard wave.** The Navigation window is not open when a restored game shows the desk; clicks on its list before it opens do nothing and the wave is a kind −1 `E:\GAMES\` wave. After **Escape** the window opens (rows e:\, deep, demon's gate, dodge city - duel, empty, games, grand prix - race, lazy loop - race, sdi speedway - race, tools); Dodge City gave kind 7 with hazards and one opponent in four of four entries. God mode (DELETE, F8) works only while the player is alive. [ORACLE hazards-0003]
+
 ## 5. Open
-- Whether a pool-9 record's `charge` and `damage` are reset between waves, and the charge at the first frame (2.3).
-- The corner shift of a revisited hazard (3.2) and the rands of the special places' ring recipes (3.9).
-- The geometry of seg10:0x18b0's pictures (3.10) and the class bytes +0x06 (rows 1 and 2) and entry bytes +0x12-+0x16, +0x24 (no reader found).
+- The first wave of a process: whether a seg17 caller of seg9:0x6624 can run the placement before the first counting load (3.9). [OPEN]
+- Which routine seeds `rand()` for a normal next wave (4, "Stage 6 runs"). [OPEN]
+- Hazard classes MINE LAYER, FAN and BATTERY LAUNCHER, a second ring of a place, the pages and pictures of those classes, the hazards' pictures at Size 2 (cells), the missing gun turret (11 of 16) and snow blower (9 of 16) headings, blocks hot, steaming and as rubble, a revisit of a duel directory: not obtained (a user-flown run at level above 0 and in god mode beside a block). [OPEN]
+- What each class fires, how often and from how far (flame thrower, doughnut launcher, gun turret, mine layer, battery launcher), the fan's blow and suck, a fire or snow block's effect on the player's heat and velocity, and the unexplained +1000 score steps and the pool-8 in-use count falling after deaths (3.11). [OPEN]
+- The sound slots of a hazard's death (selectors 0557, 056f, 064f) and the selector-to-slot map. [OPEN]
+- Whether the game's menus reach a state-1 entry from a state other than 1 or a load with DGROUP:0x92e2 ≠ 0 after a wave with gun hazards, which leaves the image cache's keys with freed DCs (3.10). [OPEN]
 - The race classes COURSE FLAG and WALL (M6).
+- ISPACE.DLL's quick sheet (selector 1) and the pixel rules of the sheet renderer for graphics 620 and 640 (ispace.md).

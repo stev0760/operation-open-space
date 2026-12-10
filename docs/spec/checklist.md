@@ -291,23 +291,25 @@ Every hazard ENG_LANG names: strings 2170–2181 (plurals 12170–12181), plus r
 | HAZ-01 | Viruses: plasma balls that infect icons with lightning, strike nearby objects, then recharge | [MANUAL Hazards] [BYTES ENG_LANG.DLL 5000 304] [BYTES ENG_LANG.DLL STRING 11] id 170 [BYTES seg12:0x532c seg10:0xa26] [ORACLE hazards-0001] | oracle | verified | done | unknown |
 | HAZ-02 | Virused icons: a virused capture costs 1.00 icon of resources, scores nothing and hands the ship to the computer pilot (FLT-09) | [MANUAL Icons] [BYTES ENG_LANG.DLL 5000 321] [BYTES seg13:0x18d7 seg13:0x18e5 seg3:0xfdd] [BYTES ENG_LANG.DLL STRING 41] id 652 | manual | verified | done | unknown |
 | HAZ-03 | Rocks: various sizes, massive and hard; hot rocks melt icons (seg7:0x4d86); a live melt against the oracle is [OPEN] | [MANUAL QuickStart] [MANUAL Dealing With Other Ships] [BYTES ENG_LANG.DLL 5000 302] [BYTES ENG_LANG.DLL STRING 10] id 153 [ORACLE runtime-0001] [BYTES seg7:0x5090 seg7:0x5163 seg7:0x5171 seg7:0x521b seg7:0x5196 seg7:0x400c seg7:0x3f65] [BYTES seg7:0x4d86] [ORACLE core-0005] | oracle | verified | done | demo |
-| HAZ-04 | FIRE BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2170 [BYTES seg12:0x390e seg9:0x18a4] | code | verified | todo | unknown |
-| HAZ-05 | SNOW BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2171 [BYTES seg12:0x390e seg9:0x18a4] | code | verified | todo | unknown |
+| HAZ-04 | FIRE BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2170 [BYTES seg12:0x390e seg9:0x18a4] [ORACLE hazards-0002] [ORACLE hazards-0003] | oracle | verified | todo | unknown |
+| HAZ-05 | SNOW BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2171 [BYTES seg12:0x390e seg9:0x18a4] [ORACLE hazards-0002] [ORACLE hazards-0003] | oracle | verified | todo | unknown |
 | HAZ-06 | COURSE FLAG | [BYTES ENG_LANG.DLL STRING 136] id 2172 [MANUAL Race Courses] [BYTES seg4:0x215c] [BYTES seg12:0x390e] | strings | located | todo | unknown |
 | HAZ-07 | WALL | [BYTES ENG_LANG.DLL STRING 136] id 2173 [MANUAL Race Courses] [BYTES seg12:0x390e] | strings | located | todo | unknown |
-| HAZ-08 | GUN TURRET (help keyword Turrets) | [BYTES ENG_LANG.DLL STRING 136] id 2174 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
+| HAZ-08 | GUN TURRET (help keyword Turrets) | [BYTES ENG_LANG.DLL STRING 136] id 2174 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] [BYTES seg10:0x18b0] [ORACLE hazards-0002] | oracle | verified | todo | unknown |
 | HAZ-09 | MINE LAYER | [BYTES ENG_LANG.DLL STRING 136] id 2175 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] | code | verified | todo | unknown |
-| HAZ-10 | MISSILE LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2176 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
-| HAZ-11 | FLAME THROWER | [BYTES ENG_LANG.DLL STRING 137] id 2177 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
-| HAZ-12 | SNOW BLOWER | [BYTES ENG_LANG.DLL STRING 137] id 2178 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
+| HAZ-10 | MISSILE LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2176 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] [BYTES seg10:0x18b0] [ORACLE hazards-0002] [ORACLE hazards-0003] | oracle | verified | todo | unknown |
+| HAZ-11 | FLAME THROWER | [BYTES ENG_LANG.DLL STRING 137] id 2177 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] [BYTES seg10:0x18b0] [ORACLE hazards-0002] | oracle | verified | todo | unknown |
+| HAZ-12 | SNOW BLOWER | [BYTES ENG_LANG.DLL STRING 137] id 2178 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] [BYTES seg10:0x18b0] [ORACLE hazards-0002] | oracle | verified | todo | unknown |
 | HAZ-13 | FAN | [BYTES ENG_LANG.DLL STRING 137] id 2179 [BYTES ENG_LANG.DLL STRING 33] id 515 [BYTES seg12:0x58fb] | code | verified | todo | unknown |
-| HAZ-14 | DOUGHNUT LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2180 [MANUAL Laws of Inner Space] [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] | code | verified | todo | unknown |
+| HAZ-14 | DOUGHNUT LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2180 [MANUAL Laws of Inner Space] [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [BYTES seg10:0x18b0] [ORACLE hazards-0002] [ORACLE hazards-0003] | oracle | verified | todo | unknown |
 | HAZ-15 | BATTERY LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2181 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] | code | verified | todo | unknown |
 | HAZ-16 | Gate Block | [BYTES ENG_LANG.DLL STRING 23] id 362 | strings | none | todo | unknown |
-| HAZ-17 | Hazard Block (help keyword Blocks) | [BYTES ENG_LANG.DLL STRING 23] id 363 [BYTES ENG_LANG.DLL STRING 75] id 1192 [BYTES seg9:0x18a4] | code | verified | todo | unknown |
-| HAZ-18 | Hazard count by wave and difficulty; Gentle has fewer objects | [MANUAL Game Settings] [MANUAL Race Courses] [BYTES seg9:0x3202 seg9:0x41b7 seg9:0x4896] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
-| HAZ-19 | Hazard summary text: harmless or shooting at nearby ships, how hard to destroy | [BYTES ENG_LANG.DLL STRING 190] id 3025 [BYTES seg17:0x7614] [ORACLE hazards-0001] | oracle | verified | todo | unknown |
+| HAZ-17 | Hazard Block (help keyword Blocks) | [BYTES ENG_LANG.DLL STRING 23] id 363 [BYTES ENG_LANG.DLL STRING 75] id 1192 [BYTES seg9:0x18a4] [ORACLE hazards-0002] [ORACLE hazards-0003] | oracle | verified | todo | unknown |
+| HAZ-18 | Hazard count by wave and difficulty; Gentle has fewer objects | [MANUAL Game Settings] [MANUAL Race Courses] [BYTES seg9:0x3202 seg9:0x41b7 seg9:0x4896] [ORACLE hazards-0001] [ORACLE hazards-0002] | oracle | verified | todo | unknown |
+| HAZ-19 | Hazard summary text: harmless or shooting at nearby ships, how hard to destroy | [BYTES ENG_LANG.DLL STRING 190] id 3025 [BYTES seg17:0x7614] [ORACLE hazards-0001] [ORACLE hazards-0002] | oracle | verified | todo | unknown |
 | HAZ-20 | Rock break-up: a big rock past max_damage whose heat was above 6 before the hit splits into three small rocks (mass 350, extent 168, max_damage 300, heat 9) at fixed offsets; a small rock past max_damage is destroyed | [BYTES seg7:0x5171 seg7:0x5179 seg7:0x521b seg7:0x5450 seg7:0x5196 seg7:0x51af] | code | verified | done | unknown |
+| HAZ-21 | Special places: hazards set in rings round a centre (up to five places, a second ring from higher levels) that turn at the place's rate; a ring's guns fire by the place's type | [BYTES seg9:0x4896 seg12:0x7006 seg12:0x6ed8] [ORACLE hazards-0002] | oracle | verified | todo | unknown |
+| HAZ-22 | A revisited directory keeps its hazards: counts, classes, places (radius in units of 80), damage and ring angles come back from the directory record; every hazard outside a ring moves by half its extent per visit | [BYTES seg9:0x44ff seg9:0x1fc7 seg9:0x1813] [ORACLE hazards-0002] | oracle | verified | todo | unknown |
 
 ## SHIP: Ship systems and powerups
 
