@@ -25,18 +25,21 @@ add_compile_options(-Wall -Wextra -Wpedantic $<$<BOOL:${IS_WERROR}>:-Werror>)
 # library can check (std::array, std::vector, std::string, std::optional, smart pointers): a
 # violation aborts with a message instead of reading a neighbour.
 add_compile_definitions($<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
-# The checked build (preset host-san): the native tests under the address, leak and
-# undefined-behaviour sanitizers, with the standard library's debug mode. Any finding ends the
-# test run with a stack trace. MinGW has no sanitizer runtime, so the Win32-only sources are not
-# covered by it.
-option(IS_SANITIZE "Build the native tests with the address and undefined-behaviour sanitizers" OFF)
+# The checked builds. Preset host-san: the native tests under the address, leak and
+# undefined-behaviour sanitizers, with the standard library's debug mode; any finding ends the
+# test run with a stack trace. Preset mingw-x64-san: MinGW has no sanitizer runtime, so the
+# Windows build compiles the undefined-behaviour checks as traps (no address or leak check): a
+# finding in the sources only a Windows build compiles stops the test run there.
+option(IS_SANITIZE "Build the tests with the sanitizers the target supports" OFF)
 if(IS_SANITIZE)
   if(WIN32)
-    message(FATAL_ERROR "IS_SANITIZE is for the native host build (preset host-san)")
+    add_compile_options(-fsanitize=undefined,float-cast-overflow -fno-sanitize=vptr
+                        -fsanitize-undefined-trap-on-error)
+  else()
+    add_compile_options(-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all
+                        -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined,float-cast-overflow)
   endif()
-  add_compile_options(-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all
-                      -fno-omit-frame-pointer)
-  add_link_options(-fsanitize=address,undefined,float-cast-overflow)
   add_compile_definitions(_GLIBCXX_DEBUG _GLIBCXX_DEBUG_PEDANTIC)
 endif()
 if(WIN32)

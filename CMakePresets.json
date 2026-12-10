@@ -17,6 +17,9 @@
     { "name": "host", "inherits": "base", "displayName": "Native build of the portable libraries and tests" },
     { "name": "host-san", "inherits": "base",
       "displayName": "Checked native build: address, leak and undefined-behaviour sanitizers",
+      "cacheVariables": { "IS_SANITIZE": "ON" } },
+    { "name": "mingw-x64-san", "inherits": "mingw-x64",
+      "displayName": "Checked Windows build: undefined-behaviour traps (tests under Wine)",
       "cacheVariables": { "IS_SANITIZE": "ON" } }
   ],
   "buildPresets": [
@@ -24,7 +27,8 @@
     { "name": "mingw-i686", "configurePreset": "mingw-i686" },
     { "name": "mingw-x64-release", "configurePreset": "mingw-x64-release" },
     { "name": "host", "configurePreset": "host" },
-    { "name": "host-san", "configurePreset": "host-san" }
+    { "name": "host-san", "configurePreset": "host-san" },
+    { "name": "mingw-x64-san", "configurePreset": "mingw-x64-san" }
   ],
   "testPresets": [
     {
@@ -37,6 +41,7 @@
     { "name": "host", "inherits": "base", "configurePreset": "host" },
     { "name": "host-san", "inherits": "base", "configurePreset": "host-san",
       "environment": { "ASAN_OPTIONS": "detect_leaks=1:strict_string_checks=1:detect_stack_use_after_return=1",
-                       "UBSAN_OPTIONS": "print_stacktrace=1" } }
+                       "UBSAN_OPTIONS": "print_stacktrace=1" } },
+    { "name": "mingw-x64-san", "inherits": "base", "configurePreset": "mingw-x64-san" }
   ]
 }

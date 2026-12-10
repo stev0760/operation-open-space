@@ -58,7 +58,7 @@ cmake --build --preset mingw-x64
 ctest --preset mingw-x64
 ```
 
-The `mingw-i686` preset builds the 32-bit program the same way. The `host` preset builds the portable libraries and their tests natively, for quick iteration. The `host-san` preset is the checked build: the same native tests under the address, leak and undefined-behaviour sanitizers, where any finding fails the run.
+The `mingw-i686` preset builds the 32-bit program the same way. The `host` preset builds the portable libraries and their tests natively, for quick iteration. The `host-san` and `mingw-x64-san` presets are the checked builds: the native tests under the address, leak and undefined-behaviour sanitizers, and the Windows tests with undefined behaviour compiled as traps. Any finding fails the run.
 
 To run it, install from your copy of the game, then start it:
 
