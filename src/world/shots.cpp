@@ -4,6 +4,7 @@
 #include "world/bounce.h"
 #include "world/damage.h"
 #include "world/design_words.h"
+#include "world/hazard_blocks.h"
 #include "world/relations.h"
 #include "world/ship_react.h"
 
@@ -755,10 +756,13 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
         // The sound (claim 47) [BYTES seg8:0x74ef-0x7546]
         bool fuel = pool == 4;
         if (pool == 8 && rec >= 0 && rec < kPool8Max) {
-            const Pool8Entry& e8 = w.pool8[static_cast<std::size_t>(rec)];
-            const int k = e8.at(0x30);
-            const int cls = k >= 0 && k < static_cast<int>(w.classes.size()) ? w.classes[static_cast<std::size_t>(k)][3] : 0;
-            if (e8.at(0x1c) == 2 && (cls == 5 || cls == 4)) fuel = true;
+            const HazardEntryView e8(w.pool8[static_cast<std::size_t>(rec)]);
+            // The kind first, then the class row's weapon byte DGROUP:0x4d93 + 0x14·class, 5
+            // (CL from the divisor) or 4 [BYTES seg8:0x7514-0x752f].
+            if (e8.kind() == kHazardKindGun) {
+                const int weapon = hazard_class_row(w.classes, e8.class_id()).weapon;
+                if (weapon == kWeaponFireballs || weapon == kWeaponSnowballs) fuel = true;
+            }
         }
         if (fuel)
             ch.sound(0x1e, pool, rec, 1);
@@ -874,10 +878,8 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             if (TO.angle == 0) TO.angle = 1;
             T.lockout.set(add32u(g.now, mul16(cg.dA, 12)));
         } else if (pool == 8 && rec >= 0 && rec < kPool8Max) {
-            Pool8Entry& e8 = w.pool8[static_cast<std::size_t>(rec)];
-            const std::uint32_t t = add32u(g.now, mul16(cg.dA, 120));
-            e8.at(0x04) = to_i16(t & 0xffffu);
-            e8.at(0x06) = to_i16(t >> 16);
+            // The hold dword entry +0x04 (hazard_blocks.h HazardEntry::hold_until).
+            HazardEntry(w.pool8[static_cast<std::size_t>(rec)]).set_hold_until(add32u(g.now, mul16(cg.dA, 120)));
         }
         return res_od != 0 ? 2 : 1;  // 16. [BYTES seg8:0x7b20-0x7b2e]
     }

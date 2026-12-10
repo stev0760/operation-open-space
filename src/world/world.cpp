@@ -2,6 +2,7 @@
 // The World's helpers (world.h). Portable.
 #include "world/world.h"
 
+#include "world/hazard_blocks.h"
 #include "world/player_sheet.h"
 
 #include <cstring>
@@ -104,10 +105,10 @@ void set_slot_images(std::function<std::shared_ptr<gfx::Surface>(int)> f) { g_sl
 std::shared_ptr<gfx::Surface> slot_image(int slot) { return g_slot_images ? g_slot_images(slot) : nullptr; }
 bool slot_images_linked() { return static_cast<bool>(g_slot_images); }
 
-bool gate_post_live(const World& w, int rec) {
+bool targetable_hazard(const World& w, int rec) {
     if (rec < 0 || rec >= kPool8Max) return false;  // [DESIGN] storage bound
-    const Pool8Entry& e = w.pool8[static_cast<std::size_t>(rec)];
-    return e.at(0x1c) == 2 && e.at(0x0a) > 0;
+    const HazardEntryView e = hazard_entry(w, rec);
+    return e.kind() == kHazardKindGun && e.weapon() > 0;
 }
 
 }  // namespace is::world

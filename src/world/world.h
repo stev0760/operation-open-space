@@ -18,6 +18,9 @@
 #include <vector>
 
 #include "formats/icon_source.h"
+#include "world/hazard_classes.h"
+#include "world/hazard_guns.h"
+#include "world/hazard_images.h"
 #include "world/pilot.h"
 #include "world/rating.h"
 #include "world/records.h"
@@ -97,9 +100,10 @@ std::int16_t distance_cells(std::int16_t x1, std::int16_t y1, std::int16_t x2, s
 
 class World;
 // seg3:0x65e's code-3 table test on pool-8 record rec: word DGROUP:0x3d6c + 0x34·rec (the kind,
-// +0x1c of the side table) = 2 and word DGROUP:0x3d5a + 0x34·rec (+0x0a, the class) > 0
-// (world.md "Key messages", "Suit test"; M3 s3 fixer, KEY-14) [BYTES seg3:0x6a2-0x6b8].
-bool gate_post_live(const World& w, int rec);
+// +0x1c of the side table) = 2, a gun class, and word DGROUP:0x3d5a + 0x34·rec (+0x0a, the
+// weapon) > 0, so not a FAN (world.md "Key messages", "Suit test"; M3 s3 fixer, KEY-14) [BYTES
+// seg3:0x6a2-0x6b8]. The Y key's pool-8 targets.
+bool targetable_hazard(const World& w, int rec);
 
 // ---- the icon records DGROUP:0x57a8 + 0x23·s (world.md "Programs and icons")
 struct IconRecord {
@@ -153,13 +157,15 @@ struct GateRecord {
 };
 constexpr int kMaxGates = 4;  // DGROUP:0x9318 is at most 4 [BYTES seg9:0x4496-0x44f8]
 
-// ---- the pool-8 side table DGROUP:0x3d50 + 0x34·k, words by offset (world.md "Gates")
+// ---- the pool-8 side table DGROUP:0x3d50 + 0x34·k as its 0x1a words (hazards.md 3.3). Code
+// names the fields through hazard_blocks.h HazardEntry (hazard_entry(w, k)): +0x0a the weapon,
+// +0x1c the kind, +0x1e the image slot, +0x2e a place member's angle, +0x30 the class, +0x32
+// the special place. The words stay addressable by offset for the ADR 0016 readers (the target
+// display, the briefing's phases 8 and 9, the pilots' goal costs).
 struct Pool8Entry {
     std::array<std::int16_t, 0x1a> w{};
     std::int16_t& at(int off) { return w[static_cast<std::size_t>(off / 2)]; }
     std::int16_t at(int off) const { return w[static_cast<std::size_t>(off / 2)]; }
-    // +0x0a (DGROUP:0x3d5a) class, +0x1c (DGROUP:0x3d6c) kind, +0x30 (DGROUP:0x3d80),
-    // +0x32 (DGROUP:0x3d82) special-place index.
 };
 constexpr int kPool8Max = 80;  // the pool-8 cap [BYTES seg9:0x2563]
 
@@ -181,18 +187,17 @@ constexpr int kSmokeRecords = 20;  // `cmp 0x14` in seg7:0x5b68, 0x5d6a, 0x5e04,
 constexpr std::uint16_t kDgSmokeTable = 0x58bc;
 using SmokeRecords = std::array<SmokeRecord, kSmokeRecords>;
 
-// ---- special places DGROUP:0x4f2c + 0x10·k, k < 10, DGROUP:0x9344 of them in use; what they
-// are is [OPEN] (seg9:0x4896 makes them, the hazards keep their distance) [BYTES seg9:0x3202
-// seg9:0x4896 seg9:0x10d4].
+// ---- special places DGROUP:0x4f2c + 0x10·k, k < 10, DGROUP:0x9344 of them in use: rings of
+// hazards round an icon (places.h; hazards.md 3.9) [BYTES seg9:0x3202 seg9:0x4896 seg9:0x10d4].
 struct SpecialPlace {
     std::int16_t first = 0;   // +0x0 DGROUP:0x4f2c: first pool-8 record of the place
     std::int16_t end = 0;     // +0x2 DGROUP:0x4f2e: one past its last record
     std::int16_t radius = 0;  // +0x4 DGROUP:0x4f30
-    std::int16_t w6 = 0;      // +0x6 DGROUP:0x4f32
-    std::int16_t w8 = 0;      // +0x8 DGROUP:0x4f34
+    std::int16_t icon = 0;    // +0x6 DGROUP:0x4f32: the place q, whose pool-0 icon the fire permission tests
+    std::int16_t type = 0;    // +0x8 DGROUP:0x4f34: places.h PlaceType
     std::int16_t x = 0;       // +0xa DGROUP:0x4f36
     std::int16_t y = 0;       // +0xc DGROUP:0x4f38
-    std::int16_t we = 0;      // +0xe DGROUP:0x4f3a
+    std::int16_t rate = 0;    // +0xe DGROUP:0x4f3a: the turn in 1/8 degree per second frame, signed
 };
 
 // The shot slots DGROUP:0x6098 (world.md "Update loop" step 4) are shots.h ShotState.
@@ -231,12 +236,6 @@ constexpr int kLinkSlots = 3;  // DGROUP:0x9300, pool 10's allocated count from 
 // A star of seg8:0x158a's moving pass is the Star above; its table and words:
 //   the current count DGROUP:0x9152 (World::star_count), the wanted count DGROUP:0x9154
 //   (World::star_wanted), Bright DGROUP:0x8ff2, the toggle DGROUP:0x6ae (s4-draw.md 2.1-2.2).
-
-// The pool-8 mover's hazard marks DGROUP:0x693c + 16k (x, y at +0, +2; the two words at +8,
-// +0xa), written only by the kind-2 routine seg12:0x5636 (M5) [BYTES seg12:0x6416 seg12:0x644a].
-struct HazardMark {
-    std::int16_t x = 0, y = 0, w8 = 0, wa = 0;
-};
 
 // ---- M4 stage 2: the missile table DGROUP:0x66e0 is records.h MissileSlot (Pools::missiles); the
 // pod table DGROUP:0x8560 is EffectState::pods (effects.h).
@@ -388,16 +387,25 @@ public:
     std::int16_t small_rocks = 0; // DGROUP:0x92ea
     std::int16_t w94e2 = 0;       // DGROUP:0x94e2
     std::int16_t w9eb4 = 0;       // DGROUP:0x9eb4 race started
-    std::array<std::int16_t, 2> hazard_class{};  // DGROUP:0x4ed4 [OPEN]
-    std::array<std::int16_t, 2> w4ee0{};          // DGROUP:0x4ee0
-    std::array<std::int16_t, 2> w4ee4{};          // DGROUP:0x4ee4
-    std::array<std::int16_t, 2> w4ee8{};          // DGROUP:0x4ee8
+    // The generator's hazard words (hazards.md 1.2): the two gun classes DGROUP:0x4ed4 / 0x4ed6
+    // with their counts DGROUP:0x4ee0 / 0x4ee2, the two block classes DGROUP:0x4ee8 / 0x4eea with
+    // their counts DGROUP:0x4ee4 / 0x4ee6. A pick that finds no class stores -1; the counts are
+    // zeroed before the picks, the classes are not, so a wave without guns or blocks keeps the
+    // classes of the last run that picked [BYTES seg9:0x40d1-0x40d8 seg9:0x42ae seg9:0x43ce].
+    std::array<std::int16_t, 2> hazard_class{};  // DGROUP:0x4ed4, 0x4ed6: gun classes
+    std::array<std::int16_t, 2> w4ee0{};          // DGROUP:0x4ee0, 0x4ee2: gun counts
+    std::array<std::int16_t, 2> w4ee4{};          // DGROUP:0x4ee4, 0x4ee6: block counts
+    std::array<std::int16_t, 2> w4ee8{};          // DGROUP:0x4ee8, 0x4eea: block classes
     std::array<std::int16_t, 24> w4eec{};         // DGROUP:0x4eec, 8 x 3
     std::array<std::int16_t, 8> w4f1c{};          // DGROUP:0x4f1c
     std::array<std::uint8_t, 13> w1822{};         // DGROUP:0x1822 + k
-    // The hazard class table DGROUP:0x4d90 + 0x14·k, k = 1..12: filled by code outside the
-    // set-up [OPEN]; zero until a port fills it.
-    std::array<std::array<std::uint8_t, 0x14>, 13> classes{};
+    // The hazard class table DGROUP:0x4d90 + 0x14·k (hazard_classes.h): zero (BSS) until the
+    // first state-1 load's seg10:0x2ffa fills rows 1-12 (setup.h state1_load), so a process's
+    // first generator run finds no class [BYTES seg10:0xa7-0xb4].
+    HazardClassTable classes{};
+    // The hazard pictures' cache keys DGROUP:0x381a + 6s, s = 0x17 ... 0x1b (hazard_images.h):
+    // BSS, zero at the process start and kept across waves and games (M5 s6 IMAGES).
+    HazardImageKeys hazard_keys{};
 
     // ---- icons (world.md "Programs and icons")
     std::array<IconRecord, kIconRecords> icons;  // DGROUP:0x57a8
@@ -425,7 +433,7 @@ public:
     std::uint32_t w6988 = 0;      // DGROUP:0x6988 = now + 1000 when DGROUP:0x949a != 0
     std::uint32_t w666c = 0;      // DGROUP:0x666c = frames + 3 or + 8 when DGROUP:0x949c != 0
     std::uint32_t w1e80 = 0;      // DGROUP:0x1e80 = now + 1000 after the player's passage
-    std::array<HazardMark, 8> marks{};  // DGROUP:0x693c + 16k
+    GunWords gun_words{};         // DGROUP:0xd16 and the FAN's dust marks DGROUP:0x6938 (hazard_guns.h)
 
     // ---- M4 stage 1: the wave end (src/world/wave_end.h). The pair orientation word (ADR
     // 0015) and DGROUP:0x9436 / 0x9438 are the collision words' (collide.h CollideGlobals
@@ -516,6 +524,9 @@ public:
     // ---- link slots (seg12:0x3778)
     std::array<LinkSlot, kLinkSlots> links{};
     std::array<Pool8Entry, kPool8Max> pool8{};
+    // The entry hazard_blocks.h hazard_entry hands out for an index outside the 80, zeroed at each
+    // such access; writes to it are lost [DESIGN ADR 0016 decision 2].
+    Pool8Entry pool8_scratch{};
     std::array<SpecialPlace, 10> places{};
     // The computer pilots' DGROUP words World had no field for (pilot.h PilotGlobals): the
     // call-in deadlines DGROUP:0x1d0a / 0x1d0e / 0x1d12, DGROUP:0x8e2c, the estimate's outputs

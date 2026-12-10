@@ -16,6 +16,7 @@
 #include "world/damage.h"
 #include "world/design_words.h"
 #include "world/rating.h"
+#include "pool_counts.h"
 
 using namespace is::world;
 namespace fs = std::filesystem;
@@ -54,6 +55,7 @@ struct Rig {
     CollideCtx x{w, g, c, h, view, nullptr, rng, dg_943a, dg_943c, dg_9454};
 
     Rig() {
+        is::test::counts_as_loaded(w.pools);
         w.size = 1;
         w.shift = 3;
         w.player = 0;

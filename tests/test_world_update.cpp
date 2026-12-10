@@ -8,6 +8,7 @@
 #include "doctest.h"
 #include "shell/rng.h"
 #include "world/update.h"
+#include "pool_counts.h"
 
 using namespace is::world;
 
@@ -52,6 +53,7 @@ struct Rig {
     UpdateCtx c{FlightCtx{pools, ships, g, keys, host, rng}, f, view, host, joy, jb};
 
     Rig() {
+        is::test::counts_as_loaded(pools);
         g.now = 50000;
         view.play_w = 1024;
         view.play_h = 683;

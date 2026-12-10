@@ -401,22 +401,22 @@ TEST_CASE("world setup: seed_wave takes the low word of the tick [BYTES seg11:0x
     CHECK(rng.state() == 0x5678u);
 }
 
-TEST_CASE("world: gate_post_live, seg3:0x65e's code-3 table test") {
+TEST_CASE("world: targetable_hazard, seg3:0x65e's code-3 table test") {
     // world.md "Key messages", "Suit test": kind word DGROUP:0x3d6c + 0x34·rec = 2 and class word
     // DGROUP:0x3d5a + 0x34·rec > 0 (M3 s3 fixer) [BYTES seg3:0x6a2-0x6b8].
     World w;
-    CHECK_FALSE(gate_post_live(w, 0));
+    CHECK_FALSE(targetable_hazard(w, 0));
     w.pool8[3].at(0x1c) = 2;
-    CHECK_FALSE(gate_post_live(w, 3));  // class 0
+    CHECK_FALSE(targetable_hazard(w, 3));  // class 0
     w.pool8[3].at(0x0a) = 1;
-    CHECK(gate_post_live(w, 3));
+    CHECK(targetable_hazard(w, 3));
     w.pool8[3].at(0x1c) = 3;  // a gate post (kind 3)
-    CHECK_FALSE(gate_post_live(w, 3));
+    CHECK_FALSE(targetable_hazard(w, 3));
     w.pool8[4].at(0x1c) = 2;
     w.pool8[4].at(0x0a) = -1;
-    CHECK_FALSE(gate_post_live(w, 4));
-    CHECK_FALSE(gate_post_live(w, -1));
-    CHECK_FALSE(gate_post_live(w, kPool8Max));
+    CHECK_FALSE(targetable_hazard(w, 4));
+    CHECK_FALSE(targetable_hazard(w, -1));
+    CHECK_FALSE(targetable_hazard(w, kPool8Max));
 }
 
 TEST_CASE("world setup: seg8:0x4d94 swaps the player's and ship 0's entry times (M3 s4 DRAW)") {

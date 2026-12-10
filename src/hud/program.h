@@ -52,7 +52,7 @@ struct Links {
     std::function<int(int, int)> direction16;                  // seg8:0x19b0
     std::function<int(int)> in_use;                            // DGROUP:0x9406
     std::function<int(int, int, int, int)> distance;           // seg8:0x285a
-    std::function<bool(int)> gate_post_live;                   // DGROUP:0x3d6c / 0x3d5a
+    std::function<bool(int)> targetable_hazard;                   // DGROUP:0x3d6c / 0x3d5a
     std::function<int()> record_bound_9422;
     std::function<bool()> mark2_window;                        // DGROUP:0x95fc
     std::function<void()> draw_mark2;

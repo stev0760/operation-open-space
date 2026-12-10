@@ -9,6 +9,7 @@
 #include "doctest.h"
 #include "world/death.h"
 #include "world/flight.h"
+#include "pool_counts.h"
 
 using namespace is::world;
 
@@ -33,6 +34,7 @@ struct Fixture {
     ImageSlotTable images{};
     EffectCtx c{w, st, in, host, rng, &out, &images, nullptr, nullptr, nullptr};
     Fixture() {
+        is::test::counts_as_loaded(w.pools);
         w.size = 1;
         w.last_ship = 2;
         w.player = 0;

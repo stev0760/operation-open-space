@@ -8,6 +8,7 @@
 #include "world/design_words.h"
 #include "world/effects.h"
 #include "world/fuel_balls.h"
+#include "world/hazard_blocks.h"
 #include "world/missile.h"
 #include "world/pods.h"
 #include "world/relations.h"
@@ -39,11 +40,6 @@ T& entry(std::array<T, N>& a, int k, T& scratch) {
 Pool5Entry g_scratch_p5{};
 std::int16_t g_scratch_word = 0;
 
-Pool8Entry& pool8_at(World& w, int rec) {
-    static Pool8Entry scratch{};
-    if (rec < 0 || rec >= kPool8Max) return scratch = Pool8Entry{};
-    return w.pool8[static_cast<std::size_t>(rec)];
-}
 
 // The two words of the World and the flight globals that stand for one DGROUP word.
 void set_9e49(CollideCtx& x, std::int16_t v) {
@@ -687,7 +683,7 @@ std::int16_t dispatch(CollideCtx& x, int tp, int tr, int xp, int xr, std::int16_
                 ShipRecord& cs = ship_at(w, cr);
                 if (xp != 10 && cs.w32 == tp && cs.w34 == tr && cs.w38 == 1) {  // [BYTES seg8:0x6500-0x655e]
                     if (tp == 0 && obj(w, 0, tr).b53 == 1) x.h.seg13_b6f2(cr, 1);
-                    if (tp == 8 && pool8_at(w, tr).at(0x0a) == 0x10) x.h.seg13_b6f2(cr, 6);
+                    if (tp == 8 && hazard_entry(w, tr).weapon() == 0x10) x.h.seg13_b6f2(cr, 6);
                 }
                 bool done = false;
                 if (cs.w52 >= 2 && cs.w52 <= 4 && cs.w58 != cr && cs.w54 == tp && c.w0b0c != 0) {
@@ -771,7 +767,7 @@ std::int16_t dispatch(CollideCtx& x, int tp, int tr, int xp, int xr, std::int16_
             if (big != 0) {
                 L = mul16(a, 25);
                 if (L < 900) L = 900;
-            } else if (xp == 8 && pool8_at(w, xr).at(0x0a) == -3) {
+            } else if (xp == 8 && hazard_entry(w, xr).weapon() == kFanSucks) {
                 L = mul16(a, 6);
                 if (L < 300) L = 300;
             } else {
@@ -793,10 +789,9 @@ std::int16_t dispatch(CollideCtx& x, int tp, int tr, int xp, int xr, std::int16_
         }
     } else if (tp == 8) {
         // [BYTES seg8:0x6952-0x697b]
-        Pool8Entry& e = pool8_at(w, tr);
-        const std::uint32_t t = add32u(g.now, mul16(a, big != 0 ? 200 : 140));
-        e.at(0x04) = to_i16(t & 0xffffu);
-        e.at(0x06) = to_i16(t >> 16);
+        // The hold dword entry +0x04 (hazard_blocks.h HazardEntry::hold_until); a record past the
+        // 80 entries writes the World's scratch entry [DESIGN ADR 0016 decision 2].
+        hazard_entry(w, tr).set_hold_until(add32u(g.now, mul16(a, big != 0 ? 200 : 140)));
     }
     return res;  // [BYTES seg8:0x697f]
 }

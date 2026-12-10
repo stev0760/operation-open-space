@@ -184,12 +184,9 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
     } else if (pool == 8) {
         if (pool8_word(w, rec, 0x1c) == 2) {
             // The hazard class's name word DGROUP:0x4da2 + 0x14·(DGROUP:0x3d80 + 0x34·rec), +plural
-            // [BYTES seg3:0x181d-0x183f]: World::classes byte +0x12 of the class record.
+            // [BYTES seg3:0x181d-0x183f]: World::classes name_id (+0x12) of the class row.
             const int k = pool8_word(w, rec, 0x30);
-            int id = 0;
-            if (k >= 0 && k < static_cast<int>(w.classes.size()))
-                id = static_cast<std::int16_t>(w.classes[static_cast<std::size_t>(k)][0x12] |
-                                               (w.classes[static_cast<std::size_t>(k)][0x13] << 8));
+            const int id = world::hazard_class_row(w.classes, k).name_id;
             load(id + plural);
             if (plural == 0) one_five_to_two();  // seg3:0x1844-0x184c
         } else {

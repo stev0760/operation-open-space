@@ -709,10 +709,18 @@ TEST_CASE("briefing: the slide-ins' frame counts per kind") {
         CAPTURE(k.kind);
         Rig r;
         if (k.kind == 9) r.setup.flags.f92fe = 1;
-        if (k.kind == 8) r.setup.flags.f4ee0 = 1;
+        if (k.kind == 8) {
+            // One gun record of class 5 in slot 0x1b: kind 8 draws from the found record's entry
+            // word +0x1e (briefing.h hazard_slide_kind, M5 s6).
+            r.setup.flags.f4ee0 = 1;
+            r.setup.hazards.classes = {5, -1};
+            r.setup.hazards.in_use = 1;
+            r.setup.hazards.entries[0] = {2, kSlotHazardLast, 5};
+        }
         r.start();
         REQUIRE(r.until_phase(k.phase));
-        const std::string tag = "slot " + std::to_string(slide_kind(k.kind).slot) + " ";
+        const int slot = k.kind == 8 ? kSlotHazardLast : slide_kind(k.kind).slot;
+        const std::string tag = "slot " + std::to_string(slot) + " ";
         const int start = r.c.count(tag);
         while (r.s.briefing_skip() == 0) r.tick();
         CHECK(r.c.count(tag) - start + 1 == slide_kind(k.kind).frames);

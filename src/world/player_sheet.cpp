@@ -45,11 +45,20 @@ bool ship_ok(int i) { return i >= 0 && i < kShipCount; }
 // port holds no handle; any non-zero word stands for it [DESIGN].
 constexpr std::int16_t kShpBlockLoaded = 1;
 
+// seg10:0x6ee6 hands ordinal 2 a gap word w2 of 100 or more less 100, and remembers in [bp-0x14]
+// that it then skips its seg10:0x6308 (sheet_rescales) [BYTES seg10:0x6f12-0x6f1c]: the hazard
+// image builder's 100 renders with gap 0 (hazard_images.h S4); the ships' and weapons' 99 (0x63)
+// reaches the renderer as it is (M5 s6 IMAGES).
+constexpr int kGapWordNoRescale = 100;
+int renderer_gap_word(int gap_word) {
+    return gap_word >= kGapWordNoRescale ? gap_word - kGapWordNoRescale : gap_word;
+}
+
 }  // namespace
 
 gfx::SheetArgs sheet_args(const SheetRequest& req) {
     gfx::SheetArgs a;
-    a.gap = req.gap_word;
+    a.gap = renderer_gap_word(req.gap_word);
     a.four = req.w5;
     a.scale = req.scale;
     a.scheme_a = req.colour_a;
@@ -144,7 +153,8 @@ SheetPixels unrotated_sheet(const std::vector<std::uint8_t>& src, int src_w, int
                             const SheetRequest& req) {
     SheetPixels px;
     if (src_w <= 0 || src_h <= 0 || src.size() < static_cast<std::size_t>(src_w) * src_h) return px;
-    const SheetGeometry g = sheet_geometry(src_w, src_h, req.gap_word, req.mode, req.scale);
+    // The gap word ordinal 2 receives (renderer_gap_word, M5 s6 IMAGES).
+    const SheetGeometry g = sheet_geometry(src_w, src_h, renderer_gap_word(req.gap_word), req.mode, req.scale);
     px.w = g.w;
     px.h = g.h;
     px.index.assign(static_cast<std::size_t>(g.w) * g.h, 0);

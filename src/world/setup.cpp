@@ -8,7 +8,10 @@
 #include "world/damage.h"
 #include "world/defenders.h"
 #include "world/fuel_balls.h"
+#include "world/hazard_blocks.h"
 #include "world/icon_effects.h"
+#include "world/missile.h"
+#include "world/places.h"
 #include "world/purchases.h"
 #include "world/relations.h"
 #include "world/roster.h"
@@ -85,21 +88,6 @@ int16_t random_coord(shell::Rng& rng, int16_t cells) {
 
 bool in_place_range(const SpecialPlace& p, int k) { return p.first <= k && k < p.end; }
 
-// The special place's words by index 0..7 (+0x0 ... +0xe of the 0x10-byte entry).
-int16_t& place_word(SpecialPlace& p, int i) {
-    switch (i) {
-    case 0: return p.first;
-    case 1: return p.end;
-    case 2: return p.radius;
-    case 3: return p.w6;
-    case 4: return p.w8;
-    case 5: return p.x;
-    case 6: return p.y;
-    default: return p.we;
-    }
-}
-int16_t place_word(const SpecialPlace& p, int i) { return place_word(const_cast<SpecialPlace&>(p), i); }
-
 constexpr int kDgPool8 = 0x3d50;  // DGROUP:0x3d50, the pool-8 table's base
 
 // The current directory record with the accessors the set-up uses.
@@ -114,20 +102,25 @@ struct DirView {
 };
 DirView dv(World& w) { return DirView(w.dir()); }
 
-// A hazard class entry DGROUP:0x4d90 + 0x14 c.
-struct HazardView {
-    const std::array<std::uint8_t, 0x14>& b;
-    std::int8_t s8(int off) const { return static_cast<std::int8_t>(b[static_cast<std::size_t>(off)]); }
-    int16_t w(int off) const {
-        return static_cast<int16_t>(b[static_cast<std::size_t>(off)] | (b[static_cast<std::size_t>(off) + 1] << 8));
-    }
-};
-// The hazard class table entry c, or an empty entry for an index outside 0..12 [DESIGN: the
-// original reads past the table].
-HazardView hazard_class(const World& w, int c) {
-    static const std::array<std::uint8_t, 0x14> none{};
-    return HazardView{(c >= 0 && c < static_cast<int>(w.classes.size())) ? w.classes[static_cast<std::size_t>(c)] : none};
-}
+// The hazard class table's row c (hazard_classes.h), a zero row outside 0 ... 12.
+const HazardClass& hazard_class(const World& w, int c) { return hazard_class_row(w.classes, c); }
+
+// The log-once flags of the generator's and the placement's M6 sites (ruling R3).
+bool g_once_race_class = false;
+bool g_once_race_position = false;  // a race hazard's position seg9:0x225a
+bool g_once_category_stuck = false; // seg9:0x3f74: no category can be accepted
+bool g_once_category_idle = false;  // seg9:0x4079: no accepted category changes S
+
+// The category draws' bound. Two states of the original never end: when the thin pass has raised
+// every weight but category 1's to 100 and DGROUP:0x933a + DGROUP:0x933c > 120, no draw is
+// accepted at a level above 0 and the draw seg9:0x3efa-0x3f74 repeats for ever (its one exit is
+// an accepted c); in a kind-0 wave with DGROUP:0x933a + DGROUP:0x933c > 120 every accepted c is
+// 2, 3 or 4, which kind 0 takes back at once, so S stays below a T above 121 and the loop
+// seg9:0x3efa-0x4079 repeats for ever unless the budget stop fires. The port ends the draw loop
+// after 10 000 refused draws, or 10 000 accepted draws that leave S as it was, as its stop rule
+// does (S = T + 1), and logs once [DESIGN ADR 0016 decision 4] (as the special places' centre
+// retry, places.cpp).
+constexpr int kCategoryTries = 10000;
 
 }  // namespace
 
@@ -217,6 +210,106 @@ void new_game(World& w) {
 
 // ---------------------------------------------------------------- the generator seg9:0x3202
 
+namespace {
+
+// One gun-class score for row c after its draw, seg9:0x426a-0x42a3 then seg9:0x41eb-0x4245
+// (hazards.md 1.1). Every product is the original's 16-bit one: `imul ax, ax, 0x23` and the two
+// `imul byte` (8 x 8 -> 16).
+int16_t gun_class_score(const World& w, int c, const HazardClass& hc, int r) {
+    int16_t v = add16(rmod(r, 90), 50);  // [BYTES seg9:0x426a-0x4278]
+    if (w.score_level == 0) {
+        // A class no pick of this process took yet: +50. The seen byte is compared with CH, the
+        // high byte of the modulus 0x5a, so with 0 [BYTES seg9:0x4284-0x428d].
+        if (w.w1822[static_cast<std::size_t>(c)] == 0) v = add16(v, 50);
+        if (5 < hc.level) v = add16(v, mul16(-20, hc.level));  // [BYTES seg9:0x4291-0x42a3]
+    } else if (w.score_level < hc.level) {
+        // -(byte +5 - level)·35: `sub; neg; imul` [BYTES seg9:0x41eb-0x4203]
+        v = add16(v, mul16(sub16(w.score_level, hc.level), 35));
+    }
+    // A race adds 1000 to the course's own class, byte DGROUP:0x9f39 + DGROUP:0x94a8 +
+    // 2·DGROUP:0x9322 (M6; ruling R3) [BYTES seg9:0x4206-0x4221].
+    if (w.kind == 6) guard_todo(g_once_race_class, "the race's gun class DGROUP:0x9f39 (M6)", "seg9:0x4206");
+    v = add16(v, mul16(5, hc.pick_weight));  // [BYTES seg9:0x4226-0x4230]
+    if (hc.weapon == kFireballsWeapon && w.kind == 4) v = add16(v, 35);  // [BYTES seg9:0x4233-0x4241]
+    return v;
+}
+
+}  // namespace
+
+void pick_gun_classes(World& w, shell::Rng& rng) {
+    if (w.categories[4] != 0) {  // DGROUP:0x9342 [BYTES seg9:0x41ae-0x41b3]
+        // The split of the count: a part of rand() % n + 1 and the rest when above 5, signed
+        // [BYTES seg9:0x41b7-0x41dd].
+        if (w.categories[4] < 6) {
+            w.w4ee0 = {w.categories[4], 0};
+        } else {
+            const int16_t r = add16(rmod(rng.rand(), w.categories[4]), 1);
+            w.w4ee0 = {r, sub16(w.categories[4], r)};
+        }
+        for (std::size_t j = 0; j < 2; ++j) {
+            int16_t best = -1000;  // [bp - 0xc] [BYTES seg9:0x42c0]
+            int16_t idx = -1;      // [bp - 0xe] [BYTES seg9:0x42c5]
+            for (int c = 1; c < kHazardClassRows; ++c) {
+                const HazardClass& hc = hazard_class(w, c);
+                if (hc.category != kHazardGun) continue;  // [BYTES seg9:0x425f-0x4268]
+                const int r = rng.rand();
+                const int16_t v = gun_class_score(w, c, hc, r);
+                if (best < v) {  // a tie keeps the earlier class [BYTES seg9:0x4245-0x4253]
+                    best = v;
+                    idx = static_cast<int16_t>(c);
+                }
+            }
+            w.hazard_class[j] = idx;  // [BYTES seg9:0x42a6-0x42ae]
+            // The seen byte DGROUP:0x1822 + idx = 1, also for idx = -1 (no gun class: the zero table
+            // of a process's first run), which writes DGROUP:0x1821, the high byte of the pad's
+            // saved-bitmap word DGROUP:0x1820 that seg15:0x507d rewrites before its one reader
+            // seg15:0x51c7: the port drops that write [DESIGN ADR 0016 decision 3] [BYTES
+            // seg9:0x42b2 seg15:0x507d seg15:0x51c7].
+            if (idx >= 0) w.w1822[static_cast<std::size_t>(idx)] = 1;
+        }
+        if (w.hazard_class[1] == w.hazard_class[0]) {  // two equal picks merge [BYTES seg9:0x42d1-0x42e6]
+            w.w4ee0 = {add16(w.w4ee0[0], w.w4ee0[1]), 0};
+            w.hazard_class[1] = 0;
+        }
+    }
+    w.categories[4] = add16(w.w4ee0[1], w.w4ee0[0]);  // [BYTES seg9:0x42e9-0x42f0]
+}
+
+void pick_block_classes(World& w, shell::Rng& rng) {
+    if (w.categories[2] == 0) return;  // DGROUP:0x933e [BYTES seg9:0x42f3-0x42f8]
+    if (w.kind == 6) {  // the race's counts [BYTES seg9:0x42fc-0x430c]
+        w.w4ee4 = {w.w9ea2, w.w9ea4};
+    } else if (5 < w.categories[2]) {  // [BYTES seg9:0x4311-0x432c]
+        const int16_t r = add16(rmod(rng.rand(), w.categories[2]), 1);
+        w.w4ee4 = {r, sub16(w.categories[2], r)};
+    } else {
+        w.w4ee4 = {w.categories[2], 0};
+    }
+    for (std::size_t j = 0; j < 2; ++j) {
+        if (w.kind == 6) {  // dword DGROUP:0x4ee8 = 0x00040003, no draw [BYTES seg9:0x43db-0x43e4]
+            w.w4ee8 = {kCourseFlag, kWall};
+            continue;
+        }
+        int16_t best = -1000;  // [BYTES seg9:0x4342]
+        int16_t idx = -1;      // [BYTES seg9:0x4347]
+        for (int c = 1; c < kHazardClassRows; ++c) {
+            const HazardClass& hc = hazard_class(w, c);
+            if (hc.category != kHazardBlock) continue;  // [BYTES seg9:0x4351-0x435a]
+            int16_t v = add16(rmod(rng.rand(), 50), 40);  // [BYTES seg9:0x435e-0x436c]
+            if (w.score_level < hc.level)
+                v = add16(v, mul16(sub16(w.score_level, hc.level), 20));  // `sub; neg; imul` [BYTES seg9:0x436f-0x4383]
+            if (w.kind == 4 && hc.weapon == kFireballsWeapon) v = add16(v, 50);  // CX = 0x32 [BYTES seg9:0x4386-0x4398]
+            // The race's classes are scored out after their draw [BYTES seg9:0x439b-0x43a7].
+            if (c == kCourseFlag || c == kWall) v = -1500;
+            if (best < v) {
+                best = v;
+                idx = static_cast<int16_t>(c);
+            }
+        }
+        w.w4ee8[j] = idx;  // [BYTES seg9:0x43c6-0x43ce]
+    }
+}
+
 void generate(World& w, shell::Rng& rng) {
     // The weights of the five categories, a local table [BYTES seg9:0x3214].
     int16_t weight[5] = {1, 1, 3, 5, 5};
@@ -240,15 +333,21 @@ void generate(World& w, shell::Rng& rng) {
     if (w.added == 0) {
         DirView d = dv(w);
         for (int k = 0; k < 4; ++k) w.w992 = add16(w.w992, mul16(d.s8(0xa0 + k), weight[k]));
-        for (int k = 0; k < 2; ++k)
-            w.w992 = add16(w.w992, mul16(static_cast<int16_t>(hazard_class(w, d.s8(0xab + k)).s8(5) + 3),
-                                           d.s8(0xa7 + k)));
+        for (int k = 0; k < 2; ++k) {  // [BYTES seg9:0x32db-0x331c]
+            const HazardClass& hc = hazard_class_row(w.classes, d.s8(0xab + k));
+            w.w992 = add16(w.w992, mul16(static_cast<int16_t>(hc.level + 3), d.s8(0xa7 + k)));
+        }
     }
     if (w.w992 < idiv16(mul16(w.budget, 2), 3)) {
-        // The two roster blocks (seg9:0x3292-0x3560) read the roster DGROUP:0x6e24 and the table
-        // DGROUP:0x4eec; a new game has no roster entry that matches, so they draw no number
-        // [OPEN: the roster is M5].
-        // The player's ship block [BYTES seg9:0x3550 seg9:0x35ec].
+        // The two roster blocks are not ported [OPEN]. The first (seg9:0x3331-0x344e) counts, per
+        // team, the entries of the table DGROUP:0x4eec that name the player's roster record and
+        // draws (seg9:0x33a0, seg9:0x33ce, with the table DGROUP:0x4fd0 + 6·team) only when one
+        // does; the second (seg9:0x344e-0x357b) draws once (seg9:0x3550) only for a roster record
+        // of another team that holds the player in a slot +0x17 + j with +0x12 + j <= 5 and word
+        // +8 + 2j > 4. Neither draws in a new game (DGROUP:0x4eec is -1 throughout) nor in the
+        // restored game of hazards-0002, whose replay reaches the oracle's words; a game where they
+        // draw puts the port's later draws out of step [BYTES seg9:0x3331-0x357b].
+        // The player's ship block [BYTES seg9:0x357b-0x364e].
         const int16_t v = ship_word(me, 0xce);
         if (400 < v && w.w992 < sub16(idiv16(mul16(w.budget, 3), 5), mul16(w.w994, 50))) {
             int16_t c = i16(idiv16(v, 25) - idiv16(me.w26, 5) + (w.score_level + 10) * 2 - idiv16(w.w992, 5) -
@@ -512,22 +611,7 @@ void generate(World& w, shell::Rng& rng) {
             w.w4ee4[u] = d.s8(0xa5 + k);
             w.hazard_class[u] = d.s8(0xab + k);
         }
-        for (int k = 0; k < 10; ++k) {
-            if (w.pools.allocated(kPoolGatePosts) < d.b[static_cast<std::size_t>(0x232 + k)]) {
-                d.at(0x23c + k) = 0;
-                d.at(0x232 + k) = d.b[static_cast<std::size_t>(0x23c + k)];
-            }
-            SpecialPlace& p = w.places[static_cast<std::size_t>(k)];
-            place_word(p, 0) = d.s8(0x232 + k);
-            place_word(p, 1) = d.s8(0x23c + k);
-            place_word(p, 2) = static_cast<int16_t>(d.s8(0x246 + k) * 80);
-            place_word(p, 3) = d.s8(0x250 + k);
-            place_word(p, 4) = d.s8(0x25a + k);
-            place_word(p, 5) = d.w(0x26f + 4 * k);
-            place_word(p, 6) = d.w(0x271 + 4 * k);
-            place_word(p, 7) = d.s8(0x265 + k);
-        }
-        w.w9344 = d.s8(0x264);
+        restore_places(w);  // seg9:0x45a3-0x4677: the stale-count guard and the place table (places.h)
         w.gates = d.s8(0xad);
     } else {
         // The category draw loop [BYTES seg9:0x3efa-0x4079], then the thin categories
@@ -536,16 +620,26 @@ void generate(World& w, shell::Rng& rng) {
         bool settled = false;
         while (!settled) {
             int16_t sum = 0;
+            int16_t last_sum = 0;
+            int idle = 0;  // accepted draws since S last changed
             do {
                 int16_t c = 0;
                 bool ok = false;
-                while (!ok) {
+                for (int tries = 0; !ok && tries < kCategoryTries; ++tries) {
                     ok = true;
                     c = rmod(rng.rand(), 5);
                     if (add16(w.score_level, 2) < weight[c]) ok = false;
                     if (w.score_level < weight[c] && rmod(rng.rand(), 5) < 3) ok = false;
                     if (w.score_level == 0) ok = true;
                     if ((c == 1 || c == 0) && 120 < add16(w.categories[1], w.categories[0])) ok = false;
+                }
+                if (!ok) {
+                    guard_todo(g_once_category_stuck,
+                               "generator: no category accepted after 10000 draws, the draw loop ends "
+                               "[DESIGN ADR 0016 decision 4]",
+                               "seg9:0x3f74");
+                    sum = add16(target, 1);
+                    break;
                 }
                 int16_t& n = w.categories[static_cast<std::size_t>(c)];
                 n = add16(n, 1);
@@ -563,6 +657,15 @@ void generate(World& w, shell::Rng& rng) {
                 const int16_t limit = idiv16(mul16(w.budget, 3), 4);
                 const int16_t used = add16(add16(mul16(add16(mul16(w.opponents, 2), w.w994), 15), sum), w.w992);
                 if (limit < used) sum = add16(target, 1);
+                idle = sum == last_sum ? idle + 1 : 0;
+                last_sum = sum;
+                if (idle >= kCategoryTries) {
+                    guard_todo(g_once_category_idle,
+                               "generator: 10000 accepted category draws left S as it was, the draw loop "
+                               "ends [DESIGN ADR 0016 decision 4]",
+                               "seg9:0x4079");
+                    sum = add16(target, 1);
+                }
             } while (sum < target);
             settled = true;
             for (int k = 0; k < 5; ++k) {
@@ -590,73 +693,8 @@ void generate(World& w, shell::Rng& rng) {
             w.categories[4] = w.w9ea6;
             // The race buffer GlobalAlloc(0x42, ...) DGROUP:0x92e0 is M6 [OPEN].
         }
-        if (w.categories[4] != 0) {  // the hazard classes of category 4 [BYTES seg9:0x41ae-0x42e0]
-            if (w.categories[4] < 6) {
-                w.w4ee0 = {w.categories[4], 0};
-            } else {
-                const int16_t r = static_cast<int16_t>(rmod(rng.rand(), w.categories[4]) + 1);
-                w.w4ee0 = {r, sub16(w.categories[4], r)};
-            }
-            for (int j = 0; j < 2; ++j) {
-                int16_t best = -1000, idx = -1;
-                for (int c = 1; c < 13; ++c) {
-                    HazardView hc = hazard_class(w, c);
-                    if (hc.b[0] != 2) continue;
-                    const int r = rng.rand();
-                    int16_t v = add16(rmod(r, 90), 50);
-                    if (w.score_level == 0) {
-                        if (w.w1822[static_cast<std::size_t>(c)] == 0) v = add16(rmod(r, 90), 100);
-                        if (5 < hc.s8(5)) v = add16(v, mul16(hc.s8(5), -20));
-                    } else if (w.score_level < hc.s8(5)) {
-                        v = add16(v, mul16(sub16(hc.s8(5), w.score_level), -35));
-                    }
-                    // The race's favourite class DGROUP:0x9f39 + difficulty + 2 course is M6 [OPEN].
-                    v = add16(v, mul16(hc.s8(7), 5));
-                    if (hc.s8(3) == 5 && w.kind == 4) v = add16(v, 35);
-                    if (best < v) {
-                        best = v;
-                        idx = static_cast<int16_t>(c);
-                    }
-                }
-                w.hazard_class[static_cast<std::size_t>(j)] = idx;
-                if (idx >= 0) w.w1822[static_cast<std::size_t>(idx)] = 1;
-            }
-            if (w.hazard_class[1] == w.hazard_class[0]) {
-                w.hazard_class[1] = 0;
-                w.w4ee0 = {add16(w.w4ee0[0], w.w4ee0[1]), 0};
-            }
-        }
-        w.categories[4] = add16(w.w4ee0[1], w.w4ee0[0]);
-        if (w.categories[2] != 0) {  // the hazard classes of category 2 [BYTES seg9:0x42e0-0x43f0]
-            if (w.kind == 6) {
-                w.w4ee4 = {w.w9ea2, w.w9ea4};
-            } else if (5 < w.categories[2]) {
-                const int16_t r = static_cast<int16_t>(rmod(rng.rand(), w.categories[2]) + 1);
-                w.w4ee4 = {r, sub16(w.categories[2], r)};
-            } else {
-                w.w4ee4 = {w.categories[2], 0};
-            }
-            for (int j = 0; j < 2; ++j) {
-                if (w.kind == 6) {
-                    w.w4ee8 = {3, 4};
-                    continue;
-                }
-                int16_t best = -1000, idx = -1;
-                for (int c = 1; c < 13; ++c) {
-                    HazardView hc = hazard_class(w, c);
-                    if (hc.b[0] != 1) continue;
-                    int16_t v = add16(rmod(rng.rand(), 50), 40);
-                    if (w.score_level < hc.s8(5)) v = add16(v, mul16(sub16(hc.s8(5), w.score_level), -20));
-                    if (w.kind == 4 && hc.s8(3) == 5) v = add16(v, 50);
-                    if (c == 3 || c == 4) v = -1500;
-                    if (best < v) {
-                        best = v;
-                        idx = static_cast<int16_t>(c);
-                    }
-                }
-                w.w4ee8[static_cast<std::size_t>(j)] = idx;
-            }
-        }
+        pick_gun_classes(w, rng);    // seg9:0x41ae-0x42f0
+        pick_block_classes(w, rng);  // seg9:0x42f3-0x43ed
         // The record keeps the counts for a revisit [BYTES seg9:0x43f0-0x4490].
         DirView d = dv(w);
         for (int k = 0; k < 5; ++k) d.at(0xa0 + k) = static_cast<std::uint8_t>(w.categories[static_cast<std::size_t>(k)]);
@@ -677,13 +715,16 @@ void generate(World& w, shell::Rng& rng) {
             }
         }
     }
-    // seg10:0x72d8 [OPEN]; DGROUP:0x94c4 = 0, DGROUP:0x9330 = 1 [BYTES seg9:0x4683].
-    if (w.added != 0) {
+    // seg6:0x72d8(5, 5), the particle blocks, draws no rand() [OPEN: the blocks]; DGROUP:0x94c4 = 0,
+    // DGROUP:0x9330 = 1 [BYTES seg9:0x4683-0x4695 seg6:0x72d8-0x73d5].
+    if (w.added != 0) {  // [BYTES seg9:0x469b-0x46ed]
         for (int k = 0; k < 4; ++k) w.w992 = add16(w.w992, mul16(weight[k], w.categories[static_cast<std::size_t>(k)]));
         for (int k = 0; k < 2; ++k) {
             const auto u = static_cast<std::size_t>(k);
-            if (w.w4ee0[u] != 0)
-                w.w992 = add16(w.w992, mul16(static_cast<int16_t>(hazard_class(w, w.hazard_class[u]).s8(5) + 3), w.w4ee0[u]));
+            if (w.w4ee0[u] != 0) {
+                const HazardClass& hc = hazard_class_row(w.classes, w.hazard_class[u]);
+                w.w992 = add16(w.w992, mul16(static_cast<int16_t>(hc.level + 3), w.w4ee0[u]));
+            }
         }
     }
     // The pool-2 units DGROUP:0x932e [BYTES seg9:0x46f6-0x4775].
@@ -1323,49 +1364,6 @@ void place_icon(World& w, shell::Rng& rng, int i) {
     } while (pt_in_rect(ex, r.x, r.y));
 }
 
-namespace {
-
-// seg9:0x4896 for a wave without special places: it clears the table and stores it in the
-// record. With hazards of category 2 or 4 it builds special places, which is M5 [OPEN]
-// [BYTES seg9:0x4896].
-void special_places(World& w, SetupHost& h) {
-    int16_t n = w.categories[2];
-    if (w.w4ee0[0] != 0 &&
-        (hazard_class(w, w.hazard_class[0]).b[2] != 0 || rmod(h.rng.rand(), 3) < 2))
-        n = add16(n, w.w4ee0[0]);
-    if (w.w4ee0[1] != 0 && hazard_class(w, w.hazard_class[1]).b[2] != 0) n = add16(n, w.w4ee0[1]);
-    for (auto& p : w.places) {
-        p.end = 0;
-        p.first = 0;
-    }
-    int16_t level = add16(idiv16(w.score_level, 2), 5);
-    if (9 < level) level = 9;
-    if (idiv16(mul16(level, n), 9) != 0) {
-        say(h, "world: TODO special places seg9:0x4896 (M5)");
-    }
-    w.w9344 = 0;
-    if (40 < w.pools.allocated(kPoolGatePosts)) {
-        // The cap of 40 (seg9:0x4896's tail) with its record updates [OPEN].
-        w.pools.set_in_use(kPoolGatePosts, 40);
-        w.pools.set_allocated(kPoolGatePosts, 40);
-    }
-    DirView d = dv(w);
-    for (int k = 0; k < 10; ++k) {
-        const SpecialPlace& p = w.places[static_cast<std::size_t>(k)];
-        d.at(0x232 + k) = static_cast<std::uint8_t>(place_word(p, 0));
-        d.at(0x23c + k) = static_cast<std::uint8_t>(place_word(p, 1));
-        d.at(0x246 + k) = static_cast<std::uint8_t>(place_word(p, 2) / 80);
-        d.at(0x250 + k) = static_cast<std::uint8_t>(place_word(p, 3));
-        d.at(0x25a + k) = static_cast<std::uint8_t>(place_word(p, 4));
-        d.set_w(0x26f + 4 * k, place_word(p, 5));
-        d.set_w(0x271 + 4 * k, place_word(p, 6));
-        d.at(0x265 + k) = static_cast<std::uint8_t>(place_word(p, 7));
-    }
-    d.at(0x264) = 0;
-}
-
-}  // namespace
-
 void place_gates(World& w, SetupHost& h) {
     // seg9:0x10d4 [BYTES seg9:0x10d4 seg9:0x11e7 seg9:0x1218 seg9:0x18b8 seg9:0x18cc seg9:0x1aaf
     // seg9:0x1be0]
@@ -1467,7 +1465,10 @@ void place_gates(World& w, SetupHost& h) {
         if (k == 2) w.gate[1].w12 = 1;
         if (k == 4) w.gate[2].w12 = 2;
     }
-    if (w.added != 0 && w.kind != 6) special_places(w, h);
+    // seg9:0x4896 (places.h). Its view-origin copies DGROUP:0x240c / 0x2410 are not handed to
+    // the view: seg8:0x0 rewrites them at the wave's first frame and no reader before it is
+    // known [OPEN s6-places.md "Later stages" S3].
+    if (w.added != 0 && w.kind != 6) (void)make_special_places(w, h.rng);  // [BYTES seg9:0x1655-0x1664]
 
     // The hazards [BYTES seg9:0x10d4 seg9:0x18b8 seg9:0x18cc seg9:0x1aaf seg9:0x1be0].
     for (int k = n_posts; k < p.in_use(kPoolGatePosts); ++k) {
@@ -1484,13 +1485,11 @@ void place_gates(World& w, SetupHost& h) {
         if (w.added == 0 && w.kind != 6) {
             x = d.w(4 * k);
             y = d.w(4 * k + 2);
-            e.at(0x3d82 - kDgPool8) = -1;
-            for (int q = 0; q < w.w9344; ++q)
-                if (in_place_range(w.places[static_cast<std::size_t>(q)], k)) e.at(0x3d82 - kDgPool8) = static_cast<int16_t>(q);
+            e.at(0x3d82 - kDgPool8) = place_of_record(w, k);  // the last match [BYTES seg9:0x1837-0x1866]
         } else {
             bool found = false;
             for (int q = 0; q < w.w9344; ++q) {
-                if (in_place_range(w.places[static_cast<std::size_t>(q)], k)) {
+                if (in_place_range(place_at(w, q), k)) {  // the first match [BYTES seg9:0x169a-0x16d5]
                     found = true;
                     e.at(0x3d82 - kDgPool8) = static_cast<int16_t>(q);
                     r.b54 = 1;
@@ -1511,9 +1510,9 @@ void place_gates(World& w, SetupHost& h) {
                             if (distance_cells(c.x, c.y, x, y, dx, dy, cells_x, cells_y) < 150) ok = false;
                         }
                         for (int q = 0; q < w.w9344; ++q) {
-                            const SpecialPlace& pl = w.places[static_cast<std::size_t>(q)];
-                            if (distance_cells(place_word(pl, 5), place_word(pl, 6), x, y, dx, dy, cells_x, cells_y) <
-                                add16(sar16(place_word(pl, 2), 3), 200))
+                            const SpecialPlace pl = place_at(w, q);
+                            if (distance_cells(pl.x, pl.y, x, y, dx, dy, cells_x, cells_y) <
+                                add16(sar16(pl.radius, 3), 200))
                                 ok = false;
                         }
                         for (int q = 0; q < k; ++q) {
@@ -1522,7 +1521,9 @@ void place_gates(World& w, SetupHost& h) {
                         }
                     }
                 }
-                // A race takes seg9:0x225a's position (M6) [OPEN].
+                // A race takes seg9:0x225a's position (M6, ruling R3).
+                if (w.kind == 6)
+                    guard_todo(g_once_race_position, "a race hazard's position seg9:0x225a (M6)", "seg9:0x17f5");
             }
         }
         r.x = x;
@@ -1538,7 +1539,7 @@ void place_gates(World& w, SetupHost& h) {
             r.on_damage.set(kDamageGeneric);
             r.on_destroy.set(kDestroyGeneric);
             const int16_t cls = k < add16(n_posts, w.w4ee4[0]) ? w.w4ee8[0] : w.w4ee8[1];
-            e.at(0x3d5a - kDgPool8) = hazard_class(w, cls).s8(3);
+            e.at(0x3d5a - kDgPool8) = hazard_class(w, cls).weapon;
             e.at(0x3d80 - kDgPool8) = cls;
             if (cls == 3) {
                 r.gap = side(w, 4);
@@ -1565,22 +1566,22 @@ void place_gates(World& w, SetupHost& h) {
             e.at(0x3d6c - kDgPool8) = 2;
             const std::size_t sel = (add16(add16(n_posts, w.categories[2]), w.w4ee0[0]) <= k) ? 1 : 0;
             const int16_t cls = w.hazard_class[sel];
-            HazardView hc = hazard_class(w, cls);
-            e.at(0x3d70 - kDgPool8) = hc.w(0xe);
-            e.at(0x3d72 - kDgPool8) = hc.w(0x10);
-            e.at(0x3d7a - kDgPool8) = hc.s8(1);
-            e.at(0x3d5a - kDgPool8) = hc.s8(3);
-            e.at(0x3d68 - kDgPool8) = hc.s8(4);
-            r.mass = hc.w(0xa);
-            r.b54 = w.kind == 6 ? 1 : hc.b[2];
+            const HazardClass& hc = hazard_class(w, cls);
+            e.at(0x3d70 - kDgPool8) = hc.graphic_a;
+            e.at(0x3d72 - kDgPool8) = hc.graphic_b;
+            e.at(0x3d7a - kDgPool8) = hc.image_key;
+            e.at(0x3d5a - kDgPool8) = hc.weapon;
+            e.at(0x3d68 - kDgPool8) = hc.burst;
+            r.mass = hc.mass;
+            r.b54 = w.kind == 6 ? 1 : hc.stationary;
             r.blast_size = 9;
-            r.max_damage = hc.w(0xc);
-            if (r.max_damage < (r.damage < 0 ? -r.damage : r.damage)) r.state = 1;
+            r.max_damage = hc.max_damage;
+            if (r.max_damage < abs16(r.damage)) r.state = 1;  // seg9:0x88ba [BYTES seg9:0x1b19-0x1b2c]
             if (e.at(0x3d5a - kDgPool8) != 4) r.flame = 5;
             if (w.added != 0 && e.at(0x3d5a - kDgPool8) == -1) {
                 if ((rng.rand() & 1) == 0) e.at(0x3d5a - kDgPool8) = -3;
             } else if (w.added == 0 && e.at(0x3d5a - kDgPool8) == -1 && r.damage < 0) {
-                r.damage = static_cast<int16_t>(-r.damage);
+                r.damage = sub16(0, r.damage);  // [BYTES seg9:0x1baf]
                 e.at(0x3d5a - kDgPool8) = -3;
             }
             e.at(0x3d80 - kDgPool8) = cls;
@@ -1589,10 +1590,21 @@ void place_gates(World& w, SetupHost& h) {
             r.radar_draw.set(kRadarDot);
             r.on_damage.set(kDamageGeneric);
             r.on_destroy.set(kDestroyPickup);
-            // seg10:0x18b0 into DGROUP:0x3d6e and seg10:0x533a are M5 [OPEN].
-            r.gap = sprite_side(hc.s8(9), w.size);
-            r.size = sprite_side(hc.s8(8), w.size);
-            r.extent = shl16(hc.s8(8), 3);
+            // seg10:0x18b0(+0x22, +0x20, +0x2a, fan, class) before the size stores, which read the
+            // class bytes +8/+9 it writes (hc refers to the row) [BYTES seg9:0x1c18-0x1c32]; then
+            // seg10:0x533a(weapon) for a weapon above 0 with W(w)+0x0a != 0 [BYTES seg9:0x1c38-0x1c54]
+            // (hazard_images.h) (M5 s6 IMAGES).
+            HazardEntry he = hazard_entry(w, k);
+            const std::optional<std::int16_t> built =
+                h.hazard_image ? h.hazard_image(w, hazard_image_request(e, w.classes)) : std::nullopt;
+            const std::int16_t image_slot = built.value_or(he.image_slot());
+            const std::int16_t gun_weapon = he.weapon();
+            if (gun_weapon > 0 && missile_state().words.word(gun_weapon, wofs::kKind) != 0 && h.hazard_weapon_image)
+                h.hazard_weapon_image(gun_weapon);
+            r.gap = sprite_side(hc.cell_gap, w.size);
+            r.size = sprite_side(hc.cell_side, w.size);
+            r.extent = shl16(hc.cell_side, 3);
+            he.image_slot() = image_slot;  // [BYTES seg9:0x1cb3]
         }
         if (e.at(0x3d5a - kDgPool8) == 1)
             e.at(0x3d60 - kDgPool8) = static_cast<int16_t>(rmod(rng.rand(), 7) * 500 + 600);
@@ -1609,29 +1621,31 @@ void place_gates(World& w, SetupHost& h) {
             r.y = sub16(r.y, idiv16(r.extent, 2));
         }
         for (int q = 0; q < w.w9344; ++q) {
-            if (in_place_range(w.places[static_cast<std::size_t>(q)], k)) {
+            if (in_place_range(place_at(w, q), k)) {
                 r.b54 = 1;
                 break;
             }
         }
     }
-    // seg10:0x1dd8 [OPEN]. Icons at the special places [BYTES seg9:0x10d4].
+    // seg10:0x1dd8, the image cache's eviction, after the hazard loop [BYTES seg9:0x1e54]
+    // (hazard_images.h) (M5 s6 IMAGES).
+    if (h.evict_hazard_images) h.evict_hazard_images(w);
+    // Icons at the special places [BYTES seg9:0x10d4].
     int16_t slot = 0;
     for (int q = 0; q < w.w9344; ++q) {
-        const SpecialPlace& pl = w.places[static_cast<std::size_t>(q)];
+        const SpecialPlace pl = place_at(w, q);
         const bool first = q == 0;
-        if (first || (place_word(w.places[static_cast<std::size_t>(q - 1)], 5) != place_word(pl, 5) &&
-                      place_word(w.places[static_cast<std::size_t>(q - 1)], 6) != place_word(pl, 6))) {
+        if (first || (place_at(w, q - 1).x != pl.x && place_at(w, q - 1).y != pl.y)) {
             if (slot < p.records(kPoolIcons)) {
                 ObjectRecord& o = p.rec(kPoolIcons, slot);
                 o.b54 = 1;
                 o.vy = 0;
                 o.vx = o.vy;
-                o.x = sub16(place_word(pl, 5), 0x80);
-                o.y = sub16(place_word(pl, 6), 0x80);
+                o.x = sub16(pl.x, 0x80);
+                o.y = sub16(pl.y, 0x80);
             }
             slot = add16(slot, 1);
-            w.w992 = add16(w.w992, mul16(add16(sub16(place_word(pl, 1), place_word(pl, 0)), 5), 2));
+            w.w992 = add16(w.w992, mul16(add16(sub16(pl.end, pl.first), 5), 2));
         }
     }
     if (w.kind == 6 && p.in_use(kPoolIcons) != 0) {  // the race lines the icons up (M6)
@@ -1781,6 +1795,11 @@ void place(World& w, SetupHost& h) {
 void state1_load(World& w, SetupHost& h) {
     // seg10:0x0 -> seg9:0x22b4(0) [BYTES seg10:0xad]
     load(w, h);
+    // seg10:0x2ffa at seg10:0xb4, after the load: the class table is filled after this first
+    // generator run, so a process's first run finds no class and draws none of the 16 + 8 pick
+    // draws; the counting run of the briefing entry (seg9:0x5d3c) finds it filled
+    // (hazards.md 3.1) [BYTES seg10:0xad-0xb4 seg10:0x2ffa-0x3208].
+    fill_hazard_classes(w.classes);
 }
 
 namespace {

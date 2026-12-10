@@ -15,6 +15,7 @@
 #include "world/ambulance.h"
 #include "world/update.h"
 #include "world/wave_end.h"
+#include "pool_counts.h"
 
 using namespace is::world;
 
@@ -79,6 +80,7 @@ struct Rig {
     std::uint32_t now = 100000;
 
     Rig() {
+        is::test::counts_as_loaded(w.pools);
         fh.w = &w;
         g.now = now;
         w.player = 0;

@@ -1,7 +1,9 @@
 #include "briefing/briefing.h"
 
 #include "briefing/lang_format.h"
+#include "world/collide.h"
 #include "world/effects.h"
+#include "world/hazard_blocks.h"
 #include "world/relations.h"
 #include "world/world.h"
 
@@ -10,7 +12,57 @@
 
 namespace is::briefing {
 
+static_assert(kHazardEntries == world::kPool8Max, "the pool-8 entry table holds 80 entries");
+static_assert(kWeaponNameWords == world::kWeaponTableBlocks, "the weapon table's 28 blocks");
+
 namespace {
+
+// %D's code 7 adds 10000 to a name's string id: the plural [BYTES seg3:0x155c-0x156c].
+constexpr std::int16_t kPluralOffset = 10000;
+// seg17:0x7614's strings: the format 3025, MOVING 2073 / STATIONARY 2072, THEIR GUNS 2077 and the
+// difficulties VERY HARD 2079, HARD 2080, NOT TOO HARD 2081 [BYTES seg17:0x7645-0x7665
+// seg17:0x767f seg17:0x76bd seg17:0x76cc].
+constexpr int kHazardPageFormat = 3025;
+constexpr int kMoving = 2073, kStationary = 2072, kTheirGuns = 2077;
+constexpr int kVeryHard = 2079, kHard = 2080, kNotTooHard = 2081;
+// The mass thresholds of the difficulty, signed `jle` [BYTES seg17:0x763d seg17:0x7656].
+constexpr int kVeryHardMass = 1200, kHardMass = 700;
+// The weapon byte 1 (RING OF DEATH, the turret's): its page says THEIR GUNS (`dec dl`) [BYTES
+// seg17:0x7695-0x7697].
+constexpr int kTurretWeapon = 1;
+// The two hazard phases, DGROUP:0x93aa = 8 (the class DGROUP:0x4ed4) and 9 (DGROUP:0x4ed6).
+constexpr int kFirstHazardPhase = 8;
+
+// The ADR 0016 guards' log-once flags (world::guard_todo), one per site.
+bool g_once_entry_search = false;  // seg17:0x4e9 / 0x529: an entry outside the 80-entry table
+bool g_once_entry_slide = false;   // seg17:0x1bef: the same for the slide-in's record
+bool g_once_entry_name = false;    // seg3:0x1817: the same for %D type 8's record
+bool g_once_record = false;        // seg17:0x1c2e: a pool-8 record past the allocated block
+bool g_once_no_record = false;     // seg17:0x4f2: phase 8 or 9 with no record of its class
+bool g_once_page_class = false;    // seg17:0x7614: a class outside the table's rows
+bool g_once_weapon = false;        // seg17:0x768e: the weapon word outside the weapon table
+
+// Entry k of the pool-8 table, or a zeroed entry outside the 80 entries, logged once at the
+// reading site `address` [DESIGN ADR 0016 decision 2] (the original reads the bytes past
+// DGROUP:0x3d50 + 0x34·80, the class table).
+HazardEntryWords entry_at(const HazardInputs& hz, int k, bool& once, const char* address) {
+    if (k < 0 || k >= kHazardEntries) {
+        world::guard_todo(once, "a pool-8 entry outside the 80-entry table DGROUP:0x3d50 reads 0", address);
+        return {};
+    }
+    return hz.entries[static_cast<std::size_t>(k)];
+}
+
+// Record k's cell and gutter, or the zeroed scratch record past the allocated block [DESIGN
+// ADR 0016 decision 2].
+HazardCell record_at(const HazardInputs& hz, int k) {
+    if (k < 0 || k >= static_cast<int>(hz.records.size())) {
+        world::guard_todo(g_once_record, "a pool-8 record past the allocated block reads the scratch record",
+                          "seg17:0x1c2e");
+        return {};
+    }
+    return hz.records[static_cast<std::size_t>(k)];
+}
 
 // The byte before the measured word in the two typers' word measure is a never-written stack
 // byte (bp - 0x44) [BYTES seg9:0x909b seg17:0x2c5a]. The port measures a space there [OPEN:
@@ -168,24 +220,112 @@ std::string count_text(Strings& s, int n, int id) {
     return std::to_string(n) + " " + s.lang(n == 1 ? id : id + 10000);
 }
 
-std::string d_text(Strings& s, const Slot& slot, bool* todo) {
+// ---- the hazards the briefing names (M5 stage 6, track BRIEFING)
+
+HazardInputs hazard_inputs(const world::World& w) {
+    HazardInputs hz;
+    hz.classes = {w.hazard_class[0], w.hazard_class[1]};  // DGROUP:0x4ed4, DGROUP:0x4ed6
+    hz.in_use = w.pools.in_use(world::kPoolGatePosts);    // DGROUP:0x9416
+    for (int k = 0; k < kHazardEntries; ++k) {
+        const world::HazardEntryView e = world::hazard_entry(w, k);
+        hz.entries[static_cast<std::size_t>(k)] = {e.kind(), e.image_slot(), e.class_id()};
+    }
+    // The block holds DGROUP:0x92fc records; the port's storage may hold more (the start-up's ten).
+    const int n = std::min<int>(w.pools.allocated(world::kPoolGatePosts), w.pools.records(world::kPoolGatePosts));
+    for (int k = 0; k < n; ++k) {
+        const world::ObjectRecord& o = w.pools.rec(world::kPoolGatePosts, k);
+        hz.records.push_back({o.size, o.gap});
+    }
+    hz.table = w.classes;
+    for (int k = 0; k < kWeaponNameWords; ++k)
+        hz.weapon_names[static_cast<std::size_t>(k)] = world::weapon_word(k, 0);  // W(k)+0x00
+    return hz;
+}
+
+int hazard_record(const HazardInputs& hz, int cls) {
+    // [BYTES seg17:0x4d0-0x4f2 seg17:0x510-0x52f]: `cmp [bx + 0x3d80], ax` against DGROUP:0x4ed4
+    // (phase 9: DGROUP:0x4ed6), the loop's exit `jge` on DGROUP:0x9416; the counter [bp - 4] goes
+    // to DGROUP:0x946e.
+    int c = 0;
+    for (; c < hz.in_use; ++c)
+        if (entry_at(hz, c, g_once_entry_search, "seg17:0x4e9").cls == cls) break;
+    if (c >= hz.in_use)  // seg17:0x4e0 / seg17:0x520: no record of the class [DESIGN ADR 0016 decision 2]
+        world::guard_todo(g_once_no_record,
+                          "briefing phase 8/9 with no record of its class reads entry and record DGROUP:0x9416",
+                          "seg17:0x4f2");
+    return c;
+}
+
+SlideKind hazard_slide_kind(const HazardInputs& hz, int c) {
+    SlideKind k = slide_kind(8);
+    const HazardEntryWords e = entry_at(hz, c, g_once_entry_slide, "seg17:0x1bef");
+    k.slot = e.slot;  // word DGROUP:0x3d6e + 0x34c [BYTES seg17:0x1bef-0x1bf6]
+    // sext8(byte DGROUP:0x4d98 + 0x14·class): the stored side at Size 1 (`cbw`) [BYTES
+    // seg17:0x1c03-0x1c10]
+    k.base = world::hazard_class_row(hz.table, e.cls).cell_side;
+    const HazardCell r = record_at(hz, c);  // far DGROUP:0x1e18 + 0x70c [BYTES seg17:0x1c1e-0x1c58]
+    k.cell = r.cell;
+    k.gutter = r.gutter;
+    return k;
+}
+
+std::string hazard_page_text(Strings& s, const world::HazardClass& row, int weapon_name) {
+    // [BYTES seg17:0x7614-0x76e3]. A store of 2089 for class 11 at seg17:0x762e is overwritten on
+    // every path below it [BYTES seg17:0x7627-0x766a].
+    const int mass = row.mass;  // word +0x0a, signed
+    const int difficulty = mass > kVeryHardMass ? kVeryHard : mass > kHardMass ? kHard : kNotTooHard;
+    const std::int16_t name = world::add16(row.name_id, kPluralOffset);  // word +0x12 + 10000, a 16-bit add
+    const int stationary = static_cast<std::int8_t>(row.stationary);    // sext8(byte +2)
+    const int w = row.weapon;                                            // sext8(byte +3)
+    // seg10:0xa332(far DGROUP:0x6078, 3025, 1, ...), cdecl, writing from position 0 [BYTES
+    // seg17:0x7684-0x76d9]. The formatter's %? reads its three words whatever the output flag, so
+    // the list stays aligned when the SHOOT group is off [BYTES seg10:0xa713-0xa751].
+    const std::vector<FArg> args = {
+        FArg(name),         // %S: the plural
+        FArg(stationary),   // %?: STATIONARY for 1, MOVING for 0
+        FArg(kMoving),
+        FArg(kStationary),
+        FArg(w <= 0 ? 1 : 0),  // %<: POSE NO THREAT
+        FArg(w > 0 ? 1 : 0),   // %<: SHOOT ... AT NEARBY SHIPS
+        FArg(w == kTurretWeapon ? 1 : 0),  // %?: THEIR GUNS for the turret, else the weapon's name
+        FArg(weapon_name),
+        FArg(kTheirGuns),
+        FArg(name),         // %S
+        FArg(difficulty),   // %S
+    };
+    return lang_format(s.lang(kHazardPageFormat), args, [&s](int id) { return s.lang(id); });
+}
+
+std::string hazard_name(Strings& s, const HazardInputs& hz, int rec) {
+    const HazardEntryWords e = entry_at(hz, rec, g_once_entry_name, "seg3:0x1817");
+    // The kind's name (world/hazard_blocks.h hazard_name_id), + 10000 for the plural.
+    const std::int16_t id =
+        world::hazard_name_id(static_cast<std::int16_t>(e.kind), static_cast<std::int16_t>(e.cls), hz.table);
+    return id < 0 ? std::string{} : s.lang(world::add16(id, kPluralOffset));
+}
+
+std::string d_text(Strings& s, const Slot& slot, bool* todo, const HazardInputs* hz) {
     // Code 7 adds 10000 to the string id [BYTES seg10:0xa787 seg3:0x155c].
     switch (slot.type) {
     case 3: return upper_name(s.lang(10153));
     case 9: return upper_name(s.lang(10170));
+    case 8:
+        if (hz) return upper_name(hazard_name(s, *hz, slot.arg));
+        if (todo) *todo = true;  // no pool-8 words were handed in
+        return {};
     default:
-        if (todo) *todo = true;  // type 8: the ship-class tables of M3 [OPEN]
+        if (todo) *todo = true;
         return {};
     }
 }
 
-std::string generated_text(Strings& s, const GeneratedPlan& p, bool* todo) {
+std::string generated_text(Strings& s, const GeneratedPlan& p, bool* todo, const HazardInputs* hz) {
     std::string t;
     if (p.lead) t += s.lang(p.lead);
     if (p.lead_space) t += " ";  // DGROUP:0xa5f
     if (p.body == 3036) {
         std::vector<std::string> names;
-        for (const Slot& sl : p.slots) names.push_back(d_text(s, sl, todo));
+        for (const Slot& sl : p.slots) names.push_back(d_text(s, sl, todo, hz));
         std::string list;
         for (std::size_t i = 0; i < names.size(); ++i) {
             if (i > 0) list += i + 1 == names.size() ? s.lang(797) + " " : std::string(", ");
@@ -478,9 +618,14 @@ SlideKind slide_kind(int kind) {
     switch (kind) {
     case 3: return {kSlotRocks, 0x96, 0x12, 0x2c, 40, 6};
     case 7: return {kSlotStrip, 0xbe, 0x0a, 0x28, 40, 6};
-    // Kind 8: slot word DGROUP:0x3d6e + 0x34c and base byte DGROUP:0x4d98 + 0x14 * word
-    // DGROUP:0x3d80 + 0x34c, both M3 [OPEN: seg17:0x1be9]; the port uses base 40.
-    case 8: return {-1, 0x70, 0x10, 40, 40, 6};  // -1: no slot the port knows
+    // Kind 8: 0x70 frames and 0x10 cells (a/2 runs through the 16 headings); the slot, the base
+    // and the cell and gutter are the record DGROUP:0x946e's (hazard_slide_kind) [BYTES
+    // seg17:0x1be9-0x1c10]. An empty slot is the cache's DC 0, which draws nothing.
+    case 8: {
+        SlideKind k{-1, 0x70, 0x10, 0, 0, 0};
+        k.stand_in = false;
+        return k;
+    }
     // Kind 9, the viruses' page: slot 0x16 (DGROUP:0x3a14, IGRAPHIC #340's nine cells at 5 + 42k,
     // seg10:0x58ce) and pool-9 record 0's cell 38 and gutter 4 at Size 1 (virus_cell,
     // virus_gutter), so each frame stretches a 38 x 38 window at 4 + 42·(a/2) with the cell's black
@@ -720,10 +865,8 @@ int Briefing::enter(shell::GameState& s, const Setup& setup) {
         text = cut_at_nul(h_.page(id), 0xffff);
     } else {
         // seg9:0x91b0 reads the wave set-up's counts (Setup::generated, from the World) (M4 s4
-        // fixer B).
-        bool todo = false;
-        text = generated_text(h_, generated_plan(setup.generated), &todo);
-        if (todo) h_.todo("generated briefing: %D type 8 ship classes", "seg3:0x1817");
+        // fixer B) and names a hazard slot's pool-8 record through %D type 8 (Setup::hazards).
+        text = generated_text(h_, generated_plan(setup.generated), nullptr, &setup.hazards);
         if (text.size() > 1999) text.resize(1999);  // the 2000-byte block DGROUP:0x93a8
     }
     enter_text(s, setup, std::move(text));
@@ -873,6 +1016,9 @@ int Briefing::held(int init, const char* what, const char* address) {
 void Briefing::slide_draw(const SlideKind& k, int x, int y, int sz, int sx, int sy, int sw) {
     if (c_.has_slot(k.slot)) {
         c_.slot_blit(k.slot, x, y, sz, sz, sx, sy, sw, sw);
+    } else if (!k.stand_in && c_.ship_sheets_linked()) {
+        // An empty slot of the program's image table: the StretchBlt from DC 0 draws nothing
+        // [BYTES seg17:0x1cc5-0x1cde seg10:0x18d4-0x1908].
     } else {
         // The slot's picture comes with the wave set-up (M3): the destination's outline
         // [OPEN: seg17:0x1cde].
@@ -889,6 +1035,8 @@ int Briefing::slide_in(int init, int kind) {
         k.cell = virus_cell(setup_.size_level);
         k.gutter = virus_gutter(setup_.size_level);
     }
+    // Kind 8 reads the record DGROUP:0x946e's words on every call [BYTES seg17:0x1be9-0x1c58].
+    if (kind == 8) k = hazard_slide_kind(setup_.hazards, hazard_rec_);
     const int W = setup_.W;
     const int T = box_.pt, Yb = box_.pb;
     if (init) {
@@ -1306,18 +1454,54 @@ int Briefing::routine(shell::GameState& s, int p, int init) {
     case 7:
         if (wave_ != 1 || f.f92f0 == 0) return skip;
         return defenders(init);
-    case 8:
+    case 8:  // the gun class DGROUP:0x4ed4 [BYTES seg17:0x279 seg17:0x4b9]
         if (f.f4ee0 == 0) return skip;
-        if (init) h_.todo("briefing phase 8 ship lookup and page seg17:0x7614", "seg17:0x4b9");
-        return slide_in(init, 8);
-    case 9:
+        return hazards(0, init);
+    case 9:  // the gun class DGROUP:0x4ed6 [BYTES seg17:0x280 seg17:0x4fa]
         if (f.f4ee2 == 0) return skip;
-        if (init) h_.todo("briefing phase 9 ship lookup and page seg17:0x7614", "seg17:0x4b9");
-        return slide_in(init, 8);
+        return hazards(1, init);
     case 11: return ship(init);
     default:  // 10 and 12-17: the help window's pages only
         return skip;
     }
+}
+
+int Briefing::hazards(int i, int init) {
+    // The gate words DGROUP:0x4ee0 / 0x4ee2 are tested by the caller (`cmp word, 0`: a negative
+    // count after the 40-record cap passes) [BYTES seg17:0x279-0x289 seg17:0x4b9-0x4be
+    // seg17:0x4fa-0x4ff].
+    if (init) {
+        // seg17:0x4b9 / seg17:0x4fa raise DGROUP:0x91f8 around seg9:0x6624, which returns at once
+        // in state 3 (its latch DGROUP:0x93b0, set by the briefing entry's own call), so the init's
+        // only effects are DGROUP:0x946e and the slide-in's init [BYTES seg17:0x4c3-0x4cc
+        // seg9:0x6633-0x663c seg9:0x5e5d].
+        hazard_rec_ = hazard_record(setup_.hazards, setup_.hazards.classes[static_cast<std::size_t>(i)]);
+    }
+    return slide_in(init, 8);  // seg17:0x1b3e(init, 8) [BYTES seg17:0x236-0x23f seg17:0x447-0x44d]
+}
+
+std::string Briefing::hazard_page(int i) const {
+    // seg17:0x7614(i): q = word DGROUP:0x4ed4 + 2i [BYTES seg17:0x7622].
+    const int q = setup_.hazards.classes[static_cast<std::size_t>(i)];
+    if (q < 0 || q >= world::kHazardClassRows) {
+        // A class of -1 reads row -1 of DGROUP:0x4d90 in the original: an empty page [DESIGN ADR
+        // 0016 decision 2].
+        world::guard_todo(g_once_page_class, "seg17:0x7614 for a class outside DGROUP:0x4d90: an empty page",
+                          "seg17:0x7614");
+        return {};
+    }
+    const world::HazardClass& row = setup_.hazards.table[static_cast<std::size_t>(q)];
+    // word DGROUP:0x2f54 + 0x50·w: the FAN's w = -1 reads DGROUP:0x2f04, outside the weapon table,
+    // which reads 0 (its %? group is off, so nothing shows) [DESIGN ADR 0016 decision 2] [BYTES
+    // seg17:0x7684-0x768e].
+    const int w = row.weapon;
+    int weapon_name = 0;
+    if (w >= 0 && w < kWeaponNameWords)
+        weapon_name = setup_.hazards.weapon_names[static_cast<std::size_t>(w)];
+    else
+        world::guard_todo(g_once_weapon, "seg17:0x7614's weapon word outside the weapon table reads 0",
+                          "seg17:0x768e");
+    return hazard_page_text(h_, row, weapon_name);
 }
 
 void Briefing::load_page(int phase, int kind, Tick hold) {
@@ -1325,7 +1509,9 @@ void Briefing::load_page(int phase, int kind, Tick hold) {
     // the port yet: 0.
     const int id = page_resource(kind, 0, 0);
     std::string text;
-    if (id == 0) {
+    if (kind == kFirstHazardPhase || kind == kFirstHazardPhase + 1) {
+        text = hazard_page(kind - kFirstHazardPhase);  // seg17:0x7614(0) / (1) [BYTES seg17:0x3122-0x3169]
+    } else if (id == 0) {
         h_.todo("generated briefing page kind " + std::to_string(kind), "seg17:0x30b0");
     } else {
         text = cut_at_nul(h_.page(id), 2000);  // the zero-filled 2000-byte block DGROUP:0x6078

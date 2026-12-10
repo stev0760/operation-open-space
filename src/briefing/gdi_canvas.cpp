@@ -139,6 +139,10 @@ gfx::ImagePtr GdiCanvas::slot_image(int slot) {
     if (slot >= kSlotShipBase) return world::slot_image(slot);
     // Slots 0 and 0x16, the DEF sheet and the virus cells the load built (M5 s5).
     if (slot == kSlotDefenders || slot == kSlotViruses) return world::slot_image(slot);
+    // The hazard slots of seg10:0x18b0's cache, 0x17 ... 0x1b, and slot 1 for a full cache: the
+    // pictures of phases 8 and 9 [BYTES seg17:0x1bef seg17:0x1cc5-0x1cca] (M5 s6).
+    if (slot == kSlotHazardFull || (slot >= kSlotHazardFirst && slot <= kSlotHazardLast))
+        return world::slot_image(slot);
     if (slot != kSlotStrip) return {};
     if (!strip_tried_) {
         strip_tried_ = true;

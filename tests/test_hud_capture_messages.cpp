@@ -122,7 +122,7 @@ TEST_CASE("hud target: seg13:0x371c and seg3:0x0") {
     v.def_00 = [](int r) { return r == 1 ? 15 : 0; };
     v.def_pool = [](int) { return -1; };
     v.def_rec = [](int) { return 0; };
-    v.gate_post_live = [](int) { return true; };
+    v.targetable_hazard = [](int) { return true; };
     CHECK(target_valid(v, 0, 1));
     st[{0, 1}] = 1;  // a captured icon: `state` 1
     CHECK(!target_valid(v, 0, 1));

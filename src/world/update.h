@@ -176,12 +176,6 @@ public:
     // The list of the frame's visibility pass (DGROUP:0x507c / 0x50e0, count DGROUP:0x9146);
     // the default is last_visibility().
     virtual const VisibilityGlobals* visible_list() { return last_visibility(); }
-    // The routines seg12:0x633e calls for the hazards (M5): seg12:0x390e(i) (kind 1),
-    // seg12:0x5636(i) (kind 2), seg12:0x7006 (every other frame). The M5 port of seg12:0x5636
-    // must clear World::w949e (DGROUP:0x949e) as it does at seg12:0x5ef8, which gates the
-    // hazard marks' erase [BYTES seg12:0x5ef8 seg12:0x6408] (M3 s4 fixer, review L12).
-    virtual void hazard(int kind, int i) { (void)kind, (void)i; }
-    virtual void seg12_7006() {}
     // seg12:0x1d79-0x1dc3: seg8:0x546c(post mass, extent + 2, &vy, &vx, hit), then
     // seg8:0x5df2(8, r, hit pool, hit rec, amount), its result ignored (s1-hit.md 4)
     // [BYTES seg12:0x1da9 seg12:0x1dae seg12:0x1dbe seg12:0x1dc3].
@@ -368,13 +362,9 @@ void move_rocks(UpdateCtx& c);
 // frame's view, visibility list, rand() and DGROUP:0x943a / 0x943c / 0x9454 (M4 s2 CAPTURE).
 CollideCtx frame_collide_ctx(UpdateCtx& c, World& w);
 
-// ---- the pool-8 mover seg12:0x633e (work/analysis/m3/s4-draw.md 1) (M3 s4 DRAW)
+// ---- the gates (work/analysis/m3/s4-draw.md 1) (M3 s4 DRAW); the pool-8 mover seg12:0x633e that
+// calls them is hazard_blocks.h move_hazard_pool (M5 s6).
 
-// seg12:0x633e [BYTES seg12:0x633e-0x649f]: DGROUP:0x94a0, seg12:0x7006 every other frame, the
-// oscillator DGROUP:0x0d08, the kind dispatch of the in-use pool-8 records with `state` 0 (kind
-// 1 and 2 go to the host, kind 3 runs seg12:0x1776 for the pair and skips the second post), the
-// hazard marks' erase and the two deadlines.
-void move_pool8(UpdateCtx& c, World& w);
 // seg12:0x1776(p) [BYTES seg12:0x1776-0x1f75]: gate p's posts 2p, 2p + 1: the beam brush
 // index, the moving gate, the posts through seg8:0xb76 from slot 1 (heat <= 2, SRCCOPY) or
 // slot 2 under DGROUP:0x3b74 (MERGECOPY), the beam (r1 only: the erase of the old position,

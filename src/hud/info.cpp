@@ -377,6 +377,10 @@ void Info::target_picture(int flag) {
     if (p.picture && p.slot == 5 && c_.has(Img::kLogoStrip))
         c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kLogoStrip, p.sx, p.sy, p.sw, p.sh,
                        kSrcCopy);
+    // Pool 8: the slot the entry word +0x1e names, SRCCOPY [BYTES seg13:0x5d4e-0x5d59
+    // seg13:0x60bd-0x60e1] (M5 s6 IMAGES).
+    if (p.picture && p.hazard && c_.has(Img::kHazardSheet))
+        c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kHazardSheet, p.sx, p.sy, p.sw, p.sh, kSrcCopy);
     // Pools 2 and 9: slot 0 with MERGECOPY and the brush DGROUP:0x576c[E.state + DGROUP:0xb6a], slot
     // 0x16 SRCCOPY [BYTES seg13:0x5cb0-0x5cda seg13:0x5cfd seg13:0x60bd-0x60f2] (M5 s5).
     if (p.pool_picture) {
@@ -439,7 +443,7 @@ bool Info::code_accepts(int pool, int rec, int code) const {
     case 0: return true;
     case 1: return pool == 0xe;
     case 2: return pool == 0 || pool == 0xb;
-    case 3: return pool == 8 && h_.gate_post_live(rec);
+    case 3: return pool == 8 && h_.targetable_hazard(rec);
     case 4: return pool == 9;
     case 5: return pool == 2;
     default: return true;

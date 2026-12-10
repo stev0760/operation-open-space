@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 #include "shell/game_state.h"
 #include "world/entry_effect.h"
@@ -57,6 +58,11 @@ void on_briefing_placement(std::function<void(World&)> f);
 // 0x16), run inside each load (setup.h SetupHost::load_graphics): the briefing's pages 6 and 7
 // draw from them [BYTES seg9:0x26a7-0x26b5 seg9:0x2707-0x2710]. src/hud sets it (M5 s5 fixer).
 void on_load_graphics(std::function<void(World&)> f);
+// The drawing side of the placement's hazard pictures (hazard_images.h): seg10:0x18b0,
+// seg10:0x533a and seg10:0x1dd8 on the program's image table (setup.h SetupHost::hazard_image,
+// hazard_weapon_image, evict_hazard_images). src/hud sets them (M5 s6 IMAGES).
+void on_hazard_images(std::function<std::optional<std::int16_t>(World&, const HazardImageRequest&)> build,
+                      std::function<void(int)> weapon, std::function<void(World&)> evict);
 // The design mass DGROUP:0x9704 + 0xad·design of the ship set-up, for seg11:0x1bcc: design word
 // +0x32 of World::design_ratings, which seg14:0x1b84 fills for every ship (roster_build.h
 // design_fill_portable) (0 for a design outside 0 ... 7) (M3 s2 fixer; M5 s3 integrate, STEER B4).

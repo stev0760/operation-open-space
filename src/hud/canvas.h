@@ -57,6 +57,9 @@ enum class Img : int {
     // DGROUP:0x3a14 (image slot 0x16): the nine virus cells of seg10:0x58ce, the source of
     // seg13:0x5c22's pool-9 picture [BYTES seg13:0x5cfd] (M5 s5).
     kVirusCells,
+    // DGROUP:0x39e8[entry +0x1e]: a pool-8 record's hazard sheet (a block's or a post's stale
+    // slot included), the source of seg13:0x5c22's case 8 [BYTES seg13:0x5d4e-0x5d59] (M5 s6 IMAGES).
+    kHazardSheet,
     kCount
 };
 

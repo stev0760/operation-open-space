@@ -201,6 +201,12 @@ Setup make_setup() {
     st.flags.f92f2 = w.pools.allocated(world::kPoolRocks);
     st.flags.f92fe = w.pools.allocated(world::kPool9);
     st.flags.f92f0 = w.pools.allocated(2);
+    // The gun-class counts DGROUP:0x4ee0 / 0x4ee2 that gate phases 8 and 9, as the placement and its
+    // 40-record cap left them, and the pool-8 words the hazard pages and %D type 8 read (briefing.h
+    // hazard_inputs) [BYTES seg17:0x279 seg17:0x280 seg9:0x5a6e seg9:0x5a8a] (M5 s6 BRIEFING).
+    st.flags.f4ee0 = w.w4ee0[0];
+    st.flags.f4ee2 = w.w4ee0[1];
+    st.hazards = hazard_inputs(w);
     st.icons = w.icons_c;
     for (int k = 0; k < st.icons && k < world::kIconRecords; ++k) {
         st.gone.push_back(w.pools.records(world::kPoolIcons) > k &&

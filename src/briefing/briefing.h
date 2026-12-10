@@ -10,6 +10,7 @@
 // DGROUP:0x607e.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -18,6 +19,7 @@
 #include "shell/frame_scheduler.h"
 #include "shell/game_state.h"
 #include "shell/shared_rules.h"
+#include "world/hazard_classes.h"
 
 namespace is::world {
 class World;
@@ -112,17 +114,66 @@ public:
     virtual std::string lang(int id) = 0;  // ENG_LANG.DLL string, cp1252
 };
 
+// ---- the hazards the briefing names: phases 8 and 9 and %D type 8 (M5 stage 6, track BRIEFING;
+// shell.md "Phases 8 and 9", hazards.md 3.3 and 3.12)
+
+// The words of one entry of the pool-8 table DGROUP:0x3d50 + 0x34·k that the briefing reads,
+// copied through world::HazardEntryView (hazard_blocks.h).
+struct HazardEntryWords {
+    int kind = 0;  // +0x1c DGROUP:0x3d6c: 1 a block, 2 a gun class, 3 a gate post
+    int slot = 0;  // +0x1e DGROUP:0x3d6e: the image slot seg10:0x18b0 returned (gun records only)
+    int cls = 0;   // +0x30 DGROUP:0x3d80: the class, a row of DGROUP:0x4d90
+};
+// A pool-8 record's cell side `size` +0x22 and gutter `gap` +0x24 (far DGROUP:0x1e18 + 0x70·k).
+struct HazardCell {
+    int cell = 0, gutter = 0;
+};
+// The entry table holds 80 entries, the pool-8 cap [BYTES seg9:0x2563].
+constexpr int kHazardEntries = 80;
+// The weapon table's 28 blocks DGROUP:0x2f54 + 0x50·w (hud/weapons.h kWeaponBlocks).
+constexpr int kWeaponNameWords = 28;
+// What the hazard pages and %D type 8 read, as the placement seg9:0x6624 at the briefing entry
+// left it; nothing changes it during the briefing (the phase inits' seg9:0x6624 calls return at
+// once: pitfalls, "The briefing's phase inits do not rerun the placement").
+struct HazardInputs {
+    std::array<int, 2> classes{{-1, -1}};  // the gun classes DGROUP:0x4ed4, DGROUP:0x4ed6
+    int in_use = 0;                         // the pool-8 in-use count DGROUP:0x9416
+    std::array<HazardEntryWords, kHazardEntries> entries{};
+    // The records of the pool-8 block, its allocated count DGROUP:0x92fc.
+    std::vector<HazardCell> records;
+    world::HazardClassTable table{};  // DGROUP:0x4d90, with the image builder's bytes +8 and +9
+    // The name word W(w)+0x00 of each weapon, DGROUP:0x2f54 + 0x50·w.
+    std::array<int, kWeaponNameWords> weapon_names{};
+};
+// The World's words for HazardInputs (hooks.cpp make_setup), read after the briefing entry's
+// placement, as the routines read them in state 3.
+HazardInputs hazard_inputs(const world::World& w);
+// The entry search of the phase-8 and phase-9 inits seg17:0x4b9 / seg17:0x4fa: the first
+// c < DGROUP:0x9416 (signed `jge` exit) whose class word +0x30 equals `cls`; with no match the
+// loop's counter, which is DGROUP:0x9416 (0 for a negative count) [BYTES seg17:0x4d0-0x4f2
+// seg17:0x510-0x52f].
+int hazard_record(const HazardInputs& hz, int cls);
+// seg17:0x7614's page for the class row `row`, `weapon_name` being the word W(w)+0x00 of the
+// row's weapon w (0 for a w outside the table): string 3025 formatted by seg10:0xa332 with
+// (10000 + name, stationary, 2073, 2072, w <= 0, w > 0, w == 1, weapon_name, 2077, 10000 + name,
+// the difficulty 2079 / 2080 / 2081 by the mass) [BYTES seg17:0x7614-0x76e3].
+std::string hazard_page_text(Strings& s, const world::HazardClass& row, int weapon_name);
+// seg3:0x1542(1, 8, rec, buf, 7)'s pool-8 name, the %D type-8 text before the upper-casing:
+// kind 2 the class plural (name +0x12 + 10000), kind 1 10363 "Hazard Blocks", kind 3 10362 (not
+// in ENG_LANG.DLL: empty), any other kind nothing [BYTES seg3:0x1817-0x1899 seg3:0x155c].
+std::string hazard_name(Strings& s, const HazardInputs& hz, int rec);
+
 // seg10:0xa332's %# (seg10:0xa558): n, a space, and string id for n = 1 or id + 10000
 // otherwise [BYTES seg10:0xa558 seg10:0xa573 seg10:0xa5d5 seg10:0xa5e7].
 std::string count_text(Strings& s, int n, int id);
-// %D (seg10:0xa754) with code 7 for types 3 and 9 (10153 "Rocks", 10170 "Viruses"),
-// upper-cased by seg3:0x1a1d. Type 8 names a ship class from M3 tables: empty, and `todo` is
-// set [OPEN].
-std::string d_text(Strings& s, const Slot& slot, bool* todo);
+// %D (seg10:0xa754) with code 7 for types 3 and 9 (10153 "Rocks", 10170 "Viruses") and 8 (the
+// pool-8 record arg, hazard_name), upper-cased by seg3:0x1a1d. Without the pool-8 words (`hz`
+// null) type 8 is empty and `todo` is set.
+std::string d_text(Strings& s, const Slot& slot, bool* todo, const HazardInputs* hz = nullptr);
 // The generated briefing text from the plan, NUL-free. The %< %> groups of 3036 are joined
 // with ", " and string 797 " AND" before the last, as the Formatter joins consecutive enabled
 // groups [OPEN: the join rule's exact spacing].
-std::string generated_text(Strings& s, const GeneratedPlan& p, bool* todo);
+std::string generated_text(Strings& s, const GeneratedPlan& p, bool* todo, const HazardInputs* hz = nullptr);
 
 // The four labels of seg9:0x8934 for the wave DGROUP:0x91f8 (after the increment), the
 // directory DGROUP:0x38c8 and the count DGROUP:0x91fe.
@@ -185,6 +236,10 @@ public:
 constexpr int kSlotStrip = 5, kSlotRocks = 7, kSlotViruses = 0x16, kSlotShipBase = 0x28;
 // Slot 0, the defenders' sheet of seg10:0x464a (gfx/def_sheet.h), which phase 7 stretches from.
 constexpr int kSlotDefenders = 0;
+// The hazard slots of the image cache seg10:0x18b0 (hazards.md 3.10, "The cache"): a gun class's
+// sheet in 0x17 ... 0x1b, or slot 1 when no slot was free; phases 8 and 9 stretch from the slot
+// in the found record's entry word +0x1e [BYTES seg10:0x18bf-0x193a seg17:0x1bef seg17:0x1cc5].
+constexpr int kSlotHazardFull = 1, kSlotHazardFirst = 0x17, kSlotHazardLast = 0x1b;
 
 // The cell `size` +0x22 and gutter `gap` +0x24 of pool-2 record 0 (phase 7) and pool-9 record 0
 // (phase 6, slide-in kind 9) as the object template seg10:0xb94 writes them at Size L (byte
@@ -317,12 +372,25 @@ int slide_in_frames(int kind);
 // count, the cells and the base size, plus the source cell and gutter of the pool record
 // DGROUP:0x1df8[kind] + 0x70r (+0x22, +0x24), r = 0 but for kind 8 (DGROUP:0x946e) [BYTES
 // seg17:0x1b4c seg17:0x1be9-0x1bec seg17:0x1c1e-0x1c58]. Kind 9's are pool-9 record 0's at Size 1
-// (virus_cell, virus_gutter); slide_in takes them at the Setup's Size.
+// (virus_cell, virus_gutter); slide_in takes them at the Setup's Size. Kind 8's slot, base, cell
+// and gutter belong to the record DGROUP:0x946e (hazard_slide_kind); slide_kind(8) gives its
+// frames and cells alone.
 struct SlideKind {
     int slot = 0, frames = 0, cells = 0, base = 0;
     int cell = 0, gutter = 0;
+    // Whether an empty slot draws the port's stand-in outline (kPlaceholder) for a picture the
+    // port does not build yet [DESIGN]. Kind 8's slot is built by the cache, so an empty one is
+    // the original's DC 0, which draws nothing [BYTES seg10:0x18d4-0x1908]; it takes the outline
+    // only while the program links no slot source (Canvas::ship_sheets_linked).
+    bool stand_in = true;
 };
 SlideKind slide_kind(int kind);
+// Kind 8's constants for the record c = DGROUP:0x946e [BYTES seg17:0x1be9-0x1c10
+// seg17:0x1c1e-0x1c58]: the slot entry word +0x1e, the base sext8(class byte +8) of the entry's
+// class +0x30, and the cell and gutter, words +0x22 and +0x24 of pool-8 record c. An entry past
+// the 80-entry table reads 0 and a record past the allocated block reads the zeroed scratch record
+// (cell 0, gutter 0) [DESIGN ADR 0016 decision 2]; both log once.
+SlideKind hazard_slide_kind(const HazardInputs& hz, int c);
 
 // The CRT flash seg15:0x84b0(x, y) [BYTES seg15:0x84b0-0x8603]: sound 0x14 (state 3 is never
 // state 0 step 7), a WHITE_PEN cross growing to half-length 19 and its erasure to black.
@@ -458,6 +526,9 @@ struct Setup {
     // M5 stage 4: the pages of every ship 0 ... DGROUP:0x9316 in index order, the player's among
     // them (seg17:0x20fa's next-ship step); empty: the player's page alone, as before.
     std::vector<ShipStats> ships;
+    // M5 stage 6: the pool-8 words of phases 8 and 9 and of %D type 8 (hazard_inputs); the gates
+    // are WaveFlags f4ee0 and f4ee2.
+    HazardInputs hazards;
 };
 
 // The briefing: entry drawing, frame and repaint.
@@ -490,6 +561,8 @@ public:
     int icon_size() const { return i1882_; }
     Tick phase1_end() const { return t187a_; }
     Tick next_advance() const { return t1876_; }
+    // The pool-8 record of the hazard page, DGROUP:0x946e (phases 8 and 9), for tests.
+    int hazard_record_index() const { return hazard_rec_; }
 
 private:
     // seg17:0x0(a, b).
@@ -500,6 +573,8 @@ private:
     // non-zero to advance.
     int routine(shell::GameState& s, int phase, int init);
     int phase1(shell::GameState& s, int init);  // seg17:0x600
+    int hazards(int i, int init);               // phases 8 and 9: seg17:0x279/0x280, seg17:0x4b9/0x4fa
+    std::string hazard_page(int i) const;       // seg17:0x7614(i)
     int slide_in(int init, int kind);           // seg17:0x1b3e
     int race(int init);                         // seg17:0x13ca
     int defenders(int init);                    // seg17:0x193c
@@ -535,6 +610,8 @@ private:
     // seg17:0x1b3e: DGROUP:0x18b6, 0x18ba, 0x18bc, 0x18be and 0x18c0.
     Tick t18b6_ = 0;
     int n18ba_ = 0, n18bc_ = 0, n18be_ = 0, a18c0_ = 0;
+    // DGROUP:0x946e: the pool-8 record whose picture phases 8 and 9 show (hazard_record).
+    int hazard_rec_ = 0;
     // seg17:0x13ca and seg17:0x193c: DGROUP:0x18a0, DGROUP:0x18b0 and the pulse DGROUP:0x18b4.
     Tick t18a0_ = 0, t18b0_ = 0;
     int t18b4_ = 0;

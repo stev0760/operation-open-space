@@ -33,4 +33,7 @@ Rng& game_rng();
 // "Callers and range mapping").
 inline int rand_mod(Rng& r, int n) { return r.rand() % n; }
 
+// The next rand() as the 16-bit word a `cwd; idiv` or a word store reads (0 ... 32767).
+inline std::int16_t rand_word(Rng& r) { return static_cast<std::int16_t>(r.rand()); }
+
 }  // namespace is::shell

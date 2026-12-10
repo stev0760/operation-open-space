@@ -35,9 +35,7 @@ bool g_once_ship = false;
 bool g_once_roster = false;
 bool g_once_design = false;
 bool g_once_design04 = false;
-bool g_once_class = false;
 bool g_once_pool8 = false;
-bool g_once_cache = false;
 bool g_once_kind = false;
 bool g_once_hazard = false;
 bool g_once_weapon = false;
@@ -229,7 +227,7 @@ std::int16_t size_from_ini(int ini, const char* address) {
 std::int16_t RescaleHost::hazard_image(std::int16_t a, std::int16_t b, std::int16_t c, int mirror,
                                        int cls, std::int16_t keep) {
     (void)a, (void)b, (void)c, (void)mirror, (void)cls;
-    log_once(*this, g_once_hazard, "the class >= 5 hazard images (M5)", "seg10:0x18b0");
+    log_once(*this, g_once_hazard, "the class >= 5 hazard images with no drawing side", "seg10:0x18b0");
     return keep;
 }
 void RescaleHost::weapon_image(int w) {
@@ -425,10 +423,10 @@ void rescale_step(World& w, int delta, RescaleHost& h) {
             w.restored = 0;                        // [BYTES seg10:0x9da5]
         }
         // The hazard slots and their cache words DGROUP:0x381a, 0x381c, 0x381e + 6k = 0xffff [BYTES
-        // seg10:0x9e46-0x9e72] (claim 19). The port holds no cache (M5): logged once.
+        // seg10:0x9e46-0x9e72] (claim 19) (hazard_images.h clear_hazard_keys) (M5 s6 IMAGES).
         if (drawing)
-            for (int k = 0x17; k < 0x1c; ++k) free_image_slot(*out, *images, k);
-        log_once(h, g_once_cache, "the hazard image cache DGROUP:0x381a (M5)", "seg10:0x9e58");
+            for (int k = kSlotHazardFirst; k < kSlotHazardEnd; ++k) free_image_slot(*out, *images, k);
+        clear_hazard_keys(w.hazard_keys);
         // The pool-8 kind-2 entries [BYTES seg10:0x9e74-0x9f5c] (claim 20, O3).
         for (int j = 0; j < w.pools.in_use(8); ++j) {
             if (j >= kPool8Max) {
@@ -447,19 +445,16 @@ void rescale_step(World& w, int delta, RescaleHost& h) {
             }
             if (cls < 5) continue;  // classes 3 and 4 keep their images [BYTES seg10:0x9e80-0x9e85]
             // The class row DGROUP:0x4d90 + 0x14·cls (World::classes, 13 rows); a row the port
-            // does not hold reads 0 [DESIGN ADR 0016 decision 2].
-            static const std::array<std::uint8_t, 0x14> kNoRow{};
-            const bool held = cls < static_cast<int>(w.classes.size());
-            if (!held) guard_todo(g_once_class, "a hazard class beyond DGROUP:0x4d90's rows", "seg10:0x9e89");
-            const auto& row = held ? w.classes[static_cast<std::size_t>(cls)] : kNoRow;
-            const int mirror = row[3] == 0xff ? 1 : 0;  // byte DGROUP:0x4d93 [BYTES seg10:0x9e89-0x9e9c]
+            // does not hold reads 0, logged once by the lookup [DESIGN ADR 0016 decision 2].
+            const HazardClass& row = hazard_class_row(w.classes, cls);
+            const int mirror = row.weapon == kFanWeapon ? 1 : 0;  // byte DGROUP:0x4d93 [BYTES seg10:0x9e89-0x9e9c]
             // seg10:0x18b0(+0x22, +0x20, +0x2a, mirror, cls), before the size stores, so it sees
             // the scaled pool words [BYTES seg10:0x9ea1-0x9ec2] (O3).
             const std::int16_t r = h.hazard_image(e.at(0x22), e.at(0x20), e.at(0x2a), mirror, cls, e.at(0x1e));
             if (j < w.pools.records(8)) {
                 ObjectRecord& P = w.pools.rec(8, j);  // far DGROUP:0x1e18 + 0x70·j
-                P.gap = size_scaled(static_cast<std::int8_t>(row[9]), new_size);   // byte 0x4d99 [BYTES seg10:0x9ec5-0x9edf]
-                P.size = size_scaled(static_cast<std::int8_t>(row[8]), new_size);  // byte 0x4d98 [BYTES seg10:0x9ee3-0x9ef9]
+                P.gap = size_scaled(row.cell_gap, new_size);   // byte 0x4d99 [BYTES seg10:0x9ec5-0x9edf]
+                P.size = size_scaled(row.cell_side, new_size);  // byte 0x4d98 [BYTES seg10:0x9ee3-0x9ef9]
                 // extent = the scaled side << 3, where the placement stores the unscaled side << 3
                 // (seg9:0x1c9b-0x1caa): a fault of the original the port keeps (ruling R1, claim 21)
                 // [BYTES seg10:0x9efd-0x9f0c].

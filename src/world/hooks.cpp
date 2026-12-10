@@ -18,12 +18,21 @@ World g_world;
 std::function<void(World&)> g_on_wave_start;
 std::function<void(World&)> g_on_placement;
 std::function<void(World&)> g_on_load_graphics;
+std::function<std::optional<std::int16_t>(World&, const HazardImageRequest&)> g_on_hazard_image;
+std::function<void(int)> g_on_hazard_weapon;
+std::function<void(World&)> g_on_hazard_evict;
 std::function<void(World&, int)> g_roster_build;
 }  // namespace
 World& current() { return g_world; }
 void on_wave_start(std::function<void(World&)> f) { g_on_wave_start = std::move(f); }
 void on_briefing_placement(std::function<void(World&)> f) { g_on_placement = std::move(f); }
 void on_load_graphics(std::function<void(World&)> f) { g_on_load_graphics = std::move(f); }
+void on_hazard_images(std::function<std::optional<std::int16_t>(World&, const HazardImageRequest&)> build,
+                      std::function<void(int)> weapon, std::function<void(World&)> evict) {
+    g_on_hazard_image = std::move(build);
+    g_on_hazard_weapon = std::move(weapon);
+    g_on_hazard_evict = std::move(evict);
+}
 void on_roster_build(std::function<void(World&, int)> f) { g_roster_build = std::move(f); }
 bool run_roster_build(World& w, int mode) {
     if (!g_roster_build) return false;
@@ -334,6 +343,10 @@ std::unique_ptr<SetupHost> make_host() {
     h->load_graphics = [](World& w) {
         if (g_on_load_graphics) g_on_load_graphics(w);
     };
+    // The placement's hazard pictures (hooks.h on_hazard_images) (M5 s6 IMAGES).
+    h->hazard_image = g_on_hazard_image;
+    h->hazard_weapon_image = g_on_hazard_weapon;
+    h->evict_hazard_images = g_on_hazard_evict;
     return h;
 }
 
@@ -824,11 +837,19 @@ void install_world_hooks(App& app) {
     h.game_over = [prev_over](shell::GameState& s) {
         if (prev_over) prev_over(s);
         game_over_designs(g_world);
+        // seg9:0xd6c -> seg10:0x22e's key loop [BYTES seg9:0xda9 seg10:0x2ae-0x2c9] (M5 s6 IMAGES).
+        reset_hazard_keys(g_world.hazard_keys);
     };
     auto prev_teardown = h.teardown;
     h.teardown = [prev_teardown](shell::GameState& s) {
         if (prev_teardown) prev_teardown(s);
-        release_piece_sources(effect_state());  // seg10:0x22e [BYTES seg10:0x2cb-0x301] (effects.h)
+        // seg10:0x1fe calls seg10:0x22e(1) only when the state being left is 1 (state 0 takes
+        // seg15:0x5932, the others nothing) [BYTES seg10:0x208-0x222]; the teardown runs before the
+        // state word changes (shell/game_state.cpp) (M5 s6 IMAGES; fixer: the release joined the test).
+        if (s.state() == shell::kWave) {
+            release_piece_sources(effect_state());  // seg10:0x22e [BYTES seg10:0x2cb-0x301] (effects.h)
+            reset_hazard_keys(g_world.hazard_keys);  // seg10:0x22e's key loop [BYTES seg10:0x2ae-0x2c9]
+        }
         g_briefed = false;  // a state change leaves the wave or its briefing
         g_loaded = false;
     };

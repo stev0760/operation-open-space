@@ -1,4 +1,4 @@
-// The gates of wave 1 (src/world/update.h move_pool8, move_gate, gate_test; src/world/
+// The gates of wave 1 (src/world/hazard_blocks.h move_hazard_pool, src/world/update.h move_gate, gate_test; src/world/
 // rock_images.h build_gate_images, create_wave_brushes; work/analysis/m3/s4-draw.md 1): the
 // image slots 1 and 2 of seg10:0x3ea2, the brush tables of seg10:0x4b2e, the post draws, the
 // beam's geometry and colour cycle, the moving gate, the OUT flash, the collision heat and the
@@ -10,6 +10,8 @@
 
 #include "doctest.h"
 #include "shell/rng.h"
+#include "world/hazard_blocks.h"
+#include "world/hazard_guns.h"
 #include "world/rock_images.h"
 #include "world/update.h"
 
@@ -31,7 +33,7 @@ public:
     RecordingBlitter* out = nullptr;
     VisibilityGlobals vis;
     std::vector<Sprite> sprites;
-    std::vector<std::array<int, 2>> passed, hazards, puffs, sounds;
+    std::vector<std::array<int, 2>> passed, puffs, sounds;
     std::uint16_t hit = 0xffffu;
     int posts_hit = 0;
     World* frame_world(Pools&) override { return w; }
@@ -43,7 +45,6 @@ public:
     std::uint16_t collide(std::int16_t) override { return hit; }
     void post_hit(int, std::uint16_t) override { ++posts_hit; }
     void gate_passed(int pool, int rec) override { passed.push_back({pool, rec}); }
-    void hazard(int kind, int i) override { hazards.push_back({kind, i}); }
     void puff(int pool, int rec, int) override { puffs.push_back({pool, rec}); }
     void sound(int id, int pool, int rec, int) override { sounds.push_back({id, pool * 256 + rec}); }
     std::vector<int> ai;
@@ -230,7 +231,7 @@ TEST_CASE("wave brushes: seg10:0x4b2e, seg10:0x4dfe and the start-up's pattern b
 
 TEST_CASE("gate: wave 1's posts and beam (seg12:0x1776) [ORACLE wave-0001]") {
     GateRig r;
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     // seg8:0xb76((char)r | 0x800, 1, DGROUP:0x39e8[1], 0) for both posts, cells 0 and 1
     // [BYTES seg12:0x19bb seg12:0x19d5].
     REQUIRE(r.host.sprites.size() == 2);
@@ -251,14 +252,14 @@ TEST_CASE("gate: wave 1's posts and beam (seg12:0x1776) [ORACLE wave-0001]") {
     CHECK(r.w.gate[0].beam_y == 179);
     // The same position next frame: no erase.
     r.out.calls.clear();
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     const std::vector<BlitCall> win2 = r.window_calls();
     REQUIRE(win2.size() == 3);
     CHECK(win2[1] == pat_blt_call(kDcWindow, 557, 179, 150, 2, kPatCopy));
     // The index runs 2, 3, 4, 5, 4, 3, 2, 1, 2 (period 8) [BYTES seg12:0x17ab-0x17cd].
     std::vector<int> seq{r.w.beam_index};
     for (int k = 0; k < 8; ++k) {
-        move_pool8(r.c, r.w);
+        move_hazard_pool(r.c, r.w);
         seq.push_back(r.w.beam_index);
     }
     CHECK(seq == std::vector<int>{3, 4, 5, 4, 3, 2, 1, 2, 3});
@@ -272,7 +273,7 @@ TEST_CASE("gate: the beam's start off screen comes from seg8:0x29ea") {
     r.view.x0 = 6000, r.view.y0 = 13000;
     r.view.x0l = 6000, r.view.y0l = 13000;
     r.view.x1 = 6000 + 8192, r.view.y1 = 13000 + 5464;
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     REQUIRE(r.host.sprites.size() == 1);
     CHECK(r.host.sprites[0] == Sprite{0x0801, 1, kSlotGate, 0});
     // ((6152 - 6000) >> 3, (13920 - 13000) >> 3) + (34, 15) = (19 + 34, 115 + 15).
@@ -284,7 +285,7 @@ TEST_CASE("gate: heated posts draw from slot 2 under DGROUP:0x3b74 (MERGECOPY)")
     GateRig r;
     r.post(0).flame = 4;  // heat 4 + index 2 - 1 = brush 5
     r.post(1).flame = 7;  // heat 7 - index 2 = brush 5
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     REQUIRE(r.host.sprites.size() == 2);
     CHECK(r.host.sprites[0] == Sprite{0x0800, 1, kSlotGateMask, 1});
     CHECK(r.host.sprites[1] == Sprite{0x0801, 1, kSlotGateMask, 1});
@@ -296,7 +297,7 @@ TEST_CASE("gate: heated posts draw from slot 2 under DGROUP:0x3b74 (MERGECOPY)")
     GateRig n;
     n.post(0).flame = static_cast<std::uint8_t>(-3);
     const std::uint32_t before = n.rng.state();
-    move_pool8(n.c, n.w);
+    move_hazard_pool(n.c, n.w);
     CHECK(static_cast<std::int8_t>(n.post(0).flame) == -2);
     is::shell::Rng ref;
     ref.set_state(before);
@@ -307,7 +308,7 @@ TEST_CASE("gate: heated posts draw from slot 2 under DGROUP:0x3b74 (MERGECOPY)")
 TEST_CASE("gate: a moving gate closes and bounces (seg12:0x1776, kind 7 stops)") {
     GateRig r;
     r.w.gate[0].w12 = 1;  // DGROUP:0x668a
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     CHECK(r.post(0).x == 6160);
     CHECK(r.post(0).vx == 8);
     CHECK(r.post(1).x == 7616);
@@ -326,20 +327,20 @@ TEST_CASE("gate: a moving gate closes and bounces (seg12:0x1776, kind 7 stops)")
     GateRig b;
     b.w.gate[0].w12 = 1;
     b.w.gate[0].w0e = 1190;
-    move_pool8(b.c, b.w);
+    move_hazard_pool(b.c, b.w);
     CHECK(b.w.gate[0].w12 == -1);
     GateRig d;
     d.w.kind = 7;
     d.w.gate[0].w12 = 1;
     d.w.gate[0].w0e = 1190;
-    move_pool8(d.c, d.w);
+    move_hazard_pool(d.c, d.w);
     CHECK(d.w.gate[0].w12 == 0);
 }
 
 TEST_CASE("gate: the OUT sign flashes every 400 ms once the icons are gone") {
     GateRig r;
     r.w.icons_b = 0;  // DGROUP:0x91fc
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     CHECK(r.w.out_frame == 1);
     CHECK(r.w.out_due == 50400u);
     std::vector<BlitCall> flash;
@@ -352,10 +353,10 @@ TEST_CASE("gate: the OUT sign flashes every 400 ms once the icons are gone") {
     CHECK(flash[1] == bit_blt_call(0x150, 53, 16, 26, 13, 0x151, 26, 0, kSrcCopy));
     r.out.calls.clear();
     r.g.now = 50300;  // not yet
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     for (const BlitCall& k : r.out.calls) CHECK(k.dst != 0x150);
     r.g.now = 50401;
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     CHECK(r.w.out_frame == 0);
     bool frame0 = false;
     for (const BlitCall& k : r.out.calls)
@@ -367,7 +368,7 @@ TEST_CASE("gate: shot heat on a post (seg12:0x1776's collision part)") {
     GateRig r;
     r.w.pools.rec(kPool5, 0).mass = 0x78;
     r.host.hit = static_cast<std::uint16_t>(kPool5 << 8);
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     CHECK(r.post(0).flame == 3);  // + 1 [BYTES seg12:0x1d06]
     CHECK(r.post(0).d6a.get() == 55000u);
     CHECK(r.host.posts_hit == 2);
@@ -401,7 +402,7 @@ TEST_CASE("gate: the passage test seg12:0x1f7a") {
     CHECK(gate_test(r.c, r.w, 0) == 0xffffu);
     // In the mover: the player passes, seg12:0x2288 and DGROUP:0x1e80 = now + 1000.
     r.host.vis.pool[0] = kPoolShips;
-    move_pool8(r.c, r.w);
+    move_hazard_pool(r.c, r.w);
     REQUIRE_FALSE(r.host.passed.empty());
     CHECK(r.host.passed[0] == std::array<int, 2>{kPoolShips, 0});
     CHECK(r.w.w1e80 == 51000u);
@@ -415,7 +416,7 @@ TEST_CASE("gate: the passage test seg12:0x1f7a") {
     o.host.vis.count = 1;
     o.host.vis.pool[0] = kPoolShips;
     o.host.vis.rec[0] = 0;
-    move_pool8(o.c, o.w);
+    move_hazard_pool(o.c, o.w);
     REQUIRE_FALSE(o.host.sounds.empty());
     CHECK(o.host.sounds[0] == std::array<int, 2>{0x27, kPoolShips * 256});
     bool black = false;
@@ -460,29 +461,6 @@ TEST_CASE("gate: a computer ship's hand-off tests |beam.r - beam.l - 480| <= 16 
     CHECK(run(-2, 464));
     CHECK_FALSE(run(-2, 497));  // 17 does not
     CHECK_FALSE(run(-2, 1200)); // the speed itself is not the test
-}
-
-TEST_CASE("pool-8 mover: the kind dispatch and the frame toggles (seg12:0x633e)") {
-    GateRig r;
-    r.w.pools.set_in_use(kPoolGatePosts, 5);
-    r.w.pool8[2].at(0x1c) = 1;
-    r.w.pool8[3].at(0x1c) = 2;
-    r.w.pool8[4].at(0x1c) = 2;
-    r.w.pools.rec(kPoolGatePosts, 4).state = 1;  // not in play: skipped
-    for (int k = 2; k < 5; ++k) r.w.pools.rec(kPoolGatePosts, k).w1c = 7;
-    move_pool8(r.c, r.w);
-    CHECK(r.host.hazards == std::vector<std::array<int, 2>>{{1, 2}, {2, 3}});
-    CHECK(r.w.pools.rec(kPoolGatePosts, 2).w1c == 0);
-    CHECK(r.w.pools.rec(kPoolGatePosts, 4).w1c == 7);
-    // DGROUP:0x94a0 = (Detail + 1) / 2 + 2; the 0/1 toggle; the oscillator 2 + 1 = 3.
-    CHECK(r.w.w94a0 == 4);
-    CHECK(r.w.w1c32 == 1);
-    CHECK(r.w.w0d08 == 3);
-    CHECK(r.w.w949e == 1);
-    move_pool8(r.c, r.w);
-    move_pool8(r.c, r.w);  // 3 -> 4 -> 5: past 4 the step turns
-    CHECK(r.w.w0d08 == 5);
-    CHECK(r.w.w0d06 == -1);
 }
 
 TEST_CASE("frame: with a World the frame runs the pool-8 mover, else the host's stub") {

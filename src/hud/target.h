@@ -94,8 +94,9 @@ struct TargetValidity {
     std::function<int(int rec)> ship_147;             // ship byte +0x147 (DGROUP:0x71d7)
     // The defender entry DGROUP:0x52fe + 0x24·rec: words +0x00, +0x06, +0x08.
     std::function<int(int rec)> def_00, def_pool, def_rec;
-    // DGROUP:0x3d6c + 0x34·rec = 2 and DGROUP:0x3d5a + 0x34·rec > 0 (the gate post).
-    std::function<bool(int rec)> gate_post_live;
+    // DGROUP:0x3d6c + 0x34·rec = 2 and DGROUP:0x3d5a + 0x34·rec > 0: a gun-class hazard with a
+    // weapon (world.h targetable_hazard).
+    std::function<bool(int rec)> targetable_hazard;
 };
 // seg3:0x0(pool, rec) [BYTES seg3:0xe-0xe9].
 bool target_valid(const TargetValidity& v, int pool, int rec);
@@ -171,6 +172,13 @@ struct CellPlan {
     bool pool_picture = false;
     std::uint32_t rop = 0x00CC0020;  // SRCCOPY
     int brush = -1;
+    // Pool 8 (seg13:0x5c22 case 8): `picture` from image slot `slot` = the record's entry word
+    // +0x1e (DGROUP:0x3d6e + 0x34·rec), SRCCOPY, for every pool-8 record and every state. Only a
+    // gun record's word is ever written (hazard_images.h), so a block or a gate post shows the slot
+    // an earlier wave's gun record left at its index, slot 0 in a new process [BYTES
+    // seg13:0x5d4e-0x5d59 seg9:0x1cb3 seg10:0x9f33] [DESIGN ADR 0016 decisions 3 and 2] (M5 s6
+    // IMAGES).
+    bool hazard = false;
 };
 
 struct CellInputs {
@@ -205,7 +213,22 @@ struct CellInputs {
     // brush index of seg13:0x5cbc-0x5cc6 (M5 s5).
     int def_state = 0;
     int b6a = 0;
+    // Pool 8: the entry word +0x1e (DGROUP:0x3d6e + 0x34·rec), the image slot of seg13:0x5d4e
+    // (M5 s6 IMAGES). The source column is the object word +0x28 (`obj_w28`).
+    int hazard_slot = 0;
 };
+
+// The pool-8 record (seg13:0x5c22 case 8) [BYTES seg13:0x5d4e-0x5d59].
+constexpr int kHazardPool = 8;
+// seg13:0x5c22's path for a pool-8 record (M5 s6 IMAGES): slot = the entry word +0x1e; the
+// source (+0x28·(gap + size) + gap, +0x12, size, size), 16-bit, as for every pool other than
+// DGROUP:0x9324 [BYTES seg13:0x5c73-0x5c90 seg13:0x5c58]; seg13:0x371c(8, rec) = 0, and both
+// branches of the state test reach the StretchBlt, so a destroyed record is drawn too [BYTES
+// seg13:0x5dcf-0x5ddc seg13:0x5f2c-0x5f46 seg13:0x6070-0x6074]; the destination ((43 - a)/2 + x)
+// sar s, likewise for y, side a sar s, a = extent +0x20 sar 3 [BYTES seg13:0x5c40-0x5c47
+// seg13:0x6096-0x60e1]. The placement stores the unscaled extent, so a = the class's Size-1 side
+// at every Size, and the cell is stretched back to it. Fills the picture fields of `c`.
+void plan_hazard_picture(const CellInputs& in, CellPlan& c);
 
 // seg13:0x5a6a(hdc, x, y, pool, rec, mark, flag, scale): `glint_counter` is the mark's +0x14
 // (DGROUP:0x6e4c + 0x1e·mark), which the call updates.

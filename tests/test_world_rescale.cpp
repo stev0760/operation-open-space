@@ -591,8 +591,8 @@ TEST_CASE("rescale step: the pool-8 kind-2 entries in the ship block") {
     v.w.pool8[1].at(0x1c) = 2, v.w.pool8[1].at(0x30) = 3;
     v.w.pool8[2].at(0x1c) = 2, v.w.pool8[2].at(0x30) = 5;
     v.w.pool8[2].at(0x1e) = 0x55;
-    v.w.classes[5][8] = 40;  // side
-    v.w.classes[5][9] = 6;   // gap
+    v.w.classes[5].cell_side = 40;  // side
+    v.w.classes[5].cell_gap = 6;    // gap
     v.rec(8, 1).extent = 0x111;
     rescale_step(v.w, 1, v.h);
     CHECK(v.w.pool8[0].at(0x1c) == 1);

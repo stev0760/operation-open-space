@@ -54,6 +54,15 @@ struct SetupHost {
     // generator's DGROUP:0x932e and DGROUP:0x9418 before the briefing entry's rewrite (M5 s5
     // fixer, review M1). Unset: nothing.
     std::function<void(World&)> load_graphics;
+    // seg10:0x18b0 for one gun record's picture, the slot returned (hazard_images.h
+    // build_hazard_image on the program's image table, the World's keys and class table); unset,
+    // or nullopt with no drawing side yet (a headless run): the entry's slot word is kept and the
+    // class bytes +8/+9 stay [DESIGN] (M5 s6 IMAGES, review L1).
+    std::function<std::optional<std::int16_t>(World&, const HazardImageRequest&)> hazard_image;
+    // seg10:0x533a(w) for a gun record's weapon (player_sheet.h load_weapon_sheet); unset: nothing.
+    std::function<void(int w)> hazard_weapon_image;
+    // seg10:0x1dd8 after the hazard loop (hazard_images.h evict_hazard_images); unset: nothing.
+    std::function<void(World&)> evict_hazard_images;
 };
 
 // The DGROUP words the set-up reads before anything writes them: DGROUP:0x986 ... 0x990 from the
@@ -83,6 +92,18 @@ void wave0_followups(World& w, SetupHost& h);
 // pool-2 units and the opponents [BYTES seg9:0x3202] [OPEN: world.md "Generator draw loop";
 // the port follows the routine's 61 rand() sites in address order, see setup.cpp].
 void generate(World& w, shell::Rng& rng);
+// The generator's gun classes, seg9:0x41ae-0x42f0 (hazards.md 1.1): with DGROUP:0x9342 != 0 the
+// split into DGROUP:0x4ee0 / 0x4ee2 (rand() % n + 1 above 5), two picks over the class table's
+// gun rows, one rand() per row and pick, into DGROUP:0x4ed4 / 0x4ed6 (-1 when the table has no
+// gun row), the seen bytes DGROUP:0x1822 + class, the merge of two equal picks; then always
+// DGROUP:0x9342 = DGROUP:0x4ee0 + DGROUP:0x4ee2. The counts must be zero on entry, as
+// seg9:0x40d1-0x40d8 leaves them.
+void pick_gun_classes(World& w, shell::Rng& rng);
+// The generator's block classes, seg9:0x42f3-0x43ed: with DGROUP:0x933e != 0 the split into
+// DGROUP:0x4ee4 / 0x4ee6 (the race's from DGROUP:0x9ea2 / 0x9ea4) and two picks over the block
+// rows, one rand() per row and pick, into DGROUP:0x4ee8 / 0x4eea; a race takes classes 3 and 4
+// with no draw.
+void pick_block_classes(World& w, shell::Rng& rng);
 // seg9:0x22b4 without its drawing: roles, seg9:0x2828 for wave 0, the generator, DGROUP:0x9432,
 // the pool counts, the reallocation of pools 0-14 and the templates [BYTES seg9:0x22b4
 // seg9:0x24b5-0x2510 seg9:0x2513-0x257e seg9:0x2590 seg9:0x25a3].
@@ -132,7 +153,8 @@ ShipCellRaw ship_cell_raw(std::int16_t body_height);
 void ship_cell_sizes(ObjectRecord& o, ShipCellRaw raw, std::int16_t size);
 
 // ---- the entries
-// seg10:0x0 -> seg9:0x22b4(0): the state-1 load before the briefing.
+// seg10:0x0 -> seg9:0x22b4(0): the state-1 load before the briefing, then seg10:0x2ffa, the
+// class table's fill (hazard_classes.h) [BYTES seg10:0xad seg10:0xb4].
 void state1_load(World& w, SetupHost& h);
 // seg9:0x5cca's world part: the load again, pool 6, the icon fill, seg9:0x94ba, the counts, the
 // placement between the wave increments, the pool-2 rewrite and the wave increment seg9:0x5fbf

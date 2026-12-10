@@ -14,6 +14,7 @@
 #include "world/draw.h"
 #include "world/player_tick.h"
 #include "world/update.h"
+#include "pool_counts.h"
 
 using namespace is::world;
 
@@ -61,6 +62,7 @@ struct Rig {
     std::vector<std::string> calls;
 
     Rig() {
+        is::test::counts_as_loaded(w.pools);
         player_tick_links() = PlayerTickLinks{};
         player_tick_state() = PlayerTickState{};
         ambulance_state().reentry_due = 0;

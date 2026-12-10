@@ -178,8 +178,10 @@ TEST_CASE("world records: world constants") {
 
 TEST_CASE("world records: pool store") {
     Pools p;
+    // seg6:0x1b62 locks ten records per pool and writes no count: DGROUP:0x92ec + 2p stay 0 until
+    // the first load [BYTES seg6:0x1b62-0x1bc8 seg9:0x24d3-0x257e].
     for (int k = 0; k < kStartupPools; ++k) {
-        CHECK(p.allocated(k) == 10);
+        CHECK(p.allocated(k) == 0);
         CHECK(p.records(k) == 10);
         CHECK(p.in_use(k) == 0);
         CHECK(p.rec(k, 9).x == 0);
@@ -208,6 +210,8 @@ TEST_CASE("world records: pool store") {
     CHECK(p.records(kPoolRocks) == 45);
 
     // seg7:0x1090 clamps negative or excessive in-use counts to the allocated count.
+    p.set_allocated(kPoolIcons, 10);
+    p.set_allocated(kPool4, 10);
     p.set_in_use(kPoolRocks, 60);
     p.set_in_use(kPoolIcons, -1);
     p.set_in_use(kPool4, 5);

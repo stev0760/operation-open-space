@@ -149,7 +149,7 @@ public:
     }
     // seg3:0x65e case 3: word DGROUP:0x3d6c + 0x34·rec = 2 and word DGROUP:0x3d5a + 0x34·rec > 0
     // (the pool-8 record table) [BYTES seg3:0x6a8-0x6b8].
-    virtual bool gate_post_live(int /*rec*/) const { return false; }
+    virtual bool targetable_hazard(int /*rec*/) const { return false; }
     // DGROUP:0x9422, the record bound seg3:0x45a tests for pools above 14 [BYTES seg3:0x574].
     virtual int record_bound_9422() const { return 0; }
     // DGROUP:0x95fc, the window of direction mark 2; non-zero runs seg13:0x24aa(2).

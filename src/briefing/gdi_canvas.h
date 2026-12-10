@@ -30,9 +30,9 @@ public:
     int text_width(const Font& f, const std::string& cp1252) override;
     void clip(bool on, int l, int t, int r, int b) override;
     void icon(int x, int y, int w, int h, int sx, int sy, int sw, int sh) override;
-    // Slot 5, the logo strip of seg10:0x39a8, from the renderer; slots 0 (the DEF sheet), 0x16
-    // (the virus cells) and 0x28 + i (the ships' sheets) from the wave's image table
-    // (world::slot_image); the others report false [OPEN].
+    // Slot 5, the logo strip of seg10:0x39a8, from the renderer; slots 0 (the DEF sheet), 1 and
+    // 0x17 ... 0x1b (the hazard sheets), 0x16 (the virus cells) and 0x28 + i (the ships' sheets)
+    // from the wave's image table (world::slot_image); the others report false [OPEN].
     bool has_slot(int slot) override;
     bool ship_sheets_linked() override;
     void slot_blit(int slot, int x, int y, int w, int h, int sx, int sy, int sw, int sh) override;

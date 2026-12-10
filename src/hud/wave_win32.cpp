@@ -486,6 +486,23 @@ void weapon_image(int wpn) {
              ", W-4 = " + std::to_string(world::missile_state().words.word(wpn, -4)));
 }
 
+// seg10:0x18b0 on the program's image table (world/hazard_images.h). The selector is S3's test,
+// the same as seg10:0x533a's (player_sheet.h weapon_sheet_sel): INI `Quick` = 2 at the placement
+// (state 3), 0 in the rescale, which clears `Quick` for its pass [BYTES seg10:0x1997-0x19c8
+// seg10:0x9a50-0x9a56] (M5 s6 IMAGES).
+// With no drawing side yet nothing is built and the placement keeps the entry's word, as with no
+// hook [DESIGN] (review L1).
+std::optional<std::int16_t> hazard_image(world::World& wd, const world::HazardImageRequest& r) {
+    if (!ready()) return std::nullopt;
+    const std::int16_t sel = world::weapon_sheet_sel(world::quick_word(), g.game.state(), wd.frames);
+    world::HazardImageContext c{*g_blit, g_images, wd.hazard_keys, wd.classes, render_sheet, sel, wd.size};
+    const std::int16_t slot = world::build_hazard_image(c, r);
+    app::log("hud: seg10:0x18b0 class " + std::to_string(r.cls) + " (A " + std::to_string(r.graphic_a) + ", B " +
+             std::to_string(r.graphic_b) + ", key " + std::to_string(r.image_key) + (r.fan ? ", FAN" : "") +
+             "): slot " + std::to_string(slot));
+    return slot;
+}
+
 // seg16:0x3468(player, 3)'s sheet: seg14:0x11a8 into slot 0x28 + player, object +0x3a, and
 // seg14:0x0's ship byte +0x5b from the sheet's height [BYTES seg16:0x3621 seg16:0x362b
 // seg16:0x3645 seg14:0xd59 seg14:0xc3e]. It runs in the placement seg9:0x6624 (seg14:0x0(-1))
@@ -1161,6 +1178,17 @@ public:
                              o.gap, o.frame, false);
     }
     void weapon_image(int wpn) override { hud::weapon_image(wpn); }  // seg10:0x533a [BYTES seg10:0x9f28]
+    std::int16_t hazard_image(std::int16_t b, std::int16_t a, std::int16_t key, int fan, int cls,
+                              std::int16_t keep) override {  // seg10:0x18b0 [BYTES seg10:0x9eba]
+        if (!ready()) return keep;
+        world::HazardImageRequest r;
+        r.graphic_b = b;
+        r.graphic_a = a;
+        r.image_key = key;
+        r.fan = fan != 0;
+        r.cls = static_cast<std::int16_t>(cls);
+        return hud::hazard_image(world::current(), r).value_or(keep);
+    }
     // ---- seg10:0x9568's builders after their slots' free, at Size 1 [BYTES seg10:0x9572-0x9668]
     void gate_images() override {
         if (ready()) world::build_gate_images(*g_blit, g_images, world::wave_graphics(), w().size);
@@ -1506,6 +1534,14 @@ void install_wave(app::App& app) {
         if (wd.pool2_units != 0 && g_images[0] == world::kDcNone) make_def_image();
         if (wd.pools.in_use(world::kPool9) != 0) make_virus_cells();
     });
+    // The placement's hazard pictures: seg10:0x18b0, seg10:0x533a and seg10:0x1dd8 (world/hooks.h
+    // on_hazard_images) [BYTES seg9:0x1c18-0x1c54 seg9:0x1e54] (M5 s6 IMAGES).
+    world::on_hazard_images(
+        [](world::World& wd, const world::HazardImageRequest& r) { return hazard_image(wd, r); },
+        [](int wpn) { weapon_image(wpn); },  // seg10:0x533a [BYTES seg9:0x1c4f]
+        [](world::World& wd) {
+            if (ready()) world::evict_hazard_images(*g_blit, g_images, wd.hazard_keys, wd.classes, wd.hazard_class);
+        });
     // seg14:0x0(mode) on the program's RosterHost (world/hooks.h on_roster_build) (M5 s3 integrate).
     world::on_roster_build([](world::World& wd, int mode) { roster_build(wd, mode); });
     // seg13:0xae68's seg14:0x3eda / seg14:0x0(kind or team) / seg14:0x4074 (world/callin.h, M5 s3

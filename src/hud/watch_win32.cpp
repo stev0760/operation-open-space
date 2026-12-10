@@ -428,7 +428,7 @@ private:
         v.def_00 = [](int r) { return int{world::defender_table().at(r).state}; };
         v.def_pool = [](int r) { return int{world::defender_table().at(r).owner_pool}; };
         v.def_rec = [](int r) { return int{world::defender_table().at(r).owner_rec}; };
-        v.gate_post_live = [](int r) { return world::gate_post_live(w(), r); };
+        v.targetable_hazard = [](int r) { return world::targetable_hazard(w(), r); };
         return v;
     }
 };

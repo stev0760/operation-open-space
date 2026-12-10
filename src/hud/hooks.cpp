@@ -11,6 +11,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 
 #include "app/app.h"
 #include "assets/asset_store.h"
@@ -50,6 +51,7 @@
 #include "world/effects.h"
 #include "world/flight.h"
 #include "world/flight_hooks.h"
+#include "world/hazard_blocks.h"
 #include "world/hooks.h"
 #include "world/icon_mover.h"
 #include "world/player_sheet.h"
@@ -288,12 +290,13 @@ public:
                                                                            : v == 4 ? (a0 ? 0xf1 : 0xf2) : -1;
             return id < 0 ? std::string() : cut_name_code(lang_text(id));
         }
-        // Pool 8 of kind +0x1c = 3: 362, kind 1: 363 [BYTES seg3:0x186c-0x189c]; kind 2, the
-        // hazard classes' names DGROUP:0x4da2 + 0x14·class, is the hazards' (ruling R3).
+        // Pool 8: the kind's name (world/hazard_blocks.h hazard_name_id) by LoadString, then
+        // seg3:0x1ae6's cut of the code [BYTES seg3:0x1817-0x184c seg3:0x186c-0x189c
+        // seg3:0x19a4-0x19b5] (M5 s6 IMAGES).
         if (pool == 8 && rec >= 0 && rec < world::kPool8Max) {
-            const int kind = w().pool8[static_cast<std::size_t>(rec)].at(0x1c);
-            if (kind == 3) return cut_name_code(lang_text(0x16a));
-            if (kind == 1) return cut_name_code(lang_text(0x16b));
+            const world::HazardEntryView e = world::hazard_entry(std::as_const(w()), rec);
+            const std::int16_t id = world::hazard_name_id(e.kind(), e.class_id(), w().classes);
+            if (id >= 0) return cut_name_code(lang_text(id));
         }
         if (logged_.insert(1000 + pool).second)
             app::log_todo("seg3:0x1542 for a name of pool " + std::to_string(pool), "seg3:0x1542");
@@ -486,7 +489,7 @@ public:
         v.def_00 = [](int r) { return int{world::defender_table().at(r).state}; };
         v.def_pool = [](int r) { return int{world::defender_table().at(r).owner_pool}; };
         v.def_rec = [](int r) { return int{world::defender_table().at(r).owner_rec}; };
-        v.gate_post_live = [](int r) { return world::gate_post_live(w(), r); };
+        v.targetable_hazard = [](int r) { return world::targetable_hazard(w(), r); };
         return v;
     }
     void bump_bad_index() override {
@@ -543,10 +546,17 @@ public:
             out.b6a = world::effect_state().dg_b6a;
             if (p == 2) out.def_state = world::defender_table().at(r).state;
         }
+        // Pool 8: the object word +0x28 and the entry word +0x1e (DGROUP:0x3d6e + 0x34·r), the slot of
+        // seg13:0x5c22's case 8 (hud/target.h plan_hazard_picture) (M5 s6 IMAGES).
+        if (p == 8) {
+            out.obj_w28 = o.frame;
+            out.hazard_slot = world::hazard_entry(w(), r).image_slot();
+        }
         if (g_canvas) {
             g_canvas->set_image(Img::kIconStrip, world::icon_strip());
             if (p == 2) g_canvas->set_image(Img::kDefSheet, world::slot_image(0));      // DGROUP:0x39e8
             if (p == 9) g_canvas->set_image(Img::kVirusCells, world::slot_image(0x16));  // DGROUP:0x3a14
+            if (p == 8) g_canvas->set_image(Img::kHazardSheet, world::slot_image(out.hazard_slot));  // entry +0x1e
             // Slot 14 + r, the icon's own image (hud/icon_images.h) (M4 s5 ICONS).
             if (p == 0 && r < world::kIconRecords)
                 g_canvas->set_image(Img::kIconOwn, world::slot_image(world::kIconOwnSlot + r));
@@ -701,6 +711,11 @@ public:
             t960a_ = t.t960a;
         } else if (p == 9) {
             t8718_ = virus_target_lines(lang(0xaa)).t8718;  // seg3:0x3d7-0x3db, seg3:0x40b-0x428 (M5 s5)
+        } else if (p == 8) {
+            // seg3:0x3e3-0x3f9 -> seg3:0x40b: seg3:0x1542(0, 8, rec, buf, 0) into DGROUP:0x8718; seg3:0x0
+            // has let through only a kind-2 record with a weapon above 0, and DGROUP:0x960a and
+            // DGROUP:0x9628 stay empty [BYTES seg3:0x3e3-0x3f9 seg3:0x40b-0x428] (M5 s6 IMAGES).
+            t8718_ = g_msg_host.name(8, r);
         } else if (target_kind(p, r) != 0) {
             // seg3:0x3fb-0x419: an exit gate (seg13:0x371c != 0), string 585 "Exit Gate"
             // (hud/target.h gate_label) (M4 s4 fixer B).
@@ -759,8 +774,8 @@ public:
         return world::distance_cells(a.x, a.y, b.x, b.y, dx, dy);
     }
     // seg3:0x65e code 3 on the World's pool-8 side table (M3 s3 fixer) [BYTES seg3:0x6a2-0x6b8].
-    bool gate_post_live(int r) const override {
-        return call(links().gate_post_live, world::gate_post_live(w(), r), r);
+    bool targetable_hazard(int r) const override {
+        return call(links().targetable_hazard, world::targetable_hazard(w(), r), r);
     }
     int record_bound_9422() const override { return call(links().record_bound_9422, 0); }
     bool mark2_window() const override { return call(links().mark2_window, false); }

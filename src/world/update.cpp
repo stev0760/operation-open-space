@@ -9,6 +9,7 @@
 #include "world/defenders.h"
 #include "world/fragments.h"
 #include "world/fuel_balls.h"
+#include "world/hazard_blocks.h"
 #include "world/icon_mover.h"
 #include "world/lightning.h"
 #include "world/missile.h"
@@ -643,7 +644,7 @@ void wave_frame(UpdateCtx& c) {
     else
         h.mover(Mover::k12_532c);
     if (World* w = h.frame_world(c.flight.pools))  // seg12:0x633e (M3 s4 DRAW)
-        move_pool8(c, *w);
+        move_hazard_pool(c, *w);  // hazard_blocks.h (M5 s6)
     else
         h.mover(Mover::k12_633e);
     if (World* w = h.frame_world(c.flight.pools))  // seg8:0x8256, the pool-2 mover (defender_mover.h) (M5 s5)
@@ -868,50 +869,8 @@ void move_rocks(UpdateCtx& c) {
     }
 }
 
-// ---- seg12:0x633e, seg12:0x1776, seg12:0x1f7a (work/analysis/m3/s4-draw.md 1) (M3 s4 DRAW)
-
-void move_pool8(UpdateCtx& c, World& w) {
-    WaveGlobals& g = c.flight.g;
-    UpdateHost& h = c.host;
-    Pools& p = w.pools;
-    // [BYTES seg12:0x634b-0x6356]
-    w.w94a0 = add16(idiv16(add16(w.detail, 1), 2), 2);
-    if (w.w1c32 == 0) h.seg12_7006();  // [BYTES seg12:0x6359-0x6361]
-    w.w1c32 = add16(w.w1c32, 1);       // [BYTES seg12:0x6364-0x636f]
-    if (w.w1c32 > 1) w.w1c32 = 0;
-    w.w0d08 = add16(w.w0d08, w.w0d06);  // [BYTES seg12:0x6375-0x638a]
-    if (w.w0d08 > 4 || w.w0d08 < 2) w.w0d06 = sub16(0, w.w0d06);
-    w.w949e = 1;  // [BYTES seg12:0x638e-0x6399]
-    w.w949c = 0;
-    w.w949a = 0;
-    // The kind dispatch [BYTES seg12:0x63a1-0x6406].
-    for (int i = 0; i < p.in_use(kPoolGatePosts) && i < p.records(kPoolGatePosts) && i < kPool8Max; ++i) {
-        ObjectRecord& o = p.rec(kPoolGatePosts, i);
-        if (o.state != 0) continue;
-        o.w1c = 0;
-        const std::int16_t kind = w.pool8[static_cast<std::size_t>(i)].at(0x1c);  // DGROUP:0x3d6c
-        if (kind == 1) {
-            h.hazard(1, i);  // seg12:0x390e(i) (M5)
-        } else if (kind == 2) {
-            h.hazard(2, i);  // seg12:0x5636(i) (M5)
-        } else if (kind == 3) {
-            move_gate(c, w, i / 2);
-            ++i;
-        }
-    }
-    // The hazard marks: written by seg12:0x5636 only [BYTES seg12:0x6408-0x6458].
-    if (w.w949e != 0) {
-        Blitter* out = h.blitter();
-        const std::int16_t side = sprite_side(2, g.size);
-        for (int k = 0; k < w.w94a0 && k < static_cast<int>(w.marks.size()); ++k) {
-            const HazardMark& m = w.marks[static_cast<std::size_t>(k)];
-            if (m.w8 != 0 && m.w8 < m.wa && out) out->pat_blt(kDcWindow, m.x, m.y, side, side, kBlackness);
-        }
-    }
-    // [BYTES seg12:0x645a-0x649f]
-    if (w.w949a != 0) w.w6988 = g.now + 1000u;
-    if (w.w949c != 0) w.w666c = g.game_frames + (w.kind == 6 ? 3u : 8u);
-}
+// ---- seg12:0x1776, seg12:0x1f7a (work/analysis/m3/s4-draw.md 1) (M3 s4 DRAW); seg12:0x633e is
+// hazard_blocks.h move_hazard_pool (M5 s6)
 
 void move_gate(UpdateCtx& c, World& w, int p) {
     FrameScope scope(c.host, c);

@@ -448,9 +448,14 @@ constexpr PoolRoles seg18_roles() { return PoolRoles{20, 15, 17, 19}; }
 class Pools {
 public:
     // seg6:0x1b62 (pools 0..14, ten zeroed records each) and seg18:0x1dd0 is not run: pools
-    // 15..20 start empty until create_seg18() [BYTES seg6:0x1b62 seg18:0x1dd0].
+    // 15..20 start empty until create_seg18() [BYTES seg6:0x1b62 seg18:0x1dd0]. The start-up
+    // allocation locks the blocks but writes no count: the allocated words DGROUP:0x92ec + 2p are
+    // BSS zero until the first load's seg9:0x24d3-0x257e, and the revisit's stale-count guard
+    // seg9:0x45a8 reads DGROUP:0x92fc before it, so the counts start at 0 while the storage holds
+    // the ten records [BYTES seg6:0x1b62-0x1bc8 seg9:0x24d3-0x257e seg9:0x45a3-0x45ce].
     Pools() {
-        for (int p = 0; p < kStartupPools; ++p) resize(p, kStartupRecords);
+        for (int p = 0; p < kStartupPools; ++p)
+            store_[idx(p)].resize(static_cast<std::size_t>(kStartupRecords), ObjectRecord{});
     }
 
     // seg18:0x1dd0: pools 15..20 with one 0x70-byte record each [BYTES seg18:0x1dde seg18:0x1e23].

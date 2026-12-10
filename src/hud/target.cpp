@@ -1,6 +1,7 @@
 #include "hud/target.h"
 
 #include "hud/defender_draw.h"
+#include "world/records.h"
 
 namespace is::hud {
 
@@ -10,6 +11,10 @@ int w16(int v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v))
 // cwd; sub ax, dx; sar ax, 1: a signed halving toward zero.
 int half(int v) { return w16(v) / 2; }
 int abs16(int v) { return w16(v) < 0 ? w16(-w16(v)) : w16(v); }  // seg9:0x88ba
+
+// The picture's cell in the target display: 43 pixels square, the picture centred in it
+// (43 - a)/2 [BYTES seg13:0x6096-0x60ba].
+constexpr std::int16_t kTargetCellSide = 0x2b;
 
 // ch = the pool byte, cl = 0; al = the record byte, cbw; or ax, cx [BYTES seg13:0x236d-0x2377
 // seg13:0x23f9-0x2400].
@@ -133,8 +138,28 @@ bool target_valid(const TargetValidity& v, int pool, int rec) {
         if (w16(v.def_pool(r)) == 0xe && w16(v.def_rec(r)) == w16(v.player)) return true;
     }
     if (p == 9 || p == 0xb) return true;                        // [BYTES seg3:0xb2-0xbc]
-    if (p == 8 && v.gate_post_live(r)) return true;             // [BYTES seg3:0xbe-0xd4]
+    if (p == 8 && v.targetable_hazard(r)) return true;             // [BYTES seg3:0xbe-0xd4]
     return target_kind_371c(p, r) == 2;                         // [BYTES seg3:0xd6-0xe9]
+}
+
+void plan_hazard_picture(const CellInputs& in, CellPlan& c) {
+    const int s = in.scale;
+    const std::int16_t size = static_cast<std::int16_t>(in.obj.size);
+    const std::int16_t gap = static_cast<std::int16_t>(in.obj.gap);
+    // a = +0x20 sar 3 [BYTES seg13:0x5c40-0x5c47]
+    const std::int16_t a = world::sar16(static_cast<std::int16_t>(in.obj.extent), 3);
+    c.hazard = true;
+    c.slot = in.hazard_slot;  // word DGROUP:0x3d6e + 0x34·rec [BYTES seg13:0x5d4e-0x5d56]
+    // [bp-0x18] = +0x28·(gap + size) + gap, 16-bit `imul` [BYTES seg13:0x5c73-0x5c90]
+    c.sx = world::add16(world::mul16(static_cast<std::int16_t>(in.obj_w28), world::add16(gap, size)), gap);
+    c.sy = in.obj.src_y;  // +0x12 [BYTES seg13:0x5c58]
+    c.sw = c.sh = size;
+    // seg13:0x6096-0x60ba: (43 - a)/2 toward zero; a, x + off and y + off sar s
+    const std::int16_t off = world::idiv16(world::sub16(kTargetCellSide, a), 2);
+    c.dx = world::sar16(world::add16(off, static_cast<std::int16_t>(in.x)), s);
+    c.dy = world::sar16(world::add16(off, static_cast<std::int16_t>(in.y)), s);
+    c.dw = c.dh = world::sar16(a, s);
+    c.picture = true;
 }
 
 CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
@@ -197,7 +222,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         }
         a = a / 2;
         c.sw = c.sh = size;
-        const int off = half(0x2b - a);  // seg13:0x6096-0x60e1
+        const int off = half(kTargetCellSide - a);  // seg13:0x6096-0x60e1
         a = a >> s;
         c.dx = w16(off + in.x) >> s;
         c.dy = w16(off + in.y) >> s;
@@ -217,7 +242,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         c.sx = in.dg_131c == 0 ? gap : w16(w16(in.obj_w28 * w16(gap + size)) + gap);
         c.sy = in.obj.src_y;
         c.sw = c.sh = size;
-        const int off = half(0x2b - a);  // seg13:0x6096-0x60e1
+        const int off = half(kTargetCellSide - a);  // seg13:0x6096-0x60e1
         a = a >> s;
         c.dx = w16(off + in.x) >> s;
         c.dy = w16(off + in.y) >> s;
@@ -233,6 +258,10 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         c.sx = q.sx, c.sy = q.sy, c.sw = q.sw, c.sh = q.sh;
         c.rop = q.rop;
         c.brush = q.brush;
+        return c;
+    }
+    if (in.pool == kHazardPool) {  // seg13:0x5c22 case 8 (M5 s6 IMAGES)
+        plan_hazard_picture(in, c);
         return c;
     }
     if (in.pool != 0) {
@@ -272,7 +301,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
     c.sy = in.obj.src_y;  // seg13:0x5c58
     c.sw = c.sh = size;
     // seg13:0x6096-0x60e1: centred in a 43-pixel cell, all shifted right by the scale.
-    const int off = half(0x2b - a);
+    const int off = half(kTargetCellSide - a);
     a = a >> s;
     c.dx = w16(off + in.x) >> s;
     c.dy = w16(off + in.y) >> s;

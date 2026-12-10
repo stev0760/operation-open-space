@@ -24,6 +24,7 @@
 #include "intro/intro.h"
 #include "nav/nav.h"
 #include "shell/command_table.h"
+#include "shell/rng.h"
 #include "world/flight_hooks.h"  // the wave's key latch (M3 stage 2, flight)
 #include "world/visit.h"  // the visit's click (M4 s3 fixer)
 
@@ -120,6 +121,15 @@ void paint_routine() {
         return;
     }
     // seg11:0xafe (seg2:0x9b0). TODO M3: it also lays out the HUD children (shell::hud_layout).
+    // Its first act in every state is srand(GetCurrentTime()) [BYTES seg11:0xb22-0xb28]: states 1
+    // and 7 reach it in the HUD's repaint (src/hud/hud.cpp Hud::repaint, state 1's repaint hook),
+    // the others here. A normal next wave draws from this seed: the Navigation window's close
+    // repaints the main window in state 2, whose posted 0x978 reseeds before the debriefing
+    // deadline DGROUP:0x1e70 runs the briefing entry (rng.md "Seeds") [BYTES seg2:0x7ca-0x7dc
+    // seg2:0x7a5 seg2:0x9b0 seg7:0x38f] [ORACLE hazards-0002]. The low word of the port's tick
+    // (ADR 0001 decision 5) [DESIGN].
+    if (s != shell::kWave && s != shell::kHelp)
+        shell::game_rng().srand(static_cast<std::uint16_t>(now_tick() & 0xffff));
     if (s >= 0 && s < shell::kStateCount && !g.game.hooks().repaint[s] && !g.gfx->surface().empty())
         PatBlt(g.gfx->dc(), 0, 0, g.area.w, g.area.h, BLACKNESS);
     g.game.repaint();
