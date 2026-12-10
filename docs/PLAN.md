@@ -519,7 +519,7 @@ Cheaper models handle refactors, tests and lint. I merge, update the checklist a
   - szdd, ne_parse, slr_relocs, rebuild_ne, name_imports, annotate, annotated_asm, callgraph, prologue_scan, struct_fields, dump_asm, redirect_entry, attr_fields, field_by_func, globals_by_func, find_callers, resolve_call, ne_tables.
   - Checks: validate_relocs, validate_entries, test_decomp.
   - **Known bugs to fix:** rebuild_ne (no relocs, bad resource table); ne_parse (`file_off` 0, garbage names, seg19 marked code); annotated_asm (header shows the sector number, linear sweep loses sync at seg5:0x351); prologue_scan (hardcodes seg1).
-  - 16 scripts hardcode `PROJ=/path/to/innerspace-rea`.
+  - 16 scripts hardcode the workspace's absolute path in `PROJ`.
 - **KEEP-ARTIFACT:**
   - Inputs: Game.rar (actually a ZIP) and THEWORKS.rar; wine-specs/ (record the commit); optlink-src/nappload.asm (record source and licence).
   - Small outputs: relocs.json, api-imports.json, function-entries.json, callgraph.json.

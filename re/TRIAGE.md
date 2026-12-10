@@ -16,7 +16,7 @@ The source is `../innerspace-rea/` (read-only archive). This file records what w
 | Junk, not copied | *.class, __pycache__, slr_decompress*.py, slr_unpack.py (broken), struct_map / field_semantics and their outputs, array_base, probe_bytes, probe_calls, r2-functions*, functions-unpacked.tsv, prologue-funcs.json, ghidra-out/ (57 MB; `decompiled.c` was made from packed bytes) | stays in `../innerspace-rea/` |
 
 ## Known defects in the kept tools
-- **Hardcoded paths:** 3 scripts hardcode `PROJ=/path/to/innerspace-rea`. Others read the current directory or default to `/tmp`.
+- **Paths:** 3 scripts (`struct_fields.py`, `test_decomp.py`, `validate_relocs.py`) take the archive's directory from the environment variable `INNERSPACE_REA` and default to `../innerspace-rea` beside this repository. Others read the current directory or default to `/tmp`.
 
 ## Byte-level facts carried forward
 - **Packing:** segment format per `docs/re/pitfalls.md`; all 18 packed segments reproduce the goldens (`re/tests/test_unpack.py`).

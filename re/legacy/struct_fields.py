@@ -30,7 +30,9 @@ import os
 import re
 from collections import Counter, defaultdict
 
-PROJ = '/path/to/innerspace-rea'
+# The archive's directory: INNERSPACE_REA, or ../innerspace-rea beside this repository.
+PROJ = os.environ.get('INNERSPACE_REA') or os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'innerspace-rea'))
 ASM = os.path.join(PROJ, 'annotated-asm')
 
 LES_RE = re.compile(r'^les\s+(?:0x)?([0-9a-fA-F]+),%([a-z]{2})$')

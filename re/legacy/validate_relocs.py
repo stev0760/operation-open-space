@@ -16,7 +16,9 @@ import struct
 import sys
 from collections import Counter, defaultdict
 
-PROJ = '/path/to/innerspace-rea'
+# The archive's directory: INNERSPACE_REA, or ../innerspace-rea beside this repository.
+PROJ = os.environ.get('INNERSPACE_REA') or os.path.normpath(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'innerspace-rea'))
 EXE = os.path.join(PROJ, 'extracted/game/INSPACE.exe')
 
 
