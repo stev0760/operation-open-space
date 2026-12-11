@@ -20,4 +20,10 @@ set(_is_test_env "IS_ORIGINAL_DIR=${_z}${IS_ORIGINAL_DIR};IS_ASSETS_DIR=${_z}${I
 if(IS_REGISTERED_DIR)
   list(APPEND _is_test_env "IS_REGISTERED_DIR=${_z}${IS_REGISTERED_DIR}")
 endif()
+# Under Wine the tests run in the project's own prefix, never in the user's: the test presets
+# name it, and so does the test itself, so that a bare `ctest` in a build directory cannot
+# fall back to the default prefix.
+if(CMAKE_CROSSCOMPILING)
+  list(APPEND _is_test_env "WINEPREFIX=${CMAKE_SOURCE_DIR}/work/wine/ctest" "WINEDEBUG=-all")
+endif()
 set_tests_properties(is_tests PROPERTIES ENVIRONMENT "${_is_test_env}")

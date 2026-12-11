@@ -14,6 +14,9 @@ namespace {
 
 // A scripted window: rows with sub digits, Enter accepted on the rows listed.
 struct Script : PilotTarget {
+    // Tests give these a fresh vector (`t.subs = std::vector<int>{...}`), not a list assigned
+    // into the empty one: GCC 16 at -O2 reports the library's own copy in the latter as a
+    // null destination (-Wnonnull).
     std::vector<int> subs;        // the sub digit of each row
     std::vector<int> accept;      // rows whose Enter succeeds
     int sel = 0, rows = 0;
@@ -78,7 +81,7 @@ struct TreeTarget : PilotTarget {
 TEST_CASE("nav pilot: the first attempt waits 1200 ms, then one row per 600 ms") {
     Script t;
     t.rows = 4;
-    t.subs = {10, 0, 0, 0};
+    t.subs = std::vector<int>{10, 0, 0, 0};
     Pilot p;
     p.step(true, 5000, 5000, t);  // seg6:0x1e68(1) at creation
     CHECK(p.next() == 6200);
@@ -113,7 +116,7 @@ TEST_CASE("nav pilot: the first attempt waits 1200 ms, then one row per 600 ms")
 TEST_CASE("nav pilot: a collapsed row is expanded before the move") {
     Script t;
     t.rows = 3;
-    t.subs = {10, 1, 0};
+    t.subs = std::vector<int>{10, 1, 0};
     t.sel = 1;
     Pilot p;
     p.step(true, 0, 0, t);
@@ -125,8 +128,8 @@ TEST_CASE("nav pilot: a collapsed row is expanded before the move") {
 TEST_CASE("nav pilot: an accepted Enter stops the walk") {
     Script t;
     t.rows = 5;
-    t.subs = {10, 0, 0, 0, 0};
-    t.accept = {0};
+    t.subs = std::vector<int>{10, 0, 0, 0, 0};
+    t.accept = std::vector<int>{0};
     Pilot p;
     p.step(true, 0, 0, t);
     p.step(false, 0, 1201, t);
@@ -137,7 +140,7 @@ TEST_CASE("nav pilot: an accepted Enter stops the walk") {
 TEST_CASE("nav pilot: the unsigned tick compare") {
     Script t;
     t.rows = 2;
-    t.subs = {10, 0};
+    t.subs = std::vector<int>{10, 0};
     Pilot p;
     p.step(true, 0xFFFFFF00u, 0, t);  // next = 0x4b0 - 0x100 after the wrap
     CHECK(p.next() == 0x3B0u);
@@ -167,7 +170,7 @@ TEST_CASE("nav pilot: the global driver needs a target") {
     CHECK_FALSE(pilot_frame(5000));
     Script t;
     t.rows = 2;
-    t.subs = {10, 0};
+    t.subs = std::vector<int>{10, 0};
     set_pilot_target(&t);
     CHECK(pilot_open(100, 100));
     CHECK(pilot().next() == 1300);

@@ -38,6 +38,7 @@
     },
     { "name": "mingw-x64", "inherits": "base", "configurePreset": "mingw-x64" },
     { "name": "mingw-i686", "inherits": "base", "configurePreset": "mingw-i686" },
+    { "name": "mingw-x64-release", "inherits": "base", "configurePreset": "mingw-x64-release" },
     { "name": "host", "inherits": "base", "configurePreset": "host" },
     { "name": "host-san", "inherits": "base", "configurePreset": "host-san",
       "environment": { "ASAN_OPTIONS": "detect_leaks=1:strict_string_checks=1:detect_stack_use_after_return=1",

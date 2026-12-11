@@ -614,7 +614,9 @@ TEST_CASE("gfx palette: seg6:0x7fc8 remaps a fixed-set graphic's nibbles") {
     d.width = 3;
     d.height = 2;
     d.bpp = 4;
-    d.bits = {0x87, 0x00, 0, 0, 0x0f, 0xa0, 0, 0};  // rows: (8, 7, 0), (0, 15, 10)
+    // A fresh vector, not an assignment into the empty one: GCC 16 at -O2 reports the
+    // library's own copy in `d.bits = {...}` as a null destination (-Wnonnull).
+    d.bits = std::vector<std::uint8_t>{0x87, 0x00, 0, 0, 0x0f, 0xa0, 0, 0};  // rows: (8, 7, 0), (0, 15, 10)
     fixed_set_remap(d);
     // 8 -> 14 (#808080), 7 -> 13 (#C0C0C0), 0 -> 15 (#000000), 15 -> 12 (#FFFFFF), 10 -> 0 (#00FF00)
     CHECK(d.bits[0] == 0xed);
@@ -635,7 +637,7 @@ TEST_CASE("gfx palette: seg6:0x7fc8 remaps a fixed-set graphic's nibbles") {
         one.width = 1;
         one.height = 1;
         one.bpp = 4;
-        one.bits = {static_cast<std::uint8_t>(v << 4), 0, 0, 0};
+        one.bits = std::vector<std::uint8_t>{static_cast<std::uint8_t>(v << 4), 0, 0, 0};
         fixed_set_remap(one);
         CAPTURE(v);
         CHECK(t[static_cast<std::size_t>(one.bits[0] >> 4)] == vga[v]);
@@ -645,7 +647,7 @@ TEST_CASE("gfx palette: seg6:0x7fc8 remaps a fixed-set graphic's nibbles") {
     e.width = 1;
     e.height = 1;
     e.bpp = 8;
-    e.bits = {7, 0, 0, 0};
+    e.bits = std::vector<std::uint8_t>{7, 0, 0, 0};
     fixed_set_remap(e);
     CHECK(e.bits[0] == 7);
 }
