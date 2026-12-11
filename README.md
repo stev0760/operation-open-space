@@ -16,7 +16,7 @@ Operation: Open Space is a rewrite of v1.29.08 in C++17 on plain Win32 (GDI and 
 - **Bring your own copy.** The port contains none of the original's files. It installs from and reads your own copy of the game.
 
 ## Status
-**Early, and playable alone.** You can install, watch the intro, pick a directory and fly a wave: capture icons, fire all 21 weapons, take damage, cloak or raise a shield, call the ambulance, zoom in and out, save and restore. The other ships and everything that depends on them are still ahead. There is no release build yet, and the port has not been run on real Windows.
+**Early, and playable.** You can install, watch the intro, pick a directory and fly a wave: capture icons, fire all 21 weapons, take damage, cloak or raise a shield, call the ambulance, zoom in and out, save and restore. From the second wave on, computer ships enter, capture, fight and die. The law witnesses crimes, and an Enforcer escorts an arrested ship to the Hall of Justice. Icons launch defenders, viruses infect icons, and all ten hazard classes are in. Races, duels, the Inner Demon, Strategy mode and the Ship Factory are still ahead. There is no release build yet. The port has had one informal run on real Windows, where it starts and plays; a recorded test is still to come.
 
 | Milestone | Status |
 |---|---|
@@ -24,14 +24,14 @@ Operation: Open Space is a rewrite of v1.29.08 in C++17 on plain Win32 (GDI and 
 | M2 Shell: window, intro, dialogs, installer, launch scene | Done |
 | M3 World: Navigation, wave generation, flight, status display | In progress |
 | M4 Core loop: capture, damage, weapons, ambulance, saved games | Done |
-| M5 Ships and AI: teams, enforcers, laws, hazards | In progress, the player's ship only |
+| M5 Ships and AI: teams, enforcers, laws, hazards | In progress: other ships, the law, defenders, viruses and hazards are in; Strategy mode is left |
 | M6 Specials: races, duels, Inner Demon | Not started |
 | M7 Audio: own mixer, MIDI through OPL3 or a SoundFont | Nearly done |
 | M8 Extras: Ship Factory, screen savers | Not started |
 | M9 Release | Not started |
 | M10 Quality pass: the remaster | Not started |
 
-The feature checklist counts 270 of 662 rows ported. [`docs/PLAN.md`](docs/PLAN.md) holds each stage's results and open items, and [`docs/spec/checklist.md`](docs/spec/checklist.md) the status of every feature.
+The feature checklist counts 352 of 665 rows ported. [`docs/PLAN.md`](docs/PLAN.md) holds each stage's results and open items, and [`docs/spec/checklist.md`](docs/spec/checklist.md) the status of every feature.
 
 ## Screenshots
 All taken from the port.
@@ -60,6 +60,12 @@ ctest --preset mingw-x64
 
 The `mingw-i686` preset builds the 32-bit program the same way. The `host` preset builds the portable libraries and their tests natively, for quick iteration. The `host-san` and `mingw-x64-san` presets are the checked builds: the native tests under the address, leak and undefined-behaviour sanitizers, and the Windows tests with undefined behaviour compiled as traps. Any finding fails the run.
 
+After cloning, enable the repository's git hooks. They refuse a commit or a push that carries a home directory with an account name, or an e-mail address other than a GitHub noreply one:
+
+```sh
+git config core.hooksPath tools/githooks
+```
+
 To run it, install from your copy of the game, then start it:
 
 ```sh
@@ -77,7 +83,7 @@ sha256sum -c original.sha256
 ## Layout
 | Path | Contents |
 |---|---|
-| `src/`, `tests/`, `tools/` | The C++17 port, its tests and the `isview` asset viewer |
+| `src/`, `tests/`, `tools/` | The C++17 port, its tests, the `isview` asset viewer and the git hooks |
 | `docs/` | Plan, feature checklist, reverse-engineering reference, design decisions ([map](docs/README.md)) |
 | `re/` | Reverse-engineering tools (`isre`), Ghidra scripts and their tests |
 | `oracle/` | Scripts that run the original under Wine, and the digests of those runs |

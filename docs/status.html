@@ -49,7 +49,7 @@ ul{margin:0;padding-left:1.2em;max-width:65ch} li{margin:3px 0}
 <main>
 <header>
   <h1>Operation: Open Space, status on 10 December 2026</h1>
-  <p class="muted" style="margin-top:8px">The other ships are in the wave. From wave 2 on, computer ships enter by the gate, pick goals, capture, fire, die and drop pods, and the P key shifts to a teammate. The law is in the port: a crime is witnessed and warned, an Enforcer arrests with the handcuffs and escorts the ship to the Hall of Justice, which types the charges and takes the fine. The commands to other ships and the Ship Watch window work too. The Hall of Justice matches the original frame by frame. The defenders and the viruses are in the port now: from the second wave on the icons launch defenders every 10 seconds, a captured icon's defenders orbit the ship that took it and obey its commands, and the viruses charge, strike and infect icons. The hazards are fully read and verified against the original, the rings they stand in and their pictures included, and 39 hazard waves of the original are recorded for comparison; porting them is next. The build now has two checked variants that stop on memory errors and undefined behaviour, and they run at the end of every stage.</p>
+  <p class="muted" style="margin-top:8px">The other ships are in the wave. From wave 2 on, computer ships enter by the gate, pick goals, capture, fire, die and drop pods, and the P key shifts to a teammate. The law is in the port: a crime is witnessed and warned, an Enforcer arrests with the handcuffs and escorts the ship to the Hall of Justice, which types the charges and takes the fine. The commands to other ships and the Ship Watch window work too. The Hall of Justice matches the original frame by frame. The defenders and the viruses are in the port now: from the second wave on the icons launch defenders every 10 seconds, a captured icon's defenders orbit the ship that took it and obey its commands, and the viruses charge, strike and infect icons. The hazards are in the port too: blocks, turrets, launchers and fans, the rings they stand in and their pictures, and the port's wave generator reproduces recorded waves of the original word for word. The build now has two checked variants that stop on memory errors and undefined behaviour, and they run at the end of every stage.</p>
 </header>
 
 <section>
@@ -75,7 +75,7 @@ ul{margin:0;padding-left:1.2em;max-width:65ch} li{margin:3px 0}
 
 <section>
   <h2>Commits per working day</h2>
-  <p class="sub">107 commits since 23 October. Days without commits are left out.</p>
+  <p class="sub">111 commits since 23 October. Days without commits are left out.</p>
   <div class="cols" id="cols"></div><div class="xl" id="xl"></div>
 </section>
 
@@ -84,7 +84,7 @@ ul{margin:0;padding-left:1.2em;max-width:65ch} li{margin:3px 0}
   <div class="facts">
     <div><b>107,800</b><span>lines of port source</span></div>
     <div><b>1,826</b><span>port test cases, all passing under Wine</span></div>
-    <div><b>2,469</b><span>fact tests pinning the original's bytes</span></div>
+    <div><b>2,476</b><span>fact tests pinning the original's bytes</span></div>
     <div><b>39</b><span>recordings of the original (digests)</span></div>
     <div><b>17</b><span>design decision records</span></div>
   </div>
@@ -110,7 +110,7 @@ document.getElementById("areas").innerHTML=A.map(([l,...c])=>{const t=c[0]+c[1]+
   return `<div class="lab">${l}</div><div class="bar">${bar(c)}</div><div class="n">${c[0]+c[1]} / ${t}</div>`}).join("");
 const M=[["M1 Foundations: readers for every original file format","Done","ok"],["M2 Shell: window, intro, dialogs, installer","Done","ok"],["M3 World: Navigation, wave generation, flight, status display","In progress","part"],["M4 Core loop: capture, damage, weapons, ambulance, saved games","Done","ok"],["M5 Ships and AI: teams, Enforcers, laws, hazards","Other ships fly, the law works; defenders, viruses and all ten hazard classes are ported and replay recorded waves of the original word for word; Strategy mode is left","part"],["M6 Specials: races, duels, Inner Demon","Not started",""],["M7 Audio: own mixer, MIDI through OPL3 or a SoundFont","Nearly done","part"],["M8 Extras: Ship Factory, screen savers","Not started",""],["M9 Release","Not started",""],["M10 Quality pass: the remaster","Not started",""]];
 document.getElementById("ms").innerHTML=M.map(m=>`<tr><td>${m[0]}</td><td><span class="pill ${m[2]}">${m[1]}</span></td></tr>`).join("");
-const C=[["Oct 23",3],["24",23],["25",14],["26",7],["27",6],["28",4],["Nov 1",7],["2",4],["5",1],["6",4],["8",4],["9",3],["10",4],["11",6],["14",1],["15",2],["16",1],["21",2],["Dec 9",7],["10",4]];
+const C=[["Oct 23",3],["24",23],["25",14],["26",7],["27",6],["28",4],["Nov 1",7],["2",4],["5",1],["6",4],["8",4],["9",3],["10",4],["11",6],["14",1],["15",2],["16",1],["21",2],["Dec 9",7],["10",8]];
 document.getElementById("cols").innerHTML=C.map(c=>`<div style="height:${c[1]/23*100}%" title="${c[0]}: ${c[1]} commits"><span>${c[1]}</span></div>`).join("");
 document.getElementById("xl").innerHTML=C.map(c=>`<span>${c[0]}</span>`).join("");
 </script>
