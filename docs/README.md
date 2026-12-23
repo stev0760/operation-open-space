@@ -19,6 +19,7 @@ What the original's code does, each claim tagged with its evidence and confirmed
 | [`core.md`](re/core.md) | Collisions, damage, capture, the wave end, weapons and the economy |
 | [`ships.md`](re/ships.md) | Computer ships: roster, entry, pictures and perspective shifting |
 | [`pilots.md`](re/pilots.md) | Computer pilots: the tick's ship calls, the flight AI, the order executor, the player's commands to ships and the reactions |
+| [`teams.md`](re/teams.md) | Teams and attitudes: the team table, the attitude bytes and where they act, the relation code, Pirates and Knights, the call-ins, the computer shop's use |
 | [`law.md`](re/law.md) | The law: the crimes, the crime routine, the Enforcers' arrest, the warrant, the Hall of Justice and the cheat keys |
 | [`ship-contact.md`](re/ship-contact.md) | Computer ships in contact: damage, death and capture |
 | [`defenders.md`](re/defenders.md) | Defenders (pool 2): the count and launch, the entry, the mover, the shot, the death, ownership and the Alt keys |

@@ -24,14 +24,14 @@ Operation: Open Space is a rewrite of v1.29.08 in C++17 on plain Win32 (GDI and 
 | M2 Shell: window, intro, dialogs, installer, launch scene | Done |
 | M3 World: Navigation, wave generation, flight, status display | In progress |
 | M4 Core loop: capture, damage, weapons, ambulance, saved games | Done |
-| M5 Ships and AI: teams, enforcers, laws, hazards | In progress: other ships, the law, defenders, viruses and hazards are in; Strategy mode is left |
+| M5 Ships and AI: teams, enforcers, laws, hazards | In progress: other ships, the law, defenders, viruses and hazards are in; Strategy mode is read and verified, its port is left |
 | M6 Specials: races, duels, Inner Demon | Not started |
 | M7 Audio: own mixer, MIDI through OPL3 or a SoundFont | Nearly done |
 | M8 Extras: Ship Factory, screen savers | Not started |
 | M9 Release | Not started |
 | M10 Quality pass: the remaster | Not started |
 
-The feature checklist counts 352 of 665 rows ported. [`docs/PLAN.md`](docs/PLAN.md) holds each stage's results and open items, and [`docs/spec/checklist.md`](docs/spec/checklist.md) the status of every feature.
+The feature checklist counts 353 of 665 rows ported. [`docs/PLAN.md`](docs/PLAN.md) holds each stage's results and open items, and [`docs/spec/checklist.md`](docs/spec/checklist.md) the status of every feature.
 
 ## Screenshots
 All taken from the port.

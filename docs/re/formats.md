@@ -516,7 +516,7 @@ This section covers what the loading code shows. [resources.md](resources.md) ho
 ### ISPACE.DLL #5600 135
 - seg10:0x38e0 loads it from ISPACE.DLL (handle DGROUP:0x9210) and copies its 64 words row by row into the 8 × 8 word table at DGROUP:0x3824. [BYTES seg10:0x38f6 seg10:0x38fb seg10:0x38ff seg10:0x3947 seg10:0x3963]
 - The table is saved in the game header at +0x36, so the resource gives the initial values of per-game state. [BYTES seg6:0x91dd] seg11:0x7902 calls the loader at seg11:0x797a and seg11:0x7a99. [BYTES seg11:0x797a seg11:0x7a99]
-- What the rows and columns index, for example the eight teams, is [OPEN].
+- The rows and columns are the eight teams: seg13:0x2688(a, b) reads word DGROUP:0x3824 + 2·(8·team(a) + team(b)), so row x is team x's attitude toward column y ([teams.md](teams.md#the-team-table-t-ispacedll-5600-135) has the 64 values; the table is symmetric except T(4, 6) = −200 against T(6, 4) = −250). [BYTES seg13:0x26a1-0x26cf ISPACE.DLL 5600 135]
 
 ### ISPACE.DLL #5500 100
 - ISPACE.DLL seg5:0x254c copies the first 0x114 bytes (92 three-byte entries) of the resource ([resources.md](resources.md)) into a new global block behind ISPACE.DLL DGROUP:0x115c. [BYTES ISPACE.DLL seg5:0x2566 seg5:0x2569 seg5:0x25b1 seg5:0x25c5 seg5:0x25d9]

@@ -307,7 +307,7 @@ This page covers the DGROUP globals that drive the game, the code that reads the
 | DGROUP:0x3ca2 | 2 | int | the y of that crossing on the screen, the vanishing point that the landing room's drawing seg15:0x454c uses (321 at 1024 × 768) [BYTES seg15:0x4953-0x4975 seg15:0x4792] | seg15:0x4975 | seg15:0x45a5, seg15:0x45d6, seg15:0x4792, seg15:0x47bc, seg15:0x47e4, seg15:0x480a |
 | DGROUP:0x3ce4 | 2 | int | the pad's top width A = trunc(k/22) + 139 (131 at 1024 × 768); only seg15:0x482e's polygon reads it, from a register [BYTES seg15:0x484b-0x485b] | seg15:0x485b | none by address |
 | DGROUP:0x3ce6 | 2 | int | the pad's width pw = trunc(k/36) + 164 (159 at 1024 × 768) [BYTES seg15:0x485e-0x486d] | seg15:0x486d | seg15:0x0, seg15:0x374c, seg15:0x482e, seg15:0x4a2e, seg15:0x4c76, seg16:0xdc1, seg16:0x1f78, seg16:0x2144 |
-| DGROUP:0x4fd0 | 48 | int[8][3] | saved as header +0xe6; its meaning is [OPEN] [BYTES seg6:0x920b-0x920f seg6:0x97ba-0x97bf] | seg6:0x930a | seg6:0x8eea |
+| DGROUP:0x4fd0 | 48 | int[8][3] | the wave (DGROUP:0x91f8) at which each killer-table slot of DGROUP:0x4eec was filled, saved as header +0xe6; no new-game reset writes it ([ships.md](ships.md#precisions-of-the-roster-blocks)) [BYTES seg6:0x920b-0x920f seg6:0x97ba-0x97bf seg4:0x7832 seg4:0x7881] | seg4:0x7832, seg4:0x7881, seg6:0x97bf | seg9:0x33e0, seg4:0x727a, seg9:0x8565, seg6:0x920b |
 | DGROUP:0x5014 | 4 | DWORD | frame deadline of the auto-repair tick: once DGROUP:0x1e68 is past it, the tick runs and sets it to DGROUP:0x1e68 + 180, so it runs every 181 frames [BYTES seg11:0x1d92 seg11:0x1d97 seg11:0x1d9b seg11:0x1da1] | seg11:0x1da1 | seg11:0x1d92 |
 | DGROUP:0x5018 | 4 | long | score as last drawn; −1 forces a redraw [BYTES seg11:0x508 seg9:0xcdd] | seg11:0x508, seg9:0xcdd | seg11:0x4ff |
 | DGROUP:0x502c | 4 | DWORD ms | the low-fuel message timer: seg11:0x978 tests it once per change and sets now + 30000 at each message ([world.md](world.md#fuel-gauge)) [BYTES seg11:0x9bc seg11:0xa03] | seg11:0x978 | seg11:0x978 |
@@ -503,6 +503,27 @@ This page covers the DGROUP globals that drive the game, the code that reads the
 | DGROUP:0x946e | 2 | int | the pool-8 record the briefing's phase 8 or 9 names (DGROUP:0x9416 when none) [BYTES seg17:0x4b9-0x4f7] | seg17:0x3b2 | seg17:0x1b3e |
 | DGROUP:0x1c2e | 4 | DWORD | the virus recharge deadline, never reset | seg12:0x5626 | seg12:0x54dc |
 | DGROUP:0x9214 | 2 | int | the meal state 0 … 4 set from the INI meal times ([core.md](core.md) "Meal re-check"; 0 none); slot 4's key DGROUP:0x17c0 | seg15:0xf3b, seg10:0x9672 | seg10:0x565a, world.md "Fuel tanks" |
+
+### Stage 7 globals (the set-up, Strategy mode, teams)
+
+| Address | Size | Type | Meaning | Writers | Readers |
+|---|---|---|---|---|---|
+| DGROUP:0x9134 | 2 | int | `PlayMode` 0 … 4 ([pilots.md](pilots.md#playmode-every-writer-and-the-readers)) [BYTES seg11:0x6d6c-0x6dc1] | 21 stores, seg11:0x6d73 / 0x6d92 (F12) | 101 readers |
+| DGROUP:0x9378 | 2 | int | the mode a shift's arrival restores | seg11:0x6db7, seg9:0x698a | seg8:0x148 |
+| DGROUP:0x1038 | 2 | BOOL | relayout flag, a one-pass flag the 20 ms poll does not catch [BYTES seg7:0x793 seg2:0xbb2] | seg11:0x6dae, seg6:0xd86 | seg7:0x793 |
+| DGROUP:0x8e62 | 2 | int | the main window's pending key message, handed to the router; cleared at seg11:0x72a1 | seg2:0x76d | seg11:0x6aa8 |
+| DGROUP:0x94e4, DGROUP:0x94fa | 0x28 + 0x28 | char[] | the key remap tables, strings 2900 and 2901 [BYTES seg6:0x1785-0x17a4] | seg6:0x1785 | seg11:0xb306 |
+| DGROUP:0x9524 | 2 | int | a weapon slot write that is dead: read only in seg11:0xadf0, which writes it first [BYTES seg11:0xadf0-0xae4f] | seg4:0x5998, seg11:0xae08 … 0xae46 | seg11:0xae31, seg11:0xae4c |
+| DGROUP:0x5bc | 4 | DWORD | the command line's due time; never written, 0 in the file [BYTES seg7:0x7e1-0x7fb] | none | seg7:0x7e1 |
+| DGROUP:0x8e68 | 250 | char[] | the command line's draw buffer (string 2345 + DGROUP:0x8630), unbounded lstrcat [BYTES seg7:0x1ff5] | seg7:0x1f38 | seg7:0x1f38 |
+| DGROUP:0x586, DGROUP:0x59a | 2 + 2 | int | frames counted this second and last second's count; DGROUP:0x1e8c = now + 1000 is the roll's deadline [BYTES seg7:0x2206-0x233b] | seg7:0x22c3, seg7:0x2329-0x232f | seg7:0x2206 |
+| DGROUP:0x18b6 | 4 | DWORD | the slide-in's end deadline (now + 1000) after the shrink [BYTES seg17:0x20cc-0x20d6] | seg17:0x20cc | seg17:0x1ba4 |
+| DGROUP:0x1d06 | 4 | DWORD | the helper's announcement cooldown (now + 20000), never reset in a session [BYTES seg4:0x475f seg4:0x477e] | seg4:0x474c | seg4:0x474c |
+| DGROUP:0x131e | 20 | int[10] | the weights of seg13:0x2e60's event kinds 0, 2, 4, 2, 10, 5, 3, 2, 4, 7 [BYTES DGROUP:0x131e-0x1331] | none | seg13:0x2e60 |
+| DGROUP:0x1354 | 1 | char | the empty default of the team-name lookup seg13:0x218a [BYTES DGROUP:0x1354] | none | seg13:0x218a |
+| DGROUP:0x4eec | 48 | int[8][3] | the killer table: roster indices that killed a member of team T, −1 free; saved as header +0xb6 | seg9:0xc7f, seg6:0x97b6, seg4:0x7588, 0x7822, 0x787a | seg9:0x3358, seg4:0x7217, 0x7582, 0x786a, seg9:0x855c, seg14:0x1884, seg6:0x91fb |
+| DGROUP:0x4f1c | 16 | int[8] | the avenger list (count DGROUP:0x994): −team, a roster record, or −120 once consumed; a run appends at most 5 [BYTES seg9:0x329e seg9:0x3406 seg9:0x356e] | seg9:0x3406, 0x356e, 0x3607, 0x3644, seg14:0x59f, 0x2f99, 0x3b80 | seg9:0x336a, seg14 placement |
+| DGROUP:0x9eb5 | 1 | byte | race flag of the view (seg4:0x277a jumps over its save when it is 1) [BYTES seg4:0x278e] | race code | seg4:0x277a, seg8:0x2a1b |
 
 ### ISPACE.DLL globals of the renderers
 | Address | Size | Meaning | Writers | Readers |
