@@ -219,7 +219,7 @@ Cheaper models handle refactors, tests and lint. I merge, update the checklist a
 | M4 | Core loop (detailed plan below), **done** | Capture, fuel, damage and auto-repair, weapons, ambulance economy, scoring, waves, save/load (format ADR). |
 | M5 | Ships & AI (detailed plan below), **in progress** | Teams and attitudes, commands, defenders, viruses, hazards, enforcers, laws and Hall of Justice, Strategy mode, perspective shift. |
 | — | Maintainability pass (detailed plan below), **planned** | At the close of M5, before M6 adds more code: owning types for the Win32 handles, names for the address-named routines and the hex offsets, shared helpers, shorter functions, the platform at the edge, owned state, a formatter and static analysis. No behaviour changes. Each step needs the user's go. |
-| — | Soak harness (detailed plan below), **planned** | After M5 stage 7 part B: unattended runs that play Strategy mode by script in a sandbox, overnight, and gather logs that validate the game's systems. Its design is an ADR first. |
+| — | Soak harness (detailed plan below), **planned** | After M5 stage 7 part B: unattended runs that play Strategy mode by script in a sandbox, overnight, and gather logs that validate the game's systems. Its design is [ADR 0018](decisions/0018-test-clock.md). |
 | M6 | Specials | Races and duels, Inner Demon and Noble Weapons, demo, Special Times of Day. |
 | M7 | Audio | Own mixer replacing WAVEMIX (detailed plan below); music through MCI, a SoundFont synth or OPL3 (ADR 0011). |
 | M8 | Extras | Icon and Ship Watch, dynamic help, Ship Factory, screensaver. The two ship sets, Military Vehicles (`original/milset/`, 14 ships) and Nations of the World (`original/worldset/`, 21 ships): each ship is a 128-byte `.SDI` record with its `.DIB` body and a `.TXT`, installed by the set's own `SETUP.EXE` from its `INSTALL.INI`; `isre` learns the two directories as sources, the `.SDI` record is read against the Ship Factory's format, and the port's install step takes the sets. |
@@ -486,14 +486,14 @@ Cheaper models handle refactors, tests and lint. I merge, update the checklist a
 2. **One home for the shared helpers;** the copies deleted.
 3. **Names:** the 73 address-named routines named from `docs/re/`, the address kept in the comment; members or named constants for the hex offsets.
 4. **Shorter routines:** the long functions split into named steps, the five largest files split by subject.
-5. **The platform at the edge:** `<windows.h>` out of the headers that logic includes.
+5. **The platform at the edge:** `<windows.h>` out of the headers that logic includes. With ADR 0018, the direct doors to the system's time, calendar, held keys, pointer and modal dialogs go through its interfaces here.
 6. **State with an owner:** the `g_` variables that hold game state moved into the objects that own them; log-once flags and tables stay and are marked.
 7. **Tooling:** a `.clang-format` that matches the code as written (one formatting commit), a `.clang-tidy` baseline, and, if the user wants it, continuous integration on the public repository for the builds and the tests that need no game files.
 
 **Open for the user:** the scope and the order; whether the Windows-only code gets an address check through a Clang MinGW toolchain (a download into `~/opt`). [DESIGN]
 
 ## Soak harness (detailed plan)
-**Goal:** the port plays itself for hours with nobody at the keyboard, and the run's logs say whether its systems hold. Strategy mode makes this possible: a script gives the commands (capture, attack, defend, refuel, self-preserve, exit) and the game's own pilot flies, so a session needs no flying skill and no agent. The idea is the user's (2026-12-22): a harness that plays Strategy mode in a sandbox and gathers log data for validation, fit to run overnight. Planned for after M5 stage 7 part B, which ports Strategy mode and writes the first scripted session; its design lands as an ADR before any code. [DESIGN]
+**Goal:** the port plays itself for hours with nobody at the keyboard, and the run's logs say whether its systems hold. Strategy mode makes this possible: a script gives the commands (capture, attack, defend, refuel, self-preserve, exit) and the game's own pilot flies, so a session needs no flying skill and no agent. The idea is the user's (2026-12-22): a harness that plays Strategy mode in a sandbox and gathers log data for validation, fit to run overnight. Planned for after M5 stage 7 part B, which ports Strategy mode and writes the first scripted session; its design is ADR 0018, settled before any code. [DESIGN]
 
 **What it is made of** [DESIGN]:
 - **A driver** that keeps a game going without help: it marks targets and gives commands by a rule or from a script, takes the wave's end (in Strategy mode the Navigation window opens by itself after the debriefing [ORACLE strategy-0001]), picks the next directory, and gets through the ambulance, the Hall of Justice, a death and a new game.
@@ -502,11 +502,7 @@ Cheaper models handle refactors, tests and lint. I merge, update the checklist a
 - **Checks that need no original:** no crash, no hang (a watchdog), no finding in the checked builds, no broken invariant (pool counts inside their blocks, record states valid, positions inside the world, fuel and resources in range).
 - **Checks against the original:** the same key script in the original under Wine. Two free runs of one script agree in kind and not word for word [ORACLE strategy-0001], so the comparison is of distributions (the time a capture takes, a wave's length, the score per wave, the ships' goals) unless the seed is forced at the Enter click, which part B tries.
 
-**Decisions for the ADR** [DESIGN]:
-- Whether the port gets a test-only mode with no window and a clock of its own, so that a night covers weeks of play and a run is a pure function of its seed and script. The portable logic (about four fifths of `src/`) could then soak natively under `host-san`, with the address, leak and undefined-behaviour checks on; the Windows-only layer soaks under Wine in real time with `mingw-x64-san`.
-- Where the driver sits: key messages from outside (as the oracle scripts do, and the only way for the original) or a script read by the port itself.
-- What a morning report holds and where the logs live (`work/soak/`, gitignored; a small summary committed only if it pins a regression).
-- The runs themselves use no agents: a script starts them and a summary is read afterwards.
+**The design is [ADR 0018](decisions/0018-test-clock.md)**: one clock handed down to every layer, a manual clock that steps to the next due time instead of waiting, input and dialog answers from a script, the port itself with test switches as the first vehicle and a native runner under `host-san` once the logic is free of the Windows layer, logs under `work/soak/`. The maintainability pass builds the seam (its steps 5 and 6), so the ADR is settled before that pass starts. [DESIGN]
 
 ## M3 — World (detailed plan)
 **Goal:** the port fills the Navigation window from the player's own disk as the original does, builds the wave from the chosen directory (icons as objects, rocks, gates), flies the player's ship with the original's physics and controls, and draws the wave: the scrolling play area, the sprites, the status panels, the target and weapon displays and the radar. M3 is done when a run from Navigation Enter into wave 1 matches the oracle's `wave-0001` screens step for step (HUD, sprites, headings and positions within the frame tolerance of ADR 0001) and the Navigation window lists the same files, icons and counts for the fixture drive.
