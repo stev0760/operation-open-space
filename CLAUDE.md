@@ -24,7 +24,7 @@ The Hermes-era docs in `../innerspace-rea/` (read-only archive) are **not** a so
 - **No invented completion percentages.** Progress is checklist status.
 - **A checklist row is Port `done` when the code has the feature's effect,** not when a key is read or a command is routed; a read without its effect is `wip`. The checklist lags the code: reconcile an area's rows against `src/` at the end of each stage.
 - **Wording.** The original install set is "the game" and The Works! is "the add-on"; never write about archives or packaging. A full-version feature the port lacks is "unported", never "restricted". No registration value, pilot name, organisation or personal directory name goes into any file or screenshot.
-- **An ADR lands as Proposed** and becomes Accepted only when the user says so.
+- **An ADR lands as Proposed** and becomes Accepted only when the user says so. The exception is ADR 0016's site lists (its decision 9): a site that applies the ADR's decisions as written is accepted with its stage; a site that needs a new decision, or where the port visibly does what the original cannot (it hangs or faults there in a state the game reaches), lands as Proposed and is put to the user.
 
 ## Rules for code and tools
 - **RE tools live in `re/isre/`** (Python package + CLI). They take paths as arguments; no absolute paths anywhere in `re/`, `docs/` or `oracle/`. Every tool has tests. `re/legacy/` holds the Hermes-era scripts awaiting refactor; don't extend them.
@@ -46,7 +46,7 @@ The Hermes-era docs in `../innerspace-rea/` (read-only archive) are **not** a so
   - Files brought in from outside the repository (an older workspace, another tool's output, logs) are scanned for personal data before they are staged.
 
 ## Memory safety and code hygiene
-The port is modern C++17, not a transliteration of 16-bit code: it reproduces the original's results, never its memory habits. These rules bind new code; a violation met in a file being worked on is fixed there when small and reported when not.
+The port is modern C++17, not a transliteration of 16-bit code: it reproduces the original's results, never its memory habits. It is memory safe and does not crash or hang: where the original faults, hangs or reads memory it never set, the port stays up, and behaviour is exact as far as that makes sense in modern Win32 and 64-bit C++. These rules bind new code; a violation met in a file being worked on is fixed there when small and reported when not.
 - **Storage is typed and bounded.** Records and tables are `std::array`, `std::vector` or structs, indexed through a check. An index the original leaves unchecked gets an ADR 0016 guard (read 0, drop the write, log once), never a read of a neighbour. Raw offsets into a byte image belong to the readers in `src/formats/` and the record accessors, which check every offset against the size.
 - **Ownership is RAII.** Containers and `std::unique_ptr` own memory; no `new`, `delete`, `malloc` or `free` in new code. A Win32 handle (DC, bitmap, brush, palette, global memory, file) is released by an owning object, not by hand on each return path.
 - **Every local and member is initialised where it is declared.** A local the original leaves unset is an ADR 0016 site with a named value, not an uninitialised variable.
