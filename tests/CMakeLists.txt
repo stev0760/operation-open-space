@@ -13,7 +13,19 @@ target_include_directories(is_tests PRIVATE ${CMAKE_SOURCE_DIR}/third_party/doct
 if(CMAKE_CROSSCOMPILING)
   set(_z "Z:")
 endif()
-add_test(NAME is_tests COMMAND is_tests)
+# Under Wine the tests run on a display of their own (xvfb-run), never on the desktop's: a
+# test's windows do not appear in the user's session, and the result does not depend on the
+# desktop's screen. -DIS_TEST_HEADLESS=OFF puts them on the session's display. [DESIGN]
+if(CMAKE_CROSSCOMPILING)
+  option(IS_TEST_HEADLESS "Run the Windows tests through xvfb-run, off the desktop's display" ON)
+  find_program(IS_XVFB_RUN NAMES xvfb-run)
+endif()
+if(CMAKE_CROSSCOMPILING AND IS_TEST_HEADLESS AND IS_XVFB_RUN AND CMAKE_CROSSCOMPILING_EMULATOR)
+  add_test(NAME is_tests COMMAND ${IS_XVFB_RUN} -a -s "-screen 0 1280x1024x24 -nolisten tcp"
+           ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:is_tests>)
+else()
+  add_test(NAME is_tests COMMAND is_tests)
+endif()
 set(_is_test_env "IS_ORIGINAL_DIR=${_z}${IS_ORIGINAL_DIR};IS_ASSETS_DIR=${_z}${IS_ASSETS_DIR}")
 # The registered golden (tests/test_edition.cpp) runs only when the configure line names a
 # registered install: -DIS_REGISTERED_DIR=<dir with INSPACE.EXE and INSPACE.INI> (ADR 0008).
