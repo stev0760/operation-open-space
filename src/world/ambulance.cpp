@@ -297,29 +297,15 @@ void ambulance_reentry(AmbulanceCtx& c) {
 
 // ---------------------------------------------------------------- the mover seg16:0xa2
 
-void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
+namespace {
+
+// The steps of ambulance_move() below. `A` is the ambulance's object, `S` the served ship's and
+// `Sship` its record, all three bound at the mover's entry.
+
+// The mover's tick, the busy flag and the lift with the logo's frame [BYTES seg16:0xc3-0x19a].
+void run_lift(AmbulanceCtx& c, ObjectRecord& A, ObjectRecord& S) {
     World& w = c.w;
     AmbulanceState& a = c.a;
-    Pools& p = w.pools;
-    if (p.records(kAmb) < 1) return;
-    AmbulanceHost& h = c.host;
-    const std::uint32_t now = c.now;
-    const int sp = w.roles.ships;
-    ObjectRecord& A = p.rec(kAmb, 0);
-    // S and its ship record where the original reads them: it indexes DGROUP:0x952e at each read,
-    // and those are the lift's end in state 8 [BYTES seg16:0x14d-0x16a], the gone test, which
-    // skips DGROUP:0x952e < 0 [BYTES seg16:0x23b-0x240], and states 0, 1 and 6 [BYTES
-    // seg16:0x2d7-0x4ac seg16:0x572-0x589]. After the park (state 10, DGROUP:0x952e = -1) the
-    // frame calls the mover until the vanish gives A `state` 1, and the switch skips every state
-    // above 9 [BYTES seg16:0x5d8-0x5e0 seg16:0x7aa], so it reads neither record and the guards
-    // stay quiet (M4 s6 compare 12, S6-9) (M4 s8 VISIT).
-    const bool reads_s = w.served_ship >= 0 || w.amb_state == 0 || w.amb_state == 1 || w.amb_state == 6 || w.amb_state == 8;
-    ObjectRecord& S = reads_s ? served_obj(w) : (g_scratch_obj = ObjectRecord{});
-    ShipRecord& Sship = reads_s ? served_ship_record(w) : (g_scratch_ship = ShipRecord{});
-    // size and gap, read at entry [BYTES seg16:0xb1-0xc0]
-    const std::int16_t size = A.size, gap = A.gap;
-
-    // ---- the head, every call [BYTES seg16:0xc3-0x26e]
     a.tick = add16(a.tick, 1);  // [BYTES seg16:0xc3-0xce]
     if (a.tick > 7) a.tick = 0;
     a.busy = (w.amb_state >= 1 && w.amb_state < 6) ? 1 : 0;  // signed (verified claim 9) [BYTES seg16:0xd4-0xea]
@@ -345,16 +331,25 @@ void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
         if (w.amb_state == 4) a.spin = 50;
         a.frame = a.spin < 99 ? idiv16(a.spin, 10) : std::int16_t{0};  // signed `jge` 0x63
     }
-    // The sprite, skipped only in state 3 or state 6 at lift 15 with byte +0x2e = 0 (verified
-    // claims 13, 14): cell (gap + size)·frame + gap of the logo strip, seg8:0xb76(0x700, 1,
-    // DGROUP:0x39f2 = DGROUP:0x39e8[5], 0) [BYTES seg16:0x1a0-0x1e0].
+}
+
+// The sprite, skipped only in state 3 or state 6 at lift 15 with byte +0x2e = 0 (verified
+// claims 13, 14): cell (gap + size)·frame + gap of the logo strip, seg8:0xb76(0x700, 1,
+// DGROUP:0x39f2 = DGROUP:0x39e8[5], 0) [BYTES seg16:0x1a0-0x1e0].
+void draw_logo(AmbulanceCtx& c, ObjectRecord& A, std::int16_t size, std::int16_t gap) {
+    World& w = c.w;
+    AmbulanceState& a = c.a;
+    AmbulanceHost& h = c.host;
     const bool hidden = (w.amb_state == 3 || (w.amb_state == 6 && a.lift == 15)) && A.vanish_state == 0;
     if (!hidden) {
         A.src_x = add16(mul16(add16(gap, size), a.frame), gap);  // 16-bit `imul` [BYTES seg16:0x1c0-0x1d1]
         h.draw_sprite(pool_rec(kAmb, 0), 1, 5, 0);
     }
-    // The spin: vx / 8 toward zero (`cwd; and dx, 7; add; sar 3`), 0 -> 1, above 7 -> 7, no
-    // lower clamp; 130 wraps to 0 and below 0 to 130 (verified claim 15) [BYTES seg16:0x1e5-0x22e].
+}
+
+// The spin: vx / 8 toward zero (`cwd; and dx, 7; add; sar 3`), 0 -> 1, above 7 -> 7, no
+// lower clamp; 130 wraps to 0 and below 0 to 130 (verified claim 15) [BYTES seg16:0x1e5-0x22e].
+void advance_spin(AmbulanceState& a, const ObjectRecord& A) {
     a.spin_step = idiv16(A.vx, 8);
     if (a.spin_step == 0)
         a.spin_step = 1;
@@ -365,124 +360,85 @@ void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
         a.spin = 0;
     else if (a.spin < 0)
         a.spin = 130;
-    // The served ship gone: back home, one dword store 0x04b00009 (verified claim 17)
-    // [BYTES seg16:0x234-0x262].
-    if (w.amb_state != 9 && w.served_ship >= 0 && (S.state != 0 || S.vanish_state == 1)) {
-        w.amb_state = 9;
-        a.dist = 1200;
-    }
+}
 
-    // ---- the states (the table at seg16:0x5e5; 5, 7, 8 and above 9 do nothing) [BYTES seg16:0x5d8-0x5e0]
-    switch (w.amb_state) {
-    case 0:  // the approach (verified claim 18) [BYTES seg16:0x271-0x327]
-        if (a.dist < 120) {
-            A.vx = idiv16(A.vx, 3);  // `cwd; idiv`, stored [BYTES seg16:0x27a-0x297]
-            A.vy = idiv16(A.vy, 3);
-            if (abs16(A.vx) < 10 && abs16(A.vy) < 10) {  // seg9:0x88ba after the division [BYTES seg16:0x2a3 seg16:0x2b6]
-                A.vy = 0;
-                A.vx = 0;
-                S.fixed = 1;        // the ship's `fixed` [BYTES seg16:0x2e7]
-                A.mass = 100;     // kept until seg16:0x3306 [BYTES seg16:0x2f0]
-                a.frame = 5;      // [BYTES seg16:0x2f6]
-                a.spin_step = 0;  // [BYTES seg16:0x2fc]
-                w.amb_state = 1;
-                a.prev_heading = -1;  // DGROUP:0x1c42 [BYTES seg16:0x308]
-            }
+// State 0, the approach (verified claim 18) [BYTES seg16:0x271-0x327].
+void approach_ship(AmbulanceCtx& c, ObjectRecord& A, ObjectRecord& S) {
+    World& w = c.w;
+    AmbulanceState& a = c.a;
+    if (a.dist < 120) {
+        A.vx = idiv16(A.vx, 3);  // `cwd; idiv`, stored [BYTES seg16:0x27a-0x297]
+        A.vy = idiv16(A.vy, 3);
+        if (abs16(A.vx) < 10 && abs16(A.vy) < 10) {  // seg9:0x88ba after the division [BYTES seg16:0x2a3 seg16:0x2b6]
+            A.vy = 0;
+            A.vx = 0;
+            S.fixed = 1;        // the ship's `fixed` [BYTES seg16:0x2e7]
+            A.mass = 100;     // kept until seg16:0x3306 [BYTES seg16:0x2f0]
+            a.frame = 5;      // [BYTES seg16:0x2f6]
+            a.spin_step = 0;  // [BYTES seg16:0x2fc]
+            w.amb_state = 1;
+            a.prev_heading = -1;  // DGROUP:0x1c42 [BYTES seg16:0x308]
         }
-        if (a.dist < 250 && a.frame == 5) a.spin_step = 0;  // a dead store (claim 16) [BYTES seg16:0x30e-0x321]
-        break;
-    case 1: {  // waiting for the ship to face A (verified claims 19-21) [BYTES seg16:0x32a-0x4af]
-        if (a.frame == 5) a.spin_step = 0;  // dead store [BYTES seg16:0x331]
-        a.busy = 1;                          // [BYTES seg16:0x337]
-        if (ship_ok(w.served_ship) && rec_ok(p, sp, w.served_ship)) brake(u.flight, w.served_ship);  // seg11:0x6874 [BYTES seg16:0x33d-0x346]
-        S.vy = 0;  // [BYTES seg16:0x357-0x373]
-        S.vx = 0;
-        if (a.tick == 0 || a.tick == 4) {  // [BYTES seg16:0x377 seg16:0x37e]
-            if (Sship.alive != 0) {         // `alive` [BYTES seg16:0x387-0x392]
-                a.prev_heading = S.frame;   // [BYTES seg16:0x3a4-0x3a8]
-                // seg13:0xd6c(0, -1, -1, DGROUP:0x952e, 2, heading, A.x, A.y, S.x, S.y) from
-                // [bp+6] up (verified claim 20) [BYTES seg16:0x3bd-0x3ea]
-                TurnArgs t;
-                t.a0 = 0, t.a1 = -1, t.a2 = -1, t.ship = w.served_ship, t.mode = 2, t.cur = S.frame;
-                t.tx = A.x, t.ty = A.y, t.mx = S.x, t.my = S.y;
-                FlightCtx& f = u.flight;
-                S.frame = turn_toward(t, w.kind, w.ships, [&f](int s) { ship_touched(f, s); });
-            }
-            // The pickup: the heading unchanged (or the ship dead) and the lift down [BYTES
-            // seg16:0x3ee-0x41b].
-            if (!((a.prev_heading == S.frame || Sship.alive == 0) && a.lift == 0)) break;
-            a.spin_step = 0;  // [BYTES seg16:0x41e]
-            a.spin = 50;      // dword DGROUP:0x9e43 = 0x00050032 (verified claim 21) [BYTES seg16:0x424]
-            a.frame = 5;
-            a.lift = 1;       // [BYTES seg16:0x430]
-            a.lift_step = 1;  // [BYTES seg16:0x433]
-            a.served_alive = static_cast<std::int8_t>(Sship.alive);  // `cbw` [BYTES seg16:0x43c seg16:0x441]
-            Sship.held_by_ambulance = 1;  // +0x147 [BYTES seg16:0x446]
-            Sship.alive = 1;       // `alive` [BYTES seg16:0x44a]
-            if (w.served_ship == w.player) {  // a dead player's game-over deadlines (verified claim 57) [BYTES seg16:0x44e-0x45e]
-                w.scores_due = 0;
-                w.wave_end_due = 0;
-            }
-            h.sound(0x23, kAmb, 0, 1);  // CAPTURED.WAV [BYTES seg16:0x46a]
-            a.due = now + 750u;         // dword DGROUP:0x6e10 [BYTES seg16:0x47c]
-            w.amb_state = 2;
-            A.fixed = 1;                  // A `fixed` [BYTES seg16:0x480]
-            a.pickup_size = w.size;     // DGROUP:0x959e = DGROUP:0x9156 [BYTES seg16:0x492]
-        } else {
-            a.prev_heading = S.frame;  // [BYTES seg16:0x498-0x4ac]
-        }
-        break;
     }
-    case 2:  // the lift is up: "Let me guide you in." (verified claim 22) [BYTES seg16:0x4b2-0x509]
-        if (!(a.due >= now)) {  // `jae` skips while due >= now, unsigned
-            h.sound(0x2f, kAmb, 0, 1);   // LET_ME.WAV
-            a.due = now + 1300u;         // overwritten by seg13:0x3748 (now + 1100) [BYTES seg16:0x4d7 seg13:0x38e5]
-            w.amb_state = 3;
-            a.w9596 = 1;                 // [BYTES seg16:0x4e1]
-            h.buffer(sp, w.served_ship);  // seg12:0x2556(DGROUP:0x9324, DGROUP:0x952e)
-            h.buffer(kAmb, 0);           // seg12:0x2556(7, 0)
-            a.pickup_dist = a.dist;      // DGROUP:0x9e53 [BYTES seg16:0x506]
-        }
-        break;
-    case 3:
-    case 4:  // the lift down and the deadline passed: the vanish and the visit's deadline
-             // (verified claim 23) [BYTES seg16:0x50c-0x56f]
-        if (a.lift == 0 && a.due < now) {  // `jb`, unsigned
-            if (A.vanish_state == 0) {
-                h.buffer(kAmb, 0);     // seg12:0x2556(7, 0) [BYTES seg16:0x525]
-                h.effect(1, kAmb, 0);  // seg7:0x13b2(1, 7, 0) [BYTES seg16:0x53e]
-            }
-            // No state change: the next frames rewrite DGROUP:0x1e88 until the vanish's end gives
-            // A `state` 1 (gate_exit.h vanish_end, the port's mode-1 end: `state` 1, +0x2e = 0xff,
-            // seg7:0x2080) and the frame stops calling seg16:0xa2; the deadline then falls due
-            // 1000 ms (4000 ms) after the vanish ends [BYTES seg16:0x546-0x56b] [OPEN: the
-            // original's seg7:0x13b2 end for pool 7 is the port's vanish_end reading, verify
-            // claim 23 note].
-            w.visit_due = now + (w.served_ship == w.player ? 1000u : 4000u);  // 32-bit `adc`
-        }
-        break;
-    case 6:  // the drop-off: rebuild the buffers (verified claim 24) [BYTES seg16:0x572-0x5ad]
-        if (S.alt_dc == 0) h.buffer(sp, w.served_ship);
-        if (A.alt_dc == 0) h.buffer(kAmb, 0);
-        break;
-    case 9:  // the return (claim 25) [BYTES seg16:0x5b2-0x5d6]
-        a.busy = 0;
-        // DGROUP:0x9e4b is last frame's here; the 1200 of the gone test delays the park by a frame.
-        if ((A.on_screen == 0 && a.dist < 200) || a.dist < 110) ambulance_park(c);  // seg16:0x8a0 [BYTES seg16:0x5d3]
-        break;
-    default:
-        break;
-    }
+    if (a.dist < 250 && a.frame == 5) a.spin_step = 0;  // a dead store (claim 16) [BYTES seg16:0x30e-0x321]
+}
 
-    // ---- the abort (verified claim 26) [BYTES seg16:0x5f9-0x623]
-    if (w.amb_state < 3 && w.amb_state != 0 && a.dist > 140) {
-        a.lift_step = -1;  // dword 0x0032ffff to DGROUP:0x9e41 [BYTES seg16:0x60f]
-        a.spin = 50;
-        a.frame = 5;       // [BYTES seg16:0x618]
-        a.busy = 0;        // [BYTES seg16:0x620]
-        w.amb_state = 0;   // [BYTES seg16:0x623]
-        // S `fixed`, A `fixed` and A's mass 100 stay (claim 26).
+// State 1, waiting for the ship to face A, then the pickup (verified claims 19-21) [BYTES
+// seg16:0x32a-0x4af].
+void pick_up_ship(UpdateCtx& u, AmbulanceCtx& c, ObjectRecord& A, ObjectRecord& S, ShipRecord& Sship) {
+    World& w = c.w;
+    AmbulanceState& a = c.a;
+    Pools& p = w.pools;
+    AmbulanceHost& h = c.host;
+    const std::uint32_t now = c.now;
+    const int sp = w.roles.ships;
+    if (a.frame == 5) a.spin_step = 0;  // dead store [BYTES seg16:0x331]
+    a.busy = 1;                          // [BYTES seg16:0x337]
+    if (ship_ok(w.served_ship) && rec_ok(p, sp, w.served_ship)) brake(u.flight, w.served_ship);  // seg11:0x6874 [BYTES seg16:0x33d-0x346]
+    S.vy = 0;  // [BYTES seg16:0x357-0x373]
+    S.vx = 0;
+    if (a.tick == 0 || a.tick == 4) {  // [BYTES seg16:0x377 seg16:0x37e]
+        if (Sship.alive != 0) {         // `alive` [BYTES seg16:0x387-0x392]
+            a.prev_heading = S.frame;   // [BYTES seg16:0x3a4-0x3a8]
+            // seg13:0xd6c(0, -1, -1, DGROUP:0x952e, 2, heading, A.x, A.y, S.x, S.y) from
+            // [bp+6] up (verified claim 20) [BYTES seg16:0x3bd-0x3ea]
+            TurnArgs t;
+            t.a0 = 0, t.a1 = -1, t.a2 = -1, t.ship = w.served_ship, t.mode = 2, t.cur = S.frame;
+            t.tx = A.x, t.ty = A.y, t.mx = S.x, t.my = S.y;
+            FlightCtx& f = u.flight;
+            S.frame = turn_toward(t, w.kind, w.ships, [&f](int s) { ship_touched(f, s); });
+        }
+        // The pickup: the heading unchanged (or the ship dead) and the lift down [BYTES
+        // seg16:0x3ee-0x41b].
+        if (!((a.prev_heading == S.frame || Sship.alive == 0) && a.lift == 0)) return;
+        a.spin_step = 0;  // [BYTES seg16:0x41e]
+        a.spin = 50;      // dword DGROUP:0x9e43 = 0x00050032 (verified claim 21) [BYTES seg16:0x424]
+        a.frame = 5;
+        a.lift = 1;       // [BYTES seg16:0x430]
+        a.lift_step = 1;  // [BYTES seg16:0x433]
+        a.served_alive = static_cast<std::int8_t>(Sship.alive);  // `cbw` [BYTES seg16:0x43c seg16:0x441]
+        Sship.held_by_ambulance = 1;  // +0x147 [BYTES seg16:0x446]
+        Sship.alive = 1;       // `alive` [BYTES seg16:0x44a]
+        if (w.served_ship == w.player) {  // a dead player's game-over deadlines (verified claim 57) [BYTES seg16:0x44e-0x45e]
+            w.scores_due = 0;
+            w.wave_end_due = 0;
+        }
+        h.sound(0x23, kAmb, 0, 1);  // CAPTURED.WAV [BYTES seg16:0x46a]
+        a.due = now + 750u;         // dword DGROUP:0x6e10 [BYTES seg16:0x47c]
+        w.amb_state = 2;
+        A.fixed = 1;                  // A `fixed` [BYTES seg16:0x480]
+        a.pickup_size = w.size;     // DGROUP:0x959e = DGROUP:0x9156 [BYTES seg16:0x492]
+    } else {
+        a.prev_heading = S.frame;  // [BYTES seg16:0x498-0x4ac]
     }
+}
+
+// The course to the target and its distance [BYTES seg16:0x626-0x7b8].
+void steer_to_target(AmbulanceCtx& c, ObjectRecord& A) {
+    World& w = c.w;
+    AmbulanceState& a = c.a;
+    Pools& p = w.pools;
+    const int sp = w.roles.ships;
     // The target: the served ship, or pool 12 record 1 in state 9 (verified claim 27)
     // [BYTES seg16:0x626-0x63e].
     int tpool = sp, trec = w.served_ship;
@@ -540,26 +496,127 @@ void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
     default:
         break;
     }
+}
+
+// The collision of an ambulance on the screen (verified claim 33) [BYTES seg16:0x7d6-0x84c].
+void collide_ambulance(UpdateCtx& u, AmbulanceCtx& c, ObjectRecord& A) {
+    AmbulanceHost& h = c.host;
+    AmbulanceState& a = c.a;
+    u.f.collider_pool = kAmb;  // DGROUP:0x943a = 7, DGROUP:0x943c = 0
+    u.f.collider_rec = 0;
+    const std::uint16_t hit = u.host.collide(pool_rec(kAmb, 0));  // seg8:0x50aa(0x700) [BYTES seg16:0x7f0]
+    if (hit != 0xffffu) {
+        a.cooldown = 10;  // [BYTES seg16:0x7fd]
+        if (World* fw = u.host.frame_world(u.flight.pools)) {
+            CollideCtx x = frame_collide_ctx(u, *fw);
+            // seg8:0x546c(800, extent + 2, &vy, &vx, hit): the constant 800 [BYTES seg16:0x81e seg16:0x825]
+            const std::int16_t r = respond(x, 800, add16(A.extent, 2), &A.vy, &A.vx, hit);
+            // seg8:0x5df2(7, 0, hit pool, hit rec, r), cdecl [BYTES seg16:0x828-0x83c]
+            dispatch(x, kAmb, 0, static_cast<int>(hit >> 8), static_cast<int>(hit & 0xffu), r);
+        }
+        h.sound(0x08, kAmb, 0, 1);  // SHORT.WAV [BYTES seg16:0x844-0x84c]
+    }
+}
+
+}  // namespace
+
+void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
+    World& w = c.w;
+    AmbulanceState& a = c.a;
+    Pools& p = w.pools;
+    if (p.records(kAmb) < 1) return;
+    AmbulanceHost& h = c.host;
+    const std::uint32_t now = c.now;
+    const int sp = w.roles.ships;
+    ObjectRecord& A = p.rec(kAmb, 0);
+    // S and its ship record where the original reads them: it indexes DGROUP:0x952e at each read,
+    // and those are the lift's end in state 8 [BYTES seg16:0x14d-0x16a], the gone test, which
+    // skips DGROUP:0x952e < 0 [BYTES seg16:0x23b-0x240], and states 0, 1 and 6 [BYTES
+    // seg16:0x2d7-0x4ac seg16:0x572-0x589]. After the park (state 10, DGROUP:0x952e = -1) the
+    // frame calls the mover until the vanish gives A `state` 1, and the switch skips every state
+    // above 9 [BYTES seg16:0x5d8-0x5e0 seg16:0x7aa], so it reads neither record and the guards
+    // stay quiet (M4 s6 compare 12, S6-9) (M4 s8 VISIT).
+    const bool reads_s = w.served_ship >= 0 || w.amb_state == 0 || w.amb_state == 1 || w.amb_state == 6 || w.amb_state == 8;
+    ObjectRecord& S = reads_s ? served_obj(w) : (g_scratch_obj = ObjectRecord{});
+    ShipRecord& Sship = reads_s ? served_ship_record(w) : (g_scratch_ship = ShipRecord{});
+    // size and gap, read at entry [BYTES seg16:0xb1-0xc0]
+    const std::int16_t size = A.size, gap = A.gap;
+
+    // ---- the head, every call [BYTES seg16:0xc3-0x26e]
+    run_lift(c, A, S);
+    draw_logo(c, A, size, gap);
+    advance_spin(a, A);
+    // The served ship gone: back home, one dword store 0x04b00009 (verified claim 17)
+    // [BYTES seg16:0x234-0x262].
+    if (w.amb_state != 9 && w.served_ship >= 0 && (S.state != 0 || S.vanish_state == 1)) {
+        w.amb_state = 9;
+        a.dist = 1200;
+    }
+
+    // ---- the states (the table at seg16:0x5e5; 5, 7, 8 and above 9 do nothing) [BYTES seg16:0x5d8-0x5e0]
+    switch (w.amb_state) {
+    case 0:  // the approach (verified claim 18) [BYTES seg16:0x271-0x327]
+        approach_ship(c, A, S);
+        break;
+    case 1:  // waiting for the ship to face A (verified claims 19-21) [BYTES seg16:0x32a-0x4af]
+        pick_up_ship(u, c, A, S, Sship);
+        break;
+    case 2:  // the lift is up: "Let me guide you in." (verified claim 22) [BYTES seg16:0x4b2-0x509]
+        if (!(a.due >= now)) {  // `jae` skips while due >= now, unsigned
+            h.sound(0x2f, kAmb, 0, 1);   // LET_ME.WAV
+            a.due = now + 1300u;         // overwritten by seg13:0x3748 (now + 1100) [BYTES seg16:0x4d7 seg13:0x38e5]
+            w.amb_state = 3;
+            a.w9596 = 1;                 // [BYTES seg16:0x4e1]
+            h.buffer(sp, w.served_ship);  // seg12:0x2556(DGROUP:0x9324, DGROUP:0x952e)
+            h.buffer(kAmb, 0);           // seg12:0x2556(7, 0)
+            a.pickup_dist = a.dist;      // DGROUP:0x9e53 [BYTES seg16:0x506]
+        }
+        break;
+    case 3:
+    case 4:  // the lift down and the deadline passed: the vanish and the visit's deadline
+             // (verified claim 23) [BYTES seg16:0x50c-0x56f]
+        if (a.lift == 0 && a.due < now) {  // `jb`, unsigned
+            if (A.vanish_state == 0) {
+                h.buffer(kAmb, 0);     // seg12:0x2556(7, 0) [BYTES seg16:0x525]
+                h.effect(1, kAmb, 0);  // seg7:0x13b2(1, 7, 0) [BYTES seg16:0x53e]
+            }
+            // No state change: the next frames rewrite DGROUP:0x1e88 until the vanish's end gives
+            // A `state` 1 (gate_exit.h vanish_end, the port's mode-1 end: `state` 1, +0x2e = 0xff,
+            // seg7:0x2080) and the frame stops calling seg16:0xa2; the deadline then falls due
+            // 1000 ms (4000 ms) after the vanish ends [BYTES seg16:0x546-0x56b] [OPEN: the
+            // original's seg7:0x13b2 end for pool 7 is the port's vanish_end reading, verify
+            // claim 23 note].
+            w.visit_due = now + (w.served_ship == w.player ? 1000u : 4000u);  // 32-bit `adc`
+        }
+        break;
+    case 6:  // the drop-off: rebuild the buffers (verified claim 24) [BYTES seg16:0x572-0x5ad]
+        if (S.alt_dc == 0) h.buffer(sp, w.served_ship);
+        if (A.alt_dc == 0) h.buffer(kAmb, 0);
+        break;
+    case 9:  // the return (claim 25) [BYTES seg16:0x5b2-0x5d6]
+        a.busy = 0;
+        // DGROUP:0x9e4b is last frame's here; the 1200 of the gone test delays the park by a frame.
+        if ((A.on_screen == 0 && a.dist < 200) || a.dist < 110) ambulance_park(c);  // seg16:0x8a0 [BYTES seg16:0x5d3]
+        break;
+    default:
+        break;
+    }
+
+    // ---- the abort (verified claim 26) [BYTES seg16:0x5f9-0x623]
+    if (w.amb_state < 3 && w.amb_state != 0 && a.dist > 140) {
+        a.lift_step = -1;  // dword 0x0032ffff to DGROUP:0x9e41 [BYTES seg16:0x60f]
+        a.spin = 50;
+        a.frame = 5;       // [BYTES seg16:0x618]
+        a.busy = 0;        // [BYTES seg16:0x620]
+        w.amb_state = 0;   // [BYTES seg16:0x623]
+        // S `fixed`, A `fixed` and A's mass 100 stay (claim 26).
+    }
+    steer_to_target(c, A);
 
     // ---- the tail [BYTES seg16:0x7ba-0x84c]
     if (a.lift == 0) integrate(u.flight, 1, pool_rec(kAmb, 0));  // seg8:0x1b54(0x700, 1) (verified claim 32)
     if (a.cooldown != 0) a.cooldown = sub16(a.cooldown, 1);     // [BYTES seg16:0x7cb-0x7d2]
-    if (A.on_screen != 0) {  // (verified claim 33) [BYTES seg16:0x7d6-0x7df]
-        u.f.collider_pool = kAmb;  // DGROUP:0x943a = 7, DGROUP:0x943c = 0
-        u.f.collider_rec = 0;
-        const std::uint16_t hit = u.host.collide(pool_rec(kAmb, 0));  // seg8:0x50aa(0x700) [BYTES seg16:0x7f0]
-        if (hit != 0xffffu) {
-            a.cooldown = 10;  // [BYTES seg16:0x7fd]
-            if (World* fw = u.host.frame_world(u.flight.pools)) {
-                CollideCtx x = frame_collide_ctx(u, *fw);
-                // seg8:0x546c(800, extent + 2, &vy, &vx, hit): the constant 800 [BYTES seg16:0x81e seg16:0x825]
-                const std::int16_t r = respond(x, 800, add16(A.extent, 2), &A.vy, &A.vx, hit);
-                // seg8:0x5df2(7, 0, hit pool, hit rec, r), cdecl [BYTES seg16:0x828-0x83c]
-                dispatch(x, kAmb, 0, static_cast<int>(hit >> 8), static_cast<int>(hit & 0xffu), r);
-            }
-            h.sound(0x08, kAmb, 0, 1);  // SHORT.WAV [BYTES seg16:0x844-0x84c]
-        }
-    }
+    if (A.on_screen != 0) collide_ambulance(u, c, A);  // (verified claim 33) [BYTES seg16:0x7d6-0x7df]
 }
 
 // ---------------------------------------------------------------- seg13:0x3748

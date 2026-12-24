@@ -212,37 +212,78 @@ SmoothTables smooth_tables(const std::vector<std::uint32_t>& colours, int b1, in
 
 // ---- seg7:0x200d-0x4cb0
 
-SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, const PaletteArray& working,
-                            const SmoothArgs& a, int dirs) {
-    SmoothPicture out;
-    if (graphic.bpp != 4 || graphic.width <= 0 || graphic.height <= 0) return out;
-    const int W = graphic.width, H = graphic.height;
-    out.h = H;
+namespace {
 
-    // ---- measures [BYTES ISPACE.DLL seg7:0x1437-0x1455 seg7:0x14f2-0x152c]
-    int w1 = a.w1, w2 = a.w2;
-    if (w1 < 0) {  // `imul word ptr [bp + 0x12]; neg ax` with AX = biHeight; w2's sign is not tested
-        w1 = lo16(-mul16(H, w1));
-        w2 = lo16(-mul16(H, w2));
+// The measures of one picture; the steps below fill them in order.
+struct SmoothMeasures {
+    static constexpr int k = 1;  // DGROUP:0x1e9a >= 8 [BYTES ISPACE.DLL seg7:0x3e05-0x3e1b]
+    int W = 0, H = 0;            // the graphic's width and height
+    int w1 = 0, w2 = 0;          // the arguments w1 and w2, in pixels
+    int N = 0;                   // DGROUP:0x1ccc
+    int S = 0;                   // plane stride
+    std::size_t area = 0;        // bytes of a plane
+    int ec = 0;                  // the stride of the source bits
+};
+
+// Four planes and the class buffer, GlobalAlloc(0x42) of 4 H^2 bytes each [BYTES ISPACE.DLL
+// seg7:0x1481-0x14ee] (verified claim 12).
+struct SmoothPlanes {
+    std::size_t area = 0;
+    std::array<std::vector<std::uint8_t>, 4> P;
+    std::vector<std::uint8_t> C;
+
+    std::uint8_t& at(std::vector<std::uint8_t>& v, long i) const {
+        static std::uint8_t sink;
+        if (i < 0 || static_cast<std::size_t>(i) >= area) {
+            sink = 0;
+            return sink;  // the guards keep every offset inside; the port checks anyway [DESIGN]
+        }
+        return v[static_cast<std::size_t>(i)];
     }
-    const int N = a.w4 == 0 ? 0 : dirs;  // DGROUP:0x1ccc [BYTES ISPACE.DLL seg7:0x130a-0x1310]
-    constexpr int k = 1;  // DGROUP:0x1e9a >= 8 [BYTES ISPACE.DLL seg7:0x3e05-0x3e1b]
-    const int S = 2 * H;  // plane stride
-    const std::size_t area = static_cast<std::size_t>(S) * static_cast<std::size_t>(S);
-    // The source bits as memory rows with seg7:0x12d8's stride: trunc((W + 1) / 2) padded to 4.
-    const int half_w = (W + 1) / 2;
-    const int ec = half_w + ((half_w % 4) ? 4 - half_w % 4 : 0);
-    std::vector<std::uint8_t> bits(static_cast<std::size_t>(ec) * static_cast<std::size_t>(H), 0);
-    for (int y = 0; y < H; ++y) {
-        const int src_row = graphic.bottom_up ? y : H - 1 - y;
+};
+
+// The measures [BYTES ISPACE.DLL seg7:0x1437-0x1455 seg7:0x14f2-0x152c].
+void measure_picture(const fmt::Dib& graphic, const SmoothArgs& a, int dirs, SmoothMeasures& dim) {
+    dim.W = graphic.width, dim.H = graphic.height;
+    dim.w1 = a.w1, dim.w2 = a.w2;
+    if (dim.w1 < 0) {  // `imul word ptr [bp + 0x12]; neg ax` with AX = biHeight; w2's sign is not tested
+        dim.w1 = lo16(-mul16(dim.H, dim.w1));
+        dim.w2 = lo16(-mul16(dim.H, dim.w2));
+    }
+    dim.N = a.w4 == 0 ? 0 : dirs;  // DGROUP:0x1ccc [BYTES ISPACE.DLL seg7:0x130a-0x1310]
+    dim.S = 2 * dim.H;  // plane stride
+    dim.area = static_cast<std::size_t>(dim.S) * static_cast<std::size_t>(dim.S);
+}
+
+// The source bits as memory rows with seg7:0x12d8's stride: trunc((W + 1) / 2) padded to 4.
+std::vector<std::uint8_t> copy_source_bits(const fmt::Dib& graphic, SmoothMeasures& dim) {
+    const int half_w = (dim.W + 1) / 2;
+    dim.ec = half_w + ((half_w % 4) ? 4 - half_w % 4 : 0);
+    std::vector<std::uint8_t> bits(static_cast<std::size_t>(dim.ec) * static_cast<std::size_t>(dim.H), 0);
+    for (int y = 0; y < dim.H; ++y) {
+        const int src_row = graphic.bottom_up ? y : dim.H - 1 - y;
         const std::size_t so = static_cast<std::size_t>(src_row) * graphic.stride();
         for (int i = 0; i < half_w && so + static_cast<std::size_t>(i) < graphic.bits.size(); ++i)
-            bits[static_cast<std::size_t>(y) * ec + i] = graphic.bits[so + static_cast<std::size_t>(i)];
+            bits[static_cast<std::size_t>(y) * dim.ec + i] = graphic.bits[so + static_cast<std::size_t>(i)];
     }
+    return bits;
+}
+
+// The planes and the class buffer, zero-filled.
+void allocate_planes(const SmoothMeasures& dim, SmoothPlanes& b) {
+    b.area = dim.area;
+    for (auto& pl : b.P) pl.assign(dim.area, 0);
+    b.C.assign(dim.area, 0);
+}
+
+// The 2x expansion of the two layers into planes 2 and 3 [BYTES ISPACE.DLL seg7:0x2004
+// seg7:0x200d-0x30f2] (s6-ord12.md 2.5).
+void expand_layers(const std::vector<std::uint8_t>& bits, const SmoothTables& t, const SmoothMeasures& dim,
+                   const SmoothArgs& a, SmoothPlanes& b) {
     // Columns x < H of a narrower graphic read on into the next row as in the original; past the
     // block the port reads 0 [DESIGN ADR 0016 decision 2].
     const auto nib = [&](int y, int x) -> int {
-        const long i = static_cast<long>(y) * ec + (x >> 1);
+        const long i = static_cast<long>(y) * dim.ec + (x >> 1);
         const bool in = i >= 0 && i < static_cast<long>(bits.size());
         if (!in) {
             static bool once = false;
@@ -251,34 +292,18 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
         const std::uint8_t by = in ? bits[static_cast<std::size_t>(i)] : 0;
         return (x & 1) == 0 ? by >> 4 : by & 0xf;  // even x the high nibble [BYTES ISPACE.DLL seg7:0x2049-0x2053]
     };
-
-    // Four planes and the class buffer, GlobalAlloc(0x42) of 4 H^2 bytes each [BYTES ISPACE.DLL
-    // seg7:0x1481-0x14ee] (verified claim 12).
-    std::array<std::vector<std::uint8_t>, 4> P;
-    for (auto& pl : P) pl.assign(area, 0);
-    std::vector<std::uint8_t> C(area, 0);
-    const auto at = [area](std::vector<std::uint8_t>& v, long i) -> std::uint8_t& {
-        static std::uint8_t sink;
-        if (i < 0 || static_cast<std::size_t>(i) >= area) {
-            sink = 0;
-            return sink;  // the guards keep every offset inside; the port checks anyway [DESIGN]
-        }
-        return v[static_cast<std::size_t>(i)];
-    };
-
-    // ---- 2x expansion [BYTES ISPACE.DLL seg7:0x2004 seg7:0x200d-0x30f2] (s6-ord12.md 2.5)
     for (int pass = 2; pass <= 3; ++pass) {  // [bp - 0x168] = 2, 3 [BYTES ISPACE.DLL seg7:0x2004 seg7:0x30d6]
         const int layer = pass - 2;
-        auto& pl = P[static_cast<std::size_t>(pass)];
-        for (int y = 0; y < H; ++y) {
-            for (int x = 0; x < H; ++x) {  // x < H, not biWidth [BYTES ISPACE.DLL seg7:0x304e-0x3055]
+        auto& pl = b.P[static_cast<std::size_t>(pass)];
+        for (int y = 0; y < dim.H; ++y) {
+            for (int x = 0; x < dim.H; ++x) {  // x < H, not biWidth [BYTES ISPACE.DLL seg7:0x304e-0x3055]
                 const int v = nib(y, x);
-                const long p = 2L * x + 2L * y * S;
+                const long p = 2L * x + 2L * y * dim.S;
                 if (v == 15) {  // both passes [BYTES ISPACE.DLL seg7:0x24c7-0x24d2 seg7:0x2fc8-0x3047]
-                    at(C, p) = 100;
-                    at(C, p + 1) = 100;
-                    at(C, p + S) = 100;
-                    at(C, p + S + 1) = 100;
+                    b.at(b.C, p) = 100;
+                    b.at(b.C, p + 1) = 100;
+                    b.at(b.C, p + dim.S) = 100;
+                    b.at(b.C, p + dim.S + 1) = 100;
                     continue;
                 }
                 const int L = t.L[static_cast<std::size_t>(v)];
@@ -302,7 +327,7 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
                         if (u != 15) ++n0, ++n1;
                     }
                 }
-                if (y < H - 1) {
+                if (y < dim.H - 1) {
                     const int d = nib(y + 1, x);
                     if (other(d)) {
                         sd = false;
@@ -316,7 +341,7 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
                         if (l != 15) ++n0, ++n2;
                     }
                 }
-                if (x < H - 1) {
+                if (x < dim.H - 1) {
                     const int r = nib(y, x + 1);
                     if (other(r)) {
                         sr = false;
@@ -325,86 +350,93 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
                 }
                 // Class (grp - 1) 2 + pass, a byte [BYTES ISPACE.DLL seg7:0x29a1-0x2a39].
                 const std::uint8_t cv = lo8((t.grp[static_cast<std::size_t>(v)] - 1) * 2 + pass);
-                at(C, p) = cv;
-                at(C, p + 1) = cv;
-                at(C, p + S) = cv;
-                at(C, p + S + 1) = cv;
-                const auto add = [&](long i, int val) { at(pl, i) = lo8(at(pl, i) + val); };
+                b.at(b.C, p) = cv;
+                b.at(b.C, p + 1) = cv;
+                b.at(b.C, p + dim.S) = cv;
+                b.at(b.C, p + dim.S + 1) = cv;
+                const auto add = [&](long i, int val) { b.at(pl, i) = lo8(b.at(pl, i) + val); };
                 add(p, half);  // [BYTES ISPACE.DLL seg7:0x2a40-0x2b25]
                 add(p + 1, half);
-                add(p + S, half);
-                add(p + S + 1, half);
+                add(p + dim.S, half);
+                add(p + dim.S + 1, half);
                 // Corners: `shl al, cl`, a byte [BYTES ISPACE.DLL seg7:0x2b28-0x2c34] (claim 30).
                 if (n0) add(p, lo8(q << (n0 - 1)));
                 if (n1) add(p + 1, lo8(q << (n1 - 1)));
-                if (n2) add(p + S, lo8(q << (n2 - 1)));
-                if (n3) add(p + S + 1, lo8(q << (n3 - 1)));
+                if (n2) add(p + dim.S, lo8(q << (n2 - 1)));
+                if (n3) add(p + dim.S + 1, lo8(q << (n3 - 1)));
                 // Spreads [BYTES ISPACE.DLL seg7:0x2cdb-0x2f4b] (claim 31).
-                if (y > 0 && su) add(p - S, q), add(p - S + 1, q);
-                if (y < H - 1 && sd) add(p + 2L * S, q), add(p + 2L * S + 1, q);
-                if (x > 0 && sl) add(p - 1, q), add(p + S - 1, q);
-                if (x < H - 1 && sr) add(p + 2, q), add(p + S + 2, q);
+                if (y > 0 && su) add(p - dim.S, q), add(p - dim.S + 1, q);
+                if (y < dim.H - 1 && sd) add(p + 2L * dim.S, q), add(p + 2L * dim.S + 1, q);
+                if (x > 0 && sl) add(p - 1, q), add(p + dim.S - 1, q);
+                if (x < dim.H - 1 && sr) add(p + 2, q), add(p + dim.S + 2, q);
             }
         }
     }
+}
 
-    // ---- blur [BYTES ISPACE.DLL seg7:0x30f4-0x3516] (claims 32-33): P[k + 2] into P[k], with the
-    // shifts [bp - 0x17e] = 1 and [bp - 0x180] = 4 [BYTES ISPACE.DLL seg7:0x1316-0x131c].
+// The blur [BYTES ISPACE.DLL seg7:0x30f4-0x3516] (claims 32-33): P[k + 2] into P[k], with the
+// shifts [bp - 0x17e] = 1 and [bp - 0x180] = 4 [BYTES ISPACE.DLL seg7:0x1316-0x131c].
+void blur_planes(const SmoothMeasures& dim, SmoothPlanes& b) {
     for (int kk = 0; kk < 2; ++kk) {
-        const auto& src = P[static_cast<std::size_t>(kk + 2)];
-        auto& dst = P[static_cast<std::size_t>(kk)];
-        for (int Y = 1; Y < S - 1; ++Y)
-            for (int X = 1; X < S - 1; ++X) {
-                const std::size_t i = static_cast<std::size_t>(Y) * S + X;
+        const auto& src = b.P[static_cast<std::size_t>(kk + 2)];
+        auto& dst = b.P[static_cast<std::size_t>(kk)];
+        for (int Y = 1; Y < dim.S - 1; ++Y)
+            for (int X = 1; X < dim.S - 1; ++X) {
+                const std::size_t i = static_cast<std::size_t>(Y) * dim.S + X;
                 const int s = src[i];
                 if (s == 0) continue;
                 int acc = dst[i] + (s >> 1) + (s >> 2);
-                for (const std::size_t n : {i - S - 1, i - S + 1, i + S - 1, i + S + 1}) {
+                for (const std::size_t n : {i - dim.S - 1, i - dim.S + 1, i + dim.S - 1, i + dim.S + 1}) {
                     const int vv = src[n];
                     acc += (vv > 20 ? vv : s) >> 4;  // `cmp n, 0x14; jbe` [BYTES ISPACE.DLL seg7:0x349c]
                 }
                 dst[i] = lo8(acc);  // byte adds
             }
     }
+}
 
-    // ---- staircase [BYTES ISPACE.DLL seg7:0x3518-0x3e03] (claim 35; the body from the Ghidra C,
-    // seg7:0x3539-0x3d91, render_ship_sheet's staircase on the blurred planes).
+// The staircase [BYTES ISPACE.DLL seg7:0x3518-0x3e03] (claim 35; the body from the Ghidra C,
+// seg7:0x3539-0x3d91, render_ship_sheet's staircase on the blurred planes).
+void smooth_staircase(const SmoothMeasures& dim, SmoothPlanes& b, SmoothPicture& out) {
     const auto cls = [&](long i) -> int {
-        const std::uint8_t v = at(C, i);
+        const std::uint8_t v = b.at(b.C, i);
         return v == 100 ? 2 : (v & 1);
     };
-    for (int y = 2; y < H - 2; ++y) {
-        for (int x = 2; x < H - 2; ++x) {
-            const long p = 2L * x + 2L * y * S;
-            const int c0 = cls(p), cl = cls(p - 2), cu = cls(p - 2L * S), cr = cls(p + 2), cd = cls(p + 2L * S);
+    for (int y = 2; y < dim.H - 2; ++y) {
+        for (int x = 2; x < dim.H - 2; ++x) {
+            const long p = 2L * x + 2L * y * dim.S;
+            const int c0 = cls(p), cl = cls(p - 2), cu = cls(p - 2L * dim.S), cr = cls(p + 2), cd = cls(p + 2L * dim.S);
             const auto fix = [&](long dst, long from, int layer) {
-                at(P[1], dst) = 0;
-                at(P[0], dst) = at(P[1], dst);
+                b.at(b.P[1], dst) = 0;
+                b.at(b.P[0], dst) = b.at(b.P[1], dst);
                 if (c0 == 2 || layer != 2) {
-                    auto& pl = P[static_cast<std::size_t>(layer)];
-                    at(pl, dst) = at(pl, from);
-                    at(C, dst) = lo8(at(C, from) + 101);
+                    auto& pl = b.P[static_cast<std::size_t>(layer)];
+                    b.at(pl, dst) = b.at(pl, from);
+                    b.at(b.C, dst) = lo8(b.at(b.C, from) + 101);
                     ++out.fixes;
                 }
             };
             if (cl != c0) {
-                if (cu == cl && (c0 != 0 || (at(C, p + 2L * S - 2) & 1) == cl)) fix(p, p - S, cl);
-                if (cd == cl && (c0 != 0 || (at(C, p - 2L * S - 2) & 1) == cl)) fix(p + S, p + 2L * S, cl);
+                if (cu == cl && (c0 != 0 || (b.at(b.C, p + 2L * dim.S - 2) & 1) == cl)) fix(p, p - dim.S, cl);
+                if (cd == cl && (c0 != 0 || (b.at(b.C, p - 2L * dim.S - 2) & 1) == cl)) fix(p + dim.S, p + 2L * dim.S, cl);
             }
             if (cr != c0) {
-                if (cu == cr && (c0 != 0 || (at(C, p + 2L * S + 2) & 1) == cr)) fix(p + 1, p - S + 1, cr);
-                if (cd == cr && (c0 != 0 || (at(C, p - 2L * S + 2) & 1) == cr)) fix(p + S + 1, p + 2L * S + 1, cr);
+                if (cu == cr && (c0 != 0 || (b.at(b.C, p + 2L * dim.S + 2) & 1) == cr)) fix(p + 1, p - dim.S + 1, cr);
+                if (cd == cr && (c0 != 0 || (b.at(b.C, p - 2L * dim.S + 2) & 1) == cr)) fix(p + dim.S + 1, p + 2L * dim.S + 1, cr);
             }
         }
     }
+}
 
-    // ---- output at depth >= 8 [BYTES ISPACE.DLL seg7:0x3e05-0x3eba seg7:0x450f-0x46b5
-    // seg7:0x4b20-0x4cb0] (claims 37-41): seg5:0x23a4's zero-filled 2kH-square DIB, memory rows.
-    out.side = lo16(2 * mul16(k, H));  // [BYTES ISPACE.DLL seg7:0x4e4d-0x4e55]
+// The output at depth >= 8 [BYTES ISPACE.DLL seg7:0x3e05-0x3eba seg7:0x450f-0x46b5
+// seg7:0x4b20-0x4cb0] (claims 37-41): seg5:0x23a4's zero-filled 2kH-square DIB, memory rows.
+void colour_pixels(const SmoothTables& t, const PaletteArray& working, const SmoothMeasures& dim,
+                   const SmoothPlanes& b, SmoothPicture& out) {
+    out.side = lo16(2 * mul16(dim.k, dim.H));  // [BYTES ISPACE.DLL seg7:0x4e4d-0x4e55]
     out.px.assign(static_cast<std::size_t>(out.side) * static_cast<std::size_t>(out.side), 0);
-    for (std::size_t e = 0; e < area; ++e) {
-        const int a0 = P[0][e], a1 = P[1][e];
-        int c = C[e];
+    for (std::size_t e = 0; e < dim.area; ++e) {
+        const int a0 = b.P[0][e], a1 = b.P[1][e];
+        int c = b.C[e];
         int layer, v;
         if (a0 > 2 && a1 < a0) {  // `jbe`, `jb` on bytes [BYTES ISPACE.DLL seg7:0x4bb0-0x4be4]
             layer = 0;
@@ -443,15 +475,33 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
                 pv = gr.hi;
             pix = nearest_ramp_entry(working, v, gr.lo, gr.hi, pv) & 0xff;  // seg5:0x6b72, `sub ah, ah`
         }
-        const std::size_t Y = e / static_cast<std::size_t>(S), X = e % static_cast<std::size_t>(S);
+        const std::size_t Y = e / static_cast<std::size_t>(dim.S), X = e % static_cast<std::size_t>(dim.S);
         out.px[(static_cast<std::size_t>(out.side) - 1 - Y) * static_cast<std::size_t>(out.side) + X] = lo8(pix);
     }
+}
+
+}  // namespace
+
+SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, const PaletteArray& working,
+                            const SmoothArgs& a, int dirs) {
+    SmoothPicture out;
+    if (graphic.bpp != 4 || graphic.width <= 0 || graphic.height <= 0) return out;
+    SmoothMeasures dim;
+    measure_picture(graphic, a, dirs, dim);
+    out.h = dim.H;
+    const std::vector<std::uint8_t> bits = copy_source_bits(graphic, dim);
+    SmoothPlanes b;
+    allocate_planes(dim, b);
+    expand_layers(bits, t, dim, a, b);
+    blur_planes(dim, b);
+    smooth_staircase(dim, b, out);
+    colour_pixels(t, working, dim, b, out);
 
     // ---- the bitmap's measures [BYTES ISPACE.DLL seg7:0x4d98-0x4db8 seg7:0x4e35-0x4e44]
-    out.bm_w = mul16(mul16(k, w1), N + 1);
-    out.bm_h = mul16(k, w2);
-    out.dst_w = mul16(k, w1);
-    out.dst_h = mul16(k, w2);
+    out.bm_w = mul16(mul16(dim.k, dim.w1), dim.N + 1);
+    out.bm_h = mul16(dim.k, dim.w2);
+    out.dst_w = mul16(dim.k, dim.w1);
+    out.dst_h = mul16(dim.k, dim.w2);
     return out;
 }
 

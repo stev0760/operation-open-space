@@ -187,41 +187,52 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
     }
 }
 
-std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int msg,
-                             const std::int16_t* team_table, std::int16_t current_crime) {
-    const CallInRequest q = callin_request(w, h, ship, kind, team_table, current_crime);
-    if (q.refused) return 0;  // [BYTES seg13:0xae97]
-    const std::uint32_t now = h.now();  // DGROUP:0x1e50
-    // ---- a waiting officer (team 7) [BYTES seg13:0xb075-0xb1ea]
-    if (q.team == 7) {
-        if (kind == kCallInDemon) {
-            // Kind 0x13 for a player of team 7: the scan reads the class [bp-0xa], which kind 0x13
-            // leaves unwritten; the port takes 0 [DESIGN ADR 0016] [BYTES seg13:0xb05d-0xb070
-            // seg13:0xb0b9].
-            static bool once = false;
-            guard_todo(once, "seg13:0xae68 kind 0x13 for team 7 reads the unwritten class [bp-0xa]", "seg13:0xb0b9");
-        }
-        for (int k = 0; k <= w.last_ship && k < kShipCount; ++k) {
-            if (!ship_in_pool14(w, k)) break;
-            ObjectRecord& o = w.pools.rec(kPool14, k);
-            if (o.state == 0) continue;
-            ShipRecord& K = w.ships[static_cast<std::size_t>(k)];
-            if (team_of(w, h, k) != q.team) continue;
-            const std::int16_t c = ship_sb(K, pw::kClass);
-            if (c != q.cls && q.cls != -1) continue;
-            if (ship_sb(K, pw::kClass) < 2) h.play(0x70);  // SIRENS [BYTES seg13:0xb0c4-0xb0d7]
-            h.purchases(k);                      // seg16:0x3784(k, 1) [BYTES seg13:0xb0d8-0xb0e2]
-            place_at_gate(w, o, gate_draw(w, h));
-            o.state = 0;                          // [BYTES seg13:0xb160]
-            h.sound(0x27, kPool14, k, 1);         // HYPER [BYTES seg13:0xb16c-0xb179]
-            h.entered(k);                         // seg12:0x2556(14, k), seg7:0x13b2(2, 14, k)
-            entered_fields(K, q.activity, ship, static_cast<std::int16_t>(k), now, true);
-            return 1;  // [BYTES seg13:0xb1e7]
-        }
+namespace {
+
+// The working words of seg13:0xae68 that its steps share.
+struct CallInWork {
+    CallInRequest q;         // the request's class, team and activity
+    std::uint32_t now = 0;   // DGROUP:0x1e50
+    int k = 0;               // [bp-6], the ship the scan of the wave stands at
+};
+
+// How the scan of the ships in the wave ends.
+enum class WaveScan { kAnswered, kRefused, kNewShip };
+
+// A waiting officer (team 7) enters through a gate; false when none waits [BYTES
+// seg13:0xb075-0xb1ea].
+bool send_waiting_officer(World& w, CallInHost& h, const CallInWork& s, int ship, int kind) {
+    if (kind == kCallInDemon) {
+        // Kind 0x13 for a player of team 7: the scan reads the class [bp-0xa], which kind 0x13
+        // leaves unwritten; the port takes 0 [DESIGN ADR 0016] [BYTES seg13:0xb05d-0xb070
+        // seg13:0xb0b9].
+        static bool once = false;
+        guard_todo(once, "seg13:0xae68 kind 0x13 for team 7 reads the unwritten class [bp-0xa]", "seg13:0xb0b9");
     }
-    // ---- a ship already in the wave [BYTES seg13:0xb1ed-0xb3ef]
+    for (int k = 0; k <= w.last_ship && k < kShipCount; ++k) {
+        if (!ship_in_pool14(w, k)) break;
+        ObjectRecord& o = w.pools.rec(kPool14, k);
+        if (o.state == 0) continue;
+        ShipRecord& K = w.ships[static_cast<std::size_t>(k)];
+        if (team_of(w, h, k) != s.q.team) continue;
+        const std::int16_t c = ship_sb(K, pw::kClass);
+        if (c != s.q.cls && s.q.cls != -1) continue;
+        if (ship_sb(K, pw::kClass) < 2) h.play(0x70);  // SIRENS [BYTES seg13:0xb0c4-0xb0d7]
+        h.purchases(k);                      // seg16:0x3784(k, 1) [BYTES seg13:0xb0d8-0xb0e2]
+        place_at_gate(w, o, gate_draw(w, h));
+        o.state = 0;                          // [BYTES seg13:0xb160]
+        h.sound(0x27, kPool14, k, 1);         // HYPER [BYTES seg13:0xb16c-0xb179]
+        h.entered(k);                         // seg12:0x2556(14, k), seg7:0x13b2(2, 14, k)
+        entered_fields(K, s.q.activity, ship, static_cast<std::int16_t>(k), s.now, true);
+        return true;  // [BYTES seg13:0xb1e7]
+    }
+    return false;
+}
+
+// A ship already in the wave takes the request [BYTES seg13:0xb1ed-0xb3f6].
+WaveScan answer_from_wave(World& w, CallInHost& h, CallInWork& s, int ship, int kind) {
     bool stale = false;  // [bp-0x12]
-    int k = 0;           // [bp-6]
+    int& k = s.k;        // [bp-6]
     for (; k <= w.last_ship; ++k) {
         if (!ship_in_pool14(w, k)) {
             static bool once = false;
@@ -239,14 +250,14 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
             o.state = 0;
             h.sound(0x27, kPool14, k, 1);
             h.entered(k);
-            entered_fields(K, q.activity, ship, static_cast<std::int16_t>(k), now, true);
-            return 1;
+            entered_fields(K, s.q.activity, ship, static_cast<std::int16_t>(k), s.now, true);
+            return WaveScan::kAnswered;
         }
         if (kind == kCallInDemon) continue;  // [BYTES seg13:0xb2fd]
         if (o.state != 0) continue;           // [BYTES seg13:0xb221-0xb226]
-        if (team_of(w, h, k) != q.team) continue;
+        if (team_of(w, h, k) != s.q.team) continue;
         const std::int16_t c = ship_sb(K, pw::kClass);
-        if (c != q.cls && q.cls != -1) continue;
+        if (c != s.q.cls && s.q.cls != -1) continue;
         if (K.alive == 0) {  // a dead match [BYTES seg13:0xb251-0xb256]
             stale = true;
             continue;
@@ -258,26 +269,63 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
         }
         if (kind == kCallInInterceptor || kind == kCallInTerminator) {
             // Already this requester's with an activity above 0x14 (`jg`) refuses [BYTES seg13:0xb275-0xb289].
-            if (K.called_for == ship && K.order > 0x14) return 0;
+            if (K.called_for == ship && K.order > 0x14) return WaveScan::kRefused;
             h.message(K.order_rec, kPool14, k, 0x3f);  // seg3:0x6ec(+0x56, 14, k, 0x3f) [BYTES seg13:0xb28d-0xb2a2]
         }
         // [BYTES seg13:0xb2a5-0xb2da]: no +0x32 / +0x34 / +0x98.
-        K.order = q.activity;
+        K.order = s.q.activity;
         K.order_pool = kPool14;
         K.order_rec = static_cast<std::int16_t>(ship);
         K.one_shot = 1;
         K.order_by = static_cast<std::int16_t>(k);
-        set_dword(K.replan_at, now);
+        set_dword(K.replan_at, s.now);
         K.goal_act = 3;
         K.called_for = s8(lo8(ship));
         if (kind == kCallInPirates) h.ship_reaction(k, kPool14, ship, 0xd);  // [BYTES seg13:0xb2de-0xb2f3]
-        return 1;
+        return WaveScan::kAnswered;
     }
-    if (stale) return 0;  // [BYTES seg13:0xb3f2-0xb3f6] (correction 52)
-    // ---- a new ship [BYTES seg13:0xb3fa-0xb6e4]
-    const std::int16_t by = static_cast<std::int16_t>(k);  // [bp-6] = the old DGROUP:0x9316 + 1
-    h.designs_begin();                                     // seg14:0x3eda
-    if (kind == kCallInInterceptor) {                      // [BYTES seg13:0xb3ff-0xb425]
+    if (stale) return WaveScan::kRefused;  // [BYTES seg13:0xb3f2-0xb3f6] (correction 52)
+    return WaveScan::kNewShip;
+}
+
+// Demon's Gate (M6): two more rand(), the distance rand() % (W / 5) + W / 5 and the heading
+// rand() % 16, from the player's screen point (object +0x00/+0x02) through seg8:0x2bbe; the point
+// goes to ship [bp-6], the old DGROUP:0x9316 + 1 [BYTES seg13:0xb4c8-0xb555].
+void place_near_player(World& w, CallInHost& h, std::int16_t by) {
+    const int r1 = h.rng().rand();
+    const std::int16_t w5 = idiv16(w.W, 5);
+    std::int16_t dist = 0;
+    if (w5 != 0) {
+        dist = add16(imod16(static_cast<std::int16_t>(r1), w5), w5);
+    } else {
+        static bool once = false;
+        guard_todo(once, "seg13:0xae68's Demon's Gate distance with DGROUP:0x90ea / 5 = 0", "seg13:0xb4df");
+    }
+    const int dir = imod16(static_cast<std::int16_t>(h.rng().rand()), 16);
+    if (ship_in_pool14(w, w.player)) {
+        const ObjectRecord& P = w.pools.rec(kPool14, w.player);
+        // imul word, then `cwd; and dx, 0xf; add ax, dx; sar ax, 4` on the low word
+        // [BYTES seg13:0xb502-0xb52e].
+        const std::int16_t sx = add16(idiv16(mul16(heading_dx(dir), dist), 16), P.scr_x);
+        const std::int16_t sy = add16(idiv16(mul16(heading_dy(dir), dist), 16), P.scr_y);
+        const Point16 p = h.screen_to_world(sx, sy);
+        if (ship_in_pool14(w, by)) {
+            ObjectRecord& B = w.pools.rec(kPool14, by);
+            B.x = p.x;
+            B.y = p.y;
+        } else {
+            static bool once = false;
+            guard_todo(once, "seg13:0xae68's Demon's Gate store to ship [bp-6] past the records", "seg13:0xb545");
+        }
+    }
+    h.todo("seg13:0xae68's Demon's Gate arrival (M6)", "seg13:0xb4bf");
+}
+
+// A new ship joins the wave at a gate [BYTES seg13:0xb3fa-0xb6e4].
+std::int16_t enter_new_ship(World& w, CallInHost& h, const CallInWork& s, int ship, int kind, int msg) {
+    const std::int16_t by = static_cast<std::int16_t>(s.k);  // [bp-6] = the old DGROUP:0x9316 + 1
+    h.designs_begin();                                       // seg14:0x3eda
+    if (kind == kCallInInterceptor) {                        // [BYTES seg13:0xb3ff-0xb425]
         if (ship == w.player)
             h.play(0x70);
         else
@@ -285,7 +333,7 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
     }
     if (msg != -1) h.message(ship, 7, 0, msg);  // seg3:0x6ec(ship, 7, 0, msg) [BYTES seg13:0xb428-0xb43d]
     h.info_paint_now();                         // [BYTES seg13:0xb440-0xb44b]
-    h.build_roster(kind == kCallInHelp ? q.team : kind);  // seg14:0x0 [BYTES seg13:0xb44e-0xb461]
+    h.build_roster(kind == kCallInHelp ? s.q.team : kind);  // seg14:0x0 [BYTES seg13:0xb44e-0xb461]
     w.budget_spent = add16(w.budget_spent, 10);                 // [BYTES seg13:0xb462]
     h.designs_end();                            // seg14:0x4074
     const int n = w.last_ship;                  // DGROUP:0x9316 after seg14:0x0
@@ -302,43 +350,14 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
     N.held_pool = -1;
     const std::int16_t g = gate_draw(w, h);  // [BYTES seg13:0xb4b2-0xb4bc]
     if (w.handover.demons_gate != 0) {
-        // Demon's Gate (M6): two more rand(), the distance rand() % (W / 5) + W / 5 and the heading
-        // rand() % 16, from the player's screen point (object +0x00/+0x02) through seg8:0x2bbe;
-        // the point goes to ship [bp-6], the old DGROUP:0x9316 + 1 [BYTES seg13:0xb4c8-0xb555].
-        const int r1 = h.rng().rand();
-        const std::int16_t w5 = idiv16(w.W, 5);
-        std::int16_t dist = 0;
-        if (w5 != 0) {
-            dist = add16(imod16(static_cast<std::int16_t>(r1), w5), w5);
-        } else {
-            static bool once = false;
-            guard_todo(once, "seg13:0xae68's Demon's Gate distance with DGROUP:0x90ea / 5 = 0", "seg13:0xb4df");
-        }
-        const int dir = imod16(static_cast<std::int16_t>(h.rng().rand()), 16);
-        if (ship_in_pool14(w, w.player)) {
-            const ObjectRecord& P = w.pools.rec(kPool14, w.player);
-            // imul word, then `cwd; and dx, 0xf; add ax, dx; sar ax, 4` on the low word
-            // [BYTES seg13:0xb502-0xb52e].
-            const std::int16_t sx = add16(idiv16(mul16(heading_dx(dir), dist), 16), P.scr_x);
-            const std::int16_t sy = add16(idiv16(mul16(heading_dy(dir), dist), 16), P.scr_y);
-            const Point16 p = h.screen_to_world(sx, sy);
-            if (ship_in_pool14(w, by)) {
-                ObjectRecord& B = w.pools.rec(kPool14, by);
-                B.x = p.x;
-                B.y = p.y;
-            } else {
-                static bool once = false;
-                guard_todo(once, "seg13:0xae68's Demon's Gate store to ship [bp-6] past the records", "seg13:0xb545");
-            }
-        }
-        h.todo("seg13:0xae68's Demon's Gate arrival (M6)", "seg13:0xb4bf");
+        place_near_player(w, h, by);
     } else {
         place_at_gate(w, N, g);  // [BYTES seg13:0xb557-0xb5b1]
     }
     N.state = 0;                    // [BYTES seg13:0xb5be]
     h.sound(0x27, kPool14, n, 1);   // [BYTES seg13:0xb5c4-0xb5d3]
     h.entered(n);                   // [BYTES seg13:0xb5d6-0xb5f1]
-    entered_fields(NS, q.activity, ship, by, now, false);
+    entered_fields(NS, s.q.activity, ship, by, s.now, false);
     // The new ship's design word +0x42 (DGROUP:0x9714, captures icons) = 0 [BYTES seg13:0xb634-0xb63a].
     if (NS.design_index >= 0 && NS.design_index < kShipCount)
         w.design_ratings[static_cast<std::size_t>(NS.design_index)].captures = 0;
@@ -351,9 +370,26 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
             NS.attitude[static_cast<std::size_t>(ship)] = kind == kCallInPirates ? std::int16_t{-300} : std::int16_t{300};
         if (kind == kCallInPirates) h.ship_reaction(n, kPool14, ship, 0xd);
     }
-    NS.order_until.set(now + 5000u);                  // [BYTES seg13:0xb6c1-0xb6d8]
+    NS.order_until.set(s.now + 5000u);                  // [BYTES seg13:0xb6c1-0xb6d8]
     h.set_callin_frame(h.frames());  // DGROUP:0x8e2c = DGROUP:0x1e68 [BYTES seg13:0xb6dc-0xb6e0]
     return 2;
+}
+
+}  // namespace
+
+std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int msg,
+                             const std::int16_t* team_table, std::int16_t current_crime) {
+    CallInWork s;
+    s.q = callin_request(w, h, ship, kind, team_table, current_crime);
+    if (s.q.refused) return 0;  // [BYTES seg13:0xae97]
+    s.now = h.now();  // DGROUP:0x1e50
+    if (s.q.team == 7 && send_waiting_officer(w, h, s, ship, kind)) return 1;  // [BYTES seg13:0xb1e7]
+    switch (answer_from_wave(w, h, s, ship, kind)) {
+    case WaveScan::kAnswered: return 1;
+    case WaveScan::kRefused: return 0;
+    case WaveScan::kNewShip: break;
+    }
+    return enter_new_ship(w, h, s, ship, kind, msg);
 }
 
 std::int16_t call_in(World& w, CallInHost& h, int ship, int kind, int msg, std::uint32_t* music_due,

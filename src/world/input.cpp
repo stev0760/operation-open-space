@@ -127,22 +127,30 @@ const char* command_address(Command c) {
     return "seg11:0x6b64";
 }
 
+namespace {
+
+// WM_KEYUP: the cheat keys; any other key is not this switch's [BYTES seg11:0x6d19-0x6d69].
+KeyResult cheat_key_up(std::uint32_t msg, std::uint16_t key, const WaveGlobals& g, std::uint32_t player_lockout,
+                       std::int16_t player_state, KeyActions& act) {
+    if (!is_cheat_vk(key)) return KeyResult::kNotMine;
+    if (player_lockout > g.now || player_state != 0) return KeyResult::kGated;  // [BYTES seg11:0x6c9b-0x6cd1]
+    if (g.player_game == 0) return KeyResult::kHandled;            // [BYTES seg11:0x6d19-0x6d1e]
+    if (cheat_state().cheat_mode == 0) return KeyResult::kHandled;   // [BYTES seg11:0x6d58-0x6d5d]
+    if (key_links().cheat_key)
+        key_links().cheat_key(key);  // seg11:0x72e0(vk)
+    else
+        act.unported(msg, key, "seg11:0x72e0");
+    return KeyResult::kHandled;
+}
+
+}  // namespace
+
 KeyResult key_message(std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
                       std::uint32_t player_lockout, std::int16_t player_state, bool ctrl_down,
                       bool alt_down, KeyState& ks, KeyActions& act) {
     // WM_KEYUP: only the cheat keys are this switch's here (seg11:0x6d19-0x6d69); every other
     // key-up goes on to the router's other routes.
-    if (msg == kWmKeyUp) {
-        if (!is_cheat_vk(key)) return KeyResult::kNotMine;
-        if (player_lockout > g.now || player_state != 0) return KeyResult::kGated;  // [BYTES seg11:0x6c9b-0x6cd1]
-        if (g.player_game == 0) return KeyResult::kHandled;            // [BYTES seg11:0x6d19-0x6d1e]
-        if (cheat_state().cheat_mode == 0) return KeyResult::kHandled;   // [BYTES seg11:0x6d58-0x6d5d]
-        if (key_links().cheat_key)
-            key_links().cheat_key(key);  // seg11:0x72e0(vk)
-        else
-            act.unported(msg, key, "seg11:0x72e0");
-        return KeyResult::kHandled;
-    }
+    if (msg == kWmKeyUp) return cheat_key_up(msg, key, g, player_lockout, player_state, act);
     // The gate [BYTES seg11:0x6c75-0x6cd1]
     const bool exempt = (msg == kWmKeyUp && key == 'P') || (msg == kWmKeyDown && key == 'H');
     if ((player_lockout > g.now || player_state != 0) && !exempt) return KeyResult::kGated;

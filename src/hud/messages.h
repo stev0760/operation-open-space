@@ -11,9 +11,11 @@
 // reaction's lines 0x29 ... 0x2f, 0x3b, 0x41, 0x43, 0x5c, 0xbe, the attitudes' 0x51, the rivals'
 // 0x20, 0x49 and 0x4a, and the law's lines 0x44, 0x45, 0x46, 0x5d, 0x65, 0x6e, 0x72, 0x86, 0xb9,
 // 0xc0 that stage 4's crime report raises), the tail seg3:0x14d6,
-// seg10:0xa332's %S %s %d %? %R %< %> and its mode-2 split, and seg3:0x3498. Every other case of
-// the 192 is [OPEN]: the dispatcher shows the sender and switches the display, as the original's
-// head does, and leaves the two lines as they were; MessageHost::todo names the code.
+// seg10:0xa332's %S %s %d %? %R %< %> and its mode-2 split, and seg3:0x3498. The orders', the
+// commands', the computer pilots' and the arrest's codes are ported too: message_code_ported
+// accepts 161 of the table's 192 codes. The other 31 are [OPEN]: for them the
+// dispatcher shows the sender and switches the display, as the original's head does, and leaves
+// the two lines as they were; MessageHost::todo names the code.
 #pragma once
 
 #include <cstdint>

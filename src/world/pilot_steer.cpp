@@ -198,119 +198,121 @@ std::int16_t aim_heading(SteerCtx& c, const AimArgs& a) {
 
 // ---------------------------------------------------------------- seg4:0xbde
 
-void steer(SteerCtx& c, int i) {
-    World& w = c.w;
+namespace {
+
+// The working state of steer: what its steps share.
+struct SteerState {
+    std::int16_t a0 = 0;          // 1 when +0x36 != 1 and the estimate is the goal
+    std::int16_t ep = 0, er = 0;  // [bp-0xa], [bp-0xc]: the estimate
+    std::int16_t ax = 0, ay = 0;  // [bp-0x1a], [bp-0x18]: the aim point
+    std::int16_t d = 0;           // [bp-4]: the distance
+    std::int16_t mode = 0;        // [bp-0x12]: the turn's mode
+    std::int16_t h0 = 0;          // [bp-0xe]: the heading before the turn
+    bool nobrake = true;          // [bp-0x16] = 1 [BYTES seg4:0xc0e]
+};
+
+// The race path [BYTES seg4:0xc13-0xc89] (M6: seg4:0x144c is a logged stub)
+void follow_race_course(SteerCtx& c, int i, Pilot P, std::int16_t count) {
     WaveGlobals& g = c.f.g;
-    if (i < 0 || i >= kShipCount) return;  // [DESIGN] seg13:0x0 passes 0 ... DGROUP:0x9316
-    ShipRecord& S = w.ships[static_cast<std::size_t>(i)];
-    Pilot P(S);
-    // The served ship while the ambulance holds it [BYTES seg4:0xbed-0xc01]
-    if (i == g.served_ship && g.amb_state >= 1 && g.amb_state <= 6) return;
-    std::int16_t& count = c.sg.steers[static_cast<std::size_t>(i)];
-    count = add16(count, 1);  // DGROUP:0x1cb8 + 2i [BYTES seg4:0xc05-0xc0a]
-    bool nobrake = true;      // [bp-0x16] = 1 [BYTES seg4:0xc0e]
-    // The race path [BYTES seg4:0xc13-0xc89] (M6: seg4:0x144c is a logged stub)
-    if (g.wave_kind == 6 && (g.race_over == 0 || P.goal_pool() == 0)) {
-        c.h.seg4_144c(i, (g.detail > 0 || (count & 1) != 0) ? 1 : 0);
-        P.est_pool(P.goal_pool());  // [BYTES seg4:0xc59-0xc7a]
-        P.est_rec(P.goal_rec());
-        P.est_app(P.goal_app());
-        P.est_act(P.goal_act());
-        if (g.play_mode != 2) c.h.hazard_step(i);  // seg4:0x4fc8(i) [BYTES seg4:0xc7e-0xc89]
-    }
-    // a0 = 1 when +0x36 != 1 and the estimate is the goal [BYTES seg4:0xc8c-0xcb3]
-    const std::int16_t a0 =
-        (P.est_act() != 1 && P.est_pool() == P.goal_pool() && P.est_rec() == P.goal_rec()) ? 1 : 0;
-    // [bp-0xa], [bp-0xc]: read once, before the forced think [BYTES seg4:0xcb8-0xcc8]
-    std::int16_t ep = P.est_pool();
-    std::int16_t er = P.est_rec();
-    if (ep == -1) {
-        c.h.think(i);  // seg4:0x78(i) [BYTES seg4:0xccb-0xcd2]
-        // The locals keep -1, so the aim and the turn read pool -1 through the far pointer at
-        // DGROUP:0x1df4 (a null selector), which faults in the original (s3-tick-verify.md
-        // Omission "Stale estimate"); the port reads the zeroed scratch record of collide.h obj()
-        // and passes pool -1 on to the turn, whose led heading then reads 0 [DESIGN ADR 0016
-        // decision 2] [BYTES seg4:0xcb8-0xcd5 seg4:0xddb-0xdee].
-        static bool once = false;
-        guard_todo(once, "the steer's forced think leaves the estimate pool -1", "seg4:0xcd5");
-    }
-    ObjectRecord& own = obj(w, kPoolShips14, i);  // DGROUP:0x1e30 + 0x70·i
-    // The aim point [bp-0x1a], [bp-0x18] [BYTES seg4:0xcd5-0xdee]
-    std::int16_t ax = 0, ay = 0;
-    if (ep == 14 && ship_at(w, er).cloaked != 0) {
+    c.h.seg4_144c(i, (g.detail > 0 || (count & 1) != 0) ? 1 : 0);
+    P.est_pool(P.goal_pool());  // [BYTES seg4:0xc59-0xc7a]
+    P.est_rec(P.goal_rec());
+    P.est_app(P.goal_app());
+    P.est_act(P.goal_act());
+    if (g.play_mode != 2) c.h.hazard_step(i);  // seg4:0x4fc8(i) [BYTES seg4:0xc7e-0xc89]
+}
+
+// The aim point [BYTES seg4:0xcd5-0xdee]
+void find_aim_point(SteerCtx& c, const ObjectRecord& own, SteerState& s) {
+    World& w = c.w;
+    if (s.ep == 14 && ship_at(w, s.er).cloaked != 0) {
         // A cloaked ship: the hunters' guess +0x14a / +0x14c (seg4:0x83ae) [BYTES seg4:0xcd5-0xcf5]
-        const ShipRecord& T = ship_at(w, er);
-        ax = ship_w(T, pw::kGuessX);
-        ay = ship_w(T, pw::kGuessY);
-    } else if (ep == 12 && (er & 1) == 0 && own.on_screen != 0 &&
-               obj(w, kPoolGatePosts8, er).on_screen != 0 &&
-               obj(w, kPoolGatePosts8, er).scr_y < own.scr_y) {
+        const ShipRecord& T = ship_at(w, s.er);
+        s.ax = ship_w(T, pw::kGuessX);
+        s.ay = ship_w(T, pw::kGuessY);
+    } else if (s.ep == 12 && (s.er & 1) == 0 && own.on_screen != 0 &&
+               obj(w, kPoolGatePosts8, s.er).on_screen != 0 &&
+               obj(w, kPoolGatePosts8, s.er).scr_y < own.scr_y) {
         // The gate detour: beside and above the gate before turning in [BYTES seg4:0xcf8-0xdd9].
         // The side is seg8:0x29ea of pool-12 record er's own position against the ship's screen
         // x: dx = er·0x70 [BYTES seg4:0xd1b seg4:0xd21] indexes the pool-12 block DGROUP:0x1e28
         // at `push dword es:[bx + di + 4]` with di = dx [BYTES seg4:0xd6b-0xd71], so the record is
         // er itself, the record whose x the detour moves (s3-tick-verify.md's Omission and
         // pilots.md read a fixed +0x74, record 1; the bytes give record er).
-        const ObjectRecord& E = obj(w, kPoolGateMids12, er);
-        ay = sub16(E.y, 400);  // [BYTES seg4:0xd60-0xd68]
+        const ObjectRecord& E = obj(w, kPoolGateMids12, s.er);
+        s.ay = sub16(E.y, 400);  // [BYTES seg4:0xd60-0xd68]
         const Point16 sp = c.h.to_screen(E.x, E.y);
-        ax = own.scr_x > sp.x ? add16(E.x, 1400) : sub16(E.x, 1400);  // [BYTES seg4:0xd8d-0xdb9]
+        s.ax = own.scr_x > sp.x ? add16(E.x, 1400) : sub16(E.x, 1400);  // [BYTES seg4:0xd8d-0xdb9]
         const std::int16_t span = shl16(kWorldCells, 3);  // 8·DGROUP:0x5a0
-        if (ax < 0)
-            ax = add16(ax, span);  // [BYTES seg4:0xdbc-0xdc6]
-        else if (span < ax)
-            ax = sub16(ax, span);  // [BYTES seg4:0xdcb-0xdd6]
+        if (s.ax < 0)
+            s.ax = add16(s.ax, span);  // [BYTES seg4:0xdbc-0xdc6]
+        else if (span < s.ax)
+            s.ax = sub16(s.ax, span);  // [BYTES seg4:0xdcb-0xdd6]
     } else {
-        const ObjectRecord& E = obj(w, ep, er);  // [BYTES seg4:0xddb-0xdee]
-        ax = E.x;
-        ay = E.y;
+        const ObjectRecord& E = obj(w, s.ep, s.er);  // [BYTES seg4:0xddb-0xdee]
+        s.ax = E.x;
+        s.ay = E.y;
     }
+}
+
+// The distance to the aim point, and the brakes: near the estimate, or closing fast on a target
+// [BYTES seg4:0xdf2-0xe12 seg4:0xe15-0xebb seg4:0xec0-0xf1e]
+void brake_for_estimate(SteerCtx& c, int i, Pilot P, const ObjectRecord& own, SteerState& s) {
+    World& w = c.w;
+    WaveGlobals& g = c.f.g;
     // seg8:0x285a(own position, aim point): dx [bp-6], dy [bp-8] = aim - own [BYTES seg4:0xdf2-0xe12]
     std::int16_t dx = 0, dy = 0;
-    const std::int16_t d = distance_cells(ax, ay, own.x, own.y, dx, dy);  // [bp-4]
+    s.d = distance_cells(s.ax, s.ay, own.x, own.y, dx, dy);  // [bp-4]
     // Near (+0x36 != 2, d < 220): the brake orders [BYTES seg4:0xe15-0xebb]
-    if (P.est_act() != 2 && d < 220) {
-        if ((ep == 14 && P.order() == 5) || P.order() == 0x14) {
+    if (P.est_act() != 2 && s.d < 220) {
+        if ((s.ep == 14 && P.order() == 5) || P.order() == 0x14) {
             P.est_app(7);  // [BYTES seg4:0xe42-0xe47]
         } else {
             bool brake = false;
-            if (ep == 9 && d < 180 && P.goal_pool() == 9 && P.est_act() == 1) {
+            if (s.ep == 9 && s.d < 180 && P.goal_pool() == 9 && P.est_act() == 1) {
                 brake = true;  // [BYTES seg4:0xe4f-0xe6b]
-            } else if (ep == 14) {
-                const ShipRecord& T = ship_at(w, er);
+            } else if (s.ep == 14) {
+                const ShipRecord& T = ship_at(w, s.er);
                 if (ship_w(T, pw::kEstPool) == 14 && ship_w(T, pw::kEstRec) == i &&
                     (abs16(own.vx) > 0x22 || abs16(own.vy) > 0x22))
                     brake = true;  // [BYTES seg4:0xe6d-0xeaf]
             }
             if (brake) {
                 thrust_step(c.f, 5, i);  // seg11:0x5ab6(i, 5) [BYTES seg4:0xeb1-0xeb6]
-                nobrake = false;
+                s.nobrake = false;
             }
         }
     }
     // Closing fast (+0x36 = 1, d > 100, Detail > 1): (vy·dy + vx·dx) / d < -50, 32-bit
     // [BYTES seg4:0xec0-0xf1e]
-    if (P.est_act() == 1 && d > 100 && g.detail > 1) {
+    if (P.est_act() == 1 && s.d > 100 && g.detail > 1) {
         const std::uint32_t pv = static_cast<std::uint32_t>(static_cast<std::int32_t>(own.vy) * dy) +
                                  static_cast<std::uint32_t>(static_cast<std::int32_t>(own.vx) * dx);
-        const std::int32_t q = static_cast<std::int32_t>(pv) / static_cast<std::int32_t>(d);
+        const std::int32_t q = static_cast<std::int32_t>(pv) / static_cast<std::int32_t>(s.d);
         if (q < -50) {
             thrust_step(c.f, 5, i);
-            nobrake = false;
+            s.nobrake = false;
         }
     }
+}
+
+// The turn's mode, and the race's approach to its goal [BYTES seg4:0xf23-0x1016]
+void set_turn_mode(SteerCtx& c, Pilot P, SteerState& s) {
+    World& w = c.w;
+    WaveGlobals& g = c.f.g;
+    ShipRecord& S = P.rec();
     // The mode [bp-0x12]: 7 passes 3 and becomes 2 [BYTES seg4:0xf23-0xf39]
-    std::int16_t mode = P.est_app();
-    if (mode == 7) {
-        mode = 3;
+    s.mode = P.est_app();
+    if (s.mode == 7) {
+        s.mode = 3;
         P.est_app(2);
     }
     // The race's approach [BYTES seg4:0xf3f-0x1016] (M6 territory, ported as the bytes)
     if (g.wave_kind == 6 && (P.est_app() == 3 || P.est_app() == 4) && g.race_over == 0) {
-        ep = P.goal_pool();
-        P.est_pool(ep);
-        er = P.goal_rec();
-        P.est_rec(er);
+        s.ep = P.goal_pool();
+        P.est_pool(s.ep);
+        s.er = P.goal_rec();
+        P.est_rec(s.er);
         const int r = add16(ship_sb(S, pw::kCheckpoint), add16(g.gates, g.gates));
         const bool lit = obj(w, kPoolGatePosts8, r).b52 != 0;
         const std::uint8_t bias = ship_b(S, pw::kCheckpointBias);
@@ -318,32 +320,41 @@ void steer(SteerCtx& c, int i) {
             set_ship_b(S, pw::kCheckpointBias, static_cast<std::uint8_t>(lit ? bias + 2 : bias - 2));
         else
             set_ship_b(S, pw::kCheckpointBias, static_cast<std::uint8_t>(lit ? bias - 2 : bias + 2));
-        mode = 2;
+        s.mode = 2;
         P.est_app(2);
         P.est_act(2);
         P.no_cap(1);
-        const ObjectRecord& E = obj(w, ep, er);
-        ax = E.x;
-        ay = E.y;
+        const ObjectRecord& E = obj(w, s.ep, s.er);
+        s.ax = E.x;
+        s.ay = E.y;
     }
-    // The turn [BYTES seg4:0x101a-0x106b]
-    const std::int16_t h0 = own.frame;  // [bp-0xe]
+}
+
+// The turn [BYTES seg4:0x101a-0x106b]
+void turn_to_aim(SteerCtx& c, int i, ObjectRecord& own, SteerState& s) {
+    s.h0 = own.frame;
     AimArgs A;
-    A.a0 = a0;
-    A.est_rec = er;
-    A.est_pool = ep;
+    A.a0 = s.a0;
+    A.est_rec = s.er;
+    A.est_pool = s.ep;
     A.ship = static_cast<std::int16_t>(i);
-    A.mode = mode;
+    A.mode = s.mode;
     A.cur = own.frame;
-    A.tx = ax, A.ty = ay;
+    A.tx = s.ax, A.ty = s.ay;
     A.mx = own.x, A.my = own.y;
     own.frame = aim_heading(c, A);
-    if (own.frame != h0) ship_touched(c.f, i);  // seg13:0x6716(i) [BYTES seg4:0x105b-0x106b]
+    if (own.frame != s.h0) ship_touched(c.f, i);  // seg13:0x6716(i) [BYTES seg4:0x105b-0x106b]
+}
+
+// The thrust by the turn just made [BYTES seg4:0x1071-0x11b5]
+void thrust_after_turn(SteerCtx& c, int i, Pilot P, const ObjectRecord& own, const SteerState& s) {
+    WaveGlobals& g = c.f.g;
+    ShipRecord& S = P.rec();
     // The thrust [BYTES seg4:0x1071-0x1170]. The step test is on frame - h0 = +1 or -1, so a
     // wrap 15 -> 0 (frame - h0 = -15) counts as a larger turn, as in the original.
-    bool small = own.frame == h0;
+    bool small = own.frame == s.h0;
     if (!small) {
-        const std::int16_t delta = sub16(own.frame, h0);
+        const std::int16_t delta = sub16(own.frame, s.h0);
         small = delta == 1 || delta == -1;
     }
     if (!small && g.wave_kind == 6 && P.goal_app() == 2) {
@@ -351,7 +362,7 @@ void steer(SteerCtx& c, int i) {
         // byte DGROUP:0x9eb5 = 0 [BYTES seg4:0x1090-0x10c1]
         if (abs16(ship_sb(S, pw::kCheckpointBias) < 5 ? 1 : 0) != 0 && g.race_over == 0) small = true;
     }
-    if (small && P.goal_act() != 5 && nobrake) {
+    if (small && P.goal_act() != 5 && s.nobrake) {
         // [BYTES seg4:0x10c3-0x10f4]
         if (g.wave_kind == 6 && P.no_cap() == 0 && g.race_over == 0)
             thrust_step(c.f, 6, i);
@@ -374,77 +385,140 @@ void steer(SteerCtx& c, int i) {
     // The veer's turn counter [BYTES seg4:0x1172-0x1194]
     if (P.est_app() == 3 || P.est_app() == 4) S.turn_acc = idiv16(S.turn, 3);
     // Away within 70 cells: a burst [BYTES seg4:0x1198-0x11b5]
-    if (P.est_app() == 5 && d < 0x46 && nobrake) thrust_step(c.f, 2, i);
-    // The capture approach, only for +0x3a = 2 and +0x36 = 2 [BYTES seg4:0x11ba-0x11cd]
-    if (P.est_app() != 2 || P.est_act() != 2) return;
-    // Every branch below reaches the touch test seg4:0x139d.
-    if ((P.thinks() & 1) == 0 && w.pool2_units > 1 && d < 0xdc && S.fuel > 0xc8 &&
-        own.frame == h0 && ep == 0) {
+    if (P.est_app() == 5 && s.d < 0x46 && s.nobrake) thrust_step(c.f, 2, i);
+}
+
+// The far burst: one rand() % 18; in a race a second draw [BYTES seg4:0x1256-0x12bc]
+void burst_far(SteerCtx& c, int i, Pilot P, const ObjectRecord& own) {
+    WaveGlobals& g = c.f.g;
+    ShipRecord& S = P.rec();
+    const std::int16_t r = imod16(static_cast<std::int16_t>(c.f.rng.rand()), 0x12);
+    bool fire = false;
+    if (r == 0 && g.wave_kind != 6) {
+        fire = true;
+    } else if (g.wave_kind == 6 && own.race_status == 0) {
+        const std::uint16_t r2 = c.f.rng.rand();
+        if ((r2 & 7) == 0 || ship_sb(S, pw::kCheckpointBias) > 2) fire = true;
+    }
+    if (fire) thrust_step(c.f, 2, i);  // [BYTES seg4:0x12a8-0x12ad]
+    P.no_cap(1);                       // [BYTES seg4:0x12b2-0x12b7]
+}
+
+// The tether grab [BYTES seg4:0x12d8-0x1384]
+void grab_with_tether(SteerCtx& c, int i, Pilot P, const ObjectRecord& own, const SteerState& s) {
+    World& w = c.w;
+    ShipRecord& S = P.rec();
+    const ObjectRecord& E = obj(w, s.ep, s.er);
+    if (E.capturable != 0 && (E.fixed == 0 || s.ep == 4)) {
+        int k = 1;
+        const int slots = static_cast<std::int8_t>(P.slots());
+        while (k < slots && slot_weapon(S, k) != 2) ++k;
+        if (k < slots && own.held_pool != 10 && own.held_pool != P.goal_pool()) {
+            bool ok = true;
+            if (s.ep == 0) {
+                // resources (sign-extended) + credit < 400, signed 32-bit
+                const std::int32_t sum = static_cast<std::int32_t>(
+                    static_cast<std::uint32_t>(static_cast<std::int32_t>(P.resources())) + P.credit());
+                if (sum < 0x190) ok = false;  // [BYTES seg4:0x1347-0x1358]
+            }
+            if (ok && s.ep == 4) {
+                // the design tank DGROUP:0x96f0 + 0xad·n, - 50 < fuel skips
+                // [BYTES seg4:0x1360-0x1376]
+                const int n = S.design_index;
+                const std::int16_t tank =
+                    (n >= 0 && n < kShipCount) ? w.design_ratings[static_cast<std::size_t>(n)].tank : 0;
+                if (sub16(tank, 0x32) < S.fuel) ok = false;
+            }
+            if (ok) use_weapon(c, k, i, 0);  // seg4:0x584c(k, i, 0) [BYTES seg4:0x1378-0x1381]
+        }
+    }
+}
+
+// The capture approach: the bursts and the tether [BYTES seg4:0x11d1-0x1398]
+void approach_capture(SteerCtx& c, int i, Pilot P, const ObjectRecord& own, const SteerState& s) {
+    World& w = c.w;
+    WaveGlobals& g = c.f.g;
+    ShipRecord& S = P.rec();
+    if ((P.thinks() & 1) == 0 && w.pool2_units > 1 && s.d < 0xdc && S.fuel > 0xc8 &&
+        own.frame == s.h0 && s.ep == 0) {
         // The close burst, no rand() [BYTES seg4:0x11d1-0x1203 seg4:0x1393-0x1398]
         thrust_step(c.f, 2, i);
     } else {
-        bool far_burst = d > 0x320 && S.engine_health > 0x32 && S.fuel > 0xc8 && nobrake;  // [BYTES seg4:0x1207-0x1226]
-        if (!far_burst && g.wave_kind == 6 && d > 0x1f4 && own.race_status == 0 && S.fuel > 0xc8)
+        bool far_burst = s.d > 0x320 && S.engine_health > 0x32 && S.fuel > 0xc8 && s.nobrake;  // [BYTES seg4:0x1207-0x1226]
+        if (!far_burst && g.wave_kind == 6 && s.d > 0x1f4 && own.race_status == 0 && S.fuel > 0xc8)
             far_burst = true;  // [BYTES seg4:0x1228-0x1254]
-        if (far_burst && own.frame == h0) {
-            // The far burst: one rand() % 18; in a race a second draw [BYTES seg4:0x1256-0x12bc]
-            const std::int16_t r = imod16(static_cast<std::int16_t>(c.f.rng.rand()), 0x12);
-            bool fire = false;
-            if (r == 0 && g.wave_kind != 6) {
-                fire = true;
-            } else if (g.wave_kind == 6 && own.race_status == 0) {
-                const std::uint16_t r2 = c.f.rng.rand();
-                if ((r2 & 7) == 0 || ship_sb(S, pw::kCheckpointBias) > 2) fire = true;
-            }
-            if (fire) thrust_step(c.f, 2, i);  // [BYTES seg4:0x12a8-0x12ad]
-            P.no_cap(1);                       // [BYTES seg4:0x12b2-0x12b7]
-        } else if (d < 0x190) {
-            if (d > 0x50 && g.detail > 1) {
-                // The tether grab [BYTES seg4:0x12d8-0x1384]
-                const ObjectRecord& E = obj(w, ep, er);
-                if (E.capturable != 0 && (E.fixed == 0 || ep == 4)) {
-                    int k = 1;
-                    const int slots = static_cast<std::int8_t>(P.slots());
-                    while (k < slots && slot_weapon(S, k) != 2) ++k;
-                    if (k < slots && own.held_pool != 10 && own.held_pool != P.goal_pool()) {
-                        bool ok = true;
-                        if (ep == 0) {
-                            // resources (sign-extended) + credit < 400, signed 32-bit
-                            const std::int32_t sum = static_cast<std::int32_t>(
-                                static_cast<std::uint32_t>(static_cast<std::int32_t>(P.resources())) + P.credit());
-                            if (sum < 0x190) ok = false;  // [BYTES seg4:0x1347-0x1358]
-                        }
-                        if (ok && ep == 4) {
-                            // the design tank DGROUP:0x96f0 + 0xad·n, - 50 < fuel skips
-                            // [BYTES seg4:0x1360-0x1376]
-                            const int n = S.design_index;
-                            const std::int16_t tank =
-                                (n >= 0 && n < kShipCount) ? w.design_ratings[static_cast<std::size_t>(n)].tank : 0;
-                            if (sub16(tank, 0x32) < S.fuel) ok = false;
-                        }
-                        if (ok) use_weapon(c, k, i, 0);  // seg4:0x584c(k, i, 0) [BYTES seg4:0x1378-0x1381]
-                    }
-                }
-            } else if (g.play_mode == 2 && d < 0x64) {
+        if (far_burst && own.frame == s.h0) {
+            burst_far(c, i, P, own);
+        } else if (s.d < 0x190) {
+            if (s.d > 0x50 && g.detail > 1) {
+                grab_with_tether(c, i, P, own, s);
+            } else if (g.play_mode == 2 && s.d < 0x64) {
                 thrust_step(c.f, 2, i);  // [BYTES seg4:0x1386-0x1398]
             }
-        } else if (g.play_mode == 2 && d < 0x64) {
+        } else if (g.play_mode == 2 && s.d < 0x64) {
             thrust_step(c.f, 2, i);  // [BYTES seg4:0x1386-0x1398]
         }
     }
-    // The touch of an unseen ship [BYTES seg4:0x139d-0x143e] (s3-tick-verify.md claim 37 as
-    // corrected): the box around the estimate object's own position, the ship's square from
-    // its pool-14 object.
-    if (own.on_screen != 0) return;
-    const ObjectRecord& E = obj(w, ep, er);
+}
+
+// The touch of an unseen ship [BYTES seg4:0x139d-0x143e] (s3-tick-verify.md claim 37 as
+// corrected): the box around the estimate object's own position, the ship's square from
+// its pool-14 object.
+void touch_unseen(SteerCtx& c, int i, const ObjectRecord& own, const SteerState& s) {
+    World& w = c.w;
+    const ObjectRecord& E = obj(w, s.ep, s.er);
     const Rect16 box = rect16(sub16(E.x, 0x90), sub16(E.y, 0x90), add16(E.x, 0x180), add16(E.y, 0x180));
     const Rect16 sq = rect16(own.x, own.y, add16(own.x, own.extent), add16(own.y, own.extent));
     if (!intersect(box, sq)) return;
     // (pool << 8) | cbw(rec byte) [BYTES seg4:0x142a-0x1433]
     const std::uint16_t pr = static_cast<std::uint16_t>(
-        (static_cast<std::uint16_t>(ep & 0xff) << 8) |
-        static_cast<std::uint16_t>(static_cast<std::int16_t>(static_cast<std::int8_t>(er & 0xff))));
+        (static_cast<std::uint16_t>(s.ep & 0xff) << 8) |
+        static_cast<std::uint16_t>(static_cast<std::int16_t>(static_cast<std::int8_t>(s.er & 0xff))));
     c.h.touch(i, static_cast<std::int16_t>(pr));  // seg13:0x16ac(i, pr), cdecl
+}
+
+}  // namespace
+
+void steer(SteerCtx& c, int i) {
+    World& w = c.w;
+    WaveGlobals& g = c.f.g;
+    if (i < 0 || i >= kShipCount) return;  // [DESIGN] seg13:0x0 passes 0 ... DGROUP:0x9316
+    ShipRecord& S = w.ships[static_cast<std::size_t>(i)];
+    Pilot P(S);
+    // The served ship while the ambulance holds it [BYTES seg4:0xbed-0xc01]
+    if (i == g.served_ship && g.amb_state >= 1 && g.amb_state <= 6) return;
+    std::int16_t& count = c.sg.steers[static_cast<std::size_t>(i)];
+    count = add16(count, 1);  // DGROUP:0x1cb8 + 2i [BYTES seg4:0xc05-0xc0a]
+    SteerState s;
+    // The race path [BYTES seg4:0xc13-0xc89] (M6: seg4:0x144c is a logged stub)
+    if (g.wave_kind == 6 && (g.race_over == 0 || P.goal_pool() == 0)) follow_race_course(c, i, P, count);
+    // a0 = 1 when +0x36 != 1 and the estimate is the goal [BYTES seg4:0xc8c-0xcb3]
+    s.a0 = (P.est_act() != 1 && P.est_pool() == P.goal_pool() && P.est_rec() == P.goal_rec()) ? 1 : 0;
+    // [bp-0xa], [bp-0xc]: read once, before the forced think [BYTES seg4:0xcb8-0xcc8]
+    s.ep = P.est_pool();
+    s.er = P.est_rec();
+    if (s.ep == -1) {
+        c.h.think(i);  // seg4:0x78(i) [BYTES seg4:0xccb-0xcd2]
+        // The locals keep -1, so the aim and the turn read pool -1 through the far pointer at
+        // DGROUP:0x1df4 (a null selector), which faults in the original (s3-tick-verify.md
+        // Omission "Stale estimate"); the port reads the zeroed scratch record of collide.h obj()
+        // and passes pool -1 on to the turn, whose led heading then reads 0 [DESIGN ADR 0016
+        // decision 2] [BYTES seg4:0xcb8-0xcd5 seg4:0xddb-0xdee].
+        static bool once = false;
+        guard_todo(once, "the steer's forced think leaves the estimate pool -1", "seg4:0xcd5");
+    }
+    ObjectRecord& own = obj(w, kPoolShips14, i);  // DGROUP:0x1e30 + 0x70·i
+    find_aim_point(c, own, s);
+    brake_for_estimate(c, i, P, own, s);
+    set_turn_mode(c, P, s);
+    turn_to_aim(c, i, own, s);
+    thrust_after_turn(c, i, P, own, s);
+    // The capture approach, only for +0x3a = 2 and +0x36 = 2 [BYTES seg4:0x11ba-0x11cd]
+    if (P.est_app() != 2 || P.est_act() != 2) return;
+    // Every branch of approach_capture leads to the touch test seg4:0x139d.
+    approach_capture(c, i, P, own, s);
+    if (own.on_screen != 0) return;
+    touch_unseen(c, i, own, s);
 }
 
 // ---------------------------------------------------------------- seg4:0x5654

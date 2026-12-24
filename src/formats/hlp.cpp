@@ -735,218 +735,260 @@ void HlpFile::parse_topics() {
     }
 }
 
+namespace {
+
+// Where the reading of one display or table record stands.
+struct DisplayState {
+    std::size_t p = 0;               // the next byte of LinkData1
+    std::size_t end = 0;             // LinkData1's size
+    std::size_t si = 0;              // the next string of LinkData2
+    std::optional<HlpTableRow> row;  // a table record's row
+    std::optional<int> last_col;     // the column of the last cell
+    int link = -1;                   // the open hotspot, an index into HlpTopic::link_table
+    int font = -1;
+};
+
+// The sizes before the paragraphs, and a table's column measures.
+void skip_record_head(const Bytes& ld1, std::uint8_t rtype, DisplayState& st) {
+    ci32(ld1, st.p);
+    cu16(ld1, st.p);
+    if (rtype == kTable) {
+        const std::uint8_t ncols = at(ld1, st.p), ttype = at(ld1, st.p + 1);
+        st.p += 2;
+        if (ttype == 0 || ttype == 2) st.p += 2;
+        st.p += 4 * std::size_t{ncols};
+    }
+}
+
+// One paragraph's format: its flag word and the spacings, indents and tab stops the flags name.
+HlpParagraph read_paragraph_format(const Bytes& ld1, bool nonscroll, DisplayState& st) {
+    st.p += 4;
+    const std::uint16_t bits = u16(ld1, st.p);
+    st.p += 2;
+    HlpParagraph para;
+    para.nonscroll = nonscroll;
+    if (bits & 0x0400) para.align = HlpAlign::kRight;
+    if (bits & 0x0800) para.align = HlpAlign::kCenter;
+    if (bits & 0x0001) ci32(ld1, st.p);
+    for (unsigned flag = 0x02; flag <= 0x40; flag <<= 1) {
+        if (!(bits & flag)) continue;
+        const int v = ci16(ld1, st.p);
+        switch (flag) {
+        case 0x02: para.space_before = v; break;
+        case 0x04: para.space_after = v; break;
+        case 0x08: para.line_spacing = v; break;
+        case 0x10: para.left_indent = v; break;
+        case 0x20: para.right_indent = v; break;
+        default: para.first_indent = v; break;
+        }
+    }
+    if (bits & 0x0100) st.p += 3;
+    if (bits & 0x0200) {
+        const int ntabs = ci16(ld1, st.p);
+        for (int k = 0; k < ntabs; ++k) {
+            const std::uint32_t stop = cu16(ld1, st.p);
+            const std::uint32_t type = stop & 0x4000 ? cu16(ld1, st.p) : 0;
+            para.tabs.push_back(static_cast<int>(stop & 0x3FFF));
+            para.tab_types.push_back(static_cast<int>(type));
+        }
+    }
+    return para;
+}
+
+// A finished paragraph: into the row's last cell, or into the topic.
+void emit(HlpTopic& topic, DisplayState& st, HlpParagraph pa) {
+    if (st.row)
+        st.row->cells.back().push_back(std::move(pa));
+    else
+        topic.blocks.emplace_back(std::move(pa));
+}
+
+// A run in the current font and hotspot.
+void add_run(DisplayState& st, HlpParagraph& cur, HlpRunKind kind, std::string text = {}, char align = 0) {
+    HlpRun r;
+    r.kind = kind;
+    r.text = std::move(text);
+    r.font = st.font;
+    r.link = st.link;
+    r.align = align;
+    cur.runs.push_back(std::move(r));
+}
+
+// A hotspot of the topic, open until 0x89.
+void new_link(HlpTopic& topic, DisplayState& st, HlpLinkKind kind, std::string target,
+              std::optional<std::uint32_t> hash) {
+    HlpLink l;
+    l.kind = kind;
+    l.target = std::move(target);
+    l.hash = hash;
+    topic.link_table.push_back(std::move(l));
+    st.link = static_cast<int>(topic.link_table.size()) - 1;
+}
+
+// Commands 0x86-0x88: a picture of the file, an embedded one or an embedded window.
+void take_picture(const Bytes& ld1, std::uint8_t cmd, HlpTopic& topic, DisplayState& st, HlpParagraph& cur,
+                  std::vector<std::string>& errors) {
+    const std::uint8_t ptype = at(ld1, st.p + 1);
+    st.p += 2;
+    const std::int32_t psize = ci32(ld1, st.p);
+    if (ptype == 0x22) cu16(ld1, st.p);
+    const std::size_t start = st.p;
+    const char align = cmd == 0x86 ? 'c' : cmd == 0x87 ? 'l' : 'r';
+    if (ptype == 3 || ptype == 0x22) {
+        if (u16(ld1, st.p) == 0) {
+            const std::string name = "bm" + std::to_string(u16(ld1, st.p + 2));
+            add_run(st, cur, HlpRunKind::kImage, name, align);
+            if (std::find(topic.bitmaps.begin(), topic.bitmaps.end(), name) ==
+                topic.bitmaps.end())
+                topic.bitmaps.push_back(name);
+        } else {
+            add_run(st, cur, HlpRunKind::kEmbed, "embedded picture (not extracted)", align);
+            errors.push_back("topic " + std::to_string(topic.index) +
+                              ": embedded picture not extracted");
+        }
+    } else if (ptype == 5) {
+        add_run(st, cur, HlpRunKind::kEmbed, cstr(ld1, st.p + 6), align);
+    } else {
+        errors.push_back("topic " + std::to_string(topic.index) +
+                          ": unknown picture type " + hex(ptype));
+    }
+    st.p = start + static_cast<std::size_t>(static_cast<std::int64_t>(psize));
+}
+
+// Commands 0xEA, 0xEB, 0xEE and 0xEF: a jump into another file or window.
+void take_external_jump(const Bytes& ld1, HlpTopic& topic, DisplayState& st) {
+    const int sz = i16(ld1, st.p + 1);
+    const std::uint8_t kind = at(ld1, st.p + 3);
+    const std::uint32_t h = u32(ld1, st.p + 4);
+    std::string ext;
+    if (kind == 4 || kind == 6) {
+        std::size_t q;
+        const std::string f1 = cstr(ld1, st.p + 8, &q);
+        ext = "@" + f1;
+        if (kind == 6) ext = ">" + f1 + "@" + cstr(ld1, q);
+    } else if (kind == 1) {
+        ext = ">window" + std::to_string(at(ld1, st.p + 8));
+    }
+    new_link(topic, st, HlpLinkKind::kExternal, ext, h);
+    st.p += 3 + static_cast<std::size_t>(sz);
+}
+
+// One paragraph group: the strings and the commands between them, to the command 0xFF.
+void run_commands(const Bytes& ld1, const std::vector<std::string>& strings, const HlpParagraph& para,
+                  HlpTopic& topic, DisplayState& st, std::vector<std::string>& errors) {
+    HlpParagraph cur = para;
+    while (true) {
+        const std::string s = st.si < strings.size() ? strings[st.si] : std::string();
+        ++st.si;
+        if (!s.empty()) add_run(st, cur, HlpRunKind::kText, s);
+        if (st.p >= st.end) fail("character formatting ran past LinkData1");
+        const std::uint8_t cmd = ld1[st.p];
+        if (cmd == 0xFF) {
+            ++st.p;
+            break;
+        }
+        switch (cmd) {
+        case 0x20: st.p += 5; break;
+        case 0x21: st.p += 3; break;
+        case 0x80:
+            st.font = i16(ld1, st.p + 1);
+            st.p += 3;
+            break;
+        case 0x81: {
+            HlpRun r;  // a line break carries no font or link
+            r.kind = HlpRunKind::kBreak;
+            cur.runs.push_back(std::move(r));
+            ++st.p;
+            break;
+        }
+        case 0x82: {
+            emit(topic, st, std::move(cur));
+            // The next paragraph of the record keeps the record's paragraph format.
+            cur = para;
+            ++st.p;
+            break;
+        }
+        case 0x83:
+            add_run(st, cur, HlpRunKind::kTab);
+            ++st.p;
+            break;
+        case 0x86:
+        case 0x87:
+        case 0x88:
+            take_picture(ld1, cmd, topic, st, cur, errors);
+            break;
+        case 0x89:
+            st.link = -1;
+            ++st.p;
+            break;
+        case 0x8B:
+            add_run(st, cur, HlpRunKind::kText, " ");
+            ++st.p;
+            break;
+        case 0x8C:  // non-breaking hyphen
+            add_run(st, cur, HlpRunKind::kText, "-");
+            ++st.p;
+            break;
+        case 0xC8:
+        case 0xCC: {
+            const int mlen = i16(ld1, st.p + 1);
+            new_link(topic, st, HlpLinkKind::kMacro, cstr(ld1, st.p + 3), std::nullopt);
+            st.p += 3 + static_cast<std::size_t>(mlen);
+            break;
+        }
+        case 0xE0:
+        case 0xE1:
+            new_link(topic, st, cmd == 0xE0 ? HlpLinkKind::kPopup : HlpLinkKind::kJump,
+                     "TOPIC" + std::to_string(i32(ld1, st.p + 1)), std::nullopt);
+            st.p += 5;
+            break;
+        case 0xE2:
+        case 0xE3:
+        case 0xE6:
+        case 0xE7:
+            new_link(topic, st, cmd == 0xE2 || cmd == 0xE6 ? HlpLinkKind::kPopup : HlpLinkKind::kJump,
+                     "", u32(ld1, st.p + 1));
+            st.p += 5;
+            break;
+        case 0xEA:
+        case 0xEB:
+        case 0xEE:
+        case 0xEF:
+            take_external_jump(ld1, topic, st);
+            break;
+        default:
+            fail("unknown formatting command " + hex(cmd) + " at " + std::to_string(st.p));
+        }
+    }
+    // a group that ends without 0x82 still closes its paragraph
+    if (!cur.runs.empty()) emit(topic, st, std::move(cur));
+}
+
+}  // namespace
+
 // _parse_display: one display (0x20) or table (0x23) record into topic.blocks.
 void HlpFile::parse_display(HlpTopic& topic, std::uint8_t rtype, const Bytes& ld1,
                             const Bytes& ld2, bool nonscroll) {
-    std::size_t p = 0;
-    ci32(ld1, p);
-    cu16(ld1, p);
-    if (rtype == kTable) {
-        const std::uint8_t ncols = at(ld1, p), ttype = at(ld1, p + 1);
-        p += 2;
-        if (ttype == 0 || ttype == 2) p += 2;
-        p += 4 * std::size_t{ncols};
-    }
+    DisplayState st;
+    skip_record_head(ld1, rtype, st);
     const auto strings = split_nul(ld2);
-    std::size_t si = 0;
-    std::optional<HlpTableRow> row;
-    if (rtype == kTable) row.emplace(), row->nonscroll = nonscroll;
-    std::optional<int> last_col;
-    int link = -1;
-    int font = -1;
-    const std::size_t end = ld1.size();
-    while (p < end) {
+    if (rtype == kTable) st.row.emplace(), st.row->nonscroll = nonscroll;
+    st.end = ld1.size();
+    while (st.p < st.end) {
         int col = 0;
         if (rtype == kTable) {
-            col = i16(ld1, p);
+            col = i16(ld1, st.p);
             if (col == -1) break;
-            p += 5;
+            st.p += 5;
         }
-        p += 4;
-        const std::uint16_t bits = u16(ld1, p);
-        p += 2;
-        HlpParagraph para;
-        para.nonscroll = nonscroll;
-        if (bits & 0x0400) para.align = HlpAlign::kRight;
-        if (bits & 0x0800) para.align = HlpAlign::kCenter;
-        if (bits & 0x0001) ci32(ld1, p);
-        for (unsigned flag = 0x02; flag <= 0x40; flag <<= 1) {
-            if (!(bits & flag)) continue;
-            const int v = ci16(ld1, p);
-            switch (flag) {
-            case 0x02: para.space_before = v; break;
-            case 0x04: para.space_after = v; break;
-            case 0x08: para.line_spacing = v; break;
-            case 0x10: para.left_indent = v; break;
-            case 0x20: para.right_indent = v; break;
-            default: para.first_indent = v; break;
-            }
+        const HlpParagraph para = read_paragraph_format(ld1, nonscroll, st);
+        if (st.row) {
+            if (!st.last_col || col != *st.last_col || st.row->cells.empty()) st.row->cells.emplace_back();
+            st.last_col = col;
         }
-        if (bits & 0x0100) p += 3;
-        if (bits & 0x0200) {
-            const int ntabs = ci16(ld1, p);
-            for (int k = 0; k < ntabs; ++k) {
-                const std::uint32_t stop = cu16(ld1, p);
-                const std::uint32_t type = stop & 0x4000 ? cu16(ld1, p) : 0;
-                para.tabs.push_back(static_cast<int>(stop & 0x3FFF));
-                para.tab_types.push_back(static_cast<int>(type));
-            }
-        }
-        if (row) {
-            if (!last_col || col != *last_col || row->cells.empty()) row->cells.emplace_back();
-            last_col = col;
-        }
-        const auto emit = [&](HlpParagraph pa) {
-            if (row)
-                row->cells.back().push_back(std::move(pa));
-            else
-                topic.blocks.emplace_back(std::move(pa));
-        };
-        HlpParagraph cur = para;
-        const auto add = [&](HlpRunKind kind, std::string text = {}, char align = 0) {
-            HlpRun r;
-            r.kind = kind;
-            r.text = std::move(text);
-            r.font = font;
-            r.link = link;
-            r.align = align;
-            cur.runs.push_back(std::move(r));
-        };
-        const auto new_link = [&](HlpLinkKind kind, std::string target,
-                                  std::optional<std::uint32_t> hash) {
-            HlpLink l;
-            l.kind = kind;
-            l.target = std::move(target);
-            l.hash = hash;
-            topic.link_table.push_back(std::move(l));
-            link = static_cast<int>(topic.link_table.size()) - 1;
-        };
-        while (true) {
-            const std::string s = si < strings.size() ? strings[si] : std::string();
-            ++si;
-            if (!s.empty()) add(HlpRunKind::kText, s);
-            if (p >= end) fail("character formatting ran past LinkData1");
-            const std::uint8_t cmd = ld1[p];
-            if (cmd == 0xFF) {
-                ++p;
-                break;
-            }
-            switch (cmd) {
-            case 0x20: p += 5; break;
-            case 0x21: p += 3; break;
-            case 0x80:
-                font = i16(ld1, p + 1);
-                p += 3;
-                break;
-            case 0x81: {
-                HlpRun r;  // a line break carries no font or link
-                r.kind = HlpRunKind::kBreak;
-                cur.runs.push_back(std::move(r));
-                ++p;
-                break;
-            }
-            case 0x82: {
-                emit(std::move(cur));
-                // The next paragraph of the record keeps the record's paragraph format.
-                cur = para;
-                ++p;
-                break;
-            }
-            case 0x83:
-                add(HlpRunKind::kTab);
-                ++p;
-                break;
-            case 0x86:
-            case 0x87:
-            case 0x88: {
-                const std::uint8_t ptype = at(ld1, p + 1);
-                p += 2;
-                const std::int32_t psize = ci32(ld1, p);
-                if (ptype == 0x22) cu16(ld1, p);
-                const std::size_t start = p;
-                const char align = cmd == 0x86 ? 'c' : cmd == 0x87 ? 'l' : 'r';
-                if (ptype == 3 || ptype == 0x22) {
-                    if (u16(ld1, p) == 0) {
-                        const std::string name = "bm" + std::to_string(u16(ld1, p + 2));
-                        add(HlpRunKind::kImage, name, align);
-                        if (std::find(topic.bitmaps.begin(), topic.bitmaps.end(), name) ==
-                            topic.bitmaps.end())
-                            topic.bitmaps.push_back(name);
-                    } else {
-                        add(HlpRunKind::kEmbed, "embedded picture (not extracted)", align);
-                        errors_.push_back("topic " + std::to_string(topic.index) +
-                                          ": embedded picture not extracted");
-                    }
-                } else if (ptype == 5) {
-                    add(HlpRunKind::kEmbed, cstr(ld1, p + 6), align);
-                } else {
-                    errors_.push_back("topic " + std::to_string(topic.index) +
-                                      ": unknown picture type " + hex(ptype));
-                }
-                p = start + static_cast<std::size_t>(static_cast<std::int64_t>(psize));
-                break;
-            }
-            case 0x89:
-                link = -1;
-                ++p;
-                break;
-            case 0x8B:
-                add(HlpRunKind::kText, " ");
-                ++p;
-                break;
-            case 0x8C:  // non-breaking hyphen
-                add(HlpRunKind::kText, "-");
-                ++p;
-                break;
-            case 0xC8:
-            case 0xCC: {
-                const int mlen = i16(ld1, p + 1);
-                new_link(HlpLinkKind::kMacro, cstr(ld1, p + 3), std::nullopt);
-                p += 3 + static_cast<std::size_t>(mlen);
-                break;
-            }
-            case 0xE0:
-            case 0xE1:
-                new_link(cmd == 0xE0 ? HlpLinkKind::kPopup : HlpLinkKind::kJump,
-                         "TOPIC" + std::to_string(i32(ld1, p + 1)), std::nullopt);
-                p += 5;
-                break;
-            case 0xE2:
-            case 0xE3:
-            case 0xE6:
-            case 0xE7:
-                new_link(cmd == 0xE2 || cmd == 0xE6 ? HlpLinkKind::kPopup : HlpLinkKind::kJump,
-                         "", u32(ld1, p + 1));
-                p += 5;
-                break;
-            case 0xEA:
-            case 0xEB:
-            case 0xEE:
-            case 0xEF: {
-                const int sz = i16(ld1, p + 1);
-                const std::uint8_t kind = at(ld1, p + 3);
-                const std::uint32_t h = u32(ld1, p + 4);
-                std::string ext;
-                if (kind == 4 || kind == 6) {
-                    std::size_t q;
-                    const std::string f1 = cstr(ld1, p + 8, &q);
-                    ext = "@" + f1;
-                    if (kind == 6) ext = ">" + f1 + "@" + cstr(ld1, q);
-                } else if (kind == 1) {
-                    ext = ">window" + std::to_string(at(ld1, p + 8));
-                }
-                new_link(HlpLinkKind::kExternal, ext, h);
-                p += 3 + static_cast<std::size_t>(sz);
-                break;
-            }
-            default:
-                fail("unknown formatting command " + hex(cmd) + " at " + std::to_string(p));
-            }
-        }
-        // a group that ends without 0x82 still closes its paragraph
-        if (!cur.runs.empty()) emit(std::move(cur));
+        run_commands(ld1, strings, para, topic, st, errors_);
     }
-    if (row && !row->cells.empty()) topic.blocks.emplace_back(std::move(*row));
+    if (st.row && !st.row->cells.empty()) topic.blocks.emplace_back(std::move(*st.row));
 }
 
 // _recover_context_names: map context hashes to names by hashing candidate strings.

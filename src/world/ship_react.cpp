@@ -42,76 +42,268 @@ AttitudeOut attitude_out(CollideCtx& x) {
 
 // ---- seg4:0x5e8e
 
+namespace {
+
+// What the steps of attack_reaction share.
+struct Reaction {
+    // Read once, at the routine's start.
+    World& w;
+    WaveGlobals& g;
+    ContactWords& cw;
+    // The hit and the answer to it.
+    std::int16_t d = 0;           // the damage
+    std::int16_t cnt = 0;         // [bp-0x10], what the teams and the odds add to the limit of the grudge
+    std::int16_t tv = 0, ta = 0;  // [bp-8], [bp-0xa], the teams of the ship hit and of the attacker
+    std::int16_t rel = 0;         // [bp-4], the relation of the ship hit to the attacker
+    std::int16_t wt = 0;          // [bp-0xc], the weight of the hit
+    int victim = 0;               // [bp+6], which the FUZZY ONES' hand-over rewrites
+    bool turn = false;            // the ship [bp+6] turns on the attacker: seg3:0xf4 and seg13:0x915c at seg4:0x66d0
+};
+
+// The player's kind-1 hit on a ship it does not hunt; true when the ship lets it pass
+// [BYTES seg4:0x5ed0-0x5f39]
+bool lets_player_hit_pass(const Reaction& re, int v, int a) {
+    World& w = re.w;
+    WaveGlobals& g = re.g;
+    const ShipRecord& P = ship_at(w, g.player);
+    const ShipRecord& V = ship_at(w, v);
+    if (!(P.goal_act == 1 && P.goal_pool == kLiteralShips && P.goal_rec == v) && grudge(V, a) == 0) {
+        if (re.d < 33) return true;  // `jl` [BYTES seg4:0x5f08-0x5f0c]
+        const std::int16_t previous_hit = V.hit_stamps[1];
+        if (previous_hit == 0) return true;  // [BYTES seg4:0x5f10-0x5f15]
+        // seg5:0x2b4(frame#, 10) − sext(+0x46), 32-bit: high word 0 and low word <= 80 go on
+        // [BYTES seg4:0x5f17-0x5f39]
+        const std::uint32_t q = w.frames / 10u - static_cast<std::uint32_t>(static_cast<std::int32_t>(previous_hit));
+        if ((q >> 16) != 0 || (q & 0xffffu) > 80u) return true;
+    }
+    return false;
+}
+
+// A fleeing target: the crime report or an Enforcer's warning, and the attitude
+// [BYTES seg4:0x5f7b-0x6031]
+void answer_as_fleeing(CollideCtx& x, const Reaction& re, const AttitudeOut& out, int v, int a, int kind) {
+    World& w = re.w;
+    if (team_word(7, ship_team(w, v)) > -100 && team_word(7, ship_team(w, a)) < 100) {
+        bool charged = false;
+        if (re.d > 10) {  // `jle` [BYTES seg4:0x5fb4-0x5fb8]
+            // The one rand() of seg4:0x5e8e (seg5:0xdc), % 4 by a 16-bit `idiv` [BYTES seg4:0x5fbc-0x5fca]
+            const std::int16_t r = static_cast<std::int16_t>(x.rng.rand());
+            if (imod16(r, 4) <= 1 && ship_at(w, v).engine_health < 40) {  // [BYTES seg4:0x5fcc-0x5fd1]
+                x.h.crime_report(a, 3);  // crime 3 [BYTES seg4:0x5fd8]
+                charged = true;
+            }
+        }
+        if (!charged) {
+            // The first Enforcer j < DGROUP:0x9316 (`jge`: not the last record) [BYTES seg4:0x5fe2-0x6015]
+            for (int j = 0; j < w.last_ship; ++j) {
+                if (ship_team(w, j) != 7) continue;
+                x.h.message(a, kLiteralShips, j, 0x5c);
+                break;
+            }
+        }
+    }
+    attitude_change(w, out, v, a, -13, sub16(0, re.d), 0, kind);  // [BYTES seg4:0x6018-0x602e]
+}
+
+// True for a ship that does not answer: its engine is too weak, it is a friend, the attacker
+// itself, or under an order about the attacker [BYTES seg4:0x605d-0x60c8]
+bool stays_out(const Reaction& re, const ShipRecord& V, int v, int a, int kind) {
+    World& w = re.w;
+    if (V.engine_health < 41 && kind != 1) return true;  // [BYTES seg4:0x605d-0x6068]
+    if (kind == 2) {                      // [BYTES seg4:0x606c-0x6095]
+        if (re.ta == re.tv) return true;
+        if (V.order == 9) return true;
+        if (relation(w, v, a) > 100) return true;
+    }
+    if (a == v) return true;  // [BYTES seg4:0x6097-0x609f]
+    // v under a's command [BYTES seg4:0x60a2-0x60c8]
+    if (V.order >= 2 && V.order <= 4 && V.order_by == v && V.order_pool == kLiteralShips && V.order_rec == a) return true;
+    return false;
+}
+
+// The low-fuel plea: design +0x1e / 10 above v's fuel, the player the attacker; true when v
+// pleads [BYTES seg4:0x613a-0x61cb]
+bool pleads_low_fuel(CollideCtx& x, Reaction& re, ShipRecord& V, int v, int a) {
+    World& w = re.w;
+    WaveGlobals& g = re.g;
+    const int n = V.design_index;
+    const std::int16_t tank = n >= 0 && n < kShipCount ? w.design_ratings[static_cast<std::size_t>(n)].tank : std::int16_t{0};
+    if (idiv16(tank, 10) > V.fuel && a == g.player) {
+        x.h.message(a, kLiteralShips, v, 0xbe);
+        if (grudge(V, a) == 4) {
+            re.d = shl16(re.d, 1);  // [BYTES seg4:0x617c]: nothing reads it again
+            if (team_word(7, re.tv) > -100 && team_word(7, re.ta) < 100) x.h.crime_report(a, 3);  // [BYTES seg4:0x61ac]
+        } else {
+            x.h.play(0x3d);  // seg10:0x744c(0x3d) [BYTES seg4:0x61b6-0x61bd]
+        }
+        set_grudge(V, a, 4);  // [BYTES seg4:0x61be-0x61c6]
+        return true;
+    }
+    return false;
+}
+
+// The weight [bp-0xc] of the hit: what it leaves of the engine, its size and the relation
+// [BYTES seg4:0x62b1-0x6337]
+void weigh_hit(CollideCtx& x, Reaction& re, int v) {
+    World& w = re.w;
+    const ShipRecord& V = ship_at(w, v);
+    const std::int16_t div = x.h.design(w, V.design_index).hit_div[0];  // design +0x10 DGROUP:0x96e2
+    std::int16_t q = 0;
+    if (div == 0) {
+        // The original's `idiv` traps on a zero design +0x10 (SHP +2 below 4) [DESIGN ADR 0016
+        // decision 4]: the port takes 0 for the quotient.
+        static bool once = false;
+        guard_todo(once, "seg4:0x5e8e's zero design +0x10 divisor gives 0", "seg4:0x62c5");
+    } else {
+        q = idiv16(re.d, div);
+    }
+    const std::int16_t left = sub16(V.engine_health, q);  // `sub; neg`: engine − d / div
+    if (left < 65) re.wt = 1;
+    if (left < 45) re.wt = add16(re.wt, 1);
+    if (re.d > 24) re.wt = add16(re.wt, 1);
+    if (re.d > 36) re.wt = add16(re.wt, 1);
+    if (re.d == 90) re.wt = add16(re.wt, ship_sb(V, pw::kClass) == 3 ? 3 : 1);  // d is never 90 here (step 1)
+    if (re.rel < -100) re.wt = add16(re.wt, 1);
+    if (re.rel < -210) re.wt = add16(re.wt, 1);
+}
+
+// A FUZZY ONE hands the fight to the last live AVENGER in play with engine > 40
+// [BYTES seg4:0x6583-0x65f2 seg4:0x6663-0x66ce]
+void hand_over_fight(Reaction& re, int v, int a) {
+    World& w = re.w;
+    const WaveGlobals& g = re.g;
+    if (ship_team(w, v) != 2) return;
+    for (int j = 0; j <= w.last_ship; ++j) {
+        if (ship_team(w, j) != 0 || j == g.player || ship_at(w, j).alive == 0 || !in_play14(w, j)) continue;
+        if (ship_at(w, j).engine_health <= 40 || j == a) continue;
+        re.victim = j;
+    }
+}
+
+// The Enforcer branch: by its class and grudge an order against the attacker, a call-in or a
+// warning, and the crime counts [BYTES seg4:0x6356-0x64ea]
+void answer_as_enforcer(CollideCtx& x, const Reaction& re, int v, int a) {
+    World& w = re.w;
+    WaveGlobals& g = re.g;
+    ContactWords& cw = re.cw;
+    ShipRecord& V = ship_at(w, v);
+    if (ship_sb(V, pw::kClass) > 1) {
+        if (grudge(V, a) < 2) {  // [BYTES seg4:0x6364-0x6405]
+            bool none = true;    // [bp-0x14]: no Interceptor in play and alive
+            for (int j = 0; j <= w.last_ship; ++j) {
+                const ShipRecord& J = ship_at(w, j);
+                if (ship_sb(J, pw::kClass) == 1 && ship_team(w, j) == 7 && in_play14(w, j) && J.alive != 0) none = false;
+            }
+            if (none) x.h.message(a, kLiteralShips, v, 0x3b);
+            V.order = 0x15;  // the dword store 0x000e0015 [BYTES seg4:0x63de]
+            V.order_pool = kLiteralShips;
+            V.order_rec = static_cast<std::int16_t>(a);
+            set_ship_b(V, pw::kOneShot, 1);
+            set_ship_d(V, pw::kReplanAt, g.now);
+            w.crimes_session = add16(w.crimes_session, 1);
+            cw.crimes_wave = add16(cw.crimes_wave, 3);
+        } else {  // [BYTES seg4:0x6408-0x6481]
+            if (x.h.call_in(a, 0x15, 0x3c) != 0)
+                cw.current_crime = 5;
+            else
+                x.h.message(a, kLiteralShips, v, 0x43);
+            if (a == g.player) {
+                // byte DGROUP:0xa152 = DGROUP:0xa14d + 5 against DGROUP:0xa15c = DGROUP:0xa157 + 5
+                if (sub16(static_cast<std::int8_t>(w.crimes[5]), 1) < static_cast<std::int8_t>(w.crimes_served[5]))
+                    w.crimes[5] = static_cast<std::uint8_t>(w.crimes[5] + 1);
+            }
+            w.crimes_session = add16(w.crimes_session, 3);
+            cw.crimes_wave = add16(cw.crimes_wave, 3);
+            V.order = 0x14;
+            for (int j = 0; j <= w.last_ship; ++j) set_grudge(V, j, 0);
+        }
+    } else if (!(V.order_pool == kLiteralShips && (V.order_rec == a || ship_sb(V, pw::kClass) != 1))) {
+        // An Interceptor or Terminator [BYTES seg4:0x6484-0x64ea]
+        if (grudge(V, a) > 2) {
+            V.order = 0x3e;
+            set_ship_b(V, pw::kOneShot, 2);
+            set_ship_d(V, pw::kOrderUntil, g.now + 20000u);
+            V.order_pool = kLiteralShips;
+            V.order_rec = static_cast<std::int16_t>(a);
+        } else {
+            x.h.message(a, kLiteralShips, v, 0x41);
+        }
+    }
+}
+
+// A ship of good relation warns while its grudge is within the limit, then turns on the attacker
+// [BYTES seg4:0x64ed-0x65f2]
+void answer_as_friend(CollideCtx& x, Reaction& re, int v, int a) {
+    World& w = re.w;
+    WaveGlobals& g = re.g;
+    // [BYTES seg4:0x64ed-0x65f2]: the allies byte +0x5d (DGROUP:0x70ed) at seg4:0x64fa and
+    // seg4:0x654e: lim = cnt - sbyte +0x5d + 4 (`cwde; sub ax, [bp-0x10]; neg; add 4`)
+    const ShipRecord& V = ship_at(w, v);
+    const std::int16_t lim = add16(sub16(re.cnt, ship_sb(V, pw::kAllies)), 4);
+    const std::int8_t gv = grudge(V, a);
+    if (lim >= gv) {
+        if (re.d != 90) {
+            x.h.message(a, kLiteralShips, v, gv > 1 ? 0x2a : 0x29);
+            if (sub16(sub16(re.cnt, grudge(V, a)), ship_sb(V, pw::kAllies)) == -5 && a == g.player) {  // [BYTES seg4:0x6542-0x6555]
+                x.h.message(a, kLiteralShips, v, 0x2b);
+                x.h.sound(0x3e, 0, 0, 0);  // [BYTES seg4:0x6573-0x657b]
+            }
+        }
+    } else {
+        hand_over_fight(re, v, a);
+        re.turn = true;
+    }
+}
+
+// Any other ship does the same with a limit by its class [BYTES seg4:0x65f5-0x66ce]
+void answer_as_foe(CollideCtx& x, Reaction& re, int v, int a) {
+    World& w = re.w;
+    WaveGlobals& g = re.g;
+    const ShipRecord& V = ship_at(w, v);
+    const std::int16_t lim = add16(add16(ship_sb(V, pw::kClass), re.cnt), 1);
+    const std::int8_t gv = grudge(V, a);
+    if (lim >= gv) {
+        if (re.d != 90) {
+            x.h.message(a, kLiteralShips, v, gv > 1 ? 0x2e : 0x2d);
+            if (add16(sub16(ship_sb(V, pw::kClass), grudge(V, a)), re.cnt) == -2 && a == g.player) {
+                x.h.message(a, kLiteralShips, v, 0x2f);
+                x.h.sound(0x3e, 0, 0, 0);
+            }
+        }
+    } else {
+        hand_over_fight(re, v, a);
+        re.turn = true;
+    }
+}
+
+}  // namespace
+
 void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
     World& w = x.w;
     WaveGlobals& g = x.g;
-    ContactWords& cw = contact_words();
+    Reaction re{w, g, contact_words()};
     const AttitudeOut out = attitude_out(x);
-    std::int16_t d = lo16(d_in);
-    if (d == 90) d = 50;  // [BYTES seg4:0x5e9c-0x5ea2]
+    re.d = lo16(d_in);
+    if (re.d == 90) re.d = 50;  // [BYTES seg4:0x5e9c-0x5ea2]
     // [BYTES seg4:0x5ea7-0x5ecd]
-    attitude_change(w, out, v, a, sub16(0, add16(idiv16(d, 4), 4)), sub16(-8, d), 0, -1);
-    // The player's kind-1 hit on a ship it does not hunt [BYTES seg4:0x5ed0-0x5f39]
-    if (kind == 1 && a == g.player) {
-        const ShipRecord& P = ship_at(w, g.player);
-        const ShipRecord& V = ship_at(w, v);
-        if (!(P.goal_act == 1 && P.goal_pool == kLiteralShips && P.goal_rec == v) && grudge(V, a) == 0) {
-            if (d < 33) return;  // `jl` [BYTES seg4:0x5f08-0x5f0c]
-            const std::int16_t previous_hit = V.hit_stamps[1];
-            if (previous_hit == 0) return;  // [BYTES seg4:0x5f10-0x5f15]
-            // seg5:0x2b4(frame#, 10) − sext(+0x46), 32-bit: high word 0 and low word <= 80 go on
-            // [BYTES seg4:0x5f17-0x5f39]
-            const std::uint32_t q = w.frames / 10u - static_cast<std::uint32_t>(static_cast<std::int32_t>(previous_hit));
-            if ((q >> 16) != 0 || (q & 0xffffu) > 80u) return;
-        }
-    }
+    attitude_change(w, out, v, a, sub16(0, add16(idiv16(re.d, 4), 4)), sub16(-8, re.d), 0, -1);
+    if (kind == 1 && a == g.player && lets_player_hit_pass(re, v, a)) return;
     if (w.handover.demons_gate != 0 || w.kind == 7) return;  // DGROUP:0x92e8, DGROUP:0x9320 [BYTES seg4:0x5f3b-0x5f47]
     if (kind == 1 && hurt(ship_at(w, v), a) < 9)  // [BYTES seg4:0x5f4c-0x5f78]
-        attitude_change(w, out, v, a, -8, sub16(-10, d), 0, 1);
-    // A fleeing target [BYTES seg4:0x5f7b-0x6031]
+        attitude_change(w, out, v, a, -8, sub16(-10, re.d), 0, 1);
     if (ship_at(w, v).goal_act == 4) {
-        if (team_word(7, ship_team(w, v)) > -100 && team_word(7, ship_team(w, a)) < 100) {
-            bool charged = false;
-            if (d > 10) {  // `jle` [BYTES seg4:0x5fb4-0x5fb8]
-                // The one rand() of seg4:0x5e8e (seg5:0xdc), % 4 by a 16-bit `idiv` [BYTES seg4:0x5fbc-0x5fca]
-                const std::int16_t r = static_cast<std::int16_t>(x.rng.rand());
-                if (imod16(r, 4) <= 1 && ship_at(w, v).engine_health < 40) {  // [BYTES seg4:0x5fcc-0x5fd1]
-                    x.h.crime_report(a, 3);  // crime 3 [BYTES seg4:0x5fd8]
-                    charged = true;
-                }
-            }
-            if (!charged) {
-                // The first Enforcer j < DGROUP:0x9316 (`jge`: not the last record) [BYTES seg4:0x5fe2-0x6015]
-                for (int j = 0; j < w.last_ship; ++j) {
-                    if (ship_team(w, j) != 7) continue;
-                    x.h.message(a, kLiteralShips, j, 0x5c);
-                    break;
-                }
-            }
-        }
-        attitude_change(w, out, v, a, -13, sub16(0, d), 0, kind);  // [BYTES seg4:0x6018-0x602e]
+        answer_as_fleeing(x, re, out, v, a, kind);
         return;
     }
     // [BYTES seg4:0x6034-0x605a]
-    std::int16_t cnt = 0;  // [bp-0x10]
-    const std::int16_t tv = ship_team(w, v), ta = ship_team(w, a);  // [bp-8], [bp-0xa]
-    {
-        const ShipRecord& V = ship_at(w, v);
-        if (V.engine_health < 41 && kind != 1) return;  // [BYTES seg4:0x605d-0x6068]
-        if (kind == 2) {                      // [BYTES seg4:0x606c-0x6095]
-            if (ta == tv) return;
-            if (V.order == 9) return;
-            if (relation(w, v, a) > 100) return;
-        }
-        if (a == v) return;  // [BYTES seg4:0x6097-0x609f]
-        // v under a's command [BYTES seg4:0x60a2-0x60c8]
-        if (V.order >= 2 && V.order <= 4 && V.order_by == v && V.order_pool == kLiteralShips && V.order_rec == a) return;
-    }
+    re.tv = ship_team(w, v);
+    re.ta = ship_team(w, a);
+    if (stays_out(re, ship_at(w, v), v, a, kind)) return;
     // The attitude is unchanged since the test above, so this one never fires (s3-contact-verify
     // Omission 1) [BYTES seg4:0x60cc-0x60e1].
     if (kind == 2 && relation(w, v, a) > 130) return;
-    if (tv == 5 || ta == tv) cnt = add16(cnt, 1);  // [BYTES seg4:0x60e5-0x60f3]
-    if (tv == 4) cnt = add16(cnt, 1);              // [BYTES seg4:0x60f6-0x60fc]
+    if (re.tv == 5 || re.ta == re.tv) re.cnt = add16(re.cnt, 1);  // [BYTES seg4:0x60e5-0x60f3]
+    if (re.tv == 4) re.cnt = add16(re.cnt, 1);              // [BYTES seg4:0x60f6-0x60fc]
     {
         ShipRecord& V = ship_at(w, v);
         if (grudge(V, a) >= 20) {  // signed `jl` [BYTES seg4:0x60ff-0x6113]
@@ -119,163 +311,41 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
             return;
         }
         // v already hunts a, unless v is an Enforcer [BYTES seg4:0x6116-0x6136]
-        if (V.goal_pool == kLiteralShips && V.goal_rec == a && V.goal_act == 1 && tv != 7) return;
-        // The low-fuel plea: design +0x1e / 10 above v's fuel, the player the attacker
-        // [BYTES seg4:0x613a-0x61cb]
-        const int n = V.design_index;
-        const std::int16_t tank = n >= 0 && n < kShipCount ? w.design_ratings[static_cast<std::size_t>(n)].tank : std::int16_t{0};
-        if (idiv16(tank, 10) > V.fuel && a == g.player) {
-            x.h.message(a, kLiteralShips, v, 0xbe);
-            if (grudge(V, a) == 4) {
-                d = shl16(d, 1);  // [BYTES seg4:0x617c]: nothing reads it again
-                if (team_word(7, tv) > -100 && team_word(7, ta) < 100) x.h.crime_report(a, 3);  // [BYTES seg4:0x61ac]
-            } else {
-                x.h.play(0x3d);  // seg10:0x744c(0x3d) [BYTES seg4:0x61b6-0x61bd]
-            }
-            set_grudge(V, a, 4);  // [BYTES seg4:0x61be-0x61c6]
-            return;
-        }
+        if (V.goal_pool == kLiteralShips && V.goal_rec == a && V.goal_act == 1 && re.tv != 7) return;
+        if (pleads_low_fuel(x, re, V, v, a)) return;
     }
     // [BYTES seg4:0x61ce-0x6207]
     if (kind != 1 || hurt(ship_at(w, v), a) > 8)
-        attitude_change(w, out, v, a, sub16(0, add16(idiv16(d, 2), 7)), sub16(-10, d), 1, kind);
+        attitude_change(w, out, v, a, sub16(0, add16(idiv16(re.d, 2), 7)), sub16(-10, re.d), 1, kind);
     // The player's own ship in Action mode or a player game [BYTES seg4:0x620a-0x6220]
     if (v == g.player && (g.play_mode == 0 || g.player_game != 0)) return;
     // seg4:0x5d9c(v, a) [BYTES seg4:0x6223-0x6256]
     const std::int16_t s = strength_ratio(w, v, a);
-    if (ship_sb(ship_at(w, v), pw::kClass) > 1 && (s < 15 || s > 700) && tv != 7) return;
-    if (s < 30 || s > 300) cnt = add16(cnt, 1);
+    if (ship_sb(ship_at(w, v), pw::kClass) > 1 && (s < 15 || s > 700) && re.tv != 7) return;
+    if (s < 30 || s > 300) re.cnt = add16(re.cnt, 1);
     {
         ShipRecord& V = ship_at(w, v);
         // The first hurt by the player: seg10:0x754a(0x3d, 0, 0, 0) [BYTES seg4:0x6259-0x627b]
         if (grudge(V, a) == 0 && a == g.player) x.h.sound(0x3d, 0, 0, 0);
         set_grudge(V, a, static_cast<std::uint8_t>(grudge(V, a) + 1));  // `inc byte` [BYTES seg4:0x6286]
     }
-    if (a == g.player && kind == 1) w.violence = add16(w.violence, idiv16(d, 2));  // [BYTES seg4:0x628a-0x629e]
-    const std::int16_t rel = relation(w, v, a);  // [bp-4] [BYTES seg4:0x62a2-0x62ae]
-    // The weight [bp-0xc] [BYTES seg4:0x62b1-0x6337]
-    std::int16_t wt = 0;
-    {
-        const ShipRecord& V = ship_at(w, v);
-        const std::int16_t div = x.h.design(w, V.design_index).hit_div[0];  // design +0x10 DGROUP:0x96e2
-        std::int16_t q = 0;
-        if (div == 0) {
-            // The original's `idiv` traps on a zero design +0x10 (SHP +2 below 4) [DESIGN ADR 0016
-            // decision 4]: the port takes 0 for the quotient.
-            static bool once = false;
-            guard_todo(once, "seg4:0x5e8e's zero design +0x10 divisor gives 0", "seg4:0x62c5");
-        } else {
-            q = idiv16(d, div);
-        }
-        const std::int16_t left = sub16(V.engine_health, q);  // `sub; neg`: engine − d / div
-        if (left < 65) wt = 1;
-        if (left < 45) wt = add16(wt, 1);
-        if (d > 24) wt = add16(wt, 1);
-        if (d > 36) wt = add16(wt, 1);
-        if (d == 90) wt = add16(wt, ship_sb(V, pw::kClass) == 3 ? 3 : 1);  // d is never 90 here (step 1)
-        if (rel < -100) wt = add16(wt, 1);
-        if (rel < -210) wt = add16(wt, 1);
-    }
-    int victim = v;  // [bp+6], which the FUZZY ONES' hand-over rewrites
-    const auto team_two_handover = [&]() {
-        // A FUZZY ONE hands the fight to the last live AVENGER in play with engine > 40
-        // [BYTES seg4:0x6583-0x65f2 seg4:0x6663-0x66ce]
-        if (ship_team(w, v) != 2) return;
-        for (int j = 0; j <= w.last_ship; ++j) {
-            if (ship_team(w, j) != 0 || j == g.player || ship_at(w, j).alive == 0 || !in_play14(w, j)) continue;
-            if (ship_at(w, j).engine_health <= 40 || j == a) continue;
-            victim = j;
-        }
-    };
-    bool turn = false;  // seg3:0xf4 and seg13:0x915c at seg4:0x66d0
-    if (tv == 7 && ta != 7) {
-        // The Enforcer branch [BYTES seg4:0x6356-0x64ea]
-        ShipRecord& V = ship_at(w, v);
-        if (ship_sb(V, pw::kClass) > 1) {
-            if (grudge(V, a) < 2) {  // [BYTES seg4:0x6364-0x6405]
-                bool none = true;    // [bp-0x14]: no Interceptor in play and alive
-                for (int j = 0; j <= w.last_ship; ++j) {
-                    const ShipRecord& J = ship_at(w, j);
-                    if (ship_sb(J, pw::kClass) == 1 && ship_team(w, j) == 7 && in_play14(w, j) && J.alive != 0) none = false;
-                }
-                if (none) x.h.message(a, kLiteralShips, v, 0x3b);
-                V.order = 0x15;  // the dword store 0x000e0015 [BYTES seg4:0x63de]
-                V.order_pool = kLiteralShips;
-                V.order_rec = static_cast<std::int16_t>(a);
-                set_ship_b(V, pw::kOneShot, 1);
-                set_ship_d(V, pw::kReplanAt, g.now);
-                w.crimes_session = add16(w.crimes_session, 1);
-                cw.crimes_wave = add16(cw.crimes_wave, 3);
-            } else {  // [BYTES seg4:0x6408-0x6481]
-                if (x.h.call_in(a, 0x15, 0x3c) != 0)
-                    cw.current_crime = 5;
-                else
-                    x.h.message(a, kLiteralShips, v, 0x43);
-                if (a == g.player) {
-                    // byte DGROUP:0xa152 = DGROUP:0xa14d + 5 against DGROUP:0xa15c = DGROUP:0xa157 + 5
-                    if (sub16(static_cast<std::int8_t>(w.crimes[5]), 1) < static_cast<std::int8_t>(w.crimes_served[5]))
-                        w.crimes[5] = static_cast<std::uint8_t>(w.crimes[5] + 1);
-                }
-                w.crimes_session = add16(w.crimes_session, 3);
-                cw.crimes_wave = add16(cw.crimes_wave, 3);
-                V.order = 0x14;
-                for (int j = 0; j <= w.last_ship; ++j) set_grudge(V, j, 0);
-            }
-        } else if (!(V.order_pool == kLiteralShips && (V.order_rec == a || ship_sb(V, pw::kClass) != 1))) {
-            // An Interceptor or Terminator [BYTES seg4:0x6484-0x64ea]
-            if (grudge(V, a) > 2) {
-                V.order = 0x3e;
-                set_ship_b(V, pw::kOneShot, 2);
-                set_ship_d(V, pw::kOrderUntil, g.now + 20000u);
-                V.order_pool = kLiteralShips;
-                V.order_rec = static_cast<std::int16_t>(a);
-            } else {
-                x.h.message(a, kLiteralShips, v, 0x41);
-            }
-        }
-    } else if (rel > 0) {
-        // [BYTES seg4:0x64ed-0x65f2]: the allies byte +0x5d (DGROUP:0x70ed) at seg4:0x64fa and
-        // seg4:0x654e: lim = cnt - sbyte +0x5d + 4 (`cwde; sub ax, [bp-0x10]; neg; add 4`)
-        const ShipRecord& V = ship_at(w, v);
-        const std::int16_t lim = add16(sub16(cnt, ship_sb(V, pw::kAllies)), 4);
-        const std::int8_t gv = grudge(V, a);
-        if (lim >= gv) {
-            if (d != 90) {
-                x.h.message(a, kLiteralShips, v, gv > 1 ? 0x2a : 0x29);
-                if (sub16(sub16(cnt, grudge(V, a)), ship_sb(V, pw::kAllies)) == -5 && a == g.player) {  // [BYTES seg4:0x6542-0x6555]
-                    x.h.message(a, kLiteralShips, v, 0x2b);
-                    x.h.sound(0x3e, 0, 0, 0);  // [BYTES seg4:0x6573-0x657b]
-                }
-            }
-        } else {
-            team_two_handover();
-            turn = true;
-        }
-    } else {
-        // [BYTES seg4:0x65f5-0x66ce]
-        const ShipRecord& V = ship_at(w, v);
-        const std::int16_t lim = add16(add16(ship_sb(V, pw::kClass), cnt), 1);
-        const std::int8_t gv = grudge(V, a);
-        if (lim >= gv) {
-            if (d != 90) {
-                x.h.message(a, kLiteralShips, v, gv > 1 ? 0x2e : 0x2d);
-                if (add16(sub16(ship_sb(V, pw::kClass), grudge(V, a)), cnt) == -2 && a == g.player) {
-                    x.h.message(a, kLiteralShips, v, 0x2f);
-                    x.h.sound(0x3e, 0, 0, 0);
-                }
-            }
-        } else {
-            team_two_handover();
-            turn = true;
-        }
-    }
-    if (turn) {  // [BYTES seg4:0x66d0-0x66e8]
-        x.h.set_target(victim, kLiteralShips, a);
-        x.h.challenge_command(victim);
+    if (a == g.player && kind == 1) w.violence = add16(w.violence, idiv16(re.d, 2));  // [BYTES seg4:0x628a-0x629e]
+    re.rel = relation(w, v, a);  // [bp-4] [BYTES seg4:0x62a2-0x62ae]
+    weigh_hit(x, re, v);
+    re.victim = v;
+    if (re.tv == 7 && re.ta != 7)
+        answer_as_enforcer(x, re, v, a);
+    else if (re.rel > 0)
+        answer_as_friend(x, re, v, a);
+    else
+        answer_as_foe(x, re, v, a);
+    if (re.turn) {  // [BYTES seg4:0x66d0-0x66e8]
+        x.h.set_target(re.victim, kLiteralShips, a);
+        x.h.challenge_command(re.victim);
     }
     // The grudge step, on the ship [bp+6] holds now [BYTES seg4:0x66e9-0x66f4]
-    ShipRecord& Vv = ship_at(w, victim);
-    set_grudge(Vv, a, static_cast<std::uint8_t>(static_cast<std::uint8_t>(grudge(Vv, a)) + static_cast<std::uint8_t>(wt & 0xff)));
+    ShipRecord& Vv = ship_at(w, re.victim);
+    set_grudge(Vv, a, static_cast<std::uint8_t>(static_cast<std::uint8_t>(grudge(Vv, a)) + static_cast<std::uint8_t>(re.wt & 0xff)));
 }
 
 // ---- seg4:0x7636

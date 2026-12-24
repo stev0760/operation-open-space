@@ -382,16 +382,12 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
     return out;
 }
 
-void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
-    if (!ship_ok(i)) return;
+namespace {
+
+// The words every ship starts with: the event table, slot 0's weapon, the attitudes, the goal and
+// the systems' states [BYTES seg14:0x14d3 seg14:0x150b-0x161b].
+void reset_ship_words(World& w, int i, const RosterRecord* r, const fmt::ShipRecord& shp) {
     ShipRecord& S = w.ship(i);
-    RosterRecord* r = roster_at(w, S.roster_index);
-    if (!r && S.roster_index != -1) {
-        todo("ship " + std::to_string(i) + "'s +0xd6 = " + std::to_string(S.roster_index) +
-                 " outside the roster: the no-roster path [DESIGN ADR 0014 decision 11]",
-             "seg14:0x16c5");
-    }
-    const std::int16_t tank = tank_of(shp);
     // The team word design +0x38 (DGROUP:0x970a + 0xad·n): no design table in the port
     // [BYTES seg14:0x14ad-0x14ca]. Ship byte +0x147 = 0 [BYTES seg14:0x14d3].
     S.held_by_ambulance = 0;
@@ -431,6 +427,11 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
     S.shield_step = 0;  // +0x10
     S.thrusting = 0;  // +0x02
     S.cloaked = 0;    // +0xe8 `cloaked`
+}
+
+// The ship's first order: PlayMode's, the Patrol class's or the duel's [BYTES seg14:0x162e-0x16bd].
+void give_first_order(World& w, int i) {
+    ShipRecord& S = w.ship(i);
     // +0x52 = 7 for the player with PlayMode != 0, else 0 [BYTES seg14:0x162e seg14:0x163b].
     S.order = (i == w.player && w.play_mode != 0) ? 7 : 0;
     // A team-7 design with signed +0x5e > 1 (the Patrol class): +0x52 = 0x14, +0x54 = DGROUP:0x9324,
@@ -451,48 +452,51 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
         guard_todo(once, "seg14:0x16ae seg3:0xf4(i, 14, ...) in a duel wave (M6)", "seg14:0x16ae");
         S.order_by = static_cast<std::int16_t>(i);
     }
+}
 
-    if (!r) {
-        // seg14:0x1a5d-0x1b78, the computer ships' path (M5): what the analysis read
-        // (s3-roster.md section 1, the verifier's "Outside the Claims").
-        S.slots = 3;                               // [BYTES seg14:0x1a62]
-        S.weapon[1] = 15;                          // [BYTES seg14:0x1a67]
-        S.weapon_count[1] = 1;                     // [BYTES seg14:0x1a6c]
-        S.weapon[2] = shp.weapon;                  // [BYTES seg14:0x1a81]
-        S.weapon_count[2] = 20;                    // [BYTES seg14:0x1a85]
-        // The Terminator class (+0x5e = 0): +0x52 = 0x17, +0x54 = DGROUP:0x9324, +0x56 = the ship
-        // holding the warrant's roster index (seg14:0x4520(DGROUP:0x9346, DGROUP:0x9316)) with
-        // byte +0xcd its low byte, both the player when that byte is negative, then +0xed = 1
-        // (M5 s3) [BYTES seg14:0x1a8a-0x1ad0].
-        if (ship_sb(S, pw::kClass) == 0) {
-            S.order = 0x17;
-            S.order_pool = w.roles.ships;
-            S.order_rec = static_cast<std::int16_t>(ship_with_roster(w, w.warrant, w.last_ship));
-            S.called_for = s8(lo8(S.order_rec));
-            if (S.called_for < 0) {
-                S.order_rec = w.player;
-                S.called_for = s8(lo8(w.player));
-            }
-            S.one_shot = 1;
+// seg14:0x1a5d-0x1b78, the computer ships' path (M5): what the analysis read
+// (s3-roster.md section 1, the verifier's "Outside the Claims").
+void fill_ship_without_record(World& w, int i, const fmt::ShipRecord& shp) {
+    ShipRecord& S = w.ship(i);
+    S.slots = 3;                               // [BYTES seg14:0x1a62]
+    S.weapon[1] = 15;                          // [BYTES seg14:0x1a67]
+    S.weapon_count[1] = 1;                     // [BYTES seg14:0x1a6c]
+    S.weapon[2] = shp.weapon;                  // [BYTES seg14:0x1a81]
+    S.weapon_count[2] = 20;                    // [BYTES seg14:0x1a85]
+    // The Terminator class (+0x5e = 0): +0x52 = 0x17, +0x54 = DGROUP:0x9324, +0x56 = the ship
+    // holding the warrant's roster index (seg14:0x4520(DGROUP:0x9346, DGROUP:0x9316)) with
+    // byte +0xcd its low byte, both the player when that byte is negative, then +0xed = 1
+    // (M5 s3) [BYTES seg14:0x1a8a-0x1ad0].
+    if (ship_sb(S, pw::kClass) == 0) {
+        S.order = 0x17;
+        S.order_pool = w.roles.ships;
+        S.order_rec = static_cast<std::int16_t>(ship_with_roster(w, w.warrant, w.last_ship));
+        S.called_for = s8(lo8(S.order_rec));
+        if (S.called_for < 0) {
+            S.order_rec = w.player;
+            S.called_for = s8(lo8(w.player));
         }
-        for (int k = 0; k < 4; ++k) S.roster_word(k) = 100;  // [BYTES seg14:0x1ae4]
-        for (int k = 0; k < 5; ++k) {                        // [BYTES seg14:0x1b00 seg14:0x1b0e]
-            S.memory_kind[static_cast<std::size_t>(k)] = 0;
-            S.revenge[static_cast<std::size_t>(k)] = 0;
-        }
-        S.fuel = mul16(40, s8(shp.fuel_tank));  // signed `imul byte` [BYTES seg14:0x1b27]
-        S.wing0 = 1;                            // [BYTES seg14:0x1b2f]
-        S.wing1 = 1;
-        S.barrels = 2;                          // [BYTES seg14:0x1b35]
-        S.guns = 2;                             // [BYTES seg14:0x1b39]
-        S.resources = 100;                      // [BYTES seg14:0x1b40]
-        set_credit(S, 0);                  // [BYTES seg14:0x1b44 seg14:0x1b48]
-        S.w82 = 0;                              // [BYTES seg14:0x1b51]
-        for (int j = 0; j < w.last_ship && j < 8; ++j) S.attitude[static_cast<std::size_t>(j)] = 0;  // [BYTES seg14:0x1b69]
-        return;
+        S.one_shot = 1;
     }
+    for (int k = 0; k < 4; ++k) S.roster_word(k) = 100;  // [BYTES seg14:0x1ae4]
+    for (int k = 0; k < 5; ++k) {                        // [BYTES seg14:0x1b00 seg14:0x1b0e]
+        S.memory_kind[static_cast<std::size_t>(k)] = 0;
+        S.revenge[static_cast<std::size_t>(k)] = 0;
+    }
+    S.fuel = mul16(40, s8(shp.fuel_tank));  // signed `imul byte` [BYTES seg14:0x1b27]
+    S.wing0 = 1;                            // [BYTES seg14:0x1b2f]
+    S.wing1 = 1;
+    S.barrels = 2;                          // [BYTES seg14:0x1b35]
+    S.guns = 2;                             // [BYTES seg14:0x1b39]
+    S.resources = 100;                      // [BYTES seg14:0x1b40]
+    set_credit(S, 0);                  // [BYTES seg14:0x1b44 seg14:0x1b48]
+    S.w82 = 0;                              // [BYTES seg14:0x1b51]
+    for (int j = 0; j < w.last_ship && j < 8; ++j) S.attitude[static_cast<std::size_t>(j)] = 0;  // [BYTES seg14:0x1b69]
+}
 
-    // ---- the roster path [BYTES seg14:0x16c5]
+// The weapons, the wildcard cheat's program and the systems [BYTES seg14:0x16da-0x179b].
+void load_weapons_and_systems(World& w, int i, RosterRecord* r) {
+    ShipRecord& S = w.ship(i);
     // Weapons (claim 5 as corrected) [BYTES seg14:0x16da seg14:0x16e5-0x170a seg14:0x172f seg14:0x173b].
     S.slots = r->slots;
     for (int k = 1; k < s8(r->slots); ++k) {
@@ -507,6 +511,11 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
     if (cheat_state().wildcard_cheat != 0) (void)load_weapon_program(w, i, 13);
     // The systems, sign-extended (claim 3) [BYTES seg14:0x1775-0x179b].
     for (int k = 0; k < 4; ++k) S.roster_word(k) = r->systems[static_cast<std::size_t>(k)];
+}
+
+// The relation tables, from the record's memory and the team's killers [BYTES seg14:0x17ae-0x18b5].
+void load_relations(World& w, int i, const RosterRecord* r) {
+    ShipRecord& S = w.ship(i);
     // The relation tables: cleared for k = 0 ... DGROUP:0x9316, then filled from +0x08/+0x12/
     // +0x17 and DGROUP:0x4eec's rivals [BYTES seg14:0x17ae seg14:0x17bc].
     for (int k = 0; k <= w.last_ship && k < 8; ++k) {
@@ -542,6 +551,11 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
                 wj = add16(wj, 15);
             }
     }
+}
+
+// The fuel within the tank, and the wings [BYTES seg14:0x18c9-0x1970].
+void load_fuel_and_wings(World& w, int i, RosterRecord* r, std::int16_t tank) {
+    ShipRecord& S = w.ship(i);
     // Fuel (claim 4): 40 x roster +0x1c as an unsigned 8-bit `mul` (0 ... 10200); a ship other
     // than DGROUP:0x9646 gets at least (2 tank) / 3; then the cap at the tank, which rewrites
     // +0x1c. No refill [BYTES seg14:0x18c9-0x1931].
@@ -563,13 +577,11 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
         S.wing0 = r->wing0;
         S.wing1 = r->wing1;
     }
-    // Claim 7 [BYTES seg14:0x1980-0x19b2].
-    S.barrels = r->barrels;
-    S.guns = r->guns;
-    set_credit(S, 10 * static_cast<std::int32_t>(r->credit10));  // signed `imul word`
-    S.resources = r->resources;
-    S.w82 = r->w06;
-    // The wave counters (claim 8) [BYTES seg14:0x19b6-0x1a1e].
+}
+
+// The wave counters (claim 8) [BYTES seg14:0x19b6-0x1a1e].
+void count_wave(World& w, int i, RosterRecord* r) {
+    ShipRecord& S = w.ship(i);
     S.countdown = 0;
     if (s8(r->last_wave) == sub16(w.wave, 1))
         r->run = lo8(r->run + 1);
@@ -580,6 +592,39 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
         r->run = 0;
     if (s8(r->last_wave) != w.wave) r->met = lo8(r->met + 1);
     r->last_wave = lo8(w.wave);
+}
+
+}  // namespace
+
+void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
+    if (!ship_ok(i)) return;
+    ShipRecord& S = w.ship(i);
+    RosterRecord* r = roster_at(w, S.roster_index);
+    if (!r && S.roster_index != -1) {
+        todo("ship " + std::to_string(i) + "'s +0xd6 = " + std::to_string(S.roster_index) +
+                 " outside the roster: the no-roster path [DESIGN ADR 0014 decision 11]",
+             "seg14:0x16c5");
+    }
+    const std::int16_t tank = tank_of(shp);
+
+    reset_ship_words(w, i, r, shp);
+    give_first_order(w, i);
+    if (!r) {
+        fill_ship_without_record(w, i, shp);
+        return;
+    }
+
+    // ---- the roster path [BYTES seg14:0x16c5]
+    load_weapons_and_systems(w, i, r);
+    load_relations(w, i, r);
+    load_fuel_and_wings(w, i, r, tank);
+    // Claim 7 [BYTES seg14:0x1980-0x19b2].
+    S.barrels = r->barrels;
+    S.guns = r->guns;
+    set_credit(S, 10 * static_cast<std::int32_t>(r->credit10));  // signed `imul word`
+    S.resources = r->resources;
+    S.w82 = r->w06;
+    count_wave(w, i, r);
     // Word +0x62 + 2j = 10 x the signed roster byte +0x3c + ship[j].+0xd6 for j = 0 ...
     // DGROUP:0x9316 - 1 (a ship j with -1 reads +0x3b) [BYTES seg14:0x1a2c-0x1a57].
     for (int j = 0; j < w.last_ship && j < 8; ++j)

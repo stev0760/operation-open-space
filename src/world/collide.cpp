@@ -486,20 +486,354 @@ void run_on_destroy(CollideCtx& x, int pool, int rec) {
     x.h.on_destroy(pool, rec);
 }
 
+namespace {
+
+// What the steps of dispatch share: T is the target (tp, tr), X the attacker (xp, xr).
+struct HitState {
+    // Read once, at the routine's start.
+    World& w;
+    WaveGlobals& g;
+    CollideGlobals& c;
+    const int ships;
+    // The hit.
+    int disp = 1, big = 0, neg = 0;  // [BYTES seg8:0x5e00 seg8:0x5e05 seg8:0x5e41]
+    std::int16_t mT = 0, mX = 0;     // the masses
+    std::int16_t a = 0;              // the amount
+    int cp = -1, cr = 0;             // the pool and the record the hit is credited to
+    std::int16_t res = 0;            // the handler's result, not 0 when T is destroyed
+    int kill = 0;                    // 1: the kill carried out an order
+};
+
+// 1.1 the amount rules [BYTES seg8:0x5e5f-0x5e8e]
+void apply_amount_rules(CollideCtx& x, HitState& hit, int xp, int xr) {
+    World& w = hit.w;
+    const int ships = hit.ships;
+    if (hit.a > 2000 && hit.a < 3000) {
+        hit.a = sub16(hit.a, 2000);
+        hit.big = 1;
+        if (xp == ships && x.h.design(w, ship_at(w, xr).design_index).team == 7) hit.a = 1;
+    }
+}
+
+// The OverThruster ram [BYTES seg8:0x5e9e-0x5ef0]
+void report_ram(CollideCtx& x, const HitState& hit, int tp, int xp, int xr) {
+    World& w = hit.w;
+    WaveGlobals& g = hit.g;
+    const int ships = hit.ships;
+    if (ship_at(w, g.player).thrust_mult > 2 && xp == ships && xr == g.player &&
+        (tp == g.rock_pool || tp == 8 || tp == 9) && g.play_mode < 2) {
+        x.h.message(g.player, 7, 0, 0xd);
+        x.h.crime_report(g.player, 9);
+    }
+}
+
+// The credit of an owned party [BYTES seg8:0x5ef3-0x5f3b]
+void credit_owner(HitState& hit, int tp, int tr, int xp, int xr) {
+    World& w = hit.w;
+    const int ships = hit.ships;
+    hit.cp = -1;
+    const ObjectRecord& X = obj(w, xp, xr);
+    if (X.owner_pool == ships) {
+        hit.cp = ships;
+        hit.cr = X.owner_rec;
+    }
+    const ObjectRecord& T = obj(w, tp, tr);
+    if (T.owner_pool == ships) {
+        hit.cp = ships;
+        hit.cr = T.owner_rec;
+    }
+}
+
+// A tethered target [BYTES seg8:0x5f3e-0x5fe2] (s7-tether.md section 8, verified claims
+// 57-59, Omission G): s = signed byte T+0x30, the slot of the tether holding T (a hook
+// record dispatched as T reads its never-written 0, slot 0); X.mass + 100 > T.mass toggles
+// the slot's swing direction +0x0e (DGROUP:0x65da + 0x20·s), which seg8:0x1e32 reads
+// (tether.h tether_follow); one rand() always; a hard hit on a held ship makes the holder
+// let go through seg11:0x947a(holder, 2), which passes the release's gates and pays W(2)'s
+// 25 fuel even for HANDCUFFS (M4 s7 TETHER).
+void shake_tether(CollideCtx& x, const HitState& hit, int tp, int tr) {
+    World& w = hit.w;
+    const int ships = hit.ships;
+    const int s = obj(w, tp, tr).held_slot;
+    std::int16_t& tw = s >= 0 && s < kLinkSlots ? w.links[static_cast<std::size_t>(s)].swing
+                                                : (g_scratch_word = 0);
+    if (add16(hit.mX, 100) > hit.mT) tw = tw != 0 ? 0 : 1;  // [BYTES seg8:0x5f6d-0x5f94]
+    const std::int16_t r = static_cast<std::int16_t>(x.rng.rand());
+    if (add16(imod16(r, 12), 30) < hit.a && hit.a != 100 && tp == ships && s >= 0 && s < kLinkSlots) {
+        const LinkSlot& l = w.links[static_cast<std::size_t>(s)];
+        x.h.tether_use(l.pool_b, l.rec_b, 2);
+    }
+}
+
+// The credit by the attacker's pool: a shooter, a launcher, an owner, or the attacker itself; the
+// FIREBALL rule and a weapon that spares the ship are here too [BYTES seg8:0x5fe5-0x60b4]
+void credit_attacker(CollideCtx& x, HitState& hit, int tp, int tr, int xp, int xr) {
+    World& w = hit.w;
+    WaveGlobals& g = hit.g;
+    CollideGlobals& c = hit.c;
+    const int ships = hit.ships;
+    // Pool 5, the FIREBALL rule and the shooter [BYTES seg8:0x5fe5-0x6020]
+    if (xp == g.pool5) {
+        if (obj(w, g.pool5, xr).mass == 0x78) {
+            const std::int16_t d2 = add16(hit.a, hit.a);
+            hit.a = d2 < 20 ? std::int16_t{20} : d2;
+        }
+        const Pool5Entry& e = entry(c.pool5, xr, g_scratch_p5);
+        hit.cp = e.shooter_pool;
+        hit.cr = e.shooter_rec;
+    }
+    // Pool 6, the launcher [BYTES seg8:0x6023-0x6067]
+    if (xp == 6) {
+        const MissileSlot& m = w.pools.missile(xr);  // DGROUP:0x66e0 (records.h)
+        hit.cp = m.launcher_pool;
+        hit.cr = m.launcher_rec;
+        if (x.h.weapon_end(m.weapon) == 6 && tp == ships) {
+            const ShipRecord& ts = ship_at(w, tr);
+            if (x.h.weapon_end(ship_sb(ts, pw::kWeapon0 + ts.weapon_slot)) == 6) hit.disp = 0;
+        }
+    }
+    // Pool 10 or an owned attacker [BYTES seg8:0x606c-0x60a2]
+    {
+        const ObjectRecord& X = obj(w, xp, xr);
+        if (xp == 10 || X.owner_pool != -1) {
+            hit.cp = X.owner_pool;
+            hit.cr = X.owner_rec;
+        }
+    }
+    if (hit.cp == -1) {  // [BYTES seg8:0x60a5-0x60b4]
+        hit.cp = xp;
+        hit.cr = xr;
+    }
+}
+
+// The credited ship's goal stamp, and the ships that hunt the same target
+// [BYTES seg8:0x60fe seg8:0x6102 seg8:0x6106]
+void stir_hunters(CollideCtx& x, const HitState& hit, int tp, int tr) {
+    World& w = hit.w;
+    WaveGlobals& g = hit.g;
+    ShipRecord& cs = ship_at(w, hit.cr);
+    // The goal stamp, dword +0xa4 (DGROUP:0x7134) = now [BYTES seg8:0x60fe seg8:0x6102
+    // seg8:0x6106] (M4 s4 fixer, C009: +0xa4, not +0x144, whose high byte +0x147 is
+    // `held_by_ambulance`).
+    if (cs.goal_act == 1 && cs.goal_pool == tp && cs.goal_rec == tr) cs.goal_since.set(g.now);
+    for (int j = 0; j <= w.last_ship; ++j) {
+        if (j == hit.cr) continue;
+        const ShipRecord& js = ship_at(w, j);
+        if (js.alive != 0 && js.goal_pool == tp && js.goal_rec == tr && js.goal_act == 1)
+            attitude_change(w, attitude_out(x), j, hit.cr, 5, 10, 0, -1);  // seg13:0x2714
+    }
+}
+
+// 1.2 the credit bookkeeping [BYTES seg8:0x60b7-0x6303] (core.md "Hit dispatcher",
+// Credit bookkeeping, C008-C015); `ships` is DGROUP:0x9324, not the literal 14.
+void book_credit(CollideCtx& x, const HitState& hit, int tp, int tr, int xp) {
+    World& w = hit.w;
+    WaveGlobals& g = hit.g;
+    CollideGlobals& c = hit.c;
+    const int ships = hit.ships;
+    if (hit.cp == ships) stir_hunters(x, hit, tp, tr);
+    if ((tp == ships || tp == 0) && c.hit_alerts != 0) {
+        // Entry cr is read only for cp = 2 [BYTES seg8:0x6159-0x619b]
+        if (hit.cp == ships || (hit.cp == 2 && !(defender_table().at(hit.cr).owner_pool == tp &&
+                                                 defender_table().at(hit.cr).owner_rec == tr))) {
+            // [BYTES seg8:0x619b-0x61d4] (defenders.h defenders_on_attacker)
+            defenders_on_attacker(w, defender_table(), tp, tr, hit.cp, hit.cr,
+                                  [&x](int k, int s, int p, int r) { x.h.defender_target_change(k, s, p, r); });
+            if (hit.cp == ships && tp == ships) {
+                if (!(xp == ships && hit.big == 0)) attack_reaction(x, tr, hit.cr, hit.a, 1);  // seg4:0x5e8e
+                const ShipRecord& ts = ship_at(w, tr);
+                if (hit.cr == g.player && ts.goal_act == 4 && ts.goal_rec == hit.cr) w.violence = add16(w.violence, hit.a);
+                fight_record(w, contact_words(), hit.cr, tr, hit.a);  // seg4:0x7d36
+            }
+            if (hit.cp == ships && hit.cr == g.player && xp != 10 && tp != ships) x.h.push_hit(tp, tr);
+        }
+    }
+    if (hit.cp == ships && hit.cr == g.player && !(tp == ships && tr == g.player)) {
+        c.hit_pool = static_cast<std::int16_t>(tp);
+        c.hit_rec = static_cast<std::int16_t>(tr);
+        c.hit_time = g.now;
+        if (xp != ships && tp == ships) w.violence = add16(w.violence, idiv16(hit.a, 2));
+        if (xp != ships && (tp == g.rock_pool || tp == 8)) w.violence = add16(w.violence, idiv16(hit.a, 4));
+        if (xp != ships && tp == 0 && obj(w, 0, tr).capturable == 1) w.violence = add16(w.violence, idiv16(hit.a, 3));
+    }
+}
+
+// 1.3 the gates: the pairs whose hit does no damage, with the exception of a big hit credited to
+// pool 9; a hit on a defender takes the amount's opposite sign, and a hook attaches (hook_meets)
+// [BYTES seg8:0x6303-0x6425]
+void apply_gates(CollideCtx& x, HitState& hit, int tp, int tr, int xp, int xr) {
+    World& w = hit.w;
+    CollideGlobals& c = hit.c;
+    const int ships = hit.ships;
+    const ObjectRecord& T = obj(w, tp, tr);
+    if (T.capturable != 0) {
+        if (xp == 2) hit.disp = 0;
+        if (xp == ships) {
+            const ShipRecord& xs = ship_at(w, xr);
+            if (xs.shield_step < 6 && x.h.design(w, xs.design_index).captures != 0 && xs.cloaked == 0 &&
+                static_cast<std::int8_t>(T.flame) >= 0 && hit.neg == 0 && hit.big == 0)
+                hit.disp = 0;
+        }
+        if (hit.big != 0 && hit.cp == 9) hit.disp = 1;
+    }
+    if (tp == 11 && xp == ships && entry(c.pod_ship, tr, g_scratch_word) == xr &&
+        ship_at(w, xr).alive == 0)
+        hit.disp = 0;
+    if (tp == ships && ship_at(w, tr).alive == 0 && xp == 11 &&
+        entry(c.pod_ship, xr, g_scratch_word) == tr)
+        hit.disp = 0;
+    if (tp == 2) {
+        const Defender& d = defender_table().at(tr);  // DGROUP:0x5304 / 0x5306 + 0x24·tr (M5 s5)
+        if ((d.owner_pool == xp && d.owner_rec == xr) || xp == 2) hit.disp = 0;
+        hit.a = sub16(0, hit.a);
+    }
+    hit.res = 0;
+    if (xp == 10) {
+        // A hook as the attacker: seg12:0x3498(T pool, T rec, X rec), the attach of
+        // tether.h hook_meets through the host, and no damage handler [BYTES seg8:0x640e-0x6425]
+        // (s7-tether-verify.md Omission B; M4 s7 TETHER).
+        x.h.hook_meets(tp, tr, xr);
+        hit.disp = 0;
+    }
+}
+
+// The orders and the hunts the kill settles for the credited ship [BYTES seg8:0x6500-0x66e8]
+void settle_orders(CollideCtx& x, HitState& hit, int tp, int tr, int xp) {
+    World& w = hit.w;
+    WaveGlobals& g = hit.g;
+    CollideGlobals& c = hit.c;
+    const int ships = hit.ships;
+    ShipRecord& cs = ship_at(w, hit.cr);
+    if (xp != 10 && cs.goal_pool == tp && cs.goal_rec == tr && cs.goal_act == 1) {  // [BYTES seg8:0x6500-0x655e]
+        if (tp == 0 && obj(w, 0, tr).capturable == 1) x.h.crime_report(hit.cr, 1);
+        if (tp == 8 && hazard_entry(w, tr).weapon() == 0x10) x.h.crime_report(hit.cr, 6);
+    }
+    bool done = false;
+    if (cs.order >= 2 && cs.order <= 4 && cs.order_by != hit.cr && cs.order_pool == tp && c.hit_alerts != 0) {
+        // [BYTES seg8:0x6561-0x661d] (C018); the texts of codes 0x75 ... 0x77 (strings
+        // 1409 ... 1412, sound 0x3b) are the message display's (core.md Messages,
+        // Ship-credited codes, C021; src/hud/messages.cpp).
+        done = true;
+        bool said = false;
+        if (tp == 9) {
+            x.h.message(hit.cr, ships, cs.order_by, 0x75);
+            attitude_change(w, attitude_out(x), cs.order_by, hit.cr, 15, 40, 0, 6);  // seg13:0x2714
+            said = true;
+        } else if (cs.order_rec == tr) {
+            x.h.message(hit.cr, ships, cs.order_by, 0x76);
+            attitude_change(w, attitude_out(x), cs.order_by, hit.cr, 50, 90, 0, 6);
+            said = true;
+        }
+        if (said) {
+            if (g.play_mode == 0 || (hit.cr != g.player && w.player_game == 0)) cs.order = 0;
+            hit.kill = 1;
+        }
+    }
+    if (!done) {
+        if (cs.order == 1 && tp == ships) {  // [BYTES seg8:0x661f-0x6680]
+            const ShipRecord& ts = ship_at(w, tr);
+            if (ts.goal_pool == ships && ts.goal_rec == cs.order_by && ts.goal_act == 1) {
+                x.h.message(hit.cr, ships, cs.order_by, 0x77);
+                attitude_change(w, attitude_out(x), cs.order_by, hit.cr, 60, 120, 0, 8);
+                hit.kill = 1;
+            }
+        } else {  // [BYTES seg8:0x6683-0x66e8]
+            for (int j = 0; j <= w.last_ship; ++j) {
+                if (j == hit.cr) continue;
+                const ShipRecord& js = ship_at(w, j);
+                if (js.alive != 0 && js.goal_pool == tp && js.goal_rec == tr && js.goal_act == 1) {
+                    attitude_change(w, attitude_out(x), j, hit.cr, 30, 50, 0, 6);
+                    x.h.message(hit.cr, ships, j, 0x77);
+                }
+            }
+        }
+    }
+}
+
+// 1.5 the target destroyed: scores, orders, messages and the death of a ship
+// [BYTES seg8:0x64bd-0x686a]
+void book_destroyed(CollideCtx& x, HitState& hit, int tp, int tr, int xp, bool by_player) {
+    World& w = hit.w;
+    WaveGlobals& g = hit.g;
+    const int ships = hit.ships;
+    if (!by_player && !(tp == ships && tr == g.player)) assist_score(x, tp, tr, hit.a, hit.res);  // seg8:0x7ce0
+    if (hit.cp == ships) settle_orders(x, hit, tp, tr, xp);
+    // The race marker [BYTES seg8:0x66ea-0x674a] (M6)
+    if (tp == 8 && w.kind == 6) {
+        const std::size_t k = static_cast<std::size_t>(w.course) % w.race_block_count.size();
+        if (add16(w.race_block_count[k], add16(w.gates, w.gates)) <= tr) x.h.race_marker(tr);
+    }
+    // A virused icon, a virus [BYTES seg8:0x674f-0x67c3]
+    if (tp == 0 && obj(w, 0, tr).capturable == 2 && by_player) {
+        x.h.message(hit.cr, 7, 0, 0x5e);
+        w.score = add32u(w.score, 3000);
+    }
+    if (tp == 9 && by_player) {
+        w.score = add32u(w.score, 1000);
+        if (hit.kill == 0) x.h.message(g.player, 7, 0, 0x5b);
+    }
+    x.h.recount_in_use(tp, tr);  // [BYTES seg8:0x67cc]
+    if (hit.cp == ships && tp == ships) {  // a ship kill [BYTES seg8:0x67d4-0x6835] (C024)
+        if (hit.cr == g.player) w.violence = add16(w.violence, 200);
+        attitude_change(w, attitude_out(x), tr, hit.cr, -50, -150, 1, -1);  // seg13:0x2714
+        // seg13:0x2e60(j, cr, 4) in declaration order [BYTES seg8:0x6827 seg13:0x2f2c]
+        // (M4 s4 fixer, C024); seg13:0x2688 and seg13:0x2e60 are relations.h's (M5 s3).
+        for (int j = 0; j < w.last_ship; ++j)
+            if (relation(w, j, tr) > 0) grudge_note(w, j, hit.cr, 4);
+    }
+    if (tp == ships) ship_killed(x, tr, hit.cp, hit.cr, hit.kill);  // seg4:0x7636 [BYTES seg8:0x684b]
+    ship_at(w, g.player).refresh_at.set(g.now - 1u);   // [BYTES seg8:0x6853-0x686a]
+}
+
+// The tumble and the lock-out of a ship hit (s1-hit-verify.md 22, CORRECTED) [BYTES seg8:0x68a5
+// seg8:0x68b8 seg8:0x68bf seg8:0x68cb-0x68e9 seg8:0x68f0-0x6950]
+void tumble_ship(const HitState& hit, ShipRecord& ts, int tp, int tr, int xp, int xr) {
+    World& w = hit.w;
+    WaveGlobals& g = hit.g;
+    CollideGlobals& c = hit.c;
+    ts.tumbling = 1;
+    ObjectRecord& T = obj(w, tp, tr);
+    if (T.angle == 0) T.angle = 1;
+    std::int16_t L;
+    if (hit.big != 0) {
+        L = mul16(hit.a, 25);
+        if (L < 900) L = 900;
+    } else if (xp == 8 && hazard_entry(w, xr).weapon() == kFanSucks) {
+        L = mul16(hit.a, 6);
+        if (L < 300) L = 300;
+    } else {
+        L = mul16(hit.a, 12);
+        if (L < 600) L = 600;
+        // The seg18 mode scales L: (int16)(L·(signed byte DGROUP:0xa198 + 3)) / 6 when
+        // DGROUP:0x90f4 = 1, else (int16)(L·(byte DGROUP:0xa198 + 3)) / 12, 16-bit
+        // `imul` and `cwd` [BYTES seg8:0x691e-0x694e] (s1-hit-verify.md 22, CORRECTED);
+        // DGROUP:0x90f4 is the game state, DGROUP:0xa198's writer is the seg18 mode's
+        // [OPEN M6].
+        if (g.inner_demon != 0) {
+            if (c.screen_state == 1)
+                L = idiv16(mul16(L, add16(static_cast<std::int8_t>(c.ba198), 3)), 6);
+            else
+                L = idiv16(mul16(L, add16(static_cast<std::int16_t>(c.ba198), 3)), 12);
+        }
+    }
+    ts.lockout.set(add32u(g.now, L));
+}
+
+}  // namespace
+
 std::int16_t dispatch(CollideCtx& x, int tp, int tr, int xp, int xr, std::int16_t a) {
     World& w = x.w;
     WaveGlobals& g = x.g;
     CollideGlobals& c = x.c;
     const int ships = g.ship_pool;
-    int disp = 1, big = 0, neg = 0;  // [BYTES seg8:0x5e00 seg8:0x5e05 seg8:0x5e41]
-    const std::int16_t mT = obj(w, tp, tr).mass;                       // [BYTES seg8:0x5e18]
-    const std::int16_t mX = xp == 0x1f ? std::int16_t{20000} : obj(w, xp, xr).mass;  // [BYTES seg8:0x5e1f-0x5e3e]
-    if (a < -1) {  // [BYTES seg8:0x5e46-0x5e51]
-        neg = 1;
-        a = sub16(0, a);
+    HitState hit{w, g, c, ships};
+    hit.mT = obj(w, tp, tr).mass;                       // [BYTES seg8:0x5e18]
+    hit.mX = xp == 0x1f ? std::int16_t{20000} : obj(w, xp, xr).mass;  // [BYTES seg8:0x5e1f-0x5e3e]
+    hit.a = a;
+    if (hit.a < -1) {  // [BYTES seg8:0x5e46-0x5e51]
+        hit.neg = 1;
+        hit.a = sub16(0, hit.a);
     }
-    int cp = -1, cr = 0;
-    std::int16_t res = 0;
     if (xp > ships) {
         // seg18 attackers go straight to the handler [BYTES seg8:0x5e54-0x5e5c seg8:0x642c],
         // past the -1 test of seg8:0x5e93: a separating response's -1 (not negated: `cmp -1;
@@ -507,283 +841,37 @@ std::int16_t dispatch(CollideCtx& x, int tp, int tr, int xp, int xr, std::int16_
         // (M4 s1 fixer, review M12);
         // the credit rec [bp-0x12] is never written on this path (s1-hit-verify.md 3): the port
         // passes 0 [OPEN].
-        cp = xp;
+        hit.cp = xp;
     } else {
-        // 1.1 the amount rules [BYTES seg8:0x5e5f-0x5e8e]
-        if (a > 2000 && a < 3000) {
-            a = sub16(a, 2000);
-            big = 1;
-            if (xp == ships && x.h.design(w, ship_at(w, xr).design_index).team == 7) a = 1;
-        }
-        if (a == -1) return 0;  // [BYTES seg8:0x5e93-0x5e9b]
-        // The OverThruster ram [BYTES seg8:0x5e9e-0x5ef0]
-        if (ship_at(w, g.player).thrust_mult > 2 && xp == ships && xr == g.player &&
-            (tp == g.rock_pool || tp == 8 || tp == 9) && g.play_mode < 2) {
-            x.h.message(g.player, 7, 0, 0xd);
-            x.h.crime_report(g.player, 9);
-        }
-        // The credit [BYTES seg8:0x5ef3-0x5f3b]
-        cp = -1;
-        {
-            const ObjectRecord& X = obj(w, xp, xr);
-            if (X.owner_pool == ships) {
-                cp = ships;
-                cr = X.owner_rec;
-            }
-            const ObjectRecord& T = obj(w, tp, tr);
-            if (T.owner_pool == ships) {
-                cp = ships;
-                cr = T.owner_rec;
-            }
-        }
-        // A tethered target [BYTES seg8:0x5f3e-0x5fe2] (s7-tether.md section 8, verified claims
-        // 57-59, Omission G): s = signed byte T+0x30, the slot of the tether holding T (a hook
-        // record dispatched as T reads its never-written 0, slot 0); X.mass + 100 > T.mass toggles
-        // the slot's swing direction +0x0e (DGROUP:0x65da + 0x20·s), which seg8:0x1e32 reads
-        // (tether.h tether_follow); one rand() always; a hard hit on a held ship makes the holder
-        // let go through seg11:0x947a(holder, 2), which passes the release's gates and pays W(2)'s
-        // 25 fuel even for HANDCUFFS (M4 s7 TETHER).
-        if (obj(w, tp, tr).owner_pool != -1) {
-            const int s = obj(w, tp, tr).held_slot;
-            std::int16_t& tw = s >= 0 && s < kLinkSlots ? w.links[static_cast<std::size_t>(s)].swing
-                                                        : (g_scratch_word = 0);
-            if (add16(mX, 100) > mT) tw = tw != 0 ? 0 : 1;  // [BYTES seg8:0x5f6d-0x5f94]
-            const std::int16_t r = static_cast<std::int16_t>(x.rng.rand());
-            if (add16(imod16(r, 12), 30) < a && a != 100 && tp == ships && s >= 0 && s < kLinkSlots) {
-                const LinkSlot& l = w.links[static_cast<std::size_t>(s)];
-                x.h.tether_use(l.pool_b, l.rec_b, 2);
-            }
-        }
-        // Pool 5, the FIREBALL rule and the shooter [BYTES seg8:0x5fe5-0x6020]
-        if (xp == g.pool5) {
-            if (obj(w, g.pool5, xr).mass == 0x78) {
-                const std::int16_t d2 = add16(a, a);
-                a = d2 < 20 ? std::int16_t{20} : d2;
-            }
-            const Pool5Entry& e = entry(c.pool5, xr, g_scratch_p5);
-            cp = e.shooter_pool;
-            cr = e.shooter_rec;
-        }
-        // Pool 6, the launcher [BYTES seg8:0x6023-0x6067]
-        if (xp == 6) {
-            const MissileSlot& m = w.pools.missile(xr);  // DGROUP:0x66e0 (records.h)
-            cp = m.launcher_pool;
-            cr = m.launcher_rec;
-            if (x.h.weapon_end(m.weapon) == 6 && tp == ships) {
-                const ShipRecord& ts = ship_at(w, tr);
-                if (x.h.weapon_end(ship_sb(ts, pw::kWeapon0 + ts.weapon_slot)) == 6) disp = 0;
-            }
-        }
-        // Pool 10 or an owned attacker [BYTES seg8:0x606c-0x60a2]
-        {
-            const ObjectRecord& X = obj(w, xp, xr);
-            if (xp == 10 || X.owner_pool != -1) {
-                cp = X.owner_pool;
-                cr = X.owner_rec;
-            }
-        }
-        if (cp == -1) {  // [BYTES seg8:0x60a5-0x60b4]
-            cp = xp;
-            cr = xr;
-        }
-        // 1.2 the credit bookkeeping [BYTES seg8:0x60b7-0x6303] (core.md "Hit dispatcher",
-        // Credit bookkeeping, C008-C015); `ships` is DGROUP:0x9324, not the literal 14.
-        if (cp == 9 || cp == 2 || cp == ships) {
-            if (cp == ships) {
-                ShipRecord& cs = ship_at(w, cr);
-                // The goal stamp, dword +0xa4 (DGROUP:0x7134) = now [BYTES seg8:0x60fe seg8:0x6102
-                // seg8:0x6106] (M4 s4 fixer, C009: +0xa4, not +0x144, whose high byte +0x147 is
-                // `held_by_ambulance`).
-                if (cs.goal_act == 1 && cs.goal_pool == tp && cs.goal_rec == tr) cs.goal_since.set(g.now);
-                for (int j = 0; j <= w.last_ship; ++j) {
-                    if (j == cr) continue;
-                    const ShipRecord& js = ship_at(w, j);
-                    if (js.alive != 0 && js.goal_pool == tp && js.goal_rec == tr && js.goal_act == 1)
-                        attitude_change(w, attitude_out(x), j, cr, 5, 10, 0, -1);  // seg13:0x2714
-                }
-            }
-            if ((tp == ships || tp == 0) && c.hit_alerts != 0) {
-                // Entry cr is read only for cp = 2 [BYTES seg8:0x6159-0x619b]
-                if (cp == ships || (cp == 2 && !(defender_table().at(cr).owner_pool == tp &&
-                                                 defender_table().at(cr).owner_rec == tr))) {
-                    // [BYTES seg8:0x619b-0x61d4] (defenders.h defenders_on_attacker)
-                    defenders_on_attacker(w, defender_table(), tp, tr, cp, cr,
-                                          [&x](int k, int s, int p, int r) { x.h.defender_target_change(k, s, p, r); });
-                    if (cp == ships && tp == ships) {
-                        if (!(xp == ships && big == 0)) attack_reaction(x, tr, cr, a, 1);  // seg4:0x5e8e
-                        const ShipRecord& ts = ship_at(w, tr);
-                        if (cr == g.player && ts.goal_act == 4 && ts.goal_rec == cr) w.violence = add16(w.violence, a);
-                        fight_record(w, contact_words(), cr, tr, a);  // seg4:0x7d36
-                    }
-                    if (cp == ships && cr == g.player && xp != 10 && tp != ships) x.h.push_hit(tp, tr);
-                }
-            }
-            if (cp == ships && cr == g.player && !(tp == ships && tr == g.player)) {
-                c.hit_pool = static_cast<std::int16_t>(tp);
-                c.hit_rec = static_cast<std::int16_t>(tr);
-                c.hit_time = g.now;
-                if (xp != ships && tp == ships) w.violence = add16(w.violence, idiv16(a, 2));
-                if (xp != ships && (tp == g.rock_pool || tp == 8)) w.violence = add16(w.violence, idiv16(a, 4));
-                if (xp != ships && tp == 0 && obj(w, 0, tr).capturable == 1) w.violence = add16(w.violence, idiv16(a, 3));
-            }
-        }
-        // 1.3 the gates [BYTES seg8:0x6303-0x6425]
-        const ObjectRecord& T = obj(w, tp, tr);
-        if (T.capturable != 0) {
-            if (xp == 2) disp = 0;
-            if (xp == ships) {
-                const ShipRecord& xs = ship_at(w, xr);
-                if (xs.shield_step < 6 && x.h.design(w, xs.design_index).captures != 0 && xs.cloaked == 0 &&
-                    static_cast<std::int8_t>(T.flame) >= 0 && neg == 0 && big == 0)
-                    disp = 0;
-            }
-            if (big != 0 && cp == 9) disp = 1;
-        }
-        if (tp == 11 && xp == ships && entry(c.pod_ship, tr, g_scratch_word) == xr &&
-            ship_at(w, xr).alive == 0)
-            disp = 0;
-        if (tp == ships && ship_at(w, tr).alive == 0 && xp == 11 &&
-            entry(c.pod_ship, xr, g_scratch_word) == tr)
-            disp = 0;
-        if (tp == 2) {
-            const Defender& d = defender_table().at(tr);  // DGROUP:0x5304 / 0x5306 + 0x24·tr (M5 s5)
-            if ((d.owner_pool == xp && d.owner_rec == xr) || xp == 2) disp = 0;
-            a = sub16(0, a);
-        }
-        res = 0;
-        if (xp == 10) {
-            // A hook as the attacker: seg12:0x3498(T pool, T rec, X rec), the attach of
-            // tether.h hook_meets through the host, and no damage handler [BYTES seg8:0x640e-0x6425]
-            // (s7-tether-verify.md Omission B; M4 s7 TETHER).
-            x.h.hook_meets(tp, tr, xr);
-            disp = 0;
-        }
+        apply_amount_rules(x, hit, xp, xr);
+        if (hit.a == -1) return 0;  // [BYTES seg8:0x5e93-0x5e9b]
+        report_ram(x, hit, tp, xp, xr);
+        credit_owner(hit, tp, tr, xp, xr);
+        if (obj(w, tp, tr).owner_pool != -1) shake_tether(x, hit, tp, tr);
+        credit_attacker(x, hit, tp, tr, xp, xr);
+        if (hit.cp == 9 || hit.cp == 2 || hit.cp == ships) book_credit(x, hit, tp, tr, xp);
+        apply_gates(x, hit, tp, tr, xp, xr);
     }
     // 1.4 the handler [BYTES seg8:0x6432-0x64ba]
-    if (disp != 0) {
+    if (hit.disp != 0) {
         if (tp != ships) x.h.sound(obj(w, tp, tr).hit_sound, tp, tr, 1);  // [BYTES seg8:0x643b-0x645d]
-        res = call_on_damage(x, tp, tr, a);                                 // [BYTES seg8:0x647c seg8:0x6483]
-        const bool by_player = cp == ships && cr == g.player;
-        if (by_player && !(tp == ships && tr == g.player)) kill_score(x, tp, tr, a, res);  // [BYTES seg8:0x6486-0x64ae]
-        if (res != 0) {
-            // 1.5 the target destroyed [BYTES seg8:0x64bd-0x686a]
-            if (!by_player && !(tp == ships && tr == g.player)) assist_score(x, tp, tr, a, res);  // seg8:0x7ce0
-            int kill = 0;
-            if (cp == ships) {
-                ShipRecord& cs = ship_at(w, cr);
-                if (xp != 10 && cs.goal_pool == tp && cs.goal_rec == tr && cs.goal_act == 1) {  // [BYTES seg8:0x6500-0x655e]
-                    if (tp == 0 && obj(w, 0, tr).capturable == 1) x.h.crime_report(cr, 1);
-                    if (tp == 8 && hazard_entry(w, tr).weapon() == 0x10) x.h.crime_report(cr, 6);
-                }
-                bool done = false;
-                if (cs.order >= 2 && cs.order <= 4 && cs.order_by != cr && cs.order_pool == tp && c.hit_alerts != 0) {
-                    // [BYTES seg8:0x6561-0x661d] (C018); the texts of codes 0x75 ... 0x77 (strings
-                    // 1409 ... 1412, sound 0x3b) are the message display's (core.md Messages,
-                    // Ship-credited codes, C021; src/hud/messages.cpp).
-                    done = true;
-                    bool said = false;
-                    if (tp == 9) {
-                        x.h.message(cr, ships, cs.order_by, 0x75);
-                        attitude_change(w, attitude_out(x), cs.order_by, cr, 15, 40, 0, 6);  // seg13:0x2714
-                        said = true;
-                    } else if (cs.order_rec == tr) {
-                        x.h.message(cr, ships, cs.order_by, 0x76);
-                        attitude_change(w, attitude_out(x), cs.order_by, cr, 50, 90, 0, 6);
-                        said = true;
-                    }
-                    if (said) {
-                        if (g.play_mode == 0 || (cr != g.player && w.player_game == 0)) cs.order = 0;
-                        kill = 1;
-                    }
-                }
-                if (!done) {
-                    if (cs.order == 1 && tp == ships) {  // [BYTES seg8:0x661f-0x6680]
-                        const ShipRecord& ts = ship_at(w, tr);
-                        if (ts.goal_pool == ships && ts.goal_rec == cs.order_by && ts.goal_act == 1) {
-                            x.h.message(cr, ships, cs.order_by, 0x77);
-                            attitude_change(w, attitude_out(x), cs.order_by, cr, 60, 120, 0, 8);
-                            kill = 1;
-                        }
-                    } else {  // [BYTES seg8:0x6683-0x66e8]
-                        for (int j = 0; j <= w.last_ship; ++j) {
-                            if (j == cr) continue;
-                            const ShipRecord& js = ship_at(w, j);
-                            if (js.alive != 0 && js.goal_pool == tp && js.goal_rec == tr && js.goal_act == 1) {
-                                attitude_change(w, attitude_out(x), j, cr, 30, 50, 0, 6);
-                                x.h.message(cr, ships, j, 0x77);
-                            }
-                        }
-                    }
-                }
-            }
-            // The race marker [BYTES seg8:0x66ea-0x674a] (M6)
-            if (tp == 8 && w.kind == 6) {
-                const std::size_t k = static_cast<std::size_t>(w.course) % w.race_block_count.size();
-                if (add16(w.race_block_count[k], add16(w.gates, w.gates)) <= tr) x.h.race_marker(tr);
-            }
-            // A virused icon, a virus [BYTES seg8:0x674f-0x67c3]
-            if (tp == 0 && obj(w, 0, tr).capturable == 2 && by_player) {
-                x.h.message(cr, 7, 0, 0x5e);
-                w.score = add32u(w.score, 3000);
-            }
-            if (tp == 9 && by_player) {
-                w.score = add32u(w.score, 1000);
-                if (kill == 0) x.h.message(g.player, 7, 0, 0x5b);
-            }
-            x.h.recount_in_use(tp, tr);  // [BYTES seg8:0x67cc]
-            if (cp == ships && tp == ships) {  // a ship kill [BYTES seg8:0x67d4-0x6835] (C024)
-                if (cr == g.player) w.violence = add16(w.violence, 200);
-                attitude_change(w, attitude_out(x), tr, cr, -50, -150, 1, -1);  // seg13:0x2714
-                // seg13:0x2e60(j, cr, 4) in declaration order [BYTES seg8:0x6827 seg13:0x2f2c]
-                // (M4 s4 fixer, C024); seg13:0x2688 and seg13:0x2e60 are relations.h's (M5 s3).
-                for (int j = 0; j < w.last_ship; ++j)
-                    if (relation(w, j, tr) > 0) grudge_note(w, j, cr, 4);
-            }
-            if (tp == ships) ship_killed(x, tr, cp, cr, kill);  // seg4:0x7636 [BYTES seg8:0x684b]
-            ship_at(w, g.player).refresh_at.set(g.now - 1u);   // [BYTES seg8:0x6853-0x686a]
-        }
+        hit.res = call_on_damage(x, tp, tr, hit.a);                       // [BYTES seg8:0x647c seg8:0x6483]
+        const bool by_player = hit.cp == ships && hit.cr == g.player;
+        if (by_player && !(tp == ships && tr == g.player)) kill_score(x, tp, tr, hit.a, hit.res);  // [BYTES seg8:0x6486-0x64ae]
+        if (hit.res != 0) book_destroyed(x, hit, tp, tr, xp, by_player);
     }
     // 1.6 the tail [BYTES seg8:0x686e-0x697f]
-    defender_hit_tail(x, tp, tr, cp, cr, res);
+    defender_hit_tail(x, tp, tr, hit.cp, hit.cr, hit.res);
     if (tp == ships) {
         ShipRecord& ts = ship_at(w, tr);
-        if (disp != 0 && ts.alive != 0) {
-            // The tumble and the lock-out (s1-hit-verify.md 22, CORRECTED) [BYTES seg8:0x68a5
-            // seg8:0x68b8 seg8:0x68bf seg8:0x68cb-0x68e9 seg8:0x68f0-0x6950]
-            ts.tumbling = 1;
-            ObjectRecord& T = obj(w, tp, tr);
-            if (T.angle == 0) T.angle = 1;
-            std::int16_t L;
-            if (big != 0) {
-                L = mul16(a, 25);
-                if (L < 900) L = 900;
-            } else if (xp == 8 && hazard_entry(w, xr).weapon() == kFanSucks) {
-                L = mul16(a, 6);
-                if (L < 300) L = 300;
-            } else {
-                L = mul16(a, 12);
-                if (L < 600) L = 600;
-                // The seg18 mode scales L: (int16)(L·(signed byte DGROUP:0xa198 + 3)) / 6 when
-                // DGROUP:0x90f4 = 1, else (int16)(L·(byte DGROUP:0xa198 + 3)) / 12, 16-bit
-                // `imul` and `cwd` [BYTES seg8:0x691e-0x694e] (s1-hit-verify.md 22, CORRECTED);
-                // DGROUP:0x90f4 is the game state, DGROUP:0xa198's writer is the seg18 mode's
-                // [OPEN M6].
-                if (g.inner_demon != 0) {
-                    if (c.screen_state == 1)
-                        L = idiv16(mul16(L, add16(static_cast<std::int8_t>(c.ba198), 3)), 6);
-                    else
-                        L = idiv16(mul16(L, add16(static_cast<std::int16_t>(c.ba198), 3)), 12);
-                }
-            }
-            ts.lockout.set(add32u(g.now, L));
-        }
+        if (hit.disp != 0 && ts.alive != 0) tumble_ship(hit, ts, tp, tr, xp, xr);
     } else if (tp == 8) {
         // [BYTES seg8:0x6952-0x697b]
         // The hold dword entry +0x04 (hazard_blocks.h HazardEntry::hold_until); a record past the
         // 80 entries writes the World's scratch entry [DESIGN ADR 0016 decision 2].
-        hazard_entry(w, tr).set_hold_until(add32u(g.now, mul16(a, big != 0 ? 200 : 140)));
+        hazard_entry(w, tr).set_hold_until(add32u(g.now, mul16(hit.a, hit.big != 0 ? 200 : 140)));
     }
-    return res;  // [BYTES seg8:0x697f]
+    return hit.res;  // [BYTES seg8:0x697f]
 }
 
 // ---- seg8:0x7be8

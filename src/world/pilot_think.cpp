@@ -107,6 +107,14 @@ bool held_by_ambulance(PilotCtx& c, int i) {  // i = DGROUP:0x952e with 1 <= DGR
     return i == c.g.served_ship && c.g.amb_state >= 1 && c.g.amb_state <= 6;
 }
 
+// The working state of think: what its steps share.
+struct ThinkState {
+    std::uint32_t now = 0;
+    std::int16_t team = 0;
+    std::int16_t ep = 0, er = 0;  // [bp-0x3e], [bp-0x40]: the estimate
+    std::int16_t d = 0;           // [bp-0x12]: the distance to the aim point, in cells
+};
+
 }  // namespace
 
 // DGROUP:0x8680 + 2k (World::pod_recipient) with the port's bound.
@@ -127,20 +135,13 @@ void replan_think(PilotCtx& c, int i) {
 }
 
 // --- seg4:0x78, the think -----------------------------------------------------------------------
-void think(PilotCtx& c, int i) {
+namespace {
+
+// The clean-ups: a goal the ship must not keep brings the re-plan forward [BYTES seg4:0xa1-0x16b].
+void drop_barred_goal(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
     WaveGlobals& g = c.g;
-    if (g.wave_kind == 6 && g.race_over == 0) return;  // [BYTES seg4:0x87-0x93]
-    if (!ship_ok(i)) {
-        guard_todo(g_once.ship, "a ship index outside the ship table", "seg4:0x97");
-        return;
-    }
-    Pilot P = c.p(i);
-    ShipRecord& S = c.s(i);
-    const std::uint32_t now = g.now;
-    P.no_cap(0);  // [BYTES seg4:0x9c]
-    const std::int16_t team = c.team(i);
-    // ---- clean-ups [BYTES seg4:0xa1-0x16b]
-    if (team == 7 && P.goal_pool() == 14 && c.team(P.goal_rec()) == 7) {
+    ShipRecord& S = P.rec();
+    if (s.team == 7 && P.goal_pool() == 14 && c.team(P.goal_rec()) == 7) {
         P.goal_pool(0);
         P.goal_rec(0);
         P.replan_at(0);
@@ -149,173 +150,194 @@ void think(PilotCtx& c, int i) {
         P.order(0);
     }
     if (P.goal_pool() == 14 && ship_or_zero<ThinkScratch>(c, P.goal_rec(), g_once.ship, "seg4:0xf1").alive == 0) P.replan_at(0);
-    if (g.play_mode >= 2 && i == g.player && c.w.strategy_replan_at < now && S.engine_health < 40) P.replan_at(0);
-    if (P.goal_act() == 1 && P.goal_pool() == 14 && pod_recipient_of(c, P.goal_rec(), "seg4:0x152") == i && team != 7) {
+    if (g.play_mode >= 2 && i == g.player && c.w.strategy_replan_at < s.now && S.engine_health < 40) P.replan_at(0);
+    if (P.goal_act() == 1 && P.goal_pool() == 14 && pod_recipient_of(c, P.goal_rec(), "seg4:0x152") == i && s.team != 7) {
         P.order(0);
         P.replan_at(0);
     }
-    if (g.demons_gate != 0) c.host.demons_gate(i);  // [BYTES seg4:0x174-0x249] (M6)
-    if (g.wave_kind == 7 && (g.player_game == 0 || i != g.player)) c.host.duel(i);  // [BYTES seg4:0x24f-0x382] (M6)
-    if (g.wave_kind == 6 && P.goal_pool() != 12 && team != 7) P.replan_at(now);  // [BYTES seg4:0x388-0x3ac]
+}
 
-    // ---- the re-plan [BYTES seg4:0x3b1-0x863]
-    const bool due = P.replan_at() < now || c.obj(P.goal_pool(), P.goal_rec()).state != 0;
-    if (due) {
-        // a. A gone goal whose order object has gone too [BYTES seg4:0x3ec-0x49e]
-        if (c.obj(P.goal_pool(), P.goal_rec()).state != 0 && P.order() != 0 && P.order() != 7 &&
-            P.order_pool() != -1 && c.obj(P.order_pool(), P.order_rec()).state != 0) {
-            if (g.wave_kind == 7)
-                c.host.duel(i);  // the duel's retarget [BYTES seg4:0x451-0x497] (M6)
-            else
-                P.order(0);  // [BYTES seg4:0x499-0x49e]
-        }
-        // b. The Strategy player's step back [BYTES seg4:0x4a4-0x4e8]
-        if (i == g.player && g.play_mode >= 2) {
-            switch (g.play_mode) {
-            case 2: g.play_mode = 0; g.player_game = 1; break;
-            case 3: g.play_mode = 1; g.player_game = 1; break;
-            case 4: g.play_mode = 1; break;
-            default: break;
-            }
-            c.w.strategy_replan_at = 0;
-            c.host.message(g.player, 7, 0, 0xa4);
-        }
-        // c. [BYTES seg4:0x4eb-0x562]
-        bool to_f = revenge_recall(c, i) != 0;  // seg4:0x702e
-        if (!to_f && gate_kind(P.goal_pool(), P.goal_rec()) != 0 && P.goal_app() == 2 && P.goal_act() == 2 &&
-            !(i == g.player && g.player_game != 0) && team != 7)
-            to_f = true;
-        if (to_f) {
-            // f. [BYTES seg4:0x816-0x857]
-            if (gate_kind(P.goal_pool(), P.goal_rec()) == 2) c.host.gate_goal(i);
-            c.host.target(i, P.goal_pool(), P.goal_rec());
-            P.replan_at(now + 3000);
-        } else {
-            c.host.reactions(i);  // seg13:0x7ba2
-            if (P.next_talk_at() == 1) P.next_talk_at(now + 5000);
-            // d. [BYTES seg4:0x567-0x6eb]
-            if (!(P.goal_act() == 4 || (g.wave_kind == 6 && team != 7))) {
-                const bool strategy_player = i == g.player && g.play_mode != 0 && g.player_game != 0;
-                if (P.order() < 1 && !strategy_player) {
-                    P.one_shot(0);                         // [BYTES seg4:0x5b2]
-                    if (P.est_act() != 4) choose_goal(c, i);  // seg4:0x2f98(i, 1)
-                    after_choice(c, i, -1);                // seg4:0x485c(i, -1)
-                } else {
-                    order_executor(c, i);  // seg13:0x6900(i)
-                }
-                if (P.est_pool() < 0) {  // `mov dword [+0x06], 0` [BYTES seg4:0x5f4-0x5fb]
-                    P.est_pool(0);
-                    P.est_rec(0);
-                }
-                if (i == g.player && g.player_game == 0 && c.host.visible(P.est_pool(), P.est_rec()) != 0) {
-                    c.host.set_manual_target();  // DGROUP:0xa62 = 1 [BYTES seg4:0x62b]
-                    c.host.target(i, P.est_pool(), P.est_rec());
-                }
-                if (g.wave_kind != 6) {  // [BYTES seg4:0x641-0x681]
-                    bool report = false;
-                    if ((P.order() == 3 || P.order() == 4) && g.wave_kind != 7) report = true;
-                    if (!report && i == g.player && g.play_mode != 0 && g.player_game != 0) report = true;
-                    if (report)
-                        c.host.command_report();  // seg13:0xa65a
-                    else
-                        needs(c, i);  // seg4:0x4d00
-                }
-                if (!P.estimate_is_goal()) {  // [BYTES seg4:0x686-0x6eb]
-                    P.goal_since2(now);
-                    P.goal_since(now);
-                    P.copy_estimate_to_goal();
-                }
-            }
-            // e. The Enforcer's self-order [BYTES seg4:0x6ef-0x814]
-            if (team == 7 && P.order() < 0x14 && P.goal_pool() != 11 && P.goal_pool() != 12 && P.goal_pool() != 4) {
-                P.order(0x16);
-                if (P.called_for() >= 0 && P.cls() < 2) {  // [BYTES seg4:0x726-0x784]
-                    if (ship_or_zero<ThinkScratch>(c, P.called_for(), g_once.ship, "seg4:0x739").alive == 0) {
-                        c.host.message(g.player, kPoolShips, i, 0xb7);
-                        P.est_pool(12);
-                        P.est_rec(0);
-                        P.est_act(2);
-                        P.est_app(2);
-                    } else {
-                        P.order_pool(14);
-                        P.order_rec(P.called_for());
-                    }
-                } else if (P.goal_pool() == 14 || P.cls() == 0) {  // [BYTES seg4:0x786-0x7b9]
-                    P.order_pool(14);
-                    P.order_rec(P.goal_rec());
-                    if (P.cls() == 0) P.order(0x17);
-                } else if (P.order_pool() == 14 && P.cls() == 0) {  // [BYTES seg4:0x7bb-0x7cc]
-                    P.order(0x17);
-                } else if (P.order_pool() == 14 && P.cls() == 1) {  // [BYTES seg4:0x7ce-0x7e0]
-                    P.order(0x16);
-                } else {
-                    P.order(0x14);  // [BYTES seg4:0x7e2-0x7e7]
-                }
-                P.one_shot(2);  // [BYTES seg4:0x7ed-0x808]
-                P.order_by(static_cast<std::int16_t>(i));
-                P.replan_at(now);
-                P.goal_act(3);
-                // seg13:0x6900(i): for team 7 the Enforcer's executor seg13:0xa6bc
-                // (pilot_orders.cpp) [BYTES seg4:0x80e-0x80f].
-                order_executor(c, i);
-            }
-        }
-        cloak_shield(c, i);  // g. seg4:0x79ae(i) [BYTES seg4:0x85c-0x860]
+// The Strategy player's step back to the plain play mode [BYTES seg4:0x4a4-0x4e8].
+void step_strategy_back(PilotCtx& c) {
+    WaveGlobals& g = c.g;
+    switch (g.play_mode) {
+    case 2: g.play_mode = 0; g.player_game = 1; break;
+    case 3: g.play_mode = 1; g.player_game = 1; break;
+    case 4: g.play_mode = 1; break;
+    default: break;
     }
+    c.w.strategy_replan_at = 0;
+    c.host.message(g.player, 7, 0, 0xa4);
+}
 
-    // ---- every think [BYTES seg4:0x864-0xbd2]
-    P.thinks(add16(P.thinks(), 1));
-    if (g.play_mode != 2) hazard_step(c, i);  // seg4:0x4fc8 [BYTES seg4:0x86d-0x878]
-    const std::int16_t ep = P.est_pool(), er = P.est_rec();  // [bp-0x3e], [bp-0x40]
+// A new estimate, from the goal choice or the order, and the goal it becomes
+// [BYTES seg4:0x567-0x6eb].
+void renew_estimate(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
+    WaveGlobals& g = c.g;
+    const bool strategy_player = i == g.player && g.play_mode != 0 && g.player_game != 0;
+    if (P.order() < 1 && !strategy_player) {
+        P.one_shot(0);                         // [BYTES seg4:0x5b2]
+        if (P.est_act() != 4) choose_goal(c, i);  // seg4:0x2f98(i, 1)
+        after_choice(c, i, -1);                // seg4:0x485c(i, -1)
+    } else {
+        order_executor(c, i);  // seg13:0x6900(i)
+    }
+    if (P.est_pool() < 0) {  // `mov dword [+0x06], 0` [BYTES seg4:0x5f4-0x5fb]
+        P.est_pool(0);
+        P.est_rec(0);
+    }
+    if (i == g.player && g.player_game == 0 && c.host.visible(P.est_pool(), P.est_rec()) != 0) {
+        c.host.set_manual_target();  // DGROUP:0xa62 = 1 [BYTES seg4:0x62b]
+        c.host.target(i, P.est_pool(), P.est_rec());
+    }
+    if (g.wave_kind != 6) {  // [BYTES seg4:0x641-0x681]
+        bool report = false;
+        if ((P.order() == 3 || P.order() == 4) && g.wave_kind != 7) report = true;
+        if (!report && i == g.player && g.play_mode != 0 && g.player_game != 0) report = true;
+        if (report)
+            c.host.command_report();  // seg13:0xa65a
+        else
+            needs(c, i);  // seg4:0x4d00
+    }
+    if (!P.estimate_is_goal()) {  // [BYTES seg4:0x686-0x6eb]
+        P.goal_since2(s.now);
+        P.goal_since(s.now);
+        P.copy_estimate_to_goal();
+    }
+}
+
+// The Enforcer's self-order [BYTES seg4:0x6ef-0x814].
+void order_enforcer(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
+    WaveGlobals& g = c.g;
+    P.order(0x16);
+    if (P.called_for() >= 0 && P.cls() < 2) {  // [BYTES seg4:0x726-0x784]
+        if (ship_or_zero<ThinkScratch>(c, P.called_for(), g_once.ship, "seg4:0x739").alive == 0) {
+            c.host.message(g.player, kPoolShips, i, 0xb7);
+            P.est_pool(12);
+            P.est_rec(0);
+            P.est_act(2);
+            P.est_app(2);
+        } else {
+            P.order_pool(14);
+            P.order_rec(P.called_for());
+        }
+    } else if (P.goal_pool() == 14 || P.cls() == 0) {  // [BYTES seg4:0x786-0x7b9]
+        P.order_pool(14);
+        P.order_rec(P.goal_rec());
+        if (P.cls() == 0) P.order(0x17);
+    } else if (P.order_pool() == 14 && P.cls() == 0) {  // [BYTES seg4:0x7bb-0x7cc]
+        P.order(0x17);
+    } else if (P.order_pool() == 14 && P.cls() == 1) {  // [BYTES seg4:0x7ce-0x7e0]
+        P.order(0x16);
+    } else {
+        P.order(0x14);  // [BYTES seg4:0x7e2-0x7e7]
+    }
+    P.one_shot(2);  // [BYTES seg4:0x7ed-0x808]
+    P.order_by(static_cast<std::int16_t>(i));
+    P.replan_at(s.now);
+    P.goal_act(3);
+    // seg13:0x6900(i): for team 7 the Enforcer's executor seg13:0xa6bc
+    // (pilot_orders.cpp) [BYTES seg4:0x80e-0x80f].
+    order_executor(c, i);
+}
+
+// The re-plan [BYTES seg4:0x3b1-0x863].
+void replan(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
+    WaveGlobals& g = c.g;
+    // a. A gone goal whose order object has gone too [BYTES seg4:0x3ec-0x49e]
+    if (c.obj(P.goal_pool(), P.goal_rec()).state != 0 && P.order() != 0 && P.order() != 7 &&
+        P.order_pool() != -1 && c.obj(P.order_pool(), P.order_rec()).state != 0) {
+        if (g.wave_kind == 7)
+            c.host.duel(i);  // the duel's retarget [BYTES seg4:0x451-0x497] (M6)
+        else
+            P.order(0);  // [BYTES seg4:0x499-0x49e]
+    }
+    // b. The Strategy player's step back [BYTES seg4:0x4a4-0x4e8]
+    if (i == g.player && g.play_mode >= 2) step_strategy_back(c);
+    // c. [BYTES seg4:0x4eb-0x562]
+    bool to_f = revenge_recall(c, i) != 0;  // seg4:0x702e
+    if (!to_f && gate_kind(P.goal_pool(), P.goal_rec()) != 0 && P.goal_app() == 2 && P.goal_act() == 2 &&
+        !(i == g.player && g.player_game != 0) && s.team != 7)
+        to_f = true;
+    if (to_f) {
+        // f. [BYTES seg4:0x816-0x857]
+        if (gate_kind(P.goal_pool(), P.goal_rec()) == 2) c.host.gate_goal(i);
+        c.host.target(i, P.goal_pool(), P.goal_rec());
+        P.replan_at(s.now + 3000);
+    } else {
+        c.host.reactions(i);  // seg13:0x7ba2
+        if (P.next_talk_at() == 1) P.next_talk_at(s.now + 5000);
+        // d. [BYTES seg4:0x567-0x6eb]
+        if (!(P.goal_act() == 4 || (g.wave_kind == 6 && s.team != 7))) renew_estimate(c, i, P, s);
+        // e. The Enforcer's self-order [BYTES seg4:0x6ef-0x814]
+        if (s.team == 7 && P.order() < 0x14 && P.goal_pool() != 11 && P.goal_pool() != 12 && P.goal_pool() != 4)
+            order_enforcer(c, i, P, s);
+    }
+    cloak_shield(c, i);  // g. seg4:0x79ae(i) [BYTES seg4:0x85c-0x860]
+}
+
+// The estimate, its aim point (a cloaked ship's guessed place) and the distance to it
+// [BYTES seg4:0x88e-0x8ad seg4:0x8c9-0x8e9].
+void measure_estimate(PilotCtx& c, int i, Pilot P, ThinkState& s) {
+    WaveGlobals& g = c.g;
+    s.ep = P.est_pool(), s.er = P.est_rec();
     std::int16_t ax = 0, ay = 0;  // the aim point [bp-0x24], [bp-0x22]
-    if (ep == 14 && ship_or_zero<ThinkScratch>(c, er, g_once.ship, "seg4:0x893").cloaked != 0 && g.demons_gate == 0) {  // [BYTES seg4:0x88e-0x8ad]
-        Pilot T(ship_or_zero<ThinkScratch>(c, er, g_once.ship, "seg4:0x8a5"));
+    if (s.ep == 14 && ship_or_zero<ThinkScratch>(c, s.er, g_once.ship, "seg4:0x893").cloaked != 0 && g.demons_gate == 0) {  // [BYTES seg4:0x88e-0x8ad]
+        Pilot T(ship_or_zero<ThinkScratch>(c, s.er, g_once.ship, "seg4:0x8a5"));
         ax = T.guess_x();
         ay = T.guess_y();
     } else {
-        const ObjectRecord& O = c.obj(ep, er);
+        const ObjectRecord& O = c.obj(s.ep, s.er);
         ax = O.x;
         ay = O.y;
     }
     std::int16_t ddx = 0, ddy = 0;
-    const std::int16_t d = cells_between(c.obj(kPoolShips, i), ax, ay, ddx, ddy);  // [bp-0x12] [BYTES seg4:0x8c9-0x8e9]
-    if (P.goal_act() == 4) {  // defend [BYTES seg4:0x8ec-0x967]
-        if (d < 400 && ep == 14 && P.goal_pool() == ep && P.goal_rec() == er && !held_by_ambulance(c, i)) {
-            if (static_cast<std::int8_t>(P.weapon_wait()) <= 0) c.host.weapon_system(i);  // seg4:0x5654
-            P.weapon_wait(static_cast<std::uint8_t>(P.weapon_wait() + static_cast<std::uint8_t>(4 - g.detail)));
-            if (d < 100) c.host.thrust(i, 2);
-        }
-        P.no_cap(1);
-        P.est_app(5);
+    s.d = cells_between(c.obj(kPoolShips, i), ax, ay, ddx, ddy);
+}
+
+// Defend: the weapons, and a burst of thrust close to the goal [BYTES seg4:0x8ec-0x967].
+void defend(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
+    WaveGlobals& g = c.g;
+    if (s.d < 400 && s.ep == 14 && P.goal_pool() == s.ep && P.goal_rec() == s.er && !held_by_ambulance(c, i)) {
+        if (static_cast<std::int8_t>(P.weapon_wait()) <= 0) c.host.weapon_system(i);  // seg4:0x5654
+        P.weapon_wait(static_cast<std::uint8_t>(P.weapon_wait() + static_cast<std::uint8_t>(4 - g.detail)));
+        if (s.d < 100) c.host.thrust(i, 2);
     }
-    if (held_by_ambulance(c, i)) return;  // [BYTES seg4:0x97c-0x990]
-    if (P.weapon_class() == 2 && P.goal_act() != 4) {  // the class-2 weapon [BYTES seg4:0x994-0xa47]
-        if (P.goal_act() == 1) {
-            if (d < 160) {
-                bool none = true;  // [bp-0x4a]: no live pool-6 record of its own
-                for (int k = 0; k < c.pools.in_use(6); ++k) {
-                    const MissileSlot& M = c.pools.missile(k);
-                    if (c.obj(6, k).state == 0 && M.launcher_pool == 14 && M.launcher_rec == i) none = false;
-                }
-                if (none) {
-                    P.est_app(5);
-                    P.goal_app(5);
-                    P.weapon_wait(0);
-                } else {
-                    P.est_app(2);
-                    P.goal_app(2);
-                }
-            } else if (d > 210) {
+    P.no_cap(1);
+    P.est_app(5);
+}
+
+// The approach with a class-2 weapon: away while no missile of its own flies, else toward the
+// target [BYTES seg4:0x994-0xa47].
+void approach_with_class2(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
+    if (P.goal_act() == 1) {
+        if (s.d < 160) {
+            bool none = true;  // [bp-0x4a]: no live pool-6 record of its own
+            for (int k = 0; k < c.pools.in_use(6); ++k) {
+                const MissileSlot& M = c.pools.missile(k);
+                if (c.obj(6, k).state == 0 && M.launcher_pool == 14 && M.launcher_rec == i) none = false;
+            }
+            if (none) {
+                P.est_app(5);
+                P.goal_app(5);
+                P.weapon_wait(0);
+            } else {
                 P.est_app(2);
                 P.goal_app(2);
-            } else if (P.goal_app() == 5) {
-                P.est_app(5);
             }
-        } else {
-            P.weapon_class(0);
+        } else if (s.d > 210) {
+            P.est_app(2);
+            P.goal_app(2);
+        } else if (P.goal_app() == 5) {
+            P.est_app(5);
         }
+    } else {
+        P.weapon_class(0);
     }
-    // The waits [BYTES seg4:0xa4c-0xa76]: cbw, dec, a negative result becomes 0.
+}
+
+// The waits [BYTES seg4:0xa4c-0xa76]: cbw, dec, a negative result becomes 0.
+void count_down_waits(Pilot P) {
     auto dec_floor_b = [](std::uint8_t b) {
         const std::int16_t v = sub16(static_cast<std::int16_t>(static_cast<std::int8_t>(b)), 1);
         return static_cast<std::uint8_t>(v < 0 ? 0 : v & 0xff);
@@ -326,34 +348,81 @@ void think(PilotCtx& c, int i) {
         const std::int16_t v = sub16(P.wait2(), 1);
         P.wait2(v < 0 ? std::int16_t{0} : v);
     }
-    if (P.est_act() != 1) return;  // [BYTES seg4:0xa7a-0xa7f]
-    const ObjectRecord& own = c.obj(kPoolShips, i);
-    if (d < 400 && (g.detail > 1 || own.on_screen != 0)) {  // the near path [BYTES seg4:0xa83-0xba6]
-        if (i != g.player && static_cast<std::uint32_t>(P.goal_since() + 19000u) < now &&
-            (P.order() == 0 ||
-             (P.order_until() < now && P.order() != 4 && P.order() != 1 && P.order() != 0x17))) {
-            if (P.goal_pool() == 14) {  // grudge byte +0xc2 + goal rec = 0xff [BYTES seg4:0xaed-0xafd]
-                const int off = pw::kGrudge0 + P.goal_rec();
-                if (off >= 0 && off < static_cast<int>(kShipRecordSize))
-                    set_ship_b(S, off, 0xff);
-                else
-                    guard_todo(g_once.grudge, "a grudge byte past the ship record", "seg4:0xafd");
-            }
-            P.replan_at(0);
-            P.order(-1);
-            choose_goal(c, i);  // seg4:0x2f98(i, 1) [BYTES seg4:0xb1e]
-            P.goal_since2(now);
-            P.goal_since(now);
-            P.copy_estimate_to_goal();
-        }
-        std::int16_t w = 0;  // [bp-6]
-        if (static_cast<std::int8_t>(P.weapon_wait()) <= 0 && own.on_screen != 0) w = c.host.weapon_system(i);
-        if (P.est_app() == 2 && w == 0 && static_cast<std::int8_t>(P.gun_wait()) <= 0 &&
-            !(ep == 0 && selected_weapon(S) == 5))
-            c.host.gun(i);  // seg11:0x4e0a(i) [BYTES seg4:0xba3-0xba6]
+}
+
+// Near the same target too long: mark the grudge and choose another goal
+// [BYTES seg4:0xaed-0xafd seg4:0xb1e].
+void change_stale_goal(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
+    ShipRecord& S = P.rec();
+    if (P.goal_pool() == 14) {  // grudge byte +0xc2 + goal rec = 0xff [BYTES seg4:0xaed-0xafd]
+        const int off = pw::kGrudge0 + P.goal_rec();
+        if (off >= 0 && off < static_cast<int>(kShipRecordSize))
+            set_ship_b(S, off, 0xff);
+        else
+            guard_todo(g_once.grudge, "a grudge byte past the ship record", "seg4:0xafd");
+    }
+    P.replan_at(0);
+    P.order(-1);
+    choose_goal(c, i);  // seg4:0x2f98(i, 1) [BYTES seg4:0xb1e]
+    P.goal_since2(s.now);
+    P.goal_since(s.now);
+    P.copy_estimate_to_goal();
+}
+
+// The near path: the weapons on a target within 400 cells [BYTES seg4:0xa83-0xba6].
+void fight_near(PilotCtx& c, int i, Pilot P, const ObjectRecord& own, const ThinkState& s) {
+    WaveGlobals& g = c.g;
+    ShipRecord& S = P.rec();
+    if (i != g.player && static_cast<std::uint32_t>(P.goal_since() + 19000u) < s.now &&
+        (P.order() == 0 ||
+         (P.order_until() < s.now && P.order() != 4 && P.order() != 1 && P.order() != 0x17)))
+        change_stale_goal(c, i, P, s);
+    std::int16_t w = 0;  // [bp-6]
+    if (static_cast<std::int8_t>(P.weapon_wait()) <= 0 && own.on_screen != 0) w = c.host.weapon_system(i);
+    if (P.est_app() == 2 && w == 0 && static_cast<std::int8_t>(P.gun_wait()) <= 0 &&
+        !(s.ep == 0 && selected_weapon(S) == 5))
+        c.host.gun(i);  // seg11:0x4e0a(i) [BYTES seg4:0xba3-0xba6]
+}
+
+}  // namespace
+
+void think(PilotCtx& c, int i) {
+    WaveGlobals& g = c.g;
+    if (g.wave_kind == 6 && g.race_over == 0) return;  // [BYTES seg4:0x87-0x93]
+    if (!ship_ok(i)) {
+        guard_todo(g_once.ship, "a ship index outside the ship table", "seg4:0x97");
         return;
     }
-    if (S.fuel > 150 && d > 700) {  // [BYTES seg4:0xbad-0xbcd]
+    Pilot P = c.p(i);
+    ShipRecord& S = c.s(i);
+    ThinkState s;
+    s.now = g.now;
+    P.no_cap(0);  // [BYTES seg4:0x9c]
+    s.team = c.team(i);
+    drop_barred_goal(c, i, P, s);
+    if (g.demons_gate != 0) c.host.demons_gate(i);  // [BYTES seg4:0x174-0x249] (M6)
+    if (g.wave_kind == 7 && (g.player_game == 0 || i != g.player)) c.host.duel(i);  // [BYTES seg4:0x24f-0x382] (M6)
+    if (g.wave_kind == 6 && P.goal_pool() != 12 && s.team != 7) P.replan_at(s.now);  // [BYTES seg4:0x388-0x3ac]
+
+    // ---- the re-plan [BYTES seg4:0x3b1-0x863]
+    const bool due = P.replan_at() < s.now || c.obj(P.goal_pool(), P.goal_rec()).state != 0;
+    if (due) replan(c, i, P, s);
+
+    // ---- every think [BYTES seg4:0x864-0xbd2]
+    P.thinks(add16(P.thinks(), 1));
+    if (g.play_mode != 2) hazard_step(c, i);  // seg4:0x4fc8 [BYTES seg4:0x86d-0x878]
+    measure_estimate(c, i, P, s);
+    if (P.goal_act() == 4) defend(c, i, P, s);
+    if (held_by_ambulance(c, i)) return;  // [BYTES seg4:0x97c-0x990]
+    if (P.weapon_class() == 2 && P.goal_act() != 4) approach_with_class2(c, i, P, s);
+    count_down_waits(P);
+    if (P.est_act() != 1) return;  // [BYTES seg4:0xa7a-0xa7f]
+    const ObjectRecord& own = c.obj(kPoolShips, i);
+    if (s.d < 400 && (g.detail > 1 || own.on_screen != 0)) {
+        fight_near(c, i, P, own, s);
+        return;
+    }
+    if (S.fuel > 150 && s.d > 700) {  // [BYTES seg4:0xbad-0xbcd]
         c.host.thrust(i, 2);
         P.no_cap(1);
     }

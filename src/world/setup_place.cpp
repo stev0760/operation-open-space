@@ -146,273 +146,336 @@ void place_icon(World& w, shell::Rng& rng, int i) {
     } while (pt_in_rect(ex, r.x, r.y));
 }
 
-void place_gates(World& w, SetupHost& h) {
-    // seg9:0x10d4 [BYTES seg9:0x10d4 seg9:0x11e7 seg9:0x1218 seg9:0x18b8 seg9:0x18cc seg9:0x1aaf
-    // seg9:0x1be0]
-    shell::Rng& rng = h.rng;
-    Pools& p = w.pools;
-    DirView d = dv(w);
-    const int16_t n_posts = mul16(w.gates, 2);
-    const int16_t cells_x = kWorldCells, cells_y = kWorldCells;
-    for (int k = 0; k < n_posts; ++k) {
-        ObjectRecord& r = p.rec(kPoolGatePosts, k);
-        off_screen(r);
-        r.damage = w.added == 0 ? d.w(nav::kDirHazardDamage + 2 * k) : int16_t(0);
-        int16_t x, y;
-        if (w.added == 0) {
-            x = d.w(nav::kDirHazardX + 4 * k);
-            y = d.w(nav::kDirHazardY + 4 * k);
-        } else {  // two numbers drawn and not used [BYTES seg9:0x10d4]
-            x = mul16(add16(mod16_or_zero(rng.rand(), sub16(cells_x, 60)), 30), 8);
-            y = mul16(add16(mod16_or_zero(rng.rand(), sub16(cells_y, 60)), 30), 8);
+namespace {
+
+// The working state of the gates' and the hazards' placer: the locals of seg9:0x10d4 that its steps
+// share.
+struct GatePlacement {
+    DirView d;            // the current directory's record
+    int16_t n_posts = 0;  // the pool-8 records that are gate posts; the hazards follow them
+    int16_t cells_x = kWorldCells, cells_y = kWorldCells;
+    int16_t x = 0, y = 0;  // the position of the gate or the hazard in hand
+};
+
+// A gate post's record, with the stored position in a revisited directory.
+void set_post_record(World& w, shell::Rng& rng, GatePlacement& s, ObjectRecord& r, int k) {
+    off_screen(r);
+    r.damage = w.added == 0 ? s.d.w(nav::kDirHazardDamage + 2 * k) : int16_t(0);
+    if (w.added == 0) {
+        s.x = s.d.w(nav::kDirHazardX + 4 * k);
+        s.y = s.d.w(nav::kDirHazardY + 4 * k);
+    } else {  // two numbers drawn and not used [BYTES seg9:0x10d4]
+        s.x = mul16(add16(mod16_or_zero(rng.rand(), sub16(s.cells_x, 60)), 30), 8);
+        s.y = mul16(add16(mod16_or_zero(rng.rand(), sub16(s.cells_y, 60)), 30), 8);
+    }
+    r.state = 0;
+    r.gap = side(w, 6);
+    r.flame = 2;
+    r.fixed = 1;
+    w.pool8[static_cast<std::size_t>(k)].at(HazardEntryLayout::kClass) = -1;
+    r.mass = 0xdac;
+    r.size = side(w, 34);
+    r.extent = 272;
+    r.hit_sound = 8;
+    r.radar_brush = 1;
+    r.radar_draw.set(kRadarDot);
+    r.on_damage.set(kDamageRock);
+    w.pool8[static_cast<std::size_t>(k)].at(HazardEntryLayout::kKind) = 3;
+}
+
+// The gate's position: the course's in a race, a drawn one in a new directory; a revisited directory
+// keeps the stored one.
+void choose_gate_position(World& w, shell::Rng& rng, const GateRecord& gr, GatePlacement& s) {
+    if (w.kind == 6) {
+        const auto c = static_cast<std::size_t>(w.course) % 3;
+        s.x = lo16(w.race_gate[2 * c] - idiv16(gr.width, 2) - 160);
+        s.y = w.race_gate[2 * c + 1];
+    } else if (w.added != 0) {
+        s.x = shl16(mod16_or_zero(rng.rand(), sub16(s.cells_x, 300)), 3);
+        s.y = mul16(add16(mod16_or_zero(rng.rand(), sub16(s.cells_y, 200)), 200), 8);
+    }
+}
+
+// Objects under the gate move down by 1600 [BYTES seg9:0x10d4].
+void move_objects_off_gate(Pools& p, const GatePlacement& s) {
+    const Rect16 gate = rect16(s.x - 720, s.y - 720, s.x + 2400, s.y + 1200);
+    for (int pool : {0, 3, 4, 9}) {
+        for (int a = 0; a < p.in_use(pool); ++a) {
+            ObjectRecord& o = p.rec(pool, a);
+            const Rect16 b = rect16(o.x - 160, o.y - 160, o.x + 320, o.y + 320);
+            if (intersect(gate, b)) o.y = imod16(add16(o.y, 1600), shl16(s.cells_y, 3));
         }
-        r.state = 0;
-        r.gap = side(w, 6);
-        r.flame = 2;
-        r.fixed = 1;
-        w.pool8[static_cast<std::size_t>(k)].at(HazardEntryLayout::kClass) = -1;
-        r.mass = 0xdac;
-        r.size = side(w, 34);
-        r.extent = 272;
-        r.hit_sound = 8;
-        r.radar_brush = 1;
-        r.radar_draw.set(kRadarDot);
-        r.on_damage.set(kDamageRock);
-        w.pool8[static_cast<std::size_t>(k)].at(HazardEntryLayout::kKind) = 3;
+    }
+}
+
+// Redrawn while the gate meets any in-use object of pools 0-13 [BYTES seg9:0x10d4].
+void redraw_gate_until_clear(World& w, shell::Rng& rng, GatePlacement& s) {
+    Pools& p = w.pools;
+    bool clear = false;
+    while (!clear) {
+        const Rect16 gate = rect16(s.x - 720, s.y - 720, s.x + 2400, s.y + 1200);
+        clear = true;
+        for (int pool = 0; pool < w.roles.ships; ++pool) {
+            for (int a = 0; a < p.in_use(pool); ++a) {
+                const ObjectRecord& o = p.rec(pool, a);
+                const Rect16 b = rect16(o.x - 160, o.y - 160, o.x + 320, o.y + 320);
+                if (intersect(gate, b)) {
+                    clear = false;
+                    s.x = shl16(mod16_or_zero(rng.rand(), sub16(s.cells_x, 300)), 3);
+                    s.y = mul16(add16(mod16_or_zero(rng.rand(), sub16(s.cells_y, 200)), 200), 8);
+                    break;
+                }
+            }
+        }
+    }
+}
+
+// The gate's two posts, two centres and beam at the chosen position.
+void set_gate_records(World& w, const GatePlacement& s, GateRecord& gr, int k) {
+    Pools& p = w.pools;
+    ObjectRecord& post = p.rec(kPoolGatePosts, k);
+    ObjectRecord& post2 = p.rec(kPoolGatePosts, k + 1);
+    post.x = s.x;
+    post.y = s.y;
+    post2.x = s.x;
+    post2.y = s.y;
+    post2.x = add16(post2.x, add16(post.extent, gr.width));
+    gr.post = static_cast<int16_t>(k);
+    ObjectRecord& c0 = p.rec(kPoolGateCentres, k);
+    ObjectRecord& c1 = p.rec(kPoolGateCentres, k + 1);
+    c0.x = add16(s.x, add16(idiv16(gr.width, 2), 160));
+    c0.y = sub16(s.y, 150);
+    c1.x = add16(s.x, add16(idiv16(gr.width, 2), 160));
+    c1.y = s.y;
+    const int16_t bx = add16(post.x, post.extent);
+    const int16_t by = add16(idiv16(post.extent, 2), post.y);
+    gr.beam = rect16(bx, by - 24, bx + gr.width, by + 24);
+    c0.mass = 0;
+    c0.size = 0;
+    c0.extent = 0;
+    c1.mass = 0;
+    c1.size = 0;
+    if (k == 2) w.gate[1].speed = 1;
+    if (k == 4) w.gate[2].speed = 2;
+}
+
+// The gates: every post's record, and with the first post of each pair the gate itself.
+void place_gate_posts(World& w, shell::Rng& rng, GatePlacement& s) {
+    Pools& p = w.pools;
+    for (int k = 0; k < s.n_posts; ++k) {
+        ObjectRecord& r = p.rec(kPoolGatePosts, k);
+        set_post_record(w, rng, s, r, k);
         if ((k & 1) != 0) continue;
         const int g = k / 2;
         GateRecord& gr = w.gate[static_cast<std::size_t>(g)];
         gr.width = 1200;
         gr.min_width = 80;
-        if (w.kind == 6) {
-            const auto c = static_cast<std::size_t>(w.course) % 3;
-            x = lo16(w.race_gate[2 * c] - idiv16(gr.width, 2) - 160);
-            y = w.race_gate[2 * c + 1];
-        } else if (w.added != 0) {
-            x = shl16(mod16_or_zero(rng.rand(), sub16(cells_x, 300)), 3);
-            y = mul16(add16(mod16_or_zero(rng.rand(), sub16(cells_y, 200)), 200), 8);
-        }
-        if (w.added == 0 || w.kind == 6) {
-            // Objects under the gate move down by 1600 [BYTES seg9:0x10d4].
-            const Rect16 gate = rect16(x - 720, y - 720, x + 2400, y + 1200);
-            for (int pool : {0, 3, 4, 9}) {
-                for (int a = 0; a < p.in_use(pool); ++a) {
-                    ObjectRecord& o = p.rec(pool, a);
-                    const Rect16 b = rect16(o.x - 160, o.y - 160, o.x + 320, o.y + 320);
-                    if (intersect(gate, b)) o.y = imod16(add16(o.y, 1600), shl16(cells_y, 3));
-                }
-            }
-        } else {
-            // Redrawn while the gate meets any in-use object of pools 0-13 [BYTES seg9:0x10d4].
-            bool clear = false;
-            while (!clear) {
-                const Rect16 gate = rect16(x - 720, y - 720, x + 2400, y + 1200);
-                clear = true;
-                for (int pool = 0; pool < w.roles.ships; ++pool) {
-                    for (int a = 0; a < p.in_use(pool); ++a) {
-                        const ObjectRecord& o = p.rec(pool, a);
-                        const Rect16 b = rect16(o.x - 160, o.y - 160, o.x + 320, o.y + 320);
-                        if (intersect(gate, b)) {
-                            clear = false;
-                            x = shl16(mod16_or_zero(rng.rand(), sub16(cells_x, 300)), 3);
-                            y = mul16(add16(mod16_or_zero(rng.rand(), sub16(cells_y, 200)), 200), 8);
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        ObjectRecord& post = p.rec(kPoolGatePosts, k);
-        ObjectRecord& post2 = p.rec(kPoolGatePosts, k + 1);
-        post.x = x;
-        post.y = y;
-        post2.x = x;
-        post2.y = y;
-        post2.x = add16(post2.x, add16(post.extent, gr.width));
-        gr.post = static_cast<int16_t>(k);
-        ObjectRecord& c0 = p.rec(kPoolGateCentres, k);
-        ObjectRecord& c1 = p.rec(kPoolGateCentres, k + 1);
-        c0.x = add16(x, add16(idiv16(gr.width, 2), 160));
-        c0.y = sub16(y, 150);
-        c1.x = add16(x, add16(idiv16(gr.width, 2), 160));
-        c1.y = y;
-        const int16_t bx = add16(post.x, post.extent);
-        const int16_t by = add16(idiv16(post.extent, 2), post.y);
-        gr.beam = rect16(bx, by - 24, bx + gr.width, by + 24);
-        c0.mass = 0;
-        c0.size = 0;
-        c0.extent = 0;
-        c1.mass = 0;
-        c1.size = 0;
-        if (k == 2) w.gate[1].speed = 1;
-        if (k == 4) w.gate[2].speed = 2;
-    }
-    // seg9:0x4896 (places.h). Its view-origin copies DGROUP:0x240c / 0x2410 are not handed to
-    // the view: seg8:0x0 rewrites them at the wave's first frame and no reader before it is
-    // known [OPEN s6-places.md "Later stages" S3].
-    if (w.added != 0 && w.kind != 6) (void)make_special_places(w, h.rng);  // [BYTES seg9:0x1655-0x1664]
-
-    // The hazards [BYTES seg9:0x10d4 seg9:0x18b8 seg9:0x18cc seg9:0x1aaf seg9:0x1be0].
-    for (int k = n_posts; k < p.in_use(kPoolGatePosts); ++k) {
-        ObjectRecord& r = p.rec(kPoolGatePosts, k);
-        Pool8Entry& e = w.pool8[static_cast<std::size_t>(k)];
-        off_screen(r);
-        if (w.added == 0) {
-            r.damage = d.w(nav::kDirHazardDamage + 2 * k);
-            e.at(HazardEntryLayout::kAngle) = d.w(nav::kDirHazardAngle + 2 * k);
-        } else {
-            r.damage = 0;
-        }
-        int16_t x = r.x, y = r.y;
-        if (w.added == 0 && w.kind != 6) {
-            x = d.w(nav::kDirHazardX + 4 * k);
-            y = d.w(nav::kDirHazardY + 4 * k);
-            e.at(HazardEntryLayout::kPlace) = place_of_record(w, k);  // the last match [BYTES seg9:0x1837-0x1866]
-        } else {
-            bool found = false;
-            for (int q = 0; q < w.place_count; ++q) {
-                if (in_place_range(place_at(w, q), k)) {  // the first match [BYTES seg9:0x169a-0x16d5]
-                    found = true;
-                    e.at(HazardEntryLayout::kPlace) = static_cast<int16_t>(q);
-                    r.fixed = 1;
-                    break;
-                }
-            }
-            if (!found) {
-                e.at(HazardEntryLayout::kPlace) = -1;
-                if (w.kind != 6) {
-                    bool ok = false;
-                    while (!ok) {
-                        ok = true;
-                        x = shl16(mod16_or_zero(rng.rand(), cells_x), 3);
-                        y = shl16(mod16_or_zero(rng.rand(), cells_y), 3);
-                        int16_t dx, dy;
-                        for (int g = 0; g < w.gates; ++g) {
-                            const ObjectRecord& c = p.rec(kPoolGateCentres, 2 * g);
-                            if (distance_cells(c.x, c.y, x, y, dx, dy, cells_x, cells_y) < 150) ok = false;
-                        }
-                        for (int q = 0; q < w.place_count; ++q) {
-                            const SpecialPlace pl = place_at(w, q);
-                            if (distance_cells(pl.x, pl.y, x, y, dx, dy, cells_x, cells_y) <
-                                add16(sar16(pl.radius, 3), 200))
-                                ok = false;
-                        }
-                        for (int q = 0; q < k; ++q) {
-                            const ObjectRecord& o = p.rec(kPoolGatePosts, q);
-                            if (distance_cells(o.x, o.y, x, y, dx, dy, cells_x, cells_y) < 80) ok = false;
-                        }
-                    }
-                }
-                // A race takes seg9:0x225a's position (M6, ruling R3).
-                if (w.kind == 6)
-                    guard_todo(g_once_race_position, "a race hazard's position seg9:0x225a (M6)", "seg9:0x17f5");
-            }
-        }
-        r.x = x;
-        r.y = y;
-        r.state = 0;
-        r.gap = side(w, 5);
-        r.fixed = 1;
-        if (k < add16(n_posts, w.categories[2])) {
-            r.mass = 0xdac;
-            r.hit_sound = 8;
-            r.radar_brush = 4;
-            r.radar_draw.set(kRadarDot);
-            r.on_damage.set(kDamageGeneric);
-            r.on_destroy.set(kDestroyGeneric);
-            const int16_t cls = k < add16(n_posts, w.block_counts[0]) ? w.block_classes[0] : w.block_classes[1];
-            e.at(HazardEntryLayout::kWeapon) = hazard_class(w, cls).weapon;
-            e.at(HazardEntryLayout::kClass) = cls;
-            if (cls == 3) {
-                r.gap = side(w, 4);
-                r.size = side(w, 14);
-                r.extent = 0x70;
-                r.max_damage = 12000;
-                r.blast_size = 0;
-            } else {
-                if (cls == 4) {
-                    r.gap = side(w, 4);
-                    r.size = side(w, 20);
-                    r.extent = 0x98;
-                } else {
-                    r.gap = side(w, 6);
-                    r.size = side(w, 34);
-                    r.extent = 0x110;
-                }
-                r.max_damage = 120;
-                r.blast_size = 8;
-            }
-            e.at(HazardEntryLayout::kKind) = 1;
-            if (e.at(HazardEntryLayout::kWeapon) != 4) r.flame = 2;
-        } else {
-            e.at(HazardEntryLayout::kKind) = 2;
-            const std::size_t sel = (add16(add16(n_posts, w.categories[2]), w.gun_counts[0]) <= k) ? 1 : 0;
-            const int16_t cls = w.hazard_class[sel];
-            const HazardClass& hc = hazard_class(w, cls);
-            e.at(HazardEntryLayout::kGraphicA) = hc.graphic_a;
-            e.at(HazardEntryLayout::kGraphicB) = hc.graphic_b;
-            e.at(HazardEntryLayout::kImageKey) = hc.image_key;
-            e.at(HazardEntryLayout::kWeapon) = hc.weapon;
-            e.at(HazardEntryLayout::kBurst) = hc.burst;
-            r.mass = hc.mass;
-            r.fixed = w.kind == 6 ? 1 : hc.stationary;
-            r.blast_size = 9;
-            r.max_damage = hc.max_damage;
-            if (r.max_damage < abs16(r.damage)) r.state = 1;  // seg9:0x88ba [BYTES seg9:0x1b19-0x1b2c]
-            if (e.at(HazardEntryLayout::kWeapon) != 4) r.flame = 5;
-            if (w.added != 0 && e.at(HazardEntryLayout::kWeapon) == -1) {
-                if ((rng.rand() & 1) == 0) e.at(HazardEntryLayout::kWeapon) = -3;
-            } else if (w.added == 0 && e.at(HazardEntryLayout::kWeapon) == -1 && r.damage < 0) {
-                r.damage = sub16(0, r.damage);  // [BYTES seg9:0x1baf]
-                e.at(HazardEntryLayout::kWeapon) = -3;
-            }
-            e.at(HazardEntryLayout::kClass) = cls;
-            r.hit_sound = 6;
-            r.radar_brush = 4;
-            r.radar_draw.set(kRadarDot);
-            r.on_damage.set(kDamageGeneric);
-            r.on_destroy.set(kDestroyPickup);
-            // seg10:0x18b0(+0x22, +0x20, +0x2a, fan, class) before the size stores, which read the
-            // class bytes +8/+9 it writes (hc refers to the row) [BYTES seg9:0x1c18-0x1c32]; then
-            // seg10:0x533a(weapon) for a weapon above 0 with W(w)+0x0a != 0 [BYTES seg9:0x1c38-0x1c54]
-            // (hazard_images.h) (M5 s6 IMAGES).
-            HazardEntry he = hazard_entry(w, k);
-            const std::optional<std::int16_t> built =
-                h.hazard_image ? h.hazard_image(w, hazard_image_request(e, w.classes)) : std::nullopt;
-            const std::int16_t image_slot = built.value_or(he.image_slot());
-            const std::int16_t gun_weapon = he.weapon();
-            if (gun_weapon > 0 && missile_state().words.word(gun_weapon, ww::kKind) != 0 && h.hazard_weapon_image)
-                h.hazard_weapon_image(gun_weapon);
-            r.gap = sprite_side(hc.cell_gap, w.size);
-            r.size = sprite_side(hc.cell_side, w.size);
-            r.extent = shl16(hc.cell_side, 3);
-            he.image_slot() = image_slot;  // [BYTES seg9:0x1cb3]
-        }
-        if (e.at(HazardEntryLayout::kWeapon) == 1)
-            e.at(HazardEntryLayout::kFireBase) = static_cast<int16_t>(mod16_or_zero(rng.rand(), 7) * 500 + 600);
+        choose_gate_position(w, rng, gr, s);
+        if (w.added == 0 || w.kind == 6)
+            move_objects_off_gate(p, s);
         else
-            e.at(HazardEntryLayout::kFireBase) = static_cast<int16_t>(mod16_or_zero(rng.rand(), 7) * 500 + 1200);
-        e.at(HazardEntryLayout::kNextFire) = 0;
-        e.at(HazardEntryLayout::kNextFire + 2) = 0;
-        e.at(HazardEntryLayout::kFireRandom) = static_cast<int16_t>(mod16_or_zero(rng.rand(), mul16(add16(w.wave, 1), 200)) + 20);
-        int16_t t = mul16(add16(w.wave, 5), 3);
-        e.at(HazardEntryLayout::kBallLife) = 22 < t ? int16_t(22) : t;
-        e.at(HazardEntryLayout::kCoin) = mod16_or_zero(rng.rand(), 2);
-        if (e.at(HazardEntryLayout::kClass) != 4 && e.at(HazardEntryLayout::kClass) != 3) {
-            r.x = sub16(r.x, idiv16(r.extent, 2));
-            r.y = sub16(r.y, idiv16(r.extent, 2));
+            redraw_gate_until_clear(w, rng, s);
+        set_gate_records(w, s, gr, k);
+    }
+}
+
+// A free position for hazard k: drawn again while it is near a gate, a special place or an earlier
+// record of the pool.
+void draw_free_position(World& w, shell::Rng& rng, GatePlacement& s, int k) {
+    Pools& p = w.pools;
+    bool ok = false;
+    while (!ok) {
+        ok = true;
+        s.x = shl16(mod16_or_zero(rng.rand(), s.cells_x), 3);
+        s.y = shl16(mod16_or_zero(rng.rand(), s.cells_y), 3);
+        int16_t dx, dy;
+        for (int g = 0; g < w.gates; ++g) {
+            const ObjectRecord& c = p.rec(kPoolGateCentres, 2 * g);
+            if (distance_cells(c.x, c.y, s.x, s.y, dx, dy, s.cells_x, s.cells_y) < 150) ok = false;
         }
         for (int q = 0; q < w.place_count; ++q) {
-            if (in_place_range(place_at(w, q), k)) {
+            const SpecialPlace pl = place_at(w, q);
+            if (distance_cells(pl.x, pl.y, s.x, s.y, dx, dy, s.cells_x, s.cells_y) <
+                add16(sar16(pl.radius, 3), 200))
+                ok = false;
+        }
+        for (int q = 0; q < k; ++q) {
+            const ObjectRecord& o = p.rec(kPoolGatePosts, q);
+            if (distance_cells(o.x, o.y, s.x, s.y, dx, dy, s.cells_x, s.cells_y) < 80) ok = false;
+        }
+    }
+}
+
+// Hazard k's damage and position: a revisited directory's stored ones, its special place, or a free
+// draw.
+void choose_hazard_position(World& w, shell::Rng& rng, GatePlacement& s, ObjectRecord& r, Pool8Entry& e, int k) {
+    off_screen(r);
+    if (w.added == 0) {
+        r.damage = s.d.w(nav::kDirHazardDamage + 2 * k);
+        e.at(HazardEntryLayout::kAngle) = s.d.w(nav::kDirHazardAngle + 2 * k);
+    } else {
+        r.damage = 0;
+    }
+    s.x = r.x;
+    s.y = r.y;
+    if (w.added == 0 && w.kind != 6) {
+        s.x = s.d.w(nav::kDirHazardX + 4 * k);
+        s.y = s.d.w(nav::kDirHazardY + 4 * k);
+        e.at(HazardEntryLayout::kPlace) = place_of_record(w, k);  // the last match [BYTES seg9:0x1837-0x1866]
+    } else {
+        bool found = false;
+        for (int q = 0; q < w.place_count; ++q) {
+            if (in_place_range(place_at(w, q), k)) {  // the first match [BYTES seg9:0x169a-0x16d5]
+                found = true;
+                e.at(HazardEntryLayout::kPlace) = static_cast<int16_t>(q);
                 r.fixed = 1;
                 break;
             }
         }
+        if (!found) {
+            e.at(HazardEntryLayout::kPlace) = -1;
+            if (w.kind != 6) draw_free_position(w, rng, s, k);
+            // A race takes seg9:0x225a's position (M6, ruling R3).
+            if (w.kind == 6)
+                guard_todo(g_once_race_position, "a race hazard's position seg9:0x225a (M6)", "seg9:0x17f5");
+        }
     }
-    // seg10:0x1dd8, the image cache's eviction, after the hazard loop [BYTES seg9:0x1e54]
+}
+
+// The record and the entry of a block, its class from the two picks.
+void set_block_record(World& w, const GatePlacement& s, ObjectRecord& r, Pool8Entry& e, int k) {
+    r.mass = 0xdac;
+    r.hit_sound = 8;
+    r.radar_brush = 4;
+    r.radar_draw.set(kRadarDot);
+    r.on_damage.set(kDamageGeneric);
+    r.on_destroy.set(kDestroyGeneric);
+    const int16_t cls = k < add16(s.n_posts, w.block_counts[0]) ? w.block_classes[0] : w.block_classes[1];
+    e.at(HazardEntryLayout::kWeapon) = hazard_class(w, cls).weapon;
+    e.at(HazardEntryLayout::kClass) = cls;
+    if (cls == 3) {
+        r.gap = side(w, 4);
+        r.size = side(w, 14);
+        r.extent = 0x70;
+        r.max_damage = 12000;
+        r.blast_size = 0;
+    } else {
+        if (cls == 4) {
+            r.gap = side(w, 4);
+            r.size = side(w, 20);
+            r.extent = 0x98;
+        } else {
+            r.gap = side(w, 6);
+            r.size = side(w, 34);
+            r.extent = 0x110;
+        }
+        r.max_damage = 120;
+        r.blast_size = 8;
+    }
+    e.at(HazardEntryLayout::kKind) = 1;
+    if (e.at(HazardEntryLayout::kWeapon) != 4) r.flame = 2;
+}
+
+// The record and the entry of a gun, its class from the two picks, and its picture.
+void set_gun_record(World& w, SetupHost& h, const GatePlacement& s, ObjectRecord& r, Pool8Entry& e, int k) {
+    shell::Rng& rng = h.rng;
+    e.at(HazardEntryLayout::kKind) = 2;
+    const std::size_t sel = (add16(add16(s.n_posts, w.categories[2]), w.gun_counts[0]) <= k) ? 1 : 0;
+    const int16_t cls = w.hazard_class[sel];
+    const HazardClass& hc = hazard_class(w, cls);
+    e.at(HazardEntryLayout::kGraphicA) = hc.graphic_a;
+    e.at(HazardEntryLayout::kGraphicB) = hc.graphic_b;
+    e.at(HazardEntryLayout::kImageKey) = hc.image_key;
+    e.at(HazardEntryLayout::kWeapon) = hc.weapon;
+    e.at(HazardEntryLayout::kBurst) = hc.burst;
+    r.mass = hc.mass;
+    r.fixed = w.kind == 6 ? 1 : hc.stationary;
+    r.blast_size = 9;
+    r.max_damage = hc.max_damage;
+    if (r.max_damage < abs16(r.damage)) r.state = 1;  // seg9:0x88ba [BYTES seg9:0x1b19-0x1b2c]
+    if (e.at(HazardEntryLayout::kWeapon) != 4) r.flame = 5;
+    if (w.added != 0 && e.at(HazardEntryLayout::kWeapon) == -1) {
+        if ((rng.rand() & 1) == 0) e.at(HazardEntryLayout::kWeapon) = -3;
+    } else if (w.added == 0 && e.at(HazardEntryLayout::kWeapon) == -1 && r.damage < 0) {
+        r.damage = sub16(0, r.damage);  // [BYTES seg9:0x1baf]
+        e.at(HazardEntryLayout::kWeapon) = -3;
+    }
+    e.at(HazardEntryLayout::kClass) = cls;
+    r.hit_sound = 6;
+    r.radar_brush = 4;
+    r.radar_draw.set(kRadarDot);
+    r.on_damage.set(kDamageGeneric);
+    r.on_destroy.set(kDestroyPickup);
+    // seg10:0x18b0(+0x22, +0x20, +0x2a, fan, class) before the size stores, which read the
+    // class bytes +8/+9 it writes (hc refers to the row) [BYTES seg9:0x1c18-0x1c32]; then
+    // seg10:0x533a(weapon) for a weapon above 0 with W(w)+0x0a != 0 [BYTES seg9:0x1c38-0x1c54]
     // (hazard_images.h) (M5 s6 IMAGES).
-    if (h.evict_hazard_images) h.evict_hazard_images(w);
-    // Icons at the special places [BYTES seg9:0x10d4].
+    HazardEntry he = hazard_entry(w, k);
+    const std::optional<std::int16_t> built =
+        h.hazard_image ? h.hazard_image(w, hazard_image_request(e, w.classes)) : std::nullopt;
+    const std::int16_t image_slot = built.value_or(he.image_slot());
+    const std::int16_t gun_weapon = he.weapon();
+    if (gun_weapon > 0 && missile_state().words.word(gun_weapon, ww::kKind) != 0 && h.hazard_weapon_image)
+        h.hazard_weapon_image(gun_weapon);
+    r.gap = sprite_side(hc.cell_gap, w.size);
+    r.size = sprite_side(hc.cell_side, w.size);
+    r.extent = shl16(hc.cell_side, 3);
+    he.image_slot() = image_slot;  // [BYTES seg9:0x1cb3]
+}
+
+// The fire timing, the balls' life and the coin of a hazard's entry.
+void draw_fire_timing(World& w, shell::Rng& rng, Pool8Entry& e) {
+    if (e.at(HazardEntryLayout::kWeapon) == 1)
+        e.at(HazardEntryLayout::kFireBase) = static_cast<int16_t>(mod16_or_zero(rng.rand(), 7) * 500 + 600);
+    else
+        e.at(HazardEntryLayout::kFireBase) = static_cast<int16_t>(mod16_or_zero(rng.rand(), 7) * 500 + 1200);
+    e.at(HazardEntryLayout::kNextFire) = 0;
+    e.at(HazardEntryLayout::kNextFire + 2) = 0;
+    e.at(HazardEntryLayout::kFireRandom) = static_cast<int16_t>(mod16_or_zero(rng.rand(), mul16(add16(w.wave, 1), 200)) + 20);
+    int16_t t = mul16(add16(w.wave, 5), 3);
+    e.at(HazardEntryLayout::kBallLife) = 22 < t ? int16_t(22) : t;
+    e.at(HazardEntryLayout::kCoin) = mod16_or_zero(rng.rand(), 2);
+}
+
+// The position moved from the hazard's centre to its corner, but for the race's two classes, and the
+// hazards of a special place fixed.
+void settle_hazard(World& w, ObjectRecord& r, Pool8Entry& e, int k) {
+    if (e.at(HazardEntryLayout::kClass) != 4 && e.at(HazardEntryLayout::kClass) != 3) {
+        r.x = sub16(r.x, idiv16(r.extent, 2));
+        r.y = sub16(r.y, idiv16(r.extent, 2));
+    }
+    for (int q = 0; q < w.place_count; ++q) {
+        if (in_place_range(place_at(w, q), k)) {
+            r.fixed = 1;
+            break;
+        }
+    }
+}
+
+// The hazards [BYTES seg9:0x10d4 seg9:0x18b8 seg9:0x18cc seg9:0x1aaf seg9:0x1be0].
+void place_hazards(World& w, SetupHost& h, GatePlacement& s) {
+    Pools& p = w.pools;
+    for (int k = s.n_posts; k < p.in_use(kPoolGatePosts); ++k) {
+        ObjectRecord& r = p.rec(kPoolGatePosts, k);
+        Pool8Entry& e = w.pool8[static_cast<std::size_t>(k)];
+        choose_hazard_position(w, h.rng, s, r, e, k);
+        r.x = s.x;
+        r.y = s.y;
+        r.state = 0;
+        r.gap = side(w, 5);
+        r.fixed = 1;
+        if (k < add16(s.n_posts, w.categories[2]))
+            set_block_record(w, s, r, e, k);
+        else
+            set_gun_record(w, h, s, r, e, k);
+        draw_fire_timing(w, h.rng, e);
+        settle_hazard(w, r, e, k);
+    }
+}
+
+// Icons at the special places [BYTES seg9:0x10d4].
+void place_icons_at_places(World& w) {
+    Pools& p = w.pools;
     int16_t slot = 0;
     for (int q = 0; q < w.place_count; ++q) {
         const SpecialPlace pl = place_at(w, q);
@@ -430,26 +493,56 @@ void place_gates(World& w, SetupHost& h) {
             w.budget_spent = add16(w.budget_spent, mul16(add16(sub16(pl.end, pl.first), 5), 2));
         }
     }
-    if (w.kind == 6 && p.in_use(kPoolIcons) != 0) {  // the race lines the icons up (M6)
-        const auto c = static_cast<std::size_t>(w.course) % 3;
-        const int16_t y0 = w.race_icon_line[2 * c];
-        const int16_t x0 = p.rec(kPoolGateCentres, 0).x;
-        const int16_t n = p.in_use(kPoolIcons);
-        for (int k = 0; k < n; ++k) {
-            ObjectRecord& o = p.rec(kPoolIcons, k);
-            o.fixed = 1;
-            o.vy = 0;
-            o.vx = 0;
-            o.x = add16(mul16(lo16(idiv16(mul16(sub16(n, 1), 64), 2) - k * 64 - 16), 8), x0);
-            o.y = sub16(y0, 0x168);
-        }
+}
+
+// The race lines the icons up (M6).
+void line_up_race_icons(World& w) {
+    Pools& p = w.pools;
+    const auto c = static_cast<std::size_t>(w.course) % 3;
+    const int16_t y0 = w.race_icon_line[2 * c];
+    const int16_t x0 = p.rec(kPoolGateCentres, 0).x;
+    const int16_t n = p.in_use(kPoolIcons);
+    for (int k = 0; k < n; ++k) {
+        ObjectRecord& o = p.rec(kPoolIcons, k);
+        o.fixed = 1;
+        o.vy = 0;
+        o.vx = 0;
+        o.x = add16(mul16(lo16(idiv16(mul16(sub16(n, 1), 64), 2) - k * 64 - 16), 8), x0);
+        o.y = sub16(y0, 0x168);
     }
-    d.at(nav::kDirGates) = static_cast<std::uint8_t>(w.gates);
-    if (w.kind == 6) d.at(nav::kDirGates) = static_cast<std::uint8_t>(-1 - w.course);
+}
+
+// The directory's record keeps the gate count and the positions for a revisit; a race stores its
+// course in place of the count.
+void store_gates_and_hazards(World& w, GatePlacement& s) {
+    Pools& p = w.pools;
+    s.d.at(nav::kDirGates) = static_cast<std::uint8_t>(w.gates);
+    if (w.kind == 6) s.d.at(nav::kDirGates) = static_cast<std::uint8_t>(-1 - w.course);
     for (int k = 0; k < p.in_use(kPoolGatePosts) && 4 * k + 3 < static_cast<int>(kDirRecordSize); ++k) {
-        d.set_w(nav::kDirHazardX + 4 * k, p.rec(kPoolGatePosts, k).x);
-        d.set_w(nav::kDirHazardY + 4 * k, p.rec(kPoolGatePosts, k).y);
+        s.d.set_w(nav::kDirHazardX + 4 * k, p.rec(kPoolGatePosts, k).x);
+        s.d.set_w(nav::kDirHazardY + 4 * k, p.rec(kPoolGatePosts, k).y);
     }
+}
+
+}  // namespace
+
+void place_gates(World& w, SetupHost& h) {
+    // seg9:0x10d4 [BYTES seg9:0x10d4 seg9:0x11e7 seg9:0x1218 seg9:0x18b8 seg9:0x18cc seg9:0x1aaf
+    // seg9:0x1be0]
+    GatePlacement s{dv(w)};
+    s.n_posts = mul16(w.gates, 2);
+    place_gate_posts(w, h.rng, s);
+    // seg9:0x4896 (places.h). Its view-origin copies DGROUP:0x240c / 0x2410 are not handed to
+    // the view: seg8:0x0 rewrites them at the wave's first frame and no reader before it is
+    // known [OPEN s6-places.md "Later stages" S3].
+    if (w.added != 0 && w.kind != 6) (void)make_special_places(w, h.rng);  // [BYTES seg9:0x1655-0x1664]
+    place_hazards(w, h, s);
+    // seg10:0x1dd8, the image cache's eviction, after the hazard loop [BYTES seg9:0x1e54]
+    // (hazard_images.h) (M5 s6 IMAGES).
+    if (h.evict_hazard_images) h.evict_hazard_images(w);
+    place_icons_at_places(w);
+    if (w.kind == 6 && w.pools.in_use(kPoolIcons) != 0) line_up_race_icons(w);
+    store_gates_and_hazards(w, s);
     // seg9:0x2012 for a race (M6) [OPEN].
 }
 

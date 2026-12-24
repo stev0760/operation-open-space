@@ -675,22 +675,8 @@ struct Step {
     }
 };
 
-}  // namespace
-
-Result run_install(const SourceSet& set, const fs::path& ini_path, const std::string& default_dir,
-                   Ui& ui) {
-    Result res;
-    res.ini_path = ini_path;
-    res.rule = set.rule;
-    Step st{set, ui, ini_path, {}, {}, false, false, 0, false, {}};
-    const auto ask = [&](const std::string& t, unsigned f) { return ui.message ? ui.message(t, f) : kIdNo; };
-
-    // Start-up step 3 [BYTES INSTALL.EXE seg2:0x3d2e].
-    ask(kMsgExitPrograms, kMbExclamation);
-
-    // Installed before [BYTES INSTALL.EXE seg2:0x27da seg2:0x289e seg2:0x28b6 seg2:0x2904
-    // seg2:0x2918]: the port's INSPACE.INI stands for <Windows directory>\INSPACE.INI
-    // (ADR 0008 decision 1).
+// What the steps of one install hand on.
+struct InstallRun {
     int kept_fx = 0, kept_voice = 0, kept_music = 0;
     // The registration values as they stand before the step. The original keeps them in
     // SYSTEM.INI and WIN.INI, which the INSPACE.INI copy below never touches, so a reinstall
@@ -701,27 +687,45 @@ Result run_install(const SourceSet& set, const fs::path& ini_path, const std::st
     // The game directory a previous run of this step installed ([Port] Installed): the only
     // existing game directory the step writes into [DESIGN ADR 0008 decision 1].
     fs::path own_previous;
+    Components c;           // dialog 300's answers
+    std::string name, org;  // dialog 135's
+    // ISPACE.DLL's own rand() state, 1 at load (ISPACE.DLL DGROUP:0xb8c, rng.md) [DESIGN].
+    shell::Rng rng;
+    bool record_failed = false;
+};
+
+int ask(Ui& ui, const std::string& t, unsigned f) { return ui.message ? ui.message(t, f) : kIdNo; }
+
+std::uint16_t tick_seed(Ui& ui) { return static_cast<std::uint16_t>(ui.tick ? ui.tick() : 0); }
+
+// Installed before [BYTES INSTALL.EXE seg2:0x27da seg2:0x289e seg2:0x28b6 seg2:0x2904
+// seg2:0x2918]: the port's INSPACE.INI stands for <Windows directory>\INSPACE.INI
+// (ADR 0008 decision 1).
+void check_installed_before(Step& st, InstallRun& run) {
     std::error_code ec;
-    if (fs::exists(ini_path, ec)) {
-        settings::IniFile old(ini_path);
-        prior.load(old);
-        own_previous = settings::path_from_ini(old.get_string(settings::kPortSection, kInstalledKey, "", 0x6e));
-        kept_fx = old.get_int(kGame, "SoundFX", 0);
-        kept_voice = old.get_int(kGame, "VoiceFX", 0);
-        kept_music = old.get_int(kGame, "Music", 0);
-        fs::copy_file(ini_path, st.bak(), fs::copy_options::overwrite_existing, ec);
-        if (ask(kMsgInstalledBefore, kMbYesNoQuestionDefNo) == kIdYes)
+    if (fs::exists(st.ini_path, ec)) {
+        settings::IniFile old(st.ini_path);
+        run.prior.load(old);
+        run.own_previous = settings::path_from_ini(old.get_string(settings::kPortSection, kInstalledKey, "", 0x6e));
+        run.kept_fx = old.get_int(kGame, "SoundFX", 0);
+        run.kept_voice = old.get_int(kGame, "VoiceFX", 0);
+        run.kept_music = old.get_int(kGame, "Music", 0);
+        fs::copy_file(st.ini_path, st.bak(), fs::copy_options::overwrite_existing, ec);
+        if (ask(st.ui, kMsgInstalledBefore, kMbYesNoQuestionDefNo) == kIdYes)
             st.keep_ini = st.keep_master = true;
     }
+}
 
-    // The first phase seg2:0xf5a(1): group [7] into the INI's directory [BYTES INSTALL.EXE
-    // seg2:0x2935 seg2:0x1b11]. Destination 0 of the first phase is the Windows directory;
-    // the port's is the INI's own path [DESIGN].
+// The first phase seg2:0xf5a(1): group [7] into the INI's directory [BYTES INSTALL.EXE
+// seg2:0x2935 seg2:0x1b11]. Destination 0 of the first phase is the Windows directory;
+// the port's is the INI's own path [DESIGN].
+bool run_first_phase(Step& st) {
+    std::error_code ec;
     std::size_t done = 0;
     {
-        const fs::path dir = ini_path.parent_path();
+        const fs::path dir = st.ini_path.parent_path();
         fs::create_directories(dir, ec);
-        if (!st.copy_group(7, done, set.ini.groups[7].size(), &dir)) return res;
+        if (!st.copy_group(7, done, st.set.ini.groups[7].size(), &dir)) return false;
     }
     // seg2:0x100e(1) with DGROUP:0x4e = 1: LocalPath, Path and ShipPath = the Windows directory,
     // SndPath = the source [BYTES INSTALL.EXE seg2:0x1351]. The port writes the INI's directory
@@ -729,173 +733,186 @@ Result run_install(const SourceSet& set, const fs::path& ini_path, const std::st
     // (ADR 0008 consequences) [DESIGN]. Ordinal 4 command 0 (INSTALL.EXE seg2:0x4098) is [OPEN];
     // the oracle's SoundSystem=3 comes from that ISPACE.DLL call and is not written.
     {
-        settings::IniFile ini(ini_path);
-        const std::string wd = ini_dir(ini_path.parent_path());
+        settings::IniFile ini(st.ini_path);
+        const std::string wd = ini_dir(st.ini_path.parent_path());
         ini.set(kGame, "LocalPath", wd);
         ini.set(kGame, "Path", wd);
         ini.set(kGame, "ShipPath", wd);
-        ini.set(kGame, "SndPath", ini_dir(set.dir));
+        ini.set(kGame, "SndPath", ini_dir(st.set.dir));
         ini.save();
     }
-    if (!set.new_install)
-        st.log("the set's INSTALL.EXE records name a previous install; the reinstall and demo "
-               "questions of seg2:0x46af are [OPEN]; installing as new");
+    return true;
+}
 
-    // Dialog 300.
-    Components c = initial_components(set);
-    c.dir = default_dir;
+// Dialog 300, until it names a directory the port may write into; false for Cancel.
+bool choose_game_dir(Step& st, InstallRun& run) {
     for (;;) {
-        if (!ui.components || !ui.components(c)) {
+        if (!st.ui.components || !st.ui.components(run.c)) {
             // Cancel: 0x7f2 -> seg2:0x3376 and DestroyWindow [BYTES INSTALL.EXE seg2:0xe6c].
             st.restore();
             st.log("cancelled in dialog 300");
-            return res;
+            return false;
         }
-        st.game_text = complete_dir(c.dir);
+        st.game_text = complete_dir(run.c.dir);
         st.game = dir_path(st.game_text);
         // The port never writes into a game directory it did not install: a directory that
         // holds INSPACE.EXE is refused unless it is [Port] Installed, and dialog 300 opens
         // again. The original overwrites it (and asks nothing for C:\SPACE\) [DESIGN ADR 0008
         // decision 1].
-        if (holds_game(st.game) && !same_dir(st.game, own_previous)) {
-            ask(st.game_text + kMsgForeignGameTail, kMbStop);
+        if (holds_game(st.game) && !same_dir(st.game, run.own_previous)) {
+            ask(st.ui, st.game_text + kMsgForeignGameTail, kMbStop);
             st.log("refused: " + fmt::path_utf8(st.game) + " holds a game this step did not install");
             continue;
         }
         break;
     }
-    res.game_dir = st.game;
+    return true;
+}
 
-    // Directory and screen saver: seg2:0x1c0c [BYTES INSTALL.EXE seg2:0x1c0c seg2:0x1c75].
+// The game directory and the [Dirs] in it: seg2:0x1c0c [BYTES INSTALL.EXE seg2:0x1c0c seg2:0x1c75];
+// false ends the install.
+bool make_game_dirs(Step& st) {
     const int made = ensure_dir(st.game);
     if (made == 1 && st.game_text != kDefaultDir) {
-        if (ask(st.game_text + kMsgExistsTail, kMbYesNoQuestion) == kIdNo) {
+        if (ask(st.ui, st.game_text + kMsgExistsTail, kMbYesNoQuestion) == kIdNo) {
             st.restore();
-            return res;
+            return false;
         }
     }
     if (made == 0) {
         st.log("cannot create " + fmt::path_utf8(st.game));
         st.restore();
-        return res;
+        return false;
     }
     // An empty first [Dirs] key ends the installer: seg2:0x1c0c returns 0 [BYTES INSTALL.EXE
     // seg2:0x1cac seg2:0x1cb1].
-    if (set.ini.dirs.empty() || set.ini.dirs.front().empty()) {
+    if (st.set.ini.dirs.empty() || st.set.ini.dirs.front().empty()) {
         st.log("INSTALL.INI [Dirs] is empty; the installer ends");
         st.restore();
-        return res;
+        return false;
     }
-    for (const std::string& d : set.ini.dirs) {
+    for (const std::string& d : st.set.ini.dirs) {
         if (ensure_dir(st.game / assets::path_from_cp1252(d)) == 0) {
             st.restore();
-            return res;
+            return false;
         }
     }
-    if (c.checked[5]) {
-        // DGROUP:0x50; its SYSTEM.INI [boot] SCRNSAVE.EXE write is not ported (ADR 0008
-        // decision 1: the port writes no Windows file) [DESIGN].
-        const int a = ask(kMsgScreenSaver, kMbYesNoQuestion);
-        st.log(std::string("screen saver answer ") + (a == kIdNo ? "No" : "Yes") +
-               "; SYSTEM.INI [boot] is not written [DESIGN]");
-    }
+    return true;
+}
 
-    // The copy, groups 0-6 by the flags [BYTES INSTALL.EXE seg2:0xdd6 seg2:0xe7d-0xef8].
+// The screen saver question and its answer.
+void ask_screen_saver(Step& st) {
+    // DGROUP:0x50; its SYSTEM.INI [boot] SCRNSAVE.EXE write is not ported (ADR 0008
+    // decision 1: the port writes no Windows file) [DESIGN].
+    const int a = ask(st.ui, kMsgScreenSaver, kMbYesNoQuestion);
+    st.log(std::string("screen saver answer ") + (a == kIdNo ? "No" : "Yes") +
+           "; SYSTEM.INI [boot] is not written [DESIGN]");
+}
+
+// The copy, groups 0-6 by the flags [BYTES INSTALL.EXE seg2:0xdd6 seg2:0xe7d-0xef8].
+bool copy_components(Step& st, const InstallRun& run) {
     std::array<bool, kGroupCount> flag{};
     flag[0] = true;
-    for (std::size_t i = 0; i < 6; ++i) flag[i + 1] = c.checked[i];
+    for (std::size_t i = 0; i < 6; ++i) flag[i + 1] = run.c.checked[i];
     std::size_t total = 0;
     for (int g = 0; g < 7; ++g)
-        if (flag[static_cast<std::size_t>(g)]) total += set.ini.groups[static_cast<std::size_t>(g)].size();
-    done = 0;
+        if (flag[static_cast<std::size_t>(g)]) total += st.set.ini.groups[static_cast<std::size_t>(g)].size();
+    std::size_t done = 0;
     st.percent = 0;
     for (int g = 0; g < 7; ++g)
-        if (flag[static_cast<std::size_t>(g)] && !st.copy_group(g, done, total, nullptr)) return res;
+        if (flag[static_cast<std::size_t>(g)] && !st.copy_group(g, done, total, nullptr)) return false;
     if (total == 0) st.percent = 100;
+    return true;
+}
 
-    // INSPACE.INI after the copy: seg2:0x100e(0) [BYTES INSTALL.EXE seg2:0x10f0-0x1302].
-    settings::IniFile ini(ini_path);
-    if (kept_fx) ini.set(kGame, "SoundFX", "1");
-    if (kept_voice) ini.set(kGame, "VoiceFX", "1");
-    if (kept_music) ini.set(kGame, "Music", "1");
+// INSPACE.INI after the copy: seg2:0x100e(0) [BYTES INSTALL.EXE seg2:0x10f0-0x1302].
+void write_game_paths(Step& st, const InstallRun& run, settings::IniFile& ini) {
+    if (run.kept_fx) ini.set(kGame, "SoundFX", "1");
+    if (run.kept_voice) ini.set(kGame, "VoiceFX", "1");
+    if (run.kept_music) ini.set(kGame, "Music", "1");
     // LocalPath is the INI's directory (ADR 0004 decision 5) [DESIGN]; the original writes the
     // install directory.
-    ini.set(kGame, "LocalPath", ini_dir(ini_path.parent_path()));
+    ini.set(kGame, "LocalPath", ini_dir(st.ini_path.parent_path()));
     ini.set(kGame, "Path", ini_dir(st.game));
-    const auto key = [&](std::size_t n) { return n < set.ini.dirs.size() ? set.ini.dirs[n] : std::string(); };
+    const auto key = [&](std::size_t n) { return n < st.set.ini.dirs.size() ? st.set.ini.dirs[n] : std::string(); };
     ini.set(kGame, "ShipPath", ini_dir(st.game) + key(0) + "\\");
     ini.set(kGame, "SndPath", ini_dir(st.game) + key(1) + "\\");
     ini.set(kGame, "Games", key(2));
     ini.set(kGame, "RacePath", ini_dir(st.game) + key(2) + "\\");
     ini.set(kGame, "Dead", key(3));
     ini.save();
+}
 
-    // Dialogs 1922, 1774 and 135.
+// Dialogs 1922, 1774 and 135.
+void ask_preferences(Step& st, InstallRun& run, settings::IniFile& ini) {
     int diff = 144, speed = 138;
-    if (ui.difficulty) ui.difficulty(diff, speed);
+    if (st.ui.difficulty) st.ui.difficulty(diff, speed);
     write_difficulty(ini, diff, speed);
     ini.save();
-    write_full(ini, ui.window ? ui.window() : true);
+    write_full(ini, st.ui.window ? st.ui.window() : true);
     ini.save();
-    std::string name, org;
-    if (ui.personalize) ui.personalize(name, org);
-    name = cut_text(name, 0x12);
-    org = cut_text(org, 0x16);
+    if (st.ui.personalize) st.ui.personalize(run.name, run.org);
+    run.name = cut_text(run.name, 0x12);
+    run.org = cut_text(run.org, 0x16);
+}
 
-    // ISPACE.DLL's own rand() state, 1 at load (ISPACE.DLL DGROUP:0xb8c, rng.md) [DESIGN].
-    shell::Rng rng;
-    const auto seed = [&] { return static_cast<std::uint16_t>(ui.tick ? ui.tick() : 0); };
-    const fs::path exe = st.game / "INSPACE.EXE";
+// Ordinal 24 command 9 (seg2:0x43a4): the name record into the new INSPACE.EXE.
+void write_name(Step& st, InstallRun& run, const fs::path& exe, settings::IniFile& ini) {
     std::string why;
-    // Ordinal 24 command 9 (seg2:0x43a4): the name record into the new INSPACE.EXE.
-    bool record_failed = false;
-    if (!write_resource(exe, 5000, 143, name_record(name_org(name, org), rng, seed()), &why)) {
+    if (!write_resource(exe, 5000, 143, name_record(name_org(run.name, run.org), run.rng, tick_seed(st.ui)), &why)) {
         st.log("#5000 143: " + why);
         st.problems.push_back("INSPACE.EXE #5000 143 not written: " + why);
-        record_failed = true;
+        run.record_failed = true;
     }
-    ini.set(kGame, "ThePlayer", the_player(name));
+    ini.set(kGame, "ThePlayer", the_player(run.name));
     ini.save();
-    const int detail = detail_from_polls(speed_polls(ui.tick ? ui.tick : [] {
+}
+
+// The speed test's detail level.
+void write_detail(Step& st, settings::IniFile& ini) {
+    const int detail = detail_from_polls(speed_polls(st.ui.tick ? st.ui.tick : [] {
         static std::uint32_t t = 0;
         return t += 1;
     }));
     ini.set_int(kGame, "Detail", detail);
     ini.save();
+}
 
-    // Registration: seg2:0x130b -> seg2:0x43da [BYTES INSTALL.EXE seg2:0x43da seg2:0x4433
-    // seg2:0x4445]. The three values go to the port INI's [Registration] (ADR 0008 decision 1);
-    // the original resets the SYSTEM.INI and WIN.INI dates, which the port does not touch.
-    // The stored values are those from before the step (see `prior` above) [DESIGN ADR 0008].
-    const RegValues stored{prior.vidsp, prior.pdev, prior.bit32sp};
+// Registration: seg2:0x130b -> seg2:0x43da [BYTES INSTALL.EXE seg2:0x43da seg2:0x4433
+// seg2:0x4445]. The three values go to the port INI's [Registration] (ADR 0008 decision 1);
+// the original resets the SYSTEM.INI and WIN.INI dates, which the port does not touch.
+// The stored values are those from before the step (see `prior` above) [DESIGN ADR 0008].
+void write_registration(Step& st, InstallRun& run, const fs::path& exe, settings::IniFile& ini, Result& res) {
+    std::string why;
+    const RegValues stored{run.prior.vidsp, run.prior.pdev, run.prior.bit32sp};
     int day = 0;
-    if (ui.date) {
+    if (st.ui.date) {
         int year = 0, yday = 0;
-        ui.date(year, yday);
+        st.ui.date(year, yday);
         day = shell::edition_day_value(year, yday);
     } else {
         const std::time_t t = std::time(nullptr);
         if (const std::tm* tm = std::localtime(&t)) day = shell::edition_day_value(tm->tm_year, tm->tm_yday);
     }
     RegValues v;
-    if (set.rule == Rule::kRegister) {
+    if (st.set.rule == Rule::kRegister) {
         // Command 0: seg10:0x5612 (nothing off A: and B:), then seg10:0x4b1a(b, 0). The drive
         // word is the game directory's letter - 0x40 (LocalPath in the original) [DESIGN].
         const char letter = st.game_text.empty() ? 0 : st.game_text[0];
         const int drive = static_cast<int>(static_cast<signed char>(
                               ascii_upper(letter))) - 0x40;
-        const std::vector<std::uint8_t> rec = install_record(rng, drive);
+        const std::vector<std::uint8_t> rec = install_record(run.rng, drive);
         if (!write_resource(exe, 5500, 110, rec, &why)) {
             st.log("#5500 110: " + why);
             st.problems.push_back("INSPACE.EXE #5500 110 not written: " + why);
-            record_failed = true;
+            run.record_failed = true;
         }
-        v = ini_values(0x17, record_x(rec), stored, rng, seed());
+        v = ini_values(0x17, record_x(rec), stored, run.rng, tick_seed(st.ui));
         res.registered = true;  // seg2:0x43da returns 1 -> DGROUP:0x13f6
     } else {
         // Ordinal 10 (0, 0, 0, day, 0x54, 0, 9) -> seg10:0x5b24(0x54, day) [BYTES ISPACE.DLL
         // seg9:0x14da].
-        v = ini_values(0x54, day, stored, rng, seed());
+        v = ini_values(0x54, day, stored, run.rng, tick_seed(st.ui));
     }
     ini.set_int(settings::kRegistrationSection, "vidsp", v.vidsp);
     ini.set_int(settings::kRegistrationSection, "32BitSP", v.bit32sp);
@@ -904,22 +921,60 @@ Result run_install(const SourceSet& set, const fs::path& ini_path, const std::st
     ini.set(settings::kPortSection, kInstalledKey, ini_dir(st.game));
     ini.save();
     st.log(std::string("registration: ") + (res.registered ? "command 0 (registered)" : "trial start"));
+}
 
-    // Dialog 100 [BYTES INSTALL.EXE seg2:0x1627 seg2:0x165f seg2:0x1673]. The original reports
-    // success whatever its record writes did; the port lists what went wrong first, and a
-    // failed record write counts as an unfinished install, so the game does not start on a
-    // copy whose records and values disagree [DESIGN].
+// Dialog 100 [BYTES INSTALL.EXE seg2:0x1627 seg2:0x165f seg2:0x1673]. The original reports
+// success whatever its record writes did; the port lists what went wrong first, and a
+// failed record write counts as an unfinished install, so the game does not start on a
+// copy whose records and values disagree [DESIGN].
+void report_outcome(Step& st, const InstallRun& run, Result& res) {
     if (!st.problems.empty()) {
         std::string text = "The installation is incomplete:";
         for (const std::string& p : st.problems) text += "\n" + p;
-        ask(text, kMbExclamation);
+        ask(st.ui, text, kMbExclamation);
     }
-    res.completed = st.percent == 100 && !record_failed;
+    res.completed = st.percent == 100 && !run.record_failed;
     const char* text = !res.completed ? kDoneCancelled : res.registered ? kDoneValid : kDoneDemo;
-    if (ui.done) {
-        const fs::path* readme = set.find("README.TXT");
-        ui.done(text, readme ? *readme : fs::path());
+    if (st.ui.done) {
+        const fs::path* readme = st.set.find("README.TXT");
+        st.ui.done(text, readme ? *readme : fs::path());
     }
+}
+
+}  // namespace
+
+Result run_install(const SourceSet& set, const fs::path& ini_path, const std::string& default_dir,
+                   Ui& ui) {
+    Result res;
+    res.ini_path = ini_path;
+    res.rule = set.rule;
+    Step st{set, ui, ini_path, {}, {}, false, false, 0, false, {}};
+    InstallRun run;
+
+    // Start-up step 3 [BYTES INSTALL.EXE seg2:0x3d2e].
+    ask(ui, kMsgExitPrograms, kMbExclamation);
+    check_installed_before(st, run);
+    if (!run_first_phase(st)) return res;
+    if (!set.new_install)
+        st.log("the set's INSTALL.EXE records name a previous install; the reinstall and demo "
+               "questions of seg2:0x46af are [OPEN]; installing as new");
+
+    run.c = initial_components(set);
+    run.c.dir = default_dir;
+    if (!choose_game_dir(st, run)) return res;
+    res.game_dir = st.game;
+    if (!make_game_dirs(st)) return res;
+    if (run.c.checked[5]) ask_screen_saver(st);
+    if (!copy_components(st, run)) return res;
+
+    settings::IniFile ini(ini_path);
+    write_game_paths(st, run, ini);
+    ask_preferences(st, run, ini);
+    const fs::path exe = st.game / "INSPACE.EXE";
+    write_name(st, run, exe, ini);
+    write_detail(st, ini);
+    write_registration(st, run, exe, ini, res);
+    report_outcome(st, run, res);
     return res;
 }
 

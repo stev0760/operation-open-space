@@ -9,10 +9,12 @@ namespace is::world {
 // (side << Size) >> 1 [BYTES seg10:0xbbd].
 int16_t side(const World& w, int c) { return sprite_side(static_cast<int16_t>(c), w.size); }
 
-void apply_templates(World& w) {
-    // seg10:0xb94 [BYTES seg10:0xb94-0x145f]
+namespace {
+
+// Pool 0, the icons [BYTES seg10:0xbe5 seg10:0xc34].
+void template_icons(World& w) {
     Pools& p = w.pools;
-    for (int i = 0; i < p.allocated(0); ++i) {  // icons [BYTES seg10:0xbe5 seg10:0xc34]
+    for (int i = 0; i < p.allocated(0); ++i) {
         ObjectRecord& r = p.rec(0, i);
         r.size = side(w, 32);
         r.extent = 256;
@@ -25,6 +27,11 @@ void apply_templates(World& w) {
         r.on_damage.set(kDamageIcon);
         r.capturable = 1;
     }
+}
+
+// Pool 1, the icon fragments.
+void template_icon_fragments(World& w) {
+    Pools& p = w.pools;
     for (int i = 0; i < p.allocated(1); ++i) {
         ObjectRecord& r = p.rec(1, i);
         r.size = side(w, 20);
@@ -44,6 +51,11 @@ void apply_templates(World& w) {
         r.capturable = 0;
         r.blast_size = 1;
     }
+}
+
+// Pool 2, the defenders.
+void template_defenders(World& w) {
+    Pools& p = w.pools;
     for (int i = 0; i < p.allocated(2); ++i) {
         ObjectRecord& r = p.rec(2, i);
         r.size = side(w, 14);
@@ -58,6 +70,11 @@ void apply_templates(World& w) {
         r.on_damage.set(kDamagePool2);
         r.capturable = 0;
     }
+}
+
+// Pool 3, the rocks: the big ones first, then the small ones.
+void template_rocks(World& w) {
+    Pools& p = w.pools;
     const int16_t rocks = p.allocated(kPoolRocks);
     for (int i = 0; i < rocks && i < p.records(kPoolRocks); ++i) {
         ObjectRecord& r = p.rec(kPoolRocks, i);
@@ -87,6 +104,11 @@ void apply_templates(World& w) {
         r.capturable = 0;
         r.fixed = 0;
     }
+}
+
+// Pool 4, the fuel tanks, their size by the meal.
+void template_fuel_tanks(World& w) {
+    Pools& p = w.pools;
     const int16_t c4 = w.meal == 0 ? 36 : 30, g4 = w.meal == 0 ? 6 : 4;
     for (int i = 0; i < p.allocated(kPool4); ++i) {
         ObjectRecord& r = p.rec(kPool4, i);
@@ -103,6 +125,11 @@ void apply_templates(World& w) {
         r.capturable = 1;
         r.fixed = 0;
     }
+}
+
+// Pool 5, the fuel balls.
+void template_fuel_balls(World& w) {
+    Pools& p = w.pools;
     for (int i = 0; i < p.allocated(5); ++i) {
         ObjectRecord& r = p.rec(5, i);
         r.mass = 120;
@@ -114,8 +141,12 @@ void apply_templates(World& w) {
         r.capturable = 0;
         r.fixed = 0;
     }
-    // Pool 6, every allocated record (DGROUP:0x1e10, bound DGROUP:0x92f8): the missile template
-    // [BYTES seg10:0x108a-0x1101] (s2-missile.md 6.1, verified claim 69; M4 s2 MISSILE).
+}
+
+// Pool 6, the missiles, every allocated record (DGROUP:0x1e10, bound DGROUP:0x92f8) [BYTES
+// seg10:0x108a-0x1101] (s2-missile.md 6.1, verified claim 69; M4 s2 MISSILE).
+void template_missiles(World& w) {
+    Pools& p = w.pools;
     for (int i = 0; i < p.allocated(6); ++i) {
         ObjectRecord& r = p.rec(6, i);
         r.mass = 20;
@@ -128,30 +159,43 @@ void apply_templates(World& w) {
         r.capturable = 0;
         r.fixed = 0;
     }
-    {  // pool 7, record 0 (DGROUP:0x1e14), the ambulance [BYTES seg10:0x1103-0x11ac] (verified
-       // claim 70; M4 s2 MISSILE)
-        ObjectRecord& r = p.rec(7, 0);
-        r.size = side(w, 40);
-        r.extent = 320;
-        r.gap = side(w, 6);
-        r.mass = 800;
-        r.hit_sound = 8;
-        r.state = 1;
-        r.max_damage = 800;
-        r.radar_brush = 1;
-        r.blast_size = 7;
-        r.on_destroy.set(kDestroyGeneric);
-        r.radar_draw.set(kRadarShip);
-        r.on_damage.set(kDamagePool7);
-        r.capturable = 0;
-        r.fixed = 0;
-    }
+}
+
+// Pool 7, record 0 (DGROUP:0x1e14), the ambulance [BYTES seg10:0x1103-0x11ac] (verified claim 70;
+// M4 s2 MISSILE).
+void template_ambulance(World& w) {
+    Pools& p = w.pools;
+    ObjectRecord& r = p.rec(7, 0);
+    r.size = side(w, 40);
+    r.extent = 320;
+    r.gap = side(w, 6);
+    r.mass = 800;
+    r.hit_sound = 8;
+    r.state = 1;
+    r.max_damage = 800;
+    r.radar_brush = 1;
+    r.blast_size = 7;
+    r.on_destroy.set(kDestroyGeneric);
+    r.radar_draw.set(kRadarShip);
+    r.on_damage.set(kDamagePool7);
+    r.capturable = 0;
+    r.fixed = 0;
+}
+
+// Pool 8, the gate posts and the hazards.
+void template_posts_and_hazards(World& w) {
+    Pools& p = w.pools;
     for (int i = 0; i < p.allocated(kPoolGatePosts); ++i) {
         ObjectRecord& r = p.rec(kPoolGatePosts, i);
         r.vx = 0;
         r.vy = 0;
         r.capturable = 0;
     }
+}
+
+// Pool 9, the viruses.
+void template_viruses(World& w) {
+    Pools& p = w.pools;
     for (int i = 0; i < p.allocated(kPool9); ++i) {
         ObjectRecord& r = p.rec(kPool9, i);
         r.size = side(w, 38);
@@ -170,6 +214,11 @@ void apply_templates(World& w) {
         r.fixed = 0;
         r.flame = 7;
     }
+}
+
+// Pool 10, the hooks.
+void template_hooks(World& w) {
+    Pools& p = w.pools;
     for (int i = 0; i < p.allocated(10); ++i) {
         ObjectRecord& r = p.rec(10, i);
         r.size = side(w, 12);
@@ -190,6 +239,11 @@ void apply_templates(World& w) {
         r.capturable = 0;
         r.fixed = 0;
     }
+}
+
+// Pool 11, the pods.
+void template_pods(World& w) {
+    Pools& p = w.pools;
     for (int i = 0; i < p.allocated(11); ++i) {
         ObjectRecord& r = p.rec(11, i);
         r.gap = side(w, 4);
@@ -205,6 +259,24 @@ void apply_templates(World& w) {
         r.capturable = 1;
         r.fixed = 0;
     }
+}
+
+}  // namespace
+
+void apply_templates(World& w) {
+    // seg10:0xb94 [BYTES seg10:0xb94-0x145f]
+    template_icons(w);
+    template_icon_fragments(w);
+    template_defenders(w);
+    template_rocks(w);
+    template_fuel_tanks(w);
+    template_fuel_balls(w);
+    template_missiles(w);
+    template_ambulance(w);
+    template_posts_and_hazards(w);
+    template_viruses(w);
+    template_hooks(w);
+    template_pods(w);
     // DGROUP:0x2408 (dword) and DGROUP:0x238c = 0 [BYTES seg10:0x1450].
 }
 

@@ -942,275 +942,348 @@ void ship_place(World& w, RosterHost& h, int i) {
     ship_from_roster(w, i, shp_rec(h, s));
 }
 
-RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
+namespace {
+
+// The working state of build_wave_roster: the slots filled so far and the slots of the wave before.
+struct RosterDraft {
+    bool race_or_duel = false;  // the wave's kind is 6 or 7
+    bool demon = false;         // a Demon's Gate wave
+    int n = 0;                  // [bp-0xe]: the slots filled
+    int old_last = 0;           // the last slot of the wave before
+    int last_saved = 0;         // [bp-0x1c]: the last old slot place_wave_ships searches, 0 in wave 1
+    // The old slots: whether the ship stays, its roster index, its design index, its slot's words.
+    std::array<std::int16_t, 8> kept{}, old_roster{}, old_design{};
+    std::array<SlotWords, 8> saved{};
+    std::int16_t same_team = 0;         // [bp-0x2a]: the seated known ships of the player's team
+    std::int16_t avengers_to_come = 0;  // [bp-0x32]: the avengers no seated ship has taken the place of
+    std::int16_t known_roster = 0;      // [bp-0xa0]: pick_known's last answer
+    bool known_roster_set = false;
+};
+
+// The head: the wanted counts within their limits, every slot marked fresh, the mode's first free
+// slot [BYTES seg14:0x10-0xf1].
+void settle_wanted_counts(World& w, RosterHost& h, int mode, RosterDraft& draft, std::array<std::int16_t, 8>& fresh) {
     RosterWords& rw = roster_words();
-    RosterBuild out;
-    const bool k67 = w.kind == 6 || w.kind == 7;
-    const bool demon = w.handover.demons_gate != 0;
-    // ---- the head [BYTES seg14:0x10-0xf1]
-    if (h.demo_death() != 0 && !k67) {
+    if (h.demo_death() != 0 && !draft.race_or_duel) {
         if (w.teammates < 1) w.teammates = 1;
         if (w.opponents < 1) w.opponents = 1;
         if (w.opponents > 7) w.opponents = 7;
         h.clear_demo_death();
     }
     w.opponents = min16(sub16(7, w.patrol_wanted), w.opponents);  // [BYTES seg14:0x52-0x62]
-    std::array<std::int16_t, 8>& fresh = out.fresh;
     fresh.fill(1);                                        // [BYTES seg14:0x65-0x7b]
     rw.mode = static_cast<std::int16_t>(mode);            // [BYTES seg14:0x7d-0x80]
     rw.enforcer_shp.fill(0);                              // [BYTES seg14:0x83-0x8e]
     if (w.opponents > 2) {                                // [BYTES seg14:0x91-0xca]
-        if (w.detail < 2 && !k67) {
+        if (w.detail < 2 && !draft.race_or_duel) {
             w.opponents = sub16(w.opponents, 1);
             if (w.score_level > 0) w.score_level = add16(w.score_level, 1);
         }
         w.opponents = min16(add16(w.detail, 3), w.opponents);
     }
-    int n = 0;  // [bp-0xe]
     if (mode >= 0) {  // [BYTES seg14:0xcd-0xda]
         w.opponents = add16(w.last_ship, 1);
-        n = w.opponents;
+        draft.n = w.opponents;
     }
-    if (k67) {  // [BYTES seg14:0xdd-0xf1]
+    if (draft.race_or_duel) {  // [BYTES seg14:0xdd-0xf1]
         w.patrol_wanted = 0;
         w.warrant = -1;
     }
-    // The old slots, saved at the entry [BYTES seg14:0x1c8-0x230].
-    const int old_last = std::min<int>(w.last_ship, kShipCount - 1);
-    int last_saved = 0;                     // [bp-0x1c]
-    std::array<std::int16_t, 8> kept{}, oldR{}, oldD{};
-    std::array<SlotWords, 8> saved{};
-    std::int16_t same = 0;                  // [bp-0x2a]
-    std::int16_t c = 0;                     // [bp-0x32]
-    if (mode == -1) {
-        if (w.wave > 1) {  // the pull of every relation byte toward the team's diagonal [BYTES seg14:0x104-0x183]
-            last_saved = old_last;
-            for (int r = 0; r <= roster_last(w); ++r) {
-                RosterRecord& K = w.roster[static_cast<std::size_t>(r)];
-                const std::int16_t T = team_word(mul16(s8(static_cast<std::uint8_t>(K.team)), 9));
-                for (int j = 0; j <= roster_last(w); ++j) {
-                    std::uint8_t& b = roster_byte(K, rosw::kRelation + j);
-                    static bool once = false;
-                    const std::int16_t q1 = q16(mul16(sub16(mul16(s8(b), 10), T), 9), 10, once, "seg14:0x161");
-                    b = lo8(q16(add16(q1, T), 10, once, "seg14:0x16b"));
+}
+
+// The pull of every relation byte toward the team's diagonal [BYTES seg14:0x104-0x183].
+void pull_relations_to_team(World& w) {
+    for (int r = 0; r <= roster_last(w); ++r) {
+        RosterRecord& K = w.roster[static_cast<std::size_t>(r)];
+        const std::int16_t T = team_word(mul16(s8(static_cast<std::uint8_t>(K.team)), 9));
+        for (int j = 0; j <= roster_last(w); ++j) {
+            std::uint8_t& b = roster_byte(K, rosw::kRelation + j);
+            static bool once = false;
+            const std::int16_t q1 = q16(mul16(sub16(mul16(s8(b), 10), T), 9), 10, once, "seg14:0x161");
+            b = lo8(q16(add16(q1, T), 10, once, "seg14:0x16b"));
+        }
+    }
+}
+
+// The old slots, saved at the entry [BYTES seg14:0x1c8-0x230].
+void save_old_slots(World& w, RosterHost& h, RosterDraft& draft) {
+    for (int j = 0; j <= draft.old_last; ++j) {
+        const auto jj = static_cast<std::size_t>(j);
+        draft.kept[jj] = 0;
+        draft.old_roster[jj] = w.ship(j).roster_index;
+        draft.old_design[jj] = w.ship(j).design_index;
+        draft.saved[jj] = h.slot_words(j);
+    }
+}
+
+// The directory's known ships, while the wave's budget lasts [BYTES seg14:0x485-0x5d9].
+void seat_known_ships(World& w, RosterHost& h, RosterDraft& draft, std::array<std::int16_t, 8>& fresh) {
+    for (int k = 0; k < 8; ++k) {
+        if (add16(mul16(w.avenger_count, 30), w.budget_spent) > w.budget) break;  // [BYTES seg14:0x5cc-0x5d9]
+        const std::uint8_t b = dir_byte(w.dir(), k);
+        if (b == 0xff) continue;
+        const int R = s8(b);
+        if (!(draft.n < 6)) continue;
+        if (!(s8(rec(w, R, "seg14:0x4dc").run) < 5)) continue;
+        if (!ship_accepted(w, h.ships(), h.bodies(), R)) continue;  // seg14:0x455c(R), the roster index [BYTES seg14:0x4fb]
+        w.ship(draft.n).roster_index = static_cast<std::int16_t>(R);
+        if (w.restored == 0) fresh[static_cast<std::size_t>(draft.n)] = 0;  // [BYTES seg14:0x525-0x531]
+        const std::uint8_t pt = static_cast<std::uint8_t>(rec(w, w.player_roster, "seg14:0x53f").team);
+        const std::uint8_t rt = static_cast<std::uint8_t>(rec(w, R, "seg14:0x54d").team);
+        if (pt == rt) draft.same_team = add16(draft.same_team, 1);
+        w.budget_spent = add16(w.budget_spent, 40);  // [BYTES seg14:0x556]
+        for (int a = 0; a < w.avenger_count; ++a) {  // [BYTES seg14:0x562-0x5ae] (verify O8: +100 here)
+            std::int16_t& L = *avenger(w, a);
+            if (L == R || add16(L, s8(rt)) == 0 || (L == 100 && rt == 3)) L = -120;
+        }
+        ++draft.n;
+        if (add16(add16(mul16(w.avenger_count, 30), w.budget_spent), 40) > w.budget) break;  // [BYTES seg14:0x5b0-0x5c1]
+    }
+}
+
+// The opponents raised to the slots filled and to the avengers still to come [BYTES seg14:0x5dd-0x66c].
+void raise_opponents(World& w, int mode, RosterDraft& draft) {
+    if (((draft.same_team == 0 && w.teammates != 0) || w.patrol_wanted != 0) && mode == -1 &&
+        !draft.race_or_duel && !draft.demon)
+        w.opponents = min16(max16(static_cast<std::int16_t>(draft.n), w.opponents), 7);
+    if (!draft.race_or_duel && !draft.demon) {
+        draft.avengers_to_come = 0;
+        for (int a = 0; a < w.avenger_count; ++a)
+            if (*avenger(w, a) != -120) ++draft.avengers_to_come;
+        w.opponents = max16(w.opponents, static_cast<std::int16_t>(draft.avengers_to_come + draft.n - 1));
+    }
+}
+
+// The teammates [BYTES seg14:0x680-0x6fc].
+void add_teammates(World& w, RosterHost& h, int mode, RosterDraft& draft) {
+    if (mode == -1 || player_team(w) == mode) {
+        if (mode != -1) {
+            w.teammates = 1;
+            draft.same_team = 0;
+        }
+        for (int k = draft.same_team; k < w.teammates; ++k) {
+            if (!(draft.n < 7)) continue;
+            const int s = pick_design(w, h, 1, draft.n);
+            draft.known_roster = static_cast<std::int16_t>(pick_known(w, h, 1, draft.n));
+            draft.known_roster_set = true;
+            if (s != -1) {
+                roster_take(w, h, draft.n, s, draft.known_roster);
+                ++draft.n;
+            }
+        }
+    }
+}
+
+// The other teams [BYTES seg14:0x723-0x795].
+void add_other_teams(World& w, RosterHost& h, int mode, RosterDraft& draft) {
+    if (mode == -1 || (player_team(w) != mode && mode <= 6)) {
+        for (int k = draft.n; k <= w.opponents; ++k) {
+            if (draft.n >= kShipCount) {
+                // The loop has no cap of its own; ship 8 would be the next table [DESIGN ADR 0016].
+                static bool once = false;
+                guard_todo(once, "seg14:0x0's other-teams loop past ship 7 stops", "seg14:0x74a");
+                break;
+            }
+            const int s = pick_design(w, h, 4, draft.n);
+            if (mode == -1) {
+                draft.known_roster = static_cast<std::int16_t>(pick_known(w, h, 4, draft.n));
+                draft.known_roster_set = true;
+            } else if (!draft.known_roster_set) {
+                // [bp-0xa0] is unwritten in a call-in that skipped the teammates
+                // (verify claim 14); 0 [DESIGN ADR 0016].
+                static bool once = false;
+                guard_todo(once, "seg14:0x0's unwritten [bp-0xa0] reads 0", "seg14:0x777");
+            }
+            if (s != -1) {
+                roster_take(w, h, draft.n, s, draft.known_roster);
+                ++draft.n;
+            }
+        }
+    }
+}
+
+// The Enforcers, and Demon's Gate's own ship [BYTES seg14:0x797-0x8e1].
+void add_enforcers(World& w, RosterHost& h, int mode, RosterDraft& draft) {
+    RosterWords& rw = roster_words();
+    if (draft.n < 8) {
+        if (!draft.demon) {
+            if (mode == -1 || mode == 0x14) {
+                const bool warrant = w.warrant != -1 && ship_with_roster(w, w.warrant, draft.n) != -1;
+                if (warrant || mode == 0x14) {  // the Terminator [BYTES seg14:0x7d2-0x7f5]
+                    const int s = pick_design(w, h, 5, draft.n);
+                    rw.enforcer_shp[0] = static_cast<std::int16_t>(s);
+                    w.ship(draft.n).roster_index = -1;
+                    set_ship_sb(w.ship(draft.n), pw::kClass, 0);
+                    ++draft.n;
+                    if (w.score_level > 6 && ship_with_roster(w, w.warrant, draft.n) == w.player &&
+                        static_cast<std::int8_t>(w.crimes[0]) > 2 && draft.n < 7) {  // a second one [BYTES seg14:0x7f8-0x830]
+                        w.ship(draft.n).roster_index = -1;
+                        set_ship_sb(w.ship(draft.n), pw::kClass, 0);
+                        ++draft.n;
+                    }
                 }
             }
+            if ((w.patrol_wanted != 0 && mode == -1 && rw.enforcer_shp[0] <= 0 && add16(w.budget_spent, 25) < w.budget) ||
+                mode == 0x16) {  // a Patrol officer [BYTES seg14:0x833-0x884]
+                if (draft.n < kShipCount) {
+                    const int s = pick_design(w, h, 2, draft.n);
+                    rw.enforcer_shp[2] = rw.enforcer_shp[3] = static_cast<std::int16_t>(s);
+                    w.ship(draft.n).roster_index = -1;
+                    set_ship_sb(w.ship(draft.n), pw::kClass, 3);
+                    w.budget_spent = add16(w.budget_spent, 40);
+                    ++draft.n;
+                } else {
+                    static bool once = false;
+                    guard_todo(once, "the Patrol slot past ship 7 is skipped (verify O13)", "seg14:0x859");
+                }
+            }
+            if (mode == 0x15) {  // an Interceptor [BYTES seg14:0x887-0x8b5]
+                if (draft.n < kShipCount) {
+                    const int s = pick_design(w, h, 3, draft.n);
+                    rw.enforcer_shp[1] = static_cast<std::int16_t>(s);
+                    w.ship(draft.n).roster_index = -1;
+                    set_ship_sb(w.ship(draft.n), pw::kClass, 1);
+                    w.budget_spent = add16(w.budget_spent, 50);
+                    ++draft.n;
+                } else {
+                    static bool once = false;
+                    guard_todo(once, "the Interceptor slot past ship 7 is skipped (verify O13)", "seg14:0x88d");
+                }
+            }
+        }
+        if (mode == 0x13 && draft.n < kShipCount) {  // Demon's Gate's own ship [BYTES seg14:0x8b8-0x8e1]
+            const int s = pick_design(w, h, 0, draft.n);
+            w.known_ship_score = -3000;
+            roster_take(w, h, draft.n, s, 0);
+            ++draft.n;
+        }
+    }
+}
+
+// The slot cache: a ship that stays keeps its slot's words, the other slots are freed
+// [BYTES seg14:0x8e4-0xa1d].
+void carry_slot_cache(World& w, RosterHost& h, RosterDraft& draft, std::array<std::int16_t, 8>& fresh) {
+    for (int j = 0; j <= draft.old_last; ++j) {  // [BYTES seg14:0x8f5-0x963]
+        const auto jj = static_cast<std::size_t>(j);
+        if (draft.old_roster[jj] != -1)
+            for (int m = 0; m < draft.n; ++m)
+                if (w.ship(m).roster_index == draft.old_roster[jj]) draft.kept[jj] = 1;
+        if (draft.kept[jj] == 0) {
+            if (DesignRating* d = design_at(w, draft.old_design[jj])) d->in_use = 0;  // DGROUP:0x9720 [BYTES seg14:0x92a-0x930]
+            h.slot_free(j);  // seg10:0x1eb6(j, old_design[j], 1)
+        }
+    }
+    for (int k = 0; k < draft.n; ++k) {  // [BYTES seg14:0x965-0x9fc]
+        const auto kk = static_cast<std::size_t>(k);
+        fresh[kk] = 1;
+        for (int m = 0; m <= draft.old_last; ++m) {
+            const auto mm = static_cast<std::size_t>(m);
+            if (draft.old_roster[mm] != w.ship(k).roster_index || w.ship(k).roster_index == -1) continue;
+            fresh[kk] = 0;
+            if (m != k) {
+                h.set_slot_words(k, draft.saved[mm]);
+                if (draft.saved[mm].dc == h.slot_words(m).dc) h.set_slot_words(m, SlotWords{});  // [BYTES seg14:0x9cb-0x9df]
+            }
+            break;
+        }
+    }
+    for (int k = draft.n; k < 8; ++k) h.slot_free(k);  // seg10:0x1eb6(k, -1, 0) [BYTES seg14:0x9ff-0xa1d]
+}
+
+// The design indices and seg14:0x1430 per ship [BYTES seg14:0xa90-0xb5e].
+void place_wave_ships(World& w, RosterHost& h, const RosterDraft& draft, const std::array<std::int16_t, 8>& fresh) {
+    for (int k = 0; k < draft.n; ++k) {
+        ShipRecord& K = w.ship(k);
+        if (fresh[static_cast<std::size_t>(k)] == 0) {
+            if (k != w.player) {
+                for (int m = 0; m <= draft.last_saved; ++m)
+                    if (draft.old_roster[static_cast<std::size_t>(m)] == K.roster_index) {
+                        K.design_index = draft.old_design[static_cast<std::size_t>(m)];
+                        break;
+                    }
+            }
+        } else {
+            for (std::int16_t d = 0; d < 10; ++d) {
+                bool free = true;
+                for (int m = 0; m <= draft.last_saved; ++m)
+                    if (draft.old_design[static_cast<std::size_t>(m)] == d &&
+                        draft.kept[static_cast<std::size_t>(m)] != 0)
+                        free = false;
+                for (int m = 0; m < k; ++m)
+                    if (w.ship(m).design_index == d) free = false;
+                if (free) {
+                    K.design_index = d;
+                    break;
+                }
+            }
+        }
+        ship_place(w, h, k);
+    }
+}
+
+// The per-ship loop: the slot words, the purchases and the sheet's tail
+// [BYTES seg14:0xb7d-0xcf9 seg14:0xd03-0xd9d].
+void finish_ships(World& w, RosterHost& h, int mode, const std::array<std::int16_t, 8>& fresh) {
+    RosterWords& rw = roster_words();
+    for (int i = rw.first; i <= w.last_ship && i < kShipCount; ++i) {
+        w.ship(i).sprite_slot = static_cast<std::int16_t>(i);       // +0x50 [BYTES seg14:0xd0a]
+        if (DesignRating* d = design_at(w, i)) d->own_index = static_cast<std::int16_t>(i);  // design i +0x3a [BYTES seg14:0xd12]
+        if (fresh[static_cast<std::size_t>(i)] != 0 || w.wave == 1 || mode != -1)       // [BYTES seg14:0xd1a-0xd2b]
+            h.purchases(w, i);                                       // seg16:0x3784(i, 1)
+        h.ship_tail(w, i);
+    }
+}
+
+}  // namespace
+
+RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
+    RosterWords& rw = roster_words();
+    RosterBuild out;
+    std::array<std::int16_t, 8>& fresh = out.fresh;
+    RosterDraft draft;
+    draft.race_or_duel = w.kind == 6 || w.kind == 7;
+    draft.demon = w.handover.demons_gate != 0;
+    settle_wanted_counts(w, h, mode, draft, fresh);
+    draft.old_last = std::min<int>(w.last_ship, kShipCount - 1);
+    if (mode == -1) {
+        if (w.wave > 1) {
+            draft.last_saved = draft.old_last;
+            pull_relations_to_team(w);
         }
         if (w.patrol_wanted != 0 || w.warrant != -1) {  // [BYTES seg14:0x18a-0x1af]
             if (w.opponents > 2) w.opponents = sub16(w.opponents, 1);
             if (w.opponents < w.teammates) w.teammates = w.opponents;
         }
         rw.first = 0;  // [BYTES seg14:0x1bb]
-        n = 0;
+        draft.n = 0;
         if (w.wave == 1) w.ship(0).roster_index = -1;  // DGROUP:0x7166 [BYTES seg14:0x1c8-0x1cf]
-        for (int j = 0; j <= old_last; ++j) {
-            const auto jj = static_cast<std::size_t>(j);
-            kept[jj] = 0;
-            oldR[jj] = w.ship(j).roster_index;
-            oldD[jj] = w.ship(j).design_index;
-            saved[jj] = h.slot_words(j);
-        }
+        save_old_slots(w, h, draft);
         // ---- the player [BYTES seg14:0x232-0x47e] (roster.h roster_placement)
         const RosterPlacement rp = roster_placement(w, h.ships(), h.bodies(), h.main_ship(), h.rng(), h.pilot());
         if (rp.pick.rewrite) h.main_ship_rewritten();
         fresh[0] = rp.fresh_ship ? 1 : 0;
-        n = 1;  // [BYTES seg14:0x482]
-        // ---- the directory's known ships [BYTES seg14:0x485-0x5d9]
-        if (w.added == 0 && !demon && !k67) {
-            for (int k = 0; k < 8; ++k) {
-                if (add16(mul16(w.avenger_count, 30), w.budget_spent) > w.budget) break;  // [BYTES seg14:0x5cc-0x5d9]
-                const std::uint8_t b = dir_byte(w.dir(), k);
-                if (b == 0xff) continue;
-                const int R = s8(b);
-                if (!(n < 6)) continue;
-                if (!(s8(rec(w, R, "seg14:0x4dc").run) < 5)) continue;
-                if (!ship_accepted(w, h.ships(), h.bodies(), R)) continue;  // seg14:0x455c(R), the roster index [BYTES seg14:0x4fb]
-                w.ship(n).roster_index = static_cast<std::int16_t>(R);
-                if (w.restored == 0) fresh[static_cast<std::size_t>(n)] = 0;  // [BYTES seg14:0x525-0x531]
-                const std::uint8_t pt = static_cast<std::uint8_t>(rec(w, w.player_roster, "seg14:0x53f").team);
-                const std::uint8_t rt = static_cast<std::uint8_t>(rec(w, R, "seg14:0x54d").team);
-                if (pt == rt) same = add16(same, 1);
-                w.budget_spent = add16(w.budget_spent, 40);  // [BYTES seg14:0x556]
-                for (int a = 0; a < w.avenger_count; ++a) {  // [BYTES seg14:0x562-0x5ae] (verify O8: +100 here)
-                    std::int16_t& L = *avenger(w, a);
-                    if (L == R || add16(L, s8(rt)) == 0 || (L == 100 && rt == 3)) L = -120;
-                }
-                ++n;
-                if (add16(add16(mul16(w.avenger_count, 30), w.budget_spent), 40) > w.budget) break;  // [BYTES seg14:0x5b0-0x5c1]
-            }
+        draft.n = 1;  // [BYTES seg14:0x482]
+        if (w.added == 0 && !draft.demon && !draft.race_or_duel) {
+            seat_known_ships(w, h, draft, fresh);
         }
     }
-    // ---- the counts [BYTES seg14:0x5dd-0x66c]
-    if (((same == 0 && w.teammates != 0) || w.patrol_wanted != 0) && mode == -1 && !k67 && !demon)
-        w.opponents = min16(max16(static_cast<std::int16_t>(n), w.opponents), 7);
-    if (!k67 && !demon) {
-        c = 0;
-        for (int a = 0; a < w.avenger_count; ++a)
-            if (*avenger(w, a) != -120) ++c;
-        w.opponents = max16(w.opponents, static_cast<std::int16_t>(c + n - 1));
-    }
-    bool full = n > w.opponents && w.warrant == -1;  // [BYTES seg14:0x66f-0x67c]
-    std::int16_t r0 = 0;  // [bp-0xa0]
-    bool r0_set = false;
+    raise_opponents(w, mode, draft);
+    bool full = draft.n > w.opponents && w.warrant == -1;  // [BYTES seg14:0x66f-0x67c]
     if (!full) {
-        // ---- the teammates [BYTES seg14:0x680-0x6fc]
-        if (mode == -1 || player_team(w) == mode) {
-            if (mode != -1) {
-                w.teammates = 1;
-                same = 0;
-            }
-            for (int k = same; k < w.teammates; ++k) {
-                if (!(n < 7)) continue;
-                const int s = pick_design(w, h, 1, n);
-                r0 = static_cast<std::int16_t>(pick_known(w, h, 1, n));
-                r0_set = true;
-                if (s != -1) {
-                    roster_take(w, h, n, s, r0);
-                    ++n;
-                }
-            }
-        }
-        if (!k67 && !demon) w.opponents = max16(w.opponents, static_cast<std::int16_t>(c + n - 1));  // [BYTES seg14:0x6fe-0x720]
-        // ---- the other teams [BYTES seg14:0x723-0x795]
-        if (mode == -1 || (player_team(w) != mode && mode <= 6)) {
-            for (int k = n; k <= w.opponents; ++k) {
-                if (n >= kShipCount) {
-                    // The loop has no cap of its own; ship 8 would be the next table [DESIGN ADR 0016].
-                    static bool once = false;
-                    guard_todo(once, "seg14:0x0's other-teams loop past ship 7 stops", "seg14:0x74a");
-                    break;
-                }
-                const int s = pick_design(w, h, 4, n);
-                if (mode == -1) {
-                    r0 = static_cast<std::int16_t>(pick_known(w, h, 4, n));
-                    r0_set = true;
-                } else if (!r0_set) {
-                    // [bp-0xa0] is unwritten in a call-in that skipped the teammates
-                    // (verify claim 14); 0 [DESIGN ADR 0016].
-                    static bool once = false;
-                    guard_todo(once, "seg14:0x0's unwritten [bp-0xa0] reads 0", "seg14:0x777");
-                }
-                if (s != -1) {
-                    roster_take(w, h, n, s, r0);
-                    ++n;
-                }
-            }
-        }
-        // ---- the Enforcers [BYTES seg14:0x797-0x8e1]
-        if (n < 8) {
-            if (!demon) {
-                if (mode == -1 || mode == 0x14) {
-                    const bool warrant = w.warrant != -1 && ship_with_roster(w, w.warrant, n) != -1;
-                    if (warrant || mode == 0x14) {  // the Terminator [BYTES seg14:0x7d2-0x7f5]
-                        const int s = pick_design(w, h, 5, n);
-                        rw.enforcer_shp[0] = static_cast<std::int16_t>(s);
-                        w.ship(n).roster_index = -1;
-                        set_ship_sb(w.ship(n), pw::kClass, 0);
-                        ++n;
-                        if (w.score_level > 6 && ship_with_roster(w, w.warrant, n) == w.player &&
-                            static_cast<std::int8_t>(w.crimes[0]) > 2 && n < 7) {  // a second one [BYTES seg14:0x7f8-0x830]
-                            w.ship(n).roster_index = -1;
-                            set_ship_sb(w.ship(n), pw::kClass, 0);
-                            ++n;
-                        }
-                    }
-                }
-                if ((w.patrol_wanted != 0 && mode == -1 && rw.enforcer_shp[0] <= 0 && add16(w.budget_spent, 25) < w.budget) ||
-                    mode == 0x16) {  // a Patrol officer [BYTES seg14:0x833-0x884]
-                    if (n < kShipCount) {
-                        const int s = pick_design(w, h, 2, n);
-                        rw.enforcer_shp[2] = rw.enforcer_shp[3] = static_cast<std::int16_t>(s);
-                        w.ship(n).roster_index = -1;
-                        set_ship_sb(w.ship(n), pw::kClass, 3);
-                        w.budget_spent = add16(w.budget_spent, 40);
-                        ++n;
-                    } else {
-                        static bool once = false;
-                        guard_todo(once, "the Patrol slot past ship 7 is skipped (verify O13)", "seg14:0x859");
-                    }
-                }
-                if (mode == 0x15) {  // an Interceptor [BYTES seg14:0x887-0x8b5]
-                    if (n < kShipCount) {
-                        const int s = pick_design(w, h, 3, n);
-                        rw.enforcer_shp[1] = static_cast<std::int16_t>(s);
-                        w.ship(n).roster_index = -1;
-                        set_ship_sb(w.ship(n), pw::kClass, 1);
-                        w.budget_spent = add16(w.budget_spent, 50);
-                        ++n;
-                    } else {
-                        static bool once = false;
-                        guard_todo(once, "the Interceptor slot past ship 7 is skipped (verify O13)", "seg14:0x88d");
-                    }
-                }
-            }
-            if (mode == 0x13 && n < kShipCount) {  // Demon's Gate's own ship [BYTES seg14:0x8b8-0x8e1]
-                const int s = pick_design(w, h, 0, n);
-                w.known_ship_score = -3000;
-                roster_take(w, h, n, s, 0);
-                ++n;
-            }
-        }
+        add_teammates(w, h, mode, draft);
+        if (!draft.race_or_duel && !draft.demon)  // [BYTES seg14:0x6fe-0x720]
+            w.opponents = max16(w.opponents, static_cast<std::int16_t>(draft.avengers_to_come + draft.n - 1));
+        add_other_teams(w, h, mode, draft);
+        add_enforcers(w, h, mode, draft);
     }
-    // ---- the tail [BYTES seg14:0x8e4-0xa1d]: the slot cache
-    if (mode == -1 && w.restored == 0) {
-        for (int j = 0; j <= old_last; ++j) {  // [BYTES seg14:0x8f5-0x963]
-            const auto jj = static_cast<std::size_t>(j);
-            if (oldR[jj] != -1)
-                for (int m = 0; m < n; ++m)
-                    if (w.ship(m).roster_index == oldR[jj]) kept[jj] = 1;
-            if (kept[jj] == 0) {
-                if (DesignRating* d = design_at(w, oldD[jj])) d->in_use = 0;  // DGROUP:0x9720 [BYTES seg14:0x92a-0x930]
-                h.slot_free(j);                                               // seg10:0x1eb6(j, oldD[j], 1)
-            }
-        }
-        for (int k = 0; k < n; ++k) {  // [BYTES seg14:0x965-0x9fc]
-            const auto kk = static_cast<std::size_t>(k);
-            fresh[kk] = 1;
-            for (int m = 0; m <= old_last; ++m) {
-                const auto mm = static_cast<std::size_t>(m);
-                if (oldR[mm] != w.ship(k).roster_index || w.ship(k).roster_index == -1) continue;
-                fresh[kk] = 0;
-                if (m != k) {
-                    h.set_slot_words(k, saved[mm]);
-                    if (saved[mm].dc == h.slot_words(m).dc) h.set_slot_words(m, SlotWords{});  // [BYTES seg14:0x9cb-0x9df]
-                }
-                break;
-            }
-        }
-        for (int k = n; k < 8; ++k) h.slot_free(k);  // seg10:0x1eb6(k, -1, 0) [BYTES seg14:0x9ff-0xa1d]
-    }
+    if (mode == -1 && w.restored == 0) carry_slot_cache(w, h, draft, fresh);
     // ---- the counts [BYTES seg14:0xa1f-0xa84]
-    w.last_ship = static_cast<std::int16_t>(n - 1);
-    w.pools.resize(w.roles.ships, static_cast<std::int16_t>(n));
-    w.pools.set_in_use(w.roles.ships, static_cast<std::int16_t>(n));
-    out.count = n;
+    w.last_ship = static_cast<std::int16_t>(draft.n - 1);
+    w.pools.resize(w.roles.ships, static_cast<std::int16_t>(draft.n));
+    w.pools.set_in_use(w.roles.ships, static_cast<std::int16_t>(draft.n));
+    out.count = draft.n;
     if (mode == -1) {
-        // ---- the design indices and seg14:0x1430 per ship [BYTES seg14:0xa90-0xb5e]
-        for (int k = 0; k < n; ++k) {
-            ShipRecord& K = w.ship(k);
-            if (fresh[static_cast<std::size_t>(k)] == 0) {
-                if (k != w.player) {
-                    for (int m = 0; m <= last_saved; ++m)
-                        if (oldR[static_cast<std::size_t>(m)] == K.roster_index) {
-                            K.design_index = oldD[static_cast<std::size_t>(m)];
-                            break;
-                        }
-                }
-            } else {
-                for (std::int16_t d = 0; d < 10; ++d) {
-                    bool free = true;
-                    for (int m = 0; m <= last_saved; ++m)
-                        if (oldD[static_cast<std::size_t>(m)] == d && kept[static_cast<std::size_t>(m)] != 0) free = false;
-                    for (int m = 0; m < k; ++m)
-                        if (w.ship(m).design_index == d) free = false;
-                    if (free) {
-                        K.design_index = d;
-                        break;
-                    }
-                }
-            }
-            ship_place(w, h, k);
-        }
+        place_wave_ships(w, h, draft, fresh);
         rw.first = 0;
     } else {
         const int L = w.last_ship;  // [BYTES seg14:0xb66-0xb7a]
@@ -1220,14 +1293,7 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
         }
         rw.first = static_cast<std::int16_t>(L);
     }
-    // ---- the per-ship loop [BYTES seg14:0xb7d-0xcf9 seg14:0xd03-0xd9d]
-    for (int i = rw.first; i <= w.last_ship && i < kShipCount; ++i) {
-        w.ship(i).sprite_slot = static_cast<std::int16_t>(i);       // +0x50 [BYTES seg14:0xd0a]
-        if (DesignRating* d = design_at(w, i)) d->own_index = static_cast<std::int16_t>(i);  // design i +0x3a [BYTES seg14:0xd12]
-        if (fresh[static_cast<std::size_t>(i)] != 0 || w.wave == 1 || mode != -1)       // [BYTES seg14:0xd1a-0xd2b]
-            h.purchases(w, i);                                       // seg16:0x3784(i, 1)
-        h.ship_tail(w, i);
-    }
+    finish_ships(w, h, mode, fresh);
     if (mode == -1) h.weapon_images();  // [BYTES seg14:0xda0-0xdbb]
     w.warrant = -1;                     // [BYTES seg14:0xdbd]
     rw.first = 0;                       // [BYTES seg14:0xdc5]

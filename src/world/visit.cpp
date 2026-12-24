@@ -517,63 +517,53 @@ void visit_free_spot(VisitCtx& c, std::int16_t& x, std::int16_t& y) {
     }
 }
 
-// ---- the entry and seg16:0xcfe -------------------------------------------------------------------
-void visit_begin(VisitCtx& c) {
-    c.v.phase = 0;  // DGROUP:0x914a = 0 [BYTES seg7:0x600]
-    visit(c, 1);    // seg16:0xcfe(1) [BYTES seg7:0x608]
+// ---- the phases of seg16:0xcfe ------------------------------------------------------------------
+namespace {
+
+// The steps of visit() below. A step that returns bool returns whether the phase ends with
+// seg16:0x17f5's phase++; one that serves several phases switches on DGROUP:0x914a again. `S` is the
+// served ship's record and `now` the pass's tick, both read at visit()'s entry.
+
+// Phase 0: the visit's words, the layout and the landing scene [BYTES seg16:0xd77-0xdb6] (verified
+// claims 4-5).
+void begin_landing(VisitCtx& c) {
+    VisitState& v = c.v;
+    c.h.enter_calls();  // seg10:0xa856, seg11:0x2f0 (and the scene's own calls)
+    if (v.demon != 0)
+        v.w959a = 1;
+    else
+        v.w9662 = 0;
+    v.left_on = v.demon != 0 ? 1 : 0;
+    {
+        // s4 of the player's roster record (bytes +0x7a, +0x7b) [BYTES seg16:0xdc1-0xdea].
+        const ShipRecord& P = player(c);
+        const int a = static_cast<std::int8_t>(c.ph.roster_byte(P.roster_index, rosw::kSize));
+        const int b = static_cast<std::int8_t>(c.ph.roster_byte(P.roster_index, rosw::kGap));
+        v.s4 = mul16(add16(lo16(a), idiv16(lo16(b - 6), 2)), 4);
+    }
+    {
+        // The width DGROUP:0x90ea, the client height DGROUP:0x10 and the play height
+        // DGROUP:0x90ec (M4 s6 PAD, binding 9) [BYTES seg16:0x1fbc seg16:0x1ff5 seg15:0x483d].
+        const int ch = c.h.client_height();
+        v.lay = visit_layout(c.w.W, ch > 0 ? ch : c.w.H, c.w.H);
+    }
+    landing(c);  // seg15:0x302e
+    if (c.w.served_ship == c.w.player) {
+        c.w.scores_due = 0;  // [BYTES seg16:0xdae]
+        c.w.wave_end_due = 0;  // [BYTES seg16:0xdb2]
+    }
+    // DGROUP:0x952c keeps phase 0's value until seg15:0x374c(1)'s seg16:0x1f78 opens the left
+    // monitor's record (descent, visit_panels), so Ctrl counts at this frame and at the
+    // sub-step 0 frames (s6-pacing.md plan item 4) [BYTES seg16:0xd83-0xd90 seg15:0x3859
+    // seg16:0x2e31].
 }
 
-void visit(VisitCtx& c, int repaint) {
+// Phases 2, 4 and 6: the ship is on the pad; the texts for its landing, its shape and what it needs.
+bool report_condition(VisitCtx& c, ShipRecord& S) {
     VisitState& v = c.v;
     Shop& s = c.s;
-    // [BYTES seg16:0xd0d-0xd37] (verified claim 2)
-    if (repaint != 0) {
-        if ((v.phase > 0 || v.phase == -1) && (v.phase >= 2 || v.descent >= 1))
-            redraw(c);  // seg16:0x2144
-        return;
-    }
-    if (s.dlg != 0) return;  // DGROUP:0x9532 (verified claim 1) [BYTES seg16:0xd3b-0xd40]
-    // [BYTES seg16:0xd44-0xd6b] (verified claim 3)
-    if (c.h.ctrl_held() && v.left_on == 0 && v.descent != 1) v.fast = 1;
-    if (c.h.quick_intro() > 1) v.fast = 1;
-    const std::uint32_t now = c.h.now();
-    ShipRecord& S = served(c);
-    bool advance = true;  // the cases that `break` reach seg16:0x17f5: phase++
+    bool advance = true;
     switch (v.phase) {
-    case 0:  // [BYTES seg16:0xd77-0xdb6] (verified claims 4-5)
-        c.h.enter_calls();  // seg10:0xa856, seg11:0x2f0 (and the scene's own calls)
-        if (v.demon != 0)
-            v.w959a = 1;
-        else
-            v.w9662 = 0;
-        v.left_on = v.demon != 0 ? 1 : 0;
-        {
-            // s4 of the player's roster record (bytes +0x7a, +0x7b) [BYTES seg16:0xdc1-0xdea].
-            const ShipRecord& P = player(c);
-            const int a = static_cast<std::int8_t>(c.ph.roster_byte(P.roster_index, rosw::kSize));
-            const int b = static_cast<std::int8_t>(c.ph.roster_byte(P.roster_index, rosw::kGap));
-            v.s4 = mul16(add16(lo16(a), idiv16(lo16(b - 6), 2)), 4);
-        }
-        {
-            // The width DGROUP:0x90ea, the client height DGROUP:0x10 and the play height
-            // DGROUP:0x90ec (M4 s6 PAD, binding 9) [BYTES seg16:0x1fbc seg16:0x1ff5 seg15:0x483d].
-            const int ch = c.h.client_height();
-            v.lay = visit_layout(c.w.W, ch > 0 ? ch : c.w.H, c.w.H);
-        }
-        landing(c);  // seg15:0x302e
-        if (c.w.served_ship == c.w.player) {
-            c.w.scores_due = 0;  // [BYTES seg16:0xdae]
-            c.w.wave_end_due = 0;  // [BYTES seg16:0xdb2]
-        }
-        // DGROUP:0x952c keeps phase 0's value until seg15:0x374c(1)'s seg16:0x1f78 opens the left
-        // monitor's record (descent, visit_panels), so Ctrl counts at this frame and at the
-        // sub-step 0 frames (s6-pacing.md plan item 4) [BYTES seg16:0xd83-0xd90 seg15:0x3859
-        // seg16:0x2e31].
-        break;
-    case 1:  // seg15:0x3590 [BYTES seg16:0xdb9]
-        descent(c);
-        advance = false;
-        break;
     case 2: {  // [BYTES seg16:0xdc1-0xf55] (verified claims 7-8)
         const int x = idiv16(lo16(v.lay.W), 2) - idiv16(lo16(v.s4), 2);
         const int sh = visit_strip_shift(c.w);  // DGROUP:0x959e, the pickup's Size [BYTES seg16:0xe54] (M4 s8 SIZE-SITES)
@@ -583,10 +573,6 @@ void visit(VisitCtx& c, int repaint) {
         visit_type(c, 1, 0);
         break;
     }
-    case 3: case 7: case 12: case 14: case 32: case 37:  // [BYTES seg16:0x170e]
-        visit_type(c, 0, 0);
-        advance = false;
-        break;
     case 4: {  // the shape line [BYTES seg16:0xf5b-0x104e] (verified claims 17-18)
         int mean = 0;  // [bp-0xa]: never set on the DGROUP:0x93a6 path [OPEN: uninitialised]
         if (v.demon == 0) {
@@ -607,10 +593,6 @@ void visit(VisitCtx& c, int repaint) {
         v.text += (mean > 0x1b && s.alive != 0) ? ". " : "!";  // DGROUP:0x9ee, DGROUP:0x1124
         break;
     }
-    case 5: case 9: case 16: case 23: case 34: case 39: case 42: case 55: case 57: case 62:
-        visit_type(c, 0, 1);  // a blank line first [BYTES seg16:0x1430]
-        advance = false;
-        break;
     case 6: {  // "%S REQUIRED" [BYTES seg16:0x1051-0x1112] (verified claim 19)
         if (v.demon != 0) {
             v.tick_due = 0;
@@ -641,6 +623,17 @@ void visit(VisitCtx& c, int repaint) {
         v.text += ". ";  // DGROUP:0x9ee
         break;
     }
+    default: advance = false; break;
+    }
+    return advance;
+}
+
+// Phases 8, 10, 11 and 13: the ship's resources go to its credit.
+bool transfer_resources(VisitCtx& c, ShipRecord& S, std::uint32_t now) {
+    VisitState& v = c.v;
+    Shop& s = c.s;
+    bool advance = true;
+    switch (v.phase) {
     case 8:  // [BYTES seg16:0x1115-0x116d] (verified claim 21)
         ++v.phase;
         if (S.resources < 1)
@@ -679,53 +672,64 @@ void visit(VisitCtx& c, int repaint) {
         S.resources = 0;
         fmt(c, 1158, {FArg(briefing::hundredths_text(credit_of(S), 2))});  // seg6:0xf54(credit, 100, 2)
         break;
-    case 15: {  // the dialog or the body chooser [BYTES seg16:0x1232-0x142d] (verified claims 25-30)
-        if (s.dlg == 0) {
-            c.h.busy_wait(1300);  // only when DGROUP:0x9532 = 0 (verified claim 25, CORRECTED)
-            const VisitLayout& l = v.lay;
-            c.scr.save_monitor(l.L() + 7, l.T() + 7, l.mon_w - 4, l.mon_h - 4);
-            v.monitor_saved = true;
-            if (c.player_game) c.h.sound(0x13);
-            const ShipRecord& P = player(c);
-            v.wings_refit = (P.has_pull_off_wings == 0 || (P.wing0 != 0 && P.wing1 != 0)) ? 0 : 1;
-            if (v.left_mode == 1) v.left_mode = 4;
-            if (s.alive == 0) {
-                s.dlg = 1;  // blocks re-entry
-                c.h.body_chooser();  // seg10:0x82a2(6); its result is never read (verified claim 28)
-                s.unify = s.double_guns = s.wing = s.refuel = s.basic = 0;
-                s.bought.fill(0);
-                s.sold.fill(0);
-                s.new_body = 1;
-                s.cost = 600;
-                for (int k = 0; k < 4; ++k) {
-                    if (row_of(c, S, k) != -1) {
-                        system_word(S, k) = 100;  // [BYTES seg16:0x13d0]
-                        bar_k(c, k, 100);
-                    }
-                }
-                s.dlg = 0;
-            } else {
-                c.h.options_dialog();  // DialogBox(0xc2) [BYTES seg16:0x1339-0x1344]
-                if (!c.player_game) {
-                    PurchaseCtx p{c.w, c.s, c.W, c.ph, c.player_game, c.restored, c.plus};
-                    computer_shop(p, c.w.player, 0);  // seg16:0x3b18(player, 0)
+    default: advance = false; break;
+    }
+    return advance;
+}
+
+// Phase 15: the dialog or the body chooser [BYTES seg16:0x1232-0x142d] (verified claims 25-30).
+bool choose_options(VisitCtx& c, ShipRecord& S) {
+    VisitState& v = c.v;
+    Shop& s = c.s;
+    bool advance = true;
+    if (s.dlg == 0) {
+        c.h.busy_wait(1300);  // only when DGROUP:0x9532 = 0 (verified claim 25, CORRECTED)
+        const VisitLayout& l = v.lay;
+        c.scr.save_monitor(l.L() + 7, l.T() + 7, l.mon_w - 4, l.mon_h - 4);
+        v.monitor_saved = true;
+        if (c.player_game) c.h.sound(0x13);
+        const ShipRecord& P = player(c);
+        v.wings_refit = (P.has_pull_off_wings == 0 || (P.wing0 != 0 && P.wing1 != 0)) ? 0 : 1;
+        if (v.left_mode == 1) v.left_mode = 4;
+        if (s.alive == 0) {
+            s.dlg = 1;  // blocks re-entry
+            c.h.body_chooser();  // seg10:0x82a2(6); its result is never read (verified claim 28)
+            s.unify = s.double_guns = s.wing = s.refuel = s.basic = 0;
+            s.bought.fill(0);
+            s.sold.fill(0);
+            s.new_body = 1;
+            s.cost = 600;
+            for (int k = 0; k < 4; ++k) {
+                if (row_of(c, S, k) != -1) {
+                    system_word(S, k) = 100;  // [BYTES seg16:0x13d0]
+                    bar_k(c, k, 100);
                 }
             }
-            redraw(c);  // seg16:0x2144
-        }
-        if (s.new_body == 0) {
-            v.phase = 22;
-            advance = false;
+            s.dlg = 0;
         } else {
-            load(c, 866);  // "LOADING NEW BODY..."
+            c.h.options_dialog();  // DialogBox(0xc2) [BYTES seg16:0x1339-0x1344]
+            if (!c.player_game) {
+                PurchaseCtx p{c.w, c.s, c.W, c.ph, c.player_game, c.restored, c.plus};
+                computer_shop(p, c.w.player, 0);  // seg16:0x3b18(player, 0)
+            }
         }
-        break;
+        redraw(c);  // seg16:0x2144
     }
-    case 17: visit_pad(c, 1, 1); break;                      // [BYTES seg16:0x15f7]
-    case 18: case 28: visit_pad(c, 0, 1); advance = false; break;  // [BYTES seg16:0x160e]
-    case 19: break;                                          // [BYTES seg16:0x17f5]
-    case 20: visit_pad(c, 1, 0); break;                      // [BYTES seg16:0x16e0]
-    case 21: case 30: visit_pad(c, 0, 0); advance = false; break;  // [BYTES seg16:0x16e5]
+    if (s.new_body == 0) {
+        v.phase = 22;
+        advance = false;
+    } else {
+        load(c, 866);  // "LOADING NEW BODY..."
+    }
+    return advance;
+}
+
+// Phases 22, 24 to 27, 29 and 31: the basic repairs, then the wing repair with the pad down and up.
+bool repair_ship(VisitCtx& c, std::uint32_t now) {
+    VisitState& v = c.v;
+    Shop& s = c.s;
+    bool advance = true;
+    switch (v.phase) {
     case 22:  // [BYTES seg16:0x1435-0x1459]
         if (s.basic == 0) {
             v.phase = 25;
@@ -808,6 +812,17 @@ void visit(VisitCtx& c, int repaint) {
         }
         load(c, 1154);  // "REPAIRS COMPLETE."
         break;
+    default: advance = false; break;
+    }
+    return advance;
+}
+
+// Phases 33, 35 and 36: the refuel.
+bool refuel_ship(VisitCtx& c, ShipRecord& S, std::uint32_t now) {
+    VisitState& v = c.v;
+    Shop& s = c.s;
+    bool advance = true;
+    switch (v.phase) {
     case 33:  // [BYTES seg16:0x171c-0x1745]
         if (s.refuel == 0) {
             v.phase = 38;
@@ -838,6 +853,17 @@ void visit(VisitCtx& c, int repaint) {
     case 36:  // "REFUEL COMPLETE." (verified claim 38) [BYTES seg16:0x17fc]
         fmt(c, 1176, {FArg(1)});
         break;
+    default: advance = false; break;
+    }
+    return advance;
+}
+
+// Phases 38, 40, 41 and 43 to 47: the double guns, the unified forces and the powerups.
+bool install_upgrades(VisitCtx& c) {
+    VisitState& v = c.v;
+    Shop& s = c.s;
+    bool advance = true;
+    switch (v.phase) {
     case 38:  // (verified claim 39, CORRECTED) [BYTES seg16:0x1806-0x1875]
         v.weapon = 1;
         v.blank_w = 1;
@@ -895,6 +921,17 @@ void visit(VisitCtx& c, int repaint) {
             advance = false;
         }
         break;
+    default: advance = false; break;
+    }
+    return advance;
+}
+
+// Phases 48 to 53: the sold weapons are unloaded, then the bought ones loaded.
+bool exchange_weapons(VisitCtx& c) {
+    VisitState& v = c.v;
+    Shop& s = c.s;
+    bool advance = true;
+    switch (v.phase) {
     case 48:  // [BYTES seg16:0x1935-0x1953]
         if (s.sold[static_cast<std::size_t>(v.weapon)] == 0) {
             v.phase = 50;
@@ -939,6 +976,17 @@ void visit(VisitCtx& c, int repaint) {
             advance = false;
         }
         break;
+    default: advance = false; break;
+    }
+    return advance;
+}
+
+// Phases 54, 56, 58 and 59: the value of the sales, the cost and the charge.
+bool settle_account(VisitCtx& c, ShipRecord& S) {
+    VisitState& v = c.v;
+    Shop& s = c.s;
+    bool advance = true;
+    switch (v.phase) {
     case 54:  // [BYTES seg16:0x1a55-0x1a84]
         if (s.sold_total == 0) {
             v.phase = 56;
@@ -974,6 +1022,16 @@ void visit(VisitCtx& c, int repaint) {
         v.tick_due = 0;
         advance = false;
         break;
+    default: advance = false; break;
+    }
+    return advance;
+}
+
+// Phases 60, 61 and 63: the pause after the last text, then the launch.
+bool launch_ship(VisitCtx& c, std::uint32_t now) {
+    VisitState& v = c.v;
+    bool advance = true;
+    switch (v.phase) {
     case 60:  // two clocks: armed from GetCurrentTime, tested on DGROUP:0x1e50 (verified claim 43)
         if (v.tick_due == 0) {
             v.tick_due = c.h.current_time() + (v.demon != 0 ? 6000 : 1000);
@@ -995,50 +1053,132 @@ void visit(VisitCtx& c, int repaint) {
         if (c.h.launch_frame()) ++v.phase;
         advance = false;
         break;
-    case 64: {  // the hand-back [BYTES seg16:0x1b87-0x1e5c] (verified claims 44-45)
-        c.scr.black_screen();
-        c.scr.free_scene();  // seg15:0x1328(0), seg16:0x1f24
-        c.h.palette_back();  // seg10:0x6dd4(0), seg10:0x6e76(8, 0)
-        c.h.set_state(v.demon != 0 ? 9 : 1);
-        v.left_on = 0;  // seg16:0x631c: the left monitor's record freed, DGROUP:0x9530 = 2
-        v.left_mode = 2;
-        v.fast = 0;
-        v.monitor_saved = v.strip_saved = false;
-        advance = false;
-        if (v.demon == 1) {
-            // The Inner Demon's exit (M6): seg10:0xa90c, DGROUP:0x92be = 0, seg16:0x7210(1) and the
-            // tail through seg16:0x11e8, without DGROUP:0x6da8, the free spot, seg16:0x872 or
-            // seg11:0xafe (verified claim 55, CORRECTED) [BYTES seg16:0x1bdf-0x1bf8 seg16:0x11e8].
-            c.h.todo("phase 64's Inner Demon exit (M6)", "seg16:0x1bdf");
-            c.h.recreate_dcs();
-            c.h.demon_end();  // DGROUP:0x92be = 0, seg16:0x7210(1)
-            break;
-        }
-        ambulance_state().dist = 1200;  // DGROUP:0x9e4b [BYTES seg16:0x1bfb] (M4 s3 fixer)
-        ObjectRecord& so = c.w.ship_object(c.w.served_ship);
-        ObjectRecord& amb = c.w.pools.rec(kPool7, 0);
-        so.state = 1;   // [BYTES seg16:0x1bfb]
-        amb.state = 1;  // [BYTES seg16:0x1c05]
-        ambulance_state().reentry_due = now + 3000u;  // dword DGROUP:0x6da8, the re-entry deadline [BYTES seg16:0x1c0f] (M4 s3 fixer)
-        c.h.recreate_dcs();  // seg10:0xa90c
-        if (v.w9662 != 0) c.h.seg18_7b2();  // with DGROUP:0x92e4 = 1 around it
-        std::int16_t x = amb.x, y = amb.y;
-        visit_free_spot(c, x, y);
-        so.x = amb.x = x;
-        so.y = amb.y = y;
-        std::int16_t sx = 0, sy = 0;
-        c.h.to_screen(x, y, sx, sy);  // seg8:0x29ea
-        so.scr_x = amb.scr_x = sx;
-        so.scr_y = amb.scr_y = sy;
-        so.x = add16(so.x, 8);          // [BYTES seg16:0x1dd6]
-        so.scr_x = add16(so.scr_x, 1);  // [BYTES seg16:0x1de4]
-        c.h.watch_windows(2);  // seg13:0x65f2(2)
-        if (c.player_game) c.h.cursor_home();
-        c.h.music_back();      // DGROUP:0x73e = 0; seg10:0x7480(1 or 2, 1)
-        visit_purchases(c);    // seg16:0x872
-        c.h.repaint_wave();    // seg11:0xafe
-        break;
+    default: advance = false; break;
     }
+    return advance;
+}
+
+// Phase 64: the hand-back to the wave [BYTES seg16:0x1b87-0x1e5c] (verified claims 44-45).
+void hand_back(VisitCtx& c, std::uint32_t now) {
+    VisitState& v = c.v;
+    c.scr.black_screen();
+    c.scr.free_scene();  // seg15:0x1328(0), seg16:0x1f24
+    c.h.palette_back();  // seg10:0x6dd4(0), seg10:0x6e76(8, 0)
+    c.h.set_state(v.demon != 0 ? 9 : 1);
+    v.left_on = 0;  // seg16:0x631c: the left monitor's record freed, DGROUP:0x9530 = 2
+    v.left_mode = 2;
+    v.fast = 0;
+    v.monitor_saved = v.strip_saved = false;
+    if (v.demon == 1) {
+        // The Inner Demon's exit (M6): seg10:0xa90c, DGROUP:0x92be = 0, seg16:0x7210(1) and the
+        // tail through seg16:0x11e8, without DGROUP:0x6da8, the free spot, seg16:0x872 or
+        // seg11:0xafe (verified claim 55, CORRECTED) [BYTES seg16:0x1bdf-0x1bf8 seg16:0x11e8].
+        c.h.todo("phase 64's Inner Demon exit (M6)", "seg16:0x1bdf");
+        c.h.recreate_dcs();
+        c.h.demon_end();  // DGROUP:0x92be = 0, seg16:0x7210(1)
+        return;
+    }
+    ambulance_state().dist = 1200;  // DGROUP:0x9e4b [BYTES seg16:0x1bfb] (M4 s3 fixer)
+    ObjectRecord& so = c.w.ship_object(c.w.served_ship);
+    ObjectRecord& amb = c.w.pools.rec(kPool7, 0);
+    so.state = 1;   // [BYTES seg16:0x1bfb]
+    amb.state = 1;  // [BYTES seg16:0x1c05]
+    ambulance_state().reentry_due = now + 3000u;  // dword DGROUP:0x6da8, the re-entry deadline [BYTES seg16:0x1c0f] (M4 s3 fixer)
+    c.h.recreate_dcs();  // seg10:0xa90c
+    if (v.w9662 != 0) c.h.seg18_7b2();  // with DGROUP:0x92e4 = 1 around it
+    std::int16_t x = amb.x, y = amb.y;
+    visit_free_spot(c, x, y);
+    so.x = amb.x = x;
+    so.y = amb.y = y;
+    std::int16_t sx = 0, sy = 0;
+    c.h.to_screen(x, y, sx, sy);  // seg8:0x29ea
+    so.scr_x = amb.scr_x = sx;
+    so.scr_y = amb.scr_y = sy;
+    so.x = add16(so.x, 8);          // [BYTES seg16:0x1dd6]
+    so.scr_x = add16(so.scr_x, 1);  // [BYTES seg16:0x1de4]
+    c.h.watch_windows(2);  // seg13:0x65f2(2)
+    if (c.player_game) c.h.cursor_home();
+    c.h.music_back();      // DGROUP:0x73e = 0; seg10:0x7480(1 or 2, 1)
+    visit_purchases(c);    // seg16:0x872
+    c.h.repaint_wave();    // seg11:0xafe
+}
+
+}  // namespace
+
+// ---- the entry and seg16:0xcfe -------------------------------------------------------------------
+void visit_begin(VisitCtx& c) {
+    c.v.phase = 0;  // DGROUP:0x914a = 0 [BYTES seg7:0x600]
+    visit(c, 1);    // seg16:0xcfe(1) [BYTES seg7:0x608]
+}
+
+void visit(VisitCtx& c, int repaint) {
+    VisitState& v = c.v;
+    Shop& s = c.s;
+    // [BYTES seg16:0xd0d-0xd37] (verified claim 2)
+    if (repaint != 0) {
+        if ((v.phase > 0 || v.phase == -1) && (v.phase >= 2 || v.descent >= 1))
+            redraw(c);  // seg16:0x2144
+        return;
+    }
+    if (s.dlg != 0) return;  // DGROUP:0x9532 (verified claim 1) [BYTES seg16:0xd3b-0xd40]
+    // [BYTES seg16:0xd44-0xd6b] (verified claim 3)
+    if (c.h.ctrl_held() && v.left_on == 0 && v.descent != 1) v.fast = 1;
+    if (c.h.quick_intro() > 1) v.fast = 1;
+    const std::uint32_t now = c.h.now();
+    ShipRecord& S = served(c);
+    bool advance = true;  // the cases that `break` reach seg16:0x17f5: phase++
+    switch (v.phase) {
+    case 0:
+        begin_landing(c);
+        break;
+    case 1:  // seg15:0x3590 [BYTES seg16:0xdb9]
+        descent(c);
+        advance = false;
+        break;
+    case 2: case 4: case 6:
+        advance = report_condition(c, S);
+        break;
+    case 3: case 7: case 12: case 14: case 32: case 37:  // [BYTES seg16:0x170e]
+        visit_type(c, 0, 0);
+        advance = false;
+        break;
+    case 5: case 9: case 16: case 23: case 34: case 39: case 42: case 55: case 57: case 62:
+        visit_type(c, 0, 1);  // a blank line first [BYTES seg16:0x1430]
+        advance = false;
+        break;
+    case 8: case 10: case 11: case 13:
+        advance = transfer_resources(c, S, now);
+        break;
+    case 15:
+        advance = choose_options(c, S);
+        break;
+    case 17: visit_pad(c, 1, 1); break;                      // [BYTES seg16:0x15f7]
+    case 18: case 28: visit_pad(c, 0, 1); advance = false; break;  // [BYTES seg16:0x160e]
+    case 19: break;                                          // [BYTES seg16:0x17f5]
+    case 20: visit_pad(c, 1, 0); break;                      // [BYTES seg16:0x16e0]
+    case 21: case 30: visit_pad(c, 0, 0); advance = false; break;  // [BYTES seg16:0x16e5]
+    case 22: case 24: case 25: case 26: case 27: case 29: case 31:
+        advance = repair_ship(c, now);
+        break;
+    case 33: case 35: case 36:
+        advance = refuel_ship(c, S, now);
+        break;
+    case 38: case 40: case 41: case 43: case 44: case 45: case 46: case 47:
+        advance = install_upgrades(c);
+        break;
+    case 48: case 49: case 50: case 51: case 52: case 53:
+        advance = exchange_weapons(c);
+        break;
+    case 54: case 56: case 58: case 59:
+        advance = settle_account(c, S);
+        break;
+    case 60: case 61: case 63:
+        advance = launch_ship(c, now);
+        break;
+    case 64:
+        hand_back(c, now);
+        advance = false;
+        break;
     default:
         advance = false;
         break;

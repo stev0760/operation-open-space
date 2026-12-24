@@ -545,3 +545,103 @@ def test_the_length_scan_counts_lines():
 def test_no_source_file_is_over_1500_lines():
     check(long_files(code_files(), FILE_LINES), LONG_FILES_ALLOWED,
           "a source file over 1,500 lines; split it by subject")
+
+
+# A routine is split into named steps (CLAUDE.md "Maintainability"): a function body has at most
+# BODY_LINES lines, counted from the line of its opening brace to the line of its closing one.
+BODY_LINES = 150
+_SCOPE_HEAD = re.compile(r"(?:template ?<[^{}]*> ?)?(?:inline )?(?:namespace|class|struct|union|enum|extern)\b")
+_BODY_TAIL = re.compile(r"\)(?: ?(?:const|noexcept|override|final|mutable|-> ?[\w:<>,&* ]+))* ?$")
+_WIRING_STATE = ("wiring that installs a window's state held at file scope: split when that state has owners "
+                 "(docs/PLAN.md, maintainability pass, step 6)")
+_WIRING_DOORS = ("the program's loop and its window procedure: split when the platform's doors go through their "
+                 "interfaces (docs/PLAN.md, maintainability pass, step 5)")
+LONG_BODIES_ALLOWED = {
+    ("src/app/main.cpp", "run"): _WIRING_DOORS,
+    ("src/app/wndproc.cpp", "handle"): _WIRING_DOORS,
+    ("src/hud/hooks.cpp", "install_hud_hooks"): _WIRING_STATE,
+    ("src/hud/wave_win32.cpp", "install_wave"): _WIRING_STATE,
+}
+
+
+def _body_name(head: str) -> str:
+    """The name of the function whose head (the text before its opening brace) this is."""
+    depth, cut = 0, len(head)
+    for i, c in enumerate(head):  # a constructor's initialiser list is not part of the name
+        depth += c == "("
+        depth -= c == ")"
+        if c == ":" and depth == 0 and head[i - 1:i + 2] not in ("::", ":: ") and head[i + 1:i + 2] != ":" \
+                and head[i - 1:i] != ":" and ")" in head[:i]:
+            cut = i
+            break
+    head = head[:cut].rstrip()
+    end = head.rfind(")")
+    depth = 0
+    for i in range(end, -1, -1):
+        depth += head[i] == ")"
+        depth -= head[i] == "("
+        if depth == 0:
+            m = re.search(r"([~\w:]+) ?$", head[:i])
+            return m.group(1) if m else "?"
+    return "?"
+
+
+def body_lengths(code: str) -> list[tuple[int, str, int]]:
+    """(line, name, lines) of every function body at namespace or class scope; `code` is code_only text.
+    Lambdas and blocks inside a function belong to it; initialisers and tables are not bodies."""
+    code = _DIRECTIVE.sub(lambda m: "\n" * m.group().count("\n"), code)  # an #include has no ';' to end it
+    found, stack, last = [], [], 0
+    for i, c in enumerate(code):
+        if c == ";":
+            last = i + 1
+        elif c == "{":
+            head = " ".join(code[last:i].split())
+            before = i - 1
+            while before >= 0 and code[before] in " \t\n":
+                before -= 1
+            initialisers = re.search(r"\) ?: ?[\w:<>]+ ?[({]", head)
+            if not all(kind == "scope" for kind, _o, _h in stack):
+                kind = "other"
+            elif _SCOPE_HEAD.match(head) and not _BODY_TAIL.search(head):
+                kind = "scope"
+            elif initialisers and (code[before].isalnum() or code[before] in "_>"):
+                kind = "initialiser"  # a member's braces in a constructor's list: the head goes on
+            elif _BODY_TAIL.search(head) or initialisers:
+                kind = "body"
+            else:
+                kind = "other"
+            stack.append((kind, i, head))
+            if kind != "initialiser":
+                last = i + 1
+        elif c == "}":
+            kind = "other"
+            if stack:
+                kind, opened, head = stack.pop()
+                if kind == "body":
+                    first = code.count("\n", 0, opened) + 1
+                    found.append((first, _body_name(head), code.count("\n", 0, i) + 1 - first + 1))
+            if kind != "initialiser":
+                last = i + 1
+    return found
+
+
+def long_bodies(files: dict[str, str], limit: int) -> list[tuple[str, int, str]]:
+    return [(name, line, body) for name, code in files.items()
+            for line, body, lines in body_lengths(code) if lines > limit]
+
+
+def test_the_body_scan_measures_functions_members_and_constructors():
+    code = code_only(
+        "namespace a {\nstruct S {\n    int m() const {\n        return 1;\n    }\n    int t[2] = {1, 2};\n};\n"
+        "S::S(int x) : v_(x), w_{2} {\n}\ntemplate <typename T> void each(T f) {\n    auto g = [&] {\n        f();\n"
+        "    };\n    g();\n}\nstd::function<int()> make(int x)\n{\n    return [x] { return x; };\n}\n"
+        "const int table[] = {\n    1,\n    2,\n};\n}  // namespace a\n")
+    assert body_lengths(code) == [(3, "m", 3), (8, "S::S", 2), (10, "each", 6), (17, "make", 3)]
+
+
+def test_no_function_body_is_over_150_lines():
+    read = long_bodies(code_files(), 100)
+    assert any(body == "HlpFile::parse_topics" or f == "src/hud/hooks.cpp" for f, _line, body in read), \
+        "the scan reads no member function: mend body_lengths"
+    check(long_bodies(code_files(), BODY_LINES), LONG_BODIES_ALLOWED,
+          "a function body over 150 lines; split it into named steps")

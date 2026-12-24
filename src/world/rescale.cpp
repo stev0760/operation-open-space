@@ -283,82 +283,52 @@ void rescale_object_words(ObjectRecord& o, int pool, int ship_pool, int delta, i
     o.src_y = o.gap;  // +0x12 = +0x24 [BYTES seg10:0x9c91-0x9ca5]
 }
 
-// ---- seg10:0x9a2a
+namespace {
 
-void rescale_step(World& w, int delta, RescaleHost& h) {
-    SizeSession& ss = size_session();
-    // 1.1 The gate: only DGROUP:0x103c = 1, and the epilogue skips the Quick restore [BYTES
-    // seg10:0x9a39-0x9a4d] (claim 1). The press changes neither INI `Size` nor DGROUP:0x9156, so
-    // the wave frame's seg10:0x7f88 finds no difference unless one existed already (O1): the delta
-    // is not queued.
-    if (h.screen_state() != 1 || w.inner_demon != 0) {
-        h.set_size_reread();
-        return;
-    }
-    const std::int16_t saved = ss.quick;  // [bp - 0x10] [BYTES seg10:0x9a50-0x9a56]
-    ss.quick = 0;
-    const std::int16_t d = lo16(delta);
-    const std::int16_t new_size = add16(d, w.size);  // [bp - 8] [BYTES seg10:0x9a5c-0x9a5f seg10:0x9aa0]
-    // Beyond 0 ... 2 (signed): MessageBeep(0) and the jump past the restore, so `Quick` stays 0,
-    // a fault of the original the port keeps (ruling R1) [BYTES seg10:0x9a63-0x9a73] (claim 2).
-    if (new_size > 2 || new_size < 0) {
-        h.beep();
-        return;
-    }
-    // The modeless dialog [BYTES seg10:0x9a76-0x9a9a] (claim 4).
-    if (ss.dialog == 0) {
-        ss.resizing = 1;
-        ss.dialog = h.open_dialog() ? 1 : 0;
-    }
-    // 1.2 The reload flag, the local [bp - 0x14] [BYTES seg10:0x9aa4-0x9ad5] (claim 5).
-    const std::int16_t enhance = h.enhance(), deep = h.deep();
-    const bool reload = (new_size == 1 && d == 1) ||
-                        (new_size == 1 && d == -1 && enhance != 0 && deep == 0);
-    if (reload) ss.reload_ran = 1;  // no branch reads it (claim 6) [BYTES seg10:0x9ab6]
+// The working state of rescale_step: the change, the flags read once and the drawing side.
+struct RescalePass {
+    std::int16_t size_change = 0;
+    std::int16_t new_size = 0;  // [bp - 8]
+    std::int16_t enhance = 0, deep = 0;
+    bool reload = false;        // [bp - 0x14]
+    Blitter* out = nullptr;
+    ImageSlotTable* images = nullptr;
+    bool drawing = false;       // both are there
+};
 
-    Blitter* out = h.blitter();
-    ImageSlotTable* images = h.images();
-    const bool drawing = out != nullptr && images != nullptr;
-
-    // 1.3 The images at the temporary Size delta + 1 [BYTES seg10:0x9ada-0x9ade] (claim 7).
-    w.size = add16(d, 1);
-    if (drawing) {
-        if (!reload) {
-            // Every slot but the icon backup 0x20; the skip of 0x27 < k < 0x30 at Size 2 needs
-            // the reload flag and so never applies [BYTES seg10:0x9ae7-0x9b26 seg10:0x9b10] (claim 8).
-            for (int k = 0; k < 0x3a; ++k) {
-                if (k == kSlotIconBackup) continue;
-                rescale_image(*out, *images, k, kDcNone, -2, w.size, w.small_rocks_aliased);
-            }
-        } else {
-            // The icon flame images 14 + i, i below pool 0's allocated count [BYTES
-            // seg10:0x9b28-0x9b4b] (claim 9).
-            const std::int16_t end = add16(w.pools.allocated(0), 0xe);
-            for (int k = 0xe; k < end; ++k)
-                rescale_image(*out, *images, k, kDcNone, -2, w.size, w.small_rocks_aliased);
+// 1.3 The image slots and the fragments' bitmaps, scaled by the temporary Size
+// [BYTES seg10:0x9ae7-0x9b80] (claims 8-10).
+void rescale_slot_images(World& w, RescaleHost& h, const RescalePass& pass) {
+    if (!pass.reload) {
+        // Every slot but the icon backup 0x20; the skip of 0x27 < k < 0x30 at Size 2 needs
+        // the reload flag and so never applies [BYTES seg10:0x9ae7-0x9b26 seg10:0x9b10] (claim 8).
+        for (int k = 0; k < 0x3a; ++k) {
+            if (k == kSlotIconBackup) continue;
+            rescale_image(*pass.out, *pass.images, k, kDcNone, -2, w.size, w.small_rocks_aliased);
         }
-        // The fragments' bitmaps DGROUP:0x4e94 + 2i, i < DGROUP:0x9408 [BYTES seg10:0x9b4d-0x9b80]
-        // (claim 10).
-        for (int i = 0; i < w.pools.in_use(1); ++i) {
-            DcId* f = h.fragment_word(i);
-            if (f == nullptr) {
-                // A word the port does not hold reads 0: no bitmap [DESIGN ADR 0016 decision 2].
-                guard_todo(g_once_fragment, "a fragment bitmap word the port does not hold", "seg10:0x9b4d");
-                continue;
-            }
-            if (*f != kDcNone) *f = rescale_image(*out, *images, kRescaleSlotNone, *f, -1, w.size, w.small_rocks_aliased);
-        }
+    } else {
+        // The icon flame images 14 + i, i below pool 0's allocated count [BYTES
+        // seg10:0x9b28-0x9b4b] (claim 9).
+        const std::int16_t end = add16(w.pools.allocated(0), 0xe);
+        for (int k = 0xe; k < end; ++k)
+            rescale_image(*pass.out, *pass.images, k, kDcNone, -2, w.size, w.small_rocks_aliased);
     }
-    // The new Size, slot 0x22 freed and seg10:0x5c42 [BYTES seg10:0x9b82-0x9b9d] (claim 11).
-    w.size = new_size;
-    w.shift = sub16(4, new_size);
-    ss.refused = false;  // the Size no longer stands in for a refused INI value (size_from_ini)
-    if (drawing) free_image_slot(*out, *images, kSlotFlameCells);
-    h.flame_cells();
-    if (drawing) h.images_changed();  // the port's copies of the slot words [DESIGN]
+    // The fragments' bitmaps DGROUP:0x4e94 + 2i, i < DGROUP:0x9408 [BYTES seg10:0x9b4d-0x9b80]
+    // (claim 10).
+    for (int i = 0; i < w.pools.in_use(1); ++i) {
+        DcId* f = h.fragment_word(i);
+        if (f == nullptr) {
+            // A word the port does not hold reads 0: no bitmap [DESIGN ADR 0016 decision 2].
+            guard_todo(g_once_fragment, "a fragment bitmap word the port does not hold", "seg10:0x9b4d");
+            continue;
+        }
+        if (*f != kDcNone) *f = rescale_image(*pass.out, *pass.images, kRescaleSlotNone, *f, -1, w.size, w.small_rocks_aliased);
+    }
+}
 
-    // 1.4 The size words of pools DGROUP:0x9326 ... DGROUP:0x9324, every allocated record [BYTES
-    // seg10:0x9ba0-0x9cb5] (claim 12). The range starts at 1 in a Demon's Gate wave.
+// 1.4 The size words of pools DGROUP:0x9326 ... DGROUP:0x9324, every allocated record [BYTES
+// seg10:0x9ba0-0x9cb5] (claim 12). The range starts at 1 in a Demon's Gate wave.
+void rescale_pool_records(World& w, const RescalePass& pass) {
     for (int p = w.roles.radar_first; p <= w.roles.ships; ++p) {
         if (p < 0 || p >= kPoolCount) {
             guard_todo(g_once_pool, "a pool outside DGROUP:0x1df8", "seg10:0x9ba0");  // [DESIGN ADR 0016 decision 2]
@@ -369,145 +339,153 @@ void rescale_step(World& w, int delta, RescaleHost& h) {
                 guard_todo(g_once_record, "a pool record outside its block", "seg10:0x9bac");
                 break;
             }
-            rescale_object_words(w.pools.rec(p, r), p, w.roles.ships, d, new_size, enhance, deep);
+            rescale_object_words(w.pools.rec(p, r), p, w.roles.ships, pass.size_change, pass.new_size, pass.enhance, pass.deep);
         }
     }
+}
 
-    // 1.5 The ship block [BYTES seg10:0x9cbf-0x9cd3] (claim 15).
-    if (reload || (new_size == 2 && enhance != 0)) {
-        if (drawing)  // the weapon images and the fruit [BYTES seg10:0x9cd7-0x9cf0] (claim 16)
-            for (int k = 0x30; k < 0x3a; ++k) free_image_slot(*out, *images, k);
-        for (int i = 0; i <= w.last_ship; ++i) {  // [BYTES seg10:0x9dae-0x9db4]
-            if (i >= kShipCount || i >= w.pools.records(w.roles.ships)) {
-                guard_todo(g_once_ship, "a ship index outside the ship records", "seg10:0x9db8");  // [DESIGN ADR 0016 decision 2]
-                break;
-            }
-            if (drawing) free_image_slot(*out, *images, kShipImageSlotBase + i);  // [BYTES seg10:0x9db8-0x9dc6]
-            ShipRecord& s = w.ship(i);
-            // The wing bytes before the render, `cbw` [BYTES seg10:0x9dc9-0x9ddb].
-            const std::int16_t wing0 = s8(s.wing0), wing1 = s8(s.wing1);
-            // "Loading Ship # " + i is built in [bp - 0x4a] and passed to nothing [BYTES
-            // seg10:0x9dde-0x9e08] (claim 18).
-            h.ship_sheet(i);  // seg14:0x11a8(i) with Quick 0 [BYTES seg10:0x9e0d-0x9e15]
-            ObjectRecord& o = w.ship_object(i);
-            std::int16_t side = 0, gap = 0;
-            if (s.roster_index == -1) {
-                // The object's words as seg14:0x11a8 left them [BYTES seg10:0x9cfa-0x9d25] (claim 17,
-                // O12: the twice-scaled case of the shared branch stays as the bytes do it).
-                side = o.size;
-                gap = o.gap;
-            } else if (const RosterRecord* rr = roster_of(w, i)) {
-                // Roster bytes +0x7a and +0x7b, `cbw` [BYTES seg10:0x9e16-0x9e43].
-                side = static_cast<std::int8_t>(rr->size);
-                gap = static_cast<std::int8_t>(rr->gap);
-            } else {
-                guard_todo(g_once_roster, "a roster index the port does not hold", "seg10:0x9e1f");  // reads 0 [DESIGN ADR 0016 decision 2]
-            }
-            // Design word +0x2a (DGROUP:0x96fc + 0xad·n) [BYTES seg10:0x9d1d seg10:0x9e3a].
-            const int n = s.design_index;
-            if (n < 0 || n >= kShipCount)
-                guard_todo(g_once_design, "a design index the port does not hold", "seg10:0x9d1d");  // the write is lost [DESIGN ADR 0016 decision 2]
-            DesignWordSet dw = design_words(n);
-            dw.cell_side = side;
-            set_design_words(n, dw);
-            w.restored = 1;  // DGROUP:0x92e4 [BYTES seg10:0x9d28]
-            o.size = size_scaled(side, new_size);  // [BYTES seg10:0x9d2e-0x9d48]
-            o.gap = size_scaled(gap, new_size);    // [BYTES seg10:0x9d5b-0x9d66]
-            o.src_y = o.gap;                       // [BYTES seg10:0x9d77-0x9d7b]
-            if (wing0 == 0) h.wing_cut(i, 0);      // [BYTES seg10:0x9d7f-0x9d8f]
-            if (wing1 == 0) h.wing_cut(i, 1);      // [BYTES seg10:0x9d92-0x9da2]
-            w.restored = 0;                        // [BYTES seg10:0x9da5]
+// Every ship's sheet drawn again, with the size words and the wings that go with it
+// [BYTES seg10:0x9cd7-0x9e43].
+void redraw_ship_sheets(World& w, RescaleHost& h, const RescalePass& pass) {
+    if (pass.drawing)  // the weapon images and the fruit [BYTES seg10:0x9cd7-0x9cf0] (claim 16)
+        for (int k = 0x30; k < 0x3a; ++k) free_image_slot(*pass.out, *pass.images, k);
+    for (int i = 0; i <= w.last_ship; ++i) {  // [BYTES seg10:0x9dae-0x9db4]
+        if (i >= kShipCount || i >= w.pools.records(w.roles.ships)) {
+            guard_todo(g_once_ship, "a ship index outside the ship records", "seg10:0x9db8");  // [DESIGN ADR 0016 decision 2]
+            break;
         }
-        // The hazard slots and their cache words DGROUP:0x381a, 0x381c, 0x381e + 6k = 0xffff [BYTES
-        // seg10:0x9e46-0x9e72] (claim 19) (hazard_images.h clear_hazard_keys) (M5 s6 IMAGES).
-        if (drawing)
-            for (int k = kSlotHazardFirst; k < kSlotHazardEnd; ++k) free_image_slot(*out, *images, k);
-        clear_hazard_keys(w.hazard_keys);
-        // The pool-8 kind-2 entries [BYTES seg10:0x9e74-0x9f5c] (claim 20, O3).
-        for (int j = 0; j < w.pools.in_use(8); ++j) {
-            if (j >= kPool8Max) {
-                guard_todo(g_once_pool8, "a pool-8 entry beyond DGROUP:0x3d50's 80", "seg10:0x9f42");
-                break;
-            }
-            Pool8Entry& e = w.pool8[static_cast<std::size_t>(j)];
-            if (e.at(HazardEntryLayout::kKind) != 2) continue;  // DGROUP:0x3d6c [BYTES seg10:0x9f42-0x9f4b]
-            const std::int16_t cls = e.at(HazardEntryLayout::kClass);  // DGROUP:0x3d80
-            if (cls <= 2) {
-                // Kind 2 becomes 1 (signed test) [BYTES seg10:0x9f4d-0x9f56]; whether a kind-2 record
-                // can have class <= 2 is [OPEN] (M5), so the case is logged once.
-                e.at(HazardEntryLayout::kKind) = 1;
-                log_once(h, g_once_kind, "a kind-2 pool-8 entry of class <= 2 (M5)", "seg10:0x9f56");
-                continue;
-            }
-            if (cls < 5) continue;  // classes 3 and 4 keep their images [BYTES seg10:0x9e80-0x9e85]
-            // The class row DGROUP:0x4d90 + 0x14·cls (World::classes, 13 rows); a row the port
-            // does not hold reads 0, logged once by the lookup [DESIGN ADR 0016 decision 2].
-            const HazardClass& row = hazard_class_row(w.classes, cls);
-            const int mirror = row.weapon == kFanWeapon ? 1 : 0;  // byte DGROUP:0x4d93 [BYTES seg10:0x9e89-0x9e9c]
-            // seg10:0x18b0(+0x22, +0x20, +0x2a, mirror, cls), before the size stores, so it sees
-            // the scaled pool words [BYTES seg10:0x9ea1-0x9ec2] (O3).
-            const std::int16_t r = h.hazard_image(e.at(HazardEntryLayout::kGraphicB), e.at(HazardEntryLayout::kGraphicA), e.at(HazardEntryLayout::kImageKey), mirror, cls, e.at(HazardEntryLayout::kImageSlot));
-            if (j < w.pools.records(8)) {
-                ObjectRecord& P = w.pools.rec(8, j);  // far DGROUP:0x1e18 + 0x70·j
-                P.gap = size_scaled(row.cell_gap, new_size);   // byte 0x4d99 [BYTES seg10:0x9ec5-0x9edf]
-                P.size = size_scaled(row.cell_side, new_size);  // byte 0x4d98 [BYTES seg10:0x9ee3-0x9ef9]
-                // extent = the scaled side << 3, where the placement stores the unscaled side << 3
-                // (seg9:0x1c9b-0x1caa): a fault of the original the port keeps (ruling R1, claim 21)
-                // [BYTES seg10:0x9efd-0x9f0c].
-                P.extent = shl16(P.size, 3);
-            } else {
-                guard_todo(g_once_record, "a pool record outside its block", "seg10:0x9edb");
-            }
-            // seg10:0x533a(word DGROUP:0x3d5a) when > 0 and its weapon's word +0x0a (DGROUP:0x2f5e +
-            // 0x50·w) != 0 [BYTES seg10:0x9f10-0x9f2b].
-            const std::int16_t wpn = e.at(HazardEntryLayout::kWeapon);
-            if (wpn > 0 && missile_state().words.word(wpn, ww::kKind) != 0) h.weapon_image(wpn);
-            e.at(HazardEntryLayout::kImageSlot) = r;  // DGROUP:0x3d6e [BYTES seg10:0x9f2c-0x9f33]
+        if (pass.drawing) free_image_slot(*pass.out, *pass.images, kShipImageSlotBase + i);  // [BYTES seg10:0x9db8-0x9dc6]
+        ShipRecord& s = w.ship(i);
+        // The wing bytes before the render, `cbw` [BYTES seg10:0x9dc9-0x9ddb].
+        const std::int16_t wing0 = s8(s.wing0), wing1 = s8(s.wing1);
+        // "Loading Ship # " + i is built in [bp - 0x4a] and passed to nothing [BYTES
+        // seg10:0x9dde-0x9e08] (claim 18).
+        h.ship_sheet(i);  // seg14:0x11a8(i) with Quick 0 [BYTES seg10:0x9e0d-0x9e15]
+        ObjectRecord& o = w.ship_object(i);
+        std::int16_t side = 0, gap = 0;
+        if (s.roster_index == -1) {
+            // The object's words as seg14:0x11a8 left them [BYTES seg10:0x9cfa-0x9d25] (claim 17,
+            // O12: the twice-scaled case of the shared branch stays as the bytes do it).
+            side = o.size;
+            gap = o.gap;
+        } else if (const RosterRecord* rr = roster_of(w, i)) {
+            // Roster bytes +0x7a and +0x7b, `cbw` [BYTES seg10:0x9e16-0x9e43].
+            side = static_cast<std::int8_t>(rr->size);
+            gap = static_cast<std::int8_t>(rr->gap);
+        } else {
+            guard_todo(g_once_roster, "a roster index the port does not hold", "seg10:0x9e1f");  // reads 0 [DESIGN ADR 0016 decision 2]
         }
+        // Design word +0x2a (DGROUP:0x96fc + 0xad·n) [BYTES seg10:0x9d1d seg10:0x9e3a].
+        const int n = s.design_index;
+        if (n < 0 || n >= kShipCount)
+            guard_todo(g_once_design, "a design index the port does not hold", "seg10:0x9d1d");  // the write is lost [DESIGN ADR 0016 decision 2]
+        DesignWordSet dw = design_words(n);
+        dw.cell_side = side;
+        set_design_words(n, dw);
+        w.restored = 1;  // DGROUP:0x92e4 [BYTES seg10:0x9d28]
+        o.size = size_scaled(side, pass.new_size);  // [BYTES seg10:0x9d2e-0x9d48]
+        o.gap = size_scaled(gap, pass.new_size);    // [BYTES seg10:0x9d5b-0x9d66]
+        o.src_y = o.gap;                       // [BYTES seg10:0x9d77-0x9d7b]
+        if (wing0 == 0) h.wing_cut(i, 0);      // [BYTES seg10:0x9d7f-0x9d8f]
+        if (wing1 == 0) h.wing_cut(i, 1);      // [BYTES seg10:0x9d92-0x9da2]
+        w.restored = 0;                        // [BYTES seg10:0x9da5]
     }
+}
 
-    // 1.6 The reload path [BYTES seg10:0x9f5e-0x9fd7] (claims 22, 23).
-    if (reload) {
-        // seg10:0x9568: each free seg10:0x552(k, 1), then its builder, in the bytes' order [BYTES
-        // seg10:0x9572-0x9668]. Size is 1 here, so the builders' own seg10:0x6308 calls return at once.
-        auto free_slot = [&](int k) {
-            if (drawing) free_image_slot(*out, *images, k);
-        };
-        free_slot(1), free_slot(2);
-        h.gate_images();  // [BYTES seg10:0x958b]
-        free_slot(0x16);
-        h.logo_cells();   // [BYTES seg10:0x959d]
-        free_slot(4);
-        h.tank_image();   // [BYTES seg10:0x95ae]
-        free_slot(0xc);
-        h.smoke_image();  // [BYTES seg10:0x95be]
-        free_slot(5);
-        h.logo_strip();   // [BYTES seg10:0x95d0]
-        free_slot(6), free_slot(8), free_slot(7), free_slot(9);
-        h.rock_images();  // [BYTES seg10:0x9605]: clears DGROUP:0x740 (seg10:0x3aa1)
-        free_slot(0xa), free_slot(0xb);
-        h.effect_images();  // [BYTES seg10:0x9621]
-        free_slot(0x1d);
-        h.pod_image();    // [BYTES seg10:0x9631]
-        free_slot(3);
-        h.hook_sheet();   // [BYTES seg10:0x9641]
-        free_slot(0);
-        h.def_image();    // seg10:0x464a [BYTES seg10:0x9644-0x9651]
-        free_slot(0x1e);  // on every call (verified claim 23, CORRECTED) [BYTES seg10:0x9654-0x965d]
-        if (w.kind == 6) h.race_image();  // [BYTES seg10:0x9660-0x9668]
-        // The icon strip, unscaled, with each cell from the backup [BYTES seg10:0x9f68-0x9fb1].
-        free_slot(0xd);
-        h.icon_strip();
-        if (drawing)
-            for (int i = 0; i < w.pools.allocated(0); ++i)
-                out->bit_blt(image_slot(*images, 0xd), add16(mul16(lo16(i), 0x26), 6), 6, 0x20, 0x20,
-                             image_slot(*images, kSlotIconBackup), shl16(lo16(i), 5), 0, kSrcCopy);
-        h.icon_overlays();  // seg9:0x94ba [BYTES seg10:0x9fb3]
-        for (int i = 0; i < w.pools.allocated(0); ++i) h.icon_crack(i);  // [BYTES seg10:0x9fbf-0x9fd7]
+// The hazards' images, made again at the new Size [BYTES seg10:0x9e46-0x9f5c].
+void redraw_hazard_images(World& w, RescaleHost& h, const RescalePass& pass) {
+    // The hazard slots and their cache words DGROUP:0x381a, 0x381c, 0x381e + 6k = 0xffff [BYTES
+    // seg10:0x9e46-0x9e72] (claim 19) (hazard_images.h clear_hazard_keys) (M5 s6 IMAGES).
+    if (pass.drawing)
+        for (int k = kSlotHazardFirst; k < kSlotHazardEnd; ++k) free_image_slot(*pass.out, *pass.images, k);
+    clear_hazard_keys(w.hazard_keys);
+    // The pool-8 kind-2 entries [BYTES seg10:0x9e74-0x9f5c] (claim 20, O3).
+    for (int j = 0; j < w.pools.in_use(8); ++j) {
+        if (j >= kPool8Max) {
+            guard_todo(g_once_pool8, "a pool-8 entry beyond DGROUP:0x3d50's 80", "seg10:0x9f42");
+            break;
+        }
+        Pool8Entry& e = w.pool8[static_cast<std::size_t>(j)];
+        if (e.at(HazardEntryLayout::kKind) != 2) continue;  // DGROUP:0x3d6c [BYTES seg10:0x9f42-0x9f4b]
+        const std::int16_t cls = e.at(HazardEntryLayout::kClass);  // DGROUP:0x3d80
+        if (cls <= 2) {
+            // Kind 2 becomes 1 (signed test) [BYTES seg10:0x9f4d-0x9f56]; whether a kind-2 record
+            // can have class <= 2 is [OPEN] (M5), so the case is logged once.
+            e.at(HazardEntryLayout::kKind) = 1;
+            log_once(h, g_once_kind, "a kind-2 pool-8 entry of class <= 2 (M5)", "seg10:0x9f56");
+            continue;
+        }
+        if (cls < 5) continue;  // classes 3 and 4 keep their images [BYTES seg10:0x9e80-0x9e85]
+        // The class row DGROUP:0x4d90 + 0x14·cls (World::classes, 13 rows); a row the port
+        // does not hold reads 0, logged once by the lookup [DESIGN ADR 0016 decision 2].
+        const HazardClass& row = hazard_class_row(w.classes, cls);
+        const int mirror = row.weapon == kFanWeapon ? 1 : 0;  // byte DGROUP:0x4d93 [BYTES seg10:0x9e89-0x9e9c]
+        // seg10:0x18b0(+0x22, +0x20, +0x2a, mirror, cls), before the size stores, so it sees
+        // the scaled pool words [BYTES seg10:0x9ea1-0x9ec2] (O3).
+        const std::int16_t r = h.hazard_image(e.at(HazardEntryLayout::kGraphicB), e.at(HazardEntryLayout::kGraphicA), e.at(HazardEntryLayout::kImageKey), mirror, cls, e.at(HazardEntryLayout::kImageSlot));
+        if (j < w.pools.records(8)) {
+            ObjectRecord& P = w.pools.rec(8, j);  // far DGROUP:0x1e18 + 0x70·j
+            P.gap = size_scaled(row.cell_gap, pass.new_size);   // byte 0x4d99 [BYTES seg10:0x9ec5-0x9edf]
+            P.size = size_scaled(row.cell_side, pass.new_size);  // byte 0x4d98 [BYTES seg10:0x9ee3-0x9ef9]
+            // extent = the scaled side << 3, where the placement stores the unscaled side << 3
+            // (seg9:0x1c9b-0x1caa): a fault of the original the port keeps (ruling R1, claim 21)
+            // [BYTES seg10:0x9efd-0x9f0c].
+            P.extent = shl16(P.size, 3);
+        } else {
+            guard_todo(g_once_record, "a pool record outside its block", "seg10:0x9edb");
+        }
+        // seg10:0x533a(word DGROUP:0x3d5a) when > 0 and its weapon's word +0x0a (DGROUP:0x2f5e +
+        // 0x50·w) != 0 [BYTES seg10:0x9f10-0x9f2b].
+        const std::int16_t wpn = e.at(HazardEntryLayout::kWeapon);
+        if (wpn > 0 && missile_state().words.word(wpn, ww::kKind) != 0) h.weapon_image(wpn);
+        e.at(HazardEntryLayout::kImageSlot) = r;  // DGROUP:0x3d6e [BYTES seg10:0x9f2c-0x9f33]
     }
+}
 
-    // 1.7 The design words and flame strips of every ship [BYTES seg10:0x9fd9-0xa078] (claims
-    // 24-26). +0x00 and +0x02 are never read before seg14:0x0 or the shop rewrite them (claim 25).
+// 1.6 The reload path: the shared images from their builders, then the icon strip [BYTES
+// seg10:0x9f5e-0x9fd7] (claims 22, 23).
+void reload_images(World& w, RescaleHost& h, const RescalePass& pass) {
+    // seg10:0x9568: each free seg10:0x552(k, 1), then its builder, in the bytes' order [BYTES
+    // seg10:0x9572-0x9668]. Size is 1 here, so the builders' own seg10:0x6308 calls return at once.
+    auto free_slot = [&](int k) {
+        if (pass.drawing) free_image_slot(*pass.out, *pass.images, k);
+    };
+    free_slot(1), free_slot(2);
+    h.gate_images();  // [BYTES seg10:0x958b]
+    free_slot(0x16);
+    h.logo_cells();   // [BYTES seg10:0x959d]
+    free_slot(4);
+    h.tank_image();   // [BYTES seg10:0x95ae]
+    free_slot(0xc);
+    h.smoke_image();  // [BYTES seg10:0x95be]
+    free_slot(5);
+    h.logo_strip();   // [BYTES seg10:0x95d0]
+    free_slot(6), free_slot(8), free_slot(7), free_slot(9);
+    h.rock_images();  // [BYTES seg10:0x9605]: clears DGROUP:0x740 (seg10:0x3aa1)
+    free_slot(0xa), free_slot(0xb);
+    h.effect_images();  // [BYTES seg10:0x9621]
+    free_slot(0x1d);
+    h.pod_image();    // [BYTES seg10:0x9631]
+    free_slot(3);
+    h.hook_sheet();   // [BYTES seg10:0x9641]
+    free_slot(0);
+    h.def_image();    // seg10:0x464a [BYTES seg10:0x9644-0x9651]
+    free_slot(0x1e);  // on every call (verified claim 23, CORRECTED) [BYTES seg10:0x9654-0x965d]
+    if (w.kind == 6) h.race_image();  // [BYTES seg10:0x9660-0x9668]
+    // The icon strip, unscaled, with each cell from the backup [BYTES seg10:0x9f68-0x9fb1].
+    free_slot(0xd);
+    h.icon_strip();
+    if (pass.drawing)
+        for (int i = 0; i < w.pools.allocated(0); ++i)
+            pass.out->bit_blt(image_slot(*pass.images, 0xd), add16(mul16(lo16(i), 0x26), 6), 6, 0x20, 0x20,
+                         image_slot(*pass.images, kSlotIconBackup), shl16(lo16(i), 5), 0, kSrcCopy);
+    h.icon_overlays();  // seg9:0x94ba [BYTES seg10:0x9fb3]
+    for (int i = 0; i < w.pools.allocated(0); ++i) h.icon_crack(i);  // [BYTES seg10:0x9fbf-0x9fd7]
+}
+
+// 1.7 The design words and flame strips of every ship [BYTES seg10:0x9fd9-0xa078] (claims
+// 24-26). +0x00 and +0x02 are never read before seg14:0x0 or the shop rewrite them (claim 25).
+void rescale_designs(World& w, RescaleHost& h, const RescalePass& pass) {
     for (int i = 0; i <= w.last_ship; ++i) {
         if (i >= kShipCount) {
             guard_todo(g_once_ship, "a ship index outside the ship records", "seg10:0xa05b");
@@ -522,7 +500,7 @@ void rescale_step(World& w, int delta, RescaleHost& h) {
         std::int16_t* flame_radius = h.flame_radius_of(n);
         if (flame_radius == nullptr)
             log_once(h, g_once_design04, "design word +0x04 the port does not hold", "seg10:0xa01d");
-        const RescaledDesign rd = rescaled_design(dw.cell_side, flame_radius != nullptr ? *flame_radius : std::int16_t{0}, new_size);
+        const RescaledDesign rd = rescaled_design(dw.cell_side, flame_radius != nullptr ? *flame_radius : std::int16_t{0}, pass.new_size);
         dw.front_muzzle_radius = rd.front_muzzle_radius;
         dw.rear_muzzle_radius = rd.rear_muzzle_radius;
         set_design_words(n, dw);
@@ -530,18 +508,85 @@ void rescale_step(World& w, int delta, RescaleHost& h) {
         h.barrel_table(n);  // seg10:0x1502(n) [BYTES seg10:0xa039-0xa047]
         h.flame_strip(i);   // seg10:0x5d3c(i) [BYTES seg10:0xa048-0xa04f]
     }
+}
 
-    // 1.8 INI, the dialog, the screen [BYTES seg10:0xa07b-0xa10b] (claim 27).
-    h.write_ini("Size", new_size);
-    if (w.player_game != 0) h.write_ini("SetSize", new_size);  // a demo writes `Size` only [BYTES seg10:0xa0a2]
+// 1.8 INI, the dialog, the screen [BYTES seg10:0xa07b-0xa103] (claim 27).
+void finish_resize(World& w, RescaleHost& h, SizeSession& ss, const RescalePass& pass) {
+    h.write_ini("Size", pass.new_size);
+    if (w.player_game != 0) h.write_ini("SetSize", pass.new_size);  // a demo writes `Size` only [BYTES seg10:0xa0a2]
     if (ss.dialog != 0) {
         h.close_dialog();  // DGROUP:0x8f64 = 0, DestroyWindow [BYTES seg10:0xa0c6-0xa0d0]
         ss.resizing = 0;   // [BYTES seg10:0xa0d5]
         ss.dialog = 0;     // [BYTES seg10:0xa0e4]
         h.post_main(0x978);  // [BYTES seg10:0xa0db-0xa0ea]
     }
-    if (out != nullptr) out->pat_blt(kDcWindow, 0, 0, w.W, w.H, kBlackness);  // [BYTES seg10:0xa0ef-0xa103]
-    if (drawing) h.images_changed();
+    if (pass.out != nullptr) pass.out->pat_blt(kDcWindow, 0, 0, w.W, w.H, kBlackness);  // [BYTES seg10:0xa0ef-0xa103]
+    if (pass.drawing) h.images_changed();
+}
+
+}  // namespace
+
+// ---- seg10:0x9a2a
+
+void rescale_step(World& w, int delta, RescaleHost& h) {
+    SizeSession& ss = size_session();
+    // 1.1 The gate: only DGROUP:0x103c = 1, and the epilogue skips the Quick restore [BYTES
+    // seg10:0x9a39-0x9a4d] (claim 1). The press changes neither INI `Size` nor DGROUP:0x9156, so
+    // the wave frame's seg10:0x7f88 finds no difference unless one existed already (O1): the delta
+    // is not queued.
+    if (h.screen_state() != 1 || w.inner_demon != 0) {
+        h.set_size_reread();
+        return;
+    }
+    const std::int16_t saved = ss.quick;  // [bp - 0x10] [BYTES seg10:0x9a50-0x9a56]
+    ss.quick = 0;
+    RescalePass pass;
+    pass.size_change = lo16(delta);
+    pass.new_size = add16(pass.size_change, w.size);  // [bp - 8] [BYTES seg10:0x9a5c-0x9a5f seg10:0x9aa0]
+    // Beyond 0 ... 2 (signed): MessageBeep(0) and the jump past the restore, so `Quick` stays 0,
+    // a fault of the original the port keeps (ruling R1) [BYTES seg10:0x9a63-0x9a73] (claim 2).
+    if (pass.new_size > 2 || pass.new_size < 0) {
+        h.beep();
+        return;
+    }
+    // The modeless dialog [BYTES seg10:0x9a76-0x9a9a] (claim 4).
+    if (ss.dialog == 0) {
+        ss.resizing = 1;
+        ss.dialog = h.open_dialog() ? 1 : 0;
+    }
+    // 1.2 The reload flag, the local [bp - 0x14] [BYTES seg10:0x9aa4-0x9ad5] (claim 5).
+    pass.enhance = h.enhance();
+    pass.deep = h.deep();
+    pass.reload = (pass.new_size == 1 && pass.size_change == 1) ||
+                  (pass.new_size == 1 && pass.size_change == -1 && pass.enhance != 0 && pass.deep == 0);
+    if (pass.reload) ss.reload_ran = 1;  // no branch reads it (claim 6) [BYTES seg10:0x9ab6]
+
+    pass.out = h.blitter();
+    pass.images = h.images();
+    pass.drawing = pass.out != nullptr && pass.images != nullptr;
+
+    // 1.3 The images at the temporary Size delta + 1 [BYTES seg10:0x9ada-0x9ade] (claim 7).
+    w.size = add16(pass.size_change, 1);
+    if (pass.drawing) rescale_slot_images(w, h, pass);
+    // The new Size, slot 0x22 freed and seg10:0x5c42 [BYTES seg10:0x9b82-0x9b9d] (claim 11).
+    w.size = pass.new_size;
+    w.shift = sub16(4, pass.new_size);
+    ss.refused = false;  // the Size no longer stands in for a refused INI value (size_from_ini)
+    if (pass.drawing) free_image_slot(*pass.out, *pass.images, kSlotFlameCells);
+    h.flame_cells();
+    if (pass.drawing) h.images_changed();  // the port's copies of the slot words [DESIGN]
+
+    rescale_pool_records(w, pass);
+
+    // 1.5 The ship block [BYTES seg10:0x9cbf-0x9cd3] (claim 15).
+    if (pass.reload || (pass.new_size == 2 && pass.enhance != 0)) {
+        redraw_ship_sheets(w, h, pass);
+        redraw_hazard_images(w, h, pass);
+    }
+
+    if (pass.reload) reload_images(w, h, pass);
+    rescale_designs(w, h, pass);
+    finish_resize(w, h, ss, pass);
     ss.quick = saved;  // [BYTES seg10:0xa108-0xa10b]
 }
 

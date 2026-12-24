@@ -538,16 +538,10 @@ void particle_burst(UpdateCtx& c) {
     if (add16(life, groups) == g.burst_count) g.burst_pool = -1;  // [BYTES seg7:0x3a2d-0x3a33]
 }
 
-// seg7:0x9ce-0x118d [BYTES seg7:0x9d6-0x118d]
-void wave_frame(UpdateCtx& c) {
-    FrameScope scope(c.host, c);
-    WaveGlobals& g = c.flight.g;
-    FrameGlobals& f = c.f;
-    UpdateHost& h = c.host;
-    f.frame_cycle = add16(f.frame_cycle, 1);  // [BYTES seg7:0x9dc-0x9e7]
-    if (f.frame_cycle > 54) f.frame_cycle = 0;
-    // seg7:0x9ed-0xaf7, the adaptive threshold: not ported [DESIGN ADR 0001 decision 7].
-    // 6. The OverThruster re-arm [BYTES seg7:0xafd-0xb2b]
+namespace {
+
+// 6. The OverThruster re-arm, every eighth frame [BYTES seg7:0xafd-0xb2b].
+void rearm_overthrusters(UpdateCtx& c, const WaveGlobals& g, FrameGlobals& f) {
     f.overthrust_rearm_count = add16(f.overthrust_rearm_count, 1);
     if (f.overthrust_rearm_count >= 8) {
         f.overthrust_rearm_count = 0;
@@ -556,64 +550,28 @@ void wave_frame(UpdateCtx& c) {
             if (s.overthrust_cool != 0) --s.overthrust_cool;
         }
     }
-    ++g.frames;       // DGROUP:0x5a8 [BYTES seg7:0xb2d]
-    ++g.game_frames;  // DGROUP:0x1e68 [BYTES seg7:0xb32]
-    // 7. Joystick [BYTES seg7:0xb37-0xb5f]
-    if (g.joystick != 0) {
-        if (deadline_passed(f.joy_due, g.now)) {
-            f.joy_due = g.now + 50u;
-            // seg11:0x72b2: the read runs only while the player's byte +0xe2 is 0, and a result
-            // of 0xa7 clears `JoyStick` (world.md "Joystick", M3 s3 fixer, C039) [BYTES
-            // seg11:0x72c2 seg11:0x72c9 seg11:0x72ce seg11:0x72d3].
-            if (c.flight.ships[static_cast<std::size_t>(g.player)].tumbling == 0 && h.joy_read() == 0xa7)
-                g.joystick = 0;
-        }
-        joystick_poll(g, c.joy, c.joy_buttons, c.flight.ship_obj(g.player).frame,
-                      [&h](std::uint32_t msg, std::uint16_t key) { h.post_key(msg, key); });
-    }
-    if (g.inner_demon != 0) {  // [BYTES seg7:0xb64-0xb70]
-        h.inner_demon_frame();
-        return;
-    }
-    if (f.size_reread != 0) {  // [BYTES seg7:0xb73-0xb7f]
-        h.size_reread();
-        f.size_reread = 0;
-    }
-    frame_stars(c, 0);  // seg7:0xb87 seg8:0x158a(0) (M3 s4 DRAW)
-    // 8. The view [BYTES seg7:0xb8c]
-    {
-        ObjectRecord& p = c.flight.ship_obj(g.player);
-        ViewInputs vi;
-        vi.player_x = p.x;
-        vi.player_y = p.y;
-        vi.autopilot = g.autopilot;
-        vi.shake = g.shake_vx;
-        vi.wave_kind = g.wave_kind;
-        vi.race_over = g.race_over;
-        // The pan's words (shift.h, view.h pan_view) (M5 s3 integrate, ENTRY binding 4).
-        vi.world = h.frame_world(c.flight.pools);
-        vi.shift = &linked_shift_host();
-        vi.frame = &g;
-        vi.now = g.now;
-        recentre(c.view, vi);
-    }
-    if (f.entry_pending != 0) ship_entry(c);  // [BYTES seg7:0xb91-0xb99]
-    f.visible_count = 0;
-    h.visibility();  // seg7:0xba2
-    // The speed display's end [BYTES seg7:0xba7-0xbea]
-    if (f.speed_shown != 0 && f.speed_shown < g.now) {
-        f.speed_shown = 0;
-        if (f.repeat_request != 0)
-            h.repeat_request_message();
-        else
-            h.show_target_display();
-    }
-    frame_lines(c);  // seg7:0xbed seg12:0x3778 (M3 s4 DRAW)
-    // The icon dissolves [BYTES seg7:0xbf2-0xc1a] [OPEN Draw order] (M3 s2 fixer)
-    for (int i = 0; i < c.flight.pools.in_use(kPoolIcons) && i < c.flight.pools.records(kPoolIcons);
-         ++i)
-        if (c.flight.pools.rec(kPoolIcons, i).race_status != 0) h.dissolve(i);
-    // 9. Information displays [BYTES seg7:0xc1c-0xc5b]
+}
+
+// 8. The view, centred on the player [BYTES seg7:0xb8c].
+void recentre_on_player(UpdateCtx& c, WaveGlobals& g, UpdateHost& h) {
+    ObjectRecord& p = c.flight.ship_obj(g.player);
+    ViewInputs vi;
+    vi.player_x = p.x;
+    vi.player_y = p.y;
+    vi.autopilot = g.autopilot;
+    vi.shake = g.shake_vx;
+    vi.wave_kind = g.wave_kind;
+    vi.race_over = g.race_over;
+    // The pan's words (shift.h, view.h pan_view) (M5 s3 integrate, ENTRY binding 4).
+    vi.world = h.frame_world(c.flight.pools);
+    vi.shift = &linked_shift_host();
+    vi.frame = &g;
+    vi.now = g.now;
+    recentre(c.view, vi);
+}
+
+// 9. Information displays [BYTES seg7:0xc1c-0xc5b]
+void show_direction_marks(const WaveGlobals& g, FrameGlobals& f, UpdateHost& h) {
     if (deadline_passed(f.info_due, g.now)) {
         f.info_due = g.now + 280u;
         if (f.info_mode == 2)
@@ -622,20 +580,10 @@ void wave_frame(UpdateCtx& c) {
             h.direction_mark(1);
         if (f.watch_window != 0) h.direction_mark(2);
     }
-    // [BYTES seg7:0xc61-0xc8f]: pool 7, record 0
-    if (c.flight.pools.records(kPool7) > 0 && c.flight.pools.rec(kPool7, 0).state == 0) {
-        h.ambulance_move();
-    } else if (f.reentry_due != 0 && deadline_passed(f.reentry_due, g.now)) {
-        if (h.ambulance_reentry_clear()) h.ambulance_reentry();
-    }
-    f.frame_toggle = f.frame_toggle == 0 ? 1 : 0;  // [BYTES seg7:0xc94-0xc9d]
-    // DGROUP:0x1016 is the bolt's word (lightning.h BoltState::pending) [BYTES seg7:0xca0-0xca9]
-    // (M4 s7 RING).
-    if (bolt_state().pending != 0) h.bolt_frame(1);
-    h.sound_frame();  // seg7:0xcaf
-    if (g.wave_kind == 6) h.seg12_4d8e();
-    if (g.dg_913a != 0 || g.dg_913c != 0) h.seg18_d94();
-    // 10. The movers in their order [BYTES seg7:0xcd3-0xd2e]
+}
+
+// 10. The movers in their order [BYTES seg7:0xcd3-0xd2e]
+void run_movers(UpdateCtx& c, const FrameGlobals& f, UpdateHost& h) {
     move_ships(c.flight);  // seg13:0x0
     move_rocks(c);         // seg7:0x3bae
     if (World* w = h.frame_world(c.flight.pools))  // seg12:0x532c, the pool-9 mover (viruses.h) (M5 s5)
@@ -690,6 +638,76 @@ void wave_frame(UpdateCtx& c) {
     // seg7:0xe78] (core.md "The fuel tank", Respawns; C080), also M6 and not ported; outside both
     // a taken tank is not respawned, as in the original (M4 s4 fixer).
     h.mover(Mover::kRaceMover);
+}
+
+}  // namespace
+
+// seg7:0x9ce-0x118d [BYTES seg7:0x9d6-0x118d]
+void wave_frame(UpdateCtx& c) {
+    FrameScope scope(c.host, c);
+    WaveGlobals& g = c.flight.g;
+    FrameGlobals& f = c.f;
+    UpdateHost& h = c.host;
+    f.frame_cycle = add16(f.frame_cycle, 1);  // [BYTES seg7:0x9dc-0x9e7]
+    if (f.frame_cycle > 54) f.frame_cycle = 0;
+    // seg7:0x9ed-0xaf7, the adaptive threshold: not ported [DESIGN ADR 0001 decision 7].
+    rearm_overthrusters(c, g, f);
+    ++g.frames;       // DGROUP:0x5a8 [BYTES seg7:0xb2d]
+    ++g.game_frames;  // DGROUP:0x1e68 [BYTES seg7:0xb32]
+    // 7. Joystick [BYTES seg7:0xb37-0xb5f]
+    if (g.joystick != 0) {
+        if (deadline_passed(f.joy_due, g.now)) {
+            f.joy_due = g.now + 50u;
+            // seg11:0x72b2: the read runs only while the player's byte +0xe2 is 0, and a result
+            // of 0xa7 clears `JoyStick` (world.md "Joystick", M3 s3 fixer, C039) [BYTES
+            // seg11:0x72c2 seg11:0x72c9 seg11:0x72ce seg11:0x72d3].
+            if (c.flight.ships[static_cast<std::size_t>(g.player)].tumbling == 0 && h.joy_read() == 0xa7)
+                g.joystick = 0;
+        }
+        joystick_poll(g, c.joy, c.joy_buttons, c.flight.ship_obj(g.player).frame,
+                      [&h](std::uint32_t msg, std::uint16_t key) { h.post_key(msg, key); });
+    }
+    if (g.inner_demon != 0) {  // [BYTES seg7:0xb64-0xb70]
+        h.inner_demon_frame();
+        return;
+    }
+    if (f.size_reread != 0) {  // [BYTES seg7:0xb73-0xb7f]
+        h.size_reread();
+        f.size_reread = 0;
+    }
+    frame_stars(c, 0);  // seg7:0xb87 seg8:0x158a(0) (M3 s4 DRAW)
+    recentre_on_player(c, g, h);
+    if (f.entry_pending != 0) ship_entry(c);  // [BYTES seg7:0xb91-0xb99]
+    f.visible_count = 0;
+    h.visibility();  // seg7:0xba2
+    // The speed display's end [BYTES seg7:0xba7-0xbea]
+    if (f.speed_shown != 0 && f.speed_shown < g.now) {
+        f.speed_shown = 0;
+        if (f.repeat_request != 0)
+            h.repeat_request_message();
+        else
+            h.show_target_display();
+    }
+    frame_lines(c);  // seg7:0xbed seg12:0x3778 (M3 s4 DRAW)
+    // The icon dissolves [BYTES seg7:0xbf2-0xc1a] [OPEN Draw order] (M3 s2 fixer)
+    for (int i = 0; i < c.flight.pools.in_use(kPoolIcons) && i < c.flight.pools.records(kPoolIcons);
+         ++i)
+        if (c.flight.pools.rec(kPoolIcons, i).race_status != 0) h.dissolve(i);
+    show_direction_marks(g, f, h);
+    // [BYTES seg7:0xc61-0xc8f]: pool 7, record 0
+    if (c.flight.pools.records(kPool7) > 0 && c.flight.pools.rec(kPool7, 0).state == 0) {
+        h.ambulance_move();
+    } else if (f.reentry_due != 0 && deadline_passed(f.reentry_due, g.now)) {
+        if (h.ambulance_reentry_clear()) h.ambulance_reentry();
+    }
+    f.frame_toggle = f.frame_toggle == 0 ? 1 : 0;  // [BYTES seg7:0xc94-0xc9d]
+    // DGROUP:0x1016 is the bolt's word (lightning.h BoltState::pending) [BYTES seg7:0xca0-0xca9]
+    // (M4 s7 RING).
+    if (bolt_state().pending != 0) h.bolt_frame(1);
+    h.sound_frame();  // seg7:0xcaf
+    if (g.wave_kind == 6) h.seg12_4d8e();
+    if (g.dg_913a != 0 || g.dg_913c != 0) h.seg18_d94();
+    run_movers(c, f, h);
     // [BYTES seg7:0xd34-0xd78]
     if (deadline_passed(f.music_due, g.now) && f.duel == 0 && f.race == 0 && g.demons_gate == 0 &&
         g.inner_demon == 0)
@@ -871,6 +889,176 @@ void move_rocks(UpdateCtx& c) {
 // ---- seg12:0x1776, seg12:0x1f7a (work/analysis/m3/s4-draw.md 1) (M3 s4 DRAW); seg12:0x633e is
 // hazard_blocks.h move_hazard_pool (M5 s6)
 
+namespace {
+
+// The working state of move_gate: one gate's records and the widths of its beam.
+struct GateFrame {
+    GateRecord& gate;
+    ObjectRecord& r0;
+    ObjectRecord& r1;
+    Blitter* out;
+    WaveGraphics& wg;
+    std::int16_t s;            // DGROUP:0x9150
+    int size;                  // DGROUP:0x9156
+    std::int16_t draw_w = 0;   // [bp-0xc], the PATCOPY width
+    std::int16_t erase_w = 0;  // [bp-0xe], the erase width (gap + 16)
+};
+
+// a. The gap, and the moving gate's step for one post; a gate at the end of its way turns round.
+void move_post(const World& w, GateFrame& gf, bool second) {
+    GateRecord& gate = gf.gate;
+    ObjectRecord& r0 = gf.r0;
+    ObjectRecord& r1 = gf.r1;
+    std::int16_t& v = gate.speed;  // DGROUP:0x668a + 0x1c·p, the speed
+    if (v == 0) {
+        if (second) gf.draw_w = gf.erase_w = sub16(sub16(r1.x, r1.extent), r0.x);
+    } else {
+        if (second) gf.erase_w = add16(sub16(sub16(r1.x, r1.extent), r0.x), 16);
+        const std::int16_t step = mul16(v, 8);
+        if (!second) {
+            r0.x = add16(r0.x, step);
+            r0.vx = shl16(v, 3);
+            gf.draw_w = sub16(sub16(r1.x, r0.x), r0.extent);
+            gate.beam.l = add16(gate.beam.l, step);
+        } else {
+            r1.x = add16(r1.x, sub16(0, step));
+            r1.vx = mul16(v, -8);
+            gf.draw_w = sub16(sub16(r1.x, r1.extent), r0.x);
+            gate.beam.r = add16(gate.beam.r, sub16(0, step));
+        }
+        if (gate.width < gf.draw_w || gf.draw_w < gate.min_width) v = w.kind == 7 ? std::int16_t{0} : sub16(0, v);
+    }
+}
+
+// b. The post, record r of gate p: its heat and its sprite [BYTES seg12:0x18a3-0x19e7].
+void draw_post(UpdateCtx& c, const World& w, const WaveGlobals& g, UpdateHost& h, ObjectRecord& o, int p, int r) {
+    int slot = kSlotGate;
+    int masked = 0;
+    std::uint16_t old = 0;
+    const std::int8_t heat = static_cast<std::int8_t>(o.flame);  // byte +0x2f
+    if (heat < 3) {
+        if (heat < 0) {  // [BYTES seg12:0x195b seg12:0x1969 seg12:0x1972 seg12:0x1982]
+            if (imod16(static_cast<std::int16_t>(c.flight.rng.rand()), 7) == 2)
+                c.flight.host.puff(kPoolGatePosts, r, 0);  // seg7:0x5b68(8, r, 0)
+            o.flame = static_cast<std::uint8_t>(o.flame + 1);
+        }
+    } else {
+        slot = kSlotGateMask;  // [BYTES seg12:0x18ad-0x1940]
+        masked = 1;
+        int b = heat < 5 ? heat + w.beam_index - 1 : heat - w.beam_index;
+        if (b < 1) b = 1;
+        old = h.select_rock_brush(b);  // DGROUP:0x3b74[b]
+        if (o.cool_at.get() < g.now) {
+            o.flame = static_cast<std::uint8_t>(o.flame - 1);
+            o.cool_at.set(g.now + 3000u);
+        }
+    }
+    // +0x10 = (size + gap)·((r - 2p) % 2) + gap: cell 0 for 2p, cell 1 for 2p + 1
+    // [BYTES seg12:0x19a1 seg12:0x19ad seg12:0x19b5 seg12:0x19bb].
+    o.src_x = add16(mul16(add16(o.size, o.gap), static_cast<std::int16_t>((r - 2 * p) % 2)), o.gap);
+    // seg8:0xb76((char)r | 0x800, 1, DGROUP:0x39e8[slot], masked) [BYTES seg12:0x19d5].
+    h.draw_sprite(pool_rec(kPoolGatePosts, r), 1, slot, masked);
+    if (old != 0) h.restore_brush(old);
+}
+
+// c. The beam between the posts, drawn anew at the gap's width.
+void draw_beam(const UpdateCtx& c, const World& w, const WaveGlobals& g, GateFrame& gf) {
+    GateRecord& gate = gf.gate;
+    ObjectRecord& r0 = gf.r0;
+    Blitter* out = gf.out;
+    WaveGraphics& wg = gf.wg;
+    const std::int16_t s = gf.s;
+    const int size = gf.size;
+    const std::size_t bi = static_cast<std::size_t>(w.beam_index);
+    const BrushId old =
+        out && bi < wg.beam.size() ? out->select_brush(kDcWindow, wg.beam[bi]) : kBrushNone;
+    gate.old_beam_x = gate.beam_x;
+    gate.old_beam_y = gate.beam_y;
+    std::int16_t px = r0.scr_x, py = r0.scr_y;
+    if (r0.on_screen == 0) {  // seg8:0x29ea(r0.x, r0.y) [BYTES seg12:0x1a54]
+        const ScreenPoint sp = world_to_screen(c.view, r0.x, r0.y, g.wave_kind, g.race_over, g.inner_demon);
+        px = sp.x, py = sp.y;
+    }
+    gate.beam_x = add16(px, r0.size);
+    gate.beam_y = add16(sprite_side(15, size), py);
+    if (out) {
+        if (gate.beam_x != gate.old_beam_x || gate.beam_y != gate.old_beam_y)
+            out->pat_blt(kDcWindow, gate.old_beam_x, gate.old_beam_y,
+                         add16(sprite_side(1, size), sar16(gf.erase_w, s & 15)),
+                         sprite_side(2, size), kBlackness);
+        out->pat_blt(kDcWindow, gate.beam_x, gate.beam_y, sar16(gf.draw_w, s & 15),
+                     sprite_side(2, size), kPatCopy);
+        if (old != kBrushNone) out->select_brush(kDcWindow, old);
+    }
+}
+
+// d. The OUT sign, painted into the gate's cells.
+void flash_out_sign(const WaveGlobals& g, World& w, GateFrame& gf) {
+    ObjectRecord& r1 = gf.r1;
+    Blitter* out = gf.out;
+    WaveGraphics& wg = gf.wg;
+    const int size = gf.size;
+    // The OUT sign flashes once the icons are gone (DGROUP:0x91fc = 0) [BYTES seg12:0x1b3b
+    // seg12:0x1b5d seg12:0x1b63 seg12:0x1b73 seg12:0x1c0e seg12:0x1c64]. The second
+    // frame lands one column right of seg10:0x3ea2's (2 gap + size + 7 against 2 (gap +
+    // 3) + size), as the bytes say.
+    if (w.icons_b == 0 && w.out_due < g.now) {
+        w.out_due = g.now + 400u;
+        w.out_frame = w.out_frame == 0 ? 1 : 0;
+        if (out && wg.gate_dc != kDcNone && wg.out_sign != kDcNone) {
+            const std::int16_t fw = sprite_side(kOutSignW, size), fh = sprite_side(kOutSignH, size);
+            const std::int16_t sy = add16(sprite_side(10, size), r1.gap);
+            out->bit_blt(wg.gate_dc, add16(sprite_side(2, size), r1.gap), sy, fw, fh,
+                         wg.out_sign, mul16(fw, w.out_frame), 0, kSrcCopy);
+            out->bit_blt(wg.gate_dc, add16(add16(mul16(r1.gap, 2), r1.size), sprite_side(7, size)),
+                         sy, fw, fh, wg.out_sign, mul16(fw, w.out_frame), 0, kSrcCopy);
+        }
+    }
+}
+
+// e. Collisions: post r against the other pools; a ball of pool 5 heats or cools it.
+void collide_post(const WaveGlobals& g, FrameGlobals& f, UpdateHost& h, Pools& pools, ObjectRecord& o, int r) {
+    f.collider_pool = kPoolGatePosts;
+    f.collider_rec = static_cast<std::int16_t>(r);
+    const std::uint16_t hit = h.collide(pool_rec(kPoolGatePosts, r));
+    if (hit != 0xffffu) {
+        const int hp = hit >> 8, hr = hit & 0xff;
+        if (hp == g.pool5 && hp < kPoolCount && hr < pools.records(hp)) {
+            const std::int8_t heat = static_cast<std::int8_t>(o.flame);
+            if (pools.rec(hp, hr).mass == 0x78) {  // [BYTES seg12:0x1d06 seg12:0x1d17]
+                o.flame = static_cast<std::uint8_t>(heat + 1 > 9 ? 9 : heat + 1);
+                o.cool_at.set(g.now + 5000u);
+            } else if (pools.rec(hp, hr).mass == 200 && heat > 0) {  // [BYTES seg12:0x1d2a seg12:0x1d56]
+                o.flame = static_cast<std::uint8_t>(heat * -5);
+            }
+        }
+        h.post_hit(r, hit);  // seg8:0x546c, seg8:0x5df2 [BYTES seg12:0x1da9 seg12:0x1dbe] (M4)
+    }
+}
+
+// f. The passage: whoever goes through gate p leaves the wave.
+void pass_gate(UpdateCtx& c, World& w, const WaveGlobals& g, UpdateHost& h, Pools& pools, int p, Blitter* out) {
+    const std::uint16_t t = gate_test(c, w, p);  // [BYTES seg12:0x1dca]
+    const int tp = t >> 8, tr = t & 0xff;
+    if (t == 0xffffu || tp >= kPoolCount || tr >= pools.records(tp)) return;
+    // Ship byte +0xe8 (DGROUP:0x7178) [BYTES seg12:0x1dda seg12:0x1dff].
+    const std::int8_t cloaked = tp == g.ship_pool && tr < kShipCount
+                                ? static_cast<std::int8_t>(c.flight.ships[static_cast<std::size_t>(tr)].cloaked)
+                                : std::int8_t{0};
+    ObjectRecord& to = pools.rec(tp, tr);
+    if (to.vanish_state != 0 && cloaked == 0) return;
+    h.gate_passed(tp, tr);  // seg12:0x2288 [OPEN]
+    if (tp == g.ship_pool && tr == g.player) {
+        w.wave_end_due = g.now + 1000u;  // [BYTES seg12:0x1e11 seg12:0x1e28]
+    } else {
+        // [BYTES seg12:0x1e81 seg12:0x1eb2 seg12:0x1ebd]
+        if (out) out->pat_blt(kDcWindow, to.scr_x, to.scr_y, to.size, to.size, kBlackness);
+        c.flight.host.sound(0x27, tp, tr, 1);
+    }
+}
+
+}  // namespace
+
 void move_gate(UpdateCtx& c, World& w, int p) {
     FrameScope scope(c.host, c);
     WaveGlobals& g = c.flight.g;
@@ -894,137 +1082,23 @@ void move_gate(UpdateCtx& c, World& w, int p) {
         w.beam_index = add16(w.beam_index, w.beam_step);
         if (w.beam_index > 4 || w.beam_index < 2) w.beam_step = sub16(0, w.beam_step);
     }
-    std::int16_t& v = gate.speed;  // DGROUP:0x668a + 0x1c·p, the speed
-    std::int16_t draw_w = 0;     // [bp-0xc], the PATCOPY width
-    std::int16_t erase_w = 0;    // [bp-0xe], the erase width (gap + 16)
+    GateFrame gf{gate, r0, r1, out, wg, s, size};
     for (int r = r0i; r <= r1i; ++r) {
         ObjectRecord& o = pools.rec(kPoolGatePosts, r);
         const bool second = r == r1i;
         // a. The gap and the moving gate [BYTES seg12:0x1862-0x1888 seg12:0x1ed6-0x1f6a
         // seg12:0x17dc-0x1860].
-        if (v == 0) {
-            if (second) draw_w = erase_w = sub16(sub16(r1.x, r1.extent), r0.x);
-        } else {
-            if (second) erase_w = add16(sub16(sub16(r1.x, r1.extent), r0.x), 16);
-            const std::int16_t step = mul16(v, 8);
-            if (!second) {
-                r0.x = add16(r0.x, step);
-                r0.vx = shl16(v, 3);
-                draw_w = sub16(sub16(r1.x, r0.x), r0.extent);
-                gate.beam.l = add16(gate.beam.l, step);
-            } else {
-                r1.x = add16(r1.x, sub16(0, step));
-                r1.vx = mul16(v, -8);
-                draw_w = sub16(sub16(r1.x, r1.extent), r0.x);
-                gate.beam.r = add16(gate.beam.r, sub16(0, step));
-            }
-            if (gate.width < draw_w || draw_w < gate.min_width) v = w.kind == 7 ? std::int16_t{0} : sub16(0, v);
-        }
-        // b. The post [BYTES seg12:0x18a3-0x19e7].
-        if (o.on_screen != 0) {
-            int slot = kSlotGate;
-            int masked = 0;
-            std::uint16_t old = 0;
-            const std::int8_t heat = static_cast<std::int8_t>(o.flame);  // byte +0x2f
-            if (heat < 3) {
-                if (heat < 0) {  // [BYTES seg12:0x195b seg12:0x1969 seg12:0x1972 seg12:0x1982]
-                    if (imod16(static_cast<std::int16_t>(c.flight.rng.rand()), 7) == 2)
-                        c.flight.host.puff(kPoolGatePosts, r, 0);  // seg7:0x5b68(8, r, 0)
-                    o.flame = static_cast<std::uint8_t>(o.flame + 1);
-                }
-            } else {
-                slot = kSlotGateMask;  // [BYTES seg12:0x18ad-0x1940]
-                masked = 1;
-                int b = heat < 5 ? heat + w.beam_index - 1 : heat - w.beam_index;
-                if (b < 1) b = 1;
-                old = h.select_rock_brush(b);  // DGROUP:0x3b74[b]
-                if (o.cool_at.get() < g.now) {
-                    o.flame = static_cast<std::uint8_t>(o.flame - 1);
-                    o.cool_at.set(g.now + 3000u);
-                }
-            }
-            // +0x10 = (size + gap)·((r - 2p) % 2) + gap: cell 0 for 2p, cell 1 for 2p + 1
-            // [BYTES seg12:0x19a1 seg12:0x19ad seg12:0x19b5 seg12:0x19bb].
-            o.src_x = add16(mul16(add16(o.size, o.gap), static_cast<std::int16_t>((r - 2 * p) % 2)), o.gap);
-            // seg8:0xb76((char)r | 0x800, 1, DGROUP:0x39e8[slot], masked) [BYTES seg12:0x19d5].
-            h.draw_sprite(pool_rec(kPoolGatePosts, r), 1, slot, masked);
-            if (old != 0) h.restore_brush(old);
-        }
+        move_post(w, gf, second);
+        if (o.on_screen != 0) draw_post(c, w, g, h, o, p, r);
         // c. The beam and d. the OUT sign, on r1 [BYTES seg12:0x19fa-0x1c9d].
         if (second && (r0.on_screen != 0 || r1.on_screen != 0)) {
-            const std::size_t bi = static_cast<std::size_t>(w.beam_index);
-            const BrushId old =
-                out && bi < wg.beam.size() ? out->select_brush(kDcWindow, wg.beam[bi]) : kBrushNone;
-            gate.old_beam_x = gate.beam_x;
-            gate.old_beam_y = gate.beam_y;
-            std::int16_t px = r0.scr_x, py = r0.scr_y;
-            if (r0.on_screen == 0) {  // seg8:0x29ea(r0.x, r0.y) [BYTES seg12:0x1a54]
-                const ScreenPoint sp = world_to_screen(c.view, r0.x, r0.y, g.wave_kind, g.race_over, g.inner_demon);
-                px = sp.x, py = sp.y;
-            }
-            gate.beam_x = add16(px, r0.size);
-            gate.beam_y = add16(sprite_side(15, size), py);
-            if (out) {
-                if (gate.beam_x != gate.old_beam_x || gate.beam_y != gate.old_beam_y)
-                    out->pat_blt(kDcWindow, gate.old_beam_x, gate.old_beam_y,
-                                 add16(sprite_side(1, size), sar16(erase_w, s & 15)),
-                                 sprite_side(2, size), kBlackness);
-                out->pat_blt(kDcWindow, gate.beam_x, gate.beam_y, sar16(draw_w, s & 15),
-                             sprite_side(2, size), kPatCopy);
-                if (old != kBrushNone) out->select_brush(kDcWindow, old);
-            }
-            // The OUT sign flashes once the icons are gone (DGROUP:0x91fc = 0) [BYTES seg12:0x1b3b
-            // seg12:0x1b5d seg12:0x1b63 seg12:0x1b73 seg12:0x1c0e seg12:0x1c64]. The second
-            // frame lands one column right of seg10:0x3ea2's (2 gap + size + 7 against 2 (gap +
-            // 3) + size), as the bytes say.
-            if (w.icons_b == 0 && w.out_due < g.now) {
-                w.out_due = g.now + 400u;
-                w.out_frame = w.out_frame == 0 ? 1 : 0;
-                if (out && wg.gate_dc != kDcNone && wg.out_sign != kDcNone) {
-                    const std::int16_t fw = sprite_side(kOutSignW, size), fh = sprite_side(kOutSignH, size);
-                    const std::int16_t sy = add16(sprite_side(10, size), r1.gap);
-                    out->bit_blt(wg.gate_dc, add16(sprite_side(2, size), r1.gap), sy, fw, fh,
-                                 wg.out_sign, mul16(fw, w.out_frame), 0, kSrcCopy);
-                    out->bit_blt(wg.gate_dc, add16(add16(mul16(r1.gap, 2), r1.size), sprite_side(7, size)),
-                                 sy, fw, fh, wg.out_sign, mul16(fw, w.out_frame), 0, kSrcCopy);
-                }
-            }
+            draw_beam(c, w, g, gf);
+            flash_out_sign(g, w, gf);
         }
         // e. Collisions and f. the passage [BYTES seg12:0x1ca2-0x1ebd].
         if (o.on_screen == 0 || o.collided != 0) continue;
-        f.collider_pool = kPoolGatePosts;
-        f.collider_rec = static_cast<std::int16_t>(r);
-        const std::uint16_t hit = h.collide(pool_rec(kPoolGatePosts, r));
-        if (hit != 0xffffu) {
-            const int hp = hit >> 8, hr = hit & 0xff;
-            if (hp == g.pool5 && hp < kPoolCount && hr < pools.records(hp)) {
-                const std::int8_t heat = static_cast<std::int8_t>(o.flame);
-                if (pools.rec(hp, hr).mass == 0x78) {  // [BYTES seg12:0x1d06 seg12:0x1d17]
-                    o.flame = static_cast<std::uint8_t>(heat + 1 > 9 ? 9 : heat + 1);
-                    o.cool_at.set(g.now + 5000u);
-                } else if (pools.rec(hp, hr).mass == 200 && heat > 0) {  // [BYTES seg12:0x1d2a seg12:0x1d56]
-                    o.flame = static_cast<std::uint8_t>(heat * -5);
-                }
-            }
-            h.post_hit(r, hit);  // seg8:0x546c, seg8:0x5df2 [BYTES seg12:0x1da9 seg12:0x1dbe] (M4)
-        }
-        const std::uint16_t t = gate_test(c, w, p);  // [BYTES seg12:0x1dca]
-        const int tp = t >> 8, tr = t & 0xff;
-        if (t == 0xffffu || tp >= kPoolCount || tr >= pools.records(tp)) continue;
-        // Ship byte +0xe8 (DGROUP:0x7178) [BYTES seg12:0x1dda seg12:0x1dff].
-        const std::int8_t cloaked = tp == g.ship_pool && tr < kShipCount
-                                    ? static_cast<std::int8_t>(c.flight.ships[static_cast<std::size_t>(tr)].cloaked)
-                                    : std::int8_t{0};
-        ObjectRecord& to = pools.rec(tp, tr);
-        if (to.vanish_state != 0 && cloaked == 0) continue;
-        h.gate_passed(tp, tr);  // seg12:0x2288 [OPEN]
-        if (tp == g.ship_pool && tr == g.player) {
-            w.wave_end_due = g.now + 1000u;  // [BYTES seg12:0x1e11 seg12:0x1e28]
-        } else {
-            // [BYTES seg12:0x1e81 seg12:0x1eb2 seg12:0x1ebd]
-            if (out) out->pat_blt(kDcWindow, to.scr_x, to.scr_y, to.size, to.size, kBlackness);
-            c.flight.host.sound(0x27, tp, tr, 1);
-        }
+        collide_post(g, f, h, pools, o, r);
+        pass_gate(c, w, g, h, pools, p, out);
     }
 }
 

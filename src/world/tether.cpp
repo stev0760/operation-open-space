@@ -465,6 +465,138 @@ int hook_meets(TetherCtx& c, int Tp, int Tr, int k) {
 
 // ---------------------------------------------------------------- seg8:0x1e32
 
+namespace {
+
+// The working state of tether_follow: the rope from the held object to the holder's centre, in cells.
+struct RopeSpan {
+    std::int16_t o1 = 0, o2 = 0;  // [bp-0x28], [bp-0x2a]: hc - T in cells
+    std::int16_t d = 0;           // its length, at least 1; 1000 when the holder's fuel has run out
+};
+
+// The fuel the holding ship hr pays for the object T [BYTES seg8:0x1f7e-0x1fd5] (claim 41).
+void charge_holder(TetherCtx& c, const ObjectRecord& T, int hr, RopeSpan& rs) {
+    std::int16_t q = add16(idiv16(T.mass, -200), 8);
+    if (q < 3) q = 3;
+    if (c.g.game_frames % static_cast<std::uint32_t>(static_cast<std::int32_t>(q)) == 0) {  // `div ecx`
+        ShipRecord& S = ship_of(c, hr);
+        S.fuel = sub16(S.fuel, 3);
+        if (S.fuel <= 0) rs.d = 1000;
+    }
+}
+
+// Lets T go: the link's records cleared, both lines erased, the sound
+// [BYTES seg8:0x202b-0x20c8] (claims 42, 43).
+void break_link(TetherCtx& c, LinkSlot& l, ObjectRecord& T, int pool, int rec) {
+    World& w = c.w;
+    T.owner_pool = -1;                    // [BYTES seg8:0x202b]
+    obj(w, l.pool_b, l.rec_b).held_pool = -1;   // [BYTES seg8:0x2052]
+    l.pool_a = -1;                        // [BYTES seg8:0x2056]
+    l.pool_b = -1;                        // [BYTES seg8:0x205a]
+    if (Blitter* out = c.h.blitter()) {   // both lines under one BLACK_PEN [BYTES seg8:0x205e-0x20a5]
+        const PenId old = out->select_pen(kDcWindow, kPenBlack);
+        draw_clipped_line(*out, kDcWindow, c.play_w, c.play_h, b_old_x(l), b_old_y(l), a_old_x(l), a_old_y(l));
+        draw_clipped_line(*out, kDcWindow, c.play_w, c.play_h, b_x(l), b_y(l), a_x(l), a_y(l));
+        out->select_pen(kDcWindow, old);
+    }
+    recount_in_use(w.pools, kPoolHooks);  // seg7:0x2080(10, -1) [BYTES seg8:0x20aa]
+    c.h.command(0x69);                    // seg10:0x744c(0x69) [BYTES seg8:0x20b6]
+    c.h.sound(0x14, pool, rec, 1);        // STATIC at T [BYTES seg8:0x20be-0x20c8] (claim 43)
+}
+
+// The HOOK on a taut rope: a pull, or a swing about the holder [BYTES seg8:0x23c4-0x24c8]
+// (claims 44, 45).
+void pull_hooked(const LinkSlot& l, ObjectRecord& T, const RopeSpan& rs) {
+    if (T.capturable == 1) {
+        // The pull of a capturable object [BYTES seg8:0x23c4-0x23e1] (claim 44)
+        T.vx = add16(T.vx, sar16(rs.o1, 2));
+        T.vy = add16(T.vy, sar16(rs.o2, 2));
+    } else {
+        // The swing: the velocity set to (+-180·o2 / d + 8·o1 / d, -+180·o1 / d + 8·o2 / d),
+        // the upper signs for +0x0e != 0; each 180·o a 16 x 16 `imul` through seg5:0x110,
+        // each o << 3 a 16-bit `shl` and `idiv` [BYTES seg8:0x23e8-0x24c8] (claim 45)
+        const std::int16_t k1 = l.swing != 0 ? 180 : -180;
+        T.vx = add16(lo16(div32_or_zero(sext(k1) * sext(rs.o2), sext(rs.d))), idiv16(shl16(rs.o1, 3), rs.d));
+        T.vy = add16(lo16(div32_or_zero(sext(static_cast<std::int16_t>(-k1)) * sext(rs.o1), sext(rs.d))),
+                     idiv16(shl16(rs.o2, 3), rs.d));
+    }
+}
+
+// HANDCUFFS: the rope's impulse on both ends [BYTES seg8:0x20ea-0x2393] (claims 47, 48, Omission K)
+void pull_cuffed(TetherState& st, LinkSlot& l, ObjectRecord& T, ObjectRecord& H, std::int16_t d, std::int16_t rope) {
+    const std::int16_t dvx = sub16(T.vx, H.vx), dvy = sub16(T.vy, H.vy);
+    const std::int32_t n2 = sext(add16(mul16(dvx, dvx), mul16(dvy, dvy)));
+    const std::int32_t g1 = sext(add16(abs16(dvx), abs16(dvy)));
+    std::int16_t v = lo16(newton_sqrt_step(g1, n2));  // seg8:0x1290 [BYTES seg8:0x2157]
+    const std::int16_t ex = sub16(b_x(l), a_x(l)), ey = sub16(b_y(l), a_y(l));  // [BYTES seg8:0x2163-0x2176]
+    const std::int32_t dot = add32(sext(ex) * sext(dvx), sext(ey) * sext(dvy));  // [BYTES seg8:0x2179-0x2198]
+    if (v == 0) v = 1;  // [BYTES seg8:0x219b-0x21a1]
+    const std::int16_t c1 = lo16(div32_or_zero(mul32(dot, -100), mul32(sext(v), sext(d))));  // [BYTES seg8:0x21a6-0x21d9]
+    const std::int16_t r = lo16(div32_or_zero(mul32(sext(c1), sext(v)), 100));  // [BYTES seg8:0x21dc-0x21ed]
+    std::int16_t x = sub16(d, rope);  // min(d - 300, 60)·50 [BYTES seg8:0x21f0-0x2201]
+    if (x > 60) x = 60;
+    x = mul16(x, 50);
+    const std::int16_t mt = T.mass, mh = H.mass;  // [BYTES seg8:0x2204-0x222b]
+    std::int16_t at = 0, ah = 0;
+    if (dot < 0) {  // the high word's sign [BYTES seg8:0x22b0-0x22b4]
+        // aT = lo16((100·r) / ((100·mT) / mH + 100)), aH = r - aT [BYTES seg8:0x22b6-0x22ea].
+        // mH = 0 (the 32-bit `idiv`) or a zero divisor of seg5:0x110 trap in the original;
+        // the port leaves aT = aH = 0 and logs once [DESIGN ADR 0016 decision 4] (ruling R1's rule).
+        const std::int32_t den = mh == 0 ? 0 : add32(div32_or_zero(sext(mt) * 100, sext(mh)), 100);
+        if (den == 0) {
+            static bool once = false;
+            guard_todo(once, "the cuffs' impulse divides by zero: no impulse", "seg8:0x22ca");
+        } else {
+            at = lo16(div32_or_zero(sext(r) * 100, den));
+            ah = sub16(0, sub16(at, r));
+        }
+    }
+    // aT += X / mT, then T's velocity; aH += X / mH, then H's (16-bit `idiv`; mass 0 traps
+    // in the original: the port skips that add, ruling R1's rule) [BYTES seg8:0x22f7-0x2386]
+    if (mt != 0)
+        at = add16(at, idiv16(x, mt));
+    else {
+        static bool once = false;
+        guard_todo(once, "the cuffs divide by a zero mass: no spring term", "seg8:0x22fb");
+    }
+    T.vx = add16(T.vx, idiv16(mul16(add16(idiv16(st.impulse_t, 3), at), ex), d));
+    T.vy = add16(T.vy, idiv16(mul16(add16(idiv16(st.impulse_t, 3), at), ey), d));
+    if (mh != 0)
+        ah = add16(ah, idiv16(x, mh));
+    else {
+        static bool once = false;
+        guard_todo(once, "the cuffs divide by a zero mass: no spring term", "seg8:0x2346");
+    }
+    H.vx = sub16(H.vx, idiv16(mul16(add16(idiv16(st.impulse_h, 3), ah), ex), d));
+    H.vy = sub16(H.vy, idiv16(mul16(add16(idiv16(st.impulse_h, 3), ah), ey), d));
+    st.impulse_t = at;  // [BYTES seg8:0x238d]
+    st.impulse_h = ah;  // [BYTES seg8:0x2393]
+}
+
+// The new line between the two moved ends.
+void draw_new_line(TetherCtx& c, LinkSlot& l, const ObjectRecord& T, int hp, int hr) {
+    World& w = c.w;
+    TetherState& st = c.st;
+    // The new line: T's point + size / 2 + (v sar s), the holder's + size / 2, WHITE_PEN
+    // under `Bright`, else pen DGROUP:0x3b44 + 2·DGROUP:0x915a [BYTES seg8:0x2547-0x262e]
+    // (claim 51)
+    // byte DGROUP:0x9150 = 4 - `Size` (`sar dx, cl`; a 286 masks cl to 5 bits, and 16 or
+    // more leaves the sign) [BYTES seg8:0x2574-0x2578]
+    const int sh = pixel_shift(c.g.size) & 0x1f;
+    auto sar_cl = [sh](std::int16_t v) { return sh >= 16 ? sar16(v, 15) : sar16(v, sh); };
+    const Point16 tp1 = c.h.to_screen(T.x, T.y);
+    a_x(l) = add16(tp1.x, add16(sar_cl(T.vx), idiv16(T.size, 2)));
+    a_y(l) = add16(tp1.y, add16(sar_cl(T.vy), idiv16(T.size, 2)));
+    ObjectRecord& H2 = obj(w, hp, hr);
+    const Point16 hp1 = c.h.to_screen(H2.x, H2.y);
+    b_x(l) = add16(hp1.x, idiv16(H2.size, 2));
+    b_y(l) = add16(hp1.y, idiv16(H2.size, 2));
+    const int phase = st.pen_phase >= 0 && st.pen_phase < 4 ? st.pen_phase : 0;
+    const PenId pen = w.bright != 0 ? kPenWhite : st.pens[static_cast<std::size_t>(phase)];
+    pen_line(c, pen, b_x(l), b_y(l), a_x(l), a_y(l));
+}
+
+}  // namespace
+
 void tether_follow(TetherCtx& c, int pool, int rec) {
     World& w = c.w;
     TetherState& st = c.st;
@@ -500,99 +632,22 @@ void tether_follow(TetherCtx& c, int pool, int rec) {
     const Point16 hp0 = c.h.to_screen(H.x, H.y);
     b_x(l) = hp0.x;
     b_y(l) = hp0.y;
-    std::int16_t o1 = 0, o2 = 0;  // [bp-0x28], [bp-0x2a]: hc - T in cells
-    std::int16_t d = distance_cells(hcx, hcy, T.x, T.y, o1, o2);  // [BYTES seg8:0x1f54-0x1f72]
-    if (d == 0) d = 1;                                            // [BYTES seg8:0x1f79]
+    RopeSpan rs;
+    rs.d = distance_cells(hcx, hcy, T.x, T.y, rs.o1, rs.o2);  // [BYTES seg8:0x1f54-0x1f72]
+    if (rs.d == 0) rs.d = 1;                                            // [BYTES seg8:0x1f79]
     // The holding cost, the literal pool 14 [BYTES seg8:0x1f7e-0x1fd5] (claim 41)
     if (hp == 0xe) {
-        std::int16_t q = add16(idiv16(T.mass, -200), 8);
-        if (q < 3) q = 3;
-        if (c.g.game_frames % static_cast<std::uint32_t>(static_cast<std::int32_t>(q)) == 0) {  // `div ecx`
-            ShipRecord& S = ship_of(c, hr);
-            S.fuel = sub16(S.fuel, 3);
-            if (S.fuel <= 0) d = 1000;
-        }
+        charge_holder(c, T, hr, rs);
     }
     // The break [BYTES seg8:0x1fda-0x2019] (claim 42, Omission J)
-    if (add16(mul16(hook ? 1 : 0, 100), 350) < d || H.state != 0 || pool == 7) {
-        T.owner_pool = -1;                    // [BYTES seg8:0x202b]
-        obj(w, l.pool_b, l.rec_b).held_pool = -1;   // [BYTES seg8:0x2052]
-        l.pool_a = -1;                        // [BYTES seg8:0x2056]
-        l.pool_b = -1;                        // [BYTES seg8:0x205a]
-        if (Blitter* out = c.h.blitter()) {   // both lines under one BLACK_PEN [BYTES seg8:0x205e-0x20a5]
-            const PenId old = out->select_pen(kDcWindow, kPenBlack);
-            draw_clipped_line(*out, kDcWindow, c.play_w, c.play_h, b_old_x(l), b_old_y(l), a_old_x(l), a_old_y(l));
-            draw_clipped_line(*out, kDcWindow, c.play_w, c.play_h, b_x(l), b_y(l), a_x(l), a_y(l));
-            out->select_pen(kDcWindow, old);
-        }
-        recount_in_use(w.pools, kPoolHooks);  // seg7:0x2080(10, -1) [BYTES seg8:0x20aa]
-        c.h.command(0x69);                    // seg10:0x744c(0x69) [BYTES seg8:0x20b6]
-        c.h.sound(0x14, pool, rec, 1);        // STATIC at T [BYTES seg8:0x20be-0x20c8] (claim 43)
+    if (add16(mul16(hook ? 1 : 0, 100), 350) < rs.d || H.state != 0 || pool == 7) {
+        break_link(c, l, T, pool, rec);
     }
-    if (d > 40) {  // [BYTES seg8:0x20d0]
+    if (rs.d > 40) {  // [BYTES seg8:0x20d0]
         if (hook) {
-            if (T.capturable == 1) {
-                // The pull of a capturable object [BYTES seg8:0x23c4-0x23e1] (claim 44)
-                T.vx = add16(T.vx, sar16(o1, 2));
-                T.vy = add16(T.vy, sar16(o2, 2));
-            } else {
-                // The swing: the velocity set to (+-180·o2 / d + 8·o1 / d, -+180·o1 / d + 8·o2 / d),
-                // the upper signs for +0x0e != 0; each 180·o a 16 x 16 `imul` through seg5:0x110,
-                // each o << 3 a 16-bit `shl` and `idiv` [BYTES seg8:0x23e8-0x24c8] (claim 45)
-                const std::int16_t k1 = l.swing != 0 ? 180 : -180;
-                T.vx = add16(lo16(div32_or_zero(sext(k1) * sext(o2), sext(d))), idiv16(shl16(o1, 3), d));
-                T.vy = add16(lo16(div32_or_zero(sext(static_cast<std::int16_t>(-k1)) * sext(o1), sext(d))),
-                             idiv16(shl16(o2, 3), d));
-            }
-        } else if (rope < d) {  // `jge` skips [BYTES seg8:0x20e0-0x20e6] (claim 46)
-            // HANDCUFFS [BYTES seg8:0x20ea-0x2393] (claims 47, 48, Omission K)
-            const std::int16_t dvx = sub16(T.vx, H.vx), dvy = sub16(T.vy, H.vy);
-            const std::int32_t n2 = sext(add16(mul16(dvx, dvx), mul16(dvy, dvy)));
-            const std::int32_t g1 = sext(add16(abs16(dvx), abs16(dvy)));
-            std::int16_t v = lo16(newton_sqrt_step(g1, n2));  // seg8:0x1290 [BYTES seg8:0x2157]
-            const std::int16_t ex = sub16(b_x(l), a_x(l)), ey = sub16(b_y(l), a_y(l));  // [BYTES seg8:0x2163-0x2176]
-            const std::int32_t dot = add32(sext(ex) * sext(dvx), sext(ey) * sext(dvy));  // [BYTES seg8:0x2179-0x2198]
-            if (v == 0) v = 1;  // [BYTES seg8:0x219b-0x21a1]
-            const std::int16_t c1 = lo16(div32_or_zero(mul32(dot, -100), mul32(sext(v), sext(d))));  // [BYTES seg8:0x21a6-0x21d9]
-            const std::int16_t r = lo16(div32_or_zero(mul32(sext(c1), sext(v)), 100));  // [BYTES seg8:0x21dc-0x21ed]
-            std::int16_t x = sub16(d, rope);  // min(d - 300, 60)·50 [BYTES seg8:0x21f0-0x2201]
-            if (x > 60) x = 60;
-            x = mul16(x, 50);
-            const std::int16_t mt = T.mass, mh = H.mass;  // [BYTES seg8:0x2204-0x222b]
-            std::int16_t at = 0, ah = 0;
-            if (dot < 0) {  // the high word's sign [BYTES seg8:0x22b0-0x22b4]
-                // aT = lo16((100·r) / ((100·mT) / mH + 100)), aH = r - aT [BYTES seg8:0x22b6-0x22ea].
-                // mH = 0 (the 32-bit `idiv`) or a zero divisor of seg5:0x110 trap in the original;
-                // the port leaves aT = aH = 0 and logs once [DESIGN ADR 0016 decision 4] (ruling R1's rule).
-                const std::int32_t den = mh == 0 ? 0 : add32(div32_or_zero(sext(mt) * 100, sext(mh)), 100);
-                if (den == 0) {
-                    static bool once = false;
-                    guard_todo(once, "the cuffs' impulse divides by zero: no impulse", "seg8:0x22ca");
-                } else {
-                    at = lo16(div32_or_zero(sext(r) * 100, den));
-                    ah = sub16(0, sub16(at, r));
-                }
-            }
-            // aT += X / mT, then T's velocity; aH += X / mH, then H's (16-bit `idiv`; mass 0 traps
-            // in the original: the port skips that add, ruling R1's rule) [BYTES seg8:0x22f7-0x2386]
-            if (mt != 0)
-                at = add16(at, idiv16(x, mt));
-            else {
-                static bool once = false;
-                guard_todo(once, "the cuffs divide by a zero mass: no spring term", "seg8:0x22fb");
-            }
-            T.vx = add16(T.vx, idiv16(mul16(add16(idiv16(st.impulse_t, 3), at), ex), d));
-            T.vy = add16(T.vy, idiv16(mul16(add16(idiv16(st.impulse_t, 3), at), ey), d));
-            if (mh != 0)
-                ah = add16(ah, idiv16(x, mh));
-            else {
-                static bool once = false;
-                guard_todo(once, "the cuffs divide by a zero mass: no spring term", "seg8:0x2346");
-            }
-            H.vx = sub16(H.vx, idiv16(mul16(add16(idiv16(st.impulse_h, 3), ah), ex), d));
-            H.vy = sub16(H.vy, idiv16(mul16(add16(idiv16(st.impulse_h, 3), ah), ey), d));
-            st.impulse_t = at;  // [BYTES seg8:0x238d]
-            st.impulse_h = ah;  // [BYTES seg8:0x2393]
+            pull_hooked(l, T, rs);
+        } else if (rope < rs.d) {  // `jge` skips [BYTES seg8:0x20e0-0x20e6] (claim 46)
+            pull_cuffed(st, l, T, H, rs.d, rope);
         }
     }
     T.x = add16(T.x, T.vx);  // [BYTES seg8:0x24cc-0x24ee]
@@ -600,23 +655,7 @@ void tether_follow(TetherCtx& c, int pool, int rec) {
     c.h.player_sprite();     // seg7:0x1208, no DGROUP:0x951a test [BYTES seg8:0x24f6] (claim 54)
     erase_last(c, l);        // [BYTES seg8:0x24fb-0x2535]
     if (T.owner_pool != -1) {
-        // The new line: T's point + size / 2 + (v sar s), the holder's + size / 2, WHITE_PEN
-        // under `Bright`, else pen DGROUP:0x3b44 + 2·DGROUP:0x915a [BYTES seg8:0x2547-0x262e]
-        // (claim 51)
-        // byte DGROUP:0x9150 = 4 - `Size` (`sar dx, cl`; a 286 masks cl to 5 bits, and 16 or
-        // more leaves the sign) [BYTES seg8:0x2574-0x2578]
-        const int sh = pixel_shift(c.g.size) & 0x1f;
-        auto sar_cl = [sh](std::int16_t v) { return sh >= 16 ? sar16(v, 15) : sar16(v, sh); };
-        const Point16 tp1 = c.h.to_screen(T.x, T.y);
-        a_x(l) = add16(tp1.x, add16(sar_cl(T.vx), idiv16(T.size, 2)));
-        a_y(l) = add16(tp1.y, add16(sar_cl(T.vy), idiv16(T.size, 2)));
-        ObjectRecord& H2 = obj(w, hp, hr);
-        const Point16 hp1 = c.h.to_screen(H2.x, H2.y);
-        b_x(l) = add16(hp1.x, idiv16(H2.size, 2));
-        b_y(l) = add16(hp1.y, idiv16(H2.size, 2));
-        const int phase = st.pen_phase >= 0 && st.pen_phase < 4 ? st.pen_phase : 0;
-        const PenId pen = w.bright != 0 ? kPenWhite : st.pens[static_cast<std::size_t>(phase)];
-        pen_line(c, pen, b_x(l), b_y(l), a_x(l), a_y(l));
+        draw_new_line(c, l, T, hp, hr);
     }
     roll(l);  // broken or not [BYTES seg8:0x2633-0x2648]
 }
