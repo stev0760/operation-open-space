@@ -145,7 +145,21 @@ void GdiBlitter::frame_rect(DcId dc, const Rect16& r, BrushId brush) {
     FrameRect(d, &rc, b);
 }
 
-DcId GdiBlitter::create_image(int w, int h) { return bind(gfx_.create_image(w, h)); }
+// CreateCompatibleBitmap gives a 1 x 1 bitmap for a width or height of 0, and where it fails (a
+// negative one) the memory DC keeps the 1 x 1 bitmap it was made with: either way the original's
+// draws land on one pixel and the wave goes on [REF Win32 SDK CreateCompatibleBitmap,
+// CreateCompatibleDC]. The image is one pixel here too. The entry effect asks for such an image
+// for a ship of size 0 (seg12:0x2593: a ship whose sheet was kept and whose roster record holds
+// no size, met in a game restored after Exit in the same run of the program).
+DcId GdiBlitter::create_image(int w, int h) {
+    if (w <= 0 || h <= 0) {
+        static bool once = false;
+        guard_todo(once, "an image of no size: one pixel, as CreateCompatibleBitmap gives", "seg12:0x2593");
+        w = 1;
+        h = 1;
+    }
+    return bind(gfx_.create_image(w, h));
+}
 
 // Surface::index8 and the indices row by row into its DIB section (stride (w + 3) & ~3); the
 // DIB section is the bitmap, so GDI sees the pixels at once [DESIGN ADR 0013] (M5 s1 SPRITE).

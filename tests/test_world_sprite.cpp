@@ -341,6 +341,30 @@ TEST_CASE("sprite: the GDI blitter draws on the surface") {
 #endif
 
 #ifdef _WIN32
+// CreateCompatibleBitmap's answer to a width or height of 0 is a 1 x 1 bitmap, and a failed
+// creation leaves the memory DC its own 1 x 1 [REF Win32 SDK CreateCompatibleBitmap]: the entry
+// effect of a ship of size 0 gets its buffer and the wave goes on (seg12:0x2593).
+TEST_CASE("sprite: the GDI blitter's image of no size is one pixel") {
+    is::gfx::Gfx gfx(nullptr);
+    gfx.set_client_size(64, 48, 1);
+    GdiBlitter b(gfx);
+    const int sizes[4][2] = {{0, 0}, {0, 8}, {8, 0}, {-3, 8}};
+    for (const auto& s : sizes) {
+        const DcId img = b.create_image(s[0], s[1]);
+        REQUIRE(img != kDcNone);
+        REQUIRE(b.image(img));
+        CHECK(b.image(img)->width() == 1);
+        CHECK(b.image(img)->height() == 1);
+        b.bit_blt(img, 0, 0, s[0], s[1], kDcWindow, 0, 0, kSrcCopy);  // nothing to copy, no fault
+        b.pat_blt(img, 0, 0, 1, 1, kWhiteness);
+        b.image(img)->flush();
+        CHECK(b.image(img)->at(0, 0) == 255);
+        b.delete_image(img);
+    }
+}
+#endif
+
+#ifdef _WIN32
 // The pass's SelectClipRgn(DGROUP:0x13dc, DGROUP:0x12) on the wave's blits, and the HUD's own
 // window DC id outside it [DESIGN ADR 0013] (M3 s2 fixer).
 TEST_CASE("sprite: the GDI blitter clips the wave's window draws, not the HUD's") {
