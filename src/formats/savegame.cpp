@@ -4,25 +4,10 @@
 #include <algorithm>
 #include <cstring>
 
+#include "base/arith16.h"
+#include "formats/bytes.h"
+
 namespace is::fmt::save {
-
-namespace {
-
-std::uint16_t rd16(const std::uint8_t* p) { return static_cast<std::uint16_t>(p[0] | (p[1] << 8)); }
-std::int16_t rds16(const std::uint8_t* p) { return static_cast<std::int16_t>(rd16(p)); }
-std::uint32_t rd32(const std::uint8_t* p) {
-    return static_cast<std::uint32_t>(rd16(p)) | (static_cast<std::uint32_t>(rd16(p + 2)) << 16);
-}
-void wr16(std::uint8_t* p, int v) {
-    p[0] = static_cast<std::uint8_t>(v & 0xff);
-    p[1] = static_cast<std::uint8_t>((static_cast<unsigned>(v) >> 8) & 0xff);
-}
-void wr32(std::uint8_t* p, std::uint32_t v) {
-    wr16(p, static_cast<int>(v & 0xffff));
-    wr16(p + 2, static_cast<int>(v >> 16));
-}
-
-}  // namespace
 
 const char* extension(Kind k) {
     switch (k) {
@@ -76,7 +61,7 @@ void Header::set_pilot(const std::string& s) {
 std::array<std::uint8_t, kHeaderSize> encode_header(const Header& h) {
     HeaderBytes b{};  // GMEM_ZEROINIT [BYTES seg6:0x8a86]
     std::uint8_t* p = b.data();
-    wr32(p + 0x00, h.game_id);
+    put_le32(p + 0x00, h.game_id);
     std::memcpy(p + 0x04, h.pilot.data(), kPilotSize);
     p[0x18] = h.start_mon;
     p[0x19] = h.start_mday;
@@ -84,35 +69,35 @@ std::array<std::uint8_t, kHeaderSize> encode_header(const Header& h) {
     p[0x1b] = h.save_mon;
     p[0x1c] = h.save_mday;
     p[0x1d] = h.save_year;
-    wr32(p + 0x1e, h.score);
-    wr16(p + 0x22, h.ship);
-    wr16(p + 0x24, h.wave);
-    wr16(p + 0x26, h.b5d);
-    wr16(p + 0x28, h.b5e);
-    wr16(p + 0x2a, h.record);
-    wr16(p + 0x2c, h.player_roster);
-    wr16(p + 0x2e, h.w9432);
-    wr16(p + 0x30, h.w964a);
-    wr16(p + 0x32, h.dir_count);
-    wr16(p + 0x34, h.roster_last);
-    for (std::size_t i = 0; i < 64; ++i) wr16(p + 0x36 + 2 * i, h.table[i]);
+    put_le32(p + 0x1e, h.score);
+    put_le16(p + 0x22, h.ship);
+    put_le16(p + 0x24, h.wave);
+    put_le16(p + 0x26, h.b5d);
+    put_le16(p + 0x28, h.b5e);
+    put_le16(p + 0x2a, h.record);
+    put_le16(p + 0x2c, h.player_roster);
+    put_le16(p + 0x2e, h.w9432);
+    put_le16(p + 0x30, h.w964a);
+    put_le16(p + 0x32, h.dir_count);
+    put_le16(p + 0x34, h.roster_last);
+    for (std::size_t i = 0; i < 64; ++i) put_le16(p + 0x36 + 2 * i, h.table[i]);
     for (std::size_t i = 0; i < 24; ++i) {
-        wr16(p + 0xb6 + 2 * i, h.w4eec[i]);
-        wr16(p + 0xe6 + 2 * i, h.w4fd0[i]);
-        wr16(p + 0x116 + 2 * i, h.w6b10[i]);
+        put_le16(p + 0xb6 + 2 * i, h.w4eec[i]);
+        put_le16(p + 0xe6 + 2 * i, h.w4fd0[i]);
+        put_le16(p + 0x116 + 2 * i, h.w6b10[i]);
     }
-    for (std::size_t i = 0; i < 8; ++i) wr16(p + 0x146 + 2 * i, h.w6b40[i]);
-    wr16(p + 0x156, h.w945c);
-    wr16(p + 0x158, h.w945e);
-    wr16(p + 0x15a, h.captured);
-    wr16(p + 0x15c, h.destroyed);
-    wr16(p + 0x15e, h.shape);
-    wr16(p + 0x160, h.completed);
-    wr16(p + 0x162, h.credit10);
-    wr16(p + 0x164, h.resources);
-    wr16(p + 0x166, h.w93ac);
-    wr16(p + 0x168, h.w94ca);
-    wr32(p + 0x16a, h.rating);
+    for (std::size_t i = 0; i < 8; ++i) put_le16(p + 0x146 + 2 * i, h.w6b40[i]);
+    put_le16(p + 0x156, h.w945c);
+    put_le16(p + 0x158, h.w945e);
+    put_le16(p + 0x15a, h.captured);
+    put_le16(p + 0x15c, h.destroyed);
+    put_le16(p + 0x15e, h.shape);
+    put_le16(p + 0x160, h.completed);
+    put_le16(p + 0x162, h.credit10);
+    put_le16(p + 0x164, h.resources);
+    put_le16(p + 0x166, h.w93ac);
+    put_le16(p + 0x168, h.w94ca);
+    put_le32(p + 0x16a, h.rating);
     p[0x16e] = h.play_mode;
     p[0x16f] = h.drive;
     p[0x170] = h.preview;
@@ -126,7 +111,7 @@ std::array<std::uint8_t, kHeaderSize> encode_header(const Header& h) {
     p[0x188] = h.a161;
     p[0x189] = h.a162;
     p[0x18a] = h.w967c;
-    wr32(p + 0x18b, h.frames);
+    put_le32(p + 0x18b, h.frames);
     p[0x18f] = h.w9346;
     p[0x190] = h.a1cd_q;
     p[0x191] = h.a1cd_r;
@@ -138,7 +123,7 @@ std::array<std::uint8_t, kHeaderSize> encode_header(const Header& h) {
 
 Header decode_header(const std::uint8_t* p) {
     Header h;
-    h.game_id = rd32(p + 0x00);
+    h.game_id = le32(p + 0x00);
     std::memcpy(h.pilot.data(), p + 0x04, kPilotSize);
     h.start_mon = p[0x18];
     h.start_mday = p[0x19];
@@ -146,35 +131,35 @@ Header decode_header(const std::uint8_t* p) {
     h.save_mon = p[0x1b];
     h.save_mday = p[0x1c];
     h.save_year = p[0x1d];
-    h.score = rd32(p + 0x1e);
-    h.ship = rds16(p + 0x22);
-    h.wave = rds16(p + 0x24);
-    h.b5d = rds16(p + 0x26);
-    h.b5e = rds16(p + 0x28);
-    h.record = rds16(p + 0x2a);
-    h.player_roster = rds16(p + 0x2c);
-    h.w9432 = rds16(p + 0x2e);
-    h.w964a = rds16(p + 0x30);
-    h.dir_count = rds16(p + 0x32);
-    h.roster_last = rds16(p + 0x34);
-    for (std::size_t i = 0; i < 64; ++i) h.table[i] = rds16(p + 0x36 + 2 * i);
+    h.score = le32(p + 0x1e);
+    h.ship = le_i16(p + 0x22);
+    h.wave = le_i16(p + 0x24);
+    h.b5d = le_i16(p + 0x26);
+    h.b5e = le_i16(p + 0x28);
+    h.record = le_i16(p + 0x2a);
+    h.player_roster = le_i16(p + 0x2c);
+    h.w9432 = le_i16(p + 0x2e);
+    h.w964a = le_i16(p + 0x30);
+    h.dir_count = le_i16(p + 0x32);
+    h.roster_last = le_i16(p + 0x34);
+    for (std::size_t i = 0; i < 64; ++i) h.table[i] = le_i16(p + 0x36 + 2 * i);
     for (std::size_t i = 0; i < 24; ++i) {
-        h.w4eec[i] = rds16(p + 0xb6 + 2 * i);
-        h.w4fd0[i] = rds16(p + 0xe6 + 2 * i);
-        h.w6b10[i] = rds16(p + 0x116 + 2 * i);
+        h.w4eec[i] = le_i16(p + 0xb6 + 2 * i);
+        h.w4fd0[i] = le_i16(p + 0xe6 + 2 * i);
+        h.w6b10[i] = le_i16(p + 0x116 + 2 * i);
     }
-    for (std::size_t i = 0; i < 8; ++i) h.w6b40[i] = rds16(p + 0x146 + 2 * i);
-    h.w945c = rds16(p + 0x156);
-    h.w945e = rds16(p + 0x158);
-    h.captured = rds16(p + 0x15a);
-    h.destroyed = rds16(p + 0x15c);
-    h.shape = rds16(p + 0x15e);
-    h.completed = rds16(p + 0x160);
-    h.credit10 = rds16(p + 0x162);
-    h.resources = rds16(p + 0x164);
-    h.w93ac = rds16(p + 0x166);
-    h.w94ca = rds16(p + 0x168);
-    h.rating = rd32(p + 0x16a);
+    for (std::size_t i = 0; i < 8; ++i) h.w6b40[i] = le_i16(p + 0x146 + 2 * i);
+    h.w945c = le_i16(p + 0x156);
+    h.w945e = le_i16(p + 0x158);
+    h.captured = le_i16(p + 0x15a);
+    h.destroyed = le_i16(p + 0x15c);
+    h.shape = le_i16(p + 0x15e);
+    h.completed = le_i16(p + 0x160);
+    h.credit10 = le_i16(p + 0x162);
+    h.resources = le_i16(p + 0x164);
+    h.w93ac = le_i16(p + 0x166);
+    h.w94ca = le_i16(p + 0x168);
+    h.rating = le32(p + 0x16a);
     h.play_mode = p[0x16e];
     h.drive = p[0x16f];
     h.preview = p[0x170];
@@ -188,7 +173,7 @@ Header decode_header(const std::uint8_t* p) {
     h.a161 = p[0x188];
     h.a162 = p[0x189];
     h.w967c = p[0x18a];
-    h.frames = rd32(p + 0x18b);
+    h.frames = le32(p + 0x18b);
     h.w9346 = p[0x18f];
     h.a1cd_q = p[0x190];
     h.a1cd_r = p[0x191];
@@ -233,13 +218,13 @@ void split_a1cd(std::int16_t v, std::uint8_t* q, std::uint8_t* r) {
 
 std::int16_t join_a1cd(std::uint8_t q, std::uint8_t r) {
     // cbw; shl ax, 7 of +0x190 plus the cbw of +0x191 [BYTES seg6:0x9809-0x981b]
-    const std::uint16_t hi = static_cast<std::uint16_t>(static_cast<std::uint16_t>(sx(q)) << 7);
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(hi + static_cast<std::uint16_t>(sx(r))));
+    const std::uint16_t hi = static_cast<std::uint16_t>(static_cast<std::uint16_t>(s8(q)) << 7);
+    return static_cast<std::int16_t>(static_cast<std::uint16_t>(hi + static_cast<std::uint16_t>(s8(r))));
 }
 
 std::uint16_t date_word(std::uint8_t mon, std::uint8_t mday) {
     // dh = +0x18, dl = 0, OR the cbw of +0x19 [BYTES seg6:0x9610-0x9621]
-    return static_cast<std::uint16_t>((mon << 8) | static_cast<std::uint16_t>(sx(mday)));
+    return static_cast<std::uint16_t>((mon << 8) | static_cast<std::uint16_t>(s8(mday)));
 }
 
 std::optional<Parsed> parse(const std::vector<std::uint8_t>& file, Kind kind, std::string* why) {
@@ -249,9 +234,9 @@ std::optional<Parsed> parse(const std::vector<std::uint8_t>& file, Kind kind, st
     };
     if (file.size() < kHeaderSize) return fail("shorter than the 0x1a9-byte header");
     const std::uint8_t* p = file.data();
-    const std::int16_t last = rds16(p + 0x34);
-    const std::int16_t dirs = rds16(p + 0x32);
-    const std::int16_t record = rds16(p + 0x2a);
+    const std::int16_t last = le_i16(p + 0x34);
+    const std::int16_t dirs = le_i16(p + 0x32);
+    const std::int16_t record = le_i16(p + 0x2a);
     if (last < 0 || last > kMaxRosterLast) return fail("header +0x34 outside 0 ... 254");
     const bool sav = kind == Kind::kSav;
     if (sav) {
@@ -330,7 +315,7 @@ int name_check(const std::vector<std::uint8_t>* head, std::size_t need, std::uin
     if (!head) return 1;                     // OpenFile failed [BYTES seg6:0x879c-0x87a1]
     if (head->size() < need) return 1;       // short read [BYTES seg6:0x8807 seg6:0x8811]
     if (head->size() < 4) return 1;
-    return rd32(head->data()) == game_id ? 1 : 0;  // [BYTES seg6:0x8819-0x882f]
+    return le32(head->data()) == game_id ? 1 : 0;  // [BYTES seg6:0x8819-0x882f]
 }
 
 std::string free_name(const std::string& first, const std::string& base, Kind kind,
@@ -345,17 +330,17 @@ std::string free_name(const std::string& first, const std::string& base, Kind ki
 }
 
 bool purge_match(const std::vector<std::uint8_t>& head, std::uint32_t game_id) {
-    return head.size() >= kScoreHead && rd32(head.data()) == game_id;
+    return head.size() >= kScoreHead && le32(head.data()) == game_id;
 }
 
 // ---- the score list
 
-std::uint32_t ScoreEntry::id() const { return rd32(b.data()); }
-void ScoreEntry::set_id(std::uint32_t v) { wr32(b.data(), v); }
-std::int32_t ScoreEntry::score() const { return static_cast<std::int32_t>(rd32(b.data() + 0x1e)); }
-void ScoreEntry::set_score(std::int32_t v) { wr32(b.data() + 0x1e, static_cast<std::uint32_t>(v)); }
-std::int16_t ScoreEntry::ship() const { return rds16(b.data() + 0x22); }
-void ScoreEntry::set_ship(std::int16_t v) { wr16(b.data() + 0x22, v); }
+std::uint32_t ScoreEntry::id() const { return le32(b.data()); }
+void ScoreEntry::set_id(std::uint32_t v) { put_le32(b.data(), v); }
+std::int32_t ScoreEntry::score() const { return static_cast<std::int32_t>(le32(b.data() + 0x1e)); }
+void ScoreEntry::set_score(std::int32_t v) { put_le32(b.data() + 0x1e, static_cast<std::uint32_t>(v)); }
+std::int16_t ScoreEntry::ship() const { return le_i16(b.data() + 0x22); }
+void ScoreEntry::set_ship(std::int16_t v) { put_le16(b.data() + 0x22, v); }
 std::string ScoreEntry::pilot() const {
     std::size_t n = 0;
     while (n < kPilotSize && b[0x04 + n] != 0) ++n;
@@ -380,7 +365,7 @@ ScoreEntry running_entry(const RunningGame& g) {
     e.set_score(g.score);
     e.set_id(g.game_id);
     e.set_ship(g.ship);
-    wr16(e.b.data() + 0x24, g.wave);
+    put_le16(e.b.data() + 0x24, g.wave);
     e.b[0x18] = static_cast<std::uint8_t>(g.date >> 8);
     e.b[0x19] = static_cast<std::uint8_t>(g.date & 0xff);
     e.b[0x1a] = g.year;

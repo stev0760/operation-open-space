@@ -2,7 +2,6 @@
 // The wave set-up's hooks (hooks.h): the program's World, the state-1 load, the briefing entry's
 // world part and the wave start, wired around the briefing's own state-1 and state-3 hooks
 // (src/briefing/hooks.cpp). Win32 only: the host build compiles this file without its hooks.
-#include "gfx/guard.h"
 #include "world/hooks.h"
 #include "world/design_words.h"
 #include "world/player_sheet.h"
@@ -84,12 +83,16 @@ DeadlineResult run_wave_deadlines(shell::GameState& s) {
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
 #include "app/app.h"
+#include "app/game_ini.h"
+#include "app/ship_dir.h"
+#include "app/store_string.h"
+#include "app/todo_once.h"
 #include "audio/audio.h"
+#include "base/ascii.h"
 #include "briefing/hooks.h"
 #include "dialogs/audio_options.h"
 #include "assets/asset_store.h"
@@ -121,6 +124,7 @@ namespace {
 std::int16_t g_raw_side = 0;  // the player's raw cell side at the set-up (seg14:0xba9's source)
 
 using app::g;
+using app::log;
 
 // The port's ExtractIcon for the files of the chosen directory: the file read through the
 // walk's own Win32Fs (whose 8.3 names map back to the long names) and decoded by IconSource,
@@ -153,26 +157,6 @@ int g_enter_serial = 0;            // the nav::last_accepted() Enter the World h
 gfx::ImagePtr g_strip;
 bool g_loaded = false;   // seg10:0x0 ran its load: the next briefing entry comes from seg2:0x1b96
 bool g_briefed = false;  // seg9:0x5cca ran: the next state-1 entry is seg9:0x60bc
-
-void log(const std::string& s) { app::log(s); }
-
-// INI ShipPath as ADR 0004 decision 4 resolves it (the rule of src/dialogs/hooks.cpp
-// ship_dir): the key's directory when it holds MASTER.SHP, else the asset directory's SHIPS\,
-// else the asset directory [DESIGN].
-std::filesystem::path ship_dir() {
-    std::error_code ec;
-    std::string s;
-    try {
-        if (g.ini) s = g.ini->get_string(settings::kGameSection, "ShipPath", "", 0x6d);
-    } catch (const std::exception&) {
-    }
-    if (!s.empty()) {
-        const std::filesystem::path p(app::widen(s));
-        if (std::filesystem::exists(p / L"MASTER.SHP", ec)) return p;
-    }
-    if (std::filesystem::exists(g.asset_dir / L"SHIPS" / L"MASTER.SHP", ec)) return g.asset_dir / L"SHIPS";
-    return g.asset_dir;
-}
 
 // The player's ship of seg14's set-up seg14:0x0(-1) at the placement seg9:0x6624 (M4 s3 ROSTER;
 // src/world/roster.h for the order): the set-up's player alone (ship_setup_minimal), the roster
@@ -225,18 +209,14 @@ void ship_setup_player_only(World& w) {
     try {
         std::string name = "EAGLE";
         if (g.ini) name = g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20);
-        const assets::Ships ships = g.store->ships(ship_dir());
+        const assets::Ships ships = g.store->ships(app::wave_ship_dir());
         // DGROUP:0x380c: INI ThePlayer, 12 bytes (shell.md "Player name") [BYTES seg10:0x8c].
         const std::string pilot = g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
         const RosterPlacement rp = roster_placement(w, ships.ships, ships.bodies, name, shell::game_rng(), pilot);
         if (rp.pick.rewrite && g.ini) {
             // seg14:0x2300's `MainShip=TRANSFORMER` [BYTES seg14:0x240a seg14:0x2420].
             g.ini->set(settings::kGameSection, "MainShip", "TRANSFORMER");
-            try {
-                g.ini->save();
-            } catch (const std::exception& x) {
-                log(std::string("INSPACE.INI: ") + x.what());
-            }
+            app::save_ini();
         }
         if (rp.fresh_roster)
             log("world: ship set-up: fresh roster, MainShip \"" + rp.pick.name + "\" -> SHP index " +
@@ -369,7 +349,7 @@ void read_inputs(World& w, bool new_entry) {
         w.program_path = path;
         const std::string drive = g.ini->get_string(k, "Drive", "C", 10);
         char c = drive.empty() ? 'C' : drive[0];
-        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+        c = ascii_upper(c);
         w.drive_offset = static_cast<std::int16_t>(c - 'C');  // DGROUP:0x94ac
     }
     if (g.ini) {
@@ -599,10 +579,7 @@ void wave_start() {
 std::function<EntryContext()> g_entry_ctx;
 std::function<void(World&)> g_on_debriefing;
 
-void todo_once(const std::string& what, const char* address) {
-    static std::set<std::string> seen;
-    if (seen.insert(what + address).second) app::log_todo(what, address);
-}
+app::TodoOncePerSite todo_once;
 
 // seg10:0x754a(id, pool, rec, mode) through M7's one wrapper (dialogs/audio_options.h); the
 // mode-1 point is the flight role's audio source (flight_hooks.cpp sound_source).
@@ -644,13 +621,7 @@ public:
     }
     // W(weapon)+0x1e from the program's weapon words (collide.h weapon_word) [BYTES seg7:0x1988].
     std::int16_t weapon_word_1e(int weapon) override { return weapon_word(weapon, 0x1e); }
-    std::string lang(int id) override {
-        try {
-            if (g.store) return g.store->find_string(static_cast<std::uint16_t>(id)).value_or("");
-        } catch (const std::exception&) {
-        }
-        return {};
-    }
+    std::string lang(int id) override { return app::store_string_unlogged(id); }
 };
 
 class ProgramWaveEndHost final : public WaveEndHost {
@@ -722,7 +693,7 @@ public:
     void roster_ratings() override {
         try {
             if (!g.store) return todo_once("the roster rating loop without the asset store", "seg9:0x2e97");
-            const assets::Ships ships = g.store->ships(ship_dir());
+            const assets::Ships ships = g.store->ships(app::wave_ship_dir());
             ::is::world::roster_ratings(g_world, ships.ships);
         } catch (const std::exception& x) {
             log(std::string("world: roster ratings: ") + x.what());
@@ -771,7 +742,7 @@ DeadlineResult run_wave_deadlines(shell::GameState& s) {
 gfx::ImagePtr icon_strip() { return g_strip; }
 void rebuild_icon_strip() { build_strip(g_world); }
 bool roster_placed() { return g_roster_placed; }
-std::filesystem::path program_ship_dir() { return ship_dir(); }
+std::filesystem::path program_ship_dir() { return app::wave_ship_dir(); }
 
 }  // namespace is::world
 
@@ -785,10 +756,9 @@ void install_world_hooks(App& app) {
     power_on(g_world);
     // The roster routines' stubs log through the program's TODO facility (roster.h) (M4 s3 ROSTER).
     set_roster_todo([](const std::string& what, const char* address) { todo_once(what, address); });
-    // So do the guards of ADR 0016 decision 2 (world.h guard_todo).
+    // So do the guards of ADR 0016 decision 2, those of src/gfx included (base/guard.h) (M4 s6
+    // fixer, review M7).
     set_guard_todo([](const std::string& what, const char* address) { todo_once(what, address); });
-    // and those of the ISPACE.DLL ordinals in src/gfx (gfx/guard.h) (M4 s6 fixer, review M7).
-    gfx::set_guard_todo([](const std::string& what, const char* address) { todo_once(what, address); });
     set_frame_world(&g_world);  // the frame's own drawing reads this World (update.h, M3 s4 DRAW)
     // DGROUP:0x1e84 in one store: the shell's state-9 case reads World::w1e84 (M4 s5, D-24).
     app.game.bind_scores_due(&g_world.w1e84);

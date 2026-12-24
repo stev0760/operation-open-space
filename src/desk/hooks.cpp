@@ -15,6 +15,8 @@
 #include <vector>
 
 #include "app/app.h"
+#include "app/game_ini.h"
+#include "app/store_string.h"
 #include "assets/asset_store.h"
 #include "desk/main_ship.h"
 #include "desk/desk.h"
@@ -26,6 +28,7 @@
 #include "gfx/ship_flame.h"
 #include "intro/intro.h"
 #include "platform/handles_win32.h"
+#include "platform/text_win32.h"
 #include "settings/settings.h"
 #include "shell/rng.h"
 #include "shell/window_keys.h"
@@ -51,15 +54,7 @@ public:
     void pump() override { app::present_frame(); }
     void pump_until(Tick t) override { wait_until(t); }
     void busy_until(Tick t) override { wait_until(t); }
-    std::string lang(int id) override {
-        try {
-            if (g.store)
-                if (auto s = g.store->find_string(static_cast<std::uint16_t>(id))) return *s;
-        } catch (const std::exception& x) {
-            app::log("string " + std::to_string(id) + ": " + x.what());
-        }
-        return {};
-    }
+    std::string lang(int id) override { return app::store_string(id); }
     std::string lang_text(int type, int id) override {
         try {
             if (g.store) {
@@ -76,10 +71,10 @@ public:
         return {};
     }
     std::string ini(const char* key, const char* def) override {
-        return g.ini ? g.ini->get_string(settings::kGameSection, key, def) : std::string(def);
+        return app::ini_string(key, def);
     }
     int ini_int(const char* key, int def) override {
-        return g.ini ? g.ini->get_int(settings::kGameSection, key, def) : def;
+        return app::ini_int(key, def);
     }
     // LocalPath + Games + Restore + ".sav", Games at most 10 characters with '\' appended
     // (seg6:0x6d8, as dialogs/save_game.h games_dir) [BYTES seg15:0x53e2-0x5405 seg15:0x54af]
@@ -89,10 +84,7 @@ public:
         if (!games.empty() && games.back() != '\\') games += '\\';
         const std::string rel = games + restore + ".sav";
         // cp1252 to UTF-16 (ADR 0003 decisions 1 and 2) [DESIGN].
-        const int n = MultiByteToWideChar(1252, 0, rel.data(), static_cast<int>(rel.size()), nullptr, 0);
-        std::wstring w(static_cast<std::size_t>(n > 0 ? n : 0), L'\0');
-        if (n > 0) MultiByteToWideChar(1252, 0, rel.data(), static_cast<int>(rel.size()), w.data(), n);
-        const std::filesystem::path p = g.local_path / std::filesystem::path(w);
+        const std::filesystem::path p = g.local_path / std::filesystem::path(platform::widen(rel));
         const platform::UniqueKernelHandle f(CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                                                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
         if (!f) return std::nullopt;  // INVALID_HANDLE_VALUE
@@ -176,10 +168,7 @@ std::filesystem::path ship_dir() {
     std::error_code ec;
     const std::string s = g.ini ? g.ini->get_string(settings::kGameSection, "ShipPath", "") : std::string();
     if (!s.empty()) {
-        const int n = MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-        std::wstring w(static_cast<std::size_t>(n), L'\0');
-        MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-        const std::filesystem::path p(w);
+        const std::filesystem::path p(platform::widen(s));
         if (std::filesystem::exists(p / L"MASTER.SHP", ec)) return p;
     }
     if (std::filesystem::exists(g.asset_dir / L"SHIPS" / L"MASTER.SHP", ec)) return g.asset_dir / L"SHIPS";

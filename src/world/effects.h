@@ -136,6 +136,9 @@ struct EffectState {
 };
 // The program's one EffectState (DGROUP lives once).
 EffectState& effect_state();
+// Its pod record DGROUP:0x8560 + 0x34·rec (death.h fill_pod); outside the kPodRecords a zeroed
+// scratch record [DESIGN].
+PodRecord& pod_record(int rec);
 
 // The DGROUP words the routines read that the World does not hold.
 struct EffectWords {

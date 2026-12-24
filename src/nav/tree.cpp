@@ -1,15 +1,17 @@
 #include "nav/tree.h"
 
+#include "base/ascii.h"
+#include "base/text.h"
+
 #include <algorithm>
 
 namespace is::nav {
 
 namespace {
-char up(char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 0x20) : c; }
 bool ieq(const std::string& a, const std::string& b) {
     if (a.size() != b.size()) return false;
     for (std::size_t i = 0; i < a.size(); ++i)
-        if (up(a[i]) != up(b[i])) return false;
+        if (ascii_upper(a[i]) != ascii_upper(b[i])) return false;
     return true;
 }
 bool iprefix(const std::string& s, const std::string& p) {
@@ -81,10 +83,6 @@ int Records::enter(const std::string& path, bool* added) {
     return current;
 }
 
-bool ends_with(const std::string& s, const std::string& tail) {
-    return tail.size() <= s.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0;
-}
-
 int state_digit(const std::string& path, const Game& g, const Records& r, Strings& s) {
     const std::string p = with_slash(path);  // DGROUP:0xeaa "\" [BYTES seg6:0x3f8e]
     if (g.edition == 0 && g.player) {
@@ -113,7 +111,7 @@ int state_digit(const std::string& path, const Game& g, const Records& r, String
 bool list_less(const std::string& a, const std::string& b) {
     const std::size_t n = std::min(a.size(), b.size());
     for (std::size_t i = 0; i < n; ++i) {
-        const auto x = static_cast<unsigned char>(up(a[i])), y = static_cast<unsigned char>(up(b[i]));
+        const auto x = static_cast<unsigned char>(ascii_upper(a[i])), y = static_cast<unsigned char>(ascii_upper(b[i]));
         if (x != y) return x < y;
     }
     return a.size() < b.size();

@@ -136,8 +136,6 @@ std::int16_t join_a1cd(std::uint8_t q, std::uint8_t r);
 // DGROUP:0x939e = (+0x18 << 8) | (int16)(int8)+0x19: a day byte >= 0x80 sets the high byte to
 // 0xff (seg6:0x9610-0x9621).
 std::uint16_t date_word(std::uint8_t mon, std::uint8_t mday);
-// The sign extension of a byte field (cbw) [BYTES seg6:0x972c seg6:0x9746 seg6:0x970c ...].
-inline std::int16_t sx(std::uint8_t b) { return static_cast<std::int8_t>(b); }
 
 // ---- reading (ADR 0014 decisions 1 and 9)
 struct Parsed {

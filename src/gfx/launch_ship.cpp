@@ -6,35 +6,20 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "base/arith16.h"
 #include "gfx/ship_flame.h"
 #include "gfx/smooth_render.h"
 
 namespace is::gfx {
 
-namespace {
-
-constexpr std::int16_t lo16(std::int32_t v) {
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(static_cast<std::uint32_t>(v) & 0xffffu));
-}
-constexpr std::int16_t idiv16(std::int32_t n, std::int32_t d) {
-    return lo16(d) == 0 ? std::int16_t{0} : lo16(static_cast<std::int32_t>(lo16(n)) / lo16(d));
-}
-// cwd; sub ax, dx; sar ax, 1.
-constexpr std::int16_t half16(std::int32_t v) {
-    const std::int16_t w = lo16(v);
-    return static_cast<std::int16_t>((w - (w < 0 ? -1 : 0)) >> 1);
-}
-
-}  // namespace
-
 int visit_ship_size(const VisitShipArt& v) { return lo16(v.r7a + half16(v.r7b - 6)); }
 
 void jet_frame0(int sz, int detail, int& w, int& h) {
     switch (detail) {  // [BYTES seg15:0x2855-0x28a7]
-    case 0: w = lo16(4 * sz), h = idiv16(lo16(16 * sz), 10); break;
+    case 0: w = lo16(4 * sz), h = div16_or_zero(lo16(16 * sz), 10); break;
     case 1: w = lo16(5 * sz), h = lo16(2 * sz); break;
-    case 2: w = lo16(6 * sz), h = idiv16(lo16(24 * sz), 10); break;
-    case 3: w = lo16(7 * sz), h = idiv16(lo16(28 * sz), 10); break;
+    case 2: w = lo16(6 * sz), h = div16_or_zero(lo16(24 * sz), 10); break;
+    case 3: w = lo16(7 * sz), h = div16_or_zero(lo16(28 * sz), 10); break;
     default: w = 0, h = 0; break;
     }
 }
@@ -56,15 +41,15 @@ std::array<JetFrame, 16> jet_table(int sz, int detail) {
     t[0] = {w0, h0, 0};  // DGROUP:0x3ce8 = 0 [BYTES seg15:0x1aad-0x1abc]
     int total = h0;
     for (int i = 1; i < 10; ++i) {  // [BYTES seg15:0x1bf1-0x1c42]
-        const int w = idiv16(lo16(idiv16(w0, q) * idiv16(c, 10)), 10);
-        const int h = idiv16(lo16(40 * w), 100);
+        const int w = div16_or_zero(lo16(div16_or_zero(w0, q) * div16_or_zero(c, 10)), 10);
+        const int h = div16_or_zero(lo16(40 * w), 100);
         t[static_cast<std::size_t>(i)] = {w, h, total};
         total = lo16(total + h);
         c = lo16(c - dc);
     }
     for (int i = 0, m = 10, p = 100; i < 6; ++i, m += 2, p -= 12) {  // [BYTES seg15:0x1c44-0x1ca1]
-        const int w = idiv16(lo16(idiv16(w0, q) * m), 10);
-        const int h = idiv16(lo16(w * p), 100);
+        const int w = div16_or_zero(lo16(div16_or_zero(w0, q) * m), 10);
+        const int h = div16_or_zero(lo16(w * p), 100);
         t[static_cast<std::size_t>(15 - i)] = {w, h, total};
         total = lo16(total + h);
     }
@@ -206,7 +191,7 @@ LaunchShip ship_2a08(Gfx& g, const LaunchShipArt& art, const LaunchTodo& todo) {
     out.body = body_image(g, art.body, art.id, art.a, art.b, todo);
     if (!out.body) return out;
     // Step 5: s and w8 [BYTES seg15:0x2b9a-0x2bb9] (verified claim 20).
-    out.s = idiv16(out.body->height(), k);
+    out.s = div16_or_zero(out.body->height(), k);
     const int s = out.s, ks = lo16(k * s);
     const int w8 = half16(s - art.band);
     // Step 6: DGROUP:0x92b2 [BYTES seg15:0x2bbc-0x2bcd].
@@ -303,7 +288,7 @@ LaunchShip ship_20ca(Gfx& g, const VisitShipArt& v, const LaunchTodo& todo) {
 
 int ship_2a08_b(Gfx& g, const Surface& body, Surface& square, const VisitShipArt& v, const LaunchTodo& todo) {
     constexpr int k = kLaunchK;
-    const int s = idiv16(body.height(), k), ks = lo16(k * s);  // [BYTES seg15:0x2c31-0x2c48]
+    const int s = div16_or_zero(body.height(), k), ks = lo16(k * s);  // [BYTES seg15:0x2c31-0x2c48]
     const int frow = v.flame_row != 0 ? 1 : 0;                 // seg15:0x20ca's DGROUP:0x3cc8 row
     const LaunchFlame flame = launch_flame(g, v.flame, frow);
     // seg10:0x6ec6(DGROUP:0x92b0) and the DCs [BYTES seg15:0x2cbe-0x2d64].

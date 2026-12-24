@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "base/arith16.h"
+#include "formats/bytes.h"
 #include "nav/dir_bytes.h"
 #include "nav/tree.h"
 #include "world/rescale.h"
@@ -14,13 +16,6 @@ namespace is::dialogs::save {
 using namespace is::fmt::save;
 
 namespace {
-
-std::uint8_t lo8(int v) { return static_cast<std::uint8_t>(v & 0xff); }
-std::int16_t rw16(const std::uint8_t* p) { return static_cast<std::int16_t>(p[0] | (p[1] << 8)); }
-void ww16(std::uint8_t* p, int v) {
-    p[0] = static_cast<std::uint8_t>(v & 0xff);
-    p[1] = static_cast<std::uint8_t>((static_cast<unsigned>(v) >> 8) & 0xff);
-}
 
 std::string with_slash(std::string s) {
     if (s.size() > 10) s.resize(10);  // at most 10 characters [BYTES seg6:0x978 seg6:0x9a0]
@@ -94,13 +89,13 @@ void roster_check(std::vector<RosterBytes>& r, int shp_count, const std::functio
     for (int k = 0; k <= last; ++k) {
         std::uint8_t* b = r[static_cast<std::size_t>(k)].data();
         if (k < last && b[0x64] == 7) b[0x64] = 0;  // [BYTES seg6:0x986d seg6:0x9874]
-        const std::int16_t shp = rw16(b);
+        const std::int16_t shp = fmt::le_i16(b);
         // Signed compare with DGROUP:0x95aa (jge) [BYTES seg6:0x9881-0x9887]; the last record
         // gets this bounds part only (ADR 0014 decision 7) [DESIGN].
         if (shp >= shp_count) {
-            ww16(b, 1);
+            fmt::put_le16(b, 1);
         } else if (k == 0 && k < last && ship_ok && !ship_ok(shp)) {
-            ww16(b, 1);  // seg14:0x455c [BYTES seg6:0x9892 seg6:0x98a4]
+            fmt::put_le16(b, 1);  // seg14:0x455c [BYTES seg6:0x9892 seg6:0x98a4]
         }
     }
 }
@@ -129,15 +124,15 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
     h.frames = c.frames;                                       // +0x18b [BYTES seg6:0x8fac-0x8fb8]
     h.destroyed = world::word_at(P, 0xd0);                     // +0x15c [BYTES seg6:0x8fbd-0x8fc7]
     h.captured = world::word_at(P, 0xd2);                      // +0x15a [BYTES seg6:0x8fcc-0x8fd6]
-    std::int32_t credit = world::ship_credit(P);               // +0x162 [BYTES seg6:0x8fdb-0x9011]
+    std::int32_t credit = world::credit_of(P);                 // +0x162 [BYTES seg6:0x8fdb-0x9011]
     h.credit10 = credit_word(&credit);
-    world::set_ship_credit(P, credit);                         // the cap in place [BYTES seg6:0x8fff]
+    world::set_credit(P, credit);                              // the cap in place [BYTES seg6:0x8fff]
     h.resources = P.resources();                               // +0x164 [BYTES seg6:0x9016-0x9020]
     h.weapon_slot = lo8(P.weapon_slot);                        // +0x172 [BYTES seg6:0x902b-0x902f]
     // +0x22: roster[DGROUP:0x931c] word +0x00 [BYTES seg6:0x9034-0x9043]; an index outside the
     // block reads 0 [DESIGN ADR 0014 decision 11].
     if (w.player_roster >= 0 && static_cast<std::size_t>(w.player_roster) < roster.size()) {
-        h.ship = rw16(roster[static_cast<std::size_t>(w.player_roster)].data());
+        h.ship = fmt::le_i16(roster[static_cast<std::size_t>(w.player_roster)].data());
     } else {
         static bool once = false;
         world::guard_todo(once, "header +0x22 without the player's roster record reads 0", "seg6:0x9034");
@@ -281,8 +276,8 @@ void install(Ctx& c, Parsed& p) {
         c.nav.list.push_back(nav::dir_from_bytes(d.data()));
     }
     // Step 6, Size [BYTES seg6:0x95b4-0x95ed].
-    if (sx(h.size) != c.s.size) {
-        c.s.size = sx(h.size);
+    if (s8(h.size) != c.s.size) {
+        c.s.size = s8(h.size);
         w.size = static_cast<std::int16_t>(c.s.size);
         c.host.ini_set_int("Size", c.s.size);
         // DGROUP:0x92e2 = 1: the next load rereads INI `Size` and makes every image again
@@ -291,7 +286,7 @@ void install(Ctx& c, Parsed& p) {
     }
     // Step 7 in the reader's order [BYTES seg6:0x95f3-0x9856].
     c.s.game_id = h.game_id;
-    c.s.game_date = (static_cast<std::uint32_t>(static_cast<std::uint16_t>(sx(h.start_year))) << 16) |
+    c.s.game_date = (static_cast<std::uint32_t>(static_cast<std::uint16_t>(s8(h.start_year))) << 16) |
                     date_word(h.start_mon, h.start_mday);
     world::set_byte_at(w.ship(0), 0x5d, h.b5d);  // ship 0, not DGROUP:0x9646 [BYTES seg6:0x962d]
     world::set_byte_at(w.ship(0), 0x5e, h.b5e);  // [BYTES seg6:0x9634]
@@ -310,19 +305,19 @@ void install(Ctx& c, Parsed& p) {
     w.rating = h.rating;                          // [BYTES seg6:0x9691-0x969e]
     w.w93ac = h.w93ac;
     w.w94ca = h.w94ca;
-    w.w9346 = sx(h.w9346);                        // [BYTES seg6:0x96b2-0x96b8]
-    w.w967c = sx(h.w967c);                        // [BYTES seg6:0x96bb-0x96c1]
+    w.w9346 = s8(h.w9346);                        // [BYTES seg6:0x96b2-0x96b8]
+    w.w967c = s8(h.w967c);                        // [BYTES seg6:0x96bb-0x96c1]
     w.ba14d = h.a14d;                             // [BYTES seg6:0x96c9-0x96e6]
     w.ba157 = h.a157;
     w.ba161 = h.a161;                             // [BYTES seg6:0x96f7-0x9704]
     c.g.a162 = h.a162;
-    player_ship(w).weapon_slot = sx(h.weapon_slot);  // DGROUP:0x9646's word +0x18 [BYTES seg6:0x9707-0x9713]
+    player_ship(w).weapon_slot = s8(h.weapon_slot);  // DGROUP:0x9646's word +0x18 [BYTES seg6:0x9707-0x9713]
     world::set_word_at(w.ship(0), 0xd2, h.captured);   // [BYTES seg6:0x971c]
     world::set_word_at(w.ship(0), 0xd0, h.destroyed);  // [BYTES seg6:0x9724]
-    c.s.play_mode = sx(h.play_mode);              // [BYTES seg6:0x9727-0x972c]
+    c.s.play_mode = s8(h.play_mode);              // [BYTES seg6:0x9727-0x972c]
     if (c.player_game == 0) c.s.play_mode = 1;    // [BYTES seg6:0x9730-0x9737]
     w.play_mode = static_cast<std::int16_t>(c.s.play_mode);
-    c.s.drive = sx(h.drive);                      // [BYTES seg6:0x9741-0x9747]
+    c.s.drive = s8(h.drive);                      // [BYTES seg6:0x9741-0x9747]
     w.drive_offset = static_cast<std::int16_t>(c.s.drive);
     c.frames = h.frames;                          // [BYTES seg6:0x974a-0x9757]
     c.s.pilot = h.pilot_name();                   // [BYTES seg6:0x9764]
@@ -335,9 +330,9 @@ void install(Ctx& c, Parsed& p) {
     w.w945c = h.w945c;                            // [BYTES seg6:0x97fe seg6:0x9806]
     w.w945e = h.w945e;
     w.wa1cd = join_a1cd(h.a1cd_q, h.a1cd_r);      // [BYTES seg6:0x9809-0x981b]
-    w.wa1cf = sx(h.a1cf);                         // [BYTES seg6:0x981f-0x9825]
+    w.wa1cf = s8(h.a1cf);                         // [BYTES seg6:0x981f-0x9825]
     w.ba193 = h.a193;                             // [BYTES seg6:0x9828-0x984a]
-    w.w1318 = sx(h.w1318);                        // [BYTES seg6:0x9850-0x9856]
+    w.w1318 = s8(h.w1318);                        // [BYTES seg6:0x9850-0x9856]
     // Step 9 [BYTES seg6:0x98bb-0x98c4].
     c.s.restored = 1;
     w.restored = 1;
@@ -374,10 +369,10 @@ int restore_game(Ctx& c) {
         const int last = static_cast<int>(p->roster.size()) - 1;
         for (int k = 0; k < last; ++k) {
             std::uint8_t* b = p->roster[static_cast<std::size_t>(k)].data() + 2;
-            const std::int16_t v = rw16(b);
+            const std::int16_t v = fmt::le_i16(b);
             const std::int16_t r = v >= -15000 ? static_cast<std::int16_t>(v / 10)
                                                : static_cast<std::int16_t>(static_cast<std::uint16_t>(v) / 10u);
-            ww16(b, r);
+            fmt::put_le16(b, r);
         }
     }
     install(c, *p);

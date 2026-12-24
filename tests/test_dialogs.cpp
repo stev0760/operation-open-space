@@ -10,6 +10,7 @@
 #include "assets/asset_store.h"
 #include "dialogs/rules.h"
 #include "doctest.h"
+#include "shell/edition.h"
 
 using namespace is::dialogs;
 using is::fmt::BodyRecord;
@@ -61,9 +62,9 @@ TEST_CASE("dialogs: x5 and the date number of seg10:0x82a2") {
     CHECK(x5_for_edition(-1) == 0);
     CHECK(x5_for_edition(1) == 0);
     CHECK(x5_for_edition(2) == 0);
-    CHECK(date_number(126, 297) == 12342);  // 2026-10-25: (126 - 93) * 365 + 297
-    CHECK(date_number(93, 0) == 0);
-    CHECK(date_number(300, 0) == static_cast<std::int16_t>(207 * 365));  // a 16-bit word
+    CHECK(is::shell::edition_day_value(126, 297) == 12342);  // 2026-10-25: (126 - 93) * 365 + 297
+    CHECK(is::shell::edition_day_value(93, 0) == 0);
+    CHECK(is::shell::edition_day_value(300, 0) == static_cast<std::int16_t>(207 * 365));  // a 16-bit word
 }
 
 TEST_CASE("dialogs: Restore Game's GAME list and result") {

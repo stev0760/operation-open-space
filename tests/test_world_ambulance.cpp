@@ -11,12 +11,14 @@
 #include <vector>
 
 #include "doctest.h"
+#include "base/arith16.h"
 #include "shell/rng.h"
 #include "world/ambulance.h"
 #include "world/update.h"
 #include "world/wave_end.h"
 #include "pool_counts.h"
 
+using namespace is;
 using namespace is::world;
 
 namespace {
@@ -474,9 +476,9 @@ TEST_CASE("ambulance: the drop-off pushes the ship out at lift 15 and ends in st
 }
 
 TEST_CASE("ambulance: seg8:0x1290 and the intercept heading seg8:0x2658 for pinned vectors") {
-    CHECK(newton_root(2500, 50) == 50);
-    CHECK(newton_root(9, 1) == 3);   // g below 3 becomes 3
-    CHECK(newton_root(1600, 20) == 50);
+    CHECK(newton_sqrt_step(50, 2500) == 50);
+    CHECK(newton_sqrt_step(1, 9) == 3);   // g below 3 becomes 3
+    CHECK(newton_sqrt_step(20, 1600) == 50);
     Pools p;
     ObjectRecord& b = p.rec(7, 0);  // the chaser
     b.x = 8000, b.y = 8000, b.vx = 0, b.vy = 0;

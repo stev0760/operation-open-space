@@ -19,6 +19,7 @@
 #include "formats/ne.h"
 #include "formats/res16.h"
 #include "gfx/win16_edit.h"
+#include "platform/text_win32.h"
 
 namespace is::install {
 
@@ -26,12 +27,7 @@ namespace {
 
 namespace fs = std::filesystem;
 
-std::wstring wide(const std::string& cp1252) {
-    const std::u16string u = fmt::cp1252_to_utf16(cp1252);
-    return std::wstring(u.begin(), u.end());
-}
-
-std::string narrow(const std::wstring& w) {
+std::string narrow_latin1(const std::wstring& w) {
     // cp1252 for the Latin-1 range [DESIGN] (ADR 0003: game text is cp1252).
     std::string s;
     for (wchar_t c : w) s.push_back(c < 0x100 ? static_cast<char>(c) : '?');
@@ -42,7 +38,7 @@ std::string window_text(HWND h, int id, int nmax) {
     std::wstring buf(static_cast<std::size_t>(nmax), L'\0');
     const int n = GetDlgItemTextW(h, id, buf.data(), nmax);
     buf.resize(static_cast<std::size_t>(n > 0 ? n : 0));
-    return narrow(buf);
+    return narrow_latin1(buf);
 }
 
 struct Ctx {
@@ -140,10 +136,10 @@ INT_PTR CALLBACK proc300(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_INITDIALOG: {
         centre(h, 14);  // [BYTES INSTALL.EXE seg2:0x762]
         Components& k = *c->comp;
-        if (!k.caption.empty()) SetWindowTextW(h, wide(k.caption).c_str());
+        if (!k.caption.empty()) SetWindowTextW(h, platform::widen(k.caption).c_str());
         for (std::size_t i = 0; i < 6; ++i)
             SetDlgItemTextW(h, kSizeIds[i], (std::to_wstring(kSizesKb[i]) + L" KB").c_str());
-        SetDlgItemTextW(h, 301, wide(k.dir).c_str());
+        SetDlgItemTextW(h, 301, platform::widen(k.dir).c_str());
         for (std::size_t i = 0; i < 6; ++i) {
             CheckDlgButton(h, kBoxIds[i], k.checked[i] ? BST_CHECKED : BST_UNCHECKED);
             if (!k.enabled[i]) EnableWindow(GetDlgItem(h, kBoxIds[i]), FALSE);
@@ -175,7 +171,7 @@ INT_PTR CALLBACK proc300(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (!IsWindowEnabled(GetDlgItem(h, 100))) return TRUE;
             const std::string dir = complete_dir(window_text(h, 301, 0x6e));
             if (!dir_valid(dir_path(dir))) {
-                MessageBoxW(h, wide(kMsgBadPath).c_str(), wide(kTitle).c_str(), kMbStop);
+                MessageBoxW(h, platform::widen(kMsgBadPath).c_str(), platform::widen(kTitle).c_str(), kMbStop);
                 return TRUE;
             }
             c->comp->dir = dir;
@@ -284,7 +280,7 @@ INT_PTR CALLBACK proc_plain(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     Ctx* c = ctx_of(h, msg, lp);
     if (msg == WM_INITDIALOG) {
         centre(h, 0);  // seg2:0x15a6's procedure [BYTES INSTALL.EXE seg2:0x15bf]
-        if (c && !c->done_text.empty()) SetDlgItemTextW(h, 130, wide(c->done_text).c_str());
+        if (c && !c->done_text.empty()) SetDlgItemTextW(h, 130, platform::widen(c->done_text).c_str());
         return TRUE;
     }
     if (msg == WM_COMMAND && (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL)) {
@@ -313,7 +309,7 @@ std::optional<fs::path> run_install_win32(const Win32Options& o) {
     Ctx c;
     c.o = &o;
     const auto box = [&](const std::string& t, unsigned f) {
-        return MessageBoxW(nullptr, wide(t).c_str(), wide(kTitle).c_str(), f);
+        return MessageBoxW(nullptr, platform::widen(t).c_str(), platform::widen(kTitle).c_str(), f);
     };
     const OpenResult opened = open_source(o.source, o.work_root, o.log);
     if (!opened.set) {
@@ -343,7 +339,7 @@ std::optional<fs::path> run_install_win32(const Win32Options& o) {
                     reinterpret_cast<LPARAM>(&c));
             }
             if (c.progress) {
-                SetDlgItemTextW(c.progress, 120, wide(file).c_str());
+                SetDlgItemTextW(c.progress, 120, platform::widen(file).c_str());
                 // The percent's format is [OPEN INSTALL.EXE seg2:0x15a6].
                 SetDlgItemTextW(c.progress, 130, (std::to_wstring(pct) + L"%").c_str());
                 UpdateWindow(c.progress);
@@ -380,7 +376,7 @@ std::optional<fs::path> run_install_win32(const Win32Options& o) {
                               SW_SHOWMAXIMIZED);
         };
         std::string def = kDefaultDir;
-        if (o.to) def = narrow(o.to->wstring());
+        if (o.to) def = narrow_latin1(o.to->wstring());
         const Result r = run_install(set, o.ini_path, def, ui);
         close_progress(c);
         if (!r.completed) return std::nullopt;

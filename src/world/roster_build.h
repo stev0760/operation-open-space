@@ -106,7 +106,8 @@ public:
 };
 
 // ---- the design words of the builder (rating.h DesignRating, World::design_ratings)
-// The design team word DGROUP:0x970a + 0xad·n (design +0x38), 0 outside 0 ... 7 [DESIGN].
+// The design team word DGROUP:0x970a + 0xad·n (design +0x38; rating.h DesignRating::team, which
+// seg14:0x1430 writes), 0 outside 0 ... 7 [DESIGN].
 std::int16_t design_team(const World& w, int n);
 void set_design_team(World& w, int n, std::int16_t team);
 // seg9:0xdb4-0xdca, the GAME OVER entry seg9:0xd6c: designs 0 ... 9 get +0x38 = 0 and +0x4e

@@ -1,6 +1,9 @@
 #include "briefing/briefing.h"
 
+#include "base/arith16.h"
+#include "base/ascii.h"
 #include "briefing/lang_format.h"
+#include "intro/texts.h"
 #include "world/collide.h"
 #include "world/effects.h"
 #include "world/hazard_blocks.h"
@@ -78,18 +81,11 @@ std::string cut_at_nul(const std::vector<std::uint8_t>& bytes, std::size_t max) 
     return s;
 }
 
-// wsprintf of a format with one %d [DESIGN: the first "%d" is replaced, other text kept].
-std::string format_d(const std::string& f, int v) {
-    const auto p = f.find("%d");
-    if (p == std::string::npos) return f;
-    return f.substr(0, p) + std::to_string(v) + f.substr(p + 2);
-}
-
 // seg3:0x1a1d with upper = 1: strips one trailing space and raises a-z [BYTES seg3:0x1a1d].
 std::string upper_name(std::string s) {
     if (!s.empty() && s.back() == ' ') s.pop_back();
     for (char& c : s)
-        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+        c = ascii_upper(c);
     return s;
 }
 
@@ -353,7 +349,7 @@ std::vector<Label> box_labels(Strings& s, const Box& b, int wave, const std::str
                               int count) {
     // seg9:0x8a95-0x8b82; the formatter writes into a 120-byte buffer (bp - 0x7c).
     std::vector<Label> v;
-    v.push_back({b.cL + 5, b.T - 13, 22, 10, kTaLeft, format_d(s.lang(2537), wave)});
+    v.push_back({b.cL + 5, b.T - 13, 22, 10, kTaLeft, intro::replace_first_d(s.lang(2537), wave)});
     v.push_back({b.cR - 7, b.T - 6, 14, 0, kTaRight, s.lang(2268)});
     v.push_back({b.cL + 5, b.Y + 22, 15, 8, kTaLeft, directory.substr(0, 119)});
     if (count != 0) {
@@ -1268,10 +1264,9 @@ int Briefing::ship(int init, int next) {
         // a size above 109 wraps at m = 3 (shell.md Phase 11, Fly-in; C064) (M4 s4 fixer); the
         // source cell (gap + (gap + cell) k, gap, cell, cell), row 0 [BYTES seg17:0x24ca-0x24e2
         // seg17:0x2503-0x2511 seg17:0x2521-0x252c seg17:0x2545-0x255d].
-        const auto lo = [](long v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v)); };
-        const int h = lo(lo(ps.size) * lo(scale)) / 100;
+        const int h = lo16(lo16(ps.size) * lo16(static_cast<std::int32_t>(scale))) / 100;
         f.y = f.cy - h / 2;
-        const int w = lo(static_cast<long>(h) * lo(width)) / 100;
+        const int w = lo16(h * lo16(static_cast<std::int32_t>(width))) / 100;
         f.x = f.cx - w / 2;
         f.h = h;
         const int sx = ps.gap + (ps.gap + ps.cell) * static_cast<int>(k);

@@ -57,17 +57,6 @@ std::vector<std::uint32_t> icon_to_bgra(const Icon& icon) {
     return out;
 }
 
-namespace {
-void put16(std::vector<std::uint8_t>& b, std::uint32_t v) {
-    b.push_back(static_cast<std::uint8_t>(v));
-    b.push_back(static_cast<std::uint8_t>(v >> 8));
-}
-void put32(std::vector<std::uint8_t>& b, std::uint32_t v) {
-    put16(b, v & 0xFFFF);
-    put16(b, v >> 16);
-}
-}  // namespace
-
 std::vector<std::uint8_t> build_ico(const NeModule& m, const NeResource& group) {
     const auto entries = parse_group_icon(m.data(group), m.size(group));
     struct Image {
@@ -81,9 +70,9 @@ std::vector<std::uint8_t> build_ico(const NeModule& m, const NeResource& group) 
         images.push_back({m.data(*r), parse_icon(m.data(*r), m.size(*r)).size});
     }
     std::vector<std::uint8_t> out;
-    put16(out, 0);
-    put16(out, 1);
-    put16(out, static_cast<std::uint32_t>(entries.size()));
+    append_le16(out, 0);
+    append_le16(out, 1);
+    append_le16(out, static_cast<std::uint32_t>(entries.size()));
     std::size_t off = 6 + 16 * entries.size();
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const IconDirEntry& e = entries[i];
@@ -91,10 +80,10 @@ std::vector<std::uint8_t> build_ico(const NeModule& m, const NeResource& group) 
         out.push_back(e.height);
         out.push_back(e.colors);
         out.push_back(0);
-        put16(out, e.planes);
-        put16(out, e.bpp);
-        put32(out, static_cast<std::uint32_t>(images[i].size));
-        put32(out, static_cast<std::uint32_t>(off));
+        append_le16(out, e.planes);
+        append_le16(out, e.bpp);
+        append_le32(out, static_cast<std::uint32_t>(images[i].size));
+        append_le32(out, static_cast<std::uint32_t>(off));
         off += images[i].size;
     }
     for (const Image& im : images) out.insert(out.end(), im.data, im.data + im.size);

@@ -24,6 +24,7 @@
 #include <string>
 #include <vector>
 
+#include "world/purchases.h"
 #include "world/world.h"
 
 namespace is::fmt {
@@ -57,10 +58,6 @@ std::uint8_t& roster_byte(RosterRecord& r, int off);
 // w.roster in index order.
 void roster_to_bytes(const RosterRecord& r, std::uint8_t* out);
 RosterRecord roster_from_bytes(const std::uint8_t* p);
-
-// The ship's credit dword +0xdc (words wdc, wde) [BYTES seg14:0x199e seg9:0x2ce8].
-std::int32_t ship_credit(const ShipRecord& s);
-void set_ship_credit(ShipRecord& s, std::int32_t v);
 
 // ---- MainShip: seg14:0x455c and seg14:0x2300
 

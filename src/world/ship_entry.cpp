@@ -4,6 +4,7 @@
 
 #include <array>
 
+#include "base/arith16.h"
 #include "world/records.h"
 #include "world/roster.h"
 #include "world/world.h"
@@ -19,9 +20,6 @@ DesignSources& sources() {
     static DesignSources s;
     return s;
 }
-
-// `cwd; sub ax, dx; sar ax, 1` [BYTES seg13:0xb132-0xb135].
-std::int16_t half(std::int16_t v) { return idiv16(v, 2); }
 
 }  // namespace
 
@@ -153,8 +151,9 @@ PlacedSheet ship_sheet_build(PlaceSheetCtx& c, int i, bool due) {
 }
 
 std::int16_t callin_gate_x(std::int16_t post_x, std::int16_t post_size, std::int16_t size, std::int16_t width) {
-    // ax = half(size) - post size; neg; + half(W) [BYTES seg13:0xb12c-0xb156].
-    return add16(post_x, add16(sub16(post_size, half(size)), half(width)));
+    // ax = half(size) - post size; neg; + half(W), half toward zero (seg13:0xb132-0xb135) [BYTES
+    // seg13:0xb12c-0xb156].
+    return add16(post_x, add16(sub16(post_size, half16(size)), half16(width)));
 }
 
 }  // namespace is::world

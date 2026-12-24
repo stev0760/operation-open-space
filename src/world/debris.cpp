@@ -1,6 +1,7 @@
 // The wing debris (debris.h).
 #include "world/debris.h"
 
+#include "base/index.h"
 #include "world/design_words.h"
 #include "world/effects.h"
 #include "world/flight.h"
@@ -11,12 +12,6 @@
 namespace is::world {
 
 namespace {
-
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
-
-Point16 screen_of(const DebrisCtx& c, std::int16_t x, std::int16_t y) {
-    return c.to_screen ? c.to_screen(x, y) : Point16{};
-}
 
 // (-40, -40) ... (W + 40, H + 40), exclusive: `jle -0x28` / `jge W + 0x28` [BYTES seg8:0x9c4-0x9e8].
 bool on_screen(const DebrisCtx& c, std::int16_t x, std::int16_t y) {
@@ -162,7 +157,7 @@ void draw_debris(DebrisCtx& c, int k) {
     if (k < 0 || k >= kDebrisCount) return;
     DebrisEntry& e = c.table[ix(k)];
     if (e.counter < 2) {  // [BYTES seg8:0x8c0-0x8e0]
-        const Point16 p = screen_of(c, e.x, e.y);
+        const Point16 p = screen_or_origin(c.to_screen, e.x, e.y);
         e.sx = p.x;
         e.sy = p.y;
         return;
@@ -186,7 +181,7 @@ void draw_debris(DebrisCtx& c, int k) {
     if (overlap) {  // [BYTES seg8:0x9c0-0xaab]
         if (on_screen(c, e.sx, e.sy) && c.out)
             c.out->bit_blt(kDcWindow, e.sx, e.sy, p, p, e.mask, 0, 0, kSrcAnd);
-        const Point16 np = screen_of(c, e.x, e.y);
+        const Point16 np = screen_or_origin(c.to_screen, e.x, e.y);
         e.sx = np.x;
         e.sy = np.y;
         if (!on_screen(c, e.sx, e.sy) || !c.out) return;
@@ -194,7 +189,7 @@ void draw_debris(DebrisCtx& c, int k) {
         c.out->bit_blt(kDcWindow, e.sx, e.sy, p, p, e.dc, src_x, 0, kSrcPaint);
     } else {  // [BYTES seg8:0xaae-0xb64]
         if (on_screen(c, e.sx, e.sy) && c.out) c.out->pat_blt(kDcWindow, e.sx, e.sy, p, p, kBlackness);
-        const Point16 np = screen_of(c, e.x, e.y);
+        const Point16 np = screen_or_origin(c.to_screen, e.x, e.y);
         e.sx = np.x;
         e.sy = np.y;
         if (!on_screen(c, e.sx, e.sy) || !c.out) return;

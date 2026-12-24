@@ -3,6 +3,7 @@
 
 #include <utility>
 
+#include "base/arith16.h"
 #include "world/bounce.h"
 #include "world/damage.h"
 #include "world/design_words.h"
@@ -12,6 +13,7 @@
 #include "world/missile.h"
 #include "world/pods.h"
 #include "world/relations.h"
+#include "world/roster_build.h"
 #include "world/ship_react.h"
 #include "world/tank.h"
 
@@ -21,9 +23,6 @@ namespace {
 
 ObjectRecord g_scratch_obj{};
 ShipRecord g_scratch_ship{};
-
-// 32-bit add with wrap (add/adc).
-std::uint32_t add32u(std::uint32_t a, std::int32_t b) { return a + static_cast<std::uint32_t>(b); }
 
 // The screen point of an object: (+0x00, +0x02) while `on_screen`, else seg8:0x29ea of its
 // world position [BYTES seg8:0x6d83 seg8:0x6dad seg8:0x565b seg8:0x568f].
@@ -92,9 +91,9 @@ DamageDesign design_from_world(const World& w, int n) {
     d.hit_div = {r.armor4a, r.armor5a, r.armor4b, r.armor5b};
     d.lamp_row = {0, 1, 2, r.special};
     // +0x2e, the hit sound SHP word +0x1f [BYTES seg14:0x1e18 seg14:0x1e1e] (D3), and +0x38, the
-    // team word the roster's seg14:0x1430 writes (relations.h design_team_of) (D4) (M5 s3 CONTACT).
+    // team word the roster's seg14:0x1430 writes (roster_build.h design_team) (D4) (M5 s3 CONTACT).
     d.hit_sound = r.hit_sound;
-    d.team = design_team_of(w, n);
+    d.team = design_team(w, n);
     d.captures = r.captures;
     d.repair = r.repair;
     // Design words +0x2a (the body's unscaled cell side) and +0x3c (D) as the sheet build and the

@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 
+#include "formats/bytes.h"
 #include "formats/icon.h"
 #include "formats/ne.h"
 
@@ -18,11 +19,6 @@ struct Drawn {
     int w = 0, h = 0, bpp = 0;
     std::vector<std::uint32_t> rgb;  // 0x00RRGGBB, top-down
 };
-
-std::uint32_t le32(const std::uint8_t* p) {
-    return std::uint32_t{p[0]} | std::uint32_t{p[1]} << 8 | std::uint32_t{p[2]} << 16 |
-           std::uint32_t{p[3]} << 24;
-}
 
 // A 32 bpp icon image: BITMAPINFOHEADER, BGRA rows, AND mask. parse_dib takes 1-24 bpp only.
 Drawn draw_32(const std::uint8_t* p, std::size_t n) {

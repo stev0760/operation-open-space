@@ -2,33 +2,28 @@
 
 #include <algorithm>
 
-namespace is::shell {
+#include "base/arith16.h"
 
-namespace {
-// 16-bit wrap, as the original's word arithmetic.
-int w16(int v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v)); }
-// cdq; sub ax, dx; sar ax, 1: halving toward zero.
-int half(int v) { return v / 2; }
-}  // namespace
+namespace is::shell {
 
 Rect clamp_show_rect(Rect s, int screen_cx, int screen_cy) {
     if (s.right <= 0) {  // seg6:0x75: jg on ShowRight
-        const int w = w16(w16(screen_cx << 2) / 5);  // seg6:0x83-0x8a
-        const int h = w16(w16(screen_cy << 2) / 5);
-        s.left = w16(half(w16(screen_cx - w)));  // seg6:0xaf
-        s.top = w16(half(w16(screen_cy - h)));   // seg6:0xc1
-        s.right = w16(w + s.left);                // seg6:0xcd
-        s.bottom = w16(h + s.top);                // seg6:0xd7
+        const int w = lo16(lo16(screen_cx << 2) / 5);  // seg6:0x83-0x8a
+        const int h = lo16(lo16(screen_cy << 2) / 5);
+        s.left = half16(screen_cx - w);     // seg6:0xaf
+        s.top = half16(screen_cy - h);      // seg6:0xc1
+        s.right = lo16(w + s.left);          // seg6:0xcd
+        s.bottom = lo16(h + s.top);          // seg6:0xd7
     }
-    const int dx = w16(screen_cx - s.right);  // seg6:0xe1
+    const int dx = lo16(screen_cx - s.right);  // seg6:0xe1
     if (dx < 0) {                             // jns
-        s.right = w16(s.right + dx);          // seg6:0xe7
-        s.left = w16(s.left + dx);            // seg6:0xeb
+        s.right = lo16(s.right + dx);          // seg6:0xe7
+        s.left = lo16(s.left + dx);            // seg6:0xeb
     }
-    const int dy = w16(screen_cy - s.bottom);  // seg6:0xf6
+    const int dy = lo16(screen_cy - s.bottom);  // seg6:0xf6
     if (dy < 0) {
-        s.bottom = w16(s.bottom + dy);  // seg6:0xfc
-        s.bottom = w16(s.bottom + dy);  // seg6:0x100: the second add also goes to ShowBottom
+        s.bottom = lo16(s.bottom + dy);  // seg6:0xfc
+        s.bottom = lo16(s.bottom + dy);  // seg6:0x100: the second add also goes to ShowBottom
     }
     return s;
 }
@@ -37,10 +32,10 @@ PlayArea play_area_from_size(std::uint16_t cx, std::uint16_t cy, int screen_cx, 
     PlayArea a;
     a.w = static_cast<std::uint16_t>(screen_cx) < cx ? screen_cx : cx;  // seg2:0xb08 jb
     a.h = static_cast<std::uint16_t>(screen_cy) < cy ? screen_cy : cy;  // seg2:0xb27 jb
-    a.w = w16(a.w);
-    a.h = w16(a.h);
-    a.play_h = w16(a.h - kHudHeight);   // seg2:0xb3d
-    a.hud_top = w16(a.h - 85);          // seg2:0xb51
+    a.w = lo16(a.w);
+    a.h = lo16(a.h);
+    a.play_h = lo16(a.h - kHudHeight);   // seg2:0xb3d
+    a.hud_top = lo16(a.h - 85);          // seg2:0xb51
     return a;
 }
 
@@ -49,8 +44,8 @@ PlayArea play_area_from_client(int client_right, int client_bottom, int screen_c
     PlayArea a;
     a.w = screen_cx > client_right ? client_right : screen_cx;    // seg2:0x1af9 jg
     a.h = screen_cy > client_bottom ? client_bottom : screen_cy;  // seg2:0x1b14 jg
-    a.play_h = w16(a.h - kHudHeight);  // seg2:0x1b25
-    a.hud_top = w16(a.h - 85);         // seg2:0x1b35
+    a.play_h = lo16(a.h - kHudHeight);  // seg2:0x1b25
+    a.hud_top = lo16(a.h - 85);         // seg2:0x1b35
     return a;
 }
 
@@ -60,8 +55,8 @@ bool needs_full_screen_move(bool full, const Rect& r, int screen_cx, int screen_
 }
 
 int border_inset(int w) {
-    const int r = w16(w) % 58;  // idiv, signed remainder
-    return 78 - half(58 - r);   // seg2:0xcc1-0xccd
+    const int r = lo16(w) % 58;  // idiv, signed remainder
+    return 78 - half16(58 - r);   // seg2:0xcc1-0xccd
 }
 
 Clip clip_rect(const PlayArea& a, bool border, bool play_mode) {
@@ -71,12 +66,12 @@ Clip clip_rect(const PlayArea& a, bool border, bool play_mode) {
         l = border_inset(a.w);
         t = 78;
         m = 20;
-        c.text_line = {l, w16(a.play_h - 40), w16(a.w - 2 * l), 20};
+        c.text_line = {l, lo16(a.play_h - 40), lo16(a.w - 2 * l), 20};
     } else {  // seg2:0xcf9-0xd15
-        c.text_line = {0, w16(a.h - 105), a.w, 20};
+        c.text_line = {0, lo16(a.h - 105), a.w, 20};
     }
     if (play_mode) m += 20;  // seg2:0xd22
-    c.play = {l, t, w16(a.w - l), w16(a.play_h - m)};  // seg2:0xd54
+    c.play = {l, t, lo16(a.w - l), lo16(a.play_h - m)};  // seg2:0xd54
     return c;
 }
 
@@ -91,8 +86,8 @@ HudLayout hud_layout(const PlayArea& a, const HudInputs& in) {
 
 HudValues hud_values(int w, bool race) {
     HudValues v;
-    w = w16(w);
-    const int half_w = w16(half(w));  // cwd; sub ax, dx; sar ax, 1
+    w = lo16(w);
+    const int half_w = half16(w);  // cwd; sub ax, dx; sar ax, 1
     if (w < 0x294) {                  // seg11:0xb77: jge on 660
         v.left = 1;
         v.left_w = 0x49;
@@ -103,20 +98,20 @@ HudValues hud_values(int w, bool race) {
         v.left = 4;
         v.left_w = 0x86;
     }
-    v.target_w = w16(half_w - v.left_w - 0x60);           // seg11:0xbb7-0xbbe
-    if (w < 0x2bc) v.target_w = w16(v.target_w + 9);      // seg11:0xbc1-0xbcc: 700
-    v.target_x = w16(v.left_w + v.left + 4);              // seg11:0xbcf-0xbd9
-    if (w < 0x2bc) v.target_x = w16(v.target_x - 2);      // seg11:0xbdc-0xbe6
-    v.radar_x = w16(half_w - 0x32);                       // seg11:0xbf1-0xbf4
-    v.fuel_x = w16(v.radar_x - 0x1e);                     // seg11:0xbf7-0xbfa
-    if (w >= 0x2bc) v.fuel_x = w16(v.fuel_x - 4);         // seg11:0xbfd-0xc08 (jl skips)
-    v.damage_x = w16(half_w + 0x44);                      // seg11:0xc13-0xc16
-    if (race) v.damage_x = w16(v.damage_x - 0xe);         // seg11:0xc19-0xc23
-    v.clock_x = w16(v.damage_x + 0x1c);                   // seg11:0xc26-0xc29
-    v.weapon_x = w16(v.damage_x + 0x58);                  // seg11:0xc2c-0xc32
-    v.weapon_w = w16(half_w - 0xa0);                      // seg11:0xc35-0xc40
-    if (w < 0x2bc) v.weapon_w = w16(v.weapon_w + 4);      // seg11:0xc43-0xc4e
-    if (race) v.weapon_w = w16(v.weapon_w + 0xe);         // seg11:0xc51-0xc58
+    v.target_w = lo16(half_w - v.left_w - 0x60);           // seg11:0xbb7-0xbbe
+    if (w < 0x2bc) v.target_w = lo16(v.target_w + 9);      // seg11:0xbc1-0xbcc: 700
+    v.target_x = lo16(v.left_w + v.left + 4);              // seg11:0xbcf-0xbd9
+    if (w < 0x2bc) v.target_x = lo16(v.target_x - 2);      // seg11:0xbdc-0xbe6
+    v.radar_x = lo16(half_w - 0x32);                       // seg11:0xbf1-0xbf4
+    v.fuel_x = lo16(v.radar_x - 0x1e);                     // seg11:0xbf7-0xbfa
+    if (w >= 0x2bc) v.fuel_x = lo16(v.fuel_x - 4);         // seg11:0xbfd-0xc08 (jl skips)
+    v.damage_x = lo16(half_w + 0x44);                      // seg11:0xc13-0xc16
+    if (race) v.damage_x = lo16(v.damage_x - 0xe);         // seg11:0xc19-0xc23
+    v.clock_x = lo16(v.damage_x + 0x1c);                   // seg11:0xc26-0xc29
+    v.weapon_x = lo16(v.damage_x + 0x58);                  // seg11:0xc2c-0xc32
+    v.weapon_w = lo16(half_w - 0xa0);                      // seg11:0xc35-0xc40
+    if (w < 0x2bc) v.weapon_w = lo16(v.weapon_w + 4);      // seg11:0xc43-0xc4e
+    if (race) v.weapon_w = lo16(v.weapon_w + 0xe);         // seg11:0xc51-0xc58
     return v;
 }
 

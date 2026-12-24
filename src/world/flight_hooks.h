@@ -168,6 +168,11 @@ KeyState& key_state();
 void recentre_view(World& w);
 // seg8:0x29ea with the current view, for the sprite routine's ToScreen.
 ScreenPoint flight_to_screen(std::int16_t x, std::int16_t y);
+// The same point as a Point16 (sprite.h ToScreen).
+inline Point16 flight_to_point16(std::int16_t x, std::int16_t y) {
+    const ScreenPoint p = flight_to_screen(x, y);
+    return Point16{p.x, p.y};
+}
 
 // The latch feed (wndproc.cpp): WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN and WM_SYSKEYUP with their
 // wParam and lParam (bit 30: the key was down before) [DESIGN ADR 0013 decision 6].

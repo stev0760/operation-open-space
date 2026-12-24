@@ -23,6 +23,10 @@
 
 namespace is::world {
 
+// (n << Size) >> 1 with `sar`, on 16 bits: n of the tank's and the pods' drawing units in
+// pixels at the World's Size (s3-fuel.md Conventions).
+inline std::int16_t scaled_by_size(const World& w, std::int16_t n) { return sprite_side(n, w.size & 15); }
+
 struct UpdateCtx;
 
 // The image slot of DGROUP:0x39f0 in the table DGROUP:0x39e8: (0x39f0 - 0x39e8) / 2 [BYTES
@@ -62,7 +66,7 @@ void move_tanks(UpdateCtx& c, World& w);
 // sprite on odd phases when the tank's +0x48 is the player and `Detail` > 1, nothing more off
 // screen; phase 0 the cell shrunk, 1 ... 4 squeezed sideways (with the side strips when
 // DGROUP:0x8ffe != 0), 5 ... 8 a shrinking vertical strip (strips likewise), 9 blacked with
-// seg7:0x2080(4, -1) and the player's sprite; the frame of width u(3) when the flag is set. It
+// seg7:0x2080(4, -1) and the player's sprite; the frame of width 3, scaled, when the flag is set. It
 // adds no fuel and plays no sound. Returns the phase.
 std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d);
 

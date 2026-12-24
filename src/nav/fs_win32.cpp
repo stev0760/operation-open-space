@@ -4,6 +4,7 @@
 
 #include "nav/fs.h"
 #include "platform/handles_win32.h"
+#include "platform/text_win32.h"
 
 namespace is::nav {
 
@@ -11,16 +12,8 @@ namespace {
 
 constexpr UINT kCodePage = 1252;  // the port's strings are cp1252, as the original's
 
-std::wstring widen(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(kCodePage, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(kCodePage, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
-
 // cp1252; `lossy` when a character has no cp1252 form (it becomes '_').
-std::string narrow(const wchar_t* w, bool* lossy) {
+std::string narrow_lossy(const wchar_t* w, bool* lossy) {
     const int len = static_cast<int>(wcslen(w));
     if (len == 0) return {};
     BOOL used = FALSE;
@@ -51,7 +44,7 @@ public:
         if (!native_dir_.empty() && native_dir_.back() != L'\\' && native_dir_.back() != L':')
             native_dir_ += L'\\';
         QuietErrors quiet;
-        h_.reset(FindFirstFileW((native_dir_ + widen(mask_)).c_str(), &d_));
+        h_.reset(FindFirstFileW((native_dir_ + platform::widen(mask_)).c_str(), &d_));
         pending_ = static_cast<bool>(h_);
     }
     ~Win32Search() override = default;  // h_ closes the search
@@ -76,9 +69,9 @@ private:
         bool lossy = false;
         std::string name;
         if (d_.cAlternateFileName[0] != L'\0') {
-            name = upper(narrow(d_.cAlternateFileName, nullptr));  // the volume's 8.3 alias
+            name = upper(narrow_lossy(d_.cAlternateFileName, nullptr));  // the volume's 8.3 alias
         } else {
-            const std::string full = narrow(d_.cFileName, &lossy);
+            const std::string full = narrow_lossy(d_.cFileName, &lossy);
             name = short_name(full);  // [DESIGN ADR 0012 decision 4]
             if (lossy || name != upper(full)) {
                 // a unique BASE~N name (M3 s1 fixer) [DESIGN ADR 0012 decision 4] [OPEN]
@@ -127,20 +120,9 @@ std::wstring Win32Fs::native(const std::string& dos_path) const {
             base = it->second;
         }
     }
-    if (best == 0) return widen(dos_path);
-    return base + widen(dos_path.substr(best));
+    if (best == 0) return platform::widen(dos_path);
+    return base + platform::widen(dos_path.substr(best));
 }
-
-namespace {
-std::string utf8(const wchar_t* w) {
-    const int len = static_cast<int>(wcslen(w));
-    if (len == 0) return {};
-    const int n = WideCharToMultiByte(CP_UTF8, 0, w, len, nullptr, 0, nullptr, nullptr);
-    std::string s(static_cast<std::size_t>(n), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w, len, s.data(), n, nullptr, nullptr);
-    return s;
-}
-}  // namespace
 
 std::string Win32Fs::alias(const std::string& dos_dir, const std::wstring& native_dir, const wchar_t* long_name) {
     const std::string key = upper(dos_dir);
@@ -157,21 +139,21 @@ std::string Win32Fs::alias(const std::string& dos_dir, const std::wstring& nativ
                 int n = 0;
                 do {
                     if (d.cAlternateFileName[0] != L'\0') {
-                        t.reserve(narrow(d.cAlternateFileName, nullptr));
+                        t.reserve(narrow_lossy(d.cAlternateFileName, nullptr));
                         continue;
                     }
                     bool lossy = false;
-                    const std::string full = narrow(d.cFileName, &lossy);
+                    const std::string full = narrow_lossy(d.cFileName, &lossy);
                     const std::string s = short_name(full);
                     if (!lossy && s == upper(full)) t.reserve(s);
-                    else cut.emplace_back(utf8(d.cFileName), s);
+                    else cut.emplace_back(platform::utf8_from_wide(d.cFileName), s);
                 } while (++n < kMaxEntries && FindNextFileW(h.get(), &d));
             }
         }  // the search closed before the cut names are assigned
         for (const auto& c : cut) t.assign(c.first, c.second);
     }
     bool lossy = false;
-    return it->second.assign(utf8(long_name), short_name(narrow(long_name, &lossy)));
+    return it->second.assign(platform::utf8_from_wide(long_name), short_name(narrow_lossy(long_name, &lossy)));
 }
 
 std::unique_ptr<Search> Win32Fs::find(const std::string& pattern, unsigned attr) {
@@ -184,7 +166,7 @@ bool Win32Fs::volume_label(char letter, std::string& label) {
     QuietErrors quiet;
     if (!GetVolumeInformationW(root, name, MAX_PATH + 1, nullptr, nullptr, nullptr, nullptr, 0))
         return false;
-    label = narrow(name, nullptr);
+    label = narrow_lossy(name, nullptr);
     return !label.empty();
 }
 

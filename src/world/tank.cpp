@@ -9,18 +9,15 @@ namespace is::world {
 
 namespace {
 
-// u(n) = (n << Size) >> 1 with `sar` (s3-fuel.md Conventions).
-std::int16_t u(const World& w, std::int16_t n) { return sar16(shl16(n, w.size & 15), 1); }
-
 DcId slot_dc(const DissolveOut& d, int slot) {
     if (!d.images || slot < 0 || slot >= kImageSlots) return kDcNone;
     return (*d.images)[static_cast<std::size_t>(slot)];
 }
 
-// The frame of width u(3) inside the square [BYTES seg12:0x11b6-0x128f].
+// The frame of width scaled_by_size(w, 3) inside the square [BYTES seg12:0x11b6-0x128f].
 void inner_frame(const DissolveOut& d, const World& w, std::int16_t sx, std::int16_t sy, std::int16_t sz) {
     if (!d.out) return;
-    const std::int16_t u3 = u(w, 3), u6 = u(w, 6);
+    const std::int16_t u3 = scaled_by_size(w, 3), u6 = scaled_by_size(w, 6);
     d.out->pat_blt(d.window_dc, sx, sy, sz, u3, kBlackness);
     d.out->pat_blt(d.window_dc, sx, add16(sub16(sy, u3), sz), sz, u3, kBlackness);
     d.out->pat_blt(d.window_dc, sx, add16(sy, u3), u3, sub16(sz, u6), kBlackness);
@@ -160,8 +157,8 @@ std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d) {
     switch (static_cast<std::uint16_t>(p)) {  // [BYTES seg12:0x118c-0x1194]
     case 0:  // [BYTES seg12:0xf42-0xf8e]
         if (d.out)
-            d.out->stretch_blt(dc, sx, sy, sz, sz, src, sub16(add16(x0, g), u(w, 3)), sub16(g, u(w, 3)),
-                               add16(sz, u(w, 6)), add16(sz, u(w, 6)), kSrcCopy);
+            d.out->stretch_blt(dc, sx, sy, sz, sz, src, sub16(add16(x0, g), scaled_by_size(w, 3)), sub16(g, scaled_by_size(w, 3)),
+                               add16(sz, scaled_by_size(w, 6)), add16(sz, scaled_by_size(w, 6)), kSrcCopy);
         break;
     case 1:
     case 2:
@@ -170,11 +167,11 @@ std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d) {
         const auto q = static_cast<std::int16_t>(shl16(p, S) & 0xfffe);
         const auto ww = sub16(sz, static_cast<std::int16_t>(shl16(p, S + 1) & 0xfffc));
         if (d.out) {
-            d.out->stretch_blt(dc, add16(sx, q), sub16(sy, u(w, 2)), ww, add16(sz, u(w, 3)), src, x0, 0, side2,
+            d.out->stretch_blt(dc, add16(sx, q), sub16(sy, scaled_by_size(w, 2)), ww, add16(sz, scaled_by_size(w, 3)), src, x0, 0, side2,
                                side2, kSrcCopy);
             if (step != 0) {
-                d.out->pat_blt(dc, add16(sub16(sx, u(w, 2)), q), sy, u(w, 2), sz, kBlackness);
-                d.out->pat_blt(dc, add16(sub16(sx, q), sz), sy, u(w, 2), sz, kBlackness);
+                d.out->pat_blt(dc, add16(sub16(sx, scaled_by_size(w, 2)), q), sy, scaled_by_size(w, 2), sz, kBlackness);
+                d.out->pat_blt(dc, add16(sub16(sx, q), sz), sy, scaled_by_size(w, 2), sz, kBlackness);
             }
         }
         break;
@@ -185,11 +182,11 @@ std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d) {
     case 8: {  // [BYTES seg12:0x1080-0x1152]
         p = sub16(p, 4);
         if (d.out) {
-            d.out->stretch_blt(dc, add16(sx, u(w, 8)), sub16(add16(sy, mul16(u(w, 2), p)), 1), sub16(sz, u(w, 16)),
-                               add16(sub16(sz, mul16(u(w, 4), p)), 1), src, x0, 0, side2, side2, kSrcCopy);
+            d.out->stretch_blt(dc, add16(sx, scaled_by_size(w, 8)), sub16(add16(sy, mul16(scaled_by_size(w, 2), p)), 1), sub16(sz, scaled_by_size(w, 16)),
+                               add16(sub16(sz, mul16(scaled_by_size(w, 4), p)), 1), src, x0, 0, side2, side2, kSrcCopy);
             if (step != 0) {
-                d.out->pat_blt(dc, add16(sx, u(w, 6)), sy, u(w, 2), sz, kBlackness);
-                d.out->pat_blt(dc, add16(sub16(add16(sx, sz), u(w, 16)), u(w, 8)), sy, u(w, 2), sz, kBlackness);
+                d.out->pat_blt(dc, add16(sx, scaled_by_size(w, 6)), sy, scaled_by_size(w, 2), sz, kBlackness);
+                d.out->pat_blt(dc, add16(sub16(add16(sx, sz), scaled_by_size(w, 16)), scaled_by_size(w, 8)), sy, scaled_by_size(w, 2), sz, kBlackness);
             }
         }
         break;

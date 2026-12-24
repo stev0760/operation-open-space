@@ -2,52 +2,19 @@
 //
 // Buffers follow the original's: rows bottom-up as in a DIB ("memory rows"), turned top-down only
 // for the returned picture. Every GlobalAlloc(GMEM_ZEROINIT) block is a zero-filled byte vector,
-// byte arithmetic wraps as there, and word arithmetic goes through the 16-bit helpers below.
+// byte arithmetic wraps as there, and word arithmetic goes through base/arith16.h.
 #include "gfx/smooth_render.h"
-#include "gfx/guard.h"
 
 #include <algorithm>
 #include <cstring>
 
+#include "base/arith16.h"
+#include "gfx/guard.h"
 #include "gfx/ship_sheet.h"
 
 namespace is::gfx {
 
 namespace {
-
-// ---- 16-bit arithmetic as the DLL computes it (the helpers of world/records.h, ADR 0013
-// decision 7; kept local because gfx does not depend on world): products whose high word is
-// dropped (`imul` then `cwd`), wrapping sums, truncating `idiv`.
-constexpr std::int16_t to_i16(std::uint32_t v) {
-    const std::uint16_t w = static_cast<std::uint16_t>(v & 0xffffu);
-    return w < 0x8000u ? static_cast<std::int16_t>(w) : static_cast<std::int16_t>(static_cast<int>(w) - 0x10000);
-}
-constexpr std::int16_t lo16(std::int32_t v) { return to_i16(static_cast<std::uint32_t>(v)); }
-constexpr std::int16_t mul16(std::int32_t a, std::int32_t b) {
-    return to_i16(static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b));
-}
-constexpr std::int16_t add16(std::int32_t a, std::int32_t b) {
-    return to_i16(static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(b));
-}
-constexpr std::int16_t sub16(std::int32_t a, std::int32_t b) {
-    return to_i16(static_cast<std::uint32_t>(a) - static_cast<std::uint32_t>(b));
-}
-// `idiv` on 16-bit operands, truncating toward zero; d = 0 traps in the original and gives 0
-// here [DESIGN].
-constexpr std::int16_t idiv16(std::int32_t n, std::int32_t d) {
-    return d == 0 ? std::int16_t{0} : to_i16(static_cast<std::uint32_t>(static_cast<std::int32_t>(lo16(n)) / lo16(d)));
-}
-constexpr std::int16_t imod16(std::int32_t n, std::int32_t d) {
-    return d == 0 ? std::int16_t{0} : to_i16(static_cast<std::uint32_t>(static_cast<std::int32_t>(lo16(n)) % lo16(d)));
-}
-// `cwd; and dx, 3; add ax, dx; sar ax, 2`: a signed word divided by 4, truncating.
-constexpr std::int16_t sdiv4(std::int32_t v) { return idiv16(v, 4); }
-// `sar` on a word.
-constexpr int sar16(std::int32_t v, int n) {
-    const std::int16_t w = lo16(v);
-    return w >= 0 ? (w >> n) : ~(~static_cast<int>(w) >> n);
-}
-constexpr std::uint8_t b8(int v) { return static_cast<std::uint8_t>(v & 0xff); }
 
 // DGROUP:0x178[kind], 0x17c[kind], 0x180[kind]: byte offsets into the working PALETTEENTRY array
 // [BYTES ISPACE.DLL DGROUP:0x178 DGROUP:0x17c DGROUP:0x180] (bytes e4 02 28 00 54 03 4c 01 98 03
@@ -142,8 +109,8 @@ int smooth_ramp(SmoothPalette& p, int c, int count, int first, SmoothGroup& out)
     if (f == 0) {
         // Mode 0 [BYTES ISPACE.DLL seg7:0x4ff6-0x5128].
         const std::int16_t D = sub16(bs.b, bs.a);
-        const std::int16_t end = add16(4 * idiv16(mul16(D, first + count), 40), bs.a);  // seg7:0x50b7-0x50ce
-        std::int16_t off = add16(4 * idiv16(mul16(D, first), 40), bs.a);               // seg7:0x4ff6-0x500b
+        const std::int16_t end = add16(4 * div16_or_zero(mul16(D, first + count), 40), bs.a);  // seg7:0x50b7-0x50ce
+        std::int16_t off = add16(4 * div16_or_zero(mul16(D, first), 40), bs.a);               // seg7:0x4ff6-0x500b
         for (int i = 0; end > off; ++i, off = add16(off, 4)) {                           // seg7:0x50d1, seg7:0x50b0
             for (int j = 0; j < 3; ++j) {
                 // seg3:0x130(3600 i, sext(lo16(D count))): the 32-bit product 0xe10 i over the
@@ -152,40 +119,40 @@ int smooth_ramp(SmoothPalette& p, int c, int count, int first, SmoothGroup& out)
                 int t = lo16(den != 0 ? (3600 * i) / den : 0);
                 if (t >= 90) t = 89;  // [BYTES ISPACE.DLL seg7:0x503e-0x5043]
                 if (row < 0) continue;  // [DESIGN] R unset in the original
-                const int x = (idiv16(t, 10) + 10 * row) * 3 + j;  // [BYTES ISPACE.DLL seg7:0x5048-0x505a]
+                const int x = (div16_or_zero(t, 10) + 10 * row) * 3 + j;  // [BYTES ISPACE.DLL seg7:0x5048-0x505a]
                 const int t0 = table_byte(s10, x), t1 = table_byte(s10, x + 3);  // DGROUP:0x117c, 0x117f
-                const std::uint8_t v = b8(t0 + idiv16(mul16(t1 - t0, imod16(t, 10)), 10));  // seg7:0x5065-0x5084
+                const std::uint8_t v = lo8(t0 + div16_or_zero(mul16(t1 - t0, mod16_or_zero(t, 10)), 10));  // seg7:0x5065-0x5084
                 put_working(w, off + j, v);  // [BYTES ISPACE.DLL seg7:0x5086-0x50aa]
             }
         }
-        g.lo = sdiv4(add16(idiv16(mul16(D, first), 10), bs.a));                 // [BYTES ISPACE.DLL seg7:0x50de-0x5102]
-        g.hi = sub16(sdiv4(add16(idiv16(mul16(D, first + count), 10), bs.a)), 1);  // [BYTES ISPACE.DLL seg7:0x5106-0x5124]
+        g.lo = quarter16(add16(div16_or_zero(mul16(D, first), 10), bs.a));                 // [BYTES ISPACE.DLL seg7:0x50de-0x5102]
+        g.hi = sub16(quarter16(add16(div16_or_zero(mul16(D, first + count), 10), bs.a)), 1);  // [BYTES ISPACE.DLL seg7:0x5106-0x5124]
     } else if (f == 1) {
         // Mode 1 [BYTES ISPACE.DLL seg7:0x538f-0x54b7].
         const std::int16_t D = sub16(bs.e, bs.b);
-        const std::int16_t end = add16(4 * idiv16(mul16(D, first + count), 20), bs.b);  // seg7:0x544a-0x5461
-        std::int16_t off = add16(4 * idiv16(mul16(D, first), 20), bs.b);               // seg7:0x538f-0x53a4
+        const std::int16_t end = add16(4 * div16_or_zero(mul16(D, first + count), 20), bs.b);  // seg7:0x544a-0x5461
+        std::int16_t off = add16(4 * div16_or_zero(mul16(D, first), 20), bs.b);               // seg7:0x538f-0x53a4
         for (int i = 0; end > off; ++i, off = add16(off, 4)) {
             for (int j = 0; j < 3; ++j) {
                 // `imul ax, [bp - 0x14], 0x320`, then a 16-bit idiv by lo16(D count)
                 // [BYTES ISPACE.DLL seg7:0x53bb-0x53ce].
-                int t = idiv16(mul16(800, i), mul16(D, count));
+                int t = div16_or_zero(mul16(800, i), mul16(D, count));
                 if (t >= 40) t = 39;  // [BYTES ISPACE.DLL seg7:0x53d1-0x53d6]
                 if (row < 0) continue;  // [DESIGN] R unset in the original
-                const int x = (idiv16(t, 10) + 5 * row) * 3 + j;  // [BYTES ISPACE.DLL seg7:0x53db-0x53ed]
+                const int x = (div16_or_zero(t, 10) + 5 * row) * 3 + j;  // [BYTES ISPACE.DLL seg7:0x53db-0x53ed]
                 const int t0 = table_byte(s5, x), t1 = table_byte(s5, x + 3);  // DGROUP:0x1cdc, 0x1cdf
-                const std::uint8_t v = b8(t0 + idiv16(mul16(t1 - t0, imod16(t, 10)), 10));  // seg7:0x53f8-0x5417
+                const std::uint8_t v = lo8(t0 + div16_or_zero(mul16(t1 - t0, mod16_or_zero(t, 10)), 10));  // seg7:0x53f8-0x5417
                 put_working(w, off + j, v);  // [BYTES ISPACE.DLL seg7:0x5419-0x543d]
             }
         }
-        g.lo = sdiv4(add16(idiv16(mul16(D, first), 5), bs.b));                 // [BYTES ISPACE.DLL seg7:0x5471-0x5495]
-        g.hi = sub16(sdiv4(add16(idiv16(mul16(D, first + count), 5), bs.b)), 1);  // [BYTES ISPACE.DLL seg7:0x5499-0x54b7]
+        g.lo = quarter16(add16(div16_or_zero(mul16(D, first), 5), bs.b));                 // [BYTES ISPACE.DLL seg7:0x5471-0x5495]
+        g.hi = sub16(quarter16(add16(div16_or_zero(mul16(D, first + count), 5), bs.b)), 1);  // [BYTES ISPACE.DLL seg7:0x5499-0x54b7]
     } else if (f == 2) {
-        g.lo = sdiv4(bs.a);  // [BYTES ISPACE.DLL seg7:0x5708-0x572c]
-        g.hi = sub16(sdiv4(bs.b), 1);
+        g.lo = quarter16(bs.a);  // [BYTES ISPACE.DLL seg7:0x5708-0x572c]
+        g.hi = sub16(quarter16(bs.b), 1);
     } else {
-        g.lo = sdiv4(bs.b);  // [BYTES ISPACE.DLL seg7:0x595f-0x5983]
-        g.hi = sub16(sdiv4(bs.e), 1);
+        g.lo = quarter16(bs.b);  // [BYTES ISPACE.DLL seg7:0x595f-0x5983]
+        g.hi = sub16(quarter16(bs.e), 1);
     }
     // T1 and T0: one seg6:0x7f52 each with B' = b >> 1 [BYTES ISPACE.DLL seg7:0x5128-0x5245
     // seg7:0x5249-0x536b seg7:0x54bb-0x56f8 seg7:0x572c-0x594f seg7:0x5983-0x5ba6] (claim 25).
@@ -315,9 +282,9 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
                     continue;
                 }
                 const int L = t.L[static_cast<std::size_t>(v)];
-                int half = b8(sar16(L, 1));                    // [BYTES ISPACE.DLL seg7:0x2056-0x205e]
-                if (a.w3 == 1) half = b8(half + sar16(L, 2));  // [BYTES ISPACE.DLL seg7:0x2062-0x206d]
-                const int q = b8(sar16(L, 2));                 // [bp - 0x90] = 2 [BYTES ISPACE.DLL seg7:0x20a0-0x20a6]
+                int half = lo8(sar16(L, 1));                    // [BYTES ISPACE.DLL seg7:0x2056-0x205e]
+                if (a.w3 == 1) half = lo8(half + sar16(L, 2));  // [BYTES ISPACE.DLL seg7:0x2062-0x206d]
+                const int q = lo8(sar16(L, 2));                 // [bp - 0x90] = 2 [BYTES ISPACE.DLL seg7:0x20a0-0x20a6]
                 // Skip: the other layer's pass or a zero half (Omission 29) [BYTES ISPACE.DLL
                 // seg7:0x2445-0x244c seg7:0x2472-0x247e seg7:0x2900-0x2907 seg7:0x292c-0x2937
                 // seg7:0x295d-0x2964].
@@ -357,21 +324,21 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
                     }
                 }
                 // Class (grp - 1) 2 + pass, a byte [BYTES ISPACE.DLL seg7:0x29a1-0x2a39].
-                const std::uint8_t cv = b8((t.grp[static_cast<std::size_t>(v)] - 1) * 2 + pass);
+                const std::uint8_t cv = lo8((t.grp[static_cast<std::size_t>(v)] - 1) * 2 + pass);
                 at(C, p) = cv;
                 at(C, p + 1) = cv;
                 at(C, p + S) = cv;
                 at(C, p + S + 1) = cv;
-                const auto add = [&](long i, int val) { at(pl, i) = b8(at(pl, i) + val); };
+                const auto add = [&](long i, int val) { at(pl, i) = lo8(at(pl, i) + val); };
                 add(p, half);  // [BYTES ISPACE.DLL seg7:0x2a40-0x2b25]
                 add(p + 1, half);
                 add(p + S, half);
                 add(p + S + 1, half);
                 // Corners: `shl al, cl`, a byte [BYTES ISPACE.DLL seg7:0x2b28-0x2c34] (claim 30).
-                if (n0) add(p, b8(q << (n0 - 1)));
-                if (n1) add(p + 1, b8(q << (n1 - 1)));
-                if (n2) add(p + S, b8(q << (n2 - 1)));
-                if (n3) add(p + S + 1, b8(q << (n3 - 1)));
+                if (n0) add(p, lo8(q << (n0 - 1)));
+                if (n1) add(p + 1, lo8(q << (n1 - 1)));
+                if (n2) add(p + S, lo8(q << (n2 - 1)));
+                if (n3) add(p + S + 1, lo8(q << (n3 - 1)));
                 // Spreads [BYTES ISPACE.DLL seg7:0x2cdb-0x2f4b] (claim 31).
                 if (y > 0 && su) add(p - S, q), add(p - S + 1, q);
                 if (y < H - 1 && sd) add(p + 2L * S, q), add(p + 2L * S + 1, q);
@@ -396,7 +363,7 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
                     const int vv = src[n];
                     acc += (vv > 20 ? vv : s) >> 4;  // `cmp n, 0x14; jbe` [BYTES ISPACE.DLL seg7:0x349c]
                 }
-                dst[i] = b8(acc);  // byte adds
+                dst[i] = lo8(acc);  // byte adds
             }
     }
 
@@ -416,7 +383,7 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
                 if (c0 == 2 || layer != 2) {
                     auto& pl = P[static_cast<std::size_t>(layer)];
                     at(pl, dst) = at(pl, from);
-                    at(C, dst) = b8(at(C, from) + 101);
+                    at(C, dst) = lo8(at(C, from) + 101);
                     ++out.fixes;
                 }
             };
@@ -477,7 +444,7 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
             pix = nearest_ramp_entry(working, v, gr.lo, gr.hi, pv) & 0xff;  // seg5:0x6b72, `sub ah, ah`
         }
         const std::size_t Y = e / static_cast<std::size_t>(S), X = e % static_cast<std::size_t>(S);
-        out.px[(static_cast<std::size_t>(out.side) - 1 - Y) * static_cast<std::size_t>(out.side) + X] = b8(pix);
+        out.px[(static_cast<std::size_t>(out.side) - 1 - Y) * static_cast<std::size_t>(out.side) + X] = lo8(pix);
     }
 
     // ---- the bitmap's measures [BYTES ISPACE.DLL seg7:0x4d98-0x4db8 seg7:0x4e35-0x4e44]

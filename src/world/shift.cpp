@@ -21,7 +21,7 @@ void shift_key_up(World& w) {
 
 namespace {
 
-bool ship_ok(const World& w, int i) {
+bool ship_has_object(const World& w, int i) {
     return i >= 0 && i < kShipCount && w.pools.records(w.roles.ships) > i;
 }
 
@@ -31,7 +31,7 @@ std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals
     if (w.kind == 6 || w.kind == 7) return 0;  // [BYTES seg11:0xaedc-0xaeec]
     shift_words().latch = 0;                   // [BYTES seg11:0xaef1]
     const std::int16_t p = w.player;           // [bp-4]
-    if (!ship_ok(w, p)) {
+    if (!ship_has_object(w, p)) {
         static bool once = false;
         guard_todo(once, "seg11:0xaece with DGROUP:0x9646 outside the ship records", "seg11:0xaefe");
         return 0;
@@ -52,7 +52,7 @@ std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals
             cur = 0;  // [BYTES seg11:0xaf29]
         w.player = cur;
         bool ok = true;  // [bp-0xa]
-        if (!ship_ok(w, cur)) {
+        if (!ship_has_object(w, cur)) {
             static bool once = false;
             guard_todo(once, "seg11:0xaece's search past the ship records", "seg11:0xaf34");
             ok = false;
@@ -61,7 +61,7 @@ std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals
         }
         if (cur == p) {
             ok = true;  // [BYTES seg11:0xaf65]
-        } else if (ship_ok(w, cur) && team(cur) != team(p)) {
+        } else if (ship_has_object(w, cur) && team(cur) != team(p)) {
             ok = false;  // [BYTES seg11:0xaf6c-0xaf8b]
         }
         if (ok) break;

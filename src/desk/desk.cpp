@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "base/ascii.h"
 #include "briefing/save_text.h"
 #include "formats/savegame.h"
 
@@ -177,7 +178,7 @@ std::string Desk::monitor_text() {
     const int food = m == 1 ? 235 : m == 2 ? 236 : 648;
     buf += format(host_.lang(3030), {m != 3 ? 1 : 0, m == 3 ? 1 : 0, m == 0 ? 1 : 0, m != 0 ? 1 : 0, food, name}, lang);
     for (char& ch : buf)  // seg11:0x3fd4(buf, 1)
-        if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 'a' + 'A');
+        ch = ascii_upper(ch);
     return buf;
 }
 

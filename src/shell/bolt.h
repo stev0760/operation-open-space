@@ -11,10 +11,11 @@
 
 #include <array>
 #include <cstddef>
-#include <cstdlib>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
+#include "base/arith16.h"
 #include "shell/rng.h"
 
 namespace is::shell {
@@ -35,16 +36,6 @@ struct BoltPoint {
     bool operator==(const BoltPoint& o) const { return x == o.x && y == o.y; }
 };
 
-// seg8:0x1290(g, q) as the bolt calls it: ((q / max(g, 3)) + max(g, 3)) / 2, one Newton step of
-// the square root [BYTES seg8:0x1290].
-int bolt_newton(long g, long q);
-
-namespace bolt_detail {
-// The RTL's long division seg5:0x110: truncation toward zero. The bolt divides by its length
-// L >= 1 only; 0 gives 0 [DESIGN].
-inline int ldiv(long a, long b) { return b == 0 ? 0 : static_cast<int>(a / b); }
-}  // namespace bolt_detail
-
 // seg11:0xa4a6's points for a bolt from (x1, y1) to (x2, y2), with the draws from `rng` (the
 // caller seeds it first, as seg11:0xa4bb does). Returns false when the routine draws nothing: a
 // length L with L / 50 > 22, or a 17th branch; `out` is then left as it was [BYTES seg11:0xa529
@@ -53,10 +44,11 @@ inline int ldiv(long a, long b) { return b == 0 ? 0 : static_cast<int>(a / b); }
 // seg11:0xa752 seg11:0xa7a9 seg11:0xa7b8 seg11:0xa7d5 seg11:0xa83a seg11:0xa884 seg11:0xa897].
 template <class P>
 bool make_bolt(Rng& rng, int x1, int y1, int x2, int y2, BasicBolt<P>* out) {
-    using bolt_detail::ldiv;
     const int dx = x2 - x1, dy = y2 - y1, ndy = -dy;
-    const long q = static_cast<long>(dy) * dy + static_cast<long>(dx) * dx;
-    const int l = bolt_newton(static_cast<long>(std::abs(dx)) + std::abs(dy), q);
+    // The length by one Newton step of the square root, seg8:0x1290 from |dx| + |dy| [BYTES
+    // seg8:0x1290]. The divisions below are the RTL's, seg5:0x110: L >= 1, and 0 gives 0 [DESIGN].
+    const std::int32_t q = add32(mul32(dy, dy), mul32(dx, dx));
+    const int l = newton_sqrt_step(add32(abs32(dx), abs32(dy)), q);
     int seg = 30;
     if (!(l / 30 < 23)) {
         seg = 50;
@@ -73,14 +65,14 @@ bool make_bolt(Rng& rng, int x1, int y1, int x2, int y2, BasicBolt<P>* out) {
         } else {
             const int along = (i + 1) * seg;
             const int r1 = rng.rand() % 10;
-            const int ax = ldiv(static_cast<long>(r1 + along - 5) * dx, l);
+            const int ax = div32_or_zero(mul32(r1 + along - 5, dx), l);
             const int r2 = rng.rand() % 26;
-            const int px = ldiv(static_cast<long>(r2 - 13) * ndy, l);
+            const int px = div32_or_zero(mul32(r2 - 13, ndy), l);
             p.x = px + ax + x1;
             const int r3 = rng.rand() % 10;
-            const int ay = ldiv(static_cast<long>(r3 + along - 5) * dy, l);
+            const int ay = div32_or_zero(mul32(r3 + along - 5, dy), l);
             const int r4 = rng.rand() % 26;
-            const int py = ldiv(static_cast<long>(r4 - 13) * dx, l);
+            const int py = div32_or_zero(mul32(r4 - 13, dx), l);
             p.y = ay + py + y1;
         }
         if (rng.rand() % 3 != 0) continue;
@@ -90,14 +82,14 @@ bool make_bolt(Rng& rng, int x1, int y1, int x2, int y2, BasicBolt<P>* out) {
         for (int k = 1; k < 5; ++k) {
             const int off = ((i % 2) * 32 - 16) * k;
             const int r1 = rng.rand() % 24;
-            const int perp_x = ldiv(static_cast<long>(off + r1 - 12) * ndy, l);
+            const int perp_x = div32_or_zero(mul32(off + r1 - 12, ndy), l);
             const int r2 = rng.rand() % 15;
-            const int along_x = ldiv(static_cast<long>(r2 + k * 15) * dx, l);
+            const int along_x = div32_or_zero(mul32(r2 + k * 15, dx), l);
             br[static_cast<std::size_t>(k)].x = along_x + perp_x + p.x;
             const int r3 = rng.rand() % 24;
-            const int perp_y = ldiv(static_cast<long>(r3 + off - 12) * dx, l);
+            const int perp_y = div32_or_zero(mul32(r3 + off - 12, dx), l);
             const int r4 = rng.rand() % 15;
-            const int along_y = ldiv(static_cast<long>(r4 + k * 15) * dy, l);
+            const int along_y = div32_or_zero(mul32(r4 + k * 15, dy), l);
             br[static_cast<std::size_t>(k)].y = perp_y + along_y + p.y;
         }
         b.branches.push_back(br);
@@ -109,15 +101,15 @@ bool make_bolt(Rng& rng, int x1, int y1, int x2, int y2, BasicBolt<P>* out) {
         for (int m = 1; m < 3; ++m) {
             const int off = ((m + 2) * (i % 2) * 2 - m) * 12;
             const int r1 = rng.rand() % 16;
-            const int perp_x = ldiv(static_cast<long>(off + r1 - 32) * ndy, l);
+            const int perp_x = div32_or_zero(mul32(off + r1 - 32, ndy), l);
             const int base = (m + 2) * 15;
             const int r2 = rng.rand() % 15;
-            const int along_x = ldiv(static_cast<long>(r2 + base) * dx, l);
+            const int along_x = div32_or_zero(mul32(r2 + base, dx), l);
             sb[static_cast<std::size_t>(m)].x = along_x + perp_x + sb[0].x;
             const int r3 = rng.rand() % 16;
-            const int perp_y = ldiv(static_cast<long>(r3 + off - 32) * dx, l);
+            const int perp_y = div32_or_zero(mul32(r3 + off - 32, dx), l);
             const int r4 = rng.rand() % 15;
-            const int along_y = ldiv(static_cast<long>(r4 + base) * dy, l);
+            const int along_y = div32_or_zero(mul32(r4 + base, dy), l);
             sb[static_cast<std::size_t>(m)].y = perp_y + along_y + sb[0].y;
         }
         b.subs.push_back(sb);

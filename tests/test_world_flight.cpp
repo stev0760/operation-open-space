@@ -5,10 +5,12 @@
 #include <set>
 
 #include "doctest.h"
+#include "base/arith16.h"
 #include "shell/rng.h"
 #include "world/flight.h"
 #include "world/input.h"
 
+using namespace is;
 using namespace is::world;
 
 namespace {

@@ -2,6 +2,7 @@
 // instructions in address order; the comments cite the addresses the steps come from.
 #include "world/flight.h"
 
+#include "base/arith16.h"
 #include "world/input.h"
 #include "world/world.h"
 
@@ -26,9 +27,6 @@ std::int16_t fold360(std::int16_t a) { return imod16(add16(a, 360), 360); }
 
 // A dword compare `hi ja / jb, lo ja` as the original writes it: d > now, unsigned 32-bit.
 bool after(const Dword& d, std::uint32_t now) { return d.get() > now; }
-
-// `cwd; and dx, 3; add ax, dx; sar ax, 2`: a 16-bit quarter toward zero [BYTES seg11:0x5e1f-0x5e25].
-std::int16_t quarter(std::int16_t v) { return sar16(add16(v, v < 0 ? 3 : 0), 2); }
 
 // A pool record by its index words; an index outside the pools reads a zeroed scratch record,
 // where the original reads past its block (the goal words of a computer ship are the pilot's,
@@ -540,17 +538,17 @@ void computer_cap(FlightCtx& c, int ship, std::int16_t& mode, bool& no_thrust) {
     const std::int16_t sum = add16(abs16(o.vx), abs16(o.vy));
     if (!(sum > s.laps)) return;
     if (g.dg_94e2 < 30) {                                       // [BYTES seg11:0x5d6c-0x5d78]
-        s.laps = quarter(mul16(s.laps, 5));
+        s.laps = quarter16(mul16(s.laps, 5));
     } else if (g.dg_94e2 > 70 && g.dg_94e2 < 100) {             // [BYTES seg11:0x5dec-0x5e0c]
         s.laps = idiv16(shl16(s.laps, 2), 5);
     } else if (!(g.dg_94e2 < 100)) {                            // [BYTES seg11:0x5e0e-0x5e28]
-        s.laps = quarter(mul16(s.laps, 3));
+        s.laps = quarter16(mul16(s.laps, 3));
     }
-    s.laps = quarter(mul16(s.laps, 3));                         // [BYTES seg11:0x5e2c-0x5e3f]
+    s.laps = quarter16(mul16(s.laps, 3));                         // [BYTES seg11:0x5e2c-0x5e3f]
     if (g.size == 2) {
         s.laps = idiv16(shl16(s.laps, 2), 5);                   // [BYTES seg11:0x5e43-0x5e53]
     } else if (g.size == 0) {
-        s.laps = quarter(mul16(s.laps, 5));                     // [BYTES seg11:0x5e55-0x5e6f]
+        s.laps = quarter16(mul16(s.laps, 5));                     // [BYTES seg11:0x5e55-0x5e6f]
     }
     if (s.turn > 30)                                            // [BYTES seg11:0x5e73-0x5e8e]
         s.laps = idiv16(mul16(s.laps, 35), add16(s.turn, 10));
@@ -584,8 +582,8 @@ void escort_slowdown(FlightCtx& c, int ship) {
     // seg8:0x285a(goal position, own position): own pushed last [BYTES seg11:0x6349-0x6364]
     const std::int16_t d = distance_cells(o.x, o.y, t.x, t.y, dx, dy);
     if (!(d < 400)) return;  // `jge` [BYTES seg11:0x6369-0x636c]
-    o.vx = quarter(mul16(o.vx, 3));  // [BYTES seg11:0x6379-0x6387]
-    o.vy = quarter(mul16(o.vy, 3));  // [BYTES seg11:0x6396-0x63a4]
+    o.vx = quarter16(mul16(o.vx, 3));  // [BYTES seg11:0x6379-0x6387]
+    o.vy = quarter16(mul16(o.vy, 3));  // [BYTES seg11:0x6396-0x63a4]
 }
 
 // seg13:0x0 [BYTES seg13:0x0-0xd67]

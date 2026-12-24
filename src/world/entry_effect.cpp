@@ -3,15 +3,12 @@
 // (ADR 0013 decision 7).
 #include "world/entry_effect.h"
 
+#include "world/record_checks.h"
 #include "world/world.h"
 
 namespace is::world {
 
 namespace {
-
-bool rec_ok(const Pools& p, int pool, int rec) {
-    return pool >= 0 && pool < kPoolCount && rec >= 0 && rec < p.records(pool);
-}
 
 }  // namespace
 

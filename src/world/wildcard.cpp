@@ -5,14 +5,12 @@
 
 #include <cstddef>
 
+#include "base/arith16.h"
+#include "base/index.h"
+
 namespace is::world {
 
 namespace {
-
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
-
-// `shl r, cl` with cl the byte DGROUP:0x9156: the count is taken mod 32.
-int shift_of(std::int16_t v) { return v & 0x1f; }
 
 // The bitmap's gap, `test byte [bp-0x18], 1`: 5 for an odd bmHeight, else 6 [BYTES
 // seg11:0x923b-0x9255].
@@ -77,7 +75,7 @@ void wildcard(World& w, const WaveGlobals& g, WeaponWords& W, shell::Rng& rng, W
         go = true;  // [BYTES seg11:0x9092 seg11:0x90c0]
     }
     if (!go) return;  // [BYTES seg11:0x90c5-0x90c9]
-    const int S = shift_of(w.size);  // DGROUP:0x9156
+    const int S = shift_count(w.size);  // DGROUP:0x9156
     // m < DGROUP:0x9412, re-read [BYTES seg11:0x93ce-0x93d7]
     for (int m = 0; m < p.in_use(kPoolMissiles); ++m) {
         if (m >= kMissileSlots || m >= p.records(kPoolMissiles)) break;  // [DESIGN] the tables' bound

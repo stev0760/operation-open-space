@@ -1,15 +1,13 @@
 // seg13:0x33d6 and its inputs (src/world/rating.h). Portable (M5 s2 BRIEFING).
 #include "world/rating.h"
 
+#include "base/arith16.h"
 #include "formats/ships.h"
 #include "world/world.h"
 
 namespace is::world {
 
 namespace {
-
-// 16-bit `idiv` with the port's guard for a zero divisor [DESIGN].
-std::int16_t q16(std::int16_t n, std::int16_t d) { return d == 0 ? 0 : idiv16(n, d); }
 
 // The 32 initialised bytes DGROUP:0x1332-0x1351 [BYTES DGROUP:0x1332].
 constexpr std::int8_t kWeaponStrength[32] = {0, 8, 10, 8, 4, 5, 10, 6, 7, 6, 4, 3, 4, 6, 9, 7,
@@ -65,13 +63,13 @@ std::int16_t ship_rating(const ShipRecord& s, const ObjectRecord& o, const Desig
         auto den = [&](int k) { return sub16(20, mul16(3, r->b33[static_cast<std::size_t>(k)])); };
         const std::int16_t c35 = den(2);  // 20 - 3 r+0x35
         const std::int16_t p12 = mul16(d.armor5a, 100);
-        const std::int16_t x14 = q16(mul16(d.armor4b, 80), den(3));  // / (20 - 3 r+0x36)
-        const std::int16_t x10 = q16(mul16(d.armor4a, 80), den(1));  // / (20 - 3 r+0x34)
-        std::int16_t sum = add16(add16(x10, x14), q16(p12, c35));
+        const std::int16_t x14 = div16_or_zero(mul16(d.armor4b, 80), den(3));  // / (20 - 3 r+0x36)
+        const std::int16_t x10 = div16_or_zero(mul16(d.armor4a, 80), den(1));  // / (20 - 3 r+0x34)
+        std::int16_t sum = add16(add16(x10, x14), div16_or_zero(p12, c35));
         if (d.special == -1) {
             q = idiv16(sum, 12);
         } else {
-            sum = add16(sum, q16(mul16(d.armor5b, 100), den(4)));  // / (20 - 3 r+0x37)
+            sum = add16(sum, div16_or_zero(mul16(d.armor5b, 100), den(4)));  // / (20 - 3 r+0x37)
             q = idiv16(sum, 16);
         }
     }
@@ -87,14 +85,14 @@ std::int16_t ship_rating(const ShipRecord& s, const ObjectRecord& o, const Desig
     }
     // c = 2 (((2T - +0x0e) 10) / (object +0x44 + t) - +0x14 / 10) [BYTES seg13:0x350b-0x354b]
     const std::int16_t num = mul16(sub16(add16(thrust, thrust), s.drag), 10);
-    std::int16_t c = mul16(sub16(q16(num, mt), idiv16(s.turn, 10)), 2);
+    std::int16_t c = mul16(sub16(div16_or_zero(num, mt), idiv16(s.turn, 10)), 2);
     // w = sum over j = 1 ... byte +0xcb - 1 of DGROUP:0x1332[weapon byte +0xb8 + j] / ((j + 1) / 2)
     // [BYTES seg13:0x354e-0x358c]
     std::int16_t w = 0;
     const int n = sbyte_at(s, 0xcb);
     for (int j = 1; j < n; ++j) {
         const std::int16_t div = static_cast<std::int16_t>((j + 1) / 2);
-        w = add16(w, q16(weapon_strength(sbyte_at(s, 0xb8 + j)), div));
+        w = add16(w, div16_or_zero(weapon_strength(sbyte_at(s, 0xb8 + j)), div));
     }
     // The design terms [BYTES seg13:0x358e-0x363d]
     if (d.repair == 0) a = static_cast<std::int16_t>(mul16(a, 3) / 4);  // cwd; and 3; sar 2: trunc

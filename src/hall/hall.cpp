@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "base/arith16.h"
 #include "briefing/lang_format.h"
 #include "world/law.h"
 #include "world/pilot.h"
@@ -25,12 +26,6 @@ using world::sub16;
 namespace {
 
 std::string L(const Lang& lang, int id) { return lang ? lang(id) : std::string(); }
-
-// `cwd; sub ax, dx; sar ax, 1`: half toward zero.
-int half16(int v) { return idiv16(lo16(v), 2); }
-
-// The ten bytes as `cbw` reads them.
-std::int16_t sb(std::uint8_t b) { return static_cast<std::int8_t>(b); }
 
 // seg6:0x10ce: the remainder as an unsigned decimal, cut at `digits` characters [BYTES
 // seg6:0x10ce-0x11e2].
@@ -126,7 +121,7 @@ int confiscate(world::ShipRecord& s, int k) {
 std::int32_t severity(const std::array<std::uint8_t, 10>& a14d, const std::array<std::uint8_t, 10>& a157) {
     std::int32_t S = 0;
     for (std::size_t c = 0; c < 10; ++c) {
-        const std::int16_t d = sub16(sb(a14d[c]), sb(a157[c]));
+        const std::int16_t d = sub16(s8(a14d[c]), s8(a157[c]));
         if (d == 0) continue;
         const std::int16_t w = kCrimeWeights[c];
         S += w;  // `movsx eax, word [bx+0x116a]` [BYTES seg16:0x6dec-0x6dfa]
@@ -167,8 +162,8 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     // The two sums, signed bytes into 16-bit words [BYTES seg16:0x6b2e-0x6b74].
     std::int16_t total = 0, served = 0;
     for (std::size_t c = 0; c < 10; ++c) {
-        total = add16(total, sb(w.ba14d[c]));
-        served = add16(served, sb(w.ba157[c]));
+        total = add16(total, s8(w.ba14d[c]));
+        served = add16(served, s8(w.ba157[c]));
     }
     // The player's credit += sext(resources), resources = 0 [BYTES seg16:0x6b76-0x6b87].
     static world::ShipRecord scratch{};
@@ -184,8 +179,8 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     }
     if (served == 0) fmt(911, 0, {});
     // P3, the arrest [BYTES seg16:0x6bfa-0x6d4b].
-    const std::int16_t c = sb(w.ba161);
-    const std::int16_t e = sb(in.a162);
+    const std::int16_t c = s8(w.ba161);
+    const std::int16_t e = s8(in.a162);
     if (c >= 0) {
         t += L(lang, c == 8 ? 1097 : 912);
         t += L(lang, c == 9 ? 1093 : 1098 + c);
@@ -210,7 +205,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     int k = 0;
     for (int ci = 0; ci < 10; ++ci) {
         const std::size_t cu = static_cast<std::size_t>(ci);
-        const std::int16_t d = sub16(sb(w.ba14d[cu]), sb(w.ba157[cu]));
+        const std::int16_t d = sub16(s8(w.ba14d[cu]), s8(w.ba157[cu]));
         if (d == 0) continue;
         int A = 0;
         if (k != 0) {
@@ -248,7 +243,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
         static bool once = false;
         world::guard_todo(once, "seg16:0x6afe's confiscated-weapon word [bp-0xd2] unwritten: 0", "seg16:0x6fcc");
     }
-    const std::int16_t a160 = sb(w.ba157[9]);  // DGROUP:0xa160, before this Hall's copy
+    const std::int16_t a160 = s8(w.ba157[9]);  // DGROUP:0xa160, before this Hall's copy
     // P6, the sentence [BYTES seg16:0x6f98-0x7068].
     fmt(723, 0, {FArg(ordinal(total, lang))});
     if (out.s.fine != 0)

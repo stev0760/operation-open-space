@@ -3,24 +3,10 @@
 
 #include "world/capture.h"
 #include "world/rescale.h"
+#include "world/tank.h"
 #include "world/update.h"
 
 namespace is::world {
-
-namespace {
-
-std::int16_t u(const World& w, std::int16_t n) { return sar16(shl16(n, w.size & 15), 1); }
-
-PodRecord& pod_at(int i) {
-    static PodRecord scratch;
-    if (i < 0 || i >= kPodRecords) {  // [DESIGN] the port's bound on DGROUP:0x8560
-        scratch = PodRecord{};
-        return scratch;
-    }
-    return effect_state().pods[static_cast<std::size_t>(i)];
-}
-
-}  // namespace
 
 // seg12:0x6b1e [BYTES seg12:0x6b1e-0x6bd8 seg12:0x6be8-0x6ce5]
 void move_pods(UpdateCtx& c, World& w) {
@@ -31,7 +17,7 @@ void move_pods(UpdateCtx& c, World& w) {
     for (int i = 0; i < n; ++i) {
         ObjectRecord& o = pools.rec(11, i);
         const std::int16_t pr = pool_rec(11, i);
-        PodRecord& P = pod_at(i);
+        PodRecord& P = pod_record(i);
         if (o.state != 0) {  // [BYTES seg12:0x6beb-0x6bf0 seg12:0x6bb4-0x6bc9]
             if (o.race_status != 0) h.pod_dissolve(11, i);
             continue;
@@ -143,7 +129,7 @@ std::int16_t pod_dissolve(World& w, int pool, int rec, const DissolveOut& d,
     const DcId src = d.images && slot >= 0 && slot < kImageSlots ? (*d.images)[static_cast<std::size_t>(slot)] : kDcNone;
     const DcId dc = d.window_dc;
     const std::int16_t S = w.size & 15;
-    const std::int16_t u2 = u(w, 2), u4 = u(w, 4), u6 = u(w, 6), u8 = u(w, 8), u16 = u(w, 16);
+    const std::int16_t u2 = scaled_by_size(w, 2), u4 = scaled_by_size(w, 4), u6 = scaled_by_size(w, 6), u8 = scaled_by_size(w, 8), u16 = scaled_by_size(w, 16);
     switch (static_cast<std::uint16_t>(p)) {  // [BYTES seg12:0x166b-0x1673]
     case 0:  // [BYTES seg12:0x13df-0x1436]
         if (d.out)
@@ -190,7 +176,7 @@ std::int16_t pod_dissolve(World& w, int pool, int rec, const DissolveOut& d,
         break;
     }
     if (big && d.out) {  // [BYTES seg12:0x168c-0x1767]: the bottom strip at y + size - 3 (a literal 3)
-        const std::int16_t u3 = u(w, 3);
+        const std::int16_t u3 = scaled_by_size(w, 3);
         d.out->pat_blt(dc, sx, sy, sz, u3, kBlackness);
         d.out->pat_blt(dc, sx, sub16(add16(sy, sz), 3), sz, u3, kBlackness);
         d.out->pat_blt(dc, sx, add16(u3, sy), u3, sub16(sz, u6), kBlackness);

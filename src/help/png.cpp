@@ -1,26 +1,14 @@
 #include "help/png.h"
 
+#include "formats/zip.h"
+
 #include <algorithm>
-#include <array>
 
 namespace is::help {
 
 namespace {
 
-const std::array<std::uint32_t, 256>& crc_table() {
-    static const std::array<std::uint32_t, 256> t = [] {
-        std::array<std::uint32_t, 256> a{};
-        for (std::uint32_t n = 0; n < 256; ++n) {
-            std::uint32_t c = n;
-            for (int k = 0; k < 8; ++k) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            a[n] = c;
-        }
-        return a;
-    }();
-    return t;
-}
-
-void be32(std::vector<std::uint8_t>& o, std::uint32_t v) {
+void append_be32(std::vector<std::uint8_t>& o, std::uint32_t v) {
     o.push_back(static_cast<std::uint8_t>(v >> 24));
     o.push_back(static_cast<std::uint8_t>(v >> 16));
     o.push_back(static_cast<std::uint8_t>(v >> 8));
@@ -28,20 +16,14 @@ void be32(std::vector<std::uint8_t>& o, std::uint32_t v) {
 }
 
 void chunk(std::vector<std::uint8_t>& o, const char type[4], const std::vector<std::uint8_t>& data) {
-    be32(o, static_cast<std::uint32_t>(data.size()));
+    append_be32(o, static_cast<std::uint32_t>(data.size()));
     const std::size_t start = o.size();
     o.insert(o.end(), type, type + 4);
     o.insert(o.end(), data.begin(), data.end());
-    be32(o, crc32(o.data() + start, o.size() - start));
+    append_be32(o, fmt::crc32(o.data() + start, o.size() - start));
 }
 
 }  // namespace
-
-std::uint32_t crc32(const std::uint8_t* p, std::size_t n, std::uint32_t crc) {
-    crc = ~crc;
-    for (std::size_t i = 0; i < n; ++i) crc = crc_table()[(crc ^ p[i]) & 0xFF] ^ (crc >> 8);
-    return ~crc;
-}
 
 std::uint32_t adler32(const std::uint8_t* p, std::size_t n) {
     std::uint32_t a = 1, b = 0;
@@ -90,12 +72,12 @@ std::vector<std::uint8_t> png_from_dib(const fmt::Dib& dib) {
                  raw.begin() + static_cast<std::ptrdiff_t>(pos + len));
         pos += len;
     } while (pos < raw.size());
-    be32(z, adler32(raw.data(), raw.size()));
+    append_be32(z, adler32(raw.data(), raw.size()));
 
     std::vector<std::uint8_t> out = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
     std::vector<std::uint8_t> ihdr;
-    be32(ihdr, static_cast<std::uint32_t>(w));
-    be32(ihdr, static_cast<std::uint32_t>(h));
+    append_be32(ihdr, static_cast<std::uint32_t>(w));
+    append_be32(ihdr, static_cast<std::uint32_t>(h));
     ihdr.push_back(8);                // bit depth
     ihdr.push_back(indexed ? 3 : 2);  // colour type: palette or RGB
     ihdr.push_back(0);                // deflate

@@ -1,5 +1,6 @@
 #include "hud/info.h"
 
+#include "base/arith16.h"
 #include "world/effects.h"
 #include "world/icon_mover.h"
 #include "world/world.h"
@@ -9,10 +10,6 @@
 namespace is::hud {
 
 namespace {
-
-int w16(int v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v)); }
-// cwd; sub ax, dx; sar ax, 1: a signed halving toward zero.
-int half(int v) { return w16(v) / 2; }
 
 // The 0x1e-byte stride of DGROUP:0x6e38 [BYTES seg11:0x2d00 seg13:0x25dd].
 constexpr Colour kMarkWhite = 0x02FFFFFF, kMarkYellow = 0x0200FFFF, kMarkGreen = 0x0200FF00,
@@ -30,13 +27,6 @@ Colour attitude_colour(int r) {
 }
 
 }  // namespace
-
-std::int32_t newton_root(std::int32_t guess, std::int32_t n) {
-    if (guess < 3) guess = 3;  // seg8:0x129d-0x12a4: jge
-    // idiv: truncating division; the sum and the shift stay 32-bit (sar eax, 1).
-    const std::int64_t s = static_cast<std::int64_t>(n / guess) + guess;
-    return static_cast<std::int32_t>(s >> 1);
-}
 
 int mark_segment(int dir, Point out[3]) {
     // seg11:0x2dac's jump table [BYTES seg11:0x2f50]: (x0, y0) = the origin, sides 14, 29, 43.
@@ -132,7 +122,7 @@ void Info::target_display(int width) {
     t += ")";
     c_.text_out(Img::kScreen, 1, 0, kTaLeft, title, t);  // seg11:0x25f4
     // seg11:0x25f9: TA_RIGHT from here on.
-    const int x = w16(values_.target_w - margin);
+    const int x = lo16(values_.target_w - margin);
     c_.text_out(Img::kScreen, x, 0x12, kTaRight, title, h_.text_9628());  // seg11:0x261e
     const bool ship = m.pool == h_.ship_pool();
     int r = 0;
@@ -180,9 +170,9 @@ void Info::frame_rate_display() {
     if (set == 0x4b0)  // seg11:0x28db: FULL OUT at 1200
         s = h_.lang(0x88f);
     else
-        s = std::to_string(w16(set)) + h_.lang(0x39f) + h_.lang(0x890);  // seg11:0x2907-0x295e
+        s = std::to_string(lo16(set)) + h_.lang(0x39f) + h_.lang(0x890);  // seg11:0x2907-0x295e
     c_.text_out(Img::kScreen, 1, 0x16, kTaLeft, title, s);  // seg11:0x2978
-    s = std::to_string(w16(h_.frame_rate_actual())) + h_.lang(0x39f) + h_.lang(0x891);
+    s = std::to_string(lo16(h_.frame_rate_actual())) + h_.lang(0x39f) + h_.lang(0x891);
     c_.text_out(Img::kScreen, 1, 0x26, kTaLeft, title, s);  // seg11:0x29e8 -> 0x26e7
 }
 
@@ -212,7 +202,7 @@ void Info::paint_weapon(const shell::Box& b) {
         y = 0x28;
     else
         y = 0x23;
-    const int x = w16(half(values_.weapon_w) - half(bw));  // seg11:0x2c46-0x2c58
+    const int x = lo16(half16(values_.weapon_w) - half16(bw));  // seg11:0x2c46-0x2c58
     c_.bit_blt(Img::kScreen, x, y, bw, bh, Img::kWeapon, 0, 0, kSrcPaint);  // seg11:0x2c73
 }
 
@@ -254,13 +244,14 @@ void Info::update_mark(int d) {
     if (pool < 0) return;  // seg13:0x255f
     const Point t = h_.screen_point(pool, rec);
     const Point p = h_.player_point();
-    const int dx = w16(t.x - p.x), dy = w16(t.y - p.y);  // seg13:0x25c0-0x25cf
+    const int dx = lo16(t.x - p.x), dy = lo16(t.y - p.y);  // seg13:0x25c0-0x25cf
     Mark& m = marks_[d];
-    m.dir = half(h_.direction16(dx, dy));  // seg13:0x25d3-0x25e1: seg8:0x19b0 / 2
-    // seg13:0x25e5-0x262c: seg8:0x1290(|dx| + |dy|, dx·dx + dy·dy), 32-bit.
-    const std::int32_t sq = static_cast<std::int32_t>(dx) * dx + static_cast<std::int32_t>(dy) * dy;
+    m.dir = half16(h_.direction16(dx, dy));  // seg13:0x25d3-0x25e1: seg8:0x19b0 / 2
+    // seg13:0x25e5-0x262c: seg8:0x1290(|dx| + |dy|, dx·dx + dy·dy), 32-bit; the loop
+    // seg8:0x12c6 after its first step is unreachable.
+    const std::int32_t sq = add32(mul32(dx, dx), mul32(dy, dy));
     const std::int32_t manhattan = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
-    const int dist = w16(newton_root(manhattan, sq));
+    const int dist = lo16(newton_sqrt_step(manhattan, sq));
     if (dist < 0x12c)
         m.colour = kMarkWhite;  // seg13:0x2639
     else if (dist < 0x1e0)
@@ -295,7 +286,7 @@ void Info::draw_mark(int d) {
         m.ox = 2;  // seg11:0x2d04: dword 0x00110002
         m.oy = 0x11;
     } else if (d == 1) {
-        m.ox = w16(values_.target_w - 0x38);  // seg11:0x2d46-0x2d54
+        m.ox = lo16(values_.target_w - 0x38);  // seg11:0x2d46-0x2d54
         m.oy = 2;
     } else if (d == 2) {
         m.ox = 2;
@@ -418,7 +409,7 @@ void Info::attitude_text(int r) {
         id = 0x248;
     text_93e0_ = h_.lang(id);
     text_93e0_ += r > 0 ? " +" : " ";             // DGROUP:0xad3, DGROUP:0xad6
-    text_93e0_ += std::to_string(w16(r) / 10);  // seg11:0x3fad-0x3fb7: idiv 10, seg6:0xf1a
+    text_93e0_ += std::to_string(lo16(r) / 10);  // seg11:0x3fad-0x3fb7: idiv 10, seg6:0xf1a
 }
 
 // ---- the target codes
@@ -479,7 +470,7 @@ void Info::select_target(int code) {
             for (int r = 0; r < in_use(p); ++r) {
                 if (p == pool && rec >= r) continue;  // seg3:0x4d7-0x4df
                 if (!code_accepts(p, r, code)) continue;
-                const int d = w16(h_.distance(p, r, 0xe, h_.player()));  // seg3:0x51c
+                const int d = lo16(h_.distance(p, r, 0xe, h_.player()));  // seg3:0x51c
                 if (d < best) {
                     best = d;
                     bp = p;

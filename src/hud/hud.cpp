@@ -1,12 +1,12 @@
 #include "hud/hud.h"
 
+#include "base/arith16.h"
+
 #include <string>
 
 namespace is::hud {
 
 namespace {
-
-int w16(int v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v)); }
 
 constexpr int kTile = 0x3a;  // 58
 
@@ -23,41 +23,41 @@ int TileCounter::next(int reset) {
 }
 
 int tile_offset(int w) {
-    const int r = w16(w) % kTile;  // seg11:0xdf2-0xdf3: cwd; idiv 58
-    return w16(kTile - r) / 2;     // seg11:0xdf5-0xdfc
+    const int r = lo16(w) % kTile;  // seg11:0xdf2-0xdf3: cwd; idiv 58
+    return lo16(kTile - r) / 2;     // seg11:0xdf5-0xdfc
 }
 
 std::vector<Tile> border_tiles(int w, int hud_top, TileCounter& counter) {
     std::vector<Tile> out;
-    w = w16(w);
+    w = lo16(w);
     const int off = tile_offset(w);  // [bp-0x42]
     int n = w / kTile;               // [bp-0x44], seg11:0xe08-0xe0b
     if (off != 0) ++n;               // seg11:0xe0e-0xe13
     counter.next(1);                 // seg11:0xe19: the result is discarded
     for (int i = 0; i < n + 1; ++i) {  // seg11:0xe3d-0xe77: i = 0 .. n
         const int t = counter.next(0);
-        out.push_back({w16(i * kTile - off), 0, kTile, kTile, t});  // seg11:0xe68
+        out.push_back({lo16(i * kTile - off), 0, kTile, kTile, t});  // seg11:0xe68
     }
-    const int rows = w16(hud_top) / kTile;  // [bp-0x44], seg11:0xe79-0xe82
-    const int rest = w16(hud_top) % kTile;  // [bp-0x46], seg11:0xe85-0xe8b
+    const int rows = lo16(hud_top) / kTile;  // [bp-0x44], seg11:0xe79-0xe82
+    const int rest = lo16(hud_top) % kTile;  // [bp-0x46], seg11:0xe85-0xe8b
     int i = 1;
     for (; i < rows; ++i) {  // seg11:0xe95-0xecf: i = 1 .. rows - 1
         const int t = counter.next(0);
-        out.push_back({w16(-off), w16(i * kTile), kTile, kTile, t});  // seg11:0xec1
+        out.push_back({lo16(-off), lo16(i * kTile), kTile, kTile, t});  // seg11:0xec1
     }
     {
         const int t = counter.next(0);  // seg11:0xed1-0xefe: the partial tile at the last i
-        out.push_back({w16(-off), w16(i * kTile), kTile, rest, t});
+        out.push_back({lo16(-off), lo16(i * kTile), kTile, rest, t});
     }
-    const int rx = w16(off + w - kTile);  // seg11:0xf18-0xf1f
+    const int rx = lo16(off + w - kTile);  // seg11:0xf18-0xf1f
     i = 1;
     for (; i < rows; ++i) {  // seg11:0xf0a-0xf49
         const int t = counter.next(0);
-        out.push_back({rx, w16(i * kTile), kTile, kTile, t});  // seg11:0xf3b
+        out.push_back({rx, lo16(i * kTile), kTile, kTile, t});  // seg11:0xf3b
     }
     {
         const int t = counter.next(0);  // seg11:0xf4b-0xf7d
-        out.push_back({rx, w16(i * kTile), kTile, rest, t});
+        out.push_back({rx, lo16(i * kTile), kTile, rest, t});
     }
     return out;
 }
@@ -71,17 +71,17 @@ std::vector<Band> bevel_bands(int w, int hud_top) {
         return 0x02000000u | (b << 16) | (b << 8) | b;
     };
     for (int i = 0; i < 10; ++i)  // top, seg11:0xf9a-0x1013
-        out.push_back({w16(2 * i + 0x3a - off), w16(2 * i + 0x3a),
-                       w16(w + 2 * off - 0x74 - 4 * i), 2, grey((0xe - i) * 0xa)});
+        out.push_back({lo16(2 * i + 0x3a - off), lo16(2 * i + 0x3a),
+                       lo16(w + 2 * off - 0x74 - 4 * i), 2, grey((0xe - i) * 0xa)});
     for (int i = 0; i < 10; ++i)  // bottom, seg11:0x101a-0x109c
-        out.push_back({w16(2 * i + 0x3a - off), w16(hud_top - 2 - 2 * i),
-                       w16(w + 2 * off - 0x74 - 4 * i), 2, grey((0xc - i) * 0x14)});
+        out.push_back({lo16(2 * i + 0x3a - off), lo16(hud_top - 2 - 2 * i),
+                       lo16(w + 2 * off - 0x74 - 4 * i), 2, grey((0xc - i) * 0x14)});
     for (int i = 0; i < 10; ++i)  // left, seg11:0x10a5-0x111b
-        out.push_back({w16(2 * i + 0x3a - off), w16(2 * i + 0x3a), 2,
-                       w16(hud_top - 0x3a - 4 * i), grey((0xe - i) * 0xa)});
+        out.push_back({lo16(2 * i + 0x3a - off), lo16(2 * i + 0x3a), 2,
+                       lo16(hud_top - 0x3a - 4 * i), grey((0xe - i) * 0xa)});
     for (int i = 0; i < 10; ++i)  // right, seg11:0x1122-0x11a2
-        out.push_back({w16(w + off - 0x3c - 2 * i), w16(2 * i + 0x3a), 2,
-                       w16(hud_top - 0x3a - 4 * i), grey((0xc - i) * 0x14)});
+        out.push_back({lo16(w + off - 0x3c - 2 * i), lo16(2 * i + 0x3a), 2,
+                       lo16(hud_top - 0x3a - 4 * i), grey((0xc - i) * 0x14)});
     return out;
 }
 
@@ -126,15 +126,15 @@ void Hud::repaint() {
         const shell::HudValues& v = values_;
         const int top = a.hud_top;
         // seg11:0x13ed-0x140a: the target display's frame.
-        panels_.panel_frame(2, v.target_x, top, w16(v.target_w + v.target_x), w16(top + 0x54));
+        panels_.panel_frame(2, v.target_x, top, lo16(v.target_w + v.target_x), lo16(top + 0x54));
         // seg11:0x140d-0x1461: the fuel gauge background, then the level.
         c_.bit_blt(Img::kScreen, v.fuel_x, top, 0x1e, 0x55, Img::kFuelPanel, 0, 0, kSrcCopy);
         panels_.state().fuel_shown = -1;  // seg11:0x145a
         panels_.fuel();
         // seg11:0x1464-0x1480: the radar's frame.
-        panels_.panel_frame(4, v.radar_x, top, w16(v.radar_x + 0x63), w16(top + 0x54));
+        panels_.panel_frame(4, v.radar_x, top, lo16(v.radar_x + 0x63), lo16(top + 0x54));
         // seg11:0x1483-0x14ef: the damage panel, its lamps, and the red button.
-        c_.bit_blt(Img::kScreen, v.damage_x, w16(top + 0x18), 0x54, 0x3d, Img::kDamage, 0, 0,
+        c_.bit_blt(Img::kScreen, v.damage_x, lo16(top + 0x18), 0x54, 0x3d, Img::kDamage, 0, 0,
                    kSrcCopy);
         panels_.lamps(1);  // seg11:0x14d6
         PanelState& ps = panels_.state();
@@ -143,12 +143,12 @@ void Hud::repaint() {
         panels_.button();                            // seg11:0x14ef
         // seg11:0x14f2-0x158f: the clock box, its colon from DIGITAL (100, 0) through a green
         // brush, and the digits.
-        c_.frame(Img::kScreen, v.clock_x, w16(top + 1), 0x37, 0x11, 0);
-        c_.bit_blt(Img::kScreen, w16(v.clock_x + 0x17), w16(top + 4), 10, 10, Img::kDigital,
+        c_.frame(Img::kScreen, v.clock_x, lo16(top + 1), 0x37, 0x11, 0);
+        c_.bit_blt(Img::kScreen, lo16(v.clock_x + 0x17), lo16(top + 4), 10, 10, Img::kDigital,
                    0x64, 0, kMergeCopy, Brush::solid(0x0000FF00));
         panels_.clock(1, gate());
         // seg11:0x1593-0x15b0: the weapon display's frame.
-        panels_.panel_frame(2, v.weapon_x, top, w16(v.weapon_w + v.weapon_x), w16(top + 0x54));
+        panels_.panel_frame(2, v.weapon_x, top, lo16(v.weapon_w + v.weapon_x), lo16(top + 0x54));
     }
     dispatch();  // seg11:0x15b3
 }
@@ -175,28 +175,28 @@ void Hud::score_box(const shell::PlayArea& a) {
     };
     if (a.w < 0x294) {  // seg11:0x1211-0x1295
         h = 0x2d;
-        c_.pat_blt(Img::kScreen, v.left, w16(top + 0xc), v.left_w, h, kBlackness, Brush::none());
+        c_.pat_blt(Img::kScreen, v.left, lo16(top + 0xc), v.left_w, h, kBlackness, Brush::none());
         for (int i = 0; i < 5; ++i)
-            panels_.small_text(0, 0x000000FF, w16(i * 0xe + v.left + 6), w16(top + 0x10),
+            panels_.small_text(0, 0x000000FF, lo16(i * 0xe + v.left + 6), lo16(top + 0x10),
                                letter(i));
     } else if (a.w < 0x2f8) {  // seg11:0x1297-0x1302: font 0, x = 18i + L
         h = 0x3c;
-        c_.pat_blt(Img::kScreen, v.left, w16(top + 0xc), v.left_w, h, kBlackness, Brush::none());
+        c_.pat_blt(Img::kScreen, v.left, lo16(top + 0xc), v.left_w, h, kBlackness, Brush::none());
         for (int i = 0; i < 5; ++i)
-            c_.font_text(0, 0, 0x000000FF, w16(i * 0x12 + v.left), w16(top + 0x10), letter(i));
+            c_.font_text(0, 0, 0x000000FF, lo16(i * 0x12 + v.left), lo16(top + 0x10), letter(i));
     } else {  // seg11:0x1304-0x1364: font 0, x = 22i + L + 25
         h = 0x3c;
-        c_.pat_blt(Img::kScreen, v.left, w16(top + 0xc), v.left_w, h, kBlackness, Brush::none());
+        c_.pat_blt(Img::kScreen, v.left, lo16(top + 0xc), v.left_w, h, kBlackness, Brush::none());
         for (int i = 0; i < 5; ++i)
-            c_.font_text(0, 0, 0x000000FF, w16(i * 0x16 + v.left + 0x19), w16(top + 0x10),
+            c_.font_text(0, 0, 0x000000FF, lo16(i * 0x16 + v.left + 0x19), lo16(top + 0x10),
                          letter(i));
     }
     panels_.state().score_shown = 0xffffffffu;  // seg11:0x1366
     panels_.score_digits();                       // seg11:0x1370
     // seg11:0x1373-0x13e8: the silver edge right and below the box.
-    const Point edge[3] = {{w16(v.left_w + v.left), w16(top + 0xc)},
-                           {w16(v.left_w + v.left), w16(h + top + 0xc)},
-                           {v.left, w16(h + top + 0xc)}};
+    const Point edge[3] = {{lo16(v.left_w + v.left), lo16(top + 0xc)},
+                           {lo16(v.left_w + v.left), lo16(h + top + 0xc)},
+                           {v.left, lo16(h + top + 0xc)}};
     c_.lines(Img::kScreen, Pen::solid(0x00C0C0C0), edge, 3);
 }
 
@@ -221,7 +221,7 @@ bool Hud::lamp_repaint(int ship) {
     panels_.compose_lamps(ship);  // seg11:0x3cd0-0x3de4
     if (h_.alt_view()) {          // seg11:0x3de9-0x3e45
         const shell::PlayArea a = h_.area();
-        c_.bit_blt(Img::kScreen, values_.damage_x, w16(a.hud_top + 0x18), 0x54, 0x3d,
+        c_.bit_blt(Img::kScreen, values_.damage_x, lo16(a.hud_top + 0x18), 0x54, 0x3d,
                    Img::kDamage, 0, 0, kSrcCopy);
         panels_.lamps(1);
         return false;

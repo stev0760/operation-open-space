@@ -5,6 +5,7 @@
 // are BSS (0).
 #include "hud/weapons.h"
 
+#include "base/arith16.h"
 #include "world/world.h"  // guard_todo
 
 namespace is::hud {
@@ -108,17 +109,6 @@ WeaponView weapon_view(const WeaponTable& t, int weapon, int count) {
     return v;
 }
 
-namespace {
-
-std::int16_t w16(int v) { return static_cast<std::int16_t>(v); }
-// cwd; sub ax, dx; sar ax, 1: a signed halving toward zero.
-std::int16_t half16(int v) {
-    const std::int16_t x = w16(v);
-    return w16((x - (x < 0 ? -1 : 0)) >> 1);
-}
-
-}  // namespace
-
 WeaponPicture weapon_picture(const WeaponTable& t, int weapon, const WeaponPictureInputs& in) {
     WeaponPicture p;
     if (weapon == 0) return p;  // seg11:0x3003-0x300b
@@ -134,7 +124,7 @@ WeaponPicture weapon_picture(const WeaponTable& t, int weapon, const WeaponPictu
     // seg11:0x3044-0x3078: A = W-8 (B = W-6 is overwritten before use, claim 7) when +0x0a != 0;
     // only w = 0x18 reaches the roster bytes (cbw) (s2-display-verify.md claim 2).
     int a = t.word(weapon, 0x0a) != 0 ? t.word(weapon, -8) : static_cast<std::int8_t>(in.roster_7a);
-    p.a_raw = w16(a);
+    p.a_raw = lo16(a);
     // seg11:0x307b-0x30cb: the overlay graphic.
     switch (t.word(weapon, 0x14)) {
     case 1:
@@ -145,34 +135,34 @@ WeaponPicture weapon_picture(const WeaponTable& t, int weapon, const WeaponPictu
     default: p.overlay_unset = true; break;  // [bp-0xe] unwritten [OPEN]
     }
     // seg11:0x30e2-0x30f3: S = A for w = 0x18, else 2·A (16-bit, the A before the odd rule).
-    p.side_overlay = weapon == 0x18 ? p.a_raw : w16(2 * p.a_raw);
+    p.side_overlay = weapon == 0x18 ? p.a_raw : lo16(2 * p.a_raw);
     // seg11:0x3179-0x31bc: names 0xc4, 0xc6, 0xc3 take (W-8 << 2) / 3 (signed idiv), the rest
     // 2·(W-8): W-8 read again from the table, not A.
     const std::int16_t w8 = t.word(weapon, -8);
     if (p.name == 0xc4 || p.name == 0xc6 || p.name == 0xc3)
-        p.side_plain = w16(w16(w8 << 2) / 3);
+        p.side_plain = lo16(lo16(w8 << 2) / 3);
     else
-        p.side_plain = w16(2 * w8);
+        p.side_plain = lo16(2 * w8);
     // seg11:0x3229-0x3253: an odd A grows by one with gap 4, an even one keeps gap 6; both
     // scale by Size as (v << Size) sar 1.
     int b;
     if (a & 1) {
-        a = w16(a + 1);
+        a = lo16(a + 1);
         b = 4;
     } else {
         b = 6;
     }
     const int sz = in.size_level & 0xff;  // mov cl, byte [0x9156]
-    p.gap = w16(w16(b << sz) >> 1);
-    p.cell = w16(w16(a << sz) >> 1);
+    p.gap = lo16(lo16(b << sz) >> 1);
+    p.cell = lo16(lo16(a << sz) >> 1);
     // seg11:0x325a-0x32a6: the source cell; the test is W+0x06, not the kind +0x0a (claim 8).
     const std::int16_t k06 = t.word(weapon, 0x06);
     if (k06 == 5 || p.name == 0xc6 || p.name == 0xc3)
         p.sx = p.gap;
     else if (k06 == 4)
-        p.sx = w16(w16(w16(t.word(weapon, 0x26) - 1) * w16(p.cell + p.gap)) + p.gap);
+        p.sx = lo16(lo16(lo16(t.word(weapon, 0x26) - 1) * lo16(p.cell + p.gap)) + p.gap);
     else
-        p.sx = w16(w16(4 * p.cell) + w16(5 * p.gap));  // frame 4 of the sheet
+        p.sx = lo16(lo16(4 * p.cell) + lo16(5 * p.gap));  // frame 4 of the sheet
     p.sy = p.gap;
     // seg11:0x32c7-0x32eb: the source DC.
     if (weapon == 0x18)
@@ -193,7 +183,7 @@ void compose_weapon_picture(Canvas& c, const WeaponPicture& p) {
         gh = c.height(Img::kWeaponOverlay);
         side = p.side_overlay;
         ht = gh > side ? gh : side;  // H = max(gh, S) [BYTES seg11:0x3106]
-        wd = w16(gw + side);
+        wd = lo16(gw + side);
         if (ht > side)
             ys = half16(ht - side);
         else
@@ -225,10 +215,10 @@ bool fill_weapon_words(int edition, world::WeaponWords& words, std::optional<int
 
 Anim4Sheet anim4_sheet_plan(int h, int n) {
     Anim4Sheet p;
-    const std::int16_t H = w16(h), N = w16(n);
+    const std::int16_t H = lo16(h), N = lo16(n);
     // GetObject's bmHeight `test al, 1`: 5 for odd, 6 for even [BYTES seg10:0x4445-0x4453]
     p.gap = (H & 1) != 0 ? 5 : 6;
-    const std::int16_t G = w16(p.gap);
+    const std::int16_t G = lo16(p.gap);
     // Two 16-bit `imul`s and a 16-bit add [BYTES seg10:0x4483-0x44a1]
     p.width = world::add16(world::mul16(H, N), world::mul16(G, world::add16(N, 1)));
     p.height = world::add16(world::mul16(2, G), H);  // [BYTES seg10:0x44b9-0x44c7]
@@ -269,19 +259,19 @@ world::DcId render_anim4_sheet(world::Blitter& out, world::DcId graphic, const A
 
 void anim4_gap_record(world::Pools& pools, int pool, int gap) {
     if (pool < 0 || pool >= world::kPoolCount || pools.records(pool) < 1) return;
-    pools.rec(pool, 0).gap = w16(gap);  // [BYTES seg10:0x4453 seg10:0x4465]
+    pools.rec(pool, 0).gap = lo16(gap);  // [BYTES seg10:0x4453 seg10:0x4465]
 }
 
 TabSelection tab_select(int slot, int slots, const std::function<int(int)>& weapon_byte, int play_mode) {
     TabSelection r;
-    const std::int16_t old = w16(slot);
+    const std::int16_t old = lo16(slot);
     r.dg_9524 = old;  // seg11:0xae04-0xae0b
     r.slot = old;
     const std::int8_t cb = static_cast<std::int8_t>(slots);
     if (cb > 1) {  // cmp byte [+0xcb], 1; jle (signed) [BYTES seg11:0xae0e seg11:0xae13]
-        std::int16_t s = w16(old + 1);  // seg11:0xae15
+        std::int16_t s = lo16(old + 1);  // seg11:0xae15
         // One weapon-0 slot is skipped, once [BYTES seg11:0xae1b-0xae23].
-        if ((weapon_byte(s) & 0xff) == 0) s = w16(s + 1);
+        if ((weapon_byte(s) & 0xff) == 0) s = lo16(s + 1);
         // cbw of +0xcb against DGROUP:0x9524, jg (signed) [BYTES seg11:0xae2c-0xae35]; the wrap
         // is 0 in Strategy mode and 1 in Action mode [BYTES seg11:0xae37-0xae46].
         if (!(cb > s)) s = play_mode != 0 ? 0 : 1;

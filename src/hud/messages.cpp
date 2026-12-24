@@ -5,16 +5,11 @@
 #include <functional>
 #include <vector>
 
+#include "base/arith16.h"
 #include "briefing/briefing.h"
 #include "briefing/lang_format.h"
 
 namespace is::hud {
-
-namespace {
-
-std::int16_t w16(int v) { return static_cast<std::int16_t>(v); }
-
-}  // namespace
 
 void split_lines(const std::string& src_in, std::string& line1, std::string& line2) {
     std::string src = src_in.substr(0, 0x4e);  // [BYTES seg3:0x34a9]: byte +0x4e = 0
@@ -43,10 +38,10 @@ void split_lines(const std::string& src_in, std::string& line1, std::string& lin
 }
 
 void upper_lines(int W, std::string& line1, std::string& line2) {
-    if (w16(W) <= 0x27b) return;  // [BYTES seg3:0x14d6-0x14dc]
+    if (lo16(W) <= 0x27b) return;  // [BYTES seg3:0x14d6-0x14dc]
     for (std::string* s : {&line1, &line2})
         for (char& ch : *s)  // signed byte: 0x60 < c < 0x7b [BYTES seg3:0x14e8-0x14f6]
-            if (static_cast<signed char>(ch) > 0x60 && static_cast<signed char>(ch) < 0x7b) ch = static_cast<char>(ch - 0x20);
+            ch = ascii_upper(ch);
 }
 
 std::string cut_name_code(std::string name) {
@@ -163,7 +158,7 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
         h.sound(0x6e);
         h.sound(code == 10 ? 0x2d : 0x2c);
         format2(0x86, {FArg(code + 0x75), FArg(code == 10 ? 1 : 0), FArg(0x207), FArg(0x87),
-                       FArg(w16(W) > 0x2bc ? 1 : 0)});
+                       FArg(lo16(W) > 0x2bc ? 1 : 0)});
         break;
     case 13:  // case 12 [BYTES seg3:0xcfd-0xd2a]: the sound at most every 4000 ms
         if (!(s.ram_due >= now)) {  // cmp dword [0x1cb4], now; jae
@@ -192,14 +187,14 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
         if (h.capture_defenders() == 0)
             // string 574 with seg6:0x1010(DGROUP:0x9604, 100, 2): "1.0", "0.79" [BYTES seg3:0xe26
             // seg3:0xe35]
-            format2(0x23e, {FArg(briefing::hundredths_text(w16(h.capture_value()), 2))});
+            format2(0x23e, {FArg(briefing::hundredths_text(lo16(h.capture_value()), 2))});
         else
             // string 575 "%# Acquired." with (DGROUP:0x9602, 2530): %# takes 12530 for n != 1
             // [BYTES seg3:0xe44 seg3:0xe4a seg3:0xe53]
             format2(0x23f, {FArg(h.capture_defenders()), FArg(0x9e2)});
         break;
     case 0x56:  // case 85: string 680 with seg6:0x1010(DGROUP:0x9604, 100, 2) [BYTES seg3:0xe59-0xe78]
-        format2(0x2a8, {FArg(briefing::hundredths_text(w16(h.capture_value()), 2))});
+        format2(0x2a8, {FArg(briefing::hundredths_text(lo16(h.capture_value()), 2))});
         break;
     // The ship-credited codes of a destroyed target (core.md Messages, Ship-credited codes; the
     // hit dispatcher's seg8:0x6589-0x66e8) (M4 s4 fixer, C021): sound 0x3b through seg10:0x744c,

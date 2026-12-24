@@ -6,6 +6,7 @@
 #include <array>
 #include <vector>
 
+#include "base/arith16.h"
 #include "gfx/ship_quick.h"
 #include "world/design_words.h"
 #include "world/missile.h"
@@ -13,10 +14,6 @@
 namespace is::world {
 
 namespace {
-
-// The 386's count: `shl ax, cl` and `sar ax, cl` use cl & 0x1f; cl is the low byte of the word
-// moved into it (`mov cl, byte ptr [...]`).
-int count_of(int v) { return (v & 0xff) & 0x1f; }
 
 // The log once of a host default or an M5 part (ruling R3).
 void log_once(RescaleHost& h, bool& once, const char* what, const char* address) {
@@ -77,11 +74,9 @@ AxisRun axis_runs(int src_len, int dst_len, bool rows, bool orscans) {
 
 SizeSession g_session;
 
-DcId& slot_word(ImageSlotTable& images, int k) { return images[static_cast<std::size_t>(k)]; }
-
 }  // namespace
 
-std::int16_t size_scaled(std::int16_t v, int cl) { return sar16(shl16(v, count_of(cl)), 1); }
+std::int16_t size_scaled(std::int16_t v, int cl) { return sar16(shl16(v, shift_count(cl)), 1); }
 
 int rescaled_extent(int extent, int size_level) { return size_scaled(lo16(extent), size_level); }
 
@@ -115,7 +110,7 @@ void free_image_slot(Blitter& out, ImageSlotTable& images, int slot) {
         guard_todo(g_once_slot_range, "an image slot outside the 58 of DGROUP:0x39e8", "seg10:0x552");
         return;
     }
-    DcId& d = slot_word(images, slot);
+    DcId& d = image_slot(images, slot);
     if (d == kDcNone) return;  // [BYTES seg10:0x562-0x569]
     out.delete_image(d);
     d = kDcNone;  // [BYTES seg10:0x5f5 seg10:0x60b]
@@ -130,12 +125,12 @@ DcId rescale_image(Blitter& out, ImageSlotTable& images, int slot, DcId bitmap, 
             guard_todo(g_once_slot_range, "an image slot outside the 58 of DGROUP:0x39e8", "seg10:0x6316");
             return kDcNone;  // [DESIGN ADR 0016 decision 2]
         }
-        if (slot_word(images, slot) == kDcNone) return kDcNone;
+        if (image_slot(images, slot) == kDcNone) return kDcNone;
     }
     // 2. Size 1 without mode 2 returns the hbm argument, before the slot's bitmap replaces it
     // [BYTES seg10:0x632d-0x633d seg10:0x6334]; `mode` is compared with 2 only (O8).
     if (size_level == 1 && mode != kRescaleModeForce) return bitmap;
-    const DcId src = slot == kRescaleSlotNone ? bitmap : slot_word(images, slot);  // [BYTES seg10:0x6340-0x634f]
+    const DcId src = slot == kRescaleSlotNone ? bitmap : image_slot(images, slot);  // [BYTES seg10:0x6340-0x634f]
     // 3. At Size 2 slots 8 and 9 are left alone [BYTES seg10:0x6352-0x6363] (claim 29).
     if (size_level == 2 && (slot == 9 || slot == 8)) return kDcNone;
     // 4. GetObject(hbm, 14, &bm) [BYTES seg10:0x63c8] (claim 31). A bitmap the Blitter does not hold is
@@ -154,7 +149,7 @@ DcId rescale_image(Blitter& out, ImageSlotTable& images, int slot, DcId bitmap, 
     if (kept) {
         const int to = slot + 2;
         free_image_slot(out, images, to);
-        slot_word(images, to) = slot_word(images, slot);
+        image_slot(images, to) = image_slot(images, slot);
         dg_740 = 1;
     }
     // 6. The new bitmap, W = lo16(w << Size) sar 1 by H likewise, recomputed at each use [BYTES
@@ -197,7 +192,7 @@ DcId rescale_image(Blitter& out, ImageSlotTable& images, int slot, DcId bitmap, 
     // (claim 33): one delete of the port's image; slots 6 and 7 at Size 2 keep it in 8 and 9.
     if (!kept) out.delete_image(src);
     if (slot == kRescaleSlotNone) return made;  // [BYTES seg10:0x6626-0x664b]
-    slot_word(images, slot) = made;              // [BYTES seg10:0x65fc-0x6623]
+    image_slot(images, slot) = made;              // [BYTES seg10:0x65fc-0x6623]
     return kDcNone;
 }
 
@@ -256,7 +251,7 @@ RescaledDesign rescaled_design(std::int16_t side2a, std::int16_t w04, int new_si
     // seg10:0x9fe5-0x9ff5 seg10:0x9fe0 seg10:0xa073].
     if (new_size == 0 && (side & 1) != 0) side = add16(side, 1);
     // sar ax, cl; add ax, ax; cwd; sub ax, dx; sar ax, 1 [BYTES seg10:0xa001-0xa008] (claim 24).
-    std::int16_t s = sar16(side, count_of(new_size));
+    std::int16_t s = sar16(side, shift_count(new_size));
     s = add16(s, s);
     s = idiv16(s, 2);
     RescaledDesign r;
@@ -281,7 +276,7 @@ void rescale_object_words(ObjectRecord& o, int pool, int ship_pool, int delta, i
     o.gap = size_scaled(o.gap, cl);
     // The small rocks of pool 3 (the literal 3), both compares signed on the scaled +0x22 against
     // 12 << new Size [BYTES seg10:0x9c23-0x9c4b seg10:0x9c51-0x9c8b] (claim 14).
-    const std::int16_t limit = shl16(12, count_of(new_size));
+    const std::int16_t limit = shl16(12, shift_count(new_size));
     if (pool == 3 && delta == 1 && new_size > 0 && o.size < limit) o.gap = 4;
     if (pool == 3 && new_size == 1 && o.size < limit && enhance != 0 && deep == 0) o.gap = 4;
     o.src_y = o.gap;  // +0x12 = +0x24 [BYTES seg10:0x9c91-0x9ca5]
@@ -504,8 +499,8 @@ void rescale_step(World& w, int delta, RescaleHost& h) {
         h.icon_strip();
         if (drawing)
             for (int i = 0; i < w.pools.allocated(0); ++i)
-                out->bit_blt(slot_word(*images, 0xd), add16(mul16(lo16(i), 0x26), 6), 6, 0x20, 0x20,
-                             slot_word(*images, kSlotIconBackup), shl16(lo16(i), 5), 0, kSrcCopy);
+                out->bit_blt(image_slot(*images, 0xd), add16(mul16(lo16(i), 0x26), 6), 6, 0x20, 0x20,
+                             image_slot(*images, kSlotIconBackup), shl16(lo16(i), 5), 0, kSrcCopy);
         h.icon_overlays();  // seg9:0x94ba [BYTES seg10:0x9fb3]
         for (int i = 0; i < w.pools.allocated(0); ++i) h.icon_crack(i);  // [BYTES seg10:0x9fbf-0x9fd7]
     }
@@ -564,7 +559,7 @@ void size_reread(World& w, RescaleHost& h) {
     // No sheet in slot 0x28 (DGROUP:0x3a38): DGROUP:0x92e2 = DGROUP:0x103c = 1 [BYTES
     // seg10:0x7fb8-0x7fbd seg10:0x803c-0x8042].
     ImageSlotTable* images = h.images();
-    if (images == nullptr || slot_word(*images, kShipImageSlotBase) == kDcNone) {
+    if (images == nullptr || image_slot(*images, kShipImageSlotBase) == kDcNone) {
         size_session().dg_92e2 = 1;
         h.set_size_reread();
         return;

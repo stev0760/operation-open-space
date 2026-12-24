@@ -17,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "base/guard.h"
 #include "formats/icon_source.h"
 #include "world/hazard_classes.h"
 #include "world/hazard_guns.h"
@@ -617,9 +618,9 @@ bool slot_images_linked();
 // The one-time log of a guard that meets an index outside its storage: `once` is the site's own
 // flag, so each guard logs once per session. The program binds its TODO facility
 // (src/world/hooks.cpp); unbound, nothing is logged [DESIGN ADR 0016 decision 2].
-using GuardTodo = std::function<void(const std::string& what, const char* address)>;
-void set_guard_todo(GuardTodo f);
-void guard_todo(bool& once, const char* what, const char* address);
+using base::GuardTodo;
+using base::guard_todo;
+using base::set_guard_todo;
 
 // The world's 16-bit Win16 rectangle tests (USER.PtInRect, USER.IntersectRect, USER.SetRect):
 // half-open, signed 16-bit [REF Win16 SDK].

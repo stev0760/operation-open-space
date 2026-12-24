@@ -48,9 +48,6 @@ int shop_price(const std::string& t);
 // seg6:0x1010(price, 100, 1) + " - " + name; "" (nothing added) for price <= 0 [BYTES
 // seg16:0x5762-0x581f DGROUP:0x115b DGROUP:0x115c DGROUP:0x115e DGROUP:0x1160 DGROUP:0x1162].
 std::string shop_entry_text(int price, int flag, const std::string& name);
-// seg16:0x5f0e(a, b): a ends with b (no guard when b is the longer: the port answers false)
-// [BYTES seg16:0x5f0e] (verified claim 100).
-bool ends_with(const std::string& a, const std::string& b);
 // seg16:0x590c's grey test, for the Options list (CtlID 0x65) only: the sign-extended 16-bit
 // price above the dword DGROUP:0x9e57 and a first character other than ' ' [BYTES
 // seg16:0x5a0b-0x5a3c].

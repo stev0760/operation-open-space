@@ -18,6 +18,7 @@
 #include "audio/music_tracks.h"
 #include "audio/synth.h"
 #include "doctest.h"
+#include "platform/unique_file.h"
 
 namespace m = is::audio::music;
 namespace fs = std::filesystem;
@@ -73,10 +74,9 @@ Bytes tiny_smf() {
 
 fs::path scratch_file(const std::string& name, const Bytes& b) {
     const fs::path p = fs::temp_directory_path() / name;
-    std::FILE* f = std::fopen(p.string().c_str(), "wb");
+    const is::platform::UniqueFile f(std::fopen(p.string().c_str(), "wb"));
     REQUIRE(f);
-    std::fwrite(b.data(), 1, b.size(), f);
-    std::fclose(f);
+    std::fwrite(b.data(), 1, b.size(), f.get());
     return p;
 }
 

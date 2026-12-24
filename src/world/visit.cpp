@@ -8,10 +8,12 @@
 #include <utility>
 #include <vector>
 
+#include "base/ascii.h"
 #include "briefing/briefing.h"
 #include "briefing/lang_format.h"
 #include "gfx/pad.h"
 #include "world/ambulance.h"
+#include "world/record_checks.h"
 #include "world/world.h"
 
 namespace is::world {
@@ -96,16 +98,12 @@ void load(VisitCtx& c, int id) {
 }
 // seg11:0x3fd4(text, 1): a ... z to upper case [BYTES seg11:0x3fd4].
 void upper(std::string& t) {
-    for (char& ch : t)
-        if (ch > '`' && ch < '{') ch = static_cast<char>(ch - 0x20);
+    for (char& ch : t) ch = ascii_upper(ch);
 }
 void bar_k(VisitCtx& c, int k, int v) {
     const VisitLayout& l = c.v.lay;
     c.scr.bar(l.bar_x(), l.bar_y(k), l.bar_w(), 10, v);
 }
-// A deadline test on the dword `now` (DGROUP:0x1e50): passed once now > d, unsigned (`ja`
-// waits) [BYTES seg16:0x11c6 seg16:0x1460].
-bool passed(std::uint32_t now, std::uint32_t d) { return d < now; }
 
 // seg16:0x64fa's tail (M4 s6 PACING, plan item 6): DGROUP:0x958a = ([bp-0x76] != 0) on every
 // call (verified claim 75, CORRECTED: but the early return of seg16:0x6507-0x651a, DGROUP:0x13dc
@@ -242,7 +240,7 @@ void descent(VisitCtx& c) {
                 c.h.sound(9);
                 v.descent_due = c.h.now() + 1000;
             }
-        } else if (passed(c.h.now(), v.descent_due)) {
+        } else if (deadline_passed(v.descent_due, c.h.now())) {  // `ja` waits [BYTES seg16:0x11c6 seg16:0x1460]
             v.descent = 2;
         }
         return;
@@ -669,7 +667,7 @@ void visit(VisitCtx& c, int repaint) {
         }
         break;
     case 11:  // [BYTES seg16:0x11be-0x11e9] (verified claim 24)
-        if (passed(now, v.d1c44)) {
+        if (deadline_passed(v.d1c44, now)) {
             ++v.phase;
             v.d1c44 = now + 1000;
             load(c, 1174);  // "TRANSFER COMPLETE. "
@@ -737,7 +735,7 @@ void visit(VisitCtx& c, int repaint) {
         fmt(c, 1175, {FArg(2516)});  // "BASIC REPAIRS IN PROGRESS.."
         break;
     case 24: {  // basic repairs every 50 ms [BYTES seg16:0x145c-0x1547] (verified claim 34)
-        if (!passed(now, v.d1c48)) {
+        if (!deadline_passed(v.d1c48, now)) {
             advance = false;
             break;
         }
@@ -784,7 +782,7 @@ void visit(VisitCtx& c, int repaint) {
         visit_pad(c, 1, 1);
         break;
     case 29: {  // the wing repair every 50 ms [BYTES seg16:0x161a-0x16e2]
-        if (!passed(now, v.d1c48)) {
+        if (!deadline_passed(v.d1c48, now)) {
             advance = false;
             break;
         }
@@ -819,7 +817,7 @@ void visit(VisitCtx& c, int repaint) {
         fmt(c, 2540, served_d(c));  // "REFUELING %D..."
         break;
     case 35: {  // the refuel every 50 ms, to the PLAYER's tank [BYTES seg16:0x1748-0x17f1]
-        if (!passed(now, v.d1c48)) {
+        if (!deadline_passed(v.d1c48, now)) {
             advance = false;
             break;
         }
@@ -980,7 +978,7 @@ void visit(VisitCtx& c, int repaint) {
         if (v.d1c48 == 0) {
             v.d1c48 = c.h.current_time() + (v.demon != 0 ? 6000 : 1000);
             advance = false;
-        } else if (!passed(now, v.d1c48)) {
+        } else if (!deadline_passed(v.d1c48, now)) {
             advance = false;
         }
         break;

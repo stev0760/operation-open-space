@@ -308,9 +308,5 @@ void paint_frame(HDC dc, const RECT& r);
 // The window class "LevClass" (ISPACE.DLL seg10:0x4250(0)): registered once per instance.
 bool register_lev_class(HINSTANCE instance);
 
-// cp1252 <-> UTF-16 at the Win32 calls (ADR 0003).
-std::wstring wide(const std::string& cp1252);
-std::string narrow(const std::wstring& utf16);
-
 }  // namespace is::dialogs
 #endif

@@ -6,9 +6,12 @@
 
 #include <array>
 
+#include "base/arith16.h"
 #include "world/defenders.h"
+#include "world/pilot_guards.h"
 #include "world/pilot_orders.h"
 #include "world/pilot_tick.h"
+#include "world/record_checks.h"
 #include "world/world.h"
 
 namespace is::world {
@@ -27,18 +30,8 @@ struct Once {
     bool pod_word = false, tallies = false, greed_div = false;
 };
 Once g_once;
-
-bool ship_ok(int j) { return j >= 0 && j < kShipCount; }
-
-// A ship index from a record word: outside the table the reads see a zeroed scratch record
-// [DESIGN ADR 0016 decision 2].
-ShipRecord& ship_or_zero(PilotCtx& c, int j, const char* address) {
-    if (ship_ok(j)) return c.s(j);
-    static ShipRecord zero;
-    zero = ShipRecord{};
-    guard_todo(g_once.ship, "a ship index outside the ship table", address);
-    return zero;
-}
+// The owner of this file's ship_or_zero scratch record (pilot_guards.h).
+struct ThinkScratch;
 
 // The last ship index DGROUP:0x9316 as a loop bound over the ship table: past 7 the original's
 // loops read other DGROUP blocks; the port stops at 7 [DESIGN ADR 0016 decision 2].
@@ -48,88 +41,65 @@ int last_ship(PilotCtx& c) {
     return kShipCount - 1;
 }
 
-// The 32-bit arithmetic of the goal choice (ADR 0013 decision 7).
-std::int32_t wrap32(std::int64_t v) {
-    const std::uint32_t u = static_cast<std::uint32_t>(static_cast<std::uint64_t>(v));
-    return u < 0x80000000u ? static_cast<std::int32_t>(u) : -static_cast<std::int32_t>(~u) - 1;
-}
-std::int32_t add32(std::int32_t a, std::int32_t b) { return wrap32(std::int64_t{a} + b); }
-std::int32_t sub32(std::int32_t a, std::int32_t b) { return wrap32(std::int64_t{a} - b); }
-// seg5:0x314 and `imul ecx`: the low 32 bits of the product [BYTES seg5:0x314-0x343].
-std::int32_t mul32(std::int32_t a, std::int32_t b) { return wrap32(std::int64_t{a} * b); }
-// seg5:0x110 and `cdq; idiv ecx`: truncating; the divisors here are constants other than 0, -1.
-std::int32_t ldiv32(std::int32_t a, std::int32_t b) { return a / b; }
-// seg5:0x8c0 (`shl ax; rcl dx`) and `shl eax, cl` [BYTES seg5:0x8c0-0x8ca].
-std::int32_t shl32(std::int32_t a, int n) {
-    return wrap32(static_cast<std::int64_t>(static_cast<std::uint32_t>(a) << n) & 0xffffffffLL);
-}
-std::int32_t sx(std::int16_t v) { return v; }
-
-std::int32_t money(const ShipRecord& s) {  // sext(word +0xce) + dword +0xdc (`movsx; add eax`)
-    return add32(sx(ship_w(s, pw::kResources)), static_cast<std::int32_t>(ship_d(s, pw::kCredit)));
-}
-
-void log_once(bool& once, const char* what, const char* address) { guard_todo(once, what, address); }
-
 }  // namespace
 
 // --- PilotHost defaults -------------------------------------------------------------------------
 std::int16_t PilotHost::design_word(int, int) {
-    log_once(g_once.design, "the design table (the roster track's)", "DGROUP:0x96d2");
+    guard_todo(g_once.design, "the design table (the roster track's)", "DGROUP:0x96d2");
     return 0;
 }
 std::int16_t PilotHost::relation(int, int) {
-    log_once(g_once.relation, "the attitude read (the contact track's)", "seg13:0x2688");
+    guard_todo(g_once.relation, "the attitude read (the contact track's)", "seg13:0x2688");
     return 0;
 }
 std::int16_t PilotHost::strength(int, int) {
-    log_once(g_once.strength, "the strength ratio (the contact track's)", "seg4:0x5d9c");
+    guard_todo(g_once.strength, "the strength ratio (the contact track's)", "seg4:0x5d9c");
     return 0;
 }
 std::int16_t PilotHost::team_word(int, int) {
-    log_once(g_once.team, "the team table (stage 4)", "DGROUP:0x3824");
+    guard_todo(g_once.team, "the team table (stage 4)", "DGROUP:0x3824");
     return 0;
 }
-void PilotHost::message(int, int, int, int) { log_once(g_once.message, "a pilot's message", "seg3:0x6ec"); }
-void PilotHost::target(int, int, int) { log_once(g_once.target, "the target words", "seg3:0xf4"); }
+void PilotHost::message(int, int, int, int) { guard_todo(g_once.message, "a pilot's message", "seg3:0x6ec"); }
+void PilotHost::target(int, int, int) { guard_todo(g_once.target, "the target words", "seg3:0xf4"); }
 std::int16_t PilotHost::visible(int, int) {
-    log_once(g_once.visible, "the visibility test", "seg3:0x0");
+    guard_todo(g_once.visible, "the visibility test", "seg3:0x0");
     return 0;
 }
-void PilotHost::set_manual_target() { log_once(g_once.manual, "the target display's MANUAL flag", "DGROUP:0xa62"); }
+void PilotHost::set_manual_target() { guard_todo(g_once.manual, "the target display's MANUAL flag", "DGROUP:0xa62"); }
 std::int16_t PilotHost::weapon_system(int) {
-    log_once(g_once.wsys, "the weapon system decision", "seg4:0x5654");
+    guard_todo(g_once.wsys, "the weapon system decision", "seg4:0x5654");
     return 0;
 }
-void PilotHost::weapon_use(int, int, int) { log_once(g_once.wuse, "the weapon use", "seg4:0x584c"); }
-void PilotHost::thrust(int, int) { log_once(g_once.thrust, "a computer ship's thrust step", "seg11:0x5ab6"); }
-void PilotHost::gun(int) { log_once(g_once.gun, "a computer ship's gun", "seg11:0x4e0a"); }
+void PilotHost::weapon_use(int, int, int) { guard_todo(g_once.wuse, "the weapon use", "seg4:0x584c"); }
+void PilotHost::thrust(int, int) { guard_todo(g_once.thrust, "a computer ship's thrust step", "seg11:0x5ab6"); }
+void PilotHost::gun(int) { guard_todo(g_once.gun, "a computer ship's gun", "seg11:0x4e0a"); }
 std::int16_t PilotHost::call_in(int, int, int) {
-    log_once(g_once.callin, "a call-in (the entry track's)", "seg13:0xadbe");
+    guard_todo(g_once.callin, "a call-in (the entry track's)", "seg13:0xadbe");
     return 0;
 }
-void PilotHost::through_gate(int, int) { log_once(g_once.gate, "an exit through the gate", "seg12:0x2288"); }
+void PilotHost::through_gate(int, int) { guard_todo(g_once.gate, "an exit through the gate", "seg12:0x2288"); }
 std::int16_t PilotHost::ambulance_call(int) {
-    log_once(g_once.ambulance, "a computer ship's ambulance call", "seg16:0xb4e");
+    guard_todo(g_once.ambulance, "a computer ship's ambulance call", "seg16:0xb4e");
     return 0;
 }
-void PilotHost::touched(int) { log_once(g_once.touched, "ship_touched", "seg13:0x6716"); }
-void PilotHost::weapon_display() { log_once(g_once.wdisplay, "the player's weapon display", "seg11:0x2f8c"); }
+void PilotHost::touched(int) { guard_todo(g_once.touched, "ship_touched", "seg13:0x6716"); }
+void PilotHost::weapon_display() { guard_todo(g_once.wdisplay, "the player's weapon display", "seg11:0x2f8c"); }
 std::int16_t PilotHost::pod_word(int, int) {
-    log_once(g_once.pod_word, "the pod table (effects.h pods)", "DGROUP:0x8560");
+    guard_todo(g_once.pod_word, "the pod table (effects.h pods)", "DGROUP:0x8560");
     return 0;
 }
 void PilotHost::clear_tallies() {
-    log_once(g_once.tallies, "the player's hit tallies DGROUP:0x9680/0x9682/0x8e00/0x8e04", "seg4:0x41ff");
+    guard_todo(g_once.tallies, "the player's hit tallies DGROUP:0x9680/0x9682/0x8e00/0x8e04", "seg4:0x41ff");
 }
-void PilotHost::reactions(int) { log_once(g_once.reactions, "the reactions to other ships (stage 4)", "seg13:0x7ba2"); }
-void PilotHost::gate_goal(int) { log_once(g_once.gate_goal, "the gate goal (stage 4)", "seg13:0x3678"); }
-void PilotHost::command_report() { log_once(g_once.report, "the command report (stage 4)", "seg13:0xa65a"); }
-void PilotHost::seg13_9ae8(int) { log_once(g_once.s9ae8, "seg13:0x9ae8 (stage 4)", "seg13:0x9ae8"); }
-void PilotHost::seg13_9ce0(int) { log_once(g_once.s9ce0, "seg13:0x9ce0 (stage 4)", "seg13:0x9ce0"); }
-void PilotHost::seg4_474c(int, int, int, int) { log_once(g_once.s474c, "seg4:0x474c (stage 4)", "seg4:0x474c"); }
-void PilotHost::demons_gate(int) { log_once(g_once.demons, "the think's Demon's Gate block (M6)", "seg4:0x174"); }
-void PilotHost::duel(int) { log_once(g_once.duel, "the think's duel blocks (M6)", "seg4:0x24f"); }
+void PilotHost::reactions(int) { guard_todo(g_once.reactions, "the reactions to other ships (stage 4)", "seg13:0x7ba2"); }
+void PilotHost::gate_goal(int) { guard_todo(g_once.gate_goal, "the gate goal (stage 4)", "seg13:0x3678"); }
+void PilotHost::command_report() { guard_todo(g_once.report, "the command report (stage 4)", "seg13:0xa65a"); }
+void PilotHost::seg13_9ae8(int) { guard_todo(g_once.s9ae8, "seg13:0x9ae8 (stage 4)", "seg13:0x9ae8"); }
+void PilotHost::seg13_9ce0(int) { guard_todo(g_once.s9ce0, "seg13:0x9ce0 (stage 4)", "seg13:0x9ce0"); }
+void PilotHost::seg4_474c(int, int, int, int) { guard_todo(g_once.s474c, "seg4:0x474c (stage 4)", "seg4:0x474c"); }
+void PilotHost::demons_gate(int) { guard_todo(g_once.demons, "the think's Demon's Gate block (M6)", "seg4:0x174"); }
+void PilotHost::duel(int) { guard_todo(g_once.duel, "the think's duel blocks (M6)", "seg4:0x24f"); }
 
 // --- The context ----------------------------------------------------------------------------------
 ObjectRecord& PilotCtx::obj(int pool, int rec) {
@@ -161,12 +131,6 @@ std::int16_t gate_kind(std::int16_t pool, std::int16_t rec) {
 
 namespace {
 
-// seg8:0x285a from object `first` to object `second` (pushed in that order).
-std::int16_t cells(const ObjectRecord& first, const ObjectRecord& second) {
-    std::int16_t dx = 0, dy = 0;
-    return cells_between(first, second.x, second.y, dx, dy);
-}
-
 bool held_by_ambulance(PilotCtx& c, int i) {  // i = DGROUP:0x952e with 1 <= DGROUP:0x9e49 <= 6
     return i == c.g.dg_952e && c.g.dg_9e49 >= 1 && c.g.dg_9e49 <= 6;
 }
@@ -184,7 +148,7 @@ std::int16_t served(PilotCtx& c, int k, const char* address) {
 void head_for_nearest_gate(PilotCtx& c, int i, std::int32_t best, bool with_9ae8) {
     Pilot P = c.p(i);
     for (int k = 0; k < 2 * c.g.gates; k += 2) {
-        const std::int32_t d = sx(cells(c.obj(kPoolShips, i), c.obj(kPoolGateCentres, k)));
+        const std::int32_t d = sext(cells_from(c.obj(kPoolShips, i), c.obj(kPoolGateCentres, k)));
         if (!(d < best)) continue;
         if (with_9ae8) c.host.seg13_9ae8(i);  // [BYTES seg4:0x42fd]
         best = d;
@@ -214,8 +178,8 @@ void greed_level(PilotCtx& c) {
         gr = (s > 100u) ? std::int16_t{100} : to_i16(s);  // `or bx, bx; jne` then `cmp cx, 0x64; jbe`
     }
     if (gr < 3) gr = 3;  // [BYTES seg4:0x855b-0x8562]
-    const ShipRecord& Pl = ship_or_zero(c, c.g.player, "seg4:0x8568");
-    const std::int32_t m = money(Pl);
+    const ShipRecord& Pl = ship_or_zero<ThinkScratch>(c, c.g.player, g_once.ship, "seg4:0x8568");
+    const std::int32_t m = resources_and_credit(Pl);
     if (m < 100) gr = sub16(gr, 20);    // [BYTES seg4:0x8579-0x8581]
     if (m > 250) gr = add16(gr, 20);    // [BYTES seg4:0x8597-0x859f]
     if (m > 1000) gr = add16(gr, 30);   // [BYTES seg4:0x85b5-0x85bd]
@@ -310,7 +274,7 @@ void choose_goal(PilotCtx& c, int i) {
         if (c.obj(kPoolShips, j).state != 0 || c.s(j).bec == 0 || j == i || !consider) continue;  // [BYTES seg4:0x316c-0x3195]
         Pilot J = c.p(j);
         // The distance from j to i plus 300 (16-bit `add`, then `cwd`) [BYTES seg4:0x3198-0x31bf]
-        std::int32_t cost = sx(add16(cells(c.obj(kPoolShips, j), c.obj(kPoolShips, i)), 300));
+        std::int32_t cost = sext(add16(cells_from(c.obj(kPoolShips, j), c.obj(kPoolShips, i)), 300));
         if (cost < 250) aj = add16(aj, 1);                     // [BYTES seg4:0x31c2-0x31d2]
         const std::int16_t str = c.host.strength(i, j);        // [bp-0xe] [BYTES seg4:0x31d5-0x31e2]
         std::int16_t rel = c.host.relation(i, j);              // [bp-0x10] [BYTES seg4:0x31e5-0x31f3]
@@ -342,7 +306,7 @@ void choose_goal(PilotCtx& c, int i) {
                 if (f < -2) {
                     // -(cbw(f) idiv 2), a byte quotient, times the cost (seg5:0x314)
                     const std::int16_t q = static_cast<std::int16_t>(static_cast<std::int8_t>(f / 2));
-                    cost = mul32(cost, sx(sub16(0, q)));
+                    cost = mul32(cost, sext(sub16(0, q)));
                 } else {
                     cost = sar32(cost, 1);
                     aj = add16(aj, 2);
@@ -357,7 +321,7 @@ void choose_goal(PilotCtx& c, int i) {
         if (gr == -1) {
             cost = mul32(add32(cost, 1000), 5);
         } else if (gr > 0 && gr < 9) {
-            cost = ldiv32(mul32(cost, sx(sub16(9, gr))), 10);
+            cost = div32(mul32(cost, sext(sub16(9, gr))), 10);
             aj = add16(aj, static_cast<std::int16_t>(static_cast<std::int8_t>(gr / 2)));
         }
         // A liked ship competes for help, the others for attack [BYTES seg4:0x33c9-0x33fa]
@@ -366,10 +330,10 @@ void choose_goal(PilotCtx& c, int i) {
             if (J.goal_act() == 1) {
                 cost = sar32(cost, 1);
                 if (J.goal_pool() == P.goal_pool() && J.goal_rec() == P.goal_rec())
-                    cost = ldiv32(add32(cost, cost), 3);
+                    cost = div32(add32(cost, cost), 3);
             }
             // `mov al, 3; imul byte [+0x5d]`: 3·allies in 16 bits, + 4
-            cost = ldiv32(mul32(cost, sx(add16(mul16(3, allies), 4))), 6);
+            cost = div32(mul32(cost, sext(add16(mul16(3, allies), 4))), 6);
             if (team == 4) cost = sub32(cost, sar32(cost, 2));  // seg5:0x346
             if (cost < help) {
                 help = cost;
@@ -378,7 +342,7 @@ void choose_goal(PilotCtx& c, int i) {
             continue;
         }
         // [BYTES seg4:0x34a8-0x3675]
-        cost = ldiv32(mul32(cost, sx(add16(add16(e, 2), add16(e, 2)))), 6);
+        cost = div32(mul32(cost, sext(add16(add16(e, 2), add16(e, 2)))), 6);
         aj = sub16(aj, e);
         if (str > 300 || str < 50) {
             cost = add32(add32(cost, 100), add32(cost, 100));
@@ -398,16 +362,16 @@ void choose_goal(PilotCtx& c, int i) {
             aj = add16(aj, 1);
             if (team == 3) {
                 if (J.resources() > 250) cost = sub32(cost, sar32(cost, 2));
-                if (P.called_for() == j) cost = add32(cost, ldiv32(cost, -3));
+                if (P.called_for() == j) cost = add32(cost, div32(cost, -3));
             }
         }
         if (team == 1 && c.team(j) == 2) {
-            cost = ldiv32(cost, 2);
+            cost = div32(cost, 2);
             aj = add16(aj, 2);
         }
         if (P.ee(j) > 5) cost = add32(cost, 80000);  // byte +0xee + j
         if (J.cloaked() != 0) cost = shl32(cost, 2);
-        if (P.goal_pool() == 14 && P.goal_rec() == j) cost = ldiv32(add32(cost, cost), 3);
+        if (P.goal_pool() == 14 && P.goal_rec() == j) cost = div32(add32(cost, cost), 3);
         if (cost < att) {
             att = cost;
             best_att = static_cast<std::int16_t>(j);
@@ -424,11 +388,11 @@ void choose_goal(PilotCtx& c, int i) {
             const bool consider = !(keep && P.goal_pool() == pool && P.goal_rec() == rec);
             ObjectRecord& O = c.obj(pool, rec);
             if (O.state != 0 || !consider) continue;  // [BYTES seg4:0x36fe-0x370b]
-            std::int32_t cost = sx(add16(cells(O, c.obj(kPoolShips, i)), 300));  // [BYTES seg4:0x370e-0x373c]
+            std::int32_t cost = sext(add16(cells_from(O, c.obj(kPoolShips, i)), 300));  // [BYTES seg4:0x370e-0x373c]
             if (P.goal_pool() == pool && P.goal_rec() == rec) {  // [BYTES seg4:0x373f-0x3782]
                 std::int32_t t = sub32(cost, 100);
                 if (t < 1) t = 1;
-                cost = ldiv32(add32(t, t), 3);
+                cost = div32(add32(t, t), 3);
             }
             bool to_capture = false;
             switch (pool) {  // [BYTES seg4:0x3786-0x37a6]
@@ -452,16 +416,16 @@ void choose_goal(PilotCtx& c, int i) {
                 break;
             case 0:  // [BYTES seg4:0x3863-0x38b1]
                 if (O.b54 != 0 && S.w26 < 50) cost = mul32(add32(cost, 200), 2);
-                if (c.w.w9000 > 1) cost = sub32(cost, ldiv32(cost, 4));
+                if (c.w.w9000 > 1) cost = sub32(cost, div32(cost, 4));
                 to_capture = true;
                 break;
             case 11: {  // [BYTES seg4:0x38b4-0x391c]
                 const bool kind3 = c.host.pod_word(rec, 0) == 3;
                 if (kind3 || g.wave_kind == 7) {
-                    if (served(c, c.host.pod_word(rec, 0x0a), "seg4:0x38d9") == i) cost = ldiv32(cost, 5);
-                    if (team == 3) cost = ldiv32(cost, 3);
+                    if (served(c, c.host.pod_word(rec, 0x0a), "seg4:0x38d9") == i) cost = div32(cost, 5);
+                    if (team == 3) cost = div32(cost, 3);
                 } else if (team == 3) {
-                    cost = ldiv32(cost, 3);
+                    cost = div32(cost, 3);
                 } else {
                     cost = mul32(cost, 3);
                 }
@@ -486,9 +450,9 @@ void choose_goal(PilotCtx& c, int i) {
                 if (team == 6) cost = sub32(cost, sar32(cost, 2));
                 if (c.w.w9000 < 2 && i != g.player) {
                     if (pool == 0)
-                        cost = ldiv32(mul32(add32(sub32(cost, sx(mul16(c.pg.greed, 5))), 300), 100), greed10);
+                        cost = div32(mul32(add32(sub32(cost, sext(mul16(c.pg.greed, 5))), 300), 100), greed10);
                     else
-                        cost = ldiv32(mul32(cost, greed10), 100);
+                        cost = div32(mul32(cost, greed10), 100);
                 }
                 for (int k = 0; k <= last; ++k) {  // the other claimants [BYTES seg4:0x3a22-0x3b24]
                     if (k == i) continue;
@@ -497,9 +461,9 @@ void choose_goal(PilotCtx& c, int i) {
                     if (c.s(k).bec == 0 || c.obj(kPoolShips, k).state != 0 || team == 6) continue;
                     const std::int16_t rk = c.host.relation(i, k);
                     if (c.team(k) != team && rk <= -200) continue;
-                    std::int32_t v = add32(add32(sx(rk), cost), 300);
+                    std::int32_t v = add32(add32(sext(rk), cost), 300);
                     if (v < 800) v = 800;
-                    cost = mul32(v, sx(add16(sub16(6, allies), sub16(6, allies))));
+                    cost = mul32(v, sext(add16(sub16(6, allies), sub16(6, allies))));
                     if (rk > 100) cost = add32(cost, 80000);
                 }
                 if (cost < cap) {
@@ -514,13 +478,13 @@ void choose_goal(PilotCtx& c, int i) {
             if (i == g.player)
                 cost = mul32(add32(cost, 400), 2);
             else
-                cost = ldiv32(mul32(cost, greed10), 100);
-            cost = ldiv32(mul32(cost, sx(add16(add16(e, 2), add16(e, 2)))), 6);
+                cost = div32(mul32(cost, greed10), 100);
+            cost = div32(mul32(cost, sext(add16(add16(e, 2), add16(e, 2)))), 6);
             if (team == 6)
                 cost = sub32(cost, sar32(cost, 2));
             else if (team == 2)
                 cost = add32(cost, sar32(cost, 1));
-            if (mul16(add16(e, 6), 5) > S.w26 || !(money(S) > 200)) {
+            if (mul16(add16(e, 6), 5) > S.w26 || !(resources_and_credit(S) > 200)) {
                 if (pool == 0)
                     cost = mul32(cost, 3);
                 else if (mul16(sub16(9, c.w.score_level), 20) < add16(c.pg.greed, c.pg.greed))
@@ -556,7 +520,7 @@ void choose_goal(PilotCtx& c, int i) {
         else if (add16(c.host.relation(i, k), 100) > c.host.relation(i, best_help))
             help = add32(help, 80000);
         if (mul16(add16(allies, 3), 10) > S.w26) help = add32(help, 80000);
-        if (money(S) < -50 && P.cls() > 0 && S.w26 < 65) help = add32(help, 80000);
+        if (resources_and_credit(S) < -50 && P.cls() > 0 && S.w26 < 65) help = add32(help, 80000);
         if (team == 4) help = sub32(help, sar32(help, 2));
     }
 
@@ -605,7 +569,7 @@ void choose_goal(PilotCtx& c, int i) {
                 return;
             }
         }
-        ShipRecord& Hs = ship_or_zero(c, best_help, "seg4:0x3f91");
+        ShipRecord& Hs = ship_or_zero<ThinkScratch>(c, best_help, g_once.ship, "seg4:0x3f91");
         Pilot H(Hs);
         if (H.goal_act() == 1) {
             bool ok = true;
@@ -641,7 +605,7 @@ void choose_goal(PilotCtx& c, int i) {
             }
         }
         if (to4239) {  // [BYTES seg4:0x4239-0x429b]
-            if (cap4 < 80000 && (mul16(add16(e, 6), 5) > S.w26 || !(money(S) > 200))) {
+            if (cap4 < 80000 && (mul16(add16(e, 6), 5) > S.w26 || !(resources_and_credit(S) > 200))) {
                 pick = 2;
             } else if (attobj4 < 80000) {
                 pick = 3;
@@ -658,7 +622,7 @@ void choose_goal(PilotCtx& c, int i) {
     // [BYTES seg4:0x4129-0x438d]
     if (pick == 1 && best_att != -1) {
         const std::int16_t r = static_cast<std::int16_t>(c.rng.rand() % 3 + 1);
-        if (r < a[static_cast<std::size_t>(best_att)] && mul16(add16(e, 2), 10) < S.w26 && money(S) > -50) {
+        if (r < a[static_cast<std::size_t>(best_att)] && mul16(add16(e, 2), 10) < S.w26 && resources_and_credit(S) > -50) {
             take(14, best_att, 1);
             c.host.target(i, 14, best_att);  // [BYTES seg4:0x4195-0x419d]
             if (team == 3 && c.s(best_att).resources() > 400) {  // the Pirate's robbery [BYTES seg4:0x41bb-0x4236]
@@ -692,8 +656,8 @@ void choose_goal(PilotCtx& c, int i) {
     if (pick == 2 && cap_pool != -1 && cap_rec != -1) {  // capture [BYTES seg4:0x4394-0x4531]
         if (team != 6 && P.cls() < 1 && team == 4) {  // the Knight's test [BYTES seg4:0x43c3-0x4429]
             const std::int16_t r = static_cast<std::int16_t>(c.rng.rand() % 600);
-            const std::int32_t v = sx(add16(mul16(add16(e, 2), 150), r));
-            if (v < money(S) && S.w26 > 50) {
+            const std::int32_t v = sext(add16(mul16(add16(e, 2), 150), r));
+            if (v < resources_and_credit(S) && S.w26 > 50) {
                 take(cap_pool, cap_rec, 1);
                 ship_reaction(c, i, cap_pool, cap_rec, 4);
                 return;
@@ -799,7 +763,7 @@ void think(PilotCtx& c, int i) {
         P.order_pool(0);
         P.order(0);
     }
-    if (P.goal_pool() == 14 && ship_or_zero(c, P.goal_rec(), "seg4:0xf1").bec == 0) P.replan_at(0);
+    if (P.goal_pool() == 14 && ship_or_zero<ThinkScratch>(c, P.goal_rec(), g_once.ship, "seg4:0xf1").bec == 0) P.replan_at(0);
     if (g.play_mode >= 2 && i == g.player && c.w.w8690 < now && S.w26 < 40) P.replan_at(0);
     if (P.goal_act() == 1 && P.goal_pool() == 14 && served(c, P.goal_rec(), "seg4:0x152") == i && team != 7) {
         P.order(0);
@@ -881,7 +845,7 @@ void think(PilotCtx& c, int i) {
             if (team == 7 && P.order() < 0x14 && P.goal_pool() != 11 && P.goal_pool() != 12 && P.goal_pool() != 4) {
                 P.order(0x16);
                 if (P.called_for() >= 0 && P.cls() < 2) {  // [BYTES seg4:0x726-0x784]
-                    if (ship_or_zero(c, P.called_for(), "seg4:0x739").bec == 0) {
+                    if (ship_or_zero<ThinkScratch>(c, P.called_for(), g_once.ship, "seg4:0x739").bec == 0) {
                         c.host.message(g.player, kPoolShips, i, 0xb7);
                         P.est_pool(12);
                         P.est_rec(0);
@@ -919,8 +883,8 @@ void think(PilotCtx& c, int i) {
     if (g.play_mode != 2) hazard_step(c, i);  // seg4:0x4fc8 [BYTES seg4:0x86d-0x878]
     const std::int16_t ep = P.est_pool(), er = P.est_rec();  // [bp-0x3e], [bp-0x40]
     std::int16_t ax = 0, ay = 0;  // the aim point [bp-0x24], [bp-0x22]
-    if (ep == 14 && ship_or_zero(c, er, "seg4:0x893").be8 != 0 && g.demons_gate == 0) {  // [BYTES seg4:0x88e-0x8ad]
-        Pilot T(ship_or_zero(c, er, "seg4:0x8a5"));
+    if (ep == 14 && ship_or_zero<ThinkScratch>(c, er, g_once.ship, "seg4:0x893").be8 != 0 && g.demons_gate == 0) {  // [BYTES seg4:0x88e-0x8ad]
+        Pilot T(ship_or_zero<ThinkScratch>(c, er, g_once.ship, "seg4:0x8a5"));
         ax = T.guess_x();
         ay = T.guess_y();
     } else {
@@ -1070,7 +1034,7 @@ std::int16_t pool8_word(PilotCtx& c, int rec, int off) {
 std::int16_t help_answer(PilotCtx& c, int i, int j) {
     ShipRecord& S = c.s(i);
     Pilot P(S);
-    ShipRecord& J = ship_or_zero(c, j, "seg13:0x7905");
+    ShipRecord& J = ship_or_zero<ThinkScratch>(c, j, g_once.ship, "seg13:0x7905");
     if (idiv16(c.host.design_word(S.design_index, 0x1e), 10) > S.fuel) return -6;  // [BYTES seg13:0x78c6-0x78e4]
     std::int16_t l8 = c.host.relation(i, j);  // [BYTES seg13:0x78e7-0x78f3]
     if (c.team(j) == c.team(i)) l8 = add16(l8, 200);
@@ -1181,7 +1145,7 @@ void after_choice(PilotCtx& c, int i, std::int16_t /*a*/) {
         if (add16(static_cast<std::int16_t>(P.cls()), static_cast<std::int16_t>(P.allies())) < 3) l18 = add16(l18, 1);
         if (l18 <= 1) continue;
         // [BYTES seg4:0x4a91-0x4c5e]
-        if (cells(c.obj(kPoolShips, i), c.obj(kPoolShips, j)) < 1000) l8 = sub16(l8, 10);
+        if (cells_from(c.obj(kPoolShips, i), c.obj(kPoolShips, j)) < 1000) l8 = sub16(l8, 10);
         if (c.team(j) == team || team == 4) l8 = sub16(l8, 15);
         l8 = add16(l8, shl16(static_cast<std::int16_t>(P.allies()), 2));
         if (!(c.host.relation(i, j) < mul16(l8, 10))) {
@@ -1237,7 +1201,7 @@ void needs(PilotCtx& c, int i) {
                 c.host.defender_word(k, 0) != 15)
                 continue;
             n = add16(n, 1);
-            const std::int16_t d = cells(c.obj(kPoolShips, i), c.obj(2, k));
+            const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(2, k));
             if (d < bound) last_k = static_cast<std::int16_t>(k);
         }
         if (n > 1 || bound < 180) {
@@ -1258,7 +1222,7 @@ void needs(PilotCtx& c, int i) {
         std::int16_t best = 20000, k4 = -1;
         for (int k = 0; k < c.pools.in_use(4); ++k) {
             if (c.obj(4, k).state != 0) continue;
-            const std::int16_t d = cells(c.obj(kPoolShips, i), c.obj(4, k));
+            const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(4, k));
             if (d < best) {
                 best = d;
                 k4 = static_cast<std::int16_t>(k);
@@ -1273,7 +1237,7 @@ void needs(PilotCtx& c, int i) {
             P.order(0);
             return;
         }
-        if (money(S) < 200) {  // [BYTES seg4:0x4ee9-0x4f57]
+        if (resources_and_credit(S) < 200) {  // [BYTES seg4:0x4ee9-0x4f57]
             if (c.g.wave_kind != 7) {
                 c.host.message(c.g.player, kPoolShips, i, 0xb7);
                 P.est_pool(12);
@@ -1336,12 +1300,12 @@ std::int16_t obstacle_ahead(PilotCtx& c, int pool, int rec) {
         std::int16_t dx = 0, dy = 0;
         const std::int16_t d = cells_between(own, O.x, O.y, dx, dy);  // [BYTES seg13:0x1164-0x11a5]
         if (d >= 300 || d <= 0) continue;
-        const std::int32_t dvx = sx(sub16(own.vx, O.vx)), dvy = sx(sub16(own.vy, O.vy));
+        const std::int32_t dvx = sext(sub16(own.vx, O.vx)), dvy = sext(sub16(own.vy, O.vy));
         (void)magnitude(dvx, dvy);  // seg8:0x35d0, its result [bp-0x64] has no reader [BYTES seg13:0x11ee-0x1200]
         // The closing speed toward O: (dvy·dy + dvx·dx) / d, 32-bit [BYTES seg13:0x1203-0x1252]
-        const std::int32_t s = ldiv32(add32(mul32(dvy, sx(dy)), mul32(dvx, sx(dx))), sx(d));
+        const std::int32_t s = div32(add32(mul32(dvy, sext(dy)), mul32(dvx, sext(dx))), sext(d));
         if (s <= 0) continue;
-        const std::int16_t t = sub16(d, lo16(ldiv32(mul32(s, 3), 2)));  // [BYTES seg13:0x1261-0x127e]
+        const std::int16_t t = sub16(d, lo16(div32(mul32(s, 3), 2)));  // [BYTES seg13:0x1261-0x127e]
         if (t >= best) continue;
         if (!(t < 60)) {
             if (!(cp == 8 && cr < 2 * c.g.gates && t < 120)) continue;
@@ -1362,8 +1326,8 @@ namespace {
 // +0x3a = 4 when the cross product of the relative position and the relative velocity is
 // positive, else 3 [BYTES seg4:0x50aa-0x5186 seg4:0x5212-0x5312].
 std::int16_t veer(const ObjectRecord& O, const ObjectRecord& own) {
-    const std::int32_t dxr = sx(sub16(O.x, own.x)), dyr = sx(sub16(O.y, own.y));
-    const std::int32_t dvx = sx(sub16(O.vx, own.vx)), dvy = sx(sub16(O.vy, own.vy));
+    const std::int32_t dxr = sext(sub16(O.x, own.x)), dyr = sext(sub16(O.y, own.y));
+    const std::int32_t dvx = sext(sub16(O.vx, own.vx)), dvy = sext(sub16(O.vy, own.vy));
     const std::int32_t cross = sub32(mul32(dxr, dvy), mul32(dyr, dvx));
     return cross > 0 ? std::int16_t{4} : std::int16_t{3};
 }
@@ -1395,7 +1359,7 @@ void hazard_step(PilotCtx& c, int i) {
                 const ObjectRecord& V = c.obj(9, k);
                 if (V.state != 0 || V.on_screen == 0) continue;
                 if (P.goal_pool() == 9 && P.goal_rec() == k) continue;
-                const std::int16_t d = cells(own, V);
+                const std::int16_t d = cells_from(own, V);
                 if (d < best) {
                     best = d;
                     kv = static_cast<std::int16_t>(k);
@@ -1417,7 +1381,7 @@ void hazard_step(PilotCtx& c, int i) {
                 const MissileSlot& M = c.pools.missile(k);
                 if (M.launcher_pool == 14 && M.launcher_rec == i) continue;
                 if (M.weapon == 0x1b) continue;
-                const std::int16_t d = cells(own, c.obj(6, k));
+                const std::int16_t d = cells_from(own, c.obj(6, k));
                 if (d < best) {
                     best = d;
                     km = static_cast<std::int16_t>(k);
@@ -1508,7 +1472,7 @@ std::int16_t weapon_score(PilotCtx& c, int i, int k) {
         const std::int16_t t = mul16(sub16(W(0x2a), want), 3);
         want = add16(want, sar16(add16(t, t < 0 ? std::int16_t{3} : std::int16_t{0}), 2));
     }
-    if (gp == 14 && ship_or_zero(c, gr, "seg4:0x6bf8").be2 != 0 && W(0x42) == 0) sc = add16(sc, 7);
+    if (gp == 14 && ship_or_zero<ThinkScratch>(c, gr, g_once.ship, "seg4:0x6bf8").be2 != 0 && W(0x42) == 0) sc = add16(sc, 7);
     if (W(0x42) != 0 && gp != 14) return 0;
     if (W(0x2a) < 3) return 0;
     if (sub16(W(0x2a), 3) > want) return 0;
@@ -1520,7 +1484,7 @@ std::int16_t weapon_score(PilotCtx& c, int i, int k) {
             for (int q = 0; q < c.pools.in_use(pool); ++q) {
                 const ObjectRecord& R = c.obj(pool, q);
                 if (R.state != 0 || !(R.mass > 0x1f4)) continue;
-                if (!(cells(R, c.obj(kPoolShips, i)) < 0x140)) continue;
+                if (!(cells_from(R, c.obj(kPoolShips, i)) < 0x140)) continue;
                 n = add16(n, 1);
                 if (n > 1) break;
             }
@@ -1632,23 +1596,23 @@ std::int16_t estimate_score(PilotCtx& c, int pool, int rec, int /*a*/) {
     const std::int16_t dir = direction16(sub16(0, dy), sub16(0, dx));  // seg8:0x19b0(den -dx, num -dy)
     const std::int16_t t = mul16(sub16(me.frame, dir), 0x168);
     const std::int16_t ang = sar16(add16(t, t < 0 ? std::int16_t{0xf} : std::int16_t{0}), 4);
-    const std::int32_t facing = sx(cos128(ang));  // [bp-0x24] seg6:0x720c
-    const std::int32_t vx = sx(me.vx), vy = sx(me.vy);
-    const std::int32_t speed = sx(magnitude(vx, vy));  // [bp-0x20] seg8:0x35d0
+    const std::int32_t facing = sext(cos128(ang));  // [bp-0x24] seg6:0x720c
+    const std::int32_t vx = sext(me.vx), vy = sext(me.vy);
+    const std::int32_t speed = sext(magnitude(vx, vy));  // [bp-0x20] seg8:0x35d0
     std::int32_t q = 0;
     if (d == 0) {  // seg5:0x110 traps [DESIGN ADR 0016]
         guard_todo(g_once2.estimate0, "the player on the scored object (a zero divisor)", "seg4:0x87ed");
     } else {
-        q = ldiv32(add32(mul32(vy, sx(dy)), mul32(vx, sx(dx))), sx(d));  // [BYTES seg4:0x87bb-0x87ed]
+        q = div32(add32(mul32(vy, sext(dy)), mul32(vx, sext(dx))), sext(d));  // [BYTES seg4:0x87bb-0x87ed]
     }
     const std::int32_t closing = sub32(0, q);  // [bp-0x34] `neg ax; adc dx, 0; neg dx`
     // seg8:0x35d0 returns at least 1 [BYTES seg8:0x367b]; the guard keeps the port defined
     // [DESIGN ADR 0016].
     const std::int32_t approach =
-        speed == 0 ? 0 : ldiv32(shl32(closing, 7), speed);  // [bp-0x28] [BYTES seg4:0x87ff-0x8815]
+        speed == 0 ? 0 : div32(shl32(closing, 7), speed);  // [bp-0x28] [BYTES seg4:0x87ff-0x8815]
     std::int16_t hits = 0, recent = 0, fresh = 0;  // [bp-0x1a], [bp-0x18], [bp-0x16]
     if (pool == 14) {  // the target ship's hit stamps +0x44 ... +0x4c [BYTES seg4:0x8824-0x88ab]
-        const Pilot T(ship_or_zero(c, rec, "seg4:0x883c"));
+        const Pilot T(ship_or_zero<ThinkScratch>(c, rec, g_once.ship, "seg4:0x883c"));
         for (int k = 0; k < 5; ++k) {
             const std::int16_t st = T.hit(k);
             if (st == 0) continue;
@@ -1671,15 +1635,15 @@ std::int16_t estimate_score(PilotCtx& c, int pool, int rec, int /*a*/) {
     }
     if (att != 0) {  // [BYTES seg4:0x893a-0x8997]
         std::int16_t v = shl16(add16(add16(sub16(recent, 3), sub16(recent, 3)), hits), 2);
-        v = add16(v, lo16(ldiv32(facing, 2)));
-        v = add16(v, lo16(ldiv32(approach, 8)));
+        v = add16(v, lo16(div32(facing, 2)));
+        v = add16(v, lo16(div32(approach, 8)));
         v = add16(v, mul16(fresh, 0xb));
         sc = add16(sc, v);
         if (hits == 0) sc = sub16(sc, 30);
         if (hits == 1) sc = sub16(sc, 15);
         if (recent == 0) sc = sub16(sc, 15);
     } else {  // [BYTES seg4:0x899a-0x8a7c]
-        const std::int16_t base = add16(lo16(ldiv32(approach, 3)), lo16(ldiv32(facing, 5)));
+        const std::int16_t base = add16(lo16(div32(approach, 3)), lo16(div32(facing, 5)));
         std::int16_t v = add16(base, add16(recent, recent));
         v = add16(v, mul16(fresh, 3));
         v = add16(v, hits);
@@ -1689,12 +1653,12 @@ std::int16_t estimate_score(PilotCtx& c, int pool, int rec, int /*a*/) {
                     (approach > 0x37 && facing > 0x37 && O.b53 == 1);
         if (close_in && d < 0x168) {
             c.pg.capture_gate = 1;
-            if (O.b53 == 1) sc = add16(sc, add16(lo16(ldiv32(approach, 3)), lo16(ldiv32(facing, 5))));
+            if (O.b53 == 1) sc = add16(sc, add16(lo16(div32(approach, 3)), lo16(div32(facing, 5))));
         }
     }
     // A ship hunting the player, met head on [BYTES seg4:0x8a7f-0x8ae2]
     if (approach < -0x3c && facing < -0x46 && closing < -0x1e && pool == 14) {
-        const Pilot T(ship_or_zero(c, rec, "seg4:0x8a9a"));
+        const Pilot T(ship_or_zero<ThinkScratch>(c, rec, g_once.ship, "seg4:0x8a9a"));
         if (T.goal_pool() == 14 && T.goal_rec() == g.player &&
             (T.goal_act() == 1 ||
              (T.order() >= 2 && T.order() <= 4 && T.order_pool() == 14 && T.order_rec() == g.player))) {
@@ -1734,13 +1698,13 @@ std::int16_t player_estimate(PilotCtx& c) {
         }
         if (on && P.est_act() == 1) {
             P.order(add16(P.order(), 1));
-            if (P.order_pool() == 14 && within(g.game_frames, 10, ship_or_zero(c, P.order_rec(), "seg4:0x5ab1").w48, 0x28))
+            if (P.order_pool() == 14 && within(g.game_frames, 10, ship_or_zero<ThinkScratch>(c, P.order_rec(), g_once.ship, "seg4:0x5ab1").w48, 0x28))
                 P.order(4);
             if (P.order() >= 4) {
                 if (P.order_by() != g.player) {
                     bidding_report(c, P.order_by());  // seg13:0x7b40 (pilot_orders.h) [BYTES seg4:0x5ae9-0x5aed]
                 } else if (P.order_pool() == 14) {
-                    const Pilot T(ship_or_zero(c, P.order_rec(), "seg4:0x5b0e"));
+                    const Pilot T(ship_or_zero<ThinkScratch>(c, P.order_rec(), g_once.ship, "seg4:0x5b0e"));
                     if (T.order() == 2 && T.order_rec() == g.player && T.order_by() == P.order_rec())
                         c.host.message(g.player, P.order_pool(), P.order_rec(), 0x1f);
                 }
@@ -1751,7 +1715,7 @@ std::int16_t player_estimate(PilotCtx& c) {
     if (P.order() != 0) {  // [BYTES seg4:0x5b42-0x5b99]
         bool drop = false;
         if (!(P.order_until() + 20000u >= g.now)) {
-            const std::int16_t st = ship_or_zero(c, P.order_rec(), "seg4:0x5b71").w44;
+            const std::int16_t st = ship_or_zero<ThinkScratch>(c, P.order_rec(), g_once.ship, "seg4:0x5b71").w44;
             if (!within(g.game_frames, 10, st, 0x1a)) drop = true;  // `cmp cx, 0x19; ja`
             else if (none) drop = true;
         } else if (none) {
@@ -1809,7 +1773,7 @@ std::int16_t player_estimate(PilotCtx& c) {
     P.est_rec(br);
     P.est_app(2);
     if (c.pg.attacked == 0 && bp_ == 14) {  // [BYTES seg4:0x5cab-0x5cf9]
-        const ShipRecord& T = ship_or_zero(c, br, "seg4:0x5cb7");
+        const ShipRecord& T = ship_or_zero<ThinkScratch>(c, br, g_once.ship, "seg4:0x5cb7");
         // T's grudge byte against the player, +0xc2 + player of T (`imul si, rec, 0x15a; mov bx,
         // player`) [BYTES seg4:0x5ce8-0x5cf7]
         if ((T.w46 != 0 && within(g.game_frames, 36, T.w46, 10)) || ship_sb(T, pw::kGrudge0 + g.player) > 2)

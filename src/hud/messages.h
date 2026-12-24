@@ -19,6 +19,8 @@
 #include <cstdint>
 #include <string>
 
+#include "base/ascii.h"
+
 namespace is::hud {
 
 // seg3:0x3498(src, line1, line2): src cut at 78 characters; from its middle m = len / 2 it looks
@@ -101,7 +103,7 @@ public:
         std::string n = name(pool, rec);
         if (code == 0 || code == 2 || code == 4 || code == 7)  // upper = 1 [BYTES seg10:0xa754-0xa787]
             for (char& ch : n)
-                if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 0x20);
+                ch = ascii_upper(ch);
         return n;
     }
     // seg13:0x218a(design word DGROUP:0x970a of ship rec): the team name (M5) [OPEN].

@@ -1,8 +1,8 @@
 // The wave's data structures (docs/re/structs.md "Object pools", "Object record (0x70 bytes)",
 // "Effect table", "Ship records"; docs/re/world.md "Notation", "World coordinates"): the 21
 // object pools and their role indices, the 0x70-byte object record, the 45 x 0x14 effect table,
-// the 8 x 0x15a ship records, the image-slot table DGROUP:0x39e8, the world constants and the
-// 16-bit arithmetic helpers of ADR 0013 decision 7. Portable, no Win32.
+// the 8 x 0x15a ship records, the image-slot table DGROUP:0x39e8, the world constants.
+// Portable, no Win32.
 //
 // Every record is a standard-layout struct whose members sit at the original's byte offsets
 // (static_asserts below and in records.cpp). Field names follow structs.md; a field structs.md
@@ -24,55 +24,24 @@
 #include <cstdint>
 #include <vector>
 
+#include "base/arith16.h"
+#include "base/index.h"
+
 namespace is::world {
 
-// --- 16-bit arithmetic (ADR 0013 decision 7; world.md "Notation") --------------------------
-// The original computes in 16-bit registers: a product whose high word is dropped (`imul` then
-// `cwd`, world.md's lo16), sums that wrap, and arithmetic shifts. These helpers do exactly that
-// on any host, without signed-overflow undefined behaviour.
-
-// The two's-complement 16-bit value of the low word of v.
-constexpr std::int16_t to_i16(std::uint32_t v) {
-    const std::uint16_t w = static_cast<std::uint16_t>(v & 0xffffu);
-    return w < 0x8000u ? static_cast<std::int16_t>(w)
-                       : static_cast<std::int16_t>(static_cast<int>(w) - 0x10000);
-}
-// The low word of a 16 x 16 `imul` (world.md lo16(a*b)) [BYTES seg11:0x66e6 seg11:0x60ec].
-constexpr std::int16_t mul16(std::int16_t a, std::int16_t b) {
-    return to_i16(static_cast<std::uint32_t>(static_cast<std::int32_t>(a)) *
-                  static_cast<std::uint32_t>(static_cast<std::int32_t>(b)));
-}
-constexpr std::int16_t lo16(std::int32_t v) { return to_i16(static_cast<std::uint32_t>(v)); }
-// 16-bit `add` / `sub`, wrapping.
-constexpr std::int16_t add16(std::int16_t a, std::int16_t b) {
-    return to_i16(static_cast<std::uint32_t>(static_cast<std::int32_t>(a)) +
-                  static_cast<std::uint32_t>(static_cast<std::int32_t>(b)));
-}
-constexpr std::int16_t sub16(std::int16_t a, std::int16_t b) {
-    return to_i16(static_cast<std::uint32_t>(static_cast<std::int32_t>(a)) -
-                  static_cast<std::uint32_t>(static_cast<std::int32_t>(b)));
-}
-// 16-bit `shl` (bits shifted out of the word are lost), n in 0..15.
-constexpr std::int16_t shl16(std::int16_t a, int n) {
-    return to_i16(static_cast<std::uint32_t>(static_cast<std::uint16_t>(a)) << n);
-}
-// Arithmetic right shifts (`sar`), rounding toward minus infinity, n in 0..31 / 0..15.
-constexpr std::int32_t sar32(std::int32_t v, int n) {
-    return v >= 0 ? (v >> n) : static_cast<std::int32_t>(~(~v >> n));
-}
-constexpr std::int16_t sar16(std::int16_t v, int n) {
-    return static_cast<std::int16_t>(sar32(v, n));
-}
-// Signed division truncating toward zero (`idiv` on 16-bit operands, world.md "/"). The
-// original traps on d = 0 and on -32768 / -1; callers must not pass them [OPEN].
-constexpr std::int16_t idiv16(std::int16_t n, std::int16_t d) {
-    return to_i16(static_cast<std::uint32_t>(static_cast<std::int32_t>(n) / d));
-}
-constexpr std::int16_t imod16(std::int16_t n, std::int16_t d) {
-    return to_i16(static_cast<std::uint32_t>(static_cast<std::int32_t>(n) % d));
-}
-// The RTL long division seg5:0x110 (32-bit, truncating toward zero) [BYTES seg5:0x110].
-constexpr std::int32_t div32(std::int32_t n, std::int32_t d) { return n / d; }
+// The 16-bit arithmetic of ADR 0013 decision 7 (world.md "Notation") is base/arith16.h's; world
+// code and its users name it through is::world too.
+using is::add16;
+using is::div32;
+using is::idiv16;
+using is::imod16;
+using is::lo16;
+using is::mul16;
+using is::sar16;
+using is::sar32;
+using is::shl16;
+using is::sub16;
+using is::to_i16;
 
 // --- World constants (world.md "World coordinates", "Notation") ----------------------------
 constexpr std::uint16_t kDgWorldCellsX = 0x5a0;  // DGROUP:0x5a0, never written [BYTES DGROUP:0x5a0]
@@ -337,6 +306,8 @@ constexpr int ship_image_slot(int ship, const ShipRecord& s) {
     return (s.has_flame != 0 ? ship : s.sprite_slot) + kShipImageSlotBase;
 }
 using ImageSlotTable = std::array<std::uint16_t, kImageSlots>;
+// DGROUP:0x39e8 + 2k, the DC word of slot k, k in 0 ... kImageSlots - 1.
+inline std::uint16_t& image_slot(ImageSlotTable& images, int k) { return images[ix(k)]; }
 
 // --- The missile entries DGROUP:0x66e0 + 0x1c·m (M4 s2 MISSILE) -------------------------------
 // One 0x1c-byte entry per pool-6 record m, 14 words (work/analysis/m4/s2-missile.md 0.1, claims
@@ -455,7 +426,7 @@ public:
     // the ten records [BYTES seg6:0x1b62-0x1bc8 seg9:0x24d3-0x257e seg9:0x45a3-0x45ce].
     Pools() {
         for (int p = 0; p < kStartupPools; ++p)
-            store_[idx(p)].resize(static_cast<std::size_t>(kStartupRecords), ObjectRecord{});
+            store_[ix(p)].resize(static_cast<std::size_t>(kStartupRecords), ObjectRecord{});
     }
 
     // seg18:0x1dd0: pools 15..20 with one 0x70-byte record each [BYTES seg18:0x1dde seg18:0x1e23].
@@ -465,21 +436,21 @@ public:
     // seg18:0x1e46 frees them [BYTES seg18:0x1e77 seg18:0x1e90].
     void free_seg18() {
         for (int p = kSeg18FirstPool; p < kPoolCount; ++p) {
-            store_[idx(p)].clear();
-            store_[idx(p)].shrink_to_fit();
+            store_[ix(p)].clear();
+            store_[ix(p)].shrink_to_fit();
         }
     }
 
-    std::int16_t allocated(int pool) const { return allocated_[idx(pool)]; }
-    std::int16_t in_use(int pool) const { return in_use_[idx(pool)]; }
-    void set_in_use(int pool, std::int16_t n) { in_use_[idx(pool)] = n; }
+    std::int16_t allocated(int pool) const { return allocated_[ix(pool)]; }
+    std::int16_t in_use(int pool) const { return in_use_[ix(pool)]; }
+    void set_in_use(int pool, std::int16_t n) { in_use_[ix(pool)] = n; }
     // Sets the allocated count without reallocating (the counts seg9:0x22b4 writes before its
     // reallocation loop).
-    void set_allocated(int pool, std::int16_t n) { allocated_[idx(pool)] = n; }
+    void set_allocated(int pool, std::int16_t n) { allocated_[ix(pool)] = n; }
     // Reallocates pool p to max(allocated, 1) records [BYTES seg9:0x2619 seg14:0xa61].
     void realloc(int pool) {
         const int n = allocated(pool) > 1 ? allocated(pool) : 1;
-        store_[idx(pool)].resize(static_cast<std::size_t>(n), ObjectRecord{});
+        store_[ix(pool)].resize(static_cast<std::size_t>(n), ObjectRecord{});
     }
     // Sets the allocated count and reallocates.
     void resize(int pool, std::int16_t n) {
@@ -512,12 +483,12 @@ public:
     }
 
     // Record i of pool p; i must be below the storage size (records()).
-    ObjectRecord& rec(int pool, int i) { return store_[idx(pool)][static_cast<std::size_t>(i)]; }
+    ObjectRecord& rec(int pool, int i) { return store_[ix(pool)][static_cast<std::size_t>(i)]; }
     const ObjectRecord& rec(int pool, int i) const {
-        return store_[idx(pool)][static_cast<std::size_t>(i)];
+        return store_[ix(pool)][static_cast<std::size_t>(i)];
     }
-    int records(int pool) const { return static_cast<int>(store_[idx(pool)].size()); }
-    bool exists(int pool) const { return !store_[idx(pool)].empty(); }
+    int records(int pool) const { return static_cast<int>(store_[ix(pool)].size()); }
+    bool exists(int pool) const { return !store_[ix(pool)].empty(); }
 
     std::int16_t bad_index_count = 0;  // DGROUP:0x9498
 
@@ -539,7 +510,6 @@ public:
 
 private:
     MissileSlot scratch_missile_{};
-    static std::size_t idx(int pool) { return static_cast<std::size_t>(pool); }
     std::array<std::vector<ObjectRecord>, kPoolCount> store_;
     std::array<std::int16_t, kPoolCount> allocated_{};  // DGROUP:0x92ec
     std::array<std::int16_t, kPoolCount> in_use_{};     // DGROUP:0x9406

@@ -5,13 +5,11 @@
 
 #include <algorithm>
 
+#include "base/arith16.h"
+
 namespace is::world {
 
 namespace {
-
-// seg9:0x88ba: |v| of a 16-bit word (`neg`, so |-32768| = -32768) [BYTES seg9:0x88c4
-// seg9:0x88d2].
-std::int16_t abs16(std::int16_t v) { return v < 0 ? sub16(0, v) : v; }
 
 // The alternate source of seg8:0xb76: the DC word +0x3c, with the cell at (+0x24, +0x24).
 void take_alternate(ObjectRecord& o, DcId& src) {
@@ -40,7 +38,7 @@ bool erase_and_merge(Blitter& out, DcId dst, DcId src, std::int16_t x, std::int1
         if (dx < 0) dx = sub16(dx, 2);
         if (dy < 0) dy = sub16(dy, 2);
     }
-    const std::int16_t adx = abs16(dx), ady = abs16(dy);
+    const std::int16_t adx = abs16(dx), ady = abs16(dy);  // seg9:0x88ba [BYTES seg9:0x88c4 seg9:0x88d2]
 
     // Within the gap: one larger blit that covers the old cell too, no erase [BYTES seg8:0xe47
     // seg8:0xe61 seg8:0x104e].

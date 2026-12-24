@@ -20,24 +20,7 @@ namespace is::isview {
 using fmt::utf8_from_utf16;
 
 // UTF-16 to cp1252; nullopt when a character has no cp1252 byte. File names only.
-inline std::optional<std::string> cp1252_from_utf16(const std::u16string& w) {
-    static const std::u16string high = [] {
-        std::string b;
-        for (int i = 0x80; i < 0x100; ++i) b.push_back(static_cast<char>(i));
-        return fmt::cp1252_to_utf16(b);
-    }();
-    std::string out;
-    for (char16_t c : w) {
-        if (c < 0x80) {
-            out.push_back(static_cast<char>(c));
-            continue;
-        }
-        const std::size_t at = high.find(c);
-        if (at == std::u16string::npos) return std::nullopt;
-        out.push_back(static_cast<char>(0x80 + at));
-    }
-    return out;
-}
+using fmt::cp1252_from_utf16;
 
 // An exception's what() as UTF-16: each well-formed UTF-8 sequence (no overlong form, no
 // surrogate, at most U+10FFFF) decodes as UTF-8, and every other byte as cp1252.

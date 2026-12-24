@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cctype>
 
+#include "base/text.h"
 #include "briefing/briefing.h"
 #include "briefing/lang_format.h"
 #include "platform/handles_win32.h"
@@ -44,10 +45,9 @@ void add_entry(ShopList& l, int price, int flag, const std::string& name) {
     const std::string t = shop_entry_text(price, flag, name);
     if (!t.empty()) l.add(t);  // seg16:0x5762 adds nothing for price <= 0
 }
-std::int8_t sb(const ShipRecord& s, int off) { return world::sbyte_at(s, off); }
 // The weapon in slot j, the signed byte +0xb8 + j (j may pass slot 9: the bytes after it,
 // +0xc2 ..., as the original reads them) [BYTES seg16:0x4f59].
-int weapon_at(const ShipRecord& s, int j) { return sb(s, 0xb8 + j); }
+int weapon_at(const ShipRecord& s, int j) { return world::sbyte_at(s, 0xb8 + j); }
 std::int16_t row3(ShopEnv& e, const ShipRecord& s) { return e.h.design_word(s.design_index, 0x28); }
 
 // The weapon test of Add>> and Remove [BYTES seg16:0x4553-0x45f6 seg16:0x4a14-0x4ab1]: the first
@@ -95,11 +95,6 @@ std::string shop_entry_text(int price, int flag, const std::string& name) {
     s += " - ";  // DGROUP:0x1162
     s += name;
     return s;
-}
-
-bool ends_with(const std::string& a, const std::string& b) {
-    if (b.size() > a.size()) return false;  // the original reads before a [DESIGN]
-    return std::equal(b.rbegin(), b.rend(), a.rbegin());
 }
 
 bool shop_grey(const std::string& t, std::int32_t credit) {
@@ -188,7 +183,7 @@ void shop_fill(ShopEnv& e, ShopList& options) {
     // row (else the last price stays, the BASIC or REFUEL one), plus 100 - system 3 again for a
     // shield (+0xe9) or a cloak (+0xe7) ship; kind 5, 4 or lamp row 3; -1 lists nothing.
     if (!(s.credit < -349 || s.alive == 0 || !e.player_game)) {
-        const bool missing = !(S.be5 == 0 || (sb(S, 0xac) != 0 && sb(S, 0xad) != 0));
+        const bool missing = !(S.be5 == 0 || (world::sbyte_at(S, 0xac) != 0 && world::sbyte_at(S, 0xad) != 0));
         if (r3 != -1) price = sub16(100, world::system_word(S, 3));
         int kind;
         if (S.be9 != 0) {
@@ -471,12 +466,13 @@ ShopPlacement shop_placement(int w, int h, int cx, int cy) {
 #include <memory>
 
 #include "gfx/win16_edit.h"
+#include "platform/text_win32.h"
 
 namespace is::dialogs {
 
 namespace {
 
-// ShopList on a listbox control (LB_ messages; cp1252 through wide/narrow, ADR 0003).
+// ShopList on a listbox control (LB_ messages; cp1252 through platform/text_win32.h, ADR 0003).
 class ListControl final : public ShopList {
 public:
     explicit ListControl(HWND h) : h_(h) {}
@@ -488,7 +484,7 @@ public:
         if (SendMessageW(h_, LB_GETTEXT, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(w.data())) == LB_ERR)
             return false;
         w.resize(static_cast<std::size_t>(n));
-        buf = narrow(w);
+        buf = platform::narrow(w);
         return true;
     }
     std::vector<int> selected() const override {
@@ -504,7 +500,7 @@ public:
         return v;
     }
     int add(const std::string& t) override {
-        const std::wstring w = wide(t);
+        const std::wstring w = platform::widen(t);
         return static_cast<int>(SendMessageW(h_, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(w.c_str())));
     }
     void remove(int i) override { SendMessageW(h_, LB_DELETESTRING, static_cast<WPARAM>(i), 0); }
@@ -575,7 +571,7 @@ protected:
         FillRect(d.hDC, &r, br.get());
         const platform::SelectGuard font_selected(d.hDC, a_.font);  // DGROUP:0x90fe, put back first
         if (d.CtlID == kIdOptions && shop_grey(t, e().s.credit)) SetTextColor(d.hDC, GetSysColor(COLOR_GRAYTEXT));
-        const std::wstring w = wide(shop_display_text(t));
+        const std::wstring w = platform::widen(shop_display_text(t));
         TextOutW(d.hDC, r.left + 2, r.top, w.c_str(), static_cast<int>(w.size()));
     }
     // seg16:0x4104's WM_DRAWITEM: itemID -1 or ODA_FOCUS: seg16:0x5a8a; ODA_DRAWENTIRE:
@@ -739,13 +735,13 @@ void default_calls(ShopEnv& x) {
     const auto owner = [&x] { return reinterpret_cast<HWND>(x.s.dlg); };
     if (!x.message_box)
         x.message_box = [owner](const std::string& t, unsigned flags) {
-            MessageBoxW(owner(), wide(t).c_str(), L"Inner Space", flags);  // DGROUP:0x9690
+            MessageBoxW(owner(), platform::widen(t).c_str(), L"Inner Space", flags);  // DGROUP:0x9690
         };
     if (!x.refuse)
         x.refuse = [owner, &x](int s1, int s2) {  // seg16:0x68d6
             std::string t = x.lang ? x.lang(s1) : std::string();
             if (s2 != -1 && x.lang) t += x.lang(s2);
-            MessageBoxW(owner(), wide(t).c_str(), L"Inner Space", MB_ICONEXCLAMATION);
+            MessageBoxW(owner(), platform::widen(t).c_str(), L"Inner Space", MB_ICONEXCLAMATION);
         };
     if (!x.busy_wait)
         x.busy_wait = [](int ms) {

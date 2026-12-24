@@ -4,13 +4,13 @@
 
 #include <utility>
 
+#include "base/arith16.h"
+#include "base/index.h"
 #include "world/damage.h"
 
 namespace is::world {
 
 namespace {
-
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
 
 IconRecord& icon_at(World& w, int i) {
     static IconRecord scratch;
@@ -32,8 +32,6 @@ Cell cell0(World& w) {
 std::int16_t strip_x_of(Cell c, int i) {
     return add16(mul16(add16(c.size, c.gap), static_cast<std::int16_t>(i)), c.gap);
 }
-// `shl r, cl` with cl the byte DGROUP:0x9156: the 286's count is taken mod 32.
-int shift_of(std::int16_t level) { return level & 0x1f; }
 
 // ---- the briefing's deferral
 
@@ -92,7 +90,7 @@ void set_icon_burn_until(World& w, int i, std::uint32_t t) {
 
 IconDripPlan drip_plan(int icon, std::int16_t size, std::int16_t gap, std::int16_t level, bool own,
                        int a, int b, int c, int e, int f) {
-    const int sl = shift_of(level);
+    const int sl = shift_count(level);
     // rand() % n by `cwd; idiv` (rand() is 0 ... 32767) [BYTES seg7:0x4da7-0x4e03]
     const std::int16_t r1 = sar16(shl16(add16(imod16(lo16(a), 12), 10), sl), 1);
     const std::int16_t r2 = sar16(shl16(add16(imod16(lo16(b), 12), 10), sl), 1);
@@ -152,7 +150,7 @@ void icon_ignite(UpdateCtx& c, World& w, int i) {
     p.icon = i;
     p.size = k.size;
     p.gap = k.gap;
-    p.h12 = sar16(shl16(12, shift_of(c.flight.g.size)), 1);  // [BYTES seg7:0x48da-0x48e3]
+    p.h12 = sar16(shl16(12, shift_count(c.flight.g.size)), 1);  // [BYTES seg7:0x48da-0x48e3]
     p.strip_x = strip_x_of(k, i);
     p.level = c.flight.g.size;
     icon_draw(p);

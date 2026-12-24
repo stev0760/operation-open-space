@@ -1,7 +1,7 @@
 // Capture (capture.h).
 #include "world/capture.h"
 
-#include "world/bounce.h"
+#include "base/arith16.h"
 #include "world/damage.h"
 #include "world/effects.h"
 #include "world/relations.h"
@@ -24,16 +24,6 @@ std::uint32_t add_sx(std::uint32_t d, std::int16_t v) {
     return d + static_cast<std::uint32_t>(static_cast<std::int32_t>(v));
 }
 
-// The pod record DGROUP:0x8560 + 0x34·rec (effects.h EffectState::pods, death.h fill_pod).
-PodRecord& pod(int rec) {
-    static PodRecord scratch;
-    if (rec < 0 || rec >= kPodRecords) {
-        scratch = PodRecord{};
-        return scratch;
-    }
-    return effect_state().pods[static_cast<std::size_t>(rec)];
-}
-
 // The tank word DGROUP:0x96f0 + 0xad·n (DesignRating::tank), 0 for a design the port does not hold.
 std::int16_t design_tank(const World& w, int n) {
     return n >= 0 && n < kShipCount ? w.design_ratings[static_cast<std::size_t>(n)].tank : std::int16_t{0};
@@ -44,13 +34,10 @@ std::int16_t design_tank(const World& w, int n) {
 const MissileSlot& missile(const World& w, int rec) { return w.pools.missile(rec); }
 
 // 16-bit `cwd; idiv` with the port's guard on the two trapping cases [DESIGN].
-std::int16_t div16(std::int16_t n, std::int16_t d) {
+std::int16_t div16_fault_dividend(std::int16_t n, std::int16_t d) {
     if (d == 0 || (d == -1 && n == -32768)) return n;
     return idiv16(n, d);
 }
-
-// cwd; sub ax, dx; sar ax, 1: half toward zero [BYTES seg8:0x7d81-0x7d84].
-std::int16_t half(std::int16_t v) { return idiv16(v, 2); }
 
 // The virused capture (seg13:0x18e0-0x1ad6): resources, message 0x48, the player's PlayMode,
 // then the goal of the nearest pool-3, -8 or -9 record. It returns without the tail.
@@ -202,7 +189,7 @@ bool capture_icon(CaptureCtx& c, int ship, std::int16_t pr) {
 // 100, signed), or takes a new slot through seg12:0x6d64; entry j = 0 is never handed over.
 void pod_weapons(CaptureCtx& c, int ship, int rec) {
     World& w = c.x.w;
-    PodRecord& P = pod(rec);
+    PodRecord& P = pod_record(rec);
     ShipRecord& S = ship_at(w, ship);
     for (int j = 1; j < 10; ++j) {
         std::int16_t& u = P.weapon[static_cast<std::size_t>(j)];
@@ -234,18 +221,18 @@ void touch_pod(CaptureCtx& c, int ship, std::int16_t pr) {
     // [BYTES seg13:0x1cff seg13:0x1d1a seg13:0x1733].
     if (S.bea != 0 || O.race_status != 0) return;
     // A dead ship's own pod: straight to the tail (verified claim 31) [BYTES seg13:0x1d24-0x1d3e]
-    if (pool == 11 && pod(rec).rec == ship && S.bec == 0) return;
+    if (pool == 11 && pod_record(rec).rec == ship && S.bec == 0) return;
     O.race_status = 10;  // [BYTES seg13:0x1d50-0x1d6c]
     O.state = 1;
     O.blast_size = static_cast<std::int16_t>(ship);
-    if (pool == 11 && pod(rec).kind == 2) {  // [BYTES seg13:0x1d70-0x1dad]
+    if (pool == 11 && pod_record(rec).kind == 2) {  // [BYTES seg13:0x1d70-0x1dad]
         w.w1318 = 1;
         obj(w, kPoolShips, g.player).b54 = 0;  // DGROUP:0x1e30, pool 14 directly
         if (w.w94b2 != 0) w.w913e = 1;
         c.h.message(g.player, 7, 0, 0xb5);
     }
-    if (pool == 11 && pod(rec).kind == 1) {  // [BYTES seg13:0x1db5-0x1de2] (C029)
-        w.w9604 = pod(rec).resources;
+    if (pool == 11 && pod_record(rec).kind == 1) {  // [BYTES seg13:0x1db5-0x1de2] (C029)
+        w.w9604 = pod_record(rec).resources;
         S.set_resources(add16(S.resources(), w.w9604));
         c.h.message(ship, 7, 0, 0x56);
         pod_weapons(c, ship, rec);
@@ -272,7 +259,7 @@ void touch_pod(CaptureCtx& c, int ship, std::int16_t pr) {
     bump_w82(S, 50);             // [BYTES seg13:0x1f4d]
     c.h.seg12_129e(pool, rec);   // [BYTES seg13:0x1f59]; pods.h pod_dissolve
     // [BYTES seg13:0x1f61-0x1f90] (C030); seg13:0xb6f2 is the computer pilots' (M5)
-    if (c.h.team(S.design_index) != 7 && pool == 11 && pod(rec).kind == 1 && g.demons_gate == 0)
+    if (c.h.team(S.design_index) != 7 && pool == 11 && pod_record(rec).kind == 1 && g.demons_gate == 0)
         c.h.seg13_b6f2(ship, 2);
 }
 
@@ -281,7 +268,8 @@ void touch_pod(CaptureCtx& c, int ship, std::int16_t pr) {
 // ---- seg8:0x7d70
 
 void push_out(const ObjectRecord& ship, ObjectRecord& o) {
-    const std::int16_t hs = half(ship.size), ho = half(o.size);
+    // Halves toward zero [BYTES seg8:0x7d81-0x7d84].
+    const std::int16_t hs = half16(ship.size), ho = half16(o.size);
     // [BYTES seg8:0x7d7e-0x7db6]
     const std::int16_t dx = add16(sub16(sub16(ho, hs), ship.scr_x), o.scr_x);
     const std::int16_t dy = add16(sub16(sub16(ho, hs), ship.scr_y), o.scr_y);
@@ -292,8 +280,8 @@ void push_out(const ObjectRecord& ship, ObjectRecord& o) {
     // The slow pair: the object's velocity rewritten, 15·dx a 16-bit `imul` before `cwd; idiv`
     // (verified claim 14) [BYTES seg8:0x7df6-0x7e59].
     if (abs16(rvx) < 10 && abs16(rvy) < 10) {
-        o.vx = sub16(0, sub16(div16(mul16(dx, 15), d), ship.vx));
-        o.vy = sub16(0, sub16(div16(mul16(dy, 15), d), ship.vy));
+        o.vx = sub16(0, sub16(div16_fault_dividend(mul16(dx, 15), d), ship.vx));
+        o.vy = sub16(0, sub16(div16_fault_dividend(mul16(dy, 15), d), ship.vy));
         rvx = sub16(o.vx, ship.vx);
         rvy = sub16(o.vy, ship.vy);
     }
@@ -301,27 +289,27 @@ void push_out(const ObjectRecord& ship, ObjectRecord& o) {
     if (s == 0) s = 1;
     // seg5:0x110(seg5:0x314(rvx·dx + rvy·dy, 100), s·d), the low word compared signed: > 15
     // returns, the velocity rewrite already made (verified claim 15) [BYTES seg8:0x7e7c-0x7eb5].
-    const std::int32_t dot = lmul32(rvx, dx) + lmul32(rvy, dy);
-    const std::int32_t sd = lmul32(s, d);
-    const std::int16_t q = lo16(sd != 0 ? ldiv32(lmul32(dot, 100), sd) : 0);
+    const std::int32_t dot = mul32(rvx, dx) + mul32(rvy, dy);
+    const std::int32_t sd = mul32(s, d);
+    const std::int16_t q = lo16(sd != 0 ? div32(mul32(dot, 100), sd) : 0);
     if (q > 15) return;
     // [BYTES seg8:0x7eb8-0x7ed1]
-    const std::int16_t ux = div16(mul16(rvx, 100), s);
-    const std::int16_t uy = div16(mul16(rvy, 100), s);
+    const std::int16_t ux = div16_fault_dividend(mul16(rvx, 100), s);
+    const std::int16_t uy = div16_fault_dividend(mul16(rvy, 100), s);
     auto at_least_1 = [](std::int16_t v) {
         const std::int16_t a = abs16(v);
         return a < 1 ? std::int16_t{1} : a;  // `cmp ax, 1; jge` [BYTES seg8:0x7ee1]
     };
     // The y penetration [BYTES seg8:0x7ed4-0x7f5d] and the x one [BYTES seg8:0x7f60-0x7fed].
     const std::int16_t py =
-        div16(mul16(add16(rvy > 0 ? dy : sub16(0, dy), R), 100), at_least_1(uy));
+        div16_fault_dividend(mul16(add16(rvy > 0 ? dy : sub16(0, dy), R), 100), at_least_1(uy));
     const std::int16_t px =
-        div16(mul16(add16(rvx > 0 ? dx : sub16(0, dx), R), 100), at_least_1(ux));
+        div16_fault_dividend(mul16(add16(rvx > 0 ? dx : sub16(0, dx), R), 100), at_least_1(ux));
     // The smaller magnitude, the y one on a tie (verified claim 16) [BYTES seg8:0x7ff0-0x8010].
     const std::int16_t t = abs16(py) <= abs16(px) ? py : px;
     // `imul word`, then `cwd` cuts the product to 16 bits before `idiv` by -100 [BYTES seg8:0x801e-0x803c].
-    o.scr_x = add16(o.scr_x, div16(mul16(t, ux), -100));
-    o.scr_y = add16(o.scr_y, div16(mul16(t, uy), -100));
+    o.scr_x = add16(o.scr_x, div16_fault_dividend(mul16(t, ux), -100));
+    o.scr_y = add16(o.scr_y, div16_fault_dividend(mul16(t, uy), -100));
 }
 
 // ---- seg13:0x4eec
@@ -392,11 +380,11 @@ void rivals(CaptureCtx& c, std::int16_t pr, int ship) {
     const std::int16_t team = c.h.team(S.design_index);
     if (team == 3) return;
     if (!(add16(w.w992, 20) < w.budget)) return;
-    std::int16_t n = div16(sub16(S.resources(), 200), 50);
+    std::int16_t n = div16_fault_dividend(sub16(S.resources(), 200), 50);
     // DGROUP:0x3854 + 2·team is the team table's T(3, team) (relations.h team_word) (M5 s3 CONTACT)
-    n = add16(n, div16(team_word(3, team), -100));
-    n = sub16(n, half(w.last_ship));
-    n = add16(n, half(w.score_level));
+    n = add16(n, div16_fault_dividend(team_word(3, team), -100));
+    n = sub16(n, half16(w.last_ship));
+    n = add16(n, half16(w.score_level));
     n = add16(n, 2);
     if (S.w26 < 40) n = add16(n, 1);  // [BYTES seg13:0x3294-0x329c]
     const std::int16_t r = imod16(static_cast<std::int16_t>(c.x.rng.rand()), 30);  // seg5:0xdc [BYTES seg13:0x329f]
@@ -468,7 +456,7 @@ void touch(CaptureCtx& c, int ship, std::int16_t pr) {
     if (ship == w.w952e && w.w9e49 >= 1 && w.w9e49 <= 6) return;  // 2. [BYTES seg13:0x16df-0x16f3]
     // 3. A dead ship takes one point through seg8:0x45e0 with the caller's DGROUP:0x943a / 0x943c
     // (s2-capture.md 4c), unless it touches its own pod [BYTES seg13:0x16fc-0x1726].
-    if (S.bec == 0 && !(pool == 11 && pod(rec).rec == ship)) {
+    if (S.bec == 0 && !(pool == 11 && pod_record(rec).rec == ship)) {
         ship_damage(c.x, g.ship_pool, ship, 1);
         return;
     }

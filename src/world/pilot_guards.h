@@ -1,0 +1,38 @@
+// The guarded readings the pilot's routines share (pilot_think.cpp, pilot_orders.cpp,
+// pilot_tick.cpp). Portable.
+#pragma once
+
+#include <cstdint>
+
+#include "base/guard.h"
+#include "world/pilot_think.h"
+#include "world/record_checks.h"
+
+namespace is::world {
+
+// The ship record of an index from a record word: outside the table the reads see a zeroed
+// scratch record, logged once through `once` [DESIGN ADR 0016 decision 2]. Each file names a
+// type of its own as Owner and so has a scratch of its own: its routines keep the reference
+// across calls into the other files.
+template <class Owner>
+ShipRecord& ship_or_zero(PilotCtx& c, int j, bool& once, const char* address) {
+    if (ship_ok(j)) return c.s(j);
+    static ShipRecord zero;
+    zero = ShipRecord{};
+    base::guard_todo(once, "a ship index outside the ship table", address);
+    return zero;
+}
+
+// seg8:0x285a from object `first` to object `second` (pushed in that order), in cells.
+inline std::int16_t cells_from(const ObjectRecord& first, const ObjectRecord& second) {
+    std::int16_t dx = 0, dy = 0;
+    return cells_between(first, second.x, second.y, dx, dy);
+}
+
+// sext(word +0xce) + dword +0xdc, wrapping on 32 bits (`movsx eax; add eax`) [BYTES
+// seg13:0x7440-0x7446].
+inline std::int32_t resources_and_credit(const ShipRecord& s) {
+    return add32(ship_w(s, pw::kResources), to_i32(ship_d(s, pw::kCredit)));
+}
+
+}  // namespace is::world

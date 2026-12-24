@@ -9,13 +9,14 @@
 
 #include "dialogs/rules.h"
 #include "doctest.h"
+#include "shell/edition.h"
 #include "shell/rng.h"
 
 using namespace is::dialogs;
 
 TEST_CASE("dialogs serial: the generator seg10:0x492 reproduces the documented serials") {
     // D = 12342 = (126 - 93) * 365 + 297 [ORACLE start-0001]
-    CHECK(date_number(126, 297) == 12342);
+    CHECK(is::shell::edition_day_value(126, 297) == 12342);
     CHECK(generate_serial(std::uint16_t{13176}, 12342) == 10127790);
     CHECK(generate_serial(std::uint16_t{17457}, 12342) == 10543958);
     CHECK(generate_serial(std::uint16_t{36978}, 12342) == 10543958);

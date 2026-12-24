@@ -5,19 +5,18 @@
 
 #include <cstddef>
 
+#include "base/arith16.h"
+#include "base/index.h"
 #include "world/collide.h"
 #include "world/flight.h"
 #include "world/line.h"
 #include "world/missile.h"
+#include "world/record_checks.h"
 #include "world/shots.h"
 
 namespace is::world {
 
 namespace {
-
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
-
-std::int8_t charge_of(const ObjectRecord& o) { return static_cast<std::int8_t>(o.b50); }
 
 // One seg12:0x7256(DGROUP:0x13dc, a, b) call [BYTES seg11:0xa8ea seg11:0xa968 seg11:0xa9ac
 // seg11:0xaa94 seg11:0xab35 seg11:0xab79 seg11:0xabf5 seg11:0xac39]: the points are words.
@@ -59,9 +58,6 @@ void with_pen(LightningCtx& c, int width, std::uint32_t colour, F lines) {
     o.delete_pen(back != kPenNone ? back : pen);
 }
 
-// The logging defaults: once per site (world.h guard_todo).
-void log_once(bool& once, const char* what, const char* address) { guard_todo(once, what, address); }
-
 }  // namespace
 
 BoltState& bolt_state() {
@@ -74,26 +70,26 @@ BoltState& bolt_state() {
 void LightningHost::sound(int id, int a, int b, int mode) {
     (void)id, (void)a, (void)b, (void)mode;
     static bool once = false;
-    log_once(once, "LIGHTNING's sound (unbound)", "seg10:0x754a");
+    guard_todo(once, "LIGHTNING's sound (unbound)", "seg10:0x754a");
 }
 
 std::int16_t LightningHost::dispatch(int tp, int tr, int xp, int xr, std::int16_t amount) {
     (void)tp, (void)tr, (void)xp, (void)xr, (void)amount;
     static bool once = false;
-    log_once(once, "LIGHTNING's hit dispatcher (unbound)", "seg8:0x5df2");
+    guard_todo(once, "LIGHTNING's hit dispatcher (unbound)", "seg8:0x5df2");
     return 0;
 }
 
 void LightningHost::icon_overlay(int icon, int k) {
     (void)icon, (void)k;
     static bool once = false;
-    log_once(once, "the virus bolt's icon overlay (unbound)", "seg7:0x2512");
+    guard_todo(once, "the virus bolt's icon overlay (unbound)", "seg7:0x2512");
 }
 
 Point16 LightningHost::to_screen(std::int16_t x, std::int16_t y) {
     (void)x, (void)y;
     static bool once = false;
-    log_once(once, "LIGHTNING's world-to-screen (unbound)", "seg8:0x29ea");
+    guard_todo(once, "LIGHTNING's world-to-screen (unbound)", "seg8:0x29ea");
     return Point16{};
 }
 

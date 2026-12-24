@@ -4,6 +4,8 @@
 
 #include <algorithm>
 
+#include "base/arith16.h"
+
 namespace is::gfx {
 
 const std::array<std::int16_t, 5> kWingT1 = {-128, -118, -91, -50, 0};  // [BYTES ISPACE.DLL DGROUP:0x1a]
@@ -18,11 +20,6 @@ const std::array<std::int16_t, 47> kWingCell3Left = {
     298, 296, 294, 292, 290, 288, 287, 285, 283, 281, 279, 277, 275, 273, 271};
 
 namespace {
-
-std::int16_t lo16(long v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xffff)); }
-
-// cwd; sub ax, dx; sar ax, 1: a 16-bit value / 2 toward zero.
-std::int16_t half16(std::int16_t v) { return static_cast<std::int16_t>((v - (v < 0 ? -1 : 0)) >> 1); }
 
 WingMask build_mask() {
     WingMask m;

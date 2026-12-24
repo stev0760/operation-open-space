@@ -3,8 +3,7 @@
 
 #include <cstddef>
 
-#include "world/ambulance.h"  // newton_root, seg8:0x1290
-#include "world/bounce.h"     // lmul32, ldiv32 (seg5:0x314, seg5:0x110)
+#include "base/arith16.h"
 #include "world/collide.h"
 #include "world/flight.h"
 #include "world/pilot.h"
@@ -18,21 +17,15 @@ constexpr int kPool = kPoolDefenders;  // pool 2, the far pointer DGROUP:0x1e00
 constexpr int kPoolGates = 12;         // the gate posts' pool, the leaving target (12, 1)
 constexpr int kLiteralShips = 0x0e;    // the literal 14 of seg8:0x853c, 0x85f3, 0x8dea, 0x8fda (pitfalls.md)
 
-std::int32_t sext(std::int16_t v) { return v; }
-// The two's-complement value of a 32-bit register.
-std::int32_t lo32(std::uint32_t v) {
-    return v < 0x80000000u ? static_cast<std::int32_t>(v) : -static_cast<std::int32_t>(~v) - 1;
-}
-
 // seg9:0x88dc's low word (labs, cdecl, the mover keeps AX) [BYTES seg9:0x88dc].
 std::int16_t labs_lo(std::int16_t v) { return lo16(abs32(sext(v))); }
 
 // seg8:0x1290(y·y + x·x, sext(lo16(|y|) + lo16(|x|))), the low word.
 std::int16_t length16(std::int16_t x, std::int16_t y) {
-    const std::int32_t n = lo32(static_cast<std::uint32_t>(lmul32(sext(y), sext(y))) +
-                                static_cast<std::uint32_t>(lmul32(sext(x), sext(x))));  // 32-bit `add; adc`
+    const std::int32_t n = to_i32(static_cast<std::uint32_t>(mul32(sext(y), sext(y))) +
+                                static_cast<std::uint32_t>(mul32(sext(x), sext(x))));  // 32-bit `add; adc`
     const std::int16_t g = add16(labs_lo(y), labs_lo(x));
-    return lo16(newton_root(n, sext(g)));
+    return lo16(newton_sqrt_step(sext(g), n));
 }
 
 // A record of a pool through the far pointer table DGROUP:0x1df8 + 4·pool: a pool outside the
@@ -368,9 +361,9 @@ bool orbit_reverses(std::int16_t ox, std::int16_t oy, std::int16_t vx, std::int1
     const std::int32_t rvx = sext(sub16(vx, owner_vx));  // [BYTES seg8:0x8777-0x8787]
     const std::int32_t rvy = sext(sub16(vy, owner_vy));  // [BYTES seg8:0x87ab-0x87b6]
     // rvy·ox (`imul ecx`) - rvx·oy (seg5:0x314), 32-bit [BYTES seg8:0x87b9-0x87df]
-    const std::uint32_t c = static_cast<std::uint32_t>(lmul32(rvy, sext(ox))) -
-                            static_cast<std::uint32_t>(lmul32(rvx, sext(oy)));
-    const std::int32_t cs = lo32(c);
+    const std::uint32_t c = static_cast<std::uint32_t>(mul32(rvy, sext(ox))) -
+                            static_cast<std::uint32_t>(mul32(rvx, sext(oy)));
+    const std::int32_t cs = to_i32(c);
     return cs > 0;  // `jl` on the high word, then a non-zero low word [BYTES seg8:0x87e7-0x87ef]
 }
 
@@ -387,14 +380,14 @@ OrbitOut orbit_pull(const OrbitIn& in) {
         out.zero_d = true;  // [DESIGN ADR 0016 decision 4]
     } else if (!in.on_screen) {
         // lo16((G·a << 2) / d), the shift on the 32-bit product [BYTES seg8:0x8a36-0x8a74]
-        const std::int32_t ga = lo32(static_cast<std::uint32_t>(lmul32(G, a)) << 2);
-        const std::int32_t gb = lo32(static_cast<std::uint32_t>(lmul32(G, b)) << 2);
-        out.vx = add16(out.vx, lo16(ldiv32(ga, d)));
-        out.vy = add16(out.vy, lo16(ldiv32(gb, d)));
+        const std::int32_t ga = to_i32(static_cast<std::uint32_t>(mul32(G, a)) << 2);
+        const std::int32_t gb = to_i32(static_cast<std::uint32_t>(mul32(G, b)) << 2);
+        out.vx = add16(out.vx, lo16(div32(ga, d)));
+        out.vy = add16(out.vy, lo16(div32(gb, d)));
     } else {
         // lo16((G·a) / d) [BYTES seg8:0x8a98-0x8ad6]
-        out.vx = add16(out.vx, lo16(ldiv32(lmul32(G, a), d)));
-        out.vy = add16(out.vy, lo16(ldiv32(lmul32(G, b), d)));
+        out.vx = add16(out.vx, lo16(div32(mul32(G, a), d)));
+        out.vy = add16(out.vy, lo16(div32(mul32(G, b), d)));
     }
     // The tangent rule [BYTES seg8:0x8af4-0x8cc8].
     if (out.d < kDefenderTangentRange && in.on_screen) {
@@ -402,18 +395,18 @@ OrbitOut orbit_pull(const OrbitIn& in) {
         const std::int16_t rvx16 = sub16(out.vx, in.owner_vx);  // the new velocity [BYTES seg8:0x8b46-0x8b57]
         const std::int16_t rvy16 = sub16(out.vy, in.owner_vy);  // [BYTES seg8:0x8b6b-0x8b72]
         // ox·rvx + oy·rvy, two seg5:0x314 products, 32-bit [BYTES seg8:0x8b78-0x8b98]
-        const std::int32_t dot = lo32(static_cast<std::uint32_t>(lmul32(ox, sext(rvx16))) +
-                                      static_cast<std::uint32_t>(lmul32(oy, sext(rvy16))));
+        const std::int32_t dot = to_i32(static_cast<std::uint32_t>(mul32(ox, sext(rvx16))) +
+                                      static_cast<std::uint32_t>(mul32(oy, sext(rvy16))));
         if (dot < 0) {  // `jl` on the high word [BYTES seg8:0x8ba0-0x8ba2]
             std::int16_t rO = orbit_length(in.ox, in.oy);  // [BYTES seg8:0x8ba7-0x8bef]
             std::int16_t rV = orbit_length(rvx16, rvy16);   // [BYTES seg8:0x8bf2-0x8c3a]
             if (rV == 0) rV = 1;                             // [BYTES seg8:0x8c3d-0x8c41]
             if (rO == 0) rO = 1;                             // [BYTES seg8:0x8c46-0x8c4c]
             // (dot·100) / (rO·rV), `imul ecx` twice, `cdq; idiv ecx` [BYTES seg8:0x8c51-0x8c7f]
-            const std::int32_t q = ldiv32(lmul32(dot, kDefenderTangentSpeed), lmul32(sext(rO), sext(rV)));
+            const std::int32_t q = div32(mul32(dot, kDefenderTangentSpeed), mul32(sext(rO), sext(rV)));
             if (q < kDefenderTangentCos) {  // `jge` skips [BYTES seg8:0x8c82-0x8c88]
-                out.vx = lo16(ldiv32(lmul32(oy, kDefenderTangentSpeed), sext(rO)));   // [BYTES seg8:0x8c8a-0x8caa]
-                out.vy = lo16(ldiv32(lmul32(ox, -kDefenderTangentSpeed), sext(rO)));  // [BYTES seg8:0x8cae-0x8cc8]
+                out.vx = lo16(div32(mul32(oy, kDefenderTangentSpeed), sext(rO)));   // [BYTES seg8:0x8c8a-0x8caa]
+                out.vy = lo16(div32(mul32(ox, -kDefenderTangentSpeed), sext(rO)));  // [BYTES seg8:0x8cae-0x8cc8]
                 out.tangent = true;
             }
         }

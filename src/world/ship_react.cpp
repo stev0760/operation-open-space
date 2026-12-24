@@ -2,7 +2,9 @@
 // (ship_react.h). Every site cites the listing it ports.
 #include "world/ship_react.h"
 
+#include "base/arith16.h"
 #include "world/pilot.h"
+#include "world/record_checks.h"
 
 namespace is::world {
 
@@ -10,19 +12,16 @@ namespace {
 
 constexpr int kLiteralShips = 14;  // the literal pool 14 of seg4:0x5ee9, seg4:0x7669, seg4:0x771d (pitfalls.md)
 
-ShipRecord& sh(World& w, int i) { return ship_at(w, i); }
-
 // v's grudge byte +0xc2 + j (pilot.h pw::kGrudge0), signed; j outside 0 ... 7 reads 0 and is not
 // written [DESIGN ADR 0016 decision 2].
-bool rec_ok(int j) { return j >= 0 && j < kShipCount; }
-std::int8_t grudge(const ShipRecord& v, int j) { return rec_ok(j) ? ship_sb(v, pw::kGrudge0 + j) : std::int8_t{0}; }
+std::int8_t grudge(const ShipRecord& v, int j) { return ship_ok(j) ? ship_sb(v, pw::kGrudge0 + j) : std::int8_t{0}; }
 void set_grudge(ShipRecord& v, int j, std::uint8_t b) {
-    if (rec_ok(j)) set_ship_b(v, pw::kGrudge0 + j, b);
+    if (ship_ok(j)) set_ship_b(v, pw::kGrudge0 + j, b);
 }
 // v's hurt byte +0xf6 + 9j + k (k = 1: +0xf7 + 9j, seg13:0x2e60's), signed.
 std::int8_t hurt(const ShipRecord& v, int j, int k = 1) {
     const int off = 0xf6 + 9 * j + k;
-    if (!rec_ok(j) || off >= static_cast<int>(kShipRecordSize)) return 0;
+    if (!ship_ok(j) || off >= static_cast<int>(kShipRecordSize)) return 0;
     return ship_sb(v, off);
 }
 // The pool-14 object `state` +0x18 through the literal pointer DGROUP:0x1e30 [BYTES seg4:0x639d-0x63a1].
@@ -54,8 +53,8 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
     attitude_change(w, out, v, a, sub16(0, add16(idiv16(d, 4), 4)), sub16(-8, d), 0, -1);
     // The player's kind-1 hit on a ship it does not hunt [BYTES seg4:0x5ed0-0x5f39]
     if (kind == 1 && a == g.player) {
-        const ShipRecord& P = sh(w, g.player);
-        const ShipRecord& V = sh(w, v);
+        const ShipRecord& P = ship_at(w, g.player);
+        const ShipRecord& V = ship_at(w, v);
         if (!(P.w38 == 1 && P.w32 == kLiteralShips && P.w34 == v) && grudge(V, a) == 0) {
             if (d < 33) return;  // `jl` [BYTES seg4:0x5f08-0x5f0c]
             const std::int16_t h46 = ship_w(V, 0x46);
@@ -67,16 +66,16 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
         }
     }
     if (w.handover.demons_gate != 0 || w.kind == 7) return;  // DGROUP:0x92e8, DGROUP:0x9320 [BYTES seg4:0x5f3b-0x5f47]
-    if (kind == 1 && hurt(sh(w, v), a) < 9)  // [BYTES seg4:0x5f4c-0x5f78]
+    if (kind == 1 && hurt(ship_at(w, v), a) < 9)  // [BYTES seg4:0x5f4c-0x5f78]
         attitude_change(w, out, v, a, -8, sub16(-10, d), 0, 1);
     // A fleeing target [BYTES seg4:0x5f7b-0x6031]
-    if (sh(w, v).w38 == 4) {
+    if (ship_at(w, v).w38 == 4) {
         if (team_word(7, ship_team(w, v)) > -100 && team_word(7, ship_team(w, a)) < 100) {
             bool charged = false;
             if (d > 10) {  // `jle` [BYTES seg4:0x5fb4-0x5fb8]
                 // The one rand() of seg4:0x5e8e (seg5:0xdc), % 4 by a 16-bit `idiv` [BYTES seg4:0x5fbc-0x5fca]
                 const std::int16_t r = static_cast<std::int16_t>(x.rng.rand());
-                if (imod16(r, 4) <= 1 && sh(w, v).w26 < 40) {  // [BYTES seg4:0x5fcc-0x5fd1]
+                if (imod16(r, 4) <= 1 && ship_at(w, v).w26 < 40) {  // [BYTES seg4:0x5fcc-0x5fd1]
                     x.h.seg13_b6f2(a, 3);  // crime 3 [BYTES seg4:0x5fd8]
                     charged = true;
                 }
@@ -97,7 +96,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
     std::int16_t cnt = 0;  // [bp-0x10]
     const std::int16_t tv = ship_team(w, v), ta = ship_team(w, a);  // [bp-8], [bp-0xa]
     {
-        const ShipRecord& V = sh(w, v);
+        const ShipRecord& V = ship_at(w, v);
         if (V.w26 < 41 && kind != 1) return;  // [BYTES seg4:0x605d-0x6068]
         if (kind == 2) {                      // [BYTES seg4:0x606c-0x6095]
             if (ta == tv) return;
@@ -114,7 +113,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
     if (tv == 5 || ta == tv) cnt = add16(cnt, 1);  // [BYTES seg4:0x60e5-0x60f3]
     if (tv == 4) cnt = add16(cnt, 1);              // [BYTES seg4:0x60f6-0x60fc]
     {
-        ShipRecord& V = sh(w, v);
+        ShipRecord& V = ship_at(w, v);
         if (grudge(V, a) >= 20) {  // signed `jl` [BYTES seg4:0x60ff-0x6113]
             set_grudge(V, a, 0);
             return;
@@ -138,16 +137,16 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
         }
     }
     // [BYTES seg4:0x61ce-0x6207]
-    if (kind != 1 || hurt(sh(w, v), a) > 8)
+    if (kind != 1 || hurt(ship_at(w, v), a) > 8)
         attitude_change(w, out, v, a, sub16(0, add16(idiv16(d, 2), 7)), sub16(-10, d), 1, kind);
     // The player's own ship in Action mode or a player game [BYTES seg4:0x620a-0x6220]
     if (v == g.player && (g.play_mode == 0 || g.demo != 0)) return;
     // seg4:0x5d9c(v, a) [BYTES seg4:0x6223-0x6256]
     const std::int16_t s = strength_ratio(w, v, a);
-    if (ship_sb(sh(w, v), pw::kClass) > 1 && (s < 15 || s > 700) && tv != 7) return;
+    if (ship_sb(ship_at(w, v), pw::kClass) > 1 && (s < 15 || s > 700) && tv != 7) return;
     if (s < 30 || s > 300) cnt = add16(cnt, 1);
     {
-        ShipRecord& V = sh(w, v);
+        ShipRecord& V = ship_at(w, v);
         // The first hurt by the player: seg10:0x754a(0x3d, 0, 0, 0) [BYTES seg4:0x6259-0x627b]
         if (grudge(V, a) == 0 && a == g.player) x.h.sound(0x3d, 0, 0, 0);
         set_grudge(V, a, static_cast<std::uint8_t>(grudge(V, a) + 1));  // `inc byte` [BYTES seg4:0x6286]
@@ -157,7 +156,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
     // The weight [bp-0xc] [BYTES seg4:0x62b1-0x6337]
     std::int16_t wt = 0;
     {
-        const ShipRecord& V = sh(w, v);
+        const ShipRecord& V = ship_at(w, v);
         const std::int16_t div = x.h.design(w, V.design_index).hit_div[0];  // design +0x10 DGROUP:0x96e2
         std::int16_t q = 0;
         if (div == 0) {
@@ -183,20 +182,20 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
         // [BYTES seg4:0x6583-0x65f2 seg4:0x6663-0x66ce]
         if (ship_team(w, v) != 2) return;
         for (int j = 0; j <= w.last_ship; ++j) {
-            if (ship_team(w, j) != 0 || j == g.player || sh(w, j).bec == 0 || !in_play14(w, j)) continue;
-            if (sh(w, j).w26 <= 40 || j == a) continue;
+            if (ship_team(w, j) != 0 || j == g.player || ship_at(w, j).bec == 0 || !in_play14(w, j)) continue;
+            if (ship_at(w, j).w26 <= 40 || j == a) continue;
             victim = j;
         }
     };
     bool turn = false;  // seg3:0xf4 and seg13:0x915c at seg4:0x66d0
     if (tv == 7 && ta != 7) {
         // The Enforcer branch [BYTES seg4:0x6356-0x64ea]
-        ShipRecord& V = sh(w, v);
+        ShipRecord& V = ship_at(w, v);
         if (ship_sb(V, pw::kClass) > 1) {
             if (grudge(V, a) < 2) {  // [BYTES seg4:0x6364-0x6405]
                 bool none = true;    // [bp-0x14]: no Interceptor in play and alive
                 for (int j = 0; j <= w.last_ship; ++j) {
-                    const ShipRecord& J = sh(w, j);
+                    const ShipRecord& J = ship_at(w, j);
                     if (ship_sb(J, pw::kClass) == 1 && ship_team(w, j) == 7 && in_play14(w, j) && J.bec != 0) none = false;
                 }
                 if (none) x.h.message(a, kLiteralShips, v, 0x3b);
@@ -237,7 +236,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
     } else if (rel > 0) {
         // [BYTES seg4:0x64ed-0x65f2]: the allies byte +0x5d (DGROUP:0x70ed) at seg4:0x64fa and
         // seg4:0x654e: lim = cnt - sbyte +0x5d + 4 (`cwde; sub ax, [bp-0x10]; neg; add 4`)
-        const ShipRecord& V = sh(w, v);
+        const ShipRecord& V = ship_at(w, v);
         const std::int16_t lim = add16(sub16(cnt, ship_sb(V, pw::kAllies)), 4);
         const std::int8_t gv = grudge(V, a);
         if (lim >= gv) {
@@ -254,7 +253,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
         }
     } else {
         // [BYTES seg4:0x65f5-0x66ce]
-        const ShipRecord& V = sh(w, v);
+        const ShipRecord& V = ship_at(w, v);
         const std::int16_t lim = add16(add16(ship_sb(V, pw::kClass), cnt), 1);
         const std::int8_t gv = grudge(V, a);
         if (lim >= gv) {
@@ -275,7 +274,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
         x.h.seg13_915c(victim);
     }
     // The grudge step, on the ship [bp+6] holds now [BYTES seg4:0x66e9-0x66f4]
-    ShipRecord& Vv = sh(w, victim);
+    ShipRecord& Vv = ship_at(w, victim);
     set_grudge(Vv, a, static_cast<std::uint8_t>(static_cast<std::uint8_t>(grudge(Vv, a)) + static_cast<std::uint8_t>(wt & 0xff)));
 }
 
@@ -286,7 +285,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
     WaveGlobals& g = x.g;
     ContactWords& cw = contact_words();
     x.h.music_hold(g.now + 5000u);  // DGROUP:0x2384 [BYTES seg4:0x7649-0x7653]
-    ShipRecord& S = sh(w, ship);
+    ShipRecord& S = ship_at(w, ship);
     const std::int16_t t = ship_team(w, ship);  // [bp-4] [BYTES seg4:0x7657-0x7666]
     // An Enforcer's kill [BYTES seg4:0x7669-0x768f]
     if (cp == kLiteralShips && ship_team(w, cr) == 7) {
@@ -336,7 +335,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
     if (cr == g.player && team_ok) kill_tally(cw, t) = add16(kill_tally(cw, t), 1);  // [BYTES seg4:0x7738-0x774a]
     if (t == 7) {  // [BYTES seg4:0x774e-0x779f]
         if (ship_sb(S, pw::kClass) > 0) {
-            w.w9346 = sh(w, cr).roster_index;  // cr's +0xd6
+            w.w9346 = ship_at(w, cr).roster_index;  // cr's +0xd6
             if (cr == g.player) {
                 w.ba14d[0] = static_cast<std::uint8_t>(w.ba14d[0] + 1);
                 cw.da147 = w.frames;   // dword DGROUP:0x1e68
@@ -347,7 +346,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
         }
     }
     // The revenge slot [BYTES seg4:0x77a1-0x78c5]
-    const bool vengeful = rec_ok(cr) ? (ship_sb(S, pw::kEe0 + cr) > 5 || S.w38 == 4) : S.w38 == 4;
+    const bool vengeful = ship_ok(cr) ? (ship_sb(S, pw::kEe0 + cr) > 5 || S.w38 == 4) : S.w38 == 4;
     if (vengeful && !(t == 3 && ship_sb(S, pw::kCalledFor) == cr) && w.kind != 7 && team_ok) {
         // The dead ship's design word: roster word +0x00, or DGROUP:0x4ed8 + 2·class
         const auto design_word = [&]() -> std::int16_t {
@@ -365,7 +364,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
         for (; j < 3; ++j) {
             const std::size_t ix = static_cast<std::size_t>(3 * t + j);
             if (w.w4eec[ix] != -1) continue;  // [BYTES seg4:0x7861-0x786f]
-            w.w4eec[ix] = sh(w, cr).roster_index;  // [BYTES seg4:0x7871-0x787a]
+            w.w4eec[ix] = ship_at(w, cr).roster_index;  // [BYTES seg4:0x7871-0x787a]
             cw.w4fd0[ix] = w.wave;                 // [BYTES seg4:0x787e-0x7881]
             cw.w6b10[ix] = design_word();          // [BYTES seg4:0x7885-0x78a3 seg4:0x77e9-0x7804]
             break;
@@ -374,7 +373,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
             // No free slot: slot 0's DGROUP:0x4eec word, but the other two at index 3t + 3, the
             // next team's slot 0; for team 7, DGROUP:0x5000 and the kill tally DGROUP:0x6b40
             // [BYTES seg4:0x7815-0x7856 seg4:0x78aa-0x78c5] [DESIGN ADR 0016 decision 2].
-            w.w4eec[static_cast<std::size_t>(3 * t)] = sh(w, cr).roster_index;
+            w.w4eec[static_cast<std::size_t>(3 * t)] = ship_at(w, cr).roster_index;
             const std::size_t ix = static_cast<std::size_t>(3 * t + 3);
             if (ix == 24) {
                 static bool once = false;
@@ -425,9 +424,9 @@ void wing_taunts(CollideCtx& x, int ship) {
     World& w = x.w;
     const int ships = x.g.ship_pool;  // DGROUP:0x9324
     for (int j = 0; j <= w.last_ship; ++j) {
-        const ShipRecord& J = sh(w, j);
+        const ShipRecord& J = ship_at(w, j);
         if (J.w32 != ships || J.w34 != ship || J.w38 != 1) continue;  // [BYTES seg8:0x2e1d-0x2e39]
-        const ShipRecord& S = sh(w, ship);
+        const ShipRecord& S = ship_at(w, ship);
         const std::uint8_t sac = ship_b(S, 0xac), sad = ship_b(S, 0xad);
         const std::uint8_t jac = ship_b(J, 0xac), jad = ship_b(J, 0xad);
         int code;

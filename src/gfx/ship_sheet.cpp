@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "base/arith16.h"
+
 namespace is::gfx {
 
 const std::array<std::int16_t, 16> kSheetSin = {0,   196,  362,  473,  512,  473,  362,  196,
@@ -18,13 +20,10 @@ const std::array<std::int16_t, 16> kSheetCos = {-512, -473, -362, -196, 0,   196
 
 namespace {
 
-std::int16_t w16(long v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xffff)); }
-std::uint8_t b8(int v) { return static_cast<std::uint8_t>(v & 0xff); }
-
 int brightness(long r1, long g1, long b1) {
     const long q = (r1 * r1 + b1 * b1 + g1 * g1) / 3;  // seg3:0xfe products, seg3:0x130 divide
     const long m = (std::labs(r1) + std::labs(g1) + std::labs(b1)) / 3;
-    return newton_root(w16(m), q);
+    return newton_root(lo16(m), q);
 }
 
 // The intensity and colour buffers of one rendered row: 2h x 2h bytes each, memory rows.
@@ -122,7 +121,7 @@ int newton_root(long x, long q) {
         if (x < 2) x = 2;
         x += (q - x * x) / (2 * x);
     }
-    return w16(x);
+    return lo16(x);
 }
 
 int colour_brightness(Rgb c) {
@@ -299,8 +298,8 @@ ShipSheet render_ship_sheet(const fmt::Dib& body, const std::vector<std::uint32_
                         marker = true;
                     } else {
                         const int L1 = bright[nib];
-                        half_l = static_cast<std::int8_t>(b8(L1 >> 1));
-                        quarter_l = static_cast<std::int8_t>(b8(L1 >> 2));
+                        half_l = static_cast<std::int8_t>(lo8(L1 >> 1));
+                        quarter_l = static_cast<std::int8_t>(lo8(L1 >> 2));
                         grp = group[nib + 1];
                         const int pl = nib >= 10 ? 1 : 0;
                         if (pl == L) {
@@ -327,12 +326,12 @@ ShipSheet render_ship_sheet(const fmt::Dib& body, const std::vector<std::uint32_
                     }
                     const long p = 2L * x + 2L * y * S;  // local_98
                     if (!skip) {
-                        const std::uint8_t cv = b8(grp * 2 + L);
+                        const std::uint8_t cv = lo8(grp * 2 + L);
                         at(colbuf, p) = cv;
                         at(colbuf, p + 1) = cv;
                         at(colbuf, p + S) = cv;
                         at(colbuf, p + S + 1) = cv;
-                        const auto add = [&](long i, int v) { at(ink, i) = b8(at(ink, i) + v); };
+                        const auto add = [&](long i, int v) { at(ink, i) = lo8(at(ink, i) + v); };
                         add(p, half_l);
                         add(p + 1, half_l);
                         add(p + S, half_l);
@@ -377,7 +376,7 @@ ShipSheet render_ship_sheet(const fmt::Dib& body, const std::vector<std::uint32_
                     if (c0 == 2 || layer != 2) {
                         auto& I = B.ink[static_cast<std::size_t>(2 * r + layer)];
                         at(I, dst) = at(I, from);
-                        at(C, dst) = b8(at(C, from) + 101);
+                        at(C, dst) = lo8(at(C, from) + 101);
                     }
                 };
                 if (c0 != cl) {
@@ -411,8 +410,8 @@ ShipSheet render_ship_sheet(const fmt::Dib& body, const std::vector<std::uint32_
                         const std::size_t i = static_cast<std::size_t>(y) * S + x;
                         if (src[i] <= 30) continue;
                         const int a = h - x, b = h - y;
-                        const std::int16_t u = w16(static_cast<long>(kSheetCos[d]) * a - static_cast<long>(kSheetSin[d]) * b);
-                        const std::int16_t v = w16(static_cast<long>(kSheetCos[d]) * b + static_cast<long>(kSheetSin[d]) * a);
+                        const std::int16_t u = lo16(static_cast<long>(kSheetCos[d]) * a - static_cast<long>(kSheetSin[d]) * b);
+                        const std::int16_t v = lo16(static_cast<long>(kSheetCos[d]) * b + static_cast<long>(kSheetSin[d]) * a);
                         const int X = (u >> 9) + h, Y = (v >> 9) + h;
                         if (X < 0 || X >= S || Y < 0 || Y >= S) continue;
                         const std::size_t j = static_cast<std::size_t>(Y) * S + X;
@@ -488,7 +487,7 @@ ShipSheet render_ship_sheet(const fmt::Dib& body, const std::vector<std::uint32_
                                     colour = C[static_cast<std::size_t>(i)];
                                 }
                             }
-                            avg = cnt ? b8(sum / cnt) : 0;
+                            avg = cnt ? lo8(sum / cnt) : 0;
                         } else {
                             const std::size_t p = static_cast<std::size_t>(y) * S + x;  // (2x >> 1)
                             avg = I[p];
@@ -511,12 +510,12 @@ ShipSheet render_ship_sheet(const fmt::Dib& body, const std::vector<std::uint32_
                         if (gi < tab.size() && palette.kind0) {
                             const Group& gr = tab[gi];
                             if (gr.t_hi < 2 * avg) {  // [BYTES ISPACE.DLL seg6:0x4cd2-0x4d9d]
-                                const int den = w16(gr.t_lo - gr.t_hi);
-                                const long num = static_cast<long>(w16(gr.hi - gr.lo)) * w16(avg - gr.t_hi);
+                                const int den = lo16(gr.t_lo - gr.t_hi);
+                                const long num = static_cast<long>(lo16(gr.hi - gr.lo)) * lo16(avg - gr.t_hi);
                                 // den = 0 (T(lo) = T(hi)) faults the original's long divide
                                 // seg3:0x130; the port takes 0 [DESIGN]. The clamp to lo..hi
                                 // follows the divide, within the range above.
-                                int pv = w16(gr.hi - (den ? num / den : 0));
+                                int pv = lo16(gr.hi - (den ? num / den : 0));
                                 if (pv < gr.lo)
                                     pv = gr.lo;
                                 else if (pv > gr.hi)
@@ -524,7 +523,7 @@ ShipSheet render_ship_sheet(const fmt::Dib& body, const std::vector<std::uint32_
                                 pix = nearest_ramp_entry(pal, avg, gr.lo, gr.hi, pv) & 0xff;
                             }
                         }
-                        const std::uint8_t v8 = b8(pix);
+                        const std::uint8_t v8 = lo8(pix);
                         put(d * pitch + static_cast<long>(y) * stride + x + base, v8);
                         if (N > 1) {  // the quarter turns [BYTES ISPACE.DLL seg6:0x4df9-0x4f8b]
                             put(static_cast<long>(H - y - 1) * stride + (d + 8) * pitch - x + H + base - 1, v8);

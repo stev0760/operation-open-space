@@ -3,8 +3,10 @@
 #include <cstdint>
 
 #include "doctest.h"
+#include "base/arith16.h"
 #include "world/bounce.h"
 
+using namespace is;
 using namespace is::world;
 
 namespace {
@@ -28,9 +30,9 @@ TEST_CASE("bounce: seg2:0x850 returns 1 at (0, 0) and one Newton step otherwise"
     CHECK(hyp32(60, -90) == 108);
     CHECK(hyp32(60, -120) == 135);
     CHECK(hyp32(1, 0) == 1);
-    CHECK(ldiv32(-7, 2) == -3);
-    CHECK(ldiv32(7, -2) == -3);
-    CHECK(lmul32(0x10000, 0x10000) == 0);
+    CHECK(div32(-7, 2) == -3);
+    CHECK(div32(7, -2) == -3);
+    CHECK(mul32(0x10000, 0x10000) == 0);
 }
 
 TEST_CASE("bounce V1: head-on, rock A against ship B") {

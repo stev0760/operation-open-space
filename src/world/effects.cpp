@@ -2,6 +2,9 @@
 // arithmetic is 16-bit where the original's is (ADR 0013 decision 7).
 #include "world/effects.h"
 
+#include "base/arith16.h"
+#include "base/index.h"
+#include "world/record_checks.h"
 #include "world/rescale.h"
 
 #include "world/missile.h"
@@ -14,27 +17,8 @@ namespace is::world {
 
 namespace {
 
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
-
-Point16 screen_of(const EffectCtx& c, std::int16_t x, std::int16_t y) {
-    return c.to_screen ? c.to_screen(x, y) : Point16{};
-}
-
-bool record_ok(const Pools& p, int pool, int rec) {
-    return pool >= 0 && pool < kPoolCount && rec >= 0 && rec < p.records(pool);
-}
-
 DcId slot_dc(const EffectCtx& c, int slot) {
     return c.images && slot >= 0 && slot < kImageSlots ? (*c.images)[ix(slot)] : kDcNone;
-}
-
-// seg8:0x1290(N, g) in declaration order (Pascal, `retf 8`): g = 3 when g < 3, then the low
-// word of (N / g + g) sar 1, 32-bit (core.md "The intercept", C005) [BYTES seg8:0x129d
-// seg8:0x12a4 seg8:0x12b2 seg8:0x12b6 seg8:0x12ba] (M4 s4 fixer: the parameters in the
-// original's order).
-std::int16_t mass_scale(std::int32_t n, std::int32_t g) {
-    const std::int32_t m = g > 3 ? g : 3;
-    return lo16(sar32(n / m + m, 1));
 }
 
 }  // namespace
@@ -42,6 +26,15 @@ std::int16_t mass_scale(std::int32_t n, std::int32_t g) {
 EffectState& effect_state() {
     static EffectState s;
     return s;
+}
+
+PodRecord& pod_record(int rec) {
+    static PodRecord scratch;
+    if (rec < 0 || rec >= kPodRecords) {
+        scratch = PodRecord{};
+        return scratch;
+    }
+    return effect_state().pods[ix(rec)];
 }
 
 void release_piece_sources(EffectState& st) {
@@ -145,18 +138,18 @@ void effect_frame(EffectCtx& c, int k) {
                 // seg7:0x1208 when the player is in play, DGROUP:0x951a = 0 and its byte
                 // DGROUP:0x717c (+0xec) != 0 (verified claim 11, extra) [BYTES seg8:0x40b9-0x40e4].
                 const int ps = w.roles.ships;
-                if (record_ok(w.pools, ps, w.player) && w.player >= 0 && w.player < kShipCount &&
+                if (rec_ok(w.pools, ps, w.player) && w.player >= 0 && w.player < kShipCount &&
                     w.pools.rec(ps, w.player).state == 0 && c.in.autopilot == 0 &&
                     w.ships[ix(w.player)].bec != 0)
                     c.host.player_sprite();
                 // 0x6a for a ship source in play, type != 1 [BYTES seg8:0x40e9-0x4125].
-                if (e.pool == w.roles.ships && record_ok(w.pools, e.pool, e.rec) &&
+                if (e.pool == w.roles.ships && rec_ok(w.pools, e.pool, e.rec) &&
                     w.pools.rec(e.pool, e.rec).state == 0 && e.type != 1)
                     c.host.sound(0x6a, e.pool, e.rec, 1);
                 // The source's square, type != 1, any pool [BYTES seg8:0x4128-0x4187].
-                if (e.type != 1 && record_ok(w.pools, e.pool, e.rec)) {
+                if (e.type != 1 && rec_ok(w.pools, e.pool, e.rec)) {
                     const ObjectRecord& src = w.pools.rec(e.pool, e.rec);
-                    const Point16 p = screen_of(c, src.x, src.y);
+                    const Point16 p = screen_or_origin(c.to_screen, src.x, src.y);
                     if (c.out) c.out->pat_blt(kDcWindow, p.x, p.y, src.size, src.size, kBlackness);
                 }
             }
@@ -245,7 +238,7 @@ PieceAccel piece_accel(int i0, int j0, int c) {
 // seg7:0x342e [BYTES seg7:0x343d-0x3759]
 void pieces_setup_break(EffectCtx& c, int e, int pool, int rec) {
     if (e < 0 || e >= kPieceEntries) return;  // [DESIGN]
-    const bool ok = record_ok(c.w.pools, pool, rec);  // [DESIGN] bounds: a missing record reads 0
+    const bool ok = rec_ok(c.w.pools, pool, rec);  // [DESIGN] bounds: a missing record reads 0
     const ObjectRecord zero{};
     const ObjectRecord& o = ok ? c.w.pools.rec(pool, rec) : zero;
     const std::int16_t s = idiv16(o.size, 5);  // [BYTES seg7:0x344b-0x3455]
@@ -278,7 +271,7 @@ void pieces_setup_burst(EffectCtx& c, int e, int pool, int rec) {
         const ShotState& sh = c.shots ? *c.shots : shot_state();
         vx = sh.word(rec, shot::kVx);  // DGROUP:0x6108 + 0x94·rec
         vy = sh.word(rec, shot::kVy);  // DGROUP:0x610a
-    } else if (record_ok(c.w.pools, pool, rec)) {  // [BYTES seg8:0x96bb-0x96d6]
+    } else if (rec_ok(c.w.pools, pool, rec)) {  // [BYTES seg8:0x96bb-0x96d6]
         vx = c.w.pools.rec(pool, rec).vx;
         vy = c.w.pools.rec(pool, rec).vy;
     }
@@ -312,7 +305,7 @@ void piece_screen(EffectCtx& c, int e, int i, int j) {
     const int n = piece_index(e, i, j);
     if (n < 0) return;  // [DESIGN]
     EffectPiece& p = c.st.pieces[ix(n)];
-    const Point16 pt = screen_of(c, p.wx, p.wy);  // seg8:0x29ea(dword +0x18) [BYTES seg8:0x7fc]
+    const Point16 pt = screen_or_origin(c.to_screen, p.wx, p.wy);  // seg8:0x29ea(dword +0x18) [BYTES seg8:0x7fc]
     p.sx = pt.x;          // [BYTES seg8:0x808 seg8:0x80f]
     p.sy = pt.y;
     p.old_x = p.prev_x;   // [BYTES seg8:0x813-0x81f]
@@ -352,7 +345,7 @@ void piece_frame(EffectCtx& c, int k) {
             pieces_setup_burst(c, k, e.pool, e.rec);  // [BYTES seg8:0x427a-0x4289]
         // The source's square for a pool not above DGROUP:0x9324 (signed `jg`): never the gun's 0x1e
         // [BYTES seg8:0x4291-0x42c7].
-        if (!(e.pool > w.roles.ships) && record_ok(w.pools, e.pool, e.rec) && c.out) {
+        if (!(e.pool > w.roles.ships) && rec_ok(w.pools, e.pool, e.rec) && c.out) {
             const ObjectRecord& o = w.pools.rec(e.pool, e.rec);
             c.out->pat_blt(kDcWindow, o.scr_x, o.scr_y, o.size, o.size, kBlackness);
         }
@@ -368,7 +361,7 @@ void piece_frame(EffectCtx& c, int k) {
             const std::int16_t side = e.side;  // +0x0c
             if (e.type == 6) {
                 // The object's +0x24 read again on every piece [BYTES seg8:0x449b-0x44be].
-                gap = record_ok(w.pools, e.pool, e.rec) ? w.pools.rec(e.pool, e.rec).gap : std::int16_t{0};
+                gap = rec_ok(w.pools, e.pool, e.rec) ? w.pools.rec(e.pool, e.rec).gap : std::int16_t{0};
                 if (c.out)  // [BYTES seg8:0x44cf-0x4517]: source x takes i, y takes j
                     c.out->bit_blt(kDcWindow, p.sx, p.sy, side, side, c.st.piece_src[ix(k)],
                                    add16(mul16(side, i), gap), add16(mul16(side, j), gap), kSrcCopy);
@@ -419,7 +412,7 @@ void blast(EffectCtx& c, int k) {
     const std::int16_t sp = e.pool, sr = e.rec, type = e.type;  // [bp-6], [bp-8], [bp-4]
     const EffectPoint pt = c.st.sides.point[ix(k)];               // [bp-0x24], [bp-0x22]
     if (c.in.dg_1318 > 6) return;  // signed [BYTES seg8:0x5aec seg8:0x5af1 seg8:0x5af3] (C001)
-    if (!record_ok(w.pools, sp, sr)) return;  // [DESIGN] bounds
+    if (!rec_ok(w.pools, sp, sr)) return;  // [DESIGN] bounds
     Pools& pools = w.pools;
     for (int p = w.roles.radar_first; p <= w.roles.ships && p < kPoolCount; ++p) {  // [BYTES seg8:0x5af6 seg8:0x5dd6]
         for (int r = 0; r < pools.in_use(p) && r < pools.records(p); ++r) {  // [BYTES seg8:0x5c9f-0x5cab]
@@ -447,7 +440,7 @@ void blast(EffectCtx& c, int k) {
             const std::int16_t bc = b > 7 ? std::int16_t{7} : b;
             if (!(mul16(add16(bc, 8), 15) > d)) continue;  // [BYTES seg8:0x5d85-0x5d90]
             std::int16_t amount = idiv16(mul16(b, 600), d);  // [BYTES seg8:0x5d9c-0x5da4]
-            std::int16_t m = mass_scale(pools.rec(p, r).mass, 25);  // seg8:0x1290(mass, 25) [BYTES seg8:0x5dc0] (C005)
+            std::int16_t m = lo16(newton_sqrt_step(25, pools.rec(p, r).mass));  // seg8:0x1290(mass, 25) [BYTES seg8:0x5dc0] (C005)
             if (m < 1) m = 1;                                       // [BYTES seg8:0x5dc5-0x5dcd]
             amount = idiv16(mul16(amount, 15), m);                  // [BYTES seg8:0x5b22-0x5b29]
             if (p == 2) amount = mul16(amount, 3);                  // [BYTES seg8:0x5b2c-0x5b38]
@@ -467,7 +460,7 @@ void blast(EffectCtx& c, int k) {
             c.host.hit(p, r, sp, sr, sub16(0, amount));  // seg8:0x5df2 [BYTES seg8:0x5bb2]
             if (c.dg_b0c) *c.dg_b0c = 1;                 // [BYTES seg8:0x5bb8]
             // The push, with the record read again after the dispatcher [BYTES seg8:0x5bbe-0x5c98].
-            if (!record_ok(pools, p, r) || !record_ok(pools, sp, sr)) continue;  // [DESIGN]
+            if (!rec_ok(pools, p, r) || !rec_ok(pools, sp, sr)) continue;  // [DESIGN]
             ObjectRecord& o = pools.rec(p, r);
             const std::int16_t mm = idiv16(add16(o.mass, 100), 100);
             const std::int16_t d10 = idiv16(d, 10);
@@ -490,7 +483,7 @@ void blast(EffectCtx& c, int k) {
 void ship_destroyed(EffectCtx& c, int pool, int ship) {
     (void)pool;  // the routine reads only the ship [BYTES seg16:0x8f3]
     World& w = c.w;
-    if (ship < 0 || ship >= kShipCount || !record_ok(w.pools, w.roles.ships, ship)) return;  // [DESIGN]
+    if (ship < 0 || ship >= kShipCount || !rec_ok(w.pools, w.roles.ships, ship)) return;  // [DESIGN]
     ShipRecord& s = w.ships[ix(ship)];
     if (s.radar_hide == 1 && w.w9130 == 0) return;  // byte +0x147 [BYTES seg16:0x8f8-0x904]
     const std::uint32_t now = c.in.now;
@@ -525,7 +518,7 @@ void ship_destroyed(EffectCtx& c, int pool, int ship) {
         bool flag = true;
         for (int k = 0; k <= w.last_ship && k < kShipCount; ++k) {
             if (k == w.player || w.ships[ix(k)].bec == 0) continue;
-            if (record_ok(w.pools, kPoolShips, k) && w.pools.rec(kPoolShips, k).state == 0) flag = false;
+            if (rec_ok(w.pools, kPoolShips, k) && w.pools.rec(kPoolShips, k).state == 0) flag = false;
         }
         if (ship == w.player) flag = true;
         if (flag) w.gate[0].w12 = -1;  // DGROUP:0x668a (update.cpp ship_entry)
@@ -578,7 +571,7 @@ void object_destroyed(EffectCtx& c, int pool, int rec) {
     Pools& pools = w.pools;
     if (pool < 0 || pool >= kPoolCount) return;  // [DESIGN]
     if (!pools.destroy_index_ok(pool, static_cast<std::int16_t>(rec), w.roles.ships, w.last_ship)) return;
-    if (!record_ok(pools, pool, rec)) return;  // [DESIGN] storage bound
+    if (!rec_ok(pools, pool, rec)) return;  // [DESIGN] storage bound
     const std::uint32_t now = c.in.now;
     if (pool == 4) w.w698c = now + 10000u;  // DGROUP:0x698c, World::w698c [BYTES seg12:0x2787-0x279d]
     // A pool-8 record of kind 1 (DGROUP:0x3d6c + 0x34·rec) keeps its square and its state
@@ -586,7 +579,7 @@ void object_destroyed(EffectCtx& c, int pool, int rec) {
     const bool kind1 = pool == kPoolGatePosts && rec < kPool8Max && w.pool8[ix(rec)].at(0x1c) == 1;
     if (!kind1) {
         const ObjectRecord& o = pools.rec(pool, rec);
-        const Point16 p = screen_of(c, o.x, o.y);  // seg8:0x29ea [BYTES seg12:0x27ce]
+        const Point16 p = screen_or_origin(c.to_screen, o.x, o.y);  // seg8:0x29ea [BYTES seg12:0x27ce]
         if (in_play_area(p.x, p.y, w.W, w.H) && c.out)  // [BYTES seg12:0x27da-0x2803]
             c.out->pat_blt(kDcWindow, o.scr_x, o.scr_y, o.size, o.size, kBlackness);
     }
@@ -625,7 +618,7 @@ void object_destroyed(EffectCtx& c, int pool, int rec) {
             wp.y = add16(add16(off, half), o.y);
         }
         c.st.sides.point[ix(s)] = wp;
-        const Point16 sc = screen_of(c, wp.x, wp.y);  // seg8:0x29ea [BYTES seg12:0x2a28-0x2a38]
+        const Point16 sc = screen_or_origin(c.to_screen, wp.x, wp.y);  // seg8:0x29ea [BYTES seg12:0x2a28-0x2a38]
         c.st.sides.centre[ix(s)] = EffectPoint{sc.x, sc.y};
         w.w9430 = add16(w.w9430, 1);  // [BYTES seg12:0x2a3c]
     }
@@ -651,7 +644,7 @@ void object_destroyed(EffectCtx& c, int pool, int rec) {
 
 void pickup_destroyed(CollideCtx& x, int pool, int rec) {
     World& w = x.w;
-    if (!record_ok(w.pools, pool, rec)) return;  // [DESIGN] bounds
+    if (!rec_ok(w.pools, pool, rec)) return;  // [DESIGN] bounds
     ObjectRecord& o = w.pools.rec(pool, rec);
     if (o.state == 0) {  // [BYTES seg7:0x2e1f-0x2e24]
         o.state = 1;     // [BYTES seg7:0x2e28]

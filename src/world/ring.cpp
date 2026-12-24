@@ -5,14 +5,13 @@
 #include <array>
 #include <cstddef>
 
-#include "world/ambulance.h"
+#include "base/arith16.h"
+#include "base/index.h"
 #include "world/collide.h"
 
 namespace is::world {
 
 namespace {
-
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
 
 // One of the eight placements of an iteration, in code order [BYTES seg11:0x8b02-0x8b77
 // seg11:0x8b8a-0x8c02 seg11:0x8c15-0x8c8d seg11:0x8ca0-0x8d16 seg11:0x8d29-0x8da1
@@ -98,7 +97,7 @@ RingResult ring_of_death(World& w, EffectSides& sides, std::uint32_t now, int po
         // pushed first (Pascal); a / 4 is `cwd; and dx, 3; add; sar 2` [BYTES seg11:0x8f63-0x8f93].
         const std::int16_t n = sub16(mul16(R, R), mul16(a, a));
         const std::int16_t g = sub16(R, idiv16(a, 4));
-        const std::int16_t b = lo16(newton_root(n, g));
+        const std::int16_t b = lo16(newton_sqrt_step(g, n));
         const std::int16_t A8 = shl16(a, 3), AS = sprite_side(a, size);  // [bp-0x14], [bp-0xe] [BYTES seg11:0x8f96-0x8faa]
         const std::int16_t B8 = shl16(b, 3), BS = sprite_side(b, size);  // [bp-0x16], [bp-0x12] [BYTES seg11:0x8fad-0x8fbd]
         std::int16_t from = l;  // [bp-0xa] = [bp-8] [BYTES seg11:0x8fc0-0x8fc3]

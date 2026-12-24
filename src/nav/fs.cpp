@@ -1,13 +1,13 @@
 #include "nav/fs.h"
 
+#include "base/ascii.h"
+
 #include <algorithm>
 #include <cstdio>
 
 namespace is::nav {
 
 namespace {
-
-char up(char c) { return c >= 'a' && c <= 'z' ? static_cast<char>(c - 0x20) : c; }
 
 bool part_match(const std::string& s, const std::string& m) {
     std::size_t i = 0;
@@ -17,7 +17,7 @@ bool part_match(const std::string& s, const std::string& m) {
             if (i < s.size()) ++i;  // '?' also matches the end of the part
             continue;
         }
-        if (i >= s.size() || up(s[i]) != up(m[j])) return false;
+        if (i >= s.size() || ascii_upper(s[i]) != ascii_upper(m[j])) return false;
         ++i;
     }
     return i == s.size();
@@ -37,7 +37,7 @@ void split83(const std::string& n, std::string& base, std::string& ext) {
 }  // namespace
 
 std::string upper(std::string s) {
-    for (char& c : s) c = up(c);
+    for (char& c : s) c = ascii_upper(c);
     return s;
 }
 
@@ -66,7 +66,7 @@ std::string short_name(const std::string& long_name) {
         for (char c : in) {
             if (c == ' ' || c == '.') continue;
             if (c == '+' || c == ',' || c == ';' || c == '=' || c == '[' || c == ']') c = '_';
-            if (out.size() < max) out += up(c);
+            if (out.size() < max) out += ascii_upper(c);
         }
         return out;
     };
@@ -165,17 +165,17 @@ std::vector<std::string> components(const std::string& path) {
 }  // namespace
 
 void MemFs::add_drive(char letter, DriveType type, const std::string& label) {
-    auto& d = drives_[up(letter)];
+    auto& d = drives_[ascii_upper(letter)];
     d.type = type;
     d.label = label;
 }
 
 MemFs::Node* MemFs::lookup(const std::string& dir, bool create) {
     if (dir.size() < 2 || dir[1] != ':') return nullptr;
-    auto it = drives_.find(up(dir[0]));
+    auto it = drives_.find(ascii_upper(dir[0]));
     if (it == drives_.end()) {
         if (!create) return nullptr;
-        it = drives_.emplace(up(dir[0]), DriveInfo{}).first;
+        it = drives_.emplace(ascii_upper(dir[0]), DriveInfo{}).first;
     }
     Node* n = &it->second.root;
     for (const std::string& c : components(dir)) {
@@ -231,7 +231,7 @@ std::unique_ptr<Search> MemFs::find(const std::string& pattern, unsigned attr) {
 }
 
 bool MemFs::volume_label(char letter, std::string& label) {
-    const auto it = drives_.find(up(letter));
+    const auto it = drives_.find(ascii_upper(letter));
     if (it == drives_.end() || it->second.label.empty()) return false;
     label = it->second.label;
     return true;

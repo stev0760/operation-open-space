@@ -573,7 +573,7 @@ TEST_CASE("seg8:0x1e32: the pen phase runs 0 ... 3 [BYTES seg8:0x1e41-0x1e4c]") 
 }
 
 TEST_CASE("seg8:0x1e32: the HANDCUFFS rope beyond 300 cells [BYTES seg8:0x20d8-0x2393]") {
-    // The rock 320 cells east of the holder, both at rest: v = newton_root(0, 0) = 1, e = (-320, 0)
+    // The rock 320 cells east of the holder, both at rest: v = newton_sqrt_step(0, 0) = 1, e = (-320, 0)
     // px, dot 0, X = 20·50 = 1000: aT = 1000 / 100 = 10, T.vx += 10·-320 / 320 = -10; aH = 1000 / 200
     // = 5, H.vx -= 5·-320 / 320.
     Rig r;
@@ -589,7 +589,7 @@ TEST_CASE("seg8:0x1e32: the HANDCUFFS rope beyond 300 cells [BYTES seg8:0x20d8-0
     CHECK(r.st.impulse_h == 5);
     CHECK(t.x == 12800 + 2560 - 10);
     SUBCASE("the next call carries a third of the impulses (Omission L)") {
-        // dvx = -15, v = newton_root(225, 15) = 15, dot = 4800 >= 0: aT = 10, aH = 5;
+        // dvx = -15, v = newton_sqrt_step(15, 225) = 15, dot = 4800 >= 0: aT = 10, aH = 5;
         // T.vx += (10 / 3 + 10)·-320 / 320 = -13; H.vx -= (5 / 3 + 5)·-320 / 320 = -6.
         tether_follow(r.c, kPoolRocks, 0);
         CHECK(t.vx == -23);

@@ -14,6 +14,9 @@
 #include <utility>
 
 #include "app/app.h"
+#include "app/game_ini.h"
+#include "app/ship_dir.h"
+#include "app/store_string.h"
 #include "assets/asset_store.h"
 #include "audio/audio.h"
 #include "briefing/debriefing.h"
@@ -83,7 +86,7 @@ std::unique_ptr<GdiCanvas> g_canvas;
 
 // The player's design as the panels read it (hud/design.h), from the MASTER.SHP record the
 // world set-up flies (INI MainShip, the first record when it is missing) and its MASTER.BOD
-// body, with the ship-path rule of src/world/hooks.cpp ship_dir. The world set-up does not
+// body, with the ship-path rule of app/ship_dir.h. The world set-up does not
 // hand the HUD its design record yet (seg14:0x1b84 and seg14:0x21ea-0x21f6 are the world's,
 // M5), so the HUD reads the same two records itself [DESIGN, M3 stage 4].
 struct PlayerDesign {
@@ -94,21 +97,6 @@ struct PlayerDesign {
 };
 PlayerDesign g_design;
 
-std::filesystem::path ship_dir() {
-    std::error_code ec;
-    std::string s;
-    try {
-        if (g.ini) s = g.ini->get_string(settings::kGameSection, "ShipPath", "", 0x6d);
-    } catch (const std::exception&) {
-    }
-    if (!s.empty()) {
-        const std::filesystem::path p(app::widen(s));
-        if (std::filesystem::exists(p / L"MASTER.SHP", ec)) return p;
-    }
-    if (std::filesystem::exists(g.asset_dir / L"SHIPS" / L"MASTER.SHP", ec)) return g.asset_dir / L"SHIPS";
-    return g.asset_dir;
-}
-
 }  // namespace
 
 void refresh_player_design() {
@@ -117,7 +105,7 @@ void refresh_player_design() {
     try {
         std::string name = "EAGLE";
         if (g.ini) name = g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20);
-        const assets::Ships ships = g.store->ships(ship_dir());
+        const assets::Ships ships = g.store->ships(app::wave_ship_dir());
         const fmt::ShipRecord* shp = ships.find(name);
         if (!shp && !ships.ships.records.empty()) shp = &ships.ships.records.front();
         const fmt::BodyRecord* body = shp ? ships.body(*shp) : nullptr;
@@ -168,15 +156,7 @@ namespace {
 // The dispatcher's words (DGROUP:0x8740, 0x8768, 0x87b8, 0x8db0, 0x1cb0 ... 0x1cb6).
 MessageState g_msg;
 
-std::string lang_text(int id) {
-    try {
-        if (g.store)
-            if (auto s = g.store->find_string(static_cast<std::uint16_t>(id))) return *s;
-    } catch (const std::exception& x) {
-        app::log("hud: string " + std::to_string(id) + ": " + x.what());
-    }
-    return {};
-}
+std::string lang_text(int id) { return app::store_string(id, "hud: "); }
 
 // ---- M5 s3 integrate: the names of the wave's ships
 
@@ -209,15 +189,6 @@ std::string ship_name_8e60(int i) {
         world::guard_todo(once, "seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
     }
     return n.text;
-}
-
-// seg13:0x218a(team, buf): INI [Teams] Team<team + 1>, 20 bytes [BYTES seg13:0x2197-0x21fa].
-std::string team_name_218a(int team) {
-    try {
-        if (g.ini) return g.ini->get_string("Teams", "Team" + std::to_string(team + 1), "", 20);
-    } catch (const std::exception&) {
-    }
-    return {};
 }
 
 // seg3:0x6ec's surroundings for the program (messages.h): the World, the flight role's frame
@@ -318,7 +289,7 @@ public:
     std::string team_name(int ship) override {
         if (links().team_name) return links().team_name(ship);
         if (ship < 0 || ship >= world::kShipCount) return {};
-        return team_name_218a(world::design_team(w(), w().ship(ship).design_index));
+        return app::ini_team_name(world::design_team(w(), w().ship(ship).design_index));
     }
     int attitude(int a, int b) const override { return world::relation(w(), a, b); }  // seg13:0x2688
     std::string taunt() const override { return w().pilot.taunt; }                  // DGROUP:0x8d38
@@ -367,15 +338,7 @@ public:
     shell::PlayArea area() const override { return g.area; }
     bool border() const override { return g.keys.border != 0; }
     std::uint32_t now() const override { return g.game.now(); }
-    std::string lang(int id) override {
-        try {
-            if (g.store)
-                if (auto s = g.store->find_string(static_cast<std::uint16_t>(id))) return *s;
-        } catch (const std::exception& x) {
-            app::log("hud: string " + std::to_string(id) + ": " + x.what());
-        }
-        return {};
-    }
+    std::string lang(int id) override { return hud::lang_text(id); }
     bool monochrome() const override { return g.depth == 1; }  // DGROUP:0x90ee
     void log(const std::string& s) override { app::log(s); }
     // srand(GetCurrentTime()): the low word of the port's tick (ADR 0001 decision 5) [DESIGN].
@@ -674,7 +637,7 @@ public:
             else if (tr == world::design_team(w(), w().ship(w().player).design_index))
                 t960a_ = lang(0x142);
             else
-                t960a_ = team_name_218a(tr);
+                t960a_ = app::ini_team_name(tr);
             t9628_ = ship_name_8e60(r);
         } else if (p == 0 && r >= 0 && r < world::kIconRecords) {
             // seg3:0x259-0x2c6: the icon's file name (DGROUP:0x57b4 + 0x23·rec), then
@@ -1267,10 +1230,10 @@ public:
     std::string lang_text(int, int) override { return {}; }  // the desk monitor's only (state 0)
     // seg15:0x2a08's GetPrivateProfileString into 20 bytes [BYTES seg15:0x2a39-0x2a50].
     std::string ini(const char* key, const char* def) override {
-        return g.ini ? g.ini->get_string(settings::kGameSection, key, def, 20) : std::string(def);
+        return app::ini_string(key, def, 20);
     }
     int ini_int(const char* key, int def) override {
-        return g.ini ? g.ini->get_int(settings::kGameSection, key, def) : def;
+        return app::ini_int(key, def);
     }
     desk::Clock clock() override { return {}; }  // the desk monitor's only (state 0)
     int rand() override { return shell::game_rng().rand(); }
@@ -1454,11 +1417,7 @@ void ProgramVisitHost::options_dialog() {
     e.write_main_ship = [](const std::string& name) {
         if (!g.ini) return;
         g.ini->set(settings::kGameSection, "MainShip", name);
-        try {
-            g.ini->save();
-        } catch (const std::exception& x) {
-            app::log(std::string("INSPACE.INI: ") + x.what());
-        }
+        app::save_ini();
     };
     dialogs::AmbulanceEnv a;
     a.env.instance = g.instance;

@@ -4,6 +4,7 @@
 #include "world/callin.h"
 #include "world/cheats.h"
 #include "world/pilot_think.h"
+#include "world/record_checks.h"
 #include "world/relations.h"
 #include "world/world.h"
 
@@ -14,8 +15,6 @@ namespace {
 struct Once {
     bool message = false, ship = false, last = false, crime = false, call = false, say = false;
 } g_once;
-
-bool ship_ok(int i) { return i >= 0 && i < kShipCount; }
 
 // DGROUP:0x9316 as a loop bound over the ship table [DESIGN ADR 0016 decision 2].
 int last_ship(const World& w, const char* address) {

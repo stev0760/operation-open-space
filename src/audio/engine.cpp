@@ -1,6 +1,8 @@
 // The effects engine (engine.h). Every routine cites its original in docs/re/sound.md.
 #include "audio/engine.h"
 
+#include "base/arith16.h"
+
 #include <algorithm>
 #include <cstdlib>
 
@@ -43,10 +45,6 @@ int scale(int d, int stereo_effect) {
     }
 }
 
-// INSPACE's 16-bit words.
-int s16(int v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xffff)); }
-int sar16(int v, int n) { return s16(v) >> (n & 0x1f); }  // `sar r16, cl`: a 386 masks cl to 5 bits
-
 // PtInRect: left <= x < right, top <= y < bottom [REF Win16 SDK PtInRect].
 bool pt_in(const int (&r)[4], Point p) {
     return p.x >= r[0] && p.x < r[2] && p.y >= r[1] && p.y < r[3];
@@ -59,8 +57,8 @@ bool pt_in(const int (&r)[4], Point p) {
 // the point (seg10:0x78cc-0x78e0 push the point first), so each axis is ship - point.
 int cell_distance(Point ship, Point p, int cells_x, int cells_y) {
     auto axis = [](int a, int b, int cells) {
-        int d = s16(sar16(a, 3) - sar16(b, 3));
-        if (std::abs(d) > sar16(cells, 1)) d = s16(sar16(a, 3) + (d < 0 ? cells : -cells) - sar16(b, 3));
+        int d = lo16(sar16(a, 3) - sar16(b, 3));
+        if (std::abs(d) > sar16(cells, 1)) d = lo16(sar16(a, 3) + (d < 0 ? cells : -cells) - sar16(b, 3));
         return d;
     };
     const std::int32_t ax = std::abs(axis(ship.x, p.x, cells_x));  // seg9:0x88ba, then `cwd`
@@ -69,7 +67,7 @@ int cell_distance(Point ship, Point p, int cells_x, int cells_y) {
     // high words), else |dy| + |dx| / 2 [BYTES seg8:0x2951-0x2977].
     const std::int32_t e = ax >= ay ? (ay >> 1) + ax : (ax >> 1) + ay;
     if (e == 0) return 1;  // [BYTES seg8:0x2993 seg8:0x29db]
-    return s16(((ax * ax + ay * ay) / e + e) >> 1);  // seg5:0x314 twice, `idiv ecx`, `sar eax, 1`
+    return lo16(((ax * ax + ay * ay) / e + e) >> 1);  // seg5:0x314 twice, `idiv ecx`, `sar eax, 1`
 }
 
 std::uint8_t slot_flag(int id) {
@@ -601,8 +599,8 @@ void Engine::view_point(Point& p, bool wrap_seg18_test) {
     WaveView v;
     if (!world_.view || !world_.view(v)) return;  // outside a wave Size is 1 [DESIGN]
     if (v.size == 1 || (wrap_seg18_test && world_.seg18 != 0)) return;
-    p.x = s16(v.scr_x + sar16(2 * s16(p.x - v.scr_x), v.size));
-    p.y = s16(v.scr_y + sar16(2 * s16(p.y - v.scr_y), v.size));
+    p.x = lo16(v.scr_x + sar16(2 * lo16(p.x - v.scr_x), shift_count(v.size)));
+    p.y = lo16(v.scr_y + sar16(2 * lo16(p.y - v.scr_y), shift_count(v.size)));
 }
 
 // seg10:0x7896(mode, p) on the source point before seg8:0x29ea [BYTES seg10:0x78a4-0x78c0

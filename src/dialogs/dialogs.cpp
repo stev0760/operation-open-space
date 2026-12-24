@@ -9,11 +9,13 @@
 #include <utility>
 
 #include "assets/asset_store.h"
+#include "base/ascii.h"
 #include "briefing/save_text.h"
 #include "dialogs/preview.h"
 #include "nav/fs.h"
 #include "gfx/win16_edit.h"
 #include "platform/handles_win32.h"
+#include "platform/text_win32.h"
 #include "settings/settings.h"
 
 namespace is::dialogs {
@@ -226,12 +228,6 @@ void build_preview(const Env& env, const fmt::MasterShp& ships, const fmt::Maste
     }
 }
 
-std::string class_of(HWND h) {
-    wchar_t buf[64] = L"";
-    GetClassNameW(h, buf, 64);
-    return narrow(buf);
-}
-
 void load_ships(const Env& env, fmt::MasterShp* ships, fmt::MasterBod* bodies) {
     // seg10:0x406a: ShipPath + MASTER.SHP, count = length / 0x41 [BYTES ISPACE.DLL
     // seg10:0x40c4 seg10:0x4102 seg10:0x4124].
@@ -261,24 +257,6 @@ std::vector<std::uint8_t> read_prefix(const std::filesystem::path& p, std::size_
 
 }  // namespace
 
-std::wstring wide(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
-
-std::string narrow(const std::wstring& w) {
-    if (w.empty()) return {};
-    const int n = WideCharToMultiByte(1252, 0, w.data(), static_cast<int>(w.size()), nullptr, 0,
-                                      nullptr, nullptr);
-    std::string s(static_cast<std::size_t>(n), '\0');
-    WideCharToMultiByte(1252, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr,
-                        nullptr);
-    return s;
-}
-
 bool register_lev_class(HINSTANCE instance) {
     WNDCLASSW existing{};
     if (GetClassInfoW(instance, kLevClass, &existing)) return true;
@@ -307,9 +285,9 @@ std::vector<std::string> list_saves(const std::filesystem::path& local_path) {
         // DEMOGAME/LASTGAME skips compare it exactly, while the game itself writes the
         // names in lower case (formats.md "Names and triggers"). The port takes the short
         // name when the file system has one, else the long name, and upper-cases it [DESIGN].
-        std::string name = narrow(fd.cAlternateFileName[0] ? fd.cAlternateFileName : fd.cFileName);
+        std::string name = platform::narrow(fd.cAlternateFileName[0] ? fd.cAlternateFileName : fd.cFileName);
         for (char& c : name)
-            if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+            c = ascii_upper(c);
         out.push_back(name);
     } while (FindNextFileW(f.get(), &fd));
     return out;  // the search closed here
@@ -393,7 +371,8 @@ void Dialog::set_fonts() {  // ISPACE.DLL seg10:0x602a(hDlg, 0)
     for (HWND c = GetWindow(hwnd_, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
         const auto style = static_cast<std::uint32_t>(GetWindowLongW(c, GWL_STYLE));
         SendMessageW(c, WM_SETFONT,
-                     reinterpret_cast<WPARAM>(bold_child(class_of(c), style) ? bold_.get() : normal_.get()),
+                     reinterpret_cast<WPARAM>(bold_child(platform::window_class_name(c), style) ? bold_.get()
+                                                                                                : normal_.get()),
                      TRUE);
         ShowWindow(c, SW_SHOW);
     }
@@ -432,23 +411,23 @@ void Dialog::set_icon() {
 }
 
 void Dialog::set_text(int id, const std::string& s) {
-    SetDlgItemTextW(hwnd_, id, wide(s).c_str());
+    SetDlgItemTextW(hwnd_, id, platform::widen(s).c_str());
 }
 
 std::string Dialog::text(int id, int max_chars) const {
     std::wstring buf(static_cast<std::size_t>(max_chars) + 1, L'\0');
     const int n = GetDlgItemTextW(hwnd_, id, buf.data(), max_chars + 1);
     buf.resize(static_cast<std::size_t>(n > 0 ? n : 0));
-    return narrow(buf);
+    return platform::narrow(buf);
 }
 
 void Dialog::add(int id, const std::string& s) {
-    SendDlgItemMessageW(hwnd_, id, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(wide(s).c_str()));
+    SendDlgItemMessageW(hwnd_, id, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(platform::widen(s).c_str()));
 }
 
 int Dialog::find(int id, const std::string& s) {
     return static_cast<int>(SendDlgItemMessageW(hwnd_, id, CB_FINDSTRING, static_cast<WPARAM>(-1),
-                                                reinterpret_cast<LPARAM>(wide(s).c_str())));
+                                                reinterpret_cast<LPARAM>(platform::widen(s).c_str())));
 }
 
 void Dialog::select(int id, int index) {
@@ -470,7 +449,7 @@ std::string Dialog::selected_text(int id) const {
     SendDlgItemMessageW(hwnd_, id, CB_GETLBTEXT, static_cast<WPARAM>(i),
                         reinterpret_cast<LPARAM>(buf.data()));
     buf.resize(static_cast<std::size_t>(n));
-    return narrow(buf);
+    return platform::narrow(buf);
 }
 
 void Dialog::write(const std::string& key, const std::string& value) {
@@ -490,7 +469,7 @@ int Dialog::ini_int(const std::string& key, int def) {
 
 int Dialog::box(const std::string& text, UINT flags) {
     if (env_.message_box) return env_.message_box(hwnd_, text, "Inner Space", flags);
-    return MessageBoxW(hwnd_, wide(text).c_str(), L"Inner Space", flags);
+    return MessageBoxW(hwnd_, platform::widen(text).c_str(), L"Inner Space", flags);
 }
 
 std::vector<std::uint8_t> Dialog::lang_resource(int type, int id) const {
@@ -554,7 +533,7 @@ void RestoreGame::fill(int index) {  // ISPACE.DLL seg10:0x1a80
     }
     const std::string name = selected_text(332);
     bool opened = false;
-    const auto bytes = read_prefix(env_.local_path / L"GAMES" / wide(name + ".sav"),
+    const auto bytes = read_prefix(env_.local_path / L"GAMES" / platform::widen(name + ".sav"),
                                    kSaveHeaderRead, &opened);
     if (!opened) return;  // OpenFile failed: nothing changes [BYTES ISPACE.DLL seg10:0x1b0a]
     const auto h = parse_save_header(bytes);

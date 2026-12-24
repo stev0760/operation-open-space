@@ -1,11 +1,9 @@
 // seg12:0x7256, the clipped line (line.h) (M4 s7 TETHER).
 #include "world/line.h"
 
-namespace is::world {
+#include "base/arith16.h"
 
-namespace {
-constexpr std::int32_t sext(std::int16_t v) { return v; }
-}  // namespace
+namespace is::world {
 
 std::optional<LineEnds> clip_line(std::int16_t w, std::int16_t h, std::int16_t x0,
                                   std::int16_t y0, std::int16_t x1, std::int16_t y1) {
@@ -23,14 +21,14 @@ std::optional<LineEnds> clip_line(std::int16_t w, std::int16_t h, std::int16_t x
         if (x0 < 0 && x1 < 0) return std::nullopt;
         if (x0 > w && x1 > w) return std::nullopt;
         // Step 4: the slope and the intercept [BYTES seg12:0x72fa-0x7352].
-        std::int32_t m = rtl_ldiv(rtl_lshl(sext(sub16(y1, y0)), 7), sext(sub16(x1, x0)));
+        std::int32_t m = div32_or_zero(shl32(sext(sub16(y1, y0)), 7), sext(sub16(x1, x0)));
         if (add16(sub16(x0, x1), 1) == 0) x1 = x0;  // [BYTES seg12:0x731e-0x732a]
-        std::int32_t b = sub32(sext(y0), rtl_lsar(rtl_lmul(m, sext(x0)), 7));
+        std::int32_t b = sub32(sext(y0), sar32(mul32(m, sext(x0)), 7));
         // Step 5: the top edge [BYTES seg12:0x7355-0x73c1].
         if (y0 < 0 || y1 < 0) {
             const int i = y0 < 0 ? 0 : 1;
             if (m == 0) return std::nullopt;  // [BYTES seg12:0x7379]
-            const std::int32_t xi = neg32(rtl_ldiv(rtl_lshl(b, 7), m));
+            const std::int32_t xi = neg32(div32_or_zero(shl32(b, 7), m));
             if (xi > 0 && xi < sext(w)) {  // `jl`/`je` reject, then `jae` [BYTES seg12:0x73a0-0x73b6]
                 p[2 * i] = lo16(xi);
                 p[2 * i + 1] = 0;
@@ -40,21 +38,21 @@ std::optional<LineEnds> clip_line(std::int16_t w, std::int16_t h, std::int16_t x
         if (y0 > h || y1 > h) {
             const int i = y0 > h ? 0 : 1;
             if (m == 0) return std::nullopt;  // [BYTES seg12:0x73ea]
-            const std::int32_t xi = rtl_ldiv(rtl_lshl(sub32(sext(h), b), 7), m);
+            const std::int32_t xi = div32_or_zero(shl32(sub32(sext(h), b), 7), m);
             if (xi > 0 && xi < sext(w)) {  // [BYTES seg12:0x740d-0x7427]
                 p[2 * i] = lo16(xi);
                 p[2 * i + 1] = h;
             }
         }
         // Step 7: the inverse slope, with x1 as step 4 left it [BYTES seg12:0x7438-0x7490].
-        m = rtl_ldiv(rtl_lshl(sext(sub16(x1, x0)), 7), sext(sub16(y1, y0)));
+        m = div32_or_zero(shl32(sext(sub16(x1, x0)), 7), sext(sub16(y1, y0)));
         if (add16(sub16(y0, y1), 1) == 0) y1 = y0;  // [BYTES seg12:0x745c-0x7468]
-        b = sub32(sext(x0), rtl_lsar(rtl_lmul(m, sext(y0)), 7));
+        b = sub32(sext(x0), sar32(mul32(m, sext(y0)), 7));
         // Step 8: the left edge [BYTES seg12:0x7493-0x7501] ...
         if (x0 < 0 || x1 < 0) {
             const int i = x0 < 0 ? 0 : 1;
             if (m == 0) return std::nullopt;  // [BYTES seg12:0x74b7]
-            const std::int32_t yi = neg32(rtl_ldiv(rtl_lshl(b, 7), m));
+            const std::int32_t yi = neg32(div32_or_zero(shl32(b, 7), m));
             if (yi > 0 && yi < sext(h)) {  // [BYTES seg12:0x74de-0x74f4]
                 p[2 * i] = 0;
                 p[2 * i + 1] = lo16(yi);
@@ -64,7 +62,7 @@ std::optional<LineEnds> clip_line(std::int16_t w, std::int16_t h, std::int16_t x
         if (x0 > w || x1 > w) {
             const int i = x0 > w ? 0 : 1;
             if (m == 0) return std::nullopt;  // [BYTES seg12:0x7528]
-            const std::int32_t yi = rtl_ldiv(rtl_lshl(sub32(sext(w), b), 7), m);
+            const std::int32_t yi = div32_or_zero(shl32(sub32(sext(w), b), 7), m);
             if (yi > 0 && yi < sext(h)) {  // [BYTES seg12:0x754b-0x7565]
                 p[2 * i] = w;
                 p[2 * i + 1] = lo16(yi);

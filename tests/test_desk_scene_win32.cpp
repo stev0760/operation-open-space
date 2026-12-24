@@ -27,6 +27,7 @@
 #include "formats/res16.h"
 #include "gfx/gfx.h"
 #include "platform/handles_win32.h"
+#include "platform/unique_file.h"
 
 using namespace is;
 using namespace is::desk;
@@ -131,17 +132,16 @@ Compared compare(const Dib32& d, const scene_raster::Image& host) {
 }
 
 void write_ppm(const fs::path& f, const Dib32& d) {
-    std::FILE* o = std::fopen(f.string().c_str(), "wb");
+    const platform::UniqueFile o(std::fopen(f.string().c_str(), "wb"));
     if (!o) return;
-    std::fprintf(o, "P6\n%d %d\n255\n", d.w(), d.h());
+    std::fprintf(o.get(), "P6\n%d %d\n255\n", d.w(), d.h());
     for (int y = 0; y < d.h(); ++y)
         for (int x = 0; x < d.w(); ++x) {
             const std::uint32_t c = d.at(x, y);
             const unsigned char b[3] = {static_cast<unsigned char>(c >> 16), static_cast<unsigned char>(c >> 8),
                                         static_cast<unsigned char>(c)};
-            std::fwrite(b, 1, 3, o);
+            std::fwrite(b, 1, 3, o.get());
         }
-    std::fclose(o);
 }
 
 Op op(Op::Kind k) {

@@ -72,10 +72,10 @@ int trial_day(int dayval, int vidsp, int pdev) {
     return day < 1 ? 200 : day;
 }
 
-std::string format_day(const std::string& format, int day) {
+std::string replace_first_d(const std::string& format, int value) {
     const auto at = format.find("%d");
     if (at == std::string::npos) return format;
-    return format.substr(0, at) + std::to_string(day) + format.substr(at + 2);
+    return format.substr(0, at) + std::to_string(value) + format.substr(at + 2);
 }
 
 TrialLine trial_line(int edition, int invalid, int day, const std::string& s2341,
@@ -91,15 +91,15 @@ TrialLine trial_line(int edition, int invalid, int day, const std::string& s2341
         return t;
     }
     if (edition == 2) {
-        t.text = format_day(s2342, -day);
+        t.text = replace_first_d(s2342, -day);
         return t;
     }
     if (invalid != 0)
         t.text = s2343;
     else if (day < 0)
-        t.text = format_day(s2342, -day);
+        t.text = replace_first_d(s2342, -day);
     else
-        t.text = format_day(s2341, day);
+        t.text = replace_first_d(s2341, day);
     t.order_line = true;
     return t;
 }

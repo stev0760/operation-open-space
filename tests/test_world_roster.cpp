@@ -111,7 +111,7 @@ TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORAC
     CHECK(s.w24 == 1);
     CHECK(sbyte_at(s, 0xe0) == 1);
     CHECK(sbyte_at(s, 0xe1) == 1);
-    CHECK(ship_credit(s) == 150);
+    CHECK(credit_of(s) == 150);
     CHECK(s.resources() == 0);
     CHECK(w.roster[0].met == 1);
     CHECK(w.roster[0].last_wave == 1);
@@ -121,7 +121,7 @@ TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORAC
     s.w26 = 39, s.w28 = 9, s.w2a = 39, s.w2c = 1;
     s.weapon_count[1] = 18;
     s.fuel = 1209;
-    set_ship_credit(s, 250);
+    set_credit(s, 250);
     s.set_resources(3);
     s.kill_value = 500;
 
@@ -143,7 +143,7 @@ TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORAC
     s.w26 = s.w28 = s.w2a = s.w2c = 100;
     s.weapon_count[1] = 20;
     s.fuel = 0;
-    set_ship_credit(s, 0);
+    set_credit(s, 0);
     s.set_resources(0);
     set_byte_at(s, 0xe0, 0);
     s.weapon_slot = 1;
@@ -159,7 +159,7 @@ TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORAC
     CHECK(s.weapon[1] == 8);
     CHECK(s.weapon_count[1] == 18);
     CHECK(s.fuel == 1200);  // 40 x 30, no refill [ORACLE core-0003]
-    CHECK(ship_credit(s) == 250);
+    CHECK(credit_of(s) == 250);
     CHECK(s.resources() == 3);
     CHECK(s.w24 == 1);
     CHECK(sbyte_at(s, 0xe0) == 0);  // kept in the ship record (claim 9)

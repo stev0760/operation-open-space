@@ -1,21 +1,16 @@
 // seg10:0xa332 (lang_format.h).
 #include "briefing/lang_format.h"
 
+#include "base/ascii.h"
+
 namespace is::briefing {
 
 namespace {
-
-// seg6:0xf1a / seg6:0xeb8: signed decimal.
-std::string decimal(long v) { return std::to_string(v); }
 
 // seg11:0x3fd4's letter tests, signed bytes [BYTES seg11:0x3ffa-0x402b].
 bool is_upper_case_letter(char c) {
     const auto v = static_cast<signed char>(c);
     return v < 0x5b && v > 0x40;
-}
-bool is_lower_case_letter(char c) {
-    const auto v = static_cast<signed char>(c);
-    return v < 0x7b && v > 0x60;
 }
 
 }  // namespace
@@ -50,7 +45,7 @@ std::string lang_format(const std::string& f, const std::vector<FArg>& args, con
         case '#':
         case 'd': {  // [BYTES seg10:0xa558]
             const FArg a = take();
-            if (on) out += decimal(static_cast<std::int16_t>(a.v));
+            if (on) out += std::to_string(static_cast<std::int16_t>(a.v));  // seg6:0xf1a / seg6:0xeb8: signed decimal
             if (k == '#') {
                 const FArg id = take();
                 if (on) out += " " + load((static_cast<std::int16_t>(a.v) == 1 ? 0 : 10000) + id.v);
@@ -135,12 +130,12 @@ std::string lang_format(const std::string& f, const std::vector<FArg>& args, con
         case 's':
         case 'v': {
             const FArg a = take();
-            if (on) out += a.is_string ? a.s : decimal(a.v);
+            if (on) out += a.is_string ? a.s : std::to_string(a.v);
             break;
         }
         case 'l': {  // [BYTES seg10:0xa79c seg6:0xeb8]
             const FArg a = take();
-            if (on) out += decimal(static_cast<std::int32_t>(a.v));
+            if (on) out += std::to_string(static_cast<std::int32_t>(a.v));
             break;
         }
         default:  // [BYTES seg10:0xa42f]
@@ -172,7 +167,7 @@ std::string case_3fd4(std::string s, int mode) {
         else if (mode == 1) flag = 1;                             // seg11:0x40f8 -> 0x4012
         char& c = s[static_cast<std::size_t>(i)];
         if (flag != 0) {
-            if (is_lower_case_letter(c)) c = static_cast<char>(c - 0x20);  // seg11:0x3ffa-0x400c
+            c = ascii_upper(c);  // seg11:0x3ffa-0x400c
         } else if (is_upper_case_letter(c)) {
             c = static_cast<char>(c + 0x20);  // seg11:0x4019-0x402b
         }

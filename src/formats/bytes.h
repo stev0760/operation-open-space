@@ -4,8 +4,10 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace is::fmt {
@@ -78,8 +80,37 @@ private:
     std::size_t p_;
 };
 
+// ---- little-endian fields at p, for a caller that has checked the bounds
+
+inline std::uint16_t le16(const std::uint8_t* p) { return static_cast<std::uint16_t>(p[0] | (p[1] << 8)); }
+// The same word read as signed.
+inline std::int16_t le_i16(const std::uint8_t* p) { return static_cast<std::int16_t>(le16(p)); }
+inline std::uint32_t le32(const std::uint8_t* p) {
+    return static_cast<std::uint32_t>(le16(p)) | (static_cast<std::uint32_t>(le16(p + 2)) << 16);
+}
+// Writes the two bytes of v, low byte first; a wider argument is taken by its low word.
+inline void put_le16(std::uint8_t* p, std::uint16_t v) {
+    p[0] = static_cast<std::uint8_t>(v & 0xffu);
+    p[1] = static_cast<std::uint8_t>(v >> 8);
+}
+inline void put_le32(std::uint8_t* p, std::uint32_t v) {
+    put_le16(p, static_cast<std::uint16_t>(v & 0xffffu));
+    put_le16(p + 2, static_cast<std::uint16_t>(v >> 16));
+}
+// The same bytes appended to a buffer; append_le16 takes the low word of v.
+inline void append_le16(std::vector<std::uint8_t>& out, std::uint32_t v) {
+    out.push_back(static_cast<std::uint8_t>(v));
+    out.push_back(static_cast<std::uint8_t>(v >> 8));
+}
+inline void append_le32(std::vector<std::uint8_t>& out, std::uint32_t v) {
+    append_le16(out, v & 0xffffu);
+    append_le16(out, v >> 16);
+}
+
 // Windows-1252 to UTF-16; bytes that cp1252 leaves undefined map to the same code point.
 std::u16string cp1252_to_utf16(const std::string& s);
+// The way back; nullopt when a code unit has no cp1252 byte.
+std::optional<std::string> cp1252_from_utf16(const std::u16string& w);
 
 // UTF-16 to UTF-8. An unpaired surrogate becomes U+FFFD; nothing throws but std::bad_alloc.
 std::string utf8_from_utf16(const std::u16string& w);
@@ -102,6 +133,8 @@ std::string path_utf8(const std::filesystem::path& p);
 char32_t fold_name(char32_t c);
 std::string fold_name(std::string cp1252);
 std::u16string fold_name(std::u16string utf16);
+// Whether two cp1252 names are the same name.
+bool same_name(std::string_view a, std::string_view b);
 
 // Throws FormatError when the file cannot be opened.
 std::vector<std::uint8_t> read_file(const std::filesystem::path& path);

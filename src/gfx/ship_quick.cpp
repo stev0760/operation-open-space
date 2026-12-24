@@ -2,18 +2,10 @@
 // original's (ADR 0013 decision 7).
 #include "gfx/ship_quick.h"
 
+#include "base/arith16.h"
 #include "gfx/ship_sheet.h"
 
 namespace is::gfx {
-
-namespace {
-
-std::int16_t w16(long v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xffff)); }
-
-// cwd; sub ax, dx; sar ax, 1
-std::int16_t half16(std::int16_t v) { return static_cast<std::int16_t>((v - (v < 0 ? -1 : 0)) >> 1); }
-
-}  // namespace
 
 std::vector<std::uint8_t> QuickCells::cell(int it) const {
     std::vector<std::uint8_t> c;
@@ -36,8 +28,8 @@ QuickCells render_quick_cells(const fmt::Dib& body, const QuickColourMap& map, i
     q.side = h + 2 * gap;  // (h + gap) 1 + gap square [BYTES ISPACE.DLL seg6:0x56c5-0x56e4]
     if (q.side <= 0) return QuickCells{};
     // The source row stride: trunc((W + 1) / 2) padded to 4 [BYTES ISPACE.DLL seg6:0x57a5-0x57d5].
-    const std::int16_t rb = half16(w16(W + 1));
-    const std::int16_t sstride = w16(rb + (rb % 4 == 0 ? 0 : 4 - rb % 4));
+    const std::int16_t rb = half16(lo16(W + 1));
+    const std::int16_t sstride = lo16(rb + (rb % 4 == 0 ? 0 : 4 - rb % 4));
     const std::int16_t c = half16(h);  // [bp - 0x7a] [BYTES ISPACE.DLL seg6:0x5827-0x5830]
     const std::int16_t S = kSheetSin[static_cast<std::size_t>(heading)];  // DGROUP:0x11a
     const std::int16_t C = kSheetCos[static_cast<std::size_t>(heading)];  // DGROUP:0x13a
@@ -46,8 +38,8 @@ QuickCells render_quick_cells(const fmt::Dib& body, const QuickColourMap& map, i
         std::vector<std::uint8_t> mem(static_cast<std::size_t>(q.side) * q.side, 0);  // GlobalAlloc 0x42
         // srcoff = sext(lo16(trunc(h / 2) (it + 1))) [BYTES ISPACE.DLL seg6:0x580a-0x5823]; x starts at
         // 1 when lo16((it + 1) h) is odd [BYTES ISPACE.DLL seg6:0x5833-0x5865 seg6:0x5900-0x590a].
-        long srcoff = w16(static_cast<long>(half16(h)) * (it + 1));
-        const bool odd = (w16(static_cast<long>(it + 1) * h) & 1) != 0;
+        long srcoff = lo16(static_cast<long>(half16(h)) * (it + 1));
+        const bool odd = (lo16(static_cast<long>(it + 1) * h) & 1) != 0;
         for (int y = 0; y < h; ++y, srcoff += sstride) {  // memory rows [BYTES ISPACE.DLL seg6:0x5aa6-0x5ac3]
             for (int x = odd ? 1 : 0; x < h; ++x) {
                 const long a = (x >> 1) + srcoff;  // fbyte 0 [BYTES ISPACE.DLL seg6:0x590f-0x592e]
@@ -56,11 +48,11 @@ QuickCells render_quick_cells(const fmt::Dib& body, const QuickColourMap& map, i
                 const int v = (x & 1) == 0 ? b >> 4 : b & 15;  // [BYTES ISPACE.DLL seg6:0x5932-0x597e]
                 if (v == 15) continue;
                 // [BYTES ISPACE.DLL seg6:0x5981-0x59dc]
-                const std::int16_t cx = w16(c - x), yc = w16(y - c), cy = w16(c - y);
-                const std::int16_t X = w16(
-                    (w16(w16(w16(static_cast<long>(C) * cx) + w16(static_cast<long>(S) * yc)) + 0x100) >> 9) + c + gap);
-                const std::int16_t Y = w16(
-                    (w16(w16(w16(static_cast<long>(S) * cx) + w16(static_cast<long>(C) * cy)) + 0x100) >> 9) + c + gap);
+                const std::int16_t cx = lo16(c - x), yc = lo16(y - c), cy = lo16(c - y);
+                const std::int16_t X = lo16(
+                    (lo16(lo16(lo16(static_cast<long>(C) * cx) + lo16(static_cast<long>(S) * yc)) + 0x100) >> 9) + c + gap);
+                const std::int16_t Y = lo16(
+                    (lo16(lo16(lo16(static_cast<long>(S) * cx) + lo16(static_cast<long>(C) * cy)) + 0x100) >> 9) + c + gap);
                 // gap <= X < h + gap and gap <= Y < h + gap, 32-bit signed [BYTES ISPACE.DLL seg6:0x5a20-0x5a71]
                 if (X < gap || X >= h + gap || Y < gap || Y >= h + gap) continue;
                 // DGROUP:0x1484 + 2v's low byte [BYTES ISPACE.DLL seg6:0x58c4-0x58ee seg6:0x5a99-0x5aa3]
@@ -87,7 +79,7 @@ QuickCells render_quick_cells(const fmt::Dib& body, const QuickColourMap& map, i
 
 QuickBlit quick_blit(int h, int gap, int it, int scale) {
     QuickBlit b;
-    const int x = w16(16L * h + 17L * gap), y = w16(static_cast<long>(h + gap) * it + gap);
+    const int x = lo16(16L * h + 17L * gap), y = lo16(static_cast<long>(h + gap) * it + gap);
     b.sx = gap;
     b.sy = gap;
     b.sw = h;
@@ -101,9 +93,9 @@ QuickBlit quick_blit(int h, int gap, int it, int scale) {
     // StretchBlt [BYTES ISPACE.DLL seg6:0x5d38]
     const int sh = scale & 0x1f;  // a 386 masks the count [DESIGN]
     b.stretch = true;
-    b.x = w16(x << sh) >> 1;
-    b.y = w16(y << sh) >> 1;
-    b.w = b.h = w16(h << sh) >> 1;
+    b.x = lo16(x << sh) >> 1;
+    b.y = lo16(y << sh) >> 1;
+    b.w = b.h = lo16(h << sh) >> 1;
     return b;
 }
 
@@ -168,7 +160,7 @@ FlameBitmap rescaled_flame_bitmap(const FlameBitmap& bmp, int size_level) {
         bmp.px.size() < static_cast<std::size_t>(bmp.width) * bmp.height)
         return bmp;
     const int sh = size_level & 0x1f;  // a 386 masks the count [DESIGN]
-    const int W = w16(static_cast<long>(bmp.width) << sh) >> 1, H = w16(static_cast<long>(bmp.height) << sh) >> 1;
+    const int W = lo16(static_cast<long>(bmp.width) << sh) >> 1, H = lo16(static_cast<long>(bmp.height) << sh) >> 1;
     FlameBitmap r;
     r.dirs = bmp.dirs;
     r.width = W > 0 && H > 0 ? W : 1;  // a zero extent makes a 1 x 1 bitmap (world/rescale.h)

@@ -28,28 +28,6 @@ std::string_view trim(std::string_view s) {
     return s;
 }
 
-bool same_name(std::string_view a, std::string_view b) {
-    return a.size() == b.size() &&
-           is::fmt::fold_name(std::string(a)) == is::fmt::fold_name(std::string(b));
-}
-
-// UTF-16 to cp1252; nullopt when a code unit has no cp1252 byte.
-std::optional<std::string> cp1252_from_utf16(const std::u16string& w) {
-    static const std::u16string table = [] {
-        std::string all(256, '\0');
-        for (int i = 0; i < 256; ++i) all[static_cast<std::size_t>(i)] = static_cast<char>(i);
-        return is::fmt::cp1252_to_utf16(all);
-    }();
-    std::string out;
-    out.reserve(w.size());
-    for (char16_t c : w) {
-        std::size_t i = table.find(c);
-        if (i == std::u16string::npos) return std::nullopt;
-        out.push_back(static_cast<char>(i));
-    }
-    return out;
-}
-
 // A directory as the original writes it: cp1252, backslashes, ending with a backslash
 // (seg6:0x739 cuts the module path after its last '\'). On Windows u16string() is the native
 // UTF-16; on the host it decodes the UTF-8 string.
@@ -60,7 +38,7 @@ std::string windows_dir(const fs::path& dir) {
     } catch (const std::exception&) {
         throw std::runtime_error("settings: directory is not text: " + is::fmt::path_utf8(dir));
     }
-    std::optional<std::string> s = cp1252_from_utf16(w);
+    std::optional<std::string> s = fmt::cp1252_from_utf16(w);
     if (!s)
         throw std::runtime_error("settings: cp1252 cannot hold the directory " +
                                  is::fmt::path_utf8(dir));
@@ -122,13 +100,13 @@ IniFile::IniFile(fs::path path) : path_(std::move(path)) {
 
 IniFile::Section* IniFile::find(std::string_view section) {
     for (Section& s : sections_)
-        if (same_name(s.name, section)) return &s;
+        if (fmt::same_name(s.name, section)) return &s;
     return nullptr;
 }
 
 const IniFile::Section* IniFile::find(std::string_view section) const {
     for (const Section& s : sections_)
-        if (same_name(s.name, section)) return &s;
+        if (fmt::same_name(s.name, section)) return &s;
     return nullptr;
 }
 
@@ -136,9 +114,9 @@ std::optional<std::string> IniFile::get(std::string_view section, std::string_vi
                                         std::size_t nsize) const {
     if (key.empty()) return std::nullopt;
     for (const Section& s : sections_) {
-        if (!same_name(s.name, section)) continue;
+        if (!fmt::same_name(s.name, section)) continue;
         for (const auto& [k, v] : s.entries) {
-            if (!same_name(k, key)) continue;
+            if (!fmt::same_name(k, key)) continue;
             std::string value = v;
             // GetPrivateProfileString drops one pair of matching quotes.
             if (value.size() > 1 && (value.front() == '"' || value.front() == '\'') &&
@@ -180,9 +158,9 @@ void IniFile::set(std::string_view section, std::string_view key, std::string va
     if (key.empty()) return;
     value = std::string(trim(value));
     for (Section& s : sections_) {
-        if (!same_name(s.name, section)) continue;
+        if (!fmt::same_name(s.name, section)) continue;
         for (auto& [k, v] : s.entries) {
-            if (same_name(k, key)) {
+            if (fmt::same_name(k, key)) {
                 v = std::move(value);
                 return;
             }
@@ -217,9 +195,9 @@ void IniFile::set_int(std::string_view section, std::string_view key, int value)
 
 void IniFile::remove(std::string_view section, std::string_view key) {
     for (Section& s : sections_) {
-        if (!same_name(s.name, section)) continue;
+        if (!fmt::same_name(s.name, section)) continue;
         for (std::size_t i = 0; i < s.entries.size(); ++i) {
-            if (!same_name(s.entries[i].first, key)) continue;
+            if (!fmt::same_name(s.entries[i].first, key)) continue;
             s.entries.erase(s.entries.begin() + static_cast<std::ptrdiff_t>(i));
             for (auto& o : s.other)
                 if (o.first > i) --o.first;
@@ -269,7 +247,7 @@ std::vector<std::string> IniFile::sections() const {
 std::vector<std::pair<std::string, std::string>> IniFile::entries(std::string_view section) const {
     std::vector<std::pair<std::string, std::string>> all;
     for (const Section& s : sections_)
-        if (same_name(s.name, section)) all.insert(all.end(), s.entries.begin(), s.entries.end());
+        if (fmt::same_name(s.name, section)) all.insert(all.end(), s.entries.begin(), s.entries.end());
     return all;
 }
 

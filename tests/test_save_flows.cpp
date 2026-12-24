@@ -114,7 +114,7 @@ struct Fixture {
         w.player_roster = 0;
         world::ShipRecord& p = w.ship(0);
         p.w26 = 82, p.w28 = 83, p.w2a = 82, p.w2c = 80;
-        world::set_ship_credit(p, 150);
+        world::set_credit(p, 150);
         p.weapon_slot = 1;
         nav.list.push_back(nav::DirRecord{"E:\\GAMES\\", 0, 0, 1});
         nav.current = 0;

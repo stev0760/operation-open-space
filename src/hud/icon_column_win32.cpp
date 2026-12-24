@@ -17,6 +17,7 @@
 #include "app/app.h"
 #include "gfx/present.h"
 #include "gfx/surface.h"
+#include "hud/focus_win32.h"
 #include "hud/target.h"
 #include "platform/handles_win32.h"
 #include "shell/game_state.h"
@@ -25,23 +26,6 @@
 #include "world/world.h"
 
 namespace is::hud {
-
-namespace {
-
-// SetActiveWindow(main) as the original calls it after the column's creation, move and scale
-// (seg7:0x649b, seg7:0x6273). On the original's Windows that call returned the input focus to
-// main. Under a window manager (Wine on a desktop) the new owned window keeps the X focus,
-// GetForegroundWindow stays on the column and the timer's focus test (seg2:0x1327) pauses the
-// game until the player clicks main; so the port also restores the foreground window
-// [DESIGN ADR 0013 decision 3]. A host without a window manager (headless Wine) leaves main
-// active and both calls do nothing.
-void reactivate_main() {
-    if (!app::g.main) return;
-    SetActiveWindow(app::g.main);
-    if (GetForegroundWindow() != app::g.main) SetForegroundWindow(app::g.main);
-}
-
-}  // namespace
 
 namespace {
 
@@ -61,7 +45,6 @@ std::array<int, world::kIconRecords> g_glint{};
 gfx::ImagePtr g_image;
 std::unique_ptr<gfx::Presenter> g_presenter;
 
-world::World& w() { return world::current(); }
 int vscale() { return g.keys.vscale; }  // DGROUP:0xb6e
 
 void read_position() {
@@ -86,7 +69,7 @@ void check_scale() {
 
 // One cell: seg13:0x5a6a(hdc, 0, 46i + 4, 0, i, i + 3, flag, VScale) on the column's image.
 void draw_row(HDC dc, int i, int flag) {
-    world::World& wd = w();
+    world::World& wd = world::current();
     if (i < 0 || i >= world::kIconRecords || i >= wd.pools.records(0)) return;
     const world::ObjectRecord& o = wd.pools.rec(0, i);
     const world::IconRecord& ic = wd.icons[static_cast<std::size_t>(i)];
@@ -164,12 +147,12 @@ int paint_rows(int flag, int row) {
     if (ensure_image()) {
         HDC dc = g_image->hdc();
         if (row == -1) {
-            for (int i = 0; i < w().icons_c; ++i) draw_row(dc, i, flag);  // seg7:0x6500-0x653a
+            for (int i = 0; i < world::current().icons_c; ++i) draw_row(dc, i, flag);  // seg7:0x6500-0x653a
         } else {
             draw_row(dc, row, flag);  // seg7:0x653c-0x6561
         }
     }
-    return w().icons_b != 0 ? 1 : 0;  // seg7:0x658e
+    return world::current().icons_b != 0 ? 1 : 0;  // seg7:0x658e
 }
 
 LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -227,7 +210,7 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_GETMINMAXINFO: {  // seg7:0x62d5-0x6329: a fixed size
         auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
         const int width = 0x32 >> vscale();
-        const int rows = w().icons_c;
+        const int rows = world::current().icons_c;
         const int height = vscale() ? GetSystemMetrics(SM_CYCAPTION) + 0x17 * rows + 3
                                     : GetSystemMetrics(SM_CYCAPTION) + 0x2e * rows + 6;
         mm->ptMinTrackSize.x = mm->ptMaxTrackSize.x = width;
@@ -259,8 +242,9 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 // seg7:0x641a [BYTES seg7:0x6427-0x649f].
 void icon_column_create() {
-    if (g_wnd || w().icons_b == 0 || !g.main) {  // seg7:0x6427-0x643a (DGROUP:0xa7c: the HUD's)
-        if (!g_wnd) app::log("hud: seg7:0x641a: no icon column (DGROUP:0x91fc " + std::to_string(w().icons_b) +
+    if (g_wnd || world::current().icons_b == 0 || !g.main) {  // seg7:0x6427-0x643a (DGROUP:0xa7c: the HUD's)
+        if (!g_wnd) app::log("hud: seg7:0x641a: no icon column (DGROUP:0x91fc " +
+                              std::to_string(world::current().icons_b) +
                  (g_wnd ? ", it exists" : "") + ")");
         reactivate_main();
         return;
@@ -278,7 +262,7 @@ void icon_column_create() {
     HWND h = CreateWindowExW(0, kClass, L"", WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, g_left,
                              g_top, 0x32, 0x96, g.main, nullptr, g.instance, nullptr);
     app::log(h ? "hud: seg7:0x641a: IS_ICON at (" + std::to_string(g_left) + ", " + std::to_string(g_top) +
-                     "), " + std::to_string(w().icons_c) + " rows"
+                     "), " + std::to_string(world::current().icons_c) + " rows"
                : "hud: seg7:0x641a: CreateWindow(IS_ICON) failed, error " + std::to_string(GetLastError()));
     reactivate_main();  // seg7:0x649b
     // On the original's Windows the visible window's creation activated it and this call gave

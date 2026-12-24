@@ -2,9 +2,9 @@
 // with s4-commands-verify.md claims 50-56 and its Omissions on both routines.
 #include "world/reactions.h"
 
-#include <map>
-#include <string>
-
+#include "base/arith16.h"
+#include "base/guard.h"
+#include "world/command_ship.h"
 #include "world/defenders.h"
 #include "world/pilot_orders.h"
 #include "world/world.h"
@@ -15,43 +15,28 @@ namespace {
 
 constexpr int kShips = 14;  // the literal pool 14 (DGROUP:0x1e30 and the goal tests)
 
-void log_site(const char* what, const char* address) {
-    static std::map<std::string, bool> once;
-    guard_todo(once[std::string(address) + what], what, address);
-}
-
-ShipRecord& ship(CommandCtx& c, int j, const char* address) {
-    if (j >= 0 && j < kShipCount) return c.p.s(j);
-    static ShipRecord zero;
-    zero = ShipRecord{};
-    log_site("a ship record past the eight-record table reads 0", address);  // [DESIGN ADR 0016 decision 2]
-    return zero;
-}
-std::int16_t w(CommandCtx& c, int j, int off) { return ship_w(ship(c, j, "seg13:0x7ba2"), off); }
-void setw(CommandCtx& c, int j, int off, int v) { set_ship_w(ship(c, j, "seg13:0x7ba2"), off, static_cast<std::int16_t>(v)); }
-std::uint32_t d(CommandCtx& c, int j, int off) { return ship_d(ship(c, j, "seg13:0x7ba2"), off); }
-void setd(CommandCtx& c, int j, int off, std::uint32_t v) { set_ship_d(ship(c, j, "seg13:0x7ba2"), off, v); }
-std::int8_t sb(CommandCtx& c, int j, int off) { return ship_sb(ship(c, j, "seg13:0x7ba2"), off); }
+std::int16_t w(CommandCtx& c, int j, int off) { return ship_w(command_ship(c, j, "seg13:0x7ba2"), off); }
+void setw(CommandCtx& c, int j, int off, int v) { set_ship_w(command_ship(c, j, "seg13:0x7ba2"), off, static_cast<std::int16_t>(v)); }
+std::uint32_t d(CommandCtx& c, int j, int off) { return ship_d(command_ship(c, j, "seg13:0x7ba2"), off); }
+void setd(CommandCtx& c, int j, int off, std::uint32_t v) { set_ship_d(command_ship(c, j, "seg13:0x7ba2"), off, v); }
+std::int8_t sb(CommandCtx& c, int j, int off) { return ship_sb(command_ship(c, j, "seg13:0x7ba2"), off); }
 // Ship i's byte +base + k; past the record 0 [DESIGN ADR 0016 decision 2].
 std::int8_t sbk(CommandCtx& c, int i, int base, int k) {
     const int off = base + k;
     if (off < 0 || off >= static_cast<int>(kShipRecordSize)) {
-        log_site("a ship byte indexed past the record reads 0", "seg13:0x7ba2");
+        base::guard_todo_site("a ship byte indexed past the record reads 0", "seg13:0x7ba2");
         return 0;
     }
     return sb(c, i, off);
 }
-bool in_play(CommandCtx& c, int j) { return c.p.obj(kShips, j).state == 0; }
-bool alive(CommandCtx& c, int j) { return ship_b(ship(c, j, "seg13:0x717c"), pw::kAlive) != 0; }
-std::int16_t team(CommandCtx& c, int j) { return c.p.host.design_word(ship(c, j, "seg13:0x970a").design_index, 0x38); }
+std::int16_t team(CommandCtx& c, int j) { return c.p.host.design_word(command_ship(c, j, "seg13:0x970a").design_index, 0x38); }
 int last(CommandCtx& c) { return c.p.g.last_ship < kShipCount ? c.p.g.last_ship : kShipCount - 1; }
-std::int16_t imul8(int a, std::int8_t b) { return static_cast<std::int16_t>(static_cast<std::int8_t>(a) * b); }
 
 // Some other ship m (in play, alive, m != i, m != P) holds order 1 on i (+0x56 = i)
 // [BYTES seg13:0x7f6b-0x7fb5 seg13:0x803e-0x8088].
 bool helped(CommandCtx& c, int i) {
     for (int m = 0; m <= last(c); ++m) {
-        if (!in_play(c, m) || !alive(c, m) || m == i) continue;
+        if (!ship_in_play(c, m) || !ship_alive(c, m) || m == i) continue;
         if (w(c, m, pw::kOrder) != 1 || w(c, m, pw::kOrderRec) != i) continue;
         if (m == c.p.g.player) continue;
         return true;
@@ -77,7 +62,7 @@ std::int16_t ambulance_time(CommandCtx& c, int i, int n) {
     }
     std::array<std::int16_t, 8>& mark = c.cw.ambulance_wave;               // DGROUP:0x1c8e + 2i
     if (i < 0 || i >= kShipCount) {
-        log_site("DGROUP:0x1c8e past its eight words", "seg13:0x9c3e");
+        base::guard_todo_site("DGROUP:0x1c8e past its eight words", "seg13:0x9c3e");
         return 0;
     }
     std::int16_t& mi = mark[static_cast<std::size_t>(i)];
@@ -93,7 +78,7 @@ std::int16_t ambulance_time(CommandCtx& c, int i, int n) {
     if (lim < 70) lim = 70;
     if (add16(add16(w(c, i, 0x26), w(c, i, 0x28)), w(c, i, 0x2a)) < lim) return yes();
     if (w(c, i, pw::kResources) > 200 && mul16(add16(c.p.w.score_level, 20), 35) < m) return yes();  // DGROUP:0x9334
-    const std::uint8_t wing0 = ship_b(ship(c, i, "seg13:0x9cbc"), 0xac), wing1 = ship_b(ship(c, i, "seg13:0x9cc3"), 0xad);
+    const std::uint8_t wing0 = ship_b(command_ship(c, i, "seg13:0x9cbc"), 0xac), wing1 = ship_b(command_ship(c, i, "seg13:0x9cc3"), 0xad);
     if ((wing0 == 0 || wing1 == 0) && m > 500) return yes();               // [BYTES seg13:0x9cb7-0x9cd5]
     return 0;
 }
@@ -121,9 +106,9 @@ void reactions(CommandCtx& c, int i) {
     if (w(c, i, pw::kOrder) != 0 && w(c, i, pw::kOrder) != 7 && d(c, i, pw::kOrderUntil) > now) return;
     // The threats [BYTES seg13:0x7c5f-0x7d0b]
     for (int j = 0; j <= last(c); ++j) {
-        if (!in_play(c, j)) continue;
+        if (!ship_in_play(c, j)) continue;
         if (w(c, j, pw::kGoalPool) != kShips || w(c, j, pw::kGoalRec) != i || w(c, j, pw::kGoalAct) != 1) continue;
-        if (!alive(c, j)) continue;
+        if (!ship_alive(c, j)) continue;
         const std::int16_t s = c.p.host.strength(i, j);                    // seg4:0x5d9c(i, j)
         if (s < best) {
             best = s;
@@ -176,7 +161,7 @@ void reactions(CommandCtx& c, int i) {
                 setw(c, i, pw::kOrderBy, i);
                 setd(c, i, pw::kOrderUntil, now + 1000u);
                 setd(c, i, pw::kReplanAt, now + 1000u);
-                set_ship_b(ship(c, i, "seg13:0x7e6c"), pw::kOneShot, 0);
+                set_ship_b(command_ship(c, i, "seg13:0x7e6c"), pw::kOneShot, 0);
                 // seg13:0x7e71-0x7efb test +0x52 for 2 ... 4 and for 1 or 2 right after the store of
                 // 0x0d: the messages 0x8a, 0x73, 0x13 and the grudge stores cannot run.
             }
@@ -216,7 +201,7 @@ void reactions(CommandCtx& c, int i) {
     // Revenge: seg13:0x2688(i, k) with k = i's +0x34 (verify claim 54) [BYTES seg13:0x80f2-0x814d]
     if (w(c, i, pw::kGoalAct) == 1 && w(c, i, pw::kGoalPool) == kShips) {
         const int g = w(c, i, pw::kGoalRec);
-        if (sbk(c, i, pw::kFight0, g) < -2 && c.p.host.relation(i, g) < -150 && alive(c, i)) {
+        if (sbk(c, i, pw::kFight0, g) < -2 && c.p.host.relation(i, g) < -150 && ship_alive(c, i)) {
             c.p.host.target(i, kShips, w(c, i, pw::kGoalRec));
             if (ask_attack(c, i) == 0) setd(c, i, pw::kD9c, 1);
         }
@@ -237,7 +222,7 @@ void reactions(CommandCtx& c, int i) {
 
 void command_reactions(int i) {
     if (command_links().with_ctx) return command_links().with_ctx([&](CommandCtx& c) { reactions(c, i); });
-    log_site("the reactions to other ships", "seg13:0x7ba2");
+    base::guard_todo_site("the reactions to other ships", "seg13:0x7ba2");
 }
 
 }  // namespace is::world

@@ -2,6 +2,8 @@
 // are portable.
 #include "audio/wave_out.h"
 
+#include "formats/bytes.h"
+
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -26,13 +28,6 @@ namespace {
 constexpr std::size_t kBlockFrames = 512;  // 23 ms at 22,050 Hz
 constexpr int kBlocks = 4;
 
-void put32(std::uint8_t* p, std::uint32_t v) {
-    for (int i = 0; i < 4; ++i) p[i] = static_cast<std::uint8_t>(v >> (8 * i));
-}
-void put16(std::uint8_t* p, std::uint16_t v) {
-    p[0] = static_cast<std::uint8_t>(v);
-    p[1] = static_cast<std::uint8_t>(v >> 8);
-}
 }  // namespace
 
 // ---------------------------------------------------------------- WAV writer
@@ -54,17 +49,17 @@ void WavWriter::header() {
     std::uint8_t h[44] = {};
     const std::uint32_t data = static_cast<std::uint32_t>(frames_ * 4);
     std::memcpy(h, "RIFF", 4);
-    put32(h + 4, 36 + data);
+    fmt::put_le32(h + 4, 36 + data);
     std::memcpy(h + 8, "WAVEfmt ", 8);
-    put32(h + 16, 16);
-    put16(h + 20, 1);
-    put16(h + 22, 2);
-    put32(h + 24, rate_);
-    put32(h + 28, rate_ * 4);
-    put16(h + 32, 4);
-    put16(h + 34, 16);
+    fmt::put_le32(h + 16, 16);
+    fmt::put_le16(h + 20, 1);
+    fmt::put_le16(h + 22, 2);
+    fmt::put_le32(h + 24, rate_);
+    fmt::put_le32(h + 28, rate_ * 4);
+    fmt::put_le16(h + 32, 4);
+    fmt::put_le16(h + 34, 16);
     std::memcpy(h + 36, "data", 4);
-    put32(h + 40, data);
+    fmt::put_le32(h + 40, data);
     std::fseek(f_.get(), 0, SEEK_SET);
     std::fwrite(h, 1, sizeof h, f_.get());
     std::fseek(f_.get(), 0, SEEK_END);
@@ -74,7 +69,7 @@ void WavWriter::write(const std::int16_t* frames, std::size_t count) {
     if (!f_) return;
     std::vector<std::uint8_t> b(count * 4);
     for (std::size_t i = 0; i < count * 2; ++i)
-        put16(b.data() + 2 * i, static_cast<std::uint16_t>(frames[i]));
+        fmt::put_le16(b.data() + 2 * i, static_cast<std::uint16_t>(frames[i]));
     std::fwrite(b.data(), 1, b.size(), f_.get());
     frames_ += count;
     header();

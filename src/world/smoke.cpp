@@ -2,7 +2,10 @@
 // the original's is (ADR 0013 decision 7).
 #include "world/smoke.h"
 
+#include "base/arith16.h"
+#include "base/index.h"
 #include "world/flight.h"
+#include "world/record_checks.h"
 #include "world/rescale.h"
 #include "world/shots.h"
 
@@ -10,25 +13,10 @@ namespace is::world {
 
 namespace {
 
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
-
-Point16 screen_of(const SmokeCtx& c, std::int16_t x, std::int16_t y) {
-    return c.to_screen ? c.to_screen(x, y) : Point16{};
-}
-
-bool record_ok(const Pools& p, int pool, int rec) {
-    return pool >= 0 && pool < kPoolCount && rec >= 0 && rec < p.records(pool);
-}
-
 // The heading table DGROUP:0x1050 + 4h; a heading outside 0 ... 15 reads past the table in the
 // original: the port takes (0, 0) [DESIGN].
 std::int16_t head_x(int h) { return h >= 0 && h < 16 ? heading_dx(h) : std::int16_t{0}; }
 std::int16_t head_y(int h) { return h >= 0 && h < 16 ? heading_dy(h) : std::int16_t{0}; }
-
-// `cwd; sub ax, dx; sar ax, 1` and `cwd; and dx, 3; add ax, dx; sar ax, 2`: halves and quarters
-// toward zero [BYTES seg7:0x5c26-0x5c29 seg7:0x5cd9-0x5cdf].
-std::int16_t half(std::int16_t v) { return idiv16(v, 2); }
-std::int16_t quarter(std::int16_t v) { return idiv16(v, 4); }
 
 // T at [bp-0x1c] ... [bp-0x12]: dword 0x120006 at [bp-0x18], 0x3c0024 at [bp-0x14], words 0 at
 // [bp-0x1c] and [bp-0x1a] [BYTES seg7:0x5e13-0x5e28].
@@ -111,7 +99,8 @@ int smoke_puff(SmokeCtx& c, int pool, int rec, int arg) {
     if (k == kSmokeRecords) return -1;  // [BYTES seg7:0x5c84]
     SmokeRecord& s = c.table[ix(k)];
     s.counter = 0;  // [BYTES seg7:0x5c93]
-    const bool ok = record_ok(c.pools, pool, rec);  // [DESIGN] bounds
+    const bool ok = rec_ok(c.pools, pool, rec);  // [DESIGN] bounds
+    // Halves and quarters below toward zero [BYTES seg7:0x5c26-0x5c29 seg7:0x5cd9-0x5cdf].
     if (pool != c.ship_pool) {  // [BYTES seg7:0x5c99-0x5c9f]
         // x, y, then the heading index [BYTES seg7:0x5bc5-0x5c5c]
         const ObjectRecord* o = ok ? &c.pools.rec(pool, rec) : nullptr;
@@ -121,8 +110,8 @@ int smoke_puff(SmokeCtx& c, int pool, int rec, int arg) {
         const std::int16_t r2 = static_cast<std::int16_t>(c.rng.rand());
         s.y = add16(extent != 0 ? imod16(r2, extent) : std::int16_t{0}, o ? o->y : std::int16_t{0});
         const int d = imod16(static_cast<std::int16_t>(c.rng.rand()), 16);
-        s.vx = add16(half(head_x(d)), half(o ? o->vx : std::int16_t{0}));  // [BYTES seg7:0x5c42]
-        s.vy = add16(half(head_y(d)), half(o ? o->vy : std::int16_t{0}));  // [BYTES seg7:0x5c5c]
+        s.vx = add16(half16(head_x(d)), half16(o ? o->vx : std::int16_t{0}));  // [BYTES seg7:0x5c42]
+        s.vy = add16(half16(head_y(d)), half16(o ? o->vy : std::int16_t{0}));  // [BYTES seg7:0x5c5c]
     } else {
         // The ship branch: R = word DGROUP:0x7ba0/0x7ba2 + 4(64n + h), muzzle entry 16 + h of
         // design n = ship word +0x4e (DGROUP:0x70de) [BYTES seg7:0x5ca3-0x5d59].
@@ -131,10 +120,10 @@ int smoke_puff(SmokeCtx& c, int pool, int rec, int arg) {
         const int n = c.ships && rec >= 0 && rec < kShipCount ? c.ships->at(ix(rec)).design_index : 0;
         const std::int16_t rx = c.shots ? c.shots->mx(n, 16 + h) : std::int16_t{0};
         const std::int16_t ry = c.shots ? c.shots->my(n, 16 + h) : std::int16_t{0};
-        s.x = add16(shl16(sub16(sub16(rx, quarter(head_x(h))), 4), 3), o ? o->x : std::int16_t{0});  // [BYTES seg7:0x5cf4]
-        s.y = add16(shl16(sub16(sub16(ry, quarter(head_y(h))), 4), 3), o ? o->y : std::int16_t{0});  // [BYTES seg7:0x5d25]
-        s.vx = sub16(o ? o->vx : std::int16_t{0}, half(head_x(h)));  // [BYTES seg7:0x5d3f]
-        s.vy = sub16(o ? o->vy : std::int16_t{0}, half(head_y(h)));  // [BYTES seg7:0x5d59]
+        s.x = add16(shl16(sub16(sub16(rx, quarter16(head_x(h))), 4), 3), o ? o->x : std::int16_t{0});  // [BYTES seg7:0x5cf4]
+        s.y = add16(shl16(sub16(sub16(ry, quarter16(head_y(h))), 4), 3), o ? o->y : std::int16_t{0});  // [BYTES seg7:0x5d25]
+        s.vx = sub16(o ? o->vx : std::int16_t{0}, half16(head_x(h)));  // [BYTES seg7:0x5d3f]
+        s.vy = sub16(o ? o->vy : std::int16_t{0}, half16(head_y(h)));  // [BYTES seg7:0x5d59]
     }
     if (arg != 0 && c.sound) c.sound(1, pool, rec, 1);  // seg10:0x754a(1, pool, rec, 1) [BYTES seg7:0x5c60-0x5c6e]
     c.dg_9456 = add16(c.dg_9456, 1);                    // [BYTES seg7:0x5c76]
@@ -147,7 +136,7 @@ void smoke_screen(SmokeCtx& c, int k) {
     SmokeRecord& s = c.table[ix(k)];
     s.old_x = s.sx;  // [BYTES seg8:0x1260 seg8:0x1268]
     s.old_y = s.sy;
-    const Point16 p = screen_of(c, s.x, s.y);  // seg8:0x29ea [BYTES seg8:0x1278]
+    const Point16 p = screen_or_origin(c.to_screen, s.x, s.y);  // seg8:0x29ea [BYTES seg8:0x1278]
     s.sx = p.x;  // dword [BYTES seg8:0x1280]
     s.sy = p.y;
 }
@@ -192,7 +181,7 @@ void move_smoke(SmokeCtx& c) {
                     for (int m = 0; m < n; ++m) {
                         const int lp = static_cast<std::int8_t>(c.visible->pool[ix(m)]);  // cwde [BYTES seg7:0x5e45]
                         const int lr = static_cast<std::int8_t>(c.visible->rec[ix(m)]);   // [BYTES seg7:0x5e3d]
-                        if (!record_ok(c.pools, lp, lr)) continue;                        // [DESIGN]
+                        if (!rec_ok(c.pools, lp, lr)) continue;                        // [DESIGN]
                         const ObjectRecord& o = c.pools.rec(lp, lr);
                         if (intersect(puff, rect16(o.scr_x, o.scr_y, o.scr_x + o.size, o.scr_y + o.size))) draw = false;
                     }
@@ -216,7 +205,7 @@ void move_smoke(SmokeCtx& c) {
                     r.drawn = 0;  // [BYTES seg7:0x5fc9]
                 }
                 // The player's square grown by p [BYTES seg7:0x5fcf-0x6025].
-                if (c.dg_58a && record_ok(c.pools, c.ship_pool, c.player)) {
+                if (c.dg_58a && rec_ok(c.pools, c.ship_pool, c.player)) {
                     const ObjectRecord& pl = c.pools.rec(c.ship_pool, c.player);
                     const Rect16 grown = rect16(pl.scr_x - pc.p, pl.scr_y - pc.p, pl.scr_x + pl.size + pc.p,
                                                pl.scr_y + pl.size + pc.p);

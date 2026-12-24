@@ -3,19 +3,12 @@
 
 #include <cstring>
 
+#include "formats/bytes.h"
 #include "intro/texts.h"
 
 namespace is::briefing {
 
 namespace {
-
-std::int16_t w16(const std::uint8_t* h, int off) {
-    return static_cast<std::int16_t>(h[off] | (h[off + 1] << 8));
-}
-std::uint32_t d32(const std::uint8_t* h, int off) {
-    return static_cast<std::uint32_t>(static_cast<std::uint16_t>(w16(h, off))) |
-           (static_cast<std::uint32_t>(static_cast<std::uint16_t>(w16(h, off + 2))) << 16);
-}
 
 struct Times {
     int min = 0, sec = 0;
@@ -24,7 +17,7 @@ struct Times {
 // / 60 and sec = (int16)t - 60 min (cwd; idiv on the low word) [BYTES seg10:0xa12a-0xa13f
 // seg15:0x54c0].
 Times times(const std::uint8_t* h) {
-    const std::uint32_t t = d32(h, 0x18b) / 36u;
+    const std::uint32_t t = fmt::le32(h + 0x18b) / 36u;
     const std::int16_t lo = static_cast<std::int16_t>(static_cast<std::uint16_t>(t & 0xffff));
     Times r;
     r.min = lo / 60;
@@ -38,9 +31,9 @@ int shape_index(std::int16_t shape) { return shape < 100 ? shape : shape - 100; 
 
 // The 3001 line, shared [BYTES seg10:0xa265 seg10:0xa26e seg10:0xa276].
 void captured_line(std::string& dst, const std::uint8_t* h, const LangLookup& lang) {
-    const std::int16_t cap = w16(h, 0x15a), des = w16(h, 0x15c);
+    const std::int16_t cap = fmt::le_i16(h + 0x15a), des = fmt::le_i16(h + 0x15c);
     if (cap == 0 && des == 0) return;
-    const int total = static_cast<std::int16_t>(w16(h, 0x156) + w16(h, 0x158));
+    const int total = static_cast<std::int16_t>(fmt::le_i16(h + 0x156) + fmt::le_i16(h + 0x158));
     lang_format_into(dst, 3001, 0, {total, 2515, cap, cap, 2515, des, des, 2515}, lang);
 }
 
@@ -60,8 +53,8 @@ std::string completion_text(std::int16_t completed, std::int16_t dirs, const Lan
 std::string restore_description(const std::uint8_t* h, const std::string& pilot, const LangLookup& lang,
                                 bool help_window) {
     const Times t = times(h);
-    std::int16_t v = w16(h, 0x162);
-    const std::int16_t shape = w16(h, 0x15e);
+    std::int16_t v = fmt::le_i16(h + 0x162);
+    const std::int16_t shape = fmt::le_i16(h + 0x15e);
     if (shape < 100) {
         // The old-file rule: v >= -15000 (0xc568) → v / 10 signed, else (uint16)v / 10
         // [BYTES seg10:0xa160-0xa17e].
@@ -69,14 +62,14 @@ std::string restore_description(const std::uint8_t* h, const std::string& pilot,
                         : static_cast<std::int16_t>(static_cast<std::uint16_t>(v) / 10u);
     }
     std::int16_t ships = 0;  // the 8 words +0x146, 16-bit [BYTES seg10:0xa18a-0xa1a8]
-    for (int i = 0; i < 8; ++i) ships = static_cast<std::int16_t>(ships + w16(h, 0x146 + 2 * i));
+    for (int i = 0; i < 8; ++i) ships = static_cast<std::int16_t>(ships + fmt::le_i16(h + 0x146 + 2 * i));
     char name_buf[21] = {};
     std::memcpy(name_buf, h + 4, 20);
     const std::string name = std::string(name_buf);
     const bool same = name == pilot;  // lstrcmp = 0 [BYTES seg10:0xa1b6]
-    const std::string done = completion_text(w16(h, 0x160), w16(h, 0x32), lang, false);
+    const std::string done = completion_text(fmt::le_i16(h + 0x160), fmt::le_i16(h + 0x32), lang, false);
     std::string dst;
-    lang_format_into(dst, 3000, 1, {1, w16(h, 0x24), t.min, 2505, t.sec, 2504, w16(h, 0x32), 318, done},
+    lang_format_into(dst, 3000, 1, {1, fmt::le_i16(h + 0x24), t.min, 2505, t.sec, 2504, fmt::le_i16(h + 0x32), 318, done},
                      lang);  // [BYTES seg10:0xa255]
     captured_line(dst, h, lang);
     const int whole = v / 10, tenth = v % 10 < 0 ? -(v % 10) : v % 10;  // seg9:0x88ba abs
@@ -93,13 +86,14 @@ std::string restore_description(const std::uint8_t* h, const std::string& pilot,
 
 std::string desk_progress(const std::uint8_t* h, const LangLookup& lang) {
     const Times t = times(h);
-    const std::int16_t shape = w16(h, 0x15e);
-    const std::string done = completion_text(w16(h, 0x160), w16(h, 0x32), lang, true);
+    const std::int16_t shape = fmt::le_i16(h + 0x15e);
+    const std::string done = completion_text(fmt::le_i16(h + 0x160), fmt::le_i16(h + 0x32), lang, true);
     std::string dst;
-    lang_format_into(dst, 3000, 0, {0, w16(h, 0x24), t.min, 2505, t.sec, 2504, w16(h, 0x32), 318, done}, lang);
+    lang_format_into(dst, 3000, 0, {0, fmt::le_i16(h + 0x24), t.min, 2505, t.sec, 2504, fmt::le_i16(h + 0x32), 318, done},
+                     lang);
     captured_line(dst, h, lang);
     // 3031 with (+0x164 > 400, 311 + shape) [BYTES seg15:0x5601-0x562c]
-    lang_format_into(dst, 3031, 0, {w16(h, 0x164) > 400 ? 1 : 0, 311 + shape_index(shape)}, lang);
+    lang_format_into(dst, 3031, 0, {fmt::le_i16(h + 0x164) > 400 ? 1 : 0, 311 + shape_index(shape)}, lang);
     return dst;
 }
 

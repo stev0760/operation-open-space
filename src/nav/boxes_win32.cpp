@@ -5,18 +5,11 @@
 #include <string>
 
 #include "platform/handles_win32.h"
+#include "platform/text_win32.h"
 
 namespace is::nav {
 
 namespace {
-
-std::wstring wide(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
 
 // LoadString(id, buf, 0x28): at most 39 bytes [BYTES seg6:0x2441] [REF Win16 SDK LoadString].
 std::string load(const std::function<std::string(int)>& lang, int id) {
@@ -27,7 +20,7 @@ std::string load(const std::function<std::string(int)>& lang, int id) {
 
 HWND make(HWND nav, HINSTANCE instance, const wchar_t* cls, const std::string& text,
           unsigned long style, const Box& b, int id) {
-    return CreateWindowExW(0, cls, wide(text).c_str(), style, b.x, b.y, b.w, b.h, nav,
+    return CreateWindowExW(0, cls, platform::widen(text).c_str(), style, b.x, b.y, b.w, b.h, nav,
                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance, nullptr);
 }
 
@@ -63,7 +56,7 @@ int create_boxes(HWND nav, HINSTANCE instance, HFONT font,
         // "Game-start dialogs" item 11; M3 s3 fixer, C012) [BYTES seg6:0x26b6].
         if (font) SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         for (int id : cb.strings)
-            SendMessageW(h, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(wide(load(lang, id)).c_str()));
+            SendMessageW(h, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(platform::widen(load(lang, id)).c_str()));
         SendMessageW(h, CB_SETCURSEL, static_cast<WPARAM>(initial_index(ini, cb)), 0);
     }
     return ext;

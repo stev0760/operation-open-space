@@ -14,6 +14,7 @@
 
 #include "formats/bytes.h"
 #include "formats/dib.h"
+#include "formats/py_text.h"
 #include "formats/sha256.h"
 #include "help/png.h"
 
@@ -64,18 +65,6 @@ std::u16string symbol_text(const std::string& s, bool wingdings) {
         out.push_back(it != table.end() ? it->second : plain[i]);
     }
     return out;
-}
-
-bool py_space(char c) {
-    const auto u = static_cast<std::uint8_t>(c);
-    return (u >= 0x09 && u <= 0x0D) || (u >= 0x1C && u <= 0x20) || u == 0xA0;
-}
-
-std::string strip(const std::string& s) {
-    std::size_t a = 0, z = s.size();
-    while (a < z && py_space(s[a])) ++a;
-    while (z > a && py_space(s[z - 1])) --z;
-    return s.substr(a, z - a);
 }
 
 // slugify of the reference's MarkdownWriter: lower case, runs of other characters to '-'.
@@ -158,8 +147,8 @@ HtmlManual::HtmlManual(const HlpFile& hf) : hf_(hf) {
         std::string title = t.title;
         if (title.empty()) {
             for (const auto& b : t.blocks) {
-                std::string line = strip(block_plain(b));
-                line = strip(line.substr(0, line.find('\n')));
+                std::string line = fmt::py_strip(block_plain(b));
+                line = fmt::py_strip(line.substr(0, line.find('\n')));
                 if (!line.empty()) {
                     title = line.substr(0, 60);
                     break;
@@ -192,8 +181,8 @@ std::string HtmlManual::link_target(const HlpTopic& topic, int link) const {
 std::string HtmlManual::display_title(const HlpTopic& t) const {
     if (!t.title.empty()) return utf8(t.title);
     for (const auto& b : t.blocks) {
-        std::string line = strip(block_plain(b));
-        line = strip(line.substr(0, line.find('\n')));
+        std::string line = fmt::py_strip(block_plain(b));
+        line = fmt::py_strip(line.substr(0, line.find('\n')));
         if (!line.empty()) return utf8(line.substr(0, 60));
     }
     return "Untitled topic";

@@ -39,9 +39,6 @@ struct Mark {
     int pool = 0;             // +0x1c (DGROUP:0x6e54)
 };
 
-// seg8:0x1290(guess, n): one Newton step for sqrt(n) from max(guess, 3), 32-bit signed
-// [BYTES seg8:0x129d-0x12c4]; the loop after it is unreachable.
-std::int32_t newton_root(std::int32_t guess, std::int32_t n);
 // The segment of direction `dir` (0..7) of seg11:0x2dac, as MoveTo/LineTo points relative to
 // the 43 x 43 frame's origin. Returns the point count (2 or 3), 0 above 7 (unsigned).
 int mark_segment(int dir, Point out[3]);

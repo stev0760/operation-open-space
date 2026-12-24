@@ -1,25 +1,13 @@
 // Damage (damage.h). Every site cites the listing it ports.
 #include "world/damage.h"
 
+#include "base/arith16.h"
 #include "world/design_words.h"
 #include "world/ship_react.h"
 
 namespace is::world {
 
 namespace {
-
-std::uint32_t add32u(std::uint32_t a, std::int32_t b) { return a + static_cast<std::uint32_t>(b); }
-std::int32_t lmul(std::int32_t a, std::int32_t b) {
-    const std::uint32_t p = static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b);
-    return p < 0x80000000u ? static_cast<std::int32_t>(p) : -static_cast<std::int32_t>(~p) - 1;
-}
-// seg5:0x110: signed 32-bit divide truncating toward zero.
-std::int32_t ldiv(std::int32_t n, std::int32_t d) {
-    return static_cast<std::int32_t>(static_cast<std::int64_t>(n) / static_cast<std::int64_t>(d));
-}
-// A 16-bit `idiv` with the port's guard: a zero divisor, which the original traps on, gives 0
-// [DESIGN].
-std::int16_t q16(std::int16_t n, std::int16_t d) { return d == 0 ? std::int16_t{0} : idiv16(n, d); }
 
 // The roster byte +0x34 + k of ship s's roster record (0 without one in the World) [DESIGN].
 std::int16_t roster_byte(const World& w, const ShipRecord& s, int k) {
@@ -31,7 +19,6 @@ std::int16_t roster_byte(const World& w, const ShipRecord& s, int k) {
 // no routine of this file indexes a table with a system word (seg8:0x45e0 subtracts and
 // compares, seg11:0x1d7c adds below 0x52), so none needs the 101 guard [DESIGN ADR 0014
 // decision 6] (M4 s3 ROSTER).
-std::int16_t& sys(ShipRecord& s, int k) { return s.roster_word(k); }
 
 }  // namespace
 
@@ -68,10 +55,10 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
         std::int32_t r = static_cast<std::int32_t>(w.rating);
         const std::int32_t m = r > 35000 ? 35000 : r;
         if (w.player_game == 0) {
-            r = static_cast<std::int32_t>(add32u(static_cast<std::uint32_t>(r), ldiv(lmul(m, d), -4000)));
-            if (r > 200000) r = static_cast<std::int32_t>(add32u(static_cast<std::uint32_t>(r), ldiv(lmul(r, d), -6000)));
+            r = static_cast<std::int32_t>(add32u(static_cast<std::uint32_t>(r), div32(mul32(m, d), -4000)));
+            if (r > 200000) r = static_cast<std::int32_t>(add32u(static_cast<std::uint32_t>(r), div32(mul32(r, d), -6000)));
         } else {
-            r = static_cast<std::int32_t>(add32u(static_cast<std::uint32_t>(r), ldiv(lmul(m, d), -9000)));
+            r = static_cast<std::int32_t>(add32u(static_cast<std::uint32_t>(r), div32(mul32(m, d), -9000)));
         }
         w.rating = static_cast<std::uint32_t>(r);
     } else if (w.handover.demons_gate != 0 && ship == 1) {
@@ -134,19 +121,19 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
     for (int k = 0; k < 4; ++k) {
         std::int16_t q;
         if (akind == 2) {
-            q = q16(O.damage, D.shot_div[static_cast<std::size_t>(k)]);
+            q = div16_or_zero(O.damage, D.shot_div[static_cast<std::size_t>(k)]);
             if (S.roster_index != -1)
                 q = idiv16(mul16(q, sub16(10, roster_byte(w, S, k))), 10);
         } else {
-            q = q16(O.damage, D.hit_div[static_cast<std::size_t>(k)]);
+            q = div16_or_zero(O.damage, D.hit_div[static_cast<std::size_t>(k)]);
             if (S.roster_index != -1)
                 q = idiv16(mul16(q, sub16(20, mul16(3, roster_byte(w, S, k)))), 20);
         }
         if (q < 1) q = 1;
-        sys(S, k) = sub16(sys(S, k), q);
+        S.roster_word(k) = sub16(S.roster_word(k), q);
     }
     for (int k = 0; k < 4; ++k)
-        if (sys(S, k) < 0) sys(S, k) = 0;
+        if (S.roster_word(k) < 0) S.roster_word(k) = 0;
     // 11. The wings [BYTES seg8:0x4b1e-0x4c61]
     const bool wing_ship = D.lamp_row[3] == 3;
     const std::uint8_t wing_ac = static_cast<std::uint8_t>(sbyte_at(S, 0xac));
@@ -506,7 +493,7 @@ void auto_repair(World& w, RepairState& r, CollideHost& h) {
         if (D.repair != 0 && (i == w.player || w.w9130 == 0) && S.fuel > 0x5a) {
             for (int k = 0; k < 4; ++k) {  // [BYTES seg11:0x1db0-0x1e41]
                 if (D.lamp_row[static_cast<std::size_t>(k)] == -1) continue;
-                std::int16_t& hv = sys(S, k);
+                std::int16_t& hv = S.roster_word(k);
                 if (hv >= 0x52) continue;
                 if (k == 3 && (hv == 0 || hv == 0x32)) continue;
                 hv = add16(hv, (i == w.player && k != 3) ? 2 : 1);

@@ -14,6 +14,7 @@
 #include "dialogs/ambulance_options.h"
 #include "doctest.h"
 #include "hud/weapons.h"
+#include "platform/text_win32.h"
 #include "world/world.h"
 
 using namespace is::dialogs;
@@ -30,7 +31,7 @@ std::filesystem::path original_dir() {
 std::string text_of(HWND d, int id) {
     wchar_t buf[128] = {};
     GetDlgItemTextW(d, id, buf, 128);
-    return narrow(buf);
+    return is::platform::narrow(buf);
 }
 
 }  // namespace

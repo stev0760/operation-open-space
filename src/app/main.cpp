@@ -20,7 +20,9 @@
 #include <vector>
 
 #include "app/app.h"
+#include "app/game_ini.h"
 #include "app/startup.h"
+#include "app/store_string.h"
 #include "audio/audio.h"
 #include "dialogs/audio_options.h"  // M7 audio rewiring (implementer C)
 #include "settings/ini_location.h"
@@ -30,6 +32,7 @@
 #include "intro/gdi_canvas.h"
 #include "intro/intro.h"
 #include "nav/nav.h"
+#include "platform/module_path_win32.h"
 #include "shell/command_table.h"
 #include "shell/options.h"
 #include "shell/rng.h"
@@ -78,20 +81,6 @@ void usage_box(const std::string& utf8) {
                                      "       inspace.exe --install <source> [--to <dir>]")
                     .c_str(),
                 L"Inner Space", MB_ICONEXCLAMATION);
-}
-
-std::filesystem::path exe_dir() {
-    std::wstring buf(MAX_PATH, L'\0');
-    for (;;) {
-        const DWORD n = GetModuleFileNameW(nullptr, buf.data(), static_cast<DWORD>(buf.size()));
-        if (n == 0) return {};
-        if (n < buf.size()) {
-            buf.resize(n);
-            break;
-        }
-        buf.resize(buf.size() * 2);
-    }
-    return std::filesystem::path(buf).parent_path();
 }
 
 // The process's GDI and USER object counts (GetGuiResources), logged at start-up and at exit so
@@ -270,7 +259,7 @@ int message_loop() {
 // The executable's directory when it holds the game, else empty: its INSPACE.INI is the
 // game's own, never the port's (ADR 0002 decision 5, ADR 0004 decision 2) [DESIGN].
 std::filesystem::path exe_game_dir() {
-    return shell::choose_asset_dir(exe_dir(), std::nullopt, nullptr)
+    return shell::choose_asset_dir(platform::exe_dir(), std::nullopt, nullptr)
         .value_or(std::filesystem::path{});
 }
 
@@ -281,7 +270,7 @@ std::optional<std::filesystem::path> run_install_step(const std::filesystem::pat
                                                       const std::optional<std::filesystem::path>& ini,
                                                       bool open_readme) {
     const settings::IniLocation loc =
-        settings::resolve_ini_location(ini, exe_dir(), roaming_app_data(),
+        settings::resolve_ini_location(ini, platform::exe_dir(), roaming_app_data(),
                                        exe_game_dir());
     install::Win32Options o;
     o.instance = g.instance;
@@ -299,7 +288,7 @@ std::optional<std::filesystem::path> run_install_step(const std::filesystem::pat
 std::optional<std::filesystem::path> ini_named_game(const std::optional<std::filesystem::path>& ini) {
     try {
         const settings::IniLocation loc =
-            settings::resolve_ini_location(ini, exe_dir(), roaming_app_data(),
+            settings::resolve_ini_location(ini, platform::exe_dir(), roaming_app_data(),
                                        exe_game_dir());
         std::error_code ec;
         if (!std::filesystem::exists(loc.path, ec)) return std::nullopt;
@@ -358,7 +347,7 @@ int run(HINSTANCE instance) {
     }
     std::string why;
     std::optional<std::filesystem::path> asset_dir =
-        shell::choose_asset_dir(exe_dir(), opts.options.game_dir, &why);
+        shell::choose_asset_dir(platform::exe_dir(), opts.options.game_dir, &why);
     if (!asset_dir && !opts.options.game_dir) {
         // ADR 0002 decision 1, second place: the directory the port's INI names (Path), which
         // the install step writes [DESIGN].
@@ -402,7 +391,7 @@ int run(HINSTANCE instance) {
     // regeneration (src/app/startup.cpp).
     try {
         std::string ini_why;
-        if (!open_ini(opts.options.ini, exe_dir(), &ini_why)) {
+        if (!open_ini(opts.options.ini, platform::exe_dir(), &ini_why)) {
             usage_box("INSPACE.INI: " + ini_why);
             return 2;
         }
@@ -517,11 +506,6 @@ Tick now_tick() {
     const auto ms = static_cast<unsigned long long>(c.QuadPart - g_qpc_start.QuadPart) * 1000ull /
                     static_cast<unsigned long long>(g_qpc_freq.QuadPart ? g_qpc_freq.QuadPart : 1);
     return static_cast<Tick>(ms);
-}
-
-std::wstring widen(const std::string& cp1252) {
-    const std::u16string u = fmt::cp1252_to_utf16(cp1252);
-    return std::wstring(u.begin(), u.end());
 }
 
 std::wstring lang_string(std::uint16_t id) {
@@ -657,11 +641,7 @@ public:
             const int level = audio::capability();
             dialogs::live_settings().sound_system = level;
             g.ini->set(settings::kGameSection, "SoundSystem", std::to_string(level));
-            try {
-                g.ini->save();
-            } catch (const std::exception& x) {
-                log(std::string("INSPACE.INI: ") + x.what());
-            }
+            save_ini();
         }
     }
     void music(int code) override { is::sound::music(code, 1); }
@@ -706,26 +686,8 @@ public:
         const std::tm* tm = std::localtime(&t);
         return tm ? intro::LocalDay{tm->tm_year, tm->tm_yday} : intro::LocalDay{};
     }
-    std::string lang(int id) override {
-        try {
-            if (g.store)
-                if (auto s = g.store->find_string(static_cast<std::uint16_t>(id))) return *s;
-        } catch (const std::exception& x) {
-            log("string " + std::to_string(id) + ": " + x.what());
-        }
-        return {};
-    }
-    std::string exe_string(int id) override {
-        try {
-            if (g.store)
-                if (auto s = fmt::load_string(g.store->module(assets::kMainProgram),
-                                              static_cast<std::uint16_t>(id)))
-                    return *s;
-        } catch (const std::exception& x) {
-            log("INSPACE.EXE string " + std::to_string(id) + ": " + x.what());
-        }
-        return {};
-    }
+    std::string lang(int id) override { return store_string(id); }
+    std::string exe_string(int id) override { return app::exe_string(id); }
     std::vector<std::uint8_t> lang_resource(int type, int id) override {
         try {
             if (g.store) {

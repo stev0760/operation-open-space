@@ -7,8 +7,11 @@
 #include <string>
 #include <vector>
 
+#include "base/arith16.h"
 #include "briefing/lang_format.h"
 #include "world/law.h"
+#include "world/pilot_guards.h"
+#include "world/record_checks.h"
 #include "world/relations.h"
 #include "world/world.h"
 
@@ -20,18 +23,8 @@ struct Once {
     bool ship = false, last = false, name = false, team = false, hurt = false;
 };
 Once g_once;
-
-bool ship_ok(int j) { return j >= 0 && j < kShipCount; }
-
-// A ship index from a record word: outside the table the reads see a zeroed scratch record
-// [DESIGN ADR 0016 decision 2].
-ShipRecord& ship_or_zero(PilotCtx& c, int j, const char* address) {
-    if (ship_ok(j)) return c.s(j);
-    static ShipRecord zero;
-    zero = ShipRecord{};
-    guard_todo(g_once.ship, "a ship index outside the ship table", address);
-    return zero;
-}
+// The owner of this file's ship_or_zero scratch record (pilot_guards.h).
+struct OrdersScratch;
 
 // DGROUP:0x9316 as a loop bound over the ship table [DESIGN ADR 0016 decision 2].
 int last_ship(PilotCtx& c) {
@@ -46,20 +39,6 @@ std::int8_t sb_at(const ShipRecord& S, int off, const char* address) {
     guard_todo(g_once.hurt, "a ship byte past the ship record", address);
     return 0;
 }
-
-// seg8:0x285a from object `first` to object `second` (pushed in that order), in cells.
-std::int16_t cells(const ObjectRecord& first, const ObjectRecord& second) {
-    std::int16_t dx = 0, dy = 0;
-    return cells_between(first, second.x, second.y, dx, dy);
-}
-
-// sext(word +0xce) + dword +0xdc (`movsx eax; add eax`) [BYTES seg13:0x7440-0x7446].
-std::int32_t money(const ShipRecord& s) {
-    const std::int64_t v = std::int64_t{ship_w(s, pw::kResources)} + static_cast<std::int32_t>(ship_d(s, pw::kCredit));
-    return static_cast<std::int32_t>(static_cast<std::uint32_t>(static_cast<std::uint64_t>(v)));
-}
-
-std::int16_t abs16(std::int16_t v) { return v < 0 ? sub16(0, v) : v; }  // seg9:0x88ba
 
 // DGROUP:0x4eec + 2·(3t + n) with the port's 8 x 3 table; outside it -1 [DESIGN ADR 0016 decision 2].
 std::int16_t* killer_slot(PilotCtx& c, int t, int n) {
@@ -156,7 +135,7 @@ void cloak_shield(PilotCtx& c, int i) {
         if (c.obj(kPoolShips, j).state != 0 || j == i) continue;
         const Pilot J = c.p(j);
         if (J.goal_pool() != 14 || J.goal_rec() != i || J.goal_act() != 1) continue;
-        if (cells(c.obj(kPoolShips, j), c.obj(kPoolShips, i)) < 500) h = j;  // the last one wins
+        if (cells_from(c.obj(kPoolShips, j), c.obj(kPoolShips, i)) < 500) h = j;  // the last one wins
     }
     // seg11:0x4b00 for a ship with a shield, else seg11:0x4c72; the notice's high word when it took.
     const auto toggle = [&](std::uint16_t shield_id, std::uint16_t cloak_id) {
@@ -170,7 +149,7 @@ void cloak_shield(PilotCtx& c, int i) {
     // original reads as written [BYTES seg4:0x7c44-0x7c47].
     const auto fight_h = [&]() { return ship_sb(S, pw::kFight0 + h); };
     if (!down && P.goal_act() == 2) {  // a capture goal near: the system goes down [BYTES seg4:0x7a94-0x7b13]
-        if (cells(c.obj(kPoolShips, i), c.obj(P.goal_pool(), P.goal_rec())) < 150) {
+        if (cells_from(c.obj(kPoolShips, i), c.obj(P.goal_pool(), P.goal_rec())) < 150) {
             toggle(0x408, 0x409);
             b = 0x410;
         }
@@ -480,7 +459,7 @@ void order_command(PilotCtx& c, int i) {
     if (!refuse) {      // [BYTES seg13:0x6c38-0x6c92]
         const int t = P.order_rec();
         if (c.obj(P.order_pool(), t).state == 1) refuse = true;
-        else if (P.order_pool() == 14 && ship_or_zero(c, t, "seg13:0x6c63").bec == 0) refuse = true;
+        else if (P.order_pool() == 14 && ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0x6c63").bec == 0) refuse = true;
         else if (r <= 0x4b && sb_at(S, pw::kFight0 + t, "seg13:0x6c7f") <= -6 && P.order() < 3 && P.order_pool() == 14)
             refuse = true;
     }
@@ -530,13 +509,13 @@ void order_command(PilotCtx& c, int i) {
 void order_follow(PilotCtx& c, int i) {
     const std::uint32_t now = c.g.now;
     Pilot P = c.p(i);
-    const std::int16_t d = cells(c.obj(kPoolShips, i), c.obj(P.order_pool(), P.order_rec()));  // [bp-4]
+    const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(P.order_pool(), P.order_rec()));  // [bp-4]
     P.est_app(d < 0x15e ? 3 : 2);
     P.est_pool(P.order_pool());
     P.est_rec(P.order_rec());
     P.est_act(3);
     P.replan_at(now + 700u);
-    const ShipRecord& T = ship_or_zero(c, P.order_rec(), "seg13:0x6e37");
+    const ShipRecord& T = ship_or_zero<OrdersScratch>(c, P.order_rec(), g_once.ship, "seg13:0x6e37");
     if (T.w26 > 40 && P.order_until() < now && !(i == c.g.player && c.g.play_mode != 0 && c.g.demo != 0)) {
         c.host.message(P.order_by(), kPoolShips, i, 0x13);  // [BYTES seg13:0x6e65-0x6e77]
         P.order(0);
@@ -546,7 +525,7 @@ void order_follow(PilotCtx& c, int i) {
             return;
         }
     }
-    if (ship_or_zero(c, P.order_rec(), "seg13:0x6ebb").bec == 0) {  // [BYTES seg13:0x6eb6-0x6ee3]
+    if (ship_or_zero<OrdersScratch>(c, P.order_rec(), g_once.ship, "seg13:0x6ebb").bec == 0) {  // [BYTES seg13:0x6eb6-0x6ee3]
         P.order(0);
         P.replan_at(now + 500u);
         return;
@@ -584,7 +563,7 @@ void order_hold(PilotCtx& c, int i) {
         if (pool == 14 && k == i) continue;
         const ObjectRecord& O = c.obj(pool, k);
         if (O.state != 0 || O.mass == 0) continue;
-        std::int16_t d = cells(c.obj(kPoolShips, i), O);
+        std::int16_t d = cells_from(c.obj(kPoolShips, i), O);
         if (pool == 14 && c.host.relation(k, i) < 100) d = sub16(d, 0x96);  // seg13:0x2688(k, i)
         if (best > d) {
             best = d;
@@ -651,7 +630,7 @@ void nearest_gate(PilotCtx& c, int i, bool say) {
     Pilot P = c.p(i);
     std::int16_t best = 20000;
     for (int k = 0; k < 2 * c.g.gates; k += 2) {
-        const std::int16_t d = cells(c.obj(kPoolShips, i), c.obj(kPoolGateCentres, k));
+        const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(kPoolGateCentres, k));
         if (!(d < best)) continue;
         best = d;
         if (say) c.host.message(c.g.player, kPoolShips, i, 0xb7);  // [BYTES seg13:0x72fb-0x7307]
@@ -672,7 +651,7 @@ void order_needs(PilotCtx& c, int i) {
         P.one_shot(0);
         c.host.message(P.order_by(), kPoolShips, i, 1);
         bool go = true;  // to seg13:0x746e
-        if ((S.w26 < 0x19 || S.w2a < 0x19) && money(S) > 0x12c) {  // [BYTES seg13:0x742d-0x7456]
+        if ((S.w26 < 0x19 || S.w2a < 0x19) && resources_and_credit(S) > 0x12c) {  // [BYTES seg13:0x742d-0x7456]
             c.host.ambulance_call(i);  // seg16:0xb4e(i), its result unread
             go = false;
         }
@@ -716,7 +695,7 @@ void order_needs(PilotCtx& c, int i) {
         if (c.obj(kPoolShips, j).state != 0) continue;
         const Pilot J = c.p(j);
         if (J.goal_act() != 1 || J.goal_pool() != 14 || J.goal_rec() != i) continue;
-        const std::int16_t d = cells(c.obj(kPoolShips, i), c.obj(kPoolShips, j));
+        const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(kPoolShips, j));
         if (d < best) {
             bp = 14;
             br = static_cast<std::int16_t>(j);
@@ -727,7 +706,7 @@ void order_needs(PilotCtx& c, int i) {
         if (c.obj(2, k).state != 0) continue;
         if (c.host.defender_word(k, 0) != 15 || c.host.defender_word(k, 0x0a) != 14 || c.host.defender_word(k, 0x0c) != i)
             continue;
-        const std::int16_t d = cells(c.obj(kPoolShips, i), c.obj(2, k));
+        const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(2, k));
         if (d < best) {
             bp = 2;
             br = static_cast<std::int16_t>(k);
@@ -755,7 +734,7 @@ void order_race(PilotCtx& c, int i) {
     const std::uint32_t now = c.g.now;
     Pilot P = c.p(i);
     const int t = P.order_rec();
-    const Pilot T(ship_or_zero(c, t, "seg13:0x7780"));
+    const Pilot T(ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0x7780"));
     bool drop = T.alive() == 0 || c.obj(kPoolShips, t).state != 0 || T.goal_act() == 1;
     if (!drop && T.goal_act() != 2 && !(t == c.g.player && c.g.play_mode == 0)) drop = true;  // [BYTES seg13:0x77ad-0x77bf]
     if (drop) {  // [BYTES seg13:0x7833-0x784b]: +0x94 = now, the dx:ax of the +0x98 store
@@ -816,7 +795,7 @@ void order_executor(PilotCtx& c, int i) {
         std::int16_t best = 20000, bk = -1;
         for (int k = 0; k < c.pools.in_use(4); ++k) {
             if (c.obj(4, k).state != 0) continue;
-            const std::int16_t d = cells(c.obj(kPoolShips, i), c.obj(4, k));
+            const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(4, k));
             if (d < best) {
                 best = d;
                 bk = static_cast<std::int16_t>(k);
@@ -870,7 +849,7 @@ void order_arrest(PilotCtx& c, int e) {
     // unwritten in the tail at seg13:0xac1f: 0 [DESIGN ADR 0016 decision 1].
     std::int16_t held = 0;
     bool to_gate = false;  // seg13:0xabdc, the estimate (12, 0)
-    if (c.obj(E.order_pool(), t0).state != 0 || ship_or_zero(c, t0, "seg13:0xa9b9").bec == 0) {  // [BYTES seg13:0xa998-0xa9c0]
+    if (c.obj(E.order_pool(), t0).state != 0 || ship_or_zero<OrdersScratch>(c, t0, g_once.ship, "seg13:0xa9b9").bec == 0) {  // [BYTES seg13:0xa998-0xa9c0]
         static bool once = false;
         guard_todo(once, "seg13:0xa6bc's [bp-8] unwritten when the arrest's target is gone (0) [DESIGN ADR 0016 decision 1]",
                    "seg13:0xac1f");
@@ -907,7 +886,7 @@ void order_arrest(PilotCtx& c, int e) {
             E.est_app(2);
             E.est_act(3);
             // seg8:0x285a(&[bp-0xc], &[bp-0xe], e's point, t's point), pool 14 [BYTES seg13:0xaaa0-0xaac3]
-            const std::int16_t d = cells(c.obj(kPoolShips, e), c.obj(kPoolShips, t));
+            const std::int16_t d = cells_from(c.obj(kPoolShips, e), c.obj(kPoolShips, t));
             if (d < 0xfa) {  // signed `jge` past 250 cells [BYTES seg13:0xaac8-0xaace]
                 ContactWords& cw = contact_words();
                 if (E.one_shot() == 1) {  // B1 [BYTES seg13:0xaad2-0xab0a]
@@ -996,7 +975,7 @@ void enforcer_orders(PilotCtx& c, int e) {
         bool gone = false;  // [bp-0x14]
         const int w0 = E.order_rec();
         if (c.obj(E.order_pool(), w0).state != 0) gone = true;
-        const Pilot W0(ship_or_zero(c, w0, "seg13:0xa7ca"));
+        const Pilot W0(ship_or_zero<OrdersScratch>(c, w0, g_once.ship, "seg13:0xa7ca"));
         if (W0.alive() == 0) gone = true;
         if (W0.goal_act() != 1 && E.order_until() < now) gone = true;  // [BYTES seg13:0xa7dc-0xa7f7]
         else if (E.order_until() < static_cast<std::uint32_t>(now + 5000u)) gone = true;  // [BYTES seg13:0xa7f9-0xa817]
@@ -1012,7 +991,7 @@ void enforcer_orders(PilotCtx& c, int e) {
             E.order_pool(14);
             E.order_rec(static_cast<std::int16_t>(w));
             E.order_until(now + 13000u);
-            if (c.obj(kPoolShips, w).state != 0 || ship_or_zero(c, w, "seg13:0xa8ac").bec == 0 || c.team(w) == 7) {
+            if (c.obj(kPoolShips, w).state != 0 || ship_or_zero<OrdersScratch>(c, w, g_once.ship, "seg13:0xa8ac").bec == 0 || c.team(w) == 7) {
                 leave_gate0(c, e);  // seg13:0xad53
                 return;
             }
@@ -1021,7 +1000,7 @@ void enforcer_orders(PilotCtx& c, int e) {
         E.est_rec(E.order_rec());
         E.est_app(2);
         E.est_act(3);
-        const Pilot W(ship_or_zero(c, E.order_rec(), "seg13:0xa8e8"));
+        const Pilot W(ship_or_zero<OrdersScratch>(c, E.order_rec(), g_once.ship, "seg13:0xa8e8"));
         if (W.goal_pool() != 14 || W.goal_rec() != e || W.goal_act() != 1) return;
         E.est_act(1);  // the watched ship hunts e [BYTES seg13:0xa90a-0xa919]
         ship_reaction(c, e, 14, E.order_rec(), 0x12);
@@ -1072,7 +1051,7 @@ void enforcer_orders(PilotCtx& c, int e) {
         E.order_until(now + 5000u);
         return;
     }
-    if (c.obj(kPoolShips, t).state != 0 || ship_or_zero(c, t, "seg13:0xad47").bec == 0) {  // [BYTES seg13:0xad38-0xad51]
+    if (c.obj(kPoolShips, t).state != 0 || ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0xad47").bec == 0) {  // [BYTES seg13:0xad38-0xad51]
         leave_gate0(c, e);
         return;
     }

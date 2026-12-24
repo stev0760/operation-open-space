@@ -2,6 +2,7 @@
 #include "world/wave_end.h"
 
 #include "world/pilot.h"
+#include "world/record_checks.h"
 #include "world/relations.h"
 #include "world/roster.h"
 
@@ -12,8 +13,6 @@ namespace {
 // `cmp dword [d], 0; je skip; cmp dword [d], now; ja skip`: armed and not above now [BYTES
 // seg7:0x5ce seg7:0x5da seg7:0x610 seg7:0x622 seg7:0x6ac seg7:0x6b8].
 bool due(std::uint32_t d, std::uint32_t now) { return d != 0 && !(d > now); }
-
-bool ship_ok(int i) { return i >= 0 && i < kShipCount; }
 
 }  // namespace
 

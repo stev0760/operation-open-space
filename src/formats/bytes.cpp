@@ -27,6 +27,22 @@ std::u16string cp1252_to_utf16(const std::string& s) {
     return out;
 }
 
+std::optional<std::string> cp1252_from_utf16(const std::u16string& w) {
+    static const std::u16string table = [] {
+        std::string all(256, '\0');
+        for (int i = 0; i < 256; ++i) all[static_cast<std::size_t>(i)] = static_cast<char>(i);
+        return cp1252_to_utf16(all);
+    }();
+    std::string out;
+    out.reserve(w.size());
+    for (char16_t c : w) {
+        std::size_t i = table.find(c);
+        if (i == std::u16string::npos) return std::nullopt;
+        out.push_back(static_cast<char>(i));
+    }
+    return out;
+}
+
 std::string utf8_from_utf16(const std::u16string& w) {
     std::string o;
     for (std::size_t i = 0; i < w.size(); ++i) {
@@ -96,6 +112,10 @@ std::string fold_name(std::string s) {
 std::u16string fold_name(std::u16string s) {
     for (char16_t& c : s) c = static_cast<char16_t>(fold_name(static_cast<char32_t>(c)));
     return s;
+}
+
+bool same_name(std::string_view a, std::string_view b) {
+    return a.size() == b.size() && fold_name(std::string(a)) == fold_name(std::string(b));
 }
 
 std::vector<std::uint8_t> read_file(const std::filesystem::path& path) {

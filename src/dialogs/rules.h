@@ -54,10 +54,6 @@ constexpr int kExitCancel = 0, kExitExit = 1, kExitSave = 0x251;
 // [BYTES seg10:0x836c seg10:0x8372]. ISPACE.DLL keeps it in its DGROUP:0x1aa.
 int x5_for_edition(int edition);
 
-// seg10:0x82a2's date number: (tm_year - 93) * 365 + tm_yday as a 16-bit word
-// [BYTES seg10:0x8300].
-int date_number(int tm_year, int tm_yday);
-
 // ---- Restore Game #267 (ISPACE.DLL seg10:0xec2, init seg10:0x1438)
 
 // " NEW GAME" (leading space) [BYTES ISPACE.DLL seg10:0x1535].

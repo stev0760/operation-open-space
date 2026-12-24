@@ -3,6 +3,8 @@
 // (ADR 0013 decision 7).
 #include "world/draw.h"
 
+#include "base/arith16.h"
+
 namespace is::world {
 
 PlayerCell player_cell(std::int16_t type, std::int16_t heading, std::int16_t size,
@@ -300,8 +302,6 @@ void draw_lines(World& w, std::int16_t ship_pool, DcId window_dc, LinkHooks* hoo
 // ---- seg13:0x3d40 (M4 s3 AMBFLIGHT; core.md "The ship's part", seg13:0x3d40 steps 1-5, C044-C047)
 
 namespace {
-
-std::int16_t min16(std::int16_t a, std::int16_t b) { return a < b ? a : b; }
 
 // One axis of the overlap: the part of a square at offset o (O's origin minus S's) that lies
 // under the other. `under` (part a, seg13:0x3f7c-0x400b): O's cell into S's buffer, source

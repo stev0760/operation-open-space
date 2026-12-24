@@ -23,6 +23,7 @@
 #include "formats/records.h"
 #include "formats/res16.h"
 #include "formats/zip.h"
+#include "platform/unique_file.h"
 
 using namespace is;
 using namespace is::desk;
@@ -76,22 +77,20 @@ Projection strip_projection() {
 }
 
 void write_ppm(const fs::path& f, const scene_raster::Image& img) {
-    std::FILE* o = std::fopen(f.string().c_str(), "wb");
+    const platform::UniqueFile o(std::fopen(f.string().c_str(), "wb"));
     if (!o) return;
-    std::fprintf(o, "P6\n%d %d\n255\n", img.w, img.h);
+    std::fprintf(o.get(), "P6\n%d %d\n255\n", img.w, img.h);
     for (std::uint32_t c : img.px) {
         const unsigned char b[3] = {static_cast<unsigned char>(c >> 16), static_cast<unsigned char>(c >> 8),
                                     static_cast<unsigned char>(c)};
-        std::fwrite(b, 1, 3, o);
+        std::fwrite(b, 1, 3, o.get());
     }
-    std::fclose(o);
 }
 void write_mask(const fs::path& f, const scene_raster::Image& img) {
-    std::FILE* o = std::fopen(f.string().c_str(), "wb");
+    const platform::UniqueFile o(std::fopen(f.string().c_str(), "wb"));
     if (!o) return;
-    std::fprintf(o, "P5\n%d %d\n255\n", img.w, img.h);
-    for (std::uint8_t u : img.uncertain) std::fputc(u ? 255 : 0, o);
-    std::fclose(o);
+    std::fprintf(o.get(), "P5\n%d %d\n255\n", img.w, img.h);
+    for (std::uint8_t u : img.uncertain) std::fputc(u ? 255 : 0, o.get());
 }
 
 }  // namespace

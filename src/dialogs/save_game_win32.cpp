@@ -10,16 +10,20 @@
 #include <exception>
 #include <filesystem>
 #include <memory>
-#include <set>
 
 #include "app/app.h"
+#include "app/game_ini.h"
+#include "app/store_string.h"
+#include "app/todo_once.h"
 #include "assets/asset_store.h"
+#include "base/local_time.h"
 #include "briefing/hooks.h"
 #include "dialogs/dialogs.h"
 #include "dialogs/hooks.h"
 #include "hud/screens.h"
 #include "nav/nav.h"
 #include "platform/handles_win32.h"
+#include "platform/text_win32.h"
 #include "settings/settings.h"
 #include "world/cheats.h"
 #include "world/flight_hooks.h"
@@ -36,22 +40,9 @@ namespace {
 
 using app::g;
 
-std::set<std::string> g_logged;
-void todo_once(const std::string& what, const char* address) {
-    if (g_logged.insert(what).second) app::log_todo(what, address);
-}
+app::TodoOncePerText todo_once;
 
-std::string lang(int id) {
-    try {
-        if (g.store)
-            if (auto s = g.store->find_string(static_cast<std::uint16_t>(id))) return *s;
-    } catch (const std::exception& x) {
-        app::log("string " + std::to_string(id) + ": " + x.what());
-    }
-    return {};
-}
-
-std::filesystem::path local(const std::string& rel) { return g.local_path / std::filesystem::path(wide(rel)); }
+std::filesystem::path local(const std::string& rel) { return g.local_path / std::filesystem::path(platform::widen(rel)); }
 
 class Win32SaveHost final : public save::SaveHost {
 public:
@@ -110,32 +101,20 @@ public:
         if (!h) return out;
         do {
             if (d.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
-            out.push_back(narrow(d.cFileName));
+            out.push_back(platform::narrow(d.cFileName));
         } while (FindNextFileW(h.get(), &d));
         return out;  // the search closed here
     }
     std::string ini(const char* key, const char* def, std::size_t n) override {
-        return g.ini ? g.ini->get_string(settings::kGameSection, key, def, n) : std::string(def);
+        return app::ini_string(key, def, n);
     }
-    void ini_set_int(const char* key, int v) override {
-        if (!g.ini) return;
-        g.ini->set_int(settings::kGameSection, key, v);
-        try {
-            g.ini->save();
-        } catch (const std::exception& x) {
-            app::log(std::string("INSPACE.INI: ") + x.what());
-        }
-    }
+    void ini_set_int(const char* key, int v) override { app::ini_set_int(key, v); }
     void message(int id) override {
         // seg16:0x68d6: MessageBox(hwnd, string, "Inner Space" DGROUP:0x9690, 0x30) [BYTES seg16:0x6920]
-        MessageBoxW(g.main, wide(lang(id)).c_str(), L"Inner Space", MB_ICONEXCLAMATION);
+        MessageBoxW(g.main, platform::widen(app::store_string(id)).c_str(), L"Inner Space", MB_ICONEXCLAMATION);
     }
     void log(const std::string& s) override { app::log(s); }
-    std::tm now() override {
-        const std::time_t t = std::time(nullptr);
-        const std::tm* tm = std::localtime(&t);
-        return tm ? *tm : std::tm{};
-    }
+    std::tm now() override { return local_now(); }
     std::uint32_t time() override { return static_cast<std::uint32_t>(std::time(nullptr)); }
     int shp_count() override { return ships() ? static_cast<int>(ships_->ships.records.size()) : 0; }
     bool ship_ok(int v) override {
@@ -147,21 +126,14 @@ public:
     }
 
 private:
-    // seg14:0x3eda: MASTER.BOD and MASTER.SHP from ShipPath, as hooks.cpp ship_dir resolves it
+    // seg14:0x3eda: MASTER.BOD and MASTER.SHP from ShipPath, as hooks.h ship_dir resolves it
     // (ADR 0004 decision 4), once per operation.
     const assets::Ships* ships() {
         if (tried_) return ships_.get();
         tried_ = true;
         try {
             if (!g.store) return nullptr;
-            std::error_code ec;
-            std::filesystem::path dir = g.asset_dir;
-            const std::string s = ini("ShipPath", "", 0x6d);
-            if (!s.empty() && std::filesystem::exists(std::filesystem::path(wide(s)) / L"MASTER.SHP", ec))
-                dir = std::filesystem::path(wide(s));
-            else if (std::filesystem::exists(g.asset_dir / L"SHIPS" / L"MASTER.SHP", ec))
-                dir = g.asset_dir / L"SHIPS";
-            ships_ = std::make_unique<assets::Ships>(g.store->ships(dir));
+            ships_ = std::make_unique<assets::Ships>(g.store->ships(ship_dir()));
         } catch (const std::exception& x) {
             app::log(std::string("save: MASTER.SHP: ") + x.what());
         }
@@ -309,9 +281,9 @@ void install_high_scores() {
         if (!g.gfx || g.gfx->surface().empty()) return;
         std::vector<hud::ChampionRow> rows;
         for (const fmt::save::TableSlot& t : sg.table) rows.push_back({t.text, t.score, t.place});
-        const auto texts = hud::champion_texts(g.area.w, g.area.play_h, g.area.h, lang(925), rows, sg.rank,
-                                               static_cast<std::int32_t>(world::current().score), lang(308),
-                                               lang(2063));
+        const auto texts = hud::champion_texts(g.area.w, g.area.play_h, g.area.h, app::store_string(925), rows, sg.rank,
+                                               static_cast<std::int32_t>(world::current().score), app::store_string(308),
+                                               app::store_string(2063));
         for (const hud::TableText& t : texts) g.gfx->font_text(t.font, t.align, t.colour, t.x, t.y, t.text);
         app::present_frame();
         app::log("high scores: seg6:0x62b6 drew " + std::to_string(rows.size()) + " rows");

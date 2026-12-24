@@ -5,6 +5,8 @@
 
 #include <cstddef>
 
+#include "base/arith16.h"
+#include "base/index.h"
 #include "world/effects.h"
 #include "world/icon_effects.h"
 #include "world/missile.h"
@@ -15,16 +17,6 @@
 namespace is::world {
 
 namespace {
-
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
-
-// The heading table's entry for f; a heading outside 0 ... 15 reads past DGROUP:0x1050 in the
-// original, the port wraps it, as missile.cpp does [DESIGN].
-std::int16_t hx(int f) { return heading_dx(f & 15); }
-std::int16_t hy(int f) { return heading_dy(f & 15); }
-
-// `shl r, cl` with cl the byte DGROUP:0x9156 or DGROUP:0x9150: the count is taken mod 32.
-int shift_of(std::int16_t v) { return v & 0x1f; }
 
 std::function<CollideGlobals*()>& tables_fn() {
     static std::function<CollideGlobals*()> f;
@@ -165,14 +157,14 @@ bool launch_fuel_ball(FuelCtx& c, int pool, int rec, std::int16_t life, std::int
     const ObjectRecord& L = obj(w, pool, rec);
     ObjectRecord& B = p.rec(kPool5, r);
     const int f = L.frame;  // the launcher's heading +0x28
-    B.vx = mul16(hx(f), 6);  // `imul di, [di + 0x1050], 6` [BYTES seg13:0x153a-0x1558]
-    B.vy = mul16(hy(f), 6);  // [BYTES seg13:0x155c-0x1574]
+    B.vx = mul16(wrapped_heading_dx(f), 6);  // `imul di, [di + 0x1050], 6` [BYTES seg13:0x153a-0x1558]
+    B.vy = mul16(wrapped_heading_dy(f), 6);  // [BYTES seg13:0x155c-0x1574]
     // The corner: lo16(heading · (E/32 + 6)) + E/2 + the launcher's x/y - 32, E/2 and E/32 toward
     // zero [BYTES seg13:0x1580-0x161f] (verified claim 9)
     const std::int16_t e2 = idiv16(L.extent, 2);
     const std::int16_t q = add16(idiv16(L.extent, 32), 6);
-    B.x = sub16(add16(add16(mul16(hx(f), q), e2), L.x), 0x20);
-    B.y = sub16(add16(add16(mul16(hy(f), q), e2), L.y), 0x20);
+    B.x = sub16(add16(add16(mul16(wrapped_heading_dx(f), q), e2), L.x), 0x20);
+    B.y = sub16(add16(add16(mul16(wrapped_heading_dy(f), q), e2), L.y), 0x20);
     E.life = life;  // [BYTES seg13:0x1623-0x1629]
     B.vx = add16(B.vx, L.vx);  // [BYTES seg13:0x162d-0x163a]
     B.vy = add16(B.vy, L.vy);  // [BYTES seg13:0x163e-0x164b]
@@ -218,14 +210,14 @@ bool spawn_fuel_ball(FuelCtx& c, int pool, int rec, std::int16_t heading, std::i
     // The corner with E/32 + 4 steps of the heading argument [BYTES seg12:0x2ffb-0x30a5]
     const std::int16_t e2 = idiv16(L.extent, 2);
     const std::int16_t q = add16(idiv16(L.extent, 32), 4);
-    B.x = sub16(add16(add16(e2, mul16(q, hx(heading))), L.x), 0x20);
-    B.y = sub16(add16(add16(mul16(q, hy(heading)), e2), L.y), 0x20);
+    B.x = sub16(add16(add16(e2, mul16(q, wrapped_heading_dx(heading))), L.x), 0x20);
+    B.y = sub16(add16(add16(mul16(q, wrapped_heading_dy(heading)), e2), L.y), 0x20);
     E.shooter_pool = static_cast<std::int16_t>(pool);  // [BYTES seg12:0x30a9-0x30c5]
     E.shooter_rec = static_cast<std::int16_t>(rec);
     E.hit_pool = static_cast<std::int16_t>(pool);
     E.hit_rec = static_cast<std::int16_t>(rec);
-    B.vx = mul16(hx(heading), 6);  // no launcher velocity [BYTES seg12:0x30c9-0x30d9]
-    B.vy = mul16(hy(heading), 6);  // [BYTES seg12:0x30dd-0x30ef]
+    B.vx = mul16(wrapped_heading_dx(heading), 6);  // no launcher velocity [BYTES seg12:0x30c9-0x30d9]
+    B.vy = mul16(wrapped_heading_dy(heading), 6);  // [BYTES seg12:0x30dd-0x30ef]
     // life > 25 after the cap of 24: always 0x19 (O13) [BYTES seg12:0x30f3-0x3116]
     c.h.sound(life > 0x19 ? kSoundFireball : kSoundFire1, P5, r, 1);
     E.life = life;              // [BYTES seg12:0x3119-0x3120]
@@ -296,7 +288,7 @@ void move_pool5(UpdateCtx& c, World& w) {
     UpdateHost& h = c.host;
     CollideGlobals& cg = h.collide_globals();
     const int P5 = g.pool5;
-    const int S = shift_of(w.size);  // DGROUP:0x9156
+    const int S = shift_count(w.size);  // DGROUP:0x9156
     const WaveGraphics& wg = wave_graphics();
     int slot = -1;  // [bp-0x12]: kept from the previous record (O6)
     // r < DGROUP:0x9406 + 2·P5, re-read every iteration [BYTES seg7:0x4736-0x4743]
@@ -330,7 +322,7 @@ void move_pool5(UpdateCtx& c, World& w) {
             E.ty[0] = B.scr_y;  // [BYTES seg7:0x41b3]
             E.ts[0] = side;     // [BYTES seg7:0x41ba]
             B.size = side;      // [BYTES seg7:0x41be]
-            B.extent = shl16(side, shift_of(w.shift));  // << DGROUP:0x9150 [BYTES seg7:0x41cd-0x41d3]
+            B.extent = shl16(side, shift_count(w.shift));  // << DGROUP:0x9150 [BYTES seg7:0x41cd-0x41d3]
             B.src_x = sar16(shl16(kExplosionX[ix(fr.f)], S), 1);  // DGROUP:0xb70[f] [BYTES seg7:0x41d7-0x41f3]
             B.src_y = 0;  // [BYTES seg7:0x4202]
             if (B.mass == kMassFireball)

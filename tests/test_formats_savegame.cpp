@@ -2,6 +2,7 @@
 // lengths of each granularity, the reader's refusals, the writer's names, the purge and the
 // score list. Pins oracle/digests/core-0003.md's ORACLE03.sav (1248 bytes) and, when the run's
 // bulk is present, reads the oracle's files (their pilot name is never printed).
+#include "base/arith16.h"
 #include "doctest.h"
 
 #include <cstdlib>
@@ -160,7 +161,7 @@ TEST_CASE("savegame: the header, field by field at the original's offsets") {
     CHECK(encode_header(d) == b);
     CHECK(d.pilot_name() == "Pilot Test");
     CHECK(d.b5d == -2);
-    CHECK(sx(d.weapon_slot) == -1);  // the reader's cbw
+    CHECK(is::s8(d.weapon_slot) == -1);  // the reader's cbw
     CHECK(join_a1cd(d.a1cd_q, d.a1cd_r) == -300);
 }
 

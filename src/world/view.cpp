@@ -1,6 +1,7 @@
 // The view (view.h).
 #include "world/view.h"
 
+#include "base/arith16.h"
 #include "world/flight.h"
 #include "world/shift.h"
 #include "world/world.h"
@@ -8,9 +9,6 @@
 namespace is::world {
 
 namespace {
-
-// `cwd; sub ax, dx; sar ax, 1`: a signed halving toward zero.
-std::int16_t half(std::int16_t v) { return idiv16(v, 2); }
 
 }  // namespace
 
@@ -21,8 +19,8 @@ void recentre(ViewState& v, const ViewInputs& in) {
     std::int16_t px = in.player_x, py = in.player_y;
     std::int16_t autopilot = in.autopilot;
     if (autopilot == 0) {
-        v.x0 = sub16(px, half(ww));  // -(Ww/2 - x) [BYTES seg8:0x29-0x5f]
-        v.y0 = sub16(py, half(hw));
+        v.x0 = sub16(px, half16(ww));  // -(Ww/2 - x) [BYTES seg8:0x29-0x5f]
+        v.y0 = sub16(py, half16(hw));
     } else if (in.world && in.shift) {
         autopilot = pan_view(v, *in.world, *in.shift, in.frame, in.now);  // [BYTES seg8:0x65-0x247]
         // The activity point: DGROUP:0x9646's object while DGROUP:0x951a is 0 after the pan, the
@@ -36,8 +34,8 @@ void recentre(ViewState& v, const ViewInputs& in) {
         }
     } else {
         // Without the shift's binding the pan point only centres the view [DESIGN].
-        v.x0 = sub16(v.cam_x, half(ww));
-        v.y0 = sub16(v.cam_y, half(hw));
+        v.x0 = sub16(v.cam_x, half16(ww));
+        v.y0 = sub16(v.cam_y, half16(hw));
     }
     if (autopilot != 0) {
         px = v.cam_x;
@@ -77,8 +75,8 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
     const std::int16_t d = distance_cells(o.x, o.y, v.cam_x, v.cam_y, dx, dy);  // [bp-8]
     if (d < 16) {
         // 3. [BYTES seg8:0xcf-0x170]; [bp-0xa] is 0 on this path, so y0 = y - Hw / 2.
-        v.x0 = sub16(o.x, half(ww));
-        v.y0 = sub16(o.y, half(add16(shl16(0, v.shift), hw)));
+        v.x0 = sub16(o.x, half16(ww));
+        v.y0 = sub16(o.y, half16(add16(shl16(0, v.shift), hw)));
         // GDI.29 PatBlt(DGROUP:0x13dc, +0x00, +0x02, +0x22, +0x22, BLACKNESS 0x00000042) [BYTES seg8:0x10c-0x123]
         h.black_cell(o.scr_x, o.scr_y, o.size, o.size);
         h.pin_player();                                   // seg7:0x11cc [BYTES seg8:0x128]
@@ -119,8 +117,8 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
     if (wx < v.cam_x) v.cam_x = sub16(v.cam_x, wx);  // [BYTES seg8:0x1bb-0x1c7]
     if (v.cam_y < 0) v.cam_y = add16(v.cam_y, wy);  // [BYTES seg8:0x1cb-0x1d8]
     if (wy < v.cam_y) v.cam_y = sub16(v.cam_y, wy);  // [BYTES seg8:0x1dc-0x1e8]
-    v.x0 = sub16(v.cam_x, half(ww));
-    v.y0 = sub16(v.cam_y, half(hw));
+    v.x0 = sub16(v.cam_x, half16(ww));
+    v.y0 = sub16(v.cam_y, half16(hw));
     // [BYTES seg8:0x20e-0x244]
     if (o.state != 0) {
         w.w1e80 = now + 2000u;
@@ -138,7 +136,7 @@ void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t
     const std::int16_t wy = kWorldUnits;  // DGROUP:0x5a2 << 3, [bp-0x16]
     const std::int16_t m = 600;           // [bp-0xc]
     auto& r = v.active;
-    const std::int16_t hx = half(ww), hy = half(hw);
+    const std::int16_t hx = half16(ww), hy = half16(hw);
     const std::int16_t mm = sub16(0, m);
     if (wave_kind == 6 && dg_9eb5 != 1) {  // [BYTES seg8:0x409-0x438]
         r[0] = {sub16(v.x0, m), sub16(v.y0, m), add16(v.x1, m), add16(v.y1, m)};
@@ -282,6 +280,6 @@ ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
     return p;
 }
 
-ScreenPoint pinned_player(const ViewState& v) { return {half(v.play_w), half(v.play_h)}; }
+ScreenPoint pinned_player(const ViewState& v) { return {half16(v.play_w), half16(v.play_h)}; }
 
 }  // namespace is::world

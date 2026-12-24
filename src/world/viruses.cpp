@@ -6,17 +6,13 @@
 #include "world/collide.h"
 #include "world/flight.h"
 #include "world/missile.h"
+#include "world/record_checks.h"
 #include "world/rescale.h"
 #include "world/update.h"
 
 namespace is::world {
 
 namespace {
-
-std::int8_t charge_of(const ObjectRecord& o) { return static_cast<std::int8_t>(o.b50); }
-
-// The logging defaults: once per site (world.h guard_todo).
-void log_once(bool& once, const char* what, const char* address) { guard_todo(once, what, address); }
 
 // `cmp dword [0x1c2e], now`: high words first (`ja` skips, `jb` takes), then the low words (`jae`
 // skips): the clock lies strictly before now, unsigned (verified claim 11) [BYTES
@@ -33,7 +29,7 @@ void strike_search(UpdateCtx& c, World& w, VirusHost& h, int i) {
             // A pool word past the 21 of DGROUP:0x1df8 reads the next table in the original; the
             // port stops and logs once [DESIGN ADR 0016 decision 2].
             static bool once = false;
-            log_once(once, "the virus strike search past the 21 pools stops", "seg12:0x540f");
+            guard_todo(once, "the virus strike search past the 21 pools stops", "seg12:0x540f");
             break;
         }
         // r < word DGROUP:0x9406 + 2p (`cmp [bx+0x9406], ax; jg` goes on), r from 0 for every
@@ -42,7 +38,7 @@ void strike_search(UpdateCtx& c, World& w, VirusHost& h, int i) {
         // once [DESIGN ADR 0016 decision 2].
         if (pools.in_use(p) > pools.records(p)) {
             static bool once = false;
-            log_once(once, "the virus strike search stops at a pool's storage (in-use count past it)", "seg12:0x5346");
+            guard_todo(once, "the virus strike search stops at a pool's storage (in-use count past it)", "seg12:0x5346");
         }
         for (int r = 0; r < pools.in_use(p) && r < pools.records(p); ++r) {
             const ObjectRecord& T = pools.rec(p, r);
@@ -104,7 +100,7 @@ void virus_spin(ObjectRecord& v) {
 bool VirusHost::shown(int pool, int rec) {
     if (virus_links().shown) return virus_links().shown(pool, rec);
     static bool once = false;
-    log_once(once, "the target-display test for a virus (unbound): 0", "seg13:0x59e8");
+    guard_todo(once, "the target-display test for a virus (unbound): 0", "seg13:0x59e8");
     return false;
 }
 
@@ -143,7 +139,7 @@ void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h) {
     // at the storage and logs once [DESIGN ADR 0016 decision 2].
     if (pools.in_use(kPool9) > pools.records(kPool9)) {
         static bool once = false;
-        log_once(once, "the virus mover stops at pool 9's storage (in-use count past it)", "seg12:0x54bb");
+        guard_todo(once, "the virus mover stops at pool 9's storage (in-use count past it)", "seg12:0x54bb");
     }
     for (int i = 0; i < pools.in_use(kPool9) && i < pools.records(kPool9); ++i) {
         if (pools.rec(kPool9, i).state != 0) continue;  // [BYTES seg12:0x54d5-0x54da]
@@ -210,7 +206,7 @@ void build_virus_cells(Blitter& out, ImageSlotTable& images, std::int16_t enhanc
         // The seg18 mode's cells DGROUP:0x9656 (252 x 28 scaled by 4 - 3·Size, seg10:0x9962)
         // [BYTES seg10:0x58eb-0x58f7 seg10:0x5a23-0x5ae7] (M6).
         static bool once = false;
-        log_once(once, "the seg18 mode's virus cells (DGROUP:0x9656), M6", "seg10:0x58ce");
+        guard_todo(once, "the seg18 mode's virus cells (DGROUP:0x9656), M6", "seg10:0x58ce");
         return;
     }
     // seg10:0x6c02(340, 3 when DGROUP:0x8fe8 != 0 else 0, -1) into a CreateCompatibleDC [BYTES

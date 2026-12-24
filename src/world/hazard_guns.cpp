@@ -4,6 +4,7 @@
 // decision 7), and every rand() draw has its own statement in the original's order.
 #include "world/hazard_guns.h"
 
+#include "base/arith16.h"
 #include "world/collide.h"
 #include "world/effects.h"
 #include "world/flight.h"
@@ -669,11 +670,11 @@ std::optional<VelocityStep> fan_object_push(std::int32_t s, std::int16_t d, std:
     const std::int16_t q = idiv16(add16(mass, 100), 100);
     if (q == 0) return std::nullopt;
     // seg5:0x110(seg5:0x110(seg5:0x314(s, 2500), d), q) [BYTES seg12:0x59a0-0x59c6]
-    std::int32_t f = rtl_ldiv(rtl_ldiv(rtl_lmul(s, kFanObjectForce), dd), q);
-    if (s < 0) f = rtl_ldiv(add32(f, f), 3);  // `add ax, ax; adc dx, dx`, / 3 [BYTES seg12:0x59cc-0x59e4]
+    std::int32_t f = div32_or_zero(div32_or_zero(mul32(s, kFanObjectForce), dd), q);
+    if (s < 0) f = div32_or_zero(add32(f, f), 3);  // `add ax, ax; adc dx, dx`, / 3 [BYTES seg12:0x59cc-0x59e4]
     VelocityStep v;
-    v.vx = lo16(rtl_ldiv(rtl_lmul(dx, f), dd));  // [BYTES seg12:0x59e7-0x5a0d]
-    v.vy = lo16(rtl_ldiv(rtl_lmul(dy, f), dd));  // [BYTES seg12:0x5a13-0x5a31]
+    v.vx = lo16(div32_or_zero(mul32(dx, f), dd));  // [BYTES seg12:0x59e7-0x5a0d]
+    v.vy = lo16(div32_or_zero(mul32(dy, f), dd));  // [BYTES seg12:0x5a13-0x5a31]
     return v;
 }
 
@@ -683,10 +684,10 @@ VelocityStep fan_shot_push(std::int32_t s, std::int16_t d, std::int16_t dx, std:
     std::int16_t k = mul16(level, 150);
     if (k < 3000) k = 3000;
     k = add16(k, 1500);
-    const std::int32_t f = rtl_ldiv(rtl_ldiv(rtl_lmul(s, k), dd), 2);  // [BYTES seg12:0x5af5-0x5b36]
+    const std::int32_t f = div32_or_zero(div32_or_zero(mul32(s, k), dd), 2);  // [BYTES seg12:0x5af5-0x5b36]
     VelocityStep v;
-    v.vx = lo16(rtl_ldiv(rtl_lmul(dx, f), dd));  // [BYTES seg12:0x5b39-0x5b60]
-    v.vy = lo16(rtl_ldiv(rtl_lmul(dy, f), dd));  // [BYTES seg12:0x5b63-0x5b8e]
+    v.vx = lo16(div32_or_zero(mul32(dx, f), dd));  // [BYTES seg12:0x5b39-0x5b60]
+    v.vy = lo16(div32_or_zero(mul32(dy, f), dd));  // [BYTES seg12:0x5b63-0x5b8e]
     return v;
 }
 
@@ -694,13 +695,13 @@ VelocityStep fan_dust_pull(std::int32_t s, std::int16_t d, std::int16_t dx, std:
     const std::int16_t dd = d < kFanShotFloor ? kFanShotFloor : d;  // `cmp ax, 0x28; jge` [BYTES seg12:0x5dfb-0x5e03]
     const std::int16_t lv = level > 10 ? std::int16_t{10} : level;  // `cmp ax, 0xa; jle`
     // 50000·(12 − level) in 32 bits (`sub cx, ax; sbb bx, dx`): at least 100000, never 0.
-    const std::int32_t scale = rtl_lmul(kFanDustScale, sub32(12, lv));
+    const std::int32_t scale = mul32(kFanDustScale, sub32(12, lv));
     const std::int16_t e = sub16(kFanDustReach, dd);
-    const std::int32_t q = add32(rtl_ldiv(rtl_lmul(e, e), scale), 1);  // [BYTES seg12:0x5e2f-0x5e49]
-    const std::int32_t force = rtl_lmul(s, q);                          // [BYTES seg12:0x5e4e]
+    const std::int32_t q = add32(div32_or_zero(mul32(e, e), scale), 1);  // [BYTES seg12:0x5e2f-0x5e49]
+    const std::int32_t force = mul32(s, q);                          // [BYTES seg12:0x5e4e]
     VelocityStep v;
-    v.vx = lo16(rtl_ldiv(rtl_lmul(dx, force), dd));  // [BYTES seg12:0x5e59-0x5e85]
-    v.vy = lo16(rtl_ldiv(rtl_lmul(dy, force), dd));  // [BYTES seg12:0x5e8b-0x5eb3]
+    v.vx = lo16(div32_or_zero(mul32(dx, force), dd));  // [BYTES seg12:0x5e59-0x5e85]
+    v.vy = lo16(div32_or_zero(mul32(dy, force), dd));  // [BYTES seg12:0x5e8b-0x5eb3]
     return v;
 }
 

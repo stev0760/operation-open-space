@@ -19,11 +19,6 @@ MissileState& missile_state() {
 
 namespace {
 
-// The heading table's entry for f; a heading outside 0 ... 15 reads past DGROUP:0x1050 in the
-// original, the port wraps it [DESIGN].
-std::int16_t hx(int f) { return heading_dx(f & 15); }
-std::int16_t hy(int f) { return heading_dy(f & 15); }
-
 bool counted_pool(int pool) {
     // [BYTES seg7:0x208d-0x20cd] (verified claim 37's list: 1, 2, 7, 5, 11, 9, 10, 4, 6, 8, 0x13)
     switch (pool) {
@@ -438,10 +433,10 @@ void front_launch(MissileCtx& c, ObjectRecord& M, const ObjectRecord& L, int s, 
     const std::int16_t lo = idiv16(sub16(E, e), 2);    // cwd; sub ax, dx; sar ax, 1
     const std::int16_t mid = idiv16(add16(E, e), 2);
     // imul, then dx is overwritten by 15: the low word, cwd, idiv [BYTES seg11:0x8726-0x8739]
-    M.x = add16(M.x, add16(lo, idiv16(mul16(mid, hx(f)), 15)));  // [BYTES seg11:0x8740]
-    M.y = add16(M.y, add16(lo, idiv16(mul16(mid, hy(f)), 15)));  // [BYTES seg11:0x87a2]
-    M.vx = shl16(hx(f), 2);  // [BYTES seg11:0x87b7-0x87c5]
-    M.vy = shl16(hy(f), 2);  // [BYTES seg11:0x87d8-0x87df]
+    M.x = add16(M.x, add16(lo, idiv16(mul16(mid, wrapped_heading_dx(f)), 15)));  // [BYTES seg11:0x8740]
+    M.y = add16(M.y, add16(lo, idiv16(mul16(mid, wrapped_heading_dy(f)), 15)));  // [BYTES seg11:0x87a2]
+    M.vx = shl16(wrapped_heading_dx(f), 2);  // [BYTES seg11:0x87b7-0x87c5]
+    M.vy = shl16(wrapped_heading_dy(f), 2);  // [BYTES seg11:0x87d8-0x87df]
     if (pool == c.g.ship_pool)  // dword +0xa0 = frame# + 36: the gun waits 41 frames [BYTES seg11:0x87e3-0x8803]
         set_ship_dword(ship_at(c.w, s), 0xa0, c.g.game_frames + 0x24u);
 }
@@ -458,10 +453,10 @@ void rear_launch(MissileCtx& c, ObjectRecord& M, const ObjectRecord& L, int s) {
     const Point16 r = c.h.muzzle(n, 16 + f);                         // [BYTES seg11:0x8850-0x8856 seg11:0x88d7-0x88e3]
     const std::int16_t half_e = idiv16(M.extent, 2);                 // `cwd; sub ax, dx; sar ax, 1`
     // /4: `cwd; and dx, 3; add; sar 2` (toward zero) [BYTES seg11:0x885a-0x8896]
-    M.x = add16(M.x, sub16(add16(shl16(r.x, 3), idiv16(mul16(hx(fb), 11), 4)), half_e));
-    M.y = add16(M.y, sub16(add16(shl16(r.y, 3), idiv16(mul16(hy(fb), 11), 4)), half_e));  // [BYTES seg11:0x88e7-0x890e]
-    M.vx = sub16(0, shl16(hx(f), 2));  // `shl ax, 2; neg ax` [BYTES seg11:0x891e-0x892e]
-    M.vy = sub16(0, shl16(hy(f), 2));  // [BYTES seg11:0x893e-0x894b]
+    M.x = add16(M.x, sub16(add16(shl16(r.x, 3), idiv16(mul16(wrapped_heading_dx(fb), 11), 4)), half_e));
+    M.y = add16(M.y, sub16(add16(shl16(r.y, 3), idiv16(mul16(wrapped_heading_dy(fb), 11), 4)), half_e));  // [BYTES seg11:0x88e7-0x890e]
+    M.vx = sub16(0, shl16(wrapped_heading_dx(f), 2));  // `shl ax, 2; neg ax` [BYTES seg11:0x891e-0x892e]
+    M.vy = sub16(0, shl16(wrapped_heading_dy(f), 2));  // [BYTES seg11:0x893e-0x894b]
     // The ship record of pool DGROUP:0x9324 [BYTES seg11:0x894f-0x8979]
     const ObjectRecord& S = obj(c.w, c.g.ship_pool, s);
     M.x = sub16(M.x, S.vx);
@@ -548,18 +543,18 @@ void aim_kind5(MissileCtx& c, ObjectRecord& M, int s, int pool, int w, int m) {
         // lo16(5·lo16((M.extent / 2 + L.extent / 8)·heading)) / 20, all toward zero
         // [BYTES seg11:0x84d1-0x8516 seg11:0x8520-0x855a]
         const std::int16_t r = add16(idiv16(M.extent, 2), idiv16(L2.extent, 8));
-        M.x = add16(M.x, idiv16(mul16(mul16(r, hx(h)), 5), 20));
-        M.y = add16(M.y, idiv16(mul16(mul16(r, hy(h)), 5), 20));
+        M.x = add16(M.x, idiv16(mul16(mul16(r, wrapped_heading_dx(h)), 5), 20));
+        M.y = add16(M.y, idiv16(mul16(mul16(r, wrapped_heading_dy(h)), 5), 20));
     }
     // (d) no aim took effect: straight ahead [BYTES seg11:0x855e-0x86b8]
     const ObjectRecord& L3 = obj(wd, pool, s);
     if (M.vx == L3.vx && M.vy == L3.vy) {
-        M.vx = add16(shl16(hx(L3.frame), 3), L3.vx);  // [BYTES seg11:0x85af-0x85c7]
-        M.vy = add16(shl16(hy(L3.frame), 3), L3.vy);  // [BYTES seg11:0x85cb-0x85e9]
+        M.vx = add16(shl16(wrapped_heading_dx(L3.frame), 3), L3.vx);  // [BYTES seg11:0x85af-0x85c7]
+        M.vy = add16(shl16(wrapped_heading_dy(L3.frame), 3), L3.vy);  // [BYTES seg11:0x85cb-0x85e9]
         const std::int16_t h = direction16(sub16(M.vy, L3.vy), sub16(M.vx, L3.vx));  // [BYTES seg11:0x85f9-0x8628]
         const std::int16_t r = add16(idiv16(M.extent, 2), idiv16(L3.extent, 2));
-        M.x = add16(M.x, idiv16(mul16(r, hx(h)), 20));  // [BYTES seg11:0x863d-0x867b]
-        M.y = add16(M.y, idiv16(mul16(r, hy(h)), 20));  // [BYTES seg11:0x8685-0x86b8]
+        M.x = add16(M.x, idiv16(mul16(r, wrapped_heading_dx(h)), 20));  // [BYTES seg11:0x863d-0x867b]
+        M.y = add16(M.y, idiv16(mul16(r, wrapped_heading_dy(h)), 20));  // [BYTES seg11:0x8685-0x86b8]
     }
 }
 
@@ -866,8 +861,8 @@ void steer(MissileCtx& c, int m) {
         }
     }
     // The thrust [BYTES seg12:0x9bb-0xa02] (claim 61)
-    std::int16_t ax = mul16(hx(e), W.word(id, ww::kThrust));
-    std::int16_t ay = mul16(hy(e), W.word(id, ww::kThrust));
+    std::int16_t ax = mul16(wrapped_heading_dx(e), W.word(id, ww::kThrust));
+    std::int16_t ay = mul16(wrapped_heading_dy(e), W.word(id, ww::kThrust));
     if (alt) {
         ax = add16(ax, ax);
         ay = add16(ay, ay);

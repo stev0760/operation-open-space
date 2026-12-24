@@ -4,9 +4,11 @@
 
 #include <set>
 
+#include "base/arith16.h"
 #include "world/collide.h"
 #include "world/commands.h"
 #include "world/missile.h"
+#include "world/record_checks.h"
 #include "world/update.h"
 
 namespace is::world {
@@ -14,11 +16,6 @@ namespace is::world {
 namespace {
 
 constexpr int kAmb = 7;  // pool 7, record 0: far DGROUP:0x1e14 [BYTES seg16:0xa2]
-
-bool rec_ok(const Pools& p, int pool, int rec) {
-    return pool >= 0 && pool < kPoolCount && rec >= 0 && rec < p.records(pool);
-}
-bool ship_ok(int i) { return i >= 0 && i < kShipCount; }
 
 ObjectRecord g_scratch_obj{};
 ShipRecord g_scratch_ship{};
@@ -56,17 +53,13 @@ ShipRecord& served_ship(World& w) {
 
 // The credit dword +0xdc, signed, is purchases.h credit_of [BYTES seg16:0xb9e].
 
-// 32-bit products as the 386 `imul r32` keeps them: the low dword (seg8:0x2658, claim 35).
-std::int32_t mul32(std::int32_t a, std::int32_t b) {
-    return static_cast<std::int32_t>(static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b));
-}
 // `idiv r32` / seg5:0x110: toward zero; the trap cases (d = 0, INT_MIN / -1) give 0 [DESIGN].
 std::int32_t sdiv32(std::int32_t n, std::int32_t d) {
     if (d == 0 || (d == -1 && n == INT32_MIN)) return 0;
     return n / d;
 }
 // `idiv r16` with the trap cases giving 0 [DESIGN] (the original faults).
-std::int16_t div16(std::int16_t n, std::int16_t d) {
+std::int16_t div16_fault_zero(std::int16_t n, std::int16_t d) {
     if (d == 0 || (d == -1 && n == INT16_MIN)) return 0;
     return idiv16(n, d);
 }
@@ -184,13 +177,6 @@ int ambulance_key(AmbulanceCtx& c, bool ctrl, bool alt) {
 
 // ---------------------------------------------------------------- the heading
 
-std::int32_t newton_root(std::int32_t n, std::int32_t g) {
-    if (g < 3) g = 3;  // signed dword [BYTES seg8:0x129d-0x12a4]
-    // (N / g + g) >> 1, `idiv`, `add`, `sar` [BYTES seg8:0x12b2 seg8:0x12b6 seg8:0x12ba seg8:0x12c4]
-    const std::int32_t q = sdiv32(n, g);
-    return sar32(static_cast<std::int32_t>(static_cast<std::uint32_t>(q) + static_cast<std::uint32_t>(g)), 1);
-}
-
 std::int16_t intercept_heading(const Pools& p, int a_pool, int a_rec, int b_pool, int b_rec) {
     if (!rec_ok(p, a_pool, a_rec) || !rec_ok(p, b_pool, b_rec)) return 0;  // [DESIGN]
     const ObjectRecord& a = p.rec(a_pool, a_rec);
@@ -214,7 +200,7 @@ std::int16_t intercept_heading(const Pools& p, int a_pool, int a_rec, int b_pool
                                                      static_cast<std::uint32_t>(mul32(T, T)));
     const std::int32_t g = static_cast<std::int32_t>(static_cast<std::uint32_t>(abs32(V)) -
                                                      static_cast<std::uint32_t>(abs32(T)));
-    const std::int32_t W = lo16(newton_root(U, g));
+    const std::int32_t W = lo16(newton_sqrt_step(g, U));
     // X = W·dx/d + T·dy/d, Y = -(T·dx/d) + W·dy/d: each product a 32-bit `imul` whose high dword
     // is dropped (`cdq`), a 32-bit `idiv`; T·dx/d through seg5:0x110 and negated in 32 bits; X and
     // Y are 16-bit sums of the low words (verified claim 35) [BYTES seg8:0x27a5-0x2848].
@@ -521,8 +507,8 @@ void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
             const std::int16_t ovx = A.vx, ovy = A.vy;  // the dword copy [BYTES seg16:0x66b]
             const std::int16_t tx = heading_dx(hd), ty = heading_dy(hd);  // DGROUP:0x1050 / 0x1052 + 4h
             if (A.mass != 0) {  // [DESIGN] the original traps on 0
-                A.vx = add16(A.vx, div16(sub16(mul16(tx, 500), mul16(ovx, 40)), A.mass));
-                A.vy = add16(A.vy, div16(sub16(mul16(ty, 500), mul16(ovy, 40)), A.mass));
+                A.vx = add16(A.vx, div16_fault_zero(sub16(mul16(tx, 500), mul16(ovx, 40)), A.mass));
+                A.vy = add16(A.vy, div16_fault_zero(sub16(mul16(ty, 500), mul16(ovy, 40)), A.mass));
             }
             if (w.w9e49 == 0) {  // [BYTES seg16:0x6b4]
                 // The push off the gate centres: pool 12 record 2k + 1 for k < DGROUP:0x9318
@@ -537,10 +523,10 @@ void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
                         // -(3·t)/4 toward zero (`cwd; and dx, 3; add; sar 2`) [BYTES seg16:0x6fa-0x70c]
                         A.vx = sub16(A.vx, idiv16(mul16(tx, 3), 4));
                         A.vy = sub16(A.vy, idiv16(mul16(ty, 3), 4));
-                        A.vx = add16(A.vx, div16(mul16(dx, 42), d));  // [BYTES seg16:0x722 seg16:0x726]
-                        A.vy = add16(A.vy, div16(mul16(dy, 42), d));  // [BYTES seg16:0x732 seg16:0x736]
-                        A.vx = add16(A.vx, div16(mul16(dy, -25), d)); // [BYTES seg16:0x742 seg16:0x746]
-                        A.vy = add16(A.vy, div16(mul16(dx, 25), d));  // [BYTES seg16:0x752-0x762]
+                        A.vx = add16(A.vx, div16_fault_zero(mul16(dx, 42), d));  // [BYTES seg16:0x722 seg16:0x726]
+                        A.vy = add16(A.vy, div16_fault_zero(mul16(dy, 42), d));  // [BYTES seg16:0x732 seg16:0x736]
+                        A.vx = add16(A.vx, div16_fault_zero(mul16(dy, -25), d)); // [BYTES seg16:0x742 seg16:0x746]
+                        A.vy = add16(A.vy, div16_fault_zero(mul16(dx, 25), d));  // [BYTES seg16:0x752-0x762]
                     }
                 }
             }
@@ -624,8 +610,8 @@ void served_ship_move(FlightCtx& f, AmbulanceCtx& c, int i) {
         } else {  // (C038) [BYTES seg13:0x3904-0x3971]
             A.frame = a.frame;
             h.composite(add16(a.pickup_dist, 50), add16(D, 50), 0, kAmb, i, sp);  // seg13:0x3d40
-            S.vx = div16(mul16(dx, 70), D);  // 3-operand 16-bit `imul`; `cwd; idiv` [BYTES seg13:0x3947]
-            S.vy = div16(mul16(dy, 70), D);  // [BYTES seg13:0x394c]
+            S.vx = div16_fault_zero(mul16(dx, 70), D);  // 3-operand 16-bit `imul`; `cwd; idiv` [BYTES seg13:0x3947]
+            S.vy = div16_fault_zero(mul16(dy, 70), D);  // [BYTES seg13:0x394c]
             integrate(f, 1, pool_rec(sp, i));  // seg8:0x1b54
         }
         return;
@@ -652,8 +638,8 @@ void served_ship_move(FlightCtx& f, AmbulanceCtx& c, int i) {
             A.frame = a.frame;
             const std::int16_t m = D < a.pickup_dist ? D : a.pickup_dist;
             h.composite(add16(a.pickup_dist, 50), add16(m, 50), 0, kAmb, i, sp);
-            S.vx = div16(mul16(dx, -50), D);
-            S.vy = div16(mul16(dy, -50), D);
+            S.vx = div16_fault_zero(mul16(dx, -50), D);
+            S.vy = div16_fault_zero(mul16(dy, -50), D);
             S.frame = direction16(S.vy, S.vx);  // seg8:0x19b0(num = vy, den = vx)
             integrate(f, 1, pool_rec(sp, i));
         }

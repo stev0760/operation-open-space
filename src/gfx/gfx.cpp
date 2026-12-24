@@ -206,16 +206,12 @@ void Gfx::font_text(int font, int align, std::uint32_t colour, int x, int y,
                    text);
 }
 
-namespace {
-COLORREF resolve(COLORREF c, const void* ctx) { return static_cast<const Gfx*>(ctx)->dc_colour(c); }
-}  // namespace
-
 void Gfx::frame(int x, int y, int w, int h, int style) {
-    if (!surface_.empty()) draw_frame(surface_.hdc(), x, y, w, h, style, resolve, this);
+    if (!surface_.empty()) draw_frame(surface_.hdc(), x, y, w, h, style, resolve_dc_colour, this);
 }
 
 void Gfx::bar(int x, int y, int w, int h, int value) {
-    if (!surface_.empty()) draw_bar(surface_.hdc(), x, y, w, h, value, resolve, this);
+    if (!surface_.empty()) draw_bar(surface_.hdc(), x, y, w, h, value, resolve_dc_colour, this);
 }
 
 bool Gfx::present_dc(HDC dc, int client_w, int client_h, bool force) {

@@ -28,11 +28,7 @@
 namespace is::world {
 
 // ---- the design team
-// The team word DGROUP:0x970a + 0xad·n of design n: rating.h DesignRating::team in
-// World::design_ratings, which the roster track's seg14:0x1430 writes (roster_build.h
-// set_design_team); 0 for a design outside 0 ... 7, as roster_build.h design_team [DESIGN].
-std::int16_t design_team_of(const World& w, int design);
-// The team of ship i's design (ship word +0x4e), the read `imul bx, [bx + 0x70de], 0xad; mov ax,
+// The team of ship i's design (ship word +0x4e; roster_build.h design_team), the read `imul bx, [bx + 0x70de], 0xad; mov ax,
 // [bx + 0x970a]` [BYTES seg13:0x273b-0x2741].
 std::int16_t ship_team(const World& w, int i);
 

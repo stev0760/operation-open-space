@@ -90,10 +90,6 @@ public:
     int enter(const std::string& path, bool* added = nullptr);
 };
 
-// seg16:0x5f0e: whether s ends with tail, case-sensitive; a tail longer than s is false
-// [BYTES seg16:0x5f0e] [DESIGN: the original has no length guard].
-bool ends_with(const std::string& s, const std::string& tail);
-
 // seg6:0x3f4c(path): the state digit of a directory [BYTES seg6:0x3f4c seg6:0x3f8e seg6:0x3ff3
 // seg6:0x400f seg6:0x404e seg6:0x406b seg6:0x40ff seg6:0x4107].
 int state_digit(const std::string& path, const Game& g, const Records& r, Strings& s);

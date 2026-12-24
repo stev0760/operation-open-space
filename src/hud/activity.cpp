@@ -1,8 +1,8 @@
 // The activity text and the object names (activity.h).
 #include "hud/activity.h"
 
-#include <map>
-
+#include "base/ascii.h"
+#include "base/guard.h"
 #include "hud/messages.h"
 #include "hud/target.h"
 #include "world/pilot.h"
@@ -21,30 +21,19 @@ namespace {
 
 using FArgs = std::vector<briefing::FArg>;
 
-bool is_lower_case_letter(char c) {
-    const auto v = static_cast<signed char>(c);
-    return v < 0x7b && v > 0x60;
-}
-
-// One log per site (world.h guard_todo) [DESIGN ADR 0016 decision 7].
-void log_site(const char* what, const char* address) {
-    static std::map<std::string, bool> once;
-    world::guard_todo(once[std::string(address) + what], what, address);
-}
-
 // The object record word +off; a record the port does not hold is the zeroed scratch record,
 // so every word and byte of it reads 0 and `state` 0 is in play (review L4)
 // [DESIGN ADR 0016 decision 2].
 int obj_word(const world::World& w, int pool, int rec, int off) {
     if (pool < 0 || pool >= world::kPoolCount || rec < 0 || rec >= w.pools.records(pool)) {
-        log_site("seg3: a pool record outside the port's pools reads 0", "seg3:0x1d0a");
+        base::guard_todo_site("seg3: a pool record outside the port's pools reads 0", "seg3:0x1d0a");
         return 0;
     }
     return world::word_at(w.pools.rec(pool, rec), off);
 }
 int obj_byte(const world::World& w, int pool, int rec, int off) {
     if (pool < 0 || pool >= world::kPoolCount || rec < 0 || rec >= w.pools.records(pool)) {
-        log_site("seg3: a pool record outside the port's pools reads 0", "seg3:0x1d0a");
+        base::guard_todo_site("seg3: a pool record outside the port's pools reads 0", "seg3:0x1d0a");
         return 0;
     }
     return reinterpret_cast<const unsigned char*>(&w.pools.rec(pool, rec))[off];
@@ -56,7 +45,7 @@ int obj_state(const world::World& w, int pool, int rec) { return obj_word(w, poo
 // 0 [DESIGN ADR 0016 decision 2].
 int pool8_word(const world::World& w, int rec, int off) {
     if (rec < 0 || rec >= world::kPool8Max) {
-        log_site("seg3: a pool-8 side-table entry past the table reads 0", "seg3:0x181d");
+        base::guard_todo_site("seg3: a pool-8 side-table entry past the table reads 0", "seg3:0x181d");
         return 0;
     }
     return w.pool8[static_cast<std::size_t>(rec)].at(off);
@@ -66,7 +55,7 @@ int pool8_word(const world::World& w, int rec, int off) {
 // design the port does not hold reads 0 [DESIGN ADR 0016 decision 2].
 int design_tank(const world::World& w, int n) {
     if (n >= 0 && n < world::kShipCount) return w.design_ratings[static_cast<std::size_t>(n)].tank;
-    log_site("seg3: a design word +0x1e outside the designs reads 0", "seg3:0x2f0f");
+    base::guard_todo_site("seg3: a design word +0x1e outside the designs reads 0", "seg3:0x2f0f");
     return 0;
 }
 
@@ -74,7 +63,7 @@ int design_tank(const world::World& w, int n) {
 // design [DESIGN ADR 0016 decision 2].
 int design_of(const world::World& w, int ship) {
     if (ship < 0 || ship >= world::kShipCount) {
-        log_site("seg3: a ship record outside the eight records names no design", "seg3:0x1588");
+        base::guard_todo_site("seg3: a ship record outside the eight records names no design", "seg3:0x1588");
         return -1;
     }
     return w.ships[static_cast<std::size_t>(ship)].design_index;
@@ -88,7 +77,8 @@ int name_gender(std::string& buf) {
     // [BYTES seg3:0x1af4-0x1b7f]. An empty name reads the byte before the buffer in the
     // original; the port reads it as NUL, which names no gender, so 6 [DESIGN ADR 0016 decision 2].
     int g = -1;
-    if (buf.empty()) log_site("seg3:0x1ae6 on an empty name: the byte before the buffer reads NUL", "seg3:0x1af4");
+    if (buf.empty())
+        base::guard_todo_site("seg3:0x1ae6 on an empty name: the byte before the buffer reads NUL", "seg3:0x1af4");
     if (!buf.empty()) {
         const char c = buf.back();
         if (c == 'M') g = 0;
@@ -107,7 +97,7 @@ std::string pilot_name_8e60(const world::World& w, ActivityHost& h, int i) {
     if (w.ships[static_cast<std::size_t>(i)].roster_index < 0) h.load(788, officer, 0x28);
     const world::ShipName8e60 n = world::name_8e60(w, w.ships[static_cast<std::size_t>(i)], i, officer);
     if (n.missing_record)  // [DESIGN ADR 0016 decision 2]
-        log_site("seg17:0x8e60 for a roster record the port does not hold: no name", "seg17:0x8e7c");
+        base::guard_todo_site("seg17:0x8e60 for a roster record the port does not hold: no name", "seg17:0x8e7c");
     if (n.zero_divisor) h.todo("seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
     return n.text;
 }
@@ -146,7 +136,7 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
         // seg3:0x164c: buf[len - 2] = 0; for a shorter text the store lands before the buffer and is
         // lost [DESIGN ADR 0016 decision 2].
         if (buf.size() >= 2) buf.resize(buf.size() - 2);
-        else log_site("seg3:0x1542's icon name shorter than two characters: the cut is lost", "seg3:0x164c");
+        else base::guard_todo_site("seg3:0x1542's icon name shorter than two characters: the cut is lost", "seg3:0x164c");
         buf += std::to_string(static_cast<std::int16_t>(rec));  // seg6:0xf1a [BYTES seg3:0x1659]
         if (caps != 0) {  // seg3:0x166f-0x169e: " (", the file name, ")"
             buf += " (";
@@ -223,7 +213,7 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
     if (caps != 0) {  // seg3:0x1a1d-0x1a75: one trailing space cut, a ... z upper-cased
         if (!buf.empty() && buf.back() == ' ') buf.pop_back();
         for (char& ch : buf)
-            if (is_lower_case_letter(ch)) ch = static_cast<char>(ch - 0x20);
+            ch = ascii_upper(ch);
     }
     if (mode != 0 && !article.empty()) buf = article + buf;  // seg3:0x1a77-0x1adb
     return buf;

@@ -2,20 +2,17 @@
 // decision 7).
 #include "world/gate_exit.h"
 
+#include "world/record_checks.h"
 #include "world/relations.h"
+#include "world/roster_build.h"
 
 namespace is::world {
 
 namespace {
 
-bool rec_ok(const Pools& p, int pool, int rec) {
-    return pool >= 0 && pool < kPoolCount && rec >= 0 && rec < p.records(pool);
-}
-bool ship_ok(int i) { return i >= 0 && i < kShipCount; }
-
 // The design team word DGROUP:0x970a + 0xad·(ship word +0x4e) (`imul ..., 0xad; cmp [... +
-// 0x970a], 7`) [BYTES seg12:0x240a-0x2410 seg12:0x249e-0x24aa], read in its one home (relations.h
-// design_team_of, World::design_ratings) (M5 s4 LAW). A ship index outside the table, which the
+// 0x970a], 7`) [BYTES seg12:0x240a-0x2410 seg12:0x249e-0x24aa], read in its one home (roster_build.h
+// design_team, World::design_ratings) (M5 s4 LAW). A ship index outside the table, which the
 // holder word +0x34 of step 8 can name, reads 0 [DESIGN ADR 0016 decision 2].
 std::int16_t team_of(GateExitCtx& c, int ship) {
     if (!ship_ok(ship)) {
@@ -23,7 +20,7 @@ std::int16_t team_of(GateExitCtx& c, int ship) {
         guard_todo(once, "seg12:0x2288's team read for a ship index outside the table", "seg12:0x24a4");
         return 0;
     }
-    return design_team_of(c.w, c.w.ships[static_cast<std::size_t>(ship)].design_index);
+    return design_team(c.w, c.w.ships[static_cast<std::size_t>(ship)].design_index);
 }
 
 }  // namespace

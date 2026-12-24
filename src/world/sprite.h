@@ -317,6 +317,10 @@ struct Point16 {
 // seg8:0x29ea: a world point (dword +0x04: x, y) to the screen ([View](world.md#view)); the
 // view owner provides it.
 using ToScreen = std::function<Point16(std::int16_t x, std::int16_t y)>;
+// The screen point of (x, y), or (0, 0) without a mapping [DESIGN].
+inline Point16 screen_or_origin(const ToScreen& to_screen, std::int16_t x, std::int16_t y) {
+    return to_screen ? to_screen(x, y) : Point16{};
+}
 
 // The DGROUP words seg8:0xb76 reads and writes. Names follow world.md where it gives one; the
 // others are named by address.

@@ -1,5 +1,7 @@
 #include "dialogs/rules.h"
 
+#include "base/arith16.h"
+
 #include <algorithm>
 #include <cctype>
 #include <climits>
@@ -7,8 +9,6 @@
 namespace is::dialogs {
 
 namespace {
-
-std::int16_t word16(int v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v)); }
 
 std::string upper_ascii(std::string s) {
     for (char& c : s) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -34,8 +34,6 @@ int x5_for_edition(int edition) {
     if (edition == 3) return 3;
     return 0;
 }
-
-int date_number(int tm_year, int tm_yday) { return word16((tm_year - 93) * 365 + tm_yday); }
 
 std::vector<std::string> restore_game_names(const std::vector<std::string>& sav_files,
                                             int* found) {
@@ -82,8 +80,8 @@ std::optional<SaveHeader> parse_save_header(const std::vector<std::uint8_t>& byt
     while (end < 4 + 20 && bytes[end] != 0) ++end;
     h.pilot.assign(reinterpret_cast<const char*>(bytes.data() + 4), end - 4);
     h.score = static_cast<std::int32_t>(rd32(bytes, 0x1e));
-    h.ship = word16(rd16(bytes, 0x22));
-    h.wave = word16(rd16(bytes, 0x24));
+    h.ship = lo16(rd16(bytes, 0x22));
+    h.wave = lo16(rd16(bytes, 0x24));
     h.preview = bytes[0x170];
     return h;
 }
@@ -114,7 +112,7 @@ bool ship_allowed(const Availability& a, int ship) {
     if (a.ships && ship >= 0 && static_cast<std::size_t>(ship) < a.ships->records.size()) {
         const std::size_t body = a.ships->records[static_cast<std::size_t>(ship)].body;
         if (a.bodies && body < a.bodies->records.size())
-            word = word16(a.bodies->records[body].bitmap_id);
+            word = lo16(a.bodies->records[body].bitmap_id);
     }
     return !limited_body(word);
 }
@@ -275,27 +273,27 @@ std::string format_ints(const std::string& fmt, const std::vector<int>& args) {
 
 std::optional<SerialRecord> serial_record(const std::vector<std::uint8_t>& record) {
     if (record.size() < 10) return std::nullopt;
-    return SerialRecord{static_cast<std::int32_t>(rd32(record, 6)), word16(rd16(record, 4))};
+    return SerialRecord{static_cast<std::int32_t>(rd32(record, 6)), lo16(rd16(record, 4))};
 }
 
 std::int32_t generate_serial(shell::Rng& r, int date_number) {
     // Each term is a 16-bit value sign-extended into the dword DGROUP:0x154c; the remainders of
     // the non-negative rand() are non-negative, so the casts only mark the widths.
-    const std::int32_t d = word16(date_number);  // DGROUP:0x213a, cwd [BYTES seg10:0x535]
+    const std::int32_t d = lo16(date_number);  // DGROUP:0x213a, cwd [BYTES seg10:0x535]
     const int n = r.rand() % 10 + 3;               // [BYTES ISPACE.DLL seg10:0x4b4 seg10:0x4b7]
     std::int32_t v = 0;
     for (int i = 0; i < n; ++i) {
-        v = word16((r.rand() % 5 + 1) * 2931);   // seg10:0x4d1, imul 0xb73
-        v += word16((r.rand() % 32) << 2);       // seg10:0x4ea
-        v += word16((r.rand() % 50) * 17);       // seg10:0x501
+        v = lo16((r.rand() % 5 + 1) * 2931);   // seg10:0x4d1, imul 0xb73
+        v += lo16((r.rand() % 32) << 2);       // seg10:0x4ea
+        v += lo16((r.rand() % 50) * 17);       // seg10:0x501
         const int a = r.rand() % 321;            // seg10:0x512, then seg10:0x51f
-        v += word16(a + r.rand() % 1242);
+        v += lo16(a + r.rand() % 1242);
         // _lmul(D, rand() % 17 + 813) (seg3:0xfe), D pushed before the rand call
         // [BYTES ISPACE.DLL seg10:0x53c seg10:0x554].
         v = static_cast<std::int32_t>(static_cast<std::uint32_t>(v) +
                                       static_cast<std::uint32_t>(d * (r.rand() % 17 + 813)));
         if (v < 21400) {  // signed [BYTES ISPACE.DLL seg10:0x567-0x576]
-            v += word16((r.rand() % 4 + 2) * 1234);  // seg10:0x585
+            v += lo16((r.rand() % 4 + 2) * 1234);  // seg10:0x585
             v += r.rand() % 1010;                     // seg10:0x597
         }
         if (v < 0 && v != INT32_MIN) v = -v;  // labs, seg2:0x824
@@ -319,7 +317,7 @@ SerialStep serial_step(const SerialRecord& in, bool bump,
         s.record.count = 0;
         s.regenerated = true;
     } else if (bump) {
-        s.record.count = word16(in.count + 1);
+        s.record.count = lo16(in.count + 1);
     }
     s.changed = !(s.record == in);
     return s;

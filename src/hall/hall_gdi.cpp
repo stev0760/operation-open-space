@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "base/arith16.h"
 #include "desk/scene_gdi.h"
 #include "platform/handles_win32.h"
 #include "world/records.h"
@@ -14,10 +15,6 @@ namespace is::hall {
 
 using world::idiv16;
 using world::lo16;
-
-namespace {
-int half16(int v) { return idiv16(lo16(v), 2); }
-}  // namespace
 
 std::function<gfx::VisitShipArt()>& ship_look_slot() {
     static std::function<gfx::VisitShipArt()> f;

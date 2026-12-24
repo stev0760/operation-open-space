@@ -52,8 +52,6 @@ bool g_once_evict_class = false;  // ... of the eviction's class outside the tab
 // k, and a slot from find_hazard_image lies in 0x17 ... 0x1b).
 HazardImageKey& key_at(HazardImageKeys& keys, int k) { return keys.slot[static_cast<std::size_t>(k)]; }
 
-DcId& slot_dc(ImageSlotTable& images, int s) { return images[static_cast<std::size_t>(s)]; }
-
 int scheme_of(std::int16_t image_key) {
     if (image_key == kKeyBlue) return kSchemeBlue;
     if (image_key == kKeyFifteen) return kSchemeFifteen;
@@ -131,7 +129,7 @@ void render_strip(HazardImageContext& c, const HazardImageRequest& r) {
     free_image_slot(c.out, c.images, kSlotHazardStrip);  // [BYTES seg10:0x6efe-0x6f0f]
     SheetPixels px;
     if (c.render && c.render(req, px) && px.w > 0 && px.h > 0)
-        slot_dc(c.images, kSlotHazardStrip) = c.out.create_image_from(px.w, px.h, px.index);  // [BYTES seg10:0x6f7f seg10:0x6f89]
+        image_slot(c.images, kSlotHazardStrip) = c.out.create_image_from(px.w, px.h, px.index);  // [BYTES seg10:0x6f7f seg10:0x6f89]
 }
 
 // S10 and S11 [BYTES seg10:0x1add-0x1b81]: the sheet's DC and bitmap in slot s, blacked. The
@@ -139,7 +137,7 @@ void render_strip(HazardImageContext& c, const HazardImageRequest& r) {
 // leaves DGROUP:0x3a5c + 2s as the previous occupant left it, which the port holds as no palette
 // [DESIGN ADR 0016 decision 1].
 void make_sheet(Blitter& out, ImageSlotTable& images, int s, const HazardLayout& l) {
-    DcId& dc = slot_dc(images, s);
+    DcId& dc = image_slot(images, s);
     dc = out.create_image(l.width, l.height);
     out.pat_blt(dc, 0, 0, l.width, l.height, kBlackness);
 }
@@ -316,7 +314,7 @@ std::int16_t build_hazard_image(HazardImageContext& c, const HazardImageRequest&
     BaseGraphic base{HeldImage(c.out, load_base_image(c.out, r.graphic_b))};  // S1
     base.height = r.graphic_b == kNoGraphic ? std::int16_t{0} : graphic_height(c.out, base.image.get());
     render_strip(c, r);  // S3, S4
-    const DcId strip = slot_dc(c.images, kSlotHazardStrip);
+    const DcId strip = image_slot(c.images, kSlotHazardStrip);
     // S5 [BYTES seg10:0x1a12-0x1a4e]: ordinal 6, 1 where the strip is black, in a DC of its own.
     HeldImage mask(c.out, strip != kDcNone ? c.out.create_mask(strip) : kDcNone);
     // S6 [BYTES seg10:0x1a51-0x1a7f]: A is loaded again only for ordinal 5, then deleted.
@@ -327,7 +325,7 @@ std::int16_t build_hazard_image(HazardImageContext& c, const HazardImageRequest&
     // touched only slot 0x1c, so the port keeps the first scan's.
     const HazardLayout l = hazard_layout(wa, base.height, r.fan);
     make_sheet(c.out, c.images, s, l);  // S10, S11
-    const DcId sheet = slot_dc(c.images, s);
+    const DcId sheet = image_slot(c.images, s);
     if (r.graphic_b != kNoGraphic) paste_base(c.out, sheet, l, base);  // S12
     paste_headings(c.out, sheet, strip, mask.get(), l, wa, r.fan);      // S14, S14'
     free_image_slot(c.out, c.images, kSlotHazardStrip);                 // S15 [BYTES seg10:0x1d6e-0x1d76]
@@ -346,7 +344,7 @@ void evict_hazard_images(Blitter& out, ImageSlotTable& images, HazardImageKeys& 
                          const HazardClassTable& classes, const std::array<std::int16_t, 2>& wave_classes) {
     for (int k = 0; k < kHazardImageSlots; ++k) {
         const int s = kSlotHazardFirst + k;
-        if (slot_dc(images, s) == kDcNone) continue;  // [BYTES seg10:0x1e97-0x1ea1]
+        if (image_slot(images, s) == kDcNone) continue;  // [BYTES seg10:0x1e97-0x1ea1]
         HazardImageKey& key = key_at(keys, k);
         if (kept_by_wave(key, classes, wave_classes)) continue;
         // SelectPalette when the saved palette is not 0, SelectObject, DeleteDC, DeleteObject: the

@@ -2,6 +2,7 @@
 #include "audio/midi_file.h"
 
 #include "assets/game_files.h"
+#include "audio/big_endian.h"
 #include "formats/bytes.h"  // path_utf8 for the log lines (M7 s3 fixer)
 
 #include <algorithm>
@@ -14,14 +15,6 @@ namespace is::audio::music {
 namespace {
 
 constexpr std::uint32_t kDefaultTempo = 500000;  // 120 bpm [REF Standard MIDI Files 1.0]
-
-std::uint32_t be32(const std::uint8_t* p) {
-    return static_cast<std::uint32_t>(p[0]) << 24 | static_cast<std::uint32_t>(p[1]) << 16 |
-           static_cast<std::uint32_t>(p[2]) << 8 | p[3];
-}
-std::uint16_t be16(const std::uint8_t* p) {
-    return static_cast<std::uint16_t>(p[0] << 8 | p[1]);
-}
 
 bool fail(std::string* why, const std::string& s) {
     if (why) *why = s;

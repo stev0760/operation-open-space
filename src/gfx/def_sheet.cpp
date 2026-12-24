@@ -2,15 +2,10 @@
 // PICTURES.
 #include "gfx/def_sheet.h"
 
+#include "base/arith16.h"
 #include "gfx/guard.h"
 
 namespace is::gfx {
-
-namespace {
-
-std::int16_t lo16(int v) { return static_cast<std::int16_t>(v); }
-
-}  // namespace
 
 DefSheetLayout def_sheet_layout(int bmp_w, int bmp_h, int gap) {
     DefSheetLayout l;

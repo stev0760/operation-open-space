@@ -40,15 +40,13 @@ constexpr std::int16_t heading_dx(int h) { return kHeadingTable[static_cast<std:
 constexpr std::int16_t heading_dy(int h) {
     return kHeadingTable[static_cast<std::size_t>(h) * 2 + 1];
 }
+// The same for a heading that may lie outside 0 ... 15, where the original reads past
+// DGROUP:0x1050: the port wraps it [DESIGN].
+constexpr std::int16_t wrapped_heading_dx(int h) { return heading_dx(h & 15); }
+constexpr std::int16_t wrapped_heading_dy(int h) { return heading_dy(h & 15); }
 // DGROUP:0xf00 ... 0xf5a: 91 bytes for 0 ... 90 degrees [BYTES DGROUP:0xf00].
 extern const std::array<std::uint8_t, 91> kSineTable;
 
-// seg9:0x88ba: 16-bit abs (abs(-32768) stays -32768) [BYTES seg9:0x88ba].
-constexpr std::int16_t abs16(std::int16_t v) { return v < 0 ? sub16(0, v) : v; }
-// seg9:0x88dc: 32-bit abs [BYTES seg9:0x88dc].
-constexpr std::int32_t abs32(std::int32_t v) {
-    return v < 0 ? static_cast<std::int32_t>(0u - static_cast<std::uint32_t>(v)) : v;
-}
 // seg6:0x71b2 sin128 and seg6:0x720c cos128 of a in degrees: r = (a + 360) % 360 (16-bit add,
 // `idiv`), folded through kSineTable [BYTES seg6:0x71b2 seg6:0x720c]. A negative r reads bytes
 // before the table in the original; the port returns 0 there [OPEN] (flight never passes one).

@@ -150,9 +150,7 @@ inline std::vector<ModuleInfo> scan_modules(const assets::AssetStore& store) {
 
 // Two cp1252 names are the same name: equal under fmt::fold_name, the case fold by which
 // GameFiles finds files and the asset store finds resources.
-inline bool same_name(const std::string& a, const std::string& b) {
-    return a.size() == b.size() && fmt::fold_name(a) == fmt::fold_name(b);
-}
+using fmt::same_name;
 
 // ASCII case ignored. Only for a name compared with an ASCII constant (isa::kGraphicsDll,
 // isa::kGameDll), where it agrees with same_name: fold_name never maps a byte above 0x7F to

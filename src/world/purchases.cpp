@@ -48,7 +48,6 @@ std::int16_t& system_word(ShipRecord& s, int k) { return s.roster_word(k); }
 
 namespace {
 
-std::int8_t sb(const ShipRecord& s, int off) { return sbyte_at(s, off); }
 ObjectRecord& object_of(PurchaseCtx& c, int ship) { return c.w.pools.rec(c.w.roles.ships, ship); }
 std::int16_t row(PurchaseCtx& c, const ShipRecord& s, int k) {
     return c.h.design_word(s.design_index, 0x22 + 2 * k);  // DGROUP:0x96f4 + 2k
@@ -58,15 +57,15 @@ std::int16_t row(PurchaseCtx& c, const ShipRecord& s, int k) {
 void gun_flags(PurchaseCtx& c, ShipRecord& S) {
     S.w24 = S.w0a;  // `barrels` = +0x0a [BYTES seg16:0x352e seg16:0x3532]
     const std::int16_t r3 = row(c, S, 3);
-    if (sb(S, 0xac) != 0)
+    if (sbyte_at(S, 0xac) != 0)
         set_byte_at(S, 0xe0, 1);  // [BYTES seg16:0x353f]
     else if (r3 == 3)
         set_byte_at(S, 0xe0, 0);  // [BYTES seg16:0x36ab]
-    if (sb(S, 0xad) != 0)
+    if (sbyte_at(S, 0xad) != 0)
         set_byte_at(S, 0xe1, 1);  // [BYTES seg16:0x36bc]
     else if (r3 == 3)
         set_byte_at(S, 0xe1, 0);  // [BYTES seg16:0x36d5]
-    if (S.w0a == 1 || (sb(S, 0xac) == 0 && sb(S, 0xad) == 0 && r3 == 3)) {
+    if (S.w0a == 1 || (sbyte_at(S, 0xac) == 0 && sbyte_at(S, 0xad) == 0 && r3 == 3)) {
         set_byte_at(S, 0xe0, 1);  // [BYTES seg16:0x3706]
         S.w24 = 1;                // [BYTES seg16:0x370b]
     }
@@ -121,7 +120,7 @@ std::int16_t repair_system(PurchaseCtx& c, int ship, int k) {
             S.w20 = sub16(o.size, 2);                       // [BYTES seg16:0x35f7]
             S.w22 = 1;                                      // [BYTES seg16:0x35fb]
             o.mass = c.h.design_word(S.design_index, 0x32);  // DGROUP:0x9704 [BYTES seg16:0x3607]
-            const std::int8_t ac = sb(S, 0xac), ad = sb(S, 0xad);
+            const std::int8_t ac = sbyte_at(S, 0xac), ad = sbyte_at(S, 0xad);
             set_byte_at(S, 0xac, 0);   // [BYTES seg16:0x3621]
             c.h.build_sheet(ship);     // seg14:0x11a8 [BYTES seg16:0x362b]
             object_of(c, ship).w3a = c.h.sheet_dc_word(ship);  // [BYTES seg16:0x3636-0x3645]
@@ -130,8 +129,8 @@ std::int16_t repair_system(PurchaseCtx& c, int ship, int k) {
                 set_byte_at(S, 0xad, ad);
             }
             if (S.roster_index >= 0) {  // [BYTES seg16:0x365e-0x3692]
-                c.h.set_roster_byte(S.roster_index, 0x72, static_cast<std::uint8_t>(sb(S, 0xac)));
-                c.h.set_roster_byte(S.roster_index, 0x73, static_cast<std::uint8_t>(sb(S, 0xad)));
+                c.h.set_roster_byte(S.roster_index, 0x72, static_cast<std::uint8_t>(sbyte_at(S, 0xac)));
+                c.h.set_roster_byte(S.roster_index, 0x73, static_cast<std::uint8_t>(sbyte_at(S, 0xad)));
             }
         }
     }
@@ -167,9 +166,9 @@ std::int16_t double_guns(PurchaseCtx& c, int ship) {
     S.w0a = 2;                 // [BYTES seg16:0x3ef2]
     S.w24 = 2;                 // [BYTES seg16:0x3ef6]
     const std::int16_t r3 = row(c, S, 3);
-    set_byte_at(S, 0xe0, (sb(S, 0xac) != 0 || r3 != 3) ? 1 : 0);  // [BYTES seg16:0x3efa-0x3f1e]
-    set_byte_at(S, 0xe1, (sb(S, 0xad) != 0 || r3 != 3) ? 1 : 0);  // [BYTES seg16:0x3f28-0x3f4d]
-    if (sb(S, 0xac) == 0 && sb(S, 0xad) == 0 && r3 == 3) {        // [BYTES seg16:0x3f57-0x3f78]
+    set_byte_at(S, 0xe0, (sbyte_at(S, 0xac) != 0 || r3 != 3) ? 1 : 0);  // [BYTES seg16:0x3efa-0x3f1e]
+    set_byte_at(S, 0xe1, (sbyte_at(S, 0xad) != 0 || r3 != 3) ? 1 : 0);  // [BYTES seg16:0x3f28-0x3f4d]
+    if (sbyte_at(S, 0xac) == 0 && sbyte_at(S, 0xad) == 0 && r3 == 3) {        // [BYTES seg16:0x3f57-0x3f78]
         S.w24 = 1;
         set_byte_at(S, 0xe0, 1);
     }
@@ -302,7 +301,7 @@ void computer_shop(PurchaseCtx& c, int ship, int mode) {
     // The ship's credit, not the budget; design word DGROUP:0x96fc and system word +0x2e
     // (verified claim 97) [BYTES seg16:0x3e4c seg16:0x3e6e].
     if (credit_of(S) > 250 && c.h.design_word(S.design_index, 0x2a) != -1 &&
-        (sb(S, 0xac) == 0 || sb(S, 0xad) == 0)) {
+        (sbyte_at(S, 0xac) == 0 || sbyte_at(S, 0xad) == 0)) {
         s.wing = 1;
         s.cost = add16(s.cost, sub16(100, S.w2e));
     }

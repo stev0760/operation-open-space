@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "base/arith16.h"
 #include "world/relations.h"
 #include "world/world.h"
 
@@ -15,9 +16,6 @@ namespace {
 void append_id(std::string& page, int id, const LangLookup& lang) {
     if (lang) page += lang(id);
 }
-
-// W / 2 as cdq; sub ax, dx; sar ax, 1: truncated toward zero [BYTES seg9:0x6e29].
-int half(int v) { return v / 2; }
 
 }  // namespace
 
@@ -162,7 +160,6 @@ std::string relations_paragraph(const DebriefRelations& r, const LangLookup& lan
     using world::mul16;
     using world::sub16;
     const auto L = [&](int id) { return lang ? lang(id) : std::string(); };
-    const auto abs16 = [](std::int16_t x) { return x < 0 ? sub16(0, x) : x; };  // seg9:0x88ba
     std::array<std::int16_t, 2> best_d{0, 0};  // [BYTES seg9:0x8455-0x8470]
     std::array<int, 2> best_t{-1, -1};
     std::array<std::int16_t, 2> vsel{0, 0};
@@ -234,10 +231,10 @@ DebriefBox debrief_box(int W, int H, int wave, const LangLookup& lang) {
     DebriefBox b;
     // SetRect(DGROUP:0x6084, W/2 - 0x122, H/2 - 0xad, W/2 + 0x122, H/2 + 0xad) [BYTES
     // seg9:0x6e29-0x6e4f].
-    b.L = half(W) - 0x122;
-    b.T = half(H) - 0xad;
-    b.R = half(W) + 0x122;
-    b.B = half(H) + 0xad;
+    b.L = half32(W) - 0x122;
+    b.T = half32(H) - 0xad;
+    b.R = half32(W) + 0x122;
+    b.B = half32(H) + 0xad;
     b.cL = std::max(b.L - 6, 0);   // [BYTES seg9:0x6e5e]
     b.cR = std::min(b.R + 6, W);   // [BYTES seg9:0x6e72]
     b.frame = Bevel{2, b.L - 6, b.T - 15, b.R + 6, b.B + 6};       // [BYTES seg9:0x6e8d]
@@ -265,7 +262,7 @@ std::vector<GameOverLine> game_over_lines(int W, int H, int wave, int captured, 
         lang_format_into(s, id, 1, a, lang);
         return s;
     };
-    const int cx = half(W), cy = half(H);
+    const int cx = half32(W), cy = half32(H);
     // [BYTES seg9:0x6a32 seg9:0x6a5c] 325 "GAME OVER", centred, 0x020080ff.
     v.push_back({6, 0x020080ffu, cx, cy - 0xaf, lang ? lang(325) : std::string()});
     // [BYTES seg9:0x6a72 seg9:0x6aa0] 2532 "LAST WAVE: %d" with DGROUP:0x91f8.

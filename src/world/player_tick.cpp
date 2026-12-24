@@ -5,6 +5,7 @@
 
 #include "world/ambulance.h"
 #include "world/flight.h"
+#include "world/record_checks.h"
 #include "world/update.h"
 #include "world/world.h"
 
@@ -24,8 +25,6 @@ struct Once {
     bool text = false;
 };
 Once g_once;
-
-bool ship_ok(int i) { return i >= 0 && i < kShipCount; }
 
 // A ship record through an index from a record word: outside the table it reads a zeroed scratch
 // record [DESIGN ADR 0016 decision 2].

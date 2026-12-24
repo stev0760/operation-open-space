@@ -6,29 +6,11 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "base/arith16.h"
+
 namespace is::gfx {
 
 namespace {
-
-constexpr std::int16_t to_i16(std::uint32_t v) {
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xffffu));
-}
-constexpr std::int16_t lo16(std::int32_t v) { return to_i16(static_cast<std::uint32_t>(v)); }
-constexpr std::int16_t add16(std::int32_t a, std::int32_t b) { return lo16(a + b); }
-constexpr std::int16_t sub16(std::int32_t a, std::int32_t b) { return lo16(a - b); }
-// `idiv` of a 16-bit dividend (cwd) by a 16-bit divisor, toward zero; 0 for a zero divisor, where
-// the original faults [DESIGN: ADR 0016 decision 4] (review L4).
-constexpr std::int16_t idiv16(std::int32_t n, std::int32_t d) {
-    return lo16(d) == 0 ? std::int16_t{0} : lo16(static_cast<std::int32_t>(lo16(n)) / lo16(d));
-}
-// cwd; sub ax, dx; sar ax, 1.
-constexpr std::int16_t half16(std::int32_t v) {
-    const std::int16_t w = lo16(v);
-    return static_cast<std::int16_t>((w - (w < 0 ? -1 : 0)) >> 1);
-}
-// seg5:0x110, the C runtime's long division (toward zero); 0 for a zero divisor, where the original
-// faults [DESIGN: ADR 0016 decision 4] (review L4).
-constexpr std::int32_t ldiv32(std::int32_t n, std::int32_t d) { return d == 0 ? 0 : n / d; }
 
 // ---- Wine's polygon raster (pad.h pad_mask) ------------------------------------------------------
 
@@ -140,11 +122,11 @@ PadGeometry pad_geometry(int play_h, int client_h) {
     g.play_h = play_h;
     g.client_h = client_h;
     // shl ax, 2; cwd; idiv 3; sub 0x44c [BYTES seg15:0x483d seg15:0x4840 seg15:0x4847 seg15:0x484b]
-    g.q = idiv16(lo16(play_h * 4), 3);
+    g.q = div16_or_zero(lo16(play_h * 4), 3);
     g.k = sub16(g.q, 1100);
-    g.top = add16(idiv16(g.k, 22), 139);  // DGROUP:0x3ce4 [BYTES seg15:0x4856 seg15:0x485b]
-    g.pw = add16(idiv16(g.k, 36), 164);   // DGROUP:0x3ce6 [BYTES seg15:0x4868 seg15:0x486d]
-    g.pc = add16(idiv16(g.k, 30), 80);    // DGROUP:0x3c96, 0x3c9a [BYTES seg15:0x48ad-0x48c2]
+    g.top = add16(div16_or_zero(g.k, 22), 139);  // DGROUP:0x3ce4 [BYTES seg15:0x4856 seg15:0x485b]
+    g.pw = add16(div16_or_zero(g.k, 36), 164);   // DGROUP:0x3ce6 [BYTES seg15:0x4868 seg15:0x486d]
+    g.pc = add16(div16_or_zero(g.k, 30), 80);    // DGROUP:0x3c96, 0x3c9a [BYTES seg15:0x48ad-0x48c2]
     g.poly[0] = {sub16(half16(g.pw), half16(g.top)), 1};  // [BYTES seg15:0x4876-0x489f]
     g.poly[1] = {add16(half16(g.top), half16(g.pw)), 1};  // [BYTES seg15:0x4893-0x48a3]
     g.poly[2] = {g.pw, g.pc};                             // [BYTES seg15:0x48a7 seg15:0x48bf]
@@ -152,15 +134,15 @@ PadGeometry pad_geometry(int play_h, int client_h) {
     // dec ax; neg ax; imul ax, ax, 0x64; cwd; idiv di, and the same by P1.x - pw [BYTES
     // seg15:0x48c5-0x48e1].
     const std::int16_t num = lo16(100 * static_cast<std::int32_t>(sub16(1, g.pc)));
-    g.m1 = idiv16(num, g.poly[0].x);
-    g.m2 = idiv16(num, sub16(g.poly[1].x, g.pw));
+    g.m1 = div16_or_zero(num, g.poly[0].x);
+    g.m2 = div16_or_zero(num, sub16(g.poly[1].x, g.pw));
     g.x_left = sub16(half16(g.q), half16(g.pw));  // DGROUP:0x3c9c [BYTES seg15:0x48e6-0x48f2]
     // The sext32 products and differences through seg5:0x314 and seg5:0x110 [BYTES
     // seg15:0x4902-0x4975].
     const std::int32_t dm = static_cast<std::int32_t>(g.m1) - static_cast<std::int32_t>(g.m2);
-    g.vx = lo16(ldiv32(static_cast<std::int32_t>(g.x_left) * dm - static_cast<std::int32_t>(g.pw) * g.m2, dm));
+    g.vx = lo16(div32_or_zero(static_cast<std::int32_t>(g.x_left) * dm - static_cast<std::int32_t>(g.pw) * g.m2, dm));
     const std::int32_t dx = sub16(g.vx, g.x_left);
-    g.vy = sub16(add16(lo16(ldiv32(static_cast<std::int32_t>(g.m1) * dx, 100)), client_h), 0x34);
+    g.vy = sub16(add16(lo16(div32_or_zero(static_cast<std::int32_t>(g.m1) * dx, 100)), client_h), 0x34);
     return g;
 }
 
@@ -209,10 +191,10 @@ PadPicture pad_picture(const PadGeometry& g) {
                 p.grey[static_cast<std::size_t>(yy) * p.w + xx] = static_cast<std::uint8_t>(v);
     };
     // The bands [BYTES seg15:0x4aa6-0x4b46] (verified claims 10-12).
-    const int step = idiv16(1700, g.pc);
+    const int step = div16_or_zero(1700, g.pc);
     int val = 450;
     for (int y = 0; sub16(g.pc, 2) > y; y = add16(y, 2)) {
-        const int v = idiv16(val, 10) & 0xff;  // PALETTERGB(v, v, v), the low byte [BYTES seg15:0x4ad1-0x4aee]
+        const int v = div16_or_zero(val, 10) & 0xff;  // PALETTERGB(v, v, v), the low byte [BYTES seg15:0x4ad1-0x4aee]
         // BitBlt(pad, 0, y, pw, 2, mask, 0, y, MERGECOPY): P AND S, the mono source's 1 the
         // destination's background white [BYTES seg15:0x4afc-0x4b19] [REF Win16 SDK BitBlt].
         for (int yy = y; yy < y + 2 && yy < g.pc; ++yy)
@@ -227,7 +209,7 @@ PadPicture pad_picture(const PadGeometry& g) {
     // The column [BYTES seg15:0x4bad-0x4c6c] (verified claim 14).
     val = 450;
     for (int i = 0; i < 0x12; i += 2) {
-        const int v = idiv16(val, 10) & 0xff;
+        const int v = div16_or_zero(val, 10) & 0xff;
         fill(add16(half16(g.pw), i) + g.poly[3].x - 0x12, g.pc + 10, 2, 0x2a, v);
         fill(sub16(half16(g.pw), i) + g.poly[3].x + 0x10, g.pc + 10, 2, 0x2a, v);
         val = std::min(add16(val, 0xe3), std::int16_t{0x9f6});
@@ -241,17 +223,17 @@ std::vector<int> pad_greys(const PadGeometry& g) {
         if (std::find(out.begin(), out.end(), v) == out.end()) out.push_back(v);
     };
     if (g.pc <= 0) return out;
-    const int step = idiv16(1700, g.pc);
+    const int step = div16_or_zero(1700, g.pc);
     int val = 450;
     for (int y = 0; sub16(g.pc, 2) > y; y = add16(y, 2)) {
-        add(idiv16(val, 10) & 0xff);
+        add(div16_or_zero(val, 10) & 0xff);
         val = add16(val, step);
         val = val > 0x9f6 ? 0x9f6 : add16(val, step);
     }
     add(0x80);
     val = 450;
     for (int i = 0; i < 0x12; i += 2) {
-        add(idiv16(val, 10) & 0xff);
+        add(div16_or_zero(val, 10) & 0xff);
         val = std::min(add16(val, 0xe3), std::int16_t{0x9f6});
     }
     return out;

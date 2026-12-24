@@ -32,6 +32,7 @@
 #include "gfx/pad.h"
 #include "gfx/ship_flame.h"
 #include "hud/visit_win32.h"
+#include "platform/unique_file.h"
 #include "png_decode.h"
 #include "world/visit.h"
 
@@ -82,14 +83,14 @@ Diff compare(is::gfx::Gfx& g, const pngtest::Image& o, int x0, int y0, int w, in
     // IS_PAD_DUMP=<file prefix>: the port's region as a PPM, for a look [DESIGN: diagnostics].
     if (const char* dump = std::getenv("IS_PAD_DUMP"); dump && *dump) {
         static int n = 0;
-        if (FILE* f = std::fopen((std::string(dump) + std::to_string(n++) + ".ppm").c_str(), "wb")) {
-            std::fprintf(f, "P6 %d %d 255\n", w, h);
+        if (const is::platform::UniqueFile f{
+                std::fopen((std::string(dump) + std::to_string(n++) + ".ppm").c_str(), "wb")}) {
+            std::fprintf(f.get(), "P6 %d %d 255\n", w, h);
             for (int y = y0; y < y0 + h; ++y)
                 for (int x = x0; x < x0 + w; ++x) {
                     const is::gfx::Rgb c = dev[g.surface().at(x, y)];
-                    std::fputc(c.r, f), std::fputc(c.g, f), std::fputc(c.b, f);
+                    std::fputc(c.r, f.get()), std::fputc(c.g, f.get()), std::fputc(c.b, f.get());
                 }
-            std::fclose(f);
         }
     }
     for (int y = y0; y < y0 + h; ++y)

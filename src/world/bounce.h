@@ -1,7 +1,10 @@
 // ISPACE.DLL ordinal 29 (seg2:0x3c), the elastic exchange the collision response seg8:0x546c
 // calls through the forwarder seg10:0x7dd4 (docs/re/core.md "Bounce (ISPACE.DLL ordinal 29)",
 // docs/re/ispace.md "Ordinal notes" (29)), and its helpers: the signed 32-bit square-root step
-// seg2:0x850 and the Borland long helpers seg3:0xfe (multiply) and seg3:0x130 (divide).
+// seg2:0x850. The absolute values seg2:0x802 and seg2:0x824 and the Borland long helpers seg3:0xfe
+// (multiply) and seg3:0x130 (divide) are abs16, abs32, mul32 and div32 of base/arith16.h [BYTES
+// ISPACE.DLL seg2:0x80c seg2:0x81a seg2:0x82e seg2:0x842 seg3:0x129 seg3:0x136 seg3:0x157
+// seg3:0x1b9 seg3:0x1bc]. Ordinal 29 never divides by 0 (s1-bounce.md section 5).
 //
 // Ported line by line from the listing as work/analysis/m4/s1-bounce.md section 4 reads it, all
 // 20 claims confirmed by s1-bounce-verify.md: every 16-bit product, sum and shift wraps on 16
@@ -19,20 +22,6 @@ namespace is::world {
 // wrapping on 32 bits [BYTES ISPACE.DLL seg2:0x85f seg2:0x885 seg2:0x8b8 seg2:0x8ca seg2:0x8df
 // seg2:0x8ea seg2:0x8f5 seg2:0x8fb]. Ordinal 29 keeps the low word.
 std::int32_t hyp32(std::int32_t a, std::int32_t b);
-
-// seg3:0xfe: the low 32 bits of a·b [BYTES ISPACE.DLL seg3:0xfe seg3:0x129].
-constexpr std::int32_t lmul32(std::int32_t a, std::int32_t b) {
-    const std::uint32_t p = static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b);
-    return p < 0x80000000u ? static_cast<std::int32_t>(p) : -static_cast<std::int32_t>(~p) - 1;
-}
-// seg3:0x130: signed 32-bit divide truncating toward zero, the quotient's low 32 bits (the
-// magnitudes divided unsigned, negated for one negative operand) [BYTES ISPACE.DLL seg3:0x136
-// seg3:0x157 seg3:0x1b9 seg3:0x1bc]. Ordinal 29 never passes d = 0 (s1-bounce.md section 5).
-constexpr std::int32_t ldiv32(std::int32_t n, std::int32_t d) {
-    const std::int64_t q = static_cast<std::int64_t>(n) / static_cast<std::int64_t>(d);
-    const std::uint32_t u = static_cast<std::uint32_t>(static_cast<std::uint64_t>(q));
-    return u < 0x80000000u ? static_cast<std::int32_t>(u) : -static_cast<std::int32_t>(~u) - 1;
-}
 
 // Ordinal 29, Pascal far, `retf 0x30`. The arguments in [bp+] order, the reverse of the push
 // order of seg8:0x57a3-0x57db (s1-bounce.md section 2, claim 1): A's and B's damage words

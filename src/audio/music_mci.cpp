@@ -13,6 +13,8 @@
 
 #include <cstdio>
 
+#include "platform/text_win32.h"
+
 namespace is::audio::music {
 
 namespace {
@@ -27,25 +29,6 @@ void log(const std::string& s) {
     std::fputs(line.c_str(), stderr);
     std::fflush(stderr);
     OutputDebugStringA(line.c_str());
-}
-
-std::string utf8(const std::wstring& w) {
-    if (w.empty()) return {};
-    const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0,
-                                      nullptr, nullptr);
-    std::string s(static_cast<std::size_t>(n), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr,
-                        nullptr);
-    return s;
-}
-
-std::wstring widen(const std::string& cp1252) {
-    if (cp1252.empty()) return {};
-    const int n = MultiByteToWideChar(1252, 0, cp1252.data(), static_cast<int>(cp1252.size()),
-                                      nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(1252, 0, cp1252.data(), static_cast<int>(cp1252.size()), w.data(), n);
-    return w;
 }
 
 const char* name(UINT msg) {
@@ -79,7 +62,7 @@ DWORD send(UINT device, UINT msg, DWORD flags, void* params, const std::string& 
         wchar_t text[128] = L"";
         if (!g_seam) mciGetErrorStringW(r, text, 128);
         std::snprintf(buf, sizeof buf, " -> error %lu ", static_cast<unsigned long>(r));
-        line += buf + utf8(text);
+        line += buf + platform::utf8_from_wide(text);
     }
     log(line);
     return r;
@@ -89,7 +72,7 @@ int ask(HWND hwnd, const std::string& text) {
     if (g_seam && g_seam->ask) return g_seam->ask(hwnd, text);
     // MessageBox(notify window, text, "", MB_YESNO) [BYTES ISPACE.DLL seg9:0x3880-0x3890]; the
     // owner is the main window, which stands for the hidden NotifyClass window [DESIGN].
-    return MessageBoxW(hwnd, widen(text).c_str(), L"", MB_YESNO);
+    return MessageBoxW(hwnd, platform::widen(text).c_str(), L"", MB_YESNO);
 }
 
 bool get_mapper_volume(DWORD* v) {
@@ -134,7 +117,7 @@ public:
         o.lpstrDeviceType = L"sequencer";  // ISPACE.DLL DGROUP:0xae4
         o.lpstrElementName = element.c_str();
         if (send(0, MCI_OPEN, MCI_OPEN_TYPE | MCI_OPEN_ELEMENT, &o,
-                 "type \"sequencer\" element \"" + utf8(element) + "\"") != 0)
+                 "type \"sequencer\" element \"" + platform::utf8_from_wide(element) + "\"") != 0)
             return false;  // nothing opened; the device id keeps its value
         device_ = o.wDeviceID;  // DGROUP:0x22a6
         MCI_STATUS_PARMS s{};

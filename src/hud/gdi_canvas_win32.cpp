@@ -11,14 +11,6 @@
 
 namespace is::hud {
 
-namespace {
-
-COLORREF resolve(COLORREF c, const void* ctx) {
-    return static_cast<const gfx::Gfx*>(ctx)->dc_colour(c);
-}
-
-}  // namespace
-
 GdiCanvas::GdiCanvas(gfx::Gfx& gfx, std::function<HFONT()> font)
     : gfx_(gfx), font_(std::move(font)) {}
 
@@ -169,7 +161,7 @@ void GdiCanvas::stretch_blt(Img dst, int x, int y, int w, int h, Img src, int sx
 }
 
 void GdiCanvas::frame(Img dst, int x, int y, int w, int h, int style) {
-    if (HDC d = dc(dst)) gfx::draw_frame(d, x, y, w, h, style, resolve, &gfx_);
+    if (HDC d = dc(dst)) gfx::draw_frame(d, x, y, w, h, style, gfx::resolve_dc_colour, &gfx_);
 }
 
 void GdiCanvas::font_text(int font, int align, Colour c, int x, int y, const std::string& text) {

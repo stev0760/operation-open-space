@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <set>
 
+#include "formats/py_text.h"
+
 namespace is::fmt {
 
 namespace {
@@ -115,19 +117,6 @@ std::int32_t ci32(const Bytes& b, std::size_t& o) {
     return v;
 }
 
-// Python's str.isspace over cp1252 text: the C0 separators 0x1C-0x1F and NBSP count.
-bool py_space(char c) {
-    const auto u = static_cast<std::uint8_t>(c);
-    return (u >= 0x09 && u <= 0x0D) || (u >= 0x1C && u <= 0x20) || u == 0xA0;
-}
-
-std::string py_strip(const std::string& s) {
-    std::size_t a = 0, z = s.size();
-    while (a < z && py_space(s[a])) ++a;
-    while (z > a && py_space(s[z - 1])) --z;
-    return s.substr(a, z - a);
-}
-
 bool legal_ctx(char c) {
     return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
            c == '_' || c == '.';
@@ -182,15 +171,6 @@ constexpr std::uint8_t kHashTable[256] = {
     0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf,
     0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8, 0xc9, 0xca, 0xcb, 0xcc, 0xcd, 0xce, 0xcf,
 };
-
-void push_u16(Bytes& o, std::uint32_t v) {
-    o.push_back(static_cast<std::uint8_t>(v));
-    o.push_back(static_cast<std::uint8_t>(v >> 8));
-}
-void push_u32(Bytes& o, std::uint32_t v) {
-    push_u16(o, v & 0xFFFF);
-    push_u16(o, v >> 16);
-}
 
 }  // namespace
 
@@ -345,22 +325,22 @@ std::vector<std::uint8_t> HlpPicture::to_bmp() const {
         return dpi ? static_cast<std::int32_t>((std::uint64_t{dpi} * 10000 + 127) / 254) : 0;
     };
     Bytes info;
-    push_u32(info, 40);
-    push_u32(info, width);
-    push_u32(info, height);
-    push_u16(info, 1);
-    push_u16(info, bpp);
-    push_u32(info, 0);
-    push_u32(info, static_cast<std::uint32_t>(size));
-    push_u32(info, static_cast<std::uint32_t>(ppm(xdpi)));
-    push_u32(info, static_cast<std::uint32_t>(ppm(ydpi)));
-    push_u32(info, bpp <= 8 ? static_cast<std::uint32_t>(pal.size() / 4) : 0);
-    push_u32(info, colors_important > 1 ? colors_important : 0);
+    append_le32(info, 40);
+    append_le32(info, width);
+    append_le32(info, height);
+    append_le16(info, 1);
+    append_le16(info, bpp);
+    append_le32(info, 0);
+    append_le32(info, static_cast<std::uint32_t>(size));
+    append_le32(info, static_cast<std::uint32_t>(ppm(xdpi)));
+    append_le32(info, static_cast<std::uint32_t>(ppm(ydpi)));
+    append_le32(info, bpp <= 8 ? static_cast<std::uint32_t>(pal.size() / 4) : 0);
+    append_le32(info, colors_important > 1 ? colors_important : 0);
     const std::uint32_t off = static_cast<std::uint32_t>(14 + info.size() + pal.size());
     Bytes out{'B', 'M'};
-    push_u32(out, static_cast<std::uint32_t>(off + size));
-    push_u32(out, 0);
-    push_u32(out, off);
+    append_le32(out, static_cast<std::uint32_t>(off + size));
+    append_le32(out, 0);
+    append_le32(out, off);
     out.insert(out.end(), info.begin(), info.end());
     out.insert(out.end(), pal.begin(), pal.end());
     out.insert(out.end(), px.begin(), px.begin() + static_cast<std::ptrdiff_t>(size));

@@ -18,9 +18,13 @@
 #include <vector>
 
 #include "app/app.h"
+#include "app/game_ini.h"
+#include "app/store_string.h"
+#include "base/ascii.h"
 #include "formats/icon_source.h"
 #include "audio/audio.h"
 #include "dialogs/audio_options.h"  // is::sound (M7 audio rewiring)
+#include "platform/text_win32.h"
 #include "shell/geometry.h"
 #include "shell/rng.h"
 #include "briefing/briefing.h"
@@ -41,15 +45,7 @@ using app::g;
 
 class BriefingHost final : public Host {
 public:
-    std::string lang(int id) override {
-        try {
-            if (g.store)
-                if (auto s = g.store->find_string(static_cast<std::uint16_t>(id))) return *s;
-        } catch (const std::exception& x) {
-            app::log("string " + std::to_string(id) + ": " + x.what());
-        }
-        return {};
-    }
+    std::string lang(int id) override { return app::store_string(id); }
     // seg10:0x744c(id); the positional calls go through sound_at (briefing.h).
     void sound(int id) override { is::sound::play(id); }
     void sound_at(int id, int x, int y, int mode) override { is::sound::play_at(id, x, y, mode); }
@@ -92,23 +88,12 @@ void todo_once(const std::string& what, const char* address) {
     if (g_host) g_host->todo(what, address);
 }
 
-std::string narrow(const std::wstring& w) {
-    if (w.empty()) return {};
-    const int n = WideCharToMultiByte(1252, 0, w.c_str(), static_cast<int>(w.size()), nullptr, 0,
-                                      nullptr, nullptr);
-    std::string out(static_cast<std::size_t>(n > 0 ? n : 0), '\0');
-    if (n > 0)
-        WideCharToMultiByte(1252, 0, w.c_str(), static_cast<int>(w.size()), &out[0], n, nullptr,
-                            nullptr);
-    return out;
-}
-
 // The INI Drive root: the first character of Drive (default "C", 10 bytes) + ":\" [DESIGN:
 // stands for the Navigation window's selection until it exists].
 std::string drive_root() {
     std::string d = g.ini ? g.ini->get_string(settings::kGameSection, "Drive", "C", 10) : "C";
     char c = d.empty() ? 'C' : d[0];
-    if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+    c = ascii_upper(c);
     return std::string(1, c) + ":\\";
 }
 
@@ -287,7 +272,7 @@ std::string drive_text() {
     wchar_t label[MAX_PATH + 1] = L"";
     std::string name;
     if (GetVolumeInformationW(root, label, MAX_PATH + 1, nullptr, nullptr, nullptr, nullptr, 0))
-        name = narrow(label);
+        name = platform::narrow(label);
     const std::optional<std::string> found = shell::label_as_find_first(name);
     // The volume-label find-first's line, in the form of the Navigation walk's (M3 s1 fixer).
     app::log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
@@ -424,9 +409,7 @@ DebriefInputs debrief_inputs(const world::World& w) {
     in.dodge_city = w.w93b6 != -1;  // the name of seg14:0x4520's ship is M5 [OPEN]
     // Step 12's relations paragraph (seg9:0x8455-0x87d9) with seg13:0x218a's team names, INI
     // [Teams] Team<t + 1>, 20 bytes [BYTES seg13:0x2197-0x21fa] (M5 s4 integrate, HALL binding 6).
-    in.relations = debrief_relations(w, [](int t) {
-        return g.ini ? g.ini->get_string("Teams", "Team" + std::to_string(t + 1), "", 20) : std::string();
-    });
+    in.relations = debrief_relations(w, app::ini_team_name);
     return in;
 }
 

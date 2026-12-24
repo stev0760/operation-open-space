@@ -3,10 +3,11 @@
 
 #include <cstddef>
 
-#include "world/ambulance.h"
+#include "base/arith16.h"
 #include "world/collide.h"
 #include "world/line.h"
 #include "world/missile.h"
+#include "world/record_checks.h"
 #include "world/rescale.h"
 #include "world/shots.h"
 #include "world/update.h"
@@ -17,17 +18,11 @@ namespace is::world {
 
 namespace {
 
-constexpr std::int32_t sext(std::int16_t v) { return v; }
-
 // DGROUP:0x10d0 + 4f: the non-ship muzzle offsets (x, y), 16 pairs (Omission D) [BYTES
 // DGROUP:0x10d0].
 constexpr std::array<std::int16_t, 32> kHookMuzzle = {
     -14, -23, -7, -24, -3, -21, -3, -18, 0,   -14, -2,  -8,  -4,  -6,  -6,  -3,
     -13, 0,   -16, 0,  -21, -4, -22, -10, -22, -13, -23, -18, -24, -22, -18, -23};
-
-bool rec_ok(const Pools& p, int pool, int rec) {
-    return pool >= 0 && pool < kPoolCount && rec >= 0 && rec < p.records(pool);
-}
 
 // The slot k of the link table, or a scratch slot with a one-time log for a k the table does not
 // hold (the original reads DGROUP:0x65cc + 0x20k past its three slots) [DESIGN ADR 0016 decision 2].
@@ -182,7 +177,7 @@ void search(TetherCtx& c, int P, int R, std::int16_t& tp, std::int16_t& tr) {
             if (q == 6) score = mul16(score, 6);  // [BYTES seg11:0x970f-0x971b]
             // lo16(((2·300 - d)·score) / 600): the 16 x 16 `imul` kept in 32 bits, seg5:0x110
             // [BYTES seg11:0x971e-0x973a]
-            score = lo16(rtl_ldiv(sext(sub16(add16(radius, radius), d)) * sext(score),
+            score = lo16(div32_or_zero(sext(sub16(add16(radius, radius), d)) * sext(score),
                                   add32(sext(radius), sext(radius))));
             if (score > best) {  // `jle` skips [BYTES seg11:0x973d-0x974e]
                 tp = static_cast<std::int16_t>(q);
@@ -544,8 +539,8 @@ void tether_follow(TetherCtx& c, int pool, int rec) {
                 // the upper signs for +0x0e != 0; each 180·o a 16 x 16 `imul` through seg5:0x110,
                 // each o << 3 a 16-bit `shl` and `idiv` [BYTES seg8:0x23e8-0x24c8] (claim 45)
                 const std::int16_t k1 = l.swing != 0 ? 180 : -180;
-                T.vx = add16(lo16(rtl_ldiv(sext(k1) * sext(o2), sext(d))), idiv16(shl16(o1, 3), d));
-                T.vy = add16(lo16(rtl_ldiv(sext(static_cast<std::int16_t>(-k1)) * sext(o1), sext(d))),
+                T.vx = add16(lo16(div32_or_zero(sext(k1) * sext(o2), sext(d))), idiv16(shl16(o1, 3), d));
+                T.vy = add16(lo16(div32_or_zero(sext(static_cast<std::int16_t>(-k1)) * sext(o1), sext(d))),
                              idiv16(shl16(o2, 3), d));
             }
         } else if (rope < d) {  // `jge` skips [BYTES seg8:0x20e0-0x20e6] (claim 46)
@@ -553,12 +548,12 @@ void tether_follow(TetherCtx& c, int pool, int rec) {
             const std::int16_t dvx = sub16(T.vx, H.vx), dvy = sub16(T.vy, H.vy);
             const std::int32_t n2 = sext(add16(mul16(dvx, dvx), mul16(dvy, dvy)));
             const std::int32_t g1 = sext(add16(abs16(dvx), abs16(dvy)));
-            std::int16_t v = lo16(newton_root(n2, g1));  // seg8:0x1290 [BYTES seg8:0x2157]
+            std::int16_t v = lo16(newton_sqrt_step(g1, n2));  // seg8:0x1290 [BYTES seg8:0x2157]
             const std::int16_t ex = sub16(b_x(l), a_x(l)), ey = sub16(b_y(l), a_y(l));  // [BYTES seg8:0x2163-0x2176]
             const std::int32_t dot = add32(sext(ex) * sext(dvx), sext(ey) * sext(dvy));  // [BYTES seg8:0x2179-0x2198]
             if (v == 0) v = 1;  // [BYTES seg8:0x219b-0x21a1]
-            const std::int16_t c1 = lo16(rtl_ldiv(rtl_lmul(dot, -100), rtl_lmul(sext(v), sext(d))));  // [BYTES seg8:0x21a6-0x21d9]
-            const std::int16_t r = lo16(rtl_ldiv(rtl_lmul(sext(c1), sext(v)), 100));  // [BYTES seg8:0x21dc-0x21ed]
+            const std::int16_t c1 = lo16(div32_or_zero(mul32(dot, -100), mul32(sext(v), sext(d))));  // [BYTES seg8:0x21a6-0x21d9]
+            const std::int16_t r = lo16(div32_or_zero(mul32(sext(c1), sext(v)), 100));  // [BYTES seg8:0x21dc-0x21ed]
             std::int16_t x = sub16(d, rope);  // min(d - 300, 60)·50 [BYTES seg8:0x21f0-0x2201]
             if (x > 60) x = 60;
             x = mul16(x, 50);
@@ -568,12 +563,12 @@ void tether_follow(TetherCtx& c, int pool, int rec) {
                 // aT = lo16((100·r) / ((100·mT) / mH + 100)), aH = r - aT [BYTES seg8:0x22b6-0x22ea].
                 // mH = 0 (the 32-bit `idiv`) or a zero divisor of seg5:0x110 trap in the original;
                 // the port leaves aT = aH = 0 and logs once [DESIGN ADR 0016 decision 4] (ruling R1's rule).
-                const std::int32_t den = mh == 0 ? 0 : add32(rtl_ldiv(sext(mt) * 100, sext(mh)), 100);
+                const std::int32_t den = mh == 0 ? 0 : add32(div32_or_zero(sext(mt) * 100, sext(mh)), 100);
                 if (den == 0) {
                     static bool once = false;
                     guard_todo(once, "the cuffs' impulse divides by zero: no impulse", "seg8:0x22ca");
                 } else {
-                    at = lo16(rtl_ldiv(sext(r) * 100, den));
+                    at = lo16(div32_or_zero(sext(r) * 100, den));
                     ah = sub16(0, sub16(at, r));
                 }
             }
@@ -732,9 +727,9 @@ bool heads_at(const ObjectRecord& G, const ObjectRecord& C) {
     const std::int32_t sp = sext(magnitude(vx, vy));  // seg8:0x35d0, `cdq` [BYTES seg13:0x891-0x89d]
     if (sp == 0) return false;                       // [BYTES seg13:0x8a0-0x8a5]
     // seg5:0x314 twice, the sum, seg5:0x110 by d, negated [BYTES seg13:0x8a7-0x8e6]
-    const std::int32_t t = neg32(rtl_ldiv(add32(rtl_lmul(vy, sext(dy)), rtl_lmul(vx, sext(dx))), d));
+    const std::int32_t t = neg32(div32_or_zero(add32(mul32(vy, sext(dy)), mul32(vx, sext(dx))), d));
     // (t << 7) / |v|, 32-bit `idiv` [BYTES seg13:0x8e9-0x8ff]
-    const std::int32_t cs = rtl_ldiv(rtl_lshl(t, 7), sp);
+    const std::int32_t cs = div32_or_zero(shl32(t, 7), sp);
     return cs > 125;  // [BYTES seg13:0x903-0x909]
 }
 

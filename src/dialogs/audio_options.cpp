@@ -185,6 +185,7 @@ audio::Settings audio_settings(const settings::IniFile& ini) {
 #ifdef _WIN32
 #include "assets/asset_store.h"
 #include "dialogs/dialogs.h"
+#include "platform/text_win32.h"
 
 namespace is::dialogs {
 
@@ -208,12 +209,6 @@ INT_PTR CALLBACK options_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     } catch (...) {
     }
     return FALSE;
-}
-
-std::string class_name(HWND h) {
-    wchar_t buf[64] = L"";
-    GetClassNameW(h, buf, 64);
-    return narrow(buf);
 }
 
 // The capability level of the live settings: SoundSystem -1 resolves to the level and the
@@ -278,7 +273,8 @@ INT_PTR OptionsDialogBase::handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
         for (HWND c = GetWindow(h, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
             const auto style = static_cast<std::uint32_t>(GetWindowLongW(c, GWL_STYLE));
             SendMessageW(c, WM_SETFONT,
-                         reinterpret_cast<WPARAM>(bold_child(class_name(c), style) ? bold_.get() : normal_.get()),
+                         reinterpret_cast<WPARAM>(bold_child(platform::window_class_name(c), style) ? bold_.get()
+                                                                                                    : normal_.get()),
                          TRUE);
             ShowWindow(c, SW_SHOW);
         }
@@ -315,7 +311,7 @@ void OptionsDialogBase::enable(int id, bool on) {
 }
 
 void OptionsDialogBase::add(int id, const std::string& s) {
-    SendDlgItemMessageW(hwnd_, id, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(wide(s).c_str()));
+    SendDlgItemMessageW(hwnd_, id, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(platform::widen(s).c_str()));
 }
 
 void OptionsDialogBase::select(int id, int index) {
@@ -328,7 +324,7 @@ int OptionsDialogBase::selection(int id) const {
 }
 
 void OptionsDialogBase::set_text(int id, const std::string& s) {
-    SetDlgItemTextW(hwnd_, id, wide(s).c_str());
+    SetDlgItemTextW(hwnd_, id, platform::widen(s).c_str());
 }
 
 // ---- Audio Options #999
@@ -559,7 +555,7 @@ int options_ordinal10(OptionsEnv& env) {  // ISPACE.DLL seg9:0x1546
         if (env.message_box)
             env.message_box(nullptr, text, "Inner Space", MB_OK | MB_ICONEXCLAMATION);
         else
-            MessageBoxW(nullptr, wide(text).c_str(), L"Inner Space", MB_OK | MB_ICONEXCLAMATION);
+            MessageBoxW(nullptr, platform::widen(text).c_str(), L"Inner Space", MB_OK | MB_ICONEXCLAMATION);
         return 0;
     }
     if (env.sound) {  // seg9:0x298c(0x6e), (0x13) [BYTES ISPACE.DLL seg9:0x158f seg9:0x1596]

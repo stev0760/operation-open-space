@@ -6,9 +6,11 @@
 #include <optional>
 
 #include "doctest.h"
+#include "base/arith16.h"
 #include "world/line.h"
 #include "world/sprite.h"
 
+using namespace is;
 using namespace is::world;
 
 namespace {
@@ -19,14 +21,14 @@ LineEnds ends(int x0, int y0, int x1, int y1) {
 }  // namespace
 
 TEST_CASE("seg5 long helpers: LDIV truncates toward zero and wraps INT_MIN / -1") {
-    CHECK(rtl_ldiv(-7, 2) == -3);
-    CHECK(rtl_ldiv(7, -2) == -3);
-    CHECK(rtl_ldiv(-7, -2) == 3);
-    CHECK(rtl_ldiv(INT_MIN, -1) == INT_MIN);  // magnitudes divided unsigned [BYTES seg5:0x116-0x1a7]
-    CHECK(rtl_lshl(-1, 7) == -128);
-    CHECK(rtl_lshl(0x01000000, 7) == INT_MIN);  // bits past 32 lost
-    CHECK(rtl_lsar(-129, 7) == -2);             // `sar` floors
-    CHECK(rtl_lmul(0x10000, 0x10000) == 0);     // the low 32 bits
+    CHECK(div32_or_zero(-7, 2) == -3);
+    CHECK(div32_or_zero(7, -2) == -3);
+    CHECK(div32_or_zero(-7, -2) == 3);
+    CHECK(div32_or_zero(INT_MIN, -1) == INT_MIN);  // magnitudes divided unsigned [BYTES seg5:0x116-0x1a7]
+    CHECK(shl32(-1, 7) == -128);
+    CHECK(shl32(0x01000000, 7) == INT_MIN);  // bits past 32 lost
+    CHECK(sar32(-129, 7) == -2);             // `sar` floors
+    CHECK(mul32(0x10000, 0x10000) == 0);     // the low 32 bits
     CHECK(neg32(INT_MIN) == INT_MIN);
 }
 

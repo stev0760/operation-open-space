@@ -7,37 +7,16 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "base/arith16.h"
 #include "desk/scene_gdi.h"
 #include "gfx/launch_ship.h"
 #include "gfx/pad.h"
 #include "hud/canvas.h"
 #include "hud/gdi_canvas.h"
+#include "platform/text_win32.h"
 #include "world/records.h"
 
 namespace is::hud {
-
-namespace {
-constexpr std::int16_t lo16(std::int32_t v) {
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(static_cast<std::uint32_t>(v) & 0xffffu));
-}
-constexpr std::int16_t idiv16(std::int32_t n, std::int32_t d) {
-    return lo16(d) == 0 ? std::int16_t{0} : lo16(static_cast<std::int32_t>(lo16(n)) / lo16(d));
-}
-// cwd; sub ax, dx; sar ax, 1.
-constexpr std::int16_t half16(std::int32_t v) {
-    const std::int16_t w = lo16(v);
-    return static_cast<std::int16_t>((w - (w < 0 ? -1 : 0)) >> 1);
-}
-constexpr COLORREF palettergb(int r, int g, int b) { return 0x02000000u | RGB(r, g, b); }
-
-std::wstring wide1252(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
-}  // namespace
 
 std::function<int(dialogs::AmbulanceEnv&)>& ambulance_dialog_slot() {
     static std::function<int(dialogs::AmbulanceEnv&)> f;
@@ -63,7 +42,8 @@ std::optional<world::LandingSlots> VisitGdi::landing_scene(const world::VisitLay
     // seg10:0x94c4(0, 6, 0x0000FF00, W/2, DGROUP:0x90ec/2, text): the play height, not the client
     // height l.H (review L1) [BYTES seg15:0x30e3-0x3148].
     if (!slow_text.empty() && x)
-        x->font_text(0, 6, 0x0000FF00, idiv16(l.W, 2), idiv16(play_height ? play_height() : l.H, 2), slow_text);
+        x->font_text(0, 6, 0x0000FF00, div16_or_zero(l.W, 2),
+                     div16_or_zero(play_height ? play_height() : l.H, 2), slow_text);
     incoming_ = 0;
     // Step 5's DGROUP:0x92d6 = trunc(22 H / 100) (seg5:0x110) and DGROUP:0x92d8 = H - 10 [BYTES
     // seg15:0x314b-0x318f]; DGROUP:0x92de is the scene's slot 0 bottom + 1 (step 7), the client
@@ -112,7 +92,7 @@ int VisitGdi::incoming(int first) {
         j.phase = 0;
         j.clip = {0, 0, W, d92de};                 // DGROUP:0x3cb0 ... 0x3cb6
         work_ = g->create_image(f0.w, f0.h + 15);  // seg15:0x3bfa(frame 0's w, h + 15)
-        j.step = idiv16(d92d8 - d92d6, 16);
+        j.step = div16_or_zero(d92d8 - d92d6, 16);
         j.speed = 150;
         j.idx = 0;
         j.level = 100;
@@ -148,24 +128,24 @@ int VisitGdi::incoming(int first) {
     };
     if (j.phase == 1) {  // [BYTES seg15:0x42e1-0x4540] (verified claim 67)
         j.speed = std::max(j.speed - 5, 50);
-        const RECT r = compose(idiv16(j.y10, 10));
+        const RECT r = compose(div16_or_zero(j.y10, 10));
         shadow(tab_[static_cast<std::size_t>(j.idx)].h);  // the idx frame's own height here [BYTES seg15:0x4442]
         frame(tab_[15], 2);
         BitBlt(s, r.left, r.top, r.right - r.left, r.bottom - r.top, w, 0, 0, SRCCOPY);
-        j.y10 = lo16(j.y10 + idiv16(lo16(2 * j.speed), 20));
+        j.y10 = lo16(j.y10 + div16_or_zero(lo16(2 * j.speed), 20));
         return j.y10 > lo16(10 * (d92d6 + 44)) ? 1 : 0;
     }
     const int old = j.idx;
-    j.idx = std::clamp<int>(idiv16(idiv16(j.y10, -10) + d92d8 - 55, j.step), 0, 15);  // (verified claim 63)
-    const int y = idiv16(j.y10, 10);
+    j.idx = std::clamp<int>(div16_or_zero(div16_or_zero(j.y10, -10) + d92d8 - 55, j.step), 0, 15);  // (verified claim 63)
+    const int y = div16_or_zero(j.y10, 10);
     if (first != 0) j.prevy = y;
     if (old < j.idx && j.phase == 0) {  // the fade [BYTES seg15:0x3e47-0x3eb5] (verified claim 68)
         int lv0 = j.level;
-        j.level = idiv16(lo16(-100 * j.idx), 30) + 100;
+        j.level = div16_or_zero(lo16(-100 * j.idx), 30) + 100;
         if (lv0 == 0) lv0 = 1;
-        const int p = idiv16(lo16(100 * j.level), lv0);
+        const int p = div16_or_zero(lo16(100 * j.level), lv0);
         g->palette_fade(3, p);  // seg10:0x993a, ordinal 14
-        g->palette_fade(2, idiv16(p + 200, 3));
+        g->palette_fade(2, div16_or_zero(p + 200, 3));
     }
     j.speed = std::max(150 - 4 * j.idx, 9);  // [BYTES seg15:0x3f57-0x3f6a]
     const RECT r = compose(y);
@@ -177,7 +157,7 @@ int VisitGdi::incoming(int first) {
     frame(tab_[static_cast<std::size_t>(j.idx)], 0);
     BitBlt(s, r.left, r.top, r.right - r.left, r.bottom - r.top, w, 0, 0, SRCCOPY);
     j.prevy = y;
-    j.y10 = lo16(j.y10 + idiv16(lo16(2 * j.speed), -3));  // [BYTES seg15:0x42ac-0x42de] (verified claim 66)
+    j.y10 = lo16(j.y10 + div16_or_zero(lo16(2 * j.speed), -3));  // [BYTES seg15:0x42ac-0x42de] (verified claim 66)
     if (j.y10 < lo16(10 * d92d6)) {
         j.y10 = lo16(j.y10 - 20);
         j.speed = 200;
@@ -243,7 +223,7 @@ int VisitGdi::pad_s4(int roster_s4) {
     // body image GetObject fails and leaves [bp-0x36] unwritten, which the port reads as phase 0's
     // s4 [DESIGN] (ADR 0016 decision 1: the visit has no body only without a ship look).
     if (!body_) return roster_s4;
-    return lo16(idiv16(body_->height(), gfx::kLaunchK) * 4);
+    return lo16(div16_or_zero(body_->height(), gfx::kLaunchK) * 4);
 }
 
 void VisitGdi::free_frames() {
@@ -289,7 +269,7 @@ void VisitGdi::build_pad(const world::VisitLayout& l) {
     g->palette_scheme(0, 2);
     greys();
     pad_geo_ = gfx::pad_geometry(play_height ? play_height() : l.H, l.H);
-    pad_ = gfx::pad_image(*g, gfx::pad_picture(pad_geo_), [g](int v) { return g->colour_index(palettergb(v, v, v)); });
+    pad_ = gfx::pad_image(*g, gfx::pad_picture(pad_geo_), [g](int v) { return g->colour_index(PALETTERGB(v, v, v)); });
     g->palette_scheme(-1, 1);
     g->palette_restore(1);
 }
@@ -407,27 +387,22 @@ void VisitGdi::panels(HDC s, const world::VisitLayout& l) {
 // and seg5:0x110 are the long multiply and the truncating long divide (verified,
 // work/analysis/m4/s7-owed-verify.md S6-3) (review M2).
 void VisitGdi::sloped_sides(HDC s, const world::VisitLayout& l) {
-    using world::lo16;
     gfx::Gfx* g = gfx_();
     if (!g) return;
-    const auto mul = [](std::int32_t a, std::int32_t b) {
-        return static_cast<std::int32_t>(static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b));
-    };
-    const auto div = [](std::int32_t a, std::int32_t b) { return b == 0 ? 0 : world::div32(a, b); };  // ADR 0016 decision 4 [DESIGN]
     const int pw = l.panel_w, bh = l.panel_bg_h, vy = l.vy;          // DGROUP:0x6dac, 0x6dae, 0x3ca2
     const int edge = lo16(pw + l.lx);                                 // [bp-0x44]
     const int bottom = lo16(bh + l.ry);                               // [bp-0x14]
     const int half = world::idiv16(lo16(l.W), 2);                     // W/2, `cwd; sub; sar`
     const int stop = lo16(half - 0x5a);                               // di [BYTES seg15:0x4585-0x4594]
     const std::int32_t D = lo16(half - lo16(edge + 2));               // [bp-0x3e]
-    const int y1 = lo16(div(mul(lo16(vy - l.ry), lo16(D - 0x5a)), D) + l.ry);    // [BYTES seg15:0x45a5-0x45ca]
-    const int y2 = lo16(div(mul(lo16(vy - bottom), lo16(D - 0x5a)), D) + bottom);  // [BYTES seg15:0x45d6-0x45f5]
+    const int y1 = lo16(div32_or_zero(mul32(lo16(vy - l.ry), lo16(D - 0x5a)), D) + l.ry);  // [BYTES seg15:0x45a5-0x45ca]
+    const int y2 = lo16(div32_or_zero(mul32(lo16(vy - bottom), lo16(D - 0x5a)), D) + bottom);  // [BYTES seg15:0x45d6-0x45f5]
     const std::int32_t N = lo16(stop - edge);                         // [bp-0x32] [BYTES seg15:0x45f7-0x45fd]
     const std::int32_t top_d = lo16(y1 - l.ry), bot_d = lo16(y2 - bottom);  // [bp-0x2a], [bp-0x2e]
     for (std::int32_t i = 0; i < N; i += 2) {                        // [BYTES seg15:0x462b-0x4655 seg15:0x4635]
-        const int c = lo16(lo16(div(mul(i, -150), N)) + 0xaa) & 0xff;            // [BYTES seg15:0x4655-0x4689]
-        const int top = lo16(div(mul(i, top_d), N) + l.ry);                       // [BYTES seg15:0x469c-0x46bd]
-        const int h = lo16(div(mul(i, bot_d - top_d), N) + bh);                  // [BYTES seg15:0x46c0-0x46e6]
+        const int c = lo16(lo16(div32_or_zero(mul32(i, -150), N)) + 0xaa) & 0xff;  // [BYTES seg15:0x4655-0x4689]
+        const int top = lo16(div32_or_zero(mul32(i, top_d), N) + l.ry);  // [BYTES seg15:0x469c-0x46bd]
+        const int h = lo16(div32_or_zero(mul32(i, bot_d - top_d), N) + bh);  // [BYTES seg15:0x46c0-0x46e6]
         // PALETTERGB [BYTES seg15:0x46ec-0x46fb]: one brush per column pair, deleted at the end of
         // its iteration.
         const platform::UniqueBrush b(CreateSolidBrush(g->dc_colour(0x02000000u | RGB(c, c, c))));
@@ -578,7 +553,7 @@ int VisitGdi::text_extent(const std::string& cp1252) {
     HDC s = screen();
     if (!s || cp1252.empty()) return 0;
     const platform::SelectGuard selected(s, font_.get());
-    const std::wstring w = wide1252(cp1252);
+    const std::wstring w = platform::widen(cp1252);
     SIZE sz{};
     GetTextExtentPoint32W(s, w.c_str(), static_cast<int>(w.size()), &sz);
     return sz.cx;
@@ -587,7 +562,7 @@ int VisitGdi::text_extent(const std::string& cp1252) {
 void VisitGdi::glyph(int x, int y, char c) {
     HDC s = screen();
     if (!s) return;
-    const std::wstring w = wide1252(std::string(1, c));
+    const std::wstring w = platform::widen(std::string(1, c));
     TextOutW(s, x, y, w.c_str(), static_cast<int>(w.size()));
 }
 

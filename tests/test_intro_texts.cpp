@@ -13,6 +13,7 @@
 #include "intro/bolt.h"
 #include "intro/pixels.h"
 #include "intro/texts.h"
+#include "shell/bolt.h"
 
 using namespace is::intro;
 
@@ -81,7 +82,7 @@ TEST_CASE("intro texts: the trial line by edition") {
     CHECK(t.text == "Day 7 of 35");
     CHECK_FALSE(t.order_line);
     CHECK(trial_line(3, 0, 1, f1, f2, f3).none);
-    CHECK(format_day("no number", 3) == "no number");
+    CHECK(replace_first_d("no number", 3) == "no number");
 }
 
 TEST_CASE("intro texts: the text pages split at CR, 11 lines a page") {
@@ -152,9 +153,9 @@ TEST_CASE("intro texts: the title layout relative to W/2, H/2, D and C") {
 }
 
 TEST_CASE("intro bolt: seg8:0x1290 and the point rules of seg11:0xa4a6") {
-    CHECK(newton_root(0, 0) == 1);   // g raised to 3: (0 / 3 + 3) / 2
-    CHECK(newton_root(7, 25) == 5);  // (3, 4): (25 / 7 + 7) / 2
-    CHECK(newton_root(250, 250 * 250) == 250);
+    CHECK(is::newton_sqrt_step(0, 0) == 1);   // g raised to 3: (0 / 3 + 3) / 2
+    CHECK(is::newton_sqrt_step(7, 25) == 5);  // (3, 4): (25 / 7 + 7) / 2
+    CHECK(is::newton_sqrt_step(250, 250 * 250) == 250);
     is::shell::Rng rng;
     rng.srand(0x1234);
     Bolt b;
@@ -250,7 +251,7 @@ TEST_CASE("intro texts: golden: the strings and resources the intro reads") {
     CHECK(title_name_line(store.string(2338)) == "limited inner space\x99");
     CHECK(title_name_line(store.string(2337)) == "inner space\x99");
     CHECK(store.string(2118) == "presents.. ");
-    CHECK(format_day(store.string(2341), 12086) == "You are on day 12086 of your demo trial period.");
+    CHECK(replace_first_d(store.string(2341), 12086) == "You are on day 12086 of your demo trial period.");
     CHECK(store.string(1000) == "Directed By");
     CHECK(store.string(982) == "Doug 'The Thin Man' Blackley ");
     CHECK(store.string(1005) == "For");

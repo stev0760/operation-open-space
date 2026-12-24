@@ -5,23 +5,14 @@
 #include <cmath>
 #include <string>
 
+#include "base/arith16.h"
 #include "gfx/launch_ship.h"
 #include "gfx/pad.h"
 #include "gfx/palette.h"
 #include "desk/scene_gdi.h"
+#include "platform/text_win32.h"
 
 namespace is::desk {
-
-namespace {
-constexpr COLORREF palettergb(int r, int g, int b) { return 0x02000000u | RGB(r, g, b); }
-std::wstring wide(const std::string& cp1252) {
-    if (cp1252.empty()) return {};
-    const int n = MultiByteToWideChar(1252, 0, cp1252.data(), static_cast<int>(cp1252.size()), nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(1252, 0, cp1252.data(), static_cast<int>(cp1252.size()), w.data(), n);
-    return w;
-}
-}  // namespace
 
 ShipSource& program_ships() {
     static ShipSource s;
@@ -52,7 +43,7 @@ COLORREF GdiDesk::colour(const Rgb& c) {
     gfx::Gfx* x = g();
     if (!x) return 0;
     x->palette_colour(c.r, c.g, c.b);
-    const COLORREF v = x->dc_colour(palettergb(c.r, c.g, c.b));
+    const COLORREF v = x->dc_colour(PALETTERGB(c.r, c.g, c.b));
     colours_[key] = v;
     return v;
 }
@@ -192,7 +183,7 @@ void GdiDesk::tower(const Rect& s) {
     } catch (const std::exception&) {
     }
     const int y = T + 17 * h / 32;
-    const COLORREF leds[3] = {palettergb(0, 255, 0), palettergb(127, 255, 0), palettergb(127, 0, 0)};
+    const COLORREF leds[3] = {PALETTERGB(0, 255, 0), PALETTERGB(127, 255, 0), PALETTERGB(127, 0, 0)};
     for (int i = 0; i < 3; ++i) {
         colour({static_cast<std::uint8_t>(GetRValue(leds[i])), static_cast<std::uint8_t>(GetGValue(leds[i])),
                 static_cast<std::uint8_t>(GetBValue(leds[i]))});
@@ -261,7 +252,7 @@ void GdiDesk::text_char(int x, int y, char c) {
     SetBkMode(s, OPAQUE);
     SetTextAlign(s, TA_LEFT | TA_TOP);
     SetTextColor(s, g()->dc_colour(0x0000FF00));
-    const std::wstring w = wide(std::string(1, c));
+    const std::wstring w = platform::widen(std::string(1, c));
     TextOutW(s, x, y, w.c_str(), static_cast<int>(w.size()));
 }
 
@@ -269,7 +260,7 @@ int GdiDesk::text_extent(const std::string& cp1252) {
     HDC s = screen();
     if (!s || cp1252.empty()) return 0;
     const platform::SelectGuard selected(s, font_.get());
-    const std::wstring w = wide(cp1252);
+    const std::wstring w = platform::widen(cp1252);
     SIZE sz{};
     GetTextExtentPoint32W(s, w.c_str(), static_cast<int>(w.size()), &sz);
     return sz.cx;
@@ -316,19 +307,6 @@ void GdiDesk::flash(int x, int y) {
 
 // ---- launch (M4 s6 PAD: work/analysis/m4/s6-pad.md sections 1, 2, 4 and 5 with s6-pad-verify.md)
 
-namespace {
-constexpr std::int16_t lo16(std::int32_t v) {
-    return static_cast<std::int16_t>(static_cast<std::uint16_t>(static_cast<std::uint32_t>(v) & 0xffffu));
-}
-constexpr std::int16_t idiv16(std::int32_t n, std::int32_t d) {
-    return lo16(d) == 0 ? std::int16_t{0} : lo16(static_cast<std::int32_t>(lo16(n)) / lo16(d));
-}
-constexpr std::int16_t half16(std::int32_t v) {
-    const std::int16_t w = lo16(v);
-    return static_cast<std::int16_t>((w - (w < 0 ? -1 : 0)) >> 1);
-}
-}  // namespace
-
 gfx::ImagePtr GdiDesk::pad_now() const {
     if (pad_) return pad_;
     return visit_pictures_ ? visit_pictures_().pad : nullptr;
@@ -355,7 +333,7 @@ void GdiDesk::make_pad_for(int play_h, int client_h) {
     for (const int v : gfx::pad_greys(geo)) colour(Rgb{static_cast<std::uint8_t>(v), static_cast<std::uint8_t>(v), static_cast<std::uint8_t>(v)});
     x->palette_animate();
     colours_.clear();
-    pad_ = gfx::pad_image(*x, pic, [x](int v) { return x->colour_index(palettergb(v, v, v)); });
+    pad_ = gfx::pad_image(*x, pic, [x](int v) { return x->colour_index(PALETTERGB(v, v, v)); });
 }
 
 // seg15:0x9e6 [BYTES seg15:0xa54-0xca3] (verified claims 41-42): the 16 frames stacked at x 0 in
@@ -415,7 +393,7 @@ int GdiDesk::visit_ship(const std::string& main_ship) {
     square_ = p.square;
     gfx::Gfx* x = g();
     if (p.wing_repair && p.look && x) return build_frames(gfx::ship_2a08_b(*x, *body_, *square_, *p.look, todo_));
-    return build_frames(idiv16(body_->height(), gfx::kLaunchK));
+    return build_frames(div16_or_zero(body_->height(), gfx::kLaunchK));
 }
 
 // seg15:0x4c76(first, 0) in state 0 [BYTES seg15:0x4cec-0x52d8] (verified claims 53-61, the
@@ -506,7 +484,7 @@ void GdiDesk::launch_frame(const LaunchDraw& d) {
         // risen = y0 - trunc(pos10 / 10); outside state 0 none from 80 risen; in state 0 d =
         // trunc(pos10 / 10) - ye replaces it below 40 and it is capped at 40; off = trunc(risen / 3)
         // + 4, hh = min(h0 - (DGROUP:0x17cc - DGROUP:0x17dc) - off + 14, h_f).
-        const int top = idiv16(d.pos10, 10);
+        const int top = div16_or_zero(d.pos10, 10);
         int risen = lo16(d.y0 - top);
         if (!(d.state != 0 && risen >= 0x50)) {
             if (d.state == 0) {
@@ -514,7 +492,7 @@ void GdiDesk::launch_frame(const LaunchDraw& d) {
                 if (dd < 40) risen = dd;
                 risen = std::min(risen, 40);
             }
-            const int off = idiv16(risen, 3) + 4;
+            const int off = div16_or_zero(risen, 3) + 4;
             const int hh = std::min(frames_[0].h - lo16(d.prev_top - top) - off + 14, f.h);
             gfx::shadow_blit(w, fx, off, f.w, hh, ship_mask_->hdc(), 0, f.y);
         }

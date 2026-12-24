@@ -5,17 +5,12 @@
 #include <memory>
 #include <type_traits>
 
+#include "base/index.h"
 #include "world/icon_mover.h"
 #include "world/rescale.h"
 #include "world/rock_images.h"
 
 namespace is::hud {
-
-namespace {
-
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
-
-}  // namespace
 
 world::DcId IconImages::own(int icon) const {
     if (icon < 0 || icon >= world::kIconRecords) return world::kDcNone;

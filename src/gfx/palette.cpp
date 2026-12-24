@@ -2,6 +2,7 @@
 
 #include "gfx/ship_sheet.h"
 
+#include "base/arith16.h"
 #include "formats/dib.h"
 
 #include <algorithm>
@@ -10,9 +11,6 @@
 namespace is::gfx {
 
 namespace {
-// 16-bit word arithmetic, as ISPACE.DLL computes.
-int w16(long v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xffff)); }
-
 // DGROUP:0x178[kind], 0x17c[kind], 0x180[kind]: the first entries of ordinal 14's and
 // seg5:0x26a2's ranges. Kind 0: 0x2e4, 0x354, 0x398 (entries 185, 213, 230)
 // [BYTES ISPACE.DLL DGROUP:0x178 DGROUP:0x17c DGROUP:0x180]; kind 1: entries 10, 83 and 112,
@@ -26,17 +24,6 @@ Bases bases(int kind) { return kind == 0 ? Bases{185, 213, 230} : Bases{10, 83, 
 constexpr std::uint32_t kFixed16[16] = {0x00ff00, 0x008000, 0x808000, 0xffff00, 0xff0000, 0x800000,
                                         0x800080, 0xff00ff, 0x0000ff, 0x000080, 0x008080, 0x00ffff,
                                         0xffffff, 0xc0c0c0, 0x808080, 0x000000};
-
-// seg6:0x7f52: three Newton steps of an integer square root from a guess (long arithmetic,
-// truncating division) [BYTES ISPACE.DLL seg6:0x7f52].
-long isqrt3(long guess, long target) {
-    long x = guess;
-    for (int i = 0; i < 3; ++i) {
-        if (x < 2) x = 2;
-        x += (target - x * x) / (2 * x);
-    }
-    return x;
-}
 }  // namespace
 
 DeviceColours default_device_colours() {
@@ -379,7 +366,7 @@ void PaletteManager::scale(PalHandle pal, int mode, int percent) {
                 // caps at 255 and keeps a negative, and the low byte is stored [BYTES ISPACE.DLL
                 // seg5:0x5186 seg5:0x518c seg5:0x518d seg5:0x518f seg5:0x5192] (shell.md
                 // "Palette", Arithmetic; pitfalls.md, byte 0x99).
-                int v = w16(static_cast<long>(*p) * percent) / 100;
+                int v = lo16(static_cast<long>(*p) * percent) / 100;
                 if (v > 0xff) v = 0xff;
                 *p = static_cast<std::uint8_t>(v);
             }
@@ -390,7 +377,7 @@ void PaletteManager::scale(PalHandle pal, int mode, int percent) {
         const int from = sl.blend_from[m], to = sl.blend_to[m];
         // FUN seg3:0x130: (to - from) * percent * 25 / 1000 as a long, truncating.
         const auto mix = [&](int t, int f) {
-            const long v = static_cast<long>(w16(t - f)) * (percent * 25) / 1000;
+            const long v = static_cast<long>(lo16(t - f)) * (percent * 25) / 1000;
             return static_cast<std::uint8_t>(static_cast<std::uint8_t>(v) + f);
         };
         std::vector<Rgb> c;
@@ -431,7 +418,7 @@ int PaletteManager::luminance(Rgb c) {
     const long r = c.r - (c.r >> 2), g = c.g, b = (c.b >> 1) + (c.b >> 3);
     const long target = (b * b + r * r + g * g) / 3;
     const long guess = (std::labs(b) + std::labs(g) + std::labs(r)) / 3;
-    return w16(isqrt3(guess, target));
+    return newton_root(guess, target);
 }
 
 // seg5:0x26a2 and the command 3 of seg5:0x1b8e [BYTES ISPACE.DLL seg5:0x1be2 seg5:0x26a2].

@@ -298,15 +298,13 @@ void set_rate_settings_reader(std::function<void()> reader);
 
 namespace is::sound {
 
-inline void log_call(const char* text) { app::log(text); }
-
 // seg10:0x744c(id): 0x69, then id [BYTES seg10:0x745f seg10:0x7475].
 inline int play(int id) {
     const int r = audio::play(id);
     char buf[96];
     std::snprintf(buf, sizeof buf, "sound 0x%x seg10:0x744c -> %d at %lu ms", id, r,
                   static_cast<unsigned long>(app::now_tick()));
-    log_call(buf);
+    app::log(buf);
     return r;
 }
 
@@ -322,7 +320,7 @@ inline int play_at(int id, int x, int y, int mode) {
     char buf[160];
     std::snprintf(buf, sizeof buf, "sound 0x%x seg10:0x754a(%d, %d, %d) -> %d at %lu ms q=%d played=%d",
                   id, x, y, mode, r, static_cast<unsigned long>(now), q, played ? 1 : 0);
-    log_call(buf);
+    app::log(buf);
     return r;
 }
 
@@ -337,7 +335,7 @@ inline int play_ispace(int id) {
     char buf[96];
     std::snprintf(buf, sizeof buf, "sound 0x%x ISPACE.DLL seg9:0x298c -> %d at %lu ms", id, r,
                   static_cast<unsigned long>(now));
-    log_call(buf);
+    app::log(buf);
     return r;
 }
 
@@ -347,7 +345,7 @@ inline void music(int code, int wait = 1) {
     char buf[96];
     std::snprintf(buf, sizeof buf, "music seg10:0x7480(%d, %d) at %lu ms", code, wait,
                   static_cast<unsigned long>(app::now_tick()));
-    log_call(buf);
+    app::log(buf);
 }
 
 }  // namespace is::sound

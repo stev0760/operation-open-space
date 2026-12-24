@@ -11,8 +11,7 @@
 
 namespace is::help {
 
-// CRC-32 (ISO 3309, as PNG chunks use it) and Adler-32 (zlib).
-std::uint32_t crc32(const std::uint8_t* p, std::size_t n, std::uint32_t crc = 0);
+// Adler-32 (zlib).
 std::uint32_t adler32(const std::uint8_t* p, std::size_t n);
 
 // A PNG of the DIB: 8-bit indexed with the DIB's palette when bpp <= 8, else 8-bit RGB.

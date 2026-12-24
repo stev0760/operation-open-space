@@ -44,9 +44,9 @@ int day_value(int tm_year, int tm_yday);
 // V = P = 0 it is dayval - 254.
 int trial_day(int dayval, int vidsp, int pdev);
 
-// wsprintf of a format with one %d (strings 2341 and 2342) [DESIGN: the port replaces the first
-// "%d" and leaves any other text as it is].
-std::string format_day(const std::string& format, int day);
+// wsprintf of a format with one %d [DESIGN: the port replaces the first "%d" and leaves any other
+// text as it is].
+std::string replace_first_d(const std::string& format, int value);
 
 // The title's trial line (shell.md "Trial line") for the edition DGROUP:0x920c, DGROUP:0x922a
 // and the day DGROUP:0x9224, from the strings 2341, 2342 and 2343. `order_line` is the

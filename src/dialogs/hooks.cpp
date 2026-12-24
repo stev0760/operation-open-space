@@ -12,9 +12,12 @@
 #include <cstdio>
 #include <ctime>
 #include <exception>
-#include <set>
 
 #include "app/app.h"
+#include "app/game_ini.h"
+#include "app/store_string.h"
+#include "app/todo_once.h"
+#include "base/local_time.h"
 #include "briefing/hooks.h"
 #include "dialogs/audio_options.h"
 #include "dialogs/dialogs.h"
@@ -26,6 +29,7 @@
 #include "nav/enter.h"
 #include "nav/nav.h"
 #include "nav/pilot.h"
+#include "platform/text_win32.h"
 #include "world/roster_build.h"
 #include "shell/edition.h"
 #include "shell/rng.h"
@@ -40,14 +44,13 @@ namespace is::dialogs {
 namespace {
 
 using app::g;
+using app::ini_int;
+using app::ini_string;
+using app::save_ini;
 
 Session g_session;
-std::set<std::string> g_logged;
+app::TodoOncePerText todo_once;
 int g_cache = -1;  // ISPACE.DLL DGROUP:0x1ac
-
-void todo_once(const std::string& what, const char* address) {
-    if (g_logged.insert(what).second) app::log_todo(what, address);
-}
 
 // seg10:0x744c(id): the program's sound wrapper (audio_options.h is::sound).
 void sound(int id) { is::sound::play(id); }
@@ -55,58 +58,7 @@ void sound(int id) { is::sound::play(id); }
 // seg10:0x7480(code, 1): the music pause (-2) before and resume (-3) after the dialogs.
 void music(int code) { is::sound::music(code, 1); }
 
-std::string lang(int id) {
-    try {
-        if (g.store)
-            if (auto s = g.store->find_string(static_cast<std::uint16_t>(id))) return *s;
-    } catch (const std::exception& x) {
-        app::log("string " + std::to_string(id) + ": " + x.what());
-    }
-    return {};
-}
-
-std::string exe_string(int id) {
-    try {
-        if (g.store)
-            if (auto s = fmt::load_string(g.store->module(assets::kMainProgram),
-                                          static_cast<std::uint16_t>(id)))
-                return *s;
-    } catch (const std::exception& x) {
-        app::log("INSPACE.EXE string " + std::to_string(id) + ": " + x.what());
-    }
-    return {};
-}
-
-void save_ini() {
-    try {
-        if (g.ini) g.ini->save();
-    } catch (const std::exception& x) {
-        app::log(std::string("INSPACE.INI: ") + x.what());
-    }
-}
-
-std::string ini_string(const char* key, const char* def, std::size_t n) {
-    return g.ini ? g.ini->get_string(settings::kGameSection, key, def, n) : std::string(def);
-}
-int ini_int(const char* key, int def) {
-    return g.ini ? g.ini->get_int(settings::kGameSection, key, def) : def;
-}
-
-std::filesystem::path path_of(const std::string& cp1252) { return std::filesystem::path(wide(cp1252)); }
-
-// INI ShipPath resolved as ADR 0004 decision 4: the key's directory when it holds MASTER.SHP,
-// else the asset directory's SHIPS\ (a key written for another machine or prefix), else the
-// asset directory itself (a flat distribution) [DESIGN].
-std::filesystem::path ship_dir() {
-    std::error_code ec;
-    const std::string s = ini_string("ShipPath", "", 0x6d);
-    if (!s.empty()) {
-        const auto p = path_of(s);
-        if (std::filesystem::exists(p / L"MASTER.SHP", ec)) return p;
-    }
-    if (std::filesystem::exists(g.asset_dir / L"SHIPS" / L"MASTER.SHP", ec)) return g.asset_dir / L"SHIPS";
-    return g.asset_dir;
-}
+std::filesystem::path path_of(const std::string& cp1252) { return std::filesystem::path(platform::widen(cp1252)); }
 
 // ISPACE.DLL DGROUP:0x1ac, computed once with CDDrive empty (rules.h availability_cache):
 // command 2's result of the edition check and command 10 on the asset directory's #5000 143.
@@ -130,12 +82,6 @@ int availability() {
     g_cache = availability_cache(command2, command10);
     app::log("ship availability cache " + std::to_string(g_cache));
     return g_cache;
-}
-
-std::tm local_now() {
-    const std::time_t t = std::time(nullptr);
-    const std::tm* tm = std::localtime(&t);
-    return tm ? *tm : std::tm{};
 }
 
 // DGROUP:0x95bc: the intro's in state 0, the session's otherwise.
@@ -164,8 +110,8 @@ Env make_env(int x4, int x5) {
     e.tm_mon = t.tm_mon;
     e.tm_year = t.tm_year;
     e.availability_cache = availability();
-    e.lang = lang;
-    e.exe_string = exe_string;
+    e.lang = [](int id) { return app::store_string(id); };
+    e.exe_string = app::exe_string;
     // The ISPACE.DLL dialogs play through seg9:0x298c (Benefits seg10:0x3af6 ...).
     e.sound = [](int id) { is::sound::play_ispace(id); };
     e.todo = [](const std::string& what, const char* address) { todo_once(what, address); };
@@ -219,7 +165,7 @@ public:
     int restore(int edition, int player) override {  // seg6:0x930a
         if (restore_refused(edition, player)) {
             // String 2325 through seg16:0x68d6 [BYTES seg6:0x9329 seg6:0x9330].
-            MessageBoxW(g.main, wide(lang(2325)).c_str(), L"Inner Space", MB_ICONEXCLAMATION);
+            MessageBoxW(g.main, platform::widen(app::store_string(2325)).c_str(), L"Inner Space", MB_ICONEXCLAMATION);
             return 0;
         }
         // The reader with ADR 0014 decisions 1, 2, 7 and 9 (save_game.h): step 1's id and date,
@@ -271,11 +217,11 @@ public:
         wchar_t label[MAX_PATH + 1] = L"";
         std::optional<std::string> name;
         if (GetVolumeInformationW(root, label, MAX_PATH + 1, nullptr, nullptr, nullptr, nullptr, 0))
-            name = label_as_find_first(narrow(label));
+            name = label_as_find_first(platform::narrow(label));
         // The volume-label find-first's line, in the form of the Navigation walk's (M3 s1 fixer).
         app::log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
             (name ? "\"" + *name + "\"" : std::string("end")));
-        return dialogs::drive_text(g_session.drive, lang(937), name);
+        return dialogs::drive_text(g_session.drive, app::store_string(937), name);
     }
     void open_navigation() override {
         sync_records_to_nav();  // the one byte store's counters into Navigation's view (M4 s3 SAVE)
@@ -300,6 +246,17 @@ Flow g_flow;
 
 }  // namespace
 
+std::filesystem::path ship_dir() {
+    std::error_code ec;
+    const std::string s = ini_string("ShipPath", "", 0x6d);
+    if (!s.empty()) {
+        const auto p = path_of(s);
+        if (std::filesystem::exists(p / L"MASTER.SHP", ec)) return p;
+    }
+    if (std::filesystem::exists(g.asset_dir / L"SHIPS" / L"MASTER.SHP", ec)) return g.asset_dir / L"SHIPS";
+    return g.asset_dir;
+}
+
 // DGROUP:0x9156 has one home, the World's (world.h World::size): the session's copy follows it,
 // so a save after Ctrl +/- writes the Size in force [BYTES seg6:0x8f32-0x8f38] (M4 s8 integrate).
 Session& session() {
@@ -321,7 +278,7 @@ int dialog(int cmd) {  // seg10:0x82a2
     case kCmdOrder: {  // [BYTES seg10:0x8380 seg10:0x8300]
         x4 = order_x4(g.edition.invalid, g.edition.day);
         const std::tm t = local_now();
-        x5 = date_number(t.tm_year, t.tm_yday);
+        x5 = shell::edition_day_value(t.tm_year, t.tm_yday);  // seg10:0x82a2 computes the same word
         break;
     }
     default: break;
@@ -408,19 +365,19 @@ void options_command() {
     env.store = g.store.get();
     env.ini = g.ini.get();
     env.game_icon = g.icon.get();  // lent, as in make_env
-    env.lang = lang;
-    env.exe_string = exe_string;
+    env.lang = [](int id) { return app::store_string(id); };
+    env.exe_string = app::exe_string;
     env.module_kind = [](bool voice) {
         try {
             if (g.store) {
                 const std::string name = voice ? g.store->fx_module() : std::string(assets::kSoundDll);
                 // LoadString(module, 2314) succeeds: ENG_LANG's 2314; fails: no SetWindowText.
-                if (fmt::load_string(g.store->sound_module(name), 2314)) return lang(2314);
+                if (fmt::load_string(g.store->sound_module(name), 2314)) return app::store_string(2314);
                 return std::string();
             }
         } catch (const std::exception&) {
         }
-        return lang(1148);  // the module is not loaded [BYTES ISPACE.DLL seg9:0x1b3d]
+        return app::store_string(1148);  // the module is not loaded [BYTES ISPACE.DLL seg9:0x1b3d]
     };
     env.ini_changed = save_ini;
     env.reread = [](const audio::Settings& s) { audio::reread_settings(s); };
@@ -529,7 +486,7 @@ void install_dialog_hooks(App& app) {
     h.icon = app.icon.get();  // lent: the IS_NAV class icon (nav.h Host::icon)
     h.ini = app.ini.get();
     h.ini_changed = save_ini;
-    h.lang = lang;
+    h.lang = [](int id) { return app::store_string(id); };
     h.sound = is::dialogs::sound;  // seg10:0x744c (nav: 0x6e, 0x4d)
     h.todo = [](const std::string& what, const char* address) { todo_once(what, address); };
     h.log = [](const std::string& s) { log(s); };
@@ -581,7 +538,7 @@ void install_dialog_hooks(App& app) {
     if (!nav::install(h)) log("IS_NAV: RegisterClass failed");
     // The race and duel boxes, Enter's checks and hand-over and the demo pilot (src/nav/enter.h).
     nav::EnterHost eh;
-    eh.lang = lang;
+    eh.lang = [](int id) { return app::store_string(id); };
     eh.ini = app.ini.get();
     eh.ini_changed = save_ini;
     eh.log = [](const std::string& s) { log(s); };

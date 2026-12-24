@@ -14,10 +14,11 @@
 #include <cstring>
 #include <exception>
 #include <memory>
-#include <set>
 #include <string>
 
 #include "app/app.h"
+#include "app/store_string.h"
+#include "app/todo_once.h"
 #include "audio/audio.h"
 #include "dialogs/audio_options.h"
 #include "shell/rng.h"
@@ -72,10 +73,7 @@ using app::g;
 
 // ---- the logging defaults
 
-void todo_once(const std::string& what, const char* address) {
-    static std::set<std::string> seen;
-    if (seen.insert(what + address).second) app::log_todo(what, address);
-}
+app::TodoOncePerSite todo_once;
 
 WaveLinks g_links;
 
@@ -192,13 +190,7 @@ public:
     // ---- M4 s2 CAPTURE: the touch routine's and the icon mover's calls
     // seg10:0x744c(id) through M7's engine.
     void play(int id) override { is::sound::play(id); }
-    std::string lang(int id) override {
-        try {
-            if (g.store) return g.store->find_string(static_cast<std::uint16_t>(id)).value_or("");
-        } catch (const std::exception&) {
-        }
-        return {};
-    }
+    std::string lang(int id) override { return app::store_string_unlogged(id); }
     void seg18_551a(int, int) override { todo_once("weapons 0x18/0x1a", "seg18:0x551a"); }
     void seg18_59ec(int, int) override { todo_once("weapons 0x19/0x1a", "seg18:0x59ec"); }
     // seg7:0x2128, the 10-second violence decay, on the program's World (aggression.h) (M4 s5 ICONS).
@@ -434,10 +426,7 @@ void bind_missile_links() {
         r.collide_host.u = &r.h();
         r.collide_host.on_destroy(pool, rec);
     };
-    l.to_screen = [](std::int16_t x, std::int16_t y) {  // seg8:0x29ea
-        const ScreenPoint p = flight_to_screen(x, y);
-        return Point16{p.x, p.y};
-    };
+    l.to_screen = flight_to_point16;  // seg8:0x29ea
     l.touch = [](int ship, std::int16_t pr) {  // seg13:0x16ac
         Runtime& r = rt();
         if (!r.world) return;
@@ -504,10 +493,7 @@ void bind_tether_links() {
     t.play_size = [] { return std::make_pair(rt().view.play_w, rt().view.play_h); };
     t.sound = [](int id, int pool, int rec, int mode) { rt().h().sound(id, pool, rec, mode); };  // seg10:0x754a
     t.command = [](int id) { rt().h().play(id); };                                                // seg10:0x744c
-    t.to_screen = [](std::int16_t x, std::int16_t y) {                                            // seg8:0x29ea
-        const ScreenPoint p = flight_to_screen(x, y);
-        return Point16{p.x, p.y};
-    };
+    t.to_screen = flight_to_point16;  // seg8:0x29ea
     t.blitter = [] { return rt().h().blitter(); };
     t.player_sprite = [] { rt().h().player_sprite(); };  // seg7:0x1208
     t.weapon_word = [](int w, int off) { return rt().h().weapon_word(w, off); };
@@ -1069,12 +1055,6 @@ public:
 
 ProgramEffectHost g_effect_host;
 
-// seg8:0x29ea for the effects and the debris.
-Point16 effect_to_screen(std::int16_t x, std::int16_t y) {
-    const ScreenPoint p = flight_to_screen(x, y);
-    return Point16{p.x, p.y};
-}
-
 // Runs f on the effects' context of the program's World: the image table from the HUD's link,
 // the wave Blitter, DGROUP:0x1e50, DGROUP:0x951a and DGROUP:0x1318 (the World's word, the
 // blast gate seg8:0x5aec reads it) [BYTES DGROUP:0x1318 seg8:0x5aec] (M4 s7 RING).
@@ -1088,7 +1068,7 @@ void with_effects(F f) {
                 in,               g_effect_host,
                 shell::game_rng(), wave_blitter(),
                 g_links.images ? g_links.images() : nullptr,
-                effect_to_screen, &r.f.dg_943a,
+                flight_to_point16, &r.f.dg_943a,
                 &r.f.dg_943c};
     c.dg_b0c = &r.h().collide_globals().w0b0c;  // DGROUP:0xb0c, one word (M4 s4 fixer, C006)
     c.shots = &r.h().shots();                    // DGROUP:0x6098 for seg8:0x9694 (M4 s5 EFFECTS)
@@ -1111,7 +1091,7 @@ SmokeCtx program_smoke_ctx(Runtime& r) {
     c.dg_9130 = r.g.dg_9130;
     c.out = wave_blitter();
     c.images = g_links.images ? g_links.images() : nullptr;
-    c.to_screen = effect_to_screen;
+    c.to_screen = flight_to_point16;
     c.visible = last_visibility();
     c.dg_58a = &r.f.dg_58a;
     c.sound = [](int id, int pool, int rec, int mode) { rt().h().sound(id, pool, rec, mode); };
@@ -1212,7 +1192,7 @@ void bind_lightning_links() {
         CollideCtx x = program_collide_ctx(r);
         icon_overlay(x, icon, k);
     };
-    l.to_screen = effect_to_screen;  // seg8:0x29ea
+    l.to_screen = flight_to_point16;  // seg8:0x29ea
     l.team = [](int design) -> std::int16_t {  // DGROUP:0x970a + 0xad·n, as the dispatcher reads it
         Runtime& r = rt();
         return r.world ? r.h().collide_host().design(*r.world, design).team : std::int16_t{0};
@@ -1246,7 +1226,7 @@ void DefaultHost::seg13_447a() {
     // smoke_start) (M4 s5 EFFECTS).
     DebrisCtx c{r.debris,       w.smoke,         w.w9456,           w.pools,
                 shell::game_rng(), r.g.size,     r.g.dg_9130,       w.W,
-                w.H,            r.g.detail,      wave_blitter(),    effect_to_screen,
+                w.H,            r.g.detail,      wave_blitter(),    flight_to_point16,
                 last_visibility(), [] { rt().h().player_sprite(); }};
     move_debris(c);
 }

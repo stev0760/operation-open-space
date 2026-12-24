@@ -2,6 +2,7 @@
 // measures of ISPACE.DLL seg6:0x11c. 16-bit arithmetic as the original's (ADR 0013 decision 7).
 #include "world/player_sheet.h"
 
+#include "world/record_checks.h"
 #include "world/rock_images.h"
 
 #include <algorithm>
@@ -38,7 +39,6 @@ ShipSheets& ship_sheets() {
     static ShipSheets s;
     return s;
 }
-bool ship_ok(int i) { return i >= 0 && i < kShipCount; }
 
 // DGROUP:0x95a6 inside the placement's seg14:0x3eda / seg14:0x4074 bracket: the MASTER.SHP block's
 // handle, non-zero [BYTES seg9:0x6883 seg9:0x6890 seg14:0x3fa1] (globals.md DGROUP:0x95a6). The

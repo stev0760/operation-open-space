@@ -17,18 +17,11 @@
 #include "formats/records.h"
 #include "gfx/gfx.h"
 #include "platform/handles_win32.h"
+#include "platform/text_win32.h"
 
 namespace is::desk {
 
 namespace {
-
-std::wstring wide1252(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n > 0 ? n : 0), L'\0');
-    if (n > 0) MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
 
 // The objects the replay creates, deleted when the next of their kind replaces them and at the
 // end; the DC's own objects come back on return [DESIGN] (the bytes select and delete each
@@ -122,7 +115,7 @@ private:
         SetBkMode(dc_, TRANSPARENT);
         if (o.align >= 0) SetTextAlign(dc_, static_cast<UINT>(o.align));
         const COLORREF otext = SetTextColor(dc_, colour(o.colour));
-        const std::wstring w = wide1252(o.text);
+        const std::wstring w = platform::widen(o.text);
         if (!w.empty()) {
             // ExtTextOutW with the extent's advances (ADR 0007 Consequences) [DESIGN].
             std::vector<INT> fit(w.size()), dx(w.size());

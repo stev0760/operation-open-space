@@ -1,19 +1,18 @@
 #include "hud/panels.h"
 
+#include "base/arith16.h"
+
 #include <string>
 
 namespace is::hud {
 
 namespace {
 
-int w16(int v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v)); }
-int half(int v) { return w16(v) / 2; }  // cwd; sub ax, dx; sar ax, 1
-
 constexpr Colour kGrey = 0x02808080, kSilver = 0x02C0C0C0;  // seg11:0x17b6, seg11:0x19c3
 
 // seg6:0xf1a(value, buf): the decimal text of a signed word [OPEN: read as itoa from its call
 // sites seg11:0x1f53 seg11:0x2911 seg11:0x3fb7].
-std::string itoa16(int v) { return std::to_string(w16(v)); }
+std::string itoa16(int v) { return std::to_string(lo16(v)); }
 
 }  // namespace
 
@@ -23,9 +22,9 @@ void Panels::compose() {
     c_.create(Img::kDamage, 0x54, 0x3d);
     c_.frame(Img::kDamage, 0, 0, 0x53, 0x3c, 2);  // seg11:0x39e
     for (int k = 0; k < 4; ++k) {                // seg11:0x3a6-0x3f0
-        const int y = w16(k * 0xe + 5);
+        const int y = lo16(k * 0xe + 5);
         c_.frame(Img::kDamage, 5, y, 0x1c, 7, 3);  // seg11:0x3c0: the lamp's well
-        c_.bit_blt(Img::kDamage, 0x29, y, 0x20, 0xb, Img::kSystems, 0, w16((k + 1) * 0xb),
+        c_.bit_blt(Img::kDamage, 0x29, y, 0x20, 0xb, Img::kSystems, 0, lo16((k + 1) * 0xb),
                    kSrcCopy);  // seg11:0x3e4: the label, SYSTEMS row k + 1
     }
     // The fuel gauge background CreateCompatibleBitmap(30, 85) [BYTES seg11:0x405-0x423].
@@ -68,32 +67,32 @@ void Panels::score_digits() {
         c = h_.score_alt_hi() ? 0x02FFC800 : 0x02FFFFFF;
     else  // seg11:0x556-0x567: DGROUP:0x90f0
         c = h_.colour_8bit() ? 0x0200A0FF : 0x000080FF;
-    const int right = w16(v_.left_w + v_.left);
+    const int right = lo16(v_.left_w + v_.left);
     if (w_ < 0x294)  // seg11:0x56f-0x599
-        small_text(2, c, w16(right - 2), w16(hud_top_ + 0x2d), text);
+        small_text(2, c, lo16(right - 2), lo16(hud_top_ + 0x2d), text);
     else if (w_ < 0x2f8)  // seg11:0x5a1-0x5cb: font 1
-        c_.font_text(1, 2, c, w16(right - 1), w16(hud_top_ + 0x31), text);
+        c_.font_text(1, 2, c, lo16(right - 1), lo16(hud_top_ + 0x31), text);
     else  // seg11:0x5cd-0x5f1: font 0
-        c_.font_text(0, 2, c, w16(right - 3), w16(hud_top_ + 0x31), text);
+        c_.font_text(0, 2, c, lo16(right - 3), lo16(hud_top_ + 0x31), text);
 }
 
 void Panels::lamps(int force) {
     const int player = h_.player();
     const ShipView ship = h_.ship(player);
     // seg11:0x60c-0x61a: no status messages in the wave's first 4 seconds.
-    bool quiet = w16(s_.seconds) < 4;
+    bool quiet = lo16(s_.seconds) < 4;
     for (int k = 0; k < 4; ++k) {
         // seg11:0x837-0x84d, seg11:0x627-0x68e: the lamp state from the system's health.
         int s;
         if (ship.lamp_row[k] == -1)
             s = 0x2a;
-        else if (w16(ship.health[k]) > 0x4b)
+        else if (lo16(ship.health[k]) > 0x4b)
             s = 0;
-        else if (w16(ship.health[k]) > 0x32)
+        else if (lo16(ship.health[k]) > 0x32)
             s = 1;
-        else if (w16(ship.health[k]) > 0x19)
+        else if (lo16(ship.health[k]) > 0x19)
             s = 2;
-        else if (w16(ship.health[k]) > 0)
+        else if (lo16(ship.health[k]) > 0)
             s = 0x1e;
         else
             s = 0x2a;
@@ -119,12 +118,12 @@ void Panels::lamps(int force) {
         if (force == 0 && s != 0x1e && s_.lamp_shown[k] == s) continue;
         s_.lamp_shown[k] = s;  // seg11:0x6ed
         if (s == 0x1e) s = h_.blink() ? 2 : 0x2a;  // seg11:0x6f1-0x702, seg11:0x757
-        const int x = w16(v_.damage_x + 6);
-        const int y = w16(k * 0xe + hud_top_ + 0x1e);
+        const int x = lo16(v_.damage_x + 6);
+        const int y = lo16(k * 0xe + hud_top_ + 0x1e);
         if (s == 0x2a)  // seg11:0x762-0x796: LTGRAY_BRUSH
             c_.pat_blt(Img::kScreen, x, y, 0x1b, 6, kPatCopy, Brush::stock_object(kLtGrayBrush));
         else  // seg11:0x7aa-0x805: graphic 250, row s
-            c_.bit_blt(Img::kScreen, x, y, 0x1b, 6, Img::kLamps, 0, w16(s * 6), kSrcCopy);
+            c_.bit_blt(Img::kScreen, x, y, 0x1b, 6, Img::kLamps, 0, lo16(s * 6), kSrcCopy);
     }
 }
 
@@ -140,8 +139,8 @@ void Panels::button() {
         s_.button = 1;  // seg11:0x8dd
     if (s_.button == s_.button_shown) return;  // seg11:0x8e3-0x8ea
     // seg11:0x8ee-0x941: graphic 240's cell at (DGROUP:0x93c0, H' + 2), 20 x 20.
-    c_.bit_blt(Img::kScreen, v_.damage_x, w16(hud_top_ + 2), 0x14, 0x14, Img::kButton,
-               w16(s_.button * 0x14), 0, kSrcCopy);
+    c_.bit_blt(Img::kScreen, v_.damage_x, lo16(hud_top_ + 2), 0x14, 0x14, Img::kButton,
+               lo16(s_.button * 0x14), 0, kSrcCopy);
     s_.button_shown = s_.button;  // seg11:0x96a-0x96d
 }
 
@@ -149,9 +148,9 @@ void Panels::fuel() {
     const int player = h_.player();
     const ShipView ship = h_.ship(player);
     // seg11:0x986-0x9ab: the level 0..59 from the tank in sixtieths of the design's tank.
-    const int per = w16(ship.fuel_max) / 0x3c;
+    const int per = lo16(ship.fuel_max) / 0x3c;
     if (per == 0) return;  // idiv by 0 faults in the original [DESIGN]
-    int v = w16(w16(ship.fuel) / per);
+    int v = lo16(lo16(ship.fuel) / per);
     if (v > 0x3b) v = 0x3b;
     if (v == s_.fuel_shown) return;  // seg11:0x9ad-0x9b1
     s_.fuel_shown = v;
@@ -161,26 +160,26 @@ void Panels::fuel() {
         // seg11:0x9c3-0xa0b: crossing 250, 190, 130 or 70 litres raises message 9 once per 30 s.
         for (int t = 0xfa; t > 0x3c; t -= 0x3c) {
             if (s_.fuel_last[slot] < t) continue;
-            if (w16(ship.fuel) >= t) continue;
+            if (lo16(ship.fuel) >= t) continue;
             h_.message(player, 9);
             s_.fuel_warn_until = h_.now() + 0x7530;
         }
     }
-    s_.fuel_last[slot] = w16(ship.fuel);  // seg11:0xa0d-0xa1d
-    const int x = w16(v_.fuel_x + 8);
+    s_.fuel_last[slot] = lo16(ship.fuel);  // seg11:0xa0d-0xa1d
+    const int x = lo16(v_.fuel_x + 8);
     if (s_.fuel_shown < 0x3c)  // seg11:0xa21-0xa5d: LTGRAY above the level
-        c_.pat_blt(Img::kScreen, x, w16(hud_top_ + 0x13), 0xe, w16(0x3c - s_.fuel_shown),
+        c_.pat_blt(Img::kScreen, x, lo16(hud_top_ + 0x13), 0xe, lo16(0x3c - s_.fuel_shown),
                    kPatCopy, Brush::stock_object(kLtGrayBrush));
     // seg11:0xa9f-0xacd: graphic 260's column from row 60 - v, 13 wide.
-    c_.bit_blt(Img::kScreen, x, w16(hud_top_ - s_.fuel_shown + 0x4f), 0xd, s_.fuel_shown,
-               Img::kFuelBar, 0, w16(0x3c - s_.fuel_shown), kSrcCopy);
+    c_.bit_blt(Img::kScreen, x, lo16(hud_top_ - s_.fuel_shown + 0x4f), 0xd, s_.fuel_shown,
+               Img::kFuelBar, 0, lo16(0x3c - s_.fuel_shown), kSrcCopy);
 }
 
 void Panels::clock(int force, bool gate) {
     if (!gate) return;  // seg11:0x1f04-0x1f0a
     // seg11:0x1f0e-0x1f1e: the wave's seconds, the frame counter / 36 (seg5:0x2b4, unsigned
     // long division), kept in DGROUP:0x934e.
-    const int secs = w16(static_cast<int>(h_.wave_ticks() / 0x24u));
+    const int secs = lo16(static_cast<int>(h_.wave_ticks() / 0x24u));
     s_.seconds = secs;
     h_.set_wave_seconds(secs);
     const int minutes = secs / 0x3c;  // idiv: the word signed
@@ -193,12 +192,12 @@ void Panels::clock(int force, bool gate) {
     std::string sec = itoa16(second);
     if (second < 10) sec = "0" + sec;  // DGROUP:0xac9 "0"
     const Brush green = Brush::solid(0x0000FF00);  // seg11:0x1fd3-0x1fe2
-    const int y = w16(hud_top_ + 4);
+    const int y = lo16(hud_top_ + 4);
     for (std::size_t i = 0; i < m.size(); ++i) {  // seg11:0x2003-0x2091
         const int ch = static_cast<signed char>(m[i]);
-        const int x = w16(static_cast<int>(i) * 10 + v_.clock_x + 5);
+        const int x = lo16(static_cast<int>(i) * 10 + v_.clock_x + 5);
         if (ch > '/' && ch < ':')
-            c_.bit_blt(Img::kScreen, x, y, 10, 10, Img::kDigital, w16((ch - '0') * 10), 0,
+            c_.bit_blt(Img::kScreen, x, y, 10, 10, Img::kDigital, lo16((ch - '0') * 10), 0,
                        kMergeCopy746, green);
         else
             c_.pat_blt(Img::kScreen, x, y, 10, 10, kBlackness, Brush::none());
@@ -206,8 +205,8 @@ void Panels::clock(int force, bool gate) {
     for (std::size_t i = 0; i < sec.size(); ++i) {  // seg11:0x2093-0x20f3
         const int ch = static_cast<signed char>(sec[i]);
         if (!(ch > '/' && ch < ':')) continue;
-        const int x = w16((static_cast<int>(i) + 3) * 10 + v_.clock_x);
-        c_.bit_blt(Img::kScreen, x, y, 10, 10, Img::kDigital, w16((ch - '0') * 10), 0,
+        const int x = lo16((static_cast<int>(i) + 3) * 10 + v_.clock_x);
+        c_.bit_blt(Img::kScreen, x, y, 10, 10, Img::kDigital, lo16((ch - '0') * 10), 0,
                    kMergeCopy, green);
     }
 }
@@ -217,8 +216,8 @@ void Panels::small_text(int align, Colour c, int x, int y, const std::string& te
     int x0;
     switch (align) {  // seg11:0x2167-0x21dc
     case 0: x0 = x; break;
-    case 2: x0 = w16(x - n * 10); break;
-    case 6: x0 = w16(x - half(n * 10)); break;
+    case 2: x0 = lo16(x - n * 10); break;
+    case 6: x0 = lo16(x - half16(n * 10)); break;
     default: x0 = x; break;  // [OPEN] the original leaves [bp-0xc] uninitialised
     }
     const Brush b = Brush::solid(c);  // seg11:0x2181-0x218f
@@ -237,11 +236,11 @@ void Panels::small_text(int align, Colour c, int x, int y, const std::string& te
             default: cell = 0x64; break;
             }
         }
-        const int cx = w16(i * 10 + x0);
+        const int cx = lo16(i * 10 + x0);
         if (cell == 0x64)
             c_.pat_blt(Img::kScreen, cx, y, 10, 10, kBlackness, Brush::none());  // seg11:0x2225
         else
-            c_.bit_blt(Img::kScreen, cx, y, 10, 10, Img::kDigital, w16(cell * 10), 0,
+            c_.bit_blt(Img::kScreen, cx, y, 10, 10, Img::kDigital, lo16(cell * 10), 0,
                        kMergeCopy746, b);  // seg11:0x2278
     }
 }
@@ -289,12 +288,12 @@ void Panels::compose_lamps(int ship) {
             s = 4;  // seg11:0x3d09-0x3d15
         else
             s = sv.lamp_row[k];  // seg11:0x3d1c-0x3d30
-        const int y = w16(k * 0xe + 5);
+        const int y = lo16(k * 0xe + 5);
         if (s == -1)  // seg11:0x3d39-0x3d62
             c_.pat_blt(Img::kDamage, 0x29, y, 0x20, 0xb, kPatCopy,
                        Brush::stock_object(kLtGrayBrush));
         else  // seg11:0x3d74-0x3d97: SYSTEMS row s + 1
-            c_.bit_blt(Img::kDamage, 0x29, y, 0x20, 0xb, Img::kSystems, 0, w16((s + 1) * 0xb),
+            c_.bit_blt(Img::kDamage, 0x29, y, 0x20, 0xb, Img::kSystems, 0, lo16((s + 1) * 0xb),
                        kSrcCopy);
     }
 }

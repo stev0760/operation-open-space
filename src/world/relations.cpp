@@ -3,6 +3,7 @@
 
 #include <cstdlib>
 
+#include "base/arith16.h"
 #include "world/capture.h"
 #include "world/collide.h"
 #include "world/pilot.h"
@@ -12,12 +13,9 @@ namespace is::world {
 
 namespace {
 
-// seg9:0x88ba, abs of a 16-bit word [BYTES seg13:0x275d seg13:0x2c9c].
-std::int16_t abs16w(std::int16_t v) { return v < 0 ? sub16(0, v) : v; }
-
-// A ship record by index; outside the eight a scratch record (collide.h ship_at, logged once).
-ShipRecord& sh(World& w, int i) { return ship_at(w, i); }
-const ShipRecord& sh(const World& w, int i) { return ship_at(const_cast<World&>(w), i); }
+// A ship record by index of a const World; outside the eight a scratch record (collide.h
+// ship_at, logged once).
+const ShipRecord& const_ship_at(const World& w, int i) { return ship_at(const_cast<World&>(w), i); }
 
 // A(a, b), ship a's word +0x62 + 2b; b outside 0 ... 7 reads and writes a scratch word
 // [DESIGN ADR 0016 decision 2].
@@ -28,7 +26,7 @@ std::int16_t attitude(const World& w, int a, int b) {
         guard_todo(once, "an attitude word past the eight ships reads 0", "DGROUP:0x70f2");
         return 0;
     }
-    return ship_w(sh(w, a), pw::kAttitude0 + 2 * b);
+    return ship_w(const_ship_at(w, a), pw::kAttitude0 + 2 * b);
 }
 void set_attitude(World& w, int a, int b, std::int16_t v) {
     if (b < 0 || b >= kShipCount) {
@@ -37,7 +35,7 @@ void set_attitude(World& w, int a, int b, std::int16_t v) {
         g_scratch_attitude = v;
         return;
     }
-    set_ship_w(sh(w, a), pw::kAttitude0 + 2 * b, v);
+    set_ship_w(ship_at(w, a), pw::kAttitude0 + 2 * b, v);
 }
 void add_attitude(World& w, int a, int b, std::int16_t d) { set_attitude(w, a, b, add16(attitude(w, a, b), d)); }
 void clamp_attitude(World& w, int a, int b) {
@@ -74,11 +72,7 @@ std::int16_t enforcer_shp_word(int k) {
     return roster_words().enforcer_shp[static_cast<std::size_t>(k)];
 }
 
-std::int16_t design_team_of(const World& w, int design) {
-    return design >= 0 && design < kShipCount ? w.design_ratings[static_cast<std::size_t>(design)].team : std::int16_t{0};
-}
-
-std::int16_t ship_team(const World& w, int i) { return design_team_of(w, sh(w, i).design_index); }
+std::int16_t ship_team(const World& w, int i) { return design_team(w, const_ship_at(w, i).design_index); }
 
 std::int16_t& team_word(int x, int y) {
     if (x < 0 || x > 7 || y < 0 || y > 7) {
@@ -104,7 +98,7 @@ AttitudeOut& attitude_links() {
 // ---- seg13:0x2688
 
 std::int16_t relation(const World& w, int a, int b) {
-    const ShipRecord& A = sh(w, a);
+    const ShipRecord& A = const_ship_at(w, a);
     // v = A(a, b) + T(team a, team b) [BYTES seg13:0x2696-0x26cf]
     std::int16_t v = add16(attitude(w, a, b), team_word(ship_team(w, a), ship_team(w, b)));
     if (v > 0)  // `or dx, dx; jle` [BYTES seg13:0x26d2-0x26e5]
@@ -120,8 +114,8 @@ std::int16_t relation(const World& w, int a, int b) {
 std::int16_t strength_ratio(const World& w, int a, int b) {
     // [BYTES seg4:0x5dab-0x5dc4]: signed bounds on both
     if (a < 0 || a > w.last_ship || b < 0 || b > w.last_ship) return 100;  // [BYTES seg4:0x5e81]
-    const ShipRecord& A = sh(w, a);
-    const ShipRecord& B = sh(w, b);
+    const ShipRecord& A = const_ship_at(w, a);
+    const ShipRecord& B = const_ship_at(w, b);
     // 32-bit `imul` products with EDX dropped by the next `cdq`, `idiv` toward zero [BYTES
     // seg4:0x5dc7-0x5e56].
     const auto strength = [](std::int32_t e, std::int32_t k) -> std::int32_t {
@@ -150,8 +144,8 @@ void grudge_note(World& w, int x, int y, int k) {
     // seg13:0x4eec(x, 5·D[k]) and seg13:0x4eec(y, 5·D[k]), or 12·D[k] for y the player
     // [BYTES seg13:0x2e79-0x2ec3]
     const std::int16_t v = mul16(d, y == w.player ? 12 : 5);
-    bump_w82(sh(w, x), v);
-    bump_w82(sh(w, y), v);
+    bump_w82(ship_at(w, x), v);
+    bump_w82(ship_at(w, y), v);
     if (k == 9) return;  // [BYTES seg13:0x2ec6-0x2eca]
     if (k == 2 || k == 3) {  // [BYTES seg13:0x2ecc-0x2f08]
         if (ship_team(w, x) == ship_team(w, y)) return;
@@ -164,7 +158,7 @@ void grudge_note(World& w, int x, int y, int k) {
         guard_todo(once, "a hurt byte past the ship record is not kept", "seg13:0x2f21");
         return;
     }
-    ShipRecord& X = sh(w, x);
+    ShipRecord& X = ship_at(w, x);
     set_ship_b(X, off, static_cast<std::uint8_t>(ship_b(X, off) + static_cast<std::uint8_t>(d & 0xff)));
 }
 
@@ -180,12 +174,12 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
         const std::int16_t p = team_word(ta, tb), q = team_word(tb, ta);
         return p < -lim || p > lim || q < -lim || q > lim;
     };
-    // The team pair's scaling [BYTES seg13:0x275a-0x2830]
-    if (abs16w(dt) > 1 && outside(300)) dt = idiv16(dt, 2);
-    if (abs16w(dt) > 1 && outside(450)) dt = idiv16(dt, 3);
+    // The team pair's scaling; abs16 is seg9:0x88ba [BYTES seg13:0x275a-0x2830 seg13:0x2c9c]
+    if (abs16(dt) > 1 && outside(300)) dt = idiv16(dt, 2);
+    if (abs16(dt) > 1 && outside(450)) dt = idiv16(dt, 3);
     if (outside(800)) dt = 0;
     if (a == b) return;  // [BYTES seg13:0x2847-0x284d]
-    ShipRecord& A = sh(w, a);
+    ShipRecord& A = ship_at(w, a);
     std::int8_t c;
     if (ds < 0) {  // [BYTES seg13:0x2851-0x2876]
         if (A.w38 == 4 && A.w34 == b) {
@@ -194,13 +188,13 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
         }
         c = ship_sb(A, pw::kClass);  // +0x5e
     } else {
-        c = ship_sb(sh(w, b), pw::kAllies);  // +0x5d [BYTES seg13:0x287c-0x2881]
+        c = ship_sb(ship_at(w, b), pw::kAllies);  // +0x5d [BYTES seg13:0x287c-0x2881]
     }
     // ds += lo16(lo16((3 - c)·ds)·10) / 100 [BYTES seg13:0x2885-0x2897]
     ds = add16(ds, idiv16(mul16(mul16(sub16(3, c), ds), 10), 100));
     // b commanded against a: +0x52 in 2 ... 4 with (+0x54, +0x56) = (DGROUP:0x9324, a)
     const auto commanded = [&]() {
-        const ShipRecord& B = sh(w, b);
+        const ShipRecord& B = ship_at(w, b);
         return B.w54 == ships && B.w56 == a && B.w52 >= 2 && B.w52 <= 4;
     };
     // The team pair [BYTES seg13:0x289a-0x295c]; seg13:0x2da4 (empty) after each change.
@@ -232,12 +226,12 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
         for (int k = 0; k <= w.last_ship; ++k) {
             if (k == a || k == b) continue;
             if (k >= w.pools.records(ships) || w.pools.rec(ships, k).state != 0) continue;  // DGROUP:0x1df8 + 4·DGROUP:0x9324
-            if (sh(w, k).bec == 0) continue;
+            if (ship_at(w, k).bec == 0) continue;
             const std::int16_t tk = ship_team(w, k);  // [bp-0xa]
-            if (abs16w(team_word(tk, tb)) >= 350) continue;  // [BYTES seg13:0x2c98-0x2ca5]
+            if (abs16(team_word(tk, tb)) >= 350) continue;  // [BYTES seg13:0x2c98-0x2ca5]
             if (relation(w, k, a) < -100) {  // k dislikes a [BYTES seg13:0x2ca7-0x2cb7]
                 std::int16_t n = 11;  // [bp-0xe]
-                const ShipRecord& B = sh(w, b);
+                const ShipRecord& B = ship_at(w, b);
                 if (goal_is(A, ships, k) && B.w38 == 1 && B.w32 == ships && B.w34 == a) {  // [BYTES seg13:0x2cbb-0x2cf2]
                     n = 3;
                     if (out.message) out.message(b, ships, k, 0x51);  // [BYTES seg13:0x2cf7-0x2d03]
@@ -245,7 +239,7 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
                 if (tk != tb)  // [BYTES seg13:0x2ad0-0x2aea]
                     team_word(tk, tb) = sub16(team_word(tk, tb), idiv16(mul16(dt, 3), n));
                 add_attitude(w, k, b, sub16(0, idiv16(mul16(ds, 3), n)));  // [BYTES seg13:0x2afe-0x2b10]
-                if ((goal_is(A, ships, k) || goal_is(sh(w, k), ships, a)) && ds < 0)  // [BYTES seg13:0x2b26-0x2b66]
+                if ((goal_is(A, ships, k) || goal_is(ship_at(w, k), ships, a)) && ds < 0)  // [BYTES seg13:0x2b26-0x2b66]
                     grudge_note(w, k, b, 6);
             } else if (relation(w, k, a) > 100) {  // k likes a [BYTES seg13:0x2b73-0x2b83]
                 if (tk != tb) team_word(tk, tb) = add16(team_word(tk, tb), idiv16(dt, 4));  // [BYTES seg13:0x2b88-0x2ba6]
@@ -258,7 +252,7 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
     clamp_attitude(w, a, b);  // [BYTES seg13:0x2d0e-0x2d38]
     clamp_attitude(w, b, a);  // [BYTES seg13:0x2d3e-0x2d68]
     // The info display shows a: repaint [BYTES seg13:0x2d6e-0x2d96]
-    if (b == w.player && sh(w, w.player).target_rec == a && out.info_mode && out.info_mode() == 2 && out.info_paint)
+    if (b == w.player && ship_at(w, w.player).target_rec == a && out.info_mode && out.info_mode() == 2 && out.info_paint)
         out.info_paint();
 }
 
@@ -269,8 +263,8 @@ void attitude_change(World& w, int a, int b, int dt, int ds, int prop, int kind)
 // ---- seg4:0x7d36
 
 void fight_record(World& w, ContactWords& cw, int a, int b, std::int16_t d) {
-    ShipRecord& A = sh(w, a);
-    ShipRecord& B = sh(w, b);
+    ShipRecord& A = ship_at(w, a);
+    ShipRecord& B = ship_at(w, b);
     // The literal 14, not DGROUP:0x9324 (pitfalls.md) [BYTES seg4:0x7d44-0x7d6c]
     if ((A.w32 == 14 && A.w34 == b) || (B.w32 == 14 && B.w34 == a)) {
         const std::int16_t k = d > 30 ? 2 : 1;  // [BYTES seg4:0x7d6e-0x7d79]

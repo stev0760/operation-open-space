@@ -181,4 +181,11 @@ private:
 #endif
 };
 
+#ifdef _WIN32
+// Gfx::dc_colour as the resolver of font.h draw_frame and draw_bar; gfx is the Gfx.
+inline COLORREF resolve_dc_colour(COLORREF c, const void* gfx) {
+    return static_cast<const Gfx*>(gfx)->dc_colour(c);
+}
+#endif
+
 }  // namespace is::gfx

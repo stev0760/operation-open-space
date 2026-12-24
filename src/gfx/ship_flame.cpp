@@ -7,6 +7,8 @@
 
 #include <cstdlib>
 
+#include "base/arith16.h"
+
 namespace is::gfx {
 
 const std::array<std::int16_t, 9> kFlameT1 = {0, 196, 362, 473, 512, 473, 362, 196, 0};
@@ -16,12 +18,10 @@ const std::array<std::int8_t, kFlameDirsMax> kFlameOffY = {0, 2, 1, -1, -1};
 
 namespace {
 
-std::int16_t w16(long v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v & 0xffff)); }
-
 // (a + 256) / 512 for a >= 0, (a - 256) / 512 below: the idiv truncates, so this rounds half away
 // from zero [BYTES ISPACE.DLL seg6:0x6262-0x62c5].
 int round512(int a) {
-    const int b = w16(a + (a >= 0 ? 256 : -256));
+    const int b = lo16(a + (a >= 0 ? 256 : -256));
     return b / 512;
 }
 
@@ -81,9 +81,9 @@ FlameBitmap render_flame(const fmt::Dib& flame, const std::vector<std::uint32_t>
             for (int c = 0; c < H; ++c) {
                 const int v = nibble(flame, c, r);
                 if (v == 0) continue;  // index 0 is transparent
-                const int A = w16((r - c0) * kFlameT1[static_cast<std::size_t>(d)] +
+                const int A = lo16((r - c0) * kFlameT1[static_cast<std::size_t>(d)] +
                                   (c0 - c) * kFlameT2[static_cast<std::size_t>(d)]);
-                const int B = w16((c0 - r) * kFlameT2[static_cast<std::size_t>(d)] +
+                const int B = lo16((c0 - r) * kFlameT2[static_cast<std::size_t>(d)] +
                                   (c0 - c) * kFlameT1[static_cast<std::size_t>(d)]);
                 const int X = round512(A) + kFlameOffX[static_cast<std::size_t>(d)] + c0;
                 const int Y = round512(B) + kFlameOffY[static_cast<std::size_t>(d)] + c0;
@@ -128,7 +128,7 @@ FlameBitmap render_flame(const fmt::Dib& flame, const std::vector<std::uint32_t>
                 v = nearest_flame_entry(fp, c, dg_1a6) & 0xff;  // the low byte [BYTES ISPACE.DLL seg6:0x71a0]
             int v1 = 0;
             if (v != 0 && fp.remap && fp.span1 != 0)  // 16-bit idiv [BYTES ISPACE.DLL seg6:0x71c4-0x71ec]
-                v1 = w16(w16((v - fp.lo1) * fp.span0) / fp.span1 + fp.lo0);
+                v1 = lo16(lo16((v - fp.lo1) * fp.span0) / fp.span1 + fp.lo0);
             // Memory row H / 2 + y is top-down row H - 1 - (H / 2 + y); memory row y is H - 1 - y.
             out.px[static_cast<std::size_t>(H - 1 - (H / 2 + y)) * ow + x] = static_cast<std::uint8_t>(v);
             out.px[static_cast<std::size_t>(H - 1 - y) * ow + x] = static_cast<std::uint8_t>(v1 & 0xff);

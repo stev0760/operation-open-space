@@ -27,7 +27,7 @@ std::string lang(int id) {
     return it == m.end() ? std::string() : it->second;
 }
 
-DebriefRelations base() {
+DebriefRelations base_relations() {
     DebriefRelations r;
     r.tp = 1;
     r.present = {false, true, false, true, false, false, false, true};
@@ -38,19 +38,19 @@ DebriefRelations base() {
 }  // namespace
 
 TEST_CASE("relations: no change gives 789") {
-    CHECK(relations_paragraph(base(), lang) == "RELATIONS WITH OTHER TEAMS HAVE NOT CHANGED.");
+    CHECK(relations_paragraph(base_relations(), lang) == "RELATIONS WITH OTHER TEAMS HAVE NOT CHANGED.");
     CHECK(relations_paragraph(DebriefRelations{}, lang) == "RELATIONS WITH OTHER TEAMS HAVE NOT CHANGED.");
 }
 
 TEST_CASE("relations: ships-0003 k1, the Enforcers less friendly") {
-    DebriefRelations r = base();
+    DebriefRelations r = base_relations();
     r.now[7] = -40;
     r.start[7] = -20;
     CHECK(relations_paragraph(r, lang) == " THE ENFORCERS HAVE BECOME LESS FRIENDLY. ");
 }
 
 TEST_CASE("relations: two teams, one verb or two") {
-    DebriefRelations r = base();
+    DebriefRelations r = base_relations();
     r.now[3] = -30;
     r.now[7] = -10;
     // Pass 0 takes 3 (|-30| > 0), not 7 (|-10| < |-30|); pass 1 takes 7: both d < 0, one verb.
@@ -61,7 +61,7 @@ TEST_CASE("relations: two teams, one verb or two") {
 }
 
 TEST_CASE("relations: vengeance and its levels") {
-    DebriefRelations r = base();
+    DebriefRelations r = base_relations();
     r.v[3] = 1;
     CHECK(relations_paragraph(r, lang) == " THE RENEGADES WILL SEEK VENGEANCE LATER. ");
     r.v[3] = 2;
@@ -69,7 +69,7 @@ TEST_CASE("relations: vengeance and its levels") {
     r.v[3] = 3;
     CHECK(relations_paragraph(r, lang) == " THE RENEGADES WILL SEEK SUPREME VENGEANCE LATER. ");
     // A d = 0 team with v = 0 is not taken; a later v != 0 team replaces the slot's take.
-    r = base();
+    r = base_relations();
     r.now[3] = -500;
     r.v[7] = 1;
     // pass 0: 3 (|-500| > 0), then 7 (v != 0) replaces it; pass 1: 3 again from 0 (v0 = 1, v1 = 0).
@@ -78,7 +78,7 @@ TEST_CASE("relations: vengeance and its levels") {
 }
 
 TEST_CASE("relations: the player's team and absent teams are skipped") {
-    DebriefRelations r = base();
+    DebriefRelations r = base_relations();
     r.now[1] = -100;  // the player's own team
     r.now[2] = -100;  // not present
     CHECK(relations_paragraph(r, lang) == "RELATIONS WITH OTHER TEAMS HAVE NOT CHANGED.");

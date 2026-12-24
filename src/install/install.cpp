@@ -9,6 +9,8 @@
 
 #include "assets/game_files.h"
 #include "assets/known_files.h"
+#include "base/arith16.h"
+#include "base/ascii.h"
 #include "formats/bytes.h"
 #include "formats/ne.h"
 #include "formats/sha256.h"
@@ -54,10 +56,6 @@ std::vector<std::uint8_t> ne_record(const fs::path& path, std::uint16_t type, st
     } catch (const std::exception&) {
         return {};
     }
-}
-
-bool same_name(const std::string& a, const std::string& b) {
-    return fmt::fold_name(a) == fmt::fold_name(b);
 }
 
 // INSTALL.EXE seg2:0x22d2(dir): 1 when the directory exists, 2 when it was created, 0 on
@@ -514,32 +512,31 @@ int record_x(const std::vector<std::uint8_t>& rec) {
 }
 
 RegValues ini_values(int mode, int x, const RegValues& stored, shell::Rng& rng, std::uint16_t seed) {
-    const auto w16 = [](int v) { return static_cast<int>(static_cast<std::int16_t>(v)); };
     rng.srand(seed);  // seg10:0x5b3f
     const int r1 = rng.rand() % 1111;
     const int r2 = rng.rand() % 8999;
-    int s = w16(r1 + r2 + 1987);  // [bp-4]
+    int s = lo16(r1 + r2 + 1987);  // [bp-4]
     int pdev = 0;                 // [bp-6]
     if (mode == 0x17 || mode == 0x38)
-        pdev = w16(s + x);  // seg10:0x5b95
+        pdev = lo16(s + x);  // seg10:0x5b95
     else if (mode == 0x54 || mode == 0x5b || mode == 0xbe)
-        pdev = w16((x ^ 0xff) + s);  // seg10:0x5c41: xor al, 0xff
+        pdev = lo16((x ^ 0xff) + s);  // seg10:0x5c41: xor al, 0xff
     RegValues out;
     // vidsp [BYTES ISPACE.DLL seg10:0x5c81-0x5cce]
     if (stored.vidsp == 0 || mode == 0x17 || mode == 0x38 || mode == 0x75 || mode == 0x5b)
         out.vidsp = s;
     else
-        s = out.vidsp = w16(stored.vidsp);
+        s = out.vidsp = lo16(stored.vidsp);
     // PDev [BYTES ISPACE.DLL seg10:0x5cdb-0x5d35]
     if (stored.pdev == 0 || mode == 0x17 || mode == 0x38 || mode == 0x75 || mode == 0x9d ||
         mode == 0x5b) {
-        if (mode == 0x9d) pdev = w16(-stored.pdev);
+        if (mode == 0x9d) pdev = lo16(-stored.pdev);
         out.pdev = pdev;
     } else {
-        out.pdev = pdev = w16(stored.pdev);
+        out.pdev = pdev = lo16(stored.pdev);
     }
     // 32BitSP [BYTES ISPACE.DLL seg10:0x5d38-0x5dc3]
-    const int xx = w16(2 * s - pdev - 0x4cf);
+    const int xx = lo16(2 * s - pdev - 0x4cf);
     int v32;
     if (mode == 0x5b) {
         v32 = xx;
@@ -639,7 +636,7 @@ struct Step {
             const fs::path dir = to_dir ? *to_dir : target_dir(e.code);
             std::string name = e.name;
             // Outside backup mode INSTALL.EXE becomes BACKUP.EXE [BYTES INSTALL.EXE seg2:0x1b25].
-            if (same_name(name, "INSTALL.EXE")) name = "BACKUP.EXE";
+            if (fmt::same_name(name, "INSTALL.EXE")) name = "BACKUP.EXE";
             it.target = to_dir ? ini_path : dir / assets::path_from_cp1252(name);
             // Skips [BYTES INSTALL.EXE seg2:0x1aa9 seg2:0x1aed seg2:0x1b03 seg2:0x1b18].
             std::error_code ec;
@@ -886,7 +883,7 @@ Result run_install(const SourceSet& set, const fs::path& ini_path, const std::st
         // word is the game directory's letter - 0x40 (LocalPath in the original) [DESIGN].
         const char letter = st.game_text.empty() ? 0 : st.game_text[0];
         const int drive = static_cast<int>(static_cast<signed char>(
-                              (letter >= 'a' && letter <= 'z') ? letter - 0x20 : letter)) - 0x40;
+                              ascii_upper(letter))) - 0x40;
         const std::vector<std::uint8_t> rec = install_record(rng, drive);
         if (!write_resource(exe, 5500, 110, rec, &why)) {
             st.log("#5500 110: " + why);

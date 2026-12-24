@@ -17,6 +17,7 @@
 #include "assets/asset_store.h"
 #include "dialogs/dialogs.h"
 #include "doctest.h"
+#include "platform/text_win32.h"
 #include "settings/settings.h"
 
 using namespace is::dialogs;
@@ -89,13 +90,7 @@ bool has(HWND h, int id) { return GetDlgItem(h, id) != nullptr; }
 std::string text_of(HWND h, int id) {
     wchar_t buf[1024] = L"";
     GetDlgItemTextW(h, id, buf, 1024);
-    return narrow(buf);
-}
-
-std::string cls(HWND h) {
-    wchar_t buf[64] = L"";
-    GetClassNameW(h, buf, 64);
-    return narrow(buf);
+    return is::platform::narrow(buf);
 }
 
 void click(HWND h, int id) {
@@ -114,7 +109,7 @@ int combo_count(HWND h, int id) {
 std::string combo_item(HWND h, int id, int i) {
     wchar_t buf[256] = L"";
     SendDlgItemMessageW(h, id, CB_GETLBTEXT, static_cast<WPARAM>(i), reinterpret_cast<LPARAM>(buf));
-    return narrow(buf);
+    return is::platform::narrow(buf);
 }
 
 // The child's rectangle in the dialog's client coordinates.
@@ -127,7 +122,7 @@ RECT child_rect(HWND dlg, HWND c) {
 
 HWND lev_child(HWND dlg) {
     for (HWND c = GetWindow(dlg, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT))
-        if (cls(c) == "LevClass") return c;
+        if (is::platform::window_class_name(c) == "LevClass") return c;
     return nullptr;
 }
 
@@ -174,7 +169,7 @@ TEST_CASE("dialogs win32: the client sizes of dialogs-0001 and the documented co
         CHECK_FALSE(e.d->ended());
         // Win16 edits keep a 1-pixel border: no 3D client edge (start-0001's crops)
         for (HWND c = GetWindow(h, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
-            if (cls(c) != "Edit") continue;
+            if (is::platform::window_class_name(c) != "Edit") continue;
             CAPTURE(GetDlgCtrlID(c));
             CHECK((GetWindowLongW(c, GWL_EXSTYLE) & WS_EX_CLIENTEDGE) == 0);
             RECT wr, cr;

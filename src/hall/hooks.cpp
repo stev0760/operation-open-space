@@ -11,7 +11,9 @@
 #include <string>
 
 #include "app/app.h"
+#include "app/store_string.h"
 #include "assets/asset_store.h"
+#include "base/ascii.h"
 #include "desk/scene_gdi.h"
 #include "dialogs/audio_options.h"  // is::sound
 #include "hall/hall.h"
@@ -35,16 +37,6 @@ void hall_todo(const std::string& what, const char* address) {
     if (seen.insert(std::string(address) + what).second) app::log_todo("hall: " + what, address);
 }
 
-std::string lang_text(int id) {
-    try {
-        if (g.store)
-            if (auto s = g.store->find_string(static_cast<std::uint16_t>(id))) return *s;
-    } catch (const std::exception& x) {
-        app::log("string " + std::to_string(id) + ": " + x.what());
-    }
-    return {};
-}
-
 class ProgramHallHost final : public Host {
 public:
     Tick now() override { return app::now_tick(); }
@@ -64,7 +56,7 @@ public:
     // DGROUP:0x8ffc: the program's one Calibrate (ADR 0001 decision 9).
     int calibrate() override { return shell::kCalibrate; }
     int depth() override { return g.depth; }
-    std::string lang(int id) override { return lang_text(id); }
+    std::string lang(int id) override { return app::store_string(id); }
     std::string pilot() override {
         return g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
     }
@@ -108,7 +100,7 @@ void trace_phase(int before) {
     if (now != 3) return;
     std::string t = g_hall->words().text;
     std::string p = g_host->pilot();
-    for (char& ch : p) ch = static_cast<char>(ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch);
+    for (char& ch : p) ch = ascii_upper(ch);
     if (!p.empty())
         for (std::size_t k = t.find(p); k != std::string::npos; k = t.find(p, k + 7)) t.replace(k, p.size(), "<pilot>");
     for (char& ch : t)
@@ -128,7 +120,8 @@ void install_hall_hooks(App& app) {
     // seg10:0x9526 for scenes 110 and 115 (ISPACE.DLL ordinal 32, src/desk/scene_gdi.h).
     g_screen->scene = [](int id, int W, int H) -> desk::Render {
         try {
-            if (g.store) return desk::render_scene(*g.store, id, W, H, g.screen_cx, g.screen_cy, lang_text);
+            if (g.store) return desk::render_scene(*g.store, id, W, H, g.screen_cx, g.screen_cy,
+                                                   [](int s) { return app::store_string(s); });
         } catch (const std::exception& x) {
             hall_todo(std::string("#6600 ") + std::to_string(id) + ": " + x.what(), "ISPACE.DLL seg8:0x5b76");
         }

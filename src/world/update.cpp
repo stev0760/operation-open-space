@@ -1,6 +1,7 @@
 // The wave's update (update.h).
 #include "world/update.h"
 
+#include "world/record_checks.h"
 #include "world/rock_images.h"
 #include "world/shift.h"
 
@@ -42,9 +43,6 @@ const char* mover_address(Mover m) {
 }
 
 namespace {
-
-// `cmp dword [d], now; jae skip`: true when the deadline d lies before now (unsigned).
-bool passed(std::uint32_t d, std::uint32_t now) { return d < now; }
 
 }  // namespace
 
@@ -404,7 +402,7 @@ void wave_pass(UpdateCtx& c, bool max_rate) {
     // [BYTES seg7:0x8d5-0x922]
     if (player.state == 0) {
         if (!(g.now < f.dg_5a4)) f.dg_5a4 = g.now + 50u;
-        if (passed(f.dg_5b8, g.now)) {
+        if (deadline_passed(f.dg_5b8, g.now)) {
             f.dg_5b8 = g.now + 10000u;
             h.seg7_2128();
         }
@@ -561,7 +559,7 @@ void wave_frame(UpdateCtx& c) {
     ++g.game_frames;  // DGROUP:0x1e68 [BYTES seg7:0xb32]
     // 7. Joystick [BYTES seg7:0xb37-0xb5f]
     if (g.joystick != 0) {
-        if (passed(f.joy_due, g.now)) {
+        if (deadline_passed(f.joy_due, g.now)) {
             f.joy_due = g.now + 50u;
             // seg11:0x72b2: the read runs only while the player's byte +0xe2 is 0, and a result
             // of 0xa7 clears `JoyStick` (world.md "Joystick", M3 s3 fixer, C039) [BYTES
@@ -615,7 +613,7 @@ void wave_frame(UpdateCtx& c) {
          ++i)
         if (c.flight.pools.rec(kPoolIcons, i).race_status != 0) h.dissolve(i);
     // 9. Information displays [BYTES seg7:0xc1c-0xc5b]
-    if (passed(f.info_due, g.now)) {
+    if (deadline_passed(f.info_due, g.now)) {
         f.info_due = g.now + 280u;
         if (f.info_mode == 2)
             h.direction_mark(0);
@@ -626,7 +624,7 @@ void wave_frame(UpdateCtx& c) {
     // [BYTES seg7:0xc61-0xc8f]: pool 7, record 0
     if (c.flight.pools.records(kPool7) > 0 && c.flight.pools.rec(kPool7, 0).state == 0) {
         h.seg16_a2();
-    } else if (f.dg_6da8 != 0 && passed(f.dg_6da8, g.now)) {
+    } else if (f.dg_6da8 != 0 && deadline_passed(f.dg_6da8, g.now)) {
         if (h.seg16_33a2()) h.seg16_3306();
     }
     f.dg_5d2 = f.dg_5d2 == 0 ? 1 : 0;  // [BYTES seg7:0xc94-0xc9d]
@@ -692,7 +690,7 @@ void wave_frame(UpdateCtx& c) {
     // a taken tank is not respawned, as in the original (M4 s4 fixer).
     h.mover(Mover::k12_3e98);
     // [BYTES seg7:0xd34-0xd78]
-    if (passed(f.music_due, g.now) && f.dg_950 == 0 && f.race == 0 && g.demons_gate == 0 &&
+    if (deadline_passed(f.music_due, g.now) && f.dg_950 == 0 && f.race == 0 && g.demons_gate == 0 &&
         g.dg_9130 == 0)
         h.music_due();
     if (g.game_frames % 300u == 0) h.seg13_b93a();

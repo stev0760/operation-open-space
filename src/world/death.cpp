@@ -1,14 +1,13 @@
 // A dead ship's sheet and pod (death.h).
 #include "world/death.h"
 
+#include "base/index.h"
 #include "world/flight.h"
 #include "world/rock_images.h"
 
 namespace is::world {
 
 namespace {
-
-constexpr std::size_t ix(int k) { return static_cast<std::size_t>(k); }
 
 constexpr int kPodPool = 11;  // DGROUP:0x1e24 = DGROUP:0x1df8 + 4·11 [BYTES seg13:0x49b5]
 

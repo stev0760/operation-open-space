@@ -8,17 +8,9 @@
 #include <utility>
 #include <vector>
 
-namespace is::briefing {
+#include "platform/text_win32.h"
 
-namespace {
-std::wstring widen1252(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
-}  // namespace
+namespace is::briefing {
 
 GdiCanvas::~GdiCanvas() = default;
 
@@ -70,7 +62,7 @@ void GdiCanvas::text(const Font& f, Colour c, unsigned align, int x, int y,
     const int mode = SetBkMode(dc(), TRANSPARENT);
     const UINT al = SetTextAlign(dc(), align);
     const COLORREF tc = SetTextColor(dc(), gfx_.dc_colour(c));
-    const std::wstring w = widen1252(cp1252);
+    const std::wstring w = platform::widen(cp1252);
     // seg9:0x8bec's TextOut (GDI.33) [BYTES seg9:0x8cab seg9:0x8cdb], with the glyphs placed at the
     // advances of the text extent. On the port's 8-bit DIB section (ADR 0007 decision 2) Wine draws
     // monochrome glyphs and steps by their hinted cells, which fall short of the extent TA_RIGHT and
@@ -100,7 +92,7 @@ void GdiCanvas::text(const Font& f, Colour c, unsigned align, int x, int y,
 
 int GdiCanvas::text_width(const Font& f, const std::string& cp1252) {
     const platform::SelectGuard selected(dc(), font(f));
-    const std::wstring w = widen1252(cp1252);
+    const std::wstring w = platform::widen(cp1252);
     SIZE sz{};
     GetTextExtentPoint32W(dc(), w.c_str(), static_cast<int>(w.size()), &sz);
     return sz.cx;

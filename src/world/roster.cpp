@@ -2,6 +2,7 @@
 // work/analysis/m4/s3-roster.md's with s3-roster-verify.md's verdicts applied. Portable.
 #include "world/roster.h"
 
+#include "base/arith16.h"
 #include "world/purchases.h"
 
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include "world/collide.h"
 #include "world/pilot.h"
 #include "world/player_sheet.h"
+#include "world/record_checks.h"
 #include "world/roster_build.h"
 #include "world/weapon_load.h"
 
@@ -39,9 +41,6 @@ PurchasePass& purchase_fn() {
     return f;
 }
 
-std::int8_t s8(std::uint8_t b) { return static_cast<std::int8_t>(b); }
-std::uint8_t lo8(int v) { return static_cast<std::uint8_t>(static_cast<unsigned>(v) & 0xffu); }
-
 // The two class tables (claim 22): words DGROUP:0x952 + 2k and DGROUP:0x96c + 2k for k = 1 ... 10
 // [BYTES DGROUP:0x952 DGROUP:0x96c].
 constexpr std::int16_t kClassLo[11] = {0, 0, 28, 34, 40, 48, 55, 63, 70, 80, 97};
@@ -65,8 +64,7 @@ std::int16_t design_special(const World& w, int i) {
     return n >= 0 && n < kShipCount ? w.design_ratings[static_cast<std::size_t>(n)].special : std::int16_t{-1};
 }
 
-bool ship_ok(const World&, int i) { return i >= 0 && i < kShipCount; }
-bool object_ok(const World& w, int i) { return ship_ok(w, i) && i < w.pools.records(w.roles.ships); }
+bool object_ok(const World& w, int i) { return ship_ok(i) && i < w.pools.records(w.roles.ships); }
 
 // seg16:0x3468(i, 3)'s path seg16:0x35db (DGROUP:0x9563 = 0), as purchases.cpp repair_system
 // runs it (work/analysis/m4/s5-sheet.md 5.2, s5-sheet-verify.md claims 37, 38) [BYTES
@@ -182,15 +180,6 @@ RosterRecord roster_from_bytes(const std::uint8_t* p) {
     r.w06 = get(0x06);
     for (std::size_t a = 0; a < 5; ++a) r.rel_w[a] = get(0x08 + 2 * a);
     return r;
-}
-
-std::int32_t ship_credit(const ShipRecord& s) {
-    return static_cast<std::int32_t>(static_cast<std::uint32_t>(static_cast<std::uint16_t>(s.wdc)) |
-                                     (static_cast<std::uint32_t>(static_cast<std::uint16_t>(s.wde)) << 16));
-}
-void set_ship_credit(ShipRecord& s, std::int32_t v) {
-    s.wdc = to_i16(static_cast<std::uint32_t>(v));
-    s.wde = to_i16(static_cast<std::uint32_t>(v) >> 16);
 }
 
 // ---------------------------------------------------------------- MainShip
@@ -357,7 +346,7 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
         w.w1318 = 0;
     } else {
         // seg14:0x43a-0x47e [BYTES seg14:0x43a-0x450]
-        s0.design_index = w.ship(ship_ok(w, w.player) ? w.player : 0).design_index;
+        s0.design_index = w.ship(ship_ok(w.player) ? w.player : 0).design_index;
         w.player = 0;
         if (!roster_at(w, w.player_roster)) {
             todo("DGROUP:0x931c = " + std::to_string(w.player_roster) +
@@ -395,7 +384,7 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
 }
 
 void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
-    if (!ship_ok(w, i)) return;
+    if (!ship_ok(i)) return;
     ShipRecord& S = w.ship(i);
     RosterRecord* r = roster_at(w, S.roster_index);
     if (!r && S.roster_index != -1) {
@@ -498,7 +487,7 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
         S.w24 = 2;                              // [BYTES seg14:0x1b35]
         S.w0a = 2;                              // [BYTES seg14:0x1b39]
         S.set_resources(100);                   // [BYTES seg14:0x1b40]
-        set_ship_credit(S, 0);                  // [BYTES seg14:0x1b44 seg14:0x1b48]
+        set_credit(S, 0);                  // [BYTES seg14:0x1b44 seg14:0x1b48]
         S.w82 = 0;                              // [BYTES seg14:0x1b51]
         for (int j = 0; j < w.last_ship && j < 8; ++j) S.r62[static_cast<std::size_t>(j)] = 0;  // [BYTES seg14:0x1b69]
         return;
@@ -568,7 +557,7 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
     }
     // The wings from the roster unless the player's ship (DGROUP:0x9646, not ship i) has no
     // flame (claim 6) [BYTES seg14:0x1935-0x1970].
-    if (w.ship(ship_ok(w, w.player) ? w.player : 0).has_flame == 0) {
+    if (w.ship(ship_ok(w.player) ? w.player : 0).has_flame == 0) {
         set_byte_at(S, 0xac, 1);
         set_byte_at(S, 0xad, 1);
     } else {
@@ -578,7 +567,7 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
     // Claim 7 [BYTES seg14:0x1980-0x19b2].
     S.w24 = r->barrels;
     S.w0a = r->b75;
-    set_ship_credit(S, 10 * static_cast<std::int32_t>(r->credit10));  // signed `imul word`
+    set_credit(S, 10 * static_cast<std::int32_t>(r->credit10));  // signed `imul word`
     S.set_resources(r->resources);
     S.w82 = r->w06;
     // The wave counters (claim 8) [BYTES seg14:0x19b6-0x1a1e].
@@ -618,17 +607,17 @@ void purchase_pass(World& w, int i, int mode) {
 }
 
 void purchase_pass_fallback(World& w, int i) {
-    if (!ship_ok(w, i)) return;
+    if (!ship_ok(i)) return;
     ShipRecord& S = w.ship(i);
     todo("seg16:0x3784(i, 1) unbound: the placement's fallback (src/world/roster.cpp)", "seg16:0x3784");
-    const std::int32_t credit = ship_credit(S);  // saved in mode != 0 [BYTES seg16:0x37da]
+    const std::int32_t credit = credit_of(S);  // saved in mode != 0 [BYTES seg16:0x37da]
     // seg16:0x3b18(i, 1) [OPEN] [BYTES seg16:0x37bc].
     if (shop().basic != 0 || w.restored == 0)  // DGROUP:0x953e; claim 11 as corrected [BYTES seg16:0x3867-0x3879]
         for (int k = 0; k < 3; ++k) repair_fallback(w, i, k);
     repair_fallback(w, i, 3);  // [BYTES seg16:0x38a4-0x38d2]
     // seg16:0x3e80(i): the tank when DGROUP:0x92e4 = 0 (claim 12) [BYTES seg16:0x3e99-0x3eb5].
     if (w.restored == 0) S.fuel = design_tank(w, i);
-    set_ship_credit(S, credit);  // [BYTES seg16:0x3a47-0x3a56]
+    set_credit(S, credit);  // [BYTES seg16:0x3a47-0x3a56]
     rate_ship(w, i);             // seg13:0x33d6(i) [BYTES seg16:0x3a5d]
     S.thrusting = 0;             // [BYTES seg16:0x3a6a]
     if (object_ok(w, i)) w.ship_object(i).angle = 0;  // object word +0x26 [BYTES seg16:0x3a7d]
@@ -647,7 +636,7 @@ std::int16_t roster_class(std::int16_t v, std::int16_t prev) {
 }
 
 void roster_from_ship(World& w, int i, RosterUpdate& u) {
-    if (!ship_ok(w, i)) return;
+    if (!ship_ok(i)) return;
     ShipRecord& S = w.ship(i);
     const int R = S.roster_index;
     RosterRecord* rp = roster_at(w, R);
@@ -681,10 +670,10 @@ void roster_from_ship(World& w, int i, RosterUpdate& u) {
     r.wing1 = static_cast<std::uint8_t>(sbyte_at(S, 0xad));
     r.resources = S.resources();
     // The credit cap, signed, stored back into the ship [BYTES seg9:0x2cdf-0x2cf6].
-    std::int32_t credit = ship_credit(S);
+    std::int32_t credit = credit_of(S);
     if (credit > 0x4fff6) {
         credit = 0x4fff6;
-        set_ship_credit(S, credit);
+        set_credit(S, credit);
     }
     r.credit10 = to_i16(static_cast<std::uint32_t>(credit / 10));  // seg5:0x110 [BYTES seg9:0x2d09 seg9:0x2d15]
     // v = lo16((credit x 3 + sext(+0xd8)) / 100): seg5:0x314 the 32-bit product, seg5:0x110 the
@@ -718,7 +707,7 @@ void roster_from_ships_for_save(World& w) {
     RosterUpdate u;
     for (int i = 0; i <= w.last_ship && i < kShipCount; ++i)
         if (w.ship(i).roster_index != -1) roster_from_ship(w, i, u);
-    if (ship_ok(w, w.player)) w.player_roster = w.ship(w.player).roster_index;  // [BYTES seg6:0x9cf9 seg6:0x9d03]
+    if (ship_ok(w.player)) w.player_roster = w.ship(w.player).roster_index;  // [BYTES seg6:0x9cf9 seg6:0x9d03]
 }
 
 void roster_ratings(World& w, const fmt::MasterShp& ships) {

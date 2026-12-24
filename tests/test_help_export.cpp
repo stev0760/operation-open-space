@@ -13,6 +13,7 @@
 #include "assets/game_files.h"
 #include "doctest.h"
 #include "formats/hlp.h"
+#include "formats/zip.h"
 #include "help/export.h"
 #include "help/png.h"
 
@@ -124,7 +125,7 @@ void check_export(const std::vector<std::uint8_t>& hlp, std::size_t topics, std:
 
 TEST_CASE("help: CRC-32 and Adler-32") {
     const std::string s = "123456789";
-    CHECK(help::crc32(reinterpret_cast<const std::uint8_t*>(s.data()), s.size()) == 0xCBF43926u);
+    CHECK(fmt::crc32(reinterpret_cast<const std::uint8_t*>(s.data()), s.size()) == 0xCBF43926u);
     const std::string w = "Wikipedia";
     CHECK(help::adler32(reinterpret_cast<const std::uint8_t*>(w.data()), w.size()) == 0x11E60398u);
 }
@@ -144,7 +145,7 @@ TEST_CASE("help: PNG of an indexed DIB") {
     CHECK(be32(png, 16) == 3);
     CHECK(be32(png, 20) == 2);
     CHECK(png[25] == 3);  // indexed colour
-    CHECK(be32(png, 29) == help::crc32(png.data() + 12, 17));
+    CHECK(be32(png, 29) == fmt::crc32(png.data() + 12, 17));
     // PLTE then IDAT: one stored block holding the top row first.
     std::size_t o = 33;
     CHECK(be32(png, o) == 9);

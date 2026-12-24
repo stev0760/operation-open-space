@@ -8,6 +8,7 @@
 #ifdef _WIN32
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 
 namespace is::dialogs {
@@ -36,6 +37,10 @@ Session& session();
 int dialog(int cmd);
 // seg10:0x8568(arg): the Save Game step of Save & Exit, Save.. and the abort dialog.
 int save_step(int arg);
+// INI ShipPath resolved as ADR 0004 decision 4: the key's directory when it holds MASTER.SHP,
+// else the asset directory's SHIPS\ (a key written for another machine or prefix), else the
+// asset directory itself (a flat distribution) [DESIGN].
+std::filesystem::path ship_dir();
 // seg2:0xd78's SC_CLOSE: the exit sequence of shell.md "Exit".
 void exit_sequence();
 // The private message 0x991, abort to the intro (shell.md "Exit", **Abort to the intro**).

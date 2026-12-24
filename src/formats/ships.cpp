@@ -27,11 +27,6 @@ void put_text(std::uint8_t* rec, std::size_t off, std::size_t len, const std::st
     if (s.size() < len) rec[off + s.size()] = 0;
 }
 
-void put16(std::uint8_t* rec, std::size_t off, std::uint16_t v) {
-    rec[off] = static_cast<std::uint8_t>(v);
-    rec[off + 1] = static_cast<std::uint8_t>(v >> 8);
-}
-
 void need(std::size_t n, std::size_t size) {
     if (n < size) throw FormatError("record past end");
 }
@@ -72,8 +67,8 @@ BodyRecord parse_body_record(const std::uint8_t* p, std::size_t n) {
 std::array<std::uint8_t, kBodyRecordSize> write_body_record(const BodyRecord& b) {
     std::array<std::uint8_t, kBodyRecordSize> o = b.stale;
     put_text(o.data(), 0x00, kBodyNameSize, b.name, "body name");
-    put16(o.data(), 0x15, b.word_15);
-    put16(o.data(), 0x17, b.word_17);
+    put_le16(o.data() + 0x15, b.word_15);
+    put_le16(o.data() + 0x17, b.word_17);
     o[0x19] = static_cast<std::uint8_t>(b.byte_19);
     o[0x1a] = static_cast<std::uint8_t>(b.byte_1a);
     o[0x1b] = static_cast<std::uint8_t>(b.strength_base);
@@ -82,7 +77,7 @@ std::array<std::uint8_t, kBodyRecordSize> write_body_record(const BodyRecord& b)
     o[0x1e] = b.byte_1e;
     o[0x1f] = b.byte_1f;
     o[0x20] = b.flags;
-    put16(o.data(), 0x21, b.bitmap_id);
+    put_le16(o.data() + 0x21, b.bitmap_id);
     put_text(o.data(), 0x23, kBodyBitmapFileSize, b.bitmap_file, "body bitmap file");
     return o;
 }
@@ -140,8 +135,8 @@ std::array<std::uint8_t, kShipRecordSize> write_ship_record(const ShipRecord& s)
     o[0x08] = s.byte_08;
     o[0x09] = s.flags;
     put_text(o.data(), 0x0a, kShipNameSize, s.name, "ship name");
-    put16(o.data(), 0x1f, s.hit_sound);
-    put16(o.data(), 0x21, s.body);
+    put_le16(o.data() + 0x1f, s.hit_sound);
+    put_le16(o.data() + 0x21, s.body);
     put_text(o.data(), 0x23, kShipAuthorSize, s.author, "ship author");
     put_text(o.data(), 0x38, kShipSoundFileSize, s.sound_file, "ship sound file");
     return o;

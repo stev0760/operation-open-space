@@ -13,6 +13,7 @@
 #include "nav/files.h"
 #include "nav/nav_rules.h"
 #include "platform/handles_win32.h"
+#include "platform/text_win32.h"
 #include "settings/settings.h"
 
 namespace is::nav {
@@ -61,22 +62,6 @@ constexpr const wchar_t* kClass = L"IS_NAV";
 
 std::string HostStrings::lang(int id) { return g_host.lang ? g_host.lang(id) : std::string(); }
 
-std::wstring wide(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(1252, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
-
-std::string narrow(const std::wstring& w) {
-    if (w.empty()) return {};
-    const int n = WideCharToMultiByte(1252, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
-    std::string s(static_cast<std::size_t>(n), '\0');
-    WideCharToMultiByte(1252, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
-    return s;
-}
-
 std::string lang(int id) { return g_strings.lang(id); }
 void todo(const std::string& what, const char* address) {
     if (g_host.todo) g_host.todo(what, address);
@@ -100,7 +85,7 @@ void place(HWND parent, int id, const Box& b) {
 // owner-draw routines select it into the item DC. The call after each child, seg2:0x1a7a, is the
 // Ctl3dSubclassCtl wrapper, which does nothing without CTL3D, as in the port [BYTES seg2:0x1a84].
 HWND child(HWND parent, const wchar_t* cls, const std::string& text, DWORD style, const Box& b, int id) {
-    return CreateWindowExW(0, cls, wide(text).c_str(), style, b.x, b.y, b.w, b.h, parent,
+    return CreateWindowExW(0, cls, platform::widen(text).c_str(), style, b.x, b.y, b.w, b.h, parent,
                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), g_host.instance, nullptr);
 }
 
@@ -151,7 +136,7 @@ void run(HDC dc, const std::vector<Op>& ops) {
             const COLORREF tc = SetTextColor(dc, colour(o.colour));
             const COLORREF bk = SetBkColor(dc, colour(o.bk));
             const int mode = SetBkMode(dc, o.opaque ? OPAQUE : TRANSPARENT);
-            const std::wstring w = wide(o.text);
+            const std::wstring w = platform::widen(o.text);
             TextOutW(dc, o.x0, o.y0, w.c_str(), static_cast<int>(w.size()));
             SetBkMode(dc, mode);
             SetBkColor(dc, bk);
@@ -304,7 +289,7 @@ void replay() {
         case ListEdit::Op::kReset: SendMessageW(l, LB_RESETCONTENT, 0, 0); break;
         case ListEdit::Op::kInsert:
             SendMessageW(l, LB_INSERTSTRING, static_cast<WPARAM>(e.index),
-                         reinterpret_cast<LPARAM>(wide(e.text).c_str()));
+                         reinterpret_cast<LPARAM>(platform::widen(e.text).c_str()));
             break;
         case ListEdit::Op::kDelete: SendMessageW(l, LB_DELETESTRING, static_cast<WPARAM>(e.index), 0); break;
         }
@@ -322,7 +307,7 @@ std::string item_text(HWND list, int index) {
     std::wstring w(static_cast<std::size_t>(n) + 1, L'\0');
     const LRESULT got = SendMessageW(list, LB_GETTEXT, static_cast<WPARAM>(index), reinterpret_cast<LPARAM>(w.data()));
     w.resize(got > 0 ? static_cast<std::size_t>(got) : 0);
-    return narrow(w);
+    return platform::narrow(w);
 }
 
 // seg6:0x5524 for DGROUP:0x6990 [BYTES seg6:0x5524].
@@ -335,7 +320,7 @@ void select_dir(int sel) {
     if (g_parts.show_box) g_parts.show_box(g_nav, g_selected.box);
     if (HWND f = file_list())  // LB_ADDSTRING into the sorted list [BYTES seg6:0x426a]
         for (const std::string& item : g_selected.pane.items)
-            SendMessageW(f, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(wide(item).c_str()));
+            SendMessageW(f, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(platform::widen(item).c_str()));
     if (g_selected.completed) {  // LB_DELETESTRING, LB_INSERTSTRING [BYTES seg6:0x5a32 seg6:0x5a51]
         g_live.tree->set_state(sel, kStateComplete);
         replay();
@@ -489,7 +474,7 @@ void draw_tree_row(const DRAWITEMSTRUCT* d) {
     }
     SetTextColor(dc, GetSysColor(sel ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
     SetBkMode(dc, TRANSPARENT);
-    const std::wstring w = wide(look.text);
+    const std::wstring w = platform::widen(look.text);
     TextOutW(dc, look.text_x, look.text_y, w.c_str(), static_cast<int>(w.size()));
     font_selected.restore();  // the font back before the text colour, as written
     SetTextColor(dc, old_text);
@@ -518,7 +503,7 @@ void draw_row(const DRAWITEMSTRUCT* d) {
     }
     SetTextColor(dc, GetSysColor(sel ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
     SetBkMode(dc, TRANSPARENT);
-    const std::wstring w = wide(look.text);
+    const std::wstring w = platform::widen(look.text);
     TextOutW(dc, look.text_x, look.text_y, w.c_str(), static_cast<int>(w.size()));
     font_selected.restore();  // the font back before the text colour, as written
     SetTextColor(dc, old_text);
@@ -717,7 +702,7 @@ void open(int arg, int drive_offset) {  // seg6:0x1c72
     const int x = ini_int("NavLeft", kDefaultLeft), y = ini_int("NavTop", kDefaultTop);
     const int cw = ini_int("NavRight", kDefaultRight), ch = ini_int("NavBottom", kDefaultBottom);
     g_rect = {x, y, x + cw, y + ch};
-    CreateWindowExW(0, kClass, wide(lang(kTitleString)).c_str(), kStyle, x, y, cw, ch, g_host.main,
+    CreateWindowExW(0, kClass, platform::widen(lang(kTitleString)).c_str(), kStyle, x, y, cw, ch, g_host.main,
                     nullptr, g_host.instance, nullptr);
     log("navigation window " + std::string(g_nav ? "open" : "failed") + " at " + std::to_string(x) +
         "," + std::to_string(y) + " " + std::to_string(cw) + "x" + std::to_string(ch));

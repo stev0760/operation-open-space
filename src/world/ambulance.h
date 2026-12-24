@@ -148,10 +148,6 @@ int ambulance_key(AmbulanceCtx& c, bool ctrl, bool alt);
 // the cooldown and the collision. `u` gives the frame's integrator, brake, turn and collisions.
 void ambulance_move(UpdateCtx& u, AmbulanceCtx& c);
 
-// seg8:0x1290(N, g) (Pascal, `retf 8`): one Newton step, g < 3 (signed) -> 3, then
-// (N / g + g) >> 1 (32-bit `idiv`, `sar`); the loop at seg8:0x12c6 is unreachable (verified claim
-// 36) [BYTES seg8:0x129d-0x12c4]. Exported for seg13:0xf0c's mode (missile.h) too.
-std::int32_t newton_root(std::int32_t n, std::int32_t g);
 // seg8:0x2658(a_rec, a_pool, b_rec, b_pool) (Pascal, `retf 8`), the intercept heading of chaser
 // b towards target a (verified claims 34, 35 with the widths of 35) [BYTES seg8:0x2658-0x2850].
 // The missile's seg13:0xd6c mode with a0 != 0 (seg13:0xf0c) calls the same routine.

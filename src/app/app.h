@@ -15,6 +15,7 @@
 #include "assets/asset_store.h"
 #include "gfx/gfx.h"
 #include "platform/handles_win32.h"
+#include "platform/text_win32.h"
 #include "settings/settings.h"
 #include "shell/edition.h"
 #include "shell/frame_scheduler.h"
@@ -123,7 +124,7 @@ extern App g;
 Tick now_tick();
 
 // cp1252 game text to UTF-16 at the Win32 call (ADR 0003).
-std::wstring widen(const std::string& cp1252);
+using platform::widen;
 // An ENG_LANG string as UTF-16; empty when the store has none.
 std::wstring lang_string(std::uint16_t id);
 

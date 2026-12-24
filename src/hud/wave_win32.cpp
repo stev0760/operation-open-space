@@ -11,10 +11,12 @@
 #include <array>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 
 #include "app/app.h"
+#include "app/game_ini.h"
+#include "app/store_string.h"
+#include "app/todo_once.h"
 #include "assets/asset_store.h"
 #include "dialogs/audio_options.h"
 #include "formats/ships.h"
@@ -83,7 +85,7 @@ world::DrawGlobals g_draw;
 world::VisibilityGlobals g_vis;
 StatusState g_status;
 gfx::ImagePtr g_strip;  // the strip image bound as g_draw.strip_dc
-std::set<std::string> g_logged;
+app::TodoOncePerText todo_once;
 world::EntryTable g_entries;  // DGROUP:0x221c, the entry effects (world/entry_effect.h)
 // The player's last sheet build (seg16:0x3468 keeps the sheet of a later wave, build_player_sheet)
 // and the ship sheet of the rescale's ship block (ProgramRescaleHost::ship_sheet) [DESIGN].
@@ -98,40 +100,29 @@ std::int16_t enhance_word() {
     return static_cast<std::int16_t>(g.ini ? g.ini->get_int(settings::kGameSection, "Enhance", 1) : 1);
 }
 
-void todo_once(const std::string& what, const char* address) {
-    if (g_logged.insert(what).second) app::log_todo(what, address);
-}
-
-world::World& w() { return world::current(); }
-
 // seg8:0x0b76's DGROUP words from the World and the flight globals.
 world::SpriteGlobals sprite_globals() {
     const world::WaveGlobals& fg = world::flight_globals();
     world::SpriteGlobals s;
     s.window_dc = world::kDcWindow;
-    s.ship_pool = w().roles.ships;
-    s.player = w().player;
-    s.play_w = w().W;
-    s.play_h = w().H;
+    s.ship_pool = world::current().roles.ships;
+    s.player = world::current().player;
+    s.play_w = world::current().W;
+    s.play_h = world::current().H;
     s.dg_951a = fg.autopilot;
     s.dg_238c = fg.dg_238c;
     s.dg_238e = fg.dg_238e;
-    s.dg_952e = w().w952e;
-    s.dg_9e49 = w().w9e49;
+    s.dg_952e = world::current().w952e;
+    s.dg_9e49 = world::current().w9e49;
     // DGROUP:0x9e47, the ambulance's lift (seg8:0xd04's state-6 alternate source with the lift at
     // 15) (world/ambulance.h) (M4 s3 fixer, review M7).
     s.dg_9e47 = world::ambulance_state().lift;
-    s.dg_913a = w().w913a;
-    s.dg_913c = w().w913c;
+    s.dg_913a = world::current().w913a;
+    s.dg_913c = world::current().w913c;
     // DGROUP:0x5ea8, the start-up's sparse-dot pattern brush (rock_images.h WaveGraphics::mask)
     // [BYTES seg10:0xe4 seg10:0xf2] (M3 s4 fixer, draw request 2).
     s.player_mask_brush = world::wave_graphics().mask;
     return s;
-}
-
-world::Point16 to_screen(std::int16_t x, std::int16_t y) {
-    const world::ScreenPoint p = world::flight_to_screen(x, y);
-    return world::Point16{p.x, p.y};
 }
 
 // The icon strip DGROUP:0x3a02 the briefing entry built, as a DC id; DGROUP:0x3a02 is slot 13 of
@@ -166,16 +157,17 @@ HudDissolveHooks g_dissolve_hooks;
 world::DrawContext draw_context() {
     g_draw.sprite = sprite_globals();
     g_draw.state = static_cast<std::int16_t>(g.game.state());
-    g_draw.dg_9130 = w().w9130;
+    g_draw.dg_9130 = world::current().w9130;
     g_draw.dg_3a38 = static_cast<std::int16_t>(g_images[world::kShipImageSlotBase]);
-    g_draw.last_effect = w().w9434;
-    g_draw.detail = w().detail;
+    g_draw.last_effect = world::current().w9434;
+    g_draw.detail = world::current().detail;
     // The byte DGROUP:0x8ffe the dissolve subtracts: the World's word (capture.h
     // dissolve_step_for at the set-up) [BYTES seg7:0x3a63] (M4 s2 fixer).
-    g_draw.dissolve_step = static_cast<std::uint8_t>(w().w8ffe);
+    g_draw.dissolve_step = static_cast<std::uint8_t>(world::current().w8ffe);
     strip_dc();
-    return world::DrawContext{w().pools, w().ships, w().effects, g_images, g_draw, *g_blit,
-                              to_screen, &g_dissolve_hooks};
+    world::World& wd = world::current();
+    return world::DrawContext{wd.pools, wd.ships, wd.effects, g_images, g_draw, *g_blit,
+                              world::flight_to_point16, &g_dissolve_hooks};
 }
 
 void after_draw(const world::SpriteGlobals& s) {
@@ -185,25 +177,25 @@ void after_draw(const world::SpriteGlobals& s) {
 RadarInputs radar_inputs() {
     const world::WaveGlobals& fg = world::flight_globals();
     const world::ViewState& v = world::flight_view();
-    RadarInputs in{w().pools, w().ships};
+    RadarInputs in{world::current().pools, world::current().ships};
     in.window_dc = world::kDcHudWindow;  // the HUD's blit, outside the pass's clip [DESIGN ADR 0013]
     in.hud_gate = hud() != nullptr && hud()->gate();
-    in.radar_first = w().roles.radar_first;
-    in.ship_pool = w().roles.ships;
-    in.player = w().player;
-    in.last_ship = w().last_ship;
-    in.race = w().handover.race;
+    in.radar_first = world::current().roles.radar_first;
+    in.ship_pool = world::current().roles.ships;
+    in.player = world::current().player;
+    in.last_ship = world::current().last_ship;
+    in.race = world::current().handover.race;
     in.dg_951a = fg.autopilot;
     in.alt_centre_x = v.cam_x;
     in.alt_centre_y = v.cam_y;
     in.view_x = v.x0;
     in.view_y = v.y0;
-    in.play_w = w().W;
-    in.play_h = w().H;
-    in.shift = w().shift;
+    in.play_w = world::current().W;
+    in.play_h = world::current().H;
+    in.shift = world::current().shift;
     in.view_rects = v.active_count;
     in.hud_top = static_cast<std::int16_t>(g.area.hud_top);
-    in.detail = w().detail;
+    in.detail = world::current().detail;
     return in;
 }
 
@@ -217,8 +209,8 @@ void draw_sprite(std::int16_t pr, int kind, int slot, int masked) {
     if (slot == world::kIconStripSlot) strip_dc();
     const world::DcId src =
         slot >= 0 && slot < world::kImageSlots ? g_images[static_cast<std::size_t>(slot)] : world::kDcNone;
-    world::draw_sprite(w().pools, pr, static_cast<std::int16_t>(kind), src,
-                       static_cast<std::int16_t>(masked), s, to_screen, *g_blit);
+    world::draw_sprite(world::current().pools, pr, static_cast<std::int16_t>(kind), src,
+                       static_cast<std::int16_t>(masked), s, world::flight_to_point16, *g_blit);
     after_draw(s);
 }
 
@@ -233,7 +225,7 @@ void player_sprite() {
     // DGROUP:0x1e5c is one word set: the drawing's copy is the stars' exclusion box
     // [BYTES seg7:0x12e4 seg8:0x17a0] (M3 s4 fixer, draw request 3; inert until the player's
     // sprite draws, M5).
-    w().player_cell = g_draw.player_rect;
+    world::current().player_cell = g_draw.player_rect;
     after_draw(g_draw.sprite);
 }
 
@@ -241,9 +233,9 @@ void dissolve(int i) {
     if (!ready()) {
         // Without the surface the step still counts, so the icon ends: byte +0x51 -= DGROUP:0x8ffe,
         // floor 0 [BYTES seg7:0x3a63-0x3a79] [DESIGN: the blits need the surface].
-        if (i < 0 || i >= w().pools.records(world::kPoolIcons)) return;
-        world::ObjectRecord& o = w().pools.rec(world::kPoolIcons, i);
-        o.race_status = static_cast<std::uint8_t>(o.race_status - static_cast<std::uint8_t>(w().w8ffe));
+        if (i < 0 || i >= world::current().pools.records(world::kPoolIcons)) return;
+        world::ObjectRecord& o = world::current().pools.rec(world::kPoolIcons, i);
+        o.race_status = static_cast<std::uint8_t>(o.race_status - static_cast<std::uint8_t>(world::current().w8ffe));
         if (static_cast<std::int8_t>(o.race_status) < 0) o.race_status = 0;
         return;
     }
@@ -252,22 +244,22 @@ void dissolve(int i) {
 }
 
 void visibility() {
-    g_vis.dg_9130 = w().w9130;
-    g_vis.dg_9e49 = w().w9e49;
-    g_vis.dg_952e = w().w952e;
-    g_vis.radar_first = w().roles.radar_first;
-    g_vis.ship_pool = w().roles.ships;
+    g_vis.dg_9130 = world::current().w9130;
+    g_vis.dg_9e49 = world::current().w9e49;
+    g_vis.dg_952e = world::current().w952e;
+    g_vis.radar_first = world::current().roles.radar_first;
+    g_vis.ship_pool = world::current().roles.ships;
     g_vis.count = world::frame_globals().dg_9146;  // the frame set DGROUP:0x9146 = 0 before the call
     world::VisibilityHost vh;
     vh.pool8_3d80 = [](int rec) -> std::int16_t {
-        return rec >= 0 && rec < world::kPool8Max ? w().pool8[static_cast<std::size_t>(rec)].at(0x30)
+        return rec >= 0 && rec < world::kPool8Max ? world::current().pool8[static_cast<std::size_t>(rec)].at(0x30)
                                                  : std::int16_t{0};
     };
     // The discharge seg11:0x9fdc (world/lightning.h) [BYTES seg8:0x5049-0x505d] (M4 s7 RING).
     vh.seg11_9fdc = [](int pool, int rec) {
-        world::lightning_search_on(w(), world::flight_globals().now, pool, rec);
+        world::lightning_search_on(world::current(), world::flight_globals().now, pool, rec);
     };
-    world::visibility(w().pools, world::flight_view(), g_vis, shell::game_rng(), vh);
+    world::visibility(world::current().pools, world::flight_view(), g_vis, shell::game_rng(), vh);
     world::frame_globals().dg_9146 = g_vis.count;
 }
 
@@ -298,23 +290,17 @@ public:
     }
     // seg10:0x7328, ordinal 17 into column 16 of the sheet (world/player_sheet.h) (M4 s5 SHEET).
     void shield_render(int i) override {
-        if (ready()) world::shield_render_program(w(), i);
+        if (ready()) world::shield_render_program(world::current(), i);
     }
-    void flame(int on, int ship) override { world::briefing_flame(w(), on, ship); }
+    void flame(int on, int ship) override { world::briefing_flame(world::current(), on, ship); }
     void sound(int id, int pool, int rec, int mode) override { is::sound::play_at(id, pool, rec, mode); }
-    std::string lang(int id) override {
-        try {
-            if (g.store) return g.store->find_string(static_cast<std::uint16_t>(id)).value_or("");
-        } catch (const std::exception&) {
-        }
-        return {};
-    }
+    std::string lang(int id) override { return app::store_string_unlogged(id); }
     std::string pilot() override {
         return g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
     }
     void strategy_line(const std::string& text) override {
         // seg7:0x1f38 draws "Cmd Mode: " + DGROUP:0x8630 only in Strategy mode [BYTES seg7:0x1f45]
-        if (w().play_mode == 1) todo_once("the strategy command line", "seg7:0x1f38");
+        if (world::current().play_mode == 1) todo_once("the strategy command line", "seg7:0x1f38");
         app::log("wave: seg3:0x332e " + text);
     }
 };
@@ -322,7 +308,7 @@ HudSystemsHost g_systems;
 
 world::SystemsCtx systems_ctx() {
     const world::WaveGlobals& fg = world::flight_globals();
-    return world::SystemsCtx{w(), fg.now, fg.game_frames, g_systems};
+    return world::SystemsCtx{world::current(), fg.now, fg.game_frames, g_systems};
 }
 
 // WM_KEYUP VK_CAPITAL (seg11:0x6dd6) ahead of the flight role's router (world/input.h
@@ -331,7 +317,7 @@ world::SystemsCtx systems_ctx() {
 bool caps_key(const shell::GameState& s, const shell::Input& in) {
     if (s.state() != shell::kWave || in.msg != shell::kWmKeyUp || in.wparam != world::kVkCapital) return false;
     if (world::flight_globals().dg_9130 != 0) return false;  // seg18:0xd4e, as route_wave [OPEN]
-    world::World& wd = w();
+    world::World& wd = world::current();
     const int p = wd.player;
     if (p < 0 || p >= world::kShipCount || wd.pools.records(wd.roles.ships) <= p) return false;
     const world::ShipRecord& r = wd.ship(p);
@@ -353,7 +339,7 @@ void fuel_mass() {
         if (Hud* x = hud()) x->panels().update(arg, x->gate());
     };
     h.score_shown = [] { return hud() ? hud()->panels().state().score_shown : 0u; };
-    h.score = [] { return links().score ? links().score() : w().score; };  // DGROUP:0x1e58 (M4 s2 DISPLAY)
+    h.score = [] { return links().score ? links().score() : world::current().score; };  // DGROUP:0x1e58 (M4 s2 DISPLAY)
     h.design_mass = [](int d) { return world::design_mass(d); };
     // The cloak's auto-off below 120 litres and its notice (world/input.h cloak_toggle,
     // strategy_notice), the result ignored [BYTES seg11:0x1c8f-0x1c9e] (M4 s3 FUEL).
@@ -367,7 +353,7 @@ void fuel_mass() {
     };
     h.seg13_2dcc = [] { todo_once("radar brushes", "seg13:0x2dcc"); };
     h.seg11_1d7c = [] { world::repair_tick(); };  // the auto-repair (world/damage.h auto_repair) (M4 s1 fixer)
-    status_tick(w(), world::flight_globals().now, g_status, h);
+    status_tick(world::current(), world::flight_globals().now, g_status, h);
 }
 
 // ---- the player's sheet (world/player_sheet.h) and the entry effect (world/entry_effect.h),
@@ -464,7 +450,7 @@ world::DcId anim4_sheet(int k, int pool, int id, int n) {
     if (graphic != world::kDcNone)
         if (const std::shared_ptr<gfx::Surface> im = g_blit->image(graphic)) h = im->height();
     const Anim4Sheet plan = anim4_sheet_plan(h, n);
-    anim4_gap_record(w().pools, pool, plan.gap);
+    anim4_gap_record(world::current().pools, pool, plan.gap);
     world::DcId& slot = g_images[static_cast<std::size_t>(k)];
     if (slot != world::kDcNone) g_blit->delete_image(slot);
     slot = render_anim4_sheet(*g_blit, graphic, plan);
@@ -481,9 +467,10 @@ world::DcId anim4_sheet(int k, int pool, int id, int n) {
 void weapon_image(int wpn) {
     if (!ready()) return;
     const int quick = world::quick_word();  // DGROUP:0x931e (world/rescale.h) (M4 s8 integrate)
-    const bool loaded = world::load_weapon_sheet(*g_blit, g_images, w().pools, world::missile_state().words, wpn,
-                                                 world::weapon_sheet_sel(quick, g.game.state(), w().frames),
-                                                 w().size, render_sheet, anim4_sheet);
+    const bool loaded = world::load_weapon_sheet(*g_blit, g_images, world::current().pools,
+                                                 world::missile_state().words, wpn,
+                                                 world::weapon_sheet_sel(quick, g.game.state(), world::current().frames),
+                                                 world::current().size, render_sheet, anim4_sheet);
     app::log("hud: seg10:0x533a for weapon " + std::to_string(wpn) + ": " + (loaded ? "loaded" : "no new sheet") +
              ", W-4 = " + std::to_string(world::missile_state().words.word(wpn, -4)));
 }
@@ -678,11 +665,7 @@ public:
     void main_ship_rewritten() override {
         if (!g.ini) return;
         g.ini->set(settings::kGameSection, "MainShip", "TRANSFORMER");
-        try {
-            g.ini->save();
-        } catch (const std::exception& x) {
-            app::log(std::string("INSPACE.INI: ") + x.what());
-        }
+        app::save_ini();
     }
     // DGROUP:0x380c: INI ThePlayer, 12 bytes [BYTES seg10:0x8c].
     std::string pilot() override {
@@ -691,7 +674,7 @@ public:
     // seg13:0x218a(team, buf): GetPrivateProfileString("Teams", "Team<team + 1>", "", buf, 20)
     // [BYTES seg13:0x2197-0x21fa] [BYTES ENG_LANG.DLL STRING 11] id 175.
     std::string team_name(int team) override {
-        return g.ini ? g.ini->get_string("Teams", "Team" + std::to_string(team + 1), "", 20) : std::string();
+        return app::ini_team_name(team);
     }
     void beep() override { MessageBeep(0); }  // [BYTES seg14:0xe69-0xe76]
     // DGROUP:0x95a8 (effects.h EffectState::dg_95a8) [BYTES seg14:0x10-0x4c].
@@ -858,11 +841,11 @@ public:
 WaveEntryHooks g_entry_hooks;
 
 world::EntryContext entry_context() {
-    world::EntryContext c{w().pools, w().ships, g_entries, *g_blit, shell::game_rng(),
+    world::EntryContext c{world::current().pools, world::current().ships, g_entries, *g_blit, shell::game_rng(),
                           world::frame_globals().dg_9148};
-    c.size_level = w().size;
-    c.ship_pool = w().roles.ships;
-    c.player = w().player;
+    c.size_level = world::current().size;
+    c.ship_pool = world::current().roles.ships;
+    c.player = world::current().player;
     c.window_dc = world::kDcWindow;
     c.hooks = &g_entry_hooks;
     return c;
@@ -881,7 +864,8 @@ void icon_crack(const world::CrackPlan& p) {
     if (!ready()) return;
     if (g_cracks == world::kDcNone) g_cracks = g_blit->load_bitmap("CRACKS");
     world::DcId src = g_cracks;
-    if (p.scaled && w().size != 1) src = world::rescale_bitmap(*g_blit, g_blit->load_bitmap("CRACKS"), w().size);
+    if (p.scaled && world::current().size != 1)
+        src = world::rescale_bitmap(*g_blit, g_blit->load_bitmap("CRACKS"), world::current().size);
     const world::DcId strip = strip_dc();
     g_blit->bit_blt(strip, p.dest_x, p.dest_y, p.side, p.side, src, p.src_merge_x, 0, world::kRopMergePaint);
     g_blit->bit_blt(strip, p.dest_x, p.dest_y, p.side, p.side, src, p.src_and_x, 0, world::kRopSrcAnd);
@@ -903,7 +887,8 @@ void fragment_pictures(const world::FragmentPlan& p) {
     if (!ready()) return;
     if (g_piece == world::kDcNone) g_piece = g_blit->load_bitmap("piece");
     const world::DcId piece =
-        w().size != 1 ? world::rescale_bitmap(*g_blit, g_blit->load_bitmap("piece"), w().size) : g_piece;
+        world::current().size != 1 ? world::rescale_bitmap(*g_blit, g_blit->load_bitmap("piece"), world::current().size)
+                                  : g_piece;
     const world::DcId strip = strip_dc();
     for (int q = 0; q < 4; ++q) {
         const int r = p.rec[static_cast<std::size_t>(q)];
@@ -946,7 +931,7 @@ void make_logo_strip() {
     gfx::ImagePtr logo = g.gfx->logo_strip();
     if (!logo) return;
     g_images[5] = g_blit->bind(logo);
-    world::rescale_image(*g_blit, g_images, 5, world::kDcNone, -1, w().size, w().w740);
+    world::rescale_image(*g_blit, g_images, 5, world::kDcNone, -1, world::current().size, world::current().w740);
 }
 
 // seg10:0x464a, image slot 0 (DGROUP:0x39e8): BITMAP DEF built into the 16-heading sheet
@@ -965,13 +950,13 @@ void make_def_image() {
     if (px.w <= 0) return;
     g_images[0] = g_blit->create_image_from(px.w, px.h, px.px);
     std::int16_t dg_740 = 0;  // slot 0 never sets it
-    world::rescale_image(*g_blit, g_images, 0, world::kDcNone, -1, w().size, dg_740);
+    world::rescale_image(*g_blit, g_images, 0, world::kDcNone, -1, world::current().size, dg_740);
 }
 
 // seg10:0x58ce(1), image slot 0x16 (DGROUP:0x3a14): the nine virus cells (world/viruses.h
 // build_virus_cells) [BYTES seg10:0x58ce-0x5b2f] (M5 s5).
 void make_virus_cells() {
-    if (ready()) world::build_virus_cells(*g_blit, g_images, enhance_word(), w().size);
+    if (ready()) world::build_virus_cells(*g_blit, g_images, enhance_word(), world::current().size);
 }
 
 }  // namespace
@@ -980,26 +965,26 @@ void load_wave_resources() {
     if (!ready()) return;
     // seg9:0x26f6's seg10:0x565a (the fuel tank, slot 4) and seg9:0x2733's seg10:0x42ee (the
     // pods, slot 0x1d) [BYTES seg9:0x26f6 seg9:0x2733] (M4 s3 FUEL).
-    world::build_tank_image(*g_blit, g_images, w().w9214, g_tank_made_for, w().size);
-    world::build_pod_image(*g_blit, g_images, w().size);
+    world::build_tank_image(*g_blit, g_images, world::current().w9214, g_tank_made_for, world::current().size);
+    world::build_pod_image(*g_blit, g_images, world::current().size);
     // seg9:0x2665's seg10:0x39a8(1), only while slot 12 (DGROUP:0x3a00) is empty, before the
     // smoke strip fills it [BYTES seg9:0x265c-0x266a].
     if (g_images[12] == world::kDcNone) make_logo_strip();
     // seg9:0x22b4's graphics chain: the rock images seg10:0x3a2e, the gate images seg10:0x3ea2
     // (seg9:0x26e5) and the wave's brushes [BYTES seg9:0x22b4 seg9:0x26e5] (M3 s4 fixer, review
     // H1).
-    world::build_wave_images(*g_blit, g_images, w().w740, enhance_word(), w().size);
+    world::build_wave_images(*g_blit, g_images, world::current().w740, enhance_word(), world::current().size);
     // seg9:0x26a7-0x26b5: seg10:0x464a when DGROUP:0x932e != 0 and slot 0 is empty; seg9:0x2707-
     // 0x2710: seg10:0x58ce(1) when DGROUP:0x9418 != 0 (M5 s5). Each load runs them as well
     // (load_graphics below, world/hooks.h on_load_graphics); this call covers seg10:0x0's load
     // when it ran before the HUD's images were ready, and builds nothing twice (the slot-0 test,
     // seg10:0x58ce's own DGROUP:0x3a14 test with DGROUP:0x9130 = 0).
-    if (w().pool2_units != 0 && g_images[0] == world::kDcNone) make_def_image();
-    if (w().pools.in_use(world::kPool9) != 0) make_virus_cells();
+    if (world::current().pool2_units != 0 && g_images[0] == world::kDcNone) make_def_image();
+    if (world::current().pools.in_use(world::kPool9) != 0) make_virus_cells();
     // seg10:0x4b2e's tail, the rope pens DGROUP:0x3b44 ... 0x3b4a, and seg9:0x2722's
     // seg10:0x561a, the hook sheet IGRAPHIC 180 into image slot 3 (world/tether.h) (M4 s7 TETHER).
     world::make_rope_pens(*g_blit, world::tether_state());
-    world::load_hook_sheet(*g_blit, g_images, w().pools, w().size, render_sheet);
+    world::load_hook_sheet(*g_blit, g_images, world::current().pools, world::current().size, render_sheet);
     // seg11:0x0's radar part: DGROUP:0x90f0 = 1 on the port's surface (ADR 0007) [BYTES seg11:0xd].
     if (!g_radar.created()) {
         const world::BrushId metal = g_blit->bind_brush(metal_brush());
@@ -1084,15 +1069,7 @@ public:
     void post_main(std::uint32_t msg) override {
         if (!app::post(static_cast<UINT>(msg))) app::log("hud: the rescale's post failed");
     }
-    void write_ini(const char* key, int value) override {  // [BYTES seg10:0xa07b-0xa0ba]
-        if (!g.ini) return;
-        g.ini->set_int(settings::kGameSection, key, value);
-        try {
-            g.ini->save();
-        } catch (const std::exception& x) {
-            app::log(std::string("INSPACE.INI: ") + x.what());
-        }
-    }
+    void write_ini(const char* key, int value) override { app::ini_set_int(key, value); }  // [BYTES seg10:0xa07b-0xa0ba]
     int ini_size() override { return g.ini ? g.ini->get_int(settings::kGameSection, "Size", 1) : 1; }  // [BYTES seg10:0x7fa0]
     void images_changed() override {
         // The strip DC DGROUP:0x3a02 is slot 13 (strip_dc keeps g_draw.strip_dc), the gate DC and
@@ -1101,7 +1078,7 @@ public:
         // (draw_context) [DESIGN ADR 0016 decision 3].
         g_draw.strip_dc = g_images[world::kIconStripSlot];
         if (!ready()) return;
-        world::refresh_wave_graphics(*g_blit, g_images, world::wave_graphics(), w().size);
+        world::refresh_wave_graphics(*g_blit, g_images, world::wave_graphics(), world::current().size);
         for (int i = 0; i < world::kShipCount; ++i) resync_sheet_copy(i);
     }
     // After the load's seg10:0x522(1) (world/rescale.h load_size_reread): the strip binding goes,
@@ -1124,7 +1101,7 @@ public:
         if (st.dc != world::kDcNone && g_blit) g_blit->delete_image(st.dc);
         st.dc = world::kDcNone;
         st.w = st.h = 0;  // the free: seg10:0x5c42 makes it again
-        world::flame_strip_create(st, gfx::flame_cell(w().size));
+        world::flame_strip_create(st, gfx::flame_cell(world::current().size));
     }
     // seg14:0x11a8(i) into the freed slot 0x28 + i at the new Size with `Quick` 0 [BYTES
     // seg10:0x9e0d-0x9e15]: ship i's kept request (player_sheet.h sheet_request) with the new
@@ -1132,7 +1109,7 @@ public:
     // roster's side and gap [BYTES seg14:0x12f5-0x134d] and the weapon images [BYTES
     // seg14:0x13f3-0x1425]. The port renders the player's sheet only; another ship logs once (M5).
     void ship_sheet(int i) override {
-        world::World& wd = w();
+        world::World& wd = world::current();
         const world::SheetRequest* rq = world::sheet_request(i);
         if (!ready() || rq == nullptr || i < 0 || i >= world::kShipCount || wd.pools.records(wd.roles.ships) <= i) {
             todo_once("seg14:0x11a8 for a ship without a sheet request", "seg10:0x9e10");
@@ -1171,7 +1148,7 @@ public:
     // recomputed, no taunts, and ordinal 15 with flag 0, so no debris and no sound [BYTES
     // seg8:0x2cea-0x2d27 seg8:0x2d96 seg8:0x343d-0x3482] (O5).
     void wing_cut(int i, int wing) override {
-        world::World& wd = w();
+        world::World& wd = world::current();
         if (i < 0 || i >= world::kShipCount || wd.pools.records(wd.roles.ships) <= i) return;
         world::ShipRecord& S = wd.ship(i);
         const int cut = world::wing_tear_head(S, wing, world::flight_globals().now, 0, wd.size);
@@ -1193,7 +1170,7 @@ public:
     }
     // ---- seg10:0x9568's builders after their slots' free, at Size 1 [BYTES seg10:0x9572-0x9668]
     void gate_images() override {
-        if (ready()) world::build_gate_images(*g_blit, g_images, world::wave_graphics(), w().size);
+        if (ready()) world::build_gate_images(*g_blit, g_images, world::wave_graphics(), world::current().size);
     }
     // seg10:0x58ce(1), slot 0x16, the virus cells (world/viruses.h) [BYTES seg10:0x959d]; the
     // rescale freed the slot just before (the intro keeps its logo cells in its own canvas,
@@ -1202,23 +1179,25 @@ public:
     // seg10:0x464a, slot 0, the DEF sheet [BYTES seg10:0x9644-0x9651] (M5 s5).
     void def_image() override { make_def_image(); }
     void tank_image() override {
-        if (ready()) world::build_tank_image(*g_blit, g_images, w().w9214, g_tank_made_for, w().size);
+        if (ready())
+            world::build_tank_image(*g_blit, g_images, world::current().w9214, g_tank_made_for, world::current().size);
     }
     void smoke_image() override {
-        if (ready()) world::build_smoke_image(*g_blit, g_images, w().size);
+        if (ready()) world::build_smoke_image(*g_blit, g_images, world::current().size);
     }
     void logo_strip() override { make_logo_strip(); }  // seg10:0x39a8(1), slot 5
     void rock_images() override {
-        if (ready()) world::build_rock_images(*g_blit, g_images, w().w740, w().size);
+        if (ready()) world::build_rock_images(*g_blit, g_images, world::current().w740, world::current().size);
     }
     void effect_images() override {
-        if (ready()) world::build_effect_images(*g_blit, g_images, enhance_word(), w().size);
+        if (ready()) world::build_effect_images(*g_blit, g_images, enhance_word(), world::current().size);
     }
     void pod_image() override {
-        if (ready()) world::build_pod_image(*g_blit, g_images, w().size);
+        if (ready()) world::build_pod_image(*g_blit, g_images, world::current().size);
     }
     void hook_sheet() override {
-        if (ready()) world::load_hook_sheet(*g_blit, g_images, w().pools, w().size, render_sheet);
+        if (ready())
+            world::load_hook_sheet(*g_blit, g_images, world::current().pools, world::current().size, render_sheet);
     }
     // The rest of the reload path [BYTES seg10:0x9f68-0x9fd7]: seg10:0x5b30's strip unscaled, bound
     // as slot 13 (strip_dc), then seg9:0x94ba and seg7:0x233c(0, i, 0) on the program's World.
@@ -1233,7 +1212,7 @@ public:
         return n >= 0 && n < world::kShipCount ? &g_design_w04[static_cast<std::size_t>(n)] : nullptr;
     }
     void barrel_table(int n) override {  // seg10:0x1502(n) (shots.h muzzle_1502)
-        world::muzzle_1502(world::shot_state(), n, world::design_words_from_world(w(), n));
+        world::muzzle_1502(world::shot_state(), n, world::design_words_from_world(world::current(), n));
     }
     // seg10:0x5d3c(i) from ship i's sheet as drawn, with design +0x2a and +0x04 (seg10:0x16ba)
     // [BYTES seg10:0x5d3c-0x6263 seg10:0x5e30]; the flame bitmap seg10:0x7032 at the new Size
@@ -1241,7 +1220,7 @@ public:
     // (ship_entry.h design_sheet_source), the player's design records without one (M5 s3
     // integrate).
     void flame_strip(int i) override {
-        world::World& wd = w();
+        world::World& wd = world::current();
         if (!ready()) return;
         if (i < 0 || i >= world::kShipCount || wd.pools.records(wd.roles.ships) <= i) return;
         const world::SheetPixels* c = world::sheet_copy(i);
@@ -1330,7 +1309,8 @@ void install_wave(app::App& app) {
     sm.draw_fragment = [](std::int16_t pr, int r) {
         if (!ready() || r < 0 || r >= static_cast<int>(g_fragment_dc.size())) return;
         world::SpriteGlobals sg = sprite_globals();
-        world::draw_sprite(w().pools, pr, 3, g_fragment_dc[static_cast<std::size_t>(r)], 0, sg, to_screen, *g_blit);
+        world::draw_sprite(world::current().pools, pr, 3, g_fragment_dc[static_cast<std::size_t>(r)], 0, sg, world::flight_to_point16,
+                           *g_blit);
         after_draw(sg);
     };
     world::set_systems_host(&g_systems);
@@ -1398,7 +1378,7 @@ void install_wave(app::App& app) {
         world::render_fruit_image(*g_blit, g_images, graphic, h);
         // seg11:0x9347's seg10:0x6308(DGROUP:0x37c0 = 0x39, -1, -1, -1) (M4 s8 SIZE-SITES).
         std::int16_t f740 = 0;
-        world::rescale_image(*g_blit, g_images, 0x39, world::kDcNone, -1, w().size, f740);
+        world::rescale_image(*g_blit, g_images, 0x39, world::kDcNone, -1, world::current().size, f740);
         return static_cast<std::int16_t>(h);
     };
     // seg12:0x6d64's seg10:0x533a (world/weapon_load.h) (M4 s5 WEAPONS).
@@ -1409,21 +1389,22 @@ void install_wave(app::App& app) {
     k.weapon_system = [] {
         world::WaveGlobals& fg = world::flight_globals();
         fg.now = g.game.now();
-        world::fire_weapon_system(w(), fg, shell::game_rng());
+        world::fire_weapon_system(world::current(), fg, shell::game_rng());
     };
     // W(w)-4, the slot seg10:0x533a wrote (MissileState::words).
     k.weapon_sheet_slot = [](int wpn) { return int{world::missile_state().words.word(wpn, -4)}; };
     // DGROUP:0x9604 and DGROUP:0x9602, the capture's words (messages 0x55 / 0x56).
-    k.capture_value = [] { return int{w().w9604}; };
-    k.capture_defenders = [] { return int{w().w9602}; };
+    k.capture_value = [] { return int{world::current().w9604}; };
+    k.capture_defenders = [] { return int{world::current().w9602}; };
     // DGROUP:0x57c3 + 0x23·rec + i and DGROUP:0x6038 + 2k, the shatter's (World).
     k.fragment_index = [](int rec, int i) {
         return rec >= 0 && rec < world::kIconRecords && i >= 0 && i < 4
-                   ? int{w().icons[static_cast<std::size_t>(rec)].fragment[static_cast<std::size_t>(i)]}
+                   ? int{world::current().icons[static_cast<std::size_t>(rec)].fragment[static_cast<std::size_t>(i)]}
                    : -1;
     };
     k.fragment_parent = [](int f) {
-        return f >= 0 && f < static_cast<int>(w().fragment_icon.size()) ? int{w().fragment_icon[static_cast<std::size_t>(f)]}
+        const auto& icons = world::current().fragment_icon;
+        return f >= 0 && f < static_cast<int>(icons.size()) ? int{icons[static_cast<std::size_t>(f)]}
                                                                          : -1;
     };
     k.radar = [] {
@@ -1443,9 +1424,9 @@ void install_wave(app::App& app) {
     k.blink = [] { return g_status.blink != 0; };
     // seg7:0x11cc: the player's (+0x00, +0x02) = (W / 2, H / 2) [BYTES seg7:0x11e8 seg7:0x11fc].
     k.pin_player = [] {
-        if (w().pools.records(w().roles.ships) <= w().player) return;
+        if (world::current().pools.records(world::current().roles.ships) <= world::current().player) return;
         const world::ScreenPoint p = world::pinned_player(world::flight_view());
-        world::ObjectRecord& o = w().ship_object(w().player);
+        world::ObjectRecord& o = world::current().ship_object(world::current().player);
         o.scr_x = p.x;
         o.scr_y = p.y;
     };
@@ -1491,8 +1472,8 @@ void install_wave(app::App& app) {
     sl.ship_entered = [](int ship) {
         if (!ready()) return;
         world::EntryContext c = entry_context();
-        world::entry_buffer(c, w().roles.ships, ship);
-        world::entry_start(c, 2, w().roles.ships, ship);
+        world::entry_buffer(c, world::current().roles.ships, ship);
+        world::entry_start(c, 2, world::current().roles.ships, ship);
     };
     sl.entry_step = [] {
         if (!ready()) return;
@@ -1503,8 +1484,9 @@ void install_wave(app::App& app) {
     // DGROUP:0x39e8[0x28 + i] (world/player_sheet.h ship_flame_tail); the caller's seg13:0x6716
     // redraws [BYTES seg11:0xb105-0xb302] (M5 s2 FLAME).
     sl.flame_tail = [](int on, int ship) {
-        if (!ready() || ship < 0 || ship >= world::kShipCount || w().pools.records(w().roles.ships) <= ship) return;
-        world::ship_flame_tail(*g_blit, g_images, ship, on, w().ship(ship), w().ship_object(ship));
+        world::World& wd = world::current();
+        if (!ready() || ship < 0 || ship >= world::kShipCount || wd.pools.records(wd.roles.ships) <= ship) return;
+        world::ship_flame_tail(*g_blit, g_images, ship, on, wd.ship(ship), wd.ship_object(ship));
     };
     g_radar.set_scroll_pos = [](int pos) { set_scroll_pos(pos); };
     world::set_zoom_source([] { return g_radar.zoom; });
@@ -1550,7 +1532,7 @@ void install_wave(app::App& app) {
     world::on_roster_build([](world::World& wd, int mode) { roster_build(wd, mode); });
     // seg13:0xae68's seg14:0x3eda / seg14:0x0(kind or team) / seg14:0x4074 (world/callin.h, M5 s3
     // integrate, ENTRY binding 1).
-    world::callin_links().build_roster = [](int mode) { roster_build(w(), mode); };
+    world::callin_links().build_roster = [](int mode) { roster_build(world::current(), mode); };
     // seg8:0x0's pan: PatBlt BLACKNESS over the player's last cell, seg7:0x11cc and seg7:0x1208
     // (world/shift.h ShiftLinks) [BYTES seg8:0x10c-0x123 seg8:0x130 seg8:0x16b] (M5 s3 integrate,
     // ENTRY binding 1; the HUD's calls are bound in src/hud/hooks.cpp).

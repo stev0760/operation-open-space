@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "base/arith16.h"
+#include "base/text.h"
 #include "intro/texts.h"
 
 namespace is::nav {
@@ -21,8 +23,6 @@ int builtin_icon_id(char key) {
 }
 
 namespace {
-
-std::int16_t add16(int a, int b) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(a + b)); }
 
 // seg6:0x4368's state across one seg6:0x5524 call: DGROUP:0x94c0 (the preview is set) and
 // DGROUP:0x94c2 (something reached the bitmap), both cleared by seg6:0x5524 [BYTES seg6:0x5536].

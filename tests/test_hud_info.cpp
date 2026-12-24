@@ -2,6 +2,7 @@
 // rectangles at 1024 x 768, the paint of the target, message, frame-rate and weapon displays,
 // the dirty mark that stands for PostMessage(WM_PAINT), the direction marks and their 280 ms
 // deadline, the attitude text, and the target codes seg11:0x772e / seg3:0x65e / seg3:0x45a.
+#include "base/arith16.h"
 #include "doctest.h"
 #include "hud/hud.h"
 #include "hud/info.h"
@@ -227,9 +228,9 @@ TEST_CASE("hud info: the direction marks") {
     CHECK(mark_segment(8, p) == 0);
     CHECK(mark_segment(-1, p) == 0);
     // seg8:0x1290: one Newton step from max(guess, 3)
-    CHECK(newton_root(0, 0) == 1);
-    CHECK(newton_root(7, 25) == 5);   // (25 / 7 + 7) >> 1
-    CHECK(newton_root(140, 10000) == 105);
+    CHECK(is::newton_sqrt_step(0, 0) == 1);
+    CHECK(is::newton_sqrt_step(7, 25) == 5);   // (25 / 7 + 7) >> 1
+    CHECK(is::newton_sqrt_step(140, 10000) == 105);
 
     Rig r;
     r.h.target_pool_ = 0;

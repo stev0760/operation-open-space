@@ -76,6 +76,7 @@
 #include "formats/version.h"
 #include "formats/wav.h"
 #include "platform/handles_win32.h"
+#include "platform/module_path_win32.h"
 
 #include "dump_json.h"
 #include "text.h"
@@ -599,19 +600,6 @@ LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, msg, w, l);
 }
 
-fs::path exe_dir() {
-    std::wstring buf(MAX_PATH, L'\0');
-    for (;;) {
-        const DWORD n = GetModuleFileNameW(nullptr, &buf[0], static_cast<DWORD>(buf.size()));
-        if (n == 0) return {};
-        if (n < buf.size()) {
-            buf.resize(n);
-            return fs::path(buf).parent_path();
-        }
-        buf.resize(buf.size() * 2);
-    }
-}
-
 const wchar_t kUsage[] =
     L"Usage: isview [game directory] [--dialog N] [--select PATH] [--dump MODULE [--out FILE]]\n\n"
     L"Without a directory, isview looks for the game in its own directory.\n"
@@ -696,7 +684,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     if (!dir_arg.empty()) {
         g.dir = fs::path(dir_arg);
     } else {
-        const fs::path here = exe_dir();
+        const fs::path here = is::platform::exe_dir();
         const auto found = isa::discover({here});
         if (!found)
             return fail(L"No game directory: " + here.wstring() +

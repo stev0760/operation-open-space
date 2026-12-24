@@ -1,6 +1,7 @@
 // The gun and its shots (shots.h). Every site cites the listing it ports.
 #include "world/shots.h"
 
+#include "base/arith16.h"
 #include "world/bounce.h"
 #include "world/damage.h"
 #include "world/design_words.h"
@@ -11,14 +12,6 @@
 namespace is::world {
 
 namespace {
-
-std::uint32_t add32u(std::uint32_t a, std::int32_t b) { return a + static_cast<std::uint32_t>(b); }
-
-// A 16-bit `idiv` with the port's guard: a zero divisor, which the original traps on, gives 0
-// [DESIGN].
-std::int16_t q16(std::int16_t n, std::int16_t d) { return d == 0 ? std::int16_t{0} : idiv16(n, d); }
-// `cwd; sub ax, dx; sar ax, 1`: / 2 toward zero.
-std::int16_t half(std::int16_t v) { return idiv16(v, 2); }
 
 // The world size DGROUP:0x5a0 << 3 and DGROUP:0x5a2 << 3 (both 25600) [BYTES DGROUP:0x5a0].
 constexpr std::int16_t kWrapX = kWorldUnits;
@@ -33,8 +26,6 @@ std::int16_t wrap_mod(std::int16_t v, std::int16_t world) {
 
 std::uint8_t& obj_byte(ObjectRecord& o, int off) { return reinterpret_cast<std::uint8_t*>(&o)[off]; }
 
-ShipRecord& ship_of(World& w, int i) { return ship_at(w, i); }
-
 // seg8:0x29ea, the DGROUP:0x9130 = 0 path the flight view ports.
 ScreenPoint to_screen(const ShotCtx& c, std::int16_t x, std::int16_t y) {
     return world_to_screen(c.x.view, x, y, c.x.g.wave_kind, c.x.g.dg_9eb5, c.x.g.dg_9130);
@@ -45,13 +36,6 @@ ScreenPoint to_screen(const ShotCtx& c, std::int16_t x, std::int16_t y) {
 ScreenPoint screen_of(const ShotCtx& c, const ObjectRecord& o) {
     if (o.on_screen != 0) return {o.scr_x, o.scr_y};
     return to_screen(c, o.x, o.y);
-}
-
-// seg8:0x1290(g, n): one Newton step of sqrt(n) from max(g, 3), 32-bit: (n / g + g) >> 1
-// [BYTES seg8:0x129d-0x12c4].
-std::int32_t newton_1290(std::int32_t g, std::int32_t n) {
-    if (g < 3) g = 3;
-    return sar32(static_cast<std::int32_t>(static_cast<std::uint32_t>(n / g) + static_cast<std::uint32_t>(g)), 1);
 }
 
 const ShotState* g_shot_source = nullptr;
@@ -130,8 +114,8 @@ void muzzle_1460(ShotState& s, int n, const DesignWords& d) {
     for (int k = 0; k < 16; ++k) {
         // x = lo16(cos·r) / 128 + S / 2, y = S / 2 - lo16(sin·r) / 128, each / toward zero
         // [BYTES seg10:0x1491-0x14dd]
-        s.mx(n, k) = add16(idiv16(mul16(cos128(a), r), 128), half(S));
-        s.my(n, k) = sub16(half(S), idiv16(mul16(sin128(a), r), 128));
+        s.mx(n, k) = add16(idiv16(mul16(cos128(a), r), 128), half16(S));
+        s.my(n, k) = sub16(half16(S), idiv16(mul16(sin128(a), r), 128));
         a = sub16(a, static_cast<std::int16_t>((k + 1) % 2 + 22));  // [BYTES seg10:0x14e1-0x14f0]
     }
 }
@@ -144,8 +128,8 @@ void muzzle_1620(ShotState& s, int n, const DesignWords& d) {
     std::int16_t a = 0x10e;         // 270 [BYTES seg10:0x1647]
     for (int k = 0; k < 16; ++k) {
         // x = lo16(cos·r) / 127 + S / 2, y = S / 2 + lo16(sin·r) / -127 [BYTES seg10:0x164e-0x1694]
-        s.mx(n, 16 + k) = add16(idiv16(mul16(cos128(a), r), 0x7f), half(S));
-        s.my(n, 16 + k) = add16(half(S), idiv16(mul16(sin128(a), r), -0x7f));
+        s.mx(n, 16 + k) = add16(idiv16(mul16(cos128(a), r), 0x7f), half16(S));
+        s.my(n, 16 + k) = add16(half16(S), idiv16(mul16(sin128(a), r), -0x7f));
         a = sub16(a, static_cast<std::int16_t>((k + 1) % 2 + 22));  // [BYTES seg10:0x1698-0x16a7]
     }
 }
@@ -159,8 +143,8 @@ void muzzle_1502(ShotState& s, int n, const DesignWords& d) {
             const std::int16_t c = cos128(a), sn = sin128(a);
             // The /128 (toward zero) on the 16-bit difference and sum, s2-gun-verify.md 14
             // [BYTES seg10:0x156e-0x15fb]
-            s.mx(n, 32 + 16 * b + k) = add16(half(S), idiv16(sub16(mul16(ox[b], c), mul16(oy[b], sn)), 128));
-            s.my(n, 32 + 16 * b + k) = add16(idiv16(add16(mul16(oy[b], c), mul16(ox[b], sn)), 128), half(S));
+            s.mx(n, 32 + 16 * b + k) = add16(half16(S), idiv16(sub16(mul16(ox[b], c), mul16(oy[b], sn)), 128));
+            s.my(n, 32 + 16 * b + k) = add16(idiv16(add16(mul16(oy[b], c), mul16(ox[b], sn)), 128), half16(S));
             a = add16(a, static_cast<std::int16_t>((k + 1) % 2 + 22));  // [BYTES seg10:0x1553-0x1562]
         }
     }
@@ -200,7 +184,7 @@ const std::array<std::uint32_t, 20> kShotBrushesBright = {
     0x02CDAF00, 0x02C6A500, 0x02BE9B00, 0x02A08200, 0x02826400, 0x02826400};
 
 std::int16_t shot_brush_index(std::int16_t age, std::int16_t lifetime, bool ship_shot, std::int8_t row_e3) {
-    const std::int16_t b = q16(shl16(age, 3), lifetime);  // [BYTES seg8:0x3c75-0x3c7d]
+    const std::int16_t b = div16_or_zero(shl16(age, 3), lifetime);  // [BYTES seg8:0x3c75-0x3c7d]
     if (ship_shot) return add16(b, mul16(10, row_e3));   // `imul byte` [BYTES seg8:0x3c91-0x3ca1]
     return add16(b, 10);                                 // DGROUP:0x3b60 + 2b [BYTES seg8:0x3caf]
 }
@@ -251,8 +235,8 @@ void object_shot(ShotCtx& c, int pool, int rec) {
     const ObjectRecord& O = obj(w, pool, rec);
     const int f = O.frame & 0xf;  // the table's 16 entries [DESIGN: the index guard]
     // The head: extent / 2 + ((heading << 3) + position), 16-bit, no wrap [BYTES seg13:0x206c-0x20b7]
-    s.word(j, shot::kWorldX) = add16(half(e), add16(shl16(heading_dx(f), 3), O.x));
-    s.word(j, shot::kWorldY) = add16(half(e), add16(shl16(heading_dy(f), 3), O.y));
+    s.word(j, shot::kWorldX) = add16(half16(e), add16(shl16(heading_dx(f), 3), O.x));
+    s.word(j, shot::kWorldY) = add16(half16(e), add16(shl16(heading_dy(f), 3), O.y));
     s.word(j, shot::kOwnerPool) = static_cast<std::int16_t>(pool);  // [BYTES seg13:0x20bb-0x20c5]
     s.word(j, shot::kOwnerRec) = static_cast<std::int16_t>(rec);
     s.word(j, shot::kBarrels) = 1;  // [BYTES seg13:0x20cc]
@@ -280,7 +264,7 @@ void fire(ShotCtx& c, int ship) {
     const int ships = g.ship_pool;
     s.dg_594 = 7;  // [BYTES seg11:0x4e19]
     if (ship == g.dg_952e && g.dg_9e49 >= 3 && g.dg_9e49 <= 6 && g.dg_9130 == 0) return;  // [BYTES seg11:0x4e1f-0x4e3a]
-    ShipRecord& S = ship_of(w, ship);
+    ShipRecord& S = ship_at(w, ship);
     if (S.w28 == 0) return;  // the gun's health [BYTES seg11:0x4e43]
     // The intervals, unsigned 32-bit (the stage-1 repair's +0x8c, then 5 frames) [BYTES
     // seg11:0x4e51-0x4e7f]
@@ -299,7 +283,7 @@ void fire(ShotCtx& c, int ship) {
         // seg8:0x19b0(dy, dx) (Pascal: [bp+6] = the y difference) [BYTES seg11:0x4f8e-0x4f98]
         std::int16_t dir = direction16(sub16(gp.y, sp.y), sub16(gp.x, sp.x));
         const std::int16_t h = O.frame;  // [BYTES seg11:0x4faf]
-        if (S.w32 == ships && ship_of(w, S.w34).be8 != 0) dir = h;  // [BYTES seg11:0x4fbf-0x4fd2]
+        if (S.w32 == ships && ship_at(w, S.w34).be8 != 0) dir = h;  // [BYTES seg11:0x4fbf-0x4fd2]
         if (dir != h) return;  // [BYTES seg11:0x4fd5]
         c.h.thrust_step(5, ship);  // seg11:0x5ab6(5, s) [BYTES seg11:0x4fe2]
     }
@@ -310,7 +294,7 @@ void fire(ShotCtx& c, int ship) {
         if (s.word(j, shot::kAge) != -1) {
             if (s.word(j, shot::kOwnerPool) == ships && s.word(j, shot::kOwnerRec) == ship) {
                 owned = 1;  // [BYTES seg11:0x5020]
-                const std::int16_t lim = q16(w.W, mul16(sub16(s.dg_594, 2), 10));  // 16-bit idiv [BYTES seg11:0x5025-0x5032]
+                const std::int16_t lim = div16_or_zero(w.W, mul16(sub16(s.dg_594, 2), 10));  // 16-bit idiv [BYTES seg11:0x5025-0x5032]
                 if (lim >= s.word(j, shot::kAge)) {  // signed `jl` [BYTES seg11:0x5034-0x5038]
                     ok = 0;
                     break;  // [BYTES seg11:0x503a]
@@ -364,8 +348,8 @@ void fire(ShotCtx& c, int ship) {
     // seg11:0x51a8-0x51ed]
     const int h = O.frame;
     const int ht = h & 0xf;  // the table's 16 entries [DESIGN: the index guard]
-    s.word(j, shot::kVx) = add16(mul16(heading_dx(ht), 3), q16(mul16(idiv16(O.vx, 10), 10), g.dg_9006));
-    s.word(j, shot::kVy) = add16(mul16(heading_dy(ht), 3), q16(mul16(idiv16(O.vy, 10), 10), g.dg_9006));
+    s.word(j, shot::kVx) = add16(mul16(heading_dx(ht), 3), div16_or_zero(mul16(idiv16(O.vx, 10), 10), g.dg_9006));
+    s.word(j, shot::kVy) = add16(mul16(heading_dy(ht), 3), div16_or_zero(mul16(idiv16(O.vy, 10), 10), g.dg_9006));
     s.set_dword(j, shot::kRicoAt, 0);  // [BYTES seg11:0x51f4]
     if (g.dg_9130 == 0) {              // [BYTES seg11:0x51f9-0x525b]
         // The player's start goes back by the ship's velocity, any other ship's forward
@@ -376,7 +360,7 @@ void fire(ShotCtx& c, int ship) {
             s.word(j, off) = back ? sub16(s.word(j, off), O.vy) : add16(s.word(j, off), O.vy);
     }
     s.word(j, shot::kLife) = idiv16(w.W, 10);  // CX still 10 [BYTES seg11:0x525f-0x526a]
-    if (ship == g.player && ship_of(w, g.player).w32 != 9) w.w9432 = add16(w.w9432, 1);  // [BYTES seg11:0x5274-0x5281]
+    if (ship == g.player && ship_at(w, g.player).w32 != 9) w.w9432 = add16(w.w9432, 1);  // [BYTES seg11:0x5274-0x5281]
     c.h.seg13_4eec(ship, 1);  // [BYTES seg11:0x528a]
     s.word(j, shot::kNoSkip) = 0;  // [BYTES seg11:0x5297]
     for (int p = w.roles.radar_first; p <= ships; ++p)  // [BYTES seg11:0x529d-0x52df]
@@ -419,7 +403,7 @@ void fire(ShotCtx& c, int ship) {
         s.word(j, shot::kConvY) = shl16(static_cast<std::int16_t>(dy), 4);
         const std::int32_t sq = static_cast<std::int32_t>(static_cast<std::uint32_t>(dy * dy) + static_cast<std::uint32_t>(dx * dx));
         const std::int32_t ab = static_cast<std::int32_t>(static_cast<std::uint32_t>(abs32(dy)) + static_cast<std::uint32_t>(abs32(dx)));
-        std::int32_t L = lo16(newton_1290(ab, sq));  // AX, `cwd` [BYTES seg11:0x5529]
+        std::int32_t L = lo16(newton_sqrt_step(ab, sq));  // AX, `cwd` [BYTES seg11:0x5529]
         if (L <= 1) L = 1;                           // [BYTES seg11:0x5530-0x553b]
         s.word(j, shot::kConvX) = lo16(div32(s.word(j, shot::kConvX), L));
         s.word(j, shot::kConvY) = lo16(div32(s.word(j, shot::kConvY), L));
@@ -484,7 +468,7 @@ std::int16_t shot_update(ShotCtx& c, int i, int j) {
         }
         // The brush (s2-gun-verify.md 31) [BYTES seg8:0x3c75-0x3cb3]
         const bool ship_shot = s.word(j, shot::kOwnerPool) == ships;
-        const std::int8_t row = ship_shot ? sbyte_at(ship_of(w, s.word(j, shot::kOwnerRec)), 0xe3) : std::int8_t{0};
+        const std::int8_t row = ship_shot ? sbyte_at(ship_at(w, s.word(j, shot::kOwnerRec)), 0xe3) : std::int8_t{0};
         c.h.select_brush(shot_brush_index(age(), life(), ship_shot, row));
         // The heads, moved by the owner's velocity·i / -50, drawn inside the play area
         // (s2-gun-verify.md 25) [BYTES seg8:0x3cb8-0x3d8d]
@@ -589,7 +573,7 @@ std::int16_t shot_hit_test(ShotCtx& c, int j) {
     // The owner's goal off screen, for every pool-14 owner (the literal 0xe) [BYTES
     // seg8:0x3733-0x3789]
     if (s.word(j, shot::kOwnerPool) == 0xe) {
-        const ShipRecord& S = ship_of(w, s.word(j, shot::kOwnerRec));
+        const ShipRecord& S = ship_at(w, s.word(j, shot::kOwnerRec));
         const int gp = S.w32, gr = S.w34;
         if (obj(w, gp, gr).on_screen == 0) {
             const std::int16_t r = shot_hit_object(c, gp, gr, j);
@@ -638,20 +622,20 @@ std::int16_t shot_power(ShotCtx& c, int j) {
     const int ships = g.ship_pool;
     const int op = s.word(j, shot::kOwnerPool), orr = s.word(j, shot::kOwnerRec);
     const std::int16_t a = s.word(j, shot::kAge);
-    std::int16_t p = sub16(14, q16(mul16(a, 14), s.word(j, shot::kLife)));  // [BYTES seg8:0x715d-0x7171]
+    std::int16_t p = sub16(14, div16_or_zero(mul16(a, 14), s.word(j, shot::kLife)));  // [BYTES seg8:0x715d-0x7171]
     if (a < 20) p = 23;                                                     // [BYTES seg8:0x7174-0x717b]
     if (op == ships && orr == g.player) {
-        p = half(mul16(p, 3));  // [BYTES seg8:0x7180-0x719b seg8:0x71c9-0x71ce]
+        p = half16(mul16(p, 3));  // [BYTES seg8:0x7180-0x719b seg8:0x71c9-0x71ce]
     } else if (op == ships) {
-        const ShipRecord& S = ship_of(w, orr);
+        const ShipRecord& S = ship_at(w, orr);
         const DamageDesign D = c.x.h.design(w, S.design_index);
-        if (D.team == 7 && (S.w5e & 0xff) == 0) p = half(mul16(p, 5));  // [BYTES seg8:0x719d-0x71ce]
+        if (D.team == 7 && (S.w5e & 0xff) == 0) p = half16(mul16(p, 5));  // [BYTES seg8:0x719d-0x71ce]
     }
     if (op == ships)  // the design mass DGROUP:0x9704 [BYTES seg8:0x71d1-0x71f8]
         p = idiv16(mul16(c.h.design_mass(w, ships, orr), p), 250);
     if (g.demons_gate != 0 && orr != g.player) p = mul16(p, 3);  // the record only (claim 39) [BYTES seg8:0x71fb-0x7210]
     if (op == ships) {
-        const ShipRecord& S = ship_of(w, orr);
+        const ShipRecord& S = ship_at(w, orr);
         if (S.roster_index != -1)  // [BYTES seg8:0x7213-0x724b]
             p = idiv16(mul16(mul16(add16(c.h.roster_byte_32(S.roster_index), 5), p), 20), 100);
     }
@@ -675,7 +659,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             return 0;
         }
         // [BYTES seg8:0x6fb0-0x6fc9]
-        if (O.b2e != 0 && !(pool == ships && ship_of(w, rec).w2e == 2)) return 0;
+        if (O.b2e != 0 && !(pool == ships && ship_at(w, rec).w2e == 2)) return 0;
     }
     const int op = s.word(j, shot::kOwnerPool), orr = s.word(j, shot::kOwnerRec);
     if (op == pool && orr == rec && s.word(j, shot::kAge) < 0x18) return 0;  // [BYTES seg8:0x6fde-0x6fef]
@@ -695,18 +679,18 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
                 skip = 0;  // [BYTES seg8:0x714a]
                 continue;
             }
-            const std::int16_t hs = half(O.size);
+            const std::int16_t hs = half16(O.size);
             std::int16_t sd = sub16(magnitude(add16(hs, dx), add16(hs, dy)), 5);  // seg8:0x35d0 [BYTES seg8:0x704b-0x707d]
             if (sd == 0) sd = 1;
             const std::int16_t v = add16(mul16(sub16(idiv16(O.vx, 5), s.word(j, shot::kVx)), dx),
                                          mul16(sub16(idiv16(O.vy, 5), s.word(j, shot::kVy)), dy));
-            const std::int16_t q = q16(v, shl16(sd, 3));  // [BYTES seg8:0x70c3-0x70ca]
+            const std::int16_t q = div16_or_zero(v, shl16(sd, 3));  // [BYTES seg8:0x70c3-0x70ca]
             if (q > 0) {
                 const std::int32_t d2 = static_cast<std::int32_t>(add16(g.detail, 2));
                 skip = static_cast<std::uint8_t>(div32(div32(sd, q), d2 == 0 ? 1 : d2) & 0xff);  // [BYTES seg8:0x70dd-0x70fc]
             } else {
                 const std::int16_t dd = mul16(add16(g.detail, 4), 10);
-                const std::uint8_t al = static_cast<std::uint8_t>(q16(sd, dd) & 0xff);
+                const std::uint8_t al = static_cast<std::uint8_t>(div16_or_zero(sd, dd) & 0xff);
                 skip = static_cast<std::uint8_t>(al - static_cast<std::uint8_t>(g.detail & 0xff) + 10);  // [BYTES seg8:0x7108-0x711c]
             }
             continue;
@@ -748,8 +732,8 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             O.vy = 0;
             O.vx = O.vy;
         } else {  // [BYTES seg8:0x74b6-0x74e8]
-            O.vx = half(add16(O.vx, tvx0));
-            O.vy = half(add16(O.vy, tvy0));
+            O.vx = half16(add16(O.vx, tvx0));
+            O.vy = half16(add16(O.vy, tvy0));
         }
         s.word(j, shot::kVx) = idiv16(bvx, 5);  // [BYTES seg8:0x74ec-0x7504]
         s.word(j, shot::kVy) = idiv16(bvy, 5);
@@ -770,11 +754,11 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             ch.sound(0x11, 0x1e, j, 2);
         // 1. A computer owner's goal (s2-gun.md 4.7) [BYTES seg8:0x7559-0x75d7]
         if (op == ships) {
-            ShipRecord& S = ship_of(w, orr);
+            ShipRecord& S = ship_at(w, orr);
             if (S.w38 == 1 && S.w32 == pool && S.w34 == rec) set_ship_dword(S, 0xa4, g.now);
             for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
                 if (i == orr) continue;
-                const ShipRecord& I = ship_of(w, i);
+                const ShipRecord& I = ship_at(w, i);
                 if (I.bec != 0 && I.w32 == pool && I.w34 == rec && I.w38 == 1)
                     attitude_change(w, attitude_out(c.x), i, orr, 5, 10, 0, -1);  // seg13:0x2714 (relations.h, M5 s3)
             }
@@ -788,8 +772,8 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             cg.hit_pool = static_cast<std::int16_t>(pool);
             if (pool == ships || pool == g.rock_pool || pool == 8 || (pool == 0 && O.b53 == 1))
                 w.w9432 = add16(w.w9432, idiv16(cg.dA, 3));
-            if (pool == ships && ship_of(w, rec).w38 == 4 && ship_of(w, rec).w34 == g.player)
-                w.w9432 = add16(w.w9432, half(cg.dA));
+            if (pool == ships && ship_at(w, rec).w38 == 4 && ship_at(w, rec).w34 == g.player)
+                w.w9432 = add16(w.w9432, half16(cg.dA));
         }
         // 4. on_damage, attacker pool 30 [BYTES seg8:0x768f-0x76ae]
         const std::int16_t res_od = call_on_damage(c.x, pool, rec, cg.dA);
@@ -802,7 +786,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
         // 8. The goals and the escort messages [BYTES seg8:0x7715-0x792d]
         int flag = 0;
         if (res_od != 0 && op == ships) {
-            ShipRecord& S = ship_of(w, orr);
+            ShipRecord& S = ship_at(w, orr);
             if (pool == 0 && obj(w, 0, rec).b53 == 1 && S.w32 == 0 && S.w34 == rec && S.w38 == 1) ch.seg13_b6f2(orr, 1);
             if (pool == 8 && rec >= 0 && rec < kPool8Max && w.pool8[static_cast<std::size_t>(rec)].at(0x0a) == 0x10 &&
                 S.w32 == 8 && S.w34 == rec && S.w38 == 1)
@@ -829,7 +813,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             }
             if (second) {
                 if ((S.w52 == 1 || S.w52 == 5) && pool == ships) {  // [BYTES seg8:0x785a-0x78c5]
-                    const ShipRecord& T = ship_of(w, rec);
+                    const ShipRecord& T = ship_at(w, rec);
                     if (T.w32 == ships && S.w58 == T.w34 && T.w38 == 1) {
                         ch.message(orr, ships, S.w58, 0x77);
                         attitude_change(w, attitude_out(c.x), S.w58, orr, 0x3c, 0x78, 0, 8);
@@ -838,7 +822,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
                 } else {  // [BYTES seg8:0x78c8-0x792d]
                     for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
                         if (i == orr) continue;
-                        const ShipRecord& I = ship_of(w, i);
+                        const ShipRecord& I = ship_at(w, i);
                         if (I.bec != 0 && I.w32 == pool && I.w34 == rec && I.w38 == 1) {
                             attitude_change(w, attitude_out(c.x), i, orr, 0x19, 0x28, 0, 6);
                             ch.message(orr, ships, i, 0x77);
@@ -864,14 +848,14 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             if (op == ships && orr == g.player) w.w9432 = add16(w.w9432, 200);
         }
         // 12. (claim 52) [BYTES seg8:0x7a1f-0x7a3c]
-        if (res_od != 0) ship_of(w, g.player).due156.set(g.now - 1u);
+        if (res_od != 0) ship_at(w, g.player).due156.set(g.now - 1u);
         // 13. The kill scorer, destroyed or not (claim 53) [BYTES seg8:0x7a40-0x7a5e]
         if (op == ships && orr == g.player) kill_score(c.x, pool, rec, cg.dA, res_od);
         // 14. A virus: message 0x5b (its %R draw is the message display's) [BYTES seg8:0x7a64-0x7a87]
         if (res_od != 0 && pool == 9 && op == ships && flag == 0) ch.message(orr, 7, 0, 0x5b);
         // 15. The tumble and the lock-out; pool 8's lock-out (claim 54) [BYTES seg8:0x7a8f-0x7b1c]
-        if (pool == ships && ship_of(w, rec).bec != 0) {
-            ShipRecord& T = ship_of(w, rec);
+        if (pool == ships && ship_at(w, rec).bec != 0) {
+            ShipRecord& T = ship_at(w, rec);
             if (g.demons_gate != 0 && rec != g.player) cg.dA = idiv16(cg.dA, 2);
             T.be2 = 1;
             ObjectRecord& TO = obj(w, ships, rec);
@@ -929,7 +913,7 @@ void spark(ShotCtx& c, int j, std::int16_t v, int a) {
     if (w.w9434 < e) w.w9434 = static_cast<std::int16_t>(e);
     const ShotState& s = c.s;
     const bool row = s.word(j, shot::kOwnerPool) == c.x.g.ship_pool &&
-                     sbyte_at(ship_of(w, s.word(j, shot::kOwnerRec)), 0xe3) != 0;
+                     sbyte_at(ship_at(w, s.word(j, shot::kOwnerRec)), 0xe3) != 0;
     E.brush = row ? 10 : 15;
     w.w9430 = add16(w.w9430, 1);
     E.step = 2;

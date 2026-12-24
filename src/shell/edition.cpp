@@ -2,13 +2,14 @@
 
 #include <algorithm>
 
+#include "base/arith16.h"
+
 namespace is::shell {
 
 namespace {
 
-std::int16_t w16(int v) { return static_cast<std::int16_t>(static_cast<std::uint16_t>(v)); }
-
-std::uint16_t rd16(const std::vector<std::uint8_t>& b, std::size_t at) {
+// The little-endian word at `at`; a byte past the end reads 0.
+std::uint16_t word_or_zero(const std::vector<std::uint8_t>& b, std::size_t at) {
     const auto byte = [&](std::size_t i) -> unsigned { return i < b.size() ? b[i] : 0; };
     return static_cast<std::uint16_t>(byte(at) | (byte(at + 1) << 8));
 }
@@ -20,15 +21,15 @@ constexpr std::size_t kNameBytes = 50;                    // 0x32 [BYTES ISPACE.
 
 int edition_day_value(int tm_year, int tm_yday) {
     // local_152 = tm_year - 0x5d; local_154 = local_152 * 0x16d + tm_yday [BYTES seg10:0x886d].
-    return w16((tm_year - 93) * 365 + tm_yday);
+    return lo16((tm_year - 93) * 365 + tm_yday);
 }
 
 // ISPACE.DLL seg10:0x4f9c(b, 0) [BYTES ISPACE.DLL seg10:0x4f9c seg10:0x5107 seg10:0x5118
 // seg10:0x512f seg10:0x513c seg10:0x5157 seg10:0x5168 seg10:0x517e seg10:0x518b].
 int record_check(const std::vector<std::uint8_t>& rec, int vidsp, int pdev) {
-    const std::int16_t v = w16(vidsp), p = w16(pdev);
-    if (w16(p - v) < 0) return 2;
-    const std::uint16_t d_lo = rd16(rec, 0), d_hi = rd16(rec, 2);
+    const std::int16_t v = lo16(vidsp), p = lo16(pdev);
+    if (lo16(p - v) < 0) return 2;
+    const std::uint16_t d_lo = word_or_zero(rec, 0), d_hi = word_or_zero(rec, 2);
     if (d_lo == 0 && d_hi == 0) return 3;
     // The serial seg10:0x4440 is 0 on the NT family [BYTES ISPACE.DLL seg10:0x4452]; the port
     // takes that branch on every Windows (ADR 0008 decision 2) [DESIGN].
@@ -95,7 +96,7 @@ Edition edition_check(const Edition& prev, int arg, const EditionInputs& in, int
     };
     if (prev.edition == -1) return done(1);  // returns at once, reading nothing
 
-    std::int16_t dayval = w16(edition_day_value(in.tm_year, in.tm_yday));
+    std::int16_t dayval = lo16(edition_day_value(in.tm_year, in.tm_yday));
     e.checked = 1;
     e.edition = 0;
     e.plus = 0;
@@ -110,14 +111,14 @@ Edition edition_check(const Edition& prev, int arg, const EditionInputs& in, int
         return done(0);
     }
     if (r2 > 0) {
-        const std::int16_t v = w16(in.vidsp), s = w16(in.bit32sp), p = w16(in.pdev);
-        const std::int16_t k = w16(w16(p - v) ^ 0xff);
-        const std::int16_t dd = w16(dayval - k);
-        e.day = w16(dd + 1);
+        const std::int16_t v = lo16(in.vidsp), s = lo16(in.bit32sp), p = lo16(in.pdev);
+        const std::int16_t k = lo16(lo16(p - v) ^ 0xff);
+        const std::int16_t dd = lo16(dayval - k);
+        e.day = lo16(dd + 1);
         if (e.day < 1) e.day = 200;
-        const std::int16_t x = w16(2 * v - p - 1231);  // - 0x4cf
+        const std::int16_t x = lo16(2 * v - p - 1231);  // - 0x4cf
         if (x == s) {
-            e.day = w16(-1 - dd);
+            e.day = lo16(-1 - dd);
             if (dd >= 0 && dd < 35) {
                 e.edition = 2;
                 return done(0);

@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 
+#include "base/arith16.h"
 #include "world/flight.h"  // sin128, cos128, heading_dx, heading_dy
 #include "world/hazard_blocks.h"  // HazardEntry: the side table's angle +0x2e and place +0x32
 #include "world/line.h"    // the RTL long helpers seg5:0x110, seg5:0x314, seg5:0x346
@@ -205,15 +206,15 @@ void plan_second_ring(World& w, shell::Rng& rng, PlacesWork& f, RingPlan& plan) 
             plan.outer = 4;
             const int p8 = shell::rand_mod(rng, 2);  // P8 [BYTES seg9:0x4a84]
             plan.outer_phase = add16(plan.phase, static_cast<int16_t>(p8 + p8));
-            plan.outer_radius = rtl_ldiv(rtl_lmul(plan.radius, 14), 10);
+            plan.outer_radius = div32_or_zero(mul32(plan.radius, 14), 10);
         } else {
             plan.outer = 8;
-            plan.outer_radius = rtl_ldiv(rtl_lmul(plan.radius, 185), 100);
+            plan.outer_radius = div32_or_zero(mul32(plan.radius, 185), 100);
             plan.outer_phase = add16(plan.phase, 1);
         }
     }
     if (plan.members == 3) {
-        plan.radius = rtl_ldiv(rtl_lmul(plan.radius, 3), 4);
+        plan.radius = div32_or_zero(mul32(plan.radius, 3), 4);
         plan.outer = 3;
         const int p9 = rng.rand();  // P9, `test al, 1` on the raw value [BYTES seg9:0x4b11]
         plan.outer_phase = (p9 & 1) != 0 ? plan.phase : add16(plan.phase, 8);
@@ -222,9 +223,9 @@ void plan_second_ring(World& w, shell::Rng& rng, PlacesWork& f, RingPlan& plan) 
     if (plan.members == 5) {
         plan.outer = 5;
         plan.outer_phase = add16(plan.phase, 8);
-        plan.radius = rtl_ldiv(rtl_lmul(plan.radius, 3), 5);
+        plan.radius = div32_or_zero(mul32(plan.radius, 3), 5);
         if (plan.radius < 1200) plan.radius = 1200;  // signed `cmp eax, 0x4b0` [BYTES seg9:0x4b79]
-        plan.outer_radius = rtl_ldiv(rtl_lmul(plan.radius, 223), 100);
+        plan.outer_radius = div32_or_zero(mul32(plan.radius, 223), 100);
     }
     if (plan.outer <= 0) return;  // [BYTES seg9:0x4ba3]
     const int p10 = shell::rand_mod(rng, 4);  // P10, `dec dx; jne` [BYTES seg9:0x4baa]
@@ -266,7 +267,7 @@ bool centre_clear(const World& w, const PlacesWork& f, int16_t q) {
     bool ok = true;
     int16_t dx = 0;
     int16_t dy = 0;
-    const int32_t gate_limit = add32(rtl_lsar(d.spacing, 3), 200);
+    const int32_t gate_limit = add32(sar32(d.spacing, 3), 200);
     for (int16_t i = 0; i < w.gates; i = add16(i, 1)) {
         const int rec = 2 * i + 1;  // es:[bx + 0xe0·i + 0x74] [BYTES seg9:0x4d0e-0x4d18]
         ObjectRecord gate{};
@@ -279,7 +280,7 @@ bool centre_clear(const World& w, const PlacesWork& f, int16_t q) {
     }
     for (int16_t i = 0; i < q; i = add16(i, 1)) {
         const PlaceDraft& other = f.place[static_cast<std::size_t>(i)];
-        const int32_t limit = add32(rtl_lsar(add32(other.spacing, d.spacing), 3), 200);
+        const int32_t limit = add32(sar32(add32(other.spacing, d.spacing), 3), 200);
         const int32_t dist = distance_cells(d.cx, d.cy, other.cx, other.cy, dx, dy);
         if (dist < limit) ok = false;
     }
@@ -314,11 +315,11 @@ void choose_centre(const World& w, shell::Rng& rng, PlacesWork& f, int16_t q) {
 // saved registers. The port keeps 80 in storage of its own and logs once [DESIGN ADR 0016
 // decisions 2 and 4] [BYTES seg9:0x4e83 seg9:0x4eac seg9:0x4ec0 seg9:0x5bda].
 void put_member(PlacesWork& f, int16_t i, int16_t mm, int16_t phase, int32_t rr, int16_t cx, int16_t cy) {
-    const int16_t a = add16(lo16(rtl_ldiv(rtl_lmul(360, i), mm)), mul16(phase, 22));
+    const int16_t a = add16(lo16(div32_or_zero(mul32(360, i), mm)), mul16(phase, 22));
     const int32_t s = sin128(a);
     const int32_t c = cos128(a);
-    int16_t y = add16(lo16(rtl_ldiv(rtl_lmul(s, rr), 128)), cy);
-    int16_t x = add16(lo16(rtl_ldiv(rtl_lmul(c, rr), 128)), cx);
+    int16_t y = add16(lo16(div32_or_zero(mul32(s, rr), 128)), cy);
+    int16_t x = add16(lo16(div32_or_zero(mul32(c, rr), 128)), cx);
     const int16_t degrees = imod16(a, 360);
     if (y > world_units()) y = sub16(y, world_units());
     else if (y < 0) y = add16(y, world_units());
@@ -641,7 +642,7 @@ int32_t interpolated(std::int16_t (*v)(std::int16_t), int16_t a8) {
     const int32_t at = v(d);
     const int32_t next = v(add16(d, 1));
     const int32_t f = imod16(a8, 8);
-    return add32(at, rtl_ldiv(rtl_lmul(f, sub32(next, at)), 8));
+    return add32(at, div32_or_zero(mul32(f, sub32(next, at)), 8));
 }
 
 // Member k of entry pl: the angle steps by the rate and wraps once each way (`jns`, then
@@ -663,11 +664,11 @@ void move_member(World& w, const SpecialPlace& pl, int16_t k) {
     const int32_t rate = pl.rate;
     if (!in_pool) return;
     ObjectRecord& r = w.pools.rec(kPoolGatePosts, k);
-    r.x = add16(lo16(rtl_ldiv(rtl_lmul(c, radius), 128)), pl.x);
-    r.y = add16(lo16(rtl_ldiv(rtl_lmul(s, radius), 128)), pl.y);
+    r.x = add16(lo16(div32_or_zero(mul32(c, radius), 128)), pl.x);
+    r.y = add16(lo16(div32_or_zero(mul32(s, radius), 128)), pl.y);
     // vx = ((R·rate)·s) / -82000 with R·rate a 16 x 16 `imul`; vy = ((c·R)·rate) / 82000.
-    r.vx = lo16(rtl_ldiv(rtl_lmul(rtl_lmul(radius, rate), s), -kVelocityScale));
-    r.vy = lo16(rtl_ldiv(rtl_lmul(rtl_lmul(c, radius), rate), kVelocityScale));
+    r.vx = lo16(div32_or_zero(mul32(mul32(radius, rate), s), -kVelocityScale));
+    r.vy = lo16(div32_or_zero(mul32(mul32(c, radius), rate), kVelocityScale));
     if (r.y > world_units()) r.y = sub16(r.y, world_units());  // y first [BYTES seg12:0x7218-0x722f]
     else if (r.y < 0) r.y = add16(r.y, world_units());
     if (r.x > world_units()) r.x = sub16(r.x, world_units());  // [BYTES seg12:0x7032-0x705d]

@@ -8,15 +8,11 @@
 #include "formats/bytes.h"
 #include "gfx/smooth_render.h"
 #include "intro/pixels.h"
+#include "platform/text_win32.h"
 
 namespace is::intro {
 
 namespace {
-
-std::wstring widen(const std::string& cp1252) {
-    const std::u16string u = fmt::cp1252_to_utf16(cp1252);
-    return std::wstring(u.begin(), u.end());
-}
 
 // The image graphic 300 lives in (shell.md "Picture").
 constexpr int kTitleGraphic = 300;
@@ -168,7 +164,7 @@ FontId GdiCanvas::create_font(const FontSpec& f) {
     // default precisions, PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS.
     platform::UniqueFont font(CreateFontW(f.height, f.width, 0, 0, f.weight, f.italic ? 1 : 0, 0, 0,
                                           ANSI_CHARSET, 0, 0, PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS,
-                                          widen(f.face).c_str()));
+                                          platform::widen(f.face).c_str()));
     if (!font) return 0;
     // A live font's handle is unique, so its id is not in the map yet.
     const FontId id = reinterpret_cast<FontId>(font.get());
@@ -211,7 +207,7 @@ void GdiCanvas::text_align(unsigned align) {
 void GdiCanvas::text_out(int x, int y, const std::string& s) {
     HDC d = dc();
     if (!d) return;
-    const std::wstring w = widen(s);
+    const std::wstring w = platform::widen(s);
     TextOutW(d, x, y, w.c_str(), static_cast<int>(w.size()));
 }
 
@@ -228,7 +224,7 @@ Point GdiCanvas::current_position() {
 int GdiCanvas::text_width(const std::string& s) {
     HDC d = dc();
     if (!d) return 0;
-    const std::wstring w = widen(s);
+    const std::wstring w = platform::widen(s);
     SIZE sz{};
     GetTextExtentPoint32W(d, w.c_str(), static_cast<int>(w.size()), &sz);
     return sz.cx;

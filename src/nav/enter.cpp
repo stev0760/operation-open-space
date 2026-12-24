@@ -1,6 +1,7 @@
 // Enter of the Navigation window, seg6:0x301a (see enter.h).
 #include "nav/enter.h"
 
+#include "base/text.h"
 #include "settings/settings.h"
 
 namespace is::nav {

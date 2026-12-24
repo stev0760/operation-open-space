@@ -6,22 +6,19 @@
 #include <algorithm>
 #include <string>
 
+#include "base/arith16.h"
 #include "formats/ships.h"
 #include "shell/rng.h"
 #include "world/collide.h"
 #include "world/design_words.h"
 #include "world/flight.h"
 #include "world/rating.h"
+#include "world/record_checks.h"
 #include "world/roster.h"
 
 namespace is::world {
 
 namespace {
-
-std::int8_t s8(std::uint8_t b) { return static_cast<std::int8_t>(b); }
-std::uint8_t lo8(int v) { return static_cast<std::uint8_t>(static_cast<unsigned>(v) & 0xffu); }
-std::int16_t max16(std::int16_t a, std::int16_t b) { return a > b ? a : b; }
-std::int16_t min16(std::int16_t a, std::int16_t b) { return a < b ? a : b; }
 
 // 16-bit `idiv` with the port's zero guard (a zero divisor traps in the original)
 // [DESIGN ADR 0016].
@@ -42,15 +39,8 @@ std::int32_t q32(std::int32_t n, std::int32_t d, bool& once, const char* addr) {
     if (n == INT32_MIN && d == -1) return n;
     return n / d;
 }
-// The low 32 bits of a 32 x 32 `imul` (edx dropped).
-std::int32_t mul32(std::int32_t a, std::int32_t b) {
-    return static_cast<std::int32_t>(static_cast<std::uint32_t>(a) * static_cast<std::uint32_t>(b));
-}
-std::int32_t add32(std::int32_t a, std::int32_t b) {
-    return static_cast<std::int32_t>(static_cast<std::uint32_t>(a) + static_cast<std::uint32_t>(b));
-}
 // rand() % m: `call seg5:0xdc; cdq; idiv cx`, the draw always made [BYTES seg5:0xdc].
-std::int16_t rmod(shell::Rng& rng, std::int16_t m, bool& once, const char* addr) {
+std::int16_t rand_mod(shell::Rng& rng, std::int16_t m, bool& once, const char* addr) {
     const std::int16_t r = static_cast<std::int16_t>(rng.rand());
     if (m == 0) {
         guard_todo(once, "rand() % 0 gives 0", addr);
@@ -93,7 +83,6 @@ RosterRecord& rec(World& w, int r, const char* addr) {
     sink = RosterRecord{};
     return sink;
 }
-bool ship_ok(int i) { return i >= 0 && i < kShipCount; }
 std::int16_t ship_roster(const World& w, int j) {
     return ship_ok(j) ? w.ships[static_cast<std::size_t>(j)].roster_index : std::int16_t{-1};
 }
@@ -296,10 +285,10 @@ int demo_ship(const World& w, const fmt::MasterShp& ships, const fmt::MasterBod&
               std::string& buf) {
     const int count = static_cast<int>(ships.records.size());
     static bool once = false;
-    std::int16_t c = add16(rmod(rng, 20, once, "seg14:0x31ec"), 10);  // [BYTES seg14:0x31e3-0x31f1]
+    std::int16_t c = add16(rand_mod(rng, 20, once, "seg14:0x31ec"), 10);  // [BYTES seg14:0x31e3-0x31f1]
     int v = 0;
     for (;;) {
-        v = rmod(rng, static_cast<std::int16_t>(count), once, "seg14:0x31fa");  // [BYTES seg14:0x31f4-0x31fe]
+        v = rand_mod(rng, static_cast<std::int16_t>(count), once, "seg14:0x31fa");  // [BYTES seg14:0x31f4-0x31fe]
         const bool in = v >= 0 && v < count;
         const fmt::ShipRecord& r = in ? ships.records[static_cast<std::size_t>(v)] : empty_shp();
         bool ok = true;
@@ -373,7 +362,7 @@ std::int16_t score_teammate(World& w, RosterHost& h, int v, int slot) {
     else if (add16(D, 1) < c)
         s = add16(s, shl16(sub16(D, c), 5));                           // [BYTES seg14:0x2cdb-0x2cea]
     if (c < D) s = add16(s, mul16(sub16(c, D), 18));                   // [BYTES seg14:0x2ced-0x2cfd]
-    s = add16(s, rmod(h.rng(), 30, once, "seg14:0x2d09"));             // [BYTES seg14:0x2d00-0x2d0b]
+    s = add16(s, rand_mod(h.rng(), 30, once, "seg14:0x2d09"));             // [BYTES seg14:0x2d00-0x2d0b]
     for (int j = 0; j < slot; ++j) {                                   // [BYTES seg14:0x2d0e-0x2d3f]
         const int R = ship_roster(w, j);
         if (R < 0) continue;
@@ -445,9 +434,9 @@ std::int16_t score_other(World& w, RosterHost& h, int v, int slot) {
             if (bp10 < 2) s = add16(s, 300);
         }
         if (Q == 3 && e < 2) s = add16(s, 300);
-        s = add16(s, rmod(h.rng(), 80, once, "seg14:0x3015"));
+        s = add16(s, rand_mod(h.rng(), 80, once, "seg14:0x3015"));
     }
-    s = add16(s, rmod(h.rng(), 30, once, "seg14:0x3023"));                // [BYTES seg14:0x301a-0x3025]
+    s = add16(s, rand_mod(h.rng(), 30, once, "seg14:0x3023"));                // [BYTES seg14:0x301a-0x3025]
     // The earlier slots [BYTES seg14:0x3028-0x30d1]: a slot holding v takes -45 and skips the +24.
     std::int16_t n0 = 0, n1 = 0, n2 = 0;
     for (int j = 0; j < slot; ++j) {
@@ -509,7 +498,7 @@ int pick_design(World& w, RosterHost& h, int kind, int slot) {
             continue;
         }
         if ((kind == 3 && r.team == 7 && r.to_enemies == 1) || (kind == 5 && r.team == 7 && r.to_enemies == 0)) {
-            score = add16(rmod(h.rng(), 30, once, "seg14:0x25b1"), 50);  // [BYTES seg14:0x25a8-0x25b6]
+            score = add16(rand_mod(h.rng(), 30, once, "seg14:0x25b1"), 50);  // [BYTES seg14:0x25a8-0x25b6]
             if (score > best) {                                         // `jle` [BYTES seg14:0x25b9-0x25c6]
                 besti = v;
                 best = score;
@@ -632,7 +621,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
             const std::int16_t q = lo16(q32(long_term(w, R, false), 9, once, "seg14:0x37fc"));  // [BYTES seg14:0x37f4-0x37fc]
             score = add16(score, add16(q, add16(rel, rel)));  // [BYTES seg14:0x3801-0x3824]
             if (static_cast<std::int16_t>(s8(R.team)) == Q) score = add16(score, 1000);  // [BYTES seg14:0x3827-0x3832]
-            score = add16(score, rmod(h.rng(), 30, once, "seg14:0x3d62"));  // [BYTES seg14:0x3837-0x3d64]
+            score = add16(score, rand_mod(h.rng(), 30, once, "seg14:0x3d62"));  // [BYTES seg14:0x3837-0x3d64]
         } else if (kind == 4) {
             if (T == pteam || T == 7) continue;  // [BYTES seg14:0x3848-0x3866]
             // A = 10·rel + word DGROUP:0x3824 + 2·(8 P + T) [BYTES seg14:0x387a-0x38a1]
@@ -689,7 +678,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
             if (n0 != 0 && n2 == 0 && ST == 2) score = add16(score, 25);
             if (n1 == 0 && n2 != 0 && ST == 1) score = add16(score, 25);
             if (n1 != 0 && n2 == 0 && ST == 2) score = add16(score, 25);  // [BYTES seg14:0x3cbd-0x3d55]
-            score = add16(score, rmod(h.rng(), 40, once, "seg14:0x3d62"));  // [BYTES seg14:0x3d59-0x3d64]
+            score = add16(score, rand_mod(h.rng(), 40, once, "seg14:0x3d62"));  // [BYTES seg14:0x3d59-0x3d64]
         } else {
             continue;
         }
@@ -798,8 +787,8 @@ int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
         N.fuel40 = S.fuel_tank;  // [BYTES seg14:0x1052-0x1065]
         // rand() % ((DGROUP:0x9334 + 1)·10) + 10, then rand() % ((… + 1)·50) + 150 [BYTES
         // seg14:0x106c-0x109f].
-        N.credit10 = add16(rmod(h.rng(), mul16(add16(w.score_level, 1), 10), once, "seg14:0x107a"), 10);
-        N.resources = add16(rmod(h.rng(), mul16(add16(w.score_level, 1), 50), once, "seg14:0x1095"), 150);
+        N.credit10 = add16(rand_mod(h.rng(), mul16(add16(w.score_level, 1), 10), once, "seg14:0x107a"), 10);
+        N.resources = add16(rand_mod(h.rng(), mul16(add16(w.score_level, 1), 50), once, "seg14:0x1095"), 150);
         N.met = 0;  // [BYTES seg14:0x10a7]
         N.team = s8(S.team);  // [BYTES seg14:0x10ac-0x10bb]
         roster_name(w, h, slot, r);  // seg9:0x5be0(slot, r) [BYTES seg14:0x10bf-0x10c5]

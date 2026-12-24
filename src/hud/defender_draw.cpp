@@ -2,15 +2,10 @@
 // seg3:0xf4): see defender_draw.h. M5 stage 5, track PICTURES.
 #include "hud/defender_draw.h"
 
+#include "base/arith16.h"
 #include "world/world.h"
 
 namespace is::hud {
-
-namespace {
-
-std::int16_t lo16(int v) { return static_cast<std::int16_t>(v); }
-
-}  // namespace
 
 PoolPicture plan_pool_picture(const CellInputs& in, int entry_state, int b6a) {
     PoolPicture c;
