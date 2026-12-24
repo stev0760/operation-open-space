@@ -286,7 +286,7 @@ void GdiDesk::flash(int x, int y) {
     wp.reset(CreatePen(PS_SOLID, 1, g()->dc_colour(RGB(255, 255, 255))));
     SelectObject(s, wp.get());  // in place of the stock pen; `selected` puts the DC's own pen back
     // The vertical arm first, then the horizontal; LineTo leaves out its end point, so each arm
-    // spans -k .. k-1 [BYTES seg15:0x84f6-0x854b], as briefing.cpp crt_flash draws it.
+    // spans -k .. k-1 [BYTES seg15:0x84f6-0x854b], as briefing_typers.cpp crt_flash draws it.
     for (int i = 2; i < 200; ++i) {
         const int k = i / 10;
         MoveToEx(s, x, y - k, nullptr);

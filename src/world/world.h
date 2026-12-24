@@ -4,7 +4,7 @@
 // the whole game, as DGROUP does: pools keep their records across waves (GlobalReAlloc keeps the
 // leading records), and the directory records keep what a revisit reads. Portable.
 //
-// Owners: the set-up (src/world/setup.*) writes it; flight (B), drawing (C) and the movers (D)
+// Owners: the set-up (src/world/setup*) writes it; flight (B), drawing (C) and the movers (D)
 // read and write the pools, the ship records and the counters through this header. Each field
 // names its DGROUP address. Fields that no stage-2 routine reads beyond the set-up are kept
 // where the set-up writes them, so that a later port has the original's values.
@@ -573,7 +573,7 @@ public:
     std::int16_t info_mode = 0;   // DGROUP:0xa76, the left display: 2 target, 3 message, 4 frame rate
     std::int16_t seconds = 0;     // DGROUP:0x934e the wave's seconds (seg11:0x1f1e: frame# / 36; ESC needs > 2)
 
-    // ---- further set-up state (src/world/setup.cpp)
+    // ---- further set-up state (src/world/setup*.cpp)
     std::int16_t strip_slots = 0;  // N of the strip seg10:0x5b30 created (the pool-0 in-use count)
     std::int16_t w9348 = 0;        // DGROUP:0x9348 (race)
     std::int16_t served_ship = -1;  // DGROUP:0x952e, the ship the ambulance is serving, -1 when idle

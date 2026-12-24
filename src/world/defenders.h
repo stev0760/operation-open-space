@@ -136,7 +136,7 @@ struct DefenderCtx {
 };
 
 // seg10:0x69a [BYTES seg10:0x6a8-0x72b], run by the load seg9:0x22b4 at seg9:0x264b right after
-// the object template seg10:0xb94 (setup.cpp apply_templates) [BYTES seg9:0x2646 seg9:0x264b]:
+// the object template seg10:0xb94 (setup_templates.cpp apply_templates) [BYTES seg9:0x2646 seg9:0x264b]:
 // for k < DGROUP:0x92f0 (pool 2's allocated count) the object's `state` = 1, entry +0x10 = -1,
 // state = row = +0x08 = homing = 0 and the gain by unit k / 8: 17, 13, 11, 9 (none for a unit
 // above 3, which no load allocates). The offset, owner, target, spin deadline and the object's

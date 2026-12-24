@@ -71,7 +71,7 @@ struct AmbulanceState {
 AmbulanceState& ambulance_state();
 
 // seg9:0x6865-0x6870 in the wave placement seg9:0x6624: DGROUP:0x9e5b = 0, DGROUP:0x9e4b = 0,
-// DGROUP:0x9e45 = 0 (before World::amb_state = 10 and A.state = 1, which setup.cpp writes)
+// DGROUP:0x9e45 = 0 (before World::amb_state = 10 and A.state = 1, which setup_place.cpp writes)
 // [BYTES seg9:0x6865 seg9:0x6867 seg9:0x686a seg9:0x686d] (verified claim 55).
 void ambulance_placement(AmbulanceState& a);
 // The briefing entry seg9:0x5cca's part: DGROUP:0x9e5b = 1 and dword DGROUP:0x1e88 = 0 (beside

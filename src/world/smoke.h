@@ -43,7 +43,7 @@ constexpr int kSmokeLife = 0x37;        // the counter that frees a record (55 c
 void build_smoke_image(Blitter& out, ImageSlotTable& images, int size_level = 1);
 
 // The placement seg9:0x6624's part: counter -1 for k < 20, no other field [BYTES
-// seg9:0x6747-0x675d] (verified claim 36). The set-up calls it (setup.cpp); DGROUP:0x9456 = 0 is
+// seg9:0x6747-0x675d] (verified claim 36). The set-up calls it (setup_place.cpp); DGROUP:0x9456 = 0 is
 // the set-up's own store.
 void smoke_place(SmokeRecords& t);
 

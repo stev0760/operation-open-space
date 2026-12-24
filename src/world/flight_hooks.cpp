@@ -1712,7 +1712,7 @@ void wave_started() {
     reset_collide_wave(r.collide);  // [DESIGN ADR 0015] decision 1
     r.repair.due = 0;               // [BYTES seg9:0x668d], the port at the wave start [DESIGN]
     // The debris table's reset at the wave start is the port's [DESIGN]; the smoke counters are
-    // the placement's (setup.cpp smoke_place) [BYTES seg9:0x6747-0x675d].
+    // the placement's (setup_place.cpp smoke_place) [BYTES seg9:0x6747-0x675d].
     r.debris = DebrisTable{};
 }
 CollideLinks& collide_links() { return g_collide_links; }

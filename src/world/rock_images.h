@@ -3,7 +3,7 @@
 // frames of 43 x 43 at (48k + 5, 5), and slots 8 and 9 (DGROUP:0x39f8, 0x39fa), 473 x 31 with
 // the same frames stretched to 21 x 21 at (26k + 5, 5). Slots 6 and 8 hold BITMAP ROCKS (the
 // heated rocks' MERGECOPY source), slots 7 and 9 IGRAPHIC.DLL #4000 50 in mode 3 (the colour
-// rocks the rock mover draws). The rock mover's cells (setup.cpp templates: size 44 or 22, gap
+// rocks the rock mover draws). The rock mover's cells (setup_templates.cpp: size 44 or 22, gap
 // 4) read them at x = (size + gap)·frame + gap.
 //
 // Ported from the bytes by the M3 s2 fixer for a display of 8 bits per pixel or more

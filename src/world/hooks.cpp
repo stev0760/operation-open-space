@@ -299,7 +299,7 @@ void ship_setup_player_only(World& w) {
                 rr->size = static_cast<std::uint8_t>(raw.side);
                 rr->gap = static_cast<std::uint8_t>(raw.gap);
             }
-            o.src_y = o.gap;  // seg9:0x6624's +0x12 = +0x24 follows (setup.cpp place)
+            o.src_y = o.gap;  // seg9:0x6624's +0x12 = +0x24 follows (setup_place.cpp place)
         } else {
             log("world: ship set-up: body " + body->name + " reads a .DIB file [OPEN]; no cell size");
         }

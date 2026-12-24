@@ -1,5 +1,5 @@
-// The guarded readings the pilot's routines share (pilot_think.cpp, pilot_orders.cpp,
-// pilot_tick.cpp). Portable.
+// The guarded readings the pilot's routines share (pilot_think.cpp, pilot_goal.cpp,
+// pilot_hazard.cpp, pilot_weapon.cpp, pilot_orders.cpp, pilot_tick.cpp). Portable.
 #pragma once
 
 #include <cstdint>
@@ -11,9 +11,9 @@
 namespace is::world {
 
 // The ship record of an index from a record word: outside the table the reads see a zeroed
-// scratch record, logged once through `once` [DESIGN ADR 0016 decision 2]. Each file names a
-// type of its own as Owner and so has a scratch of its own: its routines keep the reference
-// across calls into the other files.
+// scratch record, logged once through `once` [DESIGN ADR 0016 decision 2]. Each group of files
+// that share an internal header, or a file alone, names a type of its own as Owner and so has a
+// scratch of its own: its routines keep the reference across calls into the other files.
 template <class Owner>
 ShipRecord& ship_or_zero(PilotCtx& c, int j, bool& once, const char* address) {
     if (ship_ok(j)) return c.s(j);

@@ -4,7 +4,7 @@
 // image slot 0x16 that it draws from, seg10:0x58ce. M5 stage 5 part B, track VIRUSES.
 //
 // The template (seg10:0xb94's pool-9 block) and the placement seg10:0xa26 are the set-up's
-// (src/world/setup.cpp apply_templates, place_pool9) and write neither the charge byte +0x50 nor
+// (src/world/setup_templates.cpp apply_templates, setup_place.cpp place_pool9) and write neither the charge byte +0x50 nor
 // `damage` +0x1e [BYTES seg10:0x11ec-0x12a7 seg10:0xa26-0xb93] (verified claim 9). The pools keep
 // their records across waves (records.h Pools::realloc keeps the leading records, as
 // GlobalReAlloc(…, 0x42) does), so a pool-9 record reused by a later wave of the process starts

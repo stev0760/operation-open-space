@@ -107,8 +107,7 @@ private:
 // The program's one ShotState (DGROUP lives once).
 ShotState& shot_state();
 // The placement seg9:0x6624: +0x74 = 50 and +0x76 = -1 in all nine slots (world.md "Update
-// loop" step 4) [BYTES seg9:0x6624]. The set-up's World::beams loop (setup.cpp) stands for it
-// until the fixer routes it here.
+// loop" step 4) [BYTES seg9:0x6624]. The placement (setup_place.cpp place) calls it.
 void place_shot_slots(ShotState& s);
 // The source CollideHost::shot(k) reads (collide.h shot_view); the default is shot_state().
 void set_shot_source(const ShotState* s);

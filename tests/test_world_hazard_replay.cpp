@@ -408,7 +408,7 @@ TEST_CASE("hazard replay: a kind-0 draw loop that never ends in the original end
     // pb_1's seed with 38 draws before the first run reaches a kind-0 wave at level 6 with a target
     // of 141 whose categories 0 and 1 reach 57 + 64 = 121: every later accepted category is 2, 3
     // or 4, which kind 0 takes back, so S stays 121 and seg9:0x3efa-0x4079 never ends. The port
-    // ends the loop after 10 000 such draws (setup.cpp kCategoryTries) and goes on.
+    // ends the loop after 10 000 such draws (setup_generate.cpp kCategoryTries) and goes on.
     const auto r = load_run("pb_1", "hazards-0004");
     if (!r) {
         MESSAGE("work/oracle/hazards-0004/pb_1 absent: skipped");

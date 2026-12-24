@@ -288,7 +288,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/ambulance.cpp": "w913a w913c",
         "src/world/flight.cpp": "dg_913a dg_913c seg13_3b88",
         "src/world/flight.h": "dg_913a dg_913c seg13_3b88",
-        "src/world/pilot_think.cpp": "dg_913a dg_913c",
+        "src/world/pilot_goal.cpp": "dg_913a dg_913c",
         "src/world/pilot_tick.cpp": "dg_913a dg_913c",
         "src/world/setup.cpp": "w913a w913c",
         "src/world/sprite.cpp": "dg_913a dg_913c",
@@ -380,6 +380,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/formats/savegame.cpp": "a193 a1cf w93ac w94ca w967c",
         "src/formats/savegame.h": "a193 a1cf w93ac w94ca w967c",
         "src/world/setup.cpp": "ba18f ba193 w93ac w94ca w967c wa1cd wa1cf",
+        "src/world/setup_generate.cpp": "w94ca w967c",
         "src/world/world.h": "ba18f ba193 w93ac w94ca w967c wa1cd wa1cf",
     }),
     **_names(_RECORD_WORD, {
@@ -388,10 +389,10 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/defender_mover.cpp": "kW80",
         "src/world/missile.cpp": "w18",
         "src/world/pilot_steer.cpp": "b52",
-        "src/world/pilot_think.cpp": "kW2c",
+        "src/world/pilot_weapon.cpp": "kW2c",
         "src/world/records.cpp": "b52 w06 w14 w16 w18 w2a",
         "src/world/records.h": "b52 kW2c w06 w14 w16 w18 w2a",
-        "src/world/setup.cpp": "kDir1d1",
+        "src/world/setup_icons.cpp": "kDir1d1",
         "src/world/shots.cpp": "kW80",
         "src/world/shots.h": "kW80",
     }),
@@ -519,3 +520,28 @@ def test_no_record_offset_is_a_hex_literal_at_the_point_of_use():
     assert any("ship_w(" in code for code in files.values()), "the ship_ accessors are gone: mend _ACCESSOR"
     check(hex_offsets(files), HEX_OFFSETS_ALLOWED,
           "a record accessor called with a hex literal as the offset; use the member or a named constant")
+
+
+# A file holds one subject (CLAUDE.md "Maintainability"): over FILE_LINES lines it is split.
+FILE_LINES = 1500
+_WIRING = ("a wiring file with its state at file scope: split by subject once that state has owners "
+           "(docs/PLAN.md, maintainability pass, step 6)")
+LONG_FILES_ALLOWED = {
+    ("src/hud/hooks.cpp", "lines"): _WIRING,
+    ("src/hud/wave_win32.cpp", "lines"): _WIRING,
+    ("src/world/flight_hooks.cpp", "lines"): _WIRING,
+}
+
+
+def long_files(files: dict[str, str], limit: int) -> list[tuple[str, int, str]]:
+    """(file, line count, "lines") of every file with more lines than `limit`."""
+    return [(name, code.count("\n"), "lines") for name, code in files.items() if code.count("\n") > limit]
+
+
+def test_the_length_scan_counts_lines():
+    assert long_files({"a.cpp": "x\n" * 4, "b.cpp": "x\n" * 3}, 3) == [("a.cpp", 4, "lines")]
+
+
+def test_no_source_file_is_over_1500_lines():
+    check(long_files(code_files(), FILE_LINES), LONG_FILES_ALLOWED,
+          "a source file over 1,500 lines; split it by subject")

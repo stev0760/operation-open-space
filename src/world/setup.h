@@ -90,7 +90,7 @@ void new_game(World& w);
 void wave0_followups(World& w, SetupHost& h);
 // seg9:0x3202, the wave generator: wave kind, target, category counts, pool-4 count, gate count,
 // pool-2 units and the opponents [BYTES seg9:0x3202] [OPEN: world.md "Generator draw loop";
-// the port follows the routine's 61 rand() sites in address order, see setup.cpp].
+// the port follows the routine's 61 rand() sites in address order, see setup_generate.cpp].
 void generate(World& w, shell::Rng& rng);
 // The generator's gun classes, seg9:0x41ae-0x42f0 (hazards.md 1.1): with DGROUP:0x9342 != 0 the
 // split into DGROUP:0x4ee0 / 0x4ee2 (rand() % n + 1 above 5), two picks over the class table's

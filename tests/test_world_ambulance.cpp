@@ -97,7 +97,7 @@ struct Rig {
                 r.owner_pool = -1;
             }
         ObjectRecord& A = w.pools.rec(7, 0);
-        A.size = 40, A.gap = 6, A.extent = 320, A.mass = 800, A.state = 1;  // setup.cpp's record
+        A.size = 40, A.gap = 6, A.extent = 320, A.mass = 800, A.state = 1;  // setup_templates.cpp's record
         ObjectRecord& S = w.pools.rec(kPoolShips, 0);
         S.state = 0, S.x = 10000, S.y = 10000, S.size = 32, S.gap = 6;
         w.ships[0].alive = 1;

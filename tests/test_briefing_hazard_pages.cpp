@@ -570,7 +570,7 @@ TwoPages two_pages(int q0, int q1, Tick dt) {
     return tp;
 }
 
-// The page typer types ten characters a step [BYTES seg17:0x2c5a-0x306d] (briefing.cpp PageTyper).
+// The page typer types ten characters a step [BYTES seg17:0x2c5a-0x306d] (briefing_typers.cpp PageTyper).
 int typer_steps(const std::string& text) { return (static_cast<int>(text.size()) + 9) / 10; }
 
 }  // namespace
