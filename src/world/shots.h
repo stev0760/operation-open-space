@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <functional>
 
+#include "base/guard.h"
 #include "world/collide.h"
 #include "world/effects.h"
 
@@ -188,9 +189,16 @@ public:
     virtual std::int16_t design_mass(const World& w, int ship_pool, int ship) {
         return obj(const_cast<World&>(w), ship_pool, ship).mass;
     }
-    // The signed roster byte +0x32 of roster record r (far DGROUP:0x6e24 + 0x7c·r); the port's
-    // RosterRecord does not hold it [OPEN], the default 0.
-    virtual std::int16_t roster_byte_32(int r) { return (void)r, 0; }
+    // The signed roster byte +0x32 of roster record r (far DGROUP:0x6e24 + 0x7c·r): the count of
+    // GUNS powerups, which the shot's power grows with (core.md "Power") [BYTES seg8:0x7213-0x724b].
+    // A record outside the roster reads 0 [DESIGN ADR 0016 decision 2].
+    virtual std::int16_t roster_byte_32(const World& w, int r) {
+        if (r < 0 || r >= static_cast<int>(w.roster.size())) {
+            base::guard_todo_site("a roster record outside the roster reads 0", "seg8:0x7213");
+            return 0;
+        }
+        return w.roster[static_cast<std::size_t>(r)].b32;
+    }
 };
 
 constexpr std::uint32_t kRopPatCopy = 0x00F00021;

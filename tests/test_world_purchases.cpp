@@ -153,6 +153,33 @@ TEST_CASE("seg16:0x4030: a powerup's byte and its price") {
     CHECK(r.h.roster_byte(0, 0x34) == 1);
 }
 
+TEST_CASE("seg16:0x4030: a powerup makes the turn word again from the design's turn byte") {
+    // turn = (1200·D) / (((roster +0x33 + 10)·10·thrust) / 100), D the design word +0x20
+    // (DGROUP:0x96f2, the body byte +0x1d) [BYTES seg16:0x406e-0x40ad] (core.md, POWERUP).
+    Rig r;
+    PurchaseCtx c = r.ctx();
+    ShipRecord& S = r.w.ship(0);
+    r.w.design_ratings[0].turn_base = 16;
+    S.thrust = 40;
+    S.turn = 77;
+    // GUNS (k = 0): roster +0x33 stays 0, so the divisor is the thrust: 1200·16 / 40 = 480.
+    powerup(c, 0, 0);
+    CHECK(S.turn == 480);
+    // THRUSTERS (k = 1): roster +0x33 = 1, the divisor 11·10·40 / 100 = 44: 19200 / 44 = 436.
+    powerup(c, 0, 1);
+    CHECK(r.h.roster_byte(0, 0x33) == 1);
+    CHECK(S.turn == 436);
+    // A design whose turn byte is negative gives a negative turn word, toward zero.
+    r.w.design_ratings[0].turn_base = -3;
+    powerup(c, 0, 2);
+    CHECK(S.turn == -81);  // -3600 / 44
+    // A thrust of 0 makes the divisor 0: the turn word stays [DESIGN ADR 0016 decision 4].
+    S.thrust = 0;
+    S.turn = 5;
+    powerup(c, 0, 3);
+    CHECK(S.turn == 5);
+}
+
 TEST_CASE("seg16:0x3784(player, 0): the player pays nothing here; the flags clear") {
     Rig r;
     PurchaseCtx c = r.ctx();

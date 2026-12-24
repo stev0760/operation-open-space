@@ -389,6 +389,7 @@ std::int16_t WorldPurchaseHost::design_word(int design, int off) {
     const DesignRating& r = w_.design_ratings[static_cast<std::size_t>(design)];
     switch (off) {
     case 0x1e: return r.tank;  // DGROUP:0x96f0
+    case 0x20: return r.turn_base;  // DGROUP:0x96f2, the powerup's new turn word [BYTES seg16:0x406e-0x40ad]
     case 0x22: return 0;       // the lamp rows 0, 1, 2 [BYTES seg14:0x1d3b seg14:0x1d44]
     case 0x24: return 1;
     case 0x26: return 2;

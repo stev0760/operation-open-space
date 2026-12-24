@@ -636,7 +636,7 @@ std::int16_t shot_power(ShotCtx& c, int j) {
     if (op == ships) {
         const ShipRecord& S = ship_at(w, orr);
         if (S.roster_index != -1)  // [BYTES seg8:0x7213-0x724b]
-            p = idiv16(mul16(mul16(add16(c.h.roster_byte_32(S.roster_index), 5), p), 20), 100);
+            p = idiv16(mul16(mul16(add16(c.h.roster_byte_32(w, S.roster_index), 5), p), 20), 100);
     }
     return p;
 }

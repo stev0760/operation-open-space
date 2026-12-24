@@ -30,6 +30,7 @@ DesignRating design_rating(const fmt::ShipRecord& shp, const fmt::BodyRecord& bo
     d.armor4b = idiv16(armor, 4);
     d.armor5b = idiv16(armor, 5);
     d.tank = mul16(40, static_cast<std::int8_t>(shp.fuel_tank));  // `imul byte` [BYTES seg14:0x1d1c]
+    d.turn_base = body.byte_1d;  // +0x20, sign-extended [BYTES seg14:0x1d30 seg14:0x1d37]
     if (body.flags & fmt::kBodyPullOffWings)
         d.special = 3;
     else if (shp.flags & fmt::kShipCloak)

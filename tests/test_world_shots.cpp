@@ -339,6 +339,27 @@ TEST_CASE("shots: the power at ages 0, 20, 50 and 101 for the player") {
     CHECK(shot_power(r.sc, 0) == 21);
 }
 
+TEST_CASE("shots: a roster record's GUNS powerups raise the power") {
+    // With a roster record p = (roster byte +0x32 + 5)·p·20 / 100 [BYTES seg8:0x7213-0x724b]
+    // (core.md "Power").
+    Rig r;
+    fire(r.sc, 0);
+    r.s.word(0, shot::kAge) = 0;
+    CHECK(shot_power(r.sc, 0) == 34);  // no roster record (index -1)
+    r.w.roster.resize(2);
+    r.w.ships[0].roster_index = 1;
+    CHECK(shot_power(r.sc, 0) == 34);  // no powerup: 5·34·20 / 100
+    r.w.roster[1].b32 = 1;
+    CHECK(shot_power(r.sc, 0) == 40);  // 6·34·20 / 100 = 40.8
+    r.w.roster[1].b32 = 5;
+    CHECK(shot_power(r.sc, 0) == 68);  // 10·34·20 / 100
+    r.w.roster[1].b32 = -5;            // the byte is signed
+    CHECK(shot_power(r.sc, 0) == 0);
+    // A roster index past the roster reads 0 [DESIGN ADR 0016 decision 2].
+    r.w.ships[0].roster_index = 7;
+    CHECK(shot_power(r.sc, 0) == 34);
+}
+
 TEST_CASE("shots: a rock hit from slot 1 reaches rock_damage through the pool-30 guard") {
     // The guard reads DGROUP:0x9406 + 2·30 = DGROUP:0x9442, the collision word eA
     Rig r;

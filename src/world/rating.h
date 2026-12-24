@@ -34,6 +34,10 @@ struct DesignRating {
     std::int16_t armor4b = 0;   // +0x14 DGROUP:0x96e6: SHP +2 / 4 [BYTES seg14:0x1cee-0x1cf6]
     std::int16_t armor5b = 0;   // +0x16 DGROUP:0x96e8: SHP +2 / 5 [BYTES seg14:0x1cfa-0x1d02]
     std::int16_t tank = 0;      // +0x1e DGROUP:0x96f0: 40 x signed SHP +0 [BYTES seg14:0x1d1a-0x1d1f]
+    // +0x20 DGROUP:0x96f2: the signed body byte +0x1d, which the turn word is made from at the
+    // placement and again at a powerup purchase (world.md "Turn word") [BYTES seg14:0x1d30
+    // seg14:0x1d37 seg16:0x406e-0x40ad].
+    std::int16_t turn_base = 0;
     std::int16_t special = -1;  // +0x28 DGROUP:0x96fa: 3 (body 0x04), 4 (SHP 0x08), 5 (body 0x02), else -1
                                 // [BYTES seg14:0x1d8c seg14:0x1da8 seg14:0x1dc9 seg14:0x1dd6]
     std::int16_t captures = 0;  // +0x42 DGROUP:0x9714: SHP +9 bit 0x10 [BYTES seg14:0x1eb4]

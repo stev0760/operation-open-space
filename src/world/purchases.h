@@ -111,7 +111,7 @@ public:
 };
 
 // The default host on the World: the design words the World keeps (World::design_ratings:
-// the tank and lamp row 3; rows 0 ... 2 are 0, 1, 2 for every design [BYTES seg14:0x1d3b
+// the tank, the turn byte and lamp row 3; rows 0 ... 2 are 0, 1, 2 for every design [BYTES seg14:0x1d3b
 // seg14:0x1d44]; +0x2a as collide.h design_from_world reads it [OPEN]; the mass through
 // on_design_mass), the roster bytes the RosterRecord keeps, and TODOs for the rest. The calls it
 // cannot make log once through `todo_log`.
