@@ -12,6 +12,7 @@
 
 #include "briefing/briefing.h"
 #include "gfx/gfx.h"
+#include "platform/handles_win32.h"
 
 namespace is::briefing {
 
@@ -44,7 +45,7 @@ public:
 
 private:
     HDC dc() const { return gfx_.dc(); }
-    HFONT font(const Font& f);
+    HFONT font(const Font& f);  // lent: the cache below keeps it
     gfx::ImagePtr slot_image(int slot);
 
     gfx::Gfx& gfx_;
@@ -52,8 +53,9 @@ private:
     gfx::ImagePtr strip_;  // DGROUP:0x39e8[5]
     bool strip_tried_ = false;
     // The fonts by (height, width, weight): the original creates and deletes one per call; the
-    // port keeps them, which draws the same [DESIGN].
-    std::map<std::tuple<int, int, int>, HFONT> fonts_;
+    // port keeps them for the canvas's life, which draws the same [DESIGN]. Each is selected
+    // into the surface DC only within text and text_width.
+    std::map<std::tuple<int, int, int>, platform::UniqueFont> fonts_;
 };
 
 }  // namespace is::briefing

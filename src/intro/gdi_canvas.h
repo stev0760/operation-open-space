@@ -12,6 +12,7 @@
 
 #include "gfx/gfx.h"
 #include "intro/intro.h"
+#include "platform/handles_win32.h"
 
 namespace is::intro {
 
@@ -68,6 +69,10 @@ private:
     std::function<void(const std::string&)> log_;
     gfx::ImagePtr strip_, sd_logo_, credits_, title_, reveal_;
     Colour text_ = 0x00000000, bk_ = 0x00FFFFFF;  // the logical colours, as last set
+    // The fonts create_font made, by their id (the handle's value), until delete_font; a font
+    // the intro never deletes goes with the canvas. An id select_font hands back that is not
+    // here (the DC's own font) is borrowed and never deleted.
+    std::map<FontId, platform::UniqueFont> fonts_;
 };
 
 }  // namespace is::intro

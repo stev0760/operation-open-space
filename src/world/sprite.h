@@ -17,6 +17,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+
+#include "platform/handles_win32.h"
 
 namespace is::gfx {
 class Gfx;
@@ -95,6 +98,10 @@ public:
     virtual DcId load_bitmap(const std::string& name) = 0;
     virtual DcId load_graphic(int id, int mode, int arg) = 0;
     virtual BrushId create_solid_brush(std::uint32_t colorref) = 0;
+    // DeleteObject of a brush the Blitter made; the id is unusable afterwards. A brush still
+    // selected in a DC stays there, usable, and goes when it is out (GdiBlitter). The default
+    // forgets nothing.
+    virtual void delete_brush(BrushId brush) { (void)brush; }
     // CreateBitmap(8, 8, 1, 1, rows) + CreatePatternBrush: an 8 x 8 monochrome pattern brush
     // from eight row bytes (shell.md "Pattern brushes"; the start-up's seg10:0xd8-0x10f). Not
     // pure, so the HUD's fakes need not know it; the default makes none.
@@ -249,6 +256,7 @@ public:
     DcId load_bitmap(const std::string& name) override;
     DcId load_graphic(int id, int mode, int arg) override;
     BrushId create_solid_brush(std::uint32_t colorref) override;
+    void delete_brush(BrushId brush) override { deleted_brushes.push_back(brush); }
     BrushId create_pattern_brush(const std::uint8_t (&rows)[8]) override;
     DcId create_image_from(int w, int h, const std::vector<std::uint8_t>& index) override;
     void delete_image(DcId id) override;
@@ -292,6 +300,7 @@ public:
     // A solid brush's COLORREF; a pattern brush has colorref 0 and its eight rows.
     struct Brush { BrushId id; std::uint32_t colorref; std::array<std::uint8_t, 8> rows{}; };
     std::vector<Brush> brushes;
+    std::vector<BrushId> deleted_brushes;  // delete_brush's ids in call order
 
 private:
     DcId next_dc_ = 0x100;
@@ -391,6 +400,11 @@ public:
     DcId load_bitmap(const std::string& name) override;
     DcId load_graphic(int id, int mode, int arg) override;
     BrushId create_solid_brush(std::uint32_t colorref) override;
+    // A borrowed or unknown id does nothing. A brush still selected in the window DC or an
+    // image's DC waits in retired_brushes_ until a later call finds it out of every DC: GDI does
+    // not delete a selected object [REF Win32 SDK DeleteObject], and the wave leaves shot
+    // brushes selected on purpose (world/update.cpp).
+    void delete_brush(BrushId brush) override;
     BrushId create_pattern_brush(const std::uint8_t (&rows)[8]) override;
     DcId create_image_from(int w, int h, const std::vector<std::uint8_t>& index) override;
     void delete_image(DcId id) override;
@@ -412,11 +426,9 @@ private:
     PenId pen_id(HPEN h);         // M4 s7 TETHER
     HPEN hpen(PenId id) const;    // M4 s7 TETHER
     PenId next_pen_ = 0x300;      // M4 s7 TETHER
-    struct Pen {                  // M4 s7 TETHER: the pens it created (owned, deleted with it)
-        HPEN h;                   // and the ones a DC held before (known, not owned)
-        bool owned;
-    };
-    std::map<PenId, Pen> pens_;
+    // M4 s7 TETHER: the pens it created (owned, deleted with it or by delete_pen) and the ones a
+    // DC held before (known, borrowed, never deleted here).
+    std::map<PenId, platform::MaybeOwnedPen> pens_;
     // The window DC with the pass's clip applied (SaveDC + IntersectClipRect), undone by
     // unclip() (RestoreDC) [DESIGN ADR 0013].
     HDC clip(DcId id, HDC d) const;
@@ -427,11 +439,13 @@ private:
     DcId next_dc_ = 0x100;
     BrushId next_brush_ = 0x200;
     std::map<DcId, std::shared_ptr<gfx::Surface>> images_;
-    struct Brush {
-        HBRUSH h;
-        bool owned;
-    };
-    std::map<BrushId, Brush> brushes_;
+    // The brushes it created (owned, deleted with it) and the ones it knows without owning
+    // (bind_brush: the HUD's METAL brush; brush_id: a brush a DC held before), borrowed.
+    std::map<BrushId, platform::MaybeOwnedBrush> brushes_;
+    // Whether the window DC or an image's DC has the brush selected.
+    bool brush_selected(HBRUSH brush) const;
+    // Ids given to delete_brush whose brush was still selected; their owners stay in brushes_.
+    std::set<BrushId> retired_brushes_;
 };
 #endif
 

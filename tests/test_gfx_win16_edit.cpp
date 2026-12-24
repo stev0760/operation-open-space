@@ -9,6 +9,8 @@
 #include "doctest.h"
 
 #ifdef _WIN32
+#include "platform/handles_win32.h"
+
 namespace {
 
 RECT text_rect_in_window(HWND edit) {
@@ -25,7 +27,9 @@ RECT text_rect_in_window(HWND edit) {
 }  // namespace
 
 TEST_CASE("win16 edit win32: a scoped client-edge edit places its text as a self-bordered one") {
-    HFONT font = CreateFontW(14, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial");
+    const is::platform::UniqueFont font_owner(
+        CreateFontW(14, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
+    const HFONT font = font_owner.get();
     for (const int h : {20, 19, 16, 120}) {
         const DWORD style = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL |
                             (h > 40 ? ES_MULTILINE : 0);
@@ -59,7 +63,6 @@ TEST_CASE("win16 edit win32: a scoped client-edge edit places its text as a self
         DestroyWindow(parent);
         DestroyWindow(ref_parent);
     }
-    DeleteObject(font);
 }
 
 // A nested scope (the Sell dialog #378 over the Ambulance Options dialog #194, both run by

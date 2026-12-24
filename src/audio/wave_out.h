@@ -12,6 +12,8 @@
 #include <thread>
 
 #include "audio/mixer.h"
+#include "platform/unique_file.h"
+#include "platform/unique_handle.h"
 
 namespace is::audio {
 
@@ -22,12 +24,12 @@ public:
     bool open(const std::filesystem::path& path, std::uint32_t rate);
     void write(const std::int16_t* frames, std::size_t count);
     void close();
-    bool is_open() const { return f_ != nullptr; }
+    bool is_open() const { return static_cast<bool>(f_); }
     ~WavWriter() { close(); }
 
 private:
     void header();
-    std::FILE* f_ = nullptr;
+    platform::UniqueFile f_;
     std::uint32_t rate_ = 0;
     std::uint64_t frames_ = 0;
 };
@@ -54,11 +56,21 @@ private:
     void run();
     void deliver(const std::int16_t* frames, std::size_t count);
 
+    // The device's wake-up event, a Win32 HANDLE made by open(): CloseHandle in wave_out.cpp
+    // (platform::KernelHandleTraits), so this portable header needs no <windows.h>.
+    struct EventTraits {
+        using handle_type = void*;
+        static handle_type invalid() noexcept { return nullptr; }
+        static void close(handle_type h) noexcept;
+    };
+
     Mixer& mixer_;
     std::uint32_t rate_ = 22050;
     bool device_ = false;
-    void* handle_ = nullptr;  // HWAVEOUT
-    void* event_ = nullptr;   // HANDLE
+    void* handle_ = nullptr;  // HWAVEOUT: the device's own open and close (open(), close())
+    // Signalled by the device for every finished block and by close() to stop the thread; closed
+    // by close() after the device, never while the thread waits on it.
+    platform::UniqueHandle<EventTraits> event_;
     std::thread thread_;
     std::atomic<bool> stop_{false};
     std::atomic<bool> failed_{false};

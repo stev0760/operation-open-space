@@ -22,6 +22,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+
+#include "platform/handles_win32.h"
 #endif
 
 namespace is::gfx {
@@ -61,8 +63,8 @@ public:
     // The memory DC with the bitmap selected; its text colour is DIBINDEX(0) and background
     // colour DIBINDEX(255), the black and white the original's DCs started with. The bitmap
     // stays selected for the surface's life: draw through this DC, not another one.
-    HDC hdc() const { return dc_; }
-    HBITMAP bitmap() const { return bmp_; }
+    HDC hdc() const { return image_.dc(); }
+    HBITMAP bitmap() const { return image_.bitmap(); }
 #endif
 
 private:
@@ -73,9 +75,9 @@ private:
     std::uint8_t* bits_ = nullptr;
     std::vector<std::uint8_t> store_;  // the host's index bits, and every mono bitmap's bits
 #ifdef _WIN32
-    HDC dc_ = nullptr;
-    HBITMAP bmp_ = nullptr;
-    HGDIOBJ old_ = nullptr;
+    // The bitmap (a DIB section whose bits bits_ points at, or the mono DDB) in its memory DC,
+    // released with the DC's own bitmap put back first, then the DC, then the bitmap.
+    platform::BitmapDc image_;
 #endif
 };
 

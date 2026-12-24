@@ -33,6 +33,10 @@ namespace is::nav {
 struct Host {
     HINSTANCE instance = nullptr;
     HWND main = nullptr;  // DGROUP:0x16, the parent
+    // Both borrowed from the program (src/app), which owns them and outlives every window of
+    // the class: the icon until the end of WinMain, the font until step 9 of the teardown,
+    // after step 1 has closed this window and its children. attach() renews the font before
+    // every open.
     HICON icon = nullptr;  // the class icon (GROUP_ICON GAME)
     HFONT font = nullptr;  // DGROUP:0x90fe, the children's font
     settings::IniFile* ini = nullptr;

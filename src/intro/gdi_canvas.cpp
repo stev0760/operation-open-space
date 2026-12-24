@@ -3,6 +3,7 @@
 
 #include <cstring>
 #include <exception>
+#include <utility>
 
 #include "formats/bytes.h"
 #include "gfx/smooth_render.h"
@@ -146,22 +147,18 @@ void GdiCanvas::merge(Image src, int dx, int dy, int w, int h, int sx, int sy, C
     const gfx::ImagePtr& s = slot(src);
     HDC d = dc();
     if (!d || !s) return;
-    HBRUSH b = CreateSolidBrush(gfx_.dc_colour(brush));
-    HGDIOBJ old = SelectObject(d, b);
+    const platform::UniqueBrush b(CreateSolidBrush(gfx_.dc_colour(brush)));
+    const platform::SelectGuard selected(d, b.get());
     BitBlt(d, dx, dy, w, h, s->hdc(), sx, sy, MERGECOPY);
-    SelectObject(d, old);
-    DeleteObject(b);
 }
 
 void GdiCanvas::line(Colour pen, int width, int x0, int y0, int x1, int y1) {
     HDC d = dc();
     if (!d) return;
-    HPEN p = CreatePen(PS_SOLID, width, gfx_.dc_colour(pen));
-    HGDIOBJ old = SelectObject(d, p);
+    const platform::UniquePen p(CreatePen(PS_SOLID, width, gfx_.dc_colour(pen)));
+    const platform::SelectGuard selected(d, p.get());
     MoveToEx(d, x0, y0, nullptr);
     LineTo(d, x1, y1);
-    SelectObject(d, old);
-    DeleteObject(p);
 }
 
 // ---- text
@@ -169,10 +166,14 @@ void GdiCanvas::line(Colour pen, int width, int x0, int y0, int x1, int y1) {
 FontId GdiCanvas::create_font(const FontSpec& f) {
     // CreateFont(h, w, 0, 0, weight, italic, 0, 0, 0, 0, 0, 2, 0x22, face): ANSI_CHARSET,
     // default precisions, PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS.
-    return reinterpret_cast<FontId>(CreateFontW(f.height, f.width, 0, 0, f.weight,
-                                                f.italic ? 1 : 0, 0, 0, ANSI_CHARSET, 0, 0,
-                                                PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS,
-                                                widen(f.face).c_str()));
+    platform::UniqueFont font(CreateFontW(f.height, f.width, 0, 0, f.weight, f.italic ? 1 : 0, 0, 0,
+                                          ANSI_CHARSET, 0, 0, PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS,
+                                          widen(f.face).c_str()));
+    if (!font) return 0;
+    // A live font's handle is unique, so its id is not in the map yet.
+    const FontId id = reinterpret_cast<FontId>(font.get());
+    fonts_.emplace(id, std::move(font));
+    return id;
 }
 
 FontId GdiCanvas::select_font(FontId font) {
@@ -181,9 +182,9 @@ FontId GdiCanvas::select_font(FontId font) {
     return reinterpret_cast<FontId>(SelectObject(d, reinterpret_cast<HGDIOBJ>(font)));
 }
 
-void GdiCanvas::delete_font(FontId font) {
-    if (font) DeleteObject(reinterpret_cast<HGDIOBJ>(font));
-}
+// The intro puts the old font back before it deletes one (intro.cpp), so the font is out of the
+// DC here.
+void GdiCanvas::delete_font(FontId font) { fonts_.erase(font); }
 
 Colour GdiCanvas::text_colour(Colour c) {
     const Colour old = text_;

@@ -75,6 +75,7 @@
 #include "formats/ships.h"
 #include "formats/version.h"
 #include "formats/wav.h"
+#include "platform/handles_win32.h"
 
 #include "dump_json.h"
 #include "text.h"
@@ -99,11 +100,12 @@ void set_status(const std::wstring& s) {
 int header_height() { return 8 + 3 * (g.line_h + 2) + 6; }
 
 void place_label(int& x, int y, int h, const wchar_t* text) {
-    HDC dc = GetDC(g.main);
-    const HGDIOBJ old = SelectObject(dc, g.font);
-    const int w = text_width(dc, text);
-    SelectObject(dc, old);
-    ReleaseDC(g.main, dc);
+    int w = 0;
+    {
+        const is::platform::WindowDc dc(g.main);
+        const is::platform::SelectGuard font_selected(dc.get(), g.font.get());
+        w = text_width(dc.get(), text);
+    }  // the font out of the DC, then ReleaseDC
     g.labels.push_back({x, y + (h - g.line_h) / 2 + 2, text});
     x += w + 6;
 }
@@ -174,15 +176,17 @@ void paint_main(HDC dc) {
     RECT rc;
     GetClientRect(g.main, &rc);
     RECT pane{kTreeWidth, 0, rc.right, rc.bottom};
-    FillRect(dc, &pane, g.bg_brush);
+    FillRect(dc, &pane, g.bg_brush.get());
     SetBkMode(dc, TRANSPARENT);
     const int x = kTreeWidth + 12;
     int y = 8;
-    const HGDIOBJ old = SelectObject(dc, g.bold);
+    // The DC's own font goes back at the end of the function; the fonts selected over it in
+    // between are the viewer's, borrowed.
+    const is::platform::SelectGuard font_selected(dc, g.bold.get());
     SetTextColor(dc, kText);
     TextOutW(dc, x, y, g.view.title.c_str(), static_cast<int>(g.view.title.size()));
     y += g.line_h + 2;
-    SelectObject(dc, g.font);
+    SelectObject(dc, g.font.get());
     SetTextColor(dc, kDim);
     TextOutW(dc, x, y, g.view.subtitle.c_str(), static_cast<int>(g.view.subtitle.size()));
     y += g.line_h + 2;
@@ -192,15 +196,13 @@ void paint_main(HDC dc) {
     for (const Label& l : g.labels) TextOutW(dc, l.x, l.y, l.text.c_str(), static_cast<int>(l.text.size()));
     if (g.colhdr_y >= 0) {
         const int scroll = GetScrollPos(g.report, SB_HORZ);
-        const int save = SaveDC(dc);
+        const is::platform::SaveDcGuard saved(dc);  // RestoreDC at the end of the block
         IntersectClipRect(dc, g.report_x, g.colhdr_y, g.report_x + g.report_w, g.colhdr_y + g.line_h + 6);
-        SelectObject(dc, g.bold);
+        SelectObject(dc, g.bold.get());
         for (const Column& c : g.view.columns)
             TextOutW(dc, g.report_x + 2 + col_x(c) - scroll, g.colhdr_y + 2, c.title.c_str(),
                      static_cast<int>(c.title.size()));
-        RestoreDC(dc, save);
     }
-    SelectObject(dc, old);
 }
 
 // ---- views
@@ -230,7 +232,7 @@ void filter_strings() {
 void apply_view() {
     View& v = g.view;
     g.filling = true;
-    SendMessageW(g.report, WM_SETFONT, reinterpret_cast<WPARAM>(v.mono ? g.mono : g.font), FALSE);
+    SendMessageW(g.report, WM_SETFONT, reinterpret_cast<WPARAM>((v.mono ? g.mono : g.font).get()), FALSE);
     if (v.kind == ViewKind::kStrings) {
         SetWindowTextW(g.search, L"");
         filter_strings();
@@ -338,18 +340,22 @@ void open_dialog() {
     set_status(L"Opened " + g.view.title + L" modeless; a push button, Esc or Close closes it");
 }
 
-HMENU build_popup(const std::vector<MenuItem16>& items) {
-    HMENU m = CreatePopupMenu();
+// A popup menu and its submenus: an appended submenu is its parent's, destroyed with it.
+is::platform::UniqueMenu build_popup(const std::vector<MenuItem16>& items) {
+    is::platform::UniqueMenu m(CreatePopupMenu());
     for (const MenuItem16& it : items) {
         const UINT keep = it.flags & (MF_GRAYED | MF_DISABLED | MF_CHECKED | MF_MENUBARBREAK | MF_MENUBREAK);
         const std::wstring text = widen(it.text);
-        if (it.flags & kMfPopup)
-            AppendMenuW(m, MF_POPUP | MF_STRING | keep, reinterpret_cast<UINT_PTR>(build_popup(it.children)),
-                        text.c_str());
-        else if (is_separator(it))
-            AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        else
-            AppendMenuW(m, MF_STRING | keep, it.id, text.c_str());
+        if (it.flags & kMfPopup) {
+            is::platform::UniqueMenu sub = build_popup(it.children);
+            if (AppendMenuW(m.get(), MF_POPUP | MF_STRING | keep, reinterpret_cast<UINT_PTR>(sub.get()),
+                            text.c_str()))
+                static_cast<void>(sub.release());  // the parent's from now on
+        } else if (is_separator(it)) {
+            AppendMenuW(m.get(), MF_SEPARATOR, 0, nullptr);
+        } else {
+            AppendMenuW(m.get(), MF_STRING | keep, it.id, text.c_str());
+        }
     }
     return m;
 }
@@ -359,13 +365,12 @@ void show_popup() {
     if (items.empty()) return;
     // a menu with one popup (a context menu) shows that popup; a menu bar shows its popups
     const bool single = items.size() == 1 && (items[0].flags & kMfPopup);
-    HMENU m = build_popup(single ? items[0].children : items);
+    const is::platform::UniqueMenu m = build_popup(single ? items[0].children : items);
     RECT r;
     GetWindowRect(g.button, &r);
     SetForegroundWindow(g.main);
-    const int cmd = static_cast<int>(TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN,
+    const int cmd = static_cast<int>(TrackPopupMenu(m.get(), TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN,
                                                     r.left, r.bottom, 0, g.main, nullptr));
-    DestroyMenu(m);
     set_status(cmd ? L"The popup returned command " + num(cmd) : L"The popup closed without a command");
 }
 
@@ -468,7 +473,7 @@ LRESULT CALLBACK report_subclass(HWND h, UINT msg, WPARAM w, LPARAM l) {
 HWND child(const wchar_t* cls, DWORD style, DWORD ex, int id, const wchar_t* text = nullptr) {
     HWND h = CreateWindowExW(ex, cls, text, WS_CHILD | style, 0, 0, 10, 10, g.main,
                              reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), g.inst, nullptr);
-    SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(g.font), FALSE);
+    SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(g.font.get()), FALSE);  // lent to the control
     return h;
 }
 
@@ -563,7 +568,7 @@ LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
             const HDC dc = reinterpret_cast<HDC>(w);
             SetTextColor(dc, kText);
             SetBkColor(dc, kPanel);
-            return reinterpret_cast<LRESULT>(g.panel_brush);
+            return reinterpret_cast<LRESULT>(g.panel_brush.get());  // lent: the viewer keeps it
         }
         break;
     }
@@ -581,10 +586,8 @@ LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     case WM_ERASEBKGND:
         return 1;
     case WM_PAINT: {
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(h, &ps);
-        paint_main(dc);
-        EndPaint(h, &ps);
+        const is::platform::PaintDc paint(h);  // EndPaint at the end of the case
+        paint_main(paint.get());
         return 0;
     }
     case WM_DESTROY:
@@ -619,39 +622,41 @@ void create_fonts() {
     NONCLIENTMETRICSW ncm{};
     ncm.cbSize = sizeof ncm;
     SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof ncm, &ncm, 0);
-    g.font = CreateFontIndirectW(&ncm.lfMessageFont);
+    g.font = is::platform::UniqueFont(CreateFontIndirectW(&ncm.lfMessageFont));
     LOGFONTW lf = ncm.lfMessageFont;
     lf.lfWeight = FW_BOLD;
-    g.bold = CreateFontIndirectW(&lf);
+    g.bold = is::platform::UniqueFont(CreateFontIndirectW(&lf));
     lf = ncm.lfMessageFont;
     lf.lfHeight = lf.lfHeight * 4 / 5;
-    g.small = CreateFontIndirectW(&lf);
+    g.small = is::platform::UniqueFont(CreateFontIndirectW(&lf));
     lf = ncm.lfMessageFont;
     lf.lfPitchAndFamily = FIXED_PITCH | FF_MODERN;
     std::wcscpy(lf.lfFaceName, L"Courier New");
-    g.mono = CreateFontIndirectW(&lf);
+    g.mono = is::platform::UniqueFont(CreateFontIndirectW(&lf));
 
-    HDC dc = GetDC(nullptr);
-    TEXTMETRICW tm{};
-    HGDIOBJ old = SelectObject(dc, g.font);
-    GetTextMetricsW(dc, &tm);
-    g.line_h = tm.tmHeight + 4;
-    // the column unit: the mean width of the upper-case letters and digits, which file names,
-    // ids and sizes are made of (the average character width is narrower)
-    const std::wstring sample = L"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    g.char_w = (text_width(dc, sample) + static_cast<int>(sample.size()) - 1) / static_cast<int>(sample.size());
-    SelectObject(dc, g.small);
-    GetTextMetricsW(dc, &tm);
-    g.small_h = tm.tmHeight;
-    SelectObject(dc, g.mono);
-    GetTextMetricsW(dc, &tm);
-    g.mono_w = tm.tmAveCharWidth;
-    SelectObject(dc, old);
-    ReleaseDC(nullptr, dc);
+    {
+        const is::platform::WindowDc screen(nullptr);  // GetDC(nullptr): the screen's DC
+        const HDC dc = screen.get();
+        TEXTMETRICW tm{};
+        // The screen DC's own font goes back at the end of the block, then ReleaseDC.
+        const is::platform::SelectGuard font_selected(dc, g.font.get());
+        GetTextMetricsW(dc, &tm);
+        g.line_h = tm.tmHeight + 4;
+        // the column unit: the mean width of the upper-case letters and digits, which file names,
+        // ids and sizes are made of (the average character width is narrower)
+        const std::wstring sample = L"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        g.char_w = (text_width(dc, sample) + static_cast<int>(sample.size()) - 1) / static_cast<int>(sample.size());
+        SelectObject(dc, g.small.get());
+        GetTextMetricsW(dc, &tm);
+        g.small_h = tm.tmHeight;
+        SelectObject(dc, g.mono.get());
+        GetTextMetricsW(dc, &tm);
+        g.mono_w = tm.tmAveCharWidth;
+    }
 
-    g.bg_brush = CreateSolidBrush(kBg);
-    g.panel_brush = CreateSolidBrush(kPanel);
-    g.dim_brush = CreateSolidBrush(kDim);
+    g.bg_brush = is::platform::UniqueBrush(CreateSolidBrush(kBg));
+    g.panel_brush = is::platform::UniqueBrush(CreateSolidBrush(kPanel));
+    g.dim_brush = is::platform::UniqueBrush(CreateSolidBrush(kDim));
 }
 
 }  // namespace
@@ -713,19 +718,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     WNDCLASSW cc{};
     cc.lpfnWndProc = canvas_proc;
     cc.hInstance = inst;
-    cc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    cc.hCursor = LoadCursorW(nullptr, IDC_ARROW);  // shared, never destroyed
     cc.lpszClassName = L"ISViewCanvas";
     RegisterClassW(&cc);
     WNDCLASSW wc{};
     wc.lpfnWndProc = wnd_proc;
     wc.hInstance = inst;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);  // shared, never destroyed
     wc.lpszClassName = L"ISView";
     RegisterClassW(&wc);
     const std::wstring caption = L"isview \u2014 " + (g.title.empty() ? std::wstring(L"Inner Space") : g.title) +
                                  L" \u2014 " + g.dir.wstring();
     CreateWindowExW(0, wc.lpszClassName, caption.c_str(), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT,
-                    CW_USEDEFAULT, 1260, 920, nullptr, g.menu, inst, nullptr);
+                    CW_USEDEFAULT, 1260, 920, nullptr, g.menu.get(), inst, nullptr);
+    // The menu bar is the main window's from here on: the window destroys it with itself, and a
+    // creation that failed destroyed it already or never took it, so the owner lets it go.
+    static_cast<void>(g.menu.release());
     if (!g.main) return fail(L"Cannot create the main window", 1);
     ShowWindow(g.main, show);
 
@@ -763,7 +771,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
                 continue;
             }
         }
-        if (g.accel && TranslateAcceleratorW(g.main, g.accel, &m)) continue;
+        if (g.accel && TranslateAcceleratorW(g.main, g.accel.get(), &m)) continue;
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }

@@ -4,19 +4,20 @@
 
 namespace {
 
+// A file handle that is either the caller's to close (a file it opened, the console's
+// CONOUT$) or the process's (a standard handle, never closed here).
+using MaybeOwnedFile = is::platform::MaybeOwnedKernelHandle;
+
 // A standard handle to write to. A GUI program started from a console has none unless it is
-// redirected; it then attaches to the parent's console. INVALID_HANDLE_VALUE when there is
-// no console either. `close` says whether the caller owns the handle.
-HANDLE std_handle(DWORD which, bool& close) {
-    close = false;
-    HANDLE h = GetStdHandle(which);
-    if (h != nullptr && h != INVALID_HANDLE_VALUE) return h;
+// redirected; it then attaches to the parent's console and opens CONOUT$, which the caller
+// owns. Empty (false) when there is no console either.
+MaybeOwnedFile std_handle(DWORD which) {
+    const HANDLE h = GetStdHandle(which);
+    if (h != nullptr && h != INVALID_HANDLE_VALUE) return MaybeOwnedFile::borrowed(h);
     // ERROR_ACCESS_DENIED: attached already (an earlier call for the other handle)
-    if (!AttachConsole(ATTACH_PARENT_PROCESS) && GetLastError() != ERROR_ACCESS_DENIED)
-        return INVALID_HANDLE_VALUE;
-    h = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
-    close = h != INVALID_HANDLE_VALUE;
-    return h;
+    if (!AttachConsole(ATTACH_PARENT_PROCESS) && GetLastError() != ERROR_ACCESS_DENIED) return {};
+    return is::platform::UniqueKernelHandle(
+        CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr));
 }
 
 bool write_all(HANDLE h, const std::string& data) {
@@ -33,32 +34,25 @@ bool write_all(HANDLE h, const std::string& data) {
 
 // Writes `data` to the file `out`, or to standard output when `out` is empty.
 bool write_output(const std::string& data, const std::wstring& out) {
-    bool close = false;
-    HANDLE h = INVALID_HANDLE_VALUE;
-    if (!out.empty()) {
-        h = CreateFileW(out.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
-                        nullptr);
-        close = true;
-    } else {
-        h = std_handle(STD_OUTPUT_HANDLE, close);
-    }
-    if (h == nullptr || h == INVALID_HANDLE_VALUE) return false;
-    const bool ok = write_all(h, data);
-    if (close) CloseHandle(h);
-    return ok;
+    MaybeOwnedFile h;
+    if (!out.empty())
+        h = is::platform::UniqueKernelHandle(CreateFileW(out.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                                                         FILE_ATTRIBUTE_NORMAL, nullptr));
+    else
+        h = std_handle(STD_OUTPUT_HANDLE);
+    if (!h) return false;  // null and INVALID_HANDLE_VALUE are no handle
+    return write_all(h.get(), data);  // a file of our own is closed when h ends
 }
 
 // "isview: MSG" on standard error, in UTF-8; a message box only when the process has no
 // standard error and no console to attach to.
 void write_error(const std::wstring& msg) {
-    bool close = false;
-    HANDLE h = std_handle(STD_ERROR_HANDLE, close);
-    if (h == nullptr || h == INVALID_HANDLE_VALUE) {
+    const MaybeOwnedFile h = std_handle(STD_ERROR_HANDLE);
+    if (!h) {
         MessageBoxW(nullptr, msg.c_str(), L"isview", MB_ICONERROR);
         return;
     }
-    write_all(h, utf8(L"isview: " + msg + L"\n"));
-    if (close) CloseHandle(h);
+    write_all(h.get(), utf8(L"isview: " + msg + L"\n"));
 }
 
 // --dump MODULE: one module's summary, or with MODULE "*" an array of every module's.

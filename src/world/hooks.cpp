@@ -77,6 +77,8 @@ DeadlineResult run_wave_deadlines(shell::GameState& s) {
 #ifdef _WIN32
 #include <windows.h>
 
+#include "platform/handles_win32.h"
+
 #include <cstdlib>
 #include <filesystem>
 #include <map>
@@ -446,23 +448,21 @@ void read_inputs(World& w, bool new_entry) {
 void run_ops(HDC dc, const std::vector<nav::Op>& ops) {
     for (const nav::Op& o : ops) {
         switch (o.kind) {
+        // Each case's owner and guards end with its block: the old object back into the DC, then
+        // the created one deleted.
         case nav::Op::Kind::kLine: {
-            HPEN pen = CreatePen(PS_SOLID, 1, static_cast<COLORREF>(o.colour));
-            HGDIOBJ old = SelectObject(dc, pen);
+            const platform::UniquePen pen(CreatePen(PS_SOLID, 1, static_cast<COLORREF>(o.colour)));
+            const platform::SelectGuard pen_selected(dc, pen.get());
             MoveToEx(dc, o.x0, o.y0, nullptr);
             LineTo(dc, o.x1, o.y1);
-            SelectObject(dc, old);
-            DeleteObject(pen);
             break;
         }
         case nav::Op::Kind::kRect: {
-            HPEN pen = CreatePen(PS_SOLID, 1, static_cast<COLORREF>(o.colour));
-            HGDIOBJ op = SelectObject(dc, pen);
-            HGDIOBJ ob = SelectObject(dc, GetStockObject(o.filled ? LTGRAY_BRUSH : NULL_BRUSH));
+            const platform::UniquePen pen(CreatePen(PS_SOLID, 1, static_cast<COLORREF>(o.colour)));
+            const platform::SelectGuard pen_selected(dc, pen.get());
+            const platform::SelectGuard brush_selected(  // a stock brush, borrowed
+                dc, GetStockObject(o.filled ? LTGRAY_BRUSH : NULL_BRUSH));
             Rectangle(dc, o.x0, o.y0, o.x1, o.y1);
-            SelectObject(dc, ob);
-            SelectObject(dc, op);
-            DeleteObject(pen);
             break;
         }
         case nav::Op::Kind::kPixel:
@@ -472,16 +472,15 @@ void run_ops(HDC dc, const std::vector<nav::Op>& ops) {
             if ((o.colour & 0xFFFFFFu) == 0) {
                 PatBlt(dc, o.x0, o.y0, o.x1, o.y1, BLACKNESS);
             } else {
-                HBRUSH b = CreateSolidBrush(static_cast<COLORREF>(o.colour));
-                HGDIOBJ old = SelectObject(dc, b);
+                const platform::UniqueBrush b(CreateSolidBrush(static_cast<COLORREF>(o.colour)));
+                const platform::SelectGuard brush_selected(dc, b.get());
                 PatBlt(dc, o.x0, o.y0, o.x1, o.y1, PATCOPY);
-                SelectObject(dc, old);
-                DeleteObject(b);
             }
             break;
         case nav::Op::Kind::kText: {
-            HFONT f = CreateFontA(o.height, o.width, 0, 0, o.weight, 0, 0, 0, 0, 0, 0, 2, 0x22, o.face.c_str());
-            HGDIOBJ old = SelectObject(dc, f);
+            const platform::UniqueFont f(
+                CreateFontA(o.height, o.width, 0, 0, o.weight, 0, 0, 0, 0, 0, 0, 2, 0x22, o.face.c_str()));
+            const platform::SelectGuard font_selected(dc, f.get());
             const UINT align = SetTextAlign(dc, o.align);
             const COLORREF tc = SetTextColor(dc, static_cast<COLORREF>(o.colour));
             const COLORREF bk = SetBkColor(dc, static_cast<COLORREF>(o.bk));
@@ -491,9 +490,7 @@ void run_ops(HDC dc, const std::vector<nav::Op>& ops) {
             SetBkColor(dc, bk);
             SetTextColor(dc, tc);
             SetTextAlign(dc, align);
-            SelectObject(dc, old);
-            DeleteObject(f);
-            break;
+            break;  // the font out of the DC, then deleted
         }
         }
     }

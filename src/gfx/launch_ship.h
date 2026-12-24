@@ -21,6 +21,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+
+#include "platform/handles_win32.h"
 #endif
 
 namespace is::gfx {
@@ -38,10 +40,10 @@ ImagePtr pad_image(Gfx& g, const PadPicture& p, const std::function<int(int grey
 
 // DGROUP:0x5eaa, the checkerboard pattern brush: CreateBitmap(8, 8, 1, 1) of the rows at
 // DGROUP:0x6b6 (0xaa, 0x55 four times, each byte then 0x00; world/rock_images.h kCheckerRows) and
-// CreatePatternBrush (shell.md "Pattern brushes") [BYTES DGROUP:0x6b6 seg10:0xe4 seg10:0x10a]; the
-// caller deletes it. On an index image the brush's 0 bits take the DC's text colour (index 0) and
-// its 1 bits the background (index 255) [REF Win32 SDK CreatePatternBrush].
-HBRUSH checker_brush();
+// CreatePatternBrush (shell.md "Pattern brushes") [BYTES DGROUP:0x6b6 seg10:0xe4 seg10:0x10a],
+// owned by the caller. On an index image the brush's 0 bits take the DC's text colour (index 0)
+// and its 1 bits the background (index 255) [REF Win32 SDK CreatePatternBrush].
+platform::UniqueBrush make_checker_brush();
 // The shadow: SelectObject(dst, DGROUP:0x5eaa) and, at DGROUP:0x90ee <= 8, StretchBlt(dst, x, y, w,
 // h, mask, sx, sy, sw, sh, 0x00A803A9) (seg10:0x9962) or BitBlt when sw < 0, then the brush
 // deselected. ROP 0xA8 is D AND (P OR S): outside the ship (mask 1, white) D stays, inside it D AND

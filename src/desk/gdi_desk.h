@@ -16,6 +16,7 @@
 #include "gfx/gfx.h"
 #include "gfx/launch_ship.h"
 #include "gfx/pad.h"
+#include "platform/handles_win32.h"
 
 namespace is::desk {
 
@@ -123,7 +124,9 @@ private:
     int client_h_ = 0;         // DGROUP:0x10
     int pad_play_h_ = 0;       // DGROUP:0x90ec of the pad's build
     PictureSource visit_pictures_;
-    HFONT font_ = nullptr;
+    // The typer's font (text_font); selected into the screen DC only within text_char and
+    // text_extent, so it is out of every DC when it is replaced or the desk ends.
+    platform::UniqueFont font_;
     int pad_x_ = 0, pad_y_ = 0;
     bool pad_shown_ = false;
     std::map<std::tuple<int, int, int>, COLORREF> colours_;

@@ -10,6 +10,9 @@
 #include "assets/asset_store.h"
 #include "assets/game_files.h"
 #include "formats/bytes.h"
+#ifdef _WIN32
+#include "platform/handles_win32.h"
+#endif
 
 namespace is::shell {
 
@@ -35,11 +38,8 @@ std::filesystem::path full_path(const std::filesystem::path& p) {
             if (FARPROC raw = GetProcAddress(k, "wine_get_dos_file_name")) {
                 const Fn fn = reinterpret_cast<Fn>(reinterpret_cast<void*>(raw));
                 const std::string u8 = fmt::path_utf8(p);
-                if (LPWSTR dos = fn(u8.c_str())) {
-                    std::filesystem::path r(dos);
-                    HeapFree(GetProcessHeap(), 0, dos);
-                    return r;
-                }
+                const platform::UniqueHeapMemory<LPWSTR> dos(fn(u8.c_str()));
+                if (dos) return std::filesystem::path(dos.get());
             }
         // No drive maps the path (a prefix without `Z:`): keep it as given, which Wine's
         // file functions accept, rather than put it on the current drive.

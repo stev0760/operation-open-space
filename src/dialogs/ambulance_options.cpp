@@ -9,6 +9,7 @@
 
 #include "briefing/briefing.h"
 #include "briefing/lang_format.h"
+#include "platform/handles_win32.h"
 #include "world/world.h"
 
 namespace is::dialogs {
@@ -564,19 +565,18 @@ protected:
     // seg16:0x590c: the owner-draw of one entry [BYTES seg16:0x590c-0x5a89].
     void draw_entry(const DRAWITEMSTRUCT& d) {
         const bool selected = (d.itemState & ODS_SELECTED) != 0;
-        HBRUSH br = CreateSolidBrush(GetSysColor(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW));
+        // Deleted at the end, after the font is out of the item's DC (borrowed, as the font).
+        const platform::UniqueBrush br(CreateSolidBrush(GetSysColor(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW)));
         SetTextColor(d.hDC, GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
         SetBkMode(d.hDC, TRANSPARENT);
         std::string t;
         ListControl(d.hwndItem).text(static_cast<int>(d.itemID), t);
         RECT r = d.rcItem;
-        FillRect(d.hDC, &r, br);
-        HGDIOBJ old = a_.font ? SelectObject(d.hDC, a_.font) : nullptr;
+        FillRect(d.hDC, &r, br.get());
+        const platform::SelectGuard font_selected(d.hDC, a_.font);  // DGROUP:0x90fe, put back first
         if (d.CtlID == kIdOptions && shop_grey(t, e().s.credit)) SetTextColor(d.hDC, GetSysColor(COLOR_GRAYTEXT));
         const std::wstring w = wide(shop_display_text(t));
         TextOutW(d.hDC, r.left + 2, r.top, w.c_str(), static_cast<int>(w.size()));
-        if (old) SelectObject(d.hDC, old);
-        DeleteObject(br);
     }
     // seg16:0x4104's WM_DRAWITEM: itemID -1 or ODA_FOCUS: seg16:0x5a8a; ODA_DRAWENTIRE:
     // seg16:0x5ada; ODA_SELECT: seg16:0x590c [BYTES seg16:0x4111-0x4170 seg16:0x5a8a seg16:0x5ada].
@@ -604,12 +604,12 @@ protected:
             // itemHeight = tmHeight + tmExternalLeading of DGROUP:0x90fe on GetDC(DGROUP:0x16)
             // [BYTES seg16:0x4172-0x41b8]; returns 0.
             auto* m = reinterpret_cast<MEASUREITEMSTRUCT*>(l);
-            HDC dc = GetDC(env_.owner);
-            HGDIOBJ old = a_.font ? SelectObject(dc, a_.font) : nullptr;
-            TEXTMETRICW tm{};
-            if (GetTextMetricsW(dc, &tm)) m->itemHeight = static_cast<UINT>(tm.tmHeight + tm.tmExternalLeading);
-            if (old) SelectObject(dc, old);
-            ReleaseDC(env_.owner, dc);
+            {
+                const platform::WindowDc dc(env_.owner);
+                const platform::SelectGuard font_selected(dc.get(), a_.font);  // out before the release
+                TEXTMETRICW tm{};
+                if (GetTextMetricsW(dc.get(), &tm)) m->itemHeight = static_cast<UINT>(tm.tmHeight + tm.tmExternalLeading);
+            }
             result = 0;
             return true;
         }

@@ -13,6 +13,7 @@
 #include "doctest.h"
 #include "fixture_dir.h"
 #include "nav_fixture.h"
+#include "platform/handles_win32.h"
 
 using namespace is::nav;
 
@@ -117,9 +118,11 @@ TEST_CASE("nav fs win32: long names become 8.3 names that reach their files") {
     REQUIRE(CreateDirectoryW(base.c_str(), nullptr));
     REQUIRE(CreateDirectoryW(sub.c_str(), nullptr));
     const std::wstring file = sub + L"\\program.exe";
-    HANDLE h = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
-    REQUIRE(h != INVALID_HANDLE_VALUE);
-    CloseHandle(h);
+    {
+        const is::platform::UniqueKernelHandle h(
+            CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+        REQUIRE(h);
+    }  // closed before the walk
 
     std::string dos;
     for (wchar_t c : base) dos += static_cast<char>(c);  // the temp path is ASCII here

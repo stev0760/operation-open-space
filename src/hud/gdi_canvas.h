@@ -11,6 +11,7 @@
 
 #include "gfx/gfx.h"
 #include "hud/canvas.h"
+#include "platform/handles_win32.h"
 
 namespace is::hud {
 
@@ -32,8 +33,9 @@ public:
     void set_image(Img img, gfx::ImagePtr image);
     gfx::ImagePtr image(Img img) const { return images_[static_cast<std::size_t>(img)]; }
     // DGROUP:0x500a, the METAL pattern brush (null before load()) (M3 s2 fixer: the radar's
-    // brush 3).
-    HBRUSH metal_brush() const { return metal_; }
+    // brush 3), lent: the canvas owns it. The radar binds it into the wave's blitter for the
+    // program's life (wave_win32.cpp), so load() makes it once (hooks.cpp ensure_loaded).
+    HBRUSH metal_brush() const { return metal_.get(); }
 
     bool has(Img img) const override;
     int width(Img img) const override;
@@ -58,13 +60,16 @@ public:
 
 private:
     HDC dc(Img img) const;
-    HBRUSH make_brush(const Brush& b, bool* owned) const;
-    HPEN make_pen(const Pen& p, bool* owned) const;
+    // The brush of a call: created for it (owned, deleted after the call) or borrowed (a stock
+    // object, metal_); empty for Brush::none().
+    platform::MaybeOwnedBrush make_brush(const Brush& b) const;
+    // The pen of a call, always created for it.
+    platform::UniquePen make_pen(const Pen& p) const;
 
     gfx::Gfx& gfx_;
     std::function<HFONT()> font_;
     std::array<gfx::ImagePtr, static_cast<std::size_t>(Img::kCount)> images_{};
-    HBRUSH metal_ = nullptr;  // DGROUP:0x500a
+    platform::UniqueBrush metal_;  // DGROUP:0x500a
     int view_saved_ = 0;
 };
 

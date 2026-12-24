@@ -23,6 +23,7 @@
 #include "hud/hud.h"
 #include "hud/weapons.h"
 #include "hud_fakes.h"
+#include "platform/handles_win32.h"
 #include "png_decode.h"
 
 using namespace is::hud;
@@ -122,9 +123,10 @@ TEST_CASE("hud win32: golden: the weapon display and the score panel against cor
     g.palette_create();
     g.palette_scheme(8, 0);  // as the wave-0001 golden test [OPEN: the wave's palette]
     g.blacken();
-    HFONT font = CreateFontW(14, 0, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
-                             VARIABLE_PITCH | FF_SWISS, L"Arial");
-    GdiCanvas cv(g, [font] { return font; });
+    // Declared before the canvas, which borrows it: deleted after the canvas, on every path.
+    const is::platform::UniqueFont font(CreateFontW(14, 0, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
+                                                    VARIABLE_PITCH | FF_SWISS, L"Arial"));
+    GdiCanvas cv(g, [&font] { return font.get(); });
     std::string why;
     REQUIRE_MESSAGE(cv.load(&why), why);
 
@@ -195,6 +197,5 @@ TEST_CASE("hud win32: golden: the weapon display and the score panel against cor
         MESSAGE(std::string(k.score_png), ": ", sc.differ, " of ", 144 * 84, " differ (", sc.wide, " by more than 12); digit rows ",
                 dg.differ, " of ", 144 * 44, " (", dg.wide, ")");
     }
-    DeleteObject(font);
 }
 #endif

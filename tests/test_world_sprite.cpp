@@ -12,6 +12,7 @@
 
 #ifdef _WIN32
 #include "gfx/gfx.h"
+#include "platform/handles_win32.h"
 #endif
 
 using namespace is::world;
@@ -355,5 +356,42 @@ TEST_CASE("sprite: the GDI blitter clips the wave's window draws, not the HUD's"
     b.pat_blt(kDcHudWindow, 0, 0, 64, 48, kWhiteness);
     gfx.surface().flush();
     CHECK(gfx.surface().at(40, 30) == 255);
+}
+#endif
+
+#ifdef _WIN32
+// A brush the wave leaves selected in the window DC outlives its delete_brush until it is out of
+// the DC, and a borrowed brush is never deleted (the shot brushes, refresh_shot_brushes).
+TEST_CASE("sprite: the GDI blitter deletes a brush at once, or when it is out of its DC") {
+    is::gfx::Gfx gfx(nullptr);
+    gfx.set_client_size(64, 48, 1);
+    REQUIRE(gfx.logical_width() > 0);
+    const is::platform::UniqueBrush other(CreateSolidBrush(RGB(1, 2, 3)));
+    GdiBlitter b(gfx);
+    const BrushId free_one = b.create_solid_brush(0x000000FFu);
+    const HBRUSH free_handle = b.hbrush(free_one);
+    b.delete_brush(free_one);
+    CHECK(b.hbrush(free_one) == nullptr);
+    CHECK(GetObjectType(free_handle) == 0);
+
+    const BrushId used = b.create_solid_brush(0x00FFFFFFu);
+    const HBRUSH used_handle = b.hbrush(used);
+    b.select_brush(kDcWindow, used);
+    b.delete_brush(used);
+    CHECK(GetObjectType(used_handle) == OBJ_BRUSH);  // selected: it still paints
+    b.pat_blt(kDcWindow, 0, 0, 2, 2, kPatCopy);
+    gfx.surface().flush();
+    CHECK(gfx.surface().at(0, 0) == 255);
+    b.delete_brush(used);  // twice while it waits: deleted once
+    b.select_brush(kDcWindow, kBrushBlack);
+    b.delete_brush(b.create_solid_brush(0x0000FF00u));  // the next call lets it go
+    CHECK(b.hbrush(used) == nullptr);
+    CHECK(GetObjectType(used_handle) == 0);
+
+    const BrushId borrowed = b.bind_brush(other.get());
+    b.delete_brush(borrowed);
+    b.delete_brush(kBrushWhite);
+    b.delete_brush(kBrushNone);
+    CHECK(GetObjectType(other.get()) == OBJ_BRUSH);
 }
 #endif

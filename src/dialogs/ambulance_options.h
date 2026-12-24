@@ -171,7 +171,9 @@ namespace is::dialogs {
 struct AmbulanceEnv {
     Env env;              // instance, owner DGROUP:0x16, store, strings, sound, todo
     ShopEnv* shop = nullptr;
-    HFONT font = nullptr; // DGROUP:0x90fe
+    // DGROUP:0x90fe, borrowed from the program (app::g.font, deleted at step 9 of the
+    // teardown); the controls get it through WM_SETFONT while the modal dialog runs.
+    HFONT font = nullptr;
 };
 
 // DialogBox(DGROUP:0x9212, 0xc2, DGROUP:0x16, seg16:0x4104): the Options dialog, modal; its

@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "dialogs/rules.h"
+#include "platform/handles_win32.h"
 
 namespace is::assets {
 class AssetStore;
@@ -48,7 +49,9 @@ struct Env {
     std::filesystem::path text_dir;
     // ShipPath with the fallback of ADR 0004 decision 4: MASTER.BOD and MASTER.SHP.
     std::filesystem::path ship_dir;
-    HICON game_icon = nullptr;  // INSPACE.EXE GROUP_ICON GAME
+    // INSPACE.EXE GROUP_ICON GAME, borrowed from the program (app::g.icon), which destroys it
+    // after its message loop, when every dialog is gone.
+    HICON game_icon = nullptr;
     int screen_cx = 0, screen_cy = 0;  // SM_CXSCREEN, SM_CYSCREEN
 
     // The arguments of the call (shell.md's command table) and the date of command 15.
@@ -156,7 +159,10 @@ protected:
     std::uint16_t template_;
     HWND hwnd_ = nullptr;
     RECT start_rect_{};
-    HFONT normal_ = nullptr, bold_ = nullptr;
+    // seg9:0x29c0's two fonts, made at WM_INITDIALOG and given to the controls with WM_SETFONT:
+    // owned here, so they outlive the controls (~Dialog destroys a modeless window first; a
+    // modal one is gone when run_modal returns).
+    platform::UniqueFont normal_, bold_;
     int result_ = 0;
     bool ended_ = false;
     bool modal_ = false;

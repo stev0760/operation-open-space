@@ -4,6 +4,7 @@
 // beam's geometry and colour cycle, the moving gate, the OUT flash, the collision heat and the
 // passage test seg12:0x1f7a. The wave-1 numbers are the oracle's [ORACLE wave-0001
 // 06-fly-up.png]: posts at screen (523, 164) and (707, 164), a 150 x 2 beam at (557, 179).
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -162,6 +163,12 @@ TEST_CASE("gate images: seg10:0x3ea2 builds slots 1 and 2 [BYTES seg10:0x3ea2]")
         // [BYTES seg10:0x41f0] [DESIGN].
         CHECK(has(bit_blt_call(s, 51, 6, 29, 34, s, 7, 6, kSrcCopy)));
     }
+    // The four sources are deleted once the cells are drawn; the images in use are not.
+    CHECK(out.deleted.size() == 4);
+    for (const auto& im : out.images) {
+        const bool source = im.graphic == 210 || im.graphic == 820 || im.name == "BW_BLOCKS" || im.name == "BW_MBLOCKS";
+        CHECK(std::count(out.deleted.begin(), out.deleted.end(), im.id) == (source ? 1 : 0));
+    }
     // OUT_SIGN frame 1 (x 26) on cells 0 and 1 of slot 1 only [BYTES seg10:0x4202 seg10:0x4262].
     CHECK(has(bit_blt_call(s1, 8, 16, 26, 13, wg.out_sign, 26, 0, kSrcCopy)));
     CHECK(has(bit_blt_call(s1, 52, 16, 26, 13, wg.out_sign, 26, 0, kSrcCopy)));
@@ -170,6 +177,34 @@ TEST_CASE("gate images: seg10:0x3ea2 builds slots 1 and 2 [BYTES seg10:0x3ea2]")
     const std::size_t n = out.calls.size();
     build_gate_images(out, images, wg);
     CHECK(out.calls.size() == n);
+}
+
+TEST_CASE("rock images: the two sources are deleted after the frames [BYTES seg10:0x3e0a-0x3e5c]") {
+    RecordingBlitter out;
+    ImageSlotTable images{};
+    std::int16_t dg_740 = 0;
+    build_rock_images(out, images, dg_740, 1);
+    REQUIRE(images[kSlotRockBig] != kDcNone);
+    REQUIRE(out.deleted.size() == 2);
+    for (const auto& im : out.images)
+        CHECK(std::count(out.deleted.begin(), out.deleted.end(), im.id) == (im.graphic == 0x32 || im.name == "ROCKS" ? 1 : 0));
+}
+
+TEST_CASE("shot brushes: a wave start replaces the 20 and deletes the last ones") {
+    RecordingBlitter out;
+    const WaveGraphics kept = wave_graphics();  // the program's table, put back at the end
+    wave_graphics() = WaveGraphics{};
+    refresh_shot_brushes(out);
+    const auto first = wave_graphics().star;
+    const std::size_t made = out.brushes.size(), gone = out.deleted_brushes.size();
+    refresh_shot_brushes(out);
+    CHECK(out.brushes.size() - made == first.size());
+    REQUIRE(out.deleted_brushes.size() - gone == first.size());
+    for (std::size_t n = 0; n < first.size(); ++n) {
+        CHECK(out.deleted_brushes[gone + n] == first[n]);
+        CHECK(wave_graphics().star[n] != first[n]);
+    }
+    wave_graphics() = kept;
 }
 
 TEST_CASE("wave images: the seg9:0x22b4 chain as the port has it") {

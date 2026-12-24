@@ -3,9 +3,12 @@
 #ifdef _WIN32
 #include <windows.h>
 
+#include <utility>
+
 #include "dialogs/dialogs.h"
 #include "dialogs/preview.h"
 #include "doctest.h"
+#include "platform/handles_win32.h"
 
 TEST_CASE("dialogs preview win32: GDI's LevClass frame equals lev_frame") {
     BITMAPINFO bi{};
@@ -15,21 +18,18 @@ TEST_CASE("dialogs preview win32: GDI's LevClass frame equals lev_frame") {
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     void* bits = nullptr;
-    HDC dc = CreateCompatibleDC(nullptr);
-    HBITMAP bm = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    is::platform::UniqueDc dc(CreateCompatibleDC(nullptr));
+    is::platform::UniqueBitmap bm(CreateDIBSection(dc.get(), &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
     REQUIRE(bm);
-    HGDIOBJ old = SelectObject(dc, bm);
-    PatBlt(dc, 0, 0, 96, 96, BLACKNESS);
+    const is::platform::BitmapDc image(std::move(dc), std::move(bm));  // the section selected
+    PatBlt(image.dc(), 0, 0, 96, 96, BLACKNESS);
     RECT r{0, 0, 96, 96};
-    is::dialogs::paint_frame(dc, r);
+    is::dialogs::paint_frame(image.dc(), r);
     GdiFlush();
     const is::dialogs::Image want = is::dialogs::lev_frame(96, 96);
     const auto* px = static_cast<const std::uint32_t*>(bits);
     int differ = 0;
     for (int i = 0; i < 96 * 96; ++i) differ += (px[i] & 0xFFFFFF) != want.px[static_cast<std::size_t>(i)];
     CHECK(differ == 0);
-    SelectObject(dc, old);
-    DeleteObject(bm);
-    DeleteDC(dc);
 }
 #endif

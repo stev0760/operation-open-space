@@ -14,6 +14,7 @@
 
 #include "assets/asset_store.h"
 #include "gfx/gfx.h"
+#include "platform/handles_win32.h"
 #include "settings/settings.h"
 #include "shell/edition.h"
 #include "shell/frame_scheduler.h"
@@ -54,11 +55,25 @@ inline constexpr const wchar_t* kMainClass = L"Inner Space";
 struct App {
     HINSTANCE instance = nullptr;
     HWND main = nullptr;            // DGROUP:0x16, set in WM_CREATE
-    HMENU menu = nullptr;           // DGROUP:0x90fa, menu 101 (or 102)
-    HMENU sys_menu = nullptr;       // DGROUP:0x14, set by the first SC_RESTORE
-    HACCEL accel = nullptr;         // MainAccel
-    HFONT font = nullptr;           // DGROUP:0x90fe
-    HICON icon = nullptr;           // GROUP_ICON GAME of INSPACE.EXE
+    // The program's menu bar, accelerators, font and class icon, each held by its owner from its
+    // acquisition on; the readers in other directories (src/dialogs, src/hud, src/nav) borrow
+    // the handle with get() [DESIGN].
+    //
+    // DGROUP:0x90fa, menu 101 (or 102). While it is attached to the main window (CreateWindowExW,
+    // SetMenu) the window holds it too: every reset() detaches it first (SetMenu(main, nullptr)),
+    // or DestroyWindow would destroy it a second time. The one end without a detach is this
+    // object's own after an exception left the message loop: the window is still up and no
+    // DestroyWindow follows, so the menu is destroyed once.
+    platform::UniqueMenu menu;
+    HMENU sys_menu = nullptr;       // DGROUP:0x14, set by the first SC_RESTORE: the window's own
+                                    // system menu (GetSystemMenu), borrowed, never destroyed here
+    platform::UniqueAccelerators accel;  // MainAccel
+    // DGROUP:0x90fe, deleted at the teardown's step 9; child controls get it with WM_SETFONT.
+    platform::UniqueFont font;
+    // GROUP_ICON GAME of INSPACE.EXE: the icon of the window classes, which borrow it (main.cpp
+    // register_classes, the HUD's IS_ICON and IS_WATCH), so it is destroyed only after the
+    // message loop (the end of run()).
+    platform::UniqueIcon icon;
 
     std::unique_ptr<assets::AssetStore> store;
     std::unique_ptr<settings::IniFile> ini;

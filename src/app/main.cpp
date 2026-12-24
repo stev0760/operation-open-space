@@ -39,6 +39,7 @@
 #include "world/rescale.h"
 #include "world/visit.h"  // the state-6 pace inputs (M4 s3 fixer)
 #include "hud/hooks.h"  // install_hud_hooks (M3 stage 2, the HUD)
+#include "hud/wave.h"   // release_wave
 
 namespace is::app {
 
@@ -93,12 +94,32 @@ std::filesystem::path exe_dir() {
     return std::filesystem::path(buf).parent_path();
 }
 
+// The process's GDI and USER object counts (GetGuiResources), logged at start-up and at exit so
+// that a recorded run on real Windows shows a leak [DESIGN]. Wine's GetGuiResources is a stub
+// that returns 0 with ERROR_CALL_NOT_IMPLEMENTED: the line then says the counts are not
+// available. Never throws.
+void log_gui_objects(const char* when) noexcept {
+    try {
+        const HANDLE self = GetCurrentProcess();  // a pseudo handle: nothing to close
+        SetLastError(ERROR_SUCCESS);
+        const DWORD gdi = GetGuiResources(self, GR_GDIOBJECTS);
+        const DWORD gdi_error = GetLastError();
+        const DWORD user = GetGuiResources(self, GR_USEROBJECTS);
+        std::string line = std::string("GUI objects at ") + when + ": GDI " + std::to_string(gdi) +
+                           ", USER " + std::to_string(user);
+        if (gdi == 0 && gdi_error != ERROR_SUCCESS)
+            line += " (not available: GetGuiResources error " + std::to_string(gdi_error) + ")";
+        log(line);
+    } catch (...) {
+    }
+}
+
 // The class icon from INSPACE.EXE's GROUP_ICON GAME: its 32 x 32 image, else its first.
-HICON load_game_icon() {
+platform::UniqueIcon load_game_icon() {
     try {
         const assets::IconGroup gi = g.store->group_icon(assets::kMainProgram, "GAME");
         const auto& ico = gi.ico;
-        if (ico.size() < 6) return nullptr;
+        if (ico.size() < 6) return {};
         const unsigned count = ico[4] | (ico[5] << 8);
         std::size_t pick = 0;
         for (unsigned i = 0; i < count; ++i)
@@ -107,18 +128,19 @@ HICON load_game_icon() {
                 break;
             }
         const std::size_t e = 6 + 16 * pick;
-        if (ico.size() < e + 16) return nullptr;
+        if (ico.size() < e + 16) return {};
         const auto rd32 = [&](std::size_t o) {
             return static_cast<std::uint32_t>(ico[o]) | (ico[o + 1] << 8) | (ico[o + 2] << 16) |
                    (static_cast<std::uint32_t>(ico[o + 3]) << 24);
         };
         const std::uint32_t bytes = rd32(e + 8), offset = rd32(e + 12);
-        if (offset > ico.size() || bytes > ico.size() - offset) return nullptr;
-        return CreateIconFromResourceEx(const_cast<BYTE*>(ico.data() + offset), bytes, TRUE,
-                                        0x00030000, 32, 32, LR_DEFAULTCOLOR);
+        if (offset > ico.size() || bytes > ico.size() - offset) return {};
+        return platform::UniqueIcon(CreateIconFromResourceEx(const_cast<BYTE*>(ico.data() + offset),
+                                                             bytes, TRUE, 0x00030000, 32, 32,
+                                                             LR_DEFAULTCOLOR));
     } catch (const std::exception& x) {
         log(std::string("class icon: ") + x.what());
-        return nullptr;
+        return {};
     }
 }
 
@@ -150,7 +172,8 @@ bool register_classes() {
         wc.style = d.style;
         wc.lpfnWndProc = d.proc;
         wc.hInstance = g.instance;
-        wc.hIcon = d.icon ? g.icon : nullptr;
+        wc.hIcon = d.icon ? g.icon.get() : nullptr;
+        // Shared system cursor and stock brush: Windows' own, never released.
         wc.hCursor = d.arrow ? LoadCursorW(nullptr, IDC_ARROW) : nullptr;
         wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(d.brush));
         wc.lpszClassName = d.name;
@@ -162,31 +185,39 @@ bool register_classes() {
     return true;
 }
 
-HMENU load_menu(std::uint16_t id) {
+platform::UniqueMenu load_menu(std::uint16_t id) {
     try {
         const auto t = g.store->menu_template(id);
-        return LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data()));
+        return platform::UniqueMenu(LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data())));
     } catch (const std::exception& x) {
         log(std::string("menu ") + std::to_string(id) + ": " + x.what());
-        return nullptr;
+        return {};
     }
 }
 
-HACCEL load_accelerators() {
+platform::UniqueAccelerators load_accelerators() {
     try {
         std::vector<ACCEL> a;
         for (const fmt::Accel16& e : g.store->accelerators("MAINACCEL"))
             a.push_back(ACCEL{static_cast<BYTE>(e.flags & 0x7f), e.key, e.cmd});
-        if (a.empty()) return nullptr;
-        return CreateAcceleratorTableW(a.data(), static_cast<int>(a.size()));
+        if (a.empty()) return {};
+        return platform::UniqueAccelerators(CreateAcceleratorTableW(a.data(), static_cast<int>(a.size())));
     } catch (const std::exception& x) {
         log(std::string("MainAccel: ") + x.what());
-        return nullptr;
+        return {};
     }
 }
 
 // Releases the intro's canvas and logic before the renderer goes (install_state_hooks).
 void release_intro();
+
+// Releases the renderer after the objects whose end still reads it: the intro's (its images
+// belong to the renderer's palette) and the wave's Blitter. A second call does nothing.
+void release_renderer() {
+    release_intro();
+    hud::release_wave();
+    g.gfx.reset();
+}
 
 // The message loop of seg2:0x0 (timing.md "Message loop and idle step").
 int message_loop() {
@@ -228,7 +259,7 @@ int message_loop() {
         // TranslateAccelerator only while the main window is active [BYTES seg2:0x196]; the
         // IsDialogMessage calls for DGROUP:0x9460 and DGROUP:0xd1e come with those windows.
         if (g.accel && g.main && GetActiveWindow() == g.main &&
-            TranslateAcceleratorW(g.main, g.accel, &m))
+            TranslateAcceleratorW(g.main, g.accel.get(), &m))
             continue;
         if (HWND nav = nav::window(); nav && IsDialogMessageW(nav, &m)) continue;  // [BYTES seg2:0x1dc]
         TranslateMessage(&m);
@@ -299,9 +330,8 @@ int run(HINSTANCE instance) {
     std::vector<std::filesystem::path> args;
     {
         int argc = 0;
-        LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-        for (int i = 1; argv && i < argc; ++i) args.emplace_back(argv[i]);
-        if (argv) LocalFree(argv);
+        const platform::UniqueLocalMemory<LPWSTR*> argv(CommandLineToArgvW(GetCommandLineW(), &argc));
+        for (int i = 1; argv && i < argc; ++i) args.emplace_back(argv.get()[i]);
     }
     // --ini is optional (ADR 0004 decision 2).
     const shell::OptionsResult opts = shell::parse_options(args);
@@ -312,11 +342,12 @@ int run(HINSTANCE instance) {
     // Step 3: single instance, done before the install step and the INI resolution, so two
     // copies never install at once. Win32 has no hPrevInstance; a named mutex stands in for
     // it (ADR 0010) [DESIGN]. DEMO and PLAY forwarding to the first instance (seg6:0x1c0c,
-    // seg6:0x1309) is M3 [OPEN].
-    HANDLE mutex = CreateMutexW(nullptr, TRUE, L"Local\\InnerSpacePort.SingleInstance");
+    // seg6:0x1309) is M3 [OPEN]. The handle is closed on every return of run(); the owner reads
+    // no error code, so GetLastError still holds CreateMutexW's.
+    const platform::UniqueKernelHandle mutex(
+        CreateMutexW(nullptr, TRUE, L"Local\\InnerSpacePort.SingleInstance"));
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         fail_box(kAnotherInstance);  // seg6:0x1305
-        CloseHandle(mutex);
         return 0;
     }
     // The install step (ADR 0008 decision 1) [DESIGN]: --install runs it and exits.
@@ -413,10 +444,8 @@ int run(HINSTANCE instance) {
     if (!register_classes()) return 0;
 
     // Step 13: display capabilities [BYTES seg6:0x170b-0x177c].
-    if (HDC dc = CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr)) {
-        g.depth = std::max(GetDeviceCaps(dc, BITSPIXEL), GetDeviceCaps(dc, PLANES));
-        DeleteDC(dc);
-    }
+    if (const platform::UniqueDc dc(CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr)); dc)
+        g.depth = std::max(GetDeviceCaps(dc.get(), BITSPIXEL), GetDeviceCaps(dc.get(), PLANES));
 
     // Step 14: menu 101; attached only when Menu is non-zero [BYTES seg6:0x17f5-0x189a].
     g.menu = load_menu(101);
@@ -449,8 +478,14 @@ int run(HINSTANCE instance) {
     install_hall_hooks(g);    // src/hall/hooks.cpp: state 8 (M5 s4 integrate, HALL binding 1)
     // The result is discarded; DGROUP:0x16 comes from WM_CREATE [BYTES seg2:0x390].
     CreateWindowExW(0, kMainClass, title.c_str(), style, x, y, w, h, nullptr,
-                    g.keys.menu ? g.menu : nullptr, instance, nullptr);
-    if (!g.main) return 0;
+                    g.keys.menu ? g.menu.get() : nullptr, instance, nullptr);
+    if (!g.main) {
+        // A creation that failed destroyed the menu it was given along with the window, or never
+        // took it, and the program cannot tell which: the owner lets it go to the process's exit,
+        // so that it is never destroyed twice [DESIGN].
+        if (g.keys.menu) static_cast<void>(g.menu.release());
+        return 0;
+    }
     log_window("after CreateWindow");
     if (g.keys.full && shell::read_on_top(*g.ini))  // seg6:0x18aa-0x18d3
         SetWindowPos(g.main, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
@@ -465,14 +500,11 @@ int run(HINSTANCE instance) {
     g.accel = load_accelerators();
     const int code = message_loop();
 
-    if (g.accel) DestroyAcceleratorTable(g.accel);
-    if (g.icon) DestroyIcon(g.icon);
-    release_intro();  // the intro's images belong to the renderer's palette
-    g.gfx.reset();
-    if (mutex) {
-        ReleaseMutex(mutex);
-        CloseHandle(mutex);
-    }
+    g.accel.reset();      // DestroyAcceleratorTable
+    g.icon.reset();       // DestroyIcon, after the message loop: the seven classes borrow it
+    release_renderer();
+    // Ends the mutex's ownership; the owner closes the handle at the end of run().
+    if (mutex) ReleaseMutex(mutex.get());
     log("exit " + std::to_string(code));
     return code;
 }
@@ -573,7 +605,7 @@ void read_rate_settings(Tick now) {
     g.keys.border = b.border;  // seg6:0xd51
     g.keys.menu = b.menu;      // seg6:0xd57
     // SetWindowWord(GWW_ID) sets a top-level window's menu in Win16 [BYTES seg6:0xd72].
-    SetMenu(g.main, g.keys.menu ? g.menu : nullptr);
+    SetMenu(g.main, g.keys.menu ? g.menu.get() : nullptr);
     DrawMenuBar(g.main);                  // seg6:0xd7b
     g.start_cursor.y = 0x244;             // seg6:0xd80: DGROUP:0x1d4a = 0x244
     g.relayout = true;                    // seg6:0xd86: DGROUP:0x1038 = 1
@@ -857,10 +889,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             if (on) timeEndPeriod(1);
         }
     } const period;
+    is::app::log_gui_objects("start-up");
+    int code = 1;
     try {
-        return is::app::run(instance);
+        code = is::app::run(instance);
     } catch (const std::exception& x) {
         is::app::log(std::string("fatal: ") + x.what());
-        return 1;
     }
+    // For the early returns and the exceptions, which leave run() before its own call: the
+    // statics' order of destruction would not keep the renderer alive for its users.
+    is::app::release_renderer();
+    // After run(): every owner of run() has let go; the static ones (App's, the other
+    // directories' pools) still hold what they hold to the program's end.
+    is::app::log_gui_objects("exit");
+    return code;
 }

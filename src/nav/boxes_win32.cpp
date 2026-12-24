@@ -4,6 +4,8 @@
 
 #include <string>
 
+#include "platform/handles_win32.h"
+
 namespace is::nav {
 
 namespace {
@@ -31,6 +33,9 @@ HWND make(HWND nav, HINSTANCE instance, const wchar_t* cls, const std::string& t
 
 }  // namespace
 
+// `font` is borrowed (DGROUP:0x90fe, the program's): the controls keep it through WM_SETFONT,
+// and the program deletes it only after the Navigation window and these children are gone
+// (nav.h Host::font).
 int create_boxes(HWND nav, HINSTANCE instance, HFONT font,
                  const std::function<std::string(int)>& lang, const settings::IniFile* ini) {
     RECT c{};
@@ -46,12 +51,10 @@ int create_boxes(HWND nav, HINSTANCE instance, HFONT font,
     // released to the main window's handle [BYTES seg6:0x2642 seg6:0x2658]. The port releases it
     // to the window it came from [DESIGN].
     int ext = 0;
-    if (HDC dc = GetDC(nav)) {
-        HGDIOBJ old = font ? SelectObject(dc, font) : nullptr;
+    if (const platform::WindowDc dc(nav); dc) {
+        const platform::SelectGuard font_selected(dc.get(), font);  // borrowed, put back first
         SIZE sz{};
-        if (GetTextExtentPoint32A(dc, kExtentText, 4, &sz)) ext = sz.cy;
-        if (old) SelectObject(dc, old);
-        ReleaseDC(nav, dc);
+        if (GetTextExtentPoint32A(dc.get(), kExtentText, 4, &sz)) ext = sz.cy;
     }
     for (const auto& cb : combos()) {
         HWND h = make(nav, instance, L"combobox", "", kComboStyle, create_box(cb.id, c.right, ext), cb.id);

@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <exception>
+#include <utility>
 
 #include "gfx/gfx.h"
 #include "world/rock_images.h"
@@ -24,17 +25,18 @@ GdiBlitter::~GdiBlitter() {
     }
     // An owned brush may still be selected into the surface DC (the radar callbacks leave theirs
     // selected, as the original does): a stock brush goes back first (M3 s2 fixer, review L2).
+    // These selections span calls, so no guard holds them; they are undone here, before the
+    // pools let go of their owned objects.
     if (HDC d = gfx_.dc()) SelectObject(d, GetStockObject(WHITE_BRUSH));
     for (auto& [id, img] : images_)
         if (img && img->hdc()) SelectObject(img->hdc(), GetStockObject(WHITE_BRUSH));
-    for (auto& [id, b] : brushes_)
-        if (b.owned && b.h) DeleteObject(b.h);
+    retired_brushes_.clear();
+    brushes_.clear();  // deletes the owned brushes; the borrowed ones stay their owners'
     // A created pen may still be selected: the stock black pen goes back first (M4 s7 TETHER).
     if (HDC d = gfx_.dc()) SelectObject(d, GetStockObject(BLACK_PEN));
     for (auto& [id, img] : images_)
         if (img && img->hdc()) SelectObject(img->hdc(), GetStockObject(BLACK_PEN));
-    for (auto& [id, p] : pens_)
-        if (p.owned && p.h) DeleteObject(p.h);
+    pens_.clear();  // deletes the owned pens
 }
 
 HDC GdiBlitter::clip(DcId id, HDC d) const {
@@ -59,7 +61,7 @@ DcId GdiBlitter::bind(std::shared_ptr<gfx::Surface> image) {
 BrushId GdiBlitter::bind_brush(HBRUSH brush) {
     if (!brush) return kBrushNone;
     const BrushId id = next_brush_++;
-    brushes_[id] = Brush{brush, false};
+    brushes_[id] = platform::MaybeOwnedBrush::borrowed(brush);  // the caller's: never deleted here
     return id;
 }
 
@@ -78,7 +80,7 @@ HBRUSH GdiBlitter::hbrush(BrushId id) const {
     if (id >= kBrushStock && id <= kBrushStock + BLACK_BRUSH)
         return static_cast<HBRUSH>(GetStockObject(id - kBrushStock));
     const auto it = brushes_.find(id);
-    return it == brushes_.end() ? nullptr : it->second.h;
+    return it == brushes_.end() ? nullptr : it->second.get();
 }
 
 BrushId GdiBlitter::brush_id(HBRUSH h) {
@@ -86,7 +88,7 @@ BrushId GdiBlitter::brush_id(HBRUSH h) {
     for (int s = WHITE_BRUSH; s <= BLACK_BRUSH; ++s)
         if (GetStockObject(s) == h) return static_cast<BrushId>(kBrushStock + s);
     for (const auto& [id, b] : brushes_)
-        if (b.h == h) return id;
+        if (b.get() == h) return id;
     return bind_brush(h);  // a brush the DC held before: known from now on, not owned
 }
 
@@ -218,11 +220,33 @@ DcId GdiBlitter::load_graphic(int id, int mode, int arg) {
 }
 
 BrushId GdiBlitter::create_solid_brush(std::uint32_t colorref) {
-    HBRUSH h = CreateSolidBrush(gfx_.dc_colour(colorref));
+    platform::UniqueBrush h(CreateSolidBrush(gfx_.dc_colour(colorref)));
     if (!h) return kBrushNone;
     const BrushId id = next_brush_++;
-    brushes_[id] = Brush{h, true};
+    brushes_[id] = std::move(h);  // owned: deleted with the blitter
     return id;
+}
+
+bool GdiBlitter::brush_selected(HBRUSH brush) const {
+    if (HDC d = gfx_.dc(); d && GetCurrentObject(d, OBJ_BRUSH) == brush) return true;
+    for (const auto& [id, img] : images_)
+        if (img && img->hdc() && GetCurrentObject(img->hdc(), OBJ_BRUSH) == brush) return true;
+    return false;
+}
+
+void GdiBlitter::delete_brush(BrushId brush) {
+    const auto made = brushes_.find(brush);
+    if (made == brushes_.end() || !made->second.owned()) return;
+    retired_brushes_.insert(brush);
+    for (auto id = retired_brushes_.begin(); id != retired_brushes_.end();) {
+        const auto it = brushes_.find(*id);
+        if (it != brushes_.end() && brush_selected(it->second.get())) {
+            ++id;
+            continue;
+        }
+        if (it != brushes_.end()) brushes_.erase(it);  // the owner deletes the brush
+        id = retired_brushes_.erase(id);
+    }
 }
 
 // CreateBitmap(8, 8, 1, 1, rows) and CreatePatternBrush, as seg10:0xd8-0x10f makes
@@ -232,13 +256,15 @@ BrushId GdiBlitter::create_solid_brush(std::uint32_t colorref) {
 BrushId GdiBlitter::create_pattern_brush(const std::uint8_t (&rows)[8]) {
     std::uint8_t bits[16] = {};
     for (int i = 0; i < 8; ++i) bits[2 * i] = rows[i];
-    HBITMAP bm = CreateBitmap(8, 8, 1, 1, bits);
-    if (!bm) return kBrushNone;
-    HBRUSH h = CreatePatternBrush(bm);
-    DeleteObject(bm);
+    platform::UniqueBrush h;
+    {
+        const platform::UniqueBitmap bm(CreateBitmap(8, 8, 1, 1, bits));
+        if (!bm) return kBrushNone;
+        h = platform::UniqueBrush(CreatePatternBrush(bm.get()));
+    }  // the bitmap is deleted here, at once
     if (!h) return kBrushNone;
     const BrushId id = next_brush_++;
-    brushes_[id] = Brush{h, true};
+    brushes_[id] = std::move(h);  // owned: deleted with the blitter
     return id;
 }
 
@@ -247,10 +273,10 @@ BrushId GdiBlitter::create_pattern_brush(const std::uint8_t (&rows)[8]) {
 // 0007): the ropes' RGB COLORREFs reach the 8-bit surface by its colour rule [BYTES
 // seg12:0x3289 seg10:0x4db2-0x4df3].
 PenId GdiBlitter::create_pen(int style, int width, std::uint32_t colorref) {
-    HPEN h = CreatePen(style, width, gfx_.dc_colour(colorref));
+    platform::UniquePen h(CreatePen(style, width, gfx_.dc_colour(colorref)));
     if (!h) return kPenNone;
     const PenId id = next_pen_++;
-    pens_[id] = Pen{h, true};
+    pens_[id] = std::move(h);  // owned: deleted by delete_pen or with the blitter
     return id;
 }
 
@@ -258,7 +284,7 @@ HPEN GdiBlitter::hpen(PenId id) const {
     if (id >= kPenStock + WHITE_PEN && id <= kPenStock + NULL_PEN)
         return static_cast<HPEN>(GetStockObject(id - kPenStock));
     const auto it = pens_.find(id);
-    return it == pens_.end() ? nullptr : it->second.h;
+    return it == pens_.end() ? nullptr : it->second.get();
 }
 
 PenId GdiBlitter::pen_id(HPEN h) {
@@ -266,9 +292,9 @@ PenId GdiBlitter::pen_id(HPEN h) {
     for (int s = WHITE_PEN; s <= NULL_PEN; ++s)
         if (GetStockObject(s) == h) return static_cast<PenId>(kPenStock + s);
     for (const auto& [id, p] : pens_)
-        if (p.h == h) return id;
+        if (p.get() == h) return id;
     const PenId id = next_pen_++;  // a pen the DC held before: known from now on, not owned
-    pens_[id] = Pen{h, false};
+    pens_[id] = platform::MaybeOwnedPen::borrowed(h);
     return id;
 }
 
@@ -280,12 +306,11 @@ PenId GdiBlitter::select_pen(DcId dc, PenId pen) {
 }
 
 // DeleteObject(pen): the original deletes a pen after it selected the old one back
-// [BYTES seg12:0x32c8]; a stock pen is never deleted.
+// [BYTES seg12:0x32c8]; a stock pen is never deleted, nor a pen the blitter only knows.
 void GdiBlitter::delete_pen(PenId pen) {
     const auto it = pens_.find(pen);
-    if (it == pens_.end() || !it->second.owned) return;
-    if (it->second.h) DeleteObject(it->second.h);
-    pens_.erase(it);
+    if (it == pens_.end() || !it->second.owned()) return;
+    pens_.erase(it);  // the owner deletes the pen
 }
 
 void GdiBlitter::move_to(DcId dc, int x, int y) {

@@ -41,6 +41,8 @@
 #ifdef _WIN32
 #include <windows.h>
 
+#include "platform/handles_win32.h"
+
 #include "gfx/gfx.h"
 #include "gfx/surface.h"
 #include "gfx/wing_cut.h"
@@ -907,10 +909,12 @@ TEST_CASE("size sites: ordinal 15's window outside the mask is clipped as GDI cl
     for (int y = 0; y < is::gfx::kWingMaskH; ++y)
         for (int x = 0; x < is::gfx::kWingMaskW; ++x)
             if (m.at(x, y)) bits[static_cast<std::size_t>(y) * stride + x / 8] |= static_cast<std::uint8_t>(0x80 >> (x % 8));
-    HBITMAP mono = CreateBitmap(is::gfx::kWingMaskW, is::gfx::kWingMaskH, 1, 1, bits.data());
+    is::platform::UniqueBitmap mono(CreateBitmap(is::gfx::kWingMaskW, is::gfx::kWingMaskH, 1, 1, bits.data()));
     REQUIRE(mono);
-    HDC mdc = CreateCompatibleDC(nullptr);
-    HGDIOBJ old = SelectObject(mdc, mono);
+    is::platform::UniqueDc mono_dc(CreateCompatibleDC(nullptr));
+    // The mask selected into its DC until the end of the case, also when a REQUIRE below ends it.
+    const is::platform::BitmapDc mask(std::move(mono_dc), std::move(mono));
+    const HDC mdc = mask.dc();
     for (int s : {100, 106, 120})
         for (int D : {0, 3, 10}) {
             CAPTURE(s);
@@ -929,8 +933,5 @@ TEST_CASE("size sites: ordinal 15's window outside the mask is clipped as GDI cl
                     diff += (img->at(x, y) != 0) != (keep[static_cast<std::size_t>(y) * s + x] != 0);
             CHECK(diff == 0);
         }
-    SelectObject(mdc, old);
-    DeleteDC(mdc);
-    DeleteObject(mono);
 }
 #endif

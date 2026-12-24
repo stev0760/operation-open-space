@@ -30,6 +30,7 @@
 #include "gfx/gfx.h"
 #include "gfx/launch_ship.h"
 #include "gfx/pad.h"
+#include "platform/handles_win32.h"
 #include "world/visit.h"
 
 namespace is::dialogs {
@@ -183,8 +184,12 @@ private:
         bool started = false;
     } jet_;
     gfx::ImagePtr scene_img_;  // DGROUP:0x9294 in DGROUP:0x929a [OPEN: seg15:0x1328, which may free it, is unread]
-    HFONT font_ = nullptr;
-    HGDIOBJ old_font_ = nullptr;
+    // The monitor's font, made at the first monitor_begin and kept for the object's life
+    // (verified claim 11) [BYTES seg16:0x2f07-0x2f28].
+    platform::UniqueFont font_;
+    // font_ selected into the screen DC from monitor_begin to monitor_end. Declared after font_:
+    // an object destroyed between the two puts the DC's font back before font_ is deleted.
+    platform::SelectGuard font_selected_;
     int saved_dc_ = 0;
     int incoming_ = 0;
 };

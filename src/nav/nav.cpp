@@ -12,6 +12,7 @@
 #include "gfx/surface.h"
 #include "nav/files.h"
 #include "nav/nav_rules.h"
+#include "platform/handles_win32.h"
 #include "settings/settings.h"
 
 namespace is::nav {
@@ -23,17 +24,19 @@ public:
     std::string lang(int id) override;
 };
 
-// The window's parts that live from WM_CREATE to the close.
+// The window's parts that live from WM_CREATE to the close. The three bitmaps are owned here
+// and deleted by free_gdi() at seg6:0x2ebc's step [BYTES seg6:0x2fa0 seg6:0x2fbf]; they are
+// selected into a memory DC only within one draw, never left selected.
 struct Live {
     std::shared_ptr<Fs> fs;
     std::unique_ptr<Walker> walker;
     std::unique_ptr<Tree> tree;
     std::unique_ptr<IconReader> icons;
     Game game;
-    HBITMAP fldr = nullptr;     // DGROUP:0x6aec, IGRAPHIC.DLL BITMAP FLDR
-    HBITMAP files = nullptr;    // DGROUP:0x6aee, IGRAPHIC.DLL BITMAP FILES
-    HBITMAP preview = nullptr;  // DGROUP:0x94ba, 32 x 32
-    std::uint32_t* preview_bits = nullptr;
+    platform::UniqueBitmap fldr;     // DGROUP:0x6aec, IGRAPHIC.DLL BITMAP FLDR
+    platform::UniqueBitmap files;    // DGROUP:0x6aee, IGRAPHIC.DLL BITMAP FILES
+    platform::UniqueBitmap preview;  // DGROUP:0x94ba, 32 x 32
+    std::uint32_t* preview_bits = nullptr;  // the bits of `preview`: valid while it lives
 };
 
 Host g_host;
@@ -112,22 +115,19 @@ void run(HDC dc, const std::vector<Op>& ops) {
     for (const Op& o : ops) {
         switch (o.kind) {
         case Op::Kind::kLine: {
-            HPEN pen = CreatePen(PS_SOLID, 1, colour(o.colour));
-            HGDIOBJ old = SelectObject(dc, pen);
+            const platform::UniquePen pen(CreatePen(PS_SOLID, 1, colour(o.colour)));
+            const platform::SelectGuard pen_selected(dc, pen.get());  // out of dc before the pen goes
             MoveToEx(dc, o.x0, o.y0, nullptr);
             LineTo(dc, o.x1, o.y1);
-            SelectObject(dc, old);
-            DeleteObject(pen);
             break;
         }
         case Op::Kind::kRect: {
-            HPEN pen = CreatePen(PS_SOLID, 1, colour(o.colour));
-            HGDIOBJ old_pen = SelectObject(dc, pen);
-            HGDIOBJ old_brush = SelectObject(dc, GetStockObject(o.filled ? LTGRAY_BRUSH : NULL_BRUSH));
+            // The pen, then the stock brush, selected; put back brush first, then pen, then the
+            // pen deleted: the guards' order of declaration.
+            const platform::UniquePen pen(CreatePen(PS_SOLID, 1, colour(o.colour)));
+            const platform::SelectGuard pen_selected(dc, pen.get());
+            const platform::SelectGuard brush_selected(dc, GetStockObject(o.filled ? LTGRAY_BRUSH : NULL_BRUSH));
             Rectangle(dc, o.x0, o.y0, o.x1, o.y1);
-            SelectObject(dc, old_brush);
-            SelectObject(dc, old_pen);
-            DeleteObject(pen);
             break;
         }
         case Op::Kind::kPixel:
@@ -137,16 +137,16 @@ void run(HDC dc, const std::vector<Op>& ops) {
             if ((o.colour & 0xFFFFFFu) == 0) {
                 PatBlt(dc, o.x0, o.y0, o.x1, o.y1, BLACKNESS);
             } else {
-                HBRUSH b = CreateSolidBrush(colour(o.colour));
-                HGDIOBJ old = SelectObject(dc, b);
+                const platform::UniqueBrush b(CreateSolidBrush(colour(o.colour)));
+                const platform::SelectGuard selected(dc, b.get());  // out of dc before the brush goes
                 PatBlt(dc, o.x0, o.y0, o.x1, o.y1, PATCOPY);
-                SelectObject(dc, old);
-                DeleteObject(b);
             }
             break;
         case Op::Kind::kText: {
-            HFONT f = CreateFontA(o.height, o.width, 0, 0, o.weight, 0, 0, 0, 0, 0, 0, 2, 0x22, o.face.c_str());
-            HGDIOBJ old = SelectObject(dc, f);
+            const platform::UniqueFont f(
+                CreateFontA(o.height, o.width, 0, 0, o.weight, 0, 0, 0, 0, 0, 0, 2, 0x22, o.face.c_str()));
+            // Put back after the DC's attributes below, then the font deleted, at the case's end.
+            const platform::SelectGuard selected(dc, f.get());
             const UINT align = SetTextAlign(dc, o.align);
             const COLORREF tc = SetTextColor(dc, colour(o.colour));
             const COLORREF bk = SetBkColor(dc, colour(o.bk));
@@ -157,8 +157,6 @@ void run(HDC dc, const std::vector<Op>& ops) {
             SetBkColor(dc, bk);
             SetTextColor(dc, tc);
             SetTextAlign(dc, align);
-            SelectObject(dc, old);
-            DeleteObject(f);
             break;
         }
         }
@@ -167,7 +165,7 @@ void run(HDC dc, const std::vector<Op>& ops) {
 
 // A colour bitmap of a DIB with its own colours [DESIGN: LoadBitmap made a device bitmap; the
 // window draws on a true-colour desktop].
-HBITMAP colour_bitmap(const fmt::Dib& d) {
+platform::UniqueBitmap colour_bitmap(const fmt::Dib& d) {
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof bi.bmiHeader;
     bi.bmiHeader.biWidth = d.width;
@@ -176,7 +174,7 @@ HBITMAP colour_bitmap(const fmt::Dib& d) {
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
     void* bits = nullptr;
-    HBITMAP h = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    platform::UniqueBitmap h(CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
     if (!h || !bits) return h;
     const std::vector<std::uint32_t> px = fmt::to_bgra(d);
     std::copy(px.begin(), px.end(), static_cast<std::uint32_t*>(bits));
@@ -186,29 +184,28 @@ HBITMAP colour_bitmap(const fmt::Dib& d) {
 // seg10:0x6d38 (ISPACE ordinal 3), LoadBitmap from IGRAPHIC.DLL [BYTES seg6:0x2401 seg6:0x2404]:
 // a black-and-white DIB becomes a monochrome bitmap, as LoadBitmap made it, so its blits take
 // the DC's text and background colours [REF Win16 SDK LoadBitmap].
-HBITMAP load_bitmap(const char* name) {
+platform::UniqueBitmap load_bitmap(const char* name) {
     const assets::AssetStore* store = g_host.store ? g_host.store() : nullptr;
-    if (!store) return nullptr;
+    if (!store) return {};
     try {
         const fmt::Dib d = store->bitmap(name);
         if (gfx::is_black_and_white(d)) {
             const std::vector<std::uint8_t> bits = gfx::dib_mono_bits(d);
-            return CreateBitmap(d.width, d.height, 1, 1, bits.data());
+            return platform::UniqueBitmap(CreateBitmap(d.width, d.height, 1, 1, bits.data()));
         }
         return colour_bitmap(d);
     } catch (const std::exception& x) {
         log(std::string("navigation: IGRAPHIC.DLL BITMAP ") + name + ": " + x.what());
-        return nullptr;
+        return {};
     }
 }
 
 void free_gdi() {
-    // seg6:0x2ebc deletes DGROUP:0x6aec[0 ... 1] and DGROUP:0x94ba [BYTES seg6:0x2fa0 seg6:0x2fbf].
-    for (HBITMAP* b : {&g_live.fldr, &g_live.files, &g_live.preview})
-        if (*b) {
-            DeleteObject(*b);
-            *b = nullptr;
-        }
+    // seg6:0x2ebc deletes DGROUP:0x6aec[0 ... 1] and DGROUP:0x94ba [BYTES seg6:0x2fa0 seg6:0x2fbf],
+    // in this order. The owners would go at the program's end; the reset keeps them to this step.
+    g_live.fldr.reset();
+    g_live.files.reset();
+    g_live.preview.reset();
     g_live.preview_bits = nullptr;
 }
 
@@ -222,7 +219,7 @@ void ensure_preview() {
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
     void* bits = nullptr;
-    g_live.preview = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    g_live.preview = platform::UniqueBitmap(CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
     g_live.preview_bits = static_cast<std::uint32_t*>(bits);
     if (g_live.preview_bits)
         std::fill(g_live.preview_bits, g_live.preview_bits + fmt::kIconCell * fmt::kIconCell, 0xFF000000u);
@@ -259,12 +256,13 @@ void render_preview(const Preview& p) {
         break;
     }
     case Preview::Kind::kPlaceholder: {  // seg9:0x352(dc, 0, 0, 32, 0, name) [BYTES seg6:0x455c]
-        HDC mem = CreateCompatibleDC(nullptr);
-        HGDIOBJ old = SelectObject(mem, g_live.preview);
-        run(mem, placeholder(0, 0, fmt::kIconCell, 0, p.name, g_drive));
-        SelectObject(mem, old);
-        DeleteDC(mem);
-        GdiFlush();
+        {
+            const platform::UniqueDc mem(CreateCompatibleDC(nullptr));
+            // g_live's bitmap, put back out of mem before mem is deleted (the bitmap stays)
+            const platform::SelectGuard selected(mem.get(), g_live.preview.get());
+            run(mem.get(), placeholder(0, 0, fmt::kIconCell, 0, p.name, g_drive));
+        }
+        GdiFlush();  // after the DC is gone
         break;
     }
     }
@@ -279,22 +277,18 @@ void draw_status(HDC dc, bool paint) {
     if (paint) run(dc, preview_frame(c.right));
     ensure_preview();
     if (!g_live.preview) return;
-    HDC mem = CreateCompatibleDC(dc);
-    HGDIOBJ old = SelectObject(mem, g_live.preview);
+    const platform::UniqueDc mem(CreateCompatibleDC(dc));
+    // g_live's bitmap, put back out of mem before mem is deleted (the bitmap stays)
+    const platform::SelectGuard selected(mem.get(), g_live.preview.get());
     const Rect r = preview_rect(c.right);
     const int mode = SetStretchBltMode(dc, COLORONCOLOR);
-    StretchBlt(dc, r.x, r.y, r.w, r.h, mem, 0, 0, fmt::kIconCell, fmt::kIconCell, SRCCOPY);
+    StretchBlt(dc, r.x, r.y, r.w, r.h, mem.get(), 0, 0, fmt::kIconCell, fmt::kIconCell, SRCCOPY);
     SetStretchBltMode(dc, mode);
-    SelectObject(mem, old);
-    DeleteDC(mem);
 }
 
 void draw_status_now() {  // seg6:0x5b4c(0, 0): GetDC of the window
     if (!g_nav) return;
-    if (HDC dc = GetDC(g_nav)) {
-        draw_status(dc, false);
-        ReleaseDC(g_nav, dc);
-    }
+    if (const platform::WindowDc dc(g_nav); dc) draw_status(dc.get(), false);
 }
 
 // ---- the lists
@@ -481,24 +475,23 @@ void draw_tree_row(const DRAWITEMSTRUCT* d) {
         h.left = look.highlight_left;
         FillRect(dc, &h, GetSysColorBrush(COLOR_HIGHLIGHT));
     }
-    HGDIOBJ old_font = g_host.font ? SelectObject(dc, g_host.font) : nullptr;
+    // DGROUP:0x90fe, the program's font (borrowed), into the item's DC (borrowed).
+    platform::SelectGuard font_selected(dc, g_host.font);
     for (const Segment& s : look.lines) {  // the DC's current pen [BYTES seg6:0x4ba5]
         MoveToEx(dc, s.x0, s.y0, nullptr);
         LineTo(dc, s.x1, s.y1);
     }
     if (g_live.fldr) {
-        HDC mem = CreateCompatibleDC(dc);
-        HGDIOBJ old = SelectObject(mem, g_live.fldr);
-        BitBlt(dc, look.glyph_left, look.glyph_top, kFolderW, kFolderH, mem, kFolderMaskX, 0, SRCAND);
-        BitBlt(dc, look.glyph_left, look.glyph_top, kFolderW, kFolderH, mem, look.glyph_x, 0, SRCPAINT);
-        SelectObject(mem, old);
-        DeleteDC(mem);
+        const platform::UniqueDc mem(CreateCompatibleDC(dc));
+        const platform::SelectGuard selected(mem.get(), g_live.fldr.get());  // g_live's bitmap
+        BitBlt(dc, look.glyph_left, look.glyph_top, kFolderW, kFolderH, mem.get(), kFolderMaskX, 0, SRCAND);
+        BitBlt(dc, look.glyph_left, look.glyph_top, kFolderW, kFolderH, mem.get(), look.glyph_x, 0, SRCPAINT);
     }
     SetTextColor(dc, GetSysColor(sel ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
     SetBkMode(dc, TRANSPARENT);
     const std::wstring w = wide(look.text);
     TextOutW(dc, look.text_x, look.text_y, w.c_str(), static_cast<int>(w.size()));
-    if (old_font) SelectObject(dc, old_font);
+    font_selected.restore();  // the font back before the text colour, as written
     SetTextColor(dc, old_text);
 }
 
@@ -514,21 +507,20 @@ void draw_row(const DRAWITEMSTRUCT* d) {
     const RECT& r = d->rcItem;
     const FileRowLook look = file_row(item_text(d->hwndItem, static_cast<int>(d->itemID)), r.left, r.top);
     FillRect(dc, &r, GetSysColorBrush(sel ? COLOR_HIGHLIGHT : COLOR_WINDOW));
-    HGDIOBJ old_font = g_host.font ? SelectObject(dc, g_host.font) : nullptr;
+    // DGROUP:0x90fe, the program's font (borrowed), into the item's DC (borrowed).
+    platform::SelectGuard font_selected(dc, g_host.font);
     if (g_live.files) {
-        HDC mem = CreateCompatibleDC(dc);
-        HGDIOBJ old = SelectObject(mem, g_live.files);
-        BitBlt(dc, look.glyph_left, look.glyph_top, kFileGlyphW, kFileGlyphH, mem, kFileMaskX, 0, SRCAND);
+        const platform::UniqueDc mem(CreateCompatibleDC(dc));
+        const platform::SelectGuard selected(mem.get(), g_live.files.get());  // g_live's bitmap
+        BitBlt(dc, look.glyph_left, look.glyph_top, kFileGlyphW, kFileGlyphH, mem.get(), kFileMaskX, 0, SRCAND);
         if (look.glyph_colour) SetTextColor(dc, colour(*look.glyph_colour));
-        BitBlt(dc, look.glyph_left, look.glyph_top, kFileGlyphW, kFileGlyphH, mem, 0, 0, SRCPAINT);
-        SelectObject(mem, old);
-        DeleteDC(mem);
+        BitBlt(dc, look.glyph_left, look.glyph_top, kFileGlyphW, kFileGlyphH, mem.get(), 0, 0, SRCPAINT);
     }
     SetTextColor(dc, GetSysColor(sel ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
     SetBkMode(dc, TRANSPARENT);
     const std::wstring w = wide(look.text);
     TextOutW(dc, look.text_x, look.text_y, w.c_str(), static_cast<int>(w.size()));
-    if (old_font) SelectObject(dc, old_font);
+    font_selected.restore();  // the font back before the text colour, as written
     SetTextColor(dc, old_text);
 }
 
@@ -601,13 +593,14 @@ LRESULT handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
         // seg6:0x2021 seg6:0x2034].
         auto* m = reinterpret_cast<MEASUREITEMSTRUCT*>(l);
         int height = 14;
-        if (HDC dc = GetDC(g_host.main)) {
-            HGDIOBJ old = g_host.font ? SelectObject(dc, g_host.font) : nullptr;
+        if (const platform::WindowDc dc(g_host.main); dc) {
             TEXTMETRICW tm{};
-            GetTextMetricsW(dc, &tm);
-            if (old) SelectObject(dc, old);
-            ReleaseDC(g_host.main, dc);
-            height = tm.tmHeight + tm.tmExternalLeading + 3;
+            {
+                // DGROUP:0x90fe (borrowed), put back before the DC is released
+                const platform::SelectGuard font_selected(dc.get(), g_host.font);
+                GetTextMetricsW(dc.get(), &tm);
+            }
+            height = tm.tmHeight + tm.tmExternalLeading + 3;  // the DC goes at the block's end
             if (height < 14) height = 14;
         }
         m->itemHeight = static_cast<UINT>(height);
@@ -643,10 +636,8 @@ LRESULT handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
         break;
     case WM_PAINT: {  // InvalidateRect(h, NULL, TRUE), BeginPaint, seg6:0x5b4c(dc, 1) [BYTES seg6:0x22cf]
         InvalidateRect(h, nullptr, TRUE);
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(h, &ps);
-        if (dc) draw_status(dc, true);
-        EndPaint(h, &ps);
+        const platform::PaintDc paint(h);  // EndPaint at the return
+        if (paint) draw_status(paint.get(), true);
         return 0;
     }
     case WM_NCDESTROY:  // a window destroyed with its owner [DESIGN]
@@ -698,9 +689,9 @@ bool install(const Host& host) {
     wc.style = 0xb;  // CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS, as start-up step 12
     wc.lpfnWndProc = nav_proc;
     wc.hInstance = host.instance;
-    wc.hIcon = host.icon;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(LTGRAY_BRUSH));
+    wc.hIcon = host.icon;  // borrowed: the program's GAME icon (Host::icon)
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);  // a shared system cursor, never destroyed
+    wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(LTGRAY_BRUSH));  // a stock object
     wc.lpszClassName = kClass;
     return RegisterClassW(&wc) != 0;
 }

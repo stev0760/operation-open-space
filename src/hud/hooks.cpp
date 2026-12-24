@@ -942,7 +942,7 @@ void weapon_picture_refresh() {
                 }
                 g_canvas->set_image(Img::kWeaponSheet, weapon_sheet(table, wpn, p, wd.size));
                 compose_weapon_picture(*g_canvas, p);
-                g_canvas->set_image(Img::kWeaponOverlay, nullptr);  // DeleteObject(G) [BYTES seg11:0x3340]
+                g_canvas->set_image(Img::kWeaponOverlay, nullptr);  // G deleted (DeleteObject) [BYTES seg11:0x3340]
                 g_canvas->set_image(Img::kWeaponSheet, nullptr);    // the slot's DC stays
                 app::log("hud: seg11:0x2ff6 weapon " + std::to_string(wpn) + ": " +
                          std::to_string(g_canvas->width(Img::kWeapon)) + " x " +
@@ -1470,7 +1470,7 @@ void ProgramVisitHost::options_dialog() {
     a.env.screen_cx = GetSystemMetrics(SM_CXSCREEN);
     a.env.screen_cy = GetSystemMetrics(SM_CYSCREEN);
     a.shop = &e;
-    a.font = g.font;  // DGROUP:0x90fe
+    a.font = g.font.get();  // DGROUP:0x90fe
     app::present_frame();
     run(a);
 }
@@ -1596,7 +1596,7 @@ namespace is::app {
 
 void install_hud_hooks(App& app) {
     using namespace is::hud;
-    g_canvas = std::make_unique<GdiCanvas>(*app.gfx, [] { return g.font; });
+    g_canvas = std::make_unique<GdiCanvas>(*app.gfx, [] { return g.font.get(); });
     // The position 600 - zoom comes from the radar (links().scroll_pos); 600 - 120 before it
     // is linked [BYTES DGROUP:0xa6c].
     g_scroll = std::make_unique<ScrollBar>(
@@ -1663,7 +1663,7 @@ void install_hud_hooks(App& app) {
             const world::Defender& e = world::defender_table().at(k);
             return DefenderOwner{e.owner_pool, e.owner_rec};
         });
-        apply_menu_plan(g.menu, menu_refresh_plan(m));
+        apply_menu_plan(g.menu.get(), menu_refresh_plan(m));
     };
     world::wave_end_links().watch_windows = [](int m) { return watch_windows(m); };  // seg13:0x65f2(m)
     // seg3:0x1d0a's demo give-up calls seg4:0x78(s) [BYTES seg3:0x2223-0x2226] (WATCH binding 9);

@@ -20,6 +20,11 @@ namespace is::hud {
 // Fills world::wave_links(), the radar's links() slots, the zoom source and the wave-start call
 // (install_hud_hooks calls it).
 void install_wave(app::App& app);
+// Releases the wave's Blitter, with its images, brushes and pens. It draws on the renderer and
+// its destructor selects stock objects into the renderer's DC, so it goes before g.gfx does; the
+// HUD canvas's METAL brush, which it borrows, is out of every DC from then on [DESIGN]. A second
+// call does nothing.
+void release_wave();
 // seg9:0x22b4's rock images and seg11:0x0's radar part, once the surface exists (the HUD's
 // state-1 entry calls it after seg11:0x0's HUD loads).
 void load_wave_resources();
@@ -63,7 +68,7 @@ void weapon_panel_repaint();
 // seg13:0x5f49's inputs of icon rec (hud/target.h CellInputs::frags).
 void fill_fragment_inputs(int rec, CellInputs& in);
 // The METAL pattern brush DGROUP:0x500a of the HUD's canvas (src/hud/hooks.cpp), null before
-// seg11:0x0 ran.
+// seg11:0x0 ran; lent: the canvas owns it.
 HBRUSH metal_brush();
 }  // namespace is::hud
 #endif

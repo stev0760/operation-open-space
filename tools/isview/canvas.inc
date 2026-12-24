@@ -6,9 +6,11 @@
 namespace {
 
 struct Painter {
-    HDC dc = nullptr;
-    HDC src = nullptr;
-    HGDIOBJ src_old = nullptr;
+    HDC dc = nullptr;   // paint_canvas's memory DC, borrowed
+    HDC src = nullptr;  // paint_canvas's source DC for the images, borrowed
+    // The first image's selection into src: the DC's own bitmap goes back when the painter ends,
+    // before paint_canvas deletes the DC. Later images are selected over it.
+    is::platform::SelectGuard src_selected;
     int width = 0;  // the visible width
     int ext_w = 0, ext_h = 0;
 
@@ -22,14 +24,16 @@ struct Painter {
         TextOutW(dc, x, y, s.c_str(), static_cast<int>(s.size()));
         SIZE sz{};
         GetTextExtentPoint32W(dc, s.c_str(), static_cast<int>(s.size()), &sz);
-        if (f) SelectObject(dc, g.font);
+        if (f) SelectObject(dc, g.font.get());  // paint_canvas's font guard ends the selection
         note(x + sz.cx, y + sz.cy);
         return sz.cx;
     }
     void image(const Image& img, int sx, int sw, int x, int y, int w, int h) {
         if (!img || sw <= 0) return;
-        const HGDIOBJ prev = SelectObject(src, img.get());
-        if (!src_old) src_old = prev;
+        if (src_selected)
+            SelectObject(src, img.get());
+        else
+            src_selected = is::platform::SelectGuard(src, img.get());
         StretchBlt(dc, x, y, w, h, src, sx, 0, sw, img.h(), SRCCOPY);
         note(x + w, y + h);
     }
@@ -126,7 +130,7 @@ void paint_overview(Painter& p) {
         const int cx = x0 + static_cast<int>(i % static_cast<std::size_t>(per_row)) * cell;
         const int cy = y + static_cast<int>(i / static_cast<std::size_t>(per_row)) * (box_h + 16);
         fit(p, s.img, cx, cy, box_w, box_h);
-        p.text(cx + 2, cy + box_h + 1, num(s.id), kDim, g.small);
+        p.text(cx + 2, cy + box_h + 1, num(s.id), kDim, g.small.get());
         p.hit(cx, cy, box_w, box_h + 14, sprite_node(s.id));
     }
 }
@@ -143,7 +147,7 @@ void paint_gallery(Painter& p) {
         fit(p, t.img, cx, cy, box_w, box_h);
         std::wstring label = t.label;
         if (t.img) label += L"  " + num(t.img.w()) + L"\u00D7" + num(t.img.h());
-        p.text(cx + 2, cy + box_h + 3, label, kDim, g.small);
+        p.text(cx + 2, cy + box_h + 3, label, kDim, g.small.get());
         p.hit(cx, cy, box_w, box_h + g.small_h + 4, t.node);
     }
 }
@@ -160,10 +164,10 @@ int paint_swatches(Painter& p, int x0, int y, const std::vector<std::uint32_t>& 
         p.frame(cx - 1, cy - 1, box + 2, box + 2, kDim);
         const int index = first_index + static_cast<int>(i);
         p.text(cx, cy + box + 2, num(index) + (index == transparent ? L" T" : L""),
-               index == transparent ? kAccent : kDim, g.small);
+               index == transparent ? kAccent : kDim, g.small.get());
         wchar_t rgb[16];
         std::swprintf(rgb, 16, L"%06X", static_cast<unsigned>(c & 0xFFFFFF));
-        p.text(cx, cy + box + 2 + g.small_h, rgb, kDim, g.small);
+        p.text(cx, cy + box + 2 + g.small_h, rgb, kDim, g.small.get());
     }
     const int rows = static_cast<int>((colours.size() + 15) / 16);
     return y + rows * cell_h;
@@ -186,7 +190,7 @@ void paint_picture(Painter& p) {
     p.text(x0, y, grid, kText);
     y += g.line_h + 6;
     if (n > 1) {
-        for (int k = 0; k < n; ++k) p.text(x0 + k * fw * z + 2, y, num(k), kGrid, g.small);
+        for (int k = 0; k < n; ++k) p.text(x0 + k * fw * z + 2, y, num(k), kGrid, g.small.get());
         y += g.small_h + 2;
     }
     p.image(v.img, 0, w, x0, y, w * z, h * z);
@@ -220,7 +224,7 @@ void paint_icons(Painter& p) {
         if (!t.img) continue;
         int x = x0;
         for (int z : {1, 2, 4}) {
-            p.text(x, y, L"\u00D7" + num(z), kDim, g.small);
+            p.text(x, y, L"\u00D7" + num(z), kDim, g.small.get());
             p.image(t.img, 0, t.img.w(), x, y + g.small_h + 2, t.img.w() * z, t.img.h() * z);
             x += t.img.w() * z + 24;
         }
@@ -255,7 +259,7 @@ void paint_wave(Painter& p) {
         caption = L"No waveform: the data chunk holds no whole frame";
     else
         caption = L"No waveform: the view draws PCM whose frames each hold a whole 8-bit or 16-bit sample";
-    p.text(x0, y, caption, kDim, g.small);
+    p.text(x0, y, caption, kDim, g.small.get());
 }
 
 void paint_palette(Painter& p) {
@@ -324,47 +328,50 @@ void on_scroll(int bar, int code) {
 }
 
 void paint_canvas(HWND h) {
-    PAINTSTRUCT ps;
-    HDC dc = BeginPaint(h, &ps);
-    RECT rc;
-    GetClientRect(h, &rc);
-    const int w = std::max(1L, rc.right), hh = std::max(1L, rc.bottom);
-    HDC mem = CreateCompatibleDC(dc);
-    HBITMAP buf = CreateCompatibleBitmap(dc, w, hh);
-    const HGDIOBJ old_buf = SelectObject(mem, buf);
-    RECT all{0, 0, w, hh};
-    FillRect(mem, &all, g.bg_brush);
-    SetBkMode(mem, TRANSPARENT);
-    SetStretchBltMode(mem, COLORONCOLOR);
-    const HGDIOBJ old_font = SelectObject(mem, g.font);
-    SetViewportOrgEx(mem, -g.scroll_x, -g.scroll_y, nullptr);
+    int ext_w = 0, ext_h = 0;  // the painter's extent, for the scroll bars after the paint
+    {
+        // Released in the reverse order of declaration: the font guard puts the memory DC's own
+        // font back, the buffer comes out of the memory DC and both are deleted, then EndPaint.
+        const is::platform::PaintDc paint(h);
+        const HDC dc = paint.get();
+        RECT rc{};
+        GetClientRect(h, &rc);
+        const int w = std::max(1L, rc.right), hh = std::max(1L, rc.bottom);
+        is::platform::UniqueDc mem_dc(CreateCompatibleDC(dc));
+        is::platform::UniqueBitmap buf(CreateCompatibleBitmap(dc, w, hh));
+        const is::platform::BitmapDc buffer(std::move(mem_dc), std::move(buf));  // selects buf
+        const HDC mem = buffer.dc();
+        RECT all{0, 0, w, hh};
+        FillRect(mem, &all, g.bg_brush.get());
+        SetBkMode(mem, TRANSPARENT);
+        SetStretchBltMode(mem, COLORONCOLOR);
+        const is::platform::SelectGuard font_selected(mem, g.font.get());
+        SetViewportOrgEx(mem, -g.scroll_x, -g.scroll_y, nullptr);
+        {
+            const is::platform::UniqueDc src(CreateCompatibleDC(dc));
+            Painter p;  // after src: its guard puts src's own bitmap back before src is deleted
+            p.dc = mem;
+            p.src = src.get();
+            p.width = w;
+            g.hits.clear();
+            switch (g.view.kind) {
+            case ViewKind::kOverview: paint_overview(p); break;
+            case ViewKind::kGallery: paint_gallery(p); break;
+            case ViewKind::kBitmap: case ViewKind::kShip: case ViewKind::kBody: paint_picture(p); break;
+            case ViewKind::kIcons: paint_icons(p); break;
+            case ViewKind::kWave: paint_wave(p); break;
+            case ViewKind::kPalette: paint_palette(p); break;
+            default: text_block(p, kMargin, 12, g.view.text, kBad); break;
+            }
+            ext_w = p.ext_w;
+            ext_h = p.ext_h;
+        }
 
-    Painter p;
-    p.dc = mem;
-    p.src = CreateCompatibleDC(dc);
-    p.width = w;
-    g.hits.clear();
-    switch (g.view.kind) {
-    case ViewKind::kOverview: paint_overview(p); break;
-    case ViewKind::kGallery: paint_gallery(p); break;
-    case ViewKind::kBitmap: case ViewKind::kShip: case ViewKind::kBody: paint_picture(p); break;
-    case ViewKind::kIcons: paint_icons(p); break;
-    case ViewKind::kWave: paint_wave(p); break;
-    case ViewKind::kPalette: paint_palette(p); break;
-    default: text_block(p, kMargin, 12, g.view.text, kBad); break;
+        SetViewportOrgEx(mem, 0, 0, nullptr);
+        BitBlt(dc, 0, 0, w, hh, mem, 0, 0, SRCCOPY);
     }
-    if (p.src_old) SelectObject(p.src, p.src_old);
-    DeleteDC(p.src);
 
-    SetViewportOrgEx(mem, 0, 0, nullptr);
-    BitBlt(dc, 0, 0, w, hh, mem, 0, 0, SRCCOPY);
-    SelectObject(mem, old_font);
-    SelectObject(mem, old_buf);
-    DeleteObject(buf);
-    DeleteDC(mem);
-    EndPaint(h, &ps);
-
-    const int ew = p.ext_w + kMargin, eh = p.ext_h + kMargin;
+    const int ew = ext_w + kMargin, eh = ext_h + kMargin;
     if (ew != g.ext_w || eh != g.ext_h) {
         g.ext_w = ew;
         g.ext_h = eh;

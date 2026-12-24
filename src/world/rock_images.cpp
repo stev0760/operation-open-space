@@ -54,8 +54,9 @@ void build_rocks(Blitter& out, ImageSlotTable& images, std::int16_t& dg_740, int
         out.stretch_blt(slot(kSlotRockSmall), k * 0x1a + kEdge, kEdge, kSmall, kSmall, colour,
                         k * kBig, 0, kBig, kBig, kSrcCopy);
     }
-    // The sources are deleted [BYTES seg10:0x3e0a-0x3e5c]; the Blitter keeps no handle the
-    // slots do not hold, so nothing else is freed here.
+    // The sources are deleted [BYTES seg10:0x3e0a-0x3e5c].
+    out.delete_image(colour);
+    out.delete_image(rocks);
     // seg10:0x6308(7), (6), (9), (8), each (k, -1, -1, -1) [BYTES seg10:0x3e5c-0x3e95]: at Size 2
     // slot 9 (8) takes slot 7's (6's) unscaled image with DGROUP:0x740 = 1 and the calls for 9
     // and 8 return at once (rescale.h) (M4 s8 SIZE-SITES).
@@ -147,6 +148,9 @@ void build_gate_images(Blitter& out, ImageSlotTable& images, WaveGraphics& wg, i
             out.bit_blt(d, 2 * c + 3 * g, g, c, c, b, 0, 0, kSrcCopy);
             out.bit_blt(d, 4 * g + 3 * c, g, c, c, b, c, 0, kSrcCopy);
         }
+        // The cells are drawn: the sources go, so that no build leaves them behind [DESIGN].
+        out.delete_image(a);
+        out.delete_image(b);
     }
     for (int k = 0; k < 2; ++k) {
         const DcId d = slot(kSlotGate + k);
@@ -213,7 +217,12 @@ void create_wave_brushes(Blitter& out, WaveGraphics& wg) {
 void refresh_shot_brushes(Blitter& out) {
     WaveGraphics& wg = wave_graphics();
     create_wave_brushes(out, wg);
-    for (std::size_t n = 0; n < kShotBrushes.size(); ++n) wg.star[n] = out.create_solid_brush(kShotBrushes[n]);
+    // Each brush's successor is made before it goes: no wave start adds to the 20 [DESIGN].
+    for (std::size_t n = 0; n < kShotBrushes.size(); ++n) {
+        const BrushId last = wg.star[n];
+        wg.star[n] = out.create_solid_brush(kShotBrushes[n]);
+        if (last != kBrushNone) out.delete_brush(last);
+    }
 }
 
 // ---- seg10:0x533a (M4 s2 MISSILE)

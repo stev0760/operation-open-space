@@ -44,9 +44,8 @@ std::function<int(dialogs::AmbulanceEnv&)>& ambulance_dialog_slot() {
     return f;
 }
 
-VisitGdi::~VisitGdi() {
-    if (font_) DeleteObject(font_);
-}
+// font_selected_ puts the screen DC's font back, then font_ is deleted (the members' order).
+VisitGdi::~VisitGdi() = default;
 
 HDC VisitGdi::screen() const {
     gfx::Gfx* x = gfx_();
@@ -375,22 +374,19 @@ void VisitGdi::panels(HDC s, const world::VisitLayout& l) {
     gfx::Gfx* g = gfx_();
     GdiCanvas* cv = canvas_();
     if (!g) return;
-    HBRUSH metal = cv ? cv->metal_brush() : nullptr;  // DGROUP:0x500a
+    HBRUSH metal = cv ? cv->metal_brush() : nullptr;  // DGROUP:0x500a, the canvas's (borrowed)
     const int pw = l.panel_w, bh = l.panel_bg_h;      // DGROUP:0x6dac (= 0x3cac), DGROUP:0x6dae
     const auto fill = [&](int x) {                     // PatBlt(x, DGROUP:0x6db2 (= ry), pw, bh, PATCOPY)
-        HGDIOBJ ob = SelectObject(s, metal ? static_cast<HGDIOBJ>(metal) : GetStockObject(GRAY_BRUSH));
+        const platform::SelectGuard selected(s, metal ? static_cast<HGDIOBJ>(metal) : GetStockObject(GRAY_BRUSH));
         PatBlt(s, x, l.ry, pw, bh, PATCOPY);
-        SelectObject(s, ob);
     };
     const auto outline = [&](int x0, int x1) {         // CreatePen(PS_SOLID, 1, 0x00C0C0C0)
-        HPEN pen = CreatePen(PS_SOLID, 1, g->dc_colour(0x00c0c0c0));
-        HGDIOBJ op = SelectObject(s, pen);
+        const platform::UniquePen pen(CreatePen(PS_SOLID, 1, g->dc_colour(0x00c0c0c0)));
+        const platform::SelectGuard selected(s, pen.get());
         MoveToEx(s, x0, l.ry, nullptr);
         LineTo(s, x1, l.ry);
         LineTo(s, x1, l.ry + bh);
         LineTo(s, x0, l.ry + bh);
-        SelectObject(s, op);
-        DeleteObject(pen);
     };
     fill(l.rx);                                        // [BYTES seg16:0x2164-0x2194]
     g->palette_save(1, 0);                             // seg10:0x6da6(1, 0) [BYTES seg16:0x219d]
@@ -432,15 +428,15 @@ void VisitGdi::sloped_sides(HDC s, const world::VisitLayout& l) {
         const int c = lo16(lo16(div(mul(i, -150), N)) + 0xaa) & 0xff;            // [BYTES seg15:0x4655-0x4689]
         const int top = lo16(div(mul(i, top_d), N) + l.ry);                       // [BYTES seg15:0x469c-0x46bd]
         const int h = lo16(div(mul(i, bot_d - top_d), N) + bh);                  // [BYTES seg15:0x46c0-0x46e6]
-        HBRUSH b = CreateSolidBrush(g->dc_colour(0x02000000u | RGB(c, c, c)));    // PALETTERGB [BYTES seg15:0x46ec-0x46fb]
-        HGDIOBJ ob = SelectObject(s, b);
+        // PALETTERGB [BYTES seg15:0x46ec-0x46fb]: one brush per column pair, deleted at the end of
+        // its iteration.
+        const platform::UniqueBrush b(CreateSolidBrush(g->dc_colour(0x02000000u | RGB(c, c, c))));
+        const platform::SelectGuard selected(s, b.get());
         PatBlt(s, lo16(edge + i), top, 2, h, PATCOPY);                            // [BYTES seg15:0x4709-0x471a]
         PatBlt(s, lo16(l.rx - 2 - i), top, 2, lo16(h + 2), PATCOPY);              // [BYTES seg15:0x471f-0x473d]
-        SelectObject(s, ob);
-        DeleteObject(b);
     }
-    HPEN pen = CreatePen(PS_SOLID, 2, g->dc_colour(0));              // [BYTES seg15:0x4756-0x476c]
-    HGDIOBJ op = SelectObject(s, pen);
+    const platform::UniquePen pen(CreatePen(PS_SOLID, 2, g->dc_colour(0)));     // [BYTES seg15:0x4756-0x476c]
+    const platform::SelectGuard selected(s, pen.get());
     MoveToEx(s, lo16(edge + 2), lo16(l.ry - 1), nullptr);            // [BYTES seg15:0x476f-0x4796]
     LineTo(s, half, vy);
     MoveToEx(s, lo16(edge + 2), bottom, nullptr);                    // [BYTES seg15:0x479b-0x47c2]
@@ -449,8 +445,6 @@ void VisitGdi::sloped_sides(HDC s, const world::VisitLayout& l) {
     LineTo(s, half, vy);
     MoveToEx(s, lo16(l.rx - 2), bottom, nullptr);                    // [BYTES seg15:0x47ed-0x480e]
     LineTo(s, half, vy);
-    SelectObject(s, op);
-    DeleteObject(pen);
 }
 
 void VisitGdi::monitor_faces(HDC s, const world::VisitLayout& l) {
@@ -559,10 +553,13 @@ void VisitGdi::monitor_begin(int font_h) {
     if (!font_) {
         // CreateFont(h - 1, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x22, "Arial") (verified claim 11)
         // [BYTES seg16:0x2f07-0x2f28].
-        font_ = CreateFontW(font_h - 1, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS, L"Arial");
+        font_ = platform::UniqueFont(
+            CreateFontW(font_h - 1, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS, L"Arial"));
     }
     saved_dc_ = SaveDC(s);
-    old_font_ = SelectObject(s, font_);
+    // Undone by monitor_end; the two come in pairs (world/visit.cpp). A second begin before an
+    // end keeps the first selection's font to put back, which the end's RestoreDC puts back too.
+    if (!font_selected_) font_selected_ = platform::SelectGuard(s, font_.get());
     SetBkColor(s, gfx_()->dc_colour(0));
     SetBkMode(s, TRANSPARENT);
     SetTextAlign(s, TA_LEFT | TA_TOP);
@@ -572,8 +569,7 @@ void VisitGdi::monitor_begin(int font_h) {
 void VisitGdi::monitor_end() {
     HDC s = screen();
     if (!s) return;
-    if (old_font_) SelectObject(s, old_font_);
-    old_font_ = nullptr;
+    font_selected_.restore();  // the font comes out before the RestoreDC
     if (saved_dc_) RestoreDC(s, saved_dc_);
     saved_dc_ = 0;
 }
@@ -581,11 +577,10 @@ void VisitGdi::monitor_end() {
 int VisitGdi::text_extent(const std::string& cp1252) {
     HDC s = screen();
     if (!s || cp1252.empty()) return 0;
-    HGDIOBJ of = font_ ? SelectObject(s, font_) : nullptr;
+    const platform::SelectGuard selected(s, font_.get());
     const std::wstring w = wide1252(cp1252);
     SIZE sz{};
     GetTextExtentPoint32W(s, w.c_str(), static_cast<int>(w.size()), &sz);
-    if (of) SelectObject(s, of);
     return sz.cx;
 }
 
@@ -603,11 +598,9 @@ void VisitGdi::black(int x, int y, int w, int h) {
 void VisitGdi::block(int x, int y, int w, int h, std::uint32_t colour) {
     HDC s = screen();
     if (!s) return;
-    HBRUSH b = CreateSolidBrush(gfx_()->dc_colour(colour));  // CreateSolidBrush(0x0000FF80) [BYTES seg16:0x316b]
-    HGDIOBJ ob = SelectObject(s, b);
+    const platform::UniqueBrush b(CreateSolidBrush(gfx_()->dc_colour(colour)));  // CreateSolidBrush(0x0000FF80) [BYTES seg16:0x316b]
+    const platform::SelectGuard selected(s, b.get());
     PatBlt(s, x, y, w, h, PATCOPY);
-    SelectObject(s, ob);
-    DeleteObject(b);
 }
 
 void VisitGdi::scroll_up(int l, int t, int r, int b, int n) {
@@ -623,8 +616,8 @@ void VisitGdi::flash(int x, int y) {
     HDC s = screen();
     gfx::Gfx* g = gfx_();
     if (!s || !g) return;
-    HPEN wp = CreatePen(PS_SOLID, 1, g->dc_colour(RGB(255, 255, 255)));
-    HGDIOBJ op = SelectObject(s, wp);
+    const platform::UniquePen wp(CreatePen(PS_SOLID, 1, g->dc_colour(RGB(255, 255, 255))));
+    const platform::SelectGuard selected(s, wp.get());
     for (int i = 2; i < 200; ++i) {
         const int k = i / 10;
         MoveToEx(s, x, y - k, nullptr);
@@ -633,8 +626,6 @@ void VisitGdi::flash(int x, int y) {
         LineTo(s, x + k, y);
     }
     PatBlt(s, x - 21, y - 21, 42, 42, BLACKNESS);
-    SelectObject(s, op);
-    DeleteObject(wp);
 }
 
 void VisitGdi::save_monitor(int x, int y, int w, int h) {

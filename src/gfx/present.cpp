@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <stdexcept>
+#include <utility>
 
 #include "gfx/surface.h"
 
@@ -19,23 +20,13 @@ void fill_bgra(const std::uint8_t* src, int src_stride, int w, int h, const Devi
 }
 
 #ifdef _WIN32
-Presenter::~Presenter() {
-    if (dc_) {
-        SelectObject(dc_, old_);
-        DeleteDC(dc_);
-    }
-    if (bmp_) DeleteObject(bmp_);
-}
-
 void Presenter::ensure(int w, int h) {
-    if (w == w_ && h == h_ && bmp_) return;
-    if (dc_) {
-        SelectObject(dc_, old_);
-        DeleteDC(dc_);
-        dc_ = nullptr;
-    }
-    if (bmp_) DeleteObject(bmp_);
-    bmp_ = nullptr;
+    if (w == w_ && h == h_ && image_.bitmap()) return;
+    // The old bitmap and DC go before the new ones are made; nothing points into them after.
+    image_.reset();
+    bits_ = nullptr;
+    w_ = h_ = 0;
+    valid_ = false;
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bi.bmiHeader.biWidth = w;
@@ -44,14 +35,14 @@ void Presenter::ensure(int w, int h) {
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
     void* bits = nullptr;
-    bmp_ = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-    if (!bmp_ || !bits) throw std::runtime_error("CreateDIBSection (presenter) failed");
+    platform::UniqueBitmap bitmap(CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
+    if (!bitmap || !bits) throw std::runtime_error("CreateDIBSection (presenter) failed");
+    // A failed CreateCompatibleDC leaves the bitmap unselected: the blits then draw nothing.
+    platform::UniqueDc dc(CreateCompatibleDC(nullptr));
+    image_ = platform::BitmapDc(std::move(dc), std::move(bitmap));
     bits_ = static_cast<std::uint32_t*>(bits);
-    dc_ = CreateCompatibleDC(nullptr);
-    old_ = SelectObject(dc_, bmp_);
     w_ = w;
     h_ = h;
-    valid_ = false;
 }
 
 bool Presenter::present(HDC dst, int client_w, int client_h, int factor, const Surface& surface,
@@ -74,9 +65,9 @@ bool Presenter::present(HDC dst, int client_w, int client_h, int factor, const S
     }
     SetStretchBltMode(dst, COLORONCOLOR);
     if (factor == 1)
-        BitBlt(dst, 0, 0, w, h, dc_, 0, 0, SRCCOPY);
+        BitBlt(dst, 0, 0, w, h, image_.dc(), 0, 0, SRCCOPY);
     else
-        StretchBlt(dst, 0, 0, w * factor, h * factor, dc_, 0, 0, w, h, SRCCOPY);
+        StretchBlt(dst, 0, 0, w * factor, h * factor, image_.dc(), 0, 0, w, h, SRCCOPY);
     if (client_w > w * factor) PatBlt(dst, w * factor, 0, client_w - w * factor, client_h, BLACKNESS);
     if (client_h > h * factor) PatBlt(dst, 0, h * factor, w * factor, client_h - h * factor, BLACKNESS);
     return true;

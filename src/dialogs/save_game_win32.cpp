@@ -19,6 +19,7 @@
 #include "dialogs/hooks.h"
 #include "hud/screens.h"
 #include "nav/nav.h"
+#include "platform/handles_win32.h"
 #include "settings/settings.h"
 #include "world/cheats.h"
 #include "world/flight_hooks.h"
@@ -56,19 +57,18 @@ class Win32SaveHost final : public save::SaveHost {
 public:
     std::optional<std::vector<std::uint8_t>> read(const std::string& path, std::size_t max) override {
         const auto p = local(path);
-        HANDLE f = CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                               FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (f == INVALID_HANDLE_VALUE) return std::nullopt;
+        const platform::UniqueKernelHandle f(CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                                         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+        if (!f) return std::nullopt;
         std::vector<std::uint8_t> out;
         std::uint8_t buf[0x4000];
         while (out.size() < max) {
             const DWORD want = static_cast<DWORD>(std::min<std::size_t>(sizeof buf, max - out.size()));
             DWORD got = 0;
-            if (!ReadFile(f, buf, want, &got, nullptr) || got == 0) break;
+            if (!ReadFile(f.get(), buf, want, &got, nullptr) || got == 0) break;
             out.insert(out.end(), buf, buf + got);
         }
-        CloseHandle(f);
-        return out;
+        return out;  // the file closed here
     }
     bool write_atomic(const std::string& path, const std::vector<std::uint8_t>& bytes) override {
         // ADR 0014 decision 1 and 9 [DESIGN]: a temporary file beside the target, MoveFileExW
@@ -79,17 +79,19 @@ public:
         if (std::filesystem::create_directories(target.parent_path(), ec))
             todo_once("the save directory created, where OpenFile OF_CREATE fails", "seg6:0x885c");
         const std::filesystem::path tmp = target.wstring() + L".tmp";
-        HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (f == INVALID_HANDLE_VALUE) {
+        platform::UniqueKernelHandle f(
+            CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+        if (!f) {
             app::log("save: " + fmt::path_utf8(tmp) + " does not open for writing");
             return false;
         }
         DWORD put = 0;
         const bool wrote = bytes.empty() ||
-                           (WriteFile(f, bytes.data(), static_cast<DWORD>(bytes.size()), &put, nullptr) &&
+                           (WriteFile(f.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &put, nullptr) &&
                             put == bytes.size());
-        const bool flushed = wrote && FlushFileBuffers(f);
-        CloseHandle(f);
+        const bool flushed = wrote && FlushFileBuffers(f.get());
+        // Closed here, before the move or the delete of the same file (opened with no sharing).
+        f.reset();
         if (!flushed || !MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
             app::log("save: the write of " + fmt::path_utf8(target) + " failed (" + std::to_string(GetLastError()) +
                      "), the old file kept");
@@ -102,16 +104,15 @@ public:
     std::vector<std::string> find(const std::string& dir, const std::string& pattern) override {
         // findfirst attribute 1: plain and read-only files [BYTES seg6:0x7075 seg6:0x6836].
         std::vector<std::string> out;
-        WIN32_FIND_DATAW d;
+        WIN32_FIND_DATAW d{};
         const auto p = local(dir + pattern);
-        HANDLE h = FindFirstFileW(p.c_str(), &d);
-        if (h == INVALID_HANDLE_VALUE) return out;
+        const platform::UniqueFindHandle h(FindFirstFileW(p.c_str(), &d));
+        if (!h) return out;
         do {
             if (d.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
             out.push_back(narrow(d.cFileName));
-        } while (FindNextFileW(h, &d));
-        FindClose(h);
-        return out;
+        } while (FindNextFileW(h.get(), &d));
+        return out;  // the search closed here
     }
     std::string ini(const char* key, const char* def, std::size_t n) override {
         return g.ini ? g.ini->get_string(settings::kGameSection, key, def, n) : std::string(def);

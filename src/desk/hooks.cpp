@@ -25,6 +25,7 @@
 #include "formats/records.h"
 #include "gfx/ship_flame.h"
 #include "intro/intro.h"
+#include "platform/handles_win32.h"
 #include "settings/settings.h"
 #include "shell/rng.h"
 #include "shell/window_keys.h"
@@ -92,13 +93,12 @@ public:
         std::wstring w(static_cast<std::size_t>(n > 0 ? n : 0), L'\0');
         if (n > 0) MultiByteToWideChar(1252, 0, rel.data(), static_cast<int>(rel.size()), w.data(), n);
         const std::filesystem::path p = g.local_path / std::filesystem::path(w);
-        HANDLE f = CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-                               FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (f == INVALID_HANDLE_VALUE) return std::nullopt;
+        const platform::UniqueKernelHandle f(CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+                                                         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+        if (!f) return std::nullopt;  // INVALID_HANDLE_VALUE
         std::vector<std::uint8_t> out(0x1a9);
         DWORD got = 0;
-        if (!ReadFile(f, out.data(), static_cast<DWORD>(out.size()), &got, nullptr)) got = 0;
-        CloseHandle(f);
+        if (!ReadFile(f.get(), out.data(), static_cast<DWORD>(out.size()), &got, nullptr)) got = 0;
         out.resize(got);
         return out;
     }

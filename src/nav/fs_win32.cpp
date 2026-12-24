@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "nav/fs.h"
+#include "platform/handles_win32.h"
 
 namespace is::nav {
 
@@ -50,23 +51,21 @@ public:
         if (!native_dir_.empty() && native_dir_.back() != L'\\' && native_dir_.back() != L':')
             native_dir_ += L'\\';
         QuietErrors quiet;
-        h_ = FindFirstFileW((native_dir_ + widen(mask_)).c_str(), &d_);
-        pending_ = h_ != INVALID_HANDLE_VALUE;
+        h_.reset(FindFirstFileW((native_dir_ + widen(mask_)).c_str(), &d_));
+        pending_ = static_cast<bool>(h_);
     }
-    ~Win32Search() override {
-        if (h_ != INVALID_HANDLE_VALUE) FindClose(h_);
-    }
+    ~Win32Search() override = default;  // h_ closes the search
     Win32Search(const Win32Search&) = delete;
     Win32Search& operator=(const Win32Search&) = delete;
 
     bool next(FindEntry& out) override {
-        if (h_ == INVALID_HANDLE_VALUE) return false;
+        if (!h_) return false;
         for (;;) {
             if (pending_) {
                 pending_ = false;
             } else {
                 QuietErrors quiet;
-                if (!FindNextFileW(h_, &d_)) return false;
+                if (!FindNextFileW(h_.get(), &d_)) return false;
             }
             if (convert(out)) return true;
         }
@@ -101,7 +100,7 @@ private:
     unsigned attr_;
     std::string dir_, mask_;
     std::wstring native_dir_;
-    HANDLE h_ = INVALID_HANDLE_VALUE;
+    platform::UniqueFindHandle h_;  // the search, closed with the object
     WIN32_FIND_DATAW d_{};
     bool pending_ = false;
 };
@@ -152,22 +151,23 @@ std::string Win32Fs::alias(const std::string& dos_dir, const std::wstring& nativ
         std::vector<std::pair<std::string, std::string>> cut;  // (key, cut) in FindFirstFile order
         WIN32_FIND_DATAW d{};
         QuietErrors quiet;
-        HANDLE h = FindFirstFileW((native_dir + L"*").c_str(), &d);
-        if (h != INVALID_HANDLE_VALUE) {
-            int n = 0;
-            do {
-                if (d.cAlternateFileName[0] != L'\0') {
-                    t.reserve(narrow(d.cAlternateFileName, nullptr));
-                    continue;
-                }
-                bool lossy = false;
-                const std::string full = narrow(d.cFileName, &lossy);
-                const std::string s = short_name(full);
-                if (!lossy && s == upper(full)) t.reserve(s);
-                else cut.emplace_back(utf8(d.cFileName), s);
-            } while (++n < kMaxEntries && FindNextFileW(h, &d));
-            FindClose(h);
-        }
+        {
+            const platform::UniqueFindHandle h(FindFirstFileW((native_dir + L"*").c_str(), &d));
+            if (h) {
+                int n = 0;
+                do {
+                    if (d.cAlternateFileName[0] != L'\0') {
+                        t.reserve(narrow(d.cAlternateFileName, nullptr));
+                        continue;
+                    }
+                    bool lossy = false;
+                    const std::string full = narrow(d.cFileName, &lossy);
+                    const std::string s = short_name(full);
+                    if (!lossy && s == upper(full)) t.reserve(s);
+                    else cut.emplace_back(utf8(d.cFileName), s);
+                } while (++n < kMaxEntries && FindNextFileW(h.get(), &d));
+            }
+        }  // the search closed before the cut names are assigned
         for (const auto& c : cut) t.assign(c.first, c.second);
     }
     bool lossy = false;

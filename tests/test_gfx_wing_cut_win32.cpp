@@ -13,15 +13,18 @@
 
 #include "doctest.h"
 #include "gfx/wing_cut.h"
+#include "platform/handles_win32.h"
 
 TEST_CASE("wing cut win32: GDI draws the mask DGROUP:0x184 bit for bit as the port's table") {
-    HDC screen = GetDC(nullptr);
+    const is::platform::WindowDc screen(nullptr);
     REQUIRE(screen);
-    HDC dc = CreateCompatibleDC(screen);
-    HBITMAP bm = CreateBitmap(450, 90, 1, 1, nullptr);  // [BYTES ISPACE.DLL seg5:0x372d]
+    const is::platform::UniqueBitmap bitmap(CreateBitmap(450, 90, 1, 1, nullptr));  // [BYTES ISPACE.DLL seg5:0x372d]
+    const is::platform::UniqueDc memory(CreateCompatibleDC(screen.get()));
+    const HDC dc = memory.get();
+    const HBITMAP bm = bitmap.get();
     REQUIRE(dc);
     REQUIRE(bm);
-    HGDIOBJ old = SelectObject(dc, bm);
+    is::platform::SelectGuard selected(dc, bm);
     PatBlt(dc, 0, 0, 450, 90, BLACKNESS);   // [BYTES ISPACE.DLL seg5:0x3751-0x3762]
     PatBlt(dc, 45, 0, 46, 90, WHITENESS);   // [BYTES ISPACE.DLL seg5:0x3767-0x3778]
     PatBlt(dc, 360, 45, 90, 46, WHITENESS); // [BYTES ISPACE.DLL seg5:0x377d-0x378f]
@@ -35,7 +38,7 @@ TEST_CASE("wing cut win32: GDI draws the mask DGROUP:0x184 bit for bit as the po
     Polygon(dc, p3, 4);
     SelectObject(dc, op);
     SelectObject(dc, ob);
-    SelectObject(dc, old);
+    selected.restore();  // GetDIBits takes a bitmap no DC holds
     struct {
         BITMAPINFOHEADER h;
         RGBQUAD c[2];
@@ -49,9 +52,6 @@ TEST_CASE("wing cut win32: GDI draws the mask DGROUP:0x184 bit for bit as the po
     const int stride = ((450 + 31) / 32) * 4;
     std::vector<unsigned char> bits(static_cast<std::size_t>(stride) * 90);
     const int lines = GetDIBits(dc, bm, 0, 90, bits.data(), reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS);
-    DeleteObject(bm);
-    DeleteDC(dc);
-    ReleaseDC(nullptr, screen);
     REQUIRE(lines == 90);
     // Colour 1 is white (the mono bitmap's background), colour 0 black.
     const bool one_white = bi.c[1].rgbRed == 0xff && bi.c[1].rgbGreen == 0xff && bi.c[1].rgbBlue == 0xff;

@@ -28,9 +28,7 @@ ShipSource& program_ships() {
     return s;
 }
 
-GdiDesk::~GdiDesk() {
-    if (font_) DeleteObject(font_);
-}
+GdiDesk::~GdiDesk() = default;
 
 HDC GdiDesk::screen() const {
     gfx::Gfx* x = g();
@@ -93,9 +91,8 @@ void GdiDesk::monitor(const Rect& s) {
     const int L = s.l, T = s.t, R = s.r, B = s.b, h = B - T - 15;
     auto fill = [&](int l, int t, int r, int b, COLORREF c) {
         RECT rc{l, t, r, b};
-        HBRUSH br = CreateSolidBrush(c);
-        FillRect(d, &rc, br);
-        DeleteObject(br);
+        const platform::UniqueBrush br(CreateSolidBrush(c));
+        FillRect(d, &rc, br.get());
     };
     const COLORREF lt = x->dc_colour(RGB(192, 192, 192)), wh = x->dc_colour(RGB(255, 255, 255)),
                    bk = x->dc_colour(0), dk = colour({64, 64, 64}), gr = x->dc_colour(RGB(128, 128, 128));
@@ -111,16 +108,14 @@ void GdiDesk::monitor(const Rect& s) {
     fill(R - 2, T, R, B, dk);
     fill(L, B - 2, R, B, dk);
     auto pen_line = [&](COLORREF c, std::initializer_list<POINT> pts) {
-        HPEN p = CreatePen(PS_SOLID, 1, c);
-        HGDIOBJ old = SelectObject(d, p);
+        const platform::UniquePen p(CreatePen(PS_SOLID, 1, c));
+        const platform::SelectGuard selected(d, p.get());
         bool first = true;
         for (const POINT& pt : pts) {
             if (first) MoveToEx(d, pt.x, pt.y, nullptr);
             else LineTo(d, pt.x, pt.y);
             first = false;
         }
-        SelectObject(d, old);
-        DeleteObject(p);
     };
     pen_line(wh, {{L, T + h - 5}, {R - 1, T + h - 5}});  // WHITE_PEN
     try {
@@ -147,11 +142,12 @@ void GdiDesk::monitor(const Rect& s) {
 void GdiDesk::frame34(HDC d, int x, int y, int w, int h, int style) {
     gfx::Gfx* gx = g();
     const COLORREF fillc = gx->dc_colour(style == 0 ? 0 : RGB(192, 192, 192));
-    HBRUSH b = CreateSolidBrush(fillc);
-    HGDIOBJ ob = SelectObject(d, b);
-    PatBlt(d, x, y, w, h, PATCOPY);
-    SelectObject(d, ob);
-    DeleteObject(b);
+    {
+        // The fill's brush goes before the pens are made.
+        const platform::UniqueBrush b(CreateSolidBrush(fillc));
+        const platform::SelectGuard selected(d, b.get());
+        PatBlt(d, x, y, w, h, PATCOPY);
+    }
     COLORREF p1 = 0, p2 = 0;
     bool has2 = true;
     switch (style) {
@@ -161,23 +157,19 @@ void GdiDesk::frame34(HDC d, int x, int y, int w, int h, int style) {
     default: p1 = RGB(255, 255, 255); p2 = RGB(0x80, 0x80, 0x80); break;
     }
     auto poly = [&](COLORREF c, POINT a, POINT m, POINT z) {
-        HPEN p = CreatePen(PS_SOLID, 1, gx->dc_colour(c));
-        HGDIOBJ op = SelectObject(d, p);
+        const platform::UniquePen p(CreatePen(PS_SOLID, 1, gx->dc_colour(c)));
+        const platform::SelectGuard selected(d, p.get());
         MoveToEx(d, a.x, a.y, nullptr);
         LineTo(d, m.x, m.y);
         LineTo(d, z.x, z.y);
-        SelectObject(d, op);
-        DeleteObject(p);
     };
     poly(p1, {x + w, y}, {x + w, y + h}, {x, y + h});
     if (has2) poly(p2, {x + w, y}, {x, y}, {x, y + h});
     if (style == 2) {
-        HPEN p = CreatePen(PS_SOLID, 1, gx->dc_colour(RGB(0x80, 0x80, 0x80)));
-        HGDIOBJ op = SelectObject(d, p);
+        const platform::UniquePen p(CreatePen(PS_SOLID, 1, gx->dc_colour(RGB(0x80, 0x80, 0x80))));
+        const platform::SelectGuard selected(d, p.get());
         MoveToEx(d, x, y + h, nullptr);
         LineTo(d, x + w, y + h);
-        SelectObject(d, op);
-        DeleteObject(p);
     }
 }
 
@@ -204,11 +196,9 @@ void GdiDesk::tower(const Rect& s) {
     for (int i = 0; i < 3; ++i) {
         colour({static_cast<std::uint8_t>(GetRValue(leds[i])), static_cast<std::uint8_t>(GetGValue(leds[i])),
                 static_cast<std::uint8_t>(GetBValue(leds[i]))});
-        HBRUSH b = CreateSolidBrush(x->dc_colour(leds[i]));
-        HGDIOBJ ob = SelectObject(d, b);
+        const platform::UniqueBrush b(CreateSolidBrush(x->dc_colour(leds[i])));
+        const platform::SelectGuard selected(d, b.get());
         PatBlt(d, L + (3 + i) * w / 8 - 2, y, 5, 3, PATCOPY);
-        SelectObject(d, ob);
-        DeleteObject(b);
     }
     x->palette_animate();
 }
@@ -249,17 +239,15 @@ void GdiDesk::black(int x, int y, int w, int h) {
 void GdiDesk::block(int x, int y, int w, int h, Colour brush) {
     HDC s = screen();
     if (!s) return;
-    HBRUSH b = CreateSolidBrush(g()->dc_colour(brush));
-    HGDIOBJ ob = SelectObject(s, b);
+    const platform::UniqueBrush b(CreateSolidBrush(g()->dc_colour(brush)));
+    const platform::SelectGuard selected(s, b.get());
     PatBlt(s, x, y, w, h, PATCOPY);
-    SelectObject(s, ob);
-    DeleteObject(b);
 }
 
 void GdiDesk::text_font(int h, int w) {
-    if (font_) DeleteObject(font_);
-    font_ = CreateFontW(h, w, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
-                        VARIABLE_PITCH | FF_SWISS, L"Arial");
+    font_.reset();  // the old font goes before the new one is made
+    font_.reset(CreateFontW(h, w, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
+                            VARIABLE_PITCH | FF_SWISS, L"Arial"));
 }
 
 // TextOut with background 0, OPAQUE, TA_LEFT and colour 0x0000FF00 [BYTES seg15:0x15ec
@@ -268,24 +256,22 @@ void GdiDesk::text_font(int h, int w) {
 void GdiDesk::text_char(int x, int y, char c) {
     HDC s = screen();
     if (!s) return;
-    HGDIOBJ of = SelectObject(s, font_);
+    const platform::SelectGuard selected(s, font_.get());
     SetBkColor(s, g()->dc_colour(0));
     SetBkMode(s, OPAQUE);
     SetTextAlign(s, TA_LEFT | TA_TOP);
     SetTextColor(s, g()->dc_colour(0x0000FF00));
     const std::wstring w = wide(std::string(1, c));
     TextOutW(s, x, y, w.c_str(), static_cast<int>(w.size()));
-    SelectObject(s, of);
 }
 
 int GdiDesk::text_extent(const std::string& cp1252) {
     HDC s = screen();
     if (!s || cp1252.empty()) return 0;
-    HGDIOBJ of = SelectObject(s, font_);
+    const platform::SelectGuard selected(s, font_.get());
     const std::wstring w = wide(cp1252);
     SIZE sz{};
     GetTextExtentPoint32W(s, w.c_str(), static_cast<int>(w.size()), &sz);
-    SelectObject(s, of);
     return sz.cx;
 }
 
@@ -301,10 +287,13 @@ void GdiDesk::flash(int x, int y) {
     HDC s = screen();
     if (!s) return;
     // The stock WHITE_PEN in the original; the port's pen carries the same white through
-    // dc_colour, the colour form of the emulated palette (ADR 0007) [DESIGN].
-    HGDIOBJ op = SelectObject(s, GetStockObject(WHITE_PEN));
-    HPEN wp = CreatePen(PS_SOLID, 1, g()->dc_colour(RGB(255, 255, 255)));
-    SelectObject(s, wp);
+    // dc_colour, the colour form of the emulated palette (ADR 0007) [DESIGN]. The pen's owner is
+    // declared before the guard, so at the end the DC's own pen goes back first (taking the white
+    // pen out with it) and the white pen is deleted after.
+    platform::UniquePen wp;
+    const platform::SelectGuard selected(s, GetStockObject(WHITE_PEN));
+    wp.reset(CreatePen(PS_SOLID, 1, g()->dc_colour(RGB(255, 255, 255))));
+    SelectObject(s, wp.get());  // in place of the stock pen; `selected` puts the DC's own pen back
     // The vertical arm first, then the horizontal; LineTo leaves out its end point, so each arm
     // spans -k .. k-1 [BYTES seg15:0x84f6-0x854b], as briefing.cpp crt_flash draws it.
     for (int i = 2; i < 200; ++i) {
@@ -323,8 +312,6 @@ void GdiDesk::flash(int x, int y) {
         SetPixel(s, x, y + k, bk);
         PatBlt(s, x - 1, y - 1, 2, 2, BLACKNESS);
     }
-    SelectObject(s, op);
-    DeleteObject(wp);
 }
 
 // ---- launch (M4 s6 PAD: work/analysis/m4/s6-pad.md sections 1, 2, 4 and 5 with s6-pad-verify.md)

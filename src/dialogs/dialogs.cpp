@@ -3,14 +3,17 @@
 #ifdef _WIN32
 #include "dialogs/dialogs.h"
 
+#include <algorithm>
 #include <cstring>
 #include <exception>
+#include <utility>
 
 #include "assets/asset_store.h"
 #include "briefing/save_text.h"
 #include "dialogs/preview.h"
 #include "nav/fs.h"
 #include "gfx/win16_edit.h"
+#include "platform/handles_win32.h"
 #include "settings/settings.h"
 
 namespace is::dialogs {
@@ -76,46 +79,39 @@ void paint_frame(HDC dc, const RECT& r) {
         SetPixel(dc, l - i + 2, i + b - 3, RGB(0xc0, 0xc0, 0xc0));
         SetPixel(dc, l - i + 3, i + b - 3, RGB(0, 0, 0));
     }
-    HGDIOBJ old = SelectObject(dc, GetStockObject(WHITE_PEN));
+    // Stock pens: the DC's own pen comes back at the end. The second selection's result (the
+    // white pen) is not kept.
+    const platform::SelectGuard pen_selected(dc, GetStockObject(WHITE_PEN));
     MoveToEx(dc, l, b - 1, nullptr);
     LineTo(dc, l, t);
     LineTo(dc, rr - 1, t);
     SelectObject(dc, GetStockObject(BLACK_PEN));
     LineTo(dc, rr - 1, b - 1);
     LineTo(dc, l - 1, b - 1);
-    SelectObject(dc, old);
 }
 
 namespace {
 
 // An Image as a 32 bpp DIB section selected into a new memory DC: the port's stand-in for the
 // display-compatible memory DCs of ISPACE.DLL (CreateCompatibleDC(DGROUP:0x2012), ispace.md
-// ordinal 10).
-struct MemImage {
-    HDC dc = nullptr;
-    HBITMAP bm = nullptr;
-    HGDIOBJ old = nullptr;
-    MemImage(HDC ref, const Image& im) {
-        BITMAPINFO bi{};
-        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-        bi.bmiHeader.biWidth = im.w;
-        bi.bmiHeader.biHeight = -im.h;
-        bi.bmiHeader.biPlanes = 1;
-        bi.bmiHeader.biBitCount = 32;
-        void* bits = nullptr;
-        dc = CreateCompatibleDC(ref);
-        bm = CreateDIBSection(ref, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-        if (bits) std::memcpy(bits, im.px.data(), im.px.size() * 4);
-        if (dc && bm) old = SelectObject(dc, bm);
-    }
-    ~MemImage() {
-        if (dc && old) SelectObject(dc, old);
-        if (bm) DeleteObject(bm);
-        if (dc) DeleteDC(dc);
-    }
-    MemImage(const MemImage&) = delete;
-    MemImage& operator=(const MemImage&) = delete;
-};
+// ordinal 10). The DC is made first, then the bitmap; at its end the BitmapDc puts
+// the DC's own bitmap back, deletes the DC, then the bitmap.
+platform::BitmapDc mem_image(HDC ref, const Image& im) {
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = im.w;
+    bi.bmiHeader.biHeight = -im.h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    platform::UniqueDc dc(CreateCompatibleDC(ref));
+    platform::UniqueBitmap bm(CreateDIBSection(ref, &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
+    // At most the w x h pixels the section holds.
+    const std::size_t cells =
+        im.w > 0 && im.h > 0 ? static_cast<std::size_t>(im.w) * static_cast<std::size_t>(im.h) : 0;
+    if (bits) std::memcpy(bits, im.px.data(), std::min(im.px.size(), cells) * 4);
+    return platform::BitmapDc(std::move(dc), std::move(bm));  // selects when both exist
+}
 
 // ISPACE.DLL seg10:0x2c68(slot) [BYTES ISPACE.DLL seg10:0x2c7b seg10:0x2c8e seg10:0x2c9c
 // seg10:0x2cd5 seg10:0x2ce1 seg10:0x2cfb seg10:0x2d09 seg10:0x2d1d seg10:0x2d2e]. The stretch
@@ -123,15 +119,14 @@ struct MemImage {
 // the display's depth, so it is always StretchBlt, in COLORONCOLOR, never HALFTONE (shell.md
 // "Ship previews") [DESIGN].
 void paint_slot_window(HWND h) {
-    HDC d = GetDC(h);
-    PatBlt(d, 3, 3, 90, 90, BLACKNESS);
+    const platform::WindowDc d(h);
+    PatBlt(d.get(), 3, 3, 90, 90, BLACKNESS);
     if (g_slot) {
         const int w = g_slot->w;
-        MemImage m(d, g_slot->image);
-        SetStretchBltMode(d, COLORONCOLOR);
-        StretchBlt(d, 48 - w, 48 - w, 2 * w, 2 * w, m.dc, 0, 0, w, w, SRCCOPY);
+        const platform::BitmapDc m = mem_image(d.get(), g_slot->image);  // released before d
+        SetStretchBltMode(d.get(), COLORONCOLOR);
+        StretchBlt(d.get(), 48 - w, 48 - w, 2 * w, 2 * w, m.dc(), 0, 0, w, w, SRCCOPY);
     }
-    ReleaseDC(h, d);
 }
 
 // The tail of ISPACE.DLL seg10:0x2aac on every path: seg10:0x2c68(slot), the slot paint through
@@ -155,7 +150,8 @@ void paint_logo_window(HWND h) {
         }
     }
     if (!g_logo) return;
-    HDC d = GetDC(h);
+    // Released in the reverse order of making at the return: the image, the mask, the DC.
+    const platform::WindowDc d(h);
     // The mask as the monochrome bitmap of ordinal 6, rows padded to 16 bits [REF Win32 SDK
     // CreateBitmap].
     const int stride = ((g_logo->w + 15) / 16) * 2;
@@ -164,18 +160,14 @@ void paint_logo_window(HWND h) {
         for (int x = 0; x < g_logo->w; ++x)
             if (g_logo->white(x, y))
                 bits[static_cast<std::size_t>(y) * stride + x / 8] |= static_cast<std::uint8_t>(0x80 >> (x % 8));
-    HBITMAP mono = CreateBitmap(g_logo->w, g_logo->h, 1, 1, bits.data());
-    HDC md = CreateCompatibleDC(d);
-    HGDIOBJ mold = SelectObject(md, mono);
-    MemImage im(d, g_logo->image);
-    SetBkColor(d, RGB(255, 255, 255));
-    SetTextColor(d, RGB(0, 0, 0));
-    BitBlt(d, kLogoX, kLogoY, kLogoW, kLogoH, md, 0, 0, SRCAND);
-    BitBlt(d, kLogoX, kLogoY, kLogoW, kLogoH, im.dc, 0, 0, SRCPAINT);
-    SelectObject(md, mold);
-    DeleteDC(md);
-    DeleteObject(mono);
-    ReleaseDC(h, d);
+    platform::UniqueBitmap mono(CreateBitmap(g_logo->w, g_logo->h, 1, 1, bits.data()));
+    platform::UniqueDc mask_dc(CreateCompatibleDC(d.get()));
+    const platform::BitmapDc mask(std::move(mask_dc), std::move(mono));  // the mask selected
+    const platform::BitmapDc im = mem_image(d.get(), g_logo->image);
+    SetBkColor(d.get(), RGB(255, 255, 255));
+    SetTextColor(d.get(), RGB(0, 0, 0));
+    BitBlt(d.get(), kLogoX, kLogoY, kLogoW, kLogoH, mask.dc(), 0, 0, SRCAND);
+    BitBlt(d.get(), kLogoX, kLogoY, kLogoW, kLogoH, im.dc(), 0, 0, SRCPAINT);
 }
 
 // ISPACE.DLL seg10:0x309c, the LevClass procedure (ordinal 21).
@@ -183,13 +175,14 @@ LRESULT CALLBACK lev_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     switch (msg) {
     case WM_PAINT: {
         InvalidateRect(h, nullptr, TRUE);  // [BYTES ISPACE.DLL seg10:0x30ac]
-        RECT r;
+        RECT r{};
         GetClientRect(h, &r);
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(h, &ps);
-        const bool order = g_order != nullptr;
-        if (!order) paint_frame(dc, r);
-        EndPaint(h, &ps);
+        bool order = false;
+        {
+            const platform::PaintDc paint(h);  // EndPaint before the slot or the logo is drawn
+            order = g_order != nullptr;
+            if (!order) paint_frame(paint.get(), r);
+        }
         // seg10:0x2c68 for slot 0; the original also runs it for slot 1, whose window these
         // dialogs never create, so it returns at once [BYTES ISPACE.DLL seg10:0x2c7b].
         if (!order) paint_slot_window(h);
@@ -255,16 +248,15 @@ void load_ships(const Env& env, fmt::MasterShp* ships, fmt::MasterBod* bodies) {
 std::vector<std::uint8_t> read_prefix(const std::filesystem::path& p, std::size_t n, bool* opened) {
     *opened = false;
     std::vector<std::uint8_t> out;
-    HANDLE f = CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return out;
+    const platform::UniqueKernelHandle f(CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                                     nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
+    if (!f) return out;
     *opened = true;
     out.resize(n);
     DWORD got = 0;
-    if (!ReadFile(f, out.data(), static_cast<DWORD>(n), &got, nullptr)) got = 0;
+    if (!ReadFile(f.get(), out.data(), static_cast<DWORD>(n), &got, nullptr)) got = 0;
     out.resize(got);
-    CloseHandle(f);
-    return out;
+    return out;  // the file closed here
 }
 
 }  // namespace
@@ -297,8 +289,8 @@ bool register_lev_class(HINSTANCE instance) {
     wc.style = CS_VREDRAW | CS_HREDRAW;
     wc.lpfnWndProc = lev_proc;
     wc.hInstance = instance;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);  // a shared system cursor, never destroyed
+    wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));  // a stock object
     wc.lpszClassName = kLevClass;
     return RegisterClassW(&wc) != 0;
 }
@@ -306,9 +298,9 @@ bool register_lev_class(HINSTANCE instance) {
 std::vector<std::string> list_saves(const std::filesystem::path& local_path) {
     std::vector<std::string> out;
     const std::filesystem::path pattern = local_path / L"GAMES" / L"*.SAV";
-    WIN32_FIND_DATAW fd;
-    HANDLE f = FindFirstFileW(pattern.c_str(), &fd);
-    if (f == INVALID_HANDLE_VALUE) return out;
+    WIN32_FIND_DATAW fd{};
+    const platform::UniqueFindHandle f(FindFirstFileW(pattern.c_str(), &fd));
+    if (!f) return out;
     do {
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
         // _dos_findfirst (ISPACE.DLL seg10:0x15af) returns the upper-case 8.3 name, and the
@@ -319,20 +311,18 @@ std::vector<std::string> list_saves(const std::filesystem::path& local_path) {
         for (char& c : name)
             if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
         out.push_back(name);
-    } while (FindNextFileW(f, &fd));
-    FindClose(f);
-    return out;
+    } while (FindNextFileW(f.get(), &fd));
+    return out;  // the search closed here
 }
 
 // ---------------------------------------------------------------- Dialog
 
+// The fonts (members) go after this body, so after the window and the controls that hold them.
 Dialog::~Dialog() {
     if (hwnd_ && IsWindow(hwnd_) && !modal_) {
         SetWindowLongPtrW(hwnd_, DWLP_USER, 0);  // no dispatch into a half-destroyed object
         DestroyWindow(hwnd_);
     }
-    if (normal_) DeleteObject(normal_);
-    if (bold_) DeleteObject(bold_);
 }
 
 int Dialog::run_modal() {
@@ -379,8 +369,8 @@ INT_PTR Dialog::handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
         GetWindowRect(h, &start_rect_);  // taken at init start [BYTES ISPACE.DLL seg10:0x172d]
         // seg9:0x29c0: CreateFont(14, 6, 0, 0, weight, 0, 0, 0, 0, 0, 0, 2, 0x22, "Arial") with
         // weights 0 and 730 [BYTES ISPACE.DLL seg9:0x29e8 seg9:0x2a0f].
-        normal_ = CreateFontW(14, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial");
-        bold_ = CreateFontW(14, 6, 0, 0, 730, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial");
+        normal_ = platform::UniqueFont(CreateFontW(14, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
+        bold_ = platform::UniqueFont(CreateFontW(14, 6, 0, 0, 730, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
         init();
         return FALSE;  // every procedure sets the focus itself
     case WM_COMMAND:
@@ -403,14 +393,14 @@ void Dialog::set_fonts() {  // ISPACE.DLL seg10:0x602a(hDlg, 0)
     for (HWND c = GetWindow(hwnd_, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
         const auto style = static_cast<std::uint32_t>(GetWindowLongW(c, GWL_STYLE));
         SendMessageW(c, WM_SETFONT,
-                     reinterpret_cast<WPARAM>(bold_child(class_of(c), style) ? bold_ : normal_),
+                     reinterpret_cast<WPARAM>(bold_child(class_of(c), style) ? bold_.get() : normal_.get()),
                      TRUE);
         ShowWindow(c, SW_SHOW);
     }
 }
 
 void Dialog::bold(int id) {
-    SendDlgItemMessageW(hwnd_, id, WM_SETFONT, reinterpret_cast<WPARAM>(bold_), TRUE);
+    SendDlgItemMessageW(hwnd_, id, WM_SETFONT, reinterpret_cast<WPARAM>(bold_.get()), TRUE);
 }
 
 void Dialog::centre() {
@@ -420,12 +410,10 @@ void Dialog::centre() {
 }
 
 int Dialog::text_height() {
-    HDC dc = GetDC(hwnd_);
-    HGDIOBJ old = SelectObject(dc, normal_);
+    const platform::WindowDc dc(hwnd_);
+    const platform::SelectGuard font_selected(dc.get(), normal_.get());  // out before the release
     SIZE s{};
-    GetTextExtentPoint32W(dc, L"Test", 4, &s);
-    SelectObject(dc, old);
-    ReleaseDC(hwnd_, dc);
+    GetTextExtentPoint32W(dc.get(), L"Test", 4, &s);
     return s.cy;
 }
 
@@ -439,6 +427,7 @@ void Dialog::size_combo(int id, int height) {
 }
 
 void Dialog::set_icon() {
+    // Borrowed (Env::game_icon): the static shows it and never destroys it.
     SendDlgItemMessageW(hwnd_, 591, STM_SETICON, reinterpret_cast<WPARAM>(env_.game_icon), 0);
 }
 

@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "desk/scene_gdi.h"
+#include "platform/handles_win32.h"
 #include "world/records.h"
 #include "world/rock_images.h"
 #include "world/world.h"
@@ -36,9 +37,12 @@ int dead_ship_marks(HDC q, HDC q2, int k, int sz, shell::Rng& rng, const gfx::La
     // [BYTES seg10:0xe4 seg10:0xf2].
     std::uint8_t bits[16] = {};
     for (int i = 0; i < 8; ++i) bits[2 * i] = world::kMaskRows[i];
-    HBITMAP bm = CreateBitmap(8, 8, 1, 1, bits);
-    HBRUSH dots = bm ? CreatePatternBrush(bm) : nullptr;
-    if (bm) DeleteObject(bm);
+    platform::UniqueBrush dots;
+    {
+        // The brush keeps its own copy of the rows: the bitmap goes at once.
+        const platform::UniqueBitmap bm(CreateBitmap(8, 8, 1, 1, bits));
+        if (bm) dots.reset(CreatePatternBrush(bm.get()));
+    }
     int draws = 0;
     for (int i = 0; i < 0xfa; ++i) {  // [BYTES seg15:0x2959-0x2960]
         const int x = world::imod16(lo16(rng.rand()), a) + 3;  // [BYTES seg15:0x2963-0x296f]
@@ -46,23 +50,20 @@ int dead_ship_marks(HDC q, HDC q2, int k, int sz, shell::Rng& rng, const gfx::La
         const int r3 = rng.rand() % 3;                         // [BYTES seg15:0x297e-0x298b]
         const int d = rng.rand() % 4 + 2;                      // [BYTES seg15:0x28de-0x28eb seg15:0x2990-0x299d]
         draws += 4;
+        // Each branch puts the DCs' own brushes back at its end (q2's, then q's), before the
+        // sparse-dot brush is deleted at the function's end.
         if (r3 == 0) {
-            const HGDIOBJ o1 = dots ? SelectObject(q, dots) : nullptr;
-            const HGDIOBJ o2 = dots ? SelectObject(q2, dots) : nullptr;
+            const platform::SelectGuard dots_in_q(q, dots.get());  // none when the brush failed
+            const platform::SelectGuard dots_in_q2(q2, dots.get());
             PatBlt(q, x, y, d, d, 0x00A000C9);  // [BYTES seg15:0x290c-0x293b]
             PatBlt(q2, x, y, d, d, 0x00A000C9);
-            if (o1) SelectObject(q, o1);
-            if (o2) SelectObject(q2, o2);
         } else {
-            const HGDIOBJ o1 = SelectObject(q, GetStockObject(BLACK_BRUSH));  // GetStockObject(4) [BYTES seg15:0x29a0-0x29bd]
-            const HGDIOBJ o2 = SelectObject(q2, GetStockObject(BLACK_BRUSH));
+            const platform::SelectGuard black_in_q(q, GetStockObject(BLACK_BRUSH));  // GetStockObject(4) [BYTES seg15:0x29a0-0x29bd]
+            const platform::SelectGuard black_in_q2(q2, GetStockObject(BLACK_BRUSH));
             Ellipse(q, x, y, x + d, y + d);  // [BYTES seg15:0x29c5-0x29f8]
             Ellipse(q2, x, y, x + d, y + d);
-            SelectObject(q, o1);
-            SelectObject(q2, o2);
         }
     }
-    if (dots) DeleteObject(dots);
     return draws;
 }
 

@@ -234,13 +234,12 @@ void load_live_settings(const settings::IniFile& ini) {
 
 // ---- the common part of both procedures
 
+// The fonts (members) go after this body, so after the window and the controls that hold them.
 OptionsDialogBase::~OptionsDialogBase() {
     if (hwnd_ && IsWindow(hwnd_) && !modal_) {
         SetWindowLongPtrW(hwnd_, DWLP_USER, 0);
         DestroyWindow(hwnd_);
     }
-    if (normal_) DeleteObject(normal_);
-    if (bold_) DeleteObject(bold_);
 }
 
 int OptionsDialogBase::run_modal() {
@@ -274,12 +273,12 @@ INT_PTR OptionsDialogBase::handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
     case WM_INITDIALOG:
         hwnd_ = h;
         // ISPACE.DLL seg9:0x29c0's two fonts, then seg10:0x602a(hDlg, 0) (as dialogs.cpp).
-        normal_ = CreateFontW(14, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial");
-        bold_ = CreateFontW(14, 6, 0, 0, 730, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial");
+        normal_ = platform::UniqueFont(CreateFontW(14, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
+        bold_ = platform::UniqueFont(CreateFontW(14, 6, 0, 0, 730, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
         for (HWND c = GetWindow(h, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
             const auto style = static_cast<std::uint32_t>(GetWindowLongW(c, GWL_STYLE));
             SendMessageW(c, WM_SETFONT,
-                         reinterpret_cast<WPARAM>(bold_child(class_name(c), style) ? bold_ : normal_),
+                         reinterpret_cast<WPARAM>(bold_child(class_name(c), style) ? bold_.get() : normal_.get()),
                          TRUE);
             ShowWindow(c, SW_SHOW);
         }
@@ -422,6 +421,7 @@ void OptionsDialog::init() {  // ISPACE.DLL seg9:0x15e2-0x1cb3
     if (!g_live_loaded && env_.ini) load_live_settings(*env_.ini);
     RECT r;
     GetWindowRect(hwnd_, &r);
+    // Borrowed (OptionsEnv::game_icon): the static shows it and never destroys it.
     SendDlgItemMessageW(hwnd_, opt::kIcon, STM_SETICON, reinterpret_cast<WPARAM>(env_.game_icon), 0);
     const auto ini = [&](const char* key, int def) {
         return env_.ini ? env_.ini->get_int(settings::kGameSection, key, def) : def;

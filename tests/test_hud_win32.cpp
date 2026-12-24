@@ -21,6 +21,7 @@
 #include "hud/hud.h"
 #include "hud/scrollbar.h"
 #include "hud_fakes.h"
+#include "platform/handles_win32.h"
 #include "png_decode.h"
 #include "shell/geometry.h"
 
@@ -194,9 +195,10 @@ TEST_CASE("hud win32: golden: the repaint at 1024 x 768 against the oracle's wav
     g.palette_scheme(8, 0);
     g.blacken();
     // DGROUP:0x90fe as WM_CREATE makes it (seg6:0x1934, src/app/wndproc.cpp).
-    HFONT font = CreateFontW(14, 0, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
-                             VARIABLE_PITCH | FF_SWISS, L"Arial");
-    GdiCanvas cv(g, [font] { return font; });
+    // Declared before the canvas, which borrows it: deleted after the canvas, on every path.
+    const is::platform::UniqueFont font(CreateFontW(14, 0, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
+                                                    VARIABLE_PITCH | FF_SWISS, L"Arial"));
+    GdiCanvas cv(g, [&font] { return font.get(); });
     std::string why;
     REQUIRE_MESSAGE(cv.load(&why), why);
     // the bitmaps of seg11:0x0
@@ -289,6 +291,5 @@ TEST_CASE("hud win32: golden: the repaint at 1024 x 768 against the oracle's wav
     for (const Region& r : regions) total05 += diff(g, start, r);
     MESSAGE("05-wave, all regions: ", total05, " of ", total_px, " pixels differ");
     CHECK(total_px > 0);
-    DeleteObject(font);
 }
 #endif

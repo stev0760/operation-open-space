@@ -154,7 +154,7 @@ Env make_env(int x4, int x5) {
     e.local_path = g.local_path;
     e.text_dir = g.asset_dir;
     e.ship_dir = ship_dir();
-    e.game_icon = g.icon;
+    e.game_icon = g.icon.get();  // lent: the program owns the icon (destroyed after its message loop)
     e.screen_cx = GetSystemMetrics(SM_CXSCREEN);
     e.screen_cy = GetSystemMetrics(SM_CYSCREEN);
     e.x4 = x4;
@@ -279,7 +279,7 @@ public:
     }
     void open_navigation() override {
         sync_records_to_nav();  // the one byte store's counters into Navigation's view (M4 s3 SAVE)
-        nav::attach(g.main, g.font);
+        nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav.h Host::font)
         nav::open(1, g_session.drive);
     }
     void keep_key() override {
@@ -407,7 +407,7 @@ void options_command() {
     env.owner = g.main;
     env.store = g.store.get();
     env.ini = g.ini.get();
-    env.game_icon = g.icon;
+    env.game_icon = g.icon.get();  // lent, as in make_env
     env.lang = lang;
     env.exe_string = exe_string;
     env.module_kind = [](bool voice) {
@@ -526,7 +526,7 @@ void install_dialog_hooks(App& app) {
     intro::set_game_start(&g_flow);
     nav::Host h;
     h.instance = app.instance;
-    h.icon = app.icon;
+    h.icon = app.icon.get();  // lent: the IS_NAV class icon (nav.h Host::icon)
     h.ini = app.ini.get();
     h.ini_changed = save_ini;
     h.lang = lang;
@@ -611,7 +611,7 @@ void install_dialog_hooks(App& app) {
     // seg6:0x1c72(1) from the debriefing's deadline (seg7:0x3ac) and the other callers.
     g.game.hooks().open_navigation = [](shell::GameState&) {
         sync_records_to_nav();  // (M4 s3 SAVE)
-        nav::attach(g.main, g.font);
+        nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav.h Host::font)
         nav::open(1, g_session.drive);
     };
     // State 5's score list, .ded save and table (save_game.h, M4 s3 SAVE).

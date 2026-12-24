@@ -8,12 +8,14 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/asset_store.h"
 #include "doctest.h"
 #include "gfx/gfx.h"
 #include "gfx/palette_message.h"
+#include "platform/handles_win32.h"
 #include "shell/game_state.h"
 
 using namespace is::gfx;
@@ -50,9 +52,8 @@ Colours5500 fake5500() {
 
 // A 32-bpp top-down DIB section with a DC, standing in for the window.
 struct Target {
-    HDC dc = nullptr;
-    HBITMAP bmp = nullptr;
-    HGDIOBJ old = nullptr;
+    is::platform::BitmapDc image;
+    HDC dc = nullptr;  // image's, lent
     std::uint32_t* bits = nullptr;
     int w = 0, h = 0;
     Target(int w_, int h_) : w(w_), h(h_) {
@@ -63,16 +64,12 @@ struct Target {
         bi.bmiHeader.biPlanes = 1;
         bi.bmiHeader.biBitCount = 32;
         void* p = nullptr;
-        bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &p, nullptr, 0);
+        is::platform::UniqueBitmap bitmap(CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &p, nullptr, 0));
         bits = static_cast<std::uint32_t*>(p);
-        dc = CreateCompatibleDC(nullptr);
-        old = SelectObject(dc, bmp);
+        image = is::platform::BitmapDc(is::platform::UniqueDc(CreateCompatibleDC(nullptr)), std::move(bitmap));
+        dc = image.dc();
+        REQUIRE(image);
         for (int i = 0; i < w * h; ++i) bits[i] = 0x00abcdef;
-    }
-    ~Target() {
-        SelectObject(dc, old);
-        DeleteDC(dc);
-        DeleteObject(bmp);
     }
     std::uint32_t at(int x, int y) const {
         GdiFlush();
@@ -107,15 +104,17 @@ TEST_CASE("gfx win32: palette sequence, PatBlt and font on the surface, presente
 
     HDC dc = g.dc();
     // a plain RGB brush lands on the static red, 249
-    HBRUSH red = CreateSolidBrush(g.dc_colour(RGB(255, 0, 0)));
-    HGDIOBJ old = SelectObject(dc, red);
-    PatBlt(dc, 10, 20, 30, 5, PATCOPY);
-    DeleteObject(SelectObject(dc, old));
+    {
+        const is::platform::UniqueBrush red(CreateSolidBrush(g.dc_colour(RGB(255, 0, 0))));
+        const is::platform::SelectGuard selected(dc, red.get());
+        PatBlt(dc, 10, 20, 30, 5, PATCOPY);
+    }
     // a palette entry by PALETTEINDEX: scheme 8's first entry, 103
-    HBRUSH p103 = CreateSolidBrush(g.dc_colour(0x01000067));
-    old = SelectObject(dc, p103);
-    PatBlt(dc, 100, 100, 4, 4, PATCOPY);
-    DeleteObject(SelectObject(dc, old));
+    {
+        const is::platform::UniqueBrush p103(CreateSolidBrush(g.dc_colour(0x01000067)));
+        const is::platform::SelectGuard selected(dc, p103.get());
+        PatBlt(dc, 100, 100, 4, 4, PATCOPY);
+    }
     // font 0, align 0, green: "A1" at (200, 50); then font 2 right-aligned
     g.font_text(0, 0, 0x0000FF00, 200, 50, "A1");
     g.font_text(2, 2, 0x0000FFFF, 300, 150, "1 ");
@@ -297,10 +296,12 @@ TEST_CASE("gfx win32: the emulated palette message erases to black, after the st
     g.set_client_size(640, 480, 1);
     std::vector<std::string> order;
     const auto fill = [&g](int index) {
-        HBRUSH b = CreateSolidBrush(g.dc_colour(0x01000000u | static_cast<unsigned>(index)));
-        HGDIOBJ old = SelectObject(g.dc(), b);
-        PatBlt(g.dc(), 0, 0, 640, 480, PATCOPY);
-        DeleteObject(SelectObject(g.dc(), old));
+        {
+            const is::platform::UniqueBrush b(
+                CreateSolidBrush(g.dc_colour(0x01000000u | static_cast<unsigned>(index))));
+            const is::platform::SelectGuard selected(g.dc(), b.get());
+            PatBlt(g.dc(), 0, 0, 640, 480, PATCOPY);
+        }
         g.surface().flush();
     };
     // the paint routine draws entry 103 over everything; it records what it found first

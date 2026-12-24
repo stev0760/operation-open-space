@@ -42,16 +42,16 @@ Surface Surface::index8(int w, int h) {
     const DeviceColours& colours = index_table();
     for (int i = 0; i < 256; ++i) bi.c[i] = RGBQUAD{colours[i].b, colours[i].g, colours[i].r, 0};
     void* bits = nullptr;
-    s.bmp_ = CreateDIBSection(nullptr, reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS, &bits,
-                              nullptr, 0);
-    if (!s.bmp_ || !bits) throw std::runtime_error("CreateDIBSection failed");
+    platform::UniqueBitmap bitmap(CreateDIBSection(
+        nullptr, reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS, &bits, nullptr, 0));
+    if (!bitmap || !bits) throw std::runtime_error("CreateDIBSection failed");
+    std::memset(bits, 0, static_cast<std::size_t>(s.stride_) * h);
+    platform::UniqueDc dc(CreateCompatibleDC(nullptr));
+    if (!dc) throw std::runtime_error("CreateCompatibleDC failed");
+    s.image_ = platform::BitmapDc(std::move(dc), std::move(bitmap));
     s.bits_ = static_cast<std::uint8_t*>(bits);
-    std::memset(s.bits_, 0, static_cast<std::size_t>(s.stride_) * h);
-    s.dc_ = CreateCompatibleDC(nullptr);
-    if (!s.dc_) throw std::runtime_error("CreateCompatibleDC failed");
-    s.old_ = SelectObject(s.dc_, s.bmp_);
-    SetTextColor(s.dc_, 0x10FF0000);  // DIBINDEX(0)
-    SetBkColor(s.dc_, 0x10FF00FF);    // DIBINDEX(255)
+    SetTextColor(s.hdc(), 0x10FF0000);  // DIBINDEX(0)
+    SetBkColor(s.hdc(), 0x10FF00FF);    // DIBINDEX(255)
 #else
     s.store_.assign(static_cast<std::size_t>(s.stride_) * h, 0);
     s.bits_ = s.store_.data();
@@ -70,11 +70,11 @@ Surface Surface::mono(int w, int h, std::vector<std::uint8_t> bits) {
     s.store_ = std::move(bits);
     s.bits_ = s.store_.data();
 #ifdef _WIN32
-    s.bmp_ = CreateBitmap(w, h, 1, 1, s.store_.data());
-    if (!s.bmp_) throw std::runtime_error("CreateBitmap failed");
-    s.dc_ = CreateCompatibleDC(nullptr);
-    if (!s.dc_) throw std::runtime_error("CreateCompatibleDC failed");
-    s.old_ = SelectObject(s.dc_, s.bmp_);
+    platform::UniqueBitmap bitmap(CreateBitmap(w, h, 1, 1, s.store_.data()));
+    if (!bitmap) throw std::runtime_error("CreateBitmap failed");
+    platform::UniqueDc dc(CreateCompatibleDC(nullptr));
+    if (!dc) throw std::runtime_error("CreateCompatibleDC failed");
+    s.image_ = platform::BitmapDc(std::move(dc), std::move(bitmap));
 #endif
     return s;
 }
@@ -92,12 +92,7 @@ Surface& Surface::operator=(Surface&& o) noexcept {
     store_ = std::move(o.store_);
     bits_ = own ? store_.data() : o.bits_;
 #ifdef _WIN32
-    dc_ = o.dc_;
-    bmp_ = o.bmp_;
-    old_ = o.old_;
-    o.dc_ = nullptr;
-    o.bmp_ = nullptr;
-    o.old_ = nullptr;
+    image_ = std::move(o.image_);
 #endif
     o.bits_ = nullptr;
     o.w_ = o.h_ = o.stride_ = 0;
@@ -108,14 +103,7 @@ Surface::~Surface() { release(); }
 
 void Surface::release() {
 #ifdef _WIN32
-    if (dc_) {
-        SelectObject(dc_, old_);
-        DeleteDC(dc_);
-    }
-    if (bmp_) DeleteObject(bmp_);
-    dc_ = nullptr;
-    bmp_ = nullptr;
-    old_ = nullptr;
+    image_.reset();
 #endif
     bits_ = nullptr;
     store_.clear();

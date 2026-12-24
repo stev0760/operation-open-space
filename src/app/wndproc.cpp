@@ -149,16 +149,13 @@ void teardown() {
     log("music seg10:0x7480(-1, 1) at exit (seg10:0x148)");
     audio::shutdown();
     // 4: the clip region (the port keeps a rectangle).
-    if (g.main) SetMenu(g.main, nullptr);  // 5
-    if (g.menu) {
-        DestroyMenu(g.menu);
-        g.menu = nullptr;
-    }
+    if (g.main) SetMenu(g.main, nullptr);  // 5: out of the window, then DestroyMenu
+    g.menu.reset();
     // 6: GDI and memory release (seg10:0x330): the images are released by their owners and the
     // surface with the renderer at the end of WinMain.
     // 7: the INI write-back seg6:0x33e, bracketed by the wait cursor [BYTES seg6:0x34b
     // seg6:0x6a7].
-    SetCursor(LoadCursorW(nullptr, IDC_WAIT));
+    SetCursor(LoadCursorW(nullptr, IDC_WAIT));  // shared system cursors, never destroyed
     try {
         // The watch windows' rectangles and dirty flags DGROUP:0x8fea / 0x8ff0 (WATCH binding 8).
         const hud::WatchKeys wk = hud::take_watch_keys();
@@ -177,10 +174,8 @@ void teardown() {
     }
     SetCursor(LoadCursorW(nullptr, IDC_ARROW));
     KillTimer(g.main, kTimerId);  // 8
-    if (g.font) {                 // 9
-        DeleteObject(g.font);
-        g.font = nullptr;
-    }
+    g.font.reset();               // 9: the font DGROUP:0x90fe deleted
+    nav::attach(g.main, nullptr);  // the Navigation window's borrowed copy of the font goes too
     g.gfx->palette_delete();  // 10: seg10:0x6e26, ordinal 4 command 2 [BYTES seg6:0x1a53]
     // 11: the DLLs (none).
 }
@@ -193,9 +188,9 @@ bool sys_command(WPARAM wparam) {
     const shell::SysEntry e = shell::sys_command(static_cast<std::uint32_t>(wparam));
     switch (e.action) {
     case shell::SysAction::kToggleMenu: {  // seg2:0xf4d
-        HMENU sys = GetSystemMenu(g.main, FALSE);
+        HMENU sys = GetSystemMenu(g.main, FALSE);  // the window's own, borrowed
         g.keys.menu = g.keys.menu ? 0 : 1;
-        SetMenu(g.main, g.keys.menu ? g.menu : nullptr);
+        SetMenu(g.main, g.keys.menu ? g.menu.get() : nullptr);
         CheckMenuItem(sys, shell::kScMainMenus, g.keys.menu ? MF_CHECKED : MF_UNCHECKED);
         DrawMenuBar(g.main);
         break;
@@ -355,12 +350,12 @@ void input(UINT msg, WPARAM wparam, LPARAM lparam) {
 void popup_menu(LPARAM lparam) {
     try {
         const auto t = g.store->menu_template("POPUPMENU");
-        HMENU m = LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data()));
+        const platform::UniqueMenu m(LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data())));
         if (!m) return;
         POINT p{static_cast<short>(LOWORD(lparam)), static_cast<short>(HIWORD(lparam))};
         ClientToScreen(g.main, &p);
-        TrackPopupMenu(GetSubMenu(m, 0), 0, p.x, p.y, 0, g.main, nullptr);
-        DestroyMenu(m);
+        // The submenu is the menu's own (GetSubMenu lends it): destroyed with the menu.
+        TrackPopupMenu(GetSubMenu(m.get(), 0), 0, p.x, p.y, 0, g.main, nullptr);
     } catch (const std::exception& x) {
         log(std::string("POPUPMENU: ") + x.what());
     }
@@ -378,8 +373,8 @@ bool create(HWND hwnd) {
     // (seg10:0x6e76) [BYTES seg6:0x18eb seg6:0x18fa seg6:0x1925 seg6:0x1941].
     g.gfx->palette_create();
     g.gfx->palette_scheme(-1000, 2);
-    g.font = CreateFontW(14, 0, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
-                         VARIABLE_PITCH | FF_SWISS, L"Arial");  // seg6:0x1934
+    g.font.reset(CreateFontW(14, 0, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
+                             VARIABLE_PITCH | FF_SWISS, L"Arial"));  // seg6:0x1934
     // LoadBitmap "ALPHABET" belongs to the palette manager's command 0 (src/gfx/gfx.cpp).
     // seg6:0x2ca's class icon is main.cpp's load_game_icon; its INI Aux, QuickIntro and Rate
     // reads are left to their readers (the briefing and dialog hooks read QuickIntro) [OPEN]
@@ -400,17 +395,17 @@ bool create(HWND hwnd) {
 // seg2:0x16a2: menu 102 when DGROUP:0x9134 is set, else 101, attached when Menu is set.
 void reload_menu() {
     if (g.menu) {
-        SetMenu(g.main, nullptr);
-        DestroyMenu(g.menu);
+        SetMenu(g.main, nullptr);  // out of the window, then DestroyMenu
+        g.menu.reset();
     }
     try {
         const auto t = g.store->menu_template(g.play_mode ? 102 : 101);
-        g.menu = LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data()));
+        g.menu.reset(LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data())));
     } catch (const std::exception& x) {
-        g.menu = nullptr;
+        g.menu.reset();
         log(std::string("menu: ") + x.what());
     }
-    if (g.keys.menu) SetMenu(g.main, g.menu);
+    if (g.keys.menu) SetMenu(g.main, g.menu.get());
 }
 
 // seg2:0x4f0 and seg2:0x513: a window that exists is destroyed and its INI key cleared, else the
@@ -539,14 +534,13 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             else
                 PostMessageW(hwnd, kMsgPaint, 0, 0);
         }
-        // The port presents the surface into the update region itself [DESIGN].
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(hwnd, &ps);
+        // The port presents the surface into the update region itself [DESIGN]. EndPaint at
+        // the end of the case.
+        const platform::PaintDc paint(hwnd);
         RECT rc;
         GetClientRect(hwnd, &rc);
-        if (!g.gfx->present_dc(dc, rc.right, rc.bottom, true))
-            FillRect(dc, &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-        EndPaint(hwnd, &ps);
+        if (!g.gfx->present_dc(paint.get(), rc.right, rc.bottom, true))
+            FillRect(paint.get(), &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
         return 0;
     }
     case WM_ERASEBKGND: {  // the presented surface covers the client area [DESIGN]
@@ -691,6 +685,10 @@ void log_exception(UINT msg, const char* what) noexcept {
 // No exception may unwind through user32's frames: the procedure catches everything, logs it
 // and leaves the message to DefWindowProc [DESIGN].
 LRESULT CALLBACK main_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    // The renderer is made before the window and goes at the program's end. An exception that
+    // leaves the message loop leaves this window up without it, and the end of the HUD's child
+    // windows then sends messages here (WM_ERASEBKGND): Windows' defaults answer them [DESIGN].
+    if (!g.gfx) return DefWindowProcW(hwnd, msg, wparam, lparam);
     try {
         return handle(hwnd, msg, wparam, lparam);
     } catch (const std::exception& x) {

@@ -10,9 +10,17 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <mmsystem.h>
+
+#include "platform/handles_win32.h"
 #endif
 
 namespace is::audio {
+
+#ifdef _WIN32
+void WaveOut::EventTraits::close(handle_type h) noexcept { platform::KernelHandleTraits::close(h); }
+#else
+void WaveOut::EventTraits::close(handle_type) noexcept {}  // no event is made off Windows
+#endif
 
 namespace {
 constexpr std::size_t kBlockFrames = 512;  // 23 ms at 22,050 Hz
@@ -32,14 +40,14 @@ void put16(std::uint8_t* p, std::uint16_t v) {
 bool WavWriter::open(const std::filesystem::path& path, std::uint32_t rate) {
     close();
 #ifdef _WIN32
-    f_ = _wfopen(path.wstring().c_str(), L"wb");
+    f_.reset(_wfopen(path.wstring().c_str(), L"wb"));
 #else
-    f_ = std::fopen(path.string().c_str(), "wb");
+    f_.reset(std::fopen(path.string().c_str(), "wb"));
 #endif
     rate_ = rate;
     frames_ = 0;
     if (f_) header();
-    return f_ != nullptr;
+    return is_open();
 }
 
 void WavWriter::header() {
@@ -57,9 +65,9 @@ void WavWriter::header() {
     put16(h + 34, 16);
     std::memcpy(h + 36, "data", 4);
     put32(h + 40, data);
-    std::fseek(f_, 0, SEEK_SET);
-    std::fwrite(h, 1, sizeof h, f_);
-    std::fseek(f_, 0, SEEK_END);
+    std::fseek(f_.get(), 0, SEEK_SET);
+    std::fwrite(h, 1, sizeof h, f_.get());
+    std::fseek(f_.get(), 0, SEEK_END);
 }
 
 void WavWriter::write(const std::int16_t* frames, std::size_t count) {
@@ -67,17 +75,16 @@ void WavWriter::write(const std::int16_t* frames, std::size_t count) {
     std::vector<std::uint8_t> b(count * 4);
     for (std::size_t i = 0; i < count * 2; ++i)
         put16(b.data() + 2 * i, static_cast<std::uint16_t>(frames[i]));
-    std::fwrite(b.data(), 1, b.size(), f_);
+    std::fwrite(b.data(), 1, b.size(), f_.get());
     frames_ += count;
     header();
-    std::fflush(f_);
+    std::fflush(f_.get());
 }
 
 void WavWriter::close() {
     if (!f_) return;
     header();
-    std::fclose(f_);
-    f_ = nullptr;
+    f_.reset();
 }
 
 // ---------------------------------------------------------------- device
@@ -105,7 +112,7 @@ bool WaveOut::open() {
     if (thread_.joinable()) return device_;
     device_ = false;
 #ifdef _WIN32
-    event_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    event_.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
     // 22,050 Hz first, as a modern device takes it; 11,025 Hz when that fails [DESIGN].
     for (std::uint32_t rate : {22050u, 11025u}) {
         WAVEFORMATEX f{};
@@ -116,7 +123,7 @@ bool WaveOut::open() {
         f.nBlockAlign = 4;
         f.nAvgBytesPerSec = rate * 4;
         HWAVEOUT h = nullptr;
-        if (waveOutOpen(&h, WAVE_MAPPER, &f, reinterpret_cast<DWORD_PTR>(event_), 0,
+        if (waveOutOpen(&h, WAVE_MAPPER, &f, reinterpret_cast<DWORD_PTR>(event_.get()), 0,
                         CALLBACK_EVENT) == MMSYSERR_NOERROR) {
             handle_ = h;
             rate_ = rate;
@@ -134,7 +141,7 @@ void WaveOut::close() {
     if (thread_.joinable()) {
         stop_ = true;
 #ifdef _WIN32
-        if (event_) SetEvent(static_cast<HANDLE>(event_));
+        if (event_) SetEvent(event_.get());
 #endif
         thread_.join();
     }
@@ -144,10 +151,7 @@ void WaveOut::close() {
         waveOutClose(static_cast<HWAVEOUT>(handle_));
         handle_ = nullptr;
     }
-    if (event_) {
-        CloseHandle(static_cast<HANDLE>(event_));
-        event_ = nullptr;
-    }
+    event_.reset();  // CloseHandle, after the device that signals it
 #endif
     device_ = false;
     std::lock_guard<std::mutex> lock(dump_mu_);
@@ -181,7 +185,7 @@ void WaveOut::run() {
                 hdr[i].dwFlags &= ~static_cast<DWORD>(WHDR_DONE);
                 if (waveOutWrite(h, &hdr[i], sizeof(WAVEHDR)) != MMSYSERR_NOERROR) ok = false;
             }
-            if (ok) WaitForSingleObject(static_cast<HANDLE>(event_), 100);
+            if (ok) WaitForSingleObject(event_.get(), 100);
         }
         waveOutReset(h);
         for (int i = 0; i < kBlocks; ++i)

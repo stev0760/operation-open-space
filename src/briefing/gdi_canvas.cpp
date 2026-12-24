@@ -5,6 +5,7 @@
 #ifdef _WIN32
 #include <exception>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace is::briefing {
@@ -19,60 +20,52 @@ std::wstring widen1252(const std::string& s) {
 }
 }  // namespace
 
-GdiCanvas::~GdiCanvas() {
-    for (auto& [k, f] : fonts_)
-        if (f) DeleteObject(f);
-}
+GdiCanvas::~GdiCanvas() = default;
 
 HFONT GdiCanvas::font(const Font& f) {
     const auto key = std::make_tuple(f.height, f.width, f.weight);
     auto it = fonts_.find(key);
-    if (it != fonts_.end()) return it->second;
+    if (it != fonts_.end()) return it->second.get();
     // CreateFont(h, w, 0, 0, weight, 0, 0, 0, 0, 0, 0, 2, 0x22, "Arial").
-    HFONT h = CreateFontW(f.height, f.width, 0, 0, f.weight, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial");
-    fonts_.emplace(key, h);
-    return h;
+    platform::UniqueFont h(CreateFontW(f.height, f.width, 0, 0, f.weight, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
+    const HFONT lent = h.get();
+    fonts_.emplace(key, std::move(h));
+    return lent;
 }
 
 void GdiCanvas::black(int x, int y, int w, int h) { PatBlt(dc(), x, y, w, h, BLACKNESS); }
 
 void GdiCanvas::fill(int x, int y, int w, int h, Colour brush) {
-    HBRUSH b = CreateSolidBrush(gfx_.dc_colour(brush));
-    HGDIOBJ old = SelectObject(dc(), b);
+    const platform::UniqueBrush b(CreateSolidBrush(gfx_.dc_colour(brush)));
+    const platform::SelectGuard selected(dc(), b.get());
     PatBlt(dc(), x, y, w, h, PATCOPY);
-    SelectObject(dc(), old);
-    DeleteObject(b);
 }
 
 void GdiCanvas::line(Colour pen, int x0, int y0, int x1, int y1) {
-    HPEN p = CreatePen(PS_SOLID, 1, gfx_.dc_colour(pen));
-    HGDIOBJ old = SelectObject(dc(), p);
+    const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx_.dc_colour(pen)));
+    const platform::SelectGuard selected(dc(), p.get());
     MoveToEx(dc(), x0, y0, nullptr);
     LineTo(dc(), x1, y1);
-    SelectObject(dc(), old);
-    DeleteObject(p);
 }
 
 void GdiCanvas::rectangle(Colour pen, bool ltgray, int l, int t, int r, int b) {
-    HPEN p = CreatePen(PS_SOLID, 1, gfx_.dc_colour(pen));
-    HGDIOBJ oldp = SelectObject(dc(), p);
+    const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx_.dc_colour(pen)));
+    const platform::SelectGuard pen_selected(dc(), p.get());
     // LTGRAY_BRUSH is a static colour (0xC0C0C0); the surface takes it through dc_colour like
-    // the other colours [DESIGN].
-    HBRUSH br = ltgray ? CreateSolidBrush(gfx_.dc_colour(0x00C0C0C0))
-                       : static_cast<HBRUSH>(GetStockObject(NULL_BRUSH));
-    HGDIOBJ oldb = SelectObject(dc(), br);
+    // the other colours [DESIGN]. The stock NULL_BRUSH is borrowed.
+    const platform::MaybeOwnedBrush br =
+        ltgray ? platform::MaybeOwnedBrush(platform::UniqueBrush(CreateSolidBrush(gfx_.dc_colour(0x00C0C0C0))))
+               : platform::MaybeOwnedBrush::borrowed(static_cast<HBRUSH>(GetStockObject(NULL_BRUSH)));
+    const platform::SelectGuard brush_selected(dc(), br.get());
     Rectangle(dc(), l, t, r, b);
-    SelectObject(dc(), oldb);
-    SelectObject(dc(), oldp);
-    DeleteObject(p);
-    if (ltgray) DeleteObject(br);
+    // The old brush goes back, then the old pen; each object is deleted once it is out.
 }
 
 void GdiCanvas::set_pixel(int x, int y, Colour c) { SetPixel(dc(), x, y, gfx_.dc_colour(c)); }
 
 void GdiCanvas::text(const Font& f, Colour c, unsigned align, int x, int y,
                      const std::string& cp1252) {
-    HGDIOBJ old = SelectObject(dc(), font(f));
+    const platform::SelectGuard selected(dc(), font(f));  // the cache's font, out again at the end
     const COLORREF bk = SetBkColor(dc(), gfx_.dc_colour(0));
     const int mode = SetBkMode(dc(), TRANSPARENT);
     const UINT al = SetTextAlign(dc(), align);
@@ -103,15 +96,13 @@ void GdiCanvas::text(const Font& f, Colour c, unsigned align, int x, int y,
     SetTextAlign(dc(), al);
     SetBkMode(dc(), mode);
     SetBkColor(dc(), bk);
-    SelectObject(dc(), old);
 }
 
 int GdiCanvas::text_width(const Font& f, const std::string& cp1252) {
-    HGDIOBJ old = SelectObject(dc(), font(f));
+    const platform::SelectGuard selected(dc(), font(f));
     const std::wstring w = widen1252(cp1252);
     SIZE sz{};
     GetTextExtentPoint32W(dc(), w.c_str(), static_cast<int>(w.size()), &sz);
-    SelectObject(dc(), old);
     return sz.cx;
 }
 
@@ -120,9 +111,8 @@ void GdiCanvas::clip(bool on, int l, int t, int r, int b) {
         SelectClipRgn(dc(), nullptr);
         return;
     }
-    HRGN rgn = CreateRectRgn(l, t, r, b);
-    SelectClipRgn(dc(), rgn);  // the DC keeps a copy
-    DeleteObject(rgn);
+    const platform::UniqueRegion rgn(CreateRectRgn(l, t, r, b));
+    SelectClipRgn(dc(), rgn.get());  // the DC keeps a copy
 }
 
 void GdiCanvas::icon(int x, int y, int w, int h, int sx, int sy, int sw, int sh) {
@@ -165,8 +155,8 @@ void GdiCanvas::slot_merge(int slot, Colour brush, int mode, int x, int y, int w
                            int sh) {
     const gfx::ImagePtr img = slot_image(slot);
     if (!img) return;
-    HBRUSH b = CreateSolidBrush(gfx_.dc_colour(brush));
-    HGDIOBJ old = SelectObject(dc(), b);
+    const platform::UniqueBrush b(CreateSolidBrush(gfx_.dc_colour(brush)));
+    const platform::SelectGuard selected(dc(), b.get());
     const int om = SetStretchBltMode(dc(), mode);
     StretchBlt(dc(), x, y, w, h, img->hdc(), sx, sy, sw, sh, 0x00C000CA);  // MERGECOPY
     // The original leaves mode 2 set on DGROUP:0x13dc after the stretch [BYTES seg17:0x19d3-0x19d9
@@ -175,8 +165,6 @@ void GdiCanvas::slot_merge(int slot, Colour brush, int mode, int x, int y, int w
     // port's own GDI calls, so no pixel of the original depends on the mode left [DESIGN] (M5 s5
     // fixer, review L6).
     SetStretchBltMode(dc(), om);
-    SelectObject(dc(), old);
-    DeleteObject(b);
 }
 
 void GdiCanvas::slot_blit(int slot, int x, int y, int w, int h, int sx, int sy, int sw, int sh) {

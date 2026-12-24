@@ -18,6 +18,7 @@
 #include "gfx/present.h"
 #include "gfx/surface.h"
 #include "hud/target.h"
+#include "platform/handles_win32.h"
 #include "shell/game_state.h"
 #include "world/hooks.h"
 #include "world/icon_mover.h"
@@ -52,7 +53,7 @@ constexpr int kRowPitch = 0x2e;                 // 46 [BYTES seg7:0x6525]
 
 bool g_registered = false;
 HWND g_wnd = nullptr;         // DGROUP:0x9458
-HMENU g_sys = nullptr;        // DGROUP:0x945a
+HMENU g_sys = nullptr;        // DGROUP:0x945a, the window's system menu (GetSystemMenu): the window's
 int g_left = 0, g_top = 0;    // DGROUP:0x1de4 / 0x1de6 (IconLeft, IconTop)
 bool g_pos_read = false;
 // The row marks DGROUP:0x6e38 + 0x1e·(i + 3): +0x14, the glint counter of seg13:0x5a6a.
@@ -203,17 +204,18 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_PAINT: {  // seg7:0x632b-0x6392
         InvalidateRect(hwnd, nullptr, TRUE);
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(hwnd, &ps);
         int more = 1;
-        if (ensure_image()) {
-            RECT rc;
-            GetClientRect(hwnd, &rc);
-            PatBlt(g_image->hdc(), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg7:0x6365
-            more = paint_rows(1, -1);                                      // seg7:0x6372
-            present(dc);
+        {
+            // EndPaint at the block's end, before the window may go.
+            const platform::PaintDc paint(hwnd);
+            if (ensure_image()) {
+                RECT rc{};
+                GetClientRect(hwnd, &rc);
+                PatBlt(g_image->hdc(), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg7:0x6365
+                more = paint_rows(1, -1);                                      // seg7:0x6372
+                present(paint.get());
+            }
         }
-        EndPaint(hwnd, &ps);
         if (more == 0) icon_column_destroy();  // seg7:0x638f
         return 0;
     }
@@ -299,7 +301,7 @@ void register_icon_column(HINSTANCE instance) {
     wc.style = CS_VREDRAW | CS_HREDRAW;
     wc.lpfnWndProc = wndproc;
     wc.hInstance = instance;
-    wc.hIcon = g.icon;
+    wc.hIcon = g.icon.get();  // the program's icon (app.h), borrowed by the class
     wc.hCursor = nullptr;
     wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName = kClass;
@@ -320,20 +322,14 @@ void icon_column_row(int rec) {
     // seg7:0x64ac(0, 1, rec): GetDC(DGROUP:0x9458), the row, ReleaseDC; DGROUP:0x91fc = 0 then
     // destroys the window (seg7:0x659e).
     const int more = paint_rows(1, rec);
-    if (HDC dc = GetDC(g_wnd)) {
-        present(dc);
-        ReleaseDC(g_wnd, dc);
-    }
+    if (const platform::WindowDc dc(g_wnd); dc) present(dc.get());  // released before the window may go
     if (more == 0) icon_column_destroy();
 }
 
 void icon_column_rows_tick() {
     if (!g_wnd) return;
     const int more = paint_rows(0, -1);
-    if (HDC dc = GetDC(g_wnd)) {
-        present(dc);
-        ReleaseDC(g_wnd, dc);
-    }
+    if (const platform::WindowDc dc(g_wnd); dc) present(dc.get());  // released before the window may go
     if (more == 0) icon_column_destroy();
 }
 

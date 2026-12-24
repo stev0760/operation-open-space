@@ -142,6 +142,8 @@ world::DcId strip_dc() {
     gfx::ImagePtr s = world::icon_strip();
     if (s != g_strip) {
         g_strip = s;
+        // The Blitter's hold on the last strip (or its rescaled copy) goes with it [DESIGN].
+        if (g_draw.strip_dc != world::kDcNone) g_blit->delete_image(g_draw.strip_dc);
         g_draw.strip_dc = s ? g_blit->bind(s) : world::kDcNone;
     }
     g_images[world::kIconStripSlot] = g_draw.strip_dc;
@@ -1279,6 +1281,8 @@ public:
 ProgramRescaleHost g_rescale;
 
 }  // namespace
+
+void release_wave() { g_blit.reset(); }
 
 void install_wave(app::App& app) {
     g_blit = std::make_unique<world::GdiBlitter>(*app.gfx);

@@ -143,6 +143,8 @@ audio::Settings audio_settings(const settings::IniFile& ini);
 #ifdef _WIN32
 #include <windows.h>
 
+#include "platform/handles_win32.h"
+
 namespace is::assets {
 class AssetStore;
 }
@@ -155,7 +157,7 @@ struct OptionsEnv {
     HWND owner = nullptr;  // the main window (ordinal 10's hwnd)
     const assets::AssetStore* store = nullptr;
     settings::IniFile* ini = nullptr;
-    HICON game_icon = nullptr;
+    HICON game_icon = nullptr;  // borrowed from the program (app::g.icon), as Env::game_icon
     int capability = kPortCapability;
     bool wavemix = true;  // the port's mixer stands for WAVEMIX.DLL [DESIGN ADR 0011]
     // ENG_LANG.DLL and INSPACE.EXE strings, cp1252; empty when missing.
@@ -223,7 +225,9 @@ protected:
     OptionsEnv& env_;
     std::uint16_t template_;
     HWND hwnd_ = nullptr;
-    HFONT normal_ = nullptr, bold_ = nullptr;
+    // The two fonts of WM_INITDIALOG, given to the controls: owned here, so they outlive the
+    // controls (as Dialog's).
+    platform::UniqueFont normal_, bold_;
     bool modal_ = false;
     bool ended_ = false;
     int result_ = 0;

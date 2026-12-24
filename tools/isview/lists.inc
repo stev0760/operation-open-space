@@ -65,7 +65,7 @@ void draw_tree_item(const DRAWITEMSTRUCT& d) {
     if (n.has_children) {
         const int bx = x + kGlyphLeft;
         RECT box{bx, mid - 4, bx + 9, mid + 5};
-        FrameRect(dc, &box, g.dim_brush);
+        FrameRect(dc, &box, g.dim_brush.get());
         RECT h{bx + 2, mid, bx + 7, mid + 1};
         fill_rect(dc, h, kText);
         if (!n.expanded) {
@@ -74,20 +74,22 @@ void draw_tree_item(const DRAWITEMSTRUCT& d) {
         }
     }
     x += kGlyphLeft + kGlyphWidth;
-    const HGDIOBJ old = SelectObject(dc, n.level == 0 ? g.bold : g.font);
-    SetTextColor(dc, kText);
-    RECT tr{x, rc.top, rc.right - 4, rc.bottom};
-    DrawTextW(dc, n.label.c_str(), static_cast<int>(n.label.size()), &tr,
-              DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
-    x += text_width(dc, n.label) + 10;
-    SelectObject(dc, g.font);
-    if (!n.note.empty() && x < rc.right - 8) {
-        SetTextColor(dc, kDim);
-        RECT nr{x, rc.top, rc.right - 4, rc.bottom};
-        DrawTextW(dc, n.note.c_str(), static_cast<int>(n.note.size()), &nr,
-                  DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+    {
+        // The list box's own font goes back into its DC at the end of the block.
+        const is::platform::SelectGuard font_selected(dc, (n.level == 0 ? g.bold : g.font).get());
+        SetTextColor(dc, kText);
+        RECT tr{x, rc.top, rc.right - 4, rc.bottom};
+        DrawTextW(dc, n.label.c_str(), static_cast<int>(n.label.size()), &tr,
+                  DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+        x += text_width(dc, n.label) + 10;
+        SelectObject(dc, g.font.get());
+        if (!n.note.empty() && x < rc.right - 8) {
+            SetTextColor(dc, kDim);
+            RECT nr{x, rc.top, rc.right - 4, rc.bottom};
+            DrawTextW(dc, n.note.c_str(), static_cast<int>(n.note.size()), &nr,
+                      DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+        }
     }
-    SelectObject(dc, old);
     if (d.itemState & ODS_FOCUS) DrawFocusRect(dc, &rc);
 }
 
@@ -119,15 +121,15 @@ void set_lines(const std::vector<Line>& lines) {
     SendMessageW(g.report, LB_INITSTORAGE, g.lines.size(), 0);
     for (std::size_t i = 0; i < g.lines.size(); ++i)
         SendMessageW(g.report, LB_ADDSTRING, 0, static_cast<LPARAM>(i));
-    HDC dc = GetDC(g.report);
-    const HGDIOBJ old = SelectObject(dc, g.view.mono ? g.mono : g.font);
     int extent = 0;
-    for (const Line& l : g.lines) {
-        const auto cols = split_tabs(l.text);
-        extent = std::max(extent, column_left(cols.size() - 1) + text_width(dc, cols.back()) + 12);
-    }
-    SelectObject(dc, old);
-    ReleaseDC(g.report, dc);
+    {
+        const is::platform::WindowDc dc(g.report);
+        const is::platform::SelectGuard font_selected(dc.get(), (g.view.mono ? g.mono : g.font).get());
+        for (const Line& l : g.lines) {
+            const auto cols = split_tabs(l.text);
+            extent = std::max(extent, column_left(cols.size() - 1) + text_width(dc.get(), cols.back()) + 12);
+        }
+    }  // the font out of the DC, then ReleaseDC
     SendMessageW(g.report, LB_SETHORIZONTALEXTENT, static_cast<WPARAM>(extent), 0);
     SendMessageW(g.report, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(g.report, nullptr, TRUE);
@@ -141,16 +143,18 @@ void draw_report_item(const DRAWITEMSTRUCT& d) {
     fill_rect(dc, rc, (d.itemState & ODS_SELECTED) ? kSelBg : kPanel);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, l.color);
-    const HGDIOBJ old = SelectObject(dc, g.view.mono ? g.mono : g.font);
-    const auto cols = split_tabs(l.text);
-    for (std::size_t i = 0; i < cols.size(); ++i) {
-        const bool last = i + 1 == cols.size();
-        RECT r{rc.left + column_left(i), rc.top,
-               last ? rc.left + 0x7FFF : rc.left + column_left(i + 1) - 6, rc.bottom};
-        DrawTextW(dc, cols[i].c_str(), static_cast<int>(cols[i].size()), &r,
-                  DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | (last ? DT_NOCLIP : DT_END_ELLIPSIS));
+    {
+        // The list box's own font goes back into its DC at the end of the block.
+        const is::platform::SelectGuard font_selected(dc, (g.view.mono ? g.mono : g.font).get());
+        const auto cols = split_tabs(l.text);
+        for (std::size_t i = 0; i < cols.size(); ++i) {
+            const bool last = i + 1 == cols.size();
+            RECT r{rc.left + column_left(i), rc.top,
+                   last ? rc.left + 0x7FFF : rc.left + column_left(i + 1) - 6, rc.bottom};
+            DrawTextW(dc, cols[i].c_str(), static_cast<int>(cols[i].size()), &r,
+                      DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | (last ? DT_NOCLIP : DT_END_ELLIPSIS));
+        }
     }
-    SelectObject(dc, old);
     if (d.itemState & ODS_FOCUS) DrawFocusRect(dc, &rc);
 }
 
@@ -169,15 +173,19 @@ void copy_report() {
         if (r >= 0 && r < static_cast<int>(g.lines.size())) text += g.lines[r].text + L"\r\n";
     if (!OpenClipboard(g.main)) return;
     EmptyClipboard();
-    if (HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t))) {
-        if (void* p = GlobalLock(h)) {
-            std::memcpy(p, text.c_str(), (text.size() + 1) * sizeof(wchar_t));
-            GlobalUnlock(h);
-            if (!SetClipboardData(CF_UNICODETEXT, h)) GlobalFree(h);
-        } else {
-            GlobalFree(h);
-        }
-    }
+    {
+        is::platform::UniqueGlobalMemory memory(GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t)));
+        bool copied = false;
+        {
+            const is::platform::GlobalLockGuard lock(memory.get());
+            if (lock.data()) {
+                std::memcpy(lock.data(), text.c_str(), (text.size() + 1) * sizeof(wchar_t));
+                copied = true;
+            }
+        }  // GlobalUnlock before the clipboard takes the memory
+        if (copied && SetClipboardData(CF_UNICODETEXT, memory.get()))
+            static_cast<void>(memory.release());  // the clipboard's from now on
+    }  // GlobalFree when the copy or the hand-over failed, before CloseClipboard
     CloseClipboard();
     set_status(L"Copied " + num(static_cast<long long>(rows.size())) + L" rows to the clipboard");
 }

@@ -14,6 +14,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/asset_store.h"
@@ -25,6 +26,7 @@
 #include "formats/records.h"
 #include "formats/res16.h"
 #include "gfx/gfx.h"
+#include "platform/handles_win32.h"
 
 using namespace is;
 using namespace is::desk;
@@ -60,22 +62,17 @@ public:
         bi.bmiHeader.biBitCount = 32;
         bi.bmiHeader.biCompression = BI_RGB;
         void* p = nullptr;
-        bmp_ = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &p, nullptr, 0);
+        platform::UniqueBitmap bmp(CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &p, nullptr, 0));
         bits_ = static_cast<std::uint32_t*>(p);
-        dc_ = CreateCompatibleDC(nullptr);
-        old_ = SelectObject(dc_, bmp_);
-        PatBlt(dc_, 0, 0, w, h, BLACKNESS);
+        platform::UniqueDc dc(CreateCompatibleDC(nullptr));
+        image_ = platform::BitmapDc(std::move(dc), std::move(bmp));
+        PatBlt(image_.dc(), 0, 0, w, h, BLACKNESS);
         GdiFlush();
-    }
-    ~Dib32() {
-        SelectObject(dc_, old_);
-        DeleteDC(dc_);
-        DeleteObject(bmp_);
     }
     Dib32(const Dib32&) = delete;
     Dib32& operator=(const Dib32&) = delete;
-    HDC dc() const { return dc_; }
-    HBITMAP bitmap() const { return bmp_; }
+    HDC dc() const { return image_.dc(); }
+    HBITMAP bitmap() const { return image_.bitmap(); }
     std::uint32_t at(int x, int y) const { return bits_[static_cast<std::size_t>(y) * static_cast<std::size_t>(w_) + static_cast<std::size_t>(x)] & 0xffffffu; }
     std::uint32_t* bits() { return bits_; }
     int w() const { return w_; }
@@ -83,15 +80,13 @@ public:
 
 private:
     int w_, h_;
-    HBITMAP bmp_ = nullptr;
-    std::uint32_t* bits_ = nullptr;
-    HDC dc_ = nullptr;
-    HGDIOBJ old_ = nullptr;
+    std::uint32_t* bits_ = nullptr;  // into image_'s bitmap
+    platform::BitmapDc image_;
 };
 
 // A pattern's bits as a 32-bpp DIB section (not selected into a DC while the brush is made).
 struct PatternBitmap {
-    HBITMAP bmp = nullptr;
+    platform::UniqueBitmap bmp;
     explicit PatternBitmap(const scene_raster::PatternBits& b) {
         if (b.w <= 0 || b.h <= 0) return;
         BITMAPINFO bi{};
@@ -102,11 +97,8 @@ struct PatternBitmap {
         bi.bmiHeader.biBitCount = 32;
         bi.bmiHeader.biCompression = BI_RGB;
         void* p = nullptr;
-        bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &p, nullptr, 0);
+        bmp.reset(CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &p, nullptr, 0));
         if (bmp && p) std::copy(b.px.begin(), b.px.end(), static_cast<std::uint32_t*>(p));
-    }
-    ~PatternBitmap() {
-        if (bmp) DeleteObject(bmp);
     }
     PatternBitmap(const PatternBitmap&) = delete;
     PatternBitmap& operator=(const PatternBitmap&) = delete;
@@ -192,9 +184,9 @@ TEST_CASE("scene win32: draw_scene matches the host rasteriser on a hand-made op
     for (int y = 0; y < 8; ++y)
         for (int x = 0; x < 8; ++x) bits.px.push_back(((x + y) & 1) ? 0xc0c0c0u : (x == 0 ? 0x000000u : 0x808080u));
     PatternBitmap pb(bits);
-    REQUIRE(pb.bmp != nullptr);
+    REQUIRE(pb.bmp.get() != nullptr);
     Dib32 d(64, 48);
-    draw_scene(d.dc(), r, plain([&](Pattern p) { return p == Pattern::kMetal ? pb.bmp : nullptr; }));
+    draw_scene(d.dc(), r, plain([&](Pattern p) { return p == Pattern::kMetal ? pb.bmp.get() : nullptr; }));
     const scene_raster::Image host = scene_raster::rasterise(r, 64, 48, [&](Pattern) { return bits; });
     const Compared c = compare(d, host);
     CHECK(c.differ == 0);
@@ -248,7 +240,7 @@ TEST_CASE("scene win32: IGRAPHIC.DLL #6600 100 and 105 replayed at 1024x768 (gol
     const scene_raster::PatternBits metal_bits = bits_of(Pattern::kMetal), g76_bits = bits_of(Pattern::kGraphic76);
     PatternBitmap metal(metal_bits), g76(g76_bits);
     auto pattern = [&](Pattern p) -> HBITMAP {
-        return p == Pattern::kMetal ? metal.bmp : p == Pattern::kGraphic76 ? g76.bmp : nullptr;
+        return p == Pattern::kMetal ? metal.bmp.get() : p == Pattern::kGraphic76 ? g76.bmp.get() : nullptr;
     };
 
     const char* dump = std::getenv("IS_SCENE_DUMP_DIR");

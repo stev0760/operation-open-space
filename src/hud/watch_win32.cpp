@@ -25,6 +25,7 @@
 #include "hud/icon_column.h"
 #include "hud/program.h"
 #include "hud/wave.h"
+#include "platform/handles_win32.h"
 #include "settings/settings.h"
 #include "shell/game_state.h"
 #include "world/defenders.h"
@@ -65,7 +66,7 @@ void reactivate_main() {
 // ---- the DGROUP words of the two windows
 HWND g_watch = nullptr;  // DGROUP:0x95fc
 HWND g_smart = nullptr;  // DGROUP:0x95fe
-HMENU g_smart_sys = nullptr;
+HMENU g_smart_sys = nullptr;  // IS_SMART's system menu (GetSystemMenu): the window's
 WatchState g_ws;
 ActivityState g_text;   // DGROUP:0x8694 / 0x86d0 and the other text buffers
 Mark g_mark_fallback;   // the watch mark before the HUD exists [DESIGN]
@@ -115,27 +116,19 @@ public:
         return p ? p->height() : 0;
     }
     void create(Img, int, int) override {}
-    HBRUSH brush(const Brush& b, bool* owned) const {
-        *owned = false;
-        if (b.kind == Brush::Kind::kSolid && g.gfx) {
-            *owned = true;
-            return CreateSolidBrush(g.gfx->dc_colour(b.colour));
-        }
-        if (b.kind == Brush::Kind::kChecker) {
-            *owned = true;
-            return gfx::checker_brush();
-        }
-        return nullptr;
+    // The brush of a call, made for it (empty for any other kind of brush).
+    platform::UniqueBrush brush(const Brush& b) const {
+        if (b.kind == Brush::Kind::kSolid && g.gfx)
+            return platform::UniqueBrush(CreateSolidBrush(g.gfx->dc_colour(b.colour)));
+        if (b.kind == Brush::Kind::kChecker) return gfx::make_checker_brush();
+        return {};
     }
     void pat_blt(Img d, int x, int y, int cx, int cy, std::uint32_t rop, const Brush& b) override {
         HDC h = dc(d);
         if (!h) return;
-        bool owned = false;
-        HBRUSH br = brush(b, &owned);
-        HGDIOBJ old = br ? SelectObject(h, br) : nullptr;
+        const platform::UniqueBrush br = brush(b);
+        const platform::SelectGuard selected(h, br.get());
         PatBlt(h, x, y, cx, cy, rop);
-        if (old) SelectObject(h, old);
-        if (owned && br) DeleteObject(br);
     }
     void bit_blt(Img d, int x, int y, int cx, int cy, Img s, int sx, int sy, std::uint32_t rop,
                  const Brush&) override {
@@ -146,12 +139,10 @@ public:
         HDC h = dc(d);
         if (!h || n < 1 || !g.gfx) return;
         const COLORREF c = pen.is_stock ? (pen.stock == kWhitePen ? RGB(255, 255, 255) : RGB(0, 0, 0)) : pen.colour;
-        HPEN hp = CreatePen(PS_SOLID, 1, g.gfx->dc_colour(c));
-        HGDIOBJ old = SelectObject(h, hp);
+        const platform::UniquePen hp(CreatePen(PS_SOLID, 1, g.gfx->dc_colour(c)));
+        const platform::SelectGuard selected(h, hp.get());
         MoveToEx(h, p[0].x, p[0].y, nullptr);
         for (int i = 1; i < n; ++i) LineTo(h, p[i].x, p[i].y);
-        SelectObject(h, old);
-        DeleteObject(hp);
     }
     void rectangle(Img, const Pen&, const Brush&, int, int, int, int) override {}
     void set_pixel(Img d, int x, int y, Colour c) override {
@@ -161,14 +152,12 @@ public:
                      std::uint32_t rop, const Brush& br = Brush::none()) override {
         HDC a = dc(d), b = dc(s);
         if (!a || !b) return;
-        bool owned = false;
-        HBRUSH hb = brush(br, &owned);  // seg13:0x5cc6's SelectObject (pool 2) (M5 s5)
-        HGDIOBJ old = hb ? SelectObject(a, hb) : nullptr;
+        const platform::UniqueBrush hb = brush(br);
+        // seg13:0x5cc6's SelectObject (pool 2) (M5 s5); put back at the end, seg13:0x60e6-0x60f2.
+        const platform::SelectGuard selected(a, hb.get());
         const int mode = SetStretchBltMode(a, COLORONCOLOR);  // seg13:0x5c98
         StretchBlt(a, x, y, cx, cy, b, sx, sy, sw, sh, rop);
         SetStretchBltMode(a, mode);
-        if (old) SelectObject(a, old);  // seg13:0x60e6-0x60f2
-        if (owned && hb) DeleteObject(hb);
     }
     void frame(Img, int, int, int, int, int) override {}
     void font_text(int, int, Colour, int, int, const std::string&) override {}
@@ -178,14 +167,14 @@ public:
     void text_out(Img d, int x, int y, unsigned align, Colour c, const std::string& text) override {
         HDC h = dc(d);
         if (!h || text.empty() || !g.gfx) return;
-        const int saved = SaveDC(h);
-        if (g.font) SelectObject(h, g.font);
+        // The DC's state comes back at the end, the borrowed font with it.
+        const platform::SaveDcGuard saved(h);
+        if (g.font) SelectObject(h, g.font.get());  // the program's font (app.h), borrowed
         SetBkMode(h, TRANSPARENT);
         SetTextAlign(h, align);
         SetTextColor(h, g.gfx->dc_colour(c));
         const std::u16string u = fmt::cp1252_to_utf16(text);
         TextOutW(h, x, y, reinterpret_cast<const wchar_t*>(u.c_str()), static_cast<int>(u.size()));
-        RestoreDC(h, saved);
     }
     void set_view(int, int, int, int) override {}
     void clear_view() override {}
@@ -449,9 +438,8 @@ void paint_watch(HDC dc, int mode, bool force) {
     if (!g_watch) return;  // the painter closed it
     if (dc) {
         g_watch_surface.present(g_watch, dc, force);
-    } else if (HDC d = GetDC(g_watch)) {
-        g_watch_surface.present(g_watch, d, force);
-        ReleaseDC(g_watch, d);
+    } else if (const platform::WindowDc d(g_watch); d) {
+        g_watch_surface.present(g_watch, d.get(), force);
     }
 }
 
@@ -484,16 +472,14 @@ LRESULT CALLBACK watch_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_PAINT: {  // seg13:0x501a-0x508c
         InvalidateRect(hwnd, nullptr, TRUE);
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(hwnd, &ps);
+        const platform::PaintDc paint(hwnd);  // EndPaint at the case's end
         if (g_watch_surface.ensure(hwnd)) {
             RECT rc;
             GetClientRect(hwnd, &rc);
             PatBlt(g_watch_surface.canvas.screen->hdc(), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg13:0x5054
             g_host.clear_lines();  // seg13:0x5059-0x506e: both lines emptied
-            paint_watch(dc, 1, true);  // seg13:0x5079: seg13:0x50b0(hdc, 1)
+            paint_watch(paint.get(), 1, true);  // seg13:0x5079: seg13:0x50b0(hdc, 1)
         }
-        EndPaint(hwnd, &ps);
         return 0;
     }
     case WM_ERASEBKGND:  // the paint covers the client [DESIGN]
@@ -518,7 +504,7 @@ void register_class(const wchar_t* name, WNDPROC proc, bool& done) {
     wc.style = CS_VREDRAW | CS_HREDRAW;
     wc.lpfnWndProc = proc;
     wc.hInstance = g.instance;
-    wc.hIcon = g.icon;
+    wc.hIcon = g.icon.get();  // the program's icon (app.h), borrowed by the class
     wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName = name;
     done = RegisterClassW(&wc) != 0;
@@ -555,9 +541,8 @@ void paint_smart(HDC dc, int mode, int i, bool force) {
     }
     if (dc) {
         g_smart_surface.present(g_smart, dc, force);
-    } else if (HDC d = GetDC(g_smart)) {
-        g_smart_surface.present(g_smart, d, force);
-        ReleaseDC(g_smart, d);
+    } else if (const platform::WindowDc d(g_smart); d) {
+        g_smart_surface.present(g_smart, d.get(), force);
     }
 }
 
@@ -605,15 +590,13 @@ LRESULT CALLBACK smart_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_PAINT: {
         InvalidateRect(hwnd, nullptr, TRUE);
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(hwnd, &ps);
+        const platform::PaintDc paint(hwnd);  // EndPaint at the case's end
         if (g_smart_surface.ensure(hwnd)) {
             RECT rc;
             GetClientRect(hwnd, &rc);
             PatBlt(g_smart_surface.canvas.screen->hdc(), 0, 0, rc.right, rc.bottom, BLACKNESS);
-            paint_smart(dc, 1, -1, true);  // seg13:0x6450(hdc, 1, -1)
+            paint_smart(paint.get(), 1, -1, true);  // seg13:0x6450(hdc, 1, -1)
         }
-        EndPaint(hwnd, &ps);
         return 0;
     }
     case WM_ERASEBKGND: return 1;
@@ -789,10 +772,7 @@ void watch_mark2() {
         m.shown = m.dir;
     }
     segment(m.dir, m.lit != 0);
-    if (HDC d = GetDC(g_watch)) {
-        g_watch_surface.present(g_watch, d, false);
-        ReleaseDC(g_watch, d);
-    }
+    if (const platform::WindowDc d(g_watch); d) g_watch_surface.present(g_watch, d.get(), false);
 }
 
 WatchKeys take_watch_keys() {

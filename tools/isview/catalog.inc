@@ -44,7 +44,7 @@ void load_game() {
     }
     try {
         const auto t = g.store->menu_template(kMainMenu);
-        g.menu = LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data()));
+        g.menu = is::platform::UniqueMenu(LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data())));
     } catch (const std::exception& x) {
         note(L"menu bar", x);
     }
@@ -52,7 +52,7 @@ void load_game() {
         std::vector<ACCEL> a;
         for (const Accel16& e : g.store->accelerators(kMainAccel))
             a.push_back(ACCEL{static_cast<BYTE>(e.flags), e.key, e.cmd});
-        if (!a.empty()) g.accel = CreateAcceleratorTableW(a.data(), static_cast<int>(a.size()));
+        if (!a.empty()) g.accel = is::platform::UniqueAccelerators(CreateAcceleratorTableW(a.data(), static_cast<int>(a.size())));
     } catch (const std::exception& x) {
         note(L"accelerators", x);
     }

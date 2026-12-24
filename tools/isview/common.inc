@@ -125,35 +125,23 @@ public:
         bi.bmiHeader.biBitCount = 32;
         bi.bmiHeader.biCompression = BI_RGB;
         void* bits = nullptr;
-        bmp_ = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        bmp_ = is::platform::UniqueBitmap(CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
         if (bmp_ && bits) std::memcpy(bits, px.data(), static_cast<std::size_t>(w) * h * sizeof px[0]);
     }
-    Image(Image&& o) noexcept : bmp_(o.bmp_), w_(o.w_), h_(o.h_) { o.bmp_ = nullptr; }
-    Image& operator=(Image&& o) noexcept {
-        if (this != &o) {
-            reset();
-            bmp_ = o.bmp_;
-            w_ = o.w_;
-            h_ = o.h_;
-            o.bmp_ = nullptr;
-        }
-        return *this;
-    }
+    // Move-only: the bitmap goes with its owner (a moved-to image deletes its own first).
+    Image(Image&&) noexcept = default;
+    Image& operator=(Image&&) noexcept = default;
     Image(const Image&) = delete;
     Image& operator=(const Image&) = delete;
-    ~Image() { reset(); }
+    ~Image() = default;
 
-    void reset() {
-        if (bmp_) DeleteObject(bmp_);
-        bmp_ = nullptr;
-    }
-    HBITMAP get() const { return bmp_; }
+    HBITMAP get() const { return bmp_.get(); }  // lent: selected into the canvas's source DC
     int w() const { return w_; }
     int h() const { return h_; }
-    explicit operator bool() const { return bmp_ != nullptr; }
+    explicit operator bool() const { return static_cast<bool>(bmp_); }
 
 private:
-    HBITMAP bmp_ = nullptr;
+    is::platform::UniqueBitmap bmp_;
     int w_ = 0, h_ = 0;
 };
 
@@ -298,11 +286,14 @@ struct App {
     HWND main = nullptr, tree = nullptr, report = nullptr, canvas = nullptr;
     HWND search = nullptr, button = nullptr, button2 = nullptr, zoom = nullptr, frames = nullptr;
     HWND modeless = nullptr;
-    HFONT font = nullptr, bold = nullptr, small = nullptr, mono = nullptr;
-    HBRUSH bg_brush = nullptr, panel_brush = nullptr, dim_brush = nullptr;
+    // The viewer's fonts and brushes, made once (create_fonts) and kept for the program's life;
+    // the controls borrow the fonts (WM_SETFONT) and are gone before the owners at exit.
+    is::platform::UniqueFont font, bold, small, mono;
+    is::platform::UniqueBrush bg_brush, panel_brush, dim_brush;
     int line_h = 16, char_w = 7, mono_w = 7, small_h = 12;
-    HMENU menu = nullptr;
-    HACCEL accel = nullptr;
+    // The menu bar until CreateWindowExW gives it to the main window (wWinMain).
+    is::platform::UniqueMenu menu;
+    is::platform::UniqueAccelerators accel;
     WNDPROC tree_proc = nullptr, report_proc = nullptr;
     bool filling = false;  // set while the program writes into its own controls
 

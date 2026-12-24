@@ -8,6 +8,7 @@
 #include <memory>
 #include <set>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include <mmsystem.h>
@@ -15,6 +16,7 @@
 #include "assets/asset_store.h"
 #include "formats/records.h"
 #include "gfx/gfx.h"
+#include "platform/handles_win32.h"
 
 namespace is::desk {
 
@@ -30,7 +32,9 @@ std::wstring wide1252(const std::string& s) {
 
 // The objects the replay creates, deleted when the next of their kind replaces them and at the
 // end; the DC's own objects come back on return [DESIGN] (the bytes select and delete each
-// brush and pen around its use, which leaves the same pixels).
+// brush and pen around its use, which leaves the same pixels). The replay is the guard of its
+// selections: the destructor's body puts the DC's own objects back, and the brush and pen
+// members are deleted after the body, once they are out of the DC.
 class Replay {
 public:
     Replay(HDC dc, const SceneGdi& with) : dc_(dc), with_(with) {
@@ -48,8 +52,6 @@ public:
         SelectObject(dc_, brush0_);
         SelectObject(dc_, pen0_);
         SelectObject(dc_, font0_);
-        if (brush_) DeleteObject(brush_);
-        if (pen_) DeleteObject(pen_);
         SetTextAlign(dc_, align0_);
         SetBkMode(dc_, bkmode0_);
         SetBkColor(dc_, bk0_);
@@ -62,12 +64,12 @@ public:
 
     void run(const Op& o) {
         switch (o.kind) {
-        case Op::kBrush: set_brush(CreateSolidBrush(colour(o.colour))); break;
+        case Op::kBrush: set_brush(platform::UniqueBrush(CreateSolidBrush(colour(o.colour)))); break;
         case Op::kPattern: {
-            HBITMAP b = with_.pattern ? with_.pattern(o.pattern) : nullptr;
-            HBRUSH h = b ? CreatePatternBrush(b) : nullptr;
+            const HBITMAP b = with_.pattern ? with_.pattern(o.pattern) : nullptr;  // the caller's
+            platform::UniqueBrush h(b ? CreatePatternBrush(b) : nullptr);
             if (h) {
-                set_brush(h);
+                set_brush(std::move(h));
             } else {
                 // f21 >= 100 other than 100 and 120 makes CreatePatternBrush of the unwritten
                 // [bp-0x76]; the port leaves the DC's own brush, as a failed CreatePatternBrush
@@ -77,13 +79,13 @@ public:
                     gfx::guard_todo(once, "scene pattern f21 >= 100 other than 100 / 120: the unwritten bitmap",
                                     "ISPACE.DLL seg8:0x3508");
                 }
-                set_brush(nullptr);
+                set_brush({});
             }
             break;
         }
         case Op::kStock: set_stock(GetStockObject(o.stock)); break;
         case Op::kPatBlt: PatBlt(dc_, o.x, o.y, o.w, o.h, o.rop); break;
-        case Op::kPen: set_pen(CreatePen(PS_SOLID, o.width, colour(o.colour))); break;
+        case Op::kPen: set_pen(platform::UniquePen(CreatePen(PS_SOLID, o.width, colour(o.colour)))); break;
         case Op::kMoveTo: MoveToEx(dc_, o.x, o.y, nullptr); break;
         case Op::kLineTo: LineTo(dc_, o.x, o.y); break;
         case Op::kText: text(o); break;
@@ -95,28 +97,27 @@ public:
 
 private:
     COLORREF colour(std::uint32_t c) const { return with_.colour ? with_.colour(c) : static_cast<COLORREF>(c); }
-    void set_brush(HBRUSH b) {
-        SelectObject(dc_, b ? static_cast<HGDIOBJ>(b) : brush0_);
-        if (brush_) DeleteObject(brush_);
-        brush_ = b;
+    // Each selects the new object (or the DC's own) first; the old one is then out of the DC
+    // and is deleted by the assignment.
+    void set_brush(platform::UniqueBrush b) {
+        SelectObject(dc_, b ? static_cast<HGDIOBJ>(b.get()) : brush0_);
+        brush_ = std::move(b);
     }
     void set_stock(HGDIOBJ stock) {
         SelectObject(dc_, stock);
-        if (brush_) DeleteObject(brush_);
-        brush_ = nullptr;
+        brush_.reset();
     }
-    void set_pen(HPEN p) {
-        SelectObject(dc_, p ? static_cast<HGDIOBJ>(p) : pen0_);
-        if (pen_) DeleteObject(pen_);
-        pen_ = p;
+    void set_pen(platform::UniquePen p) {
+        SelectObject(dc_, p ? static_cast<HGDIOBJ>(p.get()) : pen0_);
+        pen_ = std::move(p);
     }
     // ISPACE.DLL seg8:0x5978's GDI calls (s6-scene.md 1.9) [BYTES ISPACE.DLL seg8:0x59ad-0x5a14
     // seg8:0x5a29-0x5a7d seg8:0x5ae2-0x5b30]: CreateFont(h, w, 0, 0, weight, 0, 0, 0, 0, 0, 0,
     // PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS, "Arial"), SetBkColor(0), SetBkMode(TRANSPARENT),
     // SetTextAlign, SetTextColor, TextOut, then the old colours and font and DeleteObject.
     void text(const Op& o) {
-        HFONT f = CreateFontW(o.font_h, o.font_w, 0, 0, o.weight, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial");
-        HGDIOBJ of = SelectObject(dc_, f);
+        const platform::UniqueFont f(CreateFontW(o.font_h, o.font_w, 0, 0, o.weight, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
+        const platform::SelectGuard selected(dc_, f.get());  // the old font back, then DeleteObject
         const COLORREF obk = SetBkColor(dc_, 0);
         SetBkMode(dc_, TRANSPARENT);
         if (o.align >= 0) SetTextAlign(dc_, static_cast<UINT>(o.align));
@@ -135,15 +136,15 @@ private:
         }
         SetTextColor(dc_, otext);
         SetBkColor(dc_, obk);
-        SelectObject(dc_, of);
-        DeleteObject(f);
     }
 
     HDC dc_;
     const SceneGdi& with_;
-    HGDIOBJ brush0_ = nullptr, pen0_ = nullptr, font0_ = nullptr;
-    HBRUSH brush_ = nullptr;
-    HPEN pen_ = nullptr;
+    HGDIOBJ brush0_ = nullptr, pen0_ = nullptr, font0_ = nullptr;  // the DC's own, borrowed
+    // The replay's current pen and brush, deleted after the destructor's body has put the DC's
+    // own back; the pen is declared first, so the brush goes first.
+    platform::UniquePen pen_;
+    platform::UniqueBrush brush_;
     UINT align0_ = 0;
     int bkmode0_ = 0, stretch0_ = 0;
     COLORREF bk0_ = 0, text0_ = 0;

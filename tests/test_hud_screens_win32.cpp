@@ -23,6 +23,7 @@
 #include "hud/messages.h"
 #include "hud/screens.h"
 #include "hud_fakes.h"
+#include "platform/handles_win32.h"
 #include "png_decode.h"
 #include "shell/geometry.h"
 
@@ -154,9 +155,10 @@ TEST_CASE("hud screens win32: golden: the message display against core-0001") {
         return;
     }
     Setup s(dir);
-    HFONT font = CreateFontW(14, 0, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
-                             VARIABLE_PITCH | FF_SWISS, L"Arial");
-    GdiCanvas cv(s.g, [font] { return font; });
+    // Declared before the canvas, which borrows it: deleted after the canvas, on every path.
+    const is::platform::UniqueFont font(CreateFontW(14, 0, 0, 0, 0, 0, 0, 0, ANSI_CHARSET, 0, 0, PROOF_QUALITY,
+                                                    VARIABLE_PITCH | FF_SWISS, L"Arial"));
+    GdiCanvas cv(s.g, [&font] { return font.get(); });
     std::string why;
     REQUIRE_MESSAGE(cv.load(&why), why);
     cv.set_image(Img::kLogoStrip, s.g.logo_strip());
@@ -193,7 +195,6 @@ TEST_CASE("hud screens win32: golden: the message display against core-0001") {
             {"message sender (147,706 120x14)", 147, 706, 120, 14},
             {"message lines (147,734 273x30)", 147, 734, 273, 30},
             {"logo (360,688 60x50)", 360, 688, 60, 50}});
-    DeleteObject(font);
 }
 
 TEST_CASE("hud screens win32: golden: the debriefing box against core-0001") {

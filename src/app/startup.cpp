@@ -14,6 +14,7 @@
 #include "app/app.h"
 #include "formats/bytes.h"
 #include "formats/ne.h"
+#include "platform/handles_win32.h"
 #include "settings/ini_location.h"
 #include "settings/settings.h"
 
@@ -30,10 +31,12 @@ fs::path windows_directory() {
 
 fs::path roaming_app_data() {
     PWSTR p = nullptr;
+    const HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &p);
+    // The caller frees the path whether the call succeeds or not [REF Win32 SDK
+    // SHGetKnownFolderPath].
+    const platform::UniqueCoTaskMemory<PWSTR> path(p);
     fs::path r;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &p)) && p)
-        r = fs::path(p);
-    if (p) CoTaskMemFree(p);
+    if (SUCCEEDED(hr) && path) r = fs::path(path.get());
     return r;
 }
 

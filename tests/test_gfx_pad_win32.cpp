@@ -12,12 +12,16 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest.h"
 #include "gfx/pad.h"
+#include "platform/handles_win32.h"
 
 namespace {
+
+using namespace is::platform;
 
 bool under_wine() {
     HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
@@ -26,17 +30,19 @@ bool under_wine() {
 
 // seg15:0x4a2e's steps 1-3 [BYTES seg15:0x4a3b-0x4aa1]: GDI's bits, top-down, 1 = white.
 std::vector<std::uint8_t> gdi_mask(const is::gfx::PadGeometry& g) {
-    HDC screen = GetDC(nullptr);
-    HDC m = CreateCompatibleDC(screen);
-    HBITMAP bm = CreateCompatibleBitmap(m, g.pw, g.pc);  // 1 bpp: the fresh DC's default bitmap
-    HGDIOBJ old = SelectObject(m, bm);
+    const WindowDc screen(nullptr);
+    const UniqueDc memory(CreateCompatibleDC(screen.get()));
+    const HDC m = memory.get();
+    const UniqueBitmap mask(CreateCompatibleBitmap(m, g.pw, g.pc));  // 1 bpp: the fresh DC's default bitmap
+    const HBITMAP bm = mask.get();
+    SelectGuard selected(m, bm);
     PatBlt(m, 0, 0, g.pw, g.pc, BLACKNESS);
     HGDIOBJ ob = SelectObject(m, GetStockObject(WHITE_BRUSH));
     POINT p[4];
     for (int i = 0; i < 4; ++i) p[i] = {g.poly[static_cast<std::size_t>(i)].x, g.poly[static_cast<std::size_t>(i)].y};
     Polygon(m, p, 4);
     SelectObject(m, ob);
-    SelectObject(m, old);
+    selected.restore();  // GetDIBits takes a bitmap no DC holds
     struct {
         BITMAPINFOHEADER h;
         RGBQUAD c[2];
@@ -50,9 +56,6 @@ std::vector<std::uint8_t> gdi_mask(const is::gfx::PadGeometry& g) {
     const int stride = ((g.pw + 31) / 32) * 4;
     std::vector<unsigned char> bits(static_cast<std::size_t>(stride) * g.pc);
     GetDIBits(m, bm, 0, static_cast<UINT>(g.pc), bits.data(), reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS);
-    DeleteObject(bm);
-    DeleteDC(m);
-    ReleaseDC(nullptr, screen);
     std::vector<std::uint8_t> out(static_cast<std::size_t>(g.pw) * g.pc);
     for (int y = 0; y < g.pc; ++y)
         for (int x = 0; x < g.pw; ++x)
@@ -83,7 +86,7 @@ TEST_CASE("pad win32: seg15:0x4a2e drawn with GDI at 1024 x 768 equals pad_pictu
     const is::gfx::PadGeometry g = is::gfx::pad_geometry(683, 768);
     const is::gfx::PadPicture p = is::gfx::pad_picture(g);
     const int w = g.pw, h = g.height();
-    HDC screen = GetDC(nullptr);
+    const WindowDc screen(nullptr);
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bi.bmiHeader.biWidth = w;
@@ -91,14 +94,16 @@ TEST_CASE("pad win32: seg15:0x4a2e drawn with GDI at 1024 x 768 equals pad_pictu
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 24;
     void* bits = nullptr;
-    HBITMAP pad = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    UniqueBitmap pad(CreateDIBSection(screen.get(), &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
     REQUIRE(pad);
-    HDC d = CreateCompatibleDC(screen);
-    HGDIOBJ old_pad = SelectObject(d, pad);
+    UniqueDc pad_dc(CreateCompatibleDC(screen.get()));
+    const BitmapDc picture(std::move(pad_dc), std::move(pad));
+    const HDC d = picture.dc();
     PatBlt(d, 0, 0, w, h, BLACKNESS);  // seg15:0x482e [BYTES seg15:0x4a0a-0x4a1c]
-    HDC m = CreateCompatibleDC(d);
-    HBITMAP mono = CreateCompatibleBitmap(m, g.pw, g.pc);
-    HGDIOBJ old_m = SelectObject(m, mono);
+    UniqueDc mono_dc(CreateCompatibleDC(d));
+    UniqueBitmap mono(CreateCompatibleBitmap(mono_dc.get(), g.pw, g.pc));
+    BitmapDc mask(std::move(mono_dc), std::move(mono));
+    const HDC m = mask.dc();
     PatBlt(m, 0, 0, g.pw, g.pc, BLACKNESS);
     HGDIOBJ ob = SelectObject(m, GetStockObject(WHITE_BRUSH));
     POINT pts[4];
@@ -106,11 +111,9 @@ TEST_CASE("pad win32: seg15:0x4a2e drawn with GDI at 1024 x 768 equals pad_pictu
     Polygon(m, pts, 4);
     SelectObject(m, ob);
     const auto brush = [&](int v, auto draw) {
-        HBRUSH b = CreateSolidBrush(0x02000000u | RGB(v, v, v));
-        HGDIOBJ o = SelectObject(d, b);
+        const UniqueBrush b(CreateSolidBrush(0x02000000u | RGB(v, v, v)));
+        const SelectGuard selected(d, b.get());
         draw();
-        SelectObject(d, o);
-        DeleteObject(b);
     };
     const int step = 1700 / g.pc;
     int val = 450;
@@ -119,9 +122,7 @@ TEST_CASE("pad win32: seg15:0x4a2e drawn with GDI at 1024 x 768 equals pad_pictu
         val += step;
         val = val > 2550 ? 2550 : val + step;
     }
-    SelectObject(m, old_m);
-    DeleteObject(mono);
-    DeleteDC(m);
+    mask.reset();
     brush(0x80, [&] { PatBlt(d, 1, g.pc, g.pw - 2, 10, PATCOPY); });
     val = 450;
     for (int i = 0; i < 18; i += 2) {
@@ -140,10 +141,6 @@ TEST_CASE("pad win32: seg15:0x4a2e drawn with GDI at 1024 x 768 equals pad_pictu
             const int v = p.at(x, y);
             if (px[0] != v || px[1] != v || px[2] != v) ++differ;
         }
-    SelectObject(d, old_pad);
-    DeleteObject(pad);
-    DeleteDC(d);
-    ReleaseDC(nullptr, screen);
     MESSAGE("the pad picture: " << differ << " of " << w * h << " pixels differ from GDI");
     if (under_wine()) CHECK(differ == 0);
 }

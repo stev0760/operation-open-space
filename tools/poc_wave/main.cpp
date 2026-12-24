@@ -21,10 +21,12 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "formats/dib.h"
 #include "formats/ne.h"
+#include "platform/handles_win32.h"
 
 using namespace is::fmt;
 namespace fs = std::filesystem;
@@ -47,16 +49,17 @@ struct OriginalRand {
 };
 
 struct Icon {
-    HICON icon = nullptr;
+    is::platform::UniqueIcon icon;  // from ExtractIconExW, which leaves it to the caller
     std::wstring file;
     int x = 0, y = 0;
     bool alive = true;
 };
 
+// The sandbox's state for the program's life; its font, ship bitmap and icons go at exit.
 struct Game {
     HWND wnd = nullptr;
-    HFONT font = nullptr;
-    HBITMAP ship = nullptr;
+    is::platform::UniqueFont font;
+    is::platform::UniqueBitmap ship;
     int ship_w = 0, ship_h = 0;
     std::wstring dir;
     std::vector<Icon> icons;
@@ -66,7 +69,7 @@ struct Game {
     int captured = 0;
 } g;
 
-HBITMAP make_bitmap(const Dib& d) {
+is::platform::UniqueBitmap make_bitmap(const Dib& d) {
     const auto px = to_bgra(d, 15, 0x000000);
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
@@ -76,7 +79,7 @@ HBITMAP make_bitmap(const Dib& d) {
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
     void* bits = nullptr;
-    HBITMAP h = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    is::platform::UniqueBitmap h(CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
     if (h && bits) std::memcpy(bits, px.data(), px.size() * sizeof px[0]);
     return h;
 }
@@ -85,9 +88,9 @@ void list_wave(const std::wstring& dir) {
     OriginalRand rng;
     rng.srand(static_cast<std::uint16_t>(GetTickCount()));
     for (const wchar_t* pattern : {L"*.exe", L"*.dll"}) {
-        WIN32_FIND_DATAW fd;
-        HANDLE h = FindFirstFileW((fs::path(dir) / pattern).c_str(), &fd);
-        if (h == INVALID_HANDLE_VALUE) continue;
+        WIN32_FIND_DATAW fd{};
+        const is::platform::UniqueFindHandle h(FindFirstFileW((fs::path(dir) / pattern).c_str(), &fd));
+        if (!h) continue;
         do {
             if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
             ++g.files;
@@ -95,17 +98,18 @@ void list_wave(const std::wstring& dir) {
             const UINT n = ExtractIconExW(path.c_str(), -1, nullptr, nullptr, 0);
             for (UINT i = 0; i < n && g.icons.size() < 400; ++i) {
                 HICON big = nullptr;
-                if (ExtractIconExW(path.c_str(), static_cast<int>(i), &big, nullptr, 1) == 1 && big) {
+                const UINT got = ExtractIconExW(path.c_str(), static_cast<int>(i), &big, nullptr, 1);
+                is::platform::UniqueIcon extracted(big);  // the caller's to destroy
+                if (got == 1 && extracted) {
                     Icon ic;
-                    ic.icon = big;
+                    ic.icon = std::move(extracted);
                     ic.file = fd.cFileName;
                     ic.x = rng.rand() % (kWorldW - 64) + 32;
                     ic.y = rng.rand() % (kWorldH - 64) + 32;
-                    g.icons.push_back(ic);
+                    g.icons.push_back(std::move(ic));
                 }
             }
-        } while (FindNextFileW(h, &fd));
-        FindClose(h);
+        } while (FindNextFileW(h.get(), &fd));
     }
 }
 
@@ -137,9 +141,11 @@ void step() {
 }
 
 void draw(HDC dc) {
-    HDC mem = CreateCompatibleDC(dc);
-    HBITMAP buf = CreateCompatibleBitmap(dc, kViewW, kViewH);
-    HGDIOBJ old = SelectObject(mem, buf);
+    is::platform::UniqueDc mem_dc(CreateCompatibleDC(dc));
+    is::platform::UniqueBitmap buf(CreateCompatibleBitmap(dc, kViewW, kViewH));
+    // buf selected into the memory DC until the end; then out, and both deleted.
+    const is::platform::BitmapDc buffer(std::move(mem_dc), std::move(buf));
+    const HDC mem = buffer.dc();
     RECT all{0, 0, kViewW, kViewH};
     FillRect(mem, &all, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
 
@@ -150,22 +156,21 @@ void draw(HDC dc) {
         const double sx = wrap(ic.x - cx + kWorldW / 2.0, kWorldW) - kWorldW / 2.0;
         const double sy = wrap(ic.y - cy + kWorldH / 2.0, kWorldH) - kWorldH / 2.0;
         if (sx > -32 && sx < kViewW && sy > -32 && sy < kViewH)
-            DrawIconEx(mem, static_cast<int>(sx), static_cast<int>(sy), ic.icon, 32, 32, 0, nullptr, DI_NORMAL);
+            DrawIconEx(mem, static_cast<int>(sx), static_cast<int>(sy), ic.icon.get(), 32, 32, 0, nullptr, DI_NORMAL);
     }
 
     if (g.ship) {
-        HDC src = CreateCompatibleDC(dc);
-        HGDIOBJ o = SelectObject(src, g.ship);
+        const is::platform::UniqueDc src(CreateCompatibleDC(dc));
+        const is::platform::SelectGuard ship_selected(src.get(), g.ship.get());  // the ship is g's
         const int fw = g.ship_w / kShipFrames;
         const int f = static_cast<int>((g.frame / 4) % kShipFrames);
-        TransparentBlt(mem, kViewW / 2 - fw, kViewH / 2 - g.ship_h, fw * 2, g.ship_h * 2, src, f * fw, 0, fw,
+        TransparentBlt(mem, kViewW / 2 - fw, kViewH / 2 - g.ship_h, fw * 2, g.ship_h * 2, src.get(), f * fw, 0, fw,
                        g.ship_h, RGB(0, 0, 0));
-        SelectObject(src, o);
-        DeleteDC(src);
     }
 
     SetBkMode(mem, TRANSPARENT);
-    SelectObject(mem, g.font);
+    // The memory DC's own font goes back before the DC is deleted.
+    const is::platform::SelectGuard font_selected(mem, g.font.get());
     SetTextColor(mem, RGB(0x60, 0xFF, 0x60));
     wchar_t line[400];
     int alive = 0;
@@ -178,9 +183,6 @@ void draw(HDC dc) {
     TextOutW(mem, 8, kViewH - 22, note, static_cast<int>(std::wcslen(note)));
 
     BitBlt(dc, 0, 0, kViewW, kViewH, mem, 0, 0, SRCCOPY);
-    SelectObject(mem, old);
-    DeleteObject(buf);
-    DeleteDC(mem);
 }
 
 LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -191,10 +193,8 @@ LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     case WM_ERASEBKGND:
         return 1;
     case WM_PAINT: {
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(h, &ps);
-        draw(dc);
-        EndPaint(h, &ps);
+        const is::platform::PaintDc paint(h);  // EndPaint at the end of the case
+        draw(paint.get());
         return 0;
     }
     case WM_DESTROY:
@@ -226,12 +226,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     g.dir = __wargv[2];
     list_wave(g.dir);
 
-    g.font = CreateFontW(-14, 0, 0, 0, FW_BOLD, 0, 0, 0, ANSI_CHARSET, 0, 0, NONANTIALIASED_QUALITY,
-                         FIXED_PITCH, L"Courier New");
+    g.font = is::platform::UniqueFont(CreateFontW(-14, 0, 0, 0, FW_BOLD, 0, 0, 0, ANSI_CHARSET, 0, 0,
+                                                  NONANTIALIASED_QUALITY, FIXED_PITCH, L"Courier New"));
     WNDCLASSW wc{};
     wc.lpfnWndProc = wnd_proc;
     wc.hInstance = inst;
-    wc.hCursor = LoadCursorW(nullptr, reinterpret_cast<LPCWSTR>(IDC_ARROW));
+    wc.hCursor = LoadCursorW(nullptr, reinterpret_cast<LPCWSTR>(IDC_ARROW));  // shared, never destroyed
     wc.lpszClassName = L"PocWave";
     RegisterClassW(&wc);
     RECT rc{0, 0, kViewW, kViewH};

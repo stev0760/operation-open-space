@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "assets/asset_store.h"
+#include "platform/handles_win32.h"
 #include "shell/geometry.h"
 
 namespace is::gfx {
@@ -228,11 +229,9 @@ bool Gfx::present(HWND hwnd, bool force) {
     GetClientRect(hwnd, &rc);
     // The child controls (the HUD scrollbar) are clipped out: they paint themselves over the
     // presented surface (ADR 0013 decision 5 and Consequences) [DESIGN].
-    HDC dc = GetDCEx(hwnd, nullptr, DCX_CACHE | DCX_CLIPCHILDREN);
+    const platform::WindowDc dc(hwnd, GetDCEx(hwnd, nullptr, DCX_CACHE | DCX_CLIPCHILDREN));
     if (!dc) return false;
-    const bool drew = present_dc(dc, rc.right, rc.bottom, force);
-    ReleaseDC(hwnd, dc);
-    return drew;
+    return present_dc(dc.get(), rc.right, rc.bottom, force);
 }
 #endif
 

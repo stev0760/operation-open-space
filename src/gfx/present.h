@@ -12,6 +12,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+
+#include "platform/handles_win32.h"
 #endif
 
 namespace is::gfx {
@@ -31,7 +33,7 @@ public:
     Presenter() = default;
     Presenter(const Presenter&) = delete;
     Presenter& operator=(const Presenter&) = delete;
-    ~Presenter();
+    ~Presenter() = default;
 
     // Converts `surface` with `pal` and draws it to `dst` at (0, 0) scaled by `factor`; the
     // client area right and below the scaled image (client size not a multiple of the factor)
@@ -48,10 +50,8 @@ public:
 
 private:
     void ensure(int w, int h);
-    HDC dc_ = nullptr;
-    HBITMAP bmp_ = nullptr;
-    HGDIOBJ old_ = nullptr;
-    std::uint32_t* bits_ = nullptr;
+    platform::BitmapDc image_;     // the 32-bit DIB section in its memory DC
+    std::uint32_t* bits_ = nullptr;  // image_'s bits while it holds a bitmap, else null
     int w_ = 0, h_ = 0;
     bool valid_ = false;
     std::uint32_t generation_ = 0;

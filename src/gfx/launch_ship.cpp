@@ -139,20 +139,20 @@ ImagePtr pad_image(Gfx& g, const PadPicture& p, const std::function<int(int)>& i
     return img;
 }
 
-HBRUSH checker_brush() {
+platform::UniqueBrush make_checker_brush() {
     std::uint8_t bits[16] = {};
     for (int i = 0; i < 8; ++i) bits[2 * i] = (i % 2 == 0) ? 0xaa : 0x55;  // DGROUP:0x6b6 [BYTES DGROUP:0x6b6]
-    HBITMAP bm = CreateBitmap(8, 8, 1, 1, bits);
-    if (!bm) return nullptr;
-    HBRUSH h = CreatePatternBrush(bm);
-    DeleteObject(bm);
-    return h;
+    // The bitmap goes once the brush is made: the brush keeps its own copy of the pattern
+    // [REF Win32 SDK CreatePatternBrush].
+    const platform::UniqueBitmap bm(CreateBitmap(8, 8, 1, 1, bits));
+    if (!bm) return {};
+    return platform::UniqueBrush(CreatePatternBrush(bm.get()));
 }
 
 void shadow_blit(HDC dst, int x, int y, int w, int h, HDC mask, int sx, int sy, int sw, int sh) {
     if (!dst || !mask) return;
-    HBRUSH br = checker_brush();  // DGROUP:0x5eaa at DGROUP:0x90ee >= 8
-    HGDIOBJ old = br ? SelectObject(dst, br) : nullptr;
+    const platform::UniqueBrush br = make_checker_brush();  // DGROUP:0x5eaa at DGROUP:0x90ee >= 8
+    const platform::SelectGuard selected(dst, br.get());   // the brush deselected, then deleted
     if (kBitsPixel <= 8) {  // the blit runs at depth <= 8 only (ruling R2)
         if (sw < 0) {
             BitBlt(dst, x, y, w, h, mask, sx, sy, kShadowRop);
@@ -161,8 +161,6 @@ void shadow_blit(HDC dst, int x, int y, int w, int h, HDC mask, int sx, int sy, 
             StretchBlt(dst, x, y, w, h, mask, sx, sy, sw, sh, kShadowRop);
         }
     }
-    if (old) SelectObject(dst, old);
-    if (br) DeleteObject(br);
 }
 
 LaunchFlame launch_flame(Gfx& g, const fmt::Dib& flame280, int row) {

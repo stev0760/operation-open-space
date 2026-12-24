@@ -4,7 +4,6 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
-#include <shlobj.h>
 
 #include <cstdio>
 #include <filesystem>
@@ -12,6 +11,7 @@
 #include <vector>
 
 #include "app/app.h"
+#include "app/startup.h"
 #include "assets/game_files.h"
 #include "formats/bytes.h"
 #include "help/export.h"
@@ -30,12 +30,9 @@ namespace {
 fs::path base_directory() {
     if (!g.ini_path.empty()) return g.ini_path.parent_path();
     if (!g.local_path.empty()) return g.local_path;
-    PWSTR p = nullptr;
-    fs::path r;
-    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &p)) && p)
-        r = fs::path(p) / L"Inner Space";
-    if (p) CoTaskMemFree(p);
-    return r;
+    const fs::path app_data = app::roaming_app_data();  // empty when the call fails
+    if (app_data.empty()) return {};
+    return app_data / L"Inner Space";
 }
 
 void fail(const std::string& why) {

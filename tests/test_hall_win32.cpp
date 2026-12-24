@@ -5,28 +5,26 @@
 
 #include <doctest.h>
 
+#include <utility>
+
 #include "hall/hall_gdi.h"
+#include "platform/handles_win32.h"
 #include "shell/rng.h"
 
 using namespace is;
 
 namespace {
+// A memory DC with its own (monochrome) bitmap, white.
 struct Dc {
-    HDC dc = nullptr;
-    HBITMAP bm = nullptr;
-    HGDIOBJ old = nullptr;
+    platform::BitmapDc image;
     Dc(int w, int h) {
-        dc = CreateCompatibleDC(nullptr);
-        bm = CreateCompatibleBitmap(dc, w, h);
-        old = SelectObject(dc, bm);
+        platform::UniqueDc dc(CreateCompatibleDC(nullptr));
+        platform::UniqueBitmap bm(CreateCompatibleBitmap(dc.get(), w, h));
+        image = platform::BitmapDc(std::move(dc), std::move(bm));
         RECT r{0, 0, w, h};
-        FillRect(dc, &r, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
+        FillRect(image.dc(), &r, static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH)));
     }
-    ~Dc() {
-        SelectObject(dc, old);
-        DeleteObject(bm);
-        DeleteDC(dc);
-    }
+    HDC dc() const { return image.dc(); }
 };
 }  // namespace
 
@@ -41,7 +39,7 @@ TEST_CASE("hall: seg15:0x28b2 draws 1000 rand() and marks both squares") {
     const int x0 = ref.rand() % (k * sz - 3) + 3;
     const int y0 = ref.rand() % ((sz - 8) * k);
     for (int i = 2; i < 1000; ++i) ref.rand();
-    CHECK(hall::dead_ship_marks(q.dc, q2.dc, k, sz, rng, {}) == 1000);
+    CHECK(hall::dead_ship_marks(q.dc(), q2.dc(), k, sz, rng, {}) == 1000);
     CHECK(rng.state() == ref.state());
     CHECK(x0 >= 3);
     CHECK(y0 < 44);
@@ -49,10 +47,10 @@ TEST_CASE("hall: seg15:0x28b2 draws 1000 rand() and marks both squares") {
     int dark = 0, below = 0, differ = 0;
     for (int y = 0; y < k * sz; ++y)
         for (int x = 0; x < k * sz; ++x) {
-            const bool d = GetPixel(q.dc, x, y) != RGB(255, 255, 255);
+            const bool d = GetPixel(q.dc(), x, y) != RGB(255, 255, 255);
             if (d) ++dark;
             if (d && y >= (sz - 8) * k + 6) ++below;
-            if (GetPixel(q.dc, x, y) != GetPixel(q2.dc, x, y)) ++differ;
+            if (GetPixel(q.dc(), x, y) != GetPixel(q2.dc(), x, y)) ++differ;
         }
     CHECK(dark > 0);
     CHECK(below == 0);
@@ -64,7 +62,7 @@ TEST_CASE("hall: seg15:0x28b2 with a zero divisor draws nothing") {
     shell::Rng rng;
     rng.srand(5);
     const std::uint32_t s0 = rng.state();
-    CHECK(hall::dead_ship_marks(q.dc, q2.dc, 2, 8, rng, {}) == 0);  // (sz - 8)·k = 0
+    CHECK(hall::dead_ship_marks(q.dc(), q2.dc(), 2, 8, rng, {}) == 0);  // (sz - 8)·k = 0
     CHECK(rng.state() == s0);
 }
 #endif
