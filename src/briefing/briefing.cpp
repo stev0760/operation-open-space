@@ -2,6 +2,7 @@
 
 #include "base/arith16.h"
 #include "base/ascii.h"
+#include "base/text.h"
 #include "briefing/lang_format.h"
 #include "intro/texts.h"
 #include "world/collide.h"
@@ -1144,7 +1145,7 @@ int Briefing::defenders(int init) {
     // [BYTES seg17:0x55ef-0x56ab] [BYTES ENG_LANG.DLL STRING 784] id 12530.
     auto label = [&] {
         c_.text(Font{15, 10, 0}, 0x020080FF, kTaLeft, box_.pl + 40, box_.pt + 20,
-                upper_name(h_.lang(12530) + " "));
+                case_rule(h_.lang(12530), 1));
     };
     // The pool-2 cell (pool-2 record 0's gutter and cell: heading 0, row 0, with the black column
     // and row of its border) stretched to 13 x 13 at (DGROUP:0x6088 / 2 - 200, DGROUP:0x5002 + 50)

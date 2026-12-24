@@ -420,6 +420,17 @@ TEST_CASE("desk: ESC jumps to step 9; Space at step 1 skips to the launch; ShowL
     }
 }
 
+// seg11:0x3fd4(buf, 1) raises a ... z but skips the character after a '(' [BYTES
+// seg15:0x5765-0x576f seg11:0x40d4-0x40da].
+TEST_CASE("desk: the monitor text keeps the case of the character after a '('") {
+    FakeCanvas cv;
+    FakeHost h;
+    h.strs["ThePlayer"] = "(ace) bob";
+    Desk d(cv, h);
+    d.enter(h.t, 1024, 768, 768);
+    CHECK(d.monitor_text().find("GOOD LUCK, (aCE) BOB!") != std::string::npos);
+}
+
 // After a restore the monitor types the greeting, the progress lines of the saved game's header
 // (strings 3000 and 3031 through desk_progress) and the mission line 3030; with no file it
 // types nothing (formats.md "The desk monitor"; shell.md item 7; save.md DIFFERENT 3: the oracle

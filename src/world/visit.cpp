@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "base/ascii.h"
+#include "base/text.h"
 #include "briefing/briefing.h"
 #include "briefing/lang_format.h"
 #include "gfx/pad.h"
@@ -97,10 +97,9 @@ void load(VisitCtx& c, int id) {
     c.v.text = c.h.lang(id);
     if (c.v.text.size() > 0x59) c.v.text.resize(0x59);
 }
-// seg11:0x3fd4(text, 1): a ... z to upper case [BYTES seg11:0x3fd4].
-void upper(std::string& t) {
-    for (char& ch : t) ch = ascii_upper(ch);
-}
+// seg11:0x3fd4(text, 1): a ... z to upper case, but for the character after a '(', which keeps
+// its case [BYTES seg16:0x101c-0x1022 seg11:0x40d4-0x40da].
+void upper(std::string& t) { t = case_rule(std::move(t), 1); }
 void bar_k(VisitCtx& c, int k, int v) {
     const VisitLayout& l = c.v.lay;
     c.scr.bar(l.bar_x(), l.bar_y(k), l.bar_w(), 10, v);

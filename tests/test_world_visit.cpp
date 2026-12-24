@@ -109,7 +109,8 @@ struct Host final : VisitHost {
         return it == kStrings.end() ? std::string() : it->second;
     }
     std::string ship_name(int) override { return "THE TRANSFORMER"; }
-    std::string pilot() override { return "YOUR NAME"; }
+    std::string pilot_name = "YOUR NAME";
+    std::string pilot() override { return pilot_name; }
     bool ctrl = false;
     bool ctrl_held() override { return ctrl; }
     int quick_intro() override { return 0; }
@@ -421,6 +422,16 @@ TEST_CASE("phase 58: the charge into debt, then phase 60's 1000 ms before the la
     r.h.t += 1;
     visit(r.c, 0);
     CHECK(r.v.phase == 61);
+}
+
+// seg11:0x3fd4(text, 1) raises a ... z but skips the character after a '(' [BYTES
+// seg16:0x101c-0x1022 seg11:0x40d4-0x40da].
+TEST_CASE("phase 4: the shape line keeps the case of the character after a '('") {
+    Rig r;
+    r.h.pilot_name = "(ace) bob";
+    r.v.phase = 4;
+    visit(r.c, 0);
+    CHECK(r.v.text == "YOU'RE IN FAIR SHAPE, (aCE) BOB. ");
 }
 
 TEST_CASE("phase 4: the shape line; phase 6 asks for nothing when all is well") {

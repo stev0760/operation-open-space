@@ -188,6 +188,18 @@ TEST_CASE("briefing pages: phase 7's brush DGROUP:0x5780[min(t, 49 - t) / 5], th
     }
 }
 
+// The label goes through seg11:0x3fd4(buf, 1), which raises a ... z but skips the character
+// after a '(' [BYTES seg17:0x5661-0x5668 seg11:0x40d4-0x40da].
+TEST_CASE("briefing pages: the defenders label keeps the case of the character after a '('") {
+    Rig r;
+    r.h.strings[12530] = "De(fe)nders";
+    r.setup.flags.defenders_allocated = 8;
+    r.start();
+    REQUIRE(r.until_phase(7));
+    while (r.s.briefing_skip() == 0) r.tick();
+    CHECK(r.c.with("text 15/10/0 020080ff 0 248 185 DE(fE)NDERS").size() == 1);
+}
+
 TEST_CASE("briefing pages: the defenders page draws its label and the pulsing pool-2 cell") {
     Rig r;
     r.setup.flags.defenders_allocated = 8;  // one unit of pool-2 records; the entry makes the wave 1

@@ -1,8 +1,9 @@
 #include "desk/desk.h"
 
 #include <algorithm>
+#include <utility>
 
-#include "base/ascii.h"
+#include "base/text.h"
 #include "briefing/save_text.h"
 #include "formats/savegame.h"
 
@@ -177,9 +178,9 @@ std::string Desk::monitor_text() {
     const int m = meal_;
     const int food = m == 1 ? 235 : m == 2 ? 236 : 648;
     buf += format(host_.lang(3030), {m != 3 ? 1 : 0, m == 3 ? 1 : 0, m == 0 ? 1 : 0, m != 0 ? 1 : 0, food, name}, lang);
-    for (char& ch : buf)  // seg11:0x3fd4(buf, 1)
-        ch = ascii_upper(ch);
-    return buf;
+    // seg11:0x3fd4(buf, 1): the character after a '(' keeps its case [BYTES seg15:0x5765-0x576f
+    // seg11:0x40d4-0x40da].
+    return case_rule(std::move(buf), 1);
 }
 
 // seg15:0x10be [BYTES seg15:0x1307 and the case bodies seg15:0x10d1-0x12e2].
