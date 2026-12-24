@@ -6,6 +6,7 @@
 #include "hud/messages.h"
 #include "hud/target.h"
 #include "world/pilot.h"
+#include "world/record_bytes.h"
 #include "world/relations.h"
 #include "world/roster.h"
 #include "world/world.h"
@@ -36,7 +37,7 @@ int obj_byte(const world::World& w, int pool, int rec, int off) {
         base::guard_todo_site("seg3: a pool record outside the port's pools reads 0", "seg3:0x1d0a");
         return 0;
     }
-    return reinterpret_cast<const unsigned char*>(&w.pools.rec(pool, rec))[off];
+    return world::record_byte(w.pools.rec(pool, rec), off);
 }
 // Object `state` +0x18.
 int obj_state(const world::World& w, int pool, int rec) { return obj_word(w, pool, rec, 0x18); }

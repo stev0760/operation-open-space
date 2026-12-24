@@ -48,6 +48,7 @@
 #include "world/pilot_tick.h"
 #include "world/player_tick.h"
 #include "world/reactions.h"
+#include "world/record_bytes.h"
 #include "world/relations.h"
 #include "world/rescale.h"
 #include "world/ring.h"
@@ -628,11 +629,8 @@ public:
     }
     // DGROUP:0x8560 + 0x34·rec + off (effects.h PodRecord, the original's 0x34 bytes).
     std::int16_t pod_word(int rec, int off) override {
-        if (rec < 0 || rec >= kPodRecords || off < 0 || off + 2 > 0x34) return 0;  // [DESIGN ADR 0016 decision 2]
-        const PodRecord& p = effect_state().pods[static_cast<std::size_t>(rec)];
-        std::int16_t v = 0;
-        std::memcpy(&v, reinterpret_cast<const std::uint8_t*>(&p) + off, sizeof v);
-        return v;
+        if (rec < 0 || rec >= kPodRecords) return 0;  // [DESIGN ADR 0016 decision 2]
+        return record_word(effect_state().pods[static_cast<std::size_t>(rec)], off);
     }
     void clear_tallies() override {  // DGROUP:0x9680, 0x9682, 0x8e00, 0x8e04 [BYTES seg4:0x41f9-0x4213]
         ContactWords& c = contact_words();

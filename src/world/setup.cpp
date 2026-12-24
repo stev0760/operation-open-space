@@ -23,6 +23,7 @@
 #include "world/shots.h"
 
 #include "world/draw.h"
+#include "world/pilot.h"
 
 #include <cstdio>
 #include <string>
@@ -43,20 +44,6 @@ void say(SetupHost& h, const std::string& s) {
 
 std::uint32_t now_of(SetupHost& h) { return h.now ? h.now() : 0; }
 
-// A ship record's word at byte offset `off` (offsets structs.md leaves unnamed).
-int16_t ship_word(const ShipRecord& s, int off) {
-    const auto* p = reinterpret_cast<const std::uint8_t*>(&s);
-    return static_cast<int16_t>(p[off] | (p[off + 1] << 8));
-}
-std::uint8_t ship_byte(const ShipRecord& s, int off) {
-    return reinterpret_cast<const std::uint8_t*>(&s)[off];
-}
-void set_ship_byte(ShipRecord& s, int off, std::uint8_t v) { reinterpret_cast<std::uint8_t*>(&s)[off] = v; }
-void set_ship_word(ShipRecord& s, int off, int16_t v) {
-    auto* p = reinterpret_cast<std::uint8_t*>(&s);
-    p[off] = static_cast<std::uint8_t>(v);
-    p[off + 1] = static_cast<std::uint8_t>(static_cast<std::uint16_t>(v) >> 8);
-}
 
 
 // (side << Size) >> 1 [BYTES seg10:0xbbd].
@@ -340,7 +327,7 @@ void generate(World& w, shell::Rng& rng) {
         // restored game of hazards-0002, whose replay reaches the oracle's words; a game where they
         // draw puts the port's later draws out of step [BYTES seg9:0x3331-0x357b].
         // The player's ship block [BYTES seg9:0x357b-0x364e].
-        const int16_t v = ship_word(me, 0xce);
+        const int16_t v = ship_w(me, 0xce);
         if (400 < v && w.w992 < sub16(idiv16(mul16(w.budget, 3), 5), mul16(w.w994, 50))) {
             int16_t c = lo16(idiv16(v, 25) - idiv16(me.w26, 5) + (w.score_level + 10) * 2 - idiv16(w.w992, 5) -
                             w.w994 * 35 + w.w9000 * 3);
@@ -774,8 +761,8 @@ void wave0_followups(World& w, SetupHost& h) {
     // seg9:0x29f1 seg9:0x29fb seg9:0x2a05 seg9:0x2a09].
     for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
         const ShipRecord& s = w.ship(i);
-        if (s.bec != 0 && type_of(s) == 7 && ship_byte(s, 0x5e) == 0 && s.w54 == 14 && s.w56 == w.player)
-            w.w9346 = ship_word(w.ship(w.player), 0xd6);
+        if (s.bec != 0 && type_of(s) == 7 && ship_b(s, 0x5e) == 0 && s.w54 == 14 && s.w56 == w.player)
+            w.w9346 = ship_w(w.ship(w.player), 0xd6);
     }
     if (w.w9432 < 50)
         w.w9332 = 3;
@@ -823,8 +810,8 @@ void load(World& w, SetupHost& h) {
     for (ShipRecord& s : w.ships) {  // [BYTES seg9:0x2430-0x2480]
         s.w44 = s.w46 = s.w48 = s.w4a = s.w4c = 0;
         for (int j = 0; j < 8; ++j) {
-            set_ship_byte(s, 0x13e + j, 0);
-            set_ship_byte(s, 0xc2 + j, 0);
+            set_ship_b(s, 0x13e + j, 0);
+            set_ship_b(s, 0xc2 + j, 0);
         }
     }
     w.w937a.fill(0);
@@ -1921,16 +1908,16 @@ void start_wave(World& w, SetupHost& h) {
         // the M3 s4 input analyst and implementer; an independent verifier is still due [OPEN
         // weapon-slot count].
         int16_t heavy = 0;
-        const int n = static_cast<std::int8_t>(ship_byte(me, 0xcb));
+        const int n = static_cast<std::int8_t>(ship_b(me, 0xcb));
         for (int k = 0; k < n; ++k) {
-            const std::uint8_t c = ship_byte(me, 0xb8 + k);
+            const std::uint8_t c = ship_b(me, 0xb8 + k);
             if (c == 0x18 || c == 0x19 || c == 0x17 || c == 0x16) ++heavy;
             if (c == 0x1a) heavy = static_cast<int16_t>(heavy + 2);
         }
         if (4 < since && heavy < 4) {
             int16_t chance = lo16(((since - 3) * 2 + w.score_level) * 2);
             for (int k = 1; k <= n; ++k) {
-                const std::uint8_t c = ship_byte(me, 0xb8 + k);
+                const std::uint8_t c = ship_b(me, 0xb8 + k);
                 if (0x15 < c && c < 0x1b) chance = idiv16(shl16(chance, 2), 5);
             }
             if (mod16_or_zero(h.rng.rand(), 100) < chance) w.w913e = 1;
@@ -1945,7 +1932,7 @@ void start_wave(World& w, SetupHost& h) {
         bool resident = false;
         if (w.added == 0) {
             for (int k = 0; k < 9; ++k)
-                if (i != w.player && dv(w).s8(0x1c0 + k) == ship_word(sr, 0xd6)) resident = true;
+                if (i != w.player && dv(w).s8(0x1c0 + k) == ship_w(sr, 0xd6)) resident = true;
         }
         if (!resident || w.kind == 6) {
             // Off-world, the player at the first gate's centre [BYTES seg9:0x6320-0x633a].
@@ -2002,16 +1989,16 @@ void start_wave(World& w, SetupHost& h) {
     // waves (structs.md +0x5d, +0x5e; C071) [BYTES seg9:0x64ce seg9:0x64d3 seg9:0x64e3 seg9:0x64f9
     // seg9:0x64fd].
     if (w.wave < 2) {
-        set_ship_byte(me, 0x5d, 2);
-        set_ship_byte(me, 0x5e, 2);
-        set_ship_word(me, 0xd2, 0);
-        set_ship_word(me, 0xd0, 0);
+        set_ship_b(me, 0x5d, 2);
+        set_ship_b(me, 0x5e, 2);
+        set_ship_w(me, 0xd2, 0);
+        set_ship_w(me, 0xd0, 0);
     }
     if (w.kind == 7) w.gate[0].w12 = 0;
     // The player's captured and destroyed counts at the wave start, for the debriefing's string
     // 3012 (s1-end.md claim 58) [BYTES seg9:0x6514 seg9:0x6518 seg9:0x651b seg9:0x651f].
-    w.w9370 = ship_word(me, 0xd2);
-    w.w9372 = ship_word(me, 0xd0);
+    w.w9370 = ship_w(me, 0xd2);
+    w.w9372 = ship_w(me, 0xd0);
     w.w934e = 0;  // [BYTES seg9:0x6524]
     w.pilot.called_in = 0;  // DGROUP:0x964c [BYTES seg9:0x6527] (M5 s3 integrate)
     // DGROUP:0x9350 ... 0x935e, the copy of T(t, tp) the debriefing's relations paragraph reads

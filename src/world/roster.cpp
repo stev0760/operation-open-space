@@ -14,6 +14,7 @@
 #include "world/collide.h"
 #include "world/pilot.h"
 #include "world/player_sheet.h"
+#include "world/record_bytes.h"
 #include "world/record_checks.h"
 #include "world/roster_build.h"
 #include "world/weapon_load.h"
@@ -149,11 +150,9 @@ RosterRecord* roster_at(World& w, int r) {
     return &w.roster[static_cast<std::size_t>(r)];
 }
 
-std::uint8_t& roster_byte(RosterRecord& r, int off) {
-    static std::uint8_t sink = 0;  // an offset outside the record [DESIGN]
-    if (off < 0 || off >= static_cast<int>(kRosterRecordSize)) return sink = 0;
-    return reinterpret_cast<std::uint8_t*>(&r)[off];
-}
+// The roster record's byte at `off`, in place; outside the record a scratch byte [DESIGN ADR 0016
+// decision 2].
+std::uint8_t& roster_byte(RosterRecord& r, int off) { return record_byte_ref(r, off); }
 
 void roster_to_bytes(const RosterRecord& r, std::uint8_t* out) {
     std::memcpy(out, &r, kRosterRecordSize);  // records.h: no padding, the original's offsets

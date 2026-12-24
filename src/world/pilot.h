@@ -22,46 +22,24 @@
 #include <cstring>
 #include <string>
 
+#include "world/record_bytes.h"
 #include "world/records.h"
 
 namespace is::world {
 
 // --- Raw access to a ship record's bytes at the original's offsets ---------------------------
-// ShipRecord is standard layout with every member at its original offset (records.h), so its
-// object representation is the original's 0x15a bytes.
-inline std::uint8_t ship_b(const ShipRecord& s, int off) {
-    return reinterpret_cast<const unsigned char*>(&s)[off];
-}
-inline std::int8_t ship_sb(const ShipRecord& s, int off) {
-    const std::uint8_t v = ship_b(s, off);
-    return static_cast<std::int8_t>(v < 0x80 ? v : v - 0x100);
-}
-inline void set_ship_b(ShipRecord& s, int off, std::uint8_t v) {
-    reinterpret_cast<unsigned char*>(&s)[off] = v;
-}
+// The 0x15a bytes of the record through record_bytes.h: an offset outside the record reads 0
+// and loses the write [DESIGN ADR 0016 decision 2].
+inline std::uint8_t ship_b(const ShipRecord& s, int off) { return record_byte(s, off); }
+inline std::int8_t ship_sb(const ShipRecord& s, int off) { return s8(record_byte(s, off)); }
+inline void set_ship_b(ShipRecord& s, int off, std::uint8_t v) { set_record_byte(s, off, v); }
 inline void set_ship_sb(ShipRecord& s, int off, std::int8_t v) {
-    set_ship_b(s, off, static_cast<std::uint8_t>(v));
+    set_record_byte(s, off, static_cast<std::uint8_t>(v));
 }
-inline std::int16_t ship_w(const ShipRecord& s, int off) {
-    std::uint16_t v = 0;
-    std::memcpy(&v, reinterpret_cast<const unsigned char*>(&s) + off, 2);
-    return to_i16(v);
-}
-inline void set_ship_w(ShipRecord& s, int off, std::int16_t v) {
-    const std::uint16_t u = static_cast<std::uint16_t>(v);
-    std::memcpy(reinterpret_cast<unsigned char*>(&s) + off, &u, 2);
-}
-inline std::uint32_t ship_d(const ShipRecord& s, int off) {
-    std::uint16_t lo = 0, hi = 0;
-    std::memcpy(&lo, reinterpret_cast<const unsigned char*>(&s) + off, 2);
-    std::memcpy(&hi, reinterpret_cast<const unsigned char*>(&s) + off + 2, 2);
-    return lo | (static_cast<std::uint32_t>(hi) << 16);
-}
-inline void set_ship_d(ShipRecord& s, int off, std::uint32_t v) {
-    const std::uint16_t lo = static_cast<std::uint16_t>(v), hi = static_cast<std::uint16_t>(v >> 16);
-    std::memcpy(reinterpret_cast<unsigned char*>(&s) + off, &lo, 2);
-    std::memcpy(reinterpret_cast<unsigned char*>(&s) + off + 2, &hi, 2);
-}
+inline std::int16_t ship_w(const ShipRecord& s, int off) { return record_word(s, off); }
+inline void set_ship_w(ShipRecord& s, int off, std::int16_t v) { set_record_word(s, off, v); }
+inline std::uint32_t ship_d(const ShipRecord& s, int off) { return record_dword(s, off); }
+inline void set_ship_d(ShipRecord& s, int off, std::uint32_t v) { set_record_dword(s, off, v); }
 
 // --- The offsets (ship word +N is DGROUP:0x7090 + 0x15a·i + N) --------------------------------
 namespace pw {

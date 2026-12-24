@@ -22,6 +22,7 @@
 #include <functional>
 
 #include "shell/rng.h"
+#include "world/record_bytes.h"
 #include "world/records.h"
 #include "world/sprite.h"
 #include "world/world.h"
@@ -71,6 +72,8 @@ struct PodRecord {
     std::array<std::int16_t, 10> count{};   // DGROUP:0x8580 + 2j: ship byte +0xae + j, -1 unused
 };
 static_assert(sizeof(PodRecord) == 0x34, "pod record 0x34");
+template <>
+inline constexpr const char* kRecordHome<PodRecord> = "DGROUP:0x8560";
 // The port keeps 16 pod records; the table's real bound is pool 11's allocated count
 // DGROUP:0x9302, which the set-up sets [OPEN].
 constexpr int kPodRecords = 16;

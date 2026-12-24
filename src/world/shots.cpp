@@ -6,6 +6,7 @@
 #include "world/damage.h"
 #include "world/design_words.h"
 #include "world/hazard_blocks.h"
+#include "world/record_bytes.h"
 #include "world/relations.h"
 #include "world/ship_react.h"
 
@@ -23,8 +24,6 @@ std::int16_t wrap_mod(std::int16_t v, std::int16_t world) {
     const std::int32_t n = static_cast<std::int32_t>(v) + static_cast<std::int32_t>(world);
     return lo16(n % static_cast<std::int32_t>(world));
 }
-
-std::uint8_t& obj_byte(ObjectRecord& o, int off) { return reinterpret_cast<std::uint8_t*>(&o)[off]; }
 
 // seg8:0x29ea, the DGROUP:0x9130 = 0 path the flight view ports.
 ScreenPoint to_screen(const ShotCtx& c, std::int16_t x, std::int16_t y) {
@@ -365,7 +364,7 @@ void fire(ShotCtx& c, int ship) {
     s.word(j, shot::kNoSkip) = 0;  // [BYTES seg11:0x5297]
     for (int p = w.roles.radar_first; p <= ships; ++p)  // [BYTES seg11:0x529d-0x52df]
         for (int r = 0; r < w.pools.in_use(p) && r < w.pools.records(p); ++r)
-            obj_byte(obj(w, p, r), 0x55 + j) = 0;
+            record_byte_ref(obj(w, p, r), 0x55 + j) = 0;
     const int n = S.design_index;
     const auto tail = [&]() {
         // [BYTES seg11:0x53c2-0x53e5 seg11:0x55cb-0x55ed]
@@ -653,7 +652,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
         ObjectRecord& O = obj(w, pool, rec);
         if (O.state != 0) return 0;  // [BYTES seg8:0x6f59]
         // The near-miss skip byte (claim 36) [BYTES seg8:0x6f7d-0x6fa0]
-        std::uint8_t& skip = obj_byte(O, 0x55 + j);
+        std::uint8_t& skip = record_byte_ref(O, 0x55 + j);
         if (static_cast<std::int8_t>(skip) > 1 && s.word(j, shot::kNoSkip) == 0 && g.dg_9130 == 0) {
             skip = static_cast<std::uint8_t>(skip - 1);
             return 0;
@@ -674,7 +673,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             // The near miss (claim 38) [BYTES seg8:0x7026-0x714f]
             const int sz = g.size & 0x1f;
             const std::int16_t m = shl16(-25, sz), M = shl16(40, sz);
-            std::uint8_t& skip = obj_byte(O, 0x55 + j);
+            std::uint8_t& skip = record_byte_ref(O, 0x55 + j);
             if (m <= dx && M >= dx && m <= dy && M >= dy) {
                 skip = 0;  // [BYTES seg8:0x714a]
                 continue;

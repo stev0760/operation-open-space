@@ -182,6 +182,8 @@ _OWN_STATE = "returns its own file's g_state, an object of its own type"
 _OWN_SLOT = "a slot of its own: the static inside is another object in each"
 _COMMAND_LINE = "a stand-in for the unported DEMO and PLAY command lines, which gives 0"
 _HOST_STUB = "the host build's empty watch window (watch_win32.cpp has the real one)"
+_RECORD_DOOR = ("a one-line wrapper of world/record_bytes.h; raw record access is written with its templates when the "
+                "offsets get their names, and the wrappers go")
 # (file, function): why the equal bodies are not one helper written twice.
 REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
     ("src/hud/program.cpp", "links"): _OWN_LINKS,
@@ -196,6 +198,10 @@ REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
     ("src/hud/watch.cpp", "watch_key"): _HOST_STUB,
     ("src/hud/watch.cpp", "smart_rows_count"): _HOST_STUB,
     ("src/hud/watch.cpp", "watch_windows"): _HOST_STUB,
+    ("src/world/pilot.h", "ship_sb"): _RECORD_DOOR,
+    ("src/world/world.cpp", "sbyte_at"): _RECORD_DOOR,
+    ("src/world/pilot.h", "ship_w"): _RECORD_DOOR,
+    ("src/world/world.cpp", "word_at"): _RECORD_DOOR,
 }
 
 
