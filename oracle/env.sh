@@ -39,10 +39,13 @@ export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:-ctl3d=n;mscoree=;mshtml=;winegstrea
 export DISPLAY=":$((110 + ORACLE_ID))"  # above :0 and the desktop's Xwayland displays
 unset WAYLAND_DISPLAY
 
+# RandR is switched off: Xvfb 26.1 reports a 1280x1024 RandR output on a 1024x768 screen, and
+# Wine takes the RandR size as the screen's, so the game would open at the wrong size. Without
+# the extension Wine reads the X screen's own dimensions.
 oracle_xvfb() {  # oracle_xvfb [depth]  — start Xvfb on $DISPLAY if not running
     local depth="${1:-24}"
     if ! xdpyinfo -display "$DISPLAY" >/dev/null 2>&1; then
-        setsid -f Xvfb "$DISPLAY" -screen 0 "1024x768x${depth}" -nolisten tcp >/dev/null 2>&1
+        setsid -f Xvfb "$DISPLAY" -screen 0 "1024x768x${depth}" -nolisten tcp -extension RANDR >/dev/null 2>&1
         for _ in $(seq 50); do xdpyinfo -display "$DISPLAY" >/dev/null 2>&1 && break; sleep 0.1; done
     fi
 }

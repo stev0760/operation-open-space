@@ -15,13 +15,15 @@ if(CMAKE_CROSSCOMPILING)
 endif()
 # Under Wine the tests run on a display of their own (xvfb-run), never on the desktop's: a
 # test's windows do not appear in the user's session, and the result does not depend on the
-# desktop's screen. -DIS_TEST_HEADLESS=OFF puts them on the session's display. [DESIGN]
+# desktop's screen. -DIS_TEST_HEADLESS=OFF puts them on the session's display. RandR is off so
+# that Wine reads the X screen's own size: Xvfb 26.1 reports a RandR output of 1280x1024
+# whatever the screen is (oracle/env.sh). [DESIGN]
 if(CMAKE_CROSSCOMPILING)
   option(IS_TEST_HEADLESS "Run the Windows tests through xvfb-run, off the desktop's display" ON)
   find_program(IS_XVFB_RUN NAMES xvfb-run)
 endif()
 if(CMAKE_CROSSCOMPILING AND IS_TEST_HEADLESS AND IS_XVFB_RUN AND CMAKE_CROSSCOMPILING_EMULATOR)
-  add_test(NAME is_tests COMMAND ${IS_XVFB_RUN} -a -s "-screen 0 1280x1024x24 -nolisten tcp"
+  add_test(NAME is_tests COMMAND ${IS_XVFB_RUN} -a -s "-screen 0 1280x1024x24 -nolisten tcp -extension RANDR"
            ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:is_tests>)
 else()
   add_test(NAME is_tests COMMAND is_tests)
