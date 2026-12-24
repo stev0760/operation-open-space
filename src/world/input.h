@@ -168,7 +168,7 @@ const char* command_address(Command c);
 struct KeyLinks {
     // seg11:0x6ee7: the cheat gate (DELETE, WM_KEYDOWN, 0x99b, 0x99e).
     std::function<void()> cheat_gate;
-    // seg11:0x72e0(vk): a cheat key's WM_KEYUP, called only while cheat_state().w951c is set.
+    // seg11:0x72e0(vk): a cheat key's WM_KEYUP, called only while cheat_state().cheat_mode is set.
     std::function<void(std::uint16_t vk)> cheat_key;
     // The commands (above); `player` is DGROUP:0x9646.
     std::function<void(Command c, int player)> command;
@@ -203,7 +203,7 @@ KeyResult key_message(std::uint32_t msg, std::uint16_t key, const WaveGlobals& g
 // WM_KEYUP (msg 0x101) takes only the cheat keys '1' ... '9' and F3 ... F9 (seg11:0x6d19-0x6d69):
 // every other key-up is kNotMine, so the router's other key-up routes still see it; a cheat key's
 // key-up passes the same gate, then nothing without a player game (DGROUP:0x95bc) and nothing
-// while cheat_state().w951c is 0.
+// while cheat_state().cheat_mode is 0.
 //
 // The zoom step of the plus and minus keys: zoom + 8 capped at 500, or zoom - 8 floored at 100,
 // as 32-bit compares [BYTES seg11:0x7215-0x7233 seg11:0x7268-0x7286].
@@ -253,7 +253,7 @@ void set_systems_host(SystemsHost* h);
 
 // DGROUP:0x9522: 1 at a shield raise, -1 at a lower (seg11:0x4b74, seg11:0x4bb4); its readers
 // are [OPEN] for this track.
-std::int16_t& dg_9522();
+std::int16_t& shield_direction();
 
 // What the toggles read beyond the World: now DGROUP:0x1e50 and the frame count DGROUP:0x1e68.
 struct SystemsCtx {

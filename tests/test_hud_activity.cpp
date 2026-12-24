@@ -1,4 +1,4 @@
-// The activity text seg3:0x1d0a, the names seg3:0x1542, the casing seg11:0x3fd4 and the lines
+// The activity text seg3:0x1d0a, the names seg3:0x1542, the lines
 // seg3:0x31d0 (src/hud/activity.h; M5 stage 4, track WATCH). The expected texts are the oracle's
 // watch lines (ships-0001 g1/watch1.png, ships-0005 b1/c3, win98-0001) and numbers worked from the
 // listings.
@@ -8,6 +8,7 @@
 #include <string>
 
 #include "hud/activity.h"
+#include "world/hazard_blocks.h"
 #include "world/pilot.h"
 #include "world/relations.h"
 #include "world/world.h"
@@ -73,8 +74,8 @@ struct Wave {
         }
         w.icons[1].name = "BRAVO.EXE";
         w.icons[2].name = "CHARLIE.EXE";
-        w.pools.rec(0, 1).b53 = 1;
-        w.pools.rec(0, 2).b53 = 1;
+        w.pools.rec(0, 1).capturable = 1;
+        w.pools.rec(0, 2).capturable = 1;
         w.pools.rec(7, 0).state = 1;
     }
     world::Pilot p(int i) { return world::Pilot(w.ship(i)); }
@@ -87,21 +88,6 @@ struct Wave {
 };
 
 }  // namespace
-
-TEST_CASE("seg11:0x3fd4 casing modes") {
-    CHECK(case_3fd4("Heart of Gold", 0) == "heart of gold");
-    CHECK(case_3fd4("Heart of Gold", 1) == "HEART OF GOLD");
-    CHECK(case_3fd4("HEART OF GOLD", 2) == "Heart Of Gold");
-    CHECK(case_3fd4("fuzzy 19", 2) == "Fuzzy 19");
-    // The character after '(' keeps its case; " I " keeps the I.
-    CHECK(case_3fd4("ICON 1 (bRAVO.EXE)", 2) == "Icon 1 (bravo.exe)");
-    CHECK(case_3fd4("so I said", 0) == "so i said");
-    CHECK(case_3fd4("SO I SAID", 3) == "So I said");
-    // Mode 3: upper after '.', '!' and the spaces that follow.
-    CHECK(case_3fd4("one. two! three", 3) == "One. Two! Three");
-    // Mode 1 skips the character after '(' too (the Hall's charge text, review L3).
-    CHECK(case_3fd4("officer 2771 (interceptor)", 1) == "OFFICER 2771 (iNTERCEPTOR)");
-}
 
 TEST_CASE("seg3:0x1542 names and articles") {
     Wave v;
@@ -130,18 +116,18 @@ TEST_CASE("seg17:0x8e60 an Enforcer's name") {
     Wave v;
     world::set_ship_sb(v.w.ship(2), world::pw::kClass, 1);
     // (2·2 + 3)·(1 + 2) = 21, ·8 = 168, ·9 = 1512, ·2 = 3024, / 4 = 756, + 956 = 1712.
-    CHECK(pilot_name_8e60(v.w, v.h, 2) == "Officer 1712");
+    CHECK(ship_pilot_name(v.w, v.h, 2) == "Officer 1712");
 }
 
 TEST_CASE("seg3:0x31d0 the dot and the watch lines") {
     ActivityState st;
-    lines_31d0(st, 3, "I'm Attacking Rock", ".Target Practice.");
-    CHECK(st.w8694 == "I'M ATTACKING ROCK.");
-    CHECK(st.w86d0 == "TARGET PRACTICE.");
-    lines_31d0(st, 3, "I'm Approaching Fuel Tank", "");
-    CHECK(st.w8694 == "I'M APPROACHING FUEL TANK.");
-    lines_31d0(st, 1, "I'm Here!", "Now");
-    CHECK(st.w8630 == "I'm Here! Now");
+    store_lines(st, 3, "I'm Attacking Rock", ".Target Practice.");
+    CHECK(st.watch_line1 == "I'M ATTACKING ROCK.");
+    CHECK(st.watch_line2 == "TARGET PRACTICE.");
+    store_lines(st, 3, "I'm Approaching Fuel Tank", "");
+    CHECK(st.watch_line1 == "I'M APPROACHING FUEL TANK.");
+    store_lines(st, 1, "I'm Here!", "Now");
+    CHECK(st.command_line == "I'm Here! Now");
 }
 
 TEST_CASE("seg3:0x1d0a the oracle's watch lines") {
@@ -149,61 +135,61 @@ TEST_CASE("seg3:0x1d0a the oracle's watch lines") {
     // ships-0001: "I'M APPROACHING ROCK / THERE'S NOTHING BETTER TO DO."
     v.goal(1, 3, 2, 3);
     v.text(1);
-    CHECK(v.st.w8694 == "I'M APPROACHING ROCK");
-    CHECK(v.st.w86d0 == "THERE'S NOTHING BETTER TO DO.");
+    CHECK(v.st.watch_line1 == "I'M APPROACHING ROCK");
+    CHECK(v.st.watch_line2 == "THERE'S NOTHING BETTER TO DO.");
     // ships-0005: "I'M ATTACKING ROCK." / "TARGET PRACTICE."
     v.goal(2, 3, 1, 1);
     v.text(2);
-    CHECK(v.st.w8694 == "I'M ATTACKING ROCK.");
-    CHECK(v.st.w86d0 == "TARGET PRACTICE.");
+    CHECK(v.st.watch_line1 == "I'M ATTACKING ROCK.");
+    CHECK(v.st.watch_line2 == "TARGET PRACTICE.");
     // ships-0005 c3: "I'M APPROACHING FUEL TANK" and "I'M APPROACHING ICON 2 (CHARLIE.EXE)"
     v.goal(2, 4, 0, 3);
     v.text(2);
-    CHECK(v.st.w8694 == "I'M APPROACHING FUEL TANK");
+    CHECK(v.st.watch_line1 == "I'M APPROACHING FUEL TANK");
     v.goal(2, 0, 2, 3);
     v.text(2);
-    CHECK(v.st.w8694 == "I'M APPROACHING ICON 2 (CHARLIE.EXE)");
+    CHECK(v.st.watch_line1 == "I'M APPROACHING ICON 2 (CHARLIE.EXE)");
     // ships-0005 c3: "CAPTURING ICON 2 (CHARLIE.EXE). / I NEED ALL I CAN GET."
     v.goal(2, 0, 2, 2);
     v.text(2);
-    CHECK(v.st.w8694 == "I'M CAPTURING ICON 2 (CHARLIE.EXE).");
-    CHECK(v.st.w86d0 == "I NEED ALL I CAN GET.");
+    CHECK(v.st.watch_line1 == "I'M CAPTURING ICON 2 (CHARLIE.EXE).");
+    CHECK(v.st.watch_line2 == "I NEED ALL I CAN GET.");
     // ships-0005 b1: "I'M ATTACKING ICON 1 (BRAVO.EXE) AS REQUESTED BY SKY TALON."; the %D code is
     // a stack offset, so no article.
     v.goal(1, 0, 1, 1);
     v.p(1).order(2);
     v.p(1).order_by(0);
     v.text(1);
-    CHECK(v.st.w8694 == "I'M ATTACKING ICON 1 (BRAVO.EXE)");
-    CHECK(v.st.w86d0 == "AS REQUESTED BY SKY TALON.");
+    CHECK(v.st.watch_line1 == "I'M ATTACKING ICON 1 (BRAVO.EXE)");
+    CHECK(v.st.watch_line2 == "AS REQUESTED BY SKY TALON.");
     // ships-0005 b1: "I'M ATTACKING YOU." / "SINCE YOU'RE SO LOADED." (reaction 0x0d at the viewer)
     v.p(1).order(0);
     v.goal(1, 14, 0, 1);
     world::set_ship_b(v.w.ship(1), world::pw::kReaction, 0x0d);
     v.text(1);
-    CHECK(v.st.w8694 == "I'M ATTACKING YOU.");
-    CHECK(v.st.w86d0 == "SINCE YOU'RE SO LOADED.");
+    CHECK(v.st.watch_line1 == "I'M ATTACKING YOU.");
+    CHECK(v.st.watch_line2 == "SINCE YOU'RE SO LOADED.");
     // win98-0001: "I'M ATTACKING THE NEMESIS. I WARNED HIM ENOUGH TIMES." (its own order, 0x14)
     world::set_ship_b(v.w.ship(1), world::pw::kReaction, 0x14);
     v.goal(1, 14, 2, 1);
     v.p(1).order(3);
     v.p(1).order_by(1);
     v.text(1);
-    CHECK(v.st.w8694 == "I'M ATTACKING THE NEMESIS.");
-    CHECK(v.st.w86d0 == "I WARNED HIM ENOUGH TIMES.");
+    CHECK(v.st.watch_line1 == "I'M ATTACKING THE NEMESIS.");
+    CHECK(v.st.watch_line2 == "I WARNED HIM ENOUGH TIMES.");
     // ships-0001 w-19: "I'M ATTACKING A HAZARD BLOCK. / THIS COULD TAKE A WHILE." (pool 8 kind 1)
     v.p(1).order(0);
     world::set_ship_b(v.w.ship(1), world::pw::kReaction, 0);
-    v.w.pool8[3].at(0x1c) = 1;
+    v.w.pool8[3].at(world::HazardEntryLayout::kKind) = 1;
     v.goal(1, 8, 3, 1);
     v.text(1);
-    CHECK(v.st.w8694 == "I'M ATTACKING A HAZARD BLOCK.");
-    CHECK(v.st.w86d0 == "THIS COULD TAKE A WHILE.");
+    CHECK(v.st.watch_line1 == "I'M ATTACKING A HAZARD BLOCK.");
+    CHECK(v.st.watch_line2 == "THIS COULD TAKE A WHILE.");
     // The player watching itself in a player game: "You Are " and no line 2.
     v.goal(0, 3, 0, 3);
     v.text(0, 100);
-    CHECK(v.st.w8694 == "YOU ARE APPROACHING ROCK.");
-    CHECK(v.st.w86d0.empty());
+    CHECK(v.st.watch_line1 == "YOU ARE APPROACHING ROCK.");
+    CHECK(v.st.watch_line2.empty());
 }
 
 TEST_CASE("seg3:0x1d0a LoadString(21): the 501 text stays") {
@@ -211,10 +197,10 @@ TEST_CASE("seg3:0x1d0a LoadString(21): the 501 text stays") {
     v.goal(1, 3, 0, 3);
     v.p(1).order(7);
     v.p(1).goal_app(0);
-    v.w.ship(1).w26 = 40;  // Engine < 50
+    v.w.ship(1).engine_health = 40;  // Engine < 50
     v.text(1);
-    CHECK(v.st.w8694 == "I'M JUST WANDERING.");
-    CHECK(v.st.w86d0 == "AND TRYING TO REPAIR.");
+    CHECK(v.st.watch_line1 == "I'M JUST WANDERING.");
+    CHECK(v.st.watch_line2 == "AND TRYING TO REPAIR.");
 }
 
 TEST_CASE("seg3:0x1d0a the demo's give-up") {
@@ -225,8 +211,8 @@ TEST_CASE("seg3:0x1d0a the demo's give-up") {
     world::set_ship_w(v.w.ship(1), world::pw::kAttitude0 + 4, -41);
     v.h.clock = 1000 + 19001;  // +0xa4 + 19000 < now
     v.text(1);
-    CHECK(v.st.w86d0 == "DEFINITELY A WASTE OF TIME.");
-    CHECK(v.st.w8694 == "I'M ATTACKING THE NEMESIS.");
+    CHECK(v.st.watch_line2 == "DEFINITELY A WASTE OF TIME.");
+    CHECK(v.st.watch_line1 == "I'M ATTACKING THE NEMESIS.");
     CHECK(v.p(1).order() == -1);
     CHECK(v.p(1).replan_at() == 0);
     CHECK(world::ship_w(v.w.ship(1), world::pw::kAttitude0 + 4) == -20);  // cwd; idiv 2
@@ -239,7 +225,7 @@ TEST_CASE("seg3:0x1d0a the demo's give-up") {
     v.h.clock = 1000 + 15000;
     v.h.s[1127] = "But Its Starting To Seem Futile.";
     v.text(1);
-    CHECK(v.st.w86d0 == "BUT ITS STARTING TO SEEM FUTILE.");
+    CHECK(v.st.watch_line2 == "BUT ITS STARTING TO SEEM FUTILE.");
     CHECK(v.h.thinks.empty());
 }
 
@@ -253,10 +239,10 @@ TEST_CASE("seg3:0x304c a defender's text") {
     d.target_rec = 0;
     d.state = 10;
     defender_text(v.w, v.h, st, 0, d, 3);
-    CHECK(st.w8d38 == "I'm Orbiting You. While Shooting At THE Nemesis.");
+    CHECK(st.defender_message == "I'm Orbiting You. While Shooting At THE Nemesis.");
     d.state = 0;
     defender_text(v.w, v.h, st, 0, d, 3);
-    CHECK(st.w8d38 == "I'M STICKING CLOSE TO DEFEND THE Nemesis.");
-    CHECK(st.w8694 == "I'M STICKING CLOSE TO ");  // seg3:0x3498 keeps the space in line 1
-    CHECK(st.w86d0 == "DEFEND THE NEMESIS.");
+    CHECK(st.defender_message == "I'M STICKING CLOSE TO DEFEND THE Nemesis.");
+    CHECK(st.watch_line1 == "I'M STICKING CLOSE TO ");  // seg3:0x3498 keeps the space in line 1
+    CHECK(st.watch_line2 == "DEFEND THE NEMESIS.");
 }

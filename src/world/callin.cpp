@@ -5,6 +5,7 @@
 
 #include "shell/rng.h"
 #include "world/flight.h"
+#include "world/pilot.h"
 #include "world/player_sheet.h"
 #include "world/roster.h"
 #include "world/ship_entry.h"
@@ -23,10 +24,6 @@ bool ship_in_pool14(const World& w, int i) {
     return i >= 0 && i < kShipCount && w.pools.records(kPool14) > i;
 }
 void set_dword(Dword& d, std::uint32_t v) { d.set(v); }
-void set_dword_at(ShipRecord& s, int off, std::uint32_t v) {
-    set_word_at(s, off, static_cast<int>(v & 0xffffu));
-    set_word_at(s, off + 2, static_cast<int>(v >> 16));
-}
 // The team word of ship k's design (DGROUP:0x970a + 0xad·(ship k +0x4e)).
 std::int16_t team_of(const World& w, CallInHost& h, int k) {
     return h.team(w.ships[static_cast<std::size_t>(k)].design_index);
@@ -66,17 +63,17 @@ void place_at_gate(World& w, ObjectRecord& o, std::int16_t g) {
 // the new ship's +0x98 is written at the end), +0x38 = 3, byte +0xcd = the requester's low byte.
 void entered_fields(ShipRecord& s, std::int16_t activity, int requester, std::int16_t by,
                     std::uint32_t now, bool order_until) {
-    s.w52 = activity;
-    s.w54 = kPool14;
-    s.w56 = static_cast<std::int16_t>(requester);
-    s.w32 = kPool14;
-    s.w34 = static_cast<std::int16_t>(requester);
-    set_dword(s.d94, now);
-    set_byte_at(s, 0xed, 1);
-    s.w58 = by;
-    if (order_until) set_dword_at(s, 0x98, now + 5000u);
-    s.w38 = 3;
-    set_byte_at(s, 0xcd, requester & 0xff);
+    s.order = activity;
+    s.order_pool = kPool14;
+    s.order_rec = static_cast<std::int16_t>(requester);
+    s.goal_pool = kPool14;
+    s.goal_rec = static_cast<std::int16_t>(requester);
+    set_dword(s.replan_at, now);
+    s.one_shot = 1;
+    s.order_by = by;
+    if (order_until) s.order_until.set(now + 5000u);
+    s.goal_act = 3;
+    s.called_for = s8(lo8(requester));
 }
 
 }  // namespace
@@ -94,11 +91,11 @@ std::int16_t& CallInHost::called_in() { return callin_words().called_in; }
 void CallInHost::set_callin_frame(std::uint32_t frame) { callin_words().callin_frame = frame; }
 
 CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
-                             const std::int16_t* team_table, std::int16_t dg_a163) {
+                             const std::int16_t* team_table, std::int16_t current_crime) {
     CallInRequest q;
     q.refused = true;
     // [BYTES seg13:0xae7c-0xae95]: a race or duel lets only kind 0x15 with byte DGROUP:0xa163 = 8.
-    if ((w.kind == 6 || w.kind == 7) && (kind != kCallInInterceptor || (dg_a163 & 0xff) != 8)) return q;
+    if ((w.kind == 6 || w.kind == 7) && (kind != kCallInInterceptor || (current_crime & 0xff) != 8)) return q;
     // [BYTES seg13:0xae9c-0xaeac]: 2·Detail + 1 >= DGROUP:0x964c, or kind 0x15.
     if (add16(add16(w.detail, w.detail), 1) < h.called_in() && kind != kCallInInterceptor) return q;
     // [BYTES seg13:0xaeae-0xaeb8]
@@ -116,9 +113,9 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
     const auto served = [&](std::int16_t t) {
         for (int j = 0; j < w.last_ship && j < kShipCount; ++j) {
             const ShipRecord& J = w.ships[static_cast<std::size_t>(j)];
-            if (J.bec == 0) continue;
+            if (J.alive == 0) continue;
             if (h.team(J.design_index) != t) continue;
-            if (sbyte_at(J, 0xcd) == ship) return true;
+            if (J.called_for == ship) return true;
         }
         return false;
     };
@@ -130,7 +127,7 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
         q = {false, 0, 7, 0x17};
         return q;
     case kCallInHelp: {  // [BYTES seg13:0xaefb-0xafe4]
-        if (sbyte_at(S, 0xcd) >= 0) return q;
+        if (S.called_for >= 0) return q;
         q.cls = -1;
         q.team = 4;
         q.activity = 1;
@@ -154,15 +151,15 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
         if (rel < 0) return q;
         if (served(q.team)) return q;
         // [BYTES seg13:0xafab-0xafe4]
-        if (S.w38 == 1 && q.team == 4) {
-            const std::uint8_t b = static_cast<std::uint8_t>(sbyte_at(S, 0x146));
+        if (S.goal_act == 1 && q.team == 4) {
+            const std::uint8_t b = static_cast<std::uint8_t>(S.reaction);
             if (b == 3 || b == 0xd || b == 8 || b == 0xa) return q;
         }
         q.refused = false;
         return q;
     }
     case kCallInPirates:  // [BYTES seg13:0xafed-0xb03f]
-        if (sbyte_at(S, 0xcd) >= 0) return q;
+        if (S.called_for >= 0) return q;
         q.cls = -1;
         q.team = 3;
         q.activity = 4;
@@ -191,8 +188,8 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
 }
 
 std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int msg,
-                             const std::int16_t* team_table, std::int16_t dg_a163) {
-    const CallInRequest q = callin_request(w, h, ship, kind, team_table, dg_a163);
+                             const std::int16_t* team_table, std::int16_t current_crime) {
+    const CallInRequest q = callin_request(w, h, ship, kind, team_table, current_crime);
     if (q.refused) return 0;  // [BYTES seg13:0xae97]
     const std::uint32_t now = h.now();  // DGROUP:0x1e50
     // ---- a waiting officer (team 7) [BYTES seg13:0xb075-0xb1ea]
@@ -210,9 +207,9 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
             if (o.state == 0) continue;
             ShipRecord& K = w.ships[static_cast<std::size_t>(k)];
             if (team_of(w, h, k) != q.team) continue;
-            const std::int16_t c = sbyte_at(K, 0x5e);
+            const std::int16_t c = ship_sb(K, pw::kClass);
             if (c != q.cls && q.cls != -1) continue;
-            if (sbyte_at(K, 0x5e) < 2) h.play(0x70);  // SIRENS [BYTES seg13:0xb0c4-0xb0d7]
+            if (ship_sb(K, pw::kClass) < 2) h.play(0x70);  // SIRENS [BYTES seg13:0xb0c4-0xb0d7]
             h.purchases(k);                      // seg16:0x3784(k, 1) [BYTES seg13:0xb0d8-0xb0e2]
             place_at_gate(w, o, gate_draw(w, h));
             o.state = 0;                          // [BYTES seg13:0xb160]
@@ -236,7 +233,7 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
         ShipRecord& K = w.ships[static_cast<std::size_t>(k)];
         if (kind == kCallInHelp) {
             // An off-world, live ship of the requester's own team [BYTES seg13:0xb2f9-0xb3ef].
-            if (K.bec == 0 || o.state == 0) continue;
+            if (K.alive == 0 || o.state == 0) continue;
             if (team_of(w, h, k) != team_of(w, h, ship)) continue;
             place_at_gate(w, o, gate_draw(w, h));
             o.state = 0;
@@ -248,32 +245,32 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
         if (kind == kCallInDemon) continue;  // [BYTES seg13:0xb2fd]
         if (o.state != 0) continue;           // [BYTES seg13:0xb221-0xb226]
         if (team_of(w, h, k) != q.team) continue;
-        const std::int16_t c = sbyte_at(K, 0x5e);
+        const std::int16_t c = ship_sb(K, pw::kClass);
         if (c != q.cls && q.cls != -1) continue;
-        if (K.bec == 0) {  // a dead match [BYTES seg13:0xb251-0xb256]
+        if (K.alive == 0) {  // a dead match [BYTES seg13:0xb251-0xb256]
             stale = true;
             continue;
         }
-        const std::uint8_t cd = static_cast<std::uint8_t>(sbyte_at(K, 0xcd));
-        if (cd != 0xff && sbyte_at(K, 0xcd) != ship) {  // it serves another requester [BYTES seg13:0xb258-0xb267]
+        const std::uint8_t called_for = static_cast<std::uint8_t>(K.called_for);
+        if (called_for != 0xff && K.called_for != ship) {  // it serves another requester [BYTES seg13:0xb258-0xb267]
             stale = true;
             continue;
         }
         if (kind == kCallInInterceptor || kind == kCallInTerminator) {
             // Already this requester's with an activity above 0x14 (`jg`) refuses [BYTES seg13:0xb275-0xb289].
-            if (sbyte_at(K, 0xcd) == ship && K.w52 > 0x14) return 0;
-            h.message(K.w56, kPool14, k, 0x3f);  // seg3:0x6ec(+0x56, 14, k, 0x3f) [BYTES seg13:0xb28d-0xb2a2]
+            if (K.called_for == ship && K.order > 0x14) return 0;
+            h.message(K.order_rec, kPool14, k, 0x3f);  // seg3:0x6ec(+0x56, 14, k, 0x3f) [BYTES seg13:0xb28d-0xb2a2]
         }
         // [BYTES seg13:0xb2a5-0xb2da]: no +0x32 / +0x34 / +0x98.
-        K.w52 = q.activity;
-        K.w54 = kPool14;
-        K.w56 = static_cast<std::int16_t>(ship);
-        set_byte_at(K, 0xed, 1);
-        K.w58 = static_cast<std::int16_t>(k);
-        set_dword(K.d94, now);
-        K.w38 = 3;
-        set_byte_at(K, 0xcd, ship & 0xff);
-        if (kind == kCallInPirates) h.seg4_8346(k, kPool14, ship, 0xd);  // [BYTES seg13:0xb2de-0xb2f3]
+        K.order = q.activity;
+        K.order_pool = kPool14;
+        K.order_rec = static_cast<std::int16_t>(ship);
+        K.one_shot = 1;
+        K.order_by = static_cast<std::int16_t>(k);
+        set_dword(K.replan_at, now);
+        K.goal_act = 3;
+        K.called_for = s8(lo8(ship));
+        if (kind == kCallInPirates) h.ship_reaction(k, kPool14, ship, 0xd);  // [BYTES seg13:0xb2de-0xb2f3]
         return 1;
     }
     if (stale) return 0;  // [BYTES seg13:0xb3f2-0xb3f6] (correction 52)
@@ -287,9 +284,9 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
             h.sound(0x70, kPool14, ship, 1);
     }
     if (msg != -1) h.message(ship, 7, 0, msg);  // seg3:0x6ec(ship, 7, 0, msg) [BYTES seg13:0xb428-0xb43d]
-    h.seg11_238e();                             // [BYTES seg13:0xb440-0xb44b]
+    h.info_paint_now();                         // [BYTES seg13:0xb440-0xb44b]
     h.build_roster(kind == kCallInHelp ? q.team : kind);  // seg14:0x0 [BYTES seg13:0xb44e-0xb461]
-    w.w992 = add16(w.w992, 10);                 // [BYTES seg13:0xb462]
+    w.budget_spent = add16(w.budget_spent, 10);                 // [BYTES seg13:0xb462]
     h.designs_end();                            // seg14:0x4074
     const int n = w.last_ship;                  // DGROUP:0x9316 after seg14:0x0
     if (!ship_in_pool14(w, n)) {
@@ -300,9 +297,9 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
     ObjectRecord& N = w.pools.rec(kPool14, n);
     ShipRecord& NS = w.ships[static_cast<std::size_t>(n)];
     N.src_y = N.gap;  // +0x12 = +0x24 [BYTES seg13:0xb46c-0xb47d]
-    N.b2e = 0;
+    N.vanish_state = 0;
     N.owner_pool = -1;  // +0x32
-    N.w36 = -1;
+    N.held_pool = -1;
     const std::int16_t g = gate_draw(w, h);  // [BYTES seg13:0xb4b2-0xb4bc]
     if (w.handover.demons_gate != 0) {
         // Demon's Gate (M6): two more rand(), the distance rand() % (W / 5) + W / 5 and the heading
@@ -348,20 +345,20 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
     h.called_in() = add16(h.called_in(), 1);  // DGROUP:0x964c [BYTES seg13:0xb644]
     if (kind == kCallInPirates || kind == kCallInHelp) {
         // [BYTES seg13:0xb64e-0xb6bb]: +0xed = 0, the message, word +0x62 + 2·requester = -300 / 300.
-        set_byte_at(NS, 0xed, 0);
+        NS.one_shot = 0;
         h.message(ship, kPool14, n, kind == kCallInPirates ? 0x67 : 0x68);
         if (ship >= 0 && ship < 8)
-            NS.r62[static_cast<std::size_t>(ship)] = kind == kCallInPirates ? std::int16_t{-300} : std::int16_t{300};
-        if (kind == kCallInPirates) h.seg4_8346(n, kPool14, ship, 0xd);
+            NS.attitude[static_cast<std::size_t>(ship)] = kind == kCallInPirates ? std::int16_t{-300} : std::int16_t{300};
+        if (kind == kCallInPirates) h.ship_reaction(n, kPool14, ship, 0xd);
     }
-    set_dword_at(NS, 0x98, now + 5000u);              // [BYTES seg13:0xb6c1-0xb6d8]
+    NS.order_until.set(now + 5000u);                  // [BYTES seg13:0xb6c1-0xb6d8]
     h.set_callin_frame(h.frames());  // DGROUP:0x8e2c = DGROUP:0x1e68 [BYTES seg13:0xb6dc-0xb6e0]
     return 2;
 }
 
 std::int16_t call_in(World& w, CallInHost& h, int ship, int kind, int msg, std::uint32_t* music_due,
-                     const std::int16_t* team_table, std::int16_t dg_a163) {
-    const std::int16_t r = call_in_request(w, h, ship, kind, msg, team_table, dg_a163);
+                     const std::int16_t* team_table, std::int16_t current_crime) {
+    const std::int16_t r = call_in_request(w, h, ship, kind, msg, team_table, current_crime);
     if (r == 0) return 0;  // [BYTES seg13:0xadd9-0xaddb]
     // [BYTES seg13:0xaddf-0xae41]: the switch subtracts on AL, so it sorts the low byte below 0x16.
     std::int16_t t = 2;
@@ -377,11 +374,11 @@ std::int16_t call_in(World& w, CallInHost& h, int ship, int kind, int msg, std::
             t = 8;
         } else if (ship_in_pool14(w, w.player)) {
             const ShipRecord& P = w.ships[static_cast<std::size_t>(w.player)];
-            if (P.w32 != 0xe) {
+            if (P.goal_pool != 0xe) {
                 t = -1;
             } else {
                 ax = static_cast<std::int16_t>(ship);  // [BYTES seg13:0xae03]
-                t = (P.w34 == ship && P.w38 == 1) ? std::int16_t{7} : std::int16_t{-1};
+                t = (P.goal_rec == ship && P.goal_act == 1) ? std::int16_t{7} : std::int16_t{-1};
             }
         } else {
             t = -1;
@@ -441,12 +438,12 @@ public:
         if (callin_links().build_roster) return callin_links().build_roster(mode);
         todo("seg14:0x0(mode) for the call-in unbound (track ROSTER)", "seg14:0x0");
     }
-    void seg11_238e() override {
-        if (callin_links().seg11_238e) return callin_links().seg11_238e();
+    void info_paint_now() override {
+        if (callin_links().info_paint_now) return callin_links().info_paint_now();
         todo("seg11:0x238e(DGROUP:0xa7c, 0) for the call-in", "seg11:0x238e");
     }
-    void seg4_8346(int ship, int pool, int rec, int code) override {
-        if (callin_links().seg4_8346) return callin_links().seg4_8346(ship, pool, rec, code);
+    void ship_reaction(int ship, int pool, int rec, int kind) override {
+        if (callin_links().ship_reaction) return callin_links().ship_reaction(ship, pool, rec, kind);
         todo("seg4:0x8346 for the call-in", "seg4:0x8346");
     }
     Point16 screen_to_world(std::int16_t sx, std::int16_t sy) override {
@@ -484,9 +481,9 @@ CallInHost& linked_callin_host(World& w) {
 std::int16_t call_in_program(World& w, int ship, int kind, int msg) {
     CallInLinks& l = callin_links();
     std::int16_t* table = l.team_table ? l.team_table() : nullptr;
-    const std::int16_t a163 = l.dg_a163 ? l.dg_a163() : std::int16_t{0};
+    const std::int16_t current_crime = l.current_crime ? l.current_crime() : std::int16_t{0};
     std::uint32_t* due = l.music_due ? l.music_due() : nullptr;
-    return call_in(w, linked_callin_host(w), ship, kind, msg, due, table, a163);
+    return call_in(w, linked_callin_host(w), ship, kind, msg, due, table, current_crime);
 }
 
 }  // namespace is::world

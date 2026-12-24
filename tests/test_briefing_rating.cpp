@@ -29,7 +29,7 @@ TEST_CASE("briefing rating: seg13:0x33d6 without a roster record and the clamp")
     s.thrust = 100;
     s.drag = 0;
     s.turn = 0;
-    s.w26 = 100;
+    s.engine_health = 100;
     // c = 2 (2000 / 86) = 46, then 5c/6 = 38; a = 6 10 / 5 = 12; c = min(38, 60) = 38;
     // (100/2 + 50) (38 + 0 + 12) = 5000 [BYTES seg13:0x350b-0x366a]
     CHECK(ship_rating(s, o, d, nullptr) == 5000);
@@ -68,9 +68,9 @@ TEST_CASE("briefing rating golden: the shipped TRANSFORMER is RESPECTABLE [ORACL
     apply_flight_design(s, o, fd, true, 0, 0);
     CHECK(s.thrust == 205);  // probe-0001's +0x0c, +0x0e, +0x14 [ORACLE probe-0001]
     CHECK(s.drag == 25);
-    set_byte_at(s, 0xb9, t->weapon);
-    set_byte_at(s, 0xcb, 2);
-    s.w26 = 100;  // seg17:0x4068 [BYTES seg17:0x407b-0x4096]
+    s.weapon[1] = is::lo8(t->weapon);
+    s.slots = 2;
+    s.engine_health = 100;  // seg17:0x4068 [BYTES seg17:0x407b-0x4096]
     RosterRecord r;
     const DesignRating d = design_rating(*t, b);
     const std::int16_t rating = ship_rating(s, o, d, &r);

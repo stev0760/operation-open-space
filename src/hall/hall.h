@@ -78,10 +78,10 @@ struct Sentence {
     std::int32_t fine = 0;       // [bp-0xda] after the punishment
     bool confiscate = false;     // seg16:0x71a2(P, 1) runs, the fine 0
 };
-// The charge loop's sum [BYTES seg16:0x6dec-0x6e1a]: for each c with d = sbyte a14d[c] - sbyte
-// a157[c] != 0 (16-bit), S += sext(w_c) and, for d > 1 (signed), S += sext16(lo16((w_c / 5)·(d -
+// The charge loop's sum [BYTES seg16:0x6dec-0x6e1a]: for each c with d = sbyte crimes[c] - sbyte
+// crimes_served[c] != 0 (16-bit), S += sext(w_c) and, for d > 1 (signed), S += sext16(lo16((w_c / 5)·(d -
 // 1))).
-std::int32_t severity(const std::array<std::uint8_t, 10>& a14d, const std::array<std::uint8_t, 10>& a157);
+std::int32_t severity(const std::array<std::uint8_t, 10>& crimes, const std::array<std::uint8_t, 10>& crimes_served);
 // The punishment on S, the served sum, the credit (after the resources merge) and the signed slot
 // count +0xcb: a first offence (served 0) with S > 0 pays max(S / 3, 100), lowered to a positive
 // credit; then with credit + 100 < S (signed 32) and S != 0 a ship of more than one slot pays 0
@@ -89,11 +89,11 @@ std::int32_t severity(const std::array<std::uint8_t, 10>& a14d, const std::array
 Sentence punish(std::int32_t S, std::int16_t served, std::int32_t credit, std::int8_t slots);
 
 // What seg16:0x6afe reads besides the World: the pilot DGROUP:0x380c, the clock, DGROUP:0xa162
-// (law.h LawWords::ba162, the arresting ship) and the formatter's strings.
+// (law.h LawWords::arrest_officer, the arresting ship) and the formatter's strings.
 struct TextInputs {
     std::string pilot;
     Clock now;
-    std::uint8_t a162 = 0;
+    std::uint8_t arrest_officer = 0;
 };
 struct HallText {
     std::string text;  // the 2000-byte block DGROUP:0x93a8 / far DGROUP:0x4fcc, upper-cased
@@ -118,9 +118,9 @@ struct Words {
     std::int16_t step = 9;    // DGROUP:0x92d4, the typewriter's init test and the launch's step
     desk::Rect monitor;       // DGROUP:0x3ca8 ... 0x3cae (slot 0 of scene 110 or 115)
     int mon_x = 0, mon_y = 0; // DGROUP:0x3ca4 / 0x3ca6 = DGROUP:0x3d48 / 0x3d4a (scene 115 words 0, 1)
-    int w92ba = 0;            // DGROUP:0x92ba, scene 115 word 5 (the disc)
-    int w92de = 0;            // DGROUP:0x92de
-    int w92d2 = 0;            // DGROUP:0x92d2 = monitor bottom - top - 15 (seg15:0x8604)
+    int disc_top = 0;         // DGROUP:0x92ba, scene 115 word 5: the top of its slot 1, the disc
+    int clip_bottom = 0;      // DGROUP:0x92de, the bottom of the jet's clip
+    int screen_h = 0;         // DGROUP:0x92d2, the monitor's screen height = monitor bottom - top - 15 (seg15:0x8604)
     // seg15:0x1584's words.
     std::string text;         // the block DGROUP:0x4fcc
     std::size_t index = 0;    // DGROUP:0x17ea
@@ -154,7 +154,7 @@ public:
     virtual void jet_frames(bool dead, shell::Rng& rng) = 0;
     // seg15:0x3caa(first) with the jet's words DGROUP:0x92d6, DGROUP:0x92d8 and DGROUP:0x92de; non-
     // zero when the jet has landed. The caller handles the fast flag's early return.
-    virtual int incoming(int first, int d92d6, int d92d8, int d92de) = 0;
+    virtual int incoming(int first, int end_y, int start_y, int clip_bottom) = 0;
     // seg15:0x1328(1) in state 8 (the jet's frames freed, the scene DC kept) and seg15:0x1eac (the
     // two ship frames, 0 with the flame, 1 without) [BYTES seg15:0x35c9-0x35d0].
     virtual void two_frames() = 0;

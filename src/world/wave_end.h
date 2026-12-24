@@ -83,8 +83,8 @@ public:
     // seg16:0xcfe(1) once in this tick (the VISIT track's state-6 entry) [BYTES seg7:0x5fa
     // seg7:0x608] (s3-ambflight-verify.md claim 52a).
     virtual void ambulance_enter() {}
-    // The demo's end of seg7:0x62b-0x69a: seg6:0x92b8, state 8, seg9:0xd6c [OPEN: the demo].
-    virtual void demo_seg6_92b8() {}
+    // seg6:0x92b8 in the demo's end seg7:0x62b-0x69a: demogame.sav deleted (shell.md).
+    virtual void delete_demo_game() {}
     // The roster rating loop seg9:0x2e97-0x2f74 (word +0x06 by the class/DGROUP:0x9334 rule,
     // seg14:0x3eda / seg14:0x4074) [OPEN] [BYTES seg9:0x2e97 seg9:0x2f2a].
     virtual void roster_ratings() {}

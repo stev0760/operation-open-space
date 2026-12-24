@@ -165,7 +165,7 @@ void defender_entry_template(World& w, DefenderTable& t) {
 void launch_defenders(DefenderCtx& c) {
     World& w = c.w;
     Pools& p = w.pools;
-    if (c.demons_gate != 0 || c.launches == 0) return;  // [BYTES seg8:0x9472-0x9480]
+    if (c.demons_gate != 0 || c.defender_launches == 0) return;  // [BYTES seg8:0x9472-0x9480]
     // i < DGROUP:0x9406 (pool 0's in-use count, re-read) [BYTES seg8:0x952c-0x9535]
     for (int i = 0; i < p.in_use(kPoolIcons); ++i) {
         const ObjectRecord& icon = rec_or_scratch(w, kPoolIcons, i, g_once.icon,
@@ -191,7 +191,7 @@ void launch_defenders(DefenderCtx& c) {
             o.vx = 70;     // [BYTES seg8:0x94ce]
             o.vy = -130;   // [BYTES seg8:0x94d8]
             o.state = 0;   // [BYTES seg8:0x94e2]
-            o.b2e = 0;     // [BYTES seg8:0x94ec]
+            o.vanish_state = 0;     // [BYTES seg8:0x94ec]
             e.w10 = -1;    // DGROUP:0x52fc, dead [BYTES seg8:0x94f3]
             o.damage = 0;  // [BYTES seg8:0x94fd]
             e.w08 = 0;     // DGROUP:0x52f4, dead [BYTES seg8:0x9507]
@@ -209,10 +209,10 @@ void launch_defenders(DefenderCtx& c) {
 
 // ---------------------------------------------------------------- seg8:0x9564
 
-void launch_warning(DefenderCtx& c, std::int16_t& dg_914e) {
+void launch_warning(DefenderCtx& c, std::int16_t& launch_warned) {
     World& w = c.w;
     Pools& p = w.pools;
-    if (c.demons_gate != 0 || c.launches == 0) return;  // [BYTES seg8:0x9572-0x957e]
+    if (c.demons_gate != 0 || c.defender_launches == 0) return;  // [BYTES seg8:0x9572-0x957e]
     for (int i = 0; i < p.in_use(kPoolIcons); ++i) {    // [BYTES seg8:0x95bd-0x95c6]
         const ObjectRecord& icon = rec_or_scratch(w, kPoolIcons, i, g_once.icon,
                                                   "an icon record outside pool 0 reads 0", "seg8:0x95d4");
@@ -221,7 +221,7 @@ void launch_warning(DefenderCtx& c, std::int16_t& dg_914e) {
         for (int k = i; k < p.in_use(kPoolDefenders); k = add16(static_cast<std::int16_t>(k), p.in_use(kPoolIcons))) {
             if (def_obj(w, k, "seg8:0x959d").state == 0) continue;  // [BYTES seg8:0x959d-0x95a2]
             c.h.sound(0x17, kPoolIcons, i, 1);  // seg10:0x754a(0x17, 0, i, 1) [BYTES seg8:0x95a4-0x95b2]
-            dg_914e = 1;                        // [BYTES seg8:0x95b5]
+            launch_warned = 1;                  // [BYTES seg8:0x95b5]
             return;
         }
     }
@@ -291,7 +291,7 @@ void defender_burst(DefenderCtx& c, int pool, int rec) {
             F.type = E.type;     // +0x0a [BYTES seg8:0x9348-0x934c]
             sd.centre[uf] = sd.centre[ue];  // DGROUP:0x5170 [BYTES seg8:0x9350-0x9368]
             sd.point[uf] = sd.point[ue];    // DGROUP:0x5224 [BYTES seg8:0x936c-0x9371]
-            if (w.w9434 < f) w.w9434 = static_cast<std::int16_t>(f);  // [BYTES seg8:0x9376-0x9381]
+            if (w.last_effect < f) w.last_effect = static_cast<std::int16_t>(f);  // [BYTES seg8:0x9376-0x9381]
             F.side = E.side;     // +0x0c [BYTES seg8:0x9384-0x9390]
             F.brush = E.brush;   // +0x0e [BYTES seg8:0x9394-0x9398]
             break;               // the step +0x04 stays F's own
@@ -302,9 +302,9 @@ void defender_burst(DefenderCtx& c, int pool, int rec) {
     E.end = 14;
     E.type = 7;    // dword 0x00020007 at +0x0a [BYTES seg8:0x93a9]
     E.side = 2;
-    if (w.w9434 < e) w.w9434 = static_cast<std::int16_t>(e);  // [BYTES seg8:0x93b2-0x93bd]
+    if (w.last_effect < e) w.last_effect = static_cast<std::int16_t>(e);  // [BYTES seg8:0x93b2-0x93bd]
     E.brush = c.t.at(rec).state;                            // DGROUP:0x52fe [BYTES seg8:0x93c0-0x93cc]
-    w.w9430 = add16(w.w9430, 1);                            // [BYTES seg8:0x93d0]
+    w.effect_count = add16(w.effect_count, 1);              // [BYTES seg8:0x93d0]
     E.step = e > w.detail ? 2 : 1;                          // DGROUP:0x9208, signed [BYTES seg8:0x93d4-0x93e8]
     E.pool = 2;                                             // [BYTES seg8:0x93f2]
     E.rec = static_cast<std::int16_t>(rec);                 // [BYTES seg8:0x93f8-0x93fb]
@@ -343,8 +343,8 @@ void defender_hit_tail(World& w, DefenderTable& t, int tp, int tr, int cp, int c
     if (tp == 0 && (cp == 9 || cp == kLiteralShips)) {
         if (tr >= 0 && tr < kIconRecords) {
             IconRecord& ic = w.icons[static_cast<std::size_t>(tr)];
-            ic.b0a = static_cast<std::uint8_t>(cp);  // DGROUP:0x57b2 + 0x23·tr
-            ic.b0b = static_cast<std::uint8_t>(cr);  // DGROUP:0x57b3
+            ic.killer_pool = static_cast<std::uint8_t>(cp);  // DGROUP:0x57b2 + 0x23·tr
+            ic.killer_rec = static_cast<std::uint8_t>(cr);  // DGROUP:0x57b3
         } else {
             // DGROUP:0x57a8 + 0x23·tr past the eight records [DESIGN ADR 0016 decision 2]
             guard_todo(g_once.tail_icon, "seg8:0x99ce's icon bytes past the eight records are dropped", "seg8:0x99f5");
@@ -435,12 +435,12 @@ void ship_defenders_tick(World& w, DefenderTable& t, const TargetChange& change)
         if (e.owner_pool != kLiteralShips) continue;             // [BYTES seg8:0x9b87-0x9b90]
         if (e.state == 15) continue;                             // [BYTES seg8:0x9b92-0x9b97]
         const ShipRecord& s = ship_or_scratch(w, e.owner_rec, "seg8:0x9b9f");
-        if (s.w38 != 1) {                                        // ship word +0x38 (DGROUP:0x70c8) [BYTES seg8:0x9b99-0x9ba4]
+        if (s.goal_act != 1) {                                   // ship word +0x38 (DGROUP:0x70c8) [BYTES seg8:0x9b99-0x9ba4]
             e.state = 5;                                         // [BYTES seg8:0x9b63-0x9b67]
             continue;
         }
         // seg8:0x9028(k, 10, ship +0x32, ship +0x34) [BYTES seg8:0x9ba6-0x9bb4]
-        change_target(t, change, k, 10, s.w32, s.w34);
+        change_target(t, change, k, 10, s.goal_pool, s.goal_rec);
     }
 }
 
@@ -485,7 +485,7 @@ void launch_defenders(UpdateCtx& u) {
     DefenderCtx c{*w, defender_table(), fwd};
     c.now = u.flight.g.now;
     c.demons_gate = u.flight.g.demons_gate;
-    c.launches = u.f.dg_1048;
+    c.defender_launches = u.f.defender_launches;
     launch_defenders(c);
 }
 
@@ -496,8 +496,8 @@ void launch_warning(UpdateCtx& u) {
     DefenderCtx c{*w, defender_table(), fwd};
     c.now = u.flight.g.now;
     c.demons_gate = u.flight.g.demons_gate;
-    c.launches = u.f.dg_1048;
-    launch_warning(c, u.f.dg_914e);
+    c.defender_launches = u.f.defender_launches;
+    launch_warning(c, u.f.launch_warned);
 }
 
 }  // namespace is::world

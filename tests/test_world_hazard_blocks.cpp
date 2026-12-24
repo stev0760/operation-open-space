@@ -180,7 +180,7 @@ TEST_CASE("pool-8 mover: the head's marks count, toggle and oscillator [BYTES se
     for (std::int16_t d = 0; d < 4; ++d) {
         r.w.detail = d;
         move_hazard_pool(r.c, r.w);
-        CHECK(r.w.w94a0 == marks[static_cast<std::size_t>(d)]);
+        CHECK(r.w.dust_mark_count == marks[static_cast<std::size_t>(d)]);
     }
     // DGROUP:0xd08 starts at 2 with step 1 (the image) and turns after passing 4 or 2: it reaches
     // 5 and 1 for one call each.
@@ -188,16 +188,16 @@ TEST_CASE("pool-8 mover: the head's marks count, toggle and oscillator [BYTES se
     std::vector<std::int16_t> seen;
     for (int k = 0; k < 9; ++k) {
         move_hazard_pool(o.c, o.w);
-        seen.push_back(o.w.w0d08);
+        seen.push_back(o.w.block_brush);
     }
     CHECK(seen == std::vector<std::int16_t>{3, 4, 5, 4, 3, 2, 1, 2, 3});
     // The 0/1 toggle DGROUP:0x1c32 and the pass flags.
-    CHECK(o.w.w1c32 == 1);
+    CHECK(o.w.places_toggle == 1);
     move_hazard_pool(o.c, o.w);
-    CHECK(o.w.w1c32 == 0);
-    CHECK(o.w.w949e == 1);
-    CHECK(o.w.w949c == 0);
-    CHECK(o.w.w949a == 0);
+    CHECK(o.w.places_toggle == 0);
+    CHECK(o.w.no_fan_yet == 1);
+    CHECK(o.w.gun_aimed == 0);
+    CHECK(o.w.gun_retargeted == 0);
 }
 
 TEST_CASE("pool-8 mover: the dispatch by kind and state [BYTES seg12:0x639c-0x6406]") {
@@ -206,27 +206,27 @@ TEST_CASE("pool-8 mover: the dispatch by kind and state [BYTES seg12:0x639c-0x64
     for (int k = 3; k < 5; ++k) {
         hazard_entry(r.w, k).kind() = kHazardKindGun;
         hazard_entry(r.w, k).target_pool() = -1;
-        r.rec(k).b54 = 1;
+        r.rec(k).fixed = 1;
         r.rec(k).max_damage = 100;
         r.rec(k).on_screen = 0;
     }
     r.rec(4).state = 1;
     hazard_entry(r.w, 5).kind() = 0;
-    for (int k = 0; k < 6; ++k) r.rec(k).w1c = 7;
+    for (int k = 0; k < 6; ++k) r.rec(k).collided = 7;
     move_hazard_pool(r.c, r.w);
     // The live gun ran seg12:0x5636 once (its call counter DGROUP:0xd16) and re-targeted
     // (DGROUP:0x6988 was 0); the block (kind 1, record 2) drew itself.
     CHECK(r.w.gun_words.calls == 1);
-    CHECK(r.w.w949a == 1);
+    CHECK(r.w.gun_retargeted == 1);
     REQUIRE(r.host.sprites.size() == 1);
     CHECK(r.host.sprites[0] == Sprite{pool_rec(8, 2), 3, 1, 0});
     // `collided` is cleared for every live record, not for the dead one.
-    CHECK(r.rec(0).w1c == 0);
-    CHECK(r.rec(1).w1c == 0);
-    CHECK(r.rec(2).w1c == 0);
-    CHECK(r.rec(3).w1c == 0);
-    CHECK(r.rec(4).w1c == 7);
-    CHECK(r.rec(5).w1c == 0);
+    CHECK(r.rec(0).collided == 0);
+    CHECK(r.rec(1).collided == 0);
+    CHECK(r.rec(2).collided == 0);
+    CHECK(r.rec(3).collided == 0);
+    CHECK(r.rec(4).collided == 7);
+    CHECK(r.rec(5).collided == 0);
 }
 
 TEST_CASE("pool-8 mover: the tail's deadlines and the marks' erase [BYTES seg12:0x6408-0x649f]") {
@@ -251,8 +251,8 @@ TEST_CASE("pool-8 mover: the tail's deadlines and the marks' erase [BYTES seg12:
     CHECK(pats[0].h == 2);
     CHECK(pats[0].rop == kBlackness);
     CHECK(pats[1].x == 400);
-    CHECK(r.w.w6988 == 0u);
-    CHECK(r.w.w666c == 0u);
+    CHECK(r.w.gun_retarget_due == 0u);
+    CHECK(r.w.gun_aim_frame == 0u);
     // A fixed gun on screen with ship 0 300 cells away: it re-targets and aims (out of its fire
     // range of 200 cells), so the tail sets both deadlines.
     BlockRig g(4);
@@ -260,7 +260,7 @@ TEST_CASE("pool-8 mover: the tail's deadlines and the marks' erase [BYTES seg12:
     hazard_entry(g.w, 3).class_id() = kMissileLauncher;
     hazard_entry(g.w, 3).weapon() = 0;
     ObjectRecord& gun = g.rec(3);
-    gun.b54 = 1;
+    gun.fixed = 1;
     gun.max_damage = 100;
     gun.on_screen = 1;
     gun.x = 5000;
@@ -273,16 +273,16 @@ TEST_CASE("pool-8 mover: the tail's deadlines and the marks' erase [BYTES seg12:
     g.w.pools.rec(kPoolShips, 0).y = 5000;
     move_hazard_pool(g.c, g.w);
     CHECK(hazard_entry(g.w, 3).target_pool() == kPoolShips);
-    CHECK(g.w.w949a == 1);
-    CHECK(g.w.w949c == 1);
-    CHECK(g.w.w6988 == 51000u);  // now + 1000
-    CHECK(g.w.w666c == 708u);    // frame# + 8
+    CHECK(g.w.gun_retargeted == 1);
+    CHECK(g.w.gun_aimed == 1);
+    CHECK(g.w.gun_retarget_due == 51000u);  // now + 1000
+    CHECK(g.w.gun_aim_frame == 708u);  // frame# + 8
     // In a race the window is frame# + 3; the re-target waits for its clock.
     g.w.kind = 6;
     g.g.game_frames = 720;
     move_hazard_pool(g.c, g.w);
-    CHECK(g.w.w666c == 723u);
-    CHECK(g.w.w6988 == 51000u);
+    CHECK(g.w.gun_aim_frame == 723u);
+    CHECK(g.w.gun_retarget_due == 51000u);
 }
 
 TEST_CASE("pool-8 mover: a gate's pair runs once and its second post is skipped [BYTES seg12:0x63b5-0x63cd]") {
@@ -294,7 +294,7 @@ TEST_CASE("pool-8 mover: a gate's pair runs once and its second post is skipped 
     r.rec(0).gap = r.rec(1).gap = 6;
     r.rec(0).flame = r.rec(1).flame = 2;
     r.w.gate[0].width = 1200;
-    r.w.gate[0].w0e = 80;
+    r.w.gate[0].min_width = 80;
     move_hazard_pool(r.c, r.w);
     // seg12:0x1776(0) draws both posts (kind 1) once.
     REQUIRE(r.host.sprites.size() == 2);
@@ -336,9 +336,9 @@ TEST_CASE("blocks: the heat byte's picture and brush [BYTES seg12:0x396e-0x3a0f 
     const std::array<Case, 8> cases = {{{3, 2, 3}, {3, 4, 5}, {4, 3, 5}, {5, 2, 3}, {5, 4, 1}, {5, 5, 1}, {9, 2, 7}, {6, 1, 5}}};
     for (const Case& k : cases) {
         BlockRig r;
-        r.w.w0d08 = k.osc;
+        r.w.block_brush = k.osc;
         r.rec(2).flame = static_cast<std::uint8_t>(k.heat);
-        r.rec(2).d6a.set(r.g.now + 10);  // not yet cooling
+        r.rec(2).cool_at.set(r.g.now + 10);  // not yet cooling
         move_block(r.c, r.w, 2);
         CHECK(r.host.brushes == std::vector<int>{k.brush});
         REQUIRE(r.host.sprites.size() == 1);
@@ -361,7 +361,7 @@ TEST_CASE("blocks: a hot block cools by 1 every 3 s [BYTES seg12:0x39dd-0x3a06] 
     BlockRig r;
     ObjectRecord& o = r.rec(2);
     o.flame = 5;
-    o.d6a.set(r.g.now - 1);
+    o.cool_at.set(r.g.now - 1);
     // A frame every 28 ms for 10 s: the heat steps 5 -> 4 at once, then every 3000 ms (the
     // oracle: "fell by 1 every 3.0 s") until it is cold at 2.
     std::vector<std::uint32_t> steps;
@@ -376,7 +376,7 @@ TEST_CASE("blocks: a hot block cools by 1 every 3 s [BYTES seg12:0x39dd-0x3a06] 
     CHECK(steps == std::vector<std::uint32_t>{50000u, 53024u, 56048u});
     CHECK(static_cast<std::int8_t>(o.flame) == 2);
     // Cold, the timer no longer matters.
-    CHECK(o.d6a.get() == 59048u);
+    CHECK(o.cool_at.get() == 59048u);
 }
 
 TEST_CASE("blocks: a quenched block steams and warms by 1 a frame [BYTES seg12:0x3a28-0x3a5f]") {
@@ -454,7 +454,7 @@ TEST_CASE("blocks: the sparks of a damaged block [BYTES seg12:0x3a64-0x3b64]") {
     CHECK(s.y == 5000 + off(h[static_cast<std::size_t>(side)][1]));
     CHECK(s.vx == 2 * h[static_cast<std::size_t>(side)][0]);
     CHECK(s.vy == 2 * h[static_cast<std::size_t>(side)][1]);
-    CHECK(r.w.w9456 == 1);
+    CHECK(r.w.smoke_count == 1);
     // The upward side worked out: (17·0/14 - 5)·8 + 136 = 96, (17·-16/14 - 5)·8 + 136 = -56.
     CHECK(off(0) == 96);
     CHECK(off(-16) == -56);
@@ -540,7 +540,7 @@ TEST_CASE("blocks: a refused shot keeps the timer and draws a heading every fram
     p.type = 2;
     p.x = cx;
     p.y = cy;
-    r.w.w9344 = 1;
+    r.w.place_count = 1;
     e.place() = 0;
     const ScreenPoint sp = world_to_screen(r.view, 5000, 5000, 0, 0, 0);
     r.rec(2).scr_x = sp.x;
@@ -557,12 +557,12 @@ TEST_CASE("blocks: the collision and its heat rules [BYTES seg12:0x3d5f-0x3e8a]"
     r.host.hit = 0x0e03;  // ship 3
     move_block(r.c, r.w, 2);
     CHECK(r.host.collided == std::vector<std::int16_t>{pool_rec(8, 2)});
-    CHECK(r.f.dg_943a == 8);
-    CHECK(r.f.dg_943c == 2);
+    CHECK(r.f.collider_pool == 8);
+    CHECK(r.f.collider_rec == 2);
     CHECK(r.host.posts == std::vector<std::array<int, 2>>{{2, 0x0e03}});
     // Already collided this pass: no test.
     r.host.collided.clear();
-    r.rec(2).w1c = 1;
+    r.rec(2).collided = 1;
     move_block(r.c, r.w, 2);
     CHECK(r.host.collided.empty());
     // A pool-5 partner (which the pair search never returns in the game): a FIREBALL heats by 1,
@@ -572,16 +572,16 @@ TEST_CASE("blocks: the collision and its heat rules [BYTES seg12:0x3d5f-0x3e8a]"
     b.w.pools.rec(kPool5, 1).mass = 0x78;
     b.host.hit = 0x0501;
     b.rec(2).flame = 9;
-    b.rec(2).d6a.set(b.g.now + 10);
+    b.rec(2).cool_at.set(b.g.now + 10);
     move_block(b.c, b.w, 2);
     CHECK(static_cast<std::int8_t>(b.rec(2).flame) == 9);
-    CHECK(b.rec(2).d6a.get() == b.g.now + 3000u);
+    CHECK(b.rec(2).cool_at.get() == b.g.now + 3000u);
     b.rec(2).flame = 1;
     move_block(b.c, b.w, 2);
     CHECK(static_cast<std::int8_t>(b.rec(2).flame) == 2);
     b.w.pools.rec(kPool5, 1).mass = 0xc8;
     b.rec(2).flame = 3;
-    b.rec(2).d6a.set(b.g.now + 10);
+    b.rec(2).cool_at.set(b.g.now + 10);
     move_block(b.c, b.w, 2);
     CHECK(static_cast<std::int8_t>(b.rec(2).flame) == -15);
     CHECK(b.host.posts.size() == 3);
@@ -607,11 +607,11 @@ TEST_CASE("blocks: rubble takes no damage and a kill scores 3400 [BYTES seg7:0x2
     CollideCtx x = frame_collide_ctx(r.c, r.w);
     r.w.score = 1000;
     r.w.rating = 5000;
-    o.b54 = 1;
+    o.fixed = 1;
     kill_score(x, 8, 2, 22, 1);
     CHECK(r.w.score == 4400u);
     CHECK(r.w.rating == 11800u);
-    o.b54 = 0;
+    o.fixed = 0;
     kill_score(x, 8, 2, 22, 1);
     CHECK(r.w.score == 7800u);
     CHECK(r.w.rating == 15200u);
@@ -635,7 +635,7 @@ TEST_CASE("pool-8 mover: a place's blocks move at 9 per axis [BYTES seg12:0x6359
     p.x = 12000;
     p.y = 12000;
     p.rate = 3;
-    r.w.w9344 = 1;
+    r.w.place_count = 1;
     hazard_entry(r.w, 2).angle() = -3;   // 0 after the step
     hazard_entry(r.w, 3).angle() = 717;  // 720 after the step
     for (int k = 2; k < 4; ++k) {

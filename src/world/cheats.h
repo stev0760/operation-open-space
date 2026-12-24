@@ -24,15 +24,15 @@ namespace is::world {
 
 class World;
 
-// The cheat words of the program: one copy, cheat_state(). A restore and a new game clear w951c and
-// w104e [BYTES seg6:0x98bb seg6:0x98c1 seg10:0x8505 seg10:0x850b].
+// The cheat words of the program: one copy, cheat_state(). A restore and a new game clear cheat_mode and
+// wildcard_cheat [BYTES seg6:0x98bb seg6:0x98c1 seg10:0x8505 seg10:0x850b].
 struct CheatState {
-    std::int16_t w951c = 0;  // DGROUP:0x951c, the cheat word: DELETE toggles it (0 in the image)
-    std::int16_t w104e = 0;  // DGROUP:0x104e, '7': the placement seg14:0x1758 gives weapon 13
+    std::int16_t cheat_mode = 0;  // DGROUP:0x951c, the cheat word: DELETE toggles it (0 in the image)
+    std::int16_t wildcard_cheat = 0;  // DGROUP:0x104e, '7': the placement seg14:0x1758 gives weapon 13
     // DGROUP:0x104a, F6's force flag: seg13:0xb6f2 takes its forced path while it is set and clears
     // it there (seg13:0xb801); a path that returns first (a duel, crime 5 repeated) leaves it set
     // [BYTES seg11:0x733b seg13:0xb7b3 seg13:0xb801].
-    std::int16_t w104a = 0;
+    std::int16_t force_crime = 0;
 };
 
 // The routines the keys call in other parts. The defaults do nothing.
@@ -62,13 +62,13 @@ public:
 CheatState& cheat_state();
 
 // What the keys read and write: the World, the cheat words, and the two DGROUP words of other
-// parts whose one copy the keys store to: DGROUP:0x104c (god mode, CollideGlobals::w104c, read by
-// damage.cpp) and DGROUP:0x1048 (FrameGlobals::dg_1048, read by the pass's 10 s block).
+// parts whose one copy the keys store to: DGROUP:0x104c (god mode, CollideGlobals::god_mode, read by
+// damage.cpp) and DGROUP:0x1048 (FrameGlobals::defender_launches, read by the pass's 10 s block).
 struct CheatCtx {
     World& w;
     CheatState& st;
-    std::int16_t& god;      // DGROUP:0x104c
-    std::int16_t& dg_1048;  // DGROUP:0x1048
+    std::int16_t& god_mode;  // DGROUP:0x104c
+    std::int16_t& defender_launches;  // DGROUP:0x1048
     CheatHost& h;
 };
 
@@ -88,7 +88,7 @@ constexpr int kSoundWeapons = 0x25;       // F7
 constexpr int kMsgKnight = 0x6a, kMsgPirate = 0x69, kMsgPatrolman = 0x6d;
 
 // seg11:0x6ee7, the gate (WM_KEYDOWN 0x2e, 0x99b, 0x99e) [BYTES seg11:0x6ee7-0x6f1d]: nothing
-// unless the edition DGROUP:0x920c is 2 or -1 (World::w920c); then DGROUP:0x951c = (it == 0)
+// unless the edition DGROUP:0x920c is 2 or -1 (World::edition); then DGROUP:0x951c = (it == 0)
 // (`cmp 1; sbb; neg`: 0 gives 1, anything else 0). Off: DGROUP:0x104c = 0. On: sound 0x49. Both
 // end with DGROUP:0x5018 = -1. Returns whether the edition let the key through.
 bool cheat_gate(CheatCtx& c);
@@ -112,9 +112,9 @@ CheatLinks& cheat_links();
 // message, else logs once.
 CheatHost& linked_cheat_host(World& w);
 // seg11:0x6ee7 and seg11:0x72e0 on the program's World and cheat_state() with linked_cheat_host;
-// `god` and `dg_1048` are the one copies the program holds (collide_globals().w104c,
-// FrameGlobals::dg_1048).
-bool cheat_gate_program(World& w, std::int16_t& god, std::int16_t& dg_1048);
-void cheat_key_program(World& w, std::int16_t& god, std::int16_t& dg_1048, std::uint16_t vk);
+// `god_mode` and `defender_launches` are the one copies the program holds (collide_globals().god_mode,
+// FrameGlobals::defender_launches).
+bool cheat_gate_program(World& w, std::int16_t& god_mode, std::int16_t& defender_launches);
+void cheat_key_program(World& w, std::int16_t& god_mode, std::int16_t& defender_launches, std::uint16_t vk);
 
 }  // namespace is::world

@@ -191,8 +191,8 @@ TEST_CASE("hud target: seg13:0x5a6a / seg13:0x5c22 for a pool-0 icon") {
     CHECK(p.dy == (5 + 96) >> 1);
     CHECK(p.dw == 16);
     CHECK(p.sx == 38 * 2 + 6);
-    // a captured icon's own image: slot rec + 14 at (w02 / 2 - 1)·38 + 6
-    in.icon.w02 = 6;
+    // a captured icon's own image: slot rec + 14 at (flame_frame / 2 - 1)·38 + 6
+    in.icon.flame_frame = 6;
     p = plan_cell(in, glint);
     CHECK(p.slot == 16);
     CHECK(p.sx == 2 * 38 + 6);
@@ -216,7 +216,7 @@ TEST_CASE("hud target: seg13:0x5a6a's unflagged calls and glint counter") {
     CHECK(!p.clear);
     // an icon with DGROUP:0x57a8 = 0 and +0x51 = 0 is skipped unflagged
     CHECK(!p.picture);
-    in.icon.w00 = 1;
+    in.icon.effect_countdown = 1;
     p = plan_cell(in, glint);
     CHECK(p.picture);
     // Detail < 2 and a dead object have no glint
@@ -259,7 +259,7 @@ TEST_CASE("hud target: seg13:0x5a6a's unflagged calls and glint counter") {
     p = plan_cell(in, glint);
     CHECK(!p.picture);
     CHECK(!p.sub_cells);
-    in.icon.w19 = 1;
+    in.icon.shattered = 1;
     CHECK(plan_cell(in, glint).sub_cells);
 }
 
@@ -377,8 +377,8 @@ TEST_CASE("hud target: seg13:0x5c22's ship pool, slot +0x50 + 0x28 and the cloak
     CHECK(p.dy == 22);
     CHECK(p.dw == 32);
     // DGROUP:0x131c != 0: column +0x28 of the sheet; a cloaked ship gets the checkerboard
-    in.dg_131c = 1;
-    in.obj_w28 = 3;
+    in.ship_anim = 1;
+    in.obj_frame = 3;
     in.cloaked = 1;
     p = plan_cell(in, glint);
     CHECK(p.sx == 3 * 38 + 6);  // [BYTES seg13:0x5c73-0x5c8d]

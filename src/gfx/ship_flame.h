@@ -100,7 +100,7 @@ struct FlameBitmap {
 //     or the remap.
 // Returns an empty bitmap for a picture that is not 4 bpp or n outside 1 ... 5 [DESIGN].
 FlameBitmap render_flame(const fmt::Dib& flame, const std::vector<std::uint32_t>& colours, int n,
-                         const FlamePalette& fp, int& dg_1a6);
+                         const FlamePalette& fp, int& last_entry);
 
 // The whole call as seg10:0x7032 makes it, ordinal 18(DGROUP:0x920e, 1, 1, 0, 5, 0), on palette
 // `pal` of `pm` [BYTES seg10:0x7041-0x7051]: seg5:0x1b8e(hPal, 0x118, "", d = 1, 12, 12, 0) loads
@@ -127,6 +127,6 @@ FlameHeadings flame_headings(const FlameBitmap& bmp, int f);
 
 // seg10:0x5c42's cell f: (9 << Size) >> 1, or 6 Size + 3 while DGROUP:0x9130 != 0 [BYTES
 // seg10:0x5c42].
-int flame_cell(int size_level, bool seg18_mode = false);
+int flame_cell(int size_level, bool inner_demon = false);
 
 }  // namespace is::gfx

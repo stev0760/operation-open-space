@@ -87,8 +87,8 @@ struct Rig {
         g.now = now;
         w.player = 0;
         w.player_game = 1;
-        w.w934e = 3;
-        w.w9e49 = 10;
+        w.seconds = 3;
+        w.amb_state = 10;
         w.gates = 1;
         for (int p = 0; p < kStartupPools; ++p)
             for (int i = 0; i < w.pools.records(p); ++i) {
@@ -100,8 +100,8 @@ struct Rig {
         A.size = 40, A.gap = 6, A.extent = 320, A.mass = 800, A.state = 1;  // setup.cpp's record
         ObjectRecord& S = w.pools.rec(kPoolShips, 0);
         S.state = 0, S.x = 10000, S.y = 10000, S.size = 32, S.gap = 6;
-        w.ships[0].bec = 1;
-        w.ships[0].wdc = 150;  // credit 1.50 (core.md "The words")
+        w.ships[0].alive = 1;
+        w.ships[0].credit.lo = 150;  // credit 1.50 (core.md "The words")
         // Gate 0: its centres (pool 12 records 0, 1) and post 0 (pool 8 record 0).
         w.pools.rec(kPoolGateCentres, 0).x = 6912, w.pools.rec(kPoolGateCentres, 0).y = 13770;
         w.pools.rec(kPoolGateCentres, 1).x = 6912, w.pools.rec(kPoolGateCentres, 1).y = 14200;
@@ -115,7 +115,7 @@ struct Rig {
         g.now = now;
         AmbulanceCtx c = ctx();
         ambulance_move(u, c);
-        g.dg_9e49 = w.w9e49;
+        g.amb_state = w.amb_state;
     }
 };
 
@@ -130,7 +130,7 @@ TEST_CASE("ambulance: seg16:0xb4e's refusals") {
     };
     const Row rows[] = {
         {"passes", [](Rig&) {}, 0, 1},
-        {"clock below 3 s", [](Rig& r) { r.w.w934e = 2; }, 0, 0},
+        {"clock below 3 s", [](Rig& r) { r.w.seconds = 2; }, 0, 0},
         {"DGROUP:0x913a", [](Rig& r) { r.w.w913a = 1; }, 0, 0},
         {"DGROUP:0x913c", [](Rig& r) { r.w.w913c = 1; }, 0, 0},
         {"Demon's Gate without 0x94b2", [](Rig& r) { r.w.handover.demons_gate = 1; }, 0, 0},
@@ -138,14 +138,14 @@ TEST_CASE("ambulance: seg16:0xb4e's refusals") {
         {"race", [](Rig& r) { r.w.kind = 6; }, 0, 0},
         {"duel", [](Rig& r) { r.w.kind = 7; }, 0, 0},
         {"debt below -350, resources below 200",
-         [](Rig& r) { r.w.ships[0].wdc = -500, r.w.ships[0].wde = -1, r.w.ships[0].set_resources(100); }, 0, 0},
+         [](Rig& r) { r.w.ships[0].credit.set(static_cast<std::uint32_t>(-500)), r.w.ships[0].resources = 100; }, 0, 0},
         {"debt below -350, resources 200",
-         [](Rig& r) { r.w.ships[0].wdc = -600, r.w.ships[0].wde = -1, r.w.ships[0].set_resources(200); }, 0, 1},
-        {"another ship below 200", [](Rig& r) { r.w.ships[1].wdc = 199; }, 1, 0},
-        {"another ship at 200", [](Rig& r) { r.w.ships[1].wdc = 150, r.w.ships[1].set_resources(50); }, 1, 1},
-        {"vanishing", [](Rig& r) { r.A().state = 0, r.A().b2e = 1, r.w.w9e49 = 10; }, 0, 0},
-        {"busy (state 8)", [](Rig& r) { r.w.w9e49 = 8; }, 0, 0},
-        {"returning (state 9) is retargeted", [](Rig& r) { r.w.w9e49 = 9, r.A().state = 0; }, 0, 1},
+         [](Rig& r) { r.w.ships[0].credit.set(static_cast<std::uint32_t>(-600)), r.w.ships[0].resources = 200; }, 0, 1},
+        {"another ship below 200", [](Rig& r) { r.w.ships[1].credit.lo = 199; }, 1, 0},
+        {"another ship at 200", [](Rig& r) { r.w.ships[1].credit.lo = 150, r.w.ships[1].resources = 50; }, 1, 1},
+        {"vanishing", [](Rig& r) { r.A().state = 0, r.A().vanish_state = 1, r.w.amb_state = 10; }, 0, 0},
+        {"busy (state 8)", [](Rig& r) { r.w.amb_state = 8; }, 0, 0},
+        {"returning (state 9) is retargeted", [](Rig& r) { r.w.amb_state = 9, r.A().state = 0; }, 0, 1},
     };
     for (const Row& row : rows) {
         Rig r;
@@ -154,8 +154,8 @@ TEST_CASE("ambulance: seg16:0xb4e's refusals") {
         AmbulanceCtx c = r.ctx();
         CHECK_MESSAGE(ambulance_call(c, row.ship) == row.want, row.what);
         if (row.want == 1) {
-            CHECK(r.w.w9e49 == 0);
-            CHECK(r.w.w952e == row.ship);
+            CHECK(r.w.amb_state == 0);
+            CHECK(r.w.served_ship == row.ship);
             CHECK(r.a.dist == 1400);
         }
     }
@@ -165,14 +165,13 @@ TEST_CASE("ambulance: the reply codes 7, 8 and 132 (seg11:0x6fb6-0x6fd1)") {
     Rig r;
     CHECK(ambulance_reply_code(r.w, 0, 1) == 7);
     CHECK(ambulance_reply_code(r.w, 0, 0) == 8);
-    r.w.ships[0].wdc = -301;
-    r.w.ships[0].wde = -1;
+    r.w.ships[0].credit.set(static_cast<std::uint32_t>(-301));
     CHECK(ambulance_reply_code(r.w, 0, 0) == 132);
-    r.w.ships[0].wdc = -300;
+    r.w.ships[0].credit.set(static_cast<std::uint32_t>(-300));
     CHECK(ambulance_reply_code(r.w, 0, 0) == 8);
     // The 16-bit sum: resources lift it back over -300.
-    r.w.ships[0].wdc = -400;
-    r.w.ships[0].set_resources(100);
+    r.w.ships[0].credit.set(static_cast<std::uint32_t>(-400));
+    r.w.ships[0].resources = 100;
     CHECK(ambulance_reply_code(r.w, 0, 0) == 8);
 }
 
@@ -193,7 +192,7 @@ TEST_CASE("ambulance: the H key calls seg16:0xb4e and shows the reply") {
     AmbulanceCtx kc = k.ctx();
     CHECK(ambulance_key(kc, true, false) == 0);
     CHECK(ambulance_key(kc, false, true) == 0);
-    CHECK(k.w.w9e49 == 10);
+    CHECK(k.w.amb_state == 10);
 }
 
 TEST_CASE("ambulance: the placement at the nearest gate") {
@@ -206,7 +205,7 @@ TEST_CASE("ambulance: the placement at the nearest gate") {
     REQUIRE(ambulance_call(c, 0) == 1);
     const ObjectRecord& A = r.A();
     CHECK(A.state == 0);
-    CHECK(A.b2e == 0);
+    CHECK(A.vanish_state == 0);
     CHECK(A.x == 8240 + 480);
     CHECK(A.y == 9150 - 320);
     CHECK(A.vx == -20);
@@ -227,8 +226,8 @@ TEST_CASE("ambulance: the placement at the nearest gate") {
 
 TEST_CASE("ambulance: the approach divides v by 3 below 120 cells and stops below 10") {
     Rig r;
-    r.w.w9e49 = 0;
-    r.w.w952e = 0;
+    r.w.amb_state = 0;
+    r.w.served_ship = 0;
     ObjectRecord& A = r.A();
     A.state = 0;
     A.x = r.S().x + 400, A.y = r.S().y;  // 50 cells away
@@ -238,26 +237,26 @@ TEST_CASE("ambulance: the approach divides v by 3 below 120 cells and stops belo
     r.step();
     CHECK(A.vx == 30);
     CHECK(A.vy == -20);
-    CHECK(r.w.w9e49 == 0);
+    CHECK(r.w.amb_state == 0);
     r.a.cooldown = 5;
     r.step();
     CHECK(A.vx == 10);  // 30 / 3: |10| is not below 10
     CHECK(A.vy == -6);
-    CHECK(r.w.w9e49 == 0);
+    CHECK(r.w.amb_state == 0);
     r.a.cooldown = 5;
     r.step();
     // 10 / 3 = 3, -6 / 3 = -2: the stop
     CHECK(A.vx == 0);
     CHECK(A.vy == 0);
-    CHECK(r.w.w9e49 == 1);
+    CHECK(r.w.amb_state == 1);
     CHECK(A.mass == 100);
-    CHECK(r.S().b54 == 1);
+    CHECK(r.S().fixed == 1);
     CHECK(r.a.frame == 5);
     CHECK(r.a.prev_heading == -1);
     // Above 120 nothing is divided.
     Rig f;
-    f.w.w9e49 = 0;
-    f.w.w952e = 0;
+    f.w.amb_state = 0;
+    f.w.served_ship = 0;
     f.A().state = 0;
     f.A().vx = 90;
     f.a.dist = 120;
@@ -268,32 +267,32 @@ TEST_CASE("ambulance: the approach divides v by 3 below 120 cells and stops belo
 
 TEST_CASE("ambulance: the pickup, the lift and the deadlines of states 1 to 4") {
     Rig r;
-    r.w.w9e49 = 1;
-    r.w.w952e = 0;
+    r.w.amb_state = 1;
+    r.w.served_ship = 0;
     ObjectRecord& A = r.A();
     A.state = 0;
     A.mass = 100;
     A.x = r.S().x + 160, A.y = r.S().y;  // 20 cells: no abort
     r.a.dist = 20;
     r.a.tick = 7;            // the next frame is frame 0
-    r.w.ships[0].bec = 0;    // a dead ship is taken without turning
-    r.w.w1e84 = 5, r.w.w1e80 = 6;
+    r.w.ships[0].alive = 0;  // a dead ship is taken without turning
+    r.w.scores_due = 5, r.w.wave_end_due = 6;
     r.step();
-    CHECK(r.w.w9e49 == 2);
+    CHECK(r.w.amb_state == 2);
     CHECK(r.a.served_alive == 0);
-    CHECK(r.w.ships[0].bec == 1);
-    CHECK(r.w.ships[0].radar_hide == 1);
-    CHECK(r.w.w1e84 == 0);  // the player's death deadlines cancelled
-    CHECK(r.w.w1e80 == 0);
+    CHECK(r.w.ships[0].alive == 1);
+    CHECK(r.w.ships[0].held_by_ambulance == 1);
+    CHECK(r.w.scores_due == 0);  // the player's death deadlines cancelled
+    CHECK(r.w.wave_end_due == 0);
     CHECK(r.a.due == r.now + 750u);
-    CHECK(A.b54 == 1);
+    CHECK(A.fixed == 1);
     CHECK(r.host.sounds.back() == 0x23);
     CHECK(r.a.lift == 1);
     // The lift rises to 15 and holds; 750 ms later "Let me guide you in." and state 3.
     const std::uint32_t due = r.a.due;
     while (r.now <= due) r.step();
     CHECK(r.a.lift == 15);
-    CHECK(r.w.w9e49 == 3);
+    CHECK(r.w.amb_state == 3);
     CHECK(r.host.sounds.back() == 0x2f);
     CHECK(r.a.pickup_dist == r.a.dist);
     CHECK(r.host.has({"buffer", kPoolShips, 0}));
@@ -305,11 +304,11 @@ TEST_CASE("ambulance: the pickup, the lift and the deadlines of states 1 to 4") 
     // seg13:0x3748 pulls the ship in at 70 a frame and, within 5 cells, sets state 4.
     int frames = 0;
     AmbulanceCtx pull = r.ctx();
-    while (r.w.w9e49 == 3 && frames < 100) {
+    while (r.w.amb_state == 3 && frames < 100) {
         served_ship_move(r.u.flight, pull, 0);
         ++frames;
     }
-    CHECK(r.w.w9e49 == 4);
+    CHECK(r.w.amb_state == 4);
     CHECK(r.S().x == A.x + 2);
     CHECK(r.a.due == r.now + 1100u);
     CHECK(r.a.lift_step == -1);
@@ -318,25 +317,25 @@ TEST_CASE("ambulance: the pickup, the lift and the deadlines of states 1 to 4") 
     r.host.calls.clear();
     while (r.now <= due4 || r.a.lift != 0) r.step();
     CHECK(r.host.has({"effect", 1, 7, 0}));
-    CHECK(r.w.w1e88 == r.now + 1000u);
+    CHECK(r.w.visit_due == r.now + 1000u);
     // The vanish runs (+0x2e = 1): the deadline is rewritten each frame, the vanish not restarted.
-    A.b2e = 1;
+    A.vanish_state = 1;
     r.host.calls.clear();
     r.step();
     CHECK_FALSE(r.host.has({"effect", 1, 7, 0}));
-    CHECK(r.w.w1e88 == r.now + 1000u);
-    CHECK(r.w.w9e49 == 4);
+    CHECK(r.w.visit_due == r.now + 1000u);
+    CHECK(r.w.amb_state == 4);
 }
 
 TEST_CASE("ambulance: the abort sends states 1 and 2 back to the approach") {
     Rig r;
-    r.w.w9e49 = 2;
-    r.w.w952e = 0;
+    r.w.amb_state = 2;
+    r.w.served_ship = 0;
     r.A().state = 0;
     r.a.due = r.now + 100000u;
     r.a.dist = 141;
     r.step();
-    CHECK(r.w.w9e49 == 0);
+    CHECK(r.w.amb_state == 0);
     CHECK(r.a.lift_step == -1);
     CHECK(r.a.spin == 50);
     CHECK(r.a.frame == 5);
@@ -344,28 +343,28 @@ TEST_CASE("ambulance: the abort sends states 1 and 2 back to the approach") {
 
 TEST_CASE("ambulance: the served ship gone sends it home; the park") {
     Rig r;
-    r.w.w9e49 = 0;
-    r.w.w952e = 0;
+    r.w.amb_state = 0;
+    r.w.served_ship = 0;
     r.A().state = 0;
     r.S().state = 1;
     r.step();
-    CHECK(r.w.w9e49 == 9);
+    CHECK(r.w.amb_state == 9);
     // The first state-9 frame steers to pool 12 record 1 and computes the distance; a near
     // distance parks it on the next frame.
     r.a.dist = 100;
     r.A().x = 6912, r.A().y = 14200;
     r.step();
-    CHECK(r.w.w9e49 == 10);
-    CHECK(r.w.w952e == -1);
+    CHECK(r.w.amb_state == 10);
+    CHECK(r.w.served_ship == -1);
     CHECK(r.host.has({"effect", 1, 7, 0}));
     CHECK(r.a.reentry_due == 0);
 }
 
 TEST_CASE("ambulance: seg16:0x32a0, a computer ship's drop-off") {
     Rig r;
-    r.w.w952e = 1;
+    r.w.served_ship = 1;
     r.A().state = 1;
-    r.A().b2e = 0xff;
+    r.A().vanish_state = 0xff;
     AmbulanceCtx c = r.ctx();
     ambulance_drop(c);
     CHECK(r.host.calls[0] == Call{"purchases", 1, 0});
@@ -373,7 +372,7 @@ TEST_CASE("ambulance: seg16:0x32a0, a computer ship's drop-off") {
     CHECK(r.host.calls[2] == Call{"buffer", 7, 0});
     CHECK(r.host.calls[3] == Call{"effect", 2, 7, 0});
     CHECK(r.A().state == 0);
-    CHECK(r.w.w9e49 == 6);
+    CHECK(r.w.amb_state == 6);
     CHECK(r.a.lift == 15);
     CHECK(r.a.lift_step == 1);
     CHECK(r.a.frame == 5);
@@ -386,21 +385,21 @@ TEST_CASE("ambulance: the tick's DGROUP:0x1e88 runs seg16:0x32a0 unless the play
     WaveEndHost weh;
     s.set(is::shell::kWave);
     s.pass(10000);  // DGROUP:0x1e50 = 10000
-    r.w.w952e = 1;
-    r.w.w1e88 = 1;
+    r.w.served_ship = 1;
+    r.w.visit_due = 1;
     WaveEndCtx c{r.w, s, weh, nullptr, &r.a, &r.host};
     wave_deadlines(c);
-    CHECK(r.w.w1e88 == 0);
-    CHECK(r.w.w9e49 == 6);
+    CHECK(r.w.visit_due == 0);
+    CHECK(r.w.amb_state == 6);
     CHECK(r.host.has({"purchases", 1, 0}));
 }
 
 TEST_CASE("ambulance: the re-entry box seg16:0x33a2 and seg16:0x3306") {
     Rig r;
-    r.w.w952e = 0;
+    r.w.served_ship = 0;
     ObjectRecord& A = r.A();
     A.x = 10000, A.y = 10000;
-    A.b2e = 0xff;
+    A.vanish_state = 0xff;
     r.w.pools.set_in_use(3, 1);
     ObjectRecord& rock = r.w.pools.rec(3, 0);
     rock.state = 0;
@@ -425,15 +424,15 @@ TEST_CASE("ambulance: the re-entry box seg16:0x33a2 and seg16:0x3306") {
     CHECK(r.a.lift == 1);
     CHECK(r.a.lift_step == 1);
     CHECK(A.mass == 800);
-    CHECK(r.w.w9e49 == 6);
+    CHECK(r.w.amb_state == 6);
     CHECK(r.host.has({"effect", 2, 7, 0}));
     CHECK(r.host.has({"picture"}));
 }
 
 TEST_CASE("ambulance: the drop-off pushes the ship out at lift 15 and ends in state 8, then 9") {
     Rig r;
-    r.w.w9e49 = 6;
-    r.w.w952e = 0;
+    r.w.amb_state = 6;
+    r.w.served_ship = 0;
     ObjectRecord& A = r.A();
     A.state = 0;
     A.x = 10000, A.y = 10000;
@@ -446,25 +445,25 @@ TEST_CASE("ambulance: the drop-off pushes the ship out at lift 15 and ends in st
     CHECK(r.S().vx == 50);
     CHECK(r.S().vy == 0);
     int frames = 0;
-    while (r.w.w9e49 == 6 && frames < 100) {
+    while (r.w.amb_state == 6 && frames < 100) {
         served_ship_move(r.u.flight, c, 0);
         ++frames;
     }
-    CHECK(r.w.w9e49 == 8);
+    CHECK(r.w.amb_state == 8);
     CHECK(r.a.lift_step == -1);
-    CHECK(r.w.ships[0].radar_hide == 0);
+    CHECK(r.w.ships[0].held_by_ambulance == 0);
     // The lift comes down; at 0 state 9 and both `fixed` bytes cleared.
-    A.b54 = 1;
-    r.S().b54 = 1;
+    A.fixed = 1;
+    r.S().fixed = 1;
     r.a.dist = 1200;  // phase 64's distance: no park on the first state-9 frame
-    for (int k = 0; k < 20 && r.w.w9e49 == 8; ++k) r.step();
-    CHECK(r.w.w9e49 == 9);
-    CHECK(A.b54 == 0);
-    CHECK(r.S().b54 == 0);
+    for (int k = 0; k < 20 && r.w.amb_state == 8; ++k) r.step();
+    CHECK(r.w.amb_state == 9);
+    CHECK(A.fixed == 0);
+    CHECK(r.S().fixed == 0);
     // The lift sounds of state 6: CAPTURED at 2, MISSILE at 14 with the stop for the player.
     Rig s;
-    s.w.w9e49 = 6;
-    s.w.w952e = 0;
+    s.w.amb_state = 6;
+    s.w.served_ship = 0;
     s.a.lift = 2;
     AmbulanceCtx sc = s.ctx();
     served_ship_move(s.u.flight, sc, 0);
@@ -501,8 +500,8 @@ TEST_CASE("ambulance: seg8:0x1290 and the intercept heading seg8:0x2658 for pinn
 
 TEST_CASE("ambulance: the steering adds (t·500 - v·40) / mass on frames 0 and 1 of 8") {
     Rig r;
-    r.w.w9e49 = 0;
-    r.w.w952e = 0;
+    r.w.amb_state = 0;
+    r.w.served_ship = 0;
     ObjectRecord& A = r.A();
     A.state = 0;
     A.x = 8000, A.y = 9600;  // 200 cells below the ship at (8000, 8000)
@@ -550,10 +549,10 @@ TEST_CASE("ambulance: the set-up words") {
     CHECK(a.dist == 0);
     CHECK(a.frame == 0);
     World w;
-    w.w1e88 = 9;
+    w.visit_due = 9;
     ambulance_briefing_entry(a, w);
     CHECK(a.served_alive == 1);
-    CHECK(w.w1e88 == 0);
+    CHECK(w.visit_due == 0);
     a.set_served_alive_dword(1);
     CHECK(a.sold == 0);
 }

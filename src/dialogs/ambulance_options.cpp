@@ -11,6 +11,8 @@
 #include "briefing/briefing.h"
 #include "briefing/lang_format.h"
 #include "platform/handles_win32.h"
+#include "world/design_words.h"
+#include "world/pilot.h"
 #include "world/world.h"
 
 namespace is::dialogs {
@@ -47,8 +49,8 @@ void add_entry(ShopList& l, int price, int flag, const std::string& name) {
 }
 // The weapon in slot j, the signed byte +0xb8 + j (j may pass slot 9: the bytes after it,
 // +0xc2 ..., as the original reads them) [BYTES seg16:0x4f59].
-int weapon_at(const ShipRecord& s, int j) { return world::sbyte_at(s, 0xb8 + j); }
-std::int16_t row3(ShopEnv& e, const ShipRecord& s) { return e.h.design_word(s.design_index, 0x28); }
+int weapon_at(const ShipRecord& s, int j) { return world::ship_sb(s, world::pw::kWeapon0 + j); }
+std::int16_t row3(ShopEnv& e, const ShipRecord& s) { return e.h.design_word(s.design_index, world::desw::kSpecial); }
 
 // The weapon test of Add>> and Remove [BYTES seg16:0x4553-0x45f6 seg16:0x4a14-0x4ab1]: the first
 // w whose name (string 186 + w) the text ends with; then the first j in 2 ... 7 with text[j - 1]
@@ -156,7 +158,7 @@ void shop_fill(ShopEnv& e, ShopList& options) {
     world::Shop& s = e.s;
     options.redraw(false);  // WM_SETREDRAW(FALSE)
     options.reset();        // LB_RESETCONTENT
-    const std::int16_t tank = e.h.design_word(S.design_index, 0x1e);  // DGROUP:0x96f0
+    const std::int16_t tank = e.h.design_word(S.design_index, world::desw::kTank);  // DGROUP:0x96f0
     const std::int16_t r3 = row3(e, S);                               // DGROUP:0x96fa
     std::int16_t price = 0;  // local_86: the wing entry reads it stale (see below)
     const bool edition_ok = e.plus != 0 || e.edition != 3;
@@ -183,13 +185,13 @@ void shop_fill(ShopEnv& e, ShopList& options) {
     // row (else the last price stays, the BASIC or REFUEL one), plus 100 - system 3 again for a
     // shield (+0xe9) or a cloak (+0xe7) ship; kind 5, 4 or lamp row 3; -1 lists nothing.
     if (!(s.credit < -349 || s.alive == 0 || !e.player_game)) {
-        const bool missing = !(S.be5 == 0 || (world::sbyte_at(S, 0xac) != 0 && world::sbyte_at(S, 0xad) != 0));
+        const bool missing = !(S.has_pull_off_wings == 0 || (S.wing0 != 0 && S.wing1 != 0));
         if (r3 != -1) price = sub16(100, world::system_word(S, 3));
         int kind;
-        if (S.be9 != 0) {
+        if (S.has_shield != 0) {
             kind = 5;
             price = add16(price, sub16(100, world::system_word(S, 3)));
-        } else if (S.be7 != 0) {
+        } else if (S.has_cloak != 0) {
             kind = 4;
             price = add16(price, sub16(100, world::system_word(S, 3)));
         } else {
@@ -207,17 +209,17 @@ void shop_fill(ShopEnv& e, ShopList& options) {
             add_entry(options, price, 1, t);
         }
     }
-    if (S.w0a != 2) add_entry(options, 250, 0, fmt1(e, 1185, {0}));  // "DOUBLE GUNS" [BYTES seg16:0x4f1f-0x4f53]
+    if (S.guns != 2) add_entry(options, 250, 0, fmt1(e, 1185, {0}));  // "DOUBLE GUNS" [BYTES seg16:0x4f1f-0x4f53]
     // UNIFY FORCES: slots 1 ... +0xcb inclusive holding weapon 24 or 25, exactly two
     // (verified claim 59) [BYTES seg16:0x4f59-0x4fba].
     int n = 0;
-    for (int j = 1; j <= static_cast<std::int8_t>(S.slots_cb()); ++j)
+    for (int j = 1; j <= static_cast<std::int8_t>(S.slots); ++j)
         if (weapon_at(S, j) == 0x19 || weapon_at(S, j) == 0x18) ++n;
     if (n == 2) add_entry(options, 250, 0, L(e, 1970));
     // POWERUP k: roster byte +0x32 + k below 5, and k < 5 or a wing lamp row; (b + 4)·100, less
     // 200 for k >= 2 [BYTES seg16:0x4fbc-0x5050].
     for (int k = 0; k < world::kPowerups; ++k) {
-        const std::int8_t b = static_cast<std::int8_t>(e.h.roster_byte(S.roster_index, 0x32 + k));
+        const std::int8_t b = static_cast<std::int8_t>(e.h.roster_byte(S.roster_index, world::rosw::kPowerup + k));
         if (b < 5 && (k < 5 || r3 != -1)) {
             std::int16_t p = mul16(add16(b, 4), 100);
             if (k > 1) p = add16(p, -200);
@@ -228,13 +230,13 @@ void shop_fill(ShopEnv& e, ShopList& options) {
     // 0 ... +0xcb - 1) with ammo (W(w)+0x0a != 0) is "RELOAD " + name at (20 - count)·10, one
     // without ammo is skipped; an owned entry is listed only with +0x0a = 2 or a player game.
     for (int wpn = 1; wpn <= world::kShopWeapons; ++wpn) {
-        if (!(e.plus != 0 || e.W.word(wpn, 0x36) == -1)) continue;
+        if (!(e.plus != 0 || e.W.word(wpn, world::ww::kStandardWeapon) == -1)) continue;
         bool owned = false, ammo = false;
         int j = 0;
-        for (; j < static_cast<std::int8_t>(S.slots_cb()); ++j) {
+        for (; j < static_cast<std::int8_t>(S.slots); ++j) {
             if (weapon_at(S, j) == wpn) {
                 owned = true;
-                ammo = e.W.word(wpn, 0x0a) != 0;
+                ammo = e.W.word(wpn, world::ww::kKind) != 0;
                 break;
             }
         }
@@ -243,12 +245,12 @@ void shop_fill(ShopEnv& e, ShopList& options) {
             p = mul16(sub16(static_cast<std::int8_t>(S.weapon_count[static_cast<std::size_t>(j < 10 ? j : 0)]), 20), -10);
             if (!ammo) continue;
         } else {
-            p = e.W.word(wpn, 0x34);
+            p = e.W.word(wpn, world::ww::kPrice);
         }
         std::string t;  // DGROUP:0x1154 ""
         if (owned) t += L(e, 1186);  // "RELOAD "
         t += L(e, 186 + wpn);
-        if (!owned || S.w0a == 2 || e.player_game) add_entry(options, p, 0, t);
+        if (!owned || S.guns == 2 || e.player_game) add_entry(options, p, 0, t);
     }
     options.redraw(true);
     (void)options.count();     // LB_GETCOUNT, the result unused (verified claim 57)
@@ -410,8 +412,8 @@ void sell_fill(ShopEnv& e, ShopList& options) {
         if (e.s.sold[static_cast<std::size_t>(wpn)] != 0) continue;
         for (int j = 0; j < 10; ++j) {  // all ten slots, not +0xcb (verified claim 72)
             if (weapon_at(S, j) != wpn) continue;
-            const bool ammo = e.W.word(wpn, 0x0a) != 0;
-            std::int16_t p = e.W.word(wpn, 0x34);
+            const bool ammo = e.W.word(wpn, world::ww::kKind) != 0;
+            std::int16_t p = e.W.word(wpn, world::ww::kPrice);
             if (p != 0) {
                 if (ammo) p = idiv16(mul16(static_cast<std::int8_t>(S.weapon_count[static_cast<std::size_t>(j)]), p), 20);
                 if (p < 250) p = 250;  // [BYTES seg16:0x5730]

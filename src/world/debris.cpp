@@ -20,8 +20,8 @@ bool on_screen(const DebrisCtx& c, std::int16_t x, std::int16_t y) {
 
 }  // namespace
 
-std::int16_t debris_cell(std::int16_t size, std::int16_t dg_9130) {
-    if (dg_9130 == 0) return sar16(shl16(0x20, size & 15), 1);  // [BYTES seg8:0x8e9-0x8f2]
+std::int16_t debris_cell(std::int16_t size, std::int16_t inner_demon) {
+    if (inner_demon == 0) return sar16(shl16(0x20, size & 15), 1);  // [BYTES seg8:0x8e9-0x8f2]
     return idiv16(add16(shl16(size, 6), 0x20), 3);               // [BYTES seg8:0x8f6-0x903]
 }
 
@@ -122,14 +122,14 @@ bool wing_picture(World& w, DebrisTable& t, Blitter* out, const ImageSlotTable* 
     if (ship < 0 || ship >= kShipCount || ship >= w.pools.records(pool)) return false;  // [DESIGN] bounds
     ObjectRecord& o = w.pools.rec(pool, ship);
     const ShipRecord& S = w.ship(ship);
-    const std::int16_t D = design_words(S.design_index).w3c;  // design +0x3c [BYTES seg8:0x30b5-0x30c0]
+    const std::int16_t D = design_words(S.design_index).wing_band;  // design +0x3c [BYTES seg8:0x30b5-0x30c0]
     const int k = make_debris ? debris_start(t, o) : -1;     // [BYTES seg8:0x2d96 seg8:0x33d7-0x33e9]
     if (k < 0) {
         // seg10:0x7370(DGROUP:0x3a38[ship], cut, size, D, gap, heading, 0) [BYTES seg8:0x343d-0x3482]
         wing_cut_ship(out, images, ship, cut != 0, o.size, D, o.gap, o.frame, false);
         return false;
     }
-    if (w.w9130 != 0) sheet_todo("the wing debris in the seg18 mode", "seg8:0x2e67");  // [OPEN M6]
+    if (w.inner_demon != 0) sheet_todo("the wing debris in the seg18 mode", "seg8:0x2e67");  // [OPEN M6]
     DebrisEntry& e = t[ix(k)];
     const DebrisWindow win = debris_place(e, o.frame, D, cut != 0);  // [BYTES seg8:0x2f90-0x3096]
     // seg10:0x7370(DGROUP:0x3a38[ship], cut, size, D, gap, heading, 1) [BYTES seg8:0x309a-0x30d9]
@@ -162,7 +162,7 @@ void draw_debris(DebrisCtx& c, int k) {
         e.sy = p.y;
         return;
     }
-    const std::int16_t p = debris_cell(c.size, c.dg_9130);
+    const std::int16_t p = debris_cell(c.size, c.inner_demon);
     // The old square against the visibility list [BYTES seg8:0x908-0x9b4].
     const Rect16 old = rect16(e.sx, e.sy, e.sx + p, e.sy + p);
     bool overlap = false;
@@ -212,7 +212,7 @@ void move_debris(DebrisCtx& c) {
             // graphic 230 through seg10:0x6308(-1, -1, bitmap, -1) before its mask [BYTES
             // seg13:0x467d-0x469b] (rock_images.h rescale_bitmap) (M4 s8 SIZE-SITES).
             if (c.out) {
-                const std::int16_t p = debris_cell(c.size, c.dg_9130);
+                const std::int16_t p = debris_cell(c.size, c.inner_demon);
                 const DcId g = rescale_bitmap(*c.out, c.out->load_graphic(kGraphicFlames, 0, -1), c.size);
                 const DcId gm = c.out->create_mask(g);
                 const std::int16_t w5 = mul16(p, 5);
@@ -231,11 +231,11 @@ void move_debris(DebrisCtx& c) {
             const std::int16_t px = add16(e.x, 0x80), py = add16(e.y, 0x80);
             const std::int16_t r1 = sub16(imod16(static_cast<std::int16_t>(c.rng.rand()), 60), 30);
             const std::int16_t r2 = sub16(imod16(static_cast<std::int16_t>(c.rng.rand()), 60), 30);
-            smoke_start(c.smoke, c.dg_9456, c.detail, c.rng, px, py, 1, r2, r1);
+            smoke_start(c.smoke, c.smoke_count, c.detail, c.rng, px, py, 1, r2, r1);
         }
         e.counter = add16(e.counter, 1);  // [BYTES seg13:0x45cc]
         if (e.counter == e.end) {         // [BYTES seg13:0x45d0-0x45d8]
-            const std::int16_t p = debris_cell(c.size, c.dg_9130);
+            const std::int16_t p = debris_cell(c.size, c.inner_demon);
             e.counter = 0;  // [BYTES seg13:0x4604]
             if (c.out) {
                 c.out->pat_blt(kDcWindow, e.sx, e.sy, p, p, kBlackness);  // [BYTES seg13:0x4620]

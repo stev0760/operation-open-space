@@ -24,12 +24,12 @@ struct Fixture {
     Pools pools;
     DebrisTable table{};
     SmokeRecords smoke{};
-    std::int16_t d9456 = 0;
+    std::int16_t smoke_count = 0;
     is::shell::Rng rng;
     RecordingBlitter out;
     VisibilityGlobals vis;
     int players = 0;
-    DebrisCtx c{table, smoke, d9456, pools, rng, 1, 0, 0, 0, 3, nullptr, nullptr, nullptr, nullptr};
+    DebrisCtx c{table, smoke, smoke_count, pools, rng, 1, 0, 0, 0, 3, nullptr, nullptr, nullptr, nullptr};
     Fixture() {
         c.W = 1024;
         c.H = 683;
@@ -96,7 +96,7 @@ TEST_CASE("debris: seg13:0x447a, the flames at 1, the smoke counters and the end
     CHECK(f.table[0].counter == 2);
     // On to 70: smoke at 50, 56, 61, 63, 65, 66 (Detail 3 always takes a slot).
     for (int i = 2; i < 70; ++i) move_debris(f.c);
-    CHECK(f.d9456 == 6);
+    CHECK(f.smoke_count == 6);
     CHECK(f.table[0].counter == 0);
     CHECK(f.out.deleted.size() >= 4);
     CHECK(f.table[0].dc == kDcNone);
@@ -228,7 +228,7 @@ struct WingRig {
         o.gap = 5;
         o.frame = 0;
         DesignWordSet d;
-        d.w3c = 5;
+        d.wing_band = 5;
         set_design_words(0, d);
         SheetPixels px;
         px.w = 16 * 33 + 17 * 5;

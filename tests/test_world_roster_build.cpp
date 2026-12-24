@@ -20,12 +20,14 @@
 #include "shell/rng.h"
 #include "world/collide.h"
 #include "world/design_words.h"
+#include "world/pilot.h"
 #include "world/rating.h"
 #include "world/roster.h"
 #include "world/roster_build.h"
 #include "world/setup.h"
 
 using namespace is::world;
+namespace nav = is::nav;
 namespace fs = std::filesystem;
 
 namespace {
@@ -93,10 +95,10 @@ int shp_index(const FakeHost& h, const std::string& name) {
 void base_world(World& w) {
     ship_setup_minimal(w);
     w.player_game = 1;
-    w.w11aa = 1;
+    w.plus = 1;
     w.budget = 1000;
     w.detail = 3;
-    w.w9346 = -1;
+    w.warrant = -1;
     roster_words() = RosterWords{};
 }
 
@@ -174,8 +176,8 @@ TEST_CASE("seg14:0xdd6: a new record, a reused record and a known ship") {
     h.shp.records[2].weapon = 0;
     w.roster.assign(1, RosterRecord{});
     w.score_level = 2;
-    w.w95b4 = 5;
-    w.w95b2 = 0;
+    w.new_ship_score = 5;
+    w.known_ship_score = 0;
     is::shell::Rng copy = h.r;
     const int r2 = copy.rand(), r4 = copy.rand();
     CHECK(roster_take(w, h, 1, 2, -1) == 1);
@@ -186,27 +188,27 @@ TEST_CASE("seg14:0xdd6: a new record, a reused record and a known ship") {
     CHECK(n.slots == 1);
     CHECK(n.fuel40 == 30);
     CHECK(n.team == 4);
-    CHECK(n.rel_r[0] == 0xff);
+    CHECK(n.remembered[0] == 0xff);
     // rand() % 30 + 10 and rand() % 150 + 150 with DGROUP:0x9334 = 2 [BYTES seg14:0x106c-0x109f].
     CHECK(n.credit10 == r2 % 30 + 10);
     CHECK(n.resources == r4 % 150 + 150);
     CHECK(h.r.state() == copy.state());
     CHECK(w.ship(1).roster_index == 1);
-    CHECK(w.w992 == 40);
+    CHECK(w.budget_spent == 40);
     CHECK(std::string(n.name.data()) == "KNIGHT 1");
 
     // Known: r0 leaves every directory's list and joins the current one; a ship away earns credit
     // min((wave - last)·(D + 15), 200) [BYTES seg14:0x10d0-0x1189].
-    w.w95b4 = 0;
+    w.new_ship_score = 0;
     w.records.resize(2);
     w.record = 1;
-    w.records[0].b[0x1c0 + 3] = 1;
+    w.records[0].b[nav::kDirResidents + 3] = 1;
     w.roster[1].last_wave = 2;
     w.roster[1].credit10 = 40;
     w.wave = 9;
     CHECK(roster_take(w, h, 2, 2, 1) == 1);
-    CHECK(w.records[0].b[0x1c0 + 3] == 0xff);
-    CHECK(w.records[1].b[0x1c0] == 1);
+    CHECK(w.records[0].b[nav::kDirResidents + 3] == 0xff);
+    CHECK(w.records[1].b[nav::kDirResidents] == 1);
     CHECK(w.roster[1].credit10 == 40 + 119);  // (9 - 2)·17 = 119
     CHECK(w.ship(2).roster_index == 1);
 
@@ -216,10 +218,10 @@ TEST_CASE("seg14:0xdd6: a new record, a reused record and a known ship") {
     w.roster[7].w06 = 3;
     w.roster[9].w06 = 2;
     w.ship(0).roster_index = 9;  // held by slot 0
-    w.records[1].b[0x1c0 + 5] = 7;
-    w.w95b4 = 5;
+    w.records[1].b[nav::kDirResidents + 5] = 7;
+    w.new_ship_score = 5;
     CHECK(roster_take(w, h, 1, 2, -1) == 7);
-    CHECK(w.records[1].b[0x1c0 + 5] == 0xff);
+    CHECK(w.records[1].b[nav::kDirResidents + 5] == 0xff);
     CHECK(w.roster[7].w06 == 15);
 }
 
@@ -228,25 +230,25 @@ TEST_CASE("seg14:0x421c: the five-entry memory written back at the wave end") {
     base_world(w);
     w.last_ship = 2;
     w.roster.assign(3, RosterRecord{});
-    for (auto& r : w.roster) r.rel_r.fill(0xff);
+    for (auto& r : w.roster) r.remembered.fill(0xff);
     for (int j = 0; j < 3; ++j) {
         w.ship(j).roster_index = static_cast<std::int16_t>(j);
-        w.ship(j).bec = 1;
+        w.ship(j).alive = 1;
     }
     ShipRecord& I = w.ship(1);
-    set_byte_at(I, 0x5d, 0);
-    set_byte_at(I, 0x5e, 0);
-    set_byte_at(I, 0xf6 + 9 * 0 + 1, 3);  // ship 0: an enemy event of kind 1
-    set_byte_at(I, 0xf6 + 9 * 2 + 6, 5);  // ship 2: a friendly event of kind 6
+    I.allies = 0;
+    I.enemies = 0;
+    I.events[9 * 0 + 1] = 3;  // ship 0: an enemy event of kind 1
+    I.events[9 * 2 + 6] = 5;  // ship 2: a friendly event of kind 6
     relation_memory(w, 1);
     const RosterRecord& R = w.roster[1];
-    CHECK(R.rel_a == std::array<std::uint8_t, 5>{6, 1, 0, 0, 0});
-    CHECK(R.rel_w == std::array<std::int16_t, 5>{5, 3, 0, 0, 0});
-    CHECK(R.rel_r == std::array<std::uint8_t, 5>{2, 0, 0xff, 0xff, 0xff});
-    CHECK(I.bee[0] == 1);
-    CHECK(I.w72[0] == 3);
-    CHECK(I.bee[2] == 6);
-    CHECK(I.w72[2] == 5);
+    CHECK(R.memory_kind == std::array<std::uint8_t, 5>{6, 1, 0, 0, 0});
+    CHECK(R.revenge == std::array<std::int16_t, 5>{5, 3, 0, 0, 0});
+    CHECK(R.remembered == std::array<std::uint8_t, 5>{2, 0, 0xff, 0xff, 0xff});
+    CHECK(I.memory_kind[0] == 1);
+    CHECK(I.revenge[0] == 3);
+    CHECK(I.memory_kind[2] == 6);
+    CHECK(I.revenge[2] == 5);
 }
 
 TEST_CASE("seg14:0x2300 kinds 2, 3 and 5: the Enforcer picks") {
@@ -257,17 +259,17 @@ TEST_CASE("seg14:0x2300 kinds 2, 3 and 5: the Enforcer picks") {
     }
     World w;
     base_world(w);
-    w.w9332 = 0;
+    w.violence_class = 0;
     // Kind 2: PATROLMAN 100 with DGROUP:0x9332 < 2, no rand() past the entry draw.
     is::shell::Rng copy = h.r;
     copy.rand();
     CHECK(pick_design(w, h, 2, 1) == shp_index(h, "PATROLMAN"));
-    CHECK(w.w95b4 == 100);
+    CHECK(w.new_ship_score == 100);
     CHECK(h.r.state() == copy.state());
     // CONSTABLE 50 otherwise.
-    w.w9332 = 3;
+    w.violence_class = 3;
     CHECK(pick_design(w, h, 2, 1) == shp_index(h, "CONSTABLE"));
-    CHECK(w.w95b4 == 50);
+    CHECK(w.new_ship_score == 50);
     // Kinds 3 and 5: rand() % 30 + 50 per matching record in record order, the first of equals.
     copy = h.r;
     copy.rand();
@@ -288,7 +290,7 @@ TEST_CASE("seg14:0x0: wave 1 places no computer ship [ORACLE wave-0001]") {
     World w;
     base_world(w);
     w.wave = 1;
-    w.w9336 = 0;
+    w.teammates = 0;
     w.opponents = 0;
     const RosterBuild b = build_wave_roster(w, h, -1);
     CHECK(b.count == 1);
@@ -310,14 +312,14 @@ TEST_CASE("seg14:0x0: wave 2's one teammate, in the original's rand() order") {
     World w;
     base_world(w);
     w.wave = 1;
-    w.w9336 = 0;
+    w.teammates = 0;
     w.opponents = 0;
     build_wave_roster(w, h, -1);
     // The generator's wave 2: DGROUP:0x9336 = DGROUP:0x9338 = 1 (seg9:0x3d97).
     w.wave = 2;
-    w.w9336 = 1;
+    w.teammates = 1;
     w.opponents = 1;
-    w.w992 = 0;
+    w.budget_spent = 0;
     const is::shell::Rng before = h.r;
     const RosterBuild b = build_wave_roster(w, h, -1);
     REQUIRE(b.count == 2);
@@ -349,36 +351,36 @@ TEST_CASE("seg14:0x0: a Patrol call-in (mode 0x16) and a warrant's Terminator") 
     w.wave = 1;
     build_wave_roster(w, h, -1);
     w.wave = 3;
-    w.w9332 = 0;
+    w.violence_class = 0;
     const RosterBuild b = build_wave_roster(w, h, 0x16);
     CHECK(b.count == 2);
     const ShipRecord& P = w.ship(1);
     CHECK(P.roster_index == -1);
     CHECK(roster_words().enforcer_shp[3] == shp_index(h, "PATROLMAN"));
     CHECK(design_team(w, P.design_index) == 7);
-    CHECK(sbyte_at(P, 0x5e) == 2);  // SHP +0x05 of the PATROLMAN (seg14:0x159f)
-    CHECK(P.w52 == 0x14);           // seg14:0x1657
-    CHECK(P.w56 == 0);
-    CHECK(w.ship(1).slots_cb() == 3);  // the no-roster weapons: HANDCUFFS in slot 1
+    CHECK(ship_sb(P, pw::kClass) == 2);  // SHP +0x05 of the PATROLMAN (seg14:0x159f)
+    CHECK(P.order == 0x14);         // seg14:0x1657
+    CHECK(P.order_rec == 0);
+    CHECK(w.ship(1).slots == 3);  // the no-roster weapons: HANDCUFFS in slot 1
     CHECK(w.ship(1).weapon[1] == 15);
     CHECK(h.bought.back() == 1);  // a call-in runs seg16:0x3784 for the new ship
 
     // A standing warrant on the player's record brings a Terminator at the next wave start,
     // aimed at the ship holding it (+0x52 = 0x17, +0x56 = seg14:0x4520(DGROUP:0x9346, ...)).
     w.wave = 4;
-    w.w9336 = 0;
+    w.teammates = 0;
     w.opponents = 0;
-    w.w9346 = 0;
+    w.warrant = 0;
     build_wave_roster(w, h, -1);
     REQUIRE(w.last_ship == 1);
     const ShipRecord& T = w.ship(1);
     CHECK(T.roster_index == -1);
     const int s = roster_words().enforcer_shp[0];
     CHECK((s == shp_index(h, "TERMINATOR") || s == shp_index(h, "ELIMINATOR")));
-    CHECK(T.w52 == 0x17);
-    CHECK(T.w56 == 0);
-    CHECK(T.bed == 1);
-    CHECK(w.w9346 == -1);  // the tail clears the warrant [BYTES seg14:0xdbd]
+    CHECK(T.order == 0x17);
+    CHECK(T.order_rec == 0);
+    CHECK(T.one_shot == 1);
+    CHECK(w.warrant == -1);  // the tail clears the warrant [BYTES seg14:0xdbd]
 }
 
 TEST_CASE("seg14:0x0 on ships-0001's restored game: AVENGER 1 and FUZZY 2 in the revisited directory") {
@@ -419,7 +421,7 @@ TEST_CASE("seg14:0x0 on ships-0001's restored game: AVENGER 1 and FUZZY 2 in the
     w.wave = 3;
     w.restored = 1;
     w.added = 0;
-    w.w9336 = 1;
+    w.teammates = 1;
     w.opponents = 2;
     w.ship(0).design_index = 0;
     set_design_team(w, 0, w.roster[static_cast<std::size_t>(w.player_roster)].team);
@@ -476,14 +478,14 @@ TEST_CASE("seg14:0x3274 kind 1: the long term of a ship that played the last wav
     R.last_wave = 9;  // DGROUP:0x91f8 - 1: the first block [BYTES seg14:0x36ab-0x36b9]
     R.run = 2;
     R.relation[0] = 5;  // +0x3c + DGROUP:0x931c
-    w.w9332 = 1;
+    w.violence_class = 1;
     is::shell::Rng c = h.r;
     c.rand();
     const int x = c.rand() % 30;
     // -10, 42 (e = F), +30 (c = D); R1 = 3: ((32·3)/2 + (32·9)/(-9) + 32)·100/32 = 150, / 9 = 16;
     // + 2·5 [BYTES seg14:0x362d-0x3824]; + rand() % 30 [BYTES seg14:0x3837-0x3d64].
     CHECK(pick_known(w, h, 1, 1) == 1);
-    CHECK(w.w95b2 == 42 + 30 + 16 + 10 + x);
+    CHECK(w.known_ship_score == 42 + 30 + 16 + 10 + x);
     CHECK(h.r.state() == c.state());
 }
 
@@ -500,7 +502,7 @@ TEST_CASE("seg14:0x3274 kind 4: the long term of a ship away four waves, the tea
     R.run = 1;
     R.met = 4;
     R.relation[0] = -3;
-    w.w9332 = 2;
+    w.violence_class = 2;
     is::shell::Rng c = h.r;
     c.rand();
     const int y = c.rand() % 40;
@@ -508,7 +510,7 @@ TEST_CASE("seg14:0x3274 kind 4: the long term of a ship away four waves, the tea
     // / 10 = 10, + |-3| = 31; N = M = 4: 40 - (89·4)/5 = -31 -> 0; a team-0 slot and no team 2
     // with SHP team 2: +25 [BYTES seg14:0x38a4-0x3d55].
     CHECK(pick_known(w, h, 4, 1) == 1);
-    CHECK(w.w95b2 == 25 + y);
+    CHECK(w.known_ship_score == 25 + y);
     CHECK(h.r.state() == c.state());
     // Run byte 0 in the second block keeps the whole +0x06: 100 / 10 [BYTES seg14:0x3a3a-0x3a3f].
     R.run = 0;
@@ -516,7 +518,7 @@ TEST_CASE("seg14:0x3274 kind 4: the long term of a ship away four waves, the tea
     c.rand();
     const int y2 = c.rand() % 40;
     pick_known(w, h, 4, 1);
-    CHECK(w.w95b2 == 18 + 10 + 3 - 31 + 25 + y2);
+    CHECK(w.known_ship_score == 18 + 10 + 3 - 31 + 25 + y2);
 }
 
 namespace {
@@ -541,8 +543,8 @@ TEST_CASE("seg14:0x1b84: the object and ship words of every placed ship") {
     b.strength_base = 24;
     b.flags = is::fmt::kBodyFlag40 | is::fmt::kBodyShield;
     ShipRecord& S = w.ship(0);
-    set_byte_at(S, 0xac, 1);
-    set_byte_at(S, 0xad, 1);
+    S.wing0 = 1;
+    S.wing1 = 1;
     design_fill_portable(w, 0, s, h.bod, 1234, &h);
     const ObjectRecord& o = w.ship_object(0);
     const DesignRating& d = w.design_ratings[0];
@@ -552,23 +554,23 @@ TEST_CASE("seg14:0x1b84: the object and ship words of every placed ship") {
     CHECK(o.on_destroy.get() == kDestroyShip);  // [BYTES seg14:0x212a]
     CHECK(o.radar_draw.get() == kRadarShip);    // [BYTES seg14:0x2141]
     CHECK(o.hit_sound == 7);
-    CHECK(d.w4e == 1);                          // [BYTES seg14:0x1b98]
+    CHECK(d.in_use == 1);                          // [BYTES seg14:0x1b98]
     CHECK(d.blast == d.mass / 22);              // [BYTES seg14:0x1e93-0x1e99]
     CHECK(o.blast_size == d.blast);
     CHECK(S.anim_wrap == 1);                    // body flag 0x40 [BYTES seg14:0x1f71 seg14:0x21e6]
-    CHECK(S.be5 == 0);
-    CHECK(sbyte_at(S, 0xac) == 0);              // no Pull-off Wings [BYTES seg14:0x1de4-0x1dff]
+    CHECK(S.has_pull_off_wings == 0);
+    CHECK(S.wing0 == 0);                        // no Pull-off Wings [BYTES seg14:0x1de4-0x1dff]
     CHECK(h.preloads == std::vector<int>{7, 5});  // [BYTES seg14:0x1e2d seg14:0x1fb9]
     // +0xa3 = 6 for Pull-off Wings, and a later body without it keeps the 6 [BYTES seg14:0x1f1f-0x1f2b].
     b.flags = is::fmt::kBodyPullOffWings;
     design_fill_portable(w, 0, s, h.bod, 1234, &h);
-    CHECK(w.design_ratings[0].b_a3 == 6);
-    CHECK(S.be5 == 1);
+    CHECK(w.design_ratings[0].pull_off_wings == 6);
+    CHECK(S.has_pull_off_wings == 1);
     CHECK(S.anim_wrap == 0);
     b.flags = 0;
     design_fill_portable(w, 0, s, h.bod, 1234, &h);
-    CHECK(w.design_ratings[0].b_a3 == 6);
-    CHECK(S.be5 == 1);
+    CHECK(w.design_ratings[0].pull_off_wings == 6);
+    CHECK(S.has_pull_off_wings == 1);
 }
 
 TEST_CASE("seg14:0x0 in a new directory of ships-0001's restored game: two other-team ships") {
@@ -604,7 +606,7 @@ TEST_CASE("seg14:0x0 in a new directory of ships-0001's restored game: two other
     w.wave = 3;
     w.restored = 1;
     w.added = 1;
-    w.w9336 = 0;
+    w.teammates = 0;
     w.opponents = 2;
     w.ship(0).design_index = 0;
     set_design_team(w, 0, w.roster[static_cast<std::size_t>(w.player_roster)].team);
@@ -633,7 +635,7 @@ TEST_CASE("seg14:0x31d0: the demo's random MainShip in seg14:0x2300's entry") {
     }
     World w;
     base_world(w);
-    w.w9516 = 1;
+    w.demo_restore = 1;
     // The listing's loop on a copy of the stream: the entry draw, c = rand() % 20 + 10, then
     // v = rand() % count until c has counted down and v is named and not team 7 [BYTES
     // seg14:0x2310 seg14:0x31e3-0x3253].
@@ -650,6 +652,6 @@ TEST_CASE("seg14:0x31d0: the demo's random MainShip in seg14:0x2300's entry") {
         if (n == 0 && ok) break;
     }
     CHECK(pick_design(w, h, 0, 0) == v);
-    CHECK(w.w95b4 == 20000);
+    CHECK(w.new_ship_score == 20000);
     CHECK(h.r.state() == c.state());
 }

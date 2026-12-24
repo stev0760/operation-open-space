@@ -2,6 +2,7 @@
 // measures of ISPACE.DLL seg6:0x11c. 16-bit arithmetic as the original's (ADR 0013 decision 7).
 #include "world/player_sheet.h"
 
+#include "world/pilot.h"
 #include "world/record_checks.h"
 #include "world/rock_images.h"
 
@@ -102,9 +103,9 @@ Point16 sheet_cell(int column, int row, std::int16_t size, std::int16_t gap) {
                    add16(mul16(static_cast<std::int16_t>(row), step), gap)};
 }
 
-std::uint8_t sheet_mode(std::uint8_t has_flame, std::uint8_t be9) {
+std::uint8_t sheet_mode(std::uint8_t has_flame, std::uint8_t has_shield) {
     std::uint8_t m = has_flame == 0 ? 2 : 0;  // [BYTES seg14:0x1245 seg14:0x124c seg14:0x1252]
-    if (be9 != 0) m = 1;                      // [BYTES seg14:0x125a seg14:0x1261]
+    if (has_shield != 0) m = 1;               // [BYTES seg14:0x125a seg14:0x1261]
     return m;
 }
 
@@ -123,9 +124,9 @@ std::int16_t sheet_scale_flag(int size_level, int w6, int sel) {
     return (size_level >= 2 && w6 != -1 && sel == 0) ? 1 : 0;
 }
 
-bool sheet_rescales(int size_level, int gap_word, int sel, int dg_9130) {
+bool sheet_rescales(int size_level, int gap_word, int sel, int inner_demon) {
     const bool flag = gap_word < 100;  // [bp-0x14] [BYTES seg10:0x6ef4 seg10:0x6f12-0x6f1c]
-    if (dg_9130 != 0 || !flag) return false;  // [BYTES seg10:0x6fba-0x6fc5]
+    if (inner_demon != 0 || !flag) return false;  // [BYTES seg10:0x6fba-0x6fc5]
     return size_level != 2 || sel != 0;       // [BYTES seg10:0x6fc7-0x6fd2]
 }
 
@@ -187,17 +188,14 @@ SheetBuild build_ship_sheet(Blitter& out, ImageSlotTable& images, ShipRecord& sh
         ship_sheets().has_req[static_cast<std::size_t>(i)] = true;
     }
     std::uint16_t& slot = images[static_cast<std::size_t>(req.slot)];
-    const auto byte = [](const ShipRecord& s, int off) {
-        return static_cast<std::uint8_t>(sbyte_at(s, off));
-    };
     // The shared sheet of ship +0x50 [BYTES seg14:0x11cf seg14:0x11db seg14:0x11e2 seg14:0x11ed]: not ported
     // [OPEN] (dead in the wave set-up).
     (void)i;
     // Already built [BYTES seg14:0x120e seg14:0x1219 seg14:0x1220].
-    if (slot != 0 && byte(ship, 0xac) != 0 && byte(ship, 0xad) != 0) {
+    if (slot != 0 && ship.wing0 != 0 && ship.wing1 != 0) {
         b.dc = slot;
-        set_byte_at(ship, 0xad, 1);
-        set_byte_at(ship, 0xac, 1);
+        ship.wing1 = 1;
+        ship.wing0 = 1;
         return b;
     }
     const bool was_empty = slot == 0;  // the slot word before the call [BYTES seg14:0x122e]
@@ -215,8 +213,8 @@ SheetBuild build_ship_sheet(Blitter& out, ImageSlotTable& images, ShipRecord& sh
         // seg10:0x6ee6's seg10:0x6308(slot, -1, -1, -1) [BYTES seg10:0x6fd4-0x6fe1] (M4 s8 SIZE-SITES):
         // the slot's image through the Blitter, the port's pixels through rescaled_sheet_pixels.
         if (b.rendered && req.size_level != 1 && sheet_rescales(req.size_level, req.gap_word, req.sel)) {
-            std::int16_t dg_740 = 0;  // the sheet slots never set it
-            rescale_image(out, images, req.slot, kDcNone, -1, req.size_level, dg_740);
+            std::int16_t small_rocks_aliased = 0;  // the sheet slots never set it
+            rescale_image(out, images, req.slot, kDcNone, -1, req.size_level, small_rocks_aliased);
             b.pixels = rescaled_sheet_pixels(b.pixels, req.size_level);
             b.bm_height = static_cast<std::int16_t>(b.pixels.h);  // GetObject at seg14:0xd59
         }
@@ -236,13 +234,13 @@ SheetBuild build_ship_sheet(Blitter& out, ImageSlotTable& images, ShipRecord& sh
         const DesignBody& bd = design_body(ship.design_index);
         if (bd.known) {
             DesignWordSet dw = design_words(ship.design_index);
-            design_barrels(dw, bd.b1e, bd.b1f, b.side, req.size_level);
+            design_barrels(dw, bd.barrel_x, bd.barrel_y, b.side, req.size_level);
             set_design_words(ship.design_index, dw);
         }
     }
     // [BYTES seg14:0x13eb seg14:0x13ef]
-    set_byte_at(ship, 0xad, 1);
-    set_byte_at(ship, 0xac, 1);
+    ship.wing1 = 1;
+    ship.wing0 = 1;
     return b;
 }
 
@@ -256,26 +254,26 @@ bool load_weapon_sheet(Blitter& out, ImageSlotTable& images, Pools& pools, Weapo
     const WeaponSlotChoice ch = weapon_image_slot(words, images, pools, w);  // [BYTES seg10:0x533a-0x5445]
     if (!ch.load || ch.slot < 0 || ch.slot >= kImageSlots) return false;
     std::uint16_t& slot = images[static_cast<std::size_t>(ch.slot)];
-    std::int16_t dg_740 = 0;  // the weapon slots never set it
-    if (words.word(w, 0x06) == 4) {
+    std::int16_t small_rocks_aliased = 0;  // the weapon slots never set it
+    if (words.word(w, ww::kAnim) == 4) {
         // seg10:0x4412(k, 6, W(w)-2, W(w)+0x26) into the empty slot [BYTES seg10:0x5449-0x5461]
         if (!anim4) {
             sheet_todo("the animation-4 weapon sheet of weapon " + std::to_string(w), "seg10:0x4412");
             return false;
         }
-        slot = anim4(ch.slot, kPoolMissiles, words.word(w, -2), words.word(w, 0x26));
+        slot = anim4(ch.slot, kPoolMissiles, words.word(w, ww::kGraphic), words.word(w, ww::kFrames));
         // seg10:0x4412's tail seg10:0x6308(k, -1, -1, -1) [BYTES seg10:0x4630-0x463d] (M4 s8 SIZE-SITES).
-        if (slot != kDcNone) rescale_image(out, images, ch.slot, kDcNone, -1, size_level, dg_740);
+        if (slot != kDcNone) rescale_image(out, images, ch.slot, kDcNone, -1, size_level, small_rocks_aliased);
         return slot != kDcNone;
     }
     SheetRequest req;
     req.slot = ch.slot;
-    req.graphic_id = words.word(w, -2);
+    req.graphic_id = words.word(w, ww::kGraphic);
     req.file.clear();     // far DGROUP:0x76d, the empty string
     req.w1 = 2;
     req.gap_word = kSheetGapAuto;  // 0x63
-    req.recolour_a = words.word(w, 0x1a);
-    req.recolour_b = words.word(w, 0x1c);
+    req.recolour_a = words.word(w, ww::kRecolourA);
+    req.recolour_b = words.word(w, ww::kRecolourB);
     req.w5 = 1;
     req.scale = sheet_scale_flag(size_level, 0, sel);
     req.colour_a = 12;
@@ -292,7 +290,7 @@ bool load_weapon_sheet(Blitter& out, ImageSlotTable& images, Pools& pools, Weapo
         slot = out.create_image_from(px.w, px.h, px.index);  // [BYTES seg10:0x6f7f seg10:0x6f89]
         // seg10:0x6ee6's rescale [BYTES seg10:0x6fd4-0x6fe1] (M4 s8 SIZE-SITES).
         if (slot != 0 && sheet_rescales(size_level, req.gap_word, sel))
-            rescale_image(out, images, ch.slot, kDcNone, -1, size_level, dg_740);
+            rescale_image(out, images, ch.slot, kDcNone, -1, size_level, small_rocks_aliased);
     }
     return slot != 0;
 }
@@ -302,10 +300,10 @@ int build_weapon_sheets(Blitter& out, ImageSlotTable& images, Pools& pools, Weap
                         const SheetRenderer& render, const Anim4Renderer& anim4) {
     int filled = 0;
     // l = 0 ... (int8) byte +0xcb - 1 [BYTES seg14:0x13f3-0x1425]
-    const int n = static_cast<std::int8_t>(sbyte_at(ship, 0xcb));
+    const int n = s8(ship.slots);
     for (int l = 0; l < n; ++l) {
-        const int w = sbyte_at(ship, 0xb8 + l);
-        if (words.word(w, 0x0a) == 0) continue;  // [BYTES seg14:0x1407]
+        const int w = ship_sb(ship, pw::kWeapon0 + l);
+        if (words.word(w, ww::kKind) == 0) continue;  // [BYTES seg14:0x1407]
         if (load_weapon_sheet(out, images, pools, words, w, sel, size_level, render, anim4)) ++filled;  // seg10:0x533a
     }
     return filled;
@@ -314,11 +312,11 @@ int build_weapon_sheets(Blitter& out, ImageSlotTable& images, Pools& pools, Weap
 SheetBuild rebuild_ship_sheet(Blitter& out, ImageSlotTable& images, ShipRecord& ship,
                               ObjectRecord& obj, int i, const SheetRequest& req,
                               const SheetRenderer& render) {
-    set_byte_at(ship, 0xac, 0);  // [BYTES seg16:0x3621]
+    ship.wing0 = 0;  // [BYTES seg16:0x3621]
     SheetBuild b = build_ship_sheet(out, images, ship, i, req, render);  // [BYTES seg16:0x362b]
     const int dcslot = kShipImageSlotBase + i;  // DGROUP:0x3a38[i] [BYTES seg16:0x3636 seg16:0x3645]
     if (dcslot >= 0 && dcslot < kImageSlots)
-        obj.w3a = static_cast<std::int16_t>(images[static_cast<std::size_t>(dcslot)]);
+        obj.src_dc = static_cast<std::int16_t>(images[static_cast<std::size_t>(dcslot)]);
     return b;
 }
 
@@ -333,17 +331,17 @@ std::uint8_t sheet_last_row(std::int16_t bm_height, std::int16_t size, std::int1
 const std::array<std::int16_t, 5> kFlameCx = {0, -98, -181, -236, -256};  // [BYTES DGROUP:0x6d6]
 const std::array<std::int16_t, 5> kFlameCy = {-256, -236, -181, -98, 0};  // [BYTES DGROUP:0x6e0]
 
-FlameDesign flame_design(std::uint8_t shp_flags, std::uint8_t bod_flags, std::int8_t bod_19) {
+FlameDesign flame_design(std::uint8_t shp_flags, std::uint8_t bod_flags, std::int8_t body_flame_radius) {
     FlameDesign d;
     d.type = (shp_flags & 0x01) != 0 ? 0 : 1;  // [BYTES seg14:0x1ed6-0x1eef]
     if ((shp_flags & 0x20) != 0) d.type = static_cast<std::int16_t>(d.type | 0x20);  // [BYTES seg14:0x1f09]
     d.behind = (bod_flags & 0x08) != 0;  // [BYTES seg14:0x1d55-0x1d69]
-    d.radius = bod_19;
+    d.radius = body_flame_radius;
     return d;
 }
 
-std::int16_t flame_radius_word(std::int8_t bod_19, std::int16_t side) {
-    std::int16_t v = sub16(0, static_cast<std::int16_t>(bod_19));  // cbw, neg [BYTES seg14:0x1c7f-0x1c88]
+std::int16_t flame_radius_word(std::int8_t body_flame_radius, std::int16_t side) {
+    std::int16_t v = sub16(0, static_cast<std::int16_t>(body_flame_radius));  // cbw, neg [BYTES seg14:0x1c7f-0x1c88]
     // side / 2: cwd; sub ax, dx; sar ax, 1, toward zero [BYTES seg14:0xc42-0xc48]
     const std::int16_t s = idiv16(side, 2);
     if (v < 0) v = sub16(sub16(4, v), s);  // [BYTES seg14:0xc58-0xc68]
@@ -363,12 +361,12 @@ std::int16_t sar_cl(std::int16_t v, int cl) { return sar16(v, cl & 0x1f); }
 
 }  // namespace
 
-FlameAnchors flame_anchors(std::int16_t side2a, std::int16_t r04, int size_level) {
+FlameAnchors flame_anchors(std::int16_t cell_side, std::int16_t flame_radius, int size_level) {
     FlameAnchors a;
     // half = (+0x2a << Size) >> 1 [BYTES seg10:0x16ea-0x16f9]
-    const std::int16_t half = sar16(shl16(side2a, size_level & 0x0f), 1);
+    const std::int16_t half = sar16(shl16(cell_side, size_level & 0x0f), 1);
     const std::int16_t c2 = idiv16(half, 2);  // [BYTES seg10:0x1822-0x1827]
-    const std::int16_t r0 = mul16(add16(r04, 1), 2);  // [BYTES seg10:0x1703-0x170a]
+    const std::int16_t r0 = mul16(add16(flame_radius, 1), 2);  // [BYTES seg10:0x1703-0x170a]
     const int cl = (2 - size_level) & 0xff;  // mov cl, 2; sub cl, [0x9156] [BYTES seg10:0x180e-0x1810]
     for (int k = 0; k < 5; ++k) {
         std::int16_t r = r0;
@@ -376,7 +374,7 @@ FlameAnchors flame_anchors(std::int16_t side2a, std::int16_t r04, int size_level
         if (k == 0) r = sub16(r, 1);                       // [BYTES seg10:0x1715]
         std::int16_t wx = 9, wy = 9;                       // [BYTES seg10:0x1718]
         if (k == 1) wx = 7;                                // [BYTES seg10:0x17ba-0x17bf]
-        if (k == 3 && side2a > 0x1d) wy = 10;              // [BYTES seg10:0x17c7-0x17df]
+        if (k == 3 && cell_side > 0x1d) wy = 10;              // [BYTES seg10:0x17c7-0x17df]
         if (k == 4) wx = size_level >= 2 ? 8 : 6;          // [BYTES seg10:0x17e7-0x17f3]
         const std::int16_t tx = div256(mul16(kFlameCx[static_cast<std::size_t>(k)], r));
         const std::int16_t ty = div256(mul16(kFlameCy[static_cast<std::size_t>(k)], r));
@@ -505,11 +503,11 @@ void upload_flame_strip(Blitter& out, FlameStrip& strip) {
 }
 
 std::vector<FlamePaste> flame_pastes(int f, const FlameAnchors& a, int i, int on,
-                                     std::int16_t type, std::int16_t heading, std::int16_t size,
+                                     std::int16_t shield_step, std::int16_t heading, std::int16_t size,
                                      std::int16_t gap, std::uint8_t has_flame) {
     std::vector<FlamePaste> v;
     if (has_flame == 0) return v;                // [BYTES seg11:0xb11d-0xb127]
-    const bool all = !(type > 0 && type < 7);    // [BYTES seg11:0xb105-0xb118]
+    const bool all = !(shield_step > 0 && shield_step < 7);  // [BYTES seg11:0xb105-0xb118]
     const int sy = (2 * i + (on != 0 ? 1 : 0)) * f;
     for (int h = 0; h < 16; ++h) {
         if (!all && h != heading) continue;      // [BYTES seg11:0xb2b9-0xb2d5]
@@ -529,7 +527,7 @@ std::vector<FlamePaste> flame_pastes(int f, const FlameAnchors& a, int i, int on
         }
         const int sx = f * h;
         if (all) {
-            const int base = type > 3 ? size + gap : 0;  // [BYTES seg11:0xb1d0-0xb1e2]
+            const int base = shield_step > 3 ? size + gap : 0;  // [BYTES seg11:0xb1d0-0xb1e2]
             v.push_back({h * (size + gap) + gap + ox, base + gap + oy, sx, sy});
         } else {
             const int x = 16 * size + 17 * gap + ox;  // column 16 [BYTES seg11:0xb1ed-0xb264]
@@ -592,7 +590,7 @@ void ship_flame_tail(Blitter& out, const ImageSlotTable& images, int i, int on,
                      const ShipRecord& ship, const ObjectRecord& obj) {
     const FlameStrip& st = flame_strip();
     if (!st.ok() || i < 0 || i >= 8) return;
-    const auto p = flame_pastes(st.f, st.anchors[static_cast<std::size_t>(i)], i, on, ship.type,
+    const auto p = flame_pastes(st.f, st.anchors[static_cast<std::size_t>(i)], i, on, ship.shield_step,
                                 obj.frame, obj.size, obj.gap, ship.has_flame);
     paste_flame(out, images, st, i, p);
     if (SheetPixels* c = sheet_copy(i)) apply_flame_pastes(*c, st, p);  // the copy in step [DESIGN]
@@ -924,14 +922,14 @@ void recut_lost_wings(World& w, int i) {
     const int n = S.design_index;
     if (n < 0 || n >= kShipCount || w.design_ratings[static_cast<std::size_t>(n)].special != 3) return;  // design +0x28 [BYTES seg14:0xc97-0xca2]
     for (int side = 0; side < 2; ++side) {
-        if (sbyte_at(S, side == 0 ? 0xac : 0xad) != 0) continue;  // [BYTES seg14:0xca4 seg14:0xcbd]
+        if (ship_sb(S, side == 0 ? pw::kWing0 : pw::kWing1) != 0) continue;  // [BYTES seg14:0xca4 seg14:0xcbd]
         // seg8:0x2cd8(i, side) with DGROUP:0x92e4 != 0 [BYTES seg14:0xcb0 seg14:0xcc9]: its head
         // (damage.h wing_tear_head) inside the placement's seg14:0x3eda / seg14:0x4074 bracket,
         // where DGROUP:0x95a6 != 0, so the design recompute does not run [BYTES seg9:0x6883
         // seg9:0x6890 seg8:0x2d23-0x2d27] (M4 s5 fixer, review L13).
         const int cut = wing_tear_head(S, side, w.clock, kShpBlockLoaded, w.size);
         const ObjectRecord& o = w.ship_object(i);
-        wing_cut_ship(wave_blitter(), program_images(), i, cut != 0, o.size, design_words(n).w3c, o.gap, o.frame,
+        wing_cut_ship(wave_blitter(), program_images(), i, cut != 0, o.size, design_words(n).wing_band, o.gap, o.frame,
                       false);  // ordinal 15, flag 0 [BYTES seg8:0x343d-0x3482]
     }
 }
@@ -942,13 +940,13 @@ void placement_tail(World& w, int i, std::int16_t raw_side, ShotState& shots) {
     const int dn = s.design_index >= 0 && s.design_index < kShipCount ? s.design_index : 0;
     DesignWordSet dw = design_words(dn);
     const RosterRecord* rr = roster_at(w, s.roster_index);
-    dw.w2a = rr ? static_cast<std::int16_t>(static_cast<std::int8_t>(rr->size)) : raw_side;  // cbw [BYTES seg14:0xd8a seg14:0xba9]
-    dw.w00 = design_half_side(dw.w2a, w.size);  // [BYTES seg14:0xc50]
-    dw.w02 = dw.w00;                            // [BYTES seg14:0xc54]
+    dw.cell_side = rr ? static_cast<std::int16_t>(static_cast<std::int8_t>(rr->size)) : raw_side;  // cbw [BYTES seg14:0xd8a seg14:0xba9]
+    dw.front_muzzle_radius = design_half_side(dw.cell_side, w.size);  // [BYTES seg14:0xc50]
+    dw.rear_muzzle_radius = dw.front_muzzle_radius;                            // [BYTES seg14:0xc54]
     set_design_words(dn, dw);
     if (w.restored != 0 && rr && s.has_flame != 0) {
-        set_byte_at(s, 0xac, rr->wing0);
-        set_byte_at(s, 0xad, rr->wing1);
+        s.wing0 = rr->wing0;
+        s.wing1 = rr->wing1;
     }
     recut_lost_wings(w, i);
     fill_muzzles(shots, dn, design_words_from_world(w, dn));

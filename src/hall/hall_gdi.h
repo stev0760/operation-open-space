@@ -44,7 +44,7 @@ public:
 
     std::optional<desk::Rect> landing(int W, int H, int play_h, const std::string& slow, bool render) override;
     void jet_frames(bool dead, shell::Rng& rng) override;
-    int incoming(int first, int d92d6, int d92d8, int d92de) override;
+    int incoming(int first, int end_y, int start_y, int clip_bottom) override;
     void two_frames() override;
     void black(int W, int H) override;
     HallScene hall_scene(int W, int H) override;
@@ -83,7 +83,7 @@ private:
         RECT clip{};
         bool started = false;
     } jet_;
-    int d92d6_ = 0, d92d8_ = 0;
+    int end_y_ = 0, start_y_ = 0;  // DGROUP:0x92d6 / 0x92d8, where the jet's descent ends and starts
 };
 
 }  // namespace is::hall

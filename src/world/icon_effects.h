@@ -4,9 +4,9 @@
 // with s5-icons-verify.md: claims 1-29 CONFIRMED, 51 with its additions). The icon mover
 // (icon_mover.h) and the briefing entry (setup.h enter_briefing) call them.
 //
-// The words live in the World: `w00` (DGROUP:0x57a8 + 0x23·i, the effect counter), `w02`
-// (DGROUP:0x57aa, the flame frame), the burn deadline (DGROUP:0x57a4), the heat byte +0x2f
-// (`flame`) and the capturable byte +0x53 (`b53`) of pool-0 record i. The pictures are plans
+// The words live in the World: `effect_countdown` (DGROUP:0x57a8 + 0x23·i, the passes left of the
+// effect), `flame_frame` (DGROUP:0x57aa), the burn deadline (DGROUP:0x57a4), the heat byte +0x2f
+// (`flame`) and the capturable byte +0x53 (`capturable`) of pool-0 record i. The pictures are plans
 // (IconPlan) for the drawing side (src/hud/icon_images.h): the strip DGROUP:0x3a02 (slot 13), the
 // icon's own flame image DGROUP:0x3a04 + 2i (slot 14 + i) and the backup DGROUP:0x3a28 (slot 32).
 //
@@ -140,17 +140,18 @@ IconDripPlan drip_plan(int icon, std::int16_t size, std::int16_t gap, std::int16
                        int a, int b, int c, int e, int f);
 
 // seg7:0x4d86(i), cdecl, while DGROUP:0x57a8 + 0x23·i != 0 [BYTES seg7:0x4d86-0x4ffd] (verified
-// claims 5-9): four rand() (five for the burn), the plan; the melt (`w02` = 0) decrements `w00`;
-// the burn decrements it only while `w02` < 7 and then puffs seg7:0x5b68(0, i, 0) (UpdateHost::
-// puff) when `w00` < 50 and `w00` % 5 = 0.
+// claims 5-9): four rand() (five for the burn), the plan; the melt (`flame_frame` = 0)
+// decrements `effect_countdown`; the burn decrements it only while `flame_frame` < 7 and then
+// puffs seg7:0x5b68(0, i, 0) (UpdateHost::puff) when `effect_countdown` < 50 and `effect_countdown` % 5 = 0.
 void icon_melt_step(UpdateCtx& c, World& w, int i);
 // seg7:0x477e(i), cdecl [BYTES seg7:0x477e-0x49b4] (verified claims 1-4): seg10:0x754a(0x6a, 0,
-// i, 1), `w00` = 89 and the flame image (IconFlamePlan). Every caller sets `w02` = 2 first.
+// i, 1), `effect_countdown` = 89 and the flame image (IconFlamePlan). Every caller sets
+// `flame_frame` = 2 first.
 void icon_ignite(UpdateCtx& c, World& w, int i);
 // seg7:0x4ffe(i), cdecl, from the mover's end of iteration [BYTES seg7:0x4ffe-0x5084] (verified
 // claim 11): the square (+0x00, +0x02, side +0x22 of record i) blacked on the window,
 // `state` 1, seg7:0x5b68(0, i, 1) twice, seg7:0x5ae8(i, 0) (CollideHost::icon_gone),
-// seg7:0x65aa(0, i) and seg8:0x99ce(0, i, −1, −1, 1). `w02` is left as it is.
+// seg7:0x65aa(0, i) and seg8:0x99ce(0, i, −1, −1, 1). `flame_frame` is left as it is.
 void icon_burnt_out(UpdateCtx& c, World& w, int i);
 // seg7:0x5660(i): the backup's cell back into the strip, then seg7:0x233c(0, i, 0) (damage.h
 // icon_damage), which at heat −2 (both callers) only redraws the column row (verified claims
@@ -161,18 +162,18 @@ void icon_backup(World& w, int i);
 // seg10:0x506c, from the briefing after seg9:0xb2a [BYTES seg9:0x5d6b seg10:0x506c] (verified
 // claim 12): the bare strip cells into slot 32.
 void icon_backup_all(World& w);
-// seg7:0x2512(i, k), cdecl [BYTES seg7:0x2512-0x2648] (verified claims 17-19): with `w00` != 0
-// only seg7:0x65aa(0, i); else the overlay cell k on the strip with record i's S and g, the
-// directory byte +0x1c8 + i = k + 1, for k = 0 byte +0x53 = 2, then seg7:0x65aa(0, i).
+// seg7:0x2512(i, k), cdecl [BYTES seg7:0x2512-0x2648] (verified claims 17-19): with
+// `effect_countdown` != 0 only seg7:0x65aa(0, i); else the overlay cell k on the strip with record
+// i's S and g, the directory byte +0x1c8 + i = k + 1, for k = 0 byte +0x53 = 2, then seg7:0x65aa(0, i).
 void icon_overlay(CollideCtx& x, int i, int k);
 // seg7:0x4a38's pool-5 cases [BYTES seg7:0x4a8a-0x4c4f] (verified claims 23-28; s5-icons.md 1.7):
 // R a record of DGROUP:0x9328 (the caller tests the pool) that met icon `icon`. FIREBALL (mass
 // 0x78): a frozen icon thaws (four puffs, sound 0x76 below heat −2, heat −2, seg7:0x5660, the
-// shooter ship's words +0x36, +0x38 = 2), else an icon not burning ignites (`w02` = 2, the burn
-// deadline, seg13:0xb6f2(s, 1) for a ship of literal pool 14 that wants this icon, seg7:0x477e,
-// +0x53 = 0). SNOWBALL (mass 0xc8): a burning icon is put out (`w00` = `w02` = 0, heat −2, four
-// puffs, +0x53 = 1, sound 0x76, seg7:0x56ba), else an icon with heat >= 0 freezes (seg7:0x2512
-// (icon, 1), heat −100, +0x53 = 0).
+// shooter ship's words +0x36, +0x38 = 2), else an icon not burning ignites (`flame_frame` = 2,
+// the burn deadline, seg13:0xb6f2(s, 1) for a ship of literal pool 14 that wants this icon, seg7:0x477e,
+// +0x53 = 0). SNOWBALL (mass 0xc8): a burning icon is put out (`effect_countdown` =
+// `flame_frame` = 0, heat −2, four puffs, +0x53 = 1, sound 0x76, seg7:0x56ba), else an icon with heat >= 0 freezes
+// (seg7:0x2512(icon, 1), heat −100, +0x53 = 0).
 void icon_pool5_hit(UpdateCtx& c, World& w, int R, int icon);
 // seg7:0x49b6 through IconEffectLinks::release [BYTES seg7:0x49b6].
 void release_icon_images();

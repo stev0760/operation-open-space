@@ -3,7 +3,7 @@
 // seg11:0xa234, the bolt seg11:0xa4a6 (its points are src/shell/bolt.h make_bolt) and the bolt's
 // life seg11:0xa9ea. M4 stage 7, track RING.
 //
-// The charge is an object's byte +0x50 (`b50`, signed): the 1000-ms tick seg11:0x1bcc raises a
+// The charge is an object's byte +0x50 (`charge`, signed): the 1000-ms tick seg11:0x1bcc raises a
 // ship's while its selected weapon is 3 (src/hud/status.cpp), the strike moves it from the
 // source to the target, and the visibility pass seg8:0x4e14 lets any charged object outside the
 // ship pool discharge through seg11:0x9fdc on one frame in nine (visibility.h; O7).
@@ -109,8 +109,8 @@ struct LightningCtx {
     const WeaponWords& weapons;  // DGROUP:0x2f54: W(3)+0x2e, W(id)+0x1e
     std::uint32_t now = 0;    // DGROUP:0x1e50
     Blitter* out = nullptr;   // the window DC DGROUP:0x13dc; null draws nothing
-    std::int16_t* dg_943a = nullptr;  // DGROUP:0x943a / 0x943c, the colliding party the strike
-    std::int16_t* dg_943c = nullptr;  //   sets before its dispatcher call; null writes nothing
+    std::int16_t* collider_pool = nullptr;  // DGROUP:0x943a / 0x943c, the colliding party the strike
+    std::int16_t* collider_rec = nullptr;  //   sets before its dispatcher call; null writes nothing
     ShotState* shots = nullptr;       // the muzzle tables DGROUP:0x7b60; null: shots.h shot_state()
 };
 
@@ -216,9 +216,9 @@ struct LightningLinks {
     std::function<std::uint32_t()> current_time;                                           // USER.15
     std::function<void(int mode)> bk_mode;                                                 // SetBkMode
     std::function<std::int16_t(int design)> team;                                          // DGROUP:0x970a + 0xad·n
-    // DGROUP:0x943a / 0x943c of the program (FrameGlobals::dg_943a / dg_943c); null writes nothing.
-    std::int16_t* dg_943a = nullptr;
-    std::int16_t* dg_943c = nullptr;
+    // DGROUP:0x943a / 0x943c of the program (FrameGlobals::collider_pool / collider_rec); null writes nothing.
+    std::int16_t* collider_pool = nullptr;
+    std::int16_t* collider_rec = nullptr;
 };
 LightningLinks& lightning_links();
 // The LightningHost over lightning_links().

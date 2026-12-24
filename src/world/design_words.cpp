@@ -41,8 +41,8 @@ const DesignBody& design_body(int n) {
     return ok(n) ? store().bodies[static_cast<std::size_t>(n)] : none;
 }
 
-void set_design_body(int n, std::int8_t b1a, std::int8_t b1e, std::int8_t b1f) {
-    if (ok(n)) store().bodies[static_cast<std::size_t>(n)] = DesignBody{b1a, b1e, b1f, true};
+void set_design_body(int n, std::int8_t wing_band, std::int8_t barrel_x, std::int8_t barrel_y) {
+    if (ok(n)) store().bodies[static_cast<std::size_t>(n)] = DesignBody{wing_band, barrel_x, barrel_y, true};
 }
 
 std::int16_t design_half_side(std::int16_t side, int size_level) {
@@ -51,8 +51,8 @@ std::int16_t design_half_side(std::int16_t side, int size_level) {
     return half16(s);  // [BYTES seg14:0xc42-0xc48]
 }
 
-std::int16_t design_band(std::int8_t bod_1a, int size_level) {
-    const std::int16_t v = static_cast<std::int16_t>(bod_1a);              // cbw [BYTES seg14:0x2070]
+std::int16_t design_band(std::int8_t body_wing_band, int size_level) {
+    const std::int16_t v = static_cast<std::int16_t>(body_wing_band);    // cbw [BYTES seg14:0x2070]
     // shl ax, cl [BYTES seg14:0x207e]; the word is shifted unsigned, since C++17 leaves a left
     // shift of a negative value undefined
     const std::uint32_t u = static_cast<std::uint32_t>(static_cast<std::uint16_t>(v)) << (size_level & 0x1f);
@@ -64,16 +64,16 @@ void design_band_recompute(int n, int size_level) {
     if (!ok(n)) return;
     const DesignBody& b = store().bodies[static_cast<std::size_t>(n)];
     if (!b.known) return;
-    store().words[static_cast<std::size_t>(n)].w3c = design_band(b.b1a, size_level);  // [BYTES seg8:0x2d6f-0x2d8d]
+    store().words[static_cast<std::size_t>(n)].wing_band = design_band(b.wing_band, size_level);  // [BYTES seg8:0x2d6f-0x2d8d]
 }
 
-void design_barrels(DesignWordSet& d, std::int8_t b1e, std::int8_t b1f, std::int16_t side, int size_level) {
+void design_barrels(DesignWordSet& d, std::int8_t barrel_x, std::int8_t barrel_y, std::int16_t side, int size_level) {
     const std::int16_t c = half16(side);  // [BYTES seg14:0x1387-0x138d]
     const std::int16_t sz = static_cast<std::int16_t>(size_level);  // DGROUP:0x9156
-    d.w68 = lo16(static_cast<long>(b1e) - c - sz);  // [BYTES seg14:0x13a2-0x13b2]
-    d.w6a = lo16(static_cast<long>(b1f) - c);       // [BYTES seg14:0x13c3-0x13ca]
-    d.w6c = lo16(-(static_cast<long>(d.w68) + sz));  // [BYTES seg14:0x13d2-0x13d8]
-    d.w6e = d.w6a;                                  // [BYTES seg14:0x13e0]
+    d.barrel0_x = lo16(static_cast<long>(barrel_x) - c - sz);  // [BYTES seg14:0x13a2-0x13b2]
+    d.barrel0_y = lo16(static_cast<long>(barrel_y) - c);       // [BYTES seg14:0x13c3-0x13ca]
+    d.barrel1_x = lo16(-(static_cast<long>(d.barrel0_x) + sz));  // [BYTES seg14:0x13d2-0x13d8]
+    d.barrel1_y = d.barrel0_y;                                   // [BYTES seg14:0x13e0]
 }
 
 }  // namespace is::world

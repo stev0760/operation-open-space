@@ -7,6 +7,7 @@
 #include "world/collide.h"
 #include "world/line.h"
 #include "world/missile.h"
+#include "world/pilot.h"
 #include "world/record_checks.h"
 #include "world/rescale.h"
 #include "world/shots.h"
@@ -120,15 +121,15 @@ void release(TetherCtx& c, int P, int R) {
     ObjectRecord& O = obj(w, P, R);
     // A held ship: lock-out now + 800 (`add`/`adc`), object +0x26 = 1, `tumbling` 1
     // [BYTES seg11:0x9c43-0x9c8c]
-    if (O.w36 == g.ship_pool) {
-        ShipRecord& held = ship_of(c, O.w38);
+    if (O.held_pool == g.ship_pool) {
+        ShipRecord& held = ship_of(c, O.held_rec);
         held.lockout.set(g.now + 800u);
-        obj(w, g.ship_pool, O.w38).angle = 1;
-        held.be2 = 1;
+        obj(w, g.ship_pool, O.held_rec).angle = 1;
+        held.tumbling = 1;
     }
-    obj(w, O.w36, O.w38).owner_pool = -1;  // no velocity store: a swung object flies on [BYTES seg11:0x9cb7]
-    O.w36 = -1;                            // [BYTES seg11:0x9cc9]
-    const int s = own_slot(O);             // signed byte +0x31 [BYTES seg11:0x9cd5]
+    obj(w, O.held_pool, O.held_rec).owner_pool = -1;  // no velocity store: a swung object flies on [BYTES seg11:0x9cb7]
+    O.held_pool = -1;                            // [BYTES seg11:0x9cc9]
+    const int s = O.own_slot;              // signed byte +0x31 [BYTES seg11:0x9cd5]
     LinkSlot& l = link_at(w, s);
     l.pool_a = -1;                         // [BYTES seg11:0x9cdf]
     l.pool_b = -1;                         // [BYTES seg11:0x9cef]
@@ -155,7 +156,7 @@ void search(TetherCtx& c, int P, int R, std::int16_t& tp, std::int16_t& tr) {
             const ObjectRecord& C = p.rec(q, j);
             if (C.state != 0) continue;                  // [BYTES seg11:0x9771]
             if (q == P && j == R) continue;              // [BYTES seg11:0x9778-0x9783]
-            if (C.b54 != 0 && q != 4) continue;          // [BYTES seg11:0x9792-0x979d]
+            if (C.fixed != 0 && q != 4) continue;          // [BYTES seg11:0x9792-0x979d]
             std::int16_t dx = 0, dy = 0;
             const std::int16_t d = distance_cells(C.x, C.y, O.x, O.y, dx, dy);  // seg8:0x285a [BYTES seg11:0x97db]
             if (!(d < radius)) continue;                 // `jl` [BYTES seg11:0x97e6]
@@ -165,12 +166,12 @@ void search(TetherCtx& c, int P, int R, std::int16_t& tp, std::int16_t& tr) {
             if (O.frame >= sub16(h, 1) && O.frame <= add16(h, 1)) score = shl16(score, 1);  // [BYTES seg11:0x9810-0x9828]
             if (P == 0xe) {  // the literal 14 [BYTES seg11:0x982b]
                 const ShipRecord& S = ship_of(c, R);
-                if (S.w32 == q && S.w34 == j) {             // the goal [BYTES seg11:0x9833-0x984d]
+                if (S.goal_pool == q && S.goal_rec == j) {  // the goal [BYTES seg11:0x9833-0x984d]
                     score = shl16(score, 1);
-                    if (C.b53 != 0) score = mul16(score, 3);  // [BYTES seg11:0x9868-0x9877]
-                } else if (q == 0xe && S.w32 == 0xe) {      // [BYTES seg11:0x96c5-0x96e0]
+                    if (C.capturable != 0) score = mul16(score, 3);  // [BYTES seg11:0x9868-0x9877]
+                } else if (q == 0xe && S.goal_pool == 0xe) {  // [BYTES seg11:0x96c5-0x96e0]
                     score = idiv16(score, 8);
-                } else if (C.b53 == 1 && S.w38 != 1) {      // [BYTES seg11:0x96f9-0x970c]
+                } else if (C.capturable == 1 && S.goal_act != 1) {  // [BYTES seg11:0x96f9-0x970c]
                     score = shl16(score, 1);
                 }
             }
@@ -192,13 +193,13 @@ void search(TetherCtx& c, int P, int R, std::int16_t& tp, std::int16_t& tr) {
 void link_fire(TetherCtx& c, int P, int R, int k, ObjectRecord& O, ObjectRecord& H, LinkSlot& l) {
     H.owner_pool = static_cast<std::int16_t>(P);
     H.owner_rec = static_cast<std::int16_t>(R);
-    l.w08 = 0;
+    l.flight_passes = 0;
     l.pool_a = kPoolHooks;
     l.rec_a = static_cast<std::int16_t>(k);
     l.pool_b = static_cast<std::int16_t>(P);
     l.rec_b = static_cast<std::int16_t>(R);
-    O.w36 = kPoolHooks;
-    O.w38 = static_cast<std::int16_t>(k);
+    O.held_pool = kPoolHooks;
+    O.held_rec = static_cast<std::int16_t>(k);
     recount_in_use(c.w.pools, kPoolHooks);  // seg7:0x2080(10, -1) [BYTES seg11:0x9d93]
 }
 
@@ -238,17 +239,17 @@ void fire(TetherCtx& c, int P, int R, int w) {
         // +0x54/+0x56 [BYTES seg11:0x95ab-0x95d9] (claim 9; ruling R4). The store [bp-0x16] = 200
         // is never read [BYTES seg11:0x95dc].
         if (c.h.team(wd, S.design_index) == 7 && w == kWeaponCuffs) {
-            tp = S.w54;
-            tr = S.w56;
+            tp = S.order_pool;
+            tr = S.order_rec;
             arrest = true;
         }
     }
     if (!arrest) search(c, P, R, tp, tr);
-    set_own_slot(O, k);  // byte +0x31 = k [BYTES seg11:0x95e1-0x95f2] (claim 14)
+    O.own_slot = s8(lo8(k));  // byte +0x31 = k [BYTES seg11:0x95e1-0x95f2] (claim 14)
     if (tp == -1 || g.demons_gate != 0) {
         // The straight shot [BYTES seg11:0x9a6a-0x9af6] (claim 15)
         H.state = 0;
-        H.b2e = 0;
+        H.vanish_state = 0;
         H.vx = add16(mul16(heading_word(O.frame, 0), 7), O.vx);  // [BYTES seg11:0x9a9a-0x9aa7]
         H.vy = add16(mul16(heading_word(O.frame, 1), 7), O.vy);  // [BYTES seg11:0x9aba-0x9ac7]
         H.frame = O.frame;                                       // [BYTES seg11:0x9adf]
@@ -276,7 +277,7 @@ void fire(TetherCtx& c, int P, int R, int w) {
     }
     H.frame = direction16(H.vy, H.vx);  // seg8:0x19b0(num vy, den vx) [BYTES seg11:0x99d5-0x99fb] (claim 20)
     H.state = 0;                        // [BYTES seg11:0x9a03]
-    H.b2e = 0;                          // [BYTES seg11:0x9a0d]
+    H.vanish_state = 0;                          // [BYTES seg11:0x9a0d]
     link_fire(c, P, R, k, O, H, l);
 }
 
@@ -325,9 +326,9 @@ bool load_hook_sheet(Blitter& out, ImageSlotTable& images, const Pools& pools, i
     if (render && render(req, px) && px.w > 0 && px.h > 0) {
         slot = out.create_image_from(px.w, px.h, px.index);  // [BYTES seg10:0x6f7f seg10:0x6f89]
         // seg10:0x6ee6's seg10:0x6308(3, -1, -1, -1) [BYTES seg10:0x6fd4-0x6fe1] (M4 s8 SIZE-SITES).
-        std::int16_t dg_740 = 0;
+        std::int16_t small_rocks_aliased = 0;
         if (slot != 0 && sheet_rescales(size_level, req.gap_word, req.sel))
-            rescale_image(out, images, kHookImageSlot, kDcNone, -1, size_level, dg_740);
+            rescale_image(out, images, kHookImageSlot, kDcNone, -1, size_level, small_rocks_aliased);
     }
     return slot != 0;
 }
@@ -369,9 +370,9 @@ void tether_use(TetherCtx& c, int P, int R, int w) {
     if (P == g.ship_pool) {
         // Slots 1 ... signed byte +0xcb - 1: weapon 2 or 15 [BYTES seg11:0x94ad-0x94d9] (claim 3)
         const ShipRecord& S = ship_of(c, R);
-        const int n = sbyte_at(S, 0xcb);
+        const int n = s8(S.slots);
         for (int l = 1; l < n; ++l) {
-            const std::uint8_t b = static_cast<std::uint8_t>(sbyte_at(S, 0xb8 + l));
+            const std::uint8_t b = static_cast<std::uint8_t>(ship_sb(S, pw::kWeapon0 + l));
             if (b == kWeaponHook || b == kWeaponCuffs) {
                 ok = 1;
                 break;
@@ -380,7 +381,7 @@ void tether_use(TetherCtx& c, int P, int R, int w) {
         // The cost whatever ok is: W(w)+0x2e > `fuel` refuses, else it is paid
         // [BYTES seg11:0x94e6-0x950d] (claims 4, 5)
         ShipRecord& Sw = ship_of(c, R);
-        const std::int16_t cost = c.h.weapon_word(w, 0x2e);
+        const std::int16_t cost = c.h.weapon_word(w, ww::kFuel);
         if (cost > Sw.fuel)
             ok = 0;
         else
@@ -389,7 +390,7 @@ void tether_use(TetherCtx& c, int P, int R, int w) {
         ok = 1;  // [BYTES seg11:0x94ab seg11:0x94d9]
     }
     if (ok == 0) return;  // [BYTES seg11:0x9511 seg11:0x9515]
-    if (O.w36 != -1) {    // [BYTES seg11:0x9527 seg11:0x952c] (claim 6)
+    if (O.held_pool != -1) {    // [BYTES seg11:0x9527 seg11:0x952c] (claim 6)
         release(c, P, R);
         return;
     }
@@ -412,7 +413,7 @@ int hook_meets(TetherCtx& c, int Tp, int Tr, int k) {
     // [BYTES seg12:0x355d-0x3580] (claim 33)
     if (l.pool_b == 0xe && Tp == 0xe) {
         const ShipRecord& S = ship_of(c, l.rec_b);
-        if (!(S.w32 == 0xe && S.w34 == Tr)) Tp = -1;
+        if (!(S.goal_pool == 0xe && S.goal_rec == Tr)) Tp = -1;
     }
     // A missile's age / 4 (`cwd; idiv 4`) [BYTES seg12:0x3585-0x3599] (claim 34)
     if (Tp == 6) {
@@ -422,43 +423,43 @@ int hook_meets(TetherCtx& c, int Tp, int Tr, int k) {
     bool miss = Tp == -1;  // [BYTES seg12:0x359d-0x35a3]
     if (!miss) {
         const ObjectRecord& T = obj(w, Tp, Tr);
-        if (T.b54 != 0 && Tp != 4) miss = true;  // [BYTES seg12:0x35b4-0x35c1]
+        if (T.fixed != 0 && Tp != 4) miss = true;  // [BYTES seg12:0x35b4-0x35c1]
     }
     if (miss) {
         // [BYTES seg12:0x3728-0x375d] (claim 35)
-        obj(w, l.pool_b, l.rec_b).w36 = -1;
+        obj(w, l.pool_b, l.rec_b).held_pool = -1;
         l.pool_a = -1;
         l.pool_b = -1;
         recount_in_use(w.pools, kPoolHooks);
-        l.w08 = 0;  // [BYTES seg12:0x3769]
+        l.flight_passes = 0;  // [BYTES seg12:0x3769]
         return 1;
     }
     c.h.sound(6, kPoolHooks, k, 1);  // CLUNK [BYTES seg12:0x35c4-0x35cd]
     ObjectRecord& T = obj(w, Tp, Tr);
-    T.b54 = 0;  // [BYTES seg12:0x35e3]
+    T.fixed = 0;  // [BYTES seg12:0x35e3]
     if (T.owner_pool != -1) {
         // The steal: T's old tether s' freed [BYTES seg12:0x35f8-0x36a4] (claim 37)
-        const int s2 = held_slot(T);
+        const int s2 = T.held_slot;
         obj(w, kPoolHooks, s2).state = 1;
         T.owner_pool = -1;
         LinkSlot& l2 = link_at(w, s2);
-        obj(w, l2.pool_b, l2.rec_b).w36 = -1;
+        obj(w, l2.pool_b, l2.rec_b).held_pool = -1;
         l2.pool_a = -1;
         l2.pool_b = -1;
-        l2.w08 = 0;
+        l2.flight_passes = 0;
         erase_last(c, l2);
         roll(l2);
     }
     // The attach [BYTES seg12:0x36a9-0x3722] (claim 36)
     T.owner_pool = l.pool_b;
     T.owner_rec = l.rec_b;
-    set_held_slot(T, k);  // byte +0x30 = k [BYTES seg12:0x36ec]
+    T.held_slot = s8(lo8(k));  // byte +0x30 = k [BYTES seg12:0x36ec]
     ObjectRecord& holder = obj(w, l.pool_b, l.rec_b);
-    holder.w36 = static_cast<std::int16_t>(Tp);
-    holder.w38 = static_cast<std::int16_t>(Tr);
+    holder.held_pool = static_cast<std::int16_t>(Tp);
+    holder.held_rec = static_cast<std::int16_t>(Tr);
     l.pool_a = static_cast<std::int16_t>(Tp);
     l.rec_a = static_cast<std::int16_t>(Tr);
-    l.w08 = 0;  // no seg7:0x2080 [BYTES seg12:0x3760-0x3769]
+    l.flight_passes = 0;  // no seg7:0x2080 [BYTES seg12:0x3760-0x3769]
     return 1;
 }
 
@@ -472,7 +473,7 @@ void tether_follow(TetherCtx& c, int pool, int rec) {
     if (st.pen_phase > 3) st.pen_phase = 0;
     if (!rec_ok(w.pools, pool, rec)) return;
     ObjectRecord& T = w.pools.rec(pool, rec);
-    const int s = held_slot(T);  // [BYTES seg8:0x1e60]
+    const int s = T.held_slot;  // [BYTES seg8:0x1e60]
     if (s < 0 || s >= kLinkSlots) {
         static bool once = false;
         guard_todo(once, "a held object whose slot lies outside the link table is not followed",
@@ -515,7 +516,7 @@ void tether_follow(TetherCtx& c, int pool, int rec) {
     // The break [BYTES seg8:0x1fda-0x2019] (claim 42, Omission J)
     if (add16(mul16(hook ? 1 : 0, 100), 350) < d || H.state != 0 || pool == 7) {
         T.owner_pool = -1;                    // [BYTES seg8:0x202b]
-        obj(w, l.pool_b, l.rec_b).w36 = -1;   // [BYTES seg8:0x2052]
+        obj(w, l.pool_b, l.rec_b).held_pool = -1;   // [BYTES seg8:0x2052]
         l.pool_a = -1;                        // [BYTES seg8:0x2056]
         l.pool_b = -1;                        // [BYTES seg8:0x205a]
         if (Blitter* out = c.h.blitter()) {   // both lines under one BLACK_PEN [BYTES seg8:0x205e-0x20a5]
@@ -530,7 +531,7 @@ void tether_follow(TetherCtx& c, int pool, int rec) {
     }
     if (d > 40) {  // [BYTES seg8:0x20d0]
         if (hook) {
-            if (T.b53 == 1) {
+            if (T.capturable == 1) {
                 // The pull of a capturable object [BYTES seg8:0x23c4-0x23e1] (claim 44)
                 T.vx = add16(T.vx, sar16(o1, 2));
                 T.vy = add16(T.vy, sar16(o2, 2));
@@ -633,7 +634,7 @@ public:
     void command(int id) override { c_.host.play(id); }
     Point16 to_screen(std::int16_t x, std::int16_t y) override {
         const WaveGlobals& g = c_.flight.g;
-        const ScreenPoint p = world_to_screen(c_.view, x, y, g.wave_kind, g.dg_9eb5, g.dg_9130);
+        const ScreenPoint p = world_to_screen(c_.view, x, y, g.wave_kind, g.race_over, g.inner_demon);
         return Point16{p.x, p.y};
     }
     Blitter* blitter() override { return c_.host.blitter(); }
@@ -662,7 +663,7 @@ void move_hooks(UpdateCtx& c, World& w) {
         ObjectRecord& H = p.rec(kPoolHooks, k);
         if (H.state != 0) continue;  // [BYTES seg12:0x3392]
         LinkSlot& l = w.links[static_cast<std::size_t>(k)];
-        H.w1c = 0;  // `collided` [BYTES seg12:0x3399]
+        H.collided = 0;  // `collided` [BYTES seg12:0x3399]
         // The heading of the last pass's line, holder to hook (Omission I: stale at the first
         // pass) [BYTES seg12:0x33a5-0x33c4] (claim 25)
         H.frame = direction16(sub16(a_y(l), b_y(l)), sub16(a_x(l), b_x(l)));
@@ -674,7 +675,7 @@ void move_hooks(UpdateCtx& c, World& w) {
         const ObjectRecord& B = obj(w, l.pool_b, l.rec_b);
         std::int16_t dx = 0, dy = 0;
         const std::int16_t d = distance_cells(B.x, B.y, H.x, H.y, dx, dy);
-        if (idiv16(shl16(c.view.play_h, 3), 2) < d) l.w08 = add16(l.w08, 50);
+        if (idiv16(shl16(c.view.play_h, 3), 2) < d) l.flight_passes = add16(l.flight_passes, 50);
         // The points: scr_x/scr_y on screen, else seg8:0x29ea, + size / 2 [BYTES
         // seg12:0x3461-0x348b seg12:0x315f-0x3220] (claim 28)
         const Point16 hpt = H.on_screen != 0 ? Point16{H.scr_x, H.scr_y} : fh.to_screen(H.x, H.y);
@@ -698,16 +699,16 @@ void move_hooks(UpdateCtx& c, World& w) {
             out->delete_pen(pen);  // GDI.69 DeleteObject [BYTES seg12:0x32c8]
         }
         roll(l);                     // [BYTES seg12:0x32cd-0x32e9]
-        l.w08 = add16(l.w08, 1);     // [BYTES seg12:0x32ed]
+        l.flight_passes = add16(l.flight_passes, 1);     // [BYTES seg12:0x32ed]
         // The contact: seg8:0x50aa straight to seg12:0x3498, no response, no dispatch
         // [BYTES seg12:0x32f1-0x3334] (claim 30)
-        if (H.on_screen != 0 && H.w1c == 0) {
-            c.f.dg_943a = kPoolHooks;
-            c.f.dg_943c = static_cast<std::int16_t>(k);
+        if (H.on_screen != 0 && H.collided == 0) {
+            c.f.collider_pool = kPoolHooks;
+            c.f.collider_rec = static_cast<std::int16_t>(k);
             const std::uint16_t hit = c.host.collide(pr);
             if (hit != 0xffffu) hook_meets(t, hit >> 8, hit & 0xff, k);
         }
-        if (l.w08 > 0x29) hook_meets(t, -1, -1, k);  // the miss [BYTES seg12:0x333d-0x334f]
+        if (l.flight_passes > 0x29) hook_meets(t, -1, -1, k);  // the miss [BYTES seg12:0x333d-0x334f]
         if (l.pool_b == g.ship_pool && l.rec_b == g.player && g.autopilot == 0)
             c.host.player_sprite();  // seg7:0x1208 [BYTES seg12:0x3352-0x3371]
     }
@@ -742,13 +743,13 @@ void tether_throw(TetherCtx& c, const VisibilityGlobals* vis, int i) {
     if (!rec_ok(w.pools, g.ship_pool, i)) return;
     const ObjectRecord& O = w.pools.rec(g.ship_pool, i);
     const ShipRecord& S = ship_of(c, i);
-    if (O.on_screen == 0 || S.w38 != 1 || !(O.w36 > -1)) return;  // [BYTES seg13:0x6ff-0x717]
+    if (O.on_screen == 0 || S.goal_act != 1 || !(O.held_pool > -1)) return;  // [BYTES seg13:0x6ff-0x717]
     if (i == g.player && g.play_mode == 0) return;                 // [BYTES seg13:0x71c-0x729]
-    if (O.w36 == kPoolHooks) return;                                // [BYTES seg13:0x73c-0x741]
-    if (link_at(w, own_slot(O)).weapon != kWeaponHook) return;      // [BYTES seg13:0x743-0x752]
-    const ObjectRecord& G = obj(w, O.w36, O.w38);
+    if (O.held_pool == kPoolHooks) return;                                // [BYTES seg13:0x73c-0x741]
+    if (link_at(w, O.own_slot).weapon != kWeaponHook) return;      // [BYTES seg13:0x743-0x752]
+    const ObjectRecord& G = obj(w, O.held_pool, O.held_rec);
     bool go = false;
-    if (O.w36 == S.w32 && O.w38 == S.w34) {
+    if (O.held_pool == S.goal_pool && O.held_rec == S.goal_rec) {
         // G is the goal: the first visible heavy object it heads at [BYTES seg13:0x773-0x90e]
         const int n = vis ? vis->count : 0;
         for (int j = 0; j < n && j < kVisibleMax; ++j) {
@@ -756,7 +757,7 @@ void tether_throw(TetherCtx& c, const VisibilityGlobals* vis, int i) {
             const int cr = static_cast<std::int8_t>(vis->rec[static_cast<std::size_t>(j)]);
             const ObjectRecord& C = obj(w, cp, cr);
             if (!(C.mass > 500)) continue;                // [BYTES seg13:0x7a9-0x7af]
-            if (O.w36 == cp && O.w38 == cr) continue;     // [BYTES seg13:0x7c2-0x7cc]
+            if (O.held_pool == cp && O.held_rec == cr) continue;     // [BYTES seg13:0x7c2-0x7cc]
             if (heads_at(G, C)) {
                 go = true;
                 break;
@@ -764,7 +765,7 @@ void tether_throw(TetherCtx& c, const VisibilityGlobals* vis, int i) {
         }
     } else {
         // Otherwise the goal object alone [BYTES seg13:0x911-0xa44]
-        go = heads_at(G, obj(w, S.w32, S.w34));
+        go = heads_at(G, obj(w, S.goal_pool, S.goal_rec));
     }
     if (go) tether_use(c, g.ship_pool, i, kWeaponHook);  // seg11:0x947a(DGROUP:0x9324, i, 2) [BYTES seg13:0xa46-0xa4f]
 }
@@ -777,9 +778,9 @@ void TetherLinkHooks::line(DcId dc, std::int16_t x0, std::int16_t y0, std::int16
     draw_clipped_line(*out, dc, play_w, play_h, x0, y0, x1, y1);
     out->select_pen(dc, old);
 }
-void TetherLinkHooks::seg7_2080(int pool, int rec) {
+void TetherLinkHooks::recount_in_use(int pool, int rec) {
     (void)rec;
-    if (pools) recount_in_use(*pools, pool);
+    if (pools) ::is::world::recount_in_use(*pools, pool);
 }
 
 // ---------------------------------------------------------------- the program's links

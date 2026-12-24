@@ -39,17 +39,17 @@ constexpr std::uint32_t kFireWindow = 8, kRaceFireWindow = 3;  // frames [BYTES 
 
 // The head [BYTES seg12:0x634b-0x6399].
 void start_pass(World& w) {
-    w.w94a0 = add16(idiv16(add16(w.detail, 1), 2), 2);  // the marks' count DGROUP:0x94a0
-    if (w.w1c32 == 0) move_places(w);                    // seg12:0x7006, every second frame
-    w.w1c32 = add16(w.w1c32, 1);
-    if (w.w1c32 > 1) w.w1c32 = 0;
+    w.dust_mark_count = add16(idiv16(add16(w.detail, 1), 2), 2);  // the marks' count DGROUP:0x94a0
+    if (w.places_toggle == 0) move_places(w);                    // seg12:0x7006, every second frame
+    w.places_toggle = add16(w.places_toggle, 1);
+    if (w.places_toggle > 1) w.places_toggle = 0;
     // The block brushes' oscillator DGROUP:0xd08 turns once it leaves 2 ... 4, so it runs 1 ... 5
     // [BYTES seg12:0x6375-0x638a].
-    w.w0d08 = add16(w.w0d08, w.w0d06);
-    if (w.w0d08 > 4 || w.w0d08 < 2) w.w0d06 = sub16(0, w.w0d06);
-    w.w949e = 1;  // no FAN has run
-    w.w949c = 0;  // no aim pass
-    w.w949a = 0;  // no re-target
+    w.block_brush = add16(w.block_brush, w.block_brush_step);
+    if (w.block_brush > 4 || w.block_brush < 2) w.block_brush_step = sub16(0, w.block_brush_step);
+    w.no_fan_yet = 1;  // no FAN has run
+    w.gun_aimed = 0;  // no aim pass
+    w.gun_retargeted = 0;  // no re-target
 }
 
 // The dispatch [BYTES seg12:0x639c-0x6406]: the in-use count DGROUP:0x9416 is read again at
@@ -64,7 +64,7 @@ void dispatch_records(UpdateCtx& c, World& w) {
         }
         ObjectRecord& o = p.rec(kPoolGatePosts, k);
         if (o.state != 0) continue;
-        o.w1c = 0;
+        o.collided = 0;
         const std::int16_t kind = hazard_entry(w, k).kind();
         if (kind == kHazardKindBlock) {
             move_block(c, w, k);
@@ -82,10 +82,10 @@ void dispatch_records(UpdateCtx& c, World& w) {
 // screen point it was last drawn at. The marks are never reset between waves, so a FAN wave's
 // leftovers are blacked in every later wave (hazards.md 3.8).
 void erase_marks(UpdateCtx& c, World& w, const DustMarks& marks) {
-    if (w.w949e == 0) return;
+    if (w.no_fan_yet == 0) return;
     Blitter* out = c.host.blitter();
     const std::int16_t side = sprite_side(2, c.flight.g.size);
-    for (int k = 0; k < w.w94a0; ++k) {
+    for (int k = 0; k < w.dust_mark_count; ++k) {
         if (k >= kDustMarks) {
             // A count above five (a hand-edited Detail of 7 or more) reads the words from
             // DGROUP:0x6988 on in the original; the port stops at five [DESIGN ADR 0016 decision 2].
@@ -100,8 +100,8 @@ void erase_marks(UpdateCtx& c, World& w, const DustMarks& marks) {
 // The tail [BYTES seg12:0x645a-0x649f]: the shared re-target and fire-window deadlines.
 void end_pass(UpdateCtx& c, World& w) {
     const WaveGlobals& g = c.flight.g;
-    if (w.w949a != 0) w.w6988 = g.now + kRetargetMs;  // DGROUP:0x6988
-    if (w.w949c != 0) w.w666c = g.game_frames + (w.kind == kRaceWave ? kRaceFireWindow : kFireWindow);  // DGROUP:0x666c
+    if (w.gun_retargeted != 0) w.gun_retarget_due = g.now + kRetargetMs;  // DGROUP:0x6988
+    if (w.gun_aimed != 0) w.gun_aim_frame = g.game_frames + (w.kind == kRaceWave ? kRaceFireWindow : kFireWindow);  // DGROUP:0x666c
 }
 
 // ---- seg12:0x390e's parts
@@ -124,12 +124,12 @@ BlockPicture block_heat(UpdateCtx& c, World& w, int r, ObjectRecord& o) {
     if (heat > kBlockHotAbove) {
         pic.slot = kBlockSlotHot;
         pic.masked = 1;
-        std::int16_t n = heat > 4 ? sub16(heat, w.w0d08) : sub16(add16(heat, w.w0d08), 2);
+        std::int16_t n = heat > 4 ? sub16(heat, w.block_brush) : sub16(add16(heat, w.block_brush), 2);
         if (n < 1) n = 1;
         pic.old_brush = c.host.select_rock_brush(n);  // SelectObject(DGROUP:0x13dc, DGROUP:0x3b74[n])
-        if (o.d6a.get() < g.now) {  // [BYTES seg12:0x39dd-0x3a06]
+        if (o.cool_at.get() < g.now) {  // [BYTES seg12:0x39dd-0x3a06]
             o.flame = static_cast<std::uint8_t>(o.flame - 1);
-            o.d6a.set(g.now + kBlockCoolMs);
+            o.cool_at.set(g.now + kBlockCoolMs);
         }
         return pic;
     }
@@ -167,7 +167,7 @@ void block_sparks(UpdateCtx& c, World& w, const ObjectRecord& o) {
     // seg12:0x3b01-0x3b46].
     const std::int16_t ox = add16(shl16(sub16(idiv16(mul16(half_size, hx), 14), 5), 3), half_extent);
     const std::int16_t oy = add16(shl16(sub16(idiv16(mul16(half_size, hy), 14), 5), 3), half_extent);
-    smoke_start(w.smoke, w.w9456, w.detail, c.flight.rng, add16(o.x, ox), add16(o.y, oy), 1,
+    smoke_start(w.smoke, w.smoke_count, w.detail, c.flight.rng, add16(o.x, ox), add16(o.y, oy), 1,
                 add16(hx, hx), add16(hy, hy));
 }
 
@@ -211,9 +211,9 @@ void block_fire(UpdateCtx& c, World& w, int r, ObjectRecord& o, HazardEntry e) {
 // seg8:0x546c and the hit dispatch seg8:0x5df2(8, r, pool, rec, amount), as for a post.
 void block_collide(UpdateCtx& c, World& w, int r, ObjectRecord& o) {
     const WaveGlobals& g = c.flight.g;
-    if (o.on_screen == 0 || o.w1c != 0) return;
-    c.f.dg_943a = kPoolGatePosts;
-    c.f.dg_943c = static_cast<std::int16_t>(r);
+    if (o.on_screen == 0 || o.collided != 0) return;
+    c.f.collider_pool = kPoolGatePosts;
+    c.f.collider_rec = static_cast<std::int16_t>(r);
     const std::uint16_t hit = c.host.collide(pool_rec(kPoolGatePosts, r));
     if (hit == 0xffffu) return;
     const int hp = hit >> 8, hr = hit & 0xff;
@@ -226,7 +226,7 @@ void block_collide(UpdateCtx& c, World& w, int r, ObjectRecord& o) {
             std::int16_t b = add16(heat, 1);
             if (b > kHeatMax) b = kHeatMax;
             o.flame = static_cast<std::uint8_t>(b & 0xff);
-            o.d6a.set(g.now + kBlockCoolMs);
+            o.cool_at.set(g.now + kBlockCoolMs);
         } else if (mass == kSnowBallMass && heat > 0) {
             o.flame = static_cast<std::uint8_t>((0u - static_cast<unsigned>(5 * heat)) & 0xffu);
         }
@@ -281,7 +281,7 @@ void move_hazard_pool(UpdateCtx& c, World& w) {
 ToScreen frame_to_screen(UpdateCtx& c) {
     return [&c](std::int16_t x, std::int16_t y) {
         const WaveGlobals& g = c.flight.g;
-        const ScreenPoint p = world_to_screen(c.view, x, y, g.wave_kind, g.dg_9eb5, g.dg_9130);
+        const ScreenPoint p = world_to_screen(c.view, x, y, g.wave_kind, g.race_over, g.inner_demon);
         return Point16{p.x, p.y};
     };
 }

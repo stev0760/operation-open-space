@@ -60,7 +60,7 @@ struct WeaponPictureInputs {
     // w = 0x18 with W(w)+0x0a = 0: the sign-extended roster bytes +0x7a / +0x7b of the roster
     // record DGROUP:0x6e24 + 0x7c·DGROUP:0x931c [BYTES seg11:0x3058-0x3078] (the ship sheet's
     // side and gap seg14:0x11a8 writes there).
-    int roster_7a = 0, roster_7b = 0;
+    int ship_cell = 0, ship_gap = 0;
 };
 struct WeaponPicture {
     enum class Kind { kNone, kGraphic, kComposed };
@@ -94,8 +94,8 @@ void compose_weapon_picture(Canvas& c, const WeaponPicture& p);
 // ---- the selection: seg11:0xadf0 (Tab) and seg11:0xae94 (the wave start)
 struct TabSelection {
     int slot = 0;            // ship word +0x18
-    int dg_9524 = 0;         // DGROUP:0x9524
-    bool clear_b50 = false;  // the player's pool-14 object byte +0x50 = 0
+    int tab_slot = 0;        // DGROUP:0x9524, the Tab key's working slot
+    bool clear_charge = false;  // leaving LIGHTNING: the player's object byte +0x50 (charge) = 0
 };
 // seg11:0xadf0 [BYTES seg11:0xadf0-0xae93]: `slot` is ship word +0x18, `slots` the signed ship
 // byte +0xcb, `weapon_byte(j)` the ship byte +0xb8 + j (j may pass the ten slots: the original
@@ -115,7 +115,7 @@ enum class WeaponKey {
 };
 struct WeaponKeyState {
     bool gated = false;   // the player's dword +0x84 > now or object `state` != 0 [BYTES seg11:0x6c9b-0x6cd1]
-    int demo = 1;         // DGROUP:0x95bc: 0 in the demo
+    int player_game = 1;  // DGROUP:0x95bc: 0 in the demo
     int play_mode = 0;    // DGROUP:0x9134
     int weapon = 0;       // the selected weapon byte +0xb8 + slot
 };
@@ -128,7 +128,7 @@ WeaponKey weapon_key(std::uint32_t msg, std::uint16_t key, const WeaponKeyState&
 
 // ---- the run-time copy of the table (world/missile.h MissileState::words)
 
-// seg10:0x1fb2 for the edition DGROUP:0x920c (World::w920c) into the words the wave reads and
+// seg10:0x1fb2 for the edition DGROUP:0x920c (World::edition) into the words the wave reads and
 // writes, copied in whole when the edition differs from the one `filled_for` names, so
 // seg10:0x533a's run-time W(w)-4 stays between the sheet builds [DESIGN: one mutable copy, M4
 // s2 fixer]. `filled_for` is empty until the first copy: every edition value, the registered

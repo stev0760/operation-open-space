@@ -72,23 +72,23 @@ std::array<std::uint8_t, kHeaderSize> encode_header(const Header& h) {
     put_le32(p + 0x1e, h.score);
     put_le16(p + 0x22, h.ship);
     put_le16(p + 0x24, h.wave);
-    put_le16(p + 0x26, h.b5d);
-    put_le16(p + 0x28, h.b5e);
+    put_le16(p + 0x26, h.allies);
+    put_le16(p + 0x28, h.enemies);
     put_le16(p + 0x2a, h.record);
     put_le16(p + 0x2c, h.player_roster);
-    put_le16(p + 0x2e, h.w9432);
-    put_le16(p + 0x30, h.w964a);
+    put_le16(p + 0x2e, h.violence);
+    put_le16(p + 0x30, h.crimes_session);
     put_le16(p + 0x32, h.dir_count);
     put_le16(p + 0x34, h.roster_last);
     for (std::size_t i = 0; i < 64; ++i) put_le16(p + 0x36 + 2 * i, h.table[i]);
     for (std::size_t i = 0; i < 24; ++i) {
-        put_le16(p + 0xb6 + 2 * i, h.w4eec[i]);
-        put_le16(p + 0xe6 + 2 * i, h.w4fd0[i]);
-        put_le16(p + 0x116 + 2 * i, h.w6b10[i]);
+        put_le16(p + 0xb6 + 2 * i, h.killers[i]);
+        put_le16(p + 0xe6 + 2 * i, h.killer_waves[i]);
+        put_le16(p + 0x116 + 2 * i, h.victim_designs[i]);
     }
-    for (std::size_t i = 0; i < 8; ++i) put_le16(p + 0x146 + 2 * i, h.w6b40[i]);
-    put_le16(p + 0x156, h.w945c);
-    put_le16(p + 0x158, h.w945e);
+    for (std::size_t i = 0; i < 8; ++i) put_le16(p + 0x146 + 2 * i, h.kill_tally[i]);
+    put_le16(p + 0x156, h.icons_captured);
+    put_le16(p + 0x158, h.icons_destroyed);
     put_le16(p + 0x15a, h.captured);
     put_le16(p + 0x15c, h.destroyed);
     put_le16(p + 0x15e, h.shape);
@@ -105,14 +105,14 @@ std::array<std::uint8_t, kHeaderSize> encode_header(const Header& h) {
     p[0x172] = h.weapon_slot;
     p[0x173] = h.w1318;
     for (std::size_t k = 0; k < 10; ++k) {
-        p[0x174 + k] = h.a14d[k];
-        p[0x17e + k] = h.a157[k];
+        p[0x174 + k] = h.crimes[k];
+        p[0x17e + k] = h.crimes_served[k];
     }
-    p[0x188] = h.a161;
-    p[0x189] = h.a162;
+    p[0x188] = h.arrest_crime;
+    p[0x189] = h.arrest_officer;
     p[0x18a] = h.w967c;
     put_le32(p + 0x18b, h.frames);
-    p[0x18f] = h.w9346;
+    p[0x18f] = h.warrant;
     p[0x190] = h.a1cd_q;
     p[0x191] = h.a1cd_r;
     for (std::size_t k = 0; k < 4; ++k) p[0x192 + k] = h.a193[k];
@@ -134,23 +134,23 @@ Header decode_header(const std::uint8_t* p) {
     h.score = le32(p + 0x1e);
     h.ship = le_i16(p + 0x22);
     h.wave = le_i16(p + 0x24);
-    h.b5d = le_i16(p + 0x26);
-    h.b5e = le_i16(p + 0x28);
+    h.allies = le_i16(p + 0x26);
+    h.enemies = le_i16(p + 0x28);
     h.record = le_i16(p + 0x2a);
     h.player_roster = le_i16(p + 0x2c);
-    h.w9432 = le_i16(p + 0x2e);
-    h.w964a = le_i16(p + 0x30);
+    h.violence = le_i16(p + 0x2e);
+    h.crimes_session = le_i16(p + 0x30);
     h.dir_count = le_i16(p + 0x32);
     h.roster_last = le_i16(p + 0x34);
     for (std::size_t i = 0; i < 64; ++i) h.table[i] = le_i16(p + 0x36 + 2 * i);
     for (std::size_t i = 0; i < 24; ++i) {
-        h.w4eec[i] = le_i16(p + 0xb6 + 2 * i);
-        h.w4fd0[i] = le_i16(p + 0xe6 + 2 * i);
-        h.w6b10[i] = le_i16(p + 0x116 + 2 * i);
+        h.killers[i] = le_i16(p + 0xb6 + 2 * i);
+        h.killer_waves[i] = le_i16(p + 0xe6 + 2 * i);
+        h.victim_designs[i] = le_i16(p + 0x116 + 2 * i);
     }
-    for (std::size_t i = 0; i < 8; ++i) h.w6b40[i] = le_i16(p + 0x146 + 2 * i);
-    h.w945c = le_i16(p + 0x156);
-    h.w945e = le_i16(p + 0x158);
+    for (std::size_t i = 0; i < 8; ++i) h.kill_tally[i] = le_i16(p + 0x146 + 2 * i);
+    h.icons_captured = le_i16(p + 0x156);
+    h.icons_destroyed = le_i16(p + 0x158);
     h.captured = le_i16(p + 0x15a);
     h.destroyed = le_i16(p + 0x15c);
     h.shape = le_i16(p + 0x15e);
@@ -167,14 +167,14 @@ Header decode_header(const std::uint8_t* p) {
     h.weapon_slot = p[0x172];
     h.w1318 = p[0x173];
     for (std::size_t k = 0; k < 10; ++k) {
-        h.a14d[k] = p[0x174 + k];
-        h.a157[k] = p[0x17e + k];
+        h.crimes[k] = p[0x174 + k];
+        h.crimes_served[k] = p[0x17e + k];
     }
-    h.a161 = p[0x188];
-    h.a162 = p[0x189];
+    h.arrest_crime = p[0x188];
+    h.arrest_officer = p[0x189];
     h.w967c = p[0x18a];
     h.frames = le32(p + 0x18b);
-    h.w9346 = p[0x18f];
+    h.warrant = p[0x18f];
     h.a1cd_q = p[0x190];
     h.a1cd_r = p[0x191];
     for (std::size_t k = 0; k < 4; ++k) h.a193[k] = p[0x192 + k];
@@ -203,12 +203,12 @@ std::int16_t shape_of(const std::array<std::int16_t, 4>& systems, std::int16_t d
     return 103;
 }
 
-std::uint8_t preview_flags(std::uint8_t has_flame, std::uint8_t b_ac, std::uint8_t b_ad) {
+std::uint8_t preview_flags(std::uint8_t has_flame, std::uint8_t wing0, std::uint8_t wing1) {
     if (has_flame == 0) return 0;  // [BYTES seg6:0x8efb seg6:0x8f07]
-    return static_cast<std::uint8_t>((b_ac == 0 ? 1 : 0) + 2 * (b_ad == 0 ? 1 : 0));  // [BYTES seg6:0x8f0e-0x8f2d]
+    return static_cast<std::uint8_t>((wing0 == 0 ? 1 : 0) + 2 * (wing1 == 0 ? 1 : 0));  // [BYTES seg6:0x8f0e-0x8f2d]
 }
 
-void split_a1cd(std::int16_t v, std::uint8_t* q, std::uint8_t* r) {
+void split_base128(std::int16_t v, std::uint8_t* q, std::uint8_t* r) {
     // cwd; and dx, 0x7f; add ax, dx; sar ax, 7: toward zero [BYTES seg6:0x925d-0x9266]
     const std::int16_t qq = static_cast<std::int16_t>(v / 128);
     const std::int16_t rr = static_cast<std::int16_t>(v % 128);  // idiv's remainder [BYTES seg6:0x926e-0x9274]
@@ -216,7 +216,7 @@ void split_a1cd(std::int16_t v, std::uint8_t* q, std::uint8_t* r) {
     *r = static_cast<std::uint8_t>(rr & 0xff);
 }
 
-std::int16_t join_a1cd(std::uint8_t q, std::uint8_t r) {
+std::int16_t join_base128(std::uint8_t q, std::uint8_t r) {
     // cbw; shl ax, 7 of +0x190 plus the cbw of +0x191 [BYTES seg6:0x9809-0x981b]
     const std::uint16_t hi = static_cast<std::uint16_t>(static_cast<std::uint16_t>(s8(q)) << 7);
     return static_cast<std::int16_t>(static_cast<std::uint16_t>(hi + static_cast<std::uint16_t>(s8(r))));

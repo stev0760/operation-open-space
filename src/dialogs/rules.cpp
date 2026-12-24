@@ -79,10 +79,11 @@ std::optional<SaveHeader> parse_save_header(const std::vector<std::uint8_t>& byt
     std::size_t end = 4;
     while (end < 4 + 20 && bytes[end] != 0) ++end;
     h.pilot.assign(reinterpret_cast<const char*>(bytes.data() + 4), end - 4);
-    h.score = static_cast<std::int32_t>(rd32(bytes, 0x1e));
-    h.ship = lo16(rd16(bytes, 0x22));
-    h.wave = lo16(rd16(bytes, 0x24));
-    h.preview = bytes[0x170];
+    const fmt::save::Header header = fmt::save::decode_header(bytes.data());
+    h.score = static_cast<std::int32_t>(header.score);
+    h.ship = header.ship;
+    h.wave = header.wave;
+    h.preview = header.preview;
     return h;
 }
 

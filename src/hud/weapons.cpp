@@ -51,29 +51,29 @@ struct Override {
 // The 23 words whose store sits behind cmp word ptr [0x920c], 3 / jne: their values for
 // DGROUP:0x920c = 3 [BYTES seg10:0x1fb2-0x2ff8].
 const Override kEdition3[] = {
-    {1, 0x36, 5},  // DGROUP:0x2fda
-    {2, 0x36, 5},  // DGROUP:0x302a
-    {3, 0x36, 5},  // DGROUP:0x307a
-    {4, 0x36, 5},  // DGROUP:0x30ca
-    {6, 0x36, 7},  // DGROUP:0x316a
-    {8, 0x36, 7},  // DGROUP:0x320a
-    {11, 0x36, 7},  // DGROUP:0x32fa
-    {12, 0x36, 10},  // DGROUP:0x334a
-    {13, 0x36, 10},  // DGROUP:0x339a
-    {14, 0x36, 7},  // DGROUP:0x33ea
-    {15, 0x36, 5},  // DGROUP:0x343a
-    {16, 0x36, 10},  // DGROUP:0x348a
-    {17, 0x36, 10},  // DGROUP:0x34da
-    {18, 0x36, 7},  // DGROUP:0x352a
-    {19, 0x36, 7},  // DGROUP:0x357a
-    {20, 0x36, 7},  // DGROUP:0x35ca
-    {21, 0x36, 7},  // DGROUP:0x361a
-    {22, 0x36, 7},  // DGROUP:0x366a
-    {23, 0x36, 5},  // DGROUP:0x36ba
-    {24, 0x36, 5},  // DGROUP:0x370a
-    {25, 0x36, 7},  // DGROUP:0x375a
-    {26, 0x36, 5},  // DGROUP:0x37aa
-    {27, 0x36, 5},  // DGROUP:0x37fa
+    {1, world::ww::kStandardWeapon, 5},  // DGROUP:0x2fda
+    {2, world::ww::kStandardWeapon, 5},  // DGROUP:0x302a
+    {3, world::ww::kStandardWeapon, 5},  // DGROUP:0x307a
+    {4, world::ww::kStandardWeapon, 5},  // DGROUP:0x30ca
+    {6, world::ww::kStandardWeapon, 7},  // DGROUP:0x316a
+    {8, world::ww::kStandardWeapon, 7},  // DGROUP:0x320a
+    {11, world::ww::kStandardWeapon, 7},  // DGROUP:0x32fa
+    {12, world::ww::kStandardWeapon, 10},  // DGROUP:0x334a
+    {13, world::ww::kStandardWeapon, 10},  // DGROUP:0x339a
+    {14, world::ww::kStandardWeapon, 7},  // DGROUP:0x33ea
+    {15, world::ww::kStandardWeapon, 5},  // DGROUP:0x343a
+    {16, world::ww::kStandardWeapon, 10},  // DGROUP:0x348a
+    {17, world::ww::kStandardWeapon, 10},  // DGROUP:0x34da
+    {18, world::ww::kStandardWeapon, 7},  // DGROUP:0x352a
+    {19, world::ww::kStandardWeapon, 7},  // DGROUP:0x357a
+    {20, world::ww::kStandardWeapon, 7},  // DGROUP:0x35ca
+    {21, world::ww::kStandardWeapon, 7},  // DGROUP:0x361a
+    {22, world::ww::kStandardWeapon, 7},  // DGROUP:0x366a
+    {23, world::ww::kStandardWeapon, 5},  // DGROUP:0x36ba
+    {24, world::ww::kStandardWeapon, 5},  // DGROUP:0x370a
+    {25, world::ww::kStandardWeapon, 7},  // DGROUP:0x375a
+    {26, world::ww::kStandardWeapon, 5},  // DGROUP:0x37aa
+    {27, world::ww::kStandardWeapon, 5},  // DGROUP:0x37fa
 };
 
 }  // namespace
@@ -102,9 +102,9 @@ std::int16_t WeaponTable::word(int w, int offset) const {
 
 WeaponView weapon_view(const WeaponTable& t, int weapon, int count) {
     WeaponView v;
-    v.name_id = t.word(weapon, 0x00);       // DGROUP:0x2f54 + 0x50·w [BYTES seg11:0x2ab9 seg11:0x2ad1]
-    v.counted = t.word(weapon, 0x0a) != 0;  // DGROUP:0x2f5e + 0x50·w [BYTES seg11:0x2a72]
-    v.no_count = t.word(weapon, 0x2e) != 0; // DGROUP:0x2f82 + 0x50·w [BYTES seg11:0x2a79]
+    v.name_id = t.word(weapon, world::ww::kName);       // DGROUP:0x2f54 + 0x50·w [BYTES seg11:0x2ab9 seg11:0x2ad1]
+    v.counted = t.word(weapon, world::ww::kKind) != 0;  // DGROUP:0x2f5e + 0x50·w [BYTES seg11:0x2a72]
+    v.no_count = t.word(weapon, world::ww::kFuel) != 0; // DGROUP:0x2f82 + 0x50·w [BYTES seg11:0x2a79]
     v.count = count;
     return v;
 }
@@ -113,20 +113,20 @@ WeaponPicture weapon_picture(const WeaponTable& t, int weapon, const WeaponPictu
     WeaponPicture p;
     if (weapon == 0) return p;  // seg11:0x3003-0x300b
     // seg11:0x300e-0x3024: +0x0a = 0, or word -2 = -1, and not weapon 0x18.
-    if ((t.word(weapon, 0x0a) == 0 || t.word(weapon, -2) == -1) && weapon != 0x18) {
+    if ((t.word(weapon, world::ww::kKind) == 0 || t.word(weapon, world::ww::kGraphic) == -1) && weapon != 0x18) {
         p.kind = WeaponPicture::Kind::kGraphic;
-        p.graphic = t.word(weapon, 0x02);  // seg11:0x302e: DGROUP:0x2f56 + 0x50·w
+        p.graphic = t.word(weapon, world::ww::kPicture);  // seg11:0x302e: DGROUP:0x2f56 + 0x50·w
         return p;
     }
     p.kind = WeaponPicture::Kind::kComposed;
     p.weapon = weapon;
-    p.name = t.word(weapon, 0x00);  // [BYTES seg11:0x317d seg11:0x3222]
+    p.name = t.word(weapon, world::ww::kName);  // [BYTES seg11:0x317d seg11:0x3222]
     // seg11:0x3044-0x3078: A = W-8 (B = W-6 is overwritten before use, claim 7) when +0x0a != 0;
     // only w = 0x18 reaches the roster bytes (cbw) (s2-display-verify.md claim 2).
-    int a = t.word(weapon, 0x0a) != 0 ? t.word(weapon, -8) : static_cast<std::int8_t>(in.roster_7a);
+    int a = t.word(weapon, world::ww::kKind) != 0 ? t.word(weapon, world::ww::kCell) : static_cast<std::int8_t>(in.ship_cell);
     p.a_raw = lo16(a);
     // seg11:0x307b-0x30cb: the overlay graphic.
-    switch (t.word(weapon, 0x14)) {
+    switch (t.word(weapon, world::ww::kPayload)) {
     case 1:
     case 4: p.overlay = 0xbf; break;
     case 2: p.overlay = 0xc4; break;
@@ -138,11 +138,11 @@ WeaponPicture weapon_picture(const WeaponTable& t, int weapon, const WeaponPictu
     p.side_overlay = weapon == 0x18 ? p.a_raw : lo16(2 * p.a_raw);
     // seg11:0x3179-0x31bc: names 0xc4, 0xc6, 0xc3 take (W-8 << 2) / 3 (signed idiv), the rest
     // 2·(W-8): W-8 read again from the table, not A.
-    const std::int16_t w8 = t.word(weapon, -8);
+    const std::int16_t cell = t.word(weapon, world::ww::kCell);
     if (p.name == 0xc4 || p.name == 0xc6 || p.name == 0xc3)
-        p.side_plain = lo16(lo16(w8 << 2) / 3);
+        p.side_plain = lo16(lo16(cell << 2) / 3);
     else
-        p.side_plain = lo16(2 * w8);
+        p.side_plain = lo16(2 * cell);
     // seg11:0x3229-0x3253: an odd A grows by one with gap 4, an even one keeps gap 6; both
     // scale by Size as (v << Size) sar 1.
     int b;
@@ -156,11 +156,11 @@ WeaponPicture weapon_picture(const WeaponTable& t, int weapon, const WeaponPictu
     p.gap = lo16(lo16(b << sz) >> 1);
     p.cell = lo16(lo16(a << sz) >> 1);
     // seg11:0x325a-0x32a6: the source cell; the test is W+0x06, not the kind +0x0a (claim 8).
-    const std::int16_t k06 = t.word(weapon, 0x06);
-    if (k06 == 5 || p.name == 0xc6 || p.name == 0xc3)
+    const std::int16_t anim = t.word(weapon, world::ww::kAnim);
+    if (anim == 5 || p.name == 0xc6 || p.name == 0xc3)
         p.sx = p.gap;
-    else if (k06 == 4)
-        p.sx = lo16(lo16(lo16(t.word(weapon, 0x26) - 1) * lo16(p.cell + p.gap)) + p.gap);
+    else if (anim == 4)
+        p.sx = lo16(lo16(lo16(t.word(weapon, world::ww::kFrames) - 1) * lo16(p.cell + p.gap)) + p.gap);
     else
         p.sx = lo16(lo16(4 * p.cell) + lo16(5 * p.gap));  // frame 4 of the sheet
     p.sy = p.gap;
@@ -168,7 +168,7 @@ WeaponPicture weapon_picture(const WeaponTable& t, int weapon, const WeaponPictu
     if (weapon == 0x18)
         p.sheet_slot = 0x28 + in.player;  // DGROUP:0x3a38[DGROUP:0x9646]
     else
-        p.sheet_slot = in.sheet_slot >= 0 ? in.sheet_slot : t.word(weapon, -4);  // DGROUP:0x39e8[W-4]
+        p.sheet_slot = in.sheet_slot >= 0 ? in.sheet_slot : t.word(weapon, world::ww::kSlot);  // DGROUP:0x39e8[W-4]
     return p;
 }
 
@@ -265,7 +265,7 @@ void anim4_gap_record(world::Pools& pools, int pool, int gap) {
 TabSelection tab_select(int slot, int slots, const std::function<int(int)>& weapon_byte, int play_mode) {
     TabSelection r;
     const std::int16_t old = lo16(slot);
-    r.dg_9524 = old;  // seg11:0xae04-0xae0b
+    r.tab_slot = old;  // seg11:0xae04-0xae0b
     r.slot = old;
     const std::int8_t cb = static_cast<std::int8_t>(slots);
     if (cb > 1) {  // cmp byte [+0xcb], 1; jle (signed) [BYTES seg11:0xae0e seg11:0xae13]
@@ -275,13 +275,13 @@ TabSelection tab_select(int slot, int slots, const std::function<int(int)>& weap
         // cbw of +0xcb against DGROUP:0x9524, jg (signed) [BYTES seg11:0xae2c-0xae35]; the wrap
         // is 0 in Strategy mode and 1 in Action mode [BYTES seg11:0xae37-0xae46].
         if (!(cb > s)) s = play_mode != 0 ? 0 : 1;
-        r.dg_9524 = s;
+        r.tab_slot = s;
         r.slot = s;  // [BYTES seg11:0xae55]
     } else {
         r.slot = 0;  // [BYTES seg11:0xae61]: DGROUP:0x9524 keeps the old slot
     }
     // The old slot's weapon 3 (LIGHTNING): object byte +0x50 = 0 [BYTES seg11:0xae70-0xae87].
-    r.clear_b50 = (weapon_byte(old) & 0xff) == 3;
+    r.clear_charge = (weapon_byte(old) & 0xff) == 3;
     return r;
 }
 
@@ -295,16 +295,16 @@ WeaponKey weapon_key(std::uint32_t msg, std::uint16_t key, const WeaponKeyState&
     const bool fire_key = key == 0x0d || key == 'Z';
     if (msg == 0x101) {
         if (!fire_key) return WeaponKey::kNone;
-        if (s.gated || s.demo == 0) return WeaponKey::kIgnored;  // [BYTES seg11:0x6cd1 seg11:0x6d1e]
+        if (s.gated || s.player_game == 0) return WeaponKey::kIgnored;  // [BYTES seg11:0x6cd1 seg11:0x6d1e]
         return s.play_mode == 0 ? WeaponKey::kFire : WeaponKey::kIgnored;  // [BYTES seg11:0x6e11-0x6e16]
     }
     if (msg != 0x100) return WeaponKey::kNone;
     if (key == 0x09) {
-        if (s.gated || s.demo == 0) return WeaponKey::kIgnored;  // [BYTES seg11:0x6e19]
+        if (s.gated || s.player_game == 0) return WeaponKey::kIgnored;  // [BYTES seg11:0x6e19]
         return WeaponKey::kTab;
     }
     if (!fire_key) return WeaponKey::kNone;
-    if (s.gated || s.demo == 0) return WeaponKey::kIgnored;
+    if (s.gated || s.player_game == 0) return WeaponKey::kIgnored;
     // [BYTES seg11:0x6f58-0x6f69]: PlayMode 0 and weapon 13
     return s.play_mode == 0 && s.weapon == 13 ? WeaponKey::kFire : WeaponKey::kIgnored;
 }

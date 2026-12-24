@@ -3,6 +3,7 @@
 
 #include "base/arith16.h"
 #include "formats/ships.h"
+#include "world/pilot.h"
 #include "world/world.h"
 
 namespace is::world {
@@ -44,7 +45,7 @@ DesignRating design_rating(const fmt::ShipRecord& shp, const fmt::BodyRecord& bo
     d.repair = (shp.flags & fmt::kShipRepair) ? 1 : 0;
     d.shield = (body.flags & fmt::kBodyShield) ? 1 : 0;
     d.wrap = (body.flags & fmt::kBodyFlag40) ? 1 : 0;           // [BYTES seg14:0x1f71-0x1f89]
-    d.b_a3 = (body.flags & fmt::kBodyPullOffWings) ? 6 : 0;     // [BYTES seg14:0x1f1f-0x1f2b]
+    d.pull_off_wings = (body.flags & fmt::kBodyPullOffWings) ? 6 : 0;     // [BYTES seg14:0x1f1f-0x1f2b]
     return d;
 }
 
@@ -61,12 +62,12 @@ std::int16_t ship_rating(const ShipRecord& s, const ObjectRecord& o, const Desig
     if (r == nullptr) {
         q = d.armor4a;
     } else {
-        auto den = [&](int k) { return sub16(20, mul16(3, r->b33[static_cast<std::size_t>(k)])); };
-        const std::int16_t c35 = den(2);  // 20 - 3 r+0x35
+        auto den = [&](int k) { return sub16(20, mul16(3, r->powerup[static_cast<std::size_t>(1 + k)])); };
+        const std::int16_t gun_armour_den = den(2);  // 20 - 3 r+0x35
         const std::int16_t p12 = mul16(d.armor5a, 100);
         const std::int16_t x14 = div16_or_zero(mul16(d.armor4b, 80), den(3));  // / (20 - 3 r+0x36)
         const std::int16_t x10 = div16_or_zero(mul16(d.armor4a, 80), den(1));  // / (20 - 3 r+0x34)
-        std::int16_t sum = add16(add16(x10, x14), div16_or_zero(p12, c35));
+        std::int16_t sum = add16(add16(x10, x14), div16_or_zero(p12, gun_armour_den));
         if (d.special == -1) {
             q = idiv16(sum, 12);
         } else {
@@ -81,7 +82,7 @@ std::int16_t ship_rating(const ShipRecord& s, const ObjectRecord& o, const Desig
     // T: +0x0c, or ((r+0x33 + 10) 10 T) / 100 with a roster record [BYTES seg13:0x34d2-0x3508]
     std::int16_t thrust = s.thrust;
     if (r != nullptr) {
-        const std::int16_t f = mul16(add16(r->b33[0], 10), 10);
+        const std::int16_t f = mul16(add16(r->powerup[1], 10), 10);
         thrust = lo16(div32(static_cast<std::int32_t>(f) * thrust, 100));
     }
     // c = 2 (((2T - +0x0e) 10) / (object +0x44 + t) - +0x14 / 10) [BYTES seg13:0x350b-0x354b]
@@ -90,10 +91,10 @@ std::int16_t ship_rating(const ShipRecord& s, const ObjectRecord& o, const Desig
     // w = sum over j = 1 ... byte +0xcb - 1 of DGROUP:0x1332[weapon byte +0xb8 + j] / ((j + 1) / 2)
     // [BYTES seg13:0x354e-0x358c]
     std::int16_t w = 0;
-    const int n = sbyte_at(s, 0xcb);
+    const int n = s8(s.slots);
     for (int j = 1; j < n; ++j) {
         const std::int16_t div = static_cast<std::int16_t>((j + 1) / 2);
-        w = add16(w, div16_or_zero(weapon_strength(sbyte_at(s, 0xb8 + j)), div));
+        w = add16(w, div16_or_zero(weapon_strength(ship_sb(s, pw::kWeapon0 + j)), div));
     }
     // The design terms [BYTES seg13:0x358e-0x363d]
     if (d.repair == 0) a = static_cast<std::int16_t>(mul16(a, 3) / 4);  // cwd; and 3; sar 2: trunc
@@ -106,7 +107,7 @@ std::int16_t ship_rating(const ShipRecord& s, const ObjectRecord& o, const Desig
     if (mul16(c, 5) < a) a = mul16(c, 5);
     // ((+0x26 / 2) + 50) (c + w + a), 32-bit; a positive product above 0x7fbc is 32700, a negative
     // one keeps its low word [BYTES seg13:0x3640-0x366a].
-    const std::int16_t f = add16(idiv16(s.w26, 2), 50);
+    const std::int16_t f = add16(idiv16(s.engine_health, 2), 50);
     const std::int32_t p = static_cast<std::int32_t>(f) * add16(add16(c, w), a);
     const std::int16_t hi = static_cast<std::int16_t>(static_cast<std::uint32_t>(p) >> 16);
     const std::uint16_t lo = static_cast<std::uint16_t>(p);

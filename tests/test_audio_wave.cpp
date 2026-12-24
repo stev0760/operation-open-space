@@ -75,7 +75,7 @@ struct WaveRig {
             return true;
         };
     }
-    int play(int id, std::uint32_t now) { return eng.wrap_754a(id, 6, 0, 1, now); }
+    int play(int id, std::uint32_t now) { return eng.play_at(id, 6, 0, 1, now); }
 };
 
 }  // namespace
@@ -119,7 +119,7 @@ TEST_CASE("audio: seg10:0x7896 measures the source point from the player's world
     CHECK(r.play(2, 1100) == 0);
     CHECK(r.eng.record(0).start == 10000);
     // Above 800 cells nothing reaches ordinal 9, and the pending follow-up is cleared.
-    r.eng.wrap_754a(0x6a, 0, 0, 0, 1150);  // 0x20 now, 0x21 at 2150
+    r.eng.play_at(0x6a, 0, 0, 0, 1150);  // 0x20 now, 0x21 at 2150
     CHECK(r.eng.pending_deadline() == 2150);
     r.obj = {8000 + 8 * 801, 8000};
     CHECK(r.play(2, 1200) == 0);
@@ -138,13 +138,13 @@ TEST_CASE("audio: seg10:0x7896 needs an activity rectangle for q = 1") {
     r.view.rect_count = 2;
     const int second[4] = {7000, 9000, 9000, 11000};
     for (int i = 0; i < 4; ++i) r.view.rects[1][i] = second[i];
-    r.eng.wrap_754a(0x6e, 0, 0, 0, 1050);  // stops all
+    r.eng.play_at(0x6e, 0, 0, 0, 1050);  // stops all
     r.clock += 100;
     r.play(2, 1100);
     CHECK(r.eng.record(0).q == 1);
     // A rectangle past DGROUP:0x9158's count does not count.
     r.view.rect_count = 1;
-    r.eng.wrap_754a(0x6e, 0, 0, 0, 1150);
+    r.eng.play_at(0x6e, 0, 0, 0, 1150);
     r.clock += 100;
     r.play(2, 1200);
     CHECK(r.eng.record(0).q == 0);
@@ -162,7 +162,7 @@ TEST_CASE("audio: q comes before seg8:0x29ea and the Size wrap") {
 TEST_CASE("audio: the thrown weapon's spin wraps against core-0009 (MixChannels 1)") {
     WaveRig r;  // STANDARD SOUND, one channel, as core-0009
     // seg11:0x89e4's 0x69, then the launch sound at the ship: q = 1, the priority.
-    r.eng.wrap_744c(0x69, 1000);
+    r.eng.play(0x69, 1000);
     r.obj = {8000 + 40, 8000};
     CHECK(r.play(2, 1000) == 1);
     // The spin wraps at 16 passes: 8 cells a pass relative to the ship (4·16 world units).
@@ -215,7 +215,7 @@ TEST_CASE("audio: a mode-5 preload follows seg10:0x7896") {
         WaveRig r;
         r.wave = false;
         CHECK_FALSE(r.eng.loaded(2));
-        r.eng.wrap_754a(2, 0, 0, 5, 1000);
+        r.eng.play_at(2, 0, 0, 5, 1000);
         CHECK(r.eng.loaded(2));
     }
     // In a wave the point (-11111, -11111) (case 5's AX in both words, seg10:0x775c-0x7762
@@ -223,7 +223,7 @@ TEST_CASE("audio: a mode-5 preload follows seg10:0x7896") {
     // reaches ordinal 9 and the slot stays unloaded.
     {
         WaveRig r;
-        r.eng.wrap_754a(2, 0, 0, 5, 1000);
+        r.eng.play_at(2, 0, 0, 5, 1000);
         CHECK_FALSE(r.eng.loaded(2));
     }
     // A player near the preload point's cell lets it through (q = 0 still loads: the preload
@@ -232,7 +232,7 @@ TEST_CASE("audio: a mode-5 preload follows seg10:0x7896") {
         WaveRig r;
         r.view.x = 14600;  // cell 1825, -1389 + 3200 = 1811: 14 cells
         r.view.y = 14600;  // the same on y: the point's y is -11111 too, not b
-        r.eng.wrap_754a(2, 0, 0, 5, 1000);
+        r.eng.play_at(2, 0, 0, 5, 1000);
         CHECK(r.eng.loaded(2));
     }
     // b is not the point's y: a player near (-11111, b) but far from y -11111 keeps the slot
@@ -241,7 +241,7 @@ TEST_CASE("audio: a mode-5 preload follows seg10:0x7896") {
         WaveRig r;
         r.view.x = 14600;
         r.view.y = 0;
-        r.eng.wrap_754a(2, 0, 0, 5, 1000);
+        r.eng.play_at(2, 0, 0, 5, 1000);
         CHECK_FALSE(r.eng.loaded(2));
     }
 }

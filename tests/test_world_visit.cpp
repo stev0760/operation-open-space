@@ -112,7 +112,7 @@ struct Host final : VisitHost {
     std::string pilot() override { return "YOUR NAME"; }
     bool ctrl = false;
     bool ctrl_held() override { return ctrl; }
-    int w8f70() override { return 0; }
+    int quick_intro() override { return 0; }
     int cal = 2000;
     int calibrate() override { return cal; }
     int depth() override { return 32; }
@@ -152,7 +152,7 @@ struct Host final : VisitHost {
     void set_state(int s) override { state = s; }
     void demon_end() override {}
     void demon_click() override {}
-    void box_2322() override {}
+    void limited_edition_box() override {}
     int rand() override { return 0; }
     std::vector<std::string> todos;
     void todo(const std::string& what, const char*) override { todos.push_back(what); }
@@ -171,14 +171,14 @@ struct Rig {
         w.W = 1024;
         w.H = 768;
         w.player = 0;
-        w.w952e = 0;
+        w.served_ship = 0;
         w.design_ratings[0].tank = 1320;
         w.design_ratings[0].special = 3;
         ShipRecord& S = w.ship(0);
-        S.w26 = 74;
-        S.w28 = 61;
-        S.w2a = 74;
-        S.w2c = 58;
+        S.engine_health = 74;
+        S.gun_health = 61;
+        S.thruster_health = 74;
+        S.special_health = 58;
         S.fuel = 1121;
         set_credit(S, 150);
         S.roster_index = 0;
@@ -316,7 +316,7 @@ TEST_CASE("seg16:0x2e3c: the reset's CRT flash plays 0x14 at the monitor's middl
 
 TEST_CASE("phase 11 waits 2500 ms after phase 10, then TRANSFER COMPLETE") {
     Rig r;
-    r.w.ship(0).set_resources(100);
+    r.w.ship(0).resources = 100;
     r.v.phase = 10;
     visit(r.c, 0);
     CHECK(r.v.phase == 11);
@@ -331,7 +331,7 @@ TEST_CASE("phase 11 waits 2500 ms after phase 10, then TRANSFER COMPLETE") {
 
 TEST_CASE("phase 13 moves the resources into the credit") {
     Rig r;
-    r.w.ship(0).set_resources(100);
+    r.w.ship(0).resources = 100;
     r.v.phase = 13;
     visit(r.c, 0);
     CHECK(credit_of(r.w.ship(0)) == 250);
@@ -350,9 +350,9 @@ TEST_CASE("phase 15: 1300 ms, then the dialog; without purchases on to phase 22"
 TEST_CASE("phase 24: +2 per 50 ms tick, an odd value ends at 101 (ADR 0014 decision 6)") {
     Rig r;
     ShipRecord& S = r.w.ship(0);
-    S.w26 = 99;
-    S.w28 = 61;
-    S.w2a = 100;
+    S.engine_health = 99;
+    S.gun_health = 61;
+    S.thruster_health = 100;
     r.s.basic = 1;
     r.v.phase = 24;
     int ticks = 0;
@@ -361,12 +361,12 @@ TEST_CASE("phase 24: +2 per 50 ms tick, an odd value ends at 101 (ADR 0014 decis
         visit(r.c, 0);
         ++ticks;
     }
-    CHECK(S.w26 == 101);
-    CHECK(S.w28 == 101);  // 61 + 2·20
-    CHECK(S.w2a == 100);
+    CHECK(S.engine_health == 101);
+    CHECK(S.gun_health == 101);  // 61 + 2·20
+    CHECK(S.thruster_health == 100);
     CHECK(r.v.phase == 25);
     CHECK(ticks == 21);  // 20 steps for 61 -> 101 and the tick that finds nothing to do
-    CHECK(r.ph.roster_byte(0, 0x38) == 100);
+    CHECK(r.ph.roster_byte(0, rosw::kSystems) == 100);
 }
 
 TEST_CASE("phase 35: +16 per tick to the player's tank") {
@@ -412,7 +412,7 @@ TEST_CASE("phase 58: the charge into debt, then phase 60's 1000 ms before the la
     CHECK(r.s.cost == 0);
     CHECK(r.v.phase == 59);
     r.v.phase = 60;
-    r.v.d1c48 = 0;
+    r.v.tick_due = 0;
     visit(r.c, 0);  // arms GetCurrentTime + 1000
     CHECK(r.v.phase == 60);
     r.h.t += 1000;
@@ -429,7 +429,7 @@ TEST_CASE("phase 4: the shape line; phase 6 asks for nothing when all is well") 
     visit(r.c, 0);
     CHECK(r.v.text == "YOU'RE IN FAIR SHAPE, YOUR NAME. ");  // mean 66 [ORACLE core-0003]
     ShipRecord& S = r.w.ship(0);
-    S.w26 = S.w28 = S.w2a = S.w2c = 100;
+    S.engine_health = S.gun_health = S.thruster_health = S.special_health = 100;
     S.fuel = 1314;
     r.v.phase = 6;
     visit(r.c, 0);
@@ -756,10 +756,10 @@ TEST_CASE("state 6 at the screen pace: the descent, the waits, the typing, the d
     r.h.cal = 14000;
     r.v.s4 = 132;  // the TRANSFORMER's 132-px frame 0 [ORACLE core-0007: 574/274 at the descent]
     ShipRecord& S = r.w.ship(0);
-    S.w26 = 90;
-    S.w28 = 87;
-    S.w2a = 90;
-    S.w2c = 87;
+    S.engine_health = 90;
+    S.gun_health = 87;
+    S.thruster_health = 90;
+    S.special_health = 87;
     S.fuel = 1320;
     r.w.roles.ships = kPoolShips;
     r.w.pools.rec(kPool7, 0).x = 5000;
@@ -871,14 +871,14 @@ TEST_CASE("phase 0: s4 from the roster's size and gap bytes") {
     Rig r;
     r.w.roster[0].size = 33;
     r.w.roster[0].gap = 5;
-    CHECK(r.ph.roster_byte(0, 0x7b) == 5);
+    CHECK(r.ph.roster_byte(0, rosw::kGap) == 5);
     r.v.phase = 0;
     visit(r.c, 0);
     CHECK(r.v.s4 == 132);
     // set_roster_byte reaches the record's own byte (+0x72 is the left wing, records.h)
-    r.ph.set_roster_byte(0, 0x72, 0);
+    r.ph.set_roster_byte(0, rosw::kWing0, 0);
     CHECK(r.w.roster[0].wing0 == 0);
-    r.ph.set_roster_byte(0, 0x7b, 6);
+    r.ph.set_roster_byte(0, rosw::kGap, 6);
     CHECK(r.w.roster[0].gap == 6);
 }
 

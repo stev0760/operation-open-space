@@ -163,7 +163,7 @@ TEST_CASE("input: the gate and the demo") {
     CHECK(down('H', g, ks, a, true, false) == KeyResult::kHandled);
     CHECK(a.ambulance_keys.back() == std::pair<int, int>{1, 0});
     CHECK(a.codes.empty());
-    g.demo = 0;  // DGROUP:0x95bc = 0: only + - W
+    g.player_game = 0;  // DGROUP:0x95bc = 0: only + - W
     CHECK(down('T', g, ks, a) == KeyResult::kHandled);
     CHECK(a.codes.empty());
     down(0x6b, g, ks, a);

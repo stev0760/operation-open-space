@@ -7,8 +7,8 @@
 // seg13:0x3748 (core.md "The ship's part", verified in M4 stage 4: C036-C047).
 //
 // A = the ambulance, pool 7 record 0 (far DGROUP:0x1e14). S = the served ship, pool DGROUP:0x9324
-// record DGROUP:0x952e (World::w952e). DGROUP:0x9e49 (the ambulance's state) is World::w9e49 and
-// DGROUP:0x1e88 World::w1e88; the other words are AmbulanceState's. 16-bit arithmetic as the
+// record DGROUP:0x952e (World::served_ship). DGROUP:0x9e49 (the ambulance's state) is World::amb_state and
+// DGROUP:0x1e88 World::visit_due; the other words are AmbulanceState's. 16-bit arithmetic as the
 // original's (ADR 0013 decision 7): every `idiv r16` is signed 16-bit, the listing's `cdq` after a
 // 16-bit `imul` is `cwd` (lo16 of the product).
 //
@@ -29,7 +29,7 @@ namespace is::world {
 struct UpdateCtx;
 struct FrameGlobals;
 
-// The ambulance's DGROUP words beside World::w9e49 / w952e / w1e88. All BSS (0 at load) unless
+// The ambulance's DGROUP words beside World::amb_state / served_ship / visit_due. All BSS (0 at load) unless
 // stated [BYTES DGROUP:0x9e41-0x9e5d]. The visit (seg16:0xcfe, the VISIT track) writes the lift
 // words at its phase 10. The price words DGROUP:0x9e55 / 0x9e57 are the Shop's (purchases.h),
 // and so are DGROUP:0x9e5b / 0x9e5d: `served_alive` and `sold` are references to Shop::alive
@@ -42,7 +42,7 @@ struct AmbulanceState {
     std::int16_t lift_step = 0;    // DGROUP:0x9e41: +1 / 0 / -1 per frame on the lift
     std::int16_t spin = 0;         // DGROUP:0x9e43: 0 ... 130, the logo spin phase
     std::int16_t frame = 0;        // DGROUP:0x9e45: the logo-strip cell drawn (0 ... 13)
-    std::int16_t lift = 0;         // DGROUP:0x9e47: 0 ... 15 (seg8:0xd04 reads it: SpriteGlobals::dg_9e47)
+    std::int16_t lift = 0;         // DGROUP:0x9e47: 0 ... 15 (seg8:0xd04 reads it: SpriteGlobals::lift)
     std::int16_t dist = 0;         // DGROUP:0x9e4b: the distance to the target, cells
     std::int16_t cooldown = 0;     // DGROUP:0x9e4d: frames without steering after a hit
     std::int16_t spin_step = 0;    // DGROUP:0x9e4f: clamp(vx / 8); read only at seg16:0x210
@@ -56,7 +56,7 @@ struct AmbulanceState {
     std::int16_t pickup_size = 0;  // DGROUP:0x959e: `Size` DGROUP:0x9156 at the pickup (the visit reads it)
     std::uint32_t due = 0;         // dword DGROUP:0x6e10: the mover's deadline
     // dword DGROUP:0x6da8: the re-entry deadline (the visit's phase 64 writes now + 3000; the park
-    // and seg16:0x3306 clear it). The frame's FrameGlobals::dg_6da8 stands for the same word: the
+    // and seg16:0x3306 clear it). The frame's FrameGlobals::reentry_due stands for the same word: the
     // program syncs them around the frame's step 20 [DESIGN] (see ambulance_frame).
     std::uint32_t reentry_due = 0;
 
@@ -71,7 +71,7 @@ struct AmbulanceState {
 AmbulanceState& ambulance_state();
 
 // seg9:0x6865-0x6870 in the wave placement seg9:0x6624: DGROUP:0x9e5b = 0, DGROUP:0x9e4b = 0,
-// DGROUP:0x9e45 = 0 (before World::w9e49 = 10 and A.state = 1, which setup.cpp writes)
+// DGROUP:0x9e45 = 0 (before World::amb_state = 10 and A.state = 1, which setup.cpp writes)
 // [BYTES seg9:0x6865 seg9:0x6867 seg9:0x686a seg9:0x686d] (verified claim 55).
 void ambulance_placement(AmbulanceState& a);
 // The briefing entry seg9:0x5cca's part: DGROUP:0x9e5b = 1 and dword DGROUP:0x1e88 = 0 (beside
@@ -180,7 +180,7 @@ void ambulance_reentry(AmbulanceCtx& c);
 // ---- the served ship's part
 
 // seg13:0x3748(i) [BYTES seg13:0x3748-0x3b7c] (core.md "The ship's part", C036-C043): the ship mover's
-// call for ship DGROUP:0x952e while 1 <= DGROUP:0x9e49 <= 6 (flight.cpp, FlightHost::seg13_3748).
+// call for ship DGROUP:0x952e while 1 <= DGROUP:0x9e49 <= 6 (flight.cpp, FlightHost::served_ship_move).
 // State 3 pulls the ship into A at 70 a frame and, within 5 cells, sets state 4 with a 1100 ms
 // deadline; state 6 (A byte +0x2e = 0) pushes it out at 50 a frame with the lift at 15, plays
 // CAPTURED at lift 2 and MISSILE at lift 14, and sets state 8 once it is out.
@@ -208,12 +208,12 @@ AmbulanceLinks& ambulance_links();
 AmbulanceHost& linked_ambulance_host();
 
 // The program's entry points on its World with ambulance_state() and linked_ambulance_host():
-// the H key (input.cpp's 'H' case), the frame's seg16:0xa2 (UpdateHost::seg16_a2),
-// seg16:0x33a2 / seg16:0x3306 (UpdateHost::seg16_33a2 / seg16_3306) and seg13:0x3748
-// (FlightHost::seg13_3748). The frame keeps copies of DGROUP:0x9e49, 0x952e, 0x9e5b
+// the H key (input.cpp's 'H' case), the frame's seg16:0xa2 (UpdateHost::ambulance_move),
+// seg16:0x33a2 / seg16:0x3306 (UpdateHost::ambulance_reentry_clear / ambulance_reentry) and seg13:0x3748
+// (FlightHost::served_ship_move). The frame keeps copies of DGROUP:0x9e49, 0x952e, 0x9e5b
 // (WaveGlobals) and 0x6da8 (FrameGlobals): these entry points write them back after the call
-// [DESIGN]; the frame's sync_in must copy World::w952e, ambulance_state().served_alive and
-// ambulance_state().reentry_due in as it copies w9e49 (the fixer's request).
+// [DESIGN]; the frame's sync_in must copy World::served_ship, ambulance_state().served_alive and
+// ambulance_state().reentry_due in as it copies amb_state (the fixer's request).
 int ambulance_key_program(World& w, std::uint32_t now, bool ctrl, bool alt);
 // seg16:0xb4e(ship) on the program's World and AmbulanceHost, for a computer pilot's call
 // (pilot_think.h PilotHost::ambulance_call) (M5 s3 integrate).

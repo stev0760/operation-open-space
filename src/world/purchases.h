@@ -30,7 +30,6 @@ class World;
 // 0x955d ... 0x9562, the new-body byte 0x9563, the sold bytes 0x9564 + w end at 0x957e, then
 // UNIFY 0x957f [BYTES seg16:0x5b24 seg16:0x3784].
 constexpr int kShopWeapons = 26;   // w = 1 ... 26 (0x1a) [BYTES seg16:0x39f9 seg16:0x5b24]
-constexpr int kPowerups = 6;       // k = 0 ... 5 [BYTES seg16:0x3784 seg16:0x4bd8]
 struct Shop {
     std::uint8_t basic = 0;        // DGROUP:0x953e BASIC REPAIRS
     std::uint8_t wing = 0;         // DGROUP:0x953f the wing (shield, cloak) repair

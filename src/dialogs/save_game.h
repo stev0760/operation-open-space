@@ -39,18 +39,18 @@ using fmt::save::RosterBytes;
 // them and a save writes them back, so a file round-trips until their writers are ported
 // (s3-save.md section 7). Their homes in src/world and src/hud are the fixer's requests.
 struct SaveGlobals {
-    std::array<std::int16_t, 24> w4fd0{};  // DGROUP:0x4fd0, 8 x 3 (header +0xe6)
-    std::array<std::int16_t, 24> w6b10{};  // DGROUP:0x6b10, 8 x 3 (header +0x116)
-    std::array<std::int16_t, 8> w6b40{};   // DGROUP:0x6b40, 8 words (header +0x146; seg4:0x774a adds)
+    std::array<std::int16_t, 24> killer_waves{};  // DGROUP:0x4fd0, 8 x 3 (header +0xe6)
+    std::array<std::int16_t, 24> victim_designs{};  // DGROUP:0x6b10, 8 x 3 (header +0x116)
+    std::array<std::int16_t, 8> kill_tally{};  // DGROUP:0x6b40, 8 words (header +0x146; seg4:0x774a adds)
     // DGROUP:0xa14d / 0xa157 (header +0x174, +0x17e) and DGROUP:0xa161 (+0x188) are the World's
-    // (ba14d, ba157, ba161, M4 s3 ROSTER). DGROUP:0xa162 (+0x189) and the three cheat words
-    // below have their one homes in src/world (law.h LawWords::ba162, cheats.h CheatState,
-    // CollideGlobals::w104c); the program's glue (save_game_win32.cpp ProgramCtx) copies them in
+    // (crimes, crimes_served, arrest_crime, M4 s3 ROSTER). DGROUP:0xa162 (+0x189) and the three cheat words
+    // below have their one homes in src/world (law.h LawWords::arrest_officer, cheats.h CheatState,
+    // CollideGlobals::god_mode); the program's glue (save_game_win32.cpp ProgramCtx) copies them in
     // before and out after each call (M5 s4 integrate).
-    std::uint8_t a162 = 0;                 // DGROUP:0xa162 (header +0x189)
-    // DGROUP:0x92e2 lives in world/rescale.h (SizeSession::dg_92e2), its one home (M4 s8 fixer,
+    std::uint8_t arrest_officer = 0;                 // DGROUP:0xa162 (header +0x189)
+    // DGROUP:0x92e2 lives in world/rescale.h (SizeSession::reread_at_load), its one home (M4 s8 fixer,
     // review L4).
-    std::int16_t w951c = 0, w104c = 0, w104e = 0;  // cleared by a restore [BYTES seg6:0x98b9-0x98c4]
+    std::int16_t cheat_mode = 0, god_mode = 0, wildcard_cheat = 0;  // cleared by a restore [BYTES seg6:0x98b9-0x98c4]
     // The granularity the game's file was read with; a new game's is 32 (ADR 0014 decision 1).
     fmt::save::Granularity granularity = fmt::save::kNewGameGranularity;
     // DGROUP:0x93a2, the running game's place in the score list (0 in a fresh process).

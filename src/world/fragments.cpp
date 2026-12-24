@@ -23,16 +23,16 @@ void move_fragments(UpdateCtx& c, World& w) {
         const std::int16_t pr = pool_rec(1, i);
         if (o.state != 0) continue;  // [BYTES seg7:0x3323-0x3328]
         if (o.on_screen == 0 || !h.fragment_has_bitmap(i)) {  // [BYTES seg7:0x332a-0x333b]
-            if (imod16(c.f.dg_9142, 3) == 0) fragment_offscreen_step(c, i);  // [BYTES seg7:0x32f4-0x3305]
+            if (imod16(c.f.frame_cycle, 3) == 0) fragment_offscreen_step(c, i);  // [BYTES seg7:0x32f4-0x3305]
             continue;
         }
         o.src_x = g6;                    // src_y is `gap`, u(6), already [BYTES seg7:0x3353-0x3356]
         limit_speed(pools, 0x28, pr);    // [BYTES seg7:0x335a-0x3366]
         integrate(c.flight, 1, pr);      // [BYTES seg7:0x336e]
         h.draw_fragment(pr, i);          // SelectObject, seg8:0xb76(h, 3, DGROUP:0x9288, 0), back [BYTES seg7:0x333d-0x3388]
-        if (o.w1c != 0) continue;        // [BYTES seg7:0x3391-0x3396]
-        c.f.dg_943a = 1;
-        c.f.dg_943c = static_cast<std::int16_t>(i);
+        if (o.collided != 0) continue;        // [BYTES seg7:0x3391-0x3396]
+        c.f.collider_pool = 1;
+        c.f.collider_rec = static_cast<std::int16_t>(i);
         const std::uint16_t hit = h.collide(pr);  // [BYTES seg7:0x33a6-0x33b0]
         if (hit == 0xffffu) continue;
         CollideCtx x = frame_collide_ctx(c, w);

@@ -42,7 +42,7 @@ using DebrisTable = std::array<DebrisEntry, kDebrisCount>;
 
 // The cell side p of the debris: (32 << Size) >> 1, or (64 Size + 32) / 3 in the seg18 mode
 // [BYTES seg8:0x8e3-0x905 seg13:0x45da-0x45fd].
-std::int16_t debris_cell(std::int16_t size, std::int16_t dg_9130);
+std::int16_t debris_cell(std::int16_t size, std::int16_t inner_demon);
 
 // The head of seg8:0x2cd8's debris part [BYTES seg8:0x2f19-0x2f8c] (verified claim 45): entry k
 // gets the counter 1 and end 70 (dword 0x00460001), +0x1e the ship's `extent`, the ship's world
@@ -104,11 +104,11 @@ bool wing_picture(World& w, DebrisTable& t, Blitter* out, const ImageSlotTable* 
 struct DebrisCtx {
     DebrisTable& table;
     SmokeRecords& smoke;              // DGROUP:0x58bc (World::smoke, smoke.h)
-    std::int16_t& dg_9456;            // DGROUP:0x9456, the smoke count
+    std::int16_t& smoke_count;        // DGROUP:0x9456, the smoke count
     Pools& pools;
     shell::Rng& rng;
     std::int16_t size = 1;            // DGROUP:0x9156
-    std::int16_t dg_9130 = 0;         // DGROUP:0x9130
+    std::int16_t inner_demon = 0;     // DGROUP:0x9130
     std::int16_t W = 0, H = 0;        // DGROUP:0x90ea, 0x90ec
     std::int16_t detail = 3;          // DGROUP:0x9208
     Blitter* out = nullptr;           // the window's Blitter; null draws nothing

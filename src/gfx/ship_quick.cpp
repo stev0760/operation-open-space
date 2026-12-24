@@ -206,7 +206,7 @@ QuickCells quick_cells_for(const fmt::Dib& body, int body_id, PaletteManager& pm
         src = &remapped;
     }
     if (table.size() < 16) table.resize(16, 0);
-    const QuickColourMap map = quick_colour_map(pm, pal, table, b1, b2, st.id_a, st.id_b, st.dg_1a6);
+    const QuickColourMap map = quick_colour_map(pm, pal, table, b1, b2, st.id_a, st.id_b, st.last_entry);
     return render_quick_cells(*src, map, gap_word, heading);
 }
 

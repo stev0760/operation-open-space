@@ -57,6 +57,8 @@
 #include "world/hazard_blocks.h"
 #include "world/hooks.h"
 #include "world/icon_mover.h"
+#include "world/design_words.h"
+#include "world/pilot.h"
 #include "world/player_sheet.h"
 #include "world/missile.h"
 #include "world/purchases.h"
@@ -177,13 +179,13 @@ std::string ship_design_name(int i) {
     return n >= 0 && n < world::kShipCount ? wd.design_names[static_cast<std::size_t>(n)] : std::string();
 }
 
-// seg17:0x8e60(i, buf) for the HUD's lines: world/roster.h name_8e60 with string 788 from the
+// seg17:0x8e60(i, buf) for the HUD's lines: world/roster.h ship_pilot_name with string 788 from the
 // language module; a zero divisor is logged once [DESIGN ADR 0016].
-std::string ship_name_8e60(int i) {
+std::string ship_pilot_name(int i) {
     world::World& wd = world::current();
     if (i < 0 || i >= world::kShipCount) return {};
     const world::ShipRecord& S = wd.ship(i);
-    const world::ShipName8e60 n = world::name_8e60(wd, S, i, S.roster_index < 0 ? lang_text(788) : std::string());
+    const world::ShipPilotName n = world::ship_pilot_name(wd, S, i, S.roster_index < 0 ? lang_text(788) : std::string());
     if (n.zero_divisor) {
         static bool once = false;
         world::guard_todo(once, "seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
@@ -211,15 +213,15 @@ public:
     std::string lang(int id) override { return lang_text(id); }
     int rand() override { return shell::game_rng().rand(); }  // seg5:0xdc
     int ship_goal_pool(int rec) const override {
-        return rec >= 0 && rec < world::kShipCount ? world::word_at(w().ship(rec), 0x32) : -1;
+        return rec >= 0 && rec < world::kShipCount ? w().ship(rec).goal_pool : -1;
     }
-    int ship_word_06(int rec) const override {
-        return rec >= 0 && rec < world::kShipCount ? world::word_at(w().ship(rec), 0x06) : -1;
+    int ship_est_pool(int rec) const override {
+        return rec >= 0 && rec < world::kShipCount ? w().ship(rec).est_pool : -1;
     }
     // A ship's word (the death lines' killer, 0x49's goal, 0x20's order words) (M5 s3 integrate,
     // CONTACT binding 5).
     int ship_word(int rec, int off) const override {
-        return rec >= 0 && rec < world::kShipCount ? world::word_at(w().ship(rec), off) : -1;
+        return rec >= 0 && rec < world::kShipCount ? world::ship_w(w().ship(rec), off) : -1;
     }
     void set_sender(int pool, int rec) override {  // DGROUP:0x6e70 / 0x6e72
         if (Hud* h = hud()) {
@@ -227,10 +229,10 @@ public:
             h->info().mark(1).pool = pool;
         }
     }
-    int info_mode() const override { return w().w0a76; }
+    int info_mode() const override { return w().info_mode; }
     // seg7:0x119c(m, 0). The flight role keeps its own copy of DGROUP:0xa76 for the frame and
     // writes it back after the frame (world/flight_hooks.cpp sync_out), so both are set.
-    void set_info_mode(int m) override { info_mode_119c(m); }
+    void set_info_mode(int m) override { switch_info_mode(m); }
     bool info_exists() const override { return hud() && hud()->info().exists(); }
     void info_flash() override {
         if (Hud* h = hud()) h->info().flash();
@@ -255,7 +257,7 @@ public:
         // 237 / 238 and 241 / 242; another value names nothing [BYTES seg3:0x1777-0x1815]
         // (read for the integration; no verifier has checked it).
         if (pool == 4) {
-            const int v = w().w9214;
+            const int v = w().meal;
             const bool a0 = rec >= 0 && rec < w().pools.records(4) && w().pools.rec(4, rec).angle == 0;
             const int id = v == 0 ? 0x9b : v == 1 ? 0xeb : v == 2 ? 0xec : v == 3 ? (a0 ? 0xed : 0xee)
                                                                            : v == 4 ? (a0 ? 0xf1 : 0xf2) : -1;
@@ -276,7 +278,7 @@ public:
     void set_end(std::uint32_t t) override {
         world::FrameGlobals& f = world::frame_globals();
         f.speed_shown = t;  // DGROUP:0x870c
-        f.dg_9608 = 0;      // DGROUP:0x9608
+        f.repeat_request = 0;  // DGROUP:0x9608
     }
     void sound(int id) override {  // seg10:0x744c
         const int r = audio::play(id);
@@ -309,7 +311,7 @@ public:
     void set_request_end() override {
         world::FrameGlobals& f = world::frame_globals();
         f.speed_shown = 0;  // DGROUP:0x870c [BYTES seg3:0x9ca]
-        f.dg_9608 = 1;      // DGROUP:0x9608 [BYTES seg3:0x9d0]
+        f.repeat_request = 1;  // DGROUP:0x9608 [BYTES seg3:0x9d0]
     }
     void guard(const char* what, const char* address) override {  // ADR 0016 sites, once each
         if (guarded_.insert(address).second) app::log_todo(what, address);
@@ -349,12 +351,12 @@ public:
     // The World (src/world/hooks.h) holds the DGROUP words the set-up writes; a links() slot,
     // when filled, takes precedence.
     bool race() const override { return call(links().race, w().handover.race != 0); }
-    bool demo_gate() const override { return call(links().demo_gate, w().w9130 != 0); }
-    bool alt_view() const override { return call(links().alt_view, false); }
+    bool inner_demon() const override { return call(links().inner_demon, w().inner_demon != 0); }
+    bool autopilot() const override { return call(links().autopilot, false); }
     int player() const override { return call(links().player, int{w().player}); }
     int ship_pool() const override { return call(links().ship_pool, int{w().roles.ships}); }
-    int watch_ship() const override { return call(links().watch_ship, int{w().w952e}); }
-    int view_mode() const override { return call(links().view_mode, int{w().w9e49}); }
+    int served_ship() const override { return call(links().served_ship, int{w().served_ship}); }
+    int amb_state() const override { return call(links().amb_state, int{w().amb_state}); }
     bool blink() const override { return call(links().blink, false); }
 
     // dword DGROUP:0x1e58: the World's score, which the kill scorer and the captures add to
@@ -362,9 +364,9 @@ public:
     // DISPLAY).
     std::uint32_t score() const override { return call(links().score, w().score); }
     bool score_alt() const override { return call(links().score_alt, false); }
-    bool score_alt_hi() const override { return call(links().score_alt_hi, false); }
+    bool god_mode() const override { return call(links().god_mode, false); }
     std::uint32_t wave_ticks() const override { return call(links().wave_ticks, w().frames); }
-    void set_wave_seconds(int s) override { w().w934e = static_cast<std::int16_t>(s); }
+    void set_wave_seconds(int s) override { w().seconds = static_cast<std::int16_t>(s); }
     // The ship record's fields, and for the player the design words the panels read
     // (refresh_player_design): the tank DGROUP:0x96f0, the lamp rows DGROUP:0x96f4 ... 0x96fa,
     // and the cloak and shield flags +0xe7 and +0xe9, which the world set-up copies
@@ -377,8 +379,8 @@ public:
         if (i < 0 || i >= world::kShipCount) return v;
         world::ShipRecord& r = w().ship(i);
         for (int k = 0; k < 4; ++k) v.health[k] = r.roster_word(k);
-        v.b_e7 = r.be7 != 0;
-        v.b_e9 = r.be9 != 0;
+        v.has_cloak = r.has_cloak != 0;
+        v.has_shield = r.has_shield != 0;
         v.fuel = r.fuel;
         if (i == w().player && g_design.found) {
             const DesignPanels& d = g_design.panels;
@@ -400,8 +402,8 @@ public:
         if (slot < 0 || slot >= static_cast<int>(r.weapon.size())) return WeaponView{};
         const int wpn = static_cast<std::int8_t>(r.weapon[static_cast<std::size_t>(slot)]);
         const int count = r.weapon_count[static_cast<std::size_t>(slot)];
-        if (!table_ || table_edition_ != w().w920c) {
-            table_edition_ = w().w920c;
+        if (!table_ || table_edition_ != w().edition) {
+            table_edition_ = w().edition;
             table_ = std::make_unique<WeaponTable>(table_edition_);
         }
         return weapon_view(*table_, wpn, count);
@@ -421,7 +423,7 @@ public:
     }
 
     // seg11:0x3f2e's attitude is not ported: attitude 0 [OPEN]. seg3:0x0 and seg13:0x371c run on
-    // the World (hud/target.h target_valid, target_kind_371c; core.md "Target validity") (M4 s2
+    // the World (hud/target.h target_valid, target_kind; core.md "Target validity") (M4 s2
     // DISPLAY): a captured or destroyed icon (`state` 1) fails, and the 280 ms retarget moves on.
     // seg13:0x2688(a, b) on the World (relations.h) (M5 s3 integrate).
     int attitude(int a, int b) const override {
@@ -433,7 +435,7 @@ public:
         return target_valid(validity(), p, r);
     }
     int target_kind(int p, int r) const override {
-        return call(links().target_kind, target_kind_371c(p, r), p, r);
+        return call(links().target_kind, ::is::hud::target_kind(p, r), p, r);
     }
     static TargetValidity validity() {
         TargetValidity v;
@@ -446,10 +448,10 @@ public:
                        ? int{w().pools.rec(p, r).state}
                        : 1;
         };
-        v.ship_147 = [](int r) { return r >= 0 && r < world::kShipCount ? int{w().ship(r).radar_hide} : 0; };
+        v.held_by_ambulance = [](int r) { return r >= 0 && r < world::kShipCount ? int{w().ship(r).held_by_ambulance} : 0; };
         // The defender entry DGROUP:0x52ec + 0x24·r (world/defenders.h); past the 32 entries it
         // reads 0 [DESIGN ADR 0016 decision 2] (M5 s5).
-        v.def_00 = [](int r) { return int{world::defender_table().at(r).state}; };
+        v.def_state = [](int r) { return int{world::defender_table().at(r).state}; };
         v.def_pool = [](int r) { return int{world::defender_table().at(r).owner_pool}; };
         v.def_rec = [](int r) { return int{world::defender_table().at(r).owner_rec}; };
         v.targetable_hazard = [](int r) { return world::targetable_hazard(w(), r); };
@@ -458,12 +460,12 @@ public:
     void bump_bad_index() override {
         if (links().bump_bad_index) links().bump_bad_index();
     }
-    std::string text_9628() const override { return call(links().text_9628, t9628_); }
-    std::string text_8718() const override { return call(links().text_8718, t8718_); }
-    std::string text_960a() const override { return call(links().text_960a, t960a_); }
-    std::string text_8740() const override { return call(links().text_8740, g_msg.sender); }
-    std::string text_8768() const override { return call(links().text_8768, g_msg.line1); }
-    std::string text_87b8() const override { return call(links().text_87b8, g_msg.line2); }
+    std::string target_title() const override { return call(links().target_title, target_title_); }
+    std::string target_name() const override { return call(links().target_name, target_name_); }
+    std::string target_affiliation() const override { return call(links().target_affiliation, target_affiliation_); }
+    std::string message_sender() const override { return call(links().message_sender, g_msg.sender); }
+    std::string message_line1() const override { return call(links().message_line1, g_msg.line1); }
+    std::string message_line2() const override { return call(links().message_line2, g_msg.line2); }
     // seg13:0x5a6a's record fields (Info::target_picture): the object record, the pool-0 icon
     // record DGROUP:0x57a8 + 0x23·rec, seg13:0x371c, DGROUP:0x9324, DGROUP:0x9208 and DGROUP:0x131c,
     // INI ShipAnim (default 1) [BYTES seg6:0xd0a seg13:0x5c67], read as world/flight_hooks.cpp's
@@ -476,43 +478,43 @@ public:
         out.kind = target_kind(p, r);
         out.ship_pool = w().roles.ships;
         out.detail = w().detail;
-        out.dg_131c = g.ini ? g.ini->get_int(settings::kGameSection, "ShipAnim", 1) : 1;
+        out.ship_anim = g.ini ? g.ini->get_int(settings::kGameSection, "ShipAnim", 1) : 1;
         out.obj.state = o.state;
         out.obj.extent = o.extent;
         out.obj.size = o.size;
         out.obj.gap = o.gap;
         out.obj.src_y = o.src_y;
-        out.obj.b51 = o.race_status;
+        out.obj.race_status = o.race_status;
         if (p == 0 && r < world::kIconRecords) {
             const world::IconRecord& ic = w().icons[static_cast<std::size_t>(r)];
-            out.icon.w00 = ic.w00;
-            out.icon.w02 = ic.w02;
-            out.icon.w19 = ic.w19;
+            out.icon.effect_countdown = ic.effect_countdown;
+            out.icon.flame_frame = ic.flame_frame;
+            out.icon.shattered = ic.shattered;
             fill_fragment_inputs(r, out);
         }
         // Pool 7: record 0's word +0x10 (seg13:0x5d2f) and the logo strip DGROUP:0x39e8[5]
         // (M4 s1 SCREENS).
-        if (p == 7 && w().pools.records(7) > 0) out.pool7_w10 = world::word_at(w().pools.rec(7, 0), 0x10);
+        if (p == 7 && w().pools.records(7) > 0) out.pool7_src_x = w().pools.rec(7, 0).src_x;
         // The ship pool: ship words +0x50 and +0xe8, object word +0x28 (seg13:0x5c22 case 14)
         // (M5 s3 fixer).
         const bool ship = p == w().roles.ships && r < world::kShipCount;
         if (ship) {
             const world::ShipRecord& s = w().ships[static_cast<std::size_t>(r)];
             out.ship_slot = s.sprite_slot;
-            out.cloaked = s.be8;
-            out.obj_w28 = world::word_at(o, 0x28);
+            out.cloaked = s.cloaked;
+            out.obj_frame = o.frame;
         }
         // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state DGROUP:0x52fe
         // + 0x24·r (seg13:0x5c22 cases 2 and 9) (M5 s5).
         if (p == 2 || p == 9) {
-            out.obj_w28 = world::word_at(o, 0x28);
-            out.b6a = world::effect_state().dg_b6a;
+            out.obj_frame = o.frame;
+            out.colour_offset = world::effect_state().colour_offset;
             if (p == 2) out.def_state = world::defender_table().at(r).state;
         }
         // Pool 8: the object word +0x28 and the entry word +0x1e (DGROUP:0x3d6e + 0x34·r), the slot of
         // seg13:0x5c22's case 8 (hud/target.h plan_hazard_picture) (M5 s6 IMAGES).
         if (p == 8) {
-            out.obj_w28 = o.frame;
+            out.obj_frame = o.frame;
             out.hazard_slot = world::hazard_entry(w(), r).image_slot();
         }
         if (g_canvas) {
@@ -616,13 +618,13 @@ public:
             bump_bad_index();
             return;
         }
-        t960a_.clear();  // seg3:0x150-0x165: DGROUP:0x13be, DGROUP:0x13bf
-        t9628_.clear();
-        t8718_.clear();
+        target_affiliation_.clear();  // seg3:0x150-0x165: DGROUP:0x13be, DGROUP:0x13bf
+        target_title_.clear();
+        target_name_.clear();
         if (p == -1) {  // seg3:0x16a-0x1ae: strings 2205 and 2206, dead in the original: a pool of
                         // -1 fails both target checks above (structs.md target_pool; C081)
-            t9628_ = lang(0x89d);
-            t8718_ = lang(0x89e);
+            target_title_ = lang(0x89d);
+            target_name_ = lang(0x89e);
         } else if (p == world::kPoolShips && r >= 0 && r < world::kShipCount) {
             // seg3:0x1cb-0x256 (the literal 14): the design name seg3:0x1542(0, 14, r, buf, 0)
             // into DGROUP:0x8718 at the tail [BYTES seg3:0x1d3-0x1e4 seg3:0x41f-0x428]; DGROUP:0x960a
@@ -630,24 +632,24 @@ public:
             // seg13:0x218a(its team) [BYTES seg3:0x1e7-0x244]; DGROUP:0x9628 = seg17:0x8e60(r)
             // [BYTES seg3:0x247-0x253] (M5 s3 integrate; read for the integration, no verifier
             // has checked it).
-            t8718_ = ship_design_name(r);
+            target_name_ = ship_design_name(r);
             const int tr = world::design_team(w(), w().ship(r).design_index);
             if (w().handover.demons_gate != 0)
-                t960a_ = lang(0x89f);
+                target_affiliation_ = lang(0x89f);
             else if (tr == world::design_team(w(), w().ship(w().player).design_index))
-                t960a_ = lang(0x142);
+                target_affiliation_ = lang(0x142);
             else
-                t960a_ = app::ini_team_name(tr);
-            t9628_ = ship_name_8e60(r);
+                target_affiliation_ = app::ini_team_name(tr);
+            target_title_ = ship_pilot_name(r);
         } else if (p == 0 && r >= 0 && r < world::kIconRecords) {
             // seg3:0x259-0x2c6: the icon's file name (DGROUP:0x57b4 + 0x23·rec), then
             // seg3:0x1542(0, 0, rec, buf, 0) "Icon N" and string 2208 or 2209 by byte +0x53
             // appended by lstrcat (hud/target.h) [BYTES seg3:0x27f seg3:0x28d seg3:0x2b1 seg3:0x2bd
             // seg3:0x428].
-            t9628_ = w().icons[static_cast<std::size_t>(r)].name;
-            t8718_ = icon_label(lang(0x98), r);
+            target_title_ = w().icons[static_cast<std::size_t>(r)].name;
+            target_name_ = icon_label(lang(0x98), r);
             if (r < w().pools.records(0))
-                if (const int id = icon_suffix_id(w().pools.rec(0, r).b53)) t8718_ += lang(id);
+                if (const int id = icon_suffix_id(w().pools.rec(0, r).capturable)) target_name_ += lang(id);
         } else if (p == 1 && r >= 0 && r < static_cast<int>(w().fragment_icon.size())) {
             // The icon fragment: its icon's file name and string 892 (hud/target.h
             // fragment_target_texts) [BYTES seg3:0x2cf-0x2ed seg3:0x40b-0x428] (M4 s3 fixer, FUEL
@@ -656,33 +658,33 @@ public:
             const std::string name =
                 icon >= 0 && icon < world::kIconRecords ? w().icons[static_cast<std::size_t>(icon)].name : std::string();
             const FragmentTexts t = fragment_target_texts(name, lang(kStringIconFragment));
-            t9628_ = t.t9628;
-            t8718_ = t.t8718;
+            target_title_ = t.target_title;
+            target_name_ = t.target_name;
         } else if (p == 7) {
             // seg3:0x3aa-0x3d0: string 2211 "INNER SPACE" into the buffer (after a discarded
             // seg3:0x1542) and string 2212 "COMMAND" into DGROUP:0x960a [BYTES seg3:0x3b4
             // seg3:0x3c7].
-            t8718_ = lang(0x8a3);
-            t960a_ = lang(0x8a4);
+            target_name_ = lang(0x8a3);
+            target_affiliation_ = lang(0x8a4);
         } else if (p == 2) {
             // seg3:0x2f0-0x393: "Defender" + string 2210 (none in ENG_LANG.DLL: empty), and "Icon N"
             // or the owner ship's design name (hud/defender_draw.h defender_target_lines) (M5 s5).
             const world::Defender& e = world::defender_table().at(r);
             const TargetLines t = defender_target_lines(lang(0x9a), lang(0x8a2), e.owner_pool, e.owner_rec,
                                                         lang(0x98), ship_design_name(e.owner_rec));
-            t8718_ = t.t8718;
-            t960a_ = t.t960a;
+            target_name_ = t.target_name;
+            target_affiliation_ = t.target_affiliation;
         } else if (p == 9) {
-            t8718_ = virus_target_lines(lang(0xaa)).t8718;  // seg3:0x3d7-0x3db, seg3:0x40b-0x428 (M5 s5)
+            target_name_ = virus_target_lines(lang(0xaa)).target_name;  // seg3:0x3d7-0x3db, seg3:0x40b-0x428 (M5 s5)
         } else if (p == 8) {
             // seg3:0x3e3-0x3f9 -> seg3:0x40b: seg3:0x1542(0, 8, rec, buf, 0) into DGROUP:0x8718; seg3:0x0
             // has let through only a kind-2 record with a weapon above 0, and DGROUP:0x960a and
             // DGROUP:0x9628 stay empty [BYTES seg3:0x3e3-0x3f9 seg3:0x40b-0x428] (M5 s6 IMAGES).
-            t8718_ = g_msg_host.name(8, r);
+            target_name_ = g_msg_host.name(8, r);
         } else if (target_kind(p, r) != 0) {
             // seg3:0x3fb-0x419: an exit gate (seg13:0x371c != 0), string 585 "Exit Gate"
             // (hud/target.h gate_label) (M4 s4 fixer B).
-            t8718_ = gate_label(lang(kStringExitGate));
+            target_name_ = gate_label(lang(kStringExitGate));
         } else {
             log_once("the target texts of pool " + std::to_string(p) + " (seg3:0x1542)");
         }
@@ -740,8 +742,8 @@ public:
     bool targetable_hazard(int r) const override {
         return call(links().targetable_hazard, world::targetable_hazard(w(), r), r);
     }
-    int record_bound_9422() const override { return call(links().record_bound_9422, 0); }
-    bool mark2_window() const override { return call(links().mark2_window, false); }
+    int ships_in_use() const override { return call(links().ships_in_use, 0); }
+    bool watch_window() const override { return call(links().watch_window, false); }
     void draw_mark2() override {
         if (links().draw_mark2) links().draw_mark2();
     }
@@ -749,21 +751,21 @@ public:
     void demo_mark() override { run(links().demo_mark); }
     void pin_player() override { run(links().pin_player); }
     void draw_player() override { run(links().draw_player); }
-    void set_58c() override { run(links().set_58c); }
-    void draw_1f38() override { run(links().draw_1f38); }
+    void command_line_changed() override { run(links().command_line_changed); }
+    void draw_command_line() override { run(links().draw_command_line); }
     void radar() override { run(links().radar); }
     void radar_centre() override { run(links().radar_centre); }
 
-    // DGROUP:0xa76 is the World's w0a76, which the flight role shares.
-    int info_mode() const override { return w().w0a76; }
-    void set_info_mode(int m) override { w().w0a76 = static_cast<std::int16_t>(m); }
+    // DGROUP:0xa76 is the World's info_mode, which the flight role shares.
+    int info_mode() const override { return w().info_mode; }
+    void set_info_mode(int m) override { w().info_mode = static_cast<std::int16_t>(m); }
 
 private:
     static world::World& w() { return world::current(); }
     void log_once(const std::string& what) {
         if (logged_.insert(what).second) app::log_todo(what, "seg3:0xf4");
     }
-    std::string t9628_, t8718_, t960a_;  // DGROUP:0x9628, 0x8718, 0x960a (the fallback's)
+    std::string target_title_, target_name_, target_affiliation_;  // DGROUP:0x9628, 0x8718, 0x960a (the fallback's)
     gfx::ImagePtr gate_image_;  // graphic 500, the exit gate's picture (M4 s4 fixer B)
     bool gate_failed_ = false;
     mutable std::unique_ptr<WeaponTable> table_;  // DGROUP:0x2f54
@@ -846,8 +848,8 @@ gfx::ImagePtr weapon_sheet(const WeaponTable& t, int wpn, const WeaponPicture& p
             if (gfx::ImagePtr im = world::slot_image(k)) return im;
     }
     if (!g.store || !g.gfx) return nullptr;
-    const int id = t.word(wpn, -2);
-    if (t.word(wpn, 0x06) == 4) {
+    const int id = t.word(wpn, world::ww::kGraphic);
+    if (t.word(wpn, world::ww::kAnim) == 4) {
         app::log_todo("the animation-4 sheet of a weapon the world gave no slot", "seg10:0x4412");
         return nullptr;
     }
@@ -882,7 +884,7 @@ void weapon_picture_refresh() {
         // seg11:0x2fb6 tests slot != 0 only; the range test is the port's bound [DESIGN].
         if (slot > 0 && slot < static_cast<int>(r.weapon.size())) {
             const int wpn = static_cast<std::int8_t>(r.weapon[static_cast<std::size_t>(slot)]);
-            const WeaponTable table(wd.w920c);
+            const WeaponTable table(wd.edition);
             WeaponPictureInputs in;
             in.size_level = wd.size;  // DGROUP:0x9156
             in.player = wd.player;
@@ -956,9 +958,9 @@ void post_message_now(int recipient, int pool, int rec, int code) {
 }
 
 void info_mode_now(int mode) {
-    world::current().w0a76 = static_cast<std::int16_t>(mode);
+    world::current().info_mode = static_cast<std::int16_t>(mode);
     world::frame_globals().info_mode = static_cast<std::int16_t>(mode);
-    if (g_hud) g_hud->info().set_mode_119c(mode);
+    if (g_hud) g_hud->info().switch_mode(mode);
 }
 
 // seg9:0x6a12's inputs from the program: DGROUP:0x91f8 is the briefing's wave counter, the
@@ -968,8 +970,8 @@ std::vector<briefing::GameOverLine> game_over_lines_now() {
     world::World& wd = world::current();
     int captured = 0, destroyed = 0;
     if (wd.player >= 0 && wd.player < world::kShipCount) {
-        captured = world::word_at(wd.ship(wd.player), 0xd2);
-        destroyed = world::word_at(wd.ship(wd.player), 0xd0);
+        captured = wd.ship(wd.player).captured;
+        destroyed = wd.ship(wd.player).destroyed;
     }
     return briefing::game_over_lines(g.area.w, g.area.h, briefing::wave(), captured, destroyed, wd.score,
                                      true, [](int id) { return lang_text(id); });
@@ -977,7 +979,7 @@ std::vector<briefing::GameOverLine> game_over_lines_now() {
 
 // DGROUP:0x9524, the slot seg11:0xadf0 keeps (no other reader ported) [BYTES seg11:0xae08
 // seg11:0xae55].
-std::int16_t g_dg_9524 = 0;
+std::int16_t g_tab_slot = 0;
 
 // seg11:0xadf0 then seg11:0x2f8c on the program's World [BYTES seg11:0x71e4 seg11:0x71e7].
 void tab_key() {
@@ -987,13 +989,13 @@ void tab_key() {
     world::ShipRecord& r = wd.ship(p);
     // The ship byte +0xb8 + j; the record ends at 0x15a, the port's bound [DESIGN].
     const auto byte = [&r](int j) {
-        const int off = 0xb8 + j;
-        return off >= 0 && off < 0x15a ? int{world::sbyte_at(r, off)} : 0;
+        const int off = world::pw::kWeapon0 + j;
+        return off >= 0 && off < 0x15a ? int{world::ship_sb(r, off)} : 0;
     };
-    const TabSelection t = tab_select(r.weapon_slot, r.slots_cb(), byte, wd.play_mode);
+    const TabSelection t = tab_select(r.weapon_slot, r.slots, byte, wd.play_mode);
     r.weapon_slot = static_cast<std::int16_t>(t.slot);
-    g_dg_9524 = static_cast<std::int16_t>(t.dg_9524);
-    if (t.clear_b50 && wd.pools.records(wd.roles.ships) > p) wd.ship_object(p).b50 = 0;
+    g_tab_slot = static_cast<std::int16_t>(t.tab_slot);
+    if (t.clear_charge && wd.pools.records(wd.roles.ships) > p) wd.ship_object(p).charge = 0;
     app::log("hud: Tab seg11:0xadf0: slot " + std::to_string(t.slot));
     weapon_picture_refresh();
 }
@@ -1006,7 +1008,7 @@ bool weapon_keys(const shell::GameState& s, const shell::Input& in) {
     if (s.state() != shell::kWave) return false;
     if (in.msg != shell::kWmKeyUp && in.msg != 0x100) return false;
     world::World& wd = world::current();
-    if (world::flight_globals().dg_9130 != 0) return false;  // seg18:0xd4e, as route_wave [OPEN]
+    if (world::flight_globals().inner_demon != 0) return false;  // seg18:0xd4e, as route_wave [OPEN]
     static bool remap_read = false;
     static world::KeyRemap remap;
     if (!remap_read) {  // seg11:0xb306's strings 2900 / 2901 [BYTES seg6:0x178d seg6:0x179f]
@@ -1026,7 +1028,7 @@ bool weapon_keys(const shell::GameState& s, const shell::Input& in) {
     WeaponKeyState ks;
     const std::int16_t pstate = wd.pools.records(wd.roles.ships) > p ? wd.ship_object(p).state : std::int16_t{0};
     ks.gated = wd.ships[static_cast<std::size_t>(p)].lockout.get() > s.now() || pstate != 0;
-    ks.demo = wd.player_game;  // DGROUP:0x95bc
+    ks.player_game = wd.player_game;  // DGROUP:0x95bc
     ks.play_mode = wd.play_mode;
     ks.weapon = world::selected_weapon(wd.ship(p));  // the signed byte +0xb8 + slot
     switch (weapon_key(in.msg, key, ks)) {
@@ -1125,10 +1127,10 @@ void bind_pilot_hud() {
         world::World& wd = world::current();
         if (wd.player < 0 || wd.player >= world::kShipCount) return;
         world::ShipRecord& r = wd.ship(wd.player);
-        r.weapon_slot = static_cast<std::int16_t>(wave_start_slot(r.weapon_slot, r.slots_cb(), wd.restored));
+        r.weapon_slot = static_cast<std::int16_t>(wave_start_slot(r.weapon_slot, r.slots, wd.restored));
     };
     sh.weapon_picture = [] { weapon_picture_refresh(); };  // seg11:0x2f8c
-    sh.info_mode = [](int m) { info_mode_119c(m); };       // DGROUP:0xa76 = m and WM_PAINT
+    sh.info_mode = [](int m) { switch_info_mode(m); };     // DGROUP:0xa76 = m and WM_PAINT
     sh.todo = [](const std::string& what, const char* address) { app::log_todo(what, address); };
 }
 
@@ -1202,11 +1204,11 @@ VisitStatus visit_status() {
     world::World& w = world::current();
     world::ShipRecord& P = w.ship(w.player);
     for (int k = 0; k < 4; ++k) st.value[k] = world::system_word(P, k);
-    const std::int16_t tank = purchase_host().design_word(P.design_index, 0x1e);
+    const std::int16_t tank = purchase_host().design_word(P.design_index, world::desw::kTank);
     st.value[4] = tank != 0 ? world::div32(static_cast<std::int32_t>(P.fuel) * 100, tank) : 0;  // seg5:0x110
-    for (int k = 0; k < 4; ++k) st.row[k] = purchase_host().design_word(P.design_index, 0x22 + 2 * k);
-    st.shield = P.be9 != 0;
-    st.cloak = P.be7 != 0;
+    for (int k = 0; k < 4; ++k) st.row[k] = purchase_host().design_word(P.design_index, world::desw::kLampRow + 2 * k);
+    st.shield = P.has_shield != 0;
+    st.cloak = P.has_cloak != 0;
     return st;
 }
 
@@ -1309,11 +1311,11 @@ gfx::VisitShipArt visit_ship_look() {
     v.ability = S.design_index >= 0 && S.design_index < world::kShipCount
                     ? int{w.design_ratings[static_cast<std::size_t>(S.design_index)].special}
                     : -1;
-    v.left_wing = world::sbyte_at(S, 0xac) != 0;
-    v.right_wing = world::sbyte_at(S, 0xad) != 0;
+    v.left_wing = S.wing0 != 0;
+    v.right_wing = S.wing1 != 0;
     v.flame_on = S.has_flame != 0;
-    v.r7a = static_cast<std::int8_t>(purchase_host().roster_byte(S.roster_index, 0x7a));
-    v.r7b = static_cast<std::int8_t>(purchase_host().roster_byte(S.roster_index, 0x7b));
+    v.size = static_cast<std::int8_t>(purchase_host().roster_byte(S.roster_index, world::rosw::kSize));
+    v.gap = static_cast<std::int8_t>(purchase_host().roster_byte(S.roster_index, world::rosw::kGap));
     // seg15:0x20ca reads BOD +0x19 / +0x1a of the roster's SHP (roster +0x00 -> SHP +0x21 -> BOD)
     // [BYTES seg15:0x22d1 seg15:0x2c66-0x2c85]; the port takes the player's design records, the
     // same records unless the roster's SHP and the player's design differ [OPEN: whether a new body
@@ -1343,7 +1345,8 @@ public:
         return g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
     }
     bool ctrl_held() override { return (GetKeyState(VK_CONTROL) & 0x8000) != 0; }
-    int w8f70() override { return 0; }  // DGROUP:0x8f70 [OPEN: its writer]
+    // DGROUP:0x8f70, INI `QuickIntro` (formats.md), not bound here: its default, 0.
+    int quick_intro() override { return 0; }
     // DGROUP:0x8ffc: the program's one Calibrate, so every Calibrate branch of the visit is the
     // fast machine's (ADR 0001 decision 9, ruling R1 of M4 stage 6) [DESIGN].
     int calibrate() override { return shell::kCalibrate; }
@@ -1382,7 +1385,7 @@ public:
     void set_state(int s) override { g.game.set(s); }
     void demon_end() override { visit_todo("the Inner Demon ending (M6)", "seg16:0x7210"); }
     void demon_click() override { visit_todo("the Inner Demon subgame (M6)", "seg16:0x638a"); }
-    void box_2322() override { app::message_box_ids(g.main, 2322, -1); }
+    void limited_edition_box() override { app::message_box_ids(g.main, 2322, -1); }
     int rand() override { return shell::game_rng().rand(); }
     void todo(const std::string& what, const char* address) override { visit_todo(what, address); }
 };
@@ -1411,7 +1414,7 @@ void ProgramVisitHost::options_dialog() {
     e.player_game = w.player_game != 0;
     e.edition = static_cast<std::int16_t>(g.edition.edition);
     e.plus = static_cast<std::int16_t>(g.edition.plus);
-    e.served = w.w952e;
+    e.served = w.served_ship;
     e.lang = lang_text;
     e.body_chooser = [] { visit_todo("the New Ship Body chooser (M8; the Limited edition keeps TRANSFORMER)", "seg10:0x82a2"); };
     e.write_main_ship = [](const std::string& name) {
@@ -1616,7 +1619,7 @@ void install_hud_hooks(App& app) {
         m.play_mode = world::flight_globals().play_mode;    // DGROUP:0x9134
         m.all_ships = smart_rows_count();                   // DGROUP:0x95fa
         m.icons_left = wd.icons_b;                          // DGROUP:0x91fc
-        m.player_game = world::flight_globals().demo;       // DGROUP:0x95bc
+        m.player_game = world::flight_globals().player_game;  // DGROUP:0x95bc
         m.screen_state = static_cast<int>(g.game.state());  // DGROUP:0x90f4
         m.defenders = player_defender_count(wd.pools.in_use(2), wd.player, [](int k) {
             const world::Defender& e = world::defender_table().at(k);
@@ -1632,11 +1635,11 @@ void install_hud_hooks(App& app) {
     // The score panel's colours: DGROUP:0x951c (the cheat word) and DGROUP:0x104c (god mode),
     // and the cheat keys' score redraw DGROUP:0x5018 = 0xffffffff [BYTES seg11:0x535 seg11:0x53c
     // seg11:0x6f1a] (KEYS bindings 2, 4).
-    links().score_alt = [] { return world::cheat_state().w951c != 0; };
-    links().score_alt_hi = [] { return world::collide_globals().w104c != 0; };
+    links().score_alt = [] { return world::cheat_state().cheat_mode != 0; };
+    links().god_mode = [] { return world::collide_globals().god_mode != 0; };
     // The call-in's seg11:0x238e(DGROUP:0xa7c, 0): the left display painted now [BYTES
     // seg13:0xb440-0xb44b] (M5 s4 integrate).
-    world::callin_links().seg11_238e = [] {
+    world::callin_links().info_paint_now = [] {
         if (g_hud) g_hud->info().paint(kInfoTarget);
     };
     world::cheat_links().score_redraw = [] {

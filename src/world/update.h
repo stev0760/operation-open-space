@@ -28,61 +28,61 @@
 
 namespace is::world {
 
-// The movers of seg7:0xcd3-0xd2e that other stages port, by address.
+// The movers of seg7:0xcd3-0xd2e that other stages port; mover_address gives each one's address.
 enum class Mover : std::uint8_t {
-    k12_532c,  // pool 9
-    k12_633e,  // pool 8 (gates and hazards)
-    k8_8256,   // pool 2
-    k7_309c,
-    k7_32d0,
-    k7_40c4,   // pool DGROUP:0x9328 = 5
-    k12_0,     // pool 6
-    k6_73f6,
-    k6_7c14,
-    k7_5e04,   // while DGROUP:0x9456 > 0
-    k12_3148,  // pool 10
-    k12_6b1e,  // pool 11
-    k12_ae4,   // pool 4, while DGROUP:0x9600 != 0
-    k12_3e98,  // seg12:0x3e98(0)
+    kViruses,  // pool 9
+    kHazards,  // pool 8: gate posts, blocks and guns
+    kDefenders,  // pool 2
+    kIcons,    // pool 0
+    kFragments,  // pool 1, the icon fragments
+    kBalls,    // pool DGROUP:0x9328 = 5, SNOWBALLS and FIREBALLS
+    kMissiles,  // pool 6, the launched weapons
+    k6_73f6,   // seg6:0x73f6 and seg6:0x7c14, the movers of the title's particle scene, also run
+    k6_7c14,   //   in the wave frame [OPEN]
+    kSmoke,    // the smoke records, while DGROUP:0x9456 > 0
+    kHooks,    // pool 10, the tethers' hooks
+    kPods,     // pool 11
+    kTanks,    // pool 4, while DGROUP:0x9600 != 0
+    kRaceMover,  // seg12:0x3e98(0), pool 8 in a race
 };
 const char* mover_address(Mover m);
 
 // The DGROUP words of the pass and the frame beyond WaveGlobals.
 struct FrameGlobals {
-    std::int16_t dg_17b6 = 0;           // DGROUP:0x17b6, the 8-frame counter
+    std::int16_t overthrust_rearm_count = 0;  // DGROUP:0x17b6: 8 frames, then every OverThruster cooldown falls by 1
     std::uint32_t info_due = 0;         // DGROUP:0x17b8, the information displays' deadline
     std::uint32_t joy_due = 0;          // DGROUP:0x2388, the joystick read's deadline
-    std::int16_t dg_9142 = 0;           // DGROUP:0x9142, the 0 ... 54 frame counter
-    // DGROUP:0x9430, 0x9434 and 0x9456 are the World's (World::w9430, w9434, w9456): the pass
+    std::int16_t frame_cycle = 0;       // DGROUP:0x9142, 0 ... 54; off-screen objects move when it is a multiple of 3
+    // DGROUP:0x9430, 0x9434 and 0x9456 are the World's (World::effect_count, last_effect, smoke_count): the pass
     // reads them through UpdateHost::frame_world.
     // DGROUP:0x594, 0x598, 0x5cc and 0x9136, the shot loop's words, are shots.h ShotState's
     // (UpdateHost::shots()).
     std::int16_t entry_pending = 0;     // DGROUP:0x9140: a ship waits off-world (state 100)
-    std::int16_t dg_9146 = 0;           // DGROUP:0x9146
+    std::int16_t visible_count = 0;     // DGROUP:0x9146, the visibility list's entries
     std::int16_t size_reread = 0;       // DGROUP:0x103c
     std::uint32_t speed_shown = 0;      // DGROUP:0x870c, the end of the speed display
-    std::int16_t dg_9608 = 0;           // DGROUP:0x9608
+    std::int16_t repeat_request = 0;    // DGROUP:0x9608: the pilot's request message is posted again when its time ends
     std::int16_t info_mode = 2;         // DGROUP:0xa76: 2 target, 3 message, 4 frame rate
-    std::int16_t dg_95fc = 0;           // DGROUP:0x95fc
-    std::uint32_t dg_6da8 = 0;          // DGROUP:0x6da8
-    std::int16_t dg_5d2 = 0;            // DGROUP:0x5d2, toggled each frame
-    std::int16_t dg_9600 = 0;           // DGROUP:0x9600
+    std::int16_t watch_window = 0;      // DGROUP:0x95fc: not 0 while the Ship Watch window exists
+    std::uint32_t reentry_due = 0;      // DGROUP:0x6da8, when the ambulance's ship comes back, 0 for none
+    std::int16_t frame_toggle = 0;      // DGROUP:0x5d2, 0 and 1 on alternate frames
+    std::int16_t tank_mover_on = 0;     // DGROUP:0x9600: the frame runs the fuel tanks' mover
     std::uint32_t music_due = 0;        // DGROUP:0x2384
-    std::int16_t dg_950 = 0;            // DGROUP:0x950
+    std::int16_t duel = 0;              // DGROUP:0x950, the duel's code, 0 for no duel
     std::int16_t race = 0;              // DGROUP:0x94e, the race flag
-    std::int16_t dg_58a = 0;            // DGROUP:0x58a
+    std::int16_t player_redraw = 0;     // DGROUP:0x58a: the player's sprite must be drawn again this frame
     std::int16_t dg_588 = 0;            // DGROUP:0x588
-    std::int16_t dg_9148 = 0;           // DGROUP:0x9148
+    std::int16_t entry_effects_running = 0;  // DGROUP:0x9148, the entry and vanish effects running
     // DGROUP:0x1048: 1 in the image, which gates the 10 s defender block of the pass; F9 stores 0
     // for the rest of the session (cheats.h) [BYTES DGROUP:0x1048 seg11:0x73a9 seg7:0x886].
-    std::int16_t dg_1048 = 1;
-    std::uint32_t dg_1e6c = 0;          // DGROUP:0x1e6c
-    std::int16_t dg_92f0 = 0;           // DGROUP:0x92f0
-    std::int16_t dg_914e = 0;           // DGROUP:0x914e
+    std::int16_t defender_launches = 1;
+    std::uint32_t defender_launch_due = 0;  // DGROUP:0x1e6c, when the next defender launch falls due
+    std::int16_t defenders_allocated = 0;  // DGROUP:0x92f0, the allocated records of pool 2
+    std::int16_t launch_warned = 0;     // DGROUP:0x914e: the warning before the next launch has sounded
     std::uint32_t dg_5a4 = 0;           // DGROUP:0x5a4
-    std::uint32_t dg_5b8 = 0;           // DGROUP:0x5b8
-    std::int16_t dg_943a = 0, dg_943c = 0;  // DGROUP:0x943a, 0x943c: the colliding pool, record
-    std::int16_t dg_9454 = 0;           // DGROUP:0x9454
+    std::uint32_t violence_decay_due = 0;  // DGROUP:0x5b8, when the violence score decays next
+    std::int16_t collider_pool = 0, collider_rec = 0;  // DGROUP:0x943a, 0x943c: the colliding pool, record
+    std::int16_t rock_heat = 0;           // DGROUP:0x9454, the moving rock's signed heat during its response, else 0
 };
 
 struct UpdateCtx;
@@ -99,9 +99,9 @@ public:
     virtual void fire(int ship);
     // seg8:0x9464 and seg8:0x9564, the defenders' 10 s launch and its warning: the defaults run
     // defenders.h launch_defenders / launch_warning on the frame's World [BYTES seg7:0x891 seg7:0x8bc].
-    virtual void seg8_9464();
-    virtual void seg8_9564();
-    virtual void seg7_2128() {}  // seg7:0x2128, the violence decay (aggression.h; the program's host runs it)
+    virtual void launch_defenders();
+    virtual void launch_warning();
+    virtual void decay_violence() {}  // seg7:0x2128, the violence decay (aggression.h; the program's host runs it)
     // seg8:0x3aec(j, i), slot j's sub-step i: the default runs shots.h shot_update on the frame
     // World, 0 without one (M4 s2 fixer).
     virtual std::int16_t beam(int i, int j);
@@ -122,34 +122,37 @@ public:
     virtual std::uint16_t joy_read() { return 0; }
     // PostMessage(main DGROUP:0x16, msg, key, 0) of a joystick button (seg11:0x7588).
     virtual void post_key(std::uint32_t msg, std::uint16_t key) { (void)msg, (void)key; }
-    virtual void seg18_frame() {}                      // seg16:0x64fa in the seg18 mode
+    virtual void inner_demon_frame() {}                // seg16:0x64fa in the Inner Demon subgame
     virtual void size_reread() {}                      // seg10:0x7f88
     virtual void stars(int arg) { (void)arg; }         // seg8:0x158a(0)
     virtual void visibility() {}                       // seg8:0x4e14 [OPEN]
-    virtual void speed_display_end_3_6ec() {}          // seg3:0x6ec(player, 14, +0x58, 2)
-    virtual void speed_display_end_7_119c() {}         // seg7:0x119c(2, 0)
+    virtual void repeat_request_message() {}           // seg3:0x6ec(player, 14, +0x58, 2), the pilot's request again
+    virtual void show_target_display() {}              // seg7:0x119c(2, 0), when a message's time ends
     virtual void lines() {}                            // seg12:0x3778
     virtual void dissolve(int i) { (void)i; }          // seg7:0x3a42(i)
     virtual void direction_mark(int d) { (void)d; }    // seg13:0x24aa(d)
-    virtual void seg16_a2() {}
-    virtual bool seg16_33a2() { return false; }
-    virtual void seg16_3306() {}
-    virtual void seg11_a9ea(int arg) { (void)arg; }
+    // ambulance.h, lightning.h: the ambulance's mover, whether the space it comes back into is free, its
+    // return with the served ship, and one frame of the lightning bolt's life.
+    virtual void ambulance_move() {}                   // seg16:0xa2
+    virtual bool ambulance_reentry_clear() { return false; }  // seg16:0x33a2
+    virtual void ambulance_reentry() {}                // seg16:0x3306
+    virtual void bolt_frame(int arg) { (void)arg; }    // seg11:0xa9ea(arg)
     virtual void sound_frame() {}                      // seg10:0x7b48 (M7's audio::frame)
-    virtual void seg12_4d8e() {}
+    virtual void seg12_4d8e() {}                       // seg12:0x4d8e, a race wave's frame call [OPEN M6]
+    // seg18:0xd94, the frame call while DGROUP:0x913a or DGROUP:0x913c is not 0 [OPEN M6].
     virtual void seg18_d94() {}
     virtual void mover(Mover m) { (void)m; }           // the movers this stage does not port
     virtual void music_due() {}                        // seg13:0xba04
-    virtual void seg13_b93a() {}
-    virtual void seg7_158e() {}
-    virtual void seg13_447a() {}
+    virtual void warrant_check() {}                    // seg13:0xb93a, every 300 frames (law.h)
+    virtual void entry_step() {}                       // seg7:0x158e, the entry and vanish effects (entry_effect.h)
+    virtual void move_debris() {}                      // seg13:0x447a, the torn-off wings (debris.h)
     // ---- the ship entry seg7:0x1d0c
     virtual void ship_entered(int ship) { (void)ship; }  // seg12:0x2556 and seg7:0x13b2(2, 14, i)
-    virtual void seg13_563c() {}
+    virtual void watch_key() {}                        // seg13:0x563c, the watch window's W key routine
     // seg7:0x1e4e: the player's design word DGROUP:0x9714 + 0xad·n (`captures`) = 1, so the player
     // always captures (core.md "Who captures"); the default writes the frame World's
     // design_ratings[n].captures (M4 s2 CAPTURE) [BYTES seg7:0x1e4e].
-    virtual void set_design_word_22(int design, std::int16_t v);
+    virtual void set_design_captures(int design, std::int16_t v);
     // ---- the rock mover seg7:0x3bae and the gate posts seg12:0x1776
     // SelectObject(DGROUP:0x13dc, DGROUP:0x3b74[b]) and back: the heated rock's or post's brush.
     // The defaults select wave_graphics().heat[b] on blitter()'s window DC (M3 s4 DRAW).
@@ -168,7 +171,7 @@ public:
     // The World whose pools the frame moves: the gates' records, the stars, the link slots and
     // the pool-8 table live there, not in FlightCtx. The default is the World set_frame_world
     // registered (the program's, src/world/hooks.cpp) when its pools are `pools`, else null;
-    // with null the frame calls stars(), lines() and mover(k12_633e) instead [DESIGN].
+    // with null the frame calls stars(), lines() and mover(kHazards) instead [DESIGN].
     virtual World* frame_world(Pools& pools);
     // The window's Blitter for the draws beside seg8:0xb76 (the beam, the stars); the default
     // is wave_blitter(). With null the frame calls stars() and draws no beam.
@@ -213,13 +216,13 @@ public:
     virtual void play(int id) { (void)id; }
     // An ENG_LANG string (LoadString), "" by default.
     virtual std::string lang(int id) { return (void)id, std::string{}; }
-    // W(w)+off of the weapon table DGROUP:0x2f54: +0x24 through collide_host().weapon_kind(w),
+    // W(w)+off of the weapon table DGROUP:0x2f54: +0x24 through collide_host().weapon_end(w),
     // any other word from collide.h weapon_word (the program's mutable copy, M4 s2 fixer).
     virtual std::int16_t weapon_word(int w, int off) {
-        return off == 0x24 ? collide_host().weapon_kind(w) : ::is::world::weapon_word(w, off);
+        return off == ww::kEnd ? collide_host().weapon_end(w) : ::is::world::weapon_word(w, off);
     }
 
-    // The collision routines' calls out; the default forwards sound(), seg12_274a() (the
+    // The collision routines' calls out; the default forwards sound(), destroy() (the
     // destroy), the flame-off (flight.h ship_touched) and the erase (blitter()) and leaves the
     // rest to CollideHost's defaults.
     virtual CollideHost& collide_host() { return forward_; }
@@ -229,9 +232,9 @@ public:
     // seg11:0x4c72(i), seg11:0x4b00(i) and seg3:0x332e(ids) from the ship mover: input.h
     // cloak_toggle, shield_toggle and strategy_notice on the frame World with systems_host();
     // 0 without a frame World.
-    std::int16_t seg11_4c72(int ship) override;
-    std::int16_t seg11_4b00(int ship) override;
-    void seg3_332e(std::uint32_t ids) override;
+    std::int16_t cloak_toggle(int ship) override;
+    std::int16_t shield_toggle(int ship) override;
+    void strategy_notice(std::uint32_t ids) override;
     // The image table DGROUP:0x39e8; the default is small_mover_links().images (null: none).
     virtual const ImageSlotTable* images();
     // seg12:0xe5c(i) and seg12:0x129e(pool, rec), the pickup dissolves (tank.h, pods.h) on the
@@ -256,7 +259,7 @@ private:
     public:
         UpdateHost* u = nullptr;
         void sound(int id, int pool, int rec, int mode) override { u->sound(id, pool, rec, mode); }
-        void destroy(int pool, int rec) override { u->seg12_274a(pool, rec); }
+        void destroy(int pool, int rec) override { u->destroy(pool, rec); }
         void flame_off(int ship) override;
         void erase(int x, int y, int w, int h) override;
         void puff(int pool, int rec, int arg) override { u->puff(pool, rec, arg); }
@@ -274,20 +277,20 @@ private:
         std::string lang(int id) override { return u->lang(id); }
         std::int16_t weapon_word(int w, int off) override { return u->weapon_word(w, off); }
         std::int16_t team(int design) override { return u->design_kind(design); }
-        void seg13_b6f2(int ship, int code) override { u->collide_host().seg13_b6f2(ship, code); }
+        void crime_report(int ship, int code) override { u->collide_host().crime_report(ship, code); }
         // The rivals' call for Pirates seg13:0xadbe(ship, 3, 0x69) (callin.h through the
         // collision host) (M5 s3 integrate, CONTACT binding 4).
-        void seg13_adbe(int ship, int a, int b) override { (void)u->collide_host().seg13_adbe(ship, a, b); }
+        void call_in(int ship, int kind, int msg) override { (void)u->collide_host().call_in(ship, kind, msg); }
         // The touch's first dissolve step of a tank (seg13:0x1cd8) and of a pod or pool-6 record
         // (seg13:0x1f59) (M4 s3 FUEL).
-        void seg12_e5c(int rec) override { u->tank_dissolve(rec); }
-        void seg12_129e(int pool, int rec) override { u->pod_dissolve(pool, rec); }
+        void tank_dissolve(int rec) override { u->tank_dissolve(rec); }
+        void pod_dissolve(int pool, int rec) override { u->pod_dissolve(pool, rec); }
         void menu_refresh() override { u->menu_refresh(); }  // seg2:0x170e [BYTES seg13:0x1ba6] (M5 s5)
     };
     class ShotForward final : public ShotHost {
     public:
         UpdateHost* u = nullptr;
-        void sound_744c(int id) override { u->play(id); }
+        void play(int id) override { u->play(id); }
         void seg13_4eec(int ship, int arg) override;
         void player_sprite() override { u->player_sprite(); }
         void thrust_step(int mode, int ship) override;

@@ -105,7 +105,7 @@ std::vector<Call> texts(const RecordingCanvas& c) {
 TEST_CASE("seg13:0x563c W without a window: the mark, the next ship, the create") {
     WHost h;
     h.m.pool = 3;
-    const int r = watch_key_563c(h, false, false);
+    const int r = watch_key(h, false, false);
     CHECK(r == 1);
     // (ship pool, 0) and the origin (2, 2), then seg3:0x45a(6) since no ship is targeted.
     CHECK(h.nexts == 1);
@@ -121,12 +121,12 @@ TEST_CASE("seg13:0x563c the player's ship target is watched at once") {
     WHost h;
     h.tp = 14;
     h.tr = 1;
-    CHECK(watch_key_563c(h, false, false) == 1);
+    CHECK(watch_key(h, false, false) == 1);
     CHECK(h.nexts == 0);
     CHECK(h.m.rec == 1);
     // A second W with the window up moves on, posts the paint and sets the title.
     h.win = true;
-    CHECK(watch_key_563c(h, false, false) == 1);
+    CHECK(watch_key(h, false, false) == 1);
     CHECK(h.nexts == 1);
     CHECK(h.paints == 1);
     CHECK(h.title == "Platypus - Pilot");
@@ -135,15 +135,15 @@ TEST_CASE("seg13:0x563c the player's ship target is watched at once") {
 TEST_CASE("seg13:0x563c Ctrl closes, Ctrl+Alt watches yourself, Alt the first defender") {
     WHost h;
     h.win = true;
-    CHECK(watch_key_563c(h, true, false) == 0);
+    CHECK(watch_key(h, true, false) == 0);
     CHECK(h.destroys == 1);
     CHECK_FALSE(h.win);
     // Ctrl without a window opens like W.
-    CHECK(watch_key_563c(h, true, false) == 1);
+    CHECK(watch_key(h, true, false) == 1);
     CHECK(h.creates == 1);
     // Ctrl+Alt: (ship pool, P).
     h.win = true;
-    CHECK(watch_key_563c(h, true, true) == 1);
+    CHECK(watch_key(h, true, true) == 1);
     CHECK(h.m.pool == 14);
     CHECK(h.m.rec == 0);
     CHECK(h.title == "Platypus - Pilot");
@@ -153,7 +153,7 @@ TEST_CASE("seg13:0x563c Ctrl closes, Ctrl+Alt watches yourself, Alt the first de
     d.owner_rec = 0;
     h.defs = {DefenderWords{}, d, d};
     h.states[{2, 1}] = 1;  // out of play
-    CHECK(watch_key_563c(h, false, true) == 1);
+    CHECK(watch_key(h, false, true) == 1);
     CHECK(h.m.pool == 2);
     CHECK(h.m.rec == 2);
     // The next mark leaving the ship pool and pool 2 returns 0.
@@ -161,7 +161,7 @@ TEST_CASE("seg13:0x563c Ctrl closes, Ctrl+Alt watches yourself, Alt the first de
     h.next_rec = {0};
     h.tp = 3;
     h.win = true;
-    CHECK(watch_key_563c(h, false, false) == 0);
+    CHECK(watch_key(h, false, false) == 0);
 }
 
 TEST_CASE("seg13:0x57ac the title cased by seg11:0x3fd4 mode 2") {

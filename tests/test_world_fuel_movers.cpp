@@ -25,7 +25,7 @@ std::vector<int> tank_phases(std::int16_t step, int& calls, std::vector<std::pai
     World w;
     w.player = 0;
     w.detail = 3;
-    w.w8ffe = step;
+    w.dissolve_step = step;
     w.pools.set_in_use(kPool4, 1);
     ObjectRecord& o = w.pools.rec(kPool4, 0);
     o.size = 36, o.gap = 6, o.on_screen = 1, o.state = 1, o.race_status = 10, o.blast_size = 0;
@@ -55,7 +55,7 @@ public:
     void draw_sprite(std::int16_t pr, int kind, int slot, int) override { drawn.emplace_back(pr, kind, slot); }
     void tank_dissolve(int rec) override { dissolves.push_back(rec); }
     void puff(int pool, int rec, int arg) override { puffs.emplace_back(pool, rec, arg); }
-    void seg12_274a(int pool, int rec) override { destroys.emplace_back(pool, rec); }
+    void destroy(int pool, int rec) override { destroys.emplace_back(pool, rec); }
     Blitter* blitter() override { return nullptr; }
 };
 
@@ -102,7 +102,7 @@ TEST_CASE("tank dissolve: 4, 5 or 10 frames by Detail, the end at phase 9 [BYTES
 
 TEST_CASE("tank dissolve: off screen the counter runs and the end is skipped [BYTES seg12:0xf2a-0xf39]") {
     World w;
-    w.w8ffe = 3;
+    w.dissolve_step = 3;
     w.pools.set_in_use(kPool4, 1);
     ObjectRecord& o = w.pools.rec(kPool4, 0);
     o.state = 1, o.race_status = 1, o.on_screen = 0;
@@ -121,7 +121,7 @@ TEST_CASE("tank damage: the wobble below 60, the destroy at 60 [BYTES seg12:0xdc
     struct H : CollideHost {
         std::vector<std::pair<int, int>> destroyed, counted;
         void on_destroy(int p, int r) override { destroyed.emplace_back(p, r); }
-        void seg7_2080(int p, int r) override { counted.emplace_back(p, r); }
+        void recount_in_use(int p, int r) override { counted.emplace_back(p, r); }
     } h;
     ViewState view;
     is::shell::Rng rng;
@@ -133,9 +133,9 @@ TEST_CASE("tank damage: the wobble below 60, the destroy at 60 [BYTES seg12:0xdc
     o.on_destroy.set(kDestroyGeneric);
     CHECK(call_on_damage(x, kPool4, 1, 30) == 0);
     CHECK(o.flame == 1);
-    CHECK(o.b50 == 3);
+    CHECK(o.charge == 3);
     CHECK(call_on_damage(x, kPool4, 1, 5) == 0);
-    CHECK(o.b50 == 3);  // 35 / 10
+    CHECK(o.charge == 3);  // 35 / 10
     CHECK(o.flame == 1);
     CHECK(call_on_damage(x, kPool4, 1, 25) == 1);  // 60: +0x50 = 6 > 5
     CHECK(h.destroyed == std::vector<std::pair<int, int>>{{kPool4, 1}});
@@ -144,7 +144,7 @@ TEST_CASE("tank damage: the wobble below 60, the destroy at 60 [BYTES seg12:0xdc
     ObjectRecord& t = w.pools.rec(kPool4, 0);
     t.on_damage.set(kDamagePool4);
     CHECK(tank_damage(x, kPool4, 0, 4) == 0);
-    CHECK(t.b50 == 1);
+    CHECK(t.charge == 1);
 }
 
 TEST_CASE("tank mover: the cell of record 0, the wobble between 5 and 21, a taken tank's dissolve [BYTES seg12:0xae4-0xd5e]") {
@@ -152,10 +152,10 @@ TEST_CASE("tank mover: the cell of record 0, the wobble between 5 and 21, a take
     r.w.pools.set_in_use(kPool4, 2);
     for (int i = 0; i < 2; ++i) {
         ObjectRecord& o = r.w.pools.rec(kPool4, i);
-        o.size = 36, o.gap = 6, o.on_screen = 1, o.w1c = 1;
+        o.size = 36, o.gap = 6, o.on_screen = 1, o.collided = 1;
     }
     ObjectRecord& o = r.w.pools.rec(kPool4, 0);
-    o.flame = 2, o.b50 = 0, o.angle = 20;  // wobbling down with speed 0 (no roll can pass)
+    o.flame = 2, o.charge = 0, o.angle = 20;  // wobbling down with speed 0 (no roll can pass)
     r.w.pools.rec(kPool4, 1).state = 1;
     r.w.pools.rec(kPool4, 1).race_status = 4;
     move_tanks(r.c, r.w);
@@ -165,10 +165,10 @@ TEST_CASE("tank mover: the cell of record 0, the wobble between 5 and 21, a take
     CHECK(o.src_x == 4 * 42 + 6);
     CHECK(r.host.drawn == std::vector<std::tuple<std::int16_t, int, int>>{{pool_rec(kPool4, 0), 1, kSlotTank}});
     CHECK(r.host.dissolves == std::vector<int>{1});
-    CHECK(o.w1c == 0);  // the mover clears `collided` first
+    CHECK(o.collided == 0);  // the mover clears `collided` first
     CHECK(r.host.destroys.empty());
     // With a special time of day nothing wobbles.
-    r.w.w9214 = 1;
+    r.w.meal = 1;
     o.flame = 3;
     move_tanks(r.c, r.w);
     CHECK(o.angle == 21);
@@ -184,24 +184,24 @@ TEST_CASE("tank mover: a pool-5 hit deals 125 and the tank is the target [BYTES 
     r.w.pools.set_in_use(kPool5, 1);
     r.host.answer = static_cast<std::uint16_t>(pool_rec(kPool5, 0));
     move_tanks(r.c, r.w);
-    CHECK(r.f.dg_943a == kPool4);
+    CHECK(r.f.collider_pool == kPool4);
     CHECK(o.damage == 125);
-    CHECK(static_cast<std::int8_t>(o.b50) == 12);
+    CHECK(static_cast<std::int8_t>(o.charge) == 12);
 }
 
 TEST_CASE("pod mover: capturable at age 3, the expiry after 500 frames with five puffs [BYTES seg12:0x6bf8-0x6c09 seg12:0x6b80-0x6bad seg12:0x6a60]") {
     MoverRig r;
     r.w.pools.set_in_use(11, 1);
     ObjectRecord& o = r.w.pools.rec(11, 0);
-    o.size = 24, o.gap = 4, o.w4a = kSlotPod, o.on_destroy.set(kDestroyPool11);
+    o.size = 24, o.gap = 4, o.image_slot = kSlotPod, o.on_destroy.set(kDestroyPool11);
     PodRecord& P = effect_state().pods[0];
     P = PodRecord{};
     P.kind = 2;
     P.age.set(0x01f40000u);
     for (int k = 0; k < 3; ++k) move_pods(r.c, r.w);
-    CHECK(o.b53 == 0);
+    CHECK(o.capturable == 0);
     move_pods(r.c, r.w);
-    CHECK(o.b53 == 1);
+    CHECK(o.capturable == 1);
     CHECK(o.src_x == 1 * 28 + 4);  // kind 2: cell 1
     CHECK(std::get<1>(r.host.drawn.back()) == 3);
     CHECK(std::get<2>(r.host.drawn.back()) == kSlotPod);
@@ -237,7 +237,7 @@ TEST_CASE("pod dissolve: a slot outside 0 ... 100 takes weapon 16's word W(16)-4
     World w;
     w.pools.set_in_use(11, 1);
     ObjectRecord& o = w.pools.rec(11, 0);
-    o.size = 24, o.gap = 4, o.on_screen = 1, o.race_status = 9, o.w4a = 200, o.blast_size = -1;
+    o.size = 24, o.gap = 4, o.on_screen = 1, o.race_status = 9, o.image_slot = 200, o.blast_size = -1;
     ImageSlotTable images{};
     images[7] = 0x1234;
     RecordingBlitter out;

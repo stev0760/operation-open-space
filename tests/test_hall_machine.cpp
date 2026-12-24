@@ -133,7 +133,7 @@ struct Fixture {
     Fixture() {
         world::visit_state() = world::VisitState{};
         world::shop().alive = 1;
-        world::law_words().ba162 = 3;
+        world::law_words().arrest_officer = 3;
         w.player = 0;
         w.last_ship = 3;
         for (auto& s : w.ships) s.roster_index = -1;
@@ -141,11 +141,11 @@ struct Fixture {
         w.roster.resize(1);
         w.roster[0].size = 33;
         w.roster[0].gap = 5;
-        world::set_ship_d(w.ships[0], 0xdc, 150);
-        world::set_ship_b(w.ships[0], 0x5e, 0);
-        world::set_ship_b(w.ships[3], 0x5e, 1);
-        w.ba14d[2] = 1;
-        w.ba161 = 2;
+        w.ships[0].credit.set(150);
+        world::set_ship_b(w.ships[0], world::pw::kClass, 0);
+        world::set_ship_b(w.ships[3], world::pw::kClass, 1);
+        w.crimes[2] = 1;
+        w.arrest_crime = 2;
     }
     // One state-8 frame at 72 Hz: DGROUP:0x1e50 and the clock move 14 ms.
     void step() {
@@ -176,7 +176,7 @@ TEST_CASE("hall: the phases from the landing to the debriefing") {
         if (before == 1 && world::visit_state().descent == 1 && f.scr.descent_y.size() == 1) {
             // seg15:0x374c(1): scene 115, the end y on the disc and the start under the monitor.
             CHECK(world::visit_state().end_y == 600 - 132);
-            CHECK(f.hall.words().w92ba == 600);
+            CHECK(f.hall.words().disc_top == 600);
             CHECK(f.scr.descent_y.front() == 420 - 132);
         }
         f.step();
@@ -211,8 +211,8 @@ TEST_CASE("hall: the phases from the landing to the debriefing") {
     CHECK(std::find(f.host.sounds.begin(), f.host.sounds.end(), 0x4b) != f.host.sounds.end());
     CHECK(std::find(f.host.sounds.begin(), f.host.sounds.end(), 0x15) != f.host.sounds.end());
     // The fine was taken at phase 2.
-    CHECK(world::ship_d(f.w.ships[0], 0xdc) == 0u);
-    CHECK(f.w.ba157[2] == 1);
+    CHECK(f.w.ships[0].credit.get() == 0u);
+    CHECK(f.w.crimes_served[2] == 1);
 }
 
 TEST_CASE("hall: the typewriter's pace and pauses (seg15:0x1584 in state 8)") {
@@ -223,7 +223,7 @@ TEST_CASE("hall: the typewriter's pace and pauses (seg15:0x1584 in state 8)") {
     k.monitor = {300, 100, 700, 420};
     k.mon_x = 300;
     k.mon_y = 100;
-    k.w92d2 = 305;
+    k.screen_h = 305;
     k.text = "AB\r\n\r\nCD\r\n EF";
     k.step = 0;
     f.hall.type(1);  // the init: 500 ms
@@ -273,27 +273,27 @@ TEST_CASE("hall: seg9:0x6c62-0x6cb3, the way in") {
     h.s = &s;
     w.player = 0;
     w.last_ship = 4;
-    w.w93a4 = 1;
-    w.w9346 = 5;
+    w.hall_of_justice = 1;
+    w.warrant = 5;
     for (int i = 0; i < 5; ++i) {
-        w.ships[static_cast<std::size_t>(i)].bec = 1;
+        w.ships[static_cast<std::size_t>(i)].alive = 1;
         w.ships[static_cast<std::size_t>(i)].design_index = static_cast<std::int16_t>(i);
     }
     for (int d = 2; d <= 4; ++d) w.design_ratings[static_cast<std::size_t>(d)].team = 7;
-    world::set_ship_b(w.ships[2], 0x5e, 0);  // a Terminator against the player
-    world::set_ship_w(w.ships[2], 0x56, 0);
-    world::set_ship_b(w.ships[3], 0x5e, 1);  // the escort
-    world::set_ship_w(w.ships[3], 0x56, 0);
-    world::set_ship_b(w.ships[4], 0x5e, 0);  // a Terminator against ship 1
-    world::set_ship_w(w.ships[4], 0x56, 1);
+    world::set_ship_b(w.ships[2], world::pw::kClass, 0);  // a Terminator against the player
+    w.ships[2].order_rec = 0;
+    world::set_ship_b(w.ships[3], world::pw::kClass, 1);  // the escort
+    w.ships[3].order_rec = 0;
+    world::set_ship_b(w.ships[4], world::pw::kClass, 0);  // a Terminator against ship 1
+    w.ships[4].order_rec = 1;
     world::WaveEndCtx c{w, s, h};
     world::wave_over(c);
     CHECK(h.halls == 1);
     CHECK(h.state_seen == shell::kJustice);
     CHECK(s.state() == shell::kJustice);
-    CHECK(w.w9346 == -1);
-    CHECK(w.ships[2].bec == 0);
-    CHECK(w.ships[3].bec == 1);
-    CHECK(w.ships[4].bec == 1);
-    CHECK(w.ships[0].bec == 1);
+    CHECK(w.warrant == -1);
+    CHECK(w.ships[2].alive == 0);
+    CHECK(w.ships[3].alive == 1);
+    CHECK(w.ships[4].alive == 1);
+    CHECK(w.ships[0].alive == 1);
 }

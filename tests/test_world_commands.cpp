@@ -12,6 +12,7 @@
 #include "shell/rng.h"
 #include "world/collide.h"
 #include "world/commands.h"
+#include "world/design_words.h"
 #include "world/flight.h"
 #include "world/pilot.h"
 #include "world/pilot_think.h"
@@ -39,8 +40,8 @@ public:
     int manual = 0;
     std::int16_t design_word(int n, int off) override {
         if (n < 0 || n >= 8) return 0;
-        if (off == 0x38) return team[static_cast<std::size_t>(n)];
-        if (off == 0x1e) return tank[static_cast<std::size_t>(n)];
+        if (off == desw::kTeam) return team[static_cast<std::size_t>(n)];
+        if (off == desw::kTank) return tank[static_cast<std::size_t>(n)];
         return 0;
     }
     std::int16_t relation(int a, int b) override {
@@ -63,7 +64,7 @@ public:
     void send_defenders(int, int, int) override {}
     void sound(int id, int p, int r, int m) override { sounds.push_back({id, p, r, m}); }
     void set_manual_target() override { ++manual; }
-    void mark_6e52(std::int16_t& p, std::int16_t& r) override {
+    void target_mark(std::int16_t& p, std::int16_t& r) override {
         p = mark_pool;
         r = mark_rec;
     }
@@ -77,7 +78,7 @@ public:
     std::vector<int> notices;
     std::vector<std::array<int, 2>> pods;
     DefenderTable table;  // a local DGROUP:0x52ec
-    void capture_count(int s, int v) override { counts.push_back({s, v}); }
+    void seg13_4eec(int s, int v) override { counts.push_back({s, v}); }
     void attitude_change(World&, int a, int b, int dt, int ds, int prop, int kind) override {
         attitudes.push_back({a, b, dt, ds, prop, kind});
     }
@@ -102,18 +103,18 @@ struct Rig {
         g.now = 100000;
         g.player = 0;
         g.last_ship = 3;
-        g.demo = 1;       // a player game
+        g.player_game = 1;  // a player game
         g.play_mode = 0;  // Action mode
         g.detail = 3;
         g.gates = 1;
         w.last_ship = 3;
-        w.w934e = 30;
+        w.seconds = 30;
         for (int i = 0; i < kShipCount; ++i) {
             s(i).design_index = static_cast<std::int16_t>(i);
-            s(i).bec = 1;  // alive +0xec
-            s(i).w26 = 80;
-            s(i).w28 = 80;
-            s(i).w2a = 80;
+            s(i).alive = 1;  // alive +0xec
+            s(i).engine_health = 80;
+            s(i).gun_health = 80;
+            s(i).thruster_health = 80;
             s(i).fuel = 500;
         }
         for (int p = 0; p < kPoolCount; ++p)
@@ -160,7 +161,7 @@ TEST_CASE("seg13:0x81c2 Ctrl+H: the teammate takes order 1 for the player (ships
     CHECK(r.p(1).order_until() == 115000u);
     CHECK(r.p(1).replan_at() == 100200u);
     CHECK(r.p(1).one_shot() == 1);
-    CHECK(r.p(0).d9c() == 115000u);  // the asker's +0x9c = the helper's +0x98
+    CHECK(r.p(0).next_talk_at() == 115000u);  // the asker's +0x9c = the helper's +0x98
     // +0xa4 = now - lo16(2000·sbyte +0x5d) + 8000 with +0x5d = 2
     CHECK(r.p(1).goal_since() == 100000u - 4000u + 8000u);
     CHECK(r.host.targets.back() == std::array<int, 3>{1, 14, 0});
@@ -181,7 +182,7 @@ TEST_CASE("seg13:0x81c2 score: -100·allies, Engine < 40, the team, a hunt -800,
     CHECK(r.p(2).order() == 1);
     Rig q;
     q.host.rel[0][1] = 100;
-    q.s(1).w26 = 39;       // -100 for a weak engine: 100 - 200 - 100 + 100 = -100
+    q.s(1).engine_health = 39;  // -100 for a weak engine: 100 - 200 - 100 + 100 = -100
     q.p(1).goal_pool(14);  // the Viper hunts the player: -800
     q.p(1).goal_rec(0);
     q.p(1).goal_act(1);
@@ -195,7 +196,7 @@ TEST_CASE("seg13:0x81c2: nobody helps a computer ship: one rand() % 14, message 
     Rig r;
     for (auto& row : r.host.rel) row.fill(-500);
     r.g.detail = 3;  // 12 - 3 = 9
-    r.w.w992 = 0;
+    r.w.budget_spent = 0;
     r.w.budget = 100;  // 0 + 20 < 100: the call-in is asked
     // A state whose first rand() % 14 is below 9: message 6 and no call-in
     is::shell::Rng probe;
@@ -206,7 +207,7 @@ TEST_CASE("seg13:0x81c2: nobody helps a computer ship: one rand() % 14, message 
     }
     r.rng.set_state(st);
     const is::shell::Rng before = r.rng;
-    r.p(2).d9c(0);
+    r.p(2).next_talk_at(0);
     CHECK(help_command(r.c, 2) == 0);
     CHECK(draws(before, r.rng) == 1);
     CHECK(r.host.calls.empty());
@@ -227,10 +228,10 @@ TEST_CASE("seg13:0x81c2: nobody helps a computer ship: one rand() % 14, message 
 
 TEST_CASE("seg13:0x81c2: the cooldown refuses a computer asker with -1") {
     Rig r;
-    r.p(2).d9c(100001);
+    r.p(2).next_talk_at(100001);
     CHECK(help_command(r.c, 2) == -1);
     CHECK(r.host.msgs.empty());
-    r.p(0).d9c(200000);  // the player in Action mode is never refused
+    r.p(0).next_talk_at(200000);  // the player in Action mode is never refused
     r.host.rel[0][1] = 100;
     CHECK(help_command(r.c, 0) == 1);
 }
@@ -250,9 +251,9 @@ TEST_CASE("seg13:0x8570 Ctrl+A at an icon: the Viper takes order 2 (ships-0005 C
     CHECK(r.p(1).order_by() == 0);
     CHECK(r.p(1).order_until() == 110000u);
     CHECK(r.p(1).replan_at() == 100400u);
-    CHECK(r.p(0).d9c() == 115000u);
+    CHECK(r.p(0).next_talk_at() == 115000u);
     CHECK(ship_sb(r.s(1), pw::kReaction) == 9);  // seg4:0x8346(j, 0, 1, 9)
-    CHECK(r.w.w9432 == 30);
+    CHECK(r.w.violence == 30);
     CHECK(r.host.targets.back() == std::array<int, 3>{1, 0, 1});
     CHECK(r.host.msgs == std::vector<Msg>{{1, 14, 0, 2}});
 }
@@ -312,7 +313,7 @@ TEST_CASE("seg13:0x8570: an Enforcer refuses 0x96; a computer asker passes the o
     CHECK(r.p(0).order_pool() == 0);
     CHECK(r.p(0).order_rec() == 1);
     CHECK(r.p(0).order_until() == 115000u);
-    CHECK(r.p(2).d9c() == 115000u);
+    CHECK(r.p(2).next_talk_at() == 115000u);
     CHECK(ship_sb(r.s(0), pw::kReaction) == 9);
     CHECK(r.host.msgs == std::vector<Msg>{{0, 14, 2, 2}});
     Rig q;
@@ -380,7 +381,7 @@ TEST_CASE("seg13:0x8e98 Ctrl+D at the Platypus: the Viper takes order 5 (ships-0
     CHECK(r.p(1).order_rec() == 2);  // ships-0005: (5, 14, 2)
     CHECK(r.p(1).order_until() == 120000u);
     CHECK(r.p(1).order_by() == 0);
-    CHECK(r.p(0).d9c() == 115000u);
+    CHECK(r.p(0).next_talk_at() == 115000u);
     // 0x13 to the old +0x58 always, then message 2 to the defender: neither reaches the player
     CHECK(r.host.msgs == std::vector<Msg>{{3, 14, 0, 0x13}, {1, 14, 0, 2}});
     CHECK(r.ch.attitudes == std::vector<std::array<int, 6>>{{2, 0, 15, 50, 1, -1}});
@@ -388,7 +389,7 @@ TEST_CASE("seg13:0x8e98 Ctrl+D at the Platypus: the Viper takes order 5 (ships-0
     q.target(0, 0, 1);  // an icon: nothing (ships-0005 b1, c1)
     defend_command(q.c, 0);
     CHECK(q.host.msgs.empty());
-    CHECK(q.p(0).d9c() == 0u);
+    CHECK(q.p(0).next_talk_at() == 0u);
 }
 
 TEST_CASE("seg13:0x915c Ctrl+F at an icon: message 0x14 from (7, 0) (ships-0005 b1, c3)") {
@@ -396,7 +397,7 @@ TEST_CASE("seg13:0x915c Ctrl+F at an icon: message 0x14 from (7, 0) (ships-0005 
     r.target(0, 0, 1);
     challenge_command(r.c, 0);
     CHECK(r.host.msgs == std::vector<Msg>{{0, 7, 0, 0x14}});
-    CHECK(r.p(0).d9c() == 105000u);  // written first
+    CHECK(r.p(0).next_talk_at() == 105000u);  // written first
 }
 
 TEST_CASE("seg13:0x915c Ctrl+F at the Pirate: accepted low, the Pirate's order 2 (ships-0005 b1)") {
@@ -407,8 +408,8 @@ TEST_CASE("seg13:0x915c Ctrl+F at the Pirate: accepted low, the Pirate's order 2
     r.host.rel[3][0] = -50;     // a <= 50: w = -30 + 0 - (-10) - 0 + 100 = 80 > -90: q = 1
     r.host.str = 100;
     set_ship_sb(r.s(3), pw::kClass, 0);
-    contact_words().w9680 = 7;
-    contact_words().d8e00 = 0x00050009u;
+    contact_words().hits_dealt = 7;
+    contact_words().damage_dealt = 0x00050009u;
     challenge_command(r.c, 0);
     CHECK(r.p(3).order() == 2);  // ships-0005: 4 -> 2
     CHECK(r.p(3).order_pool() == 14);
@@ -418,7 +419,7 @@ TEST_CASE("seg13:0x915c Ctrl+F at the Pirate: accepted low, the Pirate's order 2
     CHECK(r.p(3).goal_rec() == 0);
     CHECK(r.p(3).goal_act() == 1);
     CHECK(r.p(3).order_until() == 140000u);
-    CHECK(r.p(3).d9c() == 108000u);
+    CHECK(r.p(3).next_talk_at() == 108000u);
     CHECK(r.host.manual == 0);
     // The player (team 0, an AVENGER) with q = 1: order 3; the replies 0x82 to the Pirate, then
     // 0x12 to the player: "I Love A Good Fight! Prepare To Die, Fool!"
@@ -426,8 +427,8 @@ TEST_CASE("seg13:0x915c Ctrl+F at the Pirate: accepted low, the Pirate's order 2
     CHECK(r.host.msgs.back() == Msg{0, 14, 3, 0x12});
     CHECK(r.p(0).grudge(3) == 0x15);
     CHECK(r.p(3).grudge(0) == 0x14);
-    CHECK(contact_words().w9680 == 0);
-    CHECK(contact_words().d8e00 == 0x00050000u);  // the low word only [BYTES seg13:0x970b]
+    CHECK(contact_words().hits_dealt == 0);
+    CHECK(contact_words().damage_dealt == 0x00050000u);  // the low word only [BYTES seg13:0x970b]
     CHECK(r.ch.attitudes.back() == std::array<int, 6>{3, 0, -12, -55, 1, -1});
     contact_words() = ContactWords{};
 }
@@ -487,20 +488,20 @@ TEST_CASE("seg13:0xa01c Ctrl+G: not a teammate 0x36; a teammate fetches fuel (or
     CHECK(q.p(1).goal_app() == 2);
     CHECK(q.p(1).order_until() == 125000u);
     CHECK(q.p(1).replan_at() == 100500u);
-    CHECK(q.p(0).d9c() == 115000u);
+    CHECK(q.p(0).next_talk_at() == 115000u);
 }
 
 TEST_CASE("seg13:0x9ce0 Ctrl+C: a rock is not capturable: 0x24 from the first teammate") {
     Rig r;
     r.w.pools.set_in_use(3, 2);
     r.target(0, 3, 1);
-    r.o(3, 1).b53 = 0;
+    r.o(3, 1).capturable = 0;
     CHECK(capture_command(r.c, 0) == 0);
     CHECK(r.host.msgs == std::vector<Msg>{{0, 14, 1, 0x24}});
     Rig q;
     q.w.pools.set_in_use(0, 2);
     q.target(0, 0, 1);
-    q.o(0, 1).b53 = 1;
+    q.o(0, 1).capturable = 1;
     CHECK(capture_command(q.c, 0) == 1);
     CHECK(q.p(1).order() == 9);
     CHECK(q.p(1).order_until() == 125000u);
@@ -555,7 +556,7 @@ TEST_CASE("seg13:0x4ac4 Ctrl+Alt+S: the pod, then the first hunter without a ros
     r.s(1).roster_index = 4;  // a roster record: the dropper's goal becomes (11, 0), +0x38 = 2
     r.s(2).roster_index = -1;
     r.s(3).roster_index = -1;
-    r.w.ba14d[5] = 2;
+    r.w.crimes[5] = 2;
     arrest_command(r.c, 0);
     CHECK(r.ch.pods == std::vector<std::array<int, 2>>{{0, 0}});
     CHECK(r.p(0).goal_act() == 2);
@@ -566,9 +567,9 @@ TEST_CASE("seg13:0x4ac4 Ctrl+Alt+S: the pod, then the first hunter without a ros
     CHECK(r.p(2).order_until() == 150000u);
     CHECK(r.p(2).replan_at() == 100500u);
     CHECK(r.p(3).order() == 0);  // only the first
-    CHECK(r.w.w8680[0] == 2);
-    CHECK(contact_words().ba163 == 5);
-    CHECK(r.w.ba14d[5] == 3);
+    CHECK(r.w.pod_recipient[0] == 2);
+    CHECK(contact_words().current_crime == 5);
+    CHECK(r.w.crimes[5] == 3);
     contact_words() = ContactWords{};
 }
 

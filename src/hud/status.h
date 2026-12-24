@@ -28,10 +28,10 @@ struct StatusHooks {
     std::function<std::uint32_t()> score_shown;     // dword DGROUP:0x5018
     std::function<std::uint32_t()> score;           // dword DGROUP:0x1e58
     std::function<std::int16_t(int design)> design_mass;  // word DGROUP:0x9704 + 0xad·design
-    std::function<void(int ship)> seg11_4c72;       // [OPEN] (the fuel-out damage, M4)
-    std::function<void(std::uint32_t)> seg3_332e;   // [OPEN] (a status message)
-    std::function<void()> seg13_2dcc;               // the radar brushes [OPEN]
-    std::function<void()> seg11_1d7c;               // [OPEN]
+    std::function<void(int ship)> cloak_toggle;     // seg11:0x4c72, the ship's cloak toggled (core.md)
+    std::function<void(std::uint32_t)> strategy_notice;  // seg3:0x332e(ids), the command-line notice
+    std::function<void()> set_radar_brushes;        // seg13:0x2dcc, the ships' radar brushes (world.md)
+    std::function<void()> auto_repair;              // seg11:0x1d7c, every 181 frames (core.md)
 };
 
 // seg11:0x1bcc with `now` = DGROUP:0x1e50 and the wave's frame count w.frames = DGROUP:0x1e68.

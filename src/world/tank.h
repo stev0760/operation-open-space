@@ -78,7 +78,7 @@ std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d);
 // seg10:0x58bb-0x58c4]: the 216 x 48 can becomes 432 x 96 at Size 2 and 108 x 24 at Size 0 (M4 s8
 // SIZE-SITES). The variants 3 and 4 (two graphics, seg10:0x6ea0(9)) are [OPEN] (the meals, M6).
 // `made_for` stands for DGROUP:0x17c0.
-void build_tank_image(Blitter& out, ImageSlotTable& images, std::int16_t w9214, std::int16_t& made_for,
+void build_tank_image(Blitter& out, ImageSlotTable& images, std::int16_t meal, std::int16_t& made_for,
                       int size_level = 1);
 
 }  // namespace is::world

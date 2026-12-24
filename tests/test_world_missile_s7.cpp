@@ -119,7 +119,7 @@ struct Rig {
         g.pool5 = 5;
         g.size = 1;
         g.game_frames = 500;
-        g.demo = 1;
+        g.player_game = 1;
         w.player = 0;
         w.W = 1024;
         w.H = 683;
@@ -137,10 +137,10 @@ struct Rig {
         ShipRecord& s = w.ships[0];
         s.roster_index = -1;
         s.weapon_slot = 1;
-        s.slots_cb() = 2;
+        s.slots = 2;
         s.fuel = 1000;
-        set_byte_at(s, 0xb8 + 1, weapon);
-        set_byte_at(s, 0xae + 1, 20);
+        s.weapon[1] = is::lo8(weapon);
+        s.weapon_count[1] = 20;
         ObjectRecord& o = ship();
         o.x = 12800;
         o.y = 12800;
@@ -154,7 +154,7 @@ struct Rig {
     ObjectRecord& ship() { return w.pools.rec(kPoolShips, 0); }
     ObjectRecord& missile(int m = 0) { return w.pools.rec(6, m); }
     MissileSlot& entry(int m = 0) { return w.pools.missile(m); }
-    int count() { return sbyte_at(w.ships[0], 0xae + 1); }
+    int count() { return is::s8(w.ships[0].weapon_count[1]); }
     // The passes until the record stops running (or `limit`).
     int run(int limit = 1000) {
         int n = 0;
@@ -286,7 +286,7 @@ TEST_CASE("launched: the first pellet of a used pool-6 slot aims at itself (veri
     CHECK(m.y == 12800 + 96 + idiv16(mul16(mul16(69, heading_dy(h)), 5), 20));
     // Kind 5: no launcher velocity added at step 11, no lock, no dword +0xa0 [BYTES seg11:0x898b].
     CHECK(r.entry().lock == 0);
-    CHECK(ship_dword(r.w.ships[0], 0xa0) == 0u);
+    CHECK(r.w.ships[0].last_shot_frame.get() == 0u);
     CHECK(r.entry().launcher_pool == kPoolShips);
     REQUIRE(!r.h.sounds.empty());
     CHECK(r.h.sounds.back().first == 0x1c);  // MISSILE [ORACLE core-0009]
@@ -380,7 +380,7 @@ TEST_CASE("launched: the rear launch puts a mine behind the ship [BYTES seg11:0x
     CHECK(m.y == 12800 + 240 + 44 - 88 + 8);
     CHECK(m.vx == 0 + 30);
     CHECK(m.vy == 64 - 8);
-    CHECK(ship_dword(r.w.ships[0], 0xa0) == 0u);  // only the front launch writes it (claim 44)
+    CHECK(r.w.ships[0].last_shot_frame.get() == 0u);  // only the front launch writes it (claim 44)
     REQUIRE(r.h.sounds.size() == 2);
     CHECK(r.h.sounds[1].first == 0x18);  // NEW_DEF [ORACLE core-0009]
     // Heading 4: the muzzle's other side, (f + 8) % 16 = 12, heading[12] = (-16, 0).
@@ -434,21 +434,21 @@ TEST_CASE("launched: a doughnut points the team-7 ships at itself, the last ship
     r.w.ships[0].design_index = 0;
     weapon_system(r.c);
     const ShipRecord& a = r.w.ships[1];
-    CHECK(a.w06 == 6);
-    CHECK(a.w08 == 0);
-    CHECK(a.w3a == 2);
-    CHECK(a.w36 == 2);
-    CHECK(a.d94.get() == 100100u);
+    CHECK(a.est_pool == 6);
+    CHECK(a.est_rec == 0);
+    CHECK(a.est_app == 2);
+    CHECK(a.est_act == 2);
+    CHECK(a.replan_at.get() == 100100u);
     const ShipRecord& b = r.w.ships[2];
-    CHECK(b.w06 == 0);
-    CHECK(b.d94.get() == 0u);
-    CHECK(r.w.ships[0].w06 == 0);
-    CHECK(r.missile().b53 == 1);
+    CHECK(b.est_pool == 0);
+    CHECK(b.replan_at.get() == 0u);
+    CHECK(r.w.ships[0].est_pool == 0);
+    CHECK(r.missile().capturable == 1);
     // Any other weapon clears +0x53.
     Rig q(10);
-    q.missile().b53 = 1;
+    q.missile().capturable = 1;
     weapon_system(q.c);
-    CHECK(q.missile().b53 == 0);
+    CHECK(q.missile().capturable == 0);
 }
 
 TEST_CASE("launched: the launch sounds and lives by age of core-0009 [ORACLE core-0009] [BYTES seg12:0xe8-0x10b seg12:0x427-0x4f6]") {
@@ -678,7 +678,7 @@ TEST_CASE("launched: seg12:0x64aa fires at ages 16, 20, ... by W+0x16 and acts b
     {
         Rig r(14);
         weapon_system(r.c);
-        r.missile().b50 = 0x1a;
+        r.missile().charge = 0x1a;
         for (const int age : {12, 13, 14, 15, 17}) {
             r.entry().age = static_cast<std::int16_t>(age);
             missile_fire(r.c, 0, 14, gun);
@@ -687,11 +687,11 @@ TEST_CASE("launched: seg12:0x64aa fires at ages 16, 20, ... by W+0x16 and acts b
         r.entry().age = 16;
         missile_fire(r.c, 0, 14, gun);
         CHECK(r.h.count("lightning") == 1);
-        r.missile().b50 = 0x19;
+        r.missile().charge = 0x19;
         r.entry().age = 20;
         missile_fire(r.c, 0, 14, gun);
         CHECK(r.h.count("lightning") == 1);
-        r.missile().b50 = 0x80;  // signed: -128
+        r.missile().charge = 0x80;  // signed: -128
         missile_fire(r.c, 0, 14, gun);
         CHECK(r.h.count("lightning") == 1);
     }
@@ -791,7 +791,7 @@ TEST_CASE("launched: seg13:0x1fc2 fills a gun slot for an object (claims 30-33) 
     class Shots : public ShotHost {
     public:
         std::vector<int> races;
-        void race_5626(int j) override { races.push_back(j); }
+        void race_ricochet(int j) override { races.push_back(j); }
     } sh;
     ShotCtx c{x, s, sh, effect_state()};
     place_shot_slots(s);
@@ -906,12 +906,12 @@ struct CatchScene {
         ObjectRecord& p = w.pools.rec(kPoolShips, 0);
         p.size = 33, p.extent = 264, p.mass = 160, p.x = 8000, p.y = 8000, p.owner_pool = -1;
         ShipRecord& s = w.ships[0];
-        s.bec = 1;
+        s.alive = 1;
         s.roster_index = -1;
         s.weapon_slot = 1;
-        s.slots_cb() = 2;
-        set_byte_at(s, 0xb8 + 1, selected);
-        set_byte_at(s, 0xae + 1, 17);
+        s.slots = 2;
+        s.weapon[1] = is::lo8(selected);
+        s.weapon_count[1] = 17;
         // A boomerang (cell 27: size 28, extent 216) over the ship's corner, homing, age 120
         w.pools.set_allocated(kPoolMissiles, 1);
         w.pools.set_in_use(kPoolMissiles, 1);
@@ -953,15 +953,15 @@ TEST_CASE("launched: a ship with BOOMERANGS selected catches a boomerang: +0x53,
     REQUIRE(s.h.touches.size() == 1);
     CHECK(s.h.touches[0].first == 0);
     CHECK(s.h.touches[0].second == 0x600);
-    CHECK(s.w.pools.rec(kPoolMissiles, 0).b53 == 1);
-    CHECK(sbyte_at(s.w.ships[0], 0xae + 1) == 18);
+    CHECK(s.w.pools.rec(kPoolMissiles, 0).capturable == 1);
+    CHECK(s.w.ships[0].weapon_count[1] == 18);
     CHECK(s.h.paints == 0);  // the display is not redrawn at a catch [ORACLE core-0009]
     CHECK(s.h.destroyed.empty());
     // With another weapon selected the boomerang is an ordinary hit: no touch.
     CatchScene q(10);
     q.frame();
     CHECK(q.h.touches.empty());
-    CHECK(sbyte_at(q.w.ships[0], 0xae + 1) == 17);
+    CHECK(q.w.ships[0].weapon_count[1] == 17);
 }
 
 TEST_CASE("launched: the table words the stage-7 branches read (verified claims 1-3) [BYTES seg10:0x1fb2-0x2ff8]") {
@@ -971,32 +971,32 @@ TEST_CASE("launched: the table words the stage-7 branches read (verified claims 
     const WeaponWords& W = st.words;
     for (int w = 0; w < kWeaponTableBlocks; ++w) {
         CAPTURE(w);
-        CHECK(W.word(w, wofs::kEnd) != 5);  // only WILDCARD's run-time store makes W(27)+0x24 = 5
-        if (W.word(w, wofs::kKind) == 0) continue;
-        CHECK(W.word(w, wofs::kOffscreen) == 1);
-        CHECK(W.word(w, wofs::kMass) == 20);
+        CHECK(W.word(w, ww::kEnd) != 5);  // only WILDCARD's run-time store makes W(27)+0x24 = 5
+        if (W.word(w, ww::kKind) == 0) continue;
+        CHECK(W.word(w, ww::kOffscreen) == 1);
+        CHECK(W.word(w, ww::kMass) == 20);
     }
     // The dodge: W+0x38 = 1 for 6 and 9 only [BYTES seg10:0x221c seg10:0x2921].
-    for (int w = 0; w < kWeaponTableBlocks; ++w) CHECK((W.word(w, wofs::kW38) != 0) == (w == 6 || w == 9));
+    for (int w = 0; w < kWeaponTableBlocks; ++w) CHECK((W.word(w, ww::kDodges) != 0) == (w == 6 || w == 9));
     // seg12:0x64aa: (W+0x16, W+0x14) = (3, 4) DEATH HEADS, (2, 1) FIRE DEMONS, (1, 3) BATTERIES.
-    CHECK(W.word(9, wofs::kFireRule) == 3);
-    CHECK(W.word(9, wofs::kW14) == 4);
-    CHECK(W.word(12, wofs::kFireRule) == 2);
-    CHECK(W.word(12, wofs::kW14) == 1);
-    CHECK(W.word(14, wofs::kFireRule) == 1);
-    CHECK(W.word(14, wofs::kW14) == 3);
+    CHECK(W.word(9, ww::kFireRule) == 3);
+    CHECK(W.word(9, ww::kPayload) == 4);
+    CHECK(W.word(12, ww::kFireRule) == 2);
+    CHECK(W.word(12, ww::kPayload) == 1);
+    CHECK(W.word(14, ww::kFireRule) == 1);
+    CHECK(W.word(14, ww::kPayload) == 3);
     // The kind-5 aim: W+0x46 = 1 and V = W+0x0e: 120 PELLETS, 95 STARS.
-    CHECK(W.word(17, wofs::kKind) == 5);
-    CHECK(W.word(17, wofs::kAggression) == 1);
-    CHECK(W.word(17, wofs::kClamp) == 120);
-    CHECK(W.word(21, wofs::kKind) == 5);
-    CHECK(W.word(21, wofs::kAggression) == 1);
-    CHECK(W.word(21, wofs::kClamp) == 95);
+    CHECK(W.word(17, ww::kKind) == 5);
+    CHECK(W.word(17, ww::kAggression) == 1);
+    CHECK(W.word(17, ww::kClamp) == 120);
+    CHECK(W.word(21, ww::kKind) == 5);
+    CHECK(W.word(21, ww::kAggression) == 1);
+    CHECK(W.word(21, ww::kClamp) == 95);
     // The rear launch: W+0x04 = 2 for 9, 10, 16.
-    for (const int w : {9, 10, 16}) CHECK(W.word(w, wofs::kLaunch) == 2);
+    for (const int w : {9, 10, 16}) CHECK(W.word(w, ww::kLaunch) == 2);
     // The ends: 4 for 18 and 20, 6 for 19; ENLIGHTENMENT's graphic -1.
-    CHECK(W.word(18, wofs::kEnd) == 4);
-    CHECK(W.word(20, wofs::kEnd) == 4);
-    CHECK(W.word(19, wofs::kEnd) == 6);
-    CHECK(W.word(22, wofs::kGraphic) == -1);
+    CHECK(W.word(18, ww::kEnd) == 4);
+    CHECK(W.word(20, ww::kEnd) == 4);
+    CHECK(W.word(19, ww::kEnd) == 6);
+    CHECK(W.word(22, ww::kGraphic) == -1);
 }

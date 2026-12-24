@@ -17,17 +17,17 @@ namespace is::hud {
 struct Links {
     // The wave's flags (the set-up, implementer A; the world, B and F).
     std::function<bool()> race;        // DGROUP:0x94e
-    std::function<bool()> demo_gate;   // DGROUP:0x9130
-    std::function<bool()> alt_view;    // DGROUP:0x951a
+    std::function<bool()> inner_demon;  // DGROUP:0x9130
+    std::function<bool()> autopilot;   // DGROUP:0x951a
     std::function<int()> player;       // DGROUP:0x9646
     std::function<int()> ship_pool;    // DGROUP:0x9324
-    std::function<int()> watch_ship;   // DGROUP:0x952e
-    std::function<int()> view_mode;    // DGROUP:0x9e49
+    std::function<int()> served_ship;  // DGROUP:0x952e
+    std::function<int()> amb_state;    // DGROUP:0x9e49
     std::function<bool()> blink;       // DGROUP:0x93fe
     // The panels' data.
     std::function<std::uint32_t()> score;       // DGROUP:0x1e58
     std::function<bool()> score_alt;            // DGROUP:0x951c
-    std::function<bool()> score_alt_hi;         // DGROUP:0x104c
+    std::function<bool()> god_mode;             // DGROUP:0x104c
     std::function<std::uint32_t()> wave_ticks;  // DGROUP:0x1e68
     std::function<ShipView(int)> ship;
     std::function<WeaponView()> weapon;
@@ -39,8 +39,8 @@ struct Links {
     std::function<bool(int, int)> target_ok;    // seg3:0x0
     std::function<int(int, int)> target_kind;   // seg13:0x371c
     std::function<void()> bump_bad_index;       // DGROUP:0x9498
-    std::function<std::string()> text_9628, text_8718, text_960a, text_8740, text_8768,
-        text_87b8;
+    std::function<std::string()> target_title, target_name, target_affiliation, message_sender, message_line1,
+        message_line2;  // DGROUP:0x9628, 0x8718, 0x960a, 0x8740, 0x8768, 0x87b8
     std::function<bool(int, int, CellInputs&)> cell;  // seg13:0x5a6a's record fields
     std::function<int()> game_mode;                   // DGROUP:0x9320
     std::function<void(Canvas&)> draw_race;         // seg11:0x41bc(hdc, 1, 1)
@@ -53,11 +53,11 @@ struct Links {
     std::function<int(int)> in_use;                            // DGROUP:0x9406
     std::function<int(int, int, int, int)> distance;           // seg8:0x285a
     std::function<bool(int)> targetable_hazard;                   // DGROUP:0x3d6c / 0x3d5a
-    std::function<int()> record_bound_9422;
-    std::function<bool()> mark2_window;                        // DGROUP:0x95fc
+    std::function<int()> ships_in_use;                         // DGROUP:0x9422
+    std::function<bool()> watch_window;                        // DGROUP:0x95fc
     std::function<void()> draw_mark2;
     // The state-1 screen of seg11:0x15b9 and the radar (implementer D).
-    std::function<void()> demo_mark, pin_player, draw_player, set_58c, draw_1f38, radar;
+    std::function<void()> demo_mark, pin_player, draw_player, command_line_changed, draw_command_line, radar;
     std::function<void()> radar_centre;  // seg11:0xb0c-0xb1f (Radar::set_centre)
     // The radar's zoom (src/hud/radar.h): 600 - DGROUP:0xa6c for SetScrollPos, and the
     // WM_VSCROLL handler seg11:0x7798(code, pos) (Radar::scroll).
@@ -115,8 +115,8 @@ void post_message(int recipient, int pool, int rec, int code);
 // seg7:0x119c(mode, 0): DGROUP:0xa76 = mode (the World's word and the flight role's frame copy)
 // and a repaint of the left panel. The frame's step 16 calls it with 2 when the message's end
 // time DGROUP:0x870c has passed and DGROUP:0x9608 = 0 (world/update.cpp, UpdateHost::
-// speed_display_end_7_119c) [BYTES seg7:0xbe3-0xbe7 seg7:0x11a6-0x11bf].
-void info_mode_119c(int mode);
+// show_target_display) [BYTES seg7:0xbe3-0xbe7 seg7:0x11a6-0x11bf].
+void switch_info_mode(int mode);
 void bind_messages(std::function<void(int, int, int, int)> post, std::function<void(int)> mode);
 
 // src/hud/hooks.cpp binds the program's HUD and its scrollbar calls here.

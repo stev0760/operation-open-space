@@ -29,34 +29,41 @@ struct UpdateCtx;
 
 // The DGROUP words of the tick body that no other part of the port holds.
 struct PlayerTickState {
-    // DGROUP:0x596, the pacing count of the seg13:0x2714 call at seg7:0x101e (0 in the image)
+    // DGROUP:0x596, the pacing count for the player's chase of a ship: -4 after an attitude change
+    // (seg13:0x2714, called at seg7:0x101e), which comes above 1 (0 in the image)
     // [BYTES seg7:0xfe9 seg7:0x1026 seg7:0x1042 DGROUP:0x596].
-    std::int16_t dg_596 = 0;
-    // dword DGROUP:0x8714 = frame# while the player's goal is pool 9 with word +0x38 = 1; its reader
-    // is the computer ships' seg13:0x864e (M5) [BYTES seg7:0xf43-0xf4b seg13:0x864e seg9:0x5d2d].
-    std::uint32_t dg_8714 = 0;
+    std::int16_t chase_pace = 0;
+    // dword DGROUP:0x8714 = frame# while the player's goal is pool 9 with word +0x38 = 1; the computer
+    // ships' seg13:0x864e refuses a virus attack for 600 frames after it (globals.md)
+    // [BYTES seg7:0xf43-0xf4b seg13:0x864e seg9:0x5d2d].
+    std::uint32_t virus_goal_frame = 0;
 };
 // The program's PlayerTickState, one for the run.
 PlayerTickState& player_tick_state();
 
 // The routines the tick calls that belong to later stages. Each empty slot logs once.
 struct PlayerTickLinks {
-    std::function<void()> seg18_5cec;       // while DGROUP:0x913e != 0 [BYTES seg7:0xdef-0xdf6]
-    std::function<void()> seg12_515e;       // a kind-7 wave's respawn (M6) [BYTES seg7:0xe71-0xe78]
+    // seg18:0x5cec, the wave's event routine, while DGROUP:0x913e != 0 (M6) [BYTES seg7:0xdef-0xdf6]
+    std::function<void()> wave_event;
+    // seg12:0x515e: in a duel wave an idle fuel tank comes back when a ship runs low (M6) [BYTES
+    // seg7:0xe71-0xe78]
+    std::function<void()> duel_tank_respawn;
     // seg7:0xea7-0xefb, Demon's Gate with the player alone (M6): seg13:0xadbe(player, 0x13, 0xb4),
     // seg12:0x6d64(1, w) for each weapon w < 22 of the player's slots 1 ... +0xcb - 1, and ship 1's
     // words +0x0a and +0x24 = the player's +0x0a.
     std::function<void(int player)> demons_gate_mirror;
-    std::function<std::int16_t()> seg4_59bc;  // the player's goal estimate (M5); AX unused [BYTES seg7:0xf0c]
-    std::function<void(int ship)> seg13_7b40;  // (M5) [BYTES seg7:0xfae-0xfb4]
-    // seg13:0x2714(a, b, c, d, e, f), cdecl, the attitude change (M5) [BYTES seg7:0x101e].
-    std::function<void(int a, int b, int c, int d, int e, int f)> seg13_2714;
-    std::function<void(int ship)> seg4_6700;  // (M5) [BYTES seg7:0x1070-0x1079]
-    std::function<void()> seg8_9ab8;          // pool 2 near its gate (M5) [BYTES seg7:0x107a]
-    std::function<void()> seg13_3302;         // the goal reports, message 0xb8 (M5) [BYTES seg7:0x107f]
-    std::function<void()> seg4_7e2a;          // (M5) [BYTES seg7:0x116a]
-    std::function<void()> seg4_83ae;          // the hunters' fix on a cloaked ship (M5) [BYTES seg7:0x116f]
-    std::function<void()> seg8_9b4e;          // pool 2's goals (M5) [BYTES seg7:0x1174]
+    // seg4:0x59bc, the player's activity estimate (pilot_think.h); AX unused [BYTES seg7:0xf0c]
+    std::function<std::int16_t()> player_estimate;
+    // seg13:0x7b40, the player did the ship's bidding (pilot_orders.h) [BYTES seg7:0xfae-0xfb4]
+    std::function<void(int ship)> bidding_report;
+    // seg13:0x2714(a, b, dt, ds, prop, kind), cdecl, the attitude change (relations.h) [BYTES seg7:0x101e].
+    std::function<void(int a, int b, int dt, int ds, int prop, int kind)> attitude_change;
+    std::function<void(int ship)> rivals;     // seg4:0x6700, the rivals for a ship's goal [BYTES seg7:0x1070-0x1079]
+    std::function<void()> defenders_gate_check;  // seg8:0x9ab8, defenders at their gate [BYTES seg7:0x107a]
+    std::function<void()> claim_reset;        // seg13:0x3302, the capture claims, message 0xb8 [BYTES seg7:0x107f]
+    std::function<void()> callins;            // seg4:0x7e2a, the call-ins with their warnings [BYTES seg7:0x116a]
+    std::function<void()> cloak_guess;        // seg4:0x83ae, the hunters' guess at a cloaked ship [BYTES seg7:0x116f]
+    std::function<void()> ship_defenders_tick;  // seg8:0x9b4e, defenders follow their owner's goal [BYTES seg7:0x1174]
     // seg3:0x1d0a(a, ship, mode): the ship activity text, which it writes to DGROUP:0x8630 (the
     // Strategy-mode command line, M8); the slot returns the new text [BYTES seg13:0x2fb6].
     std::function<std::string(int a, int ship, int mode)> activity_text;

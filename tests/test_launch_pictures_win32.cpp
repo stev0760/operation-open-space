@@ -243,8 +243,8 @@ TEST_CASE("launch pictures win32 golden: the visit's TRANSFORMER landed (frame 1
         s.flame_row = (a->ship_flags & 1) == 0 ? 1 : 0;
         s.behind = (a->body_flags & 8) != 0 ? 1 : 0;
         s.ability = (a->body_flags & 4) != 0 ? 3 : -1;
-        s.r7a = 33;  // sz = 33: s4 = 132 [ORACLE core-0003]
-        s.r7b = 6;
+        s.size = 33;  // sz = 33: s4 = 132 [ORACLE core-0003]
+        s.gap = 6;
         s.fy = a->fy;
         s.band = a->band;
         s.detail = 3;
@@ -310,7 +310,7 @@ TEST_CASE("launch pictures win32 golden: the visit's TRANSFORMER landed (frame 1
 }
 // Review H2 and M6: seg15:0x20ca's wing cut (ability 3, ship byte +0xac = 0) blacks the square's
 // columns 0 ... k w8 - 1 and keeps them in the body DGROUP:0x92b0; with a wing repair bought,
-// seg15:0x2a08 branch B's common part (gfx::ship_2a08_b) copies the uncut body over the square,
+// seg15:0x2a08 branch B's common part (gfx::rebuild_pad_ship) copies the uncut body over the square,
 // so the launch has its wing back [BYTES seg15:0x2310-0x237a seg15:0x2ca3-0x2d81].
 TEST_CASE("launch pictures win32 golden: the cut wing and the wing repair's rebuilt square (TRANSFORMER)") {
     if (original().empty()) {
@@ -335,8 +335,8 @@ TEST_CASE("launch pictures win32 golden: the cut wing and the wing repair's rebu
     look.behind = 0;
     look.ability = 3;
     look.left_wing = false;  // ship byte +0xac = 0
-    look.r7a = 33;
-    look.r7b = 5;
+    look.size = 33;
+    look.gap = 5;
     look.fy = a->fy;
     look.band = a->band;
     look.detail = 3;

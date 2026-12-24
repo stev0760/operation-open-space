@@ -7,8 +7,10 @@
 
 #include "doctest.h"
 #include "hud/messages.h"
+#include "world/pilot.h"
 
 using namespace is::hud;
+namespace pw = is::world::pw;
 
 namespace {
 
@@ -63,18 +65,18 @@ MessageState show(OrdersHost& h, int code) {
 
 TEST_CASE("seg3:0x6ec code 1: by the sender's order, end now + 9000") {
     OrdersHost h;
-    h.words = {{0x52, 1}};
+    h.words = {{pw::kOrder, 1}};
     MessageState s = show(h, 0x01);
     CHECK(h.end == 29000u);
     CHECK(h.sounds == std::vector<int>{0x37});
     CHECK(s.line1 + s.line2 == "I'M COMING TO HELP YOU!");
     h.sounds.clear();
-    h.words = {{0x52, 5}, {0x54, 14}, {0x56, 0}};  // defending the player: the (you) group
+    h.words = {{pw::kOrder, 5}, {pw::kOrderPool, 14}, {pw::kOrderRec, 0}};  // defending the player: the (you) group
     s = show(h, 0x01);
     CHECK(h.sounds == std::vector<int>{0x6d});
     CHECK(s.line1 + s.line2 == "I'M DEFENDING YOU (YOU).");
     h.sounds.clear();
-    h.words = {{0x52, 6}};  // no case: the lines stay
+    h.words = {{pw::kOrder, 6}};  // no case: the lines stay
     s = show(h, 0x01);
     CHECK(s.line1 == "OLD 1");
     CHECK(h.sounds.empty());
@@ -82,12 +84,12 @@ TEST_CASE("seg3:0x6ec code 1: by the sender's order, end now + 9000") {
 
 TEST_CASE("seg3:0x6ec code 0x13: order 6 plays 0x6b with type 5, order 5 0x44 with type 0") {
     OrdersHost h;
-    h.words = {{0x52, 6}, {0x54, 14}, {0x56, 2}};
+    h.words = {{pw::kOrder, 6}, {pw::kOrderPool, 14}, {pw::kOrderRec, 2}};
     MessageState s = show(h, 0x13);
     CHECK(h.sounds == std::vector<int>{0x6b});
     CHECK(s.line1 + s.line2 == "THAT'S LONG ENOUGH SHIP2");
     h.sounds.clear();
-    h.words[0x52] = 5;
+    h.words[pw::kOrder] = 5;
     s = show(h, 0x13);
     CHECK(h.sounds == std::vector<int>{0x44});
 }

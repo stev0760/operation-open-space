@@ -17,6 +17,7 @@
 #include "shell/geometry.h"
 
 using namespace is::hud;
+namespace world = is::world;
 namespace fs = std::filesystem;
 
 TEST_CASE("hud weapons: seg10:0x1fb2's table, word by DGROUP address") {
@@ -39,16 +40,16 @@ TEST_CASE("hud weapons: seg10:0x1fb2's table, word by DGROUP address") {
     CHECK(at(0x320a) == -1);   // +0x36 for DGROUP:0x920c != 3
     // the 28th block the filler writes (globals.md counts 27)
     CHECK(at(0x37c4) == -1);
-    CHECK(t.word(27, 0x06) == 5);
+    CHECK(t.word(27, world::ww::kAnim) == 5);
     // seg11:0x2ff6(w) reads words -8, -6, -2 of record w: block 7's +0x48 ... +0x4e
-    CHECK(t.word(8, -8) == 23);
-    CHECK(t.word(8, -6) == 1);
-    CHECK(t.word(8, -4) == -1);
-    CHECK(t.word(8, -2) == 370);
-    CHECK(t.word(8, -8) == t.word(7, 0x48));
+    CHECK(t.word(8, world::ww::kCell) == 23);
+    CHECK(t.word(8, world::ww::kGap) == 1);
+    CHECK(t.word(8, world::ww::kSlot) == -1);
+    CHECK(t.word(8, world::ww::kGraphic) == 370);
+    CHECK(t.word(8, world::ww::kCell) == t.word(7, 0x48));
     // outside the table
-    CHECK(t.word(28, 0) == 0);
-    CHECK(t.word(-1, 0) == 0);
+    CHECK(t.word(28, world::ww::kName) == 0);
+    CHECK(t.word(-1, world::ww::kName) == 0);
 }
 
 TEST_CASE("hud weapons: the 23 words of DGROUP:0x920c = 3") {
@@ -61,14 +62,14 @@ TEST_CASE("hud weapons: the 23 words of DGROUP:0x920c = 3") {
                 CHECK(o == 0x36);  // every edition-dependent store is +0x36
             }
     CHECK(differing == 23);
-    CHECK(a.word(1, 0x36) == 17);  // DGROUP:0x2fda
-    CHECK(b.word(1, 0x36) == 5);
-    CHECK(a.word(12, 0x36) == 5);  // DGROUP:0x334a
-    CHECK(b.word(12, 0x36) == 10);
-    CHECK(b.word(5, 0x36) == -1);  // w5 is not edition-dependent
+    CHECK(a.word(1, world::ww::kStandardWeapon) == 17);  // DGROUP:0x2fda
+    CHECK(b.word(1, world::ww::kStandardWeapon) == 5);
+    CHECK(a.word(12, world::ww::kStandardWeapon) == 5);  // DGROUP:0x334a
+    CHECK(b.word(12, world::ww::kStandardWeapon) == 10);
+    CHECK(b.word(5, world::ww::kStandardWeapon) == -1);  // w5 is not edition-dependent
     // any other edition is the first column
     const WeaponTable c(2);
-    CHECK(c.word(1, 0x36) == 17);
+    CHECK(c.word(1, world::ww::kStandardWeapon) == 17);
 }
 
 TEST_CASE("hud weapons: the weapon line of the oracle's wave 1") {
@@ -158,7 +159,7 @@ TEST_CASE("hud design golden: the shipped TRANSFORMER") {
     CHECK(d.shield);
     // its weapon byte names RADAR-GUIDED MISSILES, weapon 8 of the table
     CHECK(t->weapon == 8);
-    CHECK(WeaponTable(0).word(t->weapon, 0) == 194);
+    CHECK(WeaponTable(0).word(t->weapon, world::ww::kName) == 194);
 }
 
 TEST_CASE("hud weapons: seg11:0x2ff6's picture choice") {

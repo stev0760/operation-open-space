@@ -15,12 +15,6 @@ namespace is::intro {
 // LoadString].
 std::string load_limit(const std::string& s, int max);
 
-// seg11:0x3fd4(buf, mode): mode 0 lowers A-Z except the character right after a '(' (the name
-// line); mode 1 raises a-z, mode 2 raises the first letter after a space, mode 3 the first
-// after '.', '!', CR or LF; " I " keeps its capital. The compares are signed, so bytes from 0x80
-// stay as they are [BYTES seg11:0x3fef seg11:0x4019 seg11:0x402b seg11:0x40d4].
-std::string case_rule(std::string s, int mode);
-
 // The title's name line: string 2338 (DGROUP:0x920c = 0) or 2337, at most 44 bytes, through
 // seg11:0x3fd4 mode 0, plus DGROUP:0x1285 (0x99, the trade mark sign) [BYTES seg15:0x6e17
 // seg15:0x6e41 seg15:0x6e52 DGROUP:0x1285].

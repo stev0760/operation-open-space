@@ -31,7 +31,7 @@ struct Fixture {
     Fixture() {
         clear_effects(effects);
         g.state = 1;
-        g.dg_3a38 = 1;
+        g.ship0_dc = 1;
         g.sprite.player = 2;
         g.sprite.play_w = 1024;
         g.sprite.play_h = 683;
@@ -48,7 +48,7 @@ struct Fixture {
 
 }  // namespace
 
-TEST_CASE("player sprite: the cell origin by ship type") {
+TEST_CASE("player sprite: the cell origin by shield step") {
     // Types 0 and 7: heading * (size + gap) + gap; the row stays without +0xe9.
     PlayerCell c = player_cell(0, 5, 32, 4, 0);
     CHECK(c.src_x == 5 * 36 + 4);
@@ -102,12 +102,12 @@ TEST_CASE("player sprite: the conditions") {
     CHECK(drawn([](Fixture&) {}));
     CHECK_FALSE(drawn([](Fixture& f) { f.g.state = 3; }));
     CHECK_FALSE(drawn([](Fixture& f) { f.pools.rec(kPoolShips, 2).state = 100; }));
-    CHECK_FALSE(drawn([](Fixture& f) { f.g.sprite.dg_951a = 1; }));
-    CHECK_FALSE(drawn([](Fixture& f) { f.g.dg_9130 = 1; }));
-    CHECK_FALSE(drawn([](Fixture& f) { f.g.dg_3a38 = 0; }));
-    CHECK_FALSE(drawn([](Fixture& f) { f.g.sprite.dg_9e49 = 4, f.g.sprite.dg_952e = 2; }));
-    CHECK(drawn([](Fixture& f) { f.g.sprite.dg_9e49 = 7, f.g.sprite.dg_952e = 2; }));
-    CHECK(drawn([](Fixture& f) { f.g.sprite.dg_9e49 = 4, f.g.sprite.dg_952e = 1; }));
+    CHECK_FALSE(drawn([](Fixture& f) { f.g.sprite.autopilot = 1; }));
+    CHECK_FALSE(drawn([](Fixture& f) { f.g.inner_demon = 1; }));
+    CHECK_FALSE(drawn([](Fixture& f) { f.g.ship0_dc = 0; }));
+    CHECK_FALSE(drawn([](Fixture& f) { f.g.sprite.amb_state = 4, f.g.sprite.served_ship = 2; }));
+    CHECK(drawn([](Fixture& f) { f.g.sprite.amb_state = 7, f.g.sprite.served_ship = 2; }));
+    CHECK(drawn([](Fixture& f) { f.g.sprite.amb_state = 4, f.g.sprite.served_ship = 1; }));
     // An effect at frame +0x00 = 1..8 on the player's ship hides it while ship byte +0xec is 0.
     auto effect = [](Fixture& f, std::uint16_t frame, int k, int last) {
         f.effects[static_cast<std::size_t>(k)].frame = frame;
@@ -120,7 +120,7 @@ TEST_CASE("player sprite: the conditions") {
     CHECK(drawn([&](Fixture& f) { effect(f, 9, 0, 4); }));
     CHECK(drawn([&](Fixture& f) { effect(f, 0, 0, 4); }));
     CHECK(drawn([&](Fixture& f) { effect(f, kEffectFree, 0, 4); }));
-    CHECK(drawn([&](Fixture& f) { effect(f, 3, 4, 4), f.ships[2].bec = 1; }));
+    CHECK(drawn([&](Fixture& f) { effect(f, 3, 4, 4), f.ships[2].alive = 1; }));
     Fixture f;
     f.g.state = 0;
     draw_player_sprite(f.c);
@@ -169,9 +169,9 @@ TEST_CASE("icon dissolve: the last step blacks the square and the strip cell") {
     struct Hooks : DissolveHooks {
         int a = 0, b = 0;
         bool show = false;
-        bool seg13_59e8(int, int) override { return show; }
-        void seg7_65aa(int, int i) override { a = 100 + i; }
-        void seg7_2080(int, int v) override { b = v; }
+        bool target_shown(int, int) override { return show; }
+        void refresh_object(int, int i) override { a = 100 + i; }
+        void recount_in_use(int, int v) override { b = v; }
     } hooks;
     Fixture f;
     f.c.hooks = &hooks;
@@ -286,17 +286,17 @@ TEST_CASE("frame draws: a link whose end left play breaks (seg12:0x3778) [BYTES 
     w.pools.set_allocated(10, 3);
     w.pools.rec(10, 1).state = 0;
     LinkSlot& l = w.links[1];
-    l.pool_a = 4, l.rec_a = 2, l.pool_b = 3, l.rec_b = 5, l.w08 = 9;
+    l.pool_a = 4, l.rec_a = 2, l.pool_b = 3, l.rec_b = 5, l.flight_passes = 9;
     l.line = {1, 2, 3, 4, 5, 6, 7, 8};
     w.pools.rec(4, 2).state = 0;
     w.pools.rec(3, 5).state = 0;
     struct Hooks : LinkHooks {
         std::vector<std::array<int, 4>> lines;
-        int calls_2080 = 0;
+        int recounts = 0;
         void line(DcId, std::int16_t a, std::int16_t b, std::int16_t c, std::int16_t d) override {
             lines.push_back({a, b, c, d});
         }
-        void seg7_2080(int, int) override { ++calls_2080; }
+        void recount_in_use(int, int) override { ++recounts; }
     } h;
     draw_lines(w, kPoolShips, kDcWindow, &h);
     CHECK(h.lines.empty());  // both ends in play
@@ -305,12 +305,12 @@ TEST_CASE("frame draws: a link whose end left play breaks (seg12:0x3778) [BYTES 
     REQUIRE(h.lines.size() == 1);
     // seg12:0x7256(hdc, 0x65e8, 0x65ea, 0x65e0, 0x65e2): words 6, 7, 2, 3 of the slot's line.
     CHECK(h.lines[0] == std::array<int, 4>{7, 8, 3, 4});
-    CHECK(h.calls_2080 == 1);
+    CHECK(h.recounts == 1);
     CHECK(l.pool_a == -1);
     CHECK(l.pool_b == -1);
-    CHECK(l.w08 == 0);
+    CHECK(l.flight_passes == 0);
     CHECK(l.line == std::array<std::int16_t, 8>{1, 2, 1, 2, 5, 6, 5, 6});
     CHECK(w.pools.rec(10, 1).state == 1);
     CHECK(w.pools.rec(4, 2).owner_pool == -1);
-    CHECK(w.pools.rec(3, 5).w36 == -1);
+    CHECK(w.pools.rec(3, 5).held_pool == -1);
 }

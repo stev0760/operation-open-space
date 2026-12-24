@@ -48,7 +48,7 @@ using WeaponImageHook = std::function<void(int w)>;
 WeaponLoad load_weapon(World& wd, const WeaponWords& W, int ship, int w, const WeaponImageHook& image);
 
 // The program's seg10:0x533a for load_weapon's callers that have no hook of their own
-// (capture.h CaptureHost::seg12_6d64, purchases.h WorldPurchaseHost::load_weapon): the HUD sets
+// (capture.h CaptureHost::load_weapon, purchases.h WorldPurchaseHost::load_weapon): the HUD sets
 // it (src/hud/wave_win32.cpp) [DESIGN].
 void set_weapon_image(WeaponImageHook hook);
 const WeaponImageHook& weapon_image();

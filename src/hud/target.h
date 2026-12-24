@@ -24,7 +24,7 @@ namespace is::hud {
 std::string icon_label(const std::string& string152, int rec);
 // The pool-0 suffix by object byte +0x53: 2 -> string 2208 " (VIRUSED)", 0 -> string 2209
 // " (FROZEN)", else none [BYTES seg3:0x27f seg3:0x28d seg3:0x2bd]. Returns the string id or 0.
-int icon_suffix_id(int b53);
+int icon_suffix_id(int capturable);
 
 // seg3:0xf4's texts for a pool-1 target, the icon fragment [BYTES seg3:0x2cf-0x2ed seg3:0x40b-0x428
 // seg3:0x16ab] (work/analysis/m4/s3-fuel-verify.md claim 46) (M4 s3 FUEL): DGROUP:0x9628 = the
@@ -34,7 +34,7 @@ int icon_suffix_id(int b53);
 constexpr int kStringIconFragment = 0x37c;  // 892 [BYTES seg3:0x16ab]
 std::string fragment_label(const std::string& string892);
 struct FragmentTexts {
-    std::string t9628, t8718;
+    std::string target_title, target_name;
 };
 // `icon_name` is the icon's file name, `string892` the loaded string.
 FragmentTexts fragment_target_texts(const std::string& icon_name, const std::string& string892);
@@ -84,16 +84,16 @@ std::int16_t next_target(const NextTargetInputs& in, const NextTargetHost& h);
 // ---- seg3:0x0 and seg13:0x371c (core.md "Target validity")
 // seg13:0x371c(pool, rec): 0 outside pool 12, 1 for an even pool-12 record, 2 for an odd one
 // [BYTES seg13:0x3729-0x373e].
-int target_kind_371c(int pool, int rec);
+int target_kind(int pool, int rec);
 // What seg3:0x0 reads.
 struct TargetValidity {
     int ship_pool = 14;  // DGROUP:0x9324
     int player = 0;      // DGROUP:0x9646
     std::function<int(int pool)> allocated;           // DGROUP:0x92ec + 2·pool
     std::function<int(int pool, int rec)> state;      // object word +0x18
-    std::function<int(int rec)> ship_147;             // ship byte +0x147 (DGROUP:0x71d7)
+    std::function<int(int rec)> held_by_ambulance;    // ship byte +0x147 (DGROUP:0x71d7), a valid target still
     // The defender entry DGROUP:0x52fe + 0x24·rec: words +0x00, +0x06, +0x08.
-    std::function<int(int rec)> def_00, def_pool, def_rec;
+    std::function<int(int rec)> def_state, def_pool, def_rec;
     // DGROUP:0x3d6c + 0x34·rec = 2 and DGROUP:0x3d5a + 0x34·rec > 0: a gun-class hazard with a
     // weapon (world.h targetable_hazard).
     std::function<bool(int rec)> targetable_hazard;
@@ -110,13 +110,13 @@ struct CellObject {
     int size = 32;    // +0x22
     int gap = 6;      // +0x24
     int src_y = 0;    // +0x12
-    int b51 = 0;      // +0x51
+    int race_status = 0;  // +0x51; here the dissolve counter of pools 0 and 4
 };
 // The pool-0 icon record DGROUP:0x57a8 + 0x23·rec.
 struct CellIcon {
-    int w00 = 0;  // DGROUP:0x57a8
-    int w02 = 0;  // DGROUP:0x57aa
-    int w19 = 0;  // DGROUP:0x57c1
+    int effect_countdown = 0;  // +0x00 DGROUP:0x57a8
+    int flame_frame = 0;       // +0x02 DGROUP:0x57aa
+    int shattered = 0;         // +0x19 DGROUP:0x57c1
 };
 
 struct CellPlan {
@@ -189,10 +189,10 @@ struct CellInputs {
     int kind = 0;         // seg13:0x371c(pool, rec)
     int ship_pool = 14;   // DGROUP:0x9324
     int detail = 3;       // DGROUP:0x9208
-    int dg_131c = 0;      // DGROUP:0x131c
+    int ship_anim = 0;    // DGROUP:0x131c
     // Pool 7: word +0x10 of pool 7's record 0 (far pointer DGROUP:0x1e14), the source x of a
     // live pool-7 object [BYTES seg13:0x5d2f-0x5d37].
-    int pool7_w10 = 0;
+    int pool7_src_x = 0;
     CellObject obj;
     CellIcon icon;
     // seg13:0x5f49's inputs: pool-1 record 0's +0x22 (size) and +0x24 (gap) (far DGROUP:0x1dfc),
@@ -208,13 +208,13 @@ struct CellInputs {
     // seg13:0x5c73-0x5c90 seg13:0x5cdd-0x5cf5].
     int ship_slot = 0;
     int cloaked = 0;
-    int obj_w28 = 0;
+    int obj_frame = 0;
     // Pool 2: the entry state DGROUP:0x52fe + 0x24·rec and the colour step DGROUP:0xb6a, the
     // brush index of seg13:0x5cbc-0x5cc6 (M5 s5).
     int def_state = 0;
-    int b6a = 0;
+    int colour_offset = 0;
     // Pool 8: the entry word +0x1e (DGROUP:0x3d6e + 0x34·rec), the image slot of seg13:0x5d4e
-    // (M5 s6 IMAGES). The source column is the object word +0x28 (`obj_w28`).
+    // (M5 s6 IMAGES). The source column is the object word +0x28 (`obj_frame`).
     int hazard_slot = 0;
 };
 

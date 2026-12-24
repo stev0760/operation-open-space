@@ -12,8 +12,9 @@
 // k; DGROUP:0x9300 = 3 slots [BYTES seg9:0x2508] (ruling R3). The ends: A (+0x00/+0x02) is 10
 // with the hook record while it flies, then the held object; B (+0x04/+0x06) is the holder. The
 // held object T keeps its holder in +0x32/+0x34 (`owner_pool`/`owner_rec`) and its slot in byte
-// +0x30; the holder O keeps what it holds in +0x36/+0x38 (10 and k while the hook flies) and its
-// own slot in byte +0x31 [BYTES seg11:0x95f2 seg12:0x36ec seg11:0x9a55 seg12:0x3703].
+// +0x30 (`held_slot`); the holder O keeps what it holds in +0x36/+0x38 (`held_pool`/`held_rec`, 10
+// and k while the hook flies) and its own slot in byte +0x31 (`own_slot`)
+// [BYTES seg11:0x95f2 seg12:0x36ec seg11:0x9a55 seg12:0x3703].
 //
 // Portable, no Win32: the GDI calls go through the Blitter (sprite.h pens and lines, line.h
 // seg12:0x7256) on the window DC DGROUP:0x13dc (kDcWindow).
@@ -39,24 +40,6 @@ constexpr int kWeaponHook = 2;     // GRAPPLING HOOK [BYTES seg11:0xad6b]
 constexpr int kWeaponCuffs = 0xf;  // HANDCUFFS [BYTES seg11:0xad7e]
 constexpr int kPoolHooks = 10;     // the hook records DGROUP:0x1e20 [BYTES seg11:0x954b]
 constexpr int kHookImageSlot = 3;  // DGROUP:0x39ee = DGROUP:0x39e8 + 2·3 [BYTES seg12:0x33ff]
-
-// The two bytes of ObjectRecord::w30: +0x30, the slot of the tether holding the object
-// [BYTES seg12:0x36ec seg8:0x1e60], and +0x31, the slot of the object's own tether
-// [BYTES seg11:0x95f2 seg11:0x9cd5]; both read signed (`cbw`).
-inline std::int8_t held_slot(const ObjectRecord& o) {
-    return static_cast<std::int8_t>(static_cast<std::uint16_t>(o.w30) & 0xff);
-}
-inline std::int8_t own_slot(const ObjectRecord& o) {
-    return static_cast<std::int8_t>(static_cast<std::uint16_t>(o.w30) >> 8);
-}
-inline void set_held_slot(ObjectRecord& o, int k) {
-    o.w30 = static_cast<std::int16_t>((static_cast<std::uint16_t>(o.w30) & 0xff00u) |
-                                      (static_cast<unsigned>(k) & 0xffu));
-}
-inline void set_own_slot(ObjectRecord& o, int k) {
-    o.w30 = static_cast<std::int16_t>((static_cast<std::uint16_t>(o.w30) & 0x00ffu) |
-                                      ((static_cast<unsigned>(k) & 0xffu) << 8));
-}
 
 // The DGROUP words of the tethers that outlive a wave: zero at program start, never reset
 // (not at a wave start) [BYTES seg8:0x1e41-0x1e4c seg8:0x238d seg8:0x2393].
@@ -191,7 +174,7 @@ public:
     Pools* pools = nullptr;
     std::int16_t play_w = 0, play_h = 0;
     void line(DcId dc, std::int16_t x0, std::int16_t y0, std::int16_t x1, std::int16_t y1) override;
-    void seg7_2080(int pool, int rec) override;
+    void recount_in_use(int pool, int rec) override;
 };
 
 // ---- the program's links (the integrator fills them in src/world/flight_hooks.cpp; an empty

@@ -7,6 +7,7 @@
 #include "base/arith16.h"
 #include "base/guard.h"
 #include "world/command_ship.h"
+#include "world/design_words.h"
 #include "world/missile.h"
 #include "world/pilot_orders.h"
 #include "world/player_tick.h"
@@ -49,7 +50,7 @@ void setbk(CommandCtx& c, int j, int base, int k, std::uint8_t v, const char* a)
 std::uint32_t now(CommandCtx& c) { return c.p.g.now; }                      // DGROUP:0x1e50
 int player(CommandCtx& c) { return c.p.g.player; }                          // DGROUP:0x9646
 bool strategy(CommandCtx& c) { return c.p.g.play_mode != 0; }               // DGROUP:0x9134
-bool player_game(CommandCtx& c) { return c.p.g.demo != 0; }                 // DGROUP:0x95bc
+bool player_game(CommandCtx& c) { return c.p.g.player_game != 0; }          // DGROUP:0x95bc
 // DGROUP:0x9316 as a loop bound: past ship 7 the original's loops read other DGROUP blocks; the
 // port stops at 7 [DESIGN ADR 0016 decision 2].
 int last(CommandCtx& c) {
@@ -62,9 +63,9 @@ int last(CommandCtx& c) {
 std::int16_t design(CommandCtx& c, int j, int off, const char* a) {
     return c.p.host.design_word(command_ship(c, j, a).design_index, off);
 }
-std::int16_t team(CommandCtx& c, int j, const char* a = "seg13:0x970a") { return design(c, j, 0x38, a); }
+std::int16_t team(CommandCtx& c, int j, const char* a = "seg13:0x970a") { return design(c, j, desw::kTeam, a); }
 // tank / 10 > fuel +0x1e: `cdq; idiv 10` (16-bit) and `jle` [BYTES seg13:0x8458-0x8473].
-bool low_fuel(CommandCtx& c, int j) { return idiv16(design(c, j, 0x1e, "seg13:0x96f0"), 10) > w(c, j, 0x1e); }
+bool low_fuel(CommandCtx& c, int j) { return idiv16(design(c, j, desw::kTank, "seg13:0x96f0"), 10) > w(c, j, pw::kFuel); }
 
 // now - sext16(lo16(2000·sbyte)) + 8000 (`cwde; imul ax, ax, 0x7d0; cdq; sub; sbb; add 0x1f40;
 // adc 0`) [BYTES seg13:0x82e3-0x8304].
@@ -78,7 +79,7 @@ bool order_free(CommandCtx& c, int j) { return w(c, j, pw::kOrder) == 0 || w(c, 
 // high word, `ja`/`jbe` on the low) [BYTES seg13:0x81d5-0x8201].
 bool cooling(CommandCtx& c, int asker) {
     if (asker == player(c) && !strategy(c)) return false;
-    return d(c, asker, pw::kD9c) > now(c);
+    return d(c, asker, pw::kNextTalkAt) > now(c);
 }
 
 void msg(CommandCtx& c, int r, int p, int s, int code) { c.p.host.message(r, p, s, code); }  // seg3:0x6ec
@@ -104,8 +105,8 @@ CommandWords& command_words() {
 }
 
 // ---- CommandHost defaults (ruling R3)
-void CommandHost::capture_count(int ship, int v) {  // seg13:0x4eec through the program's missile links
-    if (missile_links().capture_count) return missile_links().capture_count(ship, v);
+void CommandHost::seg13_4eec(int ship, int v) {  // seg13:0x4eec through the program's missile links
+    if (missile_links().seg13_4eec) return missile_links().seg13_4eec(ship, v);
     base::guard_todo_site("the capture count", "seg13:0x4eec");
 }
 void CommandHost::attitude_change(World& w, int a, int b, int dt, int ds, int prop, int kind) {
@@ -130,8 +131,8 @@ int defender_count(CommandCtx& c) { return c.p.pools.in_use(2); }  // DGROUP:0x9
 std::int16_t help_command(CommandCtx& c, int asker) {
     const int P = player(c);
     if (cooling(c, asker)) return -1;                                      // [BYTES seg13:0x81d5-0x8201]
-    setd(c, asker, pw::kD9c, now(c) + 5000u);                              // [BYTES seg13:0x8204-0x821a]
-    c.h.capture_count(asker, 15);                                          // [BYTES seg13:0x821e-0x8228]
+    setd(c, asker, pw::kNextTalkAt, now(c) + 5000u);                       // [BYTES seg13:0x8204-0x821a]
+    c.h.seg13_4eec(asker, 15);                                             // [BYTES seg13:0x821e-0x8228]
     for (int j = 0; j <= last(c); ++j) {                                   // `jg` exit [BYTES seg13:0x8346-0x834f]
         if (!ship_in_play(c, j) || !ship_alive(c, j) || j == asker) continue;        // [BYTES seg13:0x8353-0x8374]
         // Free, or given by the asker, or the player asking in a player game [BYTES seg13:0x8376-0x83a1]
@@ -139,7 +140,7 @@ std::int16_t help_command(CommandCtx& c, int asker) {
         if (!free_j && !(player_game(c) && asker == P)) continue;
         // The score [BYTES seg13:0x83a3-0x8473]
         std::int16_t v = add16(c.p.host.relation(asker, j), imul8(0x9c, sb(c, j, pw::kAllies)));
-        if (w(c, j, 0x26) < 40) v = sub16(v, 100);
+        if (w(c, j, pw::kEngineHealth) < 40) v = sub16(v, 100);
         if (team(c, j) == team(c, asker)) v = add16(v, 100);
         const bool j_hunts = w(c, j, pw::kGoalPool) == kShips && w(c, j, pw::kGoalRec) == asker && w(c, j, pw::kGoalAct) == 1;
         const bool c_hunts = w(c, asker, pw::kGoalPool) == kShips && w(c, asker, pw::kGoalRec) == j && w(c, asker, pw::kGoalAct) == 1;
@@ -147,8 +148,8 @@ std::int16_t help_command(CommandCtx& c, int asker) {
         if (team(c, j) == 0 && team(c, asker) == 2) v = add16(v, 350);
         if (low_fuel(c, asker)) v = sub16(v, 1000);
         if (v <= -150) continue;                                           // `cmp 0xff6a; jle` [BYTES seg13:0x8478]
-        c.h.capture_count(asker, 20);                                      // [BYTES seg13:0x8481-0x84a0]
-        if (asker == P) c.h.capture_count(j, 40);
+        c.h.seg13_4eec(asker, 20);                                         // [BYTES seg13:0x8481-0x84a0]
+        if (asker == P) c.h.seg13_4eec(j, 40);
         if (j == P && strategy(c) && player_game(c)) {                     // [BYTES seg13:0x84a3-0x8500]
             if (request_window(c)) {
                 record_request(c, 1, kShips, asker, asker);
@@ -165,7 +166,7 @@ std::int16_t help_command(CommandCtx& c, int asker) {
         setw(c, j, pw::kOrderPool, kShips);
         setw(c, j, pw::kOrderRec, asker);
         setd(c, j, pw::kOrderUntil, now(c) + 15000u);
-        setd(c, asker, pw::kD9c, d(c, j, pw::kOrderUntil));                // the asker's +0x9c = j's +0x98 [BYTES seg13:0x82ba-0x82c6]
+        setd(c, asker, pw::kNextTalkAt, d(c, j, pw::kOrderUntil));         // the asker's +0x9c = j's +0x98 [BYTES seg13:0x82ba-0x82c6]
         setw(c, j, pw::kOrderBy, asker);
         target(c, j, kShips, asker);
         setb(c, j, pw::kOneShot, 1);
@@ -178,7 +179,7 @@ std::int16_t help_command(CommandCtx& c, int asker) {
     if (asker != P) {
         const std::int16_t r = imod16(static_cast<std::int16_t>(c.p.rng.rand()), 14);  // seg5:0xdc, `cdq; idiv 14`
         if (r >= sub16(12, c.p.g.detail)) {
-            if (add16(c.p.w.w992, 20) >= c.p.w.budget) return 0;           // DGROUP:0x992 + 20 >= DGROUP:0x932a
+            if (add16(c.p.w.budget_spent, 20) >= c.p.w.budget) return 0;           // DGROUP:0x992 + 20 >= DGROUP:0x932a
             if (c.p.host.call_in(asker, 4, 0x68) != 0) return 0;           // seg13:0xadbe(c, 4, 0x68)
         }
     }
@@ -191,9 +192,9 @@ std::int16_t help_command(CommandCtx& c, int asker) {
 std::int16_t attack_command(CommandCtx& c, int asker) {
     const int P = player(c);
     if (cooling(c, asker)) return -1;                                      // [BYTES seg13:0x857e-0x85ac]
-    setd(c, asker, pw::kD9c, now(c) + 10000u);                             // [BYTES seg13:0x85af-0x85c5]
+    setd(c, asker, pw::kNextTalkAt, now(c) + 10000u);                      // [BYTES seg13:0x85af-0x85c5]
     const bool p_in_game = asker == P && player_game(c);
-    if (c.p.w.w934e < 5 && !p_in_game) return 0;                           // DGROUP:0x934e [BYTES seg13:0x85c9-0x85e1]
+    if (c.p.w.seconds < 5 && !p_in_game) return 0;                         // DGROUP:0x934e [BYTES seg13:0x85c9-0x85e1]
     const int tp = w(c, asker, pw::kTargetPool);                           // [bp-8]
     const int tr = w(c, asker, pw::kTargetRec);                            // [bp-0xa]
     if (!p_in_game && w(c, P, pw::kGoalPool) == tp) {                      // [BYTES seg13:0x85f7-0x8621]
@@ -202,18 +203,18 @@ std::int16_t attack_command(CommandCtx& c, int asker) {
     }
     if (asker != P && tp == 9) {                                           // [BYTES seg13:0x8623-0x86b1]
         if (c.cw.virus_ask != 0 && c.cw.virus_ask + 1500u > c.p.g.game_frames) return 0;
-        if (player_tick_state().dg_8714 != 0 && player_tick_state().dg_8714 + 600u > c.p.g.game_frames) return 0;
+        if (player_tick_state().virus_goal_frame != 0 && player_tick_state().virus_goal_frame + 600u > c.p.g.game_frames) return 0;
         for (int j = 0; j < c.p.g.last_ship && j < kShipCount; ++j) {     // `jge`: j < DGROUP:0x9316
             if (j == P || !ship_alive(c, j)) continue;
             if (w(c, j, pw::kGoalPool) == kShips && w(c, j, pw::kGoalRec) == P && w(c, j, pw::kGoalAct) == 1) return 0;
         }
-        if (w(c, P, 0x26) < 40) return 0;
+        if (w(c, P, pw::kEngineHealth) < 40) return 0;
     }
-    c.h.capture_count(asker, 4);                                           // [BYTES seg13:0x86b5-0x86bf]
+    c.h.seg13_4eec(asker, 4);                                              // [BYTES seg13:0x86b5-0x86bf]
     std::int16_t best = 1000;                                              // [bp-0x14]
     int who = -1;                                                          // [bp-0x16]
     bool who_set = false;
-    const char* k8570 = "seg13:0x8570";
+    const char* kAddress = "seg13:0x8570";
     for (int j = 0; j <= last(c); ++j) {                                   // [BYTES seg13:0x8ae5-0x8aee]
         std::int16_t r = 1000;                                             // [bp-0x12]
         const std::int16_t s = add16(c.p.host.strength(j, tr), 20);        // seg4:0x5d9c(j, tr) + 20 [bp-0xc]
@@ -230,17 +231,17 @@ std::int16_t attack_command(CommandCtx& c, int asker) {
         else if (a < -100 && tj != tc) r = tp == kShips ? 0x9d : 0xa2;
         else if (add16(b, 70) > a || b > 150) r = 0x91;
         // Ship tr's team whatever the pool [BYTES seg13:0x87e5-0x8817]
-        else if (tj != team(c, tr, k8570) &&
+        else if (tj != team(c, tr, kAddress) &&
                  (sb(c, j, pw::kAllies) >= 3 || (a < 100 && sb(c, j, pw::kClass) >= 3))) r = 0x9a;
         // The record (not the pool) compared with 14: ship 14 lies past the table [BYTES seg13:0x8821-0x88c0]
-        else if (tr == 14 && team(c, 14, k8570) == tj) r = 0x98;
-        else if (tr == 14 && team(c, 14, k8570) == tc &&
-                 !(w(c, 14, pw::kGoalAct, k8570) == 1 && w(c, 14, pw::kGoalPool, k8570) == kShips &&
-                   w(c, 14, pw::kGoalRec, k8570) == asker) &&
+        else if (tr == 14 && team(c, 14, kAddress) == tj) r = 0x98;
+        else if (tr == 14 && team(c, 14, kAddress) == tc &&
+                 !(w(c, 14, pw::kGoalAct, kAddress) == 1 && w(c, 14, pw::kGoalPool, kAddress) == kShips &&
+                   w(c, 14, pw::kGoalRec, kAddress) == asker) &&
                  tj != 3) r = tj == tc ? 0x9b : 0x92;
-        else if (tp == 0 && c.p.obj(0, tr).b53 == 1 && c.p.obj(0, tr).damage == 0 && tj != 3) r = 0x97;  // [BYTES seg13:0x88c3-0x88fa]
-        else if (sbk(c, j, pw::kEe0, tr, k8570) == 8) r = 0x99;             // byte j+0xee+tr [BYTES seg13:0x88fd-0x890a]
-        else if (tr == 14 && sbk(c, j, pw::kGrudge0, tr, k8570) == -1) r = 0x90;  // byte j+0xd0 [BYTES seg13:0x8914-0x8925]
+        else if (tp == 0 && c.p.obj(0, tr).capturable == 1 && c.p.obj(0, tr).damage == 0 && tj != 3) r = 0x97;  // [BYTES seg13:0x88c3-0x88fa]
+        else if (sbk(c, j, pw::kMemoryKind0, tr, kAddress) == 8) r = 0x99;     // byte j+0xee+tr [BYTES seg13:0x88fd-0x890a]
+        else if (tr == 14 && sbk(c, j, pw::kGrudge0, tr, kAddress) == -1) r = 0x90;  // byte j+0xd0 [BYTES seg13:0x8914-0x8925]
         else {
             // [BYTES seg13:0x892d-0x8951]: lo16(3a), `cdq; and dx, 3; add; sar 2`
             const std::int16_t a3 = mul16(a, 3);
@@ -253,9 +254,9 @@ std::int16_t attack_command(CommandCtx& c, int asker) {
                     static_cast<std::uint32_t>(static_cast<std::int32_t>(w(c, j, pw::kResources))) + d(c, j, pw::kCredit));
                 const std::int32_t lim = mul16(sub16(sb(c, j, pw::kClass), 2), 50);
                 const std::int16_t g0 = w(c, j, pw::kGoalRec);
-                if (money < lim && a < 200 && w(c, j, 0x26) < 50 && s < 80) r = 0x9c;
+                if (money < lim && a < 200 && w(c, j, pw::kEngineHealth) < 50 && s < 80) r = 0x9c;
                 else if (w(c, j, pw::kGoalAct) == 1 && w(c, j, pw::kGoalPool) == kShips &&
-                         sbk(c, j, pw::kFight0, g0, k8570) > 0 &&
+                         sbk(c, j, pw::kFight0, g0, kAddress) > 0 &&
                          // sic: the goal pool compared with c [BYTES seg13:0x89e1-0x89f6]
                          !(w(c, j, pw::kGoalPool) == asker && w(c, j, pw::kOrder) >= 2 && w(c, j, pw::kOrder) <= 4) &&
                          !(tp == kShips && g0 == tr)) r = 0x8e;
@@ -290,12 +291,12 @@ std::int16_t attack_command(CommandCtx& c, int asker) {
         }
         if (r != 1000) continue;  // [BYTES seg13:0x8b38-0x8b3d]
         // j obeys [BYTES seg13:0x8b3f-0x8d8e]
-        c.h.capture_count(j, 15);
-        if (asker == P) c.h.capture_count(j, 0x19);
-        c.h.capture_count(asker, 0x14);
+        c.h.seg13_4eec(j, 15);
+        if (asker == P) c.h.seg13_4eec(j, 0x19);
+        c.h.seg13_4eec(asker, 0x14);
         if (tp == 9) {
-            c.h.capture_count(j, -10);
-            c.h.capture_count(asker, -13);
+            c.h.seg13_4eec(j, -10);
+            c.h.seg13_4eec(asker, -13);
             if (asker != P) c.cw.virus_ask = c.p.g.game_frames;
         }
         if (j == P && strategy(c) && player_game(c)) {                     // [BYTES seg13:0x8b9e-0x8bfc]
@@ -306,7 +307,7 @@ std::int16_t attack_command(CommandCtx& c, int asker) {
             continue;
         }
         if (w(c, j, pw::kOrder) != 0) msg(c, w(c, j, pw::kOrderBy), kShips, asker, 0x13);  // [BYTES seg13:0x8bff-0x8c1b]
-        if (asker == P) c.p.w.w9432 = add16(c.p.w.w9432, tp == kShips ? 120 : 30);    // DGROUP:0x9432 [BYTES seg13:0x8c1e-0x8c33]
+        if (asker == P) c.p.w.violence = add16(c.p.w.violence, tp == kShips ? 120 : 30);    // DGROUP:0x9432 [BYTES seg13:0x8c1e-0x8c33]
         // The order by the allies byte; the store of 4 cannot be reached [BYTES seg13:0x8c38-0x8c6c]
         if (sb(c, j, pw::kAllies) >= 2) setw(c, j, pw::kOrder, 2);
         else if (sb(c, j, pw::kAllies) <= 1) setw(c, j, pw::kOrder, 3);
@@ -319,7 +320,7 @@ std::int16_t attack_command(CommandCtx& c, int asker) {
         setw(c, j, pw::kOrderRec, tr);
         setw(c, j, pw::kOrderBy, asker);
         setd(c, j, pw::kOrderUntil, now(c) + 10000u);
-        setd(c, asker, pw::kD9c, now(c) + 15000u);
+        setd(c, asker, pw::kNextTalkAt, now(c) + 15000u);
         setb(c, j, pw::kOneShot, 1);
         setd(c, j, pw::kGoalSince, goal_since(c, sb(c, j, pw::kClass)));  // byte +0x5e here [BYTES seg13:0x8d09]
         msg(c, j, kShips, asker, 2);
@@ -337,7 +338,7 @@ std::int16_t attack_command(CommandCtx& c, int asker) {
         setw(c, P, pw::kOrder, 2);
         setw(c, P, pw::kOrderBy, asker);
         setd(c, P, pw::kOrderUntil, now(c) + 15000u);
-        setd(c, asker, pw::kD9c, d(c, P, pw::kOrderUntil));
+        setd(c, asker, pw::kNextTalkAt, d(c, P, pw::kOrderUntil));
         setw(c, P, pw::kOrderPool, tp);
         setw(c, P, pw::kOrderRec, tr);
         ship_reaction(c.p, P, tp, tr, 9);
@@ -374,7 +375,7 @@ void defend_command(CommandCtx& c, int asker) {
     const int tp = w(c, asker, pw::kTargetPool), tr = w(c, asker, pw::kTargetRec);
     if (tp != kShips) return;                                              // [BYTES seg13:0x8ebf-0x8ec2]
     if (cooling(c, asker)) return;                                         // [BYTES seg13:0x8ec6-0x8eef]
-    setd(c, asker, pw::kD9c, now(c) + 5000u);
+    setd(c, asker, pw::kNextTalkAt, now(c) + 5000u);
     if (no_other_ship(c, asker) != 0) {                                    // [BYTES seg13:0x8f0d-0x8f1b]
         msg(c, asker, 7, 0, 0x64);
         return;
@@ -399,7 +400,7 @@ void defend_command(CommandCtx& c, int asker) {
         msg(c, w(c, j, pw::kOrderBy), kShips, asker, 0x13);  // always, to the old +0x58
         setd(c, j, pw::kReplanAt, now(c) + 200u);
         setd(c, j, pw::kOrderUntil, now(c) + 20000u);
-        setd(c, asker, pw::kD9c, now(c) + 15000u);
+        setd(c, asker, pw::kNextTalkAt, now(c) + 15000u);
         setw(c, j, pw::kOrderPool, w(c, asker, pw::kTargetPool));
         setw(c, j, pw::kOrderRec, w(c, asker, pw::kTargetRec));
         setb(c, j, pw::kOneShot, 1);
@@ -415,23 +416,23 @@ void defend_command(CommandCtx& c, int asker) {
 // ---- seg13:0x915c(c), "challenge my target" [BYTES seg13:0x915c-0x980f]
 void challenge_command(CommandCtx& c, int asker) {
     const int P = player(c);
-    const char* k915c = "seg13:0x915c";
+    const char* kAddress = "seg13:0x915c";
     const int tp = w(c, asker, pw::kTargetPool), t = w(c, asker, pw::kTargetRec);  // [bp-6], [bp-8]
     std::int16_t q = 0;  // [bp-0x16]
-    setd(c, asker, pw::kD9c, now(c) + 5000u);                              // first [BYTES seg13:0x9183-0x9195]
+    setd(c, asker, pw::kNextTalkAt, now(c) + 5000u);                       // first [BYTES seg13:0x9183-0x9195]
     if (tp != kShips) return msg(c, asker, 7, 0, 0x14);                    // [BYTES seg13:0x9199-0x91a4]
-    if (team(c, t, k915c) == 7) return msg(c, asker, kShips, t, 0x40);
+    if (team(c, t, kAddress) == 7) return msg(c, asker, kShips, t, 0x40);
     if (low_fuel(c, t)) return msg(c, asker, kShips, t, 0xbc);
-    if (w(c, t, pw::kOrder, k915c) == 1) return msg(c, asker, kShips, t, 0xbd);
+    if (w(c, t, pw::kOrder, kAddress) == 1) return msg(c, asker, kShips, t, 0xbd);
     // The cooldown test, always true after the store above; skipped for the player in Action mode
     // or in a player game (verify claim 35) [BYTES seg13:0x91f1-0x922b]
     if (!(asker == P && (!strategy(c) || player_game(c)))) {
-        if (d(c, asker, pw::kD9c) > now(c) && sbk(c, asker, pw::kGrudge0, t, k915c) < 4) return;
+        if (d(c, asker, pw::kNextTalkAt) > now(c) && sbk(c, asker, pw::kGrudge0, t, kAddress) < 4) return;
     }
     std::int16_t r = 0;                                                    // [bp-0x18]
     const std::int16_t s = c.p.host.strength(asker, t);                    // [bp-0x14]
     if (s > 500 || s < 20) {                                               // [BYTES seg13:0x9245-0x929e]
-        if (sb(c, t, pw::kClass, k915c) > 0 && t != P) {
+        if (sb(c, t, pw::kClass, kAddress) > 0 && t != P) {
             if (s > 500) {
                 msg(c, asker, kShips, t, 0x4c);
                 help_command(c, t);
@@ -444,20 +445,20 @@ void challenge_command(CommandCtx& c, int asker) {
     }
     // Both already fight each other on their own orders [BYTES seg13:0x92a3-0x92fa]
     const auto own_fight = [&](int x, int y) {
-        const std::int16_t o = w(c, x, pw::kOrder, k915c);
-        return w(c, x, pw::kOrderPool, k915c) == kShips && w(c, x, pw::kOrderRec, k915c) == y && o >= 2 && o <= 4 &&
-               w(c, x, pw::kOrderBy, k915c) == x;
+        const std::int16_t o = w(c, x, pw::kOrder, kAddress);
+        return w(c, x, pw::kOrderPool, kAddress) == kShips && w(c, x, pw::kOrderRec, kAddress) == y && o >= 2 && o <= 4 &&
+               w(c, x, pw::kOrderBy, kAddress) == x;
     };
     if (own_fight(t, asker) && own_fight(asker, t)) return msg(c, asker, kShips, t, 0x74);
     if (!ship_in_play(c, t) || !ship_alive(c, t)) return;                            // [BYTES seg13:0x92fd-0x9318]
     const std::int16_t dd = c.p.host.strength(asker, t);                   // [bp-0xc]
-    const std::int16_t e = imul8(0x1e, sb(c, t, pw::kClass, k915c));       // [bp-0x10]
+    const std::int16_t e = imul8(0x1e, sb(c, t, pw::kClass, kAddress));    // [bp-0x10]
     const std::int16_t a = c.p.host.relation(t, asker);                    // [bp-0xa]
-    const std::int8_t g = sbk(c, asker, pw::kGrudge0, t, k915c);
+    const std::int8_t g = sbk(c, asker, pw::kGrudge0, t, kAddress);
     std::int16_t wt = g > 2 ? imul8(0x1e, g) : std::int16_t{0};            // [bp-0xe] [BYTES seg13:0x9349-0x9363]
-    const bool t_busy = !order_free(c, t) && d(c, t, pw::kOrderUntil, k915c) > now(c);
+    const bool t_busy = !order_free(c, t) && d(c, t, pw::kOrderUntil, kAddress) > now(c);
     if (a > 50) {                                                          // [BYTES seg13:0x9366-0x9420]
-        wt = add16(wt, imul8(0x14, sb(c, t, pw::kAllies, k915c)));
+        wt = add16(wt, imul8(0x14, sb(c, t, pw::kAllies, kAddress)));
         std::int16_t ab = sub16(100, dd);
         if (ab < 0) ab = sub16(0, ab);                                     // seg9:0x88ba, abs
         wt = add16(wt, sub16(idiv16(a, -5), add16(ab, ab)));
@@ -465,10 +466,10 @@ void challenge_command(CommandCtx& c, int asker) {
         if (g == -1) wt = sub16(wt, 100);
         if (r != 0) {
             q = 2;
-        } else if (wt > -70 && (order_free(c, t) || d(c, t, pw::kOrderUntil, k915c) < now(c) || t == P)) {
+        } else if (wt > -70 && (order_free(c, t) || d(c, t, pw::kOrderUntil, kAddress) < now(c) || t == P)) {
             q = 2;
         } else if (!(asker == P && !player_game(c))) {
-            const bool busy_msg = w(c, t, pw::kOrder, k915c) != 0 && d(c, t, pw::kOrderUntil, k915c) > now(c);
+            const bool busy_msg = w(c, t, pw::kOrder, kAddress) != 0 && d(c, t, pw::kOrderUntil, kAddress) > now(c);
             msg(c, asker, kShips, t, busy_msg ? 0x10 : 0x0e);
         }
     } else {                                                               // [BYTES seg13:0x9423-0x94cc]
@@ -482,35 +483,35 @@ void challenge_command(CommandCtx& c, int asker) {
         }
     }
     if (q == 0) {                                                          // [BYTES seg13:0x94cf-0x94e2]
-        setbk(c, asker, pw::kGrudge0, t, 0xff, k915c);
+        setbk(c, asker, pw::kGrudge0, t, 0xff, kAddress);
         return;
     }
     // Accepted [BYTES seg13:0x94e5-0x975b]
-    setbk(c, asker, pw::kGrudge0, t, 0x15, k915c);
-    setbk(c, t, pw::kGrudge0, asker, 0x14, k915c);
-    if (w(c, t, pw::kOrder, k915c) != 0) msg(c, w(c, t, pw::kOrderBy, k915c), kShips, asker, 0x13);
+    setbk(c, asker, pw::kGrudge0, t, 0x15, kAddress);
+    setbk(c, t, pw::kGrudge0, asker, 0x14, kAddress);
+    if (w(c, t, pw::kOrder, kAddress) != 0) msg(c, w(c, t, pw::kOrderBy, kAddress), kShips, asker, 0x13);
     if (w(c, asker, pw::kOrder) != 0) msg(c, w(c, asker, pw::kOrderBy), kShips, asker, 0x13);
     if (t == P && strategy(c) && player_game(c)) {                         // [BYTES seg13:0x9535-0x957b]
         if (request_window(c)) record_request(c, 0x0b, kShips, asker, asker);
     } else {
-        setw(c, t, pw::kOrder, 2, k915c);
-        setd(c, t, pw::kReplanAt, now(c) + 200u, k915c);
-        setd(c, t, pw::kOrderUntil, now(c) + 40000u, k915c);
-        setd(c, t, pw::kD9c, now(c) + 8000u, k915c);
-        setw(c, t, pw::kOrderPool, kShips, k915c);
-        setw(c, t, pw::kOrderRec, asker, k915c);
-        setw(c, t, pw::kOrderBy, t, k915c);
-        setb(c, t, pw::kOneShot, 1, k915c);
-        setw(c, t, pw::kGoalPool, kShips, k915c);
-        setw(c, t, pw::kGoalRec, asker, k915c);
-        setw(c, t, pw::kGoalAct, 1, k915c);
-        setd(c, t, pw::kGoalSince, goal_since(c, sb(c, t, pw::kClass, k915c)), k915c);
+        setw(c, t, pw::kOrder, 2, kAddress);
+        setd(c, t, pw::kReplanAt, now(c) + 200u, kAddress);
+        setd(c, t, pw::kOrderUntil, now(c) + 40000u, kAddress);
+        setd(c, t, pw::kNextTalkAt, now(c) + 8000u, kAddress);
+        setw(c, t, pw::kOrderPool, kShips, kAddress);
+        setw(c, t, pw::kOrderRec, asker, kAddress);
+        setw(c, t, pw::kOrderBy, t, kAddress);
+        setb(c, t, pw::kOneShot, 1, kAddress);
+        setw(c, t, pw::kGoalPool, kShips, kAddress);
+        setw(c, t, pw::kGoalRec, asker, kAddress);
+        setw(c, t, pw::kGoalAct, 1, kAddress);
+        setd(c, t, pw::kGoalSince, goal_since(c, sb(c, t, pw::kClass, kAddress)), kAddress);
         ship_reaction(c.p, t, kShips, asker, 0x15);
         if (t == P) c.p.host.set_manual_target();                          // DGROUP:0xa62 = 1
         setw(c, asker, pw::kOrder, 2);
         setd(c, asker, pw::kReplanAt, now(c) + 200u);
         setd(c, asker, pw::kOrderUntil, now(c) + 40000u);
-        setd(c, asker, pw::kD9c, now(c) + 8000u);
+        setd(c, asker, pw::kNextTalkAt, now(c) + 8000u);
         setw(c, asker, pw::kOrderPool, kShips);
         setw(c, asker, pw::kOrderRec, t);
         setw(c, asker, pw::kOrderBy, asker);
@@ -524,14 +525,14 @@ void challenge_command(CommandCtx& c, int asker) {
         ship_reaction(c.p, asker, kShips, t, 0x14);
         if (c.p.g.wave_kind != 7) {                                        // the duel words, low words only [BYTES seg13:0x96f9-0x970b]
             ContactWords& cw = contact_words();
-            cw.w9682 = 0;
-            cw.w9680 = 0;
-            cw.d8e04 &= 0xffff0000u;
-            cw.d8e00 &= 0xffff0000u;
+            cw.hits_taken = 0;
+            cw.hits_dealt = 0;
+            cw.damage_taken &= 0xffff0000u;
+            cw.damage_dealt &= 0xffff0000u;
         }
         if (q != 0) {
-            setbk(c, asker, pw::kFight0, t, 0, k915c);
-            setbk(c, t, pw::kFight0, asker, 0, k915c);
+            setbk(c, asker, pw::kFight0, t, 0, kAddress);
+            setbk(c, t, pw::kFight0, asker, 0, kAddress);
             if (asker == P && c.p.g.play_mode == 1) c.h.order_notice(3);
         }
         c.h.attitude_change(c.p.w, w(c, asker, pw::kTargetRec), asker, -12, -55, 1, -1);  // [BYTES seg13:0x9742-0x975b]
@@ -557,33 +558,33 @@ void challenge_command(CommandCtx& c, int asker) {
 
 // ---- seg13:0x9810(c), "self-preserve" [BYTES seg13:0x9810-0x996d]
 void preserve_command(CommandCtx& c, int asker) {
-    const char* k9810 = "seg13:0x9810";
-    if (asker != player(c) && d(c, asker, pw::kD9c) > now(c)) return;     // [BYTES seg13:0x9823-0x9845]
+    const char* kAddress = "seg13:0x9810";
+    if (asker != player(c) && d(c, asker, pw::kNextTalkAt) > now(c)) return;  // [BYTES seg13:0x9823-0x9845]
     const int tp = w(c, asker, pw::kTargetPool), t = w(c, asker, pw::kTargetRec);
     if (no_other_ship(c, asker) != 0) return msg(c, asker, 7, 0, 0x64);
     if (tp != kShips) return;
-    if (team(c, t, k9810) == 7) return msg(c, asker, kShips, t, 0x40);
+    if (team(c, t, kAddress) == 7) return msg(c, asker, kShips, t, 0x40);
     // [BYTES seg13:0x9890-0x98df]: `jae` on +0x98 for busy
-    const bool busy = !order_free(c, t) && d(c, t, pw::kOrderUntil, k9810) >= now(c);
+    const bool busy = !order_free(c, t) && d(c, t, pw::kOrderUntil, kAddress) >= now(c);
     if (!ship_in_play(c, t) || !ship_alive(c, t) || busy || t == asker || c.p.host.relation(t, asker) <= 0)
         return msg(c, asker, kShips, t, 0x5a);
-    if (w(c, t, pw::kOrder, k9810) != 0) msg(c, w(c, t, pw::kOrderBy, k9810), kShips, t, 0x13);  // [BYTES seg13:0x98e1-0x98fd]
-    setw(c, t, pw::kOrder, 0x0d, k9810);
-    setd(c, t, pw::kReplanAt, now(c) + 200u, k9810);
-    setw(c, t, pw::kOrderBy, asker, k9810);
-    setd(c, t, pw::kOrderUntil, now(c) + 15000u, k9810);
-    setb(c, t, pw::kOneShot, 0, k9810);
+    if (w(c, t, pw::kOrder, kAddress) != 0) msg(c, w(c, t, pw::kOrderBy, kAddress), kShips, t, 0x13);  // [BYTES seg13:0x98e1-0x98fd]
+    setw(c, t, pw::kOrder, 0x0d, kAddress);
+    setd(c, t, pw::kReplanAt, now(c) + 200u, kAddress);
+    setw(c, t, pw::kOrderBy, asker, kAddress);
+    setd(c, t, pw::kOrderUntil, now(c) + 15000u, kAddress);
+    setb(c, t, pw::kOneShot, 0, kAddress);
     msg(c, t, kShips, asker, 2);
 }
 
 // ---- seg13:0x9970(c) [BYTES seg13:0x9970-0x9a15]
 std::int16_t ask_attack(CommandCtx& c, int asker) {
-    if (d(c, asker, pw::kD9c) > now(c)) return -1;
+    if (d(c, asker, pw::kNextTalkAt) > now(c)) return -1;
     for (int j = 0; j <= last(c); ++j) {
         if (!ship_in_play(c, j) || !ship_alive(c, j)) continue;
         const std::int16_t o = w(c, j, pw::kOrder);
         if (o < 2 || o > 4 || w(c, j, pw::kOrderBy) != asker || j == player(c) || j == asker) continue;
-        setd(c, asker, pw::kD9c, now(c) + 5000u);
+        setd(c, asker, pw::kNextTalkAt, now(c) + 5000u);
         return 0;
     }
     return attack_command(c, asker);
@@ -600,7 +601,7 @@ std::int16_t capture_command(CommandCtx& c, int asker) {
             if (team(c, j) == team(c, asker) && j != asker) break;
         return j;
     };
-    if (c.p.obj(tp, tr).b53 == 0) {                                        // [BYTES seg13:0x9d34-0x9dae]
+    if (c.p.obj(tp, tr).capturable == 0) {                                        // [BYTES seg13:0x9d34-0x9dae]
         const int j = first_mate();
         if (j <= last(c)) msg(c, asker, kShips, j, tp == kShips ? 0x23 : 0x24);
         else msg(c, asker, 7, 0, 0x25);
@@ -617,7 +618,7 @@ std::int16_t capture_command(CommandCtx& c, int asker) {
         setw(c, j, pw::kOrderRec, tr);
         setw(c, j, pw::kOrderBy, asker);
         setd(c, j, pw::kOrderUntil, now(c) + 25000u);
-        setd(c, asker, pw::kD9c, now(c) + 15000u);
+        setd(c, asker, pw::kNextTalkAt, now(c) + 15000u);
         setb(c, j, pw::kOneShot, 1);
         msg(c, j, kShips, asker, 2);
         if (asker == P && c.p.g.play_mode == 1) c.h.order_notice(9);
@@ -632,41 +633,41 @@ std::int16_t capture_command(CommandCtx& c, int asker) {
 
 // ---- seg13:0x9f3e(c), "exit the wave" [BYTES seg13:0x9f3e-0xa01b]
 void exit_command(CommandCtx& c, int asker) {
-    const char* k9f3e = "seg13:0x9f3e";
+    const char* kAddress = "seg13:0x9f3e";
     const int tp = w(c, asker, pw::kTargetPool), t = w(c, asker, pw::kTargetRec);
-    if (tp != kShips || team(c, t, k9f3e) != team(c, asker)) return msg(c, asker, 7, 0, 0x32);
-    const bool busy = !order_free(c, t) && d(c, t, pw::kOrderUntil, k9f3e) > now(c);
-    if (busy && sb(c, t, pw::kAllies, k9f3e) > 1) return msg(c, asker, kShips, t, 0x31);
-    if (team(c, t, k9f3e) == 7) return msg(c, asker, kShips, t, 0x40);
-    if (w(c, t, pw::kOrder, k9f3e) != 0) msg(c, w(c, t, pw::kOrderBy, k9f3e), tp, t, 0x13);  // from (14, t)
-    setw(c, t, pw::kOrder, 10, k9f3e);
-    setd(c, t, pw::kReplanAt, now(c), k9f3e);
+    if (tp != kShips || team(c, t, kAddress) != team(c, asker)) return msg(c, asker, 7, 0, 0x32);
+    const bool busy = !order_free(c, t) && d(c, t, pw::kOrderUntil, kAddress) > now(c);
+    if (busy && sb(c, t, pw::kAllies, kAddress) > 1) return msg(c, asker, kShips, t, 0x31);
+    if (team(c, t, kAddress) == 7) return msg(c, asker, kShips, t, 0x40);
+    if (w(c, t, pw::kOrder, kAddress) != 0) msg(c, w(c, t, pw::kOrderBy, kAddress), tp, t, 0x13);  // from (14, t)
+    setw(c, t, pw::kOrder, 10, kAddress);
+    setd(c, t, pw::kReplanAt, now(c), kAddress);
     msg(c, t, kShips, asker, 2);
 }
 
 // ---- seg13:0xa01c(c), "get gas" [BYTES seg13:0xa01c-0xa185]
 void gas_command(CommandCtx& c, int asker) {
-    const char* ka01c = "seg13:0xa01c";
+    const char* kAddress = "seg13:0xa01c";
     const int tp = w(c, asker, pw::kTargetPool), t = w(c, asker, pw::kTargetRec);
-    if (tp == kShips && team(c, t, ka01c) == 7) return msg(c, asker, kShips, t, 0x40);
-    if (tp != kShips || team(c, t, ka01c) != team(c, asker)) return msg(c, asker, 7, 0, 0x36);
+    if (tp == kShips && team(c, t, kAddress) == 7) return msg(c, asker, kShips, t, 0x40);
+    if (tp != kShips || team(c, t, kAddress) != team(c, asker)) return msg(c, asker, 7, 0, 0x36);
     // dword +0x9c, sic (not +0x98) [BYTES seg13:0xa08a-0xa0b5]
-    if (!order_free(c, t) && d(c, t, pw::kD9c, ka01c) > now(c) && sb(c, t, pw::kAllies, ka01c) > 0)
+    if (!order_free(c, t) && d(c, t, pw::kNextTalkAt, kAddress) > now(c) && sb(c, t, pw::kAllies, kAddress) > 0)
         return msg(c, asker, kShips, t, 0x35);
-    if (w(c, t, pw::kOrder, ka01c) != 0) msg(c, w(c, t, pw::kOrderBy, ka01c), kShips, t, 0x13);
-    setw(c, t, pw::kOrder, 0x0c, ka01c);
-    setw(c, t, pw::kGoalPool, kShips, ka01c);
-    setw(c, t, pw::kGoalRec, asker, ka01c);
-    setw(c, t, pw::kGoalAct, 2, ka01c);
-    setw(c, t, pw::kGoalApp, 2, ka01c);
-    setw(c, t, pw::kOrderPool, kShips, ka01c);
-    setw(c, t, pw::kOrderRec, asker, ka01c);
-    setw(c, t, pw::kOrderBy, asker, ka01c);
-    setd(c, t, pw::kOrderUntil, now(c) + 25000u, ka01c);
-    setd(c, t, pw::kReplanAt, now(c) + 500u, ka01c);
-    setd(c, asker, pw::kD9c, now(c) + 15000u);
-    setb(c, t, pw::kOneShot, 1, ka01c);
-    setd(c, t, pw::kGoalSince, goal_since(c, sb(c, t, pw::kClass, ka01c)), ka01c);
+    if (w(c, t, pw::kOrder, kAddress) != 0) msg(c, w(c, t, pw::kOrderBy, kAddress), kShips, t, 0x13);
+    setw(c, t, pw::kOrder, 0x0c, kAddress);
+    setw(c, t, pw::kGoalPool, kShips, kAddress);
+    setw(c, t, pw::kGoalRec, asker, kAddress);
+    setw(c, t, pw::kGoalAct, 2, kAddress);
+    setw(c, t, pw::kGoalApp, 2, kAddress);
+    setw(c, t, pw::kOrderPool, kShips, kAddress);
+    setw(c, t, pw::kOrderRec, asker, kAddress);
+    setw(c, t, pw::kOrderBy, asker, kAddress);
+    setd(c, t, pw::kOrderUntil, now(c) + 25000u, kAddress);
+    setd(c, t, pw::kReplanAt, now(c) + 500u, kAddress);
+    setd(c, asker, pw::kNextTalkAt, now(c) + 15000u);
+    setb(c, t, pw::kOneShot, 1, kAddress);
+    setd(c, t, pw::kGoalSince, goal_since(c, sb(c, t, pw::kClass, kAddress)), kAddress);
     msg(c, t, kShips, asker, 2);
 }
 
@@ -745,7 +746,7 @@ void arrest_command(CommandCtx& c, int s) {
     for (int k = 0; k <= last(c); ++k) {
         if (!ship_in_play(c, k) || k == s) continue;
         if (w(c, k, pw::kGoalAct) != 1 || w(c, k, pw::kGoalPool) != kShips || w(c, k, pw::kGoalRec) != s) continue;
-        if (s >= 0 && s < kShipCount) c.p.w.w8680[static_cast<std::size_t>(s)] = static_cast<std::int16_t>(k);  // DGROUP:0x8680 + 2s
+        if (s >= 0 && s < kShipCount) c.p.w.pod_recipient[static_cast<std::size_t>(s)] = static_cast<std::int16_t>(k);  // DGROUP:0x8680 + 2s
         if (command_ship(c, k, "seg13:0x4b42").roster_index != -1) {               // [BYTES seg13:0x4ae5-0x4b05]
             setw(c, s, pw::kGoalAct, 2, "seg13:0x4af6");
             setw(c, s, pw::kGoalPool, 0x0b, "seg13:0x4afc");               // the dword 0x0000000b
@@ -759,8 +760,8 @@ void arrest_command(CommandCtx& c, int s) {
         setb(c, k, pw::kOneShot, 1);
         setd(c, k, pw::kReplanAt, now(c) + 500u);
         if (s == player(c)) {                                              // crime 5 recorded (law.h's homes)
-            contact_words().ba163 = 5;                                     // byte DGROUP:0xa163
-            c.p.w.ba14d[5] = static_cast<std::uint8_t>(c.p.w.ba14d[5] + 1);  // byte DGROUP:0xa152, no cap
+            contact_words().current_crime = 5;                             // byte DGROUP:0xa163
+            c.p.w.crimes[5] = static_cast<std::uint8_t>(c.p.w.crimes[5] + 1);  // byte DGROUP:0xa152, no cap
         }
         return;
     }
@@ -800,12 +801,12 @@ void request_reply(CommandCtx& c) {
 }
 
 // ---- the Strategy keys (s4-commands.md 1.11 with the verifier's Omissions; the mark is the
-// words DGROUP:0x6e54 / 0x6e52, PilotHost::mark_6e52)
+// words DGROUP:0x6e54 / 0x6e52, PilotHost::target_mark)
 void strategy_attack(CommandCtx& c) {  // seg13:0xa186 [BYTES seg13:0xa186-0xa232]
     if (!strategy(c)) return;
     const int P = player(c);
     std::int16_t mp = 0, mr = 0;
-    c.p.host.mark_6e52(mp, mr);
+    c.p.host.target_mark(mp, mr);
     setw(c, P, pw::kOrder, 4);
     setw(c, P, pw::kOrderPool, mp);
     setw(c, P, pw::kOrderRec, mr);
@@ -823,7 +824,7 @@ void strategy_capture(CommandCtx& c) {  // seg13:0xa234 [BYTES seg13:0xa234-0xa3
     if (!strategy(c)) return;
     const int P = player(c);
     std::int16_t mp = 0, mr = 0;
-    c.p.host.mark_6e52(mp, mr);
+    c.p.host.target_mark(mp, mr);
     int pool = mp, rec = mr;                                               // [bp-6], [bp-8]
     if (!((mp == 0 || mp == 0x0b) && c.p.obj(mp, mr).state == 0)) {
         std::int16_t best = 20000;                                         // [bp-0xc]
@@ -901,7 +902,7 @@ void strategy_help(CommandCtx& c) {  // seg13:0xa4f4 [BYTES seg13:0xa4f4-0xa567]
     if (!strategy(c)) return;
     const int P = player(c);
     std::int16_t mp = 0, mr = 0;
-    c.p.host.mark_6e52(mp, mr);
+    c.p.host.target_mark(mp, mr);
     if (mp != kShips) return;
     setw(c, P, pw::kOrder, 1);
     setw(c, P, pw::kOrderPool, mp);

@@ -43,10 +43,12 @@ struct Record {
     int type = 0;                          // +0x1e
     int slot = -1;                         // +0x1f (signed)
     int brightness = 0;                    // +0x20, the raw byte; the level reads it through CBW
-    // +0x21 ... +0x25, signed bytes (s6-scene.md 1.4): f21 = 1 bevel (type 1) or cross (type 3),
-    // 2 ... 99 vents, 100 METAL, 120 graphic 76; f22 pins; f23 the text size factor; f24 front
-    // text; f25 the HIGH VOLTAGE plate.
-    int f21 = 0, f22 = 0, f23 = 0, f24 = 0, f25 = 0;
+    // +0x21 ... +0x25, signed bytes: extras by record type (s6-scene.md 1.4; formats.md "Records").
+    int type_detail = 0;    // +0x21 a box: 1 bevel (a black inset), 2 ... 99 vents, 100 METAL, 120 graphic 76; a cylinder: 1 cross; a triangle: the points' height
+    int pin_pairs = 0;      // +0x22 pin pairs on a box's visible side face
+    int text_size = 0;      // +0x23 size factor of a box's text, 0 for no text
+    int text_on_front = 0;  // +0x24 0 puts a box's text on the top face, else on the front face
+    int text_plate = 0;     // +0x25 front text: 0 a label, else the HIGH VOLTAGE plate
     std::array<std::uint8_t, fmt::Scene6600::kRecordSize> raw{};  // as the resource holds it
 };
 
@@ -63,7 +65,9 @@ struct Header {
     std::array<std::uint8_t, 0x6c> raw{};
     bool has_raw = false;             // raw holds the resource's header (decode, shade_rgb)
     int mode_x = 0, mode_y = 0;       // bytes +0x50, +0x51
-    std::int32_t d5c = 0, d60 = 0, d64 = 0, d68 = 0;
+    std::int32_t vanish_x = 0, vanish_y = 0;  // +0x5c, +0x60: the vanishing point, in the units mode_x and mode_y name; Inputs::ox and oy replace it
+    std::int32_t view_distance = 0;           // +0x64, per mille of the view's width
+    std::int32_t front_y = 0;                 // +0x68, per mille of H
 };
 int colour_word(const Header& h, int i, int channel);   // word +6i + 2ch
 int dark_word(const Header& h, int i, int channel);     // word +0x2c + 6i + 2ch
@@ -76,34 +80,38 @@ struct Scene {
 
 Scene decode(const fmt::Scene6600& raw);
 
-// The projection constants of seg8:0x0 (ISPACE.DLL DGROUP:0xd28 ...). d4c, d48 and d44 are the
-// dwords DGROUP:0xd4c, 0xd48 and 0xd44.
+// The projection constants of seg8:0x0 (ISPACE.DLL DGROUP:0xd28 ...; ispace.md
+// "Ordinal notes", ordinal 32, "Projection constants").
 struct Projection {
     int W = 0, H = 0;        // DGROUP:0xd18, 0xd1a
     int cx = 0, cy = 0;      // SM_CXSCREEN, SM_CYSCREEN (codes 9 and 10)
-    int d28 = 0, d2c = 0, d2e = 0, c6c = 0;
-    std::int32_t d4c = 0, d48 = 0, d44 = 0;
-    // s of a depth Y: q = Y*D3C/1000, s = D4C*D3C/(q + D4C), D3C = sext(d28)
-    // [BYTES ISPACE.DLL seg8:0x2920-0x296b].
+    int view_w = 0;                  // DGROUP:0xd28, the width of a 4:3 view of the height H, 4H/3; also the scale at depth 0
+    int vanish_x = 0, vanish_y = 0;  // DGROUP:0xd2c, 0xd2e, the vanishing point on the screen
+    int front_y = 0;                 // DGROUP:0x1c6c, the screen y of height 0 at depth 0
+    std::int32_t view_distance = 0;  // dword DGROUP:0xd4c, the eye's distance from depth 0
+    std::int32_t row_slope = 0;      // dword DGROUP:0xd48, screen rows per 2000 of the scale s
+    std::int32_t centre_slope = 0;   // dword DGROUP:0xd44, screen rows per 1000 pixels along the centre line, never 0
+    // s of a depth Y: q = Y*view_w/1000, s = view_distance*view_w/(q + view_distance); the dword
+    // DGROUP:0xd3c is sext(view_w) [BYTES ISPACE.DLL seg8:0x2920-0x296b].
     std::int32_t scale(std::int32_t y) const;
-    // Yb = lo16(s*D48/2000) + d2e [BYTES ISPACE.DLL seg8:0x2971-0x2994].
+    // Yb = lo16(s*row_slope/2000) + vanish_y [BYTES ISPACE.DLL seg8:0x2971-0x2994].
     int yb(std::int32_t s) const;
-    // The screen x of the centre line at Yb: lo16((c6c - Yb)*1000/D44) + trunc((W - d28)/2)
-    // [BYTES ISPACE.DLL seg8:0x2a3a-0x2a6f] (a box adds lo16 of X*s/1000).
+    // The screen x of the centre line at Yb: lo16((front_y - Yb)*1000/centre_slope) +
+    // trunc((W - view_w)/2) [BYTES ISPACE.DLL seg8:0x2a3a-0x2a6f] (a box adds lo16 of X*s/1000).
     int centre(int yb) const;
 };
-// prev_d2c and prev_d2e stand for DGROUP:0xd2c and 0xd2e as the previous ordinal-32 call left
+// prev_vanish_x and prev_vanish_y stand for DGROUP:0xd2c and 0xd2e as the previous ordinal-32 call left
 // them, which a mode byte other than 6, 7 and 8 keeps (0 before the first call; all five scenes
 // use modes 6 and 7) [BYTES ISPACE.DLL seg8:0xd0-0x162].
-Projection projection(const Header& h, int W, int H, int cx, int cy, int prev_d2c = 0, int prev_d2e = 0);
+Projection projection(const Header& h, int W, int H, int cx, int cy, int prev_vanish_x = 0, int prev_vanish_y = 0);
 
 // What ISPACE.DLL seg8:0x5c86 reads on every ordinal-32 call (s6-scene.md 1.10): the device
 // texts the cards and the chip print (string words -10 ... -13) and the condition flags of
 // seg8:0x1641. The defaults are the INI defaults with cpu = 4 and no coprocessor flag, the
 // port's stand-in for GetWinFlags [DESIGN, ruling R3, docs/re/win16-translation.md].
 struct Conditions {
-    int a8 = 0;               // DGROUP:0x22a8: 0xff, then 1 (386 + WF_80x87) or 0 (486)
-    int c70 = 4;              // DGROUP:0x1c70: the CPU class 2, 3, 4 or 0
+    int coprocessor = 0;      // DGROUP:0x22a8: 0xff, then 1 (386 + WF_80x87) or 0 (486)
+    int cpu_class = 4;        // DGROUP:0x1c70: the CPU class 2, 3, 4 or 0
     bool async_wave = false;  // DGROUP:0x22aa: waveOutGetNumDevs > 0 and no WAVECAPS_SYNC
     bool stereo = false;      // DGROUP:0x22ab: device 0 has more than one channel
     bool net_found = false;   // DGROUP:0x22a9: both network reads non-empty (no reader here)
@@ -113,7 +121,7 @@ struct Conditions {
 };
 bool condition_holds(const Header& h, int v, const Conditions& c);
 // DGROUP:0xd1c: itoa(100*cpu + 86, 10) [BYTES ISPACE.DLL seg8:0x5f97-0x5fa5].
-std::string cpu_text(int c70);
+std::string cpu_text(int cpu_class);
 // The cuts of seg8:0x5c86 on a GetPrivateProfileString result: a space at an index above 16 or
 // a '(' ends the video and sound texts [BYTES ISPACE.DLL seg8:0x5ce1-0x5d14 seg8:0x5da0-0x5dd3];
 // a sound text starting "Crea" becomes "Sound Blaster" first [BYTES ISPACE.DLL seg8:0x5d70-0x5d94];
@@ -259,7 +267,7 @@ struct Inputs {
     int ox = 0, oy = 0;    // [bp+8], [bp+0xa]: header dwords +0x5c, +0x60 when either is non-zero
     int z_delta = 0;       // [bp+6]: added to body word +0x51 when record 2's slot byte is 0xec
     int depth = 8;         // DGROUP:0x1e9a: text below 8 bpp is white
-    int prev_d2c = 0, prev_d2e = 0;  // see projection()
+    int prev_vanish_x = 0, prev_vanish_y = 0;  // see projection()
     Conditions devices;    // seg8:0x5c86
     // LoadString(ENG_LANG.DLL, id, buf, 40) for string words above 1 (ISPACE.DLL DGROUP:0x690)
     // [BYTES ISPACE.DLL seg8:0x1b45-0x1b54]; empty when not given.

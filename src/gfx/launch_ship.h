@@ -105,7 +105,7 @@ struct LaunchShip {
 // 0 ... k w8 - 1, a missing right one k (s - w8) ... of both DGROUP:0x92b2 and DGROUP:0x92b0. The
 // early return (state != 0 without a wing repair or a new body) is the caller's. `ok()` false when
 // ordinal 12 returns nothing (a scheme byte 0xff, an unknown palette).
-LaunchShip ship_2a08(Gfx& g, const LaunchShipArt& art, const LaunchTodo& todo);
+LaunchShip build_pad_ship(Gfx& g, const LaunchShipArt& art, const LaunchTodo& todo);
 #endif
 
 // What seg15:0x20ca reads for the player's ship (s6-pad.md 2.2), d = 0xad times the design index
@@ -120,7 +120,9 @@ struct VisitShipArt {
     bool left_wing = true;  // ship byte +0xac (DGROUP:0x713c) != 0
     bool right_wing = true; // ship byte +0xad (DGROUP:0x713d) != 0
     bool flame_on = true;   // ship byte +0xe4 (DGROUP:0x7174) != 0
-    int r7a = 0, r7b = 0;   // sext roster bytes +0x7a, +0x7b
+    // The side and the gap of the ship's cell, sext roster bytes +0x7a and +0x7b (records.h
+    // RosterRecord::size, gap); the size sz the pictures use is visit_ship_size's.
+    int size = 0, gap = 0;
     int fy = 0;             // sext BOD +0x19 of R's SHP's body
     int band = 0;           // sext BOD +0x1a of the same
     bool dead = false;      // DGROUP:0x9e5b = 0: seg15:0x28b2 [OPEN]
@@ -139,7 +141,7 @@ int visit_ship_size(const VisitShipArt& v);
 // through its mask, the copy into DGROUP:0x92b4 and the cuts on both. DGROUP:0x92b0 keeps both
 // wings. seg15:0x28b2 for a dead ship is unread [OPEN] and logged.
 #ifdef _WIN32
-LaunchShip ship_20ca(Gfx& g, const VisitShipArt& v, const LaunchTodo& todo);
+LaunchShip build_visit_ship(Gfx& g, const VisitShipArt& v, const LaunchTodo& todo);
 
 // seg15:0x4c76's strip rebuild on a first upward call (states 0 and 6) [BYTES seg15:0x4de1-0x4f67]
 // (verified claims 56-57): PatBlt(strip, 0, 0, pw, s4 + 0x3e, BLACKNESS), so rows s4 + 0x3e ...
@@ -162,7 +164,7 @@ void strip_rebuild(Gfx& g, Surface& strip, int pw, int pc, int s4, const Surface
 // its mask after. The cuts at seg15:0x2edf do not run: phase 25 has set both roster wing bytes to 1
 // [BYTES seg16:0x154a-0x15e0]; a wing still 0 would read the unwritten w8, which the port logs and
 // skips (ADR 0016 decision 1). Returns s.
-int ship_2a08_b(Gfx& g, const Surface& body, Surface& square, const VisitShipArt& v, const LaunchTodo& todo);
+int rebuild_pad_ship(Gfx& g, const Surface& body, Surface& square, const VisitShipArt& v, const LaunchTodo& todo);
 #endif
 
 // (DGROUP:0x92c6, DGROUP:0x92c8), frame 0 of seg15:0x1a42 by `Detail` [BYTES seg15:0x2855-0x28a7]

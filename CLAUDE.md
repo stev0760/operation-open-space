@@ -58,8 +58,8 @@ The port is modern C++17, not a transliteration of 16-bit code: it reproduces th
 
 ## Maintainability
 A reader of the port should meet names, owners and layers, not addresses, offsets and globals. These rules bind new code; `docs/PLAN.md` ("Maintainability pass") has the measured backlog in the code written before them.
-- **Names say what a thing does.** A function, field or variable is named for its purpose, with the original's address in its comment. An address is a name (`seg12_7006`) only while the routine's purpose is `[OPEN]`, and it is renamed when the purpose is known.
-- **Fields have names.** A record field is read through a named member or a named constant (as `ww::kLifetime` does for the weapon words), its offset stated once; no hex offset at the point of use.
+- **Names say what a thing does.** A function, field or variable is named for its purpose, with the original's address in its comment. An address is a name (`seg4_144c`) only while the routine's purpose is `[OPEN]`, and it is renamed when the purpose is known.
+- **Fields have names.** A record field is read through a named member or a named constant (as `ww::kLifetime` does for the weapon words), its offset stated once; no hex offset at the point of use. `re/tests/test_src_hygiene.py` fails on an address-named identifier or a hex-literal record offset outside its allow-lists, where each entry carries its reason.
 - **State has an owner.** Game state lives in the object that owns it (`World`, a window's state, a host). A new file-scope variable is only a constant table or a log-once flag.
 - **One definition per helper.** A helper needed in two files moves to a shared header (`src/base/` for what every layer uses, the module's own header otherwise); none is copied, and `re/tests/test_src_hygiene.py` fails on a function body defined in two files.
 - **Routines are split into named steps.** A long routine of the original becomes several functions named for its steps, each about 150 lines at most; data tables are the exception.

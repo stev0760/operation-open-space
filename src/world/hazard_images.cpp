@@ -332,8 +332,8 @@ std::int16_t build_hazard_image(HazardImageContext& c, const HazardImageRequest&
     mask.release();                                                     // [BYTES seg10:0x1d79-0x1d8f]
     // The small-rock gap flag DGROUP:0x740: seg10:0x6308 sets it only for slots 6 and 7, never
     // for a hazard slot, so the builder's copy is discarded.
-    std::int16_t small_rock_gap = 0;
-    rescale_image(c.out, c.images, s, kDcNone, kRescaleModeBuild, c.size_level, small_rock_gap);  // S16
+    std::int16_t small_rocks_aliased = 0;
+    rescale_image(c.out, c.images, s, kDcNone, kRescaleModeBuild, c.size_level, small_rocks_aliased);  // S16
     store_cell_bytes(c.classes, r.cls, l);                                                // S17
     return static_cast<std::int16_t>(s);
 }

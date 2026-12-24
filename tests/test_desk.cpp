@@ -31,10 +31,10 @@ Header scene100_header() {
     Header h;
     h.mode_x = 6;
     h.mode_y = 7;
-    h.d5c = 500;
-    h.d60 = 217;
-    h.d64 = 1000;
-    h.d68 = 0;
+    h.vanish_x = 500;
+    h.vanish_y = 217;
+    h.view_distance = 1000;
+    h.front_y = 0;
     return h;
 }
 
@@ -59,15 +59,15 @@ fs::path original_dir() {
 
 TEST_CASE("desk: ordinal 32's projection constants at 1024x768 (scene 100's header)") {
     const Projection p = projection(scene100_header(), 1024, 768, 1024, 768);
-    CHECK(p.d28 == 1024);
-    CHECK(p.d2c == 512);
-    CHECK(p.d2e == 166);
-    CHECK(p.d4c == 1024);
-    CHECK(p.c6c == 0);
-    CHECK(p.d48 == -324);
-    CHECK(p.d44 == -324);
-    // The vanishing point is (W/2, d2e): far depths converge there.
-    CHECK(p.centre(p.d2e) == 512);
+    CHECK(p.view_w == 1024);
+    CHECK(p.vanish_x == 512);
+    CHECK(p.vanish_y == 166);
+    CHECK(p.view_distance == 1024);
+    CHECK(p.front_y == 0);
+    CHECK(p.row_slope == -324);
+    CHECK(p.centre_slope == -324);
+    // The vanishing point is (W/2, vanish_y): far depths converge there.
+    CHECK(p.centre(p.vanish_y) == 512);
     // Record 18's depth 312 gives s = 780 and Yb = 40 (ispace.md "Front face").
     CHECK(p.scale(312) == 780);
     CHECK(p.yb(780) == 40);
@@ -110,10 +110,10 @@ TEST_CASE("desk: IGRAPHIC.DLL #6600 100 decoded, solved and drawn at 1024x768 (g
     CHECK(s.header.dark[0] == Rgb{32, 32, 32});
     CHECK(s.header.dark[1] == Rgb{0, 100, 0});
     CHECK(s.header.dark[2] == Rgb{120, 108, 38});
-    CHECK(s.header.d5c == 500);
-    CHECK(s.header.d60 == 217);
-    CHECK(s.header.d64 == 1000);
-    CHECK(s.header.d68 == 0);
+    CHECK(s.header.vanish_x == 500);
+    CHECK(s.header.vanish_y == 217);
+    CHECK(s.header.view_distance == 1000);
+    CHECK(s.header.front_y == 0);
     CHECK(s.records[0].resolved);
     // The slot records and the conditional speakers.
     CHECK(s.records[42].slot == 0);

@@ -2,6 +2,7 @@
 #include "world/input.h"
 
 #include "world/collide.h"
+#include "world/pilot.h"
 #include "world/world.h"
 
 namespace is::world {
@@ -134,8 +135,8 @@ KeyResult key_message(std::uint32_t msg, std::uint16_t key, const WaveGlobals& g
     if (msg == kWmKeyUp) {
         if (!is_cheat_vk(key)) return KeyResult::kNotMine;
         if (player_lockout > g.now || player_state != 0) return KeyResult::kGated;  // [BYTES seg11:0x6c9b-0x6cd1]
-        if (g.demo == 0) return KeyResult::kHandled;            // [BYTES seg11:0x6d19-0x6d1e]
-        if (cheat_state().w951c == 0) return KeyResult::kHandled;   // [BYTES seg11:0x6d58-0x6d5d]
+        if (g.player_game == 0) return KeyResult::kHandled;            // [BYTES seg11:0x6d19-0x6d1e]
+        if (cheat_state().cheat_mode == 0) return KeyResult::kHandled;   // [BYTES seg11:0x6d58-0x6d5d]
         if (key_links().cheat_key)
             key_links().cheat_key(key);  // seg11:0x72e0(vk)
         else
@@ -149,7 +150,7 @@ KeyResult key_message(std::uint32_t msg, std::uint16_t key, const WaveGlobals& g
     const bool alt = msg == kMsgAltKey || alt_down;     // [BYTES seg11:0x6cf4-0x6d0e]
     // The message switch at seg11:0x7288: WM_KEYDOWN, 0x99b and 0x99e share seg11:0x6e19.
     if (msg != kWmKeyDown && msg != kMsgAltKey && msg != kMsgCtrlKey) return KeyResult::kNotMine;
-    if (g.demo == 0 && key != kVkAdd && key != kVkSubtract && key != 'W' && key != kVkOemMinus &&
+    if (g.player_game == 0 && key != kVkAdd && key != kVkSubtract && key != 'W' && key != kVkOemMinus &&
         key != kVkOemPlus)
         return KeyResult::kHandled;  // the demo takes only these [BYTES seg11:0x6e19-0x6e3e]
     const int p = g.player;
@@ -292,7 +293,7 @@ std::int16_t stick_target(std::uint16_t x, std::uint16_t y) {
 
 void steer(WaveGlobals& g, std::int16_t heading, std::int16_t target, bool from_stick) {
     if (g.play_mode != 0) return;                      // [BYTES seg11:0x765e]
-    if (!from_stick && g.dg_1034 != 0) return;         // [BYTES seg11:0x7667-0x7672]
+    if (!from_stick && g.arrow_keys_turn != 0) return;  // [BYTES seg11:0x7667-0x7672]
     if (target > -1 && heading == target) {            // [BYTES seg11:0x7676-0x7695]
         g.joy_thrust = 1;
         return;
@@ -336,7 +337,7 @@ JoyPost joystick_button(WaveGlobals& g, const JoyState& js, JoyButtons& jb, int 
 namespace {
 SystemsHost g_null_systems;
 SystemsHost* g_systems = nullptr;
-std::int16_t g_9522 = 0;
+std::int16_t g_shield_direction = 0;
 
 // `sub/sbb` of frame# DGROUP:0x1e68 - dword +0x152, then hi = 0 and lo < 0x96 (`jb`): the
 // 150-frame wait [BYTES seg11:0x4c9d-0x4cb8 seg11:0x4b45-0x4b60].
@@ -345,7 +346,7 @@ bool within_150(std::uint32_t frames, std::uint32_t last) { return frames - last
 
 SystemsHost& systems_host() { return g_systems ? *g_systems : g_null_systems; }
 void set_systems_host(SystemsHost* h) { g_systems = h; }
-std::int16_t& dg_9522() { return g_9522; }
+std::int16_t& shield_direction() { return g_shield_direction; }
 
 // seg11:0x4c72 [BYTES seg11:0x4c72-0x4d16]
 std::int16_t cloak_toggle(SystemsCtx& c, int i) {
@@ -354,28 +355,28 @@ std::int16_t cloak_toggle(SystemsCtx& c, int i) {
     ShipRecord& s = w.ship(i);
     ObjectRecord& o = w.ship_object(i);
     const bool action_player = i == w.player && w.play_mode == 0;  // [BYTES seg11:0x4c8e-0x4c9b]
-    if (s.be7 == 0) return 0;                                       // [BYTES seg11:0x4c82]
-    if (!action_player && within_150(c.frames, ship_dword(s, 0x152))) return 0;
-    if (s.be8 == 0 && s.fuel < 120) return 0;                       // [BYTES seg11:0x4cbf-0x4ccb]
-    if (s.beb != 0) return 0;                                       // [BYTES seg11:0x4cd2-0x4cd7]
+    if (s.has_cloak == 0) return 0;                                 // [BYTES seg11:0x4c82]
+    if (!action_player && within_150(c.frames, s.last_toggle_frame.get())) return 0;
+    if (s.cloaked == 0 && s.fuel < 120) return 0;                   // [BYTES seg11:0x4cbf-0x4ccb]
+    if (s.no_turn != 0) return 0;                                   // [BYTES seg11:0x4cd2-0x4cd7]
     const int pool = w.roles.ships;                                 // DGROUP:0x9324
-    if (s.be8 != 0) {  // off [BYTES seg11:0x4cd9-0x4d08]
+    if (s.cloaked != 0) {  // off [BYTES seg11:0x4cd9-0x4d08]
         c.h.vanish_buffer(pool, i);
         s.w2e = 2;
         c.h.vanish_start(2, pool, i);
-        s.be8 = 0;
+        s.cloaked = 0;
     } else {  // on [BYTES seg11:0x4d1c-0x4da0]
-        if (s.w2c == 0) return 0;
-        if (!action_player && s.w2c <= 40) return 0;                // jle 0x28 [BYTES seg11:0x4d3e]
-        set_ship_dword(s, 0x14a, static_cast<std::uint32_t>(static_cast<std::uint16_t>(o.x)) |
+        if (s.special_health == 0) return 0;
+        if (!action_player && s.special_health <= 40) return 0;     // jle 0x28 [BYTES seg11:0x4d3e]
+        set_ship_d(s, pw::kGuessX, static_cast<std::uint32_t>(static_cast<std::uint16_t>(o.x)) |
                                      (static_cast<std::uint32_t>(static_cast<std::uint16_t>(o.y)) << 16));
-        set_ship_dword(s, 0x14e, c.now);                            // [BYTES seg11:0x4d6f-0x4d73]
+        s.guess_time.set(c.now);                                    // [BYTES seg11:0x4d6f-0x4d73]
         c.h.vanish_buffer(pool, i);
         s.w2e = 2;
         c.h.vanish_start(1, pool, i);
-        s.be8 = 1;
+        s.cloaked = 1;
     }
-    set_ship_dword(s, 0x152, c.frames);  // [BYTES seg11:0x4d0d-0x4d11]
+    s.last_toggle_frame.set(c.frames);  // [BYTES seg11:0x4d0d-0x4d11]
     return 1;
 }
 
@@ -385,26 +386,26 @@ std::int16_t shield_toggle(SystemsCtx& c, int i) {
     if (i < 0 || i >= kShipCount || i >= w.pools.records(w.roles.ships)) return 0;  // [DESIGN] bounds
     ShipRecord& s = w.ship(i);
     const ObjectRecord& o = w.ship_object(i);
-    if (s.w2c < 50 && s.bea == 0) return 0;     // [BYTES seg11:0x4b0b-0x4b1e]
-    if (s.type >= 1 && s.type <= 6) return 0;   // [BYTES seg11:0x4b23-0x4b34]
+    if (s.special_health < 50 && s.shielded == 0) return 0;  // [BYTES seg11:0x4b0b-0x4b1e]
+    if (s.shield_step >= 1 && s.shield_step <= 6) return 0;  // [BYTES seg11:0x4b23-0x4b34]
     // The 150-frame wait (s3-fuel-verify.md claim 11, CORRECTED) [BYTES seg11:0x4b36-0x4b60].
     const bool action_player = i == w.player && w.play_mode == 0;
-    if (!action_player && within_150(c.frames, ship_dword(s, 0x152))) return 0;
-    if (s.bea != 0) {  // down [BYTES seg11:0x4b6e-0x4ba1]
-        s.type = 6;
-        g_9522 = -1;
+    if (!action_player && within_150(c.frames, s.last_toggle_frame.get())) return 0;
+    if (s.shielded != 0) {  // down [BYTES seg11:0x4b6e-0x4ba1]
+        s.shield_step = 6;
+        g_shield_direction = -1;
         s.w20 = sub16(o.size, 2);
         s.w22 = 1;
-        s.bea = 0;
+        s.shielded = 0;
     } else {  // up [BYTES seg11:0x4ba8-0x4bdf]
-        s.type = 1;
-        g_9522 = 1;
+        s.shield_step = 1;
+        g_shield_direction = 1;
         s.w20 = sub16(o.size, 12);
         s.w22 = 7;
-        s.bea = 1;
+        s.shielded = 1;
     }
     c.h.shield_render(i);                 // seg10:0x7328, ordinal 17 [BYTES seg11:0x4be4-0x4c37] (s5-sheet-verify.md claim 22)
-    set_ship_dword(s, 0x152, c.frames);   // [BYTES seg11:0x4c3a-0x4c3e]
+    s.last_toggle_frame.set(c.frames);    // [BYTES seg11:0x4c3a-0x4c3e]
     if (s.thrusting != 0) c.h.flame(1, i);  // seg11:0xb09c(i, 1) [BYTES seg11:0x4c43-0x4c50]
     c.h.sound(5, w.roles.ships, i, 1);    // SHIELD.WAV [BYTES seg11:0x4c53-0x4c63]
     return 1;
@@ -417,11 +418,11 @@ void strategy_notice(SystemsCtx& c, std::uint32_t ids) {
         return t;
     };
     World& w = c.w;
-    w.w8630 = c.h.pilot() + ": " + cut(c.h.lang(static_cast<int>(ids >> 16))) +
+    w.command_line = c.h.pilot() + ": " + cut(c.h.lang(static_cast<int>(ids >> 16))) +
               cut(c.h.lang(static_cast<int>(ids & 0xffffu)));  // DGROUP:0x13d6 ": "
-    w.w058c = 1;                 // [BYTES seg3:0x3397]
+    w.command_line_changed = 1;  // [BYTES seg3:0x3397]
     w.w05c0 = c.now + 1200u;     // [BYTES seg3:0x339d-0x33a7]
-    c.h.strategy_line(w.w8630);  // seg7:0x1f38 draws it only while PlayMode = 1 (M8) [BYTES seg7:0x1f45]
+    c.h.strategy_line(w.command_line);  // seg7:0x1f38 draws it only while PlayMode = 1 (M8) [BYTES seg7:0x1f45]
 }
 
 CapsAction capslock_action(bool gated, std::int16_t demo, std::int16_t play_mode, std::uint8_t has_shield,

@@ -3,6 +3,7 @@
 #include "world/shift.h"
 
 #include "world/flight.h"
+#include "world/pilot.h"
 #include "world/view.h"
 #include "world/world.h"
 
@@ -15,7 +16,7 @@ ShiftWords& shift_words() {
 
 void shift_key_up(World& w) {
     if (w.player_game == 0) return;  // DGROUP:0x95bc = 0 [BYTES seg11:0x6d19-0x6d1e]
-    if (w.w920c == 3) return;        // [BYTES seg11:0x6dc4-0x6dc9]
+    if (w.edition == 3) return;      // [BYTES seg11:0x6dc4-0x6dc9]
     shift_words().latch = 1;         // [BYTES seg11:0x6dcd]
 }
 
@@ -56,7 +57,7 @@ std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals
             static bool once = false;
             guard_todo(once, "seg11:0xaece's search past the ship records", "seg11:0xaf34");
             ok = false;
-        } else if (w.ship_object(cur).state != 0 || w.ship(cur).bec == 0) {
+        } else if (w.ship_object(cur).state != 0 || w.ship(cur).alive == 0) {
             ok = false;  // [BYTES seg11:0xaf44-0xaf58]
         }
         if (cur == p) {
@@ -72,10 +73,10 @@ std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals
     ShipRecord& S = w.ship(s);
     ShipRecord& P = w.ship(p);
     // [BYTES seg11:0xafa9-0xafda]: +0xd0 (objects destroyed) and +0xd2 (icons captured).
-    for (int off : {0xd0, 0xd2}) {
-        const std::int16_t t = word_at(S, off);
-        set_word_at(S, off, word_at(P, off));
-        set_word_at(P, off, t);
+    for (int off : {pw::kDestroyed, pw::kCaptured}) {
+        const std::int16_t t = ship_w(S, off);
+        set_ship_w(S, off, ship_w(P, off));
+        set_ship_w(P, off, t);
     }
     h.message(p, w.roles.ships, s, 0x71);  // seg3:0x6ec(p, DGROUP:0x9324, s, 0x71) [BYTES seg11:0xafde-0xafef]
     w.player = s;                           // [BYTES seg11:0xaff5]
@@ -90,16 +91,16 @@ std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals
     // (correction 61; pitfalls.md) [BYTES seg11:0xb022-0xb033].
     w.player_roster = S.roster_index;  // DGROUP:0x931c [BYTES seg11:0xb038-0xb042]
     // [BYTES seg11:0xb045-0xb04c]
-    w.w1e84 = 0;
-    w.w1e80 = 0;
+    w.scores_due = 0;
+    w.wave_end_due = 0;
     w.play_mode = 1;  // [BYTES seg11:0xb050]
     if (frame) frame->play_mode = 1;
-    if (w.w951a == 0) {  // [BYTES seg11:0xb056-0xb070]: dword DGROUP:0x6b50 = p's (x, y)
+    if (w.autopilot == 0) {  // [BYTES seg11:0xb056-0xb070]: dword DGROUP:0x6b50 = p's (x, y)
         const ObjectRecord& o = w.ship_object(p);
         v.cam_x = o.x;
         v.cam_y = o.y;
     }
-    w.w951a = 1;  // [BYTES seg11:0xb077]
+    w.autopilot = 1;  // [BYTES seg11:0xb077]
     if (frame) frame->autopilot = 1;
     h.lamps(s, 1);       // seg11:0x3cc2(DGROUP:0x9646, 1) [BYTES seg11:0xb07a-0xb084]
     h.weapon_slot();     // seg11:0xae94 [BYTES seg11:0xb088]

@@ -42,8 +42,8 @@ void build_smoke_image(Blitter& out, ImageSlotTable& images, int size_level) {
     }
     out.delete_image(src);  // SelectObject back, DeleteObject, DeleteDC [BYTES seg10:0x52f6-0x531d]
     // seg10:0x6308(12, -1, -1, -1) [BYTES seg10:0x5322-0x532e] (M4 s8 SIZE-SITES).
-    std::int16_t dg_740 = 0;  // slot 12 never sets it
-    rescale_image(out, images, kSlotSmoke, kDcNone, -1, size_level, dg_740);
+    std::int16_t small_rocks_aliased = 0;  // slot 12 never sets it
+    rescale_image(out, images, kSlotSmoke, kDcNone, -1, size_level, small_rocks_aliased);
 }
 
 void smoke_place(SmokeRecords& t) {
@@ -51,7 +51,7 @@ void smoke_place(SmokeRecords& t) {
 }
 
 // seg7:0x5d6a [BYTES seg7:0x5d77-0x5df9]
-int smoke_start(SmokeRecords& t, std::int16_t& dg_9456, std::int16_t detail, shell::Rng& rng,
+int smoke_start(SmokeRecords& t, std::int16_t& smoke_count, std::int16_t detail, shell::Rng& rng,
                 std::int16_t x, std::int16_t y, std::int16_t arg, std::int16_t vx, std::int16_t vy) {
     (void)arg;  // [bp+0xa] is never read (A3)
     std::int16_t threshold = 0;
@@ -73,7 +73,7 @@ int smoke_start(SmokeRecords& t, std::int16_t& dg_9456, std::int16_t detail, she
         s.y = y;
         s.vx = vx;      // [BYTES seg7:0x5dee seg7:0x5df5]
         s.vy = vy;
-        dg_9456 = add16(dg_9456, 1);  // [BYTES seg7:0x5df9]
+        smoke_count = add16(smoke_count, 1);  // [BYTES seg7:0x5df9]
         return k;
     }
     return -1;
@@ -126,7 +126,7 @@ int smoke_puff(SmokeCtx& c, int pool, int rec, int arg) {
         s.vy = sub16(o ? o->vy : std::int16_t{0}, half16(head_y(h)));  // [BYTES seg7:0x5d59]
     }
     if (arg != 0 && c.sound) c.sound(1, pool, rec, 1);  // seg10:0x754a(1, pool, rec, 1) [BYTES seg7:0x5c60-0x5c6e]
-    c.dg_9456 = add16(c.dg_9456, 1);                    // [BYTES seg7:0x5c76]
+    c.smoke_count = add16(c.smoke_count, 1);            // [BYTES seg7:0x5c76]
     return k;
 }
 
@@ -192,7 +192,7 @@ void move_smoke(SmokeCtx& c) {
                 // seg7:0x5ea8-0x5ed8].
                 if (r.drawn != 0 && c.out)
                     c.out->pat_blt(kDcWindow, sub16(r.old_x, pc.h), sub16(r.old_y, pc.h), pc.p, pc.p, kBlackness);
-                if (c.dg_9130 != 0 && c.unported) c.unported("seg7:0x5ee6");  // [BYTES seg7:0x5edd-0x5f77] [OPEN M6]
+                if (c.inner_demon != 0 && c.unported) c.unported("seg7:0x5ee6");  // [BYTES seg7:0x5edd-0x5f77] [OPEN M6]
                 if (draw) {  // [BYTES seg7:0x5f79-0x5fbd]
                     const DcId strip = c.images ? (*c.images)[ix(kSlotSmoke)] : kDcNone;
                     // Counter 54's source x is undefined (A1): no BitBlt, the flag as drawn
@@ -205,11 +205,11 @@ void move_smoke(SmokeCtx& c) {
                     r.drawn = 0;  // [BYTES seg7:0x5fc9]
                 }
                 // The player's square grown by p [BYTES seg7:0x5fcf-0x6025].
-                if (c.dg_58a && rec_ok(c.pools, c.ship_pool, c.player)) {
+                if (c.player_redraw && rec_ok(c.pools, c.ship_pool, c.player)) {
                     const ObjectRecord& pl = c.pools.rec(c.ship_pool, c.player);
                     const Rect16 grown = rect16(pl.scr_x - pc.p, pl.scr_y - pc.p, pl.scr_x + pl.size + pc.p,
                                                pl.scr_y + pl.size + pc.p);
-                    if (pt_in_rect(grown, r.sx, r.sy)) *c.dg_58a = 1;
+                    if (pt_in_rect(grown, r.sx, r.sy)) *c.player_redraw = 1;
                 }
             }
             r.counter = add16(r.counter, 1);  // [BYTES seg7:0x602f]
@@ -219,8 +219,8 @@ void move_smoke(SmokeCtx& c) {
             const std::int16_t o6 = sar16(shl16(6, s), 1), side = sar16(shl16(0x18, s), 1);
             if (c.out) c.out->pat_blt(kDcWindow, sub16(r.sx, o6), sub16(r.sy, o6), side, side, kBlackness);
             r.counter = -1;  // [BYTES seg7:0x6071]
-            if (c.dg_9130 != 0 && c.unported) c.unported("seg18:0x5350");  // [BYTES seg7:0x6077-0x6088] [OPEN M6]
-            c.dg_9456 = sub16(c.dg_9456, 1);  // [BYTES seg7:0x608b]
+            if (c.inner_demon != 0 && c.unported) c.unported("seg18:0x5350");  // [BYTES seg7:0x6077-0x6088] [OPEN M6]
+            c.smoke_count = sub16(c.smoke_count, 1);  // [BYTES seg7:0x608b]
         }
     }
 }

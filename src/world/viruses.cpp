@@ -45,7 +45,7 @@ void strike_search(UpdateCtx& c, World& w, VirusHost& h, int i) {
             if (T.state != 0) continue;              // [BYTES seg12:0x5366-0x536b]
             if (p == kPool9) continue;               // [BYTES seg12:0x536d-0x5371]
             if (T.mass == 0) continue;               // [BYTES seg12:0x5373-0x5378]
-            if (p == kPoolIcons && T.b53 == 2) continue;  // an icon already virused [BYTES seg12:0x537a-0x538b]
+            if (p == kPoolIcons && T.capturable == 2) continue;  // an icon already virused [BYTES seg12:0x537a-0x538b]
             // seg8:0x285a(T, V): the pushes &[bp-0xa], &[bp-0xc], V.y, V.x, T.y, T.x (Pascal,
             // `retf 0x10`), the distance in cells; dx and dy are not read [BYTES
             // seg12:0x538d-0x53c2].
@@ -111,8 +111,8 @@ StrikeOutcome VirusHost::strike(UpdateCtx& c, World& w, int i, int tpool, int tr
     LightningCtx lc{w, bolt(), lightning(), c.flight.rng, missile_state().words};
     lc.now = c.flight.g.now;     // DGROUP:0x1e50
     lc.out = c.host.blitter();   // the window DC DGROUP:0x13dc
-    lc.dg_943a = &c.f.dg_943a;   // the strike sets DGROUP:0x943a / 0x943c before its dispatch
-    lc.dg_943c = &c.f.dg_943c;   //   [BYTES seg11:0xa3f2 seg11:0xa3f9]
+    lc.collider_pool = &c.f.collider_pool;  // the strike sets DGROUP:0x943a / 0x943c before its dispatch
+    lc.collider_rec = &c.f.collider_rec;  //   [BYTES seg11:0xa3f2 seg11:0xa3f9]
     return lightning_strike(lc, kPool9, i, tpool, trec);
 }
 
@@ -148,7 +148,7 @@ void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h) {
         {
             ObjectRecord& V = pools.rec(kPool9, i);
             if (recharge_due(s, now) && charge_of(V) < kVirusChargeCap)
-                V.b50 = static_cast<std::uint8_t>(V.b50 + 1u);
+                V.charge = static_cast<std::uint8_t>(V.charge + 1u);
         }
         // 2. The spin, on screen or shown in a target display [BYTES seg12:0x5500-0x5582].
         if (pools.rec(kPool9, i).on_screen != 0 || h.shown(kPool9, i)) virus_spin(pools.rec(kPool9, i));
@@ -156,7 +156,7 @@ void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h) {
         if (pools.rec(kPool9, i).on_screen == 0) {
             // Off screen: three steps on every third frame (`mov cx, 3; cdq; idiv cx; or dx, dx`)
             // [BYTES seg12:0x5417-0x5438].
-            if (imod16(c.f.dg_9142, 3) == 0) {
+            if (imod16(c.f.frame_cycle, 3) == 0) {
                 limit_speed(pools, kVirusSpeedLimit, key);  // seg8:0x1d54(key, 30)
                 integrate(c.flight, 3, key);                // seg8:0x1b54(key, 3)
             }
@@ -174,10 +174,10 @@ void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h) {
         // 4. The pair test, both words re-read [BYTES seg12:0x543d-0x54b8] (verified claim 24).
         {
             const ObjectRecord& V = pools.rec(kPool9, i);
-            if (V.on_screen == 0 || V.w1c != 0) continue;
+            if (V.on_screen == 0 || V.collided != 0) continue;
         }
-        c.f.dg_943a = kPool9;                         // [BYTES seg12:0x5459]
-        c.f.dg_943c = static_cast<std::int16_t>(i);   // [BYTES seg12:0x545f-0x5462]
+        c.f.collider_pool = kPool9;                   // [BYTES seg12:0x5459]
+        c.f.collider_rec = static_cast<std::int16_t>(i);  // [BYTES seg12:0x545f-0x5462]
         const std::uint16_t hit = u.collide(key);     // seg8:0x50aa(key) [BYTES seg12:0x5466-0x5476]
         if (hit == 0xffffu) continue;                 // `inc ax; je` [BYTES seg12:0x5479-0x547a]
         CollideCtx x = frame_collide_ctx(c, w);
@@ -198,11 +198,11 @@ void move_viruses(UpdateCtx& c, World& w) { move_viruses(c, w, virus_state(), li
 // ---- seg10:0x58ce
 
 void build_virus_cells(Blitter& out, ImageSlotTable& images, std::int16_t enhance, int size_level, int arg,
-                       std::int16_t dg_9130) {
+                       std::int16_t inner_demon) {
     DcId& slot = images[static_cast<std::size_t>(kSlotVirus)];
     // DGROUP:0x3a14 != 0 with DGROUP:0x9130 = 0 returns [BYTES seg10:0x58db-0x58e7].
-    if (slot != kDcNone && dg_9130 == 0) return;
-    if (dg_9130 != 0) {
+    if (slot != kDcNone && inner_demon == 0) return;
+    if (inner_demon != 0) {
         // The seg18 mode's cells DGROUP:0x9656 (252 x 28 scaled by 4 - 3·Size, seg10:0x9962)
         // [BYTES seg10:0x58eb-0x58f7 seg10:0x5a23-0x5ae7] (M6).
         static bool once = false;
@@ -225,25 +225,25 @@ void build_virus_cells(Blitter& out, ImageSlotTable& images, std::int16_t enhanc
     // seg10:0x6308(0x16, -1, -1, -1) when arg != 0 [BYTES seg10:0x5b17-0x5b26] (M4 s8 SIZE-SITES):
     // slot 0x16 never sets DGROUP:0x740.
     if (arg != 0) {
-        std::int16_t dg_740 = 0;
-        rescale_image(out, images, kSlotVirus, kDcNone, -1, size_level, dg_740);
+        std::int16_t small_rocks_aliased = 0;
+        rescale_image(out, images, kSlotVirus, kDcNone, -1, size_level, small_rocks_aliased);
     }
 }
 
 // ---- seg11:0x6b72-0x6c67
 
-KeyUpExit key_up_exit(std::uint16_t key, std::int16_t dg_95bc, std::int16_t wave_kind, std::uint8_t dg_9eb5,
-                      std::uint8_t dg_9eb4, std::uint8_t dg_38c9, std::int16_t dg_934e) {
+KeyUpExit key_up_exit(std::uint16_t key, std::int16_t player_game, std::int16_t wave_kind, std::uint8_t race_over,
+                      std::uint8_t race_started, std::uint8_t path_second_char, std::int16_t seconds) {
     constexpr std::uint16_t kEsc = 0x1b, kR = 0x52;
     // ESC, or 'R' with DGROUP:0x95bc = 0 [BYTES seg11:0x6b7b-0x6b8e]
-    if (!(key == kEsc || (key == kR && dg_95bc == 0))) return KeyUpExit::kNone;
+    if (!(key == kEsc || (key == kR && player_game == 0))) return KeyUpExit::kNone;
     // The race's end: kind 6, byte DGROUP:0x9eb5 = 0, byte DGROUP:0x9eb4 != 0, byte DGROUP:0x38c9 !=
     // ':' (0x3a), and the key ESC [BYTES seg11:0x6b91-0x6bb3]
-    if (wave_kind == 6 && dg_9eb5 == 0 && dg_9eb4 != 0 && dg_38c9 != 0x3a && key == kEsc) return KeyUpExit::kRaceEnd;
+    if (wave_kind == 6 && race_over == 0 && race_started != 0 && path_second_char != 0x3a && key == kEsc) return KeyUpExit::kRaceEnd;
     // [BYTES seg11:0x6c33-0x6c3e]: DGROUP:0x95bc != 0 with ESC; 'R' reaches here only with
     // DGROUP:0x95bc = 0.
-    if (dg_95bc != 0 && key == kEsc)
-        return dg_934e > 2 ? KeyUpExit::kAbort : KeyUpExit::kHeld;  // `jle` [BYTES seg11:0x6c40-0x6c54]
+    if (player_game != 0 && key == kEsc)
+        return seconds > 2 ? KeyUpExit::kAbort : KeyUpExit::kHeld;  // `jle` [BYTES seg11:0x6c40-0x6c54]
     return KeyUpExit::kGameOver;  // [BYTES seg11:0x6c5b-0x6c67]
 }
 

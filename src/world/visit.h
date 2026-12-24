@@ -78,8 +78,8 @@ struct VisitState {
     std::int16_t w959a = 0;        // DGROUP:0x959a
     std::int16_t w9662 = 0;        // DGROUP:0x9662
     std::int16_t demon = 0;        // DGROUP:0x93a6, the Inner Demon visit (M6)
-    std::uint32_t d1c44 = 0;       // DGROUP:0x1c44, the transfer's 2500 ms
-    std::uint32_t d1c48 = 0;       // DGROUP:0x1c48, the 50 ms ticks and phase 60's wait
+    std::uint32_t transfer_due = 0;  // DGROUP:0x1c44, when the resource transfer goes on
+    std::uint32_t tick_due = 0;    // DGROUP:0x1c48, when the next 50 ms tick, or phase 60's end, falls due
     std::int16_t weapon = 1;       // DGROUP:0x1c4c, w of phases 48-53
     std::int16_t power = 0;        // DGROUP:0x1c4e, k of phases 45-47
     std::int16_t blank_w = 0;      // DGROUP:0x1c50, the blank-line flag of phases 49 / 52
@@ -204,7 +204,7 @@ public:
     virtual std::string ship_name(int ship) = 0;
     virtual std::string pilot() = 0;           // DGROUP:0x380c
     virtual bool ctrl_held() = 0;              // GetKeyState(VK_CONTROL) & 0x8000
-    virtual int w8f70() = 0;                   // DGROUP:0x8f70
+    virtual int quick_intro() = 0;             // DGROUP:0x8f70, INI `QuickIntro` (formats.md)
     virtual int calibrate() = 0;               // DGROUP:0x8ffc
     virtual int depth() = 0;                   // DGROUP:0x90ee
     // DGROUP:0x10, the client height that seg16:0x1f78 reads (phase 0's layout); 0 takes the
@@ -232,7 +232,8 @@ public:
     // state 6 [BYTES seg16:0x1b7f seg15:0x12e5-0x12ec].
     virtual bool launch_frame() = 0;
     virtual void recreate_dcs() = 0;           // seg10:0xa90c
-    virtual void seg18_7b2() = 0;              // with DGROUP:0x92e4 = 1 (DGROUP:0x9662)
+    // seg18:0x7b2 at the visit's end when DGROUP:0x9662 is not 0, with DGROUP:0x92e4 = 1 around it [OPEN M6].
+    virtual void seg18_7b2() = 0;
     virtual void to_screen(std::int16_t x, std::int16_t y, std::int16_t& sx, std::int16_t& sy) = 0;  // seg8:0x29ea
     virtual void watch_windows(int code) = 0;  // seg13:0x65f2(2)
     virtual void cursor_home() = 0;            // SetCursorPos(DGROUP:0x1d48, DGROUP:0x10)
@@ -242,7 +243,7 @@ public:
     virtual void set_state(int s) = 0;         // DGROUP:0x90f4
     virtual void demon_end() = 0;              // seg16:0x7210(1) (state 9, M6)
     virtual void demon_click() = 0;            // the full edition's Inner Demon subgame (M6)
-    virtual void box_2322() = 0;               // seg16:0x68d6(DGROUP:0x9532, 2322, -1)
+    virtual void limited_edition_box() = 0;    // seg16:0x68d6(DGROUP:0x9532, 2322, -1), a click on the Inner Demon monitor
     virtual int rand() = 0;                    // seg5:0xdc
     virtual void todo(const std::string& what, const char* address) = 0;
 };

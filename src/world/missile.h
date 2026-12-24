@@ -39,52 +39,17 @@
 
 namespace is::world {
 
-// ---- the weapon words seg11:0xac86, seg11:0x7c12 and seg12:0x0 read (s2-missile.md 0.2;
-// docs/re/structs.md "Weapon table"). W(w)+off is WeaponWords::word(w, off); the offsets are wofs::k*.
-namespace wofs {
-constexpr int kName = 0x00;       // the ENG_LANG name string
-constexpr int kLaunch = 0x04;     // 1 front, 2 rear
-constexpr int kAnim = 0x06;       // 1 spin, 2 the steer turns `frame`, 4 frames by age, 5 frame 0
-constexpr int kMaxDamage = 0x08;
-constexpr int kKind = 0x0a;       // 0 not launched; 2 the ship's target; 3 anything; 5 aimed
-constexpr int kThrust = 0x0c;
-constexpr int kClamp = 0x0e;      // the per-axis speed clamp
-constexpr int kMass = 0x10;
-constexpr int kSpin = 0x12;       // the mode-1 period
-constexpr int kW14 = 0x14;        // seg12:0x64aa when != 0; 1 skips pool DGROUP:0x9328 in the retarget;
-                                  // seg12:0x64aa's action: 1 FIREBALL, 2 SNOWBALL, 3 lightning, 4 a gun shot [BYTES seg12:0x668b]
-constexpr int kFireRule = 0x16;   // seg12:0x64aa's when: 1 always, 2 one in three, 3 facing a ship, 4 facing the target [BYTES seg12:0x64d8]
-constexpr int kSound = 0x18;      // the launch sound
-constexpr int kRecolourA = 0x1a, kRecolourB = 0x1c;
-constexpr int kLifetime = 0x1e;
-constexpr int kFuse = 0x20;       // the proximity fuse in cells
-constexpr int kBlast = 0x22;      // blast_size
-constexpr int kEnd = 0x24;        // 1 explode, 4 / 6 seg7:0x2e02, 5 seg12:0x6a60, 6 boomerang
-constexpr int kFrames = 0x26;     // the mode-4 frame count
-constexpr int kFuel = 0x2e;       // 0: the slot count is the ammunition, else the fuel it costs
-constexpr int kW38 = 0x38;        // seg4:0x5514 every 4 passes when != 0
-constexpr int kOffscreen = 0x3a;  // 0: an off-screen missile expires after 20 passes
-constexpr int kRetarget = 0x3c;   // != 0: retarget every 13 passes
-constexpr int kCloak = 0x3e;      // 0: a cloaked ship target jitters
-constexpr int kDrag = 0x40;
-constexpr int kAggression = 0x46; // 0: DGROUP:0x9432 += 3 per use
-constexpr int kCell = -8;         // the cell side (raw)
-constexpr int kGap = -6;          // the raw gap, read by seg10:0x533a
-constexpr int kSlot = -4;         // the image slot, written by seg10:0x533a
-constexpr int kGraphic = -2;      // the sheet's IGRAPHIC id, -1 none
-}  // namespace wofs
-
 constexpr int kPoolMissiles = 6;            // DGROUP:0x1e10, counts DGROUP:0x92f8 / DGROUP:0x9412
 constexpr int kWeaponRadarMissiles = 8;     // RADAR-GUIDED MISSILES [BYTES ENG_LANG.DLL STRING 13] id 194
 constexpr int kMissileCap = 10;             // the launcher runs while DGROUP:0x9412 < 10 [BYTES seg11:0x7c2b]
 constexpr int kRetargetBest = 20000;        // seg12:0x586's first best [BYTES seg12:0x5a0]
 
 // The wave's DGROUP words of this track that the World does not hold. DGROUP:0x9432 is
-// World::w9432, DGROUP:0x9412 / 0x92f8 Pools' in-use / allocated counts of pool 6, DGROUP:0x9498
+// World::violence, DGROUP:0x9412 / 0x92f8 Pools' in-use / allocated counts of pool 6, DGROUP:0x9498
 // Pools::bad_index_count.
 struct MissileState {
     WeaponWords words;           // DGROUP:0x2f54 with the run-time image slots W(w)-4
-    // DGROUP:0x8e28 = now at every use is World::w8e28 [BYTES seg11:0xacfa].
+    // DGROUP:0x8e28 = now at every use is World::player_fired_time [BYTES seg11:0xacfa].
 };
 // The program's one MissileState (DGROUP lives once). The program fills `words` from
 // hud::WeaponTable at the load (block(w) = table.block(w)) [DESIGN].
@@ -102,9 +67,10 @@ public:
     // seg10:0x7944(id, a, b, mode, far DGROUP:0x1118 ""): for a pool-6 source it plays as
     // seg10:0x754a does when id < 0x6a (no sequence switch is reached, s2-missile.md 3.3, claims
     // 33-36) and the 0x69 pre-call needs (a, b) = (ships, player) [DESIGN: through sound()].
-    virtual void sound_7944(int id, int pool, int rec, int mode) { sound(id, pool, rec, mode); }
-    // seg13:0x4eec(ship, v), the capture track's routine on ship word +0x82 [BYTES seg11:0xacea].
-    virtual void capture_count(int ship, int v) { (void)ship, (void)v; }
+    virtual void launch_sound(int id, int pool, int rec, int mode) { sound(id, pool, rec, mode); }
+    // seg13:0x4eec(ship, v), which raises ship word +0x82 towards 1000 (v > 0) or lowers it; what the
+    // word stands for is [OPEN] [BYTES seg11:0xacea].
+    virtual void seg13_4eec(int ship, int v) { (void)ship, (void)v; }
     // PostMessage(DGROUP:0xa7e, WM_PAINT, 0, 0L): the weapon display repaints (DISPLAY's
     // hud::Info::invalidate(kInfoWeapon)), on every launch [BYTES seg11:0x7e9a-0x7ea6].
     virtual void paint_weapons() {}
@@ -324,7 +290,7 @@ void missile_fire(MissileCtx& c, int m, int id, const std::function<void(int poo
 // nothing)
 struct MissileLinks {
     std::function<void(int id, int pool, int rec, int mode)> sound;  // seg10:0x754a
-    std::function<void(int ship, int v)> capture_count;              // seg13:0x4eec
+    std::function<void(int ship, int v)> seg13_4eec;                 // seg13:0x4eec, on ship word +0x82
     std::function<void()> paint_weapons;                             // WM_PAINT to DGROUP:0xa7e
     std::function<void(int ship, std::uint32_t arg)> choose_target;  // seg3:0xf4
     std::function<void(int pool, int rec)> destroy;                  // seg12:0x274a
@@ -349,7 +315,7 @@ MissileHost& linked_missile_host();
 // seg11:0xac86 on the program's state: what the key path calls for WM_KEYUP 0x0d / 'Z' with
 // `PlayMode` = 0 (DISPLAY's src/app routing; the caller tests PlayMode, seg11:0x6e11).
 void fire_weapon_system(World& w, WaveGlobals& g, shell::Rng& rng);
-// seg12:0x0 on the program's state, for UpdateHost::mover(Mover::k12_0) (CAPTURE's update).
+// seg12:0x0 on the program's state, for UpdateHost::mover(Mover::kMissiles) (CAPTURE's update).
 void move_missiles(World& w, UpdateCtx& u);
 
 }  // namespace is::world

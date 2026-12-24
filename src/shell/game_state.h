@@ -116,7 +116,7 @@ public:
     Deadlines& deadlines() { return deadlines_; }
     const Deadlines& deadlines() const { return deadlines_; }
     // DGROUP:0x1e84, one word for state 9 (seg7:0x1c5) and the wave (seg7:0x6ac): the program
-    // binds it to World::w1e84 (world/hooks.cpp install_world_hooks); unbound (or bound to null)
+    // binds it to World::scores_due (world/hooks.cpp install_world_hooks); unbound (or bound to null)
     // it is deadlines().scores_due (M4 s5, triage D-24).
     void bind_scores_due(Tick* p) { scores_due_ = p; }
     Tick& scores_due() { return scores_due_ ? *scores_due_ : deadlines_.scores_due; }

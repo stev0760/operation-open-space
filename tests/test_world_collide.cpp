@@ -31,11 +31,11 @@ public:
     void message(int, int, int, int code) override { messages.push_back(code); }
     void destroy(int pool, int rec) override { destroyed.push_back({pool, rec}); }
     std::vector<std::string> book;  // the credit bookkeeping's calls
-    void seg8_9028(int k, int code, int pool, int rec) override {
+    void defender_target_change(int k, int code, int pool, int rec) override {
         book.push_back("9028 " + std::to_string(k) + " " + std::to_string(code) + " " + std::to_string(pool) + " " +
                        std::to_string(rec));
     }
-    void seg8_81f8(int pool, int rec) override {
+    void push_hit(int pool, int rec) override {
         book.push_back("81f8 " + std::to_string(pool) + " " + std::to_string(rec));
     }
 };
@@ -61,15 +61,15 @@ struct Rig {
     ViewState view;
     VisibilityGlobals vis;
     is::shell::Rng rng;
-    std::int16_t dg_943a = 0, dg_943c = 0, dg_9454 = 0;
-    CollideCtx x{w, g, c, h, view, &vis, rng, dg_943a, dg_943c, dg_9454};
+    std::int16_t collider_pool = 0, collider_rec = 0, rock_heat = 0;
+    CollideCtx x{w, g, c, h, view, &vis, rng, collider_pool, collider_rec, rock_heat};
 
     Rig() {
         w.size = 1;
         w.shift = 3;
         w.player = 0;
         w.last_ship = 0;
-        w.w9000 = 0;  // Complex 0 [BYTES seg6:0x1214]
+        w.complex_class = 0;  // Complex 0 [BYTES seg6:0x1214]
         w.player_game = 1;
         transformer_design(w);
         w.roster.assign(1, RosterRecord{});
@@ -81,12 +81,12 @@ struct Rig {
         w.pools.set_in_use(kPoolShips, 1);
         w.pools.set_in_use(kPoolRocks, 1);
         ShipRecord& s = w.ships[0];
-        s.bec = 1;
+        s.alive = 1;
         s.roster_index = 0;
         s.design_index = 0;
         s.thrust_mult = 1;
         s.fuel = 0x528;
-        s.w26 = 82, s.w28 = 81, s.w2a = 82, s.w2c = 81;
+        s.engine_health = 82, s.gun_health = 81, s.thruster_health = 82, s.special_health = 81;
         ObjectRecord& p = player();
         p.scr_x = 500, p.scr_y = 400, p.size = 33, p.extent = 264, p.mass = 160;
         p.on_screen = 1, p.x = 4000, p.y = 3200, p.vx = 66, p.vy = 0;
@@ -108,15 +108,15 @@ struct Rig {
     ObjectRecord& rock(int i = 0) { return w.pools.rec(kPoolRocks, i); }
     // The rock mover's site seg7:0x3efb-0x4068 on rock i (update.cpp UpdateHost::rock_hit).
     std::uint16_t rock_site(int i) {
-        dg_943a = kPoolRocks;
-        dg_943c = static_cast<std::int16_t>(i);
+        collider_pool = kPoolRocks;
+        collider_rec = static_cast<std::int16_t>(i);
         const std::uint16_t hit = find_pair(x, pool_rec(kPoolRocks, i));
         if (hit == 0xffffu) return hit;
         ObjectRecord& o = rock(i);
-        dg_9454 = static_cast<std::int8_t>(o.flame);
+        rock_heat = static_cast<std::int8_t>(o.flame);
         const std::int16_t amount = respond(x, o.mass, add16(o.extent, 2), &o.vy, &o.vx, hit);
         dispatch(x, kPoolRocks, i, hit >> 8, hit & 0xff, amount);
-        dg_9454 = 0;
+        rock_heat = 0;
         return hit;
     }
 };
@@ -141,10 +141,10 @@ TEST_CASE("collide: a rock against the player, core-0001's hit 5 [ORACLE core-00
     // not a shot), 2·27 = 54 (no shield, no cloak); 54/8 = 6 for Engine and Thrust, 54/6 = 9 for
     // Gun and Shield. core-0001 hit 5: 82, 81, 82, 81 -> 76, 72, 76, 72.
     const ShipRecord& s = r.w.ships[0];
-    CHECK(s.w26 == 76);
-    CHECK(s.w28 == 72);
-    CHECK(s.w2a == 76);
-    CHECK(s.w2c == 72);
+    CHECK(s.engine_health == 76);
+    CHECK(s.gun_health == 72);
+    CHECK(s.thruster_health == 76);
+    CHECK(s.special_health == 72);
     CHECK(r.player().damage == 54);
     // Slot 0x07 (the design's hit sound, SHP +0x1f = 7) and then 0x08 (the rock's) [ORACLE core-0001]
     REQUIRE(r.h.sounds.size() == 2);
@@ -161,10 +161,10 @@ TEST_CASE("collide: a rock against the player, core-0001's hit 5 [ORACLE core-00
     CHECK(r.rock().x == 4288);
     CHECK(r.rock().y == 3240);
     // Both used up for the frame
-    CHECK(r.player().w1c == 1);
-    CHECK(r.rock().w1c == 1);
+    CHECK(r.player().collided == 1);
+    CHECK(r.rock().collided == 1);
     // The tumble and the lock-out max(12·56, 600) (s1-hit-verify.md 22) [BYTES seg8:0x690f]
-    CHECK(s.be2 == 1);
+    CHECK(s.tumbling == 1);
     CHECK(s.lockout.get() == 100000u + 672u);
     // The rock's dispatch: X = the player, credit the player: the last target and the kill
     // scorer's 2·6 [BYTES seg8:0x6283 seg8:0x7c84]; seg7:0x5090 adds 3·6/2 = 9 twice, heat 9/4
@@ -192,15 +192,15 @@ TEST_CASE("collide: one collision per object per frame [BYTES seg8:0x50d7 seg8:0
     // A caller that collided this frame returns at once
     CHECK(find_pair(r.x, pool_rec(kPoolRocks, 0)) == 0xffffu);
     // The visibility pass clears `collided` (world.md); the next frame meets again
-    r.player().w1c = 0;
-    r.rock(1).w1c = 0;
+    r.player().collided = 0;
+    r.rock(1).collided = 0;
     CHECK(r.rock_site(1) == static_cast<std::uint16_t>(pool_rec(kPoolShips, 0)));
 }
 
 TEST_CASE("collide: the pool order and the search box of seg8:0x50aa") {
     Rig r;
     // The ship mover (pool 14) never finds the rock (pool 3 < 14) [BYTES seg8:0x52b6]
-    r.dg_943a = kPoolShips;
+    r.collider_pool = kPoolShips;
     CHECK(find_pair(r.x, pool_rec(kPoolShips, 0)) == 0xffffu);
     // A candidate whose top-left lies outside the search box: h = (70 << 1) >> 1 = 70
     Rig f;
@@ -222,12 +222,12 @@ TEST_CASE("collide: ADR 0015, an undecided pair keeps the last hit's orientation
     r.vis.count = 2;
     r.vis.pool[1] = kPoolRocks, r.vis.rec[1] = 1;
     r.c.orientation = 0;  // the wave start [DESIGN ADR 0015]
-    r.dg_943a = kPoolRocks;
+    r.collider_pool = kPoolRocks;
     CHECK(find_pair(r.x, pool_rec(kPoolRocks, 0)) == static_cast<std::uint16_t>(pool_rec(kPoolRocks, 1)));
     CHECK(r.c.orientation == 0);  // K = rock 1 is B
     CHECK(r.c.b_rec == 1);
     CHECK(r.c.a_rec == 0);
-    r.rock(0).w1c = r.rock(1).w1c = 0;
+    r.rock(0).collided = r.rock(1).collided = 0;
     r.c.orientation = 1;  // as a hit with the player left it
     CHECK(find_pair(r.x, pool_rec(kPoolRocks, 0)) == static_cast<std::uint16_t>(pool_rec(kPoolRocks, 1)));
     CHECK(r.c.orientation == 1);  // K = rock 1 is A
@@ -244,15 +244,15 @@ TEST_CASE("collide: a gate post against the player, the post is A and the player
     ObjectRecord& post = r.w.pools.rec(kPoolGatePosts, 0);
     post.scr_x = 520, post.scr_y = 405, post.size = 34, post.extent = 272, post.mass = 0xdac;
     post.on_screen = 1, post.x = 4160, post.y = 3240;
-    post.b54 = 1;
+    post.fixed = 1;
     post.flame = 2;
     post.hit_sound = 8;
     post.owner_pool = -1;
     post.on_damage.set(kDamageRock);
     r.vis.count = 2;
     r.vis.pool[0] = kPoolGatePosts, r.vis.rec[0] = 0;
-    r.dg_943a = kPoolGatePosts;
-    r.dg_943c = 0;
+    r.collider_pool = kPoolGatePosts;
+    r.collider_rec = 0;
     const std::uint16_t hit = find_pair(r.x, pool_rec(kPoolGatePosts, 0));
     REQUIRE(hit == static_cast<std::uint16_t>(pool_rec(kPoolShips, 0)));
     // K is the player -> 1, then C fixed -> 0: C = the post is A (s1-hit-verify.md 34)
@@ -272,7 +272,7 @@ TEST_CASE("collide: a gate post against the player, the post is A and the player
     CHECK(r.player().x == static_cast<std::int16_t>(r.c.Bx << 3));
     CHECK(r.player().vx == r.c.Bvx);
     CHECK(r.player().vx < 0);
-    CHECK(r.w.ships[0].w26 < 82);
+    CHECK(r.w.ships[0].engine_health < 82);
     dispatch(r.x, kPoolGatePosts, 0, hit >> 8, hit & 0xff, amount);
     REQUIRE(r.h.sounds.size() == 2);
     CHECK(r.h.sounds[1].id == 8);
@@ -285,7 +285,7 @@ TEST_CASE("collide: a gate post against the player, the post is A and the player
     CHECK(due == 100000u + static_cast<std::uint32_t>(140 * amount));
     // The player's last target is the post, with no score change for a ship attacker [BYTES seg8:0x62a0]
     CHECK(r.c.hit_pool == kPoolGatePosts);
-    CHECK(r.w.w9432 == 0);
+    CHECK(r.w.violence == 0);
 }
 
 TEST_CASE("collide: a separating pair is not dispatched and returns -1") {
@@ -294,9 +294,9 @@ TEST_CASE("collide: a separating pair is not dispatched and returns -1") {
     const std::uint16_t hit = r.rock_site(0);
     REQUIRE(hit == static_cast<std::uint16_t>(pool_rec(kPoolShips, 0)));
     CHECK(r.h.sounds.empty());
-    CHECK(r.w.ships[0].w26 == 82);
+    CHECK(r.w.ships[0].engine_health == 82);
     // seg8:0x698a(0): the player takes its (scaled) slot velocity and `collided`
-    CHECK(r.player().w1c == 1);
+    CHECK(r.player().collided == 1);
     CHECK(r.player().vx == r.c.Avx);
     CHECK(dispatch(r.x, kPoolRocks, 0, kPoolShips, 0, -1) == 0);
 }
@@ -304,7 +304,7 @@ TEST_CASE("collide: a separating pair is not dispatched and returns -1") {
 TEST_CASE("collide: the dispatcher's amount rules, the OverThruster ram and the pass-through") {
     Rig r;
     // 2000 < a < 3000: a - 2000 and the 2000-range flag, the long lock-out max(25a, 900)
-    r.dg_943a = kPoolRocks;
+    r.collider_pool = kPoolRocks;
     dispatch(r.x, kPoolShips, 0, kPoolRocks, 0, 2010);
     CHECK(r.w.ships[0].lockout.get() == 100000u + 900u);
     // The ram: the player's thrust multiplier > 2 against a rock raises message 0xd [BYTES seg8:0x5edd]
@@ -363,25 +363,27 @@ TEST_CASE("collide: the rock mover's site through UpdateHost::collide and rock_h
     REQUIRE(host.sounds.size() == 2);
     CHECK(host.sounds[0] == 7);
     CHECK(host.sounds[1] == 8);
-    CHECK(r.w.ships[0].w28 == 72);
-    CHECK(f.dg_9454 == 0);
-    CHECK(f.dg_943a == kPoolRocks);
+    CHECK(r.w.ships[0].gun_health == 72);
+    CHECK(f.rock_heat == 0);
+    CHECK(f.collider_pool == kPoolRocks);
 }
 
 TEST_CASE("collide: the credit bookkeeping's goal stamp is dword +0xa4 (M4 s4, C009)") {
     // core.md Hit dispatcher, Credit bookkeeping 1: the credited ship whose word +0x38 is 1 and
     // whose goal (+0x32, +0x34) is T gets dword +0xa4 = now [BYTES seg8:0x60fe-0x6106]; byte
-    // +0x147 (`radar_hide`) is not written.
+    // +0x147 (`held_by_ambulance`) is not written.
     Rig r;
     r.g.now = 0x12345678u;
     ShipRecord& s = r.w.ships[0];
-    s.w38 = 1;
-    s.w32 = kPoolRocks;
-    s.w34 = 0;
+    s.goal_act = 1;
+    s.goal_pool = kPoolRocks;
+    s.goal_rec = 0;
     dispatch(r.x, kPoolRocks, 0, kPoolShips, 0, 4);
-    CHECK(ship_dword(s, 0xa4) == 0x12345678u);
-    CHECK(ship_dword(s, 0x144) == 0u);
-    CHECK(s.radar_hide == 0);
+    CHECK(s.goal_since.get() == 0x12345678u);
+    CHECK(s.fight[6] == 0);
+    CHECK(s.fight[7] == 0);
+    CHECK(s.reaction == 0);
+    CHECK(s.held_by_ambulance == 0);
 }
 
 TEST_CASE("collide: DGROUP:0xb0c = 0 skips the defender block and the hit history (M4 s4, C006)") {
@@ -410,7 +412,7 @@ TEST_CASE("collide: DGROUP:0xb0c = 0 skips the defender block and the hit histor
     const std::string tail = "9028 0 15 " + std::to_string(kPoolShips) + " 0;";
     CHECK(join(r.h.book) == "9028 0 10 " + std::to_string(kPoolShips) + " 0;81f8 0 0;" + tail);
     r.h.book.clear();
-    r.c.w0b0c = 0;
+    r.c.hit_alerts = 0;
     dispatch(r.x, 0, 0, kPoolShips, 0, 4);
     CHECK(join(r.h.book) == tail);
     defender_table().reset();

@@ -44,9 +44,9 @@ FragmentTexts fragment_target_texts(const std::string& icon_name, const std::str
     return FragmentTexts{icon_name, fragment_label(string892)};  // [BYTES seg3:0x2de seg3:0x428]
 }
 
-int icon_suffix_id(int b53) {
-    if (b53 == 2) return 0x8a0;  // seg3:0x27f: 2208
-    if (b53 == 0) return 0x8a1;  // seg3:0x28d: 2209
+int icon_suffix_id(int capturable) {
+    if (capturable == 2) return 0x8a0;  // seg3:0x27f: 2208
+    if (capturable == 0) return 0x8a1;  // seg3:0x28d: 2209
     return 0;
 }
 
@@ -112,7 +112,7 @@ std::int16_t next_target(const NextTargetInputs& in, const NextTargetHost& h) {
     return pack(bp, br);
 }
 
-int target_kind_371c(int pool, int rec) {
+int target_kind(int pool, int rec) {
     if (pool != 0xc) return 0;      // [BYTES seg13:0x3729-0x3731]
     return (rec & 1) != 0 ? 2 : 1;  // test byte [bp+8], 1 [BYTES seg13:0x3733-0x373e]
 }
@@ -125,17 +125,17 @@ bool target_valid(const TargetValidity& v, int pool, int rec) {
     // ship byte +0x147 != 0; else on to the general tests [BYTES seg3:0x35-0x67].
     if (p == 0xe && r != lo16(v.player)) {
         if (v.state(p, r) == 0) return true;
-        if ((v.ship_147(r) & 0xff) != 0) return true;
+        if ((v.held_by_ambulance(r) & 0xff) != 0) return true;
     }
     if (v.state(p, r) != 0) return false;                       // [BYTES seg3:0x78-0x7d]
     if (p == 0 || p == 7 || p == 1) return true;                // [BYTES seg3:0x7f-0x8f]
     if (p == 2) {                                               // [BYTES seg3:0x91-0xb0]
-        if (lo16(v.def_00(r)) == 0xf) return true;
+        if (lo16(v.def_state(r)) == 0xf) return true;
         if (lo16(v.def_pool(r)) == 0xe && lo16(v.def_rec(r)) == lo16(v.player)) return true;
     }
     if (p == 9 || p == 0xb) return true;                        // [BYTES seg3:0xb2-0xbc]
     if (p == 8 && v.targetable_hazard(r)) return true;             // [BYTES seg3:0xbe-0xd4]
-    return target_kind_371c(p, r) == 2;                         // [BYTES seg3:0xd6-0xe9]
+    return target_kind(p, r) == 2;                         // [BYTES seg3:0xd6-0xe9]
 }
 
 void plan_hazard_picture(const CellInputs& in, CellPlan& c) {
@@ -147,7 +147,7 @@ void plan_hazard_picture(const CellInputs& in, CellPlan& c) {
     c.hazard = true;
     c.slot = in.hazard_slot;  // word DGROUP:0x3d6e + 0x34·rec [BYTES seg13:0x5d4e-0x5d56]
     // [bp-0x18] = +0x28·(gap + size) + gap, 16-bit `imul` [BYTES seg13:0x5c73-0x5c90]
-    c.sx = world::add16(world::mul16(static_cast<std::int16_t>(in.obj_w28), world::add16(gap, size)), gap);
+    c.sx = world::add16(world::mul16(static_cast<std::int16_t>(in.obj_frame), world::add16(gap, size)), gap);
     c.sy = in.obj.src_y;  // +0x12 [BYTES seg13:0x5c58]
     c.sw = c.sh = size;
     // seg13:0x6096-0x60ba: (43 - a)/2 toward zero; a, x + off and y + off sar s
@@ -178,15 +178,15 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
     // seg13:0x5ad8-0x5b14: no glint for a dead object, pool 2, a flagged call, Detail < 2, or the
     // ship pool while DGROUP:0x131c = 0.
     if (in.obj.state != 0 || in.pool == 2 || in.flag != 0 || in.detail < 2) c.glint = false;
-    if (in.pool == in.ship_pool && in.dg_131c == 0) c.glint = false;
+    if (in.pool == in.ship_pool && in.ship_anim == 0) c.glint = false;
     // seg13:0x5b35-0x5bdd: an unflagged call skips some objects.
     bool draw = true;
     if (in.flag == 0) {
         if (in.pool == 7 && in.obj.state != 0) draw = false;
         if (in.pool == 1) draw = false;
         if (in.kind != 0) draw = false;
-        if (in.pool == 0 && in.icon.w00 == 0 && in.obj.b51 == 0) draw = false;
-        if ((in.pool == 0 || in.pool == 0xb) && in.obj.state != 0 && in.obj.b51 == 0) draw = false;
+        if (in.pool == 0 && in.icon.effect_countdown == 0 && in.obj.race_status == 0) draw = false;
+        if ((in.pool == 0 || in.pool == 0xb) && in.obj.state != 0 && in.obj.race_status == 0) draw = false;
         if (in.pool == in.ship_pool) draw = false;
     }
     if (!draw) return c;
@@ -213,7 +213,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
             c.sx = lo16(lo16(gap * 6) + lo16(size * 5));
             c.sy = gap;
         } else {
-            c.sx = in.pool7_w10;
+            c.sx = in.pool7_src_x;
             c.sy = in.obj.src_y;
         }
         a = a / 2;
@@ -235,7 +235,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         c.ship = true;
         c.cloak = in.cloaked != 0;
         c.slot = lo16(in.ship_slot + 0x28);
-        c.sx = in.dg_131c == 0 ? gap : lo16(lo16(in.obj_w28 * lo16(gap + size)) + gap);
+        c.sx = in.ship_anim == 0 ? gap : lo16(lo16(in.obj_frame * lo16(gap + size)) + gap);
         c.sy = in.obj.src_y;
         c.sw = c.sh = size;
         const int off = half16(kTargetCellSide - a);  // seg13:0x6096-0x60e1
@@ -247,7 +247,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         return c;
     }
     if (in.pool == 2 || in.pool == 9) {  // seg13:0x5c22 cases 2 and 9 (hud/defender_draw.h) (M5 s5)
-        const PoolPicture q = plan_pool_picture(in, in.def_state, in.b6a);
+        const PoolPicture q = plan_pool_picture(in, in.def_state, in.colour_offset);
         c.picture = c.pool_picture = q.picture;
         c.slot = q.slot;
         c.dx = q.dx, c.dy = q.dy, c.dw = q.dw, c.dh = q.dh;
@@ -265,7 +265,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         return c;
     }
     if (in.obj.state != 0) {                      // seg13:0x5f1e-0x5f46
-        if (in.icon.w19 != 0) {
+        if (in.icon.shattered != 0) {
             // seg13:0x5f49-0x6057: [bp-0xa] = 0, the four quarters 22 apart.
             c.sub_cells = true;
             c.frag_sx = in.frag_gap;
@@ -283,16 +283,16 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
             }
             return c;
         }
-        if (in.obj.b51 == 0) return c;            // seg13:0x6070-0x6092
+        if (in.obj.race_status == 0) return c;            // seg13:0x6070-0x6092
     }
     // seg13:0x5d5b-0x5d9b: slot 13 at (gap + size)·rec + gap, or slot rec + 14 at
-    // (w02 / 2 - 1)·(gap + size) + gap.
-    if (in.icon.w02 == 0) {
+    // (flame_frame / 2 - 1)·(gap + size) + gap.
+    if (in.icon.flame_frame == 0) {
         c.slot = 0xd;
         c.sx = lo16(lo16((gap + size) * in.rec) + gap);
     } else {
         c.slot = lo16(in.rec + 0xe);
-        c.sx = lo16(lo16((half16(in.icon.w02) - 1) * (gap + size)) + gap);
+        c.sx = lo16(lo16((half16(in.icon.flame_frame) - 1) * (gap + size)) + gap);
     }
     c.sy = in.obj.src_y;  // seg13:0x5c58
     c.sw = c.sh = size;

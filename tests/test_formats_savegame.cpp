@@ -30,23 +30,23 @@ Header full_header() {
     h.score = 0x000c3500u;
     h.ship = 7;
     h.wave = 4;
-    h.b5d = -2;
-    h.b5e = 3;
+    h.allies = -2;
+    h.enemies = 3;
     h.record = 1;
     h.player_roster = 0;
-    h.w9432 = 0x1234;
-    h.w964a = -5;
+    h.violence = 0x1234;
+    h.crimes_session = -5;
     h.dir_count = 2;
     h.roster_last = 1;
     for (std::size_t i = 0; i < 64; ++i) h.table[i] = static_cast<std::int16_t>(i * 3 - 100);
     for (std::size_t i = 0; i < 24; ++i) {
-        h.w4eec[i] = static_cast<std::int16_t>(i + 1);
-        h.w4fd0[i] = static_cast<std::int16_t>(-static_cast<int>(i));
-        h.w6b10[i] = static_cast<std::int16_t>(i * 7);
+        h.killers[i] = static_cast<std::int16_t>(i + 1);
+        h.killer_waves[i] = static_cast<std::int16_t>(-static_cast<int>(i));
+        h.victim_designs[i] = static_cast<std::int16_t>(i * 7);
     }
-    for (std::size_t i = 0; i < 8; ++i) h.w6b40[i] = static_cast<std::int16_t>(i + 0x100);
-    h.w945c = 11;
-    h.w945e = 12;
+    for (std::size_t i = 0; i < 8; ++i) h.kill_tally[i] = static_cast<std::int16_t>(i + 0x100);
+    h.icons_captured = 11;
+    h.icons_destroyed = 12;
     h.captured = 13;
     h.destroyed = 14;
     h.shape = 101;
@@ -63,15 +63,15 @@ Header full_header() {
     h.weapon_slot = 0xff;
     h.w1318 = 1;
     for (std::size_t k = 0; k < 10; ++k) {
-        h.a14d[k] = static_cast<std::uint8_t>(k + 1);
-        h.a157[k] = static_cast<std::uint8_t>(0x80 + k);
+        h.crimes[k] = static_cast<std::uint8_t>(k + 1);
+        h.crimes_served[k] = static_cast<std::uint8_t>(0x80 + k);
     }
-    h.a161 = 0x21;
-    h.a162 = 0x22;
+    h.arrest_crime = 0x21;
+    h.arrest_officer = 0x22;
     h.w967c = 0xfe;
     h.frames = 0x00012345u;
-    h.w9346 = 0xff;
-    split_a1cd(-300, &h.a1cd_q, &h.a1cd_r);
+    h.warrant = 0xff;
+    split_base128(-300, &h.a1cd_q, &h.a1cd_r);
     h.a193 = {1, 2, 3, 4};
     h.a1cf = 9;
     return h;
@@ -160,9 +160,9 @@ TEST_CASE("savegame: the header, field by field at the original's offsets") {
     const Header d = decode_header(b.data());
     CHECK(encode_header(d) == b);
     CHECK(d.pilot_name() == "Pilot Test");
-    CHECK(d.b5d == -2);
+    CHECK(d.allies == -2);
     CHECK(is::s8(d.weapon_slot) == -1);  // the reader's cbw
-    CHECK(join_a1cd(d.a1cd_q, d.a1cd_r) == -300);
+    CHECK(join_base128(d.a1cd_q, d.a1cd_r) == -300);
 }
 
 TEST_CASE("savegame: the pilot is bounded at its 20-byte field") {
@@ -190,11 +190,11 @@ TEST_CASE("savegame: computed fields and the reader's decodings") {
     CHECK(preview_flags(1, 0, 1) == 1);
     std::uint8_t q = 0, r = 0;
     for (int v : {0, 1, 127, 128, -1, -127, -128, -129, 16383, -16511}) {
-        split_a1cd(static_cast<std::int16_t>(v), &q, &r);
-        CHECK(join_a1cd(q, r) == v);
+        split_base128(static_cast<std::int16_t>(v), &q, &r);
+        CHECK(join_base128(q, r) == v);
     }
-    split_a1cd(16384, &q, &r);  // q = 128 does not fit a signed byte
-    CHECK(join_a1cd(q, r) != 16384);
+    split_base128(16384, &q, &r);  // q = 128 does not fit a signed byte
+    CHECK(join_base128(q, r) != 16384);
     CHECK(date_word(10, 2) == 0x0a02);
     CHECK(date_word(10, 0x80) == 0xff80);  // the cbw of +0x19 sets the high byte
 }

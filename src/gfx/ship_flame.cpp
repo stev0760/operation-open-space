@@ -57,7 +57,7 @@ int nearest_flame_entry(const FlamePalette& fp, Rgb c, int& last) {
 }
 
 FlameBitmap render_flame(const fmt::Dib& flame, const std::vector<std::uint32_t>& colours, int n,
-                         const FlamePalette& fp, int& dg_1a6) {
+                         const FlamePalette& fp, int& last_entry) {
     FlameBitmap out;
     const int W = flame.width, H = flame.height;
     // [DESIGN] the shipped graphic 280 is 18 x 18 at 4 bpp; the original assumes W = H and an
@@ -125,7 +125,7 @@ FlameBitmap render_flame(const fmt::Dib& flame, const std::vector<std::uint32_t>
             const Rgb& c = rgb[static_cast<std::size_t>(y) * ow + x];
             int v = 0;
             if (!(c.r <= kFlameDarkMax && c.g <= kFlameDarkMax && c.b <= kFlameDarkMax))
-                v = nearest_flame_entry(fp, c, dg_1a6) & 0xff;  // the low byte [BYTES ISPACE.DLL seg6:0x71a0]
+                v = nearest_flame_entry(fp, c, last_entry) & 0xff;  // the low byte [BYTES ISPACE.DLL seg6:0x71a0]
             int v1 = 0;
             if (v != 0 && fp.remap && fp.span1 != 0)  // 16-bit idiv [BYTES ISPACE.DLL seg6:0x71c4-0x71ec]
                 v1 = lo16(lo16((v - fp.lo1) * fp.span0) / fp.span1 + fp.lo0);
@@ -168,12 +168,12 @@ FlameBitmap flame_bitmap_for(const fmt::Dib& flame, PaletteManager& pm, PalHandl
         fp.lo0 = r0.first;
         fp.span0 = r0.last - r0.first;
     }
-    int dg_1a6 = 0x28 >> 2;  // [BYTES ISPACE.DLL DGROUP:0x1a6] [DESIGN] per call
-    return render_flame(flame, table, kFlameDirsMax, fp, dg_1a6);
+    int last_entry = 0x28 >> 2;  // [BYTES ISPACE.DLL DGROUP:0x1a6] [DESIGN] per call
+    return render_flame(flame, table, kFlameDirsMax, fp, last_entry);
 }
 
-int flame_cell(int size_level, bool seg18_mode) {
-    if (seg18_mode) return 6 * size_level + 3;
+int flame_cell(int size_level, bool inner_demon) {
+    if (inner_demon) return 6 * size_level + 3;
     return (9 << (size_level & 0x1f)) >> 1;
 }
 

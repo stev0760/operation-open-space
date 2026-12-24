@@ -98,7 +98,7 @@ void Hud::loaded() {
 
 bool Hud::gate() const {
     // seg11:0x2120 [BYTES seg11:0x212a-0x214a]
-    if (!loaded_ || h_.demo_gate()) return false;
+    if (!loaded_ || h_.inner_demon()) return false;
     const int s = h_.state();
     return s == 1 || s == 7;
 }
@@ -205,21 +205,21 @@ void Hud::dispatch() {
     // states' entries are their modules' repaint hooks (shell::GameState::repaint).
     const int s = h_.state();
     if (s != 1 && s != 7) return;
-    if (h_.alt_view()) return;  // seg11:0x15b9-0x15be: DGROUP:0x951a
-    if (h_.demo_gate()) {       // seg11:0x15c2-0x15dd
+    if (h_.autopilot()) return;  // seg11:0x15b9-0x15be: DGROUP:0x951a
+    if (h_.inner_demon()) {     // seg11:0x15c2-0x15dd
         h_.demo_mark();
         return;
     }
     h_.pin_player();   // seg11:0x15e0: seg7:0x11cc
     h_.draw_player();  // seg11:0x15e5: seg7:0x1208
-    h_.set_58c();      // seg11:0x15ea: DGROUP:0x58c = 1
-    h_.draw_1f38();    // seg11:0x15f0: seg7:0x1f38
+    h_.command_line_changed();  // seg11:0x15ea: DGROUP:0x58c = 1
+    h_.draw_command_line();  // seg11:0x15f0: seg7:0x1f38
     h_.radar();        // seg11:0x15f6: seg11:0x33cc
 }
 
 bool Hud::lamp_repaint(int ship) {
     panels_.compose_lamps(ship);  // seg11:0x3cd0-0x3de4
-    if (h_.alt_view()) {          // seg11:0x3de9-0x3e45
+    if (h_.autopilot()) {         // seg11:0x3de9-0x3e45
         const shell::PlayArea a = h_.area();
         c_.bit_blt(Img::kScreen, values_.damage_x, lo16(a.hud_top + 0x18), 0x54, 0x3d,
                    Img::kDamage, 0, 0, kSrcCopy);

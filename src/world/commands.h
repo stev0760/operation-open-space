@@ -44,7 +44,7 @@ struct CommandWords {
     std::uint32_t reply_due = 0;    // dword DGROUP:0x885c
     // dword DGROUP:0x8710: frame# (DGROUP:0x1e68) of the last pool-9 attack a computer ship got
     // obeyed (seg13:0x8570) [BYTES seg13:0x8623-0x8662]. Dword DGROUP:0x8714, frame# of the
-    // player's last virus attack goal, has its one home in player_tick.h PlayerTickState::dg_8714,
+    // player's last virus attack goal, has its one home in player_tick.h PlayerTickState::virus_goal_frame,
     // which seg7:0xf4b writes (M5 s4 integrate, COMMANDS binding B8).
     std::uint32_t virus_ask = 0;    // DGROUP:0x8710
     // DGROUP:0x1c8e + 2i: the wave (DGROUP:0x91f8) of ship i's last "time for the ambulance"
@@ -61,9 +61,10 @@ CommandWords& command_words();  // the program's (one set, as DGROUP is)
 class CommandHost {
 public:
     virtual ~CommandHost() = default;
-    // seg13:0x4eec(s, v), cdecl: the capture count of ship word +0x82.
-    virtual void capture_count(int ship, int v);
-    // The default calls missile.h missile_links().capture_count, the program's binding.
+    // seg13:0x4eec(s, v), cdecl: raises ship word +0x82 towards 1000 (v > 0) or lowers it; what the word
+    // stands for is [OPEN].
+    virtual void seg13_4eec(int ship, int v);
+    // The default calls missile.h missile_links().seg13_4eec, the program's binding.
     // seg13:0x2714(a, b, dt, ds, prop, kind), cdecl: the default is relations.h attitude_change
     // with the program's attitude_links().
     virtual void attitude_change(World& w, int a, int b, int dt, int ds, int prop, int kind);
@@ -147,9 +148,9 @@ void command_key_s(bool ctrl, bool alt);
 void command_ctrl_h(int ship);  // ambulance.h AmbulanceHost::ctrl_h: seg13:0x81c2(ship)
 void command_alt_h(int ship);   // ambulance.h AmbulanceHost::alt_h: seg13:0x9ae8(ship)
 // The other callers' entries on the program's World.
-void command_challenge(int ship);              // seg13:0x915c (CollideHost::seg13_915c, seg4:0x66e3)
-void command_capture(int ship);                // seg13:0x9ce0 (PilotHost::seg13_9ce0, seg4:0x446e)
-void command_defenders_return(int ship);       // seg13:0x9ae8 (PilotHost::seg13_9ae8)
+void command_challenge(int ship);              // seg13:0x915c (CollideHost::challenge_command, seg4:0x66e3)
+void command_capture(int ship);                // seg13:0x9ce0 (PilotHost::capture_command, seg4:0x446e)
+void command_defenders_return(int ship);       // seg13:0x9ae8 (PilotHost::defenders_return)
 void command_request_reply();                  // seg13:0xa65a (PilotHost::command_report)
 void command_send_defenders(int i, int pool, int rec);  // seg13:0x9a18 (PilotHost::send_defenders)
 

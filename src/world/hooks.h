@@ -84,7 +84,7 @@ struct WaveEndLinks {
     std::function<void()> close_hud;            // seg11:0x2f0 (src/hud close_hud)
     std::function<void()> close_watch_windows;  // seg13:0x65f2(1)
     std::function<void()> history_box;          // seg16:0x68d6(main, 2328, 2329), modal
-    std::function<void(int pool, int rec)> column_row;  // seg7:0x65aa
+    std::function<void(int pool, int rec)> refresh_object;  // seg7:0x65aa (CollideHost)
     std::function<void(int ship, int id)> message;      // seg3:0x6ec(ship, 7, 0, id)
     std::function<void(int rec, int arg)> icon_counted; // seg7:0x5ae8(rec, arg)
     // seg13:0x65f2(m), the three watch windows (src/hud/watch.h watch_windows), for the Hall of

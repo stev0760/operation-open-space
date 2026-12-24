@@ -39,7 +39,7 @@ struct SteerGlobals {
     std::array<std::int16_t, kShipCount> w8e3c{};
     // DGROUP:0x9524: the Strategy player's weapon slot, set by seg4:0x584c when it changes
     // [BYTES seg4:0x5998] (Strategy mode, a later stage).
-    std::int16_t w9524 = 0;
+    std::int16_t tab_slot = 0;
 };
 // The program's steer words.
 SteerGlobals& steer_state();
@@ -58,15 +58,16 @@ public:
     virtual void think(int ship);                  // seg4:0x78(i), Pascal `retf 2`
     virtual void hazard_step(int ship);            // seg4:0x4fc8(i), Pascal (the race path)
     virtual void weapon_choice(int ship);          // seg4:0x6e70(i), cdecl
-    // ---- races (M6): seg4:0x144c(i, a), cdecl
-    virtual void race_course(int ship, int arg);
+    // ---- races (M6): seg4:0x144c(i, a), cdecl, a computer ship's race routine, after which the
+    // steer copies the goal into the estimate; what it decides is [OPEN] (pilots.md)
+    virtual void seg4_144c(int ship, int arg);
     // ---- seg13:0x16ac(i, pool·256 + rec), cdecl: the touch of an unseen ship (capture.h touch,
     // bound as MissileLinks::touch)
     virtual void touch(int ship, std::int16_t pool_rec);
     // ---- seg8:0x29ea(x, y): a world point to the screen (MissileLinks::to_screen)
     virtual Point16 to_screen(std::int16_t x, std::int16_t y);
     // ---- seg4:0x584c's dispatch, the M4 launchers
-    virtual void capture_count(int ship, int v);              // seg13:0x4eec(s, v), cdecl
+    virtual void seg13_4eec(int ship, int v);              // seg13:0x4eec(s, v), cdecl, on ship word +0x82 [OPEN]
     // seg11:0x7c12(w, 14, s), Pascal: missile.h launch on (world, g, missile_state(),
     // linked_missile_host(), rng).
     virtual void launch(World& world, WaveGlobals& g, shell::Rng& rng, int ship, int pool, int weapon);

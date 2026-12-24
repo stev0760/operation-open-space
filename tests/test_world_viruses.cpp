@@ -42,7 +42,7 @@ public:
     World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     std::uint16_t collide(std::int16_t pr) override {
         collided.push_back(pr);
-        if (f) at.emplace_back(f->dg_943a, f->dg_943c);
+        if (f) at.emplace_back(f->collider_pool, f->collider_rec);
         if (answer != 0xffffu) {
             CollideGlobals& c = collide_globals();
             c.a_pool = static_cast<std::int16_t>(pool_of(pr));
@@ -96,7 +96,7 @@ public:
     }
     StrikeOutcome strike(UpdateCtx& c, World& w, int i, int tpool, int trec) override {
         strikes.emplace_back(i, tpool, trec);
-        strike_charge.push_back(static_cast<std::int8_t>(w.pools.rec(kPool9, i).b50));
+        strike_charge.push_back(static_cast<std::int8_t>(w.pools.rec(kPool9, i).charge));
         if (run_strikes) return VirusHost::strike(c, w, i, tpool, trec);
         return StrikeOutcome::kStruck;
     }
@@ -129,7 +129,7 @@ struct Rig {
         w.size = 1;
         w.W = 640;
         w.H = 480;
-        f.dg_9142 = 1;
+        f.frame_cycle = 1;
         for (int p = 0; p < kPoolCount; ++p)
             if (w.pools.exists(p)) w.pools.set_in_use(p, 0);
         w.pools.set_in_use(kPoolShips, 1);
@@ -205,7 +205,7 @@ TEST_CASE("viruses: the spin step max(c, 12), -12 for a negative charge (verifie
 TEST_CASE("viruses: the spin takes the cell before the step and drops the overshoot (verified claims 13, 15) [BYTES seg12:0x552a-0x5582]") {
     ObjectRecord v{};
     v.angle = 850;
-    v.b50 = 100;
+    v.charge = 100;
     virus_spin(v);
     CHECK(v.frame == 8);
     CHECK(v.angle == 0);  // 950 > 899: 0, not 50
@@ -213,12 +213,12 @@ TEST_CASE("viruses: the spin takes the cell before the step and drops the oversh
     CHECK(v.frame == 0);
     CHECK(v.angle == 100);
     v.angle = 5;
-    v.b50 = static_cast<std::uint8_t>(-3);
+    v.charge = static_cast<std::uint8_t>(-3);
     virus_spin(v);
     CHECK(v.frame == 0);
     CHECK(v.angle == 899);  // -7 < 0: 899
     v.angle = 899;
-    v.b50 = 0;
+    v.charge = 0;
     virus_spin(v);
     CHECK(v.frame == 8);
     CHECK(v.angle == 0);  // 911 > 899
@@ -229,32 +229,32 @@ TEST_CASE("viruses: the spin takes the cell before the step and drops the oversh
 TEST_CASE("viruses: the first pass of the process recharges at once, then one per 1000 ms with the strict compare (verified claims 11, 12) [BYTES seg12:0x54dc-0x54f8 seg12:0x5607-0x5629]") {
     Rig r(2);
     r.V(1).state = 1;  // a dead virus gains nothing
-    r.V(1).b50 = 7;
+    r.V(1).charge = 7;
     r.pass();
-    CHECK(r.V(0).b50 == 1);
-    CHECK(r.V(1).b50 == 7);
+    CHECK(r.V(0).charge == 1);
+    CHECK(r.V(1).charge == 7);
     CHECK(r.vs.recharge_due == 11000u);
     r.g.now = 11000;  // 11000 < 11000 fails
     r.pass();
-    CHECK(r.V(0).b50 == 1);
+    CHECK(r.V(0).charge == 1);
     CHECK(r.vs.recharge_due == 11000u);
     r.g.now = 11001;
     r.pass();
-    CHECK(r.V(0).b50 == 2);
+    CHECK(r.V(0).charge == 2);
     CHECK(r.vs.recharge_due == 12001u);
     // The cap: a signed charge of 100 stays, 99 rises to 100.
-    r.V(0).b50 = 99;
+    r.V(0).charge = 99;
     r.g.now = 12002;
     r.pass();
-    CHECK(r.V(0).b50 == 100);
+    CHECK(r.V(0).charge == 100);
     r.g.now = 13003;
     r.pass();
-    CHECK(r.V(0).b50 == 100);
+    CHECK(r.V(0).charge == 100);
     // A negative charge rises too (`inc byte`, the cap a signed compare).
-    r.V(0).b50 = static_cast<std::uint8_t>(-5);
+    r.V(0).charge = static_cast<std::uint8_t>(-5);
     r.g.now = 14004;
     r.pass();
-    CHECK(static_cast<std::int8_t>(r.V(0).b50) == -4);
+    CHECK(static_cast<std::int8_t>(r.V(0).charge) == -4);
 }
 
 TEST_CASE("viruses: no pool-9 record in use leaves the clock as it is [BYTES seg12:0x5607-0x5609]") {
@@ -268,12 +268,12 @@ TEST_CASE("viruses: the charge carries across waves, the clock across the proces
     // The template and the placement write neither +0x50 nor +0x1e (verified claim 9): a record
     // keeps what the last wave left; DGROUP:0x1c2e is never reset at a wave start.
     Rig r(1);
-    r.V(0).b50 = 57;
+    r.V(0).charge = 57;
     r.V(0).damage = 90;
     r.vs.recharge_due = 50000;
     r.g.now = 10000;  // a later wave's clock below the old deadline: no recharge until it passes
     r.pass();
-    CHECK(r.V(0).b50 == 57);
+    CHECK(r.V(0).charge == 57);
     CHECK(r.V(0).damage == 90);
     CHECK(r.vs.recharge_due == 50000u);
 }
@@ -287,21 +287,21 @@ TEST_CASE("viruses: hazards-0001's ramp: 2 to 4 in the first seconds, +1 about e
     const std::uint32_t t0 = r.g.now;
     for (int k = 0; k < 36 * 130; ++k) {
         r.g.now = t0 + static_cast<std::uint32_t>(std::lround(k * 1000.0 / 36.0));
-        r.f.dg_9142 = static_cast<std::int16_t>((k + 1) % 55);
+        r.f.frame_cycle = static_cast<std::int16_t>((k + 1) % 55);
         r.pass();
-        if (r.V(0).b50 != last) {
+        if (r.V(0).charge != last) {
             steps.push_back(r.g.now);
-            last = r.V(0).b50;
+            last = r.V(0).charge;
         }
         const std::uint32_t dt = r.g.now - t0;
-        if (dt % 500 < 28) at[static_cast<int>(dt / 500)] = r.V(0).b50;
+        if (dt % 500 < 28) at[static_cast<int>(dt / 500)] = r.V(0).charge;
     }
     // The first pass of a fresh process gives 1 at once, then one a second: 2 at 1.5 s, 4 at
     // 3.5 s, the oracle's first samples of 2 to 4.
     CHECK(at[1] == 1);
     CHECK(at[3] == 2);
     CHECK(at[7] == 4);
-    CHECK(r.V(0).b50 == 100);
+    CHECK(r.V(0).charge == 100);
     std::vector<std::uint32_t> d;
     for (std::size_t k = 1; k < steps.size(); ++k) d.push_back(steps[k] - steps[k - 1]);
     std::sort(d.begin(), d.end());
@@ -348,10 +348,10 @@ TEST_CASE("viruses: hazards-0001's cell periods by charge band, at the oracle's 
     for (int k = 0; k < 4800; ++k) {  // about 116 s
         const double t = k * T;
         r.g.now = 10000u + static_cast<std::uint32_t>(std::lround(t));
-        r.f.dg_9142 = static_cast<std::int16_t>((k + 1) % 55);
+        r.f.frame_cycle = static_cast<std::int16_t>((k + 1) % 55);
         r.pass();
         if (r.V(0).frame != cell) {
-            const int c = static_cast<std::int8_t>(r.V(0).b50);
+            const int c = static_cast<std::int8_t>(r.V(0).charge);
             const int b = c < 50 ? c / 10 : c < 80 ? 5 : c >= 90 ? 6 : -1;
             if (b >= 0 && k > 0) band[b].push_back(t - since);
             cell = r.V(0).frame;
@@ -376,11 +376,11 @@ TEST_CASE("viruses: hazards-0001's cell periods by charge band, at the oracle's 
 TEST_CASE("viruses: off screen three steps on every third frame, on screen one step and the draw (verified claims 17, 18) [BYTES seg12:0x5417-0x5438 seg12:0x559a-0x55ec]") {
     Rig r(1);
     r.V(0).vx = 25, r.V(0).vy = 10;  // |vx| + |vy| = 35 >= 30: each axis one toward 0
-    r.f.dg_9142 = 1;
+    r.f.frame_cycle = 1;
     r.pass();
     CHECK(r.V(0).x == 4000);
     CHECK(r.V(0).vx == 25);
-    r.f.dg_9142 = 3;
+    r.f.frame_cycle = 3;
     r.pass();
     CHECK(r.V(0).vx == 24);
     CHECK(r.V(0).vy == 9);
@@ -388,7 +388,7 @@ TEST_CASE("viruses: off screen three steps on every third frame, on screen one s
     CHECK(r.V(0).y == 4000 + 3 * 9);
     CHECK(r.host.drawn.empty());
     // On screen: one step whatever DGROUP:0x9142, the cell of the angle before the step, the draw.
-    r.f.dg_9142 = 1;
+    r.f.frame_cycle = 1;
     r.V(0).on_screen = 1;
     r.V(0).angle = 456;
     r.pass();
@@ -410,11 +410,11 @@ TEST_CASE("viruses: no search at a charge of 20 or off screen (verified claim 19
     Rig r(1);
     r.vs.recharge_due = 0xffffffffu;  // no recharge in these passes
     r.target(kPoolIcons, 0, 400, 0);
-    r.V(0).b50 = 20;
+    r.V(0).charge = 20;
     r.V(0).on_screen = 1;
     r.pass();
     CHECK(r.vh.strikes.empty());
-    r.V(0).b50 = 21;
+    r.V(0).charge = 21;
     r.V(0).on_screen = 0;
     r.pass();
     CHECK(r.vh.strikes.empty());
@@ -427,7 +427,7 @@ TEST_CASE("viruses: icons and missiles are struck without a draw, others by char
     Rig r(1);
     r.vs.recharge_due = 0xffffffffu;
     r.V(0).on_screen = 1;
-    r.V(0).b50 = 50;
+    r.V(0).charge = 50;
     r.target(kPoolIcons, 0, 0, 1000);
     r.target(kPoolMissiles, 0, 1000, 0);
     // Pool 3: the first qualifying rock is the only one looked at, struck or not.
@@ -451,10 +451,10 @@ TEST_CASE("viruses: the search skips dead, massless, pool-9, virused-icon and fa
     Rig r(2);
     r.vs.recharge_due = 0xffffffffu;
     r.V(0).on_screen = 1;
-    r.V(0).b50 = 100;
+    r.V(0).charge = 100;
     r.V(1).x = r.V(0).x + 100;  // another virus next to it: pool 9 is never a target
     r.V(1).y = r.V(0).y;
-    r.target(kPoolIcons, 0, 0, 100).b53 = 2;  // already virused
+    r.target(kPoolIcons, 0, 0, 100).capturable = 2;  // already virused
     r.target(kPoolIcons, 1, 0, 200).state = 1;
     r.target(kPoolIcons, 2, 0, 300, 0);           // mass 0
     r.target(kPoolIcons, 3, 0, 1600);             // 200 cells: out of range
@@ -470,7 +470,7 @@ TEST_CASE("viruses: the charge is re-read per pool, the ship pool and pool 7 are
     r.vs.recharge_due = 0xffffffffu;
     r.vh.run_strikes = true;
     r.V(0).on_screen = 1;
-    r.V(0).b50 = 100;
+    r.V(0).charge = 100;
     r.target(kPoolRocks, 0, 0, 400);
     r.target(kPool7, 0, 400, 0, 800);
     ObjectRecord& s = r.w.pools.rec(kPoolShips, 0);
@@ -491,7 +491,7 @@ TEST_CASE("viruses: the strike from a virus: BOLT at the virus, A = rand % (c / 
     r.vs.recharge_due = 0xffffffffu;
     r.vh.run_strikes = true;
     r.V(0).on_screen = 1;
-    r.V(0).b50 = 100;
+    r.V(0).charge = 100;
     ObjectRecord& rock = r.target(kPoolRocks, 0, 0, 400);
     r.rng.set_state(state_where([](int v) { return v == 0; }));
     r.pass();
@@ -502,16 +502,16 @@ TEST_CASE("viruses: the strike from a virus: BOLT at the virus, A = rand % (c / 
     CHECK(xp == kPool9);
     CHECK(xr == 0);
     const int A = (amount - 2000) * 2;  // A / 2 + 2000; A even or odd: the virus lost A
-    const int lost = 100 - static_cast<std::int8_t>(r.V(0).b50);
+    const int lost = 100 - static_cast<std::int8_t>(r.V(0).charge);
     CHECK(lost >= 33);
     CHECK(lost <= 82);
     CHECK((lost / 2 + 2000) == amount);
-    CHECK(rock.b50 == static_cast<std::uint8_t>((lost * 3 / 5) & 0xff));
+    CHECK(rock.charge == static_cast<std::uint8_t>((lost * 3 / 5) & 0xff));
     CHECK(std::abs(A - lost) <= 1);
     CHECK(r.vh.lh.sounds.size() == 1);
     CHECK(r.vh.lh.sounds[0] == Sound{0x22, kPool9, 0, 1});
-    CHECK(r.f.dg_943a == kPool9);
-    CHECK(r.f.dg_943c == 0);
+    CHECK(r.f.collider_pool == kPool9);
+    CHECK(r.f.collider_rec == 0);
 }
 
 TEST_CASE("viruses: hazards-0001's drop at a strike: 100 -> 18 ... 67, the oracle's 100 -> 32 inside [ORACLE hazards-0001]") {
@@ -538,7 +538,7 @@ TEST_CASE("viruses: a virus striking an icon viruses it before the dispatch [BYT
     r.vs.recharge_due = 0xffffffffu;
     r.vh.run_strikes = true;
     r.V(0).on_screen = 1;
-    r.V(0).b50 = 30;
+    r.V(0).charge = 30;
     r.target(kPoolIcons, 2, 0, 400);
     const is::shell::Rng before = r.rng;
     r.pass();
@@ -556,10 +556,10 @@ TEST_CASE("viruses: the pair test on screen and not collided, the virus as calle
     r.pass();  // off screen: no pair test
     CHECK(r.host.collided.empty());
     r.V(0).on_screen = 1;
-    r.V(0).w1c = 1;
+    r.V(0).collided = 1;
     r.pass();
     CHECK(r.host.collided.empty());
-    r.V(0).w1c = 0;
+    r.V(0).collided = 0;
     r.pass();
     REQUIRE(r.host.collided == std::vector<std::int16_t>{0x900});
     CHECK(r.host.at[0] == std::make_pair(std::int16_t{9}, std::int16_t{0}));
@@ -599,8 +599,8 @@ struct KillRig {
     ViewState view;
     VisibilityGlobals vis;
     is::shell::Rng rng;
-    std::int16_t dg_943a = 0, dg_943c = 0, dg_9454 = 0;
-    CollideCtx x{w, g, c, h, view, &vis, rng, dg_943a, dg_943c, dg_9454};
+    std::int16_t collider_pool = 0, collider_rec = 0, rock_heat = 0;
+    CollideCtx x{w, g, c, h, view, &vis, rng, collider_pool, collider_rec, rock_heat};
     KillRig() {
         w.size = 1;
         w.player = 0;
@@ -612,9 +612,9 @@ struct KillRig {
         w.pools.resize(kPool9, 1);
         w.pools.set_in_use(kPool9, 1);
         ShipRecord& s = w.ships[0];
-        s.bec = 1;
+        s.alive = 1;
         s.roster_index = 0;
-        s.w26 = 82, s.w28 = 81, s.w2a = 82, s.w2c = 81;
+        s.engine_health = 82, s.gun_health = 81, s.thruster_health = 82, s.special_health = 81;
         DesignRating& d = w.design_ratings[0];
         d.armor4a = 8, d.armor5a = 6, d.armor4b = 8, d.armor5b = 6;
         d.captures = 1;
@@ -658,8 +658,8 @@ TEST_CASE("viruses: death above a damage of 80; a dead virus is destroyed again 
 TEST_CASE("viruses: the player's kill through the dispatcher: +1500 and message 0x5b, CRACK.WAV at the virus [BYTES seg8:0x6432-0x6459 seg8:0x6790-0x67c3 seg8:0x7c11-0x7c3b] [ORACLE hazards-0001]") {
     KillRig r;
     r.V().damage = 78;
-    r.dg_943a = kPoolShips;
-    r.dg_943c = 0;
+    r.collider_pool = kPoolShips;
+    r.collider_rec = 0;
     const std::uint32_t score = r.w.score;
     const std::int16_t res = dispatch(r.x, kPool9, 0, kPoolShips, 0, 10);  // the player rams it
     CHECK(res == 1);
@@ -674,7 +674,7 @@ TEST_CASE("viruses: the player's kill through the dispatcher: +1500 and message 
 
 TEST_CASE("viruses: a hit that does not kill scores W[9]·a on the rating only [BYTES seg8:0x7c84-0x7c88]") {
     KillRig r;
-    r.dg_943a = kPoolShips;
+    r.collider_pool = kPoolShips;
     const std::uint32_t score = r.w.score, rating = r.w.rating;
     CHECK(dispatch(r.x, kPool9, 0, kPoolShips, 0, 10) == 0);
     CHECK(r.w.score == score);
@@ -686,11 +686,11 @@ TEST_CASE("viruses: a computer ship's kill scores nothing for the player [BYTES 
     KillRig r;
     r.w.last_ship = 1;
     r.w.pools.set_in_use(kPoolShips, 2);
-    r.w.ships[1].bec = 1;
+    r.w.ships[1].alive = 1;
     r.w.pools.rec(kPoolShips, 1).owner_pool = -1;
     r.V().damage = 78;
-    r.dg_943a = kPoolShips;
-    r.dg_943c = 1;
+    r.collider_pool = kPoolShips;
+    r.collider_rec = 1;
     const std::uint32_t score = r.w.score;
     CHECK(dispatch(r.x, kPool9, 0, kPoolShips, 1, 10) == 1);
     CHECK(r.w.score == score);
@@ -704,19 +704,19 @@ TEST_CASE("viruses: a bolt from a virus on the player: A / 2 with the 2000 flag,
     // lamps lose 30 / 8 = 3, 30 / 6 = 5, 3, 5 with TRANSFORMER's divisors, the oracle's design
     // lost 4, 5, 4: 4.5 a lamp on average against 68 / 15 = 4.5.
     KillRig r;
-    r.dg_943a = kPool9;
-    r.dg_943c = 0;
+    r.collider_pool = kPool9;
+    r.collider_rec = 0;
     dispatch(r.x, kPoolShips, 0, kPool9, 0, static_cast<std::int16_t>(68 / 2 + 2000));
     const ShipRecord& s = r.w.ships[0];
-    CHECK(82 - s.w26 == 3);
-    CHECK(81 - s.w28 == 5);
-    CHECK(82 - s.w2a == 3);
-    CHECK(81 - s.w2c == 5);
+    CHECK(82 - s.engine_health == 3);
+    CHECK(81 - s.gun_health == 5);
+    CHECK(82 - s.thruster_health == 3);
+    CHECK(81 - s.special_health == 5);
     // The lock-out max(25a, 900) = 900 ms from now, the tumble flag.
     CHECK(s.lockout.get() == r.g.now + 900u);
-    CHECK(s.be2 == 1);
+    CHECK(s.tumbling == 1);
     // The ship's own charge is not the strike's business: the dispatcher leaves it.
-    CHECK(r.w.pools.rec(kPoolShips, 0).b50 == 0);
+    CHECK(r.w.pools.rec(kPoolShips, 0).charge == 0);
 }
 
 // ---- the cells

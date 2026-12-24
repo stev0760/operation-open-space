@@ -133,9 +133,9 @@ public:
     MessageState* m = nullptr;
     Setup* s = nullptr;
     std::string lang(int id) override { return s->lang(id); }
-    std::string text_8740() const override { return m->sender; }
-    std::string text_8768() const override { return m->line1; }
-    std::string text_87b8() const override { return m->line2; }
+    std::string message_sender() const override { return m->sender; }
+    std::string message_line1() const override { return m->line1; }
+    std::string message_line2() const override { return m->line2; }
 };
 
 class Dispatch : public MessageHost {
@@ -185,7 +185,7 @@ TEST_CASE("hud screens win32: golden: the message display against core-0001") {
     hud.repaint();
     hud.info().mark(1).pool = 7;
     hud.info().mark(1).rec = 0;
-    hud.info().set_mode_119c(kModeMessage);
+    hud.info().switch_mode(kModeMessage);
     hud.info().flush();
     s.g.surface().flush();
     dump(s.g, "message-83.png");

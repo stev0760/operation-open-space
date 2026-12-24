@@ -162,10 +162,10 @@ struct SmoothPicture {
 // reads other DGROUP words in the original [OPEN: their values]; the port takes group 0 [DESIGN].
 // T1 = T0 faults seg3:0x130 in the original; the port takes a quotient of 0 [DESIGN]. Returns an
 // empty picture for a graphic that is not 4 bpp [DESIGN: every graphic the callers pass is; the
-// original rebuilds the header as 4 bpp, seg7:0x13fb-0x1424]. `dgroup_1ccc` is ordinal 2's N,
+// original rebuilds the header as 4 bpp, seg7:0x13fb-0x1424]. `dirs` is ordinal 2's N,
 // used only when w4 != 0.
 SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, const PaletteArray& working,
-                            const SmoothArgs& a, int dgroup_1ccc = 0);
+                            const SmoothArgs& a, int dirs = 0);
 
 // Ordinal 12 after its load: `loaded` is the graphic as seg5:0x1b8e left it (Gfx::graphic_dib(id,
 // 0, b1, b2, kind != 0, true): its table recoloured, the ramps of seg5:0x26a2 written and
@@ -177,7 +177,7 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
 // only when its last argument, kind != 0, is set). The caller has done seg6:0xc4's 0xff test.
 // An unknown handle returns an empty picture [DESIGN: the original goes on with slot 3].
 SmoothPicture smooth_loaded(const fmt::Dib& loaded, PaletteManager& pm, PalHandle pal, const SmoothArgs& a,
-                            int dgroup_1ccc = 0);
+                            int dirs = 0);
 
 // The whole ordinal 12 from the graphic as stored (`graphic`: the #4000 DIB, `id` its resource
 // id): seg6:0xc4 returns 0 (an empty picture) when byte b1 or b2 is 0xff [BYTES ISPACE.DLL
@@ -187,7 +187,7 @@ SmoothPicture smooth_loaded(const fmt::Dib& loaded, PaletteManager& pm, PalHandl
 // seg15:0x20ca is smooth_for(store.sprite(BOD +0x21), BOD +0x21, pm, DGROUP:0x920e,
 // smooth_args(SHP +0x07, SHP +0x08)).
 SmoothPicture smooth_for(const fmt::Dib& graphic, int id, PaletteManager& pm, PalHandle pal, const SmoothArgs& a,
-                         int dgroup_1ccc = 0);
+                         int dirs = 0);
 
 // INSPACE's wrapper seg10:0x73a6(id, lib, w1 ... w5, b1, b2), cdecl, on the program's palette:
 // hPal = DGROUP:0x920e (gfx.palette()), the manager gfx.palettes(), the graphic by Gfx::sprite's
@@ -197,7 +197,7 @@ SmoothPicture smooth_for(const fmt::Dib& graphic, int id, PaletteManager& pm, Pa
 // whose BOD +0x21 is 0xFFFF (fmt::kBodyBitmapFromFile) names a .DIB file the caller must load
 // itself and hand to the Dib overload above [OPEN: seg5:0x1b8e's file path, M8]. Throws as
 // Gfx::sprite does (no asset store, an id the module lacks).
-SmoothPicture smooth_for(Gfx& gfx, int id, const SmoothArgs& a, int dgroup_1ccc = 0);
+SmoothPicture smooth_for(Gfx& gfx, int id, const SmoothArgs& a, int dirs = 0);
 
 #ifdef _WIN32
 // The bitmap seg7:0x12d8 returns, on the port's index images: seg5:0x2080 makes the picture a
@@ -215,7 +215,7 @@ ImagePtr smooth_image(Gfx& gfx, const SmoothPicture& p);
 //   smooth_bitmap(gfx, BOD +0x21, smooth_args(int8(SHP +0x07), int8(SHP +0x08)))
 // (the bytes sign-extended, `cbw`), a 2H x 2H device bitmap of frame 0 of the body strip; null
 // when seg6:0xc4 returns 0 (a scheme byte 0xff) or the palette handle is unknown.
-ImagePtr smooth_bitmap(Gfx& gfx, int id, const SmoothArgs& a, int dgroup_1ccc = 0);
+ImagePtr smooth_bitmap(Gfx& gfx, int id, const SmoothArgs& a, int dirs = 0);
 #endif
 
 }  // namespace is::gfx

@@ -69,7 +69,7 @@ TEST_CASE("hud weapon picture: the overlay, the names and W+0x06") {
     // w24 (0x18): the roster bytes, overlay 0xbd, the player's sheet 0x28 + player, S = A
     WeaponPictureInputs in;
     in.player = 2;
-    in.roster_7a = 31;
+    in.ship_cell = 31;
     p = weapon_picture(t, 0x18, in);
     CHECK(p.overlay == 0xbd);
     CHECK(p.a_raw == 31);
@@ -143,19 +143,19 @@ TEST_CASE("hud weapons: seg11:0xadf0 Tab and seg11:0xae94") {
     const auto byte = [&wb](int j) { return j >= 0 && j < 12 ? wb[static_cast<std::size_t>(j)] : 0; };
     TabSelection s = tab_select(1, 2, byte, 0);
     CHECK(s.slot == 1);  // 2, then weapon 0 skipped to 3, past +0xcb: Action mode wraps to 1
-    CHECK(s.dg_9524 == 1);
-    CHECK(!s.clear_b50);
+    CHECK(s.tab_slot == 1);
+    CHECK(!s.clear_charge);
     s = tab_select(1, 2, byte, 1);
     CHECK(s.slot == 0);  // Strategy mode wraps to 0
     s = tab_select(1, 1, byte, 0);
     CHECK(s.slot == 0);  // one slot or fewer
-    CHECK(s.dg_9524 == 1);
+    CHECK(s.tab_slot == 1);
     // three slots: 1 -> 2 -> wrap; a weapon-0 slot skipped once
     wb = {0, 8, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0};
     CHECK(tab_select(1, 4, byte, 0).slot == 2);
     s = tab_select(2, 4, byte, 0);
     CHECK(s.slot == 3);
-    CHECK(s.clear_b50);  // leaving weapon 3 (LIGHTNING)
+    CHECK(s.clear_charge);  // leaving weapon 3 (LIGHTNING)
     wb = {0, 8, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0};
     CHECK(tab_select(1, 4, byte, 0).slot == 3);
     CHECK(wave_start_slot(0, 2, 0) == 1);
@@ -182,7 +182,7 @@ TEST_CASE("hud weapons: the weapon keys of seg11:0x6b64") {
     CHECK(weapon_key(0x101, 'Z', s) == WeaponKey::kIgnored);
     CHECK(weapon_key(0x100, 0x09, s) == WeaponKey::kIgnored);
     s.gated = false;
-    s.demo = 0;
+    s.player_game = 0;
     CHECK(weapon_key(0x101, 'Z', s) == WeaponKey::kIgnored);
     CHECK(weapon_key(0x100, 0x09, s) == WeaponKey::kIgnored);
 }

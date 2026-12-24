@@ -41,13 +41,13 @@ struct DamageDesign {
     std::array<std::int16_t, 4> hit_div{};   // +0x10 ... +0x16 (DGROUP:0x96e2): SHP +2 / 4, / 5, / 4, / 5 [BYTES seg14:0x1ce2-0x1d0e]
     std::array<std::int16_t, 4> lamp_row{{0, 1, 2, -1}};  // +0x22 ... +0x28 (DGROUP:0x96f4) [BYTES seg14:0x1d3b-0x1dd6]
     // +0x2a (DGROUP:0x96fc), the wings' +0x20 base: the body's unscaled cell side h, written
-    // after the sheet build (design_words.h DesignWordSet::w2a) [BYTES seg14:0xba9 seg14:0xd94].
-    std::int16_t w2a = 0;
+    // after the sheet build (design_words.h DesignWordSet::cell_side) [BYTES seg14:0xba9 seg14:0xd94].
+    std::int16_t cell_side = 0;
     std::int16_t hit_sound = 0;  // +0x2e (DGROUP:0x9700): SHP +0x1f [BYTES seg14:0x1e18 seg14:0x1e2d]
     std::int16_t team = 0;       // +0x38 (DGROUP:0x970a), written by seg14:0x1430 [BYTES seg14:0x14ca] (rating.h DesignRating::team)
     // +0x3c (DGROUP:0x970e): D, the band ordinal 15 keeps at a wing tear (design_words.h
     // design_band) [BYTES seg14:0x2070-0x208b].
-    std::int16_t w3c = 0;
+    std::int16_t wing_band = 0;
     std::int16_t captures = 0;   // +0x42 (DGROUP:0x9714): SHP +9 bit 0x10 [BYTES seg14:0x1eb4]
     std::int16_t repair = 0;     // +0x4c (DGROUP:0x971e): SHP +9 bit 0x04 [BYTES seg14:0x1ffd]
 };
@@ -110,34 +110,37 @@ struct CollideGlobals {
     // DGROUP:0xb0a (0 in the image and every probe-0001 dump): non-zero would make seg8:0x45e0
     // play sound 7 in place of the design's hit sound; its only writer, seg8:0x4d43, stores 0, so
     // it stays 0 [BYTES DGROUP:0xb0a seg8:0x4d43 seg8:0x49bc] [ORACLE probe-0001] (C084).
-    std::int16_t w0b0a = 0;
-    // DGROUP:0xb0c (1 in the image), the program's one copy: the blast seg8:0x5ab0 writes it
-    // through EffectCtx::dg_b0c (0 around its dispatcher call when the entry's frame counter is
+    std::int16_t bounce_sound = 0;
+    // DGROUP:0xb0c (1 in the image): 1 while a hit also alerts the target's defenders and raises
+    // messages 0x75 and 0x76 (core.md). The program's one copy: the blast seg8:0x5ab0 writes it
+    // through EffectCtx::hit_alerts (0 around its dispatcher call when the entry's frame counter is
     // not 0) and the dispatcher reads it at seg8:0x616a and seg8:0x6589 [BYTES DGROUP:0xb0c
     // seg8:0x5b88 seg8:0x5b99 seg8:0x5bb8 seg8:0x616a seg8:0x6589] (M4 s4 fixer, C006, C084).
-    std::int16_t w0b0c = 1;
-    // DGROUP:0x104c: the player takes no damage while it is set (the HUD's score_alt_hi) [OPEN:
-    // its writer]; DGROUP:0x95a6, the MASTER.SHP block's handle, set between seg14:0x3eda and
+    std::int16_t hit_alerts = 1;
+    // DGROUP:0x104c: the player takes no damage while it is set (the HUD's god_mode; F8, law.md);
+    // DGROUP:0x95a6, the MASTER.SHP block's handle, set between seg14:0x3eda and
     // seg14:0x4074 (the placement's bracket) and 0 in the wave, where seg8:0x2cd8's design
     // recompute runs (globals.md DGROUP:0x95a6; design_words.h design_band_recompute) [BYTES
     // seg14:0x3f8b-0x3fa1 seg14:0x407e-0x40ca seg9:0x6883 seg9:0x6890 seg8:0x2d23];
-    // DGROUP:0x8e30, a Demon's Gate deadline [OPEN]; DGROUP:0x9530, seg18's state [OPEN].
-    std::int16_t w104c = 0;
-    std::int16_t w95a6 = 0;
+    // DGROUP:0x8e30, a Demon's Gate deadline [OPEN]; DGROUP:0x9530, the left monitor's mode in
+    // the visit (visit.h VisitState::left_mode), whose values are [OPEN].
+    std::int16_t god_mode = 0;
+    std::int16_t shp_loaded = 0;
     // The seg18 mode's lock-out scale (s1-hit-verify.md 22, CORRECTED) reads DGROUP:0x90f4, the
     // game state (globals.md), and the byte DGROUP:0xa198. The collisions run in state 1's frame,
     // so the port holds 1 for the state [DESIGN ADR 0016 decision 6]; DGROUP:0xa198 is 0 in the
     // image [BYTES DGROUP:0xa198] and its writer is the seg18 mode's [OPEN M6].
-    std::int16_t state_90f4 = 1;
+    std::int16_t screen_state = 1;
     std::uint8_t ba198 = 0;
     std::uint32_t w8e30 = 0;
-    std::int16_t w9530 = 0;
+    std::int16_t left_mode = 0;
     Rect16 square;  // DGROUP:0x5160, the caller's square
     Rect16 box;     // DGROUP:0x5148, the search box
     Rect16 other;   // DGROUP:0x5150, the candidate's square
     Rect16 meet;    // DGROUP:0x5158, IntersectRect's output
     std::array<Pool5Entry, 32> pool5{};
-    std::array<std::int16_t, 32> pool11_856a{};        // DGROUP:0x856a + 0x34·rec [OPEN]
+    std::array<std::int16_t, 32> pod_ship{};        // DGROUP:0x856a + 0x34·rec: the ship pod rec came from
+                                                    // (effects.h PodRecord::rec; structs.md)
     // The icon fragments of seg7:0x2768 (DGROUP:0x57c3, DGROUP:0x6038) are World's (IconRecord::
     // fragment, World::fragment_icon).
 };
@@ -216,31 +219,38 @@ public:
     // ship_react.h) and the contact code calls them directly.
     // seg13:0xb6f2(ship, crime), the crime report: stage 4's law (ruling R3); the program's
     // host logs it once.
-    virtual void seg13_b6f2(int ship, int code) { (void)ship, (void)code; }
+    virtual void crime_report(int ship, int code) { (void)ship, (void)code; }
     // seg13:0xadbe(ship, kind, msg), the call-in (callin.h call_in_program): the AX word the
     // callers test with `or ax, ax`; the default refuses (0).
-    virtual std::int16_t seg13_adbe(int ship, int kind, int msg) { return (void)ship, (void)kind, (void)msg, 0; }
+    virtual std::int16_t call_in(int ship, int kind, int msg) { return (void)ship, (void)kind, (void)msg, 0; }
     // seg3:0xf4(ship, pool, rec): (pool, rec) becomes the ship's target (+0x3e/+0x40), the
     // player's with its notice (hud/program.h set_target).
-    virtual void seg3_f4(int ship, int pool, int rec) { (void)ship, (void)pool, (void)rec; }
-    // seg13:0x915c(ship) (519 instructions, also from the key handler seg11:0x6ff7): the ship's
-    // answer to its new target, the commands' subject (stage 4) [OPEN].
-    virtual void seg13_915c(int ship) { (void)ship; }
+    virtual void set_target(int ship, int pool, int rec) { (void)ship, (void)pool, (void)rec; }
+    // seg13:0x915c(ship) (also from the key handler seg11:0x6ff7): the command "challenge my
+    // target" (pilots.md; commands.h challenge_command).
+    virtual void challenge_command(int ship) { (void)ship; }
     // DGROUP:0x2384 = t, the music's hold (update.h FrameGlobals::music_due) [BYTES seg4:0x7649-0x7653].
     virtual void music_hold(std::uint32_t t) { (void)t; }
     // DGROUP:0xa76 and PostMessage(DGROUP:0xa7c, WM_PAINT, 0, 0L): seg13:0x2714's repaint of
     // the info display while it shows the ship that changed (relations.h AttitudeOut).
     virtual std::int16_t info_mode() { return 0; }
     virtual void info_paint() {}
-    // seg8:0x9028(k, code, pool, rec), the defender's target change (defenders.h
+    // seg8:0x9028(k, s, pool, rec), the defender's target change to state s (defenders.h
     // defender_target_change on defender_table()).
-    virtual void seg8_9028(int k, int code, int pool, int rec);
-    virtual void seg8_81f8(int pool, int rec) { (void)pool, (void)rec; }
-    virtual void seg11_947a(int pool, int rec, int arg) { (void)pool, (void)rec, (void)arg; }
-    virtual void seg12_3498(int tpool, int trec, int xrec) { (void)tpool, (void)trec, (void)xrec; }
+    virtual void defender_target_change(int k, int s, int pool, int rec);
+    // seg8:0x81f8(pool, rec): the hit goes into the eight-entry hit history the 800 award searches
+    // (gate_exit.h push_hit; core.md).
+    virtual void push_hit(int pool, int rec) { (void)pool, (void)rec; }
+    // seg11:0x947a(pool, rec, w): the object uses the tether weapon w, 2 or 15 (tether.h tether_use).
+    virtual void tether_use(int pool, int rec, int w) { (void)pool, (void)rec, (void)w; }
+    // seg12:0x3498(tpool, trec, xrec): a tether's hook meets an object (tether.h hook_meets); its 0
+    // or 1 is not read here.
+    virtual void hook_meets(int tpool, int trec, int xrec) { (void)tpool, (void)trec, (void)xrec; }
+    // seg18:0x633c, called when a dead ship explodes on a hit in the Inner Demon subgame [OPEN M6].
     virtual void seg18_633c() {}
-    // seg7:0x2080(pool, rec): the in-use counts (structs.md "In-use counts").
-    virtual void seg7_2080(int pool, int rec) { (void)pool, (void)rec; }
+    // seg7:0x2080(pool, rec): the pool's in-use count set to its highest live record + 1 (structs.md
+    // "In-use counts"); `rec` is never read.
+    virtual void recount_in_use(int pool, int rec) { (void)pool, (void)rec; }
     // seg10:0x8b1c and the BitBlt of seg8:0x6725-0x674a, the race marker (M6) [OPEN].
     virtual void race_marker(int rec) { (void)rec; }
     // seg12:0x274a(pool, rec), the generic destroy (the effects' owner).
@@ -276,15 +286,16 @@ public:
     // Shot slot k of DGROUP:0x6098: the default reads the registered table (shots.h
     // set_shot_source, the program's shot_state()) (M4 s2 GUN).
     virtual ShotSlotView shot(int k) { return shot_view(k); }
-    // W(w)+0x24, the weapon kind DGROUP:0x2f78 + 0x50·w: the default reads weapon_word(w, 0x24),
+    // W(w)+0x24, how weapon w ends, DGROUP:0x2f78 + 0x50·w: the default reads weapon_word(w, ww::kEnd),
     // the program's weapon words.
-    virtual std::int16_t weapon_kind(int w) { return weapon_word(w, 0x24); }
+    virtual std::int16_t weapon_end(int w) { return weapon_word(w, ww::kEnd); }
     // ---- the icon's on_damage seg7:0x233c and its shatter (damage.h) (M4 s2 GUN)
     // seg7:0x233c's crack overlay on the icon strip DC DGROUP:0x3a02 (the picture both the
     // icon's sprite and its column row are cut from) [BYTES seg7:0x23cf-0x24a1].
     virtual void icon_crack(const CrackPlan& p) { (void)p; }
-    // seg7:0x65aa(0, rec): the icon column's row of icon rec (the column's owner).
-    virtual void column_row(int pool, int rec) { (void)pool, (void)rec; }
+    // seg7:0x65aa(pool, rec): the object redrawn where the HUD shows it: icon column row, watch
+    // window, left display (core.md).
+    virtual void refresh_object(int pool, int rec) { (void)pool, (void)rec; }
     // seg7:0x5ae8(rec, 0): an icon gone, the capture counters' routine (CAPTURE's) [OPEN].
     virtual void icon_gone(int rec, int arg) { (void)rec, (void)arg; }
     // seg7:0x2768's bitmaps: fragment k of icon rec in pool-1 record r gets a fresh
@@ -307,9 +318,9 @@ struct CollideCtx {
     const ViewState& view;
     const VisibilityGlobals* vis;  // DGROUP:0x507c / 0x50e0, null: an empty list
     shell::Rng& rng;
-    std::int16_t& dg_943a;  // DGROUP:0x943a, the colliding mover's pool
-    std::int16_t& dg_943c;  // DGROUP:0x943c, its record
-    std::int16_t& dg_9454;  // DGROUP:0x9454, the moving rock's heat
+    std::int16_t& collider_pool;  // DGROUP:0x943a, the colliding mover's pool
+    std::int16_t& collider_rec;  // DGROUP:0x943c, its record
+    std::int16_t& rock_heat;  // DGROUP:0x9454, the moving rock's heat
 };
 
 // seg8:0x50aa(pool·256 + rec): the first object the caller collides with, pool·256 + rec, or
@@ -338,11 +349,12 @@ std::int16_t call_on_damage(CollideCtx& x, int pool, int rec, std::int16_t a);
 void run_on_destroy(CollideCtx& x, int pool, int rec);
 // seg8:0x7be8(pool, rec, a, res): the kill scorer [BYTES seg8:0x7be8-0x7cdf].
 void kill_score(CollideCtx& x, int pool, int rec, std::int16_t a, std::int16_t res);
-// seg8:0x99ce(T pool, T rec, credit pool, credit rec, res) [BYTES seg8:0x99ce-0x9ab6].
-void seg8_99ce(CollideCtx& x, int tp, int tr, int cp, int cr, std::int16_t res);
+// seg8:0x99ce(T pool, T rec, credit pool, credit rec, res) [BYTES seg8:0x99ce-0x9ab6]: after a hit on
+// T its first defender turns on the attacker (defenders.h defender_hit_tail); `res` is not read.
+void defender_hit_tail(CollideCtx& x, int tp, int tr, int cp, int cr, std::int16_t res);
 // seg8:0x2bbe(x, y): a screen point to the world, the DGROUP:0x9130 = 0 path
 // [BYTES seg8:0x2bcd-0x2c7b]; the seg18 path (seg8:0x2c7d) is [OPEN] and returns (x, y).
-ScreenPoint screen_to_world(const ViewState& v, std::int16_t x, std::int16_t y, std::int16_t dg_9130);
+ScreenPoint screen_to_world(const ViewState& v, std::int16_t x, std::int16_t y, std::int16_t inner_demon);
 
 // The two persistent kill-scorer tables (globals.md "Kill scorer") [BYTES DGROUP:0xb0e DGROUP:0xb38].
 std::int16_t kill_points(int pool);
@@ -353,7 +365,5 @@ std::int16_t kill_weight(int pool);
 // [DESIGN ADR 0016 decision 2].
 ObjectRecord& obj(World& w, int pool, int rec);
 ShipRecord& ship_at(World& w, int i);
-std::uint32_t ship_dword(const ShipRecord& s, int off);
-void set_ship_dword(ShipRecord& s, int off, std::uint32_t v);
 
 }  // namespace is::world

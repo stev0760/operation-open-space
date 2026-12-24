@@ -89,7 +89,7 @@ public:
     void target_picture_now(int flag = 1);
     // seg11:0x3f2e(r): the attitude text DGROUP:0x93e0.
     void attitude_text(int r);
-    const std::string& text_93e0() const { return text_93e0_; }
+    const std::string& attitude_line() const { return attitude_line_; }
 
     // Ctrl+T (seg11:0x7138): DGROUP:0xa62 toggled; turning MANUAL on retargets through
     // seg13:0x2206 and seg3:0xf4; either way the left panel repaints.
@@ -108,7 +108,7 @@ public:
     void frame_rate_measured();
     // seg7:0x119c(mode, 0): DGROUP:0xa76 = mode, and WM_PAINT to the left panel while it
     // exists [BYTES seg7:0x11a6-0x11bf] (M4 s1 SCREENS).
-    void set_mode_119c(int m);
+    void switch_mode(int m);
     // seg11:0x3e6e: unless the mode is 4, GetDC, PatBlt(0, 0, client, WHITENESS), ReleaseDC and
     // WM_PAINT to the left panel [BYTES seg11:0x3e7b-0x3ecb] (M4 s1 SCREENS).
     void flash();
@@ -128,7 +128,7 @@ private:
     bool manual_ = true;    // DGROUP:0xa62 (1 in the file)
     Mark marks_[3];
     std::uint32_t deadline_ = 0;  // dword DGROUP:0x17b8
-    std::string text_93e0_;       // DGROUP:0x93e0
+    std::string attitude_line_;   // DGROUP:0x93e0
     shell::Box rect_[2];          // the windows' rectangles
     shell::HudValues values_;
     int w_ = 0;                   // DGROUP:0x90ea at the last layout

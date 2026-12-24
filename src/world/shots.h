@@ -35,6 +35,8 @@ namespace is::world {
 // ---- the slot table DGROUP:0x6098
 
 constexpr int kShotSlots = 9;            // DGROUP:0x594 (7) + DGROUP:0x598 (2) [BYTES seg11:0x4e19]
+// Each slot has its byte in ObjectRecord::near_miss: a slot index below kShotSlots is inside it.
+static_assert(kShotSlots == static_cast<int>(sizeof(ObjectRecord::near_miss)), "one near-miss byte per shot slot");
 constexpr int kShotSlotBytes = 0x94;     // [BYTES seg11:0x500c]
 constexpr int kShotSlotWords = kShotSlotBytes / 2;
 constexpr std::uint16_t kDgShotSlots = 0x6098;
@@ -68,11 +70,11 @@ constexpr int kRicoAt = 0x90;    // dword: the ricochet sub-step
 // The DGROUP words of the gun and the slot loop.
 struct ShotState {
     std::array<std::int16_t, kShotSlots * kShotSlotWords> words{};
-    std::int16_t dg_594 = 3;          // DGROUP:0x594: 3 in the image, the gun sets 7 [BYTES seg11:0x4e19]
-    std::int16_t dg_598 = 2;          // DGROUP:0x598: 2 in the image, no writer
-    std::uint32_t dg_5cc = 0;         // DGROUP:0x5cc: the sub-step counter [BYTES seg7:0x965]
-    std::int16_t dg_9136 = 0;         // DGROUP:0x9136: the last seg8:0x3aec result of the loop
-    // DGROUP:0x8e28, the player's last fire time, is World::w8e28 [BYTES seg11:0x4ff1].
+    std::int16_t gun_slots = 3;       // DGROUP:0x594, the gun's slots: 3 in the image, the gun sets 7 [BYTES seg11:0x4e19]
+    std::int16_t defender_slots = 2;  // DGROUP:0x598, the defenders' slots after the gun's: 2, no writer
+    std::uint32_t substep = 0;        // DGROUP:0x5cc, the sub-step counter of the slots' loop [BYTES seg7:0x965]
+    std::int16_t last_update_result = 0;  // DGROUP:0x9136: the last seg8:0x3aec result of the loop
+    // DGROUP:0x8e28, the player's last fire time, is World::player_fired_time [BYTES seg11:0x4ff1].
     // DGROUP:0x5168 ... 0x516e: the heads of barrels 0 and 1 seg8:0x3688 fills (screen, then
     // world); persistent, so a one-barrel slot's gate test reads barrel 1's stale entry
     // [BYTES seg8:0x3816 seg8:0x381a].
@@ -120,24 +122,24 @@ void set_shot_source(const ShotState* s);
 // loss) and +0x68 ... +0x6e (the two barrels' offsets, seg14:0x11a8's design tail while
 // DGROUP:0x95a6 != 0) (design_words.h, s5-weapons-verify.md claims 42, 45).
 struct DesignWords {
-    std::int16_t w00 = 0;  // DGROUP:0x96d2
-    std::int16_t w02 = 0;  // DGROUP:0x96d4
-    std::int16_t w2a = 0;  // DGROUP:0x96fc
-    std::int16_t w68 = 0, w6a = 0, w6c = 0, w6e = 0;  // DGROUP:0x973a ... 0x9740
+    std::int16_t front_muzzle_radius = 0;  // +0x00 DGROUP:0x96d2: the front muzzle table's radius before its + 3
+    std::int16_t rear_muzzle_radius = 0;   // +0x02 DGROUP:0x96d4: the rear muzzle table's radius
+    std::int16_t cell_side = 0;            // +0x2a DGROUP:0x96fc
+    std::int16_t barrel0_x = 0, barrel0_y = 0, barrel1_x = 0, barrel1_y = 0;  // DGROUP:0x973a ... 0x9740
 };
 // The words the World holds: +0x00, +0x02, +0x2a and +0x68 ... +0x6e as design_words.h keeps them
 // (the sheet build's design tail and seg14:0x0's stores write them, player_sheet.h
 // placement_tail; 0 before any). With s = 16 (side 33) a one-barrel shot leaves 19 px from the
 // cell's centre and the tail smoke and the rear launch 16 px behind it (M4 s5 fixer).
 DesignWords design_words_from_world(const World& w, int n);
-// seg10:0x1460(n): entries 0 ... 15 [BYTES seg10:0x146f-0x14f7].
-void muzzle_1460(ShotState& s, int n, const DesignWords& d);
+// seg10:0x1460(n): entries 0 ... 15, one barrel [BYTES seg10:0x146f-0x14f7].
+void fill_muzzles_single(ShotState& s, int n, const DesignWords& d);
 // seg10:0x1620(n): entries 16 ... 31, the rear launch (seg11:0x7c12's seg11:0x881d, seg7): r =
 // design +0x02, a from 270, /127 and /-127 (verified, work/analysis/m4/s7-owed-verify.md S5-2)
 // [BYTES seg10:0x162f-0x16ae].
-void muzzle_1620(ShotState& s, int n, const DesignWords& d);
+void fill_muzzles_rear(ShotState& s, int n, const DesignWords& d);
 // seg10:0x1502(n): entries 32 ... 63, two barrels [BYTES seg10:0x1511-0x1613].
-void muzzle_1502(ShotState& s, int n, const DesignWords& d);
+void fill_muzzles_twin(ShotState& s, int n, const DesignWords& d);
 // seg14:0x0's three calls for a ship of design n [BYTES seg14:0xcdc seg14:0xce6 seg14:0xcf0].
 void fill_muzzles(ShotState& s, int n, const DesignWords& d);
 
@@ -153,7 +155,7 @@ extern const std::array<std::uint32_t, 20> kShotBrushesBright;
 // stores design +0x44 AND 1, flight.h FlightDesign::shot_row), so the index stays inside the 20
 // brushes (core.md "Which row") [BYTES seg8:0x3c75-0x3caf seg14:0x21d4].
 std::int16_t shot_brush_index(std::int16_t age, std::int16_t lifetime, bool ship_shot,
-                              std::int8_t row_e3);
+                              std::int8_t shot_row);
 
 // ---- the calls out
 
@@ -161,8 +163,9 @@ class ShotHost {
 public:
     virtual ~ShotHost() = default;
     // seg10:0x744c(id): with 0x69 only the reset seg10:0x754a(0x69, 0, 0, 0) (sound.md).
-    virtual void sound_744c(int id) { (void)id; }
-    // seg13:0x4eec(ship, 1) [OPEN: not read].
+    virtual void play(int id) { (void)id; }
+    // seg13:0x4eec(ship, 1), which raises ship word +0x82 towards 1000; what the word stands for is
+    // [OPEN] (core.md).
     virtual void seg13_4eec(int ship, int arg) { (void)ship, (void)arg; }
     // seg7:0x1208, the player's sprite (the gun calls it for the player outside action mode).
     virtual void player_sprite() {}
@@ -170,7 +173,7 @@ public:
     // thrust_step(c, 5, ship)).
     virtual void thrust_step(int mode, int ship) { (void)mode, (void)ship; }
     // seg11:0x5626(j): the race's ricochet; returns at once outside kind-6 waves (M6) [OPEN].
-    virtual void race_5626(int j) { (void)j; }
+    virtual void race_ricochet(int j) { (void)j; }
     // seg18:0x49d8(j, n), seg18:0x4dc4(j), seg18:0x3f02(x, y, d): the seg18 mode's (M6) [OPEN].
     virtual void seg18_49d8(int j, int n) { (void)j, (void)n; }
     virtual void seg18_4dc4(int j) { (void)j; }
@@ -192,12 +195,12 @@ public:
     // The signed roster byte +0x32 of roster record r (far DGROUP:0x6e24 + 0x7c·r): the count of
     // GUNS powerups, which the shot's power grows with (core.md "Power") [BYTES seg8:0x7213-0x724b].
     // A record outside the roster reads 0 [DESIGN ADR 0016 decision 2].
-    virtual std::int16_t roster_byte_32(const World& w, int r) {
+    virtual std::int16_t guns_powerup(const World& w, int r) {
         if (r < 0 || r >= static_cast<int>(w.roster.size())) {
             base::guard_todo_site("a roster record outside the roster reads 0", "seg8:0x7213");
             return 0;
         }
-        return w.roster[static_cast<std::size_t>(r)].b32;
+        return w.roster[static_cast<std::size_t>(r)].powerup[0];
     }
 };
 
@@ -253,8 +256,8 @@ std::int16_t shot_hit_test(ShotCtx& c, int j);
 // (DGROUP:0x9130 != 0) leaves lo16(|dword DGROUP:0x88cc|) (claim 39); the port returns 1 there,
 // so the fix runs, until seg18 mode is ported [OPEN M6] [DESIGN ADR 0016 decision 5, Alternatives:
 // the held 1].
-std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kind, std::uint8_t dg_9eb5,
-                       std::int16_t dg_9130);
+std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kind, std::uint8_t race_over,
+                       std::int16_t inner_demon);
 // seg8:0x6f3c(pool, rec, j, -): slot j against one object [BYTES seg8:0x6f3c-0x7ba3].
 std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j);
 // The power of slot j's shot at seg8:0x715d-0x724b (owner, age, lifetime, the design mass, the

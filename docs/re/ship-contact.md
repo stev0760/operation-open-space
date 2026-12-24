@@ -86,11 +86,11 @@ The shooter-ship steps of seg8:0x6f3c, in order (o = owner record [bp−0x2a], o
 - Loop j = 0 … DGROUP:0x9316 (`jg` exit): j qualifies when its +0x32 = DGROUP:0x9324, +0x34 = the torn ship and +0x38 = 1 (j attacks the torn ship). There is no j ≠ ship test and no `alive` test. For each such j, one message seg3:0x6ec(j, DGROUP:0x9324, ship, code), recipient j, sender the torn ship, so only the player as attacker sees it. [BYTES seg8:0x2e15-0x2e39 seg8:0x2e00-0x2e0f seg8:0x2e59-0x2e5b]
 - The code, with the torn ship's wing bytes +0xac/+0xad read after the tear (seg8:0x2d0e/0x2d1e cleared one):
   ```
-  if (j.b_ac == ship.b_ac && j.b_ad == ship.b_ad)            code = 0x1b   // seg8:0x2e3b-0x2e57
-  else if (ship.b_ac != 0 || ship.b_ad != 0) {                // the torn ship keeps a wing
-      if (j.b_ac == 0 && j.b_ad == 0)                       code = 0x1e
-      else code = seg4_5d9c(ship, j) > 95 ? 0x1c : 0x19      // signed `jle` on 0x5f
-  } else code = seg4_5d9c(ship, j) > 95 ? 0x1d : 0x1a
+  if (j.wing0 == ship.wing0 && j.wing1 == ship.wing1)            code = 0x1b  // seg8:0x2e3b-0x2e57
+  else if (ship.wing0 != 0 || ship.wing1 != 0) {              // the torn ship keeps a wing
+      if (j.wing0 == 0 && j.wing1 == 0)                       code = 0x1e
+      else code = strength_ratio(ship, j) > 95 ? 0x1c : 0x19      // signed `jle` on 0x5f
+  } else code = strength_ratio(ship, j) > 95 ? 0x1d : 0x1a
   ```
   [BYTES seg8:0x2da6-0x2dfe seg8:0x2e3b-0x2e57]
 - **seg4:0x5d9c(a, b)** (cdecl, `retf`): returns 100 when a or b is outside 0 … DGROUP:0x9316 (signed). Otherwise, all 32-bit signed (`cdq`, `idiv ecx`, `imul ecx`): Ka = sext(a +0xd8), Kb = sext(b +0xd8) (DGROUP:0x7168, the rating word seg13:0x33d6 writes), Ea = sext(a +0x26), Eb = sext(b +0x26) (engine);
@@ -118,9 +118,9 @@ The shooter-ship steps of seg8:0x6f3c, in order (o = owner record [bp−0x2a], o
 cdecl (`retf`), called from the dispatcher (seg8:0x684b, after seg7:0x2080 and the ship-kill seg13:0x2714 block, for every destroyed ship target) and from the gun (seg8:0x7a01). Locals: [bp−4] = team t of the dead ship (design word +0x38 DGROUP:0x970a of +0x4e), [bp−0xe] the slot flag, [bp−0xc]/[bp−0xa] the best grudge and its ship. [BYTES seg4:0x7636-0x79ac seg8:0x6837-0x684b seg8:0x79e7-0x7a01]
 ```
 DGROUP:0x2384 (dword) = now + 5000                                  // seg4:0x7649-0x7653
-if cp == 14 && team(cr) == 7: ship.w06 = 14; ship.w08 = cr; return  // seg4:0x7669-0x768f
-if ship.w32 == 14 && sbyte(ship + 0xf7 + 9*ship.w34) > 3:           // seg4:0x7692-0x76b3
-    cp = 14; cr = ship.w34
+if cp == 14 && team(cr) == 7: ship.est_pool = 14; ship.est_rec = cr; return  // seg4:0x7669-0x768f
+if ship.goal_pool == 14 && sbyte(ship + 0xf7 + 9*ship.goal_rec) > 3:  // seg4:0x7692-0x76b3
+    cp = 14; cr = ship.goal_rec
 best = 7; bestj = -1
 for j = 0 .. DGROUP:0x9316, j != ship:                              // seg4:0x76c5-0x770a
     v = sbyte(ship + 0xf7 + 9*j)
@@ -128,16 +128,16 @@ for j = 0 .. DGROUP:0x9316, j != ship:                              // seg4:0x76
     if v > best: best = v; bestj = j                                // `cmp [bp-0xc], ax; jge`
 if bestj != -1: cp = 14; cr = bestj                                 // seg4:0x770c-0x771a
 if cp != 14:                                                        // seg4:0x7977-0x79a2
-    if ship != player: ship.w06 = cp; ship.w08 = cr; msg(player, 14, ship, 0x62)
+    if ship != player: ship.est_pool = cp; ship.est_rec = cr; msg(player, 14, ship, 0x62)
     return
-ship.w06 = 14; ship.w08 = cr                                        // seg4:0x7725-0x7734
+ship.est_pool = 14; ship.est_rec = cr                               // seg4:0x7725-0x7734
 if cr == player: word DGROUP:0x6b40[t] += 1                         // seg4:0x7738-0x774a
 if t == 7:                                                          // seg4:0x774e-0x779f
     if sbyte(ship + 0x5e) > 0:
-        DGROUP:0x9346 = cr.wd6                                      // cr's roster index
+        DGROUP:0x9346 = cr.roster_index                             // cr's roster index
         if cr == player: byte DGROUP:0xa14d += 1; dword DGROUP:0xa147 = frame#; DGROUP:0xa14b = DGROUP:0x91f8
     else: bytes DGROUP:0xa157[0..9] = DGROUP:0xa14d[0..9]               // a team-7 killer returned above, and cp = 14 here (law.md)
-if (sbyte(ship + 0xee + cr) > 5 || ship.w38 == 4)                    // seg4:0x77a1-0x77b5
+if (sbyte(ship + 0xee + cr) > 5 || ship.goal_act == 4)               // seg4:0x77a1-0x77b5
    && !(t == 3 && sbyte(ship + 0xcd) == cr) && DGROUP:0x9320 != 7:  // seg4:0x77bf-0x77e0
     revenge slot (below)
 if ship == player: return                                           // seg4:0x78c9-0x78cf
@@ -146,7 +146,7 @@ if cr == player:                                                    // seg4:0x78
     if team(player) == t && kill == 0: msg(player, 14, ship, 0x63)
     else if kill == 0: msg(player, 14, ship, 0x5f)
 else:                                                               // seg4:0x7925-0x7975
-    ship.w06 = 14; ship.w08 = cr
+    ship.est_pool = 14; ship.est_rec = cr
     if kill == 0: msg(player, 14, ship, team(player) == t ? 0x60 : 0x61)
 ```
 - **The revenge slot.** Three words per team at DGROUP:0x4eec + 6t + 2j, j = 0 … 2 (−1 = free; the writer of the −1s is [OPEN]). The first free slot takes cr's word +0xd6 (DGROUP:0x7166, the roster index); the word DGROUP:0x4fd0 + 6t + 2j takes DGROUP:0x91f8; the word DGROUP:0x6b10 + 6t + 2j takes the dead ship's roster word +0x00 (far DGROUP:0x6e24 + 0x7c·idx) when its +0xd6 ≠ −1, else word DGROUP:0x4ed8 + 2·sbyte(ship + 0x5e). With no free slot, slot 0's DGROUP:0x4eec word is overwritten but the loop index is 3 for the other two stores, which land at index 3t + 3, the next team's slot 0 (for t = 7, DGROUP:0x5000 and DGROUP:0x6b40, the start of the kill tally). [BYTES seg4:0x77e2-0x78c5]

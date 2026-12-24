@@ -65,7 +65,7 @@ Point16 sheet_cell(int column, int row, std::int16_t size, std::int16_t gap);
 // The row-mode byte: 0 when ship byte +0xe4 (`has_flame`) is set, 2 when it is 0 (a body-thrust
 // ship), and 1 whenever ship byte +0xe9 (the body's Shield bit, design byte +0xa7) is set
 // [BYTES seg14:0x1245 seg14:0x124c seg14:0x1252 seg14:0x125a seg14:0x1261 seg14:0x21f2].
-std::uint8_t sheet_mode(std::uint8_t has_flame, std::uint8_t be9);
+std::uint8_t sheet_mode(std::uint8_t has_flame, std::uint8_t has_shield);
 
 // `sel`, the renderer choice: 1 (the quick renderer ISPACE.DLL seg6:0x78ba) when INI `Quick`
 // (DGROUP:0x931e) = 2, or when the screen state DGROUP:0x90f4 = 1, the frame counter dword
@@ -82,9 +82,9 @@ std::int16_t sheet_scale_flag(int size_level, int w6, int sel);
 // and `Size` != 2 or sel != 0. At Size 2 with sel = 0 the scale flag made ordinal 2 render the
 // sheet at twice the size instead (core-0011: the Size 2 ship is a fresh render) [ORACLE
 // core-0011]; at Size 0 the 1x render is halved; at Size 1 seg10:0x6308 returns at once. The
-// port has no seg18 mode, so DGROUP:0x9130 is the caller's `dg_9130` (0) [DESIGN] (M4 s8
+// port has no seg18 mode, so DGROUP:0x9130 is the caller's `inner_demon` (0) [DESIGN] (M4 s8
 // SIZE-SITES).
-bool sheet_rescales(int size_level, int gap_word, int sel, int dg_9130 = 0);
+bool sheet_rescales(int size_level, int gap_word, int sel, int inner_demon = 0);
 
 // What seg14:0x11a8 hands to seg10:0x6ee6 and on to ordinal 2 (ISPACE.DLL seg6:0x0: hPal, id,
 // lib, hdc, six words, three bytes, sel) [BYTES seg14:0x11c6 seg14:0x129c-0x12d0 seg10:0x6f46-0x6f76]
@@ -419,22 +419,22 @@ struct FlameDesign {
     bool behind = false;
     std::int8_t radius = 0;
 };
-FlameDesign flame_design(std::uint8_t shp_flags, std::uint8_t bod_flags, std::int8_t bod_19);
+FlameDesign flame_design(std::uint8_t shp_flags, std::uint8_t bod_flags, std::int8_t body_flame_radius);
 
 // Design word +0x04 after seg14:0x0: -(BOD +0x19) from seg14:0x1c88, then, when negative,
 // 4 - v - side / 2 (truncating) with `side` the raw cell side seg14:0x0 holds in [bp - 0x24]
 // (one more at Size 0 for an odd side) [BYTES seg14:0xbb5-0xbc2 seg14:0xc42-0xc68].
-std::int16_t flame_radius_word(std::int8_t bod_19, std::int16_t side);
+std::int16_t flame_radius_word(std::int8_t body_flame_radius, std::int16_t side);
 
 // seg10:0x16ba(n)'s anchors, design words +0x50 + 4k (DGROUP:0x9722, x then y), k = 0 ... 4: the
 // top-left of the flame's f x f box in heading k's cell, in normal mode (DGROUP:0x9130 = 0)
 // [BYTES seg10:0x16ea-0x170a seg10:0x1715-0x17f8 seg10:0x17fa-0x185a seg10:0x1861-0x18a4]:
-//   half = (side2a << Size) >> 1, c2 = half / 2 (truncating), r = 2 (r04 + 1), less 1 for
+//   half = (cell_side << Size) >> 1, c2 = half / 2 (truncating), r = 2 (flame_radius + 1), less 1 for
 //   k = 0, 3, 4 and 1 more for k = 0; cl = 2 - Size;
 //   D.x = (trunc(Cx[k] r / 256) >> cl) - (wx >> cl) + c2,
 //   D.y = c2 - (trunc(Cy[k] r / 256) >> cl) - (wy >> cl),
-// with Cx = DGROUP:0x6d6, Cy = DGROUP:0x6e0, (wx, wy) = (9,9), (7,9), (9,9), (9, side2a > 0x1d ? 10
-// : 9), (Size >= 2 ? 8 : 6, 9), 16-bit products and arithmetic shifts. `side2a` is design word
+// with Cx = DGROUP:0x6d6, Cy = DGROUP:0x6e0, (wx, wy) = (9,9), (7,9), (9,9), (9, cell_side > 0x1d ? 10
+// : 9), (Size >= 2 ? 8 : 6, 9), 16-bit products and arithmetic shifts. `cell_side` is design word
 // +0x2a, the raw side seg14:0x0 reads from object +0x22 before its size step [BYTES seg14:0xb97
 // seg14:0xba9]. The seg18 branch (DGROUP:0x9130 != 0) is not ported [OPEN M6]. Size outside
 // 0 ... 2 shifts by (2 - Size) & 0x1f as a 386 does [DESIGN].
@@ -443,7 +443,7 @@ extern const std::array<std::int16_t, 5> kFlameCy;  // DGROUP:0x6e0
 struct FlameAnchors {
     std::array<Point16, 5> d{};
 };
-FlameAnchors flame_anchors(std::int16_t side2a, std::int16_t r04, int size_level);
+FlameAnchors flame_anchors(std::int16_t cell_side, std::int16_t flame_radius, int size_level);
 
 // The strip DC DGROUP:0x3a2c and its bitmap DGROUP:0x3b14: 16 f x 16 f, black, two rows of 16
 // cells per ship (row 2i the sheet patches under the anchors, row 2i + 1 the same with the
@@ -500,14 +500,14 @@ struct FlamePaste {
 //    5 ... 8, (size - D[h-8].x - f, size - D[h-8].y - f) for 9 ... 11 and (size - D[16-h].x - f,
 //    D[16-h].y) for 12 ... 15 [BYTES seg11:0xb152-0xb1bf seg11:0xb2d7-0xb2f7];
 //  - the source (f h, (2i + on) f) [BYTES seg11:0xb1c2-0xb1e7];
-//  - ship word +0x10 (`type`) <= 0 or >= 7: every heading, to (h (size + gap) + gap + ox,
-//    base + gap + oy), base = size + gap for type > 3, else 0 [BYTES seg11:0xb105-0xb118
+//  - ship word +0x10 (`shield_step`) <= 0 or >= 7: every heading, to (h (size + gap) + gap + ox,
+//    base + gap + oy), base = size + gap for a step > 3, else 0 [BYTES seg11:0xb105-0xb118
 //    seg11:0xb266-0xb2ab];
-//  - type 1 ... 6: heading object +0x28 only, to column 16 at (16 size + 17 gap + ox, gap + oy)
+//  - steps 1 ... 6: heading object +0x28 only, to column 16 at (16 size + 17 gap + ox, gap + oy)
 //    and (the same x, 2 gap + size + oy) [BYTES seg11:0xb1ed-0xb264 seg11:0xb2b9-0xb2d5].
 // It reads neither object +0x2f nor ship byte +0xe9 (s2-flame-verify.md claim 26).
 std::vector<FlamePaste> flame_pastes(int f, const FlameAnchors& anchors, int i, int on,
-                                     std::int16_t type, std::int16_t heading, std::int16_t size,
+                                     std::int16_t shield_step, std::int16_t heading, std::int16_t size,
                                      std::int16_t gap, std::uint8_t has_flame);
 // The pastes on a sheet's pixels (the tests' path and the port's own copy of the sheet).
 void apply_flame_pastes(SheetPixels& sheet, const FlameStrip& strip,
@@ -539,7 +539,7 @@ void ship_flame_tail(Blitter& out, const ImageSlotTable& images, int i, int on,
 
 // The program's slots for the drawing the frame's host reaches (src/hud/wave_win32.cpp fills
 // them): seg12:0x2556 + seg7:0x13b2(2, 14, i) at the ship entry (UpdateHost::ship_entered),
-// seg7:0x158e (UpdateHost::seg7_158e), and seg11:0xb105 to the end of seg11:0xb09c
+// seg7:0x158e (UpdateHost::entry_step), and seg11:0xb105 to the end of seg11:0xb09c
 // (FlightHost::flame_tail). An empty slot does nothing.
 struct SpriteLinks {
     std::function<void(int ship)> ship_entered;

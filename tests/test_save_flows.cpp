@@ -113,7 +113,7 @@ struct Fixture {
         w.roster.push_back(r);
         w.player_roster = 0;
         world::ShipRecord& p = w.ship(0);
-        p.w26 = 82, p.w28 = 83, p.w2a = 82, p.w2c = 80;
+        p.engine_health = 82, p.gun_health = 83, p.thruster_health = 82, p.special_health = 80;
         world::set_credit(p, 150);
         p.weapon_slot = 1;
         nav.list.push_back(nav::DirRecord{"E:\\GAMES\\", 0, 0, 1});
@@ -170,7 +170,7 @@ TEST_CASE("save flow: a manual .sav round trip restores the header's globals and
     REQUIRE(r.nav.list.size() == 1);
     CHECK(r.nav.list[0].path == "E:\\GAMES\\");
     CHECK(r.w.records.size() == 1);
-    CHECK(r.w.records[0].b[0xad] == 1);  // the current record's +0xad = 1 when 0
+    CHECK(r.w.records[0].b[nav::kDirGates] == 1);  // the current record's +0xad = 1 when 0
     CHECK(r.g.granularity == fs::Granularity::k32);
 }
 
@@ -260,7 +260,7 @@ TEST_CASE("save flow: the version rule and the Size write-back") {
     file[0x171] = 2;   // Size 2
     Fixture r;
     r.host.files = f.host.files;
-    world::size_session().dg_92e2 = 0;
+    world::size_session().reread_at_load = 0;
     CHECK(restore_game(r.c) == 1);
     REQUIRE(r.w.roster.size() == 2);
     // Records k < DGROUP:0x931a: -20000 is below -15000, so (uint16) / 10 = 4553.
@@ -268,8 +268,8 @@ TEST_CASE("save flow: the version rule and the Size write-back") {
     CHECK(r.w.roster[1].credit10 == 450);  // the last record is not divided
     CHECK(r.s.size == 2);
     CHECK(r.host.ini_size == 2);
-    CHECK(world::size_session().dg_92e2 == 1);  // DGROUP:0x92e2's one home (world/rescale.h)
-    world::size_session().dg_92e2 = 0;
+    CHECK(world::size_session().reread_at_load == 1);  // DGROUP:0x92e2's one home (world/rescale.h)
+    world::size_session().reread_at_load = 0;
 }
 
 TEST_CASE("save flow: the roster check with decision 7's last record") {
@@ -294,11 +294,11 @@ TEST_CASE("save flow: the directory records' one byte store") {
     nav.list.push_back(nav::DirRecord{"D:\\B\\", 0, 0, 2});
     sync_from_nav(nav, w);
     REQUIRE(w.records.size() == 2);
-    CHECK(w.records[1].b[0x1d0] == 2);
-    CHECK(w.records[0].b[0x1c0] == 0xff);
-    w.records[0].set_word(0x14e, 4);  // the wave's counters (seg7:0x5ae8)
-    w.records[0].set_word(0x150, 5);
-    w.records[0].b[0x1d0] = 1;
+    CHECK(w.records[1].b[nav::kDirState] == 2);
+    CHECK(w.records[0].b[nav::kDirResidents] == 0xff);
+    w.records[0].set_word(nav::kDirDestroyed, 4);  // the wave's counters (seg7:0x5ae8)
+    w.records[0].set_word(nav::kDirCaptured, 5);
+    w.records[0].b[nav::kDirState] = 1;
     sync_to_nav(w, nav);
     CHECK(nav.list[0].destroyed == 4);
     CHECK(nav.list[0].captured == 5);
@@ -386,8 +386,8 @@ TEST_CASE("save text: 3001, the old credit and 3027 with the help window") {
     h.completed = 2;
     h.captured = 1;
     h.destroyed = 0;
-    h.w945c = 2;
-    h.w945e = 1;
+    h.icons_captured = 2;
+    h.icons_destroyed = 1;
     h.credit10 = -25;  // below 100: an older file, divided again
     h.shape = 99;
     h.set_pilot("OTHER");

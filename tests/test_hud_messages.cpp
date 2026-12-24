@@ -264,7 +264,7 @@ TEST_CASE("hud target: seg13:0x5c22 draws pool 7 from the logo strip") {
     CHECK(p.dx == 21);
     CHECK(p.dy == 31);
     in.obj.state = 0;
-    in.pool7_w10 = 52;
+    in.pool7_src_x = 52;
     in.obj.src_y = 3;
     p = plan_cell(in, glint);
     CHECK(p.sx == 52);

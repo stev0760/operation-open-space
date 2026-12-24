@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "formats/savegame.h"
 #include "formats/ships.h"
 #include "shell/rng.h"
 #include "shell/shared_rules.h"
@@ -94,7 +95,7 @@ struct SaveHeader {
     std::uint8_t preview = 0;    // +0x170, the preview flags for ISPACE.DLL seg10:0x2aac
 };
 // The bytes seg10:0x1a80 reads [BYTES ISPACE.DLL seg10:0x1b72].
-constexpr std::size_t kSaveHeaderRead = 0x1a9;
+constexpr std::size_t kSaveHeaderRead = fmt::save::kHeaderSize;  // 0x1a9
 // Null when fewer than 0x1a9 bytes came (the failed read: MessageBeep and no change).
 std::optional<SaveHeader> parse_save_header(const std::vector<std::uint8_t>& bytes);
 

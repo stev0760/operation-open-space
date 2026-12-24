@@ -30,7 +30,7 @@ struct Rig {
     std::vector<std::string> cmds;
     Rig() : saved(key_links()) {
         key_links() = KeyLinks{};
-        g.demo = 1;
+        g.player_game = 1;
         g.player = 3;
         key_links().command = [this](Command c, int p) {
             cmds.push_back(std::string(command_address(c)) + "(" + std::to_string(p) + ")");
@@ -155,7 +155,7 @@ TEST_CASE("keys: W takes every modifier state and passes the demo") {
     r.press('W', true, true);
     CHECK(r.cmds == std::vector<std::string>{"watch CA"});
     // The demo (DGROUP:0x95bc = 0) takes W and no command letter [BYTES seg11:0x6e19-0x6e3e].
-    r.g.demo = 0;
+    r.g.player_game = 0;
     r.press('W', true, false);
     CHECK(r.cmds == std::vector<std::string>{"watch C-"});
     r.press('A', true, false);
@@ -189,7 +189,7 @@ TEST_CASE("keys: an empty slot logs the routine's address") {
     KeyLinks saved = key_links();
     key_links() = KeyLinks{};
     WaveGlobals g;
-    g.demo = 1;
+    g.player_game = 1;
     KeyState ks;
     Acts a;
     key_message(kWmKeyDown, 'G', g, 0, 0, true, false, ks, a);

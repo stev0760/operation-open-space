@@ -58,7 +58,7 @@ void count_call(GunWords& gw) {
 // the high words, then on the low words), or when the gun has a target (+0x26 != -1) whose
 // record is not in `state` 0 [BYTES seg12:0x5685-0x56c4].
 bool retarget_due(UpdateCtx& c, World& w, int r) {
-    if (w.w6988 < c.flight.g.now) return true;
+    if (w.gun_retarget_due < c.flight.g.now) return true;
     const HazardEntry e = hazard_entry(w, r);
     if (e.target_pool() == -1) return false;
     return obj(w, e.target_pool(), e.target_rec()).state != 0;
@@ -80,7 +80,7 @@ void roll_burst(UpdateCtx& c, HazardEntry e) {
 
 // [BYTES seg12:0x56c7-0x5787]: DGROUP:0x949a = 1, the target, its distance, the burst roll.
 void retarget(UpdateCtx& c, World& w, GunHost& h, int r) {
-    w.w949a = 1;
+    w.gun_retargeted = 1;
     const std::int16_t t = w.kind == kRaceKind ? h.race_target(c, w, r) : nearest_ship(w, c.flight.g, r);
     HazardEntry e = hazard_entry(w, r);
     // `mov al, ah; sub ah, ah` and `mov al, [bp-0x1c]` (AH still 0): both bytes zero-extended,
@@ -106,7 +106,7 @@ void retarget(UpdateCtx& c, World& w, GunHost& h, int r) {
 // A moving gun (`fixed` +0x54 = 0): seg8:0x1d54(key, 30) and seg8:0x1b54(key, 1), Pascal
 // [BYTES seg12:0x578d-0x57b0].
 void move_free_gun(UpdateCtx& c, World& w, int r) {
-    if (gun(w, r).b54 != 0) return;
+    if (gun(w, r).fixed != 0) return;
     limit_speed(w.pools, kGunSpeedLimit, gun_key(r));
     integrate(c.flight, 1, gun_key(r));
 }
@@ -159,7 +159,7 @@ void fan_push_objects(UpdateCtx& c, World& w, int r, std::int32_t s) {
         }
         const int pool = static_cast<std::int8_t>(vis->pool[static_cast<std::size_t>(k)]);
         const int rec = static_cast<std::int8_t>(vis->rec[static_cast<std::size_t>(k)]);
-        if (obj(w, pool, rec).b54 != 0) continue;  // [BYTES seg12:0x5923-0x5928]
+        if (obj(w, pool, rec).fixed != 0) continue;  // [BYTES seg12:0x5923-0x5928]
         const ObjectRecord& F = gun(w, r);
         const ObjectRecord& O = obj(w, pool, rec);
         std::int16_t dx = 0, dy = 0;
@@ -183,7 +183,7 @@ void fan_push_objects(UpdateCtx& c, World& w, int r, std::int32_t s) {
 // 400 cells: its velocity and +0x82 = 1 (the near-miss skip off) [BYTES seg12:0x5a8a-0x5bb1].
 void fan_push_shots(UpdateCtx& c, World& w, int r, std::int32_t s) {
     ShotState& S = c.host.shots();
-    for (int j = 0; j < add16(S.dg_598, S.dg_594); ++j) {
+    for (int j = 0; j < add16(S.defender_slots, S.gun_slots); ++j) {
         if (!(S.word(j, shot::kAge) > 0)) continue;                  // [BYTES seg12:0x5a97-0x5a9c]
         if (!(S.word(j, shot::kLife) > S.word(j, shot::kAge))) continue;  // [BYTES seg12:0x5a9e-0x5aa6]
         const ObjectRecord& F = gun(w, r);
@@ -222,7 +222,7 @@ void reseed_mark(UpdateCtx& c, DustMark& m) {
         const std::int16_t extra = imod16(shell::rand_word(c.flight.rng), 100);
         m.life = add16(m.life, add16(extra, 20));  // [BYTES seg12:0x5d43-0x5d4a]
     }
-    const ScreenPoint p = screen_to_world(c.view, sx, sy, c.flight.g.dg_9130);  // seg8:0x2bbe
+    const ScreenPoint p = screen_to_world(c.view, sx, sy, c.flight.g.inner_demon);  // seg8:0x2bbe
     m.x = p.x;
     m.y = p.y;
     const std::int16_t vx = imod16(shell::rand_word(c.flight.rng), 12);
@@ -250,7 +250,7 @@ void move_and_draw_mark(UpdateCtx& c, DustMark& m) {
     } else if (m.y < 0) {
         m.y = kWorldUnits;
     }
-    const ScreenPoint p = world_to_screen(c.view, m.x, m.y, g.wave_kind, g.dg_9eb5, g.dg_9130);  // seg8:0x29ea
+    const ScreenPoint p = world_to_screen(c.view, m.x, m.y, g.wave_kind, g.race_over, g.inner_demon);  // seg8:0x29ea
     const std::int16_t q = sprite_side(kDustSide, g.size);
     Blitter* out = c.host.blitter();
     if (out) out->pat_blt(kDcWindow, m.scr_x, m.scr_y, q, q, kBlackness);  // [BYTES seg12:0x5c32-0x5c4f]
@@ -273,7 +273,7 @@ void move_and_draw_mark(UpdateCtx& c, DustMark& m) {
 // The marks k < DGROUP:0x94a0 [BYTES seg12:0x5bb4-0x5ef8]: a dead or old mark is reborn; a live
 // one within 1000 cells is pulled, then (first FAN of the pass) moved and drawn.
 void fan_dust(UpdateCtx& c, World& w, GunWords& gw, int r, std::int32_t s) {
-    for (int k = 0; k < w.w94a0; ++k) {
+    for (int k = 0; k < w.dust_mark_count; ++k) {
         if (k >= kDustMarks) {
             static bool once = false;
             guard_todo(once, "the dust marks past the five below DGROUP:0x6988 are skipped "
@@ -294,7 +294,7 @@ void fan_dust(UpdateCtx& c, World& w, GunWords& gw, int r, std::int32_t s) {
             m.vx = add16(m.vx, v.vx);  // [BYTES seg12:0x5ebc]
             m.vy = add16(m.vy, v.vy);  // [BYTES seg12:0x5ec0]
         }
-        if (w.w949e != 0) move_and_draw_mark(c, m);  // [BYTES seg12:0x5ec4-0x5ecb]
+        if (w.no_fan_yet != 0) move_and_draw_mark(c, m);  // [BYTES seg12:0x5ec4-0x5ecb]
     }
 }
 
@@ -304,7 +304,7 @@ void fan_effects(UpdateCtx& c, World& w, GunWords& gw, int r, std::int32_t s) {
     fan_push_objects(c, w, r, s);
     fan_push_shots(c, w, r, s);
     fan_dust(c, w, gw, r, s);
-    w.w949e = 0;
+    w.no_fan_yet = 0;
 }
 
 // ---- step 6, the aim and fire [BYTES seg12:0x5f01-0x6265]
@@ -410,17 +410,17 @@ void burst_step(UpdateCtx& c, World& w, GunHost& h, int r) {
 // unsigned) and with a target; otherwise the burst step [BYTES seg12:0x5f01-0x5f27].
 void aim_or_burst(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
     const WaveGlobals& g = c.flight.g;
-    if (hazard_entry(w, r).target_pool() <= -1 || !(w.w666c < g.game_frames)) {
+    if (hazard_entry(w, r).target_pool() <= -1 || !(w.gun_aim_frame < g.game_frames)) {
         burst_step(c, w, h, r);
         return;
     }
-    w.w949c = 1;  // [BYTES seg12:0x5f27]
+    w.gun_aimed = 1;  // [BYTES seg12:0x5f27]
     // Mode 5 for a moving gun further than 250 cells, else 2 [BYTES seg12:0x5f2d-0x5f4b].
     const std::int16_t mode =
-        hazard_entry(w, r).target_cells() > kGunChaseCells && gun(w, r).b54 == 0 ? kAimAway : kAimToward;
+        hazard_entry(w, r).target_cells() > kGunChaseCells && gun(w, r).fixed == 0 ? kAimAway : kAimToward;
     // The turn [BYTES seg12:0x5f50-0x5fc7]: seg12:0x6902 in a race with DGROUP:0x9eb5 = 0 (M6),
     // else seg12:0x67e8(gun y, gun x, target y, target x, mode, frame).
-    if (w.kind == kRaceKind && g.dg_9eb5 == 0) {
+    if (w.kind == kRaceKind && g.race_over == 0) {
         gun(w, r).frame = h.race_aim(c, w, r, hazard_entry(w, r).target_rec(), gun(w, r).frame);
     } else {
         const HazardEntry e = hazard_entry(w, r);
@@ -449,10 +449,10 @@ void draw_gun(UpdateCtx& c, World& w, int r, std::int16_t size, std::int16_t gap
 void collide_gun(UpdateCtx& c, World& w, int r) {
     {
         const ObjectRecord& G = gun(w, r);
-        if (!((G.on_screen != 0 && G.w1c == 0) || w.kind == kRaceKind)) return;
+        if (!((G.on_screen != 0 && G.collided == 0) || w.kind == kRaceKind)) return;
     }
-    c.f.dg_943a = kHazardPool;               // [BYTES seg12:0x62c8]
-    c.f.dg_943c = static_cast<std::int16_t>(r);  // [BYTES seg12:0x62ce-0x62d1]
+    c.f.collider_pool = kHazardPool;               // [BYTES seg12:0x62c8]
+    c.f.collider_rec = static_cast<std::int16_t>(r);  // [BYTES seg12:0x62ce-0x62d1]
     const std::uint16_t hit = c.host.collide(gun_key(r));  // seg8:0x50aa(key)
     if (hit == 0xffffu) return;                             // `inc ax; je`
     CollideCtx x = frame_collide_ctx(c, w);
@@ -480,7 +480,7 @@ void GunHost::gun_shot(UpdateCtx& c, World& w, int pool, int r) {
     object_shot(sc, pool, r);
 }
 
-bool GunHost::launched(int weapon) { return missile_state().words.word(weapon, wofs::kKind) != 0; }
+bool GunHost::launched(int weapon) { return missile_state().words.word(weapon, ww::kKind) != 0; }
 
 void GunHost::launch(UpdateCtx& c, World& w, int weapon, int pool, int rec) {
     // seg11:0x7c12(weapon, pool, rec) in push order is missile.h launch(s = rec, pool, w), as the

@@ -38,6 +38,13 @@ constexpr std::uint16_t kDgDefenderEntries = 0x52ec;  // DGROUP:0x52ec, entry of
 // indexed reads `[bx + 0x52fe]`) name the fields; B-relative offsets run -0x12 ... +0x10.
 constexpr std::uint16_t kDgDefenderBase = 0x52fe;
 constexpr int kDefenderBaseOffset = 0x12;
+// The byte offsets of a defender entry's words from the base B, for Defender::word_b and
+// PilotHost::defender_word (defenders.md "2. The entry").
+namespace defw {
+constexpr int kState = 0x00;       // Defender::state: 0, 5, 10, 15
+constexpr int kTargetPool = 0x0a;  // Defender::target_pool
+constexpr int kTargetRec = 0x0c;   // Defender::target_rec
+}  // namespace defw
 
 // The entry (defenders.md 2). Every field is a signed 16-bit word but the dword +0x20. BSS:
 // zero at start-up, as DGROUP is. The dead words are written as the original writes them, so a
@@ -76,6 +83,10 @@ static_assert(offsetof(Defender, state) == 0x12, "entry +0x12 is the base DGROUP
 static_assert(offsetof(Defender, owner_pool) == 0x18, "entry +0x18 DGROUP:0x5304");
 static_assert(offsetof(Defender, target_pool) == 0x1c, "entry +0x1c DGROUP:0x5308");
 static_assert(offsetof(Defender, spin_until) == 0x20, "entry +0x20 DGROUP:0x530c");
+static_assert(offsetof(Defender, state) == kDefenderBaseOffset + defw::kState &&
+                  offsetof(Defender, target_pool) == kDefenderBaseOffset + defw::kTargetPool &&
+                  offsetof(Defender, target_rec) == kDefenderBaseOffset + defw::kTargetRec,
+              "the defender offsets name the entry's members");
 
 // The table DGROUP:0x52ec and the DGROUP words of the defenders' routines that World does not
 // hold. One per program (DGROUP lives once): defender_table().
@@ -118,7 +129,7 @@ struct DefenderCtx {
     DefenderHost& h;
     std::uint32_t now = 0;         // DGROUP:0x1e50
     std::int16_t demons_gate = 0;  // DGROUP:0x92e8 (WaveGlobals::demons_gate)
-    std::int16_t launches = 1;     // DGROUP:0x1048 (FrameGlobals::dg_1048): F9 clears it
+    std::int16_t defender_launches = 1;  // DGROUP:0x1048 (FrameGlobals::defender_launches): F9 clears it
     // The effect table's side arrays DGROUP:0x5170 / DGROUP:0x5224 the burst writes; null: the
     // program's effects.h effect_state().sides.
     EffectSides* sides = nullptr;
@@ -150,7 +161,7 @@ void launch_defenders(DefenderCtx& c);
 // < DGROUP:0x9406 in play and on screen with a record k = i + m·DGROUP:0x9406 < DGROUP:0x940a not
 // in play: sound 0x17 at the icon and DGROUP:0x914e = 1. Nothing in Demon's Gate or with
 // DGROUP:0x1048 = 0.
-void launch_warning(DefenderCtx& c, std::int16_t& dg_914e);
+void launch_warning(DefenderCtx& c, std::int16_t& launch_warned);
 
 // seg8:0x95f2(pool, rec, a), pool 2's `on_damage` [BYTES seg8:0x95f2-0x9692] (defenders.md 4.2):
 // a > 0 becomes max(a, 60), else -a; damage +0x1e += a; DGROUP:0x57a0 = now + 500; row = 1 when
@@ -178,7 +189,7 @@ void defender_burst(DefenderCtx& c, int pool, int rec);
 // (seg11:0x70e6, s 15) and seg4:0x8346.
 void defender_target_change(DefenderTable& t, int k, int s, int tp, int tr);
 // The call of seg8:0x9028 the routines below make; empty: defender_target_change on their table.
-// The hit dispatcher passes its host's seg8_9028 (collide.h CollideHost), so a test can watch the
+// The hit dispatcher passes its host's defender_target_change (collide.h CollideHost), so a test can watch the
 // calls.
 using TargetChange = std::function<void(int k, int s, int tp, int tr)>;
 
@@ -230,7 +241,7 @@ struct UpdateCtx;
 // collide.cpp call_on_damage's pool-2 case (kDamagePool2): seg8:0x95f2 on the program's table,
 // with the collision host's sound and erase (PatBlt BLACKNESS on DGROUP:0x13dc) and x.g.now.
 std::int16_t defender_on_damage(CollideCtx& x, int pool, int rec, std::int16_t a);
-// UpdateHost::seg8_9464 / seg8_9564's bodies: the launch and the warning on the frame's World
+// UpdateHost::launch_defenders / launch_warning's bodies: the launch and the warning on the frame's World
 // (UpdateHost::frame_world), the program's table, the host's sound, DGROUP:0x92e8 from
 // WaveGlobals::demons_gate, DGROUP:0x1048 and DGROUP:0x914e from FrameGlobals. Nothing without a
 // frame World.

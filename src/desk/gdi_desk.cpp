@@ -355,7 +355,7 @@ int GdiDesk::build_frames(int s) {
     return s;
 }
 
-// seg15:0x9e6 with seg15:0x2a08's branch A in state 0 (gfx/launch_ship.h ship_2a08) [BYTES
+// seg15:0x9e6 with seg15:0x2a08's branch A in state 0 (gfx/launch_ship.h build_pad_ship) [BYTES
 // seg15:0x2a2f-0x302c seg15:0xa07-0xa32]. INI MainShip comes in the 20-byte buffer
 // [BYTES seg15:0x2a39-0x2a50] (the host's).
 int GdiDesk::make_ship(const std::string& main_ship) {
@@ -367,7 +367,7 @@ int GdiDesk::make_ship(const std::string& main_ship) {
         if (todo_) todo_("launch ship: MainShip " + main_ship + " has no readable body", "seg15:0x2a08");
         return 0;
     }
-    const gfx::LaunchShip sh = gfx::ship_2a08(*x, *art, todo_);
+    const gfx::LaunchShip sh = gfx::build_pad_ship(*x, *art, todo_);
     if (!sh.ok()) return 0;
     body_ = sh.body;
     square_ = sh.square;
@@ -383,7 +383,7 @@ int GdiDesk::make_ship(const std::string& main_ship) {
 // != 0) or a new body (DGROUP:0x9563 != 0), and seg15:0x9e6 skips it after a new body; s =
 // trunc(bmHeight(DGROUP:0x92b0) / k) and the frames come from the visit's DGROUP:0x92b2 [BYTES
 // seg15:0x2bff-0x2c48 seg15:0x2ca3-0x2cbb] (verified claims 23, 25, 40). With the wing repair the
-// common part runs on the visit's pictures (gfx::ship_2a08_b): the uncut body over the landing's cut
+// common part runs on the visit's pictures (gfx::rebuild_pad_ship): the uncut body over the landing's cut
 // square and the flame (review H2) [BYTES seg15:0x2cbe-0x2eda]. Without the visit's pictures,
 // branch A from MainShip.
 int GdiDesk::visit_ship(const std::string& main_ship) {
@@ -392,7 +392,7 @@ int GdiDesk::visit_ship(const std::string& main_ship) {
     body_ = p.body;
     square_ = p.square;
     gfx::Gfx* x = g();
-    if (p.wing_repair && p.look && x) return build_frames(gfx::ship_2a08_b(*x, *body_, *square_, *p.look, todo_));
+    if (p.wing_repair && p.look && x) return build_frames(gfx::rebuild_pad_ship(*x, *body_, *square_, *p.look, todo_));
     return build_frames(div16_or_zero(body_->height(), gfx::kLaunchK));
 }
 

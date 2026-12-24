@@ -25,6 +25,7 @@
 #include "world/world.h"
 
 using namespace is::world;
+namespace nav = is::nav;
 namespace hd = is::test::hazard_dump;
 
 namespace {
@@ -56,9 +57,9 @@ void prepare(World& w, const Inputs& in) {
     }
     w.categories[2] = in.blocks;
     w.categories[4] = static_cast<std::int16_t>(in.guns[0] + in.guns[1]);
-    w.w4ee0 = in.guns;
+    w.gun_counts = in.guns;
     w.hazard_class = in.gun_classes;
-    w.w4ee4 = in.block_counts;
+    w.block_counts = in.block_counts;
     w.score_level = in.level;
     w.detail = in.detail;
     w.complex = in.complex;
@@ -114,7 +115,7 @@ TEST_CASE("special places: one 5-member ring at level 0 from seed 9 [BYTES seg9:
     rng.srand(9);
     const PlacesViewCopy view = make_special_places(w, rng);
     CHECK(rng.state() == 0xb821e6ffu);  // P1, P3, P4, P5, C1, C2
-    CHECK(w.w9344 == 1);
+    CHECK(w.place_count == 1);
     check_place(w, 0, 2, 7, 1880, 0, kPlaceGuard, 5262, 16249, 5);
     check_place(w, 3, 0, 0, 400, 0, 0, 0, 0, 0);
     check_members(w, 2, {{3559, 17086, 154}, {3941, 14884, 226}, {6157, 14575, 298}, {7112, 16572, 10}, {5526, 18114, 82}});
@@ -125,17 +126,17 @@ TEST_CASE("special places: one 5-member ring at level 0 from seed 9 [BYTES seg9:
     CHECK(w.pools.allocated(kPoolGatePosts) == 11);
     CHECK(w.pools.in_use(kPoolGatePosts) == 11);
     const DirRecord& d = w.dir();
-    CHECK(d.byte(0x232) == 2);
-    CHECK(d.byte(0x23c) == 7);
-    CHECK(d.byte(0x246) == 23);  // 1880 / 80
-    CHECK(d.byte(0x250) == 0);
-    CHECK(d.byte(0x25a) == 0);
-    CHECK(d.word(0x26f) == 5262);
-    CHECK(d.word(0x271) == 16249);
-    CHECK(d.byte(0x265) == 5);
-    CHECK(d.byte(0x264) == 1);
-    CHECK(d.byte(0x232 + 3) == 0);
-    CHECK(d.byte(0x246 + 3) == 5);  // 400 / 80, the stale radius
+    CHECK(d.byte(nav::kDirPlaceFirst) == 2);
+    CHECK(d.byte(nav::kDirPlaceEnd) == 7);
+    CHECK(d.byte(nav::kDirPlaceRadius) == 23);  // 1880 / 80
+    CHECK(d.byte(nav::kDirPlaceIcon) == 0);
+    CHECK(d.byte(nav::kDirPlaceType) == 0);
+    CHECK(d.word(nav::kDirPlaceCentre) == 5262);
+    CHECK(d.word(nav::kDirPlaceCentre + 2) == 16249);
+    CHECK(d.byte(nav::kDirPlaceRate) == 5);
+    CHECK(d.byte(nav::kDirPlaceCount) == 1);
+    CHECK(d.byte(nav::kDirPlaceFirst + 3) == 0);
+    CHECK(d.byte(nav::kDirPlaceRadius + 3) == 5);  // 400 / 80, the stale radius
 }
 
 TEST_CASE("special places: Detail 2 at level 3 makes second rings, Detail 1 never [BYTES seg9:0x4a22-0x4bf8]") {
@@ -149,7 +150,7 @@ TEST_CASE("special places: Detail 2 at level 3 makes second rings, Detail 1 neve
         rng.srand(5);
         make_special_places(w, rng);
         CHECK(rng.state() == 0xce8b83f7u);
-        CHECK(w.w9344 == 4);
+        CHECK(w.place_count == 4);
         check_place(w, 0, 2, 5, 1632, 0, kPlaceGuard, 20097, 9216, -1);
         check_place(w, 1, 5, 8, 2448, 0, kPlaceFaceOut, 20097, 9216, -1);
         check_place(w, 2, 8, 11, 1760, 1, kPlaceGuard, 14603, 22747, 3);
@@ -166,7 +167,7 @@ TEST_CASE("special places: Detail 2 at level 3 makes second rings, Detail 1 neve
         rng.srand(5);
         make_special_places(w, rng);
         CHECK(rng.state() == 0xb0e5e448u);
-        CHECK(w.w9344 == 3);
+        CHECK(w.place_count == 3);
         check_place(w, 0, 2, 5, 1632, 0, kPlaceGuard, 10726, 3223, -1);
         check_place(w, 1, 5, 11, 1944, 1, kPlaceGuard, 15477, 19420, 4);
         check_place(w, 2, 11, 14, 1696, 2, kPlaceGuard, 2927, 14213, -3);
@@ -184,16 +185,16 @@ TEST_CASE("special places: a gun class 1 ring has first = end and its members sh
     rng.srand(3);
     make_special_places(w, rng);
     CHECK(rng.state() == 0x43005751u);
-    CHECK(w.w9344 == 2);
+    CHECK(w.place_count == 2);
     check_place(w, 0, 2, 5, 1944, 0, kPlaceFaceOut, 8975, 3809, -2);
     check_place(w, 1, 5, 5, 2216, 1, kPlaceFaceOut, 4239, 19368, -5);
     check_members(w, 2, {{8778, 1881, 264}, {10767, 4613, 24}, {7381, 4963, 144}, {3772, 17204, 258}});
-    CHECK(w.w4ee0[0] == 3);
-    CHECK(w.w4ee0[1] == 10);
+    CHECK(w.gun_counts[0] == 3);
+    CHECK(w.gun_counts[1] == 10);
     CHECK(w.categories[4] == 13);
     const DirRecord& d = w.dir();
-    CHECK(d.byte(0xa7) == 3);
-    CHECK(d.byte(0xa4) == 13);
+    CHECK(d.byte(nav::kDirGunCount) == 3);
+    CHECK(d.byte(nav::kDirGuns) == 13);
     CHECK(w.pools.allocated(kPoolGatePosts) == 15);
     CHECK(w.pools.in_use(kPoolGatePosts) == 15);
     CHECK(w.pools.records(kPoolGatePosts) == 15);
@@ -207,13 +208,13 @@ TEST_CASE("special places: the trim drops the last place and the cap leaves pool
     // 32 from the blocks (no gun class): DGROUP:0x4ee4 60 -> 28, DGROUP:0x933e 70 -> 38.
     World w;
     prepare(w, Inputs{1, 4000, 4000, 70, {0, 0}, {0, 0}, {60, 10}, 8, 3, 4, 72});
-    w.dir().set_byte(0xa2, 70);
-    w.dir().set_byte(0xa5, 60);
+    w.dir().set_byte(nav::kDirBlocks, 70);
+    w.dir().set_byte(nav::kDirBlockCount, 60);
     is::shell::Rng rng;
     rng.srand(4);
     make_special_places(w, rng);
     CHECK(rng.state() == 0xee74439bu);
-    CHECK(w.w9344 == 4);
+    CHECK(w.place_count == 4);
     check_place(w, 0, 2, 8, 1912, 0, kPlaceGuard, 22727, 22488, -10);
     check_place(w, 1, 8, 24, 3280, 1, kPlaceGuard, 14282, 3977, -3);
     check_place(w, 2, 24, 30, 2216, 2, kPlaceGuard, 13549, 15006, 7);
@@ -225,13 +226,13 @@ TEST_CASE("special places: the trim drops the last place and the cap leaves pool
     CHECK(w.pools.in_use(kPoolGatePosts) == 40);
     CHECK(w.pools.records(kPoolGatePosts) == 72);  // no GlobalReAlloc
     CHECK(w.categories[2] == 38);
-    CHECK(w.w4ee4[0] == 28);
+    CHECK(w.block_counts[0] == 28);
     const DirRecord& d = w.dir();
-    CHECK(d.byte(0xa2) == 38);
-    CHECK(d.byte(0xa5) == 28);
-    CHECK(d.byte(0x264) == 4);
-    CHECK(d.byte(0x232 + 4) == 34);
-    CHECK(d.byte(0x23c + 5) == 42);
+    CHECK(d.byte(nav::kDirBlocks) == 38);
+    CHECK(d.byte(nav::kDirBlockCount) == 28);
+    CHECK(d.byte(nav::kDirPlaceCount) == 4);
+    CHECK(d.byte(nav::kDirPlaceFirst + 4) == 34);
+    CHECK(d.byte(nav::kDirPlaceEnd + 5) == 42);
     CHECK(place_of_record(w, 35) == -1);  // the placement makes the dropped members free hazards
 }
 
@@ -244,15 +245,15 @@ TEST_CASE("special places: a trimmed gun ring comes off +0xa4 and +0xa7 only [BY
     // bytes keep the trim's 0.
     World w;
     prepare(w, Inputs{1, 4000, 4000, 38, {3, 0}, {5, 0}, {38, 0}, 8, 3, 4, 43});
-    w.dir().set_byte(0xa2, 38);
-    w.dir().set_byte(0xa5, 38);
-    w.dir().set_byte(0xa4, 3);
-    w.dir().set_byte(0xa7, 3);
+    w.dir().set_byte(nav::kDirBlocks, 38);
+    w.dir().set_byte(nav::kDirBlockCount, 38);
+    w.dir().set_byte(nav::kDirGuns, 3);
+    w.dir().set_byte(nav::kDirGunCount, 3);
     is::shell::Rng rng;
     rng.srand(21);
     make_special_places(w, rng);
     CHECK(rng.state() == 0xb2918800u);
-    CHECK(w.w9344 == 6);
+    CHECK(w.place_count == 6);
     check_place(w, 0, 2, 18, 3632, 0, kPlaceGuard, 11823, 7212, 8);
     check_place(w, 1, 18, 26, 2112, 1, kPlaceGuard, 8557, 21685, 2);
     check_place(w, 2, 26, 29, 1416, 2, kPlaceGuard, 19732, 22674, -10);
@@ -260,17 +261,17 @@ TEST_CASE("special places: a trimmed gun ring comes off +0xa4 and +0xa7 only [BY
     check_place(w, 4, 32, 36, 2120, 3, kPlaceGuard, 18724, 15589, 12);
     check_place(w, 5, 36, 40, 2968, 3, kPlaceFaceOut, 18724, 15589, 12);
     check_place(w, 6, 40, 48, 2264, 4, kPlaceGuard, 5459, 15209, -13);  // dropped, still saved
-    CHECK(w.w4ee0[0] == 8);
+    CHECK(w.gun_counts[0] == 8);
     CHECK(w.categories[4] == 8);
-    CHECK(w.dir().byte(0xa4) == 0);
-    CHECK(w.dir().byte(0xa7) == 0);
+    CHECK(w.dir().byte(nav::kDirGuns) == 0);
+    CHECK(w.dir().byte(nav::kDirGunCount) == 0);
     CHECK(w.categories[2] == 30);
-    CHECK(w.w4ee4[0] == 30);
-    CHECK(w.dir().byte(0xa2) == 30);
-    CHECK(w.dir().byte(0xa5) == 30);
+    CHECK(w.block_counts[0] == 30);
+    CHECK(w.dir().byte(nav::kDirBlocks) == 30);
+    CHECK(w.dir().byte(nav::kDirBlockCount) == 30);
     CHECK(w.pools.allocated(kPoolGatePosts) == 40);
     CHECK(w.pools.records(kPoolGatePosts) == 48);
-    CHECK(w.dir().byte(0x264) == 6);
+    CHECK(w.dir().byte(nav::kDirPlaceCount) == 6);
 }
 
 TEST_CASE("special places: after a trim the cap's guns branch rewrites +0xa4 and +0xa7 [BYTES seg9:0x5a3b-0x5a9b]") {
@@ -279,18 +280,18 @@ TEST_CASE("special places: after a trim the cap's guns branch rewrites +0xa4 and
     // +0xa7 from the lowered words: DGROUP:0x9342 70 -> 38, DGROUP:0x4ee0 70 -> 38.
     World w;
     prepare(w, Inputs{1, 4000, 4000, 0, {70, 0}, {5, 7}, {0, 0}, 8, 3, 4, 72});
-    w.dir().set_byte(0xa4, 70);
-    w.dir().set_byte(0xa7, 70);
-    w.dir().set_byte(0xa8, 0x55);  // class 1's byte is not touched
+    w.dir().set_byte(nav::kDirGuns, 70);
+    w.dir().set_byte(nav::kDirGunCount, 70);
+    w.dir().set_byte(nav::kDirGunCount + 1, 0x55);  // class 1's byte is not touched
     is::shell::Rng rng;
     rng.srand(4);
     make_special_places(w, rng);
-    CHECK(w.w9344 == 4);
+    CHECK(w.place_count == 4);
     CHECK(w.categories[4] == 38);
-    CHECK(w.w4ee0[0] == 38);
-    CHECK(w.dir().byte(0xa4) == 38);
-    CHECK(w.dir().byte(0xa7) == 38);
-    CHECK(w.dir().byte(0xa8) == 0x55);
+    CHECK(w.gun_counts[0] == 38);
+    CHECK(w.dir().byte(nav::kDirGuns) == 38);
+    CHECK(w.dir().byte(nav::kDirGunCount) == 38);
+    CHECK(w.dir().byte(nav::kDirGunCount + 1) == 0x55);
     // Gun first rings below level 7 with no second ring, level >= 2: type 0; the second ring of a
     // level-8 gun place draws T1.
     CHECK(w.places[0].type == kPlaceGuard);
@@ -306,13 +307,13 @@ TEST_CASE("special places: the cap's counts can go negative, with no place [BYTE
         rng.srand(77);
         make_special_places(w, rng);
         CHECK(rng.state() == 77u);
-        CHECK(w.w9344 == 0);
-        CHECK(w.w4ee4[0] == -10);
+        CHECK(w.place_count == 0);
+        CHECK(w.block_counts[0] == -10);
         CHECK(w.categories[2] == -10);
-        CHECK(w.dir().byte(0xa5) == 0xf6);
-        CHECK(w.dir().byte(0xa2) == 0xf6);
+        CHECK(w.dir().byte(nav::kDirBlockCount) == 0xf6);
+        CHECK(w.dir().byte(nav::kDirBlocks) == 0xf6);
         CHECK(w.pools.allocated(kPoolGatePosts) == 40);
-        CHECK(w.dir().byte(0x264) == 0);
+        CHECK(w.dir().byte(nav::kDirPlaceCount) == 0);
     }
     {
         // A moving gun class 1 never enters the budget; DGROUP:0x9342 = 20, ex = 10 < 20, and
@@ -324,10 +325,10 @@ TEST_CASE("special places: the cap's counts can go negative, with no place [BYTE
         rng.srand(77);
         make_special_places(w, rng);
         CHECK(w.categories[4] == 10);
-        CHECK(w.dir().byte(0xa4) == 10);
-        CHECK(w.w4ee0[0] == -10);
-        CHECK(w.dir().byte(0xa7) == 0xf6);
-        CHECK(w.w4ee0[1] == 3);
+        CHECK(w.dir().byte(nav::kDirGuns) == 10);
+        CHECK(w.gun_counts[0] == -10);
+        CHECK(w.dir().byte(nav::kDirGunCount) == 0xf6);
+        CHECK(w.gun_counts[1] == 3);
     }
     {
         // ex = 7 < DGROUP:0x4ee2 = 45: class 1 loses it.
@@ -336,8 +337,8 @@ TEST_CASE("special places: the cap's counts can go negative, with no place [BYTE
         is::shell::Rng rng;
         make_special_places(w, rng);
         CHECK(w.categories[4] == 38);
-        CHECK(w.w4ee0[1] == 38);
-        CHECK(w.dir().byte(0xa8) == 38);
+        CHECK(w.gun_counts[1] == 38);
+        CHECK(w.dir().byte(nav::kDirGunCount + 1) == 38);
     }
 }
 
@@ -355,9 +356,9 @@ TEST_CASE("special places: H1 is drawn only for a moving gun class 0 [BYTES seg9
         make_special_places(w, rng);
         INFO("seed " << seed);
         if (h1 < 2) {
-            CHECK(w.w9344 >= 1);
+            CHECK(w.place_count >= 1);
         } else {
-            CHECK(w.w9344 == 0);
+            CHECK(w.place_count == 0);
             is::shell::Rng one;
             one.srand(seed);
             one.rand();
@@ -375,15 +376,15 @@ TEST_CASE("special places: save and restore round the radius down to 80 and keep
     w.places[1] = SpecialPlace{8, 12, 2120, 1, 2, 12000, 400, 6};
     w.places[2] = SpecialPlace{40, 44, 1999, 2, 1, 1, 2, 3};  // first above the count: emptied
     save_places(w, 3);
-    CHECK(w.w9344 == 3);
+    CHECK(w.place_count == 3);
     w.places = {};
     restore_places(w);
-    CHECK(w.w9344 == 3);
+    CHECK(w.place_count == 3);
     check_place(w, 0, 2, 8, 1840, 0, 0, 3000, 25000, -7);
     check_place(w, 1, 8, 12, 2080, 1, 2, 12000, 400, 6);
     check_place(w, 2, 0, 0, 1920, 2, 1, 1, 2, 3);
-    CHECK(w.dir().byte(0x232 + 2) == 0);  // for good, end byte first [BYTES seg9:0x45b0 seg9:0x45ce]
-    CHECK(w.dir().byte(0x23c + 2) == 0);
+    CHECK(w.dir().byte(nav::kDirPlaceFirst + 2) == 0);  // for good, end byte first [BYTES seg9:0x45b0 seg9:0x45ce]
+    CHECK(w.dir().byte(nav::kDirPlaceEnd + 2) == 0);
     // A second round keeps the multiple of 80.
     save_places(w, 3);
     restore_places(w);
@@ -398,17 +399,17 @@ TEST_CASE("special places: save and restore round the radius down to 80 and keep
     // Bytes come back sign-extended; a first byte of 200 is above the count as zero-extended.
     World s;
     s.pools.set_allocated(kPoolGatePosts, 30);
-    s.dir().set_byte(0x232, 200);
-    s.dir().set_byte(0x23c, 210);
-    s.dir().set_byte(0x265, 0xfe);
-    s.dir().set_byte(0x246, 0xff);
-    s.dir().set_byte(0x264, 0xff);
+    s.dir().set_byte(nav::kDirPlaceFirst, 200);
+    s.dir().set_byte(nav::kDirPlaceEnd, 210);
+    s.dir().set_byte(nav::kDirPlaceRate, 0xfe);
+    s.dir().set_byte(nav::kDirPlaceRadius, 0xff);
+    s.dir().set_byte(nav::kDirPlaceCount, 0xff);
     restore_places(s);
     CHECK(s.places[0].first == 0);
     CHECK(s.places[0].end == 0);
     CHECK(s.places[0].rate == -2);
     CHECK(s.places[0].radius == -80);
-    CHECK(s.w9344 == -1);
+    CHECK(s.place_count == -1);
 }
 
 // ---- seg12:0x7006
@@ -417,7 +418,7 @@ TEST_CASE("formation mover: angle, position and velocity worked from the listing
     World w;
     w.pools.resize(kPoolGatePosts, 6);
     w.pools.set_in_use(kPoolGatePosts, 1);  // the mover does not look at it
-    w.w9344 = 3;
+    w.place_count = 3;
     w.places[0] = SpecialPlace{0, 1, 1000, 0, 0, 10000, 10000, 5};
     w.places[1] = SpecialPlace{1, 3, 2000, 1, 0, 100, 5, -5};
     w.places[2] = SpecialPlace{5, 5, 1000, 2, 0, 0, 0, 7};  // first = end: nobody moves
@@ -446,7 +447,7 @@ TEST_CASE("formation mover: angle, position and velocity worked from the listing
     CHECK(w.pool8[2].at(kAngle) == 2873);
     CHECK(w.pools.rec(kPoolGatePosts, 5).x == 77);
     // 2878 + 5 = 2883 -> 3; 2880 itself stays.
-    w.w9344 = 1;
+    w.place_count = 1;
     w.pool8[0].at(kAngle) = 2878;
     move_places(w);
     CHECK(w.pool8[0].at(kAngle) == 3);
@@ -481,7 +482,7 @@ TEST_CASE("fire permission: the place's type, the icon and the heading [BYTES se
     World w;
     w.pools.resize(kPoolGatePosts, 4);
     w.pools.resize(kPoolIcons, 8);
-    w.w9344 = 1;
+    w.place_count = 1;
     w.places[0] = SpecialPlace{0, 4, 1000, 0, kPlaceGuard, 800, 400, 1};
     const ToScreen screen = [](std::int16_t x, std::int16_t y) { return Point16{static_cast<std::int16_t>(x / 8), static_cast<std::int16_t>(y / 8)}; };
     // The centre is at (100, 50) on screen; record 0 heads east (frame 4: (16, 0)).
@@ -552,9 +553,9 @@ void world_from_b0(World& w, const hd::Table& t) {
     w.detail = static_cast<std::int16_t>(t.header.at(0x9208));
     w.complex = static_cast<std::int16_t>(t.header.at(0x8ff8));
     w.hazard_class = {t.picks[0], t.picks[1]};
-    w.w4ee0 = {t.picks[6], t.picks[7]};
-    w.w4ee4 = {t.picks[8], t.picks[9]};
-    w.w4ee8 = {t.picks[10], t.picks[11]};
+    w.gun_counts = {t.picks[6], t.picks[7]};
+    w.block_counts = {t.picks[8], t.picks[9]};
+    w.block_classes = {t.picks[10], t.picks[11]};
     w.categories[2] = static_cast<std::int16_t>(t.picks[8] + t.picks[9]);
     w.categories[4] = static_cast<std::int16_t>(t.picks[6] + t.picks[7]);
     const auto n8 = static_cast<std::int16_t>(2 * w.gates + w.categories[2] + w.categories[4]);
@@ -579,7 +580,7 @@ bool matches_b0(const World& w, const hd::Table& t, std::string& why) {
         why = what;
         return false;
     };
-    if (w.w9344 != t.word(0x9344)) return fail("count");
+    if (w.place_count != t.word(0x9344)) return fail("count");
     for (std::size_t p = 0; p < 10; ++p) {
         const SpecialPlace& e = w.places[p];
         const hd::Place& o = t.places[p];
@@ -597,7 +598,7 @@ bool matches_b0(const World& w, const hd::Table& t, std::string& why) {
     if (w.categories[2] != t.word(0x933e)) return fail("blocks");
     // A raise writes the directory's block bytes (c07 and t5): +0xa2 and +0xa5 = the raised count.
     const DirRecord& d = w.records.front();
-    if (w.categories[2] != t.picks[8] + t.picks[9] && (d.byte(0xa2) != t.dir[0xa2] || d.byte(0xa5) != t.dir[0xa5]))
+    if (w.categories[2] != t.picks[8] + t.picks[9] && (d.byte(nav::kDirBlocks) != t.dir[0xa2] || d.byte(nav::kDirBlockCount) != t.dir[0xa5]))
         return fail("raised block bytes");
     if (w.pools.allocated(kPoolGatePosts) != t.alloc[8] || w.pools.in_use(kPoolGatePosts) != t.in_use[8])
         return fail("pool 8");
@@ -672,7 +673,7 @@ void check_revisit(const std::string& name) {
         save_places(w, b0->word(0x9344));
         w.places = {};
         restore_places(w);
-        CHECK(w.w9344 == next->word(0x9344));
+        CHECK(w.place_count == next->word(0x9344));
         for (std::size_t p = 0; p < 10; ++p) {
             const hd::Place& o = next->places[p];
             check_place(w, static_cast<int>(p), o.first, o.end, o.radius, o.icon, o.type, o.cx, o.cy, o.rate);
@@ -720,9 +721,9 @@ void check_corner_shift(const std::string& name) {
     w.kind = r1->word(0x9320);
     w.gates = r1->word(0x9318);
     w.hazard_class = {r1->picks[0], r1->picks[1]};
-    w.w4ee0 = {r1->picks[6], r1->picks[7]};
-    w.w4ee4 = {r1->picks[8], r1->picks[9]};
-    w.w4ee8 = {r1->picks[10], r1->picks[11]};
+    w.gun_counts = {r1->picks[6], r1->picks[7]};
+    w.block_counts = {r1->picks[8], r1->picks[9]};
+    w.block_classes = {r1->picks[10], r1->picks[11]};
     w.categories[2] = r1->word(0x933e);
     w.categories[4] = r1->word(0x9342);
     w.pools.resize(kPoolGatePosts, b0->alloc[8]);
@@ -801,7 +802,7 @@ void check_formation(const std::string& name) {
     REQUIRE(!seen.empty());
     INFO(name);
     World w;
-    w.w9344 = b0->word(0x9344);
+    w.place_count = b0->word(0x9344);
     for (std::size_t p = 0; p < 10; ++p) {
         const hd::Place& o = b0->places[p];
         w.places[p] = SpecialPlace{o.first, o.end, o.radius, o.icon, o.type, o.cx, o.cy, o.rate};

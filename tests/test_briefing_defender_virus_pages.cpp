@@ -190,7 +190,7 @@ TEST_CASE("briefing pages: phase 7's brush DGROUP:0x5780[min(t, 49 - t) / 5], th
 
 TEST_CASE("briefing pages: the defenders page draws its label and the pulsing pool-2 cell") {
     Rig r;
-    r.setup.flags.f92f0 = 8;  // one unit of pool-2 records; the entry makes the wave 1
+    r.setup.flags.defenders_allocated = 8;  // one unit of pool-2 records; the entry makes the wave 1
     r.start();
     REQUIRE(r.until_phase(7));
     const std::size_t before = r.c.with("merge ").size();
@@ -219,7 +219,7 @@ TEST_CASE("briefing pages: the defenders page draws its label and the pulsing po
 
 TEST_CASE("briefing pages: the defenders page at Size 2 takes the doubled cell") {
     Rig r(2);
-    r.setup.flags.f92f0 = 8;
+    r.setup.flags.defenders_allocated = 8;
     r.start();
     REQUIRE(r.until_phase(7));
     while (r.s.briefing_skip() == 0) r.tick();
@@ -228,7 +228,7 @@ TEST_CASE("briefing pages: the defenders page at Size 2 takes the doubled cell")
 
 TEST_CASE("briefing pages: the viruses page stretches slot 0x16 from 4 + 42 per cell") {
     Rig r;
-    r.setup.flags.f92fe = 9;
+    r.setup.flags.viruses_allocated = 9;
     r.start();
     REQUIRE(r.until_phase(6));
     while (r.s.briefing_skip() == 0) r.tick();
@@ -254,7 +254,7 @@ TEST_CASE("briefing pages: the viruses page stretches slot 0x16 from 4 + 42 per 
 
 TEST_CASE("briefing pages: the viruses page at Size 2") {
     Rig r(2);
-    r.setup.flags.f92fe = 9;
+    r.setup.flags.viruses_allocated = 9;
     r.start();
     REQUIRE(r.until_phase(6));
     r.tick();

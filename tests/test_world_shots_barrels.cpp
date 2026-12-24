@@ -32,9 +32,9 @@ void check_barrels(ShotState& s, int n, int k, Entry b0, Entry b1) {
 }  // namespace
 
 namespace {
-DesignWordSet barrels(std::int8_t b1e, std::int8_t b1f, std::int16_t side, int size_level) {
+DesignWordSet barrels(std::int8_t barrel_x, std::int8_t barrel_y, std::int16_t side, int size_level) {
     DesignWordSet d;
-    design_barrels(d, b1e, b1f, side, size_level);
+    design_barrels(d, barrel_x, barrel_y, side, size_level);
     return d;
 }
 }  // namespace
@@ -42,27 +42,27 @@ DesignWordSet barrels(std::int8_t b1e, std::int8_t b1f, std::int16_t side, int s
 TEST_CASE("shots: seg14:0x11a8's barrel offsets of SKY TALON and TRANSFORMER [BYTES MASTER.BOD]") {
     // TALON (body 5): +0x1e = 1, +0x1f = 16; TRANSFORMER (body 33): 4, 6; side 33, Size 1
     const DesignWordSet t = barrels(1, 16, 33, 1);
-    CHECK(t.w68 == -16);
-    CHECK(t.w6a == 0);
-    CHECK(t.w6c == 15);
-    CHECK(t.w6e == 0);
+    CHECK(t.barrel0_x == -16);
+    CHECK(t.barrel0_y == 0);
+    CHECK(t.barrel1_x == 15);
+    CHECK(t.barrel1_y == 0);
     const DesignWordSet f = barrels(4, 6, 33, 1);
-    CHECK(f.w68 == -13);
-    CHECK(f.w6a == -10);
-    CHECK(f.w6c == 12);
-    CHECK(f.w6e == -10);
+    CHECK(f.barrel0_x == -13);
+    CHECK(f.barrel0_y == -10);
+    CHECK(f.barrel1_x == 12);
+    CHECK(f.barrel1_y == -10);
 }
 
 TEST_CASE("shots: seg10:0x1502's two-barrel entries from the stored words [BYTES seg10:0x1511-0x1613]") {
     ShotState s;
     World w;
     DesignWordSet talon = barrels(1, 16, 33, 1);  // SKY TALON
-    talon.w2a = 33;                               // the sheet's side (seg14:0xd94)
+    talon.cell_side = 33;                               // the sheet's side (seg14:0xd94)
     set_design_words(3, talon);
     const DesignWords d = design_words_from_world(w, 3);
-    CHECK(d.w2a == 33);
-    CHECK(d.w68 == -16);
-    CHECK(d.w6c == 15);
+    CHECK(d.cell_side == 33);
+    CHECK(d.barrel0_x == -16);
+    CHECK(d.barrel1_x == 15);
     fill_muzzles(s, 3, d);
     check_barrels(s, 3, 0, {0, 16}, {31, 16});
     check_barrels(s, 3, 3, {10, 2}, {21, 29});
@@ -73,7 +73,7 @@ TEST_CASE("shots: seg10:0x1502's two-barrel entries from the stored words [BYTES
     CHECK(e(s, 3, 48 + 3).y - e(s, 3, 32 + 3).y == 27);
 
     DesignWordSet tf = barrels(4, 6, 33, 1);  // TRANSFORMER
-    tf.w2a = 33;
+    tf.cell_side = 33;
     set_design_words(3, tf);
     fill_muzzles(s, 3, design_words_from_world(w, 3));
     check_barrels(s, 3, 0, {3, 6}, {28, 6});
@@ -143,7 +143,7 @@ namespace {
 class PushHost : public CollideHost {
 public:
     std::vector<std::pair<int, int>> pushes;
-    void seg8_81f8(int pool, int rec) override { pushes.push_back({pool, rec}); }
+    void push_hit(int pool, int rec) override { pushes.push_back({pool, rec}); }
 };
 
 }  // namespace
@@ -173,7 +173,7 @@ TEST_CASE("shots: seg8:0x6f3c pushes the player's gun hits on non-ships into the
         w.pools.set_in_use(kPoolRocks, 1);
         for (int i = 0; i < 2; ++i) {
             w.ships[static_cast<std::size_t>(i)].roster_index = -1;
-            w.ships[static_cast<std::size_t>(i)].bec = 1;
+            w.ships[static_cast<std::size_t>(i)].alive = 1;
             w.pools.rec(kPoolShips, i).mass = 250;
         }
         ObjectRecord& t = w.pools.rec(target_pool, target_pool == kPoolShips ? 1 : 0);

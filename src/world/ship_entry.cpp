@@ -45,7 +45,7 @@ SheetRequest ship_sheet_request(const World& w, int i, const DesignSheetSource& 
     req.file = src.file;              // design +0x84
     req.colour_a = src.colour_a;      // design byte +0x18 [BYTES seg14:0x12a9]
     req.colour_b = src.colour_b;      // design byte +0x1a
-    req.mode = sheet_mode(s.has_flame, s.be9);  // [BYTES seg14:0x1245-0x1261]
+    req.mode = sheet_mode(s.has_flame, s.has_shield);  // [BYTES seg14:0x1245-0x1261]
     req.sel = sheet_sel(quick, state, w.frames, i, w.player);  // [BYTES seg14:0x1265-0x1297]
     req.scale = sheet_scale_flag(w.size, 0, req.sel);          // seg10:0x6ee6's w6 = 0
     req.size_level = w.size;
@@ -61,8 +61,8 @@ PlacedSheet place_ship_sheet(PlaceSheetCtx& c, int i, bool due) {
         ObjectRecord& o = w.ship_object(i);
         s.anim_last = sheet_last_row(r.build.bm_height, o.size, o.gap);  // ship byte +0x5b [BYTES seg14:0xd59 seg14:0xc3e]
         const PlacedSheet f = ship_sheet_flame(c, i);
-        r.has_w04 = f.has_w04;
-        r.w04 = f.w04;
+        r.has_flame_radius = f.has_flame_radius;
+        r.flame_radius = f.flame_radius;
     }
     return r;
 }
@@ -82,7 +82,7 @@ PlacedSheet ship_sheet_flame(PlaceSheetCtx& c, int i) {
     ObjectRecord& o = w.ship_object(i);
     const int slot = kShipImageSlotBase + i;
     if (c.images[static_cast<std::size_t>(slot)] != kDcNone)
-        o.w3a = static_cast<std::int16_t>(c.images[static_cast<std::size_t>(slot)]);  // [DESIGN]
+        o.src_dc = static_cast<std::int16_t>(c.images[static_cast<std::size_t>(slot)]);  // [DESIGN]
     if (const SheetBuild* last = last_build(i)) r.build = *last;
     if (const SheetPixels* cp = sheet_copy(i)) r.build.pixels = *cp;
     const DesignSheetSource* src = design_sheet_source(s.design_index);
@@ -91,8 +91,8 @@ PlacedSheet ship_sheet_flame(PlaceSheetCtx& c, int i) {
     // side [BYTES seg14:0xbb5-0xbc2 seg14:0xc42-0xc68].
     const std::int16_t side24 =
         (w.size == 0 && (r.build.side & 1) != 0) ? add16(r.build.side, 1) : r.build.side;
-    r.w04 = flame_radius_word(src->bod_19, side24);
-    r.has_w04 = true;
+    r.flame_radius = flame_radius_word(src->body_flame_radius, side24);
+    r.has_flame_radius = true;
     if (c.flame) ship_flame_after_sheet(c.out, *c.flame, i, r.build, o, s, src->flame, w.size);  // [BYTES seg14:0xc7e]
     return r;
 }
@@ -141,7 +141,7 @@ PlacedSheet ship_sheet_build(PlaceSheetCtx& c, int i, bool due) {
         // set-up's purchase pass stores it, seg16:0x3645) [DESIGN].
         if (const SheetBuild* last = last_build(i)) r.build = *last;
         if (const SheetPixels* cp = sheet_copy(i)) r.build.pixels = *cp;
-        o.w3a = static_cast<std::int16_t>(c.images[static_cast<std::size_t>(slot)]);
+        o.src_dc = static_cast<std::int16_t>(c.images[static_cast<std::size_t>(slot)]);
     }
     // seg14:0x11a8's tail [BYTES seg14:0x13f3-0x1425], after every path as the player's
     // placement runs it (src/hud/wave_win32.cpp build_player_sheet) [DESIGN].

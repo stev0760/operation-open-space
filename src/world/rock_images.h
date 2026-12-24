@@ -26,14 +26,14 @@ constexpr int kSlotRockMaskSmall = 8;  // DGROUP:0x39f8
 constexpr int kSlotRockSmall = 9;      // DGROUP:0x39fa
 
 // seg10:0x3a2e: runs only while slot 6 is empty [BYTES seg10:0x3a3d]. Sets DGROUP:0x740 = 0
-// through `dg_740` [BYTES seg10:0x3aa1]. The 1-bpp CreateBitmap of slots 6 and 8 becomes an
+// through `small_rocks_aliased` [BYTES seg10:0x3aa1]. The 1-bpp CreateBitmap of slots 6 and 8 becomes an
 // image of the renderer's (index) format [DESIGN ADR 0013]. At the end seg10:0x6308(k, -1, -1,
 // -1) for k = 7, 6, 9, 8 [BYTES seg10:0x3e5c-0x3e95] at `size_level` (DGROUP:0x9156, rescale.h
 // rescale_image): at Size 2 slot 9 (8) takes slot 7's (6's) unscaled image, DGROUP:0x740 = 1 and
 // the calls for 9 and 8 return at once, so the small rocks draw from the big rocks at their own
 // pitch 48; at Size 0 all four are halved (869 x 53 to 434 x 26, 473 x 31 to 236 x 15) (M4 s8
 // SIZE-SITES).
-void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& dg_740, int size_level = 1);
+void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased, int size_level = 1);
 // The seg9:0x22b4 graphics chain as the port has it: seg10:0x3a2e (build_rock_images), the gate
 // images seg10:0x3ea2 (seg9:0x26e5) and the wave's brush tables (create_wave_brushes) into
 // wave_graphics() [DESIGN: one call for the chain's images] (M3 s4 DRAW). The integration's
@@ -41,7 +41,7 @@ void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& dg_74
 // images seg10:0x5102 (effects.h build_effect_images) with `enhance`, INI `Enhance`
 // (DGROUP:0x8fe8, 1 by default, formats.md) (M4 s1 DEATH).
 // `size_level` is DGROUP:0x9156, which each builder's own seg10:0x6308 reads (M4 s8 SIZE-SITES).
-void build_wave_images(Blitter& out, ImageSlotTable& images, std::int16_t& dg_740,
+void build_wave_images(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased,
                        std::int16_t enhance = 1, int size_level = 1);
 
 // seg10:0x6308(-1, -1, bitmap, -1), the bitmap form of rescale.h rescale_image, for the routines

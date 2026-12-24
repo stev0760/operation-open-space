@@ -561,10 +561,10 @@ bool MusicWrapper::filter(int& code, std::uint32_t now) {
 }
 
 // seg10:0x744c [BYTES seg10:0x745f seg10:0x7465 seg10:0x7475].
-int Engine::wrap_744c(int id, std::uint32_t now) {
-    const int r = wrap_754a(0x69, 0, 0, 0, now);
+int Engine::play(int id, std::uint32_t now) {
+    const int r = play_at(0x69, 0, 0, 0, now);
     if (id == 0x69) return r;
-    return wrap_754a(id, 0, 0, 0, now);
+    return play_at(id, 0, 0, 0, now);
 }
 
 // The point of a source by mode, before seg8:0x29ea [BYTES seg10:0x776c seg10:0x76d9-0x775c]:
@@ -592,13 +592,13 @@ bool Engine::source_point(int mode, int a, int b, Point& p, bool& stand_in) {
 
 // seg8:0x29ea, then the Size wrap p' = scr + ((2 (p - scr)) sar Size) around the player's
 // `scr_x`, `scr_y` while Size != 1, in 16-bit words (`sub; add ax, ax; sar ax, cl; add`), and
-// only while DGROUP:0x9130 = 0 for seg10:0x754a (`wrap_seg18_test`) [BYTES seg10:0x77b9-0x781d
+// only while DGROUP:0x9130 = 0 for seg10:0x754a (`test_inner_demon`) [BYTES seg10:0x77b9-0x781d
 // seg10:0x7a58-0x7ab5 seg10:0x7cd0-0x7d2d].
-void Engine::view_point(Point& p, bool wrap_seg18_test) {
+void Engine::view_point(Point& p, bool test_inner_demon) {
     if (world_.to_view) p = world_.to_view(p);
     WaveView v;
     if (!world_.view || !world_.view(v)) return;  // outside a wave Size is 1 [DESIGN]
-    if (v.size == 1 || (wrap_seg18_test && world_.seg18 != 0)) return;
+    if (v.size == 1 || (test_inner_demon && world_.inner_demon != 0)) return;
     p.x = lo16(v.scr_x + sar16(2 * lo16(p.x - v.scr_x), shift_count(v.size)));
     p.y = lo16(v.scr_y + sar16(2 * lo16(p.y - v.scr_y), shift_count(v.size)));
 }
@@ -610,7 +610,7 @@ void Engine::view_point(Point& p, bool wrap_seg18_test) {
 // activity rectangles: the `mov dword ptr [bp - 6], 0` at seg10:0x7907 clears the result word
 // [bp - 4] with the loop index [bp - 6], and only a PtInRect hit stores 1 again (seg10:0x7934).
 int Engine::q_for(int mode, Point p) {
-    if (mode == 0 || world_.seg18 != 0 || mode == 4) return 1;
+    if (mode == 0 || world_.inner_demon != 0 || mode == 4) return 1;
     WaveView v;
     // Outside a wave there is no player record to measure from: every point plays as near
     // [DESIGN].
@@ -626,7 +626,7 @@ int Engine::q_for(int mode, Point p) {
 
 // seg10:0x754a [BYTES seg10:0x7558 seg10:0x7563 seg10:0x756c seg10:0x7574 seg10:0x7582
 // seg10:0x7597 seg10:0x765d seg10:0x7677 seg10:0x7795 seg10:0x7820 seg10:0x785e seg10:0x786f].
-int Engine::wrap_754a(int id, int a, int b, int mode, std::uint32_t now) {
+int Engine::play_at(int id, int a, int b, int mode, std::uint32_t now) {
     call_q_ = -2;
     if (id == 0x6e) mode = 0;
     if (world_.edition == 3) return 0;
@@ -666,9 +666,9 @@ int Engine::wrap_754a(int id, int a, int b, int mode, std::uint32_t now) {
     // DGROUP:0x3b98 keeps the point before seg8:0x29ea ([bp - 0xc], seg10:0x7781).
     const Point source_p = p;
     if (!stand_in && mode != 0 && mode != 4 && mode != 5) view_point(p, true);  // [BYTES seg10:0x77a7-0x77b7]
-    const bool alt = world_.seg18 != 0;
-    const int w = alt ? world_.seg18_area_w : world_.area_w;
-    const int h = alt ? world_.seg18_area_h : world_.area_h;
+    const bool alt = world_.inner_demon != 0;
+    const int w = alt ? world_.inner_demon_area_w : world_.area_w;
+    const int h = alt ? world_.inner_demon_area_h : world_.area_h;
     const int r = ordinal9(id, p, q, 1, 1, w, h, now);
     if (r != 0) {
         last_id_ = id;
@@ -684,7 +684,7 @@ int Engine::wrap_754a(int id, int a, int b, int mode, std::uint32_t now) {
 // seg10:0x7b48 [BYTES seg10:0x7b98 seg10:0x7bb6 seg10:0x7c05 seg10:0x7c1c seg10:0x7c28
 // seg10:0x7cbc seg10:0x7cc0 seg10:0x7d30]. The original compares GetCurrentTime with the
 // deadline; the port's caller passes its tick as `now` [DESIGN].
-void Engine::wrap_7b48(std::uint32_t now) {
+void Engine::frame(std::uint32_t now) {
     pump();
     if (seq_deadline_ != 0 && now > seq_deadline_) {
         const bool go = world_.mix_channels > 1 || (seq_a_ == 0xe && seq_b_ == world_.player) ||
@@ -692,8 +692,8 @@ void Engine::wrap_7b48(std::uint32_t now) {
                         seq_follow_ == 0x66 || seq_first_ >= 0x38;
         if (go) {
             const int follow = seq_follow_;
-            wrap_754a(0x69, last_a_, last_b_, last_mode_, now);
-            wrap_754a(follow, last_a_, last_b_, last_mode_, now);
+            play_at(0x69, last_a_, last_b_, last_mode_, now);
+            play_at(follow, last_a_, last_b_, last_mode_, now);
         }
         seq_deadline_ = 0;
         seq_follow_ = 0;

@@ -201,7 +201,7 @@ RelationsSnapshot& relations_snapshot() {
 
 void snapshot_relations(const world::World& w) {
     const int tp = world::ship_team(w, w.player);
-    for (int t = 0; t < 8; ++t) relations_snapshot().w9350[static_cast<std::size_t>(t)] = world::team_word(t, tp);
+    for (int t = 0; t < 8; ++t) relations_snapshot().start_attitudes[static_cast<std::size_t>(t)] = world::team_word(t, tp);
 }
 
 DebriefRelations debrief_relations(const world::World& w, const std::function<std::string(int)>& team_name) {
@@ -215,11 +215,11 @@ DebriefRelations debrief_relations(const world::World& w, const std::function<st
     for (int t = 0; t < 8; ++t) {
         const std::size_t tu = static_cast<std::size_t>(t);
         r.now[tu] = world::team_word(t, r.tp);
-        r.start[tu] = relations_snapshot().w9350[tu];
+        r.start[tu] = relations_snapshot().start_attitudes[tu];
         std::int16_t v = 0;
         for (std::size_t j = 0; j < 3; ++j) {
             const std::size_t i = 3 * tu + j;
-            if (w.w4eec[i] == w.player_roster && cw.w4fd0[i] == w.wave) ++v;
+            if (w.killers[i] == w.player_roster && cw.killer_waves[i] == w.wave) ++v;
         }
         r.v[tu] = v;
         if (team_name) r.names[tu] = team_name(t);

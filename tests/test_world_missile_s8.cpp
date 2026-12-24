@@ -71,7 +71,7 @@ public:
     explicit CapHost(Scene* sc) : s(sc) {}
     void sound(int id, int pool, int rec, int mode) override;
     std::int16_t weapon_word(int w, int off) override;
-    void seg12_129e(int pool, int rec) override;
+    void pod_dissolve(int pool, int rec) override;
 };
 
 class FrameHost final : public UpdateHost {
@@ -113,7 +113,7 @@ struct Scene {
     MisHost mis{this};
     CapHost cap{this};
     FrameHost fh{this};
-    CollideCtx x{w, g, cg, col, view, &vis, rng, f.dg_943a, f.dg_943c, f.dg_9454};
+    CollideCtx x{w, g, cg, col, view, &vis, rng, f.collider_pool, f.collider_rec, f.rock_heat};
     EffectCtx ec{w,
                  es,
                  ew,
@@ -124,8 +124,8 @@ struct Scene {
                  [](std::int16_t px, std::int16_t py) {
                      return Point16{static_cast<std::int16_t>(px >> 3), static_cast<std::int16_t>(py >> 3)};
                  },
-                 &f.dg_943a,
-                 &f.dg_943c};
+                 &f.collider_pool,
+                 &f.collider_rec};
     UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, fh, rng}, f, view, fh, joy, jb};
     MissileCtx mc{w, g, st, mis, rng};
 
@@ -135,7 +135,7 @@ struct Scene {
         for (int k = 0; k < kWeaponTableBlocks; ++k) st.words.block(k) = t.block(k);
         missile_state().words = st.words;  // collide.h weapon_word, effects.cpp seg7:0x2e02's reads
         ec.weapons = &st.words;
-        ec.dg_b0c = &cg.w0b0c;
+        ec.hit_alerts = &cg.hit_alerts;
         clear_effects(w.effects);
         g.now = 100000;
         ew.now = g.now;
@@ -145,7 +145,7 @@ struct Scene {
         g.pool5 = 5;
         g.size = 1;
         g.game_frames = 500;
-        g.demo = 1;
+        g.player_game = 1;
         w.size = 1;
         w.shift = 3;
         w.detail = 2;
@@ -174,15 +174,15 @@ struct Scene {
         r0.on_damage.set(kDamageGeneric);  // the placement's template, seg7:0x2652 [BYTES seg9:0x6624]
         w.pools.missile(0).age = 0x191;
         ShipRecord& s = w.ships[0];
-        s.bec = 1;
+        s.alive = 1;
         s.roster_index = -1;
         s.design_index = 0;
         s.weapon_slot = 1;
-        s.slots_cb() = 2;
+        s.slots = 2;
         s.fuel = 900;
-        s.w26 = s.w28 = s.w2a = s.w2c = 100;
-        set_byte_at(s, 0xb8 + 1, weapon);
-        set_byte_at(s, 0xae + 1, 20);
+        s.engine_health = s.gun_health = s.thruster_health = s.special_health = 100;
+        s.weapon[1] = is::lo8(weapon);
+        s.weapon_count[1] = 20;
         ObjectRecord& o = ship();
         o.x = 12800;
         o.y = 12800;
@@ -194,7 +194,7 @@ struct Scene {
         o.hit_sound = 0x0b;
         o.on_damage.set(kDamageShip);
         weapon_system(mc);
-        if (selected != -2) set_byte_at(s, 0xb8 + 1, selected);
+        if (selected != -2) s.weapon[1] = is::lo8(selected);
     }
     ~Scene() {
         missile_state().words = saved;
@@ -236,8 +236,8 @@ struct Scene {
     }
     // One wave frame's effect loop (seg7:0x972-0x991): the entries 0 ... DGROUP:0x9434.
     void effects_pass() {
-        if (w.w9430 <= 0) return;
-        for (int k = 0; k <= w.w9434 && k < kEffectCount; ++k) effect_frame(ec, k);
+        if (w.effect_count <= 0) return;
+        for (int k = 0; k <= w.last_effect && k < kEffectCount; ++k) effect_frame(ec, k);
     }
     // The effect passes until the blast dispatches (or `limit`); the number of them.
     int until_blast(int limit = 12) {
@@ -276,7 +276,7 @@ void MisHost::touch(int ship, std::int16_t pr) {
 const VisibilityGlobals* MisHost::visible() { return &s->vis; }
 void CapHost::sound(int id, int pool, int rec, int) { s->sounds.push_back({id, pool, rec}); }
 std::int16_t CapHost::weapon_word(int w, int off) { return s->st.words.word(w, off); }
-void CapHost::seg12_129e(int pool, int rec) { s->dissolves.push_back({pool, rec}); }
+void CapHost::pod_dissolve(int pool, int rec) { s->dissolves.push_back({pool, rec}); }
 World* FrameHost::frame_world(Pools& p) { return &s->w.pools == &p ? &s->w : nullptr; }
 const VisibilityGlobals* FrameHost::visible_list() { return &s->vis; }
 CollideHost& FrameHost::collide_host() { return s->col; }
@@ -309,7 +309,7 @@ TEST_CASE("hits: the launch gives the missile record the words the contact chain
         CHECK(sc.missile().mass == 20);
         CHECK((sc.missile().on_destroy.get() == kDestroyPickup) == (k.on_destroy_pickup != 0));
         CHECK(sc.entry().weapon == k.w);
-        CHECK((sc.missile().b53 != 0) == (k.w == 16));  // `capturable` [BYTES seg11:0x8127]
+        CHECK((sc.missile().capturable != 0) == (k.w == 16));  // `capturable` [BYTES seg11:0x8127]
     }
 }
 
@@ -328,7 +328,7 @@ TEST_CASE("hits: the DUMB MISSILE's life-end explosion at pass 55: seg12:0x274a,
     CHECK(sc.sounds[0].id == 0x45);
     CHECK(sc.sounds[0].pool == 6);
     CHECK(sc.sounds[0].rec == 0);
-    CHECK(sc.w.w9430 == 8);
+    CHECK(sc.w.effect_count == 8);
     CHECK(sc.w.effects[0].type == 4);
     CHECK(sc.w.effects[0].end == 10);
     CHECK(sc.w.effects[0].pool == 6);
@@ -341,7 +341,7 @@ TEST_CASE("hits: the DUMB MISSILE's life-end explosion at pass 55: seg12:0x274a,
     sc.ship_at_distance(100);
     sc.ship().mass = 391;
     const std::uint32_t score = sc.w.score;
-    const std::int16_t w9432 = sc.w.w9432;
+    const std::int16_t violence = sc.w.violence;
     for (int i = 1; i <= 5; ++i) {
         sc.effects_pass();
         CHECK(sc.hits.empty());  // no blast on effect calls 1 ... 5
@@ -357,12 +357,12 @@ TEST_CASE("hits: the DUMB MISSILE's life-end explosion at pass 55: seg12:0x274a,
     // The launcher's own ship takes the hit: its design sound, the tumble 600 ms (12 · 36 < 600).
     REQUIRE(sc.sounds.size() == 2);
     CHECK(sc.sounds[1].id == 0x0b);
-    CHECK(sc.S().be2 == 1);
+    CHECK(sc.S().tumbling == 1);
     CHECK(sc.S().lockout.get() == sc.g.now + 600u);
-    CHECK(sc.S().w26 < 100);
+    CHECK(sc.S().engine_health < 100);
     // The launcher is the credit: no score, no DGROUP:0x9432, no record of a player's hit.
     CHECK(sc.w.score == score);
-    CHECK(sc.w.w9432 == w9432);
+    CHECK(sc.w.violence == violence);
     CHECK(sc.cg.hit_time == 0u);
     // The push, after the dispatch: v = (lo16(250·8) / (100 / 10)) / ((391 + 100) / 100) = 200 / 4
     // = 50, vx += 50·100 / 100 [BYTES seg8:0x5bbe-0x5c98].
@@ -436,7 +436,7 @@ TEST_CASE("hits: the blast's range is (min(B, 7) + 8)·15 and its amount lo16(15
     q.until_blast(7);
     REQUIRE(q.hits.size() == 1);
     CHECK(q.hits[0].amount == -120);
-    CHECK(q.S().be2 == 1);
+    CHECK(q.S().tumbling == 1);
     CHECK(q.S().lockout.get() == q.g.now + 1440u);
 }
 
@@ -531,11 +531,11 @@ TEST_CASE("hits: THROWING STARS die on a total damage of 4 (max_damage 3), not 3
     CHECK(sc.contact(0, 3) == 0);
     CHECK(sc.missile().damage == 3);
     CHECK(sc.missile().state == 0);
-    CHECK(sc.w.w9430 == 0);
+    CHECK(sc.w.effect_count == 0);
     CHECK(sc.contact(0, 1) == 1);  // 4 > 3
     CHECK(sc.missile().state == 1);
     CHECK(sc.entry().weapon == -1);
-    CHECK(sc.w.w9430 > 0);
+    CHECK(sc.w.effect_count > 0);
     // A missile that already exceeds its maximum is not hurt again and returns 0.
     Scene q(11);
     CHECK(q.contact(0, 2) == 1);  // 2 > 1
@@ -552,7 +552,7 @@ TEST_CASE("hits: a BEER BOTTLE destroyed by a contact breaks up: SHATTER 0x1f, a
     CHECK(sc.sounds_of(0x1f) == 1);
     CHECK(sc.sounds_of(0x45) == 0);
     CHECK(sc.entry().weapon == 18);  // a break-up keeps the entry [BYTES seg7:0x2e02]
-    REQUIRE(sc.w.w9430 == 1);
+    REQUIRE(sc.w.effect_count == 1);
     const EffectEntry& e = sc.w.effects[0];
     CHECK(e.type == 6);
     CHECK(e.frame == 1);
@@ -586,11 +586,11 @@ TEST_CASE("hits: a BEER BOTTLE destroyed by a contact breaks up: SHATTER 0x1f, a
     q.w.effects[0].frame = 3;
     q.w.effects[0].end = 20;
     q.w.effects[0].type = 6;
-    q.w.w9430 = 1;
+    q.w.effect_count = 1;
     q.contact(0, 2);
     CHECK(q.w.effects[1].type == 6);
     CHECK(q.w.effects[1].step == 2);
-    CHECK(q.w.w9430 == 2);
+    CHECK(q.w.effect_count == 2);
 }
 
 TEST_CASE("hits: SPUD MISSILES and BOOMERANGS break up and blast at frame 5, the boomerang holder is not dispatched [BYTES seg7:0x2e24-0x3079 seg8:0x5b49-0x5b77 seg8:0x5bb2 seg8:0x5bbe-0x5c98]") {
@@ -604,7 +604,7 @@ TEST_CASE("hits: SPUD MISSILES and BOOMERANGS break up and blast at frame 5, the
         sc.ship_at_distance(194);
         CHECK(sc.until_blast(8) == 5);
         CHECK(sc.hits.size() == 1);
-        CHECK(sc.S().be2 == 1);  // the launcher is tumbled by its own spud
+        CHECK(sc.S().tumbling == 1);  // the launcher is tumbled by its own spud
     }
     // BOOMERANGS: FLANGE 0x1a; a ship whose selected weapon has end kind 6 is not dispatched, but
     // still gets the heat and the push; any other selection is.
@@ -621,14 +621,14 @@ TEST_CASE("hits: SPUD MISSILES and BOOMERANGS break up and blast at frame 5, the
         CHECK(sc.ship().flame == 4);
         CHECK(sc.ship().vx > 0);
         if (selected == 19) {
-            CHECK(sc.S().be2 == 0);
+            CHECK(sc.S().tumbling == 0);
             CHECK(sc.sounds_of(0x0b) == 0);
-            CHECK(sc.S().w26 == 100);
+            CHECK(sc.S().engine_health == 100);
             CHECK(sc.S().lockout.get() == 0u);
         } else {
-            CHECK(sc.S().be2 == 1);
+            CHECK(sc.S().tumbling == 1);
             CHECK(sc.sounds_of(0x0b) == 1);
-            CHECK(sc.S().w26 < 100);
+            CHECK(sc.S().engine_health < 100);
             CHECK(sc.S().lockout.get() == sc.g.now + 600u);
         }
     }
@@ -643,7 +643,7 @@ TEST_CASE("hits: a fragment's blast reads a freed entry, W(-1)+0x24 is never 6: 
     sc.ship_at_distance(100);
     sc.until_blast(8);
     REQUIRE(sc.hits.size() == 1);
-    CHECK(sc.S().be2 == 1);
+    CHECK(sc.S().tumbling == 1);
     CHECK(sc.sounds_of(0x0b) == 1);
 }
 
@@ -654,7 +654,7 @@ TEST_CASE("hits: MINES and DEATH HEADS blast the launcher that laid them; the tu
         sc.missile().x = 4000;
         sc.missile().y = 4000;
         // The life end, not a contact: age to lifetime - 1 (a mine is 64, a head 200).
-        const int life = sc.st.words.word(w, wofs::kLifetime);
+        const int life = sc.st.words.word(w, ww::kLifetime);
         sc.entry().age = static_cast<std::int16_t>(life - 1);
         sc.entry().lock = 1;
         sc.run();
@@ -662,16 +662,16 @@ TEST_CASE("hits: MINES and DEATH HEADS blast the launcher that laid them; the tu
         CHECK(sc.entry().weapon == -1);
         CHECK(sc.entry().age == life);
         sc.ship_at_distance(110);
-        const std::int16_t w9432 = sc.w.w9432;  // the launch's own += 3 (W+0x46 = 0)
+        const std::int16_t violence = sc.w.violence;  // the launch's own += 3 (W+0x46 = 0)
         sc.until_blast(8);
         REQUIRE(sc.hits.size() == 1);
         CHECK(sc.hits[0].p == kPoolShips);
         // a@100·Mm = 540 at B 6; the player's Mm 15: 15·lo16(3600 / 110) / 15 = 32.
         CHECK(sc.hits[0].amount == -32);
-        CHECK(sc.S().be2 == 1);
+        CHECK(sc.S().tumbling == 1);
         CHECK(sc.S().lockout.get() == sc.g.now + 600u);
-        CHECK(sc.cg.w0b0c == 1);  // set again after the dispatcher call
-        CHECK(sc.w.w9432 == w9432);
+        CHECK(sc.cg.hit_alerts == 1);  // set again after the dispatcher call
+        CHECK(sc.w.violence == violence);
     }
 }
 
@@ -753,8 +753,8 @@ void frame(Scene& sc) {
 
 TEST_CASE("hits: a DOUGHNUT eaten by the player: 1200 ms tumble, fuel + 20 up to the tank, 0x71, the dissolve [BYTES seg12:0x37e-0x3ab seg13:0x1e8d-0x1f5e]") {
     Scene sc(16);
-    REQUIRE(sc.missile().b53 == 1);
-    REQUIRE(sc.st.words.word(16, 0x42) != 0);
+    REQUIRE(sc.missile().capturable == 1);
+    REQUIRE(sc.st.words.word(16, ww::kTumbles) != 0);
     doughnut_over_ship(sc, 120);
     sc.S().fuel = 900;
     frame(sc);
@@ -764,7 +764,7 @@ TEST_CASE("hits: a DOUGHNUT eaten by the player: 1200 ms tumble, fuel + 20 up to
     CHECK(sc.missile().race_status == 10);  // +0x51
     CHECK(sc.missile().state == 1);
     CHECK(sc.missile().blast_size == 0);  // +0x48 = the ship
-    CHECK(sc.S().be2 == 1);
+    CHECK(sc.S().tumbling == 1);
     CHECK(sc.S().lockout.get() == sc.g.now + 1200u);
     CHECK(sc.ship().angle == 1);
     CHECK(sc.S().fuel == 920);
@@ -804,7 +804,7 @@ TEST_CASE("hits: a cloaked ship gets nothing from a doughnut, a shielded one bou
     {
         Scene sc(16);
         doughnut_over_ship(sc, 120);
-        sc.S().be8 = 1;
+        sc.S().cloaked = 1;
         sc.S().fuel = 900;
         frame(sc);
         CHECK(sc.touches.size() == 1);
@@ -818,7 +818,7 @@ TEST_CASE("hits: a cloaked ship gets nothing from a doughnut, a shielded one bou
     {
         Scene sc(16);
         doughnut_over_ship(sc, 120);
-        sc.S().bea = 1;
+        sc.S().shielded = 1;
         sc.S().fuel = 900;
         frame(sc);
         CHECK(sc.touches.empty());

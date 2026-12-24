@@ -13,6 +13,7 @@
 #include "briefing/lang_format.h"
 #include "gfx/pad.h"
 #include "world/ambulance.h"
+#include "world/design_words.h"
 #include "world/record_checks.h"
 #include "world/world.h"
 
@@ -76,11 +77,11 @@ bool visit_pace_slow(const VisitState& v) { return v.phase == 1 && v.descent == 
 
 namespace {
 
-ShipRecord& served(VisitCtx& c) { return c.w.ship(c.w.w952e); }
+ShipRecord& served(VisitCtx& c) { return c.w.ship(c.w.served_ship); }
 ShipRecord& player(VisitCtx& c) { return c.w.ship(c.w.player); }
 std::int16_t dword(VisitCtx& c, int design, int off) { return c.ph.design_word(design, off); }
-std::int16_t tank_of(VisitCtx& c, const ShipRecord& s) { return dword(c, s.design_index, 0x1e); }
-std::int16_t row_of(VisitCtx& c, const ShipRecord& s, int k) { return dword(c, s.design_index, 0x22 + 2 * k); }
+std::int16_t tank_of(VisitCtx& c, const ShipRecord& s) { return dword(c, s.design_index, desw::kTank); }
+std::int16_t row_of(VisitCtx& c, const ShipRecord& s, int k) { return dword(c, s.design_index, desw::kLampRow + 2 * k); }
 
 // seg10:0xa332(DGROUP:0x6db8, id, 1, args...).
 void fmt(VisitCtx& c, int id, const std::vector<FArg>& args) {
@@ -89,7 +90,7 @@ void fmt(VisitCtx& c, int id, const std::vector<FArg>& args) {
 }
 // The %D arguments (pool 14, the served ship, type 1) with the name seg3:0x1542 gives.
 std::vector<FArg> served_d(VisitCtx& c) {
-    return {FArg(c.h.ship_name(c.w.w952e)), FArg(static_cast<int>(c.w.w952e)), FArg(1)};
+    return {FArg(c.h.ship_name(c.w.served_ship)), FArg(static_cast<int>(c.w.served_ship)), FArg(1)};
 }
 // seg9:0x95f4(id): LoadString(DGROUP:0x9212, id, DGROUP:0x6db8, 0x5a) [BYTES seg9:0x95f4].
 void load(VisitCtx& c, int id) {
@@ -267,7 +268,7 @@ void landing(VisitCtx& c) {
     // The scene unless DGROUP:0x928 (verified claims 55-56). The jet's words DGROUP:0x92d6 =
     // trunc(22·H/100), DGROUP:0x92d8 = H - 10 and, with the scene, DGROUP:0x92de = out +6 and
     // DGROUP:0x92d6 = out +0xa - 0x28 are the screen's, which alone reads them (hud/visit_win32.h
-    // VisitGdi d92d6 / d92d8 / d92de) [BYTES seg15:0x314b-0x318f seg15:0x3192-0x3199
+    // VisitGdi end_y / start_y / clip_bottom) [BYTES seg15:0x314b-0x318f seg15:0x3192-0x3199
     // seg15:0x3248-0x325a seg15:0x34f9] (review M1).
     (void)c.scr.landing_scene(v.lay, slow, v.demon == 0, v.fast == 0);
     v.descent = 0;  // [BYTES seg15:0x354b]
@@ -445,7 +446,7 @@ void visit_click(VisitCtx& c, int x, int y, int esc) {
         return;
     }
     if (c.h.limited()) {
-        c.h.box_2322();  // seg16:0x68d6(DGROUP:0x9532, 2322, -1) [BYTES seg16:0x640c-0x6423]
+        c.h.limited_edition_box();  // seg16:0x68d6(DGROUP:0x9532, 2322, -1) [BYTES seg16:0x640c-0x6423]
         return;
     }
     if (v.left_mode == 3 || v.left_mode == 4) {
@@ -498,7 +499,7 @@ void visit_free_spot(VisitCtx& c, std::int16_t& x, std::int16_t& y) {
         for (int p = 0; p <= w.roles.ships && good; ++p) {
             if (p == 7) continue;
             for (int k = 0; k < w.pools.in_use(p) && k < w.pools.records(p); ++k) {
-                if (p == w.roles.ships && k == w.w952e) continue;
+                if (p == w.roles.ships && k == w.served_ship) continue;
                 const ObjectRecord& o = w.pools.rec(p, k);
                 // The bounds tests sit inside the record loop (s3-visit.md 1.8) [BYTES
                 // seg16:0x1c84-0x1cf7].
@@ -535,7 +536,7 @@ void visit(VisitCtx& c, int repaint) {
     if (s.dlg != 0) return;  // DGROUP:0x9532 (verified claim 1) [BYTES seg16:0xd3b-0xd40]
     // [BYTES seg16:0xd44-0xd6b] (verified claim 3)
     if (c.h.ctrl_held() && v.left_on == 0 && v.descent != 1) v.fast = 1;
-    if (c.h.w8f70() > 1) v.fast = 1;
+    if (c.h.quick_intro() > 1) v.fast = 1;
     const std::uint32_t now = c.h.now();
     ShipRecord& S = served(c);
     bool advance = true;  // the cases that `break` reach seg16:0x17f5: phase++
@@ -550,8 +551,8 @@ void visit(VisitCtx& c, int repaint) {
         {
             // s4 of the player's roster record (bytes +0x7a, +0x7b) [BYTES seg16:0xdc1-0xdea].
             const ShipRecord& P = player(c);
-            const int a = static_cast<std::int8_t>(c.ph.roster_byte(P.roster_index, 0x7a));
-            const int b = static_cast<std::int8_t>(c.ph.roster_byte(P.roster_index, 0x7b));
+            const int a = static_cast<std::int8_t>(c.ph.roster_byte(P.roster_index, rosw::kSize));
+            const int b = static_cast<std::int8_t>(c.ph.roster_byte(P.roster_index, rosw::kGap));
             v.s4 = mul16(add16(lo16(a), idiv16(lo16(b - 6), 2)), 4);
         }
         {
@@ -561,9 +562,9 @@ void visit(VisitCtx& c, int repaint) {
             v.lay = visit_layout(c.w.W, ch > 0 ? ch : c.w.H, c.w.H);
         }
         landing(c);  // seg15:0x302e
-        if (c.w.w952e == c.w.player) {
-            c.w.w1e84 = 0;  // [BYTES seg16:0xdae]
-            c.w.w1e80 = 0;  // [BYTES seg16:0xdb2]
+        if (c.w.served_ship == c.w.player) {
+            c.w.scores_due = 0;  // [BYTES seg16:0xdae]
+            c.w.wave_end_due = 0;  // [BYTES seg16:0xdb2]
         }
         // DGROUP:0x952c keeps phase 0's value until seg15:0x374c(1)'s seg16:0x1f78 opens the left
         // monitor's record (descent, visit_panels), so Ctrl counts at this frame and at the
@@ -613,7 +614,7 @@ void visit(VisitCtx& c, int repaint) {
         break;
     case 6: {  // "%S REQUIRED" [BYTES seg16:0x1051-0x1112] (verified claim 19)
         if (v.demon != 0) {
-            v.d1c48 = 0;
+            v.tick_due = 0;
             v.phase = 60;  // [BYTES seg16:0x1ac7] (verified claim 20)
             advance = false;
             break;
@@ -643,10 +644,10 @@ void visit(VisitCtx& c, int repaint) {
     }
     case 8:  // [BYTES seg16:0x1115-0x116d] (verified claim 21)
         ++v.phase;
-        if (S.resources() < 1)
+        if (S.resources < 1)
             fmt(c, 2527, served_d(c));  // "%D HAS NO RESOURCES..."
         else
-            fmt(c, 1173, {FArg(briefing::hundredths_text(S.resources(), 2))});  // seg6:0x1010(res, 100, 2)
+            fmt(c, 1173, {FArg(briefing::hundredths_text(S.resources, 2))});  // seg6:0x1010(res, 100, 2)
         advance = false;
         break;
     case 10:  // [BYTES seg16:0x1170-0x11bb] (verified claims 22-23)
@@ -659,24 +660,24 @@ void visit(VisitCtx& c, int repaint) {
             a.lift = 15;       // DGROUP:0x9e47
             a.busy = 0;        // DGROUP:0x111e
         }
-        v.d1c44 = now + 0x9c4;  // 2500 ms
-        s.weapons = static_cast<std::int8_t>(S.slots_cb());  // DGROUP:0x958e
-        if (S.resources() < 1) {
+        v.transfer_due = now + 0x9c4;  // 2500 ms
+        s.weapons = static_cast<std::int8_t>(S.slots);  // DGROUP:0x958e
+        if (S.resources < 1) {
             v.phase = 13;
             advance = false;
         }
         break;
     case 11:  // [BYTES seg16:0x11be-0x11e9] (verified claim 24)
-        if (deadline_passed(v.d1c44, now)) {
+        if (deadline_passed(v.transfer_due, now)) {
             ++v.phase;
-            v.d1c44 = now + 1000;
+            v.transfer_due = now + 1000;
             load(c, 1174);  // "TRANSFER COMPLETE. "
         }
         advance = false;
         break;
     case 13:  // credit += resources [BYTES seg16:0x11ec-0x122f]
-        set_credit(S, credit_of(S) + S.resources());
-        S.set_resources(0);
+        set_credit(S, credit_of(S) + S.resources);
+        S.resources = 0;
         fmt(c, 1158, {FArg(briefing::hundredths_text(credit_of(S), 2))});  // seg6:0xf54(credit, 100, 2)
         break;
     case 15: {  // the dialog or the body chooser [BYTES seg16:0x1232-0x142d] (verified claims 25-30)
@@ -687,7 +688,7 @@ void visit(VisitCtx& c, int repaint) {
             v.monitor_saved = true;
             if (c.player_game) c.h.sound(0x13);
             const ShipRecord& P = player(c);
-            v.wings_refit = (P.be5 == 0 || (sbyte_at(P, 0xac) != 0 && sbyte_at(P, 0xad) != 0)) ? 0 : 1;
+            v.wings_refit = (P.has_pull_off_wings == 0 || (P.wing0 != 0 && P.wing1 != 0)) ? 0 : 1;
             if (v.left_mode == 1) v.left_mode = 4;
             if (s.alive == 0) {
                 s.dlg = 1;  // blocks re-entry
@@ -735,12 +736,12 @@ void visit(VisitCtx& c, int repaint) {
         fmt(c, 1175, {FArg(2516)});  // "BASIC REPAIRS IN PROGRESS.."
         break;
     case 24: {  // basic repairs every 50 ms [BYTES seg16:0x145c-0x1547] (verified claim 34)
-        if (!deadline_passed(v.d1c48, now)) {
+        if (!deadline_passed(v.tick_due, now)) {
             advance = false;
             break;
         }
-        for (int k = 0; k < 3; ++k) c.ph.set_roster_byte(c.w.player_roster, 0x38 + k, 100);  // DGROUP:0x931c's record
-        v.d1c48 = now + 0x32;
+        for (int k = 0; k < 3; ++k) c.ph.set_roster_byte(c.w.player_roster, rosw::kSystems + k, 100);  // DGROUP:0x931c's record
+        v.tick_due = now + 0x32;
         bool done = true;
         for (int k = 0; k < 3; ++k)
             if (repair_step(c, k)) done = false;
@@ -755,18 +756,18 @@ void visit(VisitCtx& c, int repaint) {
         }
         fmt(c, 1175, {FArg(2517)});  // "WING REPAIR IN PROGRESS.."
         ShipRecord& P = player(c);
-        set_byte_at(P, 0xad, 1);
-        set_byte_at(P, 0xac, 1);
+        P.wing1 = 1;
+        P.wing0 = 1;
         const int r = c.w.player_roster;
-        c.ph.set_roster_byte(r, 0x73, 1);
-        c.ph.set_roster_byte(r, 0x72, c.ph.roster_byte(r, 0x73));
-        P.w24 = P.w0a;
-        c.ph.set_roster_byte(r, 0x74, static_cast<std::uint8_t>(P.w0a));
-        if (P.w24 == 2) {
-            set_byte_at(P, 0xe1, 1);
-            set_byte_at(P, 0xe0, 1);
+        c.ph.set_roster_byte(r, rosw::kWing1, 1);
+        c.ph.set_roster_byte(r, rosw::kWing0, c.ph.roster_byte(r, rosw::kWing1));
+        P.barrels = P.guns;
+        c.ph.set_roster_byte(r, rosw::kBarrels, static_cast<std::uint8_t>(P.guns));
+        if (P.barrels == 2) {
+            P.barrel1_alive = 1;
+            P.barrel0_alive = 1;
         }
-        c.ph.set_roster_byte(r, 0x3b, 100);
+        c.ph.set_roster_byte(r, rosw::kWings, 100);
         break;
     }
     case 26:  // [BYTES seg16:0x15e3] (verified claim 36)
@@ -782,12 +783,12 @@ void visit(VisitCtx& c, int repaint) {
         visit_pad(c, 1, 1);
         break;
     case 29: {  // the wing repair every 50 ms [BYTES seg16:0x161a-0x16e2]
-        if (!deadline_passed(v.d1c48, now)) {
+        if (!deadline_passed(v.tick_due, now)) {
             advance = false;
             break;
         }
-        c.ph.set_roster_byte(c.w.player_roster, 0x3b, 100);
-        v.d1c48 = now + 0x32;
+        c.ph.set_roster_byte(c.w.player_roster, rosw::kWings, 100);
+        v.tick_due = now + 0x32;
         if (repair_step(c, 3)) {
             advance = false;
             break;
@@ -817,11 +818,11 @@ void visit(VisitCtx& c, int repaint) {
         fmt(c, 2540, served_d(c));  // "REFUELING %D..."
         break;
     case 35: {  // the refuel every 50 ms, to the PLAYER's tank [BYTES seg16:0x1748-0x17f1]
-        if (!deadline_passed(v.d1c48, now)) {
+        if (!deadline_passed(v.tick_due, now)) {
             advance = false;
             break;
         }
-        v.d1c48 = now + 0x32;
+        v.tick_due = now + 0x32;
         const std::int16_t tank = tank_of(c, player(c));
         bool done = true;
         if (S.fuel < tank) {
@@ -957,7 +958,7 @@ void visit(VisitCtx& c, int repaint) {
         break;
     case 58: {  // the charge, no floor [BYTES seg16:0x1ab9-0x1afd]
         if (s.cost == 0 && s.sold_total == 0) {
-            v.d1c48 = 0;
+            v.tick_due = 0;
             v.phase = 60;
             advance = false;
             break;
@@ -971,14 +972,14 @@ void visit(VisitCtx& c, int repaint) {
     }
     case 59:  // [BYTES seg16:0x1b00-0x1b14]
         visit_type(c, 0, 0);
-        v.d1c48 = 0;
+        v.tick_due = 0;
         advance = false;
         break;
     case 60:  // two clocks: armed from GetCurrentTime, tested on DGROUP:0x1e50 (verified claim 43)
-        if (v.d1c48 == 0) {
-            v.d1c48 = c.h.current_time() + (v.demon != 0 ? 6000 : 1000);
+        if (v.tick_due == 0) {
+            v.tick_due = c.h.current_time() + (v.demon != 0 ? 6000 : 1000);
             advance = false;
-        } else if (!deadline_passed(v.d1c48, now)) {
+        } else if (!deadline_passed(v.tick_due, now)) {
             advance = false;
         }
         break;
@@ -1015,7 +1016,7 @@ void visit(VisitCtx& c, int repaint) {
             break;
         }
         ambulance_state().dist = 1200;  // DGROUP:0x9e4b [BYTES seg16:0x1bfb] (M4 s3 fixer)
-        ObjectRecord& so = c.w.ship_object(c.w.w952e);
+        ObjectRecord& so = c.w.ship_object(c.w.served_ship);
         ObjectRecord& amb = c.w.pools.rec(kPool7, 0);
         so.state = 1;   // [BYTES seg16:0x1bfb]
         amb.state = 1;  // [BYTES seg16:0x1c05]

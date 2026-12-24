@@ -68,7 +68,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d, int kind);
 void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill);
 
 // ---- seg8:0x7ce0(T pool, T rec, a, res), near [BYTES seg8:0x7ce0-0x7d66] (verified claims 30, 31)
-// n = Σ over the 8 hit-history entries (World::w937a, hit_pool, hit_rec) naming (T pool, T rec)
+// n = Σ over the 8 hit-history entries (World::hit_stamp, hit_pool, hit_rec) naming (T pool, T rec)
 // of 1 (word 0) and 3 (frame#/10 − sext(word) with high word 0 and low word below 20); n > 6
 // calls the kill scorer seg8:0x7be8(T pool, T rec, a, res).
 void assist_score(CollideCtx& x, int tp, int tr, std::int16_t a, std::int16_t res);

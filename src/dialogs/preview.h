@@ -48,7 +48,7 @@ struct ShipBitmap {
     Image image;  // the whole recoloured body strip
     int w = 0;    // DGROUP:0x1544[slot]: bmHeight
 };
-ShipBitmap ship_bitmap(const fmt::Dib& body, int body_id, int a, int b, int body_1a, int flags);
+ShipBitmap ship_bitmap(const fmt::Dib& body, int body_id, int a, int b, int body_wing_band, int flags);
 
 // seg10:0x2c68(slot) on the 96 × 96 client: PatBlt(3, 3, 90, 90, BLACKNESS), then with a bitmap
 // the 2× stretch of its w × w cell at (0, 0) to (48 - w, 48 - w), plain pixel doubling as every

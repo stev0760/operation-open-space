@@ -3,26 +3,18 @@
 #include "world/world.h"
 
 #include "world/hazard_blocks.h"
+#include "world/pilot.h"
 #include "world/player_sheet.h"
-#include "world/record_bytes.h"
 
 #include <cstring>
 #include <utility>
 
 namespace is::world {
 
-// The raw accessors go through record_bytes.h: an offset outside the record reads 0 and loses
-// the write [DESIGN ADR 0016 decision 2].
-std::int16_t word_at(const ShipRecord& s, int off) { return record_word(s, off); }
-void set_word_at(ShipRecord& s, int off, int v) { set_record_word(s, off, lo16(v)); }
-std::int8_t sbyte_at(const ShipRecord& s, int off) { return s8(record_byte(s, off)); }
 std::int8_t selected_weapon(const ShipRecord& s) {
-    const int off = 0xb8 + s.weapon_slot;
-    return off >= 0xb8 && off < static_cast<int>(sizeof(ShipRecord)) ? sbyte_at(s, off) : std::int8_t{-1};
+    const int off = pw::kWeapon0 + s.weapon_slot;
+    return off >= pw::kWeapon0 && off < static_cast<int>(sizeof(ShipRecord)) ? ship_sb(s, off) : std::int8_t{-1};
 }
-void set_byte_at(ShipRecord& s, int off, int v) { set_record_byte(s, off, lo8(v)); }
-std::int16_t word_at(const ObjectRecord& r, int off) { return record_word(r, off); }
-void set_word_at(ObjectRecord& r, int off, int v) { set_record_word(r, off, lo16(v)); }
 
 std::int16_t distance_cells(std::int16_t x1, std::int16_t y1, std::int16_t x2, std::int16_t y2,
                             std::int16_t& dx, std::int16_t& dy, std::int16_t cells_x,

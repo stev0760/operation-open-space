@@ -34,11 +34,11 @@ struct Rig {
         s.thrust = 60;
         s.drag = 10;
         s.fuel = 600;
-        s.w2a = 100;
+        s.thruster_health = 100;
         s.thrust_mult = 1;
         s.roster_index = -1;
         s.has_flame = 1;
-        s.bec = 1;
+        s.alive = 1;
         s.turn = 21;
         ObjectRecord& o = pools.rec(kPoolShips, 0);
         o.mass = 50;
@@ -113,7 +113,7 @@ TEST_CASE("flight: the integrator moves in 16 bits and wraps at 25600") {
     o.vy = 0;
     integrate(r.c, 3, pool_rec(kPoolShips, 0));
     CHECK(o.x == 25600);   // 1000 - 29536 < 0
-    r.g.dg_9130 = 1;       // seg18 mode: no wrap
+    r.g.inner_demon = 1;   // seg18 mode: no wrap
     o.x = 25590;
     o.vx = 20;
     integrate(r.c, 1, pool_rec(kPoolShips, 0));
@@ -123,15 +123,15 @@ TEST_CASE("flight: the integrator moves in 16 bits and wraps at 25600") {
 TEST_CASE("flight: the thrust's force and velocity change are 16-bit") {
     ShipRecord s{};
     s.thrust = 60;
-    s.w2a = 100;
+    s.thruster_health = 100;
     s.fuel = 600;
     s.roster_index = -1;
     CHECK(thrust_force(s, 0) == 60);
-    s.w2a = 0;
+    s.thruster_health = 0;
     CHECK(thrust_force(s, 0) == 20);  // T / 3
-    s.w2a = 30;                       // T - lo16((40 - 30) * 60) >> 6 = 60 - 9
+    s.thruster_health = 30;           // T - lo16((40 - 30) * 60) >> 6 = 60 - 9
     CHECK(thrust_force(s, 0) == 51);
-    s.w2a = 100;
+    s.thruster_health = 100;
     s.roster_index = 2;               // (lo16((b + 10) * 10) * T) / 100 with b = 5
     CHECK(thrust_force(s, 5) == 90);
     // Heading 0 at rest, T = 60, k = 1, m = 50: dvy = (lo16(-16 * 60) - 0) / 50 = -19
@@ -166,9 +166,9 @@ TEST_CASE("flight: the go flag's rules") {
     WaveGlobals g;
     g.now = 5000;
     s.fuel = 600;
-    s.w2a = 0;
+    s.thruster_health = 0;
     CHECK_FALSE(go_flag(s, g, 4, true));  // +0x2a = 0
-    s.w2a = 40;
+    s.thruster_health = 40;
     g.cycle = 2;
     CHECK_FALSE(go_flag(s, g, 4, true));  // +0x2a < 50 on DGROUP:0x95f6 < 4
     g.cycle = 4;
@@ -183,12 +183,12 @@ TEST_CASE("flight: the go flag's rules") {
     g.cycle = 6;
     CHECK_FALSE(go_flag(s, g, 4, true));
     CHECK(go_flag(s, g, 1, true));         // mode 1
-    s.w32 = 4;
-    s.w38 = 2;
+    s.goal_pool = 4;
+    s.goal_act = 2;
     CHECK_FALSE(go_flag(s, g, 4, true));   // the player in action mode
     CHECK(go_flag(s, g, 4, false));        // another ship
     s.fuel = 600;
-    s.w2a = 100;
+    s.thruster_health = 100;
     s.lockout.set(5001);
     CHECK_FALSE(go_flag(s, g, 4, true));   // lock-out after now
     s.lockout.set(4800);
@@ -395,15 +395,15 @@ TEST_CASE("flight: the design's thrust, drag, mass and turn word") {
         t.roster_index = -1;
         ObjectRecord u{};
         apply_flight_design(t, u, flight_design(12, 40, 30, 10, 7, 0, 0x1c), false, 0, 0);
-        CHECK(t.be3 == 1);
+        CHECK(t.shot_row == 1);
         apply_flight_design(t, u, flight_design(12, 40, 30, 10, 7, 0, 0x15), false, 0, 0);
-        CHECK(t.be3 == 0);
+        CHECK(t.shot_row == 0);
     }
     ShipRecord s{};
     s.roster_index = -1;
     ObjectRecord o{};
     apply_flight_design(s, o, d, false, 1234, 0);
-    CHECK(s.bec == 1);
+    CHECK(s.alive == 1);
     CHECK(s.thrust == 60);
     CHECK(s.thrust_mult == 1);
     CHECK(s.lockout.get() == 1234);

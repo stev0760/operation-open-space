@@ -307,7 +307,7 @@ TEST_CASE("size sites: the ship sheet at Size 2 is rendered 2x with sel 0 and do
     CHECK(out.stretches_into(images[kShipImageSlotBase]).empty());
     CHECK(b.bm_height == 314);
     // sel 1 (INI Quick): the 1x render doubled by seg10:0x6308.
-    set_byte_at(ship, 0xac, 0);
+    ship.wing0 = 0;
     req.sel = 1;
     const SheetBuild q = build_ship_sheet(out, images, ship, 0, req, pattern_render(651, 157));
     REQUIRE(q.rendered);
@@ -322,12 +322,12 @@ TEST_CASE("size sites: seg10:0x533a's weapon sheets at Size 0, the animation-4 s
     ImageSlotTable images{};
     Pools pools;
     WeaponWords words;
-    words.set_word(10, 0x0a, 1);
-    words.set_word(10, 0x06, 4);
-    words.set_word(10, -2, 150);
-    words.set_word(10, 0x26, 6);
-    words.set_word(8, 0x0a, 1);
-    words.set_word(8, -2, 370);
+    words.set_word(10, ww::kKind, 1);
+    words.set_word(10, ww::kAnim, 4);
+    words.set_word(10, ww::kGraphic, 150);
+    words.set_word(10, ww::kFrames, 6);
+    words.set_word(8, ww::kKind, 1);
+    words.set_word(8, ww::kGraphic, 370);
     DcId anim = kDcNone;
     const Anim4Renderer anim4 = [&](int k, int, int, int) {
         anim = out.create_image(138, 30);  // the animation-4 sheet seg10:0x4412 made
@@ -343,7 +343,7 @@ TEST_CASE("size sites: seg10:0x533a's weapon sheets at Size 0, the animation-4 s
     CHECK(out.size_of(images[0x31]) == WH{11, 11});
     // At Size 2 with sel 0 the scale flag rendered it; nothing more.
     ImageSlotTable fresh{};
-    words.set_word(8, -4, 0);
+    words.set_word(8, ww::kSlot, 0);
     REQUIRE(load_weapon_sheet(out, fresh, pools, words, 8, 0, 2, pattern_render(46, 46), anim4));
     CHECK(out.size_of(fresh[0x30]) == WH{46, 46});
     CHECK(out.stretches_into(fresh[0x30]).empty());
@@ -356,21 +356,21 @@ TEST_CASE("size sites: the rocks seg10:0x3a2e at Size 0, 1 and 2 (slots 6 ... 9,
         CAPTURE(size);
         SizedBlitter out;
         ImageSlotTable images{};
-        std::int16_t f740 = 7;
-        build_rock_images(out, images, f740, size);
+        std::int16_t small_rocks_aliased = 7;
+        build_rock_images(out, images, small_rocks_aliased, size);
         const auto s = [&](int k) { return out.size_of(images[static_cast<std::size_t>(k)]); };
         if (size == 1) {
             CHECK(s(6) == WH{869, 53});
             CHECK(s(7) == WH{869, 53});
             CHECK(s(8) == WH{473, 31});
             CHECK(s(9) == WH{473, 31});
-            CHECK(f740 == 0);
+            CHECK(small_rocks_aliased == 0);
         } else if (size == 0) {
             CHECK(s(6) == WH{434, 26});
             CHECK(s(7) == WH{434, 26});
             CHECK(s(8) == WH{236, 15});
             CHECK(s(9) == WH{236, 15});
-            CHECK(f740 == 0);
+            CHECK(small_rocks_aliased == 0);
             // WHITEONBLACK for the masks 6 and 8, COLORONCOLOR for 7 and 9.
             for (int k : {6, 7, 8, 9}) {
                 int mode = -1;
@@ -385,7 +385,7 @@ TEST_CASE("size sites: the rocks seg10:0x3a2e at Size 0, 1 and 2 (slots 6 ... 9,
             CHECK(s(7) == WH{1738, 106});
             CHECK(s(8) == WH{869, 53});
             CHECK(s(9) == WH{869, 53});
-            CHECK(f740 == 1);
+            CHECK(small_rocks_aliased == 1);
             CHECK_FALSE(out.was_deleted(images[8]));
             CHECK_FALSE(out.was_deleted(images[9]));
         }
@@ -443,14 +443,14 @@ TEST_CASE("size sites: effects, smoke, pods and the tank at Size 0 and 2") {
         // The whole chain through build_wave_images.
         SizedBlitter o2;
         ImageSlotTable im2{};
-        std::int16_t f740 = 0;
+        std::int16_t small_rocks_aliased = 0;
         wave_graphics() = WaveGraphics{};
-        build_wave_images(o2, im2, f740, 1, size);
+        build_wave_images(o2, im2, small_rocks_aliased, 1, size);
         CHECK(o2.size_of(im2[kSlotExplosion]) == (size == 0 ? WH{124, 26} : WH{496, 104}));
         CHECK(o2.size_of(im2[kSlotSmoke]) == (size == 0 ? WH{135, 11} : WH{540, 44}));
         CHECK(o2.size_of(im2[kSlotRockBig]) == (size == 0 ? WH{434, 26} : WH{1738, 106}));
         CHECK(o2.size_of(im2[kSlotGate]) == (size == 0 ? WH{83, 23} : WH{332, 92}));
-        CHECK(f740 == (size == 2 ? 1 : 0));
+        CHECK(small_rocks_aliased == (size == 2 ? 1 : 0));
         wave_graphics() = WaveGraphics{};
     }
     // Size 1: no StretchBlt into any of them.
@@ -483,10 +483,10 @@ TEST_CASE("size sites: graphic 230 in the debris strip seg13:0x447a and the burn
         SizedBlitter out;
         DebrisTable table{};
         SmokeRecords smoke{};
-        std::int16_t dg_9456 = 0;
+        std::int16_t smoke_count = 0;
         Pools pools;
         is::shell::Rng rng;
-        DebrisCtx c{table, smoke, dg_9456, pools, rng, 1, 0, 0, 0, 3, nullptr, {}, nullptr, {}};
+        DebrisCtx c{table, smoke, smoke_count, pools, rng, 1, 0, 0, 0, 3, nullptr, {}, nullptr, {}};
         c.size = 0;
         c.out = &out;
         DebrisEntry& e = table[0];
@@ -870,10 +870,10 @@ TEST_CASE("size sites: GDI's halving and doubling equal rescaled_sheet_pixels (W
                 for (int x = 0; x < px.w; ++x)
                     px.index[static_cast<std::size_t>(y) * px.w + x] = static_cast<std::uint8_t>(1 + (x * 7 + y * 13) % 250);
             ImageSlotTable table{};
-            std::int16_t f740 = 0;
+            std::int16_t small_rocks_aliased = 0;
             table[0x28] = b.create_image_from(px.w, px.h, px.index);
             REQUIRE(table[0x28] != kDcNone);
-            rescale_image(b, table, 0x28, kDcNone, -1, level, f740);
+            rescale_image(b, table, 0x28, kDcNone, -1, level, small_rocks_aliased);
             const SheetPixels want = rescaled_sheet_pixels(px, level);
             int w = 0, h = 0;
             REQUIRE(b.image_size(table[0x28], w, h));

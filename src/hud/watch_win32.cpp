@@ -224,7 +224,7 @@ public:
         return !s.empty() && s[0] == '2' ? 1 : 0;
     }
     int missile_weapon(int rec) const override { return world::current().pools.missile(rec).weapon; }
-    int weapon_name(int wpn) const override { return world::missile_state().words.word(wpn, 0); }
+    int weapon_name(int wpn) const override { return world::missile_state().words.word(wpn, world::ww::kName); }
     void think(int s) override {
         if (watch_links().think) return watch_links().think(s);
         todo_once("seg4:0x78 from the demo's give-up in seg3:0x1d0a", "seg3:0x2226");
@@ -291,7 +291,7 @@ public:
     std::string attitude_words(int v) override {
         if (!hud()) return {};
         hud()->info().attitude_text(v);  // seg11:0x3f2e into DGROUP:0x93e0
-        return hud()->info().text_93e0();
+        return hud()->info().attitude_line();
     }
     std::string lang(int id) override { return app::store_string(id, "watch: "); }
     bool monochrome() const override { return false; }  // DGROUP:0x90ee: the 8-bit surface [DESIGN ADR 0007]
@@ -307,52 +307,52 @@ public:
         world::Pools& pools = world::current().pools;
         for (int k = before; k < g_text.bad_index; ++k) pools.bad_index_count = world::add16(pools.bad_index_count, 1);
     }
-    const std::string& line1() const override { return g_text.w8694; }
-    const std::string& line2() const override { return g_text.w86d0; }
+    const std::string& line1() const override { return g_text.watch_line1; }
+    const std::string& line2() const override { return g_text.watch_line2; }
     void clear_lines() override {
-        g_text.w8694.clear();
-        g_text.w86d0.clear();
+        g_text.watch_line1.clear();
+        g_text.watch_line2.clear();
     }
     std::string name(int caps, int pool, int rec, int mode) override {
         return object_name(world::current(), g_act_host, caps, pool, rec, mode);
     }
-    std::string pilot_name(int s) override { return pilot_name_8e60(world::current(), g_act_host, s); }
+    std::string pilot_name(int s) override { return ship_pilot_name(world::current(), g_act_host, s); }
     bool cell(int p, int r, CellInputs& out) override {
         if (p < 0 || p >= world::kPoolCount || r < 0 || r >= world::current().pools.records(p)) return false;
         const world::ObjectRecord& o = world::current().pools.rec(p, r);
         out = CellInputs{};
-        out.kind = target_kind_371c(p, r);
+        out.kind = target_kind(p, r);
         out.ship_pool = world::current().roles.ships;
         out.detail = world::current().detail;
         // DGROUP:0x131c, INI ShipAnim (default 1): a ship's cell turns with its heading and
         // glints [BYTES seg6:0xd0a seg13:0x5b0d seg13:0x5c67] (fixer: was 0).
-        out.dg_131c = g.ini ? g.ini->get_int(settings::kGameSection, "ShipAnim", 1) : 1;
+        out.ship_anim = g.ini ? g.ini->get_int(settings::kGameSection, "ShipAnim", 1) : 1;
         out.obj.state = o.state;
         out.obj.extent = o.extent;
         out.obj.size = o.size;
         out.obj.gap = o.gap;
         out.obj.src_y = o.src_y;
-        out.obj.b51 = o.race_status;
+        out.obj.race_status = o.race_status;
         if (p == 0 && r < world::kIconRecords) {
             const world::IconRecord& ic = world::current().icons[static_cast<std::size_t>(r)];
-            out.icon.w00 = ic.w00;
-            out.icon.w02 = ic.w02;
-            out.icon.w19 = ic.w19;
+            out.icon.effect_countdown = ic.effect_countdown;
+            out.icon.flame_frame = ic.flame_frame;
+            out.icon.shattered = ic.shattered;
             fill_fragment_inputs(r, out);
         }
         if (p == 7 && world::current().pools.records(7) > 0)
-            out.pool7_w10 = world::word_at(world::current().pools.rec(7, 0), 0x10);
+            out.pool7_src_x = world::current().pools.rec(7, 0).src_x;
         const bool ship = p == world::current().roles.ships && r < world::kShipCount;
         if (ship) {
             const world::ShipRecord& s = world::current().ships[static_cast<std::size_t>(r)];
             out.ship_slot = s.sprite_slot;
-            out.cloaked = s.be8;
-            out.obj_w28 = world::word_at(o, 0x28);
+            out.cloaked = s.cloaked;
+            out.obj_frame = o.frame;
         }
         // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state (M5 s5).
         if (p == 2 || p == 9) {
-            out.obj_w28 = world::word_at(o, 0x28);
-            out.b6a = world::effect_state().dg_b6a;
+            out.obj_frame = o.frame;
+            out.colour_offset = world::effect_state().colour_offset;
             if (p == 2) out.def_state = world::defender_table().at(r).state;
         }
         if (canvas) {  // the sources as the HUD's cell() sets them on its canvas
@@ -395,10 +395,10 @@ private:
             return p >= 0 && p < world::kPoolCount && r >= 0 && r < pools.records(p) ? int{pools.rec(p, r).state}
                                                                                          : 1;
         };
-        v.ship_147 = [](int r) { return r >= 0 && r < world::kShipCount ? int{world::current().ship(r).radar_hide} : 0; };
+        v.held_by_ambulance = [](int r) { return r >= 0 && r < world::kShipCount ? int{world::current().ship(r).held_by_ambulance} : 0; };
         // The defender entry DGROUP:0x52ec + 0x24·r (world/defenders.h); past the 32 entries it
         // reads 0 [DESIGN ADR 0016 decision 2] (M5 s5).
-        v.def_00 = [](int r) { return int{world::defender_table().at(r).state}; };
+        v.def_state = [](int r) { return int{world::defender_table().at(r).state}; };
         v.def_pool = [](int r) { return int{world::defender_table().at(r).owner_pool}; };
         v.def_rec = [](int r) { return int{world::defender_table().at(r).owner_rec}; };
         v.targetable_hazard = [](int r) { return world::targetable_hazard(world::current(), r); };
@@ -409,7 +409,7 @@ ProgramWatchHost g_host;
 
 // The watch mark's direction mark is drawn into this window: Info's slots (watch_create).
 void bind_mark2() {
-    links().mark2_window = [] { return g_watch != nullptr; };
+    links().watch_window = [] { return g_watch != nullptr; };
     links().draw_mark2 = [] { watch_mark2(); };
 }
 
@@ -605,7 +605,7 @@ std::string program_object_name(int caps, int pool, int rec, int mode) {
 int watch_key(bool ctrl, bool alt) {
     read_keys();
     bind_mark2();
-    return watch_key_563c(g_host, ctrl, alt);
+    return watch_key(g_host, ctrl, alt);
 }
 
 void watch_create() {

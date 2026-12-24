@@ -51,8 +51,8 @@ void IconImages::strip_rescale(std::int16_t level) {
     const world::DcId s = strip_dc();
     if (s == world::kDcNone) return;  // no strip: the slot test of seg10:0x6316 returns 0
     slot = s;
-    std::int16_t dg_740 = 0;  // slot 13 never sets it
-    world::rescale_image(out_, images_, world::kIconStripSlot, world::kDcNone, -1, level, dg_740);
+    std::int16_t small_rocks_aliased = 0;  // slot 13 never sets it
+    world::rescale_image(out_, images_, world::kIconStripSlot, world::kDcNone, -1, level, small_rocks_aliased);
     if (slot != s && strip_rescaled) strip_rescaled(slot);
 }
 

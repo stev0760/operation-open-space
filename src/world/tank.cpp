@@ -34,10 +34,10 @@ std::int16_t tank_damage(CollideCtx& x, int pool, int rec, std::int16_t amount) 
     // max(1, damage / 10), signed `idiv`; only the low byte reaches +0x50 [BYTES seg12:0xe09-0xe1f]
     std::int16_t b = idiv16(o.damage, 10);
     if (b < 1) b = 1;
-    o.b50 = static_cast<std::uint8_t>(b & 0xff);
-    if (static_cast<std::int8_t>(o.b50) > 5) {  // signed byte [BYTES seg12:0xe29-0xe2e]
+    o.charge = static_cast<std::uint8_t>(b & 0xff);
+    if (static_cast<std::int8_t>(o.charge) > 5) {  // signed byte [BYTES seg12:0xe29-0xe2e]
         run_on_destroy(x, pool, rec);           // the far call through +0x66 [BYTES seg12:0xe30-0xe3a]
-        x.h.seg7_2080(pool, rec);               // [BYTES seg12:0xe3d-0xe48]
+        x.h.recount_in_use(pool, rec);          // [BYTES seg12:0xe3d-0xe48]
         return 1;
     }
     return 0;
@@ -52,7 +52,7 @@ void move_tanks(UpdateCtx& c, World& w) {
     if (pools.records(kPool4) == 0) return;
     // Record 0's size and gap for every cell [BYTES seg12:0xaf3-0xb02].
     const std::int16_t sz0 = pools.rec(kPool4, 0).size, g0 = pools.rec(kPool4, 0).gap;
-    for (int k = 0; k < n; ++k) pools.rec(kPool4, k).w1c = 0;  // [BYTES seg12:0xb05-0xb23]
+    for (int k = 0; k < n; ++k) pools.rec(kPool4, k).collided = 0;  // [BYTES seg12:0xb05-0xb23]
     for (int i = 0; i < n; ++i) {
         ObjectRecord& o = pools.rec(kPool4, i);
         const std::int16_t pr = pool_rec(kPool4, i);
@@ -60,12 +60,12 @@ void move_tanks(UpdateCtx& c, World& w) {
             if (o.race_status != 0) h.tank_dissolve(i);
             continue;
         }
-        if (o.b54 != 0) {  // `fixed` [BYTES seg12:0xc72-0xc89]
+        if (o.fixed != 0) {  // `fixed` [BYTES seg12:0xc72-0xc89]
             o.vy = 0;
             o.vx = 0;
         }
         if (o.on_screen == 0) {  // [BYTES seg12:0xc95-0xc9c seg12:0xb2d-0xb4e]
-            if (imod16(c.f.dg_9142, 3) == 0) {
+            if (imod16(c.f.frame_cycle, 3) == 0) {
                 limit_speed(pools, 0x28, pr);   // seg8:0x1d54(h, 0x28)
                 integrate(c.flight, 3, pr);     // seg8:0x1b54(h, 3)
             }
@@ -75,52 +75,52 @@ void move_tanks(UpdateCtx& c, World& w) {
             // The cell (+0x26 / 5)·(size0 + gap0) + gap0, 16-bit [BYTES seg12:0xcc2-0xcdd]
             o.src_x = add16(mul16(idiv16(o.angle, 5), add16(sz0, g0)), g0);
             h.draw_sprite(pr, 1, kSlotTank, 0);  // seg8:0xb76(h, 1, DGROUP:0x39f0, 0) [BYTES seg12:0xce1-0xcec]
-            if (w.w9214 == 0) {  // no special time of day [BYTES seg12:0xcf1-0xcf8]
+            if (w.meal == 0) {  // no special time of day [BYTES seg12:0xcf1-0xcf8]
                 o.angle = add16(o.angle, static_cast<std::int8_t>(o.flame));  // [BYTES seg12:0xd07-0xd0c]
                 if (o.flame != 0) {  // [BYTES seg12:0xd16-0xd1d]
                     if (o.angle < 5) {  // [BYTES seg12:0xd20-0xd37]
                         o.angle = 5;
-                        o.flame = o.b50;
+                        o.flame = o.charge;
                     }
                     if (o.angle > 21) {  // 8-bit neg [BYTES seg12:0xd43-0xd5e]
                         o.angle = 21;
-                        o.flame = static_cast<std::uint8_t>(0u - o.b50);
+                        o.flame = static_cast<std::uint8_t>(0u - o.charge);
                     }
                     // The volatile roll: two rand() draws, the second only when the first test
                     // passes (s3-fuel.md 3.3) [BYTES seg12:0xd62-0xd97].
-                    const auto b = static_cast<std::int8_t>(o.b50);
+                    const auto b = static_cast<std::int8_t>(o.charge);
                     if (b > imod16(static_cast<std::int16_t>(c.flight.rng.rand()), 120) &&
                         b > imod16(static_cast<std::int16_t>(c.flight.rng.rand()), 20)) {
-                        h.seg12_274a(kPool4, i);            // [BYTES seg12:0xd9c-0xda5]
-                        h.collide_host().seg7_2080(kPool4, i);  // [BYTES seg12:0xda8-0xdb2]
+                        h.destroy(kPool4, i);            // [BYTES seg12:0xd9c-0xda5]
+                        h.collide_host().recount_in_use(kPool4, i);  // [BYTES seg12:0xda8-0xdb2]
                     }
                 }
             }
         }
         // seg12:0xb53: an on-screen tank not `collided` (verified claims 24, 27-29) [BYTES
         // seg12:0xb5f-0xb6b].
-        if (o.on_screen == 0 || o.w1c != 0) continue;
-        c.f.dg_943a = kPool4;
-        c.f.dg_943c = static_cast<std::int16_t>(i);
+        if (o.on_screen == 0 || o.collided != 0) continue;
+        c.f.collider_pool = kPool4;
+        c.f.collider_rec = static_cast<std::int16_t>(i);
         const std::uint16_t hit = h.collide(pr);  // seg8:0x50aa [BYTES seg12:0xb7e-0xb87]
         if (hit == 0xffffu) continue;
         const int hp = hit >> 8, hr = hit & 0xff;
         CollideCtx x = frame_collide_ctx(c, w);
         if (hp == c.flight.g.ship_pool) {
             const ShipRecord& S = ship_at(w, hr);
-            if (S.bea == 0 && S.be8 == 0) {
+            if (S.shielded == 0 && S.cloaked == 0) {
                 // seg13:0x16ac(hr, (DGROUP:0x943a << 8) | cbw(byte DGROUP:0x943c)) [BYTES
                 // seg12:0xb8c-0xbbf] (verified claim 28).
                 const auto arg = static_cast<std::int16_t>(
-                    (static_cast<std::uint16_t>(c.f.dg_943a) << 8) |
-                    static_cast<std::uint16_t>(static_cast<std::int16_t>(static_cast<std::int8_t>(c.f.dg_943c & 0xff))));
+                    (static_cast<std::uint16_t>(c.f.collider_pool) << 8) |
+                    static_cast<std::uint16_t>(static_cast<std::int16_t>(static_cast<std::int8_t>(c.f.collider_rec & 0xff))));
                 CaptureCtx cc{x, c.flight, h.capture_host()};
                 touch(cc, hr, arg);
                 continue;
             }
         }
         std::int16_t a;
-        const bool icon_hot = hp == 0 && hr < kIconRecords && w.icons[static_cast<std::size_t>(hr)].w02 != 0;
+        const bool icon_hot = hp == 0 && hr < kIconRecords && w.icons[static_cast<std::size_t>(hr)].flame_frame != 0;
         if (icon_hot || hp == c.flight.g.pool5) {
             a = 125;  // [BYTES seg12:0xbc5-0xbe7]
         } else {
@@ -136,7 +136,7 @@ std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d) {
     if (i < 0 || i >= w.pools.records(kPool4)) return 0;  // [DESIGN] bounds
     ObjectRecord& o = w.pools.rec(kPool4, i);
     const std::int16_t sz = o.size, g = o.gap;  // record i's own [BYTES seg12:0xe6b-0xe82]
-    const std::int16_t step = w.w8ffe;
+    const std::int16_t step = w.dissolve_step;
     const bool big = step != 0 && static_cast<std::int8_t>(o.race_status) > 8;  // [BYTES seg12:0xe85-0xe9a]
     o.race_status = static_cast<std::uint8_t>(o.race_status - static_cast<std::uint8_t>(step & 0xff));
     if (static_cast<std::int8_t>(o.race_status) < 0) o.race_status = 0;  // [BYTES seg12:0xe9f-0xeb9]
@@ -147,7 +147,7 @@ std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d) {
     // seg12:0xede-0xef8 seg13:0x1c7e].
     if (o.blast_size == w.player && w.detail > 1 && (p & 1) != 0 && d.player_sprite) d.player_sprite();
     const std::int16_t x0 =
-        ((w.w9214 == 3 || w.w9214 == 4) && o.angle != 0) ? add16(g, sz) : std::int16_t{0};  // [BYTES seg12:0xefd-0xf25]
+        ((w.meal == 3 || w.meal == 4) && o.angle != 0) ? add16(g, sz) : std::int16_t{0};  // [BYTES seg12:0xefd-0xf25]
     if (o.on_screen == 0) return phase;  // no tail, no end [BYTES seg12:0xf2a-0xf39]
     const std::int16_t sx = o.scr_x, sy = o.scr_y;
     const DcId src = slot_dc(d, kSlotTank);
@@ -204,22 +204,22 @@ std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d) {
 }
 
 // seg10:0x565a [BYTES seg10:0x565a-0x58cd]
-void build_tank_image(Blitter& out, ImageSlotTable& images, std::int16_t w9214, std::int16_t& made_for,
+void build_tank_image(Blitter& out, ImageSlotTable& images, std::int16_t meal, std::int16_t& made_for,
                       int size_level) {
     DcId& dc = images[kSlotTank];
     if (dc != kDcNone) {  // [BYTES seg10:0x5667-0x5682]
-        if (made_for == w9214) return;
+        if (made_for == meal) return;
         out.delete_image(dc);  // seg10:0x552(4, 1)
         dc = kDcNone;
     }
-    made_for = w9214;  // DGROUP:0x17c0 [BYTES seg10:0x568a-0x568d]
+    made_for = meal;  // DGROUP:0x17c0 [BYTES seg10:0x568a-0x568d]
     int id = 0x10e;
     std::int16_t s = 0x24, g = 6;
-    if (w9214 != 0) {  // [BYTES seg10:0x56a5-0x56e3]
+    if (meal != 0) {  // [BYTES seg10:0x56a5-0x56e3]
         s = 0x1e;
         g = 4;
-        if (w9214 == 1) id = 0x110;
-        else if (w9214 == 2) id = 0x112;
+        if (meal == 1) id = 0x110;
+        else if (meal == 2) id = 0x112;
         else return;  // 3 (0x116) and 4 (0x48): two graphics and another layout [OPEN]
     }
     const int width = 5 * s + 6 * g, height = 2 * g + s;  // [BYTES seg10:0x58a5-0x58b8]
@@ -234,8 +234,8 @@ void build_tank_image(Blitter& out, ImageSlotTable& images, std::int16_t w9214, 
     }
     // seg10:0x6308(4, -1, -1, -1) after the graphic loop [BYTES seg10:0x58bb-0x58c4] (M4 s8
     // SIZE-SITES).
-    std::int16_t dg_740 = 0;  // slot 4 never sets it
-    rescale_image(out, images, kSlotTank, kDcNone, -1, size_level, dg_740);
+    std::int16_t small_rocks_aliased = 0;  // slot 4 never sets it
+    rescale_image(out, images, kSlotTank, kDcNone, -1, size_level, small_rocks_aliased);
 }
 
 }  // namespace is::world

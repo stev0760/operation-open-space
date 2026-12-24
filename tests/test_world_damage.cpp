@@ -15,6 +15,7 @@
 #include "world/collide.h"
 #include "world/damage.h"
 #include "world/design_words.h"
+#include "world/pilot.h"
 #include "world/rating.h"
 #include "pool_counts.h"
 
@@ -41,7 +42,7 @@ public:
         return make_debris && debris_free;
     }
     void flame_off(int ship) override { flames.push_back(ship); }
-    void seg7_2080(int pool, int rec) override { in_use.push_back({pool, rec}); }
+    void recount_in_use(int pool, int rec) override { in_use.push_back({pool, rec}); }
 };
 
 struct Rig {
@@ -51,8 +52,8 @@ struct Rig {
     Calls h;
     ViewState view;
     is::shell::Rng rng;
-    std::int16_t dg_943a = kPoolRocks, dg_943c = 0, dg_9454 = 0;
-    CollideCtx x{w, g, c, h, view, nullptr, rng, dg_943a, dg_943c, dg_9454};
+    std::int16_t collider_pool = kPoolRocks, collider_rec = 0, rock_heat = 0;
+    CollideCtx x{w, g, c, h, view, nullptr, rng, collider_pool, collider_rec, rock_heat};
 
     Rig() {
         is::test::counts_as_loaded(w.pools);
@@ -60,7 +61,7 @@ struct Rig {
         w.shift = 3;
         w.player = 0;
         w.last_ship = 0;
-        w.w9000 = 0;
+        w.complex_class = 0;
         w.player_game = 1;
         DesignRating& d = w.design_ratings[0];
         d.armor4a = 8, d.armor5a = 6, d.armor4b = 8, d.armor5b = 6;  // TRANSFORMER (SHP Armor 34)
@@ -71,8 +72,8 @@ struct Rig {
         // write them (design_words.h) [ORACLE core-0001].
         reset_design_words();
         DesignWordSet dw;
-        dw.w2a = 33;
-        dw.w3c = 5;
+        dw.cell_side = 33;
+        dw.wing_band = 5;
         set_design_words(0, dw);
         w.roster.assign(1, RosterRecord{});
         g.now = 100000;
@@ -80,10 +81,10 @@ struct Rig {
         w.pools.set_in_use(kPoolShips, 1);
         w.pools.set_in_use(kPoolRocks, 1);
         ShipRecord& s = w.ships[0];
-        s.bec = 1;
+        s.alive = 1;
         s.roster_index = 0;
         s.fuel = 0x528;
-        s.w26 = 82, s.w28 = 81, s.w2a = 82, s.w2c = 81;
+        s.engine_health = 82, s.gun_health = 81, s.thruster_health = 82, s.special_health = 81;
         ObjectRecord& p = w.pools.rec(kPoolShips, 0);
         p.mass = 160;
         p.size = 33;
@@ -106,7 +107,7 @@ TEST_CASE("damage: seg8:0x45e0, the amount that gives core-0001's hit 5 [ORACLE 
     for (std::int16_t a = 54; a <= 59; ++a) {
         Rig r;
         CHECK(ship_damage(r.x, kPoolShips, 0, a) == 0);
-        const bool hit5 = r.ship().w26 == 76 && r.ship().w28 == 72 && r.ship().w2a == 76 && r.ship().w2c == 72;
+        const bool hit5 = r.ship().engine_health == 76 && r.ship().gun_health == 72 && r.ship().thruster_health == 76 && r.ship().special_health == 72;
         CHECK(hit5 == (a >= 55 && a <= 58));
     }
     Rig r;
@@ -123,30 +124,30 @@ TEST_CASE("damage: seg8:0x45e0, the amount that gives core-0001's hit 5 [ORACLE 
 
 TEST_CASE("damage: the smaller hits of core-0001: equal pairs of losses [ORACLE core-0001]") {
     Rig r;
-    r.ship().w26 = 83, r.ship().w28 = 83, r.ship().w2a = 83, r.ship().w2c = 82;
+    r.ship().engine_health = 83, r.ship().gun_health = 83, r.ship().thruster_health = 83, r.ship().special_health = 82;
     ship_damage(r.x, kPoolShips, 0, 20);  // 20 -> 17 -> 12 -> 9 -> 18: 18/8 = 2, 18/6 = 3
-    CHECK(r.ship().w26 == 81);
-    CHECK(r.ship().w28 == 80);
-    CHECK(r.ship().w2a == 81);
-    CHECK(r.ship().w2c == 79);
+    CHECK(r.ship().engine_health == 81);
+    CHECK(r.ship().gun_health == 80);
+    CHECK(r.ship().thruster_health == 81);
+    CHECK(r.ship().special_health == 79);
     Rig s;
     ship_damage(s.x, kPoolShips, 0, 8);  // the loss is at least 1 for each lamp
-    CHECK(s.ship().w26 == 81);
-    CHECK(s.ship().w2c == 80);
+    CHECK(s.ship().engine_health == 81);
+    CHECK(s.ship().special_health == 80);
 }
 
 TEST_CASE("damage: the side word, the shield and cloak factors, the dead ship") {
     Rig r;
-    r.ship().bea = 1;  // 4d/3
+    r.ship().shielded = 1;  // 4d/3
     ship_damage(r.x, kPoolShips, 0, 56);
     CHECK(r.w.pools.rec(kPoolShips, 0).damage == 36);
     Rig c;
-    c.ship().be8 = 1;  // 3d
+    c.ship().cloaked = 1;  // 3d
     ship_damage(c.x, kPoolShips, 0, 56);
     CHECK(c.w.pools.rec(kPoolShips, 0).damage == 81);
     // A dead ship hit in the last 5.5 s of its tumble explodes at once [BYTES seg8:0x463f-0x4662]
     Rig d;
-    d.ship().bec = 0;
+    d.ship().alive = 0;
     d.ship().lockout.set(d.g.now + 5000u);
     CHECK(ship_damage(d.x, kPoolShips, 0, 56) == 0);
     REQUIRE(d.h.destroyed.size() == 1);
@@ -158,62 +159,62 @@ TEST_CASE("damage: the side word, the shield and cloak factors, the dead ship") 
 
 TEST_CASE("damage: the thruster out turns the flame off; engine 0 calls on_destroy") {
     Rig r;
-    r.ship().w2a = 3;
+    r.ship().thruster_health = 3;
     r.ship().thrusting = 1;
     ship_damage(r.x, kPoolShips, 0, 56);
-    CHECK(r.ship().w2a == 0);
+    CHECK(r.ship().thruster_health == 0);
     CHECK(r.ship().thrusting == 0);
     REQUIRE(r.h.flames.size() == 1);
     Rig d;
-    d.ship().w26 = 5;
+    d.ship().engine_health = 5;
     CHECK(ship_damage(d.x, kPoolShips, 0, 56) == 1);
     REQUIRE(d.h.ships_down.size() == 1);
     CHECK(d.h.ships_down[0].second == 0);
     // Its own collision keeps it flying at engine 0 [BYTES seg8:0x4ca4-0x4cb5]
     Rig o;
-    o.ship().w26 = 5;
-    o.dg_943a = kPoolShips;
-    o.dg_943c = 0;
+    o.ship().engine_health = 5;
+    o.collider_pool = kPoolShips;
+    o.collider_rec = 0;
     CHECK(ship_damage(o.x, kPoolShips, 0, 56) == 0);
     CHECK(o.h.ships_down.empty());
 }
 
 TEST_CASE("damage: the wings of a wing ship, core-0001's second wing [ORACLE core-0001]") {
     Rig r;
-    set_byte_at(r.ship(), 0xac, 1);  // one wing left
-    r.ship().w26 = 57, r.ship().w28 = 42, r.ship().w2a = 57, r.ship().w2c = 6;
+    r.ship().wing0 = 1;  // one wing left
+    r.ship().engine_health = 57, r.ship().gun_health = 42, r.ship().thruster_health = 57, r.ship().special_health = 6;
     r.ship().w20 = -2;
     r.ship().w22 = 1;
-    r.ship().w24 = 2;
+    r.ship().barrels = 2;
     // core-0001 at 23:12:51.626: 57, 42, 57, 6 -> 53, 36, 53, 0, so d/8 = 4 and d/6 = 6, d in
     // {36 ... 39}: a in {37 ... 40} by the steps of the hit-5 case; a = 38: 33, 24, 18, 36
     ship_damage(r.x, kPoolShips, 0, 38);
-    CHECK(r.ship().w26 == 53);
-    CHECK(r.ship().w28 == 36);
-    CHECK(r.ship().w2a == 53);
-    CHECK(r.ship().w2c == 0);
+    CHECK(r.ship().engine_health == 53);
+    CHECK(r.ship().gun_health == 36);
+    CHECK(r.ship().thruster_health == 53);
+    CHECK(r.ship().special_health == 0);
     // The last wing torn: +0x20 = design +0x2a - 14 = 33 - 14 = 19, +0x22 = 7 [ORACLE core-0001]
-    CHECK(sbyte_at(r.ship(), 0xac) == 0);
+    CHECK(r.ship().wing0 == 0);
     CHECK(r.ship().w20 == 19);
     CHECK(r.ship().w22 == 7);
-    CHECK(r.ship().w24 == 1);
-    CHECK(sbyte_at(r.ship(), 0xe0) == 1);
+    CHECK(r.ship().barrels == 1);
+    CHECK(r.ship().barrel0_alive == 1);
     REQUIRE(r.h.wings.size() == 1);
     CHECK(r.h.wings[0].second == 0);
     // 0x07, then the debris' 0x6a (first slot 0x20), before the rock's 0x08 [ORACLE core-0001]
     REQUIRE(r.h.sounds.size() == 2);
     CHECK(r.h.sounds[0] == 7);
     CHECK(r.h.sounds[1] == 0x6a);
-    CHECK(r.ship().due156.get() == r.g.now - 10000u);
+    CHECK(r.ship().refresh_at.get() == r.g.now - 10000u);
     // Below 50 with both wings on, the hit side's wing goes: object +0x26 = 1 tears side 1
     Rig b;
-    set_byte_at(b.ship(), 0xac, 1);
-    set_byte_at(b.ship(), 0xad, 1);
-    b.ship().w2c = 52;
+    b.ship().wing0 = 1;
+    b.ship().wing1 = 1;
+    b.ship().special_health = 52;
     ship_damage(b.x, kPoolShips, 0, 56);  // 52 - 9 = 43
     REQUIRE(b.h.wings.size() == 1);
     const int side = b.h.wings[0].second;
-    CHECK(sbyte_at(b.ship(), side != 0 ? 0xad : 0xac) == 0);
+    CHECK(ship_sb(b.ship(), side != 0 ? pw::kWing1 : pw::kWing0) == 0);
     CHECK(b.w.pools.rec(kPoolShips, 0).angle == 0);
 }
 
@@ -231,7 +232,7 @@ TEST_CASE("damage: seg7:0x5090, heat, damage and the break into three small rock
     CHECK(rock_damage(r.x, kPoolRocks, 0, 10) == 0);
     CHECK(rock.damage == 30);
     CHECK(static_cast<std::int8_t>(rock.flame) == 9);
-    CHECK(rock.d6a.get() == r.g.now + 3000u);
+    CHECK(rock.cool_at.get() == r.g.now + 3000u);
     // Over max_damage with the heat above 6: the big rock splits
     rock.damage = 990;
     CHECK(rock_damage(r.x, kPoolRocks, 0, 10) == 1);
@@ -295,48 +296,48 @@ TEST_CASE("damage: seg11:0x1d7c, core-0001's repair steps [ORACLE core-0001]") {
     Calls h;
     RepairState st;
     ShipRecord& s = r.ship();
-    s.w26 = 81, s.w28 = 80, s.w2a = 81, s.w2c = 79;
+    s.engine_health = 81, s.gun_health = 80, s.thruster_health = 81, s.special_health = 79;
     r.w.frames = 1;
     auto_repair(r.w, st, h);  // the first tick reloads the countdown: 9 - 160/75 = 7
     CHECK(st.countdown[0] == 7);
     CHECK(st.due == 181u);
-    CHECK(s.w26 == 81);
+    CHECK(s.engine_health == 81);
     r.w.frames = 181;
     auto_repair(r.w, st, h);  // not due: frame# must exceed the deadline
-    CHECK(s.w26 == 81);
+    CHECK(s.engine_health == 81);
     r.w.frames = 182;
     auto_repair(r.w, st, h);
     // +2, +2, +2 for the player's first three lamps, +1 for the fourth, 2 fuel each
-    CHECK(s.w26 == 83);
-    CHECK(s.w28 == 82);
-    CHECK(s.w2a == 83);
-    CHECK(s.w2c == 80);
+    CHECK(s.engine_health == 83);
+    CHECK(s.gun_health == 82);
+    CHECK(s.thruster_health == 83);
+    CHECK(s.special_health == 80);
     CHECK(s.fuel == 0x520);
     CHECK(st.countdown[0] == 6);
-    CHECK(s.d8c.get() == 1u);  // max(27, 4·(75 - 82)) / 27
+    CHECK(s.gun_interval.get() == 1u);  // max(27, 4·(75 - 82)) / 27
     r.w.frames = 400;
     auto_repair(r.w, st, h);
-    CHECK(s.w2c == 81);
+    CHECK(s.special_health == 81);
     CHECK(s.fuel == 0x51e);
     r.w.frames = 600;
     auto_repair(r.w, st, h);
-    CHECK(s.w2c == 82);
+    CHECK(s.special_health == 82);
     r.w.frames = 800;
     auto_repair(r.w, st, h);  // every lamp at 82 or 83: repair stops
-    CHECK(s.w2c == 82);
-    CHECK(s.w26 == 83);
+    CHECK(s.special_health == 82);
+    CHECK(s.engine_health == 83);
     CHECK(s.fuel == 0x51c);
     // Lamp 3 at 50 or 0 is not repaired; fuel 90 or less stops the repair
-    s.w2c = 50;
-    s.w26 = 60;
+    s.special_health = 50;
+    s.engine_health = 60;
     r.w.frames = 1000;
     auto_repair(r.w, st, h);
-    CHECK(s.w2c == 50);
-    CHECK(s.w26 == 62);
+    CHECK(s.special_health == 50);
+    CHECK(s.engine_health == 62);
     s.fuel = 90;
     r.w.frames = 1200;
     auto_repair(r.w, st, h);
-    CHECK(s.w26 == 62);
+    CHECK(s.engine_health == 62);
 }
 
 TEST_CASE("damage golden: the shipped TRANSFORMER's divisors are 8, 6, 8, 6") {
@@ -367,7 +368,7 @@ TEST_CASE("damage golden: the shipped TRANSFORMER's divisors are 8, 6, 8, 6") {
     // build's (tests/test_world_sheet.cpp checks the body heights).
     reset_design_words();
     DesignWordSet dw;
-    dw.w3c = design_band(bod.records[t->body].byte_1a, 1);
+    dw.wing_band = design_band(bod.records[t->body].byte_1a, 1);
     set_design_words(0, dw);
     const DamageDesign d = design_from_world(w, 0);
     CHECK(d.hit_div[0] == 8);
@@ -377,7 +378,7 @@ TEST_CASE("damage golden: the shipped TRANSFORMER's divisors are 8, 6, 8, 6") {
     CHECK(d.lamp_row[3] == 3);  // Pull-off Wings: BOD flags 0x06 [BYTES seg14:0x1d8c]
     CHECK(d.repair == 1);
     CHECK(bod.records[t->body].byte_1a == 10);
-    CHECK(d.w3c == 5);
+    CHECK(d.wing_band == 5);
     reset_design_words();
 }
 
@@ -388,23 +389,23 @@ TEST_CASE("damage: seg8:0x2cd8 runs the picture once, 0x6a only after a debris e
     Rig r;
     set_design_body(0, 10, 4, 6);
     DesignWordSet d = design_words(0);
-    d.w3c = 0;
+    d.wing_band = 0;
     set_design_words(0, d);
-    set_byte_at(r.ship(), 0xac, 1);
-    set_byte_at(r.ship(), 0xad, 1);
+    r.ship().wing0 = 1;
+    r.ship().wing1 = 1;
     tear_wing(r.x, 0, 0);
-    CHECK(sbyte_at(r.ship(), 0xac) == 0);
-    CHECK(sbyte_at(r.ship(), 0xad) == 1);
+    CHECK(r.ship().wing0 == 0);
+    CHECK(r.ship().wing1 == 1);
     REQUIRE(r.h.cuts.size() == 1);
     CHECK(r.h.cuts[0] == 1);
     CHECK(r.h.debris_asked[0] == 1);
-    CHECK(design_words(0).w3c == 5);
+    CHECK(design_words(0).wing_band == 5);
     REQUIRE(r.h.sounds.size() == 1);
     CHECK(r.h.sounds[0] == 0x6a);
     tear_wing(r.x, 0, 1);
     REQUIRE(r.h.cuts.size() == 2);
     CHECK(r.h.cuts[1] == 0);
-    CHECK(sbyte_at(r.ship(), 0xad) == 0);
+    CHECK(r.ship().wing1 == 0);
     // No free entry: the cut alone, no sound.
     Rig f;
     f.h.debris_free = false;
@@ -420,12 +421,12 @@ TEST_CASE("damage: seg8:0x2cd8 runs the picture once, 0x6a only after a debris e
     CHECK(g.h.sounds.empty());
     // With the MASTER.SHP block loaded the recompute does not run.
     Rig h;
-    h.c.w95a6 = 1;
+    h.c.shp_loaded = 1;
     set_design_body(0, 10, 4, 6);
     d = design_words(0);
-    d.w3c = 9;
+    d.wing_band = 9;
     set_design_words(0, d);
     tear_wing(h.x, 0, 0);
-    CHECK(design_words(0).w3c == 9);
+    CHECK(design_words(0).wing_band == 9);
     reset_design_words();
 }

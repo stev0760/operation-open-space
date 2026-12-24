@@ -20,8 +20,8 @@ namespace is::hud {
 struct ShipView {
     int health[4] = {100, 100, 100, 100};  // words +0x26, +0x28, +0x2a, +0x2c [BYTES seg11:0x632]
     int lamp_row[4] = {0, 1, 2, 3};        // design words DGROUP:0x96f4 + 0xad·class + 2k
-    bool b_e7 = false;                     // byte +0xe7 (DGROUP:0x7177)
-    bool b_e9 = false;                     // byte +0xe9 (DGROUP:0x7179)
+    bool has_cloak = false;                // byte +0xe7 (DGROUP:0x7177)
+    bool has_shield = false;               // byte +0xe9 (DGROUP:0x7179)
     int fuel = 0;                          // word +0x1e (DGROUP:0x70ae)
     int fuel_max = 600;                    // design word DGROUP:0x96f0 + 0xad·class
 };
@@ -58,12 +58,12 @@ public:
 
     // ---- the wave's flags
     virtual bool race() const { return false; }      // DGROUP:0x94e
-    virtual bool demo_gate() const { return false; } // DGROUP:0x9130
-    virtual bool alt_view() const { return false; }  // DGROUP:0x951a
+    virtual bool inner_demon() const { return false; } // DGROUP:0x9130, the Inner Demon subgame runs
+    virtual bool autopilot() const { return false; }  // DGROUP:0x951a, the view pans or the computer flies
     virtual int player() const { return 0; }         // DGROUP:0x9646
     virtual int ship_pool() const { return 14; }     // DGROUP:0x9324
-    virtual int watch_ship() const { return -1; }    // DGROUP:0x952e
-    virtual int view_mode() const { return 0; }      // DGROUP:0x9e49
+    virtual int served_ship() const { return -1; }   // DGROUP:0x952e, the ambulance's ship, -1 when idle
+    virtual int amb_state() const { return 0; }      // DGROUP:0x9e49, the ambulance's state 0 ... 10
     // DGROUP:0x93fe, toggled every 300 ms by seg11:0x1bcc (world.md "Status tick"; C096)
     // [BYTES seg11:0x1c36 seg11:0x1c3e].
     virtual bool blink() const { return false; }
@@ -71,7 +71,7 @@ public:
     // ---- the panels' data
     virtual std::uint32_t score() const { return 0; }         // dword DGROUP:0x1e58
     virtual bool score_alt() const { return false; }          // DGROUP:0x951c
-    virtual bool score_alt_hi() const { return false; }       // DGROUP:0x104c
+    virtual bool god_mode() const { return false; }           // DGROUP:0x104c
     virtual std::uint32_t wave_ticks() const { return 0; }    // dword DGROUP:0x1e68
     // The clock's write of DGROUP:0x934e, the wave's seconds [BYTES seg11:0x1f1e].
     virtual void set_wave_seconds(int) {}
@@ -100,12 +100,12 @@ public:
     virtual void bump_bad_index() {}
     // The texts the target and message displays draw (filled by seg3:0xf4 and the message
     // routine, [OPEN] world.md "Target text").
-    virtual std::string text_9628() const { return {}; }  // DGROUP:0x9628, the target's name
-    virtual std::string text_8718() const { return {}; }  // DGROUP:0x8718
-    virtual std::string text_960a() const { return {}; }  // DGROUP:0x960a
-    virtual std::string text_8740() const { return {}; }  // DGROUP:0x8740, the sender
-    virtual std::string text_8768() const { return {}; }  // DGROUP:0x8768
-    virtual std::string text_87b8() const { return {}; }  // DGROUP:0x87b8
+    virtual std::string target_title() const { return {}; }  // DGROUP:0x9628, the title line
+    virtual std::string target_name() const { return {}; }  // DGROUP:0x8718, the second line, its name or design
+    virtual std::string target_affiliation() const { return {}; }  // DGROUP:0x960a, the third line, whom it belongs to
+    virtual std::string message_sender() const { return {}; }  // DGROUP:0x8740, the sender
+    virtual std::string message_line1() const { return {}; }  // DGROUP:0x8768, the message's first line
+    virtual std::string message_line2() const { return {}; }  // DGROUP:0x87b8, its second line
     // The fields seg13:0x5a6a and seg13:0x5c22 read for (pool, rec): the object record, the
     // pool-0 icon record DGROUP:0x57a8 + 0x23·rec, seg13:0x371c, DGROUP:0x9324, DGROUP:0x9208
     // and DGROUP:0x131c (Info::target_picture, M3 stage 4). Returns false when the record does
@@ -150,10 +150,11 @@ public:
     // seg3:0x65e case 3: word DGROUP:0x3d6c + 0x34·rec = 2 and word DGROUP:0x3d5a + 0x34·rec > 0
     // (the pool-8 record table) [BYTES seg3:0x6a8-0x6b8].
     virtual bool targetable_hazard(int /*rec*/) const { return false; }
-    // DGROUP:0x9422, the record bound seg3:0x45a tests for pools above 14 [BYTES seg3:0x574].
-    virtual int record_bound_9422() const { return 0; }
-    // DGROUP:0x95fc, the window of direction mark 2; non-zero runs seg13:0x24aa(2).
-    virtual bool mark2_window() const { return false; }
+    // DGROUP:0x9422, the ship pool's in-use count, the bound seg3:0x45a tests for pools above 14 [BYTES seg3:0x574].
+    virtual int ships_in_use() const { return 0; }
+    // DGROUP:0x95fc, the Ship Watch window, which holds direction mark 2; while it exists seg13:0x24aa(2)
+    // runs.
+    virtual bool watch_window() const { return false; }
     // seg11:0x3ed8(2) draws mark 2 into window DGROUP:0x95fc, which the HUD does not own.
     virtual void draw_mark2() {}
 
@@ -161,8 +162,8 @@ public:
     virtual void demo_mark() {}     // word +0x1c = 1 of the record at far pointer DGROUP:0x6da4
     virtual void pin_player() {}    // seg7:0x11cc
     virtual void draw_player() {}   // seg7:0x1208
-    virtual void set_58c() {}       // DGROUP:0x58c = 1
-    virtual void draw_1f38() {}     // seg7:0x1f38
+    virtual void command_line_changed() {}  // DGROUP:0x58c = 1, so that the line is drawn
+    virtual void draw_command_line() {}  // seg7:0x1f38, the Strategy mode's command line
     virtual void radar() {}         // seg11:0x33cc
 
 protected:

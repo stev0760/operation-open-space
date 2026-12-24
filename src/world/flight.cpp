@@ -107,13 +107,13 @@ void integrate(FlightCtx& c, std::int16_t steps, std::int16_t pool_rec) {
     const int rec = rec_of(pool_rec);
     ObjectRecord& o = c.pools.rec(pool, rec);
     // The literal pool 14, not DGROUP:0x9324 [BYTES seg8:0x1b72].
-    if (pool == 0x0e && o.b54 != 0 && c.g.demons_gate != 0 && c.g.dg_9e49 == 10) return;
+    if (pool == 0x0e && o.fixed != 0 && c.g.demons_gate != 0 && c.g.amb_state == 10) return;
     if (o.owner_pool != -1 && pool != 10) c.host.follow_owner(pool, rec);  // seg8:0x1e32
     std::int16_t saved = 0;
     const bool pool5 = pool == c.g.pool5;  // DGROUP:0x9328 [BYTES seg8:0x1bb2-0x1bc0]
     if (pool5) {
-        saved = c.g.dg_9006;
-        c.g.dg_9006 = 10;
+        saved = c.g.velocity_divisor;
+        c.g.velocity_divisor = 10;
     }
     if (steps == 1) {
         o.x = add16(o.x, o.vx);
@@ -122,12 +122,12 @@ void integrate(FlightCtx& c, std::int16_t steps, std::int16_t pool_rec) {
         o.x = add16(o.x, mul16(o.vx, steps));
         o.y = add16(o.y, mul16(o.vy, steps));
     }
-    if (c.g.dg_9130 != 0) return;  // seg8:0x1c23 skips the wrap and the restore
+    if (c.g.inner_demon != 0) return;  // seg8:0x1c23 skips the wrap and the restore
     if (o.x > kWorldUnits) o.x = 0;
     if (o.x < 0) o.x = kWorldUnits;
     if (o.y > kWorldUnits) o.y = 0;
     if (o.y < 0) o.y = kWorldUnits;
-    if (pool5) c.g.dg_9006 = saved;  // [BYTES seg8:0x1ca5-0x1cb0]
+    if (pool5) c.g.velocity_divisor = saved;  // [BYTES seg8:0x1ca5-0x1cb0]
 }
 
 // seg8:0x1d54 [BYTES seg8:0x1d72-0x1e27]
@@ -155,11 +155,11 @@ void limit_speed(Pools& pools, std::int16_t limit, std::int16_t pool_rec) {
 
 // seg13:0x6716 [BYTES seg13:0x6720-0x6753]
 void ship_touched(FlightCtx& c, int ship) {
-    if (ship == c.g.player && c.g.autopilot == 0 && c.g.dg_238c == 0) {
+    if (ship == c.g.player && c.g.autopilot == 0 && c.g.shake_vx == 0) {
         c.host.player_sprite();
         return;
     }
-    c.ships[static_cast<std::size_t>(ship)].due156.set(c.g.now - 1u);
+    c.ships[static_cast<std::size_t>(ship)].refresh_at.set(c.g.now - 1u);
 }
 
 // seg11:0xb09c [BYTES seg11:0xb0db-0xb100]
@@ -173,7 +173,7 @@ void flame(FlightCtx& c, int on, int ship) {
 // seg4:0x0 [BYTES seg4:0xb-0x68]
 void spin(FlightCtx& c, int ship) {
     ObjectRecord& o = c.pools.rec(kPoolShips, ship);  // DGROUP:0x1e30, pool 14 directly
-    if (o.angle != 0 && c.g.dg_238c == 0) c.host.player_sprite();
+    if (o.angle != 0 && c.g.shake_vx == 0) c.host.player_sprite();
     ShipRecord& s = c.ships[static_cast<std::size_t>(ship)];
     if (s.spin == 0) return;
     o.frame = add16(o.frame, s.spin);
@@ -189,11 +189,11 @@ void spin(FlightCtx& c, int ship) {
 // run [BYTES seg13:0x61b seg13:0x654 seg13:0x688] [ORACLE wave-0001] (tests/test_world_flight.cpp).
 void turn_input(FlightCtx& c) {
     WaveGlobals& g = c.g;
-    if (g.dg_1034 == 0) return;
-    if (g.wave_kind == 6 && g.dg_9eb4 == 0) return;
+    if (g.arrow_keys_turn == 0) return;
+    if (g.wave_kind == 6 && g.race_started == 0) return;
     if (g.play_mode != 0) return;
     ShipRecord& s = c.ships[static_cast<std::size_t>(g.player)];
-    if (s.beb != 0) return;
+    if (s.no_turn != 0) return;
     if (!(s.lockout.get() < g.now)) return;  // jb seg11:0x5971: lock-out before now
     ObjectRecord& o = c.ship_obj(g.player);
     // VK_RIGHT, then VK_LEFT: both can run (seg11:0x5971, seg11:0x5a0f).
@@ -207,7 +207,7 @@ void turn_input(FlightCtx& c) {
             o.frame = add16(o.frame, 1);
             if (o.frame > 15) o.frame = 0;
         }
-        if (g.dg_238e == 0) c.host.player_sprite();  // seg11:0x5a04
+        if (g.shake_vy == 0) c.host.player_sprite();  // seg11:0x5a04
         g.turned = 1;                                // DGROUP:0x9138
     }
     if (c.keys.test(kVkLeft, kMaskDown) || g.joy_left != 0) {
@@ -220,15 +220,15 @@ void turn_input(FlightCtx& c) {
             o.frame = sub16(o.frame, 1);
             if (o.frame < 0) o.frame = 15;
         }
-        if (g.dg_238e == 0) c.host.player_sprite();  // seg11:0x5aa2
+        if (g.shake_vy == 0) c.host.player_sprite();  // seg11:0x5aa2
         g.turned = 1;
     }
 }
 
 // The go flag [BYTES seg11:0x5b30-0x5c1c]
 bool go_flag(const ShipRecord& s, const WaveGlobals& g, std::int16_t mode, bool action_player) {
-    bool go = s.w2a != 0;
-    if (s.w2a < 50) {
+    bool go = s.thruster_health != 0;
+    if (s.thruster_health < 50) {
         const bool kind67 = g.wave_kind == 6 || g.wave_kind == 7;
         if ((!kind67 || s.fuel > 50) && g.cycle < 4) go = false;
     }
@@ -237,7 +237,7 @@ bool go_flag(const ShipRecord& s, const WaveGlobals& g, std::int16_t mode, bool 
         std::int16_t f = idiv16(s.fuel, 12);
         if (f < 2) f = 2;
         if (!(f < idiv16(g.cycle, 2)) || mode == 1) go = true;
-        if (!action_player && s.w32 == 4 && s.w38 == 2) go = true;
+        if (!action_player && s.goal_pool == 4 && s.goal_act == 2) go = true;
     }
     if (after(s.lockout, g.now)) {
         go = false;
@@ -250,18 +250,18 @@ bool go_flag(const ShipRecord& s, const WaveGlobals& g, std::int16_t mode, bool 
 }
 
 // [BYTES seg11:0x6630-0x66a9]
-std::int16_t thrust_force(const ShipRecord& s, std::int16_t roster_byte) {
+std::int16_t thrust_force(const ShipRecord& s, std::int16_t thrusters_powerup) {
     std::int16_t t = s.thrust;
     if (s.roster_index != -1) {
         // (lo16((b + 10) * 10) * T) / 100, the product 32-bit, seg5:0x110 [BYTES seg11:0x6652-0x665c]
-        const std::int16_t f = mul16(add16(roster_byte, 10), 10);
+        const std::int16_t f = mul16(add16(thrusters_powerup, 10), 10);
         const std::int32_t p = static_cast<std::int32_t>(f) * static_cast<std::int32_t>(t);
         t = lo16(div32(p, 100));
     }
-    if (s.w2a == 0 || s.fuel == 0) {
+    if (s.thruster_health == 0 || s.fuel == 0) {
         t = idiv16(t, 3);
-    } else if (s.w2a < 35) {
-        t = sub16(t, sar16(mul16(sub16(40, s.w2a), t), 6));
+    } else if (s.thruster_health < 35) {
+        t = sub16(t, sar16(mul16(sub16(40, s.thruster_health), t), 6));
     }
     if (t < 1) t = 1;
     return t;
@@ -313,7 +313,7 @@ Dv drift_dv(std::int16_t heading, std::int16_t drag, std::int16_t mass, std::int
 // seg11:0x63b4 [BYTES seg11:0x63c3-0x6865]
 void thrust(FlightCtx& c, std::int16_t mode, int ship) {
     WaveGlobals& g = c.g;
-    if (g.dg_9e49 >= 1 && g.dg_9e49 <= 6 && ship == g.dg_952e && g.dg_9130 == 0) return;
+    if (g.amb_state >= 1 && g.amb_state <= 6 && ship == g.served_ship && g.inner_demon == 0) return;
     ShipRecord& s = c.ships[static_cast<std::size_t>(ship)];
     ObjectRecord& o = c.ship_obj(ship);
     // Flame on, at most once per 250 ms [BYTES seg11:0x63e2-0x6440].
@@ -329,10 +329,10 @@ void thrust(FlightCtx& c, std::int16_t mode, int ship) {
     }
     // The OverThruster [BYTES seg11:0x6446-0x65e2].
     const std::uint16_t ctrl = g.play_mode != 0 ? 0 : c.keys.async(kVkControl);
-    if (ship == g.player && g.joy_overthrust != 0) g.dg_952a = 1;
+    if (ship == g.player && g.joy_overthrust != 0) g.overthrust_requested = 1;
     if (s.overthrust_cool < 4) {
         const bool ctrl_hit = (ctrl & 0x8000) != 0 && ship == g.player;
-        if ((ctrl_hit || g.dg_952a != 0) && s.fuel >= 30) {
+        if ((ctrl_hit || g.overthrust_requested != 0) && s.fuel >= 30) {
             if (o.on_screen != 0) {
                 c.host.sound(0x29, g.ship_pool, ship, 1);
                 for (BurstEntry& e : g.burst) {  // 10 x 4 entries, stride 0x16 [BYTES seg11:0x64dd-0x64ef]
@@ -343,8 +343,8 @@ void thrust(FlightCtx& c, std::int16_t mode, int ship) {
                 g.burst_pool = g.ship_pool;
                 g.burst_rec = static_cast<std::int16_t>(ship);
                 g.burst_count = 0;
-                if (g.play_mode != 0 && g.play_mode != 2 && ship == g.player && s.w3a == 5 &&
-                    s.w06 == 8) {
+                if (g.play_mode != 0 && g.play_mode != 2 && ship == g.player && s.est_app == 5 &&
+                    s.est_pool == 8) {
                     c.host.command_mode_line();  // seg11:0x6544-0x65a2 [OPEN]
                 }
                 if (s.overthrust_cool != 0 && !c.action_player(ship))
@@ -361,13 +361,13 @@ void thrust(FlightCtx& c, std::int16_t mode, int ship) {
         const std::int16_t h = o.frame;
         const std::int16_t m = o.mass;
         k = s.thrust_mult;
-        if (k > 1 && s.w3a == 5) k = add16(k, 2);
-        t = thrust_force(s, s.roster_index != -1 ? c.host.roster_byte_33(s.roster_index) : 0);
+        if (k > 1 && s.est_app == 5) k = add16(k, 2);
+        t = thrust_force(s, s.roster_index != -1 ? c.host.thrusters_powerup(s.roster_index) : 0);
         const Dv d = thrust_dv(h, t, k, s.drag, m, o.vx, o.vy);
         o.vx = add16(o.vx, d.dx);
         o.vy = add16(o.vy, d.dy);
         // The race timer path of kind-6 waves [BYTES seg11:0x6730-0x6846] (M6).
-        if (g.wave_kind == 6 && !(g.race_timer >= g.now) && g.dg_9eb5 == 0) c.host.race_thrust(ship);
+        if (g.wave_kind == 6 && !(g.race_timer >= g.now) && g.race_over == 0) c.host.race_thrust(ship);
     }
     // Mode 1 reaches the store with T ([bp - 0x14]) and k ([bp - 0x10]) never written in that
     // call, so the original's +0x2f is stale stack; the port uses 0 (world.md "Flame length",
@@ -413,12 +413,12 @@ void brake(FlightCtx& c, int ship) {
 // seg11:0x5ab6 [BYTES seg11:0x5ac5-0x63a8]
 void thrust_step(FlightCtx& c, std::int16_t mode, int ship) {
     WaveGlobals& g = c.g;
-    if (g.wave_kind == 6 && g.dg_9eb4 == 0) return;
+    if (g.wave_kind == 6 && g.race_started == 0) return;
     const bool action = c.action_player(ship);
     bool auto_flag = false;  // [bp-0x1c]
-    if (!action && g.dg_9e49 == 0 && ship == g.dg_952e) auto_flag = true;
+    if (!action && g.amb_state == 0 && ship == g.served_ship) auto_flag = true;
     if (g.autopilot != 0 && ship == g.player) auto_flag = true;
-    if (ship == g.dg_952e && g.dg_9e49 >= 3 && g.dg_9e49 <= 6 && g.dg_9130 == 0) return;
+    if (ship == g.served_ship && g.amb_state >= 3 && g.amb_state <= 6 && g.inner_demon == 0) return;
     ShipRecord& s = c.ships[static_cast<std::size_t>(ship)];
     ObjectRecord& o = c.ship_obj(ship);
     const bool go = go_flag(s, g, mode, action);
@@ -426,15 +426,15 @@ void thrust_step(FlightCtx& c, std::int16_t mode, int ship) {
     s.thrust_mult = sub16(s.thrust_mult, 1);
     if (s.thrust_mult < 1) s.thrust_mult = 1;
     if (mode == 2) {
-        g.dg_952a = 1;
+        g.overthrust_requested = 1;
         mode = 1;
     } else {
-        g.dg_952a = 0;
+        g.overthrust_requested = 0;
     }
     bool no_thrust = false;  // [bp-0x1a]
     bool flag = true;        // [bp-0x1e]
-    if (s.b61 != 0 && s.w2a > 75) flag = false;  // byte +0x61 [BYTES seg11:0x5c5d-0x5c6b]
-    if (s.w32 == 12) flag = true;
+    if (s.no_cap != 0 && s.thruster_health > 75) flag = false;  // byte +0x61 [BYTES seg11:0x5c5d-0x5c6b]
+    if (s.goal_pool == 12) flag = true;
     if (g.wave_kind == 6) flag = o.race_status != 0;
     if (action || !flag) {
         if (g.wave_kind != 6 && s.drag != 0)
@@ -468,7 +468,7 @@ void thrust_step(FlightCtx& c, std::int16_t mode, int ship) {
         return;
     }
     // Drift and drag [BYTES seg11:0x600d-0x62e9]
-    if (s.be2 != 0 && g.dg_9130 == 0) {
+    if (s.tumbling != 0 && g.inner_demon == 0) {
         escort_slowdown(c, ship);  // je seg11:0x62ed [BYTES seg11:0x601e]
         return;
     }
@@ -480,7 +480,7 @@ void thrust_step(FlightCtx& c, std::int16_t mode, int ship) {
     const std::int16_t d = s.drag;
     const std::int16_t m = o.mass;
     Dv dv;
-    if (g.dg_9130 != 0) {
+    if (g.inner_demon != 0) {
         const std::int16_t m4 = shl16(m, 2);
         if (m4 != 0) {
             dv.dx = sub16(0, idiv16(mul16(d, o.vx), m4));
@@ -537,11 +537,11 @@ void computer_cap(FlightCtx& c, int ship, std::int16_t& mode, bool& no_thrust) {
     // |vx| + |vy| against the cap [BYTES seg11:0x5d30-0x5d68]
     const std::int16_t sum = add16(abs16(o.vx), abs16(o.vy));
     if (!(sum > s.laps)) return;
-    if (g.dg_94e2 < 30) {                                       // [BYTES seg11:0x5d6c-0x5d78]
+    if (g.crowding < 30) {                                       // [BYTES seg11:0x5d6c-0x5d78]
         s.laps = quarter16(mul16(s.laps, 5));
-    } else if (g.dg_94e2 > 70 && g.dg_94e2 < 100) {             // [BYTES seg11:0x5dec-0x5e0c]
+    } else if (g.crowding > 70 && g.crowding < 100) {             // [BYTES seg11:0x5dec-0x5e0c]
         s.laps = idiv16(shl16(s.laps, 2), 5);
-    } else if (!(g.dg_94e2 < 100)) {                            // [BYTES seg11:0x5e0e-0x5e28]
+    } else if (!(g.crowding < 100)) {                            // [BYTES seg11:0x5e0e-0x5e28]
         s.laps = quarter16(mul16(s.laps, 3));
     }
     s.laps = quarter16(mul16(s.laps, 3));                         // [BYTES seg11:0x5e2c-0x5e3f]
@@ -574,10 +574,10 @@ void computer_cap(FlightCtx& c, int ship, std::int16_t& mode, bool& no_thrust) {
 void escort_slowdown(FlightCtx& c, int ship) {
     if (c.action_player(ship)) return;  // [BYTES seg11:0x62ed-0x62fa]
     const ShipRecord& s = c.ships[static_cast<std::size_t>(ship)];
-    if (s.w3a != 2 || s.w38 != 3) return;   // [BYTES seg11:0x6301-0x630d]
-    if (s.w52 != 0 && s.w52 != 2) return;   // [BYTES seg11:0x6312-0x631e]
+    if (s.est_app != 2 || s.goal_act != 3) return;  // [BYTES seg11:0x6301-0x630d]
+    if (s.order != 0 && s.order != 2) return;  // [BYTES seg11:0x6312-0x631e]
     ObjectRecord& o = c.ship_obj(ship);
-    const ObjectRecord& t = goal_object(c.pools, s.w32, s.w34);
+    const ObjectRecord& t = goal_object(c.pools, s.goal_pool, s.goal_rec);
     std::int16_t dx = 0, dy = 0;
     // seg8:0x285a(goal position, own position): own pushed last [BYTES seg11:0x6349-0x6364]
     const std::int16_t d = distance_cells(o.x, o.y, t.x, t.y, dx, dy);
@@ -589,18 +589,18 @@ void escort_slowdown(FlightCtx& c, int ship) {
 // seg13:0x0 [BYTES seg13:0x0-0xd67]
 void move_ships(FlightCtx& c) {
     WaveGlobals& g = c.g;
-    c.host.seg13_675e();
+    c.host.watch_refresh();
     g.cycle = add16(g.cycle, 1);  // [BYTES seg13:0x18-0x23]
     if (g.cycle > 8) g.cycle = 0;
-    g.dg_134e = add16(g.dg_134e, 1);
-    if (g.dg_134e > 100) g.dg_134e = 0;
+    g.think_cycle = add16(g.think_cycle, 1);
+    if (g.think_cycle > 100) g.think_cycle = 0;
     const std::int16_t n = add16(g.last_ship, 1);  // [BYTES seg13:0x3a-0x48]
     c.pools.set_in_use(g.ship_pool, n);
     c.pools.set_allocated(g.ship_pool, n);
     bool due9000 = false;  // [bp-0xe]
-    if (!(g.dg_1350 >= g.now)) {
+    if (!(g.weapon_choice_due >= g.now)) {
         due9000 = true;
-        g.dg_1350 = g.now + 9000u;
+        g.weapon_choice_due = g.now + 9000u;
     }
     for (int i = 0; i <= g.last_ship; ++i) {
         if (i >= c.pools.records(g.ship_pool)) break;  // [DESIGN] storage bound
@@ -608,22 +608,22 @@ void move_ships(FlightCtx& c) {
         ShipRecord& s = c.ships[static_cast<std::size_t>(i)];
         const std::int16_t size = o.size;     // [bp-0x1a]
         const std::int16_t gap = o.gap;       // [bp-0x1c]
-        const std::int16_t type = s.type;     // [bp-0x22]
-        const std::int16_t bea = static_cast<std::int8_t>(s.bea);  // [bp-0xa]
+        const std::int16_t shield_step = s.shield_step;  // [bp-0x22]
+        const std::int16_t shielded = static_cast<std::int8_t>(s.shielded);  // [bp-0xa]
         if (o.state != 0) continue;  // [BYTES seg13:0xd37]
         // The move [BYTES seg13:0x7c-0xaf seg13:0xd3e-0xd5c]
         if (i == g.player && (g.dg_913a == 2 || g.dg_913c == 2)) {
             c.host.seg13_3b88();
-        } else if (i == g.dg_952e && g.dg_9e49 >= 1 && g.dg_9e49 <= 6) {
-            c.host.seg13_3748(i);
+        } else if (i == g.served_ship && g.amb_state >= 1 && g.amb_state <= 6) {
+            c.host.served_ship_move(i);
         } else {
             integrate(c, 1, pool_rec(g.ship_pool, i));
         }
         // [BYTES seg13:0xb0-0x18c]
-        bool special = s.bec == 0;
-        if (!special && i == g.dg_952e && g.dg_9e5b == 0 && g.dg_9e49 == 2) special = true;
+        bool special = s.alive == 0;
+        if (!special && i == g.served_ship && g.served_alive == 0 && g.amb_state == 2) special = true;
         if (special) {
-            if (s.be2 == 0) return;  // seg13:0xe1: the remaining ships are skipped
+            if (s.tumbling == 0) return;  // seg13:0xe1: the remaining ships are skipped
             o.angle = 1;
             if (s.turn_acc < 1) {
                 o.frame = turn_step(s, o, o.frame);
@@ -632,18 +632,18 @@ void move_ships(FlightCtx& c) {
             } else {
                 s.turn_acc = sub16(s.turn_acc, 1);
             }
-            if (s.bec == 0 && lockout_passed(s, g.now)) {  // [BYTES seg13:0x146-0x181]
-                s.be2 = 0;
+            if (s.alive == 0 && lockout_passed(s, g.now)) {  // [BYTES seg13:0x146-0x181]
+                s.tumbling = 0;
                 o.angle = 0;
-                c.host.seg12_274a(g.ship_pool, i);
+                c.host.destroy(g.ship_pool, i);
             }
             goto tail;  // jmp seg13:0x68d
         }
-        if (s.be2 != 0) {  // [BYTES seg13:0x18c-0x221]
+        if (s.tumbling != 0) {  // [BYTES seg13:0x18c-0x221]
             o.frame = turn_step(s, o, o.frame);
             ship_touched(c, i);
             if (lockout_passed(s, g.now)) {
-                s.be2 = 0;
+                s.tumbling = 0;
                 o.angle = 0;
             } else if (g.wave_kind == 6) {
                 if (g.play_mode == 0 && i == g.player)
@@ -661,8 +661,8 @@ void move_ships(FlightCtx& c) {
             thrust_step(c, 3, i);
         }
         // Body thrust [BYTES seg13:0x25a-0x3db]
-        if (s.has_flame == 0 && s.thrusting != 0 && o.b2e == 0 &&
-            (o.on_screen != 0 || c.host.seg13_59e8(i))) {
+        if (s.has_flame == 0 && s.thrusting != 0 && o.vanish_state == 0 &&
+            (o.on_screen != 0 || c.host.target_shown(i))) {
             std::int16_t& cnt = g.body_anim[static_cast<std::size_t>(i)];
             cnt = add16(cnt, 1);
             if (cnt > 1) {
@@ -687,16 +687,16 @@ void move_ships(FlightCtx& c) {
             s.anim_frame = 0;
             s.anim_step = 1;
             ship_touched(c, i);
-        } else if (s.be9 != 0 && o.on_screen != 0 && type > 0 && type < 7) {
-            // The shield's animation step, ship word +0x10 (the `type` read at the iteration top,
+        } else if (s.has_shield != 0 && o.on_screen != 0 && shield_step > 0 && shield_step < 7) {
+            // The shield's animation step, ship word +0x10 (`shield_step`, read at the iteration top,
             // [bp-0x22]): +1 while +0xea != 0 (sign-extended), else -1, from the shield toggle's 1
             // (up) or 6 (down) to 7 or 0 (s3-fuel-verify.md claim 14) [BYTES seg13:0xd28 seg13:0x384
             // seg13:0x3a0-0x3df]. The branch structure that reaches seg13:0x37f (only past the
             // wings animation of seg13:0x2a3-0x33e) is the analyst's reading [OPEN] (M4 s3 FUEL).
-            if (bea != 0)
-                s.type = add16(s.type, 1);
+            if (shielded != 0)
+                s.shield_step = add16(s.shield_step, 1);
             else
-                s.type = sub16(s.type, 1);  // [bp-0x22] keeps the old type for the sprite
+                s.shield_step = sub16(s.shield_step, 1);  // [bp-0x22] keeps the old step for the sprite
             flame(c, s.thrusting, i);
             ship_touched(c, i);
         }
@@ -720,41 +720,41 @@ void move_ships(FlightCtx& c) {
                 guard_todo(once, "Detail 5 divides by 0 in the ships' think cadence; the first test is skipped",
                            "seg13:0x3fa");
             }
-            const bool rem1 = div1 == 0 || imod16(g.dg_134e, div1) != 0;
+            const bool rem1 = div1 == 0 || imod16(g.think_cycle, div1) != 0;
             if (!rem1 && o.on_screen != 0) {
                 run = true;
             } else {
-                const bool rem2 = div2 == 0 || imod16(g.dg_134e, div2) != 0;
+                const bool rem2 = div2 == 0 || imod16(g.think_cycle, div2) != 0;
                 run = !rem2 || g.wave_kind == 6;
             }
             if (run) {
                 std::int16_t r = 0;
                 bool called = false;
-                if (s.be8 != 0) {
-                    if (s.w2c < 50 && imod16(static_cast<std::int16_t>(c.rng.rand()),
-                                              add16(shl16(s.w2c, 1), 1)) == 0) {
-                        r = c.host.seg11_4c72(i);
+                if (s.cloaked != 0) {
+                    if (s.special_health < 50 && imod16(static_cast<std::int16_t>(c.rng.rand()),
+                                              add16(shl16(s.special_health, 1), 1)) == 0) {
+                        r = c.host.cloak_toggle(i);
                         called = true;
                     }
-                } else if (s.bea != 0 && s.w2c < 50 &&
+                } else if (s.shielded != 0 && s.special_health < 50 &&
                            imod16(static_cast<std::int16_t>(c.rng.rand()),
-                                  add16(shl16(s.w2c, 1), 1)) == 0) {
-                    r = c.host.seg11_4b00(i);
+                                  add16(shl16(s.special_health, 1), 1)) == 0) {
+                    r = c.host.shield_toggle(i);
                     called = true;
                 }
-                if (called && r != 0 && i == g.player) c.host.seg3_332e(0x04090417u);
+                if (called && r != 0 && i == g.player) c.host.strategy_notice(0x04090417u);
                 // [BYTES seg13:0x4ae-0x4d8]
                 if (c.action_player(i)) {
                     if (g.wave_kind == 6) c.host.seg4_277a();
                 } else {
-                    c.host.seg4_78(i);
+                    c.host.think(i);
                 }
             }
         }
         // [BYTES seg13:0x4dd-0x533]
-        if (due9000 && s.w38 == 1 && !c.action_player(i)) c.host.seg4_6e70(i);
+        if (due9000 && s.goal_act == 1 && !c.action_player(i)) c.host.weapon_choice(i);
         if (g.wave_kind == 6 && g.game_frames % 9u == 0 && i == g.player) c.host.seg11_4108();
-        if (g.wave_kind == 6 && g.dg_9eb4 != 1) {
+        if (g.wave_kind == 6 && g.race_started != 1) {
             c.host.race_step(i);  // seg13:0x545-0x614 (M6)
             goto tail;
         }
@@ -766,28 +766,28 @@ void move_ships(FlightCtx& c) {
             if (c.action_player(i))
                 turn_input(c);
             else
-                c.host.seg4_bde(i);
+                c.host.steer(i);
         } else {
             s.turn_acc = sub16(s.turn_acc, 10);
         }
     tail:
         // [BYTES seg13:0x68d-0x6e2]: smoke from a damaged ship on screen (M4)
-        if (o.on_screen != 0 && s.w26 < 50) {
-            const std::int16_t r = imod16(static_cast<std::int16_t>(c.rng.rand()), add16(s.w26, 30));
-            if (r < 2 && !(i == g.dg_952e && g.dg_9e49 == 4)) c.host.puff(g.ship_pool, i, 1);
+        if (o.on_screen != 0 && s.engine_health < 50) {
+            const std::int16_t r = imod16(static_cast<std::int16_t>(c.rng.rand()), add16(s.engine_health, 30));
+            if (r < 2 && !(i == g.served_ship && g.amb_state == 4)) c.host.puff(g.ship_pool, i, 1);
         }
-        if (g.detail > 1) c.host.seg13_6e5(i);  // seg13:0x6e5-0xa57 [OPEN]
+        if (g.detail > 1) c.host.tether_throw(i);  // seg13:0x6e5-0xa57
         // The sprite of a ship other than the pinned player [BYTES seg13:0xa57-0xb55]
         if (o.on_screen != 0 && !(i == g.player && g.autopilot == 0) &&
-            !(g.dg_9e49 >= 3 && g.dg_9e49 <= 6 && i == g.dg_952e)) {
+            !(g.amb_state >= 3 && g.amb_state <= 6 && i == g.served_ship)) {
             const int slot = i + kShipImageSlotBase;  // [bp-0x14] = i + 0x28
-            if (type == 0 || type == 7)
+            if (shield_step == 0 || shield_step == 7)
                 o.src_x = add16(mul16(add16(o.size, o.gap), o.frame), o.gap);
             else
                 o.src_x = add16(shl16(o.size, 4), mul16(o.gap, 0x11));
-            if (type > 3)
+            if (shield_step > 3)
                 o.src_y = add16(shl16(o.gap, 1), o.size);
-            else if (s.be9 != 0)
+            else if (s.has_shield != 0)
                 o.src_y = o.gap;
             c.host.draw_sprite(pool_rec(g.ship_pool, i), 1, slot, 0);
         }
@@ -800,8 +800,8 @@ void move_ships(FlightCtx& c) {
 
 // seg13:0x100c [BYTES seg13:0x1017-0x1069]
 std::int16_t turn_step(const ShipRecord& s, const ObjectRecord& o, std::int16_t h) {
-    if (s.beb != 0) return h;                    // [BYTES seg13:0x101c]
-    if (s.type > 0 && s.type < 7) return h;      // [BYTES seg13:0x102d-0x1039]
+    if (s.no_turn != 0) return h;                // [BYTES seg13:0x101c]
+    if (s.shield_step > 0 && s.shield_step < 7) return h;  // [BYTES seg13:0x102d-0x1039]
     h = add16(h, o.angle);                       // object +0x26 [BYTES seg13:0x104a-0x104e]
     if (h >= 16) return 0;                       // [BYTES seg13:0x1051-0x1057]
     if (h <= 0) return 15;                       // [BYTES seg13:0x105e]
@@ -810,12 +810,12 @@ std::int16_t turn_step(const ShipRecord& s, const ObjectRecord& o, std::int16_t 
 
 // [BYTES seg14:0x1c8c-0x1caa seg14:0x1e35-0x1e8f seg14:0x1f41-0x1f4d]
 FlightDesign flight_design(std::uint8_t shp_thruster, std::uint8_t shp_armor,
-                           std::int8_t body_strength, std::int8_t body_1c, std::int8_t body_1d,
+                           std::int8_t body_strength, std::int8_t body_drag, std::int8_t body_turn_base,
                            std::uint8_t body_flags, std::uint8_t shp_flags) {
     FlightDesign d;
     d.thrust = static_cast<std::int16_t>(5 * static_cast<std::int8_t>(shp_thruster));  // imul byte
-    d.drag = body_1c;
-    d.turn_base = body_1d;
+    d.drag = body_drag;
+    d.turn_base = body_turn_base;
     const std::int16_t m1 = static_cast<std::int16_t>(10 * body_strength);  // imul byte: ax
     // al = cbw(armor) / 4 (8-bit idiv), cbw, + 100 in 32 bits
     const std::int32_t q = static_cast<std::int8_t>(static_cast<std::int8_t>(shp_armor) / 4);
@@ -833,24 +833,24 @@ FlightDesign flight_design(std::uint8_t shp_thruster, std::uint8_t shp_armor,
 
 // [BYTES seg14:0x21a0-0x22f2 seg14:0x20bc]
 void apply_flight_design(ShipRecord& s, ObjectRecord& o, const FlightDesign& d,
-                         bool player_game_player, std::uint32_t now, std::int16_t roster_byte) {
-    s.bec = 1;
+                         bool player_game_player, std::uint32_t now, std::int16_t thrusters_powerup) {
+    s.alive = 1;
     s.thrust = d.thrust;
     s.drag = d.drag;
-    s.w36 = 0;
+    s.est_act = 0;
     s.thrust_mult = 1;
     s.lockout.set(now);
-    s.be3 = d.shot_row;  // [BYTES seg14:0x21d0-0x21d6] (M4 s5 fixer)
+    s.shot_row = d.shot_row;  // [BYTES seg14:0x21d0-0x21d6] (M4 s5 fixer)
     s.has_flame = d.has_flame;
-    s.be7 = d.cloak;   // [BYTES seg14:0x21ea seg14:0x21ee]
-    s.be9 = d.shield;  // [BYTES seg14:0x21f2 seg14:0x21f6]
+    s.has_cloak = d.cloak;  // [BYTES seg14:0x21ea seg14:0x21ee]
+    s.has_shield = d.shield;  // [BYTES seg14:0x21f2 seg14:0x21f6]
     s.anim_step = 1;
     s.anim_frame = 0;
-    s.w52 = 0;
-    s.w54 = 0;
+    s.order = 0;
+    s.order_pool = 0;
     std::int32_t t = d.thrust;  // T'
     if (s.roster_index != -1) {
-        const std::int16_t f = mul16(add16(roster_byte, 10), 10);
+        const std::int16_t f = mul16(add16(thrusters_powerup, 10), 10);
         t = div32(static_cast<std::int32_t>(f) * d.thrust, 100);
     }
     s.turn = t == 0 ? 0 : lo16(div32(1200 * static_cast<std::int32_t>(d.turn_base), t));

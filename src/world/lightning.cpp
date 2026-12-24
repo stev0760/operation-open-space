@@ -11,6 +11,7 @@
 #include "world/flight.h"
 #include "world/line.h"
 #include "world/missile.h"
+#include "world/pilot.h"
 #include "world/record_checks.h"
 #include "world/shots.h"
 
@@ -113,8 +114,8 @@ SearchResult lightning_search(LightningCtx& c, int pool, int rec) {
     if (pool == w.roles.ships) {  // DGROUP:0x9324 [BYTES seg11:0x9ff0-0x9ff6]
         ShipRecord& s = ship_at(w, rec);
         // for l = 1; l < sext8(+0xcb); l++ [BYTES seg11:0x9ff8-0xa00f]
-        for (std::int16_t l = 1; static_cast<std::int16_t>(static_cast<std::int8_t>(s.slots_cb())) > l; l = add16(l, 1)) {
-            if (sbyte_at(s, 0xb8 + l) != kWeaponLightning) continue;  // [BYTES seg11:0xa018-0xa01d]
+        for (std::int16_t l = 1; static_cast<std::int16_t>(static_cast<std::int8_t>(s.slots)) > l; l = add16(l, 1)) {
+            if (ship_sb(s, pw::kWeapon0 + l) != kWeaponLightning) continue;  // [BYTES seg11:0xa018-0xa01d]
             if (!(s.fuel > cost)) continue;  // `jle` goes on to the next slot [BYTES seg11:0xa01f-0xa027]
             ok = true;                       // [BYTES seg11:0xa029]
             break;
@@ -173,7 +174,7 @@ SearchResult lightning_search(LightningCtx& c, int pool, int rec) {
     if (pool == kPoolMissiles) {
         MissileSlot& e = w.pools.missile(rec);
         if (e.launcher_pool == best_pool && best_pool == w.roles.ships && e.launcher_rec == best_rec)
-            e.age = sub16(c.weapons.word(e.weapon, 0x1e), 1);  // DGROUP:0x2f72 + 0x50·w, minus 1
+            e.age = sub16(c.weapons.word(e.weapon, ww::kLifetime), 1);  // DGROUP:0x2f72 + 0x50·w, minus 1
     }
     return res;
 }
@@ -244,25 +245,25 @@ StrikeOutcome lightning_strike(LightningCtx& c, int pool, int rec, int tpool, in
     // The infection [BYTES seg11:0xa3ca-0xa3e0] (claim 22)
     if (pool == kPool9 && tpool == kPoolIcons) c.h.icon_overlay(trec, 0);
     // The dispatch [BYTES seg11:0xa3e3-0xa406] (claim 23 as corrected)
-    if (c.dg_943c) *c.dg_943c = static_cast<std::int16_t>(rec);   // DGROUP:0x943c [BYTES seg11:0xa3f2]
-    if (c.dg_943a) *c.dg_943a = static_cast<std::int16_t>(pool);  // DGROUP:0x943a [BYTES seg11:0xa3f9]
+    if (c.collider_rec) *c.collider_rec = static_cast<std::int16_t>(rec);  // DGROUP:0x943c [BYTES seg11:0xa3f2]
+    if (c.collider_pool) *c.collider_pool = static_cast<std::int16_t>(pool);  // DGROUP:0x943a [BYTES seg11:0xa3f9]
     if (amount_ok) {
         (void)c.h.dispatch(tpool, trec, pool, rec, add16(idiv16(A, 2), kLightningAmountBase));
         // The target's charge, outside the ship pool [BYTES seg11:0xa409-0xa429] (claim 24)
         if (tpool != w.roles.ships)
-            obj(w, tpool, trec).b50 = static_cast<std::uint8_t>(idiv16(mul16(A, 3), 5) & 0xff);
+            obj(w, tpool, trec).charge = static_cast<std::uint8_t>(idiv16(mul16(A, 3), 5) & 0xff);
         // The player's ship keeps two thirds [BYTES seg11:0xa42d-0xa446]
         if (pool == w.roles.ships && rec == w.player) A = idiv16(A, 3);
         // `sub byte`, 8-bit [BYTES seg11:0xa449-0xa45a]
         ObjectRecord& U = obj(w, pool, rec);
-        U.b50 = static_cast<std::uint8_t>((U.b50 - (A & 0xff)) & 0xff);
+        U.charge = static_cast<std::uint8_t>((U.charge - (A & 0xff)) & 0xff);
     }
     // Team 7 [BYTES seg11:0xa45e-0xa497] (claim 25)
     if (pool == w.roles.ships) {
         const std::int16_t n = ship_at(w, rec).design_index;  // DGROUP:0x70de + 0x15a·rec
         if (c.h.team(w, n) == kLightningTeam) {                // DGROUP:0x970a + 0xad·n
-            obj(w, tpool, trec).b50 = 0;
-            obj(w, pool, rec).b50 = 0;
+            obj(w, tpool, trec).charge = 0;
+            obj(w, pool, rec).charge = 0;
         }
     }
     return amount_ok ? StrikeOutcome::kStruck : StrikeOutcome::kGuarded;
@@ -371,8 +372,8 @@ LightningCtx program_ctx(World& w, std::uint32_t now) {
     LightningCtx c{w, bolt_state(), linked_lightning_host(), shell::game_rng(), missile_state().words};
     c.now = now;
     c.out = wave_blitter();
-    c.dg_943a = lightning_links().dg_943a;
-    c.dg_943c = lightning_links().dg_943c;
+    c.collider_pool = lightning_links().collider_pool;
+    c.collider_rec = lightning_links().collider_rec;
     return c;
 }
 

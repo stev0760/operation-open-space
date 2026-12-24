@@ -8,6 +8,7 @@
 #include "base/arith16.h"
 #include "base/index.h"
 #include "world/collide.h"
+#include "world/pilot.h"
 
 namespace is::world {
 
@@ -59,8 +60,8 @@ RingResult ring_of_death(World& w, EffectSides& sides, std::uint32_t now, int po
     if (ship_user) {
         ShipRecord& s = ship_at(w, rec);
         // for l = 1; l < sext8(+0xcb); l++ (`cmp ax, l; jle` exits) [BYTES seg11:0x8a6a-0x8a81]
-        for (l = 1; static_cast<std::int16_t>(static_cast<std::int8_t>(s.slots_cb())) > l; l = add16(l, 1)) {
-            if (sbyte_at(s, 0xb8 + l) != kWeaponRingOfDeath) continue;  // [BYTES seg11:0x8a8a-0x8a8f]
+        for (l = 1; static_cast<std::int16_t>(static_cast<std::int8_t>(s.slots)) > l; l = add16(l, 1)) {
+            if (ship_sb(s, pw::kWeapon0 + l) != kWeaponRingOfDeath) continue;  // [BYTES seg11:0x8a8a-0x8a8f]
             // The first slot holding 1 decides: fuel <= 70 refuses (`jle`) (claim 1) [BYTES
             // seg11:0x8a91-0x8a96].
             if (s.fuel > kRingFuelGate) ok = true;  // [BYTES seg11:0x8a98]
@@ -117,7 +118,7 @@ RingResult ring_of_death(World& w, EffectSides& sides, std::uint32_t now, int po
                 e.start.set(now + static_cast<std::uint32_t>(static_cast<std::int32_t>(mul16(kRingStepMs, m))));
                 e.pool = static_cast<std::int16_t>(pool);  // +0x06 [BYTES seg11:0x8b6c]
                 e.rec = static_cast<std::int16_t>(rec);    // +0x08 [BYTES seg11:0x8b73]
-                w.w9430 = add16(w.w9430, 1);               // [BYTES seg11:0x8b77]
+                w.effect_count = add16(w.effect_count, 1);  // [BYTES seg11:0x8b77]
                 ++res.ring;
             }
             // The next search starts after where this one stopped, a failed one too (claim 6 as
@@ -136,7 +137,7 @@ RingResult ring_of_death(World& w, EffectSides& sides, std::uint32_t now, int po
             sides.centre[ix(k)] = EffectPoint{SX, SY};  // [BYTES seg11:0x8ff2-0x9003]
             EffectEntry& e = w.effects[ix(k)];
             e.type = kEffectTypeFF06;  // [BYTES seg11:0x9007]
-            if (k > w.w9434) w.w9434 = k;  // signed `jle` [BYTES seg11:0x900d-0x9018]
+            if (k > w.last_effect) w.last_effect = k;  // signed `jle` [BYTES seg11:0x900d-0x9018]
             e.pool = static_cast<std::int16_t>(pool);  // [BYTES seg11:0x9022]
             e.rec = static_cast<std::int16_t>(rec);    // [BYTES seg11:0x9029]
             e.frame = 1;                               // dword 0x000d0001 [BYTES seg11:0x902d]
@@ -144,7 +145,7 @@ RingResult ring_of_death(World& w, EffectSides& sides, std::uint32_t now, int po
             // now + sext(lo16(lo16((15 - j)·30)·i)) [BYTES seg11:0x9036-0x904f]
             const std::int16_t t = mul16(mul16(sub16(15, j), kRingStepMs), i);
             e.start.set(now + static_cast<std::uint32_t>(static_cast<std::int32_t>(t)));
-            w.w9430 = add16(w.w9430, 1);  // [BYTES seg11:0x9053]
+            w.effect_count = add16(w.effect_count, 1);  // [BYTES seg11:0x9053]
             ++res.centre;
         }
         l = add16(k, 1);  // [BYTES seg11:0x9057-0x906a]

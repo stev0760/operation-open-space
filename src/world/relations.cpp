@@ -45,7 +45,7 @@ void clamp_attitude(World& w, int a, int b) {
 }
 
 // The goal test "ship s's (+0x32, +0x34, +0x38) = (pool, rec, 1)".
-bool goal_is(const ShipRecord& s, int pool, int rec) { return s.w32 == pool && s.w34 == rec && s.w38 == 1; }
+bool goal_is(const ShipRecord& s, int pool, int rec) { return s.goal_pool == pool && s.goal_rec == rec && s.goal_act == 1; }
 
 // The word table DGROUP:0x131e (initialised data, no writer found): 0, 2, 4, 2, 10, 5, 3, 2, 4, 7
 // for k = 0 ... 9 [BYTES DGROUP:0x131e-0x1331]. Another k reads 0 [DESIGN ADR 0016 decision 2].
@@ -128,8 +128,8 @@ std::int16_t strength_ratio(const World& w, int a, int b) {
         const std::int32_t p = static_cast<std::int32_t>(static_cast<std::uint32_t>(e) * static_cast<std::uint32_t>(k));
         return p / den;
     };
-    const std::int32_t sa = strength(A.w26, A.kill_value);
-    std::int32_t sb = strength(B.w26, B.kill_value);
+    const std::int32_t sa = strength(A.engine_health, A.kill_value);
+    std::int32_t sb = strength(B.engine_health, B.kill_value);
     if (sb == 0) sb = 10;  // [BYTES seg4:0x5e5a-0x5e5f]
     // seg5:0x110(100·Sa, Sb), the low word [BYTES seg4:0x5e67-0x5e7a]
     const std::int32_t n = static_cast<std::int32_t>(static_cast<std::uint32_t>(sa) * 100u);
@@ -144,15 +144,15 @@ void grudge_note(World& w, int x, int y, int k) {
     // seg13:0x4eec(x, 5·D[k]) and seg13:0x4eec(y, 5·D[k]), or 12·D[k] for y the player
     // [BYTES seg13:0x2e79-0x2ec3]
     const std::int16_t v = mul16(d, y == w.player ? 12 : 5);
-    bump_w82(ship_at(w, x), v);
-    bump_w82(ship_at(w, y), v);
+    seg13_4eec(ship_at(w, x), v);
+    seg13_4eec(ship_at(w, y), v);
     if (k == 9) return;  // [BYTES seg13:0x2ec6-0x2eca]
     if (k == 2 || k == 3) {  // [BYTES seg13:0x2ecc-0x2f08]
         if (ship_team(w, x) == ship_team(w, y)) return;
         if (relation(w, x, y) > 70) return;
     }
     // byte x +0xf6 + 9y + k += lo8(D[k]) [BYTES seg13:0x2f0a-0x2f21]
-    const int off = 0xf6 + 9 * y + k;
+    const int off = pw::kEvents0 + 9 * y + k;
     if (y < 0 || y >= kShipCount || off >= static_cast<int>(kShipRecordSize)) {
         static bool once = false;
         guard_todo(once, "a hurt byte past the ship record is not kept", "seg13:0x2f21");
@@ -182,7 +182,7 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
     ShipRecord& A = ship_at(w, a);
     std::int8_t c;
     if (ds < 0) {  // [BYTES seg13:0x2851-0x2876]
-        if (A.w38 == 4 && A.w34 == b) {
+        if (A.goal_act == 4 && A.goal_rec == b) {
             ds = shl16(ds, 1);
             dt = shl16(dt, 1);
         }
@@ -195,7 +195,7 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
     // b commanded against a: +0x52 in 2 ... 4 with (+0x54, +0x56) = (DGROUP:0x9324, a)
     const auto commanded = [&]() {
         const ShipRecord& B = ship_at(w, b);
-        return B.w54 == ships && B.w56 == a && B.w52 >= 2 && B.w52 <= 4;
+        return B.order_pool == ships && B.order_rec == a && B.order >= 2 && B.order <= 4;
     };
     // The team pair [BYTES seg13:0x289a-0x295c]; seg13:0x2da4 (empty) after each change.
     if (tb != ta) {
@@ -226,13 +226,13 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
         for (int k = 0; k <= w.last_ship; ++k) {
             if (k == a || k == b) continue;
             if (k >= w.pools.records(ships) || w.pools.rec(ships, k).state != 0) continue;  // DGROUP:0x1df8 + 4·DGROUP:0x9324
-            if (ship_at(w, k).bec == 0) continue;
+            if (ship_at(w, k).alive == 0) continue;
             const std::int16_t tk = ship_team(w, k);  // [bp-0xa]
             if (abs16(team_word(tk, tb)) >= 350) continue;  // [BYTES seg13:0x2c98-0x2ca5]
             if (relation(w, k, a) < -100) {  // k dislikes a [BYTES seg13:0x2ca7-0x2cb7]
                 std::int16_t n = 11;  // [bp-0xe]
                 const ShipRecord& B = ship_at(w, b);
-                if (goal_is(A, ships, k) && B.w38 == 1 && B.w32 == ships && B.w34 == a) {  // [BYTES seg13:0x2cbb-0x2cf2]
+                if (goal_is(A, ships, k) && B.goal_act == 1 && B.goal_pool == ships && B.goal_rec == a) {  // [BYTES seg13:0x2cbb-0x2cf2]
                     n = 3;
                     if (out.message) out.message(b, ships, k, 0x51);  // [BYTES seg13:0x2cf7-0x2d03]
                 }
@@ -266,7 +266,7 @@ void fight_record(World& w, ContactWords& cw, int a, int b, std::int16_t d) {
     ShipRecord& A = ship_at(w, a);
     ShipRecord& B = ship_at(w, b);
     // The literal 14, not DGROUP:0x9324 (pitfalls.md) [BYTES seg4:0x7d44-0x7d6c]
-    if ((A.w32 == 14 && A.w34 == b) || (B.w32 == 14 && B.w34 == a)) {
+    if ((A.goal_pool == 14 && A.goal_rec == b) || (B.goal_pool == 14 && B.goal_rec == a)) {
         const std::int16_t k = d > 30 ? 2 : 1;  // [BYTES seg4:0x7d6e-0x7d79]
         if (b >= 0 && b < kShipCount && a >= 0 && a < kShipCount) {
             std::int16_t v = add16(ship_sb(A, pw::kFight0 + b), k);  // [BYTES seg4:0x7d7e-0x7d96]
@@ -277,17 +277,17 @@ void fight_record(World& w, ContactWords& cw, int a, int b, std::int16_t d) {
             set_ship_b(B, pw::kFight0 + a, static_cast<std::uint8_t>(v & 0xff));
         }
         if (a == w.player) {  // [BYTES seg4:0x7db5-0x7dc9]
-            cw.w9680 = add16(cw.w9680, 1);
-            cw.d8e00 += static_cast<std::uint32_t>(static_cast<std::int32_t>(d));
+            cw.hits_dealt = add16(cw.hits_dealt, 1);
+            cw.damage_dealt += static_cast<std::uint32_t>(static_cast<std::int32_t>(d));
         } else if (b == w.player) {  // [BYTES seg4:0x7dcb-0x7ddc]
-            cw.w9682 = add16(cw.w9682, 1);
-            cw.d8e04 += static_cast<std::uint32_t>(static_cast<std::int32_t>(d));
+            cw.hits_taken = add16(cw.hits_taken, 1);
+            cw.damage_taken += static_cast<std::uint32_t>(static_cast<std::int32_t>(d));
         }
     }
     // The player's hit stamps on b [BYTES seg4:0x7de1-0x7e1e]
     if (d > 0 && a == w.player) {
-        for (int k = 3; k >= 0; --k) set_ship_w(B, 0x46 + 2 * k, ship_w(B, 0x44 + 2 * k));
-        set_ship_w(B, 0x44, lo16(static_cast<std::int32_t>(w.frames / 10u)));  // seg5:0x2b4(frame#, 10)
+        for (int k = 3; k >= 0; --k) set_ship_w(B, pw::kHitStamp0 + 2 * (k + 1), ship_w(B, pw::kHitStamp0 + 2 * k));
+        B.hit_stamps[0] = lo16(static_cast<std::int32_t>(w.frames / 10u));  // seg5:0x2b4(frame#, 10)
     }
 }
 

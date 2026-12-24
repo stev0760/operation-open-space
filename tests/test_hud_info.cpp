@@ -295,13 +295,13 @@ TEST_CASE("hud info: the 280 ms deadline of the wave frame") {
 TEST_CASE("hud info: the attitude text") {
     Rig r;
     r.info.attitude_text(300);
-    CHECK(r.info.text_93e0() == "#584 +30");
+    CHECK(r.info.attitude_line() == "#584 +30");
     r.info.attitude_text(0);
-    CHECK(r.info.text_93e0() == "#582 0");
+    CHECK(r.info.attitude_line() == "#582 0");
     r.info.attitude_text(-251);
-    CHECK(r.info.text_93e0() == "#580 -25");
+    CHECK(r.info.attitude_line() == "#580 -25");
     r.info.attitude_text(80);
-    CHECK(r.info.text_93e0() == "#583 +8");
+    CHECK(r.info.attitude_line() == "#583 +8");
 }
 
 TEST_CASE("hud info: the target codes") {

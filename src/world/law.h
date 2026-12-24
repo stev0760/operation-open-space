@@ -4,15 +4,15 @@
 // pilot_orders.cpp's, the prisoner's gate passage gate_exit.cpp's, the Hall of Justice src/hall's.
 //
 // The words. The law's DGROUP words live where the port already holds them, one home each:
-//  - DGROUP:0x964a, the session crime level: World::w964a;
+//  - DGROUP:0x964a, the session crime level: World::crimes_session;
 //  - DGROUP:0xa14d + c and DGROUP:0xa157 + c (c = 0 ... 9), the player's crimes and the served
-//    ones: World::ba14d[c] and World::ba157[c] (so DGROUP:0xa152 is ba14d[5], DGROUP:0xa154
-//    ba14d[7]);
-//  - DGROUP:0xa161, the arrest's crime: World::ba161;
+//    ones: World::crimes[c] and World::crimes_served[c] (so DGROUP:0xa152 is crimes[5], DGROUP:0xa154
+//    crimes[7]);
+//  - DGROUP:0xa161, the arrest's crime: World::arrest_crime;
 //  - DGROUP:0x9648, the wave's crime level, and DGROUP:0xa163, the crime being acted on:
-//    relations.h ContactWords::w9648 and ::ba163 (contact_words());
-//  - dword DGROUP:0xa147 and word DGROUP:0xa14b, the arrest record: ContactWords::da147 / ::wa14b;
-//  - DGROUP:0x104a, F6's force flag: cheats.h CheatState::w104a (cheat_state(), track KEYS);
+//    relations.h ContactWords::crimes_wave and ::current_crime (contact_words());
+//  - dword DGROUP:0xa147 and word DGROUP:0xa14b, the arrest record: ContactWords::arrest_frame / ::arrest_wave;
+//  - DGROUP:0x104a, F6's force flag: cheats.h CheatState::force_crime (cheat_state(), track KEYS);
 //  - DGROUP:0xa162, the arresting ship: LawWords below.
 //
 // Ruling R1: the routines draw no rand() of their own; the call-in's draws (seg13:0xae68) and the
@@ -32,9 +32,9 @@ class World;
 struct LawWords {
     // DGROUP:0xa162: lo8 of the arresting ship's index, written with line 552 [BYTES seg13:0xab07];
     // the restore loads header +0x189 into it [BYTES seg6:0x9704] (dialogs/save_game.h
-    // SaveGlobals::a162 is the restore's copy: the integrator points it here). The Hall reads it
+    // SaveGlobals::arrest_officer is the restore's copy: the integrator points it here). The Hall reads it
     // [BYTES seg16:0x6bfa-0x6ccb].
-    std::uint8_t ba162 = 0;
+    std::uint8_t arrest_officer = 0;
 };
 LawWords& law_words();
 
@@ -58,9 +58,9 @@ public:
 struct LawCtx {
     World& w;
     LawHost& host;
-    std::int16_t& w9648;  // DGROUP:0x9648 (ContactWords::w9648)
-    std::uint8_t& ba163;  // DGROUP:0xa163 (ContactWords::ba163)
-    std::int16_t& w104a;  // DGROUP:0x104a (CheatState::w104a): read at seg13:0xb7b9, cleared at seg13:0xb801
+    std::int16_t& crimes_wave;  // DGROUP:0x9648 (ContactWords::crimes_wave)
+    std::uint8_t& current_crime;  // DGROUP:0xa163 (ContactWords::current_crime)
+    std::int16_t& force_crime;  // DGROUP:0x104a (CheatState::force_crime): read at seg13:0xb7b9, cleared at seg13:0xb801
 };
 
 // The crime codes (string 1098 + c is the Hall's charge) [BYTES ENG_LANG.DLL STRING 69] ids
@@ -111,11 +111,11 @@ LawHost& program_law_host();
 LawCtx program_law_ctx(World& w);
 
 // The entry points on the program's World (the other tracks bind these).
-// seg13:0xb6f2(s, c): the crime sites' CollideHost / CaptureHost seg13_b6f2.
+// seg13:0xb6f2(s, c): the crime sites' CollideHost / CaptureHost crime_report.
 void crime_report_program(World& w, int s, int code);
-// F6 (cheats.cpp, seg11:0x733b) sets CheatState::w104a = 1 and calls this through
+// F6 (cheats.cpp, seg11:0x733b) sets CheatState::force_crime = 1 and calls this through
 // cheat_links().crime.
-// seg13:0xb93a(): UpdateHost::seg13_b93a.
+// seg13:0xb93a(): UpdateHost::warrant_check.
 void warrant_check_program(World& w);
 
 }  // namespace is::world

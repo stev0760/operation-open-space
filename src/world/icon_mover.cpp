@@ -35,7 +35,7 @@ IconRecord& icon_rec(World& w, int i) {
 void icon_offscreen_step(UpdateCtx& c, int i) {
     const std::int16_t pr = pool_rec(kPoolIcons, i);
     limit_speed(c.flight.pools, 0x1e, pr);                              // [BYTES seg7:0x32a9]
-    if (c.flight.pools.rec(kPoolIcons, i).b54 == 0) integrate(c.flight, 3, pr);  // [BYTES seg7:0x32b6-0x32c0]
+    if (c.flight.pools.rec(kPoolIcons, i).fixed == 0) integrate(c.flight, 3, pr);  // [BYTES seg7:0x32b6-0x32c0]
 }
 
 void move_icons(UpdateCtx& c, World& w) {
@@ -52,50 +52,50 @@ void move_icons(UpdateCtx& c, World& w) {
         if (o.state != 0) continue;  // [BYTES seg7:0x321d]
         IconRecord& ic = icon_rec(w, i);
         int reset = 0;  // [bp-0x1c]
-        if (ic.w00 != 0) {  // DGROUP:0x57a8 [BYTES seg7:0x322d-0x324b]
+        if (ic.effect_countdown != 0) {  // DGROUP:0x57a8 [BYTES seg7:0x322d-0x324b]
             icon_melt_step(c, w, i);  // seg7:0x4d86(i) [BYTES seg7:0x323a]
-            if (ic.w00 < 7) {
-                ic.w00 = 0;
+            if (ic.effect_countdown < 7) {
+                ic.effect_countdown = 0;
                 reset = 1;
             }
         }
         const std::int16_t pr = pool_rec(kPoolIcons, i);
         if (o.on_screen != 0) {  // [BYTES seg7:0x325c]
             int slot;
-            if (ic.w02 == 0) {  // the strip cell [BYTES seg7:0x3272-0x3285]
+            if (ic.flame_frame == 0) {  // the strip cell [BYTES seg7:0x3272-0x3285]
                 o.src_x = add16(mul16(add16(gap, size), static_cast<std::int16_t>(i)), gap);
                 slot = kIconStripSlot;
-            } else {  // the icon's own image, cell w02/2 - 1 [BYTES seg7:0x30ce-0x30fb]
+            } else {  // the icon's own image, cell flame_frame/2 - 1 [BYTES seg7:0x30ce-0x30fb]
                 slot = kIconOwnSlot + i;
-                o.src_x = add16(mul16(sub16(idiv16(ic.w02, 2), 1), add16(gap, size)), gap);
+                o.src_x = add16(mul16(sub16(idiv16(ic.flame_frame, 2), 1), add16(gap, size)), gap);
             }
             limit_speed(pools, 0x28, pr);              // seg8:0x1d54(0x28, i) [BYTES seg7:0x3108]
-            if (o.b54 == 0) integrate(c.flight, 1, pr);  // seg8:0x1b54(1, i) unless `fixed` [BYTES seg7:0x3115-0x311f]
+            if (o.fixed == 0) integrate(c.flight, 1, pr);  // seg8:0x1b54(1, i) unless `fixed` [BYTES seg7:0x3115-0x311f]
             h.draw_sprite(pr, 1, slot, 0);             // seg8:0xb76(i, 1, dc, 0) [BYTES seg7:0x3132]
             // On screen after the draw and not `collided` (verified claim 2) [BYTES seg7:0x3143-0x3177]
-            if (o.on_screen != 0 && o.w1c == 0) {
-                c.f.dg_943a = 0;
-                c.f.dg_943c = static_cast<std::int16_t>(i);
+            if (o.on_screen != 0 && o.collided == 0) {
+                c.f.collider_pool = 0;
+                c.f.collider_rec = static_cast<std::int16_t>(i);
                 const std::uint16_t hit = h.collide(pr);
                 if (hit != 0xffffu) icon_hit(c, w, hit >> 8, hit & 0xff, i);
             }
-        } else if (imod16(c.f.dg_9142, 3) == 0) {  // DGROUP:0x9142 [BYTES seg7:0x317f-0x3190]
+        } else if (imod16(c.f.frame_cycle, 3) == 0) {  // DGROUP:0x9142 [BYTES seg7:0x317f-0x3190]
             icon_offscreen_step(c, i);
         }
         // Every 30th frame a negative heat rises; at 0 the icon is capturable again; at -2
         // seg7:0x5660 [BYTES seg7:0x3193-0x31d8].
-        if (imod16(c.f.dg_9142, 30) == 0 && static_cast<std::int8_t>(o.flame) < 0) {
+        if (imod16(c.f.frame_cycle, 30) == 0 && static_cast<std::int8_t>(o.flame) < 0) {
             o.flame = static_cast<std::uint8_t>(o.flame + 1);
-            if (o.flame == 0) o.b53 = 1;
+            if (o.flame == 0) o.capturable = 1;
             if (o.flame == 0xfe) {  // seg7:0x5660(i) [BYTES seg7:0x31cd-0x31d8]
                 CollideCtx x = frame_collide_ctx(c, w);
                 icon_restore(x, i);
             }
         }
         // DGROUP:0x57aa counts 2 ... 11 while not 0 [BYTES seg7:0x31dc-0x31f8]
-        if (ic.w02 != 0) {
-            if (ic.w02 > 10) ic.w02 = 1;
-            ic.w02 = add16(ic.w02, 1);
+        if (ic.flame_frame != 0) {
+            if (ic.flame_frame > 10) ic.flame_frame = 1;
+            ic.flame_frame = add16(ic.flame_frame, 1);
         }
         if (reset != 0) icon_burnt_out(c, w, i);  // seg7:0x4ffe(i) [BYTES seg7:0x31fc-0x3206]
     }
@@ -111,7 +111,7 @@ void icon_hit(UpdateCtx& c, World& w, int P, int R, int icon) {
     bool touched = false;
     if (P == g.ship_pool) {
         const ShipRecord& S = ship_at(w, R);
-        if (x.h.design(w, S.design_index).captures != 0 && S.bea == 0 && I.race_status == 0) {
+        if (x.h.design(w, S.design_index).captures != 0 && S.shielded == 0 && I.race_status == 0) {
             CaptureCtx cc{x, c.flight, h.capture_host()};
             touch(cc, R, pool_rec(kPoolIcons, icon));  // seg13:0x16ac(R, icon) [BYTES seg7:0x4a7f]
             touched = true;
@@ -127,20 +127,20 @@ void icon_hit(UpdateCtx& c, World& w, int P, int R, int icon) {
     }
     // A hot rock (heat > 4) sets DGROUP:0x57a8 = 80 and plays 0x6a [BYTES seg7:0x4cc0-0x4cef]
     if (P == g.rock_pool && static_cast<std::int8_t>(obj(w, P, R).flame) > 4) {
-        icon_rec(w, icon).w00 = 80;
+        icon_rec(w, icon).effect_countdown = 80;
         h.sound(0x6a, 0, icon, 1);
     }
     // While DGROUP:0x57aa of the icon is > 0 [BYTES seg7:0x4cf7-0x4d73]
-    if (icon_rec(w, icon).w02 > 0) {
+    if (icon_rec(w, icon).flame_frame > 0) {
         if (P == 0) {
-            icon_rec(w, R).w02 = 2;
+            icon_rec(w, R).flame_frame = 2;
             icon_ignite(c, w, R);  // seg7:0x477e(R) [BYTES seg7:0x4d45-0x4d4f]
         } else if (P == 3) {
             ObjectRecord& r = obj(w, 3, R);
             std::int16_t t = add16(static_cast<std::int8_t>(r.flame), 2);
             if (t > 9) t = 9;
             r.flame = static_cast<std::uint8_t>(t);
-            r.d6a.set(g.now + 5000u);
+            r.cool_at.set(g.now + 5000u);
         }
         if (P == g.ship_pool && R == g.player) ship_damage(x, g.ship_pool, g.player, 25);  // seg8:0x45e0
     }

@@ -5,6 +5,7 @@
 
 #include "world/ambulance.h"
 #include "world/flight.h"
+#include "world/pilot.h"
 #include "world/record_checks.h"
 #include "world/update.h"
 #include "world/world.h"
@@ -19,9 +20,9 @@ PlayerTickState g_state;
 // The one-time logs: one flag per site.
 struct Once {
     bool player = false, ship = false, object = false, pool = false;
-    bool seg18_5cec = false, seg12_515e = false, mirror = false, seg4_59bc = false;
-    bool seg13_7b40 = false, seg13_2714 = false, seg4_6700 = false, seg8_9ab8 = false;
-    bool seg13_3302 = false, seg4_7e2a = false, seg4_83ae = false, seg8_9b4e = false;
+    bool wave_event = false, duel_tank_respawn = false, mirror = false, player_estimate = false;
+    bool bidding_report = false, attitude_change = false, rivals = false, defenders_gate_check = false;
+    bool claim_reset = false, callins = false, cloak_guess = false, ship_defenders_tick = false;
     bool text = false;
 };
 Once g_once;
@@ -54,21 +55,21 @@ const ObjectRecord& pool14_or_zero(UpdateCtx& c, int i, const char* address) {
 // seg16:0x3306 (update.cpp) [BYTES seg7:0xc7c-0xc8f].
 void reentry_watch(UpdateCtx& c, const World* w) {
     WaveGlobals& g = c.flight.g;
-    if (c.f.dg_6da8 != 0) return;  // [BYTES seg7:0xdfb seg7:0xe01]
-    if (g.dg_952e < 0) return;     // [BYTES seg7:0xe03 seg7:0xe08]
-    if (g.dg_9e49 < 0 || g.dg_9e49 >= 9) return;  // [BYTES seg7:0xe0a-0xe16]
-    if (g.dg_9e49 < 6) {  // [BYTES seg7:0xe18 seg7:0xe1d]
+    if (c.f.reentry_due != 0) return;  // [BYTES seg7:0xdfb seg7:0xe01]
+    if (g.served_ship < 0) return;  // [BYTES seg7:0xe03 seg7:0xe08]
+    if (g.amb_state < 0 || g.amb_state >= 9) return;  // [BYTES seg7:0xe0a-0xe16]
+    if (g.amb_state < 6) {  // [BYTES seg7:0xe18 seg7:0xe1d]
         // Without a frame World (a test) DGROUP:0x1e88 reads 0 [DESIGN].
-        const std::uint32_t visit_due = w ? w->w1e88 : 0u;
+        const std::uint32_t visit_due = w ? w->visit_due : 0u;
         if (visit_due != 0) return;  // [BYTES seg7:0xe1f seg7:0xe25]
         Pools& p = c.flight.pools;
         const std::int16_t a_state = p.records(kPool7) > 0 ? p.rec(kPool7, 0).state : std::int16_t{0};
         if (a_state == 0) return;  // [BYTES seg7:0xe27-0xe30]
     }
-    // [BYTES seg7:0xe32]. The frame's FrameGlobals::dg_6da8 and AmbulanceState::reentry_due stand
+    // [BYTES seg7:0xe32]. The frame's FrameGlobals::reentry_due and AmbulanceState::reentry_due stand
     // for the one word; the next frame's sync copies the store in, so both are written (ambulance.h)
     // [DESIGN].
-    c.f.dg_6da8 = 1;
+    c.f.reentry_due = 1;
     ambulance_state().reentry_due = 1;
 }
 
@@ -78,66 +79,66 @@ void action_goal(UpdateCtx& c, int p) {
     ShipRecord& P = c.flight.ships[static_cast<std::size_t>(p)];
     // seg4:0x59bc, the player's goal estimate; its AX goes to [bp-8], which nothing reads
     // [BYTES seg7:0xf07 seg7:0xf0c].
-    if (g_links.seg4_59bc)
-        (void)g_links.seg4_59bc();
+    if (g_links.player_estimate)
+        (void)g_links.player_estimate();
     else
-        guard_todo(g_once.seg4_59bc, "the player's goal estimate (M5)", "seg4:0x59bc");
+        guard_todo(g_once.player_estimate, "the player's goal estimate (M5)", "seg4:0x59bc");
     // The goal words from the estimate's words [BYTES seg7:0xf0f-0xf31].
-    P.w32 = P.w06;
-    P.w34 = P.w08;
-    P.w38 = P.w36;
-    P.w3c = P.w3a;
+    P.goal_pool = P.est_pool;
+    P.goal_rec = P.est_rec;
+    P.goal_act = P.est_act;
+    P.goal_app = P.est_app;
     // A pool-9 goal with +0x38 = 1 stamps dword DGROUP:0x8714 = frame# [BYTES seg7:0xf35-0xf4b].
-    if (P.w32 == 9 && P.w38 == 1) g_state.dg_8714 = g.game_frames;
+    if (P.goal_pool == 9 && P.goal_act == 1) g_state.virus_goal_frame = g.game_frames;
     // [BYTES seg7:0xf4f-0xf84]: +0x38 = 1, word +0x52 = 1 or 5, and pool-14 record +0x56 in play.
-    const bool hunt = P.w38 == 1 && (P.w52 == 1 || P.w52 == 5) &&
-                      pool14_or_zero(c, P.w56, "seg7:0xf7f").state == 0;
+    const bool hunt = P.goal_act == 1 && (P.order == 1 || P.order == 5) &&
+                      pool14_or_zero(c, P.order_rec, "seg7:0xf7f").state == 0;
     if (hunt) {
         // A ship goal q whose own goal is ship +0x56 with its +0x38 = 1: seg13:0x7b40(+0x56)
         // [BYTES seg7:0xf88-0xfb4].
-        if (P.w32 == 0xe) {
-            const ShipRecord& Q = ship_at_or_zero(c, P.w34, "seg7:0xf91");
-            if (Q.w38 == 1 && Q.w32 == 0xe && Q.w34 == P.w56) {
-                if (g_links.seg13_7b40)
-                    g_links.seg13_7b40(P.w56);
+        if (P.goal_pool == 0xe) {
+            const ShipRecord& Q = ship_at_or_zero(c, P.goal_rec, "seg7:0xf91");
+            if (Q.goal_act == 1 && Q.goal_pool == 0xe && Q.goal_rec == P.order_rec) {
+                if (g_links.bidding_report)
+                    g_links.bidding_report(P.order_rec);
                 else
-                    guard_todo(g_once.seg13_7b40, "the goal ship's report (M5)", "seg13:0x7b40");
+                    guard_todo(g_once.bidding_report, "the goal ship's report (M5)", "seg13:0x7b40");
             }
         }
     } else {
         // [BYTES seg7:0xfb8-0xfe7]: the goal is ship q (+0x38 = 1) and q's goal is a ship other
         // than the player (q's +0x38 = 1).
-        bool chase = P.w32 == 0xe && P.w38 == 1;
+        bool chase = P.goal_pool == 0xe && P.goal_act == 1;
         const ShipRecord* Q = nullptr;
         if (chase) {
-            Q = &ship_at_or_zero(c, P.w34, "seg7:0xfcc");
-            chase = Q->w38 == 1 && Q->w32 == 0xe && Q->w34 != p;
+            Q = &ship_at_or_zero(c, P.goal_rec, "seg7:0xfcc");
+            chase = Q->goal_act == 1 && Q->goal_pool == 0xe && Q->goal_rec != p;
         }
         if (chase) {
             // DGROUP:0x596 + 1, and above 1 the call with b = min(10, q's signed byte +0xfd + 9p)
             // [BYTES seg7:0xfe9-0x1026]: seg13:0x2714(q's +0x34, player, 2(10 - b), 5(10 - b),
             // 0, 7), then DGROUP:0x596 = -4.
-            g_state.dg_596 = add16(g_state.dg_596, 1);
-            if (g_state.dg_596 > 1) {
-                std::int8_t b = sbyte_at(*Q, 0xfd + 9 * p);  // [BYTES seg7:0xfff-0x1009]
+            g_state.chase_pace = add16(g_state.chase_pace, 1);
+            if (g_state.chase_pace > 1) {
+                std::int8_t b = ship_sb(*Q, pw::kEvents0 + 9 * p + 7);  // [BYTES seg7:0xfff-0x1009]
                 if (b > 10) b = 10;
                 const std::int16_t a = sub16(10, b);  // `sub ax, 0xa; neg ax` [BYTES seg7:0x100a-0x100d]
-                if (g_links.seg13_2714)
-                    g_links.seg13_2714(Q->w34, p, add16(a, a), mul16(a, 5), 0, 7);  // [BYTES seg7:0x100f-0x101e]
+                if (g_links.attitude_change)
+                    g_links.attitude_change(Q->goal_rec, p, add16(a, a), mul16(a, 5), 0, 7);  // [BYTES seg7:0x100f-0x101e]
                 else
-                    guard_todo(g_once.seg13_2714, "the attitude change (M5)", "seg13:0x2714");
-                g_state.dg_596 = -4;  // [BYTES seg7:0x1026]
+                    guard_todo(g_once.attitude_change, "the attitude change (M5)", "seg13:0x2714");
+                g_state.chase_pace = -4;  // [BYTES seg7:0x1026]
             }
-        } else if (P.w32 != 0xe || P.w38 == 1) {
-            g_state.dg_596 = 0;  // [BYTES seg7:0x102e-0x1042]
+        } else if (P.goal_pool != 0xe || P.goal_act == 1) {
+            g_state.chase_pace = 0;  // [BYTES seg7:0x102e-0x1042]
         }
     }
     // A goal of pool 0, 4 or 11 with +0x38 = 2: seg4:0x6700(player) [BYTES seg7:0x1048-0x1079].
-    if ((P.w32 == 0 || P.w32 == 4 || P.w32 == 0xb) && P.w38 == 2) {
-        if (g_links.seg4_6700)
-            g_links.seg4_6700(p);
+    if ((P.goal_pool == 0 || P.goal_pool == 4 || P.goal_pool == 0xb) && P.goal_act == 2) {
+        if (g_links.rivals)
+            g_links.rivals(p);
         else
-            guard_todo(g_once.seg4_6700, "the player's goal object (M5)", "seg4:0x6700");
+            guard_todo(g_once.rivals, "the player's goal object (M5)", "seg4:0x6700");
     }
 }
 
@@ -157,14 +158,14 @@ void ship_loop(UpdateCtx& c, int p) {
             // unsigned 32-bit) minus ship i's sign-extended word +0x44 is not 0 ... 60 (32-bit,
             // `or bx, bx; jne` then `cmp cx, 0x3c; jbe`), and both ships' bytes +0x13e + the other
             // go to 0 [BYTES seg7:0x10d2-0x111b].
-            const std::int8_t r = sbyte_at(S, 0xc2 + p);
+            const std::int8_t r = ship_sb(S, pw::kGrudge0 + p);
             if (r > 0 && r < 0x14) {
                 const std::uint32_t t = g.game_frames / 10u;
-                const std::uint32_t d = t - static_cast<std::uint32_t>(static_cast<std::int32_t>(S.w44));
+                const std::uint32_t d = t - static_cast<std::uint32_t>(static_cast<std::int32_t>(S.hit_stamps[0]));
                 if (d > 60u) {
-                    set_byte_at(S, 0xc2 + p, r - 1);  // [BYTES seg7:0x1108]
-                    set_byte_at(S, 0x13e + p, 0);     // [BYTES seg7:0x110e]
-                    set_byte_at(P, 0x13e + i, 0);     // [BYTES seg7:0x111b]
+                    set_ship_b(S, pw::kGrudge0 + p, lo8(r - 1));  // [BYTES seg7:0x1108]
+                    set_ship_b(S, pw::kFight0 + p, 0);  // [BYTES seg7:0x110e]
+                    set_ship_b(P, pw::kFight0 + i, 0);  // [BYTES seg7:0x111b]
                 }
             }
         }
@@ -173,9 +174,9 @@ void ship_loop(UpdateCtx& c, int p) {
         // through the pool table DGROUP:0x1df8 [BYTES seg7:0x111f-0x1158].
         if (i < pools.records(g.ship_pool)) {
             ObjectRecord& o = pools.rec(g.ship_pool, i);
-            if (o.state == 1 && c.flight.host.design_kind(S.design_index) == 7 && (S.w5e & 0xff) == 1) {
+            if (o.state == 1 && c.flight.host.design_kind(S.design_index) == 7 && ship_sb(S, pw::kClass) == 1) {
                 o.state = 100;  // [BYTES seg7:0x1152]
-                S.bec = 1;      // [BYTES seg7:0x1158]
+                S.alive = 1;    // [BYTES seg7:0x1158]
             }
         } else {
             guard_todo(g_once.object, "a ship-pool record outside the pool", "seg7:0x112e");
@@ -199,7 +200,7 @@ void player_tick(UpdateCtx& c) {
     ShipRecord& P = c.flight.ships[static_cast<std::size_t>(p)];
     // Due once dword +0x156 is at or below now: `ja` past the tick on the high word, then on the
     // low word, unsigned [BYTES seg7:0xdaf-0xdca].
-    if (P.due156.get() > g.now) return;
+    if (P.refresh_at.get() > g.now) return;
     // DGROUP:0x951a != 0 jumps to seg7:0x1179: seg13:0x2f30 alone, +0x156 not re-armed, so it
     // runs on every frame of the autopilot [BYTES seg7:0xdce seg7:0xdd3 seg7:0x1179 seg7:0x117d].
     if (g.autopilot != 0) {
@@ -211,16 +212,16 @@ void player_tick(UpdateCtx& c) {
     // screen makes the tick due again on the next frame [BYTES seg7:0xde5-0xdee seg13:0x6720-0x6753].
     // The cloaked player's ghost is that seg7:0x1208: object byte +0x2e = 0xfe takes seg8:0xb76's
     // mask (sprite.cpp) [BYTES seg8:0x11ea-0x1231] [ORACLE core-0010].
-    P.due156.set(g.now + 1500u);
+    P.refresh_at.set(g.now + 1500u);
     ship_touched(c.flight, p);
     World* w = c.host.frame_world(pools);
     // DGROUP:0x913e != 0 (the wave start's chance block, or a kind-2 pod): seg18:0x5cec
     // [BYTES seg7:0xdef-0xdf6]. Without a frame World it reads 0 [DESIGN].
-    if (w && w->w913e != 0) {
-        if (g_links.seg18_5cec)
-            g_links.seg18_5cec();
+    if (w && w->wave_event_pending != 0) {
+        if (g_links.wave_event)
+            g_links.wave_event();
         else
-            guard_todo(g_once.seg18_5cec, "the wave's chance event", "seg18:0x5cec");
+            guard_todo(g_once.wave_event, "the wave's chance event", "seg18:0x5cec");
     }
     reentry_watch(c, w);
     // A ship whose byte +0xeb is still set while its object byte +0x2e is 0 (pool 14 through
@@ -233,19 +234,19 @@ void player_tick(UpdateCtx& c) {
             break;
         }
         ShipRecord& S = c.flight.ships[static_cast<std::size_t>(i)];
-        if (S.beb != 0 && pool14_or_zero(c, i, "seg7:0xe58").b2e == 0) S.beb = 0;  // [BYTES seg7:0xe61]
+        if (S.no_turn != 0 && pool14_or_zero(c, i, "seg7:0xe58").vanish_state == 0) S.no_turn = 0;  // [BYTES seg7:0xe61]
     }
     // A kind-7 wave: seg12:0x515e [BYTES seg7:0xe71-0xe78].
     if (g.wave_kind == 7) {
-        if (g_links.seg12_515e)
-            g_links.seg12_515e();
+        if (g_links.duel_tank_respawn)
+            g_links.duel_tank_respawn();
         else
-            guard_todo(g_once.seg12_515e, "the kind-7 respawn (M6)", "seg12:0x515e");
+            guard_todo(g_once.duel_tank_respawn, "the kind-7 respawn (M6)", "seg12:0x515e");
     }
     // Demon's Gate (DGROUP:0x92e8) in a player game (DGROUP:0x95bc != 0): PlayMode = 0; with
     // DGROUP:0x94b2 != 0, the player alone (DGROUP:0x9316 = 0) and frame# > 100 (unsigned), the
     // mirror [BYTES seg7:0xe7d-0xefb]. Without a frame World DGROUP:0x94b2 reads 0 [DESIGN].
-    if (g.demons_gate != 0 && g.demo != 0) {
+    if (g.demons_gate != 0 && g.player_game != 0) {
         g.play_mode = 0;  // [BYTES seg7:0xe8b]
         if (w && w->w94b2 != 0 && g.last_ship == 0 && g.game_frames > 100u) {
             if (g_links.demons_gate_mirror)
@@ -255,14 +256,14 @@ void player_tick(UpdateCtx& c) {
         }
     }
     if (g.play_mode == 0) action_goal(c, p);  // [BYTES seg7:0xefe seg7:0xf03]
-    if (g_links.seg8_9ab8)  // [BYTES seg7:0x107a]
-        g_links.seg8_9ab8();
+    if (g_links.defenders_gate_check)  // [BYTES seg7:0x107a]
+        g_links.defenders_gate_check();
     else
-        guard_todo(g_once.seg8_9ab8, "pool 2 at its gate (M5)", "seg8:0x9ab8");
-    if (g_links.seg13_3302)  // [BYTES seg7:0x107f]
-        g_links.seg13_3302();
+        guard_todo(g_once.defenders_gate_check, "pool 2 at its gate (M5)", "seg8:0x9ab8");
+    if (g_links.claim_reset)  // [BYTES seg7:0x107f]
+        g_links.claim_reset();
     else
-        guard_todo(g_once.seg13_3302, "the goal reports, message 0xb8 (M5)", "seg13:0x3302");
+        guard_todo(g_once.claim_reset, "the goal reports, message 0xb8 (M5)", "seg13:0x3302");
     // The in-use clamp of pools 0 ... DGROUP:0x9324 (records.h clamp_in_use) [BYTES seg7:0x1084-0x10b7].
     if (g.ship_pool >= 0 && g.ship_pool < kPoolCount) {
         pools.clamp_in_use(g.ship_pool);
@@ -271,18 +272,18 @@ void player_tick(UpdateCtx& c) {
         return;
     }
     ship_loop(c, p);
-    if (g_links.seg4_7e2a)  // [BYTES seg7:0x116a]
-        g_links.seg4_7e2a();
+    if (g_links.callins)  // [BYTES seg7:0x116a]
+        g_links.callins();
     else
-        guard_todo(g_once.seg4_7e2a, "the computer ships' tick (M5)", "seg4:0x7e2a");
-    if (g_links.seg4_83ae)  // [BYTES seg7:0x116f]
-        g_links.seg4_83ae();
+        guard_todo(g_once.callins, "the computer ships' tick (M5)", "seg4:0x7e2a");
+    if (g_links.cloak_guess)  // [BYTES seg7:0x116f]
+        g_links.cloak_guess();
     else
-        guard_todo(g_once.seg4_83ae, "the hunters' fix on a cloaked ship (M5)", "seg4:0x83ae");
-    if (g_links.seg8_9b4e)  // [BYTES seg7:0x1174]
-        g_links.seg8_9b4e();
+        guard_todo(g_once.cloak_guess, "the hunters' fix on a cloaked ship (M5)", "seg4:0x83ae");
+    if (g_links.ship_defenders_tick)  // [BYTES seg7:0x1174]
+        g_links.ship_defenders_tick();
     else
-        guard_todo(g_once.seg8_9b4e, "pool 2's goals (M5)", "seg8:0x9b4e");
+        guard_todo(g_once.ship_defenders_tick, "pool 2's goals (M5)", "seg8:0x9b4e");
     ship_goal_text(c, p);  // [BYTES seg7:0x1179 seg7:0x117d]
 }
 
@@ -294,8 +295,8 @@ void ship_goal_text(UpdateCtx& c, int ship) {
         return;
     }
     ShipRecord& S = c.flight.ships[static_cast<std::size_t>(ship)];
-    if (S.w06 < 0) {  // signed [BYTES seg13:0x2f53-0x2f60]
-        S.w06 = 0;
+    if (S.est_pool < 0) {  // signed [BYTES seg13:0x2f53-0x2f60]
+        S.est_pool = 0;
         return;
     }
     // Object +0x1a != 0 or the ship is the player: always, here [BYTES seg13:0x2f81-0x2f8e]. Mode 1
@@ -309,9 +310,9 @@ void ship_goal_text(UpdateCtx& c, int ship) {
     // The text before the call (lstrcpy to [bp-0xaa]), seg3:0x1d0a(100, ship, mode) into
     // DGROUP:0x8630, and DGROUP:0x58c = 1 when lstrcmp finds them different [BYTES seg13:0x2f63-0x2fd1].
     // The trace seg13:0x4eca (OutputDebugString while INI `Aux` is set) is not ported [DESIGN].
-    const std::string before = w->w8630;
-    w->w8630 = g_links.activity_text(100, ship, mode);
-    if (w->w8630 != before) w->w058c = 1;
+    const std::string before = w->command_line;
+    w->command_line = g_links.activity_text(100, ship, mode);
+    if (w->command_line != before) w->command_line_changed = 1;
 }
 
 }  // namespace is::world

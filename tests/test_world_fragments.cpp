@@ -35,7 +35,7 @@ struct RecHost : CollideHost {
     std::vector<std::pair<int, int>> rows;
     int erases = 0;
     void sound(int id, int pool, int rec, int) override { sounds.emplace_back(id, pool, rec); }
-    void column_row(int pool, int rec) override { rows.emplace_back(pool, rec); }
+    void refresh_object(int pool, int rec) override { rows.emplace_back(pool, rec); }
     void erase(int, int, int, int) override { ++erases; }
 };
 
@@ -58,15 +58,15 @@ TEST_CASE("fragments: on screen with a bitmap they drift and draw; off screen ev
     a.on_screen = 1, a.x = 5000, a.y = 5000, a.vx = 6, a.vy = -2, a.gap = 6, a.size = 20;
     ObjectRecord& b = w.pools.rec(1, 1);
     b.on_screen = 0, b.x = 100, b.vx = 4;
-    f.dg_9142 = 1;
+    f.frame_cycle = 1;
     move_fragments(c, w);
     CHECK(a.x == 5006);
     CHECK(a.y == 4998);
     CHECK(a.src_x == 6);  // u(6)
     CHECK(host.drawn == std::vector<std::pair<std::int16_t, int>>{{pool_rec(1, 0), 0}});
     CHECK(b.x == 100);  // 1 % 3 != 0
-    CHECK(f.dg_943a == 1);
-    f.dg_9142 = 3;
+    CHECK(f.collider_pool == 1);
+    f.frame_cycle = 3;
     move_fragments(c, w);
     CHECK(b.x == 112);  // seg8:0x1b54(h, 3)
     // Without its bitmap an on-screen fragment takes the off-screen step too.
@@ -126,7 +126,7 @@ TEST_CASE("fragments: the end above 14 damage through seg7:0x2652 and seg7:0x2e0
     CHECK(w.effects[4].type == 1);
     CHECK(w.effects[4].step == 0);
     CHECK(effect_state().sides.centre[4].x == 11);
-    CHECK(w.w9430 == 1);
+    CHECK(w.effect_count == 1);
     // Already broken: only the column row again.
     pickup_destroyed(x, 1, 2);
     CHECK(h.erases == 1);
@@ -136,7 +136,7 @@ TEST_CASE("fragments: the end above 14 damage through seg7:0x2652 and seg7:0x2e0
 
 TEST_CASE("fragments: the target texts of pool 1 [BYTES seg3:0x2cf-0x2ed seg3:0x40b-0x428 seg3:0x16ab]") {
     const is::hud::FragmentTexts t = is::hud::fragment_target_texts("BRAVO.EXE", "Icon Fragment^N");
-    CHECK(t.t9628 == "BRAVO.EXE");
-    CHECK(t.t8718 == "Icon Fragment");
+    CHECK(t.target_title == "BRAVO.EXE");
+    CHECK(t.target_name == "Icon Fragment");
     CHECK(is::hud::kStringIconFragment == 892);
 }

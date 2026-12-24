@@ -9,6 +9,7 @@
 #include "shell/rng.h"
 #include "world/collide.h"
 #include "world/commands.h"
+#include "world/design_words.h"
 #include "world/flight.h"
 #include "world/pilot.h"
 #include "world/pilot_think.h"
@@ -36,8 +37,8 @@ public:
     std::vector<int> ambulance;
     std::int16_t design_word(int n, int off) override {
         if (n < 0 || n >= 8) return 0;
-        if (off == 0x38) return team[static_cast<std::size_t>(n)];
-        if (off == 0x1e) return 1000;
+        if (off == desw::kTeam) return team[static_cast<std::size_t>(n)];
+        if (off == desw::kTank) return 1000;
         return 0;
     }
     std::int16_t relation(int, int) override { return -500; }
@@ -55,7 +56,7 @@ public:
 class CHost : public CommandHost {
 public:
     DefenderTable table;  // a local DGROUP:0x52ec
-    void capture_count(int, int) override {}
+    void seg13_4eec(int, int) override {}
     void attitude_change(World&, int, int, int, int, int, int) override {}
     DefenderTable* defenders() override { return &table; }
 };
@@ -75,17 +76,17 @@ struct Rig {
         g.now = 100000;
         g.player = 0;
         g.last_ship = 3;
-        g.demo = 1;
+        g.player_game = 1;
         g.detail = 3;
         w.last_ship = 3;
-        w.w934e = 30;
+        w.seconds = 30;
         w.wave = 3;
         for (int i = 0; i < kShipCount; ++i) {
             s(i).design_index = static_cast<std::int16_t>(i);
-            s(i).bec = 1;
-            s(i).w26 = 80;
-            s(i).w28 = 80;
-            s(i).w2a = 80;
+            s(i).alive = 1;
+            s(i).engine_health = 80;
+            s(i).gun_health = 80;
+            s(i).thruster_health = 80;
             s(i).fuel = 500;
         }
         for (int p = 0; p < kPoolCount; ++p)
@@ -118,7 +119,7 @@ TEST_CASE("seg13:0x7ba2: the flee from the strongest hunter, message 0x47 to it"
     r.host.str = 30;
     r.p(2).fight(3, -2);                   // < -1: n = 2
     set_ship_sb(r.s(2), pw::kClass, 2);    // e6 = 2·2·6 = 24
-    r.s(2).w26 = 30;                       // 24 + 15 > 30: the trigger
+    r.s(2).engine_health = 30;             // 24 + 15 > 30: the trigger
     reactions(r.c, 2);
     // 20·2 + 35 = 75 > 30 and the fight byte < -1: flee from 3
     CHECK(r.p(2).goal_pool() == 14);
@@ -140,9 +141,9 @@ TEST_CASE("seg13:0x7ba2: the repair (order 0x0d) when the flee does not hold") {
     r.p(3).goal_act(1);
     r.host.str = 500;                      // best = 500: 20·1 + 35 = 55 < 500
     set_ship_sb(r.s(2), pw::kClass, 2);    // e6 = 12; 15·2 + 20 = 50 > Engine? Engine 45: yes
-    r.s(2).w26 = 45;
-    r.s(2).w28 = 20;                       // 12 + 17 > 20: the trigger
-    r.s(2).w2a = 40;                       // < 50, 8·2 + 35 = 51 > 45: the repair
+    r.s(2).engine_health = 45;
+    r.s(2).gun_health = 20;                // 12 + 17 > 20: the trigger
+    r.s(2).thruster_health = 40;           // < 50, 8·2 + 35 = 51 > 45: the repair
     // flee_ok holds (50 > 45) but the fight byte is 0: no flee, the repair test runs
     r.g.last_ship = 3;
     reactions(r.c, 2);
@@ -206,29 +207,29 @@ TEST_CASE("seg13:0x9bb8: the ambulance out of the wave, the money, the lamps, on
     CHECK(ambulance_time(r.c, 1, 0) == 0);
     r.p(1).credit(200);     // m = 300; clamp(20·2 + 30, 70, 180) = 70; lamps 80·3 = 240
     CHECK(ambulance_time(r.c, 1, 0) == 0);
-    r.s(1).w26 = 10;
-    r.s(1).w28 = 10;
-    r.s(1).w2a = 49;        // 69 < 70
+    r.s(1).engine_health = 10;
+    r.s(1).gun_health = 10;
+    r.s(1).thruster_health = 49;  // 69 < 70
     CHECK(ambulance_time(r.c, 1, 0) == 1);
     CHECK(r.cw.ambulance_wave[1] == 3);
     CHECK(ambulance_time(r.c, 1, 0) == 0);  // once per wave (DGROUP:0x1c8e + 2i = DGROUP:0x91f8)
     // A lamp at 0
     r.cw.ambulance_wave[1] = 0;
-    r.s(1).w26 = 80;
-    r.s(1).w28 = 0;
+    r.s(1).engine_health = 80;
+    r.s(1).gun_health = 0;
     CHECK(ambulance_time(r.c, 1, 0) == 1);
     // A wing gone with m > 500
     Rig q;
     q.o(7, 0).state = 1;
     q.p(1).credit(600);
-    set_ship_b(q.s(1), 0xac, 1);
-    set_ship_b(q.s(1), 0xad, 0);
+    q.s(1).wing0 = 1;
+    q.s(1).wing1 = 0;
     CHECK(ambulance_time(q.c, 1, 0) == 1);
     // The player and the ship hunting each other: only with +0x82 >= 1700 and Engine <= 1
     Rig h;
     h.o(7, 0).state = 1;
     h.p(1).credit(600);
-    set_ship_b(h.s(1), 0xad, 0);
+    h.s(1).wing1 = 0;
     h.p(1).goal_pool(14);
     h.p(1).goal_rec(0);
     CHECK(ambulance_time(h.c, 1, 0) == 0);
@@ -244,8 +245,8 @@ public:
     std::vector<std::array<int, 3>> targets;
     std::vector<int> challenges;
     void message(int r, int p, int rec, int code) override { messages.push_back({r, p, rec, code}); }
-    void seg3_f4(int s, int p, int r) override { targets.push_back({s, p, r}); }
-    void seg13_915c(int s) override { challenges.push_back(s); }
+    void set_target(int s, int p, int r) override { targets.push_back({s, p, r}); }
+    void challenge_command(int s) override { challenges.push_back(s); }
 };
 
 struct ReactRig {
@@ -256,8 +257,8 @@ struct ReactRig {
     ViewState view;
     VisibilityGlobals vis;
     is::shell::Rng rng;
-    std::int16_t dg_943a = 0, dg_943c = 0, dg_9454 = 0;
-    CollideCtx x{w, g, c, h, view, &vis, rng, dg_943a, dg_943c, dg_9454};
+    std::int16_t collider_pool = 0, collider_rec = 0, rock_heat = 0;
+    CollideCtx x{w, g, c, h, view, &vis, rng, collider_pool, collider_rec, rock_heat};
 
     ReactRig() {
         contact_words() = ContactWords{};
@@ -268,14 +269,14 @@ struct ReactRig {
         g.player = 0;
         g.last_ship = 1;
         g.now = 50000;
-        g.demo = 1;
+        g.player_game = 1;
         w.pools.set_in_use(kPoolShips, 2);
         for (int i = 0; i < 2; ++i) {
             ShipRecord& s = w.ships[static_cast<std::size_t>(i)];
             s.design_index = static_cast<std::int16_t>(i);
             s.roster_index = -1;
-            s.bec = 1;
-            s.w26 = 80;
+            s.alive = 1;
+            s.engine_health = 80;
             s.kill_value = 300;
             s.fuel = 1000;
             w.design_ratings[static_cast<std::size_t>(i)].armor4a = 8;

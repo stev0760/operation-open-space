@@ -6,13 +6,12 @@
 //
 // Every record is a standard-layout struct whose members sit at the original's byte offsets
 // (static_asserts below and in records.cpp). Field names follow structs.md; a field structs.md
-// names only by its offset is called by that offset (`w1c` = word +0x1c, `b2e` = byte +0x2e,
-// `d6a` = dword +0x6a), so world.md's "+0x1c" reads as `.w1c`. Words are 16-bit signed unless
-// the original compares them unsigned; dwords are `Dword` (two words, alignment 2), because
-// several sit at offsets that are not multiples of 4 (+0x6a, ship +0x156) and the records'
-// sizes (0x70, 0x15a) are not multiples of 4 either. Far pointers (callbacks, structs.md
-// +0x5e/+0x62/+0x66) are `FarPtr`, an opaque 32-bit slot: the port keeps a handler id there,
-// not a code address [DESIGN ADR 0013].
+// gives no meaning is called by its offset (`w14` = word +0x14, `b52` = byte +0x52). Words are
+// 16-bit signed unless the original compares them unsigned; dwords are `Dword` (two words,
+// alignment 2), because several sit at offsets that are not multiples of 4 (+0x6a, ship +0x156)
+// and the records' sizes (0x70, 0x15a) are not multiples of 4 either. Far pointers (callbacks,
+// structs.md +0x5e/+0x62/+0x66) are `FarPtr`, an opaque 32-bit slot: the port keeps a handler id
+// there, not a code address [DESIGN ADR 0013].
 //
 // Header-only, so a test or a module links it without a library; records.cpp holds the
 // offsetof checks of every field. Pools owns the records' storage.
@@ -96,7 +95,7 @@ struct ObjectRecord {
     std::int16_t w16;          // +0x16 [OPEN]
     std::int16_t state;        // +0x18 0 = in play; destroy writes 1 [BYTES seg12:0x2a97 seg11:0x372f]
     std::int16_t on_screen;    // +0x1a 0 while off screen [BYTES seg8:0xbc5 seg7:0x3bae seg13:0x631]
-    std::int16_t w1c;          // +0x1c [OPEN]; collision test returns while not 0 [BYTES seg8:0x50d7]
+    std::int16_t collided;     // +0x1c 1 once the object has collided in this frame: the collision test returns while it is not 0, the visibility pass clears it [BYTES seg8:0x6cda seg8:0x50d7 seg8:0x4e89]
     std::int16_t damage;       // +0x1e [BYTES seg7:0x2699]
     std::int16_t extent;       // +0x20 side in world units [BYTES seg10:0xbc5 seg9:0x60bc]
     std::int16_t size;         // +0x22 cell side in pixels, (side << Size) >> 1 [BYTES seg10:0xbbd]
@@ -105,35 +104,35 @@ struct ObjectRecord {
     std::int16_t frame;        // +0x28 ship heading 0..15, icon index, rock angle/100 [BYTES seg10:0xbe5 seg7:0x132e]
     std::int16_t w2a;          // +0x2a [OPEN]
     std::int16_t max_damage;   // +0x2c [BYTES seg7:0x2678]
-    std::uint8_t b2e;          // +0x2e [OPEN] alternate source: DC word +0x3c; 0xff draws nothing; 0xfe player mask [BYTES seg8:0xb76 seg9:0x6624]
+    std::uint8_t vanish_state; // +0x2e where the object stands in the vanish effect: 0 none, 1 vanishing, 2 appearing, 0xfe the ship whose cloak vanish ended (its cell is masked), 0xff gone, not drawn; not 0 draws from alt_dc (core.md "The vanish (seg7:0x13b2 and seg7:0x158e)") [BYTES seg7:0x14b2 seg7:0x1842 seg7:0x19d1 seg8:0xb76]
     std::uint8_t flame;        // +0x2f ship flame length (thrust x mult)/20; gate posts 2 [BYTES seg11:0x6865 seg9:0x10d4]
-    std::int16_t w30;          // +0x30 [OPEN]
+    std::int8_t held_slot;     // +0x30 the slot of the tether that holds this object, read signed [BYTES seg12:0x36ec seg8:0x1e60]
+    std::int8_t own_slot;      // +0x31 the slot of the tether this object fired, read signed [BYTES seg11:0x95f2 seg11:0x9cd5]
     std::int16_t owner_pool;   // +0x32 -1 = none [BYTES seg11:0x9a19 seg8:0x5f0b seg9:0x6624]
     std::int16_t owner_rec;    // +0x34 [BYTES seg11:0x9a24 seg8:0x5f14]
-    std::int16_t w36;          // +0x36 [OPEN]; -1 at wave start [BYTES seg9:0x6624]
-    std::int16_t w38;          // +0x38 [OPEN]
-    std::int16_t w3a;          // +0x3a [OPEN]
-    std::uint16_t alt_dc;      // +0x3c DC word the sprite draw uses while b2e != 0 [BYTES seg8:0xb76]
-    std::int16_t w3e;          // +0x3e [OPEN]
-    std::int16_t w40;          // +0x40 [OPEN]
+    std::int16_t held_pool;    // +0x36 for a holder: the pool of what its tether holds, 10 while the hook flies, -1 for nothing and at wave start [BYTES seg11:0x9a55 seg12:0x3703 seg9:0x6624]
+    std::int16_t held_rec;     // +0x38 for a holder: the record of what its tether holds, the slot k while the hook flies [BYTES seg11:0x9a63 seg12:0x371a]
+    std::int16_t src_dc;       // +0x3a the source DC the last sprite draw was given [BYTES seg8:0xcbb seg8:0x10da]
+    std::uint16_t alt_dc;      // +0x3c DC word the sprite draw uses while vanish_state != 0 [BYTES seg8:0xb76]
+    std::int16_t alt_bitmap;   // +0x3e the bitmap of alt_dc, which holds the object's cell during the vanish [BYTES seg12:0x25cd] (core.md "seg12:0x2288(pool, rec): an object goes through")
+    std::int16_t alt_old_bitmap;  // +0x40 the object SelectObject replaced in alt_dc; no use in the port [BYTES seg12:0x25b4]
     std::int16_t hit_sound;    // +0x42 sound id [BYTES seg8:0x6459 seg14:0x20d3]
     std::int16_t mass;         // +0x44 m [BYTES seg11:0x6613 seg11:0x1d26 seg11:0x35f6]
     std::int16_t radar_brush;  // +0x46 index into DGROUP:0x5004 [BYTES seg11:0x3884]
     std::int16_t blast_size;   // +0x48 fragment count [BYTES seg12:0x2816]
-    std::int16_t w4a;          // +0x4a [OPEN]
+    std::int16_t image_slot;   // +0x4a for a pod: the image slot of its cells (structs.md "Pool-11 pods") [BYTES seg12:0x6c61]
     Dword radar_color;         // +0x4c COLORREF for SetPixel [BYTES seg11:0x39c3 seg11:0x3cad]
-    std::uint8_t b50;          // +0x50 [OPEN]; pool 4 placement writes 0 [BYTES seg9:0xdf6]
+    std::uint8_t charge;       // +0x50 the electric charge, signed (record_checks.h charge_of) [BYTES seg11:0x1cfa seg11:0xa45a]; a pool-4 tank keeps its wobble rate here, 0 at the placement [BYTES seg9:0xdf6]
     std::uint8_t race_status;  // +0x51 pool 14 race code; pool 0 icon dissolve counter [BYTES seg4:0x26b7 seg7:0x3a42]
-    std::uint8_t b52;          // +0x52 [OPEN]
-    std::uint8_t b53;          // +0x53 [OPEN] 1 for icons, 0 for rocks [BYTES seg10:0xc2b seg10:0xec2]
-    std::uint8_t b54;          // +0x54 [OPEN] kill bonus test; gate posts 1 [BYTES seg8:0x7c6d seg8:0x1b7e]
-    std::uint8_t b55;          // +0x55 [OPEN]
-    std::array<std::uint8_t, 8> r56;  // +0x56..+0x5d [OPEN]
+    std::uint8_t b52;          // +0x52 for a race block of class 4 the row of its cell in the sheet (hazards.md 3.6 step 4) [BYTES seg12:0x3b67-0x3c48]; the pilots read it as a flag of the race marker, which side a ship passes by (pilot_steer.cpp)
+    std::uint8_t capturable;   // +0x53 not 0 for an object a ship can touch: 1 for icons, 0 for rocks; 2 marks a virused icon [BYTES seg13:0x16d7 seg13:0x18d7 seg10:0xc2b seg10:0xec2]
+    std::uint8_t fixed;        // +0x54 not 0 for an object that collisions do not move, 1 for gate posts; the kill bonus tests it too [BYTES seg8:0x6b3b seg8:0x56d0 seg8:0x7c6d seg8:0x1b7e]
+    std::array<std::uint8_t, 9> near_miss;  // +0x55 + j, one byte per shot slot j = 0 ... 8: the passes the slot's hit test may skip, read signed [BYTES seg11:0x52c8 seg8:0x6f7d seg8:0x7131]
     FarPtr on_damage;          // +0x5e cdecl (pool, record, amount) [BYTES seg8:0x647c]
     FarPtr radar_draw;         // +0x62 Pascal (pool, record, hDC) [BYTES seg11:0x375f]
     FarPtr on_destroy;         // +0x66 cdecl (pool, record) [BYTES seg7:0x26b1]
-    Dword d6a;                 // +0x6a [OPEN] rock off-screen age reference [BYTES seg10:0x981 seg7:0x3bae]
-    std::int16_t w6e;          // +0x6e [OPEN]
+    Dword cool_at;             // +0x6a when the heat `flame` of a rock or a block next falls by 1, on the DGROUP:0x1e50 clock (hazards.md 3.6 step 2) [BYTES seg7:0x3c17 seg7:0x3c3b seg7:0x3fa1 seg10:0x981]
+    std::int16_t alt_old_palette;  // +0x6e the palette SelectPalette replaced in alt_dc; no use in the port [BYTES seg12:0x25b4]
 };
 constexpr std::size_t kObjectRecordSize = 0x70;
 
@@ -181,12 +180,14 @@ struct EffectSides {
 
 // --- Ship record (0x15a bytes; structs.md "Ship records") ------------------------------------
 struct ShipRecord {
-    std::int16_t w00;             // +0x00 [OPEN] countdown; message 0x88 at 4 [BYTES seg4:0x7084]
+    std::int16_t countdown;       // +0x00 a countdown to 0: 4 when a ship that missed a wave is placed again; at 4 it greets the player (message 0x88), and no revenge taunt follows while it runs [BYTES seg4:0x707f-0x70e0]
     std::int16_t thrusting;       // +0x02 [BYTES seg11:0x63e2 seg11:0x6894]
-    std::int16_t w04, w06, w08, w0a;  // +0x04..+0x0b [OPEN]
+    std::int16_t w04;             // +0x04 the ship index + 0x28, written at each placement; no reader is known [OPEN] [BYTES seg14:0x152d]
+    std::int16_t est_pool, est_rec;  // +0x06, +0x08 the estimate: pool and record of the object this think plans for; a dead ship's killer (pilots.md "The words a computer ship lives by")
+    std::int16_t guns;            // +0x0a the gun count, 1 or 2 (DOUBLE GUNS); every repair copies it into barrels [BYTES seg16:0x352e seg16:0x3ef6]
     std::int16_t thrust;          // +0x0c T = SHP byte +1 x 5 [BYTES seg14:0x21a9]
     std::int16_t drag;            // +0x0e D = body byte +0x1c [BYTES seg14:0x21b1]
-    std::int16_t type;            // +0x10 ship-type word: sprite layout type [BYTES seg7:0x12ee]
+    std::int16_t shield_step;     // +0x10 the shield's animation step: 0 down, 1 ... 6 moving, 7 up (core.md "The shield (seg11:0x4b00)"); picks the sprite cells [BYTES seg7:0x12ee]
     std::int16_t spin;            // +0x12 -1, 0, 1 [BYTES seg11:0x599b seg4:0x0]
     std::int16_t turn;            // +0x14 turn word r [BYTES seg14:0x22a2 seg13:0x616]
     std::int16_t turn_acc;        // +0x16 turn accumulator [BYTES seg13:0x616]
@@ -194,82 +195,104 @@ struct ShipRecord {
     std::int16_t w1a;             // +0x1a [OPEN]
     std::int16_t thrust_mult;     // +0x1c k: OverThruster 5, decays to 1 [BYTES seg11:0x5c21 seg14:0x21bb]
     std::int16_t fuel;            // +0x1e [BYTES seg11:0x65d7 seg11:0x1cfe]
-    std::int16_t w20, w22, w24;   // +0x20..+0x25 the wing state: a wing tear stores design word +0x2a - 14, 7 and min(w24, 1) [BYTES seg8:0x4b1e-0x4c61] (damage.cpp)
-    std::int16_t w26, w28, w2a, w2c;  // +0x26..+0x2d [OPEN] roster bytes +0x38..+0x3b; +0x2a gates thrust and go [BYTES seg18:0x4a7 seg11:0x662b seg11:0x5b35]
-    std::int16_t w2e, w30;        // +0x2e, +0x30 [OPEN]
-    std::int16_t w32;             // +0x32 [OPEN] 8 at a race flag [BYTES seg4:0x216e seg11:0x5ba5]
-    std::int16_t w34;             // +0x34 [OPEN] checkpoint + 2 x gates [BYTES seg4:0x2174]
-    std::int16_t w36;             // +0x36 [OPEN]
-    std::int16_t w38;             // +0x38 [OPEN] go flag of a computer ship [BYTES seg11:0x5ba7]
-    std::int16_t w3a;             // +0x3a [OPEN] thrust adds 2 to k when 5 [BYTES seg11:0x6613]
-    std::int16_t w3c;             // +0x3c [OPEN]
+    std::int16_t w20, w22;        // +0x20, +0x22 [OPEN] written together by a wing tear (design word +0x2a - 14, and 7), the wing repair and the shield toggle; no reader is known [BYTES seg8:0x4b1e-0x4c61] (damage.cpp)
+    std::int16_t barrels;         // +0x24 gun barrels in use, 1 or 2; a wing tear leaves at most 1 [BYTES seg11:0x518e seg8:0x4b1e-0x4c61]
+    // +0x26 ... +0x2d the health 0 ... 100 of the four systems (structs.md "Ship records"), from
+    // roster bytes +0x38 ... +0x3b [BYTES seg18:0x4a7].
+    std::int16_t engine_health;   // +0x26 below 1 the ship is destroyed [BYTES seg8:0x4a99] (core.md "Damage to a ship")
+    std::int16_t gun_health;      // +0x28
+    std::int16_t thruster_health; // +0x2a at 0 the flame goes out and thrust is a third [BYTES seg11:0x662b seg11:0x66a9 seg11:0x5b35]
+    std::int16_t special_health;  // +0x2c the special ability: wings, cloak or shield [BYTES seg8:0x4b23 seg11:0x4d3e seg11:0x4b10]
+    std::int16_t w2e;             // +0x2e [OPEN] 1 when the ship leaves through a gate, 2 at a cloak toggle (core.md "The cloak"); purchases.cpp reads it as a fifth system word [BYTES seg16:0x3e6e]
+    std::int16_t thinks;          // +0x30 the think count (pilots.md "The words a computer ship lives by")
+    std::int16_t goal_pool;       // +0x32 the goal: pool of the object the ship acts on (pilots.md); 8 at a race flag [BYTES seg4:0x216e seg11:0x5ba5]
+    std::int16_t goal_rec;        // +0x34 the goal: record of that object; in a race the gate post, checkpoint + 2 x gates [BYTES seg4:0x2174]
+    std::int16_t est_act;         // +0x36 the estimate's activity: 1 attack, 2 capture, pick up or leave, 3 go to or follow, 4 defend, 5 hold (pilots.md)
+    std::int16_t goal_act;        // +0x38 the goal's activity, the same values (pilots.md); a computer ship goes while it is set [BYTES seg11:0x5ba7]
+    std::int16_t est_app;         // +0x3a the estimate's approach: 2 head for it, 3 and 4 veer, 5 away, 7 one think of 3 (pilots.md); thrust adds 2 to k when 5 [BYTES seg11:0x6613]
+    std::int16_t goal_app;        // +0x3c the goal's approach, the same values (pilots.md)
     std::int16_t target_pool;     // +0x3e [BYTES seg3:0x10a]
     std::int16_t target_rec;      // +0x40 [BYTES seg3:0x111]
-    std::int16_t w42, w44, w46, w48, w4a, w4c;  // +0x42..+0x4d [OPEN]
+    std::int16_t w42;             // +0x42 [OPEN]
+    std::array<std::int16_t, 5> hit_stamps;  // +0x44 frame# / 10 of the player's last five hits on this ship, newest first (law.md "The hit stamps are the player's") [BYTES seg4:0x7de1-0x7e1e]
     std::int16_t design_index;    // +0x4e 0xad-byte design record index [BYTES seg3:0x208]
     std::int16_t sprite_slot;     // +0x50 [OPEN] image slot of a body-thrust ship [BYTES seg7:0x130b]
-    std::int16_t w52, w54, w56, w58;  // +0x52..+0x59 [OPEN]
+    // +0x52 ... +0x58, +0x98, +0xc2, +0xcd and +0xed: the pilot's order words (structs.md "Ship records").
+    std::int16_t order;           // +0x52 the pilot's order: 0 none, -1 re-plan, 1 help, 2 ... 4 commands, 7 wait for the ambulance, 0x14 ... 0x17 the Enforcers' orders, 0x3e fight back
+    std::int16_t order_pool;      // +0x54 pool of the order's object
+    std::int16_t order_rec;       // +0x56 record of the order's object
+    std::int16_t order_by;        // +0x58 the ship that gave the order
     std::int8_t anim_step;        // +0x5a 1 or -1 [BYTES seg13:0x2c0]
     std::uint8_t anim_last;       // +0x5b [BYTES seg13:0x2d3]
     std::uint8_t anim_frame;      // +0x5c [BYTES seg13:0x2c4]
-    std::uint8_t b5d;             // +0x5d [OPEN]
-    std::int16_t w5e;             // +0x5e [OPEN]
+    std::int8_t allies;           // +0x5d attitude to allies, SHP +0x04: 0 LOYAL ... 3 DISINTERESTED (ships.md "The relation memory")
+    std::int8_t enemies;          // +0x5e attitude to enemies, SHP +0x05: 0 PSYCHOPATHIC ... 3 DISINTERESTED (ships.md "The relation memory"); for team 7 the Enforcer class, read through pw::kClass [BYTES seg14:0x1596]
+    std::uint8_t weapon_class;    // +0x5f the selected weapon's class 0 ... 3 [BYTES seg14:0x2238]
     std::uint8_t overthrust_cool; // +0x60 OverThruster cooldown [BYTES seg11:0x64b6 seg7:0xafd]
-    std::uint8_t b61;             // +0x61 [OPEN]
-    std::array<std::int16_t, 8> r62;   // +0x62..+0x71 [OPEN]
-    std::array<std::int16_t, 8> w72;   // +0x72 one word per other ship j [BYTES seg4:0x7060]
-    std::int16_t w82;             // +0x82 [OPEN]
+    std::uint8_t no_cap;          // +0x61 no speed cap this think [BYTES seg11:0x5c5d]
+    std::array<std::int16_t, 8> attitude;  // +0x62 this ship's attitude to ship j (formats.md, roster +0x3c)
+    std::array<std::int16_t, 8> revenge;   // +0x72 the strength of what this ship remembers of ship j, hostile or friendly as memory_kind says (pilots.md "seg4:0x702e(i), the revenge recall") [BYTES seg4:0x7060]
+    std::int16_t w82;             // +0x82 [OPEN] 0 ... 1000, raised by acts of the ship (capture 35, fuel 30, shot 1), lowered by some commands [BYTES seg13:0x4eec]
     Dword lockout;                // +0x84 control lock-out time; seg16:0x8e4 sets now + 6000 at death, the tumble ends when it passes (locked_out) [BYTES seg11:0x5938 seg11:0x5c03 seg16:0xa2d seg13:0x14b]
-    Dword d88;                    // +0x88 [OPEN] wave-start time [BYTES seg9:0x60bc]
-    Dword d8c;                    // +0x8c [OPEN]
+    Dword entry_time;             // +0x88 the time the ship enters the wave [BYTES seg9:0x60bc seg7:0x1efe]
+    Dword gun_interval;           // +0x8c frames added to the fixed 5 between gun shots, from the damage to the guns (core.md, the gun interval) [BYTES seg11:0x4e51 seg16:0x3520]
     Dword flame_until;            // +0x90 end of the 250 ms flame window [BYTES seg11:0x63e2]
-    Dword d94;                    // +0x94 [OPEN] [BYTES seg11:0x9fbc]
-    std::array<std::uint8_t, 0x16> r98;  // +0x98..+0xad [OPEN]
+    Dword replan_at;              // +0x94 the re-plan deadline [BYTES seg13:0x19c7 seg11:0x9fbc]
+    Dword order_until;            // +0x98 the order's deadline (structs.md "Ship records", the order words)
+    Dword next_talk_at;           // +0x9c the talk cooldown: when this ship may next ask or command; 1 becomes now + 5000 at the next re-plan (pilots.md)
+    Dword last_shot_frame;        // +0xa0 frame# of the last gun shot; a front missile launch sets it 0x24 frames ahead [BYTES seg11:0x4e6f seg11:0x50b7 seg11:0x7c12]
+    Dword goal_since;             // +0xa4 the time of the last goal change; a hit on the goal restarts it (core.md "The goal stamp") [BYTES seg8:0x60fe]
+    Dword goal_since2;            // +0xa8 the same time, a second copy (pilots.md "The words a computer ship lives by")
+    std::uint8_t wing0;           // +0xac not 0 while wing 0, the left, is on [BYTES seg8:0x2d0e]
+    std::uint8_t wing1;           // +0xad not 0 while wing 1, the right, is on [BYTES seg8:0x2d1e]
     std::array<std::uint8_t, 10> weapon_count;  // +0xae count per weapon slot [BYTES seg11:0x2a66]
     std::array<std::uint8_t, 10> weapon;        // +0xb8 weapon per slot; extent past 10 [OPEN] [BYTES seg11:0xacc9]
-    std::array<std::uint8_t, 0x14> rc2;  // +0xc2..+0xd5 [OPEN]
+    std::array<std::int8_t, 8> grudge;  // +0xc2 how often ship j has hurt this ship; 0xff marks j as the target of revenge (structs.md "Ship records", the order words)
+    std::uint8_t weapon_wait;     // +0xca the weapon wait, in thinks (pilots.md)
+    std::uint8_t slots;           // +0xcb the weapon slots in use + 1: seg13:0x4ba0 copies slots 1 ... slots - 1 and sets 1 [BYTES seg13:0x4c10 seg13:0x4c51]
+    std::uint8_t gun_wait;        // +0xcc the gun wait, in thinks (pilots.md) [BYTES seg11:0x5098]
+    std::int8_t called_for;       // +0xcd the ship this one was called in for, -1 none (structs.md "Ship records", the order words)
+    std::int16_t resources;       // +0xce icons captured in this wave and not yet traded, in hundredths; the pod takes them [BYTES seg13:0x4c49 seg13:0x4c84]
+    std::int16_t destroyed;       // +0xd0 icons destroyed [BYTES seg7:0x5b39]
+    std::int16_t captured;        // +0xd2 icons captured [BYTES seg13:0x1b12]
+    std::int16_t wait2;           // +0xd4 a second weapon wait (pilots.md "The words a computer ship lives by")
     std::int16_t roster_index;    // +0xd6 [BYTES seg18:0x4ad]
     std::int16_t kill_value;      // +0xd8 [BYTES seg8:0x7c50]
     std::int16_t laps;            // +0xda [BYTES seg4:0x8bb7]
-    std::int16_t wdc, wde, we0;   // +0xdc..+0xe1 [OPEN]
-    std::uint8_t be2;             // +0xe2 `tumbling`: seg16:0x8e4 sets 1, the mover steps the heading while set; skips action-mode flight [BYTES seg16:0x9ff seg13:0xdc seg13:0x224 seg11:0x600d]
-    std::uint8_t be3;             // +0xe3 the gun shots' colour row, design +0x44 AND 1 [BYTES seg14:0x21d6 seg8:0x3c99]
+    Dword credit;                 // +0xdc credit in hundredths of an icon, signed [BYTES seg14:0x1997 seg16:0x11f8]
+    std::uint8_t barrel0_alive;   // +0xe0 barrel 0 of a two-barrel gun is alive [BYTES seg11:0x519b]
+    std::uint8_t barrel1_alive;   // +0xe1 barrel 1 of a two-barrel gun is alive [BYTES seg11:0x51a4]
+    std::uint8_t tumbling;        // +0xe2 the ship tumbles out of control: seg16:0x8e4 sets 1, the mover steps the heading while set; skips action-mode flight [BYTES seg16:0x9ff seg13:0xdc seg13:0x156 seg13:0x224 seg11:0x600d]
+    std::uint8_t shot_row;        // +0xe3 the gun shots' colour row, design +0x44 AND 1 [BYTES seg14:0x21d6 seg8:0x3aec seg8:0x3c99]
     std::uint8_t has_flame;       // +0xe4 0 for a body-thrust ship [BYTES seg14:0x1f41 seg11:0xb122]
-    std::uint8_t be5;             // +0xe5 [OPEN]
+    std::uint8_t has_pull_off_wings;  // +0xe5 the body has pull-off wings, on or torn off: design byte DGROUP:0x9775 != 0 (world.md; core.md, the wings to refit)
     std::uint8_t anim_wrap;       // +0xe6 not 0 wraps, 0 bounces [BYTES seg13:0x25a]
-    std::uint8_t be7;             // +0xe7 [OPEN] lamp row 4 [BYTES seg11:0x3d0e]
-    std::uint8_t be8;             // +0xe8 [OPEN]
-    std::uint8_t be9;             // +0xe9 [OPEN] lamp row 5, sprite row [BYTES seg11:0x3db2 seg7:0x1371]
-    std::uint8_t bea;             // +0xea [OPEN]
-    std::uint8_t beb;             // +0xeb [OPEN] turn input ignored while set [BYTES seg11:0x5938]
-    std::uint8_t bec;             // +0xec `alive`: 1 from seg14:0x21a0, 0 from seg16:0x8e4 (dead) [BYTES seg16:0xa3d seg4:0x8c3f seg7:0x1266]
-    std::uint8_t bed;             // +0xed [OPEN]
-    std::array<std::uint8_t, 8> bee;     // +0xee one byte per other ship j [BYTES seg4:0x704d]
-    std::array<std::uint8_t, 0x51> rf6;  // +0xf6..+0x146 [OPEN]
-    std::uint8_t radar_hide;      // +0x147 [OPEN] radar leaves the ship out while set [BYTES seg11:0x37af]
-    std::uint8_t checkpoint;      // +0x148 [BYTES seg4:0x215c]
-    std::array<std::uint8_t, 13> r149;   // +0x149..+0x155 [OPEN]
-    Dword due156;                 // +0x156 [OPEN] due time, 1500 ms ahead [BYTES seg7:0xdbc]
+    std::uint8_t has_cloak;       // +0xe7 the ship has a cloak; lamp row 4 [BYTES seg11:0x3d0e]
+    std::uint8_t cloaked;         // +0xe8 the cloak is on (structs.md "Ship records")
+    std::uint8_t has_shield;      // +0xe9 the ship has a shield; lamp row 5, sprite row [BYTES seg11:0x3db2 seg7:0x1371]
+    std::uint8_t shielded;        // +0xea the shield is on [BYTES seg11:0x4ba1 seg11:0x4bdf]
+    std::uint8_t no_turn;         // +0xeb the heading is held, and the cloak cannot toggle, while the entry or vanish effect runs [BYTES seg11:0x5938 seg7:0x14e5 seg7:0x1adc]
+    std::uint8_t alive;           // +0xec 1 from the set-up (seg14:0x21a0), 0 when destroyed (seg16:0x8e4), 1 again at the ambulance's pickup [BYTES seg16:0xa3d seg4:0x8c3f seg7:0x1266]
+    std::uint8_t one_shot;        // +0xed a one-shot flag of the order: 1 say the line, 2 second round, -1 (structs.md "Ship records", the order words)
+    std::array<std::uint8_t, 8> memory_kind;  // +0xee what this ship remembers of ship j, an event kind: 0 nothing, 1 fought with ... 5 hostile, 6 ... 8 friendly (ships.md "The relation memory (seg14:0x421c)") [BYTES seg4:0x704d]
+    std::array<std::int8_t, 8 * 9> events;  // +0xf6 byte 9j + k: this wave's sum of the weights of event kind k (0 ... 8) toward ship j; kind 1 is the hurt byte (teams.md "seg13:0x2e60(x, y, k): the event bytes")
+    std::array<std::int8_t, 8> fight;  // +0x13e falls while ship j attacks this ship, rises while it attacks j [BYTES seg4:0x7d7e-0x7db1]
+    std::int8_t reaction;         // +0x146 the last reaction kind [BYTES seg4:0x8397-0x839f]
+    std::uint8_t held_by_ambulance;  // +0x147 1 from the ambulance's pickup to the release: no radar mark, no damage, no destruction [BYTES seg16:0x446 seg13:0x3a93 seg8:0x45f4 seg11:0x37af]
+    std::uint8_t checkpoint;      // +0x148 in a race the flag index within the lap [BYTES seg4:0x215c]; else the capture claim's pool, 0xff none, read through pw::kClaimPool [BYTES seg13:0x3302-0x33d5]
+    std::int8_t claim_rec;        // +0x149 the capture claim's record (pilots.md) [BYTES seg13:0x3302-0x33d5]; in a race the heading bias, read through pw::kCheckpointBias [BYTES seg13:0xe48-0xef1]
+    std::int16_t guess_x, guess_y;  // +0x14a, +0x14c the ship's last known point: its last hit, shot or cloak-on, re-rolled for a cloaked ship [BYTES seg4:0x83ae]
+    Dword guess_time;             // +0x14e the time of that hit, shot or cloak-on [BYTES seg8:0x48b9 seg11:0x50e1 seg11:0x4d73]
+    Dword last_toggle_frame;      // +0x152 frame# of the last cloak or shield toggle [BYTES seg11:0x4d0d seg11:0x4c3e]
+    Dword refresh_at;             // +0x156 when the ship's displays are next refreshed: the watch windows for a computer ship (pilots.md "seg13:0x675e(), the watch windows' 5000 ms refresh"), the 1500 ms tick for the player, which does more than drawing (core.md) [BYTES seg7:0xdbc]
 
-    // Byte +0xcb: the weapon slots in use + 1 (seg13:0x4ba0 copies slots 1 ... +0xcb - 1 and
-    // sets 1) [BYTES seg13:0x4c10 seg13:0x4c51], and word +0xce, the resources the pod takes
-    // [BYTES seg13:0x4c49 seg13:0x4c84]. Both sit in the reserved block rc2 (+0xc2 ... +0xd5).
-    std::uint8_t& slots_cb() { return rc2[0xcb - 0xc2]; }
-    std::int16_t resources() const {
-        return static_cast<std::int16_t>(rc2[0xce - 0xc2] | (rc2[0xcf - 0xc2] << 8));
-    }
-    void set_resources(std::int16_t v) {
-        rc2[0xce - 0xc2] = static_cast<std::uint8_t>(v & 0xff);
-        rc2[0xcf - 0xc2] = static_cast<std::uint8_t>((static_cast<std::uint16_t>(v) >> 8) & 0xff);
-    }
-
-    // The four sign-extended roster words +0x26..+0x2c by index 0..3 [BYTES seg18:0x4a7].
+    // The four system healths +0x26 ... +0x2c by index 0 ... 3 [BYTES seg18:0x4a7].
     std::int16_t& roster_word(int i) {
         switch (i) {
-        case 0: return w26;
-        case 1: return w28;
-        case 2: return w2a;
-        default: return w2c;
+        case 0: return engine_health;
+        case 1: return gun_health;
+        case 2: return thruster_health;
+        default: return special_health;
         }
     }
 };
@@ -282,9 +305,9 @@ constexpr std::uint16_t ship_field_address(int i, std::uint16_t offset) {
     return static_cast<std::uint16_t>(kDgShipRecords + kShipRecordSize * i + offset);
 }
 
-// The ship-type word +0x10 (DGROUP:0x70a0) as seg7:0x1208 reads it [BYTES seg7:0x12ee seg7:0x1315
-// seg7:0x131b]: types 0 and 7 pick the sprite cell by heading.
-constexpr bool type_cells_by_heading(std::int16_t type) { return type == 0 || type == 7; }
+// The shield step +0x10 (DGROUP:0x70a0) as seg7:0x1208 reads it [BYTES seg7:0x12ee seg7:0x1315
+// seg7:0x131b]: steps 0 (down) and 7 (up) pick the sprite cell by heading.
+constexpr bool cells_by_heading(std::int16_t shield_step) { return shield_step == 0 || shield_step == 7; }
 
 // --- Image-slot table DGROUP:0x39e8 (world.md "The player's sprite"; shell.md "Image slots") ---
 // One memory-DC word per image slot; parallel tables hold the slot's original bitmap
@@ -362,13 +385,60 @@ private:
     std::array<Block, kWeaponTableBlocks> blocks_{};
 };
 
+// The byte offsets of weapon w's words in WeaponWords, W(w)+off (docs/re/structs.md "Weapon
+// records"): what seg11:0xac86, seg11:0x7c12, seg12:0x0, the weapon display, the pilots and the
+// ambulance's shop read (s2-missile.md 0.2).
+namespace ww {
+constexpr int kCell = -8;             // the cell side (raw)
+constexpr int kGap = -6;              // the raw gap, read by seg10:0x533a
+constexpr int kSlot = -4;             // the image slot, written by seg10:0x533a
+constexpr int kGraphic = -2;          // the sheet's IGRAPHIC id, -1 none
+constexpr int kName = 0x00;           // the ENG_LANG name string
+constexpr int kPicture = 0x02;        // the graphic id of the plain picture in the weapon display [BYTES seg11:0x302e]
+constexpr int kLaunch = 0x04;         // 1 front, 2 rear, 3 any
+constexpr int kAnim = 0x06;           // 1 spin, 2 the steer turns `frame`, 4 frames by age, 5 frame 0
+constexpr int kMaxDamage = 0x08;
+constexpr int kKind = 0x0a;           // 0 not launched; 2 the ship's target; 3 anything; 5 aimed
+constexpr int kThrust = 0x0c;
+constexpr int kClamp = 0x0e;          // the per-axis speed clamp
+constexpr int kMass = 0x10;
+constexpr int kSpin = 0x12;           // the mode-1 period
+constexpr int kPayload = 0x14;        // what the missile fires in flight (seg12:0x64aa): 0 nothing, 1 FIREBALL, 2 SNOWBALL, 3 lightning,
+                                      // 4 a gun shot [BYTES seg12:0x668b]; 1 skips pool DGROUP:0x9328 in the retarget
+constexpr int kFireRule = 0x16;       // seg12:0x64aa's when: 1 always, 2 one in three, 3 facing a ship, 4 facing the target [BYTES seg12:0x64d8]
+constexpr int kSound = 0x18;          // the launch sound
+constexpr int kRecolourA = 0x1a;      // the two recolour words of the sheet render
+constexpr int kRecolourB = 0x1c;
+constexpr int kLifetime = 0x1e;       // in frames
+constexpr int kFuse = 0x20;           // the proximity fuse in cells
+constexpr int kBlast = 0x22;          // blast_size
+constexpr int kEnd = 0x24;            // 1 explode, 4 / 6 seg7:0x2e02, 5 seg12:0x6a60, 6 boomerang
+constexpr int kFrames = 0x26;         // the mode-4 frame count
+constexpr int kPilotWait = 0x28;      // the wait a computer pilot adds before its next weapon use (docs/re/pilots.md "The wait")
+constexpr int kPilotGrade = 0x2a;     // the grade the pilot's weapon choice seg4:0x6a78 compares with the grade it wants, 0 never chosen
+                                      // (docs/re/pilots.md seg4:0x6e70; named from that use alone)
+constexpr int kW2c = 0x2c;            // [OPEN]: the pilot's weapon choice prefers it low: above 3 no goal but a ship, the fallback takes the
+                                      // lowest below 100 (docs/re/pilots.md seg4:0x6e70)
+constexpr int kFuel = 0x2e;           // 0: the slot count is the ammunition, else the fuel it costs
+constexpr int kPrice = 0x34;          // the ambulance's price
+constexpr int kStandardWeapon = 0x36; // the weapon that replaces this one in the Standard edition, -1 none (docs/re/shell.md "Plus content")
+constexpr int kDodges = 0x38;         // != 0: the missile looks for an obstacle to dodge every 4 passes (seg4:0x5514)
+constexpr int kOffscreen = 0x3a;      // 0: an off-screen missile expires after 20 passes
+constexpr int kRetarget = 0x3c;       // != 0: retarget every 13 passes
+constexpr int kCloak = 0x3e;          // 0: a cloaked ship target jitters
+constexpr int kDrag = 0x40;
+constexpr int kTumbles = 0x42;        // != 0: its touch sets the ship tumbling, locks its controls and gives 20 fuel (LIGHTNING, DOUGHNUTS,
+                                      // SHOCK) (docs/re/core.md)
+constexpr int kAggression = 0x46;     // 0: DGROUP:0x9432 += 3 per use
+}  // namespace ww
+
 // --- Pools (structs.md "Object pools") -------------------------------------------------------
 constexpr int kPoolCount = 21;               // DGROUP:0x1df8 holds 21 far pointers [BYTES seg6:0x1bab seg18:0x1e19]
 constexpr int kStartupPools = 15;            // pools 0..14 by seg6:0x1b62 [BYTES seg6:0x1bb1]
 constexpr int kStartupRecords = 10;          // 0x460 / 0x70 [BYTES seg6:0x1bb5]
 constexpr std::uint32_t kStartupBytes = 0x460;
 constexpr std::uint16_t kGmemFlags = 0x42;   // GMEM_MOVEABLE | GMEM_ZEROINIT [BYTES seg6:0x1bb5 seg7:0x52e2]
-constexpr int kSeg18FirstPool = 15;          // pools 15..20 by seg18:0x1dd0, one record each [BYTES seg18:0x1dde]
+constexpr int kInnerDemonFirstPool = 15;     // pools 15..20 by seg18:0x1dd0, one record each [BYTES seg18:0x1dde]
 constexpr std::uint16_t kDgPoolTable = 0x1df8;       // + 4k far pointer
 constexpr std::uint16_t kDgPool14Ptr = 0x1e30;       // pool 14's entry, read directly [BYTES seg4:0x8b95]
 constexpr std::uint16_t kDgPool15Ptr = 0x1e34;       // pool 15's entry, seg18 only [BYTES seg18:0xe81]
@@ -410,7 +480,7 @@ constexpr PoolRoles wave_roles(bool demons_gate) {
     return PoolRoles{14, static_cast<std::int16_t>(demons_gate ? 1 : 0), 5, 3};
 }
 // seg18:0x8bc: 20, 15, 17, 19 [BYTES seg18:0x973 seg18:0x979 seg18:0x97f seg18:0x985].
-constexpr PoolRoles seg18_roles() { return PoolRoles{20, 15, 17, 19}; }
+constexpr PoolRoles inner_demon_roles() { return PoolRoles{20, 15, 17, 19}; }
 
 // The 21 pools: storage plus the parallel counts DGROUP:0x92ec (allocated) and DGROUP:0x9406
 // (in use). Storage holds max(allocated, 1) records, as GlobalReAlloc does; growing zero-fills
@@ -419,7 +489,7 @@ constexpr PoolRoles seg18_roles() { return PoolRoles{20, 15, 17, 19}; }
 class Pools {
 public:
     // seg6:0x1b62 (pools 0..14, ten zeroed records each) and seg18:0x1dd0 is not run: pools
-    // 15..20 start empty until create_seg18() [BYTES seg6:0x1b62 seg18:0x1dd0]. The start-up
+    // 15..20 start empty until create_inner_demon_pools() [BYTES seg6:0x1b62 seg18:0x1dd0]. The start-up
     // allocation locks the blocks but writes no count: the allocated words DGROUP:0x92ec + 2p are
     // BSS zero until the first load's seg9:0x24d3-0x257e, and the revisit's stale-count guard
     // seg9:0x45a8 reads DGROUP:0x92fc before it, so the counts start at 0 while the storage holds
@@ -430,12 +500,12 @@ public:
     }
 
     // seg18:0x1dd0: pools 15..20 with one 0x70-byte record each [BYTES seg18:0x1dde seg18:0x1e23].
-    void create_seg18() {
-        for (int p = kSeg18FirstPool; p < kPoolCount; ++p) resize(p, 1);
+    void create_inner_demon_pools() {
+        for (int p = kInnerDemonFirstPool; p < kPoolCount; ++p) resize(p, 1);
     }
     // seg18:0x1e46 frees them [BYTES seg18:0x1e77 seg18:0x1e90].
-    void free_seg18() {
-        for (int p = kSeg18FirstPool; p < kPoolCount; ++p) {
+    void free_inner_demon_pools() {
+        for (int p = kInnerDemonFirstPool; p < kPoolCount; ++p) {
             store_[ix(p)].clear();
             store_[ix(p)].shrink_to_fit();
         }
@@ -523,6 +593,8 @@ constexpr std::int16_t pool_rec(int pool, int rec) {
 constexpr int pool_of(std::int16_t pr) { return static_cast<std::uint16_t>(pr) >> 8; }
 constexpr int rec_of(std::int16_t pr) { return static_cast<std::uint16_t>(pr) & 0xff; }
 
+constexpr int kPowerups = 6;  // k = 0 ... 5 [BYTES seg16:0x3784 seg16:0x4bd8]
+
 // --- Ship roster record (0x7c bytes; formats.md "Ship roster records") -----------------------
 // One record per ship that crosses waves, in the block DGROUP:0x95a4 (far pointer DGROUP:0x6e24,
 // record r at + 0x7c·r) [BYTES seg14:0x252-0x26c seg14:0xee5]. The members sit at the record's
@@ -537,15 +609,19 @@ struct RosterRecord {
     std::int16_t credit10 = 0;   // +0x02 credit / 10: 15 for the player's new record [BYTES seg14:0x3cc seg9:0x2d15]
     std::int16_t resources = 0;  // +0x04 ship word +0xce [BYTES seg14:0x3d8 seg9:0x2cdb]
     std::int16_t w06 = 0;        // +0x06 ship word +0x82; the wave end's update seg9:0x2e97 [BYTES seg9:0x2c60 seg14:0x19b2]
-    std::array<std::int16_t, 5> rel_w{};  // +0x08 + 2a: seg14:0x421c's table, words [BYTES seg14:0x2fb] [OPEN meaning]
-    std::array<std::uint8_t, 5> rel_a{};  // +0x12 + a: bytes, 0 when fresh [BYTES seg14:0x2fb]
-    std::array<std::uint8_t, 5> rel_r{};  // +0x17 + a: another ship's roster index, 0xff free [BYTES seg14:0x313]
+    // +0x08 ... +0x1b: the relation memory of seg14:0x421c, five entries a, the strongest of what the ship
+    // remembers of other ships (docs/re/ships.md "The relation memory (seg14:0x421c)"):
+    std::array<std::int16_t, 5> revenge{};      // +0x08 + 2a: its strength (ship word +0x72 + 2j) [BYTES seg14:0x2fb]
+    std::array<std::uint8_t, 5> memory_kind{};  // +0x12 + a: the event kind (ship byte +0xee + j), 0 when fresh [BYTES seg14:0x2fb]
+    std::array<std::uint8_t, 5> remembered{};   // +0x17 + a: the other ship's roster index, 0xff free [BYTES seg14:0x313]
     std::uint8_t fuel40 = 0;     // +0x1c fuel / 40 (an unsigned byte to seg14:0x18c9's `mul`) [BYTES seg9:0x2c6d seg14:0x18c9]
     std::uint8_t slots = 0;      // +0x1d ship byte +0xcb [BYTES seg9:0x2c4f seg14:0x16da]
     std::array<std::uint8_t, 10> count{};   // +0x1e + k ship bytes +0xae + k (slot 0 written, never read back) [BYTES seg9:0x2c21 seg14:0x173b]
     std::array<std::uint8_t, 10> weapon{};  // +0x28 + k ship bytes +0xb8 + k; +0x30/+0x31 are slots 8, 9 [BYTES seg9:0x2c0a seg14:0x172f]
-    std::int8_t b32 = 0;                    // +0x32 the GUNS powerup, 0 when fresh (claim 1) [OPEN its reader's address]
-    std::array<std::int8_t, 5> b33{};       // +0x33 ... +0x37 the other powerups seg13:0x33d6 reads, 0 when fresh (claim 1)
+    // +0x32 + k: how often powerup k was bought (0 ... 5; the cheats write 6), 0 when fresh (claim 1):
+    // GUNS, THRUSTERS, ENGINE, GUN, THRUST and WING ARMOUR (formats.md "Ship roster records"). The gun
+    // shots read GUNS (docs/re/core.md "Power", seg8:0x7174 on), seg13:0x33d6 the other five.
+    std::array<std::int8_t, kPowerups> powerup{};
     std::array<std::int8_t, 4> systems{};   // +0x38 + k the low bytes of ship words +0x26 + 2k [BYTES seg9:0x2baa seg14:0x1786]
     std::array<std::int8_t, 40> relation{}; // +0x3c + k: for roster record k, ship word +0x62 + 2j / 10 [BYTES seg9:0x2b88 seg14:0x1a2c]
     std::int8_t team = 0;        // +0x64 the SHP team byte +0x03 [BYTES seg14:0x3f3]
@@ -553,7 +629,7 @@ struct RosterRecord {
     std::uint8_t wing0 = 0;      // +0x72 ship byte +0xac [BYTES seg9:0x2cb9 seg14:0x1968]
     std::uint8_t wing1 = 0;      // +0x73 ship byte +0xad [BYTES seg9:0x2cca seg14:0x1970]
     std::int8_t barrels = 0;     // +0x74 the low byte of ship word +0x24 [BYTES seg9:0x2c97 seg14:0x198a]
-    std::int8_t b75 = 0;         // +0x75 the low byte of ship word +0x0a [BYTES seg9:0x2ca8 seg14:0x1993]
+    std::int8_t guns = 0;        // +0x75 the gun count, 1 or 2: the low byte of ship word +0x0a [BYTES seg9:0x2ca8 seg14:0x1993]
     std::uint8_t cls = 0;        // +0x76 the class 1 ... 10 (DGROUP:0x952 bands) [BYTES seg9:0x2d91]
     std::uint8_t met = 0;        // +0x77 waves played: +1 when +0x79 != DGROUP:0x91f8 [BYTES seg14:0x10a7 seg14:0x1a0f]
     std::uint8_t run = 0;        // +0x78 a run of consecutive waves [BYTES seg14:0x19bc-0x19f3]
@@ -562,6 +638,22 @@ struct RosterRecord {
     std::uint8_t gap = 0;        // +0x7b the cell gap seg14:0x11a8 writes back [BYTES seg14:0x1337]
 };
 constexpr std::size_t kRosterRecordSize = 0x7c;
+// The byte offsets of the roster record's fields that code reaches by offset (roster.h
+// roster_byte, PurchaseHost::roster_byte) (formats.md "Ship roster records").
+namespace rosw {
+constexpr int kPowerup = 0x32;           // + k, k = 0 ... 5: how often powerup k was bought (RosterRecord::powerup)
+constexpr int kThrustersPowerup = 0x33;  // kPowerup + 1
+constexpr int kSystems = 0x38;           // + k: engine, guns, thrust, wings: health as a byte
+constexpr int kWings = 0x3b;             // kSystems + 3
+constexpr int kRelation = 0x3c;          // + r: the view of the ship with roster index r, / 10; r = -1 reaches +0x3b on purpose
+constexpr int kTeam = 0x64;              // the SHP team byte
+constexpr int kName = 0x65;              // + k: the name's bytes, up to +0x71; a longer one runs on (roster_build.cpp)
+constexpr int kWing0 = 0x72;             // wing 0 is on
+constexpr int kWing1 = 0x73;             // wing 1 is on
+constexpr int kBarrels = 0x74;           // gun barrels, 1 or 2
+constexpr int kSize = 0x7a;              // the sheet's cell side
+constexpr int kGap = 0x7b;               // the sheet's gap
+}  // namespace rosw
 constexpr int kRosterMaxIndex = 39;  // seg14:0xdd6 grows the block while DGROUP:0x931a <= 38 [BYTES seg14:0xdf0]
 
 // --- Layout checks ---------------------------------------------------------------------------
@@ -572,19 +664,25 @@ static_assert(sizeof(MissileSlot) == kMissileSlotSize, "missile entry 0x1c");
 static_assert(sizeof(ShipRecord) == kShipRecordSize, "ship record 0x15a");
 static_assert(sizeof(RosterRecord) == kRosterRecordSize, "roster record 0x7c");
 static_assert(offsetof(RosterRecord, credit10) == 0x02 && offsetof(RosterRecord, resources) == 0x04 &&
-                  offsetof(RosterRecord, w06) == 0x06 && offsetof(RosterRecord, rel_w) == 0x08 &&
-                  offsetof(RosterRecord, rel_a) == 0x12 && offsetof(RosterRecord, rel_r) == 0x17 &&
+                  offsetof(RosterRecord, w06) == 0x06 && offsetof(RosterRecord, revenge) == 0x08 &&
+                  offsetof(RosterRecord, memory_kind) == 0x12 && offsetof(RosterRecord, remembered) == 0x17 &&
                   offsetof(RosterRecord, fuel40) == 0x1c && offsetof(RosterRecord, slots) == 0x1d &&
                   offsetof(RosterRecord, count) == 0x1e && offsetof(RosterRecord, weapon) == 0x28 &&
-                  offsetof(RosterRecord, b32) == 0x32 && offsetof(RosterRecord, b33) == 0x33 &&
+                  offsetof(RosterRecord, powerup) == rosw::kPowerup && sizeof(RosterRecord::powerup) == 6 &&
                   offsetof(RosterRecord, systems) == 0x38 && offsetof(RosterRecord, relation) == 0x3c &&
                   offsetof(RosterRecord, team) == 0x64 && offsetof(RosterRecord, name) == 0x65 &&
                   offsetof(RosterRecord, wing0) == 0x72 && offsetof(RosterRecord, wing1) == 0x73 &&
-                  offsetof(RosterRecord, barrels) == 0x74 && offsetof(RosterRecord, b75) == 0x75 &&
+                  offsetof(RosterRecord, barrels) == 0x74 && offsetof(RosterRecord, guns) == 0x75 &&
                   offsetof(RosterRecord, cls) == 0x76 && offsetof(RosterRecord, met) == 0x77 &&
                   offsetof(RosterRecord, run) == 0x78 && offsetof(RosterRecord, last_wave) == 0x79 &&
                   offsetof(RosterRecord, size) == 0x7a && offsetof(RosterRecord, gap) == 0x7b,
               "formats.md: roster record offsets");
+static_assert(offsetof(RosterRecord, systems) == rosw::kSystems && offsetof(RosterRecord, relation) == rosw::kRelation &&
+                  offsetof(RosterRecord, team) == rosw::kTeam && offsetof(RosterRecord, name) == rosw::kName &&
+                  offsetof(RosterRecord, wing0) == rosw::kWing0 && offsetof(RosterRecord, wing1) == rosw::kWing1 &&
+                  offsetof(RosterRecord, barrels) == rosw::kBarrels && offsetof(RosterRecord, size) == rosw::kSize &&
+                  offsetof(RosterRecord, gap) == rosw::kGap,
+              "the roster offsets name the record's members");
 static_assert(sizeof(ShipTable) == kShipCount * kShipRecordSize, "ship table");
 static_assert(kDgShipRecords + kShipCount * kShipRecordSize == 0x7b60, "structs.md: next table at DGROUP:0x7b60");
 static_assert(kStartupRecords * kObjectRecordSize == kStartupBytes, "0x460 = ten records");

@@ -87,11 +87,11 @@ void draw_row(HDC dc, int i, int flag) {
     in.obj.size = o.size;
     in.obj.gap = o.gap;
     in.obj.src_y = o.src_y;
-    in.obj.b51 = o.race_status;
-    in.icon.w00 = ic.w00;
-    in.icon.w02 = ic.w02;
-    in.icon.w19 = ic.w19;
-    in.kind = target_kind_371c(0, i);  // seg13:0x371c: 0 for pool 0 (M4 s2 DISPLAY)
+    in.obj.race_status = o.race_status;
+    in.icon.effect_countdown = ic.effect_countdown;
+    in.icon.flame_frame = ic.flame_frame;
+    in.icon.shattered = ic.shattered;
+    in.kind = target_kind(0, i);       // seg13:0x371c: 0 for pool 0 (M4 s2 DISPLAY)
     fill_fragment_inputs(i, in);       // seg13:0x5f49's inputs (hud/wave.h)
     const CellPlan p = plan_cell(in, g_glint[static_cast<std::size_t>(i)]);
     if (p.clear) PatBlt(dc, p.clear_x, p.clear_y, p.clear_size, p.clear_size, BLACKNESS);

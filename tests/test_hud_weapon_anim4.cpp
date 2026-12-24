@@ -12,29 +12,30 @@
 #include "world/world.h"
 
 using namespace is::hud;
+namespace world = is::world;
 using is::world::BlitCall;
 
 TEST_CASE("weapons: the words of the registered edition -1 are filled once (S3-10)") {
     is::world::World w;
-    w.w920c = -1;  // the registered edition (shell.md "Editions")
+    w.edition = -1;  // the registered edition (shell.md "Editions")
     is::world::WeaponWords words;
     std::optional<int> filled;
-    CHECK(fill_weapon_words(w.w920c, words, filled));
-    CHECK(words.word(7, 0x0a) == 4);     // HEATSEEKER MISSILES: launched [BYTES seg10:0x2389]
-    CHECK(words.word(7, 0x18) == 0x1c);  // its launch sound [BYTES seg10:0x23d4]
-    CHECK(words.word(7, -2) == 370);     // its graphic [BYTES seg10:0x23bf]
-    CHECK(words.word(7, 0x34) == 800);   // its price [BYTES seg10:0x243c]
-    CHECK(words.word(8, -4) == -1);      // no image slot before seg10:0x533a
+    CHECK(fill_weapon_words(w.edition, words, filled));
+    CHECK(words.word(7, world::ww::kKind) == 4);     // HEATSEEKER MISSILES: launched [BYTES seg10:0x2389]
+    CHECK(words.word(7, world::ww::kSound) == 0x1c);  // its launch sound [BYTES seg10:0x23d4]
+    CHECK(words.word(7, world::ww::kGraphic) == 370);     // its graphic [BYTES seg10:0x23bf]
+    CHECK(words.word(7, world::ww::kPrice) == 800);   // its price [BYTES seg10:0x243c]
+    CHECK(words.word(8, world::ww::kSlot) == -1);      // no image slot before seg10:0x533a
     // The same edition again copies nothing, so seg10:0x533a's W(w)-4 stays
-    words.set_word(8, -4, 0x30);
+    words.set_word(8, world::ww::kSlot, 0x30);
     CHECK_FALSE(fill_weapon_words(-1, words, filled));
-    CHECK(words.word(8, -4) == 0x30);
+    CHECK(words.word(8, world::ww::kSlot) == 0x30);
     // Another edition copies again; edition 3 takes its 23 words (W(6)+0x36 = 7)
     CHECK(fill_weapon_words(0, words, filled));
-    CHECK(words.word(8, -4) == -1);
-    CHECK(words.word(6, 0x36) == 8);
+    CHECK(words.word(8, world::ww::kSlot) == -1);
+    CHECK(words.word(6, world::ww::kStandardWeapon) == 8);
     CHECK(fill_weapon_words(3, words, filled));
-    CHECK(words.word(6, 0x36) == 7);
+    CHECK(words.word(6, world::ww::kStandardWeapon) == 7);
 }
 
 TEST_CASE("weapons: seg10:0x4412's plan for weapon 10, graphic 150 (22 x 22, n 6)") {
@@ -80,12 +81,12 @@ TEST_CASE("weapons: seg10:0x4412's plan for weapons 16 and 17") {
     // The words that send them here: W+0x06 = 4 and W+0x26 = n [BYTES seg10:0x27f8 seg10:0x27ad
     // seg10:0x2ddd seg10:0x2d84 seg10:0x2bcc seg10:0x2c76]
     const WeaponTable t(0);
-    CHECK(t.word(10, 0x06) == 4);
-    CHECK(t.word(10, 0x26) == 6);
-    CHECK(t.word(16, 0x06) == 4);
-    CHECK(t.word(16, 0x26) == 8);
-    CHECK(t.word(17, 0x06) == 4);
-    CHECK(t.word(17, 0x26) == 1);
+    CHECK(t.word(10, world::ww::kAnim) == 4);
+    CHECK(t.word(10, world::ww::kFrames) == 6);
+    CHECK(t.word(16, world::ww::kAnim) == 4);
+    CHECK(t.word(16, world::ww::kFrames) == 8);
+    CHECK(t.word(17, world::ww::kAnim) == 4);
+    CHECK(t.word(17, world::ww::kFrames) == 1);
 }
 
 TEST_CASE("weapons: seg10:0x4412's GDI calls on the Blitter, and the gap word") {

@@ -25,9 +25,9 @@ struct Bases {
 };
 Bases bases(int kind) { return kind == 0 ? Bases{0x2e4, 0x354, 0x398} : Bases{0x28, 0x14c, 0x1c0}; }
 
-// seg7:0x4fc8's switch from c to a scheme row, -1 for c outside 0-13 (left unset there)
+// seg7:0x4fc8's switch from the colour group c to a scheme row, -1 for c outside 0-13 (left unset there)
 // [BYTES ISPACE.DLL seg7:0x4f5c-0x4fe7] (verified claim 21).
-int row_4fc8(int c) {
+int scheme_row(int c) {
     switch (c) {
     case 0: return 8;
     case 1: return 4;
@@ -104,7 +104,7 @@ int smooth_ramp(SmoothPalette& p, int c, int count, int first, SmoothGroup& out)
     if (c >= 100)
         f += 2;  // [BYTES ISPACE.DLL seg7:0x4f4e seg7:0x4fe9]
     else
-        row = row_4fc8(c);  // [BYTES ISPACE.DLL seg7:0x4f57-0x4fc8]
+        row = scheme_row(c);  // [BYTES ISPACE.DLL seg7:0x4f57-0x4fc8]
     SmoothGroup g;
     if (f == 0) {
         // Mode 0 [BYTES ISPACE.DLL seg7:0x4ff6-0x5128].
@@ -213,7 +213,7 @@ SmoothTables smooth_tables(const std::vector<std::uint32_t>& colours, int b1, in
 // ---- seg7:0x200d-0x4cb0
 
 SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, const PaletteArray& working,
-                            const SmoothArgs& a, int dgroup_1ccc) {
+                            const SmoothArgs& a, int dirs) {
     SmoothPicture out;
     if (graphic.bpp != 4 || graphic.width <= 0 || graphic.height <= 0) return out;
     const int W = graphic.width, H = graphic.height;
@@ -225,7 +225,7 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
         w1 = lo16(-mul16(H, w1));
         w2 = lo16(-mul16(H, w2));
     }
-    const int N = a.w4 == 0 ? 0 : dgroup_1ccc;  // DGROUP:0x1ccc [BYTES ISPACE.DLL seg7:0x130a-0x1310]
+    const int N = a.w4 == 0 ? 0 : dirs;  // DGROUP:0x1ccc [BYTES ISPACE.DLL seg7:0x130a-0x1310]
     constexpr int k = 1;  // DGROUP:0x1e9a >= 8 [BYTES ISPACE.DLL seg7:0x3e05-0x3e1b]
     const int S = 2 * H;  // plane stride
     const std::size_t area = static_cast<std::size_t>(S) * static_cast<std::size_t>(S);
@@ -458,7 +458,7 @@ SmoothPicture render_smooth(const fmt::Dib& graphic, const SmoothTables& t, cons
 // ---- ordinal 12
 
 SmoothPicture smooth_loaded(const fmt::Dib& loaded, PaletteManager& pm, PalHandle pal, const SmoothArgs& a,
-                            int dgroup_1ccc) {
+                            int dirs) {
     PaletteArray* w = pm.working_entries(pal);
     if (!w) return {};
     const int kind = pm.kind(pal);
@@ -470,8 +470,8 @@ SmoothPicture smooth_loaded(const fmt::Dib& loaded, PaletteManager& pm, PalHandl
         pm.set_blend_from(pal, 1, -1);
     }
     int b1 = a.b1, b2 = a.b2;
-    if (pm.dg_1eaa() != 0) b1 = 100;  // `mov byte ptr [bp + 8], 0x64` [BYTES ISPACE.DLL seg7:0x1541-0x1547]
-    if (pm.dg_1eac() != 0) b2 = 100;  // [BYTES ISPACE.DLL seg7:0x154b-0x1551]
+    if (pm.single_ramp_a() != 0) b1 = 100;  // `mov byte ptr [bp + 8], 0x64` [BYTES ISPACE.DLL seg7:0x1541-0x1547]
+    if (pm.single_ramp_b() != 0) b2 = 100;  // [BYTES ISPACE.DLL seg7:0x154b-0x1551]
     SmoothPalette sp;
     sp.working = w;
     sp.kind = kind;
@@ -486,7 +486,7 @@ SmoothPicture smooth_loaded(const fmt::Dib& loaded, PaletteManager& pm, PalHandl
     SmoothArgs args = a;
     args.b1 = b1;
     args.b2 = b2;
-    SmoothPicture pic = render_smooth(loaded, t, *w, args, dgroup_1ccc);
+    SmoothPicture pic = render_smooth(loaded, t, *w, args, dirs);
     // seg5:0x3a68 deletes the 16-entry palette DGROUP:0x1eae, which the port does not build
     // (palette.h recolour_graphic) [DESIGN]; then seg5:0x4378(hPal, 0, DGROUP:0x1a32).
     pm.animate(pal);  // [BYTES ISPACE.DLL seg7:0x4ec4-0x4ed2]
@@ -494,7 +494,7 @@ SmoothPicture smooth_loaded(const fmt::Dib& loaded, PaletteManager& pm, PalHandl
 }
 
 SmoothPicture smooth_for(const fmt::Dib& graphic, int id, PaletteManager& pm, PalHandle pal, const SmoothArgs& a,
-                         int dgroup_1ccc) {
+                         int dirs) {
     if ((a.b1 & 0xff) == 0xff || (a.b2 & 0xff) == 0xff) return {};  // [BYTES ISPACE.DLL seg6:0xda seg6:0xe0]
     if (!pm.valid(pal)) return {};  // [DESIGN] the original goes on with slot 3
     fmt::Dib d = graphic;
@@ -502,10 +502,10 @@ SmoothPicture smooth_for(const fmt::Dib& graphic, int id, PaletteManager& pm, Pa
     // [BYTES ISPACE.DLL seg7:0x134c-0x139a] (verified claim 7).
     if (pm.recolour_graphic(pal, id, d.palette, 0, a.b1, a.b2, pm.kind(pal) != 0 ? 1 : 0, true))
         fixed_set_remap(d);  // seg6:0x7fc8 [BYTES ISPACE.DLL seg7:0x13aa-0x13b8]
-    return smooth_loaded(d, pm, pal, a, dgroup_1ccc);
+    return smooth_loaded(d, pm, pal, a, dirs);
 }
 
-SmoothPicture smooth_for(Gfx& gfx, int id, const SmoothArgs& a, int dgroup_1ccc) {
+SmoothPicture smooth_for(Gfx& gfx, int id, const SmoothArgs& a, int dirs) {
     // seg6:0xc4 returns 0 before the load for a byte 0xff [BYTES ISPACE.DLL seg6:0xda seg6:0xe0]:
     // the sprite is not read then.
     if ((a.b1 & 0xff) == 0xff || (a.b2 & 0xff) == 0xff) return {};
@@ -516,7 +516,7 @@ SmoothPicture smooth_for(Gfx& gfx, int id, const SmoothArgs& a, int dgroup_1ccc)
     // (hPal, id, lib, 0, b1, b2, DGROUP:0x1e92[slot] != 0) with DGROUP:0x188 = 1 [BYTES ISPACE.DLL
     // seg7:0x134c-0x139a] (verified claim 7).
     const fmt::Dib d = gfx.graphic_dib(id, 0, a.b1, a.b2, pm.kind(pal) != 0 ? 1 : 0, true);
-    return smooth_loaded(d, pm, pal, a, dgroup_1ccc);
+    return smooth_loaded(d, pm, pal, a, dirs);
 }
 
 #ifdef _WIN32
@@ -538,8 +538,8 @@ ImagePtr smooth_image(Gfx& gfx, const SmoothPicture& p) {
     return dst;
 }
 
-ImagePtr smooth_bitmap(Gfx& gfx, int id, const SmoothArgs& a, int dgroup_1ccc) {
-    return smooth_image(gfx, smooth_for(gfx, id, a, dgroup_1ccc));
+ImagePtr smooth_bitmap(Gfx& gfx, int id, const SmoothArgs& a, int dirs) {
+    return smooth_image(gfx, smooth_for(gfx, id, a, dirs));
 }
 #endif
 

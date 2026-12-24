@@ -52,7 +52,7 @@ public:
     }
     void pump() override { app::present_frame(); }
     bool ctrl_held() override { return (GetKeyState(VK_CONTROL) & 0x8000) != 0; }
-    int quick_intro() override { return 0; }  // DGROUP:0x8f70, as the visit's host [OPEN: its writer]
+    int quick_intro() override { return 0; }  // DGROUP:0x8f70, INI `QuickIntro`, as the visit's host
     // DGROUP:0x8ffc: the program's one Calibrate (ADR 0001 decision 9).
     int calibrate() override { return shell::kCalibrate; }
     int depth() override { return g.depth; }

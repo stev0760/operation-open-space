@@ -42,10 +42,10 @@ std::int16_t allocated_word(const World& w, int pool) {
     return 0;
 }
 
-// The icon word DGROUP:0x57aa + 0x23·rec (IconRecord::w02, the burning icon's word); a record
+// The icon word DGROUP:0x57aa + 0x23·rec (IconRecord::flame_frame, the burning icon's frame); a record
 // past the eight reads 0 [DESIGN ADR 0016 decision 2].
-std::int16_t icon_word_57aa(const World& w, int rec) {
-    if (rec >= 0 && rec < kIconRecords) return w.icons[static_cast<std::size_t>(rec)].w02;
+std::int16_t icon_flame_frame(const World& w, int rec) {
+    if (rec >= 0 && rec < kIconRecords) return w.icons[static_cast<std::size_t>(rec)].flame_frame;
     static bool once = false;
     guard_todo(once, "a defender contact's icon record past the eight reads 0", "seg8:0x86b6");
     return 0;
@@ -68,7 +68,7 @@ void draw(DefenderMoverCtx& c, int k, std::int16_t gutter, std::int16_t cell) {
     const std::int16_t pitch = add16(gutter, cell);
     d.src_x = add16(mul16(d.frame, pitch), gutter);  // +0x10 [BYTES seg8:0x84cc-0x84d7 seg8:0x88f4-0x8906]
     d.src_y = add16(mul16(E.row, pitch), gutter);    // +0x12 [BYTES seg8:0x84db-0x84ec seg8:0x890f-0x891e]
-    int brush = add16(E.state, c.fx.dg_b6a);         // DGROUP:0x576c[state + DGROUP:0xb6a] [BYTES seg8:0x84a2-0x84ac]
+    int brush = add16(E.state, c.fx.colour_offset);  // DGROUP:0x576c[state + DGROUP:0xb6a] [BYTES seg8:0x84a2-0x84ac]
     if (brush < 0 || brush >= kDefenderBrushes) {
         static bool once = false;
         guard_todo(once, "a defender's brush index past the 20 of DGROUP:0x576c selects nothing", "seg8:0x84ac");
@@ -87,8 +87,8 @@ void draw(DefenderMoverCtx& c, int k, std::int16_t gutter, std::int16_t cell) {
 // burning icon; site 2 (path O) passes the literal 55 and dispatches the amount only for a pool
 // other than 0, and for pool 0 only the 180 of a burning icon.
 void contact(DefenderMoverCtx& c, int k, int site) {
-    c.u.f.dg_943a = static_cast<std::int16_t>(kPool);  // [BYTES seg8:0x864b seg8:0x8e2d]
-    c.u.f.dg_943c = static_cast<std::int16_t>(k);      // [BYTES seg8:0x8654 seg8:0x8e36]
+    c.u.f.collider_pool = static_cast<std::int16_t>(kPool);  // [BYTES seg8:0x864b seg8:0x8e2d]
+    c.u.f.collider_rec = static_cast<std::int16_t>(k);  // [BYTES seg8:0x8654 seg8:0x8e36]
     const std::uint16_t hit = c.u.host.collide(pool_rec(kPool, k));  // seg8:0x50aa
     if (hit == 0xffffu) return;
     CollideCtx x = frame_collide_ctx(c.u, c.w);
@@ -102,12 +102,12 @@ void contact(DefenderMoverCtx& c, int k, int site) {
     const int hp = hit >> 8, hr = hit & 0xff;
     if (site == 1) {
         dispatch(x, kPool, k, hp, hr, a);  // cdecl, the result dropped [BYTES seg8:0x868a-0x86aa]
-        if (hp == 0 && icon_word_57aa(c.w, hr) != 0)
+        if (hp == 0 && icon_flame_frame(c.w, hr) != 0)
             dispatch(x, kPool, k, 0, hr, kDefenderBurnAmount);  // [BYTES seg8:0x86ad-0x86cc]
         return;
     }
     if (hp == 0) {
-        if (icon_word_57aa(c.w, hr) != 0) dispatch(x, kPool, k, 0, hr, kDefenderBurnAmount);  // [BYTES seg8:0x8e71-0x8e8a]
+        if (icon_flame_frame(c.w, hr) != 0) dispatch(x, kPool, k, 0, hr, kDefenderBurnAmount);  // [BYTES seg8:0x8e71-0x8e8a]
         return;
     }
     dispatch(x, kPool, k, hp, hr, a);  // [BYTES seg8:0x8e8c-0x8ea9]
@@ -217,7 +217,7 @@ void path_o(DefenderMoverCtx& c, int k, std::int16_t gutter, std::int16_t cell) 
     // 9. State 10 and above, on or off screen: the shot and the escalation to 15 on a steering
     // frame inside the DGROUP:0xb6a = 4 step [BYTES seg8:0x8db1-0x8e18].
     if (c.t.at(k).state >= 10) {
-        const bool tick = c.fx.dg_b6a == 4 && c.s.steer != 0;
+        const bool tick = c.fx.colour_offset == 4 && c.s.steer != 0;
         if (tick) defender_shot(c, k);  // seg8:0x90fa(k) [BYTES seg8:0x8dca-0x8dce]
         if (tick && w.wave > 4) {       // `jle` [BYTES seg8:0x8ddf-0x8de4]
             Defender& E = c.t.at(k);
@@ -304,10 +304,10 @@ void path_h(DefenderMoverCtx& c, int k, std::int16_t gutter, std::int16_t cell) 
     // The tail seg8:0x8484. a. The draw and the shot on screen [BYTES seg8:0x8484-0x8523].
     if (w.pools.rec(kPool, k).on_screen != 0) {
         draw(c, k, gutter, cell);
-        if (c.fx.dg_b6a == 4 && c.s.steer != 0) defender_shot(c, k);
+        if (c.fx.colour_offset == 4 && c.s.steer != 0) defender_shot(c, k);
     }
     // b. The return to state 10 of an icon's defender, rand() drawn first [BYTES seg8:0x8526-0x85eb].
-    if (c.fx.dg_b6a == 4 && c.s.steer != 0 && c.t.at(k).target_pool == kLiteralShips) {
+    if (c.fx.colour_offset == 4 && c.s.steer != 0 && c.t.at(k).target_pool == kLiteralShips) {
         const int r = c.u.flight.rng.rand() % 6;  // seg5:0xdc, `cwd; idiv 6`, the remainder
         Defender& E = c.t.at(k);
         if (r == 1 && E.owner_pool == 0) {
@@ -509,7 +509,7 @@ bool defender_shot(DefenderMoverCtx& c, int k) {
     ShotState& s = c.u.host.shots();
     CollideCtx x = frame_collide_ctx(c.u, c.w);
     ShotCtx sc{x, s, c.u.host.shot_host(), c.fx};
-    for (int j = s.dg_594; j < add16(s.dg_598, s.dg_594); ++j) {  // re-read [BYTES seg8:0x922a-0x9237]
+    for (int j = s.gun_slots; j < add16(s.defender_slots, s.gun_slots); ++j) {  // re-read [BYTES seg8:0x922a-0x9237]
         if (s.word(j, shot::kAge) != -1) continue;                 // [BYTES seg8:0x9239-0x9243]
         for (int i = 0; i < 2; ++i) {  // barrel 0's trail points 0 and 1 [BYTES seg8:0x9245-0x926e]
             s.word(j, shot::kWorldX + 2 * i) = kDefenderShotTrail;

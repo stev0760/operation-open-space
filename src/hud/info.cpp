@@ -123,7 +123,7 @@ void Info::target_display(int width) {
     c_.text_out(Img::kScreen, 1, 0, kTaLeft, title, t);  // seg11:0x25f4
     // seg11:0x25f9: TA_RIGHT from here on.
     const int x = lo16(values_.target_w - margin);
-    c_.text_out(Img::kScreen, x, 0x12, kTaRight, title, h_.text_9628());  // seg11:0x261e
+    c_.text_out(Img::kScreen, x, 0x12, kTaRight, title, h_.target_title());  // seg11:0x261e
     const bool ship = m.pool == h_.ship_pool();
     int r = 0;
     Colour c = kOther;
@@ -131,11 +131,11 @@ void Info::target_display(int width) {
         r = h_.attitude(m.rec, h_.player());  // seg11:0x2634: seg13:0x2688(DGROUP:0x6e52, player)
         c = attitude_colour(r);
     }
-    c_.text_out(Img::kScreen, x, 0x20, kTaRight, c, h_.text_8718());  // seg11:0x2693
-    c_.text_out(Img::kScreen, x, 0x2e, kTaRight, c, h_.text_960a());  // seg11:0x26b3
+    c_.text_out(Img::kScreen, x, 0x20, kTaRight, c, h_.target_name());  // seg11:0x2693
+    c_.text_out(Img::kScreen, x, 0x2e, kTaRight, c, h_.target_affiliation());  // seg11:0x26b3
     if (ship) {
         attitude_text(r);                                                // seg11:0x26c8
-        c_.text_out(Img::kScreen, x, 0x3c, kTaRight, c, text_93e0_);  // seg11:0x26e7
+        c_.text_out(Img::kScreen, x, 0x3c, kTaRight, c, attitude_line_);  // seg11:0x26e7
     }
     (void)width;
 }
@@ -149,15 +149,15 @@ void Info::message_display() {
     if (m.pool == h_.ship_pool()) {  // seg11:0x2767
         const int r = h_.attitude(m.rec, h_.player());
         const Colour c = attitude_colour(r);
-        c_.text_out(Img::kScreen, 1, 0x12, kTaLeft, c, h_.text_8740());  // seg11:0x27c7
+        c_.text_out(Img::kScreen, 1, 0x12, kTaLeft, c, h_.message_sender());  // seg11:0x27c7
         attitude_text(r);                                                // seg11:0x27d1
         if (m.rec != h_.player())                                         // seg11:0x27d5
-            c_.text_out(Img::kScreen, 1, 0x20, kTaLeft, c, text_93e0_);
+            c_.text_out(Img::kScreen, 1, 0x20, kTaLeft, c, attitude_line_);
     } else {
-        c_.text_out(Img::kScreen, 1, 0x12, kTaLeft, kOther, h_.text_8740());  // seg11:0x27ef
+        c_.text_out(Img::kScreen, 1, 0x12, kTaLeft, kOther, h_.message_sender());  // seg11:0x27ef
     }
-    c_.text_out(Img::kScreen, 1, 0x2e, kTaLeft, kYellow, h_.text_8768());  // seg11:0x2837
-    c_.text_out(Img::kScreen, 1, 0x3c, kTaLeft, kYellow, h_.text_87b8());  // seg11:0x2851
+    c_.text_out(Img::kScreen, 1, 0x2e, kTaLeft, kYellow, h_.message_line1());  // seg11:0x2837
+    c_.text_out(Img::kScreen, 1, 0x3c, kTaLeft, kYellow, h_.message_line2());  // seg11:0x2851
     const Point p[2] = {{0, 14}, {0x50, 14}};                             // seg11:0x2870-0x2883
     c_.lines(Img::kScreen, Pen::solid(kRule), p, 2);
 }
@@ -215,7 +215,7 @@ void Info::frame_step(std::uint32_t now) {
         update_mark(0);  // seg7:0xc3f-0xc4c
     else if (mode() == kModeMessage)
         update_mark(1);  // seg7:0xc4a
-    if (h_.mark2_window()) update_mark(2);  // seg7:0xc52-0xc5b
+    if (h_.watch_window()) update_mark(2);  // seg7:0xc52-0xc5b
 }
 
 void Info::update_mark(int d) {
@@ -407,9 +407,9 @@ void Info::attitude_text(int r) {
         id = 0x247;
     else
         id = 0x248;
-    text_93e0_ = h_.lang(id);
-    text_93e0_ += r > 0 ? " +" : " ";             // DGROUP:0xad3, DGROUP:0xad6
-    text_93e0_ += std::to_string(lo16(r) / 10);  // seg11:0x3fad-0x3fb7: idiv 10, seg6:0xf1a
+    attitude_line_ = h_.lang(id);
+    attitude_line_ += r > 0 ? " +" : " ";             // DGROUP:0xad3, DGROUP:0xad6
+    attitude_line_ += std::to_string(lo16(r) / 10);  // seg11:0x3fad-0x3fb7: idiv 10, seg6:0xf1a
 }
 
 // ---- the target codes
@@ -483,7 +483,7 @@ void Info::select_target(int code) {
         }
     }
     // seg3:0x55b-0x5c2: the next one after the current target.
-    if (pool <= 0xe || rec < h_.record_bound_9422()) {
+    if (pool <= 0xe || rec < h_.ships_in_use()) {
         // A pool of -1 (no target) makes the original read the word before DGROUP:0x9406 as a
         // count; seg3:0x0 refuses every record of a negative pool, so the port counts 0
         // [DESIGN].
@@ -530,7 +530,7 @@ void Info::frame_rate_measured() {
     if (mode() == kModeFrameRate) invalidate(kInfoTarget);  // seg7:0xadf-0xaf2
 }
 
-void Info::set_mode_119c(int m) {
+void Info::switch_mode(int m) {
     set_mode(m);                          // [BYTES seg7:0x11a6-0x11a9]
     if (exists_) invalidate(kInfoTarget);  // [BYTES seg7:0x11ac-0x11bf]
 }

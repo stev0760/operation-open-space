@@ -14,6 +14,7 @@
 #include "world/setup.h"
 
 using namespace is::world;
+namespace nav = is::nav;
 namespace hd = is::test::hazard_dump;
 
 namespace {
@@ -158,29 +159,29 @@ TEST_CASE("generator picks: the zero table draws nothing and stores -1 [BYTES se
     // Guns: a count above 5 draws its split; no gun row: both picks -1, which merge (DGROUP:0x4ed6
     // = 0, DGROUP:0x4ee0 += DGROUP:0x4ee2) [BYTES seg9:0x42d1-0x42e6].
     w.categories[4] = 9;
-    w.w4ee0 = {0, 0};
+    w.gun_counts = {0, 0};
     is::shell::Rng c = rng;
     const int split = c.rand() % 9 + 1;
     pick_gun_classes(w, rng);
     CHECK(rng.state() == c.state());
     CHECK(w.hazard_class[0] == -1);
     CHECK(w.hazard_class[1] == 0);
-    CHECK(w.w4ee0[0] == 9);
-    CHECK(w.w4ee0[1] == 0);
+    CHECK(w.gun_counts[0] == 9);
+    CHECK(w.gun_counts[1] == 0);
     CHECK(w.categories[4] == 9);
     CHECK(split >= 1);
     // The seen bytes stay: the store at DGROUP:0x1821 is dropped [DESIGN ADR 0016 decision 3].
-    for (std::uint8_t b : w.w1822) CHECK(b == 0);
+    for (std::uint8_t b : w.class_seen) CHECK(b == 0);
     // Blocks: 5 or fewer, no split draw; no block row: both -1.
     w.categories[2] = 4;
-    w.w4ee4 = {0, 0};
+    w.block_counts = {0, 0};
     c = rng;
     pick_block_classes(w, rng);
     CHECK(rng.state() == c.state());
-    CHECK(w.w4ee4[0] == 4);
-    CHECK(w.w4ee4[1] == 0);
-    CHECK(w.w4ee8[0] == -1);
-    CHECK(w.w4ee8[1] == -1);
+    CHECK(w.block_counts[0] == 4);
+    CHECK(w.block_counts[1] == 0);
+    CHECK(w.block_classes[0] == -1);
+    CHECK(w.block_classes[1] == -1);
 }
 
 TEST_CASE("generator picks: the gun scores at level 0 [BYTES seg9:0x41eb-0x4253]") {
@@ -189,8 +190,8 @@ TEST_CASE("generator picks: the gun scores at level 0 [BYTES seg9:0x41eb-0x4253]
     fill_hazard_classes(w.classes);
     w.kind = 4;
     w.categories[4] = 3;
-    w.w4ee0 = {0, 0};
-    w.w1822[kGunTurret] = 1;  // the turret was picked before: no +50
+    w.gun_counts = {0, 0};
+    w.class_seen[kGunTurret] = 1;  // the turret was picked before: no +50
     is::shell::Rng rng;
     rng.srand(4242);
     is::shell::Rng c = rng;
@@ -220,12 +221,12 @@ TEST_CASE("generator picks: the gun scores at level 0 [BYTES seg9:0x41eb-0x4253]
     if (expect[0] == expect[1]) {
         CHECK(w.hazard_class[0] == expect[0]);
         CHECK(w.hazard_class[1] == 0);
-        CHECK(w.w4ee0[0] == 3);
+        CHECK(w.gun_counts[0] == 3);
     } else {
         CHECK(w.hazard_class[0] == expect[0]);
         CHECK(w.hazard_class[1] == expect[1]);
     }
-    CHECK(w.w1822[static_cast<std::size_t>(expect[0])] == 1);
+    CHECK(w.class_seen[static_cast<std::size_t>(expect[0])] == 1);
     CHECK(w.categories[4] == 3);
 }
 
@@ -237,8 +238,8 @@ TEST_CASE("generator picks: the gun scores above level 0 and the block scores [B
     w.kind = 3;
     w.categories[4] = 2;
     w.categories[2] = 7;
-    w.w4ee0 = {0, 0};
-    w.w4ee4 = {0, 0};
+    w.gun_counts = {0, 0};
+    w.block_counts = {0, 0};
     is::shell::Rng rng;
     rng.srand(901);
     is::shell::Rng c = rng;
@@ -281,21 +282,21 @@ TEST_CASE("generator picks: the gun scores above level 0 and the block scores [B
     CHECK(rng.state() == c.state());
     CHECK(w.hazard_class[0] == expect_gun[0]);
     if (expect_gun[0] != expect_gun[1]) CHECK(w.hazard_class[1] == expect_gun[1]);
-    CHECK(w.w4ee4[0] == part);
-    CHECK(w.w4ee4[1] == 7 - part);
-    CHECK(w.w4ee8[0] == expect_block[0]);
-    CHECK(w.w4ee8[1] == expect_block[1]);
+    CHECK(w.block_counts[0] == part);
+    CHECK(w.block_counts[1] == 7 - part);
+    CHECK(w.block_classes[0] == expect_block[0]);
+    CHECK(w.block_classes[1] == expect_block[1]);
     // A race takes COURSE FLAG and WALL with no draw [BYTES seg9:0x43db-0x43e4].
     w.kind = 6;
-    w.w9ea2 = 3;
-    w.w9ea4 = 2;
+    w.course_flags = 3;
+    w.course_blocks = 2;
     c = rng;
     pick_block_classes(w, rng);
     CHECK(rng.state() == c.state());
-    CHECK(w.w4ee4[0] == 3);
-    CHECK(w.w4ee4[1] == 2);
-    CHECK(w.w4ee8[0] == kCourseFlag);
-    CHECK(w.w4ee8[1] == kWall);
+    CHECK(w.block_counts[0] == 3);
+    CHECK(w.block_counts[1] == 2);
+    CHECK(w.block_classes[0] == kCourseFlag);
+    CHECK(w.block_classes[1] == kWall);
 }
 
 TEST_CASE("state-1 load: the class table is filled after the load's generator run [BYTES seg10:0xad-0xb4]") {
@@ -325,10 +326,10 @@ TEST_CASE("revisit guard: a process's first load sees pool-8 count 0 and empties
     // A saved directory with two places, first indices 2 and 5 (both above 0).
     w.added = 0;
     DirRecord& d = w.dir();
-    d.set_byte(0xad, 1);   // one gate
-    d.set_byte(0x264, 2);  // two places
-    d.set_byte(0x232, 2), d.set_byte(0x23c, 7);
-    d.set_byte(0x233, 5), d.set_byte(0x23d, 9);
+    d.set_byte(nav::kDirGates, 1);   // one gate
+    d.set_byte(nav::kDirPlaceCount, 2);  // two places
+    d.set_byte(nav::kDirPlaceFirst, 2), d.set_byte(nav::kDirPlaceEnd, 7);
+    d.set_byte(nav::kDirPlaceFirst + 1, 5), d.set_byte(nav::kDirPlaceEnd + 1, 9);
     is::shell::Rng rng;
     rng.srand(11);
     generate(w, rng);
@@ -336,11 +337,11 @@ TEST_CASE("revisit guard: a process's first load sees pool-8 count 0 and empties
     CHECK(w.places[0].end == 0);
     CHECK(w.places[1].first == 0);
     CHECK(w.places[1].end == 0);
-    CHECK(w.dir().byte(0x232) == 0);  // for good: the record is saved with the game
-    CHECK(w.dir().byte(0x23d) == 0);
+    CHECK(w.dir().byte(nav::kDirPlaceFirst) == 0);  // for good: the record is saved with the game
+    CHECK(w.dir().byte(nav::kDirPlaceEnd + 1) == 0);
     // After a load whose pool 8 held 9 records, a place at 2 ... 7 survives the next revisit.
     w.pools.set_allocated(kPoolGatePosts, 9);
-    w.dir().set_byte(0x232, 2), w.dir().set_byte(0x23c, 7);
+    w.dir().set_byte(nav::kDirPlaceFirst, 2), w.dir().set_byte(nav::kDirPlaceEnd, 7);
     generate(w, rng);
     CHECK(w.places[0].first == 2);
     CHECK(w.places[0].end == 7);

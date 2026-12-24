@@ -135,7 +135,7 @@ public:
     // (step 5: trunc(22 H / 100) and H - 10; step 7 with the scene: slot 1's top - 40), DGROUP:0x92de
     // (slot 0's bottom + 1), which the landing scene sets from the layout's jet words and the
     // scene's slots [BYTES seg15:0x314b-0x318f seg15:0x319c-0x3257].
-    int d92d6 = 0, d92d8 = 0, d92de = 0;
+    int end_y = 0, start_y = 0, clip_bottom = 0;
 
 private:
     HDC screen() const;

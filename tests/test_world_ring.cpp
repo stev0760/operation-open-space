@@ -30,7 +30,7 @@ struct Host : EffectHost {
     std::vector<Hit> hits;
     void sound(int id, int, int, int mode) override {
         sounds.push_back(std::to_string(id) + " " + std::to_string(mode) + " @" +
-                         std::to_string(st ? st->dg_5144 : 0) + "," + std::to_string(st ? st->dg_5146 : 0));
+                         std::to_string(st ? st->sound_x : 0) + "," + std::to_string(st ? st->sound_y : 0));
     }
     void hit(int pool, int rec, int sp, int sr, std::int16_t amount) override {
         hits.push_back({pool, rec, sp, sr, amount});
@@ -56,7 +56,7 @@ struct Rig {
         w.last_ship = 0;
         clear_effects(w.effects);
         ShipRecord& s = w.ships[0];
-        s.slots_cb() = 4;
+        s.slots = 4;
         s.weapon[1] = 4;
         s.weapon[2] = 4;
         s.weapon[3] = 4;
@@ -91,8 +91,8 @@ const int kB[3] = {79, 73, 60};  // seg8:0x1290(6400 - a², 80 - a / 4)
 
 TEST_CASE("ring: the 26 entries of a player with RING OF DEATH in slot 1 (claims 3-7, 6 as corrected)") {
     Rig r;
-    r.w.w9430 = 0;
-    r.w.w9434 = 0;
+    r.w.effect_count = 0;
+    r.w.last_effect = 0;
     const RingResult res = ring_of_death(r.w, r.st.sides, 5000, kPoolShips, 0);
     CHECK(res.acted);
     CHECK(res.start == 1);
@@ -141,8 +141,8 @@ TEST_CASE("ring: the 26 entries of a player with RING OF DEATH in slot 1 (claims
     CHECK(r.w.effects[25].start.get() == 5000u);
     CHECK(r.w.effects[26].start.get() == 5360u);
     CHECK(r.w.effects[27].frame == kEffectFree);
-    CHECK(r.w.w9430 == 26);
-    CHECK(r.w.w9434 == 26);
+    CHECK(r.w.effect_count == 26);
+    CHECK(r.w.last_effect == 26);
 }
 
 TEST_CASE("ring: clockwise from 12 o'clock over 0 ... 600 ms (claim 4)") {
@@ -203,7 +203,7 @@ TEST_CASE("ring: the gate and the fuel rule (claims 1, 2)") {
         const RingResult res = ring_of_death(r.w, r.st.sides, 0, kPoolShips, 0);
         CHECK_FALSE(res.acted);
         CHECK(r.w.ships[0].fuel == 70);
-        CHECK(r.w.w9430 == 0);
+        CHECK(r.w.effect_count == 0);
         CHECK(r.w.effects[1].frame == kEffectFree);
     }
     {
@@ -225,19 +225,19 @@ TEST_CASE("ring: the gate and the fuel rule (claims 1, 2)") {
         CHECK(r.w.effects[1].frame == kEffectFree);
         CHECK(r.w.effects[2].type == 1);
         CHECK(r.w.effects[27].type == kEffectTypeFF06);
-        CHECK(r.w.w9434 == 27);
+        CHECK(r.w.last_effect == 27);
     }
     {
         // A slot past +0xcb - 1 is not searched: no weapon 1 found, nothing.
         Rig r(3);
-        r.w.ships[0].slots_cb() = 3;
+        r.w.ships[0].slots = 3;
         CHECK_FALSE(ring_of_death(r.w, r.st.sides, 0, kPoolShips, 0).acted);
         CHECK(r.w.ships[0].fuel == 1000);
     }
     {
         // No slot at all (+0xcb = 1).
         Rig r;
-        r.w.ships[0].slots_cb() = 1;
+        r.w.ships[0].slots = 1;
         CHECK_FALSE(ring_of_death(r.w, r.st.sides, 0, kPoolShips, 0).acted);
     }
 }
@@ -278,7 +278,7 @@ TEST_CASE("ring: a user outside the ship pool: no gate, no cost, entries from 0 
     CHECK(r.st.sides.point[0].x == 400 + 88);
     CHECK(r.w.effects[24].type == kEffectTypeFF06);
     CHECK(r.w.effects[25].start.get() == 1360u);
-    CHECK(r.w.w9434 == 25);
+    CHECK(r.w.last_effect == 25);
 }
 
 TEST_CASE("ring: the searches over busy entries (claim 6 as corrected, O2)") {
@@ -295,7 +295,7 @@ TEST_CASE("ring: the searches over busy entries (claim 6 as corrected, O2)") {
         CHECK(r.w.effects[33].type == 1);
         CHECK(r.w.effects[34].type == kEffectTypeFF06);
         CHECK(r.w.effects[35].type == kEffectTypeFF06);
-        CHECK(r.w.w9434 == 35);
+        CHECK(r.w.last_effect == 35);
     }
     {
         // Free 0 ... 10, busy 11 ... 44: ten ring entries at 1 ... 10; the 11th search stops at 45,
@@ -303,14 +303,14 @@ TEST_CASE("ring: the searches over busy entries (claim 6 as corrected, O2)") {
         // entry 0 (before the start) stays free. DGROUP:0x9434 is not raised (O2).
         Rig r;
         for (int e = 11; e < kEffectCount; ++e) r.w.effects[static_cast<std::size_t>(e)].frame = 2;
-        r.w.w9434 = 0;
+        r.w.last_effect = 0;
         const RingResult res = ring_of_death(r.w, r.st.sides, 0, kPoolShips, 0);
         CHECK(res.ring == 10);
         CHECK(res.centre == 0);
         CHECK(r.w.effects[0].frame == kEffectFree);
         CHECK(r.w.effects[10].type == 1);
-        CHECK(r.w.w9430 == 10);
-        CHECK(r.w.w9434 == 0);
+        CHECK(r.w.effect_count == 10);
+        CHECK(r.w.last_effect == 0);
     }
     {
         // A full table: nothing placed, the fuel still paid.
@@ -397,11 +397,11 @@ TEST_CASE("ring: the whole effect over 0.9 s: 26 KABOOMs and two blasts (O1)") {
     // One frame every 30 ms, the frame loop k = 0 ... DGROUP:0x9434 (world.md).
     for (std::uint32_t t = 0; t <= 900; t += 30) {
         r.in.now = t;
-        for (int k = 0; k <= r.w.w9434; ++k) effect_frame(r.c, k);
+        for (int k = 0; k <= r.w.last_effect; ++k) effect_frame(r.c, k);
     }
     CHECK(r.host.sounds.size() == 26);
     CHECK(r.host.hits.size() == 2);
     for (const Hit& h : r.host.hits) CHECK(h.pool == kPoolRocks);
     for (int k = 0; k < kEffectCount; ++k) CHECK(r.w.effects[static_cast<std::size_t>(k)].frame == kEffectFree);
-    CHECK(r.w.w9430 == 0);
+    CHECK(r.w.effect_count == 0);
 }

@@ -60,19 +60,19 @@ struct K1 {
         w.wave = 3;
         for (auto& s : w.ships) s.roster_index = -1;
         w.ships[0].roster_index = 0;
-        world::set_ship_d(w.ships[0], 0xdc, 150);
-        world::set_ship_w(w.ships[0], 0xce, 0);
-        world::set_ship_b(w.ships[0], 0xcb, 2);
-        world::set_ship_b(w.ships[0], 0xb8, 1);   // the gun
-        world::set_ship_b(w.ships[0], 0xb9, 18);  // HEATSEEKER MISSILES (186 + 18 = 204)
-        world::set_ship_b(w.ships[0], 0xaf, 5);
-        world::set_ship_b(w.ships[3], 0x5e, 1);
+        w.ships[0].credit.set(150);
+        w.ships[0].resources = 0;
+        w.ships[0].slots = 2;
+        w.ships[0].weapon[0] = 1;                 // the gun
+        w.ships[0].weapon[1] = 18;  // HEATSEEKER MISSILES (186 + 18 = 204)
+        w.ships[0].weapon_count[1] = 5;
+        world::set_ship_b(w.ships[3], world::pw::kClass, 1);
         w.ships[3].design_index = 2;
         w.design_names[2] = "INTERCEPTOR";
-        w.ba14d[2] = 1;
-        w.ba161 = 2;
+        w.crimes[2] = 1;
+        w.arrest_crime = 2;
         in.pilot = "PILOT";
-        in.a162 = 3;
+        in.arrest_officer = 3;
         in.now = Clock{13, 13, 10, 15, 126};
         rng.srand(77);
     }
@@ -115,9 +115,9 @@ TEST_CASE("hall: seg10:0x97ce prints tm_year raw") {
 TEST_CASE("hall: seg17:0x8e60 officer numbers") {
     world::World w;
     for (auto& s : w.ships) s.roster_index = -1;
-    world::set_ship_b(w.ships[3], 0x5e, 1);
-    world::set_ship_b(w.ships[1], 0x5e, 1);
-    world::set_ship_b(w.ships[4], 0x5e, 3);
+    world::set_ship_b(w.ships[3], world::pw::kClass, 1);
+    world::set_ship_b(w.ships[1], world::pw::kClass, 1);
+    world::set_ship_b(w.ships[4], world::pw::kClass, 3);
     CHECK(officer_name(w, 3, lang) == "Officer 2171");  // the oracle's OFFICER 2171
     CHECK(officer_name(w, 1, lang) == "Officer 1376");
     CHECK(officer_name(w, 4, lang) == "Officer 2972");
@@ -125,19 +125,19 @@ TEST_CASE("hall: seg17:0x8e60 officer numbers") {
 
 TEST_CASE("hall: seg16:0x71a2 takes slot 1 and closes the gap") {
     world::ShipRecord s{};
-    world::set_ship_b(s, 0xcb, 3);
+    s.slots = 3;
     for (int k = 0; k < 10; ++k) {
-        world::set_ship_b(s, 0xb8 + k, static_cast<std::uint8_t>(10 + k));
-        world::set_ship_b(s, 0xae + k, static_cast<std::uint8_t>(20 + k));
+        world::set_ship_b(s, world::pw::kWeapon0 + k, static_cast<std::uint8_t>(10 + k));
+        world::set_ship_b(s, world::pw::kWeaponCount0 + k, static_cast<std::uint8_t>(20 + k));
     }
     CHECK(confiscate(s, 1) == 11);
-    CHECK(world::ship_b(s, 0xb8) == 10);
-    CHECK(world::ship_b(s, 0xb9) == 12);
-    CHECK(world::ship_b(s, 0xaf) == 22);
-    CHECK(world::ship_b(s, 0xc0) == 19);
-    CHECK(world::ship_b(s, 0xc1) == 0);
-    CHECK(world::ship_b(s, 0xb7) == 0);
-    CHECK(world::ship_b(s, 0xcb) == 2);
+    CHECK(s.weapon[0] == 10);
+    CHECK(s.weapon[1] == 12);
+    CHECK(s.weapon_count[1] == 22);
+    CHECK(s.weapon[8] == 19);
+    CHECK(s.weapon[9] == 0);
+    CHECK(s.weapon_count[9] == 0);
+    CHECK(s.slots == 2);
 }
 
 TEST_CASE("hall: the severity and the punishment") {
@@ -188,9 +188,9 @@ TEST_CASE("hall: ships-0003 k1's eight paragraphs") {
         "STAY OUT OF TROUBLE, PILOT. ";
     CHECK(t.text == expect);
     CHECK(t.s.fine == 150);
-    CHECK(world::ship_d(f.w.ships[0], 0xdc) == 0u);  // 150 -> 0 [ORACLE ships-0003]
-    CHECK(f.w.ba157[2] == 1);                        // lastgame 0x180 = 1
-    CHECK(f.w.ba14d[2] == 1);
+    CHECK(f.w.ships[0].credit.get() == 0u);  // 150 -> 0 [ORACLE ships-0003]
+    CHECK(f.w.crimes_served[2] == 1);                // lastgame 0x180 = 1
+    CHECK(f.w.crimes[2] == 1);
     CHECK_FALSE(t.drew);  // no rand() for a first offence
     CHECK(f.rng.state() == 77u);
 }
@@ -206,9 +206,9 @@ TEST_CASE("hall: seg11:0x3fd4 mode 1 keeps the case of the character after '('")
 
 TEST_CASE("hall: ships-0003 k5, resisting arrest") {
     K1 f;
-    f.w.ba14d = {};
-    f.w.ba14d[7] = 1;
-    f.w.ba161 = 7;
+    f.w.crimes = {};
+    f.w.crimes[7] = 1;
+    f.w.arrest_crime = 7;
     f.in.now = Clock{13, 27, 10, 15, 126};
     const HallText t = hall_text(f.w, f.in, lang, f.rng);
     CHECK(t.text.find("AFTER OBSERVING YOU RESISTING ARREST., OFFICER 2171 (INTERCEPTOR) ARRESTED YOU AT 1:27PM 11/15/126.") !=
@@ -219,23 +219,23 @@ TEST_CASE("hall: ships-0003 k5, resisting arrest") {
 
 TEST_CASE("hall: the resources go into the credit first") {
     K1 f;
-    world::set_ship_d(f.w.ships[0], 0xdc, 0);
-    world::set_ship_w(f.w.ships[0], 0xce, 1000);
+    f.w.ships[0].credit.set(0);
+    f.w.ships[0].resources = 1000;
     const HallText t = hall_text(f.w, f.in, lang, f.rng);
     CHECK(t.s.fine == 183);
-    CHECK(world::ship_d(f.w.ships[0], 0xdc) == 817u);
-    CHECK(world::ship_w(f.w.ships[0], 0xce) == 0);
+    CHECK(f.w.ships[0].credit.get() == 817u);
+    CHECK(f.w.ships[0].resources == 0);
     CHECK(t.text.find("A FINE OF 1.83 ICONS") != std::string::npos);
     CHECK(t.text.find("YOUR CREDIT IS NOW 8.17 ICONS") != std::string::npos);
 }
 
 TEST_CASE("hall: a repeat offender, two charges and the warning line") {
     K1 f;
-    f.w.ba157[2] = 1;  // served once
-    f.w.ba14d[2] = 3;  // two new counts of crime 2
-    f.w.ba14d[4] = 1;  // one of crime 4
-    f.w.ba161 = 4;
-    world::set_ship_d(f.w.ships[0], 0xdc, 5000);
+    f.w.crimes_served[2] = 1;  // served once
+    f.w.crimes[2] = 3;  // two new counts of crime 2
+    f.w.crimes[4] = 1;  // one of crime 4
+    f.w.arrest_crime = 4;
+    f.w.ships[0].credit.set(5000);
     shell::Rng probe = f.rng;
     const int r = probe.rand();
     const HallText t = hall_text(f.w, f.in, lang, f.rng);
@@ -251,15 +251,15 @@ TEST_CASE("hall: a repeat offender, two charges and the warning line") {
     const std::string warn = lang(860 + r % 4);
     CHECK(t.text.size() >= warn.size());
     CHECK(t.text.compare(t.text.size() - warn.size(), warn.size(), warn) == 0);
-    CHECK(f.w.ba157 == f.w.ba14d);
+    CHECK(f.w.crimes_served == f.w.crimes);
 }
 
 TEST_CASE("hall: three charges read A, B AND C") {
     K1 f;
-    f.w.ba14d = {};
-    f.w.ba14d[1] = 1;
-    f.w.ba14d[2] = 1;
-    f.w.ba14d[5] = 1;
+    f.w.crimes = {};
+    f.w.crimes[1] = 1;
+    f.w.crimes[2] = 1;
+    f.w.crimes[5] = 1;
     const HallText t = hall_text(f.w, f.in, lang, f.rng);
     CHECK(t.text.find("WITH 1 COUNT OF  DESTROYING AN ICON, 1 COUNT OF  REMOVING EVIDENCE AND 1 COUNT OF  FIRING UPON AN OFFICER. ") !=
           std::string::npos);
@@ -267,37 +267,37 @@ TEST_CASE("hall: three charges read A, B AND C") {
 
 TEST_CASE("hall: a broke first offender loses a weapon") {
     K1 f;
-    world::set_ship_d(f.w.ships[0], 0xdc, static_cast<std::uint32_t>(-500));
+    f.w.ships[0].credit.set(static_cast<std::uint32_t>(-500));
     const HallText t = hall_text(f.w, f.in, lang, f.rng);
     CHECK(t.s.fine == 0);
     CHECK(t.s.confiscate);
     CHECK(t.conf == 18);
     CHECK(t.text.find("WE ARE CONFISCATING YOUR ") != std::string::npos);
-    CHECK(world::ship_b(f.w.ships[0], 0xcb) == 1);
-    CHECK(world::ship_b(f.w.ships[0], 0xb9) == 0);
-    CHECK(static_cast<std::int32_t>(world::ship_d(f.w.ships[0], 0xdc)) == -500);
+    CHECK(f.w.ships[0].slots == 1);
+    CHECK(f.w.ships[0].weapon[1] == 0);
+    CHECK(static_cast<std::int32_t>(f.w.ships[0].credit.get()) == -500);
     CHECK(t.text.find("STAY OUT OF TROUBLE, PILOT. ") != std::string::npos);
 }
 
 TEST_CASE("hall: crime 9, the insult and ADR 0016's conf 0") {
     K1 f;
-    f.w.ba14d = {};
-    f.w.ba14d[9] = 1;
-    f.w.ba161 = 9;
+    f.w.crimes = {};
+    f.w.crimes[9] = 1;
+    f.w.arrest_crime = 9;
     const HallText t = hall_text(f.w, f.in, lang, f.rng);
     CHECK(t.conf_unset);
     CHECK(t.text.find("AFTER OBSERVING YOU THRUSTING RECKLESSLY, OFFICER 2171") != std::string::npos);
     CHECK(t.text.find("1 COUNT OF  BEING AN IDIOT.. ") != std::string::npos);
     CHECK(t.text.find("WE ARE LOOKING AT AN  IDIOT HERE! (HE HE HE). ") != std::string::npos);
     CHECK(t.text.find("FURTHER IDIOCY WILL BE DEALT WITH MORE SEVERELY.., PILOT. ") != std::string::npos);
-    CHECK(world::ship_d(f.w.ships[0], 0xdc) == 150u);
+    CHECK(f.w.ships[0].credit.get() == 150u);
     // The fifth crime 9: DGROUP:0xa160 = 4 before the copy.
     K1 g;
-    g.w.ba14d = {};
-    g.w.ba157 = {};
-    g.w.ba14d[9] = 5;
-    g.w.ba157[9] = 4;
-    g.w.ba161 = 9;
+    g.w.crimes = {};
+    g.w.crimes_served = {};
+    g.w.crimes[9] = 5;
+    g.w.crimes_served[9] = 4;
+    g.w.arrest_crime = 9;
     const HallText u = hall_text(g.w, g.in, lang, g.rng);
     CHECK(u.text.find("A SUPER SUPREME  IDIOT") != std::string::npos);
     CHECK(u.text.find("DON'T DO IT AGAIN!") != std::string::npos);
@@ -305,13 +305,13 @@ TEST_CASE("hall: crime 9, the insult and ADR 0016's conf 0") {
 
 TEST_CASE("hall: crime 8 and a negative arrest crime") {
     K1 f;
-    f.w.ba14d = {};
-    f.w.ba14d[8] = 1;
-    f.w.ba161 = 8;
+    f.w.crimes = {};
+    f.w.crimes[8] = 1;
+    f.w.arrest_crime = 8;
     HallText t = hall_text(f.w, f.in, lang, f.rng);
     CHECK(t.text.find("AFTER WITNESSING YOUR DISGRACEFUL, UNSPORTSMANLIKE RACE CONDUCT, OFFICER") != std::string::npos);
     K1 g;
-    g.w.ba161 = 0xff;  // string 291 is loaded and lost
+    g.w.arrest_crime = 0xff;  // string 291 is loaded and lost
     t = hall_text(g.w, g.in, lang, g.rng);
     CHECK(t.text.find("FATE. \r\n\r\n, OFFICER 2171 (INTERCEPTOR) ARRESTED") != std::string::npos);
     CHECK(t.text.find("WARRANT") == std::string::npos);

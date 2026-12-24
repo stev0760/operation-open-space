@@ -198,12 +198,12 @@ struct Rig {
     }
     void hazards(const HazardInputs& hz) {
         setup.hazards = hz;
-        setup.flags.f4ee0 = 0;
-        setup.flags.f4ee2 = 0;
+        setup.flags.guns_1 = 0;
+        setup.flags.guns_2 = 0;
         for (std::size_t k = 0; k < hz.entries.size() && static_cast<int>(k) < hz.in_use; ++k) {
             if (hz.entries[k].kind != 2) continue;
-            if (hz.entries[k].cls == hz.classes[0]) ++setup.flags.f4ee0;
-            else if (hz.entries[k].cls == hz.classes[1]) ++setup.flags.f4ee2;
+            if (hz.entries[k].cls == hz.classes[0]) ++setup.flags.guns_1;
+            else if (hz.entries[k].cls == hz.classes[1]) ++setup.flags.guns_2;
         }
     }
     void start() {
@@ -393,11 +393,11 @@ TEST_CASE("hazard pages: %D type 8 in the generated text (categories 2, 4 and 5)
     const HazardInputs hz = wave_words(1, 6, w::kGunTurret, 4, w::kFlameThrower, 2);
     GeneratedInputs in;
     in.kind = 4;  // 1191
-    in.v933e = 6;
-    in.v4ee0 = 4;
-    in.v4ee2 = 2;
-    in.v4ee4 = 6;
-    in.v9318 = 1;
+    in.blocks = 6;
+    in.guns_1 = 4;
+    in.guns_2 = 2;
+    in.blocks_1 = 6;
+    in.gates = 1;
     const GeneratedPlan p = generated_plan(in);
     REQUIRE(p.slots.size() == 3);
     CHECK(p.slots[0].arg == 2 + 6 + 0 + 4);  // category 5: 2g + DGROUP:0x4ee6 + 0x4ee4 + 0x4ee0
@@ -436,10 +436,10 @@ TEST_CASE("hazard pages: phase 8 draws the record's cells from its slot and type
     for (int n = 1; n <= 112; ++n) {
         CAPTURE(n);
         const int s = std::min(52, (26 * n) / 55);
-        const int n18be = s < 52 ? n : 109;
+        const int slide_shift = s < 52 ? n : 109;
         const int a = n % 32;
         char want[96];
-        std::snprintf(want, sizeof want, "slot 27 %d %d %d %d %d 4 26 26", 512 - s / 2 - n18be - 30,
+        std::snprintf(want, sizeof want, "slot 27 %d %d %d %d %d 4 26 26", 512 - s / 2 - slide_shift - 30,
                       (165 - 443) / 2 - s / 2 + 443, s, s, 4 + 30 * (a / 2));
         CHECK(blits[static_cast<std::size_t>(n - 1)].s == want);
     }
@@ -462,7 +462,7 @@ TEST_CASE("hazard pages: one record with the zeroed table and no cells still run
     // one class-5 entry in slot 0x1b, no allocated record (the scratch record's cell 0) and a
     // zeroed class table (base 0) [DESIGN ADR 0016 decision 2].
     Rig r;
-    r.setup.flags.f4ee0 = 1;
+    r.setup.flags.guns_1 = 1;
     r.setup.hazards.classes = {5, -1};
     r.setup.hazards.in_use = 1;
     r.setup.hazards.entries[0] = {2, kSlotHazardLast, 5};
@@ -480,7 +480,7 @@ TEST_CASE("hazard pages: no page for the fire block and the snow block") {
     Rig r;
     HazardInputs hz = wave_words(1, 8, -1, 0, -1, 0);
     r.hazards(hz);
-    REQUIRE(r.setup.flags.f4ee0 == 0);
+    REQUIRE(r.setup.flags.guns_1 == 0);
     r.start();
     REQUIRE(r.until_phase(8));
     const Tick t8 = r.t;
@@ -503,7 +503,7 @@ TEST_CASE("hazard pages: a page with no record of its class draws only the slide
     HazardInputs hz = wave_words(1, 2, w::kMissileLauncher, 0, -1, 0);
     hz.entries[static_cast<std::size_t>(hz.in_use)] = {2, 0x1b, w::kGunTurret};  // an earlier wave's words
     r.hazards(hz);
-    r.setup.flags.f4ee0 = -2;  // the cap's negative count still passes the gate
+    r.setup.flags.guns_1 = -2;  // the cap's negative count still passes the gate
     r.start();
     REQUIRE(r.until_phase(8));
     CHECK(r.b.hazard_record_index() == hz.in_use);
@@ -519,7 +519,7 @@ TEST_CASE("hazard pages: a class of -1 gives an empty page [DESIGN ADR 0016 deci
     HazardInputs hz = wave_words(1, 0, w::kGunTurret, 2, -1, 0);
     hz.classes = {-1, -1};
     r.hazards(hz);
-    r.setup.flags.f4ee0 = 2;
+    r.setup.flags.guns_1 = 2;
     r.start();
     REQUIRE(r.until_phase(9));
     const PageTimes p = page_times(r.c, 0, 0, r.t);

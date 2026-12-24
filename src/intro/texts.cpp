@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "base/text.h"
+
 namespace is::intro {
 
 std::string load_limit(const std::string& s, int max) {
@@ -11,30 +13,6 @@ std::string load_limit(const std::string& s, int max) {
     const auto nul = r.find('\0');
     if (nul != std::string::npos) r.resize(nul);
     return r;
-}
-
-std::string case_rule(std::string s, int mode) {
-    // seg11:0x3fd4, step for step; `upper` is bVar1.
-    bool upper = true;
-    const int n = static_cast<int>(s.size());
-    for (int i = 0; i < n; ++i) {
-        if (mode == 0) upper = false;
-        else if (mode == 1) upper = true;
-        const auto c = static_cast<signed char>(s[i]);
-        if (upper) {
-            if (c < '{' && c > '`') s[i] = static_cast<char>(c - 0x20);
-        } else if (c < '[' && c > '@') {
-            s[i] = static_cast<char>(c + 0x20);
-        }
-        upper = mode == 2 && s[i] == ' ';
-        if (i < n - 3 && s[i] == ' ' && s[i + 1] == 'I' && s[i + 2] == ' ') upper = true;
-        if (mode == 3 && (s[i] == '.' || s[i] == '!' || s[i] == '\r' || s[i] == '\n')) {
-            upper = true;
-            for (int j = i + 1; j < n && s[j] == ' '; ++j) ++i;
-        }
-        if (i < n && s[i] == '(') ++i;
-    }
-    return s;
 }
 
 std::string title_name_line(const std::string& name) {

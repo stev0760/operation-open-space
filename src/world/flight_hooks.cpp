@@ -36,7 +36,9 @@
 #include "world/death.h"
 #include "world/defender_mover.h"
 #include "world/defenders.h"
+#include "world/design_words.h"
 #include "world/fuel_balls.h"
+#include "world/hazard_blocks.h"
 #include "world/icon_effects.h"
 #include "world/law.h"
 #include "world/lightning.h"
@@ -88,17 +90,17 @@ public:
     }
     std::uint16_t joy_read() override;
     // Roster byte +0x33 from the World's roster, the record seg13:0x33d6 reads too (rating.h
-    // RosterRecord::b33) [BYTES seg11:0x6644] (M5 s2 fixer, review M4).
-    std::int16_t roster_byte_33(int roster) override;
+    // RosterRecord::powerup) [BYTES seg11:0x6644] (M5 s2 fixer, review M4).
+    std::int16_t thrusters_powerup(int roster) override;
     void mover(Mover m) override;
     // ---- M4 s3 fixer: the ambulance on the program's World (ambulance.h; review H2)
     // seg16:0xa2 at the pass's step 20 while pool 7 record 0 has `state` 0 [BYTES seg7:0xc61-0xc7a].
-    void seg16_a2() override;
+    void ambulance_move() override;
     // seg16:0x33a2 and seg16:0x3306 once the dword DGROUP:0x6da8 has passed [BYTES seg7:0xc7c-0xc8f].
-    bool seg16_33a2() override;
-    void seg16_3306() override;
+    bool ambulance_reentry_clear() override;
+    void ambulance_reentry() override;
     // seg13:0x3748(i), the served ship's part of the ship mover (flight.cpp) [BYTES seg13:0x3748].
-    void seg13_3748(int ship) override;
+    void served_ship_move(int ship) override;
     // The calls src/hud's integration links (WaveLinks, M3 s2 fixer); a missing link logs.
     void fuel_mass() override {
         if (g_links.fuel_mass) return g_links.fuel_mass();
@@ -117,14 +119,14 @@ public:
     // (pilot_tick.h watch_refresh), whose tail calls the HUD's part (hud/wave.h pictures_tick)
     // through PilotHost::watch_tail [BYTES seg13:0x15 seg13:0x675e-0x688d] (M5 s3 integrate,
     // THINK binding 1).
-    void seg13_675e() override;
+    void watch_refresh() override;
     // ---- M5 s3 integrate: the computer ship's body in the ship mover seg13:0x0 (flight.cpp)
     // seg4:0xbde(i), the steer (pilot_steer.h), STEER binding B1.
-    void seg4_bde(int ship) override;
+    void steer(int ship) override;
     // seg4:0x78(i), the think, and seg4:0x6e70(i), the weapon choice (pilot_think.h), THINK
     // binding 1.
-    void seg4_78(int ship) override;
-    void seg4_6e70(int ship) override;
+    void think(int ship) override;
+    void weapon_choice(int ship) override;
     // The design team word DGROUP:0x970a + 0xad·n (roster_build.h design_team): the speed cap's
     // SPEED DEMONS, the entry's Enforcers, the death and the captures read it [BYTES seg11:0x5ce2
     // seg7:0x1d89] (STEER B3, CONTACT binding 2).
@@ -134,7 +136,7 @@ public:
     std::int16_t special_places() override;
     RingPlace special_place(int k) override;
     // seg7:0x1208 through the HUD's link; the link clears the frame's DGROUP:0x58a
-    // (FrameGlobals::dg_58a, which seg7:0x5e04 sets) when the sprite is drawn [BYTES seg7:0x13a2]
+    // (FrameGlobals::player_redraw, which seg7:0x5e04 sets) when the sprite is drawn [BYTES seg7:0x13a2]
     // (src/hud/wave_win32.cpp player_sprite) (M4 s5 EFFECTS).
     void player_sprite() override;
     // seg7:0x5b68(pool, rec, arg) on the program's World (smoke.h smoke_puff) (M4 s5 EFFECTS).
@@ -159,7 +161,7 @@ public:
     }
     // seg13:0x59e8(14, ship), the ship mover's body thrust: the literal 14 [BYTES seg13:0x291-0x297]
     // (world/target_shown.h, the HUD's words) (M5 s5).
-    bool seg13_59e8(int ship) override { return target_shown(14, ship); }
+    bool target_shown(int ship) override { return ::is::world::target_shown(14, ship); }
     void stars(int arg) override {
         if (g_links.stars) g_links.stars(arg);
     }
@@ -179,7 +181,7 @@ public:
         // seg12:0x2556 + seg7:0x13b2, the entry materialise (src/hud wave_win32.cpp install_wave)
         if (sprite_links().ship_entered) sprite_links().ship_entered(ship);
     }
-    void seg7_158e() override {
+    void entry_step() override {
         if (sprite_links().entry_step) sprite_links().entry_step();
     }
     void flame_tail(int on, int ship) override {
@@ -195,38 +197,38 @@ public:
     void seg18_551a(int, int) override { todo_once("weapons 0x18/0x1a", "seg18:0x551a"); }
     void seg18_59ec(int, int) override { todo_once("weapons 0x19/0x1a", "seg18:0x59ec"); }
     // seg7:0x2128, the 10-second violence decay, on the program's World (aggression.h) (M4 s5 ICONS).
-    void seg7_2128() override;
+    void decay_violence() override;
     CollideHost& collide_host() override;
     CollideGlobals& collide_globals() override;
     // ---- M4 s1 fixer: the stage's calls on the program's World
     // seg8:0x3fbe(k) at the pass's step 5 (effects.h effect_frame).
     void effect(int k) override;
     // seg13:0x447a at the frame's end (debris.h move_debris).
-    void seg13_447a() override;
+    void move_debris() override;
     // seg12:0x2288(pool, rec): the gate exit (world/hooks.h run_gate_exit, gate_exit.h).
     void gate_passed(int pool, int rec) override;
     // seg12:0x274a(pool, rec) at the tumble's end of a dead ship [BYTES seg13:0x181] and from
     // CollideHost::destroy (effects.h object_destroyed).
-    void seg12_274a(int pool, int rec) override;
+    void destroy(int pool, int rec) override;
     // The speed or message display's end [BYTES seg7:0xba7-0xbea]: seg3:0x6ec(player, 14,
     // player word +0x58, 2) while DGROUP:0x9608 != 0, else seg7:0x119c(2, 0).
-    void speed_display_end_3_6ec() override;
-    void speed_display_end_7_119c() override;
+    void repeat_request_message() override;
+    void show_target_display() override;
     // ---- M4 s7: the tethers and the bolt on the program's World
     // seg8:0x1e32(pool, rec) from the integrator seg8:0x1b54 (tether.h tether_follow) (M4 s7 TETHER).
     void follow_owner(int pool, int rec) override { tether_follow_program(pool, rec); }
     // seg13:0x6e5-0xa57, the throw (tether.h tether_throw) (M4 s7 TETHER).
-    void seg13_6e5(int ship) override { tether_throw_program(ship); }
+    void tether_throw(int ship) override { tether_throw_program(ship); }
     // seg12:0x3778's erase and recount at seg7:0xbed (tether.h TetherLinkHooks) (M4 s7 TETHER).
     LinkHooks* link_hooks() override { return program_link_hooks(); }
     // seg11:0xa9ea(arg), the bolt's frame call (lightning.h bolt_frame) (M4 s7 RING).
-    void seg11_a9ea(int arg) override;
+    void bolt_frame(int arg) override;
     // seg10:0x7f88 at seg7:0xb7a while DGROUP:0x103c != 0 (world/rescale.h size_reread, the
     // program's RescaleHost) (M4 s8 integrate).
     void size_reread() override;
     // seg13:0xb93a(), the warrant, every dword frame# % 300 = 0 (law.h warrant_check) [BYTES
     // seg7:0xd60-0xd78 seg13:0xb93a-0xba03] (M5 s4 integrate, LAW binding 2).
-    void seg13_b93a() override;
+    void warrant_check() override;
 };
 
 CollideLinks g_collide_links;
@@ -241,7 +243,7 @@ void crime_report_logged(int ship, int code) {
     crime_report_program(*w, ship, code);
     char buf[96];
     std::snprintf(buf, sizeof buf, "law: seg13:0xb6f2(%d, %d): DGROUP:0x9648 %d, 0xa163 %d", ship, code,
-                  contact_words().w9648, contact_words().ba163);
+                  contact_words().crimes_wave, contact_words().current_crime);
     app::log(buf);
 }
 
@@ -261,13 +263,13 @@ public:
     // the cut alone (debris.h wing_picture) (M4 s5 SHEET).
     bool wing_picture(int ship, int cut, bool make_debris) override;
     // seg8:0x81f8(pool, rec): the hit history DGROUP:0x937a the 800 award searches (gate_exit.h
-    // push_hit) [BYTES seg8:0x820f seg8:0x8240 seg8:0x8246 seg8:0x824c]; seg8:0x81f8's other
-    // work, if any, is [OPEN].
-    void seg8_81f8(int pool, int rec) override;
-    void seg7_2080(int pool, int rec) override {
+    // push_hit) [BYTES seg8:0x820f seg8:0x8240 seg8:0x8246 seg8:0x824c]; the routine does nothing
+    // else (core.md "The 800 award").
+    void push_hit(int pool, int rec) override;
+    void recount_in_use(int pool, int rec) override {
         if (g_collide_links.in_use) return g_collide_links.in_use(pool, rec);
         // seg7:0x2080 on the program's World (missile.h recount_in_use) (M4 s2 fixer).
-        if (rt_world()) recount_in_use(rt_world()->pools, pool);
+        if (rt_world()) ::is::world::recount_in_use(rt_world()->pools, pool);
     }
     void flame_off(int ship) override;
     void erase(int x, int y, int w, int h) override {
@@ -276,15 +278,15 @@ public:
     // seg13:0xb6f2(ship, crime), the crime report (law.h) at every crime site (collide.cpp,
     // shots.cpp, icon_effects.cpp, capture.cpp, ship_react.cpp) [BYTES seg13:0xb6f2-0xb939]
     // (M5 s4 integrate, LAW binding 1).
-    void seg13_b6f2(int ship, int code) override { crime_report_logged(ship, code); }
+    void crime_report(int ship, int code) override { crime_report_logged(ship, code); }
     // ---- M5 s3 integrate: the contact routines' calls (CONTACT binding 1)
-    std::int16_t seg13_adbe(int ship, int kind, int msg) override {  // seg13:0xadbe (callin.h)
+    std::int16_t call_in(int ship, int kind, int msg) override {  // seg13:0xadbe (callin.h)
         return rt_world() ? call_in_program(*rt_world(), ship, kind, msg) : std::int16_t{0};
     }
-    void seg3_f4(int ship, int pool, int rec) override;  // seg3:0xf4
+    void set_target(int ship, int pool, int rec) override;  // seg3:0xf4
     // seg13:0x915c(ship): the ship's answer to its new target, the challenge (commands.h)
     // [BYTES seg13:0x915c] (M5 s4 integrate, COMMANDS binding B3).
-    void seg13_915c(int ship) override { command_challenge(ship); }
+    void challenge_command(int ship) override { command_challenge(ship); }
     void music_hold(std::uint32_t t) override;  // DGROUP:0x2384 (FrameGlobals::music_due)
     std::int16_t info_mode() override;          // DGROUP:0xa76, the frame's copy
     void info_paint() override {                // PostMessage(DGROUP:0xa7c, WM_PAINT, 0, 0L)
@@ -292,16 +294,16 @@ public:
     }
     // seg8:0x5fdd: the holder of a hard-hit held ship lets go, seg11:0x947a(holder, 2) (tether.h)
     // (M4 s7 TETHER).
-    void seg11_947a(int pool, int rec, int arg) override { tether_use_program(pool, rec, arg); }
+    void tether_use(int pool, int rec, int w) override { tether_use_program(pool, rec, w); }
     // seg8:0x641d: a pool-10 attacker meets its target, seg12:0x3498 (tether.h hook_meets)
     // (M4 s7 TETHER).
-    void seg12_3498(int tp, int tr, int xr) override { hook_meets_program(tp, tr, xr); }
+    void hook_meets(int tp, int tr, int xr) override { hook_meets_program(tp, tr, xr); }
     // ---- M4 s2 fixer: the icon's on_damage seg7:0x233c and its shatter (damage.h)
     // seg7:0x5ae8(rec, arg) on the program's World (capture.h icon_counted).
     void icon_gone(int rec, int arg) override;
     // seg7:0x65aa(pool, rec): the IS_ICON column's row (hud refresh_object through WaveEndLinks).
-    void column_row(int pool, int rec) override {
-        if (wave_end_links().column_row) return wave_end_links().column_row(pool, rec);
+    void refresh_object(int pool, int rec) override {
+        if (wave_end_links().refresh_object) return wave_end_links().refresh_object(pool, rec);
         todo_once("the icon column's row", "seg7:0x65aa");
     }
     // The crack and the fragment pictures on the strip DC DGROUP:0x3a02 (the HUD's GDI side).
@@ -396,9 +398,9 @@ struct Runtime {
     std::function<std::int32_t()> zoom;  // DGROUP:0xa6c's owner (M3 s2 fixer)
     // The frames-per-second count of the wave tick (timing.md "Every 1000 ms"): the frames
     // DGROUP:0x586, the deadline DGROUP:0x1e8c and the last second's count DGROUP:0x59a.
-    std::uint16_t frames_586 = 0;
-    std::uint32_t due_1e8c = 0;
-    std::int16_t actual_59a = 0;
+    std::uint16_t frames_this_second = 0;  // DGROUP:0x586
+    std::uint32_t second_due = 0;          // DGROUP:0x1e8c
+    std::int16_t frames_last_second = 0;   // DGROUP:0x59a
 
     UpdateHost& h() { return host ? *host : default_host; }
     KeyActions& a() { return default_actions; }
@@ -418,10 +420,10 @@ UpdateCtx make_ctx(Runtime& r);
 void bind_missile_links() {
     MissileLinks& l = missile_links();
     l.sound = [](int id, int pool, int rec, int mode) { rt().h().sound(id, pool, rec, mode); };  // seg10:0x754a
-    l.capture_count = [](int ship, int v) {  // seg13:0x4eec
-        if (rt().world) bump_w82(ship_at(*rt().world, ship), static_cast<std::int16_t>(v));
+    l.seg13_4eec = [](int ship, int v) {  // seg13:0x4eec
+        if (rt().world) seg13_4eec(ship_at(*rt().world, ship), static_cast<std::int16_t>(v));
     };
-    l.destroy = [](int pool, int rec) { rt().h().seg12_274a(pool, rec); };  // seg12:0x274a
+    l.destroy = [](int pool, int rec) { rt().h().destroy(pool, rec); };  // seg12:0x274a
     l.on_destroy = [](int pool, int rec) {
         Runtime& r = rt();
         r.collide_host.u = &r.h();
@@ -538,14 +540,14 @@ public:
         if (!w || n < 0 || n >= kShipCount) return 0;  // [DESIGN ADR 0016 decision 2]
         const DesignRating& d = w->design_ratings[static_cast<std::size_t>(n)];
         switch (off) {
-        case 0x10: return d.armor4a;   // DGROUP:0x96e2
-        case 0x1e: return d.tank;      // DGROUP:0x96f0
-        case 0x28: return d.special;   // DGROUP:0x96fa
-        case 0x32: return d.mass;      // DGROUP:0x9704
-        case 0x38: return d.team;      // DGROUP:0x970a
-        case 0x42: return d.captures;  // DGROUP:0x9714
-        case 0x4a: return d.cloak;     // DGROUP:0x971c
-        case 0x4c: return d.repair;    // DGROUP:0x971e
+        case desw::kHitDiv: return d.armor4a;   // DGROUP:0x96e2
+        case desw::kTank: return d.tank;      // DGROUP:0x96f0
+        case desw::kSpecial: return d.special;   // DGROUP:0x96fa
+        case desw::kMass: return d.mass;      // DGROUP:0x9704
+        case desw::kTeam: return d.team;      // DGROUP:0x970a
+        case desw::kCaptures: return d.captures;  // DGROUP:0x9714
+        case desw::kCloak: return d.cloak;     // DGROUP:0x971c
+        case desw::kRepair: return d.repair;    // DGROUP:0x971e
         default:
             todo_once("the pilot's design word +0x" + hex_word(off), "DGROUP:0x96d2");
             return 0;
@@ -578,12 +580,12 @@ public:
     // binding B2
     void reactions(int i) override { command_reactions(i); }          // seg13:0x7ba2
     void command_report() override { command_request_reply(); }       // seg13:0xa65a
-    void seg13_9ae8(int i) override { command_defenders_return(i); }  // seg13:0x9ae8
-    void seg13_9ce0(int i) override { command_capture(i); }           // seg13:0x9ce0
+    void defenders_return(int i) override { command_defenders_return(i); }  // seg13:0x9ae8
+    void capture_command(int i) override { command_capture(i); }      // seg13:0x9ce0
     // seg11:0x4c72 / seg11:0x4b00 / seg3:0x332e inside the frame (update.h UpdateHost).
-    std::int16_t cloak_toggle(int i) override { return rt().h().seg11_4c72(i); }
-    std::int16_t shield_toggle(int i) override { return rt().h().seg11_4b00(i); }
-    void notice(std::uint32_t ids) override { rt().h().seg3_332e(ids); }
+    std::int16_t cloak_toggle(int i) override { return rt().h().cloak_toggle(i); }
+    std::int16_t shield_toggle(int i) override { return rt().h().shield_toggle(i); }
+    void notice(std::uint32_t ids) override { rt().h().strategy_notice(ids); }
     void sound(int id, int pool, int rec, int mode) override { rt().h().sound(id, pool, rec, mode); }  // seg10:0x754a
     std::string lang(int id) override { return g_pilot_links.lang ? g_pilot_links.lang(id) : std::string{}; }
     std::string pilot_name() override { return g_pilot_links.pilot ? g_pilot_links.pilot() : std::string{}; }
@@ -612,9 +614,9 @@ public:
         if (!r.world) return 0;
         const std::int16_t v = ambulance_call_program(*r.world, r.g.now, i);
         // The frame's copies of DGROUP:0x9e49 / 0x952e / 0x9e5b, as ambulance_frame keeps them [DESIGN].
-        r.g.dg_9e49 = r.world->w9e49;
-        r.g.dg_952e = r.world->w952e;
-        r.g.dg_9e5b = ambulance_state().served_alive;
+        r.g.amb_state = r.world->amb_state;
+        r.g.served_ship = r.world->served_ship;
+        r.g.served_alive = ambulance_state().served_alive;
         return v;
     }
     void touched(int i) override {  // seg13:0x6716 (flight.h)
@@ -634,8 +636,8 @@ public:
     }
     void clear_tallies() override {  // DGROUP:0x9680, 0x9682, 0x8e00, 0x8e04 [BYTES seg4:0x41f9-0x4213]
         ContactWords& c = contact_words();
-        c.w9680 = c.w9682 = 0;
-        c.d8e00 = c.d8e04 = 0;
+        c.hits_dealt = c.hits_taken = 0;
+        c.damage_dealt = c.damage_taken = 0;
     }
     std::int16_t weapon_word(int w, int off) override { return missile_state().words.word(w, off); }  // DGROUP:0x2f54
     // DGROUP:0x52fe + 0x24·k + off, the defender entry from its base (defenders.h) (M5 s5).
@@ -655,7 +657,7 @@ public:
         pool = static_cast<std::int8_t>(v->pool[static_cast<std::size_t>(k)]);
         rec = static_cast<std::int8_t>(v->rec[static_cast<std::size_t>(k)]);
     }
-    void mark_6e52(std::int16_t& pool, std::int16_t& rec) override {  // DGROUP:0x6e54 / 0x6e52
+    void target_mark(std::int16_t& pool, std::int16_t& rec) override {  // DGROUP:0x6e54 / 0x6e52
         pool = -1;
         rec = -1;
         if (g_pilot_links.mark0) g_pilot_links.mark0(pool, rec);
@@ -729,49 +731,49 @@ SteerHost& program_steer_host() {
 // on the program's World (THINK binding 3, CONTACT bindings 6-8).
 void bind_pilot_links() {
     PlayerTickLinks& t = player_tick_links();
-    t.seg4_59bc = []() -> std::int16_t {  // seg4:0x59bc
+    t.player_estimate = []() -> std::int16_t {  // seg4:0x59bc
         Runtime& r = rt();
         if (!r.world) return 0;
         PilotCtx c = program_pilot_ctx(r);
         return player_estimate(c);
     };
-    t.seg4_6700 = [](int ship) {  // seg4:0x6700
+    t.rivals = [](int ship) {  // seg4:0x6700
         Runtime& r = rt();
         if (!r.world) return;
         PilotCtx c = program_pilot_ctx(r);
         rivals(c, ship);
     };
-    t.seg13_3302 = [] {  // seg13:0x3302
+    t.claim_reset = [] {  // seg13:0x3302
         Runtime& r = rt();
         if (!r.world) return;
         PilotCtx c = program_pilot_ctx(r);
         claim_reset(c);
     };
-    t.seg4_7e2a = [] {  // seg4:0x7e2a
+    t.callins = [] {  // seg4:0x7e2a
         Runtime& r = rt();
         if (!r.world) return;
         PilotCtx c = program_pilot_ctx(r);
-        // DGROUP:0x9648's one home is relations.h ContactWords::w9648 (the attack reaction adds
+        // DGROUP:0x9648's one home is relations.h ContactWords::crimes_wave (the attack reaction adds
         // to it); the pilot's copy follows it before the read [DESIGN] (THINK binding 5).
-        c.pg.crimes_wave = contact_words().w9648;
+        c.pg.crimes_wave = contact_words().crimes_wave;
         callins(c);
     };
-    t.seg4_83ae = [] {  // seg4:0x83ae
+    t.cloak_guess = [] {  // seg4:0x83ae
         Runtime& r = rt();
         if (!r.world) return;
         PilotCtx c = program_pilot_ctx(r);
         cloak_guess(c);
     };
-    t.seg13_7b40 = [](int k) {  // seg13:0x7b40 (pilot_orders.h) [BYTES seg7:0xfae-0xfb4]
+    t.bidding_report = [](int k) {  // seg13:0x7b40 (pilot_orders.h) [BYTES seg7:0xfae-0xfb4]
         Runtime& r = rt();
         if (!r.world) return;
         PilotCtx c = program_pilot_ctx(r);
         bidding_report(c, k);
     };
-    t.seg13_2714 = [](int a, int b, int dt, int ds, int prop, int kind) {  // seg13:0x2714
+    t.attitude_change = [](int a, int b, int dt, int ds, int prop, int kind) {  // seg13:0x2714
         if (rt().world) attitude_change(*rt().world, a, b, dt, ds, prop, kind);
     };
-    t.seg8_9ab8 = [] {  // seg8:0x9ab8 (defenders.h defenders_gate_check) [BYTES seg7:0x107a] (M5 s5)
+    t.defenders_gate_check = [] {  // seg8:0x9ab8 (defenders.h defenders_gate_check) [BYTES seg7:0x107a] (M5 s5)
         Runtime& r = rt();
         if (!r.world) return;
         struct Gate final : DefenderHost {
@@ -782,7 +784,7 @@ void bind_pilot_links() {
         c.now = r.g.now;
         defenders_gate_check(c);
     };
-    t.seg8_9b4e = [] {  // seg8:0x9b4e (defenders.h ship_defenders_tick) [BYTES seg7:0x1174] (M5 s5)
+    t.ship_defenders_tick = [] {  // seg8:0x9b4e (defenders.h ship_defenders_tick) [BYTES seg7:0x1174] (M5 s5)
         if (rt().world) ship_defenders_tick(*rt().world, defender_table());
     };
     AttitudeOut& ao = attitude_links();
@@ -816,7 +818,7 @@ void bind_callin_links() {
     };
     cl.team = [](int design) { return rt().world ? design_team(*rt().world, design) : std::int16_t{0}; };
     cl.team_table = [] { return roster_words().team_table.data(); };  // DGROUP:0x3824
-    cl.dg_a163 = [] { return std::int16_t{contact_words().ba163}; };  // DGROUP:0xa163
+    cl.current_crime = [] { return std::int16_t{contact_words().current_crime}; };  // DGROUP:0xa163
     cl.music_due = [] { return &rt().f.music_due; };                  // DGROUP:0x2384
     cl.now = [] { return rt().g.now; };                               // DGROUP:0x1e50
     cl.frames = [] { return rt().g.game_frames; };                    // DGROUP:0x1e68
@@ -825,7 +827,7 @@ void bind_callin_links() {
     cl.todo = [](const std::string& what, const char* address) { todo_once(what, address); };
     // seg4:0x8346(k, 14, ship, 0xd) for a Pirates' call-in (pilot_orders.h ship_reaction), the
     // cheat key '4''s path [BYTES seg13:0xb2de-0xb2f3] (M5 s4 integrate).
-    cl.seg4_8346 = [](int s, int pool, int rec, int kind) {
+    cl.ship_reaction = [](int s, int pool, int rec, int kind) {
         Runtime& r = rt();
         if (!r.world) return;
         PilotCtx c = program_pilot_ctx(r);
@@ -836,14 +838,14 @@ void bind_callin_links() {
 // ---- M5 s4 integrate: the law, the cheat keys and the commands on the program's World
 // (work/world/m5s4/law-report.md, keys-report.md, commands-report.md)
 
-void DefaultHost::seg13_b93a() {
+void DefaultHost::warrant_check() {
     if (World* w = rt_world()) warrant_check_program(*w);  // seg13:0xb93a() [BYTES seg7:0xd78]
 }
 
 // The commands' calls PilotHost does not carry (commands.h CommandHost, COMMANDS binding B1):
 // the defender table DGROUP:0x52ec (CommandHost's default, defenders.h defender_table()) and seg13:0x498e, the
 // resource pack (death.h drop_pod on the program's EffectCtx, as effects.cpp's seg16:0xb3c).
-// capture_count and attitude_change keep CommandHost's defaults (missile_links().capture_count,
+// seg13_4eec and attitude_change keep CommandHost's defaults (missile_links().seg13_4eec,
 // relations.h attitude_change); seg3:0x33b4 stays logged (M8).
 template <typename F>
 void with_effects(F f);
@@ -904,15 +906,15 @@ void bind_law_links() {
         f(c);
     };
     // The key switch's slots (input.h KeyLinks; KEYS binding 2). The watch key W is the HUD's
-    // (src/hud/hooks.cpp). DGROUP:0x104c is the one CollideGlobals::w104c damage.cpp reads, and
-    // DGROUP:0x1048 the frame's FrameGlobals::dg_1048.
+    // (src/hud/hooks.cpp). DGROUP:0x104c is the one CollideGlobals::god_mode damage.cpp reads, and
+    // DGROUP:0x1048 the frame's FrameGlobals::defender_launches.
     KeyLinks& kl = key_links();
     kl.cheat_gate = [] {  // seg11:0x6ee7
         Runtime& r = rt();
         if (!r.world) return;
-        const bool let = cheat_gate_program(*r.world, r.h().collide_globals().w104c, r.f.dg_1048);
-        app::log("cheat gate seg11:0x6ee7: edition " + std::to_string(r.world->w920c) + (let ? ", " : " (refused), ") +
-                 "DGROUP:0x951c = " + std::to_string(cheat_state().w951c));
+        const bool let = cheat_gate_program(*r.world, r.h().collide_globals().god_mode, r.f.defender_launches);
+        app::log("cheat gate seg11:0x6ee7: edition " + std::to_string(r.world->edition) + (let ? ", " : " (refused), ") +
+                 "DGROUP:0x951c = " + std::to_string(cheat_state().cheat_mode));
     };
     kl.cheat_key = [](std::uint16_t vk) {  // seg11:0x72e0(vk)
         Runtime& r = rt();
@@ -920,7 +922,7 @@ void bind_law_links() {
         char buf[64];
         std::snprintf(buf, sizeof buf, "cheat key seg11:0x72e0(0x%x)", vk);
         app::log(buf);
-        cheat_key_program(*r.world, r.h().collide_globals().w104c, r.f.dg_1048, vk);
+        cheat_key_program(*r.world, r.h().collide_globals().god_mode, r.f.defender_launches, vk);
     };
     kl.command = [](Command k, int player) { run_command(k, player); };
     // The cheat keys' calls (cheats.h CheatLinks): play, sound and message fall back to
@@ -931,30 +933,30 @@ void bind_law_links() {
     // are bound in ambulance.cpp (COMMANDS binding B4).
 }
 
-void DefaultHost::seg13_675e() {
+void DefaultHost::watch_refresh() {
     Runtime& r = rt();
     if (!r.world) {
         if (g_links.pictures) g_links.pictures();
         return;
     }
     PilotCtx c = program_pilot_ctx(r);
-    watch_refresh(c);  // seg13:0x675e [BYTES seg13:0x675e-0x688d]
+    ::is::world::watch_refresh(c);  // seg13:0x675e [BYTES seg13:0x675e-0x688d]
 }
 
-void DefaultHost::seg4_bde(int ship) {
+void DefaultHost::steer(int ship) {
     Runtime& r = rt();
     if (!r.world) return;
     with_flight([&](FlightCtx& f) { steer_frame(*r.world, f, program_steer_host(), ship); });  // seg4:0xbde(i)
 }
 
-void DefaultHost::seg4_78(int ship) {
+void DefaultHost::think(int ship) {
     Runtime& r = rt();
     if (!r.world) return;
     PilotCtx c = program_pilot_ctx(r);
-    think(c, ship);  // seg4:0x78(i)
+    ::is::world::think(c, ship);  // seg4:0x78(i)
 }
 
-void DefaultHost::seg4_6e70(int ship) {
+void DefaultHost::weapon_choice(int ship) {
     Runtime& r = rt();
     if (!r.world) return;
     PilotCtx c = program_pilot_ctx(r);
@@ -968,7 +970,7 @@ std::int16_t DefaultHost::design_kind(int design) {
 
 std::int16_t DefaultHost::special_places() {
     const World* w = rt().world;
-    return w ? w->w9344 : std::int16_t{0};  // DGROUP:0x9344
+    return w ? w->place_count : std::int16_t{0};  // DGROUP:0x9344
 }
 
 RingPlace DefaultHost::special_place(int k) {
@@ -978,7 +980,7 @@ RingPlace DefaultHost::special_place(int k) {
     return RingPlace{p.radius, p.x, p.y};  // DGROUP:0x4f30, 0x4f36 + 0x10·k
 }
 
-void ProgramCollideHost::seg3_f4(int ship, int pool, int rec) { g_pilot_host.target(ship, pool, rec); }
+void ProgramCollideHost::set_target(int ship, int pool, int rec) { g_pilot_host.target(ship, pool, rec); }
 void ProgramCollideHost::music_hold(std::uint32_t t) { rt().f.music_due = t; }
 std::int16_t ProgramCollideHost::info_mode() { return rt().f.info_mode; }
 
@@ -1024,8 +1026,8 @@ void call_on_destroy(EffectCtx& c, int pool, int rec) {
 // runs in the pass): the pass's own view, visibility list and DGROUP:0x943a / 0x943c / 0x9454.
 CollideCtx program_collide_ctx(Runtime& r) {
     return CollideCtx{*r.world, r.g,           r.h().collide_globals(), r.h().collide_host(),
-                      r.view,   last_visibility(), shell::game_rng(),      r.f.dg_943a,
-                      r.f.dg_943c, r.f.dg_9454};
+                      r.view,   last_visibility(), shell::game_rng(),      r.f.collider_pool,
+                      r.f.collider_rec, r.f.rock_heat};
 }
 
 class ProgramEffectHost final : public EffectHost {
@@ -1043,12 +1045,12 @@ public:
     std::int16_t design_kind(int design) override { return rt().h().design_kind(design); }
     // seg11:0xaece at the demo player's death (shift.h perspective_shift) [BYTES seg16:0xb2b]
     // (M5 s3 integrate, ENTRY binding 6).
-    void seg11_aece() override {
+    void perspective_shift() override {
         Runtime& r = rt();
-        if (r.world) perspective_shift(*r.world, r.view, linked_shift_host(), &r.g);
+        if (r.world) ::is::world::perspective_shift(*r.world, r.view, linked_shift_host(), &r.g);
     }
     void destroy(int pool, int rec) override;
-    void seg7_2080(int pool, int arg) override { rt().collide_host.seg7_2080(pool, arg); }
+    void recount_in_use(int pool, int rec) override { rt().collide_host.recount_in_use(pool, rec); }
 };
 
 ProgramEffectHost g_effect_host;
@@ -1066,9 +1068,9 @@ void with_effects(F f) {
                 in,               g_effect_host,
                 shell::game_rng(), wave_blitter(),
                 g_links.images ? g_links.images() : nullptr,
-                flight_to_point16, &r.f.dg_943a,
-                &r.f.dg_943c};
-    c.dg_b0c = &r.h().collide_globals().w0b0c;  // DGROUP:0xb0c, one word (M4 s4 fixer, C006)
+                flight_to_point16, &r.f.collider_pool,
+                &r.f.collider_rec};
+    c.hit_alerts = &r.h().collide_globals().hit_alerts;  // DGROUP:0xb0c, one word (M4 s4 fixer, C006)
     c.shots = &r.h().shots();                    // DGROUP:0x6098 for seg8:0x9694 (M4 s5 EFFECTS)
     f(c);
 }
@@ -1079,19 +1081,19 @@ void with_effects(F f) {
 // DGROUP:0x58a.
 SmokeCtx program_smoke_ctx(Runtime& r) {
     World& w = *r.world;
-    SmokeCtx c{w.smoke, w.w9456, w.pools, shell::game_rng()};
+    SmokeCtx c{w.smoke, w.smoke_count, w.pools, shell::game_rng()};
     c.ships = &w.ships;
     c.shots = &r.h().shots();
     c.detail = r.g.detail;
     c.size = r.g.size;
     c.ship_pool = r.g.ship_pool;
     c.player = r.g.player;
-    c.dg_9130 = r.g.dg_9130;
+    c.inner_demon = r.g.inner_demon;
     c.out = wave_blitter();
     c.images = g_links.images ? g_links.images() : nullptr;
     c.to_screen = flight_to_point16;
     c.visible = last_visibility();
-    c.dg_58a = &r.f.dg_58a;
+    c.player_redraw = &r.f.player_redraw;
     c.sound = [](int id, int pool, int rec, int mode) { rt().h().sound(id, pool, rec, mode); };
     c.unported = [](const char* address) { todo_once("smoke in the seg18 mode", address); };
     return c;
@@ -1104,9 +1106,9 @@ void DefaultHost::puff(int pool, int rec, int arg) {
     smoke_puff(c, pool, rec, arg);
 }
 
-void DefaultHost::seg7_2128() {
+void DefaultHost::decay_violence() {
     Runtime& r = rt();
-    if (r.world) decay_violence(*r.world, r.g.now);  // [BYTES seg7:0x91d-0x922]
+    if (r.world) ::is::world::decay_violence(*r.world, r.g.now);  // [BYTES seg7:0x91d-0x922]
 }
 
 void DefaultHost::player_sprite() {
@@ -1143,12 +1145,12 @@ BreakSource ProgramCollideHost::break_source(int pool, int rec) {
         return BreakSource{f, false};
     }
     case 8:  // DGROUP:0x39e8[word DGROUP:0x3d6e + 0x34·rec] [BYTES seg7:0x2e5c-0x2e79]
-        return rec >= 0 && rec < kPool8Max ? BreakSource{slot(w->pool8[static_cast<std::size_t>(rec)].at(0x1e)), false}
+        return rec >= 0 && rec < kPool8Max ? BreakSource{slot(w->pool8[static_cast<std::size_t>(rec)].at(HazardEntryLayout::kImageSlot)), false}
                                            : BreakSource{};
     case 6: {  // DGROUP:0x39e8[word DGROUP:0x2f50 + 0x50·w], w = DGROUP:0x66e4 + 0x1c·rec [BYTES seg7:0x2e7c-0x2e9e]
         if (rec < 0 || rec >= w->pools.records(6)) return {};
         const std::int16_t wpn = w->pools.missile(rec).weapon;
-        return BreakSource{slot(missile_state().words.word(wpn, -4)), false};
+        return BreakSource{slot(missile_state().words.word(wpn, ww::kSlot)), false};
     }
     case 4:  // DGROUP:0x39f0, slot 4 (the tank) [BYTES seg7:0x2ea8-0x2ec2]
         return BreakSource{slot(kSlotTank), false};
@@ -1195,8 +1197,8 @@ void bind_lightning_links() {
         Runtime& r = rt();
         return r.world ? r.h().collide_host().design(*r.world, design).team : std::int16_t{0};
     };
-    l.dg_943a = &rt().f.dg_943a;  // the words program_collide_ctx hands the dispatcher
-    l.dg_943c = &rt().f.dg_943c;
+    l.collider_pool = &rt().f.collider_pool;  // the words program_collide_ctx hands the dispatcher
+    l.collider_rec = &rt().f.collider_rec;
     // USER.15 GetCurrentTime at the strike, the program's clock app::now_tick, which seeds the
     // bolt's srand [BYTES seg11:0xa4b5-0xa4bb] (lightning.h current_time; review L5).
     l.current_time = [] { return static_cast<std::uint32_t>(app::now_tick()); };
@@ -1206,7 +1208,7 @@ void ProgramEffectHost::destroy(int pool, int rec) {
     with_effects([&](EffectCtx& c) { call_on_destroy(c, pool, rec); });
 }
 
-void DefaultHost::seg11_a9ea(int arg) {
+void DefaultHost::bolt_frame(int arg) {
     Runtime& r = rt();
     if (r.world) bolt_frame_on(*r.world, r.g.now, arg);
 }
@@ -1215,34 +1217,34 @@ void DefaultHost::effect(int k) {
     with_effects([k](EffectCtx& c) { effect_frame(c, k); });
 }
 
-void DefaultHost::seg13_447a() {
+void DefaultHost::move_debris() {
     Runtime& r = rt();
     if (!r.world) return;
     World& w = *r.world;
     // W, H: DGROUP:0x90ea, 0x90ec
     // The debris's puffs seg7:0x5d6a go to the World's smoke table DGROUP:0x58bc (smoke.h
     // smoke_start) (M4 s5 EFFECTS).
-    DebrisCtx c{r.debris,       w.smoke,         w.w9456,           w.pools,
-                shell::game_rng(), r.g.size,     r.g.dg_9130,       w.W,
+    DebrisCtx c{r.debris,       w.smoke,         w.smoke_count,           w.pools,
+                shell::game_rng(), r.g.size,     r.g.inner_demon,       w.W,
                 w.H,            r.g.detail,      wave_blitter(),    flight_to_point16,
                 last_visibility(), [] { rt().h().player_sprite(); }};
-    move_debris(c);
+    ::is::world::move_debris(c);
 }
 
 void DefaultHost::gate_passed(int pool, int rec) { run_gate_exit(pool, rec, rt().g.now); }
 
-void DefaultHost::seg12_274a(int pool, int rec) {
+void DefaultHost::destroy(int pool, int rec) {
     with_effects([&](EffectCtx& c) { object_destroyed(c, pool, rec); });
 }
 
-void DefaultHost::speed_display_end_3_6ec() {
+void DefaultHost::repeat_request_message() {
     Runtime& r = rt();
     if (!r.world) return;
     const int p = r.g.player;
-    r.collide_host.message(p, r.g.ship_pool, ship_at(*r.world, p).w58, 2);  // [BYTES seg7:0xbcc-0xbdf]
+    r.collide_host.message(p, r.g.ship_pool, ship_at(*r.world, p).order_by, 2);  // [BYTES seg7:0xbcc-0xbdf]
 }
 
-void DefaultHost::speed_display_end_7_119c() {
+void DefaultHost::show_target_display() {
     if (g_links.info_target) return g_links.info_target();
     todo_once("the information display back to the target", "seg7:0x119c");
 }
@@ -1271,8 +1273,8 @@ bool ProgramCollideHost::wing_picture(int ship, int cut, bool make_debris) {
                                      ship, cut, make_debris);
 }
 
-void ProgramCollideHost::seg8_81f8(int pool, int rec) {
-    if (rt().world) push_hit(*rt().world, pool, rec);
+void ProgramCollideHost::push_hit(int pool, int rec) {
+    if (rt().world) ::is::world::push_hit(*rt().world, pool, rec);
 }
 
 // The INI keys the flight model reads (seg6:0xb3e: `Braking` DGROUP:0x8ff6, `JoyStick`
@@ -1315,31 +1317,31 @@ void sync_in(Runtime& r, shell::GameState& s) {
     gl.pool5 = w.roles.pool5;
     gl.gates = w.gates;
     gl.play_mode = w.play_mode;
-    gl.demo = w.player_game;
+    gl.player_game = w.player_game;
     gl.wave_kind = w.kind;
     gl.size = w.size;
     gl.detail = w.detail;
     gl.demons_gate = w.handover.demons_gate;
-    gl.dg_9e49 = w.w9e49;
+    gl.amb_state = w.amb_state;
     // DGROUP:0x952e, 0x9e5b and 0x6da8: the ambulance's words (ambulance.h), copied in as
     // DGROUP:0x9e49 is (M4 s3 fixer, review H2) [DESIGN].
-    gl.dg_952e = w.w952e;
-    gl.dg_9e5b = ambulance_state().served_alive;
-    r.f.dg_6da8 = ambulance_state().reentry_due;
-    gl.dg_9eb4 = static_cast<std::uint8_t>(w.w9eb4);
-    gl.dg_94e2 = w.w94e2;
+    gl.served_ship = w.served_ship;
+    gl.served_alive = ambulance_state().served_alive;
+    r.f.reentry_due = ambulance_state().reentry_due;
+    gl.race_started = static_cast<std::uint8_t>(w.race_started);
+    gl.crowding = w.crowding;
     // DGROUP:0x951a: the World's word is the one copy; seg11:0xaece and the pan write both
     // (shift.h, view.h) [DESIGN] (M5 s3 integrate, ENTRY binding 6).
-    gl.autopilot = w.w951a;
+    gl.autopilot = w.autopilot;
     gl.game_frames = w.frames;
-    gl.burst_count = w.w9510;
+    gl.burst_count = w.burst_count;
     r.f.race = w.handover.race;
-    r.f.dg_950 = w.handover.duel;
-    r.f.dg_9600 = w.w9600;
-    r.f.entry_pending = w.w9140;
-    r.f.info_mode = w.w0a76;
+    r.f.duel = w.handover.duel;
+    r.f.tank_mover_on = w.tank_mover_on;
+    r.f.entry_pending = w.entry_pending;
+    r.f.info_mode = w.info_mode;
     // DGROUP:0x95fc, the watch window's handle, which the HUD's window code holds (M5 s4 integrate).
-    r.f.dg_95fc = g_links.watch_window && g_links.watch_window() ? 1 : 0;
+    r.f.watch_window = g_links.watch_window && g_links.watch_window() ? 1 : 0;
     r.view.play_w = w.W;
     r.view.play_h = w.H;
     r.view.shift = w.shift;
@@ -1348,11 +1350,11 @@ void sync_in(Runtime& r, shell::GameState& s) {
 void sync_out(Runtime& r) {
     World& w = *r.world;
     w.frames = r.g.game_frames;
-    w.w9510 = r.g.burst_count;
-    w.w9140 = r.f.entry_pending;
-    w.w0a76 = r.f.info_mode;
+    w.burst_count = r.g.burst_count;
+    w.entry_pending = r.f.entry_pending;
+    w.info_mode = r.f.info_mode;
     w.play_mode = r.g.play_mode;
-    w.player_game = r.g.demo;  // DGROUP:0x95bc: the think's hand-back writes 1 [BYTES seg4:0x4cc seg4:0x5d8] (M5 s5)
+    w.player_game = r.g.player_game;  // DGROUP:0x95bc: the think's hand-back writes 1 [BYTES seg4:0x4cc seg4:0x5d8] (M5 s5)
 }
 
 UpdateCtx make_ctx(Runtime& r) {
@@ -1375,10 +1377,10 @@ UpdateCtx make_ctx(Runtime& r) {
 // joystick 0 with winmm's joyGetPos, whose 0 ... 65535 axes stand for the calibrated range, and
 // any failure reads as the original's 0xa7 with its beep [DESIGN ADR 0013 decision 6,
 // win16-translation.md "joystick"].
-std::int16_t DefaultHost::roster_byte_33(int roster) {
+std::int16_t DefaultHost::thrusters_powerup(int roster) {
     const World* w = rt().world;
     if (!w || roster < 0 || roster >= static_cast<int>(w->roster.size())) return 0;
-    return w->roster[static_cast<std::size_t>(roster)].b33[0];
+    return w->roster[static_cast<std::size_t>(roster)].powerup[1];
 }
 
 std::uint16_t DefaultHost::joy_read() {
@@ -1443,7 +1445,7 @@ void DefaultActions::speed_step(int d) {
     r.f.info_mode = 4;                  // [BYTES seg10:0x7e3f]
     // DGROUP:0xa76 is the World's word; the frame's sync would otherwise undo the 4, and the
     // left display repaints (M3 s2 fixer).
-    if (r.world) r.world->w0a76 = 4;
+    if (r.world) r.world->info_mode = 4;
     if (default_actions_hud()) default_actions_hud()->info_repaint();
     app::log("FrameRateSet " + std::to_string(rate) + " (seg10:0x7e1c)");
     try {
@@ -1462,18 +1464,18 @@ void DefaultActions::ambulance(bool ctrl, bool alt) {
     const int code = ambulance_key_program(*r.world, r.g.now, ctrl, alt);
     if (code != 0) app::log("wave: H, the ambulance's reply " + std::to_string(code) + " (seg11:0x6fd1)");
     // The frame's copies of DGROUP:0x9e49 / 0x952e (the next sync_in copies them too) [DESIGN].
-    r.g.dg_9e49 = r.world->w9e49;
-    r.g.dg_952e = r.world->w952e;
+    r.g.amb_state = r.world->amb_state;
+    r.g.served_ship = r.world->served_ship;
 }
 
 void DefaultHost::mover(Mover m) {
     Runtime& r = rt();
     // seg12:0x3e98 returns at once outside a kind-6 wave [BYTES seg12:0x3ea8-0x3eaf]: only a race
     // wave misses its body (M4 s3 fixer, review L2).
-    if (m == Mover::k12_3e98 && r.g.wave_kind != 6) return;
+    if (m == Mover::kRaceMover && r.g.wave_kind != 6) return;
     // seg7:0x5e04, the smoke (smoke.h move_smoke); update.cpp calls it while DGROUP:0x9456 > 0
     // [BYTES seg7:0xd0a-0xd11] (M4 s5 EFFECTS).
-    if (m == Mover::k7_5e04) {
+    if (m == Mover::kSmoke) {
         if (!r.world) return;
         SmokeCtx c = program_smoke_ctx(r);
         return move_smoke(c);
@@ -1481,29 +1483,29 @@ void DefaultHost::mover(Mover m) {
     // seg8:0x8256 runs as defender_mover.h move_defenders from update.cpp when the frame has a
     // World; without one only its head runs (DGROUP:0x9452, 0x186c, 0x1874 and the colour cycle
     // DGROUP:0xb6a), with no wave word (DGROUP:0x91f8 read as 0) (M5 s5).
-    if (m == Mover::k8_8256) {
+    if (m == Mover::kDefenders) {
         defender_mover_head(defender_mover_state(), effect_state(), r.g.now, r.world ? r.world->wave : 0);
         return;
     }
     todo_once("wave mover", mover_address(m));
 }
 
-void DefaultHost::seg16_a2() {
+void DefaultHost::ambulance_move() {
     Runtime& r = rt();
     if (r.world && frame_ctx) ambulance_frame(*frame_ctx, *r.world);
 }
 
-bool DefaultHost::seg16_33a2() {
+bool DefaultHost::ambulance_reentry_clear() {
     Runtime& r = rt();
     return r.world && ambulance_reentry_clear_program(*r.world, r.g.now);
 }
 
-void DefaultHost::seg16_3306() {
+void DefaultHost::ambulance_reentry() {
     Runtime& r = rt();
     if (r.world) ambulance_reentry_program(*r.world, r.g, r.f);
 }
 
-void DefaultHost::seg13_3748(int ship) {
+void DefaultHost::served_ship_move(int ship) {
     Runtime& r = rt();
     if (r.world && frame_ctx) served_ship_move_program(frame_ctx->flight, *r.world, ship);
 }
@@ -1518,13 +1520,13 @@ void DefaultHost::seg13_3748(int ship) {
 // (seg7:0x232c) is not ported, so before the wave's first second DGROUP:0x59a reads 0
 // [OPEN seg7:0x232c].
 void frame_count(Runtime& r) {
-    ++r.frames_586;  // [BYTES seg7:0xa60]
-    if (r.due_1e8c >= r.g.now) return;  // [BYTES seg7:0xa6c seg7:0xa71]
-    r.due_1e8c = r.g.now + 1000u;       // [BYTES seg7:0xa7b]
-    r.actual_59a = static_cast<std::int16_t>(r.frames_586);  // [BYTES seg7:0xad9 seg7:0xadc]
+    ++r.frames_this_second;  // [BYTES seg7:0xa60]
+    if (r.second_due >= r.g.now) return;  // [BYTES seg7:0xa6c seg7:0xa71]
+    r.second_due = r.g.now + 1000u;     // [BYTES seg7:0xa7b]
+    r.frames_last_second = static_cast<std::int16_t>(r.frames_this_second);  // [BYTES seg7:0xad9 seg7:0xadc]
     if (r.f.info_mode == 4 && default_actions_hud())          // [BYTES seg7:0xadf seg7:0xaf2]
         default_actions_hud()->info_repaint();
-    r.frames_586 = 0;  // [BYTES seg7:0xaf7]
+    r.frames_this_second = 0;  // [BYTES seg7:0xaf7]
 }
 
 // The state-1 frame hook: the pass, then the frame.
@@ -1552,7 +1554,7 @@ void wave_hook(shell::GameState& s) {
 bool route_wave(shell::GameState& s, const shell::Input& in) {
     Runtime& r = rt();
     if (s.state() != shell::kWave || !r.world) return false;
-    if (r.g.dg_9130 != 0) return false;  // seg18:0xd4e [OPEN]
+    if (r.g.inner_demon != 0) return false;  // seg18:0xd4e [OPEN]
     // The WM_KEYDOWN, 0x99b and 0x99e keys, and WM_KEYUP for the cheat keys '1' ... '9' and F3
     // ... F9 (seg11:0x6d19-0x6d69): key_message returns kNotMine for every other key-up, so ESC,
     // Enter, Z, CAPS and P go on to the previous route_input (M5 s4 integrate, KEYS binding 1).
@@ -1576,7 +1578,7 @@ bool route_wave(shell::GameState& s, const shell::Input& in) {
 // seg10:0x754a's mode-1, mode-2 and mode-3 points (sound.md "INSPACE wrappers" step 3): object
 // words +4, +6 of record b of pool a; shot slot b's world head (+0x30, +0x48) + 12·row, row 1
 // when the slot's word +0x84 (barrel 0 alive) is 0, else row 0 (shots.h) (M4 s2 fixer); and the
-// dword DGROUP:0x5144 (effects.h EffectState::dg_5144). Step 4's seg8:0x29ea is the flight
+// dword DGROUP:0x5144 (effects.h EffectState::sound_x). Step 4's seg8:0x29ea is the flight
 // view's (M4 s1 fixer, review M14) [BYTES seg10:0x76d9-0x775c seg10:0x778b].
 bool sound_source(int mode, int a, int b, int& x, int& y) {
     const World* w = rt().world;
@@ -1597,8 +1599,8 @@ bool sound_source(int mode, int a, int b, int& x, int& y) {
         return true;
     }
     if (mode == 3) {
-        x = effect_state().dg_5144;
-        y = effect_state().dg_5146;
+        x = effect_state().sound_x;
+        y = effect_state().sound_y;
         return true;
     }
     return false;
@@ -1714,7 +1716,7 @@ void wave_started() {
     r.debris = DebrisTable{};
 }
 CollideLinks& collide_links() { return g_collide_links; }
-void destroy_object(int pool, int rec) { rt().default_host.seg12_274a(pool, rec); }
+void destroy_object(int pool, int rec) { rt().default_host.destroy(pool, rec); }
 CollideGlobals& collide_globals() { return rt().collide; }
 RepairState& repair_state() { return rt().repair; }
 void repair_tick() {
@@ -1723,7 +1725,7 @@ void repair_tick() {
     r.collide_host.u = &r.h();
     auto_repair(*r.world, r.repair, r.h().collide_host());  // seg11:0x1d7c
 }
-int frame_rate_actual() { return rt().actual_59a; }
+int frame_rate_actual() { return rt().frames_last_second; }
 WaveGlobals& flight_globals() { return rt().g; }
 FrameGlobals& frame_globals() { return rt().f; }
 ViewState& flight_view() { return rt().view; }
@@ -1740,9 +1742,9 @@ void recentre_view(World& w) {
     vi.player_x = p.x;
     vi.player_y = p.y;
     vi.autopilot = r.g.autopilot;
-    vi.shake = r.g.dg_238c;
+    vi.shake = r.g.shake_vx;
     vi.wave_kind = w.kind;
-    vi.dg_9eb5 = r.g.dg_9eb5;
+    vi.race_over = r.g.race_over;
     // The pan's words (shift.h, view.h pan_view) (M5 s3 integrate, ENTRY binding 4).
     vi.world = &w;
     vi.shift = &linked_shift_host();
@@ -1753,7 +1755,7 @@ void recentre_view(World& w) {
 
 ScreenPoint flight_to_screen(std::int16_t x, std::int16_t y) {
     Runtime& r = rt();
-    return world_to_screen(r.view, x, y, r.g.wave_kind, r.g.dg_9eb5, r.g.dg_9130);
+    return world_to_screen(r.view, x, y, r.g.wave_kind, r.g.race_over, r.g.inner_demon);
 }
 
 void feed_key(std::uint32_t msg, std::uintptr_t wparam, std::intptr_t lparam) {

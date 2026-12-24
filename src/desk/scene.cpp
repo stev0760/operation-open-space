@@ -96,10 +96,10 @@ Scene decode(const fmt::Scene6600& raw) {
     hd.count = fmt::le_i16(h + 0x24);
     hd.mode_x = h[0x50];
     hd.mode_y = h[0x51];
-    hd.d5c = static_cast<i32>(fmt::le32(h + 0x5c));
-    hd.d60 = static_cast<i32>(fmt::le32(h + 0x60));
-    hd.d64 = static_cast<i32>(fmt::le32(h + 0x64));
-    hd.d68 = static_cast<i32>(fmt::le32(h + 0x68));
+    hd.vanish_x = static_cast<i32>(fmt::le32(h + 0x5c));
+    hd.vanish_y = static_cast<i32>(fmt::le32(h + 0x60));
+    hd.view_distance = static_cast<i32>(fmt::le32(h + 0x64));
+    hd.front_y = static_cast<i32>(fmt::le32(h + 0x68));
     for (const auto& b : raw.records) {
         const std::uint8_t* p = b.data();
         Record r;
@@ -118,11 +118,11 @@ Scene decode(const fmt::Scene6600& raw) {
         r.type = p[0x1e];
         r.slot = static_cast<std::int8_t>(p[0x1f]);
         r.brightness = p[0x20];
-        r.f21 = static_cast<std::int8_t>(p[0x21]);
-        r.f22 = static_cast<std::int8_t>(p[0x22]);
-        r.f23 = static_cast<std::int8_t>(p[0x23]);
-        r.f24 = static_cast<std::int8_t>(p[0x24]);
-        r.f25 = static_cast<std::int8_t>(p[0x25]);
+        r.type_detail = static_cast<std::int8_t>(p[0x21]);
+        r.pin_pairs = static_cast<std::int8_t>(p[0x22]);
+        r.text_size = static_cast<std::int8_t>(p[0x23]);
+        r.text_on_front = static_cast<std::int8_t>(p[0x24]);
+        r.text_plate = static_cast<std::int8_t>(p[0x25]);
         s.records.push_back(r);
     }
     return s;
@@ -130,42 +130,42 @@ Scene decode(const fmt::Scene6600& raw) {
 
 // [BYTES ISPACE.DLL seg8:0x2920-0x296b]
 std::int32_t Projection::scale(std::int32_t y) const {
-    const i32 d3c = d28;  // DGROUP:0xd3c = sext(d28) [BYTES ISPACE.DLL seg8:0x23e-0x245]
-    const i32 q = div32_or_zero(mul32(y, d3c), 1000);
-    return div32_or_zero(mul32(d4c, d3c), q + d4c);
+    // The original multiplies by the dword DGROUP:0xd3c = sext(view_w) [BYTES ISPACE.DLL seg8:0x23e-0x245].
+    const i32 q = div32_or_zero(mul32(y, view_w), 1000);
+    return div32_or_zero(mul32(view_distance, view_w), q + view_distance);
 }
 // [BYTES ISPACE.DLL seg8:0x2971-0x2994]
-int Projection::yb(std::int32_t s) const { return lo16(lo16(div32_or_zero(mul32(s, d48), 2000)) + d2e); }
-// [BYTES ISPACE.DLL seg8:0x2a3a-0x2a6f]: (c6c - Yb) is a word, its 16 x 16 `imul` by 1000 kept
-// whole; (W - d28)/2 a word halved toward zero.
+int Projection::yb(std::int32_t s) const { return lo16(lo16(div32_or_zero(mul32(s, row_slope), 2000)) + vanish_y); }
+// [BYTES ISPACE.DLL seg8:0x2a3a-0x2a6f]: (front_y - Yb) is a word, its 16 x 16 `imul` by 1000 kept
+// whole; (W - view_w)/2 a word halved toward zero.
 int Projection::centre(int y) const {
-    return lo16(lo16(div32_or_zero(lo16(c6c - y) * 1000, d44)) + half16(W - d28));
+    return lo16(lo16(div32_or_zero(lo16(front_y - y) * 1000, centre_slope)) + half16(W - view_w));
 }
 
 // seg8:0x0 [BYTES ISPACE.DLL seg8:0xf-0x24 seg8:0xd0-0x162 seg8:0x162-0x188 seg8:0x18c-0x1af
 // seg8:0x1f3-0x211 seg8:0x254-0x2a9]. D38, c6a and d2a (seg8:0x1b2-0x237) have no reader in seg8.
-Projection projection(const Header& h, int W, int H, int cx, int cy, int prev_d2c, int prev_d2e) {
+Projection projection(const Header& h, int W, int H, int cx, int cy, int prev_vanish_x, int prev_vanish_y) {
     Projection p;
     p.W = W;
     p.H = H;
     p.cx = cx;
     p.cy = cy;
-    p.d28 = div16_or_zero(lo16(H * 4), 3);  // `shl ax, 2` on the word
+    p.view_w = div16_or_zero(lo16(H * 4), 3);  // `shl ax, 2` on the word
     auto mode = [&](int m, std::int32_t v, int prev) -> int {
         if (m == 6) return lo16(div32_or_zero(mul32(v, lo16(W)), 1000));
         if (m == 7) return lo16(div32_or_zero(mul32(v, lo16(H)), 1000));
         if (m == 8) return lo16(v);
         return prev;  // another mode stores nothing [BYTES ISPACE.DLL seg8:0x10e seg8:0x159]
     };
-    p.d2c = mode(h.mode_x, h.d5c, prev_d2c);
-    p.d2e = mode(h.mode_y, h.d60, prev_d2e);
-    p.d4c = div32_or_zero(mul32(h.d64, p.d28), 1000);
-    p.c6c = lo16(div32_or_zero(mul32(h.d68, lo16(H)), 1000));
-    p.d48 = div32_or_zero(lo16(p.c6c - p.d2e) * 2000, p.d28);
-    i32 lc = lo16(half16(p.d28 - W) + p.d2c);
+    p.vanish_x = mode(h.mode_x, h.vanish_x, prev_vanish_x);
+    p.vanish_y = mode(h.mode_y, h.vanish_y, prev_vanish_y);
+    p.view_distance = div32_or_zero(mul32(h.view_distance, p.view_w), 1000);
+    p.front_y = lo16(div32_or_zero(mul32(h.front_y, lo16(H)), 1000));
+    p.row_slope = div32_or_zero(lo16(p.front_y - p.vanish_y) * 2000, p.view_w);
+    i32 lc = lo16(half16(p.view_w - W) + p.vanish_x);
     if (lc == 0) lc = 1;
-    p.d44 = div32_or_zero(lo16(p.c6c - p.d2e) * 1000, lc);
-    if (p.d44 == 0) p.d44 = 1;
+    p.centre_slope = div32_or_zero(lo16(p.front_y - p.vanish_y) * 1000, lc);
+    if (p.centre_slope == 0) p.centre_slope = 1;
     return p;
 }
 
@@ -174,16 +174,16 @@ bool condition_holds(const Header& h, int v, const Conditions& c) {
     const int at = 0x48 - v;
     if (at < 0 || at >= static_cast<int>(h.raw.size())) return false;
     switch (h.raw[static_cast<std::size_t>(at)]) {
-    case 1: return (c.a8 & 0xff) == 1;
-    case 2: return c.c70 > 3;
+    case 1: return (c.coprocessor & 0xff) == 1;
+    case 2: return c.cpu_class > 3;
     case 3: return c.async_wave;
-    case 4: return c.c70 < 4;
+    case 4: return c.cpu_class < 4;
     case 5: return c.stereo;
     default: return false;
     }
 }
 
-std::string cpu_text(int c70) { return std::to_string(lo16(100 * c70 + 86)); }
+std::string cpu_text(int cpu_class) { return std::to_string(lo16(100 * cpu_class + 86)); }
 
 namespace {
 std::string clip(std::string s, std::size_t n) {
@@ -262,18 +262,18 @@ Conditions devices_from(const DeviceSource& src) {
     // DGROUP:0x22a8 = 0xff; WF_CPU286 (2) -> 2; else WF_CPU386 (4) -> 3, with WF_80x87 (0x400)
     // DGROUP:0x22a8 = 1; else WF_CPU486 (8) -> 4 and DGROUP:0x22a8 = 0; else 0. DGROUP:0x1c70 is
     // the class, DGROUP:0xd1c its itoa(100*class + 86) (cpu_text) [BYTES ISPACE.DLL seg8:0x5f47-0x5fa5].
-    c.a8 = 0xff;
+    c.coprocessor = 0xff;
     const std::uint32_t f = src.win_flags;
     if (f & 0x2u) {
-        c.c70 = 2;
+        c.cpu_class = 2;
     } else if (f & 0x4u) {
-        c.c70 = 3;
-        if (f & 0x400u) c.a8 = 1;
+        c.cpu_class = 3;
+        if (f & 0x400u) c.coprocessor = 1;
     } else if (f & 0x8u) {
-        c.c70 = 4;
-        c.a8 = 0;
+        c.cpu_class = 4;
+        c.coprocessor = 0;
     } else {
-        c.c70 = 0;
+        c.cpu_class = 0;
     }
     return c;
 }
@@ -331,8 +331,8 @@ int solve(Scene& s, const Projection& p) {
             // phase 2: screen-unit codes
             const i32 sc = p.scale(r.pos[1]);
             const int yb = p.yb(sc);
-            const i32 half = half16(p.W - p.d28);
-            const i32 off = div32_or_zero(lo16(p.c6c - yb) * 1000, p.d44);
+            const i32 half = half16(p.W - p.view_w);
+            const i32 off = div32_or_zero(lo16(p.front_y - yb) * 1000, p.centre_slope);
             auto per_mille = [&](i32 v, int c) -> i32 {
                 switch (c) {
                 case 6: return div32_or_zero(v * p.W, 1000);
@@ -482,10 +482,10 @@ std::vector<Op> frame_ops(const Op& f) {
 void strip_fill(std::vector<Op>& out, const Header& h, const Projection& p, const std::array<Point, 4>& P,
                 int col, int peak, int level, int A, int B, bool rows, int record) {
     auto brush = [&](int yi, std::uint16_t site) {
-        // sar16(lo16((L2*(Yi - d2e)^2)/(c6c - d2e)^2), 1), the squares and the product the low
+        // sar16(lo16((L2*(Yi - vanish_y)^2)/(front_y - vanish_y)^2), 1), the squares and the product the low
         // 32 bits [BYTES ISPACE.DLL seg8:0x2109-0x214b seg8:0x26a9-0x26e4].
         const i32 L2 = lo16(2 * level);
-        const i32 dy = lo16(yi - p.d2e), dc = lo16(p.c6c - p.d2e);
+        const i32 dy = lo16(yi - p.vanish_y), dc = lo16(p.front_y - p.vanish_y);
         const int lv = sar16(lo16(div32_or_zero(mul32(L2, mul32(dy, dy)), mul32(dc, dc))), 1);
         Op o;
         o.kind = Op::kBrush;
@@ -610,7 +610,7 @@ struct Drawer {
     const Inputs& in;
     Render& out;
     int index = 0;
-    Rect d30;  // ISPACE.DLL DGROUP:0xd30-0xd36, the box's SetRect
+    Rect slot_rect;  // ISPACE.DLL DGROUP:0xd30-0xd36, the box's SetRect
 
     const Header& hd() const { return s.header; }
     void brush(std::uint32_t colour, std::uint16_t site) {
@@ -646,7 +646,7 @@ struct Drawer {
         const int v[3] = {r, g, b};
         int c[3];
         for (int k = 0; k < 3; ++k) {
-            c[k] = lo16(div32_or_zero(mul32(lo16(v[k] << 4), lo16(yb - p.d2e)), lo16(p.c6c - p.d2e)));
+            c[k] = lo16(div32_or_zero(mul32(lo16(v[k] << 4), lo16(yb - p.vanish_y)), lo16(p.front_y - p.vanish_y)));
             if (c[k] != 0) {
                 c[k] = lo16(c[k] + 400);
                 if (c[k] > 0xff0) c[k] = 0xff0;
@@ -675,25 +675,25 @@ struct Drawer {
     }
 
     // The box ISPACE.DLL seg8:0x28de (s6-scene.md 1.4) [BYTES ISPACE.DLL seg8:0x28de-0x386b].
-    void box(i32 X, i32 Y, i32 SY, i32 SX, i32 Z, i32 SZ, int f21, int f22, int col, int peak, int L,
-             const std::string& str, int f24, int f25, int f23) {
+    void box(i32 X, i32 Y, i32 SY, i32 SX, i32 Z, i32 SZ, int type_detail, int pin_pairs, int col, int peak, int L,
+             const std::string& str, int text_on_front, int text_plate, int text_size) {
         if (L < 0) L = lo16(-mul16(L, 10));               // [BYTES ISPACE.DLL seg8:0x28ee-0x28fa]
-        const bool bevel = f21 == 1;                       // [BYTES ISPACE.DLL seg8:0x28fd-0x290f]
-        if (bevel) f21 = 0;
+        const bool bevel = type_detail == 1;                       // [BYTES ISPACE.DLL seg8:0x28fd-0x290f]
+        if (bevel) type_detail = 0;
         const i32 L2 = lo16(2 * L);                        // [BYTES ISPACE.DLL seg8:0x2914-0x291a]
         const Face F = face_at(p, X, Y, SX, Z, SZ);
-        d30 = {F.left, F.top, lo16(F.left + lo16(F.sxp)), lo16(F.top + lo16(F.szp))};  // seg8:0x2aaa
+        slot_rect = {F.left, F.top, lo16(F.left + lo16(F.sxp)), lo16(F.top + lo16(F.szp))};  // seg8:0x2aaa
         if (col == -1) return;                             // [BYTES ISPACE.DLL seg8:0x2aaf-0x2ab5]
         const Face Bk = face_at(p, X, Y + SY, SX, Z, SZ);
         std::array<Point, 4> P = {Point{Bk.left, Bk.top}, Point{Bk.right, Bk.top}, Point{F.right, F.top},
                                   Point{F.left, F.top}};
-        if (F.top > p.d2e) {                               // the top face [BYTES ISPACE.DLL seg8:0x2c2a-0x2c53]
+        if (F.top > p.vanish_y) {                               // the top face [BYTES ISPACE.DLL seg8:0x2c2a-0x2c53]
             strip_fill(out.ops, hd(), p, P, col, peak, L, F.yb, Bk.yb, true, index);
-            if (f23 != 0 && f24 == 0 && f23 != 1000) {     // [BYTES ISPACE.DLL seg8:0x2c56-0x2cd4]
-                const int size = div16_or_zero(mul16(lo16(Bk.right - F.left - Bk.left + F.right), f23), 200);
+            if (text_size != 0 && text_on_front == 0 && text_size != 1000) {     // [BYTES ISPACE.DLL seg8:0x2c56-0x2cd4]
+                const int size = div16_or_zero(mul16(lo16(Bk.right - F.left - Bk.left + F.right), text_size), 200);
                 text(half16(F.right + F.left), half16(Bk.top + F.top), size, str, 1, half16(Bk.yb + F.yb), 300, 300, 300);
             }
-        } else if (lo16(lo16(F.szp) + F.top) < p.d2e) {   // the bottom face [BYTES ISPACE.DLL seg8:0x2cd9-0x2d2c]
+        } else if (lo16(lo16(F.szp) + F.top) < p.vanish_y) {   // the bottom face [BYTES ISPACE.DLL seg8:0x2cd9-0x2d2c]
             P[0].y = P[1].y = lo16(Bk.top + lo16(Bk.szp));
             P[2].y = P[3].y = lo16(F.top + lo16(F.szp));
             strip_fill(out.ops, hd(), p, P, col, peak, L, F.yb, Bk.yb, true, index);
@@ -703,46 +703,46 @@ struct Drawer {
             const std::array<Point, 4> Q = {Point{F.right, F.top}, Point{Bk.right, Bk.top}, Point{Bk.right, bb},
                                             Point{F.right, fb}};
             strip_fill(out.ops, hd(), p, Q, col, peak, div16_or_zero(mul16(L, 3), 4), F.yb, Bk.yb, false, index);
-            if (f22 != 0) pins(X, Y, SY, SX, Z, SZ, f22, true);
+            if (pin_pairs != 0) pins(X, Y, SY, SX, Z, SZ, pin_pairs, true);
         } else if (F.left > Bk.left) {                     // the left face [BYTES ISPACE.DLL seg8:0x306a-0x30c4]
             const std::array<Point, 4> Q = {Point{Bk.left, Bk.top}, Point{F.left, F.top}, Point{F.left, fb},
                                             Point{Bk.left, bb}};
             strip_fill(out.ops, hd(), p, Q, col, peak, div16_or_zero(mul16(L, 5), 4), Bk.yb, F.yb, false, index);
-            if (f22 != 0) pins(X, Y, SY, SX, Z, SZ, f22, false);
+            if (pin_pairs != 0) pins(X, Y, SY, SX, Z, SZ, pin_pairs, false);
         }
         // The front face: s and SX' again [BYTES ISPACE.DLL seg8:0x33b3-0x3420], the shade
         // [BYTES ISPACE.DLL seg8:0x3423-0x3461], the 2-px shift [BYTES ISPACE.DLL seg8:0x3464-0x34c2].
         const i32 sf = p.scale(Y);
         i32 sx2 = div32_or_zero(mul32(SX, sf), 1000);
         const int shade = sar16(
-            lo16(div32_or_zero(mul32(div32_or_zero(mul32(L2, 12), 13), lo16(F.yb - p.d2e)), lo16(p.c6c - p.d2e))), 1);
+            lo16(div32_or_zero(mul32(div32_or_zero(mul32(L2, 12), 13), lo16(F.yb - p.vanish_y)), lo16(p.front_y - p.vanish_y))), 1);
         int left = F.left;
         if (left > Bk.left) {
             left = lo16(left + 2);
             sx2 -= 2;
         }
         const int top = F.top, szlo = lo16(F.szp);
-        if (f21 >= 100) {                                  // [BYTES ISPACE.DLL seg8:0x34c5-0x3542]
+        if (type_detail >= 100) {                                  // [BYTES ISPACE.DLL seg8:0x34c5-0x3542]
             Op o;
             o.kind = Op::kPattern;
-            o.pattern = f21 == 100 ? Pattern::kMetal : f21 == 120 ? Pattern::kGraphic76 : Pattern::kNone;
+            o.pattern = type_detail == 100 ? Pattern::kMetal : type_detail == 120 ? Pattern::kGraphic76 : Pattern::kNone;
             o.record = index;
             o.site = 0x3508;
             out.ops.push_back(o);
-            f21 = 0;
+            type_detail = 0;
             blt(left, top, lo16(sx2), szlo + 1);
         } else {                                           // [BYTES ISPACE.DLL seg8:0x3544-0x358e]
             brush(shade_colour(hd(), col, peak, shade), 0x355c);
             blt(left, top, lo16(sx2), szlo + 1);
         }
-        d30 = {left, top, lo16(left + lo16(sx2)), lo16(top + szlo)};  // [BYTES ISPACE.DLL seg8:0x3593-0x35af]
+        slot_rect = {left, top, lo16(left + lo16(sx2)), lo16(top + szlo)};  // [BYTES ISPACE.DLL seg8:0x3593-0x35af]
         if (bevel) {                                       // [BYTES ISPACE.DLL seg8:0x35b4-0x35ea]
             const int e8 = lo16(sar32(sx2, 3)), q4 = lo16(lo16(sx2) - lo16(sar32(sx2, 2)));
             blt(left + e8, top + e8, q4, q4, kBlackness);
         }
-        if (f23 != 0 && f24 != 0) {                        // [BYTES ISPACE.DLL seg8:0x35ef-0x35fe]
-            const int size = div16_or_zero(mul16(lo16(sx2), f23), 100);
-            if (f25 == 0) {                                // the label [BYTES ISPACE.DLL seg8:0x3604-0x364a]
+        if (text_size != 0 && text_on_front != 0) {                        // [BYTES ISPACE.DLL seg8:0x35ef-0x35fe]
+            const int size = div16_or_zero(mul16(lo16(sx2), text_size), 100);
+            if (text_plate == 0) {                                // the label [BYTES ISPACE.DLL seg8:0x3604-0x364a]
                 text(left + div16_or_zero(sx2, 20), top + div16_or_zero(szlo, 17), size, str, 2, F.yb, 300, 260, 100);
             } else if (!str.empty() && str[0] == 'H') {    // the plate [BYTES ISPACE.DLL seg8:0x364d-0x373c]
                 const int c = lo16(half16(sx2) + left);
@@ -755,17 +755,17 @@ struct Drawer {
                 text(c, y0 + size, size, "VOLTAGE", 3, F.yb, 192, 0, 0);  // DGROUP:0x3d
             }
         }
-        if (f21 != 0) {                                    // the vents [BYTES ISPACE.DLL seg8:0x3742-0x3868]
+        if (type_detail != 0) {                                    // the vents [BYTES ISPACE.DLL seg8:0x3742-0x3868]
             const int ymid = lo16(lo16(sar32(F.szp, 1)) + top);
-            const int w = lo16(div32_or_zero(sx2, lo16(mul16(f21, 5))));
+            const int w = lo16(div32_or_zero(sx2, lo16(mul16(type_detail, 5))));
             int x = lo16(w + left);
             const int hv = lo16(sar32(F.szp, 2));
-            for (int i = 0; i < f21; ++i) {
+            for (int i = 0; i < type_detail; ++i) {
                 brush(c0(div16_or_zero(mul16(shade, 7), 4)), 0x379f);
                 blt(x - w, ymid, w, hv + 1);
                 brush(shade_colour(hd(), col, peak, lo16(2 * shade)), 0x3805);
                 blt(x - w, ymid + hv + 1, w, hv + 1);
-                x = lo16(x + div32_or_zero(sx2 - w, lo16(f21 - 1)));
+                x = lo16(x + div32_or_zero(sx2 - w, lo16(type_detail - 1)));
             }
         }
     }
@@ -789,10 +789,10 @@ struct Drawer {
             int edge;
             if (right) {
                 edge = lo16(lo16(div32_or_zero(sxp, 2)) + centre);
-                v = sar16(lo16(div32_or_zero(lo16(yb - p.d2e) * 1800, lo16(p.c6c - p.d2e))) + 0x280, 4);
+                v = sar16(lo16(div32_or_zero(lo16(yb - p.vanish_y) * 1800, lo16(p.front_y - p.vanish_y))) + 0x280, 4);
             } else {
                 edge = lo16(centre - lo16(div32_or_zero(sxp, 2)));
-                v = sar16(lo16(div32_or_zero(mul32(lo16(yb - p.d2e), 1 << 11), lo16(p.c6c - p.d2e))) + 0x300, 4);
+                v = sar16(lo16(div32_or_zero(mul32(lo16(yb - p.vanish_y), 1 << 11), lo16(p.front_y - p.vanish_y))) + 0x300, 4);
             }
             brush(c0(div16_or_zero(lo16(v << 2), 5)), right ? 0x2fc5 : 0x3308);
             blt(right ? edge : edge - w, mid, w, h);
@@ -803,7 +803,7 @@ struct Drawer {
 
     // The cylinder ISPACE.DLL seg8:0x3874, type 3 (s6-scene.md 1.7) [BYTES ISPACE.DLL
     // seg8:0x3884-0x41f9].
-    void cylinder(i32 X, i32 Y, i32 Z, i32 SX, i32 SY, i32 SZ, int col, int peak, int L, int f21) {
+    void cylinder(i32 X, i32 Y, i32 Z, i32 SX, i32 SY, i32 SZ, int col, int peak, int L, int type_detail) {
         int t = 2;                                         // the pushed [bp+0x26] [BYTES ISPACE.DLL seg8:0x18b2]
         const i32 L2 = lo16(2 * L);                        // [BYTES ISPACE.DLL seg8:0x3884-0x388d]
         const i32 sf = p.scale(Y);
@@ -825,9 +825,9 @@ struct Drawer {
         if (Ry[1] == 0) Ry[1] = 1;                         // [BYTES ISPACE.DLL seg8:0x3b39-0x3b5d]
         if (Ry[0] == 0) Ry[0] = 1;
         auto isq = [](i32 g, i32 Q) { return isqrt3(Q, g); };  // ISPACE.DLL seg6:0x7f52
-        const i32 dc = lo16(p.c6c - p.d2e);
+        const i32 dc = lo16(p.front_y - p.vanish_y);
         auto depth_level = [&](int yi) {
-            return div32_or_zero(mul32(L2, mul32(lo16(yi - p.d2e), lo16(yi - p.d2e))), mul32(dc, dc));
+            return div32_or_zero(mul32(L2, mul32(lo16(yi - p.vanish_y), lo16(yi - p.vanish_y))), mul32(dc, dc));
         };
         // The side [BYTES ISPACE.DLL seg8:0x3b62-0x3dd3].
         for (int x = 0; static_cast<i32>(x) < sxm; x = lo16(x + t)) {
@@ -852,8 +852,8 @@ struct Drawer {
             blt(left_m + x, top_m + y[1], t, lo16(bot_m - top_m - y[1] + y[0]));
         }
         // The cross [BYTES ISPACE.DLL seg8:0x3dd6-0x3ee0].
-        if (f21 == 1) {
-            const int lv = sar16(lo16(div32_or_zero(mul32(lo16(ybf - p.d2e), 1 << 12), dc)), 4);
+        if (type_detail == 1) {
+            const int lv = sar16(lo16(div32_or_zero(mul32(lo16(ybf - p.vanish_y), 1 << 12), dc)), 4);
             brush(c0(lv), 0x3e1f);
             int A = div16_or_zero(lo16(sxm), 3);
             if ((A & 1) == 0) A = lo16(A + 1);
@@ -867,7 +867,7 @@ struct Drawer {
         t = 4;
         if (Ry[1] < 25) t = 3;
         if (Ry[1] < 12) t = 2;
-        if (!(top_m > p.d2e)) return;
+        if (!(top_m > p.vanish_y)) return;
         int pl = 0, pr = 0;
         for (int j = lo16(-Ry[1]); static_cast<i32>(j) <= Ry[1]; j = lo16(j + t)) {
             const i32 pj = div32_or_zero(mul32(j, R), Ry[1]);
@@ -903,7 +903,7 @@ struct Drawer {
     // divides by zero in the original (seg8:0x53b7); `div32_or_zero` gives 0 [DESIGN ADR 0016 decision 4]; no scene
     // has such a record.
     void triangle(const Record& r, int col, int peak, int L) {
-        const i32 k = lo16(10 * r.f21);
+        const i32 k = lo16(10 * r.type_detail);
         int x[3], yb[3], h[3];
         for (int i = 0; i < 3; ++i) {
             const i32 s = p.scale(r.size[i]);
@@ -965,9 +965,9 @@ struct Drawer {
         i32 Ry = lo16(top_f - top_m);
         if (Ry == 0) Ry = 1;
         const i32 Xl = X - div32_or_zero(SX, 2), Xr = div32_or_zero(SX, 2) + X, Yfar = SX + Y;
-        const i32 dc = lo16(p.c6c - p.d2e);
+        const i32 dc = lo16(p.front_y - p.vanish_y);
         const auto depth_level = [&](int yb) {
-            return lo16(div32_or_zero(mul32(L2, mul32(lo16(yb - p.d2e), lo16(yb - p.d2e))), mul32(dc, dc)));
+            return lo16(div32_or_zero(mul32(L2, mul32(lo16(yb - p.vanish_y), lo16(yb - p.vanish_y))), mul32(dc, dc)));
         };
         // The edge columns: the far edge, then the near edge. A sample is the circle's point at
         // x = xw; the column from the sample before to this one is drawn where the projected x
@@ -1002,7 +1002,7 @@ struct Drawer {
         }
         // The top cap, rows from the far depth to the near one [BYTES ISPACE.DLL
         // seg8:0x4bfe-0x50dd]; it starts from the last edge sample's top and x.
-        if (!(top_m > p.d2e)) return;  // signed `jg` [BYTES ISPACE.DLL seg8:0x4c1b]
+        if (!(top_m > p.vanish_y)) return;  // signed `jg` [BYTES ISPACE.DLL seg8:0x4c1b]
         const i32 Yc = R + Y;
         const i32 step = div32_or_zero(SX, Ry < 2 ? 2 : Ry);
         int cy = ct, cxl = cx, cxr = 0, pl = 0, pr = 0;
@@ -1066,9 +1066,9 @@ struct Drawer {
         const i32 L2 = lo16(2 * L);
         const i32 dx = lo16(x1 - x0);
         const int dir = dy < 0 ? -1 : 1;
-        const i32 dc = lo16(p.c6c - p.d2e);
+        const i32 dc = lo16(p.front_y - p.vanish_y);
         auto lvl = [&](int yi) {
-            return sar16(lo16(div32_or_zero(mul32(L2, mul32(lo16(yi - p.d2e), lo16(yi - p.d2e))), mul32(dc, dc))), 1);
+            return sar16(lo16(div32_or_zero(mul32(L2, mul32(lo16(yi - p.vanish_y), lo16(yi - p.vanish_y))), mul32(dc, dc))), 1);
         };
         if (dy == 0) {                                     // [BYTES ISPACE.DLL seg8:0x56ac-0x5730]
             brush(shade_colour(hd(), col, peak, lvl(ybA)), 0x56fc);
@@ -1159,8 +1159,8 @@ Render render(const fmt::Scene6600& raw, const Inputs& in) {
     if (in.ox != 0 || in.oy != 0) {
         fmt::put_le32(s.header.raw.data() + 0x5c, static_cast<std::uint32_t>(in.ox));
         fmt::put_le32(s.header.raw.data() + 0x60, static_cast<std::uint32_t>(in.oy));
-        s.header.d5c = in.ox;
-        s.header.d60 = in.oy;
+        s.header.vanish_x = in.ox;
+        s.header.vanish_y = in.oy;
     }
     // The Z delta: body word +0x51 (record 2's Z) when the count exceeds 2 and body byte +0x6b
     // (record 2's slot) is 0xec [BYTES ISPACE.DLL seg8:0xb3-0xcc].
@@ -1170,7 +1170,7 @@ Render render(const fmt::Scene6600& raw, const Inputs& in) {
         r2.raw[5] = lo8(r2.pos[2]);
         r2.raw[6] = lo8(r2.pos[2] >> 8);
     }
-    out.proj = projection(s.header, in.W, in.H, in.cx, in.cy, in.prev_d2c, in.prev_d2e);
+    out.proj = projection(s.header, in.W, in.H, in.cx, in.cy, in.prev_vanish_x, in.prev_vanish_y);
     out.devices = in.devices;  // seg8:0x5c86 [BYTES ISPACE.DLL seg8:0x23b]
     out.ramps = shade_ramps(s.header);
     if (!s.records.empty()) s.records[0].resolved = true;
@@ -1201,7 +1201,7 @@ Render render(const fmt::Scene6600& raw, const Inputs& in) {
                 text = in.strings ? clip(in.strings(r.string_id), 39) : std::string();
             } else if (r.string_id < -1) {
                 switch (r.string_id) {
-                case -13: text = cpu_text(in.devices.c70); break;  // DGROUP:0xd1c
+                case -13: text = cpu_text(in.devices.cpu_class); break;  // DGROUP:0xd1c
                 case -12: text = in.devices.video; break;  // DGROUP:0x1b34 (lstrcpy, no limit)
                 case -11: text = in.devices.sound; break;  // DGROUP:0x1b8e
                 case -10: text = in.devices.net; break;    // DGROUP:0x1be8
@@ -1211,19 +1211,19 @@ Render render(const fmt::Scene6600& raw, const Inputs& in) {
             bool draw = true;  // [bp-0x32] [BYTES ISPACE.DLL seg8:0x1634-0x16a2]
             if (r.slot < -1) draw = condition_holds(h, r.slot, in.devices);
             if (col >= 0 && draw) {  // [BYTES ISPACE.DLL seg8:0x16a7-0x181d]
-                d.box(r.pos[0], r.pos[1], r.size[1], r.size[0], r.pos[2], r.size[2], r.f21, r.f22, col, peak, L,
-                      text, r.f24, r.f25, r.f23);
+                d.box(r.pos[0], r.pos[1], r.size[1], r.size[0], r.pos[2], r.size[2], r.type_detail, r.pin_pairs, col, peak, L,
+                      text, r.text_on_front, r.text_plate, r.text_size);
             } else if (draw) {       // colour < 0, slot >= -1 [BYTES ISPACE.DLL seg8:0x17bc-0x181d]
                 d.box(r.pos[0], r.pos[1], r.size[1], r.size[0], r.pos[2], r.size[2], 0, 0, -1, -1, -1,
-                      std::string(), r.f24, r.f25, r.f23);
+                      std::string(), r.text_on_front, r.text_plate, r.text_size);
             }
             // The slot [BYTES ISPACE.DLL seg8:0x1820-0x1892].
             if (r.slot >= 0 && static_cast<std::size_t>(r.slot) < out.slots.size())
-                out.slots[static_cast<std::size_t>(r.slot)] = {d.d30.l, d.d30.t, d.d30.r, lo16(d.d30.b + 1)};
+                out.slots[static_cast<std::size_t>(r.slot)] = {d.slot_rect.l, d.slot_rect.t, d.slot_rect.r, lo16(d.slot_rect.b + 1)};
             break;
         }
         case 3:  // [BYTES ISPACE.DLL seg8:0x1895-0x192a]
-            d.cylinder(r.pos[0], r.pos[1], r.pos[2], r.size[0], r.size[1], r.size[2], col, peak, L, r.f21);
+            d.cylinder(r.pos[0], r.pos[1], r.pos[2], r.size[0], r.size[1], r.size[2], col, peak, L, r.type_detail);
             break;
         case 2:  // seg8:0x5470 twice [BYTES ISPACE.DLL seg8:0x1a58-0x1af8]
             d.line(r, col, peak, L);

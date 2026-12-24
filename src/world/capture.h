@@ -51,32 +51,32 @@ public:
     // the flight host's design_kind; rating.h DesignRating::team holds it).
     virtual std::int16_t team(int design) { return (void)design, 0; }
     // seg13:0xb6f2, the crime report: stage 4's law (ruling R3); the program logs it once.
-    virtual void seg13_b6f2(int ship, int code) { (void)ship, (void)code; }
+    virtual void crime_report(int ship, int code) { (void)ship, (void)code; }
     // seg4:0x8d3a(), the race winner (law.md, The race winner): the alive, in-play ship with
     // pool-14 byte +0x51 = 2 and the least finish dword DGROUP:0x9e60 + 4i. Races are out of the
     // stage (ruling R3) and no port writer stores +0x51 = 2, so the scan finds no finished ship
     // and returns its unwritten [bp-0xa], which reads 0, ship 0 [DESIGN ADR 0016 decision 1];
     // logged once [BYTES seg4:0x8d47-0x8db0] (M6 ports the scan with the race).
-    virtual std::int16_t seg4_8d3a() {
+    virtual std::int16_t race_winner() {
         static bool once = false;
         guard_todo(once, "the race winner: no finished ship, [bp-0xa] reads 0 (races: M6)", "seg4:0x8d3a");
         return 0;
     }
     // seg13:0xadbe(ship, 3, 0x69), the rivals' call for Pirates (callin.h call_in_program); its AX
     // word is not read here [BYTES seg13:0x32dd-0x32e9].
-    virtual void seg13_adbe(int ship, int a, int b) { (void)ship, (void)a, (void)b; }
+    virtual void call_in(int ship, int kind, int msg) { (void)ship, (void)kind, (void)msg; }
     // seg12:0xe5c(rec): the fuel tank's own dissolve step, ported by tank.h tank_dissolve
     // [BYTES seg12:0xe5c-0x129c]; the program's host (update.h CaptureForward) reaches it through
     // UpdateHost::tank_dissolve, the default does nothing (s2-capture.md 4a, verified claim 32).
-    virtual void seg12_e5c(int rec) { (void)rec; }
+    virtual void tank_dissolve(int rec) { (void)rec; }
     // seg12:0x129e(pool, rec): the pod's and the pool-6 record's dissolve, ported by pods.h
     // pod_dissolve [BYTES seg12:0x129e-0x1774]; the program's host (update.h CaptureForward)
     // reaches it through UpdateHost::pod_dissolve, the default does nothing.
-    virtual void seg12_129e(int pool, int rec) { (void)pool, (void)rec; }
+    virtual void pod_dissolve(int pool, int rec) { (void)pool, (void)rec; }
     // seg12:0x6d64(ship, weapon): a pod's weapon into a new slot, weapon_load.h load_weapon on
     // the program's weapon words and seg10:0x533a hook (weapon_load.h load_weapon_program)
     // [BYTES seg13:0x1e4e seg12:0x6d64-0x6de9] (M4 s5 WEAPONS).
-    virtual void seg12_6d64(World& w, int ship, int weapon) { load_weapon_program(w, ship, weapon); }
+    virtual void load_weapon(World& w, int ship, int weapon) { load_weapon_program(w, ship, weapon); }
 };
 
 // What the touch routine touches: the caller's collision context (the World, the wave words,
@@ -108,8 +108,9 @@ constexpr int capture_sound(std::int16_t defenders, std::uint8_t fixed, std::int
     return defenders < 2 ? 0x26 : 0x66;
 }
 
-// seg13:0x4eec(ship, v): ship word +0x82 [BYTES seg13:0x4ef7-0x4f41].
-void bump_w82(ShipRecord& s, std::int16_t v);
+// seg13:0x4eec(ship, v): raises ship word +0x82 towards 1000 (v > 0) or lowers it; what the word stands
+// for is [OPEN] (core.md) [BYTES seg13:0x4ef7-0x4f41].
+void seg13_4eec(ShipRecord& s, std::int16_t v);
 
 // seg13:0x3008(pool·256 + rec, ship): the rivals of a capture [BYTES seg13:0x3008-0x32ff].
 void rivals(CaptureCtx& c, std::int16_t pool_rec, int ship);

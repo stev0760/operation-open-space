@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "world/missile.h"
+#include "world/pilot.h"
 #include "world/world.h"
 
 namespace is::world {
@@ -20,16 +21,16 @@ WeaponImageHook& image_hook() {
 WeaponLoad load_weapon_slot(ShipRecord& s, int w) {
     WeaponLoad r;
     // l = 1; `cbw` of +0xcb, `cmp ax, [bp-4]; jle` (signed 16-bit) [BYTES seg12:0x6d72-0x6d89]
-    for (int l = 1; sbyte_at(s, 0xcb) > l; ++l) {
+    for (int l = 1; s8(s.slots) > l; ++l) {
         // `cbw` of +0xb8 + l against the word w: held, return with no write [BYTES
         // seg12:0x6d90-0x6d9a]
-        if (sbyte_at(s, 0xb8 + l) == w) return r;
+        if (ship_sb(s, pw::kWeapon0 + l) == w) return r;
     }
-    if (sbyte_at(s, 0xcb) > 9) return r;  // `jg`: ten slots [BYTES seg12:0x6da1-0x6da6]
-    set_byte_at(s, 0xcb, static_cast<std::uint8_t>(s.slots_cb() + 1));  // byte inc [BYTES seg12:0x6dad]
-    const int l = sbyte_at(s, 0xcb) - 1;                                // [BYTES seg12:0x6db1-0x6db7]
-    set_byte_at(s, 0xb8 + l, w & 0xff);                                 // lo8(w) [BYTES seg12:0x6dbf]
-    set_byte_at(s, 0xae + l, 0x14);                                     // count 20 [BYTES seg12:0x6dc6]
+    if (s8(s.slots) > 9) return r;  // `jg`: ten slots [BYTES seg12:0x6da1-0x6da6]
+    s.slots = static_cast<std::uint8_t>(s.slots + 1);  // byte inc [BYTES seg12:0x6dad]
+    const int l = s8(s.slots) - 1;                                      // [BYTES seg12:0x6db1-0x6db7]
+    set_ship_b(s, pw::kWeapon0 + l, lo8(w));                            // lo8(w) [BYTES seg12:0x6dbf]
+    set_ship_b(s, pw::kWeaponCount0 + l, 0x14);                         // count 20 [BYTES seg12:0x6dc6]
     r.added = true;
     r.slot = l;
     return r;
@@ -42,7 +43,7 @@ WeaponLoad load_weapon(World& wd, const WeaponWords& W, int ship, int w, const W
     if (!r.added) return r;
     // W(w)+0x0a with w the word argument, DGROUP:0x2f5e + 0x50·w [BYTES seg12:0x6dcb-0x6dd4];
     // seg10:0x533a(cbw(+0xb8 + l)), cdecl [BYTES seg12:0x6dd6-0x6de1]
-    if (W.word(w, 0x0a) != 0 && image) image(sbyte_at(s, 0xb8 + r.slot));
+    if (W.word(w, ww::kKind) != 0 && image) image(ship_sb(s, pw::kWeapon0 + r.slot));
     return r;
 }
 

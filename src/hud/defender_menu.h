@@ -47,7 +47,7 @@ constexpr unsigned kMenuGrayed = 0x401;   // MF_BYPOSITION | MF_GRAYED [BYTES se
 constexpr int kMenuAllItems = -1;         // the loops over GetMenuItemCount's items
 
 // seg2:0x18b8(v), the flag of a condition v [BYTES seg2:0x18c5-0x18ff].
-unsigned menu_flag(int v, int player_game_95bc, int screen_state_90f4);
+unsigned menu_flag(int v, int player_game, int screen_state);
 
 // One entry's owner words (DGROUP:0x5304 / DGROUP:0x5306 + 0x24k).
 struct DefenderOwner {

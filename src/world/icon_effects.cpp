@@ -127,16 +127,16 @@ void icon_melt_step(UpdateCtx& c, World& w, int i) {
     const int d3 = rng.rand();       // [BYTES seg7:0x4dd9]
     const int e = rng.rand();        // [BYTES seg7:0x4ded]
     IconRecord& ic = icon_at(w, i);
-    const bool own = ic.w02 != 0;    // DGROUP:0x57aa + 0x23·i [BYTES seg7:0x4e14-0x4e19]
+    const bool own = ic.flame_frame != 0;    // DGROUP:0x57aa + 0x23·i [BYTES seg7:0x4e14-0x4e19]
     const int f = own ? rng.rand() : 0;  // [BYTES seg7:0x4ed4]
     icon_draw(drip_plan(i, k.size, k.gap, c.flight.g.size, own, a, b, d3, e, f));
     if (!own) {
-        ic.w00 = sub16(ic.w00, 1);  // `dec` DGROUP:0x57a8 + 0x23·i [BYTES seg7:0x4ecd]
+        ic.effect_countdown = sub16(ic.effect_countdown, 1);  // `dec` DGROUP:0x57a8 + 0x23·i [BYTES seg7:0x4ecd]
         return;
     }
-    if (ic.w02 < 7) ic.w00 = sub16(ic.w00, 1);  // signed `jge` [BYTES seg7:0x4fc1-0x4fcc]
+    if (ic.flame_frame < 7) ic.effect_countdown = sub16(ic.effect_countdown, 1);  // signed `jge` [BYTES seg7:0x4fc1-0x4fcc]
     // seg7:0x5b68(0, i, 0) on every pass through here [BYTES seg7:0x4fd0-0x4fef]
-    if (ic.w00 < 50 && imod16(ic.w00, 5) == 0) c.host.puff(kPoolIcons, i, 0);
+    if (ic.effect_countdown < 50 && imod16(ic.effect_countdown, 5) == 0) c.host.puff(kPoolIcons, i, 0);
 }
 
 // ---- seg7:0x477e
@@ -145,7 +145,7 @@ void icon_ignite(UpdateCtx& c, World& w, int i) {
     c.host.sound(0x6a, 0, i, 1);  // seg10:0x754a(0x6a, 0, i, 1) [BYTES seg7:0x478d-0x4796]
     if (w.pools.records(kPoolIcons) == 0) return;  // [DESIGN]
     const Cell k = cell0(w);
-    icon_at(w, i).w00 = 0x59;  // 89 [BYTES seg7:0x47b4]
+    icon_at(w, i).effect_countdown = 0x59;  // 89 [BYTES seg7:0x47b4]
     IconFlamePlan p;
     p.icon = i;
     p.size = k.size;
@@ -168,8 +168,8 @@ void icon_burnt_out(UpdateCtx& c, World& w, int i) {
     c.host.puff(kPoolIcons, i, 1);  // seg7:0x5b68(0, i, 1) [BYTES seg7:0x5040-0x504c]
     c.host.puff(kPoolIcons, i, 1);  // [BYTES seg7:0x504e-0x505a]
     x.h.icon_gone(i, 0);            // seg7:0x5ae8(i, 0) [BYTES seg7:0x505c-0x5062]
-    x.h.column_row(0, i);           // seg7:0x65aa(0, i) [BYTES seg7:0x5068-0x506e]
-    seg8_99ce(x, 0, i, -1, -1, 1);  // [BYTES seg7:0x5074-0x507f]
+    x.h.refresh_object(0, i);       // seg7:0x65aa(0, i) [BYTES seg7:0x5068-0x506e]
+    defender_hit_tail(x, 0, i, -1, -1, 1);  // [BYTES seg7:0x5074-0x507f]
 }
 
 // ---- the backup slot 32: seg7:0x5660, seg7:0x56ba, seg10:0x506c
@@ -197,7 +197,7 @@ void icon_backup_all(World& w) {
 void icon_overlay(CollideCtx& x, int i, int k) {
     World& w = x.w;
     // i outside the 8 records: the port draws and writes nothing [DESIGN].
-    if (i >= 0 && i < kIconRecords && icon_at(w, i).w00 == 0) {  // [BYTES seg7:0x2521-0x252a]
+    if (i >= 0 && i < kIconRecords && icon_at(w, i).effect_countdown == 0) {  // [BYTES seg7:0x2521-0x252a]
         const ObjectRecord& I = obj(w, kPoolIcons, i);
         IconOverlayPlan p;
         p.icon = i;
@@ -207,10 +207,10 @@ void icon_overlay(CollideCtx& x, int i, int k) {
         p.x = add16(mul16(add16(p.gap, p.size), static_cast<std::int16_t>(i)), p.gap);
         p.level = x.g.size;
         icon_draw(p);  // [BYTES seg7:0x2558-0x25ec]
-        w.dir().set_byte(0x1c8 + ix(i), k + 1);  // [BYTES seg7:0x2612-0x2628]
-        if (k == 0) obj(w, kPoolIcons, i).b53 = 2;  // [BYTES seg7:0x262d-0x2637]
+        w.dir().set_byte(nav::kDirIconOverlay + ix(i), k + 1);  // [BYTES seg7:0x2612-0x2628]
+        if (k == 0) obj(w, kPoolIcons, i).capturable = 2;  // [BYTES seg7:0x262d-0x2637]
     }
-    x.h.column_row(0, i);  // seg7:0x65aa(0, i) [BYTES seg7:0x263c-0x2642]
+    x.h.refresh_object(0, i);  // seg7:0x65aa(0, i) [BYTES seg7:0x263c-0x2642]
 }
 
 // ---- seg7:0x4a38's pool-5 cases
@@ -231,33 +231,33 @@ void icon_pool5_hit(UpdateCtx& c, World& w, int R, int icon) {
             icon_restore(x, icon);                            // seg7:0x5660 [BYTES seg7:0x4b06]
             if (owner.shooter_pool == g.ship_pool) {          // [BYTES seg7:0x4b0a-0x4b24]
                 ShipRecord& s = ship_at(w, owner.shooter_rec);
-                s.w36 = 2;  // DGROUP:0x70c6
-                s.w38 = 2;  // DGROUP:0x70c8
+                s.est_act = 2;  // DGROUP:0x70c6
+                s.goal_act = 2;  // DGROUP:0x70c8
             }
             return;
         }
         IconRecord& ic = icon_at(w, icon);
-        if (ic.w02 != 0) return;  // burning already [BYTES seg7:0x4b2b-0x4b36]
-        ic.w02 = 2;               // [BYTES seg7:0x4b39]
+        if (ic.flame_frame != 0) return;  // burning already [BYTES seg7:0x4b2b-0x4b36]
+        ic.flame_frame = 2;               // [BYTES seg7:0x4b39]
         set_icon_burn_until(w, icon, g.now + 4000u);  // [BYTES seg7:0x4b3f-0x4b49]
         const ObjectRecord& I = obj(w, kPoolIcons, icon);
         // A computer ship of the literal pool 14 that wants this icon [BYTES seg7:0x4b4e-0x4b95]
-        if (I.damage == 0 && I.b53 == 1 && owner.shooter_pool == 0xe) {
+        if (I.damage == 0 && I.capturable == 1 && owner.shooter_pool == 0xe) {
             const ShipRecord& s = ship_at(w, owner.shooter_rec);
-            if (s.w32 == 0 && s.w34 == icon && s.w38 == 1) x.h.seg13_b6f2(owner.shooter_rec, 1);
+            if (s.goal_pool == 0 && s.goal_rec == icon && s.goal_act == 1) x.h.crime_report(owner.shooter_rec, 1);
         }
         icon_ignite(c, w, icon);                // seg7:0x477e [BYTES seg7:0x4ba1]
-        obj(w, kPoolIcons, icon).b53 = 0;       // [BYTES seg7:0x4ba5 seg7:0x4c4b-0x4c4f]
+        obj(w, kPoolIcons, icon).capturable = 0;       // [BYTES seg7:0x4ba5 seg7:0x4c4b-0x4c4f]
         return;
     }
     if (mass != 0xc8) return;  // [BYTES seg7:0x4bb9-0x4bbf]
     IconRecord& ic = icon_at(w, icon);
-    if (ic.w02 > 0) {  // SNOWBALL on a burning icon: put out [BYTES seg7:0x4bc3-0x4bcc]
-        ic.w00 = 0;    // [BYTES seg7:0x4bd0]
-        ic.w02 = 0;    // [BYTES seg7:0x4bd4]
+    if (ic.flame_frame > 0) {  // SNOWBALL on a burning icon: put out [BYTES seg7:0x4bc3-0x4bcc]
+        ic.effect_countdown = 0;    // [BYTES seg7:0x4bd0]
+        ic.flame_frame = 0;    // [BYTES seg7:0x4bd4]
         obj(w, kPoolIcons, icon).flame = 0xfe;  // [BYTES seg7:0x4be0]
         for (int k = 0; k < 4; ++k) c.host.puff(kPoolIcons, icon, 1);  // [BYTES seg7:0x4be8-0x4bfd]
-        obj(w, kPoolIcons, icon).b53 = 1;       // [BYTES seg7:0x4c07]
+        obj(w, kPoolIcons, icon).capturable = 1;       // [BYTES seg7:0x4c07]
         c.host.sound(0x76, 0, icon, 1);         // [BYTES seg7:0x4c0c-0x4c15]
         icon_backup(w, icon);                   // seg7:0x56ba [BYTES seg7:0x4c21]
         return;
@@ -265,7 +265,7 @@ void icon_pool5_hit(UpdateCtx& c, World& w, int R, int icon) {
     if (heat() < 0) return;  // [BYTES seg7:0x4c27-0x4c34]
     icon_overlay(x, icon, 1);                   // seg7:0x2512(icon, 1) [BYTES seg7:0x4c3c]
     obj(w, kPoolIcons, icon).flame = 0x9c;      // -100 [BYTES seg7:0x4c46]
-    obj(w, kPoolIcons, icon).b53 = 0;           // [BYTES seg7:0x4c4b-0x4c4f]
+    obj(w, kPoolIcons, icon).capturable = 0;           // [BYTES seg7:0x4c4b-0x4c4f]
 }
 
 void release_icon_images() {

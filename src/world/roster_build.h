@@ -49,7 +49,7 @@ struct RosterWords {
     // DGROUP:0x3824, the 8 x 8 team table of ISPACE.DLL #5600 135 (seg10:0x38e0), word 8a + b;
     // the program copies dialogs::session().table in before each placement [DESIGN].
     std::array<std::int16_t, 64> team_table{};
-    // DGROUP:0x9336 + ... are World's (w9336, opponents, w932c, w9346, w992, w994, w4f1c).
+    // DGROUP:0x9336 + ... are World's (teammates, opponents, patrol_wanted, warrant, budget_spent, avenger_count, avengers).
 };
 RosterWords& roster_words();
 
@@ -73,7 +73,7 @@ public:
     // seg13:0x218a(team, buf): INI [Teams] Team<team + 1> (seg9:0x5c00).
     virtual std::string team_name(int team) = 0;
     virtual void beep() {}                        // USER MessageBeep(0) [BYTES seg14:0xe69-0xe76]
-    // DGROUP:0x95a8, set by the demo player's death (seg16:0xaea, effects.h dg_95a8); seg14:0x0
+    // DGROUP:0x95a8, set by the demo player's death (seg16:0xaea, effects.h demo_death); seg14:0x0
     // reads and clears it [BYTES seg14:0x10-0x4c].
     virtual std::int16_t demo_death() { return 0; }
     virtual void clear_demo_death() {}
@@ -149,9 +149,9 @@ int demo_ship(const World& w, const fmt::MasterShp& ships, const fmt::MasterBod&
 int ship_with_roster(const World& w, int r, int last);
 // seg14:0x2300(kind, slot): the best MASTER.SHP design for a new ship; never -1 (verify O11).
 // Kind 0 is roster.h pick_main_ship's; kinds 1 (teammate), 2 (Patrol), 3 (Interceptor), 4 (other
-// teams), 5 (Terminator). Sets World::w95b4.
+// teams), 5 (Terminator). Sets World::new_ship_score.
 int pick_design(World& w, RosterHost& h, int kind, int slot);
-// seg14:0x3274(kind, slot): the best known roster record, -1 below -999; sets World::w95b2.
+// seg14:0x3274(kind, slot): the best known roster record, -1 below -999; sets World::known_ship_score.
 int pick_known(World& w, RosterHost& h, int kind, int slot);
 // seg14:0xdd6(slot, shp, r0): a new record (DGROUP:0x95b4 > DGROUP:0x95b2) or the known r0;
 // ship slot +0xd6 = it, DGROUP:0x992 += 40. Returns the record.

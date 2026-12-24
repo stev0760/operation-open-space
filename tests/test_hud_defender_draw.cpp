@@ -117,7 +117,7 @@ TEST_CASE("defender picture: seg13:0x5c22 case 2 at Size 1, MERGECOPY from slot 
     in.obj.size = 14;
     in.obj.gap = 2;
     in.obj.src_y = 18;  // the damaged row the mover wrote
-    in.obj_w28 = 6;     // heading 6
+    in.obj_frame = 6;     // heading 6
     const hud::PoolPicture p = hud::plan_pool_picture(in, 15, 2);
     REQUIRE(p.picture);
     CHECK(p.slot == 0);
@@ -151,7 +151,7 @@ TEST_CASE("virus picture: seg13:0x5c22 case 9 at Size 1, SRCCOPY from slot 0x16"
     in.obj.size = 38;
     in.obj.gap = 4;
     in.obj.src_y = 4;
-    in.obj_w28 = 8;  // the frame +0x28, angle / 100
+    in.obj_frame = 8;  // the frame +0x28, angle / 100
     const hud::PoolPicture p = hud::plan_pool_picture(in, 0, 0);
     REQUIRE(p.picture);
     CHECK(p.slot == 0x16);
@@ -172,18 +172,18 @@ TEST_CASE("virus picture: seg13:0x5c22 case 9 at Size 1, SRCCOPY from slot 0x16"
 TEST_CASE("defender and virus target texts: seg3:0xf4") {
     // An icon's defender: "Defender" and "Icon 2" (string 152 less its "^N").
     hud::TargetLines t = hud::defender_target_lines("Defender^N", "", 0, 2, "Icon ^N", "SKY TALON");
-    CHECK(t.t8718 == "Defender");
-    CHECK(t.t960a == "Icon 2");
-    CHECK(t.t9628.empty());
+    CHECK(t.target_name == "Defender");
+    CHECK(t.target_affiliation == "Icon 2");
+    CHECK(t.target_title.empty());
     // A ship's defender: the owner ship's design name [ORACLE ships-0006] "Defender / SKY TALON".
     t = hud::defender_target_lines("Defender^N", "", 14, 0, "Icon ^N", "SKY TALON");
-    CHECK(t.t8718 == "Defender");
-    CHECK(t.t960a == "SKY TALON");
+    CHECK(t.target_name == "Defender");
+    CHECK(t.target_affiliation == "SKY TALON");
     // A virus [ORACLE hazards-0001]: "Virus".
     t = hud::virus_target_lines("Virus^N");
-    CHECK(t.t8718 == "Virus");
-    CHECK(t.t960a.empty());
-    CHECK(t.t9628.empty());
+    CHECK(t.target_name == "Virus");
+    CHECK(t.target_affiliation.empty());
+    CHECK(t.target_title.empty());
 }
 
 #ifdef _WIN32
@@ -233,7 +233,7 @@ TEST_CASE("defender picture golden: the target display's 13 x 13 defender, GDI's
     in.obj.size = 14;
     in.obj.gap = 2;
     in.obj.src_y = 2;
-    in.obj_w28 = 9;
+    in.obj_frame = 9;
     const hud::PoolPicture q = hud::plan_pool_picture(in, 15, 3);
     REQUIRE(q.dx == 164);
     REQUIRE(q.dy == 720);

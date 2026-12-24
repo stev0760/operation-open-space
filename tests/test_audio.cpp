@@ -478,22 +478,22 @@ TEST_CASE("audio: id 0x6f loops 20 times (21 plays) on WaveMix, forever on one c
 TEST_CASE("audio: the two-step sequences of seg10:0x754a and seg10:0x7b48") {
     Rig rig;
     auto& e = rig.eng;
-    e.wrap_754a(0x6a, 0, 0, 0, 1000);  // 0x20, then 0x21 after 1000 ms
+    e.play_at(0x6a, 0, 0, 0, 1000);  // 0x20, then 0x21 after 1000 ms
     CHECK(e.priority_id() == 0x20);
     CHECK(e.pending_id() == 0x21);
     CHECK(e.pending_deadline() == 2000);
-    e.wrap_7b48(2000);  // not yet past
+    e.frame(2000);  // not yet past
     CHECK(e.pending_id() == 0x21);
-    e.wrap_7b48(2001);
+    e.frame(2001);
     CHECK(e.pending_id() == 0);
     CHECK(e.pending_deadline() == 0);
     CHECK(e.priority_id() == 0x21);
 
     // Another sound in between drops a follow-up below 0x38 with one INSPACE channel.
     Rig r2;
-    r2.eng.wrap_754a(0x71, 0, 0, 0, 1000);  // 0x24 then 0x25
-    r2.eng.wrap_744c(0x13, 1100);
-    r2.eng.wrap_7b48(1700);
+    r2.eng.play_at(0x71, 0, 0, 0, 1000);  // 0x24 then 0x25
+    r2.eng.play(0x13, 1100);
+    r2.eng.frame(1700);
     CHECK(r2.eng.pending_id() == 0);
     bool played25 = false;
     for (int c = 0; c < 4; ++c) played25 |= r2.eng.record(c).id == 0x25;
@@ -501,9 +501,9 @@ TEST_CASE("audio: the two-step sequences of seg10:0x754a and seg10:0x7b48") {
 
     // A follow-up of 0x66 always plays.
     Rig r3;
-    r3.eng.wrap_754a(0x74, 0, 0, 0, 1000);  // 0x42 then 0x66
-    r3.eng.wrap_744c(0x13, 1100);
-    r3.eng.wrap_7b48(1401);
+    r3.eng.play_at(0x74, 0, 0, 0, 1000);  // 0x42 then 0x66
+    r3.eng.play(0x13, 1100);
+    r3.eng.frame(1401);
     bool voice = false;
     for (int c = 0; c < 4; ++c) {
         const int id = r3.eng.record(c).id;
@@ -513,15 +513,15 @@ TEST_CASE("audio: the two-step sequences of seg10:0x754a and seg10:0x7b48") {
 
     // 0x6e and the looping ids clear a pending follow-up.
     Rig r4;
-    r4.eng.wrap_754a(0x6b, 0, 0, 0, 1000);
-    r4.eng.wrap_754a(0x6e, 0, 0, 0, 1001);
+    r4.eng.play_at(0x6b, 0, 0, 0, 1000);
+    r4.eng.play_at(0x6e, 0, 0, 0, 1001);
     CHECK(r4.eng.pending_deadline() == 0);
 
     // seg10:0x744c: 0x69 first, so every sound resets the priority.
     Rig r5;
-    r5.eng.wrap_744c(0x20, 100);
+    r5.eng.play(0x20, 100);
     CHECK(r5.eng.priority_id() == 0x20);
-    r5.eng.wrap_744c(0x13, 100);
+    r5.eng.play(0x13, 100);
     CHECK(r5.eng.priority_id() == 0x13);
 }
 

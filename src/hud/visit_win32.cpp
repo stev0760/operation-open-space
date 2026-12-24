@@ -48,9 +48,9 @@ std::optional<world::LandingSlots> VisitGdi::landing_scene(const world::VisitLay
     // Step 5's DGROUP:0x92d6 = trunc(22 H / 100) (seg5:0x110) and DGROUP:0x92d8 = H - 10 [BYTES
     // seg15:0x314b-0x318f]; DGROUP:0x92de is the scene's slot 0 bottom + 1 (step 7), the client
     // height without a scene [DESIGN] (M4 s6 PAD, for the jet).
-    d92d6 = lo16(22 * l.H / 100);
-    d92d8 = lo16(l.H - 10);
-    d92de = l.H;
+    end_y = lo16(22 * l.H / 100);
+    start_y = lo16(l.H - 10);
+    clip_bottom = l.H;
     std::optional<world::LandingSlots> out;
     if (render && x && scene) {  // DGROUP:0x928 [BYTES seg15:0x3192-0x3199]
         // seg10:0x9526(out, handle, 105, 0, 0, 0, 0, W, H, 0, 0, 0) [BYTES seg15:0x31e0-0x320b]
@@ -62,8 +62,8 @@ std::optional<world::LandingSlots> VisitGdi::landing_scene(const world::VisitLay
             // out +6, out +0xa [BYTES seg15:0x3248-0x325a]; step 7's DGROUP:0x92de and DGROUP:0x92d6
             // [BYTES seg15:0x34f9] (M4 s6 PAD, binding 10).
             out = world::LandingSlots{r.slots[0].b, r.slots[1].t};
-            d92de = out->bottom;
-            d92d6 = lo16(out->top - 40);
+            clip_bottom = out->bottom;
+            end_y = lo16(out->top - 40);
         }
     }
     // Step 9: seg15:0x1a42, the ship and the jet's frames, with or without the fast flag [BYTES
@@ -88,11 +88,11 @@ int VisitGdi::incoming(int first) {
     const int W = g->logical_width();
     const Frame& f0 = tab_[0];
     if (first != 0) {
-        j.y10 = lo16(10 * d92d8);
+        j.y10 = lo16(10 * start_y);
         j.phase = 0;
-        j.clip = {0, 0, W, d92de};                 // DGROUP:0x3cb0 ... 0x3cb6
+        j.clip = {0, 0, W, clip_bottom};           // DGROUP:0x3cb0 ... 0x3cb6
         work_ = g->create_image(f0.w, f0.h + 15);  // seg15:0x3bfa(frame 0's w, h + 15)
-        j.step = div16_or_zero(d92d8 - d92d6, 16);
+        j.step = div16_or_zero(start_y - end_y, 16);
         j.speed = 150;
         j.idx = 0;
         j.level = 100;
@@ -133,10 +133,10 @@ int VisitGdi::incoming(int first) {
         frame(tab_[15], 2);
         BitBlt(s, r.left, r.top, r.right - r.left, r.bottom - r.top, w, 0, 0, SRCCOPY);
         j.y10 = lo16(j.y10 + div16_or_zero(lo16(2 * j.speed), 20));
-        return j.y10 > lo16(10 * (d92d6 + 44)) ? 1 : 0;
+        return j.y10 > lo16(10 * (end_y + 44)) ? 1 : 0;
     }
     const int old = j.idx;
-    j.idx = std::clamp<int>(div16_or_zero(div16_or_zero(j.y10, -10) + d92d8 - 55, j.step), 0, 15);  // (verified claim 63)
+    j.idx = std::clamp<int>(div16_or_zero(div16_or_zero(j.y10, -10) + start_y - 55, j.step), 0, 15);  // (verified claim 63)
     const int y = div16_or_zero(j.y10, 10);
     if (first != 0) j.prevy = y;
     if (old < j.idx && j.phase == 0) {  // the fade [BYTES seg15:0x3e47-0x3eb5] (verified claim 68)
@@ -158,7 +158,7 @@ int VisitGdi::incoming(int first) {
     BitBlt(s, r.left, r.top, r.right - r.left, r.bottom - r.top, w, 0, 0, SRCCOPY);
     j.prevy = y;
     j.y10 = lo16(j.y10 + div16_or_zero(lo16(2 * j.speed), -3));  // [BYTES seg15:0x42ac-0x42de] (verified claim 66)
-    if (j.y10 < lo16(10 * d92d6)) {
+    if (j.y10 < lo16(10 * end_y)) {
         j.y10 = lo16(j.y10 - 20);
         j.speed = 200;
         j.phase = 1;
@@ -190,7 +190,7 @@ void VisitGdi::jet_frames(const world::VisitLayout& l) {
     frames_mask_ = g->mask(*frames_);  // [BYTES seg15:0x1e24]
 }
 
-// seg15:0x20ca (gfx/launch_ship.h ship_20ca) from the player's design, ship and roster records.
+// seg15:0x20ca (gfx/launch_ship.h build_visit_ship) from the player's design, ship and roster records.
 void VisitGdi::build_ship() {
     gfx::Gfx* g = gfx_();
     body_.reset();
@@ -198,7 +198,7 @@ void VisitGdi::build_ship() {
     flameless_.reset();
     sz_ = 0;
     if (!g || !ship_look) return;
-    const gfx::LaunchShip sh = gfx::ship_20ca(*g, ship_look(), todo);
+    const gfx::LaunchShip sh = gfx::build_visit_ship(*g, ship_look(), todo);
     body_ = sh.body;
     square_ = sh.square;
     flameless_ = sh.flameless;
@@ -213,7 +213,7 @@ void VisitGdi::rebuild_ship() {
     if (!g || !main_ship_art) return;
     const std::optional<gfx::LaunchShipArt> art = main_ship_art();
     if (!art) return;
-    const gfx::LaunchShip sh = gfx::ship_2a08(*g, *art, todo);
+    const gfx::LaunchShip sh = gfx::build_pad_ship(*g, *art, todo);
     body_ = sh.body;
     square_ = sh.square;
 }

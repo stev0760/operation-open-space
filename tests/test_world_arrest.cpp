@@ -10,6 +10,7 @@
 
 #include "doctest.h"
 #include "shell/rng.h"
+#include "world/design_words.h"
 #include "world/flight.h"
 #include "world/gate_exit.h"
 #include "world/law.h"
@@ -34,13 +35,13 @@ public:
     std::int16_t hook_after_throw = 10;  // the pool-14 object +0x36 seg4:0x584c leaves (10: the hook flies)
 
     std::int16_t design_word(int n, int off) override {
-        if (off == 0x38 && n >= 0 && n < 8) return team[static_cast<std::size_t>(n)];
+        if (off == desw::kTeam && n >= 0 && n < 8) return team[static_cast<std::size_t>(n)];
         return 0;
     }
     void message(int to, int pool, int rec, int code) override { msgs.emplace_back(to, pool, rec, code); }
     void weapon_use(int k, int s, int life) override {
         throws.emplace_back(k, s, life);
-        if (w) w->pools.rec(kPoolShips, s).w36 = hook_after_throw;
+        if (w) w->pools.rec(kPoolShips, s).held_pool = hook_after_throw;
     }
     void send_defenders(int i, int p, int r) override { defenders.emplace_back(i, p, r); }
     void target(int s, int p, int r) override { targets.emplace_back(s, p, r); }
@@ -66,7 +67,7 @@ struct Rig {
         host.team = {2, 3, 0, 7, 0, 0, 0, 0};
         g.now = 1000000;
         g.player = 0;
-        g.demo = 1;  // a player game (DGROUP:0x95bc != 0)
+        g.player_game = 1;  // a player game (DGROUP:0x95bc != 0)
         g.last_ship = 3;
         g.game_frames = 1482;
         w.player = 0;
@@ -77,8 +78,8 @@ struct Rig {
         w.pools.set_in_use(kPoolShips, 4);
         for (int i = 0; i < kShipCount; ++i) {
             w.ships[static_cast<std::size_t>(i)].design_index = static_cast<std::int16_t>(i);
-            w.ships[static_cast<std::size_t>(i)].bec = 1;
-            o(i).w36 = -1;
+            w.ships[static_cast<std::size_t>(i)].alive = 1;
+            o(i).held_pool = -1;
             o(i).owner_pool = -1;
         }
         Pilot E = p(3);
@@ -90,20 +91,20 @@ struct Rig {
         E.one_shot(1);
         E.order_until(g.now + 5000u);
         E.slots(1);
-        set_ship_b(s(3), 0xb8 + 1, 15);  // HANDCUFFS, weapon 15
+        s(3).weapon[1] = 15;  // HANDCUFFS, weapon 15
         away();
         ContactWords& cw = contact_words();
-        cw.ba163 = 2;
-        cw.da147 = 0;
-        cw.wa14b = 0;
-        law_words().ba162 = 0;
+        cw.current_crime = 2;
+        cw.arrest_frame = 0;
+        cw.arrest_wave = 0;
+        law_words().arrest_officer = 0;
     }
     ~Rig() {
         ContactWords& cw = contact_words();
-        cw.ba163 = 0;
-        cw.da147 = 0;
-        cw.wa14b = 0;
-        law_words().ba162 = 0;
+        cw.current_crime = 0;
+        cw.arrest_frame = 0;
+        cw.arrest_wave = 0;
+        law_words().arrest_officer = 0;
     }
     ShipRecord& s(int i) { return w.ships[static_cast<std::size_t>(i)]; }
     Pilot p(int i) { return pilot(w.ships, i); }
@@ -140,10 +141,10 @@ TEST_CASE("seg13:0xa98a: the approach, line 552 with the arrest record, the thro
     REQUIRE(r.host.msgs.size() == 1);
     CHECK(r.host.msgs[0] == Msg{0, 14, 3, 0x3d});
     CHECK(E.one_shot() == 0);
-    CHECK(contact_words().da147 == 1482u);
-    CHECK(contact_words().wa14b == 3);
-    CHECK(r.w.ba161 == 2);
-    CHECK(law_words().ba162 == 3);
+    CHECK(contact_words().arrest_frame == 1482u);
+    CHECK(contact_words().arrest_wave == 3);
+    CHECK(r.w.arrest_crime == 2);
+    CHECK(law_words().arrest_officer == 3);
     // The player in a player game does not answer (B3): its words +0x52 ... +0x58 stay 0, as the
     // player's record reads through the ten arrests of ships-0004 a3 [ORACLE ships-0004]; the
     // HANDCUFFS of slot 1 fly.
@@ -153,7 +154,7 @@ TEST_CASE("seg13:0xa98a: the approach, line 552 with the arrest record, the thro
     CHECK(r.p(0).order_by() == 0);
     REQUIRE(r.host.throws.size() == 1);
     CHECK(r.host.throws[0] == std::make_tuple(1, 3, 0));
-    CHECK(r.o(3).w36 == 10);
+    CHECK(r.o(3).held_pool == 10);
     // While the hook flies: +0xed = 0 is the gate estimate (12, 0), and the tail keeps 0: the
     // goal flips (14, P) <-> (12, 0) with +0x36 3 <-> 2 [ORACLE ships-0003].
     r.replan();
@@ -165,17 +166,17 @@ TEST_CASE("seg13:0xa98a: the approach, line 552 with the arrest record, the thro
     CHECK(r.host.throws.size() == 1);
     // A miss (the hook back to -1): the tail re-arms +0xed = 1; the next re-plan inside 250
     // cells says 552 again and rewrites the record (k1: 1482, 1676, 1866, ...).
-    r.o(3).w36 = -1;
+    r.o(3).held_pool = -1;
     r.replan();
     CHECK(E.one_shot() == 1);
     r.g.game_frames = 1676;
     r.replan();
     CHECK(r.host.msgs.size() == 2);
-    CHECK(contact_words().da147 == 1676u);
+    CHECK(contact_words().arrest_frame == 1676u);
     CHECK(r.host.throws.size() == 2);
     // The hold: the Interceptor's object (+0x36, +0x38) = (14, 0): to gate 0, +0xed stays 0.
-    r.o(3).w36 = 14;
-    r.o(3).w38 = 0;
+    r.o(3).held_pool = 14;
+    r.o(3).held_rec = 0;
     r.replan();
     CHECK(E.est_pool() == 12);
     CHECK(E.est_rec() == 0);
@@ -196,7 +197,7 @@ TEST_CASE("seg13:0xa9c6: the prisoner resists; crime 7; 553; the re-arrest and 5
     P.goal_pool(14);
     P.goal_rec(3);
     P.goal_act(1);
-    E.hit(0, 100);
+    E.hit_stamp(0, 100);
     E.order_until(r.g.now);  // not below now: `jb` [BYTES seg13:0xa9e3-0xa9e8]
     r.replan();
     CHECK(E.order() == 0x16);  // not yet
@@ -209,15 +210,15 @@ TEST_CASE("seg13:0xa9c6: the prisoner resists; crime 7; 553; the re-arrest and 5
     CHECK(r.host.throws.size() == 1);
     r.host.msgs.clear();
     E.one_shot(0);
-    E.hit(3, 7);
+    E.hit_stamp(3, 7);
     E.order_until(r.g.now - 1u);
-    r.w.ba14d[7] = 0;
+    r.w.crimes[7] = 0;
     r.replan();
     CHECK(E.order() == 0x17);
     CHECK(E.one_shot() == 1);  // 0 -> 1; 2 or -1 -> 2
     CHECK(E.order_until() == r.g.now + 20000u);
     CHECK(E.replan_at() == r.g.now);
-    CHECK(r.w.ba14d[7] == 1);  // DGROUP:0xa154 [BYTES seg13:0xaa22]
+    CHECK(r.w.crimes[7] == 1);  // DGROUP:0xa154 [BYTES seg13:0xaa22]
     CHECK(r.host.msgs.empty());
     // Terminate: 553 "Alright Tough Guy, I'll Resort To Force." to the player, attack.
     r.replan();
@@ -244,21 +245,21 @@ TEST_CASE("seg13:0xa9c6: the prisoner resists; crime 7; 553; the re-arrest and 5
     CHECK(r.host.throws.size() == 1);
     // Resisting again with +0xed = -1 keeps 2.
     P.goal_act(1);
-    r.o(3).w36 = -1;
+    r.o(3).held_pool = -1;
     E.one_shot(-1);
     E.order_until(r.g.now - 1u);
     r.replan();
     CHECK(E.order() == 0x17);
     CHECK(E.one_shot() == 2);
-    CHECK(r.w.ba14d[7] == 2);
+    CHECK(r.w.crimes[7] == 2);
 }
 
 TEST_CASE("seg13:0xab28: a computer prisoner fights or leaves; the player in the demo answers") {
-    const auto arrest = [](std::int16_t team, std::int8_t b5e, int t, std::int16_t demo) {
+    const auto arrest = [](std::int16_t team, std::int8_t cls, int t, std::int16_t demo) {
         Rig r;
         r.host.team[1] = team;
-        r.g.demo = demo;
-        set_ship_sb(r.s(t), pw::kClass, b5e);
+        r.g.player_game = demo;
+        set_ship_sb(r.s(t), pw::kClass, cls);
         Pilot E = r.p(3);
         E.order_rec(static_cast<std::int16_t>(t));
         r.o(3).x = static_cast<std::int16_t>(r.o(t).x + 8 * 10);
@@ -314,21 +315,21 @@ TEST_CASE("seg13:0xa9b3: the target gone; the tail's unwritten [bp-8]; the slot 
     E.order_rec(1);
     E.one_shot(0);
     r.o(1).state = 1;  // ship 1 out of play
-    r.o(3).w36 = 14;   // the cuffs hold ship 2
-    r.o(3).w38 = 2;
+    r.o(3).held_pool = 14;   // the cuffs hold ship 2
+    r.o(3).held_rec = 2;
     r.replan();
     CHECK(E.est_pool() == 12);
     CHECK(E.est_rec() == 0);
     CHECK(E.one_shot() == 1);  // [bp-8] read as 0 != 2 [DESIGN ADR 0016 decision 1]
     E.one_shot(0);
-    r.o(3).w38 = 0;  // holding ship 0: equal to the 0 read
+    r.o(3).held_rec = 0;  // holding ship 0: equal to the 0 read
     r.replan();
     CHECK(E.one_shot() == 0);
     // Dead: the same.
     Rig d;
     Pilot D = d.p(3);
     D.order_rec(1);
-    d.s(1).bec = 0;
+    d.s(1).alive = 0;
     d.at_cells(10);
     d.replan();
     CHECK(D.est_pool() == 12);
@@ -342,8 +343,8 @@ TEST_CASE("seg13:0xa9b3: the target gone; the tail's unwritten [bp-8]; the slot 
     CHECK(s.host.throws.empty());
     Rig t;
     t.p(3).slots(2);
-    set_ship_b(t.s(3), 0xb8 + 1, 0);
-    set_ship_b(t.s(3), 0xb8 + 2, 15);  // the byte at +0xcb's index is tested too
+    t.s(3).weapon[1] = 0;
+    t.s(3).weapon[2] = 15;  // the byte at +0xcb's index is tested too
     t.at_cells(10);
     t.replan();
     REQUIRE(t.host.throws.size() == 1);
@@ -359,12 +360,12 @@ TEST_CASE("seg12:0x23fd-0x24b1: the prisoner's gate passage sets DGROUP:0x93a4")
         w.last_ship = 3;
         for (int i = 0; i < 4; ++i) {
             w.ships[static_cast<std::size_t>(i)].design_index = static_cast<std::int16_t>(i);
-            w.ships[static_cast<std::size_t>(i)].bec = 1;
+            w.ships[static_cast<std::size_t>(i)].alive = 1;
             ObjectRecord& o = w.pools.rec(kPoolShips, i);
             o.state = 0;
             o.on_screen = 0;
             o.owner_pool = -1;
-            o.w36 = -1;
+            o.held_pool = -1;
         }
         w.design_ratings[3].team = 7;
         w.design_ratings[1].team = 3;
@@ -374,29 +375,29 @@ TEST_CASE("seg12:0x23fd-0x24b1: the prisoner's gate passage sets DGROUP:0x93a4")
         World w;
         rig(w);
         ShipRecord& I = w.ships[3];
-        I.w54 = 14;
-        I.w56 = 0;
-        w.pools.rec(kPoolShips, 3).w36 = 14;
-        w.pools.rec(kPoolShips, 3).w38 = 0;
+        I.order_pool = 14;
+        I.order_rec = 0;
+        w.pools.rec(kPoolShips, 3).held_pool = 14;
+        w.pools.rec(kPoolShips, 3).held_rec = 0;
         GateExitCtx c{w, 500000u, h, nullptr};
         gate_exit(c, kPoolShips, 3);
         CHECK(w.pools.rec(kPoolShips, 3).state == 1);
         CHECK(w.pools.rec(kPoolShips, 0).state == 1);  // the prisoner with it
-        CHECK(w.w1e80 == 501000u);
-        CHECK(w.w93a4 == 1);
+        CHECK(w.wave_end_due == 501000u);
+        CHECK(w.hall_of_justice == 1);
     }
     {
         // A holder of another team takes nothing through.
         World w;
         rig(w);
-        w.ships[1].w54 = 14;
-        w.ships[1].w56 = 0;
-        w.pools.rec(kPoolShips, 1).w36 = 14;
-        w.pools.rec(kPoolShips, 1).w38 = 0;
+        w.ships[1].order_pool = 14;
+        w.ships[1].order_rec = 0;
+        w.pools.rec(kPoolShips, 1).held_pool = 14;
+        w.pools.rec(kPoolShips, 1).held_rec = 0;
         GateExitCtx c{w, 500000u, h, nullptr};
         gate_exit(c, kPoolShips, 1);
         CHECK(w.pools.rec(kPoolShips, 0).state == 0);
-        CHECK(w.w93a4 == 0);
+        CHECK(w.hall_of_justice == 0);
     }
     {
         // The player passing on its own while held by an Enforcer: only the flag (k5).
@@ -406,8 +407,8 @@ TEST_CASE("seg12:0x23fd-0x24b1: the prisoner's gate passage sets DGROUP:0x93a4")
         w.pools.rec(kPoolShips, 0).owner_rec = 3;
         GateExitCtx c{w, 500000u, h, nullptr};
         gate_exit(c, kPoolShips, 0);
-        CHECK(w.w93a4 == 1);
-        CHECK(w.w1e80 == 0u);
+        CHECK(w.hall_of_justice == 1);
+        CHECK(w.wave_end_due == 0u);
         // Held by a PIRATE, or by a ship index outside the table: no flag.
         World v;
         rig(v);
@@ -415,13 +416,13 @@ TEST_CASE("seg12:0x23fd-0x24b1: the prisoner's gate passage sets DGROUP:0x93a4")
         v.pools.rec(kPoolShips, 0).owner_rec = 1;
         GateExitCtx cv{v, 500000u, h, nullptr};
         gate_exit(cv, kPoolShips, 0);
-        CHECK(v.w93a4 == 0);
+        CHECK(v.hall_of_justice == 0);
         World x;
         rig(x);
         x.pools.rec(kPoolShips, 0).owner_pool = 14;
         x.pools.rec(kPoolShips, 0).owner_rec = 9;
         GateExitCtx cx{x, 500000u, h, nullptr};
         gate_exit(cx, kPoolShips, 0);
-        CHECK(x.w93a4 == 0);
+        CHECK(x.hall_of_justice == 0);
     }
 }

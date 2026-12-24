@@ -3,10 +3,12 @@
 
 #include "base/ascii.h"
 #include "base/guard.h"
+#include "base/text.h"
+#include "briefing/lang_format.h"
 #include "hud/messages.h"
 #include "hud/target.h"
+#include "world/hazard_blocks.h"
 #include "world/pilot.h"
-#include "world/record_bytes.h"
 #include "world/relations.h"
 #include "world/roster.h"
 #include "world/world.h"
@@ -22,25 +24,17 @@ namespace {
 
 using FArgs = std::vector<briefing::FArg>;
 
-// The object record word +off; a record the port does not hold is the zeroed scratch record,
-// so every word and byte of it reads 0 and `state` 0 is in play (review L4)
-// [DESIGN ADR 0016 decision 2].
-int obj_word(const world::World& w, int pool, int rec, int off) {
+// The object record (pool, rec); a record the port does not hold is a zeroed one, so every
+// field of it reads 0 and `state` 0 is in play (review L4) [DESIGN ADR 0016 decision 2].
+const world::ObjectRecord& object_or_zero(const world::World& w, int pool, int rec) {
     if (pool < 0 || pool >= world::kPoolCount || rec < 0 || rec >= w.pools.records(pool)) {
         base::guard_todo_site("seg3: a pool record outside the port's pools reads 0", "seg3:0x1d0a");
-        return 0;
+        static const world::ObjectRecord zero{};
+        return zero;
     }
-    return world::word_at(w.pools.rec(pool, rec), off);
+    return w.pools.rec(pool, rec);
 }
-int obj_byte(const world::World& w, int pool, int rec, int off) {
-    if (pool < 0 || pool >= world::kPoolCount || rec < 0 || rec >= w.pools.records(pool)) {
-        base::guard_todo_site("seg3: a pool record outside the port's pools reads 0", "seg3:0x1d0a");
-        return 0;
-    }
-    return world::record_byte(w.pools.rec(pool, rec), off);
-}
-// Object `state` +0x18.
-int obj_state(const world::World& w, int pool, int rec) { return obj_word(w, pool, rec, 0x18); }
+int obj_state(const world::World& w, int pool, int rec) { return object_or_zero(w, pool, rec).state; }
 
 // The pool-8 side table word DGROUP:0x3d50 + 0x34·rec + off (world.h Pool8Entry); past the table
 // 0 [DESIGN ADR 0016 decision 2].
@@ -72,8 +66,6 @@ int design_of(const world::World& w, int ship) {
 
 }  // namespace
 
-// seg11:0x3fd4 is briefing::case_3fd4 (lang_format.h), shared with the Hall of Justice.
-
 int name_gender(std::string& buf) {
     // [BYTES seg3:0x1af4-0x1b7f]. An empty name reads the byte before the buffer in the
     // original; the port reads it as NUL, which names no gender, so 6 [DESIGN ADR 0016 decision 2].
@@ -92,11 +84,11 @@ int name_gender(std::string& buf) {
     return g;
 }
 
-std::string pilot_name_8e60(const world::World& w, ActivityHost& h, int i) {
+std::string ship_pilot_name(const world::World& w, ActivityHost& h, int i) {
     if (i < 0 || i >= world::kShipCount) return {};
     std::string officer;
     if (w.ships[static_cast<std::size_t>(i)].roster_index < 0) h.load(788, officer, 0x28);
-    const world::ShipName8e60 n = world::name_8e60(w, w.ships[static_cast<std::size_t>(i)], i, officer);
+    const world::ShipPilotName n = world::ship_pilot_name(w, w.ships[static_cast<std::size_t>(i)], i, officer);
     if (n.missing_record)  // [DESIGN ADR 0016 decision 2]
         base::guard_todo_site("seg17:0x8e60 for a roster record the port does not hold: no name", "seg17:0x8e7c");
     if (n.zero_divisor) h.todo("seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
@@ -151,46 +143,46 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
     } else if (pool == 2) {
         one_five_to_two();  // seg3:0x16d1-0x16dd
         load(0x9a);         // 154 "Defender^N"
-    } else if (pool == 9 || (pool == 3 && target_kind_371c(pool, rec) == 0)) {
+    } else if (pool == 9 || (pool == 3 && target_kind(pool, rec) == 0)) {
         load((pool == 9 ? 0xaa : 0x99) + plural);  // 170 / 153 (+10000) [BYTES seg3:0x16f5 seg3:0x1772]
         if (plural == 0) {                         // seg3:0x1707-0x171a
             g = name_gender(buf);
             one_five_to_two();
         }
-    } else if (target_kind_371c(pool, rec) != 0) {
+    } else if (target_kind(pool, rec) != 0) {
         load(0x249);              // 585 "Exit Gate^N" [BYTES seg3:0x1733-0x1750]
         if (mode == 5) mode = 1;  // seg3:0x1755-0x175d
     } else if (pool == 4) {
-        // By DGROUP:0x9214, then the record's word +0x26 [BYTES seg3:0x177f-0x1815].
-        const int a26 = obj_word(w, 4, rec, 0x26);
-        switch (w.w9214) {
+        // By DGROUP:0x9214, then the tank's wobble angle, word +0x26 [BYTES seg3:0x177f-0x1815].
+        const int wobble = object_or_zero(w, 4, rec).angle;
+        switch (w.meal) {
         case 0: load(0x9b); break;
         case 1: load(0xeb); break;
         case 2: load(0xec); break;
-        case 3: load(a26 == 0 ? 0xed : 0xee); break;
-        case 4: load(a26 == 0 ? 0xf1 : 0xf2); break;
+        case 3: load(wobble == 0 ? 0xed : 0xee); break;
+        case 4: load(wobble == 0 ? 0xf1 : 0xf2); break;
         default: break;
         }
         g = name_gender(buf);  // seg3:0x17a6-0x17b1
     } else if (pool == 8) {
-        if (pool8_word(w, rec, 0x1c) == 2) {
+        if (pool8_word(w, rec, world::HazardEntryLayout::kKind) == 2) {
             // The hazard class's name word DGROUP:0x4da2 + 0x14·(DGROUP:0x3d80 + 0x34·rec), +plural
             // [BYTES seg3:0x181d-0x183f]: World::classes name_id (+0x12) of the class row.
-            const int k = pool8_word(w, rec, 0x30);
+            const int k = pool8_word(w, rec, world::HazardEntryLayout::kClass);
             const int id = world::hazard_class_row(w.classes, k).name_id;
             load(id + plural);
             if (plural == 0) one_five_to_two();  // seg3:0x1844-0x184c
         } else {
             if (plural == 0) one_five_to_two();  // seg3:0x1855-0x1867
-            const int kind = pool8_word(w, rec, 0x1c);
+            const int kind = pool8_word(w, rec, world::HazardEntryLayout::kKind);
             if (kind == 3) load(0x16a + plural);       // 362 "Gate Block" [BYTES seg3:0x1870-0x187e]
             else if (kind == 1) load(0x16b + plural);  // 363 "Hazard Block" [BYTES seg3:0x1889-0x1899]
         }
     } else if (pool == 5) {
         one_five_to_two();  // seg3:0x18a4-0x18b0
-        const int a44 = obj_word(w, 5, rec, 0x44);
-        if (a44 == 0x78) load(0x1ec);        // 492 "Fireball^N" [BYTES seg3:0x18c3-0x18ce]
-        else if (a44 == 0xc8) load(0x1ed);   // 493 "Snowball^N" [BYTES seg3:0x18e2-0x18f0]
+        const int mass = object_or_zero(w, 5, rec).mass;
+        if (mass == 0x78) load(0x1ec);       // 492 "Fireball^N" [BYTES seg3:0x18c3-0x18ce]
+        else if (mass == 0xc8) load(0x1ed);  // 493 "Snowball^N" [BYTES seg3:0x18e2-0x18f0]
     } else if (pool == 6 && h.missile_weapon(rec) > 0 && h.weapon_name(h.missile_weapon(rec)) != -1) {
         load(h.weapon_name(h.missile_weapon(rec)) + 10000);  // [BYTES seg3:0x18fc-0x1925]
         one_five_to_two();                                    // seg3:0x192a -> 0x171d
@@ -220,7 +212,7 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
     return buf;
 }
 
-void lines_31d0(ActivityState& st, int mode, std::string l1, std::string l2) {
+void store_lines(ActivityState& st, int mode, std::string l1, std::string l2) {
     if (!l2.empty() && l2[0] == '.') {  // seg3:0x31de-0x3229: the dot moves to line 1
         l1 += ".";
         l2.erase(0, 1);
@@ -232,16 +224,16 @@ void lines_31d0(ActivityState& st, int mode, std::string l1, std::string l2) {
     switch (mode) {  // seg3:0x3313-0x3322
     case 0:
     case 1:  // seg3:0x32e4-0x330c
-        st.w8630 = l1;
-        if (mode == 1) st.w8630 += " " + l2;
+        st.command_line = l1;
+        if (mode == 1) st.command_line += " " + l2;
         break;
     case 2:  // seg3:0x3270-0x32a7
-        st.w8db0 = l1 + " " + l2;
-        split_lines(st.w8db0, st.w8768, st.w87b8);
+        st.message_text = l1 + " " + l2;
+        split_lines(st.message_text, st.message_line1, st.message_line2);
         break;
     case 3:  // seg3:0x32ac-0x32e2
-        st.w8694 = case_3fd4(l1, 1);
-        st.w86d0 = case_3fd4(l2, 1);
+        st.watch_line1 = case_rule(l1, 1);
+        st.watch_line2 = case_rule(l2, 1);
         break;
     default: break;
     }
@@ -278,23 +270,23 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
     std::string R;   // [bp-0x110]: uninitialised in the original; empty [DESIGN ADR 0016 decision 1]
     int e = -1;      // [bp-0xc]
     const int order = ship_w(S, world::pw::kOrder);
-    const int b146 = ship_b(S, world::pw::kReaction);
+    const int reaction = ship_b(S, world::pw::kReaction);
 
     // 1. The name and the prefix [BYTES seg3:0x1d19-0x1dd5].
     if (gp == 14 && gr == a && (s != P || pm == 0 || !pg))
         load(0x1c8, N);  // 456 "You."
     else
         N = object_name(w, h, 1, gp, gr, 5, N);
-    load(s == P && pg && h.w9460() == 0 ? 0x43a : 0x43b, L0);  // 1082 "You Are " / 1083 "I'm "
+    load(s == P && pg && h.help_window() == 0 ? 0x43a : 0x43b, L0);  // 1082 "You Are " / 1083 "I'm "
     if (gp == 3) N = object_name(w, h, 1, 3, gr, 0, N);           // seg3:0x1da9-0x1dc2: no article
 
     // 2. The ambulance's ship [BYTES seg3:0x1dda-0x1e99].
-    if (s == w.w952e && w.w9e49 >= 0 && w.w9e49 < 9) {
+    if (s == w.served_ship && w.amb_state >= 0 && w.amb_state < 9) {
         int rid;
         const bool amb_in_play = obj_state(w, 7, 0) == 0;  // far DGROUP:0x1e14 record 0 +0x18
-        if (w.w9e49 < 6 && (w.w1e88 != 0 || amb_in_play)) {
-            if (ship_b(S, 0x147) == 0) {
-                const std::int16_t sum = world::add16(world::add16(S.w26, S.w28), S.w2a);
+        if (w.amb_state < 6 && (w.visit_due != 0 || amb_in_play)) {
+            if (S.held_by_ambulance == 0) {
+                const std::int16_t sum = world::add16(world::add16(S.engine_health, S.gun_health), S.thruster_health);
                 if (sum < 100) {
                     load(0x1e8, V);                  // 488 "Waiting For Help"
                     rid = a == 100 ? 0x460 : 0x1e9;  // 1120 / 489
@@ -322,13 +314,13 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
         if (act == 1) {
             // ---- attack [BYTES seg3:0x20f9-0x2a6e]
             V = fmt(0x1c9, {briefing::FArg(N)});  // 457 "Attacking %s"
-            const std::uint32_t a4 = ship_d(S, world::pw::kGoalSince);
+            const std::uint32_t goal_since = ship_d(S, world::pw::kGoalSince);
             bool done = false;
-            if (!pg && a4 + 14000u < now && now < a4 + 19000u) {  // seg3:0x2111-0x2152
+            if (!pg && goal_since + 14000u < now && now < goal_since + 19000u) {  // seg3:0x2111-0x2152
                 e = 0x467;                                         // 1127
                 done = true;
             }
-            if (!done && !pg && a4 + 19000u < now &&  // seg3:0x215a-0x219a
+            if (!done && !pg && goal_since + 19000u < now &&  // seg3:0x215a-0x219a
                 (order == 0 || (!(ship_d(S, world::pw::kOrderUntil) >= now) && order != 4 && order != 1))) {
                 e = 0x468;  // 1128, and the give-up [BYTES seg3:0x219f-0x222b]
                 done = true;
@@ -358,7 +350,7 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
                 }
             }
             if (!done) {
-                if (b146 == 0x0d) {  // seg3:0x225e-0x2280
+                if (reaction == 0x0d) {  // seg3:0x225e-0x2280
                     e = gr == a ? 0x1f0 : 0x1f1;  // 496 / 497
                 } else if ((order > 1 && order < 5 && (s != P || !pg)) || w.kind == 7) {
                     if (ship_w(S, world::pw::kOrderBy) != s) {
@@ -369,8 +361,8 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
                     } else if (mode != 3 || ship_w(S, world::pw::kOrderPool) != 14 ||
                                ship_w(S, world::pw::kOrderRec) != P) {
                         const bool at_a = gp == 14 && gr == a;
-                        if (b146 == 0x14) e = at_a ? 0x6c5 : 0x6ab;       // 1733 / 1707
-                        else if (b146 == 0x15) e = at_a ? 0x6c6 : 0x6ac;  // 1734 / 1708
+                        if (reaction == 0x14) e = at_a ? 0x6c5 : 0x6ab;   // 1733 / 1707
+                        else if (reaction == 0x15) e = at_a ? 0x6c6 : 0x6ac;  // 1734 / 1708
                         else e = 0x1ca;                                    // 458
                     } else {
                         // The duel commentary 1710-1747 (ruling R3: duels are later).
@@ -383,9 +375,9 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
                     else
                         N = object_name(w, h, 0, 14, k, 5, N);
                     e = 0x28dc;  // 10460
-                } else if (b146 == 1) {
+                } else if (reaction == 1) {
                     e = 0x6a6;  // 1702
-                } else if (b146 == 2) {
+                } else if (reaction == 2) {
                     int k = -1;  // the helper whose goal is the same and who attacks it
                     for (int j = 0; j <= w.last_ship; ++j) {
                         if (obj_state(w, world::kPoolShips, j) != 0 || j == s || j < 0 || j >= world::kShipCount)
@@ -407,20 +399,20 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
                     e = 0x1cd;  // 461
                 } else if (order == 0x17) {
                     e = 0x1ef;  // 495
-                } else if (b146 == 10) {
+                } else if (reaction == 10) {
                     e = 0x6a8;  // 1704
-                } else if (b146 == 0x0f) {
+                } else if (reaction == 0x0f) {
                     e = 0x6a9;  // 1705
-                } else if (b146 == 0x10) {
+                } else if (reaction == 0x10) {
                     e = 0x6aa;  // 1706
                 } else if (gp != 14) {
                     const int team = world::ship_team(w, s);
                     if (gp == 0) {
                         const int slot = S.weapon_slot;
                         const int wpn = slot >= 0 && slot < 10 ? S.weapon[static_cast<std::size_t>(slot)] : 0;
-                        if (obj_byte(w, 0, gr, 0x53) == 2) {
+                        if (object_or_zero(w, 0, gr).capturable == 2) {
                             e = 0x456;  // 1110
-                        } else if (static_cast<signed char>(obj_byte(w, 0, gr, 0x2f)) < 0 && wpn == 5) {
+                        } else if (static_cast<std::int8_t>(object_or_zero(w, 0, gr).flame) < 0 && wpn == 5) {
                             e = 0x6ad;  // 1709
                         } else {
                             // 1111 ".I Hate " + the file name up to its '.' + "!" [BYTES
@@ -433,8 +425,8 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
                             if (dot != std::string::npos) nm.resize(dot);
                             R += nm + "!";
                         }
-                    } else if (gp == 8 && pool8_word(w, gr, 0x1c) == 2) {
-                        e = pool8_word(w, gr, 0x0a) == 0x10 ? 0x45b : 0x45d;  // 1115 / 1117
+                    } else if (gp == 8 && pool8_word(w, gr, world::HazardEntryLayout::kKind) == 2) {
+                        e = pool8_word(w, gr, world::HazardEntryLayout::kWeapon) == 0x10 ? 0x45b : 0x45d;  // 1115 / 1117
                     } else if (gp == 8) {
                         e = team != 6 ? 0x45c : 0x1f6;  // 1116 / 502
                     } else if (gp == 9) {
@@ -443,7 +435,7 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
                         e = team != 6 ? 0x1f7 : 0x1f6;  // 503 / 502
                     }
                 } else {
-                    const int f = gr >= 0 && gr < world::kShipCount ? ship_sb(S, world::pw::kEe0 + gr) : 0;
+                    const int f = gr >= 0 && gr < world::kShipCount ? ship_sb(S, world::pw::kMemoryKind0 + gr) : 0;
                     if (f != 0 && f < 6) {
                         e = 0x461 + f;  // 1122 ... 1126
                     } else {            // 462 "Because I'm Mad At %?." [BYTES seg3:0x2905-0x291c]
@@ -453,9 +445,9 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
             }
         } else if (act == 2) {
             // ---- capture or leave [BYTES seg3:0x2a9e-0x2d4a]
-            const int kind = target_kind_371c(gp, gr);
+            const int kind = target_kind(gp, gr);
             if (kind == 0) {
-                if (obj_byte(w, gp, gr, 0x53) == 0 && (s != P || pm > 1)) {
+                if (object_or_zero(w, gp, gr).capturable == 0 && (s != P || pm > 1)) {
                     load(0x6a4, V);  // 1700
                     e = 0x6a5;       // 1701
                 } else {
@@ -501,7 +493,7 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
                     load(0x1fb, V);
                 else
                     V = fmt(0x1fc, D(14, ship_w(S, world::pw::kOrderRec), 5));
-                e = static_cast<std::int8_t>(world::contact_words().ba163) + 0x44a;  // 1098 + crime
+                e = static_cast<std::int8_t>(world::contact_words().current_crime) + 0x44a;  // 1098 + crime
             }
         } else if (act == 3) {
             // ---- approach [BYTES seg3:0x2bd3-0x2f4d]
@@ -512,7 +504,7 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
                         e = 0x28e7;  // 10471
                     } else if (ship_w(S, world::pw::kGoalApp) == 5) {
                         e = 0x28e8;  // 10472
-                    } else if (S.w26 < 0x32) {
+                    } else if (S.engine_health < 0x32) {
                         // LoadString's return value becomes the line-2 id: 501 is 21 characters,
                         // so e = 21, and the output loads string 21 (absent) over the 501 text
                         // [BYTES seg3:0x2cb3-0x2cc7].
@@ -557,7 +549,7 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
                         load(0x1fb, V);  // 507
                     else
                         V = fmt(0x1fc, D(14, ship_w(S, world::pw::kOrderRec), 5));  // 508
-                    e = static_cast<std::int8_t>(world::contact_words().ba163) + 0x44a;
+                    e = static_cast<std::int8_t>(world::contact_words().current_crime) + 0x44a;
                 }
             }
         } else if (act == 4) {
@@ -579,7 +571,7 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
     }
 
     // 5. The output [BYTES seg3:0x2a71-0x3048].
-    if (s == P && pg && h.w9460() == 0) {
+    if (s == P && pg && h.help_window() == 0) {
         R.clear();  // DGROUP:0x13cd
     } else if (e < 0x2711) {
         if (e != -1) h.load(e, R, 0x28);  // a missing string leaves R as it was
@@ -588,7 +580,7 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
     }
     std::string line1 = L0 + V;
     if (line1.size() > 0x3c || R.size() > 0x3c) ++st.bad_index;  // DGROUP:0x9498
-    lines_31d0(st, mode, line1, R);
+    store_lines(st, mode, line1, R);
 }
 
 void defender_text(const world::World& w, ActivityHost& h, ActivityState& st, int a, const DefenderWords& d,
@@ -605,20 +597,20 @@ void defender_text(const world::World& w, ActivityHost& h, ActivityState& st, in
         O = object_name(w, h, 0, d.owner_pool, d.owner_rec, 5);
     using briefing::FArg;
     if (d.state == 10) {  // 3041 (T, O) [BYTES seg3:0x315f-0x3172]
-        st.w8d38 = briefing::lang_format(h.lang(0xbe1), {FArg(T), FArg(O)}, lang);
+        st.defender_message = briefing::lang_format(h.lang(0xbe1), {FArg(T), FArg(O)}, lang);
     } else if (d.state == 15) {
-        if (target_kind_371c(d.target_pool, d.target_rec) != 0)
-            st.w8d38 = briefing::lang_format(h.lang(0xbdf), {FArg(O)}, lang);  // 3039 [BYTES seg3:0x3116-0x3124]
+        if (target_kind(d.target_pool, d.target_rec) != 0)
+            st.defender_message = briefing::lang_format(h.lang(0xbdf), {FArg(O)}, lang);  // 3039 [BYTES seg3:0x3116-0x3124]
         else  // 3040 (T, target pool = 2, 2539, 2217, O) [BYTES seg3:0x312e-0x3155]
-            st.w8d38 = briefing::lang_format(
+            st.defender_message = briefing::lang_format(
                 h.lang(0xbe0), {FArg(T), FArg(d.target_pool == 2 ? 1 : 0), FArg(0x9eb), FArg(0x8a9), FArg(O)}, lang);
     } else {
-        st.w8d38 = briefing::lang_format(h.lang(0x8aa), {FArg(O)}, lang);  // 2218 [BYTES seg3:0x30f8-0x3102]
+        st.defender_message = briefing::lang_format(h.lang(0x8aa), {FArg(O)}, lang);  // 2218 [BYTES seg3:0x30f8-0x3102]
     }
     std::string l1, l2;  // [bp-0x98], [bp-0xd4]
-    split_lines(st.w8d38, l1, l2);                         // seg3:0x318b
+    split_lines(st.defender_message, l1, l2);                         // seg3:0x318b
     if (l1.size() > 0x28 || l2.size() > 0x28) ++st.bad_index;  // seg3:0x3191-0x31b1
-    lines_31d0(st, mode, l1, l2);
+    store_lines(st, mode, l1, l2);
 }
 
 }  // namespace is::hud

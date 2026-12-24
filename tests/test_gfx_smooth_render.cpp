@@ -167,8 +167,8 @@ TEST_CASE("smooth: the runs of b = 12 give one group per run of equal seg5:0x66e
 TEST_CASE("smooth: seg5:0x26a2 keeps DGROUP:0x1eaa and DGROUP:0x1eac as manager state") {
     PaletteManager pm;
     const PalHandle pal = pm.create(0);
-    CHECK(pm.dg_1eaa() == 0);  // BSS
-    CHECK(pm.dg_1eac() == 0);
+    CHECK(pm.single_ramp_a() == 0);  // BSS
+    CHECK(pm.single_ramp_b() == 0);
     // colours 0-9 darker step by step, colours 10-14 not
     std::vector<std::uint32_t> base(16, 0);
     for (int k = 0; k < 10; ++k) base[static_cast<std::size_t>(k)] = static_cast<std::uint32_t>(0x101010 * (15 - k));
@@ -179,8 +179,8 @@ TEST_CASE("smooth: seg5:0x26a2 keeps DGROUP:0x1eaa and DGROUP:0x1eac as manager 
     base[14] = 0x101010;
     std::vector<std::uint32_t> t = base;
     pm.recolour_graphic(pal, 300, t, 0, 12, 12, 0, true);
-    CHECK(pm.dg_1eaa() == 1);
-    CHECK(pm.dg_1eac() == 0);
+    CHECK(pm.single_ramp_a() == 1);
+    CHECK(pm.single_ramp_b() == 0);
     // layer 1's ramp was not written: entries 213-229 keep their black
     for (int i = 213; i <= 229; ++i) CHECK((*pm.working(pal))[static_cast<std::size_t>(i)].black());
     CHECK((*pm.working(pal))[185].rgb().rgb() == 0xf0f0f0u);
@@ -189,12 +189,12 @@ TEST_CASE("smooth: seg5:0x26a2 keeps DGROUP:0x1eaa and DGROUP:0x1eac as manager 
     pm.recolour_graphic(pal, 300, t, 3, 1, 1, 0, false);
     t = base;
     pm.recolour_graphic(pal, 300, t, 0, 4, -1, 0, true);
-    CHECK(pm.dg_1eaa() == 1);
-    CHECK(pm.dg_1eac() == 0);
+    CHECK(pm.single_ramp_a() == 1);
+    CHECK(pm.single_ramp_b() == 0);
     // a scheme other than 12 forces its flag [BYTES ISPACE.DLL seg5:0x3106-0x3118]
     t = base;
     pm.recolour_graphic(pal, 300, t, 0, 12, 5, 0, true);
-    CHECK(pm.dg_1eac() == 1);
+    CHECK(pm.single_ramp_b() == 1);
     // blend rows: ordinal 12 writes -1 on a kind-0 palette
     pm.set_blend_from(pal, 0, 7);
     CHECK(pm.blend_from(pal, 0) == 7);
@@ -285,8 +285,8 @@ TEST_CASE("smooth: a small render through the whole ordinal (expansion, blur, st
     PaletteManager pm12;
     const PalHandle pal12 = pm12.create(0);
     const SmoothPicture p12 = smooth_for(d, 60, pm12, pal12, smooth_args(12, 12));
-    CHECK(pm12.dg_1eaa() == 0);
-    CHECK(pm12.dg_1eac() == 0);
+    CHECK(pm12.single_ramp_a() == 0);
+    CHECK(pm12.single_ramp_b() == 0);
     CHECK(crc(p12.px) == 0x0473ff5cu);
     CHECK(p12.fixes == 4);
 
@@ -350,8 +350,8 @@ TEST_CASE("smooth golden: vector A, the title emblem, against probe-0001's title
     const SmoothPicture p = smooth_for(d300, 300, pm, pal, smooth_args(1, 12));
     REQUIRE(p.ok());
     CHECK(p.side == 276);
-    CHECK(pm.dg_1eaa() == 1);  // b1 = 1 forces it; colours 10-14 fall in brightness
-    CHECK(pm.dg_1eac() == 1);
+    CHECK(pm.single_ramp_a() == 1);  // b1 = 1 forces it; colours 10-14 fall in brightness
+    CHECK(pm.single_ramp_b() == 1);
     CHECK(p.fixes == 466);
     CHECK(crc(p.px) == 0x6b8677a8u);
     const auto all = histogram(p.px, 0, p.px.size());

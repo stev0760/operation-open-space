@@ -41,8 +41,8 @@ public:
     void gun(int) override {}
     void thrust(int, int) override {}
     void reactions(int) override {}
-    void seg13_9ae8(int) override {}
-    void seg13_9ce0(int) override {}
+    void defenders_return(int) override {}
+    void capture_command(int) override {}
     void watch_ship(int) override {}
     void watch_tail() override {}
     std::int16_t ship_anim() override { return 0; }
@@ -87,8 +87,8 @@ struct Rig {
             P.est_act(2);
             P.est_app(2);
             P.replan_at(g.now + 100000u);
-            w.ships[static_cast<std::size_t>(i)].bec = 1;
-            w.ships[static_cast<std::size_t>(i)].w26 = 80;
+            w.ships[static_cast<std::size_t>(i)].alive = 1;
+            w.ships[static_cast<std::size_t>(i)].engine_health = 80;
             ObjectRecord& o = w.pools.rec(kPoolShips, i);
             o.x = static_cast<std::int16_t>(4000 + 1000 * i), o.y = 4000, o.extent = 264, o.mass = 160;
         }
@@ -106,50 +106,50 @@ struct Rig {
 TEST_CASE("virused ship: no hand-back before the deadline while the goal is in play [BYTES seg4:0x3b1-0x3e8]") {
     Rig r;
     r.g.play_mode = 2;
-    r.g.demo = 0;
-    r.w.w8690 = r.g.now + 7500u;
+    r.g.player_game = 0;
+    r.w.strategy_replan_at = r.g.now + 7500u;
     think(r.c, 0);
     CHECK(r.g.play_mode == 2);
-    CHECK(r.g.demo == 0);
+    CHECK(r.g.player_game == 0);
     CHECK(!r.said_a4());
 }
 
 TEST_CASE("virused ship: the re-plan hands control back: 2 -> 0 with DGROUP:0x95bc = 1, line 0xa4 (verified claims 33, 34) [BYTES seg4:0x4a4-0x4e8]") {
     Rig r;
     r.g.play_mode = 2;
-    r.g.demo = 0;
-    r.w.w8690 = r.g.now + 100u;
+    r.g.player_game = 0;
+    r.w.strategy_replan_at = r.g.now + 100u;
     pilot(r.w.ships, 0).replan_at(r.g.now - 1u);  // the 15 s of +0x94 have passed
     think(r.c, 0);
     CHECK(r.g.play_mode == 0);
-    CHECK(r.g.demo == 1);
-    CHECK(r.w.w8690 == 0u);
+    CHECK(r.g.player_game == 1);
+    CHECK(r.w.strategy_replan_at == 0u);
     CHECK(r.said_a4());
 }
 
 TEST_CASE("virused ship: Command mode 3 -> 1 with DGROUP:0x95bc = 1; the demo's 4 -> 1 keeps it [BYTES seg4:0x5d2-0x5e4]") {
     Rig r;
     r.g.play_mode = 3;
-    r.g.demo = 0;
+    r.g.player_game = 0;
     pilot(r.w.ships, 0).replan_at(r.g.now - 1u);
     think(r.c, 0);
     CHECK(r.g.play_mode == 1);
-    CHECK(r.g.demo == 1);
+    CHECK(r.g.player_game == 1);
     CHECK(r.said_a4());
     Rig q;
     q.g.play_mode = 4;
-    q.g.demo = 0;
+    q.g.player_game = 0;
     pilot(q.w.ships, 0).replan_at(q.g.now - 1u);
     think(q.c, 0);
     CHECK(q.g.play_mode == 1);
-    CHECK(q.g.demo == 0);
+    CHECK(q.g.player_game == 0);
     CHECK(q.said_a4());
 }
 
 TEST_CASE("virused ship: the goal leaving play brings the hand-back forward [BYTES seg4:0x3c1-0x3e8]") {
     Rig r;
     r.g.play_mode = 2;
-    r.g.demo = 0;
+    r.g.player_game = 0;
     r.w.pools.rec(kPoolRocks, 0).state = 1;  // the rock it was sent at broke
     think(r.c, 0);
     CHECK(r.g.play_mode == 0);
@@ -159,21 +159,21 @@ TEST_CASE("virused ship: the goal leaving play brings the hand-back forward [BYT
 TEST_CASE("virused ship: an Engine below 40 after 7.5 s zeroes +0x94 (verified claim 32) [BYTES seg4:0x107-0x136]") {
     Rig r;
     r.g.play_mode = 2;
-    r.g.demo = 0;
-    r.w.w8690 = r.g.now - 1u;
-    r.s(0).w26 = 40;  // not below 40: nothing
+    r.g.player_game = 0;
+    r.w.strategy_replan_at = r.g.now - 1u;
+    r.s(0).engine_health = 40;  // not below 40: nothing
     think(r.c, 0);
     CHECK(r.g.play_mode == 2);
-    r.s(0).w26 = 39;
+    r.s(0).engine_health = 39;
     think(r.c, 0);
     CHECK(r.g.play_mode == 0);
     CHECK(r.said_a4());
     // Before the 7.5 s (DGROUP:0x8690 not below now, unsigned) the Engine does not matter.
     Rig q;
     q.g.play_mode = 2;
-    q.g.demo = 0;
-    q.w.w8690 = q.g.now;
-    q.s(0).w26 = 10;
+    q.g.player_game = 0;
+    q.w.strategy_replan_at = q.g.now;
+    q.s(0).engine_health = 10;
     think(q.c, 0);
     CHECK(q.g.play_mode == 2);
 }
@@ -181,11 +181,11 @@ TEST_CASE("virused ship: an Engine below 40 after 7.5 s zeroes +0x94 (verified c
 TEST_CASE("virused ship: a computer ship's re-plan changes no PlayMode and says nothing [BYTES seg4:0x4a4-0x4b1]") {
     Rig r;
     r.g.play_mode = 2;
-    r.g.demo = 0;
+    r.g.player_game = 0;
     pilot(r.w.ships, 1).replan_at(r.g.now - 1u);
     think(r.c, 1);
     CHECK(r.g.play_mode == 2);
-    CHECK(r.g.demo == 0);
+    CHECK(r.g.player_game == 0);
     CHECK(!r.said_a4());
 }
 

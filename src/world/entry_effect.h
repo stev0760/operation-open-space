@@ -57,7 +57,7 @@ struct EntryContext {
     EntryTable& table;
     Blitter& out;
     shell::Rng& rng;
-    std::int16_t& dg_9148;              // DGROUP:0x9148, the effects running
+    std::int16_t& entry_effects_running;  // DGROUP:0x9148, the effects running
     std::int16_t size_level = 1;        // DGROUP:0x9156 `Size`
     std::int16_t ship_pool = kPoolShips;  // DGROUP:0x9324
     std::int16_t player = 0;            // DGROUP:0x9646
@@ -75,7 +75,7 @@ std::int16_t entry_blocks(std::int16_t size, std::int16_t size_level);
 // no buffer DC +0x3c, a (size + 2 gap)² image in +0x3c (the port's one id stands for the DC
 // +0x3c and the bitmap +0x3e, both written) [DESIGN ADR 0013], pool 7 record 0's +0x28 = 5
 // first, and the square at ((size + gap) heading, r) of the DC word +0x3a copied in, r = size +
-// gap for a ship (pool DGROUP:0x9324) whose type word +0x10 is above 1, else 0.
+// gap for a ship (pool DGROUP:0x9324) whose shield step +0x10 is above 1, else 0.
 void entry_buffer(EntryContext& c, int pool, int rec);
 // seg12:0x26a4(pool, rec) [BYTES seg12:0x26a4-0x2749]: the buffer freed, +0x3c and +0x3e = 0.
 void entry_buffer_free(EntryContext& c, int pool, int rec);

@@ -94,7 +94,7 @@ struct Scene {
         w.pools.set_in_use(kPoolShips, 1);
         ObjectRecord& p = w.pools.rec(kPoolShips, 0);
         p.size = 33, p.extent = 264, p.mass = 160, p.x = 8000 + 2400, p.y = 8000, p.owner_pool = -1;
-        w.ships[0].bec = 1;
+        w.ships[0].alive = 1;
         w.ships[0].roster_index = -1;
         // The big rock at (8000, 8000), still
         w.pools.set_in_use(kPoolRocks, 1);

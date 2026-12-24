@@ -32,7 +32,7 @@ public:
         std::uint32_t rop;
     };
     std::vector<Blt> blts;
-    void sound_744c(int id) override { resets.push_back(id); }
+    void play(int id) override { resets.push_back(id); }
     void select_brush(int n) override { brushes.push_back(n); }
     void patblt(std::int16_t x, std::int16_t y, std::int16_t w, std::int16_t h, std::uint32_t rop) override {
         blts.push_back({x, y, w, h, rop});
@@ -48,8 +48,8 @@ struct Rig {
     ViewState view;
     is::shell::Rng rng;
     VisibilityGlobals vis;
-    std::int16_t dg_943a = 0, dg_943c = 0, dg_9454 = 0;
-    CollideCtx x{w, g, c, h, view, &vis, rng, dg_943a, dg_943c, dg_9454};
+    std::int16_t collider_pool = 0, collider_rec = 0, rock_heat = 0;
+    CollideCtx x{w, g, c, h, view, &vis, rng, collider_pool, collider_rec, rock_heat};
     ShotState s;
     Draws d;
     EffectState fx;
@@ -61,11 +61,11 @@ struct Rig {
         w.size = 1;
         g.size = 1;
         g.detail = 3;
-        g.dg_9006 = 7;
+        g.velocity_divisor = 7;
         g.now = 50000;
         g.game_frames = 100;
         g.player = 0;
-        g.dg_952e = -1;
+        g.served_ship = -1;
         w.player = 0;
         w.last_ship = 1;
         w.roles = wave_roles(false);
@@ -77,12 +77,12 @@ struct Rig {
         w.pools.set_in_use(kPoolShips, 2);
         for (int i = 0; i < 2; ++i) {
             ShipRecord& S = w.ships[static_cast<std::size_t>(i)];
-            S.w28 = 81;  // the gun's health
-            S.w24 = 1;   // TRANSFORMER: one barrel [ORACLE core-0002]
-            S.d8c.set(1);
+            S.gun_health = 81;  // the gun's health
+            S.barrels = 1;  // TRANSFORMER: one barrel [ORACLE core-0002]
+            S.gun_interval.set(1);
             S.roster_index = -1;
-            S.bec = 1;
-            set_byte_at(S, 0xe0, 1);
+            S.alive = 1;
+            S.barrel0_alive = 1;
             ObjectRecord& O = w.pools.rec(kPoolShips, i);
             O.x = 12000;
             O.y = 12000;
@@ -109,7 +109,7 @@ TEST_CASE("shots: core-0002's slot words of a new shot") {
     r.w.pools.rec(kPoolShips, 0).vx = 9;
     r.w.pools.rec(kPoolShips, 0).vy = -9;
     fire(r.sc, 0);
-    CHECK(r.s.dg_594 == 7);
+    CHECK(r.s.gun_slots == 7);
     CHECK(r.s.word(0, shot::kVx) == 18);
     CHECK(r.s.word(0, shot::kVy) == -45);
     CHECK(r.s.word(0, shot::kLife) == 102);
@@ -119,9 +119,9 @@ TEST_CASE("shots: core-0002's slot words of a new shot") {
     CHECK(r.s.word(0, shot::kOwnerRec) == 0);
     CHECK(r.s.word(0, shot::kHits) == 0);
     // Ship byte +0xcc 7, the frame stamp +0xa0, DGROUP:0x9432 + 1 [ORACLE core-0002]
-    CHECK(sbyte_at(r.w.ships[0], 0xcc) == 7);
-    CHECK(ship_dword(r.w.ships[0], 0xa0) == 100u);
-    CHECK(r.w.w9432 == 1);
+    CHECK(r.w.ships[0].gun_wait == 7);
+    CHECK(r.w.ships[0].last_shot_frame.get() == 100u);
+    CHECK(r.w.violence == 1);
     // The reset 0x69, then 0x03 at the shot (pool 0x1e, slot 0)
     CHECK(r.d.resets == std::vector<int>{0x69});
     REQUIRE(r.h.sounds.size() == 1);
@@ -141,11 +141,11 @@ TEST_CASE("shots: one shot per 5 frames, slots 0 ... 4 in turn, age 15 behind a 
     std::set<int> used;
     int shots = 0;
     for (int f = 0; f < 60; ++f) {
-        const std::uint32_t before = ship_dword(r.w.ships[0], 0xa0);
+        const std::uint32_t before = r.w.ships[0].last_shot_frame.get();
         std::array<std::int16_t, kShotSlots> ages{};
         for (int j = 0; j < kShotSlots; ++j) ages[static_cast<std::size_t>(j)] = r.s.word(j, shot::kAge);
         fire(r.sc, 0);
-        if (ship_dword(r.w.ships[0], 0xa0) != before || f == 0) {
+        if (r.w.ships[0].last_shot_frame.get() != before || f == 0) {
             ++shots;
             for (int j = 0; j < kShotSlots; ++j)
                 if (ages[static_cast<std::size_t>(j)] == -1 && r.s.word(j, shot::kAge) != -1) {
@@ -159,7 +159,7 @@ TEST_CASE("shots: one shot per 5 frames, slots 0 ... 4 in turn, age 15 behind a 
     }
     CHECK(shots == 12);
     CHECK(used == std::set<int>{0, 1, 2, 3, 4});
-    CHECK(r.s.dg_5cc == 300u);
+    CHECK(r.s.substep == 300u);
 }
 
 TEST_CASE("shots: the slot scan's refusals and the bookkeeping without a slot") {
@@ -169,7 +169,7 @@ TEST_CASE("shots: the slot scan's refusals and the bookkeeping without a slot") 
         r.s.word(3, shot::kOwnerPool) = 14;
         r.s.word(3, shot::kOwnerRec) = 0;
         fire(r.sc, 0);
-        CHECK(ship_dword(r.w.ships[0], 0xa0) == 0u);
+        CHECK(r.w.ships[0].last_shot_frame.get() == 0u);
         CHECK(r.s.word(0, shot::kAge) == -1);
         r.s.word(3, shot::kAge) = 21;
         fire(r.sc, 0);
@@ -181,8 +181,8 @@ TEST_CASE("shots: the slot scan's refusals and the bookkeeping without a slot") 
         // Ship 1 aims at nothing in particular: its goal (0, 0) on screen at its own point
         // gives dir 4 or 12; face it so the aim test passes.
         ObjectRecord& O = r.w.pools.rec(kPoolShips, 1);
-        r.w.ships[1].w32 = 14;
-        r.w.ships[1].w34 = 0;
+        r.w.ships[1].goal_pool = 14;
+        r.w.ships[1].goal_rec = 0;
         r.w.pools.rec(kPoolShips, 0).scr_x = 700;
         r.w.pools.rec(kPoolShips, 0).scr_y = 500;
         O.scr_x = 500;
@@ -211,21 +211,21 @@ TEST_CASE("shots: the slot scan's refusals and the bookkeeping without a slot") 
             r.s.word(j, shot::kOwnerRec) = 1;
         }
         fire(r.sc, 0);
-        CHECK(ship_dword(r.w.ships[0], 0xa0) == 100u);
-        CHECK(r.w.w8e28 == 50000u);
+        CHECK(r.w.ships[0].last_shot_frame.get() == 100u);
+        CHECK(r.w.player_fired_time == 50000u);
         CHECK(r.h.sounds.empty());
         CHECK(r.s.word(7, shot::kAge) == -1);  // DGROUP:0x594 = 7: slots 7 and 8 are not the gun's
     }
     SUBCASE("the intervals: +0xa0 + 5 and +0xa0 + +0x8c") {
         Rig r;
-        set_ship_dword(r.w.ships[0], 0xa0, 96);
+        r.w.ships[0].last_shot_frame.set(96);
         fire(r.sc, 0);
         CHECK(r.s.word(0, shot::kAge) == -1);  // 96 + 5 > 100
-        set_ship_dword(r.w.ships[0], 0xa0, 95);
-        r.w.ships[0].d8c.set(6);
+        r.w.ships[0].last_shot_frame.set(95);
+        r.w.ships[0].gun_interval.set(6);
         fire(r.sc, 0);
         CHECK(r.s.word(0, shot::kAge) == -1);  // 95 + 6 > 100
-        r.w.ships[0].d8c.set(5);
+        r.w.ships[0].gun_interval.set(5);
         fire(r.sc, 0);
         CHECK(r.s.word(0, shot::kAge) == 0);
     }
@@ -236,9 +236,9 @@ TEST_CASE("shots: the muzzle tables from hand-computed vectors") {
     CHECK(cos128(0) == 128);
     ShotState s;
     DesignWords d;
-    d.w00 = 9;   // r = 12
-    d.w2a = 32;  // S / 2 = 16
-    d.w68 = 10, d.w6a = -5, d.w6c = -10, d.w6e = -5;
+    d.front_muzzle_radius = 9;   // r = 12
+    d.cell_side = 32;  // S / 2 = 16
+    d.barrel0_x = 10, d.barrel0_y = -5, d.barrel1_x = -10, d.barrel1_y = -5;
     fill_muzzles(s, 2, d);
     // seg10:0x1460: k = 0 at 450 (up): (16, 16 - 12); k = 4 at 360 (right): (28, 16)
     CHECK(s.mx(2, 0) == 16);
@@ -315,9 +315,9 @@ TEST_CASE("shots: the shot update draws 2 x 2 heads, blacks point T, expires at 
     for (const auto& b : r.d.blts) blacks += b.rop == kRopBlackness;
     CHECK(blacks == 1 + 6);
     // A free slot returns 0 while DGROUP:0x9136 is 0, 1 once it is set
-    r.s.dg_9136 = 0;
+    r.s.last_update_result = 0;
     CHECK(shot_update(r.sc, 0, 0) == 0);
-    r.s.dg_9136 = 1;
+    r.s.last_update_result = 1;
     CHECK(shot_update(r.sc, 0, 0) == 1);
 }
 
@@ -349,11 +349,11 @@ TEST_CASE("shots: a roster record's GUNS powerups raise the power") {
     r.w.roster.resize(2);
     r.w.ships[0].roster_index = 1;
     CHECK(shot_power(r.sc, 0) == 34);  // no powerup: 5·34·20 / 100
-    r.w.roster[1].b32 = 1;
+    r.w.roster[1].powerup[0] = 1;
     CHECK(shot_power(r.sc, 0) == 40);  // 6·34·20 / 100 = 40.8
-    r.w.roster[1].b32 = 5;
+    r.w.roster[1].powerup[0] = 5;
     CHECK(shot_power(r.sc, 0) == 68);  // 10·34·20 / 100
-    r.w.roster[1].b32 = -5;            // the byte is signed
+    r.w.roster[1].powerup[0] = -5;            // the byte is signed
     CHECK(shot_power(r.sc, 0) == 0);
     // A roster index past the roster reads 0 [DESIGN ADR 0016 decision 2].
     r.w.ships[0].roster_index = 7;
@@ -399,7 +399,7 @@ TEST_CASE("shots: a rock hit from slot 1 reaches rock_damage through the pool-30
     CHECK(res == 1);
     CHECK(r.c.b_pool == 0x1e);
     CHECK(r.c.b_rec == 1);
-    CHECK(r.dg_943a == 0x1e);
+    CHECK(r.collider_pool == 0x1e);
     CHECK(r.c.a_pool == kPoolRocks);
     CHECK(r.c.dA > 1);
     CHECK(rock.damage > 0);
@@ -423,9 +423,9 @@ TEST_CASE("shots: shot_view backs CollideHost::shot") {
     CHECK(h.shot(9).owner_pool == -1);
     set_shot_source(nullptr);
     set_weapon_words([](int w, int off) { return static_cast<std::int16_t>(w * 1000 + off); });
-    CHECK(h.weapon_kind(8) == 8000 + 0x24);  // W(8)+0x24
+    CHECK(h.weapon_end(8) == 8000 + 0x24);  // W(8)+0x24
     set_weapon_words(nullptr);
-    CHECK(h.weapon_kind(8) == 0);
+    CHECK(h.weapon_end(8) == 0);
 }
 
 TEST_CASE("shots: the fire poll seg11:0x4db0") {

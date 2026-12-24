@@ -22,17 +22,17 @@ void move_pods(UpdateCtx& c, World& w) {
             if (o.race_status != 0) h.pod_dissolve(11, i);
             continue;
         }
-        o.w1c = 0;                           // its own `collided`, every frame [BYTES seg12:0x6bf2]
-        if (pod_age(P) > 2) o.b53 = 1;       // capturable from age 3 [BYTES seg12:0x6bf8-0x6c09]
+        o.collided = 0;                           // its own `collided`, every frame [BYTES seg12:0x6bf2]
+        if (pod_age(P) > 2) o.capturable = 1;       // capturable from age 3 [BYTES seg12:0x6bf8-0x6c09]
         integrate(c.flight, 1, pr);          // seg8:0x1b54(h, 1) first [BYTES seg12:0x6c0e-0x6c1a]
         limit_speed(pools, 0x28, pr);        // seg8:0x1d54(h, 0x28) [BYTES seg12:0x6c22]
         // The cell (kind - 1)·(size + gap) + gap, 16-bit [BYTES seg12:0x6c35-0x6c51]
         o.src_x = add16(mul16(sub16(P.kind, 1), add16(o.size, o.gap)), o.gap);
-        h.draw_sprite(pr, 3, o.w4a, 0);      // seg8:0xb76(h, 3, DGROUP:0x39e8[+0x4a], 0) [BYTES seg12:0x6c55-0x6c6f]
+        h.draw_sprite(pr, 3, o.image_slot, 0);      // seg8:0xb76(h, 3, DGROUP:0x39e8[+0x4a], 0) [BYTES seg12:0x6c55-0x6c6f]
         P.age.lo = static_cast<std::uint16_t>(P.age.lo + 1);  // [BYTES seg12:0x6c74]
-        if (o.on_screen != 0 && o.w1c == 0) {  // [BYTES seg12:0x6c83-0x6c8f]
-            c.f.dg_943a = 11;
-            c.f.dg_943c = static_cast<std::int16_t>(i);
+        if (o.on_screen != 0 && o.collided == 0) {  // [BYTES seg12:0x6c83-0x6c8f]
+            c.f.collider_pool = 11;
+            c.f.collider_rec = static_cast<std::int16_t>(i);
             const std::uint16_t hit = h.collide(pr);  // [BYTES seg12:0x6c9d-0x6ca7]
             if (hit != 0xffffu) {
                 const int hp = hit >> 8, hr = hit & 0xff;
@@ -40,11 +40,11 @@ void move_pods(UpdateCtx& c, World& w) {
                 bool touched = false;
                 if (hp == c.flight.g.ship_pool) {
                     const ShipRecord& S = ship_at(w, hr);
-                    if (S.bea == 0 && S.be8 == 0) {  // [BYTES seg12:0x6cac-0x6ce5]
+                    if (S.shielded == 0 && S.cloaked == 0) {  // [BYTES seg12:0x6cac-0x6ce5]
                         const auto arg = static_cast<std::int16_t>(
-                            (static_cast<std::uint16_t>(c.f.dg_943a) << 8) |
+                            (static_cast<std::uint16_t>(c.f.collider_pool) << 8) |
                             static_cast<std::uint16_t>(
-                                static_cast<std::int16_t>(static_cast<std::int8_t>(c.f.dg_943c & 0xff))));
+                                static_cast<std::int16_t>(static_cast<std::int8_t>(c.f.collider_rec & 0xff))));
                         CaptureCtx cc{x, c.flight, h.capture_host()};
                         touch(cc, hr, arg);  // seg13:0x16ac
                         touched = true;
@@ -61,7 +61,7 @@ void move_pods(UpdateCtx& c, World& w) {
         if (pod_age(P) > pod_lifetime(P) && c.flight.g.demons_gate == 0) {
             CollideCtx x = frame_collide_ctx(c, w);
             run_on_destroy(x, 11, i);              // the far call through +0x66 [BYTES seg12:0x6b95-0x6ba2]
-            h.collide_host().seg7_2080(11, -1);    // [BYTES seg12:0x6ba9-0x6bad]
+            h.collide_host().recount_in_use(11, -1);  // [BYTES seg12:0x6ba9-0x6bad]
         }
     }
 }
@@ -81,7 +81,7 @@ void pod_destroyed(World& w, int pool, int rec, const PodDestroyOut& d) {
     // seg12:0x6ac5-0x6adc] (M4 s7 FUEL).
     if (pool == 6) {
         MissileSlot& e = w.pools.missile(rec);
-        e.age = weapon_word(e.weapon, 0x1e);
+        e.age = weapon_word(e.weapon, ww::kLifetime);
         e.weapon = -1;
     }
     for (int k = 0; k < 5; ++k)  // [BYTES seg12:0x6ae2-0x6afe]
@@ -95,7 +95,7 @@ std::int16_t pod_dissolve(World& w, int pool, int rec, const DissolveOut& d,
     if (pool < 0 || pool >= kPoolCount || rec < 0 || rec >= w.pools.records(pool)) return 0;  // [DESIGN]
     ObjectRecord& o = w.pools.rec(pool, rec);
     const std::int16_t sz = o.size, g = o.gap;  // [bp-6], [bp-8] [BYTES seg12:0x12ad-0x12c8]
-    const std::int16_t step = w.w8ffe;
+    const std::int16_t step = w.dissolve_step;
     const bool big = step != 0 && static_cast<std::int8_t>(o.race_status) > 8;  // [BYTES seg12:0x12cb-0x12e0]
     o.race_status = static_cast<std::uint8_t>(o.race_status - static_cast<std::uint8_t>(step & 0xff));
     if (static_cast<std::int8_t>(o.race_status) < 0) o.race_status = 0;  // [BYTES seg12:0x12e5-0x1309]
@@ -106,11 +106,11 @@ std::int16_t pod_dissolve(World& w, int pool, int rec, const DissolveOut& d,
     // both unset in the original: the port takes 0 [DESIGN ADR 0016 decision 1].
     std::int16_t slot = 0, xoff = 0;
     if (pool == 11) {
-        slot = o.w4a;
+        slot = o.image_slot;
     } else if (pool == 6) {
         const std::int16_t wpn = w.pools.missile(rec).weapon;  // DGROUP:0x66e4 + 0x1c·rec
-        slot = weapon_word ? weapon_word(wpn, -4) : std::int16_t{0};          // DGROUP:0x2f50 + 0x50·W
-        std::int16_t k = sub16(weapon_word ? weapon_word(wpn, 0x26) : std::int16_t{0}, 1);  // DGROUP:0x2f7a
+        slot = weapon_word ? weapon_word(wpn, ww::kSlot) : std::int16_t{0};          // DGROUP:0x2f50 + 0x50·W
+        std::int16_t k = sub16(weapon_word ? weapon_word(wpn, ww::kFrames) : std::int16_t{0}, 1);  // DGROUP:0x2f7a
         if (k < 0) k = 0;
         xoff = mul16(k, add16(g, sz));
     }
@@ -120,7 +120,7 @@ std::int16_t pod_dissolve(World& w, int pool, int rec, const DissolveOut& d,
         // DGROUP:0x3450 = W(16)-4 = DGROUP:0x2f54 + 0x50·16 - 4, the image slot word of weapon 16,
         // the weapon just written: -1 from seg10:0x1fb2 until seg10:0x533a assigns a slot
         // [DESIGN ADR 0016 decision 3] [BYTES seg12:0x1392 seg10:0x2da8].
-        slot = weapon_word ? weapon_word(0x10, -4) : std::int16_t{0};
+        slot = weapon_word ? weapon_word(0x10, ww::kSlot) : std::int16_t{0};
     }
     if (o.blast_size == w.player && w.detail > 1 && (p & 1) != 0 && d.player_sprite)  // [BYTES seg12:0x1398-0x13bc]
         d.player_sprite();
@@ -199,8 +199,8 @@ void build_pod_image(Blitter& out, ImageSlotTable& images, int size_level) {
         out.delete_image(gr);
     }
     // seg10:0x6308(0x1d, -1, -1, -1) [BYTES seg10:0x43fe-0x440a] (M4 s8 SIZE-SITES).
-    std::int16_t dg_740 = 0;  // slot 0x1d never sets it
-    rescale_image(out, images, kSlotPod, kDcNone, -1, size_level, dg_740);
+    std::int16_t small_rocks_aliased = 0;  // slot 0x1d never sets it
+    rescale_image(out, images, kSlotPod, kDcNone, -1, size_level, small_rocks_aliased);
 }
 
 }  // namespace is::world

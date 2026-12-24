@@ -53,7 +53,7 @@ struct ViewInputs {
     std::int16_t autopilot = 0;     // DGROUP:0x951a
     std::int16_t shake = 0;         // DGROUP:0x238c
     std::int16_t wave_kind = 0;     // DGROUP:0x9320
-    std::uint8_t dg_9eb5 = 0;       // DGROUP:0x9eb5
+    std::uint8_t race_over = 0;     // DGROUP:0x9eb5: 1 once ESC ended the race
     // The pan's words and calls (shift.h): the program's World, its ShiftHost, the frame's copies
     // of DGROUP:0x9646 / 0x9134 / 0x95bc / 0x951a (nullable) and DGROUP:0x1e50.
     World* world = nullptr;
@@ -83,7 +83,7 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
 // The activity rectangles alone, from the origin, far corner and player (seg8:0x3f2-0x741), and
 // their count; separated for tests.
 void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t wave_kind,
-                    std::uint8_t dg_9eb5);
+                    std::uint8_t race_over);
 
 // seg8:0x29ea: a world point to the screen, (x - X0) >> s in 32 bits, with the torus wrap; the
 // x test is on a 16-bit difference and a 16-bit abs, the y test on a 32-bit difference and a
@@ -93,7 +93,7 @@ struct ScreenPoint {
     std::int16_t x = 0, y = 0;
 };
 ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
-                            std::int16_t wave_kind, std::uint8_t dg_9eb5, std::int16_t dg_9130);
+                            std::int16_t wave_kind, std::uint8_t race_over, std::int16_t inner_demon);
 
 // seg7:0x11cc: the player's screen position, (W / 2, H / 2) [BYTES seg7:0x11e8 seg7:0x11fc].
 ScreenPoint pinned_player(const ViewState& v);

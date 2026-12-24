@@ -8,8 +8,11 @@
 #include "base/arith16.h"
 #include "briefing/briefing.h"
 #include "briefing/lang_format.h"
+#include "world/pilot.h"
 
 namespace is::hud {
+
+namespace pw = world::pw;
 
 void split_lines(const std::string& src_in, std::string& line1, std::string& line2) {
     std::string src = src_in.substr(0, 0x4e);  // [BYTES seg3:0x34a9]: byte +0x4e = 0
@@ -87,7 +90,7 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
     const int player = h.player();
     if (recipient != player) return;                // [BYTES seg3:0x6fa-0x700]
     if (pool == 0xe && rec == player) return;      // [BYTES seg3:0x704-0x70d]
-    if (code == 0xb7 && (h.ship_goal_pool(rec) == 0xc || h.ship_word_06(rec) == 0xc))
+    if (code == 0xb7 && (h.ship_goal_pool(rec) == 0xc || h.ship_est_pool(rec) == 0xc))
         return;                                     // [BYTES seg3:0x711-0x72b]
     h.set_sender(pool, rec);                        // [BYTES seg3:0x72e-0x737]
     if (h.info_mode() != 3) h.set_info_mode(3);     // seg7:0x119c(3, 0) [BYTES seg3:0x75e-0x769]
@@ -247,11 +250,11 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
     case 0x60:  // seg3:0x10c3: 1052 "Flame Out..Arrrgghh! Get %D!", %D = (14, sender +0x08, 5)
     case 0x61:  // seg3:0x10d8: 1054 "I'm Outta Here, For Good. I Was Killed By %D!", the same %D
         format2(code == 0x60 ? 0x41c : 0x41e,
-                {FArg(h.object_name(0xe, h.ship_word(rec, 0x08), 5)), FArg(h.ship_word(rec, 0x08)), FArg(5)});
+                {FArg(h.object_name(0xe, h.ship_word(rec, pw::kEstRec), 5)), FArg(h.ship_word(rec, pw::kEstRec)), FArg(5)});
         break;
     case 0x62:  // seg3:0x10e7: 1054 with %D = (sender +0x06, sender +0x08, 2), the dword push
-        format2(0x41e, {FArg(h.object_name(h.ship_word(rec, 0x06), h.ship_word(rec, 0x08), 2)),
-                        FArg(h.ship_word(rec, 0x08)), FArg(2)});
+        format2(0x41e, {FArg(h.object_name(h.ship_word(rec, pw::kEstPool), h.ship_word(rec, pw::kEstRec), 2)),
+                        FArg(h.ship_word(rec, pw::kEstRec)), FArg(2)});
         break;
     // The attack reaction's lines (world/ship_react.h attack_reaction, seg4:0x5e8e), read from the
     // jump table seg3:0x1356 for M5 s3 part B (contact-report.md "Readings no verifier has
@@ -298,14 +301,14 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
         // pool-14 sender; another pool leaves the stack words, 0 here [DESIGN ADR 0016 decision 1]
         // [BYTES seg3:0xdf1-0xdfe seg3:0x73b-0x74f] [BYTES ENG_LANG.DLL STRING 25] id 392
         if (pool != 0xe) h.guard("seg3:0x6ec code 0x20's [bp-0x70] / [bp-0x72] unwritten for a sender outside pool 14: 0", "seg3:0xdf1");
-        const int op = pool == 0xe ? h.ship_word(rec, 0x54) : 0;
-        const int orr = pool == 0xe ? h.ship_word(rec, 0x56) : 0;
+        const int op = pool == 0xe ? h.ship_word(rec, pw::kOrderPool) : 0;
+        const int orr = pool == 0xe ? h.ship_word(rec, pw::kOrderRec) : 0;
         format2(0x188, {FArg(h.object_name(op, orr, 5)), FArg(orr), FArg(5)});
         break;
     }
     case 0x49:  // seg3:0xfed: 654 "Hey, I Wanted That %D! ", %D = (sender +0x32, +0x34, 0), the dword push [BYTES seg3:0xfed-0xffe] [BYTES ENG_LANG.DLL STRING 41] id 654
-        format2(0x28e, {FArg(h.object_name(h.ship_word(rec, 0x32), h.ship_word(rec, 0x34), 0)),
-                        FArg(h.ship_word(rec, 0x34)), FArg(0)});
+        format2(0x28e, {FArg(h.object_name(h.ship_word(rec, pw::kGoalPool), h.ship_word(rec, pw::kGoalRec), 0)),
+                        FArg(h.ship_word(rec, pw::kGoalRec)), FArg(0)});
         break;
     case 0x4a:  // seg3:0x1001: 655 "You Ordered Him To Take What Was Mine!" [BYTES seg3:0x1001-0x1006]
         format2(0x28f, {});
@@ -345,8 +348,8 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
     // [STRING 44] ids 693-703, [STRING 45] id 705, [STRING 46] id 730, [STRING 67] id 1065,
     // [STRING 90] id 1427, [STRING 122] ids 1942, 1944, [STRING 126] id 2002.
     case 0x17: {  // seg3:0xca6: 360 "I See You Want %D. Well I'm Taking It!!", %D = (player +0x06, +0x08, 5) (the dword push)
-        const int p06 = h.ship_word(player, 0x06), p08 = h.ship_word(player, 0x08);
-        format2(0x168, {FArg(h.object_name(p06, p08, 5)), FArg(p08), FArg(5)});
+        const int est_pool = h.ship_word(player, pw::kEstPool), est_rec = h.ship_word(player, pw::kEstRec);
+        format2(0x168, {FArg(h.object_name(est_pool, est_rec, 5)), FArg(est_rec), FArg(5)});
         break;
     }
     case 0x1f:  // seg3:0xda1: 385 "I Love A Good Duel!, Who Will Come Out Alive?"
@@ -368,7 +371,7 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
         break;
     }
     case 0x66: {  // seg3:0x10fb: 693 "I'm Getting %D Leave It To Me.", %D = (sender +0x32, +0x34, 5) (the dword push)
-        const int gp = h.ship_word(rec, 0x32), gr = h.ship_word(rec, 0x34);
+        const int gp = h.ship_word(rec, pw::kGoalPool), gr = h.ship_word(rec, pw::kGoalRec);
         format2(0x2b5, {FArg(h.object_name(gp, gr, 5)), FArg(gr), FArg(5)});
         break;
     }
@@ -421,8 +424,8 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
         format2(0x1aa, {});
         break;
     case 0xb8: {  // seg3:0x132b: 426 with %D = (sbyte sender +0x148, sbyte +0x149, 5), the claim bytes
-        const int cp = static_cast<std::int8_t>(h.ship_word(rec, 0x148) & 0xff);
-        const int cr = static_cast<std::int8_t>((h.ship_word(rec, 0x148) >> 8) & 0xff);
+        const int cp = static_cast<std::int8_t>(h.ship_word(rec, pw::kClaimPool) & 0xff);
+        const int cr = static_cast<std::int8_t>((h.ship_word(rec, pw::kClaimPool) >> 8) & 0xff);
         format2(0x1aa, {FArg(h.object_name(cp, cr, 5)), FArg(cr), FArg(5)});
         break;
     }
@@ -439,7 +442,7 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
     // [STRING 88] ids 1401-1403, [STRING 89] ids 1416-1418, 1424, [STRING 121] ids 1920-1924.
     case 0x01: {  // seg3:0x841: DGROUP:0x870c = now + 9000, then by the sender's order +0x52 [BYTES seg3:0x841-0x85c seg3:0x9a0-0x9ab]
         h.set_end(now + 9000u);
-        const int ord = h.ship_word(rec, 0x52), op = h.ship_word(rec, 0x54), orc = h.ship_word(rec, 0x56);
+        const int ord = h.ship_word(rec, pw::kOrder), op = h.ship_word(rec, pw::kOrderPool), orc = h.ship_word(rec, pw::kOrderRec);
         const int you = op == 0xe && orc == player ? 1 : 0;  // [bp-0x82] [BYTES seg3:0x876-0x88c]
         switch (ord) {
         case 1:  // seg3:0x85f: seg10:0x744c(0x37), 293 "I'm Coming To Help You!"
@@ -488,7 +491,7 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
         break;
     }
     case 0x13: {  // seg3:0xae0: by the sender's order +0x52 [BYTES seg3:0xae0-0xb63]
-        const int ord = h.ship_word(rec, 0x52), op = h.ship_word(rec, 0x54), orc = h.ship_word(rec, 0x56);
+        const int ord = h.ship_word(rec, pw::kOrder), op = h.ship_word(rec, pw::kOrderPool), orc = h.ship_word(rec, pw::kOrderRec);
         switch (ord) {
         case 1:  // seg3:0xaeb: seg10:0x744c(0x44), 342
             h.sound(0x44);
@@ -521,7 +524,7 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
         break;
     }
     case 0x21: case 0x22: {  // seg3:0xe01 / 0xe11: 394 / 396 with %D = (sender +0x54, +0x56, 5)
-        const int op = h.ship_word(rec, 0x54), orc = h.ship_word(rec, 0x56);
+        const int op = h.ship_word(rec, pw::kOrderPool), orc = h.ship_word(rec, pw::kOrderRec);
         format2(code == 0x21 ? 0x18a : 0x18c, {FArg(h.object_name(op, orc, 5)), FArg(orc), FArg(5)});
         break;
     }
@@ -567,9 +570,9 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
     case 0x34: {  // seg3:0x9ca [BYTES seg3:0x9ca-0xade]
         h.set_request_end();  // DGROUP:0x870c = 0, DGROUP:0x9608 = 1
         // o, p, r: the recipient's +0x52 / +0x54 / +0x56 (code 2) or the request record (0x34)
-        const int o = code == 2 ? h.ship_word(recipient, 0x52) : h.request_order();
-        const int p = code == 2 ? h.ship_word(recipient, 0x54) : h.request_pool();
-        const int r = code == 2 ? h.ship_word(recipient, 0x56) : h.request_rec();
+        const int o = code == 2 ? h.ship_word(recipient, pw::kOrder) : h.request_order();
+        const int p = code == 2 ? h.ship_word(recipient, pw::kOrderPool) : h.request_pool();
+        const int r = code == 2 ? h.ship_word(recipient, pw::kOrderRec) : h.request_rec();
         switch (o) {  // o - 1 against 11, the table seg3:0xac8 [BYTES seg3:0xab8-0xade]
         case 1:  // seg3:0xa85: seg10:0x744c(0x34), 3020 "Please help me %s. I'm in trouble!" with the pilot
             h.sound(0x34);
@@ -577,10 +580,10 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
             break;
         case 2: case 3: case 4: {  // seg3:0xa10 [BYTES seg3:0xa10-0xa6b]
             // 0x34 when ship r hunts the sender (goal (14, sender), +0x38 = 1), else 0x40
-            const bool hunts = p == 0xe && h.ship_word(r, 0x32) == 0xe && h.ship_word(r, 0x34) == rec &&
-                               h.ship_word(r, 0x38) == 1;
+            const bool hunts = p == 0xe && h.ship_word(r, pw::kGoalPool) == 0xe && h.ship_word(r, pw::kGoalRec) == rec &&
+                               h.ship_word(r, pw::kGoalAct) == 1;
             h.sound(hunts ? 0x34 : 0x40);
-            if (h.ship_word(recipient, 0x54) == 9)  // the recipient's +0x54, for either code
+            if (h.ship_word(recipient, pw::kOrderPool) == 9)  // the recipient's +0x54, for either code
                 format2(0xbcb, {});                // 3019
             else                                    // 302 "Please Attack %D" with (p, r, 5)
                 format2(0x12e, {FArg(h.object_name(p, r, 5)), FArg(r), FArg(5)});
@@ -672,8 +675,8 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
         break;
     case 0x8d: {  // seg3:0x1255: seg10:0x744c(0x3c), 1852 with %d = lo16(seg5:0x2b4(sender's +0x98 - now, 1000))
         h.sound(0x3c);
-        const std::uint32_t until = static_cast<std::uint32_t>(static_cast<std::uint16_t>(h.ship_word(rec, 0x98))) |
-                                    (static_cast<std::uint32_t>(static_cast<std::uint16_t>(h.ship_word(rec, 0x9a))) << 16);
+        const std::uint32_t until = static_cast<std::uint32_t>(static_cast<std::uint16_t>(h.ship_word(rec, pw::kOrderUntil))) |
+                                    (static_cast<std::uint32_t>(static_cast<std::uint16_t>(h.ship_word(rec, pw::kOrderUntil + 2))) << 16);
         const std::uint32_t q = (until - now) / 1000u;  // [BYTES seg3:0x1262-0x1278]
         format2(0x73c, {FArg(static_cast<int>(static_cast<std::int16_t>(q & 0xffffu)))});
         break;
@@ -686,8 +689,8 @@ void dispatch_message(MessageState& s, MessageHost& h, int recipient, int pool, 
         // leaves them unwritten, 0 here (only seg13:0x915c sends 0xbd, from pool 14)
         // [DESIGN ADR 0016 decision 1] [BYTES seg3:0x12fb seg3:0x73b-0x74f].
         if (pool != 0xe) h.guard("seg3:0x6ec code 0xbd's [bp-0x70] / [bp-0x72] unwritten for a sender outside pool 14: 0", "seg3:0x12fb");
-        const int op = pool == 0xe ? h.ship_word(rec, 0x54) : 0;
-        const int orr = pool == 0xe ? h.ship_word(rec, 0x56) : 0;
+        const int op = pool == 0xe ? h.ship_word(rec, pw::kOrderPool) : 0;
+        const int orr = pool == 0xe ? h.ship_word(rec, pw::kOrderRec) : 0;
         format2(0x7d0, {FArg(h.object_name(op, orr, 5)), FArg(orr), FArg(5)});
         break;
     }

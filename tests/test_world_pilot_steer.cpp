@@ -39,11 +39,11 @@ public:
     }
     std::int16_t special_places() override { return static_cast<std::int16_t>(places.size()); }
     RingPlace special_place(int k) override { return places[static_cast<std::size_t>(k)]; }
-    std::int16_t seg11_4c72(int) override { return ++cloak_calls, 0; }
-    std::int16_t seg11_4b00(int) override { return ++shield_calls, 0; }
-    void seg4_78(int ship) override { ++thinks, order.push_back("think " + std::to_string(ship)); }
-    void seg4_bde(int ship) override { ++steers, order.push_back("steer " + std::to_string(ship)); }
-    void seg4_6e70(int ship) override { ++choices, order.push_back("choice " + std::to_string(ship)); }
+    std::int16_t cloak_toggle(int) override { return ++cloak_calls, 0; }
+    std::int16_t shield_toggle(int) override { return ++shield_calls, 0; }
+    void think(int ship) override { ++thinks, order.push_back("think " + std::to_string(ship)); }
+    void steer(int ship) override { ++steers, order.push_back("steer " + std::to_string(ship)); }
+    void weapon_choice(int ship) override { ++choices, order.push_back("choice " + std::to_string(ship)); }
 };
 
 // The steer host: records every call out; the weapon words come from a local table.
@@ -59,7 +59,7 @@ public:
         log.push_back("touch " + std::to_string(s) + " " + std::to_string(static_cast<std::uint16_t>(pr)));
     }
     Point16 to_screen(std::int16_t, std::int16_t) override { return screen; }
-    void capture_count(int s, int v) override {
+    void seg13_4eec(int s, int v) override {
         log.push_back("count " + std::to_string(s) + " " + std::to_string(v));
     }
     void launch(World&, WaveGlobals&, is::shell::Rng&, int s, int pool, int w) override {
@@ -115,20 +115,20 @@ struct Rig {
         g.last_ship = 2;
         g.detail = 3;
         g.size = 1;
-        g.dg_94e2 = 38;  // probe-0001's wave [ORACLE probe-0001]
-        g.dg_952e = -1;
+        g.crowding = 38;  // probe-0001's wave [ORACLE probe-0001]
+        g.served_ship = -1;
         host.team[1] = 2;
         for (int i = 0; i < 3; ++i) {
             ShipRecord& s = w.ships[static_cast<std::size_t>(i)];
             s.thrust = 135;
             s.drag = 20;
             s.fuel = 1160;
-            s.w2a = 100;
-            s.w26 = 100;
+            s.thruster_health = 100;
+            s.engine_health = 100;
             s.thrust_mult = 1;
             s.roster_index = -1;
             s.has_flame = 0;
-            s.bec = 1;
+            s.alive = 1;
             s.turn = 35;
             s.design_index = static_cast<std::int16_t>(i);
             ObjectRecord& o = w.pools.rec(kPoolShips, i);
@@ -191,7 +191,7 @@ TEST_CASE("computer cap: the scalings, the team-5 cap and the unreachable thrust
     // Team 2, DGROUP:0x94e2 = 20 (< 30): 90·5/4 = 112, x 3/4 = 84 (quarters `cwd; and dx, 3`),
     // turn 20 <= 30; sp = 70 <= 84: no brake [BYTES seg11:0x5d6c-0x5d78 seg11:0x5e1f-0x5e3f]
     r.host.team[1] = 2;
-    r.g.dg_94e2 = 20;
+    r.g.crowding = 20;
     r.s().turn = 20;
     computer_cap(r.f, 1, mode, no_thrust);
     CHECK(r.s().laps == 84);
@@ -200,7 +200,7 @@ TEST_CASE("computer cap: the scalings, the team-5 cap and the unreachable thrust
     // 70 < 80 < 100: 90·4/5 = 72, x 3/4 = 54, Size 2: 216/5 = 43, turn 40: 43·35/50 = 30;
     // heading 0 is not the direction of (50, 50): mode 5 [BYTES seg11:0x5dec-0x5e0c
     // seg11:0x5e43-0x5e53 seg11:0x5e73-0x5e8e seg11:0x5f11]
-    r.g.dg_94e2 = 80;
+    r.g.crowding = 80;
     r.g.size = 2;
     r.s().turn = 40;
     computer_cap(r.f, 1, mode, no_thrust);
@@ -208,7 +208,7 @@ TEST_CASE("computer cap: the scalings, the team-5 cap and the unreachable thrust
     CHECK(mode == 5);
     // >= 100: 90·3/4 = 67, x 3/4 = 50, Size 0: 250/4 = 62, turn 30 (not above 30)
     mode = 3;
-    r.g.dg_94e2 = 100;
+    r.g.crowding = 100;
     r.g.size = 0;
     r.s().turn = 30;
     computer_cap(r.f, 1, mode, no_thrust);
@@ -262,11 +262,11 @@ TEST_CASE("escort slow-down: 3/4 toward zero within 400 cells of the goal") {
     ObjectRecord& rock = r.w.pools.rec(kPoolRocks, 0);
     rock.x = 12800 + 8 * 399;
     rock.y = 12800;
-    r.s().w32 = kPoolRocks;
-    r.s().w34 = 0;
-    r.s().w38 = 3;
-    r.s().w3a = 2;
-    r.s().w52 = 0;
+    r.s().goal_pool = kPoolRocks;
+    r.s().goal_rec = 0;
+    r.s().goal_act = 3;
+    r.s().est_app = 2;
+    r.s().order = 0;
     r.o().vx = 16;
     r.o().vy = 0;
     escort_slowdown(r.f, 1);
@@ -277,13 +277,13 @@ TEST_CASE("escort slow-down: 3/4 toward zero within 400 cells of the goal") {
     CHECK(r.o().vx == 6);
     CHECK(r.o().vy == -6);
     // +0x52 = 2 still slows; 1 does not; 400 cells away does not; the action player does not
-    r.s().w52 = 2;
+    r.s().order = 2;
     escort_slowdown(r.f, 1);
     CHECK(r.o().vx == 4);
-    r.s().w52 = 1;
+    r.s().order = 1;
     escort_slowdown(r.f, 1);
     CHECK(r.o().vx == 4);
-    r.s().w52 = 0;
+    r.s().order = 0;
     rock.x = 12800 + 8 * 400;
     escort_slowdown(r.f, 1);
     CHECK(r.o().vx == 4);
@@ -341,15 +341,15 @@ TEST_CASE("aim heading: a ship's hold, the led heading and the race bias") {
     a.mx = 12800, a.my = 12800;
     a.tx = 12800, a.ty = 11200;  // 200 cells north: h = 0, one step back from 4 [BYTES seg13:0xfb7-0xfdd]
     CHECK(aim_heading(r.c, a) == 3);
-    CHECK(r.s().due156.get() == r.g.now - 1u);  // seg13:0x6716(S) [BYTES seg13:0xfaf]
-    r.s().beb = 1;  // [BYTES seg13:0xd85]
+    CHECK(r.s().refresh_at.get() == r.g.now - 1u);  // seg13:0x6716(S) [BYTES seg13:0xfaf]
+    r.s().no_turn = 1;  // [BYTES seg13:0xd85]
     CHECK(aim_heading(r.c, a) == 4);
-    r.s().beb = 0;
-    r.s().type = 3;  // the shield's steps 1 ... 6 [BYTES seg13:0xd92-0xda3]
+    r.s().no_turn = 0;
+    r.s().shield_step = 3;  // the shield's steps 1 ... 6 [BYTES seg13:0xd92-0xda3]
     CHECK(aim_heading(r.c, a) == 4);
-    r.s().type = 7;
+    r.s().shield_step = 7;
     CHECK(aim_heading(r.c, a) == 3);
-    r.s().type = 0;
+    r.s().shield_step = 0;
     // Mode 6 is not in the switch: the heading is kept [DESIGN ADR 0016 decision 1]
     a.mode = 6;
     CHECK(aim_heading(r.c, a) == 4);
@@ -376,7 +376,7 @@ TEST_CASE("aim heading: a ship's hold, the led heading and the race bias") {
     a.a0 = 0;
     a.est_pool = 8;
     a.tx = 12800, a.ty = 11200;  // h = 0
-    r.s().w32 = 8;
+    r.s().goal_pool = 8;
     set_ship_sb(r.s(), pw::kClaimPool, 0);
     set_ship_sb(r.s(), pw::kClaimRec, 2);
     r.g.gates = 1;
@@ -398,11 +398,11 @@ TEST_CASE("steer: the count, the served ship and the forced think") {
     r.p().est_pool(kPoolRocks);
     steer(r.c, 1);
     CHECK(r.sg.steers[1] == 1);  // DGROUP:0x1cb8 + 2 [BYTES seg4:0xc0a]
-    r.g.dg_952e = 1;
-    r.g.dg_9e49 = 3;
+    r.g.served_ship = 1;
+    r.g.amb_state = 3;
     steer(r.c, 1);
     CHECK(r.sg.steers[1] == 1);  // [BYTES seg4:0xbed-0xc01]
-    r.g.dg_952e = -1;
+    r.g.served_ship = -1;
     r.p().est_pool(-1);
     steer(r.c, 1);
     CHECK(r.calls.has("think 1"));  // seg4:0x78(i) [BYTES seg4:0xcd2]
@@ -553,11 +553,11 @@ TEST_CASE("steer: the tether grab of a fuel tank between 80 and 400 cells") {
         ObjectRecord& tank = r.w.pools.rec(kPool4, 0);
         tank.x = 12800;
         tank.y = 12800 - 8 * 200;
-        tank.b53 = 1;
-        r.o().w36 = -1;
+        tank.capturable = 1;
+        r.o().held_pool = -1;
         r.s().fuel = fuel;
-        r.s().slots_cb() = 2;
-        set_ship_b(r.s(), 0xb8 + 1, 2);
+        r.s().slots = 2;
+        r.s().weapon[1] = 2;
         Pilot P = r.p();
         P.est_pool(kPool4), P.goal_pool(kPool4);
         P.est_rec(0), P.goal_rec(0);
@@ -634,7 +634,7 @@ TEST_CASE("weapon decision: the direction test and the cloak") {
         r.o(2).on_screen = 1, r.o(2).scr_x = 500, r.o(2).scr_y = 100;
         r.o().frame = heading;
         r.s().weapon_slot = 1;
-        set_ship_b(r.s(), 0xb8 + 1, 5);  // FIREBALLS: seg13:0x1318(14, s, 25, 5)
+        r.s().weapon[1] = 5;  // FIREBALLS: seg13:0x1318(14, s, 25, 5)
         Pilot P = r.p();
         P.goal_pool(kPoolShips);
         P.goal_rec(2);
@@ -665,22 +665,22 @@ TEST_CASE("weapon decision: the direction test and the cloak") {
     {
         Rig r;  // cloaked within 3000 ms of DGROUP:0x8e28: no fire, the cloak (0xfe) and shield (7) go down
         setup(r, 1, 0);
-        r.s().be8 = 1;
-        r.s().type = 7;
-        r.o().b2e = 0xfe;
-        r.w.w8e28 = r.g.now - 2999u;
+        r.s().cloaked = 1;
+        r.s().shield_step = 7;
+        r.o().vanish_state = 0xfe;
+        r.w.player_fired_time = r.g.now - 2999u;
         CHECK(weapon_decision(r.c, 1) == 0);
         CHECK(r.host.cloak_calls == 1);
         CHECK(r.host.shield_calls == 1);
-        r.w.w8e28 = r.g.now - 3000u;  // `jbe`: 3000 ms after fires [BYTES seg4:0x57b7-0x57c6]
-        r.o().b2e = 0;
+        r.w.player_fired_time = r.g.now - 3000u;  // `jbe`: 3000 ms after fires [BYTES seg4:0x57b7-0x57c6]
+        r.o().vanish_state = 0;
         CHECK(weapon_decision(r.c, 1) == 1);
     }
     {
         Rig r;  // a tumbling ship goal with W(slot 1)+0x42 != 0 calls the weapon choice first
         setup(r, 1, 0);
         r.calls.words[{1, 0x42}] = 1;  // indexed by the slot number (claim 51 (b))
-        r.s(2).be2 = 1;
+        r.s(2).tumbling = 1;
         weapon_decision(r.c, 1);
         CHECK(r.calls.log.front() == "choice 1");
     }
@@ -696,9 +696,9 @@ TEST_CASE("weapon decision: the direction test and the cloak") {
 TEST_CASE("weapon use: the waits, the dispatch and the slot") {
     Rig r;
     ShipRecord& S = r.s();
-    S.slots_cb() = 8;
+    S.slots = 8;
     const int weapons[] = {0, 7, 5, 4, 1, 2, 15, 3};
-    for (int k = 1; k < 8; ++k) set_ship_b(S, 0xb8 + k, static_cast<std::uint8_t>(weapons[k]));
+    for (int k = 1; k < 8; ++k) set_ship_b(S, pw::kWeapon0 + k, static_cast<std::uint8_t>(weapons[k]));
     // W(7)+0x0a != 0: the launcher seg11:0x7c12(7, 14, s) [BYTES seg4:0x58d1-0x58e9]
     r.calls.words[{7, 0x0a}] = 1;
     // W(7)+0x42 = 0: +0xca = (class << 2) + low byte of W+0x28, 8-bit: (0x50 << 2) + 0xd0 = 0x10
@@ -730,21 +730,21 @@ TEST_CASE("weapon use: the waits, the dispatch and the slot") {
     CHECK(S.weapon_slot == 7);
     // A ship whose object byte +0x2e is set does nothing [BYTES seg4:0x585a-0x5867]
     r.calls.log.clear();
-    r.o().b2e = 1;
+    r.o().vanish_state = 1;
     use_weapon(r.c, 1, 1, 0);
     CHECK(r.calls.log.empty());
     CHECK(S.weapon_slot == 7);
     // The Action-mode player stamps DGROUP:0x8e28; the Strategy player with a new slot gets
     // DGROUP:0x9524 and seg11:0x2f8c [BYTES seg4:0x586b-0x587e seg4:0x597b-0x599f]
     Rig q;
-    q.s(0).slots_cb() = 2;
-    set_ship_b(q.s(0), 0xb8 + 1, 3);
+    q.s(0).slots = 2;
+    q.s(0).weapon[1] = 3;
     use_weapon(q.c, 1, 0, 0);
-    CHECK(q.w.w8e28 == q.g.now);
+    CHECK(q.w.player_fired_time == q.g.now);
     q.g.play_mode = 1;
     q.s(0).weapon_slot = 0;
     use_weapon(q.c, 1, 0, 0);
-    CHECK(q.sg.w9524 == 1);
+    CHECK(q.sg.tab_slot == 1);
     CHECK(q.calls.has("display"));
 }
 
@@ -756,9 +756,9 @@ TEST_CASE("ship mover: a computer ship's think, weapon choice and steer, in orde
     // screen) [BYTES seg13:0x3e3-0x4d8 seg13:0x4dd-0x501 seg13:0x616-0x688].
     Rig r;
     r.g.last_ship = 1;
-    r.s().w38 = 1;
-    r.g.dg_134e = 5;  // the mover's increment makes it 6
-    r.g.dg_1350 = 0;  // due: the 9000 ms flag
+    r.s().goal_act = 1;
+    r.g.think_cycle = 5;  // the mover's increment makes it 6
+    r.g.weapon_choice_due = 0;  // due: the 9000 ms flag
     move_ships(r.f);
     REQUIRE(r.host.order.size() == 3);
     CHECK(r.host.order[0] == "think 1");

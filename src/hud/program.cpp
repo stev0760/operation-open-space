@@ -20,7 +20,7 @@ void post_message(int recipient, int pool, int rec, int code) {
     if (g_post) g_post(recipient, pool, rec, code);
 }
 
-void info_mode_119c(int mode) {
+void switch_info_mode(int mode) {
     if (g_mode) g_mode(mode);
 }
 

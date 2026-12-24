@@ -220,7 +220,7 @@ void ship_setup_player_only(World& w) {
         }
         if (rp.fresh_roster)
             log("world: ship set-up: fresh roster, MainShip \"" + rp.pick.name + "\" -> SHP index " +
-                std::to_string(rp.pick.index) + " (DGROUP:0x95b4 = " + std::to_string(w.w95b4) + ")");
+                std::to_string(rp.pick.index) + " (DGROUP:0x95b4 = " + std::to_string(w.new_ship_score) + ")");
         if (rp.shp_index < 0) {
             log("world: ship set-up: MASTER.SHP holds no record [OPEN]");
             return;
@@ -237,7 +237,7 @@ void ship_setup_player_only(World& w) {
         const FlightDesign d = flight_design(shp->thruster, shp->armor, body->strength_base,
                                              body->byte_1c, body->byte_1d, body->flags, shp->flags);
         apply_flight_design(s, o, d, w.player_game != 0, static_cast<std::uint32_t>(app::now_tick()),
-                            r ? std::int16_t{r->b33[0]} : std::int16_t{0});
+                            r ? std::int16_t{r->powerup[1]} : std::int16_t{0});
         // seg14:0x1b84 stores SHP word +0x1f, the ship's hit sound, in the design word +0x2e
         // (DGROUP:0x9700 + 0xad n) and in object word +0x42. seg8:0x45e0 plays the design word
         // through seg10:0x7944 on every hit, since DGROUP:0xb0a stays 0, and does not read +0x42
@@ -257,7 +257,7 @@ void ship_setup_player_only(World& w) {
                         static_cast<std::int8_t>(body->byte_1f));
         {
             DesignWordSet dw = design_words(dn);
-            dw.w3c = design_band(body->byte_1a, w.size);
+            dw.wing_band = design_band(body->byte_1a, w.size);
             set_design_words(dn, dw);
         }
         // seg14:0x1430's roster -> ship fill (roster.h) [BYTES seg14:0x1430-0x1b82].
@@ -306,8 +306,8 @@ void ship_setup_player_only(World& w) {
         log("world: ship set-up: the player flies " + shp->name + " (wave " + std::to_string(w.wave) +
             (rp.fresh_roster ? ", fresh roster" : "") + ", thrust " + std::to_string(s.thrust) + ", drag " +
             std::to_string(s.drag) + ", turn " + std::to_string(s.turn) + ", mass " + std::to_string(o.mass) +
-            ", fuel " + std::to_string(s.fuel) + ", systems " + std::to_string(s.w26) + "/" + std::to_string(s.w28) +
-            "/" + std::to_string(s.w2a) + "/" + std::to_string(s.w2c) + ")");
+            ", fuel " + std::to_string(s.fuel) + ", systems " + std::to_string(s.engine_health) + "/" + std::to_string(s.gun_health) +
+            "/" + std::to_string(s.thruster_health) + "/" + std::to_string(s.special_health) + ")");
     } catch (const std::exception& x) {
         log(std::string("world: ship set-up: ") + x.what());
     }
@@ -369,14 +369,14 @@ void read_inputs(World& w, bool new_entry) {
     if (new_entry) w.star_count = w.star_wanted;
     // DGROUP:0x8ffe, the dissolve step of the same routine seg6:0xdaa (capture.h dissolve_step_for)
     // (M4 s2 CAPTURE) [BYTES seg6:0xe41 seg6:0xe4f seg6:0xe5d seg6:0xe6b-0xe78].
-    w.w8ffe = dissolve_step_for(w.detail, w.w8ffe);
+    w.dissolve_step = dissolve_step_for(w.detail, w.dissolve_step);
     w.play_mode = static_cast<std::int16_t>(g.play_mode);
-    w.w920c = static_cast<std::int16_t>(g.edition.edition);  // DGROUP:0x920c (shell.md "Editions")
-    w.w11aa = static_cast<std::int16_t>(g.edition.plus);     // DGROUP:0x11aa (shell/edition.h)
+    w.edition = static_cast<std::int16_t>(g.edition.edition);  // DGROUP:0x920c (shell.md "Editions")
+    w.plus = static_cast<std::int16_t>(g.edition.plus);      // DGROUP:0x11aa (shell/edition.h)
     w.player_game = 1;  // DGROUP:0x95bc: the port has no demo yet
     // DGROUP:0x94a6, the icon count of Navigation's last selection (seg6:0x4368's sum), which
     // the generator and the debriefing read (M4 s1 END) [BYTES seg6:0x589b seg9:0x70e7].
-    w.w94a6 = static_cast<std::int16_t>(nav::selection().pane.icons);
+    w.directory_icons = static_cast<std::int16_t>(nav::selection().pane.icons);
     nav::Handover v = nav::enter_state().handover;
     if (v.directory.empty()) {
         // No Enter yet: the IS_TEST_BRIEFING directory of the briefing's test hook, else the INI
@@ -606,8 +606,8 @@ public:
         World& w = current();
         ::is::world::icon_counted(w, rec, arg, w.roles.ships);
     }
-    void column_row(int pool, int rec) override {
-        if (wave_end_links().column_row) return wave_end_links().column_row(pool, rec);
+    void refresh_object(int pool, int rec) override {
+        if (wave_end_links().refresh_object) return wave_end_links().refresh_object(pool, rec);
         todo_once("icon column row", "seg7:0x65aa");
     }
     void message(int ship, int id) override {
@@ -620,7 +620,7 @@ public:
         if (wave_links().menu_refresh) wave_links().menu_refresh();
     }
     // W(weapon)+0x1e from the program's weapon words (collide.h weapon_word) [BYTES seg7:0x1988].
-    std::int16_t weapon_word_1e(int weapon) override { return weapon_word(weapon, 0x1e); }
+    std::int16_t weapon_lifetime(int weapon) override { return weapon_word(weapon, ww::kLifetime); }
     std::string lang(int id) override { return app::store_string_unlogged(id); }
 };
 
@@ -687,7 +687,7 @@ public:
         if (visit_links().enter) return visit_links().enter();
         todo_once("the ambulance's state 6", "seg7:0x5fa");
     }
-    void demo_seg6_92b8() override { todo_once("the demo's seg6:0x92b8", "seg7:0x64d"); }
+    void delete_demo_game() override { todo_once("the demo's seg6:0x92b8", "seg7:0x64d"); }
     // seg9:0x2e97-0x2f74 on the program's World with MASTER.SHP (roster.h roster_ratings)
     // [BYTES seg9:0x2e97].
     void roster_ratings() override {
@@ -760,8 +760,8 @@ void install_world_hooks(App& app) {
     // fixer, review M7).
     set_guard_todo([](const std::string& what, const char* address) { todo_once(what, address); });
     set_frame_world(&g_world);  // the frame's own drawing reads this World (update.h, M3 s4 DRAW)
-    // DGROUP:0x1e84 in one store: the shell's state-9 case reads World::w1e84 (M4 s5, D-24).
-    app.game.bind_scores_due(&g_world.w1e84);
+    // DGROUP:0x1e84 in one store: the shell's state-9 case reads World::scores_due (M4 s5, D-24).
+    app.game.bind_scores_due(&g_world.scores_due);
     auto& h = app.game.hooks();
     // The state-1 entry: seg10:0x0 (the greeting, then the load) or seg9:0x60bc after the
     // briefing (the briefing's part, then the ships).

@@ -39,7 +39,7 @@ ShipSource& program_ships();
 struct LaunchPictures {
     gfx::ImagePtr body, square, pad;
     // DGROUP:0x953f != 0 (a wing repair bought) with DGROUP:0x9563 = 0, and seg15:0x2a08 branch B's
-    // inputs at the launch (gfx::ship_2a08_b) [BYTES seg15:0x2ca3-0x2cbe] (review H2).
+    // inputs at the launch (gfx::rebuild_pad_ship) [BYTES seg15:0x2ca3-0x2cbe] (review H2).
     bool wing_repair = false;
     std::optional<gfx::VisitShipArt> look;
 };

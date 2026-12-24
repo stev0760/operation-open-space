@@ -1,8 +1,14 @@
+# The helpers every layer uses (src/base/): headers, and the bodies that are not inline.
+file(GLOB IS_BASE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/base/*.cpp)
+add_library(isbase STATIC ${IS_BASE_SOURCES})
+target_include_directories(isbase PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
 # Portable readers for the original's file formats (no Win32 dependency). Every
 # formats/*.cpp belongs to the library, so parallel work never edits this file.
 file(GLOB IS_FORMATS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/formats/*.cpp)
 add_library(isformats STATIC ${IS_FORMATS_SOURCES})
 target_include_directories(isformats PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(isformats PUBLIC isbase)
 
 # The asset store over the user's original files (ADR 0002); portable as well.
 file(GLOB IS_ASSETS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/assets/*.cpp)

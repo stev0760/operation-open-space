@@ -21,17 +21,18 @@ namespace is::world {
 struct DrawGlobals {
     SpriteGlobals sprite;               // seg8:0xb76's words (window DC, player, W, H, ...)
     std::int16_t state = 0;             // DGROUP:0x90f4, the screen state (1 = wave)
-    std::int16_t dg_9130 = 0;           // DGROUP:0x9130: not 0 in the seg18 mode [OPEN]
+    std::int16_t inner_demon = 0;       // DGROUP:0x9130: 1 while the Inner Demon subgame runs
     // DGROUP:0x3a38, slot 0x28 of the DC table DGROUP:0x39e8: ship record 0's image, so the
     // player's only when DGROUP:0x9646 = 0 (world.md "The player's sprite", "Conditions";
     // structs.md "Image slots"; M3 s3 fixer, C071) [BYTES seg7:0x1257 seg13:0xa9b].
-    std::int16_t dg_3a38 = 0;
+    std::int16_t ship0_dc = 0;
     std::int16_t last_effect = 0;       // DGROUP:0x9434: the last effect-table index in use
     std::int16_t detail = 0;            // DGROUP:0x9208 `Detail`
-    std::uint8_t dissolve_step = 0;     // byte DGROUP:0x8ffe, the dissolve's decrement [OPEN]
+    std::uint8_t dissolve_step = 0;     // byte DGROUP:0x8ffe, what a dissolve takes off per pass
     DcId strip_dc = kDcNone;            // DGROUP:0x3a02, the icon strip (world.md "Icons")
     Rect16 player_rect;                 // DGROUP:0x1e5c, written by seg7:0x1208
-    std::int16_t dg_58a = 0;            // DGROUP:0x58a, cleared by seg7:0x1208 [OPEN]
+    std::int16_t player_redraw = 0;     // DGROUP:0x58a: the player's sprite must be drawn again this
+                                        // frame; cleared by seg7:0x1208
 };
 
 // The routines the dissolve calls that belong to other parts of the wave; the defaults do
@@ -42,11 +43,13 @@ public:
     // seg13:0x59e8(0, i): an off-screen icon's dissolve returns at once when it gives 0
     // (world.md "Icon dissolve", "Off screen"; C081) [BYTES seg7:0x3a86 seg7:0x3a92]; the
     // program's answer is target_shown.h target_shown(0, i).
-    virtual bool seg13_59e8(int a, int i) { return (void)a, (void)i, false; }
+    virtual bool target_shown(int pool, int rec) { return (void)pool, (void)rec, false; }
     // seg7:0x65aa(0, i) and seg7:0x2080(0, -1) after the last step (world.md "Icon dissolve",
-    // "End"; C083) [BYTES seg7:0x3b8d seg7:0x3b9d]; what they do is [OPEN].
-    virtual void seg7_65aa(int a, int i) { (void)a, (void)i; }
-    virtual void seg7_2080(int a, int b) { (void)a, (void)b; }
+    // "End"; C083) [BYTES seg7:0x3b8d seg7:0x3b9d]: the object redrawn where the HUD shows it (icon
+    // column row, watch window, left display; core.md), and the pool's in-use count set to its highest
+    // live record + 1 (structs.md "In-use counts"; `rec` is never read).
+    virtual void refresh_object(int pool, int rec) { (void)pool, (void)rec; }
+    virtual void recount_in_use(int pool, int rec) { (void)pool, (void)rec; }
 };
 
 // Everything the drawing routines read and write. The records and globals are the wave's
@@ -65,15 +68,15 @@ struct DrawContext {
 // ---- the player's sprite seg7:0x1208 [BYTES seg7:0x1208-0x13af]
 
 // The player's cell origin in its sprite sheet (the frame choice of seg7:0x1208), 16-bit
-// products: types 0 and 7 pick the column by heading, heading * (size + gap) + gap; the
-// others take 16 * size + 17 * gap. Row: 2 * gap + size for types > 3; gap for types <= 3
+// products: shield steps 0 and 7 pick the column by heading, heading * (size + gap) + gap; the
+// others take 16 * size + 17 * gap. Row: 2 * gap + size for steps > 3; gap for steps <= 3
 // with ship byte +0xe9 set; the record's +0x12 unchanged otherwise (`keep_y`).
 struct PlayerCell {
     std::int16_t src_x = 0, src_y = 0;
     bool keep_y = false;
 };
-PlayerCell player_cell(std::int16_t type, std::int16_t heading, std::int16_t size,
-                       std::int16_t gap, std::uint8_t ship_be9);
+PlayerCell player_cell(std::int16_t shield_step, std::int16_t heading, std::int16_t size,
+                       std::int16_t gap, std::uint8_t has_shield);
 
 // The conditions of seg7:0x1208: state 1, the player in play, DGROUP:0x951a, 0x9130 and
 // 0x3a38, the special-wave skip, and the effect-table skip (an entry at frame +0x00 = 1..8 on the
@@ -155,7 +158,9 @@ public:
     virtual void line(DcId dc, std::int16_t x0, std::int16_t y0, std::int16_t x1, std::int16_t y1) {
         (void)dc, (void)x0, (void)y0, (void)x1, (void)y1;
     }
-    virtual void seg7_2080(int a, int b) { (void)a, (void)b; }  // seg7:0x2080(10, -1) [OPEN]
+    // seg7:0x2080(10, -1): the pool's in-use count set to its highest live record + 1 (structs.md
+    // "In-use counts").
+    virtual void recount_in_use(int pool, int rec) { (void)pool, (void)rec; }
 };
 // seg12:0x3778 [BYTES seg12:0x3778-0x390c]: each of the DGROUP:0x9300 (pool-10 allocated) slots
 // with an end A breaks when an end's `state` is not 0 or an end is a ship (pool DGROUP:0x9324)

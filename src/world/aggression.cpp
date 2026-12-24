@@ -14,12 +14,12 @@ namespace {
 
 // (u32)(DGROUP:0x8e28 + 15000) < DGROUP:0x1e50: `add eax, 0x3a98; cmp; jae` skips the second
 // step [BYTES seg7:0x2190-0x219f seg7:0x21d1-0x21e0].
-bool shot_long_ago(const World& w, std::uint32_t now) { return w.w8e28 + 15000u < now; }
+bool shot_long_ago(const World& w, std::uint32_t now) { return w.player_fired_time + 15000u < now; }
 
 }  // namespace
 
 void decay_violence(World& w, std::uint32_t now) {
-    std::int16_t& a = w.w9432;  // DGROUP:0x9432
+    std::int16_t& a = w.violence;  // DGROUP:0x9432
     if (w.last_ship == 0) {     // DGROUP:0x9316 [BYTES seg7:0x2135-0x2142]
         a = violence_step(a, 50, 2);  // [BYTES seg7:0x213c-0x2142 seg7:0x21e8-0x21f9]
         return;
@@ -28,7 +28,7 @@ void decay_violence(World& w, std::uint32_t now) {
     for (int k = 0; k < w.last_ship && k < kShipCount; ++k) {
         const ShipRecord& s = w.ships[static_cast<std::size_t>(k)];
         // DGROUP:0x70c2, 0x70c4, 0x70c8 + 0x15a·k [BYTES seg7:0x215c-0x2171]
-        if (s.w32 != 0xe || s.w34 != w.player || s.w38 != 1) continue;
+        if (s.goal_pool != 0xe || s.goal_rec != w.player || s.goal_act != 1) continue;
         a = violence_step(a, 18, 4);  // [BYTES seg7:0x2173-0x218a]
         if (shot_long_ago(w, now)) a = violence_step(a, 14, 4);  // [BYTES seg7:0x21a1-0x21b2 seg7:0x21f3-0x21f9]
         return;

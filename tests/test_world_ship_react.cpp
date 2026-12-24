@@ -37,9 +37,9 @@ public:
     ShotSlotView slot;
     void message(int r, int p, int rec, int code) override { messages.emplace_back(r, p, rec, code); }
     void sound(int id, int pool, int rec, int) override { sounds.emplace_back(id, pool, rec); }
-    void seg13_b6f2(int ship, int crime) override { crimes.emplace_back(ship, crime); }
+    void crime_report(int ship, int crime) override { crimes.emplace_back(ship, crime); }
     void music_hold(std::uint32_t t) override { holds.push_back(t); }
-    void seg3_f4(int s, int p, int r) override { targets.emplace_back(s, p, r); }
+    void set_target(int s, int p, int r) override { targets.emplace_back(s, p, r); }
     std::int16_t other_damage(std::uint32_t, int, int, std::int16_t) override { return static_cast<std::int16_t>(++other); }
     ShotSlotView shot(int) override { return slot; }
 };
@@ -55,8 +55,8 @@ struct Rig {
     ViewState view;
     VisibilityGlobals vis;
     is::shell::Rng rng;
-    std::int16_t dg_943a = 0, dg_943c = 0, dg_9454 = 0;
-    CollideCtx x{w, g, c, h, view, &vis, rng, dg_943a, dg_943c, dg_9454};
+    std::int16_t collider_pool = 0, collider_rec = 0, rock_heat = 0;
+    CollideCtx x{w, g, c, h, view, &vis, rng, collider_pool, collider_rec, rock_heat};
 
     Rig() {
         contact_words() = ContactWords{};
@@ -68,14 +68,14 @@ struct Rig {
         g.last_ship = 2;
         g.now = 50000;
         g.play_mode = 0;
-        g.demo = 1;
+        g.player_game = 1;
         w.pools.set_in_use(kPoolShips, 3);
         for (int i = 0; i < 3; ++i) {
             ShipRecord& s = w.ships[static_cast<std::size_t>(i)];
             s.design_index = static_cast<std::int16_t>(i);
             s.roster_index = -1;
-            s.bec = 1;
-            s.w26 = 80;
+            s.alive = 1;
+            s.engine_health = 80;
             s.kill_value = 300;
             s.fuel = 1000;
             set_ship_b(s, pw::kAllies, 3);
@@ -95,7 +95,7 @@ struct Rig {
     ShipRecord& s(int i) { return w.ships[static_cast<std::size_t>(i)]; }
     std::int16_t A(int a, int b) { return pilot(s(a)).attitude(b); }
     std::int16_t& T(int x0, int y0) { return roster_words().team_table[static_cast<std::size_t>(8 * x0 + y0)]; }
-    void set_hurt(int ship, int j, int v) { set_ship_b(s(ship), 0xf7 + 9 * j, static_cast<std::uint8_t>(v)); }
+    void set_hurt(int ship, int j, int v) { set_ship_b(s(ship), pw::kHurt0 + 9 * j, static_cast<std::uint8_t>(v)); }
 };
 
 }  // namespace
@@ -112,7 +112,7 @@ TEST_CASE("seg4:0x5e8e: kind 2 by a computer ship, the attitudes, the weight and
     CHECK(r.A(1, 2) == -78);
     CHECK(r.A(2, 1) == -29);
     // seg13:0x2e60(1, 2, 2) of the second call: D[2] = 4 on the hurt byte +0xf6 + 9·2 + 2
-    CHECK(ship_sb(r.s(1), 0xf6 + 18 + 2) == 4);
+    CHECK(r.s(1).events[20] == 4);
     // relation -110 <= 0: 3 + 0 + 1 >= grudge 1: message 0x2d from (14, 1) to 2
     REQUIRE(r.h.messages.size() == 1);
     CHECK(r.h.messages[0] == Msg{2, 14, 1, 0x2d});
@@ -123,8 +123,8 @@ TEST_CASE("seg4:0x5e8e: kind 2 by a computer ship, the attitudes, the weight and
 
 TEST_CASE("seg4:0x5e8e: a fleeing ship, its one rand() and crime 3, or message 0x5c") {
     Rig r;
-    r.s(1).w38 = 4;  // v flees [BYTES seg4:0x5f7b-0x5f85]
-    r.s(1).w26 = 30;
+    r.s(1).goal_act = 4;  // v flees [BYTES seg4:0x5f7b-0x5f85]
+    r.s(1).engine_health = 30;
     attack_reaction(r.x, 1, 2, 20, 2);
     // rand() with the state 1: 41, % 4 = 1 <= 1, engine 30 < 40 [BYTES seg4:0x5fbc-0x5fd8]
     CHECK(r.rng.state() == 2745024u);
@@ -135,8 +135,8 @@ TEST_CASE("seg4:0x5e8e: a fleeing ship, its one rand() and crime 3, or message 0
     // Engine 50: no crime, the first Enforcer j < DGROUP:0x9316 sends 0x5c
     Rig q;
     q.set_team(1, 7);  // ship 1 is an Enforcer; j runs 0 ... 1
-    q.s(2).w38 = 4;
-    q.s(2).w26 = 50;
+    q.s(2).goal_act = 4;
+    q.s(2).engine_health = 50;
     attack_reaction(q.x, 2, 0, 20, 2);
     CHECK(q.rng.state() == 2745024u);
     CHECK(q.h.crimes.empty());
@@ -144,13 +144,13 @@ TEST_CASE("seg4:0x5e8e: a fleeing ship, its one rand() and crime 3, or message 0
     CHECK(q.h.messages[0] == Msg{0, 14, 1, 0x5c});
     // d <= 10 draws nothing
     Rig z;
-    z.s(1).w38 = 4;
+    z.s(1).goal_act = 4;
     attack_reaction(z.x, 1, 2, 10, 2);
     CHECK(z.rng.state() == 1u);
     // T(7, team v) <= -100 skips the law and the message
     Rig t;
-    t.s(1).w38 = 4;
-    t.s(1).w26 = 30;
+    t.s(1).goal_act = 4;
+    t.s(1).engine_health = 30;
     t.T(7, 1) = -100;
     attack_reaction(t.x, 1, 2, 20, 2);
     CHECK(t.rng.state() == 1u);
@@ -165,14 +165,14 @@ TEST_CASE("seg4:0x5e8e: the player's light kind-1 hit on a ship it does not hunt
     // Hit stamp +0x46 within 80 tenth-frames: the reaction goes on
     Rig q;
     q.w.frames = 10000;                  // frame# / 10 = 1000
-    set_ship_w(q.s(1), 0x46, 950);
+    q.s(1).hit_stamps[1] = 950;
     q.g.play_mode = 1;                   // (v is not the player either way)
     attack_reaction(q.x, 1, 0, 40, 1);
     CHECK(pilot(q.s(1)).grudge(0) >= 1);
     // A stamp 81 back returns [BYTES seg4:0x5f36-0x5f39]
     Rig z;
     z.w.frames = 10000;
-    set_ship_w(z.s(1), 0x46, 919);
+    z.s(1).hit_stamps[1] = 919;
     attack_reaction(z.x, 1, 0, 40, 1);
     CHECK(pilot(z.s(1)).grudge(0) == 0);
 }
@@ -200,19 +200,19 @@ TEST_CASE("seg4:0x5e8e: a Patrol Enforcer warns: order 0x15 on the attacker, the
     attack_reaction(r.x, 1, 2, 40, 2);
     REQUIRE(!r.h.messages.empty());
     CHECK(r.h.messages.back() == Msg{2, 14, 1, 0x3b});  // no Interceptor in play
-    CHECK(r.s(1).w52 == 0x15);
-    CHECK(r.s(1).w54 == 14);
-    CHECK(r.s(1).w56 == 2);
+    CHECK(r.s(1).order == 0x15);
+    CHECK(r.s(1).order_pool == 14);
+    CHECK(r.s(1).order_rec == 2);
     CHECK(ship_sb(r.s(1), pw::kOneShot) == 1);
     CHECK(ship_d(r.s(1), pw::kReplanAt) == 50000u);
-    CHECK(r.w.w964a == 1);
-    CHECK(contact_words().w9648 == 3);
+    CHECK(r.w.crimes_session == 1);
+    CHECK(contact_words().crimes_wave == 3);
 }
 
 TEST_CASE("seg8:0x45e0 passes the damaged ship to seg4:0x5e8e (D1); pool 7 takes nothing (D5)") {
     Rig r;
-    r.dg_943a = 0x1e;  // a gun shot, slot 0 owned by ship 2
-    r.dg_943c = 0;
+    r.collider_pool = 0x1e;  // a gun shot, slot 0 owned by ship 2
+    r.collider_rec = 0;
     r.h.slot.owner_pool = 14;
     r.h.slot.owner_rec = 2;
     ObjectRecord& o = r.w.pools.rec(kPoolShips, 1);
@@ -235,8 +235,8 @@ TEST_CASE("seg4:0x7636: the player's kill: the killer words, the tally, line 0x5
     ship_killed(r.x, 1, 14, 0, 0);
     REQUIRE(r.h.holds.size() == 1);
     CHECK(r.h.holds[0] == 55000u);  // DGROUP:0x2384 = now + 5000
-    CHECK(r.s(1).w06 == 14);
-    CHECK(r.s(1).w08 == 0);
+    CHECK(r.s(1).est_pool == 14);
+    CHECK(r.s(1).est_rec == 0);
     CHECK(kill_tally(contact_words(), 1) == 1);  // DGROUP:0x6b40 + 2·team
     REQUIRE(r.h.messages.size() == 1);
     CHECK(r.h.messages[0] == Msg{0, 14, 1, 0x5f});
@@ -252,7 +252,7 @@ TEST_CASE("seg4:0x7636: the player's kill: the killer words, the tally, line 0x5
 TEST_CASE("seg4:0x7636: another ship's kill 0x60 / 0x61, a rock's 0x62, a ship's own 0x89") {
     Rig r;
     ship_killed(r.x, 1, 14, 2, 0);
-    CHECK(r.s(1).w08 == 2);
+    CHECK(r.s(1).est_rec == 2);
     CHECK(r.h.messages.at(0) == Msg{0, 14, 1, 0x61});
     CHECK(kill_tally(contact_words(), 1) == 0);
     Rig q;
@@ -261,8 +261,8 @@ TEST_CASE("seg4:0x7636: another ship's kill 0x60 / 0x61, a rock's 0x62, a ship's
     CHECK(q.h.messages.at(0) == Msg{0, 14, 1, 0x60});
     Rig k;  // a rock (3, 5): cp != 14
     ship_killed(k.x, 1, 3, 5, 0);
-    CHECK(k.s(1).w06 == 3);
-    CHECK(k.s(1).w08 == 5);
+    CHECK(k.s(1).est_pool == 3);
+    CHECK(k.s(1).est_rec == 5);
     CHECK(k.h.messages.at(0) == Msg{0, 14, 1, 0x62});
     Rig s;
     ship_killed(s.x, 1, 14, 1, 0);
@@ -270,12 +270,12 @@ TEST_CASE("seg4:0x7636: another ship's kill 0x60 / 0x61, a rock's 0x62, a ship's
     Rig p;  // the player's death: no line, no killer words for cp != 14
     ship_killed(p.x, 0, 3, 5, 0);
     CHECK(p.h.messages.empty());
-    CHECK(p.s(0).w06 == 0);
+    CHECK(p.s(0).est_pool == 0);
     Rig e;  // killed by an Enforcer: the words only [BYTES seg4:0x7669-0x768f]
     e.set_team(2, 7);
     ship_killed(e.x, 1, 14, 2, 0);
-    CHECK(e.s(1).w06 == 14);
-    CHECK(e.s(1).w08 == 2);
+    CHECK(e.s(1).est_pool == 14);
+    CHECK(e.s(1).est_rec == 2);
     CHECK(e.h.messages.empty());
 }
 
@@ -283,59 +283,59 @@ TEST_CASE("seg4:0x7636: the credit moves to the ship that hurt the dead one most
     Rig r;
     r.set_hurt(1, 2, 9);  // 9 > 7 [BYTES seg4:0x76b6-0x771a]
     ship_killed(r.x, 1, 3, 5, 0);
-    CHECK(r.s(1).w08 == 2);
+    CHECK(r.s(1).est_rec == 2);
     CHECK(r.h.messages.at(0) == Msg{0, 14, 1, 0x61});
     Rig q;  // the goal ship with a hurt byte > 3 gets the credit, and then +5
-    q.s(1).w32 = 14, q.s(1).w34 = 2;
+    q.s(1).goal_pool = 14, q.s(1).goal_rec = 2;
     q.set_hurt(1, 2, 4);
     q.set_hurt(1, 0, 8);  // 8 > 7 but 4 + 5 = 9 wins
     ship_killed(q.x, 1, 3, 5, 0);
-    CHECK(q.s(1).w08 == 2);
+    CHECK(q.s(1).est_rec == 2);
     Rig t;  // a tie goes to the first
     t.set_hurt(1, 0, 9);
     t.set_hurt(1, 2, 9);
     ship_killed(t.x, 1, 3, 5, 0);
-    CHECK(t.s(1).w08 == 0);
+    CHECK(t.s(1).est_rec == 0);
     CHECK(t.h.messages.at(0) == Msg{0, 14, 1, 0x5f});
 }
 
 TEST_CASE("seg4:0x7636: the revenge slot, and a full team 7 overrunning into the kill tally") {
     Rig r;
-    r.w.w4eec.fill(-1);
+    r.w.killers.fill(-1);
     r.w.wave = 4;
     r.w.roster.assign(2, RosterRecord{});
     r.w.roster[0].shp = 33;
     r.s(1).roster_index = 0;
     r.s(2).roster_index = 1;
-    r.s(1).w38 = 4;  // fleeing: a revenge slot [BYTES seg4:0x77a1-0x77b5]
+    r.s(1).goal_act = 4;  // fleeing: a revenge slot [BYTES seg4:0x77a1-0x77b5]
     ship_killed(r.x, 1, 14, 2, 0);
-    CHECK(r.w.w4eec[3] == 1);  // team 1, slot 0: the killer's roster index
-    CHECK(contact_words().w4fd0[3] == 4);
-    CHECK(contact_words().w6b10[3] == 33);
+    CHECK(r.w.killers[3] == 1);  // team 1, slot 0: the killer's roster index
+    CHECK(contact_words().killer_waves[3] == 4);
+    CHECK(contact_words().victim_designs[3] == 33);
     // Team 7, slots full: slot 0's DGROUP:0x4eec word, the other two at index 24
     Rig q;
     q.set_team(1, 7);
-    q.w.w4eec.fill(-1);
-    q.w.w4eec[21] = 5, q.w.w4eec[22] = 6, q.w.w4eec[23] = 7;
+    q.w.killers.fill(-1);
+    q.w.killers[21] = 5, q.w.killers[22] = 6, q.w.killers[23] = 7;
     q.w.wave = 9;
     q.w.roster.assign(2, RosterRecord{});
     q.w.roster[0].shp = 41;
     q.s(1).roster_index = 0;
     q.s(2).roster_index = 1;
-    q.s(1).w38 = 4;
+    q.s(1).goal_act = 4;
     set_ship_b(q.s(1), pw::kClass, 0);  // a Terminator: the crime bytes are copied
-    q.w.ba14d[3] = 2;
+    q.w.crimes[3] = 2;
     ship_killed(q.x, 1, 14, 2, 0);
-    CHECK(q.w.w4eec[21] == 1);
-    CHECK(q.w.w4eec[22] == 6);
-    CHECK(contact_words().w4fd0[24] == 9);   // DGROUP:0x5000
+    CHECK(q.w.killers[21] == 1);
+    CHECK(q.w.killers[22] == 6);
+    CHECK(contact_words().killer_waves[24] == 9);   // DGROUP:0x5000
     CHECK(kill_tally(contact_words(), 0) == 41);  // DGROUP:0x6b40, team 0's tally
-    CHECK(q.w.ba157[3] == 2);
+    CHECK(q.w.crimes_served[3] == 2);
     // No slot outside a revenge
     Rig n;
-    n.w.w4eec.fill(-1);
+    n.w.killers.fill(-1);
     ship_killed(n.x, 1, 14, 2, 0);
-    CHECK(n.w.w4eec[3] == -1);
+    CHECK(n.w.killers[3] == -1);
 }
 
 // ---- seg8:0x7ce0
@@ -346,7 +346,7 @@ TEST_CASE("seg8:0x7ce0: three of the player's hits in the last 20 tenth-frames s
     for (int k = 0; k < 3; ++k) {
         r.w.hit_pool[static_cast<std::size_t>(k)] = 3;
         r.w.hit_rec[static_cast<std::size_t>(k)] = 5;
-        r.w.w937a[static_cast<std::size_t>(k)] = 95;
+        r.w.hit_stamp[static_cast<std::size_t>(k)] = 95;
     }
     assist_score(r.x, 3, 5, 10, 1);  // 9 > 6: seg8:0x7be8(3, 5, 10, 1)
     CHECK(r.w.score == static_cast<std::uint32_t>(kill_points(3)));
@@ -355,12 +355,12 @@ TEST_CASE("seg8:0x7ce0: three of the player's hits in the last 20 tenth-frames s
     for (int k = 0; k < 2; ++k) {
         q.w.hit_pool[static_cast<std::size_t>(k)] = 3;
         q.w.hit_rec[static_cast<std::size_t>(k)] = 5;
-        q.w.w937a[static_cast<std::size_t>(k)] = 81;
+        q.w.hit_stamp[static_cast<std::size_t>(k)] = 81;
     }
     assist_score(q.x, 3, 5, 10, 1);
     CHECK(q.w.score == 0u);
     // A zero word counts 1 (and is 100 back: no 3): 6 + 1 = 7
-    q.w.hit_pool[2] = 3, q.w.hit_rec[2] = 5, q.w.w937a[2] = 0;
+    q.w.hit_pool[2] = 3, q.w.hit_rec[2] = 5, q.w.hit_stamp[2] = 0;
     assist_score(q.x, 3, 5, 10, 1);
     CHECK(q.w.score == static_cast<std::uint32_t>(kill_points(3)));
     // 20 back is not below 20
@@ -369,7 +369,7 @@ TEST_CASE("seg8:0x7ce0: three of the player's hits in the last 20 tenth-frames s
     for (int k = 0; k < 8; ++k) {
         z.w.hit_pool[static_cast<std::size_t>(k)] = 3;
         z.w.hit_rec[static_cast<std::size_t>(k)] = 5;
-        z.w.w937a[static_cast<std::size_t>(k)] = 80;
+        z.w.hit_stamp[static_cast<std::size_t>(k)] = 80;
     }
     assist_score(z.x, 3, 5, 10, 1);
     CHECK(z.w.score == 0u);
@@ -378,13 +378,13 @@ TEST_CASE("seg8:0x7ce0: three of the player's hits in the last 20 tenth-frames s
 // ---- seg8:0x2d96-0x2e5b
 
 TEST_CASE("seg8:0x2cd8's taunts: 0x1b, 0x1e, 0x1c / 0x19, 0x1d / 0x1a") {
-    const auto taunt = [](int sac, int sad, int jac, int jad, int ship_k) {
+    const auto taunt = [](int s_wing0, int s_wing1, int j_wing0, int j_wing1, int ship_k) {
         Rig r;
-        r.s(0).w32 = 14, r.s(0).w34 = 1, r.s(0).w38 = 1;  // the player hunts ship 1
-        set_ship_b(r.s(1), 0xac, static_cast<std::uint8_t>(sac));
-        set_ship_b(r.s(1), 0xad, static_cast<std::uint8_t>(sad));
-        set_ship_b(r.s(0), 0xac, static_cast<std::uint8_t>(jac));
-        set_ship_b(r.s(0), 0xad, static_cast<std::uint8_t>(jad));
+        r.s(0).goal_pool = 14, r.s(0).goal_rec = 1, r.s(0).goal_act = 1;  // the player hunts ship 1
+        r.s(1).wing0 = static_cast<std::uint8_t>(s_wing0);
+        r.s(1).wing1 = static_cast<std::uint8_t>(s_wing1);
+        r.s(0).wing0 = static_cast<std::uint8_t>(j_wing0);
+        r.s(0).wing1 = static_cast<std::uint8_t>(j_wing1);
         r.s(1).kill_value = static_cast<std::int16_t>(ship_k);
         wing_taunts(r.x, 1);
         REQUIRE(r.h.messages.size() == 1);
@@ -402,9 +402,9 @@ TEST_CASE("seg8:0x2cd8's taunts: 0x1b, 0x1e, 0x1c / 0x19, 0x1d / 0x1a") {
     CHECK(taunt(0, 0, 0, 1, 100) == 0x1a);
     // No alive test, and only ships with the torn ship as attack goal
     Rig r;
-    r.s(0).w32 = 14, r.s(0).w34 = 1, r.s(0).w38 = 1;
-    r.s(0).bec = 0;
-    r.s(2).w32 = 14, r.s(2).w34 = 1, r.s(2).w38 = 2;  // capturing, not attacking
+    r.s(0).goal_pool = 14, r.s(0).goal_rec = 1, r.s(0).goal_act = 1;
+    r.s(0).alive = 0;
+    r.s(2).goal_pool = 14, r.s(2).goal_rec = 1, r.s(2).goal_act = 2;  // capturing, not attacking
     wing_taunts(r.x, 1);
     CHECK(r.h.messages.size() == 1);
 }
@@ -468,8 +468,8 @@ public:
     }
     std::map<std::pair<int, int>, int> words;  // (ship, offset) -> word
     int ship_word(int rec, int off) const override {
-        if (off == 0x06 && killer.count(rec)) return killer.at(rec).first;
-        if (off == 0x08 && killer.count(rec)) return killer.at(rec).second;
+        if (off == pw::kEstPool && killer.count(rec)) return killer.at(rec).first;
+        if (off == pw::kEstRec && killer.count(rec)) return killer.at(rec).second;
         auto it = words.find({rec, off});
         return it == words.end() ? -1 : it->second;
     }
@@ -555,13 +555,13 @@ TEST_CASE("seg3:0x6ec: the attack reaction's, the attitudes' and the rivals' lin
     CHECK(show(h, 14, 1, 0x51) == "He Deserved That, Nobody Messes With Me.");
     CHECK(h.sounds == std::vector<int>{0x3b});
     // 0x49: %D of the sender's goal (+0x32, +0x34) with code 0, upper-cased
-    h.words[{1, 0x32}] = 3;
-    h.words[{1, 0x34}] = 5;
+    h.words[{1, pw::kGoalPool}] = 3;
+    h.words[{1, pw::kGoalRec}] = 5;
     CHECK(show(h, 14, 1, 0x49) == "Hey, I Wanted That ROCK! ");
     CHECK(show(h, 14, 1, 0x4a) == "You Ordered Him To Take What Was Mine!");
     // 0x20: %D of the sender's order words (+0x54, +0x56) with code 5, as named
-    h.words[{1, 0x54}] = 14;
-    h.words[{1, 0x56}] = 2;
+    h.words[{1, pw::kOrderPool}] = 14;
+    h.words[{1, pw::kOrderRec}] = 2;
     CHECK(show(h, 14, 1, 0x20) == "I've Captured Ship 2. Now To Other Business..");
     CHECK(h.todos.empty());
 }

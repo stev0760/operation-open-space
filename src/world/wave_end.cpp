@@ -1,6 +1,7 @@
 // The wave's end (wave_end.h). 16-bit arithmetic as the original's (ADR 0013 decision 7).
 #include "world/wave_end.h"
 
+#include "world/hazard_blocks.h"
 #include "world/pilot.h"
 #include "world/record_checks.h"
 #include "world/relations.h"
@@ -23,9 +24,9 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
     // DGROUP:0x1e88, the ambulance [BYTES seg7:0x5ce-0x60b]: armed by the mover's states 3/4
     // (ambulance.cpp, seg16:0x568) and rewritten every frame until the vanish's end stops the
     // mover (s3-ambflight-verify.md claims 23, 52a).
-    if (due(w.w1e88, now)) {
-        w.w1e88 = 0;  // [BYTES seg7:0x5e1]
-        if (w.player == w.w952e && w.w951a == 0) {
+    if (due(w.visit_due, now)) {
+        w.visit_due = 0;  // [BYTES seg7:0x5e1]
+        if (w.player == w.served_ship && w.autopilot == 0) {
             c.host.ambulance_enter();  // state 6, DGROUP:0x914a = 0, seg16:0xcfe(1) [BYTES seg7:0x5fa seg7:0x608]
             return DeadlineResult::kEndPass;
         }
@@ -36,19 +37,19 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
         ambulance_drop(ac);
     }
     // DGROUP:0x1e80 [BYTES seg7:0x610-0x705].
-    if (due(w.w1e80, now)) {
+    if (due(w.wave_end_due, now)) {
         if (w.player_game != 0) {  // [BYTES seg7:0x62b seg7:0x630]
             if (w.play_mode > 1) w.play_mode = 1;  // [BYTES seg7:0x6dd seg7:0x6e4]
-            if (ship_ok(w.player) && w.ships[static_cast<std::size_t>(w.player)].bec == 0)
-                w.w1e84 = now;  // [BYTES seg7:0x6f0 seg7:0x6f7]
+            if (ship_ok(w.player) && w.ships[static_cast<std::size_t>(w.player)].alive == 0)
+                w.scores_due = now;  // [BYTES seg7:0x6f0 seg7:0x6f7]
             else
                 wave_over(c);   // seg9:0x6bc2 [BYTES seg7:0x700]
-            w.w1e80 = 0;        // [BYTES seg7:0x6a0]
+            w.wave_end_due = 0;  // [BYTES seg7:0x6a0]
             return DeadlineResult::kEndPass;  // jmp seg7:0x1192 [BYTES seg7:0x6a9]
         }
         // The demo [BYTES seg7:0x634-0x69a] [OPEN: the demo is not ported].
-        if (w.dir().byte(0x1d0) == 2 && w.w0d26 != 0) c.host.demo_seg6_92b8();  // [BYTES seg7:0x64d]
-        if (w.w93a4 != 0) {
+        if (w.dir().byte(nav::kDirState) == 2 && w.demo_pilot_done != 0) c.host.delete_demo_game();  // [BYTES seg7:0x64d]
+        if (w.hall_of_justice != 0) {
             // State 8 with DGROUP:0x929c = 0 and the state-8 frame; DGROUP:0x1e80 stays set
             // [BYTES seg7:0x659 seg7:0x667].
             c.host.hall_of_justice();
@@ -56,23 +57,23 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
         }
         if (c.setup) wave0_followups(w, *c.setup);  // seg9:0x2828's head [BYTES seg7:0x66a]
         wave_into_directory(c);
-        if (ship_ok(w.player) && w.ships[static_cast<std::size_t>(w.player)].bec != 0 && w.w9516 == 0)
+        if (ship_ok(w.player) && w.ships[static_cast<std::size_t>(w.player)].alive != 0 && w.demo_restore == 0)
             c.host.save_lastgame();  // seg6:0x885c(0, 0) [BYTES seg7:0x687] [DESIGN ADR 0014]
         s.enter_game_over();          // seg9:0xd6c [BYTES seg7:0x68f]
         s.request(shell::kIntro);     // DGROUP:0x13de = 1, DGROUP:0x968e = 0 [BYTES seg7:0x694 seg7:0x69a]
-        w.w1e80 = 0;
+        w.wave_end_due = 0;
         return DeadlineResult::kEndPass;
     }
     // DGROUP:0x1e84 [BYTES seg7:0x6ac-0x6da seg7:0x1d8-0x1e6].
-    if (due(w.w1e84, now)) {
+    if (due(w.scores_due, now)) {
         // The edition DGROUP:0x920c = 0 (the limited trial) shows the MessageBox first; the tick
         // waits in it, and DGROUP:0x1e50 keeps the value sampled before it [BYTES seg7:0x6bf
         // seg7:0x6c4 seg7:0x6d2].
-        if (w.w920c == 0) c.host.history_box();
+        if (w.edition == 0) c.host.history_box();
         // seg7:0x1d8 clears DGROUP:0x1e84 [BYTES seg7:0x1d8]. enter_high_scores below runs the
-        // same clear on GameState::scores_due, which the program binds to World::w1e84 (D-24);
+        // same clear on GameState::scores_due, which the program binds to World::scores_due (D-24);
         // this clear keeps the word cleared where the GameState is not bound (the tests).
-        w.w1e84 = 0;
+        w.scores_due = 0;
         // seg6:0x5d58 [BYTES seg7:0x1e1]: state 5 with DGROUP:0x1e7c = DGROUP:0x1e50 + 34000 at
         // its end. That DGROUP:0x1e50 was sampled before the MessageBox, so when the player
         // keeps the box up longer than 34 s the next pass finds DGROUP:0x1e7c passed and goes to
@@ -91,15 +92,15 @@ void wave_over(WaveEndCtx& c) {
     c.host.music(-1, 1);              // seg10:0x7480(-1, 1) [BYTES seg9:0x6bd4]
     c.s.deadlines().debrief_nav = 0;  // DGROUP:0x1e74 [BYTES seg9:0x6bdf]
     if (w.kind == 6) c.host.race_credit();  // [BYTES seg9:0x6be3] [OPEN M6]
-    if (w.w93a4 != 0) {  // [BYTES seg9:0x6c5b]
+    if (w.hall_of_justice != 0) {  // [BYTES seg9:0x6c5b]
         c.s.set(shell::kJustice);  // DGROUP:0x90f4 = 8 [BYTES seg9:0x6c62]
         c.host.hall_of_justice();  // DGROUP:0x929c = 0, seg16:0x6928(0) [BYTES seg9:0x6c6a seg9:0x6c6e]
-        w.w9346 = -1;              // [BYTES seg9:0x6c74]
+        w.warrant = -1;            // [BYTES seg9:0x6c74]
         // Only a Terminator-class Enforcer (+0x5e = 0) ordered against the player is taken off;
         // the escort (class 1) keeps `alive` [BYTES seg9:0x6c7a-0x6cb3] (verified claim 9).
         for (int k = 0; k <= w.last_ship && ship_ok(k); ++k) {
             ShipRecord& s = w.ships[static_cast<std::size_t>(k)];
-            if (ship_team(w, k) == 7 && ship_sb(s, 0x5e) == 0 && ship_w(s, 0x56) == w.player) s.bec = 0;
+            if (ship_team(w, k) == 7 && ship_sb(s, pw::kClass) == 0 && s.order_rec == w.player) s.alive = 0;
         }
         return;  // no seg9:0x6cc4 on this path [BYTES seg9:0x6cbc]
     }
@@ -132,11 +133,11 @@ void debrief_entry(WaveEndCtx& c, int arg) {
     c.host.close_hud();         // seg11:0x2f0 [BYTES seg9:0x6d5c]
     c.host.release_wave_dcs();  // seg7:0x49b6 [BYTES seg9:0x6d61]
     c.host.black_client();      // [BYTES seg9:0x6d7a]
-    w.w93b2 = w.w9332;          // [BYTES seg9:0x6d82]
+    w.w93b2 = w.violence_class;  // [BYTES seg9:0x6d82]
     if (c.setup) wave0_followups(w, *c.setup);  // seg9:0x2828's head [BYTES seg9:0x6d85]
     wave_into_directory(c);
     c.host.free_blocks();       // seg6:0x7266 [BYTES seg9:0x6d8a]
-    w.w94c4 = 1;                // [BYTES seg9:0x6d8f]
+    w.scene_off = 1;            // [BYTES seg9:0x6d8f]
     w.w9330 = 0;                // [BYTES seg9:0x6d95]
     c.host.debriefing_started();
     // arg != 0: seg9:0x6dec(1) [BYTES seg9:0x6d9b seg9:0x6da4]; the host's started hook
@@ -161,15 +162,15 @@ void pack_remaining_icons(World& w) {
         }
         if (k >= 8) break;  // [BYTES seg9:0x2fab]
         const ObjectRecord& o = p.rec(0, j);
-        if (static_cast<std::int8_t>(o.flame) < 0) d.set_byte(0x1c8 + static_cast<std::size_t>(s), 2);  // [BYTES seg9:0x2fcb]
-        if (o.b53 == 2) d.set_byte(0x1c8 + static_cast<std::size_t>(s), 1);  // [BYTES seg9:0x2ff1]
-        d.set_word(0x1d2 + 2 * static_cast<std::size_t>(s), o.damage);      // [BYTES seg9:0x3014]
+        if (static_cast<std::int8_t>(o.flame) < 0) d.set_byte(nav::kDirIconOverlay + static_cast<std::size_t>(s), 2);  // [BYTES seg9:0x2fcb]
+        if (o.capturable == 2) d.set_byte(nav::kDirIconOverlay + static_cast<std::size_t>(s), 1);  // [BYTES seg9:0x2ff1]
+        d.set_word(nav::kDirIconDamage + 2 * static_cast<std::size_t>(s), o.damage);      // [BYTES seg9:0x3014]
         ++j;
         ++s;
     }
     for (; s < 8; ++s) {  // [BYTES seg9:0x305f seg9:0x3077]
-        d.set_word(0x1d2 + 2 * static_cast<std::size_t>(s), 0);
-        d.set_byte(0x1c8 + static_cast<std::size_t>(s), 0);
+        d.set_word(nav::kDirIconDamage + 2 * static_cast<std::size_t>(s), 0);
+        d.set_byte(nav::kDirIconOverlay + static_cast<std::size_t>(s), 0);
     }
 }
 
@@ -195,26 +196,26 @@ void wave_into_directory(WaveEndCtx& c) {
     pack_remaining_icons(w);
     // The counts [BYTES seg9:0x3089-0x31ba].
     DirRecord& d = w.dir();
-    d.set_byte(0xa3, 0);
-    d.set_byte(0xa0, 0);
-    d.set_byte(0xa1, 0);
+    d.set_byte(nav::kDirViruses, 0);
+    d.set_byte(nav::kDirSmallRocks, 0);
+    d.set_byte(nav::kDirBigRocks, 0);
     for (int k = 0; k < w.pools.in_use(9) && k < w.pools.records(9); ++k)  // DGROUP:0x9418
-        if (w.pools.rec(9, k).state == 0) d.set_byte(0xa3, d.byte(0xa3) + 1);
+        if (w.pools.rec(9, k).state == 0) d.set_byte(nav::kDirViruses, d.byte(nav::kDirViruses) + 1);
     for (int k = 0; k < w.pools.in_use(3) && k < w.pools.records(3); ++k) {  // DGROUP:0x940c
         const ObjectRecord& o = w.pools.rec(3, k);
-        if (o.mass == 0x15e && o.state == 0) d.set_byte(0xa0, d.byte(0xa0) + 1);
-        if (o.mass == 0x578 && o.state == 0) d.set_byte(0xa1, d.byte(0xa1) + 1);
+        if (o.mass == 0x15e && o.state == 0) d.set_byte(nav::kDirSmallRocks, d.byte(nav::kDirSmallRocks) + 1);
+        if (o.mass == 0x578 && o.state == 0) d.set_byte(nav::kDirBigRocks, d.byte(nav::kDirBigRocks) + 1);
     }
     for (int k = 0; k < w.pools.in_use(8) && k < w.pools.records(8) && k < kPool8Max; ++k) {  // DGROUP:0x9416
         const auto kk = static_cast<std::size_t>(k);
         std::int16_t v = w.pools.rec(8, k).damage;  // [BYTES seg9:0x316b]
-        if (w.pool8[kk].at(0x0a) == -3) v = sub16(0, v);  // [BYTES seg9:0x3174 seg9:0x319c]
-        if (0xae + 2 * kk + 1 < kDirRecordSize) d.set_word(0xae + 2 * kk, v);
-        if (0xfe + 2 * kk + 1 < kDirRecordSize) d.set_word(0xfe + 2 * kk, w.pool8[kk].at(0x2e));  // DGROUP:0x3d7e [BYTES seg9:0x31ba]
+        if (w.pool8[kk].at(HazardEntryLayout::kWeapon) == -3) v = sub16(0, v);  // [BYTES seg9:0x3174 seg9:0x319c]
+        if (nav::kDirHazardDamage + 2 * kk + 1 < kDirRecordSize) d.set_word(nav::kDirHazardDamage + 2 * kk, v);
+        if (nav::kDirHazardAngle + 2 * kk + 1 < kDirRecordSize) d.set_word(nav::kDirHazardAngle + 2 * kk, w.pool8[kk].at(HazardEntryLayout::kAngle));  // DGROUP:0x3d7e [BYTES seg9:0x31ba]
     }
     // LASTGAME [BYTES seg9:0x31ca-0x31f0] (stage 3, ADR 0014).
-    if (ship_ok(w.player) && w.ships[static_cast<std::size_t>(w.player)].bec != 0 && w.wave > 0 &&
-        (w.player_game != 0 || w.w9516 == 0))
+    if (ship_ok(w.player) && w.ships[static_cast<std::size_t>(w.player)].alive != 0 && w.wave > 0 &&
+        (w.player_game != 0 || w.demo_restore == 0))
         c.host.save_lastgame();
 }
 

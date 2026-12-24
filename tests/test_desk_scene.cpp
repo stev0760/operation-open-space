@@ -71,8 +71,8 @@ Header white_header() {
 }
 Projection strip_projection() {
     Projection p;
-    p.d2e = 154;
-    p.c6c = 629;
+    p.vanish_y = 154;
+    p.front_y = 629;
     return p;
 }
 
@@ -198,12 +198,12 @@ TEST_CASE("scene: the device texts on Wine's answers and on a 1990s machine's") 
     CHECK(c.video == "Video Card");
     CHECK(c.sound == "Sound Card");
     CHECK(c.net.empty());
-    CHECK(c.c70 == 4);
-    CHECK(c.a8 == 0);
+    CHECK(c.cpu_class == 4);
+    CHECK(c.coprocessor == 0);
     CHECK(c.async_wave);
     CHECK(c.stereo);
     CHECK_FALSE(c.net_found);
-    CHECK(cpu_text(c.c70) == "486");
+    CHECK(cpu_text(c.cpu_class) == "486");
     const std::vector<std::string> want = {
         "Boot.description|display.drv|90|C:\\windows\\system.ini", "drivers|Wave|40|C:\\windows\\system.ini",
         "drivers.desc||90|C:\\windows\\control.ini", "network.setup|netcard|40|C:\\windows\\protocol.ini",
@@ -227,19 +227,19 @@ TEST_CASE("scene: the device texts on Wine's answers and on a 1990s machine's") 
     CHECK(o.sound == "Sound Blaster");      // "Crea..." [BYTES ISPACE.DLL seg8:0x5d70-0x5d94]
     CHECK(o.net == "Novell NE2000 Compatible");  // '"' stripped, cut at the space past 16
     CHECK(o.net_found);
-    CHECK(o.c70 == 3);
-    CHECK(o.a8 == 1);
+    CHECK(o.cpu_class == 3);
+    CHECK(o.coprocessor == 1);
     CHECK_FALSE(o.async_wave);
     CHECK_FALSE(o.stereo);
-    CHECK(cpu_text(o.c70) == "386");
+    CHECK(cpu_text(o.cpu_class) == "386");
     DeviceSource none = wine;
     none.wave_devs = 0;
     none.win_flags = 0;
     const Conditions n = devices_from(none);
     CHECK_FALSE(n.async_wave);
-    CHECK(n.c70 == 0);
-    CHECK(n.a8 == 0xff);
-    CHECK(cpu_text(n.c70) == "86");
+    CHECK(n.cpu_class == 0);
+    CHECK(n.coprocessor == 0xff);
+    CHECK(cpu_text(n.cpu_class) == "86");
 }
 
 // ---- the host rasteriser ----
@@ -304,13 +304,13 @@ TEST_CASE("scene: IGRAPHIC.DLL #6600 100 and 105 at 1024x768 (golden)") {
     // Scene 105, the landing corridor: s6-scene.md section 2's test vector.
     const fmt::Scene6600 raw105 = fmt::load_scene6600(graphics, 105);
     const Render c = render(raw105, in);
-    CHECK(c.proj.d28 == 1024);
-    CHECK(c.proj.d2c == 512);
-    CHECK(c.proj.d2e == 154);
-    CHECK(c.proj.d4c == 819);
-    CHECK(c.proj.c6c == 629);
-    CHECK(c.proj.d48 == 927);
-    CHECK(c.proj.d44 == 927);
+    CHECK(c.proj.view_w == 1024);
+    CHECK(c.proj.vanish_x == 512);
+    CHECK(c.proj.vanish_y == 154);
+    CHECK(c.proj.view_distance == 819);
+    CHECK(c.proj.front_y == 629);
+    CHECK(c.proj.row_slope == 927);
+    CHECK(c.proj.centre_slope == 927);
     REQUIRE(c.slots.size() >= 2);
     CHECK(c.slots[0] == Rect{-255, 618, 1281, 629});  // DGROUP:0x92de = 629
     CHECK(c.slots[1] == Rect{419, 201, 457, 238});    // DGROUP:0x92d6 = 201 - 40

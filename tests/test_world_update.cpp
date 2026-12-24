@@ -33,7 +33,7 @@ public:
     void mover(Mover m) override { calls.push_back(mover_address(m)); }
     void player_sprite() override { ++sprites; }
     void draw_sprite(std::int16_t pr, int, int, int) override { drawn.push_back(pr); }
-    void seg13_447a() override { calls.push_back("447a"); }
+    void move_debris() override { calls.push_back("447a"); }
     std::uint16_t joy_rc = 0;
     int joy_reads = 0;
     std::uint16_t joy_read() override { return ++joy_reads, joy_rc; }
@@ -62,10 +62,10 @@ struct Rig {
         s.thrust = 60;
         s.drag = 10;
         s.fuel = 600;
-        s.w2a = 100;
+        s.thruster_health = 100;
         s.roster_index = -1;
         s.has_flame = 1;
-        s.bec = 1;
+        s.alive = 1;
         s.turn_acc = 100;
         ObjectRecord& o = pools.rec(kPoolShips, 0);
         o.mass = 50;
@@ -87,7 +87,7 @@ std::size_t index_of(const std::vector<std::string>& v, const std::string& s) {
 
 TEST_CASE("update: the pass and the frame in address order") {
     Rig r;
-    const std::uint32_t passes = r.host.shots().dg_5cc;
+    const std::uint32_t passes = r.host.shots().substep;
     r.g.burst_count = 49;  // the burst's last step: no group starts (seg7:0x3801-0x3809)
     r.g.burst_pool = -1;
     wave_pass(r.c, false);
@@ -99,7 +99,7 @@ TEST_CASE("update: the pass and the frame in address order") {
     CHECK(r.g.burst_count == 50);  // seg7:0x375a ran once at the pass's end [BYTES seg7:0x993 seg7:0x3a29]
     // 5 x (3 + 2) beam calls (world.md step 4)
     CHECK(r.host.beams == 25);
-    CHECK(r.host.shots().dg_5cc - passes == 5);  // DGROUP:0x5cc, shots.h ShotState
+    CHECK(r.host.shots().substep - passes == 5);  // DGROUP:0x5cc, shots.h ShotState
     // The frame: stars, (view), visibility, lines, sound, the movers in their order, seg13:0x447a.
     const std::vector<std::string> order = {"158a", "4e14", "3778", "7b48", "seg12:0x532c",
                                             "seg12:0x633e", "seg8:0x8256", "seg7:0x309c",
@@ -115,7 +115,7 @@ TEST_CASE("update: the pass and the frame in address order") {
     CHECK(r.g.frames == 1);
     CHECK(r.g.game_frames == 1);
     CHECK(r.g.cycle == 1);
-    CHECK(r.f.dg_9142 == 1);
+    CHECK(r.f.frame_cycle == 1);
     // The view followed the player before the ships moved.
     CHECK(r.view.x0 == 12800 - 4096);
 }
@@ -143,7 +143,7 @@ TEST_CASE("update: the fire poll, the OverThruster re-arm and the counters") {
     for (int i = 0; i < 8; ++i) wave_frame(r.c);
     CHECK(r.ships[0].overthrust_cool == 7);  // once every 8 frames
     for (int i = 0; i < 54 - 8 + 1; ++i) wave_frame(r.c);
-    CHECK(r.f.dg_9142 == 0);  // 0 ... 54
+    CHECK(r.f.frame_cycle == 0);  // 0 ... 54
     CHECK(r.g.game_frames == 55);
 }
 
@@ -158,7 +158,7 @@ TEST_CASE("update: the information displays every 280 ms") {
     CHECK(r.host.marks.size() == 1);
     r.g.now += 281;
     r.f.info_mode = 3;
-    r.f.dg_95fc = 1;
+    r.f.watch_window = 1;
     wave_frame(r.c);
     CHECK(r.host.marks == std::vector<int>{0, 1, 2});
 }
@@ -174,7 +174,7 @@ TEST_CASE("update: the player enters at the first gate") {
     ObjectRecord& p = r.pools.rec(kPoolShips, 0);
     p.state = 100;
     p.vy = -30;
-    r.ships[0].d88.set(r.g.now);  // due when now has passed it
+    r.ships[0].entry_time.set(r.g.now);  // due when now has passed it
     r.f.entry_pending = 1;
     wave_frame(r.c);
     CHECK(p.state == 100);  // +0x88 < now is strict
@@ -202,15 +202,15 @@ TEST_CASE("update: the entry pushes back only the first later waiting ship") {
     r.pools.rec(kPoolGatePosts, 1).y = 9000;
     for (int i = 0; i <= 3; ++i) {
         r.pools.rec(kPoolShips, i).state = 100;
-        r.ships[static_cast<std::size_t>(i)].d88.set(i == 0 ? 0u : 900000u);
+        r.ships[static_cast<std::size_t>(i)].entry_time.set(i == 0 ? 0u : 900000u);
     }
     r.pools.rec(kPoolShips, 1).state = 2;  // not waiting: passed over by the j search
     r.f.entry_pending = 1;
     wave_frame(r.c);
     CHECK(r.pools.rec(kPoolShips, 0).state == 0);
-    CHECK(r.ships[1].d88.get() == 900000u);
-    CHECK(r.ships[2].d88.get() == r.g.now + 5000u);
-    CHECK(r.ships[3].d88.get() == 900000u);
+    CHECK(r.ships[1].entry_time.get() == 900000u);
+    CHECK(r.ships[2].entry_time.get() == r.g.now + 5000u);
+    CHECK(r.ships[3].entry_time.get() == 900000u);
 }
 
 TEST_CASE("update: the joystick read and the unplugged result") {
@@ -218,11 +218,11 @@ TEST_CASE("update: the joystick read and the unplugged result") {
     // seg11:0x72d3]: every 50 ms, only while the player's byte +0xe2 is 0; 0xa7 clears JoyStick.
     Rig r;
     r.g.joystick = 1;
-    r.ships[0].be2 = 1;
+    r.ships[0].tumbling = 1;
     wave_frame(r.c);
     CHECK(r.host.joy_reads == 0);
     CHECK(r.f.joy_due == r.g.now + 50u);
-    r.ships[0].be2 = 0;
+    r.ships[0].tumbling = 0;
     r.g.now += 51;
     wave_frame(r.c);
     CHECK(r.host.joy_reads == 1);
@@ -241,7 +241,7 @@ TEST_CASE("update: rocks on and off screen") {
     r.pools.set_in_use(kPoolRocks, 2);
     ObjectRecord& a = r.pools.rec(kPoolRocks, 0);
     a.on_screen = 1;
-    a.w1c = 1;  // no collision test
+    a.collided = 1;  // no collision test
     a.x = 1000;
     a.y = 1000;
     a.vx = -10;
@@ -254,7 +254,7 @@ TEST_CASE("update: rocks on and off screen") {
     b.y = 2000;
     b.vx = 5;
     b.vy = 5;
-    r.f.dg_9142 = 0;  // the frame makes it 1: off-screen rocks wait
+    r.f.frame_cycle = 0;  // the frame makes it 1: off-screen rocks wait
     wave_frame(r.c);
     CHECK(a.x == 990);
     CHECK(a.y == 1020);

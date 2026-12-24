@@ -269,22 +269,22 @@ TEST_CASE("briefing: seg9:0x91b0's inputs from the World") {
     w.player = 0;
     GeneratedInputs in = generated_inputs(w);
     CHECK(in.kind == -1);
-    CHECK(in.v933a == 29);
-    CHECK(in.v933c == 10);
-    CHECK(in.v9318 == 1);
+    CHECK(in.small_rocks == 29);
+    CHECK(in.big_rocks == 10);
+    CHECK(in.gates == 1);
     CHECK(in.roster_count == 0);
     FakeHost h;
     CHECK(generated_text(h, generated_plan(in), nullptr) == "WATCH OUT FOR THE ROCKS IN THIS WAVE.");
     // Step 6: word +0x72 + 2·player != 0 and the signed byte +0xee + player <= 5 [BYTES
     // seg9:0x946e seg9:0x947e seg9:0x9483].
-    is::world::set_word_at(w.ships[0], 0x72, 1);
-    is::world::set_byte_at(w.ships[0], 0xee, 6);
+    w.ships[0].revenge[0] = 1;
+    w.ships[0].memory_kind[0] = 6;
     CHECK(generated_inputs(w).roster_count == 0);
-    is::world::set_byte_at(w.ships[0], 0xee, -3);
+    w.ships[0].memory_kind[0] = 0xfd;
     CHECK(generated_inputs(w).roster_count == 1);
     w.last_ship = 1;  // `jle`: ship DGROUP:0x9316 itself counts
-    is::world::set_word_at(w.ships[1], 0x72, 4);
-    is::world::set_byte_at(w.ships[1], 0xee, 5);
+    w.ships[1].revenge[0] = 4;
+    w.ships[1].memory_kind[0] = 5;
     CHECK(generated_inputs(w).roster_count == 2);
 }
 
@@ -292,11 +292,11 @@ TEST_CASE("briefing: text selection and the generated text") {
     WaveFlags f;
     CHECK(text_resource(f, 0) == 101);
     CHECK(text_resource(f, 3) == 0);
-    f.f950 = 1;
+    f.duel = 1;
     CHECK(text_resource(f, 3) == 104);
-    f.f94e = 1;
+    f.race = 1;
     CHECK(text_resource(f, 3) == 103);
-    f.f92e8 = 1;
+    f.demons_gate = 1;
     CHECK(text_resource(f, 0) == 102);
 
     FakeHost h;
@@ -310,7 +310,7 @@ TEST_CASE("briefing: text selection and the generated text") {
 
     // Rocks: DGROUP:0x933c > 15 gives slot (3, 0); kind -1 has no lead and no space.
     in.kind = -1;
-    in.v933c = 20;
+    in.big_rocks = 20;
     p = generated_plan(in);
     CHECK(p.lead == 0);
     CHECK_FALSE(p.lead_space);
@@ -318,16 +318,16 @@ TEST_CASE("briefing: text selection and the generated text") {
     CHECK(p.slots[0].type == 3);
     CHECK(generated_text(h, p, nullptr) == "WATCH OUT FOR THE ROCKS IN THIS WAVE.");
     // DGROUP:0x933a moves into DGROUP:0x933c for the test.
-    in.v933c = 0;
-    in.v933a = 1;
+    in.big_rocks = 0;
+    in.small_rocks = 1;
     CHECK(generated_plan(in).slots.size() == 1);
 
     // Viruses (category 3) outrank, rocks follow; slots print in the order 2, 1, 0.
     in = GeneratedInputs{};
     in.kind = 2;
-    in.byte53 = 2;
-    in.v9340 = 5;
-    in.v933c = 20;
+    in.icon0_capturable = 2;
+    in.viruses = 5;
+    in.big_rocks = 20;
     in.roster_count = 2;
     p = generated_plan(in);
     CHECK(p.lead == 1998);
@@ -340,8 +340,8 @@ TEST_CASE("briefing: text selection and the generated text") {
 
     // Type 8 names a ship class (M3): flagged.
     in = GeneratedInputs{};
-    in.v933e = 4;
-    in.v9318 = 1;
+    in.blocks = 4;
+    in.gates = 1;
     p = generated_plan(in);
     REQUIRE(p.slots.size() == 1);
     CHECK(p.slots[0].type == 8);
@@ -353,16 +353,16 @@ TEST_CASE("briefing: text selection and the generated text") {
     // Three filled slots: rocks replace slot 2 only when it is not viruses and DGROUP:0x933c
     // beats its value and is above 15.
     in = GeneratedInputs{};
-    in.v933e = 9;
-    in.v9340 = 8;
-    in.v4ee0 = 7;
-    in.v933c = 16;
+    in.blocks = 9;
+    in.viruses = 8;
+    in.guns_1 = 7;
+    in.big_rocks = 16;
     p = generated_plan(in);
     REQUIRE(p.slots.size() == 3);
     CHECK(p.slots[0].type == 3);  // slot 2 became rocks
-    in.v4ee0 = 0;
-    in.v4ee2 = 0;
-    in.v9340 = 0;
+    in.guns_1 = 0;
+    in.guns_2 = 0;
+    in.viruses = 0;
 }
 
 TEST_CASE("briefing: pages") {
@@ -708,11 +708,11 @@ TEST_CASE("briefing: the slide-ins' frame counts per kind") {
     for (K k : {K{9, 6}, K{8, 8}}) {
         CAPTURE(k.kind);
         Rig r;
-        if (k.kind == 9) r.setup.flags.f92fe = 1;
+        if (k.kind == 9) r.setup.flags.viruses_allocated = 1;
         if (k.kind == 8) {
             // One gun record of class 5 in slot 0x1b: kind 8 draws from the found record's entry
             // word +0x1e (briefing.h hazard_slide_kind, M5 s6).
-            r.setup.flags.f4ee0 = 1;
+            r.setup.flags.guns_1 = 1;
             r.setup.hazards.classes = {5, -1};
             r.setup.hazards.in_use = 1;
             r.setup.hazards.entries[0] = {2, kSlotHazardLast, 5};

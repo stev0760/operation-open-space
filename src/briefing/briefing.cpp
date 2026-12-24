@@ -7,6 +7,7 @@
 #include "world/collide.h"
 #include "world/effects.h"
 #include "world/hazard_blocks.h"
+#include "world/pilot.h"
 #include "world/relations.h"
 #include "world/world.h"
 
@@ -124,9 +125,9 @@ std::vector<Bevel> box_bevels(const Box& b) {
 
 int text_resource(const WaveFlags& f, int wave) {
     // seg9:0x5ee7-0x5f46: 102, 103, 104 by flag, 101 for the first wave, else generated.
-    if (f.f92e8) return 102;
-    if (f.f94e) return 103;
-    if (f.f950) return 104;
+    if (f.demons_gate) return 102;
+    if (f.race) return 103;
+    if (f.duel) return 104;
     if (wave == 0) return 101;
     return 0;
 }
@@ -136,7 +137,7 @@ GeneratedPlan generated_plan(const GeneratedInputs& in) {
     // Step 1 [BYTES seg9:0x91b0].
     switch (in.kind) {
     case 0: p.lead = 1189; break;
-    case 2: p.lead = in.byte53 == 2 ? 1998 : 1190; break;
+    case 2: p.lead = in.icon0_capturable == 2 ? 1998 : 1190; break;
     case 3: p.lead = 1192; break;
     case 4: p.lead = 1191; break;
     case 5: p.lead = 1193; break;
@@ -144,8 +145,8 @@ GeneratedPlan generated_plan(const GeneratedInputs& in) {
     }
     p.lead_space = in.kind != -1;
     // Step 2: DGROUP:0x933c += DGROUP:0x933a, DGROUP:0x933a = 0, and the ranking.
-    const int v933c = in.v933c + in.v933a;
-    const int v[6] = {0, 0, in.v933e, in.v9340, in.v4ee0, in.v4ee2};
+    const int rocks = in.big_rocks + in.small_rocks;
+    const int v[6] = {0, 0, in.blocks, in.viruses, in.guns_1, in.guns_2};
     int count = 0, slot[3] = {-1, -1, -1}, max[3] = {0, 0, 0};
     for (int j = 0; j < 3; ++j) {
         for (int c = 0; c < 6; ++c) {
@@ -161,8 +162,8 @@ GeneratedPlan generated_plan(const GeneratedInputs& in) {
     }
     // Step 3: rocks.
     if (count < 3) {
-        if (!(v933c < 16 && (count != 0 || v933c < 1))) slot[count++] = 1;
-    } else if (!(slot[2] == 3 || v933c <= max[2] || v933c < 16)) {
+        if (!(rocks < 16 && (count != 0 || rocks < 1))) slot[count++] = 1;
+    } else if (!(slot[2] == 3 || rocks <= max[2] || rocks < 16)) {
         slot[2] = 1;
     }
     // Step 4: the %D arguments.
@@ -170,10 +171,10 @@ GeneratedPlan generated_plan(const GeneratedInputs& in) {
     for (int j = 0; j < count; ++j) {
         switch (slot[j]) {
         case 1: args[j] = {3, 0}; break;
-        case 2: args[j] = {8, 2 * in.v9318}; break;
+        case 2: args[j] = {8, 2 * in.gates}; break;
         case 3: args[j] = {9, 0}; break;
-        case 4: args[j] = {8, 2 * in.v9318 + in.v933e}; break;
-        case 5: args[j] = {8, 2 * in.v9318 + in.v4ee6 + in.v4ee4 + in.v4ee0}; break;
+        case 4: args[j] = {8, 2 * in.gates + in.blocks}; break;
+        case 5: args[j] = {8, 2 * in.gates + in.blocks_2 + in.blocks_1 + in.guns_1}; break;
         default: break;
         }
     }
@@ -192,22 +193,22 @@ GeneratedPlan generated_plan(const GeneratedInputs& in) {
 GeneratedInputs generated_inputs(const world::World& w) {
     GeneratedInputs in;
     in.kind = w.kind;  // DGROUP:0x9320
-    if (w.pools.records(world::kPoolIcons) > 0) in.byte53 = w.pools.rec(world::kPoolIcons, 0).b53;
-    in.v933a = w.categories[0];
-    in.v933c = w.categories[1];
-    in.v933e = w.categories[2];
-    in.v9340 = w.categories[3];
-    in.v4ee0 = w.w4ee0[0];  // DGROUP:0x4ee0
-    in.v4ee2 = w.w4ee0[1];  // DGROUP:0x4ee2
-    in.v4ee4 = w.w4ee4[0];  // DGROUP:0x4ee4
-    in.v4ee6 = w.w4ee4[1];  // DGROUP:0x4ee6
-    in.v9318 = w.gates;
+    if (w.pools.records(world::kPoolIcons) > 0) in.icon0_capturable = w.pools.rec(world::kPoolIcons, 0).capturable;
+    in.small_rocks = w.categories[0];
+    in.big_rocks = w.categories[1];
+    in.blocks = w.categories[2];
+    in.viruses = w.categories[3];
+    in.guns_1 = w.gun_counts[0];  // DGROUP:0x4ee0
+    in.guns_2 = w.gun_counts[1];  // DGROUP:0x4ee2
+    in.blocks_1 = w.block_counts[0];  // DGROUP:0x4ee4
+    in.blocks_2 = w.block_counts[1];  // DGROUP:0x4ee6
+    in.gates = w.gates;
     // Step 6 [BYTES seg9:0x9463-0x9491]: `jle` on DGROUP:0x9316, `jg` on the signed byte.
     const int p = w.player;
     for (int k = 0; k <= w.last_ship && k < world::kShipCount; ++k) {
         const world::ShipRecord& s = w.ships[static_cast<std::size_t>(k)];
         if (p < 0 || p > 7) break;
-        if (world::word_at(s, 0x72 + 2 * p) != 0 && world::sbyte_at(s, 0xee + p) <= 5) ++in.roster_count;
+        if (world::ship_w(s, world::pw::kRevenge0 + 2 * p) != 0 && world::ship_sb(s, world::pw::kMemoryKind0 + p) <= 5) ++in.roster_count;
     }
     return in;
 }
@@ -234,7 +235,7 @@ HazardInputs hazard_inputs(const world::World& w) {
     }
     hz.table = w.classes;
     for (int k = 0; k < kWeaponNameWords; ++k)
-        hz.weapon_names[static_cast<std::size_t>(k)] = world::weapon_word(k, 0);  // W(k)+0x00
+        hz.weapon_names[static_cast<std::size_t>(k)] = world::weapon_word(k, world::ww::kName);  // W(k)+0x00
     return hz;
 }
 
@@ -747,19 +748,19 @@ bool ship_page_stats(world::World& w, int i, ShipStats& st, const std::function<
     st.index = i;
     st.is_player = i == w.player;
     st.score = static_cast<long>(w.score);       // dword DGROUP:0x1e58
-    st.captured = world::word_at(s, 0xd2);       // +0xd2
-    st.destroyed = world::word_at(s, 0xd0);      // +0xd0
-    st.credit = static_cast<long>(s.wde) * 65536 + static_cast<long>(static_cast<std::uint16_t>(s.wdc));  // +0xdc
-    st.resources = world::word_at(s, 0xce);      // +0xce
+    st.captured = s.captured;                    // +0xd2
+    st.destroyed = s.destroyed;                  // +0xd0
+    st.credit = s.credit.get_signed();  // +0xdc
+    st.resources = s.resources;                  // +0xce
     // seg17:0x4068: ship word +0x26 = 100 around seg13:0x33d6(ship) and restored [BYTES
     // seg17:0x407b-0x4096]; the records do not change during the briefing, so the port rates the
     // ship here [DESIGN, as player_stats].
-    const std::int16_t saved = s.w26;
-    s.w26 = 100;
+    const std::int16_t saved = s.engine_health;
+    s.engine_health = 100;
     st.rating = world::rate_ship(w, i);
-    s.w26 = saved;
-    st.to_allies = world::sbyte_at(s, 0x5d);   // DGROUP:0x70ed
-    st.to_enemies = world::sbyte_at(s, 0x5e);  // DGROUP:0x70ee
+    s.engine_health = saved;
+    st.to_allies = s.allies;                   // DGROUP:0x70ed
+    st.to_enemies = s.enemies;  // DGROUP:0x70ee
     st.sheet = s.sprite_slot;                  // ship word +0x50
     // size: roster byte +0x7a, or object +0x22 for +0xd6 = -1; cell and gap: object +0x22 / +0x24
     // [BYTES seg17:0x22b9-0x22e3 seg17:0x24ca-0x24e2].
@@ -929,7 +930,7 @@ void Briefing::run(shell::GameState& s, int a, int b) {
         } else {
             space = true;
             b = 1;
-            t1876_ = now_ - 10;
+            next_advance_ = now_ - 10;
         }
     }
     // Step 3.
@@ -940,13 +941,13 @@ void Briefing::run(shell::GameState& s, int a, int b) {
         } else {
             typer_.step(now_, 1, a);
             r = a;
-            if (s.briefing_phase() != 0) t1876_ = now_ - 10;
+            if (s.briefing_phase() != 0) next_advance_ = now_ - 10;
         }
         if (r == 0) {
             if (a != 0 || space) {
                 typer_.step(now_, 1, 1);
                 typer_.step(now_, 0, 1);
-                t1876_ = now_ - 10;
+                next_advance_ = now_ - 10;
             } else {
                 s.set_briefing_phase(0);
             }
@@ -960,7 +961,7 @@ void Briefing::run(shell::GameState& s, int a, int b) {
     // Step 6.
     int adv = 0;
     if (phase == 0) {
-        if (done != 0 && t1876_ == 0) t1876_ = now_ + 500;
+        if (done != 0 && next_advance_ == 0) next_advance_ = now_ + 500;
     } else if (phase == shell::kBriefingLastPhase) {
         // seg17:0x332-0x343: DGROUP:0x5ac = now once, and seg17:0x6036.
         if (s.deadlines().briefing_end == 0) {
@@ -976,8 +977,8 @@ void Briefing::run(shell::GameState& s, int a, int b) {
         adv = routine(s, phase, 0);
     }
     // Step 7.
-    if (t1876_ != 0 && t1876_ < now_) {
-        t1876_ = 0;
+    if (next_advance_ != 0 && next_advance_ < now_) {
+        next_advance_ = 0;
         adv = 1;
     }
     if (adv != 0) {
@@ -1038,25 +1039,25 @@ int Briefing::slide_in(int init, int kind) {
     if (init) {
         h_.sound(0x6e);  // seg10:0x744c(0x6e), (0x13) [BYTES seg17:0x1b84 seg17:0x1b8c]
         h_.sound(0x13);
-        t18b6_ = 0;
-        n18ba_ = 1;
-        a18c0_ = 1;
-        n18be_ = 0;
+        slide_end_ = 0;
+        slide_step_ = 1;
+        slide_cell_ = 1;
+        slide_shift_ = 0;
     }
-    if (t18b6_ != 0) return t18b6_ < now_ ? 1 : 0;  // [BYTES seg17:0x1ba4-0x1bb5]
+    if (slide_end_ != 0) return slide_end_ < now_ ? 1 : 0;  // [BYTES seg17:0x1ba4-0x1bb5]
     const int two = 2 * k.base;
     auto size_of = [&](int n) { return std::min(two, static_cast<int>(static_cast<std::int16_t>(k.base * n)) / 55); };
     if (sub() == 0) {
         // Growth [BYTES seg17:0x1c1e-0x1d4e].
-        const int sz = size_of(n18ba_);
-        if (sz < two) n18be_ = n18ba_;
-        const int x = W / 2 - sz / 2 - n18be_ - 30;
+        const int sz = size_of(slide_step_);
+        if (sz < two) slide_shift_ = slide_step_;
+        const int x = W / 2 - sz / 2 - slide_shift_ - 30;
         const int y = (T - Yb) / 2 - sz / 2 + Yb;
-        slide_draw(k, x, y, sz, k.gutter + (k.gutter + k.cell) * (a18c0_ / 2), k.gutter, k.cell);
+        slide_draw(k, x, y, sz, k.gutter + (k.gutter + k.cell) * (slide_cell_ / 2), k.gutter, k.cell);
         c_.black(x + sz, y, 2, sz);
-        ++n18ba_;
-        if (2 * k.cells <= ++a18c0_) a18c0_ = 0;
-        if (k.frames < n18ba_) {
+        ++slide_step_;
+        if (2 * k.cells <= ++slide_cell_) slide_cell_ = 0;
+        if (k.frames < slide_step_) {
             set_sub(1);
             pages_ox_ = sz + x + 0x5a;
             pages_oy_ = y - 10;
@@ -1065,38 +1066,38 @@ int Briefing::slide_in(int init, int kind) {
     } else if (sub() == 1) {
         // Page [BYTES seg17:0x1e2c-0x1f74]: kinds 8 and 9 keep turning.
         if (kind != 3 && kind != 7) {
-            const int sz = size_of(n18ba_);
-            if (sz < two) n18be_ = n18ba_;
-            const int x = W / 2 - sz / 2 - n18be_ - 30;
+            const int sz = size_of(slide_step_);
+            if (sz < two) slide_shift_ = slide_step_;
+            const int x = W / 2 - sz / 2 - slide_shift_ - 30;
             const int y = (T - Yb) / 2 - sz / 2 + Yb;
-            slide_draw(k, x, y, sz, k.gutter + (k.gutter + k.cell) * (a18c0_ / 2), k.gutter,
+            slide_draw(k, x, y, sz, k.gutter + (k.gutter + k.cell) * (slide_cell_ / 2), k.gutter,
                        k.cell);
             c_.black(x + sz, y, 2, sz);
-            if (2 * k.cells <= ++a18c0_) a18c0_ = 0;
+            if (2 * k.cells <= ++slide_cell_) slide_cell_ = 0;
         }
         const int r = pages_.step(now_, 0, 0, cur_phase_);
         if (r == 2) {
             h_.sound(0x15);  // seg10:0x744c(0x15)
-            n18ba_ = n18bc_ = 110;
+            slide_step_ = prev_slide_step_ = 110;
             set_sub(2);
         }
         // r == 1 calls seg10:0x565a, the meal slot, which draws nothing [BYTES seg17:0x1f46].
     } else if (sub() == 2) {
         // Shrink [BYTES seg17:0x1f77-0x20da].
-        const int sz = std::min(two, static_cast<int>(static_cast<std::int16_t>(k.base * n18bc_)) / 55);
-        if (sz < two) n18be_ = n18ba_;
-        const int x = W / 2 - sz / 2 - n18be_ - 30;
+        const int sz = std::min(two, static_cast<int>(static_cast<std::int16_t>(k.base * prev_slide_step_)) / 55);
+        if (sz < two) slide_shift_ = slide_step_;
+        const int x = W / 2 - sz / 2 - slide_shift_ - 30;
         const int y = (T - Yb) / 2 - sz / 2 + Yb;
-        slide_draw(k, x, y, sz, k.gutter - 2 + (k.gutter + k.cell) * (a18c0_ / 2), k.gutter - 2,
+        slide_draw(k, x, y, sz, k.gutter - 2 + (k.gutter + k.cell) * (slide_cell_ / 2), k.gutter - 2,
                    k.cell + 4);
         c_.black(x - 4, y, 4, sz);
         c_.black(x - 10, y - 10, sz + 10, 10);
-        n18bc_ = n18ba_;
-        n18ba_ -= 2;
-        if (--a18c0_ < 0) a18c0_ = 2 * k.cells - 1;
-        if (n18ba_ <= 8) {
+        prev_slide_step_ = slide_step_;
+        slide_step_ -= 2;
+        if (--slide_cell_ < 0) slide_cell_ = 2 * k.cells - 1;
+        if (slide_step_ <= 8) {
             c_.black(x - 4, y - 4, sz + 8, sz + 8);
-            t18b6_ = now_ + 1000;
+            slide_end_ = now_ + 1000;
         }
     }
     return 0;
@@ -1106,7 +1107,7 @@ int Briefing::race(int init) {
     // seg17:0x13ca, phase 2 [BYTES seg17:0x13ca seg17:0x144b seg17:0x5008 seg17:0x14fc
     // seg17:0x14d2].
     if (init) {
-        t18a0_ = 0;
+        race_end_ = 0;
         return 0;
     }
     if (sub() == 0) {
@@ -1123,8 +1124,8 @@ int Briefing::race(int init) {
     } else if (sub() == 1) {
         if (pages_.step(now_, 0, 0, cur_phase_) == 2) set_sub(sub() + 1);
     } else {
-        if (t18a0_ == 0) t18a0_ = now_ + 1000;
-        else if (t18a0_ < now_) return 1;
+        if (race_end_ == 0) race_end_ = now_ + 1000;
+        else if (race_end_ < now_) return 1;
     }
     return 0;
 }
@@ -1135,7 +1136,7 @@ int Briefing::defenders(int init) {
     // instant-page flag [BYTES seg17:0x1958-0x195a], which the port's state 3 does not keep
     // (DGROUP:0x9460 = 0, the help window closed).
     if (init) {
-        t18b0_ = 0;  // [BYTES seg17:0x194f]
+        defenders_end_ = 0;  // [BYTES seg17:0x194f]
         return 0;
     }
     // seg17:0x55e2(-1): 12530 "Defenders" through seg11:0x3fd4(buf, 1), Arial 15 x 10 weight 0,
@@ -1160,18 +1161,18 @@ int Briefing::defenders(int init) {
         pages_oy_ = box_.pt + 0x1e;    // DGROUP:0x5002 [BYTES seg17:0x199e-0x19a4]
         load_page(cur_phase_, cur_phase_, 4500);  // seg17:0x30b0(phase, 4500) [BYTES seg17:0x19a7-0x19b1]
         label();                       // [BYTES seg17:0x19b7-0x19ba]
-        t18b4_ = 0;                    // [BYTES seg17:0x19be-0x19c0]
+        pulse_ = 0;                    // [BYTES seg17:0x19be-0x19c0]
         picture(0);                    // brush DGROUP:0x5780, n = 0 [BYTES seg17:0x19c7]
     } else if (sub() == 1) {
         label();                                  // [BYTES seg17:0x1a30-0x1a33]
-        t18b4_ = t18b4_ + 1 > 49 ? 0 : t18b4_ + 1;  // [BYTES seg17:0x1a37-0x1a42]
-        picture(t18b4_);                          // [BYTES seg17:0x1a48-0x1aca]
+        pulse_ = pulse_ + 1 > 49 ? 0 : pulse_ + 1;  // [BYTES seg17:0x1a37-0x1a42]
+        picture(pulse_);                          // [BYTES seg17:0x1a48-0x1aca]
         if (pages_.step(now_, 0, 0, cur_phase_) == 2) set_sub(2);  // [BYTES seg17:0x1b03-0x1b1e]
     } else {
         // DGROUP:0x18b0 = now + 1000, then 1 once it is below now [BYTES seg17:0x1960-0x1976
         // seg17:0x1b25-0x1b2f].
-        if (t18b0_ == 0) t18b0_ = now_ + 1000;
-        else if (t18b0_ < now_) return 1;
+        if (defenders_end_ == 0) defenders_end_ = now_ + 1000;
+        else if (defenders_end_ < now_) return 1;
     }
     return 0;
 }
@@ -1432,28 +1433,28 @@ int Briefing::routine(shell::GameState& s, int p, int init) {
     switch (p) {
     case 1: return phase1(s, init);
     case 2:
-        if (f.f94e == 0) return skip;
+        if (f.race == 0) return skip;
         return race(init);
     case 3:
         if (wave_ != 0) return skip;
         return held(init, "briefing phase 3", "seg17:0xd22");
     case 4:
-        if (wave_ != 0 || f.f92f2 == 0) return skip;
+        if (wave_ != 0 || f.rocks_allocated == 0) return skip;
         return slide_in(init, 3);
     case 5:
-        if (!(f.f94e == 0 && wave_ == 1)) return skip;
+        if (!(f.race == 0 && wave_ == 1)) return skip;
         return slide_in(init, 7);
     case 6:
-        if (f.f92fe == 0) return skip;
+        if (f.viruses_allocated == 0) return skip;
         return slide_in(init, 9);
     case 7:
-        if (wave_ != 1 || f.f92f0 == 0) return skip;
+        if (wave_ != 1 || f.defenders_allocated == 0) return skip;
         return defenders(init);
     case 8:  // the gun class DGROUP:0x4ed4 [BYTES seg17:0x279 seg17:0x4b9]
-        if (f.f4ee0 == 0) return skip;
+        if (f.guns_1 == 0) return skip;
         return hazards(0, init);
     case 9:  // the gun class DGROUP:0x4ed6 [BYTES seg17:0x280 seg17:0x4fa]
-        if (f.f4ee2 == 0) return skip;
+        if (f.guns_2 == 0) return skip;
         return hazards(1, init);
     case 11: return ship(init);
     default:  // 10 and 12-17: the help window's pages only
@@ -1529,42 +1530,42 @@ int Briefing::phase1(shell::GameState& s, int init) {
     const int L = box_.pl, R = box_.pr, T = box_.pt, Yb = box_.pb;
     if (init) {
         if (icons_left_ == 0) {
-            t187a_ = now_ - 1;  // seg17:0x63f: the next frame ends the phase
+            phase1_end_ = now_ - 1;  // seg17:0x63f: the next frame ends the phase
             return 1;
         }
-        t187a_ = 0;
-        i1882_ = 0;
-        i1880_ = 0;
-        i187e_ = 0;
+        phase1_end_ = 0;
+        icon_size_ = 0;
+        icon_index_ = 0;
+        icon_place_ = 0;
         if (gone(0)) {
             do {
-                ++i1880_;
-                if (!gone(i1880_)) break;
-            } while (i1880_ < total);
+                ++icon_index_;
+                if (!gone(icon_index_)) break;
+            } while (icon_index_ < total);
         }
     }
-    if (t187a_ != 0) return t187a_ < now_ ? 1 : 0;
+    if (phase1_end_ != 0) return phase1_end_ < now_ ? 1 : 0;
     const int sub = s.briefing_skip();  // DGROUP:0x9462 is phase 1's sub-step
     if (sub == 0) {
         // Grow: one icon at a time, 4 to 64 px, centred at the page middle + 52.
         // (The "NO ICONS LEFT" branch for DGROUP:0x91fc = 0 runs only with the help window.)
-        const int size = i1882_ + 4;
-        const int x = ((-L - (slot * icons_left_ - R)) / 2 - size / 2) + i187e_ * slot + L + 32;
+        const int size = icon_size_ + 4;
+        const int x = ((-L - (slot * icons_left_ - R)) / 2 - size / 2) + icon_place_ * slot + L + 32;
         const int y = ((T - Yb) / 2 - size / 2) + Yb + 52;
-        c_.icon(x, y, size, size, (sz + o) * i1880_ + o, o, sz, sz);
-        i1882_ += 3;
-        if (i1882_ == 12) h_.sound_at(0x13, x, y, 4);  // seg10:0x754a(0x13, x, y, 4) (M7)
-        if (i1882_ > 60) {
-            icon_label(i1880_, x, y);  // on the frame that draws size 64 [BYTES seg17:0x880]
+        c_.icon(x, y, size, size, (sz + o) * icon_index_ + o, o, sz, sz);
+        icon_size_ += 3;
+        if (icon_size_ == 12) h_.sound_at(0x13, x, y, 4);  // seg10:0x754a(0x13, x, y, 4) (M7)
+        if (icon_size_ > 60) {
+            icon_label(icon_index_, x, y);  // on the frame that draws size 64 [BYTES seg17:0x880]
             do {
-                ++i1880_;
-                if (total <= i1880_) break;
-            } while (gone(i1880_));
-            ++i187e_;
-            i1882_ = 0;
+                ++icon_index_;
+                if (total <= icon_index_) break;
+            } while (gone(icon_index_));
+            ++icon_place_;
+            icon_size_ = 0;
         }
-        if (total <= i1880_) {
-            i1882_ = 0;
+        if (total <= icon_index_) {
+            icon_size_ = 0;
             s.set_briefing_skip(sub + 1);
             pages_ox_ = (R - L) / 2 + L - 265;
             pages_oy_ = y - 106;
@@ -1575,31 +1576,31 @@ int Briefing::phase1(shell::GameState& s, int init) {
         if (r == 1) {
             // seg9:0x6624 with the wave incremented (M3).
         } else if (r == 2) {
-            i1880_ = 0;
+            icon_index_ = 0;
             s.set_briefing_skip(sub + 1);
-            i1884_ = 60;
-            i1882_ = 60;
+            prev_icon_size_ = 60;
+            icon_size_ = 60;
             h_.sound(0x13);  // seg10:0x754a [OPEN: its arguments]; played as seg10:0x744c (M7)
         }
     } else if (sub == 2) {
         // Shrink: by 4 px per frame, x from the previous size, y from the current one.
         const int base = (-L - (slot * total - R)) / 2;
-        c_.icon((base - (i1884_ + 4) / 2) + i1880_ * slot + L + 32,
-                ((T - Yb) / 2 - (i1882_ + 4) / 2) + Yb + 52, i1884_ + 4, i1884_ + 4,
-                (sz + o) * i1880_ + o - 2, o - 2, sz + 4, sz + 4);
-        const int next = i1882_ - 4;
-        i1884_ = i1882_;
-        i1882_ = next;
+        c_.icon((base - (prev_icon_size_ + 4) / 2) + icon_index_ * slot + L + 32,
+                ((T - Yb) / 2 - (icon_size_ + 4) / 2) + Yb + 52, prev_icon_size_ + 4, prev_icon_size_ + 4,
+                (sz + o) * icon_index_ + o - 2, o - 2, sz + 4, sz + 4);
+        const int next = icon_size_ - 4;
+        prev_icon_size_ = icon_size_;
+        icon_size_ = next;
         if (next == 48) {
             h_.sound(0x6e);
-            h_.sound(i1880_ == 0 ? 0x15 : 0x13);
+            h_.sound(icon_index_ == 0 ? 0x15 : 0x13);
         }
-        if (i1882_ < 1) {
-            c_.black(i1880_ * slot + base + L - 6, (T - Yb) / 2 + Yb + 20, 76, slot);
-            i1882_ = 60;
-            i1884_ = 60;
-            ++i1880_;
-            if (total <= i1880_) t187a_ = now_ + 1000;
+        if (icon_size_ < 1) {
+            c_.black(icon_index_ * slot + base + L - 6, (T - Yb) / 2 + Yb + 20, 76, slot);
+            icon_size_ = 60;
+            prev_icon_size_ = 60;
+            ++icon_index_;
+            if (total <= icon_index_) phase1_end_ = now_ + 1000;
         }
     }
     return 0;

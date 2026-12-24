@@ -66,7 +66,7 @@ TEST_CASE("sprite: a move within the gap is one larger blit, no erase") {
     CHECK(f.obj().old_scr_y == 100);
     CHECK(f.obj().scr_x == 102);
     CHECK(f.obj().scr_y == 97);
-    CHECK(f.obj().w3a == kSrc);  // +0x3a keeps the DC passed in
+    CHECK(f.obj().src_dc == kSrc);  // +0x3a keeps the DC passed in
 }
 
 TEST_CASE("sprite: a negative move within the gap blits from the new position") {
@@ -209,17 +209,17 @@ TEST_CASE("sprite: kinds 6 and 7") {
 
 TEST_CASE("sprite: the alternate source and the no-draw byte +0x2e") {
     Fixture f;
-    f.obj().b2e = 1;
+    f.obj().vanish_state = 1;
     f.next = Point16{140, 100};
     f.draw(1);
     REQUIRE(f.out.calls.size() == 2);
     CHECK(f.out.calls[1] == bit_blt_call(kDcWindow, 140, 100, 32, 32, kAlt, 4, 4, kSrcCopy));
     CHECK(f.obj().src_x == 4);
-    CHECK(f.obj().w3a == kSrc);
+    CHECK(f.obj().src_dc == kSrc);
     // 0x80 and above draw nothing for kinds other than 7, but still move [BYTES seg8:0xcf1].
     for (const std::uint8_t b : {std::uint8_t{0x80}, std::uint8_t{0xfe}, std::uint8_t{0xff}}) {
         Fixture n;
-        n.obj().b2e = b;
+        n.obj().vanish_state = b;
         n.next = Point16{140, 100};
         CHECK(n.draw(1) == 1);
         CHECK(n.out.calls.empty());
@@ -232,8 +232,8 @@ TEST_CASE("sprite: the alternate source and the no-draw byte +0x2e") {
     // The special-wave modes take the alternate source for pool 7 and ship DGROUP:0x952e.
     Fixture s;
     s.pools.rec(7, 1) = s.obj();
-    s.g.dg_9e49 = 6;
-    s.g.dg_9e47 = 0xf;
+    s.g.amb_state = 6;
+    s.g.lift = 0xf;
     s.next = Point16{140, 100};
     s.draw(1, 0, 7, 1);
     REQUIRE(s.out.calls.size() == 2);
@@ -258,7 +258,7 @@ TEST_CASE("sprite: the pinned player is blitted SRCCOPY in place, no erase") {
     Fixture m;
     m.player() = m.obj();
     m.player().scr_x = 512, m.player().scr_y = 341;
-    m.player().b2e = 0xfe;
+    m.player().vanish_state = 0xfe;
     m.g.player_mask_brush = 0x77;
     m.draw(1, 0, kPoolShips, 0);
     REQUIRE(m.out.calls.size() == 4);
@@ -271,7 +271,7 @@ TEST_CASE("sprite: the pinned player is blitted SRCCOPY in place, no erase") {
     // +0x2e = 0xff draws nothing.
     Fixture n;
     n.player() = n.obj();
-    n.player().b2e = 0xff;
+    n.player().vanish_state = 0xff;
     CHECK(n.draw(1, 0, kPoolShips, 0) == 1);
     CHECK(n.out.calls.empty());
     CHECK(n.player().src_x == 4);  // the alternate source was taken
@@ -282,9 +282,9 @@ TEST_CASE("sprite: DGROUP:0x238e re-pins the player and takes the erase path") {
     f.player() = f.obj();
     f.player().scr_x = 500, f.player().scr_y = 300;
     f.player().old_scr_x = 490, f.player().old_scr_y = 300;
-    f.g.dg_238e = 1;
+    f.g.shake_vy = 1;
     f.draw(1, 0, kPoolShips, 0);
-    CHECK(f.g.dg_238e == 0);
+    CHECK(f.g.shake_vy == 0);
     CHECK(f.player().scr_x == 512);  // W / 2
     CHECK(f.player().scr_y == 341);  // H / 2 = 683 / 2
     CHECK(f.player().old_scr_x == 490);  // not saved
@@ -294,15 +294,15 @@ TEST_CASE("sprite: DGROUP:0x238e re-pins the player and takes the erase path") {
     // While the screen shakes the position stays and DGROUP:0x238e stays set.
     Fixture s;
     s.player() = s.obj();
-    s.g.dg_238e = 1;
-    s.g.dg_238c = 1;
+    s.g.shake_vy = 1;
+    s.g.shake_vx = 1;
     s.draw(1, 0, kPoolShips, 0);
-    CHECK(s.g.dg_238e == 1);
+    CHECK(s.g.shake_vy == 1);
     CHECK(s.player().scr_x == 100);
     // DGROUP:0x951a != 0: the player moves like any object.
     Fixture v;
     v.player() = v.obj();
-    v.g.dg_951a = 1;
+    v.g.autopilot = 1;
     v.next = Point16{200, 210};
     v.draw(1, 0, kPoolShips, 0);
     CHECK(v.player().scr_x == 200);

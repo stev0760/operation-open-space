@@ -109,7 +109,7 @@ FlameBitmap rescaled_flame_bitmap(const FlameBitmap& bmp, int size_level);
 // DGROUP:0x1a6 per call [DESIGN].
 struct QuickState {
     int id_a = 0, id_b = 0;
-    int dg_1a6 = 10;
+    int last_entry = 10;
 };
 QuickState& quick_state();
 

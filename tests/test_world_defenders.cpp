@@ -197,7 +197,7 @@ TEST_CASE("defenders: no launch for a gone icon, in Demon's Gate or after F9") {
     CHECK(v.o(2).state == 0);
     CHECK(v.in_use() == 3);  // the last in play + 1
     Wave g(3, 1);
-    g.c.launches = 0;  // F9: DGROUP:0x1048 = 0 (ships-0006 g1)
+    g.c.defender_launches = 0;  // F9: DGROUP:0x1048 = 0 (ships-0006 g1)
     launch_defenders(g.c);
     CHECK(g.in_use() == 0);
     CHECK(g.h.sounds.empty());
@@ -228,11 +228,11 @@ public:
     Wave* v = nullptr;
     FrameGlobals* f = nullptr;
     int launches = 0;
-    void seg8_9464() override {
+    void launch_defenders() override {
         ++launches;
-        launch_defenders(v->c);
+        ::is::world::launch_defenders(v->c);
     }
-    void seg8_9564() override { launch_warning(v->c, f->dg_914e); }
+    void launch_warning() override { ::is::world::launch_warning(v->c, f->launch_warned); }
     World* frame_world(Pools&) override { return nullptr; }  // the pass's own DGROUP copies
 };
 
@@ -254,8 +254,8 @@ TEST_CASE("defenders: the 10 s clock of the wave pass seg7:0x886-0x8d0") {
     v.w.pools.rec(kPoolShips, 0).state = 1;  // no fire poll
     UpdateCtx c{FlightCtx{v.w.pools, ships, g, keys, host, rng}, f, view, host, joy, jb};
     const std::uint32_t placed = 1000000;
-    f.dg_1e6c = placed + 10000;  // the placement [BYTES seg9:0x693c-0x6946]
-    f.dg_92f0 = v.w.pools.allocated(kPoolDefenders);
+    f.defender_launch_due = placed + 10000;  // the placement [BYTES seg9:0x693c-0x6946]
+    f.defenders_allocated = v.w.pools.allocated(kPoolDefenders);
     // The briefing lasted 15 s: the first wave pass launches one defender per icon
     std::uint32_t t = placed + 15000;
     auto pass = [&](std::uint32_t now) {
@@ -265,7 +265,7 @@ TEST_CASE("defenders: the 10 s clock of the wave pass seg7:0x886-0x8d0") {
     };
     pass(t);
     CHECK(v.in_use() == 3);
-    CHECK(f.dg_1e6c == t + 10000);
+    CHECK(f.defender_launch_due == t + 10000);
     // Passes every 20 ms: the next launch 10 000 ms later, and the next
     for (std::uint32_t s = 20; s < 10000; s += 20) pass(t + s);
     CHECK(host.launches == 1);
@@ -282,7 +282,7 @@ TEST_CASE("defenders: the 10 s clock of the wave pass seg7:0x886-0x8d0") {
     // once (ships-0006 e1: DGROUP:0x914e = 1 for 0.5 s before the relaunch)
     v.o(9).state = 1;
     v.w.pools.rec(kPoolIcons, 1).on_screen = 1;
-    const std::uint32_t due = f.dg_1e6c;
+    const std::uint32_t due = f.defender_launch_due;
     std::size_t before = v.h.sounds.size();
     pass(due - 520);
     CHECK(v.h.sounds.size() == before);
@@ -290,16 +290,16 @@ TEST_CASE("defenders: the 10 s clock of the wave pass seg7:0x886-0x8d0") {
     REQUIRE(v.h.sounds.size() == before + 1);
     CHECK(v.h.sounds.back().id == 0x17);
     CHECK(v.h.sounds.back().rec == 1);
-    CHECK(f.dg_914e == 1);
+    CHECK(f.launch_warned == 1);
     pass(due - 480);
     CHECK(v.h.sounds.size() == before + 1);
     pass(due);
-    CHECK(f.dg_914e == 0);
+    CHECK(f.launch_warned == 0);
     CHECK(v.o(9).state == 0);  // relaunched
     CHECK(v.h.sounds.back().id == 0x18);
     // F9 (ships-0006 g1): no record is launched afterwards
-    f.dg_1048 = 0;
-    v.c.launches = 0;
+    f.defender_launches = 0;
+    v.c.defender_launches = 0;
     v.o(0).state = 1;
     before = v.h.sounds.size();
     const int n = host.launches;
@@ -314,16 +314,16 @@ TEST_CASE("defenders: the warning needs an on-screen icon with a dead record bel
     launch_defenders(v.c);
     launch_defenders(v.c);
     CHECK(v.in_use() == 11);
-    std::int16_t w914e = 0;
+    std::int16_t launch_warned = 0;
     v.w.pools.rec(kPoolIcons, 2).on_screen = 1;
-    launch_warning(v.c, w914e);  // all in play
-    CHECK(w914e == 0);
+    launch_warning(v.c, launch_warned);  // all in play
+    CHECK(launch_warned == 0);
     v.o(1).state = 1;            // icon 1's record, icon 1 off screen
-    launch_warning(v.c, w914e);
-    CHECK(w914e == 0);
+    launch_warning(v.c, launch_warned);
+    CHECK(launch_warned == 0);
     v.o(10).state = 1;           // icon 2's second record
-    launch_warning(v.c, w914e);
-    CHECK(w914e == 1);
+    launch_warning(v.c, launch_warned);
+    CHECK(launch_warned == 1);
     REQUIRE(v.h.sounds.size() == 7);
     CHECK(v.h.sounds.back().id == 0x17);
     CHECK(v.h.sounds.back().pool == 0);
@@ -383,8 +383,8 @@ TEST_CASE("defenders: on_damage seg8:0x95f2 and the burst seg8:0x92a0") {
     CHECK(v.sides.point[0].y == 6000);
     CHECK(v.sides.centre[0].x == 400);
     CHECK(v.sides.centre[0].y == 300);
-    CHECK(v.w.w9430 == 1);
-    CHECK(v.w.w9434 == 0);
+    CHECK(v.w.effect_count == 1);
+    CHECK(v.w.last_effect == 0);
     // A positive amount is raised to 60 (no dispatcher path passes one)
     Wave p(3, 1);
     launch_defenders(p.c);
@@ -412,7 +412,7 @@ TEST_CASE("defenders: the burst's effect entry") {
     v.sides.point[0] = {13, 14};
     v.w.effects[4].frame = 2;  // busy
     v.w.effects[5].step = 9;   // free, with an old step
-    v.w.w9434 = 2;
+    v.w.last_effect = 2;
     defender_burst(v.c, 2, 0);
     const EffectEntry& m = v.w.effects[5];
     CHECK(m.frame == 3);
@@ -424,10 +424,10 @@ TEST_CASE("defenders: the burst's effect entry") {
     CHECK(m.start.get() == 0x12345678u);
     CHECK(v.sides.centre[5].x == 11);
     CHECK(v.sides.point[5].y == 14);
-    CHECK(v.w.w9434 == 5);
+    CHECK(v.w.last_effect == 5);
     CHECK(v.w.effects[0].type == 7);
     CHECK(v.w.effects[0].step == 1);  // 0 is not above Detail 0
-    CHECK(v.w.w9430 == 1);
+    CHECK(v.w.effect_count == 1);
     // Entries 0 ... 3 all hold piece effects: no entry, the score and the blank still come
     Wave f(3, 1);
     launch_defenders(f.c);
@@ -438,7 +438,7 @@ TEST_CASE("defenders: the burst's effect entry") {
     f.w.score = 0;
     defender_burst(f.c, 2, 1);
     CHECK(f.w.score == 400u);
-    CHECK(f.w.w9430 == 0);
+    CHECK(f.w.effect_count == 0);
     CHECK(f.h.erased.size() == 1);
     // Entry 0 a piece effect, entry 1 free: entry 1, step 2 above Detail 0
     Wave s(3, 1);
@@ -449,7 +449,7 @@ TEST_CASE("defenders: the burst's effect entry") {
     defender_burst(s.c, 2, 2);
     CHECK(s.w.effects[1].type == 7);
     CHECK(s.w.effects[1].step == 2);
-    CHECK(s.w.w9434 == 1);
+    CHECK(s.w.last_effect == 1);
     // No free entry in 4 ... 44: the busy entry 0 is overwritten
     Wave o(3, 1);
     launch_defenders(o.c);
@@ -527,15 +527,15 @@ TEST_CASE("defenders: a hit on the icon turns its first defender on the attacker
     defender_hit_tail(v.w, v.t, 0, 2, 14, 0);
     CHECK(v.e(2).state == 15);
     CHECK(v.e(10).state == 10);
-    CHECK(v.w.icons[2].b0a == 14);
-    CHECK(v.w.icons[2].b0b == 0);
+    CHECK(v.w.icons[2].killer_pool == 14);
+    CHECK(v.w.icons[2].killer_rec == 0);
     defender_hit_tail(v.w, v.t, 0, 2, 14, 0);
     CHECK(v.e(10).state == 15);
     CHECK(v.e(10).target_pool == 14);
     // Credited to a pool other than 14 or 2: no change (the icon keeps pool 9's credit bytes)
     defender_hit_tail(v.w, v.t, 0, 1, 9, 4);
     CHECK(v.e(1).state == 0);
-    CHECK(v.w.icons[1].b0a == 9);
+    CHECK(v.w.icons[1].killer_pool == 9);
     // Credited to a hunting defender of another owner (pool 2): turns on that defender
     v.t.at(2).state = 15;
     defender_hit_tail(v.w, v.t, 0, 0, 2, 2);
@@ -563,10 +563,10 @@ TEST_CASE("defenders: the capture hands over, the 1500 ms tick sets state 5") {
     // ships-0006 f3 / e1: a capture by the player: owner (14, 0), then word +0 = 5
     Wave v(3, 1);
     launch_defenders(v.c);
-    v.w.ships[0].w38 = 0;
-    v.w.ships[2].w38 = 1;  // ship 2 goes for something
-    v.w.ships[2].w32 = 0;
-    v.w.ships[2].w34 = 0;
+    v.w.ships[0].goal_act = 0;
+    v.w.ships[2].goal_act = 1;  // ship 2 goes for something
+    v.w.ships[2].goal_pool = 0;
+    v.w.ships[2].goal_rec = 0;
     CHECK(defenders_hand_over(v.w, v.t, 1, 14, 0) == 1);
     CHECK(v.e(1).owner_pool == 14);
     CHECK(v.e(1).owner_rec == 0);
@@ -579,7 +579,7 @@ TEST_CASE("defenders: the capture hands over, the 1500 ms tick sets state 5") {
     CHECK(v.e(0).state == 0);  // icon-owned: untouched
     // A computer ship's capture (d1: (14, 2), then 5 or its goal)
     CHECK(defenders_hand_over(v.w, v.t, 2, 14, 2) == 1);
-    v.w.ships[2].w34 = 0;
+    v.w.ships[2].goal_rec = 0;
     ship_defenders_tick(v.w, v.t);
     CHECK(v.e(2).state == 10);  // +0x38 = 1: seg8:0x9028(k, 10, +0x32, +0x34)
     CHECK(v.e(2).target_pool == 0);
@@ -695,9 +695,9 @@ TEST_CASE("defenders: the program's calls through the pass and the dispatcher") 
     v.o(1).state = 1;
     v.w.pools.rec(kPoolIcons, 1).on_screen = 1;
     launch_warning(u);
-    CHECK(f.dg_914e == 1);
+    CHECK(f.launch_warned == 1);
     CHECK(host.sounds.back().id == 0x17);
-    f.dg_1048 = 0;  // F9
+    f.defender_launches = 0;  // F9
     launch_defenders(u);
     CHECK(v.o(1).state == 1);
     // pool 2's on_damage through the collision context

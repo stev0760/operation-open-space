@@ -21,7 +21,7 @@ void take_alternate(ObjectRecord& o, DcId& src) {
 bool special_mode(const SpriteGlobals& g) {
     // DGROUP:0x9e49 = 3, or 6 with DGROUP:0x9e47 = 15 [BYTES seg8:0xcfd seg8:0xd04 seg8:0xd0b
     // seg8:0x112c seg8:0x1133 seg8:0x113a].
-    return g.dg_9e49 == 3 || (g.dg_9e49 == 6 && g.dg_9e47 == 0xf);
+    return g.amb_state == 3 || (g.amb_state == 6 && g.lift == 0xf);
 }
 
 }  // namespace
@@ -95,18 +95,18 @@ int draw_sprite(Pools& pools, std::int16_t pool_rec, std::int16_t kind, DcId src
 
     // The pinned player: no new position and no erase, a SRCCOPY blit at the stored position
     // whatever `masked` says [BYTES seg8:0xbc9 seg8:0xbe0 seg8:0x10c9-0x1236].
-    if (is_player && g.dg_951a == 0 && g.dg_238e == 0) {
-        o.w3a = static_cast<std::int16_t>(src_dc);  // +0x3a keeps the DC passed in [BYTES seg8:0x10c9]
-        if (o.b2e != 0 && o.b2e != 0xfe) {
+    if (is_player && g.autopilot == 0 && g.shake_vy == 0) {
+        o.src_dc = static_cast<std::int16_t>(src_dc);  // +0x3a keeps the DC passed in [BYTES seg8:0x10c9]
+        if (o.vanish_state != 0 && o.vanish_state != 0xfe) {
             take_alternate(o, src_dc);
-            if (o.b2e == 0xff) draw = false;  // [BYTES seg8:0x1117 seg8:0x111e]
+            if (o.vanish_state == 0xff) draw = false;  // [BYTES seg8:0x1117 seg8:0x111e]
         }
-        if (g.dg_952e == g.player && special_mode(g)) take_alternate(o, src_dc);
+        if (g.served_ship == g.player && special_mode(g)) take_alternate(o, src_dc);
         if (g.dg_913a == 2 || g.dg_913c == 2) take_alternate(o, src_dc);  // [BYTES seg8:0x116e]
         if (!draw) return 1;
         out.bit_blt(g.window_dc, o.scr_x, o.scr_y, o.size, o.size, src_dc, o.src_x, o.src_y,
                     kSrcCopy);  // [BYTES seg8:0x11ea]
-        if (o.b2e != 0xfe) return 1;
+        if (o.vanish_state != 0xfe) return 1;
         // The mask: ROP 0x00A000C9 with brush DGROUP:0x5ea8 over the cell [BYTES seg8:0x11f1
         // seg8:0x1200 seg8:0x121f seg8:0x1225 seg8:0x1231].
         const BrushId old = out.select_brush(g.window_dc, g.player_mask_brush);
@@ -116,13 +116,13 @@ int draw_sprite(Pools& pools, std::int16_t pool_rec, std::int16_t kind, DcId src
     }
 
     // 2. Position.
-    if (is_player && g.dg_951a == 0) {
+    if (is_player && g.autopilot == 0) {
         // DGROUP:0x238e != 0: pin to (W/2, H/2) unless the screen shakes; the old position is
         // not saved [BYTES seg8:0xc4b seg8:0xc52 seg8:0xc58 seg8:0xc6f seg8:0xc75 seg8:0xc7f].
-        if (g.dg_238c == 0) {
+        if (g.shake_vx == 0) {
             o.scr_x = idiv16(g.play_w, 2);
             o.scr_y = idiv16(g.play_h, 2);
-            g.dg_238e = 0;
+            g.shake_vy = 0;
         }
     } else {
         // [BYTES seg8:0xc12 seg8:0xc17 seg8:0xc25 seg8:0xc3b seg8:0xc45]
@@ -138,12 +138,12 @@ int draw_sprite(Pools& pools, std::int16_t pool_rec, std::int16_t kind, DcId src
     // 3. Source: +0x3a keeps the DC passed in; +0x2e != 0 takes the alternate source, and
     // +0x2e >= 0x80 (signed byte < 0) draws nothing for every kind but 7 [BYTES seg8:0xcaa
     // seg8:0xcbb seg8:0xcc5 seg8:0xccc seg8:0xcf1 seg8:0xcf6 seg8:0xcf8].
-    o.w3a = static_cast<std::int16_t>(src_dc);
-    if (o.b2e != 0) {
+    o.src_dc = static_cast<std::int16_t>(src_dc);
+    if (o.vanish_state != 0) {
         take_alternate(o, src_dc);
-        if (o.b2e >= 0x80) draw = false;
+        if (o.vanish_state >= 0x80) draw = false;
     }
-    if (special_mode(g) && ((pool == g.ship_pool && rec == g.dg_952e) || pool == 7))
+    if (special_mode(g) && ((pool == g.ship_pool && rec == g.served_ship) || pool == 7))
         take_alternate(o, src_dc);  // [BYTES seg8:0xcfd-0xd51]
 
     const std::uint32_t rop = masked != 0 ? kMergeCopy : kSrcCopy;  // [BYTES seg8:0xd55 seg8:0xd5b seg8:0xd65]

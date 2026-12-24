@@ -74,7 +74,7 @@ std::int32_t Radar::wrap_x(const RadarInputs& in, std::int32_t v) const {
     std::int16_t c;
     if (in.race != 0)
         c = shl16(world::kWorldCells, 2);
-    else if (in.dg_951a == 0)
+    else if (in.autopilot == 0)
         c = in.pools.rec(in.ship_pool, in.player).x;
     else
         c = in.alt_centre_x;
@@ -86,7 +86,7 @@ std::int32_t Radar::wrap_y(const RadarInputs& in, std::int32_t v) const {
     std::int16_t c;
     if (in.race != 0)
         c = shl16(world::kWorldCells, 2);
-    else if (in.dg_951a == 0)
+    else if (in.autopilot == 0)
         c = in.pools.rec(in.ship_pool, in.player).y;
     else
         c = in.alt_centre_y;
@@ -199,7 +199,7 @@ void Radar::draw_record(const RadarInputs& in, world::Blitter& out, int pool, in
     // seg11:0x37a0 skips a ship whose byte +0x147 is set before mapping [BYTES seg11:0x37af
     // seg11:0x37ba].
     if (id == kRadarShip && pool == world::kPoolShips && rec < world::kShipCount &&
-        in.ships[static_cast<std::size_t>(rec)].radar_hide != 0)
+        in.ships[static_cast<std::size_t>(rec)].held_by_ambulance != 0)
         return;
     if (id != kRadarShip && id != kRadarSmall && id != kRadarDot && id != kRadarBig)
         return;  // [OPEN] a callback the port does not know

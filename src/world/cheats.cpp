@@ -42,11 +42,11 @@ void sound_at_player(CheatCtx& c, int id) { c.h.sound(id, c.w.roles.ships, c.w.p
 
 bool cheat_gate(CheatCtx& c) {
     // [BYTES seg11:0x6ee7-0x6ef3]: DGROUP:0x920c = 2, else -1.
-    if (c.w.w920c != 2 && c.w.w920c != -1) return false;
+    if (c.w.edition != 2 && c.w.edition != -1) return false;
     // `cmp [0x951c], 1; sbb ax, ax; neg ax` [BYTES seg11:0x6ef7-0x6f00].
-    c.st.w951c = c.st.w951c == 0 ? 1 : 0;
-    if (c.st.w951c == 0)
-        c.god = 0;  // [BYTES seg11:0x6f07]
+    c.st.cheat_mode = c.st.cheat_mode == 0 ? 1 : 0;
+    if (c.st.cheat_mode == 0)
+        c.god_mode = 0;  // [BYTES seg11:0x6f07]
     else
         c.h.play(kSoundCheatOn);  // [BYTES seg11:0x6f0c-0x6f13]
     c.h.score_redraw();           // dword DGROUP:0x5018 = -1 [BYTES seg11:0x6f14]
@@ -68,7 +68,7 @@ void cheat_key(CheatCtx& c, std::uint16_t vk) {
         return;
     case '2':  // seg11:0x73d0 [BYTES seg11:0x73d0-0x73dd]
         if (w.kind != 7) return;
-        w.gate[0].w12 = -1;  // word DGROUP:0x668a = 0xffff
+        w.gate[0].speed = -1;  // word DGROUP:0x668a = 0xffff
         return;
     case '3':  // seg11:0x73e0: seg13:0xadbe(P, 4, 0x6a) [BYTES seg11:0x73e0-0x73eb seg11:0x732c-0x7335]
         if (w.last_ship >= 8) return;  // signed `jge`
@@ -86,8 +86,8 @@ void cheat_key(CheatCtx& c, std::uint16_t vk) {
         if (w.handover.demons_gate == 0) return;  // DGROUP:0x92e8
         if (!player_ok(c, "seg11:0x740c")) return;
         w.w1318 = 1;                                // DGROUP:0x1318
-        w.ship_object(p).b54 = 0;                   // object +0x54 through DGROUP:0x1e30, stride 0x70
-        w.w913e = 1;                                // DGROUP:0x913e
+        w.ship_object(p).fixed = 0;                   // object +0x54 through DGROUP:0x1e30, stride 0x70
+        w.wave_event_pending = 1;                   // DGROUP:0x913e
         c.h.message(p, 7, 0, 0xb5);                 // seg3:0x6ec(P, 7, 0, 0xb5): 1944, "Now Take The Enlightened Path ..."
         return;
     }
@@ -108,28 +108,28 @@ void cheat_key(CheatCtx& c, std::uint16_t vk) {
         return;
     }
     case '7':  // seg11:0x7464 [BYTES seg11:0x7464-0x7470]
-        c.st.w104e = c.st.w104e == 0 ? 1 : 0;  // `cmp 1; sbb; neg`
+        c.st.wildcard_cheat = c.st.wildcard_cheat == 0 ? 1 : 0;  // `cmp 1; sbb; neg`
         return;
     case '8': {  // seg11:0x7473 [BYTES seg11:0x7473-0x748a]
         if (!player_ok(c, "seg11:0x7473")) return;
         ShipRecord& s = w.ship(p);
-        s.set_resources(add16(s.resources(), 100));  // word +0xce += 0x64: one icon
+        s.resources = add16(s.resources, 100);  // word +0xce += 0x64: one icon
         sound_at_player(c, kSoundResources);
         return;
     }
     case '9':  // seg11:0x748d: THRUSTERS (+0x33) = 6 [BYTES seg11:0x748d-0x749b seg11:0x72ff-0x7313]
-        if (RosterRecord* r = player_roster(c, "seg11:0x748d")) r->b33[0] = 6;
+        if (RosterRecord* r = player_roster(c, "seg11:0x748d")) r->powerup[1] = 6;
         sound_at_player(c, kSoundPowerup);
         return;
     case kVkF3:  // seg11:0x72f1: GUNS (+0x32) = 6 [BYTES seg11:0x72f1-0x7313]
-        if (RosterRecord* r = player_roster(c, "seg11:0x72f1")) r->b32 = 6;
+        if (RosterRecord* r = player_roster(c, "seg11:0x72f1")) r->powerup[0] = 6;
         sound_at_player(c, kSoundPowerup);
         return;
     case kVkF4:  // seg11:0x7316 [BYTES seg11:0x7316]
-        w.w913e = 2;  // the next 1500 ms tick calls the event routine seg18:0x5cec
+        w.wave_event_pending = 2;  // the next 1500 ms tick calls the event routine seg18:0x5cec
         return;
     case kVkF6: {  // seg11:0x733b [BYTES seg11:0x733b-0x7359]
-        c.st.w104a = 1;
+        c.st.force_crime = 1;
         // `call seg5:0xdc; mov cx, 10; cwd; idiv cx`: rand() is 0 ... 32767, so 0 ... 9.
         const int code = c.h.rng().rand() % 10;
         c.h.crime(p, code);
@@ -142,11 +142,11 @@ void cheat_key(CheatCtx& c, std::uint16_t vk) {
         c.h.play(kSoundWeapons);
         return;
     case kVkF8:  // seg11:0x7391 [BYTES seg11:0x7391-0x73a6]
-        c.god = c.god == 0 ? 1 : 0;  // `cmp [0x104c], 1; sbb; neg`
+        c.god_mode = c.god_mode == 0 ? 1 : 0;  // `cmp [0x104c], 1; sbb; neg`
         c.h.score_redraw();          // dword DGROUP:0x5018 = -1
         return;
     case kVkF9:  // seg11:0x73a9: DGROUP:0x1048 = 0 [BYTES seg11:0x73a9]
-        c.dg_1048 = 0;
+        c.defender_launches = 0;
         return;
     default:
         return;
@@ -222,13 +222,13 @@ CheatHost& linked_cheat_host(World& w) {
     return h;
 }
 
-bool cheat_gate_program(World& w, std::int16_t& god, std::int16_t& dg_1048) {
-    CheatCtx c{w, cheat_state(), god, dg_1048, linked_cheat_host(w)};
+bool cheat_gate_program(World& w, std::int16_t& god_mode, std::int16_t& defender_launches) {
+    CheatCtx c{w, cheat_state(), god_mode, defender_launches, linked_cheat_host(w)};
     return cheat_gate(c);
 }
 
-void cheat_key_program(World& w, std::int16_t& god, std::int16_t& dg_1048, std::uint16_t vk) {
-    CheatCtx c{w, cheat_state(), god, dg_1048, linked_cheat_host(w)};
+void cheat_key_program(World& w, std::int16_t& god_mode, std::int16_t& defender_launches, std::uint16_t vk) {
+    CheatCtx c{w, cheat_state(), god_mode, defender_launches, linked_cheat_host(w)};
     cheat_key(c, vk);
 }
 

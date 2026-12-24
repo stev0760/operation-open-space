@@ -13,6 +13,7 @@
 #include "nav/fs.h"
 #include "shell/rng.h"
 #include "world/ambulance.h"
+#include "world/hazard_blocks.h"
 #include "world/setup.h"
 
 using namespace is::world;
@@ -82,10 +83,10 @@ struct Rig {
 TEST_CASE("world setup: power-on words [BYTES DGROUP:0x986 DGROUP:0x990]") {
     World w;
     power_on(w);
-    CHECK(w.w986 == std::array<std::int16_t, 6>{1, 1, 1, 1, 1, 2});
-    CHECK(w.w9346 == 0);
-    CHECK(w.w9432 == 0);
-    CHECK(w.w992 == 0);
+    CHECK(w.teaching_waves == std::array<std::int16_t, 6>{1, 1, 1, 1, 1, 2});
+    CHECK(w.warrant == 0);
+    CHECK(w.violence == 0);
+    CHECK(w.budget_spent == 0);
 }
 
 TEST_CASE("world setup: budget from Complex [BYTES seg6:0x1204-0x1284]") {
@@ -97,7 +98,7 @@ TEST_CASE("world setup: budget from Complex [BYTES seg6:0x1204-0x1284]") {
         static const int kBudget[5] = {130, 220, 310, 420, 2000};
         static const int kW9000[5] = {0, 0, 1, 2, 2};
         CHECK(w.budget == kBudget[c]);
-        CHECK(w.w9000 == kW9000[c]);
+        CHECK(w.complex_class == kW9000[c]);
     }
     // The easy first waves: wave 0 halves the budget, wave 10 keeps it.
     w.complex = 0;
@@ -145,9 +146,9 @@ TEST_CASE("world setup: new game resets [BYTES seg9:0xc06 seg9:0xc56]") {
     new_game(w);
     CHECK(w.score == 0);
     CHECK(w.wave == 0);
-    CHECK(w.w9346 == -1);
-    CHECK(w.w9432 == 100);
-    CHECK(w.w992 == 0);
+    CHECK(w.warrant == -1);
+    CHECK(w.violence == 100);
+    CHECK(w.budget_spent == 0);
     // world.md "New-game reset" (M3 s3 fixer, C016) [BYTES seg9:0xc52 seg9:0xc7f seg9:0xc97
     // seg9:0xcb0 seg9:0xcc8]: the rating and DGROUP:0xa1cd cleared, DGROUP:0xa1cf and the bytes
     // DGROUP:0xa193 ... 0xa196 = 1, all 8 x 3 words of DGROUP:0x4eec = -1.
@@ -155,9 +156,9 @@ TEST_CASE("world setup: new game resets [BYTES seg9:0xc06 seg9:0xc56]") {
     CHECK(w.wa1cd == 0);
     CHECK(w.wa1cf == 1);
     for (std::uint8_t b : w.ba193) CHECK(b == 1);
-    for (std::int16_t v : w.w4eec) CHECK(v == -1);
-    CHECK(w.w986[0] == 1);
-    CHECK(w.w986[5] == 2);
+    for (std::int16_t v : w.killers) CHECK(v == -1);
+    CHECK(w.teaching_waves[0] == 1);
+    CHECK(w.teaching_waves[5] == 2);
     // A restored game keeps the score and the wave.
     World r;
     power_on(r);
@@ -175,13 +176,13 @@ TEST_CASE("world setup: seg9:0x2828, the type-7 test and DGROUP:0x9346") {
     // [BYTES seg9:0x2862 seg9:0x2aa6 seg9:0x2aad seg9:0x2abc]; wave 0 clears DGROUP:0x932c again.
     Rig r;
     r.w.wave = 0;
-    r.w.w964a = 10;
-    r.w.w9432 = 100;  // below 180: DGROUP:0x9332 = 2
+    r.w.crimes_session = 10;
+    r.w.violence = 100;  // below 180: DGROUP:0x9332 = 2
     r.w.last_ship = 1;
     std::uint32_t before = r.rng.state();
     wave0_followups(r.w, r.host);
-    CHECK(r.w.w9332 == 2);
-    CHECK(r.w.w932c == 0);
+    CHECK(r.w.violence_class == 2);
+    CHECK(r.w.patrol_wanted == 0);
     CHECK(r.rng.state() != before);  // the 80 % draw
     r.w.ship(1).design_index = 3;
     r.host.design_type = [](int d) { return static_cast<std::int16_t>(d == 3 ? 7 : 0); };
@@ -191,21 +192,22 @@ TEST_CASE("world setup: seg9:0x2828, the type-7 test and DGROUP:0x9346") {
     // world.md "DGROUP:0x9346" (C017): a ship with byte +0xec != 0, type 7, byte +0x5e = 0,
     // +0x54 = 14 and +0x56 = the player gives DGROUP:0x9346 = the player's +0xd6
     // [BYTES seg9:0x29d6 seg9:0x29ea seg9:0x29f1 seg9:0x29fb seg9:0x2a05 seg9:0x2a09].
-    r.w.w9346 = -1;
+    r.w.warrant = -1;
     ShipRecord& s = r.w.ship(1);
-    s.bec = 1;
-    s.w5e = 0;
-    s.w54 = 14;
-    s.w56 = static_cast<std::int16_t>(r.w.player);
+    s.alive = 1;
+    s.enemies = 0;
+    s.weapon_class = 0;
+    s.order_pool = 14;
+    s.order_rec = static_cast<std::int16_t>(r.w.player);
     std::int16_t d6 = 4321;
     std::memcpy(reinterpret_cast<unsigned char*>(&r.w.ship(r.w.player)) + 0xd6, &d6, 2);
     wave0_followups(r.w, r.host);
-    CHECK(r.w.w9346 == 4321);
+    CHECK(r.w.warrant == 4321);
     // +0x54 != 14 leaves it.
-    r.w.w9346 = -1;
-    s.w54 = 13;
+    r.w.warrant = -1;
+    s.order_pool = 13;
     wave0_followups(r.w, r.host);
-    CHECK(r.w.w9346 == -1);
+    CHECK(r.w.warrant == -1);
 }
 
 TEST_CASE("world setup: centre exclusion [BYTES seg10:0x998 seg10:0x99d]") {
@@ -374,13 +376,13 @@ TEST_CASE("world setup: the chance block needs an edition other than 0 and 3") {
         state1_load(r.w, r.host);
         new_game(r.w);
         enter_briefing(r.w, r.host);
-        r.w.w920c = static_cast<std::int16_t>(edition);
+        r.w.edition = static_cast<std::int16_t>(edition);
         r.w.score_level = 5;
         r.w.kind = 0;
         r.w.handover.demons_gate = 0;
         r.w.wave = 6;
         r.w.w93ac = 0;
-        r.w.w992 = 0;
+        r.w.budget_spent = 0;
         r.w.budget = 100;
         r.w.added = 1;  // no resident ships: the block is the only draw
         const std::uint32_t before = r.rng.state();
@@ -388,7 +390,7 @@ TEST_CASE("world setup: the chance block needs an edition other than 0 and 3") {
         INFO("edition " << edition);
         if (edition == 0 || edition == 3) {
             CHECK(r.rng.state() == before);
-            CHECK(r.w.w913e == 0);
+            CHECK(r.w.wave_event_pending == 0);
         } else {
             CHECK(r.rng.state() != before);
         }
@@ -406,14 +408,14 @@ TEST_CASE("world: targetable_hazard, seg3:0x65e's code-3 table test") {
     // DGROUP:0x3d5a + 0x34·rec > 0 (M3 s3 fixer) [BYTES seg3:0x6a2-0x6b8].
     World w;
     CHECK_FALSE(targetable_hazard(w, 0));
-    w.pool8[3].at(0x1c) = 2;
+    w.pool8[3].at(HazardEntryLayout::kKind) = 2;
     CHECK_FALSE(targetable_hazard(w, 3));  // class 0
-    w.pool8[3].at(0x0a) = 1;
+    w.pool8[3].at(HazardEntryLayout::kWeapon) = 1;
     CHECK(targetable_hazard(w, 3));
-    w.pool8[3].at(0x1c) = 3;  // a gate post (kind 3)
+    w.pool8[3].at(HazardEntryLayout::kKind) = 3;  // a gate post (kind 3)
     CHECK_FALSE(targetable_hazard(w, 3));
-    w.pool8[4].at(0x1c) = 2;
-    w.pool8[4].at(0x0a) = -1;
+    w.pool8[4].at(HazardEntryLayout::kKind) = 2;
+    w.pool8[4].at(HazardEntryLayout::kWeapon) = -1;
     CHECK_FALSE(targetable_hazard(w, 4));
     CHECK_FALSE(targetable_hazard(w, -1));
     CHECK_FALSE(targetable_hazard(w, kPool8Max));
@@ -431,8 +433,8 @@ TEST_CASE("world setup: seg8:0x4d94 swaps the player's and ship 0's entry times 
     r.w.player = 1;
     r.w.pools.resize(kPoolShips, 2);
     start_wave(r.w, r.host);
-    CHECK(r.w.ships[1].d88.get() == 1000u);
-    CHECK(r.w.ships[0].d88.get() == 501000u);
+    CHECK(r.w.ships[1].entry_time.get() == 1000u);
+    CHECK(r.w.ships[0].entry_time.get() == 501000u);
 }
 
 TEST_CASE("world setup: the stars at the wave start and the placement's words (M3 s4 DRAW)") {

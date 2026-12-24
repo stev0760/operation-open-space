@@ -163,22 +163,22 @@ struct ProgramCtx {
             for (std::size_t j = 0; j < 8; ++j) s.table[i][j] = t[8 * i + j];
         // DGROUP:0x4fd0, 0x6b10 and 0x6b40 (header +0xe6, +0x116, +0x146): their one home is
         // world/relations.h ContactWords (seg4:0x7636 writes them); DGROUP:0x5000, its
-        // w4fd0[24], is not saved.
+        // killer_waves[24], is not saved.
         save::SaveGlobals& sg = save::globals();
         const world::ContactWords& cw = world::contact_words();
         for (std::size_t k = 0; k < 24; ++k) {
-            sg.w4fd0[k] = cw.w4fd0[k];
-            sg.w6b10[k] = cw.w6b10[k];
+            sg.killer_waves[k] = cw.killer_waves[k];
+            sg.victim_designs[k] = cw.victim_designs[k];
         }
-        for (std::size_t k = 0; k < 8; ++k) sg.w6b40[k] = cw.w6b10[24 + k];
+        for (std::size_t k = 0; k < 8; ++k) sg.kill_tally[k] = cw.victim_designs[24 + k];
         // DGROUP:0xa162 (law.h LawWords) and the cheat words DGROUP:0x951c, 0x104e (cheats.h
-        // CheatState) and 0x104c (CollideGlobals::w104c): their one homes, staged here for the
+        // CheatState) and 0x104c (CollideGlobals::god_mode): their one homes, staged here for the
         // restore's load (header +0x189) and its step-9 clears [BYTES seg6:0x96ff-0x9704
         // seg6:0x98bb-0x98c1] (M5 s4 integrate, LAW binding 3, KEYS binding 5).
-        sg.a162 = world::law_words().ba162;
-        sg.w951c = world::cheat_state().w951c;
-        sg.w104e = world::cheat_state().w104e;
-        sg.w104c = world::collide_globals().w104c;
+        sg.arrest_officer = world::law_words().arrest_officer;
+        sg.cheat_mode = world::cheat_state().cheat_mode;
+        sg.wildcard_cheat = world::cheat_state().wildcard_cheat;
+        sg.god_mode = world::collide_globals().god_mode;
         s.size = q.size;
         s.drive = q.drive;
         s.play_mode = g.play_mode;
@@ -197,14 +197,14 @@ struct ProgramCtx {
         const save::SaveGlobals& sg = save::globals();
         world::ContactWords& cw = world::contact_words();
         for (std::size_t k = 0; k < 24; ++k) {
-            cw.w4fd0[k] = sg.w4fd0[k];
-            cw.w6b10[k] = sg.w6b10[k];
+            cw.killer_waves[k] = sg.killer_waves[k];
+            cw.victim_designs[k] = sg.victim_designs[k];
         }
-        for (std::size_t k = 0; k < 8; ++k) cw.w6b10[24 + k] = sg.w6b40[k];
-        world::law_words().ba162 = sg.a162;
-        world::cheat_state().w951c = sg.w951c;
-        world::cheat_state().w104e = sg.w104e;
-        world::collide_globals().w104c = sg.w104c;
+        for (std::size_t k = 0; k < 8; ++k) cw.victim_designs[24 + k] = sg.kill_tally[k];
+        world::law_words().arrest_officer = sg.arrest_officer;
+        world::cheat_state().cheat_mode = sg.cheat_mode;
+        world::cheat_state().wildcard_cheat = sg.wildcard_cheat;
+        world::collide_globals().god_mode = sg.god_mode;
         q.size = s.size;
         q.drive = s.drive;
         g.play_mode = s.play_mode;

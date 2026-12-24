@@ -11,11 +11,11 @@ using is::gfx::jet_table_height;
 
 TEST_CASE("launch ship: seg15:0x20ca's sz from the roster bytes +0x7a and +0x7b") {
     is::gfx::VisitShipArt v;
-    v.r7a = 33, v.r7b = 6;
+    v.size = 33, v.gap = 6;
     CHECK(is::gfx::visit_ship_size(v) == 33);
-    v.r7a = 30, v.r7b = 9;  // half(3) = 1
+    v.size = 30, v.gap = 9;  // half(3) = 1
     CHECK(is::gfx::visit_ship_size(v) == 31);
-    v.r7a = 30, v.r7b = 3;  // half(-3) = -1, toward zero
+    v.size = 30, v.gap = 3;  // half(-3) = -1, toward zero
     CHECK(is::gfx::visit_ship_size(v) == 29);
 }
 

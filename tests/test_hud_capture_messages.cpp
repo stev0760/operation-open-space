@@ -108,9 +108,9 @@ TEST_CASE("hud score: seg11:0x4ea's text through seg6:0xeb8") {
 }
 
 TEST_CASE("hud target: seg13:0x371c and seg3:0x0") {
-    CHECK(target_kind_371c(0, 3) == 0);
-    CHECK(target_kind_371c(12, 0) == 1);
-    CHECK(target_kind_371c(12, 1) == 2);
+    CHECK(target_kind(0, 3) == 0);
+    CHECK(target_kind(12, 0) == 1);
+    CHECK(target_kind(12, 1) == 2);
     std::map<std::pair<int, int>, int> st;
     TargetValidity v;
     v.ship_pool = 14;
@@ -118,8 +118,8 @@ TEST_CASE("hud target: seg13:0x371c and seg3:0x0") {
     v.allocated = [](int p) { return p == 0 ? 8 : p == 2 ? 2 : p == 12 ? 2 : p == 14 ? 2 : p == 8 ? 1 : 0; };
     v.state = [&st](int p, int r) { auto it = st.find({p, r}); return it == st.end() ? 0 : it->second; };
     int hide = 0;
-    v.ship_147 = [&hide](int) { return hide; };
-    v.def_00 = [](int r) { return r == 1 ? 15 : 0; };
+    v.held_by_ambulance = [&hide](int) { return hide; };
+    v.def_state = [](int r) { return r == 1 ? 15 : 0; };
     v.def_pool = [](int) { return -1; };
     v.def_rec = [](int) { return 0; };
     v.targetable_hazard = [](int) { return true; };
@@ -152,7 +152,7 @@ TEST_CASE("hud target: a shattered icon's column row draws four quarters") {
     in.rec = 1;
     in.flag = 1;
     in.obj.state = 1;
-    in.icon.w19 = 1;
+    in.icon.shattered = 1;
     in.frag_size = 16;
     in.frag_gap = 5;
     for (int i = 0; i < 4; ++i) in.frags[i] = {i + 4, 0, 1};
@@ -184,9 +184,9 @@ TEST_CASE("hud target: a shattered icon's column row draws four quarters") {
     CHECK(q.subs[0].side == 10);
     // DGROUP:0x57c1 = 0: a dissolving icon (+0x51 != 0) draws its strip cell, a finished one none
     in.scale = 0;
-    in.icon.w19 = 0;
-    in.obj.b51 = 3;
+    in.icon.shattered = 0;
+    in.obj.race_status = 3;
     CHECK(plan_cell(in, glint).picture);
-    in.obj.b51 = 0;
+    in.obj.race_status = 0;
     CHECK(!plan_cell(in, glint).picture);
 }

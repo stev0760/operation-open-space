@@ -61,21 +61,21 @@ struct Header {
     std::uint32_t score = 0;                       // +0x1e DGROUP:0x1e58 [BYTES seg6:0x8f8c-0x8f97]
     std::int16_t ship = 0;                         // +0x22 roster[DGROUP:0x931c] word +0x00 [BYTES seg6:0x9034-0x9043]
     std::int16_t wave = 0;                         // +0x24 DGROUP:0x91f8 [BYTES seg6:0x8f5e]
-    std::int16_t b5d = 0;                          // +0x26 (int8) player byte +0x5d [BYTES seg6:0x8f43-0x8f48]
-    std::int16_t b5e = 0;                          // +0x28 (int8) player byte +0x5e [BYTES seg6:0x8f52-0x8f57]
+    std::int16_t allies = 0;                       // +0x26 (int8) the player's allies byte, ship record +0x5d [BYTES seg6:0x8f43-0x8f48]
+    std::int16_t enemies = 0;                      // +0x28 (int8) the player's enemies byte, ship record +0x5e [BYTES seg6:0x8f52-0x8f57]
     std::int16_t record = 0;                       // +0x2a DGROUP:0x94a2 [BYTES seg6:0x8f65]
     std::int16_t player_roster = 0;                // +0x2c DGROUP:0x931c [BYTES seg6:0x8f6c]
-    std::int16_t w9432 = 0;                        // +0x2e DGROUP:0x9432 [BYTES seg6:0x8f73]
-    std::int16_t w964a = 0;                        // +0x30 DGROUP:0x964a [BYTES seg6:0x8f7a]
+    std::int16_t violence = 0;                     // +0x2e DGROUP:0x9432 [BYTES seg6:0x8f73]
+    std::int16_t crimes_session = 0;               // +0x30 DGROUP:0x964a [BYTES seg6:0x8f7a]
     std::int16_t dir_count = 0;                    // +0x32 DGROUP:0x94a4 [BYTES seg6:0x8f81]
     std::int16_t roster_last = 0;                  // +0x34 DGROUP:0x931a [BYTES seg6:0x8f88]
     std::array<std::int16_t, 64> table{};          // +0x36 DGROUP:0x3824, 8 x 8 [BYTES seg6:0x91c7-0x91dd]
-    std::array<std::int16_t, 24> w4eec{};          // +0xb6 DGROUP:0x4eec, 8 x 3 [BYTES seg6:0x91fb-0x9206]
-    std::array<std::int16_t, 24> w4fd0{};          // +0xe6 DGROUP:0x4fd0 [BYTES seg6:0x920b-0x920f]
-    std::array<std::int16_t, 24> w6b10{};          // +0x116 DGROUP:0x6b10 [BYTES seg6:0x9214-0x9218]
-    std::array<std::int16_t, 8> w6b40{};           // +0x146 DGROUP:0x6b40 [BYTES seg6:0x922b-0x9236]
-    std::int16_t w945c = 0;                        // +0x156 DGROUP:0x945c [BYTES seg6:0x924d]
-    std::int16_t w945e = 0;                        // +0x158 DGROUP:0x945e [BYTES seg6:0x9255]
+    std::array<std::int16_t, 24> killers{};        // +0xb6 DGROUP:0x4eec, 8 x 3 [BYTES seg6:0x91fb-0x9206]
+    std::array<std::int16_t, 24> killer_waves{};   // +0xe6 DGROUP:0x4fd0 [BYTES seg6:0x920b-0x920f]
+    std::array<std::int16_t, 24> victim_designs{};  // +0x116 DGROUP:0x6b10 [BYTES seg6:0x9214-0x9218]
+    std::array<std::int16_t, 8> kill_tally{};      // +0x146 DGROUP:0x6b40 [BYTES seg6:0x922b-0x9236]
+    std::int16_t icons_captured = 0;               // +0x156 DGROUP:0x945c [BYTES seg6:0x924d]
+    std::int16_t icons_destroyed = 0;              // +0x158 DGROUP:0x945e [BYTES seg6:0x9255]
     std::int16_t captured = 0;                     // +0x15a player word +0xd2 [BYTES seg6:0x8fcc-0x8fd6]
     std::int16_t destroyed = 0;                    // +0x15c player word +0xd0 [BYTES seg6:0x8fbd-0x8fc7]
     std::int16_t shape = 0;                        // +0x15e 100 ... 103 (shape_of) [BYTES seg6:0x9131-0x91b3]
@@ -91,15 +91,15 @@ struct Header {
     std::uint8_t size = 0;                         // +0x171 low byte of DGROUP:0x9156 [BYTES seg6:0x8f32-0x8f38]
     std::uint8_t weapon_slot = 0;                  // +0x172 low byte of player word +0x18 [BYTES seg6:0x902b-0x902f]
     std::uint8_t w1318 = 0;                        // +0x173 low byte of DGROUP:0x1318 [BYTES seg6:0x92a4-0x92aa]
-    std::array<std::uint8_t, 10> a14d{};           // +0x174 DGROUP:0xa14d [BYTES seg6:0x9086-0x9090]
-    std::array<std::uint8_t, 10> a157{};           // +0x17e DGROUP:0xa157 [BYTES seg6:0x9095-0x909c]
+    std::array<std::uint8_t, 10> crimes{};         // +0x174 DGROUP:0xa14d [BYTES seg6:0x9086-0x9090]
+    std::array<std::uint8_t, 10> crimes_served{};  // +0x17e DGROUP:0xa157 [BYTES seg6:0x9095-0x909c]
     // +0x188, +0x189: never written (0 from GMEM_ZEROINIT); the reader loads them into
     // DGROUP:0xa161 and DGROUP:0xa162 [BYTES seg6:0x96f7-0x9704]. Kept as read.
-    std::uint8_t a161 = 0, a162 = 0;
+    std::uint8_t arrest_crime = 0, arrest_officer = 0;
     std::uint8_t w967c = 0;                        // +0x18a low byte of DGROUP:0x967c [BYTES seg6:0x9076-0x9079]
     std::uint32_t frames = 0;                      // +0x18b DGROUP:0x5a8, unaligned [BYTES seg6:0x8fac-0x8fb8]
-    std::uint8_t w9346 = 0;                        // +0x18f low byte of DGROUP:0x9346 [BYTES seg6:0x906e-0x9071]
-    std::uint8_t a1cd_q = 0;                       // +0x190 DGROUP:0xa1cd / 128 (split_a1cd) [BYTES seg6:0x925a-0x9266]
+    std::uint8_t warrant = 0;                      // +0x18f low byte of DGROUP:0x9346 [BYTES seg6:0x906e-0x9071]
+    std::uint8_t a1cd_q = 0;                       // +0x190 DGROUP:0xa1cd / 128 (split_base128) [BYTES seg6:0x925a-0x9266]
     std::uint8_t a1cd_r = 0;                       // +0x191 DGROUP:0xa1cd % 128 [BYTES seg6:0x926b-0x9274]
     std::array<std::uint8_t, 4> a193{};            // +0x192 DGROUP:0xa193 ... 0xa196 [BYTES seg6:0x9281-0x92a2]
     std::uint8_t a1cf = 0;                         // +0x196 low byte of DGROUP:0xa1cf [BYTES seg6:0x9279-0x927c]
@@ -127,12 +127,12 @@ std::int16_t credit_word(std::int32_t* credit);
 // of the first n system words, idiv n; > 70 → 100, > 45 → 101, > 27 → 102, else 103.
 std::int16_t shape_of(const std::array<std::int16_t, 4>& systems, std::int16_t design_special);
 // +0x170 (seg6:0x8efb-0x8f2d): 0, or with byte +0xe4 != 0 (byte +0xac = 0) + 2 (byte +0xad = 0).
-std::uint8_t preview_flags(std::uint8_t has_flame, std::uint8_t b_ac, std::uint8_t b_ad);
+std::uint8_t preview_flags(std::uint8_t has_flame, std::uint8_t wing0, std::uint8_t wing1);
 // +0x190/+0x191 (seg6:0x925a-0x9274): q = v / 128 toward zero (cwd; and dx,0x7f; add; sar 7),
 // r = the idiv remainder (the dividend's sign); each stored as its low byte.
-void split_a1cd(std::int16_t v, std::uint8_t* q, std::uint8_t* r);
+void split_base128(std::int16_t v, std::uint8_t* q, std::uint8_t* r);
 // The reader (seg6:0x9809-0x981b): (int8)q << 7 + (int8)r, 16-bit. Exact for -16511 ... 16383.
-std::int16_t join_a1cd(std::uint8_t q, std::uint8_t r);
+std::int16_t join_base128(std::uint8_t q, std::uint8_t r);
 // DGROUP:0x939e = (+0x18 << 8) | (int16)(int8)+0x19: a day byte >= 0x80 sets the high byte to
 // 0xff (seg6:0x9610-0x9621).
 std::uint16_t date_word(std::uint8_t mon, std::uint8_t mday);

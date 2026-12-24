@@ -15,15 +15,10 @@ constexpr int kPoolShips14 = 14;  // the literal 14 of DGROUP:0x1e30 and the pus
 constexpr int kPoolGatePosts8 = 8;   // DGROUP:0x1e18
 constexpr int kPoolGateMids12 = 12;  // DGROUP:0x1e28
 
-// The weapon words of the original's table DGROUP:0x2f54 + 0x50·w that the routines read.
-constexpr int kWKind = 0x0a;   // DGROUP:0x2f5e, the launch kind
-constexpr int kWWait = 0x28;   // DGROUP:0x2f7c
-constexpr int kWLong = 0x42;   // DGROUP:0x2f96
-
 // The signed byte +0xb8 + k: the weapon of slot k. An offset outside the 0x15a-byte record reads
 // 0 where the original reads the next record's bytes [DESIGN ADR 0016 decision 2].
 std::int8_t slot_weapon(const ShipRecord& s, int k) {
-    const int off = 0xb8 + k;
+    const int off = pw::kWeapon0 + k;
     if (off < 0 || off >= static_cast<int>(kShipRecordSize)) {
         static bool once = false;
         guard_todo(once, "a weapon slot outside the ship record reads 0", "DGROUP:0x7148");
@@ -48,7 +43,7 @@ void SteerHost::weapon_choice(int ship) {
     static bool once = false;
     (void)ship, guard_todo(once, "the weapon choice is not bound", "seg4:0x6e70");
 }
-void SteerHost::race_course(int ship, int arg) {
+void SteerHost::seg4_144c(int ship, int arg) {
     static bool once = false;
     (void)ship, (void)arg, guard_todo(once, "the race course (M6)", "seg4:0x144c");
 }
@@ -56,7 +51,7 @@ void SteerHost::race_course(int ship, int arg) {
 // program binds (missile.h linked_missile_host), each with the launcher's pool and record.
 void SteerHost::touch(int ship, std::int16_t pool_rec) { linked_missile_host().touch(ship, pool_rec); }
 Point16 SteerHost::to_screen(std::int16_t x, std::int16_t y) { return linked_missile_host().to_screen(x, y); }
-void SteerHost::capture_count(int ship, int v) { linked_missile_host().capture_count(ship, v); }
+void SteerHost::seg13_4eec(int ship, int v) { linked_missile_host().seg13_4eec(ship, v); }
 void SteerHost::launch(World& world, WaveGlobals& g, shell::Rng& rng, int ship, int pool, int weapon) {
     MissileCtx mc{world, g, missile_state(), linked_missile_host(), rng};
     ::is::world::launch(mc, ship, pool, weapon);  // seg11:0x7c12 [BYTES seg11:0x7c12]
@@ -111,8 +106,8 @@ std::int16_t aim_heading(SteerCtx& c, const AimArgs& a) {
     // A ship: byte +0xeb, or word +0x10 in 1 ... 6, keeps the heading [BYTES seg13:0xd7a-0xda3]
     if (a.ship > -1) {
         const ShipRecord& S = ship_at(w, a.ship);
-        if (S.beb != 0) return cur;
-        if (S.type > 0 && S.type < 7) return cur;
+        if (S.no_turn != 0) return cur;
+        if (S.shield_step > 0 && S.shield_step < 7) return cur;
     }
     // The points in cells and the world wrap outside a race [BYTES seg13:0xda5-0xe2c]
     const std::int16_t my = sar16(a.my, 3), ty = sar16(a.ty, 3);
@@ -133,9 +128,9 @@ std::int16_t aim_heading(SteerCtx& c, const AimArgs& a) {
             h = direction16(dy, dx);
             if (a.ship > -1) {
                 ShipRecord& S = ship_at(w, a.ship);
-                const std::int8_t bias = ship_sb(S, 0x149);
-                if (bias != 0 && S.w32 == 8) {
-                    const int r = add16(ship_sb(S, 0x148), add16(c.f.g.gates, c.f.g.gates));
+                const std::int8_t bias = ship_sb(S, pw::kCheckpointBias);
+                if (bias != 0 && S.goal_pool == 8) {
+                    const int r = add16(ship_sb(S, pw::kCheckpoint), add16(c.f.g.gates, c.f.g.gates));
                     const std::uint8_t hb = static_cast<std::uint8_t>(h & 0xff);
                     const std::uint8_t bb = static_cast<std::uint8_t>(bias);
                     if (obj(w, kPoolGatePosts8, r).b52 != 0)
@@ -210,13 +205,13 @@ void steer(SteerCtx& c, int i) {
     ShipRecord& S = w.ships[static_cast<std::size_t>(i)];
     Pilot P(S);
     // The served ship while the ambulance holds it [BYTES seg4:0xbed-0xc01]
-    if (i == g.dg_952e && g.dg_9e49 >= 1 && g.dg_9e49 <= 6) return;
+    if (i == g.served_ship && g.amb_state >= 1 && g.amb_state <= 6) return;
     std::int16_t& count = c.sg.steers[static_cast<std::size_t>(i)];
     count = add16(count, 1);  // DGROUP:0x1cb8 + 2i [BYTES seg4:0xc05-0xc0a]
     bool nobrake = true;      // [bp-0x16] = 1 [BYTES seg4:0xc0e]
     // The race path [BYTES seg4:0xc13-0xc89] (M6: seg4:0x144c is a logged stub)
-    if (g.wave_kind == 6 && (g.dg_9eb5 == 0 || P.goal_pool() == 0)) {
-        c.h.race_course(i, (g.detail > 0 || (count & 1) != 0) ? 1 : 0);
+    if (g.wave_kind == 6 && (g.race_over == 0 || P.goal_pool() == 0)) {
+        c.h.seg4_144c(i, (g.detail > 0 || (count & 1) != 0) ? 1 : 0);
         P.est_pool(P.goal_pool());  // [BYTES seg4:0xc59-0xc7a]
         P.est_rec(P.goal_rec());
         P.est_app(P.goal_app());
@@ -242,7 +237,7 @@ void steer(SteerCtx& c, int i) {
     ObjectRecord& own = obj(w, kPoolShips14, i);  // DGROUP:0x1e30 + 0x70·i
     // The aim point [bp-0x1a], [bp-0x18] [BYTES seg4:0xcd5-0xdee]
     std::int16_t ax = 0, ay = 0;
-    if (ep == 14 && ship_at(w, er).be8 != 0) {
+    if (ep == 14 && ship_at(w, er).cloaked != 0) {
         // A cloaked ship: the hunters' guess +0x14a / +0x14c (seg4:0x83ae) [BYTES seg4:0xcd5-0xcf5]
         const ShipRecord& T = ship_at(w, er);
         ax = ship_w(T, pw::kGuessX);
@@ -311,18 +306,18 @@ void steer(SteerCtx& c, int i) {
         P.est_app(2);
     }
     // The race's approach [BYTES seg4:0xf3f-0x1016] (M6 territory, ported as the bytes)
-    if (g.wave_kind == 6 && (P.est_app() == 3 || P.est_app() == 4) && g.dg_9eb5 == 0) {
+    if (g.wave_kind == 6 && (P.est_app() == 3 || P.est_app() == 4) && g.race_over == 0) {
         ep = P.goal_pool();
         P.est_pool(ep);
         er = P.goal_rec();
         P.est_rec(er);
-        const int r = add16(ship_sb(S, 0x148), add16(g.gates, g.gates));
+        const int r = add16(ship_sb(S, pw::kCheckpoint), add16(g.gates, g.gates));
         const bool lit = obj(w, kPoolGatePosts8, r).b52 != 0;
-        const std::uint8_t b149 = ship_b(S, 0x149);
+        const std::uint8_t bias = ship_b(S, pw::kCheckpointBias);
         if (P.est_app() == 3)
-            set_ship_b(S, 0x149, static_cast<std::uint8_t>(lit ? b149 + 2 : b149 - 2));
+            set_ship_b(S, pw::kCheckpointBias, static_cast<std::uint8_t>(lit ? bias + 2 : bias - 2));
         else
-            set_ship_b(S, 0x149, static_cast<std::uint8_t>(lit ? b149 - 2 : b149 + 2));
+            set_ship_b(S, pw::kCheckpointBias, static_cast<std::uint8_t>(lit ? bias - 2 : bias + 2));
         mode = 2;
         P.est_app(2);
         P.est_act(2);
@@ -354,11 +349,11 @@ void steer(SteerCtx& c, int i) {
     if (!small && g.wave_kind == 6 && P.goal_app() == 2) {
         // A race: a larger turn still thrusts while sbyte +0x149 < 5 (the abs of a flag) and
         // byte DGROUP:0x9eb5 = 0 [BYTES seg4:0x1090-0x10c1]
-        if (abs16(ship_sb(S, 0x149) < 5 ? 1 : 0) != 0 && g.dg_9eb5 == 0) small = true;
+        if (abs16(ship_sb(S, pw::kCheckpointBias) < 5 ? 1 : 0) != 0 && g.race_over == 0) small = true;
     }
     if (small && P.goal_act() != 5 && nobrake) {
         // [BYTES seg4:0x10c3-0x10f4]
-        if (g.wave_kind == 6 && P.no_cap() == 0 && g.dg_9eb5 == 0)
+        if (g.wave_kind == 6 && P.no_cap() == 0 && g.race_over == 0)
             thrust_step(c.f, 6, i);
         else
             thrust_step(c.f, 1, i);
@@ -388,7 +383,7 @@ void steer(SteerCtx& c, int i) {
         // The close burst, no rand() [BYTES seg4:0x11d1-0x1203 seg4:0x1393-0x1398]
         thrust_step(c.f, 2, i);
     } else {
-        bool far_burst = d > 0x320 && S.w26 > 0x32 && S.fuel > 0xc8 && nobrake;  // [BYTES seg4:0x1207-0x1226]
+        bool far_burst = d > 0x320 && S.engine_health > 0x32 && S.fuel > 0xc8 && nobrake;  // [BYTES seg4:0x1207-0x1226]
         if (!far_burst && g.wave_kind == 6 && d > 0x1f4 && own.race_status == 0 && S.fuel > 0xc8)
             far_burst = true;  // [BYTES seg4:0x1228-0x1254]
         if (far_burst && own.frame == h0) {
@@ -399,7 +394,7 @@ void steer(SteerCtx& c, int i) {
                 fire = true;
             } else if (g.wave_kind == 6 && own.race_status == 0) {
                 const std::uint16_t r2 = c.f.rng.rand();
-                if ((r2 & 7) == 0 || ship_sb(S, 0x149) > 2) fire = true;
+                if ((r2 & 7) == 0 || ship_sb(S, pw::kCheckpointBias) > 2) fire = true;
             }
             if (fire) thrust_step(c.f, 2, i);  // [BYTES seg4:0x12a8-0x12ad]
             P.no_cap(1);                       // [BYTES seg4:0x12b2-0x12b7]
@@ -407,11 +402,11 @@ void steer(SteerCtx& c, int i) {
             if (d > 0x50 && g.detail > 1) {
                 // The tether grab [BYTES seg4:0x12d8-0x1384]
                 const ObjectRecord& E = obj(w, ep, er);
-                if (E.b53 != 0 && (E.b54 == 0 || ep == 4)) {
+                if (E.capturable != 0 && (E.fixed == 0 || ep == 4)) {
                     int k = 1;
                     const int slots = static_cast<std::int8_t>(P.slots());
                     while (k < slots && slot_weapon(S, k) != 2) ++k;
-                    if (k < slots && own.w36 != 10 && own.w36 != P.goal_pool()) {
+                    if (k < slots && own.held_pool != 10 && own.held_pool != P.goal_pool()) {
                         bool ok = true;
                         if (ep == 0) {
                             // resources (sign-extended) + credit < 400, signed 32-bit
@@ -463,8 +458,8 @@ std::int16_t weapon_decision(SteerCtx& c, int i) {
     // A tumbling ship goal with W(+0x18)+0x42 != 0: the table is indexed by the slot number
     // itself, not by the slot's weapon, as the original does (s3-tick-verify.md claim 51 (b))
     // [BYTES seg4:0x5673-0x569f]
-    if (P.goal_pool() == 0xe && c.h.weapon_word(S.weapon_slot, kWLong) != 0 &&
-        ship_at(w, P.goal_rec()).be2 != 0)
+    if (P.goal_pool() == 0xe && c.h.weapon_word(S.weapon_slot, ww::kTumbles) != 0 &&
+        ship_at(w, P.goal_rec()).tumbling != 0)
         c.h.weapon_choice(i);  // seg4:0x6e70(i)
     if (P.weapon_class() != 3) {
         // The direction test on screen points [BYTES seg4:0x56ae-0x57a0]
@@ -495,19 +490,19 @@ std::int16_t weapon_decision(SteerCtx& c, int i) {
     }
     // Fire unless cloaked or shielded within 3000 ms of the player's last use
     // [BYTES seg4:0x57a4-0x57c6]
-    const bool open = (S.be8 == 0 && S.type <= 0) || !(w.w8e28 + 3000u > g.now);
+    const bool open = (S.cloaked == 0 && S.shield_step <= 0) || !(w.player_fired_time + 3000u > g.now);
     if (open) {
         use_weapon(c, S.weapon_slot, i, 0x19);  // seg4:0x584c(+0x18, i, 25) [BYTES seg4:0x582b-0x583d]
         return 1;
     }
     // The cloak off, then the shield down [BYTES seg4:0x57c8-0x5828]
-    if (obj(w, kPoolShips14, i).b2e == 0xfe) {
-        const std::int16_t r = c.f.host.seg11_4c72(i);
-        if (r != 0 && i == g.player) c.f.host.seg3_332e(0x04090416u);
+    if (obj(w, kPoolShips14, i).vanish_state == 0xfe) {
+        const std::int16_t r = c.f.host.cloak_toggle(i);
+        if (r != 0 && i == g.player) c.f.host.strategy_notice(0x04090416u);
     }
-    if (S.type == 7) {
-        const std::int16_t r = c.f.host.seg11_4b00(i);
-        if (r != 0 && i == g.player) c.f.host.seg3_332e(0x04080416u);
+    if (S.shield_step == 7) {
+        const std::int16_t r = c.f.host.shield_toggle(i);
+        if (r != 0 && i == g.player) c.f.host.strategy_notice(0x04080416u);
     }
     return 0;
 }
@@ -517,24 +512,24 @@ std::int16_t weapon_decision(SteerCtx& c, int i) {
 void use_weapon(SteerCtx& c, int k, int s, int life) {
     World& w = c.w;
     WaveGlobals& g = c.f.g;
-    if (obj(w, kPoolShips14, s).b2e != 0) return;  // [BYTES seg4:0x585a-0x5867]
-    if (s == g.player && g.play_mode == 0) w.w8e28 = g.now;  // DGROUP:0x8e28 [BYTES seg4:0x586b-0x587e]
+    if (obj(w, kPoolShips14, s).vanish_state != 0) return;  // [BYTES seg4:0x585a-0x5867]
+    if (s == g.player && g.play_mode == 0) w.player_fired_time = g.now;  // DGROUP:0x8e28 [BYTES seg4:0x586b-0x587e]
     ShipRecord& S = ship_at(w, s);
     const std::int16_t wpn = slot_weapon(S, k);  // cbw [BYTES seg4:0x5882-0x588f]
     // The waits [BYTES seg4:0x5892-0x58c0]
-    if (c.h.weapon_word(wpn, kWLong) == 0) {
+    if (c.h.weapon_word(wpn, ww::kTumbles) == 0) {
         // byte arithmetic: (byte +0x5e << 2) + low byte of W+0x28, wrapping at 8 bits
         const std::uint8_t v = static_cast<std::uint8_t>(
             static_cast<std::uint8_t>(ship_b(S, pw::kClass) << 2) +
-            static_cast<std::uint8_t>(c.h.weapon_word(wpn, kWWait) & 0xff));
+            static_cast<std::uint8_t>(c.h.weapon_word(wpn, ww::kPilotWait) & 0xff));
         set_ship_b(S, pw::kWeaponWait, v);
     } else {
         set_ship_b(S, pw::kWeaponWait, 2);
-        set_ship_w(S, pw::kWait2, mul16(c.h.weapon_word(wpn, kWWait), 3));
+        set_ship_w(S, pw::kWait2, mul16(c.h.weapon_word(wpn, ww::kPilotWait), 3));
     }
-    c.h.capture_count(s, 5);  // seg13:0x4eec(s, 5), cdecl [BYTES seg4:0x58c4-0x58ce]
+    c.h.seg13_4eec(s, 5);  // seg13:0x4eec(s, 5), cdecl [BYTES seg4:0x58c4-0x58ce]
     // The launch or the dispatch [BYTES seg4:0x58d1-0x5978] (s3-tick-verify.md claim 49)
-    if (c.h.weapon_word(wpn, kWKind) != 0) {
+    if (c.h.weapon_word(wpn, ww::kKind) != 0) {
         c.h.launch(w, g, c.f.rng, s, kPoolShips14, wpn);  // seg11:0x7c12(w, 14, s), Pascal
     } else if (wpn == 5 || wpn == 4) {
         c.h.fuel_ball(kPoolShips14, s, life, wpn);  // seg13:0x1318(14, s, life, w), Pascal
@@ -551,7 +546,7 @@ void use_weapon(SteerCtx& c, int k, int s, int life) {
     }
     // The Strategy player's slot [BYTES seg4:0x597b-0x599f]
     if (s == g.player && g.play_mode != 0 && S.weapon_slot != k) {
-        c.sg.w9524 = static_cast<std::int16_t>(k);
+        c.sg.tab_slot = static_cast<std::int16_t>(k);
         S.weapon_slot = static_cast<std::int16_t>(k);
         c.h.weapon_display();  // seg11:0x2f8c
     }

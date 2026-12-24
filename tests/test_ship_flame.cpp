@@ -417,7 +417,7 @@ TEST_CASE("flame: the program's strip after the sheet and the flame_tail paste")
     o.frame = 6;
     world::ShipRecord s{};
     s.has_flame = 1;
-    s.type = 0;
+    s.shield_step = 0;
     world::RecordingBlitter rec;
     world::ship_flame_after_sheet(rec, fh, 0, b, o, s, world::flame_design(0x15, 0, 23), 1);
     const world::FlameStrip& st = world::flame_strip();

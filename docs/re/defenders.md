@@ -320,7 +320,7 @@ entry e: dword +0x00 = 0x000e0001; dword +0x0a = 0x00020007 (type 7, side 2);
 | launch | state 0, owner = target = (0, icon) | seg8:0x9464 |
 | a hit on T (ship or icon) credited to a ship, or to a defender of another owner | every defender owned by T: seg8:0x9028(k, 10, cp, cr) (state ≥ 10, target the attacker) | dispatcher seg8:0x6159-0x61d4 (core.md 119) |
 | the same hit, the tail seg8:0x99ce (any T pool, with the credit) | the first defender k (lowest index below DGROUP:0x940a) in play, owned by T, not owned by the attacker and not in state 15: seg8:0x9028(k, 15, cp, cr), when cp = 14 (literal), or cp = 2 with defender cr in state 15 and of another owner; at most one defender per call | seg8:0x99ce (5.2) |
-| state 15 hunting a ship that is not going for the defender's icon, icon-owned, icon in play | rand() % 6 = 1 on a b6a = 4 tick frame: back to 10, orbit from the present displacement | mover seg8:0x8526-0x85eb |
+| state 15 hunting a ship that is not going for the defender's icon, icon-owned, icon in play | rand() % 6 = 1 on a DGROUP:0xb6a = 4 tick frame: back to 10, orbit from the present displacement | mover seg8:0x8526-0x85eb |
 | state 10 at wave > 4 whose target ship goes for the defender's owner with +0x38 = 1 | state 15 | mover seg8:0x8dd1-0x8e18 |
 | owner object no longer in play (icon captured by nobody, melted, destroyed, gone through a gate; ship dead or gone) | state 15, target (12, 1): it flies to gate 0 and seg8:0x9ab8 removes it off screen within 170 cells | mover seg8:0x86db-0x8704 |
 | target no longer in play (state 15) | target (12, 1): it leaves the wave the same way | mover seg8:0x8f85-0x8fb0 |

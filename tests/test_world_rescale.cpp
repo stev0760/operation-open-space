@@ -50,7 +50,7 @@ struct Host : RescaleHost {
     std::vector<std::pair<std::string, int>> ini_writes;
     std::vector<std::uint32_t> posts;
     std::array<DcId, 32> frags{};
-    std::int16_t w04 = 0;
+    std::int16_t flame_radius = 0;
     World* world = nullptr;
     // seg14:0x11a8's raw words for a ship without a roster record (the TRANSFORMER: 33, 5).
     std::int16_t raw_side = 33, raw_gap = 5;
@@ -82,8 +82,8 @@ struct Host : RescaleHost {
         if (world) {
             ObjectRecord& o = world->ship_object(i);
             o.size = raw_side, o.gap = raw_gap;
-            set_byte_at(world->ship(i), 0xac, 1);
-            set_byte_at(world->ship(i), 0xad, 1);
+            world->ship(i).wing0 = 1;
+            world->ship(i).wing1 = 1;
         }
     }
     void wing_cut(int i, int wing) override {
@@ -97,7 +97,7 @@ struct Host : RescaleHost {
     void logo_strip() override { log.push_back("logo_strip"); }
     void rock_images() override {
         log.push_back("rocks");
-        if (world) world->w740 = 0;  // seg10:0x3a2e [BYTES seg10:0x3aa1]
+        if (world) world->small_rocks_aliased = 0;  // seg10:0x3a2e [BYTES seg10:0x3aa1]
     }
     void effect_images() override { log.push_back("effects"); }
     void pod_image() override { log.push_back("pods"); }
@@ -111,7 +111,7 @@ struct Host : RescaleHost {
     void icon_overlays() override { log.push_back("overlays"); }
     void slots_freed() override { log.push_back("freed"); }
     void icon_crack(int i) override { log.push_back("crack " + std::to_string(i)); }
-    std::int16_t* design_word_04(int) override { return &w04; }
+    std::int16_t* flame_radius_of(int) override { return &flame_radius; }
     void barrel_table(int n) override { log.push_back("barrels " + std::to_string(n)); }
     void flame_strip(int i) override { log.push_back("flame " + std::to_string(i)); }
 
@@ -141,8 +141,8 @@ struct Wave {
         w.last_ship = 0;
         w.ships[0].roster_index = -1;
         w.ships[0].design_index = 0;
-        set_byte_at(w.ships[0], 0xac, 1);
-        set_byte_at(w.ships[0], 0xad, 1);
+        w.ships[0].wing0 = 1;
+        w.ships[0].wing1 = 1;
         h.world = &w;
     }
     ObjectRecord& rec(int p, int r = 0) { return w.pools.rec(p, r); }
@@ -205,17 +205,17 @@ TEST_CASE("rescale: the object size words of every transition (seg10:0x9bbc-0x9c
 
 TEST_CASE("rescale: the design words of the tail (seg10:0x9fe0-0xa035)") {
     // TRANSFORMER, side 33: Size 2 gives 8 (the load's 16), Size 0 gives 34 (the load's 17).
-    CHECK(rescaled_design(33, 0, 2).w00 == 8);
-    CHECK(rescaled_design(33, 0, 2).w02 == 8);
-    CHECK(rescaled_design(33, 0, 1).w00 == 16);
-    CHECK(rescaled_design(33, 0, 0).w00 == 34);
-    CHECK(rescaled_design(32, 0, 0).w00 == 32);
-    // +0x04: 4 - w04 - side / 2 only when negative; at Size 0 the raised side.
-    CHECK(rescaled_design(33, 3, 1).w04 == 3);
-    CHECK(rescaled_design(33, -7, 1).w04 == 4 + 7 - 16);
-    CHECK(rescaled_design(33, -7, 0).w04 == 4 + 7 - 17);
-    CHECK(rescaled_design(33, -7, 2).w04 == 4 + 7 - 16);
-    CHECK(rescaled_design(-3, -1, 1).w04 == 4 + 1 - (-1));  // -3 / 2 = -1 toward zero
+    CHECK(rescaled_design(33, 0, 2).front_muzzle_radius == 8);
+    CHECK(rescaled_design(33, 0, 2).rear_muzzle_radius == 8);
+    CHECK(rescaled_design(33, 0, 1).front_muzzle_radius == 16);
+    CHECK(rescaled_design(33, 0, 0).front_muzzle_radius == 34);
+    CHECK(rescaled_design(32, 0, 0).front_muzzle_radius == 32);
+    // +0x04: 4 - flame_radius - side / 2 only when negative; at Size 0 the raised side.
+    CHECK(rescaled_design(33, 3, 1).flame_radius == 3);
+    CHECK(rescaled_design(33, -7, 1).flame_radius == 4 + 7 - 16);
+    CHECK(rescaled_design(33, -7, 0).flame_radius == 4 + 7 - 17);
+    CHECK(rescaled_design(33, -7, 2).flame_radius == 4 + 7 - 16);
+    CHECK(rescaled_design(-3, -1, 1).flame_radius == 4 + 1 - (-1));  // -3 / 2 = -1 toward zero
 }
 
 // ---- seg10:0x6308
@@ -223,9 +223,9 @@ TEST_CASE("rescale: the design words of the tail (seg10:0x9fe0-0xa035)") {
 TEST_CASE("rescale: an image slot doubled at Size 2 and halved at Size 0") {
     for (const int size : {2, 0}) {
         Host h;
-        std::int16_t f740 = 0;
+        std::int16_t small_rocks_aliased = 0;
         const DcId old = h.fill(10, 869, 53);
-        CHECK(rescale_image(h.out, h.table, 10, kDcNone, -1, size, f740) == kDcNone);
+        CHECK(rescale_image(h.out, h.table, 10, kDcNone, -1, size, small_rocks_aliased) == kDcNone);
         const DcId now = h.table[10];
         REQUIRE(now != old);
         const auto* img = image_of(h.out, now);
@@ -241,16 +241,16 @@ TEST_CASE("rescale: an image slot doubled at Size 2 and halved at Size 0") {
         s.op = BlitCall::kStretchBlt, s.sw = 869, s.sh = 53;
         CHECK(h.out.calls[2] == s);
         CHECK(deleted(h.out, old));
-        CHECK(f740 == 0);
+        CHECK(small_rocks_aliased == 0);
     }
 }
 
 TEST_CASE("rescale: slots 6 and 8 copy WHITEONBLACK, every other slot COLORONCOLOR") {
     for (const int k : {6, 8, 7, 9, 0x28}) {
         Host h;
-        std::int16_t f740 = 0;
+        std::int16_t small_rocks_aliased = 0;
         h.fill(k, 40, 20);
-        rescale_image(h.out, h.table, k, kDcNone, -2, 0, f740);
+        rescale_image(h.out, h.table, k, kDcNone, -2, 0, small_rocks_aliased);
         REQUIRE(count(h.out.calls, BlitCall::kStretchMode) == 1);
         for (const BlitCall& c : h.out.calls)
             if (c.op == BlitCall::kStretchMode)
@@ -260,11 +260,11 @@ TEST_CASE("rescale: slots 6 and 8 copy WHITEONBLACK, every other slot COLORONCOL
 
 TEST_CASE("rescale: at Size 2 slots 6 and 7 move to 8 and 9 and DGROUP:0x740 is set") {
     Host h;
-    std::int16_t f740 = 0;
+    std::int16_t small_rocks_aliased = 0;
     const DcId big_mask = h.fill(6, 869, 53), big = h.fill(7, 869, 53);
     const DcId small_mask = h.fill(8, 473, 31), small = h.fill(9, 473, 31);
-    for (int k = 6; k <= 9; ++k) rescale_image(h.out, h.table, k, kDcNone, -2, 2, f740);
-    CHECK(f740 == 1);
+    for (int k = 6; k <= 9; ++k) rescale_image(h.out, h.table, k, kDcNone, -2, 2, small_rocks_aliased);
+    CHECK(small_rocks_aliased == 1);
     // 8 and 9 hold the unscaled big rocks, 6 and 7 their doubles.
     CHECK(h.table[8] == big_mask);
     CHECK(h.table[9] == big);
@@ -280,8 +280,8 @@ TEST_CASE("rescale: at Size 2 slots 6 and 7 move to 8 and 9 and DGROUP:0x740 is 
     }
     CHECK(count(h.out.calls, BlitCall::kStretchBlt) == 2);  // 8 and 9 were left alone
     // Halving back (2 -> 1 without the reload): 8 and 9 become the 1x big rocks halved; the flag stays.
-    for (int k = 6; k <= 9; ++k) rescale_image(h.out, h.table, k, kDcNone, -2, 0, f740);
-    CHECK(f740 == 1);
+    for (int k = 6; k <= 9; ++k) rescale_image(h.out, h.table, k, kDcNone, -2, 0, small_rocks_aliased);
+    CHECK(small_rocks_aliased == 1);
     const auto* s9 = image_of(h.out, h.table[9]);
     REQUIRE(s9 != nullptr);
     CHECK(s9->w == 434);
@@ -291,29 +291,29 @@ TEST_CASE("rescale: at Size 2 slots 6 and 7 move to 8 and 9 and DGROUP:0x740 is 
 
 TEST_CASE("rescale: Size 1 returns at once unless mode 2 forces it; an empty slot returns 0") {
     Host h;
-    std::int16_t f740 = 0;
+    std::int16_t small_rocks_aliased = 0;
     const DcId a = h.fill(4, 30, 20);
-    CHECK(rescale_image(h.out, h.table, 4, 0x77, -1, 1, f740) == 0x77);  // hbm back, untouched
+    CHECK(rescale_image(h.out, h.table, 4, 0x77, -1, 1, small_rocks_aliased) == 0x77);  // hbm back, untouched
     CHECK(h.table[4] == a);
     CHECK(h.out.calls.empty());
-    CHECK(rescale_image(h.out, h.table, 4, kDcNone, kRescaleModeForce, 1, f740) == kDcNone);
+    CHECK(rescale_image(h.out, h.table, 4, kDcNone, kRescaleModeForce, 1, small_rocks_aliased) == kDcNone);
     CHECK(h.table[4] != a);
     const auto* img = image_of(h.out, h.table[4]);
     REQUIRE(img != nullptr);
     CHECK(img->w == 30);  // (w << 1) sar 1
     CHECK(img->h == 20);
     h.out.calls.clear();
-    CHECK(rescale_image(h.out, h.table, 5, kDcNone, -2, 2, f740) == kDcNone);  // empty slot
+    CHECK(rescale_image(h.out, h.table, 5, kDcNone, -2, 2, small_rocks_aliased) == kDcNone);  // empty slot
     CHECK(h.out.calls.empty());
     CHECK(h.table[5] == kDcNone);
-    CHECK(rescale_image(h.out, h.table, kImageSlots, kDcNone, -2, 2, f740) == kDcNone);  // outside the table
+    CHECK(rescale_image(h.out, h.table, kImageSlots, kDcNone, -2, 2, small_rocks_aliased) == kDcNone);  // outside the table
 }
 
 TEST_CASE("rescale: the bitmap form returns the new image and deletes the old") {
     Host h;
-    std::int16_t f740 = 0;
+    std::int16_t small_rocks_aliased = 0;
     const DcId piece = h.out.create_image(32, 32);
-    const DcId got = rescale_image(h.out, h.table, kRescaleSlotNone, piece, -1, 2, f740);
+    const DcId got = rescale_image(h.out, h.table, kRescaleSlotNone, piece, -1, 2, small_rocks_aliased);
     REQUIRE(got != kDcNone);
     REQUIRE(got != piece);
     CHECK(deleted(h.out, piece));
@@ -325,13 +325,13 @@ TEST_CASE("rescale: the bitmap form returns the new image and deletes the old") 
         if (c.op == BlitCall::kStretchMode) CHECK(c.rop == static_cast<std::uint32_t>(kColorOnColor));
     // A loaded bitmap whose size the Blitter does not know is handed back unchanged [DESIGN ADR 0016].
     const DcId loaded = h.out.load_bitmap("OUT_SIGN");
-    CHECK(rescale_image(h.out, h.table, kRescaleSlotNone, loaded, -1, 0, f740) == loaded);
+    CHECK(rescale_image(h.out, h.table, kRescaleSlotNone, loaded, -1, 0, small_rocks_aliased) == loaded);
     h.out.set_image_size(loaded, 40, 21);
-    const DcId half = rescale_image(h.out, h.table, kRescaleSlotNone, loaded, -1, 0, f740);
+    const DcId half = rescale_image(h.out, h.table, kRescaleSlotNone, loaded, -1, 0, small_rocks_aliased);
     REQUIRE(half != loaded);
     CHECK(image_of(h.out, half)->w == 20);
     CHECK(image_of(h.out, half)->h == 10);
-    CHECK(f740 == 0);
+    CHECK(small_rocks_aliased == 0);
 }
 
 TEST_CASE("rescale: free_image_slot is seg10:0x552(slot, 1)") {
@@ -364,9 +364,9 @@ TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, bla
     v.rec(3).size = 22, v.rec(3).gap = 4;  // a small rock
     v.rec(14).size = 33, v.rec(14).gap = 5;
     v.rec(14).extent = 33 << 3;
-    set_byte_at(v.w.ships[0], 0xac, 0);  // a lost wing
+    v.w.ships[0].wing0 = 0;  // a lost wing
     DesignWordSet dw;
-    dw.w2a = 33;
+    dw.cell_side = 33;
     set_design_words(0, dw);
 
     rescale_step(v.w, 1, v.h);
@@ -374,7 +374,7 @@ TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, bla
     CHECK(v.w.size == 2);
     CHECK(v.w.shift == 2);
     CHECK(quick_word() == 1);  // restored
-    CHECK(v.w.w740 == 1);
+    CHECK(v.w.small_rocks_aliased == 1);
     CHECK(v.h.table[kSlotIconBackup] == backup);  // never rescaled
     CHECK(image_of(v.h.out, v.h.table[0xd])->w == 620);
     CHECK(image_of(v.h.out, v.h.frags[0])->w == 20);  // the fragment doubled
@@ -386,7 +386,7 @@ TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, bla
     CHECK(v.rec(14).gap == 10);
     CHECK(v.rec(14).src_y == 10);
     CHECK(v.rec(14).extent == 33 << 3);  // the ship's extent is untouched
-    CHECK(design_words(0).w2a == 33);
+    CHECK(design_words(0).cell_side == 33);
     // The lost wing is cut again with DGROUP:0x92e4 = 1, which is 0 afterwards.
     CHECK(v.h.logged("cut 0 0"));
     CHECK(!v.h.logged("cut 0 1"));
@@ -397,8 +397,8 @@ TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, bla
     CHECK(!v.h.logged("gates"));
     CHECK(!v.h.logged("strip"));
     // The tail: design words at Size 2, the barrels and the flame strip.
-    CHECK(design_words(0).w00 == 8);
-    CHECK(design_words(0).w02 == 8);
+    CHECK(design_words(0).front_muzzle_radius == 8);
+    CHECK(design_words(0).rear_muzzle_radius == 8);
     CHECK(v.h.logged("barrels 0"));
     CHECK(v.h.logged("flame 0"));
     CHECK(v.h.logged("flame_cells"));
@@ -411,9 +411,9 @@ TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, bla
     REQUIRE(v.h.posts.size() == 1);
     CHECK(v.h.posts[0] == 0x978u);
     CHECK(size_session().dialog == 0);
-    CHECK(size_session().dg_9518 == 0);
+    CHECK(size_session().resizing == 0);
     CHECK(v.h.out.calls.back() == pat_blt_call(kDcWindow, 0, 0, 640, 400, kBlackness));
-    CHECK(size_session().dg_103a == 0);
+    CHECK(size_session().reload_ran == 0);
 }
 
 TEST_CASE("rescale step 1 -> 2 without Enhance keeps the doubled sheets") {
@@ -431,13 +431,13 @@ TEST_CASE("rescale step 1 -> 2 without Enhance keeps the doubled sheets") {
 
 TEST_CASE("rescale step 2 -> 1 at 8 bpp halves everything, no ship block, DGROUP:0x740 stays") {
     Wave v;
-    v.w.size = 2, v.w.shift = 2, v.w.w740 = 1;
+    v.w.size = 2, v.w.shift = 2, v.w.small_rocks_aliased = 1;
     v.h.fill(0x28, 1280, 280);
     v.rec(3).size = 44, v.rec(3).gap = 4;
     rescale_step(v.w, -1, v.h);
     CHECK(v.w.size == 1);
     CHECK(v.w.shift == 3);
-    CHECK(v.w.w740 == 1);
+    CHECK(v.w.small_rocks_aliased == 1);
     CHECK(image_of(v.h.out, v.h.table[0x28])->w == 640);
     CHECK(v.rec(3).size == 22);
     CHECK(v.rec(3).gap == 2);
@@ -448,7 +448,7 @@ TEST_CASE("rescale step 2 -> 1 at 8 bpp halves everything, no ship block, DGROUP
 
 TEST_CASE("rescale step 2 -> 1 below 8 bpp with Enhance takes the reload path") {
     Wave v;
-    v.w.size = 2, v.w.shift = 2, v.w.w740 = 1;
+    v.w.size = 2, v.w.shift = 2, v.w.small_rocks_aliased = 1;
     v.h.dp = 0;
     v.w.pools.resize(0, 2);
     const DcId flame0 = v.h.fill(14, 64, 64);
@@ -457,7 +457,7 @@ TEST_CASE("rescale step 2 -> 1 below 8 bpp with Enhance takes the reload path") 
     v.h.fill(0xd, 2 * 38 + 6, 44);
     v.rec(3).size = 44, v.rec(3).gap = 4;
     rescale_step(v.w, -1, v.h);
-    CHECK(size_session().dg_103a == 1);
+    CHECK(size_session().reload_ran == 1);
     CHECK(v.h.table[14] != flame0);  // the icon flame images are rescaled
     CHECK(image_of(v.h.out, v.h.table[14])->w == 32);
     // The other slots are not rescaled; the reload frees them and calls the builders.
@@ -465,7 +465,7 @@ TEST_CASE("rescale step 2 -> 1 below 8 bpp with Enhance takes the reload path") 
     CHECK(v.h.table[10] == kDcNone);
     CHECK(v.rec(3).size == 22);
     CHECK(v.rec(3).gap == 4);
-    CHECK(v.w.w740 == 0);  // seg10:0x3a2e cleared it
+    CHECK(v.w.small_rocks_aliased == 0);  // seg10:0x3a2e cleared it
     // The ship block and the builders in the bytes' order.
     const std::vector<std::string> want = {"gates", "logo_cells", "tank",  "smoke", "logo_strip",
                                            "rocks", "effects",    "pods",  "hook",  "def",
@@ -497,7 +497,7 @@ TEST_CASE("rescale step 1 -> 0 and 0 -> 1") {
     v.rec(14).size = 33, v.rec(14).gap = 5;
     v.rec(3).size = 22, v.rec(3).gap = 4;
     DesignWordSet dw;
-    dw.w2a = 33;
+    dw.cell_side = 33;
     set_design_words(0, dw);
     rescale_step(v.w, -1, v.h);
     CHECK(v.w.size == 0);
@@ -508,7 +508,7 @@ TEST_CASE("rescale step 1 -> 0 and 0 -> 1") {
     CHECK(v.rec(3).gap == 2);
     CHECK(image_of(v.h.out, v.h.table[10])->w == 20);
     CHECK(!v.h.logged("sheet 0"));
-    CHECK(design_words(0).w00 == 34);
+    CHECK(design_words(0).front_muzzle_radius == 34);
     // 0 -> 1 is a reload: 22/4 rocks, the sheet re-rendered at 1x (the raw 33/5).
     v.h.log.clear();
     rescale_step(v.w, 1, v.h);
@@ -519,7 +519,7 @@ TEST_CASE("rescale step 1 -> 0 and 0 -> 1") {
     CHECK(v.rec(14).size == 33);
     CHECK(v.rec(14).gap == 5);
     CHECK(v.h.logged("gates"));
-    CHECK(design_words(0).w00 == 16);
+    CHECK(design_words(0).front_muzzle_radius == 16);
 }
 
 TEST_CASE("rescale step: the side and gap come from the roster record when the ship has one") {
@@ -529,7 +529,7 @@ TEST_CASE("rescale step: the side and gap come from the roster record when the s
     v.w.roster[0].gap = 6;
     v.w.ships[0].roster_index = 0;
     rescale_step(v.w, 1, v.h);
-    CHECK(design_words(0).w2a == 30);
+    CHECK(design_words(0).cell_side == 30);
     CHECK(v.rec(14).size == 60);
     CHECK(v.rec(14).gap == 12);
 }
@@ -564,7 +564,7 @@ TEST_CASE("rescale step: outside the wave screen or in seg18 mode only DGROUP:0x
     CHECK(v.w.size == 1);
     CHECK(v.h.ini_writes.empty());
     v.h.state = 1;
-    v.w.w9130 = 1;
+    v.w.inner_demon = 1;
     rescale_step(v.w, -1, v.h);
     CHECK(v.h.reread == 2);
     CHECK(v.w.size == 1);
@@ -579,7 +579,7 @@ TEST_CASE("rescale step: a demo writes Size only; a dialog that fails is not clo
     CHECK(v.h.ini_writes[0].first == "Size");
     CHECK(!v.h.logged("close"));
     CHECK(v.h.posts.empty());
-    CHECK(size_session().dg_9518 == 1);  // set before CreateDialog, cleared only on the close path
+    CHECK(size_session().resizing == 1);  // set before CreateDialog, cleared only on the close path
 }
 
 TEST_CASE("rescale step: the pool-8 kind-2 entries in the ship block") {
@@ -630,7 +630,7 @@ TEST_CASE("size reread: the INI against Size, one or two steps") {
         Wave v;
         v.h.ini = 2;
         size_reread(v.w, v.h);
-        CHECK(size_session().dg_92e2 == 1);
+        CHECK(size_session().reread_at_load == 1);
         CHECK(v.h.reread == 1);
         CHECK(v.w.size == 1);
     }
@@ -700,11 +700,11 @@ TEST_CASE("load reread: DGROUP:0x92e2 rereads INI Size and frees every slot (rev
         CHECK(v.w.shift == 3);
         CHECK(v.h.table[6] == id);
         CHECK(v.h.log.empty());
-        CHECK(size_session().dg_92e2 == 0);
+        CHECK(size_session().reread_at_load == 0);
     }
     SUBCASE("the flag set: INI Size, DGROUP:0x9150, seg10:0x522(1), seg10:0x5c42, the flag cleared") {
         Wave v;
-        size_session().dg_92e2 = 1;
+        size_session().reread_at_load = 1;
         const DcId a = v.h.fill(0, 4, 4), b = v.h.fill(0x28, 640, 140), c = v.h.fill(0x39, 8, 8);
         v.h.ini = 2;
         load_size_reread(v.w, v.h);
@@ -718,11 +718,11 @@ TEST_CASE("load reread: DGROUP:0x92e2 rereads INI Size and frees every slot (rev
         REQUIRE(v.h.log.size() == 2);
         CHECK(v.h.log[0] == "freed");
         CHECK(v.h.log[1] == "flame_cells");
-        CHECK(size_session().dg_92e2 == 0);
+        CHECK(size_session().reread_at_load == 0);
     }
     SUBCASE("an INI Size of 3: Size 1 stands in for it, and seg10:0x7f88 then finds no difference") {
         Wave v;
-        size_session().dg_92e2 = 1;
+        size_session().reread_at_load = 1;
         v.h.ini = 3;
         load_size_reread(v.w, v.h);
         CHECK(v.w.size == 1);
@@ -775,7 +775,7 @@ TEST_CASE("rescale: the GDI blitter on a real image") {
     REQUIRE(gfx.logical_width() > 0);
     GdiBlitter b(gfx);
     ImageSlotTable table{};
-    std::int16_t f740 = 0;
+    std::int16_t small_rocks_aliased = 0;
     // 4 x 2: columns 10, 20, 30, 40 in both rows.
     const std::vector<std::uint8_t> px = {10, 20, 30, 40, 10, 20, 30, 40};
     table[10] = b.create_image_from(4, 2, px);
@@ -784,7 +784,7 @@ TEST_CASE("rescale: the GDI blitter on a real image") {
     REQUIRE(b.image_size(table[10], w, h));
     CHECK(w == 4);
     CHECK(h == 2);
-    rescale_image(b, table, 10, kDcNone, -2, 2, f740);
+    rescale_image(b, table, 10, kDcNone, -2, 2, small_rocks_aliased);
     REQUIRE(b.image_size(table[10], w, h));
     CHECK(w == 8);
     CHECK(h == 4);
@@ -793,8 +793,8 @@ TEST_CASE("rescale: the GDI blitter on a real image") {
     for (int y = 0; y < 4; ++y)
         for (int x = 0; x < 8; ++x) CHECK(img->at(x, y) == px[static_cast<std::size_t>(x / 2)]);
     // Halved twice back to 2 x 1 with COLORONCOLOR: each pixel is one of its pair's.
-    rescale_image(b, table, 10, kDcNone, -2, 0, f740);
-    rescale_image(b, table, 10, kDcNone, -2, 0, f740);
+    rescale_image(b, table, 10, kDcNone, -2, 0, small_rocks_aliased);
+    rescale_image(b, table, 10, kDcNone, -2, 0, small_rocks_aliased);
     REQUIRE(b.image_size(table[10], w, h));
     CHECK(w == 2);
     CHECK(h == 1);
@@ -806,7 +806,7 @@ TEST_CASE("rescale: the GDI blitter on a real image") {
     // pixel at an odd column survives.
     const std::vector<std::uint8_t> mask = {0, 255, 0, 255, 0, 0, 255, 0, 0, 255, 0, 255, 0, 0, 255, 0};
     table[6] = b.create_image_from(8, 2, mask);
-    rescale_image(b, table, 6, kDcNone, -2, 0, f740);
+    rescale_image(b, table, 6, kDcNone, -2, 0, small_rocks_aliased);
     REQUIRE(b.image_size(table[6], w, h));
     CHECK(w == 4);
     CHECK(h == 1);
@@ -818,11 +818,11 @@ TEST_CASE("rescale: the GDI blitter on a real image") {
     CHECK(img->at(3, 0) == 255);
     // A 1-pixel extent halves to 0, which makes a 1 x 1 bitmap.
     table[11] = b.create_image_from(8, 1, std::vector<std::uint8_t>(8, 7));
-    rescale_image(b, table, 11, kDcNone, -2, 0, f740);
+    rescale_image(b, table, 11, kDcNone, -2, 0, small_rocks_aliased);
     REQUIRE(b.image_size(table[11], w, h));
     CHECK(w == 1);
     CHECK(h == 1);
-    CHECK(f740 == 0);
+    CHECK(small_rocks_aliased == 0);
 }
 
 // stretch_index is GDI's StretchBlt under Wine, pixel for pixel: the same black image, mode and

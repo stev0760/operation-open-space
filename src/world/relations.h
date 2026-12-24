@@ -54,31 +54,31 @@ struct ContactWords {
     // DGROUP:0x5000 that the no-free-slot store of team 7 reaches (3·7 + 3 = 24) [BYTES
     // seg4:0x7815-0x7856]; what lives there is unknown, so the port holds it here and logs the
     // store once [DESIGN ADR 0016 decision 2].
-    std::array<std::int16_t, 25> w4fd0{};
+    std::array<std::int16_t, 25> killer_waves{};
     // DGROUP:0x6b10 + 2·(3t + j) for 3t + j < 24, the dead ship's design (roster word +0x00 or
     // DGROUP:0x4ed8 + 2·class), followed without a gap by DGROUP:0x6b40 + 2t, the player's kills
     // per team (index 24 + t): one array, so the no-free-slot store of team 7 at index 24 lands
     // in the tally of team 0 as the original's does [BYTES seg4:0x7738-0x774a seg4:0x78aa-0x78c5].
-    std::array<std::int16_t, 32> w6b10{};
+    std::array<std::int16_t, 32> victim_designs{};
     // DGROUP:0xa147 (dword) and DGROUP:0xa14b: the frame# and the wave of the player's last kill
     // of a classed Enforcer (and of the arrest, seg13:0xa6bc) [BYTES seg4:0x7780-0x778f].
-    std::uint32_t da147 = 0;
-    std::int16_t wa14b = 0;
+    std::uint32_t arrest_frame = 0;
+    std::int16_t arrest_wave = 0;
     // seg4:0x7d36's tallies of the player's fights: hits by the player DGROUP:0x9680 with their
     // amounts DGROUP:0x8e00, hits on the player DGROUP:0x9682 with DGROUP:0x8e04; read by the
     // assessment text seg3:0x2386-0x2605 [BYTES seg4:0x7dbb-0x7ddc].
-    std::int16_t w9680 = 0, w9682 = 0;
-    std::uint32_t d8e00 = 0, d8e04 = 0;
-    // DGROUP:0x9648, the wave's crime count (seg4:0x6400, seg4:0x6452); pilot.h
+    std::int16_t hits_dealt = 0, hits_taken = 0;
+    std::uint32_t damage_dealt = 0, damage_taken = 0;
+    // DGROUP:0x9648, the wave's crime level (seg4:0x6400, seg4:0x6452); pilot.h
     // PilotGlobals::crimes_wave is the same word, joined by the integrator.
-    std::int16_t w9648 = 0;
-    // DGROUP:0xa163, the last crime (seg4:0x6419 stores 5; seg13:0xb6f2 is stage 4's), read by
-    // the call-in (callin.h CallInLinks::dg_a163) [BYTES seg4:0x6419].
-    std::uint8_t ba163 = 0;
+    std::int16_t crimes_wave = 0;
+    // DGROUP:0xa163, the code of the crime now being acted on (seg4:0x6419 stores 5, seg13:0xb6f2
+    // the others), read by the call-in (callin.h CallInLinks::current_crime) [BYTES seg4:0x6419].
+    std::uint8_t current_crime = 0;
 };
 ContactWords& contact_words();
-// The kill tally DGROUP:0x6b40 + 2t (t = 0 ... 7) inside ContactWords::w6b10.
-inline std::int16_t& kill_tally(ContactWords& c, int t) { return c.w6b10[static_cast<std::size_t>(24 + (t & 7))]; }
+// The kill tally DGROUP:0x6b40 + 2t (t = 0 ... 7) inside ContactWords::victim_designs.
+inline std::int16_t& kill_tally(ContactWords& c, int t) { return c.victim_designs[static_cast<std::size_t>(24 + (t & 7))]; }
 
 // ---- seg13:0x2688(a, b), cdecl [BYTES seg13:0x2688-0x2713] (verified claim 39)
 // v = A(a, b) + T(team a, team b) (16-bit); v > 0 adds 20·(3 − sbyte a +0x5d), else 20·(sbyte

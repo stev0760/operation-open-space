@@ -27,7 +27,7 @@ struct GateHost : GateExitHost {
     int lines_n = 0, menus = 0;
     void sound(int id, int, int, int) override { sounds.push_back(id); }
     void removed(int pool, int rec) override { removed_list.push_back({pool, rec}); }
-    void column_row(int pool, int rec) override { columns.push_back({pool, rec}); }
+    void refresh_object(int pool, int rec) override { columns.push_back({pool, rec}); }
     void message(int, int id) override { messages.push_back(id); }
     void lines() override { ++lines_n; }
     void menu_refresh() override { ++menus; }
@@ -39,7 +39,7 @@ struct GateFixture {
     RecordingBlitter out;
     shell::Rng rng;
     EntryTable table;
-    std::int16_t dg_9148 = 0;
+    std::int16_t entry_effects_running = 0;
     GateHost host;
     struct Hooks : EntryHooks {
         GateFixture* f = nullptr;
@@ -52,7 +52,7 @@ struct GateFixture {
             vanish_end(c, pool, rec);
         }
     } hooks;
-    EntryContext ec{w.pools, w.ships, table, out, rng, dg_9148};
+    EntryContext ec{w.pools, w.ships, table, out, rng, entry_effects_running};
 
     GateFixture() {
         clear_entries(table);
@@ -62,7 +62,7 @@ struct GateFixture {
         ec.size_level = 1;
         w.player = 0;
         w.last_ship = 0;
-        w.ships[0].bec = 1;  // alive
+        w.ships[0].alive = 1;  // alive
         w.ships[0].roster_index = -1;
         ObjectRecord& o = w.pools.rec(kPoolShips, 0);
         o.size = 33;
@@ -70,7 +70,7 @@ struct GateFixture {
         o.on_screen = 1;
         o.scr_x = 495;
         o.scr_y = 325;
-        o.w3a = 0x50;
+        o.src_dc = 0x50;
     }
     ObjectRecord& player() { return w.pools.rec(kPoolShips, 0); }
     void exit_player() {
@@ -85,12 +85,12 @@ TEST_CASE("seg12:0x2288: the player through the gate starts a mode-1 vanish of 2
     GateFixture f;
     f.exit_player();
     CHECK(f.w.ships[0].w2e == 1);          // [BYTES seg12:0x239c]
-    CHECK(f.player().b2e == 1);            // [BYTES seg7:0x14b2]
+    CHECK(f.player().vanish_state == 1);            // [BYTES seg7:0x14b2]
     CHECK(f.player().alt_dc != 0);         // seg12:0x2556's private buffer
-    CHECK(f.w.ships[0].beb == 1);          // [BYTES seg7:0x14e5]
+    CHECK(f.w.ships[0].no_turn == 1);      // [BYTES seg7:0x14e5]
     CHECK(f.hooks.sounds == std::vector<int>{0x27});  // HYPER [BYTES seg7:0x13f2]
     CHECK(f.host.sounds.empty());
-    CHECK(f.dg_9148 == 1);
+    CHECK(f.entry_effects_running == 1);
     CHECK(vanish_frames(33, 1) == 29);
     int frames = 0;
     while (f.hooks.ends == 0 && frames < 100) {
@@ -99,15 +99,15 @@ TEST_CASE("seg12:0x2288: the player through the gate starts a mode-1 vanish of 2
     }
     CHECK(frames == 29);
     CHECK(f.player().state == 1);        // [BYTES seg7:0x18b7]
-    CHECK(f.player().b2e == 0xff);       // [BYTES seg7:0x19d1]
+    CHECK(f.player().vanish_state == 0xff);       // [BYTES seg7:0x19d1]
     CHECK(f.player().alt_dc == 0);       // seg12:0x26a4
-    CHECK(f.w.ships[0].beb == 0);        // the tail [BYTES seg7:0x1adc]
-    CHECK(f.dg_9148 == 0);
+    CHECK(f.w.ships[0].no_turn == 0);    // the tail [BYTES seg7:0x1adc]
+    CHECK(f.entry_effects_running == 0);
     CHECK(f.host.columns.size() == 1);   // seg7:0x65aa
     CHECK(f.host.lines_n == 1);          // seg12:0x3778
     CHECK(f.w.score == 0);               // no award for pool 14
     // The cloak edge: a second call while +0x2e > 0 plays nothing and takes no slot.
-    f.player().b2e = 1;
+    f.player().vanish_state = 1;
     f.exit_player();
     CHECK(f.hooks.sounds.size() == 1);
 }
@@ -127,7 +127,7 @@ TEST_CASE("seg12:0x2288: a pool-5 object and a dead ship") {
     f.w.roles.pool5 = 5;
     GateExitCtx c{f.w, 0, f.host, &f.ec};
     gate_exit(c, 5, 0);
-    CHECK(f.w.pools.rec(5, 0).b2e == 0xff);
+    CHECK(f.w.pools.rec(5, 0).vanish_state == 0xff);
     CHECK(f.host.sounds == std::vector<int>{0x27});
     gate_exit(c, 5, 0);  // +0x2e != 0: nothing
     CHECK(f.host.sounds.size() == 1);
@@ -135,32 +135,32 @@ TEST_CASE("seg12:0x2288: a pool-5 object and a dead ship") {
         int destroyed = 0;
         void destroy(int, int) override { ++destroyed; }
     } dh;
-    f.w.ships[0].bec = 0;
+    f.w.ships[0].alive = 0;
     GateExitCtx d{f.w, 0, dh, &f.ec};
     gate_exit(d, kPoolShips, 0);
     CHECK(dh.destroyed == 1);
-    CHECK(f.player().b2e == 0);
+    CHECK(f.player().vanish_state == 0);
 }
 
 TEST_CASE("seg12:0x2288: the pair note DGROUP:0x93b6") {
     GateFixture f;
     f.w.last_ship = 1;
     ShipRecord& p = f.w.ships[0];
-    p.w52 = 2;
-    p.w58 = 0;
-    p.w54 = 14;
-    p.w56 = 1;
+    p.order = 2;
+    p.order_by = 0;
+    p.order_pool = 14;
+    p.order_rec = 1;
     f.w.ships[1].roster_index = 5;
     f.w.pools.rec(14, 1).state = 0;
     f.exit_player();
-    CHECK(f.w.w93b6 == 5);
+    CHECK(f.w.duel_challenger == 5);
 }
 
 TEST_CASE("seg7:0x18f1: the 800 award is one search over the hit history (correction 15)") {
     GateFixture f;
     World& w = f.w;
     w.frames = 1000;  // DGROUP:0x1e68 / 10 = 100
-    w.w937a = {95, 90, 85, 0, 0, 0, 0, 0};
+    w.hit_stamp = {95, 90, 85, 0, 0, 0, 0, 0};
     w.hit_pool = {3, 0, 0, 0, 0, 0, 0, 0};
     w.hit_rec = {1, 2, 2, 0, 0, 0, 0, 0};
     CHECK(award_entry(w, 0, 2) == 1);
@@ -168,36 +168,36 @@ TEST_CASE("seg7:0x18f1: the 800 award is one search over the hit history (correc
     CHECK(award_entry(w, 0, 3) == -1);
     // A stale entry first ends the search.
     World s = w;
-    s.w937a[0] = 50;
+    s.hit_stamp[0] = 50;
     CHECK(award_entry(s, 0, 2) == -1);
     // An entry from the future (frames lower than its word) fails the 32-bit window too.
-    s.w937a[0] = 120;
+    s.hit_stamp[0] = 120;
     CHECK(award_entry(s, 0, 2) == -1);
     // The vanish end of icon 2: 800 once, 0x73 and message 0x70 once each.
     ObjectRecord& icon = w.pools.rec(0, 2);
-    icon.b2e = 1;
+    icon.vanish_state = 1;
     GateExitCtx c{w, 0, f.host, &f.ec};
     vanish_end(c, 0, 2);
     CHECK(w.score == 800u);
     CHECK(f.host.sounds == std::vector<int>{0x73});
     CHECK(f.host.messages == std::vector<int>{0x70});
     CHECK(icon.state == 1);
-    CHECK(icon.b2e == 0xff);
+    CHECK(icon.vanish_state == 0xff);
     // seg8:0x81f8 pushes the newest entry first.
     push_hit(w, 9, 4);
-    CHECK(w.w937a[0] == 100);
+    CHECK(w.hit_stamp[0] == 100);
     CHECK(w.hit_pool[0] == 9);
     CHECK(w.hit_rec[0] == 4);
-    CHECK(w.w937a[1] == 95);
+    CHECK(w.hit_stamp[1] == 95);
 }
 
 TEST_CASE("seg7:0x181e: a vanishing ship with word +0x2e = 2 keeps its buffer and gets 0xfe") {
     GateFixture f;
     f.w.ships[0].w2e = 2;
-    f.player().b2e = 1;
+    f.player().vanish_state = 1;
     GateExitCtx c{f.w, 1000, f.host, &f.ec};
     vanish_end(c, kPoolShips, 0);
-    CHECK(f.player().b2e == 0xfe);
+    CHECK(f.player().vanish_state == 0xfe);
     CHECK(f.player().state == 0);
     CHECK(f.host.columns.empty());
 }
@@ -223,7 +223,7 @@ struct EndFixture {
     WaveEndCtx c{w, s, host, nullptr};
     EndFixture() {
         w.player = 0;
-        w.ships[0].bec = 1;
+        w.ships[0].alive = 1;
         w.ships[0].roster_index = -1;
         w.wave = 1;
         s.set(shell::kWave);
@@ -236,45 +236,45 @@ struct EndFixture {
 TEST_CASE("seg7:0x610: nothing armed, or DGROUP:0x1e80 not yet due, runs the wave pass") {
     EndFixture f;
     CHECK(wave_deadlines(f.c) == DeadlineResult::kContinue);
-    f.w.w1e80 = 10001;
+    f.w.wave_end_due = 10001;
     CHECK(wave_deadlines(f.c) == DeadlineResult::kContinue);
-    CHECK(f.w.w1e80 == 10001u);
+    CHECK(f.w.wave_end_due == 10001u);
     CHECK(f.s.state() == shell::kWave);
 }
 
 TEST_CASE("seg7:0x610: DGROUP:0x1e80 due with the player alive goes to state 2 through seg9:0x6bc2") {
     EndFixture f;
-    f.w.w1e80 = 10000;  // not above now
+    f.w.wave_end_due = 10000;  // not above now
     f.w.play_mode = 2;
     f.s.deadlines().debrief_nav = 5;
     CHECK(wave_deadlines(f.c) == DeadlineResult::kEndPass);
     CHECK(f.s.state() == shell::kDebriefing);
-    CHECK(f.w.w1e80 == 0u);
+    CHECK(f.w.wave_end_due == 0u);
     CHECK(f.w.play_mode == 1);                 // [BYTES seg7:0x6e4]
     CHECK(f.s.deadlines().debrief_nav == 0u);  // DGROUP:0x1e74
-    CHECK(f.w.w94c4 == 1);
+    CHECK(f.w.scene_off == 1);
     CHECK(f.host.calls == std::vector<std::string>{"music -1 1", "reset", "watch", "hud", "black",
                                                    "lastgame", "debrief"});
 }
 
 TEST_CASE("seg7:0x610: DGROUP:0x1e80 due with the player dead arms DGROUP:0x1e84 = now") {
     EndFixture f;
-    f.w.w1e80 = 9000;
-    f.w.ships[0].bec = 0;
+    f.w.wave_end_due = 9000;
+    f.w.ships[0].alive = 0;
     CHECK(wave_deadlines(f.c) == DeadlineResult::kEndPass);
-    CHECK(f.w.w1e84 == 10000u);
-    CHECK(f.w.w1e80 == 0u);
+    CHECK(f.w.scores_due == 10000u);
+    CHECK(f.w.wave_end_due == 0u);
     CHECK(f.s.state() == shell::kWave);
     CHECK(f.host.calls.empty());
 }
 
 TEST_CASE("seg7:0x6ac: DGROUP:0x1e84 due: the trial's history box, state 5, then GAME OVER") {
     EndFixture f;
-    f.w.w1e84 = 10000;
-    f.w.w920c = 0;  // the limited trial
+    f.w.scores_due = 10000;
+    f.w.edition = 0;  // the limited trial
     CHECK(wave_deadlines(f.c) == DeadlineResult::kEndPass);
     CHECK(f.host.calls == std::vector<std::string>{"box"});
-    CHECK(f.w.w1e84 == 0u);
+    CHECK(f.w.scores_due == 0u);
     CHECK(f.s.state() == shell::kHighScores);
     CHECK(f.s.deadlines().scores_end == 44000u);
     // The box stayed up 5.7 min with DGROUP:0x1e50 sampled before it: the next pass ends state 5
@@ -290,8 +290,8 @@ TEST_CASE("seg7:0x6ac: DGROUP:0x1e84 due: the trial's history box, state 5, then
     CHECK(f.s.requested() == shell::kIntro);
     // A registered edition shows no box.
     EndFixture r;
-    r.w.w1e84 = 10000;
-    r.w.w920c = 2;
+    r.w.scores_due = 10000;
+    r.w.edition = 2;
     wave_deadlines(r.c);
     CHECK(r.host.calls.empty());
     CHECK(r.s.state() == shell::kHighScores);
@@ -306,7 +306,7 @@ TEST_CASE("seg9:0x2f82: the remaining icons pack into the directory slots") {
     w.pools.rec(0, 1).flame = 0xff;  // heat < 0
     w.pools.rec(0, 4).state = 0;
     w.pools.rec(0, 4).damage = 22;
-    w.pools.rec(0, 4).b53 = 2;
+    w.pools.rec(0, 4).capturable = 2;
     DirRecord& d = w.dir();
     d.set_byte(0x1c8 + 5, 7);
     d.set_word(0x1d2 + 10, 99);
@@ -323,14 +323,12 @@ TEST_CASE("seg9:0x2cdb: the wave end writes credit / 10 and resources into the r
     EndFixture f;
     f.w.roster.resize(1);
     f.w.ships[0].roster_index = 0;
-    f.w.ships[0].wdc = static_cast<std::int16_t>(0x2345);
-    f.w.ships[0].wde = 0x0006;  // 0x62345 > 0x4fff6: capped
-    set_word_at(f.w.ships[0], 0xce, 321);
+    f.w.ships[0].credit.set(0x62345u);  // 0x62345 > 0x4fff6: capped
+    f.w.ships[0].resources = 321;
     wave_into_directory(f.c);
     CHECK(f.w.roster[0].credit10 == 0x4fff6 / 10);
     CHECK(f.w.roster[0].resources == 321);
-    CHECK(static_cast<std::uint16_t>(f.w.ships[0].wdc) == 0xfff6);
-    CHECK(f.w.ships[0].wde == 4);
+    CHECK(f.w.ships[0].credit.get() == 0x4fff6u);
     CHECK(f.w.player_roster == 0);
 }
 
@@ -341,7 +339,7 @@ TEST_CASE("seg9:0x2b5d: the wave end writes the damaged ship into the roster [OR
     f.w.roster.resize(1);
     ShipRecord& s = f.w.ships[0];
     s.roster_index = 0;
-    s.w26 = 39, s.w28 = 9, s.w2a = 39, s.w2c = 1;  // core-0001's carry-over
+    s.engine_health = 39, s.gun_health = 9, s.thruster_health = 39, s.special_health = 1;  // core-0001's carry-over
     s.fuel = 1209;                                  // core-0003: roster byte 30
     wave_into_directory(f.c);
     const RosterRecord& r = f.w.roster[0];

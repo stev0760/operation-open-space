@@ -31,14 +31,14 @@ public:
     World* world = nullptr;
     std::uint16_t answer = 0xffffu;
     std::vector<std::int16_t> asked;  // seg8:0x50aa's operands
-    std::vector<std::pair<std::int16_t, std::int16_t>> asked_943;  // (DGROUP:0x943a, 0x943c) at each ask
+    std::vector<std::pair<std::int16_t, std::int16_t>> asked_colliders;  // (DGROUP:0x943a, 0x943c) at each ask
     std::vector<Sound> sounds;
     ShotState slots;
     World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     // The pair finder's answer; the pair words as seg8:0x6afa leaves them (the caller A).
     std::uint16_t collide(std::int16_t pr) override {
         asked.push_back(pr);
-        if (frame_ctx) asked_943.emplace_back(frame_ctx->f.dg_943a, frame_ctx->f.dg_943c);
+        if (frame_ctx) asked_colliders.emplace_back(frame_ctx->f.collider_pool, frame_ctx->f.collider_rec);
         if (answer != 0xffffu) {
             CollideGlobals& c = collide_globals();
             c.a_pool = static_cast<std::int16_t>(pool_of(pr));
@@ -169,13 +169,13 @@ TEST_CASE("defender mover head: DGROUP:0xb6a is 4 in one 60 ms step of eight (48
     for (int i = 0; i < 16; ++i) {
         now += 61;  // now - 60 above the last step: one step per call
         defender_mover_head(s, fx, now, 1);
-        offs.push_back(fx.dg_b6a);
+        offs.push_back(fx.colour_offset);
     }
     CHECK(offs == std::vector<int>{1, 2, 3, 4, 3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1, 0});
     // A call 60 ms after the last step does not step (`jbe`).
-    const int before = fx.dg_b6a;
+    const int before = fx.colour_offset;
     defender_mover_head(s, fx, now + 60, 1);
-    CHECK(fx.dg_b6a == before);
+    CHECK(fx.colour_offset == before);
     // With a steering tick every 216 ms and the offset stepping every 61 ms, the frames with
     // DGROUP:0xb6a = 4 and DGROUP:0x9452 = 1 are rare: count them over 10 s of 20 ms frames.
     DefenderMoverState s2;
@@ -183,8 +183,8 @@ TEST_CASE("defender mover head: DGROUP:0xb6a is 4 in one 60 ms step of eight (48
     int both = 0, fours = 0;
     for (std::uint32_t t = 0; t < 10000; t += 20) {
         const bool steer = defender_mover_head(s2, fx2, 50000 + t, 1);
-        if (fx2.dg_b6a == 4) ++fours;
-        if (fx2.dg_b6a == 4 && steer) ++both;
+        if (fx2.colour_offset == 4) ++fours;
+        if (fx2.colour_offset == 4 && steer) ++both;
     }
     CHECK(fours > 0);
     CHECK(both > 0);
@@ -366,8 +366,8 @@ TEST_CASE("defender mover: the launch's first frames on screen, ships-0006 e1 en
     CHECK(r.draws.size() == 21);
     CHECK(r.host.asked.size() == 21);
     CHECK(r.host.asked[0] == pool_rec(2, 0));
-    CHECK(r.host.asked_943[0] == std::make_pair<std::int16_t, std::int16_t>(2, 0));
-    CHECK(r.draws.back().second == r.fx.dg_b6a);
+    CHECK(r.host.asked_colliders[0] == std::make_pair<std::int16_t, std::int16_t>(2, 0));
+    CHECK(r.draws.back().second == r.fx.colour_offset);
 }
 
 TEST_CASE("defender mover: an owned defender's orbit round the player, ships-0006 f3 frame by frame [ORACLE ships-0006]") {
@@ -509,12 +509,12 @@ TEST_CASE("defender mover: the escalation to 15 at wave > 4 [BYTES seg8:0x8db1-0
     set_ship_w(s, pw::kGoalRec, 0);
     set_ship_w(s, pw::kGoalAct, 1);
     r.w.wave = 5;
-    r.fx.dg_b6a = 3;
-    r.fx.dg_b6c = 1;
-    r.fx.dg_579c = 0;
+    r.fx.colour_offset = 3;
+    r.fx.colour_offset_step = 1;
+    r.fx.colour_offset_time = 0;
     r.s.steer_due = 0;  // the head ticks and steps the offset to 4 on this call
     r.frame();
-    CHECK(r.fx.dg_b6a == 4);
+    CHECK(r.fx.colour_offset == 4);
     CHECK(r.s.steer == 1);
     CHECK(r.E(0).state == 15);
     CHECK(r.E(0).w0e == 50);
@@ -528,7 +528,7 @@ TEST_CASE("defender mover: the escalation to 15 at wave > 4 [BYTES seg8:0x8db1-0
     set_ship_w(q.w.ship(0), pw::kGoalRec, 0);
     set_ship_w(q.w.ship(0), pw::kGoalAct, 1);
     q.w.wave = 4;
-    q.fx.dg_b6a = 3;
+    q.fx.colour_offset = 3;
     q.frame();
     CHECK(q.E(0).state == 10);
 }
@@ -644,12 +644,12 @@ TEST_CASE("defender mover: path H's return to state 10, rand() % 6 = 1 [BYTES se
         r.D(0).x = 10300;
         r.D(0).y = 11000;
         r.D(0).on_screen = 0;
-        r.fx.dg_b6a = 3;
-        r.fx.dg_b6c = 1;
+        r.fx.colour_offset = 3;
+        r.fx.colour_offset_step = 1;
         r.s.steer_due = 0;
         r.rng.srand(seed);
         r.frame();
-        REQUIRE(r.fx.dg_b6a == 4);
+        REQUIRE(r.fx.colour_offset == 4);
         REQUIRE(r.s.steer == 1);
         if (seed == yes) {
             CHECK(r.E(0).state == 10);
@@ -667,7 +667,7 @@ TEST_CASE("defender mover: path H's return to state 10, rand() % 6 = 1 [BYTES se
     q.E(0).target_pool = 6;
     q.E(0).target_rec = 0;
     q.w.pools.rec(6, 0).state = 0;
-    q.fx.dg_b6a = 3;
+    q.fx.colour_offset = 3;
     q.s.steer_due = 0;
     q.rng.srand(7);
     const std::uint32_t before = q.rng.state();
@@ -714,8 +714,8 @@ TEST_CASE("defender shot: conditions, range 280, heading, speed and lifetime [BY
     r.E(0).target_rec = 0;
     ShotState& s = r.host.slots;
     place_shot_slots(s);
-    s.dg_594 = 7;  // the gun's value
-    s.dg_598 = 2;
+    s.gun_slots = 7;  // the gun's value
+    s.defender_slots = 2;
     r.D(0).x = 4000;
     r.D(0).y = 4000;
     r.D(0).frame = 4;                                 // east
@@ -838,12 +838,12 @@ TEST_CASE("defender mover: the shot fires inside the mover on a steering frame i
     r.D(0).frame = 4;
     r.w.pools.rec(kPoolShips, 0).x = 4000 + 8 * 100;
     r.w.pools.rec(kPoolShips, 0).y = 4000;
-    r.fx.dg_b6a = 3;
-    r.fx.dg_b6c = 1;
+    r.fx.colour_offset = 3;
+    r.fx.colour_offset_step = 1;
     r.s.steer_due = 0;
     r.s.step5 = 1;  // no pull on this frame
     r.frame();
-    CHECK(r.fx.dg_b6a == 4);
+    CHECK(r.fx.colour_offset == 4);
     CHECK(r.host.slots.word(3, shot::kOwnerPool) == 2);
     CHECK(r.host.slots.word(3, shot::kAge) == 0);
 }
@@ -885,8 +885,8 @@ TEST_CASE("defender mover: the draw's source cell and brush [BYTES seg8:0x88c8-0
     r.D(0).on_screen = 1;
     r.E(0).row = 1;
     r.E(0).state = 5;
-    r.fx.dg_b6a = 2;
-    r.fx.dg_579c = r.g.now + 1000;  // no colour step this call
+    r.fx.colour_offset = 2;
+    r.fx.colour_offset_time = r.g.now + 1000;  // no colour step this call
     r.frame();
     REQUIRE(r.draws.size() == 1);
     CHECK(r.draws[0] == std::make_pair(0, 7));  // DGROUP:0x576c[5 + 2]
@@ -905,8 +905,8 @@ TEST_CASE("defender mover: a brush index past the 20 of DGROUP:0x576c selects no
     r.w.pools.rec(2, 0).size = 14;
     r.D(0).on_screen = 1;
     r.E(0).state = 0;
-    r.fx.dg_b6a = 4;
-    r.fx.dg_579c = r.g.now + 1000;
+    r.fx.colour_offset = 4;
+    r.fx.colour_offset_time = r.g.now + 1000;
     r.frame();
     REQUIRE(r.draws.size() == 1);
     CHECK(r.draws[0] == std::make_pair(0, 4));  // white, DGROUP:0x576c[0 + 4]
@@ -924,9 +924,9 @@ TEST_CASE("defender mover: contact site 2's pool-0 rule and site 1's response [B
     r.launch(0);
     r.D(0).on_screen = 1;
     r.host.answer = pool_rec(0, 0);
-    r.w.icons[0].w02 = 0;
+    r.w.icons[0].flame_frame = 0;
     r.frame();
     REQUIRE(r.host.asked.size() == 1);
-    CHECK(r.host.asked_943[0] == std::make_pair<std::int16_t, std::int16_t>(2, 0));
+    CHECK(r.host.asked_colliders[0] == std::make_pair<std::int16_t, std::int16_t>(2, 0));
     CHECK(r.E(0).ox == -48 + 70);
 }

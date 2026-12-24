@@ -28,8 +28,8 @@ struct Rig {
     Calls h;
     ViewState view;
     is::shell::Rng rng;
-    std::int16_t dg_943a = 0, dg_943c = 0, dg_9454 = 0;
-    CollideCtx x{w, g, c, h, view, nullptr, rng, dg_943a, dg_943c, dg_9454};
+    std::int16_t collider_pool = 0, collider_rec = 0, rock_heat = 0;
+    CollideCtx x{w, g, c, h, view, nullptr, rng, collider_pool, collider_rec, rock_heat};
     Rig() {
         w.pools.resize(6, 2);
         ObjectRecord& m = w.pools.rec(6, 1);
@@ -52,9 +52,9 @@ TEST_CASE("m4s2 wiring: a missile's on_damage is seg7:0x2652, its far call the h
 TEST_CASE("m4s2 wiring: the selected weapon is the signed byte +0xb8 + slot") {
     ShipRecord s{};
     s.weapon_slot = 1;
-    set_byte_at(s, 0xb9, 8);
+    s.weapon[1] = 8;
     CHECK(selected_weapon(s) == 8);
-    set_byte_at(s, 0xb9, 0xff);
+    s.weapon[1] = 0xff;
     CHECK(selected_weapon(s) == -1);
     s.weapon_slot = -1;  // a byte before +0xb8: the port's bound
     CHECK(selected_weapon(s) == -1);
@@ -62,9 +62,9 @@ TEST_CASE("m4s2 wiring: the selected weapon is the signed byte +0xb8 + slot") {
 
 TEST_CASE("m4s2 wiring: the weapon words default to the program's mutable copy") {
     WeaponWords& words = missile_state().words;
-    const std::int16_t old = words.word(8, 0x24);
-    words.set_word(8, 0x24, 1);
-    CHECK(weapon_word(8, 0x24) == 1);
-    CHECK(CollideHost{}.weapon_kind(8) == 1);
-    words.set_word(8, 0x24, old);
+    const std::int16_t old = words.word(8, ww::kEnd);
+    words.set_word(8, ww::kEnd, 1);
+    CHECK(weapon_word(8, ww::kEnd) == 1);
+    CHECK(CollideHost{}.weapon_end(8) == 1);
+    words.set_word(8, ww::kEnd, old);
 }

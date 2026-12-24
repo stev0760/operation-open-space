@@ -88,7 +88,7 @@ void roster_check(std::vector<RosterBytes>& r, int shp_count, const std::functio
     const int last = static_cast<int>(r.size()) - 1;  // DGROUP:0x931a
     for (int k = 0; k <= last; ++k) {
         std::uint8_t* b = r[static_cast<std::size_t>(k)].data();
-        if (k < last && b[0x64] == 7) b[0x64] = 0;  // [BYTES seg6:0x986d seg6:0x9874]
+        if (k < last && b[world::rosw::kTeam] == 7) b[world::rosw::kTeam] = 0;  // [BYTES seg6:0x986d seg6:0x9874]
         const std::int16_t shp = fmt::le_i16(b);
         // Signed compare with DGROUP:0x95aa (jge) [BYTES seg6:0x9881-0x9887]; the last record
         // gets this bounds part only (ADR 0014 decision 7) [DESIGN].
@@ -107,27 +107,27 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
     world::ShipRecord& P = player_ship(w);
     Header h;
     // +0x170 [BYTES seg6:0x8efb-0x8f2d]
-    h.preview = preview_flags(P.has_flame, static_cast<std::uint8_t>(world::sbyte_at(P, 0xac)),
-                              static_cast<std::uint8_t>(world::sbyte_at(P, 0xad)));
+    h.preview = preview_flags(P.has_flame, P.wing0,
+                              P.wing1);
     h.size = lo8(c.s.size);                                   // +0x171 [BYTES seg6:0x8f32-0x8f38]
-    h.b5d = static_cast<std::int8_t>(P.b5d);                   // +0x26 [BYTES seg6:0x8f43-0x8f48]
-    h.b5e = world::sbyte_at(P, 0x5e);                          // +0x28 [BYTES seg6:0x8f52-0x8f57]
+    h.allies = P.allies;                                          // +0x26 [BYTES seg6:0x8f43-0x8f48]
+    h.enemies = P.enemies;                                         // +0x28 [BYTES seg6:0x8f52-0x8f57]
     h.wave = static_cast<std::int16_t>(c.s.wave);              // +0x24 [BYTES seg6:0x8f5e]
     h.record = w.record;                                       // +0x2a [BYTES seg6:0x8f65]
     h.player_roster = w.player_roster;                         // +0x2c [BYTES seg6:0x8f6c]
-    h.w9432 = w.w9432;                                         // +0x2e [BYTES seg6:0x8f73]
-    h.w964a = w.w964a;                                         // +0x30 [BYTES seg6:0x8f7a]
+    h.violence = w.violence;                                   // +0x2e [BYTES seg6:0x8f73]
+    h.crimes_session = w.crimes_session;                       // +0x30 [BYTES seg6:0x8f7a]
     h.dir_count = static_cast<std::int16_t>(dir_count);        // +0x32 [BYTES seg6:0x8f81]
     h.roster_last = static_cast<std::int16_t>(static_cast<int>(roster.size()) - 1);  // +0x34 [BYTES seg6:0x8f88]
     h.score = w.score;                                         // +0x1e [BYTES seg6:0x8f8c-0x8f97]
     h.rating = w.rating;                                       // +0x16a [BYTES seg6:0x8f9b-0x8fa7]
     h.frames = c.frames;                                       // +0x18b [BYTES seg6:0x8fac-0x8fb8]
-    h.destroyed = world::word_at(P, 0xd0);                     // +0x15c [BYTES seg6:0x8fbd-0x8fc7]
-    h.captured = world::word_at(P, 0xd2);                      // +0x15a [BYTES seg6:0x8fcc-0x8fd6]
+    h.destroyed = P.destroyed;                                 // +0x15c [BYTES seg6:0x8fbd-0x8fc7]
+    h.captured = P.captured;                                   // +0x15a [BYTES seg6:0x8fcc-0x8fd6]
     std::int32_t credit = world::credit_of(P);                 // +0x162 [BYTES seg6:0x8fdb-0x9011]
     h.credit10 = credit_word(&credit);
     world::set_credit(P, credit);                              // the cap in place [BYTES seg6:0x8fff]
-    h.resources = P.resources();                               // +0x164 [BYTES seg6:0x9016-0x9020]
+    h.resources = P.resources;                                 // +0x164 [BYTES seg6:0x9016-0x9020]
     h.weapon_slot = lo8(P.weapon_slot);                        // +0x172 [BYTES seg6:0x902b-0x902f]
     // +0x22: roster[DGROUP:0x931c] word +0x00 [BYTES seg6:0x9034-0x9043]; an index outside the
     // block reads 0 [DESIGN ADR 0014 decision 11].
@@ -141,10 +141,10 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
     h.drive = lo8(c.s.drive);                                  // +0x16f [BYTES seg6:0x9056-0x9059]
     h.w93ac = w.w93ac;                                         // +0x166 [BYTES seg6:0x9061]
     h.w94ca = w.w94ca;                                         // +0x168 [BYTES seg6:0x9069]
-    h.w9346 = lo8(w.w9346);                                    // +0x18f [BYTES seg6:0x906e-0x9071]
+    h.warrant = lo8(w.warrant);                                // +0x18f [BYTES seg6:0x906e-0x9071]
     h.w967c = lo8(w.w967c);                                    // +0x18a [BYTES seg6:0x9076-0x9079]
-    h.a14d = w.ba14d;                                          // +0x174 [BYTES seg6:0x9086-0x9090]
-    h.a157 = w.ba157;                                          // +0x17e [BYTES seg6:0x9095-0x909c]
+    h.crimes = w.crimes;                                       // +0x174 [BYTES seg6:0x9086-0x9090]
+    h.crimes_served = w.crimes_served;                         // +0x17e [BYTES seg6:0x9095-0x909c]
     h.game_id = c.s.game_id;                                   // +0x00 [BYTES seg6:0x90aa-0x90b7]
     h.start_mon = static_cast<std::uint8_t>((c.s.game_date >> 8) & 0xff);   // [BYTES seg6:0x90c1]
     h.start_mday = static_cast<std::uint8_t>(c.s.game_date & 0xff);         // [BYTES seg6:0x90c8]
@@ -156,7 +156,7 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
     // +0x160 [BYTES seg6:0x90f2-0x911b]
     std::int16_t done = 0;
     for (int k = 0; k < dir_count && static_cast<std::size_t>(k) < w.records.size(); ++k)
-        if (w.records[static_cast<std::size_t>(k)].b[0x1d0] == 2) ++done;
+        if (w.records[static_cast<std::size_t>(k)].b[nav::kDirState] == 2) ++done;
     h.completed = done;
     h.set_pilot(c.s.pilot);                                    // +0x04 [BYTES seg6:0x912c]
     // +0x15e: the design word +0x28 of design P +0x4e [BYTES seg6:0x9131-0x91b3]; a design the
@@ -169,16 +169,16 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
         static bool once = false;
         world::guard_todo(once, "header +0x15e of a design the port does not hold reads -1", "seg6:0x9131");
     }
-    h.shape = shape_of({P.w26, P.w28, P.w2a, P.w2c}, special);
+    h.shape = shape_of({P.engine_health, P.gun_health, P.thruster_health, P.special_health}, special);
     for (std::size_t i = 0; i < 8; ++i)                        // +0x36 [BYTES seg6:0x91c7-0x91dd]
         for (std::size_t j = 0; j < 8; ++j) h.table[8 * i + j] = c.s.table[i][j];
-    h.w4eec = w.w4eec;                                         // +0xb6 [BYTES seg6:0x91fb-0x9206]
-    h.w4fd0 = c.g.w4fd0;                                       // +0xe6
-    h.w6b10 = c.g.w6b10;                                       // +0x116
-    h.w6b40 = c.g.w6b40;                                       // +0x146 [BYTES seg6:0x922b-0x9236]
-    h.w945c = w.w945c;                                         // +0x156 [BYTES seg6:0x924d]
-    h.w945e = w.w945e;                                         // +0x158 [BYTES seg6:0x9255]
-    split_a1cd(w.wa1cd, &h.a1cd_q, &h.a1cd_r);                 // +0x190 [BYTES seg6:0x925a-0x9274]
+    h.killers = w.killers;                                     // +0xb6 [BYTES seg6:0x91fb-0x9206]
+    h.killer_waves = c.g.killer_waves;                         // +0xe6
+    h.victim_designs = c.g.victim_designs;                     // +0x116
+    h.kill_tally = c.g.kill_tally;                             // +0x146 [BYTES seg6:0x922b-0x9236]
+    h.icons_captured = w.icons_captured;                       // +0x156 [BYTES seg6:0x924d]
+    h.icons_destroyed = w.icons_destroyed;                     // +0x158 [BYTES seg6:0x9255]
+    split_base128(w.wa1cd, &h.a1cd_q, &h.a1cd_r);              // +0x190 [BYTES seg6:0x925a-0x9274]
     h.a1cf = lo8(w.wa1cf);                                     // +0x196 [BYTES seg6:0x9279-0x927c]
     h.a193 = w.ba193;                                          // +0x192 [BYTES seg6:0x9281-0x92a2]
     h.w1318 = lo8(w.w1318);                                    // +0x173 [BYTES seg6:0x92a4-0x92aa]
@@ -282,38 +282,38 @@ void install(Ctx& c, Parsed& p) {
         c.host.ini_set_int("Size", c.s.size);
         // DGROUP:0x92e2 = 1: the next load rereads INI `Size` and makes every image again
         // (world/rescale.h load_size_reread) [BYTES seg6:0x95ed] (M4 s8 fixer, review H1, L4).
-        world::size_session().dg_92e2 = 1;
+        world::size_session().reread_at_load = 1;
     }
     // Step 7 in the reader's order [BYTES seg6:0x95f3-0x9856].
     c.s.game_id = h.game_id;
     c.s.game_date = (static_cast<std::uint32_t>(static_cast<std::uint16_t>(s8(h.start_year))) << 16) |
                     date_word(h.start_mon, h.start_mday);
-    world::set_byte_at(w.ship(0), 0x5d, h.b5d);  // ship 0, not DGROUP:0x9646 [BYTES seg6:0x962d]
-    world::set_byte_at(w.ship(0), 0x5e, h.b5e);  // [BYTES seg6:0x9634]
+    w.ship(0).allies = s8(lo8(h.allies));  // ship 0, not DGROUP:0x9646 [BYTES seg6:0x962d]
+    w.ship(0).enemies = s8(lo8(h.enemies));  // [BYTES seg6:0x9634]
     c.s.wave = h.wave;                            // [BYTES seg6:0x963b]
     w.wave = h.wave;
     w.record = h.record;                          // [BYTES seg6:0x9642]
     c.nav.current = h.record;
     if (w.record >= 0 && static_cast<std::size_t>(w.record) < w.records.size()) {
         world::DirRecord& r = w.records[static_cast<std::size_t>(w.record)];
-        if (r.b[0xad] == 0) r.b[0xad] = 1;        // [BYTES seg6:0x9645-0x9655]
+        if (r.b[nav::kDirGates] == 0) r.b[nav::kDirGates] = 1;        // [BYTES seg6:0x9645-0x9655]
     }
     w.player_roster = h.player_roster;            // [BYTES seg6:0x9663]
-    w.w9432 = h.w9432;
-    w.w964a = h.w964a;
+    w.violence = h.violence;
+    w.crimes_session = h.crimes_session;
     w.score = h.score;                            // [BYTES seg6:0x9682-0x968d]
     w.rating = h.rating;                          // [BYTES seg6:0x9691-0x969e]
     w.w93ac = h.w93ac;
     w.w94ca = h.w94ca;
-    w.w9346 = s8(h.w9346);                        // [BYTES seg6:0x96b2-0x96b8]
+    w.warrant = s8(h.warrant);                    // [BYTES seg6:0x96b2-0x96b8]
     w.w967c = s8(h.w967c);                        // [BYTES seg6:0x96bb-0x96c1]
-    w.ba14d = h.a14d;                             // [BYTES seg6:0x96c9-0x96e6]
-    w.ba157 = h.a157;
-    w.ba161 = h.a161;                             // [BYTES seg6:0x96f7-0x9704]
-    c.g.a162 = h.a162;
+    w.crimes = h.crimes;                          // [BYTES seg6:0x96c9-0x96e6]
+    w.crimes_served = h.crimes_served;
+    w.arrest_crime = h.arrest_crime;                             // [BYTES seg6:0x96f7-0x9704]
+    c.g.arrest_officer = h.arrest_officer;
     player_ship(w).weapon_slot = s8(h.weapon_slot);  // DGROUP:0x9646's word +0x18 [BYTES seg6:0x9707-0x9713]
-    world::set_word_at(w.ship(0), 0xd2, h.captured);   // [BYTES seg6:0x971c]
-    world::set_word_at(w.ship(0), 0xd0, h.destroyed);  // [BYTES seg6:0x9724]
+    w.ship(0).captured = h.captured;                   // [BYTES seg6:0x971c]
+    w.ship(0).destroyed = h.destroyed;  // [BYTES seg6:0x9724]
     c.s.play_mode = s8(h.play_mode);              // [BYTES seg6:0x9727-0x972c]
     if (c.player_game == 0) c.s.play_mode = 1;    // [BYTES seg6:0x9730-0x9737]
     w.play_mode = static_cast<std::int16_t>(c.s.play_mode);
@@ -323,20 +323,20 @@ void install(Ctx& c, Parsed& p) {
     c.s.pilot = h.pilot_name();                   // [BYTES seg6:0x9764]
     for (std::size_t i = 0; i < 8; ++i)           // [BYTES seg6:0x9777-0x978a]
         for (std::size_t j = 0; j < 8; ++j) c.s.table[i][j] = h.table[8 * i + j];
-    w.w4eec = h.w4eec;                            // [BYTES seg6:0x97b1-0x97c8]
-    c.g.w4fd0 = h.w4fd0;
-    c.g.w6b10 = h.w6b10;
-    c.g.w6b40 = h.w6b40;                          // [BYTES seg6:0x97d5-0x97e5]
-    w.w945c = h.w945c;                            // [BYTES seg6:0x97fe seg6:0x9806]
-    w.w945e = h.w945e;
-    w.wa1cd = join_a1cd(h.a1cd_q, h.a1cd_r);      // [BYTES seg6:0x9809-0x981b]
+    w.killers = h.killers;                            // [BYTES seg6:0x97b1-0x97c8]
+    c.g.killer_waves = h.killer_waves;
+    c.g.victim_designs = h.victim_designs;
+    c.g.kill_tally = h.kill_tally;                // [BYTES seg6:0x97d5-0x97e5]
+    w.icons_captured = h.icons_captured;          // [BYTES seg6:0x97fe seg6:0x9806]
+    w.icons_destroyed = h.icons_destroyed;
+    w.wa1cd = join_base128(h.a1cd_q, h.a1cd_r);   // [BYTES seg6:0x9809-0x981b]
     w.wa1cf = s8(h.a1cf);                         // [BYTES seg6:0x981f-0x9825]
     w.ba193 = h.a193;                             // [BYTES seg6:0x9828-0x984a]
     w.w1318 = s8(h.w1318);                        // [BYTES seg6:0x9850-0x9856]
     // Step 9 [BYTES seg6:0x98bb-0x98c4].
     c.s.restored = 1;
     w.restored = 1;
-    c.g.w951c = c.g.w104c = c.g.w104e = 0;
+    c.g.cheat_mode = c.g.god_mode = c.g.wildcard_cheat = 0;
     c.g.granularity = p.granularity;  // ADR 0014 decision 1: written back in the same form
 }
 

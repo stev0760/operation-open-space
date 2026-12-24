@@ -6,6 +6,7 @@
 #include "base/guard.h"
 #include "world/command_ship.h"
 #include "world/defenders.h"
+#include "world/design_words.h"
 #include "world/pilot_orders.h"
 #include "world/world.h"
 
@@ -29,7 +30,7 @@ std::int8_t sbk(CommandCtx& c, int i, int base, int k) {
     }
     return sb(c, i, off);
 }
-std::int16_t team(CommandCtx& c, int j) { return c.p.host.design_word(command_ship(c, j, "seg13:0x970a").design_index, 0x38); }
+std::int16_t team(CommandCtx& c, int j) { return c.p.host.design_word(command_ship(c, j, "seg13:0x970a").design_index, desw::kTeam); }
 int last(CommandCtx& c) { return c.p.g.last_ship < kShipCount ? c.p.g.last_ship : kShipCount - 1; }
 
 // Some other ship m (in play, alive, m != i, m != P) holds order 1 on i (+0x56 = i)
@@ -57,8 +58,8 @@ std::int16_t ambulance_time(CommandCtx& c, int i, int n) {
     const bool p_hunts = w(c, P, pw::kGoalPool) == kShips && w(c, P, pw::kGoalRec) == i;
     const bool i_hunts = w(c, i, pw::kGoalPool) == kShips && w(c, i, pw::kGoalRec) == P;
     if (p_hunts || i_hunts) {
-        if (w(c, i, 0x82) < 1700) return 0;
-        if (w(c, i, 0x26) > 1) return 0;
+        if (command_ship(c, i, "seg13:0x7ba2").w82 < 1700) return 0;
+        if (w(c, i, pw::kEngineHealth) > 1) return 0;
     }
     std::array<std::int16_t, 8>& mark = c.cw.ambulance_wave;               // DGROUP:0x1c8e + 2i
     if (i < 0 || i >= kShipCount) {
@@ -71,14 +72,14 @@ std::int16_t ambulance_time(CommandCtx& c, int i, int n) {
         mi = c.p.w.wave;
         return 1;
     };
-    if (w(c, i, 0x28) <= 0 || w(c, i, 0x2a) <= 0) return yes();            // [BYTES seg13:0x9c44-0x9c55]
+    if (w(c, i, pw::kGunHealth) <= 0 || w(c, i, pw::kThrusterHealth) <= 0) return yes();  // [BYTES seg13:0x9c44-0x9c55]
     // clamp(20·(n + 2) + m / 10, 70, 180) [BYTES seg13:0x9c68-0x9c89]
     std::int16_t lim = add16(mul16(static_cast<std::int16_t>(n + 2), 20), idiv16(m, 10));
     if (lim > 180) lim = 180;
     if (lim < 70) lim = 70;
-    if (add16(add16(w(c, i, 0x26), w(c, i, 0x28)), w(c, i, 0x2a)) < lim) return yes();
+    if (add16(add16(w(c, i, pw::kEngineHealth), w(c, i, pw::kGunHealth)), w(c, i, pw::kThrusterHealth)) < lim) return yes();
     if (w(c, i, pw::kResources) > 200 && mul16(add16(c.p.w.score_level, 20), 35) < m) return yes();  // DGROUP:0x9334
-    const std::uint8_t wing0 = ship_b(command_ship(c, i, "seg13:0x9cbc"), 0xac), wing1 = ship_b(command_ship(c, i, "seg13:0x9cc3"), 0xad);
+    const std::uint8_t wing0 = command_ship(c, i, "seg13:0x9cbc").wing0, wing1 = command_ship(c, i, "seg13:0x9cc3").wing1;
     if ((wing0 == 0 || wing1 == 0) && m > 500) return yes();               // [BYTES seg13:0x9cb7-0x9cd5]
     return 0;
 }
@@ -88,7 +89,7 @@ void reactions(CommandCtx& c, int i) {
     const int P = c.p.g.player;
     const std::uint32_t now = c.p.g.now;
     // Exits [BYTES seg13:0x7bb5-0x7be6]
-    if (i == P && c.p.g.demo != 0) return;
+    if (i == P && c.p.g.player_game != 0) return;
     if (c.p.g.demons_gate != 0 || c.p.g.wave_kind == 7 || team(c, i) == 7) return;
     // w: object +0x34 when object +0x32 = 14 [BYTES seg13:0x7be9-0x7c05]
     std::int16_t wobj = -1;                                                // [bp-0x10]
@@ -131,18 +132,18 @@ void reactions(CommandCtx& c, int i) {
     bool calls = false;
     if (n != 0) {                                                          // [BYTES seg13:0x7d0e-0x7d12]
         if (k != -1 && sbk(c, i, pw::kFight0, k) < -1) n = add16(n, 1);   // [BYTES seg13:0x7d16-0x7d2b]
-        if (h && w(c, i, 0x26) > 320 && wobj == -1) return;                // [BYTES seg13:0x7d2e-0x7d45]
+        if (h && w(c, i, pw::kEngineHealth) > 320 && wobj == -1) return;   // [BYTES seg13:0x7d2e-0x7d45]
         calls = true;
         // Flee or repair [BYTES seg13:0x7d49-0x7da9]
-        bool stand = w(c, i, pw::kGoalAct) == 4 || (w(c, i, pw::kOrder) == 3 && w(c, i, 0x26) >= 20);
+        bool stand = w(c, i, pw::kGoalAct) == 4 || (w(c, i, pw::kOrder) == 3 && w(c, i, pw::kEngineHealth) >= 20);
         if (!stand) {
             const std::int16_t e6 = mul16(mul16(sb(c, i, pw::kClass), n), 6);
-            const bool trigger = add16(e6, 15) > w(c, i, 0x26) || add16(e6, 17) > w(c, i, 0x28);
+            const bool trigger = add16(e6, 15) > w(c, i, pw::kEngineHealth) || add16(e6, 17) > w(c, i, pw::kGunHealth);
             if (!trigger) stand = true;
             else if (w(c, i, pw::kOrder) != 0 && d(c, i, pw::kOrderUntil) - 7000u >= now) stand = true;
         }
         if (!stand) {
-            const bool flee_ok = add16(mul16(n, 20), 35) > best || add16(imul8(0x0f, sb(c, i, pw::kClass)), 20) > w(c, i, 0x26);
+            const bool flee_ok = add16(mul16(n, 20), 35) > best || add16(imul8(0x0f, sb(c, i, pw::kClass)), 20) > w(c, i, pw::kEngineHealth);
             if (flee_ok && k != -1 && sbk(c, i, pw::kFight0, k) < -1) {   // the flee [BYTES seg13:0x7dcd-0x7e25]
                 setw(c, i, pw::kGoalPool, kShips);
                 setw(c, i, pw::kEstPool, kShips);
@@ -155,7 +156,7 @@ void reactions(CommandCtx& c, int i) {
                 setw(c, i, pw::kOrder, 7);
                 setd(c, i, pw::kReplanAt, now + 4000u);
                 c.p.host.message(k, kShips, i, 0x47);
-            } else if (w(c, i, 0x2a) < 50 && add16(shl16(sb(c, i, pw::kClass), 3), 35) > w(c, i, 0x26)) {
+            } else if (w(c, i, pw::kThrusterHealth) < 50 && add16(shl16(sb(c, i, pw::kClass), 3), 35) > w(c, i, pw::kEngineHealth)) {
                 // The repair [BYTES seg13:0x7e28-0x7e6c]
                 setw(c, i, pw::kOrder, 0x0d);
                 setw(c, i, pw::kOrderBy, i);
@@ -175,19 +176,19 @@ void reactions(CommandCtx& c, int i) {
     if (calls) {
         // The calls [BYTES seg13:0x7f39-0x80a2]
         if (ambulance_time(c, i, n) != 0) c.p.host.ambulance_call(i);     // seg16:0xb4e(i)
-        if (w(c, i, 0x26) < add16(mul16(n, 20), 25) && k != -1) {
+        if (w(c, i, pw::kEngineHealth) < add16(mul16(n, 20), 25) && k != -1) {
             if (helped(c, i)) return;
-            if (help_command(c, i) == 0) setd(c, i, pw::kD9c, 1);          // the dword 1 (high word AX = 0)
+            if (help_command(c, i) == 0) setd(c, i, pw::kNextTalkAt, 1);   // the dword 1 (high word AX = 0)
         } else if (n != 0 && k != -1 &&
                    (n > 1 || best < 78 ||
-                    (w(c, i, pw::kGoalRec) == c.p.g.dg_952e && w(c, i, pw::kGoalPool) == kShips && c.p.g.dg_9e49 != 10))) {
+                    (w(c, i, pw::kGoalRec) == c.p.g.served_ship && w(c, i, pw::kGoalPool) == kShips && c.p.g.amb_state != 10))) {
             c.p.host.target(i, kShips, k);                                 // seg3:0xf4(i, 14, k)
-            if (ask_attack(c, i) == 0) setd(c, i, pw::kD9c, 1);            // seg13:0x9970(i)
+            if (ask_attack(c, i) == 0) setd(c, i, pw::kNextTalkAt, 1);     // seg13:0x9970(i)
         }
         // The FUZZY ONES [BYTES seg13:0x8020-0x80a2]
         if (team(c, i) == 2 && n != 0 && k != -1) {
             if (helped(c, i)) return;
-            if (help_command(c, i) == 0) setd(c, i, pw::kD9c, 1);
+            if (help_command(c, i) == 0) setd(c, i, pw::kNextTalkAt, 1);
         }
     }
     // Calm down [BYTES seg13:0x80a6-0x80d3]
@@ -203,14 +204,14 @@ void reactions(CommandCtx& c, int i) {
         const int g = w(c, i, pw::kGoalRec);
         if (sbk(c, i, pw::kFight0, g) < -2 && c.p.host.relation(i, g) < -150 && ship_alive(c, i)) {
             c.p.host.target(i, kShips, w(c, i, pw::kGoalRec));
-            if (ask_attack(c, i) == 0) setd(c, i, pw::kD9c, 1);
+            if (ask_attack(c, i) == 0) setd(c, i, pw::kNextTalkAt, 1);
         }
     }
     // The viruses [BYTES seg13:0x8151-0x81b5]
     if (c.p.pools.in_use(9) > 1 && w(c, i, pw::kGoalPool) != kShips) {    // DGROUP:0x9418
         const std::int16_t r = imod16(static_cast<std::int16_t>(c.p.rng.rand()), 3);  // seg5:0xdc, `cdq; idiv 3`
         if (r != 0) return;
-        if (!(d(c, i, pw::kD9c) < now)) return;
+        if (!(d(c, i, pw::kNextTalkAt) < now)) return;
         for (int v = 0; v < c.p.pools.in_use(9); ++v) {
             if (c.p.obj(9, v).state != 0) continue;                        // DGROUP:0x1e1c
             c.p.host.target(i, 9, v);

@@ -82,31 +82,35 @@ struct WaveGlobals {
     std::int16_t last_ship = 0;      // DGROUP:0x9316
     std::int16_t gates = 1;          // DGROUP:0x9318
     std::int16_t play_mode = 0;      // DGROUP:0x9134 `PlayMode`: 0 = action mode
-    std::int16_t demo = 1;           // DGROUP:0x95bc: 0 in the demo
+    std::int16_t player_game = 1;    // DGROUP:0x95bc: 1 in a player's game, 0 in the demo
     std::int16_t wave_kind = 0;      // DGROUP:0x9320
-    std::uint8_t dg_9eb4 = 0;        // DGROUP:0x9eb4 (race)
-    std::uint8_t dg_9eb5 = 0;        // DGROUP:0x9eb5 (race)
-    std::int16_t dg_1034 = 1;        // DGROUP:0x1034, holds 1, never written [BYTES DGROUP:0x1034]
+    std::uint8_t race_started = 0;   // DGROUP:0x9eb4: not 0 once the race has started (ships.md)
+    std::uint8_t race_over = 0;      // DGROUP:0x9eb5: 1 once ESC ended the race (shell.md)
+    std::int16_t arrow_keys_turn = 1;  // DGROUP:0x1034: 1, the arrow keys turn the ship step by step; 0
+                                       // would steer towards the key's heading (world.md). Never
+                                       // written [BYTES DGROUP:0x1034]
     std::int16_t cycle = 0;          // DGROUP:0x95f6, the 0 ... 8 cycle
-    std::int16_t dg_134e = 0;        // DGROUP:0x134e, a 0 ... 100 cycle of seg13:0x0 [OPEN]
-    std::uint32_t dg_1350 = 0;       // DGROUP:0x1350, seg13:0x0's 9000 ms deadline [OPEN]
-    std::int16_t dg_9130 = 0;        // DGROUP:0x9130 seg18 mode
-    std::int16_t dg_9006 = 7;        // DGROUP:0x9006 (timing.md "Calibrate": 7 ... 10)
-    std::int16_t autopilot = 0;      // DGROUP:0x951a [OPEN]
-    std::int16_t dg_952e = 0;        // DGROUP:0x952e [OPEN]
-    std::int16_t dg_9e49 = 0;        // DGROUP:0x9e49 [OPEN]
-    std::int16_t dg_9e5b = 0;        // DGROUP:0x9e5b [OPEN]
+    std::int16_t think_cycle = 0;    // DGROUP:0x134e, 0 ... 100: the frames the computer pilots think on (pilots.md)
+    std::uint32_t weapon_choice_due = 0;  // DGROUP:0x1350, when the computer ships choose their
+                                          // weapons again, every 9000 ms (pilots.md)
+    std::int16_t inner_demon = 0;    // DGROUP:0x9130: 1 while the Inner Demon subgame runs (globals.md)
+    std::int16_t velocity_divisor = 7;  // DGROUP:0x9006 divides the ship's velocity a shot takes
+                                        // with it (core.md; timing.md "Calibrate": 7 ... 10)
+    std::int16_t autopilot = 0;      // DGROUP:0x951a: not 0 while the view pans or the computer flies the player's ship
+    std::int16_t served_ship = 0;    // DGROUP:0x952e, the ship the ambulance is serving, -1 when idle
+    std::int16_t amb_state = 0;      // DGROUP:0x9e49, the ambulance's state 0 ... 10
+    std::int16_t served_alive = 0;   // DGROUP:0x9e5b, the served ship's alive byte at the pickup
     std::int16_t dg_913a = 0;        // DGROUP:0x913a [OPEN]
     std::int16_t dg_913c = 0;        // DGROUP:0x913c [OPEN]
-    std::int16_t dg_952a = 0;        // DGROUP:0x952a, the OverThruster request
+    std::int16_t overthrust_requested = 0;  // DGROUP:0x952a, the OverThruster request
     std::int16_t turned = 0;         // DGROUP:0x9138, the turn follow-up flag
-    std::int16_t dg_238c = 0;        // DGROUP:0x238c screen shake
-    std::int16_t dg_238e = 0;        // DGROUP:0x238e
+    std::int16_t shake_vx = 0;       // DGROUP:0x238c, the view shake's x velocity; it shakes while not 0
+    std::int16_t shake_vy = 0;       // DGROUP:0x238e, its y velocity
     std::int16_t braking = 0;        // DGROUP:0x8ff6 INI `Braking`
     std::int16_t detail = 3;         // DGROUP:0x9208 INI `Detail`
     std::int16_t size = 1;           // DGROUP:0x9156 INI `Size`
     std::int16_t demons_gate = 0;    // DGROUP:0x92e8
-    std::int16_t dg_94e2 = 0;        // DGROUP:0x94e2 [OPEN] (computer ships' speed cap)
+    std::int16_t crowding = 0;       // DGROUP:0x94e2, how crowded the wave is (the computer ships' speed cap)
     std::int16_t joystick = 0;       // DGROUP:0x8ff4 INI `JoyStick`
     std::int16_t joy_overthrust = 0; // DGROUP:0x103e
     std::int16_t joy_thrust = 0;     // DGROUP:0x1040
@@ -146,51 +150,62 @@ public:
     // with 5 (SPEED DEMONS) for the computer speed cap, seg16:0x8e4 and seg7:0x1180 with 7
     // [BYTES seg11:0x5ce2].
     virtual std::int16_t design_kind(int design) { return (void)design, 0; }
-    // DGROUP:0x9344, the special places in use, and place k (world.h World::places, w9344): the
+    // DGROUP:0x9344, the special places in use, and place k (world.h World::places, place_count): the
     // computer speed cap's ring scaling reads them at Detail > 1 [BYTES seg11:0x5d7e
     // seg11:0x5daa seg11:0x5db9]. The defaults: none.
     virtual std::int16_t special_places() { return 0; }
     virtual RingPlace special_place(int k) { return (void)k, RingPlace{}; }
     // seg13:0x59e8(14, ship): 1 when the ship shows in a target display or the Smart window
     // (target_shown.h); the default answers 0.
-    virtual bool seg13_59e8(int ship) { return (void)ship, false; }
+    virtual bool target_shown(int ship) { return (void)ship, false; }
     // Command mode's "drifting" line (seg11:0x6550-0x65a2) [OPEN].
     virtual void command_mode_line() {}
-    // The computer pilots and the special paths of seg13:0x0, M5 [OPEN]; each gets the ship.
-    virtual void seg13_3748(int ship) { (void)ship; }   // the move of ship DGROUP:0x952e
-    virtual void seg13_3b88() {}                        // the alternate player move
-    virtual void seg12_274a(int pool, int ship) { (void)pool, (void)ship; }
+    // The computer pilots and the special paths of seg13:0x0.
+    // seg13:0x3748(ship): the ship the ambulance serves moves into it and out of it (ambulance.h
+    // served_ship_move).
+    virtual void served_ship_move(int ship) { (void)ship; }
+    // seg13:0x3b88, the player's move while DGROUP:0x913a or DGROUP:0x913c is 2 [OPEN M6].
+    virtual void seg13_3b88() {}
+    // seg12:0x274a(pool, rec), the generic destroy (effects.h object_destroyed).
+    virtual void destroy(int pool, int rec) { (void)pool, (void)rec; }
+    // seg4:0x277a, in a race: a view centred on a pool-8 record, projected, and the view restored;
+    // what the projection is for is [OPEN M6].
     virtual void seg4_277a() {}
+    // seg4:0x144c(ship, arg), a computer ship's race routine; what it decides is [OPEN M6].
     virtual void seg4_144c(int ship, int arg) { (void)ship, (void)arg; }
     // seg4:0xbde(i), the computer ship's steer (pilot_steer.h steer), and seg4:0x78(i), its think
     // (track THINK); seg13:0x0 calls them for every ship but the Action-mode player.
-    virtual void seg4_bde(int ship) { (void)ship; }
-    virtual void seg4_78(int ship) { (void)ship; }
-    virtual void seg13_tail(int ship) { (void)ship; }   // seg13:0x6e5-0xcf9: the rest of the ship step
-    virtual void seg13_head_tail(int ship) { (void)ship; }  // seg13:0x3e3-0x533 [OPEN]
+    virtual void steer(int ship) { (void)ship; }
+    virtual void think(int ship) { (void)ship; }
     // seg8:0x1e32(pool, rec): an owned object follows its owner (tether.h tether_follow).
     virtual void follow_owner(int pool, int rec) { (void)pool, (void)rec; }
     // The signed byte +0x33 of roster record n (far DGROUP:0x6e24 + 0x7c n) [BYTES seg11:0x6644].
-    virtual std::int16_t roster_byte_33(int roster) { return (void)roster, 0; }
+    virtual std::int16_t thrusters_powerup(int roster) { return (void)roster, 0; }
     // seg8:0xb76(pool * 256 + rec, kind, DGROUP:0x39e8[slot], masked): the sprite routine.
     virtual void draw_sprite(std::int16_t pool_rec, int kind, int slot, int masked) {
         (void)pool_rec, (void)kind, (void)slot, (void)masked;
     }
-    // seg13:0x6e5-0xa57 (Detail > 1: the ships' distance work, seg11:0x947a) [OPEN] M5.
-    virtual void seg13_6e5(int ship) { (void)ship; }
+    // seg13:0x6e5-0xa57 (Detail > 1), a block of the ship mover: a computer ship throws the object
+    // its tether holds (tether.h tether_throw; core.md "The throw").
+    virtual void tether_throw(int ship) { (void)ship; }
     // seg13:0xb5a-0xcf9: an on-screen ship's collisions, touches and weapon tail (update.h).
     virtual void ship_collide(int ship) { (void)ship; }
     // seg7:0x5b68(pool, rec, arg): a smoke or fragment puff [OPEN] M4.
     virtual void puff(int pool, int rec, int arg) { (void)pool, (void)rec, (void)arg; }
-    // seg11:0x4c72(ship), seg11:0x4b00(ship) (damage effects, M4) and seg3:0x332e(msg) [OPEN].
-    virtual std::int16_t seg11_4c72(int ship) { return (void)ship, 0; }
-    virtual std::int16_t seg11_4b00(int ship) { return (void)ship, 0; }
-    virtual void seg3_332e(std::uint32_t arg) { (void)arg; }
-    virtual void seg4_6e70(int ship) { (void)ship; }
+    // seg11:0x4c72(ship) toggles the ship's cloak and seg11:0x4b00(ship) its shield, each 1 when it
+    // toggled; seg3:0x332e(ids) is the player's two-string notice on the command line, the two string
+    // ids in one dword, the first in the high word (core.md; input.h).
+    virtual std::int16_t cloak_toggle(int ship) { return (void)ship, 0; }
+    virtual std::int16_t shield_toggle(int ship) { return (void)ship, 0; }
+    virtual void strategy_notice(std::uint32_t ids) { (void)ids; }
+    // seg4:0x6e70(ship): a computer ship chooses its weapon slot (pilot_think.h choose_weapon).
+    virtual void weapon_choice(int ship) { (void)ship; }
+    // seg11:0x4108, called for the player every 9th frame of a race [OPEN M6].
     virtual void seg11_4108() {}
     virtual void race_step(int ship) { (void)ship; }   // seg13:0x545-0x614 (kind-6 waves) M6
     virtual void race_thrust(int ship) { (void)ship; } // seg11:0x674d-0x6846 (kind-6 waves) M6
-    virtual void seg13_675e() {}                       // seg13:0x675e at the head of seg13:0x0
+    // seg13:0x675e, the watch windows' 5000 ms refresh, at the head of seg13:0x0.
+    virtual void watch_refresh() {}
 };
 
 // Everything the flight routines touch.
@@ -249,8 +264,8 @@ void brake(FlightCtx& c, int ship);
 // The go flag of seg11:0x5ab6 for its inputs, separated for tests [BYTES seg11:0x5b30-0x5c1c].
 bool go_flag(const ShipRecord& s, const WaveGlobals& g, std::int16_t mode, bool action_player);
 // The thrust force T of seg11:0x63b4 (steps 1, 3, 4; the roster scaling is passed in as
-// `roster_byte`, -128 for none) [BYTES seg11:0x6630-0x66a9].
-std::int16_t thrust_force(const ShipRecord& s, std::int16_t roster_byte);
+// `thrusters_powerup`, -128 for none) [BYTES seg11:0x6630-0x66a9].
+std::int16_t thrust_force(const ShipRecord& s, std::int16_t thrusters_powerup);
 // The velocity change of one thrust (seg11:0x66b3-0x6713), all 16-bit.
 struct Dv {
     std::int16_t dx = 0, dy = 0;
@@ -265,13 +280,13 @@ Dv drift_dv(std::int16_t heading, std::int16_t drag, std::int16_t mass, std::int
 // and a heading step through seg13:0x100c every second frame (ship word +0x16 as the counter),
 // then skips the input and flight block (seg13:0x224) to the smoke, the sprite draw and the
 // collisions; once the lock-out +0x84 passes it explodes through seg12:0x274a
-// (FlightHost::seg12_274a) (s1-death.md section 3, verified claims 30-32) [BYTES seg13:0xd7-0x189
+// (FlightHost::destroy) (s1-death.md section 3, verified claims 30-32) [BYTES seg13:0xd7-0x189
 // seg13:0x68d seg13:0xa57].
 void move_ships(FlightCtx& c);
 
 // seg13:0x100c(h, ship) [BYTES seg13:0x100c-0x1074] (verified claim 31): h + object word +0x26,
 // >= 16 -> 0 and <= 0 -> 15 (the test on the sum: a step of -1 from 1 gives 15), when ship byte
-// +0xeb = 0 and ship word +0x10 (`type`) is < 1 or > 6; else h unchanged.
+// +0xeb = 0 and ship word +0x10 (`shield_step`) is < 1 or > 6; else h unchanged.
 std::int16_t turn_step(const ShipRecord& s, const ObjectRecord& o, std::int16_t h);
 
 // The control lock-out +0x84 (`cmp dword, now; jb`): passed when it lies before now, unsigned.
@@ -302,14 +317,14 @@ struct FlightDesign {
 // SHP bytes +1 (Thruster) and +2 (Armor), body bytes +0x1b, +0x1c, +0x1d and the flags +0x20,
 // and the SHP flags +9.
 FlightDesign flight_design(std::uint8_t shp_thruster, std::uint8_t shp_armor,
-                           std::int8_t body_strength, std::int8_t body_1c, std::int8_t body_1d,
+                           std::int8_t body_strength, std::int8_t body_drag, std::int8_t body_turn_base,
                            std::uint8_t body_flags, std::uint8_t shp_flags = 0);
 // seg14:0x21a0-0x22f2's flight fields of ship record `s` and the object's mass (seg14:0x20bc):
 // +0xec = 1, +0x0c, +0x0e, +0x36 = 0, +0x1c = 1, the lock-out +0x84 = now, +0xe3 (the shot row)
 // [BYTES seg14:0x21d6], +0xe4, the animation step 1 and frame 0, +0xe7 (cloak) and +0xe9 (shield)
 // [BYTES seg14:0x21ea-0x21f6], the turn word (3/4 of it for the player while DGROUP:0x95bc != 0).
-// `roster_byte` is the signed roster byte +0x33 when +0xd6 != -1.
+// `thrusters_powerup` is the signed roster byte +0x33 when +0xd6 != -1.
 void apply_flight_design(ShipRecord& s, ObjectRecord& o, const FlightDesign& d,
-                         bool player_game_player, std::uint32_t now, std::int16_t roster_byte);
+                         bool player_game_player, std::uint32_t now, std::int16_t thrusters_powerup);
 
 }  // namespace is::world

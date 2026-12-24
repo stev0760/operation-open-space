@@ -69,9 +69,10 @@ public:
     // seg14:0x0(mode), the roster builder (roster_build.h build_wave_roster) with mode = the kind,
     // or the team for kind 4 [BYTES seg13:0xb44e-0xb45c]. It sets DGROUP:0x9316 (World::last_ship).
     virtual void build_roster(int mode) { (void)mode; }
-    virtual void seg11_238e() {}                                   // seg11:0x238e(DGROUP:0xa7c, 0)
-    // seg4:0x8346(ship, pool, rec, code) [OPEN: unread; the call-in passes code 13].
-    virtual void seg4_8346(int ship, int pool, int rec, int code) { (void)ship, (void)pool, (void)rec, (void)code; }
+    virtual void info_paint_now() {}  // seg11:0x238e(DGROUP:0xa7c, 0): the left display painted at once
+    // seg4:0x8346(ship, pool, rec, kind): the ship reacts to an object (pilot_orders.h ship_reaction);
+    // the call-in passes kind 13.
+    virtual void ship_reaction(int ship, int pool, int rec, int kind) { (void)ship, (void)pool, (void)rec, (void)kind; }
     // seg8:0x2bbe(&out, sx, sy) for Demon's Gate: a screen point to the world [OPEN M6]. The
     // default returns the point unchanged and logs.
     virtual Point16 screen_to_world(std::int16_t sx, std::int16_t sy);
@@ -100,14 +101,14 @@ CallInWords& callin_words();
 // keeps the request's [bp-0xa] / [bp-0xe] / [bp-0xc] as the stack left them: the port takes 0
 // [DESIGN ADR 0016] (no caller passes one).
 CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
-                             const std::int16_t* team_table, std::int16_t dg_a163);
+                             const std::int16_t* team_table, std::int16_t current_crime);
 
 // seg13:0xae68(ship, kind, msg) [BYTES seg13:0xae68-0xb6ef]: 0 nothing happened, 1 a ship in the
 // wave was entered or enlisted, 2 a new ship was built and entered. `team_table` is DGROUP:0x3824
-// (the 8 x 8 words, roster_build.h RosterWords::team_table; null reads 0) and `dg_a163` the byte
+// (the 8 x 8 words, roster_build.h RosterWords::team_table; null reads 0) and `current_crime` the byte
 // DGROUP:0xa163 (the last crime, law's) [DESIGN: both are other tracks' words].
 std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int msg,
-                             const std::int16_t* team_table = nullptr, std::int16_t dg_a163 = 0);
+                             const std::int16_t* team_table = nullptr, std::int16_t current_crime = 0);
 
 // seg13:0xadbe(ship, kind, msg) [BYTES seg13:0xadbe-0xae67]: seg13:0xae68, then for a non-zero
 // result the event music seg10:0x7480(t, 0) and DGROUP:0x2384 = now + 12000, with t = 2 for kind
@@ -118,7 +119,7 @@ std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int ms
 // music the player's index (the player's +0x32 != 14) or the requester's. `music_due` is
 // DGROUP:0x2384 (FrameGlobals::music_due); null leaves it.
 std::int16_t call_in(World& w, CallInHost& h, int ship, int kind, int msg, std::uint32_t* music_due,
-                     const std::int16_t* team_table = nullptr, std::int16_t dg_a163 = 0);
+                     const std::int16_t* team_table = nullptr, std::int16_t current_crime = 0);
 
 // ---- the program's call-in (the slots src/hud fills; an empty slot logs once)
 
@@ -129,11 +130,11 @@ struct CallInLinks {
     std::function<void(int recipient, int pool, int rec, int code)> message;  // seg3:0x6ec
     std::function<void(int mode)> build_roster;                               // seg14:0x0(mode) with the bracket
     std::function<std::int16_t(int design)> team;                             // DGROUP:0x970a + 0xad n
-    std::function<void()> seg11_238e;
-    std::function<void(int ship, int pool, int rec, int code)> seg4_8346;
+    std::function<void()> info_paint_now;                                     // seg11:0x238e(DGROUP:0xa7c, 0)
+    std::function<void(int ship, int pool, int rec, int kind)> ship_reaction; // seg4:0x8346
     std::function<Point16(std::int16_t sx, std::int16_t sy)> screen_to_world; // seg8:0x2bbe
     std::function<std::int16_t*()> team_table;                                // DGROUP:0x3824
-    std::function<std::int16_t()> dg_a163;                                    // DGROUP:0xa163
+    std::function<std::int16_t()> current_crime;                              // DGROUP:0xa163, the crime now being acted on
     std::function<std::uint32_t*()> music_due;                                // DGROUP:0x2384
     std::function<std::uint32_t()> now;                                       // DGROUP:0x1e50
     std::function<std::uint32_t()> frames;                                    // DGROUP:0x1e68

@@ -28,13 +28,14 @@ public:
     // The pool-5 (DGROUP:0x9328) slot words: word DGROUP:0x5a4c + 0x14·rec = word DGROUP:0x5a4e +
     // 0x14·rec - 7 [BYTES seg12:0x22cf seg12:0x22d3 seg12:0x22d6]; what the pair means is [OPEN].
     virtual void pool5_slot(int rec) { (void)rec; }
-    // seg7:0x2080(pool, rec), an off-screen object's removal (a no-op for pools 0 and 14,
-    // s1-end.md 1c.6) [OPEN: unread for the other pools].
+    // seg7:0x2080(pool, rec): the pool's in-use count set to its highest live record + 1 (structs.md
+    // "In-use counts"); `rec` is never read.
     virtual void removed(int pool, int rec) { (void)pool, (void)rec; }
     // seg7:0x5ae8(rec, arg): the icon counters (core.md "Counters") [BYTES seg12:0x24e2].
     virtual void icon_counted(int rec, int arg) { (void)rec, (void)arg; }
-    // seg7:0x65aa(pool, rec): the icon column's row, or the target display (core.md "Icon column").
-    virtual void column_row(int pool, int rec) { (void)pool, (void)rec; }
+    // seg7:0x65aa(pool, rec): the object redrawn where the HUD shows it: icon column row, watch
+    // window, left display (core.md "Icon column").
+    virtual void refresh_object(int pool, int rec) { (void)pool, (void)rec; }
     // seg3:0x6ec(ship, 7, 0, id): a status message.
     virtual void message(int ship, int id) { (void)ship, (void)id; }
     // seg12:0x3778, the link lines [BYTES seg7:0x19d6].
@@ -43,7 +44,7 @@ public:
     virtual void menu_refresh() {}
     // Word +0x1e of the weapon table DGROUP:0x2f54 + 0x50·weapon (DGROUP:0x2f72) [BYTES
     // seg7:0x1988]; the program reads collide.h weapon_word.
-    virtual std::int16_t weapon_word_1e(int weapon) { return (void)weapon, 0; }
+    virtual std::int16_t weapon_lifetime(int weapon) { return (void)weapon, 0; }
     // LoadString for seg10:0xa332(DGROUP:0x8630, 1422, 1) (no directive in 1422).
     virtual std::string lang(int id) { return (void)id, std::string(); }
 };

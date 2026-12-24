@@ -32,11 +32,10 @@ Shop& shop() {
 }
 
 std::int32_t credit_of(const ShipRecord& s) {
-    return Dword{static_cast<std::uint16_t>(s.wdc), static_cast<std::uint16_t>(s.wde)}.get_signed();
+    return s.credit.get_signed();
 }
 void set_credit(ShipRecord& s, std::int32_t v) {
-    s.wdc = to_i16(static_cast<std::uint32_t>(v));
-    s.wde = to_i16(static_cast<std::uint32_t>(v) >> 16);
+    s.credit.set(static_cast<std::uint32_t>(v));
 }
 void charge(ShipRecord& s, std::int16_t cost) {
     // dword -= (int32)(int16)cost, `cdq`-less sign extension through `sbb` [BYTES seg16:0x37f8
@@ -50,24 +49,24 @@ namespace {
 
 ObjectRecord& object_of(PurchaseCtx& c, int ship) { return c.w.pools.rec(c.w.roles.ships, ship); }
 std::int16_t row(PurchaseCtx& c, const ShipRecord& s, int k) {
-    return c.h.design_word(s.design_index, 0x22 + 2 * k);  // DGROUP:0x96f4 + 2k
+    return c.h.design_word(s.design_index, desw::kLampRow + 2 * k);  // DGROUP:0x96f4 + 2k
 }
 
 // The gun flags' common tail of seg16:0x3468 [BYTES seg16:0x3529-0x3714].
 void gun_flags(PurchaseCtx& c, ShipRecord& S) {
-    S.w24 = S.w0a;  // `barrels` = +0x0a [BYTES seg16:0x352e seg16:0x3532]
+    S.barrels = S.guns;  // `barrels` = +0x0a [BYTES seg16:0x352e seg16:0x3532]
     const std::int16_t r3 = row(c, S, 3);
-    if (sbyte_at(S, 0xac) != 0)
-        set_byte_at(S, 0xe0, 1);  // [BYTES seg16:0x353f]
+    if (S.wing0 != 0)
+        S.barrel0_alive = 1;  // [BYTES seg16:0x353f]
     else if (r3 == 3)
-        set_byte_at(S, 0xe0, 0);  // [BYTES seg16:0x36ab]
-    if (sbyte_at(S, 0xad) != 0)
-        set_byte_at(S, 0xe1, 1);  // [BYTES seg16:0x36bc]
+        S.barrel0_alive = 0;  // [BYTES seg16:0x36ab]
+    if (S.wing1 != 0)
+        S.barrel1_alive = 1;  // [BYTES seg16:0x36bc]
     else if (r3 == 3)
-        set_byte_at(S, 0xe1, 0);  // [BYTES seg16:0x36d5]
-    if (S.w0a == 1 || (sbyte_at(S, 0xac) == 0 && sbyte_at(S, 0xad) == 0 && r3 == 3)) {
-        set_byte_at(S, 0xe0, 1);  // [BYTES seg16:0x3706]
-        S.w24 = 1;                // [BYTES seg16:0x370b]
+        S.barrel1_alive = 0;  // [BYTES seg16:0x36d5]
+    if (S.guns == 1 || (S.wing0 == 0 && S.wing1 == 0 && r3 == 3)) {
+        S.barrel0_alive = 1;  // [BYTES seg16:0x3706]
+        S.barrels = 1;            // [BYTES seg16:0x370b]
     }
 }
 
@@ -104,8 +103,8 @@ std::int16_t repair_system(PurchaseCtx& c, int ship, int k) {
     }
     const std::int16_t cost = sub16(100, system_word(S, k));  // [BYTES seg16:0x34e4-0x34f5]
     if (c.restored == 0) system_word(S, k) = 100;             // [BYTES seg16:0x34f8-0x34ff]
-    S.bec = 1;  // `alive` [BYTES seg16:0x350a]
-    if (k == 1) S.d8c.set(2);  // the gun interval [BYTES seg16:0x3520] (verified claim 90)
+    S.alive = 1;  // `alive` [BYTES seg16:0x350a]
+    if (k == 1) S.gun_interval.set(2);  // the gun interval [BYTES seg16:0x3520] (verified claim 90)
     if (k == 3) {
         if (c.s.new_body != 0) {
             // [BYTES seg16:0x3547-0x35d8] (verified claim 92)
@@ -119,18 +118,18 @@ std::int16_t repair_system(PurchaseCtx& c, int ship, int k) {
             ObjectRecord& o = object_of(c, ship);
             S.w20 = sub16(o.size, 2);                       // [BYTES seg16:0x35f7]
             S.w22 = 1;                                      // [BYTES seg16:0x35fb]
-            o.mass = c.h.design_word(S.design_index, 0x32);  // DGROUP:0x9704 [BYTES seg16:0x3607]
-            const std::int8_t ac = sbyte_at(S, 0xac), ad = sbyte_at(S, 0xad);
-            set_byte_at(S, 0xac, 0);   // [BYTES seg16:0x3621]
+            o.mass = c.h.design_word(S.design_index, desw::kMass);  // DGROUP:0x9704 [BYTES seg16:0x3607]
+            const std::int8_t wing0 = s8(S.wing0), wing1 = s8(S.wing1);
+            S.wing0 = 0;               // [BYTES seg16:0x3621]
             c.h.build_sheet(ship);     // seg14:0x11a8 [BYTES seg16:0x362b]
-            object_of(c, ship).w3a = c.h.sheet_dc_word(ship);  // [BYTES seg16:0x3636-0x3645]
+            object_of(c, ship).src_dc = c.h.sheet_dc_word(ship);  // [BYTES seg16:0x3636-0x3645]
             if (c.restored != 0) {     // [BYTES seg16:0x3649-0x365a]
-                set_byte_at(S, 0xac, ac);
-                set_byte_at(S, 0xad, ad);
+                S.wing0 = lo8(wing0);
+                S.wing1 = lo8(wing1);
             }
             if (S.roster_index >= 0) {  // [BYTES seg16:0x365e-0x3692]
-                c.h.set_roster_byte(S.roster_index, 0x72, static_cast<std::uint8_t>(sbyte_at(S, 0xac)));
-                c.h.set_roster_byte(S.roster_index, 0x73, static_cast<std::uint8_t>(sbyte_at(S, 0xad)));
+                c.h.set_roster_byte(S.roster_index, rosw::kWing0, S.wing0);
+                c.h.set_roster_byte(S.roster_index, rosw::kWing1, S.wing1);
             }
         }
     }
@@ -153,7 +152,7 @@ std::int16_t reload_slot(PurchaseCtx& c, int ship, int slot) {
 // ---- seg16:0x3e80(ship) --------------------------------------------------------------------------
 std::int16_t refuel_ship(PurchaseCtx& c, int ship) {
     ShipRecord& S = c.w.ship(ship);
-    const std::int16_t tank = c.h.design_word(S.design_index, 0x1e);  // DGROUP:0x96f0
+    const std::int16_t tank = c.h.design_word(S.design_index, desw::kTank);  // DGROUP:0x96f0
     const std::int16_t cost = idiv16(sub16(tank, S.fuel), 7);          // [BYTES seg16:0x3e8e-0x3e99]
     if (c.restored == 0) S.fuel = tank;                                // [BYTES seg16:0x3e9f-0x3eae]
     return mul16(idiv16(cost, 10), 10);                                // [BYTES seg16:0x3eb5-0x3ec0]
@@ -162,15 +161,15 @@ std::int16_t refuel_ship(PurchaseCtx& c, int ship) {
 // ---- seg16:0x3ece(ship) --------------------------------------------------------------------------
 std::int16_t double_guns(PurchaseCtx& c, int ship) {
     ShipRecord& S = c.w.ship(ship);
-    if (S.w0a == 2) return 0;  // [BYTES seg16:0x3ede-0x3ee7]
-    S.w0a = 2;                 // [BYTES seg16:0x3ef2]
-    S.w24 = 2;                 // [BYTES seg16:0x3ef6]
+    if (S.guns == 2) return 0;  // [BYTES seg16:0x3ede-0x3ee7]
+    S.guns = 2;                // [BYTES seg16:0x3ef2]
+    S.barrels = 2;             // [BYTES seg16:0x3ef6]
     const std::int16_t r3 = row(c, S, 3);
-    set_byte_at(S, 0xe0, (sbyte_at(S, 0xac) != 0 || r3 != 3) ? 1 : 0);  // [BYTES seg16:0x3efa-0x3f1e]
-    set_byte_at(S, 0xe1, (sbyte_at(S, 0xad) != 0 || r3 != 3) ? 1 : 0);  // [BYTES seg16:0x3f28-0x3f4d]
-    if (sbyte_at(S, 0xac) == 0 && sbyte_at(S, 0xad) == 0 && r3 == 3) {        // [BYTES seg16:0x3f57-0x3f78]
-        S.w24 = 1;
-        set_byte_at(S, 0xe0, 1);
+    S.barrel0_alive = (S.wing0 != 0 || r3 != 3) ? 1 : 0;  // [BYTES seg16:0x3efa-0x3f1e]
+    S.barrel1_alive = (S.wing1 != 0 || r3 != 3) ? 1 : 0;  // [BYTES seg16:0x3f28-0x3f4d]
+    if (S.wing0 == 0 && S.wing1 == 0 && r3 == 3) {                            // [BYTES seg16:0x3f57-0x3f78]
+        S.barrels = 1;
+        S.barrel0_alive = 1;
     }
     return 250;  // [BYTES seg16:0x3f7d]
 }
@@ -180,14 +179,14 @@ std::int16_t unify_forces(PurchaseCtx& c, int ship) {
     (void)ship;  // the PLAYER is changed, whatever ship is served (verified claim 84)
     ShipRecord& P = c.w.ship(c.w.player);
     for (int w = 24; w <= 25; ++w) {  // [BYTES seg16:0x3f95 seg16:0x3fd1]
-        for (int j = 1; static_cast<std::int8_t>(P.slots_cb()) > j; ++j) {  // [BYTES seg16:0x3fe1-0x3ffc]
+        for (int j = 1; static_cast<std::int8_t>(P.slots) > j; ++j) {  // [BYTES seg16:0x3fe1-0x3ffc]
             if (static_cast<std::int8_t>(P.weapon[static_cast<std::size_t>(j)]) == w) {
                 remove_slot(P, j);  // [BYTES seg16:0x3ffe-0x3fca]
                 break;
             }
         }
     }
-    P.slots_cb() = static_cast<std::uint8_t>(P.slots_cb() - 2);  // even when neither was found [BYTES seg16:0x4016]
+    P.slots = static_cast<std::uint8_t>(P.slots - 2);  // even when neither was found [BYTES seg16:0x4016]
     c.h.load_weapon(c.w.player, 26);                              // seg12:0x6d64(player, 26) [BYTES seg16:0x4021]
     return 250;
 }
@@ -198,15 +197,15 @@ std::int16_t powerup(PurchaseCtx& c, int ship, int k) {
     const int idx = S.roster_index;
     // The byte +0x32 + k += 1 before the index test, so index -1 writes 0x7c before the base
     // (verified claim 85) [BYTES seg16:0x405e seg16:0x4065 seg16:0x4069].
-    const std::int8_t b = static_cast<std::int8_t>(c.h.roster_byte(idx, 0x32 + k) + 1);
-    c.h.set_roster_byte(idx, 0x32 + k, static_cast<std::uint8_t>(b));
+    const std::int8_t b = static_cast<std::int8_t>(c.h.roster_byte(idx, rosw::kPowerup + k) + 1);
+    c.h.set_roster_byte(idx, rosw::kPowerup + k, static_cast<std::uint8_t>(b));
     if (idx != -1) {
         // `turn` +0x14 = seg5:0x110(1200·D, ((int16)((roster +0x33 + 10)·10) · thrust) / 100),
         // D = design word DGROUP:0x96f2 (verified claim 86) [BYTES seg16:0x406e-0x40ad].
-        const std::int16_t t33 = static_cast<std::int8_t>(c.h.roster_byte(idx, 0x33));
-        const std::int32_t q = static_cast<std::int32_t>(mul16(add16(t33, 10), 10)) *
+        const std::int16_t thrusters = static_cast<std::int8_t>(c.h.roster_byte(idx, rosw::kThrustersPowerup));
+        const std::int32_t q = static_cast<std::int32_t>(mul16(add16(thrusters, 10), 10)) *
                                static_cast<std::int32_t>(S.thrust) / 100;
-        const std::int32_t n = 1200 * static_cast<std::int32_t>(c.h.design_word(S.design_index, 0x20));
+        const std::int32_t n = 1200 * static_cast<std::int32_t>(c.h.design_word(S.design_index, desw::kTurnBase));
         if (q != 0) S.turn = lo16(div32(n, q));  // a zero divisor traps in the original [DESIGN]
     }
     return k > 1 ? mul16(add16(b, 1), 100) : mul16(add16(b, 3), 100);  // [BYTES seg16:0x40ad]
@@ -248,7 +247,7 @@ void computer_shop(PurchaseCtx& c, int ship, int mode) {
             B -= cst;
         }
     }
-    const std::int16_t tank = c.h.design_word(S.design_index, 0x1e);
+    const std::int16_t tank = c.h.design_word(S.design_index, desw::kTank);
     if ((idiv16(tank, 5) > S.fuel && c.w.pool4 < 7) || idiv16(tank, 12) > S.fuel) {
         s.refuel = 1;
         const std::int16_t cst = mul16(idiv16(sub16(tank, S.fuel), 70), 10);
@@ -256,7 +255,7 @@ void computer_shop(PurchaseCtx& c, int ship, int mode) {
         B -= cst;
     }
     if (B > 100) {  // signed dword [BYTES seg16:0x3c60]
-        if (c.w.wave > 2 && S.w0a < 2) {
+        if (c.w.wave > 2 && S.guns < 2) {
             s.double_guns = 1;
             s.cost = add16(s.cost, 250);
             B -= 250;
@@ -265,13 +264,13 @@ void computer_shop(PurchaseCtx& c, int ship, int mode) {
         if (r == 0 && B >= 700) {
             for (int i = 0; i < 10; ++i) {
                 const int w = c.h.rand() % 20 + 1;  // [BYTES seg16:0x3d52]
-                if (c.plus == 0 && c.W.word(w, 0x36) != -1) continue;
+                if (c.plus == 0 && c.W.word(w, ww::kStandardWeapon) != -1) continue;
                 bool owned = false;
-                for (int j = 1; j < static_cast<std::int8_t>(S.slots_cb()); ++j)
+                for (int j = 1; j < static_cast<std::int8_t>(S.slots); ++j)
                     if (static_cast<std::int8_t>(S.weapon[static_cast<std::size_t>(j)]) == w) owned = true;
                 std::int16_t cst;
                 if (!owned) {
-                    cst = c.W.word(w, 0x34);
+                    cst = c.W.word(w, ww::kPrice);
                 } else {
                     // The ammo of slot i, the try index, not the slot found (verified claim 95)
                     // [BYTES seg16:0x3d03-0x3d0b].
@@ -288,7 +287,7 @@ void computer_shop(PurchaseCtx& c, int ship, int mode) {
         } else if (r == 1 && B >= 400 && S.roster_index >= 0) {
             for (int i = 0; i < 3; ++i) {
                 const int k = c.h.rand() % 6;  // [BYTES seg16:0x3da2]
-                const std::int8_t b = static_cast<std::int8_t>(c.h.roster_byte(S.roster_index, 0x32 + k));
+                const std::int8_t b = static_cast<std::int8_t>(c.h.roster_byte(S.roster_index, rosw::kPowerup + k));
                 const std::int16_t cst = add16(mul16(add16(b, 2), 100), k < 2 ? 200 : 0);
                 if (cst <= B && b < 5 && (k < 5 || row(c, S, 3) != -1)) {
                     s.powerup[static_cast<std::size_t>(k)] = static_cast<std::uint8_t>(s.powerup[static_cast<std::size_t>(k)] + 1);
@@ -300,8 +299,8 @@ void computer_shop(PurchaseCtx& c, int ship, int mode) {
     }
     // The ship's credit, not the budget; design word DGROUP:0x96fc and system word +0x2e
     // (verified claim 97) [BYTES seg16:0x3e4c seg16:0x3e6e].
-    if (credit_of(S) > 250 && c.h.design_word(S.design_index, 0x2a) != -1 &&
-        (sbyte_at(S, 0xac) == 0 || sbyte_at(S, 0xad) == 0)) {
+    if (credit_of(S) > 250 && c.h.design_word(S.design_index, desw::kCellSide) != -1 &&
+        (S.wing0 == 0 || S.wing1 == 0)) {
         s.wing = 1;
         s.cost = add16(s.cost, sub16(100, S.w2e));
     }
@@ -312,8 +311,8 @@ void apply_purchases(PurchaseCtx& c, int ship, int mode) {
     Shop& s = c.s;
     ShipRecord& S = c.w.ship(ship);
     if (mode == 0) {  // credit += (int32)resources; resources = 0 [BYTES seg16:0x3792-0x37a8]
-        set_credit(S, credit_of(S) + S.resources());
-        S.set_resources(0);
+        set_credit(S, credit_of(S) + S.resources);
+        S.resources = 0;
     }
     if (ship != c.w.player || mode != 0) computer_shop(c, ship, mode);  // [BYTES seg16:0x37ae-0x37c1]
     const bool keep = mode != 0 || ship == c.w.player;                  // [BYTES seg16:0x37c7-0x37da]
@@ -329,19 +328,19 @@ void apply_purchases(PurchaseCtx& c, int ship, int mode) {
         for (int k = 0; k < 3; ++k) charge(S, repair_system(c, ship, k));
     if (s.wing == 0 && mode == 0) {
         if (s.new_body != 0) {  // (verified claim 78, CORRECTED) [BYTES seg16:0x38e8-0x3905]
-            set_byte_at(S, 0xac, 0);
+            S.wing0 = 0;
             for (int k = 0; k < 4; ++k) repair_system(c, ship, k);  // costs not subtracted
         }
     } else if (ship == c.w.player || credit_of(S) > 100 || mode != 0) {
         charge(S, repair_system(c, ship, 3));  // [BYTES seg16:0x38a4-0x38d2]
     }
     for (int w = 1; w <= kShopWeapons; ++w) {
-        const int cb = static_cast<std::int8_t>(S.slots_cb());
+        const int cb = static_cast<std::int8_t>(S.slots);
         if (s.sold[static_cast<std::size_t>(w)] != 0) {
             for (int j = 0; j < cb; ++j) {  // the first slot only (verified claim 79)
                 if (static_cast<std::int8_t>(S.weapon[static_cast<std::size_t>(j)]) == w) {
                     remove_slot(S, j);
-                    S.slots_cb() = static_cast<std::uint8_t>(S.slots_cb() - 1);  // [BYTES seg16:0x3974]
+                    S.slots = static_cast<std::uint8_t>(S.slots - 1);  // [BYTES seg16:0x3974]
                     break;
                 }
             }
@@ -353,7 +352,7 @@ void apply_purchases(PurchaseCtx& c, int ship, int mode) {
                 charge(S, reload_slot(c, ship, j));  // [BYTES seg16:0x39b7-0x39bc]
             } else {
                 c.h.load_weapon(ship, w);  // seg12:0x6d64 [BYTES seg16:0x39e2]
-                set_credit(S, credit_of(S) - static_cast<std::int32_t>(c.W.word(w, 0x34)));  // [BYTES seg16:0x39ee-0x39f4]
+                set_credit(S, credit_of(S) - static_cast<std::int32_t>(c.W.word(w, ww::kPrice)));  // [BYTES seg16:0x39ee-0x39f4]
             }
         }
     }
@@ -388,14 +387,14 @@ std::int16_t WorldPurchaseHost::design_word(int design, int off) {
     if (design < 0 || design >= kShipCount) return 0;
     const DesignRating& r = w_.design_ratings[static_cast<std::size_t>(design)];
     switch (off) {
-    case 0x1e: return r.tank;  // DGROUP:0x96f0
-    case 0x20: return r.turn_base;  // DGROUP:0x96f2, the powerup's new turn word [BYTES seg16:0x406e-0x40ad]
-    case 0x22: return 0;       // the lamp rows 0, 1, 2 [BYTES seg14:0x1d3b seg14:0x1d44]
-    case 0x24: return 1;
-    case 0x26: return 2;
-    case 0x28: return r.special;  // DGROUP:0x96fa
-    case 0x2a: return design_words(design).w2a;  // DGROUP:0x96fc, the sheet build's (design_words.h) [BYTES seg14:0xba9 seg14:0xd94]
-    case 0x32: return on_design_mass ? on_design_mass(design) : std::int16_t{0};  // DGROUP:0x9704
+    case desw::kTank: return r.tank;  // DGROUP:0x96f0
+    case desw::kTurnBase: return r.turn_base;  // DGROUP:0x96f2, the powerup's new turn word [BYTES seg16:0x406e-0x40ad]
+    case desw::kLampRow: return 0;       // the lamp rows 0, 1, 2 [BYTES seg14:0x1d3b seg14:0x1d44]
+    case desw::kLampRow + 2: return 1;
+    case desw::kLampRow + 4: return 2;
+    case desw::kSpecial: return r.special;  // DGROUP:0x96fa
+    case desw::kCellSide: return design_words(design).cell_side;  // DGROUP:0x96fc, the sheet build's (design_words.h) [BYTES seg14:0xba9 seg14:0xd94]
+    case desw::kMass: return on_design_mass ? on_design_mass(design) : std::int16_t{0};  // DGROUP:0x9704
     default:
         todo("design word +" + std::to_string(off), "DGROUP:0x96d2");
         return 0;

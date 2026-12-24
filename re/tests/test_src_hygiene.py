@@ -182,8 +182,6 @@ _OWN_STATE = "returns its own file's g_state, an object of its own type"
 _OWN_SLOT = "a slot of its own: the static inside is another object in each"
 _COMMAND_LINE = "a stand-in for the unported DEMO and PLAY command lines, which gives 0"
 _HOST_STUB = "the host build's empty watch window (watch_win32.cpp has the real one)"
-_RECORD_DOOR = ("a one-line wrapper of world/record_bytes.h; raw record access is written with its templates when the "
-                "offsets get their names, and the wrappers go")
 # (file, function): why the equal bodies are not one helper written twice.
 REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
     ("src/hud/program.cpp", "links"): _OWN_LINKS,
@@ -198,10 +196,6 @@ REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
     ("src/hud/watch.cpp", "watch_key"): _HOST_STUB,
     ("src/hud/watch.cpp", "smart_rows_count"): _HOST_STUB,
     ("src/hud/watch.cpp", "watch_windows"): _HOST_STUB,
-    ("src/world/pilot.h", "ship_sb"): _RECORD_DOOR,
-    ("src/world/world.cpp", "sbyte_at"): _RECORD_DOOR,
-    ("src/world/pilot.h", "ship_w"): _RECORD_DOOR,
-    ("src/world/world.cpp", "word_at"): _RECORD_DOOR,
 }
 
 
@@ -224,3 +218,304 @@ def test_no_function_body_is_defined_in_two_files():
     assert {("src/base/arith16.h", "lo16"), ("src/world/pilot_guards.h", "ship_or_zero")} <= read
     check(repeated_bodies(files), REPEATED_BODIES_ALLOWED,
           "a function body defined in two files; give it one home in a shared header")
+
+
+# ---- names: no identifier is an address or an offset (CLAUDE.md, "Names say what a thing does")
+
+_DIGIT = r"(?=[0-9a-f]*\d)"  # the hex digits that follow hold a decimal one: turn_acc and palette_fade are words
+# Words, the 16- and 32-bit widths of the helpers' names, and s1234, the text of the string with that id.
+_PLAIN = (r"(?!(?:bad|bade|bead|bed|bee|beef|dab|dace|dad|dead|deaf|deb|dec|dee|deed|def|fab|face|fad|fade|fed|fee"
+          r"|feed|race|read|rec|red|reed|reef|ref|wad|wade|wdc|web|wed|wee|weed|(?:add|be|rd)(?:16|32)|s\d{4})\b)")
+ADDRESS_NAME = re.compile(
+    r"\b" + _PLAIN + r"(?:"
+    r"\w*seg\d+_[0-9a-f]{2,4}(?![0-9a-z])\w*"  # seg12_7006, seg18_7b2_due
+    r"|(?:\w+_)?dg(?:roup)?_[0-9a-f]{3,4}"  # dg_1048, g_dg_5a4
+    rf"|[a-z]_?{_DIGIT}[0-9a-f]{{4}}"  # w9e49, ba193, wa1cd
+    rf"|(?!0x)[A-Za-z]\w*_{_DIGIT}[0-9a-f]{{3,4}}"  # case_3fd4, k6_7c14
+    rf"|a{_DIGIT}[0-9a-f]{{3}}|[bdfrw]{_DIGIT}[0-9a-f]{{2,3}}"  # a14d, b5d, w2a, r98
+    r"|[bdfrw]_[0-9a-f]{2,3}|[bdfrw][a-f]{2,3}"  # b_ac, wde
+    rf"|(?:s?byte|d?word|stack)_{_DIGIT}[0-9a-f]{{2,3}}"  # byte_1c
+    rf"|k(?:[BDRW]|Dir){_DIGIT}[0-9a-f]{{2,3}}"  # kW6c
+    r")\b")
+
+
+def _names(reason: str, files: dict[str, str]) -> dict[tuple[str, str], str]:
+    """The allow-list entries of `files`, {file: its names}, that share one reason."""
+    return {(file, name): reason for file, names in files.items() for name in names.split()}
+
+
+_RACE = "[OPEN]: a routine of the race, needs RE (M6)"
+_DEMON = "[OPEN]: a routine of the Inner Demon mode or of the visit's end, needs RE (M6)"
+_WAVE_WORDS = "[OPEN]: DGROUP:0x913a and 0x913c with their move and frame call; the writers are unknown, needs RE"
+_SHIP_82 = "[OPEN]: ship word +0x82 (roster word +0x06) and seg13:0x4eec, which raises and lowers it, needs RE"
+_SHIP_2E = "[OPEN]: ship word +0x2e, why the vanish effect runs, needs RE"
+_SHIP_WORDS = "[OPEN]: ship words +0x04, +0x1a, +0x20, +0x22 and +0x42, which nothing is known to read, needs RE"
+_DEMON_STAGE = "[OPEN]: DGROUP:0x1318; its values above 1 are set in seg18, needs RE"
+_GLOBAL = "[OPEN]: a DGROUP word whose writer or reader is unknown, needs RE"
+_SAVED = "[OPEN]: a DGROUP word that is saved with the game; its use is unknown, needs RE"
+_RECORD_WORD = "[OPEN]: a record's word or byte that no known instruction gives a meaning, needs RE"
+_TITLE_MOVER = "[OPEN]: a mover of the title's particle scene, needs RE"
+_DEAD = "a dead word of the original: written at most, never read, so there is no purpose to name"
+_STACK = "the stack word [bp-0x1e] that seg8:0x6f3c reads without setting it"
+_READER = "a field of the file readers (src/formats/), whose spellings re/isre and isview share"
+_NUMBER = "a decimal number or an index, not an address"
+# (file, name): why the name is still an address.
+ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
+    **_names(_RACE, {
+        "src/world/flight.cpp": "seg4_144c seg4_277a seg11_4108",
+        "src/world/flight.h": "seg4_144c seg4_277a seg11_4108",
+        "src/world/pilot_steer.cpp": "seg4_144c",
+        "src/world/pilot_steer.h": "seg4_144c",
+        "src/world/update.cpp": "seg12_4d8e",
+        "src/world/update.h": "seg12_4d8e",
+    }),
+    **_names(_DEMON, {
+        "src/hud/hooks.cpp": "seg18_7b2",
+        "src/world/collide.h": "seg18_633c",
+        "src/world/damage.cpp": "seg18_633c",
+        "src/world/effects.cpp": "seg18_5350",
+        "src/world/effects.h": "seg18_5350",
+        "src/world/flight_hooks.cpp": "seg18_551a seg18_59ec",
+        "src/world/shots.cpp": "seg18_3f02 seg18_49d8 seg18_4dc4",
+        "src/world/shots.h": "seg18_3f02 seg18_49d8 seg18_4dc4",
+        "src/world/update.cpp": "seg18_551a seg18_59ec",
+        "src/world/update.h": "seg18_551a seg18_59ec",
+        "src/world/visit.cpp": "seg18_7b2 w959a w9662",
+        "src/world/visit.h": "seg18_7b2 w959a w9662",
+    }),
+    **_names(_WAVE_WORDS, {
+        "src/hud/wave_win32.cpp": "dg_913a dg_913c w913a w913c",
+        "src/world/ambulance.cpp": "w913a w913c",
+        "src/world/flight.cpp": "dg_913a dg_913c seg13_3b88",
+        "src/world/flight.h": "dg_913a dg_913c seg13_3b88",
+        "src/world/pilot_think.cpp": "dg_913a dg_913c",
+        "src/world/pilot_tick.cpp": "dg_913a dg_913c",
+        "src/world/setup.cpp": "w913a w913c",
+        "src/world/sprite.cpp": "dg_913a dg_913c",
+        "src/world/sprite.h": "dg_913a dg_913c",
+        "src/world/update.cpp": "dg_913a dg_913c seg18_d94",
+        "src/world/update.h": "seg18_d94",
+        "src/world/world.h": "w913a w913c",
+    }),
+    **_names(_SHIP_82, {
+        "src/world/capture.cpp": "seg13_4eec w82",
+        "src/world/capture.h": "seg13_4eec",
+        "src/world/commands.cpp": "seg13_4eec",
+        "src/world/commands.h": "seg13_4eec",
+        "src/world/flight_hooks.cpp": "seg13_4eec",
+        "src/world/missile.cpp": "seg13_4eec",
+        "src/world/missile.h": "seg13_4eec",
+        "src/world/pilot_steer.cpp": "seg13_4eec",
+        "src/world/pilot_steer.h": "seg13_4eec",
+        "src/world/reactions.cpp": "w82",
+        "src/world/records.cpp": "w82",
+        "src/world/records.h": "w82",
+        "src/world/relations.cpp": "seg13_4eec",
+        "src/world/roster.cpp": "w06 w82",
+        "src/world/roster_build.cpp": "w06",
+        "src/world/shots.cpp": "seg13_4eec",
+        "src/world/shots.h": "seg13_4eec",
+        "src/world/update.cpp": "seg13_4eec",
+        "src/world/update.h": "seg13_4eec",
+    }),
+    **_names(_SHIP_2E, {
+        "src/world/collide.cpp": "w2e",
+        "src/world/entry_effect.cpp": "w2e",
+        "src/world/gate_exit.cpp": "w2e",
+        "src/world/input.cpp": "w2e",
+        "src/world/purchases.cpp": "w2e",
+        "src/world/records.cpp": "w2e",
+        "src/world/records.h": "w2e",
+        "src/world/shots.cpp": "w2e",
+        "src/world/update.cpp": "w2e",
+    }),
+    **_names(_SHIP_WORDS, {
+        "src/world/damage.cpp": "w20 w22",
+        "src/world/input.cpp": "w20 w22",
+        "src/world/purchases.cpp": "w20 w22",
+        "src/world/records.cpp": "w04 w1a w20 w22 w42",
+        "src/world/records.h": "w04 w1a w20 w22 w42",
+        "src/world/roster.cpp": "w04 w20 w22",
+    }),
+    **_names(_DEMON_STAGE, {
+        "src/dialogs/save_game.cpp": "w1318",
+        "src/formats/savegame.cpp": "w1318",
+        "src/formats/savegame.h": "w1318",
+        "src/world/capture.cpp": "w1318",
+        "src/world/cheats.cpp": "w1318",
+        "src/world/effects.cpp": "dg_1318",
+        "src/world/effects.h": "dg_1318",
+        "src/world/flight_hooks.cpp": "w1318",
+        "src/world/lightning.cpp": "w1318",
+        "src/world/roster.cpp": "w1318",
+        "src/world/world.h": "w1318",
+    }),
+    **_names(_GLOBAL, {
+        "src/gfx/pad.h": "d92dc",
+        "src/hud/activity.cpp": "w967a",
+        "src/hud/activity.h": "w967a",
+        "src/hud/watch_win32.cpp": "w967a",
+        "src/world/ambulance.cpp": "w94b2 w9596",
+        "src/world/ambulance.h": "w9596",
+        "src/world/capture.cpp": "w05c0 w94b2",
+        "src/world/collide.cpp": "ba198",
+        "src/world/collide.h": "ba198 w8e30",
+        "src/world/damage.cpp": "w8e30",
+        "src/world/gate_exit.cpp": "w05c0",
+        "src/world/input.cpp": "w05c0",
+        "src/world/pilot.h": "due_1d12",
+        "src/world/pilot_steer.cpp": "w8e3c",
+        "src/world/pilot_steer.h": "w8e3c",
+        "src/world/pilot_tick.cpp": "due_1d12",
+        "src/world/player_tick.cpp": "w94b2",
+        "src/world/roster.cpp": "d8e08",
+        "src/world/setup.cpp": "w8e34 w9348",
+        "src/world/update.cpp": "dg_588 dg_5a4",
+        "src/world/update.h": "dg_588 dg_5a4",
+        "src/world/wave_end.cpp": "w9330 w93b2",
+        "src/world/world.h": "d8e08 w05c0 w8e34 w9330 w9348 w93b2 w94b2",
+    }),
+    **_names(_SAVED, {
+        "src/dialogs/save_game.cpp": "a193 a1cf ba193 w93ac w94ca w967c wa1cd wa1cf",
+        "src/formats/savegame.cpp": "a193 a1cf w93ac w94ca w967c",
+        "src/formats/savegame.h": "a193 a1cf w93ac w94ca w967c",
+        "src/world/setup.cpp": "ba18f ba193 w93ac w94ca w967c wa1cd wa1cf",
+        "src/world/world.h": "ba18f ba193 w93ac w94ca w967c wa1cd wa1cf",
+    }),
+    **_names(_RECORD_WORD, {
+        "src/nav/dir_offsets.h": "kDir1d1",
+        "src/world/debris.h": "w20",
+        "src/world/defender_mover.cpp": "kW80",
+        "src/world/missile.cpp": "w18",
+        "src/world/pilot_steer.cpp": "b52",
+        "src/world/pilot_think.cpp": "kW2c",
+        "src/world/records.cpp": "b52 w06 w14 w16 w18 w2a",
+        "src/world/records.h": "b52 kW2c w06 w14 w16 w18 w2a",
+        "src/world/setup.cpp": "kDir1d1",
+        "src/world/shots.cpp": "kW80",
+        "src/world/shots.h": "kW80",
+    }),
+    **_names(_TITLE_MOVER, {
+        "src/world/update.cpp": "k6_73f6 k6_7c14",
+        "src/world/update.h": "k6_73f6 k6_7c14",
+    }),
+    **_names(_DEAD, {
+        "src/world/collide.h": "w10",
+        "src/world/defender_mover.cpp": "w0e",
+        "src/world/defenders.cpp": "w04 w06 w08 w0c w0e w10",
+        "src/world/defenders.h": "w04 w06 w08 w0c w0e w10",
+        "src/world/effects.h": "w14 w16",
+        "src/world/fuel_balls.cpp": "w10",
+        "src/world/shots.cpp": "kW6c kW6e",
+        "src/world/shots.h": "kW6c kW6e",
+        "src/world/world.h": "w0c",
+    }),
+    **_names(_STACK, {
+        "src/world/shots.cpp": "stack_1e",
+        "src/world/shots.h": "stack_1e",
+    }),
+    **_names(_READER, {
+        "src/desk/hooks.cpp": "byte_07 byte_08 byte_19 byte_1a",
+        "src/dialogs/dialogs.cpp": "byte_07 byte_08 byte_1a",
+        "src/formats/records.cpp": "byte_50 byte_51 dword_5c dword_60",
+        "src/formats/records.h": "byte_50 byte_51 dword_5c dword_60",
+        "src/formats/ships.cpp": "byte_07 byte_08 byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f word_15 word_17",
+        "src/formats/ships.h": "byte_07 byte_08 byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f word_15 word_17",
+        "src/hud/hooks.cpp": "byte_07 byte_08 byte_19 byte_1a",
+        "src/hud/wave_win32.cpp": "byte_07 byte_08 byte_19",
+        "src/world/hooks.cpp": "byte_1a byte_1c byte_1d byte_1e byte_1f",
+        "src/world/rating.cpp": "byte_1d",
+        "src/world/roster_build.cpp": "byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f",
+        "tools/isview/views.inc": "byte_07 byte_08 byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f word_15 word_17",
+    }),
+    **_names(_NUMBER, {
+        "src/desk/scene.cpp": "w13 w32",
+        "src/gfx/gfx.cpp": "set_colours_5500",
+        "src/gfx/gfx.h": "set_colours_5500",
+        "src/gfx/palette.h": "set_colours_5500",
+        "src/help/png.cpp": "append_be32",
+        "src/world/callin.cpp": "r02",
+        "src/world/effects.cpp": "d10 r32",
+        "src/world/flight.cpp": "d32",
+        "src/world/input.cpp": "within_150",
+        "src/world/viruses.cpp": "r100",
+    }),
+}
+
+
+def test_the_name_scan_tells_addresses_from_words_and_numbers():
+    found = ("seg12_7006 g_seg18_7b2 dg_1048 g_dg_5a4 w9e49 ba193 case_3fd4 k6_7c14 b5d w2a r98 b_ac wde rc2 a14d "
+             "byte_1c kW6c kDir1d1").split()
+    passed = ("turn_acc palette_fade shop_add race dead read rec fade add16 be32 s2341 wdc 0x3fd4 1'000 near_miss "
+              "kWing0 kDirPath kBlock x1 v32 hit_frame ambulance").split()
+    assert [name for _f, _line, name in find(ADDRESS_NAME, {"t.cpp": " ".join(found + passed)})] == found
+
+
+def test_no_identifier_is_an_address():
+    check(find(ADDRESS_NAME, code_files()), ADDRESS_NAMES_ALLOWED,
+          "an identifier named by an address or an offset; name it for what it does, or allow-list it as [OPEN]")
+
+
+# ---- fields: a record's offset is a named constant (CLAUDE.md, "Fields have names")
+
+# The accessors that take a byte offset into a record: the templates of record_bytes.h, pilot.h's
+# ship_ family, the word and byte methods of the record classes and of the hosts, and w, set_w, at.
+_ACCESSOR = re.compile(
+    r"\b(?:(?:set_)?(?:\w+_)?(?:s?byte|d?word)(?:_ref|_at|_b|_or_zero)?"
+    r"|(?:set_)?ship_s?[bwd]|sb_at|(?:set_)?w|at)(?:<\w+>)? ?\(")
+_HEX = re.compile(r"\b0x[0-9a-fA-F]")
+# The homes of raw offsets: the file readers, which state each offset once, and the templates.
+_OFFSET_HOMES = ("src/formats/", "src/world/record_bytes.h")
+# (file, accessor): why its literals stay.
+HEX_OFFSETS_ALLOWED: dict[tuple[str, str], str] = {
+    ("src/audio/opl3_driver.cpp", "w"): "writes a register of the OPL3 chip, not a record",
+    ("src/desk/scene.cpp", "raw_word"): "reads a scene resource's header; its three callers state each offset once",
+}
+
+
+def _arguments(code: str, start: int) -> list[str]:
+    """The arguments of the call whose list opens before `start`; a blanked literal is empty."""
+    args, depth, i = [""], 0, start
+    while i < len(code):
+        c = code[i]
+        depth += (c in "([{") - (c in ")]}")
+        if depth < 0:
+            break
+        if c == "," and depth == 0:
+            args.append("")
+        else:
+            args[-1] += c
+        i += 1
+    return [a.strip() for a in args]
+
+
+def hex_offsets(files: dict[str, str]) -> list[tuple[str, int, str]]:
+    """(file, line, accessor) of every accessor call with a hex literal in its offset: the last
+    argument of a reader, the last but one of a setter (a guard's address after them is a
+    literal, which the scan blanks). A value being written and a record's index are not
+    offsets."""
+    found = []
+    for file, code in files.items():
+        for m in _ACCESSOR.finditer(code):
+            name = re.match(r"\w+", m.group()).group()
+            args = [a for a in _arguments(code, m.end()) if a]
+            at = len(args) - (2 if name.startswith("set_") else 1)
+            if at >= 0 and _HEX.search(args[at]):
+                found.append((file, code.count("\n", 0, m.start()) + 1, name))
+    return found
+
+
+def test_the_offset_scan_reads_the_offset_argument_only():
+    code = ("ship_w(s, 0x82);\nset_ship_b(s, pw::kReaction, 0xff);\nset_ship_w(s, 0x82 + 2 * j, v);\n"
+            "weapon_word(0x10, ww::kSlot);\nd.set_byte(0x1d0, f(1, 2));\nset_record_word<ShipRecord>(s, 0x82, 1);\n"
+            "roster_byte(r, static_cast<int>(0x65 + k)) = 0;\nsb_at(S, 0x5d,  );\nd.word(\n    0x152);\n")
+    assert hex_offsets({"t.cpp": code}) == [
+        ("t.cpp", 1, "ship_w"), ("t.cpp", 3, "set_ship_w"), ("t.cpp", 5, "set_byte"), ("t.cpp", 6, "set_record_word"),
+        ("t.cpp", 7, "roster_byte"), ("t.cpp", 8, "sb_at"), ("t.cpp", 9, "word")]
+
+
+def test_no_record_offset_is_a_hex_literal_at_the_point_of_use():
+    files = {name: code for name, code in code_files().items() if not name.startswith(_OFFSET_HOMES)}
+    assert any("ship_w(" in code for code in files.values()), "the ship_ accessors are gone: mend _ACCESSOR"
+    check(hex_offsets(files), HEX_OFFSETS_ALLOWED,
+          "a record accessor called with a hex literal as the offset; use the member or a named constant")

@@ -8,6 +8,7 @@
 
 #include "doctest.h"
 #include "shell/rng.h"
+#include "world/design_words.h"
 #include "world/flight.h"
 #include "world/pilot.h"
 #include "world/pilot_orders.h"
@@ -37,8 +38,8 @@ public:
 
     std::int16_t design_word(int n, int off) override {
         if (n < 0 || n >= 8) return 0;
-        if (off == 0x38) return team[static_cast<std::size_t>(n)];
-        if (off == 0x1e) return tank[static_cast<std::size_t>(n)];
+        if (off == desw::kTeam) return team[static_cast<std::size_t>(n)];
+        if (off == desw::kTank) return tank[static_cast<std::size_t>(n)];
         return 0;
     }
     std::int16_t relation(int a, int b) override { return rel[static_cast<std::size_t>(a)][static_cast<std::size_t>(b)]; }
@@ -71,8 +72,8 @@ public:
     std::string pilot_name() override { return "PILOT"; }
     std::string shp_name(int n) override { return "SHP" + std::to_string(n); }
     void reactions(int) override {}
-    void seg13_9ae8(int) override {}
-    void seg13_9ce0(int) override {}
+    void defenders_return(int) override {}
+    void capture_command(int) override {}
 };
 
 struct Rig {
@@ -96,7 +97,7 @@ struct Rig {
             P.claim_rec(-1);
             P.called_for(-1);
             w.ships[static_cast<std::size_t>(i)].design_index = static_cast<std::int16_t>(i);
-            w.ships[static_cast<std::size_t>(i)].bec = 1;
+            w.ships[static_cast<std::size_t>(i)].alive = 1;
         }
         for (int p = 0; p < kPoolCount; ++p)
             if (w.pools.exists(p)) w.pools.set_in_use(p, 0);
@@ -146,7 +147,7 @@ TEST_CASE("seg4:0x8346: kind 3 against the own attack goal keeps the last kind; 
     REQUIRE(r.host.defenders.size() == 2);
     CHECK(r.host.defenders[0] == std::array<int, 3>{1, 14, 2});
     // The player in a player game (DGROUP:0x95bc != 0) sends no defenders [BYTES seg4:0x837c-0x8389].
-    r.g.demo = 1;
+    r.g.player_game = 1;
     CHECK(ship_reaction(r.c, 0, 14, 1, 5) == 1);
     CHECK(r.host.defenders.size() == 2);
     CHECK(ship_sb(r.s(0), pw::kReaction) == 5);
@@ -230,7 +231,7 @@ TEST_CASE("seg4:0x702e: the gates and the countdown") {
     r.host.team = {0, 1, 0, 0, 0, 0, 0, 0};
     Pilot P = r.p(1);
     CHECK(revenge_recall(r.c, 1) == 0);  // no memory of the player
-    P.ee(0, 1);
+    P.memory_kind(0, 1);
     P.revenge(0, 7);
     set_ship_w(r.s(1), pw::kCountdown, 4);
     CHECK(revenge_recall(r.c, 1) == 0);  // 4: message 0x88, then 3
@@ -245,10 +246,10 @@ TEST_CASE("seg4:0x702e: the gates and the countdown") {
 TEST_CASE("seg4:0x702e: an enemy of another team is taunted and attacked; three draws") {
     Rig r;
     r.host.team = {0, 1, 0, 0, 0, 0, 0, 0};  // the player team 0, ship 1 team 1
-    r.w.w934e = 10;
-    r.s(1).w26 = 80;
+    r.w.seconds = 10;
+    r.s(1).engine_health = 80;
     Pilot P = r.p(1);
-    P.ee(0, 1);       // "Attacked Me!" (849 + 1)
+    P.memory_kind(0, 1);  // "Attacked Me!" (849 + 1)
     P.revenge(0, 7);  // > 5, < 9
     P.cls(1);         // enemies byte 1 < 3: 669
     // rand() % 3 != 0 (a class name), then rand() & 1 even (remember), rand() & 1 odd (no "Hey!").
@@ -277,35 +278,35 @@ TEST_CASE("seg4:0x702e: an enemy of another team is taunted and attacked; three 
 TEST_CASE("seg4:0x702e: a killer of the team: the killer slot names it and is cleared; two draws") {
     Rig r;
     r.host.team = {0, 1, 0, 0, 0, 0, 0, 0};
-    r.w.w934e = 10;
+    r.w.seconds = 10;
     r.w.wave = 3;
-    r.s(1).w26 = 80;
+    r.s(1).engine_health = 80;
     r.s(0).roster_index = 5;
     Pilot P = r.p(1);
-    P.ee(0, 4);       // "Killed My Friend!"
+    P.memory_kind(0, 4);  // "Killed My Friend!"
     P.revenge(0, 7);
-    r.w.w4eec[3] = 5;  // team 1's first killer slot: roster record 5
+    r.w.killers[3] = 5;  // team 1's first killer slot: roster record 5
     ContactWords& cw = contact_words();
     const ContactWords saved = cw;
-    cw.w6b10[3] = 7;  // the dead ship's MASTER.SHP record
-    cw.w4fd0[3] = 1;  // killed in wave 1: 2 waves ago
+    cw.victim_designs[3] = 7;  // the dead ship's MASTER.SHP record
+    cw.killer_waves[3] = 1;  // killed in wave 1: 2 waves ago
     // rand() % 3 = 0 (the pilot name), no remember draw (found), rand() & 1 even ("Hey! ").
     r.rng.set_state(state_where([](is::shell::Rng& g) { return g.rand() % 3 == 0 && (g.rand() & 1) == 0; }));
     is::shell::Rng before = r.rng;
     CHECK(revenge_recall(r.c, 1) == 1);
     CHECK(draws(before, r.rng) == 2);
     CHECK(r.pg.taunt == "Hey! PILOT! You Killed a SHP7 2 <12518> Ago!");
-    CHECK(r.w.w4eec[3] == -1);
+    CHECK(r.w.killers[3] == -1);
     cw = saved;
 }
 
 TEST_CASE("seg4:0x702e: a large grudge becomes command 3; a teammate with a small memory is forgiven") {
     Rig r;
     r.host.team = {0, 1, 0, 0, 0, 0, 0, 0};
-    r.w.w934e = 10;
-    r.s(1).w26 = 80;
+    r.w.seconds = 10;
+    r.s(1).engine_health = 80;
     Pilot P = r.p(1);
-    P.ee(0, 2);
+    P.memory_kind(0, 2);
     P.revenge(0, 15);  // 14 <= 15 < 18: order 3
     CHECK(revenge_recall(r.c, 1) == 1);
     CHECK(P.order() == 3);
@@ -319,14 +320,14 @@ TEST_CASE("seg4:0x702e: a large grudge becomes command 3; a teammate with a smal
     // Ship 2 of team 0 with the player (team 0) in mind, memory 2: forgiven.
     Rig t;
     t.host.team = {0, 0, 0, 0, 0, 0, 0, 0};
-    t.w.w934e = 10;
-    t.s(2).w26 = 80;
+    t.w.seconds = 10;
+    t.s(2).engine_health = 80;
     Pilot Q = t.p(2);
-    Q.ee(0, 2);
+    Q.memory_kind(0, 2);
     Q.revenge(0, 7);
     t.g.last_ship = 2;
     CHECK(revenge_recall(t.c, 2) == 0);
-    CHECK(Q.ee(0) == 0);
+    CHECK(Q.memory_kind(0) == 0);
     CHECK(Q.revenge(0) == 0);
 }
 
@@ -450,7 +451,7 @@ TEST_CASE("seg13:0xa6bc: +0x94, the patrol's next ship, the warning, the escort,
     Rig r;
     r.host.team = {0, 7, 1, 0, 0, 0, 0, 0};
     Pilot E = r.p(1);
-    r.o(kPoolShips, 1).w36 = 0;  // the hook holds something: no doughnut search
+    r.o(kPoolShips, 1).held_pool = 0;  // the hook holds something: no doughnut search
     // Patrol: the watched ship 0 is fine but the deadline is near: the next ship after 0 that is
     // not an Enforcer is 2; +0x98 = now + 13000; follow it.
     E.order(0x14);
@@ -512,7 +513,7 @@ TEST_CASE("seg13:0xa6bc: a doughnut in flight is taken first") {
     Rig r;
     r.host.team = {0, 7, 1, 0, 0, 0, 0, 0};
     Pilot E = r.p(1);
-    r.o(kPoolShips, 1).w36 = -1;
+    r.o(kPoolShips, 1).held_pool = -1;
     r.w.pools.set_in_use(6, 2);
     r.w.pools.missile(0).weapon = 3;
     r.w.pools.missile(1).weapon = 0x10;
@@ -540,7 +541,7 @@ TEST_CASE("seg13:0x7b40: message 3, the order cleared in Action mode, the attitu
     CHECK(r.host.msgs[0].rec == 1);
     CHECK(r.host.msgs[0].code == 3);
     CHECK(P.order() == 0);                        // Action mode [BYTES seg13:0x7b5d-0x7b6a]
-    CHECK(ship_w(r.s(1), 0x62 + 2 * 0) > 0);      // A(k, P) moved by ds = 0x41 > 0
+    CHECK(ship_w(r.s(1), pw::kAttitude0 + 2 * 0) > 0);  // A(k, P) moved by ds = 0x41 > 0
     // In Strategy mode (DGROUP:0x9134 != 0) the order stays.
     Rig s;
     s.host.team = r.host.team;
@@ -550,6 +551,6 @@ TEST_CASE("seg13:0x7b40: message 3, the order cleared in Action mode, the attitu
     Q.order_pool(9);  // against a virus: seg13:0x2714(k, P, 10, 0x16, 0, 6)
     bidding_report(s.c, 2);
     CHECK(Q.order() == 4);
-    CHECK(ship_w(s.s(2), 0x62 + 2 * 0) > 0);
-    CHECK(ship_w(s.s(2), 0x62 + 2 * 0) < ship_w(r.s(1), 0x62 + 2 * 0));  // 0x16 against 0x41
+    CHECK(ship_w(s.s(2), pw::kAttitude0 + 2 * 0) > 0);
+    CHECK(ship_w(s.s(2), pw::kAttitude0 + 2 * 0) < ship_w(r.s(1), pw::kAttitude0 + 2 * 0));  // 0x16 against 0x41
 }

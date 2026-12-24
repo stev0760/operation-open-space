@@ -152,7 +152,7 @@ public:
 };
 
 // seg13:0x563c(ctrl, alt) [BYTES seg13:0x563c-0x57ab].
-int watch_key_563c(WatchHost& h, bool ctrl, bool alt);
+int watch_key(WatchHost& h, bool ctrl, bool alt);
 // seg13:0x57ac's text: seg3:0x1542(0, pool, rec, buf, 0) cased by seg11:0x3fd4(buf, 2), and for a
 // ship " - " and seg17:0x8e60(rec) cased the same way [BYTES seg13:0x57ac-0x584f].
 std::string watch_title(WatchHost& h);

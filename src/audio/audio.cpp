@@ -51,7 +51,7 @@ std::unique_ptr<System> g;
 
 // The INSPACE globals the setters keep while no session exists (M7 fixer).
 int g_area_w = 640, g_area_h = 480;  // DGROUP:0x90ea, DGROUP:0x90ec until the first set_area
-int g_mix_920a = 1;                  // DGROUP:0x920a, default 1 [BYTES seg6:0xc9c]
+int g_mix_channels = 1;              // DGROUP:0x920a, default 1 [BYTES seg6:0xc9c]
 // The wave's sources (set_world_source), kept across init (M4 s1 fixer).
 std::function<bool(int, int, int, int&, int&)> g_source;
 std::function<void(int&, int&)> g_to_view;
@@ -126,7 +126,7 @@ bool init(const Settings& in, assets::AssetStore& store, void* hwnd_notify) {
 
     g->engine.on_music_volume = [](int) { glue::music_refresh_volume(); };
     g->engine.on_music_focus = [](bool gained) { glue::music_focus(gained); };
-    g->engine.world().mix_channels = g_mix_920a;
+    g->engine.world().mix_channels = g_mix_channels;
     g->engine.world().area_w = g_area_w;
     g->engine.world().area_h = g_area_h;
     apply_world_source(g->engine.world());
@@ -205,7 +205,7 @@ bool last_call(int& q, bool& played) {
 }
 
 void set_inspace_mix_channels(int n) {
-    g_mix_920a = n;
+    g_mix_channels = n;
     if (g) g->engine.world().mix_channels = n;
 }
 
@@ -217,19 +217,19 @@ int capability() { return g ? g->engine.capability() : 0; }
 
 int play(int id) {
     if (!g) return 0;
-    return g->engine.wrap_744c(id, g->now());
+    return g->engine.play(id, g->now());
 }
 
 int play_at(int id, int x, int y, int mode, std::uint32_t now) {
     if (!g) return 0;
     g->sync(now);
-    return g->engine.wrap_754a(id, x, y, mode, now);
+    return g->engine.play_at(id, x, y, mode, now);
 }
 
 void frame(int, int, std::uint32_t now) {
     if (!g) return;
     g->sync(now);
-    g->engine.wrap_7b48(now);
+    g->engine.frame(now);
 }
 
 void music(int track, int wait) {

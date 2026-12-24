@@ -115,14 +115,14 @@ void HallGdi::jet_frames(bool dead, shell::Rng& rng) {
     gfx::VisitShipArt look = ship_look_slot()();
     detail_ = look.detail;
     look.dead = false;  // the marks are drawn here (dead_ship_marks)
-    const gfx::LaunchShip sh = gfx::ship_20ca(*g, look, todo_);
+    const gfx::LaunchShip sh = gfx::build_visit_ship(*g, look, todo_);
     body_ = sh.body;
     square_ = sh.square;
     flameless_ = sh.flameless;
     sz_ = sh.ok() ? sh.s : 0;
     if (dead && square_ && flameless_ && sz_ > 0) {
         // seg15:0x20ca calls seg15:0x28b2 inside its thrust-over and thrust-behind paths [BYTES
-        // seg15:0x23b3 seg15:0x27c3]; the port draws the marks after gfx::ship_20ca, which on the
+        // seg15:0x23b3 seg15:0x27c3]; the port draws the marks after gfx::build_visit_ship, which on the
         // thrust-over path is after the flame (step 6) instead of before it [DESIGN] (binding
         // request: the call inside gfx/launch_ship.cpp's `dead`).
         dead_ship_marks(square_->hdc(), flameless_->hdc(), gfx::kLaunchK, sz_, rng, todo_);
@@ -149,7 +149,7 @@ void HallGdi::free_frames() {
 
 // seg15:0x3caa(first): the same routine as the visit's (src/hud/visit_win32.cpp VisitGdi::incoming,
 // s6-scene-verify.md claims 61-68), over the scene DC of scene 110 [BYTES seg15:0x3cc6-0x4540].
-int HallGdi::incoming(int first, int d92d6, int d92d8, int d92de) {
+int HallGdi::incoming(int first, int end_y, int start_y, int clip_bottom) {
     gfx::Gfx* g = gfx_();
     HDC s = screen();
     Jet& j = jet_;
@@ -157,13 +157,13 @@ int HallGdi::incoming(int first, int d92d6, int d92d8, int d92de) {
     const int W = g->logical_width();
     const Frame& f0 = tab_[0];
     if (first != 0) {
-        d92d6_ = d92d6;
-        d92d8_ = d92d8;
-        j.y10 = lo16(10 * d92d8);
+        end_y_ = end_y;
+        start_y_ = start_y;
+        j.y10 = lo16(10 * start_y);
         j.phase = 0;
-        j.clip = {0, 0, W, d92de};
+        j.clip = {0, 0, W, clip_bottom};
         work_ = g->create_image(f0.w, f0.h + 15);
-        j.step = idiv16(lo16(d92d8 - d92d6), 16);
+        j.step = idiv16(lo16(start_y - end_y), 16);
         j.speed = 150;
         j.idx = 0;
         j.level = 100;
@@ -199,10 +199,10 @@ int HallGdi::incoming(int first, int d92d6, int d92d8, int d92de) {
         frame(tab_[15], 2);
         BitBlt(s, r.left, r.top, r.right - r.left, r.bottom - r.top, w, 0, 0, SRCCOPY);
         j.y10 = lo16(j.y10 + idiv16(lo16(2 * j.speed), 20));
-        return j.y10 > lo16(10 * (d92d6_ + 44)) ? 1 : 0;
+        return j.y10 > lo16(10 * (end_y_ + 44)) ? 1 : 0;
     }
     const int old = j.idx;
-    j.idx = std::clamp<int>(idiv16(lo16(idiv16(lo16(j.y10), -10) + d92d8_ - 55), lo16(j.step)), 0, 15);
+    j.idx = std::clamp<int>(idiv16(lo16(idiv16(lo16(j.y10), -10) + start_y_ - 55), lo16(j.step)), 0, 15);
     const int y = idiv16(lo16(j.y10), 10);
     if (first != 0) j.prevy = y;
     if (old < j.idx && j.phase == 0) {
@@ -224,7 +224,7 @@ int HallGdi::incoming(int first, int d92d6, int d92d8, int d92de) {
     BitBlt(s, r.left, r.top, r.right - r.left, r.bottom - r.top, w, 0, 0, SRCCOPY);
     j.prevy = y;
     j.y10 = lo16(j.y10 + idiv16(lo16(2 * j.speed), -3));
-    if (j.y10 < lo16(10 * d92d6_)) {
+    if (j.y10 < lo16(10 * end_y_)) {
         j.y10 = lo16(j.y10 - 20);
         j.speed = 200;
         j.phase = 1;

@@ -40,10 +40,10 @@ struct Host : EffectHost {
     }
     std::int16_t* b0c = nullptr;  // DGROUP:0xb0c as the dispatcher would read it
     std::vector<int> b0c_seen;
-    void seg11_aece() override { calls.push_back({"aece"}); }
+    void perspective_shift() override { calls.push_back({"aece"}); }
     std::int16_t design_kind(int) override { return kind; }
     void destroy(int p, int r) override { calls.push_back({"destroy", p, r}); }
-    void seg7_2080(int p, int a) override { calls.push_back({"2080", p, a}); }
+    void recount_in_use(int p, int a) override { calls.push_back({"2080", p, a}); }
     int count(const std::string& w) const {
         int n = 0;
         for (const Call& c : calls) n += c.what == w;
@@ -59,16 +59,16 @@ struct Fixture {
     is::shell::Rng rng;
     RecordingBlitter out;
     ImageSlotTable images{};
-    std::int16_t d943a = 0, d943c = 0;
+    std::int16_t collider_pool = 0, collider_rec = 0;
     EffectCtx c{w, st, in, host, rng, &out, &images,
                 [](std::int16_t x, std::int16_t y) {
                     return Point16{static_cast<std::int16_t>(x >> 3), static_cast<std::int16_t>(y >> 3)};
                 },
-                &d943a, &d943c};
-    std::int16_t b0c = 1;  // CollideGlobals::w0b0c, the dispatcher's DGROUP:0xb0c
+                &collider_pool, &collider_rec};
+    std::int16_t b0c = 1;  // CollideGlobals::hit_alerts, the dispatcher's DGROUP:0xb0c
 
     Fixture() {
-        c.dg_b0c = &b0c;
+        c.hit_alerts = &b0c;
         host.b0c = &b0c;
         clear_effects(w.effects);
         w.W = 1024;
@@ -116,8 +116,8 @@ TEST_CASE("effects: a 10-frame entry draws 8 fireballs, blacks out at 9 and is f
     f.w.pools.rec(3, 2).y = 1600;
     f.in.dg_1318 = 7;  // no blast here
     entry(f, 3, 4, 3, 2, 200, 150);
-    f.w.w9430 = 1;
-    f.w.w9434 = 3;
+    f.w.effect_count = 1;
+    f.w.last_effect = 3;
     for (int call = 1; call <= 8; ++call) {
         CAPTURE(call);
         f.out.calls.clear();
@@ -135,10 +135,10 @@ TEST_CASE("effects: a 10-frame entry draws 8 fireballs, blacks out at 9 and is f
     CHECK(f.out.calls[0] == pat_blt_call(kDcWindow, 200 - 26, 150 - 26, 52, 52, kBlackness));
     CHECK(f.out.calls[1] == pat_blt_call(kDcWindow, 100, 200, 22, 22, kBlackness));  // the source
     CHECK(f.w.effects[3].frame == kEffectFree);
-    CHECK(f.w.w9434 == 0);
-    CHECK(f.w.w9430 == 0);
+    CHECK(f.w.last_effect == 0);
+    CHECK(f.w.effect_count == 0);
     // The player (ship 0) is in play and alive: seg7:0x1208 (verified claim 11, extra).
-    f.w.ships[0].bec = 1;
+    f.w.ships[0].alive = 1;
     entry(f, 3, 4, 3, 2, 200, 150);
     f.w.effects[3].frame = 9;
     f.host.calls.clear();
@@ -158,10 +158,10 @@ TEST_CASE("effects: the rescan keeps the highest busy index and DGROUP:0x9430 fl
     entry(f, 2, 4, 3, 0, 10, 10);
     entry(f, 5, 4, 3, 0, 10, 10);
     f.w.effects[2].frame = 9;
-    f.w.w9430 = 0;
+    f.w.effect_count = 0;
     effect_frame(f.c, 2);
-    CHECK(f.w.w9434 == 5);
-    CHECK(f.w.w9430 == 0);
+    CHECK(f.w.last_effect == 5);
+    CHECK(f.w.effect_count == 0);
     // A type-0xff06 entry's last frame draws nothing; a type > 5 at an index >= 4 (no creator
     // makes one) skips the piece branch and still counts its frame [DESIGN].
     entry(f, 7, kEffectTypeFF06, 3, 0, 10, 10);
@@ -194,8 +194,8 @@ TEST_CASE("effects: type 1 waits for its start, then plays KABOOM at its world p
     effect_frame(f.c, 0);
     REQUIRE(f.host.calls.size() == 1);
     CHECK(f.host.calls[0] == Call{"sound", 0x45, 0, 0, 3});
-    CHECK(f.st.dg_5144 == 1234);
-    CHECK(f.st.dg_5146 == 5678);
+    CHECK(f.st.sound_x == 1234);
+    CHECK(f.st.sound_y == 5678);
     CHECK(f.w.effects[0].frame == 2);
     // Type 1 has no blast at frame 6 and no 0x6a or source blackout on its last frame.
     f.w.effects[0].frame = 6;
@@ -215,7 +215,7 @@ TEST_CASE("effects: seg16:0x8e4, the ship's 8 entries, its state and the player'
     o.scr_y = 200;
     o.x = 4000;
     o.y = 5000;
-    f.w.ships[0].bec = 1;
+    f.w.ships[0].alive = 1;
     f.w.rating = 1000;
     f.w.pools.rec(11, 0).state = 1;  // a free pod record
     f.w.pools.set_allocated(11, 10);
@@ -241,13 +241,13 @@ TEST_CASE("effects: seg16:0x8e4, the ship's 8 entries, its state and the player'
         CHECK(f.st.sides.point[static_cast<std::size_t>(k)].y == 5000 + 0x80);
     }
     CHECK(f.rng.state() == expect.state());
-    CHECK(f.w.w9430 == 8);
-    CHECK(f.w.w9434 == 0);  // not written by seg16:0x8e4 (verified claim 4)
-    CHECK(f.w.ships[0].be2 == 1);
-    CHECK(f.w.ships[0].bec == 0);
+    CHECK(f.w.effect_count == 8);
+    CHECK(f.w.last_effect == 0);  // not written by seg16:0x8e4 (verified claim 4)
+    CHECK(f.w.ships[0].tumbling == 1);
+    CHECK(f.w.ships[0].alive == 0);
     CHECK(o.angle == 1);
     CHECK(f.w.ships[0].lockout.get() == f.in.now + 6000);
-    CHECK(f.w.w1e84 == f.in.now + 8000);
+    CHECK(f.w.scores_due == f.in.now + 8000);
     CHECK(f.w.rating == 800);
     // The sounds: 0x6a from seg13:0x4710, then KABOOM [ORACLE core-0001] (0x45 at the death).
     std::vector<int> sounds;
@@ -263,13 +263,13 @@ TEST_CASE("effects: only entry 0 animates while DGROUP:0x9434 stays 0; the rest 
     Fixture f;
     f.in.dg_1318 = 7;
     f.w.pools.set_allocated(11, 0);
-    f.w.ships[0].bec = 1;
+    f.w.ships[0].alive = 1;
     ship_destroyed(f.c, kPoolShips, 0);
     int frames = 0;
     // The pass's loop k = 0 ... DGROUP:0x9434 while DGROUP:0x9430 > 0 (seg7:0x979-0x991).
     while (f.w.effects[0].frame != kEffectFree && frames < 20) {
-        if (f.w.w9430 > 0)
-            for (int k = 0; k <= f.w.w9434; ++k) effect_frame(f.c, k);
+        if (f.w.effect_count > 0)
+            for (int k = 0; k <= f.w.last_effect; ++k) effect_frame(f.c, k);
         f.in.now += 28;
         ++frames;
     }
@@ -281,48 +281,48 @@ TEST_CASE("effects: only entry 0 animates while DGROUP:0x9434 stays 0; the rest 
     int kabooms = 0;
     for (const Call& c : f.host.calls) kabooms += c == Call{"sound", 0x45, 0, 0, 3};
     CHECK(kabooms == 7);
-    CHECK(f.w.w9434 == 7);
-    CHECK(f.w.w9430 == 7);
+    CHECK(f.w.last_effect == 7);
+    CHECK(f.w.effect_count == 7);
 }
 
 TEST_CASE("effects: the demo player's death and the duel's DGROUP:0x668a") {
     Fixture f;
     f.w.player_game = 0;
     f.w.rating = 1001;
-    f.w.ships[0].bec = 1;
+    f.w.ships[0].alive = 1;
     f.w.pools.set_allocated(11, 0);
     ship_destroyed(f.c, kPoolShips, 0);
-    CHECK(f.w.w1e84 == 0);
-    CHECK(f.w.w1e80 == f.in.now + 8000);
-    CHECK(f.st.dg_95a8 == 1);
+    CHECK(f.w.scores_due == 0);
+    CHECK(f.w.wave_end_due == f.in.now + 8000);
+    CHECK(f.st.demo_death == 1);
     CHECK(f.w.rating == 500);
     CHECK(f.host.count("aece") == 1);
     // Byte +0x147 = 1 outside the seg18 mode: nothing.
     Fixture g;
-    g.w.ships[1].radar_hide = 1;
+    g.w.ships[1].held_by_ambulance = 1;
     ship_destroyed(g.c, kPoolShips, 1);
     CHECK(g.host.calls.empty());
-    CHECK(g.w.w9430 == 0);
+    CHECK(g.w.effect_count == 0);
     // A duel: a computer ship dies while the player lives in play: no -1.
     Fixture d;
     d.w.kind = 7;
     d.w.pools.set_allocated(11, 0);
-    d.w.ships[0].bec = 1;
-    d.w.ships[1].bec = 1;
-    d.w.gate[0].w12 = 1;
+    d.w.ships[0].alive = 1;
+    d.w.ships[1].alive = 1;
+    d.w.gate[0].speed = 1;
     ship_destroyed(d.c, kPoolShips, 1);
     // The loop leaves the player out, so with ship 1 dead no live ship clears the flag.
-    CHECK(d.w.gate[0].w12 == -1);
+    CHECK(d.w.gate[0].speed == -1);
     // With a third live ship in play the flag drops.
     Fixture e;
     e.w.kind = 7;
     e.w.last_ship = 2;
     e.w.pools.set_allocated(11, 0);
-    e.w.ships[1].bec = 1;
-    e.w.ships[2].bec = 1;
-    e.w.gate[0].w12 = 1;
+    e.w.ships[1].alive = 1;
+    e.w.ships[2].alive = 1;
+    e.w.gate[0].speed = 1;
     ship_destroyed(e.c, kPoolShips, 1);
-    CHECK(e.w.gate[0].w12 == 1);
+    CHECK(e.w.gate[0].speed == 1);
 }
 
 TEST_CASE("effects: seg12:0x274a's fragment count") {
@@ -374,10 +374,10 @@ TEST_CASE("effects: seg12:0x274a, the fragments' rand() order, the player's 1500
         CHECK(f.st.sides.centre[static_cast<std::size_t>(j)].x == px >> 3);
     }
     CHECK(f.rng.state() == expect.state());
-    CHECK(f.w.w9430 == n);
-    CHECK(f.w.w9434 == n - 1);
+    CHECK(f.w.effect_count == n);
+    CHECK(f.w.last_effect == n - 1);
     CHECK(o.state == 1);
-    CHECK(f.w.w1e84 == f.in.now + 1500);
+    CHECK(f.w.scores_due == f.in.now + 1500);
     CHECK(f.host.calls.back() == Call{"sound", 0x45, kPoolShips, 0, 1});
     REQUIRE(f.out.calls.size() == 1);
     CHECK(f.out.calls[0] == pat_blt_call(kDcWindow, 40, 50, 22, 22, kBlackness));
@@ -402,7 +402,7 @@ TEST_CASE("effects: the blast seg8:0x5ab0 (core.md The blast, C001-C007)") {
     // A = ((9·600 / 100)·15) / ((350/25 + 25) >> 1) = (54·15)/19 = 42.
     CHECK(f.host.calls[0] == Call{"hit", 3, 0, kPoolShips, 0, -42});
     CHECK(r.flame == 4);  // +2, +2 more under 150
-    CHECK(f.d943a == kPoolShips);
+    CHECK(f.collider_pool == kPoolShips);
     // DGROUP:0xb0c: 0 during the dispatcher call when the frame counter is not 0, 1 after it;
     // the dispatcher reads the same word (M4 s4 fixer, C006, C084) [BYTES seg8:0x5b88-0x5bb8].
     REQUIRE(f.host.b0c_seen.size() == 1);
@@ -690,7 +690,7 @@ TEST_CASE("effects: a step-2 spark: nine PATCOPY squares of brush 15 + b, 4 px a
     ShotState shots;
     f.c.shots = &shots;
     for (int n = 0; n < kEffectBrushes; ++n) f.st.brushes[static_cast<std::size_t>(n)] = static_cast<BrushId>(0x300 + n);
-    f.st.dg_b6a = 1;
+    f.st.colour_offset = 1;
     // The barrel's head at (4936, 1064): squares from (4936 + 8 + 16j) / 8 = 618 + 2j.
     piece_entry(f, 0, 7, kPieceShotPool, 4, 14, 2, 15, 2);
     f.st.sides.point[0] = EffectPoint{4936, 1064};
@@ -716,7 +716,7 @@ TEST_CASE("effects: a step-2 spark: nine PATCOPY squares of brush 15 + b, 4 px a
         }
     CHECK(kEffectBrushColours[16] == 0x0000c4u);
     // Next frame, b = 2: brush 17.
-    f.st.dg_b6a = 2;
+    f.st.colour_offset = 2;
     f.out.calls.clear();
     effect_frame(f.c, 0);
     CHECK(f.out.calls[0].brush == 0x300 + 17);
@@ -748,14 +748,14 @@ TEST_CASE("effects: seg8:0x82c6's colour cycle 1, 2, 3, 4, 3, 2, 1, 0, 1 at 61 m
     for (int k = 0; k < 9; ++k) {
         now += 61;
         effect_colour_cycle(st, now);
-        seen.push_back(st.dg_b6a);
+        seen.push_back(st.colour_offset);
     }
     CHECK(seen == std::vector<int>{1, 2, 3, 4, 3, 2, 1, 0, 1});
     // 60 ms is not enough (`jbe`).
     effect_colour_cycle(st, now + 60);
-    CHECK(st.dg_b6a == 1);
+    CHECK(st.colour_offset == 1);
     effect_colour_cycle(st, now + 61);
-    CHECK(st.dg_b6a == 2);
+    CHECK(st.colour_offset == 2);
 }
 
 TEST_CASE("effects: seg10:0x4b2e's 20 brushes DGROUP:0x576c (verified claim 31)") {

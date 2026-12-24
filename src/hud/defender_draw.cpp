@@ -7,18 +7,18 @@
 
 namespace is::hud {
 
-PoolPicture plan_pool_picture(const CellInputs& in, int entry_state, int b6a) {
+PoolPicture plan_pool_picture(const CellInputs& in, int entry_state, int colour_offset) {
     PoolPicture c;
     if (in.pool != kDefenderPool && in.pool != 9) return c;
     const int s = in.scale;
     std::int16_t a = lo16(lo16(in.obj.extent) >> 3);  // sar ax, 3 [BYTES seg13:0x5c40-0x5c47]
     const std::int16_t size = lo16(in.obj.size), gap = lo16(in.obj.gap);  // [BYTES seg13:0x5c4a-0x5c55]
     // [bp-0x18]: +0x28·(gap + size) + gap, 16-bit `imul` [BYTES seg13:0x5c73-0x5c90]
-    c.sx = lo16(lo16(lo16(in.obj_w28) * lo16(gap + size)) + gap);
+    c.sx = lo16(lo16(lo16(in.obj_frame) * lo16(gap + size)) + gap);
     c.sy = lo16(in.obj.src_y);  // [BYTES seg13:0x5c58]
     if (in.pool == kDefenderPool) {
         c.slot = kDefenderSheetSlot;  // [bp-4] = 0 [BYTES seg13:0x5cb0]
-        const std::int16_t n = lo16(entry_state + b6a);  // [BYTES seg13:0x5cbc-0x5cc6]
+        const std::int16_t n = lo16(entry_state + colour_offset);  // [BYTES seg13:0x5cbc-0x5cc6]
         c.brush = n >= 0 && n < world::kEffectBrushes ? n : -1;
         if (c.brush < 0) {
             // An index outside the 20 words of DGROUP:0x576c reads a word next to the table as a
@@ -55,20 +55,20 @@ std::string cut_code(const std::string& s) { return s.size() >= 2 ? s.substr(0, 
 TargetLines defender_target_lines(const std::string& name154, const std::string& s2210, int owner_pool,
                                   int owner_rec, const std::string& name152, const std::string& owner_design) {
     TargetLines t;  // DGROUP:0x960a and DGROUP:0x9628 emptied [BYTES seg3:0x1b1-0x1c6]
-    t.t8718 = cut_code(name154) + s2210;  // [BYTES seg3:0x2f8-0x329 seg3:0x41f-0x428]
+    t.target_name = cut_code(name154) + s2210;  // [BYTES seg3:0x2f8-0x329 seg3:0x41f-0x428]
     if (lo16(owner_pool) == 0) {
         // LoadString(152) into DGROUP:0x960a, its last two bytes cut, seg6:0xf1a(owner rec)
         // appended [BYTES seg3:0x339-0x372 seg3:0x2ac-0x2b1]
-        t.t960a = cut_code(name152) + std::to_string(lo16(owner_rec));
+        t.target_affiliation = cut_code(name152) + std::to_string(lo16(owner_rec));
     } else {
-        t.t960a = owner_design;  // lstrcpy(DGROUP:0x960a, DGROUP:0x9742 + 0xad·n) [BYTES seg3:0x375-0x38e]
+        t.target_affiliation = owner_design;  // lstrcpy(DGROUP:0x960a, DGROUP:0x9742 + 0xad·n) [BYTES seg3:0x375-0x38e]
     }
     return t;
 }
 
 TargetLines virus_target_lines(const std::string& name170) {
     TargetLines t;
-    t.t8718 = cut_code(name170);  // [BYTES seg3:0x3d7-0x3db seg3:0x40b-0x428]
+    t.target_name = cut_code(name170);  // [BYTES seg3:0x3d7-0x3db seg3:0x40b-0x428]
     return t;
 }
 

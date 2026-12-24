@@ -330,12 +330,14 @@ struct SpriteGlobals {
     std::int16_t player = 0;             // DGROUP:0x9646
     std::int16_t play_w = 0;             // W, DGROUP:0x90ea
     std::int16_t play_h = 0;             // H, DGROUP:0x90ec
-    std::int16_t dg_951a = 0;            // DGROUP:0x951a: not 0 lets the player move on screen [OPEN]
-    std::int16_t dg_238c = 0;            // DGROUP:0x238c: screen shake on [BYTES seg8:0x0]
-    std::int16_t dg_238e = 0;            // DGROUP:0x238e: re-pin the player once; cleared here
-    std::int16_t dg_952e = 0;            // DGROUP:0x952e: a ship index of the kind-3/6 modes [OPEN]
-    std::int16_t dg_9e47 = 0;            // DGROUP:0x9e47 [OPEN]
-    std::int16_t dg_9e49 = 0;            // DGROUP:0x9e49: special-wave kind [OPEN]
+    std::int16_t autopilot = 0;          // DGROUP:0x951a: not 0 while the view pans or the computer flies
+                                         // the player's ship; the player then moves on screen
+    std::int16_t shake_vx = 0;           // DGROUP:0x238c, the shake's x velocity: the view shakes while not 0 [BYTES seg8:0x0]
+    std::int16_t shake_vy = 0;           // DGROUP:0x238e, its y velocity; the sprite routine also reads it as
+                                         // "re-pin the player once" and clears it [BYTES seg8:0xc75]
+    std::int16_t served_ship = 0;        // DGROUP:0x952e, the ship the ambulance is serving, -1 when idle
+    std::int16_t lift = 0;               // DGROUP:0x9e47, the ambulance's lift, 0 ... 15
+    std::int16_t amb_state = 0;          // DGROUP:0x9e49, the ambulance's state 0 ... 10
     std::int16_t dg_913a = 0;            // DGROUP:0x913a [OPEN]
     std::int16_t dg_913c = 0;            // DGROUP:0x913c [OPEN]
     BrushId player_mask_brush = 0;       // DGROUP:0x5ea8, the 0x00A000C9 PatBlt's brush (WaveGraphics::mask)

@@ -4,7 +4,6 @@
 
 #include "base/arith16.h"
 #include "base/text.h"
-#include "intro/texts.h"
 
 namespace is::nav {
 
@@ -131,7 +130,7 @@ std::string format(Strings& s, const std::string& fmt, const std::vector<int>& a
     return out;
 }
 
-std::string status_display(const std::string& raw) { return intro::case_rule(raw, 3); }
+std::string status_display(const std::string& raw) { return case_rule(raw, 3); }
 
 RowKind classify(const std::string& dir, Strings& s) {
     // DGROUP:0x6990 without its last byte; strings at most 39 bytes [BYTES seg6:0x55a4 seg6:0x55bd]

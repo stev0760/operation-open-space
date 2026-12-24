@@ -12,6 +12,7 @@
 #include "doctest.h"
 #include "shell/rng.h"
 #include "world/callin.h"
+#include "world/pilot.h"
 #include "world/player_sheet.h"
 #include "world/ship_entry.h"
 #include "world/update.h"
@@ -57,9 +58,9 @@ struct TestHost final : CallInHost {
         log.push_back("build_roster " + std::to_string(mode));
         if (on_build) on_build(mode);
     }
-    void seg11_238e() override { log.push_back("seg11_238e"); }
-    void seg4_8346(int ship, int pool, int rec, int code) override {
-        log.push_back("seg4_8346 " + std::to_string(ship) + " " + std::to_string(pool) + " " + std::to_string(rec) +
+    void info_paint_now() override { log.push_back("info_paint_now"); }
+    void ship_reaction(int ship, int pool, int rec, int code) override {
+        log.push_back("ship_reaction " + std::to_string(ship) + " " + std::to_string(pool) + " " + std::to_string(rec) +
                       " " + std::to_string(code));
     }
     Point16 screen_to_world(std::int16_t sx, std::int16_t sy) override {
@@ -87,8 +88,8 @@ void two_ship_wave(World& w) {
     w.gate[1].width = 1000;
     for (int i = 0; i < kShipCount; ++i) {
         w.ships[static_cast<std::size_t>(i)].design_index = static_cast<std::int16_t>(i);
-        w.ships[static_cast<std::size_t>(i)].bec = 1;
-        set_byte_at(w.ships[static_cast<std::size_t>(i)], 0xcd, 0xff);
+        w.ships[static_cast<std::size_t>(i)].alive = 1;
+        w.ships[static_cast<std::size_t>(i)].called_for = -1;
         w.pools.rec(kPoolShips, i).size = 33;
         w.pools.rec(kPoolShips, i).gap = 6;
     }
@@ -135,10 +136,10 @@ TEST_CASE("call-in: kind 0x16 with no Patrol present builds a ship, enters it at
         CHECK(mode == kCallInPatrol);
         w.last_ship = 2;
         w.design_ratings[2].team = 7;
-        set_byte_at(w.ships[2], 0x5e, 2);
+        set_ship_sb(w.ships[2], pw::kClass, 2);
         w.design_ratings[2].captures = 1;
     };
-    w.w992 = 5;
+    w.budget_spent = 5;
     const std::int16_t r = call_in(w, h, 0, kCallInPatrol, 0x6d, &music_due);
     // [BYTES seg13:0xae53-0xae5d]: AX = lo16(now + 12000)
     CHECK(r == static_cast<std::int16_t>((100000u + 12000u) & 0xffffu));
@@ -150,27 +151,25 @@ TEST_CASE("call-in: kind 0x16 with no Patrol present builds a ship, enters it at
     CHECK(o.x == callin_gate_x(post_x(w, g), post_size(w, g), 33, w.gate[static_cast<std::size_t>(g)].width));
     CHECK(o.src_y == 6);          // +0x12 = +0x24 [BYTES seg13:0xb47d]
     CHECK(o.owner_pool == -1);    // +0x32 [BYTES seg13:0xb498]
-    CHECK(o.w36 == -1);
+    CHECK(o.held_pool == -1);
     const ShipRecord& s = w.ships[2];
-    CHECK(s.w52 == 0x14);  // activity [BYTES seg13:0xb04d seg13:0xb5fd]
-    CHECK(s.w54 == 14);
-    CHECK(s.w56 == 0);
-    CHECK(s.w32 == 14);
-    CHECK(s.w34 == 0);
-    CHECK(s.d94.get() == 100000u);
-    CHECK(s.w58 == 2);  // [bp-6], the old DGROUP:0x9316 + 1
-    CHECK(sbyte_at(s, 0xed) == 1);
-    CHECK(s.w38 == 3);
-    CHECK(sbyte_at(s, 0xcd) == 0);
-    CHECK(static_cast<std::uint32_t>(static_cast<std::uint16_t>(word_at(s, 0x98))) +
-              (static_cast<std::uint32_t>(static_cast<std::uint16_t>(word_at(s, 0x9a))) << 16) ==
-          105000u);
+    CHECK(s.order == 0x14);  // activity [BYTES seg13:0xb04d seg13:0xb5fd]
+    CHECK(s.order_pool == 14);
+    CHECK(s.order_rec == 0);
+    CHECK(s.goal_pool == 14);
+    CHECK(s.goal_rec == 0);
+    CHECK(s.replan_at.get() == 100000u);
+    CHECK(s.order_by == 2);  // [bp-6], the old DGROUP:0x9316 + 1
+    CHECK(s.one_shot == 1);
+    CHECK(s.goal_act == 3);
+    CHECK(s.called_for == 0);
+    CHECK(s.order_until.get() == 105000u);
     CHECK(w.design_ratings[2].captures == 0);  // design word +0x42 = 0 [BYTES seg13:0xb63a]
     CHECK(h.called == 1);                      // DGROUP:0x964c [BYTES seg13:0xb644]
     CHECK(h.frame_set == 77u);                 // DGROUP:0x8e2c [BYTES seg13:0xb6e0]
-    CHECK(w.w992 == 15);                       // [BYTES seg13:0xb462]
+    CHECK(w.budget_spent == 15);                       // [BYTES seg13:0xb462]
     // The order of the calls [BYTES seg13:0xb3fa-0xb5f1 seg13:0xae4e]
-    const std::vector<std::string> want = {"designs_begin", "message 0 7 0 109", "seg11_238e", "build_roster 22",
+    const std::vector<std::string> want = {"designs_begin", "message 0 7 0 109", "info_paint_now", "build_roster 22",
                                            "designs_end",   "sound 39 14 2 1",   "entered 2",  "music 2 0"};
     CHECK(h.log == want);
     CHECK(h.r.state() != 0);
@@ -181,7 +180,7 @@ TEST_CASE("call-in: a waiting Interceptor enters at once with the siren (kind 0x
     two_ship_wave(w);
     w.last_ship = 2;
     w.design_ratings[2].team = 7;
-    set_byte_at(w.ships[2], 0x5e, 1);
+    set_ship_sb(w.ships[2], pw::kClass, 1);
     w.pools.rec(kPoolShips, 2).state = 100;  // off-world
     TestHost h;
     h.w = &w;
@@ -192,8 +191,8 @@ TEST_CASE("call-in: a waiting Interceptor enters at once with the siren (kind 0x
     const ObjectRecord& o = w.pools.rec(kPoolShips, 2);
     CHECK(o.state == 0);
     CHECK(o.x == callin_gate_x(post_x(w, g), post_size(w, g), 33, w.gate[static_cast<std::size_t>(g)].width));
-    CHECK(w.ships[2].w52 == 0x16);
-    CHECK(w.ships[2].w58 == 2);  // the ship's own index on this path [BYTES seg13:0xb1cd]
+    CHECK(w.ships[2].order == 0x16);
+    CHECK(w.ships[2].order_by == 2);  // the ship's own index on this path [BYTES seg13:0xb1cd]
     // SIRENS for class < 2, then seg16:0x3784(k, 1), HYPER and the effect [BYTES seg13:0xb0c4-0xb195]
     const std::vector<std::string> want = {"play 112", "purchases 2", "sound 39 14 2 1", "entered 2"};
     CHECK(h.log == want);
@@ -204,8 +203,8 @@ TEST_CASE("call-in: an Interceptor in play is enlisted, or refused when it alrea
     two_ship_wave(w);
     w.last_ship = 2;
     w.design_ratings[2].team = 7;
-    set_byte_at(w.ships[2], 0x5e, 1);
-    w.ships[2].w56 = 1;
+    set_ship_sb(w.ships[2], pw::kClass, 1);
+    w.ships[2].order_rec = 1;
     TestHost h;
     h.w = &w;
     const std::uint32_t s0 = h.r.state();
@@ -213,15 +212,15 @@ TEST_CASE("call-in: an Interceptor in play is enlisted, or refused when it alrea
     CHECK(call_in_request(w, h, 0, kCallInInterceptor, -1) == 1);
     CHECK(h.r.state() == s0);  // no rand() on this path
     CHECK(logged(h, "message 1 14 2 63"));
-    CHECK(w.ships[2].w52 == 0x16);
-    CHECK(w.ships[2].w56 == 0);
-    CHECK(sbyte_at(w.ships[2], 0xcd) == 0);
+    CHECK(w.ships[2].order == 0x16);
+    CHECK(w.ships[2].order_rec == 0);
+    CHECK(w.ships[2].called_for == 0);
     // Now it serves the requester with +0x52 = 0x16 > 0x14: refused [BYTES seg13:0xb275-0xb289]
     h.log.clear();
     CHECK(call_in_request(w, h, 0, kCallInInterceptor, -1) == 0);
     CHECK(h.log.empty());
     // With +0x52 = 0x14 it is enlisted again (the message goes to +0x56 = 0, the requester).
-    w.ships[2].w52 = 0x14;
+    w.ships[2].order = 0x14;
     CHECK(call_in_request(w, h, 0, kCallInInterceptor, -1) == 1);
     CHECK(logged(h, "message 0 14 2 63"));
 }
@@ -231,8 +230,8 @@ TEST_CASE("call-in: a dead or busy match builds no ship (correction 52)") {
     two_ship_wave(w);
     w.last_ship = 2;
     w.design_ratings[2].team = 7;
-    set_byte_at(w.ships[2], 0x5e, 2);
-    w.ships[2].bec = 0;  // dead, in play [BYTES seg13:0xb251-0xb256]
+    set_ship_sb(w.ships[2], pw::kClass, 2);
+    w.ships[2].alive = 0;  // dead, in play [BYTES seg13:0xb251-0xb256]
     TestHost h;
     h.w = &w;
     bool built = false;
@@ -240,8 +239,8 @@ TEST_CASE("call-in: a dead or busy match builds no ship (correction 52)") {
     CHECK(call_in_request(w, h, 0, kCallInPatrol, 0x6d) == 0);
     CHECK_FALSE(built);
     // Alive but called in for ship 1 [BYTES seg13:0xb258-0xb267]
-    w.ships[2].bec = 1;
-    set_byte_at(w.ships[2], 0xcd, 1);
+    w.ships[2].alive = 1;
+    w.ships[2].called_for = 1;
     CHECK(call_in_request(w, h, 0, kCallInPatrol, 0x6d) == 0);
     CHECK_FALSE(built);
 }
@@ -304,22 +303,22 @@ TEST_CASE("call-in: kind 4's requests and refusals") {
     CHECK(callin_request(w, h, 1, kCallInHelp, table, 0).refused);
     table[8 * 4 + 2] = 0;
     // A helper already: +0xcd >= 0 [BYTES seg13:0xaf00-0xaf05]
-    set_byte_at(w.ships[1], 0xcd, 0);
+    w.ships[1].called_for = 0;
     CHECK(callin_request(w, h, 1, kCallInHelp, table, 0).refused);
-    set_byte_at(w.ships[1], 0xcd, 0xff);
+    w.ships[1].called_for = -1;
     // A live team-4 ship j < DGROUP:0x9316 serving ship 1; the last ship is not checked
     w.design_ratings[3].team = 4;
-    set_byte_at(w.ships[3], 0xcd, 1);
+    w.ships[3].called_for = 1;
     CHECK_FALSE(callin_request(w, h, 1, kCallInHelp, table, 0).refused);  // j = 3 = DGROUP:0x9316
     w.design_ratings[2].team = 4;
-    set_byte_at(w.ships[2], 0xcd, 1);
+    w.ships[2].called_for = 1;
     CHECK(callin_request(w, h, 1, kCallInHelp, table, 0).refused);
-    set_byte_at(w.ships[2], 0xcd, 0xff);
+    w.ships[2].called_for = -1;
     // +0x38 = 1 with byte +0x146 in {3, 0xd, 8, 0xa} refuses team 4 [BYTES seg13:0xafab-0xafe4]
-    w.ships[1].w38 = 1;
-    set_byte_at(w.ships[1], 0x146, 0xa);
+    w.ships[1].goal_act = 1;
+    w.ships[1].reaction = 0xa;
     CHECK(callin_request(w, h, 1, kCallInHelp, table, 0).refused);
-    set_byte_at(w.ships[1], 0x146, 9);
+    w.ships[1].reaction = 9;
     CHECK_FALSE(callin_request(w, h, 1, kCallInHelp, table, 0).refused);
     // A team-6 requester is refused [BYTES seg13:0xaf54-0xaf59]
     w.design_ratings[1].team = 6;
@@ -342,13 +341,13 @@ TEST_CASE("call-in: kind 4 enters an off-world teammate of the requester, and it
     CHECK(r == 0);  // the player's index 0: every caller reads it as refused
     CHECK(due == 0u);
     CHECK(w.pools.rec(kPoolShips, 3).state == 0);
-    CHECK(w.ships[3].w52 == 1);
-    CHECK(w.ships[3].w34 == 1);
-    CHECK(sbyte_at(w.ships[3], 0xcd) == 1);
+    CHECK(w.ships[3].order == 1);
+    CHECK(w.ships[3].goal_rec == 1);
+    CHECK(w.ships[3].called_for == 1);
     CHECK_FALSE(logged(h, "music 8 0"));
     // The player asks: t = 8 [BYTES seg13:0xadec-0xadf1]
     w.pools.rec(kPoolShips, 3).state = 100;
-    set_byte_at(w.ships[0], 0xcd, 0xff);
+    w.ships[0].called_for = -1;
     w.design_ratings[0].team = 4;
     h.log.clear();
     const std::int16_t r2 = call_in(w, h, 0, kCallInHelp, 0x6a, &due);
@@ -356,10 +355,10 @@ TEST_CASE("call-in: kind 4 enters an off-world teammate of the requester, and it
     CHECK(logged(h, "music 8 0"));
     // The player hunts the requester (+0x32 = 14, +0x34 = 1, +0x38 = 1): t = 7
     w.pools.rec(kPoolShips, 3).state = 100;
-    set_byte_at(w.ships[1], 0xcd, 0xff);
-    w.ships[0].w32 = 14;
-    w.ships[0].w34 = 1;
-    w.ships[0].w38 = 1;
+    w.ships[1].called_for = -1;
+    w.ships[0].goal_pool = 14;
+    w.ships[0].goal_rec = 1;
+    w.ships[0].goal_act = 1;
     h.log.clear();
     call_in(w, h, 1, kCallInHelp, 0x6a, &due);
     CHECK(logged(h, "music 7 0"));
@@ -373,9 +372,9 @@ TEST_CASE("call-in: the music track of seg13:0xadbe by kind") {
     TestHost h;
     h.w = &w;
     const auto track = [&](int kind, int cls) {
-        set_byte_at(w.ships[2], 0x5e, cls);
-        set_byte_at(w.ships[2], 0xcd, 0xff);
-        w.ships[2].w52 = 0;
+        set_ship_sb(w.ships[2], pw::kClass, is::s8(is::lo8(cls)));
+        w.ships[2].called_for = -1;
+        w.ships[2].order = 0;
         h.log.clear();
         call_in(w, h, 0, kind, -1, nullptr);
         for (const auto& l : h.log)
@@ -417,7 +416,7 @@ TEST_CASE("call-in: Demon's Gate draws three rand() and places the ship round th
     CHECK(logged(h, "screen_to_world " + std::to_string(sx) + " " + std::to_string(sy)));
     CHECK(w.pools.rec(kPoolShips, 2).x == sx + 1000);
     CHECK(w.pools.rec(kPoolShips, 2).y == sy + 2000);
-    CHECK(w.ships[2].w52 == 4);
+    CHECK(w.ships[2].order == 4);
 }
 
 TEST_CASE("call-in: kind 3 sends message 0x67 and sets the -300 attitude") {
@@ -432,10 +431,10 @@ TEST_CASE("call-in: kind 3 sends message 0x67 and sets the -300 attitude") {
         w.design_ratings[2].team = 3;
     };
     CHECK(call_in_request(w, h, 0, kCallInPirates, 0x69) == 2);
-    CHECK(sbyte_at(w.ships[2], 0xed) == 0);
-    CHECK(w.ships[2].r62[0] == -300);  // word +0x62 + 2·requester [BYTES seg13:0xb666-0xb671]
+    CHECK(w.ships[2].one_shot == 0);
+    CHECK(w.ships[2].attitude[0] == -300);  // word +0x62 + 2·requester [BYTES seg13:0xb666-0xb671]
     CHECK(logged(h, "message 0 14 2 103"));
-    CHECK(logged(h, "seg4_8346 2 14 0 13"));
+    CHECK(logged(h, "ship_reaction 2 14 0 13"));
 }
 
 // ---- the image slots across waves (seg14:0x96c-0x9e3, seg10:0x1eb6)
@@ -500,7 +499,7 @@ TEST_CASE("ship sheet: a computer ship's sheet in slot 0x28 + i with its +0x3a, 
     src.graphic_id = 4001;
     src.colour_a = 3;
     src.colour_b = 4;
-    src.bod_19 = 5;
+    src.body_flame_radius = 5;
     set_design_sheet_source(1, src);
     int renders = 0;
     int last_slot = 0, last_graphic = 0;
@@ -526,22 +525,22 @@ TEST_CASE("ship sheet: a computer ship's sheet in slot 0x28 + i with its +0x3a, 
     CHECK(last_slot == kShipImageSlotBase + 1);
     CHECK(last_graphic == 4001);
     CHECK(images[kShipImageSlotBase + 1] != kDcNone);
-    CHECK(o.w3a == static_cast<std::int16_t>(images[kShipImageSlotBase + 1]));  // [BYTES seg16:0x3645]
+    CHECK(o.src_dc == static_cast<std::int16_t>(images[kShipImageSlotBase + 1]));  // [BYTES seg16:0x3645]
     CHECK(w.roster[2].size == 33);  // roster bytes +0x7a / +0x7b [BYTES seg14:0x131c seg14:0x1337]
     CHECK(w.roster[2].gap == 5);
     // +0x5b = (bmHeight - gap) / (size + gap) - 1: two frames, h = (33 + 5)·2 + 5 = 81 -> 1
     CHECK(s.anim_last == 1);
-    CHECK(p.has_w04);
-    CHECK(p.w04 == flame_radius_word(5, 33));
+    CHECK(p.has_flame_radius);
+    CHECK(p.flame_radius == flame_radius_word(5, 33));
     REQUIRE(last_build(1) != nullptr);
     // A later wave without the flag keeps the sheet: no render, the same DC, the last build
     const DcId dc = images[kShipImageSlotBase + 1];
-    o.w3a = 0;
+    o.src_dc = 0;
     p = place_ship_sheet(c, 1, false);
     CHECK_FALSE(p.rebuilt);
     CHECK(renders == 1);
     CHECK(images[kShipImageSlotBase + 1] == dc);
-    CHECK(o.w3a == static_cast<std::int16_t>(dc));
+    CHECK(o.src_dc == static_cast<std::int16_t>(dc));
     CHECK(p.build.rendered);
     CHECK(p.build.side == 33);
     clear_sheet_copies();
@@ -577,9 +576,9 @@ TEST_CASE("ship entry: the waiting ships come in 5000 ms apart in slot order, an
     for (int i = 0; i <= 3; ++i) w.pools.rec(kPoolShips, i).state = 100;
     // seg9:0x63e9-0x6429: +0x88 = now + 500000 i, then the player's and ship 0's dwords swap
     const std::uint32_t t0 = 50000;
-    for (int i = 0; i <= 3; ++i) w.ships[static_cast<std::size_t>(i)].d88.set(t0 + 500000u * static_cast<std::uint32_t>(i));
+    for (int i = 0; i <= 3; ++i) w.ships[static_cast<std::size_t>(i)].entry_time.set(t0 + 500000u * static_cast<std::uint32_t>(i));
     w.design_ratings[3].team = 7;
-    set_byte_at(w.ships[3], 0x5e, 1);  // an Interceptor [BYTES seg7:0x1d80-0x1d99]
+    set_ship_sb(w.ships[3], pw::kClass, 1);  // an Interceptor [BYTES seg7:0x1d80-0x1d99]
     EntryHost h;
     h.w = &w;
     FrameGlobals f;
@@ -685,7 +684,7 @@ TEST_CASE("ship sheet: the build and the tail halves of seg14:0x0's per-ship loo
     w.design_ratings[2].special = -1;
     DesignSheetSource src;
     src.graphic_id = 4002;
-    src.bod_19 = 3;
+    src.body_flame_radius = 3;
     set_design_sheet_source(2, src);
     SheetRenderer r = [&](const SheetRequest& q, SheetPixels& px) {
         const SheetGeometry g = sheet_geometry(66, 33, q.gap_word, q.mode, q.scale);
@@ -704,20 +703,20 @@ TEST_CASE("ship sheet: the build and the tail halves of seg14:0x0's per-ship loo
     const PlacedSheet b = ship_sheet_build(c, 2, true);
     CHECK(b.rebuilt);
     REQUIRE(b.build.rendered);
-    CHECK_FALSE(b.has_w04);
+    CHECK_FALSE(b.has_flame_radius);
     CHECK(ship_sheet_height(2) == b.build.bm_height);
     CHECK(ship_sheet_height(5) == 0);
     // RosterHost::ship_tail: object +0x3a = the slot's DC and design word +0x04 [BYTES seg14:0xc42-0xc68]
-    o.w3a = 0;
+    o.src_dc = 0;
     const PlacedSheet t = ship_sheet_flame(c, 2);
-    CHECK(o.w3a == static_cast<std::int16_t>(images[kShipImageSlotBase + 2]));
-    CHECK(t.has_w04);
-    CHECK(t.w04 == flame_radius_word(3, 33));
+    CHECK(o.src_dc == static_cast<std::int16_t>(images[kShipImageSlotBase + 2]));
+    CHECK(t.has_flame_radius);
+    CHECK(t.flame_radius == flame_radius_word(3, 33));
     // Size 0 with an odd raw side: one more [BYTES seg14:0xbb5-0xbc2]
     w.size = 0;
-    CHECK(ship_sheet_flame(c, 2).w04 == flame_radius_word(3, 34));
+    CHECK(ship_sheet_flame(c, 2).flame_radius == flame_radius_word(3, 34));
     // A ship whose slot holds no sheet gets nothing
-    CHECK_FALSE(ship_sheet_flame(c, 1).has_w04);
+    CHECK_FALSE(ship_sheet_flame(c, 1).has_flame_radius);
     clear_sheet_copies();
     clear_design_sheet_sources();
 }
@@ -726,16 +725,16 @@ TEST_CASE("call-in: the program's host joins DGROUP:0x964c and DGROUP:0x8e2c thr
     World w;
     two_ship_wave(w);
     CallInLinks saved = callin_links();
-    std::int16_t word964c = 5;
-    std::uint32_t word8e2c = 0;
-    callin_links().called_in = [&] { return &word964c; };
-    callin_links().callin_frame = [&] { return &word8e2c; };
+    std::int16_t called_in = 5;
+    std::uint32_t callin_frame = 0;
+    callin_links().called_in = [&] { return &called_in; };
+    callin_links().callin_frame = [&] { return &callin_frame; };
     CallInHost& h = linked_callin_host(w);
     CHECK(h.called_in() == 5);
     h.called_in() = 6;
-    CHECK(word964c == 6);
+    CHECK(called_in == 6);
     h.set_callin_frame(1234);
-    CHECK(word8e2c == 1234u);
+    CHECK(callin_frame == 1234u);
     callin_links() = saved;
     // Unset, callin_words() holds them
     callin_words() = CallInWords{};

@@ -32,9 +32,9 @@ void set_last_visibility(const VisibilityGlobals* g) { g_last = g; }
 
 void visibility(Pools& pools, const ViewState& view, VisibilityGlobals& g, shell::Rng& rng,
                 const VisibilityHost& host) {
-    if (g.dg_9130 == 0) {
+    if (g.inner_demon == 0) {
         // [bp-0x18]: 1, or 0 outside DGROUP:0x9e49 = 3 ... 6 [BYTES seg8:0x4e23-0x4e40].
-        int special = (g.dg_9e49 > 6 || g.dg_9e49 < 3) ? 0 : 1;
+        int special = (g.amb_state > 6 || g.amb_state < 3) ? 0 : 1;
         for (int p = g.radar_first; p <= g.ship_pool; ++p) {  // [BYTES seg8:0x4f67-0x4f72]
             if (special != 0 && p == 7) continue;              // [BYTES seg8:0x4f75-0x4f7f]
             if (p == 0x0e && special != 0) special = 2;        // [BYTES seg8:0x4f81-0x4f8d]
@@ -43,13 +43,13 @@ void visibility(Pools& pools, const ViewState& view, VisibilityGlobals& g, shell
                 ObjectRecord& o = pools.rec(p, i);
                 // [BYTES seg8:0x4f30-0x4f5a]
                 if (o.state != 0 || o.mass == 0) continue;
-                if (p == 8 && host.pool8_3d80 && host.pool8_3d80(i) == 4) continue;
-                if (special >= 2 && i == g.dg_952e) continue;
+                if (p == 8 && host.hazard_class_id && host.hazard_class_id(i) == 4) continue;
+                if (special >= 2 && i == g.served_ship) continue;
                 bool found = false;  // [bp-0x16] [BYTES seg8:0x4f5c-0x4f61]
                 for (int k = 0; k < view.active_count && k < static_cast<int>(view.active.size());
                      ++k) {
                     if (in_rect(view.active[static_cast<std::size_t>(k)], o.x, o.y)) {
-                        o.w1c = 0;  // [BYTES seg8:0x4e89]
+                        o.collided = 0;  // [BYTES seg8:0x4e89]
                         list(g, p, i);
                         found = true;
                         break;
@@ -73,7 +73,7 @@ void visibility(Pools& pools, const ViewState& view, VisibilityGlobals& g, shell
             if (p < 0 || p >= kPoolCount) continue;
             for (int i = 0; i < pools.in_use(p) && i < pools.records(p); ++i) {
                 ObjectRecord& o = pools.rec(p, i);
-                o.w1c = 0;
+                o.collided = 0;
                 list(g, p, i);
                 o.on_screen = 1;
             }
@@ -92,7 +92,7 @@ void visibility(Pools& pools, const ViewState& view, VisibilityGlobals& g, shell
         if (pa < 0 || pa >= kPoolCount || ra < 0 || ra >= pools.records(pa)) continue;
         // Byte +0x50 != 0 and pool != DGROUP:0x9324, no kind filter (claim 27) [BYTES
         // seg8:0x508b-0x5096].
-        if (pools.rec(pa, ra).b50 == 0 || pa == g.ship_pool) continue;
+        if (pools.rec(pa, ra).charge == 0 || pa == g.ship_pool) continue;
         // j from 0: the first listed j != i whose object has `state` 0 (the test reads the
         // state before the index) [BYTES seg8:0x5098 seg8:0x5012-0x5047].
         for (int b = 0; b < n; ++b) {
@@ -102,7 +102,7 @@ void visibility(Pools& pools, const ViewState& view, VisibilityGlobals& g, shell
             if (pools.rec(pb, rb).state != 0 || b == a) continue;  // [BYTES seg8:0x503d-0x5047]
             // seg11:0x9fdc(pool[i], rec[i]), cdecl (`push rec; push pool`, `add sp, 4`), once per
             // qualifying i [BYTES seg8:0x5049-0x505d].
-            if (host.seg11_9fdc) host.seg11_9fdc(pa, ra);
+            if (host.lightning) host.lightning(pa, ra);
             break;
         }
     }

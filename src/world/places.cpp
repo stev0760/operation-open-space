@@ -24,20 +24,7 @@ using std::int32_t;
 constexpr std::size_t kBlocksCategory = 2;
 constexpr std::size_t kGunsCategory = 4;
 
-// The directory record's place table and counts (formats.md "Directory records").
-constexpr std::size_t kDirBlocks = 0xa2;        // lo8(DGROUP:0x933e)
-constexpr std::size_t kDirGuns = 0xa4;          // lo8(DGROUP:0x9342)
-constexpr std::size_t kDirBlockCount = 0xa5;    // + k: lo8(DGROUP:0x4ee4 + 2k)
-constexpr std::size_t kDirGunCount = 0xa7;      // + k: lo8(DGROUP:0x4ee0 + 2k)
-constexpr std::size_t kDirPlaceFirst = 0x232;   // + p: lo8(entry +0x0)
-constexpr std::size_t kDirPlaceEnd = 0x23c;     // + p: lo8(entry +0x2)
-constexpr std::size_t kDirPlaceRadius = 0x246;  // + p: lo8(entry +0x4 / 80)
-constexpr std::size_t kDirPlaceIcon = 0x250;    // + p: lo8(entry +0x6)
-constexpr std::size_t kDirPlaceType = 0x25a;    // + p: lo8(entry +0x8)
-constexpr std::size_t kDirPlaceCount = 0x264;   // lo8(DGROUP:0x9344)
-constexpr std::size_t kDirPlaceRate = 0x265;    // + p: lo8(entry +0xe)
-constexpr std::size_t kDirPlaceCentre = 0x26f;  // + 4p: entry +0xa, then +0xc at + 2
-constexpr int16_t kRadiusUnit = 80;             // the saved radius' unit [BYTES seg9:0x5b1d seg9:0x4607]
+constexpr int16_t kRadiusUnit = 80;  // the saved radius' unit [BYTES seg9:0x5b1d seg9:0x4607]
 
 // ---- the routine's constants
 constexpr int kStackMembers = 40;        // the original's member arrays [BYTES seg9:0x4e83]
@@ -154,16 +141,16 @@ bool gun_class_stationary(const World& w, std::size_t k) {
 // entries' first and end words on the way [BYTES seg9:0x48a6-0x493a].
 int16_t place_budget(World& w, shell::Rng& rng) {
     int16_t n = w.categories[kBlocksCategory];  // [BYTES seg9:0x48a6]
-    if (w.w4ee0[0] != 0) {
+    if (w.gun_counts[0] != 0) {
         if (gun_class_stationary(w, 0)) {
-            n = add16(n, w.w4ee0[0]);
+            n = add16(n, w.gun_counts[0]);
         } else {
             const int h1 = shell::rand_mod(rng, 3);  // H1 [BYTES seg9:0x48c0]
-            if (h1 < 2) n = add16(n, w.w4ee0[0]);
+            if (h1 < 2) n = add16(n, w.gun_counts[0]);
         }
     }
     // A moving class 1 never enters the budget, and never draws [BYTES seg9:0x48d7-0x48ed].
-    if (w.w4ee0[1] != 0 && gun_class_stationary(w, 1)) n = add16(n, w.w4ee0[1]);
+    if (w.gun_counts[1] != 0 && gun_class_stationary(w, 1)) n = add16(n, w.gun_counts[1]);
     for (SpecialPlace& p : w.places) {  // +0x4 ... +0xe are not cleared [BYTES seg9:0x48f1-0x4911]
         p.end = 0;
         p.first = 0;
@@ -355,10 +342,10 @@ void put_rings(World& w, PlacesWork& f, int16_t q, const RingPlan& plan) {
 // of the budget remain.
 void make_places(World& w, shell::Rng& rng, PlacesWork& f, int16_t budget) {
     f.remaining = budget;
-    w.w9344 = 0;  // [BYTES seg9:0x4963]
+    w.place_count = 0;  // [BYTES seg9:0x4963]
     f.members_made = 0;
     do {
-        const int16_t q = w.w9344;
+        const int16_t q = w.place_count;
         const RingPlan plan = plan_rings(w, rng, f);
         PlaceDraft& d = draft(f, q);
         d.members = plan.members;  // [BYTES seg9:0x4bfc-0x4c0e]
@@ -367,8 +354,8 @@ void make_places(World& w, shell::Rng& rng, PlacesWork& f, int16_t budget) {
         choose_centre(w, rng, f, q);
         put_rings(w, f, q, plan);
         f.remaining = sub16(f.remaining, add16(plan.outer, plan.members));  // [BYTES seg9:0x502f]
-        w.w9344 = add16(w.w9344, 1);
-    } while (w.w9344 < kMaxPlaces && f.remaining > 2);  // [BYTES seg9:0x503b-0x5047]
+        w.place_count = add16(w.place_count, 1);
+    } while (w.place_count < kMaxPlaces && f.remaining > 2);  // [BYTES seg9:0x503b-0x5047]
 }
 
 // ---- members to records (seg9:0x504b-0x5866)
@@ -396,11 +383,11 @@ Taken assign_sources(World& w, PlacesWork& f) {
                 c = add16(c, 1);
                 state = kBetweenPlaces;
             }
-        } while (taken.blocks < blocks && c < w.w9344);  // [BYTES seg9:0x50d6-0x50e6]
+        } while (taken.blocks < blocks && c < w.place_count);  // [BYTES seg9:0x50d6-0x50e6]
     }
     if (taken.blocks < blocks) taken.blocks = blocks;  // [BYTES seg9:0x50e8-0x50f5]
     for (std::size_t k = 0; k < 2; ++k) {
-        const int16_t count = w.w4ee0[k];
+        const int16_t count = w.gun_counts[k];
         if (count == 0) continue;  // [BYTES seg9:0x518a]
         const auto source = static_cast<int16_t>(kFromGuns0 + static_cast<int16_t>(k));
         taken.guns[k] = 0;
@@ -413,7 +400,7 @@ Taken assign_sources(World& w, PlacesWork& f) {
             c = add16(c, 1);
             state = kBetweenPlaces;
         }
-        while (taken.guns[k] < count && c < w.w9344) {  // [BYTES seg9:0x5101-0x515f]
+        while (taken.guns[k] < count && c < w.place_count) {  // [BYTES seg9:0x5101-0x515f]
             PlaceDraft& d = draft(f, c);
             state = kSecondRingPending;
             d.source = source;
@@ -439,18 +426,18 @@ void raise_counts(World& w, const Taken& taken) {
     DirRecord& dir = w.dir();
     const int16_t total = add16(add16(add16(add16(w.gates, w.gates), taken.guns[1]), taken.guns[0]), taken.blocks);
     if (taken.blocks > w.categories[kBlocksCategory]) {  // [BYTES seg9:0x521a-0x5248]
-        dir.set_byte(kDirBlocks, taken.blocks);
+        dir.set_byte(nav::kDirBlocks, taken.blocks);
         w.categories[kBlocksCategory] = taken.blocks;
-        dir.set_byte(kDirBlockCount, taken.blocks);
+        dir.set_byte(nav::kDirBlockCount, taken.blocks);
     }
     for (std::size_t k = 0; k < 2; ++k) {  // [BYTES seg9:0x524d-0x52b7]
-        if (taken.guns[k] <= w.w4ee0[k]) continue;
-        w.w4ee0[k] = taken.guns[k];
-        dir.set_byte(kDirGunCount + k, taken.guns[k]);
+        if (taken.guns[k] <= w.gun_counts[k]) continue;
+        w.gun_counts[k] = taken.guns[k];
+        dir.set_byte(nav::kDirGunCount + k, taken.guns[k]);
         const auto both = static_cast<std::uint8_t>(static_cast<std::uint8_t>(taken.guns[1]) +
                                                     static_cast<std::uint8_t>(taken.guns[0]));  // 8-bit add
-        dir.set_byte(kDirGuns, both);
-        w.categories[kGunsCategory] = dir.sbyte(kDirGuns);  // `cbw` [BYTES seg9:0x52aa]
+        dir.set_byte(nav::kDirGuns, both);
+        w.categories[kGunsCategory] = dir.sbyte(nav::kDirGuns);  // `cbw` [BYTES seg9:0x52aa]
     }
     if (total > w.pools.allocated(kPoolGatePosts)) {  // signed [BYTES seg9:0x52b9-0x52fc]
         w.pools.set_in_use(kPoolGatePosts, total);
@@ -482,7 +469,7 @@ int16_t ring_base(const World& w, int16_t source, const Cursors& cur) {
     const int16_t posts = add16(w.gates, w.gates);
     if (source == kFromBlocks) return add16(posts, cur.blocks);
     if (source == kFromGuns0) return add16(add16(posts, cur.guns0), w.categories[kBlocksCategory]);
-    return add16(add16(add16(posts, cur.guns1), w.categories[kBlocksCategory]), w.w4ee0[0]);
+    return add16(add16(add16(posts, cur.guns1), w.categories[kBlocksCategory]), w.gun_counts[0]);
 }
 
 // One ring's copy: entry e's first, the members in generation order, its end. Each member
@@ -536,7 +523,7 @@ void copy_members(World& w, shell::Rng& rng, PlacesWork& f) {
     Cursors cur;
     f.members_made = 0;  // [BYTES seg9:0x5300-0x5314]
     f.entry = 0;
-    for (int16_t q = 0; q < w.w9344; q = add16(q, 1)) {
+    for (int16_t q = 0; q < w.place_count; q = add16(q, 1)) {
         const PlaceDraft& d = draft(f, q);
         if (d.source == kFromBlocks) {
             SpecialPlace& e = copy_ring(w, f, cur, kFromBlocks, d.members);
@@ -567,11 +554,11 @@ void take_back(DirRecord& dir, int16_t source, int16_t count) {
     const auto n = static_cast<std::uint8_t>(count);
     const auto less = [&dir, n](std::size_t off) { dir.set_byte(off, static_cast<std::uint8_t>(dir.byte(off) - n)); };
     if (source == kFromBlocks) {
-        less(kDirBlocks);
-        less(kDirBlockCount);
+        less(nav::kDirBlocks);
+        less(nav::kDirBlockCount);
     } else if (source == kFromGuns0 || source == kFromGuns1) {
-        less(kDirGuns);
-        less(source == kFromGuns0 ? kDirGunCount : kDirGunCount + 1);
+        less(nav::kDirGuns);
+        less(source == kFromGuns0 ? nav::kDirGunCount : nav::kDirGunCount + 1);
     }
 }
 
@@ -584,21 +571,21 @@ void trim_places(World& w, PlacesWork& f) {
     DirRecord& dir = w.dir();
     for (;;) {
         int16_t total = add16(w.gates, w.gates);
-        for (int16_t q = 0; q < w.w9344 && q < kMaxPlaces; q = add16(q, 1))
+        for (int16_t q = 0; q < w.place_count && q < kMaxPlaces; q = add16(q, 1))
             total = add16(total, add16(draft(f, q).outer, draft(f, q).members));
         if (total <= kPool8Cap) return;
-        if (w.w9344 <= 0 || w.w9344 > kMaxPlaces) {  // 2g <= 8 keeps the first place
+        if (w.place_count <= 0 || w.place_count > kMaxPlaces) {  // 2g <= 8 keeps the first place
             guard_todo(g_once_trim, "special places: trim with no place to drop [DESIGN ADR 0016 decision 4]", "seg9:0x58dc");
             return;
         }
-        const PlaceDraft& last = draft(f, sub16(w.w9344, 1));
+        const PlaceDraft& last = draft(f, sub16(w.place_count, 1));
         f.entry = sub16(f.entry, 1);  // [BYTES seg9:0x58d4]
         take_back(dir, last.source, last.members);
         if (last.outer != 0) {
             f.entry = sub16(f.entry, 1);  // [BYTES seg9:0x5984]
             take_back(dir, last.outer_source, last.outer);
         }
-        w.w9344 = sub16(w.w9344, 1);
+        w.place_count = sub16(w.place_count, 1);
     }
 }
 
@@ -614,20 +601,20 @@ void cap_pool8(World& w) {
     int16_t& guns = w.categories[kGunsCategory];
     if (ex < guns) {
         guns = sub16(guns, ex);
-        dir.set_byte(kDirGuns, guns);
-        if (ex < w.w4ee0[1]) {
-            w.w4ee0[1] = sub16(w.w4ee0[1], ex);
-            dir.set_byte(kDirGunCount + 1, w.w4ee0[1]);
+        dir.set_byte(nav::kDirGuns, guns);
+        if (ex < w.gun_counts[1]) {
+            w.gun_counts[1] = sub16(w.gun_counts[1], ex);
+            dir.set_byte(nav::kDirGunCount + 1, w.gun_counts[1]);
         } else {
-            w.w4ee0[0] = sub16(w.w4ee0[0], ex);
-            dir.set_byte(kDirGunCount, w.w4ee0[0]);
+            w.gun_counts[0] = sub16(w.gun_counts[0], ex);
+            dir.set_byte(nav::kDirGunCount, w.gun_counts[0]);
         }
     } else {
-        w.w4ee4[0] = sub16(w.w4ee4[0], ex);
-        dir.set_byte(kDirBlockCount, w.w4ee4[0]);
+        w.block_counts[0] = sub16(w.block_counts[0], ex);
+        dir.set_byte(nav::kDirBlockCount, w.block_counts[0]);
         int16_t& blocks = w.categories[kBlocksCategory];
         blocks = sub16(blocks, ex);
-        dir.set_byte(kDirBlocks, blocks);
+        dir.set_byte(nav::kDirBlocks, blocks);
     }
     w.pools.set_in_use(kPoolGatePosts, kPool8Cap);
     w.pools.set_allocated(kPoolGatePosts, kPool8Cap);  // no GlobalReAlloc [BYTES seg9:0x5acf-0x5ad5]
@@ -694,7 +681,7 @@ SpecialPlace place_at(const World& w, int p) {
 
 std::int16_t place_of_record(const World& w, int k) {
     std::int16_t found = -1;
-    for (std::int16_t p = 0; p < w.w9344; p = add16(p, 1)) {
+    for (std::int16_t p = 0; p < w.place_count; p = add16(p, 1)) {
         const SpecialPlace pl = place_at(w, p);
         if (pl.first <= k && k < pl.end) found = p;
     }
@@ -721,17 +708,17 @@ void save_places(World& w, std::int16_t count) {
     DirRecord& dir = w.dir();
     for (std::size_t p = 0; p < static_cast<std::size_t>(kPlaceEntries); ++p) {
         const SpecialPlace& e = w.places[p];
-        dir.set_byte(kDirPlaceFirst + p, e.first);
-        dir.set_byte(kDirPlaceEnd + p, e.end);
-        dir.set_byte(kDirPlaceRadius + p, idiv16(e.radius, kRadiusUnit));  // `cwd; idiv` [BYTES seg9:0x5b1d-0x5b27]
-        dir.set_byte(kDirPlaceIcon + p, e.icon);
-        dir.set_byte(kDirPlaceType + p, e.type);
-        dir.set_word(kDirPlaceCentre + 4 * p, e.x);
-        dir.set_word(kDirPlaceCentre + 4 * p + 2, e.y);
-        dir.set_byte(kDirPlaceRate + p, e.rate);
+        dir.set_byte(nav::kDirPlaceFirst + p, e.first);
+        dir.set_byte(nav::kDirPlaceEnd + p, e.end);
+        dir.set_byte(nav::kDirPlaceRadius + p, idiv16(e.radius, kRadiusUnit));  // `cwd; idiv` [BYTES seg9:0x5b1d-0x5b27]
+        dir.set_byte(nav::kDirPlaceIcon + p, e.icon);
+        dir.set_byte(nav::kDirPlaceType + p, e.type);
+        dir.set_word(nav::kDirPlaceCentre + 4 * p, e.x);
+        dir.set_word(nav::kDirPlaceCentre + 4 * p + 2, e.y);
+        dir.set_byte(nav::kDirPlaceRate + p, e.rate);
     }
-    dir.set_byte(kDirPlaceCount, count);  // [BYTES seg9:0x5bbb-0x5bd2]
-    w.w9344 = count;
+    dir.set_byte(nav::kDirPlaceCount, count);  // [BYTES seg9:0x5bbb-0x5bd2]
+    w.place_count = count;
 }
 
 void restore_places(World& w) {
@@ -740,25 +727,25 @@ void restore_places(World& w) {
     for (std::size_t p = 0; p < static_cast<std::size_t>(kPlaceEntries); ++p) {
         // The stale-count guard: the zero-extended first byte against DGROUP:0x92fc, signed; the
         // end byte goes first, then the first byte takes it [BYTES seg9:0x45a3-0x45ce].
-        if (dir.byte(kDirPlaceFirst + p) > allocated) {
-            dir.set_byte(kDirPlaceEnd + p, 0);
-            dir.set_byte(kDirPlaceFirst + p, dir.byte(kDirPlaceEnd + p));
+        if (dir.byte(nav::kDirPlaceFirst + p) > allocated) {
+            dir.set_byte(nav::kDirPlaceEnd + p, 0);
+            dir.set_byte(nav::kDirPlaceFirst + p, dir.byte(nav::kDirPlaceEnd + p));
         }
         SpecialPlace& e = w.places[p];
-        e.first = dir.sbyte(kDirPlaceFirst + p);  // `cbw` [BYTES seg9:0x45d3-0x4654]
-        e.end = dir.sbyte(kDirPlaceEnd + p);
-        e.radius = mul16(dir.sbyte(kDirPlaceRadius + p), kRadiusUnit);  // `mov al, 0x50; imul byte`
-        e.icon = dir.sbyte(kDirPlaceIcon + p);
-        e.type = dir.sbyte(kDirPlaceType + p);
-        e.x = dir.word(kDirPlaceCentre + 4 * p);
-        e.y = dir.word(kDirPlaceCentre + 4 * p + 2);
-        e.rate = dir.sbyte(kDirPlaceRate + p);
+        e.first = dir.sbyte(nav::kDirPlaceFirst + p);  // `cbw` [BYTES seg9:0x45d3-0x4654]
+        e.end = dir.sbyte(nav::kDirPlaceEnd + p);
+        e.radius = mul16(dir.sbyte(nav::kDirPlaceRadius + p), kRadiusUnit);  // `mov al, 0x50; imul byte`
+        e.icon = dir.sbyte(nav::kDirPlaceIcon + p);
+        e.type = dir.sbyte(nav::kDirPlaceType + p);
+        e.x = dir.word(nav::kDirPlaceCentre + 4 * p);
+        e.y = dir.word(nav::kDirPlaceCentre + 4 * p + 2);
+        e.rate = dir.sbyte(nav::kDirPlaceRate + p);
     }
-    w.w9344 = dir.sbyte(kDirPlaceCount);  // [BYTES seg9:0x4671-0x4677]
+    w.place_count = dir.sbyte(nav::kDirPlaceCount);  // [BYTES seg9:0x4671-0x4677]
 }
 
 void move_places(World& w) {
-    for (std::int16_t p = 0; p < w.w9344; p = add16(p, 1)) {  // [BYTES seg12:0x7232-0x724a]
+    for (std::int16_t p = 0; p < w.place_count; p = add16(p, 1)) {  // [BYTES seg12:0x7232-0x724a]
         const SpecialPlace pl = place_at(w, p);
         for (std::int16_t k = pl.first; pl.end > k; k = add16(k, 1)) move_member(w, pl, k);  // `jg`
     }

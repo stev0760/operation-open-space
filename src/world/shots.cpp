@@ -6,7 +6,7 @@
 #include "world/damage.h"
 #include "world/design_words.h"
 #include "world/hazard_blocks.h"
-#include "world/record_bytes.h"
+#include "world/pilot.h"
 #include "world/relations.h"
 #include "world/ship_react.h"
 
@@ -27,7 +27,7 @@ std::int16_t wrap_mod(std::int16_t v, std::int16_t world) {
 
 // seg8:0x29ea, the DGROUP:0x9130 = 0 path the flight view ports.
 ScreenPoint to_screen(const ShotCtx& c, std::int16_t x, std::int16_t y) {
-    return world_to_screen(c.x.view, x, y, c.x.g.wave_kind, c.x.g.dg_9eb5, c.x.g.dg_9130);
+    return world_to_screen(c.x.view, x, y, c.x.g.wave_kind, c.x.g.race_over, c.x.g.inner_demon);
 }
 
 // The screen point of an object: (+0x00, +0x02) while `on_screen`, else seg8:0x29ea of its
@@ -106,9 +106,9 @@ ShotSlotView shot_view(int k) {
 
 // ---- the muzzle tables
 
-void muzzle_1460(ShotState& s, int n, const DesignWords& d) {
-    const std::int16_t S = d.w2a;              // [BYTES seg10:0x146f-0x1478]
-    const std::int16_t r = add16(d.w00, 3);    // [BYTES seg10:0x147b-0x1482]
+void fill_muzzles_single(ShotState& s, int n, const DesignWords& d) {
+    const std::int16_t S = d.cell_side;              // [BYTES seg10:0x146f-0x1478]
+    const std::int16_t r = add16(d.front_muzzle_radius, 3);    // [BYTES seg10:0x147b-0x1482]
     std::int16_t a = 0x1c2;                    // 450 [BYTES seg10:0x148a]
     for (int k = 0; k < 16; ++k) {
         // x = lo16(cos·r) / 128 + S / 2, y = S / 2 - lo16(sin·r) / 128, each / toward zero
@@ -121,9 +121,9 @@ void muzzle_1460(ShotState& s, int n, const DesignWords& d) {
 
 // seg10:0x1620, the rear muzzle table (core.md The muzzle tables; C033, C034): r = design word
 // +0x02, a from 270, /127 and /(-127).
-void muzzle_1620(ShotState& s, int n, const DesignWords& d) {
-    const std::int16_t S = d.w2a;   // [BYTES seg10:0x1634]
-    const std::int16_t r = d.w02;   // [BYTES seg10:0x163b]
+void fill_muzzles_rear(ShotState& s, int n, const DesignWords& d) {
+    const std::int16_t S = d.cell_side;   // [BYTES seg10:0x1634]
+    const std::int16_t r = d.rear_muzzle_radius;   // [BYTES seg10:0x163b]
     std::int16_t a = 0x10e;         // 270 [BYTES seg10:0x1647]
     for (int k = 0; k < 16; ++k) {
         // x = lo16(cos·r) / 127 + S / 2, y = S / 2 + lo16(sin·r) / -127 [BYTES seg10:0x164e-0x1694]
@@ -133,9 +133,9 @@ void muzzle_1620(ShotState& s, int n, const DesignWords& d) {
     }
 }
 
-void muzzle_1502(ShotState& s, int n, const DesignWords& d) {
-    const std::int16_t S = d.w2a;  // [BYTES seg10:0x1516]
-    const std::int16_t ox[2] = {d.w68, d.w6c}, oy[2] = {d.w6a, d.w6e};  // [BYTES seg10:0x1522-0x1549]
+void fill_muzzles_twin(ShotState& s, int n, const DesignWords& d) {
+    const std::int16_t S = d.cell_side;  // [BYTES seg10:0x1516]
+    const std::int16_t ox[2] = {d.barrel0_x, d.barrel1_x}, oy[2] = {d.barrel0_y, d.barrel1_y};  // [BYTES seg10:0x1522-0x1549]
     for (int b = 0; b < 2; ++b) {
         std::int16_t a = 0;  // [BYTES seg10:0x160b-0x1610]
         for (int k = 0; k < 16; ++k) {
@@ -153,20 +153,20 @@ DesignWords design_words_from_world(const World& w, int n) {
     (void)w;
     const DesignWordSet& s = design_words(n);
     DesignWords d;
-    d.w00 = s.w00;  // DGROUP:0x96d2 + 0xad·n, seg14:0x0's s [BYTES seg14:0xc50] (M4 s5 fixer)
-    d.w02 = s.w02;  // DGROUP:0x96d4 + 0xad·n [BYTES seg14:0xc54]
-    d.w2a = s.w2a;  // DGROUP:0x96fc + 0xad·n
-    d.w68 = s.w68;  // DGROUP:0x973a ... 0x9740 + 0xad·n
-    d.w6a = s.w6a;
-    d.w6c = s.w6c;
-    d.w6e = s.w6e;
+    d.front_muzzle_radius = s.front_muzzle_radius;  // DGROUP:0x96d2 + 0xad·n, seg14:0x0's s [BYTES seg14:0xc50] (M4 s5 fixer)
+    d.rear_muzzle_radius = s.rear_muzzle_radius;  // DGROUP:0x96d4 + 0xad·n [BYTES seg14:0xc54]
+    d.cell_side = s.cell_side;  // DGROUP:0x96fc + 0xad·n
+    d.barrel0_x = s.barrel0_x;  // DGROUP:0x973a ... 0x9740 + 0xad·n
+    d.barrel0_y = s.barrel0_y;
+    d.barrel1_x = s.barrel1_x;
+    d.barrel1_y = s.barrel1_y;
     return d;
 }
 
 void fill_muzzles(ShotState& s, int n, const DesignWords& d) {
-    muzzle_1460(s, n, d);
-    muzzle_1620(s, n, d);
-    muzzle_1502(s, n, d);
+    fill_muzzles_single(s, n, d);
+    fill_muzzles_rear(s, n, d);
+    fill_muzzles_twin(s, n, d);
 }
 
 // ---- the brushes
@@ -182,9 +182,9 @@ const std::array<std::uint32_t, 20> kShotBrushesBright = {
     0x02004187, 0x02004187, 0x02001969, 0x02FFFF00, 0x02F0EB00, 0x02E6D700, 0x02D7CD00,
     0x02CDAF00, 0x02C6A500, 0x02BE9B00, 0x02A08200, 0x02826400, 0x02826400};
 
-std::int16_t shot_brush_index(std::int16_t age, std::int16_t lifetime, bool ship_shot, std::int8_t row_e3) {
+std::int16_t shot_brush_index(std::int16_t age, std::int16_t lifetime, bool ship_shot, std::int8_t shot_row) {
     const std::int16_t b = div16_or_zero(shl16(age, 3), lifetime);  // [BYTES seg8:0x3c75-0x3c7d]
-    if (ship_shot) return add16(b, mul16(10, row_e3));   // `imul byte` [BYTES seg8:0x3c91-0x3ca1]
+    if (ship_shot) return add16(b, mul16(10, shot_row));   // `imul byte` [BYTES seg8:0x3c91-0x3ca1]
     return add16(b, 10);                                 // DGROUP:0x3b60 + 2b [BYTES seg8:0x3caf]
 }
 
@@ -210,7 +210,7 @@ void object_shot(ShotCtx& c, int pool, int rec) {
     if (g.detail > 0) {  // signed `jle` [BYTES seg13:0x1fe6-0x1feb]
         bool owned = false;
         int free_count = 0;
-        for (int j = 0; j < s.dg_594; ++j) {  // [BYTES seg13:0x1ffa-0x202e]
+        for (int j = 0; j < s.gun_slots; ++j) {  // [BYTES seg13:0x1ffa-0x202e]
             // The player's owner words, free slots too [BYTES seg13:0x1ffa-0x2011]
             if (s.word(j, shot::kOwnerPool) == g.ship_pool && s.word(j, shot::kOwnerRec) == g.player) owned = true;
             if (s.word(j, shot::kAge) == -1) ++free_count;  // [BYTES seg13:0x2016-0x2022]
@@ -218,9 +218,9 @@ void object_shot(ShotCtx& c, int pool, int rec) {
         if (!owned && free_count < 2) return;  // [BYTES seg13:0x2030-0x203a]
     }
     int j = 0;
-    for (; j < s.dg_594; ++j)
+    for (; j < s.gun_slots; ++j)
         if (s.word(j, shot::kAge) == -1) break;  // [BYTES seg13:0x2157-0x2169]
-    if (j >= s.dg_594) return;                   // [BYTES seg13:0x215d]
+    if (j >= s.gun_slots) return;                // [BYTES seg13:0x215d]
     s.word(j, shot::kAge) = 0;                   // [BYTES seg13:0x216b-0x2175]
     s.word(j, shot::kHits) = 0;
     s.word(j, shot::kW80) = 0;
@@ -246,7 +246,7 @@ void object_shot(ShotCtx& c, int pool, int rec) {
     s.word(j, shot::kLife) = 0x14;                    // [BYTES seg13:0x20fa]
     if (g.wave_kind == 6) {                            // [BYTES seg13:0x2100-0x2115]
         s.word(j, shot::kLife) = 0x24;
-        c.h.race_5626(j);  // seg11:0x5626(j) (M6)
+        c.h.race_ricochet(j);  // seg11:0x5626(j) (M6)
     }
     // seg5:0x110(sext(+0x74) · max(W, H) as `imul cx`, 1000) [BYTES seg13:0x2116-0x213d]
     const std::int16_t big = w.W >= w.H ? w.W : w.H;  // signed `jge` [BYTES seg13:0x2124-0x212e]
@@ -261,39 +261,39 @@ void fire(ShotCtx& c, int ship) {
     WaveGlobals& g = c.x.g;
     ShotState& s = c.s;
     const int ships = g.ship_pool;
-    s.dg_594 = 7;  // [BYTES seg11:0x4e19]
-    if (ship == g.dg_952e && g.dg_9e49 >= 3 && g.dg_9e49 <= 6 && g.dg_9130 == 0) return;  // [BYTES seg11:0x4e1f-0x4e3a]
+    s.gun_slots = 7;  // [BYTES seg11:0x4e19]
+    if (ship == g.served_ship && g.amb_state >= 3 && g.amb_state <= 6 && g.inner_demon == 0) return;  // [BYTES seg11:0x4e1f-0x4e3a]
     ShipRecord& S = ship_at(w, ship);
-    if (S.w28 == 0) return;  // the gun's health [BYTES seg11:0x4e43]
+    if (S.gun_health == 0) return;  // the gun's health [BYTES seg11:0x4e43]
     // The intervals, unsigned 32-bit (the stage-1 repair's +0x8c, then 5 frames) [BYTES
     // seg11:0x4e51-0x4e7f]
-    const std::uint32_t last = ship_dword(S, 0xa0);
+    const std::uint32_t last = S.last_shot_frame.get();
     const std::uint32_t frame = g.game_frames;  // DGROUP:0x1e68
-    if (S.d8c.get() != 0 && S.d8c.get() + last > frame) return;
+    if (S.gun_interval.get() != 0 && S.gun_interval.get() + last > frame) return;
     if (last + 5u > frame) return;
     const ObjectRecord& O = obj(w, ships, ship);
     // Off screen, a goal outside pools 0, 9 and the ships [BYTES seg11:0x4e93-0x4eb4]
-    if (O.on_screen == 0 && S.w32 != 0 && S.w32 != 9 && S.w32 != ships) return;
+    if (O.on_screen == 0 && S.goal_pool != 0 && S.goal_pool != 9 && S.goal_pool != ships) return;
     // The aim test and the brake (s2-gun.md 1.1): not for the player in action mode [BYTES
     // seg11:0x4eb8-0x4fe2]
     if (!(ship == g.player && g.play_mode == 0)) {
         const ScreenPoint sp = screen_of(c, O);
-        const ScreenPoint gp = screen_of(c, obj(w, S.w32, S.w34));
+        const ScreenPoint gp = screen_of(c, obj(w, S.goal_pool, S.goal_rec));
         // seg8:0x19b0(dy, dx) (Pascal: [bp+6] = the y difference) [BYTES seg11:0x4f8e-0x4f98]
         std::int16_t dir = direction16(sub16(gp.y, sp.y), sub16(gp.x, sp.x));
         const std::int16_t h = O.frame;  // [BYTES seg11:0x4faf]
-        if (S.w32 == ships && ship_at(w, S.w34).be8 != 0) dir = h;  // [BYTES seg11:0x4fbf-0x4fd2]
+        if (S.goal_pool == ships && ship_at(w, S.goal_rec).cloaked != 0) dir = h;  // [BYTES seg11:0x4fbf-0x4fd2]
         if (dir != h) return;  // [BYTES seg11:0x4fd5]
         c.h.thrust_step(5, ship);  // seg11:0x5ab6(5, s) [BYTES seg11:0x4fe2]
     }
-    if (ship == g.player) w.w8e28 = g.now;  // DGROUP:0x8e28, World::w8e28 [BYTES seg11:0x4fed-0x4ff1]
+    if (ship == g.player) w.player_fired_time = g.now;  // DGROUP:0x8e28, World::player_fired_time [BYTES seg11:0x4fed-0x4ff1]
     // The slot scan (s2-gun.md 1.1) [BYTES seg11:0x4ff5-0x5094]
     int ok = 1, player_owned = 0, owned = 0, free_count = 0;
-    for (int j = 0; j < s.dg_594; ++j) {
+    for (int j = 0; j < s.gun_slots; ++j) {
         if (s.word(j, shot::kAge) != -1) {
             if (s.word(j, shot::kOwnerPool) == ships && s.word(j, shot::kOwnerRec) == ship) {
                 owned = 1;  // [BYTES seg11:0x5020]
-                const std::int16_t lim = div16_or_zero(w.W, mul16(sub16(s.dg_594, 2), 10));  // 16-bit idiv [BYTES seg11:0x5025-0x5032]
+                const std::int16_t lim = div16_or_zero(w.W, mul16(sub16(s.gun_slots, 2), 10));  // 16-bit idiv [BYTES seg11:0x5025-0x5032]
                 if (lim >= s.word(j, shot::kAge)) {  // signed `jl` [BYTES seg11:0x5034-0x5038]
                     ok = 0;
                     break;  // [BYTES seg11:0x503a]
@@ -309,25 +309,25 @@ void fire(ShotCtx& c, int ship) {
     if (ok == 0) return;  // [BYTES seg11:0x5090]
     // The bookkeeping, before a free slot is known [BYTES seg11:0x5098-0x50fa]
     {
-        std::int16_t v = sub16(sub16(0, sub16(add16(w.w9000, w.w9000), 7)), w.score_level);
+        std::int16_t v = sub16(sub16(0, sub16(add16(w.complex_class, w.complex_class), 7)), w.score_level);
         if (v < 1) v = 1;
-        set_byte_at(S, 0xcc, v);
-        set_ship_dword(S, 0xa0, frame);
-        set_ship_dword(S, 0x14a, static_cast<std::uint16_t>(O.x) | (static_cast<std::uint32_t>(static_cast<std::uint16_t>(O.y)) << 16));
-        set_ship_dword(S, 0x14e, g.now);
+        S.gun_wait = lo8(v);
+        S.last_shot_frame.set(frame);
+        set_ship_d(S, pw::kGuessX, static_cast<std::uint16_t>(O.x) | (static_cast<std::uint32_t>(static_cast<std::uint16_t>(O.y)) << 16));
+        S.guess_time.set(g.now);
         if (ship == g.player && g.play_mode != 0) c.h.player_sprite();  // seg7:0x1208
     }
     int j = 0;
-    for (; j < s.dg_594; ++j)
+    for (; j < s.gun_slots; ++j)
         if (s.word(j, shot::kAge) == -1) break;  // [BYTES seg11:0x55f2-0x5604]
-    if (j == s.dg_594) return;                   // no slot, no shot [BYTES seg11:0x55f8]
+    if (j == s.gun_slots) return;                // no slot, no shot [BYTES seg11:0x55f8]
     s.word(j, shot::kAge) = 0;                   // [BYTES seg11:0x5606-0x5610]
     s.word(j, shot::kHits) = 0;
     s.word(j, shot::kW80) = 0;
     // The fill: the trail -100, seg8:0x764 with the slot's previous barrel count
     // (s2-gun.md 1.2) [BYTES seg11:0x5107-0x514c]
-    for (int k = 0; k < s.dg_594; ++k) {
-        for (int a = 0; a < S.w24; ++a) {
+    for (int k = 0; k < s.gun_slots; ++k) {
+        for (int a = 0; a < S.barrels; ++a) {
             s.word(j, shot::kWorldX + 12 * a + 2 * k) = -100;
             s.word(j, shot::kWorldY + 12 * a + 2 * k) = -100;
             trail_point(c, k, j);
@@ -340,17 +340,17 @@ void fire(ShotCtx& c, int ship) {
     s.word(j, shot::kWorldY) = O.y;
     s.word(j, shot::kOwnerPool) = static_cast<std::int16_t>(ships);
     s.word(j, shot::kOwnerRec) = static_cast<std::int16_t>(ship);
-    s.word(j, shot::kBarrels) = S.w24;
-    s.word(j, shot::kAlive) = sbyte_at(S, 0xe0);
-    s.word(j, shot::kAlive + 2) = sbyte_at(S, 0xe1);
+    s.word(j, shot::kBarrels) = S.barrels;
+    s.word(j, shot::kAlive) = s8(S.barrel0_alive);
+    s.word(j, shot::kAlive + 2) = s8(S.barrel1_alive);
     // The velocity: 3·DGROUP:0x1050[4h] + ((v / 10)·10) / DGROUP:0x9006, 16-bit [BYTES
     // seg11:0x51a8-0x51ed]
     const int h = O.frame;
     const int ht = h & 0xf;  // the table's 16 entries [DESIGN: the index guard]
-    s.word(j, shot::kVx) = add16(mul16(heading_dx(ht), 3), div16_or_zero(mul16(idiv16(O.vx, 10), 10), g.dg_9006));
-    s.word(j, shot::kVy) = add16(mul16(heading_dy(ht), 3), div16_or_zero(mul16(idiv16(O.vy, 10), 10), g.dg_9006));
+    s.word(j, shot::kVx) = add16(mul16(heading_dx(ht), 3), div16_or_zero(mul16(idiv16(O.vx, 10), 10), g.velocity_divisor));
+    s.word(j, shot::kVy) = add16(mul16(heading_dy(ht), 3), div16_or_zero(mul16(idiv16(O.vy, 10), 10), g.velocity_divisor));
     s.set_dword(j, shot::kRicoAt, 0);  // [BYTES seg11:0x51f4]
-    if (g.dg_9130 == 0) {              // [BYTES seg11:0x51f9-0x525b]
+    if (g.inner_demon == 0) {          // [BYTES seg11:0x51f9-0x525b]
         // The player's start goes back by the ship's velocity, any other ship's forward
         const bool back = ship == g.player;
         for (int off : {shot::kWorldX, shot::kWorldX + 12})
@@ -359,28 +359,28 @@ void fire(ShotCtx& c, int ship) {
             s.word(j, off) = back ? sub16(s.word(j, off), O.vy) : add16(s.word(j, off), O.vy);
     }
     s.word(j, shot::kLife) = idiv16(w.W, 10);  // CX still 10 [BYTES seg11:0x525f-0x526a]
-    if (ship == g.player && ship_at(w, g.player).w32 != 9) w.w9432 = add16(w.w9432, 1);  // [BYTES seg11:0x5274-0x5281]
+    if (ship == g.player && ship_at(w, g.player).goal_pool != 9) w.violence = add16(w.violence, 1);  // [BYTES seg11:0x5274-0x5281]
     c.h.seg13_4eec(ship, 1);  // [BYTES seg11:0x528a]
     s.word(j, shot::kNoSkip) = 0;  // [BYTES seg11:0x5297]
     for (int p = w.roles.radar_first; p <= ships; ++p)  // [BYTES seg11:0x529d-0x52df]
         for (int r = 0; r < w.pools.in_use(p) && r < w.pools.records(p); ++r)
-            record_byte_ref(obj(w, p, r), 0x55 + j) = 0;
+            obj(w, p, r).near_miss[ix(j)] = 0;
     const int n = S.design_index;
     const auto tail = [&]() {
         // [BYTES seg11:0x53c2-0x53e5 seg11:0x55cb-0x55ed]
-        if (g.dg_9130 != 0) {
+        if (g.inner_demon != 0) {
             c.h.seg18_49d8(j, sub16(s.word(j, shot::kLife), s.word(j, shot::kAge)));
-        } else if (g.wave_kind == 6 && g.dg_9eb5 == 0) {
-            c.h.race_5626(j);  // the only ricochet writer (M6) [BYTES seg11:0x53e1]
+        } else if (g.wave_kind == 6 && g.race_over == 0) {
+            c.h.race_ricochet(j);  // the only ricochet writer (M6) [BYTES seg11:0x53e1]
         }
     };
-    if (S.w24 == 1) {
+    if (S.barrels == 1) {
         // One barrel: entry 64n + h, x 8, the wrap [BYTES seg11:0x52ef-0x538c]
         s.word(j, shot::kWorldX) = add16(s.word(j, shot::kWorldX), shl16(s.mx(n, h), 3));
         s.word(j, shot::kWorldY) = add16(s.word(j, shot::kWorldY), shl16(s.my(n, h), 3));
         s.word(j, shot::kWorldX) = wrap_mod(s.word(j, shot::kWorldX), kWrapX);
         s.word(j, shot::kWorldY) = wrap_mod(s.word(j, shot::kWorldY), kWrapY);
-        if (ship == g.player) c.h.sound_744c(0x69);  // [BYTES seg11:0x5398]
+        if (ship == g.player) c.h.play(0x69);        // [BYTES seg11:0x5398]
         c.x.h.sound(3, 0x1e, j, 2);                  // [BYTES seg11:0x53a0-0x53a9]
         if (owned != 0) s.word(j, shot::kAge) = 15;  // [BYTES seg11:0x53b1-0x53bc]
         tail();
@@ -409,10 +409,10 @@ void fire(ShotCtx& c, int ship) {
         s.word(j, shot::kW6c) = 0x1c;  // dword 0x003e001c [BYTES seg11:0x5572]
         s.word(j, shot::kW6e) = 0x3e;
     }
-    if (ship == g.player) c.h.sound_744c(0x69);  // [BYTES seg11:0x5583]
+    if (ship == g.player) c.h.play(0x69);  // [BYTES seg11:0x5583]
     // id 4 only with both barrel bytes set (s2-gun-verify.md 12, CORRECTED) [BYTES
     // seg11:0x5590-0x55b2]
-    const int id = (sbyte_at(S, 0xe0) != 0 && sbyte_at(S, 0xe1) != 0) ? 4 : 3;
+    const int id = (S.barrel0_alive != 0 && S.barrel1_alive != 0) ? 4 : 3;
     c.x.h.sound(id, 0x1e, j, 2);
     if (owned != 0) s.word(j, shot::kAge) = 15;  // [BYTES seg11:0x55ba-0x55c5]
     tail();
@@ -434,7 +434,7 @@ std::int16_t shot_update(ShotCtx& c, int i, int j) {
     std::int16_t e = 0;
     if (age() >= 0 && life() > age()) {  // [BYTES seg8:0x3b00-0x3b0f]
         const std::int16_t T = add16(sar16(add16(g.detail, 1), 1), 3);  // [BYTES seg8:0x3b14-0x3b1d]
-        if (g.dg_9130 != 0) {  // [BYTES seg8:0x3b20-0x3b36]
+        if (g.inner_demon != 0) {  // [BYTES seg8:0x3b20-0x3b36]
             e = add16(g.size, 1);
             c.h.seg18_4dc4(j);
         } else {
@@ -453,21 +453,21 @@ std::int16_t shot_update(ShotCtx& c, int i, int j) {
             return 1;
         }
         // The ricochet block (s2-gun-verify.md 23) [BYTES seg8:0x3bee-0x3c6a]
-        if (r == 1 || s.dword(j, shot::kRicoAt) == s.dg_5cc) {
-            if (s.dg_5cc != 0) {
-                if (s.dword(j, shot::kRicoAt) == s.dg_5cc) {
+        if (r == 1 || s.dword(j, shot::kRicoAt) == s.substep) {
+            if (s.substep != 0) {
+                if (s.dword(j, shot::kRicoAt) == s.substep) {
                     c.x.h.sound(0x11, 0x1e, j, 2);
                     s.word(j, shot::kVx) = s.word(j, shot::kRicoVx);
                     s.word(j, shot::kVy) = s.word(j, shot::kRicoVy);
                     s.word(j, shot::kWorldX) = add16(s.word(j, shot::kWorldX), s.word(j, shot::kVx));
                     s.word(j, shot::kWorldY) = add16(s.word(j, shot::kWorldY), s.word(j, shot::kVy));
                 }
-                if (g.wave_kind == 6) c.h.race_5626(j);  // M6
+                if (g.wave_kind == 6) c.h.race_ricochet(j);  // M6
             }
         }
         // The brush (s2-gun-verify.md 31) [BYTES seg8:0x3c75-0x3cb3]
         const bool ship_shot = s.word(j, shot::kOwnerPool) == ships;
-        const std::int8_t row = ship_shot ? sbyte_at(ship_at(w, s.word(j, shot::kOwnerRec)), 0xe3) : std::int8_t{0};
+        const std::int8_t row = ship_shot ? s8(ship_at(w, s.word(j, shot::kOwnerRec)).shot_row) : std::int8_t{0};
         c.h.select_brush(shot_brush_index(age(), life(), ship_shot, row));
         // The heads, moved by the owner's velocity·i / -50, drawn inside the play area
         // (s2-gun-verify.md 25) [BYTES seg8:0x3cb8-0x3d8d]
@@ -478,10 +478,10 @@ std::int16_t shot_update(ShotCtx& c, int i, int j) {
             scr_x(a, 0) = add16(scr_x(a, 0), idiv16(mul16(ovx, static_cast<std::int16_t>(i)), -50));
             scr_y(a, 0) = add16(scr_y(a, 0), idiv16(mul16(ovy, static_cast<std::int16_t>(i)), -50));
             const bool inside = scr_x(a, 0) > 0 && scr_x(a, 0) < w.W && scr_y(a, 0) > 0 && scr_y(a, 0) < w.H;
-            if (inside || g.dg_9130 != 0) c.h.patblt(scr_x(a, 0), scr_y(a, 0), e, e, kRopPatCopy);
+            if (inside || g.inner_demon != 0) c.h.patblt(scr_x(a, 0), scr_y(a, 0), e, e, kRopPatCopy);
         }
         // The tail point T blacked while word +0x06 != -100 [BYTES seg8:0x3d90-0x3de8]
-        if (s.word(j, 0x06) != -100)
+        if (s.word(j, shot::kScrX + 2 * 3) != -100)
             for (int a = 0; a < barrels(); ++a)
                 if (alive(a)) c.h.patblt(scr_x(a, T), scr_y(a, T), e, e, kRopBlackness);
         age() = add16(age(), 1);  // [BYTES seg8:0x3def]
@@ -496,13 +496,13 @@ std::int16_t shot_update(ShotCtx& c, int i, int j) {
             if (!alive(a)) continue;
             std::int16_t& wx = s.word(j, shot::kWorldX + 12 * a);
             wx = add16(wx, s.word(j, shot::kVx));
-            if (g.dg_9130 == 0) {
+            if (g.inner_demon == 0) {
                 if (wx > kWrapX) wx = 0;
                 if (wx < 0) wx = kWrapX;
             }
             std::int16_t& wy = s.word(j, shot::kWorldY + 12 * a);
             wy = add16(wy, s.word(j, shot::kVy));
-            if (g.dg_9130 == 0) {
+            if (g.inner_demon == 0) {
                 if (wy > kWrapY) wy = 0;
                 if (wy < 0) wy = kWrapY;
             }
@@ -525,17 +525,17 @@ std::int16_t shot_update(ShotCtx& c, int i, int j) {
         for (int k = 5; k > -1; --k)
             for (int a = 0; a < barrels(); ++a) c.h.patblt(scr_x(a, k), scr_y(a, k), e, e, kRopBlackness);
     }
-    return (age() == -1 && s.dg_9136 == 0) ? std::int16_t{0} : std::int16_t{1};  // [BYTES seg8:0x3f98-0x3fae]
+    return (age() == -1 && s.last_update_result == 0) ? std::int16_t{0} : std::int16_t{1};  // [BYTES seg8:0x3f98-0x3fae]
 }
 
 // ---- seg7:0x938-0x970
 
 void run_shots(ShotCtx& c) {
     ShotState& s = c.s;
-    s.dg_9136 = 0;  // [BYTES seg7:0x938-0x93a]
+    s.last_update_result = 0;  // [BYTES seg7:0x938-0x93a]
     for (int i = 0; i < 5; ++i) {
-        for (int j = 0; add16(s.dg_598, s.dg_594) > j; ++j) s.dg_9136 = shot_update(c, i, j);  // [BYTES seg7:0x942-0x95d]
-        ++s.dg_5cc;  // [BYTES seg7:0x965]
+        for (int j = 0; add16(s.defender_slots, s.gun_slots) > j; ++j) s.last_update_result = shot_update(c, i, j);  // [BYTES seg7:0x942-0x95d]
+        ++s.substep;  // [BYTES seg7:0x965]
     }
 }
 
@@ -557,7 +557,7 @@ std::int16_t shot_hit_test(ShotCtx& c, int j) {
     // The word the head loop's last seg8:0x29ea left at T - 44: every seg8:0x6f3c below reads it
     // as [bp-0x1e]. With no barrel the loop calls nothing and the word stays [OPEN: the stack's
     // earlier contents] [BYTES seg8:0x369e-0x36e6].
-    if (nb > 0) s.stack_1e = seam_word(c.x.view, s.word(j, shot::kWorldY + 12 * (nb - 1)), g.wave_kind, g.dg_9eb5, g.dg_9130);
+    if (nb > 0) s.stack_1e = seam_word(c.x.view, s.word(j, shot::kWorldY + 12 * (nb - 1)), g.wave_kind, g.race_over, g.inner_demon);
     // The visibility list [BYTES seg8:0x36fd-0x3730]
     if (const VisibilityGlobals* v = c.x.vis) {
         for (int k = 0; k < v->count && k < kVisibleMax; ++k) {
@@ -573,7 +573,7 @@ std::int16_t shot_hit_test(ShotCtx& c, int j) {
     // seg8:0x3733-0x3789]
     if (s.word(j, shot::kOwnerPool) == 0xe) {
         const ShipRecord& S = ship_at(w, s.word(j, shot::kOwnerRec));
-        const int gp = S.w32, gr = S.w34;
+        const int gp = S.goal_pool, gr = S.goal_rec;
         if (obj(w, gp, gr).on_screen == 0) {
             const std::int16_t r = shot_hit_object(c, gp, gr, j);
             if (r == 2 || r == 1) return r;
@@ -594,11 +594,11 @@ std::int16_t shot_hit_test(ShotCtx& c, int j) {
     return 0;  // [BYTES seg8:0x382a-0x3831]
 }
 
-std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kind, std::uint8_t dg_9eb5,
-                       std::int16_t dg_9130) {
+std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kind, std::uint8_t race_over,
+                       std::int16_t inner_demon) {
     // seg8:0x2b51: lo16(|DGROUP:0x88cc|) (claim 39) [OPEN M6]; the port holds 1
     // [DESIGN ADR 0016 decision 5, Alternatives: the held 1].
-    if (dg_9130 != 0) return 1;
+    if (inner_demon != 0) return 1;
     // shl ax, cl with cl = byte DGROUP:0x9150 - 1, then cwd [BYTES seg8:0x2abf-0x2acb]
     const std::int16_t half_h = shl16(v.play_h, (v.shift - 1) & 31);
     // sext32(y) - sext32(that) - dword DGROUP:0x2410, 32-bit [BYTES seg8:0x2a02-0x2a0b seg8:0x2acb-0x2ad9]
@@ -607,7 +607,7 @@ std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kin
                                                        static_cast<std::uint32_t>(v.y0l));
     // seg9:0x88dc(cx:bx) > sext32(lo16(DGROUP:0x5a2 << 2)), not in a kind-6 wave before
     // DGROUP:0x9eb5 = 1 [BYTES seg8:0x2ae9-0x2b0c]
-    const bool wrap = abs32(off) > static_cast<std::int32_t>(shl16(kWorldCells, 2)) && !(wave_kind == 6 && dg_9eb5 != 1);
+    const bool wrap = abs32(off) > static_cast<std::int32_t>(shl16(kWorldCells, 2)) && !(wave_kind == 6 && race_over != 1);
     if (wrap) return 0x2b4f;  // the return IP of the far call at seg8:0x2b4a [BYTES seg8:0x2b4a seg8:0x2b4f]
     return lo16(off);         // CX pushed at seg8:0x2ade [BYTES seg8:0x2ade]
 }
@@ -628,7 +628,7 @@ std::int16_t shot_power(ShotCtx& c, int j) {
     } else if (op == ships) {
         const ShipRecord& S = ship_at(w, orr);
         const DamageDesign D = c.x.h.design(w, S.design_index);
-        if (D.team == 7 && (S.w5e & 0xff) == 0) p = half16(mul16(p, 5));  // [BYTES seg8:0x719d-0x71ce]
+        if (D.team == 7 && ship_sb(S, pw::kClass) == 0) p = half16(mul16(p, 5));  // [BYTES seg8:0x719d-0x71ce]
     }
     if (op == ships)  // the design mass DGROUP:0x9704 [BYTES seg8:0x71d1-0x71f8]
         p = idiv16(mul16(c.h.design_mass(w, ships, orr), p), 250);
@@ -636,7 +636,7 @@ std::int16_t shot_power(ShotCtx& c, int j) {
     if (op == ships) {
         const ShipRecord& S = ship_at(w, orr);
         if (S.roster_index != -1)  // [BYTES seg8:0x7213-0x724b]
-            p = idiv16(mul16(mul16(add16(c.h.roster_byte_32(w, S.roster_index), 5), p), 20), 100);
+            p = idiv16(mul16(mul16(add16(c.h.guns_powerup(w, S.roster_index), 5), p), 20), 100);
     }
     return p;
 }
@@ -652,13 +652,13 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
         ObjectRecord& O = obj(w, pool, rec);
         if (O.state != 0) return 0;  // [BYTES seg8:0x6f59]
         // The near-miss skip byte (claim 36) [BYTES seg8:0x6f7d-0x6fa0]
-        std::uint8_t& skip = record_byte_ref(O, 0x55 + j);
-        if (static_cast<std::int8_t>(skip) > 1 && s.word(j, shot::kNoSkip) == 0 && g.dg_9130 == 0) {
+        std::uint8_t& skip = O.near_miss[ix(j)];
+        if (static_cast<std::int8_t>(skip) > 1 && s.word(j, shot::kNoSkip) == 0 && g.inner_demon == 0) {
             skip = static_cast<std::uint8_t>(skip - 1);
             return 0;
         }
         // [BYTES seg8:0x6fb0-0x6fc9]
-        if (O.b2e != 0 && !(pool == ships && ship_at(w, rec).w2e == 2)) return 0;
+        if (O.vanish_state != 0 && !(pool == ships && ship_at(w, rec).w2e == 2)) return 0;
     }
     const int op = s.word(j, shot::kOwnerPool), orr = s.word(j, shot::kOwnerRec);
     if (op == pool && orr == rec && s.word(j, shot::kAge) < 0x18) return 0;  // [BYTES seg8:0x6fde-0x6fef]
@@ -673,7 +673,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             // The near miss (claim 38) [BYTES seg8:0x7026-0x714f]
             const int sz = g.size & 0x1f;
             const std::int16_t m = shl16(-25, sz), M = shl16(40, sz);
-            std::uint8_t& skip = record_byte_ref(O, 0x55 + j);
+            std::uint8_t& skip = O.near_miss[ix(j)];
             if (m <= dx && M >= dx && m <= dy && M >= dy) {
                 skip = 0;  // [BYTES seg8:0x714a]
                 continue;
@@ -698,11 +698,11 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
         const std::int16_t p = shot_power(c, j);
         cg.a_pool = static_cast<std::int16_t>(pool);  // [BYTES seg8:0x724e-0x726d]
         cg.a_rec = static_cast<std::int16_t>(rec);
-        c.x.dg_943a = 0x1e;
+        c.x.collider_pool = 0x1e;
         cg.b_pool = 0x1e;
-        c.x.dg_943c = static_cast<std::int16_t>(j);
+        c.x.collider_rec = static_cast<std::int16_t>(j);
         cg.b_rec = static_cast<std::int16_t>(j);
-        if (op == ships && orr == g.player && pool != ships) ch.seg8_81f8(pool, rec);  // [BYTES seg8:0x7271-0x7290]
+        if (op == ships && orr == g.player && pool != ships) ch.push_hit(pool, rec);  // [BYTES seg8:0x7271-0x7290]
         std::int16_t bvx = mul16(s.word(j, shot::kVx), 5), bvy = mul16(s.word(j, shot::kVy), 5);  // [BYTES seg8:0x7296-0x72a8]
         std::int16_t& hx = s.word(j, shot::kWorldX + 12 * a);
         std::int16_t& hy = s.word(j, shot::kWorldY + 12 * a);
@@ -727,7 +727,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             hy = wrap_mod(hy, kWrapY);
         }
         if (res == 0) continue;  // [BYTES seg8:0x7480-0x7486]
-        if (O.b54 != 0) {  // `fixed` [BYTES seg8:0x7499-0x74b0]
+        if (O.fixed != 0) {  // `fixed` [BYTES seg8:0x7499-0x74b0]
             O.vy = 0;
             O.vx = O.vy;
         } else {  // [BYTES seg8:0x74b6-0x74e8]
@@ -754,11 +754,11 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
         // 1. A computer owner's goal (s2-gun.md 4.7) [BYTES seg8:0x7559-0x75d7]
         if (op == ships) {
             ShipRecord& S = ship_at(w, orr);
-            if (S.w38 == 1 && S.w32 == pool && S.w34 == rec) set_ship_dword(S, 0xa4, g.now);
+            if (S.goal_act == 1 && S.goal_pool == pool && S.goal_rec == rec) S.goal_since.set(g.now);
             for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
                 if (i == orr) continue;
                 const ShipRecord& I = ship_at(w, i);
-                if (I.bec != 0 && I.w32 == pool && I.w34 == rec && I.w38 == 1)
+                if (I.alive != 0 && I.goal_pool == pool && I.goal_rec == rec && I.goal_act == 1)
                     attitude_change(w, attitude_out(c.x), i, orr, 5, 10, 0, -1);  // seg13:0x2714 (relations.h, M5 s3)
             }
         }
@@ -769,60 +769,60 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
             cg.hit_rec = static_cast<std::int16_t>(rec);
             cg.hit_time = g.now;
             cg.hit_pool = static_cast<std::int16_t>(pool);
-            if (pool == ships || pool == g.rock_pool || pool == 8 || (pool == 0 && O.b53 == 1))
-                w.w9432 = add16(w.w9432, idiv16(cg.dA, 3));
-            if (pool == ships && ship_at(w, rec).w38 == 4 && ship_at(w, rec).w34 == g.player)
-                w.w9432 = add16(w.w9432, half16(cg.dA));
+            if (pool == ships || pool == g.rock_pool || pool == 8 || (pool == 0 && O.capturable == 1))
+                w.violence = add16(w.violence, idiv16(cg.dA, 3));
+            if (pool == ships && ship_at(w, rec).goal_act == 4 && ship_at(w, rec).goal_rec == g.player)
+                w.violence = add16(w.violence, half16(cg.dA));
         }
         // 4. on_damage, attacker pool 30 [BYTES seg8:0x768f-0x76ae]
         const std::int16_t res_od = call_on_damage(c.x, pool, rec, cg.dA);
         // 5. The spark (claim 49) [BYTES seg8:0x76b1-0x76d3]
         if (res_od == 0 && g.detail >= 2 && mul16(p, cg.dB) > 600) spark(c, j, mul16(p, cg.dB), a);
         // 6. [BYTES seg8:0x76d6-0x76e8]
-        seg8_99ce(c.x, pool, rec, op, orr, add16(res_od, 2));
+        defender_hit_tail(c.x, pool, rec, op, orr, add16(res_od, 2));
         // 7. [BYTES seg8:0x76f0-0x770d]
         if (pool == 15) c.h.seg18_3f02(s.word(j, shot::kWorldX + 12 * a), s.word(j, shot::kWorldY + 12 * a), cg.dA);
         // 8. The goals and the escort messages [BYTES seg8:0x7715-0x792d]
         int flag = 0;
         if (res_od != 0 && op == ships) {
             ShipRecord& S = ship_at(w, orr);
-            if (pool == 0 && obj(w, 0, rec).b53 == 1 && S.w32 == 0 && S.w34 == rec && S.w38 == 1) ch.seg13_b6f2(orr, 1);
-            if (pool == 8 && rec >= 0 && rec < kPool8Max && w.pool8[static_cast<std::size_t>(rec)].at(0x0a) == 0x10 &&
-                S.w32 == 8 && S.w34 == rec && S.w38 == 1)
-                ch.seg13_b6f2(orr, 6);
+            if (pool == 0 && obj(w, 0, rec).capturable == 1 && S.goal_pool == 0 && S.goal_rec == rec && S.goal_act == 1) ch.crime_report(orr, 1);
+            if (pool == 8 && rec >= 0 && rec < kPool8Max && w.pool8[static_cast<std::size_t>(rec)].at(HazardEntryLayout::kWeapon) == 0x10 &&
+                S.goal_pool == 8 && S.goal_rec == rec && S.goal_act == 1)
+                ch.crime_report(orr, 6);
             bool second = true;  // seg8:0x785a
-            if (S.w52 >= 2 && S.w52 <= 4) {
-                if (S.w58 != orr && S.w54 == pool) {
+            if (S.order >= 2 && S.order <= 4) {
+                if (S.order_by != orr && S.order_pool == pool) {
                     second = false;
                     bool said = false;
                     if (pool == 9) {
-                        ch.message(orr, ships, S.w58, 0x75);
-                        attitude_change(w, attitude_out(c.x), S.w58, orr, 15, 0x2d, 0, 6);  // seg13:0x2714
+                        ch.message(orr, ships, S.order_by, 0x75);
+                        attitude_change(w, attitude_out(c.x), S.order_by, orr, 15, 0x2d, 0, 6);  // seg13:0x2714
                         said = true;
-                    } else if (S.w56 == rec) {
-                        ch.message(orr, ships, S.w58, 0x76);
-                        attitude_change(w, attitude_out(c.x), S.w58, orr, 0x28, 0x5a, 0, 6);
+                    } else if (S.order_rec == rec) {
+                        ch.message(orr, ships, S.order_by, 0x76);
+                        attitude_change(w, attitude_out(c.x), S.order_by, orr, 0x28, 0x5a, 0, 6);
                         said = true;
                     }
                     if (said) {  // [BYTES seg8:0x77ff-0x7820]
-                        if (g.play_mode == 0 || !(orr == g.player || g.demo != 0)) S.w52 = 0;
+                        if (g.play_mode == 0 || !(orr == g.player || g.player_game != 0)) S.order = 0;
                         flag = 1;
                     }
                 }
             }
             if (second) {
-                if ((S.w52 == 1 || S.w52 == 5) && pool == ships) {  // [BYTES seg8:0x785a-0x78c5]
+                if ((S.order == 1 || S.order == 5) && pool == ships) {  // [BYTES seg8:0x785a-0x78c5]
                     const ShipRecord& T = ship_at(w, rec);
-                    if (T.w32 == ships && S.w58 == T.w34 && T.w38 == 1) {
-                        ch.message(orr, ships, S.w58, 0x77);
-                        attitude_change(w, attitude_out(c.x), S.w58, orr, 0x3c, 0x78, 0, 8);
+                    if (T.goal_pool == ships && S.order_by == T.goal_rec && T.goal_act == 1) {
+                        ch.message(orr, ships, S.order_by, 0x77);
+                        attitude_change(w, attitude_out(c.x), S.order_by, orr, 0x3c, 0x78, 0, 8);
                         flag = 1;
                     }
                 } else {  // [BYTES seg8:0x78c8-0x792d]
                     for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
                         if (i == orr) continue;
                         const ShipRecord& I = ship_at(w, i);
-                        if (I.bec != 0 && I.w32 == pool && I.w34 == rec && I.w38 == 1) {
+                        if (I.alive != 0 && I.goal_pool == pool && I.goal_rec == rec && I.goal_act == 1) {
                             attitude_change(w, attitude_out(c.x), i, orr, 0x19, 0x28, 0, 6);
                             ch.message(orr, ships, i, 0x77);
                         }
@@ -832,31 +832,31 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
         }
         // 9. A nasty icon: message 0x5e and 3000 on the score, not the rating (claim 51)
         // [BYTES seg8:0x792f-0x7977]
-        if (res_od != 0 && pool == 0 && op == ships && orr == g.player && obj(w, 0, rec).b53 == 2) {
+        if (res_od != 0 && pool == 0 && op == ships && orr == g.player && obj(w, 0, rec).capturable == 2) {
             ch.message(orr, 7, 0, 0x5e);
             w.score = add32u(w.score, 3000);
         }
         // 10. The race marker (M6) [BYTES seg8:0x797c-0x79e2]
         if (res_od != 0 && pool == 8 && g.wave_kind == 6) {
-            const std::size_t k = static_cast<std::size_t>(w.course) % w.race_9eb9.size();
-            if (add16(w.race_9eb9[k], add16(w.gates, w.gates)) <= rec) ch.race_marker(rec);
+            const std::size_t k = static_cast<std::size_t>(w.course) % w.race_block_count.size();
+            if (add16(w.race_block_count[k], add16(w.gates, w.gates)) <= rec) ch.race_marker(rec);
         }
         // 11. [BYTES seg8:0x79e7-0x7a19]
         if (res_od != 0 && pool == ships) {
             ship_killed(c.x, rec, op, orr, flag);  // seg4:0x7636 (ship_react.h, M5 s3)
-            if (op == ships && orr == g.player) w.w9432 = add16(w.w9432, 200);
+            if (op == ships && orr == g.player) w.violence = add16(w.violence, 200);
         }
         // 12. (claim 52) [BYTES seg8:0x7a1f-0x7a3c]
-        if (res_od != 0) ship_at(w, g.player).due156.set(g.now - 1u);
+        if (res_od != 0) ship_at(w, g.player).refresh_at.set(g.now - 1u);
         // 13. The kill scorer, destroyed or not (claim 53) [BYTES seg8:0x7a40-0x7a5e]
         if (op == ships && orr == g.player) kill_score(c.x, pool, rec, cg.dA, res_od);
         // 14. A virus: message 0x5b (its %R draw is the message display's) [BYTES seg8:0x7a64-0x7a87]
         if (res_od != 0 && pool == 9 && op == ships && flag == 0) ch.message(orr, 7, 0, 0x5b);
         // 15. The tumble and the lock-out; pool 8's lock-out (claim 54) [BYTES seg8:0x7a8f-0x7b1c]
-        if (pool == ships && ship_at(w, rec).bec != 0) {
+        if (pool == ships && ship_at(w, rec).alive != 0) {
             ShipRecord& T = ship_at(w, rec);
             if (g.demons_gate != 0 && rec != g.player) cg.dA = idiv16(cg.dA, 2);
-            T.be2 = 1;
+            T.tumbling = 1;
             ObjectRecord& TO = obj(w, ships, rec);
             if (TO.angle == 0) TO.angle = 1;
             T.lockout.set(add32u(g.now, mul16(cg.dA, 12)));
@@ -896,7 +896,7 @@ void spark(ShotCtx& c, int j, std::int16_t v, int a) {
             F.type = E.type;
             sd.centre[static_cast<std::size_t>(k)] = sd.centre[static_cast<std::size_t>(e)];
             sd.point[static_cast<std::size_t>(k)] = sd.point[static_cast<std::size_t>(e)];
-            if (w.w9434 < k) w.w9434 = static_cast<std::int16_t>(k);
+            if (w.last_effect < k) w.last_effect = static_cast<std::int16_t>(k);
             F.side = E.side;
             F.brush = E.brush;
             break;
@@ -909,12 +909,12 @@ void spark(ShotCtx& c, int j, std::int16_t v, int a) {
     E.end = n;
     E.type = 7;
     E.side = 2;
-    if (w.w9434 < e) w.w9434 = static_cast<std::int16_t>(e);
+    if (w.last_effect < e) w.last_effect = static_cast<std::int16_t>(e);
     const ShotState& s = c.s;
     const bool row = s.word(j, shot::kOwnerPool) == c.x.g.ship_pool &&
-                     sbyte_at(ship_at(w, s.word(j, shot::kOwnerRec)), 0xe3) != 0;
+                     ship_at(w, s.word(j, shot::kOwnerRec)).shot_row != 0;
     E.brush = row ? 10 : 15;
-    w.w9430 = add16(w.w9430, 1);
+    w.effect_count = add16(w.effect_count, 1);
     E.step = 2;
     E.pool = 0x1e;
     E.rec = static_cast<std::int16_t>(j);

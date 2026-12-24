@@ -37,14 +37,7 @@ TEST_CASE("intro texts: LoadString limits") {
     CHECK(load_limit(std::string("ab\0cd", 5), 10) == "ab");
 }
 
-TEST_CASE("intro texts: seg11:0x3fd4's case rule") {
-    CHECK(case_rule("Limited Inner Space", 0) == "limited inner space");
-    CHECK(case_rule("Inner Space", 0) == "inner space");
-    CHECK(case_rule("A (Big) Deal", 0) == "a (Big) deal");  // the character after '(' stays
-    CHECK(case_rule("ABC \xC9T\xC9", 0) == "abc \xC9t\xC9");  // signed compare: bytes >= 0x80 stay
-    CHECK(case_rule("abc def", 1) == "ABC DEF");
-    CHECK(case_rule("abc def", 2) == "Abc Def");
-    CHECK(case_rule("one. two! three", 3) == "One. Two! Three");
+TEST_CASE("intro texts: the title's name line, cased by seg11:0x3fd4 mode 0") {
     CHECK(title_name_line("Limited Inner Space") == "limited inner space\x99");
 }
 

@@ -5,7 +5,7 @@
 // record. Portable.
 //
 // The place table is World::places (DGROUP:0x4f2c + 0x10·p, p < 10, world.h SpecialPlace) with
-// its count World::w9344 (DGROUP:0x9344). A first ring and its second ring are two entries with
+// its count World::place_count (DGROUP:0x9344). A first ring and its second ring are two entries with
 // the same centre. The table is not cleared between waves: the head of seg9:0x4896 clears only
 // `first` and `end`, and the save writes all ten entries (ADR 0016 "M5 stage 6 sites").
 #pragma once

@@ -3,7 +3,7 @@
 #include <cstdlib>
 
 #include "assets/asset_store.h"
-#include "intro/texts.h"
+#include "base/text.h"
 
 namespace is::nav {
 
@@ -83,7 +83,7 @@ TreeRowLook tree_row(const std::string& item, int index, int count, const std::s
     r.glyph_top = top + 1;
     r.text_x = left + r.indent + 18;
     r.text_y = top;
-    r.text = intro::case_rule(t, 0);  // seg11:0x3fd4 mode 0 [BYTES seg6:0x4d8c]
+    r.text = case_rule(t, 0);  // seg11:0x3fd4 mode 0 [BYTES seg6:0x4d8c]
 
     if (index != 0) {  // [BYTES seg6:0x4ba5-0x4cde]
         bool short_depth = false, last = false;
@@ -118,7 +118,7 @@ FileRowLook file_row(const std::string& item, int left, int top) {
     r.glyph_top = top + 1;
     r.text_x = left + 15;
     r.text_y = top;
-    r.text = intro::case_rule(t, 0);  // [BYTES seg6:0x4827]
+    r.text = case_rule(t, 0);  // [BYTES seg6:0x4827]
     return r;
 }
 

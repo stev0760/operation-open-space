@@ -331,8 +331,8 @@ TEST_CASE("scene win32: read_devices answers as the system does") {
     const Conditions c = read_devices();
     // Wine and Windows 10/11 have no [Boot.description] display.drv: the default label.
     CHECK(!c.video.empty());
-    CHECK(c.c70 == 4);
-    CHECK(c.a8 == 0);
-    CHECK(cpu_text(c.c70) == "486");
+    CHECK(c.cpu_class == 4);
+    CHECK(c.coprocessor == 0);
+    CHECK(cpu_text(c.cpu_class) == "486");
 }
 #endif

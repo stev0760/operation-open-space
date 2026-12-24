@@ -47,7 +47,7 @@ constexpr int kSlotFlameCells = 0x22;  // DGROUP:0x3a2c, seg10:0x5c42's cells [B
 //  - a slot >= 0 whose DC word is 0 returns 0 (a slot outside the table too, logged once);
 //  - at `size_level` 1 with `mode` != 2 it returns `bitmap` unchanged;
 //  - at `size_level` 2 slots 8 and 9 return 0 untouched; slot 7 (6) first frees slot 9 (8), which
-//    then takes slot 7's (6's) old image, and sets `dg_740` (DGROUP:0x740) = 1;
+//    then takes slot 7's (6's) old image, and sets `small_rocks_aliased` (DGROUP:0x740) = 1;
 //  - otherwise a new black image of size_scaled(w) x size_scaled(h) (Blitter::image_size of the
 //    slot's image, or of `bitmap` for slot -1), stretch mode 2 for slots 6 and 8 and 3 for every
 //    other (slot -1 included), the copy seg10:0x9962 (StretchBlt (0, 0, W, H) from (0, 0, w, h)
@@ -62,7 +62,7 @@ constexpr int kSlotFlameCells = 0x22;  // DGROUP:0x3a2c, seg10:0x5c42's cells [B
 // its result; otherwise the calls go to the Blitter's stretch_blt (the recording fakes) [DESIGN ADR
 // 0017 decision 2] (M4 s8 fixer, review M1).
 DcId rescale_image(Blitter& out, ImageSlotTable& images, int slot, DcId bitmap, int mode,
-                   int size_level, std::int16_t& dg_740);
+                   int size_level, std::int16_t& small_rocks_aliased);
 
 // StretchBlt(dst 0, 0, W, H, src 0, 0, w, h, SRCCOPY) of a w x h index image into a black W x H one
 // as Wine's GDI makes it (ruling R4, ADR 0017): per axis gfx::gdi_stretch_map's pixel for a
@@ -85,12 +85,13 @@ struct SizeSession {
     // seg10:0x7f88 sets it when no ship sheet exists [BYTES seg10:0x803c] and the Restore's header
     // read when the saved Size differs (dialogs/save_game.cpp step 6) [BYTES seg6:0x95ed]. Its one
     // home (M4 s8 fixer, review L4).
-    std::int16_t dg_92e2 = 0;
+    std::int16_t reread_at_load = 0;
     // DGROUP:0x103a = 1 on the reload path; its only reader clears it (pitfalls.md) [BYTES seg10:0x9ab6].
-    std::int16_t dg_103a = 0;
-    // DGROUP:0x934c (the "Resizing graphics" dialog, non-zero while it exists) and DGROUP:0x9518.
+    std::int16_t reload_ran = 0;
+    // DGROUP:0x934c (the "Resizing graphics" dialog, non-zero while it exists) and DGROUP:0x9518, 1 while
+    // the Size dialog is up, so that it shows that text (shell.md).
     std::int16_t dialog = 0;
-    std::int16_t dg_9518 = 0;
+    std::int16_t resizing = 0;
     // The INI value outside 0 ... 2 that the last refused read (size_from_ini) stood Size 1 in for:
     // the original stored it in DGROUP:0x9156, so seg10:0x7f88 finds no difference while the INI
     // still holds it. A read of a value in range and a completed seg10:0x9a2a step end it (ruling
@@ -211,19 +212,19 @@ public:
 
     // ---- the design-word tail, every ship [BYTES seg10:0x9fd9-0xa078]
     // Design word +0x04 (DGROUP:0x96d6 + 0xad·n); null when the port does not hold it.
-    virtual std::int16_t* design_word_04(int n) { (void)n; return nullptr; }
+    virtual std::int16_t* flame_radius_of(int n) { (void)n; return nullptr; }
     virtual void barrel_table(int n) { (void)n; }  // seg10:0x1502(n)
     virtual void flame_strip(int i) { (void)i; }   // seg10:0x5d3c(i)
 };
 
-// The design words seg10:0x9a2a's tail writes from design +0x2a `side2a` and +0x04 `w04` at the
-// new Size [BYTES seg10:0x9fe0-0xa035] (verified claims 24, 26): side = side2a, plus 1 at Size 0
-// when odd; +0x00 = +0x02 = (2·(side sar Size)) / 2 (= side sar Size); +0x04 = 4 - w04 - side / 2
-// (toward zero) when w04 < 0, else w04. The TRANSFORMER's 33 gives 8 at Size 2 and 34 at Size 0.
+// The design words seg10:0x9a2a's tail writes from design +0x2a `cell_side` and +0x04 `flame_radius` at the
+// new Size [BYTES seg10:0x9fe0-0xa035] (verified claims 24, 26): side = cell_side, plus 1 at Size 0
+// when odd; +0x00 = +0x02 = (2·(side sar Size)) / 2 (= side sar Size); +0x04 = 4 - flame_radius - side / 2
+// (toward zero) when flame_radius < 0, else flame_radius. The TRANSFORMER's 33 gives 8 at Size 2 and 34 at Size 0.
 struct RescaledDesign {
-    std::int16_t w00 = 0, w02 = 0, w04 = 0;
+    std::int16_t front_muzzle_radius = 0, rear_muzzle_radius = 0, flame_radius = 0;
 };
-RescaledDesign rescaled_design(std::int16_t side2a, std::int16_t w04, int new_size);
+RescaledDesign rescaled_design(std::int16_t cell_side, std::int16_t flame_radius, int new_size);
 
 // The size words of one object record in the pool loop [BYTES seg10:0x9bbc-0x9ca5] (verified
 // claims 12-14): at new Size 0 a ship-pool record with an odd +0x22 first gets +0x22 + 1 and

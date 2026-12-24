@@ -17,6 +17,7 @@
 #include "shell/rng.h"
 #include "world/hazard_blocks.h"
 #include "world/hazard_classes.h"
+#include "world/pilot.h"
 #include "world/places.h"
 #include "world/setup.h"
 
@@ -66,29 +67,29 @@ void world_from_run(World& w, const Run& r) {
     w.kind = n.word(0x9320);
     w.course = n.word(0x9322);
     w.opponents = n.word(0x9338);
-    w.w9336 = n.word(0x9336);
-    w.w992 = n.word(0x992);
-    w.w9346 = n.word(0x9346);
-    w.w9432 = n.word(0x9432);
-    w.w964a = n.word(0x964a);
-    w.w9332 = n.word(0x9332);
-    w.w932c = n.word(0x932c);
+    w.teammates = n.word(0x9336);
+    w.budget_spent = n.word(0x992);
+    w.warrant = n.word(0x9346);
+    w.violence = n.word(0x9432);
+    w.crimes_session = n.word(0x964a);
+    w.violence_class = n.word(0x9332);
+    w.patrol_wanted = n.word(0x932c);
     w.w94ca = n.word(0x94ca);
-    w.w94a6 = n.word(0x94a6);
+    w.directory_icons = n.word(0x94a6);
     w.w967c = n.word(0x967c);
-    for (std::size_t i = 0; i < w.w986.size(); ++i) w.w986[i] = n.word(0x986 + 2 * static_cast<int>(i));
-    for (std::size_t c = 0; c < w.w1822.size(); ++c) w.w1822[c] = n.byte(0x1822 + static_cast<int>(c));
+    for (std::size_t i = 0; i < w.teaching_waves.size(); ++i) w.teaching_waves[i] = n.word(0x986 + 2 * static_cast<int>(i));
+    for (std::size_t c = 0; c < w.class_seen.size(); ++c) w.class_seen[c] = n.byte(0x1822 + static_cast<int>(c));
     for (std::size_t k = 0; k < 2; ++k) {
         const int o = 2 * static_cast<int>(k);
         w.hazard_class[k] = n.word(0x4ed4 + o);
-        w.w4ee0[k] = n.word(0x4ee0 + o);
-        w.w4ee4[k] = n.word(0x4ee4 + o);
-        w.w4ee8[k] = n.word(0x4ee8 + o);
+        w.gun_counts[k] = n.word(0x4ee0 + o);
+        w.block_counts[k] = n.word(0x4ee4 + o);
+        w.block_classes[k] = n.word(0x4ee8 + o);
     }
     constexpr int kStride = static_cast<int>(kShipRecordSize);  // DGROUP:0x7090 + 0x15a·i
     for (int i = 0; i < kShipCount; ++i)
         for (int off = 0; off < kStride; off += 2)
-            set_word_at(w.ships[static_cast<std::size_t>(i)], off, n.word(0x7090 + kStride * i + off));
+            set_ship_w(w.ships[static_cast<std::size_t>(i)], off, lo16(n.word(0x7090 + kStride * i + off)));
     w.program_path = n.cstr(0x8f7a);
     // What Enter hands over (nav.md "Values handed to the wave set-up").
     w.handover.directory = b.cstr(0x38c8);
@@ -129,22 +130,22 @@ Outcome compare(const World& w, const Run& r) {
     for (int k = 0; k < 2; ++k) {
         const std::size_t u = static_cast<std::size_t>(k);
         if (w.hazard_class[u] != b.word(0x4ed4 + 2 * k)) return diff("gun class DGROUP:0x4ed4", w.hazard_class[u], b.word(0x4ed4 + 2 * k));
-        if (w.w4ee8[u] != b.word(0x4ee8 + 2 * k)) return diff("block class DGROUP:0x4ee8", w.w4ee8[u], b.word(0x4ee8 + 2 * k));
+        if (w.block_classes[u] != b.word(0x4ee8 + 2 * k)) return diff("block class DGROUP:0x4ee8", w.block_classes[u], b.word(0x4ee8 + 2 * k));
         if (capped) continue;
-        if (w.w4ee4[u] != b.word(0x4ee4 + 2 * k)) return diff("block count DGROUP:0x4ee4", w.w4ee4[u], b.word(0x4ee4 + 2 * k));
+        if (w.block_counts[u] != b.word(0x4ee4 + 2 * k)) return diff("block count DGROUP:0x4ee4", w.block_counts[u], b.word(0x4ee4 + 2 * k));
         const int gun = b.word(0x4ee0 + 2 * k);
-        if (b.word(0x9344) == 0 ? w.w4ee0[u] != gun : w.w4ee0[u] > gun) return diff("gun count DGROUP:0x4ee0", w.w4ee0[u], gun);
+        if (b.word(0x9344) == 0 ? w.gun_counts[u] != gun : w.gun_counts[u] > gun) return diff("gun count DGROUP:0x4ee0", w.gun_counts[u], gun);
     }
     if (!capped && w.categories[2] != add16(b.word(0x4ee4), b.word(0x4ee6)))
         return diff("block count DGROUP:0x933e", w.categories[2], add16(b.word(0x4ee4), b.word(0x4ee6)));
     if (!capped && w.categories[4] > b.word(0x9342)) return diff("gun count DGROUP:0x9342", w.categories[4], b.word(0x9342));
     if (w.gates != b.word(0x9318)) return diff("gates DGROUP:0x9318", w.gates, b.word(0x9318));
     if (w.pool4 != b.word(0x92f4)) return diff("pool-4 count DGROUP:0x92f4", w.pool4, b.word(0x92f4));
-    for (std::size_t c = 0; c < w.w1822.size(); ++c)
-        if (w.w1822[c] != b.byte(0x1822 + static_cast<int>(c))) return diff("seen byte DGROUP:0x1822", static_cast<int>(c), b.byte(0x1822 + static_cast<int>(c)));
-    for (std::size_t i = 0; i < w.w986.size(); ++i)
-        if (w.w986[i] != b.word(0x986 + 2 * static_cast<int>(i))) return diff("teaching word DGROUP:0x986", w.w986[i], b.word(0x986 + 2 * static_cast<int>(i)));
-    if (w.w9432 != b.word(0x9432)) return diff("DGROUP:0x9432", w.w9432, b.word(0x9432));
+    for (std::size_t c = 0; c < w.class_seen.size(); ++c)
+        if (w.class_seen[c] != b.byte(0x1822 + static_cast<int>(c))) return diff("seen byte DGROUP:0x1822", static_cast<int>(c), b.byte(0x1822 + static_cast<int>(c)));
+    for (std::size_t i = 0; i < w.teaching_waves.size(); ++i)
+        if (w.teaching_waves[i] != b.word(0x986 + 2 * static_cast<int>(i))) return diff("teaching word DGROUP:0x986", w.teaching_waves[i], b.word(0x986 + 2 * static_cast<int>(i)));
+    if (w.violence != b.word(0x9432)) return diff("DGROUP:0x9432", w.violence, b.word(0x9432));
     return Outcome{true, {}};
 }
 
@@ -338,7 +339,7 @@ std::unique_ptr<World> placement_from(const Run& r, const OrbitStart& s, int sta
 // The first difference between the port's placement and the B0 dump, or "" when none.
 std::string placement_difference(const World& w, const Run& r) {
     const hd::Table& t = r.table;
-    if (w.w9344 != t.word(0x9344)) return "the place count DGROUP:0x9344";
+    if (w.place_count != t.word(0x9344)) return "the place count DGROUP:0x9344";
     for (std::size_t q = 0; q < w.places.size(); ++q) {
         const SpecialPlace& e = w.places[q];
         const hd::Place& o = t.places[q];

@@ -162,7 +162,7 @@ TEST_CASE("radar: torus deltas and the mapping") {
     CHECK(p.x == 43 + 13);  // 13.4
     // The centre follows DGROUP:0x6b50/0x6b52 while DGROUP:0x951a != 0, the world centre in a
     // race.
-    f.in.dg_951a = 1;
+    f.in.autopilot = 1;
     f.in.alt_centre_x = 13600;
     CHECK(f.r.map(f.in, 13600, 12800).x == 43);
     f.in.race = 1;
@@ -286,7 +286,7 @@ TEST_CASE("radar: rocks and ships") {
                                          is::world::kMergeCopy));
     // Ship byte +0x147 hides a ship.
     s.out.calls.clear();
-    s.ships[1].radar_hide = 1;
+    s.ships[1].held_by_ambulance = 1;
     s.r.draw_record(s.in, s.out, 14, 1);
     CHECK(s.out.calls.empty());
 }

@@ -3,10 +3,10 @@
 
 namespace is::hud {
 
-unsigned menu_flag(int v, int player_game_95bc, int screen_state_90f4) {
+unsigned menu_flag(int v, int player_game, int screen_state) {
     int r = v;                           // [BYTES seg2:0x18c5-0x18c8]
-    if (player_game_95bc == 0) r = 0;    // [BYTES seg2:0x18cb-0x18d2]
-    const int s = static_cast<std::int16_t>(screen_state_90f4);
+    if (player_game == 0) r = 0;         // [BYTES seg2:0x18cb-0x18d2]
+    const int s = static_cast<std::int16_t>(screen_state);
     if (s == 0 || s == 4 || s == 5) r = 0;  // `or; je` and `sub 4; jl; jo; dec; jg` [BYTES seg2:0x18d7-0x18e8]
     return static_cast<std::int16_t>(r) == 0 ? kMenuGrayed : kMenuEnabled;  // [BYTES seg2:0x18ed-0x18ff]
 }

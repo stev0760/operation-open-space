@@ -30,7 +30,7 @@ struct Sound {
 
 struct Fixture {
     SmokeRecords table{};
-    std::int16_t n9456 = 0;
+    std::int16_t smoke_count = 0;
     Pools pools;
     ShipTable ships{};
     ShotState shots;
@@ -38,10 +38,10 @@ struct Fixture {
     RecordingBlitter out;
     ImageSlotTable images{};
     VisibilityGlobals vis;
-    std::int16_t d58a = 0;
+    std::int16_t player_redraw = 0;
     std::vector<Sound> sounds;
     std::vector<const char*> unported;
-    SmokeCtx c{table, n9456, pools, rng};
+    SmokeCtx c{table, smoke_count, pools, rng};
     Fixture() {
         smoke_place(table);
         c.ships = &ships;
@@ -49,7 +49,7 @@ struct Fixture {
         c.out = &out;
         c.images = &images;
         c.visible = &vis;
-        c.dg_58a = &d58a;
+        c.player_redraw = &player_redraw;
         c.to_screen = [](std::int16_t x, std::int16_t y) {
             return Point16{static_cast<std::int16_t>(x >> 3), static_cast<std::int16_t>(y >> 3)};
         };
@@ -120,12 +120,12 @@ TEST_CASE("smoke: seg7:0x5b68 on an object, the s5-effects 2.2 vector") {
     CHECK(s.y == 7081);
     CHECK(s.vx == 1);  // H[10] = (-11, 11): -11 / 2 + 12 / 2
     CHECK(s.vy == 2);  // 11 / 2 + -6 / 2
-    CHECK(f.n9456 == 1);
+    CHECK(f.smoke_count == 1);
     CHECK(f.sounds.empty());  // arg 0: no sound
     // arg 1 plays seg10:0x754a(1, pool, rec, 1); the next free record is taken.
     CHECK(smoke_puff(f.c, 3, 0, 1) == 1);
     CHECK(f.sounds == std::vector<Sound>{{1, 3, 0, 1}});
-    CHECK(f.n9456 == 2);
+    CHECK(f.smoke_count == 2);
 }
 
 TEST_CASE("smoke: seg7:0x5b68 on a ship takes muzzle entry 16 + heading and no rand()") {
@@ -174,7 +174,7 @@ TEST_CASE("smoke: seg7:0x5b68's Detail gate, r <= 25, 45, 65 starts; Detail 3 al
         CHECK(smoke_puff(f.c, 3, 0, 1) == -1);  // thr + 1 returns
         CHECK(f.rng.state() == e.state());      // one draw only
         CHECK(f.sounds.size() == 1);
-        CHECK(f.n9456 == 1);
+        CHECK(f.smoke_count == 1);
     }
     // A Detail outside 0 ... 3 draws the gate's rand() and takes the record [DESIGN].
     Fixture f;
@@ -189,14 +189,14 @@ TEST_CASE("smoke: all 20 busy: no rand() beyond the gate, no sound, no count [BY
     Fixture f;
     f.c.detail = 3;
     for (int k = 0; k < kSmokeRecords; ++k) f.put(k, 4, 0, 0);
-    f.n9456 = 20;
+    f.smoke_count = 20;
     f.pools.set_in_use(3, 1);
     f.pools.rec(3, 0).extent = 100;
     const std::uint32_t before = f.rng.state();
     CHECK(smoke_puff(f.c, 3, 0, 1) == -1);
     CHECK(f.rng.state() == before);
     CHECK(f.sounds.empty());
-    CHECK(f.n9456 == 20);
+    CHECK(f.smoke_count == 20);
 }
 
 TEST_CASE("smoke: seg7:0x5d6a takes a record by Detail (moved from debris.h)") {
@@ -302,7 +302,7 @@ TEST_CASE("smoke: seg10:0x5202 builds slot 12 from #4000 200 [BYTES seg10:0x5210
 TEST_CASE("smoke: seg7:0x5e04, the first draw, the old square and the move") {
     Fixture f;
     f.c.detail = 3;
-    f.n9456 = 1;
+    f.smoke_count = 1;
     f.put(0, 0, 800, 1600, 16, -8);
     move_smoke(f.c);
     const SmokeRecord& s = f.table[0];
@@ -334,16 +334,16 @@ TEST_CASE("smoke: seg7:0x5e04, the first draw, the old square and the move") {
 TEST_CASE("smoke: the 55-call life and the end square [BYTES seg7:0x6037-0x608b]") {
     Fixture f;
     f.c.detail = 3;
-    f.n9456 = 1;
+    f.smoke_count = 1;
     f.put(0, 0, 800, 1600);
     for (int call = 0; call < 54; ++call) move_smoke(f.c);
     CHECK(f.table[0].counter == 54);
-    CHECK(f.n9456 == 1);
+    CHECK(f.smoke_count == 1);
     f.out.calls.clear();
     move_smoke(f.c);  // the 55th call: counter 54 (no BitBlt from the undefined T[6]), then the end
     const SmokeRecord& s = f.table[0];
     CHECK(s.counter == -1);
-    CHECK(f.n9456 == 0);
+    CHECK(f.smoke_count == 0);
     CHECK(s.drawn == 1);  // as if drawn [DESIGN]
     REQUIRE(f.out.calls.size() == 2);
     // c = 54: the old square with this call's h 6 and p 22, no BitBlt, then the end square.
@@ -353,13 +353,13 @@ TEST_CASE("smoke: the 55-call life and the end square [BYTES seg7:0x6037-0x608b]
     f.out.calls.clear();
     move_smoke(f.c);
     CHECK(f.out.calls.empty());
-    CHECK(f.n9456 == 0);
+    CHECK(f.smoke_count == 0);
 }
 
 TEST_CASE("smoke: Detail 0 freezes every fourth call; Detail 1 and above never [BYTES seg7:0x60bb-0x60cc]") {
     Fixture f;
     f.c.detail = 0;
-    f.n9456 = 1;
+    f.smoke_count = 1;
     f.put(0, 3, 800, 1600, 8, 8);
     move_smoke(f.c);  // 3 % 4 = 3 > 2: count only
     CHECK(f.out.calls.empty());
@@ -379,7 +379,7 @@ TEST_CASE("smoke: Detail 0 freezes every fourth call; Detail 1 and above never [
 TEST_CASE("smoke: at Detail >= 2 a listed object over the puff suppresses the draw, not the blackout") {
     Fixture f;
     f.c.detail = 2;
-    f.n9456 = 1;
+    f.smoke_count = 1;
     SmokeRecord& s = f.put(0, 1, 800, 1600);
     s.sx = 100, s.sy = 200, s.drawn = 1;
     f.pools.set_in_use(3, 1);
@@ -411,27 +411,27 @@ TEST_CASE("smoke: DGROUP:0x58a when the puff is near the player [BYTES seg7:0x5f
     f.pools.set_in_use(kPoolShips, 1);
     ObjectRecord& p = f.pools.rec(kPoolShips, 0);
     p.scr_x = 300, p.scr_y = 300, p.size = 33;
-    f.n9456 = 1;
+    f.smoke_count = 1;
     f.put(0, 0, 8 * 290, 8 * 290);  // (290, 290): inside (300 - 10, 300 - 10, 300 + 33 + 10, ...)
     move_smoke(f.c);
-    CHECK(f.d58a == 1);
-    f.d58a = 0;
+    CHECK(f.player_redraw == 1);
+    f.player_redraw = 0;
     f.put(0, 0, 8 * 289, 8 * 300);  // one pixel left of the grown square
     move_smoke(f.c);
-    CHECK(f.d58a == 0);
+    CHECK(f.player_redraw == 0);
     f.put(0, 0, 8 * 342, 8 * 342);
     move_smoke(f.c);
-    CHECK(f.d58a == 1);
-    f.d58a = 0;
+    CHECK(f.player_redraw == 1);
+    f.player_redraw = 0;
     f.put(0, 0, 8 * 343, 8 * 300);  // the right edge 343 is exclusive
     move_smoke(f.c);
-    CHECK(f.d58a == 0);
+    CHECK(f.player_redraw == 0);
 }
 
 TEST_CASE("smoke: the seg18 mode's blocks are reported, not run") {
     Fixture f;
-    f.c.dg_9130 = 1;
-    f.n9456 = 1;
+    f.c.inner_demon = 1;
+    f.smoke_count = 1;
     f.put(0, 54, 800, 1600);
     move_smoke(f.c);
     CHECK(f.unported.size() == 2);

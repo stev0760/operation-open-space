@@ -488,30 +488,30 @@ bool PaletteManager::recolour_graphic(PalHandle pal, int id, std::vector<std::ui
             // The flags DGROUP:0x1eaa and DGROUP:0x1eac, kept as manager state for ordinal 12
             // [BYTES ISPACE.DLL seg5:0x2ec2 seg5:0x2fde seg5:0x2fe4 seg5:0x3100 seg5:0x310c
             // seg5:0x3118].
-            dg_1eaa_ = 1;
+            single_ramp_a_ = 1;
             int prev = 1000;
             for (int k = 0; k < 10; ++k) {
                 const int l = luminance(rgb(k));
                 if (prev < l) {
-                    dg_1eaa_ = 0;
+                    single_ramp_a_ = 0;
                     break;
                 }
                 prev = l;
             }
-            dg_1eac_ = 1;
+            single_ramp_b_ = 1;
             prev = 1000;
             for (int k = 10; k < 15; ++k) {
                 const int l = luminance(rgb(k));
                 if (prev < l) {
-                    dg_1eac_ = 0;
+                    single_ramp_b_ = 0;
                     break;
                 }
                 prev = l;
             }
-            if (sa != 12) dg_1eaa_ = 1;
-            if (sb != 12) dg_1eac_ = 1;
+            if (sa != 12) single_ramp_a_ = 1;
+            if (sb != 12) single_ramp_b_ = 1;
             // The ramp writes test them [BYTES ISPACE.DLL seg5:0x311e-0x312a seg5:0x32c9-0x32d7].
-            const bool ramp1 = dg_1eaa_ != 0, ramp2 = dg_1eac_ != 0;
+            const bool ramp1 = single_ramp_a_ != 0, ramp2 = single_ramp_b_ != 0;
             const auto write = [&](int from, int to_last, int step, int pos) {
                 for (int k = from; k < to_last; ++k) {
                     const Rgb c0 = rgb(k), c1 = rgb(k + 1);
@@ -596,7 +596,7 @@ int PaletteManager::nearest_scheme_entry(PalHandle pal, Rgb c, int s1, int s2, i
 }
 
 QuickColourMap quick_colour_map(PaletteManager& pm, PalHandle pal, const std::vector<std::uint32_t>& table,
-                                int b1, int b2, int id_a, int id_b, int& dg_1a6) {
+                                int b1, int b2, int id_a, int id_b, int& last_entry) {
     QuickColourMap map{};
     // DGROUP:0x1e9a >= 8 and DGROUP:0x1e92[slot] != 1 [BYTES ISPACE.DLL seg5:0x2ba4-0x2bb5]:
     // the port's device is 8 bpp; kind 1 (seg5:0x4e96) is not ported [DESIGN].
@@ -608,7 +608,7 @@ QuickColourMap quick_colour_map(PaletteManager& pm, PalHandle pal, const std::ve
         const auto sa = static_cast<std::int8_t>(b1), sb = static_cast<std::int8_t>(b2);
         int v;
         if ((k < 10 && sa != 12) || (k >= 10 && sb != 12)) {
-            v = pm.nearest_scheme_entry(pal, c, id_a, id_b, dg_1a6);  // [BYTES ISPACE.DLL seg5:0x2a98-0x2ac5]
+            v = pm.nearest_scheme_entry(pal, c, id_a, id_b, last_entry);  // [BYTES ISPACE.DLL seg5:0x2a98-0x2ac5]
         } else {
             const int id = colour_ramp_id(c) & 0xff;  // seg5:0x66ea, al [BYTES ISPACE.DLL seg5:0x2af3-0x2afc]
             ids[static_cast<std::size_t>(k)] = id;
@@ -619,7 +619,7 @@ QuickColourMap quick_colour_map(PaletteManager& pm, PalHandle pal, const std::ve
             for (int j = 0; j < k; ++j)
                 if (has[static_cast<std::size_t>(j)] && ids[static_cast<std::size_t>(j)] == id) fresh = false;
             if (fresh) pm.allocate_ramp(pal, id);  // seg5:0x61b2 [BYTES ISPACE.DLL seg5:0x2b3a]
-            v = pm.nearest_scheme_entry(pal, c, id, -1, dg_1a6);  // [BYTES ISPACE.DLL seg5:0x2b40-0x2b5e]
+            v = pm.nearest_scheme_entry(pal, c, id, -1, last_entry);  // [BYTES ISPACE.DLL seg5:0x2b40-0x2b5e]
         }
         map[static_cast<std::size_t>(k)] = static_cast<std::uint8_t>(v & 0xff);  // sub ah, ah [BYTES ISPACE.DLL seg5:0x2b61 seg5:0x2b90]
     }

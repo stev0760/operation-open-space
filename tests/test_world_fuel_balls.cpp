@@ -35,7 +35,7 @@ public:
     std::int16_t cost = 8;  // W(4)+0x2e = W(5)+0x2e = 8 [BYTES seg10:0x205f seg10:0x2015]
     void sound(int id, int pool, int rec, int mode) override { sounds.emplace_back(id, pool, rec, mode); }
     std::int16_t weapon_word(int w, int off) override {
-        if (off == 0x2e && (w == 4 || w == 5)) return cost;
+        if (off == ww::kFuel && (w == 4 || w == 5)) return cost;
         return 0;
     }
 };
@@ -100,8 +100,8 @@ struct BallRig {
         w.pools.resize(kPool5, 0);
         // The player: weapon 4 in slot 1 of two, on screen, heading 4 (+x), extent 0x100.
         ShipRecord& s = w.ship(0);
-        s.slots_cb() = 2;
-        set_byte_at(s, 0xb9, kBallSnow);
+        s.slots = 2;
+        s.weapon[1] = is::lo8(kBallSnow);
         s.fuel = 1437;  // ICE EAGLE's start fuel in core-0009 [ORACLE core-0009]
         ObjectRecord& o = w.pools.rec(kPoolShips, 0);
         o.on_screen = 1;
@@ -114,7 +114,7 @@ struct BallRig {
     ObjectRecord& B(int r) { return w.pools.rec(kPool5, r); }
     // The player's launch of `kind`, with slot 1 holding it.
     bool launch(std::int16_t kind = kBallSnow) {
-        set_byte_at(w.ship(0), 0xb9, kind);
+        w.ship(0).weapon[1] = is::lo8(kind);
         return launch_fuel_ball(fc, kPoolShips, 0, kBallLife, kind);
     }
 };
@@ -152,17 +152,17 @@ TEST_CASE("fuel balls: the weapon words of weapons 4, 5, 13 and 27 [BYTES seg10:
     WeaponWords W;
     std::optional<int> filled;
     REQUIRE(is::hud::fill_weapon_words(-1, W, filled));
-    CHECK(W.word(4, 0x2e) == 8);   // 8 fuel per SNOWBALL (core-0009: 1437 -> 1429 ...) [ORACLE core-0009]
-    CHECK(W.word(5, 0x2e) == 8);   // 8 per FIREBALL (1146 -> 1138 ...) [ORACLE core-0009]
-    CHECK(W.word(4, 0x0a) == 0);   // not launched: the switch's cases 3 and 4 [BYTES seg11:0xad10]
-    CHECK(W.word(5, 0x0a) == 0);
-    CHECK(W.word(13, 0x0a) == 0);
-    CHECK(W.word(13, 0x2e) == 0);  // WILDCARD costs nothing [BYTES seg10:0x2a38]
-    CHECK(W.word(13, 0x46) == 1);  // no violence [BYTES seg10:0x2a3b]
-    CHECK(W.word(4, 0x46) == 0);
-    CHECK(W.word(27, 0x1e) == 50);  // the fruit's lifetime [BYTES seg10:0x2a6e]
-    CHECK(W.word(27, -4) == -1);    // the filler's image slot and end kind before seg11:0x9078 [BYTES seg10:0x2aad seg10:0x2a8f]
-    CHECK(W.word(27, 0x24) == 1);
+    CHECK(W.word(4, ww::kFuel) == 8);   // 8 fuel per SNOWBALL (core-0009: 1437 -> 1429 ...) [ORACLE core-0009]
+    CHECK(W.word(5, ww::kFuel) == 8);   // 8 per FIREBALL (1146 -> 1138 ...) [ORACLE core-0009]
+    CHECK(W.word(4, ww::kKind) == 0);   // not launched: the switch's cases 3 and 4 [BYTES seg11:0xad10]
+    CHECK(W.word(5, ww::kKind) == 0);
+    CHECK(W.word(13, ww::kKind) == 0);
+    CHECK(W.word(13, ww::kFuel) == 0);  // WILDCARD costs nothing [BYTES seg10:0x2a38]
+    CHECK(W.word(13, ww::kAggression) == 1);  // no violence [BYTES seg10:0x2a3b]
+    CHECK(W.word(4, ww::kAggression) == 0);
+    CHECK(W.word(27, ww::kLifetime) == 50);  // the fruit's lifetime [BYTES seg10:0x2a6e]
+    CHECK(W.word(27, ww::kSlot) == -1);    // the filler's image slot and end kind before seg11:0x9078 [BYTES seg10:0x2aad seg10:0x2a8f]
+    CHECK(W.word(27, ww::kEnd) == 1);
 }
 
 TEST_CASE("fuel balls: seg13:0x1318 spends 8 fuel and plays 0x69 then 0x1b at the literal pool 5 [BYTES seg13:0x135e-0x1374 seg13:0x164f-0x169c]") {
@@ -200,10 +200,10 @@ TEST_CASE("fuel balls: fuel <= 40 or no slot of the kind returns with nothing [B
     CHECK_FALSE(launch_fuel_ball(q.fc, kPoolShips, 0, kBallLife, kBallFire));
     CHECK(q.w.ship(0).fuel == 1437);
     // Slot 2 is past +0xcb - 1 = 1: not searched.
-    set_byte_at(q.w.ship(0), 0xba, kBallFire);
+    q.w.ship(0).weapon[2] = is::lo8(kBallFire);
     CHECK_FALSE(launch_fuel_ball(q.fc, kPoolShips, 0, kBallLife, kBallFire));
     // With +0xcb = 3 it is.
-    q.w.ship(0).slots_cb() = 3;
+    q.w.ship(0).slots = 3;
     CHECK(launch_fuel_ball(q.fc, kPoolShips, 0, kBallLife, kBallFire));
 }
 
@@ -240,7 +240,7 @@ TEST_CASE("fuel balls: the template and the take of a grown record [BYTES seg13:
     CHECK(b.on_damage.get() == kDamagePool5);
     CHECK(b.owner_pool == -1);
     CHECK(b.state == 0);
-    CHECK(b.b2e == 0);
+    CHECK(b.vanish_state == 0);
     const Pool5Entry& e = r.E(0);
     CHECK(e.age == 0);
     CHECK(e.life == kBallLife);
@@ -296,8 +296,8 @@ TEST_CASE("fuel balls: another launcher plays no reset, and 0x19 for a life of 2
     BallRig r;
     r.w.pools.rec(kPoolShips, 1).on_screen = 1;
     ShipRecord& s = r.w.ship(1);
-    s.slots_cb() = 2;
-    set_byte_at(s, 0xb9, kBallFire);
+    s.slots = 2;
+    s.weapon[1] = is::lo8(kBallFire);
     s.fuel = 100;
     REQUIRE(launch_fuel_ball(r.fc, kPoolShips, 1, 0x19, kBallFire));
     CHECK(r.fh.sounds == std::vector<Sound>{{kSoundFireball, 5, 0, 1}});
@@ -430,10 +430,10 @@ TEST_CASE("fuel balls: the player's redraw tests the raw element-5 square (claim
         r.E(0).tx[4] = x5;
         r.E(0).ty[4] = y5;
         r.E(0).ts[4] = s5;
-        r.w.ship(0).due156.set(77);
+        r.w.ship(0).refresh_at.set(77);
         REQUIRE(r.launch());
         move_pool5(r.c, r.w);
-        return r.w.ship(0).due156.get();
+        return r.w.ship(0).refresh_at.get();
     };
     CHECK(due(320, 240, 10) == 9999u);  // now - 1
     CHECK(due(311, 231, 10) == 9999u);
@@ -483,14 +483,14 @@ TEST_CASE("fuel balls: the gate posts' heating after the dispatch [BYTES seg7:0x
         r.w.pools.set_in_use(8, 2);
         ObjectRecord& post = r.w.pools.rec(8, 1);
         post.mass = 0xdac;
-        post.b54 = 1;  // a gate post: the response moves it not
+        post.fixed = 1;  // a gate post: the response moves it not
         post.flame = heat;
         REQUIRE(r.launch(kind));
         r.B(0).on_screen = 1;
         r.host.answer = static_cast<std::uint16_t>(pool_rec(8, 1));
         move_pool5(r.c, r.w);
-        return std::make_tuple(r.w.pools.rec(8, 1).flame, r.w.pools.rec(8, 1).d6a.get(), r.c.f.dg_943a,
-                               r.c.f.dg_943c, r.E(0).hit_pool);
+        return std::make_tuple(r.w.pools.rec(8, 1).flame, r.w.pools.rec(8, 1).cool_at.get(), r.c.f.collider_pool,
+                               r.c.f.collider_rec, r.E(0).hit_pool);
     };
     // FIREBALL: heat + 1, at most 9, and +0x6a = now + 5000; no puff.
     auto f = run(kBallFire, 3);
@@ -514,8 +514,8 @@ TEST_CASE("fuel balls: the mass-160 branch ignites or puts out icon i = the hit 
     r.B(0).on_screen = 1;
     r.host.answer = static_cast<std::uint16_t>(pool_rec(kPoolShips, 2));
     move_pool5(r.c, r.w);
-    CHECK(r.w.icons[2].w02 == 2);
-    CHECK(r.w.icons[2].w00 == 0x59);  // seg7:0x477e's 89
+    CHECK(r.w.icons[2].flame_frame == 2);
+    CHECK(r.w.icons[2].effect_countdown == 0x59);  // seg7:0x477e's 89
     CHECK(r.w.icons[2].burn_until == 14000u);
     CHECK(std::find(r.host.sounds.begin(), r.host.sounds.end(), Sound{0x6a, 0, 2, 1}) != r.host.sounds.end());
     // A ported branch logs nothing; only the index guard at seg7:0x45c9 would (review L4).
@@ -524,14 +524,14 @@ TEST_CASE("fuel balls: the mass-160 branch ignites or puts out icon i = the hit 
     // SNOWBALL on a burning icon: both words 0, four puffs on the hit object.
     BallRig q;
     q.w.pools.rec(kPoolShips, 2).mass = 0xa0;
-    q.w.icons[2].w00 = 30;
-    q.w.icons[2].w02 = 3;
+    q.w.icons[2].effect_countdown = 30;
+    q.w.icons[2].flame_frame = 3;
     REQUIRE(q.launch(kBallSnow));
     q.B(0).on_screen = 1;
     q.host.answer = static_cast<std::uint16_t>(pool_rec(kPoolShips, 2));
     move_pool5(q.c, q.w);
-    CHECK(q.w.icons[2].w00 == 0);
-    CHECK(q.w.icons[2].w02 == 0);
+    CHECK(q.w.icons[2].effect_countdown == 0);
+    CHECK(q.w.icons[2].flame_frame == 0);
     REQUIRE(q.host.puffs.size() >= 4);
     CHECK(std::vector<std::tuple<int, int, int>>(q.host.puffs.end() - 4, q.host.puffs.end()) ==
           std::vector<std::tuple<int, int, int>>(4, {kPoolShips, 2, 1}));
@@ -758,15 +758,15 @@ TEST_CASE("fuel balls: a SNOWBALL into a gate post splits in the mover's pass; t
     w.pools.set_in_use(kPool5, 0);
     w.pools.resize(kPool5, 0);
     ShipRecord& s = w.ship(0);
-    s.slots_cb() = 2;
-    set_byte_at(s, 0xb9, kBallSnow);
+    s.slots = 2;
+    s.weapon[1] = is::lo8(kBallSnow);
     s.fuel = 1437;
     ObjectRecord& l = w.pools.rec(kPoolShips, 0);
     l.on_screen = 1, l.frame = 4, l.extent = 0x100, l.x = 1000, l.y = 2000;
     w.pools.resize(8, 2);
     w.pools.set_in_use(8, 2);
     w.pools.rec(8, 1).mass = 0xdac;
-    w.pools.rec(8, 1).b54 = 1;
+    w.pools.rec(8, 1).fixed = 1;
     REQUIRE(launch_fuel_ball(fc, kPoolShips, 0, kBallLife, kBallSnow));
     w.pools.rec(kPool5, 0).on_screen = 1;
     host.answer = static_cast<std::uint16_t>(pool_rec(8, 1));

@@ -12,6 +12,7 @@
 #include "world/collide.h"
 #include "world/design_words.h"
 #include "world/flight.h"
+#include "world/pilot.h"
 #include "world/rating.h"
 #include "world/record_checks.h"
 #include "world/roster.h"
@@ -99,7 +100,7 @@ std::int16_t player_team(const World& w) {
 }
 // The avenger list entry DGROUP:0x4f1c + 2a (World holds 8) [DESIGN ADR 0016 beyond them].
 std::int16_t* avenger(World& w, int a) {
-    if (a >= 0 && a < static_cast<int>(w.w4f1c.size())) return &w.w4f1c[static_cast<std::size_t>(a)];
+    if (a >= 0 && a < static_cast<int>(w.avengers.size())) return &w.avengers[static_cast<std::size_t>(a)];
     static std::int16_t sink = 0;
     static bool once = false;
     guard_todo(once, "an avenger entry past DGROUP:0x4f1c's 8 words reads 0", "DGROUP:0x4f1c");
@@ -107,7 +108,7 @@ std::int16_t* avenger(World& w, int a) {
     return &sink;
 }
 // The directory record d's list byte +0x1c0 + k.
-std::uint8_t& dir_byte(DirRecord& d, int k) { return d.b[0x1c0 + static_cast<std::size_t>(k)]; }
+std::uint8_t& dir_byte(DirRecord& d, int k) { return d.b[nav::kDirResidents + static_cast<std::size_t>(k)]; }
 DesignRating* design_at(World& w, int n) {
     if (n >= 0 && n < kShipCount) return &w.design_ratings[static_cast<std::size_t>(n)];
     static bool once = false;
@@ -140,7 +141,7 @@ void game_over_designs(World& w) {
     // seg9:0xdb4-0xdca: n = 0 ... 9, words +0x4e and +0x38 = 0 [BYTES seg9:0xdb4-0xdca]; the port
     // holds 0 ... 7 [DESIGN].
     for (DesignRating& d : w.design_ratings) {
-        d.w4e = 0;
+        d.in_use = 0;
         d.team = 0;
     }
 }
@@ -158,17 +159,17 @@ void design_fill_portable(World& w, int i, const fmt::ShipRecord& shp, const fmt
         const DesignRating old = *d;
         *d = design_rating(shp, body);
         d->team = old.team;  // seg14:0x14ca wrote it before seg14:0x1b84
-        d->w3a = old.w3a;
-        d->w4e = 1;          // DGROUP:0x9720 = 1 [BYTES seg14:0x1b98 seg14:0x20a3]
+        d->own_index = old.own_index;
+        d->in_use = 1;          // DGROUP:0x9720 = 1 [BYTES seg14:0x1b98 seg14:0x20a3]
         d->mass = fd.mass;   // +0x32 [BYTES seg14:0x1e59 seg14:0x1e8f]
         d->blast = idiv16(fd.mass, 22);  // +0x30 [BYTES seg14:0x1e93-0x1e99]
-        if ((body.flags & fmt::kBodyPullOffWings) == 0) d->b_a3 = old.b_a3;  // [BYTES seg14:0x1f1f-0x1f24]
+        if ((body.flags & fmt::kBodyPullOffWings) == 0) d->pull_off_wings = old.pull_off_wings;  // [BYTES seg14:0x1f1f-0x1f24]
     }
     // A body without Pull-off Wings: ship bytes +0xad = +0xac = 0 (seg14:0x1430's roster fill
     // writes both again) [BYTES seg14:0x1de4-0x1dff].
     if ((body.flags & fmt::kBodyPullOffWings) == 0) {
-        set_byte_at(S, 0xad, 0);
-        set_byte_at(S, 0xac, 0);
+        S.wing1 = 0;
+        S.wing0 = 0;
     }
     // seg10:0x754a(SHP +0x1f, 0, 0, 5) for a positive hit sound, seg10:0x754a(5, 0, 0, 5) for a
     // Shield body: the mode-5 preloads (sound.md) [BYTES seg14:0x1e22-0x1e2d seg14:0x1f9f-0x1fb9].
@@ -180,8 +181,8 @@ void design_fill_portable(World& w, int i, const fmt::ShipRecord& shp, const fmt
     // -sext(BOD +0x19) [BYTES seg14:0x1c7f-0x1c88].
     set_design_body(n, body.byte_1a, static_cast<std::int8_t>(body.byte_1e), static_cast<std::int8_t>(body.byte_1f));
     DesignWordSet dw = design_words(n);
-    dw.w3c = design_band(body.byte_1a, w.size);
-    dw.w04 = sub16(0, body.byte_19);
+    dw.wing_band = design_band(body.byte_1a, w.size);
+    dw.flame_radius = sub16(0, body.byte_19);
     set_design_words(n, dw);
     // ---- the object of pool DGROUP:0x9324 [BYTES seg14:0x20a9-0x2194] and the ship's flight
     // words [BYTES seg14:0x21a0-0x22f2]
@@ -192,7 +193,7 @@ void design_fill_portable(World& w, int i, const fmt::ShipRecord& shp, const fmt
         // +0x44 = design +0x32 (in apply_flight_design), the turn from roster +0x33 for a ship with
         // a record [BYTES seg14:0x20bc seg14:0x2274-0x22a7].
         apply_flight_design(S, o, fd, i == w.player && w.player_game != 0, now,
-                            r ? std::int16_t{r->b33[0]} : std::int16_t{0});
+                            r ? std::int16_t{r->powerup[1]} : std::int16_t{0});
         o.hit_sound = to_i16(shp.hit_sound);              // +0x42 = design +0x2e [BYTES seg14:0x20c0-0x20d3]
         o.radar_brush = d ? d->radar_brush : std::int16_t{7};  // +0x46 = design +0x2c [BYTES seg14:0x20d7-0x20e6]
         o.max_damage = 200;                               // +0x2c [BYTES seg14:0x20f5]
@@ -201,9 +202,9 @@ void design_fill_portable(World& w, int i, const fmt::ShipRecord& shp, const fmt
         o.on_destroy.set(kDestroyShip);                   // +0x66 seg16:0x8e4 [BYTES seg14:0x212a-0x2130]
         o.radar_draw.set(kRadarShip);                     // +0x62 seg11:0x37a0 [BYTES seg14:0x2141-0x2147]
         o.on_damage.set(kDamageShip);                     // +0x5e seg8:0x45e0 [BYTES seg14:0x2158-0x215e]
-        o.b2e = 0;                                        // [BYTES seg14:0x216f]
+        o.vanish_state = 0;                                        // [BYTES seg14:0x216f]
         o.alt_dc = 0;                                     // +0x3c [BYTES seg14:0x217f]
-        o.b54 = 0;                                        // [BYTES seg14:0x2194]
+        o.fixed = 0;                                        // [BYTES seg14:0x2194]
     } else {
         static bool once = false;
         guard_todo(once, "seg14:0x1b84 for a ship the pool does not hold: no object words", "seg14:0x20ad");
@@ -211,13 +212,12 @@ void design_fill_portable(World& w, int i, const fmt::ShipRecord& shp, const fmt
     // The ship bytes apply_flight_design leaves [BYTES seg14:0x21e2-0x2253].
     if (d != nullptr) {
         S.anim_wrap = d->wrap;                        // +0xe6 = design +0xa2 [BYTES seg14:0x21e2-0x21e6]
-        S.be5 = d->b_a3 != 0 ? 1 : 0;                 // +0xe5 [BYTES seg14:0x223c-0x2253]
+        S.has_pull_off_wings = d->pull_off_wings != 0 ? 1 : 0;  // +0xe5 [BYTES seg14:0x223c-0x2253]
     }
-    if (w.wave == 1 || i != w.player) S.w0a = 1;      // [BYTES seg14:0x21fa-0x220e]
-    S.bed = 0;                                        // +0xed [BYTES seg14:0x222c]
-    set_word_at(S, 0xa2, 0);                          // [BYTES seg14:0x2230]
-    set_word_at(S, 0xa0, 0);                          // [BYTES seg14:0x2234]
-    set_byte_at(S, 0x5f, 0);                          // [BYTES seg14:0x2238]
+    if (w.wave == 1 || i != w.player) S.guns = 1;      // [BYTES seg14:0x21fa-0x220e]
+    S.one_shot = 0;                                        // +0xed [BYTES seg14:0x222c]
+    S.last_shot_frame.set(0);                         // [BYTES seg14:0x2230 seg14:0x2234]
+    S.weapon_class = 0;                          // [BYTES seg14:0x2238]
 }
 
 void ship_tail_sizes(World& w, int i, std::int16_t bm_height) {
@@ -235,7 +235,7 @@ void ship_tail_sizes(World& w, int i, std::int16_t bm_height) {
         gap = s8(r.gap);
     }
     DesignWordSet dw = design_words(n);
-    dw.w2a = side;  // design +0x2a [BYTES seg14:0xba9 seg14:0xd94]
+    dw.cell_side = side;  // design +0x2a [BYTES seg14:0xba9 seg14:0xd94]
     if (w.size == 0 && (side & 1) != 0) {  // [BYTES seg14:0xbb5-0xbc5]
         side = add16(side, 1);
         gap = 4;
@@ -248,9 +248,9 @@ void ship_tail_sizes(World& w, int i, std::int16_t bm_height) {
     o.extent = shl16(side, 3);                                  // [BYTES seg14:0xc2a-0xc30]
     S.anim_last = lo8(sub16(frames, 1));                         // +0x5b [BYTES seg14:0xc34-0xc3e]
     const std::int16_t h = idiv16(side, 2);                      // `cwd; sub ax, dx; sar ax, 1` [BYTES seg14:0xc42-0xc48]
-    dw.w00 = h;                                                  // [BYTES seg14:0xc50]
-    dw.w02 = h;                                                  // [BYTES seg14:0xc54]
-    if (dw.w04 < 0) dw.w04 = sub16(sub16(4, dw.w04), h);         // [BYTES seg14:0xc58-0xc68]
+    dw.front_muzzle_radius = h;                                                  // [BYTES seg14:0xc50]
+    dw.rear_muzzle_radius = h;                                                  // [BYTES seg14:0xc54]
+    if (dw.flame_radius < 0) dw.flame_radius = sub16(sub16(4, dw.flame_radius), h);         // [BYTES seg14:0xc58-0xc68]
     set_design_words(n, dw);
 }
 
@@ -263,14 +263,14 @@ std::int16_t design_class(const fmt::MasterShp& ships, const fmt::MasterBod& bod
                                    : zero;
     const fmt::BodyRecord& b = bod_rec(bodies, s.body);
     static bool once = false;
-    const std::int16_t b1b = b.strength_base;  // sext(BOD +0x1b) [BYTES seg14:0x410b-0x4110]
-    // a = lo16(b1b · sext(SHP +2)) / 36 [BYTES seg14:0x40f3-0x411b]
-    std::int16_t a = q16(mul16(b1b, s8(s.armor)), 36, once, "seg14:0x4119");
+    const std::int16_t strength_base = b.strength_base;  // sext(BOD +0x1b) [BYTES seg14:0x410b-0x4110]
+    // a = lo16(strength_base · sext(SHP +2)) / 36 [BYTES seg14:0x40f3-0x411b]
+    std::int16_t a = q16(mul16(strength_base, s8(s.armor)), 36, once, "seg14:0x4119");
     // t = max(SHP +1, 22) as signed bytes [BYTES seg14:0x4124-0x4132]
     const std::int16_t t = s8(s.thruster) < 22 ? std::int16_t{22} : std::int16_t{s8(s.thruster)};
     const std::int16_t q = q16(static_cast<std::int16_t>(22 * b.byte_1d), t, once, "seg14:0x4145");  // `imul byte` [BYTES seg14:0x4134-0x4145]
     const std::int16_t num = sub16(static_cast<std::int16_t>(10 * s8(s.thruster)), b.byte_1c);    // [BYTES seg14:0x4149-0x4155]
-    std::int16_t x = sub16(q16(num, b1b, once, "seg14:0x415a"), q);                                   // [BYTES seg14:0x4157-0x415d]
+    std::int16_t x = sub16(q16(num, strength_base, once, "seg14:0x415a"), q);                                   // [BYTES seg14:0x4157-0x415d]
     x = add16(x, x);                                                                                 // [BYTES seg14:0x415f]
     const std::int16_t wv = weapon_strength(s8(s.weapon));                                           // DGROUP:0x1332 [BYTES seg14:0x4164-0x4173]
     if ((s.flags & 0x04) == 0) a = idiv16(mul16(a, 3), 4);                 // [BYTES seg14:0x4176-0x4189]
@@ -331,7 +331,7 @@ std::string pick_entry(World& w, RosterHost& h) {
         guard_todo(once, "seg14:0x2300's race and duel names (Ship1, Ship2) are M6", "seg14:0x2347");
     }
     std::string name;
-    if (w.w9516 == 0) {
+    if (w.demo_restore == 0) {
         name = h.main_ship();
         for (int v = 0; v < count; ++v) {
             if (h.ships().records[static_cast<std::size_t>(v)].name == name &&
@@ -352,7 +352,7 @@ std::int16_t score_teammate(World& w, RosterHost& h, int v, int slot) {
     const fmt::ShipRecord& r = shp_rec(h, v);
     static bool once = false;
     const std::int16_t c = design_class(h.ships(), h.bodies(), v);
-    const std::int16_t e = s8(r.to_enemies), F = w.w9332, D = w.score_level;
+    const std::int16_t e = s8(r.to_enemies), F = w.violence_class, D = w.score_level;
     std::int16_t s = e == F ? std::int16_t{52} : std::int16_t{0};      // [BYTES seg14:0x2c93-0x2cb5]
     const std::int16_t d = sub16(e, F);
     if (d == -1 || d == 1) s = add16(s, 30);                           // `inc ax; je` / `loop` [BYTES seg14:0x2cba-0x2cc5]
@@ -377,7 +377,7 @@ std::int16_t score_other(World& w, RosterHost& h, int v, int slot) {
     static bool once = false;
     RosterWords& rw = roster_words();
     const std::int16_t c = design_class(h.ships(), h.bodies(), v);
-    const std::int16_t e = s8(r.to_enemies), F = w.w9332, D = w.score_level;
+    const std::int16_t e = s8(r.to_enemies), F = w.violence_class, D = w.score_level;
     const std::uint8_t Tb = r.team;
     const std::int16_t T = s8(Tb), Q = rw.mode;
     const std::int16_t A = team_word(add16(shl16(player_team(w), 3), T));  // [BYTES seg14:0x2d95-0x2db0]
@@ -391,10 +391,10 @@ std::int16_t score_other(World& w, RosterHost& h, int v, int slot) {
     if (c < D) s = add16(s, mul16(sub16(c, D), 11));                       // [BYTES seg14:0x2df4-0x2e04]
     if (F < 2 && A < -150) s = add16(s, 15);                               // [BYTES seg14:0x2e07-0x2e15]
     if (F > 2 && Tb == 2) s = add16(s, 30);                                // [BYTES seg14:0x2e19-0x2e2f]
-    if ((Tb == 3 || Tb == 6 || Tb == 1) && w.w9432 > 300)                   // [BYTES seg14:0x2e38-0x2e6e]
-        s = add16(s, max16(idiv16(w.w9432, 20), 30));
+    if ((Tb == 3 || Tb == 6 || Tb == 1) && w.violence > 300)                   // [BYTES seg14:0x2e38-0x2e6e]
+        s = add16(s, max16(idiv16(w.violence, 20), 30));
     if (Tb == 3 && ship_ok(w.player)) {                                     // [BYTES seg14:0x2e71-0x2ea7]
-        const std::int16_t res = w.ship(w.player).resources();             // DGROUP:0x715e
+        const std::int16_t res = w.ship(w.player).resources;               // DGROUP:0x715e
         if (res > mul16(add16(w.detail, 4), 100)) s = add16(s, min16(idiv16(res, 20), 40));
     }
     // N, M over the roster records seen within 15 waves outside the player's team
@@ -415,7 +415,7 @@ std::int16_t score_other(World& w, RosterHost& h, int v, int slot) {
     const std::int32_t prod = static_cast<std::int32_t>(add16(N, 85)) * static_cast<std::int32_t>(M);
     s = add16(s, sub16(40, lo16(q32(prod, add16(N, 1), once, "seg14:0x2f3d"))));
     // The avenger list [BYTES seg14:0x2f4a-0x2fa8].
-    for (int a = 0; a < w.w994; ++a) {
+    for (int a = 0; a < w.avenger_count; ++a) {
         std::int16_t& L = *avenger(w, a);
         if ((L <= 0 && add16(T, L) == 0) || (L == -100 && Tb == 3)) {
             s = add16(s, 2000);
@@ -486,7 +486,7 @@ int pick_design(World& w, RosterHost& h, int kind, int slot) {
         }
         if (kind == 2) {
             if (r.team == 7 && s8(r.to_enemies) > 1) {  // [BYTES seg14:0x252a-0x2542]
-                if (w.w9332 < 2 || w.w964a > 7)
+                if (w.violence_class < 2 || w.crimes_session > 7)
                     score = r.to_enemies == 2 ? 100 : 20;  // PATROLMAN [BYTES seg14:0x2544-0x256e]
                 else
                     score = r.to_enemies == 3 ? 50 : 20;   // CONSTABLE [BYTES seg14:0x2571-0x2585]
@@ -528,10 +528,10 @@ int pick_design(World& w, RosterHost& h, int kind, int slot) {
     }
     g_score_slot = score;
     int out = besti;
-    w.w95b4 = best;                      // [BYTES seg14:0x317f-0x3188]
+    w.new_ship_score = best;             // [BYTES seg14:0x317f-0x3188]
     if (best <= -1000) out = 1;          // [BYTES seg14:0x318b-0x3190]
-    if ((kind == 4 || kind == 1) && add16(w.w992, 30) > w.budget && roster_words().mode == -1 && best < 1000)
-        w.w95b4 = -1;                    // [BYTES seg14:0x3195-0x31bb]
+    if ((kind == 4 || kind == 1) && add16(w.budget_spent, 30) > w.budget && roster_words().mode == -1 && best < 1000)
+        w.new_ship_score = -1;                    // [BYTES seg14:0x3195-0x31bb]
     return out;
 }
 
@@ -574,7 +574,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
     (void)h.rng().rand();  // rand() % (count - 1) into [bp-6], overwritten [BYTES seg14:0x3283-0x3290 seg14:0x32aa]
     std::int16_t best = -1000;  // [BYTES seg14:0x3293]
     if (w.kind == 6) {          // [BYTES seg14:0x3298-0x32a7]
-        w.w95b2 = -10000;
+        w.known_ship_score = -10000;
         return 0;
     }
     int besti = 0;
@@ -586,7 +586,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
     RosterWords& rw = roster_words();
     const RosterRecord& P = rec(w, w.player_roster, "seg14:0x3612");
     const std::uint8_t pteam = static_cast<std::uint8_t>(P.team);
-    const std::int16_t F = w.w9332, D = w.score_level, Q = rw.mode;
+    const std::int16_t F = w.violence_class, D = w.score_level, Q = rw.mode;
     for (int r = 0; r <= roster_last(w); ++r) {
         const RosterRecord& R = w.roster[static_cast<std::size_t>(r)];
         for (int j = 0; j < slot; ++j)  // [BYTES seg14:0x32b2-0x32ce]
@@ -597,7 +597,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
             score = -1000;
             continue;
         }
-        if (w.kind == 7 && slot == 1 && r == w.w93b6) {  // the duel's challenger [BYTES seg14:0x35e7-0x3607]
+        if (w.kind == 7 && slot == 1 && r == w.duel_challenger) {  // the duel's challenger [BYTES seg14:0x35e7-0x3607]
             besti = r;
             best = 30000;
             continue;
@@ -606,7 +606,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
         const fmt::ShipRecord& sr = shp_rec(h, R.shp);
         const std::int16_t c = s8(R.cls);
         const std::int16_t e = s8(sr.to_enemies);
-        const std::int16_t rel = s8(roster_byte(const_cast<RosterRecord&>(R), 0x3c + w.player_roster));
+        const std::int16_t rel = s8(roster_byte(const_cast<RosterRecord&>(R), rosw::kRelation + w.player_roster));
         if (kind == 1) {
             if (T != pteam) continue;  // [BYTES seg14:0x3612-0x3629]
             score = -10;               // [BYTES seg14:0x362d]
@@ -639,13 +639,13 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
             if (F < 2 && A < -150) score = add16(score, 20);  // [BYTES seg14:0x3903-0x3911]
             if (F > 2 && T == 2) score = add16(score, 25);    // [BYTES seg14:0x3915-0x392b]
             if (F > 1 && T == 4) score = add16(score, 10);    // [BYTES seg14:0x392f-0x3945]
-            if ((T == 3 || T == 6 || T == 1) && w.w9432 > 300)  // [BYTES seg14:0x3949-0x397f]
-                score = add16(score, max16(idiv16(w.w9432, 17), 50));
+            if ((T == 3 || T == 6 || T == 1) && w.violence > 300)  // [BYTES seg14:0x3949-0x397f]
+                score = add16(score, max16(idiv16(w.violence, 17), 50));
             // min(long term / 10, 60) + abs(rel) [BYTES seg14:0x3ae2-0x3b20]
             const std::int32_t lt = q32(long_term(w, R, true), 10, once, "seg14:0x3aee");
             const std::int16_t q = lt > 60 ? std::int16_t{60} : lo16(lt);
             score = add16(score, add16(q, abs16(rel)));
-            for (int a = 0; a < w.w994; ++a) {  // [BYTES seg14:0x3b23-0x3b8f]
+            for (int a = 0; a < w.avenger_count; ++a) {  // [BYTES seg14:0x3b23-0x3b8f]
                 std::int16_t& L = *avenger(w, a);
                 if ((L <= 0 && add16(s8(R.team), L) == 0) || (L == -100 && T == 3) || L == r) {
                     score = add16(score, 2000);
@@ -687,7 +687,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
             best = score;
         }
     }
-    w.w95b2 = best;                       // [BYTES seg14:0x3da2-0x3da5]
+    w.known_ship_score = best;                       // [BYTES seg14:0x3da2-0x3da5]
     // [bp-0x12] is the stack slot seg14:0x2300 shares at the same depth, so a later seg14:0x2300
     // call that writes no score reads this one's last (review L5) [DESIGN ADR 0016].
     g_score_slot = score;
@@ -722,15 +722,15 @@ void roster_name(World& w, RosterHost& h, int ship, int r) {
     // lstrcpy / lstrcat into +0x65 unbounded: the port writes up to the record's last byte
     // (a longer name runs into +0x72 ... as in the original) [DESIGN] [BYTES seg9:0x5c5e seg9:0x5c88].
     std::size_t k = 0;
-    for (; k < name.size() && 0x65 + k < kRosterRecordSize - 1; ++k)
-        roster_byte(*R, static_cast<int>(0x65 + k)) = static_cast<std::uint8_t>(name[k]);
-    roster_byte(*R, static_cast<int>(0x65 + k)) = 0;
+    for (; k < name.size() && rosw::kName + k < kRosterRecordSize - 1; ++k)
+        roster_byte(*R, static_cast<int>(rosw::kName + k)) = static_cast<std::uint8_t>(name[k]);
+    roster_byte(*R, static_cast<int>(rosw::kName + k)) = 0;
 }
 
 int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
     static bool once = false;
     int r;
-    if (w.w95b4 > w.w95b2) {  // [BYTES seg14:0xde5-0xdec]
+    if (w.new_ship_score > w.known_ship_score) {  // [BYTES seg14:0xde5-0xdec]
         if (roster_last(w) <= 38) {
             // inc DGROUP:0x931a; GlobalReAlloc(…, 0x42): the new record is zero [BYTES seg14:0xecd-0xf00].
             w.roster.push_back(RosterRecord{});
@@ -768,9 +768,9 @@ int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
         N.relation.fill(0);
         N.systems.fill(100);
         for (std::size_t a = 0; a < 5; ++a) {
-            N.rel_a[a] = 0;
-            N.rel_w[a] = 0;
-            N.rel_r[a] = 0xff;
+            N.memory_kind[a] = 0;
+            N.revenge[a] = 0;
+            N.remembered[a] = 0xff;
         }
         if (S.weapon != 0) {  // [BYTES seg14:0xf9b-0x1004]
             N.slots = 2;
@@ -783,7 +783,7 @@ int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
         N.wing1 = 1;
         N.wing0 = N.wing1;
         N.barrels = 1;
-        N.b75 = 1;
+        N.guns = 1;
         N.fuel40 = S.fuel_tank;  // [BYTES seg14:0x1052-0x1065]
         // rand() % ((DGROUP:0x9334 + 1)·10) + 10, then rand() % ((… + 1)·50) + 150 [BYTES
         // seg14:0x106c-0x109f].
@@ -798,8 +798,8 @@ int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
         // (two bytes past the 8-byte list) [BYTES seg14:0x10d0-0x111f].
         for (DirRecord& d : w.records)
             for (int k = 0; k < 10; ++k)
-                if (s8(d.b[0x1c0 + static_cast<std::size_t>(k)]) == r0) {
-                    d.b[0x1c0 + static_cast<std::size_t>(k)] = 0xff;
+                if (s8(d.b[nav::kDirResidents + static_cast<std::size_t>(k)]) == r0) {
+                    d.b[nav::kDirResidents + static_cast<std::size_t>(k)] = 0xff;
                     break;
                 }
         DirRecord& cur = w.dir();  // [BYTES seg14:0x1121-0x1153]
@@ -821,7 +821,7 @@ int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
         }
     }
     if (ship_ok(slot)) w.ship(slot).roster_index = static_cast<std::int16_t>(r);  // [BYTES seg14:0x118d-0x1195]
-    w.w992 = add16(w.w992, 40);                                                    // [BYTES seg14:0x1199]
+    w.budget_spent = add16(w.budget_spent, 40);                                                    // [BYTES seg14:0x1199]
     return r;
 }
 
@@ -832,27 +832,27 @@ void relation_memory(World& w, int i) {
     if (rb == 0xff) return;  // [BYTES seg14:0x422b-0x4239]
     RosterRecord& R = rec(w, s8(rb), "seg14:0x427f");
     const int last = std::min<int>(w.last_ship, kShipCount - 1);
-    auto word = [&](int j) -> std::int16_t& { return I.w72[static_cast<std::size_t>(j)]; };
-    auto bee = [&](int j) -> std::uint8_t& { return I.bee[static_cast<std::size_t>(j)]; };
+    auto word = [&](int j) -> std::int16_t& { return I.revenge[static_cast<std::size_t>(j)]; };
+    auto memory_kind = [&](int j) -> std::uint8_t& { return I.memory_kind[static_cast<std::size_t>(j)]; };
     for (int j = 0; j <= last; ++j) word(j) = abs16(word(j));  // [BYTES seg14:0x4244-0x4267]
     for (int a = 0; a < 5; ++a)                                // [BYTES seg14:0x4270-0x42ce]
         for (int j = 0; j <= last; ++j)
-            if (s8(R.rel_r[static_cast<std::size_t>(a)]) == ship_roster(w, j))
-                R.rel_w[static_cast<std::size_t>(a)] = word(j);
+            if (s8(R.remembered[static_cast<std::size_t>(a)]) == ship_roster(w, j))
+                R.revenge[static_cast<std::size_t>(a)] = word(j);
     // The flag [bp-0x10]: unwritten when no ship is scored (verify correction 43); 0
     // [DESIGN ADR 0016].
     bool flag = false;
     bool scored = false;
     for (int j = 0; j <= last; ++j) {  // [BYTES seg14:0x42d0-0x440e]
-        if (j == i || w.ship(j).bec == 0) {
-            bee(j) = 0;
+        if (j == i || w.ship(j).alive == 0) {
+            memory_kind(j) = 0;
             word(j) = 0;
             continue;
         }
         std::int16_t S1 = 0, S2 = 0, m1 = 0, m2 = 0;
         std::uint8_t k1 = 0, k2 = 0;
         for (int k = 1; k <= 5; ++k) {
-            const std::int16_t b = sbyte_at(I, 0xf6 + 9 * j + k);
+            const std::int16_t b = ship_sb(I, pw::kEvents0 + 9 * j + k);
             S1 = add16(S1, b);
             if (b > m1 && k != 2) {
                 m1 = b;
@@ -860,22 +860,22 @@ void relation_memory(World& w, int i) {
             }
         }
         for (int k = 6; k <= 8; ++k) {
-            const std::int16_t b = sbyte_at(I, 0xf6 + 9 * j + k);
+            const std::int16_t b = ship_sb(I, pw::kEvents0 + 9 * j + k);
             S2 = add16(S2, b);
             if (b > m2) {
                 m2 = b;
                 k2 = static_cast<std::uint8_t>(k);
             }
         }
-        const std::int16_t enemy = mul16(sub16(8, sbyte_at(I, 0x5e)), S1);
-        const std::int16_t friend_ = mul16(sub16(8, sbyte_at(I, 0x5d)), S2);
+        const std::int16_t enemy = mul16(sub16(8, I.enemies), S1);
+        const std::int16_t friend_ = mul16(sub16(8, I.allies), S2);
         scored = true;
         const std::int16_t sum = friend_ >= enemy ? S2 : S1;
         const std::uint8_t k = friend_ >= enemy ? k2 : k1;
         if (word(j) > sum) {
             flag = false;
         } else {
-            bee(j) = k;
+            memory_kind(j) = k;
             word(j) = sum;
             flag = true;
         }
@@ -887,17 +887,17 @@ void relation_memory(World& w, int i) {
     if (!flag) return;  // [BYTES seg14:0x4411-0x4415]
     for (int j = 0; j <= last; ++j) {  // [BYTES seg14:0x4419-0x4514]
         for (int a = 0; a < 5; ++a) {
-            if (R.rel_w[static_cast<std::size_t>(a)] >= word(j)) continue;
+            if (R.revenge[static_cast<std::size_t>(a)] >= word(j)) continue;
             for (int m = 4; m > a; --m) {
                 const auto mm = static_cast<std::size_t>(m);
-                R.rel_a[mm] = R.rel_a[mm - 1];
-                R.rel_w[mm] = R.rel_w[mm - 1];
-                R.rel_r[mm] = R.rel_r[mm - 1];
+                R.memory_kind[mm] = R.memory_kind[mm - 1];
+                R.revenge[mm] = R.revenge[mm - 1];
+                R.remembered[mm] = R.remembered[mm - 1];
             }
             const auto aa = static_cast<std::size_t>(a);
-            R.rel_a[aa] = bee(j);
-            R.rel_w[aa] = word(j);
-            R.rel_r[aa] = lo8(ship_roster(w, j));
+            R.memory_kind[aa] = memory_kind(j);
+            R.revenge[aa] = word(j);
+            R.remembered[aa] = lo8(ship_roster(w, j));
             break;
         }
     }
@@ -914,7 +914,7 @@ void ship_place(World& w, RosterHost& h, int i) {
     if (R != -1) {
         s = rec(w, R, "seg14:0x1457").shp;
     } else {
-        const int k = sbyte_at(S, 0x5e);
+        const int k = ship_sb(S, pw::kClass);
         if (k >= 0 && k < 4) {
             s = roster_words().enforcer_shp[static_cast<std::size_t>(k)];
         } else {
@@ -937,7 +937,7 @@ void ship_place(World& w, RosterHost& h, int i) {
     const std::int16_t team = R != -1 ? std::int16_t{s8(static_cast<std::uint8_t>(rec(w, R, "seg14:0x14ad").team))}
                                       : std::int16_t{s8(shp_rec(h, s).team)};
     set_design_team(w, S.design_index, team);
-    S.radar_hide = 0;            // +0x147 [BYTES seg14:0x14d3]
+    S.held_by_ambulance = 0;     // +0x147 [BYTES seg14:0x14d3]
     h.design_fill(w, i, s);      // seg14:0x1b84(i, n, R, s) [BYTES seg14:0x14d8-0x14e5]
     ship_from_roster(w, i, shp_rec(h, s));
 }
@@ -949,12 +949,12 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
     const bool demon = w.handover.demons_gate != 0;
     // ---- the head [BYTES seg14:0x10-0xf1]
     if (h.demo_death() != 0 && !k67) {
-        if (w.w9336 < 1) w.w9336 = 1;
+        if (w.teammates < 1) w.teammates = 1;
         if (w.opponents < 1) w.opponents = 1;
         if (w.opponents > 7) w.opponents = 7;
         h.clear_demo_death();
     }
-    w.opponents = min16(sub16(7, w.w932c), w.opponents);  // [BYTES seg14:0x52-0x62]
+    w.opponents = min16(sub16(7, w.patrol_wanted), w.opponents);  // [BYTES seg14:0x52-0x62]
     std::array<std::int16_t, 8>& fresh = out.fresh;
     fresh.fill(1);                                        // [BYTES seg14:0x65-0x7b]
     rw.mode = static_cast<std::int16_t>(mode);            // [BYTES seg14:0x7d-0x80]
@@ -972,8 +972,8 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
         n = w.opponents;
     }
     if (k67) {  // [BYTES seg14:0xdd-0xf1]
-        w.w932c = 0;
-        w.w9346 = -1;
+        w.patrol_wanted = 0;
+        w.warrant = -1;
     }
     // The old slots, saved at the entry [BYTES seg14:0x1c8-0x230].
     const int old_last = std::min<int>(w.last_ship, kShipCount - 1);
@@ -989,16 +989,16 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
                 RosterRecord& K = w.roster[static_cast<std::size_t>(r)];
                 const std::int16_t T = team_word(mul16(s8(static_cast<std::uint8_t>(K.team)), 9));
                 for (int j = 0; j <= roster_last(w); ++j) {
-                    std::uint8_t& b = roster_byte(K, 0x3c + j);
+                    std::uint8_t& b = roster_byte(K, rosw::kRelation + j);
                     static bool once = false;
                     const std::int16_t q1 = q16(mul16(sub16(mul16(s8(b), 10), T), 9), 10, once, "seg14:0x161");
                     b = lo8(q16(add16(q1, T), 10, once, "seg14:0x16b"));
                 }
             }
         }
-        if (w.w932c != 0 || w.w9346 != -1) {  // [BYTES seg14:0x18a-0x1af]
+        if (w.patrol_wanted != 0 || w.warrant != -1) {  // [BYTES seg14:0x18a-0x1af]
             if (w.opponents > 2) w.opponents = sub16(w.opponents, 1);
-            if (w.opponents < w.w9336) w.w9336 = w.opponents;
+            if (w.opponents < w.teammates) w.teammates = w.opponents;
         }
         rw.first = 0;  // [BYTES seg14:0x1bb]
         n = 0;
@@ -1018,7 +1018,7 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
         // ---- the directory's known ships [BYTES seg14:0x485-0x5d9]
         if (w.added == 0 && !demon && !k67) {
             for (int k = 0; k < 8; ++k) {
-                if (add16(mul16(w.w994, 30), w.w992) > w.budget) break;  // [BYTES seg14:0x5cc-0x5d9]
+                if (add16(mul16(w.avenger_count, 30), w.budget_spent) > w.budget) break;  // [BYTES seg14:0x5cc-0x5d9]
                 const std::uint8_t b = dir_byte(w.dir(), k);
                 if (b == 0xff) continue;
                 const int R = s8(b);
@@ -1030,36 +1030,36 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
                 const std::uint8_t pt = static_cast<std::uint8_t>(rec(w, w.player_roster, "seg14:0x53f").team);
                 const std::uint8_t rt = static_cast<std::uint8_t>(rec(w, R, "seg14:0x54d").team);
                 if (pt == rt) same = add16(same, 1);
-                w.w992 = add16(w.w992, 40);  // [BYTES seg14:0x556]
-                for (int a = 0; a < w.w994; ++a) {  // [BYTES seg14:0x562-0x5ae] (verify O8: +100 here)
+                w.budget_spent = add16(w.budget_spent, 40);  // [BYTES seg14:0x556]
+                for (int a = 0; a < w.avenger_count; ++a) {  // [BYTES seg14:0x562-0x5ae] (verify O8: +100 here)
                     std::int16_t& L = *avenger(w, a);
                     if (L == R || add16(L, s8(rt)) == 0 || (L == 100 && rt == 3)) L = -120;
                 }
                 ++n;
-                if (add16(add16(mul16(w.w994, 30), w.w992), 40) > w.budget) break;  // [BYTES seg14:0x5b0-0x5c1]
+                if (add16(add16(mul16(w.avenger_count, 30), w.budget_spent), 40) > w.budget) break;  // [BYTES seg14:0x5b0-0x5c1]
             }
         }
     }
     // ---- the counts [BYTES seg14:0x5dd-0x66c]
-    if (((same == 0 && w.w9336 != 0) || w.w932c != 0) && mode == -1 && !k67 && !demon)
+    if (((same == 0 && w.teammates != 0) || w.patrol_wanted != 0) && mode == -1 && !k67 && !demon)
         w.opponents = min16(max16(static_cast<std::int16_t>(n), w.opponents), 7);
     if (!k67 && !demon) {
         c = 0;
-        for (int a = 0; a < w.w994; ++a)
+        for (int a = 0; a < w.avenger_count; ++a)
             if (*avenger(w, a) != -120) ++c;
         w.opponents = max16(w.opponents, static_cast<std::int16_t>(c + n - 1));
     }
-    bool full = n > w.opponents && w.w9346 == -1;  // [BYTES seg14:0x66f-0x67c]
+    bool full = n > w.opponents && w.warrant == -1;  // [BYTES seg14:0x66f-0x67c]
     std::int16_t r0 = 0;  // [bp-0xa0]
     bool r0_set = false;
     if (!full) {
         // ---- the teammates [BYTES seg14:0x680-0x6fc]
         if (mode == -1 || player_team(w) == mode) {
             if (mode != -1) {
-                w.w9336 = 1;
+                w.teammates = 1;
                 same = 0;
             }
-            for (int k = same; k < w.w9336; ++k) {
+            for (int k = same; k < w.teammates; ++k) {
                 if (!(n < 7)) continue;
                 const int s = pick_design(w, h, 1, n);
                 r0 = static_cast<std::int16_t>(pick_known(w, h, 1, n));
@@ -1100,29 +1100,29 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
         if (n < 8) {
             if (!demon) {
                 if (mode == -1 || mode == 0x14) {
-                    const bool warrant = w.w9346 != -1 && ship_with_roster(w, w.w9346, n) != -1;
+                    const bool warrant = w.warrant != -1 && ship_with_roster(w, w.warrant, n) != -1;
                     if (warrant || mode == 0x14) {  // the Terminator [BYTES seg14:0x7d2-0x7f5]
                         const int s = pick_design(w, h, 5, n);
                         rw.enforcer_shp[0] = static_cast<std::int16_t>(s);
                         w.ship(n).roster_index = -1;
-                        set_byte_at(w.ship(n), 0x5e, 0);
+                        set_ship_sb(w.ship(n), pw::kClass, 0);
                         ++n;
-                        if (w.score_level > 6 && ship_with_roster(w, w.w9346, n) == w.player &&
-                            static_cast<std::int8_t>(w.ba14d[0]) > 2 && n < 7) {  // a second one [BYTES seg14:0x7f8-0x830]
+                        if (w.score_level > 6 && ship_with_roster(w, w.warrant, n) == w.player &&
+                            static_cast<std::int8_t>(w.crimes[0]) > 2 && n < 7) {  // a second one [BYTES seg14:0x7f8-0x830]
                             w.ship(n).roster_index = -1;
-                            set_byte_at(w.ship(n), 0x5e, 0);
+                            set_ship_sb(w.ship(n), pw::kClass, 0);
                             ++n;
                         }
                     }
                 }
-                if ((w.w932c != 0 && mode == -1 && rw.enforcer_shp[0] <= 0 && add16(w.w992, 25) < w.budget) ||
+                if ((w.patrol_wanted != 0 && mode == -1 && rw.enforcer_shp[0] <= 0 && add16(w.budget_spent, 25) < w.budget) ||
                     mode == 0x16) {  // a Patrol officer [BYTES seg14:0x833-0x884]
                     if (n < kShipCount) {
                         const int s = pick_design(w, h, 2, n);
                         rw.enforcer_shp[2] = rw.enforcer_shp[3] = static_cast<std::int16_t>(s);
                         w.ship(n).roster_index = -1;
-                        set_byte_at(w.ship(n), 0x5e, 3);
-                        w.w992 = add16(w.w992, 40);
+                        set_ship_sb(w.ship(n), pw::kClass, 3);
+                        w.budget_spent = add16(w.budget_spent, 40);
                         ++n;
                     } else {
                         static bool once = false;
@@ -1134,8 +1134,8 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
                         const int s = pick_design(w, h, 3, n);
                         rw.enforcer_shp[1] = static_cast<std::int16_t>(s);
                         w.ship(n).roster_index = -1;
-                        set_byte_at(w.ship(n), 0x5e, 1);
-                        w.w992 = add16(w.w992, 50);
+                        set_ship_sb(w.ship(n), pw::kClass, 1);
+                        w.budget_spent = add16(w.budget_spent, 50);
                         ++n;
                     } else {
                         static bool once = false;
@@ -1145,7 +1145,7 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
             }
             if (mode == 0x13 && n < kShipCount) {  // Demon's Gate's own ship [BYTES seg14:0x8b8-0x8e1]
                 const int s = pick_design(w, h, 0, n);
-                w.w95b2 = -3000;
+                w.known_ship_score = -3000;
                 roster_take(w, h, n, s, 0);
                 ++n;
             }
@@ -1159,7 +1159,7 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
                 for (int m = 0; m < n; ++m)
                     if (w.ship(m).roster_index == oldR[jj]) kept[jj] = 1;
             if (kept[jj] == 0) {
-                if (DesignRating* d = design_at(w, oldD[jj])) d->w4e = 0;  // DGROUP:0x9720 [BYTES seg14:0x92a-0x930]
+                if (DesignRating* d = design_at(w, oldD[jj])) d->in_use = 0;  // DGROUP:0x9720 [BYTES seg14:0x92a-0x930]
                 h.slot_free(j);                                               // seg10:0x1eb6(j, oldD[j], 1)
             }
         }
@@ -1223,15 +1223,15 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
     // ---- the per-ship loop [BYTES seg14:0xb7d-0xcf9 seg14:0xd03-0xd9d]
     for (int i = rw.first; i <= w.last_ship && i < kShipCount; ++i) {
         w.ship(i).sprite_slot = static_cast<std::int16_t>(i);       // +0x50 [BYTES seg14:0xd0a]
-        if (DesignRating* d = design_at(w, i)) d->w3a = static_cast<std::int16_t>(i);  // design i +0x3a [BYTES seg14:0xd12]
+        if (DesignRating* d = design_at(w, i)) d->own_index = static_cast<std::int16_t>(i);  // design i +0x3a [BYTES seg14:0xd12]
         if (fresh[static_cast<std::size_t>(i)] != 0 || w.wave == 1 || mode != -1)       // [BYTES seg14:0xd1a-0xd2b]
             h.purchases(w, i);                                       // seg16:0x3784(i, 1)
         h.ship_tail(w, i);
     }
     if (mode == -1) h.weapon_images();  // [BYTES seg14:0xda0-0xdbb]
-    w.w9346 = -1;                       // [BYTES seg14:0xdbd]
+    w.warrant = -1;                     // [BYTES seg14:0xdbd]
     rw.first = 0;                       // [BYTES seg14:0xdc5]
-    w.w994 = 0;                         // [BYTES seg14:0xdc8]
+    w.avenger_count = 0;                         // [BYTES seg14:0xdc8]
     return out;
 }
 

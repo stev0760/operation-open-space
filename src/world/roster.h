@@ -137,12 +137,12 @@ void roster_pilot_name(RosterRecord& r, const std::string& pilot);
 // original leaves undefined [DESIGN ADR 0016 decisions 2 and 4]: `missing_record`, a roster index
 // past the records the port holds (the name is empty), and `zero_divisor`, c + 3 = 0, which no
 // class byte gives (the quotient is 0).
-struct ShipName8e60 {
+struct ShipPilotName {
     std::string text;
     bool missing_record = false;
     bool zero_divisor = false;
 };
-ShipName8e60 name_8e60(const World& w, const ShipRecord& s, int i, const std::string& officer);
+ShipPilotName ship_pilot_name(const World& w, const ShipRecord& s, int i, const std::string& officer);
 
 // seg14:0x1430(i) after its seg14:0x1b84 (the design): the per-placement resets and, for a ship
 // with a roster record, the roster -> ship fill: weapons (remapped, written back), the systems

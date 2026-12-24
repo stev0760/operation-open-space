@@ -7,17 +7,17 @@
 
 namespace is::world {
 
-PlayerCell player_cell(std::int16_t type, std::int16_t heading, std::int16_t size,
-                       std::int16_t gap, std::uint8_t ship_be9) {
+PlayerCell player_cell(std::int16_t shield_step, std::int16_t heading, std::int16_t size,
+                       std::int16_t gap, std::uint8_t has_shield) {
     PlayerCell cell;
     // Column [BYTES seg7:0x1315 seg7:0x131b seg7:0x1338 seg7:0x133d seg7:0x1346 seg7:0x1349 seg7:0x1358].
-    if (type_cells_by_heading(type))
+    if (cells_by_heading(shield_step))
         cell.src_x = add16(mul16(heading, add16(gap, size)), gap);
     else
         cell.src_x = add16(mul16(size, 16), mul16(gap, 17));
     // Row [BYTES seg7:0x135c seg7:0x1365 seg7:0x1371 seg7:0x1384].
-    if (type < 4) {
-        if (ship_be9 == 0)
+    if (shield_step < 4) {
+        if (has_shield == 0)
             cell.keep_y = true;
         else
             cell.src_y = gap;
@@ -32,14 +32,14 @@ bool player_sprite_drawn(const DrawContext& c) {
     const int player = g.sprite.player;
     if (g.state != 1) return false;                                // [BYTES seg7:0x1216]
     if (c.pools.rec(kPoolShips, player).state != 0) return false;  // DGROUP:0x1e30 [BYTES seg7:0x1226]
-    if (g.sprite.dg_951a != 0 || g.dg_9130 != 0) return false;  // [BYTES seg7:0x122d seg7:0x1234]
+    if (g.sprite.autopilot != 0 || g.inner_demon != 0) return false;  // [BYTES seg7:0x122d seg7:0x1234]
     // [BYTES seg7:0x123e seg7:0x1245 seg7:0x124f seg7:0x1257]
-    if (g.sprite.dg_9e49 > 2 && g.sprite.dg_9e49 < 7 && player == g.sprite.dg_952e) return false;
-    if (g.dg_3a38 == 0) return false;
+    if (g.sprite.amb_state > 2 && g.sprite.amb_state < 7 && player == g.sprite.served_ship) return false;
+    if (g.ship0_dc == 0) return false;
     // The effect skip: ship byte +0xec = 0 and an entry 0..DGROUP:0x9434 with +6 = 14,
     // +8 = the player and 0 < +0 < 9, signed words [BYTES seg7:0x1266 seg7:0x127a
     // seg7:0x1283 seg7:0x128d seg7:0x1293 seg7:0x129a].
-    if (c.ships[static_cast<std::size_t>(player)].bec == 0) {
+    if (c.ships[static_cast<std::size_t>(player)].alive == 0) {
         for (int k = 0; k <= g.last_effect && k < kEffectCount; ++k) {
             const EffectEntry& e = c.effects[static_cast<std::size_t>(k)];
             const std::int16_t frame = static_cast<std::int16_t>(e.frame);  // +0x00, the frame counter
@@ -59,7 +59,7 @@ void draw_player_sprite(DrawContext& c) {
     // SetRect(DGROUP:0x1e5c, x + 2, y + 2, x + size - 2, y + size - 2) [BYTES seg7:0x12e4].
     g.player_rect = Rect16{add16(o.scr_x, 2), add16(o.scr_y, 2), sub16(add16(size, o.scr_x), 2),
                            sub16(add16(o.scr_y, size), 2)};
-    const PlayerCell cell = player_cell(ship.type, o.frame, size, gap, ship.be9);
+    const PlayerCell cell = player_cell(ship.shield_step, o.frame, size, gap, ship.has_shield);
     o.src_x = cell.src_x;
     if (!cell.keep_y) o.src_y = cell.src_y;
     // seg8:0xb76((char)player | 0x0e00, 1, DGROUP:0x39e8[slot + 0x28], 0) [BYTES seg7:0x1388
@@ -71,7 +71,7 @@ void draw_player_sprite(DrawContext& c) {
     const DcId src =
         slot >= 0 && slot < kImageSlots ? c.images[static_cast<std::size_t>(slot)] : kDcNone;
     draw_sprite(c.pools, pr, 1, src, 0, g.sprite, c.to_screen, c.out);
-    g.dg_58a = 0;  // [BYTES seg7:0x13a2]
+    g.player_redraw = 0;  // [BYTES seg7:0x13a2]
 }
 
 void rock_cell(ObjectRecord& rock) {
@@ -91,7 +91,7 @@ void dissolve_icon(DrawContext& c, int i) {
     // seg7:0x3a72 seg7:0x3a79].
     o.race_status = static_cast<std::uint8_t>(o.race_status - g.dissolve_step);
     if (static_cast<std::int8_t>(o.race_status) < 0) o.race_status = 0;
-    if (o.on_screen == 0 && !(c.hooks && c.hooks->seg13_59e8(0, i))) return;  // [BYTES seg7:0x3a86 seg7:0x3a92]
+    if (o.on_screen == 0 && !(c.hooks && c.hooks->target_shown(0, i))) return;  // [BYTES seg7:0x3a86 seg7:0x3a92]
 
     // The cell grows inside the strip: StretchBlt COLORONCOLOR from 2 px around it
     // [BYTES seg7:0x3aa0-0x3ae3].
@@ -111,8 +111,8 @@ void dissolve_icon(DrawContext& c, int i) {
         c.out.pat_blt(g.sprite.window_dc, o.scr_x, o.scr_y, size, size, kBlackness);
         c.out.pat_blt(g.strip_dc, sx, gap, size, size, kBlackness);
         if (c.hooks) {
-            c.hooks->seg7_65aa(0, i);
-            c.hooks->seg7_2080(0, -1);
+            c.hooks->refresh_object(0, i);
+            c.hooks->recount_in_use(0, -1);
         }
     }
 }
@@ -188,10 +188,10 @@ int star_brush(std::uint8_t phase) {
 void draw_stars(World& w, const StarInputs& in, const WaveGraphics& wg, Blitter& out,
                 shell::Rng& rng, int arg, const BrightStars& bright) {
     // The toggle [BYTES seg8:0x1599 seg8:0x15a4 seg8:0x15b0 seg8:0x15bb].
-    w.w06ae = add16(w.w06ae, 1);
-    if (w.w06ae > 1) w.w06ae = 0;
-    if (arg != 0) w.w06ae = 0;
-    if (w.w06ae != 0) return;
+    w.stars_toggle = add16(w.stars_toggle, 1);
+    if (w.stars_toggle > 1) w.stars_toggle = 0;
+    if (arg != 0) w.stars_toggle = 0;
+    if (w.stars_toggle != 0) return;
     if (w.bright != 0) {  // [BYTES seg8:0x15bf seg8:0x15ca]
         if (bright) bright(arg);
         return;
@@ -200,7 +200,7 @@ void draw_stars(World& w, const StarInputs& in, const WaveGraphics& wg, Blitter&
     if (w.pools.records(in.ship_pool) > in.player) {
         ObjectRecord& p = w.pools.rec(in.ship_pool, in.player);
         // [BYTES seg8:0x15f5 seg8:0x15fc seg8:0x1603 seg8:0x161a seg8:0x1630]
-        if (p.state == 1 || (p.b54 != 0 && in.demons_gate != 0)) {
+        if (p.state == 1 || (p.fixed != 0 && in.demons_gate != 0)) {
             p.vx = 0;
             p.vy = 0;
         }
@@ -269,7 +269,7 @@ void draw_lines(World& w, std::int16_t ship_pool, DcId window_dc, LinkHooks* hoo
     auto ship_gone = [&w, ship_pool](int pool, int rec) {
         if (pool != ship_pool || rec < 0 || rec >= kShipCount) return false;
         const ShipRecord& s = w.ships[static_cast<std::size_t>(rec)];
-        return s.bec == 0 || sbyte_at(s, 0x147) != 0;
+        return s.alive == 0 || s.held_by_ambulance != 0;
     };
     const int n = p.allocated(10);  // DGROUP:0x9300
     for (int k = 0; k < n && k < kLinkSlots; ++k) {
@@ -284,10 +284,10 @@ void draw_lines(World& w, std::int16_t ship_pool, DcId window_dc, LinkHooks* hoo
         // [BYTES seg12:0x3832-0x390c]
         if (k < p.records(10)) p.rec(10, k).state = 1;
         if (a_ok) p.rec(l.pool_a, l.rec_a).owner_pool = -1;  // +0x32
-        if (b_ok) p.rec(l.pool_b, l.rec_b).w36 = -1;         // +0x36
+        if (b_ok) p.rec(l.pool_b, l.rec_b).held_pool = -1;         // +0x36
         l.pool_a = -1;
         l.pool_b = -1;
-        l.w08 = 0;
+        l.flight_passes = 0;
         // BLACK_PEN, seg12:0x7256(hdc, 0x65e8, 0x65ea, 0x65e0, 0x65e2), then 0x65e0/2 <- 0x65dc/e
         // and 0x65e8/a <- 0x65e4/6 [BYTES seg12:0x38c0 seg12:0x38d5 seg12:0x38f9].
         if (hooks) hooks->line(window_dc, l.line[6], l.line[7], l.line[2], l.line[3]);
@@ -295,7 +295,7 @@ void draw_lines(World& w, std::int16_t ship_pool, DcId window_dc, LinkHooks* hoo
         l.line[3] = l.line[1];
         l.line[6] = l.line[4];
         l.line[7] = l.line[5];
-        if (hooks) hooks->seg7_2080(10, -1);
+        if (hooks) hooks->recount_in_use(10, -1);
     }
 }
 
@@ -333,9 +333,9 @@ void pickup_composite(DrawContext& c, std::int16_t den, std::int16_t num, int o_
     if (o_pool == 15 || !ok(o_pool, o_rec) || !ok(s_pool, s_rec)) return;
     ObjectRecord& S = p.rec(s_pool, s_rec);
     ObjectRecord& O = p.rec(o_pool, o_rec);
-    const DcId s3a = static_cast<DcId>(S.w3a), s3c = S.alt_dc;
-    const DcId o3a = static_cast<DcId>(O.w3a), o3c = O.alt_dc;
-    if (s3c == kDcNone || o3c == kDcNone) return;  // [DESIGN] no buffer to draw into
+    const DcId s_src_dc = static_cast<DcId>(S.src_dc), s_alt_dc = S.alt_dc;
+    const DcId o_src_dc = static_cast<DcId>(O.src_dc), o_alt_dc = O.alt_dc;
+    if (s_alt_dc == kDcNone || o_alt_dc == kDcNone) return;  // [DESIGN] no buffer to draw into
     Blitter& out = c.out;
     if (den == 0) den = 1;  // [BYTES seg13:0x3d4f]
     // seg8:0x29ea of both positions; O's offset from S on the screen [BYTES seg13:0x3d5a-0x3dbf]
@@ -353,20 +353,20 @@ void pickup_composite(DrawContext& c, std::int16_t den, std::int16_t num, int o_
     const std::int16_t lo = sub16(-2, A), hi = add16(Ss, 2);
     const bool overlap = lo <= ox && lo <= oy && ox <= hi && oy <= hi;  // signed (C045) [BYTES seg13:0x3e2c-0x3e49]
     if (!overlap) {  // [BYTES seg13:0x3e53-0x3f79]
-        out.pat_blt(o3c, 0, 0, Bo, Bo, kBlackness);
-        out.bit_blt(o3c, ag, ag, A, A, o3a, cellO, ag, kSrcCopy);
+        out.pat_blt(o_alt_dc, 0, 0, Bo, Bo, kBlackness);
+        out.bit_blt(o_alt_dc, ag, ag, A, A, o_src_dc, cellO, ag, kSrcCopy);
         if (s2 == Ss) {
-            out.bit_blt(s3c, g, g, Ss, Ss, s3a, cellS, g, kSrcCopy);
+            out.bit_blt(s_alt_dc, g, g, Ss, Ss, s_src_dc, cellS, g, kSrcCopy);
         } else {
-            out.set_stretch_mode(s3c, kColorOnColor);
-            out.pat_blt(s3c, 0, 0, Bs, Bs, kBlackness);
-            out.stretch_blt(s3c, off, off, s2, s2, s3a, cellS, g, Ss, Ss, kSrcCopy);
+            out.set_stretch_mode(s_alt_dc, kColorOnColor);
+            out.pat_blt(s_alt_dc, 0, 0, Bs, Bs, kBlackness);
+            out.stretch_blt(s_alt_dc, off, off, s2, s2, s_src_dc, cellS, g, Ss, Ss, kSrcCopy);
         }
     } else {  // [BYTES seg13:0x3f7c-0x43c8]
         // a) O's cell under S's square, into S's buffer [BYTES seg13:0x3f7c-0x408e]
         const Span ax = overlap_a(ox, Bo, Ss), ay = overlap_a(oy, Bo, Ss);
-        out.pat_blt(s3c, 0, 0, Bs, Bs, kBlackness);
-        out.bit_blt(s3c, add16(g, ax.dst), add16(g, ay.dst), ax.len, ay.len, o3a, add16(cellO, ax.src),
+        out.pat_blt(s_alt_dc, 0, 0, Bs, Bs, kBlackness);
+        out.bit_blt(s_alt_dc, add16(g, ax.dst), add16(g, ay.dst), ax.len, ay.len, o_src_dc, add16(cellO, ax.src),
                     add16(ag, ay.src), kSrcCopy);
         // b) the (scaled) ship cell M and its mask K (seg10:0x6ec6: 1 where M is black); the
         // palette selection of DGROUP:0x920e is the Blitter's (ADR 0007) [BYTES seg13:0x4093-0x4214]
@@ -374,20 +374,20 @@ void pickup_composite(DrawContext& c, std::int16_t den, std::int16_t num, int o_
         out.pat_blt(M, 0, 0, Bs, Bs, kBlackness);
         if (s2 != Ss) {
             out.set_stretch_mode(M, kColorOnColor);
-            out.stretch_blt(M, off, off, s2, s2, s3a, cellS, g, Ss, Ss, kSrcCopy);
+            out.stretch_blt(M, off, off, s2, s2, s_src_dc, cellS, g, Ss, Ss, kSrcCopy);
         } else {
-            out.bit_blt(M, g, g, Ss, Ss, s3a, cellS, g, kSrcCopy);
+            out.bit_blt(M, g, g, Ss, Ss, s_src_dc, cellS, g, kSrcCopy);
         }
         const DcId K = out.create_mask(M);
-        out.bit_blt(s3c, g, g, Ss, Ss, K, g, g, kSrcAnd);    // (C046) [BYTES seg13:0x41e4]
-        out.bit_blt(s3c, g, g, Ss, Ss, M, g, g, kSrcPaint);  // [BYTES seg13:0x420e]
+        out.bit_blt(s_alt_dc, g, g, Ss, Ss, K, g, g, kSrcAnd);    // (C046) [BYTES seg13:0x41e4]
+        out.bit_blt(s_alt_dc, g, g, Ss, Ss, M, g, g, kSrcPaint);  // [BYTES seg13:0x420e]
         // c) S over O's buffer where they overlap [BYTES seg13:0x4219-0x437e]
         const Span cx = overlap_c(ox, Bo, Ss), cy = overlap_c(oy, Bo, Ss);
-        out.pat_blt(o3c, 0, 0, Bo, Bo, kBlackness);
-        out.bit_blt(o3c, ag, ag, A, A, o3a, cellO, ag, kSrcCopy);
-        out.bit_blt(o3c, add16(ag, cx.dst), add16(ag, cy.dst), cx.len, cy.len, K, add16(g, cx.src),
+        out.pat_blt(o_alt_dc, 0, 0, Bo, Bo, kBlackness);
+        out.bit_blt(o_alt_dc, ag, ag, A, A, o_src_dc, cellO, ag, kSrcCopy);
+        out.bit_blt(o_alt_dc, add16(ag, cx.dst), add16(ag, cy.dst), cx.len, cy.len, K, add16(g, cx.src),
                     add16(g, cy.src), kSrcAnd);    // [BYTES seg13:0x4340]
-        out.bit_blt(o3c, add16(ag, cx.dst), add16(ag, cy.dst), cx.len, cy.len, M, add16(g, cx.src),
+        out.bit_blt(o_alt_dc, add16(ag, cx.dst), add16(ag, cy.dst), cx.len, cy.len, M, add16(g, cx.src),
                     add16(g, cy.src), kSrcPaint);  // [BYTES seg13:0x4378]
         out.delete_image(M);  // [BYTES seg13:0x4383-0x43c8]
         if (K != kDcNone) out.delete_image(K);
@@ -395,10 +395,10 @@ void pickup_composite(DrawContext& c, std::int16_t den, std::int16_t num, int o_
     // Both drawn through seg8:0xb76, each src_x rewritten first and kept (C047) [BYTES seg13:0x43cd-0x446a]
     S.on_screen = 1;
     S.src_x = cellS;
-    draw_sprite(p, pool_rec(s_pool, static_cast<std::int8_t>(s_rec) & 0xff), 1, s3a, 0, c.g.sprite, c.to_screen, out);
+    draw_sprite(p, pool_rec(s_pool, static_cast<std::int8_t>(s_rec) & 0xff), 1, s_src_dc, 0, c.g.sprite, c.to_screen, out);
     S.on_screen = 0;
     O.src_x = cellO;
-    draw_sprite(p, pool_rec(o_pool, o_rec), 1, o3a, 0, c.g.sprite, c.to_screen, out);
+    draw_sprite(p, pool_rec(o_pool, o_rec), 1, o_src_dc, 0, c.g.sprite, c.to_screen, out);
 }
 
 DcId load_ship_body(Blitter& out, const fmt::BodyRecord& body) {

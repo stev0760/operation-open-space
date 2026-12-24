@@ -71,7 +71,7 @@ struct RadarInputs {
     std::int16_t player = 0;             // DGROUP:0x9646
     std::int16_t last_ship = 0;          // DGROUP:0x9316
     std::int16_t race = 0;               // DGROUP:0x94e
-    std::int16_t dg_951a = 0;            // DGROUP:0x951a: the centre is DGROUP:0x6b50/0x6b52 when not 0
+    std::int16_t autopilot = 0;          // DGROUP:0x951a: the centre is DGROUP:0x6b50/0x6b52 when not 0
     std::int16_t alt_centre_x = 0;       // DGROUP:0x6b50
     std::int16_t alt_centre_y = 0;       // DGROUP:0x6b52
     std::int16_t view_x = 0;             // DGROUP:0x2400, the view origin

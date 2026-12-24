@@ -2,7 +2,6 @@
 // seg3:0x1d0a", "The articles of seg3:0x1542"; work/analysis/m5/s4-commands.md 3.6 with
 // s4-commands-verify.md claims 66-69 and its Omissions; M5 stage 4, track WATCH):
 //  - seg3:0x1542(caps, pool, rec, buf, mode), the object name with its article;
-//  - seg11:0x3fd4(text, mode), the casing helper;
 //  - seg3:0x1d0a(a, s, mode), what ship s is doing and why, as seen by a;
 //  - seg3:0x304c(a, k, mode), a defender's text;
 //  - seg3:0x31d0(mode, l1, l2), the two lines' punctuation and where they go.
@@ -16,16 +15,11 @@
 #include <string>
 #include <vector>
 
-#include "briefing/lang_format.h"
-
 namespace is::world {
 class World;
 }
 
 namespace is::hud {
-
-// seg11:0x3fd4(text, mode): briefing::case_3fd4 (lang_format.h).
-using briefing::case_3fd4;
 
 // What the names and the texts read beyond the World. Every member names the original's word or
 // routine; the defaults stand for a program without that part.
@@ -48,7 +42,7 @@ public:
     // DGROUP:0x967a: 1 when string 2902 starts with '2' [BYTES seg6:0x17ad-0x17cc].
     virtual int w967a() const { return 0; }
     // DGROUP:0x9460, the help window (M8): 0 in the wave and the briefing.
-    virtual int w9460() const { return 0; }
+    virtual int help_window() const { return 0; }
     // The weapon of missile entry rec (DGROUP:0x66e4 + 0x1c·rec) and the weapon table's name word
     // (DGROUP:0x2f54 + 0x50·w) for seg3:0x1542's pool 6.
     virtual int missile_weapon(int /*rec*/) const { return 0; }
@@ -68,24 +62,26 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
 // named by its record's string +0x65; an Enforcer (no record) is string 788 "Officer", " " and
 // lo16(2·lo16(lo16(lo16((2i + 3)·(c + 2))·(i + 6))·(i + 7))) / (c + 3) + 956, c = sbyte +0x5e
 // (16-bit `imul` low words, CWD, `idiv`) [BYTES seg17:0x8ebd-0x8ee5]. The same reading as
-// src/hud/hooks.cpp ship_name_8e60, made portable here; a divisor c + 3 = 0 gives 0 [DESIGN ADR
+// src/hud/hooks.cpp ship_pilot_name, made portable here; a divisor c + 3 = 0 gives 0 [DESIGN ADR
 // 0016].
-std::string pilot_name_8e60(const world::World& w, ActivityHost& h, int i);
+std::string ship_pilot_name(const world::World& w, ActivityHost& h, int i);
 // seg3:0x1ae6(buf): the gender of a name from its code letter (^M 0, ^F 2, ^P 4, ^N 6) and the
 // code cut; 6 and no cut without a code [BYTES seg3:0x1ae6-0x1b89].
 int name_gender(std::string& buf);
 
 // The DGROUP buffers the text routines write (one set per program, as DGROUP is).
 struct ActivityState {
-    std::string w8630;                 // DGROUP:0x8630, modes 0 and 1 (the Strategy command line)
-    std::string w8db0, w8768, w87b8;   // DGROUP:0x8db0 and its split, mode 2 (the help page)
-    std::string w8694, w86d0;          // DGROUP:0x8694 / 0x86d0, mode 3 (the watch's lines)
-    std::string w8d38;                 // DGROUP:0x8d38, seg3:0x304c's formatted text
+    std::string command_line;          // DGROUP:0x8630, modes 0 and 1 (the Strategy command line)
+    // DGROUP:0x8db0 and its split DGROUP:0x8768 / 0x87b8, mode 2 (the help page).
+    std::string message_text, message_line1, message_line2;
+    std::string watch_line1, watch_line2;  // DGROUP:0x8694 / 0x86d0, mode 3 (the watch's lines)
+    std::string defender_message;      // DGROUP:0x8d38, a defender's activity text before it is split (seg3:0x304c)
     int bad_index = 0;                 // DGROUP:0x9498's raises (the caller adds them)
 };
 
-// seg3:0x31d0(mode, l1, l2) [BYTES seg3:0x31d0-0x332b].
-void lines_31d0(ActivityState& st, int mode, std::string l1, std::string l2);
+// seg3:0x31d0(mode, l1, l2) [BYTES seg3:0x31d0-0x332b]: finishes a text's two lines and puts them where
+// the mode says: command line, message or watch window (shell.md).
+void store_lines(ActivityState& st, int mode, std::string l1, std::string l2);
 
 // seg3:0x1d0a(a, s, mode) [BYTES seg3:0x1d0a-0x304b]: a is the viewer (the player's index, or
 // 100 when the player watches itself). The demo's give-up writes ship s's words and calls

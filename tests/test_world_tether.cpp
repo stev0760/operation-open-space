@@ -93,7 +93,7 @@ struct Rig {
             w.pools.set_in_use(p, 0);
             for (int i = 0; i < w.pools.records(p); ++i) {
                 w.pools.rec(p, i).owner_pool = -1;  // seg9:0x6624 [BYTES seg9:0x68df seg9:0x68e9]
-                w.pools.rec(p, i).w36 = -1;
+                w.pools.rec(p, i).held_pool = -1;
             }
         }
         w.pools.resize(kPoolHooks, 3);
@@ -101,17 +101,17 @@ struct Rig {
             ObjectRecord& r = w.pools.rec(kPoolHooks, k);
             r = ObjectRecord{};
             r.size = 12, r.gap = 6, r.extent = 0x60, r.mass = 11, r.state = 1, r.hit_sound = 6;
-            r.max_damage = -1, r.owner_pool = -1, r.w36 = -1;
+            r.max_damage = -1, r.owner_pool = -1, r.held_pool = -1;
             w.links[static_cast<std::size_t>(k)].pool_a = -1;
             w.links[static_cast<std::size_t>(k)].pool_b = -1;
         }
         w.pools.set_in_use(kPoolShips, 1);
         ShipRecord& s = w.ships[0];
         s.design_index = 0;
-        s.slots_cb() = 2;
-        set_byte_at(s, 0xb8 + 1, kWeaponHook);
+        s.slots = 2;
+        s.weapon[1] = is::lo8(kWeaponHook);
         s.fuel = 100;
-        s.bec = 1;
+        s.alive = 1;
         ObjectRecord& o = ship();
         o.on_screen = 1, o.scr_x = 84, o.scr_y = 84, o.size = 33, o.extent = 264, o.mass = 200;
         o.x = 12800, o.y = 12800, o.vx = 10, o.vy = 0, o.frame = 4;
@@ -124,16 +124,16 @@ struct Rig {
     ObjectRecord& add_rock(int i, std::int16_t x, std::int16_t y, std::int16_t mass) {
         if (w.pools.in_use(kPoolRocks) <= i) w.pools.set_in_use(kPoolRocks, static_cast<std::int16_t>(i + 1));
         ObjectRecord& r = rock(i);
-        r.state = 0, r.x = x, r.y = y, r.mass = mass, r.owner_pool = -1, r.w36 = -1;
+        r.state = 0, r.x = x, r.y = y, r.mass = mass, r.owner_pool = -1, r.held_pool = -1;
         return r;
     }
     // Object (pool, rec) held by the player's slot k, as seg12:0x3498's attach leaves it.
     void hold(int pool, int rec, int k, int weapon) {
         ObjectRecord& t = w.pools.rec(pool, rec);
         t.owner_pool = kPoolShips, t.owner_rec = 0;
-        set_held_slot(t, k);
-        ship().w36 = static_cast<std::int16_t>(pool), ship().w38 = static_cast<std::int16_t>(rec);
-        set_own_slot(ship(), k);
+        t.held_slot = static_cast<std::int8_t>(k);
+        ship().held_pool = static_cast<std::int16_t>(pool), ship().held_rec = static_cast<std::int16_t>(rec);
+        ship().own_slot = static_cast<std::int8_t>(k);
         LinkSlot& l = link(k);
         l.pool_a = static_cast<std::int16_t>(pool), l.rec_a = static_cast<std::int16_t>(rec);
         l.pool_b = kPoolShips, l.rec_b = 0;
@@ -151,17 +151,17 @@ struct Rig {
 
 TEST_CASE("tether: the weapon records W(2) and W(15) [BYTES seg10:0x213f-0x21ef]") {
     const is::hud::WeaponTable t(0);
-    CHECK(t.word(kWeaponHook, 0x00) == 188);   // name
-    CHECK(t.word(kWeaponHook, 0x02) == 190);   // picture
-    CHECK(t.word(kWeaponHook, 0x0a) == 0);     // the switch's weapons
-    CHECK(t.word(kWeaponHook, 0x2e) == 25);    // the fuel per Z [ORACLE core-0009]
-    CHECK(t.word(kWeaponHook, 0x34) == 1000);  // price
-    CHECK(t.word(kWeaponHook, 0x46) == 1);
-    CHECK(t.word(kWeaponCuffs, 0x00) == 201);
-    CHECK(t.word(kWeaponCuffs, 0x0a) == 0);
-    CHECK(t.word(kWeaponCuffs, 0x2e) == 20);   // [ORACLE core-0009]
-    CHECK(t.word(kWeaponCuffs, 0x34) == 750);
-    CHECK(t.word(kWeaponCuffs, 0x46) == 0);
+    CHECK(t.word(kWeaponHook, ww::kName) == 188);   // name
+    CHECK(t.word(kWeaponHook, ww::kPicture) == 190);   // picture
+    CHECK(t.word(kWeaponHook, ww::kKind) == 0);     // the switch's weapons
+    CHECK(t.word(kWeaponHook, ww::kFuel) == 25);    // the fuel per Z [ORACLE core-0009]
+    CHECK(t.word(kWeaponHook, ww::kPrice) == 1000);  // price
+    CHECK(t.word(kWeaponHook, ww::kAggression) == 1);
+    CHECK(t.word(kWeaponCuffs, ww::kName) == 201);
+    CHECK(t.word(kWeaponCuffs, ww::kKind) == 0);
+    CHECK(t.word(kWeaponCuffs, ww::kFuel) == 20);   // [ORACLE core-0009]
+    CHECK(t.word(kWeaponCuffs, ww::kPrice) == 750);
+    CHECK(t.word(kWeaponCuffs, ww::kAggression) == 0);
 }
 
 TEST_CASE("seg11:0x947a: the gates and the cost come first [BYTES seg11:0x9497-0x9515]") {
@@ -178,23 +178,23 @@ TEST_CASE("seg11:0x947a: the gates and the cost come first [BYTES seg11:0x9497-0
         tether_use(r.c, kPoolShips, 0, kWeaponHook);
         CHECK(r.w.ships[0].fuel == 24);
         CHECK(r.h.sounds.empty());
-        CHECK(r.ship().w36 == -1);
+        CHECK(r.ship().held_pool == -1);
     }
     SUBCASE("no hook in slots 1 ...: the cost is paid and nothing happens (slot 0 is not read)") {
         Rig r;
-        r.w.ships[0].slots_cb() = 1;
-        set_byte_at(r.w.ships[0], 0xb8, kWeaponHook);
+        r.w.ships[0].slots = 1;
+        r.w.ships[0].weapon[0] = is::lo8(kWeaponHook);
         tether_use(r.c, kPoolShips, 0, kWeaponHook);
         CHECK(r.w.ships[0].fuel == 75);
         CHECK(r.h.sounds.empty());
-        CHECK(r.ship().w36 == -1);
+        CHECK(r.ship().held_pool == -1);
     }
     SUBCASE("either weapon in a slot passes; HANDCUFFS cost 20 [ORACLE core-0009]") {
         Rig r;
-        set_byte_at(r.w.ships[0], 0xb8 + 1, kWeaponCuffs);
+        r.w.ships[0].weapon[1] = is::lo8(kWeaponCuffs);
         tether_use(r.c, kPoolShips, 0, kWeaponCuffs);
         CHECK(r.w.ships[0].fuel == 80);
-        CHECK(r.ship().w36 == kPoolHooks);
+        CHECK(r.ship().held_pool == kPoolHooks);
     }
 }
 
@@ -211,10 +211,10 @@ TEST_CASE("seg11:0x947a: the straight shot with nothing in range [BYTES seg11:0x
     CHECK(l.rec_a == 0);
     CHECK(l.pool_b == kPoolShips);
     CHECK(l.rec_b == 0);
-    CHECK(l.w08 == 0);
-    CHECK(r.ship().w36 == kPoolHooks);
-    CHECK(r.ship().w38 == 0);
-    CHECK(own_slot(r.ship()) == 0);
+    CHECK(l.flight_passes == 0);
+    CHECK(r.ship().held_pool == kPoolHooks);
+    CHECK(r.ship().held_rec == 0);
+    CHECK(r.ship().own_slot == 0);
     const ObjectRecord& hk = r.hook(0);
     CHECK(hk.state == 0);
     CHECK(hk.scr_x == -1000);
@@ -243,7 +243,7 @@ TEST_CASE("seg11:0x947a: the release on the second Z, silent and paid [BYTES seg
     tether_use(r.c, kPoolShips, 0, kWeaponHook);
     CHECK(r.w.ships[0].fuel == 50);  // the release costs the fire's 25 [ORACLE core-0009]
     CHECK(r.h.sounds.empty());
-    CHECK(r.ship().w36 == -1);
+    CHECK(r.ship().held_pool == -1);
     CHECK(r.hook(0).owner_pool == -1);
     CHECK(r.hook(0).state == 1);
     CHECK(r.link(0).pool_a == -1);
@@ -269,9 +269,9 @@ TEST_CASE("seg11:0x947a: releasing a held ship sets its tumble [BYTES seg11:0x9c
     CHECK(r.w.ships[0].fuel == 80);
     CHECK(r.w.ships[1].lockout.get() == r.g.now + 800u);
     CHECK(r.ship(1).angle == 1);
-    CHECK(r.w.ships[1].be2 == 1);
+    CHECK(r.w.ships[1].tumbling == 1);
     CHECK(r.ship(1).owner_pool == -1);
-    CHECK(r.ship().w36 == -1);
+    CHECK(r.ship().held_pool == -1);
     CHECK(r.hook(1).state == 1);
 }
 
@@ -281,7 +281,7 @@ TEST_CASE("seg11:0x947a: the search scores and the aimed shot [BYTES seg11:0x96a
     // = 833. B: 200 cells south, mass 800: 1200, (400·1200)/600 = 800. C: fixed, skipped.
     r.add_rock(0, 12800 + 800, 12800, 100);
     r.add_rock(1, 12800, 12800 + 1600, 800);
-    r.add_rock(2, 12800 + 80, 12800, 5000).b54 = 1;
+    r.add_rock(2, 12800 + 80, 12800, 5000).fixed = 1;
     std::int16_t dx = 0, dy = 0;
     distance_cells(12800 + 800, 12800, 12800, 12800, dx, dy);
     r.ship().frame = direction16(dy, dx);
@@ -319,7 +319,7 @@ TEST_CASE("seg11:0x947a: a ship target is aimed at 160 [BYTES seg11:0x9923-0x993
     Rig r;
     r.w.pools.set_in_use(kPoolShips, 2);
     ObjectRecord& s1 = r.ship(1);
-    s1.state = 0, s1.x = 12800 + 800, s1.y = 12800, s1.mass = 300, s1.owner_pool = -1, s1.w36 = -1;
+    s1.state = 0, s1.x = 12800 + 800, s1.y = 12800, s1.mass = 300, s1.owner_pool = -1, s1.held_pool = -1;
     tether_use(r.c, kPoolShips, 0, kWeaponHook);
     REQUIRE(r.h.aims.size() == 1);
     CHECK(r.h.aims[0].TP == kPoolShips);
@@ -345,7 +345,7 @@ TEST_CASE("seg11:0x947a: an aim across x distance 0 stores nothing; the hook fal
     CHECK(r.hook(0).frame == direction16(r.hook(0).vy, r.hook(0).vx));
     CHECK(r.hook(0).state == 0);
     CHECK(r.link(0).pool_a == kPoolHooks);
-    CHECK(r.ship().w36 == kPoolHooks);
+    CHECK(r.ship().held_pool == kPoolHooks);
     SUBCASE("one pixel to the side the aim stores, vx = S·n / ex (verified claim 19)") {
         // ex = 8, ey = 800, n = seg8:0x35d0(8, 800): vx = lo16(110·n / 8), vy = 800·110 / n, on
         // top of the rock's velocity (0, 0); the fallback is not taken.
@@ -362,9 +362,9 @@ TEST_CASE("seg11:0x947a: an aim across x distance 0 stores nothing; the hook fal
 TEST_CASE("seg11:0x947a: an Enforcer's cuffs take ship words +0x54/+0x56 (ruling R4) [BYTES seg11:0x95ab-0x95d9]") {
     Rig r;
     r.h.team_v = 7;
-    set_byte_at(r.w.ships[0], 0xb8 + 1, kWeaponCuffs);
+    r.w.ships[0].weapon[1] = is::lo8(kWeaponCuffs);
     r.add_rock(0, 12800 + 800, 12800, 100);  // would win a search
-    r.w.ships[0].w54 = 9, r.w.ships[0].w56 = 2;
+    r.w.ships[0].order_pool = 9, r.w.ships[0].order_rec = 2;
     tether_use(r.c, kPoolShips, 0, kWeaponCuffs);
     REQUIRE(r.h.aims.size() == 1);
     CHECK(r.h.aims[0].TP == 9);
@@ -373,18 +373,18 @@ TEST_CASE("seg11:0x947a: an Enforcer's cuffs take ship words +0x54/+0x56 (ruling
     SUBCASE("no arrest target: the straight shot") {
         Rig q;
         q.h.team_v = 7;
-        set_byte_at(q.w.ships[0], 0xb8 + 1, kWeaponCuffs);
+        q.w.ships[0].weapon[1] = is::lo8(kWeaponCuffs);
         q.add_rock(0, 12800 + 800, 12800, 100);
-        q.w.ships[0].w54 = -1;
+        q.w.ships[0].order_pool = -1;
         tether_use(q.c, kPoolShips, 0, kWeaponCuffs);
         CHECK(q.h.aims.empty());
-        CHECK(q.ship().w36 == kPoolHooks);
+        CHECK(q.ship().held_pool == kPoolHooks);
     }
     SUBCASE("the hook of an Enforcer searches") {
         Rig q;
         q.h.team_v = 7;
         q.add_rock(0, 12800 + 800, 12800, 100);
-        q.w.ships[0].w54 = 9;
+        q.w.ships[0].order_pool = 9;
         tether_use(q.c, kPoolShips, 0, kWeaponHook);
         REQUIRE(q.h.aims.size() == 1);
         CHECK(q.h.aims[0].TP == kPoolRocks);
@@ -399,7 +399,7 @@ TEST_CASE("seg11:0x947a: no free slot, no fire; a non-ship user needs no slot or
     CHECK(r.h.sounds.empty());
     Rig q;
     ObjectRecord& hz = q.w.pools.rec(8, 0);
-    hz.on_screen = 1, hz.x = 1000, hz.y = 1000, hz.extent = 64, hz.frame = 0, hz.w36 = -1;
+    hz.on_screen = 1, hz.x = 1000, hz.y = 1000, hz.extent = 64, hz.frame = 0, hz.held_pool = -1;
     tether_use(q.c, 8, 0, kWeaponHook);
     CHECK(q.link(0).pool_b == 8);
     // The non-ship muzzle: lo16((extent / 2)·DGROUP:0x1050[0]) / 16 + (DGROUP:0x10d0[0] << 3)
@@ -417,14 +417,14 @@ TEST_CASE("seg12:0x3498: the hook meets its holder, another hook, a fixed object
     CHECK(hook_meets(r.c, kPoolShips, 0, 0) == 0);
     CHECK(hook_meets(r.c, kPoolHooks, 1, 0) == 0);
     CHECK(r.h.out.calls.empty());
-    r.add_rock(0, 13000, 12800, 100).b54 = 1;
-    r.link(0).w08 = 7;
+    r.add_rock(0, 13000, 12800, 100).fixed = 1;
+    r.link(0).flight_passes = 7;
     CHECK(hook_meets(r.c, kPoolRocks, 0, 0) == 1);
     CHECK(r.h.sounds.empty());  // the miss is silent
-    CHECK(r.ship().w36 == -1);
+    CHECK(r.ship().held_pool == -1);
     CHECK(r.link(0).pool_a == -1);
     CHECK(r.link(0).pool_b == -1);
-    CHECK(r.link(0).w08 == 0);
+    CHECK(r.link(0).flight_passes == 0);
     CHECK(r.hook(0).state == 1);
     CHECK(r.w.pools.in_use(kPoolHooks) == 0);
     REQUIRE(!r.h.out.calls.empty());
@@ -441,9 +441,9 @@ TEST_CASE("seg12:0x3498: the attach, CLUNK at the hook [BYTES seg12:0x35c4-0x372
     CHECK(r.h.sounds[0] == Sound{6, kPoolHooks, 0, 1});  // CLUNK [ORACLE core-0009]
     CHECK(t.owner_pool == kPoolShips);
     CHECK(t.owner_rec == 0);
-    CHECK(held_slot(t) == 0);
-    CHECK(r.ship().w36 == kPoolRocks);
-    CHECK(r.ship().w38 == 0);
+    CHECK(t.held_slot == 0);
+    CHECK(r.ship().held_pool == kPoolRocks);
+    CHECK(r.ship().held_rec == 0);
     CHECK(r.link(0).pool_a == kPoolRocks);
     CHECK(r.link(0).rec_a == 0);
     CHECK(r.hook(0).state == 1);
@@ -452,10 +452,10 @@ TEST_CASE("seg12:0x3498: the attach, CLUNK at the hook [BYTES seg12:0x35c4-0x372
         Rig q;
         tether_use(q.c, kPoolShips, 0, kWeaponHook);
         ObjectRecord& tank = q.w.pools.rec(4, 0);
-        tank.b54 = 1, tank.owner_pool = -1;
+        tank.fixed = 1, tank.owner_pool = -1;
         CHECK(hook_meets(q.c, 4, 0, 0) == 1);
         CHECK(tank.owner_pool == kPoolShips);
-        CHECK(tank.b54 == 0);
+        CHECK(tank.fixed == 0);
     }
 }
 
@@ -465,19 +465,19 @@ TEST_CASE("seg12:0x3498: the steal frees the old tether [BYTES seg12:0x35f8-0x36
     ObjectRecord& t = r.add_rock(0, 13000, 12800, 100);
     // Ship 1 holds the rock with slot 2.
     t.owner_pool = kPoolShips, t.owner_rec = 1;
-    set_held_slot(t, 2);
-    r.ship(1).w36 = kPoolRocks, r.ship(1).w38 = 0;
-    r.link(2).pool_a = kPoolRocks, r.link(2).pool_b = kPoolShips, r.link(2).rec_b = 1, r.link(2).w08 = 5;
+    t.held_slot = 2;
+    r.ship(1).held_pool = kPoolRocks, r.ship(1).held_rec = 0;
+    r.link(2).pool_a = kPoolRocks, r.link(2).pool_b = kPoolShips, r.link(2).rec_b = 1, r.link(2).flight_passes = 5;
     r.hook(2).state = 0;
     tether_use(r.c, kPoolShips, 0, kWeaponHook);  // slot 0
     CHECK(hook_meets(r.c, kPoolRocks, 0, 0) == 1);
-    CHECK(r.ship(1).w36 == -1);
+    CHECK(r.ship(1).held_pool == -1);
     CHECK(r.link(2).pool_a == -1);
     CHECK(r.link(2).pool_b == -1);
-    CHECK(r.link(2).w08 == 0);
+    CHECK(r.link(2).flight_passes == 0);
     CHECK(r.hook(2).state == 1);
     CHECK(t.owner_rec == 0);
-    CHECK(held_slot(t) == 0);
+    CHECK(t.held_slot == 0);
 }
 
 TEST_CASE("seg12:0x3498: a ship's hook takes only its goal ship; a missile's age is quartered [BYTES seg12:0x355d-0x3599]") {
@@ -485,10 +485,10 @@ TEST_CASE("seg12:0x3498: a ship's hook takes only its goal ship; a missile's age
     r.w.pools.set_in_use(kPoolShips, 2);
     r.ship(1).state = 0;
     tether_use(r.c, kPoolShips, 0, kWeaponHook);
-    r.w.ships[0].w32 = 3;  // the goal is not ship 1
+    r.w.ships[0].goal_pool = 3;  // the goal is not ship 1
     CHECK(hook_meets(r.c, kPoolShips, 1, 0) == 1);
     CHECK(r.ship(1).owner_pool == -1);  // the miss
-    CHECK(r.ship().w36 == -1);
+    CHECK(r.ship().held_pool == -1);
     Rig q;
     tether_use(q.c, kPoolShips, 0, kWeaponHook);
     q.w.pools.missile(1).age = 23;
@@ -539,7 +539,7 @@ TEST_CASE("seg8:0x1e32: the hook swings a rock, pulls a capturable [BYTES seg8:0
         Rig q;
         q.ship().extent = 0;
         ObjectRecord& u = q.add_rock(0, 12800 + 800, 12800, 100);
-        u.b53 = 1;
+        u.capturable = 1;
         u.vx = 3;
         q.hold(kPoolRocks, 0, 0, kWeaponHook);
         tether_follow(q.c, kPoolRocks, 0);
@@ -664,7 +664,7 @@ TEST_CASE("seg8:0x1e32: the breaks, STATIC at the object, the forces still appli
         r.w.pools.set_in_use(kPoolHooks, 1);
         tether_follow(r.c, kPoolRocks, 0);
         CHECK(t.owner_pool == -1);
-        CHECK(r.ship().w36 == -1);
+        CHECK(r.ship().held_pool == -1);
         CHECK(r.link(0).pool_a == -1);
         CHECK(r.link(0).pool_b == -1);
         CHECK(r.h.commands == std::vector<int>{0x69});
@@ -768,7 +768,7 @@ struct FrameRig {
         h.state = 0, h.on_screen = 1, h.scr_x = 200, h.scr_y = 100;
         h.x = 12800 + 800 - 50, h.y = 12800, h.vx = 50, h.vy = 0;
         h.owner_pool = kPoolShips, h.owner_rec = 0;
-        r.ship().w36 = kPoolHooks, r.ship().w38 = 0;
+        r.ship().held_pool = kPoolHooks, r.ship().held_rec = 0;
         LinkSlot& l = r.link(0);
         l.pool_a = kPoolHooks, l.rec_a = 0, l.pool_b = kPoolShips, l.rec_b = 0, l.weapon = kWeaponHook;
     }
@@ -802,21 +802,21 @@ TEST_CASE("seg12:0x3148: one pass of a hook in flight [BYTES seg12:0x3379-0x3376
     CHECK(b[7] == line_to_call(kDcWindow, 206, 106));  // the hook's
     CHECK(b[9] == delete_pen_call(0x300));
     const LinkSlot& l = fr.r.link(0);
-    CHECK(l.w08 == 1);
+    CHECK(l.flight_passes == 1);
     CHECK(l.line[2] == 206);  // rolled
     CHECK(l.line[6] == 116);
-    CHECK(fr.f.dg_943a == kPoolHooks);
-    CHECK(fr.f.dg_943c == 0);
+    CHECK(fr.f.collider_pool == kPoolHooks);
+    CHECK(fr.f.collider_rec == 0);
     CHECK(fr.uh.sprites == 1);  // the player's hook
 }
 
 TEST_CASE("seg12:0x3148: the miss after 42 passes, sooner when far [BYTES seg12:0x3337-0x334f seg12:0x340c-0x345c]") {
     SUBCASE("the 42nd pass") {
         FrameRig fr;
-        fr.r.link(0).w08 = 41;
+        fr.r.link(0).flight_passes = 41;
         move_hooks(fr.u, fr.r.w);
         CHECK(fr.r.link(0).pool_a == -1);
-        CHECK(fr.r.ship().w36 == -1);
+        CHECK(fr.r.ship().held_pool == -1);
         CHECK(fr.r.hook(0).state == 1);
         CHECK(fr.r.w.pools.in_use(kPoolHooks) == 0);
         CHECK(fr.uh.out.calls.back() == pat_blt_call(kDcWindow, 200, 100, 12, 12, kBlackness));
@@ -824,10 +824,10 @@ TEST_CASE("seg12:0x3148: the miss after 42 passes, sooner when far [BYTES seg12:
     }
     SUBCASE("the 41st does not") {
         FrameRig fr;
-        fr.r.link(0).w08 = 40;
+        fr.r.link(0).flight_passes = 40;
         move_hooks(fr.u, fr.r.w);
         CHECK(fr.r.link(0).pool_a == kPoolHooks);
-        CHECK(fr.r.link(0).w08 == 41);
+        CHECK(fr.r.link(0).flight_passes == 41);
     }
     SUBCASE("beyond (H << 3) / 2 cells: + 50") {
         FrameRig fr;
@@ -846,8 +846,8 @@ TEST_CASE("seg12:0x3148: the contact attaches through seg12:0x3498 [BYTES seg12:
     CHECK(t.owner_pool == kPoolShips);
     REQUIRE(fr.uh.sounds.size() == 1);
     CHECK(fr.uh.sounds[0] == Sound{6, kPoolHooks, 0, 1});
-    CHECK(fr.r.ship().w36 == kPoolRocks);
-    CHECK(fr.r.link(0).w08 == 0);
+    CHECK(fr.r.ship().held_pool == kPoolRocks);
+    CHECK(fr.r.link(0).flight_passes == 0);
 }
 
 TEST_CASE("seg13:0x6e5-0xa57: the throw [BYTES seg13:0x6e5-0xa54]") {
@@ -856,8 +856,8 @@ TEST_CASE("seg13:0x6e5-0xa57: the throw [BYTES seg13:0x6e5-0xa54]") {
     auto rig = [](Rig& r, std::int16_t vx) {
         r.g.play_mode = 1;
         r.g.detail = 3;
-        r.w.ships[0].w38 = 1;
-        r.w.ships[0].w32 = kPoolRocks, r.w.ships[0].w34 = 0;
+        r.w.ships[0].goal_act = 1;
+        r.w.ships[0].goal_pool = kPoolRocks, r.w.ships[0].goal_rec = 0;
         ObjectRecord& g = r.add_rock(0, 12800 + 800, 12800, 100);
         g.vx = vx;
         r.add_rock(1, 12800 + 800 + 1600, 12800, 600);
@@ -872,7 +872,7 @@ TEST_CASE("seg13:0x6e5-0xa57: the throw [BYTES seg13:0x6e5-0xa54]") {
         rig(r, 50);
         tether_throw(r.c, &vis, 0);
         CHECK(r.rock().owner_pool == -1);
-        CHECK(r.ship().w36 == -1);
+        CHECK(r.ship().held_pool == -1);
         CHECK(r.w.ships[0].fuel == 75);
         CHECK(r.rock().vx == 50);  // the throw keeps the velocity
     }
@@ -909,7 +909,7 @@ TEST_CASE("seg12:0x3778's hooks erase in BLACK_PEN and recount [BYTES seg12:0x38
     h.pools = &pools;
     h.play_w = 640, h.play_h = 400;
     h.line(kDcWindow, 1, 2, 3, 4);
-    h.seg7_2080(kPoolHooks, -1);
+    h.recount_in_use(kPoolHooks, -1);
     REQUIRE(out.calls.size() == 4);
     CHECK(out.calls[0] == select_pen_call(kDcWindow, kPenBlack));
     CHECK(out.calls[1] == move_to_call(kDcWindow, 1, 2));
@@ -938,7 +938,7 @@ namespace {
 class CollideCalls : public CollideHost {
 public:
     std::vector<std::array<int, 3>> releases;
-    void seg11_947a(int pool, int rec, int arg) override { releases.push_back({pool, rec, arg}); }
+    void tether_use(int pool, int rec, int arg) override { releases.push_back({pool, rec, arg}); }
 };
 
 }  // namespace
@@ -958,7 +958,7 @@ TEST_CASE("seg8:0x5df2: a tethered target toggles its slot's swing and draws one
     s.mass = 160, s.owner_pool = -1;
     ObjectRecord& t = w.pools.rec(kPoolRocks, 0);
     t.mass = 50, t.max_damage = -1, t.owner_pool = kPoolShips, t.owner_rec = 0;
-    set_held_slot(t, 1);
+    t.held_slot = 1;
     w.links[1].swing = 0;
     is::shell::Rng expect = rng;
     expect.rand();

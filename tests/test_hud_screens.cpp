@@ -98,7 +98,7 @@ TEST_CASE("hud screens: seg11:0x3e6e whitens the message display and repaints it
 
 TEST_CASE("hud screens: seg7:0x119c sets the mode and repaints") {
     Rig r;
-    r.info.set_mode_119c(kModeMessage);
+    r.info.switch_mode(kModeMessage);
     CHECK(r.info.mode() == kModeMessage);
     CHECK(r.info.dirty(kInfoTarget));
     r.info.flush();
@@ -122,7 +122,7 @@ TEST_CASE("hud screens: the message display draws the ambulance's logo cell") {
     r.cv.sizes[Img::kLogoStrip] = {650, 52};
     r.info.mark(1).pool = 7;
     r.info.mark(1).rec = 0;
-    r.info.set_mode_119c(kModeMessage);
+    r.info.switch_mode(kModeMessage);
     r.info.flush();
     const auto s = r.cv.of(Call::kStretch);
     REQUIRE(s.size() == 1u);

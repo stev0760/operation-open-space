@@ -57,12 +57,12 @@ struct DesignRating {
     // (s3-roster.md 1.1, verified claims 1-3). design_rating leaves it 0: the placement writes it
     // (roster_build.h set_design_team) (M5 s3).
     std::int16_t team = 0;
-    // +0x3a DGROUP:0x970c: seg14:0x0's tail loop stores design i's own index i [BYTES
+    // +0x3a DGROUP:0x970c: seg14:0x0's tail loop stores design i's own index i; no reader is known [BYTES
     // seg14:0xd0e-0xd12] (M5 s3).
-    std::int16_t w3a = 0;
-    // +0x4e DGROUP:0x9720: zeroed for an old slot's design no new ship keeps (seg14:0x930) and at
-    // GAME OVER (seg9:0xdbf); its other writers and readers are [OPEN] (M5 s3).
-    std::int16_t w4e = 0;
+    std::int16_t own_index = 0;
+    // +0x4e DGROUP:0x9720: 1 from the design fill (seg14:0x1b98), zeroed for an old slot's design no new ship keeps (seg14:0x930) and at
+    // GAME OVER (seg9:0xdbf) (docs/re/ships.md "Slot reuse"); its readers are [OPEN] (M5 s3).
+    std::int16_t in_use = 0;
     // +0xa6 DGROUP:0x9778: the byte SHP +2 [BYTES seg14:0x1d12-0x1d16] (M5 s3).
     std::int8_t armor = 0;
     // +0x2c DGROUP:0x96fe: 7 on every path, the object's radar brush +0x46 [BYTES seg14:0x1e08
@@ -78,7 +78,7 @@ struct DesignRating {
     // +0xa3 DGROUP:0x9775: 6 for a Pull-off Wings body; seg14:0x1b84 writes nothing for another
     // body, which keeps the design slot's old byte (roster_build.h design_fill_portable carries
     // it); ship byte +0xe5 = (it != 0) [BYTES seg14:0x1f1f-0x1f2b seg14:0x223c-0x2253] (M5 s3).
-    std::uint8_t b_a3 = 0;
+    std::uint8_t pull_off_wings = 0;
 };
 DesignRating design_rating(const fmt::ShipRecord& shp, const fmt::BodyRecord& body);
 

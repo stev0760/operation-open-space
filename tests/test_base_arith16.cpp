@@ -403,7 +403,7 @@ TEST_CASE("base arith16: newton_sqrt_step equals the bodies it stands for") {
         return static_cast<int32_t>(s >> 1);
     };
     // world/ambulance.cpp newton_root(n, g) and world/shots.cpp newton_1290(g, n)
-    const auto shots_newton_1290 = [](int32_t g, int32_t n) {
+    const auto shots_newton_root = [](int32_t g, int32_t n) {
         if (g < 3) g = 3;
         return sar32(static_cast<int32_t>(static_cast<uint32_t>(n / g) + static_cast<uint32_t>(g)), 1);
     };
@@ -413,7 +413,7 @@ TEST_CASE("base arith16: newton_sqrt_step equals the bodies it stands for") {
         return lo16(sar32(n / m + m, 1));
     };
     const auto shared = [](int32_t g, int32_t n) { return newton_sqrt_step(g, n); };
-    CHECK(differ_dword_pairs(shared, shots_newton_1290) == 0);
+    CHECK(differ_dword_pairs(shared, shots_newton_root) == 0);
     int differ = 0;
     for (int32_t g = -10; g < 60000; g += 7)
         for (const int32_t n : {0, 1, -1, 225, 10000, 0x7fff, 0x10000, 1310720000, INT_MAX, INT_MIN}) {

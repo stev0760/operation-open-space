@@ -50,8 +50,8 @@ struct WildRig {
         w.size = 1;
         // The user: ship 0 with WILDCARD in slot 1 of two, at (8000, 8000).
         ShipRecord& s = w.ship(0);
-        s.slots_cb() = 2;
-        set_byte_at(s, 0xb9, kWeaponWildcard);
+        s.slots = 2;
+        s.weapon[1] = is::lo8(kWeaponWildcard);
         ObjectRecord& u = w.pools.rec(kPoolShips, 0);
         u.x = 8000;
         u.y = 8000;
@@ -87,8 +87,8 @@ TEST_CASE("wildcard: a missile in range becomes fruit 27 [BYTES seg11:0x943b-0x9
     CHECK(e.weapon == kWeaponFruit);
     CHECK(e.age == 1);
     CHECK(e.steer_delay == 50);  // W(27)+0x1e
-    CHECK(r.W.word(kWeaponFruit, -4) == kFruitSlot);  // the run-time writes (O12)
-    CHECK(r.W.word(kWeaponFruit, 0x24) == 5);
+    CHECK(r.W.word(kWeaponFruit, ww::kSlot) == kFruitSlot);  // the run-time writes (O12)
+    CHECK(r.W.word(kWeaponFruit, ww::kEnd) == 5);
     CHECK(r.w.pools.rec(kPoolMissiles, 0).on_destroy.get() == kDestroyPool11);
     // The square blacked with no margin.
     CHECK(r.h.erased == std::vector<std::tuple<int, int, int, int>>{{100, 200, 12, 12}});
@@ -130,7 +130,7 @@ TEST_CASE("wildcard: the tests: age, lifetime, weapon 27 and 650 cells [BYTES se
     r.missile(3, kWeaponRadarMissiles, 8000 + 5200, 8000);  // 650 cells: skipped
     r.missile(4, kWeaponRadarMissiles, 8000 + 5192, 8000);  // 649 cells: converted
     r.missile(5, -1, 8100, 8000, 7);                        // a free entry: W(-1)+0x1e reads 0 (O10)
-    REQUIRE(r.W.word(kWeaponRadarMissiles, 0x1e) == 200);
+    REQUIRE(r.W.word(kWeaponRadarMissiles, ww::kLifetime) == 200);
     r.run();
     CHECK(r.w.pools.missile(0).weapon == kWeaponRadarMissiles);
     CHECK(r.w.pools.missile(1).weapon == kWeaponRadarMissiles);
@@ -169,10 +169,10 @@ TEST_CASE("wildcard: every live missile in range, the user's own included, one p
 TEST_CASE("wildcard: the gate: a ship needs weapon 13 or 23 in slots 1 ... +0xcb - 1; any other pool passes [BYTES seg11:0x9087-0x90c9] (verified claim 36)") {
     WildRig r;
     r.missile(0, kWeaponRadarMissiles, 8100, 8000);
-    set_byte_at(r.w.ship(0), 0xb9, 4);
+    r.w.ship(0).weapon[1] = 4;
     r.run();
     CHECK(r.w.pools.missile(0).weapon == kWeaponRadarMissiles);
-    set_byte_at(r.w.ship(0), 0xb9, kWeaponShock);
+    r.w.ship(0).weapon[1] = is::lo8(kWeaponShock);
     r.run();
     CHECK(r.w.pools.missile(0).weapon == kWeaponFruit);
     // A pool-8 user (seg12:0x6dea's hazards) needs no slot.
@@ -180,7 +180,7 @@ TEST_CASE("wildcard: the gate: a ship needs weapon 13 or 23 in slots 1 ... +0xcb
     q.w.pools.rec(8, 2).x = 8000;
     q.w.pools.rec(8, 2).y = 8000;
     q.missile(0, kWeaponRadarMissiles, 8100, 8000);
-    set_byte_at(q.w.ship(0), 0xb9, 0);
+    q.w.ship(0).weapon[1] = 0;
     q.run(8, 2);
     CHECK(q.w.pools.missile(0).weapon == kWeaponFruit);
 }

@@ -248,7 +248,7 @@ TEST_CASE("hud panels: the lamps' status messages wait for the wave's fourth sec
 TEST_CASE("hud panels: the lamp composition of seg11:0x3cc2") {
     Rig r;
     r.h.ship_.lamp_row[0] = -1;
-    r.h.ship_.b_e9 = true;
+    r.h.ship_.has_shield = true;
     r.p.compose_lamps(0);
     const auto& c = r.cv.calls;
     REQUIRE(c.size() == 4u);
@@ -259,8 +259,8 @@ TEST_CASE("hud panels: the lamp composition of seg11:0x3cc2") {
     CHECK(c[1].sy == 11 * 2);  // row 1
     CHECK(c[3].sy == 11 * 6);  // byte +0xe9: 5
     r.cv.calls.clear();
-    r.h.ship_.b_e9 = false;
-    r.h.ship_.b_e7 = true;
+    r.h.ship_.has_shield = false;
+    r.h.ship_.has_cloak = true;
     r.p.compose_lamps(0);
     CHECK(r.cv.calls[3].sy == 11 * 5);  // byte +0xe7: 4
 }

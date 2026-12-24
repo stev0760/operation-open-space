@@ -55,13 +55,13 @@ void smoke_place(SmokeRecords& t);
 // unset threshold in the original; the port takes the record [DESIGN ADR 0016 decision 1].
 // Returns the record's index, -1 for none. Callers: the wing debris seg13:0x447a (debris.h) and
 // hazard kind 1 at seg12:0x3b5f.
-int smoke_start(SmokeRecords& t, std::int16_t& dg_9456, std::int16_t detail, shell::Rng& rng,
+int smoke_start(SmokeRecords& t, std::int16_t& smoke_count, std::int16_t detail, shell::Rng& rng,
                 std::int16_t x, std::int16_t y, std::int16_t arg, std::int16_t vx, std::int16_t vy);
 
 // Everything seg7:0x5b68, seg7:0x5e04 and seg8:0x124a touch.
 struct SmokeCtx {
     SmokeRecords& table;                  // DGROUP:0x58bc
-    std::int16_t& dg_9456;                // DGROUP:0x9456, the records in use
+    std::int16_t& smoke_count;            // DGROUP:0x9456, the records in use
     Pools& pools;                         // DGROUP:0x1df8
     shell::Rng& rng;                      // seg5:0xdc
     const ShipTable* ships = nullptr;     // DGROUP:0x7090: ship word +0x4e, the design (null reads 0)
@@ -70,12 +70,12 @@ struct SmokeCtx {
     std::int16_t size = 1;                // DGROUP:0x9156 `Size`
     std::int16_t ship_pool = kPoolShips;  // DGROUP:0x9324
     std::int16_t player = 0;              // DGROUP:0x9646
-    std::int16_t dg_9130 = 0;             // DGROUP:0x9130, the seg18 mode
+    std::int16_t inner_demon = 0;         // DGROUP:0x9130: 1 while the Inner Demon subgame runs
     Blitter* out = nullptr;               // the window's Blitter (DGROUP:0x13dc); null draws nothing
     const ImageSlotTable* images = nullptr;  // DGROUP:0x39e8: slot 12, the strip
     ToScreen to_screen{};                 // seg8:0x29ea; empty gives (0, 0)
     const VisibilityGlobals* visible = nullptr;  // DGROUP:0x507c / 0x50e0, count DGROUP:0x9146
-    std::int16_t* dg_58a = nullptr;       // DGROUP:0x58a: the frame redraws the player (null: none)
+    std::int16_t* player_redraw = nullptr;       // DGROUP:0x58a: the frame redraws the player (null: none)
     // seg10:0x754a(id, pool, rec, mode); empty plays nothing.
     std::function<void(int id, int pool, int rec, int mode)> sound{};
     // The seg18 mode's blocks of seg7:0x5e04 (the DGROUP:0x8860 rectangles, seg18:0x5350), not

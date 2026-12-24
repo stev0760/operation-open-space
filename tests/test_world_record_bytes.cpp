@@ -122,23 +122,20 @@ TEST_CASE("record bytes: outside the record a read is 0 and a write is lost") {
     CHECK(t.neighbours_zero());
 }
 
-TEST_CASE("record bytes: the ship record's accessor families share the bound") {
+TEST_CASE("record bytes: the ship record's accessors share the bound") {
     GuardLog log;
     Three<ShipRecord> t;
     ShipRecord& s = t.mid();
-    // Inside: the families agree with each other and with the members.
+    // Inside: the accessors agree with each other and with the members.
     set_ship_w(s, 0x1e, std::int16_t{0x0102});
     CHECK(s.fuel == 0x0102);
     CHECK(ship_w(s, 0x1e) == 0x0102);
-    CHECK(word_at(s, 0x1e) == 0x0102);
     CHECK(ship_b(s, 0x1e) == 0x02);
     set_ship_sb(s, 0x1e, std::int8_t{-1});
     CHECK(ship_sb(s, 0x1e) == -1);
-    CHECK(sbyte_at(s, 0x1e) == -1);
-    set_byte_at(s, 0x1f, 0x1ff);  // the low byte of the value
+    set_ship_b(s, 0x1f, 0xff);
     CHECK(ship_b(s, 0x1f) == 0xff);
-    set_word_at(s, 0x1e, 0x12345);  // the low word of the value
-    CHECK(ship_w(s, 0x1e) == 0x2345);
+    CHECK(s.fuel == -1);
     set_ship_d(s, 0x84, 0xdeadbeefu);
     CHECK(ship_d(s, 0x84) == 0xdeadbeefu);
     set_ship_b(s, 0x1e, 0);
@@ -152,14 +149,10 @@ TEST_CASE("record bytes: the ship record's accessor families share the bound") {
         CHECK(ship_sb(s, off) == 0);
         CHECK(ship_w(s, off) == 0);
         CHECK(ship_d(s, off) == 0u);
-        CHECK(word_at(s, off) == 0);
-        CHECK(sbyte_at(s, off) == 0);
         set_ship_b(s, off, 0xff);
         set_ship_sb(s, off, std::int8_t{-1});
         set_ship_w(s, off, std::int16_t{-1});
         set_ship_d(s, off, 0xffffffffu);
-        set_word_at(s, off, -1);
-        set_byte_at(s, off, 0xff);
     }
     CHECK(t.neighbours_zero());
     const auto zero = [](const ShipRecord& x) {
@@ -171,19 +164,19 @@ TEST_CASE("record bytes: the ship record's accessor families share the bound") {
     CHECK(zero(s));
 }
 
-TEST_CASE("record bytes: the object record's word accessors share the bound") {
+TEST_CASE("record bytes: the object record's words share the bound") {
     GuardLog log;
     Three<ObjectRecord> t;
     ObjectRecord& o = t.mid();
     o.x = 0x0456;  // +0x04
-    CHECK(word_at(o, 0x04) == 0x0456);
-    set_word_at(o, 0x04, 0x10789);
+    CHECK(record_word(o, 0x04) == 0x0456);
+    set_record_word(o, 0x04, lo16(0x10789));
     CHECK(o.x == 0x0789);
     const int size = static_cast<int>(sizeof(ObjectRecord));
     for (int off : {-2, -1, size - 1, size, size + 4}) {
         CAPTURE(off);
-        CHECK(word_at(o, off) == 0);
-        set_word_at(o, off, -1);
+        CHECK(record_word(o, off) == 0);
+        set_record_word(o, off, -1);
     }
     CHECK(o.x == 0x0789);
     CHECK(t.neighbours_zero());

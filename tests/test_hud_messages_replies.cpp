@@ -8,8 +8,10 @@
 
 #include "doctest.h"
 #include "hud/messages.h"
+#include "world/pilot.h"
 
 using namespace is::hud;
+namespace pw = is::world::pw;
 
 namespace {
 
@@ -114,25 +116,25 @@ std::string show(ReplyHost& h, int code, int pool = 14, int rec = 1) {
 
 TEST_CASE("seg3:0x6ec code 2: the recipient's order, the request kept up (DGROUP:0x9608 = 1)") {
     ReplyHost h;
-    h.words[0] = {{0x52, 1}};  // the recipient (the player) given order 1: "Please help me"
+    h.words[0] = {{pw::kOrder, 1}};  // the recipient (the player) given order 1: "Please help me"
     CHECK(show(h, 0x02, 14, 2) == "PLEASE HELP ME PILOT. I'M IN TROUBLE!");  // ships-0005 c1
     CHECK(h.sounds == std::vector<int>{0x34});
     CHECK(h.request_end);
     h.sounds.clear();
-    h.words[0] = {{0x52, 2}, {0x54, 0}, {0x56, 1}};
+    h.words[0] = {{pw::kOrder, 2}, {pw::kOrderPool, 0}, {pw::kOrderRec, 1}};
     CHECK(show(h, 0x02, 14, 2) == "PLEASE ATTACK ICON 1");
     CHECK(h.sounds == std::vector<int>{0x40});  // ship r is not a ship hunting the sender
     h.sounds.clear();
-    h.words[0] = {{0x52, 3}, {0x54, 14}, {0x56, 3}};
-    h.words[3] = {{0x32, 14}, {0x34, 2}, {0x38, 1}};  // ship 3 hunts the sender 2
+    h.words[0] = {{pw::kOrder, 3}, {pw::kOrderPool, 14}, {pw::kOrderRec, 3}};
+    h.words[3] = {{pw::kGoalPool, 14}, {pw::kGoalRec, 2}, {pw::kGoalAct, 1}};  // ship 3 hunts the sender 2
     CHECK(show(h, 0x02, 14, 2) == "PLEASE ATTACK SHIP3");
     CHECK(h.sounds == std::vector<int>{0x34});
     h.sounds.clear();
-    h.words[0] = {{0x52, 2}, {0x54, 9}, {0x56, 0}};
+    h.words[0] = {{pw::kOrder, 2}, {pw::kOrderPool, 9}, {pw::kOrderRec, 0}};
     CHECK(show(h, 0x02, 14, 2) == "CAN YOU HELP ME ATTACK THIS VIRUS?");
-    h.words[0] = {{0x52, 5}, {0x54, 14}, {0x56, 3}};
+    h.words[0] = {{pw::kOrder, 5}, {pw::kOrderPool, 14}, {pw::kOrderRec, 3}};
     CHECK(show(h, 0x02, 14, 2) == "PLEASE DEFEND SHIP3");
-    h.words[0] = {{0x52, 7}};
+    h.words[0] = {{pw::kOrder, 7}};
     CHECK(show(h, 0x02, 14, 2) == "OLD 1OLD 2");  // the tail: the lines stay
 }
 
@@ -205,13 +207,13 @@ TEST_CASE("seg3:0x6ec: the mark's %D (codes 5, 0x23, 0x24, 0x25) and the sender'
     CHECK(show(h, 0x24) == "WHAT USE HAVE I GOT FOR ICON 3?");
     CHECK(show(h, 0x25) == "CAN'T CAPTURE THAT. ICON 3 ISN'T CAPTURABLE.");
     CHECK(h.sounds == std::vector<int>{0x3c, 0x3c, 0x3c});
-    h.words[1] = {{0x54, 14}, {0x56, 2}};
+    h.words[1] = {{pw::kOrderPool, 14}, {pw::kOrderRec, 2}};
     CHECK(show(h, 0xbd) == "I DON'T ACCEPT. I'M HERE TO HELP SHIP2.");
 }
 
 TEST_CASE("seg3:0x6ec code 0x8d: the seconds left of the sender's +0x98, sound 0x3c") {
     ReplyHost h;
-    h.words[1] = {{0x98, 32500}, {0x9a, 0}};  // (32500 - 20000) / 1000 = 12
+    h.words[1] = {{pw::kOrderUntil, 32500}, {pw::kOrderUntil + 2, 0}};  // (32500 - 20000) / 1000 = 12
     CHECK(show(h, 0x8d) == "BUSY WITH A REQUEST. TRY AGAIN IN 12 SECONDS.");
     CHECK(h.sounds == std::vector<int>{0x3c});
 }

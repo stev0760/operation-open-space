@@ -10,6 +10,7 @@
 #include "world/effects.h"
 #include "world/icon_effects.h"
 #include "world/missile.h"
+#include "world/pilot.h"
 #include "world/rock_images.h"
 #include "world/sprite.h"
 #include "world/view.h"
@@ -52,11 +53,11 @@ void pool5_grow(Pools& p, CollideGlobals& c, int pool, int r) {
     o.radar_color.set(0x000000ffu);      // [BYTES seg13:0x141c seg7:0x57e8 seg12:0x2eb4 seg12:0x2eba]
     o.radar_draw.set(kRadarSmall);       // far seg11:0x3914 [BYTES seg13:0x1429 seg7:0x57fc]
     o.on_damage.set(kDamagePool5);       // far seg7:0x570a [BYTES seg13:0x1439 seg7:0x5813]
-    o.b53 = 0;                           // [BYTES seg13:0x1449 seg7:0x582a]
-    o.b54 = 0;                           // [BYTES seg13:0x1452 seg7:0x583a]
+    o.capturable = 0;                           // [BYTES seg13:0x1449 seg7:0x582a]
+    o.fixed = 0;                           // [BYTES seg13:0x1452 seg7:0x583a]
     o.owner_pool = -1;                   // [BYTES seg13:0x145b seg7:0x584a]
     o.src_y = o.gap;                     // [BYTES seg13:0x146b-0x146f seg7:0x585d-0x5861]
-    o.b2e = 0;                           // [BYTES seg13:0x1479 seg7:0x5874]
+    o.vanish_state = 0;                           // [BYTES seg13:0x1479 seg7:0x5874]
     pool5_entry(c, r).age = -1;          // [BYTES seg13:0x1482 seg7:0x587d seg12:0x2f4c]
     p.set_in_use(pool, lo16(r + 1));     // [BYTES seg13:0x1488 seg7:0x5889 seg12:0x2f58]
 }
@@ -110,11 +111,11 @@ bool launch_fuel_ball(FuelCtx& c, int pool, int rec, std::int16_t life, std::int
     bool go = false;  // [bp-0xc] [BYTES seg13:0x1327]
     if (pool == c.g.ship_pool) {  // [BYTES seg13:0x132c-0x1332]
         ShipRecord& S = ship_at(w, rec);
-        const int n = static_cast<std::int8_t>(S.slots_cb());  // (int8) +0xcb, cbw [BYTES seg13:0x1343-0x134b]
+        const int n = static_cast<std::int8_t>(S.slots);  // (int8) +0xcb, cbw [BYTES seg13:0x1343-0x134b]
         for (int l = 1; l < n; ++l) {
-            if (sbyte_at(S, 0xb8 + l) != kind) continue;  // the first slot holding kind [BYTES seg13:0x1354-0x135c]
+            if (ship_sb(S, pw::kWeapon0 + l) != kind) continue;  // the first slot holding kind [BYTES seg13:0x1354-0x135c]
             if (S.fuel > kBallFuelFloor) {                // signed `jle` [BYTES seg13:0x135e-0x1363]
-                const std::int16_t f = sub16(S.fuel, c.h.weapon_word(kind, 0x2e));  // [BYTES seg13:0x1365-0x136c]
+                const std::int16_t f = sub16(S.fuel, c.h.weapon_word(kind, ww::kFuel));  // [BYTES seg13:0x1365-0x136c]
                 S.fuel = f < 0 ? std::int16_t{0} : f;     // `jns` [BYTES seg13:0x1370-0x1374]
                 go = true;                                // [BYTES seg13:0x1378]
             }
@@ -143,7 +144,7 @@ bool launch_fuel_ball(FuelCtx& c, int pool, int rec, std::int16_t life, std::int
             B.mass = kMassFireball;  // any other kind keeps the record's mass (O3)
         B.state = 0;
         E.split = 0;
-        B.b2e = 0;
+        B.vanish_state = 0;
     }
     // Five stores to the same two words: the counter [bp-6] is not in the index [BYTES
     // seg13:0x1501-0x151c] (verified claim 7); Tx/Ty[1 ... 5] and Ts[] keep the record's last
@@ -195,7 +196,7 @@ bool spawn_fuel_ball(FuelCtx& c, int pool, int rec, std::int16_t heading, std::i
         ObjectRecord& B = p.rec(P5, r);
         B.state = 0;
         E.split = 0;
-        B.b2e = 0;
+        B.vanish_state = 0;
         if (kind == kBallFire)
             B.mass = kMassFireball;
         else if (kind == kBallSnow)
@@ -241,7 +242,7 @@ void heating(UpdateCtx& c, World& w, int r, int hp, int hr) {
             int v = static_cast<std::int8_t>(K.flame) + 1;  // cbw; inc; cmp 9; jle
             if (v > 9) v = 9;
             K.flame = static_cast<std::uint8_t>(v);
-            K.d6a.set(g.now + 0x1388u);  // now + 5000 [BYTES seg7:0x4482-0x448e seg7:0x4534-0x4548]
+            K.cool_at.set(g.now + 0x1388u);  // now + 5000 [BYTES seg7:0x4482-0x448e seg7:0x4534-0x4548]
         } else if (ball_mass() == kMassSnowball) {
             const int h = static_cast<std::int8_t>(K.flame);
             if (h > 0) K.flame = static_cast<std::uint8_t>(-(5 * h));  // 8-bit imul, neg al [BYTES seg7:0x44c4-0x44d3 seg7:0x457e-0x458d]
@@ -267,14 +268,14 @@ void heating(UpdateCtx& c, World& w, int r, int hp, int hr) {
     }
     IconRecord& ic = w.icons[ix(i)];
     if (ball_mass() == kMassFireball) {
-        if (ic.w02 != 0) return;              // DGROUP:0x57aa + 0x23·i [BYTES seg7:0x45c9-0x45d1]
-        ic.w02 = 2;                           // [BYTES seg7:0x45d3]
+        if (ic.flame_frame != 0) return;              // DGROUP:0x57aa + 0x23·i [BYTES seg7:0x45c9-0x45d1]
+        ic.flame_frame = 2;                           // [BYTES seg7:0x45d3]
         set_icon_burn_until(w, i, g.now + 0xfa0u);  // DGROUP:0x57a4 + 0x23·i [BYTES seg7:0x45d9-0x45e5]
         icon_ignite(c, w, i);                 // seg7:0x477e(i) [BYTES seg7:0x45ea-0x45ef]
     } else if (ball_mass() == kMassSnowball) {
-        if (ic.w02 <= 0) return;              // signed `jle` [BYTES seg7:0x4609-0x4616]
-        ic.w00 = 0;                           // the dword DGROUP:0x57a8 + 0x23·i [BYTES seg7:0x4618-0x461b]
-        ic.w02 = 0;
+        if (ic.flame_frame <= 0) return;              // signed `jle` [BYTES seg7:0x4609-0x4616]
+        ic.effect_countdown = 0;                           // the dword DGROUP:0x57a8 + 0x23·i [BYTES seg7:0x4618-0x461b]
+        ic.flame_frame = 0;
         for (int k = 0; k < 4; ++k) c.host.puff(hp, hr, 1);  // seg7:0x5b68(hit pool, hit rec, 1) [BYTES seg7:0x4623-0x463d]
     }
 }
@@ -315,7 +316,7 @@ void move_pool5(UpdateCtx& c, World& w) {
             B.x = sub16(B.x, o8);  // [BYTES seg7:0x4151]
             B.y = sub16(B.y, o8);  // [BYTES seg7:0x4164]
             // seg8:0x29ea(x, y), the dword copied into +0x00 [BYTES seg7:0x4168-0x4193]
-            const ScreenPoint sp = world_to_screen(c.view, B.x, B.y, g.wave_kind, g.dg_9eb5, g.dg_9130);
+            const ScreenPoint sp = world_to_screen(c.view, B.x, B.y, g.wave_kind, g.race_over, g.inner_demon);
             B.scr_x = sp.x;
             B.scr_y = sp.y;
             E.tx[0] = B.scr_x;  // [BYTES seg7:0x41ab]
@@ -354,7 +355,7 @@ void move_pool5(UpdateCtx& c, World& w) {
             const std::int16_t b = sar16(shl16(0x28, S), 1);
             if (sub16(hw, E.ts[5]) < E.tx[5] && sub16(hh, E.ts[5]) < E.ty[5] && add16(hw, b) > E.tx[5] &&
                 add16(b, hh) > E.ty[5])
-                ship_at(w, g.player).due156.set(g.now - 1u);  // sub 1; sbb 0 (DGROUP:0x71e6 + 0x15a·player)
+                ship_at(w, g.player).refresh_at.set(g.now - 1u);  // sub 1; sbb 0 (DGROUP:0x71e6 + 0x15a·player)
         }
         if (out) {
             for (int j = 0; j < 2; ++j) {  // brushes DGROUP:0x5ea8 + 2j on elements 4 - j
@@ -374,8 +375,8 @@ void move_pool5(UpdateCtx& c, World& w) {
         integrate(c.flight, 1, pool_rec(P5, r));  // seg8:0x1b54(P5·256 + r, 1)
         // 2.7 the collision [BYTES seg7:0x43a3-0x4437]
         if (p.rec(P5, r).on_screen != 0 || g.wave_kind == 6) {
-            c.f.dg_943c = static_cast<std::int16_t>(r);  // [BYTES seg7:0x43c1]
-            c.f.dg_943a = static_cast<std::int16_t>(P5);  // [BYTES seg7:0x43c9]
+            c.f.collider_rec = static_cast<std::int16_t>(r);  // [BYTES seg7:0x43c1]
+            c.f.collider_pool = static_cast<std::int16_t>(P5);  // [BYTES seg7:0x43c9]
             const std::uint16_t hit = h.collide(pool_rec(P5, r));  // seg8:0x50aa [BYTES seg7:0x43d4]
             if (hit != 0xffffu) {
                 CollideCtx x = frame_collide_ctx(c, w);
@@ -406,7 +407,7 @@ void move_pool5(UpdateCtx& c, World& w) {
             E.age = -1;   // [BYTES seg7:0x46e5-0x46e9]
             B.state = 1;  // [BYTES seg7:0x46fe]
         }
-        if (g.dg_9130 != 0) {  // seg18:0x5350(dword +0) [BYTES seg7:0x4704-0x4721] (O7)
+        if (g.inner_demon != 0) {  // seg18:0x5350(dword +0) [BYTES seg7:0x4704-0x4721] (O7)
             static bool once = false;
             guard_todo(once, "the seg18 mode's end of a pool-5 ball", "seg18:0x5350");  // [OPEN M6]
         }
@@ -439,7 +440,7 @@ std::int16_t pool5_on_damage(CollideCtx& x, int pool, int rec, std::int16_t a) {
         ObjectRecord& C = obj(w, pool, n);  // the [bp+6] pool's records [BYTES seg7:0x58a6-0x58b4]
         C.state = 0;
         N.split = 1;   // [BYTES seg7:0x58c0]
-        C.b2e = 0;     // [BYTES seg7:0x58cc]
+        C.vanish_state = 0;     // [BYTES seg7:0x58cc]
         C.mass = kMassSnowball;  // [BYTES seg7:0x58d6]
         for (int k = 0; k < 5; ++k) {  // the counter in the index [BYTES seg7:0x58df-0x58fa] (verified claim 33)
             N.tx[ix(k)] = kTrailStart;

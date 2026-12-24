@@ -3,6 +3,7 @@
 
 #include "base/index.h"
 #include "world/flight.h"
+#include "world/pilot.h"
 #include "world/rock_images.h"
 
 namespace is::world {
@@ -66,7 +67,7 @@ void fill_pod(EffectCtx& c, int ship, int rec, int flag) {
         if (w.handover.demons_gate == 0 || ship == w.player) {  // [BYTES seg13:0x4bbc-0x4bc9]
             if (flag != 0) {
                 for (int j = 1; j < 10; ++j) {  // [BYTES seg13:0x4bd5-0x4c38]
-                    if (static_cast<std::int8_t>(s.slots_cb()) > j) {
+                    if (static_cast<std::int8_t>(s.slots) > j) {
                         pd.weapon[ix(j)] = static_cast<std::int8_t>(s.weapon[ix(j)]);
                         pd.count[ix(j)] = static_cast<std::int8_t>(s.weapon_count[ix(j)]);
                     } else {
@@ -77,17 +78,17 @@ void fill_pod(EffectCtx& c, int ship, int rec, int flag) {
                     s.weapon_count[ix(j)] = 0;
                 }
                 pd.kind = 1;                  // [BYTES seg13:0x4c3e]
-                pd.resources = s.resources(); // [BYTES seg13:0x4c49-0x4c4d]
-                s.slots_cb() = 1;             // [BYTES seg13:0x4c51]
+                pd.resources = s.resources;  // [BYTES seg13:0x4c49-0x4c4d]
+                s.slots = 1;                  // [BYTES seg13:0x4c51]
             } else {
                 pd.kind = 3;  // [BYTES seg13:0x4c5c]
-                const std::int16_t r = s.resources();
+                const std::int16_t r = s.resources;
                 pd.resources = r > 400 ? std::int16_t{400} : r;  // [BYTES seg13:0x4c67-0x4c73]
             }
-            s.set_resources(sub16(s.resources(), pd.resources));  // [BYTES seg13:0x4c77-0x4c84]
-            po.w4a = 0x1d;                                         // [BYTES seg13:0x4c90]
+            s.resources = sub16(s.resources, pd.resources);  // [BYTES seg13:0x4c77-0x4c84]
+            po.image_slot = 0x1d;                                         // [BYTES seg13:0x4c90]
         } else {
-            po.w4a = 0x1d;  // [BYTES seg13:0x4ca0]
+            po.image_slot = 0x1d;  // [BYTES seg13:0x4ca0]
             pd.kind = 2;    // [BYTES seg13:0x4caa]
         }
         pd.pool = w.roles.ships;                 // [BYTES seg13:0x4cb7]
@@ -124,9 +125,9 @@ void fill_pod(EffectCtx& c, int ship, int rec, int flag) {
         po.vy = add16(po.vy, mul16(heading_dy(hv), 5));
     }
     po.mass = 0x65;       // [BYTES seg13:0x4e9d]
-    po.b53 = 0;           // `capturable` [BYTES seg13:0x4ea7]
+    po.capturable = 0;           // `capturable` [BYTES seg13:0x4ea7]
     po.race_status = 0;   // +0x51 [BYTES seg13:0x4eb0]
-    c.host.seg7_2080(kPodPool, -1);  // [BYTES seg13:0x4eb9]
+    c.host.recount_in_use(kPodPool, -1);  // [BYTES seg13:0x4eb9]
 }
 
 // seg13:0x498e [BYTES seg13:0x498e-0x4ac3]
@@ -156,22 +157,22 @@ void drop_pod(EffectCtx& c, int ship, int flag) {
         c.host.destroy(kPodPool, pick);  // the record's +0x66 [BYTES seg13:0x4a1d]
         fill_pod(c, ship, pick, flag);
         rec = pick;
-        c.host.seg7_2080(kPodPool, -1);  // [BYTES seg13:0x4a3e]
+        c.host.recount_in_use(kPodPool, -1);  // [BYTES seg13:0x4a3e]
     }
     if (flag == 0) return;  // [BYTES seg13:0x4a46]
     for (int k = 0; k <= w.last_ship && k < kShipCount; ++k) {  // [BYTES seg13:0x4a4c-0x4ab8]
         ShipRecord& s = w.ships[ix(k)];
-        if (s.bec == 0) continue;
+        if (s.alive == 0) continue;
         const std::int16_t kind = c.host.design_kind(s.design_index);  // DGROUP:0x970a
-        const bool hunter = (kind == 7 && static_cast<std::int8_t>(s.w5e & 0xff) > 1) || kind == 3;
+        const bool hunter = (kind == 7 && ship_sb(s, pw::kClass) > 1) || kind == 3;
         if (!hunter) continue;
-        s.w52 = 0;                                // [BYTES seg13:0x4a95]
-        s.w32 = 11;                               // [BYTES seg13:0x4a9e]
-        s.w06 = 11;                               // [BYTES seg13:0x4aa2]
-        s.w08 = static_cast<std::int16_t>(rec);  // [BYTES seg13:0x4aa9]
-        s.w34 = static_cast<std::int16_t>(rec);  // [BYTES seg13:0x4aad]
-        s.w38 = 2;                                // [BYTES seg13:0x4ab4]
-        s.w3c = 2;                                // [BYTES seg13:0x4ab8]
+        s.order = 0;                              // [BYTES seg13:0x4a95]
+        s.goal_pool = 11;                         // [BYTES seg13:0x4a9e]
+        s.est_pool = 11;                          // [BYTES seg13:0x4aa2]
+        s.est_rec = static_cast<std::int16_t>(rec);  // [BYTES seg13:0x4aa9]
+        s.goal_rec = static_cast<std::int16_t>(rec);  // [BYTES seg13:0x4aad]
+        s.goal_act = 2;                           // [BYTES seg13:0x4ab4]
+        s.goal_app = 2;                           // [BYTES seg13:0x4ab8]
         return;
     }
 }

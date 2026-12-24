@@ -3,11 +3,10 @@
 // pilot keeps (M5 stage 3, track THINK).
 //
 // The words live where the original keeps them: in the 0x15a-byte ship record DGROUP:0x7090 +
-// 0x15a·i (records.h ShipRecord). Most of them sit in the record's reserved byte blocks (r98,
-// rc2, rf6, r149), so `Pilot` is a view onto the record's bytes at the original's offsets, with a
-// getter and a setter per field; nothing is copied, so the tether, the gun, the collision code
-// and the HUD, which read ShipRecord's named members (w32, w34, w38, w52 ...), see the same
-// words [DESIGN]. Widths are the original's: `w` a signed word, `b` an unsigned byte, `sb` a
+// 0x15a·i (records.h ShipRecord). `Pilot` is a view onto the record's bytes at the original's
+// offsets, with a getter and a setter per field; nothing is copied, so the tether, the gun, the
+// collision code and the HUD, which read ShipRecord's members (goal_pool, goal_rec, goal_act,
+// order ...), see the same words [DESIGN]. Widths are the original's: `w` a signed word, `b` an unsigned byte, `sb` a
 // signed byte (read through CBW), `d` a dword (unsigned 32-bit compares with the DGROUP:0x1e50
 // clock).
 //
@@ -53,10 +52,15 @@ constexpr int kGoalPool = 0x32;   // w  DGROUP:0x70c2
 constexpr int kGoalRec = 0x34;    // w  DGROUP:0x70c4
 constexpr int kGoalAct = 0x38;    // w  DGROUP:0x70c8
 constexpr int kGoalApp = 0x3c;    // w  DGROUP:0x70cc
+constexpr int kFuel = 0x1e;       // w  DGROUP:0x70ae the fuel
+// The health 0 ... 100 of the systems (docs/re/structs.md "Ship records" +0x26 `systems`).
+constexpr int kEngineHealth = 0x26;    // w  DGROUP:0x70b6 below 1 the ship is destroyed [BYTES seg8:0x4a99]
+constexpr int kGunHealth = 0x28;       // w  DGROUP:0x70b8
+constexpr int kThrusterHealth = 0x2a;  // w  DGROUP:0x70ba at 0 the flame goes out, thrust is a third [BYTES seg11:0x662b seg11:0x66a9]
 constexpr int kThinks = 0x30;     // w  DGROUP:0x70c0 the think count (seg4:0x848)
 constexpr int kTargetPool = 0x3e; // w  DGROUP:0x70ce the target words seg3:0xf4 writes
 constexpr int kTargetRec = 0x40;  // w  DGROUP:0x70d0
-constexpr int kHit0 = 0x44;       // w ×5 DGROUP:0x70d4 + 2k: hit stamps frame#/10 (+0x44 ... +0x4c)
+constexpr int kHitStamp0 = 0x44;       // w ×5 DGROUP:0x70d4 + 2k: frame#/10 of the player's last five hits, newest first
 // The order words: set by commands, call-ins and the Enforcer code.
 constexpr int kOrder = 0x52;      // w  DGROUP:0x70e2: 0 none, -1 re-plan, 1 help, 2-4 commands, 5, 6,
                                   //    7 wait for the ambulance, 9, 10 leave, 0x0e race for a capture,
@@ -65,45 +69,64 @@ constexpr int kOrderPool = 0x54;  // w  DGROUP:0x70e4 the order's object
 constexpr int kOrderRec = 0x56;   // w  DGROUP:0x70e6
 constexpr int kOrderBy = 0x58;    // w  DGROUP:0x70e8 who gave it
 constexpr int kAllies = 0x5d;     // sb DGROUP:0x70ed the allies byte (SHP +0x04, seg14:0x158e)
-constexpr int kClass = 0x5e;      // sb DGROUP:0x70ee the enemies byte; for team 7 the class: 0 Terminator,
-                                  //    1 Intercept, > 1 Patrol (SHP +0x05, seg14:0x1596)
+// One byte, two meanings: a ship's attitude to enemies (ShipRecord::enemies), and for team 7 the
+// Enforcer class.
+constexpr int kClass = 0x5e;      // sb DGROUP:0x70ee 0 Terminator, 1 Intercept, > 1 Patrol
 constexpr int kWeaponClass = 0x5f;  // b DGROUP:0x70ef the selected weapon's class 0-3 (seg4:0x6e70)
 constexpr int kNoCap = 0x61;      // b  DGROUP:0x70f1 "no speed cap this think" (seg11:0x5c4e)
 constexpr int kAttitude0 = 0x62;  // w ×8 DGROUP:0x70f2 + 2j: A(i, j), this ship's view of ship j
-constexpr int kRevenge0 = 0x72;   // w ×8 DGROUP:0x7102 + 2j (seg4:0x702e, stage 4)
+constexpr int kRevenge0 = 0x72;   // w ×8 DGROUP:0x7102 + 2j: how strongly ship j is remembered, for
+                                  //    good or ill as kMemoryKind0 + j says (seg4:0x702e)
 constexpr int kEntryTime = 0x88;  // d  DGROUP:0x7118 the wave-entry time (seg4:0x54e3)
 constexpr int kReplanAt = 0x94;   // d  DGROUP:0x7124 the re-plan deadline (seg4:0x3b1)
 constexpr int kOrderUntil = 0x98; // d  DGROUP:0x7128 the order's deadline
-constexpr int kD9c = 0x9c;        // d  DGROUP:0x712c 1 becomes now + 5000 at a re-plan (seg4:0x548)
+constexpr int kNextTalkAt = 0x9c; // d  DGROUP:0x712c the talk cooldown: when it may next ask or command; 1 becomes
+                                  //    now + 5000 at a re-plan (seg4:0x548)
 constexpr int kGoalSince = 0xa4;  // d  DGROUP:0x7134 the time of the last goal change (the 19000 ms give-up)
 constexpr int kGoalSince2 = 0xa8; // d  DGROUP:0x7138 the same time, a second copy
+constexpr int kWeaponCount0 = 0xae;  // sb ×10 DGROUP:0x713e + k the count of weapon slot k [BYTES seg11:0x2a66]
+constexpr int kWeapon0 = 0xb8;    // sb ×10 DGROUP:0x7148 + k the weapon in slot k [BYTES seg11:0xacc9]
 constexpr int kGrudge0 = 0xc2;    // sb ×8 DGROUP:0x7152 + j: how often j hurt this ship; 0xff = revenge target
 constexpr int kWeaponWait = 0xca; // b  DGROUP:0x715a the weapon wait (seg4:0xa4c)
 constexpr int kSlots = 0xcb;      // b  DGROUP:0x715b the weapon slots in use + 1
 constexpr int kGunWait = 0xcc;    // b  DGROUP:0x715c the gun wait
 constexpr int kCalledFor = 0xcd;  // sb DGROUP:0x715d the ship this one was called in for, -1 none
-constexpr int kResources = 0xce;  // w  DGROUP:0x715e resources
+constexpr int kResources = 0xce;  // w  DGROUP:0x715e icons captured in this wave and not yet traded, in hundredths
+constexpr int kDestroyed = 0xd0;  // w  DGROUP:0x7160 icons destroyed [BYTES seg7:0x5b39]
+constexpr int kCaptured = 0xd2;   // w  DGROUP:0x7162 icons captured [BYTES seg13:0x1b12]
 constexpr int kWait2 = 0xd4;      // w  DGROUP:0x7164 the second weapon wait
 constexpr int kSpeedCap = 0xda;   // w  DGROUP:0x716a the computer speed cap (seg11:0x5ce9)
-constexpr int kCredit = 0xdc;     // d  DGROUP:0x716c credit
+constexpr int kCredit = 0xdc;     // d  DGROUP:0x716c credit in hundredths of an icon
 constexpr int kHasCloak = 0xe7;   // b  DGROUP:0x7177
 constexpr int kCloaked = 0xe8;    // b  DGROUP:0x7178
 constexpr int kHasShield = 0xe9;  // b  DGROUP:0x7179
 constexpr int kNoTurn = 0xeb;     // b  DGROUP:0x717b the heading is held while set (seg13:0xd7a)
 constexpr int kAlive = 0xec;      // b  DGROUP:0x717c
 constexpr int kOneShot = 0xed;    // sb DGROUP:0x717d 1 say the line, 2 second round, -1
-constexpr int kEe0 = 0xee;        // sb ×8 DGROUP:0x717e + j (seg4:0x7636, seg4:0x702e)
-constexpr int kHurt0 = 0xf7;      // sb ×(9j + k) DGROUP:0x7187 + 9j: hurt bytes (seg4:0x5e8e, seg4:0x7636)
+constexpr int kMemoryKind0 = 0xee;  // sb ×8 DGROUP:0x717e + j what this ship remembers of ship j, an event kind: 0 nothing,
+                                  //    1 fought with ... 5 hostile, 6 ... 8 friendly (docs/re/ships.md "The relation
+                                  //    memory (seg14:0x421c)"; seg4:0x7636, seg4:0x702e)
+// The event bytes, + 9j + k: this wave's sum of the weights of event kind k (0 ... 8) toward ship
+// j (docs/re/teams.md "seg13:0x2e60(x, y, k): the event bytes"). Kind 1 is the hurt byte.
+constexpr int kEvents0 = 0xf6;    // sb ×(9j + k) DGROUP:0x7186
+constexpr int kHurt0 = kEvents0 + 1;  // sb ×(9j) DGROUP:0x7187 (seg4:0x5e8e, seg4:0x7636)
 constexpr int kFight0 = 0x13e;    // sb ×8 DGROUP:0x71ce + j: the fight bytes (seg4:0x7d36)
 constexpr int kReaction = 0x146;  // sb DGROUP:0x71d6 the last reaction kind seg4:0x8346 stored
-constexpr int kCountdown = 0x00;  // w  DGROUP:0x7090 the revenge countdown (seg4:0x707f-0x70e0)
+constexpr int kCountdown = 0x00;  // w  DGROUP:0x7090 a countdown to 0: 4 when a ship that missed a wave is placed again; at
+                                  //    4 it greets the player (message 0x88), and no revenge taunt follows while it runs
+                                  //    [BYTES seg4:0x707f-0x70e0]
 constexpr int kShieldStep = 0x10; // w  DGROUP:0x70a0 the shield's animation step (0 down, 7 up)
 constexpr int kWing0 = 0xac;      // b  DGROUP:0x713c wing 0 on (seg4:0x79e3)
-constexpr int kClaimPool = 0x148; // sb DGROUP:0x71d8 the capture claim, 0xff none (seg13:0x3302)
-constexpr int kClaimRec = 0x149;  // sb DGROUP:0x71d9
-constexpr int kGuessX = 0x14a;    // w  DGROUP:0x71da the hunters' guess at this ship while cloaked (seg4:0x83ae)
-constexpr int kGuessY = 0x14c;    // w  DGROUP:0x71dc
-constexpr int kDue156 = 0x156;    // d  DGROUP:0x71e6 the watch refresh's due time (the player's: the 1500 ms tick)
+constexpr int kWing1 = 0xad;      // b  DGROUP:0x713d wing 1 on [BYTES seg8:0x2d1e]
+// Two bytes, two meanings: the capture claim (docs/re/pilots.md), and in a race the checkpoint.
+constexpr int kClaimPool = 0x148; // sb DGROUP:0x71d8 the capture claim's pool, 0xff none (seg13:0x3302)
+constexpr int kClaimRec = 0x149;  // sb DGROUP:0x71d9 the capture claim's record
+constexpr int kCheckpoint = 0x148;      // sb DGROUP:0x71d8 the flag index within the lap [BYTES seg4:0x215c]
+constexpr int kCheckpointBias = 0x149;  // sb DGROUP:0x71d9 the heading bias toward the checkpoint [BYTES seg13:0xe48-0xef1]
+constexpr int kGuessX = 0x14a;    // w  DGROUP:0x71da the ship's last known point: its last hit, shot or cloak-on,
+constexpr int kGuessY = 0x14c;    // w  DGROUP:0x71dc re-rolled for a cloaked ship (seg4:0x83ae)
+constexpr int kRefreshAt = 0x156; // d  DGROUP:0x71e6 when the ship's displays are next refreshed: the watch windows for a
+                                  //    computer ship, the 1500 ms tick for the player
 }  // namespace pw
 
 // --- The view -----------------------------------------------------------------------------------
@@ -147,7 +170,7 @@ public:
     IS_PILOT_D(entry_time, pw::kEntryTime)
     IS_PILOT_D(replan_at, pw::kReplanAt)
     IS_PILOT_D(order_until, pw::kOrderUntil)
-    IS_PILOT_D(d9c, pw::kD9c)
+    IS_PILOT_D(next_talk_at, pw::kNextTalkAt)
     IS_PILOT_D(goal_since, pw::kGoalSince)
     IS_PILOT_D(goal_since2, pw::kGoalSince2)
     IS_PILOT_B(weapon_wait, pw::kWeaponWait)
@@ -168,7 +191,7 @@ public:
     IS_PILOT_SB(claim_rec, pw::kClaimRec)
     IS_PILOT_W(guess_x, pw::kGuessX)
     IS_PILOT_W(guess_y, pw::kGuessY)
-    IS_PILOT_D(due156, pw::kDue156)
+    IS_PILOT_D(refresh_at, pw::kRefreshAt)
 
 #undef IS_PILOT_W
 #undef IS_PILOT_B
@@ -176,16 +199,17 @@ public:
 #undef IS_PILOT_D
 
     // Indexed words and bytes, j a ship index 0 ... 7.
-    std::int16_t hit(int k) const { return ship_w(s_, pw::kHit0 + 2 * k); }            // +0x44 + 2k
-    void hit(int k, std::int16_t v) { set_ship_w(s_, pw::kHit0 + 2 * k, v); }
+    std::int16_t hit_stamp(int k) const { return ship_w(s_, pw::kHitStamp0 + 2 * k); }            // +0x44 + 2k
+    void hit_stamp(int k, std::int16_t v) { set_ship_w(s_, pw::kHitStamp0 + 2 * k, v); }
     std::int16_t attitude(int j) const { return ship_w(s_, pw::kAttitude0 + 2 * j); }  // +0x62 + 2j
     void attitude(int j, std::int16_t v) { set_ship_w(s_, pw::kAttitude0 + 2 * j, v); }
     std::int16_t revenge(int j) const { return ship_w(s_, pw::kRevenge0 + 2 * j); }    // +0x72 + 2j
     void revenge(int j, std::int16_t v) { set_ship_w(s_, pw::kRevenge0 + 2 * j, v); }
     std::int8_t grudge(int j) const { return ship_sb(s_, pw::kGrudge0 + j); }          // +0xc2 + j
     void grudge(int j, std::int8_t v) { set_ship_sb(s_, pw::kGrudge0 + j, v); }
-    std::int8_t ee(int j) const { return ship_sb(s_, pw::kEe0 + j); }                  // +0xee + j
-    void ee(int j, std::int8_t v) { set_ship_sb(s_, pw::kEe0 + j, v); }
+    std::int8_t memory_kind(int j) const { return ship_sb(s_, pw::kMemoryKind0 + j); }  // +0xee + j
+    void memory_kind(int j, std::int8_t v) { set_ship_sb(s_, pw::kMemoryKind0 + j, v); }
+    // Kind 1 + k: k = 0 is the hurt byte.
     std::int8_t hurt(int j, int k) const { return ship_sb(s_, pw::kHurt0 + 9 * j + k); }  // +0xf7 + 9j + k
     std::int8_t fight(int j) const { return ship_sb(s_, pw::kFight0 + j); }            // +0x13e + j
     void fight(int j, std::int8_t v) { set_ship_sb(s_, pw::kFight0 + j, v); }
@@ -232,8 +256,8 @@ struct PilotGlobals {
     // [BYTES seg4:0x5c0e-0x5c78].
     std::int16_t attacked = 0;      // DGROUP:0x9686
     std::int16_t capture_gate = 0;  // DGROUP:0x9688
-    std::int16_t w968a = 0;         // DGROUP:0x968a
-    // The crime words: DGROUP:0x964a (session) is World::w964a; DGROUP:0x9648 the wave's,
+    std::int16_t hunter_head_on = 0;  // DGROUP:0x968a: the scored ship hunts the player and is met head on
+    // The crime words: DGROUP:0x964a (session) is World::crimes_session; DGROUP:0x9648 the wave's,
     // DGROUP:0x964c the ships called in this wave (seg13:0xae68) [BYTES seg4:0x8297 seg13:0xae9c].
     std::int16_t crimes_wave = 0;   // DGROUP:0x9648
     std::int16_t called_in = 0;     // DGROUP:0x964c
@@ -243,8 +267,8 @@ struct PilotGlobals {
     // DGROUP:0x8d38: the revenge taunt seg4:0x702e formats (string 3033) and messages 0x4f /
     // 0x50 split into the two lines [BYTES seg4:0x72e9-0x72f0 seg3:0x1045-0x1052].
     std::string taunt;
-    // DGROUP:0x8690 (the Strategy player's re-plan time) is World::w8690 and DGROUP:0x8680 + 2r
-    // (the ambulance's served-ship slots) World::w8680.
+    // DGROUP:0x8690 (the Strategy player's re-plan time) is World::strategy_replan_at and DGROUP:0x8680 + 2r
+    // (the ship a dropped pod is meant for) World::pod_recipient.
 };
 
 }  // namespace is::world

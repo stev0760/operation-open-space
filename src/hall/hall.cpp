@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "base/arith16.h"
+#include "base/text.h"
 #include "briefing/lang_format.h"
 #include "world/law.h"
 #include "world/pilot.h"
@@ -94,7 +95,7 @@ std::string hall_clock(const Clock& t) {
 
 std::string officer_name(const world::World& w, int i, const Lang& lang) {
     const world::ShipRecord& S = ship_or_scratch(w, i);
-    const world::ShipName8e60 n = world::name_8e60(w, S, i, S.roster_index < 0 ? L(lang, 788) : std::string());
+    const world::ShipPilotName n = world::ship_pilot_name(w, S, i, S.roster_index < 0 ? L(lang, 788) : std::string());
     if (n.zero_divisor) {
         static bool once = false;  // [DESIGN ADR 0016 decision 4]
         world::guard_todo(once, "seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
@@ -103,25 +104,25 @@ std::string officer_name(const world::World& w, int i, const Lang& lang) {
 }
 
 int confiscate(world::ShipRecord& s, int k) {
-    const int w = world::ship_sb(s, 0xb8 + k);  // [BYTES seg16:0x71af-0x71bc]
-    world::set_ship_b(s, 0xb8 + k, 0);
-    world::set_ship_b(s, 0xae + k, 0);
+    const int w = world::ship_sb(s, world::pw::kWeapon0 + k);  // [BYTES seg16:0x71af-0x71bc]
+    world::set_ship_b(s, world::pw::kWeapon0 + k, 0);
+    world::set_ship_b(s, world::pw::kWeaponCount0 + k, 0);
     for (int j = k; j <= 8; ++j) {  // [BYTES seg16:0x71c6-0x71f0]
-        world::set_ship_b(s, 0xb8 + j, world::ship_b(s, 0xb8 + j + 1));
-        world::set_ship_b(s, 0xae + j, world::ship_b(s, 0xae + j + 1));
+        world::set_ship_b(s, world::pw::kWeapon0 + j, world::ship_b(s, world::pw::kWeapon0 + j + 1));
+        world::set_ship_b(s, world::pw::kWeaponCount0 + j, world::ship_b(s, world::pw::kWeaponCount0 + j + 1));
     }
-    world::set_ship_b(s, 0xc1, 0);  // +0xb8 + 9 [BYTES seg16:0x71f2]
-    world::set_ship_b(s, 0xb7, 0);  // +0xae + 9
-    world::set_ship_b(s, 0xcb, static_cast<std::uint8_t>(world::ship_b(s, 0xcb) - 1));  // `dec byte` [BYTES seg16:0x71ff]
+    world::set_ship_b(s, world::pw::kWeapon0 + 9, 0);  // +0xb8 + 9 [BYTES seg16:0x71f2]
+    world::set_ship_b(s, world::pw::kWeaponCount0 + 9, 0);  // +0xae + 9
+    s.slots = static_cast<std::uint8_t>(s.slots - 1);  // `dec byte` [BYTES seg16:0x71ff]
     return w;
 }
 
 // ---- the punishment ----------------------------------------------------------------------------
 
-std::int32_t severity(const std::array<std::uint8_t, 10>& a14d, const std::array<std::uint8_t, 10>& a157) {
+std::int32_t severity(const std::array<std::uint8_t, 10>& crimes, const std::array<std::uint8_t, 10>& crimes_served) {
     std::int32_t S = 0;
     for (std::size_t c = 0; c < 10; ++c) {
-        const std::int16_t d = sub16(s8(a14d[c]), s8(a157[c]));
+        const std::int16_t d = sub16(s8(crimes[c]), s8(crimes_served[c]));
         if (d == 0) continue;
         const std::int16_t w = kCrimeWeights[c];
         S += w;  // `movsx eax, word [bx+0x116a]` [BYTES seg16:0x6dec-0x6dfa]
@@ -162,15 +163,15 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     // The two sums, signed bytes into 16-bit words [BYTES seg16:0x6b2e-0x6b74].
     std::int16_t total = 0, served = 0;
     for (std::size_t c = 0; c < 10; ++c) {
-        total = add16(total, s8(w.ba14d[c]));
-        served = add16(served, s8(w.ba157[c]));
+        total = add16(total, s8(w.crimes[c]));
+        served = add16(served, s8(w.crimes_served[c]));
     }
     // The player's credit += sext(resources), resources = 0 [BYTES seg16:0x6b76-0x6b87].
     static world::ShipRecord scratch{};
     world::ShipRecord& P = (w.player >= 0 && w.player < world::kShipCount) ? w.ship(w.player) : (scratch = {});
-    std::int32_t credit = static_cast<std::int32_t>(world::ship_d(P, 0xdc)) + world::ship_w(P, 0xce);
-    world::set_ship_d(P, 0xdc, static_cast<std::uint32_t>(credit));
-    world::set_ship_w(P, 0xce, 0);
+    std::int32_t credit = static_cast<std::int32_t>(P.credit.get()) + P.resources;
+    P.credit.set(static_cast<std::uint32_t>(credit));
+    P.resources = 0;
     // P1 and P2 [BYTES seg16:0x6b8d-0x6bf7].
     if (served == 0) {
         fmt(908, 1, {FArg(in.pilot)});
@@ -179,8 +180,8 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     }
     if (served == 0) fmt(911, 0, {});
     // P3, the arrest [BYTES seg16:0x6bfa-0x6d4b].
-    const std::int16_t c = s8(w.ba161);
-    const std::int16_t e = s8(in.a162);
+    const std::int16_t c = s8(w.arrest_crime);
+    const std::int16_t e = s8(in.arrest_officer);
     if (c >= 0) {
         t += L(lang, c == 8 ? 1097 : 912);
         t += L(lang, c == 9 ? 1093 : 1098 + c);
@@ -205,19 +206,19 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     int k = 0;
     for (int ci = 0; ci < 10; ++ci) {
         const std::size_t cu = static_cast<std::size_t>(ci);
-        const std::int16_t d = sub16(s8(w.ba14d[cu]), s8(w.ba157[cu]));
+        const std::int16_t d = sub16(s8(w.crimes[cu]), s8(w.crimes_served[cu]));
         if (d == 0) continue;
         int A = 0;
         if (k != 0) {
             A = 1;
             for (std::size_t j = cu + 1; j < 10; ++j)
-                if (w.ba157[j] != w.ba14d[j]) A = 0;
+                if (w.crimes_served[j] != w.crimes[j]) A = 0;
         }
         const int C = (k != 0 && A == 0) ? 1 : 0;
         fmt(234, 0, {FArg(A), FArg(C), FArg(int{d}), FArg(2519), FArg(1098 + ci)});
         ++k;
     }
-    const std::int32_t S = severity(w.ba14d, w.ba157);
+    const std::int32_t S = severity(w.crimes, w.crimes_served);
     t += ". ";                          // DGROUP:0x9ee
     t += "\r\n \r\n";                   // DGROUP:0x1188: the phase-3 stop
     // P5 [BYTES seg16:0x6e7e-0x6eba].
@@ -225,7 +226,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     t += ". ";
     t += "\r\n\r\n";                    // DGROUP:0x118e
     // The punishment [BYTES seg16:0x6ebf-0x6f94].
-    out.s = punish(S, served, credit, world::ship_sb(P, 0xcb));
+    out.s = punish(S, served, credit, s8(P.slots));
     out.s.total = total;
     bool conf_ran = false;
     if (out.s.confiscate) {
@@ -233,7 +234,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
         conf_ran = true;
     }
     credit = static_cast<std::int32_t>(static_cast<std::uint32_t>(credit) - static_cast<std::uint32_t>(out.s.fine));
-    world::set_ship_d(P, 0xdc, static_cast<std::uint32_t>(credit));  // `sub/sbb` [BYTES seg16:0x6f82-0x6f94]
+    P.credit.set(static_cast<std::uint32_t>(credit));  // `sub/sbb` [BYTES seg16:0x6f82-0x6f94]
     if (out.s.fine == 0 && !conf_ran) {
         // [bp-0xd2] has one writer, seg16:0x6f67; with the fine 0 and no confiscation the original
         // reads a stale stack word. The port reads 0, the defined path's insult (conf <= 0)
@@ -243,7 +244,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
         static bool once = false;
         world::guard_todo(once, "seg16:0x6afe's confiscated-weapon word [bp-0xd2] unwritten: 0", "seg16:0x6fcc");
     }
-    const std::int16_t a160 = s8(w.ba157[9]);  // DGROUP:0xa160, before this Hall's copy
+    const std::int16_t thrusting_served = s8(w.crimes_served[9]);  // DGROUP:0xa160, before this Hall's copy
     // P6, the sentence [BYTES seg16:0x6f98-0x7068].
     fmt(723, 0, {FArg(ordinal(total, lang))});
     if (out.s.fine != 0)
@@ -251,7 +252,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     else if (out.conf >= 1 && out.conf <= 27)
         fmt(726, 0, {FArg(186 + out.conf)});
     else
-        fmt(630, 0, {FArg(632 + std::min<int>(a160, 3))});
+        fmt(630, 0, {FArg(632 + std::min<int>(thrusting_served, 3))});
     t += ". ";
     t += "\r\n\r\n";                    // DGROUP:0x1193
     // P7 [BYTES seg16:0x706d-0x70ab].
@@ -260,7 +261,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     // P8 [BYTES seg16:0x70b0-0x7162].
     if (out.s.fine != 0 || (out.conf >= 1 && out.conf <= 27))
         t += L(lang, 916);
-    else if (a160 < 4)
+    else if (thrusting_served < 4)
         t += L(lang, 636);
     else
         t += L(lang, 637);
@@ -273,10 +274,10 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
         t += L(lang, 860 + r % 4);
     }
     // DGROUP:0xa157 = DGROUP:0xa14d [BYTES seg16:0x7167-0x7182].
-    w.ba157 = w.ba14d;
+    w.crimes_served = w.crimes;
     // seg11:0x3fd4(text, 1) [BYTES seg16:0x7184-0x7190]: the character after each '(' keeps its
     // case [BYTES seg11:0x40ce-0x40da] (review L3).
-    t = briefing::case_3fd4(std::move(t), 1);
+    t = case_rule(std::move(t), 1);
     return out;
 }
 
@@ -359,7 +360,7 @@ void Hall::frame(int arg) {
             h_.debriefing();  // seg9:0x6cc4(1)
         } else {
             h_.set_state(1);  // the demo [OPEN: unported]
-            w_.w93a4 = 0;
+            w_.hall_of_justice = 0;
         }
         break;
     }
@@ -386,7 +387,7 @@ void Hall::landing() {
     if (slot) {
         k_.scene = true;
         k_.monitor = *slot;          // SetRect(&DGROUP:0x3ca8, out[0] ... out[3]) [BYTES seg15:0x32cc]
-        k_.w92de = H_;               // DGROUP:0x92de = DGROUP:0x10
+        k_.clip_bottom = H_;         // DGROUP:0x92de = DGROUP:0x10
         v.end_y = lo16(slot->t + 20);  // DGROUP:0x92d6 = DGROUP:0x3caa + 20 [BYTES seg15:0x34f9]
     }
     // seg15:0x1a42 (seg15:0x20ca, and seg15:0x28b2 while DGROUP:0x9e5b = 0) [BYTES seg15:0x3547].
@@ -396,7 +397,7 @@ void Hall::landing() {
     // seg15:0x3551 seg15:0x3cb9-0x3cc3 seg15:0x3cf9].
     if (v.fast == 0) {
         h_.sound(0x1c);
-        scr_.incoming(1, v.end_y, v.start_y, k_.w92de);
+        scr_.incoming(1, v.end_y, v.start_y, k_.clip_bottom);
     }
     // The DGROUP:0x9004 shifts by Calibrate at depth >= 8 [BYTES seg15:0x3557-0x3581] change the
     // frame threshold by the machine's speed; the port's scheduler keeps its pace [DESIGN ADR 0009].
@@ -407,7 +408,7 @@ void Hall::descent() {
     world::VisitState& v = world::visit_state();
     switch (v.descent) {
     case 0:
-        if (v.fast == 0 && scr_.incoming(0, v.end_y, v.start_y, k_.w92de) == 0) return;
+        if (v.fast == 0 && scr_.incoming(0, v.end_y, v.start_y, k_.clip_bottom) == 0) return;
         v.descent_due = 0;  // [BYTES seg15:0x35c1-0x35c9]
         v.descent = 1;
         scr_.two_frames();  // seg15:0x1328(1), seg15:0x1eac
@@ -448,7 +449,7 @@ int Hall::descent_step(bool first) {
         hall_scene();        // seg15:0x760 [BYTES seg15:0x389d]
         // The clip DGROUP:0x3cb0 ... 0x3cb6 = (0, 0, W, DGROUP:0x10) is the screen's whole area.
         v.s4 = s4();
-        end = sub16(lo16(k_.w92ba), lo16(v.s4));          // DGROUP:0x92ba - s4
+        end = sub16(lo16(k_.disc_top), lo16(v.s4));       // DGROUP:0x92ba - s4
         start = sub16(lo16(k_.monitor.b), lo16(v.s4));    // DGROUP:0x3cae - s4
         if (v.fast != 0) start = add16(end, 1);
         pos = mul16(start, 10);  // DGROUP:0x17fa
@@ -508,9 +509,9 @@ void Hall::hall_scene() {
     k_.monitor = hs.slot0;      // SetRect(&DGROUP:0x3ca8, out[0] ... out[3])
     k_.mon_x = hs.slot0.l;      // DGROUP:0x3ca4 = DGROUP:0x3d48
     k_.mon_y = hs.slot0.t;      // DGROUP:0x3ca6 = DGROUP:0x3d4a
-    k_.w92ba = hs.w5;           // DGROUP:0x92ba = out[5]
-    k_.w92de = H_;              // DGROUP:0x92de = DGROUP:0x10
-    k_.w92d2 = k_.monitor.b - k_.monitor.t - 15;  // seg15:0x8604 [BYTES seg15:0x8611-0x861b]
+    k_.disc_top = hs.w5;        // DGROUP:0x92ba = out[5]
+    k_.clip_bottom = H_;        // DGROUP:0x92de = DGROUP:0x10
+    k_.screen_h = k_.monitor.b - k_.monitor.t - 15;  // seg15:0x8604 [BYTES seg15:0x8611-0x861b]
     desk_.monitor(k_.monitor);  // seg15:0x8604
     desk_.scene_to_screen();    // [BYTES seg15:0x9b0-0x9d0]
 }
@@ -521,7 +522,7 @@ void Hall::phase_text() {
     TextInputs in;
     in.pilot = h_.pilot();
     in.now = h_.clock();
-    in.a162 = world::law_words().ba162;  // DGROUP:0xa162 (law.h LawWords)
+    in.arrest_officer = world::law_words().arrest_officer;  // DGROUP:0xa162 (law.h LawWords)
     text_ = hall_text(w_, in, [this](int id) { return h_.lang(id); }, rng_);
     k_.text = text_.text;
     type(1);  // seg15:0x1584(1): the init
@@ -531,13 +532,13 @@ void Hall::newline() {
     ++k_.line;  // [BYTES seg15:0x19ac]
     k_.x = k_.mon_x + 29;
     const int h = font_h_;
-    const std::int16_t lines = (h + 1) != 0 ? idiv16(lo16(k_.w92d2 - 0x3a), lo16(h + 1)) : 0;
+    const std::int16_t lines = (h + 1) != 0 ? idiv16(lo16(k_.screen_h - 0x3a), lo16(h + 1)) : 0;
     if (lines > k_.line) {
         k_.y += h + 1;  // [BYTES seg15:0x1742]
     } else {
         // SetRect(&r, DGROUP:0x6084 ... 0x608a) = (L + 25, T + 25, R - 25, T + DGROUP:0x92d2 - 25)
         // (seg15:0x8604 [BYTES seg15:0x865d-0x8680]), ScrollDC h + 1 times [BYTES seg15:0x19d9-0x173b].
-        const desk::Rect r{k_.monitor.l + 25, k_.monitor.t + 25, k_.monitor.r - 25, k_.monitor.t + k_.w92d2 - 25};
+        const desk::Rect r{k_.monitor.l + 25, k_.monitor.t + 25, k_.monitor.r - 25, k_.monitor.t + k_.screen_h - 25};
         desk_.scroll_up(r, h + 1);
         k_.cur_y -= h + 1;
     }
@@ -552,7 +553,7 @@ void Hall::type(int arg) {
     if (arg != 0 && k_.step == 0) {
         // The init [BYTES seg15:0x15b1-0x1612]: the CRT flash seg15:0x84b0(W/2, DGROUP:0x3ca6 +
         // DGROUP:0x92d2/2), which plays sound 0x14 outside state 0's step 7.
-        const int fx = half16(W_), fy = k_.mon_y + half16(k_.w92d2);
+        const int fx = half16(W_), fy = k_.mon_y + half16(k_.screen_h);
         h_.sound_at(0x14, fx, fy, 4);
         desk_.flash(fx, fy);
         k_.done = 0;
@@ -716,7 +717,7 @@ int Hall::launch(int arg) {
     d.scene = true;  // state 8 [BYTES seg15:0x317]
     // DGROUP:0x17d2 ... 0x17d8 = (DGROUP:0x3d48, DGROUP:0x3d4a, DGROUP:0x3d48 - DGROUP:0x3ca8 +
     // DGROUP:0x3cac, DGROUP:0x92de) [BYTES seg15:0x95-0xaf].
-    d.column = {k_.mon_x, k_.mon_y, k_.mon_x - k_.monitor.l + k_.monitor.r, k_.w92de};
+    d.column = {k_.mon_x, k_.mon_y, k_.mon_x - k_.monitor.l + k_.monitor.r, k_.clip_bottom};
     d.pad = {};  // no pad DC in the Hall
     if (arg == 2) k_.prev_top = y;
     d.state = 8;

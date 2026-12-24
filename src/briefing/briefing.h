@@ -60,14 +60,16 @@ struct Label {
 // The flags the entry and the phases test. They come from the wave set-up and the save
 // loader (M3); a new game has them all 0.
 struct WaveFlags {
-    int f92e8 = 0;  // DGROUP:0x92e8: text #5000 102
-    int f94e = 0;   // DGROUP:0x94e: text 103, phases 2 and 5
-    int f950 = 0;   // DGROUP:0x950: text 104
-    int f92f2 = 0;  // DGROUP:0x92f2: phase 4
-    int f92fe = 0;  // DGROUP:0x92fe: phase 6
-    int f92f0 = 0;  // DGROUP:0x92f0: phase 7
-    int f4ee0 = 0;  // DGROUP:0x4ee0: phase 8
-    int f4ee2 = 0;  // DGROUP:0x4ee2: phase 9
+    int demons_gate = 0;  // DGROUP:0x92e8: not 0 in a Demon's Gate wave; text #5000 102
+    int race = 0;         // DGROUP:0x94e: the race code, 0 for no race; text 103, phases 2 and 5
+    int duel = 0;         // DGROUP:0x950: the duel code, 0 for no duel; text 104
+    // Allocated records of a pool (records.h kDgPoolAllocated).
+    int rocks_allocated = 0;      // DGROUP:0x92f2, pool 3: phase 4
+    int viruses_allocated = 0;    // DGROUP:0x92fe, pool 9: phase 6
+    int defenders_allocated = 0;  // DGROUP:0x92f0, pool 2: phase 7
+    // The counts of the wave's two gun classes (world.h World::gun_counts).
+    int guns_1 = 0;  // DGROUP:0x4ee0: phase 8
+    int guns_2 = 0;  // DGROUP:0x4ee2: phase 9
 };
 
 // seg9:0x5cca's text: the #5000 id (102, 103, 104 or 101), or 0 for the generated text
@@ -77,13 +79,14 @@ int text_resource(const WaveFlags& f, int wave);
 // The inputs of seg9:0x91b0 (M3 globals, shell.md "Generated text").
 struct GeneratedInputs {
     int kind = 0;          // DGROUP:0x9320
-    int byte53 = 0;        // byte +0x53 of *DGROUP:0x1df8
-    int v933a = 0;         // DGROUP:0x933a
-    int v933c = 0;         // DGROUP:0x933c
-    int v933e = 0;         // DGROUP:0x933e
-    int v9340 = 0;         // DGROUP:0x9340
-    int v4ee0 = 0, v4ee2 = 0, v4ee4 = 0, v4ee6 = 0;
-    int v9318 = 0;         // DGROUP:0x9318
+    int icon0_capturable = 0;  // byte `capturable` +0x53 of pool-0 record 0 (*DGROUP:0x1df8); 2 marks a virused icon
+    int small_rocks = 0;   // DGROUP:0x933a
+    int big_rocks = 0;     // DGROUP:0x933c
+    int blocks = 0;        // DGROUP:0x933e, hazard blocks
+    int viruses = 0;       // DGROUP:0x9340
+    int guns_1 = 0, guns_2 = 0;      // DGROUP:0x4ee0, 0x4ee2: the two gun classes' counts
+    int blocks_1 = 0, blocks_2 = 0;  // DGROUP:0x4ee4, 0x4ee6: the two block classes' counts
+    int gates = 0;         // DGROUP:0x9318, gates in the wave
     int roster_count = 0;  // step 6's count of roster ships
 };
 // One %D argument (type, arg) with code 7.
@@ -527,7 +530,7 @@ struct Setup {
     // them (seg17:0x20fa's next-ship step); empty: the player's page alone, as before.
     std::vector<ShipStats> ships;
     // M5 stage 6: the pool-8 words of phases 8 and 9 and of %D type 8 (hazard_inputs); the gates
-    // are WaveFlags f4ee0 and f4ee2.
+    // are WaveFlags guns_1 and guns_2.
     HazardInputs hazards;
 };
 
@@ -557,10 +560,10 @@ public:
     const Typewriter& typewriter() const { return typer_; }
     const PageTyper& page_typer() const { return pages_; }
     // Phase 1's state, for tests: DGROUP:0x1880, DGROUP:0x1882, DGROUP:0x187a.
-    int icon_index() const { return i1880_; }
-    int icon_size() const { return i1882_; }
-    Tick phase1_end() const { return t187a_; }
-    Tick next_advance() const { return t1876_; }
+    int icon_index() const { return icon_index_; }
+    int icon_size() const { return icon_size_; }
+    Tick phase1_end() const { return phase1_end_; }
+    Tick next_advance() const { return next_advance_; }
     // The pool-8 record of the hazard page, DGROUP:0x946e (phases 8 and 9), for tests.
     int hazard_record_index() const { return hazard_rec_; }
 
@@ -602,19 +605,24 @@ private:
     int wave_ = 0;
     int icons_left_ = 0;  // DGROUP:0x91fc
     Tick now_ = 0;
-    Tick t1876_ = 0;  // DGROUP:0x1876
-    // Phase 1: DGROUP:0x187a, 0x187e, 0x1880, 0x1882, 0x1884; DGROUP:0x9462 is its sub-step.
-    Tick t187a_ = 0;
-    int i187e_ = 0, i1880_ = 0, i1882_ = 0, i1884_ = 0;
+    Tick next_advance_ = 0;  // DGROUP:0x1876, when the next phase starts, 0 for not yet
+    // Phase 1 (shell.md): DGROUP:0x187a, its end; 0x187e, the drawn icon's place in the row, which counts
+    // only the icons left; 0x1880, its icon record; 0x1882, its size less 4, and 0x1884, that of the
+    // frame before, while the icon shrinks; DGROUP:0x9462 is its sub-step.
+    Tick phase1_end_ = 0;
+    int icon_place_ = 0, icon_index_ = 0, icon_size_ = 0, prev_icon_size_ = 0;
     int pages_ox_ = 0, pages_oy_ = 0;  // DGROUP:0x5000, DGROUP:0x5002
-    // seg17:0x1b3e: DGROUP:0x18b6, 0x18ba, 0x18bc, 0x18be and 0x18c0.
-    Tick t18b6_ = 0;
-    int n18ba_ = 0, n18bc_ = 0, n18be_ = 0, a18c0_ = 0;
+    // seg17:0x1b3e, the slide-in (shell.md): DGROUP:0x18b6, its end, 0 while it runs; 0x18ba, its step n, up
+    // while it grows and down while it shrinks; 0x18bc, the step of the frame before; 0x18be, how far left
+    // of the middle the picture stands, the last step below full size; 0x18c0, the turning picture's cell.
+    Tick slide_end_ = 0;
+    int slide_step_ = 0, prev_slide_step_ = 0, slide_shift_ = 0, slide_cell_ = 0;
     // DGROUP:0x946e: the pool-8 record whose picture phases 8 and 9 show (hazard_record).
     int hazard_rec_ = 0;
-    // seg17:0x13ca and seg17:0x193c: DGROUP:0x18a0, DGROUP:0x18b0 and the pulse DGROUP:0x18b4.
-    Tick t18a0_ = 0, t18b0_ = 0;
-    int t18b4_ = 0;
+    // seg17:0x13ca and seg17:0x193c: DGROUP:0x18a0, when the race phase ends, DGROUP:0x18b0, when the
+    // defenders' phase ends, and the defender picture's colour pulse DGROUP:0x18b4, 0 ... 49.
+    Tick race_end_ = 0, defenders_end_ = 0;
+    int pulse_ = 0;
     // seg17:0x20fa: DGROUP:0x18c2 and the flight words DGROUP:0x18c6-0x1908.
     struct Flight {
         Tick end_at = 0;            // DGROUP:0x18c2

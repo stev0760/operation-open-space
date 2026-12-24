@@ -63,7 +63,7 @@ public:
     // Ship words +0x32 (DGROUP:0x70c2) and +0x06 (DGROUP:0x7096) of ship `rec`, for code 0xb7's
     // test [BYTES seg3:0x718-0x729].
     virtual int ship_goal_pool(int /*rec*/) const { return -1; }
-    virtual int ship_word_06(int /*rec*/) const { return -1; }
+    virtual int ship_est_pool(int /*rec*/) const { return -1; }
     // Ship word +off (DGROUP:0x7090 + 0x15a·rec + off) of ship `rec`, -1 outside the ships: the
     // killer words +0x06 / +0x08 seg4:0x7636 writes, which the death lines 0x60 ... 0x62 name
     // [BYTES seg3:0x10c3-0x10f5]; the goal +0x32 / +0x34 of code 0x49 [BYTES seg3:0xfef-0xff4];
@@ -114,7 +114,7 @@ public:
     virtual std::string taunt() const { return {}; }
     // ---- M5 s4 COMMANDS: the replies to the commands (world/commands.h)
     // DGROUP:0x6e54 (pool) and DGROUP:0x6e52 (record), the words the head keeps in [bp-0x74] /
-    // [bp-0x76] [BYTES seg3:0x752-0x75b] (world/pilot_think.h PilotHost::mark_6e52).
+    // [bp-0x76] [BYTES seg3:0x752-0x75b] (world/pilot_think.h PilotHost::target_mark).
     virtual int mark_pool() const { return -1; }
     virtual int mark_rec() const { return -1; }
     // The request record of a computer ship to the Strategy player, DGROUP:0x964e (order),

@@ -33,10 +33,10 @@ public:
     std::vector<std::pair<int, int>> rows, gone, goals;
     std::vector<Call4> erased;
     std::vector<CrackPlan> cracks;
-    void column_row(int p, int r) override { rows.emplace_back(p, r); }
+    void refresh_object(int p, int r) override { rows.emplace_back(p, r); }
     void icon_gone(int r, int a) override { gone.emplace_back(r, a); }
     void erase(int x, int y, int w, int h) override { erased.emplace_back(x, y, w, h); }
-    void seg13_b6f2(int s, int c) override { goals.emplace_back(s, c); }
+    void crime_report(int s, int c) override { goals.emplace_back(s, c); }
     void icon_crack(const CrackPlan& p) override { cracks.push_back(p); }
 };
 
@@ -97,7 +97,7 @@ struct Rig {
         w.icons_a = 3;
         for (int i = 0; i < 8; ++i) {
             ObjectRecord& o = w.pools.rec(kPoolIcons, i);
-            o.size = 32, o.gap = 6, o.b53 = 1, o.mass = 160, o.state = 1;
+            o.size = 32, o.gap = 6, o.capturable = 1, o.mass = 160, o.state = 1;
         }
         ObjectRecord& o = w.pools.rec(kPoolIcons, 2);
         o.state = 0, o.on_screen = 1, o.scr_x = 100, o.scr_y = 120;
@@ -149,7 +149,7 @@ TEST_CASE("icon effects: seg7:0x4d86's columns at S 32, g 6, icon 2 [BYTES seg7:
 TEST_CASE("icon effects: a melt runs 74 mover iterations of 4 draws, then seg7:0x4ffe [BYTES seg7:0x322d-0x324b seg7:0x4ffe-0x5084]") {
     Rig r;
     Sink sink;
-    r.ic().w00 = 80;  // a hot rock's contact [BYTES seg7:0x4ce0]
+    r.ic().effect_countdown = 80;  // a hot rock's contact [BYTES seg7:0x4ce0]
     const std::uint32_t start = r.rng.state();
     int frames = 0;
     while (r.icon().state == 0 && frames < 500) {
@@ -167,7 +167,7 @@ TEST_CASE("icon effects: a melt runs 74 mover iterations of 4 draws, then seg7:0
     }
     CHECK(r.rng.state() == advanced(start, 74 * 4).state());
     // seg7:0x4ffe: the square blacked, state 1, two puffs, the counters, the column row.
-    CHECK(r.ic().w00 == 0);
+    CHECK(r.ic().effect_countdown == 0);
     CHECK(r.icon().state == 1);
     CHECK(r.host.rc.erased == std::vector<Call4>{{100, 120, 32, 32}});
     CHECK(r.host.puffs == std::vector<Call3>{{0, 2, 1}, {0, 2, 1}});
@@ -180,13 +180,13 @@ TEST_CASE("icon effects: a melt runs 74 mover iterations of 4 draws, then seg7:0
 }
 
 TEST_CASE("icon effects: a burn runs 163 iterations of 5 draws with 48 puffs [BYTES seg7:0x4fc1-0x4fef seg7:0x31dc-0x31f8]") {
-    // s5-icons.md 1.8: a pool-5 hit leaves w02 = 3 for the first step; 89 -> 6 takes
+    // s5-icons.md 1.8: a pool-5 hit leaves flame_frame = 3 for the first step; 89 -> 6 takes
     // 4 + 15 * 10 + 5 + 4 = 163 calls, a puff seg7:0x5b68(0, i, 0) after each call that leaves
-    // w00 < 50 with w00 % 5 = 0 (45 ... 10, six calls each).
+    // effect_countdown < 50 with effect_countdown % 5 = 0 (45 ... 10, six calls each).
     Rig r;
     Sink sink;
-    r.ic().w00 = 89;
-    r.ic().w02 = 3;
+    r.ic().effect_countdown = 89;
+    r.ic().flame_frame = 3;
     const std::uint32_t start = r.rng.state();
     int frames = 0;
     while (r.icon().state == 0 && frames < 500) {
@@ -217,7 +217,7 @@ TEST_CASE("icon effects: the mover thaws at heat -2 through seg7:0x5660 [BYTES s
     Rig r;
     Sink sink;
     r.icon().flame = 0xfd;  // -3
-    r.f.dg_9142 = 30;
+    r.f.frame_cycle = 30;
     move_icons(r.c, r.w);
     CHECK(r.heat() == -2);
     const std::vector<IconRestorePlan> v = sink.all<IconRestorePlan>();
@@ -238,8 +238,8 @@ TEST_CASE("icon effects: SNOWBALL freezes, FIREBALL thaws (seg7:0x4a38's pool-5 
     r.host.collide_globals().pool5[1] = Pool5Entry{kPoolShips, 3, 0, 0};
     icon_pool5_hit(r.c, r.w, 0, 2);
     CHECK(r.heat() == -100);
-    CHECK(r.icon().b53 == 0);
-    CHECK(r.w.dir().byte(0x1c8 + 2) == 2);
+    CHECK(r.icon().capturable == 0);
+    CHECK(r.w.dir().byte(nav::kDirIconOverlay + 2) == 2);
     const std::vector<IconOverlayPlan> o = sink.all<IconOverlayPlan>();
     REQUIRE(o.size() == 1u);
     CHECK(o[0].icon == 2);
@@ -257,9 +257,9 @@ TEST_CASE("icon effects: SNOWBALL freezes, FIREBALL thaws (seg7:0x4a38's pool-5 
     CHECK(r.host.sounds == std::vector<Call4>{{0x76, 0, 2, 1}});
     CHECK(sink.all<IconRestorePlan>().size() == 1u);
     CHECK(r.host.rc.rows == std::vector<std::pair<int, int>>{{0, 2}});
-    CHECK(r.w.ships[3].w36 == 2);
-    CHECK(r.w.ships[3].w38 == 2);
-    CHECK(r.icon().b53 == 0);  // capturable again only when the heat reaches 0 (the mover)
+    CHECK(r.w.ships[3].est_act == 2);
+    CHECK(r.w.ships[3].goal_act == 2);
+    CHECK(r.icon().capturable == 0);  // capturable again only when the heat reaches 0 (the mover)
     // Again at heat -2: no sound.
     icon_pool5_hit(r.c, r.w, 1, 2);
     CHECK(r.host.sounds.size() == 1u);
@@ -273,14 +273,14 @@ TEST_CASE("icon effects: FIREBALL ignites, SNOWBALL puts it out [BYTES seg7:0x4b
     r.w.pools.rec(5, 1).mass = 0xc8;
     // A computer ship (the literal pool 14, ship 1) on its way to this icon.
     r.host.collide_globals().pool5[0] = Pool5Entry{0xe, 1, 0, 0};
-    r.w.ships[1].w32 = 0;
-    r.w.ships[1].w34 = 2;
-    r.w.ships[1].w38 = 1;
+    r.w.ships[1].goal_pool = 0;
+    r.w.ships[1].goal_rec = 2;
+    r.w.ships[1].goal_act = 1;
     icon_pool5_hit(r.c, r.w, 0, 2);
-    CHECK(r.ic().w02 == 2);
-    CHECK(r.ic().w00 == 89);
+    CHECK(r.ic().flame_frame == 2);
+    CHECK(r.ic().effect_countdown == 89);
     CHECK(icon_burn_until(r.w, 2) == 54000u);
-    CHECK(r.icon().b53 == 0);
+    CHECK(r.icon().capturable == 0);
     CHECK(r.host.rc.goals == std::vector<std::pair<int, int>>{{1, 1}});
     CHECK(r.host.sounds == std::vector<Call4>{{0x6a, 0, 2, 1}});
     const std::vector<IconFlamePlan> f = sink.all<IconFlamePlan>();
@@ -293,12 +293,12 @@ TEST_CASE("icon effects: FIREBALL ignites, SNOWBALL puts it out [BYTES seg7:0x4b
     CHECK(sink.all<IconFlamePlan>().size() == 1u);
     CHECK(r.host.rc.goals.size() == 1u);
     // SNOWBALL: out, heat -2, four puffs, capturable, sound 0x76, the melted cell into the backup.
-    r.ic().w02 = 5;
+    r.ic().flame_frame = 5;
     icon_pool5_hit(r.c, r.w, 1, 2);
-    CHECK(r.ic().w00 == 0);
-    CHECK(r.ic().w02 == 0);
+    CHECK(r.ic().effect_countdown == 0);
+    CHECK(r.ic().flame_frame == 0);
     CHECK(r.heat() == -2);
-    CHECK(r.icon().b53 == 1);
+    CHECK(r.icon().capturable == 1);
     CHECK(r.host.puffs == std::vector<Call3>(4, Call3{0, 2, 1}));
     CHECK(r.host.sounds.back() == Call4{0x76, 0, 2, 1});
     const std::vector<IconBackupPlan> b = sink.all<IconBackupPlan>();
@@ -312,25 +312,25 @@ TEST_CASE("icon effects: FIREBALL ignites, SNOWBALL puts it out [BYTES seg7:0x4b
     Sink s2;
     q.w.pools.rec(5, 0).mass = 0x78;
     q.host.collide_globals().pool5[0] = Pool5Entry{0xe, 1, 0, 0};
-    q.w.ships[1].w34 = 2;
-    q.w.ships[1].w38 = 1;
+    q.w.ships[1].goal_rec = 2;
+    q.w.ships[1].goal_act = 1;
     q.icon().damage = 3;
     icon_pool5_hit(q.c, q.w, 0, 2);
     CHECK(q.host.rc.goals.empty());
-    CHECK(q.ic().w00 == 89);
+    CHECK(q.ic().effect_countdown == 89);
 }
 
-TEST_CASE("icon effects: seg7:0x2512 pastes only while w00 is 0 [BYTES seg7:0x2521-0x252a seg7:0x2612-0x2642]") {
+TEST_CASE("icon effects: seg7:0x2512 pastes only while effect_countdown is 0 [BYTES seg7:0x2521-0x252a seg7:0x2612-0x2642]") {
     Rig r;
     Sink sink;
     CollideCtx x = frame_collide_ctx(r.c, r.w);
-    r.ic().w00 = 5;
+    r.ic().effect_countdown = 5;
     icon_overlay(x, 2, 0);
     CHECK(sink.plans.empty());
-    CHECK(r.w.dir().byte(0x1c8 + 2) == 0);
-    CHECK(r.icon().b53 == 1);
+    CHECK(r.w.dir().byte(nav::kDirIconOverlay + 2) == 0);
+    CHECK(r.icon().capturable == 1);
     CHECK(r.host.rc.rows == std::vector<std::pair<int, int>>{{0, 2}});
-    r.ic().w00 = 0;
+    r.ic().effect_countdown = 0;
     r.icon().size = 16;  // record i's own S and g
     r.icon().gap = 3;
     icon_overlay(x, 2, 0);
@@ -339,8 +339,8 @@ TEST_CASE("icon effects: seg7:0x2512 pastes only while w00 is 0 [BYTES seg7:0x25
     CHECK(o[0].cell == 0);
     CHECK(o[0].x == 41);  // (3 + 16)·2 + 3
     CHECK(o[0].size == 16);
-    CHECK(r.w.dir().byte(0x1c8 + 2) == 1);
-    CHECK(r.icon().b53 == 2);
+    CHECK(r.w.dir().byte(nav::kDirIconOverlay + 2) == 1);
+    CHECK(r.icon().capturable == 2);
 }
 
 TEST_CASE("icon effects: the plans on the Blitter (src/hud/icon_images.h)") {
@@ -506,13 +506,13 @@ TEST_CASE("icon effects: the briefing's seg7:0x233c(0, k, 0) loop writes the -1 
     Briefing b;
     Sink sink;
     b.w.added = 0;  // a revisited directory (Navigation Enter found the record)
-    b.w.dir().set_word(0x1d2 + 2 * 2, 54);
+    b.w.dir().set_word(nav::kDirIconDamage + 2 * 2, 54);
     for (int k = 3; k < 8; ++k) b.w.pools.rec(kPoolIcons, k).damage = -1;
     enter_briefing(b.w, b.host);
-    CHECK(b.w.dir().word(0x1d2 + 0) == 0);
-    CHECK(b.w.dir().word(0x1d2 + 2) == 0);
-    CHECK(b.w.dir().word(0x1d2 + 4) == 54);
-    for (int k = 3; k < 8; ++k) CHECK(b.w.dir().word(0x1d2 + 2 * static_cast<std::size_t>(k)) == -1);
+    CHECK(b.w.dir().word(nav::kDirIconDamage + 0) == 0);
+    CHECK(b.w.dir().word(nav::kDirIconDamage + 2) == 0);
+    CHECK(b.w.dir().word(nav::kDirIconDamage + 4) == 54);
+    for (int k = 3; k < 8; ++k) CHECK(b.w.dir().word(nav::kDirIconDamage + 2 * static_cast<std::size_t>(k)) == -1);
     CHECK(b.w.pools.rec(kPoolIcons, 2).damage == 54);
     // The plans wait for the strip: the backup first, then the one crack.
     CHECK(sink.plans.empty());
@@ -548,10 +548,10 @@ TEST_CASE("icon effects: the briefing's seg9:0x94ba ices a frozen icon's cell [B
     Briefing b;
     Sink sink;
     b.w.added = 0;
-    b.w.dir().set_byte(0x1c8 + 1, 2);
+    b.w.dir().set_byte(nav::kDirIconOverlay + 1, 2);
     enter_briefing(b.w, b.host);
     CHECK(static_cast<std::int8_t>(b.w.pools.rec(kPoolIcons, 1).flame) == -100);
-    CHECK(b.w.dir().byte(0x1c8 + 1) == 2);
+    CHECK(b.w.dir().byte(nav::kDirIconOverlay + 1) == 2);
     int ice = 0;
     for (const IconPlan& p : pending_icon_plans())
         if (const IconOverlayPlan* o = std::get_if<IconOverlayPlan>(&p))

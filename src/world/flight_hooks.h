@@ -60,7 +60,7 @@ struct WaveLinks {
     // seg13:0x15] (M4 s2 fixer).
     std::function<void()> pictures;
     // DGROUP:0x95fc != 0, the Ship Watch window (hud/watch.h watch_exists): the frame's
-    // FrameGlobals::dg_95fc, which gates seg13:0x24aa(2) [BYTES seg7:0xc52-0xc5b] (M5 s4 integrate).
+    // FrameGlobals::watch_window, which gates seg13:0x24aa(2) [BYTES seg7:0xc52-0xc5b] (M5 s4 integrate).
     std::function<bool()> watch_window;
     // seg2:0x170e, the menu refresh (hud/defender_menu.h) after a capture with defenders, a
     // gate's vanish and an entry effect [BYTES seg13:0x1ba6 seg7:0x19fa seg7:0x1ae1] (M5 s5).
@@ -100,7 +100,7 @@ void destroy_object(int pool, int rec);
 // [BYTES seg9:0x6689 seg9:0x668d].
 CollideGlobals& collide_globals();
 RepairState& repair_state();
-// seg11:0x1d7c on the bound World, for the status tick's StatusHooks::seg11_1d7c (src/hud).
+// seg11:0x1d7c on the bound World, for the status tick's StatusHooks::auto_repair (src/hud).
 void repair_tick();
 
 // The Size change on the program's World (world/rescale.h) (M4 s8 integrate): the program's

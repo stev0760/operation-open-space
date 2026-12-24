@@ -23,12 +23,12 @@ struct DrawRig {
         g.sprite.window_dc = kDcWindow;
         g.sprite.ship_pool = kPoolShips;
         g.sprite.player = 0;
-        g.sprite.dg_952e = 0;
-        g.sprite.dg_9e49 = 3;
+        g.sprite.served_ship = 0;
+        g.sprite.amb_state = 3;
         ObjectRecord& S = pools.rec(kPoolShips, 0);
-        S.size = 32, S.gap = 6, S.frame = 2, S.w3a = 0x50, S.alt_dc = 0x51, S.owner_pool = -1;
+        S.size = 32, S.gap = 6, S.frame = 2, S.src_dc = 0x50, S.alt_dc = 0x51, S.owner_pool = -1;
         ObjectRecord& A = pools.rec(7, 0);
-        A.size = 40, A.gap = 6, A.frame = 5, A.w3a = 0x60, A.alt_dc = 0x61, A.owner_pool = -1;
+        A.size = 40, A.gap = 6, A.frame = 5, A.src_dc = 0x60, A.alt_dc = 0x61, A.owner_pool = -1;
         A.on_screen = 1;
     }
 };

@@ -37,11 +37,11 @@ void entry_buffer(EntryContext& c, int pool, int rec) {
     // (+0x40) + SelectPalette (+0x6e) [BYTES seg12:0x2593 seg12:0x25b4]: one image.
     const DcId buf = c.out.create_image(side, side);
     o.alt_dc = buf;
-    o.w3e = static_cast<std::int16_t>(buf);
+    o.alt_bitmap = static_cast<std::int16_t>(buf);
     std::int16_t r = 0;  // [BYTES seg12:0x2621 seg12:0x262e]
-    if (pool == c.ship_pool && rec < kShipCount && c.ships[static_cast<std::size_t>(rec)].type > 1)
+    if (pool == c.ship_pool && rec < kShipCount && c.ships[static_cast<std::size_t>(rec)].shield_step > 1)
         r = add16(o.size, o.gap);
-    c.out.bit_blt(buf, 0, 0, side, side, static_cast<DcId>(o.w3a), mul16(add16(o.size, o.gap), o.frame),
+    c.out.bit_blt(buf, 0, 0, side, side, static_cast<DcId>(o.src_dc), mul16(add16(o.size, o.gap), o.frame),
                   r, kSrcCopy);  // [BYTES seg12:0x267d]
 }
 
@@ -53,16 +53,16 @@ void entry_buffer_free(EntryContext& c, int pool, int rec) {
         c.out.delete_image(dc);  // SelectObject, SelectPalette, DeleteDC
         o.alt_dc = 0;
     }
-    if (o.w3e != 0) {
-        if (static_cast<DcId>(o.w3e) != dc) c.out.delete_image(static_cast<DcId>(o.w3e));  // DeleteObject
-        o.w3e = 0;
+    if (o.alt_bitmap != 0) {
+        if (static_cast<DcId>(o.alt_bitmap) != dc) c.out.delete_image(static_cast<DcId>(o.alt_bitmap));  // DeleteObject
+        o.alt_bitmap = 0;
     }
 }
 
 void entry_start(EntryContext& c, std::uint8_t mode, int pool, int rec) {
     if (pool > 14 || !rec_ok(c.pools, pool, rec)) return;  // [OPEN] pools 20 ... 25
     ObjectRecord& o = c.pools.rec(pool, rec);
-    if (static_cast<std::int8_t>(o.b2e) > 0) return;  // [BYTES seg7:0x13e1 seg7:0x13e6]
+    if (static_cast<std::int8_t>(o.vanish_state) > 0) return;  // [BYTES seg7:0x13e1 seg7:0x13e6]
     if (c.hooks) c.hooks->sound(0x27, pool, rec, 1);   // [BYTES seg7:0x13f2]
     const std::int16_t n = entry_blocks(o.size, c.size_level);
     int k = 0;
@@ -72,16 +72,16 @@ void entry_start(EntryContext& c, std::uint8_t mode, int pool, int rec) {
         c.out.pat_blt(c.window_dc, o.scr_x, o.scr_y, o.size, o.size, kBlackness);
         return;
     }
-    o.b2e = mode;  // [BYTES seg7:0x14b2]
+    o.vanish_state = mode;  // [BYTES seg7:0x14b2]
     EntrySlot& s = c.table[static_cast<std::size_t>(k)];
     s.pool = static_cast<std::int16_t>(pool);  // [BYTES seg7:0x14bd]
     s.rec = static_cast<std::int16_t>(rec);
     s.total = mul16(n, n);  // [BYTES seg7:0x14cb]
     s.count = 0;
     s.n = n;                // [BYTES seg7:0x14d8]
-    if (pool == 14 && rec < kShipCount) c.ships[static_cast<std::size_t>(rec)].beb = 1;  // [BYTES seg7:0x14e5]
+    if (pool == 14 && rec < kShipCount) c.ships[static_cast<std::size_t>(rec)].no_turn = 1;  // [BYTES seg7:0x14e5]
     s.bits.fill(0);                // [BYTES seg7:0x14f6]
-    c.dg_9148 = add16(c.dg_9148, 1);  // [BYTES seg7:0x1509]
+    c.entry_effects_running = add16(c.entry_effects_running, 1);  // [BYTES seg7:0x1509]
     if (mode == 2) {               // [BYTES seg7:0x150d seg7:0x1548]
         const std::int16_t side = add16(mul16(o.gap, 2), o.size);
         c.out.pat_blt(o.alt_dc, 0, 0, side, side, kBlackness);
@@ -93,17 +93,17 @@ namespace {
 // The common tail of an effect's end [BYTES seg7:0x1acb-0x1af0].
 void end_slot(EntryContext& c, EntrySlot& s) {
     if (s.pool == 0xe) {
-        if (s.rec >= 0 && s.rec < kShipCount) c.ships[static_cast<std::size_t>(s.rec)].beb = 0;  // [BYTES seg7:0x1adc]
+        if (s.rec >= 0 && s.rec < kShipCount) c.ships[static_cast<std::size_t>(s.rec)].no_turn = 0;  // [BYTES seg7:0x1adc]
         if (c.hooks) c.hooks->menu_refresh();  // seg2:0x170e [BYTES seg7:0x1ae1]
     }
     s.pool = -1;                         // [BYTES seg7:0x1aea]
-    c.dg_9148 = sub16(c.dg_9148, 1);     // [BYTES seg7:0x1af0]
+    c.entry_effects_running = sub16(c.entry_effects_running, 1);  // [BYTES seg7:0x1af0]
 }
 
 // The pick that completes slot s [BYTES seg7:0x17dc-0x1ac8].
 void finish(EntryContext& c, EntrySlot& s) {
     ObjectRecord& o = c.pools.rec(s.pool, s.rec);
-    if (o.b2e == 1) {
+    if (o.vanish_state == 1) {
         c.out.pat_blt(c.window_dc, o.scr_x, o.scr_y, o.size, o.size, kBlackness);  // [BYTES seg7:0x1819]
         if (c.hooks) c.hooks->vanished(s.pool, s.rec);  // [OPEN M4]
         end_slot(c, s);
@@ -115,7 +115,7 @@ void finish(EntryContext& c, EntrySlot& s) {
         const std::int16_t sx = add16(mul16(add16(o.size, o.gap), o.frame), o.gap);
         c.out.bit_blt(c.window_dc, o.scr_x, o.scr_y, o.size, o.size, o.alt_dc, sx, o.gap, kSrcCopy);
     }
-    o.b2e = 0;  // [BYTES seg7:0x1a8a]
+    o.vanish_state = 0;  // [BYTES seg7:0x1a8a]
     if (s.pool == 0xe && s.rec == c.player && c.player >= 0 && c.player < kShipCount &&
         c.ships[static_cast<std::size_t>(c.player)].w2e != 2 && c.hooks)
         c.hooks->sound(0x65, 0, 0, 0);  // [BYTES seg7:0x1a8f-0x1ab2]
@@ -157,11 +157,11 @@ void entry_step(EntryContext& c) {
             }
             ObjectRecord& o = c.pools.rec(s.pool, s.rec);
             const std::int16_t dx = add16(o.gap, x), dy = add16(o.gap, y);
-            if (o.b2e == 1) {
+            if (o.vanish_state == 1) {
                 c.out.pat_blt(o.alt_dc, dx, dy, block, block, kBlackness);  // [BYTES seg7:0x1b7c]
             } else {
                 const std::int16_t sx = add16(add16(mul16(add16(o.size, o.gap), o.frame), o.gap), x);
-                c.out.bit_blt(o.alt_dc, dx, dy, block, block, static_cast<DcId>(o.w3a), sx, dy,
+                c.out.bit_blt(o.alt_dc, dx, dy, block, block, static_cast<DcId>(o.src_dc), sx, dy,
                               kSrcCopy);  // [BYTES seg7:0x1c62]
             }
         }

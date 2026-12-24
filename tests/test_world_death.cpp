@@ -21,7 +21,7 @@ struct Host : EffectHost {
     void sound(int id, int, int, int) override { log.push_back("sound " + std::to_string(id)); }
     std::int16_t design_kind(int design) override { return design == 5 ? kind : 0; }
     void destroy(int p, int r) override { log.push_back("destroy " + std::to_string(p) + " " + std::to_string(r)); }
-    void seg7_2080(int p, int a) override { log.push_back("2080 " + std::to_string(p) + " " + std::to_string(a)); }
+    void recount_in_use(int p, int a) override { log.push_back("2080 " + std::to_string(p) + " " + std::to_string(a)); }
 };
 
 struct Fixture {
@@ -88,12 +88,12 @@ TEST_CASE("death: seg13:0x4710 burns the flames into the sheet within the raised
 TEST_CASE("death: seg13:0x4ba0 moves the weapons and resources into the pod") {
     Fixture f;
     ShipRecord& s = f.w.ships[1];
-    s.slots_cb() = 3;  // slots 1 and 2 in use
+    s.slots = 3;  // slots 1 and 2 in use
     for (int j = 0; j < 10; ++j) {
         s.weapon[static_cast<std::size_t>(j)] = static_cast<std::uint8_t>(20 + j);
         s.weapon_count[static_cast<std::size_t>(j)] = static_cast<std::uint8_t>(j);
     }
-    s.set_resources(777);
+    s.resources = 777;
     ObjectRecord& so = f.w.pools.rec(kPoolShips, 1);
     so.x = 5000;
     so.y = 25500;
@@ -105,8 +105,8 @@ TEST_CASE("death: seg13:0x4ba0 moves the weapons and resources into the pod") {
     const PodRecord& pd = f.st.pods[2];
     CHECK(pd.kind == 1);
     CHECK(pd.resources == 777);
-    CHECK(s.resources() == 0);
-    CHECK(s.slots_cb() == 1);
+    CHECK(s.resources == 0);
+    CHECK(s.slots == 1);
     CHECK(pd.weapon[1] == 21);
     CHECK(pd.count[2] == 2);
     CHECK(pd.weapon[3] == -1);
@@ -125,7 +125,7 @@ TEST_CASE("death: seg13:0x4ba0 moves the weapons and resources into the pod") {
     CHECK(po.gap == 4);
     CHECK(po.state == 0);
     CHECK(po.mass == 0x65);
-    CHECK(po.w4a == 0x1d);
+    CHECK(po.image_slot == 0x1d);
     // x: 132 + 5000 - 92 + 16·264/16 = 5304; y: 132 + 25500 - 92 + 0 = 25540 % 25600.
     CHECK(po.x == 5304);
     CHECK(po.y == 25540);
@@ -134,18 +134,18 @@ TEST_CASE("death: seg13:0x4ba0 moves the weapons and resources into the pod") {
     CHECK(f.host.log.back() == "2080 11 -1");
     // flag 0: kind 3 and at most 400.
     Fixture g;
-    g.w.ships[1].set_resources(900);
+    g.w.ships[1].resources = 900;
     fill_pod(g.c, 1, 0, 0);
     CHECK(g.st.pods[0].kind == 3);
     CHECK(g.st.pods[0].resources == 400);
-    CHECK(g.w.ships[1].resources() == 500);
+    CHECK(g.w.ships[1].resources == 500);
     // A Demon's Gate computer ship: kind 2, nothing moves.
     Fixture d;
     d.w.handover.demons_gate = 1;
-    d.w.ships[1].set_resources(900);
+    d.w.ships[1].resources = 900;
     fill_pod(d.c, 1, 0, 1);
     CHECK(d.st.pods[0].kind == 2);
-    CHECK(d.w.ships[1].resources() == 900);
+    CHECK(d.w.ships[1].resources == 900);
 }
 
 TEST_CASE("death: seg13:0x498e picks the first free pool-11 record and sends a hunter") {
@@ -153,19 +153,19 @@ TEST_CASE("death: seg13:0x498e picks the first free pool-11 record and sends a h
     for (int i = 0; i < 10; ++i) f.w.pools.rec(11, i).state = 0;
     f.w.pools.rec(11, 3).state = 1;
     f.w.pools.rec(11, 5).state = 1;
-    f.w.ships[2].bec = 1;
+    f.w.ships[2].alive = 1;
     f.w.ships[2].design_index = 5;
     f.host.kind = 3;
     drop_pod(f.c, 1, 1);
     CHECK(f.w.pools.rec(11, 3).state == 0);
     CHECK(f.w.pools.rec(11, 5).state == 1);
     const ShipRecord& h = f.w.ships[2];
-    CHECK(h.w32 == 11);
-    CHECK(h.w06 == 11);
-    CHECK(h.w34 == 3);
-    CHECK(h.w08 == 3);
-    CHECK(h.w38 == 2);
-    CHECK(h.w3c == 2);
+    CHECK(h.goal_pool == 11);
+    CHECK(h.est_pool == 11);
+    CHECK(h.goal_rec == 3);
+    CHECK(h.est_rec == 3);
+    CHECK(h.goal_act == 2);
+    CHECK(h.goal_app == 2);
     // None free: the oldest (largest DGROUP:0x8564 word) is destroyed and refilled.
     Fixture g;
     for (int i = 0; i < 10; ++i) g.w.pools.rec(11, i).state = 0;
@@ -179,17 +179,17 @@ TEST_CASE("death: seg13:0x498e picks the first free pool-11 record and sends a h
     // A kind-7 ship needs byte +0x5e > 1.
     Fixture k;
     k.w.pools.rec(11, 0).state = 1;
-    k.w.ships[2].bec = 1;
+    k.w.ships[2].alive = 1;
     k.w.ships[2].design_index = 5;
     k.host.kind = 7;
-    k.w.ships[2].w5e = 1;
+    k.w.ships[2].enemies = 1;
     drop_pod(k.c, 1, 1);
-    CHECK(k.w.ships[2].w32 == 0);
+    CHECK(k.w.ships[2].goal_pool == 0);
     k.w.pools.rec(11, 1).state = 1;
-    k.w.ships[2].w5e = 2;
+    k.w.ships[2].enemies = 2;
     drop_pod(k.c, 1, 1);
-    CHECK(k.w.ships[2].w32 == 11);
-    CHECK(k.w.ships[2].w34 == 1);
+    CHECK(k.w.ships[2].goal_pool == 11);
+    CHECK(k.w.ships[2].goal_rec == 1);
 }
 
 TEST_CASE("death: seg13:0x100c steps the tumble's heading with the <= 0 -> 15 rule") {
@@ -202,11 +202,11 @@ TEST_CASE("death: seg13:0x100c steps the tumble's heading with the <= 0 -> 15 ru
     o.angle = -1;
     CHECK(turn_step(s, o, 1) == 15);  // the test on the sum: never 0 (verified claim 31)
     CHECK(turn_step(s, o, 5) == 4);
-    s.type = 3;
+    s.shield_step = 3;
     CHECK(turn_step(s, o, 5) == 5);
-    s.type = 7;
+    s.shield_step = 7;
     CHECK(turn_step(s, o, 5) == 4);
-    s.beb = 1;
+    s.no_turn = 1;
     CHECK(turn_step(s, o, 5) == 5);
     ShipRecord t{};
     t.lockout.set(1000);

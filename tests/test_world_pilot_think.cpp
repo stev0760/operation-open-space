@@ -7,6 +7,7 @@
 
 #include "doctest.h"
 #include "shell/rng.h"
+#include "world/design_words.h"
 #include "world/flight.h"
 #include "world/pilot.h"
 #include "world/pilot_think.h"
@@ -39,8 +40,8 @@ public:
 
     std::int16_t design_word(int n, int off) override {
         if (n < 0 || n >= 8) return 0;
-        if (off == 0x38) return team[static_cast<std::size_t>(n)];
-        if (off == 0x1e) return tank[static_cast<std::size_t>(n)];
+        if (off == desw::kTeam) return team[static_cast<std::size_t>(n)];
+        if (off == desw::kTank) return tank[static_cast<std::size_t>(n)];
         return 0;
     }
     std::int16_t relation(int a, int b) override {
@@ -61,8 +62,8 @@ public:
     void gun(int) override { ++gun_calls; }
     void thrust(int, int) override {}
     void reactions(int) override {}
-    void seg13_9ae8(int) override {}
-    void seg13_9ce0(int) override {}
+    void defenders_return(int) override {}
+    void capture_command(int) override {}
     void watch_ship(int i) override { watched.push_back(i); }
     void watch_tail() override {}
     std::int16_t ship_anim() override { return anim; }
@@ -132,31 +133,31 @@ TEST_CASE("pilot.h: the words sit at the original's offsets in the ship record")
     P.order(0x16);
     P.replan_at(0x12345678u);
     P.claim_pool(-1);
-    CHECK(ships[3].w32 == 14);  // +0x32
-    CHECK(ships[3].w34 == 2);   // +0x34
-    CHECK(ships[3].w52 == 0x16);
-    CHECK(ships[3].d94.get() == 0x12345678u);  // +0x94
+    CHECK(ships[3].goal_pool == 14);  // +0x32
+    CHECK(ships[3].goal_rec == 2);  // +0x34
+    CHECK(ships[3].order == 0x16);
+    CHECK(ships[3].replan_at.get() == 0x12345678u);  // +0x94
     CHECK(ships[3].checkpoint == 0xff);        // byte +0x148
     P.grudge(5, -1);
-    CHECK(ships[3].rc2[0xc7 - 0xc2] == 0xff);  // +0xc2 + 5
-    P.due156(7);
-    CHECK(ships[3].due156.get() == 7u);
+    CHECK(ships[3].grudge[5] == -1);  // +0xc2 + 5
+    P.refresh_at(7);
+    CHECK(ships[3].refresh_at.get() == 7u);
 }
 
 TEST_CASE("seg4:0x84de: the greed level, worked from the listing") {
     Rig r;
-    r.w.w9000 = 1;
+    r.w.complex_class = 1;
     r.w.score_level = 2;                   // v = 2·7 + 45 = 59
     for (int k = 0; k < 8; ++k) r.o(kPoolIcons, k).state = k < 3 ? 0 : 1;  // 3 live icons
     r.g.game_frames = 100;                  // 59 - (700 - 100) >> 3 = -16, floor 3
     greed_level(r.c);                       // money 0 < 100: -20; 30 / 2 = 15: no step
     CHECK(r.pg.greed == -17);
     r.g.game_frames = 5000;                 // 5000/100 + 59 = 109, at most 100
-    r.s(0).set_resources(300);              // money 300 > 250: +20
+    r.s(0).resources = 300;                 // money 300 > 250: +20
     for (int k = 0; k < 8; ++k) r.o(kPoolIcons, k).state = 1;  // 0 icons: three steps of -10
     greed_level(r.c);
     CHECK(r.pg.greed == 90);
-    r.w.w9000 = 0;
+    r.w.complex_class = 0;
     greed_level(r.c);
     CHECK(r.pg.greed == -10);  // [BYTES seg4:0x8611-0x8618]
 }
@@ -168,13 +169,13 @@ namespace {
 void g1_scene(Rig& r) {
     r.host.team = {0, 0, 2, 0, 0, 0, 0, 0};
     r.host.tank = {1000, 1000, 1000, 0, 0, 0, 0, 0};
-    r.w.w9000 = 1;
+    r.w.complex_class = 1;
     r.w.score_level = 0;
-    r.s(0).bec = 0;
-    r.s(1).bec = 1;
+    r.s(0).alive = 0;
+    r.s(1).alive = 1;
     r.s(1).design_index = 1;
     r.s(1).fuel = 1000;
-    r.s(1).w26 = 100;
+    r.s(1).engine_health = 100;
     Pilot P = pilot(r.w.ships, 1);
     P.cls(1);
     P.allies(2);
@@ -185,12 +186,12 @@ void g1_scene(Rig& r) {
     r.place(kPoolShips, 1, 8000, 8000);
     r.w.pools.set_in_use(kPoolIcons, 1);
     r.place(kPoolIcons, 0, 8000 - 8 * 400, 8000);
-    r.o(kPoolIcons, 0).b53 = 1;
+    r.o(kPoolIcons, 0).capturable = 1;
     r.w.pools.set_in_use(kPoolRocks, 1);
     r.place(kPoolRocks, 0, 8000 + 8 * 200, 8000);
     r.w.pools.set_in_use(4, 1);
     r.place(4, 0, 8000, 8000 - 8 * 300);
-    r.o(4, 0).b53 = 1;
+    r.o(4, 0).capturable = 1;
 }
 
 }  // namespace
@@ -267,8 +268,8 @@ TEST_CASE("seg4:0x6a78: a slot's score, worked from the listing") {
         std::int16_t weapon_word(int w, int off) override {
             if (w != 3) return 0;
             switch (off) {
-            case 0x2a: return 6;
-            case 0x04: return 1;
+            case ww::kPilotGrade: return 6;
+            case ww::kLaunch: return 1;
             default: return 0;
             }
         }
@@ -293,7 +294,7 @@ TEST_CASE("seg4:0x6a78: a slot's score, worked from the listing") {
 TEST_CASE("seg4:0x8626: an at-rest player's score of a rock ahead") {
     Rig r;
     r.host.team = {0, 0, 0, 0, 0, 0, 0, 0};
-    r.s(0).bec = 1;
+    r.s(0).alive = 1;
     r.place(kPoolShips, 0, 8000, 8000);
     r.w.pools.set_in_use(kPoolRocks, 1);
     r.place(kPoolRocks, 0, 8000 + 8 * 100, 8000);
@@ -316,10 +317,10 @@ TEST_CASE("seg4:0x7e2a: the Pirate's warning, and the call 7000 ms later") {
     r.host.T[4][0] = -100;  // the Knight stays away
     r.w.budget = 130;
     r.w.score_level = 3;
-    r.s(0).bec = 1;
-    r.s(1).bec = 1;
-    r.s(0).w26 = 100;
-    r.s(0).set_resources(1000);
+    r.s(0).alive = 1;
+    r.s(1).alive = 1;
+    r.s(0).engine_health = 100;
+    r.s(0).resources = 1000;
     // c = (1000 - 220)/32 + 0/-100 + 3/3 - 0 - 1 = 24; (2·24)/2 = 24
     r.rng.set_state(state_where([](int v) { return v % 720 < 24; }));
     callins(r.c);
@@ -358,7 +359,7 @@ TEST_CASE("seg4:0x7e2a: the Patrolman, with no Enforcer in the wave") {
     r.host.T[4][0] = -100;  // no Knight
     r.w.budget = 130;
     r.w.score_level = 2;
-    r.w.w964a = 8;
+    r.w.crimes_session = 8;
     r.pg.crimes_wave = 6;
     // c = 8/2 + 0/-140 + 2/2 = 5
     r.rng.set_state(state_where([](int v) { return v % 300 < 5; }));
@@ -378,9 +379,9 @@ TEST_CASE("seg4:0x7e2a: the Patrolman, with no Enforcer in the wave") {
 
 TEST_CASE("seg4:0x83ae: the hunters' guess at a cloaked ship, wrapped once") {
     Rig r;
-    r.s(0).bec = 1;
-    r.s(1).bec = 1;
-    r.s(1).be8 = 1;  // cloaked
+    r.s(0).alive = 1;
+    r.s(1).alive = 1;
+    r.s(1).cloaked = 1;  // cloaked
     Pilot H = pilot(r.w.ships, 0);
     H.goal_pool(14);
     H.goal_rec(1);
@@ -424,14 +425,14 @@ TEST_CASE("seg13:0x3302: a friend's claim on the player's goal is given up") {
 TEST_CASE("seg4:0x6700: a FUZZY ONE steals the capture goal and a claimant is told") {
     Rig r;
     r.g.last_ship = 2;
-    r.g.demo = 0;
+    r.g.player_game = 0;
     r.host.team = {1, 2, 0, 0, 0, 0, 0, 0};  // s = 0 of team 1, ship 1 a FUZZY ONE
     for (int i = 0; i < 3; ++i) {
-        r.s(i).bec = 1;
+        r.s(i).alive = 1;
         r.s(i).design_index = static_cast<std::int16_t>(i);
     }
     r.w.pools.set_in_use(kPoolIcons, 2);
-    r.o(kPoolIcons, 1).b53 = 1;
+    r.o(kPoolIcons, 1).capturable = 1;
     Pilot S = pilot(r.w.ships, 0);
     S.est_pool(0), S.est_rec(1);
     Pilot C2 = pilot(r.w.ships, 2);  // already after the icon: claims it
@@ -462,20 +463,20 @@ TEST_CASE("seg4:0x6700: a FUZZY ONE steals the capture goal and a claimant is to
 TEST_CASE("seg13:0x675e: the 5000 ms watch refresh") {
     Rig r;
     r.host.anim = 1;
-    pilot(r.w.ships, 0).due156(r.g.now - 1);  // the player: only while out of play
-    pilot(r.w.ships, 1).due156(r.g.now - 1);
+    pilot(r.w.ships, 0).refresh_at(r.g.now - 1);  // the player: only while out of play
+    pilot(r.w.ships, 1).refresh_at(r.g.now - 1);
     watch_refresh(r.c);
     REQUIRE(r.host.watched.size() == 1);
     CHECK(r.host.watched[0] == 1);
-    CHECK(pilot(r.w.ships, 1).due156() == r.g.now + 5000u);
-    CHECK(pilot(r.w.ships, 0).due156() == r.g.now - 1);
+    CHECK(pilot(r.w.ships, 1).refresh_at() == r.g.now + 5000u);
+    CHECK(pilot(r.w.ships, 0).refresh_at() == r.g.now - 1);
     // ShipAnim 0: only 10000 ms past the due time.
     r.host.anim = 0;
     r.host.watched.clear();
-    pilot(r.w.ships, 1).due156(r.g.now - 5000);
+    pilot(r.w.ships, 1).refresh_at(r.g.now - 5000);
     watch_refresh(r.c);
     CHECK(r.host.watched.empty());
-    pilot(r.w.ships, 1).due156(r.g.now - 10001);
+    pilot(r.w.ships, 1).refresh_at(r.g.now - 10001);
     watch_refresh(r.c);
     CHECK(r.host.watched.size() == 1);
 }
@@ -489,13 +490,13 @@ TEST_CASE("seg4:0x485c and seg13:0x78b8: an offer of help, doubled by j's team")
     r.host.str = 70;
     r.host.rel[3][2] = -100;  // the hunter dislikes j: a hater
     for (int i = 1; i <= 3; ++i) {
-        r.s(i).bec = 1;
+        r.s(i).alive = 1;
         r.s(i).design_index = static_cast<std::int16_t>(i);
     }
     Pilot I = pilot(r.w.ships, 1);
     I.cls(1), I.allies(2), I.order_pool(14), I.order_rec(2);
     r.s(1).fuel = 1000;
-    r.s(2).w26 = 30, r.s(2).w28 = 100, r.s(2).w2a = 100;
+    r.s(2).engine_health = 30, r.s(2).gun_health = 100, r.s(2).thruster_health = 100;
     pilot(r.w.ships, 2).allies(3);
     Pilot K = pilot(r.w.ships, 3);
     K.goal_pool(14), K.goal_rec(2), K.goal_act(1);
@@ -517,7 +518,7 @@ TEST_CASE("seg4:0x485c and seg13:0x78b8: an offer of help, doubled by j's team")
 TEST_CASE("seg4:0x4d00: low fuel goes to the nearest tank, then to the gate without money") {
     Rig r;
     r.host.tank = {0, 1000, 0, 0, 0, 0, 0, 0};
-    r.s(1).bec = 1;
+    r.s(1).alive = 1;
     r.s(1).design_index = 1;
     r.s(1).fuel = 50;  // below 1000/10; rand() % 50 > 150 cannot hold
     r.w.pools.set_in_use(4, 2);
@@ -553,7 +554,7 @@ TEST_CASE("seg4:0x4d00: low fuel goes to the nearest tank, then to the gate with
 
 TEST_CASE("seg4:0x59bc: the player's estimate takes a gate ahead, or idles at (8, 0)") {
     Rig r;
-    r.s(0).bec = 1;
+    r.s(0).alive = 1;
     r.w.pools.set_in_use(kPoolGateCentres, 2);
     r.place(kPoolShips, 0, 8000, 8000);
     r.o(kPoolShips, 0).frame = 4;  // facing the gate: angle 0

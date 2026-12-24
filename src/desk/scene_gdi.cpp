@@ -64,7 +64,7 @@ public:
             if (h) {
                 set_brush(std::move(h));
             } else {
-                // f21 >= 100 other than 100 and 120 makes CreatePatternBrush of the unwritten
+                // type_detail >= 100 other than 100 and 120 makes CreatePatternBrush of the unwritten
                 // [bp-0x76]; the port leaves the DC's own brush, as a failed CreatePatternBrush
                 // does (see SceneGdi::pattern) [DESIGN ADR 0016 decision 1] (review M7).
                 if (o.pattern == Pattern::kNone) {

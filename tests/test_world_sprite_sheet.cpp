@@ -185,9 +185,9 @@ TEST_CASE("player sheet: seg14:0x11a8 renders into slot 0x28 + i, then skips whi
     CHECK(out.images[0].h == 157);
     CHECK(out.images[0].pixels.size() == 651u * 157u);
     CHECK(images[kShipImageSlotBase + 2] == out.images[0].id);
-    CHECK(obj.w3a == static_cast<std::int16_t>(out.images[0].id));  // [BYTES seg16:0x3645]
-    CHECK(sbyte_at(ship, 0xac) == 1);
-    CHECK(sbyte_at(ship, 0xad) == 1);
+    CHECK(obj.src_dc == static_cast<std::int16_t>(out.images[0].id));  // [BYTES seg16:0x3645]
+    CHECK(ship.wing0 == 1);
+    CHECK(ship.wing1 == 1);
     // Built: seg14:0x11a8 on its own does not render again [BYTES seg14:0x120e-0x1220].
     build_ship_sheet(out, images, ship, 2, req, r);
     CHECK(renders == 1);
@@ -217,14 +217,14 @@ struct EntryFixture {
     EntryTable table;
     RecordingBlitter out;
     is::shell::Rng rng;
-    std::int16_t dg_9148 = 0;
+    std::int16_t entry_effects_running = 0;
     struct Hooks : EntryHooks {
         std::vector<int> sounds;
         int menus = 0;
         void sound(int id, int, int, int) override { sounds.push_back(id); }
         void menu_refresh() override { ++menus; }
     } hooks;
-    EntryContext c{pools, ships, table, out, rng, dg_9148};
+    EntryContext c{pools, ships, table, out, rng, entry_effects_running};
 
     EntryFixture() {
         clear_entries(table);
@@ -236,7 +236,7 @@ struct EntryFixture {
         o.scr_x = 512;
         o.scr_y = 341;
         o.on_screen = 1;
-        o.w3a = 0x50;
+        o.src_dc = 0x50;
         c.hooks = &hooks;
     }
     ObjectRecord& o() { return pools.rec(kPoolShips, 0); }
@@ -270,13 +270,13 @@ TEST_CASE("entry effect: seg12:0x2556 copies the heading's (size + 2 gap)² squa
     CHECK(f.out.images.size() == 1);
     // A type above 1 copies from row 1 (y = size + gap) [BYTES seg12:0x262e].
     EntryFixture g;
-    g.ships[0].type = 4;
+    g.ships[0].shield_step = 4;
     entry_buffer(g.c, kPoolShips, 0);
     CHECK(g.out.calls[0].sy == 38);
     // seg12:0x26a4 frees it.
     entry_buffer_free(f.c, kPoolShips, 0);
     CHECK(f.o().alt_dc == 0);
-    CHECK(f.o().w3e == 0);
+    CHECK(f.o().alt_bitmap == 0);
     REQUIRE(f.out.deleted.size() == 1);
     CHECK(f.out.deleted[0] == buf);
 }
@@ -287,9 +287,9 @@ TEST_CASE("entry effect: seg7:0x13b2(2, 14, 0) takes a slot, sets +0x2e, +0xeb a
     const DcId buf = f.o().alt_dc;
     f.out.calls.clear();
     entry_start(f.c, 2, kPoolShips, 0);
-    CHECK(f.o().b2e == 2);
-    CHECK(f.ships[0].beb == 1);
-    CHECK(f.dg_9148 == 1);
+    CHECK(f.o().vanish_state == 2);
+    CHECK(f.ships[0].no_turn == 1);
+    CHECK(f.entry_effects_running == 1);
     CHECK(f.table[0].pool == kPoolShips);
     CHECK(f.table[0].rec == 0);
     CHECK(f.table[0].n == 17);
@@ -301,7 +301,7 @@ TEST_CASE("entry effect: seg7:0x13b2(2, 14, 0) takes a slot, sets +0x2e, +0xeb a
     CHECK(f.out.calls[0] == pat_blt_call(buf, 0, 0, 43, 43, kBlackness));  // [BYTES seg7:0x1548]
     // +0x2e > 0: a second start returns at once [BYTES seg7:0x13e6].
     entry_start(f.c, 2, kPoolShips, 0);
-    CHECK(f.dg_9148 == 1);
+    CHECK(f.entry_effects_running == 1);
     CHECK(f.hooks.sounds.size() == 1);
     CHECK(f.table[1].pool == -1);
 }
@@ -310,8 +310,8 @@ TEST_CASE("entry effect: seg7:0x13b2 with four slots in use blacks the screen sq
     EntryFixture f;
     for (EntrySlot& s : f.table) s.pool = 3;
     entry_start(f.c, 2, kPoolShips, 0);
-    CHECK(f.o().b2e == 0);
-    CHECK(f.dg_9148 == 0);
+    CHECK(f.o().vanish_state == 0);
+    CHECK(f.entry_effects_running == 0);
     REQUIRE(f.out.calls.size() == 1);
     CHECK(f.out.calls[0] == pat_blt_call(kDcWindow, 512, 341, 33, 33, kBlackness));  // [BYTES seg7:0x1580]
 }
@@ -346,21 +346,21 @@ TEST_CASE("entry effect: seg7:0x158e fills 288 blocks in 29 frames, then blits t
     // [BYTES seg7:0x1a69].
     expect.push_back(bit_blt_call(kDcWindow, 512, 341, 33, 33, buf, 5, 5, kSrcCopy));
     int steps = 0;
-    while (f.dg_9148 > 0 && steps < 100) {
+    while (f.entry_effects_running > 0 && steps < 100) {
         entry_step(f.c);
         ++steps;
         if (steps < 29) {
-            CHECK(f.o().b2e == 2);
-            CHECK(f.ships[0].beb == 1);
+            CHECK(f.o().vanish_state == 2);
+            CHECK(f.ships[0].no_turn == 1);
         }
     }
     CHECK(steps == 29);
     CHECK(f.out.calls == expect);
-    CHECK(f.o().b2e == 0);
-    CHECK(f.ships[0].beb == 0);
+    CHECK(f.o().vanish_state == 0);
+    CHECK(f.ships[0].no_turn == 0);
     CHECK(f.o().alt_dc == 0);
     CHECK(f.table[0].pool == -1);
-    CHECK(f.dg_9148 == 0);
+    CHECK(f.entry_effects_running == 0);
     CHECK(f.hooks.menus == 1);
     REQUIRE(f.hooks.sounds.size() == 2);
     CHECK(f.hooks.sounds[1] == 0x65);  // the player [BYTES seg7:0x1ab2]
@@ -379,7 +379,7 @@ TEST_CASE("entry effect: at heading 3 the blocks read the heading's cell and the
     const DcId buf = f.o().alt_dc;
     entry_start(f.c, 2, kPoolShips, 0);
     f.out.calls.clear();
-    while (f.dg_9148 > 0) entry_step(f.c);
+    while (f.entry_effects_running > 0) entry_step(f.c);
     REQUIRE(f.out.calls.size() == 289);
     const BlitCall& first = f.out.calls.front();
     CHECK(first.dst == buf);
@@ -394,13 +394,13 @@ TEST_CASE("entry effect: no 0x65 for a ship that is not the player, none while w
     f.c.player = 1;
     entry_buffer(f.c, kPoolShips, 0);
     entry_start(f.c, 2, kPoolShips, 0);
-    while (f.dg_9148 > 0) entry_step(f.c);
+    while (f.entry_effects_running > 0) entry_step(f.c);
     CHECK(f.hooks.sounds.size() == 1);
     EntryFixture g;
     g.ships[0].w2e = 2;
     entry_buffer(g.c, kPoolShips, 0);
     entry_start(g.c, 2, kPoolShips, 0);
-    while (g.dg_9148 > 0) entry_step(g.c);
+    while (g.entry_effects_running > 0) entry_step(g.c);
     CHECK(g.hooks.sounds.size() == 1);
 }
 
@@ -422,12 +422,12 @@ TEST_CASE("player sheet: TRANSFORMER's sheet from the original files (golden)") 
     // The ship record's bytes as the set-up derives them: Body Thrust clear, so +0xe4 = 1;
     // Shield set, so +0xe9 = 1 and row mode 1 [BYTES seg14:0x1fab seg14:0x21f2].
     const std::uint8_t has_flame = (body->flags & 0x01) != 0 ? 0 : 1;
-    const std::uint8_t be9 = (body->flags & 0x02) != 0 ? 1 : 0;
+    const std::uint8_t has_shield = (body->flags & 0x02) != 0 ? 1 : 0;
     SheetRequest req;
     req.graphic_id = body->bitmap_id;
     req.colour_a = shp->byte_07;
     req.colour_b = shp->byte_08;
-    req.mode = sheet_mode(has_flame, be9);
+    req.mode = sheet_mode(has_flame, has_shield);
     CHECK(req.mode == 1);
     req.sel = sheet_sel(0, 3, 0, 0, 0);
     req.scale = sheet_scale_flag(1, 0, req.sel);
@@ -492,7 +492,7 @@ SheetRequest player_request(const is::fmt::ShipRecord& shp, const is::fmt::BodyR
     req.graphic_id = body.bitmap_id;
     req.colour_a = shp.byte_07;
     req.colour_b = shp.byte_08;
-    req.mode = sheet_mode(ship.has_flame, ship.be9);
+    req.mode = sheet_mode(ship.has_flame, ship.has_shield);
     req.sel = sheet_sel(0, 3, 0, 0, 0);
     req.scale = sheet_scale_flag(1, 0, req.sel);
     return req;
@@ -516,8 +516,8 @@ TEST_CASE("player sheet: the render glue through gfx::ship_sheet_for, TRANSFORME
     ShipRecord ship{};
     ship.roster_index = -1;
     const SheetRequest req = player_request(*shp, *body, ship);
-    CHECK(ship.be9 == 1);  // BOD 0x06: Shield [BYTES seg14:0x21f2]
-    CHECK(ship.be7 == 0);
+    CHECK(ship.has_shield == 1);  // BOD 0x06: Shield [BYTES seg14:0x21f2]
+    CHECK(ship.has_cloak == 0);
     CHECK(req.mode == 1);
     const is::gfx::SheetArgs a = sheet_args(req);
     CHECK(a.gap == 99);

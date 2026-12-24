@@ -174,11 +174,11 @@ public:
     bool monochrome() const override { return mono_; }
     void seed_rng() override { trace.push_back("srand"); }
     bool race() const override { return race_; }
-    bool demo_gate() const override { return demo_; }
-    bool alt_view() const override { return alt_; }
+    bool inner_demon() const override { return demo_; }
+    bool autopilot() const override { return alt_; }
     int player() const override { return player_; }
-    int watch_ship() const override { return watch_; }
-    int view_mode() const override { return view_mode_; }
+    int served_ship() const override { return watch_; }
+    int amb_state() const override { return view_mode_; }
     bool blink() const override { return blink_; }
     std::uint32_t score() const override { return score_; }
     std::uint32_t wave_ticks() const override { return ticks_; }
@@ -190,12 +190,12 @@ public:
     int attitude(int, int) const override { return attitude_; }
     bool target_ok(int p, int r) const override { return !not_ok.count({p, r}) && p >= 0; }
     void bump_bad_index() override { ++bad_index; }
-    std::string text_9628() const override { return "ALPHA.EXE"; }
-    std::string text_8718() const override { return "Icon 0"; }
-    std::string text_960a() const override { return ""; }
-    std::string text_8740() const override { return "Ambulance"; }
-    std::string text_8768() const override { return "GOOD ICON CAPTURE!"; }
-    std::string text_87b8() const override { return "1.0 RESOURCE GAINED."; }
+    std::string target_title() const override { return "ALPHA.EXE"; }
+    std::string target_name() const override { return "Icon 0"; }
+    std::string target_affiliation() const override { return ""; }
+    std::string message_sender() const override { return "Ambulance"; }
+    std::string message_line1() const override { return "GOOD ICON CAPTURE!"; }
+    std::string message_line2() const override { return "1.0 RESOURCE GAINED."; }
     // seg13:0x5a6a's record fields: an icon of extent 256 for pool 0, nothing for other pools
     // unless cells_ holds them.
     std::map<std::pair<int, int>, CellInputs> cells_;
@@ -236,8 +236,8 @@ public:
     void demo_mark() override { trace.push_back("demo_mark"); }
     void pin_player() override { trace.push_back("seg7:0x11cc"); }
     void draw_player() override { trace.push_back("seg7:0x1208"); }
-    void set_58c() override { trace.push_back("58c"); }
-    void draw_1f38() override { trace.push_back("seg7:0x1f38"); }
+    void command_line_changed() override { trace.push_back("58c"); }
+    void draw_command_line() override { trace.push_back("seg7:0x1f38"); }
     void radar() override { trace.push_back("seg11:0x33cc"); }
 };
 

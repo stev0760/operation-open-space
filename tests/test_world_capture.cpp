@@ -13,10 +13,12 @@
 #include "world/capture.h"
 #include "world/collide.h"
 #include "world/effects.h"
+#include "world/hazard_blocks.h"
 #include "world/icon_mover.h"
 #include "world/update.h"
 
 using namespace is::world;
+namespace nav = is::nav;
 
 namespace {
 
@@ -40,7 +42,7 @@ public:
     std::vector<Msg> msgs;
     std::vector<int> dissolves;
     int erases = 0;
-    std::int16_t w42 = 0, w24 = 0;
+    std::int16_t tumbles = 0, end_kind = 0;
     void erase(int, int, int, int) override { ++erases; }
     void dissolve(int rec) override { dissolves.push_back(rec); }
     void sound(int id, int pool, int rec, int mode) override { sounds.push_back({id, pool, rec, mode}); }
@@ -49,7 +51,7 @@ public:
     std::string lang(int id) override {
         return id == 1700 ? "Out Of Control. That" : id == 1701 ? "Icon Didn't Taste So Good!" : "";
     }
-    std::int16_t weapon_word(int, int off) override { return off == 0x42 ? w42 : off == 0x24 ? w24 : 0; }
+    std::int16_t weapon_word(int, int off) override { return off == ww::kTumbles ? tumbles : off == ww::kEnd ? end_kind : 0; }
 };
 
 class RecCollideHost : public CollideHost {
@@ -84,7 +86,7 @@ struct Rig {
         g.now = 100000;
         g.player = 0;
         g.ship_pool = kPoolShips;
-        g.demo = 1;
+        g.player_game = 1;
         w.player_game = 1;
         w.pools.set_in_use(kPoolShips, 1);
         w.pools.set_in_use(kPoolIcons, 8);
@@ -92,12 +94,12 @@ struct Rig {
         w.design_ratings[0].captures = 1;
         w.design_ratings[0].tank = 1000;
         ShipRecord& s = w.ships[0];
-        s.bec = 1;
+        s.alive = 1;
         ObjectRecord& p = w.pools.rec(kPoolShips, 0);
         p.size = 33, p.scr_x = 500, p.scr_y = 300;
         for (int i = 0; i < 8; ++i) {
             ObjectRecord& o = w.pools.rec(kPoolIcons, i);
-            o.size = 32, o.scr_x = 520, o.scr_y = 300, o.b53 = 1;
+            o.size = 32, o.scr_x = 520, o.scr_y = 300, o.capturable = 1;
             w.icons[static_cast<std::size_t>(i)].number = static_cast<std::int16_t>(10 + i);
         }
         count_icons(w);
@@ -131,15 +133,15 @@ TEST_CASE("capture: core-0002's four captures [ORACLE core-0002]") {
     for (const auto& [damage, res, cap, score, value] : runs) {
         Rig r;
         ShipRecord& s = r.w.ships[0];
-        s.set_resources(static_cast<std::int16_t>(res));
-        set_word_at(s, 0xd2, cap);
+        s.resources = static_cast<std::int16_t>(res);
+        s.captured = lo16(cap);
         r.w.score = score;
         r.w.rating = score;
         r.icon(1).damage = static_cast<std::int16_t>(damage);
         touch(r.c, 0, pool_rec(kPoolIcons, 1));
-        CHECK(r.w.w9604 == value);
-        CHECK(s.resources() == res + value);
-        CHECK(word_at(s, 0xd2) == cap + 1);
+        CHECK(r.w.capture_value == value);
+        CHECK(s.resources == res + value);
+        CHECK(s.captured == cap + 1);
         CHECK(r.w.score == score + 4000u);
         CHECK(r.w.rating == score + 4000u);
         // One sound, 0x23 from the icon; the message 0x55 to the capturer from the ambulance.
@@ -163,10 +165,10 @@ TEST_CASE("capture: a race's winner seg4:0x8d3a reads ship 0 while races are out
     class RaceHost : public RecCaptureHost {
     public:
         std::vector<std::pair<int, int>> crimes;
-        void seg13_b6f2(int ship, int code) override { crimes.emplace_back(ship, code); }
+        void crime_report(int ship, int code) override { crimes.emplace_back(ship, code); }
     };
     CaptureHost base;
-    CHECK(base.seg4_8d3a() == 0);
+    CHECK(base.race_winner() == 0);
     {
         Rig r;
         r.g.wave_kind = 6;
@@ -181,7 +183,7 @@ TEST_CASE("capture: a race's winner seg4:0x8d3a reads ship 0 while races are out
         r.g.wave_kind = 6;
         r.w.pools.set_in_use(kPoolShips, 2);
         r.w.ships[1].design_index = 1;
-        r.w.ships[1].bec = 1;
+        r.w.ships[1].alive = 1;
         r.w.design_ratings[1].captures = 1;
         RaceHost rh;
         CaptureCtx c{r.x, r.f, rh};
@@ -208,7 +210,7 @@ TEST_CASE("capture: defenders change hands, sound 0x69 first, score (n + 4)·100
     t.at(1).owner_pool = 0, t.at(1).owner_rec = 2;  // another icon's
     t.at(2).owner_pool = 0, t.at(2).owner_rec = 1;
     touch(r.c, 0, pool_rec(kPoolIcons, 1));
-    CHECK(r.w.w9602 == 2);
+    CHECK(r.w.capture_defenders == 2);
     CHECK(t.at(0).owner_pool == kPoolShips);
     CHECK(t.at(1).owner_pool == 0);
     CHECK(t.at(2).owner_rec == 0);
@@ -224,25 +226,25 @@ TEST_CASE("capture: the counters, DGROUP:0x91fc and the directory record [BYTES 
     touch(r.c, 0, pool_rec(kPoolIcons, 3));
     // The capture recounts while the icon dissolves: 7 live icons.
     CHECK(r.w.icons_b == 7);
-    CHECK(r.w.w945c == 1);
-    CHECK(r.w.dir().word(0x150) == 1);
+    CHECK(r.w.icons_captured == 1);
+    CHECK(r.w.dir().word(nav::kDirCaptured) == 1);
     CHECK(r.w.dir().icon_taken(13));
     CHECK_FALSE(r.w.dir().icon_taken(12));
-    CHECK(r.w.dir().byte(0x1d0) == 0);
+    CHECK(r.w.dir().byte(nav::kDirState) == 0);
     // The other seven: the last one completes the record.
     for (int i : {0, 1, 2, 4, 5, 6, 7}) touch(r.c, 0, pool_rec(kPoolIcons, i));
     CHECK(r.w.icons_b == 0);
-    CHECK(r.w.dir().word(0x150) == 8);
-    CHECK(r.w.dir().byte(0x1d0) == 2);
+    CHECK(r.w.dir().word(nav::kDirCaptured) == 8);
+    CHECK(r.w.dir().byte(nav::kDirState) == 2);
     // A destroyed icon counts to its killer ship.
     Rig d;
-    d.w.icons[2].b0a = kPoolShips;
-    d.w.icons[2].b0b = 0;
+    d.w.icons[2].killer_pool = kPoolShips;
+    d.w.icons[2].killer_rec = 0;
     d.icon(2).state = 1;
     icon_counted(d.w, 2, 0, kPoolShips);
-    CHECK(d.w.w945e == 1);
-    CHECK(d.w.dir().word(0x14e) == 1);
-    CHECK(word_at(d.w.ships[0], 0xd0) == 1);
+    CHECK(d.w.icons_destroyed == 1);
+    CHECK(d.w.dir().word(nav::kDirDestroyed) == 1);
+    CHECK(d.w.ships[0].destroyed == 1);
 }
 
 TEST_CASE("capture: the dissolve step and its length per Detail [BYTES seg6:0xdaa seg7:0x3a63]") {
@@ -271,7 +273,7 @@ TEST_CASE("capture: a dead ship's touch explodes it only when the caller is not 
     // From the ship mover: DGROUP:0x943a / 0x943c = the ship itself, no explosion.
     {
         Rig r;
-        r.w.ships[0].bec = 0;
+        r.w.ships[0].alive = 0;
         r.w.ships[0].lockout.set(r.g.now);  // past +0x84 - 5500
         r.a = kPoolShips;
         r.b = 0;
@@ -283,7 +285,7 @@ TEST_CASE("capture: a dead ship's touch explodes it only when the caller is not 
     // From the icon mover: DGROUP:0x943a = 0, the dead ship explodes.
     {
         Rig r;
-        r.w.ships[0].bec = 0;
+        r.w.ships[0].alive = 0;
         r.w.ships[0].lockout.set(r.g.now);
         r.a = 0;
         r.b = 1;
@@ -295,12 +297,12 @@ TEST_CASE("capture: a dead ship's touch explodes it only when the caller is not 
 
 TEST_CASE("capture: the early exits [BYTES seg13:0x16d7-0x1752]") {
     Rig r;
-    r.icon(1).b53 = 0;
+    r.icon(1).capturable = 0;
     touch(r.c, 0, pool_rec(kPoolIcons, 1));
-    r.icon(1).b53 = 1;
-    r.w.ships[0].bea = 1;
+    r.icon(1).capturable = 1;
+    r.w.ships[0].shielded = 1;
     touch(r.c, 0, pool_rec(kPoolIcons, 1));
-    r.w.ships[0].bea = 0;
+    r.w.ships[0].shielded = 0;
     r.icon(1).flame = 0xfe;  // a frozen icon
     touch(r.c, 0, pool_rec(kPoolIcons, 1));
     CHECK(r.cap.erases == 0);
@@ -312,60 +314,60 @@ TEST_CASE("capture: the early exits [BYTES seg13:0x16d7-0x1752]") {
     CHECK(r.cap.erases == 1);
     CHECK(r.icon(1).state == 0);
     CHECK(r.fh.sprites == 1);  // seg13:0x6716 for the player
-    CHECK(r.w.ships[0].due156.get() == r.g.now - 1u);
+    CHECK(r.w.ships[0].refresh_at.get() == r.g.now - 1u);
 }
 
 TEST_CASE("capture: a virused icon [BYTES seg13:0x18d7-0x1ad6]") {
     Rig r;
-    r.w.ships[0].set_resources(150);
-    r.icon(1).b53 = 2;
+    r.w.ships[0].resources = 150;
+    r.icon(1).capturable = 2;
     r.g.play_mode = 0;
     // A gate post's beam (pool 8, side kind 2) is the nearest goal.
     r.w.pools.set_in_use(8, 1);
-    r.w.pool8[0].at(0x1c) = 2;
+    r.w.pool8[0].at(HazardEntryLayout::kKind) = 2;
     r.w.pools.rec(8, 0).x = 800;
     touch(r.c, 0, pool_rec(kPoolIcons, 1));
-    CHECK(r.w.ships[0].resources() == 50);
+    CHECK(r.w.ships[0].resources == 50);
     CHECK(r.cap.msgs == std::vector<Msg>{{0, 7, 0, 0x48}});
     CHECK(r.cap.sounds.empty());
     CHECK(r.w.score == 0u);
     CHECK(r.g.play_mode == 2);
-    CHECK(r.g.demo == 0);
-    CHECK(r.w.w8630.empty());  // PlayMode 2: no strings
-    CHECK(r.w.ships[0].w32 == 8);
-    CHECK(r.w.ships[0].w34 == 0);
-    CHECK(r.w.ships[0].w3c == 2);
-    CHECK(ship_dword(r.w.ships[0], 0x94) == r.g.now + 15000u);
-    CHECK(r.w.w8690 == r.g.now + 7500u);
+    CHECK(r.g.player_game == 0);
+    CHECK(r.w.command_line.empty());  // PlayMode 2: no strings
+    CHECK(r.w.ships[0].goal_pool == 8);
+    CHECK(r.w.ships[0].goal_rec == 0);
+    CHECK(r.w.ships[0].goal_app == 2);
+    CHECK(r.w.ships[0].replan_at.get() == r.g.now + 15000u);
+    CHECK(r.w.strategy_replan_at == r.g.now + 7500u);
     // From PlayMode 1: 3, with strings 1700 + 1701.
     Rig q;
-    q.icon(1).b53 = 2;
+    q.icon(1).capturable = 2;
     q.g.play_mode = 1;
     touch(q.c, 0, pool_rec(kPoolIcons, 1));
     CHECK(q.g.play_mode == 3);
-    CHECK(q.w.w8630 == "Out Of Control. ThatIcon Didn't Taste So Good!");
-    CHECK(q.w.w058c == 1);
+    CHECK(q.w.command_line == "Out Of Control. ThatIcon Didn't Taste So Good!");
+    CHECK(q.w.command_line_changed == 1);
     CHECK(q.w.w05c0 == q.g.now + 1200u);
-    CHECK(q.w.ships[0].resources() == 0);
+    CHECK(q.w.ships[0].resources == 0);
     // The tail is skipped: +0x52 stays.
-    CHECK(q.w.ships[0].w52 == 0);
+    CHECK(q.w.ships[0].order == 0);
 }
 
 TEST_CASE("capture: the tail sets +0x52 = 7 for the player when PlayMode != 0 [BYTES seg13:0x1f98-0x1fb2]") {
     Rig r;
     r.g.play_mode = 1;
     touch(r.c, 0, pool_rec(kPoolIcons, 1));
-    CHECK(r.w.ships[0].w52 == 7);
+    CHECK(r.w.ships[0].order == 7);
     Rig q;
     touch(q.c, 0, pool_rec(kPoolIcons, 1));
-    CHECK(q.w.ships[0].w52 == 0);
+    CHECK(q.w.ships[0].order == 0);
 }
 
 TEST_CASE("capture: the fuel tank [BYTES seg13:0x1c42-0x1ce8]") {
     Rig r;
     r.w.pools.set_in_use(4, 1);
     ObjectRecord& t = r.w.pools.rec(4, 0);
-    t.b53 = 1;
+    t.capturable = 1;
     t.size = 20;
     r.w.ships[0].fuel = 900;
     touch(r.c, 0, pool_rec(4, 0));
@@ -374,7 +376,7 @@ TEST_CASE("capture: the fuel tank [BYTES seg13:0x1c42-0x1ce8]") {
     CHECK(t.race_status == 10);
     CHECK(t.blast_size == 0);
     CHECK(r.cap.sounds == std::vector<Sound>{{0x71, kPoolShips, 0, 1}});
-    CHECK(r.w.w698c == r.g.now + 10000u);
+    CHECK(r.w.tank_respawn_due == r.g.now + 10000u);
     CHECK(r.w.ships[0].w82 == 30);
 }
 
@@ -386,25 +388,25 @@ TEST_CASE("capture: a pool-6 record, the writes behind W(w)+0x42, the sound with
     r.w.pools.rec(20, 0) = r.w.pools.rec(kPoolShips, 0);
     r.w.pools.set_in_use(6, 1);
     ObjectRecord& m = r.w.pools.rec(6, 0);
-    m.b53 = 1;
+    m.capturable = 1;
     r.w.pools.missile(0).weapon = 4;
-    r.cap.w24 = 6;
+    r.cap.end_kind = 6;
     r.w.ships[0].fuel = 100;
     touch(r.c, 0, pool_rec(6, 0));
     CHECK(r.cap.sounds == std::vector<Sound>{{0x23, 20, 0, 1}});
     CHECK(r.w.ships[0].fuel == 100);  // W(w)+0x42 = 0: none of the three writes
-    CHECK(r.w.ships[0].be2 == 0);
+    CHECK(r.w.ships[0].tumbling == 0);
     CHECK(m.state == 1);
     CHECK(m.race_status == 10);
     CHECK(r.w.ships[0].w82 == 50);
     Rig q;
     q.w.pools.set_in_use(6, 1);
-    q.w.pools.rec(6, 0).b53 = 1;
-    q.cap.w42 = 1;
+    q.w.pools.rec(6, 0).capturable = 1;
+    q.cap.tumbles = 1;
     q.w.ships[0].fuel = 100;
     touch(q.c, 0, pool_rec(6, 0));
     CHECK(q.w.ships[0].fuel == 120);
-    CHECK(q.w.ships[0].be2 == 1);
+    CHECK(q.w.ships[0].tumbling == 1);
     CHECK(q.w.ships[0].lockout.get() == q.g.now + 1200u);
     CHECK(q.w.pools.rec(kPoolShips, 0).angle == 1);
     CHECK(q.cap.sounds == std::vector<Sound>{{0x71, kPoolShips, 0, 1}});
@@ -432,10 +434,10 @@ TEST_CASE("capture: seg8:0x7d70 pushes the object off the ship [BYTES seg8:0x7d7
 TEST_CASE("capture: seg13:0x4eec, signed products, ldiv [BYTES seg13:0x4ef7-0x4f41]") {
     ShipRecord s{};
     s.w82 = 500;
-    bump_w82(s, 35);
+    seg13_4eec(s, 35);
     CHECK(s.w82 == 517);
     s.w82 = 100;
-    bump_w82(s, -10);
+    seg13_4eec(s, -10);
     CHECK(s.w82 == 90);
 }
 
@@ -478,12 +480,12 @@ TEST_CASE("icon mover: the player captures through seg7:0x309c and seg7:0x4a38 [
     w.pools.set_in_use(kPoolIcons, 3);
     w.icons_a = 3;
     w.design_ratings[0].captures = 1;
-    w.ships[0].bec = 1;
+    w.ships[0].alive = 1;
     w.pools.rec(kPoolShips, 0).size = 33;
     w.pools.rec(kPoolShips, 0).mass = 160;
     for (int i = 0; i < 3; ++i) {
         ObjectRecord& o = w.pools.rec(kPoolIcons, i);
-        o.size = 32, o.gap = 6, o.b53 = 1, o.on_screen = 1, o.mass = 100;
+        o.size = 32, o.gap = 6, o.capturable = 1, o.on_screen = 1, o.mass = 100;
     }
     w.pools.rec(kPoolIcons, 2).on_screen = 0;
     // seg7:0x5a46 counts records 0 ... 7 whatever the in-use count: the unused ones are state 1.
@@ -496,13 +498,13 @@ TEST_CASE("icon mover: the player captures through seg7:0x309c and seg7:0x4a38 [
     CHECK(std::get<1>(host.drawn[0]) == kIconStripSlot);
     CHECK(w.pools.rec(kPoolIcons, 1).src_x == 44);  // (6 + 32)·1 + 6
     CHECK(host.asked == std::vector<std::int16_t>{pool_rec(kPoolIcons, 0), pool_rec(kPoolIcons, 1)});
-    CHECK(f.dg_943a == 0);
-    CHECK(f.dg_943c == 1);
+    CHECK(f.collider_pool == 0);
+    CHECK(f.collider_rec == 1);
     // The capture: state 1, the score, the value and the counters.
     CHECK(w.pools.rec(kPoolIcons, 1).state == 1);
     CHECK(w.pools.rec(kPoolIcons, 1).race_status == 11);
     CHECK(w.score == 4000u);
-    CHECK(w.ships[0].resources() == 100);
+    CHECK(w.ships[0].resources == 100);
     CHECK(w.icons_b == 2);
     CHECK(host.cap.sounds == std::vector<Sound>{{0x23, 0, 1, 1}});
     // A ship whose design does not capture only bounces.
@@ -510,10 +512,10 @@ TEST_CASE("icon mover: the player captures through seg7:0x309c and seg7:0x4a38 [
     w2.pools.set_in_use(kPoolShips, 1);
     w2.pools.set_in_use(kPoolIcons, 2);
     w2.icons_a = 2;
-    w2.ships[0].bec = 1;
+    w2.ships[0].alive = 1;
     for (int i = 0; i < 2; ++i) {
         ObjectRecord& o = w2.pools.rec(kPoolIcons, i);
-        o.size = 32, o.b53 = 1, o.on_screen = 1, o.mass = 100;
+        o.size = 32, o.capturable = 1, o.on_screen = 1, o.mass = 100;
     }
     IconHost h2;
     h2.world = &w2;
@@ -540,14 +542,14 @@ TEST_CASE("icon mover: an off-screen icon steps every third frame, a negative he
     o.vx = 4;
     o.x = 1000;
     o.flame = 0xff;  // heat -1
-    o.b53 = 0;
+    o.capturable = 0;
     UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
-    f.dg_9142 = 30;  // % 3 = 0 and % 30 = 0
+    f.frame_cycle = 30;  // % 3 = 0 and % 30 = 0
     move_icons(c, w);
     CHECK(o.x == 1012);  // seg8:0x1b54(3, i)
     CHECK(o.flame == 0);
-    CHECK(o.b53 == 1);
-    f.dg_9142 = 31;
+    CHECK(o.capturable == 1);
+    f.frame_cycle = 31;
     move_icons(c, w);
     CHECK(o.x == 1012);
 }

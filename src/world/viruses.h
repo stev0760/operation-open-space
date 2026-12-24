@@ -143,7 +143,7 @@ constexpr int kVirusSheetH = kVirusCellGap * 2 + kVirusCell;       // 47 [BYTES 
 // (DGROUP:0x9656, the seg18 cells) is M6: logged once, nothing built. The word DGROUP:0x928a and
 // the palette selections are the renderer's (ADR 0007).
 void build_virus_cells(Blitter& out, ImageSlotTable& images, std::int16_t enhance, int size_level,
-                       int arg = 1, std::int16_t dg_9130 = 0);
+                       int arg = 1, std::int16_t inner_demon = 0);
 
 // ---- the virused ship's key exit, seg11:0x6b72-0x6c67 (hazards.md 2.5 "The keys", verified claim
 // 36) [BYTES seg11:0x6b72-0x6c67]
@@ -159,16 +159,17 @@ enum class KeyUpExit : std::uint8_t {
     kGameOver,  // DGROUP:0x13de = 1, DGROUP:0x968e = 0, seg9:0xd6c: the game ends to the title with
                 //   no exit dialog, as in the demo (seg11:0x6c5b-0x6c67)
 };
-// `key` is the WM_KEYUP's wParam ([bp+0xa]); `dg_95bc` DGROUP:0x95bc (0 in the demo and while the
+// `key` is the WM_KEYUP's wParam ([bp+0xa]); `player_game` DGROUP:0x95bc (0 in the demo and while the
 // computer flies a virused player's ship); `wave_kind` DGROUP:0x9320; the race bytes DGROUP:0x9eb5,
-// DGROUP:0x9eb4 and DGROUP:0x38c9; `dg_934e` the wave's seconds DGROUP:0x934e:
+// DGROUP:0x9eb4 and DGROUP:0x38c9, the second character of the wave's directory path (':' means a disk
+// directory, core.md); `seconds` the wave's seconds DGROUP:0x934e:
 //  - ESC (0x1b), or 'R' (0x52) only with DGROUP:0x95bc = 0, goes on; any other key is kNone
 //    [BYTES seg11:0x6b7b-0x6b8e];
 //  - in a kind-6 wave with byte DGROUP:0x9eb5 = 0, byte DGROUP:0x9eb4 != 0 and byte DGROUP:0x38c9
 //    != ':' an ESC ends the race [BYTES seg11:0x6b91-0x6bb7];
 //  - otherwise DGROUP:0x95bc != 0 with ESC posts 0x991 when DGROUP:0x934e > 2, else nothing; and
 //    DGROUP:0x95bc = 0 (ESC or 'R') ends the game [BYTES seg11:0x6c33-0x6c67].
-KeyUpExit key_up_exit(std::uint16_t key, std::int16_t dg_95bc, std::int16_t wave_kind, std::uint8_t dg_9eb5,
-                      std::uint8_t dg_9eb4, std::uint8_t dg_38c9, std::int16_t dg_934e);
+KeyUpExit key_up_exit(std::uint16_t key, std::int16_t player_game, std::int16_t wave_kind, std::uint8_t race_over,
+                      std::uint8_t race_started, std::uint8_t path_second_char, std::int16_t seconds);
 
 }  // namespace is::world

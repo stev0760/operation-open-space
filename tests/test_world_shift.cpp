@@ -51,9 +51,9 @@ void team_wave(World& w) {
         ShipRecord& s = w.ship(i);
         s.design_index = static_cast<std::int16_t>(i);
         s.roster_index = static_cast<std::int16_t>(10 + i);
-        s.bec = 1;
-        set_word_at(s, 0xd0, 100 + i);
-        set_word_at(s, 0xd2, 200 + i);
+        s.alive = 1;
+        s.destroyed = lo16(100 + i);
+        s.captured = lo16(200 + i);
         w.ship_object(i).x = static_cast<std::int16_t>(1000 + 100 * i);
         w.ship_object(i).y = static_cast<std::int16_t>(2000 + 100 * i);
     }
@@ -77,10 +77,10 @@ TEST_CASE("shift: WM_KEYUP 'P' latches DGROUP:0x1032 in a player game outside ed
     shift_key_up(w);
     CHECK(shift_words().latch == 0);
     w.player_game = 1;
-    w.w920c = 3;  // [BYTES seg11:0x6dc4-0x6dc9]
+    w.edition = 3;  // [BYTES seg11:0x6dc4-0x6dc9]
     shift_key_up(w);
     CHECK(shift_words().latch == 0);
-    w.w920c = 1;
+    w.edition = 1;
     shift_key_up(w);
     CHECK(shift_words().latch == 1);  // [BYTES seg11:0x6dcd]
     shift_words().latch = 0;
@@ -93,28 +93,28 @@ TEST_CASE("shift: seg11:0xaece makes the next teammate the player, the roster in
     TestShiftHost h;
     WaveGlobals g;
     shift_words().latch = 1;
-    w.w1e84 = 5;
-    w.w1e80 = 6;
+    w.scores_due = 5;
+    w.wave_end_due = 6;
     w.design_ratings[1].captures = 0;
     CHECK(shift_pass(w, v, h, &g) == 1);
     CHECK(shift_words().latch == 0);
     CHECK(w.player == 1);
     CHECK(g.player == 1);
     // +0xd0 / +0xd2 exchanged [BYTES seg11:0xafa9-0xafda]
-    CHECK(word_at(w.ship(0), 0xd0) == 101);
-    CHECK(word_at(w.ship(1), 0xd0) == 100);
-    CHECK(word_at(w.ship(0), 0xd2) == 201);
-    CHECK(word_at(w.ship(1), 0xd2) == 200);
+    CHECK(w.ship(0).destroyed == 101);
+    CHECK(w.ship(1).destroyed == 100);
+    CHECK(w.ship(0).captured == 201);
+    CHECK(w.ship(1).captured == 200);
     // No roster swap: DGROUP:0x931c = the new body's own +0xd6 (correction 61)
     CHECK(w.ship(0).roster_index == 10);
     CHECK(w.ship(1).roster_index == 11);
     CHECK(w.player_roster == 11);
     CHECK(w.design_ratings[1].captures == 1);  // [BYTES seg11:0xaffe]
-    CHECK(w.w1e84 == 0u);
-    CHECK(w.w1e80 == 0u);
+    CHECK(w.scores_due == 0u);
+    CHECK(w.wave_end_due == 0u);
     CHECK(w.play_mode == 1);
     CHECK(g.play_mode == 1);
-    CHECK(w.w951a == 1);
+    CHECK(w.autopilot == 1);
     CHECK(g.autopilot == 1);
     CHECK(v.cam_x == 1000);  // DGROUP:0x6b50 = the old ship's (x, y) [BYTES seg11:0xb05c-0xb070]
     CHECK(v.cam_y == 2000);
@@ -137,7 +137,7 @@ TEST_CASE("shift: the search skips dead, out-of-play and other-team ships and wr
     ViewState v = view();
     TestShiftHost h;
     w.player = 2;
-    w.ship(3).bec = 0;                   // dead [BYTES seg11:0xaf51]
+    w.ship(3).alive = 0;                 // dead [BYTES seg11:0xaf51]
     w.ship_object(0).state = 100;        // off-world [BYTES seg11:0xaf44]
     w.design_ratings[1].team = 4;        // another team [BYTES seg11:0xaf6c-0xaf8b]
     CHECK(perspective_shift(w, v, h) == 0);  // back at the player [BYTES seg11:0xaf96-0xaf9c]
@@ -179,7 +179,7 @@ TEST_CASE("pan: the view travels 96 units a frame to the new ship and arrives wi
     WaveGlobals g;
     // The new player, ship 1, at (2600, 2000); the pan point at (1000, 2000): 200 cells apart.
     w.player = 1;
-    w.w951a = 1;
+    w.autopilot = 1;
     w.play_mode = 1;
     shift_words().saved_mode = 0;  // DGROUP:0x9378, the placement's PlayMode
     w.ship_object(1).x = 2600;
@@ -190,17 +190,17 @@ TEST_CASE("pan: the view travels 96 units a frame to the new ship and arrives wi
     v.cam_x = 1000;
     v.cam_y = 2000;
     int frames = 0;
-    for (; frames < 40 && w.w951a != 0; ++frames) {
+    for (; frames < 40 && w.autopilot != 0; ++frames) {
         ViewInputs in;
         in.player_x = w.ship_object(1).x;
         in.player_y = w.ship_object(1).y;
-        in.autopilot = w.w951a;
+        in.autopilot = w.autopilot;
         in.world = &w;
         in.shift = &h;
         in.frame = &g;
         in.now = 1000;
         recentre(v, in);
-        if (w.w951a != 0) {
+        if (w.autopilot != 0) {
             // (lo16(12 dx) / d) << 3 = 96 while dy = 0 [BYTES seg8:0x186-0x1a1]
             CHECK(v.pan_dx == 96);
             CHECK(v.pan_dy == 0);
@@ -229,7 +229,7 @@ TEST_CASE("pan: PlayMode 2 and 3 make a player game on arrival, and the wrap of 
     ViewState v = view();
     TestShiftHost h;
     w.player = 1;
-    w.w951a = 1;
+    w.autopilot = 1;
     w.player_game = 0;
     w.play_mode = 2;
     shift_words().saved_mode = 3;
@@ -240,7 +240,7 @@ TEST_CASE("pan: PlayMode 2 and 3 make a player game on arrival, and the wrap of 
     CHECK(w.play_mode == 3);    // then DGROUP:0x9378 in every case
     // The wrap: from x = 25590 toward a ship at 100 across the edge (the short way), the step goes
     // past 25600 and wraps to the left [BYTES seg8:0x1bb-0x1c7]
-    w.w951a = 1;
+    w.autopilot = 1;
     w.ship_object(1).x = 1500;
     w.ship_object(1).y = 2000;
     v.cam_x = 25590;
@@ -256,7 +256,7 @@ TEST_CASE("pan: a new ship out of play arms the wave's deadlines; a dead one shi
     ViewState v = view();
     TestShiftHost h;
     w.player = 1;
-    w.w951a = 1;
+    w.autopilot = 1;
     v.cam_x = 1000;
     v.cam_y = 2000;
     w.ship_object(1).x = 9000;
@@ -264,13 +264,13 @@ TEST_CASE("pan: a new ship out of play arms the wave's deadlines; a dead one shi
     w.ship_object(1).state = 1;
     pan_view(v, w, h, nullptr, 500);
     CHECK(w.player == 1);
-    CHECK(w.w1e80 == 2500u);  // [BYTES seg8:0x225-0x22f]
-    CHECK(w.w1e84 == 2000u);  // [BYTES seg8:0x233-0x244]
+    CHECK(w.wave_end_due == 2500u);  // [BYTES seg8:0x225-0x22f]
+    CHECK(w.scores_due == 2000u);  // [BYTES seg8:0x233-0x244]
     // Alive = 0 in play: the search runs and moves on to ship 2
     w.ship_object(1).state = 0;
-    w.ship(1).bec = 0;
-    w.w1e80 = w.w1e84 = 0;
+    w.ship(1).alive = 0;
+    w.wave_end_due = w.scores_due = 0;
     pan_view(v, w, h, nullptr, 500);
     CHECK(w.player == 2);
-    CHECK(w.w1e80 == 0u);
+    CHECK(w.wave_end_due == 0u);
 }

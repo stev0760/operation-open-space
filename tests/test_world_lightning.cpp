@@ -26,7 +26,7 @@ constexpr int kPoolBattery = 6;  // pool 6, the launched weapons (missile.h kPoo
 struct Dispatch {
     int tp, tr, xp, xr;
     std::int16_t amount;
-    std::int16_t a943, c943;  // DGROUP:0x943a / 0x943c at the call
+    std::int16_t collider_pool, collider_rec;  // DGROUP:0x943a / 0x943c at the call
 };
 
 struct Host : LightningHost {
@@ -35,8 +35,8 @@ struct Host : LightningHost {
     std::vector<int> bk;
     std::uint32_t time = 0x4321;
     std::int16_t team_word = 0;
-    std::int16_t* a943 = nullptr;
-    std::int16_t* c943 = nullptr;
+    std::int16_t* collider_pool = nullptr;
+    std::int16_t* collider_rec = nullptr;
     World* w = nullptr;
     std::int8_t set_target_charge = -128;  // a value the "on_damage" writes during the dispatch
     void sound(int id, int a, int b, int mode) override {
@@ -44,9 +44,9 @@ struct Host : LightningHost {
                       std::to_string(mode));
     }
     std::int16_t dispatch(int tp, int tr, int xp, int xr, std::int16_t amount) override {
-        hits.push_back({tp, tr, xp, xr, amount, *a943, *c943});
+        hits.push_back({tp, tr, xp, xr, amount, *collider_pool, *collider_rec});
         log.push_back("dispatch");
-        if (set_target_charge != -128 && w) w->pools.rec(tp, tr).b50 = static_cast<std::uint8_t>(set_target_charge);
+        if (set_target_charge != -128 && w) w->pools.rec(tp, tr).charge = static_cast<std::uint8_t>(set_target_charge);
         return 0;
     }
     void icon_overlay(int icon, int k) override {
@@ -71,28 +71,28 @@ struct Rig {
     WeaponWords words;
     ShotState shots;
     RecordingBlitter out;
-    std::int16_t a943 = 0, c943 = 0;
+    std::int16_t collider_pool = 0, collider_rec = 0;
     LightningCtx c{w, bolt, host, rng, words};
     Rig() {
         c.out = &out;
-        c.dg_943a = &a943;
-        c.dg_943c = &c943;
+        c.collider_pool = &collider_pool;
+        c.collider_rec = &collider_rec;
         c.shots = &shots;
-        host.a943 = &a943;
-        host.c943 = &c943;
+        host.collider_pool = &collider_pool;
+        host.collider_rec = &collider_rec;
         host.w = &w;
         words.set_word(kWeaponLightning, kWordLightningCost, 20);  // W(3)+0x2e [BYTES seg10:0x20bf]
         w.W = 640;
         w.H = 400;
         w.player = 0;
         ShipRecord& s = w.ships[0];
-        s.slots_cb() = 2;
+        s.slots = 2;
         s.weapon[1] = kWeaponLightning;
         s.fuel = 1000;
         s.design_index = 0;
         ObjectRecord& u = put(kPoolShips, 0, 8000, 8000, 325);
         u.frame = 0;
-        u.b50 = 108;
+        u.charge = 108;
         shots.mx(0, 0) = 0;
         shots.my(0, 0) = -2;
     }
@@ -241,9 +241,9 @@ TEST_CASE("lightning: the gate and the fee (claims 10, 14; O9)") {
 
 TEST_CASE("lightning: a battery missile's launcher zap (claim 15)") {
     Rig r;
-    r.words.set_word(14, 0x1e, 300);  // W(14)+0x1e, the lifetime
+    r.words.set_word(14, ww::kLifetime, 300);  // W(14)+0x1e, the lifetime
     ObjectRecord& m = r.put(kPoolBattery, 0, 8000, 9600, 20);  // 200 cells below the player
-    m.b50 = 30;   // R = 120... too short: the player is 200 cells away
+    m.charge = 30;   // R = 120... too short: the player is 200 cells away
     m.frame = 0;  // facing up, toward the player
     MissileSlot& e = r.w.pools.missile(0);
     e.weapon = 14;
@@ -252,7 +252,7 @@ TEST_CASE("lightning: a battery missile's launcher zap (claim 15)") {
     e.age = 40;
     CHECK(lightning_search(r.c, kPoolBattery, 0).pool == -1);
     CHECK(e.age == 40);
-    m.b50 = 60;  // R = 240: the player, its launcher, is the pick
+    m.charge = 60;  // R = 240: the player, its launcher, is the pick
     const SearchResult s = lightning_search(r.c, kPoolBattery, 0);
     CHECK(s.pool == kPoolShips);
     CHECK(s.rec == 0);
@@ -282,10 +282,10 @@ TEST_CASE("lightning: the player's strike: sound, bolt, dispatch and the charges
     CHECK(d.xp == kPoolShips);
     CHECK(d.xr == 0);
     CHECK(d.amount == 2054);  // 108 / 2 + 2000: the dispatcher deals 54 with its flag
-    CHECK(d.a943 == kPoolShips);
-    CHECK(d.c943 == 0);
-    CHECK(rock.b50 == 64);           // lo8(3·108 / 5)
-    CHECK(r.player().b50 == 72);     // 108 - 108 / 3
+    CHECK(d.collider_pool == kPoolShips);
+    CHECK(d.collider_rec == 0);
+    CHECK(rock.charge == 64);           // lo8(3·108 / 5)
+    CHECK(r.player().charge == 72);     // 108 - 108 / 3
     // The bolt: from the muzzle (8000, 7984) to the rock's centre (8005, 6405), on the screen
     // (125, 248) to (125, 50).
     REQUIRE(!r.bolt.shape.main.empty());
@@ -312,7 +312,7 @@ TEST_CASE("lightning: the amount mapping and a rock's full discharge (claims 21,
     for (const Case k : {Case{108, 2054}, Case{3, 2001}, Case{1, 2000}, Case{0, 2000}, Case{-1, 2000}, Case{-4, 1998}}) {
         CAPTURE(k.charge);
         Rig r;
-        r.player().b50 = static_cast<std::uint8_t>(k.charge);
+        r.player().charge = static_cast<std::uint8_t>(k.charge);
         r.put(kPoolRocks, 0, 8000, 7200, 350);
         lightning_strike(r.c, kPoolShips, 0, kPoolRocks, 0);
         REQUIRE(r.host.hits.size() == 1);
@@ -321,14 +321,14 @@ TEST_CASE("lightning: the amount mapping and a rock's full discharge (claims 21,
     // A charged rock strikes: A = 64, all of it leaves the rock; the target takes 38.
     Rig r;
     ObjectRecord& src = r.put(kPoolRocks, 0, 8000, 7200, 1400);
-    src.b50 = 64;
+    src.charge = 64;
     src.extent = 6;
     ObjectRecord& dst = r.put(kPoolRocks, 1, 8000, 6400, 350);
     lightning_strike(r.c, kPoolRocks, 0, kPoolRocks, 1);
     REQUIRE(r.host.hits.size() == 1);
     CHECK(r.host.hits[0].amount == 2032);
-    CHECK(dst.b50 == 38);
-    CHECK(src.b50 == 0);
+    CHECK(dst.charge == 38);
+    CHECK(src.charge == 0);
     // Its bolt starts at the rock's centre (x + extent / 2): (8003, 7203) on the screen (125, 150).
     CHECK(r.bolt.shape.main.front() == is::shell::BoltPoint{125, 150});
     // The rock chain of s7-ring.md: 64 -> 38 -> 22 -> 13 -> 7 -> 4 -> 2 -> 1 -> 0.
@@ -344,20 +344,20 @@ TEST_CASE("lightning: a ship target keeps its charge; a tank's is rewritten afte
     {
         Rig r;
         ObjectRecord& src = r.put(kPoolRocks, 0, 8000, 7200, 1400);
-        src.b50 = 50;
-        r.player().b50 = 9;
+        src.charge = 50;
+        r.player().charge = 9;
         lightning_strike(r.c, kPoolRocks, 0, kPoolShips, 0);
-        CHECK(r.player().b50 == 9);
-        CHECK(src.b50 == 0);
+        CHECK(r.player().charge == 9);
+        CHECK(src.charge == 0);
     }
     {
         Rig r;
         ObjectRecord& src = r.put(kPoolRocks, 0, 8000, 7200, 1400);
-        src.b50 = 50;
+        src.charge = 50;
         ObjectRecord& tank = r.put(kPool4, 0, 8000, 6400, 100);
         r.host.set_target_charge = 5;  // the tank's on_damage: max(1, damage / 10)
         lightning_strike(r.c, kPoolRocks, 0, kPool4, 0);
-        CHECK(tank.b50 == 30);  // lo8(3·50 / 5), written after the dispatch
+        CHECK(tank.charge == 30);  // lo8(3·50 / 5), written after the dispatch
     }
 }
 
@@ -366,17 +366,17 @@ TEST_CASE("lightning: a team-7 ship source clears both charges (claim 25)") {
     r.host.team_word = 7;
     ObjectRecord& rock = r.put(kPoolRocks, 0, 8000, 7200, 350);
     lightning_strike(r.c, kPoolShips, 0, kPoolRocks, 0);
-    CHECK(rock.b50 == 0);
-    CHECK(r.player().b50 == 0);
+    CHECK(rock.charge == 0);
+    CHECK(r.player().charge == 0);
     // A ship target too.
     Rig s;
     s.host.team_word = 7;
     ObjectRecord& other = s.put(kPoolShips, 1, 8000, 7200, 300);
-    other.b50 = 40;
+    other.charge = 40;
     s.w.ships[1].design_index = 1;
     lightning_strike(s.c, kPoolShips, 0, kPoolShips, 1);
-    CHECK(other.b50 == 0);
-    CHECK(s.player().b50 == 0);
+    CHECK(other.charge == 0);
+    CHECK(s.player().charge == 0);
 }
 
 TEST_CASE("lightning: refusals: a pending bolt and a bad record (claims 16, 17)") {
@@ -401,7 +401,7 @@ TEST_CASE("lightning: refusals: a pending bolt and a bad record (claims 16, 17)"
 TEST_CASE("lightning: a virus bolt: its rand() after the bolt's, the icon's infection, the amount") {
     Rig r;
     ObjectRecord& virus = r.put(kPool9, 0, 8000, 8000, 50);
-    virus.b50 = 50;
+    virus.charge = 50;
     virus.extent = 0;
     r.put(kPoolIcons, 0, 8000, 7200, 160);
     lightning_strike(r.c, kPool9, 0, kPoolIcons, 0);
@@ -419,18 +419,18 @@ TEST_CASE("lightning: a virus bolt: its rand() after the bolt's, the icon's infe
     CHECK(r.host.log[1] == "overlay 0 0");  // seg7:0x2512(icon, 0) before the dispatch
     CHECK(r.host.log[2] == "dispatch");
     CHECK(r.host.hits[0].amount == A / 2 + 2000);
-    CHECK(r.w.pools.rec(kPoolIcons, 0).b50 == static_cast<std::uint8_t>((3 * A) / 5));
-    CHECK(virus.b50 == static_cast<std::uint8_t>(50 - A));
+    CHECK(r.w.pools.rec(kPoolIcons, 0).charge == static_cast<std::uint8_t>((3 * A) / 5));
+    CHECK(virus.charge == static_cast<std::uint8_t>(50 - A));
     // Green pens for a pool-9 source.
     for (const BlitCall& p : pens_created(r.out)) CHECK(p.rop == kBoltVirusPen);
     // A virus at charge 2: A = r % 1 + 0 = 0, a plain 2000, the charge stays 2 (O8).
     Rig t;
-    t.put(kPool9, 0, 8000, 8000, 50).b50 = 2;
+    t.put(kPool9, 0, 8000, 8000, 50).charge = 2;
     t.put(kPoolRocks, 0, 8000, 7200, 350);
     lightning_strike(t.c, kPool9, 0, kPoolRocks, 0);
     REQUIRE(t.host.hits.size() == 1);
     CHECK(t.host.hits[0].amount == 2000);
-    CHECK(t.w.pools.rec(kPool9, 0).b50 == 2);
+    CHECK(t.w.pools.rec(kPool9, 0).charge == 2);
 }
 
 TEST_CASE("lightning: a virus with charge -1, 0 or 1 skips the faulting division (ruling R1, O8)") {
@@ -440,16 +440,16 @@ TEST_CASE("lightning: a virus with charge -1, 0 or 1 skips the faulting division
         CAPTURE(ch);
         Rig r;
         ObjectRecord& virus = r.put(kPool9, 0, 8000, 8000, 50);
-        virus.b50 = static_cast<std::uint8_t>(ch);
+        virus.charge = static_cast<std::uint8_t>(ch);
         ObjectRecord& icon = r.put(kPoolIcons, 0, 8000, 7200, 160);
-        icon.b50 = 7;
+        icon.charge = 7;
         CHECK(lightning_strike(r.c, kPool9, 0, kPoolIcons, 0) == StrikeOutcome::kGuarded);
         CHECK(r.host.hits.empty());           // no dispatch
-        CHECK(icon.b50 == 7);                 // the target's charge unchanged
-        CHECK(virus.b50 == static_cast<std::uint8_t>(ch));  // the source's unchanged
+        CHECK(icon.charge == 7);                 // the target's charge unchanged
+        CHECK(virus.charge == static_cast<std::uint8_t>(ch));  // the source's unchanged
         REQUIRE(r.host.log.size() == 2);
         CHECK(r.host.log[1] == "overlay 0 0");  // the infection takes no A
-        CHECK(r.a943 == kPool9);              // DGROUP:0x943a / 0x943c take no A either
+        CHECK(r.collider_pool == kPool9);     // DGROUP:0x943a / 0x943c take no A either
         CHECK(r.bolt.pending > 0);            // the bolt was drawn before
         // The virus's rand() was drawn: one past the bolt's.
         is::shell::Rng ref;
@@ -534,7 +534,7 @@ TEST_CASE("lightning: the second thunder at the bolt's first point when DGROUP:0
     }
     {
         Rig r;
-        r.put(kPool9, 0, 8000, 8000, 50).b50 = 50;
+        r.put(kPool9, 0, 8000, 8000, 50).charge = 50;
         r.put(kPoolRocks, 0, 8000, 7200, 350);
         lightning_strike(r.c, kPool9, 0, kPoolRocks, 0);
         bolt_frame(r.c, 1);
@@ -613,7 +613,7 @@ TEST_CASE("lightning: the visibility pass's discharge gates (claim 27, O7)") {
         v.active_count = 1;
         VisibilityGlobals g;
         VisibilityHost h;
-        h.seg11_9fdc = [&](int pool, int rec) { calls.push_back({pool, rec}); };
+        h.lightning = [&](int pool, int rec) { calls.push_back({pool, rec}); };
         is::shell::Rng rng;
         rng.srand(seed);
         visibility(p, v, g, rng, h);
@@ -627,11 +627,11 @@ TEST_CASE("lightning: the visibility pass's discharge gates (claim 27, O7)") {
             o.mass = 350;
         }
         p.set_in_use(kPoolRocks, 3);
-        p.rec(kPoolRocks, 1).b50 = 20;  // a struck rock
+        p.rec(kPoolRocks, 1).charge = 20;  // a struck rock
         p.rec(kPoolShips, 0).x = 1500;
         p.rec(kPoolShips, 0).y = 1500;
         p.rec(kPoolShips, 0).mass = 325;
-        p.rec(kPoolShips, 0).b50 = 108;  // the ship pool never discharges here
+        p.rec(kPoolShips, 0).charge = 108;  // the ship pool never discharges here
         p.set_in_use(kPoolShips, 1);
         return p;
     };
@@ -654,7 +654,7 @@ TEST_CASE("lightning: the visibility pass's discharge gates (claim 27, O7)") {
         p.rec(kPool4, 0).x = 900;
         p.rec(kPool4, 0).y = 900;
         p.rec(kPool4, 0).mass = 100;
-        p.rec(kPool4, 0).b50 = 3;
+        p.rec(kPool4, 0).charge = 3;
         p.set_in_use(kPool4, 1);
         std::vector<std::pair<int, int>> calls;
         run(p, yes, calls);

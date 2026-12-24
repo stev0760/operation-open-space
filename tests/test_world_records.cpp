@@ -32,32 +32,32 @@ TEST_CASE("world records: object fields quoted in world.md") {
     CHECK(offsetof(ObjectRecord, src_y) == 0x12);
     CHECK(offsetof(ObjectRecord, state) == 0x18);
     CHECK(offsetof(ObjectRecord, on_screen) == 0x1a);
-    CHECK(offsetof(ObjectRecord, w1c) == 0x1c);
+    CHECK(offsetof(ObjectRecord, collided) == 0x1c);
     CHECK(offsetof(ObjectRecord, extent) == 0x20);
     CHECK(offsetof(ObjectRecord, size) == 0x22);
     CHECK(offsetof(ObjectRecord, gap) == 0x24);
     CHECK(offsetof(ObjectRecord, angle) == 0x26);
     CHECK(offsetof(ObjectRecord, frame) == 0x28);
     CHECK(offsetof(ObjectRecord, max_damage) == 0x2c);
-    CHECK(offsetof(ObjectRecord, b2e) == 0x2e);
+    CHECK(offsetof(ObjectRecord, vanish_state) == 0x2e);
     CHECK(offsetof(ObjectRecord, flame) == 0x2f);
     CHECK(offsetof(ObjectRecord, owner_pool) == 0x32);
     CHECK(offsetof(ObjectRecord, owner_rec) == 0x34);
-    CHECK(offsetof(ObjectRecord, w36) == 0x36);
+    CHECK(offsetof(ObjectRecord, held_pool) == 0x36);
     CHECK(offsetof(ObjectRecord, alt_dc) == 0x3c);
     CHECK(offsetof(ObjectRecord, hit_sound) == 0x42);
     CHECK(offsetof(ObjectRecord, mass) == 0x44);
     CHECK(offsetof(ObjectRecord, radar_brush) == 0x46);
     CHECK(offsetof(ObjectRecord, blast_size) == 0x48);
     CHECK(offsetof(ObjectRecord, radar_color) == 0x4c);
-    CHECK(offsetof(ObjectRecord, b50) == 0x50);
+    CHECK(offsetof(ObjectRecord, charge) == 0x50);
     CHECK(offsetof(ObjectRecord, race_status) == 0x51);
-    CHECK(offsetof(ObjectRecord, b53) == 0x53);
-    CHECK(offsetof(ObjectRecord, b54) == 0x54);
+    CHECK(offsetof(ObjectRecord, capturable) == 0x53);
+    CHECK(offsetof(ObjectRecord, fixed) == 0x54);
     CHECK(offsetof(ObjectRecord, on_damage) == 0x5e);
     CHECK(offsetof(ObjectRecord, radar_draw) == 0x62);
     CHECK(offsetof(ObjectRecord, on_destroy) == 0x66);
-    CHECK(offsetof(ObjectRecord, d6a) == 0x6a);
+    CHECK(offsetof(ObjectRecord, cool_at) == 0x6a);
 }
 
 TEST_CASE("world records: effect entry fields") {
@@ -76,22 +76,22 @@ TEST_CASE("world records: effect entry fields") {
 
 TEST_CASE("world records: ship record 0 at the DGROUP addresses of structs.md") {
     auto at = [](std::size_t off) { return ship_field_address(0, static_cast<std::uint16_t>(off)); };
-    CHECK(at(offsetof(ShipRecord, w00)) == 0x7090);
+    CHECK(at(offsetof(ShipRecord, countdown)) == 0x7090);
     CHECK(at(offsetof(ShipRecord, thrusting)) == 0x7092);
     CHECK(at(offsetof(ShipRecord, thrust)) == 0x709c);
     CHECK(at(offsetof(ShipRecord, drag)) == 0x709e);
-    CHECK(at(offsetof(ShipRecord, type)) == 0x70a0);
+    CHECK(at(offsetof(ShipRecord, shield_step)) == 0x70a0);
     CHECK(at(offsetof(ShipRecord, spin)) == 0x70a2);
     CHECK(at(offsetof(ShipRecord, turn)) == 0x70a4);
     CHECK(at(offsetof(ShipRecord, turn_acc)) == 0x70a6);
     CHECK(at(offsetof(ShipRecord, weapon_slot)) == 0x70a8);
     CHECK(at(offsetof(ShipRecord, thrust_mult)) == 0x70ac);
     CHECK(at(offsetof(ShipRecord, fuel)) == 0x70ae);
-    CHECK(at(offsetof(ShipRecord, w26)) == 0x70b6);
-    CHECK(offsetof(ShipRecord, w2a) == 0x2a);
-    CHECK(at(offsetof(ShipRecord, w32)) == 0x70c2);
-    CHECK(at(offsetof(ShipRecord, w34)) == 0x70c4);
-    CHECK(at(offsetof(ShipRecord, w3a)) == 0x70ca);
+    CHECK(at(offsetof(ShipRecord, engine_health)) == 0x70b6);
+    CHECK(offsetof(ShipRecord, thruster_health) == 0x2a);
+    CHECK(at(offsetof(ShipRecord, goal_pool)) == 0x70c2);
+    CHECK(at(offsetof(ShipRecord, goal_rec)) == 0x70c4);
+    CHECK(at(offsetof(ShipRecord, est_app)) == 0x70ca);
     CHECK(at(offsetof(ShipRecord, target_pool)) == 0x70ce);
     CHECK(at(offsetof(ShipRecord, target_rec)) == 0x70d0);
     CHECK(at(offsetof(ShipRecord, design_index)) == 0x70de);
@@ -100,35 +100,35 @@ TEST_CASE("world records: ship record 0 at the DGROUP addresses of structs.md") 
     CHECK(at(offsetof(ShipRecord, anim_last)) == 0x70eb);
     CHECK(at(offsetof(ShipRecord, anim_frame)) == 0x70ec);
     CHECK(at(offsetof(ShipRecord, overthrust_cool)) == 0x70f0);
-    CHECK(at(offsetof(ShipRecord, w72)) == 0x7102);
+    CHECK(at(offsetof(ShipRecord, revenge)) == 0x7102);
     CHECK(at(offsetof(ShipRecord, lockout)) == 0x7114);
-    CHECK(at(offsetof(ShipRecord, d88)) == 0x7118);
+    CHECK(at(offsetof(ShipRecord, entry_time)) == 0x7118);
     CHECK(at(offsetof(ShipRecord, flame_until)) == 0x7120);
     CHECK(at(offsetof(ShipRecord, weapon_count)) == 0x713e);
     CHECK(at(offsetof(ShipRecord, weapon)) == 0x7148);
     CHECK(at(offsetof(ShipRecord, roster_index)) == 0x7166);
     CHECK(at(offsetof(ShipRecord, kill_value)) == 0x7168);
     CHECK(at(offsetof(ShipRecord, laps)) == 0x716a);
-    CHECK(at(offsetof(ShipRecord, be2)) == 0x7172);
+    CHECK(at(offsetof(ShipRecord, tumbling)) == 0x7172);
     CHECK(at(offsetof(ShipRecord, has_flame)) == 0x7174);
     CHECK(at(offsetof(ShipRecord, anim_wrap)) == 0x7176);
-    CHECK(at(offsetof(ShipRecord, be7)) == 0x7177);
-    CHECK(at(offsetof(ShipRecord, be9)) == 0x7179);
-    CHECK(at(offsetof(ShipRecord, beb)) == 0x717b);
-    CHECK(at(offsetof(ShipRecord, bec)) == 0x717c);
-    CHECK(at(offsetof(ShipRecord, bee)) == 0x717e);
-    CHECK(at(offsetof(ShipRecord, radar_hide)) == 0x71d7);
+    CHECK(at(offsetof(ShipRecord, has_cloak)) == 0x7177);
+    CHECK(at(offsetof(ShipRecord, has_shield)) == 0x7179);
+    CHECK(at(offsetof(ShipRecord, no_turn)) == 0x717b);
+    CHECK(at(offsetof(ShipRecord, alive)) == 0x717c);
+    CHECK(at(offsetof(ShipRecord, memory_kind)) == 0x717e);
+    CHECK(at(offsetof(ShipRecord, held_by_ambulance)) == 0x71d7);
     CHECK(at(offsetof(ShipRecord, checkpoint)) == 0x71d8);
-    CHECK(at(offsetof(ShipRecord, due156)) == 0x71e6);
+    CHECK(at(offsetof(ShipRecord, refresh_at)) == 0x71e6);
     // structs.md: the highest operand is the word at DGROUP:0x71e8 (+0x158), record 1 starts at
     // DGROUP:0x71ea, and record 1's +0x94 is DGROUP:0x727e.
-    CHECK(at(offsetof(ShipRecord, due156) + 2) == 0x71e8);
+    CHECK(at(offsetof(ShipRecord, refresh_at) + 2) == 0x71e8);
     CHECK(ship_field_address(1, 0) == 0x71ea);
-    CHECK(ship_field_address(1, offsetof(ShipRecord, d94)) == 0x727e);
+    CHECK(ship_field_address(1, offsetof(ShipRecord, replan_at)) == 0x727e);
     CHECK(ship_field_address(8, 0) == 0x7b60);
     ShipRecord s{};
     s.roster_word(2) = 35;
-    CHECK(s.w2a == 35);
+    CHECK(s.thruster_health == 35);
 }
 
 TEST_CASE("world records: 16-bit helpers") {
@@ -186,10 +186,10 @@ TEST_CASE("world records: pool store") {
         CHECK(p.in_use(k) == 0);
         CHECK(p.rec(k, 9).x == 0);
     }
-    for (int k = kSeg18FirstPool; k < kPoolCount; ++k) CHECK_FALSE(p.exists(k));
-    p.create_seg18();
-    for (int k = kSeg18FirstPool; k < kPoolCount; ++k) CHECK(p.records(k) == 1);
-    p.free_seg18();
+    for (int k = kInnerDemonFirstPool; k < kPoolCount; ++k) CHECK_FALSE(p.exists(k));
+    p.create_inner_demon_pools();
+    for (int k = kInnerDemonFirstPool; k < kPoolCount; ++k) CHECK(p.records(k) == 1);
+    p.free_inner_demon_pools();
     CHECK_FALSE(p.exists(20));
 
     // seg9:0x22b4 reallocates to max(count, 1); the leading records survive, new ones are zero.
@@ -241,10 +241,10 @@ TEST_CASE("world records: roles, operands and image slots") {
     CHECK(wave_roles(true).radar_first == 1);
     CHECK(wave_roles(false).pool5 == 5);
     CHECK(wave_roles(false).rocks == 3);
-    CHECK(seg18_roles().ships == 20);
-    CHECK(seg18_roles().radar_first == 15);
-    CHECK(seg18_roles().pool5 == 17);
-    CHECK(seg18_roles().rocks == 19);
+    CHECK(inner_demon_roles().ships == 20);
+    CHECK(inner_demon_roles().radar_first == 15);
+    CHECK(inner_demon_roles().pool5 == 17);
+    CHECK(inner_demon_roles().rocks == 19);
 
     CHECK(pool_rec(14, 0) == 0x0e00);
     CHECK(pool_of(pool_rec(14, 3)) == 14);
@@ -258,7 +258,7 @@ TEST_CASE("world records: roles, operands and image slots") {
     CHECK(ship_image_slot(2, s) == 0x2a);
     s.has_flame = 0;
     CHECK(ship_image_slot(2, s) == 0x2d);
-    CHECK(type_cells_by_heading(0));
-    CHECK(type_cells_by_heading(7));
-    CHECK_FALSE(type_cells_by_heading(3));
+    CHECK(cells_by_heading(0));
+    CHECK(cells_by_heading(7));
+    CHECK_FALSE(cells_by_heading(3));
 }

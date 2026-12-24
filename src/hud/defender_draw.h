@@ -46,9 +46,9 @@ struct PoolPicture {
     int brush = -1;  // pool 2: the DGROUP:0x576c index E.state + DGROUP:0xb6a (-1 outside 0 ... 19)
 };
 // The picture of pool `in.pool` 2 or 9 from plan_cell's inputs (x, y, scale, the record's
-// extent, size, gap, src_y and its word +0x28 in `obj_w28`), with entry k's state (DGROUP:0x52fe +
+// extent, size, gap, src_y and its word +0x28 in `obj_frame`), with entry k's state (DGROUP:0x52fe +
 // 0x24·rec) and DGROUP:0xb6a for pool 2. Another pool gives no picture.
-PoolPicture plan_pool_picture(const CellInputs& in, int entry_state, int b6a);
+PoolPicture plan_pool_picture(const CellInputs& in, int entry_state, int colour_offset);
 
 // seg3:0xf4's texts for a pool-2 and a pool-9 target (read for this track [BYTES seg3:0x1b1-0x1c6
 // seg3:0x2f0-0x393 seg3:0x3d7-0x3db seg3:0x40b-0x428]): DGROUP:0x960a and DGROUP:0x9628 are first
@@ -63,7 +63,7 @@ PoolPicture plan_pool_picture(const CellInputs& in, int entry_state, int b6a);
 // and DGROUP:0x8718 = the buffer [BYTES seg3:0x41f-0x428]. [ORACLE ships-0006] shows "Defender /
 // SKY TALON" for the player's defender; [ORACLE hazards-0001] "Virus".
 struct TargetLines {
-    std::string t9628, t8718, t960a;
+    std::string target_title, target_name, target_affiliation;
 };
 // `name154`, `name152` and `s2210` are the loaded strings as they are; `owner_design` the owner
 // ship's design name (used for an owner pool other than 0).

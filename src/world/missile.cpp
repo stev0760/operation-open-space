@@ -4,13 +4,12 @@
 #include <cstddef>
 
 #include "world/effects.h"
+#include "world/pilot.h"
 #include "world/pods.h"
 #include "world/shots.h"
 #include "world/view.h"
 
 namespace is::world {
-
-namespace ww = wofs;
 
 MissileState& missile_state() {
     static MissileState s;
@@ -70,8 +69,8 @@ std::int16_t turn_toward(const TurnArgs& a, std::int16_t wave_kind, const ShipTa
     // A ship: byte +0xeb, or ship word +0x10 in 1 ... 6, keeps the heading [BYTES seg13:0xd7a-0xda3]
     if (a.ship > -1 && a.ship < kShipCount) {
         const ShipRecord& s = ships[static_cast<std::size_t>(a.ship)];
-        if (s.beb != 0) return cur;
-        if (s.type > 0 && s.type < 7) return cur;
+        if (s.no_turn != 0) return cur;
+        if (s.shield_step > 0 && s.shield_step < 7) return cur;
     }
     // [BYTES seg13:0xda5-0xdb4]
     const std::int16_t my = sar16(a.my, 3), ty = sar16(a.ty, 3);
@@ -205,9 +204,9 @@ std::uint16_t threat(MissileCtx& c, const VisibilityGlobals* vis, int pool, int 
     std::int16_t goal_pool = -1, goal_rec = -1, goal_mode = 0;
     if (pool == c.g.ship_pool) {
         const ShipRecord& S = ship_at(w, rec);
-        goal_pool = S.w32;  // DGROUP:0x70c2 [BYTES seg13:0x109d]
-        goal_rec = S.w34;   // [BYTES seg13:0x10a4]
-        goal_mode = S.w38;  // [BYTES seg13:0x10ab]
+        goal_pool = S.goal_pool;  // DGROUP:0x70c2 [BYTES seg13:0x109d]
+        goal_rec = S.goal_rec;  // [BYTES seg13:0x10a4]
+        goal_mode = S.goal_act;  // [BYTES seg13:0x10ab]
     } else if (pool == kPoolMissiles) {
         const MissileSlot& E = w.pools.missile(rec);
         goal_pool = E.target_pool;  // [BYTES seg13:0x10c2]
@@ -261,7 +260,7 @@ std::uint16_t threat(MissileCtx& c, const VisibilityGlobals* vis, int pool, int 
             if (score >= 120) continue;
         }
         // A race wave with byte DGROUP:0x9eb5 = 0 rejects pool 8 (M6) [BYTES seg13:0x12a5-0x12b7]
-        if (c.g.wave_kind == 6 && c.g.dg_9eb5 == 0 && cp == 8) continue;
+        if (c.g.wave_kind == 6 && c.g.race_over == 0 && cp == 8) continue;
         best = score;  // [BYTES seg13:0x12b9-0x12c8]
         best_pool = cp;
         best_rec = cr;
@@ -345,7 +344,7 @@ void missile_fire(MissileCtx& c, int m, int id, const std::function<void(int poo
         if (T.state == 0 && T.on_screen != 0 && facing(T)) fire = true;
     }
     if (!fire) return;  // [BYTES seg12:0x6681-0x6685]
-    switch (W.word(id, ww::kW14)) {  // [BYTES seg12:0x668b-0x66f7]
+    switch (W.word(id, ww::kPayload)) {  // [BYTES seg12:0x668b-0x66f7]
     case 1:
         c.h.pool5_shot(kPoolMissiles, m, M.frame, 0xb, 5);  // a FIREBALL [BYTES seg12:0x6691-0x66a7]
         break;
@@ -354,7 +353,7 @@ void missile_fire(MissileCtx& c, int m, int id, const std::function<void(int poo
         break;
     case 3:
         // Signed byte +0x50 > 0x19 [BYTES seg12:0x66d7-0x66dc]
-        if (static_cast<std::int8_t>(obj(w, kPoolMissiles, m).b50) > 0x19)
+        if (static_cast<std::int8_t>(obj(w, kPoolMissiles, m).charge) > 0x19)
             c.h.lightning(kPoolMissiles, m);  // seg11:0x9fdc(6, m), cdecl [BYTES seg12:0x66de-0x66e8]
         break;
     case 4:
@@ -372,15 +371,15 @@ void weapon_system(MissileCtx& c) {
     const WeaponWords& W = c.st.words;
     const int pl = c.g.player;
     ShipRecord& s = ship_at(w, pl);
-    if (s.bea != 0 || s.be8 != 0) return;               // [BYTES seg11:0xac97 seg11:0xac9e]
-    if (obj(w, c.g.ship_pool, pl).b2e != 0) return;     // [BYTES seg11:0xacb5]
+    if (s.shielded != 0 || s.cloaked != 0) return;      // [BYTES seg11:0xac97 seg11:0xac9e]
+    if (obj(w, c.g.ship_pool, pl).vanish_state != 0) return;     // [BYTES seg11:0xacb5]
     // w = (int8) byte +0xb8 + word +0x18 (cbw) [BYTES seg11:0xacc5 seg11:0xacc9 seg11:0xaccd]
-    int wpn = sbyte_at(s, 0xb8 + s.weapon_slot);
+    int wpn = ship_sb(s, pw::kWeapon0 + s.weapon_slot);
     // Claim 7 as corrected [BYTES seg11:0xacd1 seg11:0xacd8 seg11:0xacdf]
-    if (W.word(wpn, ww::kAggression) == 0 && s.w32 != 9) w.w9432 = add16(w.w9432, 3);
-    c.h.capture_count(pl, 4);    // seg13:0x4eec(player, 4) [BYTES seg11:0xace4-0xacef]
-    c.w.w8e28 = c.g.now;         // DGROUP:0x8e28, World::w8e28 [BYTES seg11:0xacf2 seg11:0xacfa]
-    wpn = sbyte_at(s, 0xb8 + s.weapon_slot);  // re-read [BYTES seg11:0xacfe-0xad0d]
+    if (W.word(wpn, ww::kAggression) == 0 && s.goal_pool != 9) w.violence = add16(w.violence, 3);
+    c.h.seg13_4eec(pl, 4);       // seg13:0x4eec(player, 4) [BYTES seg11:0xace4-0xacef]
+    c.w.player_fired_time = c.g.now;  // DGROUP:0x8e28, World::player_fired_time [BYTES seg11:0xacf2 seg11:0xacfa]
+    wpn = ship_sb(s, pw::kWeapon0 + s.weapon_slot);  // re-read [BYTES seg11:0xacfe-0xad0d]
     if (W.word(wpn, ww::kKind) != 0) {        // [BYTES seg11:0xad10 seg11:0xad17-0xad24]
         launch(c, pl, c.g.ship_pool, wpn);
         return;
@@ -418,11 +417,11 @@ void grown_template(Pools& p, int m, int w) {
     r.blast_size = 5;
     r.radar_draw.set(kRadarSmall);
     r.on_damage.set(kDamageGeneric);
-    r.b53 = w == 16 ? 1 : 0;
-    r.b54 = 0;
+    r.capturable = w == 16 ? 1 : 0;
+    r.fixed = 0;
     r.owner_pool = -1;
     r.src_y = r.gap;  // 0 in the zeroed record
-    r.b2e = 0;
+    r.vanish_state = 0;
     p.missile(m).weapon = -1;
 }
 
@@ -438,7 +437,7 @@ void front_launch(MissileCtx& c, ObjectRecord& M, const ObjectRecord& L, int s, 
     M.vx = shl16(wrapped_heading_dx(f), 2);  // [BYTES seg11:0x87b7-0x87c5]
     M.vy = shl16(wrapped_heading_dy(f), 2);  // [BYTES seg11:0x87d8-0x87df]
     if (pool == c.g.ship_pool)  // dword +0xa0 = frame# + 36: the gun waits 41 frames [BYTES seg11:0x87e3-0x8803]
-        set_ship_dword(ship_at(c.w, s), 0xa0, c.g.game_frames + 0x24u);
+        ship_at(c.w, s).last_shot_frame.set(c.g.game_frames + 0x24u);
 }
 
 // seg11:0x881d-0x8979, the rear launch of a ship (weapons 9, 10, 16) (verified claims 19, 20,
@@ -514,7 +513,7 @@ void aim_kind5(MissileCtx& c, ObjectRecord& M, int s, int pool, int w, int m) {
                     // The other-ship rules (R4: plain conditions on the records; seg13:0x2688
                     // is MissileHost::relation, M5) [BYTES seg11:0x8420-0x844a seg11:0x82c1-0x8312]
                     const ShipRecord& Ls = ship_at(wd, s);
-                    if (Ls.w32 == ships && Ls.w34 == R) {
+                    if (Ls.goal_pool == ships && Ls.goal_rec == R) {
                         d = idiv16(d, 6);
                     } else if (c.h.relation(s, R) > 150 ||
                                c.h.team(wd, ship_at(wd, R).design_index) ==
@@ -598,10 +597,10 @@ void launch(MissileCtx& c, int s, int pool, int w) {
         ok = false;
         if (ship_launcher) {
             ShipRecord& S = ship_at(wd, s);
-            const int n = static_cast<std::int8_t>(S.slots_cb());
+            const int n = static_cast<std::int8_t>(S.slots);
             for (int l = 1; l < n; ++l) {
-                if (sbyte_at(S, 0xb8 + l) != w) continue;
-                if (sbyte_at(S, 0xae + l) > 0 && Ww(ww::kFuel) == 0) {
+                if (ship_sb(S, pw::kWeapon0 + l) != w) continue;
+                if (ship_sb(S, pw::kWeaponCount0 + l) > 0 && Ww(ww::kFuel) == 0) {
                     ok = true;
                 } else if (Ww(ww::kFuel) > 0 && (pool != 14 || Ww(ww::kFuel) < S.fuel)) {
                     ok = true;  // the literal 14 [BYTES seg11:0x7ddf]
@@ -629,7 +628,7 @@ void launch(MissileCtx& c, int s, int pool, int w) {
         if (ship_launcher) {
             ShipRecord& S = ship_at(wd, s);
             if (Ww(ww::kFuel) == 0) {
-                set_byte_at(S, 0xae + slot, sbyte_at(S, 0xae + slot) - 1);  // [BYTES seg11:0x7e7b]
+                set_ship_b(S, pw::kWeaponCount0 + slot, lo8(ship_sb(S, pw::kWeaponCount0 + slot) - 1));  // [BYTES seg11:0x7e7b]
             } else {
                 const std::int16_t f = sub16(S.fuel, Ww(ww::kFuel));
                 S.fuel = f < 0 ? std::int16_t{0} : f;  // jns [BYTES seg11:0x7e8e-0x7e96]
@@ -649,9 +648,9 @@ void launch(MissileCtx& c, int s, int pool, int w) {
         // The target [BYTES seg11:0x7efb-0x7f5d] (claims 21, 22)
         if (Ww(ww::kKind) == 2 && ship_launcher) {
             ShipRecord& S = ship_at(wd, s);
-            if (s != c.g.player || c.g.demo == 0)
-                c.h.choose_target(s, static_cast<std::uint16_t>(S.w32) |
-                                         (static_cast<std::uint32_t>(static_cast<std::uint16_t>(S.w34)) << 16));
+            if (s != c.g.player || c.g.player_game == 0)
+                c.h.choose_target(s, static_cast<std::uint16_t>(S.goal_pool) |
+                                         (static_cast<std::uint32_t>(static_cast<std::uint16_t>(S.goal_rec)) << 16));
             E.target_pool = S.target_pool;
             E.target_rec = S.target_rec;
             E.lock = 0;
@@ -660,7 +659,7 @@ void launch(MissileCtx& c, int s, int pool, int w) {
             E.lock = 0;
         }
         M.state = 0;  // [BYTES seg11:0x7f69]
-        M.b2e = 0;    // [BYTES seg11:0x7f73]
+        M.vanish_state = 0;    // [BYTES seg11:0x7f73]
         // The cell [BYTES seg11:0x7f78-0x7fe7] (claim 23)
         const std::int16_t cell = Ww(ww::kCell);
         const int sz = c.g.size;
@@ -677,7 +676,7 @@ void launch(MissileCtx& c, int s, int pool, int w) {
         // [BYTES seg11:0x7ff5-0x8031] (claim 24)
         M.extent = shl16(cell, 3);
         M.blast_size = Ww(ww::kBlast);
-        M.b50 = 0;
+        M.charge = 0;
         M.mass = Ww(ww::kMass);
         M.max_damage = Ww(ww::kMaxDamage);
         M.damage = 0;
@@ -701,7 +700,7 @@ void launch(MissileCtx& c, int s, int pool, int w) {
         // [BYTES seg11:0x80e1-0x8113]
         M.on_destroy.set(Ww(ww::kEnd) == 4 || Ww(ww::kEnd) == 6 ? kDestroyPickup : kDestroyGeneric);
         if (w == 16) {  // [BYTES seg11:0x8119-0x8181] (verified claim 9)
-            M.b53 = 1;  // [BYTES seg11:0x8127]
+            M.capturable = 1;  // [BYTES seg11:0x8127]
             // Every ship k < DGROUP:0x9316 (signed: the last ship is left out, `state` not
             // tested) whose design word DGROUP:0x970a + 0xad·(ship +0x4e) is 7 chases the
             // doughnut: words +0x06 = 6, +0x08 = m, +0x3a = 2, +0x36 = 2, dword +0x94 = now +
@@ -709,14 +708,14 @@ void launch(MissileCtx& c, int s, int pool, int w) {
             for (int k = 0; k < c.g.last_ship; ++k) {
                 ShipRecord& S = ship_at(wd, k);
                 if (c.h.team(wd, S.design_index) != 7) continue;  // [BYTES seg11:0x813e-0x814e]
-                S.w06 = 6;                                          // [BYTES seg11:0x8150]
-                S.w08 = static_cast<std::int16_t>(m);               // [BYTES seg11:0x8159]
-                S.w3a = 2;                                          // [BYTES seg11:0x8160]
-                S.w36 = 2;                                          // [BYTES seg11:0x8164]
-                S.d94.set(c.g.now + 100u);                          // [BYTES seg11:0x8168-0x8172]
+                S.est_pool = 6;                                     // [BYTES seg11:0x8150]
+                S.est_rec = static_cast<std::int16_t>(m);           // [BYTES seg11:0x8159]
+                S.est_app = 2;                                      // [BYTES seg11:0x8160]
+                S.est_act = 2;                                      // [BYTES seg11:0x8164]
+                S.replan_at.set(c.g.now + 100u);                    // [BYTES seg11:0x8168-0x8172]
             }
         } else {
-            M.b53 = 0;  // [BYTES seg11:0x8181]
+            M.capturable = 0;  // [BYTES seg11:0x8181]
         }
         // The placement [BYTES seg11:0x818a seg11:0x86bf-0x8818] (claim 25; verify Omission 6:
         // a ship launcher with W+0x04 outside 1, 2 gets no placement)
@@ -736,7 +735,7 @@ void launch(MissileCtx& c, int s, int pool, int w) {
         E.launcher_rec = static_cast<std::int16_t>(s);
         // The sounds [BYTES seg11:0x89d6-0x8a02] (claim 30)
         if (ship_launcher && s == c.g.player) c.h.sound_reset();  // seg10:0x744c(0x69)
-        c.h.sound_7944(Ww(ww::kSound), kPoolMissiles, m, 1);
+        c.h.launch_sound(Ww(ww::kSound), kPoolMissiles, m, 1);
         break;  // launched: NEXT falls out [BYTES seg11:0x8a05]
     }
     recount_in_use(p, kPoolMissiles);  // seg7:0x2080(6, -1) [BYTES seg11:0x8a13-0x8a17]
@@ -762,7 +761,7 @@ void retarget(MissileCtx& c, std::int16_t range, int m) {
     const ObjectRecord& M = obj(w, kPoolMissiles, m);
     const int ships = c.g.ship_pool;
     for (int pl = 0; pl <= ships && pl < kPoolCount; ++pl) {  // [BYTES seg12:0x74e-0x777]
-        if (W.word(id, ww::kW14) == 1 && pl == c.g.pool5) continue;
+        if (W.word(id, ww::kPayload) == 1 && pl == c.g.pool5) continue;
         if (pl == 2) continue;
         for (int r = 0; r < p.in_use(pl) && r < p.records(pl); ++r) {  // [BYTES seg12:0x635-0x643]
             if (pl == kPoolMissiles && r == m) continue;                 // [BYTES seg12:0x646-0x64f]
@@ -826,7 +825,7 @@ void steer(MissileCtx& c, int m) {
         alt = true;
     }
     // A cloaked ship target jitters [BYTES seg12:0x874-0x8a8]
-    if (E.target_pool == c.g.ship_pool && !alt && ship_at(w, E.target_rec).be8 != 0 &&
+    if (E.target_pool == c.g.ship_pool && !alt && ship_at(w, E.target_rec).cloaked != 0 &&
         W.word(id, ww::kCloak) == 0)
         jit = 1;
     // Two rand() on every call, x then y [BYTES seg12:0x8ad-0x8dc] (claim 58)
@@ -884,7 +883,7 @@ void end_pod_destroyed(CollideCtx& x, int pool, int rec) {
     d.erase = [&x](int px, int py, int pw, int ph) { x.h.erase(px, py, pw, ph); };
     d.puff = [&x](int pp, int pr, int arg) { x.h.puff(pp, pr, arg); };
     d.to_screen = [&x](std::int16_t wx, std::int16_t wy) {
-        return world_to_screen(x.view, wx, wy, x.g.wave_kind, x.g.dg_9eb5, x.g.dg_9130);
+        return world_to_screen(x.view, wx, wy, x.g.wave_kind, x.g.race_over, x.g.inner_demon);
     };
     pod_destroyed(x.w, pool, rec, d);
 }
@@ -901,8 +900,8 @@ void move_pool6(MissileCtx& c, UpdateCtx& u) {
     auto with_x = [&](const auto& f) {
         CollideGlobals& cg = u.host.collide_globals();
         CollideCtx x{w,      c.g,      cg,         u.host.collide_host(),
-                     u.view, u.host.visible_list(), u.flight.rng, u.f.dg_943a,
-                     u.f.dg_943c, u.f.dg_9454};
+                     u.view, u.host.visible_list(), u.flight.rng, u.f.collider_pool,
+                     u.f.collider_rec, u.f.rock_heat};
         f(x);
     };
     // seg13:0x1fc2(pool, rec) on the frame's shot slots (shots.h object_shot) (M4 s7 LAUNCHED)
@@ -957,7 +956,7 @@ void move_pool6(MissileCtx& c, UpdateCtx& u) {
         }
         // 2. The dodge seg4:0x5514(m) (Pascal) every 4 passes for W+0x38 != 0 (6, 9) (verify
         // Omission 11; M4 s7 LAUNCHED) [BYTES seg12:0x7b-0x94]
-        if (Wd(ww::kW38) != 0 && (E.age & 3) == 0) dodge(c, u.host.visible_list(), m);
+        if (Wd(ww::kDodges) != 0 && (E.age & 3) == 0) dodge(c, u.host.visible_list(), m);
         // 3. The retarget [BYTES seg12:0x99-0xe5] (claim 40)
         if (imod16(E.age, 13) == 0 && E.age > 8 && Wd(ww::kKind) != 1 && Wd(ww::kKind) != 5 &&
             (Wd(ww::kRetarget) != 0 || E.target_pool == -1 || E.age == 13))
@@ -981,11 +980,11 @@ void move_pool6(MissileCtx& c, UpdateCtx& u) {
         // 8. [BYTES seg12:0x1d2-0x1fa]
         if (Wd(ww::kEnd) == 5 && sub16(Wd(ww::kLifetime), 8) < E.age) u.host.puff(kPoolMissiles, m, 1);
         // 9. [BYTES seg12:0x1fd-0x233]
-        if (Wd(ww::kW14) != 0) {
-            if (Wd(ww::kW14) == 3) {
-                int b = static_cast<std::int8_t>(static_cast<std::uint8_t>(M.b50 + 4));
+        if (Wd(ww::kPayload) != 0) {
+            if (Wd(ww::kPayload) == 3) {
+                int b = static_cast<std::int8_t>(static_cast<std::uint8_t>(M.charge + 4));
                 if (b > 0x4b) b = 0x4b;
-                M.b50 = static_cast<std::uint8_t>(b);
+                M.charge = static_cast<std::uint8_t>(b);
             }
             missile_fire(c, m, id, gun);  // seg12:0x64aa(m, id) (M4 s7 LAUNCHED) [BYTES seg12:0x1fd-0x233]
         }
@@ -1006,8 +1005,8 @@ void move_pool6(MissileCtx& c, UpdateCtx& u) {
         }
         // 13. The collision [BYTES seg12:0x318-0x424] (claims 46-48)
         if (p.rec(kPoolMissiles, m).on_screen != 0 && E.age > 3) with_x([&](CollideCtx& x) {
-            u.f.dg_943a = kPoolMissiles;  // [BYTES seg12:0x332]
-            u.f.dg_943c = static_cast<std::int16_t>(m);  // [BYTES seg12:0x33b]
+            u.f.collider_pool = kPoolMissiles;  // [BYTES seg12:0x332]
+            u.f.collider_rec = static_cast<std::int16_t>(m);  // [BYTES seg12:0x33b]
             const std::uint16_t hit = find_pair(x, pr);  // seg8:0x50aa [BYTES seg12:0x345]
             if (hit != 0xffffu) {
                 ObjectRecord& K = p.rec(kPoolMissiles, m);
@@ -1015,18 +1014,18 @@ void move_pool6(MissileCtx& c, UpdateCtx& u) {
                 const std::int16_t a = respond(x, K.mass, K.extent, &K.vy, &K.vx, hit);
                 const int hp = hit >> 8, hr = hit & 0xff;
                 ObjectRecord& K2 = p.rec(kPoolMissiles, m);
-                if (K2.b53 != 0 && hp == ships && ship_at(w, hr).bea == 0) {
+                if (K2.capturable != 0 && hp == ships && ship_at(w, hr).shielded == 0) {
                     c.h.touch(hr, pr);  // seg13:0x16ac [BYTES seg12:0x382-0x3ab]
                 } else if (Wd(ww::kEnd) == 6 && hp == ships &&
-                           W.word(sbyte_at(ship_at(w, hr), 0xb8 + ship_at(w, hr).weapon_slot), ww::kEnd) == 6) {
+                           W.word(ship_sb(ship_at(w, hr), pw::kWeapon0 + ship_at(w, hr).weapon_slot), ww::kEnd) == 6) {
                     // The boomerang caught by any ship whose selected weapon has W+0x24 = 6
                     // (the launcher is not tested): +0x53 = 1, seg13:0x16ac(s, 0x600 | m), the
                     // slot's count + 1 with no cap, and no dispatch (verified claim 42, verify
                     // Omission 4) [BYTES seg12:0x3ad-0x40b]
                     ShipRecord& S = ship_at(w, hr);
-                    K2.b53 = 1;                                                        // [BYTES seg12:0x3eb]
+                    K2.capturable = 1;                                                        // [BYTES seg12:0x3eb]
                     c.h.touch(hr, pr);                                                 // [BYTES seg12:0x3fb]
-                    set_byte_at(S, 0xae + S.weapon_slot, sbyte_at(S, 0xae + S.weapon_slot) + 1);  // [BYTES seg12:0x407]
+                    set_ship_b(S, pw::kWeaponCount0 + S.weapon_slot, lo8(ship_sb(S, pw::kWeaponCount0 + S.weapon_slot) + 1));  // [BYTES seg12:0x407]
                 } else {
                     dispatch(x, kPoolMissiles, m, hp, hr, a);  // seg8:0x5df2 [BYTES seg12:0x40d-0x424]
                 }
@@ -1086,8 +1085,8 @@ public:
     void sound(int id, int pool, int rec, int mode) override {
         if (missile_links().sound) missile_links().sound(id, pool, rec, mode);
     }
-    void capture_count(int ship, int v) override {
-        if (missile_links().capture_count) missile_links().capture_count(ship, v);
+    void seg13_4eec(int ship, int v) override {
+        if (missile_links().seg13_4eec) missile_links().seg13_4eec(ship, v);
     }
     void paint_weapons() override {
         if (missile_links().paint_weapons) missile_links().paint_weapons();

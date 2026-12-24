@@ -71,11 +71,11 @@ TEST_CASE("collide: a rock and the resting player bounce once and part, through 
     w.design_ratings[0].armor4b = 8, w.design_ratings[0].armor5b = 6;
     w.roster.assign(1, RosterRecord{});
     ShipRecord& s = w.ships[0];
-    s.bec = 1;
+    s.alive = 1;
     s.drag = 10;
     s.thrust = 60;
     s.fuel = 600;
-    s.w26 = 82, s.w28 = 81, s.w2a = 82, s.w2c = 81;
+    s.engine_health = 82, s.gun_health = 81, s.thruster_health = 82, s.special_health = 81;
     s.has_flame = 1;
     s.turn_acc = 100;
     s.thrust_mult = 1;
@@ -122,7 +122,7 @@ public:
     void effect(int k) override {
         calls.push_back(k);
         // An entry that ends and starts the others raises DGROUP:0x9434 inside the loop
-        if (k == 0) world->w9434 = 3;
+        if (k == 0) world->last_effect = 3;
     }
 };
 
@@ -142,8 +142,8 @@ TEST_CASE("update: the pass's effect loop reads DGROUP:0x9430 once and DGROUP:0x
     UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
     wave_pass(c, false);
     CHECK(host.calls.empty());  // DGROUP:0x9430 = 0
-    w.w9430 = 1;
-    w.w9434 = 0;
+    w.effect_count = 1;
+    w.last_effect = 0;
     wave_pass(c, false);
     CHECK(host.calls == std::vector<int>{0, 1, 2, 3});
 }

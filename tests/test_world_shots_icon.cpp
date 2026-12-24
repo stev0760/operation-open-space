@@ -11,6 +11,7 @@
 #include "world/shots.h"
 
 using namespace is::world;
+namespace nav = is::nav;
 
 namespace {
 
@@ -26,7 +27,7 @@ public:
     };
     std::vector<Erase> erased;
     void sound(int id, int, int, int) override { sounds.push_back(id); }
-    void column_row(int pool, int rec) override { rows.push_back({pool, rec}); }
+    void refresh_object(int pool, int rec) override { rows.push_back({pool, rec}); }
     void icon_gone(int rec, int arg) override { gone.push_back({rec, arg}); }
     void icon_crack(const CrackPlan& p) override { cracks.push_back(p); }
     void fragment_bitmap(int r, std::int16_t side) override { bitmaps.push_back({r, side}); }
@@ -41,8 +42,8 @@ struct Rig {
     Calls h;
     ViewState view;
     is::shell::Rng rng;
-    std::int16_t dg_943a = 0, dg_943c = 0, dg_9454 = 0;
-    CollideCtx x{w, g, c, h, view, nullptr, rng, dg_943a, dg_943c, dg_9454};
+    std::int16_t collider_pool = 0, collider_rec = 0, rock_heat = 0;
+    CollideCtx x{w, g, c, h, view, nullptr, rng, collider_pool, collider_rec, rock_heat};
 
     Rig() {
         w.size = 1;
@@ -58,7 +59,7 @@ struct Rig {
         I.vy = -20;
         I.scr_x = 300;
         I.scr_y = 200;
-        I.b53 = 1;
+        I.capturable = 1;
         I.on_damage.set(kDamageIcon);
         w.pools.set_in_use(0, 3);
     }
@@ -71,7 +72,7 @@ TEST_CASE("icon damage: 3 x amount, the directory word, the crack and 0x12") {
     CHECK(icon_damage(r.x, 0, 2, 5) == 0);
     const ObjectRecord& I = r.w.pools.rec(0, 2);
     CHECK(I.damage == 15);
-    CHECK(r.w.dir().word(0x1d2 + 4) == 15);
+    CHECK(r.w.dir().word(nav::kDirIconDamage + 4) == 15);
     REQUIRE(r.h.cracks.size() == 1);
     const CrackPlan& p = r.h.cracks[0];
     CHECK(p.scaled);
@@ -93,7 +94,7 @@ TEST_CASE("icon damage: 3 x amount, the directory word, the crack and 0x12") {
     CHECK_FALSE(r.h.cracks.back().scaled);
     CHECK(r.h.sounds.empty());
     // DGROUP:0x57aa + 0x23·rec != 0 silences the crack
-    r.w.icons[2].w02 = 1;
+    r.w.icons[2].flame_frame = 1;
     icon_damage(r.x, 0, 2, 1);
     CHECK(r.h.sounds.empty());
 }
@@ -101,7 +102,7 @@ TEST_CASE("icon damage: 3 x amount, the directory word, the crack and 0x12") {
 TEST_CASE("icon damage: refused while DGROUP:0x57a8 is set or the heat byte is -100 or -2") {
     for (int k = 0; k < 3; ++k) {
         Rig r;
-        if (k == 0) r.w.icons[2].w00 = 1;
+        if (k == 0) r.w.icons[2].effect_countdown = 1;
         if (k == 1) r.w.pools.rec(0, 2).flame = static_cast<std::uint8_t>(-100);
         if (k == 2) r.w.pools.rec(0, 2).flame = static_cast<std::uint8_t>(-2);
         CHECK(icon_damage(r.x, 0, 2, 50) == 0);
@@ -118,7 +119,7 @@ TEST_CASE("icon damage: capped at 211; the shatter above 208 with four fragments
     const ObjectRecord& I = r.w.pools.rec(0, 2);
     CHECK(I.damage == -1);
     CHECK(I.state == 1);
-    CHECK(r.w.dir().word(0x1d2 + 4) == -1);
+    CHECK(r.w.dir().word(nav::kDirIconDamage + 4) == -1);
     // The crack's 0x12, then 0x1f SHATTER [ORACLE core-0002]
     CHECK(r.h.sounds == std::vector<int>{0x12, 0x1f});
     CHECK(r.h.rows == std::vector<std::pair<int, int>>{{0, 2}});
@@ -126,7 +127,7 @@ TEST_CASE("icon damage: capped at 211; the shatter above 208 with four fragments
     REQUIRE(r.h.erased.size() == 1);
     CHECK(r.h.erased[0].x == 300);
     CHECK(r.h.erased[0].w == 32);
-    CHECK(r.w.icons[2].w19 == 1);
+    CHECK(r.w.icons[2].shattered == 1);
     // Four appended pool-1 records (s2-gun-verify.md 59, 60)
     CHECK(r.w.pools.allocated(1) == 4);
     CHECK(r.w.pools.in_use(1) == 4);
@@ -224,7 +225,7 @@ TEST_CASE("icon damage: a shot on an icon plays 0x11 then 0x12 [ORACLE core-0002
     vis.count = 1;
     vis.pool[0] = 0;
     vis.rec[0] = 2;
-    CollideCtx x{r.w, r.g, r.c, r.h, r.view, &vis, r.rng, r.dg_943a, r.dg_943c, r.dg_9454};
+    CollideCtx x{r.w, r.g, r.c, r.h, r.view, &vis, r.rng, r.collider_pool, r.collider_rec, r.rock_heat};
     ShotHost sh;
     EffectState fx;
     ShotCtx sc{x, s, sh, fx};

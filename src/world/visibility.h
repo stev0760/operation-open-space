@@ -27,9 +27,9 @@ namespace is::world {
 constexpr int kVisibleMax = 100;
 
 struct VisibilityGlobals {
-    std::int16_t dg_9130 = 0;      // DGROUP:0x9130, the seg18 mode
-    std::int16_t dg_9e49 = 0;      // DGROUP:0x9e49
-    std::int16_t dg_952e = -1;     // DGROUP:0x952e
+    std::int16_t inner_demon = 0;  // DGROUP:0x9130: 1 while the Inner Demon subgame runs
+    std::int16_t amb_state = 0;    // DGROUP:0x9e49, the ambulance's state
+    std::int16_t served_ship = -1;  // DGROUP:0x952e, the ship the ambulance serves
     std::int16_t radar_first = 0;  // DGROUP:0x9326, the first pool of the pass
     std::int16_t ship_pool = kPoolShips;  // DGROUP:0x9324, the last pool of the pass
     std::int16_t count = 0;        // DGROUP:0x9146 (the frame sets 0 before the call)
@@ -39,12 +39,12 @@ struct VisibilityGlobals {
 
 // What the pass reads or calls outside the pools.
 struct VisibilityHost {
-    // Word DGROUP:0x3d80 + 0x34·rec of the pool-8 table: a pool-8 record whose word is 4 is
+    // Word DGROUP:0x3d80 + 0x34·rec of the pool-8 table, the record's hazard class: a pool-8 record whose word is 4 is
     // skipped [BYTES seg8:0x4f3e-0x4f4c].
-    std::function<std::int16_t(int rec)> pool8_3d80;
+    std::function<std::int16_t(int rec)> hazard_class_id;
     // seg11:0x9fdc(pool, rec), cdecl: LIGHTNING's search (lightning.h lightning_search) with
     // the listed object as the user [BYTES seg8:0x5049-0x505d]; an empty slot calls nothing.
-    std::function<void(int pool, int rec)> seg11_9fdc;
+    std::function<void(int pool, int rec)> lightning;
 };
 
 // seg8:0x4e14 [BYTES seg8:0x4e14-0x50a8]: one rand() per call (seg5:0xdc at seg8:0x4ffb),

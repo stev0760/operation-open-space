@@ -9,8 +9,8 @@
 // their colour offset DGROUP:0xb6a.
 //
 // The routines work on the wave's World (world.h): its pools, ship records, the effect table
-// DGROUP:0x1e90 and the words DGROUP:0x9430 (World::w9430), DGROUP:0x9434 (World::w9434),
-// DGROUP:0x1e80, DGROUP:0x1e84, the rating DGROUP:0x5078 and DGROUP:0x668a (World::gate[0].w12).
+// DGROUP:0x1e90 and the words DGROUP:0x9430 (World::effect_count), DGROUP:0x9434 (World::last_effect),
+// DGROUP:0x1e80, DGROUP:0x1e84, the rating DGROUP:0x5078 and DGROUP:0x668a (World::gate[0].speed).
 // The words no other part of the port holds live in EffectState. Calls into routines other
 // tracks own go through EffectHost, whose defaults do nothing; each names its address.
 //
@@ -18,6 +18,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 
@@ -72,6 +73,13 @@ struct PodRecord {
     std::array<std::int16_t, 10> count{};   // DGROUP:0x8580 + 2j: ship byte +0xae + j, -1 unused
 };
 static_assert(sizeof(PodRecord) == 0x34, "pod record 0x34");
+// The byte offsets of a pod record's words, for PilotHost::pod_word (docs/re/structs.md "Pool-11 pods").
+namespace podw {
+constexpr int kKind = 0x00;  // PodRecord::kind
+constexpr int kRec = 0x0a;   // PodRecord::rec, the ship whose pod it is
+}  // namespace podw
+static_assert(offsetof(PodRecord, kind) == podw::kKind && offsetof(PodRecord, rec) == podw::kRec,
+              "the pod offsets name the record's members");
 template <>
 inline constexpr const char* kRecordHome<PodRecord> = "DGROUP:0x8560";
 // The port keeps 16 pod records; the table's real bound is pool 11's allocated count
@@ -116,12 +124,12 @@ struct BreakSource {
 
 struct EffectState {
     EffectSides sides;              // DGROUP:0x5170, DGROUP:0x5224
-    std::int16_t dg_5144 = 0;       // DGROUP:0x5144/0x5146: the point a mode-3 sound (KABOOM) plays at
-    std::int16_t dg_5146 = 0;
-    // DGROUP:0xb0c is CollideGlobals::w0b0c, which the blast reaches through EffectCtx::dg_b0c
+    std::int16_t sound_x = 0;       // DGROUP:0x5144/0x5146: the point a mode-3 sound (KABOOM) plays at
+    std::int16_t sound_y = 0;
+    // DGROUP:0xb0c is CollideGlobals::hit_alerts, which the blast reaches through EffectCtx::hit_alerts
     // (M4 s4 fixer, C006, C084).
-    std::int16_t dg_95a8 = 0;       // DGROUP:0x95a8 = 1 at the demo player's death [BYTES seg16:0xaea]
-    // DGROUP:0x698c (now + 10000 when a pool-4 record is destroyed) is World::w698c [BYTES seg12:0x279a].
+    std::int16_t demo_death = 0;       // DGROUP:0x95a8 = 1 at the demo player's death [BYTES seg16:0xaea]
+    // DGROUP:0x698c (now + 10000 when a pool-4 record is destroyed) is World::tank_respawn_due [BYTES seg12:0x279a].
     std::array<PodRecord, kPodRecords> pods{};  // DGROUP:0x8560
     // ---- M4 s5 EFFECTS
     std::array<EffectPiece, kPieceCount> pieces{};  // DGROUP:0x2414
@@ -131,11 +139,12 @@ struct EffectState {
     std::array<bool, kPieceEntries> piece_src_owned{};
     std::array<BrushId, kEffectBrushes> brushes{};  // DGROUP:0x576c (create_effect_brushes)
     bool brushes_made = false;                     // create_effect_brushes ran [DESIGN]
-    // The colour offset DGROUP:0xb6a, its step DGROUP:0xb6c (0 and 1 in the image, no other
+    // The colour offset DGROUP:0xb6a, 0 ... 4, which the effect and defender brushes' colour index cycles
+    // through (world.md), its step DGROUP:0xb6c, +1 or -1 (0 and 1 in the image, no other
     // writer: verified claim 33) and the cycle's last time DGROUP:0x579c [BYTES DGROUP:0xb6a].
-    std::int16_t dg_b6a = 0;
-    std::int16_t dg_b6c = 1;
-    std::uint32_t dg_579c = 0;
+    std::int16_t colour_offset = 0;
+    std::int16_t colour_offset_step = 1;
+    std::uint32_t colour_offset_time = 0;
 };
 // The program's one EffectState (DGROUP lives once).
 EffectState& effect_state();
@@ -155,7 +164,7 @@ class EffectHost {
 public:
     virtual ~EffectHost() = default;
     // seg10:0x754a(id, pool, rec, mode): a sound. Mode 3 plays at DGROUP:0x5144/0x5146
-    // (EffectState::dg_5144), which the routine writes first.
+    // (EffectState::sound_x), which the routine writes first.
     virtual void sound(int id, int pool, int rec, int mode) { (void)id, (void)pool, (void)rec, (void)mode; }
     // seg7:0x1208, the player's sprite.
     virtual void player_sprite() {}
@@ -165,14 +174,16 @@ public:
     }
     // seg18:0x5350(x, y) after an entry ends in the seg18 mode [OPEN M6].
     virtual void seg18_5350(std::int16_t x, std::int16_t y) { (void)x, (void)y; }
-    // seg11:0xaece at the demo player's death with DGROUP:0x951a = 0 [OPEN].
-    virtual void seg11_aece() {}
+    // seg11:0xaece at the demo player's death with DGROUP:0x951a = 0: the shift to another ship (shift.h
+    // perspective_shift; ships.md); its 0 or 1 is not read here.
+    virtual void perspective_shift() {}
     // The design record's word +0x18 (DGROUP:0x970a + 0xad n) [OPEN: the design table].
     virtual std::int16_t design_kind(int design) { return (void)design, 0; }
     // The far call of a record's `on_destroy` (+0x66), cdecl (pool, rec) [BYTES seg13:0x4a1d].
     virtual void destroy(int pool, int rec) { (void)pool, (void)rec; }
-    // seg7:0x2080(pool, arg) [OPEN].
-    virtual void seg7_2080(int pool, int arg) { (void)pool, (void)arg; }
+    // seg7:0x2080(pool, rec): the pool's in-use count set to its highest live record + 1 (structs.md
+    // "In-use counts"); `rec` is never read.
+    virtual void recount_in_use(int pool, int rec) { (void)pool, (void)rec; }
     // seg12:0x2aec-0x2afd: a destroyed pool-6 record's weapon slot DGROUP:0x66e4 + 0x1c·rec
     // (DGROUP:0x66ec = W(w)+0x1e, DGROUP:0x66e4 = -1) [BYTES seg12:0x2aec-0x2afd] (weapons, M4).
     // object_destroyed writes the two words in Pools::missiles itself (missile.h
@@ -192,17 +203,17 @@ struct EffectCtx {
     Blitter* out = nullptr;                  // the window's Blitter; null draws nothing
     const ImageSlotTable* images = nullptr;  // DGROUP:0x39e8
     ToScreen to_screen;                      // seg8:0x29ea; empty gives (0, 0)
-    std::int16_t* dg_943a = nullptr;         // DGROUP:0x943a/0x943c: the colliding party the
-    std::int16_t* dg_943c = nullptr;         //   blast sets before its dispatcher call
+    std::int16_t* collider_pool = nullptr;   // DGROUP:0x943a/0x943c: the colliding party the
+    std::int16_t* collider_rec = nullptr;    //   blast sets before its dispatcher call
     // The weapon words DGROUP:0x2f54 seg12:0x274a reads for a pool-6 record; null reads the
     // program's (missile.h missile_state) (M4 s2 MISSILE).
     const WeaponWords* weapons = nullptr;
-    // DGROUP:0xb0c, the dispatcher's word (CollideGlobals::w0b0c): the blast sets it to 0 around
+    // DGROUP:0xb0c, the dispatcher's word (CollideGlobals::hit_alerts): the blast sets it to 0 around
     // its dispatcher call when the entry's frame counter is not 0, so the dispatcher skips the
     // defender block and messages 0x75 / 0x76 for blast hits [BYTES seg8:0x5b88 seg8:0x5b92
     // seg8:0x5b99 seg8:0x5bb8 seg8:0x616a seg8:0x6589] (M4 s4 fixer, C006, C084). Null writes
     // nothing.
-    std::int16_t* dg_b0c = nullptr;
+    std::int16_t* hit_alerts = nullptr;
     // The shot slots DGROUP:0x6098 whose per-sub-step velocity +0x70/+0x72 seg8:0x9694 reads for
     // the gun's spark (shots.h); null reads the program's shot_state() (M4 s5 EFFECTS).
     ShotState* shots = nullptr;

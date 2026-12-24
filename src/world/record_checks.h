@@ -17,7 +17,7 @@ inline bool rec_ok(const Pools& p, int pool, int rec) {
 }
 
 // The object's byte +0x50, signed: a virus's charge.
-constexpr std::int8_t charge_of(const ObjectRecord& o) { return s8(o.b50); }
+constexpr std::int8_t charge_of(const ObjectRecord& o) { return s8(o.charge); }
 
 // Whether the deadline lies strictly before now, unsigned: `cmp dword [deadline], now; jae
 // skip`. A deadline equal to now has not passed.

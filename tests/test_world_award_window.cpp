@@ -53,7 +53,7 @@ TEST_CASE("award: a newer other entry is skipped, an old one in front ends the s
     push_hit(s, 3, 1);
     s.frames = 1010;
     push_hit(s, 0, 4);
-    s.w937a[0] = static_cast<std::int16_t>(s.w937a[0] - 20);
+    s.hit_stamp[0] = static_cast<std::int16_t>(s.hit_stamp[0] - 20);
     s.frames = 1020;
     CHECK(award_entry(s, 3, 1) == -1);
     // A record >= 128 is stored as a byte and compared after cbw: never found (claim 24)
@@ -104,7 +104,7 @@ TEST_CASE("ram: a cold big rock heats on the first ram and breaks on the second 
     CHECK(rock_damage(x, kPoolRocks, 0, 40) == 0);
     CHECK(static_cast<std::int8_t>(r.flame) == 9);
     CHECK(r.damage == 120);
-    CHECK(r.d6a.get() == g.now + 3000u);
+    CHECK(r.cool_at.get() == g.now + 3000u);
     CHECK(h.sounds.empty());
     // Again within the 3 s: old heat 9 > 6 and damage 180 > 60, the split (0x45) and result 1,
     // after which the kill scorer adds P[3] = 900 (DGROUP:0xb14) through the dispatcher

@@ -129,21 +129,21 @@ void player_stats(Setup& st) {
     const world::ObjectRecord& o = w.ship_object(p);
     ShipStats& ps = st.player;
     ps.score = static_cast<long>(w.score);                        // dword DGROUP:0x1e58
-    ps.captured = world::word_at(s, 0xd2);                        // DGROUP:0x7162
-    ps.destroyed = world::word_at(s, 0xd0);                       // DGROUP:0x7160
+    ps.captured = s.captured;                                     // DGROUP:0x7162
+    ps.destroyed = s.destroyed;                                   // DGROUP:0x7160
     // dword +0xdc DGROUP:0x716c; the high word is multiplied, since C++17 leaves a left shift of
     // a negative value undefined
-    ps.credit = static_cast<long>(s.wde) * 65536 + static_cast<long>(static_cast<std::uint16_t>(s.wdc));
-    ps.resources = world::word_at(s, 0xce);                       // DGROUP:0x715e
+    ps.credit = s.credit.get_signed();
+    ps.resources = s.resources;                                   // DGROUP:0x715e
     // seg17:0x4068: ship word +0x26 = 100 around seg13:0x33d6(ship), which stores +0xd8, and
     // +0x26 back [BYTES seg17:0x407b-0x4096]. The original runs it when the page is typed; the
     // records do not change during the briefing, so the port runs it at the entry [DESIGN].
-    const std::int16_t saved = s.w26;
-    s.w26 = 100;
+    const std::int16_t saved = s.engine_health;
+    s.engine_health = 100;
     ps.rating = world::rate_ship(w, p);
-    s.w26 = saved;
-    ps.to_allies = world::sbyte_at(s, 0x5d);   // DGROUP:0x70ed
-    ps.to_enemies = world::sbyte_at(s, 0x5e);  // DGROUP:0x70ee
+    s.engine_health = saved;
+    ps.to_allies = s.allies;                   // DGROUP:0x70ed
+    ps.to_enemies = s.enemies;  // DGROUP:0x70ee
     ps.sheet = s.sprite_slot;                  // ship word +0x50 (seg14:0xd0a)
     // size: roster byte +0x7a, or object +0x22 when +0xd6 is -1; cell and gap: object +0x22 and
     // +0x24 [BYTES seg17:0x22b9-0x22e3 seg17:0x24ca-0x24e2].
@@ -172,9 +172,9 @@ Setup make_setup() {
     st.command_line = 0;
     st.play_mode = g.play_mode;  // DGROUP:0x9134
     st.directory = g_selection.empty() ? drive_root() : g_selection;
-    st.flags.f92e8 = g_handover.f92e8;  // Navigation's Enter (src/nav/enter.h)
-    st.flags.f94e = g_handover.f94e;
-    st.flags.f950 = g_handover.f950;
+    st.flags.demons_gate = g_handover.demons_gate;  // Navigation's Enter (src/nav/enter.h)
+    st.flags.race = g_handover.race;
+    st.flags.duel = g_handover.duel;
     // The icon records DGROUP:0x57b4 + 0x23k of the wave set-up (src/world/setup.h) that ran
     // just before: DGROUP:0x91fe records, word +0x18 of each pool-0 record, the found names.
     const world::World& w = world::current();
@@ -183,14 +183,14 @@ Setup make_setup() {
     // phase 6, the viruses' page) and DGROUP:0x92f0 (pool 2 after the rewrite, phase 7)
     // [BYTES seg17:0x226 seg17:0x269 seg17:0x2ac seg9:0x2530-0x2538 seg9:0x5ee4] (M5 s5 fixer:
     // the page was skipped in every virus wave, compare c3 against hazards-0001).
-    st.flags.f92f2 = w.pools.allocated(world::kPoolRocks);
-    st.flags.f92fe = w.pools.allocated(world::kPool9);
-    st.flags.f92f0 = w.pools.allocated(2);
+    st.flags.rocks_allocated = w.pools.allocated(world::kPoolRocks);
+    st.flags.viruses_allocated = w.pools.allocated(world::kPool9);
+    st.flags.defenders_allocated = w.pools.allocated(2);
     // The gun-class counts DGROUP:0x4ee0 / 0x4ee2 that gate phases 8 and 9, as the placement and its
     // 40-record cap left them, and the pool-8 words the hazard pages and %D type 8 read (briefing.h
     // hazard_inputs) [BYTES seg17:0x279 seg17:0x280 seg9:0x5a6e seg9:0x5a8a] (M5 s6 BRIEFING).
-    st.flags.f4ee0 = w.w4ee0[0];
-    st.flags.f4ee2 = w.w4ee0[1];
+    st.flags.guns_1 = w.gun_counts[0];
+    st.flags.guns_2 = w.gun_counts[1];
     st.hazards = hazard_inputs(w);
     st.icons = w.icons_c;
     for (int k = 0; k < st.icons && k < world::kIconRecords; ++k) {
@@ -353,9 +353,9 @@ void enter_wave(shell::GameState&) {
 
 void set_selection(const std::string& dos_path) { g_selection = dos_path; }
 void set_handover(int demons_gate, int race, int duel) {
-    g_handover.f92e8 = demons_gate;
-    g_handover.f94e = race;
-    g_handover.f950 = duel;
+    g_handover.demons_gate = demons_gate;
+    g_handover.race = race;
+    g_handover.duel = duel;
 }
 void set_wave(int wave) {
     if (g_briefing) g_briefing->set_wave(wave);
@@ -379,34 +379,34 @@ DebriefInputs debrief_inputs(const world::World& w) {
     in.directory = w.handover.directory;   // DGROUP:0x38c8
     in.race = w.handover.race;             // DGROUP:0x94e
     in.score = w.score;                    // DGROUP:0x1e58
-    in.icons = w.w94a6;                    // DGROUP:0x94a6
+    in.icons = w.directory_icons;          // DGROUP:0x94a6
     if (static_cast<std::size_t>(w.record) < w.records.size()) {
         const world::DirRecord& d = w.records[static_cast<std::size_t>(w.record)];
-        in.destroyed = d.word(0x14e);
-        in.captured = d.word(0x150);
-        in.dir_state = d.byte(0x1d0);
+        in.destroyed = d.word(nav::kDirDestroyed);
+        in.captured = d.word(nav::kDirCaptured);
+        in.dir_state = d.byte(nav::kDirState);
     }
     // DGROUP:0x380c: INI ThePlayer, as the state-1 set-up reads it [BYTES seg10:0x8c].
     in.pilot = g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
-    in.seconds = w.w934e;                  // DGROUP:0x934e
+    in.seconds = w.seconds;                  // DGROUP:0x934e
     in.player = w.player;
     if (w.player >= 0 && w.player < world::kShipCount) {
         const world::ShipRecord& p = w.ships[static_cast<std::size_t>(w.player)];
-        in.cap = static_cast<std::int16_t>(world::word_at(p, 0xd2) - w.w9370);
-        in.des = static_cast<std::int16_t>(world::word_at(p, 0xd0) - w.w9372);
+        in.cap = static_cast<std::int16_t>(p.captured - w.captured_at_start);
+        in.des = static_cast<std::int16_t>(p.destroyed - w.destroyed_at_start);
     }
     // The ships' paragraphs: the names (seg3:0x1542), teams and relation bytes of the computer
     // ships are M5 [OPEN]; the player alone is listed, alive.
     for (int i = 0; i <= w.last_ship && i < world::kShipCount; ++i) {
         DebriefShip sh;
         const world::ShipRecord& r = w.ships[static_cast<std::size_t>(i)];
-        sh.alive = r.bec != 0;
-        sh.killer_pool = r.w06;
-        sh.killer_rec = r.w08;
-        sh.relation = r.bee[static_cast<std::size_t>(w.player & 7)];
+        sh.alive = r.alive != 0;
+        sh.killer_pool = r.est_pool;
+        sh.killer_rec = r.est_rec;
+        sh.relation = r.memory_kind[static_cast<std::size_t>(w.player & 7)];
         in.ships.push_back(sh);
     }
-    in.dodge_city = w.w93b6 != -1;  // the name of seg14:0x4520's ship is M5 [OPEN]
+    in.dodge_city = w.duel_challenger != -1;  // the name of seg14:0x4520's ship is M5 [OPEN]
     // Step 12's relations paragraph (seg9:0x8455-0x87d9) with seg13:0x218a's team names, INI
     // [Teams] Team<t + 1>, 20 bytes [BYTES seg13:0x2197-0x21fa] (M5 s4 integrate, HALL binding 6).
     in.relations = debrief_relations(w, app::ini_team_name);
@@ -515,7 +515,7 @@ void install_briefing_hooks(App& app) {
         g_handoff = false;
     };
     // The head of the key-up decode, seg11:0x6b72-0x6c67 (world/viruses.h key_up_exit): ESC in a
-    // player game posts 0x991 (seg11:0x6c54) once DGROUP:0x934e > 2 (signed, `jle`), World::w934e
+    // player game posts 0x991 (seg11:0x6c54) once DGROUP:0x934e > 2 (signed, `jle`), World::seconds
     // the wave's seconds that seg11:0x1f1e counts (src/hud panels.cpp) (M5 s4 integrate, KEYS
     // binding 7); ESC or 'R' while DGROUP:0x95bc = 0 (the demo, or a virused player's ship the
     // computer flies) ends the game to the title (M5 s5).
@@ -525,8 +525,8 @@ void install_briefing_hooks(App& app) {
             const world::World& w = world::current();
             // DGROUP:0x38c9 is not in the port (the race's, M6): 0 [DESIGN].
             switch (world::key_up_exit(static_cast<std::uint16_t>(in.wparam), w.player_game, w.kind,
-                                       world::flight_globals().dg_9eb5, static_cast<std::uint8_t>(w.w9eb4), 0,
-                                       w.w934e)) {
+                                       world::flight_globals().race_over, static_cast<std::uint8_t>(w.race_started), 0,
+                                       w.seconds)) {
             case world::KeyUpExit::kAbort:
                 log("state 1: ESC posts 0x991");
                 if (!post(kMsgAbort)) log("state 1: the 0x991 post failed");

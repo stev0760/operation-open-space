@@ -12,7 +12,7 @@
 
 namespace is::gfx {
 
-int visit_ship_size(const VisitShipArt& v) { return lo16(v.r7a + half16(v.r7b - 6)); }
+int visit_ship_size(const VisitShipArt& v) { return lo16(v.size + half16(v.gap - 6)); }
 
 void jet_frame0(int sz, int detail, int& w, int& h) {
     switch (detail) {  // [BYTES seg15:0x2855-0x28a7]
@@ -184,7 +184,7 @@ LaunchFlame launch_flame(Gfx& g, const fmt::Dib& flame280, int row) {
     return out;
 }
 
-LaunchShip ship_2a08(Gfx& g, const LaunchShipArt& art, const LaunchTodo& todo) {
+LaunchShip build_pad_ship(Gfx& g, const LaunchShipArt& art, const LaunchTodo& todo) {
     LaunchShip out;
     constexpr int k = kLaunchK;
     // Step 4: DGROUP:0x92b0 [BYTES seg15:0x2b75-0x2b97].
@@ -234,7 +234,7 @@ LaunchShip ship_2a08(Gfx& g, const LaunchShipArt& art, const LaunchTodo& todo) {
     return out;
 }
 
-LaunchShip ship_20ca(Gfx& g, const VisitShipArt& v, const LaunchTodo& todo) {
+LaunchShip build_visit_ship(Gfx& g, const VisitShipArt& v, const LaunchTodo& todo) {
     LaunchShip out;
     constexpr int k = kLaunchK;
     const int sz = visit_ship_size(v), ks = lo16(k * sz);
@@ -286,7 +286,7 @@ LaunchShip ship_20ca(Gfx& g, const VisitShipArt& v, const LaunchTodo& todo) {
     return out;
 }
 
-int ship_2a08_b(Gfx& g, const Surface& body, Surface& square, const VisitShipArt& v, const LaunchTodo& todo) {
+int rebuild_pad_ship(Gfx& g, const Surface& body, Surface& square, const VisitShipArt& v, const LaunchTodo& todo) {
     constexpr int k = kLaunchK;
     const int s = div16_or_zero(body.height(), k), ks = lo16(k * s);  // [BYTES seg15:0x2c31-0x2c48]
     const int frow = v.flame_row != 0 ? 1 : 0;                 // seg15:0x20ca's DGROUP:0x3cc8 row

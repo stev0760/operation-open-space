@@ -33,7 +33,7 @@ struct DesignSheetSource {
     std::string file;
     int colour_a = 0, colour_b = 0;
     FlameDesign flame;
-    std::int8_t bod_19 = 0;
+    std::int8_t body_flame_radius = 0;
 };
 void set_design_sheet_source(int design, const DesignSheetSource& src);
 const DesignSheetSource* design_sheet_source(int design);
@@ -66,9 +66,9 @@ struct PlacedSheet {
     int weapon_sheets = 0; // seg10:0x533a slots filled
     // Design word +0x04 (DGROUP:0x96d6 + 0xad·n) from BOD +0x19 and the raw side, one more at Size
     // 0 for an odd side [BYTES seg14:0xbb5-0xbc2 seg14:0xc42-0xc68] (flame_radius_word); for the
-    // caller's table (src/hud/wave_win32.cpp g_design_w04).
-    bool has_w04 = false;
-    std::int16_t w04 = 0;
+    // caller's table (src/hud/wave_win32.cpp g_flame_radius).
+    bool has_flame_radius = false;
+    std::int16_t flame_radius = 0;
 };
 // seg14:0x0's tail for ship i at the placement (the drawing side's part of seg16:0x3784(i, 1) ->
 // seg16:0x3468(i, 3) -> seg14:0x11a8(i), then GetObject, +0x5b and seg10:0x5d3c(i)) [BYTES
@@ -98,7 +98,7 @@ PlacedSheet place_ship_sheet(PlaceSheetCtx& c, int i, bool due);
 //    (GetObject's biHeight of the slot's sheet, +0x5b and the `Size` step) and then
 //    ship_sheet_flame(c, i): object +0x3a = the slot's DC [DESIGN: a kept ship whose purchases
 //    did not run, its slot possibly moved, draws from its own slot], design word +0x04
-//    (PlacedSheet::w04) and seg10:0x5c42 + seg10:0x5d3c(i) from the slot's sheet as drawn, on the
+//    (PlacedSheet::flame_radius) and seg10:0x5c42 + seg10:0x5d3c(i) from the slot's sheet as drawn, on the
 //    object's sizes after the `Size` step [BYTES seg14:0xc3e-0xc7e].
 PlacedSheet ship_sheet_build(PlaceSheetCtx& c, int i, bool due);
 std::int16_t ship_sheet_height(int i);

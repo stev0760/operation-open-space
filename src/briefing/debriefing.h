@@ -102,7 +102,7 @@ std::string relations_paragraph(const DebriefRelations& r, const LangLookup& lan
 // seg9:0x654c-0x6583]; their only reader is seg9:0x85fd (verified claim 54). DGROUP:0x9360 and
 // DGROUP:0x9374, written beside them, have no reader and no home [DESIGN].
 struct RelationsSnapshot {
-    std::array<std::int16_t, 8> w9350{};
+    std::array<std::int16_t, 8> start_attitudes{};
 };
 RelationsSnapshot& relations_snapshot();
 // seg9:0x654c-0x6583 at the wave start, on the program's team table (roster_build.h

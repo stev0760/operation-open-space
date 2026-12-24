@@ -1,6 +1,7 @@
 // The wave's update (update.h).
 #include "world/update.h"
 
+#include "world/pilot.h"
 #include "world/record_checks.h"
 #include "world/rock_images.h"
 #include "world/shift.h"
@@ -24,20 +25,20 @@ namespace is::world {
 
 const char* mover_address(Mover m) {
     switch (m) {
-    case Mover::k12_532c: return "seg12:0x532c";
-    case Mover::k12_633e: return "seg12:0x633e";
-    case Mover::k8_8256: return "seg8:0x8256";
-    case Mover::k7_309c: return "seg7:0x309c";
-    case Mover::k7_32d0: return "seg7:0x32d0";
-    case Mover::k7_40c4: return "seg7:0x40c4";
-    case Mover::k12_0: return "seg12:0x0";
+    case Mover::kViruses: return "seg12:0x532c";
+    case Mover::kHazards: return "seg12:0x633e";
+    case Mover::kDefenders: return "seg8:0x8256";
+    case Mover::kIcons: return "seg7:0x309c";
+    case Mover::kFragments: return "seg7:0x32d0";
+    case Mover::kBalls: return "seg7:0x40c4";
+    case Mover::kMissiles: return "seg12:0x0";
     case Mover::k6_73f6: return "seg6:0x73f6";
     case Mover::k6_7c14: return "seg6:0x7c14";
-    case Mover::k7_5e04: return "seg7:0x5e04";
-    case Mover::k12_3148: return "seg12:0x3148";
-    case Mover::k12_6b1e: return "seg12:0x6b1e";
-    case Mover::k12_ae4: return "seg12:0xae4";
-    case Mover::k12_3e98: return "seg12:0x3e98";
+    case Mover::kSmoke: return "seg7:0x5e04";
+    case Mover::kHooks: return "seg12:0x3148";
+    case Mover::kPods: return "seg12:0x6b1e";
+    case Mover::kTanks: return "seg12:0xae4";
+    case Mover::kRaceMover: return "seg12:0x3e98";
     }
     return "?";
 }
@@ -54,11 +55,11 @@ void set_frame_world(World* w) { g_frame_world = w; }
 
 // seg8:0x9464 and seg8:0x9564, the defenders' launch and its warning on the frame's World
 // (defenders.h); wave_pass holds a FrameScope, so frame_ctx is set (M5 s5).
-void UpdateHost::seg8_9464() {
-    if (frame_ctx) launch_defenders(*frame_ctx);  // [BYTES seg7:0x8ad]
+void UpdateHost::launch_defenders() {
+    if (frame_ctx) ::is::world::launch_defenders(*frame_ctx);  // [BYTES seg7:0x8ad]
 }
-void UpdateHost::seg8_9564() {
-    if (frame_ctx) launch_warning(*frame_ctx);  // [BYTES seg7:0x8d0]
+void UpdateHost::launch_warning() {
+    if (frame_ctx) ::is::world::launch_warning(*frame_ctx);  // [BYTES seg7:0x8d0]
 }
 
 World* UpdateHost::frame_world(Pools& pools) {
@@ -93,8 +94,8 @@ struct FrameScope {
 
 CollideCtx collide_ctx(UpdateHost& h, UpdateCtx& c, World& w) {
     return CollideCtx{w,        c.flight.g,     h.collide_globals(), h.collide_host(),
-                      c.view,   h.visible_list(), c.flight.rng,      c.f.dg_943a,
-                      c.f.dg_943c, c.f.dg_9454};
+                      c.view,   h.visible_list(), c.flight.rng,      c.f.collider_pool,
+                      c.f.collider_rec, c.f.rock_heat};
 }
 
 }  // namespace
@@ -119,28 +120,28 @@ SmallMoverLinks g_small_links;
 
 SmallMoverLinks& small_mover_links() { return g_small_links; }
 
-std::int16_t UpdateHost::seg11_4c72(int ship) {
+std::int16_t UpdateHost::cloak_toggle(int ship) {
     if (!frame_ctx) return 0;
     World* w = frame_world(frame_ctx->flight.pools);
     if (!w) return 0;
     SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host()};
-    return cloak_toggle(sc, ship);  // seg11:0x4c72 [BYTES seg13:0x45f]
+    return ::is::world::cloak_toggle(sc, ship);  // seg11:0x4c72 [BYTES seg13:0x45f]
 }
 
-std::int16_t UpdateHost::seg11_4b00(int ship) {
+std::int16_t UpdateHost::shield_toggle(int ship) {
     if (!frame_ctx) return 0;
     World* w = frame_world(frame_ctx->flight.pools);
     if (!w) return 0;
     SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host()};
-    return shield_toggle(sc, ship);  // seg11:0x4b00 [BYTES seg13:0x491]
+    return ::is::world::shield_toggle(sc, ship);  // seg11:0x4b00 [BYTES seg13:0x491]
 }
 
-void UpdateHost::seg3_332e(std::uint32_t ids) {
+void UpdateHost::strategy_notice(std::uint32_t ids) {
     if (!frame_ctx) return;
     World* w = frame_world(frame_ctx->flight.pools);
     if (!w) return;
     SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host()};
-    strategy_notice(sc, ids);  // seg3:0x332e [BYTES seg13:0x4a3]
+    ::is::world::strategy_notice(sc, ids);  // seg3:0x332e [BYTES seg13:0x4a3]
 }
 
 const ImageSlotTable* UpdateHost::images() {
@@ -154,7 +155,7 @@ DissolveOut dissolve_out(UpdateHost& h) {
     d.images = h.images();
     d.window_dc = kDcWindow;
     d.player_sprite = [&h] { h.player_sprite(); };
-    d.in_use = [&h](int pool, int rec) { h.collide_host().seg7_2080(pool, rec); };
+    d.in_use = [&h](int pool, int rec) { h.collide_host().recount_in_use(pool, rec); };
     return d;
 }
 }  // namespace
@@ -180,7 +181,7 @@ void UpdateHost::draw_fragment(std::int16_t pr, int r) {
     if (g_small_links.draw_fragment) g_small_links.draw_fragment(pr, r);
 }
 
-void UpdateHost::set_design_word_22(int design, std::int16_t v) {
+void UpdateHost::set_design_captures(int design, std::int16_t v) {
     if (!frame_ctx) return;
     World* w = frame_world(frame_ctx->flight.pools);
     if (!w || design < 0 || design >= kShipCount) return;
@@ -204,7 +205,7 @@ std::int16_t UpdateHost::beam(int i, int j) {
 void UpdateHost::ShotForward::seg13_4eec(int ship, int arg) {
     if (!u->frame_ctx) return;
     if (World* w = u->frame_world(u->frame_ctx->flight.pools))
-        bump_w82(ship_at(*w, ship), static_cast<std::int16_t>(arg));  // capture.h seg13:0x4eec
+        ::is::world::seg13_4eec(ship_at(*w, ship), static_cast<std::int16_t>(arg));  // capture.h seg13:0x4eec
 }
 
 void UpdateHost::ShotForward::thrust_step(int mode, int ship) {
@@ -272,8 +273,8 @@ void UpdateHost::ship_collide(int i) {
     // alike (verified claim 10: the ship's object in pool DGROUP:0x9324, not the ship record)
     // [BYTES seg13:0xb69 seg13:0xb6e].
     if (o.on_screen == 0) return;
-    c.f.dg_943c = static_cast<std::int16_t>(i);  // [BYTES seg13:0xb75 seg13:0xb7d]
-    c.f.dg_943a = static_cast<std::int16_t>(ships);
+    c.f.collider_rec = static_cast<std::int16_t>(i);  // [BYTES seg13:0xb75 seg13:0xb7d]
+    c.f.collider_pool = static_cast<std::int16_t>(ships);
     const std::uint16_t hit = collide(pool_rec(ships, i));  // [BYTES seg13:0xb8a]
     if (hit != 0xffffu) {                                    // else to seg13:0xc95 [BYTES seg13:0xb93]
         CollideCtx x = collide_ctx(*this, c, *w);
@@ -290,16 +291,16 @@ void UpdateHost::ship_collide(int i) {
         // ship's selected weapon byte +0xb8 + slot [BYTES seg13:0xc12-0xc5b].
         auto weapon_of = [](const World& wr, int rec) -> int { return wr.pools.missile(rec).weapon; };
         const int sel = selected_weapon(S);
-        if (H.b53 != 0 && S.bea == 0) {
+        if (H.capturable != 0 && S.shielded == 0) {
             // [BYTES seg13:0xbee-0xc0e]. In a normal wave this site meets only ships (pool >= 14);
             // whether a ship's object byte +0x53 is ever not 0 is [OPEN] (s2-capture.md 1a).
             touch(cc, i, static_cast<std::int16_t>(hit));
-        } else if (hp == 6 && x.h.weapon_kind(weapon_of(*w, hr)) == 6 && x.h.weapon_kind(sel) == 6) {
+        } else if (hp == 6 && x.h.weapon_end(weapon_of(*w, hr)) == 6 && x.h.weapon_end(sel) == 6) {
             // [BYTES seg13:0xc12-0xc77]: dead code in a normal wave (the pair finder hands a
             // pool-6 pair to the pool-6 mover, seg12:0x3ad-0x40b, its live copy). +0x53 = 1 before
             // the call (verified claim 6), and the count byte +0xae + slot (the slot re-read)
             // rises whatever the touch did, an early exit included.
-            H.b53 = 1;
+            H.capturable = 1;
             touch(cc, i, static_cast<std::int16_t>(hit));
             const int s2 = ship_at(*w, i).weapon_slot;
             if (s2 >= 0 && s2 < 10) ++ship_at(*w, i).weapon_count[static_cast<std::size_t>(s2)];
@@ -335,7 +336,7 @@ void frame_stars(UpdateCtx& c, int arg) {
     in.player = g.player;
     in.size = g.size;
     in.autopilot = g.autopilot;
-    in.shake = g.dg_238c;
+    in.shake = g.shake_vx;
     in.shake_x = c.view.shake_x;  // DGROUP:0x2390
     in.shake_y = c.view.shake_y;  // DGROUP:0x2392
     in.demons_gate = g.demons_gate;
@@ -385,26 +386,26 @@ void wave_pass(UpdateCtx& c, bool max_rate) {
     if (player.state == 0 &&
         fire_poll(g, c.flight.keys, c.flight.ships[static_cast<std::size_t>(g.player)].lockout.get()))
         h.fire(g.player);
-    // The 10 s defender block [BYTES seg7:0x886-0x8d0]: DGROUP:0x1e6c is the World's w1e6c and
+    // The 10 s defender block [BYTES seg7:0x886-0x8d0]: DGROUP:0x1e6c is the World's defender_launch_due and
     // DGROUP:0x92f0 = DGROUP:0x92ec + 2·2, pool 2's allocated count (`cmp word [0x92f0], 0` at
     // seg7:0x898), not its storage size, which is never 0 once the pool exists (records.h).
-    if (f.dg_1048 != 0) {
+    if (f.defender_launches != 0) {
         World* fw = h.frame_world(c.flight.pools);
-        std::uint32_t& due = fw ? fw->w1e6c : f.dg_1e6c;
-        const bool defenders = fw ? fw->pools.allocated(2) != 0 : f.dg_92f0 != 0;
+        std::uint32_t& due = fw ? fw->defender_launch_due : f.defender_launch_due;
+        const bool defenders = fw ? fw->pools.allocated(2) != 0 : f.defenders_allocated != 0;
         if (!(g.now < due) && defenders) {
             due = g.now + 10000u;
-            h.seg8_9464();
-            f.dg_914e = 0;
+            h.launch_defenders();
+            f.launch_warned = 0;
         }
-        if (!(due - 500u > g.now) && f.dg_914e == 0) h.seg8_9564();
+        if (!(due - 500u > g.now) && f.launch_warned == 0) h.launch_warning();
     }
     // [BYTES seg7:0x8d5-0x922]
     if (player.state == 0) {
         if (!(g.now < f.dg_5a4)) f.dg_5a4 = g.now + 50u;
-        if (deadline_passed(f.dg_5b8, g.now)) {
-            f.dg_5b8 = g.now + 10000u;
-            h.seg7_2128();
+        if (deadline_passed(f.violence_decay_due, g.now)) {
+            f.violence_decay_due = g.now + 10000u;
+            h.decay_violence();
         }
     }
     // 4. The shot slots: five sub-steps of every slot j < DGROUP:0x598 + DGROUP:0x594, the
@@ -413,18 +414,18 @@ void wave_pass(UpdateCtx& c, bool max_rate) {
     // [DESIGN ADR 0001].
     {
         ShotState& ss = h.shots();
-        ss.dg_9136 = 0;
+        ss.last_update_result = 0;
         for (int i = 0; i < 5; ++i) {
-            for (int j = 0; add16(ss.dg_598, ss.dg_594) > j; ++j) ss.dg_9136 = h.beam(i, j);
-            ++ss.dg_5cc;
+            for (int j = 0; add16(ss.defender_slots, ss.gun_slots) > j; ++j) ss.last_update_result = h.beam(i, j);
+            ++ss.substep;
         }
     }
     // 5. Effects and the particle burst [BYTES seg7:0x972-0x993]. DGROUP:0x9430 is tested once;
     // the loop bound DGROUP:0x9434 is read again on every iteration (`mov ax,[0x9434]` inside the
     // loop at seg7:0x98b), so the entries a finished death entry starts run in the same pass
     // (s1-death.md 1) [BYTES seg7:0x972 seg7:0x98b]. Both words are the World's.
-    if (World* w = h.frame_world(c.flight.pools); w && w->w9430 > 0)
-        for (int k = 0; k <= w->w9434 && k < kEffectCount; ++k) h.effect(k);
+    if (World* w = h.frame_world(c.flight.pools); w && w->effect_count > 0)
+        for (int k = 0; k <= w->last_effect && k < kEffectCount; ++k) h.effect(k);
     particle_burst(c);  // seg7:0x375a [BYTES seg7:0x993]
 }
 
@@ -481,7 +482,7 @@ void particle_burst(UpdateCtx& c) {
             if (e->age < life && e->age > 0) {  // [BYTES seg7:0x38e2-0x38ed]
                 // seg8:0x83e(n, k): the screen point by seg8:0x29ea; the old one becomes the point
                 // to erase [BYTES seg8:0x858-0x897].
-                const ScreenPoint sp = world_to_screen(c.view, e->x, e->y, g.wave_kind, g.dg_9eb5, g.dg_9130);
+                const ScreenPoint sp = world_to_screen(c.view, e->x, e->y, g.wave_kind, g.race_over, g.inner_demon);
                 e->sx = sp.x;
                 e->sy = sp.y;
                 e->ex = e->lx;
@@ -492,7 +493,7 @@ void particle_burst(UpdateCtx& c) {
                 // brushes that follow (DGROUP:0x3b74 + 2n); a 0 word selects nothing and the DC
                 // keeps its brush, as SelectObject(hdc, 0) does. The brush stays selected
                 // [BYTES seg7:0x38fa-0x3919].
-                const std::int8_t row = ship_ok ? static_cast<std::int8_t>(c.flight.ships[static_cast<std::size_t>(g.burst_rec)].be3) : std::int8_t{0};
+                const std::int8_t row = ship_ok ? static_cast<std::int8_t>(c.flight.ships[static_cast<std::size_t>(g.burst_rec)].shot_row) : std::int8_t{0};
                 const int bi = sar16(e->age, 2) + 10 * row;
                 BrushId b = kBrushNone;
                 if (bi >= 0 && bi < static_cast<int>(wg.star.size()))
@@ -543,13 +544,13 @@ void wave_frame(UpdateCtx& c) {
     WaveGlobals& g = c.flight.g;
     FrameGlobals& f = c.f;
     UpdateHost& h = c.host;
-    f.dg_9142 = add16(f.dg_9142, 1);  // [BYTES seg7:0x9dc-0x9e7]
-    if (f.dg_9142 > 54) f.dg_9142 = 0;
+    f.frame_cycle = add16(f.frame_cycle, 1);  // [BYTES seg7:0x9dc-0x9e7]
+    if (f.frame_cycle > 54) f.frame_cycle = 0;
     // seg7:0x9ed-0xaf7, the adaptive threshold: not ported [DESIGN ADR 0001 decision 7].
     // 6. The OverThruster re-arm [BYTES seg7:0xafd-0xb2b]
-    f.dg_17b6 = add16(f.dg_17b6, 1);
-    if (f.dg_17b6 >= 8) {
-        f.dg_17b6 = 0;
+    f.overthrust_rearm_count = add16(f.overthrust_rearm_count, 1);
+    if (f.overthrust_rearm_count >= 8) {
+        f.overthrust_rearm_count = 0;
         for (int i = 0; i <= g.last_ship && i < kShipCount; ++i) {
             ShipRecord& s = c.flight.ships[static_cast<std::size_t>(i)];
             if (s.overthrust_cool != 0) --s.overthrust_cool;
@@ -564,14 +565,14 @@ void wave_frame(UpdateCtx& c) {
             // seg11:0x72b2: the read runs only while the player's byte +0xe2 is 0, and a result
             // of 0xa7 clears `JoyStick` (world.md "Joystick", M3 s3 fixer, C039) [BYTES
             // seg11:0x72c2 seg11:0x72c9 seg11:0x72ce seg11:0x72d3].
-            if (c.flight.ships[static_cast<std::size_t>(g.player)].be2 == 0 && h.joy_read() == 0xa7)
+            if (c.flight.ships[static_cast<std::size_t>(g.player)].tumbling == 0 && h.joy_read() == 0xa7)
                 g.joystick = 0;
         }
         joystick_poll(g, c.joy, c.joy_buttons, c.flight.ship_obj(g.player).frame,
                       [&h](std::uint32_t msg, std::uint16_t key) { h.post_key(msg, key); });
     }
-    if (g.dg_9130 != 0) {  // [BYTES seg7:0xb64-0xb70]
-        h.seg18_frame();
+    if (g.inner_demon != 0) {  // [BYTES seg7:0xb64-0xb70]
+        h.inner_demon_frame();
         return;
     }
     if (f.size_reread != 0) {  // [BYTES seg7:0xb73-0xb7f]
@@ -586,9 +587,9 @@ void wave_frame(UpdateCtx& c) {
         vi.player_x = p.x;
         vi.player_y = p.y;
         vi.autopilot = g.autopilot;
-        vi.shake = g.dg_238c;
+        vi.shake = g.shake_vx;
         vi.wave_kind = g.wave_kind;
-        vi.dg_9eb5 = g.dg_9eb5;
+        vi.race_over = g.race_over;
         // The pan's words (shift.h, view.h pan_view) (M5 s3 integrate, ENTRY binding 4).
         vi.world = h.frame_world(c.flight.pools);
         vi.shift = &linked_shift_host();
@@ -597,15 +598,15 @@ void wave_frame(UpdateCtx& c) {
         recentre(c.view, vi);
     }
     if (f.entry_pending != 0) ship_entry(c);  // [BYTES seg7:0xb91-0xb99]
-    f.dg_9146 = 0;
+    f.visible_count = 0;
     h.visibility();  // seg7:0xba2
     // The speed display's end [BYTES seg7:0xba7-0xbea]
     if (f.speed_shown != 0 && f.speed_shown < g.now) {
         f.speed_shown = 0;
-        if (f.dg_9608 != 0)
-            h.speed_display_end_3_6ec();
+        if (f.repeat_request != 0)
+            h.repeat_request_message();
         else
-            h.speed_display_end_7_119c();
+            h.show_target_display();
     }
     frame_lines(c);  // seg7:0xbed seg12:0x3778 (M3 s4 DRAW)
     // The icon dissolves [BYTES seg7:0xbf2-0xc1a] [OPEN Draw order] (M3 s2 fixer)
@@ -619,18 +620,18 @@ void wave_frame(UpdateCtx& c) {
             h.direction_mark(0);
         else if (f.info_mode == 3)
             h.direction_mark(1);
-        if (f.dg_95fc != 0) h.direction_mark(2);
+        if (f.watch_window != 0) h.direction_mark(2);
     }
     // [BYTES seg7:0xc61-0xc8f]: pool 7, record 0
     if (c.flight.pools.records(kPool7) > 0 && c.flight.pools.rec(kPool7, 0).state == 0) {
-        h.seg16_a2();
-    } else if (f.dg_6da8 != 0 && deadline_passed(f.dg_6da8, g.now)) {
-        if (h.seg16_33a2()) h.seg16_3306();
+        h.ambulance_move();
+    } else if (f.reentry_due != 0 && deadline_passed(f.reentry_due, g.now)) {
+        if (h.ambulance_reentry_clear()) h.ambulance_reentry();
     }
-    f.dg_5d2 = f.dg_5d2 == 0 ? 1 : 0;  // [BYTES seg7:0xc94-0xc9d]
+    f.frame_toggle = f.frame_toggle == 0 ? 1 : 0;  // [BYTES seg7:0xc94-0xc9d]
     // DGROUP:0x1016 is the bolt's word (lightning.h BoltState::pending) [BYTES seg7:0xca0-0xca9]
     // (M4 s7 RING).
-    if (bolt_state().pending != 0) h.seg11_a9ea(1);
+    if (bolt_state().pending != 0) h.bolt_frame(1);
     h.sound_frame();  // seg7:0xcaf
     if (g.wave_kind == 6) h.seg12_4d8e();
     if (g.dg_913a != 0 || g.dg_913c != 0) h.seg18_d94();
@@ -640,60 +641,60 @@ void wave_frame(UpdateCtx& c) {
     if (World* w = h.frame_world(c.flight.pools))  // seg12:0x532c, the pool-9 mover (viruses.h) (M5 s5)
         move_viruses(c, *w);
     else
-        h.mover(Mover::k12_532c);
+        h.mover(Mover::kViruses);
     if (World* w = h.frame_world(c.flight.pools))  // seg12:0x633e (M3 s4 DRAW)
         move_hazard_pool(c, *w);  // hazard_blocks.h (M5 s6)
     else
-        h.mover(Mover::k12_633e);
+        h.mover(Mover::kHazards);
     if (World* w = h.frame_world(c.flight.pools))  // seg8:0x8256, the pool-2 mover (defender_mover.h) (M5 s5)
         move_defenders(c, *w);
     else
-        h.mover(Mover::k8_8256);
+        h.mover(Mover::kDefenders);
     if (World* w = h.frame_world(c.flight.pools))  // seg7:0x309c (M4 s2 CAPTURE)
         move_icons(c, *w);
     else
-        h.mover(Mover::k7_309c);
+        h.mover(Mover::kIcons);
     if (World* w = h.frame_world(c.flight.pools))  // seg7:0x32d0, pool 1 (fragments.h) (M4 s3 FUEL)
         move_fragments(c, *w);
     else
-        h.mover(Mover::k7_32d0);
+        h.mover(Mover::kFragments);
     if (World* w = h.frame_world(c.flight.pools))  // seg7:0x40c4, the pool-5 mover (fuel_balls.h) (M4 s7 FUEL)
         move_pool5(c, *w);
     else
-        h.mover(Mover::k7_40c4);
+        h.mover(Mover::kBalls);
     if (World* w = h.frame_world(c.flight.pools))  // seg12:0x0, the pool-6 mover (missile.h) (M4 s2 fixer)
         move_missiles(*w, c);
     else
-        h.mover(Mover::k12_0);
+        h.mover(Mover::kMissiles);
     h.mover(Mover::k6_73f6);
     h.mover(Mover::k6_7c14);
-    if (World* w = h.frame_world(c.flight.pools); w && w->w9456 > 0) h.mover(Mover::k7_5e04);
+    if (World* w = h.frame_world(c.flight.pools); w && w->smoke_count > 0) h.mover(Mover::kSmoke);
     if (World* w = h.frame_world(c.flight.pools))  // seg12:0x3148, the pool-10 mover (tether.h) (M4 s7 TETHER)
         move_hooks(c, *w);
     else
-        h.mover(Mover::k12_3148);
+        h.mover(Mover::kHooks);
     // seg12:0x6b1e (pool 11), seg12:0xae4 (pool 4) while DGROUP:0x9600 != 0, then seg12:0x3e98(0)
     // [BYTES seg7:0xd1b seg7:0xd20 seg7:0xd27 seg7:0xd2e] (s3-fuel-verify.md claim 58) (M4 s3 FUEL).
     // DGROUP:0x9600 has one writer, seg9:0x6833 (= 1), and nothing clears it: once a placement
     // has run, the pool-4 mover runs on every later frame of the session (verified claim 57).
     if (World* w = h.frame_world(c.flight.pools)) {
         move_pods(c, *w);
-        if (f.dg_9600 != 0) move_tanks(c, *w);
+        if (f.tank_mover_on != 0) move_tanks(c, *w);
     } else {
-        h.mover(Mover::k12_6b1e);
-        if (f.dg_9600 != 0) h.mover(Mover::k12_ae4);
+        h.mover(Mover::kPods);
+        if (f.tank_mover_on != 0) h.mover(Mover::kTanks);
     }
     // seg12:0x3e98(0) returns at once unless the wave is kind 6 [BYTES seg12:0x3ea8-0x3eaf]; its
     // race body, which calls the tank respawn seg12:0x4f4e at seg12:0x3ee5, is M6: the stub
     // stays. A kind-7 wave's frame calls the duel respawn seg12:0x515e instead [BYTES seg7:0xe71
     // seg7:0xe78] (core.md "The fuel tank", Respawns; C080), also M6 and not ported; outside both
     // a taken tank is not respawned, as in the original (M4 s4 fixer).
-    h.mover(Mover::k12_3e98);
+    h.mover(Mover::kRaceMover);
     // [BYTES seg7:0xd34-0xd78]
-    if (deadline_passed(f.music_due, g.now) && f.dg_950 == 0 && f.race == 0 && g.demons_gate == 0 &&
-        g.dg_9130 == 0)
+    if (deadline_passed(f.music_due, g.now) && f.duel == 0 && f.race == 0 && g.demons_gate == 0 &&
+        g.inner_demon == 0)
         h.music_due();
-    if (g.game_frames % 300u == 0) h.seg13_b93a();
+    if (g.game_frames % 300u == 0) h.warrant_check();
     // The player's sprite or the 1500 ms tick [BYTES seg7:0xd7d-0x117d]: with DGROUP:0x58a,
     // DGROUP:0x588 or ship byte +0xeb set and DGROUP:0x951a = 0, the sprite unless DGROUP:0x238c
     // != 0 skips both [BYTES seg7:0xd98-0xdac]; otherwise, DGROUP:0x951a != 0 included
@@ -701,13 +702,13 @@ void wave_frame(UpdateCtx& c) {
     // tick once ship dword +0x156 has passed, whose seg13:0x6716 redraws the player every
     // 1500 ms and so shows a cloaked ship's ghost at rest (M4 s8 TICK, compare D-3).
     const ShipRecord& ps = c.flight.ships[static_cast<std::size_t>(g.player)];
-    if ((f.dg_58a != 0 || f.dg_588 != 0 || ps.beb != 0) && g.autopilot == 0) {
-        if (g.dg_238c == 0) h.player_sprite();  // seg7:0xda9
+    if ((f.player_redraw != 0 || f.dg_588 != 0 || ps.no_turn != 0) && g.autopilot == 0) {
+        if (g.shake_vx == 0) h.player_sprite();  // seg7:0xda9
     } else {
         player_tick(c);  // seg7:0xdaf-0x117d
     }
-    if (f.dg_9148 > 0) h.seg7_158e();  // [BYTES seg7:0x1182-0x118d]
-    h.seg13_447a();
+    if (f.entry_effects_running > 0) h.entry_step();  // [BYTES seg7:0x1182-0x118d]
+    h.move_debris();
 }
 
 // seg7:0x1d0c [BYTES seg7:0x1d1b-0x1f2c], docs/re/world.md "Ship entry (seg7:0x1d0c)". The entry
@@ -720,20 +721,20 @@ void ship_entry(UpdateCtx& c) {
     if (c.flight.ship_obj(g.player).state == 100) c.host.player_sprite();  // [BYTES seg7:0x1d24]
     for (int i = 0; i <= g.last_ship && i < kShipCount; ++i) {
         ShipRecord& si = c.flight.ships[static_cast<std::size_t>(i)];
-        if (!(si.d88.get() < g.now)) continue;  // [BYTES seg7:0x1efe-0x1f16]
+        if (!(si.entry_time.get() < g.now)) continue;  // [BYTES seg7:0x1efe-0x1f16]
         const std::int16_t kind = c.flight.host.design_kind(si.design_index);  // DGROUP:0x970a
         // When ship i waits off-world, only the first later waiting ship gets now + 5000: the
         // store falls through out of the j loop (M3 s3 fixer, C036) [BYTES seg7:0x1d4c seg7:0x1d57
         // seg7:0x1d70 seg7:0x1d78].
         for (int j = i + 1; j <= g.last_ship && j < kShipCount; ++j) {
             if (c.flight.ship_obj(i).state == 100 && c.flight.ship_obj(j).state == 100) {
-                c.flight.ships[static_cast<std::size_t>(j)].d88.set(g.now + 5000u);
+                c.flight.ships[static_cast<std::size_t>(j)].entry_time.set(g.now + 5000u);
                 break;
             }
         }
         ObjectRecord& o = c.flight.ship_obj(i);
         if (o.state != 100) continue;                          // [BYTES seg7:0x1d80]
-        if (kind == 7 && (si.w5e & 0xff) == 1) continue;       // byte +0x5e [BYTES seg7:0x1d89-0x1d99]
+        if (kind == 7 && ship_sb(si, pw::kClass) == 1) continue;  // byte +0x5e [BYTES seg7:0x1d89-0x1d99]
         std::int16_t gate = g.gates != 0 ? imod16(static_cast<std::int16_t>(c.flight.rng.rand()), g.gates) : 0;
         if (i == g.player) gate = 0;  // [BYTES seg7:0x1daa-0x1db2]
         const int post = gate * 2;     // 0xe0 bytes: records 2g and 2g + 1 of pool 8
@@ -748,16 +749,16 @@ void ship_entry(UpdateCtx& c) {
             add16(sub16(idiv16(sub16(p1.x, p0.x), 2), hs), idiv16(e0, 2));  // [BYTES seg7:0x1dea-0x1e27]
         o.x = add16(o.x, off);
         o.state = 0;  // [BYTES seg7:0x1e35]
-        if (i == g.player) c.host.set_design_word_22(si.design_index, 1);  // DGROUP:0x9714 + 0xad n
+        if (i == g.player) c.host.set_design_captures(si.design_index, 1);  // DGROUP:0x9714 + 0xad n
         {
             ObjectRecord& p = c.flight.ship_obj(g.player);  // seg8:0x0 [BYTES seg7:0x1e54]
             ViewInputs vi;
             vi.player_x = p.x;
             vi.player_y = p.y;
             vi.autopilot = g.autopilot;
-            vi.shake = g.dg_238c;
+            vi.shake = g.shake_vx;
             vi.wave_kind = g.wave_kind;
-            vi.dg_9eb5 = g.dg_9eb5;
+            vi.race_over = g.race_over;
             vi.world = c.host.frame_world(pools);  // the pan's words (M5 s3 integrate)
             vi.shift = &linked_shift_host();
             vi.frame = &g;
@@ -768,14 +769,14 @@ void ship_entry(UpdateCtx& c) {
         c.host.ship_entered(i);                 // seg12:0x2556(14, i), seg7:0x13b2(2, 14, i)
         f.entry_pending = 0;                    // [BYTES seg7:0x1e85-0x1eb9]
         for (int j = 0; j <= g.last_ship && j < kShipCount; ++j)
-            if (c.flight.ship_obj(j).state == 100 && c.flight.ships[static_cast<std::size_t>(j)].bec != 0)
+            if (c.flight.ship_obj(j).state == 100 && c.flight.ships[static_cast<std::size_t>(j)].alive != 0)
                 f.entry_pending = 1;
         if (f.entry_pending == 0 && g.wave_kind == 7) {  // [BYTES seg7:0x1ebb-0x1ec9]
-            // DGROUP:0x668a is gate 0's speed word World::gate[0].w12, its one copy (M3 s4 DRAW,
+            // DGROUP:0x668a is gate 0's speed word World::gate[0].speed, its one copy (M3 s4 DRAW,
             // s4 fixer review L6).
-            if (World* w = c.host.frame_world(pools)) w->gate[0].w12 = 1;
+            if (World* w = c.host.frame_world(pools)) w->gate[0].speed = 1;
         }
-        if ((f.race != 0 || f.dg_950 != 0) && i != g.player) c.host.seg13_563c();  // [BYTES seg7:0x1ecf-0x1eee]
+        if ((f.race != 0 || f.duel != 0) && i != g.player) c.host.watch_key();  // [BYTES seg7:0x1ecf-0x1eee]
         return;
     }
 }
@@ -798,12 +799,12 @@ void move_rocks(UpdateCtx& c) {
             int masked = 0;
             std::uint16_t old_brush = 0;
             if (heat() > 0) {  // [BYTES seg7:0x40a0-0x3c43]
-                slot = g.dg_9130 == 0 ? 6 : 0x24;
+                slot = g.inner_demon == 0 ? 6 : 0x24;
                 old_brush = h.select_rock_brush(heat());
                 masked = 1;
-                if (o.d6a.get() < g.now) {
+                if (o.cool_at.get() < g.now) {
                     o.flame = static_cast<std::uint8_t>(o.flame - 1);
-                    o.d6a.set(g.now + 3000u);
+                    o.cool_at.set(g.now + 3000u);
                 }
             } else {  // [BYTES seg7:0x3c45-0x3ca1]
                 if (heat() < 0) {
@@ -811,10 +812,10 @@ void move_rocks(UpdateCtx& c) {
                         h.puff(pool, i, 0);  // seg7:0x5b68(rocks, i, 0)
                     o.flame = static_cast<std::uint8_t>(o.flame + 1);
                 }
-                slot = g.dg_9130 != 0 ? 0x23 : 7;
+                slot = g.inner_demon != 0 ? 0x23 : 7;
                 masked = 0;
             }
-            if (g.dg_9130 == 0) {  // small cells take the next slot [BYTES seg7:0x3ca6-0x3ccd]
+            if (g.inner_demon == 0) {  // small cells take the next slot [BYTES seg7:0x3ca6-0x3ccd]
                 if (o.size < sprite_side(30, g.size)) slot += 2;
             } else if ((g.size == 0 && o.size < 12) || (g.size == 1 && o.size < 30)) {
                 slot += 2;  // [BYTES seg7:0x3cd1-0x3d12]
@@ -831,22 +832,22 @@ void move_rocks(UpdateCtx& c) {
             o.angle = add16(o.angle, d);
             if (o.angle > 1799) o.angle = 0;
             if (o.angle < 0) o.angle = 1799;
-        } else if (imod16(f.dg_9142, 3) == 0) {  // off screen [BYTES seg7:0x3e63-0x3ef7]
+        } else if (imod16(f.frame_cycle, 3) == 0) {  // off screen [BYTES seg7:0x3e63-0x3ef7]
             limit_speed(pools, 0x28, pr);
             integrate(c.flight, 3, pr);
             if (heat() > 0) {
-                if (o.d6a.get() < g.now) {
+                if (o.cool_at.get() < g.now) {
                     o.flame = static_cast<std::uint8_t>(o.flame - 1);
-                    o.d6a.set(g.now + 3000u);
+                    o.cool_at.set(g.now + 3000u);
                 }
             } else if (heat() < 0) {
                 o.flame = static_cast<std::uint8_t>(o.flame + 1);
             }
         }
         // Collisions [BYTES seg7:0x3efb-0x4068]
-        if (o.on_screen == 0 || o.w1c != 0) continue;
-        f.dg_943c = static_cast<std::int16_t>(i);
-        f.dg_943a = static_cast<std::int16_t>(pool);
+        if (o.on_screen == 0 || o.collided != 0) continue;
+        f.collider_rec = static_cast<std::int16_t>(i);
+        f.collider_pool = static_cast<std::int16_t>(pool);
         const std::uint16_t hit = h.collide(pr);
         if (hit == 0xffffu) continue;
         const int hp = hit >> 8, hr = hit & 0xff;
@@ -855,15 +856,15 @@ void move_rocks(UpdateCtx& c) {
                 std::int16_t b = add16(heat(), 1);
                 if (b > 9) b = 9;
                 o.flame = static_cast<std::uint8_t>(b);
-                o.d6a.set(g.now + 5000u);
+                o.cool_at.set(g.now + 5000u);
             } else if (pools.rec(hp, hr).mass == 0xc8 && heat() > 0) {  // [BYTES seg7:0x3fab-0x3ffa]
                 o.flame = static_cast<std::uint8_t>(-static_cast<int>(static_cast<std::uint8_t>(5 * o.flame)));
                 h.puff(pool, i, 0);
             }
         }
-        f.dg_9454 = heat();  // [BYTES seg7:0x3ffd-0x4068]
+        f.rock_heat = heat();  // [BYTES seg7:0x3ffd-0x4068]
         h.rock_hit(i, hit);
-        f.dg_9454 = 0;
+        f.rock_heat = 0;
     }
 }
 
@@ -886,14 +887,14 @@ void move_gate(UpdateCtx& c, World& w, int p) {
     Blitter* out = h.blitter();
     WaveGraphics& wg = wave_graphics();
     if (out) create_wave_brushes(*out, wg);  // on first use (rock_images.h) [DESIGN]
-    r0.w1c = 0;  // [BYTES seg12:0x178f-0x17a9]
-    r1.w1c = 0;
+    r0.collided = 0;  // [BYTES seg12:0x178f-0x17a9]
+    r1.collided = 0;
     // The beam brush index, gate 0 only [BYTES seg12:0x17ab-0x17cd].
     if (w.beam_index != 0 && p == 0) {
         w.beam_index = add16(w.beam_index, w.beam_step);
         if (w.beam_index > 4 || w.beam_index < 2) w.beam_step = sub16(0, w.beam_step);
     }
-    std::int16_t& v = gate.w12;  // DGROUP:0x668a + 0x1c·p, the speed
+    std::int16_t& v = gate.speed;  // DGROUP:0x668a + 0x1c·p, the speed
     std::int16_t draw_w = 0;     // [bp-0xc], the PATCOPY width
     std::int16_t erase_w = 0;    // [bp-0xe], the erase width (gap + 16)
     for (int r = r0i; r <= r1i; ++r) {
@@ -917,7 +918,7 @@ void move_gate(UpdateCtx& c, World& w, int p) {
                 draw_w = sub16(sub16(r1.x, r1.extent), r0.x);
                 gate.beam.r = add16(gate.beam.r, sub16(0, step));
             }
-            if (gate.width < draw_w || draw_w < gate.w0e) v = w.kind == 7 ? std::int16_t{0} : sub16(0, v);
+            if (gate.width < draw_w || draw_w < gate.min_width) v = w.kind == 7 ? std::int16_t{0} : sub16(0, v);
         }
         // b. The post [BYTES seg12:0x18a3-0x19e7].
         if (o.on_screen != 0) {
@@ -937,9 +938,9 @@ void move_gate(UpdateCtx& c, World& w, int p) {
                 int b = heat < 5 ? heat + w.beam_index - 1 : heat - w.beam_index;
                 if (b < 1) b = 1;
                 old = h.select_rock_brush(b);  // DGROUP:0x3b74[b]
-                if (o.d6a.get() < g.now) {
+                if (o.cool_at.get() < g.now) {
                     o.flame = static_cast<std::uint8_t>(o.flame - 1);
-                    o.d6a.set(g.now + 3000u);
+                    o.cool_at.set(g.now + 3000u);
                 }
             }
             // +0x10 = (size + gap)·((r - 2p) % 2) + gap: cell 0 for 2p, cell 1 for 2p + 1
@@ -958,7 +959,7 @@ void move_gate(UpdateCtx& c, World& w, int p) {
             gate.old_beam_y = gate.beam_y;
             std::int16_t px = r0.scr_x, py = r0.scr_y;
             if (r0.on_screen == 0) {  // seg8:0x29ea(r0.x, r0.y) [BYTES seg12:0x1a54]
-                const ScreenPoint sp = world_to_screen(c.view, r0.x, r0.y, g.wave_kind, g.dg_9eb5, g.dg_9130);
+                const ScreenPoint sp = world_to_screen(c.view, r0.x, r0.y, g.wave_kind, g.race_over, g.inner_demon);
                 px = sp.x, py = sp.y;
             }
             gate.beam_x = add16(px, r0.size);
@@ -990,9 +991,9 @@ void move_gate(UpdateCtx& c, World& w, int p) {
             }
         }
         // e. Collisions and f. the passage [BYTES seg12:0x1ca2-0x1ebd].
-        if (o.on_screen == 0 || o.w1c != 0) continue;
-        f.dg_943a = kPoolGatePosts;
-        f.dg_943c = static_cast<std::int16_t>(r);
+        if (o.on_screen == 0 || o.collided != 0) continue;
+        f.collider_pool = kPoolGatePosts;
+        f.collider_rec = static_cast<std::int16_t>(r);
         const std::uint16_t hit = h.collide(pool_rec(kPoolGatePosts, r));
         if (hit != 0xffffu) {
             const int hp = hit >> 8, hr = hit & 0xff;
@@ -1000,7 +1001,7 @@ void move_gate(UpdateCtx& c, World& w, int p) {
                 const std::int8_t heat = static_cast<std::int8_t>(o.flame);
                 if (pools.rec(hp, hr).mass == 0x78) {  // [BYTES seg12:0x1d06 seg12:0x1d17]
                     o.flame = static_cast<std::uint8_t>(heat + 1 > 9 ? 9 : heat + 1);
-                    o.d6a.set(g.now + 5000u);
+                    o.cool_at.set(g.now + 5000u);
                 } else if (pools.rec(hp, hr).mass == 200 && heat > 0) {  // [BYTES seg12:0x1d2a seg12:0x1d56]
                     o.flame = static_cast<std::uint8_t>(heat * -5);
                 }
@@ -1011,14 +1012,14 @@ void move_gate(UpdateCtx& c, World& w, int p) {
         const int tp = t >> 8, tr = t & 0xff;
         if (t == 0xffffu || tp >= kPoolCount || tr >= pools.records(tp)) continue;
         // Ship byte +0xe8 (DGROUP:0x7178) [BYTES seg12:0x1dda seg12:0x1dff].
-        const std::int8_t be8 = tp == g.ship_pool && tr < kShipCount
-                                    ? static_cast<std::int8_t>(c.flight.ships[static_cast<std::size_t>(tr)].be8)
+        const std::int8_t cloaked = tp == g.ship_pool && tr < kShipCount
+                                    ? static_cast<std::int8_t>(c.flight.ships[static_cast<std::size_t>(tr)].cloaked)
                                     : std::int8_t{0};
         ObjectRecord& to = pools.rec(tp, tr);
-        if (to.b2e != 0 && be8 == 0) continue;
+        if (to.vanish_state != 0 && cloaked == 0) continue;
         h.gate_passed(tp, tr);  // seg12:0x2288 [OPEN]
         if (tp == g.ship_pool && tr == g.player) {
-            w.w1e80 = g.now + 1000u;  // [BYTES seg12:0x1e11 seg12:0x1e28]
+            w.wave_end_due = g.now + 1000u;  // [BYTES seg12:0x1e11 seg12:0x1e28]
         } else {
             // [BYTES seg12:0x1e81 seg12:0x1eb2 seg12:0x1ebd]
             if (out) out->pat_blt(kDcWindow, to.scr_x, to.scr_y, to.size, to.size, kBlackness);
@@ -1032,7 +1033,7 @@ std::uint16_t gate_test(UpdateCtx& c, World& w, int p) {
     Pools& pools = w.pools;
     const GateRecord& gate = w.gate[static_cast<std::size_t>(p)];
     // A duel's closed static gate [BYTES seg12:0x1f89-0x1faf].
-    if (w.kind == 7 && w.gate[0].w12 == 0 && pools.records(kPoolGatePosts) > 1) {
+    if (w.kind == 7 && w.gate[0].speed == 0 && pools.records(kPoolGatePosts) > 1) {
         const ObjectRecord& a = pools.rec(kPoolGatePosts, 0);
         const ObjectRecord& b = pools.rec(kPoolGatePosts, 1);
         if (sub16(sub16(b.x, a.x), a.extent) < 100) return 0xffffu;
@@ -1052,11 +1053,11 @@ std::uint16_t gate_test(UpdateCtx& c, World& w, int p) {
             bool due = true;
             if (ship) {  // dword +0x88 + 300 (the player) or + 3000, unsigned [BYTES seg12:0x2040-0x20a6]
                 const std::uint32_t t =
-                    c.flight.ships[static_cast<std::size_t>(lr)].d88.get() + (lr == g.player ? 300u : 3000u);
+                    c.flight.ships[static_cast<std::size_t>(lr)].entry_time.get() + (lr == g.player ? 300u : 3000u);
                 due = t < g.now;
             }
             if (lp != 7 && o.mass != 0xdac && due) {
-                if (o.b2e != 1 || (ship && word_at(c.flight.ships[static_cast<std::size_t>(lr)], 0x2e) == 2))
+                if (o.vanish_state != 1 || (ship && c.flight.ships[static_cast<std::size_t>(lr)].w2e == 2))
                     return static_cast<std::uint16_t>((lp << 8) | (lr & 0xff));
             }
         }
@@ -1064,7 +1065,7 @@ std::uint16_t gate_test(UpdateCtx& c, World& w, int p) {
         // record, +0x38 = 2) stops near it and gets its AI words (M5) [BYTES seg12:0x206f-0x21ca].
         if (!ship) continue;
         ShipRecord& sr = c.flight.ships[static_cast<std::size_t>(lr)];
-        if (word_at(sr, 0x32) != 12 || word_at(sr, 0x34) != gate.post || word_at(sr, 0x38) != 2) continue;
+        if (sr.goal_pool != 12 || sr.goal_rec != gate.post || sr.goal_act != 2) continue;
         if (lr == g.player && g.play_mode == 0) continue;
         if (pools.records(kPoolGateCentres) <= gate.post || gate.post < 0) continue;
         const ObjectRecord& centre = pools.rec(kPoolGateCentres, gate.post);
@@ -1075,19 +1076,19 @@ std::uint16_t gate_test(UpdateCtx& c, World& w, int p) {
         // The hand-off runs when the gate stands, or closes (speed < 0) with the beam within 16
         // of 480 wide: seg9:0x88ba is abs, its argument beam.r - beam.l - 0x1e0
         // [BYTES seg12:0x216e-0x218c] (M3 s4 fixer, review M1).
-        const std::int16_t sp = gate.w12;
+        const std::int16_t sp = gate.speed;
         const std::int16_t off = sub16(sub16(gate.beam.r, gate.beam.l), 0x1e0);
         const std::int16_t aoff = off < 0 ? sub16(0, off) : off;
         if (sp == 0 || (sp < 0 && aoff <= 16)) {
             const std::int16_t next = add16(gate.post, 1);
-            set_word_at(sr, 0x32, 12);
-            set_word_at(sr, 0x06, 12);
-            set_word_at(sr, 0x34, next);
-            set_word_at(sr, 0x08, next);
-            set_word_at(sr, 0x38, 2);
-            set_word_at(sr, 0x36, 2);
-            set_word_at(sr, 0x3c, 2);
-            set_word_at(sr, 0x3a, 2);
+            sr.goal_pool = 12;
+            sr.est_pool = 12;
+            sr.goal_rec = next;
+            sr.est_rec = next;
+            sr.goal_act = 2;
+            sr.est_act = 2;
+            sr.goal_app = 2;
+            sr.est_app = 2;
             c.host.gate_ai(lr);  // seg13:0x2f30 (M5)
         }
     }

@@ -93,7 +93,7 @@ struct GateRig {
         post(1).x = 7624, post(1).y = 13920, post(1).scr_x = 707, post(1).scr_y = 164;
         GateRecord& gr = w.gate[0];
         gr.width = 1200;
-        gr.w0e = 80;
+        gr.min_width = 80;
         gr.post = 0;
         gr.beam = rect16(6424, 14032, 7624, 14080);
         w.beam_index = 1;  // the placement's [BYTES seg9:0x67f4 seg9:0x67fa]
@@ -182,8 +182,8 @@ TEST_CASE("gate images: seg10:0x3ea2 builds slots 1 and 2 [BYTES seg10:0x3ea2]")
 TEST_CASE("rock images: the two sources are deleted after the frames [BYTES seg10:0x3e0a-0x3e5c]") {
     RecordingBlitter out;
     ImageSlotTable images{};
-    std::int16_t dg_740 = 0;
-    build_rock_images(out, images, dg_740, 1);
+    std::int16_t small_rocks_aliased = 0;
+    build_rock_images(out, images, small_rocks_aliased, 1);
     REQUIRE(images[kSlotRockBig] != kDcNone);
     REQUIRE(out.deleted.size() == 2);
     for (const auto& im : out.images)
@@ -210,10 +210,10 @@ TEST_CASE("shot brushes: a wave start replaces the 20 and deletes the last ones"
 TEST_CASE("wave images: the seg9:0x22b4 chain as the port has it") {
     RecordingBlitter out;
     ImageSlotTable images{};
-    std::int16_t dg_740 = 1;
+    std::int16_t small_rocks_aliased = 1;
     WaveGraphics saved = wave_graphics();
     wave_graphics() = WaveGraphics{};
-    build_wave_images(out, images, dg_740);
+    build_wave_images(out, images, small_rocks_aliased);
     CHECK(images[kSlotRockBig] != kDcNone);  // seg10:0x3a2e
     CHECK(images[kSlotGate] != kDcNone);     // seg10:0x3ea2
     CHECK(wave_graphics().brushes);
@@ -327,7 +327,7 @@ TEST_CASE("gate: heated posts draw from slot 2 under DGROUP:0x3b74 (MERGECOPY)")
     CHECK(r.out.calls[0] == select_call(kDcWindow, 0x315));
     // The heat drops once +0x6a has passed, with +0x6a = now + 3000 [BYTES seg12:0x1921-0x1940].
     CHECK(r.post(0).flame == 3);
-    CHECK(r.post(0).d6a.get() == 53000u);
+    CHECK(r.post(0).cool_at.get() == 53000u);
     // A negative heat climbs by one a frame, with one rand() per post [BYTES seg12:0x195b].
     GateRig n;
     n.post(0).flame = static_cast<std::uint8_t>(-3);
@@ -342,7 +342,7 @@ TEST_CASE("gate: heated posts draw from slot 2 under DGROUP:0x3b74 (MERGECOPY)")
 
 TEST_CASE("gate: a moving gate closes and bounces (seg12:0x1776, kind 7 stops)") {
     GateRig r;
-    r.w.gate[0].w12 = 1;  // DGROUP:0x668a
+    r.w.gate[0].speed = 1;  // DGROUP:0x668a
     move_hazard_pool(r.c, r.w);
     CHECK(r.post(0).x == 6160);
     CHECK(r.post(0).vx == 8);
@@ -360,16 +360,16 @@ TEST_CASE("gate: a moving gate closes and bounces (seg12:0x1776, kind 7 stops)")
     // Below the minimum DGROUP:0x6686 the speed turns, in a duel it stops [BYTES seg12:0x184c
     // seg12:0x185c].
     GateRig b;
-    b.w.gate[0].w12 = 1;
-    b.w.gate[0].w0e = 1190;
+    b.w.gate[0].speed = 1;
+    b.w.gate[0].min_width = 1190;
     move_hazard_pool(b.c, b.w);
-    CHECK(b.w.gate[0].w12 == -1);
+    CHECK(b.w.gate[0].speed == -1);
     GateRig d;
     d.w.kind = 7;
-    d.w.gate[0].w12 = 1;
-    d.w.gate[0].w0e = 1190;
+    d.w.gate[0].speed = 1;
+    d.w.gate[0].min_width = 1190;
     move_hazard_pool(d.c, d.w);
-    CHECK(d.w.gate[0].w12 == 0);
+    CHECK(d.w.gate[0].speed == 0);
 }
 
 TEST_CASE("gate: the OUT sign flashes every 400 ms once the icons are gone") {
@@ -405,10 +405,10 @@ TEST_CASE("gate: shot heat on a post (seg12:0x1776's collision part)") {
     r.host.hit = static_cast<std::uint16_t>(kPool5 << 8);
     move_hazard_pool(r.c, r.w);
     CHECK(r.post(0).flame == 3);  // + 1 [BYTES seg12:0x1d06]
-    CHECK(r.post(0).d6a.get() == 55000u);
+    CHECK(r.post(0).cool_at.get() == 55000u);
     CHECK(r.host.posts_hit == 2);
-    CHECK(r.f.dg_943a == kPoolGatePosts);
-    CHECK(r.f.dg_943c == 1);
+    CHECK(r.f.collider_pool == kPoolGatePosts);
+    CHECK(r.f.collider_rec == 1);
 }
 
 TEST_CASE("gate: the passage test seg12:0x1f7a") {
@@ -422,16 +422,16 @@ TEST_CASE("gate: the passage test seg12:0x1f7a") {
     r.host.vis.pool[0] = kPoolShips;
     r.host.vis.rec[0] = 0;
     // The player's +0x88 is 49800: 49800 + 300 is not before 50000.
-    r.w.ships[0].d88.set(49800u);
+    r.w.ships[0].entry_time.set(49800u);
     CHECK(gate_test(r.c, r.w, 0) == 0xffffu);
-    r.w.ships[0].d88.set(49600u);
+    r.w.ships[0].entry_time.set(49600u);
     CHECK(gate_test(r.c, r.w, 0) == (kPoolShips << 8));
     // Byte +0x2e = 1 hides it unless ship word +0x2e = 2 [BYTES seg12:0x20f0].
-    me.b2e = 1;
+    me.vanish_state = 1;
     CHECK(gate_test(r.c, r.w, 0) == 0xffffu);
-    set_word_at(r.w.ships[0], 0x2e, 2);
+    r.w.ships[0].w2e = 2;
     CHECK(gate_test(r.c, r.w, 0) == (kPoolShips << 8));
-    me.b2e = 0;
+    me.vanish_state = 0;
     // A post's mass 0xdac never passes.
     r.host.vis.pool[0] = kPoolGatePosts;
     CHECK(gate_test(r.c, r.w, 0) == 0xffffu);
@@ -440,14 +440,14 @@ TEST_CASE("gate: the passage test seg12:0x1f7a") {
     move_hazard_pool(r.c, r.w);
     REQUIRE_FALSE(r.host.passed.empty());
     CHECK(r.host.passed[0] == std::array<int, 2>{kPoolShips, 0});
-    CHECK(r.w.w1e80 == 51000u);
+    CHECK(r.w.wave_end_due == 51000u);
     CHECK(r.host.sounds.empty());
     // Another ship: its square blacked and sound 0x27 [BYTES seg12:0x1e81 seg12:0x1eb2].
     GateRig o;
     o.g.player = 1;
     ObjectRecord& s0 = o.w.pools.rec(kPoolShips, 0);
     s0 = me;
-    o.w.ships[0].d88.set(40000u);
+    o.w.ships[0].entry_time.set(40000u);
     o.host.vis.count = 1;
     o.host.vis.pool[0] = kPoolShips;
     o.host.vis.rec[0] = 0;
@@ -469,12 +469,12 @@ TEST_CASE("gate: a computer ship's hand-off tests |beam.r - beam.l - 480| <= 16 
         s1.extent = 256;
         s1.x = 6000, s1.y = 12000;  // off the beam rectangle
         s1.vx = 5, s1.vy = 6;
-        set_word_at(r.w.ships[1], 0x32, 12);
-        set_word_at(r.w.ships[1], 0x34, 0);  // the gate's centre record (post 0)
-        set_word_at(r.w.ships[1], 0x38, 2);
+        r.w.ships[1].goal_pool = 12;
+        r.w.ships[1].goal_rec = 0;  // the gate's centre record (post 0)
+        r.w.ships[1].goal_act = 2;
         r.w.pools.rec(kPoolGateCentres, 0).x = 6200;
         r.w.pools.rec(kPoolGateCentres, 0).y = 12100;
-        r.w.gate[0].w12 = speed;
+        r.w.gate[0].speed = speed;
         r.w.gate[0].beam.r = static_cast<std::int16_t>(r.w.gate[0].beam.l + beam_w);
         r.host.vis.count = 1;
         r.host.vis.pool[0] = kPoolShips;
@@ -484,8 +484,8 @@ TEST_CASE("gate: a computer ship's hand-off tests |beam.r - beam.l - 480| <= 16 
         CHECK(s1.vy == 0);
         const bool handed = !r.host.ai.empty();
         if (handed) {
-            CHECK(word_at(r.w.ships[1], 0x34) == 1);
-            CHECK(word_at(r.w.ships[1], 0x08) == 1);
+            CHECK(r.w.ships[1].goal_rec == 1);
+            CHECK(r.w.ships[1].est_rec == 1);
         }
         return handed;
     };
@@ -502,7 +502,7 @@ TEST_CASE("frame: with a World the frame runs the pool-8 mover, else the host's 
     GateRig r;
     wave_frame(r.c);
     CHECK(r.host.sprites.size() == 2);  // the posts
-    // Without a World (the update tests' Recorder) the host's mover(k12_633e) runs.
+    // Without a World (the update tests' Recorder) the host's mover(kHazards) runs.
     r.host.w = nullptr;
     r.host.sprites.clear();
     wave_frame(r.c);

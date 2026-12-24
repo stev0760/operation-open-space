@@ -52,7 +52,7 @@ public:
     virtual void pin_player() {}   // seg7:0x11cc: the player's object +0x00/+0x02 = the play centre
     virtual void draw_player() {}  // seg7:0x1208
     // DGROUP:0xa76 = mode and PostMessage(DGROUP:0xa7c, WM_PAINT, 0, 0): the left display back to
-    // the target (the world's word and the frame's copy, hud/program.h info_mode_119c).
+    // the target (the world's word and the frame's copy, hud/program.h switch_info_mode).
     virtual void info_mode(int mode) { (void)mode; }
     virtual void todo(const std::string& what, const char* address) { (void)what, (void)address; }
 };

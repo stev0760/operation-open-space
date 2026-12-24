@@ -2,6 +2,7 @@
 // seg11) with work/analysis/m4/s7-fuel.md section 5 and s7-fuel-verify.md. M4 stage 7, track
 // FUEL.
 #include "world/wildcard.h"
+#include "world/pilot.h"
 
 #include <cstddef>
 
@@ -63,9 +64,9 @@ void wildcard(World& w, const WaveGlobals& g, WeaponWords& W, shell::Rng& rng, W
     bool go = false;  // [bp-0x28] [BYTES seg11:0x9087]
     if (pool == g.ship_pool) {  // [BYTES seg11:0x908c-0x9092]
         ShipRecord& S = ship_at(w, rec);
-        const int n = static_cast<std::int8_t>(S.slots_cb());  // (int8) +0xcb, cbw [BYTES seg11:0x90a3-0x90ab]
+        const int n = static_cast<std::int8_t>(S.slots);  // (int8) +0xcb, cbw [BYTES seg11:0x90a3-0x90ab]
         for (int l = 1; l < n; ++l) {
-            const int b = static_cast<std::uint8_t>(sbyte_at(S, 0xb8 + l));  // `cmp byte` [BYTES seg11:0x90b2-0x90be]
+            const int b = static_cast<std::uint8_t>(ship_sb(S, pw::kWeapon0 + l));  // `cmp byte` [BYTES seg11:0x90b2-0x90be]
             if (b == kWeaponWildcard || b == kWeaponShock) {
                 go = true;
                 break;
@@ -83,7 +84,7 @@ void wildcard(World& w, const WaveGlobals& g, WeaponWords& W, shell::Rng& rng, W
         // The tests [BYTES seg11:0x93db-0x9439] (verified claim 37). A free entry's weapon -1
         // reads W(-1)+0x1e = 0, as the original's BSS word DGROUP:0x2f22 does (O10).
         if (E.age <= 0) continue;
-        if (!(W.word(E.weapon, 0x1e) > E.age)) continue;
+        if (!(W.word(E.weapon, ww::kLifetime) > E.age)) continue;
         if (E.weapon == kWeaponFruit) continue;
         {
             const ObjectRecord& U = obj(w, pool, rec);
@@ -106,13 +107,13 @@ void wildcard(World& w, const WaveGlobals& g, WeaponWords& W, shell::Rng& rng, W
         int e = -1;
         for (int k = 0; k < p.in_use(kPoolMissiles) && k < kMissileSlots; ++k) {
             const MissileSlot& K = p.missile(k);
-            if (K.age > 0 && W.word(K.weapon, 0x1e) > K.age && K.weapon == kWeaponFruit) e = k;
+            if (K.age > 0 && W.word(K.weapon, ww::kLifetime) > K.age && K.weapon == kWeaponFruit) e = k;
         }
         E.weapon = kWeaponFruit;                        // [BYTES seg11:0x910b]
         E.age = 1;                                      // [BYTES seg11:0x9111]
-        E.steer_delay = W.word(kWeaponFruit, 0x1e);     // DGROUP:0x37e2 [BYTES seg11:0x9117-0x911a]
-        W.set_word(kWeaponFruit, -4, kFruitSlot);       // DGROUP:0x37c0 = 0x39 [BYTES seg11:0x911e]
-        W.set_word(kWeaponFruit, 0x24, 5);              // DGROUP:0x37e8 = 5 [BYTES seg11:0x9124]
+        E.steer_delay = W.word(kWeaponFruit, ww::kLifetime);     // DGROUP:0x37e2 [BYTES seg11:0x9117-0x911a]
+        W.set_word(kWeaponFruit, ww::kSlot, kFruitSlot);       // DGROUP:0x37c0 = 0x39 [BYTES seg11:0x911e]
+        W.set_word(kWeaponFruit, ww::kEnd, 5);              // DGROUP:0x37e8 = 5 [BYTES seg11:0x9124]
         p.rec(kPoolMissiles, m).on_destroy.set(kDestroyPool11);  // far seg12:0x6a60 [BYTES seg11:0x912a-0x9138]
         if (e == -1) {
             // 4. The fruit picture [BYTES seg11:0x9146-0x93ac] (verified claims 39, 40)

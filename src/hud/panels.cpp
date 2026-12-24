@@ -64,7 +64,7 @@ void Panels::score_digits() {
     const std::string text = score_text(score);
     Colour c;
     if (h_.score_alt())  // seg11:0x535-0x554: DGROUP:0x951c, then DGROUP:0x104c
-        c = h_.score_alt_hi() ? 0x02FFC800 : 0x02FFFFFF;
+        c = h_.god_mode() ? 0x02FFC800 : 0x02FFFFFF;
     else  // seg11:0x556-0x567: DGROUP:0x90f0
         c = h_.colour_8bit() ? 0x0200A0FF : 0x000080FF;
     const int right = lo16(v_.left_w + v_.left);
@@ -100,7 +100,7 @@ void Panels::lamps(int force) {
         if (s != shown) {  // seg11:0x856-0x866
             if (shown > s) {
                 // seg11:0x70e-0x755: better again, for another view's ship only on screen 0
-                if (!h_.alt_view() && h_.watch_ship() != player && s == 0 && !quiet) {
+                if (!h_.autopilot() && h_.served_ship() != player && s == 0 && !quiet) {
                     if (k == 1) h_.message(player, 0x52);
                     if (k == 2) h_.message(player, 0x53);
                 }
@@ -133,7 +133,7 @@ void Panels::button() {
     const std::uint32_t now = h_.now();
     if (s_.button_due > now) return;  // seg11:0x8a9-0x8ae: ja (unsigned)
     s_.button_due = now + 0x12c;      // seg11:0x8b2-0x8bb
-    if (h_.view_mode() == 0 && h_.watch_ship() == h_.player())
+    if (h_.amb_state() == 0 && h_.served_ship() == h_.player())
         s_.button = s_.button == 0 ? 1 : 0;  // seg11:0x8cf-0x8d8: blinks
     else
         s_.button = 1;  // seg11:0x8dd
@@ -282,9 +282,9 @@ void Panels::compose_lamps(int ship) {
     const ShipView sv = h_.ship(ship);
     for (int k = 0; k < 4; ++k) {  // seg11:0x3d01-0x3da3
         int s;
-        if (k == 3 && sv.b_e9)
+        if (k == 3 && sv.has_shield)
             s = 5;  // seg11:0x3dad-0x3dbb
-        else if (k == 3 && sv.b_e7)
+        else if (k == 3 && sv.has_cloak)
             s = 4;  // seg11:0x3d09-0x3d15
         else
             s = sv.lamp_row[k];  // seg11:0x3d1c-0x3d30

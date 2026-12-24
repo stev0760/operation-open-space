@@ -51,8 +51,8 @@ int cell_distance(Point ship, Point p, int cells_x = 3200, int cells_y = 3200);
 // stand for the title screens [OPEN].
 struct World {
     int area_w = 640, area_h = 480;  // DGROUP:0x90ea, DGROUP:0x90ec (audio::set_area)
-    int seg18_area_w = 640, seg18_area_h = 480;  // DGROUP:0x88c0, DGROUP:0x88c2
-    int seg18 = 0;           // DGROUP:0x9130
+    int inner_demon_area_w = 640, inner_demon_area_h = 480;  // DGROUP:0x88c0, DGROUP:0x88c2, in the Inner Demon subgame
+    int inner_demon = 0;     // DGROUP:0x9130: 1 while the Inner Demon subgame runs
     int edition = 0;         // DGROUP:0x920c (3 plays nothing)
     int mix_channels = 1;    // DGROUP:0x920a (INSPACE's own MixChannels read, default 1)
     int pool_count = -1;     // DGROUP:0x9324
@@ -117,9 +117,9 @@ public:
     void stop_all();
 
     // ---- INSPACE wrappers
-    int wrap_744c(int id, std::uint32_t now);                          // seg10:0x744c
-    int wrap_754a(int id, int a, int b, int mode, std::uint32_t now);  // seg10:0x754a
-    void wrap_7b48(std::uint32_t now);                                 // seg10:0x7b48
+    int play(int id, std::uint32_t now);                               // seg10:0x744c, after a priority reset
+    int play_at(int id, int a, int b, int mode, std::uint32_t now);    // seg10:0x754a, at a point, by mode
+    void frame(std::uint32_t now);                                     // seg10:0x7b48, the wave frame's step
     World& world() { return world_; }
 
     // seg9:0x38e2's refresh of the music volume (ordinal 8 and every track request), the
@@ -167,7 +167,7 @@ private:
     bool load_module(int k);
     int q_for(int mode, Point p);
     bool source_point(int mode, int a, int b, Point& p, bool& stand_in);
-    void view_point(Point& p, bool wrap_seg18_test);
+    void view_point(Point& p, bool test_inner_demon);
 
     Mixer& mixer_;
     WaveSource& src_;

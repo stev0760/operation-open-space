@@ -48,7 +48,7 @@ public:
     World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     std::uint16_t collide(std::int16_t pr) override {
         collided.push_back(pr);
-        if (f) at.emplace_back(f->dg_943a, f->dg_943c);
+        if (f) at.emplace_back(f->collider_pool, f->collider_rec);
         return answer;
     }
     void draw_sprite(std::int16_t pr, int kind, int slot, int masked) override {
@@ -131,8 +131,8 @@ struct Rig {
         s.x = 24000, s.y = 24000, s.mass = 160, s.extent = 264, s.owner_pool = -1, s.state = 0;
         w.pools.resize(kPool8, static_cast<std::int16_t>(kFirstGun + n));
         w.pools.set_in_use(kPool8, static_cast<std::int16_t>(kFirstGun + n));
-        w.w6988 = 0xffffffffu;  // no re-target unless a test asks
-        w.w666c = 0xffffffffu;  // no fire window unless a test asks
+        w.gun_retarget_due = 0xffffffffu;  // no re-target unless a test asks
+        w.gun_aim_frame = 0xffffffffu;  // no fire window unless a test asks
         for (int k = 0; k < n; ++k) make_gun(k, kMissileLauncher, 8000 + 2000 * k, 8000);
     }
     int rec(int k) const { return kFirstGun + k; }
@@ -145,8 +145,8 @@ struct Rig {
         ObjectRecord& o = G(k);
         o = ObjectRecord{};
         o.x = static_cast<std::int16_t>(x), o.y = static_cast<std::int16_t>(y);
-        o.state = 0, o.on_screen = 1, o.w1c = 0;
-        o.mass = row.mass, o.max_damage = row.max_damage, o.b54 = row.stationary;
+        o.state = 0, o.on_screen = 1, o.collided = 0;
+        o.mass = row.mass, o.max_damage = row.max_damage, o.fixed = row.stationary;
         o.size = 34, o.gap = 4, o.src_y = 4, o.extent = 272, o.blast_size = 9, o.hit_sound = 6;
         o.owner_pool = -1;
         o.on_damage.set(kDamageGeneric);
@@ -184,15 +184,15 @@ struct Rig {
     // The pool-8 mover's head and tail around the gun records (hazards.md 3.6; BLOCKS' port):
     // the flags, the marks' count, then DGROUP:0x6988 and DGROUP:0x666c after the pass.
     void frame() {
-        w.w949a = 0, w.w949c = 0, w.w949e = 1;
-        w.w94a0 = add16(idiv16(add16(g.detail, 1), 2), 2);
+        w.gun_retargeted = 0, w.gun_aimed = 0, w.no_fan_yet = 1;
+        w.dust_mark_count = add16(idiv16(add16(g.detail, 1), 2), 2);
         for (int k = 0; k < w.pools.in_use(kPool8) - kFirstGun; ++k) {
             if (G(k).state != 0) continue;
-            G(k).w1c = 0;
+            G(k).collided = 0;
             pass(k);
         }
-        if (w.w949a != 0) w.w6988 = g.now + 1000u;
-        if (w.w949c != 0) w.w666c = g.game_frames + (w.kind == 6 ? 3u : 8u);
+        if (w.gun_retargeted != 0) w.gun_retarget_due = g.now + 1000u;
+        if (w.gun_aimed != 0) w.gun_aim_frame = g.game_frames + (w.kind == 6 ? 3u : 8u);
         g.game_frames += 1;
         g.now += 28;
     }
@@ -384,33 +384,33 @@ TEST_CASE("guns: the re-target on the clock: the nearest ship, its distance, DGR
     Rig r(1);
     r.G(0).on_screen = 0;  // the re-target needs no screen
     r.ship(0, r.G(0).x + 8 * 120, r.G(0).y);
-    r.w.w6988 = r.g.now - 1;
+    r.w.gun_retarget_due = r.g.now - 1;
     const is::shell::Rng before = r.rng;
     r.pass(0);
-    CHECK(r.w.w949a == 1);
+    CHECK(r.w.gun_retargeted == 1);
     CHECK(r.E(0).target_pool() == kPoolShips);
     CHECK(r.E(0).target_rec() == 0);
     CHECK(r.E(0).target_cells() == 120);
     CHECK(r.E(0).burst_count() == 0);
     CHECK(draws(before, r.rng) == 0);  // an unflagged gun: no burst roll
     // The clock equal to now is not due; a live target keeps everything.
-    r.w.w949a = 0;
-    r.w.w6988 = r.g.now;
+    r.w.gun_retargeted = 0;
+    r.w.gun_retarget_due = r.g.now;
     r.E(0).target_cells() = 33;
     r.pass(0);
-    CHECK(r.w.w949a == 0);
+    CHECK(r.w.gun_retargeted == 0);
     CHECK(r.E(0).target_cells() == 33);
     // The target out of play re-targets at once: no ship left, +0x26 = -1, +0x28 = 0xff, 20000.
     r.w.pools.rec(kPoolShips, 0).state = 1;
     r.pass(0);
-    CHECK(r.w.w949a == 1);
+    CHECK(r.w.gun_retargeted == 1);
     CHECK(r.E(0).target_pool() == -1);
     CHECK(r.E(0).target_rec() == 0xff);
     CHECK(r.E(0).target_cells() == kGunNoTarget);
     // No target and the clock not due: nothing.
-    r.w.w949a = 0;
+    r.w.gun_retargeted = 0;
     r.pass(0);
-    CHECK(r.w.w949a == 0);
+    CHECK(r.w.gun_retargeted == 0);
 }
 
 TEST_CASE("guns: the turret's burst roll at a re-target: rand() % 3 = 0 gives rand() % 4 + 3, else the count stays [BYTES seg12:0x5753-0x5787]") {
@@ -418,7 +418,7 @@ TEST_CASE("guns: the turret's burst roll at a re-target: rand() % 3 = 0 gives ra
     r.make_gun(0, kGunTurret, 8000, 8000);
     r.G(0).on_screen = 0;
     r.ship(0, 8000, 8000 + 8 * 100);
-    r.w.w6988 = 0;
+    r.w.gun_retarget_due = 0;
     r.E(0).burst_count() = 2;
     r.rng.set_state(state_where([](is::shell::Rng& g) { return g.rand() % 3 != 0; }));
     is::shell::Rng before = r.rng;
@@ -441,7 +441,7 @@ TEST_CASE("guns: off screen outside a race a gun neither turns, smokes, fires no
     r.G(0).damage = 90;  // past half: would spin
     r.G(0).frame = 3;
     r.target_below(0, 100);
-    r.w.w666c = 0;
+    r.w.gun_aim_frame = 0;
     const is::shell::Rng before = r.rng;
     r.pass(0);
     CHECK(r.G(0).frame == 3);
@@ -459,7 +459,7 @@ TEST_CASE("guns: off screen outside a race a gun neither turns, smokes, fires no
 TEST_CASE("guns: a moving gun brakes and moves one step, a stationary one stays [BYTES seg12:0x578d-0x57b0]") {
     Rig r(1);
     r.make_gun(0, kFlameThrower, 8000, 8000);  // MOVING
-    CHECK(r.G(0).b54 == 0);
+    CHECK(r.G(0).fixed == 0);
     r.G(0).vx = 20, r.G(0).vy = -12;  // |vx| + |vy| = 32 >= 30: each axis one unit toward 0
     r.pass(0);
     CHECK(r.G(0).vx == 19);
@@ -496,7 +496,7 @@ TEST_CASE("guns: the smoke above 60 %: rand() % 200 below it, rand() % 20 = 3, s
 TEST_CASE("guns: damaged past half or held, a gun turns +1 a call and never fires (s6-images-verify.md 35) [BYTES seg12:0x583b-0x58f8]") {
     Rig r(1);
     r.target_below(0, 100);
-    r.w.w666c = 0;  // the window open
+    r.w.gun_aim_frame = 0;  // the window open
     r.G(0).frame = 14;
     r.G(0).damage = 51;  // 100 / 2 = 50 < 51
     r.rng.set_state(state_where([](is::shell::Rng& g) {
@@ -508,51 +508,51 @@ TEST_CASE("guns: damaged past half or held, a gun turns +1 a call and never fire
     CHECK(r.G(0).frame == 15);
     r.pass(0);
     CHECK(r.G(0).frame == 0);
-    CHECK(r.w.w949c == 0);
+    CHECK(r.w.gun_aimed == 0);
     CHECK(r.gh.launches.empty());
     // At exactly half the gun aims (and sets the window's flag).
     r.G(0).damage = 50;
     r.pass(0);
-    CHECK(r.w.w949c == 1);
+    CHECK(r.w.gun_aimed == 1);
     // A hold after now spins; a hold equal to now does not.
     r.G(0).damage = 0;
-    r.w.w949c = 0;
+    r.w.gun_aimed = 0;
     r.E(0).set_hold_until(r.g.now + 1);
     const std::int16_t f0 = r.G(0).frame;
     r.pass(0);
     CHECK(r.G(0).frame == (f0 + 1) % 16);
-    CHECK(r.w.w949c == 0);
+    CHECK(r.w.gun_aimed == 0);
     r.E(0).set_hold_until(r.g.now);
     r.pass(0);
-    CHECK(r.w.w949c == 1);
+    CHECK(r.w.gun_aimed == 1);
 }
 
 TEST_CASE("guns: the aim needs a target and frame# after DGROUP:0x666c (unsigned, strict) [BYTES seg12:0x5f01-0x5f27]") {
     Rig r(1);
     r.target_below(0, 300);  // out of range: no draws in the aim pass
-    r.w.w666c = r.g.game_frames;
+    r.w.gun_aim_frame = r.g.game_frames;
     r.pass(0);
-    CHECK(r.w.w949c == 0);
-    r.w.w666c = r.g.game_frames - 1;
+    CHECK(r.w.gun_aimed == 0);
+    r.w.gun_aim_frame = r.g.game_frames - 1;
     r.pass(0);
-    CHECK(r.w.w949c == 1);
-    r.w.w949c = 0;
+    CHECK(r.w.gun_aimed == 1);
+    r.w.gun_aimed = 0;
     r.E(0).target_pool() = -1;
     r.pass(0);
-    CHECK(r.w.w949c == 0);
+    CHECK(r.w.gun_aimed == 0);
 }
 
 TEST_CASE("guns: a stationary gun turns towards its target one heading per aim pass [BYTES seg12:0x5f7e-0x5fc7] [ORACLE hazards-0003]") {
     Rig r(1);
     r.target_below(0, 300);  // bearing 8
     r.G(0).frame = 4;
-    r.w.w666c = 0;
+    r.w.gun_aim_frame = 0;
     std::vector<std::int16_t> frames;
     for (int i = 0; i < 6; ++i) {
         r.frame();
         frames.push_back(r.G(0).frame);
     }
-    // The window opens one frame in nine: frame#s 1000, 1009, ... (w666c = frame# + 8).
+    // The window opens one frame in nine: frame#s 1000, 1009, ... (gun_aim_frame = frame# + 8).
     CHECK(frames == std::vector<std::int16_t>{5, 5, 5, 5, 5, 5});
     for (int i = 0; i < 30; ++i) r.frame();
     CHECK(r.G(0).frame == 8);
@@ -561,10 +561,10 @@ TEST_CASE("guns: a stationary gun turns towards its target one heading per aim p
 TEST_CASE("guns: fire only inside 200 cells in mode 2, two rand() per aim pass, the permission, life 200/16 [BYTES seg12:0x608e-0x61cc]") {
     Rig r(1);
     r.make_gun(0, kFlameThrower, 8000, 8000);
-    r.G(0).b54 = 1;  // held still: mode 2 whatever the distance
+    r.G(0).fixed = 1;  // held still: mode 2 whatever the distance
     r.target_below(0, 200);
     r.G(0).frame = 8;
-    r.w.w666c = 0;
+    r.w.gun_aim_frame = 0;
     // A favourable draw pair: odd coin (ignored, weapon 5), then rand() & 3 = 0.
     const std::uint32_t good = state_where([](is::shell::Rng& g) {
         g.rand();
@@ -600,7 +600,7 @@ TEST_CASE("guns: a moving gun beyond 250 cells aims away and fires at once with 
     r.make_gun(0, kSnowBlower, 8000, 8000);  // MOVING, weapon 4
     r.target_below(0, 260);                   // bearing 8, so mode 5 aims at 0
     r.G(0).frame = 1;
-    r.w.w666c = 0;
+    r.w.gun_aim_frame = 0;
     r.rng.set_state(state_where([](is::shell::Rng& g) {
         g.rand();
         return (g.rand() & 3) == 0;
@@ -626,7 +626,7 @@ TEST_CASE("guns: the weapon use: the launcher for launched weapons, the balls, t
     });
     auto shoot = [&](std::int16_t weapon) {
         r.E(0).weapon() = weapon;
-        r.w.w666c = 0;
+        r.w.gun_aim_frame = 0;
         r.rng.set_state(good);
         r.pass(0);
     };
@@ -655,7 +655,7 @@ TEST_CASE("guns: the GUN TURRET never shoots in an aim pass; its burst shoots be
     r.G(0).frame = 8;
     r.E(0).burst_count() = 3;
     // An aim pass: rand() & 3 = 0 (and rand() % 3 since the count is set): no shot of any kind.
-    r.w.w666c = 0;
+    r.w.gun_aim_frame = 0;
     r.rng.set_state(state_where([](is::shell::Rng& g) { return (g.rand() & 3) == 0; }));
     is::shell::Rng before = r.rng;
     r.pass(0);
@@ -669,7 +669,7 @@ TEST_CASE("guns: the GUN TURRET never shoots in an aim pass; its burst shoots be
     CHECK(draws(before, r.rng) == 2);
     CHECK(r.gh.shots.empty());
     // Between windows: rand() % 3 < 2 and the permission: a gun shot, one fewer.
-    r.w.w666c = 0xffffffffu;
+    r.w.gun_aim_frame = 0xffffffffu;
     r.rng.set_state(state_where([](is::shell::Rng& g) { return g.rand() % 3 < 2; }));
     r.pass(0);
     CHECK(r.gh.shots.size() == 1);
@@ -698,11 +698,11 @@ TEST_CASE("guns: no two aim-pass shots of a wave's guns in frames fewer than 8 a
     r.make_gun(1, kDoughnutLauncher, 8000 + 8 * 60, 8000);
     r.make_gun(2, kMissileLauncher, 8000, 8000 + 8 * 600);
     r.make_gun(3, kFlameThrower, 8000 + 8 * 40, 8000 - 8 * 20);
-    r.G(1).b54 = 1;
-    r.G(3).b54 = 1;
+    r.G(1).fixed = 1;
+    r.G(3).fixed = 1;
     r.ship(0, 8000 + 8 * 20, 8000 + 8 * 120);
-    r.w.w6988 = 0;
-    r.w.w666c = 0;
+    r.w.gun_retarget_due = 0;
+    r.w.gun_aim_frame = 0;
     r.rng.srand(1234);
     std::vector<std::uint32_t> fired;
     for (int i = 0; i < 2000; ++i) {
@@ -733,10 +733,10 @@ TEST_CASE("guns: the draw: src_x = frame·(size + gap) + gap with the size and g
 
 TEST_CASE("guns: the pair test on screen and not collided, the gun as caller [BYTES seg12:0x62a7-0x632e]") {
     Rig r(1);
-    r.G(0).w1c = 1;
+    r.G(0).collided = 1;
     r.pass(0);
     CHECK(r.host.collided.empty());
-    r.G(0).w1c = 0;
+    r.G(0).collided = 0;
     r.pass(0);
     REQUIRE(r.host.collided == std::vector<std::int16_t>{pool_rec(kPool8, r.rec(0))});
     CHECK(r.host.at[0] == std::make_pair(std::int16_t{8}, static_cast<std::int16_t>(r.rec(0))));
@@ -775,9 +775,9 @@ TEST_CASE("guns: an on-screen FAN turns one cell a frame, +1 blowing and -1 suck
 TEST_CASE("guns: the FAN blows a visible free object away and sucks it in; fixed records and far ones stay [BYTES seg12:0x58fb-0x5a87]") {
     Rig r(1);
     r.make_gun(0, kFan, 8000, 8000);
-    r.w.w94a0 = 0;
+    r.w.dust_mark_count = 0;
     ObjectRecord& s = r.ship(0, 8000 + 8 * 60, 8000 - 8 * 80);  // d = 100, (dx, dy) = (60, -80)
-    s.mass = 160, s.b54 = 0, s.vx = 0, s.vy = 0;
+    s.mass = 160, s.fixed = 0, s.vx = 0, s.vy = 0;
     r.host.vis.count = 2;
     r.host.vis.pool[0] = kPoolShips, r.host.vis.rec[0] = 0;
     r.host.vis.pool[1] = kPool8, r.host.vis.rec[1] = static_cast<std::uint8_t>(r.rec(0));  // the FAN, fixed
@@ -799,9 +799,9 @@ TEST_CASE("guns: the FAN blows a visible free object away and sucks it in; fixed
 TEST_CASE("guns: the FAN pushes live gun shots and turns their near-miss skip off [BYTES seg12:0x5a8a-0x5bb1]") {
     Rig r(1);
     r.make_gun(0, kFan, 8000, 8000);
-    r.w.w94a0 = 0;
+    r.w.dust_mark_count = 0;
     ShotState& S = r.host.slots;
-    S.dg_594 = 3, S.dg_598 = 2;
+    S.gun_slots = 3, S.defender_slots = 2;
     for (int j = 0; j < 5; ++j) S.word(j, shot::kAge) = -1;
     S.word(1, shot::kAge) = 5, S.word(1, shot::kLife) = 20;
     S.word(1, shot::kWorldX) = 8000 + 8 * 50, S.word(1, shot::kWorldY) = 8000 + 8 * 100;  // d = 111
@@ -823,15 +823,15 @@ TEST_CASE("guns: the dust marks: the reseed's draws, the first FAN moves and dra
     r.make_gun(1, kFan, 9000, 8000);
     RecordingBlitter blit;
     r.host.blit = &blit;
-    r.w.w94a0 = 2;
-    r.w.w949e = 1;
+    r.w.dust_mark_count = 2;
+    r.w.no_fan_yet = 1;
     // The first pass reseeds both marks: six or seven draws each, no move, no draw.
     is::shell::Rng before = r.rng;
     r.pass(0);
     const int n = draws(before, r.rng);
     CHECK(n >= 12);
     CHECK(n <= 14);
-    CHECK(r.w.w949e == 0);
+    CHECK(r.w.no_fan_yet == 0);
     for (const DustMark& m : r.gw.marks) {
         if (&m - r.gw.marks.data() >= 2) {
             CHECK(m.age == 0);
@@ -849,7 +849,7 @@ TEST_CASE("guns: the dust marks: the reseed's draws, the first FAN moves and dra
     m0.x = 800, m0.y = 800, m0.vx = 3, m0.vy = -2, m0.age = 5, m0.life = 100, m0.scr_x = 7, m0.scr_y = 9;
     DustMark& m1 = r.gw.marks[1];
     m1.x = 8000 + 8 * 100, m1.y = 8000, m1.vx = 0, m1.vy = 0, m1.age = 5, m1.life = 100;
-    r.w.w949e = 1;
+    r.w.no_fan_yet = 1;
     before = r.rng;
     r.pass(0);
     CHECK(draws(before, r.rng) == 0);
@@ -868,7 +868,7 @@ TEST_CASE("guns: the dust marks: the reseed's draws, the first FAN moves and dra
     CHECK(blit.calls[1].brush == wave_graphics().star[11]);
     CHECK(blit.calls[2] == pat_blt_call(kDcWindow, 100, 99, 2, 2, kPatCopy));
     CHECK(blit.calls[3].op == BlitCall::kSelectBrush);
-    CHECK(r.w.w949e == 0);
+    CHECK(r.w.no_fan_yet == 0);
     // The second FAN of the same pass pulls but neither moves nor draws.
     blit.calls.clear();
     r.pass(1);
@@ -882,15 +882,15 @@ TEST_CASE("guns: a mark leaving the screen gets age 0; the x wrap is 8·DGROUP:0
     r.make_gun(0, kFan, 8000, 8000);
     RecordingBlitter blit;
     r.host.blit = &blit;
-    r.w.w94a0 = 1;
-    r.w.w949e = 1;
+    r.w.dust_mark_count = 1;
+    r.w.no_fan_yet = 1;
     DustMark& m = r.gw.marks[0];
     m.x = 25598, m.y = 100, m.vx = 5, m.vy = 0, m.age = 3, m.life = 100;
     r.pass(0);
     CHECK(m.x == 0);           // 25603 > 25600: 0
     CHECK(m.age == 4);         // on screen at (0, 12)
     m.x = 640 * 8 + 8, m.vx = 0;  // screen x 641 > W
-    r.w.w949e = 1;
+    r.w.no_fan_yet = 1;
     r.pass(0);
     CHECK(m.age == 0);
 }
@@ -916,8 +916,8 @@ struct KillRig {
     VisibilityGlobals vis;
     is::shell::Rng rng;
     HazardClassTable table{};
-    std::int16_t dg_943a = kPoolShips, dg_943c = 0, dg_9454 = 0;
-    CollideCtx x{w, g, c, h, view, &vis, rng, dg_943a, dg_943c, dg_9454};
+    std::int16_t collider_pool = kPoolShips, collider_rec = 0, rock_heat = 0;
+    CollideCtx x{w, g, c, h, view, &vis, rng, collider_pool, collider_rec, rock_heat};
     KillRig() {
         fill_hazard_classes(table);
         w.size = 1;
@@ -930,7 +930,7 @@ struct KillRig {
         w.pools.resize(kPool8, 6);
         w.pools.set_in_use(kPool8, 6);
         ShipRecord& s = w.ships[0];
-        s.bec = 1;
+        s.alive = 1;
         s.roster_index = 0;
         ObjectRecord& p = w.pools.rec(kPoolShips, 0);
         p.size = 33, p.extent = 264, p.mass = 160, p.owner_pool = -1, p.on_damage.set(kDamageShip);
@@ -939,7 +939,7 @@ struct KillRig {
         const HazardClass& row = hazard_class_row(table, cls);
         ObjectRecord& o = w.pools.rec(kPool8, rec);
         o = ObjectRecord{};
-        o.mass = row.mass, o.max_damage = row.max_damage, o.b54 = row.stationary;
+        o.mass = row.mass, o.max_damage = row.max_damage, o.fixed = row.stationary;
         o.size = 34, o.gap = 4, o.extent = 272, o.blast_size = 9, o.hit_sound = 6, o.owner_pool = -1;
         o.on_damage.set(kDamageGeneric);
         o.on_destroy.set(kDestroyPickup);
@@ -996,7 +996,7 @@ TEST_CASE("guns: hazards-0003's three missile-launcher kills: state 1 at a damag
 TEST_CASE("guns: hazards-0003's ram kill of a doughnut launcher (66 -> 112, +3400) and a launcher's death by another with no score step [BYTES seg8:0x7c11-0x7c3b] [ORACLE hazards-0003]") {
     KillRig r;
     ObjectRecord& o = r.gun(5, kDoughnutLauncher);
-    CHECK(o.b54 == 0);  // MOVING
+    CHECK(o.fixed == 0);  // MOVING
     o.damage = 66;
     r.w.score = 900;
     const std::uint32_t rating = r.w.rating;
@@ -1026,15 +1026,15 @@ TEST_CASE("guns: a hit holds the gun 140 ms per point: it spins until the hold p
     Rig r(1);
     r.target_below(0, 100);
     r.G(0).frame = 8;
-    r.w.w666c = 0;
+    r.w.gun_aim_frame = 0;
     // The dispatcher's hold of a hit of 3.
     r.E(0).set_hold_until(r.g.now + 140u * 3u);
     r.g.now += 419;
     r.pass(0);
     CHECK(r.G(0).frame == 9);
-    CHECK(r.w.w949c == 0);
+    CHECK(r.w.gun_aimed == 0);
     r.g.now += 1;
     r.pass(0);
-    CHECK(r.w.w949c == 1);
+    CHECK(r.w.gun_aimed == 1);
     CHECK(r.G(0).frame == 8);  // back towards bearing 8
 }

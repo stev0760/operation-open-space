@@ -18,12 +18,12 @@ constexpr int kFrames = 0x12; // 18 frames [BYTES seg10:0x3cb3]
 
 namespace {
 
-void build_rocks(Blitter& out, ImageSlotTable& images, std::int16_t& dg_740, int size_level) {
+void build_rocks(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased, int size_level) {
     auto slot = [&images](int s) -> DcId& { return images[static_cast<std::size_t>(s)]; };
     if (slot(kSlotRockMaskBig) != kDcNone) return;  // [BYTES seg10:0x3a3d-0x3a42]
     // DGROUP:0x90f0 != 0: #4000 50 in mode 3 [BYTES seg10:0x3a61-0x3a68].
     const DcId colour = out.load_graphic(0x32, 3, -1);
-    dg_740 = 0;                                  // [BYTES seg10:0x3aa1]
+    small_rocks_aliased = 0;                                  // [BYTES seg10:0x3aa1]
     const DcId rocks = out.load_bitmap("ROCKS");  // seg10:0x6d38(DGROUP:0x745) [BYTES seg10:0x3aa8]
     // 0x13·5 + 0x12·43 = 869 by 2·5 + 43 = 53, and 0x13·5 + 0x12·21 = 473 by 31 [BYTES
     // seg10:0x3acd-0x3b36].
@@ -61,7 +61,7 @@ void build_rocks(Blitter& out, ImageSlotTable& images, std::int16_t& dg_740, int
     // slot 9 (8) takes slot 7's (6's) unscaled image with DGROUP:0x740 = 1 and the calls for 9
     // and 8 return at once (rescale.h) (M4 s8 SIZE-SITES).
     for (const int k : {kSlotRockBig, kSlotRockMaskBig, kSlotRockSmall, kSlotRockMaskSmall})
-        rescale_image(out, images, k, kDcNone, -1, size_level, dg_740);
+        rescale_image(out, images, k, kDcNone, -1, size_level, small_rocks_aliased);
 }
 
 WaveGraphics g_wave_graphics;
@@ -86,19 +86,19 @@ const std::array<std::uint32_t, 15> kStarColours = {
 const std::uint8_t kMaskRows[8] = {0x82, 0x10, 0x45, 0x10, 0x84, 0x20, 0x02, 0x90};
 const std::uint8_t kCheckerRows[8] = {0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55, 0xaa, 0x55};
 
-void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& dg_740, int size_level) {
-    build_rocks(out, images, dg_740, size_level);
+void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased, int size_level) {
+    build_rocks(out, images, small_rocks_aliased, size_level);
 }
 
 DcId rescale_bitmap(Blitter& out, DcId bitmap, int size_level) {
     if (bitmap == kDcNone) return kDcNone;  // [DESIGN]
     // The bitmap form reads neither table nor flag: a scratch pair stands for both [DESIGN].
     static ImageSlotTable unused{};
-    std::int16_t dg_740 = 0;
-    return rescale_image(out, unused, kRescaleSlotNone, bitmap, -1, size_level, dg_740);
+    std::int16_t small_rocks_aliased = 0;
+    return rescale_image(out, unused, kRescaleSlotNone, bitmap, -1, size_level, small_rocks_aliased);
 }
 
-void build_wave_images(Blitter& out, ImageSlotTable& images, std::int16_t& dg_740,
+void build_wave_images(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased,
                        std::int16_t enhance, int size_level) {
     // At 8 bpp and above the chain runs seg10:0x5102 (the explosion images, slots 10 and 11)
     // before seg10:0x3a2e (shell.md "Wave set-up", the graphics chain) [BYTES seg9:0x267e
@@ -107,7 +107,7 @@ void build_wave_images(Blitter& out, ImageSlotTable& images, std::int16_t& dg_74
     // seg10:0x5202, the smoke strip (slot 12), right after seg10:0x5102 at 8 bpp [BYTES
     // seg9:0x2696] (smoke.h) (M4 s5 EFFECTS).
     build_smoke_image(out, images, size_level);
-    build_rocks(out, images, dg_740, size_level);
+    build_rocks(out, images, small_rocks_aliased, size_level);
     build_gate_images(out, images, wave_graphics(), size_level);  // seg9:0x26e5 [BYTES seg9:0x26e5]
     create_wave_brushes(out, wave_graphics());
     // seg10:0x4b2e's 20 brushes DGROUP:0x576c for the sparks (effects.h) [BYTES
@@ -182,9 +182,9 @@ void build_gate_images(Blitter& out, ImageSlotTable& images, WaveGraphics& wg, i
                 kOutSignW, 0, kSrcCopy);
     // seg10:0x6308(1, -1, -1, -1), seg10:0x6308(2, -1, -1, -1) [BYTES seg10:0x42c6-0x42e1]; the
     // flag word is untouched for these slots (M4 s8 SIZE-SITES).
-    std::int16_t dg_740 = 0;
-    rescale_image(out, images, kSlotGate, kDcNone, -1, size_level, dg_740);
-    rescale_image(out, images, kSlotGateMask, kDcNone, -1, size_level, dg_740);
+    std::int16_t small_rocks_aliased = 0;
+    rescale_image(out, images, kSlotGate, kDcNone, -1, size_level, small_rocks_aliased);
+    rescale_image(out, images, kSlotGateMask, kDcNone, -1, size_level, small_rocks_aliased);
     wg.gate_dc = slot(kSlotGate);
     // OUT_SIGN for the flash: seg12:0x1776's seg10:0x6308(-1, -1, OUT_SIGN, -1) [BYTES
     // seg12:0x1b76-0x1b94] on the copy the gate image was drawn from [DESIGN] (WaveGraphics).
@@ -231,15 +231,15 @@ WeaponSlotChoice weapon_image_slot(WeaponWords& words, const ImageSlotTable& ima
                                    int w) {
     WeaponSlotChoice r;
     if (w == 0x1b || w == 0x16) return r;  // [BYTES seg10:0x5348-0x5354]
-    const std::int16_t graphic = words.word(w, -2);
+    const std::int16_t graphic = words.word(w, ww::kGraphic);
     // The reuse scan over the occupied slots [BYTES seg10:0x5357-0x538d seg10:0x5390-0x53aa]
     for (int k = kSlotWeaponFirst; k < kSlotWeaponEnd; ++k) {
         if (images[static_cast<std::size_t>(k)] == 0) continue;
         for (int j = 0; j <= 0x1b; ++j) {
-            if (words.word(j, 0x0a) == 0) continue;     // DGROUP:0x2f5e + 0x50 j
-            if (words.word(j, -4) != k) continue;       // DGROUP:0x2f50 + 0x50 j
-            if (words.word(j, -2) != graphic) continue; // DGROUP:0x2f52 + 0x50 j
-            words.set_word(w, -4, static_cast<std::int16_t>(k));  // [BYTES seg10:0x5389]
+            if (words.word(j, ww::kKind) == 0) continue;     // DGROUP:0x2f5e + 0x50 j
+            if (words.word(j, ww::kSlot) != k) continue;       // DGROUP:0x2f50 + 0x50 j
+            if (words.word(j, ww::kGraphic) != graphic) continue; // DGROUP:0x2f52 + 0x50 j
+            words.set_word(w, ww::kSlot, static_cast<std::int16_t>(k));  // [BYTES seg10:0x5389]
             r.slot = k;
             return r;
         }
@@ -247,10 +247,10 @@ WeaponSlotChoice weapon_image_slot(WeaponWords& words, const ImageSlotTable& ima
     // The first empty slot [BYTES seg10:0x53ac seg10:0x5411-0x5445]
     for (int k = kSlotWeaponFirst; k < kSlotWeaponEnd; ++k) {
         if (images[static_cast<std::size_t>(k)] != 0) continue;
-        words.set_word(w, -4, static_cast<std::int16_t>(k));  // [BYTES seg10:0x542d]
+        words.set_word(w, ww::kSlot, static_cast<std::int16_t>(k));  // [BYTES seg10:0x542d]
         if (pools.records(6) > 0) {
-            pools.rec(6, 0).size = words.word(w, -8);  // [BYTES seg10:0x5431-0x5439]
-            pools.rec(6, 0).gap = words.word(w, -6);   // [BYTES seg10:0x543d-0x5445]
+            pools.rec(6, 0).size = words.word(w, ww::kCell);  // [BYTES seg10:0x5431-0x5439]
+            pools.rec(6, 0).gap = words.word(w, ww::kGap);   // [BYTES seg10:0x543d-0x5445]
         }
         r.slot = k;
         r.load = true;

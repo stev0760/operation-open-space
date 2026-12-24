@@ -3,8 +3,8 @@
 
 #include <cstring>
 
+#include "base/text.h"
 #include "formats/bytes.h"
-#include "intro/texts.h"
 
 namespace is::briefing {
 
@@ -77,7 +77,7 @@ std::string restore_description(const std::uint8_t* h, const std::string& pilot,
     if (help_window) {
         // seg11:0x3fd4(name, 1) [BYTES seg10:0xa2f4-0xa321]
         lang_format_into(dst, 3027, 0,
-                         {same ? 1 : 0, same ? 0 : 1, intro::case_rule(name, 1), ships == 0 ? 1 : 0,
+                         {same ? 1 : 0, same ? 0 : 1, case_rule(name, 1), ships == 0 ? 1 : 0,
                           static_cast<int>(ships), static_cast<int>(ships), 304},
                          lang);
     }

@@ -3,7 +3,7 @@
 //  - S3-9 / A-3: seg16:0x3468(i, 3)'s seg14:0x11a8 and the slot word DGROUP:0x3a38 + 2i through
 //    world::WorldPurchaseHost's defaults, the program's sheet side (world/player_sheet.h);
 //  - S6-5: the three visit pictures stage 6 left without a test, on hand-made graphics (no game
-//    files): seg15:0x20ca's thrust-behind path (gfx::ship_20ca), seg15:0x454c's walls between the
+//    files): seg15:0x20ca's thrust-behind path (gfx::build_visit_ship), seg15:0x454c's walls between the
 //    panels (hud::VisitGdi::redraw) and the incoming jet seg15:0x3caa (hud::VisitGdi::incoming)
 //    against work/analysis/m4/s6-scene.md section 2's vector (scene 105 at 1024 x 768: DGROUP:0x92d6
 //    = 161, DGROUP:0x92d8 = 758, DGROUP:0x92de = 629), whose schedule the reading gives as 134
@@ -125,7 +125,7 @@ is::fmt::Dib flame_graphic() {
     return d;
 }
 
-// seg15:0x20ca's inputs for a ship of sz = 20 (r7a 20, r7b 6) without wings cut.
+// seg15:0x20ca's inputs for a ship of sz = 20 (size 20, gap 6) without wings cut.
 is::gfx::VisitShipArt look_of() {
     is::gfx::VisitShipArt v;
     v.body = body_graphic();
@@ -133,8 +133,8 @@ is::gfx::VisitShipArt look_of() {
     v.a = 0;
     v.b = 10;
     v.flame_row = 0;
-    v.r7a = 20;
-    v.r7b = 6;
+    v.size = 20;
+    v.gap = 6;
     v.fy = 12;
     v.band = 0;
     v.detail = 3;
@@ -206,7 +206,7 @@ TEST_CASE("visit s8 win32: seg15:0x20ca's thrust behind lays the flame first and
             v.behind = behind ? 1 : 0;
             v.ability = cut ? 3 : -1;
             v.left_wing = !cut;  // ship byte +0xac = 0
-            const is::gfx::LaunchShip sh = is::gfx::ship_20ca(g, v, {});
+            const is::gfx::LaunchShip sh = is::gfx::build_visit_ship(g, v, {});
             REQUIRE(sh.ok());
             REQUIRE(sh.flameless);
             CHECK(sh.s == sz);
@@ -353,11 +353,11 @@ TEST_CASE("visit s8 win32: seg15:0x3caa's jet, 74 receding calls with frames 0 .
     v.ship_look = [&look] { return look; };
     const VisitLayout l = visit_layout(1024, 768);
     v.landing_scene(l, "", true, false);  // no scene: step 5's words, then seg15:0x1a42's frames
-    CHECK(v.d92d6 == 168);  // trunc(22 H / 100)
-    CHECK(v.d92d8 == 758);  // H - 10
-    CHECK(v.d92de == 768);
-    v.d92d6 = 161;  // step 7 with scene 105: slot 1's top - 40 and slot 0's bottom + 1
-    v.d92de = 629;
+    CHECK(v.end_y == 168);  // trunc(22 H / 100)
+    CHECK(v.start_y == 758);  // H - 10
+    CHECK(v.clip_bottom == 768);
+    v.end_y = 161;  // step 7 with scene 105: slot 1's top - 40 and slot 0's bottom + 1
+    v.clip_bottom = 629;
     const std::array<is::gfx::JetFrame, 16> t = is::gfx::jet_table(20, 3);
     const int W = 1024, w0 = t[0].w, x0 = half(W) - half(w0);
     REQUIRE(w0 > 0);

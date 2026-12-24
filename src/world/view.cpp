@@ -49,7 +49,7 @@ void recentre(ViewState& v, const ViewInputs& in) {
     }
     v.x1 = add16(ww, v.x0);  // [BYTES seg8:0x3b0-0x3c1]
     v.y1 = add16(hw, v.y0);
-    activity_rects(v, px, py, in.wave_kind, in.dg_9eb5);
+    activity_rects(v, px, py, in.wave_kind, in.race_over);
     v.x0l = v.x0;  // movsx [BYTES seg8:0x747-0x757]
     v.y0l = v.y0;
 }
@@ -64,11 +64,11 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
     if (!in_records(w.player)) {
         static bool once = false;
         guard_todo(once, "seg8:0x0's pan with DGROUP:0x9646 outside the ship records", "seg8:0x65");
-        return w.w951a;
+        return w.autopilot;
     }
     // 1. [BYTES seg8:0x65-0x89]
-    if (w.pools.rec(ps, w.player).state != 0 || w.ship(w.player).bec == 0) perspective_shift(w, v, h, frame);
-    if (!in_records(w.player)) return w.w951a;
+    if (w.pools.rec(ps, w.player).state != 0 || w.ship(w.player).alive == 0) perspective_shift(w, v, h, frame);
+    if (!in_records(w.player)) return w.autopilot;
     // 2. [BYTES seg8:0x8e-0xc5]: the player read again after seg11:0xaece.
     ObjectRecord& o = w.pools.rec(ps, w.player);
     std::int16_t dx = 0, dy = 0;  // [bp-4], [bp-6]
@@ -96,10 +96,10 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
             break;
         }
         w.play_mode = shift_words().saved_mode;  // DGROUP:0x9378 [BYTES seg8:0x148-0x14b]
-        w.w951a = 0;                             // [BYTES seg8:0x14e]
+        w.autopilot = 0;                         // [BYTES seg8:0x14e]
         if (frame) {
             frame->play_mode = w.play_mode;
-            frame->demo = w.player_game;
+            frame->player_game = w.player_game;
             frame->autopilot = 0;
         }
         h.draw_player();  // seg7:0x1208 [BYTES seg8:0x154]
@@ -121,15 +121,15 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
     v.y0 = sub16(v.cam_y, half16(hw));
     // [BYTES seg8:0x20e-0x244]
     if (o.state != 0) {
-        w.w1e80 = now + 2000u;
-        if (o.state == 1) w.w1e84 = now + 1500u;
+        w.wave_end_due = now + 2000u;
+        if (o.state == 1) w.scores_due = now + 1500u;
     }
-    return w.w951a;
+    return w.autopilot;
 }
 
 // [BYTES seg8:0x3f2-0x741]
 void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t wave_kind,
-                    std::uint8_t dg_9eb5) {
+                    std::uint8_t race_over) {
     const std::int16_t ww = shl16(v.play_w, v.shift);
     const std::int16_t hw = shl16(v.play_h, v.shift);
     const std::int16_t wx = kWorldUnits;  // DGROUP:0x5a0 << 3, [bp-0x18]
@@ -138,7 +138,7 @@ void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t
     auto& r = v.active;
     const std::int16_t hx = half16(ww), hy = half16(hw);
     const std::int16_t mm = sub16(0, m);
-    if (wave_kind == 6 && dg_9eb5 != 1) {  // [BYTES seg8:0x409-0x438]
+    if (wave_kind == 6 && race_over != 1) {  // [BYTES seg8:0x409-0x438]
         r[0] = {sub16(v.x0, m), sub16(v.y0, m), add16(v.x1, m), add16(v.y1, m)};
         v.active_count = 1;
         return;
@@ -238,20 +238,20 @@ void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t
 
 // seg8:0x29ea [BYTES seg8:0x29f9-0x2b4f]
 ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
-                            std::int16_t wave_kind, std::uint8_t dg_9eb5, std::int16_t dg_9130) {
+                            std::int16_t wave_kind, std::uint8_t race_over, std::int16_t inner_demon) {
     const int s = v.shift;
     const std::int32_t xl = x, yl = y;
     ScreenPoint p;
     p.x = lo16(sar32(static_cast<std::int32_t>(static_cast<std::uint32_t>(xl) -
                                                static_cast<std::uint32_t>(v.x0l)),
                      s));
-    if (dg_9130 != 0) {  // seg8:0x2b51 [OPEN]
+    if (inner_demon != 0) {  // seg8:0x2b51 [OPEN]
         p.y = lo16(sar32(static_cast<std::int32_t>(static_cast<std::uint32_t>(yl) -
                                                    static_cast<std::uint32_t>(v.y0l)),
                          s));
         return p;
     }
-    const bool wrap_ok = !(wave_kind == 6 && dg_9eb5 != 1);
+    const bool wrap_ok = !(wave_kind == 6 && race_over != 1);
     const std::int16_t wcells = kWorldCells;
     // x: |x - (W << (s - 1)) - X0| > 0x5a0 * 4, all 16-bit [BYTES seg8:0x2a2f-0x2a53]
     const std::int16_t dx = sub16(sub16(x, shl16(v.play_w, s - 1)), lo16(v.x0l));

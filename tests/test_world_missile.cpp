@@ -34,7 +34,7 @@ public:
     std::vector<std::pair<int, int>> captures, destroyed, on_destroys;
     std::vector<const char*> unported_calls;
     void sound(int id, int pool, int rec, int mode) override { sounds.push_back({id, pool, rec, mode}); }
-    void capture_count(int ship, int v) override { captures.push_back({ship, v}); }
+    void seg13_4eec(int ship, int v) override { captures.push_back({ship, v}); }
     void paint_weapons() override { ++paints; }
     // seg12:0x274a's parts the mover depends on: `state` 1 and the pool-6 entry words.
     void destroy(int pool, int rec) override {
@@ -85,7 +85,7 @@ struct Rig {
         g.ship_pool = kPoolShips;
         g.size = 1;
         g.game_frames = 500;
-        g.demo = 1;
+        g.player_game = 1;
         w.player = 0;
         view.play_w = 1024;
         view.play_h = 683;
@@ -102,9 +102,9 @@ struct Rig {
         ShipRecord& s = w.ships[0];
         s.roster_index = -1;
         s.weapon_slot = 1;
-        s.slots_cb() = 2;
-        set_byte_at(s, 0xb8 + 1, kWeaponRadarMissiles);
-        set_byte_at(s, 0xae + 1, 20);
+        s.slots = 2;
+        s.weapon[1] = is::lo8(kWeaponRadarMissiles);
+        s.weapon_count[1] = 20;
         ObjectRecord& o = ship();
         o.x = 12800;
         o.y = 12800;
@@ -118,7 +118,7 @@ struct Rig {
     }
     ObjectRecord& ship() { return w.pools.rec(kPoolShips, 0); }
     ObjectRecord& missile(int m = 0) { return w.pools.rec(6, m); }
-    int count() { return sbyte_at(w.ships[0], 0xae + 1); }
+    int count() { return is::s8(w.ships[0].weapon_count[1]); }
 };
 
 }  // namespace
@@ -128,37 +128,37 @@ TEST_CASE("missile: weapon 8's table words [BYTES seg10:0x22b4-0x236b]") {
     Rig r;
     const WeaponWords& W = r.st.words;
     const int w = kWeaponRadarMissiles;
-    CHECK(W.word(w, wofs::kName) == 194);
-    CHECK(W.word(w, wofs::kLaunch) == 1);
-    CHECK(W.word(w, wofs::kAnim) == 2);
-    CHECK(W.word(w, wofs::kMaxDamage) == 1);
-    CHECK(W.word(w, wofs::kKind) == 3);
-    CHECK(W.word(w, wofs::kThrust) == 10);
-    CHECK(W.word(w, wofs::kClamp) == 120);
-    CHECK(W.word(w, wofs::kMass) == 20);
-    CHECK(W.word(w, wofs::kSpin) == 0);
-    CHECK(W.word(w, wofs::kW14) == 0);
-    CHECK(W.word(w, wofs::kSound) == 0x1c);
-    CHECK(W.word(w, wofs::kRecolourA) == 3);
-    CHECK(W.word(w, wofs::kRecolourB) == 2);
-    CHECK(W.word(w, wofs::kLifetime) == 200);
-    CHECK(W.word(w, wofs::kFuse) == 40);
-    CHECK(W.word(w, wofs::kBlast) == 9);
-    CHECK(W.word(w, wofs::kEnd) == 1);
-    CHECK(W.word(w, wofs::kFrames) == 0);
-    CHECK(W.word(w, wofs::kFuel) == 0);
-    CHECK(W.word(w, wofs::kW38) == 0);
-    CHECK(W.word(w, wofs::kOffscreen) == 1);
-    CHECK(W.word(w, wofs::kRetarget) == 1);
-    CHECK(W.word(w, wofs::kCloak) == 0);
-    CHECK(W.word(w, wofs::kDrag) == 0);
-    CHECK(W.word(w, wofs::kAggression) == 0);
-    CHECK(W.word(w, wofs::kCell) == 23);
-    CHECK(W.word(w, wofs::kGap) == 1);
-    CHECK(W.word(w, wofs::kSlot) == -1);
-    CHECK(W.word(w, wofs::kGraphic) == 370);
+    CHECK(W.word(w, ww::kName) == 194);
+    CHECK(W.word(w, ww::kLaunch) == 1);
+    CHECK(W.word(w, ww::kAnim) == 2);
+    CHECK(W.word(w, ww::kMaxDamage) == 1);
+    CHECK(W.word(w, ww::kKind) == 3);
+    CHECK(W.word(w, ww::kThrust) == 10);
+    CHECK(W.word(w, ww::kClamp) == 120);
+    CHECK(W.word(w, ww::kMass) == 20);
+    CHECK(W.word(w, ww::kSpin) == 0);
+    CHECK(W.word(w, ww::kPayload) == 0);
+    CHECK(W.word(w, ww::kSound) == 0x1c);
+    CHECK(W.word(w, ww::kRecolourA) == 3);
+    CHECK(W.word(w, ww::kRecolourB) == 2);
+    CHECK(W.word(w, ww::kLifetime) == 200);
+    CHECK(W.word(w, ww::kFuse) == 40);
+    CHECK(W.word(w, ww::kBlast) == 9);
+    CHECK(W.word(w, ww::kEnd) == 1);
+    CHECK(W.word(w, ww::kFrames) == 0);
+    CHECK(W.word(w, ww::kFuel) == 0);
+    CHECK(W.word(w, ww::kDodges) == 0);
+    CHECK(W.word(w, ww::kOffscreen) == 1);
+    CHECK(W.word(w, ww::kRetarget) == 1);
+    CHECK(W.word(w, ww::kCloak) == 0);
+    CHECK(W.word(w, ww::kDrag) == 0);
+    CHECK(W.word(w, ww::kAggression) == 0);
+    CHECK(W.word(w, ww::kCell) == 23);
+    CHECK(W.word(w, ww::kGap) == 1);
+    CHECK(W.word(w, ww::kSlot) == -1);
+    CHECK(W.word(w, ww::kGraphic) == 370);
     // Out of the table: 0 [DESIGN].
-    CHECK(W.word(-1, wofs::kLifetime) == 0);
+    CHECK(W.word(-1, ww::kLifetime) == 0);
 }
 
 TEST_CASE("missile: the first Z launches from the oracle's state [ORACLE core-0002]") {
@@ -167,8 +167,8 @@ TEST_CASE("missile: the first Z launches from the oracle's state [ORACLE core-00
     // The watched words: the count 20 -> 19, DGROUP:0x9412 0 -> 1, DGROUP:0x9432 + 3.
     CHECK(r.count() == 19);
     CHECK(r.w.pools.in_use(6) == 1);
-    CHECK(r.w.w9432 == 3);
-    CHECK(r.w.w8e28 == 100000u);
+    CHECK(r.w.violence == 3);
+    CHECK(r.w.player_fired_time == 100000u);
     REQUIRE(r.h.captures.size() == 1);
     CHECK(r.h.captures[0] == std::make_pair(0, 4));  // seg13:0x4eec(player, 4)
     CHECK(r.h.paints == 1);
@@ -211,28 +211,28 @@ TEST_CASE("missile: the first Z launches from the oracle's state [ORACLE core-00
     CHECK(e.launcher_pool == kPoolShips);
     CHECK(e.launcher_rec == 0);
     // The gun's last-shot frame: frame# + 36 [BYTES seg11:0x87e3-0x8803].
-    CHECK(ship_dword(r.w.ships[0], 0xa0) == 536u);
+    CHECK(r.w.ships[0].last_shot_frame.get() == 536u);
     CHECK(r.w.pools.bad_index_count == 0);
 }
 
 TEST_CASE("missile: DGROUP:0x9432 += 3 needs W+0x46 = 0 and ship word +0x32 != 9 (claim 7 corrected)") {
     Rig r;
-    r.w.ships[0].w32 = 9;
+    r.w.ships[0].goal_pool = 9;
     weapon_system(r.c);
-    CHECK(r.w.w9432 == 0);
+    CHECK(r.w.violence == 0);
     CHECK(r.count() == 19);  // the launch itself goes on
     CHECK(r.h.captures.size() == 1);
 }
 
 TEST_CASE("missile: no use for ship byte +0xea / +0xe8 or the object's byte +0x2e [BYTES seg11:0xac97-0xacb5]") {
     Rig r;
-    r.w.ships[0].be8 = 1;
+    r.w.ships[0].cloaked = 1;
     weapon_system(r.c);
-    r.w.ships[0].be8 = 0;
-    r.ship().b2e = 1;
+    r.w.ships[0].cloaked = 0;
+    r.ship().vanish_state = 1;
     weapon_system(r.c);
     CHECK(r.count() == 20);
-    CHECK(r.w.w9432 == 0);
+    CHECK(r.w.violence == 0);
     CHECK(r.h.captures.empty());
 }
 
@@ -243,7 +243,7 @@ TEST_CASE("missile: the refusal while the launcher's missile is 1 ... 14 passes 
     r.w.pools.missile(0).age = 5;
     weapon_system(r.c);
     // DGROUP:0x9432 and seg13:0x4eec run on every Z; the count stays, no repaint.
-    CHECK(r.w.w9432 == 6);
+    CHECK(r.w.violence == 6);
     CHECK(r.h.captures.size() == 2);
     CHECK(r.count() == 19);
     CHECK(r.h.paints == 1);
@@ -279,20 +279,20 @@ TEST_CASE("missile: the cap DGROUP:0x9412 >= 10 and an empty magazine [BYTES seg
     weapon_system(r.c);
     CHECK(r.count() == 20);
     CHECK(r.w.pools.in_use(6) == 10);  // returned before seg7:0x2080
-    CHECK(r.w.w9432 == 3);
+    CHECK(r.w.violence == 3);
     Rig e;
-    set_byte_at(e.w.ships[0], 0xae + 1, 0);
+    e.w.ships[0].weapon_count[1] = 0;
     weapon_system(e.c);
     CHECK(e.count() == 0);
     CHECK(e.h.paints == 0);
     CHECK(e.h.sounds.empty());
     CHECK(e.w.pools.in_use(6) == 0);  // seg7:0x2080 ran
-    CHECK(e.w.w9432 == 3);
+    CHECK(e.w.violence == 3);
     // Weapon 0 (slot 0) reaches the switch and returns (claim 9).
     Rig z;
     z.w.ships[0].weapon_slot = 0;
     weapon_system(z.c);
-    CHECK(z.w.w9432 == 3);
+    CHECK(z.w.violence == 3);
     CHECK(z.h.unported_calls.empty());
 }
 
@@ -361,7 +361,7 @@ TEST_CASE("missile: seg13:0xd6c turns one step the short way [BYTES seg13:0xf87-
     s.ship = 2;
     CHECK(turn_toward(s, 0, ships, touch) == 1);
     CHECK(touched == 1);
-    ships[2].beb = 1;
+    ships[2].no_turn = 1;
     CHECK(turn_toward(s, 0, ships, touch) == 0);
 }
 
@@ -483,7 +483,7 @@ TEST_CASE("missile: an unlocked missile ends after 105 passes, a locked one afte
         Rig r;
         launched(r);
         r.w.pools.set_in_use(kPoolShips, 0);
-        r.st.words.set_word(kWeaponRadarMissiles, wofs::kFuse, 0);
+        r.st.words.set_word(kWeaponRadarMissiles, ww::kFuse, 0);
         add_rock(r, 20000, 20000);
         MissileSlot& e = r.w.pools.missile(0);
         e.target_pool = kPoolRocks;
@@ -502,7 +502,7 @@ TEST_CASE("missile: an unlocked missile ends after 105 passes, a locked one afte
 TEST_CASE("missile: the mover's W-2 = -1 branch writes the screen point and draws nothing (claim 45 corrected)") {
     Rig r;
     launched(r);
-    r.st.words.set_word(kWeaponRadarMissiles, wofs::kGraphic, -1);
+    r.st.words.set_word(kWeaponRadarMissiles, ww::kGraphic, -1);
     move_pool6(r.c, r.u);
     CHECK(r.uh.drawn.empty());
     CHECK(r.missile().scr_x == 8000);  // the default to_screen returns the point
@@ -528,7 +528,7 @@ TEST_CASE("missile: seg10:0x533a picks weapon 8's image slot [BYTES seg10:0x533a
     WeaponSlotChoice c = weapon_image_slot(r.st.words, images, r.w.pools, kWeaponRadarMissiles);
     CHECK(c.slot == 0x30);
     CHECK(c.load);
-    CHECK(r.st.words.word(kWeaponRadarMissiles, wofs::kSlot) == 0x30);
+    CHECK(r.st.words.word(kWeaponRadarMissiles, ww::kSlot) == 0x30);
     CHECK(r.missile().size == 23);  // raw W-8 and W-6 into pool-6 record 0
     CHECK(r.missile().gap == 1);
     images[0x30] = 7;
@@ -537,7 +537,7 @@ TEST_CASE("missile: seg10:0x533a picks weapon 8's image slot [BYTES seg10:0x533a
     c = weapon_image_slot(r.st.words, images, r.w.pools, 7);
     CHECK(c.slot == 0x30);
     CHECK_FALSE(c.load);
-    CHECK(r.st.words.word(7, wofs::kSlot) == 0x30);
+    CHECK(r.st.words.word(7, ww::kSlot) == 0x30);
     CHECK(r.missile().size == 0);
     // Weapon 9 (graphic 150) takes the next empty slot.
     c = weapon_image_slot(r.st.words, images, r.w.pools, 9);

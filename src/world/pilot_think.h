@@ -82,9 +82,9 @@ public:
     // DGROUP:0x507c + k (pool) and DGROUP:0x50e0 + k (record), each read through `cbw`.
     virtual int visible_count();
     virtual void visible_entry(int k, std::int8_t& pool, std::int8_t& rec);
-    // The words DGROUP:0x6e54 (pool) and DGROUP:0x6e52 (record) seg4:0x8626 compares with
-    // [BYTES seg4:0x8b55-0x8b63] [OPEN: their meaning].
-    virtual void mark_6e52(std::int16_t& pool, std::int16_t& rec);
+    // The player's target, the pool DGROUP:0x6e54 and the record DGROUP:0x6e52 of the target display's
+    // mark (hazards.md, core.md), which seg4:0x8626 compares with [BYTES seg4:0x8b55-0x8b63].
+    virtual void target_mark(std::int16_t& pool, std::int16_t& rec);
 
     // The tick calls' host side (pilot_tick.h).
     // seg4:0x6906-0x69af: the player taken as a rival: DGROUP:0x8630 = string 1413 + the name of
@@ -134,9 +134,9 @@ public:
     virtual void reactions(int i);                         // seg13:0x7ba2
     virtual void gate_goal(int i);                         // seg13:0x3678
     virtual void command_report();                         // seg13:0xa65a
-    virtual void seg13_9ae8(int i);                        // seg13:0x9ae8
-    virtual void seg13_9ce0(int i);                        // seg13:0x9ce0
-    virtual void seg4_474c(int i, int pool, int rec, int kind);  // seg4:0x474c
+    virtual void defenders_return(int i);                  // seg13:0x9ae8, the ship's defenders called back
+    virtual void capture_command(int i);                   // seg13:0x9ce0, "capture my target"
+    virtual void announce_help(int i, int pool, int rec, int kind);  // seg4:0x474c, to the player (teams.md)
     virtual void demons_gate(int i);                       // seg4:0x174-0x249 (M6)
     virtual void duel(int i);                              // seg4:0x24f-0x382, seg4:0x44a-0x497 (M6)
 };
@@ -147,7 +147,7 @@ struct PilotCtx {
     Pools& pools;
     ShipTable& ships;
     WaveGlobals& g;  // now, player, ship_pool, last_ship, gates, play_mode, demo, wave_kind, detail, ...
-    World& w;        // w8680, w8690, w9000, score_level, budget, w992, w964a, ...
+    World& w;        // pod_recipient, strategy_replan_at, complex_class, score_level, budget, budget_spent, crimes_session, ...
     PilotGlobals& pg;
     shell::Rng& rng;
     PilotHost& host;
@@ -169,7 +169,7 @@ std::int16_t cells_between(const ObjectRecord& first, std::int16_t sx, std::int1
 std::int16_t gate_kind(std::int16_t pool, std::int16_t rec);
 
 // seg4:0x78(i), Pascal, the think [BYTES seg4:0x78-0xbdc]. Its callers: seg13:0x0 on the
-// DGROUP:0x134e cadence (flight.cpp, FlightHost::seg4_78), the steer seg4:0xbde for an estimate
+// DGROUP:0x134e cadence (flight.cpp, FlightHost::think), the steer seg4:0xbde for an estimate
 // pool of -1 (pilot_steer.cpp, SteerHost::think) and seg3:0x1d0a through replan_think.
 void think(PilotCtx& c, int i);
 // seg3:0x21fe-0x2226, the Strategy command line's re-plan (seg3:0x1d0a, M8): +0x94 = 0, +0x52 =

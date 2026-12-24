@@ -2,6 +2,8 @@
 // too: without Win32 there is no window, so they do nothing.
 #include "hud/watch.h"
 
+#include "base/text.h"
+#include "briefing/lang_format.h"
 #include "world/effects.h"
 
 namespace is::hud {
@@ -13,7 +15,7 @@ constexpr Colour kLineColour = 0x0000FFFF, kLineMono = 0x00FFFFFF;  // [BYTES se
 constexpr int kTextX = 0x30;  // [BYTES seg13:0x523e seg13:0x53a4]
 }  // namespace
 
-int watch_key_563c(WatchHost& h, bool ctrl, bool alt) {
+int watch_key(WatchHost& h, bool ctrl, bool alt) {
     Mark& m = h.mark();
     const int ship_pool = h.ship_pool(), P = h.player();
     if (!h.window() && !ctrl && !alt) {  // seg13:0x564b-0x5670
@@ -63,9 +65,9 @@ int watch_key_563c(WatchHost& h, bool ctrl, bool alt) {
 
 std::string watch_title(WatchHost& h) {
     const Mark& m = h.mark();
-    std::string t = case_3fd4(h.name(0, m.pool, m.rec, 0), 2);  // seg13:0x57ba-0x57ed
+    std::string t = case_rule(h.name(0, m.pool, m.rec, 0), 2);  // seg13:0x57ba-0x57ed
     if (m.pool == h.ship_pool())                                // seg13:0x57f2-0x5835
-        t += " - " + case_3fd4(h.pilot_name(m.rec), 2);         // DGROUP:0x137c
+        t += " - " + case_rule(h.pilot_name(m.rec), 2);         // DGROUP:0x137c
     return t;
 }
 
@@ -128,7 +130,7 @@ void watch_paint(WatchHost& h, WatchState& ws, Canvas& c, int mode) {
     const int ship_pool = h.ship_pool(), P = h.player();
     const bool visible = (p == ship_pool && r == P) || h.target_ok(p, r);  // seg13:0x50d9-0x50f8
     if (!visible) {  // seg13:0x50fb-0x5114
-        if (watch_key_563c(h, false, false) == 0) {
+        if (watch_key(h, false, false) == 0) {
             h.destroy();
             return;
         }

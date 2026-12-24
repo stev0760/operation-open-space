@@ -31,32 +31,32 @@ TEST_CASE("sheet: seg14:0x2070-0x208b's D and seg14:0x1380-0x13e0's barrel words
     CHECK(design_band(-7, 1) == -3);  // toward zero
     DesignWordSet d;
     design_barrels(d, 1, 16, 33, 1);  // SKY TALON at side 33, Size 1 [BYTES MASTER.BOD]
-    CHECK(d.w68 == -16);
-    CHECK(d.w6a == 0);
-    CHECK(d.w6c == 15);
-    CHECK(d.w6e == 0);
+    CHECK(d.barrel0_x == -16);
+    CHECK(d.barrel0_y == 0);
+    CHECK(d.barrel1_x == 15);
+    CHECK(d.barrel1_y == 0);
     design_barrels(d, 4, 6, 33, 1);   // TRANSFORMER
-    CHECK(d.w68 == -13);
-    CHECK(d.w6a == -10);
-    CHECK(d.w6c == 12);
-    CHECK(d.w6e == -10);
+    CHECK(d.barrel0_x == -13);
+    CHECK(d.barrel0_y == -10);
+    CHECK(d.barrel1_x == 12);
+    CHECK(d.barrel1_y == -10);
     // The store and seg8:0x2cd8's recompute.
     reset_design_words();
-    CHECK(design_words(0).w3c == 0);
+    CHECK(design_words(0).wing_band == 0);
     design_band_recompute(0, 1);  // no body bytes: nothing
-    CHECK(design_words(0).w3c == 0);
+    CHECK(design_words(0).wing_band == 0);
     set_design_body(0, 10, 4, 6);
     design_band_recompute(0, 1);
-    CHECK(design_words(0).w3c == 5);
-    CHECK(design_words(9).w3c == 0);  // outside the table: zeros
+    CHECK(design_words(0).wing_band == 5);
+    CHECK(design_words(9).wing_band == 0);  // outside the table: zeros
     // design +0x2a is the store's, not the tank / 40 of the earlier stand-in.
     World w;
     w.design_ratings[0].tank = 40 * 34;
     DesignWordSet e = design_words(0);
-    e.w2a = 35;
+    e.cell_side = 35;
     set_design_words(0, e);
-    CHECK(design_from_world(w, 0).w2a == 35);
-    CHECK(design_from_world(w, 0).w3c == 5);
+    CHECK(design_from_world(w, 0).cell_side == 35);
+    CHECK(design_from_world(w, 0).wing_band == 5);
     reset_design_words();
 }
 
@@ -94,20 +94,20 @@ TEST_CASE("sheet: a rendered build keeps the copy and the request, and writes th
     CHECK(sheet_copy(0)->w == 651);
     REQUIRE(sheet_request(0));
     CHECK(sheet_request(0)->graphic_id == 60);
-    CHECK(design_words(0).w68 == -13);
-    CHECK(design_words(0).w6a == -10);
+    CHECK(design_words(0).barrel0_x == -13);
+    CHECK(design_words(0).barrel0_y == -10);
     // DGROUP:0x95a6 = 0 (the visit's seg16:0x3468): no design tail.
     reset_design_words();
     set_design_body(0, 1, 1, 16);
     req.shp_loaded = false;
-    set_byte_at(ship, 0xac, 0);
+    ship.wing0 = 0;
     build_ship_sheet(out, images, ship, 0, req, fixed_render(651, 157));
-    CHECK(design_words(0).w68 == 0);
+    CHECK(design_words(0).barrel0_x == 0);
     // The already-built path (slot set, both wing bytes set): no render, no design tail.
     req.shp_loaded = true;
     const SheetBuild c = build_ship_sheet(out, images, ship, 0, req, fixed_render(651, 157));
     CHECK_FALSE(c.rendered);
-    CHECK(design_words(0).w68 == 0);
+    CHECK(design_words(0).barrel0_x == 0);
     reset_design_words();
     clear_sheet_copies();
 }
@@ -118,13 +118,13 @@ TEST_CASE("sheet: seg10:0x533a loads one weapon, the animation-4 sheet through s
     Pools pools;
     WeaponWords words;
     // Weapon 10 (REAR-DEPLOYED MINES): W+0x06 = 4, graphic 150, n = 6 [BYTES seg10:0x27f8 seg10:0x27ad].
-    words.set_word(10, 0x0a, 1);
-    words.set_word(10, 0x06, 4);
-    words.set_word(10, -2, 150);
-    words.set_word(10, 0x26, 6);
+    words.set_word(10, ww::kKind, 1);
+    words.set_word(10, ww::kAnim, 4);
+    words.set_word(10, ww::kGraphic, 150);
+    words.set_word(10, ww::kFrames, 6);
     // Weapon 8 (RADAR-GUIDED): the ship renderer.
-    words.set_word(8, 0x0a, 1);
-    words.set_word(8, -2, 370);
+    words.set_word(8, ww::kKind, 1);
+    words.set_word(8, ww::kGraphic, 370);
     int calls = 0, k_seen = -1, pool_seen = -1, id_seen = -1, n_seen = -1;
     const Anim4Renderer anim4 = [&](int k, int pool, int id, int n) {
         ++calls;
@@ -138,7 +138,7 @@ TEST_CASE("sheet: seg10:0x533a loads one weapon, the animation-4 sheet through s
     CHECK(id_seen == 150);
     CHECK(n_seen == 6);
     CHECK(images[0x30] == 0x77);
-    CHECK(words.word(10, -4) == 0x30);
+    CHECK(words.word(10, ww::kSlot) == 0x30);
     // Without a renderer the slot stays empty.
     ImageSlotTable empty{};
     CHECK_FALSE(load_weapon_sheet(out, empty, pools, words, 10, 0, 1, fixed_render(23, 23)));
@@ -149,12 +149,12 @@ TEST_CASE("sheet: seg10:0x533a loads one weapon, the animation-4 sheet through s
     CHECK(calls == 1);
     // build_weapon_sheets runs the same for each slot l < +0xcb.
     ShipRecord s{};
-    set_byte_at(s, 0xcb, 2);
-    set_byte_at(s, 0xb8, 8);
-    set_byte_at(s, 0xb9, 10);
+    s.slots = 2;
+    s.weapon[0] = 8;
+    s.weapon[1] = 10;
     ImageSlotTable fresh{};
-    words.set_word(8, -4, 0);  // W(w)-4 from the loads above would make seg10:0x533a reuse slot 0x30
-    words.set_word(10, -4, 0);
+    words.set_word(8, ww::kSlot, 0);  // W(w)-4 from the loads above would make seg10:0x533a reuse slot 0x30
+    words.set_word(10, ww::kSlot, 0);
     CHECK(build_weapon_sheets(out, fresh, pools, words, s, 0, 1, fixed_render(23, 23), anim4) == 2);
     CHECK(k_seen == 0x31);
 }
@@ -241,17 +241,17 @@ TEST_CASE("sheet: seg14:0xc84-0xcce cuts the lost wings again in a restored game
     r.w.design_ratings[0].special = 3;
     r.w.clock = 50000;
     DesignWordSet d;
-    d.w3c = 5;
+    d.wing_band = 5;
     set_design_words(0, d);
     set_design_body(0, 10, 4, 6);
-    set_byte_at(s, 0xac, 0);
-    set_byte_at(s, 0xad, 1);
+    s.wing0 = 0;
+    s.wing1 = 1;
     // Not restored: nothing.
     recut_lost_wings(r.w, 0);
     CHECK(sheet_copy(0)->index[static_cast<std::size_t>(5 + 4) * 651 + (38 * 3 + 5) + 0] == 7);
     r.w.restored = 1;
     recut_lost_wings(r.w, 0);
-    CHECK(s.due156.get() == 50000u - 10000u);
+    CHECK(s.refresh_at.get() == 50000u - 10000u);
     // Heading 3's row-0 cell is cut as ordinal 15 with cut 1 does it (wing +0xac); row 1 is not.
     const auto keep = is::gfx::wing_keep(33, 5, 3, true);
     const SheetPixels* c = sheet_copy(0);
@@ -318,15 +318,15 @@ TEST_CASE("sheet: the program's seg14:0x11a8 for seg16:0x3468(i, 3) after a visi
     CHECK_FALSE(sheet_dc_program(1));
     // The visit cleared +0xac (seg16:0x3621): the build renders into a new image of the slot, the
     // roster bytes +0x7a/+0x7b get the side and gap, and the wing bytes are 1 again.
-    set_byte_at(s, 0xac, 0);
-    set_byte_at(s, 0xad, 1);
+    s.wing0 = 0;
+    s.wing1 = 1;
     build_sheet_program(r.w, 0);
     CHECK(r.images[kShipImageSlotBase] != 0x50);
     CHECK(r.images[kShipImageSlotBase] != kDcNone);
     CHECK(r.w.roster[0].size == 33);
     CHECK(r.w.roster[0].gap == 5);
-    CHECK(sbyte_at(s, 0xac) == 1);
-    CHECK(sbyte_at(s, 0xad) == 1);
+    CHECK(s.wing0 == 1);
+    CHECK(s.wing1 == 1);
     CHECK(todos.empty());
     // Without the drawing side: a todo, nothing built.
     sprite_links().images = nullptr;
@@ -353,9 +353,9 @@ TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the mu
     s.roster_index = -1;
     // No roster record: +0x2a = the raw side seg14:0x11a8 left in the object [BYTES seg14:0xba9].
     placement_tail(r.w, 0, 33, shots);
-    CHECK(design_words(0).w2a == 33);
-    CHECK(design_words(0).w00 == 16);
-    CHECK(design_words(0).w02 == 16);
+    CHECK(design_words(0).cell_side == 33);
+    CHECK(design_words(0).front_muzzle_radius == 16);
+    CHECK(design_words(0).rear_muzzle_radius == 16);
     // seg10:0x1460 (r = +0x00 + 3 = 19, a from 450) and seg10:0x1620 (r = +0x02 = 16, a from 270)
     // at heading 0: the nose 19 px above the cell's centre, the tail 16 px below it; heading 4:
     // the tail 16 px left of it [BYTES seg10:0x147b seg10:0x163b].
@@ -372,17 +372,17 @@ TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the mu
     r.w.roster[0].wing1 = 1;
     s.roster_index = 0;
     s.has_flame = 1;
-    set_byte_at(s, 0xac, 1);
-    set_byte_at(s, 0xad, 1);
+    s.wing0 = 1;
+    s.wing1 = 1;
     placement_tail(r.w, 0, 33, shots);
-    CHECK(design_words(0).w2a == 35);
-    CHECK(design_words(0).w00 == 17);
-    CHECK(sbyte_at(s, 0xac) == 1);  // not restored: the wing bytes stay
+    CHECK(design_words(0).cell_side == 35);
+    CHECK(design_words(0).front_muzzle_radius == 17);
+    CHECK(s.wing0 == 1);  // not restored: the wing bytes stay
     // A restored game takes the wing bytes from roster +0x72 / +0x73 again.
     r.w.restored = 1;
     placement_tail(r.w, 0, 33, shots);
-    CHECK(sbyte_at(s, 0xac) == 0);
-    CHECK(sbyte_at(s, 0xad) == 1);
+    CHECK(s.wing0 == 0);
+    CHECK(s.wing1 == 1);
     reset_design_words();
     clear_sheet_copies();
 }

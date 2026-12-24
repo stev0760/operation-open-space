@@ -48,7 +48,7 @@ Image lev_frame(int w, int h, std::uint32_t bg) {
     return im;
 }
 
-ShipBitmap ship_bitmap(const fmt::Dib& body, int body_id, int a, int b, int body_1a, int flags) {
+ShipBitmap ship_bitmap(const fmt::Dib& body, int body_id, int a, int b, int body_wing_band, int flags) {
     ShipBitmap out;
     std::vector<std::uint32_t> table = body.palette;
     const std::size_t n = table.size();
@@ -69,7 +69,7 @@ ShipBitmap ship_bitmap(const fmt::Dib& body, int body_id, int a, int b, int body
     out.w = body.height;
     if (flags != 0) {
         const int h = out.w;
-        const int d = (h - static_cast<std::int8_t>(body_1a)) / 2;
+        const int d = (h - static_cast<std::int8_t>(body_wing_band)) / 2;
         if (flags >= 2) {
             out.image.fill(h - d, 0, h, h, 0);
             flags -= 2;

@@ -21,12 +21,12 @@ CellInputs hazard(int extent, int size, int gap, int frame, int slot) {
     in.y = 0;
     in.flag = 1;  // the target display's repaint (seg13:0x58dc with flag 1)
     in.scale = 0;
-    in.kind = target_kind_371c(kHazardPool, 10);
+    in.kind = target_kind(kHazardPool, 10);
     in.obj.extent = extent;
     in.obj.size = size;
     in.obj.gap = gap;
     in.obj.src_y = gap;  // seg9:0x6624's +0x12 = +0x24
-    in.obj_w28 = frame;
+    in.obj_frame = frame;
     in.hazard_slot = slot;
     return in;
 }

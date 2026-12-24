@@ -88,9 +88,9 @@ TEST_CASE("world setup: seed 37816 reproduces the oracle's wave 1 [ORACLE probe-
     CHECK(r.w.pools.in_use(kPool4) == 3);
     CHECK(r.w.pools.in_use(kPoolGatePosts) == 2);
     CHECK(r.w.pools.in_use(kPoolGateCentres) == 2);
-    CHECK(r.w.w992 == 50);
-    CHECK(r.w.w94e2 == 38);
-    CHECK(r.w.w9332 == 2);
+    CHECK(r.w.budget_spent == 50);
+    CHECK(r.w.crowding == 38);
+    CHECK(r.w.violence_class == 2);
     CHECK(r.w.gate[0].beam.l == 6424);
     CHECK(r.w.gate[0].beam.t == 14032);
     CHECK(r.w.gate[0].beam.r == 7624);
@@ -131,8 +131,8 @@ struct VisRig {
         g.radar_first = 0;
         g.ship_pool = kPoolShips;
         for (int p = 0; p < kStartupPools; ++p) pools.set_in_use(p, 0);
-        host.seg11_9fdc = [this](int p, int r) { calls.emplace_back(p, r); };
-        host.pool8_3d80 = [](int) -> std::int16_t { return 0; };
+        host.lightning = [this](int p, int r) { calls.emplace_back(p, r); };
+        host.hazard_class_id = [](int) -> std::int16_t { return 0; };
     }
     ObjectRecord& put(int p, int i, std::int16_t x, std::int16_t y) {
         if (pools.in_use(p) <= i) pools.set_in_use(p, static_cast<std::int16_t>(i + 1));
@@ -149,7 +149,7 @@ struct VisRig {
 TEST_CASE("visibility: the activity rectangles set +0x1a [BYTES seg8:0x4e14-0x4ff9] [OPEN On-screen flag]") {
     VisRig v;
     ObjectRecord& in = v.put(kPoolRocks, 0, 1500, 2500);
-    in.w1c = 7;
+    in.collided = 7;
     ObjectRecord& edge = v.put(kPoolRocks, 1, 3000, 2500);  // right edge: outside (half-open)
     edge.on_screen = 1;
     ObjectRecord& away = v.put(kPoolRocks, 2, 9000, 9000);
@@ -164,7 +164,7 @@ TEST_CASE("visibility: the activity rectangles set +0x1a [BYTES seg8:0x4e14-0x4f
     v.g.count = 0;
     visibility(v.pools, v.view, v.g, v.rng, v.host);
     CHECK(in.on_screen == 1);
-    CHECK(in.w1c == 0);
+    CHECK(in.collided == 0);
     CHECK(edge.on_screen == -1);  // one frame of -1 after leaving
     CHECK(away.on_screen == 0);
     CHECK(away.scr_x == -1000);
@@ -197,7 +197,7 @@ TEST_CASE("visibility: one rand() per call, seg11:0x9fdc on rand() % 9 = 0 [BYTE
         if (seed == 0) continue;
         VisRig v;
         ObjectRecord& a = v.put(kPoolRocks, 0, 1500, 2500);
-        a.b50 = 1;
+        a.charge = 1;
         v.put(kPoolRocks, 1, 1600, 2600);
         v.rng.srand(seed);
         is::shell::Rng ref;
@@ -216,7 +216,7 @@ TEST_CASE("visibility: one rand() per call, seg11:0x9fdc on rand() % 9 = 0 [BYTE
 
 TEST_CASE("visibility: the seg18 mode lists every record [BYTES seg8:0x4f9a-0x4ff9]") {
     VisRig v;
-    v.g.dg_9130 = 1;
+    v.g.inner_demon = 1;
     ObjectRecord& o = v.put(kPoolRocks, 0, 9000, 9000);
     o.state = 1;
     o.mass = 0;
@@ -230,9 +230,9 @@ TEST_CASE("visibility: the seg18 mode lists every record [BYTES seg8:0x4f9a-0x4f
 TEST_CASE("rock images: slots 6 to 9 [BYTES seg10:0x3a2e-0x3e98]") {
     RecordingBlitter out;
     ImageSlotTable images{};
-    std::int16_t dg_740 = 1;
-    build_rock_images(out, images, dg_740);
-    CHECK(dg_740 == 0);
+    std::int16_t small_rocks_aliased = 1;
+    build_rock_images(out, images, small_rocks_aliased);
+    CHECK(small_rocks_aliased == 0);
     // #4000 50 mode 3, BITMAP ROCKS, then 869 x 53 twice and 473 x 31 twice.
     REQUIRE(out.images.size() == 6);
     CHECK(out.images[0].graphic == 0x32);
@@ -263,7 +263,7 @@ TEST_CASE("rock images: slots 6 to 9 [BYTES seg10:0x3a2e-0x3e98]") {
     CHECK(stretches == 18);
     // Once: slot 6 holds a DC.
     const std::size_t n = out.calls.size();
-    build_rock_images(out, images, dg_740);
+    build_rock_images(out, images, small_rocks_aliased);
     CHECK(out.calls.size() == n);
 }
 
@@ -286,7 +286,7 @@ TEST_CASE("status tick: clock, blink, fuel and mass [BYTES seg11:0x1bcc-0x1d7b]"
     h.update = [&updates](int a) { updates.push_back(a); };
     h.design_mass = [](int) -> std::int16_t { return 259; };
     w.frames = 36;  // second 1 against DGROUP:0x934e = 0
-    w.w934e = 0;
+    w.seconds = 0;
     is::hud::status_tick(w, 1000, st, h);
     // The blink (1), the clock (7), then the 1000 ms tick: 205 / -40 = -5 (idiv) of fuel, the
     // mass 1315 / 20 + 259, and the fuel gauge (6).
@@ -298,7 +298,7 @@ TEST_CASE("status tick: clock, blink, fuel and mass [BYTES seg11:0x1bcc-0x1d7b]"
     CHECK(w.ship_object(0).mass == 1315 / 20 + 259);
     // 200 ms later nothing is due but the clock, which waits for DGROUP:0x934e.
     updates.clear();
-    w.w934e = 1;
+    w.seconds = 1;
     is::hud::status_tick(w, 1200, st, h);
     CHECK(updates.empty());
     // Not thrusting: no burn without byte +0xe8.
@@ -321,7 +321,7 @@ TEST_CASE("flight design: TRANSFORMER, SHP record 1 on body 33 [BYTES seg14:0x1c
     s.roster_index = -1;
     ObjectRecord o{};
     apply_flight_design(s, o, d, true, 5000, 0);
-    CHECK(s.bec == 1);
+    CHECK(s.alive == 1);
     CHECK(s.thrust == 205);
     CHECK(s.turn == 21);  // 1200 x 5 / 205 = 29, x 3 / 4 for the player
     CHECK(s.lockout.get() == 5000);

@@ -54,20 +54,20 @@ struct Rig {
         w.design_ratings[0].tank = 1320;
         w.design_ratings[0].special = 3;
         ShipRecord& S = w.ship(0);
-        S.w26 = 74;
-        S.w28 = 61;
-        S.w2a = 74;
-        S.w2c = 58;
+        S.engine_health = 74;
+        S.gun_health = 61;
+        S.thruster_health = 74;
+        S.special_health = 58;
         S.fuel = 1121;
         set_credit(S, 150);
-        S.w0a = 1;
-        S.be9 = 1;  // the shield
-        S.slots_cb() = 2;
+        S.guns = 1;
+        S.has_shield = 1;  // the shield
+        S.slots = 2;
         S.weapon[1] = 8;
         S.weapon_count[1] = 20;
         S.roster_index = 0;
-        set_byte_at(S, 0xac, 1);
-        set_byte_at(S, 0xad, 1);
+        S.wing0 = 1;
+        S.wing1 = 1;
         w.roster.resize(1);
         s.credit = 150;
         e.edition = 0;  // the Limited edition [ORACLE core-0003: the trial's refusal box]

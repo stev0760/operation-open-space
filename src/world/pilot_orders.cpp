@@ -9,6 +9,7 @@
 
 #include "base/arith16.h"
 #include "briefing/lang_format.h"
+#include "world/defenders.h"
 #include "world/law.h"
 #include "world/pilot_guards.h"
 #include "world/record_checks.h"
@@ -43,7 +44,7 @@ std::int8_t sb_at(const ShipRecord& S, int off, const char* address) {
 // DGROUP:0x4eec + 2·(3t + n) with the port's 8 x 3 table; outside it -1 [DESIGN ADR 0016 decision 2].
 std::int16_t* killer_slot(PilotCtx& c, int t, int n) {
     const int ix = 3 * t + n;
-    if (ix >= 0 && ix < static_cast<int>(c.w.w4eec.size())) return &c.w.w4eec[static_cast<std::size_t>(ix)];
+    if (ix >= 0 && ix < static_cast<int>(c.w.killers.size())) return &c.w.killers[static_cast<std::size_t>(ix)];
     guard_todo(g_once.team, "DGROUP:0x4eec + 2·(3·team + n) outside 8 x 3", "seg4:0x7217");
     return nullptr;
 }
@@ -97,7 +98,7 @@ std::int16_t ship_reaction(PilotCtx& c, int i, int pool, int rec, int kind) {
     std::int16_t k = static_cast<std::int16_t>(kind);
     if (k == 3 && P.goal_act() == 1 && P.goal_pool() == pool && P.goal_rec() == rec)
         k = ship_sb(S, pw::kReaction);  // `cbw` [BYTES seg4:0x8350-0x8379]
-    if (!(i == c.g.player && c.g.demo != 0)) c.host.send_defenders(i, pool, rec);  // seg13:0x9a18 [BYTES seg4:0x837c-0x8392]
+    if (!(i == c.g.player && c.g.player_game != 0)) c.host.send_defenders(i, pool, rec);  // seg13:0x9a18 [BYTES seg4:0x837c-0x8392]
     set_ship_b(S, pw::kReaction, static_cast<std::uint8_t>(k & 0xff));  // [BYTES seg4:0x8397-0x839f]
     return 1;                                                            // [BYTES seg4:0x83a3]
 }
@@ -203,7 +204,7 @@ std::int16_t taunt(PilotCtx& c, int i, int j) {
     const std::uint32_t now = g.now;
     ShipRecord& S = c.s(i);
     Pilot P(S);
-    const std::int8_t m = P.ee(j);
+    const std::int8_t m = P.memory_kind(j);
     const int k = m <= 5 ? 1 : 0;  // [bp-0x46] [BYTES seg4:0x711c-0x7123 seg4:0x7187]
     // The name [bp-0x2a]: one rand() % 3 [BYTES seg4:0x7128 seg4:0x718c].
     std::string name;
@@ -243,8 +244,8 @@ std::int16_t taunt(PilotCtx& c, int i, int j) {
             const std::size_t ix = static_cast<std::size_t>(3 * ti + n);
             // seg14:0x3eda when MASTER.SHP is not in memory (DGROUP:0x6e20 = 0) and seg14:0x4074
             // after the format: the port's host reads the file for the name [BYTES seg4:0x7222-0x722f seg4:0x72f8-0x7304].
-            killed = c.host.shp_name(cw.w6b10[ix]);  // far DGROUP:0x6e20 + 0x41·DGROUP:0x6b10[ix] + 0x0a
-            ago = sub16(c.w.wave, cw.w4fd0[ix]);     // DGROUP:0x91f8 - DGROUP:0x4fd0[ix] [BYTES seg4:0x7267-0x727e]
+            killed = c.host.shp_name(cw.victim_designs[ix]);  // far DGROUP:0x6e20 + 0x41·DGROUP:0x6b10[ix] + 0x0a
+            ago = sub16(c.w.wave, cw.killer_waves[ix]);  // DGROUP:0x91f8 - DGROUP:0x4fd0[ix] [BYTES seg4:0x7267-0x727e]
         }
     }
     std::int16_t remember = 0;  // [bp-0x4c] [BYTES seg4:0x728c-0x72a2]
@@ -291,7 +292,7 @@ std::int16_t taunt(PilotCtx& c, int i, int j) {
                     }
                     // A team-0 ship takes command 2 against j when i's memory is 1 or 3; the
                     // target words are i's own order words [BYTES seg4:0x7407-0x749a].
-                    if (c.team(n) == 0 && (P.ee(j) == 3 || P.ee(j) == 1)) {
+                    if (c.team(n) == 0 && (P.memory_kind(j) == 3 || P.memory_kind(j) == 1)) {
                         M.order(2);
                         M.order_until(now + 20000u);
                         M.order_pool(14);
@@ -300,7 +301,7 @@ std::int16_t taunt(PilotCtx& c, int i, int j) {
                         M.one_shot(1);
                         c.host.target(i, P.order_pool(), P.order_rec());  // seg3:0xf4(i, i +0x54, i +0x56)
                         ship_reaction(c, n, 14, j, 8);                    // seg4:0x8346(n, 14, j, 8)
-                        M.ee(j, 3);
+                        M.memory_kind(j, 3);
                         M.revenge(j, 0);
                     }
                 }
@@ -319,7 +320,7 @@ std::int16_t taunt(PilotCtx& c, int i, int j) {
             P.one_shot(1);
             c.host.target(i, 14, j);  // seg3:0xf4(i, +0x54, +0x56)
         }
-        if (P.ee(j) == 4) {  // the killer is forgotten by the team [BYTES seg4:0x7550-0x7595]
+        if (P.memory_kind(j) == 4) {  // the killer is forgotten by the team [BYTES seg4:0x7550-0x7595]
             for (int n = 0; n < 3; ++n) {
                 std::int16_t* slot = killer_slot(c, ti, n);
                 if (slot && *slot == c.s(j).roster_index) *slot = -1;
@@ -339,11 +340,11 @@ std::int16_t revenge_recall(PilotCtx& c, int i) {
     Pilot P(S);
     const int pl = g.player;
     if (!ship_ok(pl)) return 0;
-    if (P.ee(pl) == 0 || P.revenge(pl) == 0) return 0;                 // [BYTES seg4:0x7044-0x7064]
+    if (P.memory_kind(pl) == 0 || P.revenge(pl) == 0) return 0;        // [BYTES seg4:0x7044-0x7064]
     if (g.demons_gate != 0 || g.wave_kind == 7 || g.wave_kind == 6) return 0;  // [BYTES seg4:0x706b-0x707d]
     std::int16_t w0 = ship_w(S, pw::kCountdown);
     if (w0 != 0 && w0 < 4) set_ship_w(S, pw::kCountdown, sub16(w0, 1));  // [BYTES seg4:0x707f-0x7091]
-    if (i == pl && g.demo == 0) return 0;                              // [BYTES seg4:0x7095-0x70a2]
+    if (i == pl && g.player_game == 0) return 0;                       // [BYTES seg4:0x7095-0x70a2]
     if (c.obj(kPoolShips, i).on_screen == 0) return 0;                 // [BYTES seg4:0x70a4-0x70b1]
     w0 = ship_w(S, pw::kCountdown);
     if (w0 != 0) {  // [BYTES seg4:0x70b3-0x70e0]
@@ -351,19 +352,19 @@ std::int16_t revenge_recall(PilotCtx& c, int i) {
         set_ship_w(S, pw::kCountdown, sub16(w0, 1));
         return 0;
     }
-    if (S.w26 < 0x2d) return 0;  // [BYTES seg4:0x70e2-0x70ec]
+    if (S.engine_health < 0x2d) return 0;  // [BYTES seg4:0x70e2-0x70ec]
     const std::int16_t ti = c.team(i);
     if (ti == 4) return 0;        // a KNIGHT forgives [BYTES seg4:0x70f0-0x7100]
-    if (c.w.w934e < 7) return 0;  // the wave's first 7 s [BYTES seg4:0x7102-0x7107]
+    if (c.w.seconds < 7) return 0;  // the wave's first 7 s [BYTES seg4:0x7102-0x7107]
     const int last = last_ship(c);
     for (int j = 0; j < g.last_ship && j <= last; ++j) {  // `jge` on DGROUP:0x9316 [BYTES seg4:0x75ac-0x75b5]
         if (c.obj(kPoolShips, j).on_screen == 0 || j == i) continue;  // [BYTES seg4:0x75b9-0x75ce]
         if (!(P.revenge(j) > 5)) continue;                            // [BYTES seg4:0x75d0-0x75de]
         if (ti == 7) continue;                                        // [BYTES seg4:0x75e0-0x75ef]
         if (c.team(j) != ti) return taunt(c, i, j);                   // [BYTES seg4:0x75f1-0x7604]
-        const std::int8_t m = P.ee(j);
+        const std::int8_t m = P.memory_kind(j);
         if (m > 8 || m == 4) return taunt(c, i, j);                   // [BYTES seg4:0x7608-0x761b]
-        P.ee(j, 0);                                                   // a teammate is forgiven [BYTES seg4:0x761e-0x7627]
+        P.memory_kind(j, 0);                                          // a teammate is forgiven [BYTES seg4:0x761e-0x7627]
         P.revenge(j, 0);
         return 0;
     }
@@ -410,7 +411,7 @@ void order_help(PilotCtx& c, int i) {
         if (c.team(i) == 4) {  // a KNIGHT [BYTES seg13:0x6a5d-0x6b17]
             // The block at seg13:0x6a98 needs i's team to differ from 4 inside the team-4 branch,
             // so it never runs; it is written as the bytes have it [BYTES seg13:0x6a8f-0x6a96].
-            const std::int8_t m = P.ee(k);
+            const std::int8_t m = P.memory_kind(k);
             if (m != 0 && m <= 5 && P.revenge(k) > 3 && c.team(i) != 4) {
                 c.host.message(k, kPoolShips, i, 0x7f);
                 P.order(4);
@@ -453,13 +454,13 @@ void order_command(PilotCtx& c, int i) {
     std::int16_t r = 0;
     if (P.order_pool() == 14) r = c.host.strength(i, P.order_rec());  // seg4:0x5d9c(i, +0x56) [BYTES seg13:0x6bdd-0x6bf3]
     bool refuse = false;
-    if (P.order_pool() == 14 && (r <= 15 || r >= 600) && P.order() != 4 && !(i == c.g.player && c.g.demo != 0) &&
+    if (P.order_pool() == 14 && (r <= 15 || r >= 600) && P.order() != 4 && !(i == c.g.player && c.g.player_game != 0) &&
         P.cls() >= 2)
         refuse = true;  // [BYTES seg13:0x6bf6-0x6c34]
     if (!refuse) {      // [BYTES seg13:0x6c38-0x6c92]
         const int t = P.order_rec();
         if (c.obj(P.order_pool(), t).state == 1) refuse = true;
-        else if (P.order_pool() == 14 && ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0x6c63").bec == 0) refuse = true;
+        else if (P.order_pool() == 14 && ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0x6c63").alive == 0) refuse = true;
         else if (r <= 0x4b && sb_at(S, pw::kFight0 + t, "seg13:0x6c7f") <= -6 && P.order() < 3 && P.order_pool() == 14)
             refuse = true;
     }
@@ -516,7 +517,7 @@ void order_follow(PilotCtx& c, int i) {
     P.est_act(3);
     P.replan_at(now + 700u);
     const ShipRecord& T = ship_or_zero<OrdersScratch>(c, P.order_rec(), g_once.ship, "seg13:0x6e37");
-    if (T.w26 > 40 && P.order_until() < now && !(i == c.g.player && c.g.play_mode != 0 && c.g.demo != 0)) {
+    if (T.engine_health > 40 && P.order_until() < now && !(i == c.g.player && c.g.play_mode != 0 && c.g.player_game != 0)) {
         c.host.message(P.order_by(), kPoolShips, i, 0x13);  // [BYTES seg13:0x6e65-0x6e77]
         P.order(0);
         if (P.called_for() == P.order_rec() && i != c.g.player) {  // [BYTES seg13:0x6e85-0x6eb3]
@@ -525,7 +526,7 @@ void order_follow(PilotCtx& c, int i) {
             return;
         }
     }
-    if (ship_or_zero<OrdersScratch>(c, P.order_rec(), g_once.ship, "seg13:0x6ebb").bec == 0) {  // [BYTES seg13:0x6eb6-0x6ee3]
+    if (ship_or_zero<OrdersScratch>(c, P.order_rec(), g_once.ship, "seg13:0x6ebb").alive == 0) {  // [BYTES seg13:0x6eb6-0x6ee3]
         P.order(0);
         P.replan_at(now + 500u);
         return;
@@ -588,7 +589,7 @@ void order_hold(PilotCtx& c, int i) {
         P.est_act(5);  // [BYTES seg13:0x70ec]
     }
     if (!(P.order_until() < now)) return;  // [BYTES seg13:0x70f7-0x7111]
-    if (i == c.g.player && c.g.demo != 0) return;
+    if (i == c.g.player && c.g.player_game != 0) return;
     P.order(0);
 }
 
@@ -607,7 +608,7 @@ void order_flee(PilotCtx& c, int i) {
         n = add16(n, 1);
     }
     if ((n != 0 && best < 0x46) || n > 1) {  // [BYTES seg13:0x71c2-0x7212]
-        if (!(c.g.play_mode != 0 && c.g.demo != 0 && i == c.g.player)) {
+        if (!(c.g.play_mode != 0 && c.g.player_game != 0 && i == c.g.player)) {
             P.order_pool(0);
             P.order(0);
             P.replan_at(now);
@@ -651,15 +652,15 @@ void order_needs(PilotCtx& c, int i) {
         P.one_shot(0);
         c.host.message(P.order_by(), kPoolShips, i, 1);
         bool go = true;  // to seg13:0x746e
-        if ((S.w26 < 0x19 || S.w2a < 0x19) && resources_and_credit(S) > 0x12c) {  // [BYTES seg13:0x742d-0x7456]
+        if ((S.engine_health < 0x19 || S.thruster_health < 0x19) && resources_and_credit(S) > 0x12c) {  // [BYTES seg13:0x742d-0x7456]
             c.host.ambulance_call(i);  // seg16:0xb4e(i), its result unread
             go = false;
         }
-        if (go && (add16(shl16(static_cast<std::int16_t>(P.cls()), 2), 0x1e) > S.w26 || S.w2a < 0x1d) &&
+        if (go && (add16(shl16(static_cast<std::int16_t>(P.cls()), 2), 0x1e) > S.engine_health || S.thruster_health < 0x1d) &&
             P.resources() < 0xc8) {  // [BYTES seg13:0x746e-0x7496]
             search = false;
             std::int16_t bj = -1;  // [bp-0x18]
-            if (P.goal_act() != 4 && c.w.w932c != 0) {  // [BYTES seg13:0x749d-0x74f4]
+            if (P.goal_act() != 4 && c.w.patrol_wanted != 0) {  // [BYTES seg13:0x749d-0x74f4]
                 for (int j = 0; j <= last_ship(c); ++j) {
                     if (c.obj(kPoolShips, j).state != 0) continue;
                     const Pilot J = c.p(j);
@@ -704,7 +705,7 @@ void order_needs(PilotCtx& c, int i) {
     }
     for (int k = 0; k < c.pools.in_use(2); ++k) {
         if (c.obj(2, k).state != 0) continue;
-        if (c.host.defender_word(k, 0) != 15 || c.host.defender_word(k, 0x0a) != 14 || c.host.defender_word(k, 0x0c) != i)
+        if (c.host.defender_word(k, defw::kState) != 15 || c.host.defender_word(k, defw::kTargetPool) != 14 || c.host.defender_word(k, defw::kTargetRec) != i)
             continue;
         const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(2, k));
         if (d < best) {
@@ -743,7 +744,7 @@ void order_race(PilotCtx& c, int i) {
         P.replan_at(now);
         return;
     }
-    if (T.goal_act() == 2 || c.obj(T.goal_pool(), T.goal_rec()).b53 != 0) {  // [BYTES seg13:0x77c1-0x780f]
+    if (T.goal_act() == 2 || c.obj(T.goal_pool(), T.goal_rec()).capturable != 0) {  // [BYTES seg13:0x77c1-0x780f]
         P.est_pool(T.goal_pool());
         P.est_rec(T.goal_rec());
         P.est_act(2);
@@ -772,12 +773,12 @@ void order_executor(PilotCtx& c, int i) {
         enforcer_orders(c, i);
         return;
     }
-    if (team == 6 && P.order_by() != i && !(i == g.player && g.demo != 0)) {  // a RENEGADE takes no order [BYTES seg13:0x6940-0x69e0]
+    if (team == 6 && P.order_by() != i && !(i == g.player && g.player_game != 0)) {  // a RENEGADE takes no order [BYTES seg13:0x6940-0x69e0]
         P.order(0);
         c.host.message(P.order_by(), kPoolShips, i, 0x83);
         P.replan_at(now);
         P.one_shot(0);
-        if (g.demo == 0 && i == g.player) c.host.order_text(i);
+        if (g.player_game == 0 && i == g.player) c.host.order_text(i);
         return;
     }
     switch (P.order()) {
@@ -819,7 +820,7 @@ void order_executor(PilotCtx& c, int i) {
     default: break;
     }
     // Any other order [BYTES seg13:0x784e-0x78a6].
-    if (i == g.player && g.demo != 0) {
+    if (i == g.player && g.player_game != 0) {
         if (c.host.visible(P.target_pool(), P.target_rec()) != 0) {  // seg3:0x0(+0x3e, +0x40)
             P.est_pool(P.target_pool());
             P.est_rec(P.target_rec());
@@ -849,7 +850,7 @@ void order_arrest(PilotCtx& c, int e) {
     // unwritten in the tail at seg13:0xac1f: 0 [DESIGN ADR 0016 decision 1].
     std::int16_t held = 0;
     bool to_gate = false;  // seg13:0xabdc, the estimate (12, 0)
-    if (c.obj(E.order_pool(), t0).state != 0 || ship_or_zero<OrdersScratch>(c, t0, g_once.ship, "seg13:0xa9b9").bec == 0) {  // [BYTES seg13:0xa998-0xa9c0]
+    if (c.obj(E.order_pool(), t0).state != 0 || ship_or_zero<OrdersScratch>(c, t0, g_once.ship, "seg13:0xa9b9").alive == 0) {  // [BYTES seg13:0xa998-0xa9c0]
         static bool once = false;
         guard_todo(once, "seg13:0xa6bc's [bp-8] unwritten when the arrest's target is gone (0) [DESIGN ADR 0016 decision 1]",
                    "seg13:0xac1f");
@@ -865,10 +866,10 @@ void order_arrest(PilotCtx& c, int e) {
         if (T.goal_act() == 1 && T.goal_pool() == 14 && T.goal_rec() == e && E.order_until() < now) {
             std::int16_t h = 0;  // [bp-0x16]
             for (int j = 0; j < 5; ++j)
-                if (ship_w(S, pw::kHit0 + 2 * j) != 0) h = add16(h, 1);
+                if (ship_w(S, pw::kHitStamp0 + 2 * j) != 0) h = add16(h, 1);
             if (h > 1) {  // [BYTES seg13:0xaa14-0xaa18]
                 // Crime 7 counted for the player: byte DGROUP:0xa154 = DGROUP:0xa14d + 7 [BYTES seg13:0xaa1a-0xaa22].
-                if (t == g.player) c.w.ba14d[7] = static_cast<std::uint8_t>(c.w.ba14d[7] + 1);
+                if (t == g.player) c.w.crimes[7] = static_cast<std::uint8_t>(c.w.crimes[7] + 1);
                 E.order(0x17);  // [BYTES seg13:0xaa2b]
                 const std::int8_t os = E.one_shot();
                 E.one_shot(static_cast<std::int8_t>(os == 2 || os == -1 ? 2 : 1));  // [BYTES seg13:0xaa31-0xaa50]
@@ -892,17 +893,17 @@ void order_arrest(PilotCtx& c, int e) {
                 if (E.one_shot() == 1) {  // B1 [BYTES seg13:0xaad2-0xab0a]
                     c.host.message(t, kPoolShips, e, 0x3d);  // 552 "Follow Me Out. And Don't Try Anything!"
                     E.one_shot(0);
-                    cw.da147 = g.game_frames;  // dword DGROUP:0xa147 = dword DGROUP:0x1e68 [BYTES seg13:0xaaf0-0xaaf4]
-                    cw.wa14b = c.w.wave;       // DGROUP:0xa14b = DGROUP:0x91f8 [BYTES seg13:0xaaf8-0xaafb]
-                    c.w.ba161 = cw.ba163;      // DGROUP:0xa161 = DGROUP:0xa163 [BYTES seg13:0xaafe-0xab01]
-                    law_words().ba162 = static_cast<std::uint8_t>(e & 0xff);  // DGROUP:0xa162 = lo8(e) [BYTES seg13:0xab07]
+                    cw.arrest_frame = g.game_frames;  // dword DGROUP:0xa147 = dword DGROUP:0x1e68 [BYTES seg13:0xaaf0-0xaaf4]
+                    cw.arrest_wave = c.w.wave;  // DGROUP:0xa14b = DGROUP:0x91f8 [BYTES seg13:0xaaf8-0xaafb]
+                    c.w.arrest_crime = cw.current_crime;  // DGROUP:0xa161 = DGROUP:0xa163 [BYTES seg13:0xaafe-0xab01]
+                    law_words().arrest_officer = static_cast<std::uint8_t>(e & 0xff);  // DGROUP:0xa162 = lo8(e) [BYTES seg13:0xab07]
                 } else {  // +0xed 2 ... 127 [BYTES seg13:0xab0c-0xab23]
                     c.host.message(t, kPoolShips, e, 0x57);  // 578 "You Will Pay For That Next Wave, Tough Guy!"
                     E.one_shot(static_cast<std::int8_t>(-1));
                 }
                 // B3. The prisoner answers: not for a byte +0x5e <= 0 (signed), nor for the
                 // player in a player game (DGROUP:0x95bc != 0) [BYTES seg13:0xab28-0xab41].
-                if (T.cls() > 0 && !(t == g.player && g.demo != 0)) {
+                if (T.cls() > 0 && !(t == g.player && g.player_game != 0)) {
                     const std::int16_t team = c.team(t);  // [bp-0x10] [BYTES seg13:0xab43-0xab52]
                     if (team == 3 || team == 6 || team == 1) {  // PIRATES, RENEGADES, PREDATORS fight [BYTES seg13:0xab55-0xab60]
                         T.order(2);    // dword +0x52 = 0x000e0002 [BYTES seg13:0xab85]
@@ -919,7 +920,7 @@ void order_arrest(PilotCtx& c, int e) {
                 // B4. The HANDCUFFS: the first slot j = 0 ... sbyte +0xcb (inclusive, `cbw; cmp;
                 // jl`) holding weapon 15 [BYTES seg13:0xabaa-0xabda].
                 for (int j = 0; j <= static_cast<std::int8_t>(E.slots()); ++j) {
-                    if (static_cast<std::uint8_t>(sb_at(S, 0xb8 + j, "seg13:0xabc8")) != 15) continue;
+                    if (static_cast<std::uint8_t>(sb_at(S, pw::kWeapon0 + j, "seg13:0xabc8")) != 15) continue;
                     c.host.weapon_use(j, e, 0);  // seg4:0x584c(j, e, 0), Pascal [BYTES seg13:0xabcf-0xabd5]
                     break;
                 }
@@ -937,8 +938,8 @@ void order_arrest(PilotCtx& c, int e) {
     // [BYTES seg13:0xabf5-0xac34].
     if (E.one_shot() >= 1) return;
     const ObjectRecord& O = c.obj(kPoolShips, e);
-    if (O.w36 == 10) return;
-    if (O.w36 == 14 && O.w38 == held) return;
+    if (O.held_pool == 10) return;
+    if (O.held_pool == 14 && O.held_rec == held) return;
     E.one_shot(1);
 }
 
@@ -953,17 +954,17 @@ void enforcer_orders(PilotCtx& c, int e) {
     Pilot E(S);
     E.replan_at(now + 750u);  // [BYTES seg13:0xa6cb-0xa6e1]
     // 1. A doughnut in flight first, while the hook holds nothing [BYTES seg13:0xa6e5-0xa78b].
-    if (c.pools.in_use(6) != 0 && c.obj(kPoolShips, e).w36 == -1) {
+    if (c.pools.in_use(6) != 0 && c.obj(kPoolShips, e).held_pool == -1) {
         for (int k = 0; k < c.pools.in_use(6) && k < kMissileSlots; ++k) {
             if (c.pools.missile(k).weapon != 0x10 || c.obj(6, k).state != 0) continue;
             E.est_pool(6);
             E.est_rec(static_cast<std::int16_t>(k));
             E.est_app(2);
             E.est_act(2);
-            if (c.obj(kPoolShips, e).w36 != 14) return;
+            if (c.obj(kPoolShips, e).held_pool != 14) return;
             // The HANDCUFFS throw of seg13:0xa708: object +0x36 was -1 above, so it never runs here.
             for (int s = 0; s <= ship_sb(S, pw::kSlots); ++s)
-                if (sb_at(S, 0xb8 + s, "seg13:0xa71e") == 15) {
+                if (sb_at(S, pw::kWeapon0 + s, "seg13:0xa71e") == 15) {
                     c.host.weapon_use(s, e, 0);  // seg4:0x584c(k, e, 0)
                     return;
                 }
@@ -985,13 +986,13 @@ void enforcer_orders(PilotCtx& c, int e) {
             for (int m = 0; m <= last; ++m) {
                 w = w + 1;
                 if (w > last) w = 0;
-                if (c.obj(kPoolShips, w).state != 0 || c.s(w).bec == 0 || c.team(w) == 7) continue;
+                if (c.obj(kPoolShips, w).state != 0 || c.s(w).alive == 0 || c.team(w) == 7) continue;
                 break;
             }
             E.order_pool(14);
             E.order_rec(static_cast<std::int16_t>(w));
             E.order_until(now + 13000u);
-            if (c.obj(kPoolShips, w).state != 0 || ship_or_zero<OrdersScratch>(c, w, g_once.ship, "seg13:0xa8ac").bec == 0 || c.team(w) == 7) {
+            if (c.obj(kPoolShips, w).state != 0 || ship_or_zero<OrdersScratch>(c, w, g_once.ship, "seg13:0xa8ac").alive == 0 || c.team(w) == 7) {
                 leave_gate0(c, e);  // seg13:0xad53
                 return;
             }
@@ -1028,7 +1029,7 @@ void enforcer_orders(PilotCtx& c, int e) {
         bool give_up = E.one_shot() == 2;
         if (!give_up)  // [BYTES seg13:0xac59-0xac71]
             give_up = sb_at(S, pw::kHurt0 + 9 * t, "seg13:0xac5c") > 2 &&
-                      sb_at(S, pw::kFight0 + t, "seg13:0xac65") < -2 && S.w26 < 0x37;
+                      sb_at(S, pw::kFight0 + t, "seg13:0xac65") < -2 && S.engine_health < 0x37;
         if (give_up) {  // [BYTES seg13:0xac73-0xacb2]
             c.host.message(g.player, kPoolShips, e, 0xb7);
             E.est_pool(12);
@@ -1051,7 +1052,7 @@ void enforcer_orders(PilotCtx& c, int e) {
         E.order_until(now + 5000u);
         return;
     }
-    if (c.obj(kPoolShips, t).state != 0 || ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0xad47").bec == 0) {  // [BYTES seg13:0xad38-0xad51]
+    if (c.obj(kPoolShips, t).state != 0 || ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0xad47").alive == 0) {  // [BYTES seg13:0xad38-0xad51]
         leave_gate0(c, e);
         return;
     }

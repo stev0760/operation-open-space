@@ -3,6 +3,7 @@
 
 #include "base/arith16.h"
 #include "world/design_words.h"
+#include "world/pilot.h"
 #include "world/ship_react.h"
 
 namespace is::world {
@@ -12,7 +13,7 @@ namespace {
 // The roster byte +0x34 + k of ship s's roster record (0 without one in the World) [DESIGN].
 std::int16_t roster_byte(const World& w, const ShipRecord& s, int k) {
     if (s.roster_index < 0 || s.roster_index >= static_cast<int>(w.roster.size())) return 0;
-    return w.roster[static_cast<std::size_t>(s.roster_index)].b33[static_cast<std::size_t>(1 + k)];
+    return w.roster[static_cast<std::size_t>(s.roster_index)].powerup[static_cast<std::size_t>(2 + k)];
 }
 
 // The system words +0x26 ... +0x2c. ADR 0014 decision 6: a repaired system can stand at 101;
@@ -32,15 +33,15 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
     const int ships = g.ship_pool;
     ShipRecord& S = ship_at(w, ship);
     // 1. No damage [BYTES seg8:0x45f4-0x4614]
-    if (S.radar_hide == 1 && g.dg_9130 == 0) return 0;
-    if (ship == g.player && c.w104c != 0) return 0;
+    if (S.held_by_ambulance == 1 && g.inner_demon == 0) return 0;
+    if (ship == g.player && c.god_mode != 0) return 0;
     // 2. A dead ship explodes early [BYTES seg8:0x461b-0x467c]
-    if (S.bec == 0) {
-        if (!(x.dg_943a == ships && x.dg_943c == ship) && x.dg_943a != 11) {
+    if (S.alive == 0) {
+        if (!(x.collider_pool == ships && x.collider_rec == ship) && x.collider_pool != 11) {
             if (S.lockout.get() - 5500u < g.now) x.h.destroy(ships, ship);  // seg12:0x274a
         }
-        if (g.dg_9130 != 0) {
-            c.w9530 = 6;
+        if (g.inner_demon != 0) {
+            c.left_mode = 6;
             x.h.seg18_633c();
         }
         return 0;
@@ -51,7 +52,7 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
     d = idiv16(mul16(d, 7), 8);
     if (ship == g.player) {
         // [BYTES seg8:0x46a5-0x46b7], then the rating loss [BYTES seg8:0x46ba-0x4774]
-        d = idiv16(mul16(add16(w.w9000, 6), d), 8);
+        d = idiv16(mul16(add16(w.complex_class, 6), d), 8);
         std::int32_t r = static_cast<std::int32_t>(w.rating);
         const std::int32_t m = r > 35000 ? 35000 : r;
         if (w.player_game == 0) {
@@ -66,8 +67,8 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
     }
     // 4. The attacker DGROUP:0x943a / 0x943c [BYTES seg8:0x4797-0x488c]
     std::int16_t avx, avy, ax, ay, akind;
-    if (x.dg_943a == 0x1e) {
-        const ShotSlotView sh = x.h.shot(x.dg_943c);
+    if (x.collider_pool == 0x1e) {
+        const ShotSlotView sh = x.h.shot(x.collider_rec);
         avx = sh.vx, avy = sh.vy, ax = sh.x, ay = sh.y;
         akind = 2;
         // seg4:0x5e8e(damaged ship [bp+8], owner, d, 1): the damaged ship first, pushed from AX =
@@ -79,16 +80,16 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
             c.hit_time = g.now;
         }
     } else {
-        const ObjectRecord& X = obj(w, x.dg_943a, x.dg_943c);
+        const ObjectRecord& X = obj(w, x.collider_pool, x.collider_rec);
         avx = X.vx, avy = X.vy, ax = X.x, ay = X.y;
         akind = X.size;  // [bp-0xc]: the attacker's +0x22, which the shot rules test for 2
         d = idiv16(mul16(d, 3), 4);
-        if (g.wave_kind == 6 && x.dg_943a == 0xe) d = idiv16(d, 2);
+        if (g.wave_kind == 6 && x.collider_pool == 0xe) d = idiv16(d, 2);
     }
     ObjectRecord& O = obj(w, ships, ship);
     // 5. The last hit [BYTES seg8:0x48aa-0x48bd]
-    set_ship_dword(S, 0x14a, static_cast<std::uint16_t>(O.x) | (static_cast<std::uint32_t>(static_cast<std::uint16_t>(O.y)) << 16));
-    set_ship_dword(S, 0x14e, g.now);
+    set_ship_d(S, pw::kGuessX, static_cast<std::uint16_t>(O.x) | (static_cast<std::uint32_t>(static_cast<std::uint16_t>(O.y)) << 16));
+    S.guess_time.set(g.now);
     // 6. The side [BYTES seg8:0x48c1-0x4948]
     const std::int16_t p10 = sub16(avx, mul16(O.vx, 10));
     const std::int16_t pe = sub16(mul16(O.vy, 10), avy);
@@ -99,13 +100,13 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
                                                          static_cast<std::uint32_t>(static_cast<std::int32_t>(p14) * pe));
     O.angle = cross > 0 ? std::int16_t{1} : std::int16_t{-1};
     // 7. The bounce sound [BYTES seg8:0x494e-0x4960]
-    if (c.w0b0a != 0) x.h.sound(7, ships, ship, 1);
+    if (c.bounce_sound != 0) x.h.sound(7, ships, ship, 1);
     // 8. The mode factor [BYTES seg8:0x4968-0x49b8]
     std::int16_t v;
-    if (S.bea != 0) {
+    if (S.shielded != 0) {
         v = idiv16(shl16(d, 2), 3);
         if (v < 1) v = 1;
-    } else if (S.be8 != 0) {
+    } else if (S.cloaked != 0) {
         v = mul16(d, 3);
         if (v < 2) v = 2;
     } else {
@@ -116,7 +117,7 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
     // 9. The design's hit sound through seg10:0x7944 [BYTES seg8:0x49bc-0x49dc]. The ship set-up
     // writes SHP +0x1f into both the design word and object +0x42 [BYTES seg14:0x1e2d
     // seg14:0x20d3]; with no design word in the World the port reads the object's [DESIGN].
-    if (c.w0b0a == 0) x.h.design_sound(D.hit_sound != 0 ? D.hit_sound : O.hit_sound, ships, ship, 1);
+    if (c.bounce_sound == 0) x.h.design_sound(D.hit_sound != 0 ? D.hit_sound : O.hit_sound, ships, ship, 1);
     // 10. The systems [BYTES seg8:0x49e4-0x4b1c]
     for (int k = 0; k < 4; ++k) {
         std::int16_t q;
@@ -136,88 +137,88 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
         if (S.roster_word(k) < 0) S.roster_word(k) = 0;
     // 11. The wings [BYTES seg8:0x4b1e-0x4c61]
     const bool wing_ship = D.lamp_row[3] == 3;
-    const std::uint8_t wing_ac = static_cast<std::uint8_t>(sbyte_at(S, 0xac));
-    const std::uint8_t wing_ad = static_cast<std::uint8_t>(sbyte_at(S, 0xad));
-    if (S.w2c == 0 && wing_ship) {
-        if (wing_ad != 0 || wing_ac != 0) {
-            S.type = 0;
-            S.bea = 0;
-            if (sbyte_at(S, 0xad) != 0) tear_wing(x, ship, 1);
-            if (sbyte_at(S, 0xac) != 0) tear_wing(x, ship, 0);
-            S.w20 = sub16(D.w2a, 14);
+    const std::uint8_t wing0 = S.wing0;
+    const std::uint8_t wing1 = S.wing1;
+    if (S.special_health == 0 && wing_ship) {
+        if (wing1 != 0 || wing0 != 0) {
+            S.shield_step = 0;
+            S.shielded = 0;
+            if (S.wing1 != 0) tear_wing(x, ship, 1);
+            if (S.wing0 != 0) tear_wing(x, ship, 0);
+            S.w20 = sub16(D.cell_side, 14);
             S.w22 = 7;
-            if (S.w24 > 1) S.w24 = 1;
-            set_byte_at(S, 0xe0, 1);
+            if (S.barrels > 1) S.barrels = 1;
+            S.barrel0_alive = 1;
         }
-    } else if (S.w2c < 50 && wing_ship && wing_ac != 0 && wing_ad != 0) {
-        S.type = 0;
-        S.bea = 0;
+    } else if (S.special_health < 50 && wing_ship && wing0 != 0 && wing1 != 0) {
+        S.shield_step = 0;
+        S.shielded = 0;
         if (O.angle == 1) {
             tear_wing(x, ship, 1);
-            if (S.w24 == 2) {
-                set_byte_at(S, 0xe0, 1);
-                set_byte_at(S, 0xe1, 0);
+            if (S.barrels == 2) {
+                S.barrel0_alive = 1;
+                S.barrel1_alive = 0;
             }
         } else {
             tear_wing(x, ship, 0);
-            if (S.w24 == 2) {
-                set_byte_at(S, 0xe1, 1);
-                set_byte_at(S, 0xe0, 0);
+            if (S.barrels == 2) {
+                S.barrel1_alive = 1;
+                S.barrel0_alive = 0;
             }
         }
         obj(w, ships, ship).angle = 0;
     }
     // 12. The thruster out [BYTES seg8:0x4c67-0x4c8f]
-    if (S.w2a == 0 && D.lamp_row[2] == 2 && S.thrusting != 0) {
+    if (S.thruster_health == 0 && D.lamp_row[2] == 2 && S.thrusting != 0) {
         S.thrusting = 0;
         x.h.flame_off(ship);  // seg13:0x6716
     }
     // 13. Death [BYTES seg8:0x4c95-0x4d41]
-    if (S.w26 < 1 && !(x.dg_943a == ships && x.dg_943c == ship) && x.dg_943a != 11) {
+    if (S.engine_health < 1 && !(x.collider_pool == ships && x.collider_rec == ship) && x.collider_pool != 11) {
         x.h.ship_destroyed(ships, ship);  // seg16:0x8e4
         // The defenders owned by the ship go to state 15 on the killer (defenders.h
         // defenders_owner_died) [BYTES seg8:0x4cd1-0x4d3c] (M5 s5)
         DeathCredit credit;  // [BYTES seg8:0x4cd8-0x4cf4 seg8:0x4d1f-0x4d38]
-        if (x.dg_943a == 0x1e) {
-            const ShotSlotView sh = x.h.shot(x.dg_943c);  // +0x7a / +0x7c
+        if (x.collider_pool == 0x1e) {
+            const ShotSlotView sh = x.h.shot(x.collider_rec);  // +0x7a / +0x7c
             credit = DeathCredit{true, sh.owner_pool, sh.owner_rec};
-        } else if (x.dg_943a == 6) {
-            const MissileSlot& m = x.w.pools.missile(x.dg_943c);  // DGROUP:0x66e8 / 0x66ea (records.h)
+        } else if (x.collider_pool == 6) {
+            const MissileSlot& m = x.w.pools.missile(x.collider_rec);  // DGROUP:0x66e8 / 0x66ea (records.h)
             credit = DeathCredit{true, m.launcher_pool, m.launcher_rec};
         }
         defenders_owner_died(x.w, defender_table(), ships, ship, credit);
         return 1;
     }
     // 14. Otherwise [BYTES seg8:0x4d43-0x4d52]
-    c.w0b0a = 0;
+    c.bounce_sound = 0;
     rate_ship(w, ship);  // seg13:0x33d6
     return 0;
 }
 
 // ---- seg8:0x2cd8
 
-int wing_tear_head(ShipRecord& S, int side, std::uint32_t now, std::int16_t dg_95a6, int size_level) {
-    S.due156.set(now - 10000u);  // [BYTES seg8:0x2cee-0x2d05]
+int wing_tear_head(ShipRecord& S, int side, std::uint32_t now, std::int16_t shp_loaded, int size_level) {
+    S.refresh_at.set(now - 10000u);  // [BYTES seg8:0x2cee-0x2d05]
     // [bp-4], ordinal 15's side: 1 when wing +0xac goes (s5-sheet-verify.md claim 1) [BYTES
     // seg8:0x2cea seg8:0x2d09-0x2d1e].
     int cut = 0;
     if (side == 0) {
-        set_byte_at(S, 0xac, 0);     // [BYTES seg8:0x2d0e]
+        S.wing0 = 0;                 // [BYTES seg8:0x2d0e]
         cut = 1;                     // [BYTES seg8:0x2d12]
     } else {
-        set_byte_at(S, 0xad, 0);     // [BYTES seg8:0x2d1e]
+        S.wing1 = 0;                 // [BYTES seg8:0x2d1e]
     }
     // The design recompute while the MASTER.SHP block DGROUP:0x95a6 is not loaded (always in a
     // wave): D again from the body byte, the value seg14:0x1b84 stored outside seg18 mode
     // (s5-sheet-verify.md claims 4, 5) [BYTES seg8:0x2d23-0x2d91].
-    if (dg_95a6 == 0) design_band_recompute(S.design_index, size_level);
+    if (shp_loaded == 0) design_band_recompute(S.design_index, size_level);
     return cut;
 }
 
 void tear_wing(CollideCtx& x, int ship, int side) {
     World& w = x.w;
     ShipRecord& S = ship_at(w, ship);
-    const int cut = wing_tear_head(S, side, x.g.now, x.c.w95a6, x.g.size);
+    const int cut = wing_tear_head(S, side, x.g.now, x.c.shp_loaded, x.g.size);
     const bool make_debris = w.restored == 0;  // DGROUP:0x92e4 [BYTES seg8:0x2d96]
     (void)side;
     if (make_debris) wing_taunts(x, ship);  // [BYTES seg8:0x2d96-0x2e5b] (ship_react.h, M5 s3 CONTACT)
@@ -255,15 +256,15 @@ std::int16_t rock_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {
     }
     {
         ObjectRecord& r = obj(w, pool, rec);
-        r.d6a.set(g.now + 3000u);           // [BYTES seg7:0x5135-0x5154]
+        r.cool_at.set(g.now + 3000u);           // [BYTES seg7:0x5135-0x5154]
         r.damage = add16(r.damage, d);      // [BYTES seg7:0x5163]
-        if (r.damage <= r.max_damage || !(old_heat > 6 || g.dg_9130 != 0)) {  // [BYTES seg7:0x5171-0x5184]
+        if (r.damage <= r.max_damage || !(old_heat > 6 || g.inner_demon != 0)) {  // [BYTES seg7:0x5171-0x5184]
             r.damage = add16(r.damage, d);  // [BYTES seg7:0x564e]
             return 0;
         }
         if (r.mass == 0x15e) {  // a small rock [BYTES seg7:0x5196-0x51b7]
             x.h.destroy(pool, rec);   // seg12:0x274a
-            x.h.seg7_2080(pool, -1);  // seg7:0x2080
+            x.h.recount_in_use(pool, -1);  // seg7:0x2080
             return 1;
         }
         // A big rock splits [BYTES seg7:0x51bd-0x5219]
@@ -279,17 +280,17 @@ std::int16_t rock_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {
                 // A new record like the template [BYTES seg7:0x52c6-0x542f]
                 w.pools.grow_to(rocks, static_cast<std::int16_t>(j));
                 ObjectRecord& t = obj(w, rocks, j);
-                t.blast_size = g.dg_9130 != 0 ? 5 : 9;
+                t.blast_size = g.inner_demon != 0 ? 5 : 9;
                 t.hit_sound = 8;
                 t.radar_brush = 4;
                 t.radar_color.set(0x00c0c0c0);
                 t.on_damage.set(kDamageRock);
-                t.b53 = 0;
-                t.b54 = 0;
+                t.capturable = 0;
+                t.fixed = 0;
                 t.owner_pool = -1;
                 t.gap = sar16(shl16(5, sz), 1);
                 t.src_y = t.gap;
-                t.b2e = 0;
+                t.vanish_state = 0;
                 t.state = 1;
                 w.pools.set_in_use(rocks, static_cast<std::int16_t>(j + 1));
             }
@@ -300,15 +301,15 @@ std::int16_t rock_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {
             s.mass = 0x15e;
             s.size = sar16(shl16(0x16, sz), 1);
             s.extent = 0xa8;
-            s.b2e = 0;
+            s.vanish_state = 0;
             s.gap = sar16(shl16(4, sz), 1);
             s.src_y = s.gap;
-            if (g.size == 0 && g.dg_9130 != 0) s.size = idiv16(add16(s.size, s.size), 3);
-            if (g.size == 2 && w.w740 != 0) s.gap = 4, s.src_y = 4;
-            if (g.size == 1 && (w.w740 != 0 || g.dg_9130 != 0)) s.gap = 2, s.src_y = 2;
-            if (g.size == 0 && (w.w740 != 0 || g.dg_9130 != 0)) s.gap = 1, s.src_y = 1;
+            if (g.size == 0 && g.inner_demon != 0) s.size = idiv16(add16(s.size, s.size), 3);
+            if (g.size == 2 && w.small_rocks_aliased != 0) s.gap = 4, s.src_y = 4;
+            if (g.size == 1 && (w.small_rocks_aliased != 0 || g.inner_demon != 0)) s.gap = 2, s.src_y = 2;
+            if (g.size == 0 && (w.small_rocks_aliased != 0 || g.inner_demon != 0)) s.gap = 1, s.src_y = 1;
             s.radar_draw.set(kRadarSmall);
-            s.max_damage = g.dg_9130 != 0 ? 100 : 300;
+            s.max_damage = g.inner_demon != 0 ? 100 : 300;
             s.damage = 0;
             s.flame = 9;
             // The offsets 8·(0, -10), 8·(15, 12), 8·(-15, 13) from the parent record as it stands
@@ -345,11 +346,11 @@ std::int16_t icon_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {
     ObjectRecord& O = obj(w, 0, rec);
     const auto heat = [&]() { return static_cast<std::int8_t>(O.flame); };
     // [BYTES seg7:0x234b-0x2372]
-    if (ic.w00 == 0 && heat() != -100 && heat() != -2) {
+    if (ic.effect_countdown == 0 && heat() != -100 && heat() != -2) {
         std::int16_t v = add16(mul16(d, 3), O.damage);  // [BYTES seg7:0x2375-0x2386]
         if (v > 0xd3) v = 0xd3;
         O.damage = v;
-        w.dir().set_word(0x1d2 + 2 * static_cast<std::size_t>(rec), O.damage);  // [BYTES seg7:0x2390-0x23a5]
+        w.dir().set_word(nav::kDirIconDamage + 2 * static_cast<std::size_t>(rec), O.damage);  // [BYTES seg7:0x2390-0x23a5]
         std::int16_t gap = O.gap, side = O.size;  // [bp-6], [bp-4] [BYTES seg7:0x23b0-0x23bb]
         if (O.damage > 0 && heat() >= 0) {        // [BYTES seg7:0x23be-0x23ca]
             CrackPlan p;
@@ -364,7 +365,7 @@ std::int16_t icon_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {
             p.src_merge_x = mul16(add16(p.frame, 3), side);  // [BYTES seg7:0x244e-0x2455]
             p.src_and_x = mul16(p.frame, side);              // [BYTES seg7:0x2479-0x247c]
             x.h.icon_crack(p);
-            if (d != 0 && ic.w02 == 0) x.h.sound(0x12, 0, rec, 1);  // [BYTES seg7:0x24a6-0x24c0]
+            if (d != 0 && ic.flame_frame == 0) x.h.sound(0x12, 0, rec, 1);  // [BYTES seg7:0x24a6-0x24c0]
         }
         // [BYTES seg7:0x24c8-0x24f8]
         if (d != 0 && (O.damage > 0xd0 || heat() < 0)) {
@@ -372,7 +373,7 @@ std::int16_t icon_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {
             return 1;
         }
     }
-    x.h.column_row(0, rec);  // seg7:0x65aa(0, rec) [BYTES seg7:0x24fa-0x2506]
+    x.h.refresh_object(0, rec);  // seg7:0x65aa(0, rec) [BYTES seg7:0x24fa-0x2506]
     return 0;
 }
 
@@ -381,12 +382,12 @@ void icon_shatter(CollideCtx& x, int rec) {
     {
         ObjectRecord& O = obj(w, 0, rec);
         O.damage = -1;  // [BYTES seg7:0x26d8]
-        w.dir().set_word(0x1d2 + 2 * static_cast<std::size_t>(rec), O.damage);  // [BYTES seg7:0x26e5-0x26f7]
+        w.dir().set_word(nav::kDirIconDamage + 2 * static_cast<std::size_t>(rec), O.damage);  // [BYTES seg7:0x26e5-0x26f7]
     }
     x.h.sound(0x1f, 0, rec, 1);  // [BYTES seg7:0x26fc-0x2705]
     icon_fragments(x, rec);      // [BYTES seg7:0x2711]
     obj(w, 0, rec).state = 1;    // [BYTES seg7:0x2719]
-    x.h.column_row(0, rec);      // seg7:0x65aa(0, rec) [BYTES seg7:0x2725]
+    x.h.refresh_object(0, rec);  // seg7:0x65aa(0, rec) [BYTES seg7:0x2725]
     const ObjectRecord& O = obj(w, 0, rec);
     const std::int16_t side = sprite_side(0x20, x.g.size & 0x1f);  // [BYTES seg7:0x273c-0x2745]
     x.h.erase(O.scr_x, O.scr_y, side, side);  // PatBlt BLACKNESS [BYTES seg7:0x274d]
@@ -399,7 +400,7 @@ void icon_fragments(CollideCtx& x, int rec) {
     const std::int16_t piece = sprite_side(0x14, sz);  // [bp-0xa] local_c
     const std::int16_t gap = sprite_side(6, sz);       // local_12 = local_e
     const std::int16_t cell = sprite_side(0x20, sz);   // local_10
-    icon_at(w, rec).w19 = 1;  // DGROUP:0x57c1 + 0x23·rec [BYTES seg7:0x2799]
+    icon_at(w, rec).shattered = 1;  // DGROUP:0x57c1 + 0x23·rec [BYTES seg7:0x2799]
     std::array<int, 4> r4{};
     for (int k = 0; k < 4; ++k) {
         int r = 0;
@@ -430,12 +431,12 @@ void icon_fragments(CollideCtx& x, int rec) {
             f.on_destroy.set(kDestroyPickup);   // seg7:0x2e02
             f.radar_draw.set(kRadarSmall);      // seg11:0x3914
             f.on_damage.set(kDamageGeneric);    // seg7:0x2652
-            f.b53 = 0;
+            f.capturable = 0;
             f.damage = 0;
             f.state = 0;
             f.owner_pool = -1;
             f.src_y = f.gap;
-            f.b2e = 0;
+            f.vanish_state = 0;
         }
         // The bitmap DGROUP:0x4e94 + 2r and the maps [BYTES seg7:0x29ce-0x2a20 seg7:0x2c84-0x2cb4]
         x.h.fragment_bitmap(r, add16(add16(gap, gap), piece));
@@ -490,7 +491,7 @@ void auto_repair(World& w, RepairState& r, CollideHost& h) {
         ShipRecord& S = w.ships[static_cast<std::size_t>(i)];
         const DamageDesign D = h.design(w, S.design_index);
         // [BYTES seg11:0x1eb2-0x1ee5]
-        if (D.repair != 0 && (i == w.player || w.w9130 == 0) && S.fuel > 0x5a) {
+        if (D.repair != 0 && (i == w.player || w.inner_demon == 0) && S.fuel > 0x5a) {
             for (int k = 0; k < 4; ++k) {  // [BYTES seg11:0x1db0-0x1e41]
                 if (D.lamp_row[static_cast<std::size_t>(k)] == -1) continue;
                 std::int16_t& hv = S.roster_word(k);
@@ -502,9 +503,9 @@ void auto_repair(World& w, RepairState& r, CollideHost& h) {
             }
         }
         // The gun's extra interval [BYTES seg11:0x1e44-0x1e66]
-        std::int16_t t = shl16(sub16(0x4b, S.w28), 2);
+        std::int16_t t = shl16(sub16(0x4b, S.gun_health), 2);
         if (t < 0x1b) t = 0x1b;
-        S.d8c.set(static_cast<std::uint32_t>(static_cast<std::int32_t>(idiv16(t, 0x1b))));
+        S.gun_interval.set(static_cast<std::uint32_t>(static_cast<std::int32_t>(idiv16(t, 0x1b))));
         cd = sub16(cd, 1);  // [BYTES seg11:0x1e6f]
     }
 }

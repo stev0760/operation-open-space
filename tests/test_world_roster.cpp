@@ -15,6 +15,7 @@
 #include "world/setup.h"
 
 using namespace is::world;
+namespace nav = is::nav;
 
 namespace {
 
@@ -36,7 +37,7 @@ struct WeaponWordsRig {
     WeaponWordsRig() {
         set_weapon_words([](int w, int off) -> std::int16_t {
             if (w == 0 && off == 0) return 186;
-            if (off == 0x36) return w == 1 ? 17 : -1;
+            if (off == ww::kStandardWeapon) return w == 1 ? 17 : -1;
             return 0;
         });
     }
@@ -65,7 +66,7 @@ struct Rig {
         w.design_ratings[0].tank = static_cast<std::int16_t>(40 * s.fuel_tank);
         w.design_ratings[0].special = 3;
         w.ship(0).has_flame = 1;
-        w.ship(0).bec = 1;
+        w.ship(0).alive = 1;
     }
     void place(const std::string& main_ship) {
         const RosterPlacement p = roster_placement(w, ships, bodies, main_ship, rng);
@@ -93,36 +94,36 @@ TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORAC
     CHECK(rec.slots == 2);
     CHECK(rec.weapon[1] == 8);
     CHECK(rec.count[1] == 20);
-    CHECK(rec.rel_r[0] == 0xff);
-    CHECK(rec.b32 == 0);  // the powerups start at 0 (claim 1)
-    for (int k = 0; k < 5; ++k) CHECK(rec.b33[static_cast<std::size_t>(k)] == 0);
+    CHECK(rec.remembered[0] == 0xff);
+    CHECK(rec.powerup[0] == 0);  // the powerups start at 0 (claim 1)
+    for (int k = 0; k < 5; ++k) CHECK(rec.powerup[static_cast<std::size_t>(1 + k)] == 0);
     // The oracle's wave-1 ship [ORACLE probe-0001]: systems 100, slot 1 = the SHP weapon with 20,
     // slot 0 = weapon 0 with 1, +0xcb = 2, fuel 0x528, +0x24 = 1, +0xe0 = +0xe1 = 1, credit 150.
-    CHECK(s.w26 == 100);
-    CHECK(s.w28 == 100);
-    CHECK(s.w2a == 100);
-    CHECK(s.w2c == 100);
-    CHECK(s.slots_cb() == 2);
+    CHECK(s.engine_health == 100);
+    CHECK(s.gun_health == 100);
+    CHECK(s.thruster_health == 100);
+    CHECK(s.special_health == 100);
+    CHECK(s.slots == 2);
     CHECK(s.weapon[0] == 0);
     CHECK(s.weapon_count[0] == 1);
     CHECK(s.weapon[1] == 8);
     CHECK(s.weapon_count[1] == 20);
     CHECK(s.fuel == 0x528);
-    CHECK(s.w24 == 1);
-    CHECK(sbyte_at(s, 0xe0) == 1);
-    CHECK(sbyte_at(s, 0xe1) == 1);
+    CHECK(s.barrels == 1);
+    CHECK(s.barrel0_alive == 1);
+    CHECK(s.barrel1_alive == 1);
     CHECK(credit_of(s) == 150);
-    CHECK(s.resources() == 0);
+    CHECK(s.resources == 0);
     CHECK(w.roster[0].met == 1);
     CHECK(w.roster[0].last_wave == 1);
 
     // The wave: damage to 39, 9, 39, 1, two missiles fired, fuel burnt to core-0003's 1209,
     // credit and resources from a capture.
-    s.w26 = 39, s.w28 = 9, s.w2a = 39, s.w2c = 1;
+    s.engine_health = 39, s.gun_health = 9, s.thruster_health = 39, s.special_health = 1;
     s.weapon_count[1] = 18;
     s.fuel = 1209;
     set_credit(s, 250);
-    s.set_resources(3);
+    s.resources = 3;
     s.kill_value = 500;
 
     // The wave end's write-back (seg9:0x2b5d-0x2e59).
@@ -137,37 +138,37 @@ TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORAC
     // v = (250 x 3 + 500) / 100 = 12: class 1 [0, 28).
     CHECK(w.roster[0].cls == 1);
     // The player's index leaves the directory list (seg9:0x2d83).
-    for (int j = 0; j < 8; ++j) CHECK(w.dir().byte(0x1c0 + static_cast<std::size_t>(j)) != 0);
+    for (int j = 0; j < 8; ++j) CHECK(w.dir().byte(nav::kDirResidents + static_cast<std::size_t>(j)) != 0);
 
     // Between the waves the ship record is the next wave's to fill: spoil it.
-    s.w26 = s.w28 = s.w2a = s.w2c = 100;
+    s.engine_health = s.gun_health = s.thruster_health = s.special_health = 100;
     s.weapon_count[1] = 20;
     s.fuel = 0;
     set_credit(s, 0);
-    s.set_resources(0);
-    set_byte_at(s, 0xe0, 0);
+    s.resources = 0;
+    s.barrel0_alive = 0;
     s.weapon_slot = 1;
 
     w.wave = 2;
     r.place("EAGLE");  // a later wave never reads MainShip
     CHECK(w.roster.size() == 1);
     CHECK(w.roster[0].shp == 1);
-    CHECK(s.w26 == 39);
-    CHECK(s.w28 == 9);
-    CHECK(s.w2a == 39);
-    CHECK(s.w2c == 1);
+    CHECK(s.engine_health == 39);
+    CHECK(s.gun_health == 9);
+    CHECK(s.thruster_health == 39);
+    CHECK(s.special_health == 1);
     CHECK(s.weapon[1] == 8);
     CHECK(s.weapon_count[1] == 18);
     CHECK(s.fuel == 1200);  // 40 x 30, no refill [ORACLE core-0003]
     CHECK(credit_of(s) == 250);
-    CHECK(s.resources() == 3);
-    CHECK(s.w24 == 1);
-    CHECK(sbyte_at(s, 0xe0) == 0);  // kept in the ship record (claim 9)
+    CHECK(s.resources == 3);
+    CHECK(s.barrels == 1);
+    CHECK(s.barrel0_alive == 0);  // kept in the ship record (claim 9)
     CHECK(s.weapon_slot == 1);
     CHECK(w.roster[0].met == 2);
     CHECK(w.roster[0].run == 2);
     CHECK(w.roster[0].last_wave == 2);
-    CHECK(s.w00 == 0);
+    CHECK(s.countdown == 0);
 }
 
 TEST_CASE("roster: seg14:0x2300's MainShip pick") {
@@ -176,13 +177,13 @@ TEST_CASE("roster: seg14:0x2300's MainShip pick") {
     SUBCASE("a match") {
         const MainShipPick p = pick_main_ship(w, r.ships, r.bodies, "SKY TALON", r.rng);
         CHECK(p.index == 2);
-        CHECK(w.w95b4 == 20000);
+        CHECK(w.new_ship_score == 20000);
         CHECK_FALSE(p.rewrite);
     }
     SUBCASE("no record of the name: index 1") {
         const MainShipPick p = pick_main_ship(w, r.ships, r.bodies, "NOSUCH", r.rng);
         CHECK(p.index == 1);
-        CHECK(w.w95b4 == -1000);
+        CHECK(w.new_ship_score == -1000);
     }
     SUBCASE("a rejected ship becomes TRANSFORMER") {
         const MainShipPick p = pick_main_ship(w, r.ships, r.bodies, "EAGLE", r.rng);
@@ -191,7 +192,7 @@ TEST_CASE("roster: seg14:0x2300's MainShip pick") {
         CHECK(p.index == 1);
     }
     SUBCASE("the Plus edition accepts every ship") {
-        w.w11aa = 1;
+        w.plus = 1;
         const MainShipPick p = pick_main_ship(w, r.ships, r.bodies, "EAGLE", r.rng);
         CHECK_FALSE(p.rewrite);
         CHECK(p.index == 0);
@@ -208,7 +209,7 @@ TEST_CASE("roster: the second weapon's remap through DGROUP:0x2f8a and the cap o
     World& w = r.w;
     const is::fmt::ShipRecord s1 = shp_rec("X", 33, 1, 1);
     CHECK(fresh_record(w, s1, 0).weapon[1] == 17);
-    w.w11aa = 1;
+    w.plus = 1;
     CHECK(fresh_record(w, s1, 0).weapon[1] == 1);
     const is::fmt::ShipRecord s0 = shp_rec("Y", 33, 0, 1);
     CHECK(fresh_record(w, s0, 0).slots == 1);
@@ -239,7 +240,7 @@ TEST_CASE("roster: a broken run of waves sets ship word +0x00 = 4 (seg14:0x19d6)
     w.ship(0).roster_index = 0;
     w.wave = 3;
     ship_from_roster(w, 0, r.ships.records[1]);
-    CHECK(w.ship(0).w00 == 4);
+    CHECK(w.ship(0).countdown == 4);
     CHECK(w.roster[0].run == 1);
     CHECK(w.roster[0].met == 1);
     CHECK(w.roster[0].last_wave == 3);
@@ -262,7 +263,7 @@ TEST_CASE("roster: the +0x06 update seg9:0x2e97-0x2f74 with its 16-bit arithmeti
     ships.records.push_back(shp_rec("A", 33, 0, 0));
     ships.records[0].to_enemies = 2;
     w.score_level = 6;  // DGROUP:0x9334
-    w.w9332 = 5;        // m = |2 - 5| = 3
+    w.violence_class = 5;  // m = |2 - 5| = 3
     w.roster.resize(5);
     w.roster[0].w06 = 300, w.roster[0].cls = 1;  // c + 3 < D: 300 / -3 = -100; 900 / -20 = -45
     w.roster[1].w06 = 300, w.roster[1].cls = 4;  // c + 1 < D: -(300 / 8) = -37; -45
@@ -277,7 +278,7 @@ TEST_CASE("roster: the +0x06 update seg9:0x2e97-0x2f74 with its 16-bit arithmeti
     CHECK(w.roster[4].w06 == 30000 - 2142 - 1223);
     // The zero clamp on the 16-bit sum.
     w.roster.resize(1);
-    w.w9332 = -37;  // m = 39
+    w.violence_class = -37;  // m = 39
     w.roster[0].w06 = 10, w.roster[0].cls = 0;
     roster_ratings(w, ships);  // 10 / -3 = -3, 390 / -20 = -19: 10 - 22 < 0
     CHECK(w.roster[0].w06 == 0);
@@ -312,7 +313,7 @@ TEST_CASE("roster: the record's bytes at formats.md's offsets") {
     CHECK(q.credit10 == 0x1234);
     CHECK(q.resources == -2);
     CHECK(q.systems[1] == 9);
-    CHECK(roster_byte(r, 0x3b) == 1);
+    CHECK(roster_byte(r, rosw::kWings) == 1);
 }
 
 TEST_CASE("roster: seg9:0x6db0 refuels to the design tank; a computer ship joins (seg14:0xdd6)") {
@@ -323,7 +324,7 @@ TEST_CASE("roster: seg9:0x6db0 refuels to the design tank; a computer ship joins
     refuel_all(w);
     CHECK(w.ship(0).fuel == 1320);
     w.roster.assign(1, RosterRecord{});
-    w.w95b4 = 1, w.w95b2 = 0;
+    w.new_ship_score = 1, w.known_ship_score = 0;
     const int k = roster_add(w, 1, r.ships.records[2], 2, -1, r.rng);
     CHECK(k == 1);
     REQUIRE(w.roster.size() == 2);
@@ -331,7 +332,7 @@ TEST_CASE("roster: seg9:0x6db0 refuels to the design tank; a computer ship joins
     CHECK(w.roster[1].credit10 >= 10);
     CHECK(w.roster[1].resources >= 150);
     CHECK(w.roster[1].systems[2] == 100);
-    w.w95b4 = 0;
+    w.new_ship_score = 0;
     CHECK(roster_add(w, 1, r.ships.records[2], 2, 7, r.rng) == 7);
 }
 

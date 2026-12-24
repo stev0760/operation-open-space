@@ -180,8 +180,8 @@ public:
     // Readers: ordinal 12's seg7:0x12d8, which sets b1 (b2) to 100 when DGROUP:0x1eaa (0x1eac) is
     // not 0 [BYTES ISPACE.DLL seg7:0x1541-0x1551], and ordinal 2 on kind-1 palettes [BYTES
     // ISPACE.DLL seg6:0xd4e-0xd78] (work/analysis/m4/s6-ord12.md 2.2, verified claims 13 and 14).
-    int dg_1eaa() const { return dg_1eaa_; }
-    int dg_1eac() const { return dg_1eac_; }
+    int single_ramp_a() const { return single_ramp_a_; }
+    int single_ramp_b() const { return single_ramp_b_; }
     // DGROUP:0x1e80 + 6 slot + 2k (k = 0 ... 2), ordinal 14's blend rows on kind-1 palettes:
     // ordinal 12 writes -1 to k = 0 and 1 before its load [BYTES ISPACE.DLL seg7:0x1328-0x134a].
     void set_blend_from(PalHandle pal, int k, int row);
@@ -227,7 +227,7 @@ private:
     std::array<std::array<int, kRecords>, kModes> record_uses_{};      // DGROUP:0x1eb8
     std::array<std::array<Ramp, kRecords>, kModes> records_{};         // DGROUP:0x1398
     int alphabet_refs_ = 0;  // DGROUP:0x1f3c
-    int dg_1eaa_ = 0, dg_1eac_ = 0;  // DGROUP:0x1eaa, DGROUP:0x1eac
+    int single_ramp_a_ = 0, single_ramp_b_ = 0;  // DGROUP:0x1eaa, DGROUP:0x1eac
     PublishFn on_publish_;
     AlphabetFn on_alphabet_;
 };
@@ -257,9 +257,9 @@ using QuickColourMap = std::array<std::uint8_t, 15>;
 //  - the result's low byte (`sub ah, ah`) [BYTES ISPACE.DLL seg5:0x2b61 seg5:0x2b90].
 // The path ported is DGROUP:0x1e9a >= 8 with palette kind 0 (the port's 8-bpp device and the
 // game palette): below 8 bpp (seg5:0x4b40) and kind 1 (seg5:0x4e96) are not [DESIGN], and the
-// map stays 0 there. `dg_1a6` is DGROUP:0x1a6 (seg5:0x64f8's last entry).
+// map stays 0 there. `last_entry` is DGROUP:0x1a6 (seg5:0x64f8's last entry).
 QuickColourMap quick_colour_map(PaletteManager& pm, PalHandle pal, const std::vector<std::uint32_t>& table,
-                                int b1, int b2, int id_a, int id_b, int& dg_1a6);
+                                int b1, int b2, int id_a, int id_b, int& last_entry);
 
 // ISPACE.DLL seg6:0x7fc8(hPal, hDib), which ordinals 1, 2 and 12 and the quick cells' loader call
 // when DGROUP:0x1ea8 is set (recolour_graphic returned true): a fresh 4-bpp BITMAPINFOHEADER over
