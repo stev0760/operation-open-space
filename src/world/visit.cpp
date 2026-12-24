@@ -604,7 +604,7 @@ bool report_condition(VisitCtx& c, ShipRecord& S) {
         for (int k = 0; k < 3; ++k) sum = add16(sum, system_word(S, k));
         const std::int16_t m3 = idiv16(sum, 3);
         const std::int16_t tank = tank_of(c, S);
-        int id;
+        int id = 0;
         if (S.fuel < idiv16(tank, 5)) {
             id = 1177;  // REFUELING
         } else if (m3 < 50) {

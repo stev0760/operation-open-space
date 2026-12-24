@@ -137,7 +137,7 @@ bool open_message(MessageCase& m) {
     if (m.pool != 0xe && m.pool != 7 && m.pool != 2) return false;  // [BYTES seg3:0x7c6-0x7d6]
     m.s.sender = m.h.name(m.pool, m.rec);                     // seg3:0x1542 [BYTES seg3:0x7da-0x7e7]
     // The end time [BYTES seg3:0x7f3-0x82c].
-    std::uint32_t end;
+    std::uint32_t end = 0;
     if (!m.h.race())
         end = m.now + 7000u;
     else if (m.pool == 7)

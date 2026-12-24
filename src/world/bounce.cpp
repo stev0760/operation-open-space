@@ -2,6 +2,7 @@
 #include "world/bounce.h"
 
 #include "base/arith16.h"
+#include "base/guard.h"
 #include "world/records.h"
 
 namespace is::world {
@@ -118,7 +119,11 @@ int bounce(std::int16_t* dA, std::int16_t* dB, std::int16_t mA, std::int16_t mB,
     // seg2:0x71e seg2:0x722 seg2:0x726 seg2:0x72b seg2:0x730]
     const std::int32_t lb = mul32(uB, LmB);
     const std::int32_t num = add32(mul32(sub32(LmA, LmB), uA), add32(lb, lb));
-    const std::int16_t vA = lo16(div32(num, M));
+    // Masses that sum to 0 trap in the original's long division (`div cx` at ISPACE.DLL
+    // seg3:0x174, called from ISPACE.DLL seg2:0x726); the port takes a quotient of 0 and logs
+    // once [DESIGN ADR 0016 decision 4]
+    if (M == 0) base::guard_todo_site("the bounce divides by a mass sum of 0: quotient 0", "ISPACE.DLL seg2:0x726");
+    const std::int16_t vA = lo16(div32_or_zero(num, M));
     const std::int16_t vB = add16(sub16(vA, uB), uA);
 
     // The new normal components back (divide by +1000) [BYTES ISPACE.DLL seg2:0x733 seg2:0x75a

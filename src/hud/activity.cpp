@@ -298,7 +298,7 @@ void name_goal(ActivityDraft& t) {
 
 // The ship the ambulance serves: it waits or is serviced [BYTES seg3:0x1dda-0x1e99].
 void ambulance_text(ActivityDraft& t) {
-    int rid;
+    int rid = 0;
     const bool amb_in_play = obj_state(t.w, 7, 0) == 0;  // far DGROUP:0x1e14 record 0 +0x18
     if (t.w.amb_state < 6 && (t.w.visit_due != 0 || amb_in_play)) {
         if (t.ship.held_by_ambulance == 0) {

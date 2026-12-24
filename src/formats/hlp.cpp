@@ -3,7 +3,6 @@
 #include "formats/hlp.h"
 
 #include <algorithm>
-#include <cstdio>
 #include <set>
 
 #include "formats/py_text.h"
@@ -27,11 +26,19 @@ using Bytes = std::vector<std::uint8_t>;
 
 [[noreturn]] void fail(const std::string& what) { throw FormatError("HLP: " + what); }
 
+// `v` as the reference prints it: "0x1f" (Python's {v:#x}), or with `width` its upper-case digits
+// padded with zeros to that many ({v:08X}).
 std::string hex(std::uint32_t v, int width = 0) {
-    char buf[16];
-    std::snprintf(buf, sizeof buf, width ? "%0*X" : "%#x", width, v);
-    if (!width && v == 0) return "0x0";
-    return buf;
+    constexpr char kLower[] = "0123456789abcdef", kUpper[] = "0123456789ABCDEF";
+    std::string digits;
+    do {
+        digits.insert(digits.begin(), (width ? kUpper : kLower)[v & 0xF]);
+        v >>= 4;
+    } while (v != 0);
+    if (!width) return "0x" + digits;
+    const std::size_t w = static_cast<std::size_t>(width);
+    if (digits.size() < w) digits.insert(0, w - digits.size(), '0');
+    return digits;
 }
 
 // ---- bounds-checked little-endian access (struct.unpack_from raises past the end)
@@ -716,7 +723,7 @@ void HlpFile::parse_topics() {
                 const std::int32_t ns = topic->nonscroll_pos, sc = topic->scroll_pos;
                 const bool nonscroll = ns != -1 && ns <= pos && (sc == -1 || pos < sc);
                 try {
-                    parse_display(*topic, rtype, ld1, ld2, nonscroll);
+                    hlp_read_display(*topic, rtype, ld1, ld2, nonscroll, errors_);
                 } catch (const FormatError& e) {
                     errors_.push_back("topic " + std::to_string(topic->index) + " record " +
                                       hex(static_cast<std::uint32_t>(pos)) + ": " +
@@ -862,7 +869,7 @@ void take_external_jump(const Bytes& ld1, HlpTopic& topic, DisplayState& st) {
     const std::uint32_t h = u32(ld1, st.p + 4);
     std::string ext;
     if (kind == 4 || kind == 6) {
-        std::size_t q;
+        std::size_t q = 0;
         const std::string f1 = cstr(ld1, st.p + 8, &q);
         ext = "@" + f1;
         if (kind == 6) ext = ">" + f1 + "@" + cstr(ld1, q);
@@ -887,6 +894,7 @@ void run_commands(const Bytes& ld1, const std::vector<std::string>& strings, con
             ++st.p;
             break;
         }
+        const std::size_t before = st.p;
         switch (cmd) {
         case 0x20: st.p += 5; break;
         case 0x21: st.p += 3; break;
@@ -959,6 +967,10 @@ void run_commands(const Bytes& ld1, const std::vector<std::string>& strings, con
         default:
             fail("unknown formatting command " + hex(cmd) + " at " + std::to_string(st.p));
         }
+        // A stored length (a macro's, an external jump's, a picture's) that leaves the reading
+        // where it was, or behind it, would read the same command for ever [DESIGN]
+        if (st.p <= before)
+            fail("formatting command " + hex(cmd) + " at " + std::to_string(before) + " does not advance");
     }
     // a group that ends without 0x82 still closes its paragraph
     if (!cur.runs.empty()) emit(topic, st, std::move(cur));
@@ -967,8 +979,8 @@ void run_commands(const Bytes& ld1, const std::vector<std::string>& strings, con
 }  // namespace
 
 // _parse_display: one display (0x20) or table (0x23) record into topic.blocks.
-void HlpFile::parse_display(HlpTopic& topic, std::uint8_t rtype, const Bytes& ld1,
-                            const Bytes& ld2, bool nonscroll) {
+void hlp_read_display(HlpTopic& topic, std::uint8_t rtype, const Bytes& ld1, const Bytes& ld2,
+                      bool nonscroll, std::vector<std::string>& errors) {
     DisplayState st;
     skip_record_head(ld1, rtype, st);
     const auto strings = split_nul(ld2);
@@ -986,7 +998,7 @@ void HlpFile::parse_display(HlpTopic& topic, std::uint8_t rtype, const Bytes& ld
             if (!st.last_col || col != *st.last_col || st.row->cells.empty()) st.row->cells.emplace_back();
             st.last_col = col;
         }
-        run_commands(ld1, strings, para, topic, st, errors_);
+        run_commands(ld1, strings, para, topic, st, errors);
     }
     if (st.row && !st.row->cells.empty()) topic.blocks.emplace_back(std::move(*st.row));
 }

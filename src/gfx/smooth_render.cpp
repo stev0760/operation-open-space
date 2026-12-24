@@ -437,7 +437,7 @@ void colour_pixels(const SmoothTables& t, const PaletteArray& working, const Smo
     for (std::size_t e = 0; e < dim.area; ++e) {
         const int a0 = b.P[0][e], a1 = b.P[1][e];
         int c = b.C[e];
-        int layer, v;
+        int layer = 0, v = 0;
         if (a0 > 2 && a1 < a0) {  // `jbe`, `jb` on bytes [BYTES ISPACE.DLL seg7:0x4bb0-0x4be4]
             layer = 0;
             v = a0;

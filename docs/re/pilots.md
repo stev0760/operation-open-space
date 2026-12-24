@@ -450,7 +450,8 @@ The reaction runs from the ship damage handler seg8:0x45e0 (kind 1, gun and weap
 The branches past the fleeing one, in order: the head (d = 90 → 50, seg13:0x2714(v, a, −(d/4 + 4), −8 − d, 0,
 −1), the player's kind-1 gate, the Demon's Gate / duel exit, the kind-1 hurt term) [BYTES
 seg4:0x5e9c-0x5f78]; the exits and counts of seg4:0x6034-0x6136 (engine < 41 unless kind 1; kind 2:
-same team, +0x52 = 9 or seg13:0x2688(v, a) > 100; a = v; v under a's command; kind 2 and rel > 130,
+same team, +0x52 = 9 or seg13:0x2688(v, a) > 100; a = v; v holding an order 2 … 4 it gave itself
+(+0x58 = v) about ship a (+0x54 = 14, +0x56 = a); kind 2 and rel > 130,
 never true after the first test; team 5 or the same team, team 4; grudge ≥ 20 → 0 and out; v
 hunting a unless team 7); the low-fuel plea (design +0x1e / 10 > fuel, a the player: message 0xbe;
 grudge 4: d <<= 1 and crime 3 for a within the team words, else seg10:0x744c(0x3d); grudge = 4)

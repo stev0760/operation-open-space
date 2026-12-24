@@ -128,6 +128,20 @@ def test_table_record_cells():
     assert [[p.plain() for p in c] for c in row.cells] == [["A"], ["B"]]
 
 
+@pytest.mark.parametrize("commands", [
+    bytes([0xC8, 0xFD, 0xFF]) + b"A\0" + bytes([0x89, 0xFF]),          # a macro of length -3
+    bytes([0xEA, 0xFD, 0xFF, 0, 1, 2, 3, 4, 0x89, 0xFF]),               # an external jump of size -3
+    bytes([0x86, 9, 0xF8, 0x7F, 0x89, 0xFF]),                           # a picture of size -4
+    bytes([0x89] * 6 + [0xC8, 0xF8, 0xFF]) + b"A\0" + bytes([0xFF]),    # a macro that leads back
+])
+def test_a_command_that_does_not_advance_is_an_error(commands):
+    # each of these read its own command again for ever
+    ld1 = _record_head(0) + bytes(4) + struct.pack("<H", 0) + commands
+    topic = hlp.Topic(index=1, number=0, offset=0, pos=12)
+    with pytest.raises(hlp.HlpError, match="does not advance"):
+        _bare_reader()._parse_display(topic, hlp.TL_DISPLAY, ld1, b"", False)
+
+
 def test_rejects_non_help_file():
     with pytest.raises(hlp.HlpError):
         hlp.HelpFile(b"\0" * 64)

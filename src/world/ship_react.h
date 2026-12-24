@@ -40,7 +40,7 @@ AttitudeOut attitude_out(CollideCtx& x);
 //     when d > 10, rand() % 4 <= 1 and v's engine < 40, else message 0x5c to a from the first
 //     Enforcer j < DGROUP:0x9316; then seg13:0x2714(v, a, −13, −d, 0, kind); return.
 //  5. The early returns of an unhurt v (engine < 41 unless kind 1), of kind 2 (a teammate, v's
-//     order 9, attitude > 100, > 130), of a = v, of a v under a's command, of a grudge >= 20
+//     order 9, attitude > 100, > 130), of a = v, of a v under its own order about a, of a grudge >= 20
 //     (reset to 0), of a v hunting a (not an Enforcer); the low-fuel plea 0xbe to the player
 //     with the law at grudge 4 (sound 0x3d otherwise), the grudge set to 4.
 //  6. seg13:0x2714(v, a, −(d/2 + 7), −10 − d, 1, kind) unless kind 1 with hurt byte <= 8; the

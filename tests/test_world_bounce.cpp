@@ -1,9 +1,13 @@
 // ISPACE.DLL ordinal 29 (src/world/bounce.h): the five worked vectors of
 // work/analysis/m4/s1-bounce.md section 6, recomputed by s1-bounce-verify.md, with every output.
 #include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "doctest.h"
 #include "base/arith16.h"
+#include "base/guard.h"
 #include "world/bounce.h"
 
 using namespace is;
@@ -121,4 +125,35 @@ TEST_CASE("bounce V5: the slow contact aims B at A, then the collision branch") 
     CHECK(io.By == 105);
     CHECK(io.dB == 4);
     CHECK(io.dA == 0);
+}
+
+TEST_CASE("bounce: masses that sum to 0 take a quotient of 0 where the original traps") {
+    // The exchange divides by mA + mB, and the original's long division traps on 0 (`div cx` at
+    // ISPACE.DLL seg3:0x174). With the quotient 0, vA' = 0 and vB' = uA - uB. Head-on along x
+    // the normal from B toward A is -x, so uA = -30 and uB = 60: A stops and B leaves at 90
+    // [DESIGN ADR 0016 decision 4]
+    std::vector<std::string> lines;
+    const base::GuardTodo before = base::guard_sink();
+    base::set_guard_todo([&](const std::string& what, const char* address) { lines.push_back(what + " " + address); });
+    using Masses = std::pair<std::int16_t, std::int16_t>;
+    for (const Masses& masses : {Masses{0, 0}, Masses{20, -20}}) {
+        Io io;
+        io.mA = masses.first, io.mB = masses.second, io.eA = 22, io.eB = 12;
+        io.Ax = 100, io.Ay = 100, io.Avx = 30, io.Avy = 0;
+        io.Bx = 120, io.By = 105, io.Bvx = -60, io.Bvy = 0;
+        CHECK(io.run() == 1);
+        CHECK(io.Avx == 0);
+        CHECK(io.Avy == 0);
+        CHECK(io.Bvx == 90);
+        CHECK(io.Bvy == 0);
+        CHECK(io.Bx == 123);
+        CHECK(io.By == 105);
+        CHECK(io.Ax == 100);
+        CHECK(io.Ay == 100);
+        CHECK(io.dB == 75);
+        CHECK(io.dA == 15);
+    }
+    base::set_guard_todo(before);
+    REQUIRE(lines.size() == 1);  // once for the site, not once per call
+    CHECK(lines[0] == "the bounce divides by a mass sum of 0: quotient 0 ISPACE.DLL seg2:0x726");
 }

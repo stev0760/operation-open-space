@@ -28,7 +28,6 @@ int brightness(long r1, long g1, long b1) {
 
 // The intensity and colour buffers of one rendered row: 2h x 2h bytes each, memory rows.
 struct Buffers {
-    int side = 0;  // 2h
     // Intensity buffers DGROUP:0xec8[(r N + d) 2 + layer], colour buffers DGROUP:0x1048[r N + d].
     std::vector<std::vector<std::uint8_t>> ink, col;
 };
@@ -281,7 +280,6 @@ void classify_colours(const std::vector<std::uint32_t>& colours, const SheetArgs
 // The buffers of every row and direction, zero-filled [BYTES ISPACE.DLL seg6:0x334-0x3c7].
 void allocate_buffers(SheetMeasures& dim, Buffers& B) {
     dim.S = 2 * dim.h;  // local_72
-    B.side = dim.S;
     const std::size_t area = static_cast<std::size_t>(dim.S) * dim.S;
     B.ink.assign(static_cast<std::size_t>(dim.R) * dim.N * 2, std::vector<std::uint8_t>(area, 0));
     B.col.assign(static_cast<std::size_t>(dim.R) * dim.N, std::vector<std::uint8_t>(area, 0));
@@ -510,7 +508,7 @@ void draw_row(const Buffers& B, const SheetMeasures& dim, const ColourClasses& c
             int colour = 0;  // local_16e keeps its value between pixels
             for (int y = 0; y < dim.H; ++y)
                 for (int x = 0; x < dim.H; ++x) {
-                    int avg, cnt;
+                    int avg = 0, cnt = 0;
                     if (dim.s == 0) {
                         const long p = 2L * x + 2L * y * dim.S;
                         const long q[4] = {p, p + 1, p + dim.S, p + dim.S + 1};

@@ -116,7 +116,7 @@ bool stays_out(const Reaction& re, const ShipRecord& V, int v, int a, int kind) 
         if (relation(w, v, a) > 100) return true;
     }
     if (a == v) return true;  // [BYTES seg4:0x6097-0x609f]
-    // v under a's command [BYTES seg4:0x60a2-0x60c8]
+    // v holds an order 2 ... 4 that it gave itself, about ship a [BYTES seg4:0x60a2-0x60c8]
     if (V.order >= 2 && V.order <= 4 && V.order_by == v && V.order_pool == kLiteralShips && V.order_rec == a) return true;
     return false;
 }

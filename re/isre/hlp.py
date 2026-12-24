@@ -893,6 +893,7 @@ class HelpFile:
                 if cmd == 0xFF:
                     p += 1
                     break
+                before = p
                 if cmd == 0x20:
                     p += 5
                 elif cmd == 0x21:
@@ -974,6 +975,10 @@ class HelpFile:
                     p += 3 + sz
                 else:
                     raise HlpError(f"unknown formatting command {cmd:#x} at {p}")
+                # A stored length that leaves the reading where it was, or behind it, would
+                # read the same command for ever.
+                if p <= before:
+                    raise HlpError(f"formatting command {cmd:#x} at {before} does not advance")
             # a group that ends without 0x82 still closes its paragraph
             if cur.runs:
                 emit(cur)

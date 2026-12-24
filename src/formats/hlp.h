@@ -170,6 +170,16 @@ struct HlpKeyword {
     std::vector<std::int32_t> offsets;  // TOPICOFFSET
 };
 
+// One display (0x20) or table (0x23) record of |TOPIC into topic.blocks: `ld1` is the record's
+// LinkData1 (the formats and commands), `ld2` its LinkData2 (the strings), `nonscroll` whether
+// it lies in the topic's non-scrolling region. Throws FormatError for a damaged record; a
+// command whose stored length leaves the reading where it was, or behind it, is such damage,
+// so the reader reads no command twice [DESIGN]. What a record lists without stopping goes to
+// `errors`.
+void hlp_read_display(HlpTopic& topic, std::uint8_t rtype, const std::vector<std::uint8_t>& ld1,
+                      const std::vector<std::uint8_t>& ld2, bool nonscroll,
+                      std::vector<std::string>& errors);
+
 class HlpFile {
 public:
     // Parses a whole help file (expanded; SZDD expansion is the caller's, through
@@ -229,8 +239,6 @@ private:
     void parse_keywords();
     HlpPicture parse_picture(const std::string& name, const std::vector<std::uint8_t>& b);
     void parse_topics();
-    void parse_display(HlpTopic& topic, std::uint8_t rtype, const std::vector<std::uint8_t>& ld1,
-                       const std::vector<std::uint8_t>& ld2, bool nonscroll);
     void recover_context_names();
     void attach();
 

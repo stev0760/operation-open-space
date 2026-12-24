@@ -1,6 +1,8 @@
 // Unit tests of the WinHelp reader's helpers (src/formats/hlp); the golden tests against
 // `isre hlp` are in test_hlp_markdown.cpp. Expected values come from re/isre/hlp.py.
 #include <cstdint>
+#include <initializer_list>
+#include <string>
 #include <vector>
 
 #include "doctest.h"
@@ -62,4 +64,69 @@ TEST_CASE("hlp: picture to BMP") {
 
     p.ptype = 8;  // metafile
     CHECK(p.to_bmp().empty());
+}
+
+namespace {
+
+// A display record of one paragraph: TopicSize (a compressed long, here 2 bytes), TopicLength
+// (a compressed short, 1 byte), the paragraph's 4 skipped bytes and an empty flag word, then
+// the commands. re/tests/test_hlp.py builds the same record.
+std::vector<std::uint8_t> display_record(std::initializer_list<std::uint8_t> commands) {
+    std::vector<std::uint8_t> r = {0x00, 0x80, 0x00, 0, 0, 0, 0, 0, 0};
+    r.insert(r.end(), commands);
+    return r;
+}
+
+}  // namespace
+
+TEST_CASE("hlp: a display record's macro hotspot") {
+    // 0xC8 with a stored length of 2 ("A" and its NUL), the text "go" inside the hotspot, the
+    // hotspot's end, the paragraph's end
+    const auto ld1 = display_record({0xC8, 2, 0, 'A', 0, 0x89, 0x82, 0xFF});
+    const std::vector<std::uint8_t> ld2 = {0, 'g', 'o', 0};
+    HlpTopic topic;
+    std::vector<std::string> errors;
+    hlp_read_display(topic, 0x20, ld1, ld2, false, errors);
+    CHECK(errors.empty());
+    REQUIRE(topic.link_table.size() == 1);
+    CHECK(topic.link_table[0].kind == HlpLinkKind::kMacro);
+    CHECK(topic.link_table[0].target == "A");
+    const auto paragraphs = topic.paragraphs();
+    REQUIRE(paragraphs.size() == 1);
+    REQUIRE(paragraphs[0]->runs.size() == 1);
+    CHECK(paragraphs[0]->runs[0].text == "go");
+    CHECK(paragraphs[0]->runs[0].link == 0);
+}
+
+TEST_CASE("hlp: a command whose stored length does not advance is damage, not a loop") {
+    // Each of these would read its own command again for ever: a macro and an external jump
+    // with a stored length of -3, a picture with a stored size of -4, and a macro whose length
+    // of -8 leads back to an earlier command [DESIGN]
+    const std::vector<std::vector<std::uint8_t>> damaged = {
+        display_record({0xC8, 0xFD, 0xFF, 'A', 0, 0x89, 0xFF}),
+        display_record({0xEA, 0xFD, 0xFF, 0, 1, 2, 3, 4, 0x89, 0xFF}),
+        display_record({0x86, 9, 0xF8, 0x7F, 0x89, 0xFF}),
+        display_record({0x89, 0x89, 0x89, 0x89, 0x89, 0x89, 0xC8, 0xF8, 0xFF, 'A', 0, 0xFF}),
+    };
+    for (const auto& ld1 : damaged) {
+        HlpTopic topic;
+        std::vector<std::string> errors;
+        CHECK_THROWS_AS(hlp_read_display(topic, 0x20, ld1, {}, false, errors), FormatError);
+        CHECK(topic.link_table.size() <= 1);  // the command ran once
+    }
+    HlpTopic topic;
+    std::vector<std::string> errors;
+    CHECK_THROWS_WITH(hlp_read_display(topic, 0x20, damaged[3], {}, false, errors),
+                      "HLP: formatting command 0xc8 at 15 does not advance");
+}
+
+TEST_CASE("hlp: an error names its command as the reference does") {
+    HlpTopic topic;
+    std::vector<std::string> errors;
+    CHECK_THROWS_WITH(hlp_read_display(topic, 0x20, display_record({0x55, 0xFF}), {}, false, errors),
+                      "HLP: unknown formatting command 0x55 at 9");
+    // a picture of a type the reader does not know is listed, and the record still reads
+    hlp_read_display(topic, 0x20, display_record({0x86, 9, 0x00, 0x80, 0xFF}), {}, false, errors);
+    REQUIRE(errors.size() == 1);
+    CHECK(errors[0] == "topic 0: unknown picture type 0x9");
 }
