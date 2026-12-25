@@ -166,8 +166,8 @@ public:
 
 // The game-start side of the program that the state-0 key handler reaches (shell.md "From ESC
 // to the wave" and "Input"): ISPACE ordinal 10 through the wrapper seg10:0x82a2 and the INSPACE
-// routines around it. src/dialogs implements it and registers it with set_game_start(); without
-// one (the tests' default rig) the keys log their missing paths as before.
+// routines around it. src/dialogs implements it and registers it with Intro::set_game_start();
+// without one (the tests' default rig) the keys log their missing paths as before.
 class GameStart {
 public:
     virtual ~GameStart() = default;
@@ -200,12 +200,10 @@ public:
     // a step that takes time [DESIGN].
     virtual void present() = 0;
 };
-void set_game_start(GameStart* gs);
-GameStart* game_start();
 
 // The desk and launch scene of phase 6 (shell.md "Game-start dialogs" items 6-9), which
-// src/desk implements and registers with set_desk_scene() [stage 3d]. Without one (the tests'
-// default rig) the ESC flow takes step 9's exit at once, as before.
+// src/desk implements and registers with Intro::set_desk_scene() [stage 3d]. Without one (the
+// tests' default rig) the ESC flow takes step 9's exit at once, as before.
 class DeskScene {
 public:
     virtual ~DeskScene() = default;
@@ -216,8 +214,6 @@ public:
     virtual void escape() = 0;            // ESC in phase 6: DGROUP:0x92d4 = 9
     virtual void space(Tick now) = 0;     // Space in phase 6 [BYTES seg11:0x7b03]
 };
-void set_desk_scene(DeskScene* d);
-DeskScene* desk_scene();
 
 // The display depth the intro tests (DGROUP:0x90ee): the port behaves as a 256-colour display
 // (ADR 0007 decision 1), so every "8 bpp and above" branch applies and the hint never shows.
@@ -226,9 +222,13 @@ constexpr int kDepth = 8;
 class Intro {
 public:
     Intro(Canvas& canvas, Host& host, shell::Rng& rng);
-    ~Intro();
     Intro(const Intro&) = delete;
     Intro& operator=(const Intro&) = delete;
+
+    // The two parts of the program that the keys and phase 6 reach. Each is lent and stays as long as
+    // the intro runs.
+    void set_game_start(GameStart* gs) { game_start_ = gs; }
+    void set_desk_scene(DeskScene* d) { desk_ = d; }
 
     // seg15:0x5786, the state-0 entry. `now` is GetCurrentTime, which it also stores in
     // DGROUP:0x1e50.
@@ -244,10 +244,6 @@ public:
     // seg10:0x82a2's tail on the phase deadline DGROUP:0x6e28 after dialog `cmd` returned
     // `result` (rules: dialogs::deadline_after_dialog).
     void after_dialog(int cmd, int result);
-
-    // The intro of the running program (the last one constructed), for the exit dialog's x5
-    // (DGROUP:0x95bc); null when none.
-    static Intro* current();
 
     // ---- state, for the tests and the logs
     int phase() const { return phase_; }
@@ -317,6 +313,8 @@ private:
     Canvas& canvas_;
     Host& host_;
     shell::Rng& rng_;
+    GameStart* game_start_ = nullptr;  // set_game_start
+    DeskScene* desk_ = nullptr;        // set_desk_scene (src/desk)
     Area area_;
     Tick now_ = 0;  // DGROUP:0x1e50
 

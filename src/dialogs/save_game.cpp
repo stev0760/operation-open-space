@@ -37,11 +37,6 @@ std::uint32_t pack_date(const std::tm& t) {
 
 }  // namespace
 
-SaveGlobals& globals() {
-    static SaveGlobals g;
-    return g;
-}
-
 void new_game(SaveGlobals& g) { g.granularity = kNewGameGranularity; }
 
 std::string games_dir(SaveHost& h) { return with_slash(h.ini("Games", "", 11)); }

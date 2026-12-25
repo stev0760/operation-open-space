@@ -178,12 +178,8 @@ def repeated_bodies(files: dict[str, str]) -> list[tuple[str, int, str]]:
             for hit in group]
 
 
-_OWN_LINKS = "returns its own file's g_links, an object of its own type"
 # (file, function): why the equal bodies are not one helper written twice.
-REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
-    ("src/hud/program.cpp", "links"): _OWN_LINKS,
-    ("src/world/flight_hooks.cpp", "wave_links"): _OWN_LINKS,
-}
+REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {}
 
 
 def test_the_body_scan_finds_a_copy_and_tells_different_bodies_apart():

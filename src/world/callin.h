@@ -149,7 +149,7 @@ struct CallInLinks {
     std::function<void(const std::string& what, const char* address)> todo;
 };
 CallInLinks& callin_links(World& w);
-// The CallInHost over callin_links(), shell::game_rng(), roster.h purchase_pass(w, k, 1) for
+// The CallInHost over callin_links(), world_rng(), roster.h purchase_pass(w, k, 1) for
 // seg16:0x3784(k, 1) and sprite_links().ship_entered for seg12:0x2556 + seg7:0x13b2.
 CallInHost& linked_callin_host(World& w);
 // Makes it, for world_parts.cpp.

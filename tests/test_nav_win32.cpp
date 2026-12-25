@@ -21,7 +21,6 @@
 #include "nav/nav_win32.h"
 #include "nav/nav_rules.h"
 #include "nav/parts_win32.h"
-#include "nav/pilot.h"
 #include "nav_fixture.h"
 #include "settings/settings.h"
 
@@ -617,12 +616,14 @@ TEST_CASE("nav win32: the boxes, Enter and the pilot belong to their window") {
     auto parts_b = std::make_unique<is::nav::EnterParts>(b);
     REQUIRE(a.install(pa.host()));
     REQUIRE(b.install(pb.host()));
+    CHECK_FALSE(parts_a.pilot().frame(5000));  // no window before the install
     parts_a.install(pa.enter_host());
     parts_b->install(pb.enter_host());
     a.open(1, 1);
-    CHECK(is::nav::pilot().next() != 6200);
+    CHECK(parts_a.pilot().pilot.next() == 0);
     b.open(1, 1);  // a demo with PlayMode: the pilot starts
-    CHECK(is::nav::pilot().next() == 6200);
+    CHECK(parts_b->pilot().pilot.next() == 6200);
+    CHECK(parts_a.pilot().pilot.next() == 0);
     HWND wa = a.window(), wb = b.window();
     REQUIRE(wa);
     REQUIRE(wb);
@@ -639,9 +640,9 @@ TEST_CASE("nav win32: the boxes, Enter and the pilot belong to their window") {
     CHECK(shown(wa, is::nav::kRaceBoxId));
     CHECK_FALSE(shown(wb, is::nav::kRaceBoxId));
 
-    // The pilot walks the window it was plugged into last.
+    // The pilot walks its own window.
     CHECK(b.selected() == 0);
-    CHECK(is::nav::pilot_frame(6201));
+    CHECK(parts_b->pilot().frame(6201));
     CHECK(b.selected() == 1);
     CHECK(a.selected() == 7);
 
@@ -659,9 +660,8 @@ TEST_CASE("nav win32: the boxes, Enter and the pilot belong to their window") {
     CHECK(pa.requests == std::vector<int>{1});
     CHECK(pb.requests.empty());
 
-    // Without its parts the window and the pilot reach nothing of them.
+    // Without its parts the window reaches nothing of them.
     parts_b.reset();
-    CHECK_FALSE(is::nav::pilot_frame(20000));
     pick(wb, GetDlgItem(wb, is::nav::kDirListId), 7);
     CHECK_FALSE(shown(wb, is::nav::kRaceBoxId));
     press_enter(wb);

@@ -154,7 +154,7 @@ struct PilotLinks {
 };
 PilotLinks& pilot_links();
 // seg4:0x78(ship), the think, on the program's PilotCtx (the demo give-up of seg3:0x1d0a calls
-// it from src/hud/activity.cpp through hud::watch_links().think) (M5 s4 integrate).
+// it from src/hud/activity.cpp through hud::WatchLinks::think) (M5 s4 integrate).
 void program_think(int ship);
 
 // The flight role's state, for the other roles' hooks.

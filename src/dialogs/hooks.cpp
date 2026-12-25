@@ -90,7 +90,7 @@ int availability() {
 // DGROUP:0x95bc: the intro's in state 0, the session's otherwise.
 int player() {
     if (g.game.state() == shell::kIntro)
-        if (const intro::Intro* in = intro::Intro::current()) return in->attract() ? 1 : 0;
+        if (const intro::Intro* in = app::running_intro()) return in->attract() ? 1 : 0;
     return g.dialogs->session.player;
 }
 
@@ -411,7 +411,7 @@ void exit_sequence() {  // seg2:0xd78, SC_CLOSE
     // 1: sounds 0x6e and 11 + rand() % 3, a 450 ms busy wait and sound 0x50 [BYTES seg2:0xdb8
     // seg2:0xdc0 seg2:0xdcf seg2:0xdda seg2:0xde6 seg2:0xdff]. The port sleeps [DESIGN].
     sound(0x6e);                               // seg10:0x744c [BYTES seg2:0xdba]
-    sound(11 + shell::game_rng().rand() % 3);  // seg10:0x744c [BYTES seg2:0xdcf]
+    sound(11 + g.rng.rand() % 3);  // seg10:0x744c [BYTES seg2:0xdcf]
     g.doors.clock->rest(Rest::kSleep, 450);
     is::sound::play_at(0x50, 0, 0, 0);  // seg10:0x754a(0x50, 0, 0, 0) [BYTES seg2:0xdff]
     g.game.set_suspended(true);  // 2: DGROUP:0x1a = 1 [BYTES seg2:0xe07]
@@ -483,7 +483,7 @@ void install_dialog_hooks(App& app) {
     world::current().size = start_size;
     world::current().shift = static_cast<std::int16_t>(4 - start_size);
     g.dialogs->flow = std::make_unique<Flow>();
-    intro::set_game_start(g.dialogs->flow.get());
+    running_intro()->set_game_start(g.dialogs->flow.get());
     nav::Host h;
     h.instance = app.instance;
     h.icon = app.icon.get();  // lent: the IS_NAV class icon (nav_win32.h Host::icon)
@@ -550,7 +550,7 @@ void install_dialog_hooks(App& app) {
     eh.command_line = [] { return nav_command_line(); };
     eh.demo = [] { return 0; };
     eh.demo_type = [] { return nav_demo_type(); };  // DGROUP:0x95ba
-    eh.rand = [] { return shell::game_rng().rand(); };       // seg5:0xdc
+    eh.rand = [] { return g.rng.rand(); };  // seg5:0xdc
     eh.now = [] { return static_cast<std::uint32_t>(now_tick()); };
     eh.tick = [] { return static_cast<std::uint32_t>(g.game.now()); };  // DGROUP:0x1e50
     // Enter's values for the wave set-up: the briefing picks its text by DGROUP:0x92e8, 0x94e
@@ -564,7 +564,7 @@ void install_dialog_hooks(App& app) {
     auto intro_frame = g.game.hooks().frame[shell::kIntro];
     g.game.hooks().frame[shell::kIntro] = [intro_frame](shell::GameState& s) {
         if (g.nav->window() && g.play_mode != 0 && player() == 0 &&
-            nav::pilot_frame(static_cast<std::uint32_t>(s.now())))
+            g.nav_parts->pilot().frame(static_cast<std::uint32_t>(s.now())))
             return;
         if (intro_frame) intro_frame(s);
     };

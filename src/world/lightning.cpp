@@ -363,7 +363,7 @@ private:
 };
 
 LightningCtx program_ctx(World& w, std::uint32_t now) {
-    LightningCtx c{w, bolt_state(w), linked_lightning_host(w), shell::game_rng(), missile_state(w).words};
+    LightningCtx c{w, bolt_state(w), linked_lightning_host(w), world_rng(w), missile_state(w).words};
     c.now = now;
     c.out = wave_blitter(w);
     c.collider_pool = lightning_links(w).collider_pool;

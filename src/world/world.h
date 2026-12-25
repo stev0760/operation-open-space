@@ -30,6 +30,9 @@
 namespace is::gfx {
 class Surface;
 }  // namespace is::gfx
+namespace is::shell {
+class Rng;  // shell/rng.h
+}  // namespace is::shell
 
 namespace is::world {
 
@@ -658,6 +661,12 @@ void set_slot_images(World& w, std::function<std::shared_ptr<gfx::Surface>(int s
 std::shared_ptr<gfx::Surface> slot_image(const World& w, int slot);
 // Whether a source is set: without one the briefing draws its stand-in outline [DESIGN].
 bool slot_images_linked(const World& w);
+
+// The generator DGROUP:0x144c for the routines that have no generator of their caller's: the
+// program's, which src/world/hooks.cpp lends to its World (app/app.h App::rng), else one of the
+// World's own.
+shell::Rng& world_rng(World& w);
+void set_world_rng(World& w, shell::Rng& r);
 
 // The one-time log of a guard that meets an index outside its storage: `once` is the site's own
 // flag, so each guard logs once per session. The program binds its TODO facility

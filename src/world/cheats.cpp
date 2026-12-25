@@ -159,7 +159,7 @@ namespace {
 class LinkedCheatHost final : public CheatHost {
 public:
     explicit LinkedCheatHost(World& w) : w_(w) {}
-    shell::Rng& rng() override { return shell::game_rng(); }
+    shell::Rng& rng() override { return world_rng(w_); }
     std::int16_t call_in(int ship, int kind, int msg) override {
         return call_in_program(w_, ship, kind, msg);
     }

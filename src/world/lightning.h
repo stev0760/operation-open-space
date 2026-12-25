@@ -229,7 +229,7 @@ LightningHost& linked_lightning_host(World& w);
 std::unique_ptr<LightningHost> make_lightning_host(World& w);
 // The routines on World w's own state: bolt_state(), linked_lightning_host(), missile.h
 // missile_state().words, the window Blitter wave_blitter() and the links' DGROUP:0x943a / 0x943c.
-// The draws are shell::game_rng()'s; `now` is DGROUP:0x1e50.
+// The draws are world_rng()'s; `now` is DGROUP:0x1e50.
 SearchResult lightning_search_on(World& w, std::uint32_t now, int pool, int rec);
 StrikeOutcome lightning_strike_on(World& w, std::uint32_t now, int pool, int rec, int tpool, int trec);
 void bolt_frame_on(World& w, std::uint32_t now, int arg);

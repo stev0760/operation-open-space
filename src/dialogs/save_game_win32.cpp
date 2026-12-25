@@ -150,7 +150,7 @@ struct ProgramCtx {
     save::SessionValues s;
     save::Ctx c;
     explicit ProgramCtx(int player)
-        : c{world::current(), g.nav->records(), world::flight_globals().frames, s, save::globals(), host,
+        : c{world::current(), g.nav->records(), world::flight_globals().frames, s, g.dialogs->save, host,
             g.edition.edition, player} {
         const Session& q = session();
         s.game_id = q.game_id;
@@ -165,7 +165,7 @@ struct ProgramCtx {
         // DGROUP:0x4fd0, 0x6b10 and 0x6b40 (header +0xe6, +0x116, +0x146): their one home is
         // world/relations.h ContactWords (seg4:0x7636 writes them); DGROUP:0x5000, its
         // killer_waves[24], is not saved.
-        save::SaveGlobals& sg = save::globals();
+        save::SaveGlobals& sg = g.dialogs->save;
         const world::ContactWords& cw = world::contact_words(world::current());
         for (std::size_t k = 0; k < 24; ++k) {
             sg.killer_waves[k] = cw.killer_waves[k];
@@ -195,7 +195,7 @@ struct ProgramCtx {
         auto& t = world::roster_words(world::current()).team_table;
         for (std::size_t i = 0; i < 8; ++i)
             for (std::size_t j = 0; j < 8; ++j) t[8 * i + j] = s.table[i][j];
-        const save::SaveGlobals& sg = save::globals();
+        const save::SaveGlobals& sg = g.dialogs->save;
         world::ContactWords& cw = world::contact_words(world::current());
         for (std::size_t k = 0; k < 24; ++k) {
             cw.killer_waves[k] = sg.killer_waves[k];
@@ -247,14 +247,14 @@ void program_save_lastgame() { program_save(0, 0, world::current().player_game !
 void sync_records_to_nav() { save::sync_to_nav(world::current(), g.nav->records()); }
 void sync_records_from_nav() { save::sync_from_nav(g.nav->records(), world::current()); }
 
-void save_new_game() { save::new_game(save::globals()); }
+void save_new_game() { save::new_game(g.dialogs->save); }
 
 void install_high_scores() {
     briefing::HighScoreLinks& l = briefing::high_score_links();
     l.build_list = [] {
         // seg6:0x5d58 steps 4 and 5: the table block and seg6:0x6576 [BYTES seg6:0x5ddc-0x5df9].
         ProgramCtx p(session_player());
-        save::SaveGlobals& sg = save::globals();
+        save::SaveGlobals& sg = g.dialogs->save;
         const fmt::save::ScoreList& list = save::score_list(p.c);
         sg.table = fmt::save::champion_slots(list, [&](int v) { return p.host.ship_name(v); });
         app::log("score list seg6:0x6576: " + std::to_string(list.list.size()) + " entries, rank " +
@@ -262,7 +262,7 @@ void install_high_scores() {
         return static_cast<int>(sg.rank);
     };
     l.after_music = [](bool from_ending) {
-        save::SaveGlobals& sg = save::globals();
+        save::SaveGlobals& sg = g.dialogs->save;
         // Step 7: seg6:0x885c(1, 1) unless DGROUP:0x94cc != 0 [BYTES seg6:0x5e2d-0x5e39].
         if (!from_ending) program_save(1, 1, session_player());
         // Step 8: DGROUP:0x6b00; the particle bursts seg6:0x72d8 / seg6:0x84fc are not ported
@@ -274,7 +274,7 @@ void install_high_scores() {
         briefing::high_score_links().frame(true);
     };
     l.frame = [](bool first) {
-        save::SaveGlobals& sg = save::globals();
+        save::SaveGlobals& sg = g.dialogs->save;
         if (first) sg.table_drawn = false;  // DGROUP:0x1c3c = 0 [BYTES seg6:0x5f8d]
         const std::uint32_t now = static_cast<std::uint32_t>(g.game.now());
         if (!save::table_due(now, sg.table_due, sg.table_drawn)) return;
@@ -289,7 +289,7 @@ void install_high_scores() {
         app::present_frame();
         app::log("high scores: seg6:0x62b6 drew " + std::to_string(rows.size()) + " rows");
     };
-    l.free = [] { save::free_scores(save::globals()); };
+    l.free = [] { save::free_scores(g.dialogs->save); };
 }
 
 }  // namespace is::dialogs

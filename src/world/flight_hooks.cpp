@@ -486,7 +486,7 @@ void bind_missile_links() {
     l.wildcard = [](int pool, int rec) {
         Runtime& r = rt();
         if (!r.world) return;
-        wildcard(*r.world, r.g, missile_state(current()).words, shell::game_rng(), linked_wildcard_host(current()),
+        wildcard(*r.world, r.g, missile_state(current()).words, g.rng, linked_wildcard_host(current()),
                  pool, rec);
     };
 }
@@ -698,7 +698,7 @@ ProgramPilotHost g_pilot_host;
 // host. r.world must be set.
 PilotCtx program_pilot_ctx(Runtime& r) {
     World& w = *r.world;
-    return PilotCtx{w.pools, w.ships, r.g, w, w.pilot, shell::game_rng(), g_pilot_host};
+    return PilotCtx{w.pools, w.ships, r.g, w, w.pilot, g.rng, g_pilot_host};
 }
 
 // The steer's calls into the think (pilot_steer.h SteerHost, STEER binding B1); the touch, the
@@ -1029,7 +1029,7 @@ void call_on_destroy(EffectCtx& c, int pool, int rec) {
 // runs in the pass): the pass's own view, visibility list and DGROUP:0x943a / 0x943c / 0x9454.
 CollideCtx program_collide_ctx(Runtime& r) {
     return CollideCtx{*r.world, r.g, r.h().collide_globals(), r.h().collide_host(), r.view,
-                      last_visibility(current()), shell::game_rng(), r.f.collider_pool, r.f.collider_rec,
+                      last_visibility(current()), g.rng, r.f.collider_pool, r.f.collider_rec,
                       r.f.rock_heat};
 }
 
@@ -1069,7 +1069,7 @@ void with_effects(F f) {
     const EffectWords in{r.g.now, r.g.autopilot, r.world->w1318};
     EffectCtx c{*r.world,         effect_state(current()),
                 in,               g_effect_host,
-                shell::game_rng(), wave_blitter(current()),
+                g.rng,            wave_blitter(current()),
                 g_links.images ? g_links.images() : nullptr,
                 flight_to_point16, &r.f.collider_pool,
                 &r.f.collider_rec};
@@ -1084,7 +1084,7 @@ void with_effects(F f) {
 // DGROUP:0x58a.
 SmokeCtx program_smoke_ctx(Runtime& r) {
     World& w = *r.world;
-    SmokeCtx c{w.smoke, w.smoke_count, w.pools, shell::game_rng()};
+    SmokeCtx c{w.smoke, w.smoke_count, w.pools, g.rng};
     c.ships = &w.ships;
     c.shots = &r.h().shots();
     c.detail = r.g.detail;
@@ -1228,7 +1228,7 @@ void DefaultHost::move_debris() {
     // The debris's puffs seg7:0x5d6a go to the World's smoke table DGROUP:0x58bc (smoke.h
     // smoke_start) (M4 s5 EFFECTS).
     DebrisCtx c{r.debris,       w.smoke,         w.smoke_count,           w.pools,
-                shell::game_rng(), r.g.size,     r.g.inner_demon,       w.W,
+                g.rng,          r.g.size,        r.g.inner_demon,         w.W,
                 w.H,            r.g.detail,      wave_blitter(current()), flight_to_point16,
                 last_visibility(current()), [] { rt().h().player_sprite(); }};
     ::is::world::move_debris(c);
@@ -1362,7 +1362,7 @@ void sync_out(Runtime& r) {
 
 UpdateCtx make_ctx(Runtime& r) {
     World& w = *r.world;
-    return UpdateCtx{FlightCtx{w.pools, w.ships, r.g, r.keys, r.h(), shell::game_rng()},
+    return UpdateCtx{FlightCtx{w.pools, w.ships, r.g, r.keys, r.h(), g.rng},
                      r.f, r.view, r.h(), r.joy, r.jb};
 }
 

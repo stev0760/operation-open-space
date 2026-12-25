@@ -79,14 +79,13 @@ struct WatchKeys {
 };
 WatchKeys take_watch_keys();
 
-// What the program binds: seg4:0x78(s), the think the demo's give-up of seg3:0x1d0a calls
-// (unbound: logged once) [BYTES seg3:0x2223-0x2226]; and the design byte +0x44 of design n
-// (body byte +9 bit 0x20, [BYTES seg14:0x1efd-0x1f09]; unbound: 0).
+// What the program binds (watch_windows_win32.h WatchWindows::links): seg4:0x78(s), the think the
+// demo's give-up of seg3:0x1d0a calls (unbound: logged once) [BYTES seg3:0x2223-0x2226]; and the
+// design byte +0x44 of design n (body byte +9 bit 0x20, [BYTES seg14:0x1efd-0x1f09]; unbound: 0).
 struct WatchLinks {
     std::function<void(int ship)> think;
     std::function<int(int design)> design_flags44;
 };
-WatchLinks& watch_links();
 
 // ---- the portable logic
 

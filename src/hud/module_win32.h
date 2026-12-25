@@ -7,6 +7,7 @@
 
 namespace is::hud {
 
+struct ProgramHud;
 struct HudScreen;
 struct WaveDrawing;
 struct VisitProgram;
@@ -21,6 +22,7 @@ struct HudModule {
     HudModule();
     ~HudModule();
 
+    std::unique_ptr<ProgramHud> program;      // links(), hud(), post_message() ... (program.h)
     std::unique_ptr<HudScreen> screen;        // hud_screen() (hud_screen_win32.h)
     std::unique_ptr<WaveDrawing> wave;        // wave_drawing() (wave_drawing_win32.h)
     std::unique_ptr<VisitProgram> visit;      // visit_program() (visit_program_win32.h)

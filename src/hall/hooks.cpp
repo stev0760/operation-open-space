@@ -136,7 +136,7 @@ void install_hall_hooks(App& app) {
     };
     g.hall->host = std::make_unique<ProgramHallHost>();
     g.hall->hall = std::make_unique<Hall>(world::current(), *g.hall->screen, g.hall->screen->desk(),
-                                          *g.hall->host, shell::game_rng());
+                                          *g.hall->host, g.rng);
     // seg9:0x6c6a-0x6c6e: the play area DGROUP:0x90ea x DGROUP:0x10 and DGROUP:0x90ec.
     world::hall_entry_slot(world::current()) = [] {
         g.hall->hall->player_game = world::current().player_game != 0;  // DGROUP:0x95bc

@@ -164,19 +164,41 @@ TEST_CASE("nav pilot: the demo walks fixture basic and enters GAMES") {
     CHECK(t.entered.front() == "D:\\DEEP\\A\\B\\");
 }
 
-TEST_CASE("nav pilot: the global driver needs a target") {
-    set_pilot_target(nullptr);
-    CHECK_FALSE(pilot_open(0, 0));
-    CHECK_FALSE(pilot_frame(5000));
+TEST_CASE("nav pilot: a demo pilot needs a target") {
+    DemoPilot demo;
+    CHECK_FALSE(demo.open(0, 0));
+    CHECK_FALSE(demo.frame(5000));
+    CHECK(demo.pilot.next() == 0);
     Script t;
     t.rows = 2;
     t.subs = std::vector<int>{10, 0};
-    set_pilot_target(&t);
-    CHECK(pilot_open(100, 100));
-    CHECK(pilot().next() == 1300);
-    CHECK(pilot_frame(1301));
+    demo.target = &t;
+    CHECK(demo.open(100, 100));
+    CHECK(demo.pilot.next() == 1300);
+    CHECK(demo.frame(1301));
     CHECK(t.log == std::vector<std::string>{"enter 0", "select 1"});
-    set_pilot_target(nullptr);
+}
+
+TEST_CASE("nav pilot: two demo pilots keep their windows and their clocks apart") {
+    DemoPilot a, b;
+    Script wa, wb;
+    wa.rows = wb.rows = 3;
+    wa.subs = std::vector<int>{10, 0, 0};
+    wb.subs = std::vector<int>{10, 0, 0};
+    a.target = &wa;
+    b.target = &wb;
+    CHECK(a.open(0, 0));
+    CHECK(b.open(5000, 5000));
+    CHECK(a.pilot.next() == 1200);
+    CHECK(b.pilot.next() == 6200);
+    CHECK(a.frame(1201));
+    CHECK(b.frame(1201));  // not due yet
+    CHECK(wa.log == std::vector<std::string>{"enter 0", "select 1"});
+    CHECK(wb.log.empty());
+    CHECK(a.frame(1802));
+    CHECK(a.pilot.done());
+    CHECK_FALSE(b.pilot.done());
+    CHECK(b.pilot.next() == 6200);
 }
 
 TEST_CASE("nav pilot: demogame.sav at the demo's end") {

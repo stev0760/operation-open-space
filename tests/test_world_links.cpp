@@ -10,6 +10,7 @@
 
 #include "doctest.h"
 #include "shell/game_state.h"
+#include "shell/rng.h"
 #include "world/commands.h"
 #include "world/fuel_balls.h"
 #include "world/hazard_guns.h"
@@ -151,6 +152,52 @@ TEST_CASE("links: the program's objects are known to one World only") {
     host.world = &a;
     CHECK(host.blitter() == &out);
     CHECK(host.visible_list() == &list);
+}
+
+TEST_CASE("links: a World draws from its own generator until a program lends one") {
+    World a;
+    World b;
+    CHECK(&world_rng(a) == &a.parts->own_rng);
+    CHECK(&world_rng(b) == &b.parts->own_rng);
+    CHECK(world_rng(a).state() == 1u);  // DGROUP:0x144c at the start
+    is::shell::Rng program;
+    set_world_rng(a, program);
+    CHECK(&world_rng(a) == &program);
+    CHECK(&world_rng(b) == &b.parts->own_rng);
+
+    // The four places that draw without a generator of their caller's.
+    CHECK(&linked_callin_host(a).rng() == &program);
+    CHECK(&linked_cheat_host(a).rng() == &program);
+    CHECK(&linked_callin_host(b).rng() == &b.parts->own_rng);
+    CHECK(&linked_cheat_host(b).rng() == &b.parts->own_rng);
+    is::shell::Rng ahead;
+    WorldPurchaseHost buys_a(a);
+    WorldPurchaseHost buys_b(b);
+    CHECK(buys_a.rand() == ahead.rand());
+    CHECK(program.state() == ahead.state());
+    CHECK(world_rng(b).state() == 1u);
+    CHECK(buys_b.rand() == is::shell::Rng{}.rand());
+    CHECK(program.state() == ahead.state());
+
+    // A bolt seeds the generator with the time (seg11:0xa4b5) and draws its shape from it.
+    const auto strike = [](World& w, std::uint32_t now) {
+        obj(w, kPoolShips, 0).charge = 100;
+        CHECK(lightning_strike_on(w, now, kPoolShips, 0, kPoolRocks, 0) == StrikeOutcome::kStruck);
+        return world_rng(w).state();
+    };
+    for (World* w : {&a, &b}) {
+        w->roles.ships = kPoolShips;
+        w->pools.set_in_use(kPoolShips, 1);
+        w->pools.set_in_use(kPoolRocks, 1);
+        obj(*w, kPoolRocks, 0).x = 4000;
+    }
+    const std::uint32_t before_b = world_rng(b).state();
+    const std::uint32_t left_a = strike(a, 1234);
+    CHECK(left_a == program.state());
+    CHECK(left_a != ahead.state());
+    CHECK(world_rng(b).state() == before_b);
+    CHECK(strike(b, 1234) == left_a);
+    CHECK(a.parts->own_rng.state() == 1u);
 }
 
 TEST_CASE("links: the host over a World's slots calls that World's") {

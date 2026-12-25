@@ -220,9 +220,4 @@ int smart_height(int caption, int rows, int half) {
     return half != 0 ? caption + 0x17 * rows + 3 : caption + 0x2e * rows + 6;  // [BYTES seg13:0x62a9-0x62e1]
 }
 
-WatchLinks& watch_links() {
-    static WatchLinks l;
-    return l;
-}
-
 }  // namespace is::hud

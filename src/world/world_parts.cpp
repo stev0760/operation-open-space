@@ -24,6 +24,7 @@ std::unique_ptr<WorldParts, WorldPartsDelete> make_world_parts(World& w) {
     hosts.tethers = make_tether_host(w);
     hosts.tether_hooks = std::make_unique<TetherLinkHooks>();
     hosts.wildcard = make_wildcard_host(w);
+    parts->links.rng = &parts->own_rng;
     return parts;
 }
 
@@ -185,6 +186,9 @@ void set_wave_blitter(World& w, Blitter* b) { w.parts->links.blitter = b; }
 
 const VisibilityGlobals* last_visibility(const World& w) { return w.parts->links.visibility; }
 void set_last_visibility(World& w, const VisibilityGlobals* g) { w.parts->links.visibility = g; }
+
+shell::Rng& world_rng(World& w) { return *w.parts->links.rng; }
+void set_world_rng(World& w, shell::Rng& r) { w.parts->links.rng = &r; }
 
 // ---- the calls out: the hosts over the slots
 

@@ -36,18 +36,12 @@ const FontSpec kCreditBig{28, 20, 0, false, "Arial"};             // seg15:0x821
 const FontSpec kCreditSmall{22, 13, 0, false, "Arial"};           // seg15:0x823a
 const FontSpec kPageFont{18, 10, 0, false, "Arial"};              // seg15:0x69cc
 
-GameStart* g_game_start = nullptr;  // set_game_start
-DeskScene* g_desk = nullptr;         // set_desk_scene (src/desk)
-Intro* g_current = nullptr;          // Intro::current
-
 // The logo cell's source x in the strip: 6 + 46 cell [BYTES seg15:0x5f2e].
 int cell_x(int cell) { return 6 + 46 * cell; }
 
 }  // namespace
 
-Intro::Intro(Canvas& canvas, Host& host, shell::Rng& rng) : canvas_(canvas), host_(host), rng_(rng) {
-    g_current = this;
-}
+Intro::Intro(Canvas& canvas, Host& host, shell::Rng& rng) : canvas_(canvas), host_(host), rng_(rng) {}
 
 void Intro::todo_once(const std::string& what, const char* address) {
     if (logged_.insert(what).second) host_.todo(what, address);
@@ -773,17 +767,6 @@ void Intro::key_up_logged(std::uint32_t vk, Tick now) {
     }
 }
 
-void set_game_start(GameStart* gs) { g_game_start = gs; }
-GameStart* game_start() { return g_game_start; }
-void set_desk_scene(DeskScene* d) { g_desk = d; }
-DeskScene* desk_scene() { return g_desk; }
-
-Intro* Intro::current() { return g_current; }
-
-Intro::~Intro() {
-    if (g_current == this) g_current = nullptr;
-}
-
 // seg10:0x82a2's tail on DGROUP:0x6e28, with DGROUP:0x1e50 reset to GetCurrentTime: command
 // 12 returns before it; a non-zero result gives now + 40000; a zero result of a command other
 // than 5 and 6 gives now while the phase is below 4, else now + 15000 [BYTES seg10:0x8429
@@ -801,7 +784,7 @@ void Intro::after_dialog(int cmd, int result) {
 // seg11:0x7902 with a WM_KEYUP key: the table of shell.md "Input".
 void Intro::key_up(std::uint32_t vk, Tick now) {
     now_ = now;
-    GameStart* gs = g_game_start;
+    GameStart* gs = game_start_;
     if (!gs) {
         key_up_logged(vk, now);
         return;
@@ -827,7 +810,7 @@ void Intro::key_up(std::uint32_t vk, Tick now) {
     case 0x1b: escape(*gs); break;
     case 0x20:  // Space [BYTES seg11:0x7aea-0x7b13]
         if (phase_ < 6 && !host_.calibrating()) deadline_ = now;
-        else if (phase_ == 6 && g_desk) g_desk->space(now);  // seg15:0x1584(1) at step 1
+        else if (phase_ == 6 && desk_) desk_->space(now);  // seg15:0x1584(1) at step 1
         break;
     default: break;
     }
@@ -856,7 +839,7 @@ void Intro::demo_keys(std::uint32_t vk, GameStart& gs) {
 void Intro::escape(GameStart& gs) {
     sound(0x6e);
     if (phase_ == 6) {  // DGROUP:0x92d4 = 9 [BYTES seg11:0x7a11]
-        if (g_desk) g_desk->escape();
+        if (desk_) desk_->escape();
         return;
     }
     if (edition_ == 2 && gs.accept() != 42) {  // Important Information [BYTES seg11:0x7a43]
@@ -896,11 +879,11 @@ void Intro::escape(GameStart& gs) {
 // src/desk [BYTES seg15:0xcc7 seg15:0xcda]. Without a registered scene the port takes step 9's
 // exit at once (shell.md "Desk scene frame", step 9) [DESIGN].
 void Intro::desk_scene(GameStart& gs) {
-    if (g_desk) {
+    if (desk_) {
         sound(0x6e);
         deadline_ = now_ + 90000;
         area_ = host_.area();
-        g_desk->enter(now_, area_);
+        desk_->enter(now_, area_);
         return;
     }
     todo_once("desk scene (no DeskScene set: the tests' rig); step 9's exit follows at once",
@@ -918,9 +901,9 @@ void Intro::desk_scene(GameStart& gs) {
 
 // seg15:0x10be through the registered scene; step 9 ends in seg15:0x12c3-0x12dd.
 void Intro::desk_frame() {
-    if (!g_desk || !g_desk->frame(now_)) return;
+    if (!desk_ || !desk_->frame(now_)) return;
     phase_ = 7;  // seg15:0x12c3
-    GameStart* gs = g_game_start;
+    GameStart* gs = game_start_;
     if (!gs) return;
     gs->clear_wave_if_new();  // DGROUP:0x91f8 = 0 when DGROUP:0x92e4 = 0 [BYTES seg15:0x12c9]
     analysing(*gs);           // seg6:0x1d9a [BYTES seg15:0x12d6]

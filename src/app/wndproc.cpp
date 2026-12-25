@@ -112,7 +112,7 @@ void add_windowed_bits() {
 void paint_routine() {
     const int s = g.game.state();
     if (s == shell::kIntro) {  // [BYTES seg2:0x97a-0x98f]
-        if (const intro::Intro* in = intro::Intro::current())
+        if (const intro::Intro* in = running_intro())
             if (in->phase() >= 4 && in->phase() < 6) g.hud_dirty = true;
     }
     if (s == shell::kAmbulance || s == shell::kJustice) g.hud_dirty = true;  // seg2:0x9a3
@@ -129,7 +129,7 @@ void paint_routine() {
     // seg2:0x7a5 seg2:0x9b0 seg7:0x38f] [ORACLE hazards-0002]. The low word of the port's tick
     // (ADR 0001 decision 5) [DESIGN].
     if (s != shell::kWave && s != shell::kHelp)
-        shell::game_rng().srand(static_cast<std::uint16_t>(now_tick() & 0xffff));
+        g.rng.srand(static_cast<std::uint16_t>(now_tick() & 0xffff));
     if (s >= 0 && s < shell::kStateCount && !g.game.hooks().repaint[s] && !g.gfx->surface().empty())
         PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
     g.game.repaint();

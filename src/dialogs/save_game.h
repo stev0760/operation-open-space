@@ -63,7 +63,6 @@ struct SaveGlobals {
     std::uint32_t table_due = 0;
     bool table_drawn = false;
 };
-SaveGlobals& globals();
 // A new game's values (seg10:0x82a2's new-game path): the granularity back to 32 [DESIGN ADR
 // 0014 decision 1].
 void new_game(SaveGlobals& g);

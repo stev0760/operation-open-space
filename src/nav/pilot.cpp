@@ -20,23 +20,15 @@ void Pilot::step(bool arg, std::uint32_t now, std::uint32_t tick, PilotTarget& t
     if (t.count() - 1 <= t.selection()) done_ = true;  // [BYTES seg6:0x1f0a seg6:0x1f14]
 }
 
-namespace {
-Pilot g_pilot;
-PilotTarget* g_target = nullptr;
-}  // namespace
-
-Pilot& pilot() { return g_pilot; }
-void set_pilot_target(PilotTarget* t) { g_target = t; }
-
-bool pilot_open(std::uint32_t now, std::uint32_t tick) {
-    if (!g_target) return false;
-    g_pilot.step(true, now, tick, *g_target);
+bool DemoPilot::open(std::uint32_t now, std::uint32_t tick) {
+    if (!target) return false;
+    pilot.step(true, now, tick, *target);
     return true;
 }
 
-bool pilot_frame(std::uint32_t tick) {
-    if (!g_target) return false;
-    g_pilot.step(false, 0, tick, *g_target);
+bool DemoPilot::frame(std::uint32_t tick) {
+    if (!target) return false;
+    pilot.step(false, 0, tick, *target);
     return true;
 }
 

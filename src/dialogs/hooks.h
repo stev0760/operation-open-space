@@ -15,6 +15,7 @@
 
 #include "app/todo_once.h"
 #include "dialogs/audio_options_win32.h"
+#include "dialogs/save_game.h"
 #include "intro/intro.h"
 
 namespace is::dialogs {
@@ -45,6 +46,7 @@ Session& session();
 // object is.
 struct Program {
     Session session;             // session() gives it with the World's Size
+    save::SaveGlobals save;      // the words a saved game holds that no other part keeps
     OptionsSession options;      // the Options and Audio Options dialogs'
     int ship_availability = -1;  // ISPACE.DLL DGROUP:0x1ac; -1: not computed yet
     std::function<void()> rate_settings;     // set_rate_settings_reader

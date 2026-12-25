@@ -450,7 +450,7 @@ void WorldPurchaseHost::post_info_paint() {
     if (on_post_info_paint) on_post_info_paint();
 }
 int WorldPurchaseHost::game_state() { return on_game_state ? on_game_state() : 1; }
-int WorldPurchaseHost::rand() { return shell::game_rng().rand(); }
+int WorldPurchaseHost::rand() { return world_rng(w_).rand(); }
 void WorldPurchaseHost::todo(const std::string& what, const char* address) {
     if (todo_log) todo_log(what, address);
 }

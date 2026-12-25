@@ -63,6 +63,21 @@ public:
     }
 };
 
+class FakeDesk : public is::intro::DeskScene {
+public:
+    std::vector<std::string> calls;
+    bool done = false;  // what frame() returns: step 9 ran its drawing
+    void enter(Tick now, const is::intro::Area& a) override {
+        calls.push_back("enter " + std::to_string(now) + " " + std::to_string(a.w) + " " + std::to_string(a.play_h));
+    }
+    bool frame(Tick) override {
+        calls.push_back("frame");
+        return done;
+    }
+    void escape() override { calls.push_back("escape"); }
+    void space(Tick now) override { calls.push_back("space " + std::to_string(now)); }
+};
+
 // A host whose edition check gives a chosen DGROUP:0x920c.
 class EditionHost : public FakeHost {
 public:
@@ -85,10 +100,9 @@ struct Rig {
         host.edition = edition;
         host.strings[2141] = "Analysing Drive ";
         host.strings[2142] = "(Starting Demo)";
-        is::intro::set_game_start(&gs);
+        intro.set_game_start(&gs);
         intro.enter(host.t);
     }
-    ~Rig() { is::intro::set_game_start(nullptr); }
     void calibrated() {
         run_until(intro, host, [&] { return host.calibrated(); });
     }
@@ -268,5 +282,52 @@ TEST_CASE("dialogs flow: seg10:0x82a2's deadline tail") {
     CHECK(r.intro.deadline() == r.host.t + 15000);
     r.intro.after_dialog(5, 1);
     CHECK(r.intro.deadline() == r.host.t + 40000);
-    CHECK(Intro::current() == &r.intro);
+}
+
+TEST_CASE("dialogs flow: a registered desk scene has phase 6 until its step 9") {
+    Rig r;
+    FakeDesk desk;
+    r.intro.set_desk_scene(&desk);
+    r.calibrated();
+    r.gs.results = {1};
+    r.intro.key_up(0x1b, r.host.t);
+    CHECK(r.intro.phase() == 6);
+    CHECK(r.intro.deadline() == r.host.t + 90000);  // seg15:0xcda
+    CHECK(r.gs.calls == std::vector<std::string>{"clear restored", "dialog 1", "table"});
+    CHECK_FALSE(r.host.has_todo("desk scene"));
+    CHECK(desk.calls == std::vector<std::string>{"enter " + std::to_string(r.host.t) + " 1024 683"});
+    desk.calls.clear();
+    const std::string at = std::to_string(r.host.t);
+    r.intro.key_up(0x20, r.host.t);  // Space
+    r.intro.key_up(0x1b, r.host.t);  // ESC: DGROUP:0x92d4 = 9, no dialog
+    r.intro.frame(r.host.t += 13, false);
+    CHECK(desk.calls == std::vector<std::string>{"space " + at, "escape", "frame"});
+    CHECK(r.intro.phase() == 6);
+    CHECK(r.gs.calls.size() == 3);
+    desk.done = true;
+    r.gs.calls.clear();
+    r.intro.frame(r.host.t += 13, false);
+    CHECK(r.intro.phase() == 7);
+    CHECK(r.gs.calls == std::vector<std::string>{"clear wave", "present", "navigation"});
+}
+
+TEST_CASE("dialogs flow: two intros reach the game start and the desk each was given") {
+    Rig a, b;
+    FakeDesk desk;
+    a.intro.set_desk_scene(&desk);
+    a.calibrated();
+    b.calibrated();
+    a.gs.results = {1};
+    b.gs.results = {1};
+    a.intro.key_up(0x1b, a.host.t);
+    CHECK(a.gs.calls == std::vector<std::string>{"clear restored", "dialog 1", "table"});
+    CHECK(b.gs.calls.empty());
+    CHECK(desk.calls.size() == 1);
+    b.intro.key_up(0x1b, b.host.t);  // no scene of its own: step 9's exit at once
+    CHECK(b.gs.calls == std::vector<std::string>{"clear restored", "dialog 1", "table", "clear wave", "present", "navigation"});
+    CHECK(b.host.has_todo("desk scene"));
+    CHECK(a.gs.calls.size() == 3);
+    CHECK(desk.calls.size() == 1);
+    CHECK(a.intro.phase() == 6);
+    CHECK(b.intro.phase() == 7);
 }

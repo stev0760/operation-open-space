@@ -1,7 +1,8 @@
 // The program's HUD (src/hud/hooks.cpp): the one Hud on the surface, the scrollbar, and the slots through which the other modules hand the HUD their data and calls.
 // The repaint hook of states 1 and 7, the HUD's part of the state-1 entry (seg11:0x0), the
 // panels' flush after each wave frame and seg11:0x2f0 at the end of the wave states are
-// installed by install_hud_hooks (src/app/app.h). Portable header.
+// installed by install_hud_hooks (src/app/app.h). Portable header; the free functions at its end are
+// the program's (module_win32.cpp).
 #pragma once
 
 #include <cstdint>
@@ -89,9 +90,30 @@ struct Links {
     std::function<int(int k)> fragment_parent;
 };
 
+// The program's HUD as the other modules reach it, with its slots. HudModule holds one
+// (module_win32.h) for the program's whole run; the free functions below read it and run its members
+// of the same names. No constructor written by hand (module_win32.h).
+struct ProgramHud {
+    Links links;                                   // links()
+    Hud* hud = nullptr;                            // hud()
+    std::function<void(int)> scroll_pos;           // set_scroll_pos's target
+    std::function<void()> close_windows;           // close's target
+    std::function<void(int, int, int, int)> post;  // seg3:0x6ec
+    std::function<void(int)> mode;                 // seg7:0x119c
+
+    void wave_start();
+    void vscroll(int code, int pos);
+    void set_scroll_pos(int pos);
+    void close();
+    void post_message(int recipient, int pool, int rec, int code);
+    void switch_info_mode(int info_mode);
+    void bind_messages(std::function<void(int, int, int, int)> dispatch, std::function<void(int)> switch_mode);
+    void bind_program(Hud* program_hud, std::function<void(int)> set_pos, std::function<void()> close_hud);
+};
+
 // The slots; fill them before the wave starts.
 Links& links();
-// The program's HUD; null before install_hud_hooks and in host builds.
+// The program's HUD; null before install_hud_hooks.
 Hud* hud();
 // seg9:0x60bc's HUD part at the wave start: DGROUP:0xa76 = 2 [BYTES seg9:0x60bc].
 void wave_start();
@@ -103,9 +125,9 @@ void set_scroll_pos(int pos);
 // seg11:0x2f0: the HUD's windows go (the scrollbar control and the IS_INFO panels).
 void close();
 
-// ---- M4 stage 1, track SCREENS: bound by src/hud/hooks.cpp (Win32); without the binding (the
-// host build) they do nothing. src/world cannot link src/hud (ishud links isworld), so the world
-// reaches them through a world-side slot that install_wave fills.
+// ---- M4 stage 1, track SCREENS: bound by src/hud/hooks.cpp (Win32); without the binding they do
+// nothing. src/world cannot link src/hud (ishud links isworld), so the world reaches them through a
+// world-side slot that install_wave fills.
 // seg3:0x6ec(recipient, pool, rec, code): the message dispatcher (hud/messages.h) on the
 // program's left IS_INFO panel. The damage, death, capture and repair paths call it: 0xd (the
 // OverThruster ram, string 350, sound 0x67 at most every 4 s), 0x5b / 0x5e (strings 687 / 692),

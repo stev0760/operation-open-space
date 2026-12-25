@@ -102,7 +102,7 @@ public:
         const std::tm t = g.doors.calendar->local_now();
         return {t.tm_wday, t.tm_hour, t.tm_min};
     }
-    int rand() override { return shell::game_rng().rand(); }
+    int rand() override { return g.rng.rand(); }
     int calibrate_value() override { return shell::kCalibrate; }
     // ISPACE.DLL seg8:0x5c86 on the system (ruling R3 of M4 stage 6) [BYTES ISPACE.DLL
     // seg8:0x5c95-0x5fa5].
@@ -235,7 +235,7 @@ void install_desk_hooks(App&) {
                                                ship_art);
     g.desk->ships = ship_art;  // the visit's launch and new body (src/hud/hooks.cpp)
     g.desk->scene = std::make_unique<SceneHook>(*g.desk->canvas, *g.desk->host);
-    intro::set_desk_scene(g.desk->scene.get());
+    running_intro()->set_desk_scene(g.desk->scene.get());
 }
 }  // namespace is::app
 #endif

@@ -430,7 +430,7 @@ namespace {
 class LinkedCallInHost final : public CallInHost {
 public:
     explicit LinkedCallInHost(World& w) : w_(w) {}
-    shell::Rng& rng() override { return shell::game_rng(); }
+    shell::Rng& rng() override { return world_rng(w_); }
     std::int16_t team(int design) override {
         if (callin_links(w_).team) return callin_links(w_).team(design);
         // DGROUP:0x970a + 0xad·n, World::design_ratings[n].team (rating.h) [DESIGN: the port holds

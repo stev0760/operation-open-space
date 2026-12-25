@@ -27,6 +27,7 @@
 #include "hud/focus_win32.h"
 #include "hud/icon_column_win32.h"
 #include "hud/program.h"
+#include "hud/watch_windows_win32.h"
 #include "hud/wave_win32.h"
 #include "platform/handles_win32.h"
 #include "settings/settings.h"
@@ -215,7 +216,7 @@ public:
     }
     std::uint32_t now() const override { return g.game.now(); }
     int design_flags44(int design) const override {
-        if (watch_links().design_flags44) return watch_links().design_flags44(design);
+        if (watch_windows_state().links.design_flags44) return watch_windows_state().links.design_flags44(design);
         todo_once("the design byte +0x44 (body byte +9 bit 0x20) of the ships' names", "seg14:0x1efd");
         return 0;
     }
@@ -226,7 +227,7 @@ public:
     int missile_weapon(int rec) const override { return world::current().pools.missile(rec).weapon; }
     int weapon_name(int wpn) const override { return world::missile_state(world::current()).words.word(wpn, world::ww::kName); }
     void think(int s) override {
-        if (watch_links().think) return watch_links().think(s);
+        if (watch_windows_state().links.think) return watch_windows_state().links.think(s);
         todo_once("seg4:0x78 from the demo's give-up in seg3:0x1d0a", "seg3:0x2226");
     }
     void todo(const std::string& what, const char* address) override { todo_once(what, address); }

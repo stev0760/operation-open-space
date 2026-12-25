@@ -834,6 +834,8 @@ void release_intro() {
 
 }  // namespace
 
+intro::Intro* running_intro() { return g.intro->intro.get(); }
+
 void install_state_hooks() {
     auto& h = g.game.hooks();
     g.intro->host = std::make_unique<IntroHost>();
@@ -849,7 +851,7 @@ void install_state_hooks() {
         }
     });
     g.intro->canvas = std::make_unique<intro::GdiCanvas>(*g.gfx, [](const std::string& s) { log(s); });
-    g.intro->intro = std::make_unique<intro::Intro>(*g.intro->canvas, *g.intro->host, shell::game_rng());
+    g.intro->intro = std::make_unique<intro::Intro>(*g.intro->canvas, *g.intro->host, g.rng);
     // State 0: the intro of src/intro (shell.md "Intro and title screen"). The entry seg15:0x5786
     // stores GetCurrentTime in DGROUP:0x1e50; the tick's frame passes redraw 0; the repaint
     // seg11:0xafe case 0 ends with the frame's redraw.
@@ -878,7 +880,7 @@ void install_state_hooks() {
         g.sound->set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec (M7 fixer)
         // srand(GetCurrentTime()) [BYTES seg2:0x1b6b]: the low word of the port's tick, which
         // counts from start-up (ADR 0001 decision 5) [DESIGN].
-        shell::game_rng().srand(static_cast<std::uint16_t>(now_tick() & 0xffff));
+        g.rng.srand(static_cast<std::uint16_t>(now_tick() & 0xffff));
     };
     h.route_input = [](shell::GameState& s, const shell::Input& in) {
         if (s.state() == shell::kIntro) {

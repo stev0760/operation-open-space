@@ -44,6 +44,7 @@
 #include "hud/target.h"
 #include "hud/visit_win32.h"
 #include "hud/watch.h"
+#include "hud/watch_windows_win32.h"
 #include "hud/wave_win32.h"
 #include "hud/weapons.h"
 #include "hall/hooks.h"
@@ -215,7 +216,7 @@ public:
         return {};
     }
     std::string lang(int id) override { return lang_text(id); }
-    int rand() override { return shell::game_rng().rand(); }  // seg5:0xdc
+    int rand() override { return g.rng.rand(); }  // seg5:0xdc
     int ship_goal_pool(int rec) const override {
         return rec >= 0 && rec < world::kShipCount ? w().ship(rec).goal_pool : -1;
     }
@@ -349,7 +350,7 @@ public:
     void log(const std::string& s) override { app::log(s); }
     // srand(GetCurrentTime()): the low word of the port's tick (ADR 0001 decision 5) [DESIGN].
     void seed_rng() override {
-        shell::game_rng().srand(static_cast<std::uint16_t>(app::now_tick() & 0xffff));
+        g.rng.srand(static_cast<std::uint16_t>(app::now_tick() & 0xffff));
     }
 
     // The World (src/world/hooks.h) holds the DGROUP words the set-up writes; a links() slot,
@@ -1246,7 +1247,7 @@ public:
         return app::ini_int(key, def);
     }
     desk::Clock clock() override { return {}; }  // the desk monitor's only (state 0)
-    int rand() override { return shell::game_rng().rand(); }
+    int rand() override { return g.rng.rand(); }
     int calibrate_value() override { return shell::kCalibrate; }  // ADR 0001 decision 9
     desk::Conditions conditions() override { return {}; }      // the scene's only (state 0)
     desk::Render render(int, int W, int H) override {          // the scene's only (state 0)
@@ -1395,7 +1396,7 @@ public:
     void demon_end() override { visit_todo("the Inner Demon ending (M6)", "seg16:0x7210"); }
     void demon_click() override { visit_todo("the Inner Demon subgame (M6)", "seg16:0x638a"); }
     void limited_edition_box() override { app::message_box_ids(g.main, 2322, -1); }
-    int rand() override { return shell::game_rng().rand(); }
+    int rand() override { return g.rng.rand(); }
     void todo(const std::string& what, const char* address) override { visit_todo(what, address); }
 };
 
@@ -1654,7 +1655,7 @@ void install_hud_hooks(App& app) {
     // seg3:0x1d0a's demo give-up calls seg4:0x78(s) [BYTES seg3:0x2223-0x2226] (WATCH binding 9);
     // the design byte +0x44 (body byte +9 bit 0x20) has no home in the port's design words, so
     // design_flags44 stays unbound and reads 0 [OPEN: English articles do not depend on it].
-    watch_links().think = [](int s) { world::program_think(s); };
+    watch_windows_state().links.think = [](int s) { world::program_think(s); };
     // The score panel's colours: DGROUP:0x951c (the cheat word) and DGROUP:0x104c (god mode),
     // and the cheat keys' score redraw DGROUP:0x5018 = 0xffffffff [BYTES seg11:0x535 seg11:0x53c
     // seg11:0x6f1a] (KEYS bindings 2, 4).

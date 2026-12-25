@@ -1,11 +1,11 @@
 // The state of the wave's modules that the World owns beside its own fields: the words of the
 // original's DGROUP that the module headers declare, what the drawing side keeps of a wave (its
 // brushes, the ships' sheets, the briefing's icon pictures), the slots through which the modules
-// call the rest of the program, the modules' hosts over those slots, and the guards' scratch
-// records (guard_scratch.h). The World holds it through one pointer (World::parts), because those
-// headers include world.h. Code reaches each member through its module's accessor (shop(w) of
-// purchases.h, missile_links(w) of missile.h, ...); they are all defined in world_parts.cpp, the
-// one file that needs this header. Portable, no Win32.
+// call the rest of the program, the modules' hosts over those slots, a generator for a World without
+// a program, and the guards' scratch records (guard_scratch.h). The World holds it through one
+// pointer (World::parts), because those headers include world.h. Code reaches each member through its
+// module's accessor (shop(w) of purchases.h, missile_links(w) of missile.h, ...); they are all defined
+// in world_parts.cpp, the one file that needs this header. Portable, no Win32.
 #pragma once
 
 #include <cstdint>
@@ -13,6 +13,7 @@
 #include <memory>
 
 #include "briefing/debriefing.h"
+#include "shell/rng.h"
 #include "world/ambulance.h"
 #include "world/callin.h"
 #include "world/cheats.h"
@@ -96,6 +97,8 @@ struct WorldLinks {
     SystemsHost* systems = nullptr;                 // input.h
     Blitter* blitter = nullptr;                     // sprite.h: set and cleared by the Blitter itself
     const VisibilityGlobals* visibility = nullptr;  // visibility.h
+    // ---- the generator (world.h world_rng), never null: WorldParts::own_rng without a program
+    shell::Rng* rng = nullptr;
 };
 
 // The modules' hosts over those slots, made by make_world_parts: each keeps its World's reference
@@ -153,6 +156,7 @@ struct WorldParts {
     // ---- the calls out
     WorldLinks links;
     ProgramHosts hosts;
+    shell::Rng own_rng;  // what WorldLinks::rng points to until a program lends its generator
     // ---- what the guards give out for an index outside a table
     GuardScratch scratch;
 };

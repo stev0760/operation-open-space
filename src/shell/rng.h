@@ -25,10 +25,6 @@ private:
     std::uint32_t state_ = 1;  // DGROUP:0x144c starts at 1 [BYTES DGROUP:0x144c]
 };
 
-// INSPACE's one generator (DGROUP:0x144c). ISPACE.DLL's own copy (ISPACE.DLL DGROUP:0xb8c) is a
-// separate Rng where its code is ported [DESIGN].
-Rng& game_rng();
-
 // rand() % n as the original's `cwd; idiv` computes it for a positive constant n (rng.md
 // "Callers and range mapping").
 inline int rand_mod(Rng& r, int n) { return r.rand() % n; }

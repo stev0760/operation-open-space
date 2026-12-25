@@ -405,7 +405,7 @@ void start_debriefing(world::World& w) {
     st.player_game = w.player_game != 0;
     const std::string text = debrief_text(
         debrief_inputs(w), [](int id) { return g.briefing->host->lang(id); }, shell::kBriefingLastPhase,
-        [] { return shell::game_rng().rand(); });
+        [] { return g.rng.rand(); });
     g.briefing->debriefing->start(st, text);
     app::log("state 2: seg9:0x6cc4, the debriefing page of " + std::to_string(text.size()) + " bytes");
 }

@@ -44,14 +44,14 @@ private:
 
 }  // namespace
 
-// host_() and state_() zero the two members before their initialisers run, as a static object's are.
+// host_(), state_() and pilot_() zero the three members before their initialisers run, as a static
+// object's are.
 EnterParts::EnterParts(NavWindow& nav)
-    : nav_(nav), host_(), state_(), target_(std::make_unique<WindowTarget>(nav)) {}
+    : nav_(nav), host_(), state_(), target_(std::make_unique<WindowTarget>(nav)), pilot_() {}
 
 EnterParts::~EnterParts() {
-    // The window's Parts and the pilot's target point into this object.
+    // The window's Parts point into this object.
     nav_.set_parts({});
-    set_pilot_target(nullptr);
 }
 
 void EnterParts::log(const std::string& s) {
@@ -116,8 +116,8 @@ void EnterParts::install(const EnterHost& host) {
     p.demo_pilot = [this](int arg) {
         const std::uint32_t tick = host_.tick ? host_.tick() : 0;
         const std::uint32_t now = host_.now ? host_.now() : tick;
-        if (arg) pilot_open(now, tick);
-        else pilot_frame(tick);
+        if (arg) pilot_.open(now, tick);
+        else pilot_.frame(tick);
     };
     p.initial = [this](const InitialSelection& s) {
         // seg6:0x37ca clears DGROUP:0x94e and 0x950; DemoType 521 or 522 sets one [BYTES
@@ -126,7 +126,7 @@ void EnterParts::install(const EnterHost& host) {
         state_.handover.duel = s.duel;
     };
     nav_.set_parts(p);
-    set_pilot_target(target_.get());
+    pilot_.target = target_.get();
 }
 
 }  // namespace is::nav

@@ -24,6 +24,7 @@
 #include "shell/frame_scheduler.h"
 #include "shell/game_state.h"
 #include "shell/geometry.h"
+#include "shell/rng.h"
 #include "shell/window_keys.h"
 
 namespace is::audio {
@@ -36,6 +37,9 @@ class EnterParts;  // nav/parts_win32.h
 namespace is::dialogs {
 struct Program;  // dialogs/hooks.h
 }  // namespace is::dialogs
+namespace is::intro {
+class Intro;  // intro/intro.h
+}  // namespace is::intro
 namespace is::briefing {
 struct Program;  // briefing/hooks.h
 }  // namespace is::briefing
@@ -152,6 +156,10 @@ struct App {
     shell::FrameScheduler scheduler;
     shell::PlayArea area;  // DGROUP:0x90ea, 0x10, 0x90ec, 0x8e5a, in logical pixels
     shell::Clip clip;      // DGROUP:0x1d30 and the clip region DGROUP:0x12, logical pixels
+    // INSPACE's one generator (DGROUP:0x144c); the World's logic draws from it as well (world/world.h
+    // world_rng). ISPACE.DLL's own copy (ISPACE.DLL DGROUP:0xb8c) is a separate Rng where its code is
+    // ported [DESIGN].
+    shell::Rng rng;
 
     int screen_cx = 0, screen_cy = 0;  // SM_CXSCREEN, SM_CYSCREEN
     int depth = 0;                     // DGROUP:0x90ee: max(BITSPIXEL, PLANES)
@@ -233,6 +241,9 @@ void present_frame();
 bool idle_step();
 // The state hooks of shell::GameState: state 0 is the intro of src/intro.
 void install_state_hooks();
+// The program's intro, IntroPart::intro (main.cpp): made by install_state_hooks, null before it and
+// once the program's end has released it.
+intro::Intro* running_intro();
 
 // The hook points of the parts that live outside src/app. main.cpp calls them right after
 // install_state_hooks(), before the main window exists; each installs its own GameState hooks,

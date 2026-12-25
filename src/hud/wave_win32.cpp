@@ -261,7 +261,7 @@ void visibility() {
     vh.lightning = [](int pool, int rec) {
         world::lightning_search_on(world::current(), world::flight_globals().now, pool, rec);
     };
-    world::visibility(world::current().pools, world::flight_view(), g_vis, shell::game_rng(), vh);
+    world::visibility(world::current().pools, world::flight_view(), g_vis, g.rng, vh);
     world::frame_globals().visible_count = g_vis.count;
 }
 
@@ -658,7 +658,7 @@ public:
     explicit ProgramRosterHost(const assets::Ships& s) : s_(s) {}
     const fmt::MasterShp& ships() override { return s_.ships; }
     const fmt::MasterBod& bodies() override { return s_.bodies; }
-    shell::Rng& rng() override { return shell::game_rng(); }  // seg5:0xdc
+    shell::Rng& rng() override { return g.rng; }  // seg5:0xdc
     // GetPrivateProfileString("Inner Space", "MainShip", "EAGLE", buf, 20) [BYTES seg14:0x23a8].
     std::string main_ship() override {
         return g.ini ? g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20) : std::string("EAGLE");
@@ -843,7 +843,7 @@ public:
 WaveEntryHooks g_entry_hooks;
 
 world::EntryContext entry_context() {
-    world::EntryContext c{world::current().pools, world::current().ships, g_entries, *g_blit, shell::game_rng(),
+    world::EntryContext c{world::current().pools, world::current().ships, g_entries, *g_blit, g.rng,
                           world::frame_globals().entry_effects_running};
     c.size_level = world::current().size;
     c.ship_pool = world::current().roles.ships;
@@ -1392,7 +1392,7 @@ void install_wave(app::App& app) {
     k.weapon_system = [] {
         world::WaveGlobals& fg = world::flight_globals();
         fg.now = g.game.now();
-        world::fire_weapon_system(world::current(), fg, shell::game_rng());
+        world::fire_weapon_system(world::current(), fg, g.rng);
     };
     // W(w)-4, the slot seg10:0x533a wrote (MissileState::words).
     k.weapon_sheet_slot = [](int wpn) { return int{world::missile_state(world::current()).words.word(wpn, world::ww::kSlot)}; };

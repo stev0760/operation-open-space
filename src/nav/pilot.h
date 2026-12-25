@@ -3,12 +3,13 @@
 // (DGROUP:0x9134) set, it walks the Navigation tree one row per pass and tries Enter on each,
 // and the demo's end deletes demogame.sav. Portable: the window is a PilotTarget.
 //
-// Wiring (the contract with src/nav/nav_win32.cpp):
-//   - nav_win32.cpp implements PilotTarget over its tree and Enter, and calls set_pilot_target() once
-//     with an object that outlives every window (Enter may close the window inside step());
-//   - seg6:0x1c72 calls pilot_open(now, tick) after creating the window, where the original
+// Wiring (the contract with src/nav/parts_win32.cpp, whose EnterParts holds the program's DemoPilot):
+//   - parts_win32.cpp implements PilotTarget over the window's tree and Enter, and sets
+//     DemoPilot::target to an object that outlives every window (Enter may close the window inside
+//     step());
+//   - seg6:0x1c72 calls DemoPilot::open(now, tick) after creating the window, where the original
 //     calls seg6:0x1e68(1) (PlayMode != 0 and DGROUP:0x95bc = 0) [BYTES seg6:0x1d6c seg6:0x1d82];
-//   - the state-0 frame calls pilot_frame(tick) instead of the intro's frame while the window
+//   - the state-0 frame calls DemoPilot::frame(tick) instead of the intro's frame while the window
 //     exists, PlayMode != 0 and DGROUP:0x95bc = 0 [BYTES seg7:0x233 seg7:0x248]; src/dialogs/
 //     hooks.cpp wraps the intro's frame hook for that.
 // The DEMO and PLAY command lines' DemoType table belongs to the initial selection
@@ -62,14 +63,17 @@ private:
     bool done_ = false;
 };
 
-// The program's pilot and its window.
-Pilot& pilot();
-void set_pilot_target(PilotTarget* t);
-// seg6:0x1e68(1) from seg6:0x1c72. False when no target is set.
-bool pilot_open(std::uint32_t now, std::uint32_t tick);
-// seg6:0x1e68(0) from the state-0 frame. False when no target is set (the caller then runs
-// the intro's frame) [DESIGN].
-bool pilot_frame(std::uint32_t tick);
+// A pilot and its window.
+struct DemoPilot {
+    Pilot pilot;
+    PilotTarget* target = nullptr;
+
+    // seg6:0x1e68(1) from seg6:0x1c72. False when no target is set.
+    bool open(std::uint32_t now, std::uint32_t tick);
+    // seg6:0x1e68(0) from the state-0 frame. False when no target is set (the caller then runs
+    // the intro's frame) [DESIGN].
+    bool frame(std::uint32_t tick);
+};
 
 // ---- the demo's end (seg7:0x610-0x64d, in the state-0 tick)
 

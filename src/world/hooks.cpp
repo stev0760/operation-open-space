@@ -143,7 +143,7 @@ void ship_setup_player_only(World& w) {
         const assets::Ships ships = g.store->ships(app::wave_ship_dir());
         // DGROUP:0x380c: INI ThePlayer, 12 bytes (shell.md "Player name") [BYTES seg10:0x8c].
         const std::string pilot = g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
-        const RosterPlacement rp = roster_placement(w, ships.ships, ships.bodies, name, shell::game_rng(), pilot);
+        const RosterPlacement rp = roster_placement(w, ships.ships, ships.bodies, name, g.rng, pilot);
         if (rp.pick.rewrite && g.ini) {
             // seg14:0x2300's `MainShip=TRANSFORMER` [BYTES seg14:0x240a seg14:0x2420].
             g.ini->set(settings::kGameSection, "MainShip", "TRANSFORMER");
@@ -245,7 +245,7 @@ void ship_setup_player_only(World& w) {
 }
 
 std::unique_ptr<SetupHost> make_host() {
-    auto h = std::make_unique<SetupHost>(shell::game_rng(), *setup_state().walker, *setup_state().icons);
+    auto h = std::make_unique<SetupHost>(g.rng, *setup_state().walker, *setup_state().icons);
     h->now = [] { return static_cast<std::uint32_t>(app::now_tick()); };
     h->log = [](const std::string& s) { log(s); };
     h->recentre = [](World& w) { recentre_view(w); };  // seg8:0x0 (flight role)
@@ -682,6 +682,7 @@ void install_world_hooks(App& app) {
     setup_state().walker =
         std::make_unique<nav::Walker>(*setup_state().fs, [](const std::string& s) { app::log("world fs " + s); });
     setup_state().icons = std::make_unique<Win32IconReader>(*setup_state().fs);
+    set_world_rng(current(), app.rng);
     power_on(current());
     // The guards of ADR 0016 decision 2, those of src/gfx included, and the roster routines' stubs
     // log through the program's TODO facility (base/guard.h) (M4 s6 fixer, review M7; M4 s3 ROSTER).
