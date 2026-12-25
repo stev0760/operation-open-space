@@ -3,6 +3,7 @@
 
 #include "world/callin.h"
 #include "world/cheats.h"
+#include "world/pilot_guards.h"
 #include "world/pilot_think.h"
 #include "world/record_checks.h"
 #include "world/relations.h"
@@ -12,16 +13,14 @@ namespace is::world {
 
 namespace {
 
-struct Once {
-    bool message = false, ship = false, last = false, crime = false, call = false, say = false;
-} g_once;
+// The one-time logs, one flag per site.
+struct LawLogOnce {
+    LogOnce message, ship, last, crime, call, say;
+};
+LawLogOnce g_log_once;
 
-// DGROUP:0x9316 as a loop bound over the ship table [DESIGN ADR 0016 decision 2].
-int last_ship(const World& w, const char* address) {
-    if (w.last_ship < kShipCount) return w.last_ship;
-    guard_todo(g_once.last, "DGROUP:0x9316 past the ship table", address);
-    return kShipCount - 1;
-}
+// DGROUP:0x9316 as this file's loops read it.
+int last_ship(const World& w, const char* address) { return last_ship_bound(w.last_ship, g_log_once.last, address); }
 
 // Record i of the literal pool 14 (DGROUP:0x1e30); outside the storage a zeroed scratch record
 // [DESIGN ADR 0016 decision 2].
@@ -29,7 +28,7 @@ const ObjectRecord& obj14(const World& w, int i, const char* address) {
     if (i >= 0 && i < w.pools.records(kPoolShips)) return w.pools.rec(kPoolShips, i);
     static ObjectRecord zero;
     zero = ObjectRecord{};
-    guard_todo(g_once.ship, "a ship index outside the pool-14 records", address);
+    guard_todo(g_log_once.ship, "a ship index outside the pool-14 records", address);
     return zero;
 }
 
@@ -41,7 +40,7 @@ void count_crime(World& w, int code, const char* address) {
         b = static_cast<std::uint8_t>(b + 1);
         return;
     }
-    guard_todo(g_once.crime, "a crime byte DGROUP:0xa14d + c past the ten counts", address);
+    guard_todo(g_log_once.crime, "a crime byte DGROUP:0xa14d + c past the ten counts", address);
 }
 
 // Both crime words, DGROUP:0x964a and DGROUP:0x9648, 16-bit adds (`inc` / `add word, imm`).
@@ -59,10 +58,10 @@ LawWords& law_words() {
 
 // --- LawHost defaults ---------------------------------------------------------------------------
 std::int16_t LawHost::call_in(int, int, int) {
-    guard_todo(g_once.call, "the law's call-in unbound", "seg13:0xadbe");
+    guard_todo(g_log_once.call, "the law's call-in unbound", "seg13:0xadbe");
     return 0;
 }
-void LawHost::message(int, int, int, int) { guard_todo(g_once.say, "the law's message unbound", "seg3:0x6ec"); }
+void LawHost::message(int, int, int, int) { guard_todo(g_log_once.say, "the law's message unbound", "seg3:0x6ec"); }
 std::int16_t LawHost::team(const World& w, int ship) { return ship_ok(ship) ? ship_team(w, ship) : std::int16_t{0}; }
 
 // --- seg13:0xb6f2 -------------------------------------------------------------------------------
@@ -93,7 +92,7 @@ void crime_report(LawCtx& c, int s, int code) {
     bool written = false;
     const std::int16_t m = crime_message(code, written);  // [bp-0xc]
     if (!written)
-        guard_todo(g_once.message,
+        guard_todo(g_log_once.message,
                    "seg13:0xb6f2's message word [bp-0xc] unwritten for crime 0, 7 or above 9 (0) "
                    "[DESIGN ADR 0016 decision 1]",
                    "seg13:0xb753");

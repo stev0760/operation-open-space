@@ -37,7 +37,7 @@ ObjectRecord& object(World& w, int pool, int rec) { return obj(w, pool, rec); }
 // decision 2].
 std::int16_t allocated_word(const World& w, int pool) {
     if (pool >= 0 && pool < kPoolCount) return w.pools.allocated(pool);
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "the defender's target pool past the 21 allocated counts reads 0", "seg8:0x8f72");
     return 0;
 }
@@ -46,7 +46,7 @@ std::int16_t allocated_word(const World& w, int pool) {
 // past the eight reads 0 [DESIGN ADR 0016 decision 2].
 std::int16_t icon_flame_frame(const World& w, int rec) {
     if (rec >= 0 && rec < kIconRecords) return w.icons[static_cast<std::size_t>(rec)].flame_frame;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a defender contact's icon record past the eight reads 0", "seg8:0x86b6");
     return 0;
 }
@@ -55,7 +55,7 @@ std::int16_t icon_flame_frame(const World& w, int rec) {
 // 0 [DESIGN ADR 0016 decision 2].
 std::int16_t heading_word(std::int16_t h, bool dy) {
     if (h >= 0 && h < 16) return dy ? heading_dy(h) : heading_dx(h);
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a defender shot's heading outside 0 ... 15 reads 0 from DGROUP:0x1050", "seg8:0x91f3");
     return 0;
 }
@@ -70,7 +70,7 @@ void draw(DefenderMoverCtx& c, int k, std::int16_t gutter, std::int16_t cell) {
     d.src_y = add16(mul16(E.row, pitch), gutter);    // +0x12 [BYTES seg8:0x84db-0x84ec seg8:0x890f-0x891e]
     int brush = add16(E.state, c.fx.colour_offset);  // DGROUP:0x576c[state + DGROUP:0xb6a] [BYTES seg8:0x84a2-0x84ac]
     if (brush < 0 || brush >= kDefenderBrushes) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a defender's brush index past the 20 of DGROUP:0x576c selects nothing", "seg8:0x84ac");
         brush = -1;  // [DESIGN ADR 0016 decision 2]
     }
@@ -196,7 +196,7 @@ void path_o(DefenderMoverCtx& c, int k, std::int16_t gutter, std::int16_t cell) 
             in.on_screen = d.on_screen != 0;
             const OrbitOut out = orbit_pull(in);
             if (out.zero_d) {
-                static bool once = false;
+                static LogOnce once;
                 guard_todo(once, "a defender's orbit distance of 0 skips the pull (a divide fault)", "seg8:0x8a43");
             }
             d.vx = out.vx;
@@ -464,7 +464,7 @@ void move_defenders(DefenderMoverCtx& c) {
     defender_mover_head(c.s, c.fx, now, w.wave);
     for (int k = 0; k < w.pools.in_use(kPool); ++k) {  // re-read each pass [BYTES seg8:0x8ebe-0x8ec7]
         if (k >= w.pools.records(kPool)) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the defender mover past the pool-2 records", "seg8:0x8ecb");  // [DESIGN ADR 0016 decision 2]
             break;
         }
@@ -521,7 +521,7 @@ bool defender_shot(DefenderMoverCtx& c, int k) {
         // point or the target object into [bp-0x10], which no instruction reads; a record past the
         // eight ships reads 0 [DESIGN ADR 0016 decision 2] [BYTES seg8:0x9270-0x9291 seg8:0x912e-0x914f].
         if (E.target_rec < 0 || E.target_rec >= kShipCount) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the defender shot's cloak byte past the eight ship records reads 0", "seg8:0x927a");
         } else {
             (void)ship_b(w.ships[static_cast<std::size_t>(E.target_rec)], pw::kCloaked);

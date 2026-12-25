@@ -91,7 +91,7 @@ std::int16_t WeaponTable::word(int w, int offset) const {
     // [DESIGN ADR 0016 decision 2] (the original reads whatever DGROUP holds there).
     const int at = w * kWeaponBlockSize + offset;
     if (at < 0 || at >= kWeaponBlocks * kWeaponBlockSize) {
-        static bool once = false;
+        static base::LogOnce once;
         world::guard_todo(once, "a weapon word outside the table reads 0", "DGROUP:0x2f54");
         return 0;
     }

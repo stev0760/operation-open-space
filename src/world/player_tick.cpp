@@ -18,14 +18,14 @@ PlayerTickLinks g_links;
 PlayerTickState g_state;
 
 // The one-time logs: one flag per site.
-struct Once {
-    bool player = false, ship = false, object = false, pool = false;
-    bool wave_event = false, duel_tank_respawn = false, mirror = false, player_estimate = false;
-    bool bidding_report = false, attitude_change = false, rivals = false, defenders_gate_check = false;
-    bool claim_reset = false, callins = false, cloak_guess = false, ship_defenders_tick = false;
-    bool text = false;
+struct PlayerTickLogOnce {
+    LogOnce player, ship, object, pool;
+    LogOnce wave_event, duel_tank_respawn, mirror, player_estimate;
+    LogOnce bidding_report, attitude_change, rivals, defenders_gate_check;
+    LogOnce claim_reset, callins, cloak_guess, ship_defenders_tick;
+    LogOnce text;
 };
-Once g_once;
+PlayerTickLogOnce g_log_once;
 
 // A ship record through an index from a record word: outside the table it reads a zeroed scratch
 // record [DESIGN ADR 0016 decision 2].
@@ -33,7 +33,7 @@ const ShipRecord& ship_at_or_zero(UpdateCtx& c, int i, const char* address) {
     if (ship_ok(i)) return c.flight.ships[static_cast<std::size_t>(i)];
     static ShipRecord zero;
     zero = ShipRecord{};
-    guard_todo(g_once.ship, "a ship index outside the ship table", address);
+    guard_todo(g_log_once.ship, "a ship index outside the ship table", address);
     return zero;
 }
 
@@ -44,7 +44,7 @@ const ObjectRecord& pool14_or_zero(UpdateCtx& c, int i, const char* address) {
     if (i >= 0 && i < p.records(kPoolShips)) return p.rec(kPoolShips, i);
     static ObjectRecord zero;
     zero = ObjectRecord{};
-    guard_todo(g_once.object, "a pool-14 record outside the pool", address);
+    guard_todo(g_log_once.object, "a pool-14 record outside the pool", address);
     return zero;
 }
 
@@ -82,7 +82,7 @@ void action_goal(UpdateCtx& c, int p) {
     if (g_links.player_estimate)
         (void)g_links.player_estimate();
     else
-        guard_todo(g_once.player_estimate, "the player's goal estimate (M5)", "seg4:0x59bc");
+        guard_todo(g_log_once.player_estimate, "the player's goal estimate (M5)", "seg4:0x59bc");
     // The goal words from the estimate's words [BYTES seg7:0xf0f-0xf31].
     P.goal_pool = P.est_pool;
     P.goal_rec = P.est_rec;
@@ -102,7 +102,7 @@ void action_goal(UpdateCtx& c, int p) {
                 if (g_links.bidding_report)
                     g_links.bidding_report(P.order_rec);
                 else
-                    guard_todo(g_once.bidding_report, "the goal ship's report (M5)", "seg13:0x7b40");
+                    guard_todo(g_log_once.bidding_report, "the goal ship's report (M5)", "seg13:0x7b40");
             }
         }
     } else {
@@ -126,7 +126,7 @@ void action_goal(UpdateCtx& c, int p) {
                 if (g_links.attitude_change)
                     g_links.attitude_change(Q->goal_rec, p, add16(a, a), mul16(a, 5), 0, 7);  // [BYTES seg7:0x100f-0x101e]
                 else
-                    guard_todo(g_once.attitude_change, "the attitude change (M5)", "seg13:0x2714");
+                    guard_todo(g_log_once.attitude_change, "the attitude change (M5)", "seg13:0x2714");
                 g_state.chase_pace = -4;  // [BYTES seg7:0x1026]
             }
         } else if (P.goal_pool != 0xe || P.goal_act == 1) {
@@ -138,7 +138,7 @@ void action_goal(UpdateCtx& c, int p) {
         if (g_links.rivals)
             g_links.rivals(p);
         else
-            guard_todo(g_once.rivals, "the player's goal object (M5)", "seg4:0x6700");
+            guard_todo(g_log_once.rivals, "the player's goal object (M5)", "seg4:0x6700");
     }
 }
 
@@ -149,7 +149,7 @@ void ship_loop(UpdateCtx& c, int p) {
     ShipRecord& P = c.flight.ships[static_cast<std::size_t>(p)];
     for (int i = 0; i <= g.last_ship; ++i) {
         if (!ship_ok(i)) {  // [DESIGN ADR 0016 decision 2] a ship count past the table
-            guard_todo(g_once.ship, "a ship index outside the ship table", "seg7:0x10c9");
+            guard_todo(g_log_once.ship, "a ship index outside the ship table", "seg7:0x10c9");
             break;
         }
         ShipRecord& S = c.flight.ships[static_cast<std::size_t>(i)];
@@ -179,7 +179,7 @@ void ship_loop(UpdateCtx& c, int p) {
                 S.alive = 1;    // [BYTES seg7:0x1158]
             }
         } else {
-            guard_todo(g_once.object, "a ship-pool record outside the pool", "seg7:0x112e");
+            guard_todo(g_log_once.object, "a ship-pool record outside the pool", "seg7:0x112e");
         }
     }
 }
@@ -194,7 +194,7 @@ void player_tick(UpdateCtx& c) {
     Pools& pools = c.flight.pools;
     const int p = g.player;
     if (!ship_ok(p)) {  // [DESIGN ADR 0016 decision 2]
-        guard_todo(g_once.player, "the player index outside the ship table", "seg7:0xdb6");
+        guard_todo(g_log_once.player, "the player index outside the ship table", "seg7:0xdb6");
         return;
     }
     ShipRecord& P = c.flight.ships[static_cast<std::size_t>(p)];
@@ -221,7 +221,7 @@ void player_tick(UpdateCtx& c) {
         if (g_links.wave_event)
             g_links.wave_event();
         else
-            guard_todo(g_once.wave_event, "the wave's chance event", "seg18:0x5cec");
+            guard_todo(g_log_once.wave_event, "the wave's chance event", "seg18:0x5cec");
     }
     reentry_watch(c, w);
     // A ship whose byte +0xeb is still set while its object byte +0x2e is 0 (pool 14 through
@@ -230,7 +230,7 @@ void player_tick(UpdateCtx& c) {
     // ships meet it.
     for (int i = 0; i <= g.last_ship; ++i) {
         if (!ship_ok(i)) {  // [DESIGN ADR 0016 decision 2]
-            guard_todo(g_once.ship, "a ship index outside the ship table", "seg7:0xe42");
+            guard_todo(g_log_once.ship, "a ship index outside the ship table", "seg7:0xe42");
             break;
         }
         ShipRecord& S = c.flight.ships[static_cast<std::size_t>(i)];
@@ -241,7 +241,7 @@ void player_tick(UpdateCtx& c) {
         if (g_links.duel_tank_respawn)
             g_links.duel_tank_respawn();
         else
-            guard_todo(g_once.duel_tank_respawn, "the kind-7 respawn (M6)", "seg12:0x515e");
+            guard_todo(g_log_once.duel_tank_respawn, "the kind-7 respawn (M6)", "seg12:0x515e");
     }
     // Demon's Gate (DGROUP:0x92e8) in a player game (DGROUP:0x95bc != 0): PlayMode = 0; with
     // DGROUP:0x94b2 != 0, the player alone (DGROUP:0x9316 = 0) and frame# > 100 (unsigned), the
@@ -252,38 +252,38 @@ void player_tick(UpdateCtx& c) {
             if (g_links.demons_gate_mirror)
                 g_links.demons_gate_mirror(p);
             else
-                guard_todo(g_once.mirror, "Demon's Gate's mirror (M6)", "seg7:0xea7");
+                guard_todo(g_log_once.mirror, "Demon's Gate's mirror (M6)", "seg7:0xea7");
         }
     }
     if (g.play_mode == 0) action_goal(c, p);  // [BYTES seg7:0xefe seg7:0xf03]
     if (g_links.defenders_gate_check)  // [BYTES seg7:0x107a]
         g_links.defenders_gate_check();
     else
-        guard_todo(g_once.defenders_gate_check, "pool 2 at its gate (M5)", "seg8:0x9ab8");
+        guard_todo(g_log_once.defenders_gate_check, "pool 2 at its gate (M5)", "seg8:0x9ab8");
     if (g_links.claim_reset)  // [BYTES seg7:0x107f]
         g_links.claim_reset();
     else
-        guard_todo(g_once.claim_reset, "the goal reports, message 0xb8 (M5)", "seg13:0x3302");
+        guard_todo(g_log_once.claim_reset, "the goal reports, message 0xb8 (M5)", "seg13:0x3302");
     // The in-use clamp of pools 0 ... DGROUP:0x9324 (records.h clamp_in_use) [BYTES seg7:0x1084-0x10b7].
     if (g.ship_pool >= 0 && g.ship_pool < kPoolCount) {
         pools.clamp_in_use(g.ship_pool);
     } else {  // [DESIGN ADR 0016 decision 2]
-        guard_todo(g_once.pool, "a ship pool outside the pool table", "seg7:0x10b1");
+        guard_todo(g_log_once.pool, "a ship pool outside the pool table", "seg7:0x10b1");
         return;
     }
     ship_loop(c, p);
     if (g_links.callins)  // [BYTES seg7:0x116a]
         g_links.callins();
     else
-        guard_todo(g_once.callins, "the computer ships' tick (M5)", "seg4:0x7e2a");
+        guard_todo(g_log_once.callins, "the computer ships' tick (M5)", "seg4:0x7e2a");
     if (g_links.cloak_guess)  // [BYTES seg7:0x116f]
         g_links.cloak_guess();
     else
-        guard_todo(g_once.cloak_guess, "the hunters' fix on a cloaked ship (M5)", "seg4:0x83ae");
+        guard_todo(g_log_once.cloak_guess, "the hunters' fix on a cloaked ship (M5)", "seg4:0x83ae");
     if (g_links.ship_defenders_tick)  // [BYTES seg7:0x1174]
         g_links.ship_defenders_tick();
     else
-        guard_todo(g_once.ship_defenders_tick, "pool 2's goals (M5)", "seg8:0x9b4e");
+        guard_todo(g_log_once.ship_defenders_tick, "pool 2's goals (M5)", "seg8:0x9b4e");
     ship_goal_text(c, p);  // [BYTES seg7:0x1179 seg7:0x117d]
 }
 
@@ -291,7 +291,7 @@ void ship_goal_text(UpdateCtx& c, int ship) {
     WaveGlobals& g = c.flight.g;
     if (ship != g.player) return;  // [BYTES seg13:0x2f44-0x2f4a]
     if (!ship_ok(ship)) {          // [DESIGN ADR 0016 decision 2]
-        guard_todo(g_once.player, "the player index outside the ship table", "seg13:0x2f4e");
+        guard_todo(g_log_once.player, "the player index outside the ship table", "seg13:0x2f4e");
         return;
     }
     ShipRecord& S = c.flight.ships[static_cast<std::size_t>(ship)];
@@ -304,7 +304,7 @@ void ship_goal_text(UpdateCtx& c, int ship) {
     const int mode = g.play_mode != 0 ? 1 : 0;
     World* w = c.host.frame_world(c.flight.pools);
     if (!g_links.activity_text || !w) {
-        guard_todo(g_once.text, "the ship activity text, the Strategy-mode command line (M8)", "seg3:0x1d0a");
+        guard_todo(g_log_once.text, "the ship activity text, the Strategy-mode command line (M8)", "seg3:0x1d0a");
         return;
     }
     // The text before the call (lstrcpy to [bp-0xaa]), seg3:0x1d0a(100, ship, mode) into

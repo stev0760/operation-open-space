@@ -20,24 +20,23 @@ namespace is::world {
 
 namespace {
 
-struct Once {
-    bool ship = false, last = false, name = false, team = false, hurt = false;
+// The one-time logs, one flag per site.
+struct OrdersLogOnce {
+    LogOnce ship, last, team, hurt;
+    LogOnce defenders, cloak, shield, notice, sound;
+    LogOnce text, lang, pilot, shp;
 };
-Once g_once;
+OrdersLogOnce g_log_once;
 // The owner of this file's ship_or_zero scratch record (pilot_guards.h).
 struct OrdersScratch;
 
-// DGROUP:0x9316 as a loop bound over the ship table [DESIGN ADR 0016 decision 2].
-int last_ship(PilotCtx& c) {
-    if (c.g.last_ship < kShipCount) return c.g.last_ship;
-    guard_todo(g_once.last, "DGROUP:0x9316 past the ship table", "seg13:0x6900");
-    return kShipCount - 1;
-}
+// DGROUP:0x9316 as this file's loops read it.
+int last_ship(PilotCtx& c) { return last_ship_bound(c.g.last_ship, g_log_once.last, "seg13:0x6900"); }
 
 // A signed byte of ship record S at `off`; past the record 0 [DESIGN ADR 0016 decision 2].
 std::int8_t sb_at(const ShipRecord& S, int off, const char* address) {
     if (off >= 0 && off < static_cast<int>(kShipRecordSize)) return ship_sb(S, off);
-    guard_todo(g_once.hurt, "a ship byte past the ship record", address);
+    guard_todo(g_log_once.hurt, "a ship byte past the ship record", address);
     return 0;
 }
 
@@ -45,52 +44,46 @@ std::int8_t sb_at(const ShipRecord& S, int off, const char* address) {
 std::int16_t* killer_slot(PilotCtx& c, int t, int n) {
     const int ix = 3 * t + n;
     if (ix >= 0 && ix < static_cast<int>(c.w.killers.size())) return &c.w.killers[static_cast<std::size_t>(ix)];
-    guard_todo(g_once.team, "DGROUP:0x4eec + 2·(3·team + n) outside 8 x 3", "seg4:0x7217");
+    guard_todo(g_log_once.team, "DGROUP:0x4eec + 2·(3·team + n) outside 8 x 3", "seg4:0x7217");
     return nullptr;
 }
 
 }  // namespace
 
 // --- PilotHost defaults of the orders' calls out ----------------------------------------------------
-namespace {
-struct OnceHost {
-    bool defenders = false, cloak = false, shield = false, notice = false, sound = false;
-    bool text = false, lang = false, pilot = false, shp = false;
-} g_once_host;
-}  // namespace
 void PilotHost::send_defenders(int, int, int) {
-    guard_todo(g_once_host.defenders, "a ship's defenders sent at its target", "seg13:0x9a18");
+    guard_todo(g_log_once.defenders, "a ship's defenders sent at its target", "seg13:0x9a18");
 }
 std::int16_t PilotHost::cloak_toggle(int) {
-    guard_todo(g_once_host.cloak, "a computer ship's cloak toggle", "seg11:0x4c72");
+    guard_todo(g_log_once.cloak, "a computer ship's cloak toggle", "seg11:0x4c72");
     return 0;
 }
 std::int16_t PilotHost::shield_toggle(int) {
-    guard_todo(g_once_host.shield, "a computer ship's shield toggle", "seg11:0x4b00");
+    guard_todo(g_log_once.shield, "a computer ship's shield toggle", "seg11:0x4b00");
     return 0;
 }
-void PilotHost::notice(std::uint32_t) { guard_todo(g_once_host.notice, "the player's notice", "seg3:0x332e"); }
-void PilotHost::sound(int, int, int, int) { guard_todo(g_once_host.sound, "a pilot's sound", "seg10:0x754a"); }
+void PilotHost::notice(std::uint32_t) { guard_todo(g_log_once.notice, "the player's notice", "seg3:0x332e"); }
+void PilotHost::sound(int, int, int, int) { guard_todo(g_log_once.sound, "a pilot's sound", "seg10:0x754a"); }
 void PilotHost::order_text(int) {
-    guard_todo(g_once_host.text, "the Strategy player's order text (M8)", "seg13:0x69ad");
+    guard_todo(g_log_once.text, "the Strategy player's order text (M8)", "seg13:0x69ad");
 }
 std::string PilotHost::lang(int) {
-    guard_todo(g_once_host.lang, "the pilot's strings", "seg4:0x71de");
+    guard_todo(g_log_once.lang, "the pilot's strings", "seg4:0x71de");
     return {};
 }
 std::string PilotHost::pilot_name() {
-    guard_todo(g_once_host.pilot, "the pilot name", "DGROUP:0x380c");
+    guard_todo(g_log_once.pilot, "the pilot name", "DGROUP:0x380c");
     return {};
 }
 std::string PilotHost::shp_name(int) {
-    guard_todo(g_once_host.shp, "a MASTER.SHP name", "seg4:0x7262");
+    guard_todo(g_log_once.shp, "a MASTER.SHP name", "seg4:0x7262");
     return {};
 }
 
 // --- seg4:0x8346, the reaction word -------------------------------------------------------------
 std::int16_t ship_reaction(PilotCtx& c, int i, int pool, int rec, int kind) {
     if (!ship_ok(i)) {
-        guard_todo(g_once.ship, "a ship index outside the ship table", "seg4:0x8356");
+        guard_todo(g_log_once.ship, "a ship index outside the ship table", "seg4:0x8356");
         return 1;
     }
     ShipRecord& S = c.s(i);
@@ -108,7 +101,7 @@ void bidding_report(PilotCtx& c, int k) {
     const int p = c.g.player;
     c.host.message(p, 14, k, 3);  // seg3:0x6ec(DGROUP:0x9646, 0xe, k, 3) [BYTES seg13:0x7b4a-0x7b55]
     if (!ship_ok(p)) {
-        guard_todo(g_once.ship, "a ship index outside the ship table", "seg13:0x7b64");
+        guard_todo(g_log_once.ship, "a ship index outside the ship table", "seg13:0x7b64");
         return;
     }
     Pilot P = c.p(p);
@@ -227,7 +220,7 @@ std::int16_t taunt(PilotCtx& c, int i, int j) {
     if (!named) {
         // [bp-0x2a] is not written for a byte outside the cases: the port uses the empty text
         // [DESIGN ADR 0016] [BYTES seg4:0x717c seg4:0x71ce].
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg4:0x702e's taunt name unwritten for a byte outside the cases (empty)", "seg4:0x71e3");
     }
     // A memory of 4 (a killer): the team's killer slots name j [BYTES seg4:0x71e3-0x7288].
@@ -460,7 +453,7 @@ void order_command(PilotCtx& c, int i) {
     if (!refuse) {      // [BYTES seg13:0x6c38-0x6c92]
         const int t = P.order_rec();
         if (c.obj(P.order_pool(), t).state == 1) refuse = true;
-        else if (P.order_pool() == 14 && ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0x6c63").alive == 0) refuse = true;
+        else if (P.order_pool() == 14 && ship_or_zero<OrdersScratch>(c, t, g_log_once.ship, "seg13:0x6c63").alive == 0) refuse = true;
         else if (r <= 0x4b && sb_at(S, pw::kFight0 + t, "seg13:0x6c7f") <= -6 && P.order() < 3 && P.order_pool() == 14)
             refuse = true;
     }
@@ -494,7 +487,7 @@ void order_command(PilotCtx& c, int i) {
                     P.fight(t, 0);     // [BYTES seg13:0x6d77]
                     P.grudge(t, -1);   // 0xff [BYTES seg13:0x6d80]
                 } else {
-                    guard_todo(g_once.hurt, "a ship byte past the ship record", "seg13:0x6d77");
+                    guard_todo(g_log_once.hurt, "a ship byte past the ship record", "seg13:0x6d77");
                 }
                 P.order(0);  // seg13:0x78a1
                 return;
@@ -516,7 +509,7 @@ void order_follow(PilotCtx& c, int i) {
     P.est_rec(P.order_rec());
     P.est_act(3);
     P.replan_at(now + 700u);
-    const ShipRecord& T = ship_or_zero<OrdersScratch>(c, P.order_rec(), g_once.ship, "seg13:0x6e37");
+    const ShipRecord& T = ship_or_zero<OrdersScratch>(c, P.order_rec(), g_log_once.ship, "seg13:0x6e37");
     if (T.engine_health > 40 && P.order_until() < now && !(i == c.g.player && c.g.play_mode != 0 && c.g.player_game != 0)) {
         c.host.message(P.order_by(), kPoolShips, i, 0x13);  // [BYTES seg13:0x6e65-0x6e77]
         P.order(0);
@@ -526,7 +519,7 @@ void order_follow(PilotCtx& c, int i) {
             return;
         }
     }
-    if (ship_or_zero<OrdersScratch>(c, P.order_rec(), g_once.ship, "seg13:0x6ebb").alive == 0) {  // [BYTES seg13:0x6eb6-0x6ee3]
+    if (ship_or_zero<OrdersScratch>(c, P.order_rec(), g_log_once.ship, "seg13:0x6ebb").alive == 0) {  // [BYTES seg13:0x6eb6-0x6ee3]
         P.order(0);
         P.replan_at(now + 500u);
         return;
@@ -735,7 +728,7 @@ void order_race(PilotCtx& c, int i) {
     const std::uint32_t now = c.g.now;
     Pilot P = c.p(i);
     const int t = P.order_rec();
-    const Pilot T(ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0x7780"));
+    const Pilot T(ship_or_zero<OrdersScratch>(c, t, g_log_once.ship, "seg13:0x7780"));
     bool drop = T.alive() == 0 || c.obj(kPoolShips, t).state != 0 || T.goal_act() == 1;
     if (!drop && T.goal_act() != 2 && !(t == c.g.player && c.g.play_mode == 0)) drop = true;  // [BYTES seg13:0x77ad-0x77bf]
     if (drop) {  // [BYTES seg13:0x7833-0x784b]: +0x94 = now, the dx:ax of the +0x98 store
@@ -761,7 +754,7 @@ void order_race(PilotCtx& c, int i) {
 
 void order_executor(PilotCtx& c, int i) {
     if (!ship_ok(i)) {
-        guard_todo(g_once.ship, "a ship index outside the ship table", "seg13:0x691c");
+        guard_todo(g_log_once.ship, "a ship index outside the ship table", "seg13:0x691c");
         return;
     }
     WaveGlobals& g = c.g;
@@ -850,8 +843,8 @@ void order_arrest(PilotCtx& c, int e) {
     // unwritten in the tail at seg13:0xac1f: 0 [DESIGN ADR 0016 decision 1].
     std::int16_t held = 0;
     bool to_gate = false;  // seg13:0xabdc, the estimate (12, 0)
-    if (c.obj(E.order_pool(), t0).state != 0 || ship_or_zero<OrdersScratch>(c, t0, g_once.ship, "seg13:0xa9b9").alive == 0) {  // [BYTES seg13:0xa998-0xa9c0]
-        static bool once = false;
+    if (c.obj(E.order_pool(), t0).state != 0 || ship_or_zero<OrdersScratch>(c, t0, g_log_once.ship, "seg13:0xa9b9").alive == 0) {  // [BYTES seg13:0xa998-0xa9c0]
+        static LogOnce once;
         guard_todo(once, "seg13:0xa6bc's [bp-8] unwritten when the arrest's target is gone (0) [DESIGN ADR 0016 decision 1]",
                    "seg13:0xac1f");
         to_gate = true;
@@ -976,7 +969,7 @@ void enforcer_orders(PilotCtx& c, int e) {
         bool gone = false;  // [bp-0x14]
         const int w0 = E.order_rec();
         if (c.obj(E.order_pool(), w0).state != 0) gone = true;
-        const Pilot W0(ship_or_zero<OrdersScratch>(c, w0, g_once.ship, "seg13:0xa7ca"));
+        const Pilot W0(ship_or_zero<OrdersScratch>(c, w0, g_log_once.ship, "seg13:0xa7ca"));
         if (W0.alive() == 0) gone = true;
         if (W0.goal_act() != 1 && E.order_until() < now) gone = true;  // [BYTES seg13:0xa7dc-0xa7f7]
         else if (E.order_until() < static_cast<std::uint32_t>(now + 5000u)) gone = true;  // [BYTES seg13:0xa7f9-0xa817]
@@ -992,7 +985,7 @@ void enforcer_orders(PilotCtx& c, int e) {
             E.order_pool(14);
             E.order_rec(static_cast<std::int16_t>(w));
             E.order_until(now + 13000u);
-            if (c.obj(kPoolShips, w).state != 0 || ship_or_zero<OrdersScratch>(c, w, g_once.ship, "seg13:0xa8ac").alive == 0 || c.team(w) == 7) {
+            if (c.obj(kPoolShips, w).state != 0 || ship_or_zero<OrdersScratch>(c, w, g_log_once.ship, "seg13:0xa8ac").alive == 0 || c.team(w) == 7) {
                 leave_gate0(c, e);  // seg13:0xad53
                 return;
             }
@@ -1001,7 +994,7 @@ void enforcer_orders(PilotCtx& c, int e) {
         E.est_rec(E.order_rec());
         E.est_app(2);
         E.est_act(3);
-        const Pilot W(ship_or_zero<OrdersScratch>(c, E.order_rec(), g_once.ship, "seg13:0xa8e8"));
+        const Pilot W(ship_or_zero<OrdersScratch>(c, E.order_rec(), g_log_once.ship, "seg13:0xa8e8"));
         if (W.goal_pool() != 14 || W.goal_rec() != e || W.goal_act() != 1) return;
         E.est_act(1);  // the watched ship hunts e [BYTES seg13:0xa90a-0xa919]
         ship_reaction(c, e, 14, E.order_rec(), 0x12);
@@ -1052,7 +1045,7 @@ void enforcer_orders(PilotCtx& c, int e) {
         E.order_until(now + 5000u);
         return;
     }
-    if (c.obj(kPoolShips, t).state != 0 || ship_or_zero<OrdersScratch>(c, t, g_once.ship, "seg13:0xad47").alive == 0) {  // [BYTES seg13:0xad38-0xad51]
+    if (c.obj(kPoolShips, t).state != 0 || ship_or_zero<OrdersScratch>(c, t, g_log_once.ship, "seg13:0xad47").alive == 0) {  // [BYTES seg13:0xad38-0xad51]
         leave_gate0(c, e);
         return;
     }

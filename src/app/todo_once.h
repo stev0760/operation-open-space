@@ -2,10 +2,10 @@
 // files log appears once for each [DESIGN].
 #pragma once
 
-#include <set>
 #include <string>
 
 #include "app/app.h"
+#include "base/guard.h"
 
 namespace is::app {
 
@@ -13,22 +13,22 @@ namespace is::app {
 class TodoOncePerText {
 public:
     void operator()(const std::string& what, const char* address) {
-        if (seen_.insert(what).second) log_todo(what, address);
+        if (logged_.first(what)) log_todo(what, address);
     }
 
 private:
-    std::set<std::string> seen_;
+    base::LogOncePerText logged_;
 };
 
 // Logs each pair of text and address once.
 class TodoOncePerSite {
 public:
     void operator()(const std::string& what, const char* address) {
-        if (seen_.insert(what + address).second) log_todo(what, address);
+        if (logged_.first(what + address)) log_todo(what, address);
     }
 
 private:
-    std::set<std::string> seen_;
+    base::LogOncePerText logged_;
 };
 
 }  // namespace is::app

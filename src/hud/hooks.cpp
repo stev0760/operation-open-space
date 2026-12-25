@@ -174,7 +174,7 @@ std::string ship_design_name(int i) {
         // A ship record outside the eight (seg3:0xf4's defender owner word DGROUP:0x5306 + 0x24k
         // for an owner pool other than 0) reads past DGROUP:0x7090 in the original; the port names
         // nothing and logs once [DESIGN ADR 0016 decision 2].
-        static bool once = false;
+        static base::LogOnce once;
         world::guard_todo(once, "a target's ship record outside the eight names no design", "seg3:0x2f0");
         return {};
     }
@@ -190,7 +190,7 @@ std::string ship_pilot_name(int i) {
     const world::ShipRecord& S = wd.ship(i);
     const world::ShipPilotName n = world::ship_pilot_name(wd, S, i, S.roster_index < 0 ? lang_text(788) : std::string());
     if (n.zero_divisor) {
-        static bool once = false;
+        static base::LogOnce once;
         world::guard_todo(once, "seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
     }
     return n.text;

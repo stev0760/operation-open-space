@@ -2,7 +2,6 @@
 // with exactly the stores the bytes make (ruling R1), the 16-bit widths of the originals.
 #include "world/cheats.h"
 
-#include <set>
 #include <string>
 
 #include "shell/rng.h"
@@ -19,7 +18,7 @@ namespace {
 bool player_ok(CheatCtx& c, const char* address) {
     const World& w = c.w;
     if (w.player >= 0 && w.player < kShipCount && w.player < w.pools.records(w.roles.ships)) return true;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a cheat key with the player outside the ship pool", address);
     return false;
 }
@@ -29,7 +28,7 @@ RosterRecord* player_roster(CheatCtx& c, const char* address) {
     World& w = c.w;
     const int k = w.player_roster;
     if (k >= 0 && static_cast<std::size_t>(k) < w.roster.size()) return &w.roster[static_cast<std::size_t>(k)];
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a powerup key with the roster index outside the roster", address);
     return nullptr;
 }
@@ -99,7 +98,7 @@ void cheat_key(CheatCtx& c, std::uint16_t vk) {
         if (s.design_index >= 0 && s.design_index < kShipCount) {
             tank = w.design_ratings[static_cast<std::size_t>(s.design_index)].tank;
         } else {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the refuel key with the design index outside the design table", "seg11:0x7439");
         }
         const std::int16_t cap = add16(s.fuel, 250);
@@ -207,9 +206,9 @@ public:
     void todo(const std::string& what, const char* address) override {
         if (callin_links().todo) return callin_links().todo(what, address);
         // Logged once per text through the guard facility.
-        static std::set<std::string> seen;
-        if (!seen.insert(what).second) return;
-        bool once = false;
+        static LogOncePerText seen;
+        if (!seen.first(what)) return;
+        LogOnce once;
         guard_todo(once, what.c_str(), address);
     }
 };

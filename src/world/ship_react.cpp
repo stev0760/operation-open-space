@@ -152,7 +152,7 @@ void weigh_hit(CollideCtx& x, Reaction& re, int v) {
     if (div == 0) {
         // The original's `idiv` traps on a zero design +0x10 (SHP +2 below 4) [DESIGN ADR 0016
         // decision 4]: the port takes 0 for the quotient.
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg4:0x5e8e's zero design +0x10 divisor gives 0", "seg4:0x62c5");
     } else {
         q = idiv16(re.d, div);
@@ -399,7 +399,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
     S.est_rec = static_cast<std::int16_t>(cr);
     const bool team_ok = t >= 0 && t <= 7;
     if (!team_ok) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg4:0x7636 for a team outside 0 ... 7 keeps no tally or slot", "seg4:0x774a");
     }
     if (cr == g.player && team_ok) kill_tally(cw, t) = add16(kill_tally(cw, t), 1);  // [BYTES seg4:0x7738-0x774a]
@@ -422,7 +422,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
         const auto design_word = [&]() -> std::int16_t {
             if (S.roster_index != -1) {
                 if (const RosterRecord* r = roster_of(w, ship)) return r->shp;
-                static bool once = false;
+                static LogOnce once;
                 guard_todo(once, "a roster index past the port's roster reads 0", "seg4:0x784d");
                 return 0;
             }
@@ -446,7 +446,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
             w.killers[static_cast<std::size_t>(3 * t)] = ship_at(w, cr).roster_index;
             const std::size_t ix = static_cast<std::size_t>(3 * t + 3);
             if (ix == 24) {
-                static bool once = false;
+                static LogOnce once;
                 guard_todo(once, "seg4:0x7636's full team 7 writes DGROUP:0x5000 (kept in ContactWords)", "seg4:0x7832");
             }
             cw.killer_waves[ix] = w.wave;

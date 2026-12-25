@@ -116,7 +116,7 @@ bool ship_page_stats(world::World& w, int i, ShipStats& st, const std::function<
     // [DESIGN ADR 0016 decision 2].
     st.met = r != nullptr ? static_cast<std::int8_t>(r->met) : 0;
     if (r == nullptr && st.roster) {
-        static bool once = false;
+        static base::LogOnce once;
         world::guard_todo(once, "the briefing's roster record +0xd6 outside the roster: met reads 0", "seg17:0x349e");
     }
     st.team_view = world::team_word(st.team, st.player_team);

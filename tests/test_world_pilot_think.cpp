@@ -3,6 +3,7 @@
 // of ships-0001's g1 run (rocks first, then a fuel tank, then an icon) [ORACLE ships-0001].
 #include <array>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "doctest.h"
@@ -10,6 +11,7 @@
 #include "world/design_words.h"
 #include "world/flight.h"
 #include "world/pilot.h"
+#include "world/pilot_guards.h"
 #include "world/pilot_think.h"
 #include "world/pilot_tick.h"
 #include "world/world.h"
@@ -142,6 +144,22 @@ TEST_CASE("pilot.h: the words sit at the original's offsets in the ship record")
     CHECK(ships[3].grudge[5] == -1);  // +0xc2 + 5
     P.refresh_at(7);
     CHECK(ships[3].refresh_at.get() == 7u);
+}
+
+TEST_CASE("DGROUP:0x9316 as a loop bound stops at ship 7 and logs once for each caller's flag") {
+    std::vector<std::string> lines;
+    const GuardTodo before = is::base::guard_sink();
+    set_guard_todo([&](const std::string& what, const char* address) { lines.push_back(what + " " + address); });
+    LogOnce first, second;
+    CHECK(last_ship_bound(-1, first, "seg1:0x1") == -1);  // no ship
+    CHECK(last_ship_bound(7, first, "seg1:0x1") == 7);
+    CHECK(lines.empty());
+    CHECK(last_ship_bound(8, first, "seg1:0x1") == 7);
+    CHECK(last_ship_bound(32767, first, "seg1:0x1") == 7);
+    CHECK(last_ship_bound(8, second, "seg1:0x2") == 7);
+    set_guard_todo(before);
+    CHECK(lines == std::vector<std::string>{"DGROUP:0x9316 past the ship table seg1:0x1",
+                                            "DGROUP:0x9316 past the ship table seg1:0x2"});
 }
 
 TEST_CASE("seg4:0x84de: the greed level, worked from the listing") {

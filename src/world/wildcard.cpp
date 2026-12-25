@@ -24,7 +24,7 @@ void WildcardHost::erase(int x, int y, int w, int h) {
 }
 
 std::int16_t WildcardHost::fruit_image(int id) {
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "the fruit picture of slot 0x39 without a drawing side", "seg11:0x9146");
     const int k = id - kFruitGraphic;
     return k >= 0 && k < static_cast<int>(kFruitHeights.size()) ? kFruitHeights[ix(k)] : std::int16_t{0};

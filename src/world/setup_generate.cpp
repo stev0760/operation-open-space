@@ -16,9 +16,9 @@ const HazardClass& hazard_class(const World& w, int c) { return hazard_class_row
 namespace {
 
 // The log-once flags of the generator's M6 sites (ruling R3).
-bool g_once_race_class = false;
-bool g_once_category_stuck = false; // seg9:0x3f74: no category can be accepted
-bool g_once_category_idle = false;  // seg9:0x4079: no accepted category changes S
+LogOnce g_once_race_class;
+LogOnce g_once_category_stuck;  // seg9:0x3f74: no category can be accepted
+LogOnce g_once_category_idle;   // seg9:0x4079: no accepted category changes S
 
 // The category draws' bound. Two states of the original never end: when the thin pass has raised
 // every weight but category 1's to 100 and DGROUP:0x933a + DGROUP:0x933c > 120, no draw is
@@ -189,7 +189,7 @@ void carry_budget_spent(World& w, const ShipRecord& me, const WaveDraft& s) {
     if (w.warrant != -1) w.budget_spent = add16(w.budget_spent, 100);
     w.avenger_count = 0;
     if (w.added == 0) {
-        DirView d = dv(w);
+        DirView d = directory_view(w);
         for (int k = 0; k < 4; ++k) w.budget_spent = add16(w.budget_spent, mul16(d.s8(nav::kDirCategories + k), s.weight[k]));
         for (int k = 0; k < 2; ++k) {  // [BYTES seg9:0x32db-0x331c]
             const HazardClass& hc = hazard_class_row(w.classes, d.s8(nav::kDirGunClass + k));
@@ -343,7 +343,7 @@ void draw_level_wave(World& w, shell::Rng& rng, WaveDraft& s) {
 // The race chance: true when the wave becomes a race [BYTES seg9:0x3978-0x3cc0, with draw_race].
 bool draw_race_chance(World& w, shell::Rng& rng, const ShipRecord& me, WaveDraft& s) {
     const bool path_form = w.handover.directory.size() > 1 && w.handover.directory[1] == ':';
-    s.stored_race = (w.added == 0 && dv(w).s8(nav::kDirGates) < 0 && path_form) ? 1 : 0;
+    s.stored_race = (w.added == 0 && directory_view(w).s8(nav::kDirGates) < 0 && path_form) ? 1 : 0;
     // seg16:0x5f0e(DGROUP:0x6990, DGROUP:0x8f7a): the selected directory ends with the program's
     // directory [BYTES seg9:0x3a05 seg9:0x3a09 seg9:0x3a0c].
     auto own_dir = [&] { return !w.program_path.empty() && ends_with(w.handover.directory, w.program_path); };
@@ -368,8 +368,8 @@ void draw_race(World& w, shell::Rng& rng, const WaveDraft& s) {
     if (s.stored_race == 0) {
         course = mod16_or_zero(rng.rand(), 3);
     } else {
-        course = static_cast<int16_t>(-(dv(w).s8(nav::kDirGates) + 1));
-        dv(w).at(nav::kDirGates) = 1;
+        course = static_cast<int16_t>(-(directory_view(w).s8(nav::kDirGates) + 1));
+        directory_view(w).at(nav::kDirGates) = 1;
     }
     w.kind = 6;
     const int16_t racers = static_cast<int16_t>(mod16_or_zero(rng.rand(), 3) + 1);
@@ -413,7 +413,7 @@ void draw_race(World& w, shell::Rng& rng, const WaveDraft& s) {
 void settle_opponents(World& w, WaveDraft& s) {
     int16_t free_icons = 0;
     for (int k = 0; k < kIconRecords && k < w.pools.records(kPoolIcons); ++k)
-        if (rec(w, kPoolIcons, k).state == 0) ++free_icons;
+        if (pool_object(w, kPoolIcons, k).state == 0) ++free_icons;
     if (600 < w.violence && w.score_level != 0 && w.opponents < 3) {
         w.opponents = add16(w.opponents, 1);
         w.score_level = add16(w.score_level, 1);
@@ -478,7 +478,7 @@ void draw_fuel_tank_count(World& w, shell::Rng& rng) {
 
 // A revisited directory copies its counts [BYTES seg9:0x3214 seg9:0x3efa].
 void restore_directory_counts(World& w) {
-    DirView d = dv(w);
+    DirView d = directory_view(w);
     for (int k = 0; k < 5; ++k) w.categories[static_cast<std::size_t>(k)] = d.s8(nav::kDirCategories + k);
     for (int k = 0; k < 2; ++k) {
         const auto u = static_cast<std::size_t>(k);
@@ -575,7 +575,7 @@ void take_race_counts(World& w) {
 
 // The record keeps the counts for a revisit [BYTES seg9:0x43f0-0x4490].
 void store_directory_counts(World& w) {
-    DirView d = dv(w);
+    DirView d = directory_view(w);
     for (int k = 0; k < 5; ++k) d.at(nav::kDirCategories + k) = static_cast<std::uint8_t>(w.categories[static_cast<std::size_t>(k)]);
     for (int k = 0; k < 2; ++k) {
         const auto u = static_cast<std::size_t>(k);

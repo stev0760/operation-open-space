@@ -24,7 +24,7 @@ PoolPicture plan_pool_picture(const CellInputs& in, int entry_state, int colour_
             // An index outside the 20 words of DGROUP:0x576c reads a word next to the table as a
             // brush, which SelectObject refuses; the port selects none and logs once
             // [DESIGN ADR 0016 decision 2].
-            static bool once = false;
+            static base::LogOnce once;
             world::guard_todo(once, "the target picture's defender brush index outside the 20 of DGROUP:0x576c",
                               "seg13:0x5cc6");
         }

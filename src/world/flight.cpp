@@ -33,7 +33,7 @@ bool after(const Dword& d, std::uint32_t now) { return d.get() > now; }
 // so the flight model cannot vouch for them) [DESIGN ADR 0016 decision 2].
 const ObjectRecord& goal_object(const Pools& p, int pool, int rec) {
     if (pool < 0 || pool >= kPoolCount || rec < 0 || rec >= p.records(pool)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a goal object outside its pool reads a zeroed record", "seg11:0x6343");
         static const ObjectRecord none{};
         return none;
@@ -707,7 +707,7 @@ void drop_systems_and_think(FlightCtx& c, int i, const ObjectRecord& o, const Sh
     // second test, as for a remainder other than 0 [DESIGN ADR 0016 decision 4]
     // [BYTES seg13:0x3e3-0x3fa].
     if (div1 == 0) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "Detail 5 divides by 0 in the ships' think cadence; the first test is skipped",
                    "seg13:0x3fa");
     }

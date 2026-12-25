@@ -20,7 +20,7 @@ constexpr int kPoolGateMids12 = 12;  // DGROUP:0x1e28
 std::int8_t slot_weapon(const ShipRecord& s, int k) {
     const int off = pw::kWeapon0 + k;
     if (off < 0 || off >= static_cast<int>(kShipRecordSize)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a weapon slot outside the ship record reads 0", "DGROUP:0x7148");
         return 0;
     }
@@ -32,19 +32,19 @@ std::int8_t slot_weapon(const ShipRecord& s, int k) {
 // ---------------------------------------------------------------- SteerHost defaults
 
 void SteerHost::think(int ship) {
-    static bool once = false;
+    static LogOnce once;
     (void)ship, guard_todo(once, "the think is not bound", "seg4:0x78");
 }
 void SteerHost::hazard_step(int ship) {
-    static bool once = false;
+    static LogOnce once;
     (void)ship, guard_todo(once, "the hazard step is not bound", "seg4:0x4fc8");
 }
 void SteerHost::weapon_choice(int ship) {
-    static bool once = false;
+    static LogOnce once;
     (void)ship, guard_todo(once, "the weapon choice is not bound", "seg4:0x6e70");
 }
 void SteerHost::seg4_144c(int ship, int arg) {
-    static bool once = false;
+    static LogOnce once;
     (void)ship, (void)arg, guard_todo(once, "the race course (M6)", "seg4:0x144c");
 }
 // The touch, the view and the launchers: the routines M4 ported, through the MissileLinks the
@@ -63,12 +63,12 @@ void SteerHost::ring_of_death(int pool, int rec) { linked_missile_host().ring_of
 void SteerHost::tether_use(int pool, int rec, int w) { linked_missile_host().tether_use(pool, rec, w); }
 void SteerHost::lightning(int pool, int rec) { linked_missile_host().lightning(pool, rec); }
 void SteerHost::shock(int pool, int rec) {
-    static bool once = false;
+    static LogOnce once;
     (void)pool, (void)rec, guard_todo(once, "the shock (M6)", "seg11:0x9daa");
 }
 void SteerHost::wildcard(int pool, int rec) { linked_missile_host().wildcard(pool, rec); }
 void SteerHost::weapon_display() {
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "the Strategy player's weapon display", "seg11:0x2f8c");
 }
 std::int16_t SteerHost::weapon_word(int w, int off) { return missile_state().words.word(w, off); }
@@ -167,7 +167,7 @@ std::int16_t aim_heading(SteerCtx& c, const AimArgs& a) {
         // [bp-8] is written only by the modes above; the original compares a stale stack word
         // with 0 ... 15. The port keeps the heading, as missile.cpp turn_toward does for the
         // same site [DESIGN ADR 0016 decision 1] (D-4) [BYTES seg13:0xf87].
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg13:0xd6c with a mode its switch does not list keeps the heading", "seg13:0xf87");
         return cur;
     }
@@ -504,7 +504,7 @@ void steer(SteerCtx& c, int i) {
         // Omission "Stale estimate"); the port reads the zeroed scratch record of collide.h obj()
         // and passes pool -1 on to the turn, whose led heading then reads 0 [DESIGN ADR 0016
         // decision 2] [BYTES seg4:0xcb8-0xcd5 seg4:0xddb-0xdee].
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the steer's forced think leaves the estimate pool -1", "seg4:0xcd5");
     }
     ObjectRecord& own = obj(w, kPoolShips14, i);  // DGROUP:0x1e30 + 0x70·i
@@ -557,7 +557,7 @@ std::int16_t weapon_decision(SteerCtx& c, int i) {
             // 51 (a)); the port reads 0, so only a class byte +0x5f of 0 (cleared by seg4:0x78's
             // class-2 step or seg4:0x6e70's one-slot exit) passes the compare and fires
             // [DESIGN ADR 0016 decision 1].
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "seg4:0x5654's direction word is unwritten for this heading", "seg4:0x5793");
         }
         if (static_cast<std::int8_t>(P.weapon_class()) != m) return 0;  // cbw [BYTES seg4:0x5793-0x57a0]

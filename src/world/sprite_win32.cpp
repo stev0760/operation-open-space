@@ -153,7 +153,7 @@ void GdiBlitter::frame_rect(DcId dc, const Rect16& r, BrushId brush) {
 // no size, met in a game restored after Exit in the same run of the program).
 DcId GdiBlitter::create_image(int w, int h) {
     if (w <= 0 || h <= 0) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "an image of no size: one pixel, as CreateCompatibleBitmap gives", "seg12:0x2593");
         w = 1;
         h = 1;

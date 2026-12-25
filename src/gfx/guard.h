@@ -7,6 +7,7 @@ namespace is::gfx {
 
 using base::guard_todo;
 using base::GuardTodo;
+using base::LogOnce;
 using base::set_guard_todo;
 
 }  // namespace is::gfx

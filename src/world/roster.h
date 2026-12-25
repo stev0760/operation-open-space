@@ -38,11 +38,6 @@ class Rng;
 
 namespace is::world {
 
-// ---- logging: the stubs of the routines this file does not port report through here (the
-// program binds app::log_todo; unset, nothing is logged) [DESIGN].
-using RosterTodo = std::function<void(const std::string& what, const char* address)>;
-void set_roster_todo(RosterTodo f);
-
 // ---- the block
 
 // DGROUP:0x931a, the highest roster index: roster.size() - 1, -1 for no block [DESIGN: the

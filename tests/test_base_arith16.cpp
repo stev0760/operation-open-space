@@ -441,19 +441,40 @@ TEST_CASE("base: the guard log") {
     std::vector<std::string> lines;
     const GuardTodo before = guard_sink();
     set_guard_todo([&](const std::string& what, const char* address) { lines.push_back(what + " " + address); });
-    bool once = false;
+    LogOnce once;
     guard_todo(once, "a", "seg1:0x1");
     guard_todo(once, "a", "seg1:0x1");
-    CHECK(once);
+    CHECK_FALSE(once.first());
     guard_todo_site("test_base site", "seg1:0x2");
     guard_todo_site("test_base site", "seg1:0x2");
     guard_todo_site("test_base site", "seg1:0x3");
-    set_guard_todo({});
-    bool unbound = false;
-    guard_todo(unbound, "b", "seg1:0x1");
-    CHECK(unbound);
-    set_guard_todo(before);
     CHECK(lines == std::vector<std::string>{"a seg1:0x1", "test_base site seg1:0x2", "test_base site seg1:0x3"});
+    // Without a sink the first time is used up: a later sink does not hear of it.
+    const GuardTodo sink = guard_sink();
+    set_guard_todo({});
+    LogOnce unbound;
+    guard_todo(unbound, "b", "seg1:0x1");
+    guard_todo_site("test_base unbound site", "seg1:0x4");
+    set_guard_todo(sink);
+    guard_todo(unbound, "b", "seg1:0x1");
+    guard_todo_site("test_base unbound site", "seg1:0x4");
+    set_guard_todo(before);
+    CHECK(lines.size() == 3u);
+}
+
+TEST_CASE("base: a log-once flag is true once, the one by text once for each text") {
+    using namespace is::base;
+    LogOnce once, other;
+    CHECK(once.first());
+    CHECK_FALSE(once.first());
+    CHECK_FALSE(once.first());
+    CHECK(other.first());
+    LogOncePerText texts;
+    CHECK(texts.first("a"));
+    CHECK(texts.first("b"));
+    CHECK_FALSE(texts.first("a"));
+    CHECK(texts.first(""));
+    CHECK_FALSE(texts.first(""));
 }
 
 TEST_CASE("base text: ends_with is case-sensitive and false for a longer tail") {

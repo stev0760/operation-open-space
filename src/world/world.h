@@ -647,6 +647,8 @@ bool slot_images_linked();
 // (src/world/hooks.cpp); unbound, nothing is logged [DESIGN ADR 0016 decision 2].
 using base::GuardTodo;
 using base::guard_todo;
+using base::LogOnce;
+using base::LogOncePerText;
 using base::set_guard_todo;
 
 // The world's 16-bit Win16 rectangle tests (USER.PtInRect, USER.IntersectRect, USER.SetRect):

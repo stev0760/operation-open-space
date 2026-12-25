@@ -40,7 +40,7 @@ constexpr std::array<RowValues, 12> kRows = {{
 // Rows 9 and 10 hold the names in the order FAN 2179, SNOW BLOWER 2178 [BYTES seg10:0x315b
 // seg10:0x30b9].
 
-bool g_once_row = false;  // the log-once flag of hazard_class_row's guard
+LogOnce g_once_row;  // the log-once flag of hazard_class_row's guard
 
 }  // namespace
 

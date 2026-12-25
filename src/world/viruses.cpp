@@ -28,7 +28,7 @@ void strike_search(UpdateCtx& c, World& w, VirusHost& h, int i) {
         if (p >= kPoolCount) {
             // A pool word past the 21 of DGROUP:0x1df8 reads the next table in the original; the
             // port stops and logs once [DESIGN ADR 0016 decision 2].
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the virus strike search past the 21 pools stops", "seg12:0x540f");
             break;
         }
@@ -37,7 +37,7 @@ void strike_search(UpdateCtx& c, World& w, VirusHost& h, int i) {
         // block in the original; the port stops at the storage, as the other movers do, and logs
         // once [DESIGN ADR 0016 decision 2].
         if (pools.in_use(p) > pools.records(p)) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the virus strike search stops at a pool's storage (in-use count past it)", "seg12:0x5346");
         }
         for (int r = 0; r < pools.in_use(p) && r < pools.records(p); ++r) {
@@ -99,7 +99,7 @@ void virus_spin(ObjectRecord& v) {
 
 bool VirusHost::shown(int pool, int rec) {
     if (virus_links().shown) return virus_links().shown(pool, rec);
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "the target-display test for a virus (unbound): 0", "seg13:0x59e8");
     return false;
 }
@@ -138,7 +138,7 @@ void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h) {
     // A pool-9 in-use count past the storage reads past the block in the original; the port stops
     // at the storage and logs once [DESIGN ADR 0016 decision 2].
     if (pools.in_use(kPool9) > pools.records(kPool9)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the virus mover stops at pool 9's storage (in-use count past it)", "seg12:0x54bb");
     }
     for (int i = 0; i < pools.in_use(kPool9) && i < pools.records(kPool9); ++i) {
@@ -205,7 +205,7 @@ void build_virus_cells(Blitter& out, ImageSlotTable& images, std::int16_t enhanc
     if (inner_demon != 0) {
         // The seg18 mode's cells DGROUP:0x9656 (252 x 28 scaled by 4 - 3·Size, seg10:0x9962)
         // [BYTES seg10:0x58eb-0x58f7 seg10:0x5a23-0x5ae7] (M6).
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the seg18 mode's virus cells (DGROUP:0x9656), M6", "seg10:0x58ce");
         return;
     }

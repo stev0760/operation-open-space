@@ -13,78 +13,78 @@
 
 namespace is::world {
 
-Once g_once;
+PilotLogOnce pilot_log_once;
 
 // --- PilotHost defaults -------------------------------------------------------------------------
 std::int16_t PilotHost::design_word(int, int) {
-    guard_todo(g_once.design, "the design table (the roster track's)", "DGROUP:0x96d2");
+    guard_todo(pilot_log_once.design, "the design table (the roster track's)", "DGROUP:0x96d2");
     return 0;
 }
 std::int16_t PilotHost::relation(int, int) {
-    guard_todo(g_once.relation, "the attitude read (the contact track's)", "seg13:0x2688");
+    guard_todo(pilot_log_once.relation, "the attitude read (the contact track's)", "seg13:0x2688");
     return 0;
 }
 std::int16_t PilotHost::strength(int, int) {
-    guard_todo(g_once.strength, "the strength ratio (the contact track's)", "seg4:0x5d9c");
+    guard_todo(pilot_log_once.strength, "the strength ratio (the contact track's)", "seg4:0x5d9c");
     return 0;
 }
 std::int16_t PilotHost::team_word(int, int) {
-    guard_todo(g_once.team, "the team table (stage 4)", "DGROUP:0x3824");
+    guard_todo(pilot_log_once.team, "the team table (stage 4)", "DGROUP:0x3824");
     return 0;
 }
-void PilotHost::message(int, int, int, int) { guard_todo(g_once.message, "a pilot's message", "seg3:0x6ec"); }
-void PilotHost::target(int, int, int) { guard_todo(g_once.target, "the target words", "seg3:0xf4"); }
+void PilotHost::message(int, int, int, int) { guard_todo(pilot_log_once.message, "a pilot's message", "seg3:0x6ec"); }
+void PilotHost::target(int, int, int) { guard_todo(pilot_log_once.target, "the target words", "seg3:0xf4"); }
 std::int16_t PilotHost::visible(int, int) {
-    guard_todo(g_once.visible, "the visibility test", "seg3:0x0");
+    guard_todo(pilot_log_once.visible, "the visibility test", "seg3:0x0");
     return 0;
 }
-void PilotHost::set_manual_target() { guard_todo(g_once.manual, "the target display's MANUAL flag", "DGROUP:0xa62"); }
+void PilotHost::set_manual_target() { guard_todo(pilot_log_once.manual, "the target display's MANUAL flag", "DGROUP:0xa62"); }
 std::int16_t PilotHost::weapon_system(int) {
-    guard_todo(g_once.wsys, "the weapon system decision", "seg4:0x5654");
+    guard_todo(pilot_log_once.wsys, "the weapon system decision", "seg4:0x5654");
     return 0;
 }
-void PilotHost::weapon_use(int, int, int) { guard_todo(g_once.wuse, "the weapon use", "seg4:0x584c"); }
-void PilotHost::thrust(int, int) { guard_todo(g_once.thrust, "a computer ship's thrust step", "seg11:0x5ab6"); }
-void PilotHost::gun(int) { guard_todo(g_once.gun, "a computer ship's gun", "seg11:0x4e0a"); }
+void PilotHost::weapon_use(int, int, int) { guard_todo(pilot_log_once.wuse, "the weapon use", "seg4:0x584c"); }
+void PilotHost::thrust(int, int) { guard_todo(pilot_log_once.thrust, "a computer ship's thrust step", "seg11:0x5ab6"); }
+void PilotHost::gun(int) { guard_todo(pilot_log_once.gun, "a computer ship's gun", "seg11:0x4e0a"); }
 std::int16_t PilotHost::call_in(int, int, int) {
-    guard_todo(g_once.callin, "a call-in (the entry track's)", "seg13:0xadbe");
+    guard_todo(pilot_log_once.callin, "a call-in (the entry track's)", "seg13:0xadbe");
     return 0;
 }
-void PilotHost::through_gate(int, int) { guard_todo(g_once.gate, "an exit through the gate", "seg12:0x2288"); }
+void PilotHost::through_gate(int, int) { guard_todo(pilot_log_once.gate, "an exit through the gate", "seg12:0x2288"); }
 std::int16_t PilotHost::ambulance_call(int) {
-    guard_todo(g_once.ambulance, "a computer ship's ambulance call", "seg16:0xb4e");
+    guard_todo(pilot_log_once.ambulance, "a computer ship's ambulance call", "seg16:0xb4e");
     return 0;
 }
-void PilotHost::touched(int) { guard_todo(g_once.touched, "ship_touched", "seg13:0x6716"); }
-void PilotHost::weapon_display() { guard_todo(g_once.wdisplay, "the player's weapon display", "seg11:0x2f8c"); }
+void PilotHost::touched(int) { guard_todo(pilot_log_once.touched, "ship_touched", "seg13:0x6716"); }
+void PilotHost::weapon_display() { guard_todo(pilot_log_once.wdisplay, "the player's weapon display", "seg11:0x2f8c"); }
 std::int16_t PilotHost::pod_word(int, int) {
-    guard_todo(g_once.pod_word, "the pod table (effects.h pods)", "DGROUP:0x8560");
+    guard_todo(pilot_log_once.pod_word, "the pod table (effects.h pods)", "DGROUP:0x8560");
     return 0;
 }
 void PilotHost::clear_tallies() {
-    guard_todo(g_once.tallies, "the player's hit tallies DGROUP:0x9680/0x9682/0x8e00/0x8e04", "seg4:0x41ff");
+    guard_todo(pilot_log_once.tallies, "the player's hit tallies DGROUP:0x9680/0x9682/0x8e00/0x8e04", "seg4:0x41ff");
 }
-void PilotHost::reactions(int) { guard_todo(g_once.reactions, "the reactions to other ships (stage 4)", "seg13:0x7ba2"); }
-void PilotHost::gate_goal(int) { guard_todo(g_once.gate_goal, "the gate goal (stage 4)", "seg13:0x3678"); }
-void PilotHost::command_report() { guard_todo(g_once.report, "the command report (stage 4)", "seg13:0xa65a"); }
-void PilotHost::defenders_return(int) { guard_todo(g_once.defenders_return, "seg13:0x9ae8 (stage 4)", "seg13:0x9ae8"); }
-void PilotHost::capture_command(int) { guard_todo(g_once.capture_command, "seg13:0x9ce0 (stage 4)", "seg13:0x9ce0"); }
-void PilotHost::announce_help(int, int, int, int) { guard_todo(g_once.announce_help, "seg4:0x474c (stage 4)", "seg4:0x474c"); }
-void PilotHost::demons_gate(int) { guard_todo(g_once.demons, "the think's Demon's Gate block (M6)", "seg4:0x174"); }
-void PilotHost::duel(int) { guard_todo(g_once.duel, "the think's duel blocks (M6)", "seg4:0x24f"); }
+void PilotHost::reactions(int) { guard_todo(pilot_log_once.reactions, "the reactions to other ships (stage 4)", "seg13:0x7ba2"); }
+void PilotHost::gate_goal(int) { guard_todo(pilot_log_once.gate_goal, "the gate goal (stage 4)", "seg13:0x3678"); }
+void PilotHost::command_report() { guard_todo(pilot_log_once.report, "the command report (stage 4)", "seg13:0xa65a"); }
+void PilotHost::defenders_return(int) { guard_todo(pilot_log_once.defenders_return, "seg13:0x9ae8 (stage 4)", "seg13:0x9ae8"); }
+void PilotHost::capture_command(int) { guard_todo(pilot_log_once.capture_command, "seg13:0x9ce0 (stage 4)", "seg13:0x9ce0"); }
+void PilotHost::announce_help(int, int, int, int) { guard_todo(pilot_log_once.announce_help, "seg4:0x474c (stage 4)", "seg4:0x474c"); }
+void PilotHost::demons_gate(int) { guard_todo(pilot_log_once.demons, "the think's Demon's Gate block (M6)", "seg4:0x174"); }
+void PilotHost::duel(int) { guard_todo(pilot_log_once.duel, "the think's duel blocks (M6)", "seg4:0x24f"); }
 
 // --- The context ----------------------------------------------------------------------------------
 ObjectRecord& PilotCtx::obj(int pool, int rec) {
     if (pool >= 0 && pool < kPoolCount && rec >= 0 && rec < pools.records(pool)) return pools.rec(pool, rec);
     static ObjectRecord zero;
     zero = ObjectRecord{};
-    guard_todo(g_once.obj, "a pilot's object index outside the pools", "seg4:0x78");
+    guard_todo(pilot_log_once.obj, "a pilot's object index outside the pools", "seg4:0x78");
     return zero;
 }
 
 std::int16_t PilotCtx::team(int i) {
     if (!ship_ok(i)) {
-        guard_todo(g_once.ship, "a ship index outside the ship table", "DGROUP:0x970a");
+        guard_todo(pilot_log_once.ship, "a ship index outside the ship table", "DGROUP:0x970a");
         return host.design_word(0, desw::kTeam);
     }
     return host.design_word(s(i).design_index, desw::kTeam);
@@ -120,7 +120,7 @@ struct ThinkState {
 // DGROUP:0x8680 + 2k (World::pod_recipient) with the port's bound.
 std::int16_t pod_recipient_of(PilotCtx& c, int k, const char* address) {
     if (ship_ok(k)) return c.w.pod_recipient[static_cast<std::size_t>(k)];
-    guard_todo(g_once.ship, "DGROUP:0x8680 past its 8 words", address);
+    guard_todo(pilot_log_once.ship, "DGROUP:0x8680 past its 8 words", address);
     return 0;
 }
 
@@ -149,7 +149,7 @@ void drop_barred_goal(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
         P.order_pool(0);
         P.order(0);
     }
-    if (P.goal_pool() == 14 && ship_or_zero<ThinkScratch>(c, P.goal_rec(), g_once.ship, "seg4:0xf1").alive == 0) P.replan_at(0);
+    if (P.goal_pool() == 14 && ship_or_zero<ThinkScratch>(c, P.goal_rec(), pilot_log_once.ship, "seg4:0xf1").alive == 0) P.replan_at(0);
     if (g.play_mode >= 2 && i == g.player && c.w.strategy_replan_at < s.now && S.engine_health < 40) P.replan_at(0);
     if (P.goal_act() == 1 && P.goal_pool() == 14 && pod_recipient_of(c, P.goal_rec(), "seg4:0x152") == i && s.team != 7) {
         P.order(0);
@@ -211,7 +211,7 @@ void order_enforcer(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
     WaveGlobals& g = c.g;
     P.order(0x16);
     if (P.called_for() >= 0 && P.cls() < 2) {  // [BYTES seg4:0x726-0x784]
-        if (ship_or_zero<ThinkScratch>(c, P.called_for(), g_once.ship, "seg4:0x739").alive == 0) {
+        if (ship_or_zero<ThinkScratch>(c, P.called_for(), pilot_log_once.ship, "seg4:0x739").alive == 0) {
             c.host.message(g.player, kPoolShips, i, 0xb7);
             P.est_pool(12);
             P.est_rec(0);
@@ -282,8 +282,8 @@ void measure_estimate(PilotCtx& c, int i, Pilot P, ThinkState& s) {
     WaveGlobals& g = c.g;
     s.ep = P.est_pool(), s.er = P.est_rec();
     std::int16_t ax = 0, ay = 0;  // the aim point [bp-0x24], [bp-0x22]
-    if (s.ep == 14 && ship_or_zero<ThinkScratch>(c, s.er, g_once.ship, "seg4:0x893").cloaked != 0 && g.demons_gate == 0) {  // [BYTES seg4:0x88e-0x8ad]
-        Pilot T(ship_or_zero<ThinkScratch>(c, s.er, g_once.ship, "seg4:0x8a5"));
+    if (s.ep == 14 && ship_or_zero<ThinkScratch>(c, s.er, pilot_log_once.ship, "seg4:0x893").cloaked != 0 && g.demons_gate == 0) {  // [BYTES seg4:0x88e-0x8ad]
+        Pilot T(ship_or_zero<ThinkScratch>(c, s.er, pilot_log_once.ship, "seg4:0x8a5"));
         ax = T.guess_x();
         ay = T.guess_y();
     } else {
@@ -359,7 +359,7 @@ void change_stale_goal(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
         if (off >= 0 && off < static_cast<int>(kShipRecordSize))
             set_ship_b(S, off, 0xff);
         else
-            guard_todo(g_once.grudge, "a grudge byte past the ship record", "seg4:0xafd");
+            guard_todo(pilot_log_once.grudge, "a grudge byte past the ship record", "seg4:0xafd");
     }
     P.replan_at(0);
     P.order(-1);
@@ -390,7 +390,7 @@ void think(PilotCtx& c, int i) {
     WaveGlobals& g = c.g;
     if (g.wave_kind == 6 && g.race_over == 0) return;  // [BYTES seg4:0x87-0x93]
     if (!ship_ok(i)) {
-        guard_todo(g_once.ship, "a ship index outside the ship table", "seg4:0x97");
+        guard_todo(pilot_log_once.ship, "a ship index outside the ship table", "seg4:0x97");
         return;
     }
     Pilot P = c.p(i);
@@ -429,43 +429,37 @@ void think(PilotCtx& c, int i) {
 }
 
 // --- more PilotHost defaults ------------------------------------------------------------------------
-Once2 g_once2;
 std::int16_t PilotHost::weapon_word(int, int) {
-    guard_todo(g_once2.wword, "the weapon table", "DGROUP:0x2f54");
+    guard_todo(pilot_log_once.wword, "the weapon table", "DGROUP:0x2f54");
     return 0;
 }
 std::int16_t PilotHost::defender_word(int k, int off) {
     return defender_table().at(k).word_b(off);  // DGROUP:0x52fe + 0x24·k + off (defenders.h) (M5 s5)
 }
 int PilotHost::visible_count() {
-    guard_todo(g_once2.vcount, "the visibility list", "DGROUP:0x9146");
+    guard_todo(pilot_log_once.vcount, "the visibility list", "DGROUP:0x9146");
     return 0;
 }
 void PilotHost::visible_entry(int, std::int8_t& pool, std::int8_t& rec) {
-    guard_todo(g_once2.ventry, "the visibility list", "DGROUP:0x507c");
+    guard_todo(pilot_log_once.ventry, "the visibility list", "DGROUP:0x507c");
     pool = -1;
     rec = 0;
 }
 void PilotHost::target_mark(std::int16_t& pool, std::int16_t& rec) {
-    guard_todo(g_once2.mark, "the words DGROUP:0x6e52/0x6e54", "seg4:0x8b55");
+    guard_todo(pilot_log_once.mark, "the words DGROUP:0x6e52/0x6e54", "seg4:0x8b55");
     pool = -1;
     rec = -1;
 }
-namespace {
-struct Once3 {
-    bool steal = false, watch = false, tail = false, notice = false;
-} g_once3;
-}  // namespace
 void PilotHost::steal_text(int, int, int) {
-    guard_todo(g_once3.steal, "the player's activity text as a rival", "seg4:0x6906");
+    guard_todo(pilot_log_once.steal, "the player's activity text as a rival", "seg4:0x6906");
 }
-void PilotHost::watch_ship(int) { guard_todo(g_once3.watch, "the watch windows' ship refresh", "seg13:0x6890"); }
-void PilotHost::watch_tail() { guard_todo(g_once3.tail, "the watch windows' tail calls", "seg13:0x67f2"); }
+void PilotHost::watch_ship(int) { guard_todo(pilot_log_once.watch, "the watch windows' ship refresh", "seg13:0x6890"); }
+void PilotHost::watch_tail() { guard_todo(pilot_log_once.tail, "the watch windows' tail calls", "seg13:0x67f2"); }
 bool PilotHost::smart_window() { return false; }
 std::int16_t PilotHost::smwnd() { return 0; }
 std::int16_t PilotHost::ship_anim() { return 0; }  // hud/target.h ship_anim
 void PilotHost::all_ships_notice(int) {
-    guard_todo(g_once3.notice, "the All Ships notice", "seg13:0x6881");
+    guard_todo(pilot_log_once.notice, "the All Ships notice", "seg13:0x6881");
 }
 
 // --- seg4:0x4d00, the needs -------------------------------------------------------------------------

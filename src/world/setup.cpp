@@ -28,15 +28,15 @@
 
 namespace is::world {
 
-void say(SetupHost& h, const std::string& s) {
+void log_setup(SetupHost& h, const std::string& s) {
     if (h.log) h.log(s);
 }
 
-std::uint32_t now_of(SetupHost& h) { return h.now ? h.now() : 0; }
+std::uint32_t setup_now(SetupHost& h) { return h.now ? h.now() : 0; }
 
-ObjectRecord& rec(World& w, int pool, int i) { return w.pools.rec(pool, i); }
+ObjectRecord& pool_object(World& w, int pool, int i) { return w.pools.rec(pool, i); }
 
-DirView dv(World& w) { return DirView(w.dir()); }
+DirView directory_view(World& w) { return DirView(w.dir()); }
 
 void power_on(World& w) {
     w.teaching_waves = {1, 1, 1, 1, 1, 2};
@@ -240,7 +240,7 @@ void load(World& w, SetupHost& h) {
     // seg9:0x5d3c seg10:0xad] (M5 s5 fixer, review M1).
     if (h.load_graphics) h.load_graphics(w);
     w.crowding = lo16((w.categories[3] + w.categories[4]) * 2 + w.categories[1] + w.categories[2] + w.categories[0]);
-    say(h, "world: load seg9:0x22b4 wave " + std::to_string(w.wave) + ": " + describe_counts(w));
+    log_setup(h, "world: load seg9:0x22b4 wave " + std::to_string(w.wave) + ": " + describe_counts(w));
 }
 
 // ---------------------------------------------------------------- the entries
@@ -398,7 +398,7 @@ void start_wave(World& w, SetupHost& h) {
         }
     }
     Pools& p = w.pools;
-    const std::uint32_t now = now_of(h);
+    const std::uint32_t now = setup_now(h);
     for (int i = 0; i <= w.last_ship && i < p.records(kPoolShips); ++i) {
         ObjectRecord& s = p.rec(kPoolShips, i);
         ShipRecord& sr = w.ships[static_cast<std::size_t>(i)];
@@ -406,7 +406,7 @@ void start_wave(World& w, SetupHost& h) {
         bool resident = false;
         if (w.added == 0) {
             for (int k = 0; k < 9; ++k)
-                if (i != w.player && dv(w).s8(nav::kDirResidents + k) == sr.roster_index) resident = true;
+                if (i != w.player && directory_view(w).s8(nav::kDirResidents + k) == sr.roster_index) resident = true;
         }
         if (!resident || w.kind == 6) {
             // Off-world, the player at the first gate's centre [BYTES seg9:0x6320-0x633a].
@@ -479,10 +479,10 @@ void start_wave(World& w, SetupHost& h) {
     // (briefing/debriefing.h snapshot_relations) [BYTES seg9:0x654c-0x6583] (M5 s4 integrate,
     // HALL binding 5).
     briefing::snapshot_relations(w);
-    say(h, "world: wave start seg9:0x60bc wave " + std::to_string(w.wave) + ", player at (" +
-               std::to_string(p.rec(kPoolShips, w.player).x) + ", " +
-               std::to_string(p.rec(kPoolShips, w.player).y) + ") heading " +
-               std::to_string(p.rec(kPoolShips, w.player).frame));
+    log_setup(h, "world: wave start seg9:0x60bc wave " + std::to_string(w.wave) + ", player at (" +
+                     std::to_string(p.rec(kPoolShips, w.player).x) + ", " +
+                     std::to_string(p.rec(kPoolShips, w.player).y) + ") heading " +
+                     std::to_string(p.rec(kPoolShips, w.player).frame));
 }
 
 std::string describe_counts(const World& w) {

@@ -22,7 +22,7 @@ const ShipRecord& const_ship_at(const World& w, int i) { return ship_at(const_ca
 std::int16_t g_scratch_attitude = 0;
 std::int16_t attitude(const World& w, int a, int b) {
     if (b < 0 || b >= kShipCount) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "an attitude word past the eight ships reads 0", "DGROUP:0x70f2");
         return 0;
     }
@@ -30,7 +30,7 @@ std::int16_t attitude(const World& w, int a, int b) {
 }
 void set_attitude(World& w, int a, int b, std::int16_t v) {
     if (b < 0 || b >= kShipCount) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "an attitude word past the eight ships is not kept", "DGROUP:0x70f2");
         g_scratch_attitude = v;
         return;
@@ -52,7 +52,7 @@ bool goal_is(const ShipRecord& s, int pool, int rec) { return s.goal_pool == poo
 std::int16_t note_weight(int k) {
     static constexpr std::int16_t kD[10] = {0, 2, 4, 2, 10, 5, 3, 2, 4, 7};
     if (k < 0 || k > 9) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg13:0x2e60's weight past the ten words reads 0", "DGROUP:0x131e");
         return 0;
     }
@@ -65,7 +65,7 @@ std::int16_t note_weight(int k) {
 
 std::int16_t enforcer_shp_word(int k) {
     if (k < 0 || k > 3) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "DGROUP:0x4ed8 read past its four words gives 0", "seg4:0x77f7");
         return 0;
     }
@@ -76,7 +76,7 @@ std::int16_t ship_team(const World& w, int i) { return design_team(w, const_ship
 
 std::int16_t& team_word(int x, int y) {
     if (x < 0 || x > 7 || y < 0 || y > 7) {
-        static bool once = false;
+        static LogOnce once;
         static std::int16_t scratch = 0;
         guard_todo(once, "a team-table word outside the 8 x 8 is not kept", "DGROUP:0x3824");
         scratch = 0;
@@ -121,7 +121,7 @@ std::int16_t strength_ratio(const World& w, int a, int b) {
     const auto strength = [](std::int32_t e, std::int32_t k) -> std::int32_t {
         const std::int32_t den = e / 2 + 50;
         if (den == 0) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "seg4:0x5d9c's zero divisor gives 0", "seg4:0x5e29");
             return 0;
         }
@@ -154,7 +154,7 @@ void grudge_note(World& w, int x, int y, int k) {
     // byte x +0xf6 + 9y + k += lo8(D[k]) [BYTES seg13:0x2f0a-0x2f21]
     const int off = pw::kEvents0 + 9 * y + k;
     if (y < 0 || y >= kShipCount || off >= static_cast<int>(kShipRecordSize)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a hurt byte past the ship record is not kept", "seg13:0x2f21");
         return;
     }

@@ -14,7 +14,7 @@ DefSheetLayout def_sheet_layout(int bmp_w, int bmp_h, int gap) {
     if (s == 0) {
         // A DEF bitmap narrower than 5 px: seg10:0x46a3's `idiv` by s = 0 faults in the original;
         // the port builds no sheet and logs once [DESIGN ADR 0016 decision 4].
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the DEF sheet's row count divides by a cell side of 0 (bitmap narrower than 5 px)",
                    "seg10:0x46a3");
         return l;

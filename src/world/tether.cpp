@@ -30,7 +30,7 @@ constexpr std::array<std::int16_t, 32> kHookMuzzle = {
 LinkSlot g_scratch_link{};
 LinkSlot& link_at(World& w, int k) {
     if (k < 0 || k >= kLinkSlots) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a link slot outside the table reads a scratch slot", "DGROUP:0x65cc");
         g_scratch_link = LinkSlot{};
         return g_scratch_link;
@@ -42,7 +42,7 @@ LinkSlot& link_at(World& w, int k) {
 // with a one-time log (the original reads past the table) [DESIGN ADR 0016 decision 2].
 std::int16_t heading_word(int f, int xy) {
     if (f < 0 || f > 15) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a heading outside 0 ... 15 reads 0 from the heading table", "DGROUP:0x1050");
         return 0;
     }
@@ -50,7 +50,7 @@ std::int16_t heading_word(int f, int xy) {
 }
 std::int16_t hook_muzzle_word(int f, int xy) {
     if (f < 0 || f > 15) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a heading outside 0 ... 15 reads 0 from the muzzle table", "DGROUP:0x10d0");
         return 0;
     }
@@ -213,7 +213,7 @@ void fire(TetherCtx& c, int P, int R, int w) {
     int k = -1;
     for (int i = 0; i < p.allocated(kPoolHooks); ++i) {
         if (i >= p.records(kPoolHooks) || i >= kLinkSlots) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "a pool-10 slot past the port's link table is skipped", "DGROUP:0x9300");
             break;
         }
@@ -342,7 +342,7 @@ std::int16_t TetherHost::muzzle(int n, int f, int xy) {
     // does; outside the eight tables the port reads 0 (shots.h) [DESIGN ADR 0016 decision 2].
     const int flat = 64 * n + f;
     if (flat < 0 || flat >= kShipCount * 64) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a muzzle entry outside the tables reads 0", "DGROUP:0x7b60");
         return 0;
     }
@@ -360,7 +360,7 @@ void tether_use(TetherCtx& c, int P, int R, int w) {
     World& wd = c.w;
     WaveGlobals& g = c.g;
     if (!rec_ok(wd.pools, P, R)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a tether user outside its pool does nothing", "seg11:0x947a");
         return;
     }
@@ -543,7 +543,7 @@ void pull_cuffed(TetherState& st, LinkSlot& l, ObjectRecord& T, ObjectRecord& H,
         // the port leaves aT = aH = 0 and logs once [DESIGN ADR 0016 decision 4] (ruling R1's rule).
         const std::int32_t den = mh == 0 ? 0 : add32(div32_or_zero(sext(mt) * 100, sext(mh)), 100);
         if (den == 0) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the cuffs' impulse divides by zero: no impulse", "seg8:0x22ca");
         } else {
             at = lo16(div32_or_zero(sext(r) * 100, den));
@@ -555,7 +555,7 @@ void pull_cuffed(TetherState& st, LinkSlot& l, ObjectRecord& T, ObjectRecord& H,
     if (mt != 0)
         at = add16(at, idiv16(x, mt));
     else {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the cuffs divide by a zero mass: no spring term", "seg8:0x22fb");
     }
     T.vx = add16(T.vx, idiv16(mul16(add16(idiv16(st.impulse_t, 3), at), ex), d));
@@ -563,7 +563,7 @@ void pull_cuffed(TetherState& st, LinkSlot& l, ObjectRecord& T, ObjectRecord& H,
     if (mh != 0)
         ah = add16(ah, idiv16(x, mh));
     else {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the cuffs divide by a zero mass: no spring term", "seg8:0x2346");
     }
     H.vx = sub16(H.vx, idiv16(mul16(add16(idiv16(st.impulse_h, 3), ah), ex), d));
@@ -607,7 +607,7 @@ void tether_follow(TetherCtx& c, int pool, int rec) {
     ObjectRecord& T = w.pools.rec(pool, rec);
     const int s = T.held_slot;  // [BYTES seg8:0x1e60]
     if (s < 0 || s >= kLinkSlots) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a held object whose slot lies outside the link table is not followed",
                    "seg8:0x1e32");
         return;
@@ -695,7 +695,7 @@ void move_hooks(UpdateCtx& c, World& w) {
     // k < DGROUP:0x941a, read on every pass (a miss recounts it) [BYTES seg12:0x3379-0x337f]
     for (int k = 0; k < p.in_use(kPoolHooks); ++k) {
         if (k >= p.records(kPoolHooks) || k >= kLinkSlots) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "a pool-10 record past the port's link table is not moved", "seg12:0x3148");
             break;
         }
@@ -860,7 +860,7 @@ bool with_program(const char* address, F f) {
     World* w = l.world ? l.world() : nullptr;
     WaveGlobals* g = l.globals ? l.globals() : nullptr;
     if (!w || !g) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a tether routine without the program's world does nothing", address);
         return false;
     }

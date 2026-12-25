@@ -62,7 +62,7 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
         return i >= 0 && i < kShipCount && w.pools.records(ps) > i;
     };
     if (!in_records(w.player)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg8:0x0's pan with DGROUP:0x9646 outside the ship records", "seg8:0x65");
         return w.autopilot;
     }

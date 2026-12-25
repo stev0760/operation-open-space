@@ -58,7 +58,7 @@ public:
     // and returns its unwritten [bp-0xa], which reads 0, ship 0 [DESIGN ADR 0016 decision 1];
     // logged once [BYTES seg4:0x8d47-0x8db0] (M6 ports the scan with the race).
     virtual std::int16_t race_winner() {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the race winner: no finished ship, [bp-0xa] reads 0 (races: M6)", "seg4:0x8d3a");
         return 0;
     }

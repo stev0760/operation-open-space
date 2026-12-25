@@ -70,26 +70,26 @@ BoltState& bolt_state() {
 
 void LightningHost::sound(int id, int a, int b, int mode) {
     (void)id, (void)a, (void)b, (void)mode;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "LIGHTNING's sound (unbound)", "seg10:0x754a");
 }
 
 std::int16_t LightningHost::dispatch(int tp, int tr, int xp, int xr, std::int16_t amount) {
     (void)tp, (void)tr, (void)xp, (void)xr, (void)amount;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "LIGHTNING's hit dispatcher (unbound)", "seg8:0x5df2");
     return 0;
 }
 
 void LightningHost::icon_overlay(int icon, int k) {
     (void)icon, (void)k;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "the virus bolt's icon overlay (unbound)", "seg7:0x2512");
 }
 
 Point16 LightningHost::to_screen(std::int16_t x, std::int16_t y) {
     (void)x, (void)y;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "LIGHTNING's world-to-screen (unbound)", "seg8:0x29ea");
     return Point16{};
 }
@@ -239,7 +239,7 @@ StrikeOutcome lightning_strike(LightningCtx& c, int pool, int rec, int tpool, in
     bool amount_ok = true;
     std::int16_t A = strike_amount(pool, charge_of(obj(w, pool, rec)), r, &amount_ok);
     if (!amount_ok) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a virus bolt with charge -1, 0 or 1 divides by zero (skipped)", "seg11:0xa3a3");
     }
     // The infection [BYTES seg11:0xa3ca-0xa3e0] (claim 22)

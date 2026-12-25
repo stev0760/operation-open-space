@@ -91,17 +91,17 @@ struct PlacesWork {
 };
 
 // The log-once flags of this file's ADR 0016 sites.
-bool g_once_members = false;
-bool g_once_centre = false;
-bool g_once_side_table = false;
-bool g_once_record = false;
-bool g_once_entry = false;
-bool g_once_divisor = false;
-bool g_once_trim = false;
-bool g_once_heading = false;
-bool g_once_icon = false;
-bool g_once_fire_record = false;
-bool g_once_mover_record = false;
+LogOnce g_once_members;
+LogOnce g_once_centre;
+LogOnce g_once_side_table;
+LogOnce g_once_record;
+LogOnce g_once_entry;
+LogOnce g_once_divisor;
+LogOnce g_once_trim;
+LogOnce g_once_heading;
+LogOnce g_once_icon;
+LogOnce g_once_fire_record;
+LogOnce g_once_mover_record;
 
 // rand() % d for a divisor the original computes (`cwd; idiv`). d = 0 is the original's divide
 // fault; the port takes 0 and logs once [DESIGN ADR 0016 decision 4]. The draw happens first.

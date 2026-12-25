@@ -52,7 +52,7 @@ template <std::size_t N>
 std::uint8_t table_byte(const std::array<std::array<Rgb, N>, kSchemeRows>& t, int x) {
     constexpr int row_bytes = static_cast<int>(N) * 3;
     if (x < 0 || x >= kSchemeRows * row_bytes) {  // past the table: 0 [DESIGN ADR 0016 decision 2]
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "ordinal 12 reads past a scheme table (DGROUP:0x117c / 0x1cdc)", "ISPACE.DLL seg7:0x4fc8");
         return 0;
     }
@@ -286,7 +286,7 @@ void expand_layers(const std::vector<std::uint8_t>& bits, const SmoothTables& t,
         const long i = static_cast<long>(y) * dim.ec + (x >> 1);
         const bool in = i >= 0 && i < static_cast<long>(bits.size());
         if (!in) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "ordinal 12 reads a nibble past the source block", "ISPACE.DLL seg7:0x2049");
         }
         const std::uint8_t by = in ? bits[static_cast<std::size_t>(i)] : 0;
@@ -459,7 +459,7 @@ void colour_pixels(const SmoothTables& t, const PaletteArray& working, const Smo
         if (gi < tab.size()) {
             gr = tab[gi];
         } else {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "ordinal 12 reads a class group past the stored groups", "ISPACE.DLL seg7:0x45fe");
         }
         int pix = 0xf5;  // [BYTES ISPACE.DLL seg7:0x4689]

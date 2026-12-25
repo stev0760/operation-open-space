@@ -36,18 +36,18 @@ constexpr int kVeryHardMass = 1200, kHardMass = 700;
 constexpr int kTurretWeapon = 1;
 
 // The ADR 0016 guards' log-once flags (world::guard_todo), one per site.
-bool g_once_entry_search = false;  // seg17:0x4e9 / 0x529: an entry outside the 80-entry table
-bool g_once_entry_slide = false;   // seg17:0x1bef: the same for the slide-in's record
-bool g_once_entry_name = false;    // seg3:0x1817: the same for %D type 8's record
-bool g_once_record = false;        // seg17:0x1c2e: a pool-8 record past the allocated block
-bool g_once_no_record = false;     // seg17:0x4f2: phase 8 or 9 with no record of its class
-bool g_once_page_class = false;    // seg17:0x7614: a class outside the table's rows
-bool g_once_weapon = false;        // seg17:0x768e: the weapon word outside the weapon table
+base::LogOnce g_once_entry_search;  // seg17:0x4e9 / 0x529: an entry outside the 80-entry table
+base::LogOnce g_once_entry_slide;   // seg17:0x1bef: the same for the slide-in's record
+base::LogOnce g_once_entry_name;    // seg3:0x1817: the same for %D type 8's record
+base::LogOnce g_once_record;        // seg17:0x1c2e: a pool-8 record past the allocated block
+base::LogOnce g_once_no_record;     // seg17:0x4f2: phase 8 or 9 with no record of its class
+base::LogOnce g_once_page_class;    // seg17:0x7614: a class outside the table's rows
+base::LogOnce g_once_weapon;        // seg17:0x768e: the weapon word outside the weapon table
 
 // Entry k of the pool-8 table, or a zeroed entry outside the 80 entries, logged once at the
 // reading site `address` [DESIGN ADR 0016 decision 2] (the original reads the bytes past
 // DGROUP:0x3d50 + 0x34·80, the class table).
-HazardEntryWords entry_at(const HazardInputs& hz, int k, bool& once, const char* address) {
+HazardEntryWords entry_at(const HazardInputs& hz, int k, base::LogOnce& once, const char* address) {
     if (k < 0 || k >= kHazardEntries) {
         world::guard_todo(once, "a pool-8 entry outside the 80-entry table DGROUP:0x3d50 reads 0", address);
         return {};

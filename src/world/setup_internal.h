@@ -15,10 +15,10 @@ namespace is::world {
 using std::int16_t;
 using std::int32_t;
 
-void say(SetupHost& h, const std::string& s);        // setup.cpp
-std::uint32_t now_of(SetupHost& h);                  // setup.cpp
-int16_t side(const World& w, int c);                 // setup_templates.cpp
-ObjectRecord& rec(World& w, int pool, int i);        // setup.cpp
+void log_setup(SetupHost& h, const std::string& s);      // setup.cpp
+std::uint32_t setup_now(SetupHost& h);                   // setup.cpp
+int16_t scaled_side(const World& w, int c);              // setup_templates.cpp
+ObjectRecord& pool_object(World& w, int pool, int i);    // setup.cpp
 const HazardClass& hazard_class(const World& w, int c);  // setup_generate.cpp
 
 // The current directory record with the accessors the set-up uses.
@@ -31,6 +31,6 @@ struct DirView {
     void set_w(int off, int16_t v) { r.set_word(static_cast<std::size_t>(off), v); }
     std::uint8_t& at(int off) { return b[static_cast<std::size_t>(off)]; }
 };
-DirView dv(World& w);  // setup.cpp
+DirView directory_view(World& w);  // setup.cpp
 
 }  // namespace is::world

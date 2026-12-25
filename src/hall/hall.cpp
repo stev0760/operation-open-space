@@ -36,7 +36,7 @@ std::string cut2(std::uint32_t r) { return std::to_string(r).substr(0, 2); }
 const world::ShipRecord& ship_or_scratch(const world::World& w, int e) {
     static const world::ShipRecord kZero{};
     if (e >= 0 && e < world::kShipCount) return w.ships[static_cast<std::size_t>(e)];
-    static bool once = false;
+    static base::LogOnce once;
     world::guard_todo(once, "seg16:0x6afe reads the officer DGROUP:0xa162 outside the ship records: a zeroed record",
                       "seg16:0x6c9f");
     return kZero;
@@ -97,7 +97,7 @@ std::string officer_name(const world::World& w, int i, const Lang& lang) {
     const world::ShipRecord& S = ship_or_scratch(w, i);
     const world::ShipPilotName n = world::ship_pilot_name(w, S, i, S.roster_index < 0 ? L(lang, 788) : std::string());
     if (n.zero_divisor) {
-        static bool once = false;  // [DESIGN ADR 0016 decision 4]
+        static base::LogOnce once;  // [DESIGN ADR 0016 decision 4]
         world::guard_todo(once, "seg17:0x8e60's divisor c + 3 = 0 gives 0", "seg17:0x8ee3");
     }
     return n.text;
@@ -241,7 +241,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
         // [DESIGN ADR 0016 decision 1] [BYTES seg16:0x6f67 seg16:0x6fcc seg16:0x70b8].
         out.conf = 0;
         out.conf_unset = true;
-        static bool once = false;
+        static base::LogOnce once;
         world::guard_todo(once, "seg16:0x6afe's confiscated-weapon word [bp-0xd2] unwritten: 0", "seg16:0x6fcc");
     }
     const std::int16_t thrusting_served = s8(w.crimes_served[9]);  // DGROUP:0xa160, before this Hall's copy

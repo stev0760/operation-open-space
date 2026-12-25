@@ -34,7 +34,7 @@ std::int16_t team_of(const World& w, CallInHost& h, int k) {
 std::int16_t gate_draw(World& w, CallInHost& h) {
     const int r = h.rng().rand();
     if (w.gates == 0) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg13:0xae68's rand() % DGROUP:0x9318 with no gate", "seg13:0xb0eb");
         return 0;
     }
@@ -48,7 +48,7 @@ std::int16_t gate_draw(World& w, CallInHost& h) {
 void place_at_gate(World& w, ObjectRecord& o, std::int16_t g) {
     const int post = 2 * g;
     if (post < 0 || w.pools.records(kPoolGatePosts) <= post || g >= kMaxGates) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg13:0xae68's gate post outside the pool-8 records", "seg13:0xb0f2");
         return;
     }
@@ -103,7 +103,7 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
     // [BYTES seg13:0xaeba-0xaec5]
     if (w.handover.demons_gate != 0 && kind != kCallInDemon) return q;
     if (!ship_in_pool14(w, ship)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg13:0xae68's requester outside the ship records", "seg13:0xaefb");
         return q;
     }
@@ -145,7 +145,7 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
         if (team_table && ix >= 0 && ix < 64) {
             rel = team_table[ix];
         } else if (team_table) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "seg13:0xae68's team table index outside DGROUP:0x3824's 64 words", "seg13:0xaf67");
         }
         if (rel < 0) return q;
@@ -179,7 +179,7 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
     default: {
         // No caller passes another kind; the original reads [bp-0xa], [bp-0xe] and [bp-0xc]
         // unwritten [DESIGN ADR 0016].
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg13:0xae68 with an unknown kind: its request words are unwritten", "seg13:0xb075");
         q = {false, 0, 0, 0};
         return q;
@@ -206,7 +206,7 @@ bool send_waiting_officer(World& w, CallInHost& h, const CallInWork& s, int ship
         // Kind 0x13 for a player of team 7: the scan reads the class [bp-0xa], which kind 0x13
         // leaves unwritten; the port takes 0 [DESIGN ADR 0016] [BYTES seg13:0xb05d-0xb070
         // seg13:0xb0b9].
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg13:0xae68 kind 0x13 for team 7 reads the unwritten class [bp-0xa]", "seg13:0xb0b9");
     }
     for (int k = 0; k <= w.last_ship && k < kShipCount; ++k) {
@@ -235,7 +235,7 @@ WaveScan answer_from_wave(World& w, CallInHost& h, CallInWork& s, int ship, int 
     int& k = s.k;        // [bp-6]
     for (; k <= w.last_ship; ++k) {
         if (!ship_in_pool14(w, k)) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "seg13:0xae68's scan past the ship records", "seg13:0xb1ff");
             k = w.last_ship + 1;
             break;
@@ -298,7 +298,7 @@ void place_near_player(World& w, CallInHost& h, std::int16_t by) {
     if (w5 != 0) {
         dist = add16(imod16(static_cast<std::int16_t>(r1), w5), w5);
     } else {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg13:0xae68's Demon's Gate distance with DGROUP:0x90ea / 5 = 0", "seg13:0xb4df");
     }
     const int dir = imod16(static_cast<std::int16_t>(h.rng().rand()), 16);
@@ -314,7 +314,7 @@ void place_near_player(World& w, CallInHost& h, std::int16_t by) {
             B.x = p.x;
             B.y = p.y;
         } else {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "seg13:0xae68's Demon's Gate store to ship [bp-6] past the records", "seg13:0xb545");
         }
     }
@@ -338,7 +338,7 @@ std::int16_t enter_new_ship(World& w, CallInHost& h, const CallInWork& s, int sh
     h.designs_end();                            // seg14:0x4074
     const int n = w.last_ship;                  // DGROUP:0x9316 after seg14:0x0
     if (!ship_in_pool14(w, n)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg13:0xae68's new ship outside the ship records", "seg13:0xb46c");
         return 2;
     }

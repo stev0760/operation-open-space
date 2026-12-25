@@ -43,7 +43,7 @@ std::int16_t weapon_score(PilotCtx& c, int i, int k) {
         if (off >= 0 && off < static_cast<int>(kShipRecordSize))
             f = ship_sb(S, off);
         else
-            guard_todo(g_once.grudge, "a fight byte past the ship record", "seg4:0x6bac");
+            guard_todo(pilot_log_once.grudge, "a fight byte past the ship record", "seg4:0x6bac");
         want = sub16(want, static_cast<std::int16_t>(static_cast<std::int8_t>(f / 2)));
     }
     if (P.order() == 3 || P.order() == 4) want = add16(want, 2);
@@ -51,7 +51,7 @@ std::int16_t weapon_score(PilotCtx& c, int i, int k) {
         const std::int16_t t = mul16(sub16(W(ww::kPilotGrade), want), 3);
         want = add16(want, sar16(add16(t, t < 0 ? std::int16_t{3} : std::int16_t{0}), 2));
     }
-    if (gp == 14 && ship_or_zero<ThinkScratch>(c, gr, g_once.ship, "seg4:0x6bf8").tumbling != 0 && W(ww::kTumbles) == 0) sc = add16(sc, 7);
+    if (gp == 14 && ship_or_zero<ThinkScratch>(c, gr, pilot_log_once.ship, "seg4:0x6bf8").tumbling != 0 && W(ww::kTumbles) == 0) sc = add16(sc, 7);
     if (W(ww::kTumbles) != 0 && gp != 14) return 0;
     if (W(ww::kPilotGrade) < 3) return 0;
     if (sub16(W(ww::kPilotGrade), 3) > want) return 0;

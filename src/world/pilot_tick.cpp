@@ -12,19 +12,16 @@ namespace is::world {
 
 namespace {
 
-struct Once {
-    bool last = false, ship = false;
-} g_once;
+// The one-time logs, one flag per site.
+struct TickLogOnce {
+    LogOnce last, ship;
+};
+TickLogOnce g_log_once;
 // The owner of this file's ship_or_zero scratch record (pilot_guards.h).
 struct TickScratch;
 
-// DGROUP:0x9316 as a loop bound over the ship table: past 7 the original reads other DGROUP
-// blocks; the port stops at 7 [DESIGN ADR 0016 decision 2].
-int last_ship(PilotCtx& c) {
-    if (c.g.last_ship < kShipCount) return c.g.last_ship;
-    guard_todo(g_once.last, "DGROUP:0x9316 past the ship table", "seg4:0x7f63");
-    return kShipCount - 1;
-}
+// DGROUP:0x9316 as this file's loops read it.
+int last_ship(PilotCtx& c) { return last_ship_bound(c.g.last_ship, g_log_once.last, "seg4:0x7f63"); }
 
 // seg8:0x285a between two objects' positions (the distance only; the order of the points does
 // not change it) [BYTES seg8:0x285a].
@@ -106,7 +103,7 @@ void claim_reset(PilotCtx& c) {
         Pilot I = c.p(i);
         // A claim kept by a ship still after its capture goal survives [BYTES seg13:0x3321-0x3341]
         if (I.goal_act() == 2 && I.claim_pool() == I.goal_pool() && I.claim_rec() == I.goal_rec()) continue;
-        const Pilot Pl(ship_or_zero<TickScratch>(c, g.player, g_once.ship, "seg13:0x3343"));
+        const Pilot Pl(ship_or_zero<TickScratch>(c, g.player, g_log_once.ship, "seg13:0x3343"));
         if (Pl.goal_act() != 1 && I.claim_pool() == Pl.goal_pool() && I.claim_rec() == Pl.goal_rec() &&
             i != g.player) {  // [BYTES seg13:0x3343-0x3371]
             // seg13:0x2688(i, player) > 0, or the player's teammate [BYTES seg13:0x3373-0x339c]
@@ -135,7 +132,7 @@ void callins(PilotCtx& c) {
     if (g.demons_gate != 0 || g.wave_kind == 6 || g.wave_kind == 7) return;  // [BYTES seg4:0x7e7c-0x7e8f]
     if (add16(w.budget_spent, 20) > w.budget) return;                                // [BYTES seg4:0x7e91-0x7e9b]
     const int player = g.player;
-    const ShipRecord& P = ship_or_zero<TickScratch>(c, player, g_once.ship, "seg4:0x7ea0");
+    const ShipRecord& P = ship_or_zero<TickScratch>(c, player, g_log_once.ship, "seg4:0x7ea0");
     const std::int16_t tp = c.team(player);
     const int last = last_ship(c);
     // Detail/2 (`cdq; sub ax, dx; sar ax, 1`, toward zero) [BYTES seg4:0x7ed1-0x7ed7]

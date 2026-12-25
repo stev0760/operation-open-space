@@ -30,7 +30,7 @@ namespace {
 char at(const std::string& t, int i) {
     if (i >= 0 && static_cast<std::size_t>(i) < t.size()) return t[static_cast<std::size_t>(i)];
     if (i < 0 || static_cast<std::size_t>(i) > t.size()) {  // past the NUL, which t[size] is
-        static bool once = false;
+        static base::LogOnce once;
         world::guard_todo(once, "a shop text read past its NUL reads NUL", "seg16:0x4104");
     }
     return '\0';

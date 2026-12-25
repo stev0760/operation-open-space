@@ -171,6 +171,21 @@ TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORAC
     CHECK(s.countdown == 0);
 }
 
+TEST_CASE("roster: a routine the file does not port logs through the guard log's sink, at every call") {
+    set_purchase_pass(nullptr);
+    World w;
+    std::vector<std::string> lines;
+    const GuardTodo before = is::base::guard_sink();
+    set_guard_todo([&](const std::string& what, const char* address) { lines.push_back(what + " " + address); });
+    purchase_pass(w, 0, 3);
+    purchase_pass(w, 0, 3);
+    set_guard_todo(nullptr);
+    purchase_pass(w, 0, 3);
+    set_guard_todo(before);
+    const std::string line = "seg16:0x3784 mode 3 (the VISIT track's purchases) seg16:0x3784";
+    CHECK(lines == std::vector<std::string>{line, line});
+}
+
 TEST_CASE("roster: seg14:0x2300's MainShip pick") {
     Rig r;
     World& w = r.w;

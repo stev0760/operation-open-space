@@ -134,7 +134,7 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
     if (w.player_roster >= 0 && static_cast<std::size_t>(w.player_roster) < roster.size()) {
         h.ship = fmt::le_i16(roster[static_cast<std::size_t>(w.player_roster)].data());
     } else {
-        static bool once = false;
+        static base::LogOnce once;
         world::guard_todo(once, "header +0x22 without the player's roster record reads 0", "seg6:0x9034");
     }
     h.play_mode = lo8(c.s.play_mode);                          // +0x16e [BYTES seg6:0x904e-0x9051]
@@ -166,7 +166,7 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
     if (d >= 0 && d < static_cast<int>(w.design_ratings.size())) {
         special = w.design_ratings[static_cast<std::size_t>(d)].special;
     } else {
-        static bool once = false;
+        static base::LogOnce once;
         world::guard_todo(once, "header +0x15e of a design the port does not hold reads -1", "seg6:0x9131");
     }
     h.shape = shape_of({P.engine_health, P.gun_health, P.thruster_health, P.special_health}, special);
@@ -231,7 +231,7 @@ int save_game(Ctx& c, int named, int kind_n) {
     if (dir_count == 0) dir_count = static_cast<int>(c.w.records.size());
     // The count raised to the current record + 1 [DESIGN ADR 0014 decision 11].
     if (c.w.record >= dir_count && c.w.record < kMaxDirRecords) {
-        static bool once = false;
+        static base::LogOnce once;
         world::guard_todo(once, "the directory count raised to the current record + 1", "seg6:0x8ac8");
         dir_count = c.w.record + 1;
     }

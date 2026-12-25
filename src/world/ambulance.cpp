@@ -2,8 +2,6 @@
 // as the original's (ADR 0013 decision 7).
 #include "world/ambulance.h"
 
-#include <set>
-
 #include "base/arith16.h"
 #include "world/collide.h"
 #include "world/commands.h"
@@ -24,7 +22,7 @@ ShipRecord g_scratch_ship{};
 // record [DESIGN ADR 0016 decision 2].
 ObjectRecord& amb(World& w) {
     if (w.pools.records(kAmb) > 0) return w.pools.rec(kAmb, 0);
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "the ambulance's record outside pool 7 reads a scratch record", "DGROUP:0x1e14");
     return g_scratch_obj = ObjectRecord{};
 }
@@ -34,7 +32,7 @@ ObjectRecord& amb(World& w) {
 ObjectRecord& served_obj(World& w) {
     const int sp = w.roles.ships;
     if (!rec_ok(w.pools, sp, w.served_ship)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the served ship's object outside its pool reads a scratch record", "DGROUP:0x952e");
         return g_scratch_obj = ObjectRecord{};
     }
@@ -44,7 +42,7 @@ ObjectRecord& served_obj(World& w) {
 // [DESIGN ADR 0016 decision 2].
 ShipRecord& served_ship_record(World& w) {
     if (!ship_ok(w.served_ship)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the served ship outside the eight reads a scratch record", "DGROUP:0x952e");
         return g_scratch_ship = ShipRecord{};
     }
@@ -716,9 +714,9 @@ AmbulanceLinks g_links;
 
 class LinkedHost final : public AmbulanceHost {
 public:
-    std::set<std::string> logged;
+    LogOncePerText logged;
     void once(const std::string& what, const char* address) {
-        if (!logged.insert(what).second) return;
+        if (!logged.first(what)) return;
         if (g_links.todo) g_links.todo(what, address);
     }
     void sound(int id, int pool, int rec, int arg) override {

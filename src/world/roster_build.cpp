@@ -23,7 +23,7 @@ namespace {
 
 // 16-bit `idiv` with the port's zero guard (a zero divisor traps in the original)
 // [DESIGN ADR 0016].
-std::int16_t q16(std::int16_t n, std::int16_t d, bool& once, const char* addr) {
+std::int16_t q16(std::int16_t n, std::int16_t d, LogOnce& once, const char* addr) {
     if (d == 0) {
         guard_todo(once, "a zero 16-bit divisor gives 0", addr);
         return 0;
@@ -32,7 +32,7 @@ std::int16_t q16(std::int16_t n, std::int16_t d, bool& once, const char* addr) {
     return idiv16(n, d);
 }
 // seg5:0x110, the 32-bit signed long division, with the same guard [BYTES seg5:0x110-0x1a8].
-std::int32_t q32(std::int32_t n, std::int32_t d, bool& once, const char* addr) {
+std::int32_t q32(std::int32_t n, std::int32_t d, LogOnce& once, const char* addr) {
     if (d == 0) {
         guard_todo(once, "a zero 32-bit divisor gives 0", addr);
         return 0;
@@ -41,7 +41,7 @@ std::int32_t q32(std::int32_t n, std::int32_t d, bool& once, const char* addr) {
     return n / d;
 }
 // rand() % m: `call seg5:0xdc; cdq; idiv cx`, the draw always made [BYTES seg5:0xdc].
-std::int16_t rand_mod(shell::Rng& rng, std::int16_t m, bool& once, const char* addr) {
+std::int16_t rand_mod(shell::Rng& rng, std::int16_t m, LogOnce& once, const char* addr) {
     const std::int16_t r = static_cast<std::int16_t>(rng.rand());
     if (m == 0) {
         guard_todo(once, "rand() % 0 gives 0", addr);
@@ -64,13 +64,13 @@ int shp_count(RosterHost& h) { return static_cast<int>(h.ships().records.size())
 const fmt::ShipRecord& shp_rec(RosterHost& h, int v) {
     const auto& r = h.ships().records;
     if (v >= 0 && v < static_cast<int>(r.size())) return r[static_cast<std::size_t>(v)];
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "an SHP index outside MASTER.SHP reads a zero record", "seg14:0x2300");
     return empty_shp();
 }
 const fmt::BodyRecord& bod_rec(const fmt::MasterBod& bodies, int b) {
     if (b >= 0 && b < static_cast<int>(bodies.records.size())) return bodies.records[static_cast<std::size_t>(b)];
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a body index outside MASTER.BOD reads a zero record", "seg14:0x40fa");
     return empty_body();
 }
@@ -79,7 +79,7 @@ const fmt::BodyRecord& bod_rec(const fmt::MasterBod& bodies, int b) {
 RosterRecord& rec(World& w, int r, const char* addr) {
     if (RosterRecord* p = roster_at(w, r)) return *p;
     static RosterRecord sink;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a roster index outside the block reads a zero record", addr);
     sink = RosterRecord{};
     return sink;
@@ -90,7 +90,7 @@ std::int16_t ship_roster(const World& w, int j) {
 // The word DGROUP:0x3824 + 2·k of the 8 x 8 team table; k outside it reads 0 [DESIGN ADR 0016].
 std::int16_t team_word(int k) {
     if (k >= 0 && k < 64) return roster_words().team_table[static_cast<std::size_t>(k)];
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a team-table index outside 8 x 8 reads 0", "DGROUP:0x3824");
     return 0;
 }
@@ -102,7 +102,7 @@ std::int16_t player_team(const World& w) {
 std::int16_t* avenger(World& w, int a) {
     if (a >= 0 && a < static_cast<int>(w.avengers.size())) return &w.avengers[static_cast<std::size_t>(a)];
     static std::int16_t sink = 0;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "an avenger entry past DGROUP:0x4f1c's 8 words reads 0", "DGROUP:0x4f1c");
     sink = 0;
     return &sink;
@@ -111,7 +111,7 @@ std::int16_t* avenger(World& w, int a) {
 std::uint8_t& dir_byte(DirRecord& d, int k) { return d.b[nav::kDirResidents + static_cast<std::size_t>(k)]; }
 DesignRating* design_at(World& w, int n) {
     if (n >= 0 && n < kShipCount) return &w.design_ratings[static_cast<std::size_t>(n)];
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a design index outside 0 ... 7 is not held", "DGROUP:0x96d2");
     return nullptr;
 }
@@ -206,7 +206,7 @@ void design_fill_portable(World& w, int i, const fmt::ShipRecord& shp, const fmt
         o.alt_dc = 0;                                     // +0x3c [BYTES seg14:0x217f]
         o.fixed = 0;                                        // [BYTES seg14:0x2194]
     } else {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg14:0x1b84 for a ship the pool does not hold: no object words", "seg14:0x20ad");
     }
     // The ship bytes apply_flight_design leaves [BYTES seg14:0x21e2-0x2253].
@@ -243,7 +243,7 @@ void ship_tail_sizes(World& w, int i, std::int16_t bm_height) {
     const int sz = w.size & 0x1f;
     o.size = sar16(shl16(side, sz & 15), 1);  // [BYTES seg14:0xbcb-0xbe5]
     o.gap = sar16(shl16(gap, sz & 15), 1);    // [BYTES seg14:0xbf8-0xc04]
-    static bool once = false;
+    static LogOnce once;
     const std::int16_t frames = q16(sub16(bm_height, o.gap), add16(o.size, o.gap), once, "seg14:0xc25");
     o.extent = shl16(side, 3);                                  // [BYTES seg14:0xc2a-0xc30]
     S.anim_last = lo8(sub16(frames, 1));                         // +0x5b [BYTES seg14:0xc34-0xc3e]
@@ -262,7 +262,7 @@ std::int16_t design_class(const fmt::MasterShp& ships, const fmt::MasterBod& bod
                                    ? ships.records[static_cast<std::size_t>(v)]
                                    : zero;
     const fmt::BodyRecord& b = bod_rec(bodies, s.body);
-    static bool once = false;
+    static LogOnce once;
     const std::int16_t strength_base = b.strength_base;  // sext(BOD +0x1b) [BYTES seg14:0x410b-0x4110]
     // a = lo16(strength_base · sext(SHP +2)) / 36 [BYTES seg14:0x40f3-0x411b]
     std::int16_t a = q16(mul16(strength_base, s8(s.armor)), 36, once, "seg14:0x4119");
@@ -284,7 +284,7 @@ std::int16_t design_class(const fmt::MasterShp& ships, const fmt::MasterBod& bod
 int demo_ship(const World& w, const fmt::MasterShp& ships, const fmt::MasterBod& bodies, shell::Rng& rng, int flag,
               std::string& buf) {
     const int count = static_cast<int>(ships.records.size());
-    static bool once = false;
+    static LogOnce once;
     std::int16_t c = add16(rand_mod(rng, 20, once, "seg14:0x31ec"), 10);  // [BYTES seg14:0x31e3-0x31f1]
     int v = 0;
     for (;;) {
@@ -320,14 +320,14 @@ std::string pick_entry(World& w, RosterHost& h) {
     const int count = shp_count(h);
     (void)h.rng().rand();
     if (count == 1) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a one-record MASTER.SHP: the rand() % 0 dropped", "seg14:0x231d");
     }
     if (w.player_roster > roster_last(w)) w.player_roster = 0;
     if (w.kind == 6 || w.kind == 7) {
         // The race INI reads Ship1 / Ship2 and seg14:0x31d0 behind DGROUP:0x90f8 and DGROUP:0x8e5e
         // (M6) [BYTES seg14:0x2339-0x239c].
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg14:0x2300's race and duel names (Ship1, Ship2) are M6", "seg14:0x2347");
     }
     std::string name;
@@ -350,7 +350,7 @@ std::string pick_entry(World& w, RosterHost& h) {
 // seg14:0x2300 kind 1 for record v [BYTES seg14:0x2c93-0x2d41].
 std::int16_t score_teammate(World& w, RosterHost& h, int v, int slot) {
     const fmt::ShipRecord& r = shp_rec(h, v);
-    static bool once = false;
+    static LogOnce once;
     const std::int16_t c = design_class(h.ships(), h.bodies(), v);
     const std::int16_t e = s8(r.to_enemies), F = w.violence_class, D = w.score_level;
     std::int16_t s = e == F ? std::int16_t{52} : std::int16_t{0};      // [BYTES seg14:0x2c93-0x2cb5]
@@ -374,7 +374,7 @@ std::int16_t score_teammate(World& w, RosterHost& h, int v, int slot) {
 // seg14:0x2300 kind 4 for record v [BYTES seg14:0x2d73-0x314b].
 std::int16_t score_other(World& w, RosterHost& h, int v, int slot) {
     const fmt::ShipRecord& r = shp_rec(h, v);
-    static bool once = false;
+    static LogOnce once;
     RosterWords& rw = roster_words();
     const std::int16_t c = design_class(h.ships(), h.bodies(), v);
     const std::int16_t e = s8(r.to_enemies), F = w.violence_class, D = w.score_level;
@@ -428,7 +428,7 @@ std::int16_t score_other(World& w, RosterHost& h, int v, int slot) {
         if (add16(D, 2) < c) s = add16(s, 150);
         if (Q == 4) {
             // [bp-0x10] has no writer in seg14:0x2300 (verify claim 28); 0 [DESIGN ADR 0016].
-            static bool o10 = false;
+            static LogOnce o10;
             guard_todo(o10, "seg14:0x2300's unwritten [bp-0x10] reads 0", "seg14:0x2fef");
             const std::int16_t bp10 = 0;
             if (bp10 < 2) s = add16(s, 300);
@@ -467,7 +467,7 @@ int pick_design(World& w, RosterHost& h, int kind, int slot) {
     std::int16_t best = -1000;  // [bp-0x14] [BYTES seg14:0x2325]
     int besti = 0;              // [bp-0x16], written whenever best is
     std::int16_t score = g_score_slot;  // [bp-0x12]
-    static bool once = false;
+    static LogOnce once;
     for (int v = 0; v < count; ++v) {
         const fmt::ShipRecord& r = h.ships().records[static_cast<std::size_t>(v)];
         if (r.name.empty() || !ship_accepted(w, h.ships(), h.bodies(), v)) {  // [BYTES seg14:0x3173 seg14:0x243d-0x244e]
@@ -508,7 +508,7 @@ int pick_design(World& w, RosterHost& h, int kind, int slot) {
         if ((w.kind == 6 && slot != w.player && r.team != 7 && kind == 4) ||
             (w.kind == 7 && slot != w.player && r.team != 7)) {  // [BYTES seg14:0x25ec-0x2612 seg14:0x2894-0x28b4]
             // The race and duel scores, the DGROUP:0x94aa switches (M6) [BYTES seg14:0x25ec-0x2c5e].
-            static bool race = false;
+            static LogOnce race;
             guard_todo(race, "seg14:0x2300's race and duel scores are M6: the normal scores stand in",
                        "seg14:0x2617");
         }
@@ -541,7 +541,7 @@ namespace {
 // kind 4), all 32-bit; `kind4` picks the second block's run test (0 against 0xff) [BYTES
 // seg14:0x3744-0x3751 seg14:0x3a32-0x3a3f]. Read in work/world/m5s3/roster-report.md.
 std::int32_t long_term(const World& w, const RosterRecord& R, bool kind4) {
-    static bool once = false;
+    static LogOnce once;
     const std::int32_t L = R.w06;  // `cdq` of word +0x06
     const std::int16_t lw = s8(R.last_wave);
     if (!(lw < sub16(w.wave, 1))) {
@@ -570,7 +570,7 @@ std::int32_t long_term(const World& w, const RosterRecord& R, bool kind4) {
 }  // namespace
 
 int pick_known(World& w, RosterHost& h, int kind, int slot) {
-    static bool once = false;
+    static LogOnce once;
     (void)h.rng().rand();  // rand() % (count - 1) into [bp-6], overwritten [BYTES seg14:0x3283-0x3290 seg14:0x32aa]
     std::int16_t best = -1000;  // [BYTES seg14:0x3293]
     if (w.kind == 6) {          // [BYTES seg14:0x3298-0x32a7]
@@ -580,7 +580,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
     int besti = 0;
     std::int16_t score = g_score_slot;  // [bp-0x12]: seg14:0x2300's last score [DESIGN ADR 0016]
     {
-        static bool o12 = false;
+        static LogOnce o12;
         guard_todo(o12, "seg14:0x3274's unwritten [bp-0x12] reads seg14:0x2300's last score", "seg14:0x32e7");
     }
     RosterWords& rw = roster_words();
@@ -699,7 +699,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
 void roster_name(World& w, RosterHost& h, int ship, int r) {
     RosterRecord* R = roster_at(w, r);
     if (!R) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg9:0x5be0 for a roster index outside the block", "seg9:0x5be0");
         return;
     }
@@ -728,7 +728,7 @@ void roster_name(World& w, RosterHost& h, int ship, int r) {
 }
 
 int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
-    static bool once = false;
+    static LogOnce once;
     int r;
     if (w.new_ship_score > w.known_ship_score) {  // [BYTES seg14:0xde5-0xdec]
         if (roster_last(w) <= 38) {
@@ -809,7 +809,7 @@ int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
                 break;
             }
         if (r0 < 0 || r0 > roster_last(w)) {
-            static bool o = false;
+            static LogOnce o;
             guard_todo(o, "seg14:0xdd6's known path for a roster index outside the block", "seg14:0x1158");
         } else {
             RosterRecord& R = w.roster[static_cast<std::size_t>(r0)];
@@ -881,7 +881,7 @@ void relation_memory(World& w, int i) {
         }
     }
     if (!scored) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg14:0x421c's unwritten flag [bp-0x10] reads 0", "seg14:0x4411");
     }
     if (!flag) return;  // [BYTES seg14:0x4411-0x4415]
@@ -918,7 +918,7 @@ void ship_place(World& w, RosterHost& h, int i) {
         if (k >= 0 && k < 4) {
             s = roster_words().enforcer_shp[static_cast<std::size_t>(k)];
         } else {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "DGROUP:0x4ed8 + 2k outside the four Enforcer words reads 0", "seg14:0x146a");
             s = 0;
         }
@@ -928,7 +928,7 @@ void ship_place(World& w, RosterHost& h, int i) {
             rec(w, R, "seg14:0x1482").shp = 0;
         } else {
             // The store lands 0x7c bytes before the block; the port skips it [DESIGN ADR 0016].
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "seg14:0x1482's store into roster record -1 is skipped", "seg14:0x1482");
         }
         s = 0;
@@ -998,7 +998,7 @@ void pull_relations_to_team(World& w) {
         const std::int16_t T = team_word(mul16(s8(static_cast<std::uint8_t>(K.team)), 9));
         for (int j = 0; j <= roster_last(w); ++j) {
             std::uint8_t& b = roster_byte(K, rosw::kRelation + j);
-            static bool once = false;
+            static LogOnce once;
             const std::int16_t q1 = q16(mul16(sub16(mul16(s8(b), 10), T), 9), 10, once, "seg14:0x161");
             b = lo8(q16(add16(q1, T), 10, once, "seg14:0x16b"));
         }
@@ -1080,7 +1080,7 @@ void add_other_teams(World& w, RosterHost& h, int mode, RosterDraft& draft) {
         for (int k = draft.n; k <= w.opponents; ++k) {
             if (draft.n >= kShipCount) {
                 // The loop has no cap of its own; ship 8 would be the next table [DESIGN ADR 0016].
-                static bool once = false;
+                static LogOnce once;
                 guard_todo(once, "seg14:0x0's other-teams loop past ship 7 stops", "seg14:0x74a");
                 break;
             }
@@ -1091,7 +1091,7 @@ void add_other_teams(World& w, RosterHost& h, int mode, RosterDraft& draft) {
             } else if (!draft.known_roster_set) {
                 // [bp-0xa0] is unwritten in a call-in that skipped the teammates
                 // (verify claim 14); 0 [DESIGN ADR 0016].
-                static bool once = false;
+                static LogOnce once;
                 guard_todo(once, "seg14:0x0's unwritten [bp-0xa0] reads 0", "seg14:0x777");
             }
             if (s != -1) {
@@ -1133,7 +1133,7 @@ void add_enforcers(World& w, RosterHost& h, int mode, RosterDraft& draft) {
                     w.budget_spent = add16(w.budget_spent, 40);
                     ++draft.n;
                 } else {
-                    static bool once = false;
+                    static LogOnce once;
                     guard_todo(once, "the Patrol slot past ship 7 is skipped (verify O13)", "seg14:0x859");
                 }
             }
@@ -1146,7 +1146,7 @@ void add_enforcers(World& w, RosterHost& h, int mode, RosterDraft& draft) {
                     w.budget_spent = add16(w.budget_spent, 50);
                     ++draft.n;
                 } else {
-                    static bool once = false;
+                    static LogOnce once;
                     guard_todo(once, "the Interceptor slot past ship 7 is skipped (verify O13)", "seg14:0x88d");
                 }
             }

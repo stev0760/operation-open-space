@@ -17,11 +17,11 @@ namespace is::world {
 namespace {
 
 // The log-once flags of this file's guards.
-bool g_once_entry = false;       // an entry outside the 80
-bool g_once_record = false;      // a pool-8 record outside the pool's storage
-bool g_once_marks = false;       // a mark past the five below DGROUP:0x6988
-bool g_once_race = false;        // the race classes COURSE FLAG and WALL (M6)
-bool g_once_fire_divide = false;
+LogOnce g_once_entry;   // an entry outside the 80
+LogOnce g_once_record;  // a pool-8 record outside the pool's storage
+LogOnce g_once_marks;   // a mark past the five below DGROUP:0x6988
+LogOnce g_once_race;    // the race classes COURSE FLAG and WALL (M6)
+LogOnce g_once_fire_divide;
 
 constexpr int kBlockDrawKind = 3;     // seg8:0xb76's kind argument [BYTES seg12:0x3c63]
 constexpr int kBlockSlotCold = 1;     // DGROUP:0x39ea, the gate posts' colour sheet [BYTES seg12:0x3a5a]

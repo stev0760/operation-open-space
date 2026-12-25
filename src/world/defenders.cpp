@@ -10,11 +10,12 @@ namespace is::world {
 
 namespace {
 
-struct Once {
-    bool entry = false, word = false, record = false, icon = false, block = false, ship = false;
-    bool gate = false, gate_rec = false, tail_icon = false;
+// The one-time logs, one flag per site.
+struct DefendersLogOnce {
+    LogOnce entry, word, record, icon, block, ship;
+    LogOnce gate, gate_rec, tail_icon;
 };
-Once g_once;
+DefendersLogOnce g_log_once;
 Defender g_scratch_entry{};
 ObjectRecord g_scratch_record{};
 ShipRecord g_scratch_ship{};
@@ -24,18 +25,18 @@ constexpr int kLiteralGate = 12;    // `cmp word [si + 0x5308], 0xc` [BYTES seg8
 
 // Pool `pool` record k, or the zeroed scratch record outside the pool's records [DESIGN ADR 0016
 // decision 2].
-ObjectRecord& rec_or_scratch(World& w, int pool, int k, bool& once, const char* what, const char* at) {
+ObjectRecord& rec_or_scratch(World& w, int pool, int k, LogOnce& once, const char* what, const char* at) {
     if (pool >= 0 && pool < kPoolCount && k >= 0 && k < w.pools.records(pool)) return w.pools.rec(pool, k);
     guard_todo(once, what, at);
     return g_scratch_record = ObjectRecord{};
 }
 ObjectRecord& def_obj(World& w, int k, const char* at) {
-    return rec_or_scratch(w, kPoolDefenders, k, g_once.record, "a pool-2 record outside the pool reads 0", at);
+    return rec_or_scratch(w, kPoolDefenders, k, g_log_once.record, "a pool-2 record outside the pool reads 0", at);
 }
 ShipRecord& ship_or_scratch(World& w, int i, const char* at) {
     if (i >= 0 && i < kShipCount) return w.ships[static_cast<std::size_t>(i)];
     // DGROUP:0x7090 + 0x15a·i past the eight records [DESIGN ADR 0016 decision 2]
-    guard_todo(g_once.ship, "a ship record past the eight of DGROUP:0x7090 reads 0", at);
+    guard_todo(g_log_once.ship, "a ship record past the eight of DGROUP:0x7090 reads 0", at);
     return g_scratch_ship = ShipRecord{};
 }
 
@@ -76,7 +77,7 @@ std::int16_t Defender::word(int off) const {
         default: break;
     }
     // [DESIGN ADR 0016 decision 2]
-    guard_todo(g_once.word, "a defender entry word outside the 0x24 bytes reads 0", "DGROUP:0x52ec");
+    guard_todo(g_log_once.word, "a defender entry word outside the 0x24 bytes reads 0", "DGROUP:0x52ec");
     return 0;
 }
 
@@ -106,19 +107,19 @@ void Defender::set_word(int off, int v) {
         default: break;
     }
     // [DESIGN ADR 0016 decision 2]
-    guard_todo(g_once.word, "a defender entry word outside the 0x24 bytes reads 0", "DGROUP:0x52ec");
+    guard_todo(g_log_once.word, "a defender entry word outside the 0x24 bytes reads 0", "DGROUP:0x52ec");
 }
 
 Defender& DefenderTable::at(int k) {
     if (holds(k)) return e[static_cast<std::size_t>(k)];
     // The brush table DGROUP:0x576c and what follows in the original [DESIGN ADR 0016 decision 2]
-    guard_todo(g_once.entry, "a defender entry past the 32 of DGROUP:0x52ec reads 0", "DGROUP:0x52ec");
+    guard_todo(g_log_once.entry, "a defender entry past the 32 of DGROUP:0x52ec reads 0", "DGROUP:0x52ec");
     return g_scratch_entry = Defender{};
 }
 
 const Defender& DefenderTable::at(int k) const {
     if (holds(k)) return e[static_cast<std::size_t>(k)];
-    guard_todo(g_once.entry, "a defender entry past the 32 of DGROUP:0x52ec reads 0", "DGROUP:0x52ec");
+    guard_todo(g_log_once.entry, "a defender entry past the 32 of DGROUP:0x52ec reads 0", "DGROUP:0x52ec");
     return g_scratch_entry = Defender{};
 }
 
@@ -129,7 +130,7 @@ DefenderTable& defender_table() {
 
 void DefenderHost::gate_exit(int pool, int rec) {
     (void)pool, (void)rec;
-    guard_todo(g_once.gate, "a defender's gate exit seg12:0x2288(2, k) is not bound", "seg8:0x9b31");
+    guard_todo(g_log_once.gate, "a defender's gate exit seg12:0x2288(2, k) is not bound", "seg8:0x9b31");
 }
 
 // ---------------------------------------------------------------- seg10:0x69a
@@ -168,7 +169,7 @@ void launch_defenders(DefenderCtx& c) {
     if (c.demons_gate != 0 || c.defender_launches == 0) return;  // [BYTES seg8:0x9472-0x9480]
     // i < DGROUP:0x9406 (pool 0's in-use count, re-read) [BYTES seg8:0x952c-0x9535]
     for (int i = 0; i < p.in_use(kPoolIcons); ++i) {
-        const ObjectRecord& icon = rec_or_scratch(w, kPoolIcons, i, g_once.icon,
+        const ObjectRecord& icon = rec_or_scratch(w, kPoolIcons, i, g_log_once.icon,
                                                   "an icon record outside pool 0 reads 0", "seg8:0x953b");
         if (icon.state != 0) continue;  // [BYTES seg8:0x953b-0x9544]
         // k = i, i + DGROUP:0x9406, ... < DGROUP:0x92f0, both re-read [BYTES seg8:0x948b-0x9497]
@@ -178,7 +179,7 @@ void launch_defenders(DefenderCtx& c) {
                 // (defenders.md 1.2): the original writes record k past the pool-2 block and, from
                 // k = 32, the entries into the brush table DGROUP:0x576c. No defender is launched
                 // into a record outside the block [DESIGN ADR 0016 decision 2].
-                guard_todo(g_once.block, "a defender launch into a record outside the pool-2 block is refused",
+                guard_todo(g_log_once.block, "a defender launch into a record outside the pool-2 block is refused",
                            "seg8:0x9464");
                 break;
             }
@@ -214,7 +215,7 @@ void launch_warning(DefenderCtx& c, std::int16_t& launch_warned) {
     Pools& p = w.pools;
     if (c.demons_gate != 0 || c.defender_launches == 0) return;  // [BYTES seg8:0x9572-0x957e]
     for (int i = 0; i < p.in_use(kPoolIcons); ++i) {    // [BYTES seg8:0x95bd-0x95c6]
-        const ObjectRecord& icon = rec_or_scratch(w, kPoolIcons, i, g_once.icon,
+        const ObjectRecord& icon = rec_or_scratch(w, kPoolIcons, i, g_log_once.icon,
                                                   "an icon record outside pool 0 reads 0", "seg8:0x95d4");
         if (icon.state != 0 || icon.on_screen == 0) continue;  // [BYTES seg8:0x95d4-0x95e0]
         // k < DGROUP:0x940a, the in-use count [BYTES seg8:0x9587-0x9593]
@@ -347,7 +348,7 @@ void defender_hit_tail(World& w, DefenderTable& t, int tp, int tr, int cp, int c
             ic.killer_rec = static_cast<std::uint8_t>(cr);  // DGROUP:0x57b3
         } else {
             // DGROUP:0x57a8 + 0x23·tr past the eight records [DESIGN ADR 0016 decision 2]
-            guard_todo(g_once.tail_icon, "seg8:0x99ce's icon bytes past the eight records are dropped", "seg8:0x99f5");
+            guard_todo(g_log_once.tail_icon, "seg8:0x99ce's icon bytes past the eight records are dropped", "seg8:0x99f5");
         }
     }
     // k < DGROUP:0x940a, re-read [BYTES seg8:0x9a07-0x9a10]
@@ -417,7 +418,7 @@ void defenders_gate_check(DefenderCtx& c) {
         if (o.on_screen != 0) continue;                           // [BYTES seg8:0x9aee-0x9af3]
         // Pool-12 record target rec / 2 (`cwd; sub ax, dx; sar ax, 1`) [BYTES seg8:0x9b0a-0x9b1a]
         const int g = idiv16(e.target_rec, 2);
-        const ObjectRecord& gate = rec_or_scratch(w, kPoolGateCentres, g, g_once.gate_rec,
+        const ObjectRecord& gate = rec_or_scratch(w, kPoolGateCentres, g, g_log_once.gate_rec,
                                                   "a pool-12 record outside the pool reads 0", "seg8:0x9b1a");
         std::int16_t dx = 0, dy = 0;
         const std::int16_t d = distance_cells(o.x, o.y, gate.x, gate.y, dx, dy);  // seg8:0x285a [BYTES seg8:0x9b1f]

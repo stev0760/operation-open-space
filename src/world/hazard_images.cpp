@@ -42,11 +42,11 @@ constexpr int kRescaleModeBuild = 1;
 constexpr std::int16_t kFirstAngle = 0x10e;  // 270
 constexpr std::int16_t kAngleStep = 0x16;    // 22
 
-bool g_once_no_free = false;      // the log-once flag of the no-free-slot return
-bool g_once_quick = false;        // ... of the quick renderer's stand-in
-bool g_once_unmeasured = false;   // ... of a graphic the Blitter cannot measure
-bool g_once_class_store = false;  // ... of S17 for a class outside the table
-bool g_once_evict_class = false;  // ... of the eviction's class outside the table
+LogOnce g_once_no_free;      // the log-once flag of the no-free-slot return
+LogOnce g_once_quick;        // ... of the quick renderer's stand-in
+LogOnce g_once_unmeasured;   // ... of a graphic the Blitter cannot measure
+LogOnce g_once_class_store;  // ... of S17 for a class outside the table
+LogOnce g_once_evict_class;  // ... of the eviction's class outside the table
 
 // The key of slot kSlotHazardFirst + k; k < kHazardImageSlots on every path (the loops run over
 // k, and a slot from find_hazard_image lies in 0x17 ... 0x1b).

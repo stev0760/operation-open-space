@@ -27,7 +27,7 @@ int dead_ship_marks(HDC q, HDC q2, int k, int sz, shell::Rng& rng, const gfx::La
     const std::int16_t a = lo16(lo16(sz * k) - 3);  // [bp-0xc] [BYTES seg15:0x28bf-0x28c8]
     const std::int16_t b = lo16((sz - 8) * k);      // [bp-0xa] [BYTES seg15:0x28cb-0x28d4]
     if (a == 0 || b == 0) {
-        static bool once = false;  // [DESIGN ADR 0016 decision 4]
+        static base::LogOnce once;  // [DESIGN ADR 0016 decision 4]
         world::guard_todo(once, "seg15:0x28b2's divisor is 0: no marks", "seg15:0x2969");
         if (todo) todo("seg15:0x28b2 skipped: a zero divisor", "seg15:0x2969");
         return 0;

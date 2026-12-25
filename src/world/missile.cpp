@@ -174,7 +174,7 @@ bool aim_at(World& w, const AimToScreen& to_screen, int shift, int P, int R, int
     if (dx == 0) {
         // `idiv dword [bp-0x28]` with sext(dx) = 0 traps in the original: no store, the record's
         // velocity stays [DESIGN ADR 0016 decision 4] (ruling R1) [BYTES seg8:0x358e]
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the aim divides by a zero x distance: no velocity stored", "seg8:0x348e");
         return false;
     }

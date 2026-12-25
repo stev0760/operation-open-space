@@ -16,7 +16,7 @@ namespace {
 // holder word +0x34 of step 8 can name, reads 0 [DESIGN ADR 0016 decision 2].
 std::int16_t team_of(GateExitCtx& c, int ship) {
     if (!ship_ok(ship)) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg12:0x2288's team read for a ship index outside the table", "seg12:0x24a4");
         return 0;
     }

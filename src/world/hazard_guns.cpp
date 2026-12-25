@@ -39,7 +39,7 @@ ObjectRecord& gun(World& w, int r) { return obj(w, kHazardPool, r); }
 // once [DESIGN ADR 0016 decision 2] (the placement and the movers keep a gun's heading in range).
 std::int16_t heading_word(std::int16_t f, bool y_axis) {
     if (f < 0 || f > 15) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a gun's heading outside 0 ... 15 reads the heading table as 0", "seg12:0x613b");
         return 0;
     }
@@ -117,7 +117,7 @@ void gun_smoke(UpdateCtx& c, World& w, GunHost& h, int r) {
     const ObjectRecord& G = gun(w, r);
     const std::optional<std::int16_t> pct = gun_damage_percent(G.damage, G.max_damage);
     if (!pct) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a gun's smoke with max_damage / 2 = 0 (a divide trap) is skipped [DESIGN ADR 0016 decision 4]",
                    "seg12:0x57ed");
         return;
@@ -152,7 +152,7 @@ void fan_push_objects(UpdateCtx& c, World& w, int r, std::int32_t s) {
     const int count = vis ? vis->count : 0;  // DGROUP:0x9146
     for (int k = 0; k < count; ++k) {
         if (k >= kVisibleMax) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the FAN's object loop stops at the visibility list's storage [DESIGN ADR 0016 decision 2]",
                        "seg12:0x5a7f");
             break;
@@ -167,7 +167,7 @@ void fan_push_objects(UpdateCtx& c, World& w, int r, std::int32_t s) {
         if (!(d < kFanReach)) continue;
         const std::optional<VelocityStep> v = fan_object_push(s, d, dx, dy, O.mass);
         if (!v) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the FAN's push on an object of mass -199 ... -1 (a divide trap) is skipped "
                              "[DESIGN ADR 0016 decision 4]",
                        "seg12:0x59c1");
@@ -207,7 +207,7 @@ void reseed_mark(UpdateCtx& c, DustMark& m) {
     const std::int16_t W = c.view.play_w;  // DGROUP:0x90ea
     const std::int16_t H = c.view.play_h;  // DGROUP:0x90ec
     if (W == 0 || H == 0) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a dust mark's reseed with no play area (a divide trap) is skipped "
                          "[DESIGN ADR 0016 decision 4]",
                    "seg12:0x5d06");
@@ -275,7 +275,7 @@ void move_and_draw_mark(UpdateCtx& c, DustMark& m) {
 void fan_dust(UpdateCtx& c, World& w, GunWords& gw, int r, std::int32_t s) {
     for (int k = 0; k < w.dust_mark_count; ++k) {
         if (k >= kDustMarks) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the dust marks past the five below DGROUP:0x6988 are skipped "
                              "[DESIGN ADR 0016 decision 2]",
                        "seg12:0x5d9b");
@@ -342,7 +342,7 @@ void recoil(World& w, int r, std::int16_t mode) {
     const std::optional<std::int16_t> ax = gun_recoil(heading_word(G.frame, false), G.mass, mode);
     const std::optional<std::int16_t> ay = gun_recoil(heading_word(G.frame, true), G.mass, mode);
     if (!ax || !ay) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a gun's recoil with mass 0 (a divide trap) is skipped [DESIGN ADR 0016 decision 4]",
                    "seg12:0x6142");
     }
@@ -510,21 +510,21 @@ void GunHost::smoke(UpdateCtx& c, int pool, int rec, int arg) { c.host.puff(pool
 
 std::int16_t GunHost::race_target(UpdateCtx& c, World& w, int r) {
     (void)c, (void)w, (void)r;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a gun's race target (seg4:0x8c80), M6: none", "seg12:0x6714");
     return -1;
 }
 
 std::int16_t GunHost::race_aim(UpdateCtx& c, World& w, int r, int target_rec, std::int16_t frame) {
     (void)c, (void)w, (void)r, (void)target_rec;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a gun's race aim, M6: the heading kept", "seg12:0x6902");
     return frame;
 }
 
 std::int16_t GunHost::race_fire_range(UpdateCtx& c, World& w, int r) {
     (void)c, (void)w, (void)r;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a gun's race fire range, M6: 0", "seg12:0x5fd5");
     return 0;
 }
@@ -539,7 +539,7 @@ GunHost& default_gun_host() {
 void move_gun_hazard(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
     MoverScope scope(c.host, c);
     if (r < 0 || r >= w.pools.records(kHazardPool) || r >= kPool8Max) {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a gun record outside pool 8's storage is not moved [DESIGN ADR 0016 decision 2]",
                    "seg12:0x5636");
         return;
@@ -636,7 +636,7 @@ std::int16_t turn_gun(std::int16_t hazard_x, std::int16_t hazard_y, std::int16_t
     } else if (mode == kAimAway) {
         b = direction16(sub16(0, dy), sub16(0, dx));
     } else {
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg12:0x67e8 with a mode other than 2 and 5 keeps the heading [DESIGN ADR 0016 decision 1]",
                    "seg12:0x689d");
         return frame;

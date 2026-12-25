@@ -5,7 +5,7 @@
 #pragma once
 
 #include <functional>
-#include <map>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -13,25 +13,43 @@ namespace is::base {
 
 using GuardTodo = std::function<void(const std::string& what, const char* address)>;
 
+// One site's log-once flag. It reaches nothing but a log call, so it may stay static.
+class LogOnce {
+public:
+    // True on the first call only.
+    bool first() { return !std::exchange(said_, true); }
+
+private:
+    bool said_ = false;
+};
+
+// The same for a helper that serves many texts: true on the first call for each key.
+class LogOncePerText {
+public:
+    bool first(const std::string& key) { return said_.insert(key).second; }
+
+private:
+    std::set<std::string> said_;
+};
+
 // The sink's one slot; callers use set_guard_todo and guard_todo.
 inline GuardTodo& guard_sink() {
-    static GuardTodo f;
-    return f;
+    static GuardTodo g_guard_sink;
+    return g_guard_sink;
 }
 inline void set_guard_todo(GuardTodo f) { guard_sink() = std::move(f); }
 
-// Logs (what, address) the first time `once` is false, then sets it.
-inline void guard_todo(bool& once, const char* what, const char* address) {
-    if (once) return;
-    once = true;
-    if (guard_sink()) guard_sink()(what, address);
+// Logs (what, address) the first time for `once`. Without a sink nothing is logged, and the first
+// time is used up all the same.
+inline void guard_todo(LogOnce& once, const char* what, const char* address) {
+    if (once.first() && guard_sink()) guard_sink()(what, address);
 }
 
-// The same with the flag kept here, one per (address, what), for a helper that serves many
+// The same with the memory kept here, by (address, what), for a helper that serves many
 // addresses.
 inline void guard_todo_site(const char* what, const char* address) {
-    static std::map<std::string, bool> once;
-    guard_todo(once[std::string(address) + what], what, address);
+    static LogOncePerText once;
+    if (once.first(std::string(address) + what) && guard_sink()) guard_sink()(what, address);
 }
 
 }  // namespace is::base

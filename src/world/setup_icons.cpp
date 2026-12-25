@@ -17,7 +17,7 @@ namespace {
 // seg9:0xac4(n, inc): bit n of the record's bitmap +0x1e2; inc first increments DGROUP:0x9200.
 bool captured(World& w, int16_t n, bool inc) {
     if (inc) w.icon_number = add16(w.icon_number, 1);
-    const DirView d = dv(w);
+    const DirView d = directory_view(w);
     const int16_t byte = idiv16(n, 8);  // sar with the sign fix: n / 8
     if (byte < 0 || nav::kDirIconsTaken + byte >= static_cast<int>(kDirRecordSize)) return false;
     return (d.b[static_cast<std::size_t>(nav::kDirIconsTaken + byte)] & (1u << (imod16(n, 8) & 7))) != 0;
@@ -27,8 +27,8 @@ bool captured(World& w, int16_t n, bool inc) {
 // seg9:0x99a seg9:0x9a0].
 int free_slot(World& w) {
     for (int s = 0; s < w.pools.in_use(kPoolIcons); ++s)
-        if (rec(w, kPoolIcons, s).state != 0) return s;
-    dv(w).at(nav::kDirState) = 1;
+        if (pool_object(w, kPoolIcons, s).state != 0) return s;
+    directory_view(w).at(nav::kDirState) = 1;
     w.icon_tries = add16(w.icon_tries, 1);
     return -1;
 }
@@ -43,9 +43,9 @@ void activate(World& w, SetupHost& h, int s, const std::string& name) {
         ir.killer_rec = 0xff;
         ir.killer_pool = 0xff;
         ir.shattered = 0;
-        DirView d = dv(w);
+        DirView d = directory_view(w);
         if (d.w(nav::kDirIconDamage + 2 * s) < 0) d.set_w(nav::kDirIconDamage + 2 * s, 0);
-        ObjectRecord& r = rec(w, kPoolIcons, s);
+        ObjectRecord& r = pool_object(w, kPoolIcons, s);
         r.damage = d.w(nav::kDirIconDamage + 2 * s);
         ir.number = sub16(w.icon_number, 1);
         ir.name = name;
@@ -55,7 +55,7 @@ void activate(World& w, SetupHost& h, int s, const std::string& name) {
         r.vy = static_cast<int16_t>(mod16_or_zero(h.rng.rand(), 60) - 30);
         w.icons_placed = add16(w.icons_placed, 1);
     } else {
-        dv(w).at(nav::kDirState) = 1;
+        directory_view(w).at(nav::kDirState) = 1;
     }
     w.icon_tries = add16(w.icon_tries, 1);
 }
@@ -121,17 +121,17 @@ bool blank_cell(const StripCell& c) {
 
 void fill_icons(World& w, SetupHost& h) {
     // seg9:0xb2a [BYTES seg9:0xb2a seg9:0xbf5 seg9:0xbf7]
-    DirView d = dv(w);
+    DirView d = directory_view(w);
     for (int s = 0; s < w.pools.in_use(kPoolIcons); ++s) {
         if (s < kIconRecords) w.icons[static_cast<std::size_t>(s)].number = -1;
-        ObjectRecord& r = rec(w, kPoolIcons, s);
+        ObjectRecord& r = pool_object(w, kPoolIcons, s);
         if (w.added != 0) {
             r.damage = -1;
             d.set_w(nav::kDirIconDamage + 2 * s, r.damage);
         }
         r.state = 1;
     }
-    for (int s = 0; s < w.pools.in_use(1); ++s) rec(w, 1, s).state = 1;
+    for (int s = 0; s < w.pools.in_use(1); ++s) pool_object(w, 1, s).state = 1;
     if (w.added != 0) {
         d.at(nav::kDir1d1) = 0;
         d.set_w(nav::kDirCaptured, 0);
@@ -158,9 +158,9 @@ void fill_icons(World& w, SetupHost& h) {
     w.icons_b = w.icons_a;
     w.icons_c = w.icons_a;
     w.icon_limit = 8;
-    say(h, "world: icons seg9:0x0 " + std::to_string(w.icons_a) + " of " +
-               std::to_string(w.icon_tries) + " candidates, " + std::to_string(w.icons_placed) +
-               " placed, icon number " + std::to_string(w.icon_number));
+    log_setup(h, "world: icons seg9:0x0 " + std::to_string(w.icons_a) + " of " +
+                     std::to_string(w.icon_tries) + " candidates, " + std::to_string(w.icons_placed) +
+                     " placed, icon number " + std::to_string(w.icon_number));
 }
 
 }  // namespace is::world

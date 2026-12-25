@@ -17,28 +17,26 @@ namespace is::world {
 namespace {
 
 // The log once of a host default or an M5 part (ruling R3).
-void log_once(RescaleHost& h, bool& once, const char* what, const char* address) {
-    if (once) return;
-    once = true;
-    h.todo(what, address);
+void log_once(RescaleHost& h, LogOnce& once, const char* what, const char* address) {
+    if (once.first()) h.todo(what, address);
 }
 
-bool g_once_slot_range = false;
-bool g_once_unmeasured = false;
-bool g_once_create = false;
-bool g_once_fragment = false;
-bool g_once_pool = false;
-bool g_once_record = false;
-bool g_once_ship = false;
-bool g_once_roster = false;
-bool g_once_design = false;
-bool g_once_design04 = false;
-bool g_once_pool8 = false;
-bool g_once_kind = false;
-bool g_once_hazard = false;
-bool g_once_weapon = false;
-bool g_once_builder[13] = {};
-bool g_once_ini_size = false;
+LogOnce g_once_slot_range;
+LogOnce g_once_unmeasured;
+LogOnce g_once_create;
+LogOnce g_once_fragment;
+LogOnce g_once_pool;
+LogOnce g_once_record;
+LogOnce g_once_ship;
+LogOnce g_once_roster;
+LogOnce g_once_design;
+LogOnce g_once_design04;
+LogOnce g_once_pool8;
+LogOnce g_once_kind;
+LogOnce g_once_hazard;
+LogOnce g_once_weapon;
+LogOnce g_once_builder[13];
+LogOnce g_once_ini_size;
 
 // One axis of stretch_index: the source indices each destination index takes, a contiguous run
 // [first, last] (a single index unless a WHITEONBLACK shrink ORs a run).

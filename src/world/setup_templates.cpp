@@ -7,7 +7,7 @@
 namespace is::world {
 
 // (side << Size) >> 1 [BYTES seg10:0xbbd].
-int16_t side(const World& w, int c) { return sprite_side(static_cast<int16_t>(c), w.size); }
+int16_t scaled_side(const World& w, int c) { return sprite_side(static_cast<int16_t>(c), w.size); }
 
 namespace {
 
@@ -16,9 +16,9 @@ void template_icons(World& w) {
     Pools& p = w.pools;
     for (int i = 0; i < p.allocated(0); ++i) {
         ObjectRecord& r = p.rec(0, i);
-        r.size = side(w, 32);
+        r.size = scaled_side(w, 32);
         r.extent = 256;
-        r.gap = side(w, 6);
+        r.gap = scaled_side(w, 6);
         r.frame = static_cast<int16_t>(i);
         r.mass = 160;
         r.hit_sound = 0x12;
@@ -34,8 +34,8 @@ void template_icon_fragments(World& w) {
     Pools& p = w.pools;
     for (int i = 0; i < p.allocated(1); ++i) {
         ObjectRecord& r = p.rec(1, i);
-        r.size = side(w, 20);
-        r.gap = side(w, 6);
+        r.size = scaled_side(w, 20);
+        r.gap = scaled_side(w, 6);
         r.extent = 160;
         r.mass = 60;
         r.hit_sound = 0x12;
@@ -58,8 +58,8 @@ void template_defenders(World& w) {
     Pools& p = w.pools;
     for (int i = 0; i < p.allocated(2); ++i) {
         ObjectRecord& r = p.rec(2, i);
-        r.size = side(w, 14);
-        r.gap = side(w, 2);
+        r.size = scaled_side(w, 14);
+        r.gap = scaled_side(w, 2);
         r.extent = 104;
         r.mass = 55;
         r.blast_size = 0;
@@ -79,19 +79,19 @@ void template_rocks(World& w) {
     for (int i = 0; i < rocks && i < p.records(kPoolRocks); ++i) {
         ObjectRecord& r = p.rec(kPoolRocks, i);
         if (i < sub16(rocks, w.small_rocks)) {  // big rocks
-            r.size = side(w, 44);
+            r.size = scaled_side(w, 44);
             r.extent = 344;
             r.mass = 1400;
             r.radar_draw.set(kRadarBig);
             r.max_damage = 60;
-            r.gap = side(w, 4);
+            r.gap = scaled_side(w, 4);
         } else {  // small rocks
-            r.size = side(w, 22);
+            r.size = scaled_side(w, 22);
             r.extent = 168;
             r.mass = 350;
             r.radar_draw.set(kRadarSmall);
             r.max_damage = 200;
-            r.gap = side(w, 4);
+            r.gap = scaled_side(w, 4);
             if (w.size == 2) r.gap = 4;
             if (w.size == 1 && w.small_rocks_aliased != 0) r.gap = 2;
             if (w.size == 0 && w.small_rocks_aliased != 0) r.gap = 1;
@@ -112,9 +112,9 @@ void template_fuel_tanks(World& w) {
     const int16_t c4 = w.meal == 0 ? 36 : 30, g4 = w.meal == 0 ? 6 : 4;
     for (int i = 0; i < p.allocated(kPool4); ++i) {
         ObjectRecord& r = p.rec(kPool4, i);
-        r.size = side(w, c4);
+        r.size = scaled_side(w, c4);
         r.extent = shl16(c4, 3);
-        r.gap = side(w, g4);
+        r.gap = scaled_side(w, g4);
         r.mass = 110;
         r.hit_sound = 0x1e;
         r.radar_color.set(0x000000ff);
@@ -166,9 +166,9 @@ void template_missiles(World& w) {
 void template_ambulance(World& w) {
     Pools& p = w.pools;
     ObjectRecord& r = p.rec(7, 0);
-    r.size = side(w, 40);
+    r.size = scaled_side(w, 40);
     r.extent = 320;
-    r.gap = side(w, 6);
+    r.gap = scaled_side(w, 6);
     r.mass = 800;
     r.hit_sound = 8;
     r.state = 1;
@@ -198,9 +198,9 @@ void template_viruses(World& w) {
     Pools& p = w.pools;
     for (int i = 0; i < p.allocated(kPool9); ++i) {
         ObjectRecord& r = p.rec(kPool9, i);
-        r.size = side(w, 38);
+        r.size = scaled_side(w, 38);
         r.extent = 296;
-        r.gap = side(w, 4);
+        r.gap = scaled_side(w, 4);
         r.mass = 360;
         r.state = 1;
         r.hit_sound = 0x12;
@@ -221,9 +221,9 @@ void template_hooks(World& w) {
     Pools& p = w.pools;
     for (int i = 0; i < p.allocated(10); ++i) {
         ObjectRecord& r = p.rec(10, i);
-        r.size = side(w, 12);
+        r.size = scaled_side(w, 12);
         r.extent = 96;
-        r.gap = side(w, 6);
+        r.gap = scaled_side(w, 6);
         r.vx = 0;
         r.vy = 0;
         r.mass = 11;
@@ -246,7 +246,7 @@ void template_pods(World& w) {
     Pools& p = w.pools;
     for (int i = 0; i < p.allocated(11); ++i) {
         ObjectRecord& r = p.rec(11, i);
-        r.gap = side(w, 4);
+        r.gap = scaled_side(w, 4);
         r.mass = 101;
         r.state = 1;
         r.hit_sound = 0x12;

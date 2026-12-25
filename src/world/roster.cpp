@@ -3,6 +3,7 @@
 #include "world/roster.h"
 
 #include "base/arith16.h"
+#include "base/guard.h"
 #include "world/purchases.h"
 
 #include <algorithm>
@@ -23,18 +24,10 @@ namespace is::world {
 
 namespace {
 
-RosterTodo& todo_fn() {
-    static RosterTodo f;
-    return f;
-}
+// The log of a routine this file does not port, at every call; the program's sink keeps each
+// line to once [DESIGN].
 void todo(const std::string& what, const char* address) {
-    if (todo_fn()) todo_fn()(what, address);
-}
-// A fallback's one-time log: `once` is the site's own flag [DESIGN ADR 0014 decision 11].
-void fallback_once(bool& once, const char* what, const char* address) {
-    if (once) return;
-    once = true;
-    todo(what, address);
+    if (base::guard_sink()) base::guard_sink()(what, address);
 }
 
 PurchasePass& purchase_fn() {
@@ -139,8 +132,6 @@ void repair_fallback(World& w, int i, int k) {
 
 }  // namespace
 
-void set_roster_todo(RosterTodo f) { todo_fn() = std::move(f); }
-
 // ---------------------------------------------------------------- the block
 
 int roster_last(const World& w) { return static_cast<int>(w.roster.size()) - 1; }
@@ -186,14 +177,14 @@ RosterRecord roster_from_bytes(const std::uint8_t* p) {
 bool ship_accepted(const World& w, const fmt::MasterShp& ships, const fmt::MasterBod& bodies, int v) {
     if (w.plus != 0) return true;  // [BYTES seg14:0x4567 seg14:0x456c]
     if (v < 0 || v >= static_cast<int>(ships.records.size())) {  // [DESIGN ADR 0014 decision 11]
-        static bool once = false;
-        fallback_once(once, "an SHP index outside MASTER.SHP is accepted", "seg14:0x455c");
+        static LogOnce once;
+        guard_todo(once, "an SHP index outside MASTER.SHP is accepted", "seg14:0x455c");
         return true;
     }
     const std::uint16_t body = ships.records[static_cast<std::size_t>(v)].body;  // SHP +0x21
     if (body >= bodies.records.size()) {  // [DESIGN ADR 0014 decision 11] (roster.h)
-        static bool once = false;
-        fallback_once(once, "a body index outside MASTER.BOD is accepted", "seg14:0x4574");
+        static LogOnce once;
+        guard_todo(once, "a body index outside MASTER.BOD is accepted", "seg14:0x4574");
         return true;
     }
     // MASTER.BOD word +0x21 of that body (record 0x2c bytes at far DGROUP:0x6e1c) [BYTES
@@ -213,8 +204,8 @@ MainShipPick pick_main_ship(World& w, const fmt::MasterShp& ships, const fmt::Ma
     // the original; the port consumes the rand() alone [DESIGN ADR 0014 decision 11].
     (void)rng.rand();
     if (count == 1) {
-        static bool once = false;
-        fallback_once(once, "a one-record MASTER.SHP: the rand() % 0 dropped", "seg14:0x231d");
+        static LogOnce once;
+        guard_todo(once, "a one-record MASTER.SHP: the rand() % 0 dropped", "seg14:0x231d");
     }
     std::int16_t best = -1000;  // [BYTES seg14:0x2325]
     if (w.player_roster > roster_last(w)) w.player_roster = 0;  // signed `jle` [BYTES seg14:0x232a-0x2333]
@@ -319,8 +310,8 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
         // seg14:0x232-0x438 [BYTES seg14:0x232]. A later wave without a block cannot happen in
         // the original; the port treats it as the fresh path [DESIGN ADR 0014 decision 11].
         if (w.wave > 1) {
-            static bool once = false;
-            fallback_once(once, "a later wave without a roster block takes the fresh path", "seg14:0x232");
+            static LogOnce once;
+            guard_todo(once, "a later wave without a roster block takes the fresh path", "seg14:0x232");
         }
         out.fresh_roster = true;
         w.player_roster = 0;  // DGROUP:0x931c [BYTES seg14:0x23e seg14:0x240]
@@ -374,8 +365,8 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
     // A negative index reads record 0 [DESIGN ADR 0014 decision 11]; an empty MASTER.SHP has none.
     if (out.shp_index < 0 || out.shp_index >= count) {
         if (count > 0) {
-            static bool once = false;
-            fallback_once(once, "a negative SHP index reads record 0", "seg14:0x1457");
+            static LogOnce once;
+            guard_todo(once, "a negative SHP index reads record 0", "seg14:0x1457");
         }
         out.shp_index = count > 0 ? 0 : -1;
     }
@@ -448,7 +439,7 @@ void give_first_order(World& w, int i) {
         S.order = 4;
         S.order_pool = 14;
         S.order_rec = i == w.player ? std::int16_t{1} : w.player;
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "seg14:0x16ae seg3:0xf4(i, 14, ...) in a duel wave (M6)", "seg14:0x16ae");
         S.order_by = static_cast<std::int16_t>(i);
     }
@@ -539,7 +530,7 @@ void load_relations(World& w, int i, const RosterRecord* r) {
             for (int k = 0; k < 3; ++k) {
                 const int x = 3 * team + k;
                 if (x < 0 || x >= static_cast<int>(w.killers.size())) {
-                    static bool once = false;
+                    static LogOnce once;
                     guard_todo(once, "DGROUP:0x4eec + 2·(3·team + k) outside 8 x 3 reads -1", "seg14:0x1884");
                     continue;
                 }
@@ -686,8 +677,8 @@ void roster_from_ship(World& w, int i, RosterUpdate& u) {
     RosterRecord* rp = roster_at(w, R);
     // The callers test +0xd6 != -1; an index the block lacks is skipped [DESIGN ADR 0014 decision 11].
     if (!rp) {
-        static bool once = false;
-        if (R != -1) fallback_once(once, "a ship's +0xd6 outside the roster: no write-back", "seg9:0x2b5d");
+        static LogOnce once;
+        if (R != -1) guard_todo(once, "a ship's +0xd6 outside the roster: no write-back", "seg9:0x2b5d");
         return;
     }
     RosterRecord& r = *rp;
@@ -774,8 +765,8 @@ void roster_ratings(World& w, const fmt::MasterShp& ships) {
         if (s >= 0 && s < static_cast<int>(ships.records.size())) {
             att = s8(ships.records[static_cast<std::size_t>(s)].to_enemies);
         } else {
-            static bool once = false;
-            fallback_once(once, "an SHP index outside MASTER.SHP reads byte 0", "seg9:0x2e97");
+            static LogOnce once;
+            guard_todo(once, "an SHP index outside MASTER.SHP reads byte 0", "seg9:0x2e97");
         }
         std::int16_t m = sub16(att, w.violence_class);  // seg9:0x88ba abs [BYTES seg9:0x2efb seg9:0x2f00]
         if (m < 0) m = sub16(0, m);

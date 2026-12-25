@@ -13,7 +13,7 @@ namespace is::world {
 // The pool-8 side table word DGROUP:0x3d50 + 0x34·rec + off; past the table 0 [DESIGN ADR 0016].
 std::int16_t pool8_word(PilotCtx& c, int rec, int off) {
     if (rec >= 0 && rec < kPool8Max) return c.w.pool8[static_cast<std::size_t>(rec)].w[static_cast<std::size_t>(off / 2)];
-    guard_todo(g_once.obj, "a pool-8 side-table index past the table", "DGROUP:0x3d50");
+    guard_todo(pilot_log_once.obj, "a pool-8 side-table index past the table", "DGROUP:0x3d50");
     return 0;
 }
 
@@ -176,7 +176,7 @@ void hazard_step(PilotCtx& c, int i) {
     const Rect16 box = rect16(own.x - 0x320, own.y - 0x320, own.x + own.size + 0x320, own.y + own.size + 0x320);
     const int g = idiv16(P.goal_rec(), 2);
     if (g < 0 || g >= kMaxGates) {
-        guard_todo(g_once.obj, "a gate index outside the gate table", "seg4:0x54d3");
+        guard_todo(pilot_log_once.obj, "a gate index outside the gate table", "seg4:0x54d3");
         return;
     }
     if (!intersect(c.w.gate[static_cast<std::size_t>(g)].beam, box)) return;

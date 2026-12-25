@@ -68,7 +68,7 @@ public:
                 // [bp-0x76]; the port leaves the DC's own brush, as a failed CreatePatternBrush
                 // does (see SceneGdi::pattern) [DESIGN ADR 0016 decision 1] (review M7).
                 if (o.pattern == Pattern::kNone) {
-                    static bool once = false;
+                    static base::LogOnce once;
                     gfx::guard_todo(once, "scene pattern f21 >= 100 other than 100 / 120: the unwritten bitmap",
                                     "ISPACE.DLL seg8:0x3508");
                 }
@@ -233,7 +233,7 @@ Conditions read_devices() {
         // [DESIGN ADR 0016 decision 1] (review M7).
         WAVEOUTCAPSA caps{};
         if (waveOutGetDevCapsA(0, &caps, sizeof caps) != MMSYSERR_NOERROR) {  // [BYTES ISPACE.DLL seg8:0x5df9]
-            static bool once = false;
+            static base::LogOnce once;
             gfx::guard_todo(once, "waveOutGetDevCaps failed: the sound card's caps read 0", "ISPACE.DLL seg8:0x5df9");
         }
         s.wave_support = caps.dwSupport;

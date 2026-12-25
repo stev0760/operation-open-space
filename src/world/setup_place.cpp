@@ -39,7 +39,7 @@ int16_t random_coord(shell::Rng& rng, int16_t cells) {
 
 bool in_place_range(const SpecialPlace& p, int k) { return p.first <= k && k < p.end; }
 
-bool g_once_race_position = false;  // a race hazard's position seg9:0x225a, log-once (ruling R3)
+LogOnce g_once_race_position;  // a race hazard's position seg9:0x225a, log-once (ruling R3)
 
 }  // namespace
 
@@ -55,7 +55,7 @@ Rect16 centre_exclusion(const World& w) {
 
 void place_rock(World& w, shell::Rng& rng, int i) {
     // seg10:0x864 [BYTES seg10:0x8e4-0x994]
-    ObjectRecord& r = rec(w, kPoolRocks, i);
+    ObjectRecord& r = pool_object(w, kPoolRocks, i);
     const Rect16 ex = centre_exclusion(w);
     do {
         r.charge = 0;
@@ -75,7 +75,7 @@ void place_rock(World& w, shell::Rng& rng, int i) {
 
 void place_pool9(World& w, shell::Rng& rng, int i) {
     // seg10:0xa26 [BYTES seg10:0xa3a-0xaf3]
-    ObjectRecord& r = rec(w, kPool9, i);
+    ObjectRecord& r = pool_object(w, kPool9, i);
     const Rect16 ex = centre_exclusion(w);
     do {
         r.x = random_coord(rng, kWorldCells);
@@ -94,7 +94,7 @@ void place_pool4(World& w, shell::Rng& rng, int i) {
     const Rect16 ex = centre_exclusion(w);
     bool again = true;
     while (again) {
-        ObjectRecord& r = rec(w, kPool4, i);
+        ObjectRecord& r = pool_object(w, kPool4, i);
         r.x = random_coord(rng, kWorldCells);
         r.y = random_coord(rng, kWorldCells);
         off_screen(r);
@@ -119,11 +119,11 @@ void place_pool4(World& w, shell::Rng& rng, int i) {
                                                     {16, 0},  {15, 6},   {11, 11},  {6, 15},   {0, 16},
                                                     {-6, 16}, {-11, 11}, {-15, 6},  {-16, 0},  {-15, -6},
                                                     {-11, -11}, {-6, -15}};
-            ObjectRecord& r0 = rec(w, kPool4, 0);
+            ObjectRecord& r0 = pool_object(w, kPool4, 0);
             r0.vy = 0;
             r0.vx = r0.vy;
             for (int k = 1; k < 17; ++k) {
-                ObjectRecord& q = rec(w, kPool4, k);
+                ObjectRecord& q = pool_object(w, kPool4, k);
                 q.y = imod16(add16(mul16(kOff[k][0], 208), r0.y), shl16(kWorldCells, 3));
                 q.x = imod16(add16(mul16(kOff[k][1], 208), r0.x), shl16(kWorldCells, 3));
                 q.vy = 0;
@@ -135,7 +135,7 @@ void place_pool4(World& w, shell::Rng& rng, int i) {
 
 void place_icon(World& w, shell::Rng& rng, int i) {
     // seg10:0x736 [BYTES seg10:0x736 seg10:0x757 seg10:0x776]
-    ObjectRecord& r = rec(w, kPoolIcons, i);
+    ObjectRecord& r = pool_object(w, kPoolIcons, i);
     const Rect16 ex = centre_exclusion(w);
     do {
         r.fixed = 0;
@@ -169,12 +169,12 @@ void set_post_record(World& w, shell::Rng& rng, GatePlacement& s, ObjectRecord& 
         s.y = mul16(add16(mod16_or_zero(rng.rand(), sub16(s.cells_y, 60)), 30), 8);
     }
     r.state = 0;
-    r.gap = side(w, 6);
+    r.gap = scaled_side(w, 6);
     r.flame = 2;
     r.fixed = 1;
     w.pool8[static_cast<std::size_t>(k)].at(HazardEntryLayout::kClass) = -1;
     r.mass = 0xdac;
-    r.size = side(w, 34);
+    r.size = scaled_side(w, 34);
     r.extent = 272;
     r.hit_sound = 8;
     r.radar_brush = 1;
@@ -354,19 +354,19 @@ void set_block_record(World& w, const GatePlacement& s, ObjectRecord& r, Pool8En
     e.at(HazardEntryLayout::kWeapon) = hazard_class(w, cls).weapon;
     e.at(HazardEntryLayout::kClass) = cls;
     if (cls == 3) {
-        r.gap = side(w, 4);
-        r.size = side(w, 14);
+        r.gap = scaled_side(w, 4);
+        r.size = scaled_side(w, 14);
         r.extent = 0x70;
         r.max_damage = 12000;
         r.blast_size = 0;
     } else {
         if (cls == 4) {
-            r.gap = side(w, 4);
-            r.size = side(w, 20);
+            r.gap = scaled_side(w, 4);
+            r.size = scaled_side(w, 20);
             r.extent = 0x98;
         } else {
-            r.gap = side(w, 6);
-            r.size = side(w, 34);
+            r.gap = scaled_side(w, 6);
+            r.size = scaled_side(w, 34);
             r.extent = 0x110;
         }
         r.max_damage = 120;
@@ -462,7 +462,7 @@ void place_hazards(World& w, SetupHost& h, GatePlacement& s) {
         r.x = s.x;
         r.y = s.y;
         r.state = 0;
-        r.gap = side(w, 5);
+        r.gap = scaled_side(w, 5);
         r.fixed = 1;
         if (k < add16(s.n_posts, w.categories[2]))
             set_block_record(w, s, r, e, k);
@@ -529,7 +529,7 @@ void store_gates_and_hazards(World& w, GatePlacement& s) {
 void place_gates(World& w, SetupHost& h) {
     // seg9:0x10d4 [BYTES seg9:0x10d4 seg9:0x11e7 seg9:0x1218 seg9:0x18b8 seg9:0x18cc seg9:0x1aaf
     // seg9:0x1be0]
-    GatePlacement s{dv(w)};
+    GatePlacement s{directory_view(w)};
     s.n_posts = mul16(w.gates, 2);
     place_gate_posts(w, h.rng, s);
     // seg9:0x4896 (places.h). Its view-origin copies DGROUP:0x240c / 0x2410 are not handed to
@@ -618,7 +618,7 @@ void place(World& w, SetupHost& h) {
     w.tank_mover_on = 1;
     for (int i = 0; i < p.in_use(kPool4); ++i) place_pool4(w, h.rng, i);     // [BYTES seg9:0x6843]
     place_gates(w, h);                                                         // [BYTES seg9:0x6854]
-    w.clock = now_of(h);                                                  // [BYTES seg9:0x6859]
+    w.clock = setup_now(h);                                               // [BYTES seg9:0x6859]
     p.set_in_use(7, 0);
     ambulance_placement(ambulance_state());  // DGROUP:0x9e5b, 0x9e4b, 0x9e45 = 0 [BYTES seg9:0x6865-0x686d] (M4 s3 fixer)
     w.amb_state = 10;
@@ -660,9 +660,9 @@ void place(World& w, SetupHost& h) {
     shift_words().saved_mode = w.play_mode;
     // DGROUP:0x92e4 stays set through the restored first wave: seg9:0x6cc4 clears it at the
     // debriefing entry (wave_end.cpp debrief_entry) [BYTES seg9:0x6ceb] (M4 s3 ROSTER).
-    say(h, "world: placement seg9:0x6624 wave " + std::to_string(w.wave) + ", gate 0 at (" +
-               std::to_string(p.rec(kPoolGatePosts, 0).x) + ", " + std::to_string(p.rec(kPoolGatePosts, 0).y) +
-               "), " + std::to_string(p.in_use(kPoolRocks)) + " rocks");
+    log_setup(h, "world: placement seg9:0x6624 wave " + std::to_string(w.wave) + ", gate 0 at (" +
+                     std::to_string(p.rec(kPoolGatePosts, 0).x) + ", " + std::to_string(p.rec(kPoolGatePosts, 0).y) +
+                     "), " + std::to_string(p.in_use(kPoolRocks)) + " rocks");
 }
 
 }  // namespace is::world

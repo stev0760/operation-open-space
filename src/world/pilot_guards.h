@@ -15,12 +15,20 @@ namespace is::world {
 // that share an internal header, or a file alone, names a type of its own as Owner and so has a
 // scratch of its own: its routines keep the reference across calls into the other files.
 template <class Owner>
-ShipRecord& ship_or_zero(PilotCtx& c, int j, bool& once, const char* address) {
+ShipRecord& ship_or_zero(PilotCtx& c, int j, base::LogOnce& once, const char* address) {
     if (ship_ok(j)) return c.s(j);
     static ShipRecord zero;
     zero = ShipRecord{};
     base::guard_todo(once, "a ship index outside the ship table", address);
     return zero;
+}
+
+// The last ship index DGROUP:0x9316 as a loop bound over the ship table: past 7 the original's
+// loops read other DGROUP blocks; the port stops at 7 [DESIGN ADR 0016 decision 2].
+inline int last_ship_bound(std::int16_t last_ship, base::LogOnce& once, const char* address) {
+    if (last_ship < kShipCount) return last_ship;
+    base::guard_todo(once, "DGROUP:0x9316 past the ship table", address);
+    return kShipCount - 1;
 }
 
 // seg8:0x285a from object `first` to object `second` (pushed in that order), in cells.

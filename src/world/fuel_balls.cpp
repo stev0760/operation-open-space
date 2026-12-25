@@ -24,7 +24,7 @@ std::function<CollideGlobals*()>& tables_fn() {
     return f;
 }
 
-bool g_once_sound = false;
+LogOnce g_once_sound;
 
 }  // namespace
 
@@ -38,7 +38,7 @@ void FuelHost::sound(int id, int pool, int rec, int mode) {
 Pool5Entry& pool5_entry(CollideGlobals& c, int r) {
     if (r >= 0 && r < kPool5Table && r < static_cast<int>(c.pool5.size())) return c.pool5[ix(r)];
     static Pool5Entry scratch;
-    static bool once = false;
+    static LogOnce once;
     guard_todo(once, "a pool-5 table index outside its 11 entries", "DGROUP:0x5a4c");  // [DESIGN ADR 0016 decision 2]
     return scratch = Pool5Entry{};
 }
@@ -67,7 +67,7 @@ int pool5_free_record(Pools& p, CollideGlobals& c, int pool) {
         if (r >= kPool5Table) {
             // The original goes on into DGROUP:0x5b28 and DGROUP:0x6038 (s7-fuel.md Port plan 1,
             // Open items); the port makes no ball [DESIGN ADR 0016 decisions 2 and 3] (ruling R2).
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "a pool-5 ball past the 11 table entries (no ball made)", "DGROUP:0x5a4c");
             return -1;
         }
@@ -262,7 +262,7 @@ void heating(UpdateCtx& c, World& w, int r, int hp, int hr) {
         // The icon words of a record past the eight lie in the smoke table: the read gives 0 and
         // the writes are lost, and the ignite seg7:0x477e, whose image slot 14 + i would pass
         // the eight flame slots, is not made [DESIGN ADR 0016 decision 2].
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "the mass-160 branch's icon index outside the eight icons", "seg7:0x45c9");
         return;
     }
@@ -296,7 +296,7 @@ void move_pool5(UpdateCtx& c, World& w) {
     for (int r = 0; r < p.in_use(P5); ++r) {
         if (r >= p.records(P5)) break;  // [DESIGN] storage bound
         if (r >= kPool5Table) {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the pool-5 mover past the 11 table entries", "seg7:0x4745");  // [DESIGN ADR 0016 decisions 2 and 3] (ruling R2)
             break;
         }
@@ -335,7 +335,7 @@ void move_pool5(UpdateCtx& c, World& w) {
         if (slot >= 0) {
             h.draw_sprite(pool_rec(P5, r), 6, slot, 0);
         } else {
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "a pool-5 ball of another mass before any slot (not drawn)", "seg7:0x423d");  // [DESIGN ADR 0016 decision 1]
         }
         {
@@ -408,7 +408,7 @@ void move_pool5(UpdateCtx& c, World& w) {
             B.state = 1;  // [BYTES seg7:0x46fe]
         }
         if (g.inner_demon != 0) {  // seg18:0x5350(dword +0) [BYTES seg7:0x4704-0x4721] (O7)
-            static bool once = false;
+            static LogOnce once;
             guard_todo(once, "the seg18 mode's end of a pool-5 ball", "seg18:0x5350");  // [OPEN M6]
         }
         recount_in_use(p, P5);  // seg7:0x2080(P5, r) [BYTES seg7:0x4724-0x472b]

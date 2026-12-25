@@ -445,7 +445,7 @@ void particle_burst(UpdateCtx& c) {
     const auto entry = [&g](int n, int k) -> BurstEntry* {
         const int ix = 4 * n + k;  // stride 0x16, group stride 0x58
         if (ix >= 0 && ix < static_cast<int>(g.burst.size())) return &g.burst[static_cast<std::size_t>(ix)];
-        static bool once = false;
+        static LogOnce once;
         guard_todo(once, "a particle burst group past the 40-entry table", "seg7:0x375a");
         return nullptr;
     };
@@ -458,7 +458,7 @@ void particle_burst(UpdateCtx& c) {
             const bool obj_ok = g.burst_pool >= 0 && g.burst_pool < kPoolCount &&
                                 g.burst_rec >= 0 && g.burst_rec < c.flight.pools.records(g.burst_pool);
             if (!obj_ok) {
-                static bool once = false;
+                static LogOnce once;
                 guard_todo(once, "the particle burst of an object outside the pools", "seg7:0x3819");
             }
             for (int k = 0; k < 4; ++k) {
