@@ -3,6 +3,7 @@
 
 #include "base/arith16.h"
 #include "world/design_words.h"
+#include "world/guard_scratch.h"
 #include "world/pilot.h"
 #include "world/ship_react.h"
 
@@ -400,9 +401,8 @@ std::int16_t rock_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {
 // ---- seg7:0x233c, seg7:0x26c4, seg7:0x2768 (M4 s2 GUN)
 
 namespace {
-IconRecord g_scratch_icon{};
 IconRecord& icon_at(World& w, int rec) {
-    if (rec < 0 || rec >= kIconRecords) return g_scratch_icon = IconRecord{};
+    if (rec < 0 || rec >= kIconRecords) return guard_scratch(w).damage_icon = IconRecord{};
     return w.icons[static_cast<std::size_t>(rec)];
 }
 }  // namespace

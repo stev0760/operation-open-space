@@ -5,6 +5,7 @@
 
 #include "base/arith16.h"
 #include "world/collide.h"
+#include "world/guard_scratch.h"
 #include "world/line.h"
 #include "world/missile.h"
 #include "world/pilot.h"
@@ -27,13 +28,11 @@ constexpr std::array<std::int16_t, 32> kHookMuzzle = {
 
 // The slot k of the link table, or a scratch slot with a one-time log for a k the table does not
 // hold (the original reads DGROUP:0x65cc + 0x20k past its three slots) [DESIGN ADR 0016 decision 2].
-LinkSlot g_scratch_link{};
 LinkSlot& link_at(World& w, int k) {
     if (k < 0 || k >= kLinkSlots) {
         static LogOnce once;
         guard_todo(once, "a link slot outside the table reads a scratch slot", "DGROUP:0x65cc");
-        g_scratch_link = LinkSlot{};
-        return g_scratch_link;
+        return guard_scratch(w).link = LinkSlot{};
     }
     return w.links[static_cast<std::size_t>(k)];
 }

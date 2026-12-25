@@ -12,6 +12,7 @@
 #include "world/collide.h"
 #include "world/design_words.h"
 #include "world/flight.h"
+#include "world/guard_scratch.h"
 #include "world/pilot.h"
 #include "world/rating.h"
 #include "world/record_bytes.h"
@@ -79,7 +80,7 @@ const fmt::BodyRecord& bod_rec(const fmt::MasterBod& bodies, int b) {
 // (record -1 is the 0x7c bytes before the block) [DESIGN ADR 0016].
 RosterRecord& rec(World& w, int r, const char* addr) {
     if (RosterRecord* p = roster_at(w, r)) return *p;
-    static RosterRecord sink;
+    RosterRecord& sink = guard_scratch(w).roster_record;
     static LogOnce once;
     guard_todo(once, "a roster index outside the block reads a zero record", addr);
     sink = RosterRecord{};
@@ -102,7 +103,7 @@ std::int16_t player_team(const World& w) {
 // The avenger list entry DGROUP:0x4f1c + 2a (World holds 8) [DESIGN ADR 0016 beyond them].
 std::int16_t* avenger(World& w, int a) {
     if (a >= 0 && a < static_cast<int>(w.avengers.size())) return &w.avengers[static_cast<std::size_t>(a)];
-    static std::int16_t sink = 0;
+    std::int16_t& sink = guard_scratch(w).avenger;
     static LogOnce once;
     guard_todo(once, "an avenger entry past DGROUP:0x4f1c's 8 words reads 0", "DGROUP:0x4f1c");
     sink = 0;

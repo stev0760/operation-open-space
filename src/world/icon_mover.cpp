@@ -3,6 +3,7 @@
 
 #include "world/capture.h"
 #include "world/damage.h"
+#include "world/guard_scratch.h"
 #include "world/icon_effects.h"
 
 namespace is::world {
@@ -22,11 +23,7 @@ struct Scope {
 };
 
 IconRecord& icon_rec(World& w, int i) {
-    static IconRecord scratch;
-    if (i < 0 || i >= kIconRecords) {
-        scratch = IconRecord{};
-        return scratch;
-    }
+    if (i < 0 || i >= kIconRecords) return guard_scratch(w).mover_icon = IconRecord{};
     return w.icons[static_cast<std::size_t>(i)];
 }
 

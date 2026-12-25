@@ -7,6 +7,7 @@
 #include "world/design_words.h"
 #include "world/effects.h"
 #include "world/fuel_balls.h"
+#include "world/guard_scratch.h"
 #include "world/hazard_blocks.h"
 #include "world/missile.h"
 #include "world/pilot.h"
@@ -19,9 +20,6 @@
 namespace is::world {
 
 namespace {
-
-ObjectRecord g_scratch_obj{};
-ShipRecord g_scratch_ship{};
 
 // The screen point of an object: (+0x00, +0x02) while `on_screen`, else seg8:0x29ea of its
 // world position [BYTES seg8:0x6d83 seg8:0x6dad seg8:0x565b seg8:0x568f].
@@ -50,8 +48,7 @@ ObjectRecord& obj(World& w, int pool, int rec) {
     if (pool < 0 || pool >= kPoolCount || rec < 0 || rec >= w.pools.records(pool)) {
         static LogOnce once;
         guard_todo(once, "an object record outside its pool reads a scratch record", "DGROUP:0x1df8");
-        g_scratch_obj = ObjectRecord{};
-        return g_scratch_obj;
+        return guard_scratch(w).contact_object = ObjectRecord{};
     }
     return w.pools.rec(pool, rec);
 }
@@ -60,8 +57,7 @@ ShipRecord& ship_at(World& w, int i) {
     if (i < 0 || i >= kShipCount) {
         static LogOnce once;
         guard_todo(once, "a ship record outside the eight reads a scratch record", "DGROUP:0x7090");
-        g_scratch_ship = ShipRecord{};
-        return g_scratch_ship;
+        return guard_scratch(w).contact_ship = ShipRecord{};
     }
     return w.ships[static_cast<std::size_t>(i)];
 }

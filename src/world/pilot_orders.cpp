@@ -10,6 +10,7 @@
 #include "base/arith16.h"
 #include "briefing/lang_format.h"
 #include "world/defenders.h"
+#include "world/guard_scratch.h"
 #include "world/law.h"
 #include "world/pilot_guards.h"
 #include "world/record_checks.h"
@@ -28,7 +29,9 @@ struct OrdersLogOnce {
 };
 OrdersLogOnce g_log_once;
 // The owner of this file's ship_or_zero scratch record (pilot_guards.h).
-struct OrdersScratch;
+struct OrdersScratch {
+    static constexpr ShipRecord GuardScratch::*kShip = &GuardScratch::pilot_orders_ship;
+};
 
 // DGROUP:0x9316 as this file's loops read it.
 int last_ship(PilotCtx& c) { return last_ship_bound(c.g.last_ship, g_log_once.last, "seg13:0x6900"); }

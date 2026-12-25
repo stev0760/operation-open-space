@@ -7,14 +7,14 @@
 #include "base/arith16.h"
 #include "base/index.h"
 #include "world/damage.h"
+#include "world/guard_scratch.h"
 
 namespace is::world {
 
 namespace {
 
 IconRecord& icon_at(World& w, int i) {
-    static IconRecord scratch;
-    if (i < 0 || i >= kIconRecords) return scratch = IconRecord{};
+    if (i < 0 || i >= kIconRecords) return guard_scratch(w).effect_icon = IconRecord{};
     return w.icons[ix(i)];
 }
 

@@ -5,6 +5,7 @@
 #include "base/arith16.h"
 #include "world/collide.h"
 #include "world/commands.h"
+#include "world/guard_scratch.h"
 #include "world/missile.h"
 #include "world/record_checks.h"
 #include "world/update.h"
@@ -15,16 +16,13 @@ namespace {
 
 constexpr int kAmb = 7;  // pool 7, record 0: far DGROUP:0x1e14 [BYTES seg16:0xa2]
 
-ObjectRecord g_scratch_obj{};
-ShipRecord g_scratch_ship{};
-
 // A, the ambulance: pool 7 record 0 (far DGROUP:0x1e14); a pool without it reads a scratch
 // record [DESIGN ADR 0016 decision 2].
 ObjectRecord& amb(World& w) {
     if (w.pools.records(kAmb) > 0) return w.pools.rec(kAmb, 0);
     static LogOnce once;
     guard_todo(once, "the ambulance's record outside pool 7 reads a scratch record", "DGROUP:0x1e14");
-    return g_scratch_obj = ObjectRecord{};
+    return guard_scratch(w).ambulance_object = ObjectRecord{};
 }
 // S, the served ship's object: pool DGROUP:0x9324 record DGROUP:0x952e. A record the port does
 // not hold reads a scratch record [DESIGN ADR 0016 decision 2] (the original reads whatever lies
@@ -34,7 +32,7 @@ ObjectRecord& served_obj(World& w) {
     if (!rec_ok(w.pools, sp, w.served_ship)) {
         static LogOnce once;
         guard_todo(once, "the served ship's object outside its pool reads a scratch record", "DGROUP:0x952e");
-        return g_scratch_obj = ObjectRecord{};
+        return guard_scratch(w).ambulance_object = ObjectRecord{};
     }
     return w.pools.rec(sp, w.served_ship);
 }
@@ -44,7 +42,7 @@ ShipRecord& served_ship_record(World& w) {
     if (!ship_ok(w.served_ship)) {
         static LogOnce once;
         guard_todo(once, "the served ship outside the eight reads a scratch record", "DGROUP:0x952e");
-        return g_scratch_ship = ShipRecord{};
+        return guard_scratch(w).ambulance_ship = ShipRecord{};
     }
     return w.ships[static_cast<std::size_t>(w.served_ship)];
 }
@@ -128,7 +126,8 @@ std::int16_t ambulance_call(AmbulanceCtx& c, int ship) {
     }
     // The placement: post `pick` of pool 8 + (480, -extent), 16-bit (core.md "Placement")
     // [BYTES seg16:0xc75-0xcdf].
-    const ObjectRecord& post = rec_ok(p, kPoolGatePosts, pick) ? p.rec(kPoolGatePosts, pick) : g_scratch_obj;
+    const ObjectRecord& post =
+        rec_ok(p, kPoolGatePosts, pick) ? p.rec(kPoolGatePosts, pick) : guard_scratch(w).ambulance_object;
     A.x = add16(post.x, 480);
     A.y = sub16(post.y, A.extent);
     A.on_screen = 0;
@@ -530,8 +529,8 @@ void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
     // above 9 [BYTES seg16:0x5d8-0x5e0 seg16:0x7aa], so it reads neither record and the guards
     // stay quiet (M4 s6 compare 12, S6-9) (M4 s8 VISIT).
     const bool reads_s = w.served_ship >= 0 || w.amb_state == 0 || w.amb_state == 1 || w.amb_state == 6 || w.amb_state == 8;
-    ObjectRecord& S = reads_s ? served_obj(w) : (g_scratch_obj = ObjectRecord{});
-    ShipRecord& Sship = reads_s ? served_ship_record(w) : (g_scratch_ship = ShipRecord{});
+    ObjectRecord& S = reads_s ? served_obj(w) : (guard_scratch(w).ambulance_object = ObjectRecord{});
+    ShipRecord& Sship = reads_s ? served_ship_record(w) : (guard_scratch(w).ambulance_ship = ShipRecord{});
     // size and gap, read at entry [BYTES seg16:0xb1-0xc0]
     const std::int16_t size = A.size, gap = A.gap;
 

@@ -4,6 +4,7 @@
 
 #include "base/arith16.h"
 #include "base/index.h"
+#include "world/guard_scratch.h"
 #include "world/record_checks.h"
 #include "world/rescale.h"
 
@@ -25,11 +26,7 @@ DcId slot_dc(const EffectCtx& c, int slot) {
 }  // namespace
 
 PodRecord& pod_record(World& w, int rec) {
-    static PodRecord scratch;
-    if (rec < 0 || rec >= kPodRecords) {
-        scratch = PodRecord{};
-        return scratch;
-    }
+    if (rec < 0 || rec >= kPodRecords) return guard_scratch(w).pod = PodRecord{};
     return effect_state(w).pods[ix(rec)];
 }
 

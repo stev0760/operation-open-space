@@ -5,6 +5,7 @@
 #include "base/arith16.h"
 #include "world/defenders.h"
 #include "world/design_words.h"
+#include "world/guard_scratch.h"
 #include "world/pilot_guards.h"
 #include "world/pilot_orders.h"
 #include "world/pilot_think_internal.h"
@@ -76,7 +77,7 @@ void PilotHost::duel(int) { guard_todo(pilot_log_once.duel, "the think's duel bl
 // --- The context ----------------------------------------------------------------------------------
 ObjectRecord& PilotCtx::obj(int pool, int rec) {
     if (pool >= 0 && pool < kPoolCount && rec >= 0 && rec < pools.records(pool)) return pools.rec(pool, rec);
-    static ObjectRecord zero;
+    ObjectRecord& zero = guard_scratch(w).pilot_object;
     zero = ObjectRecord{};
     guard_todo(pilot_log_once.obj, "a pilot's object index outside the pools", "seg4:0x78");
     return zero;

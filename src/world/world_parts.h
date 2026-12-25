@@ -1,10 +1,11 @@
 // The state of the wave's modules that the World owns beside its own fields: the words of the
 // original's DGROUP that the module headers declare, what the drawing side keeps of a wave (its
 // brushes, the ships' sheets, the briefing's icon pictures), the slots through which the modules
-// call the rest of the program, and the modules' hosts over those slots. The World holds it through
-// one pointer (World::parts), because those headers include world.h. Code reaches each member
-// through its module's accessor (shop(w) of purchases.h, missile_links(w) of missile.h, ...); they
-// are all defined in world_parts.cpp, the one file that needs this header. Portable, no Win32.
+// call the rest of the program, the modules' hosts over those slots, and the guards' scratch
+// records (guard_scratch.h). The World holds it through one pointer (World::parts), because those
+// headers include world.h. Code reaches each member through its module's accessor (shop(w) of
+// purchases.h, missile_links(w) of missile.h, ...); they are all defined in world_parts.cpp, the
+// one file that needs this header. Portable, no Win32.
 #pragma once
 
 #include <cstdint>
@@ -20,6 +21,7 @@
 #include "world/defenders.h"
 #include "world/design_words.h"
 #include "world/effects.h"
+#include "world/guard_scratch.h"
 #include "world/icon_effects.h"
 #include "world/input.h"
 #include "world/law.h"
@@ -151,6 +153,8 @@ struct WorldParts {
     // ---- the calls out
     WorldLinks links;
     ProgramHosts hosts;
+    // ---- what the guards give out for an index outside a table
+    GuardScratch scratch;
 };
 
 }  // namespace is::world

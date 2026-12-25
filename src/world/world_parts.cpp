@@ -199,6 +199,10 @@ TetherHost& linked_tether_host(World& w) { return *w.parts->hosts.tethers; }
 TetherLinkHooks& tether_link_hooks(World& w) { return *w.parts->hosts.tether_hooks; }
 WildcardHost& linked_wildcard_host(World& w) { return *w.parts->hosts.wildcard; }
 
+// ---- the guards
+
+GuardScratch& guard_scratch(World& w) { return w.parts->scratch; }
+
 }  // namespace is::world
 
 namespace is::briefing {

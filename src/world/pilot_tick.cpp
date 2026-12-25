@@ -4,6 +4,7 @@
 #include "world/pilot_tick.h"
 
 #include "world/defenders.h"
+#include "world/guard_scratch.h"
 #include "world/pilot_guards.h"
 #include "world/record_checks.h"
 #include "world/world.h"
@@ -18,7 +19,9 @@ struct TickLogOnce {
 };
 TickLogOnce g_log_once;
 // The owner of this file's ship_or_zero scratch record (pilot_guards.h).
-struct TickScratch;
+struct TickScratch {
+    static constexpr ShipRecord GuardScratch::*kShip = &GuardScratch::pilot_tick_ship;
+};
 
 // DGROUP:0x9316 as this file's loops read it.
 int last_ship(PilotCtx& c) { return last_ship_bound(c.g.last_ship, g_log_once.last, "seg4:0x7f63"); }

@@ -6,6 +6,7 @@
 #include "base/arith16.h"
 #include "world/capture.h"
 #include "world/collide.h"
+#include "world/guard_scratch.h"
 #include "world/pilot.h"
 #include "world/roster_build.h"
 
@@ -85,11 +86,7 @@ bool in_team_table(int x, int y) {
 }  // namespace
 
 std::int16_t& team_word(World& w, int x, int y) {
-    if (!in_team_table(x, y)) {
-        static std::int16_t scratch = 0;
-        scratch = 0;
-        return scratch;
-    }
+    if (!in_team_table(x, y)) return guard_scratch(w).team_word = 0;
     return roster_words(w).team_table[static_cast<std::size_t>(8 * x + y)];
 }
 std::int16_t team_word(const World& w, int x, int y) {

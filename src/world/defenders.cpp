@@ -3,6 +3,7 @@
 
 #include "world/collide.h"
 #include "world/effects.h"
+#include "world/guard_scratch.h"
 #include "world/missile.h"
 #include "world/update.h"
 
@@ -16,8 +17,6 @@ struct DefendersLogOnce {
     LogOnce gate, gate_rec, tail_icon;
 };
 DefendersLogOnce g_log_once;
-ObjectRecord g_scratch_record{};
-ShipRecord g_scratch_ship{};
 
 constexpr int kLiteralShips = 14;   // the literal 14 of seg8:0x9037, seg8:0x9a23, seg8:0x9b8b (pitfalls.md)
 constexpr int kLiteralGate = 12;    // `cmp word [si + 0x5308], 0xc` [BYTES seg8:0x9ae7]
@@ -27,7 +26,7 @@ constexpr int kLiteralGate = 12;    // `cmp word [si + 0x5308], 0xc` [BYTES seg8
 ObjectRecord& rec_or_scratch(World& w, int pool, int k, LogOnce& once, const char* what, const char* at) {
     if (pool >= 0 && pool < kPoolCount && k >= 0 && k < w.pools.records(pool)) return w.pools.rec(pool, k);
     guard_todo(once, what, at);
-    return g_scratch_record = ObjectRecord{};
+    return guard_scratch(w).defender_object = ObjectRecord{};
 }
 ObjectRecord& def_obj(World& w, int k, const char* at) {
     return rec_or_scratch(w, kPoolDefenders, k, g_log_once.record, "a pool-2 record outside the pool reads 0", at);
@@ -36,7 +35,7 @@ ShipRecord& ship_or_scratch(World& w, int i, const char* at) {
     if (i >= 0 && i < kShipCount) return w.ships[static_cast<std::size_t>(i)];
     // DGROUP:0x7090 + 0x15a·i past the eight records [DESIGN ADR 0016 decision 2]
     guard_todo(g_log_once.ship, "a ship record past the eight of DGROUP:0x7090 reads 0", at);
-    return g_scratch_ship = ShipRecord{};
+    return guard_scratch(w).defender_ship = ShipRecord{};
 }
 
 bool owned_by(const Defender& e, int pool, int rec) { return e.owner_pool == pool && e.owner_rec == rec; }

@@ -3,6 +3,7 @@
 
 #include "base/guard.h"
 #include "world/commands.h"
+#include "world/guard_scratch.h"
 #include "world/pilot.h"
 #include "world/record_checks.h"
 
@@ -12,7 +13,7 @@ namespace is::world {
 // address, and writes are lost [DESIGN ADR 0016 decision 2].
 inline ShipRecord& command_ship(CommandCtx& c, int j, const char* address) {
     if (ship_ok(j)) return c.p.s(j);
-    static ShipRecord zero;
+    ShipRecord& zero = guard_scratch(c.p.w).command_ship;
     zero = ShipRecord{};
     base::guard_todo_site("a ship record past the eight-record table reads 0", address);
     return zero;
