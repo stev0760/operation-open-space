@@ -132,8 +132,8 @@ struct Fixture {
     Hall hall{w, scr, canvas, host, rng};
     Fixture() {
         world::visit_state() = world::VisitState{};
-        world::shop().alive = 1;
-        world::law_words().arrest_officer = 3;
+        world::shop(w).alive = 1;
+        world::law_words(w).arrest_officer = 3;
         w.player = 0;
         w.last_ship = 3;
         for (auto& s : w.ships) s.roster_index = -1;

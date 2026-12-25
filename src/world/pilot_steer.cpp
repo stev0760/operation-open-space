@@ -78,21 +78,16 @@ SteerHost& default_steer_host() {
     return h;
 }
 
-SteerGlobals& steer_state() {
-    static SteerGlobals s;
-    return s;
-}
-
 void steer_frame(World& w, FlightCtx& f, SteerHost& h, int i) {
-    SteerCtx c{w, f, h, steer_state()};
+    SteerCtx c{w, f, h, steer_state(w)};
     steer(c, i);
 }
 std::int16_t weapon_decision_frame(World& w, FlightCtx& f, SteerHost& h, int i) {
-    SteerCtx c{w, f, h, steer_state()};
+    SteerCtx c{w, f, h, steer_state(w)};
     return weapon_decision(c, i);
 }
 void use_weapon_frame(World& w, FlightCtx& f, SteerHost& h, int k, int s, int life) {
-    SteerCtx c{w, f, h, steer_state()};
+    SteerCtx c{w, f, h, steer_state(w)};
     use_weapon(c, k, s, life);
 }
 

@@ -1010,7 +1010,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
         play_hit_sound(hit, pool, rec, j);
         if (hit.op == ships) stir_hunters(c, hit, pool, rec);
         // 2. [BYTES seg8:0x75d9-0x75f0]
-        if (hit.op == ships && pool == ships) fight_record(w, contact_words(), hit.orr, rec, cg.dA);  // seg4:0x7d36 (relations.h, M5 s3)
+        if (hit.op == ships && pool == ships) fight_record(w, contact_words(w), hit.orr, rec, cg.dA);  // seg4:0x7d36 (relations.h, M5 s3)
         if (hit.op == ships && hit.orr == g.player && !(pool == ships && rec == g.player)) mark_player_target(hit, O, pool, rec);
         // 4. on_damage, attacker pool 30 [BYTES seg8:0x768f-0x76ae]
         hit.res_od = call_on_damage(c.x, pool, rec, cg.dA);

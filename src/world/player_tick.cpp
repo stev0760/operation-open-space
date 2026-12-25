@@ -51,7 +51,7 @@ const ObjectRecord& pool14_or_zero(UpdateCtx& c, int i, const char* address) {
 // state is 6 ... 8, or when the visit deadline dword DGROUP:0x1e88 is 0 while the ambulance (pool 7
 // record 0, far DGROUP:0x1e14) has `state` != 0; the frame's step 20 then runs seg16:0x33a2 and
 // seg16:0x3306 (update.cpp) [BYTES seg7:0xc7c-0xc8f].
-void reentry_watch(UpdateCtx& c, const World* w) {
+void reentry_watch(UpdateCtx& c, World* w) {
     WaveGlobals& g = c.flight.g;
     if (c.f.reentry_due != 0) return;  // [BYTES seg7:0xdfb seg7:0xe01]
     if (g.served_ship < 0) return;  // [BYTES seg7:0xe03 seg7:0xe08]
@@ -66,9 +66,9 @@ void reentry_watch(UpdateCtx& c, const World* w) {
     }
     // [BYTES seg7:0xe32]. The frame's FrameGlobals::reentry_due and AmbulanceState::reentry_due stand
     // for the one word; the next frame's sync copies the store in, so both are written (ambulance.h)
-    // [DESIGN].
+    // [DESIGN]. Without a frame World (a test) the frame's word is the only one.
     c.f.reentry_due = 1;
-    ambulance_state().reentry_due = 1;
+    if (w) ambulance_state(*w).reentry_due = 1;
 }
 
 // The Action-mode block seg7:0xf07-0x1079 (PlayMode = 0).

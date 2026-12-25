@@ -686,7 +686,6 @@ void install_world_hooks(App& app) {
     // The guards of ADR 0016 decision 2, those of src/gfx included, and the roster routines' stubs
     // log through the program's TODO facility (base/guard.h) (M4 s6 fixer, review M7; M4 s3 ROSTER).
     set_guard_todo([](const std::string& what, const char* address) { todo_once(what, address); });
-    set_frame_world(&current());  // the frame's own drawing reads this World (update.h, M3 s4 DRAW)
     // DGROUP:0x1e84 in one store: the shell's state-9 case reads World::scores_due (M4 s5, D-24).
     app.game.bind_scores_due(&current().scores_due);
     auto& h = app.game.hooks();

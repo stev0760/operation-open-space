@@ -643,7 +643,7 @@ void book_credit(CollideCtx& x, const HitState& hit, int tp, int tr, int xp) {
                 if (!(xp == ships && hit.big == 0)) attack_reaction(x, tr, hit.cr, hit.a, 1);  // seg4:0x5e8e
                 const ShipRecord& ts = ship_at(w, tr);
                 if (hit.cr == g.player && ts.goal_act == 4 && ts.goal_rec == hit.cr) w.violence = add16(w.violence, hit.a);
-                fight_record(w, contact_words(), hit.cr, tr, hit.a);  // seg4:0x7d36
+                fight_record(w, contact_words(w), hit.cr, tr, hit.a);  // seg4:0x7d36
             }
             if (hit.cp == ships && hit.cr == g.player && xp != 10 && tp != ships) x.h.push_hit(tp, tr);
         }

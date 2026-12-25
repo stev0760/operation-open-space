@@ -1328,7 +1328,7 @@ gfx::VisitShipArt visit_ship_look() {
     // or a restored game makes them differ; reading the roster's SHP here settles it] (review L6).
     v.fy = body.byte_19;
     v.band = body.byte_1a;
-    v.dead = world::shop().alive == 0;
+    v.dead = world::shop(w).alive == 0;
     v.detail = w.detail;
     return v;
 }
@@ -1400,7 +1400,7 @@ ProgramVisitHost g_visit_host;
 
 world::VisitCtx visit_ctx() {
     world::World& w = world::current();
-    world::VisitCtx c(w, world::shop(), world::visit_state(), g_visit_host, *g_visit_screen, purchase_host(),
+    world::VisitCtx c(w, world::shop(w), world::visit_state(), g_visit_host, *g_visit_screen, purchase_host(),
                       world::missile_state().words);
     c.player_game = w.player_game != 0;
     c.restored = w.restored;
@@ -1416,7 +1416,7 @@ void ProgramVisitHost::options_dialog() {
         return;
     }
     world::World& w = world::current();
-    dialogs::ShopEnv e(w, world::shop(), purchase_host(), world::missile_state().words);
+    dialogs::ShopEnv e(w, world::shop(w), purchase_host(), world::missile_state().words);
     e.player_game = w.player_game != 0;
     e.edition = static_cast<std::int16_t>(g.edition.edition);
     e.plus = static_cast<std::int16_t>(g.edition.plus);
@@ -1494,7 +1494,10 @@ void install_visit(app::App& app) {
     g_visit_screen->play_height = [] { return g.area.play_h; };
     // DGROUP:0x953f != 0 with DGROUP:0x9563 = 0: seg15:0x2a08 branch B's common part at the launch
     // (review H2) [BYTES seg15:0x2ca3-0x2cbe].
-    g_visit_screen->wing_repair = [] { return world::shop().wing != 0 && world::shop().new_body == 0; };
+    g_visit_screen->wing_repair = [] {
+        const world::Shop& s = world::shop(world::current());
+        return s.wing != 0 && s.new_body == 0;
+    };
     auto& h = app.game.hooks();
     h.frame[shell::kAmbulance] = [](shell::GameState&) {
         world::VisitCtx c = visit_ctx();
@@ -1538,7 +1541,7 @@ void install_visit(app::App& app) {
     // of seg16:0x3784 (world/purchases.h) (M4 s3 fixer, review M1).
     world::set_purchase_pass([](world::World& w, int ship, int mode) {
         if (mode == 1 && world::visit_links().wave_setup) return world::visit_links().wave_setup(ship);
-        world::PurchaseCtx p{w, world::shop(), world::missile_state().words, purchase_host(), w.player_game != 0,
+        world::PurchaseCtx p{w, world::shop(w), world::missile_state().words, purchase_host(), w.player_game != 0,
                              w.restored, static_cast<std::int16_t>(g.edition.plus)};
         world::apply_purchases(p, ship, mode);
     });
@@ -1548,7 +1551,7 @@ void install_visit(app::App& app) {
     world::AmbulanceLinks& al = world::ambulance_links();
     al.purchases = [](int ship, int mode) {
         world::World& w = world::current();
-        world::PurchaseCtx p{w, world::shop(), world::missile_state().words, purchase_host(), w.player_game != 0,
+        world::PurchaseCtx p{w, world::shop(w), world::missile_state().words, purchase_host(), w.player_game != 0,
                              w.restored, static_cast<std::int16_t>(g.edition.plus)};
         world::apply_purchases(p, ship, mode);
     };

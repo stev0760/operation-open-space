@@ -339,11 +339,6 @@ void path_h(DefenderMoverCtx& c, int k, std::int16_t gutter, std::int16_t cell) 
 
 }  // namespace
 
-DefenderMoverState& defender_mover_state() {
-    static DefenderMoverState s;
-    return s;
-}
-
 DefenderMoverLinks& defender_mover_links() {
     static DefenderMoverLinks l;
     return l;
@@ -495,7 +490,7 @@ void move_defenders(DefenderMoverCtx& c) {
 }
 
 void move_defenders(UpdateCtx& u, World& w) {
-    DefenderMoverCtx c{u, w, defender_table(), defender_mover_state(), effect_state(), defender_mover_links()};
+    DefenderMoverCtx c{u, w, defender_table(), defender_mover_state(w), effect_state(), defender_mover_links()};
     move_defenders(c);
 }
 

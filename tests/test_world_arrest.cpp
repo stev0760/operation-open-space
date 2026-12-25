@@ -93,18 +93,18 @@ struct Rig {
         E.slots(1);
         s(3).weapon[1] = 15;  // HANDCUFFS, weapon 15
         away();
-        ContactWords& cw = contact_words();
+        ContactWords& cw = contact_words(w);
         cw.current_crime = 2;
         cw.arrest_frame = 0;
         cw.arrest_wave = 0;
-        law_words().arrest_officer = 0;
+        law_words(w).arrest_officer = 0;
     }
     ~Rig() {
-        ContactWords& cw = contact_words();
+        ContactWords& cw = contact_words(w);
         cw.current_crime = 0;
         cw.arrest_frame = 0;
         cw.arrest_wave = 0;
-        law_words().arrest_officer = 0;
+        law_words(w).arrest_officer = 0;
     }
     ShipRecord& s(int i) { return w.ships[static_cast<std::size_t>(i)]; }
     Pilot p(int i) { return pilot(w.ships, i); }
@@ -141,10 +141,10 @@ TEST_CASE("seg13:0xa98a: the approach, line 552 with the arrest record, the thro
     REQUIRE(r.host.msgs.size() == 1);
     CHECK(r.host.msgs[0] == Msg{0, 14, 3, 0x3d});
     CHECK(E.one_shot() == 0);
-    CHECK(contact_words().arrest_frame == 1482u);
-    CHECK(contact_words().arrest_wave == 3);
+    CHECK(contact_words(r.w).arrest_frame == 1482u);
+    CHECK(contact_words(r.w).arrest_wave == 3);
     CHECK(r.w.arrest_crime == 2);
-    CHECK(law_words().arrest_officer == 3);
+    CHECK(law_words(r.w).arrest_officer == 3);
     // The player in a player game does not answer (B3): its words +0x52 ... +0x58 stay 0, as the
     // player's record reads through the ten arrests of ships-0004 a3 [ORACLE ships-0004]; the
     // HANDCUFFS of slot 1 fly.
@@ -172,7 +172,7 @@ TEST_CASE("seg13:0xa98a: the approach, line 552 with the arrest record, the thro
     r.g.game_frames = 1676;
     r.replan();
     CHECK(r.host.msgs.size() == 2);
-    CHECK(contact_words().arrest_frame == 1676u);
+    CHECK(contact_words(r.w).arrest_frame == 1676u);
     CHECK(r.host.throws.size() == 2);
     // The hold: the Interceptor's object (+0x36, +0x38) = (14, 0): to gate 0, +0xed stays 0.
     r.o(3).held_pool = 14;

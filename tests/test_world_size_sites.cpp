@@ -631,7 +631,7 @@ TEST_CASE("size sites: the entry effect's blocks and the flame cell at Size 0, 1
 TEST_CASE("size sites: the visit's pad strip height reads the pickup's Size DGROUP:0x959e") {
     World w;
     w.player = 0;
-    AmbulanceState& a = ambulance_state();
+    AmbulanceState& a = ambulance_state(w);
     const std::int16_t saved = a.pickup_size;
     // The TRANSFORMER picked up at Size 1 (size 33): sh = 264 >> 1 = 132.
     w.pools.rec(14, 0).size = 33;

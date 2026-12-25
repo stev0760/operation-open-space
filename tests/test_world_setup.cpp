@@ -320,10 +320,10 @@ TEST_CASE("world setup: the placement clears the re-entry deadline DGROUP:0x6da8
     r.w.wave = 1;
     state1_load(r.w, r.host);
     new_game(r.w);
-    ambulance_state().reentry_due = 1;
+    ambulance_state(r.w).reentry_due = 1;
     enter_briefing(r.w, r.host);
     REQUIRE(r.w.placed == 1);
-    CHECK(ambulance_state().reentry_due == 0);
+    CHECK(ambulance_state(r.w).reentry_due == 0);
 }
 
 TEST_CASE("world setup: the briefing entry places once and the wave start follows") {

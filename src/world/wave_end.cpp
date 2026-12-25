@@ -32,7 +32,7 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
         }
         // Every other case, a player served with DGROUP:0x951a != 0 included (claim 52a as
         // corrected): seg16:0x32a0 [BYTES seg7:0x60b] (M4 s3 AMBFLIGHT).
-        AmbulanceCtx ac{w, c.amb ? *c.amb : ambulance_state(), now,
+        AmbulanceCtx ac{w, c.amb ? *c.amb : ambulance_state(w), now,
                         c.amb_host ? *c.amb_host : linked_ambulance_host()};
         ambulance_drop(ac);
     }

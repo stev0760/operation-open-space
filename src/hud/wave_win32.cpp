@@ -118,7 +118,7 @@ world::SpriteGlobals sprite_globals() {
     s.amb_state = world::current().amb_state;
     // DGROUP:0x9e47, the ambulance's lift (seg8:0xd04's state-6 alternate source with the lift at
     // 15) (world/ambulance.h) (M4 s3 fixer, review M7).
-    s.lift = world::ambulance_state().lift;
+    s.lift = world::ambulance_state(world::current()).lift;
     s.dg_913a = world::current().w913a;
     s.dg_913c = world::current().w913c;
     // DGROUP:0x5ea8, the start-up's sparse-dot pattern brush (rock_images.h WaveGraphics::mask)
@@ -541,7 +541,7 @@ void build_player_sheet(world::World& wd) {
             ? wd.design_ratings[static_cast<std::size_t>(s.design_index)].special
             : std::int16_t{-1};
     world::SheetBuild b;
-    if (world::placement_rebuilds_sheet(wd.sheet_due, world::shop().new_body, special, has_dc)) {
+    if (world::placement_rebuilds_sheet(wd.sheet_due, world::shop(wd).new_body, special, has_dc)) {
         b = world::rebuild_ship_sheet(*g_blit, g_images, s, o, i, req, render_sheet);
         last = b;
     } else {
@@ -763,7 +763,7 @@ private:
         c.flame = flame_ok_ ? &flame_ : nullptr;
         c.quick = world::quick_word();  // DGROUP:0x931e
         c.state = g.game.state();       // DGROUP:0x90f4
-        c.new_body = world::shop().new_body;
+        c.new_body = world::shop(w).new_body;
         return c;
     }
     const assets::Ships& s_;

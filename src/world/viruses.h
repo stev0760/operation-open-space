@@ -53,8 +53,9 @@ constexpr std::uint32_t kVirusRechargeMs = 1000; // `add ax, 0x3e8; adc dx, 0`
 struct VirusState {
     std::uint32_t recharge_due = 0;  // DGROUP:0x1c2e (low word) / DGROUP:0x1c30 (high word)
 };
-// The program's one VirusState (DGROUP lives once).
-VirusState& virus_state();
+// The World's VirusState.
+VirusState& virus_state(World& w);
+const VirusState& virus_state(const World& w);
 
 // The key seg12:0x532c builds for its calls: `mov al, [bp-4]; cbw; or ah, 9`, sext8(i) | 0x900,
 // which is pool·256 + i for i < 128 [BYTES seg12:0x5424-0x5428 seg12:0x559a-0x559e].
@@ -117,7 +118,7 @@ VirusHost& linked_virus_host();
 // the destroy's). The draw, the pair finder, the speed limit and the integrator are UpdateHost's
 // and flight.h's, as for the rocks.
 void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h);
-// The same on the program's virus_state() and linked_virus_host(): the wave frame's call at
+// The same on the World's virus_state() and linked_virus_host(): the wave frame's call at
 // seg7:0xcdd, after the rock mover.
 void move_viruses(UpdateCtx& c, World& w);
 

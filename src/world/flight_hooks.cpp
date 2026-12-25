@@ -245,7 +245,7 @@ void crime_report_logged(int ship, int code) {
     crime_report_program(*w, ship, code);
     char buf[96];
     std::snprintf(buf, sizeof buf, "law: seg13:0xb6f2(%d, %d): DGROUP:0x9648 %d, 0xa163 %d", ship, code,
-                  contact_words().crimes_wave, contact_words().current_crime);
+                  contact_words(current()).crimes_wave, contact_words(current()).current_crime);
     app::log(buf);
 }
 
@@ -618,7 +618,7 @@ public:
         // The frame's copies of DGROUP:0x9e49 / 0x952e / 0x9e5b, as ambulance_frame keeps them [DESIGN].
         r.g.amb_state = r.world->amb_state;
         r.g.served_ship = r.world->served_ship;
-        r.g.served_alive = ambulance_state().served_alive;
+        r.g.served_alive = ambulance_state(current()).served_alive;
         return v;
     }
     void touched(int i) override {  // seg13:0x6716 (flight.h)
@@ -637,7 +637,7 @@ public:
         return record_word(effect_state().pods[static_cast<std::size_t>(rec)], off);
     }
     void clear_tallies() override {  // DGROUP:0x9680, 0x9682, 0x8e00, 0x8e04 [BYTES seg4:0x41f9-0x4213]
-        ContactWords& c = contact_words();
+        ContactWords& c = contact_words(current());
         c.hits_dealt = c.hits_taken = 0;
         c.damage_dealt = c.damage_taken = 0;
     }
@@ -757,7 +757,7 @@ void bind_pilot_links() {
         PilotCtx c = program_pilot_ctx(r);
         // DGROUP:0x9648's one home is relations.h ContactWords::crimes_wave (the attack reaction adds
         // to it); the pilot's copy follows it before the read [DESIGN] (THINK binding 5).
-        c.pg.crimes_wave = contact_words().crimes_wave;
+        c.pg.crimes_wave = contact_words(current()).crimes_wave;
         callins(c);
     };
     t.cloak_guess = [] {  // seg4:0x83ae
@@ -820,7 +820,7 @@ void bind_callin_links() {
     };
     cl.team = [](int design) { return rt().world ? design_team(*rt().world, design) : std::int16_t{0}; };
     cl.team_table = [] { return roster_words().team_table.data(); };  // DGROUP:0x3824
-    cl.current_crime = [] { return std::int16_t{contact_words().current_crime}; };  // DGROUP:0xa163
+    cl.current_crime = [] { return std::int16_t{contact_words(current()).current_crime}; };  // DGROUP:0xa163
     cl.music_due = [] { return &rt().f.music_due; };                  // DGROUP:0x2384
     cl.now = [] { return rt().g.now; };                               // DGROUP:0x1e50
     cl.frames = [] { return rt().g.game_frames; };                    // DGROUP:0x1e68
@@ -1328,8 +1328,8 @@ void sync_in(Runtime& r, shell::GameState& s) {
     // DGROUP:0x952e, 0x9e5b and 0x6da8: the ambulance's words (ambulance.h), copied in as
     // DGROUP:0x9e49 is (M4 s3 fixer, review H2) [DESIGN].
     gl.served_ship = w.served_ship;
-    gl.served_alive = ambulance_state().served_alive;
-    r.f.reentry_due = ambulance_state().reentry_due;
+    gl.served_alive = ambulance_state(current()).served_alive;
+    r.f.reentry_due = ambulance_state(current()).reentry_due;
     gl.race_started = static_cast<std::uint8_t>(w.race_started);
     gl.crowding = w.crowding;
     // DGROUP:0x951a: the World's word is the one copy; seg11:0xaece and the pan write both
@@ -1485,7 +1485,7 @@ void DefaultHost::mover(Mover m) {
     // World; without one only its head runs (DGROUP:0x9452, 0x186c, 0x1874 and the colour cycle
     // DGROUP:0xb6a), with no wave word (DGROUP:0x91f8 read as 0) (M5 s5).
     if (m == Mover::kDefenders) {
-        defender_mover_head(defender_mover_state(), effect_state(), r.g.now, r.world ? r.world->wave : 0);
+        defender_mover_head(defender_mover_state(current()), effect_state(), r.g.now, r.world ? r.world->wave : 0);
         return;
     }
     todo_once("wave mover", mover_address(m));
@@ -1779,6 +1779,7 @@ void install_flight_hooks(App& app) {
     using namespace is::world;
     auto& h = app.game.hooks();
     Runtime& r = rt();
+    r.default_host.world = &current();  // the frame's own drawing reads this World (update.h, M3 s4 DRAW)
     r.default_host.prev_frame = h.frame[shell::kWave];
     bind_missile_links();
     bind_tether_links();     // M4 s7 TETHER

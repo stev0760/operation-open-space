@@ -169,8 +169,8 @@ public:
 
     // ---- the drawing the frame does itself (M3 s4 DRAW)
     // The World whose pools the frame moves: the gates' records, the stars, the link slots and
-    // the pool-8 table live there, not in FlightCtx. The default is the World set_frame_world
-    // registered (the program's, src/world/hooks.cpp) when its pools are `pools`, else null;
+    // the pool-8 table live there, not in FlightCtx. The default is the member `world` when its
+    // pools are `pools`, else null;
     // with null the frame calls stars(), lines() and mover(kHazards) instead [DESIGN].
     virtual World* frame_world(Pools& pools);
     // The window's Blitter for the draws beside seg8:0xb76 (the beam, the stars); the default
@@ -249,6 +249,9 @@ public:
 
     // The frame's context while the movers run (set by wave_frame, move_rocks, move_gate).
     UpdateCtx* frame_ctx = nullptr;
+    // The World of the frames this host serves (frame_world), set once by whoever makes the host
+    // (the program's: install_flight_hooks); null in a test without one.
+    World* world = nullptr;
 
     UpdateHost() { forward_.u = this; capture_forward_.u = this; shot_forward_.u = this; }
     UpdateHost(const UpdateHost&) = delete;
@@ -302,9 +305,6 @@ private:
     ShotForward shot_forward_;
     CollideGlobals collide_globals_;
 };
-
-// The program's World for UpdateHost::frame_world (null: none) (M3 s4 DRAW).
-void set_frame_world(World* w);
 
 // The drawing side's parts of the small movers (src/hud/wave_win32.cpp fills them; an empty slot
 // draws nothing) (M4 s3 FUEL).

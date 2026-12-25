@@ -97,7 +97,7 @@ struct WaveEndCtx {
     // seg9:0x2828's head (seg13:0x2688, DGROUP:0x9346, DGROUP:0x9332, DGROUP:0x932c and its
     // rand()) runs through the set-up's wave0_followups with this host; null skips it [DESIGN].
     SetupHost* setup = nullptr;
-    // The ambulance's words and calls for seg16:0x32a0; null: the program's ambulance_state()
+    // The ambulance's words and calls for seg16:0x32a0; null: the World's ambulance_state()
     // and linked_ambulance_host() (ambulance.h) [DESIGN].
     AmbulanceState* amb = nullptr;
     AmbulanceHost* amb_host = nullptr;

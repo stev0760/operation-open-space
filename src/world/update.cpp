@@ -47,12 +47,6 @@ namespace {
 
 }  // namespace
 
-namespace {
-World* g_frame_world = nullptr;
-}  // namespace
-
-void set_frame_world(World* w) { g_frame_world = w; }
-
 // seg8:0x9464 and seg8:0x9564, the defenders' launch and its warning on the frame's World
 // (defenders.h); wave_pass holds a FrameScope, so frame_ctx is set (M5 s5).
 void UpdateHost::launch_defenders() {
@@ -63,7 +57,7 @@ void UpdateHost::launch_warning() {
 }
 
 World* UpdateHost::frame_world(Pools& pools) {
-    return g_frame_world && &g_frame_world->pools == &pools ? g_frame_world : nullptr;
+    return world && &world->pools == &pools ? world : nullptr;
 }
 
 std::uint16_t UpdateHost::select_rock_brush(int b) {

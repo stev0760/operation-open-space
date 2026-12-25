@@ -408,8 +408,8 @@ TEST_CASE("seg13:0x915c Ctrl+F at the Pirate: accepted low, the Pirate's order 2
     r.host.rel[3][0] = -50;     // a <= 50: w = -30 + 0 - (-10) - 0 + 100 = 80 > -90: q = 1
     r.host.str = 100;
     set_ship_sb(r.s(3), pw::kClass, 0);
-    contact_words().hits_dealt = 7;
-    contact_words().damage_dealt = 0x00050009u;
+    contact_words(r.w).hits_dealt = 7;
+    contact_words(r.w).damage_dealt = 0x00050009u;
     challenge_command(r.c, 0);
     CHECK(r.p(3).order() == 2);  // ships-0005: 4 -> 2
     CHECK(r.p(3).order_pool() == 14);
@@ -427,10 +427,10 @@ TEST_CASE("seg13:0x915c Ctrl+F at the Pirate: accepted low, the Pirate's order 2
     CHECK(r.host.msgs.back() == Msg{0, 14, 3, 0x12});
     CHECK(r.p(0).grudge(3) == 0x15);
     CHECK(r.p(3).grudge(0) == 0x14);
-    CHECK(contact_words().hits_dealt == 0);
-    CHECK(contact_words().damage_dealt == 0x00050000u);  // the low word only [BYTES seg13:0x970b]
+    CHECK(contact_words(r.w).hits_dealt == 0);
+    CHECK(contact_words(r.w).damage_dealt == 0x00050000u);  // the low word only [BYTES seg13:0x970b]
     CHECK(r.ch.attitudes.back() == std::array<int, 6>{3, 0, -12, -55, 1, -1});
-    contact_words() = ContactWords{};
+    contact_words(r.w) = ContactWords{};
 }
 
 TEST_CASE("seg13:0x915c: a strong target with +0x5e > 0 answers 0x4c and calls for help") {
@@ -568,9 +568,9 @@ TEST_CASE("seg13:0x4ac4 Ctrl+Alt+S: the pod, then the first hunter without a ros
     CHECK(r.p(2).replan_at() == 100500u);
     CHECK(r.p(3).order() == 0);  // only the first
     CHECK(r.w.pod_recipient[0] == 2);
-    CHECK(contact_words().current_crime == 5);
+    CHECK(contact_words(r.w).current_crime == 5);
     CHECK(r.w.crimes[5] == 3);
-    contact_words() = ContactWords{};
+    contact_words(r.w) = ContactWords{};
 }
 
 TEST_CASE("The Strategy player: the request record, the answer and the deferred reply") {

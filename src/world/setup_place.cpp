@@ -620,7 +620,7 @@ void place(World& w, SetupHost& h) {
     place_gates(w, h);                                                         // [BYTES seg9:0x6854]
     w.clock = setup_now(h);                                               // [BYTES seg9:0x6859]
     p.set_in_use(7, 0);
-    ambulance_placement(ambulance_state());  // DGROUP:0x9e5b, 0x9e4b, 0x9e45 = 0 [BYTES seg9:0x6865-0x686d] (M4 s3 fixer)
+    ambulance_placement(ambulance_state(w));  // DGROUP:0x9e5b, 0x9e4b, 0x9e45 = 0 [BYTES seg9:0x6865-0x686d] (M4 s3 fixer)
     w.amb_state = 10;
     p.rec(7, 0).state = 1;  // the ambulance, DGROUP:0x1e14 [BYTES seg9:0x6876 seg9:0x687a] (claim 71)
     // seg14:0x3eda, seg14:0x0(-1), seg14:0x4074 [BYTES seg9:0x685e seg9:0x6883 seg9:0x688a seg9:0x6890]
@@ -648,7 +648,7 @@ void place(World& w, SetupHost& h) {
     // when a wave ends does not reach the next wave [BYTES seg9:0x694a-0x694d] (M4 s8 fixer,
     // review M2). The frame's FrameGlobals::reentry_due takes it at the next sync
     // (flight_hooks.cpp, ambulance.cpp).
-    ambulance_state().reentry_due = 0;
+    ambulance_state(w).reentry_due = 0;
     // seg11:0xae94 and seg11:0x2f8c (the weapon picture) run only for wave 1 or a restored game;
     // the program runs them at the wave start (src/hud/wave_win32.cpp) [BYTES seg9:0x6951
     // seg9:0x6958 seg9:0x695c seg9:0x695e seg9:0x6963] (M3 s4 fixer, review M6).

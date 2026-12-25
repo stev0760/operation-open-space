@@ -167,12 +167,13 @@ TEST_CASE("seg7:0x18f1: the 800 award is one search over the hit history (correc
     CHECK(award_entry(w, 3, 1) == 0);
     CHECK(award_entry(w, 0, 3) == -1);
     // A stale entry first ends the search.
-    World s = w;
-    s.hit_stamp[0] = 50;
-    CHECK(award_entry(s, 0, 2) == -1);
+    const auto stamps = w.hit_stamp;
+    w.hit_stamp[0] = 50;
+    CHECK(award_entry(w, 0, 2) == -1);
     // An entry from the future (frames lower than its word) fails the 32-bit window too.
-    s.hit_stamp[0] = 120;
-    CHECK(award_entry(s, 0, 2) == -1);
+    w.hit_stamp[0] = 120;
+    CHECK(award_entry(w, 0, 2) == -1);
+    w.hit_stamp = stamps;
     // The vanish end of icon 2: 800 once, 0x73 and message 0x70 once each.
     ObjectRecord& icon = w.pools.rec(0, 2);
     icon.vanish_state = 1;

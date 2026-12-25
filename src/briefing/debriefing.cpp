@@ -211,7 +211,7 @@ DebriefRelations debrief_relations(const world::World& w, const std::function<st
         const int t = world::ship_team(w, j);
         if (t >= 0 && t < 8) r.present[static_cast<std::size_t>(t)] = true;
     }
-    const world::ContactWords& cw = world::contact_words();
+    const world::ContactWords& cw = world::contact_words(w);
     for (int t = 0; t < 8; ++t) {
         const std::size_t tu = static_cast<std::size_t>(t);
         r.now[tu] = world::team_word(t, r.tp);

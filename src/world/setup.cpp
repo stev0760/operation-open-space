@@ -77,7 +77,7 @@ void new_game(World& w) {
     // [DESIGN]; this clears only the bytes seg9:0xc06 clears (not the powerups 0x955d ... or
     // UNIFY 0x957f).
     {
-        Shop& sh = shop();
+        Shop& sh = shop(w);
         sh.basic = sh.wing = sh.refuel = sh.double_guns = 0;  // DGROUP:0x953e ... 0x9541
         for (int k = 1; k <= 26; ++k) {
             sh.bought[static_cast<std::size_t>(k)] = 0;  // DGROUP:0x9542 + k
@@ -306,7 +306,7 @@ void enter_briefing(World& w, SetupHost& h) {
     w.pools.rec(7, 0).state = 1;  // the ambulance, DGROUP:0x1e14 [BYTES seg9:0x5d42 seg9:0x5d46] (claim 71)
     w.amb_state = 10;
     w.served_ship = -1;
-    ambulance_briefing_entry(ambulance_state(), w);  // DGROUP:0x9e5b = 1, DGROUP:0x1e88 = 0 [BYTES seg9:0x5d35 seg9:0x5d58] (M4 s3 fixer)
+    ambulance_briefing_entry(ambulance_state(w), w);  // DGROUP:0x9e5b = 1, DGROUP:0x1e88 = 0 [BYTES seg9:0x5d35 seg9:0x5d58] (M4 s3 fixer)
     // seg10:0x5b30: the strip for N = the pool-0 in-use count, blacked [BYTES seg10:0x5b3d].
     w.strip_slots = w.pools.in_use(kPoolIcons);
     for (StripCell& c : w.strip) c = StripCell{};
@@ -458,7 +458,7 @@ void start_wave(World& w, SetupHost& h) {
     w.info_mode = 2;
     // DGROUP:0x9648 = 0, the wave's crime count (relations.h ContactWords, its one home) [BYTES
     // seg9:0x64c8] (M5 s3 integrate).
-    contact_words().crimes_wave = 0;
+    contact_words(w).crimes_wave = 0;
     // The player's +0x5d / +0x5e / +0xd0 / +0xd2 reset while DGROUP:0x91f8 <= 1, the first two
     // waves (structs.md +0x5d, +0x5e; C071) [BYTES seg9:0x64ce seg9:0x64d3 seg9:0x64e3 seg9:0x64f9
     // seg9:0x64fd].

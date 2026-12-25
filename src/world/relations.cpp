@@ -83,11 +83,6 @@ std::int16_t& team_word(int x, int y) {
     return roster_words().team_table[static_cast<std::size_t>(8 * x + y)];
 }
 
-ContactWords& contact_words() {
-    static ContactWords c;
-    return c;
-}
-
 AttitudeOut& attitude_links() {
     static AttitudeOut o;
     return o;

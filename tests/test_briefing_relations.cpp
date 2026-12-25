@@ -105,7 +105,7 @@ TEST_CASE("relations: the snapshot and the inputs from the World") {
     CHECK(relations_snapshot().start_attitudes[3] == 15);
     t[8 * 7 + 1] = -60;  // the wave lowers the Enforcers' word
     w.killers[3 * 3 + 1] = 0;  // the Renegades remember the player in this wave
-    world::contact_words().killer_waves[3 * 3 + 1] = 4;
+    world::contact_words(w).killer_waves[3 * 3 + 1] = 4;
     const DebriefRelations r = debrief_relations(w, [](int team) { return "TEAM" + std::to_string(team); });
     CHECK(r.tp == 1);
     CHECK(r.present[7]);
@@ -116,6 +116,6 @@ TEST_CASE("relations: the snapshot and the inputs from the World") {
     CHECK(r.v[3] == 1);
     CHECK(r.v[7] == 0);
     CHECK(r.names[7] == "TEAM7");
-    world::contact_words().killer_waves[3 * 3 + 1] = 0;
+    world::contact_words(w).killer_waves[3 * 3 + 1] = 0;
     t.fill(0);
 }

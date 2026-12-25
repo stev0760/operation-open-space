@@ -67,7 +67,7 @@ std::int16_t visit_strip_shift(const World& w) {
     // The far pointer DGROUP:0x1e30 is pool 14's (DGROUP:0x1df8 + 4·14), read as such, not
     // through DGROUP:0x9324 (pitfalls.md "The ship pool is DGROUP:0x9324").
     constexpr int kPool14 = 14;
-    const int cl = static_cast<std::uint8_t>(ambulance_state().pickup_size) & 0x1f;
+    const int cl = static_cast<std::uint8_t>(ambulance_state(w).pickup_size) & 0x1f;
     if (w.player < 0 || w.pools.records(kPool14) <= w.player) return 0;  // [DESIGN] storage bound
     return sar16(shl16(w.pools.rec(kPool14, w.player).size, 3), cl);
 }
@@ -481,7 +481,7 @@ private:
 
 void visit_purchases(VisitCtx& c) {
     VisitAmbulanceHost h(c);
-    AmbulanceCtx a{c.w, ambulance_state(), c.h.now(), h};
+    AmbulanceCtx a{c.w, ambulance_state(c.w), c.h.now(), h};
     // seg16:0x3784(DGROUP:0x952e, 0), seg3:0x6ec(..., 0x54) [BYTES seg16:0x87e-0x893]; the
     // purchases' end writes the dword DGROUP:0x9e5b = 1 (DGROUP:0x9e5d = 0) into the Shop, the
     // one store the ambulance's words refer to (ambulance.h) [BYTES seg16:0x3b07].
@@ -645,7 +645,7 @@ bool transfer_resources(VisitCtx& c, ShipRecord& S, std::uint32_t now) {
     case 10:  // [BYTES seg16:0x1170-0x11bb] (verified claims 22-23)
         c.h.sound(0x6e);
         {  // the lift words and DGROUP:0x111e (ambulance.h AmbulanceState) [BYTES seg16:0x1178] (M4 s3 fixer)
-            AmbulanceState& a = ambulance_state();
+            AmbulanceState& a = ambulance_state(c.w);
             a.lift_step = -1;  // DGROUP:0x9e41
             a.spin = 50;       // DGROUP:0x9e43
             a.frame = 5;       // DGROUP:0x9e45
@@ -1078,12 +1078,12 @@ void hand_back(VisitCtx& c, std::uint32_t now) {
         c.h.demon_end();  // DGROUP:0x92be = 0, seg16:0x7210(1)
         return;
     }
-    ambulance_state().dist = 1200;  // DGROUP:0x9e4b [BYTES seg16:0x1bfb] (M4 s3 fixer)
+    ambulance_state(c.w).dist = 1200;  // DGROUP:0x9e4b [BYTES seg16:0x1bfb] (M4 s3 fixer)
     ObjectRecord& so = c.w.ship_object(c.w.served_ship);
     ObjectRecord& amb = c.w.pools.rec(kPool7, 0);
     so.state = 1;   // [BYTES seg16:0x1bfb]
     amb.state = 1;  // [BYTES seg16:0x1c05]
-    ambulance_state().reentry_due = now + 3000u;  // dword DGROUP:0x6da8, the re-entry deadline [BYTES seg16:0x1c0f] (M4 s3 fixer)
+    ambulance_state(c.w).reentry_due = now + 3000u;  // dword DGROUP:0x6da8, the re-entry deadline [BYTES seg16:0x1c0f] (M4 s3 fixer)
     c.h.recreate_dcs();  // seg10:0xa90c
     if (v.w9662 != 0) c.h.seg18_7b2();  // with DGROUP:0x92e4 = 1 around it
     std::int16_t x = amb.x, y = amb.y;

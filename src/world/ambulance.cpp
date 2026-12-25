@@ -64,11 +64,6 @@ std::int16_t div16_fault_zero(std::int16_t n, std::int16_t d) {
 
 }  // namespace
 
-AmbulanceState& ambulance_state() {
-    static AmbulanceState s;
-    return s;
-}
-
 void ambulance_placement(AmbulanceState& a) {
     a.served_alive = 0;  // DGROUP:0x9e5b [BYTES seg9:0x6865 seg9:0x6867]
     a.dist = 0;          // DGROUP:0x9e4b [BYTES seg9:0x686a]
@@ -775,17 +770,17 @@ AmbulanceLinks& ambulance_links() { return g_links; }
 AmbulanceHost& linked_ambulance_host() { return g_linked; }
 
 int ambulance_key_program(World& w, std::uint32_t now, bool ctrl, bool alt) {
-    AmbulanceCtx c{w, ambulance_state(), now, g_linked};
+    AmbulanceCtx c{w, ambulance_state(w), now, g_linked};
     return ambulance_key(c, ctrl, alt);
 }
 
 std::int16_t ambulance_call_program(World& w, std::uint32_t now, int ship) {
-    AmbulanceCtx c{w, ambulance_state(), now, g_linked};
+    AmbulanceCtx c{w, ambulance_state(w), now, g_linked};
     return ambulance_call(c, ship);  // [BYTES seg16:0xb4e-0xcf4]
 }
 
 void ambulance_frame(UpdateCtx& u, World& w) {
-    AmbulanceState& a = ambulance_state();
+    AmbulanceState& a = ambulance_state(w);
     AmbulanceCtx c{w, a, u.flight.g.now, g_linked};
     ambulance_move(u, c);
     // The frame's copies of the same DGROUP words [DESIGN] (ADR 0013, Consequences: the flight
@@ -798,12 +793,12 @@ void ambulance_frame(UpdateCtx& u, World& w) {
 }
 
 bool ambulance_reentry_clear_program(World& w, std::uint32_t now) {
-    AmbulanceCtx c{w, ambulance_state(), now, g_linked};
+    AmbulanceCtx c{w, ambulance_state(w), now, g_linked};
     return ambulance_reentry_clear(c);
 }
 
 void ambulance_reentry_program(World& w, WaveGlobals& g, FrameGlobals& f) {
-    AmbulanceState& a = ambulance_state();
+    AmbulanceState& a = ambulance_state(w);
     AmbulanceCtx c{w, a, g.now, g_linked};
     ambulance_reentry(c);
     g.amb_state = w.amb_state;  // the frame's copies [DESIGN] (ADR 0013, Consequences)
@@ -811,7 +806,7 @@ void ambulance_reentry_program(World& w, WaveGlobals& g, FrameGlobals& f) {
 }
 
 void served_ship_move_program(FlightCtx& f, World& w, int i) {
-    AmbulanceState& a = ambulance_state();
+    AmbulanceState& a = ambulance_state(w);
     AmbulanceCtx c{w, a, f.g.now, g_linked};
     served_ship_move(f, c, i);
     f.g.amb_state = w.amb_state;

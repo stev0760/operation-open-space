@@ -391,7 +391,7 @@ void Hall::landing() {
         v.end_y = lo16(slot->t + 20);  // DGROUP:0x92d6 = DGROUP:0x3caa + 20 [BYTES seg15:0x34f9]
     }
     // seg15:0x1a42 (seg15:0x20ca, and seg15:0x28b2 while DGROUP:0x9e5b = 0) [BYTES seg15:0x3547].
-    scr_.jet_frames(world::shop().alive == 0, rng_);
+    scr_.jet_frames(world::shop(w_).alive == 0, rng_);
     v.descent = 0;  // DGROUP:0x92a2 = 0 [BYTES seg15:0x354b]
     // seg15:0x3caa(1): it returns 1 before its sound and set-up while DGROUP:0x928 is set [BYTES
     // seg15:0x3551 seg15:0x3cb9-0x3cc3 seg15:0x3cf9].
@@ -522,7 +522,7 @@ void Hall::phase_text() {
     TextInputs in;
     in.pilot = h_.pilot();
     in.now = h_.clock();
-    in.arrest_officer = world::law_words().arrest_officer;  // DGROUP:0xa162 (law.h LawWords)
+    in.arrest_officer = world::law_words(w_).arrest_officer;  // DGROUP:0xa162 (law.h LawWords)
     text_ = hall_text(w_, in, [this](int id) { return h_.lang(id); }, rng_);
     k_.text = text_.text;
     type(1);  // seg15:0x1584(1): the init

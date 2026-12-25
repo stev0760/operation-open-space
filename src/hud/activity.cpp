@@ -522,7 +522,7 @@ void capture_or_leave_text(ActivityDraft& t) {
             t.load(0x1fb, t.verb);
         else
             t.verb = t.format(0x1fc, t.object_args(14, ship_w(t.ship, world::pw::kOrderRec), 5));
-        t.reason_id = static_cast<std::int8_t>(world::contact_words().current_crime) + 0x44a;  // 1098 + crime
+        t.reason_id = static_cast<std::int8_t>(world::contact_words(t.w).current_crime) + 0x44a;  // 1098 + crime
     }
 }
 
@@ -582,7 +582,7 @@ void approach_text(ActivityDraft& t) {
                 t.load(0x1fb, t.verb);  // 507
             else
                 t.verb = t.format(0x1fc, t.object_args(14, ship_w(t.ship, world::pw::kOrderRec), 5));  // 508
-            t.reason_id = static_cast<std::int8_t>(world::contact_words().current_crime) + 0x44a;
+            t.reason_id = static_cast<std::int8_t>(world::contact_words(t.w).current_crime) + 0x44a;
         }
     }
 }

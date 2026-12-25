@@ -228,7 +228,7 @@ std::int16_t taunt(PilotCtx& c, int i, int j) {
     std::int16_t found = 0;  // [bp-0x48]
     std::string killed;      // [bp-0x3e]
     std::int16_t ago = 0;    // [bp-0x44]: unwritten unless found, and then read only by a group that is off
-    ContactWords& cw = contact_words();
+    ContactWords& cw = contact_words(c.w);
     if (m == 4) {
         for (int n = 0; n < 3; ++n) {
             const std::int16_t* slot = killer_slot(c, ti, n);
@@ -882,14 +882,14 @@ void order_arrest(PilotCtx& c, int e) {
             // seg8:0x285a(&[bp-0xc], &[bp-0xe], e's point, t's point), pool 14 [BYTES seg13:0xaaa0-0xaac3]
             const std::int16_t d = cells_from(c.obj(kPoolShips, e), c.obj(kPoolShips, t));
             if (d < 0xfa) {  // signed `jge` past 250 cells [BYTES seg13:0xaac8-0xaace]
-                ContactWords& cw = contact_words();
+                ContactWords& cw = contact_words(c.w);
                 if (E.one_shot() == 1) {  // B1 [BYTES seg13:0xaad2-0xab0a]
                     c.host.message(t, kPoolShips, e, 0x3d);  // 552 "Follow Me Out. And Don't Try Anything!"
                     E.one_shot(0);
                     cw.arrest_frame = g.game_frames;  // dword DGROUP:0xa147 = dword DGROUP:0x1e68 [BYTES seg13:0xaaf0-0xaaf4]
                     cw.arrest_wave = c.w.wave;  // DGROUP:0xa14b = DGROUP:0x91f8 [BYTES seg13:0xaaf8-0xaafb]
                     c.w.arrest_crime = cw.current_crime;  // DGROUP:0xa161 = DGROUP:0xa163 [BYTES seg13:0xaafe-0xab01]
-                    law_words().arrest_officer = static_cast<std::uint8_t>(e & 0xff);  // DGROUP:0xa162 = lo8(e) [BYTES seg13:0xab07]
+                    law_words(c.w).arrest_officer = static_cast<std::uint8_t>(e & 0xff);  // DGROUP:0xa162 = lo8(e) [BYTES seg13:0xab07]
                 } else {  // +0xed 2 ... 127 [BYTES seg13:0xab0c-0xab23]
                     c.host.message(t, kPoolShips, e, 0x57);  // 578 "You Will Pay For That Next Wave, Tough Guy!"
                     E.one_shot(static_cast<std::int8_t>(-1));

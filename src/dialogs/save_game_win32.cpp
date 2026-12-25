@@ -169,7 +169,7 @@ struct ProgramCtx {
         // world/relations.h ContactWords (seg4:0x7636 writes them); DGROUP:0x5000, its
         // killer_waves[24], is not saved.
         save::SaveGlobals& sg = save::globals();
-        const world::ContactWords& cw = world::contact_words();
+        const world::ContactWords& cw = world::contact_words(world::current());
         for (std::size_t k = 0; k < 24; ++k) {
             sg.killer_waves[k] = cw.killer_waves[k];
             sg.victim_designs[k] = cw.victim_designs[k];
@@ -179,7 +179,7 @@ struct ProgramCtx {
         // CheatState) and 0x104c (CollideGlobals::god_mode): their one homes, staged here for the
         // restore's load (header +0x189) and its step-9 clears [BYTES seg6:0x96ff-0x9704
         // seg6:0x98bb-0x98c1] (M5 s4 integrate, LAW binding 3, KEYS binding 5).
-        sg.arrest_officer = world::law_words().arrest_officer;
+        sg.arrest_officer = world::law_words(world::current()).arrest_officer;
         sg.cheat_mode = world::cheat_state().cheat_mode;
         sg.wildcard_cheat = world::cheat_state().wildcard_cheat;
         sg.god_mode = world::collide_globals().god_mode;
@@ -199,13 +199,13 @@ struct ProgramCtx {
         for (std::size_t i = 0; i < 8; ++i)
             for (std::size_t j = 0; j < 8; ++j) t[8 * i + j] = s.table[i][j];
         const save::SaveGlobals& sg = save::globals();
-        world::ContactWords& cw = world::contact_words();
+        world::ContactWords& cw = world::contact_words(world::current());
         for (std::size_t k = 0; k < 24; ++k) {
             cw.killer_waves[k] = sg.killer_waves[k];
             cw.victim_designs[k] = sg.victim_designs[k];
         }
         for (std::size_t k = 0; k < 8; ++k) cw.victim_designs[24 + k] = sg.kill_tally[k];
-        world::law_words().arrest_officer = sg.arrest_officer;
+        world::law_words(world::current()).arrest_officer = sg.arrest_officer;
         world::cheat_state().cheat_mode = sg.cheat_mode;
         world::cheat_state().wildcard_cheat = sg.wildcard_cheat;
         world::collide_globals().god_mode = sg.god_mode;

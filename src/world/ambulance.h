@@ -33,11 +33,11 @@ struct FrameGlobals;
 // stated [BYTES DGROUP:0x9e41-0x9e5d]. The visit (seg16:0xcfe, the VISIT track) writes the lift
 // words at its phase 10. The price words DGROUP:0x9e55 / 0x9e57 are the Shop's (purchases.h),
 // and so are DGROUP:0x9e5b / 0x9e5d: `served_alive` and `sold` are references to Shop::alive
-// and Shop::sold_total, the program's Shop unless a test gives its own, so the pickup, the
+// and Shop::sold_total, the Shop of the same World unless a test gives its own, so the pickup, the
 // visit, the Options dialog and seg16:0x3784's dword write reach one store (triage D-25)
 // [DESIGN].
 struct AmbulanceState {
-    explicit AmbulanceState(Shop& s = shop()) : served_alive(s.alive), sold(s.sold_total) {}
+    explicit AmbulanceState(Shop& s) : served_alive(s.alive), sold(s.sold_total) {}
 
     std::int16_t lift_step = 0;    // DGROUP:0x9e41: +1 / 0 / -1 per frame on the lift
     std::int16_t spin = 0;         // DGROUP:0x9e43: 0 ... 130, the logo spin phase
@@ -67,8 +67,9 @@ struct AmbulanceState {
     }
 };
 
-// The program's AmbulanceState (DGROUP), one for the whole run.
-AmbulanceState& ambulance_state();
+// The World's AmbulanceState.
+AmbulanceState& ambulance_state(World& w);
+const AmbulanceState& ambulance_state(const World& w);
 
 // seg9:0x6865-0x6870 in the wave placement seg9:0x6624: DGROUP:0x9e5b = 0, DGROUP:0x9e4b = 0,
 // DGROUP:0x9e45 = 0 (before World::amb_state = 10 and A.state = 1, which setup_place.cpp writes)
@@ -207,7 +208,7 @@ AmbulanceLinks& ambulance_links();
 // nothing without one).
 AmbulanceHost& linked_ambulance_host();
 
-// The program's entry points on its World with ambulance_state() and linked_ambulance_host():
+// The program's entry points on its World with its ambulance_state() and linked_ambulance_host():
 // the H key (input.cpp's 'H' case), the frame's seg16:0xa2 (UpdateHost::ambulance_move),
 // seg16:0x33a2 / seg16:0x3306 (UpdateHost::ambulance_reentry_clear / ambulance_reentry) and seg13:0x3748
 // (FlightHost::served_ship_move). The frame keeps copies of DGROUP:0x9e49, 0x952e, 0x9e5b

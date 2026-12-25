@@ -261,7 +261,7 @@ struct ReactRig {
     CollideCtx x{w, g, c, h, view, &vis, rng, collider_pool, collider_rec, rock_heat};
 
     ReactRig() {
-        contact_words() = ContactWords{};
+        contact_words(w) = ContactWords{};
         roster_words().team_table.fill(0);
         w.player = 0;
         w.last_ship = 1;
@@ -289,7 +289,7 @@ struct ReactRig {
     }
     ~ReactRig() {
         roster_words().team_table.fill(0);
-        contact_words() = ContactWords{};
+        contact_words(w) = ContactWords{};
     }
 };
 

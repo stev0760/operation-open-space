@@ -286,7 +286,7 @@ TEST_CASE("seg4:0x702e: a killer of the team: the killer slot names it and is cl
     P.memory_kind(0, 4);  // "Killed My Friend!"
     P.revenge(0, 7);
     r.w.killers[3] = 5;  // team 1's first killer slot: roster record 5
-    ContactWords& cw = contact_words();
+    ContactWords& cw = contact_words(r.w);
     const ContactWords saved = cw;
     cw.victim_designs[3] = 7;  // the dead ship's MASTER.SHP record
     cw.killer_waves[3] = 1;  // killed in wave 1: 2 waves ago

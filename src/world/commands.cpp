@@ -566,7 +566,7 @@ void challenge_command(CommandCtx& c, int asker) {
         if (q == 1 && (team(c, asker) == 4 || team(c, asker) == 0)) setw(c, asker, pw::kOrder, 3);  // [BYTES seg13:0x96c2-0x96e1]
         ship_reaction(c.p, asker, kShips, t, 0x14);
         if (c.p.g.wave_kind != 7) {                                        // the duel words, low words only [BYTES seg13:0x96f9-0x970b]
-            ContactWords& cw = contact_words();
+            ContactWords& cw = contact_words(c.p.w);
             cw.hits_taken = 0;
             cw.hits_dealt = 0;
             cw.damage_taken &= 0xffff0000u;
@@ -802,7 +802,7 @@ void arrest_command(CommandCtx& c, int s) {
         setb(c, k, pw::kOneShot, 1);
         setd(c, k, pw::kReplanAt, now(c) + 500u);
         if (s == player(c)) {                                              // crime 5 recorded (law.h's homes)
-            contact_words().current_crime = 5;                             // byte DGROUP:0xa163
+            contact_words(c.p.w).current_crime = 5;                        // byte DGROUP:0xa163
             c.p.w.crimes[5] = static_cast<std::uint8_t>(c.p.w.crimes[5] + 1);  // byte DGROUP:0xa152, no cap
         }
         return;

@@ -65,7 +65,7 @@ struct Rig {
         is::test::counts_as_loaded(w.pools);
         player_tick_links() = PlayerTickLinks{};
         player_tick_state() = PlayerTickState{};
-        ambulance_state().reentry_due = 0;
+        ambulance_state(w).reentry_due = 0;
         host.world = &w;
         host.draw = &dc;
         host.log = &calls;
@@ -91,7 +91,7 @@ struct Rig {
     ~Rig() {
         player_tick_links() = PlayerTickLinks{};
         player_tick_state() = PlayerTickState{};
-        ambulance_state().reentry_due = 0;
+        ambulance_state(w).reentry_due = 0;
     }
     Rig(const Rig&) = delete;
     Rig& operator=(const Rig&) = delete;
@@ -244,14 +244,14 @@ TEST_CASE("player tick: the ambulance's re-entry watch") {
     Rig r;
     auto run = [&r](std::int16_t served, std::int16_t state, std::uint32_t visit_due, std::int16_t a_state) {
         r.f.reentry_due = 0;
-        ambulance_state().reentry_due = 0;
+        ambulance_state(r.w).reentry_due = 0;
         r.g.served_ship = served;
         r.g.amb_state = state;
         r.w.visit_due = visit_due;
         r.w.pools.rec(kPool7, 0).state = a_state;
         r.player().refresh_at.set(0);
         r.tick();
-        CHECK(r.f.reentry_due == ambulance_state().reentry_due);
+        CHECK(r.f.reentry_due == ambulance_state(r.w).reentry_due);
         return r.f.reentry_due;
     };
     CHECK(run(-1, 6, 0, 1) == 0u);  // no served ship
@@ -268,6 +268,14 @@ TEST_CASE("player tick: the ambulance's re-entry watch") {
     r.player().refresh_at.set(0);
     r.tick();
     CHECK(r.f.reentry_due == 1234u);
+    // Without a frame World only the frame's word is set.
+    ambulance_state(r.w).reentry_due = 0;
+    r.f.reentry_due = 0;
+    r.host.world = nullptr;
+    r.player().refresh_at.set(0);
+    r.tick();
+    CHECK(r.f.reentry_due == 1u);
+    CHECK(ambulance_state(r.w).reentry_due == 0u);
 }
 
 TEST_CASE("player tick: a stuck +0xeb is cleared once the object's +0x2e is 0") {

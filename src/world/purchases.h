@@ -7,8 +7,7 @@
 // seg16:0x3f88 UNIFY FORCES, seg16:0x4030 a powerup) and the computer ships' shop seg16:0x3b18.
 // Portable, no Win32.
 //
-// The original keeps these words in DGROUP; the port keeps them in one Shop (shop(), one per
-// program as DGROUP is) beside the World, because world.h is another track's file [DESIGN].
+// The original keeps these words in DGROUP; the port keeps them in the World's Shop (shop()).
 // The calls out (the design words the World does not hold yet, the roster bytes, seg12:0x6d64,
 // seg13:0x33d6, seg14:0x11a8, the INI) go through PurchaseHost; WorldPurchaseHost answers them
 // from the World where it can and logs a TODO where it cannot.
@@ -63,9 +62,10 @@ struct Shop {
     void clear_flags();
     bool any_repair() const { return basic != 0 || wing != 0 || new_body != 0; }
 };
-// The program's Shop (DGROUP), zero-initialised as BSS is, alive = 1 [DESIGN: the pickup's
+// The World's Shop, zero-initialised as BSS is, alive = 1 [DESIGN: the pickup's
 // writer sets it before every visit].
-Shop& shop();
+Shop& shop(World& w);
+const Shop& shop(const World& w);
 
 // ---- the ship words the shop reads, by the original's offsets --------------------------------
 std::int32_t credit_of(const ShipRecord& s);              // dword +0xdc [BYTES seg16:0x11f8]
@@ -189,7 +189,7 @@ void remove_slot(ShipRecord& s, int j);
 // (seg16:0x872), mode 1 the wave set-up's (seg14:0xd32) [BYTES seg16:0x3784-0x3b17].
 void apply_purchases(PurchaseCtx& c, int ship, int mode);
 
-// seg14:0xd32's call seg16:0x3784(i, 1) on the program's Shop: the wave-1 (and fresh-ship and
+// seg14:0xd32's call seg16:0x3784(i, 1) on the World's Shop: the wave-1 (and fresh-ship and
 // restore) repair and refuel pass, for the ROSTER track's port of seg14:0x0 [BYTES seg14:0xd16
 // seg14:0xd32]. `h` gives the calls out; the program passes its WorldPurchaseHost.
 void wave_setup_purchases(World& w, PurchaseHost& h, const WeaponWords& W, int ship,

@@ -71,7 +71,7 @@ bool object_ok(const World& w, int i) { return ship_ok(i) && i < w.pools.records
 // whose sheet DC exists keeps its sheet (verified claim 37). The new-body path seg16:0x3547 is
 // the visit's [OPEN here].
 void wing_rebuild(World& w, int i) {
-    if (shop().new_body != 0) {
+    if (shop(w).new_body != 0) {
         todo("seg16:0x3468(i, 3)'s new body in the placement's fallback", "seg16:0x3547");
         return;
     }
@@ -643,7 +643,7 @@ void purchase_pass_fallback(World& w, int i) {
     todo("seg16:0x3784(i, 1) unbound: the placement's fallback (src/world/roster.cpp)", "seg16:0x3784");
     const std::int32_t credit = credit_of(S);  // saved in mode != 0 [BYTES seg16:0x37da]
     // seg16:0x3b18(i, 1) [OPEN] [BYTES seg16:0x37bc].
-    if (shop().basic != 0 || w.restored == 0)  // DGROUP:0x953e; claim 11 as corrected [BYTES seg16:0x3867-0x3879]
+    if (shop(w).basic != 0 || w.restored == 0)  // DGROUP:0x953e; claim 11 as corrected [BYTES seg16:0x3867-0x3879]
         for (int k = 0; k < 3; ++k) repair_fallback(w, i, k);
     repair_fallback(w, i, 3);  // [BYTES seg16:0x38a4-0x38d2]
     // seg16:0x3e80(i): the tank when DGROUP:0x92e4 = 0 (claim 12) [BYTES seg16:0x3e99-0x3eb5].

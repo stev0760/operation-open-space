@@ -27,11 +27,6 @@ void Shop::clear_flags() {
     powerup.fill(0);
 }
 
-Shop& shop() {
-    static Shop s;
-    return s;
-}
-
 std::int32_t credit_of(const ShipRecord& s) {
     return s.credit.get_signed();
 }
@@ -370,7 +365,7 @@ void apply_purchases(PurchaseCtx& c, int ship, int mode) {
 
 void wave_setup_purchases(World& w, PurchaseHost& h, const WeaponWords& W, int ship,
                           bool player_game, std::int16_t restored, std::int16_t plus) {
-    PurchaseCtx c{w, shop(), W, h, player_game, restored, plus};
+    PurchaseCtx c{w, shop(w), W, h, player_game, restored, plus};
     apply_purchases(c, ship, 1);  // seg14:0xd32 [BYTES seg14:0xd16-0xd32]
 }
 

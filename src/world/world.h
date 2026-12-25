@@ -265,8 +265,25 @@ struct WaveHandover {
 // outside the 0x15a-byte record reads -1 [DESIGN: the port's one bound].
 std::int8_t selected_weapon(const ShipRecord& s);
 
+// The state of the wave's modules that the World owns beside its fields (world_parts.h). It is only
+// declared here, because the module headers include this one.
+struct WorldParts;
+struct WorldPartsDelete {
+    void operator()(WorldParts* p) const noexcept;
+};
+std::unique_ptr<WorldParts, WorldPartsDelete> make_world_parts(World& w);
+
+// No constructor written by hand, here or in WorldParts: only then does std::make_unique<World>()
+// zero the object before its initialisers run, as a static object is.
 class World {
 public:
+    World() = default;
+    World(const World&) = delete;
+    World& operator=(const World&) = delete;
+
+    // Made with the World and alive as long: never null, reset or replaced.
+    const std::unique_ptr<WorldParts, WorldPartsDelete> parts = make_world_parts(*this);
+
     // ---- objects
     Pools pools;              // DGROUP:0x1df8 with the counts DGROUP:0x92ec and DGROUP:0x9406
     PoolRoles roles;          // DGROUP:0x9324, 0x9326, 0x9328, 0x934a

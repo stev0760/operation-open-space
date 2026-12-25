@@ -68,11 +68,6 @@ void strike_search(UpdateCtx& c, World& w, VirusHost& h, int i) {
 
 }  // namespace
 
-VirusState& virus_state() {
-    static VirusState s;
-    return s;
-}
-
 std::int16_t virus_key(int i) {
     // `mov al, [bp-4]; cbw; or ah, 9` [BYTES seg12:0x5424-0x5428 seg12:0x559a-0x559e]
     const std::int16_t ax = static_cast<std::int16_t>(static_cast<std::int8_t>(i & 0xff));
@@ -193,7 +188,7 @@ void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h) {
     if (pools.in_use(kPool9) != 0 && recharge_due(s, now)) s.recharge_due = now + kVirusRechargeMs;
 }
 
-void move_viruses(UpdateCtx& c, World& w) { move_viruses(c, w, virus_state(), linked_virus_host()); }
+void move_viruses(UpdateCtx& c, World& w) { move_viruses(c, w, virus_state(w), linked_virus_host()); }
 
 // ---- seg10:0x58ce
 

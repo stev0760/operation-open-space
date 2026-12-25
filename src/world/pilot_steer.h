@@ -25,7 +25,7 @@
 namespace is::world {
 
 // --- The DGROUP words the steer keeps that World does not hold (BSS, 0 at load) -------------
-// The program's instance is steer_state(): zero at program start and never reset, as in the
+// The World's are steer_state(): zero at program start and never reset, as in the
 // original, whose only writer of DGROUP:0x1cb8 is the steer's own `inc` [BYTES seg4:0xc0a]
 // (no other instruction of the listings names DGROUP:0x1cb8).
 struct SteerGlobals {
@@ -41,8 +41,9 @@ struct SteerGlobals {
     // [BYTES seg4:0x5998] (Strategy mode, a later stage).
     std::int16_t tab_slot = 0;
 };
-// The program's steer words.
-SteerGlobals& steer_state();
+// The World's steer words.
+SteerGlobals& steer_state(World& w);
+const SteerGlobals& steer_state(const World& w);
 
 // --- The calls out of the steer and the weapon use ---------------------------------------------
 // Each names the original's routine. The think track's three calls and the races log once
@@ -139,7 +140,7 @@ std::int16_t weapon_decision(SteerCtx& c, int i);
 void use_weapon(SteerCtx& c, int k, int s, int life);
 
 // The frame's entry points for the integrator's bindings: each builds a SteerCtx over
-// steer_state() for one call. `w` must be the World whose pools and ships `f` moves.
+// the World's steer_state() for one call. `w` must be the World whose pools and ships `f` moves.
 void steer_frame(World& w, FlightCtx& f, SteerHost& h, int i);                       // seg4:0xbde(i)
 std::int16_t weapon_decision_frame(World& w, FlightCtx& f, SteerHost& h, int i);      // seg4:0x5654(i)
 void use_weapon_frame(World& w, FlightCtx& f, SteerHost& h, int k, int s, int life);  // seg4:0x584c

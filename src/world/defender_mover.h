@@ -55,7 +55,7 @@ constexpr int kDefenderBrushes = 20;                  // DGROUP:0x576c + 2n, n =
 
 // ---- the DGROUP words of the mover
 
-// The mover's own words; one per program (DGROUP lives once): defender_mover_state(). BSS: zero
+// The mover's own words; one set per World: defender_mover_state(). BSS: zero
 // at start-up; no load resets them.
 struct DefenderMoverState {
     std::int16_t steer = 0;          // DGROUP:0x9452: 1 on a steering frame, set by the head
@@ -67,7 +67,8 @@ struct DefenderMoverState {
     std::int16_t next_ox = 0;        // DGROUP:0x5794: vx + E.ox before the pull, the new offset x
     std::int16_t next_oy = 0;        // DGROUP:0x5796
 };
-DefenderMoverState& defender_mover_state();
+DefenderMoverState& defender_mover_state(World& w);
+const DefenderMoverState& defender_mover_state(const World& w);
 
 // The calls out of the mover that other parts of the port own; an unbound link takes its default.
 struct DefenderMoverLinks {
@@ -160,8 +161,8 @@ bool defender_mover_head(DefenderMoverState& s, EffectState& fx, std::uint32_t n
 // below now; a record whose `state` != 0 goes to the next k) and path O or path H; after the
 // loop dword DGROUP:0x57a0 = 0 when it is non-zero and below now.
 void move_defenders(DefenderMoverCtx& c);
-// The program's mover on World w: defender_table(), defender_mover_state(), effect_state() and
-// defender_mover_links().
+// The program's mover on World w: its defender_mover_state() with defender_table(), effect_state()
+// and defender_mover_links().
 void move_defenders(UpdateCtx& u, World& w);
 
 // seg8:0x90fa(k), the defender's shot [BYTES seg8:0x90fa-0x929c] (defenders.md 3.7): nothing

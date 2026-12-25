@@ -281,7 +281,7 @@ void answer_as_foe(CollideCtx& x, Reaction& re, int v, int a) {
 void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
     World& w = x.w;
     WaveGlobals& g = x.g;
-    Reaction re{w, g, contact_words()};
+    Reaction re{w, g, contact_words(w)};
     const AttitudeOut out = attitude_out(x);
     re.d = lo16(d_in);
     if (re.d == 90) re.d = 50;  // [BYTES seg4:0x5e9c-0x5ea2]
@@ -353,7 +353,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
 void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
     World& w = x.w;
     WaveGlobals& g = x.g;
-    ContactWords& cw = contact_words();
+    ContactWords& cw = contact_words(w);
     x.h.music_hold(g.now + 5000u);  // DGROUP:0x2384 [BYTES seg4:0x7649-0x7653]
     ShipRecord& S = ship_at(w, ship);
     const std::int16_t t = ship_team(w, ship);  // [bp-4] [BYTES seg4:0x7657-0x7666]

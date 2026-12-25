@@ -67,7 +67,7 @@ public:
 
 struct Rig {
     World w;
-    Shop shop;  // a test-local Shop: AmbulanceState's words refer into it, not the program's
+    Shop shop;  // a test-local Shop: AmbulanceState's words refer into it, not the World's
     AmbulanceState a{shop};
     RecHost host;
     WaveGlobals g;
@@ -534,10 +534,10 @@ TEST_CASE("ambulance: DGROUP:0x9e5b / 0x9e5d are the Shop's words (triage D-25)"
     a.set_served_alive_dword(1);  // (1, 0) [BYTES seg16:0x3b07]
     CHECK(s.alive == 1);
     CHECK(s.sold_total == 0);
-    // Default-constructed, it refers into the program's Shop.
-    AmbulanceState p;
-    CHECK(&p.served_alive == &shop().alive);
-    CHECK(&p.sold == &shop().sold_total);
+    // In a World it refers into the World's Shop.
+    World w;
+    CHECK(&ambulance_state(w).served_alive == &shop(w).alive);
+    CHECK(&ambulance_state(w).sold == &shop(w).sold_total);
 }
 
 TEST_CASE("ambulance: the set-up words") {

@@ -59,7 +59,7 @@ struct Rig {
     CollideCtx x{w, g, c, h, view, &vis, rng, collider_pool, collider_rec, rock_heat};
 
     Rig() {
-        contact_words() = ContactWords{};
+        contact_words(w) = ContactWords{};
         w.player = 0;
         w.last_ship = 2;
         w.kind = 0;
@@ -89,7 +89,7 @@ struct Rig {
     }
     ~Rig() {
         roster_words().team_table.fill(0);
-        contact_words() = ContactWords{};
+        contact_words(w) = ContactWords{};
     }
     void set_team(int i, std::int16_t t) { w.design_ratings[static_cast<std::size_t>(i)].team = t; }
     ShipRecord& s(int i) { return w.ships[static_cast<std::size_t>(i)]; }
@@ -206,7 +206,7 @@ TEST_CASE("seg4:0x5e8e: a Patrol Enforcer warns: order 0x15 on the attacker, the
     CHECK(ship_sb(r.s(1), pw::kOneShot) == 1);
     CHECK(ship_d(r.s(1), pw::kReplanAt) == 50000u);
     CHECK(r.w.crimes_session == 1);
-    CHECK(contact_words().crimes_wave == 3);
+    CHECK(contact_words(r.w).crimes_wave == 3);
 }
 
 TEST_CASE("seg8:0x45e0 passes the damaged ship to seg4:0x5e8e (D1); pool 7 takes nothing (D5)") {
@@ -237,7 +237,7 @@ TEST_CASE("seg4:0x7636: the player's kill: the killer words, the tally, line 0x5
     CHECK(r.h.holds[0] == 55000u);  // DGROUP:0x2384 = now + 5000
     CHECK(r.s(1).est_pool == 14);
     CHECK(r.s(1).est_rec == 0);
-    CHECK(kill_tally(contact_words(), 1) == 1);  // DGROUP:0x6b40 + 2·team
+    CHECK(kill_tally(contact_words(r.w), 1) == 1);  // DGROUP:0x6b40 + 2·team
     REQUIRE(r.h.messages.size() == 1);
     CHECK(r.h.messages[0] == Msg{0, 14, 1, 0x5f});
     Rig q;
@@ -254,7 +254,7 @@ TEST_CASE("seg4:0x7636: another ship's kill 0x60 / 0x61, a rock's 0x62, a ship's
     ship_killed(r.x, 1, 14, 2, 0);
     CHECK(r.s(1).est_rec == 2);
     CHECK(r.h.messages.at(0) == Msg{0, 14, 1, 0x61});
-    CHECK(kill_tally(contact_words(), 1) == 0);
+    CHECK(kill_tally(contact_words(r.w), 1) == 0);
     Rig q;
     q.set_team(1, 0);
     ship_killed(q.x, 1, 14, 2, 0);
@@ -310,8 +310,8 @@ TEST_CASE("seg4:0x7636: the revenge slot, and a full team 7 overrunning into the
     r.s(1).goal_act = 4;  // fleeing: a revenge slot [BYTES seg4:0x77a1-0x77b5]
     ship_killed(r.x, 1, 14, 2, 0);
     CHECK(r.w.killers[3] == 1);  // team 1, slot 0: the killer's roster index
-    CHECK(contact_words().killer_waves[3] == 4);
-    CHECK(contact_words().victim_designs[3] == 33);
+    CHECK(contact_words(r.w).killer_waves[3] == 4);
+    CHECK(contact_words(r.w).victim_designs[3] == 33);
     // Team 7, slots full: slot 0's DGROUP:0x4eec word, the other two at index 24
     Rig q;
     q.set_team(1, 7);
@@ -328,8 +328,8 @@ TEST_CASE("seg4:0x7636: the revenge slot, and a full team 7 overrunning into the
     ship_killed(q.x, 1, 14, 2, 0);
     CHECK(q.w.killers[21] == 1);
     CHECK(q.w.killers[22] == 6);
-    CHECK(contact_words().killer_waves[24] == 9);   // DGROUP:0x5000
-    CHECK(kill_tally(contact_words(), 0) == 41);  // DGROUP:0x6b40, team 0's tally
+    CHECK(contact_words(q.w).killer_waves[24] == 9);   // DGROUP:0x5000
+    CHECK(kill_tally(contact_words(q.w), 0) == 41);  // DGROUP:0x6b40, team 0's tally
     CHECK(q.w.crimes_served[3] == 2);
     // No slot outside a revenge
     Rig n;

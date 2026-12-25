@@ -637,13 +637,13 @@ TEST_CASE("phase 61 enters the desk machine with the layout and DGROUP:0x92d6; p
 TEST_CASE("phase 64 with DGROUP:0x93a6 = 1 leaves through the Inner Demon's exit") {
     Rig r;
     r.w.roles.ships = kPoolShips;
-    ambulance_state().reentry_due = 0;
+    ambulance_state(r.w).reentry_due = 0;
     r.v.demon = 1;
     r.v.phase = 64;
     visit(r.c, 0);
     CHECK(r.h.state == 9);
     CHECK(std::find(r.h.todos.begin(), r.h.todos.end(), "phase 64's Inner Demon exit (M6)") != r.h.todos.end());
-    CHECK(ambulance_state().reentry_due == 0);  // no DGROUP:0x6da8 (verified claim 55, CORRECTED)
+    CHECK(ambulance_state(r.w).reentry_due == 0);  // no DGROUP:0x6da8 (verified claim 55, CORRECTED)
     CHECK(r.h.messages == 0);                   // no seg16:0x872
 }
 
@@ -850,7 +850,7 @@ TEST_CASE("state 6 at the screen pace: the descent, the waits, the typing, the d
     // 0x27 3.02 - 3.07 s after the 0x14 and 0x15].
     const std::uint32_t t64 = loop.at(64);
     REQUIRE(t64 != 0);
-    CHECK(ambulance_state().reentry_due == r.h.t + 3000u);
+    CHECK(ambulance_state(r.w).reentry_due == r.h.t + 3000u);
     CHECK(r.h.t - t64 <= 2 * 14);  // phase 64 runs one or two frames after the 0x15
     MESSAGE("dialog -> 0x4b " << (t4b - r.h.dialog_t) << " ms, 0x4b -> 0x20 " << (t20b - t4b) << " ms, 0x20 -> 0x1c "
                               << (t1c - t20b) << " ms, 0x1c -> 0x15 " << (t15b - t1c) << " ms, frames " << loop.frames);

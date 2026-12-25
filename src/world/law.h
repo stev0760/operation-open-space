@@ -27,8 +27,7 @@ namespace is::world {
 
 class World;
 
-// The law's DGROUP words that no other part of the port holds (one set per program, as DGROUP is;
-// BSS, 0 at load) [DESIGN: the integrator may move them into World].
+// The law's DGROUP words that no other part of the World holds (BSS, 0 at load).
 struct LawWords {
     // DGROUP:0xa162: lo8 of the arresting ship's index, written with line 552 [BYTES seg13:0xab07];
     // the restore loads header +0x189 into it [BYTES seg6:0x9704] (dialogs/save_game.h
@@ -36,7 +35,9 @@ struct LawWords {
     // [BYTES seg16:0x6bfa-0x6ccb].
     std::uint8_t arrest_officer = 0;
 };
-LawWords& law_words();
+// The World's law words.
+LawWords& law_words(World& w);
+const LawWords& law_words(const World& w);
 
 // What the law reaches outside its words. The defaults log once and return the neutral value.
 class LawHost {

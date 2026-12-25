@@ -44,9 +44,8 @@ std::int16_t& team_word(int x, int y);
 // DGROUP:0x4ee0 and beyond) reads 0, logged once [DESIGN ADR 0016 decision 2].
 std::int16_t enforcer_shp_word(int k);
 
-// The DGROUP words of the contact routines that no other part of the World holds (one set per
-// program, as DGROUP is; BSS, 0 at load) [DESIGN: world.h is another track's file; the integrator
-// may move them into World]. Each names its address.
+// The DGROUP words of the contact routines that no other part of the World holds (BSS, 0 at load).
+// Each names its address.
 struct ContactWords {
     // DGROUP:0x2384, now + 5000 at every ship death (seg4:0x7649), is update.h
     // FrameGlobals::music_due: seg4:0x7636 sets it through CollideHost::music_hold.
@@ -76,7 +75,9 @@ struct ContactWords {
     // the others), read by the call-in (callin.h CallInLinks::current_crime) [BYTES seg4:0x6419].
     std::uint8_t current_crime = 0;
 };
-ContactWords& contact_words();
+// The World's contact words.
+ContactWords& contact_words(World& w);
+const ContactWords& contact_words(const World& w);
 // The kill tally DGROUP:0x6b40 + 2t (t = 0 ... 7) inside ContactWords::victim_designs.
 inline std::int16_t& kill_tally(ContactWords& c, int t) { return c.victim_designs[static_cast<std::size_t>(24 + (t & 7))]; }
 
