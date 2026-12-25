@@ -150,7 +150,7 @@ struct ProgramCtx {
     save::SessionValues s;
     save::Ctx c;
     explicit ProgramCtx(int player)
-        : c{world::current(), nav::records(), world::flight_globals().frames, s, save::globals(), host,
+        : c{world::current(), g.nav->records(), world::flight_globals().frames, s, save::globals(), host,
             g.edition.edition, player} {
         const Session& q = session();
         s.game_id = q.game_id;
@@ -244,8 +244,8 @@ int program_restore(int player) {
 // virused player's ship the computer flies) [BYTES seg6:0x88d2 seg6:0x88dd seg7:0x687] (M5 s5).
 void program_save_lastgame() { program_save(0, 0, world::current().player_game != 0 ? 1 : 0); }
 
-void sync_records_to_nav() { save::sync_to_nav(world::current(), nav::records()); }
-void sync_records_from_nav() { save::sync_from_nav(nav::records(), world::current()); }
+void sync_records_to_nav() { save::sync_to_nav(world::current(), g.nav->records()); }
+void sync_records_from_nav() { save::sync_from_nav(g.nav->records(), world::current()); }
 
 void save_new_game() { save::new_game(save::globals()); }
 

@@ -5,7 +5,7 @@
 // directory record. Portable: the filesystem through the Walker, the strings through Strings,
 // the boxes as the CB_GETCURSEL values the window read (boxes_win32.h read_boxes()).
 //
-// The window side is install_parts() (parts_win32.h), which plugs Enter, the boxes and the
+// The window side is EnterParts (parts_win32.h), which plugs Enter, the boxes and the
 // demo pilot into nav_win32.h's Parts; enter() is the whole routine for the portable model and the
 // tests, check() the part before the window's own acceptance (nav_win32.h accept()).
 #pragma once

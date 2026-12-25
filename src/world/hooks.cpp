@@ -307,8 +307,8 @@ void read_inputs(World& w, bool new_entry) {
     w.player_game = 1;  // DGROUP:0x95bc: the port has no demo yet
     // DGROUP:0x94a6, the icon count of Navigation's last selection (seg6:0x4368's sum), which
     // the generator and the debriefing read (M4 s1 END) [BYTES seg6:0x589b seg9:0x70e7].
-    w.directory_icons = static_cast<std::int16_t>(nav::selection().pane.icons);
-    nav::Handover v = nav::enter_state().handover;
+    w.directory_icons = static_cast<std::int16_t>(g.nav->selection().pane.icons);
+    nav::Handover v = g.nav_parts->state().handover;
     if (v.directory.empty()) {
         // No Enter yet: the IS_TEST_BRIEFING directory of the briefing's test hook, else the INI
         // Drive root, as the briefing takes them [DESIGN].
@@ -330,7 +330,7 @@ void read_inputs(World& w, bool new_entry) {
     // and kept through both generator runs, the state-1 load and the briefing entry's, and
     // through the next waves of the directory [BYTES seg6:0x36b6 seg9:0x3214 seg9:0x10d4]
     // (M3 s2 fixer: the briefing entry no longer turns a new directory into a revisited one).
-    const nav::Accepted& acc = nav::last_accepted();
+    const nav::Accepted& acc = g.nav->last_accepted();
     if (acc.serial != 0) {
         if (acc.serial != setup_state().enter_serial) {
             setup_state().enter_serial = acc.serial;

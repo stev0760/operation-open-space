@@ -54,7 +54,7 @@ struct SetupState {
     std::unique_ptr<nav::Walker> walker;
     std::unique_ptr<Win32IconReader> icons;
     std::vector<std::string> paths;  // without an Enter: the records' paths, by DGROUP:0x94a2 [DESIGN]
-    int enter_serial = 0;            // the nav::last_accepted() Enter the World holds (M3 s2 fixer)
+    int enter_serial = 0;            // the NavWindow::last_accepted() Enter the World holds (M3 s2 fixer)
     std::int16_t raw_side = 0;  // the player's raw cell side at the set-up (seg14:0xba9's source)
     gfx::ImagePtr strip;        // icon_strip() (hooks.h), DGROUP:0x3a02
     bool loaded = false;   // seg10:0x0 ran its load: the next briefing entry comes from seg2:0x1b96

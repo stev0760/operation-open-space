@@ -29,6 +29,10 @@
 namespace is::audio {
 class SoundSystem;  // audio/audio.h
 }  // namespace is::audio
+namespace is::nav {
+class NavWindow;   // nav/nav_win32.h
+class EnterParts;  // nav/parts_win32.h
+}  // namespace is::nav
 namespace is::dialogs {
 struct Program;  // dialogs/hooks.h
 }  // namespace is::dialogs
@@ -170,6 +174,8 @@ struct App {
     // is empty, reset or replaced. Declared last, so that they go before the clock, the store and
     // the renderer they refer to, in the reverse of this order.
     std::unique_ptr<audio::SoundSystem> sound;  // the effects and the music
+    std::unique_ptr<nav::NavWindow> nav;        // the Navigation window
+    std::unique_ptr<nav::EnterParts> nav_parts;  // its boxes, Enter and the demo pilot: refers to *nav
     std::unique_ptr<dialogs::Program> dialogs;  // the game start's session, what the dialogs keep
     std::unique_ptr<IntroPart> intro;
     std::unique_ptr<world::WorldModule> world_module;  // the World and the wave set-up's hooks

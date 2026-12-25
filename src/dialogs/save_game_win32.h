@@ -1,6 +1,6 @@
 // The program's saved game (save_game_win32.cpp): the Win32 host over LocalPath, INSPACE.INI and
 // the main window, and the program's state (dialogs::session(), app::g, world::current(),
-// nav::records(), world::flight_globals()). Win32 only.
+// app::g.nav->records(), world::flight_globals()). Win32 only.
 #pragma once
 
 #ifdef _WIN32
@@ -15,7 +15,7 @@ int program_restore(int player);
 // world's WaveEndLinks needs a save_lastgame slot that calls this, the fixer's request).
 void program_save_lastgame();
 // The directory records' sync at Navigation's open and at Enter (save::sync_to_nav,
-// save::sync_from_nav on the program's World and nav::records()).
+// save::sync_from_nav on the program's World and app::g.nav->records()).
 void sync_records_to_nav();
 void sync_records_from_nav();
 // A new game (New Game OK): the granularity back to 32 (ADR 0014 decision 1).

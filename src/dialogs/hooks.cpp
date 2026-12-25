@@ -175,7 +175,7 @@ public:
             return 0;
         }
         // The reader with ADR 0014 decisions 1, 2, 7 and 9 (save_game.h): step 1's id and date,
-        // the file, the blocks into the World, nav::records() and the session, DGROUP:0x92e4 = 1
+        // the file, the blocks into the World, g.nav->records() and the session, DGROUP:0x92e4 = 1
         // in both the session and the World (setup.cpp's new-game reset skips) [BYTES
         // seg6:0x933f seg6:0x98c4] (M4 s3 SAVE).
         return program_restore(player);
@@ -231,8 +231,8 @@ public:
     }
     void open_navigation() override {
         sync_records_to_nav();  // the one byte store's counters into Navigation's view (M4 s3 SAVE)
-        nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
-        nav::open(1, g.dialogs->session.drive);
+        g.nav->attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
+        g.nav->open(1, g.dialogs->session.drive);
     }
     void keep_key() override {
         g.dialogs->session.keep_once = true;
@@ -538,7 +538,7 @@ void install_dialog_hooks(App& app) {
     h.store = [] { return static_cast<const assets::AssetStore*>(g.store.get()); };
     h.command_line = [] { return nav_command_line() != 0; };
     h.demo_type = [] { return nav_demo_type(); };
-    if (!nav::install(h)) log("IS_NAV: RegisterClass failed");
+    if (!g.nav->install(h)) log("IS_NAV: RegisterClass failed");
     // The race and duel boxes, Enter's checks and hand-over and the demo pilot (src/nav/enter.h).
     nav::EnterHost eh;
     eh.lang = [](int id) { return app::store_string(id); };
@@ -558,12 +558,12 @@ void install_dialog_hooks(App& app) {
     eh.handover = [](const nav::Handover& v) {
         briefing::set_handover(v.demons_gate, v.race, v.duel);
     };
-    nav::install_parts(eh);
+    g.nav_parts->install(eh);
     // seg7:0x233: while the Navigation window exists in the demo with PlayMode set, the state-0
     // frame is the demo pilot seg6:0x1e68 instead of the intro [BYTES seg7:0x233 seg7:0x248].
     auto intro_frame = g.game.hooks().frame[shell::kIntro];
     g.game.hooks().frame[shell::kIntro] = [intro_frame](shell::GameState& s) {
-        if (nav::window() && g.play_mode != 0 && player() == 0 &&
+        if (g.nav->window() && g.play_mode != 0 && player() == 0 &&
             nav::pilot_frame(static_cast<std::uint32_t>(s.now())))
             return;
         if (intro_frame) intro_frame(s);
@@ -571,8 +571,8 @@ void install_dialog_hooks(App& app) {
     // seg6:0x1c72(1) from the debriefing's deadline (seg7:0x3ac) and the other callers.
     g.game.hooks().open_navigation = [](shell::GameState&) {
         sync_records_to_nav();  // (M4 s3 SAVE)
-        nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
-        nav::open(1, g.dialogs->session.drive);
+        g.nav->attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
+        g.nav->open(1, g.dialogs->session.drive);
     };
     // State 5's score list, .ded save and table (save_game_win32.h, M4 s3 SAVE).
     install_high_scores();

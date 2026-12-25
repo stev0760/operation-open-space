@@ -140,7 +140,7 @@ void paint_routine() {
 void teardown() {
     if (g.torn_down) return;  // DGROUP:0x49e
     g.torn_down = true;
-    nav::close();  // 1: the Navigation window and its keys (seg6:0x2ebc)
+    g.nav->close();  // 1: the Navigation window and its keys (seg6:0x2ebc)
     g.game.teardown();  // 2: the current state (seg2:0x1d58)
     // 3: seg10:0x22e(1) -> seg10:0x136, whose first act is the music wrapper seg10:0x7480(-1, 1)
     // (the MCI_PAUSE the oracle shows at game end), then ISPACE ordinal 7 command 1 [BYTES
@@ -175,7 +175,7 @@ void teardown() {
     SetCursor(LoadCursorW(nullptr, IDC_ARROW));
     KillTimer(g.main, kTimerId);  // 8
     g.font.reset();               // 9: the font DGROUP:0x90fe deleted
-    nav::attach(g.main, nullptr);  // the Navigation window's borrowed copy of the font goes too
+    g.nav->attach(g.main, nullptr);  // the Navigation window's borrowed copy of the font goes too
     g.gfx->palette_delete();  // 10: seg10:0x6e26, ordinal 4 command 2 [BYTES seg6:0x1a53]
     // 11: the DLLs (none).
 }
@@ -309,7 +309,7 @@ void timer() {
         log("focus back: ISPACE 7:4 (seg10:0x86a8)");
     }
     // DGROUP:0x934c and the Navigation window DGROUP:0xd1e also count as the game's own.
-    if (active != g.main && active != nav::window()) {
+    if (active != g.main && active != g.nav->window()) {
         if (g.running) pause_game();  // seg2:0x1327
     } else if (!g.running && !IsIconic(g.main)) {
         resume_game();  // seg2:0x1341

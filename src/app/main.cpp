@@ -38,6 +38,7 @@
 #include "intro/gdi_canvas.h"
 #include "intro/intro.h"
 #include "nav/nav_win32.h"
+#include "nav/parts_win32.h"
 #include "platform/module_path_win32.h"
 #include "platform/system_doors_win32.h"
 #include "shell/command_table.h"
@@ -257,7 +258,7 @@ int message_loop() {
         if (g.accel && g.main && GetActiveWindow() == g.main &&
             TranslateAcceleratorW(g.main, g.accel.get(), &m))
             continue;
-        if (HWND nav = nav::window(); nav && IsDialogMessageW(nav, &m)) continue;  // [BYTES seg2:0x1dc]
+        if (HWND nav = g.nav->window(); nav && IsDialogMessageW(nav, &m)) continue;  // [BYTES seg2:0x1dc]
         TranslateMessage(&m);
         DispatchMessageW(&m);
     }
@@ -810,6 +811,8 @@ App::~App() = default;
 
 void App::make_parts() {
     sound = std::make_unique<audio::SoundSystem>();
+    nav = std::make_unique<nav::NavWindow>();
+    nav_parts = std::make_unique<nav::EnterParts>(*nav);
     dialogs = std::make_unique<dialogs::Program>();
     intro = std::make_unique<IntroPart>();
     world_module = std::make_unique<world::WorldModule>();

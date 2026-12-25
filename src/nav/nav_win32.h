@@ -88,27 +88,9 @@ struct Host {
     Records* records = nullptr;
 };
 
-// Registers the class IS_NAV with the procedure (CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS, the
-// GAME icon, IDC_ARROW, LTGRAY_BRUSH: start-up step 12's class), replacing the placeholder
-// registration of src/app/main.cpp [DESIGN].
-bool install(const Host& host);
 // The inputs install() logs as unset: lang, edition, player, store, command_line, demo_type,
 // wave, restored and entered (M3 s1 fixer).
 std::vector<std::string> unset_inputs(const Host& host);
-
-// The main window and its font, once they exist (WM_CREATE comes after install()).
-void attach(HWND main, HFONT font);
-
-// seg6:0x1c72(arg) with the drive offset DGROUP:0x94ac.
-void open(int arg, int drive_offset);
-// DGROUP:0xd1e: the window, or null.
-HWND window();
-// seg6:0x2ebc: writes the Nav keys from DGROUP:0x6af0, frees the glyphs and the preview and
-// destroys the window.
-void close();
-// seg6:0x301a: 1 when it accepted Enter (and closed the window), 0 otherwise. Without
-// Parts::enter it accepts an ordinary directory only (step 7: a *.exe and a state below 2).
-int enter();
 
 // ---- the parts implementer D plugs in (nav.md "Race and duel boxes", "Enter", "Demo pilot")
 struct Parts {
@@ -129,31 +111,7 @@ struct Parts {
     // DGROUP:0x94be of a DEMO or PLAY command line [BYTES seg6:0x3c43-0x3d8e].
     std::function<void(const InitialSelection&)> initial;
 };
-void set_parts(const Parts& parts);
 
-// ---- the window's state for the parts (valid while window() is non-null unless noted)
-int selected();              // DGROUP:0x94b4
-int row_count();             // DGROUP:0x94b6
-std::string& directory();    // DGROUP:0x6990, kept across openings
-int drive_offset();          // DGROUP:0x94ac as open() got it
-bool armed();                // DGROUP:0xd20
-Tree* tree();                // the rows of listbox 0x65
-Walker* walker();            // every find goes through it (and is logged)
-Records& records();          // the directory records
-Strings& strings();          // ENG_LANG.DLL through Host::lang
-Game game();                 // DGROUP:0x920c, DGROUP:0x95bc, INI `Tree`
-const Selected& selection(); // the last seg6:0x5524 result
-// seg6:0x3f4c(path) with the window's game, records and strings [BYTES seg6:0x3f4c].
-int state_of(const std::string& path);
-// LB_SETCURSEL(index) and seg6:0x5318 (the demo pilot's step 4) [BYTES seg6:0x1ed8 seg6:0x1eff].
-void select_row(int index);
-// seg6:0x5260 on the selection and seg6:0x4f46 (sub 1) or seg6:0x511c (sub 2): the window's
-// LBN_DBLCLK and refused-Enter path [BYTES seg6:0x2329 seg6:0x239f].
-void expand_or_collapse();
-// seg6:0x3686, Enter's acceptance: finds or adds the record of DGROUP:0x6990 (seg6:0x36b6),
-// DGROUP:0xd1c = DGROUP:0x94b4, hands `label` (DGROUP:0x38c8) to Host::entered, requests state 1
-// or arms the debriefing, closes the window and returns 1 [BYTES seg6:0x3686-0x37bd].
-int accept(const std::string& label);
 // What the last accept() wrote for the wave set-up: DGROUP:0x94a2 (the record) and DGROUP:0x94b0
 // (the record was added) [BYTES seg6:0x36b6 seg6:0x3775]; `serial` counts the accepted Enters, so
 // the set-up reads each Enter's values once (M3 s2 fixer).
@@ -163,10 +121,72 @@ struct Accepted {
     bool added = false;
     std::string dir;  // DGROUP:0x6990 at the acceptance
 };
-const Accepted& last_accepted();
-// Whether accept() finds or can add the record of directory(): false at Records::kMax records,
-// where accept() refuses Enter (M3 s1 fixer) [OPEN: ADR 0012 line owed].
-bool record_room();
+
+// The Navigation window and what the program keeps of it between its openings. App holds one
+// (app.h), made by App::make_parts() and alive to the program's end; a test makes its own. The
+// class IS_NAV belongs to the process: a window belongs to the NavWindow whose open() made it, and
+// keeps the address of its state, so a NavWindow is neither copied nor moved.
+class NavWindow {
+public:
+    NavWindow();
+    ~NavWindow();
+    NavWindow(const NavWindow&) = delete;
+    NavWindow& operator=(const NavWindow&) = delete;
+
+    // Registers the class IS_NAV with the procedure (CS_VREDRAW | CS_HREDRAW | CS_DBLCLKS, the
+    // GAME icon, IDC_ARROW, LTGRAY_BRUSH: start-up step 12's class), replacing the placeholder
+    // registration of src/app/main.cpp [DESIGN].
+    bool install(const Host& host);
+
+    // The main window and its font, once they exist (WM_CREATE comes after install()).
+    void attach(HWND main, HFONT font);
+
+    // seg6:0x1c72(arg) with the drive offset DGROUP:0x94ac.
+    void open(int arg, int drive_offset);
+    // DGROUP:0xd1e: the window, or null.
+    HWND window() const;
+    // seg6:0x2ebc: writes the Nav keys from DGROUP:0x6af0, frees the glyphs and the preview and
+    // destroys the window.
+    void close();
+    // seg6:0x301a: 1 when it accepted Enter (and closed the window), 0 otherwise. Without
+    // Parts::enter it accepts an ordinary directory only (step 7: a *.exe and a state below 2).
+    int enter();
+    // Plugs the parts in, in place of those before.
+    void set_parts(const Parts& parts);
+
+    // ---- the window's state for the parts (valid while window() is non-null unless noted)
+    int selected() const;              // DGROUP:0x94b4
+    int row_count() const;             // DGROUP:0x94b6
+    std::string& directory();          // DGROUP:0x6990, kept across openings
+    int drive_offset() const;          // DGROUP:0x94ac as open() got it
+    bool armed() const;                // DGROUP:0xd20
+    Tree* tree();                      // the rows of listbox 0x65
+    Walker* walker();                  // every find goes through it (and is logged)
+    Records& records();                // the directory records
+    Strings& strings();                // ENG_LANG.DLL through Host::lang
+    Game game() const;                 // DGROUP:0x920c, DGROUP:0x95bc, INI `Tree`
+    const Selected& selection() const; // the last seg6:0x5524 result
+    // seg6:0x3f4c(path) with the window's game, records and strings [BYTES seg6:0x3f4c].
+    int state_of(const std::string& path);
+    // LB_SETCURSEL(index) and seg6:0x5318 (the demo pilot's step 4) [BYTES seg6:0x1ed8 seg6:0x1eff].
+    void select_row(int index);
+    // seg6:0x5260 on the selection and seg6:0x4f46 (sub 1) or seg6:0x511c (sub 2): the window's
+    // LBN_DBLCLK and refused-Enter path [BYTES seg6:0x2329 seg6:0x239f].
+    void expand_or_collapse();
+    // seg6:0x3686, Enter's acceptance: finds or adds the record of DGROUP:0x6990 (seg6:0x36b6),
+    // DGROUP:0xd1c = DGROUP:0x94b4, hands `label` (DGROUP:0x38c8) to Host::entered, requests state 1
+    // or arms the debriefing, closes the window and returns 1 [BYTES seg6:0x3686-0x37bd].
+    int accept(const std::string& label);
+    // The last accept()'s values.
+    const Accepted& last_accepted() const;
+    // Whether accept() finds or can add the record of directory(): false at Records::kMax records,
+    // where accept() refuses Enter (M3 s1 fixer) [OPEN: ADR 0012 line owed].
+    bool record_room();
+
+private:
+    struct State;  // defined in nav_win32.cpp
+    std::unique_ptr<State> state_;
+};
 
 }  // namespace is::nav
 #endif
