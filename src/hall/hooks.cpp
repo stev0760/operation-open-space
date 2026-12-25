@@ -3,10 +3,12 @@
 // seg16:0x6928(1)), and the state-8 entry of world/wave_end.cpp (hall_entry_slot). Win32 only:
 // the host build compiles this file empty.
 #ifdef _WIN32
+#include "hall/hooks.h"
+
 #include <windows.h>
 
 #include <memory>
-#include <set>
+#include <optional>
 #include <string>
 
 #include "app/app.h"
@@ -34,9 +36,12 @@ namespace {
 
 using app::g;
 
-void hall_todo(const std::string& what, const char* address) {
-    static std::set<std::string> seen;
-    if (seen.insert(std::string(address) + what).second) app::log_todo("hall: " + what, address);
+void hall_todo(const std::string& what, const char* address) { g.hall->todos("hall: " + what, address); }
+
+// The ship look of the slot (hooks.h Program::ship_look) as it stands at the call.
+std::optional<gfx::VisitShipArt> ship_look() {
+    if (!g.hall->ship_look) return std::nullopt;
+    return g.hall->ship_look();
 }
 
 class ProgramHallHost final : public Host {
@@ -89,20 +94,16 @@ public:
     void todo(const std::string& what, const char* address) override { hall_todo(what, address); }
 };
 
-std::unique_ptr<HallGdi> g_screen;
-std::unique_ptr<ProgramHallHost> g_host;
-std::unique_ptr<Hall> g_hall;
-
 // The log's trace of the phases DGROUP:0x929c, and the text of seg16:0x6afe once it is made
 // (phase 3), with the pilot's name masked [DESIGN: a diagnostic of the port] (M5 s4 integrate).
 void trace_phase(int before) {
-    const int now = g_hall->words().phase;
+    const int now = g.hall->hall->words().phase;
     if (now == before) return;
     app::log("hall: phase " + std::to_string(before) + " -> " + std::to_string(now) + " at " +
              std::to_string(app::now_tick()) + " ms");
     if (now != 3) return;
-    std::string t = g_hall->words().text;
-    std::string p = g_host->pilot();
+    std::string t = g.hall->hall->words().text;
+    std::string p = g.hall->host->pilot();
     for (char& ch : p) ch = ascii_upper(ch);
     if (!p.empty())
         for (std::size_t k = t.find(p); k != std::string::npos; k = t.find(p, k + 7)) t.replace(k, p.size(), "<pilot>");
@@ -119,9 +120,9 @@ namespace is::app {
 
 void install_hall_hooks(App& app) {
     using namespace is::hall;
-    g_screen = std::make_unique<HallGdi>([] { return g.gfx.get(); }, hall_todo);
+    g.hall->screen = std::make_unique<HallGdi>([] { return g.gfx.get(); }, ship_look, hall_todo);
     // seg10:0x9526 for scenes 110 and 115 (ISPACE.DLL ordinal 32, src/desk/scene_gdi.h).
-    g_screen->scene = [](int id, int W, int H) -> desk::Render {
+    g.hall->screen->scene = [](int id, int W, int H) -> desk::Render {
         try {
             if (g.store) return desk::render_scene(*g.store, id, W, H, g.screen_cx, g.screen_cy,
                                                    [](int s) { return app::store_string(s); });
@@ -133,21 +134,22 @@ void install_hall_hooks(App& app) {
         r.proj.H = H;
         return r;
     };
-    g_host = std::make_unique<ProgramHallHost>();
-    g_hall = std::make_unique<Hall>(world::current(), *g_screen, g_screen->desk(), *g_host, shell::game_rng());
+    g.hall->host = std::make_unique<ProgramHallHost>();
+    g.hall->hall = std::make_unique<Hall>(world::current(), *g.hall->screen, g.hall->screen->desk(),
+                                          *g.hall->host, shell::game_rng());
     // seg9:0x6c6a-0x6c6e: the play area DGROUP:0x90ea x DGROUP:0x10 and DGROUP:0x90ec.
     world::hall_entry_slot(world::current()) = [] {
-        g_hall->player_game = world::current().player_game != 0;  // DGROUP:0x95bc
+        g.hall->hall->player_game = world::current().player_game != 0;  // DGROUP:0x95bc
         app::log("state 8: seg9:0x6c62, the Hall of Justice");
-        g_hall->enter(g.area.w, g.area.h, g.area.play_h);
+        g.hall->hall->enter(g.area.w, g.area.h, g.area.play_h);
     };
     auto& h = app.game.hooks();
     h.frame[shell::kJustice] = [](shell::GameState&) {  // seg7:0x1b7
-        const int before = g_hall->words().phase;
-        g_hall->frame(0);
+        const int before = g.hall->hall->words().phase;
+        g.hall->hall->frame(0);
         trace_phase(before);
     };
-    h.repaint[shell::kJustice] = [](shell::GameState&) { g_hall->frame(1); };  // seg11:0x1686
+    h.repaint[shell::kJustice] = [](shell::GameState&) { g.hall->hall->frame(1); };  // seg11:0x1686
 }
 
 }  // namespace is::app

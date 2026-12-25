@@ -2,6 +2,8 @@
 // install_state_hooks): the desk and launch scene of state 0 phase 6, registered with the intro
 // as its intro::DeskScene. Win32 only: the host build compiles this file empty.
 #ifdef _WIN32
+#include "desk/hooks.h"
+
 #include <windows.h>
 #include <mmsystem.h>
 
@@ -220,10 +222,6 @@ std::optional<ShipArt> ship_art(const std::string& name) {
     }
 }
 
-std::unique_ptr<DeskHost> g_host;
-std::unique_ptr<GdiDesk> g_canvas;
-std::unique_ptr<SceneHook> g_scene;
-
 }  // namespace
 
 }  // namespace is::desk
@@ -231,13 +229,13 @@ std::unique_ptr<SceneHook> g_scene;
 namespace is::app {
 void install_desk_hooks(App&) {
     using namespace is::desk;
-    g_host = std::make_unique<DeskHost>();
-    g_canvas = std::make_unique<GdiDesk>([] { return g.gfx.get(); },
-                                         [](const std::string& w, const char* a) { log_todo(w, a); },
-                                         ship_art);
-    program_ships() = ship_art;  // the visit's launch and new body (src/hud/hooks.cpp)
-    g_scene = std::make_unique<SceneHook>(*g_canvas, *g_host);
-    intro::set_desk_scene(g_scene.get());
+    g.desk->host = std::make_unique<DeskHost>();
+    g.desk->canvas = std::make_unique<GdiDesk>([] { return g.gfx.get(); },
+                                               [](const std::string& w, const char* a) { log_todo(w, a); },
+                                               ship_art);
+    g.desk->ships = ship_art;  // the visit's launch and new body (src/hud/hooks.cpp)
+    g.desk->scene = std::make_unique<SceneHook>(*g.desk->canvas, *g.desk->host);
+    intro::set_desk_scene(g.desk->scene.get());
 }
 }  // namespace is::app
 #endif

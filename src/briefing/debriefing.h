@@ -168,14 +168,11 @@ public:
     // seg9:0x6fee would read at the first frame; the wave's values do not change between the
     // two].
     void start(const Setup& s, std::string text);
-    // seg9:0x6dec(arg) [BYTES seg9:0x6dec-0x6fec]. A box hook, when set, draws the box instead
-    // of the canvas (src/hud's); otherwise the canvas draws it with seg11:0x1774 and seg9:0x8bec.
+    // seg9:0x6dec(arg) [BYTES seg9:0x6dec-0x6fec]. The canvas draws the box with seg11:0x1774 and
+    // seg9:0x8bec.
     void frame(shell::GameState& s, int arg);
     // The page block freed (seg17:0x306e), as the briefing's next load does.
     void clear() { loaded_ = false; }
-
-    using BoxHook = std::function<void(const DebriefBox&)>;
-    void set_box_hook(BoxHook h) { box_hook_ = std::move(h); }
 
     const DebriefBox& box() const { return box_; }
     const PageTyper& typer() const { return typer_; }
@@ -190,7 +187,6 @@ private:
     DebriefBox box_;
     std::string text_;
     bool loaded_ = false;  // DGROUP:0x6078 != 0
-    BoxHook box_hook_;
 };
 
 }  // namespace is::briefing

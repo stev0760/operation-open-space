@@ -29,10 +29,6 @@ using ShipArt = gfx::LaunchShipArt;
 // SHP +0x07 = +0x08 = +0x09 = 0) under ADR 0016 decision 2 (ruling R4 of M4 stage 6) [DESIGN];
 // nullopt only when the body cannot be read.
 using ShipSource = std::function<std::optional<ShipArt>(const std::string& main_ship)>;
-// The program's MainShip lookup (src/desk/hooks.cpp ship_art), which install_desk_hooks fills, for
-// the visit's launch canvas and seg15:0x4c76's new body (src/hud/hooks.cpp) [DESIGN: the slot
-// stands for the far call across the port's libraries].
-ShipSource& program_ships();
 
 // The DGROUP pictures that state 6's launch reads from the visit (src/hud/visit_win32.h
 // VisitGdi::launch_pictures): seg15:0x20ca's body DGROUP:0x92b0 and flame square DGROUP:0x92b2

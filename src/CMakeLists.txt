@@ -153,8 +153,8 @@ if(TARGET isbriefing AND TARGET isworld)
   target_link_libraries(isworld PUBLIC isbriefing)
 endif()
 # M5 stage 4: the Hall of Justice (src/hall) draws through the desk's canvas and reads the World
-# and the briefing's formatter; the HUD's hooks hand it the player's ship look (hall_gdi.h
-# ship_look_slot).
+# and the briefing's formatter; the HUD's hooks hand it the player's ship look (hall/hooks.h
+# Program::ship_look).
 if(TARGET ishall)
   foreach(_dep isworld isdesk isbriefing)
     if(TARGET ${_dep})

@@ -44,7 +44,8 @@
 #include "shell/command_table.h"
 #include "shell/options.h"
 #include "shell/rng.h"
-#include "briefing/hooks.h"  // high_score_links (M4 s3 SAVE)
+#include "briefing/hooks.h"
+#include "desk/hooks.h"
 #include "gfx/gfx_win32.h"
 #include "world/flight_hooks.h"  // install_flight_hooks (M3 stage 2, flight)
 #include "world/hooks.h"
@@ -54,6 +55,7 @@
 #include "hud/hooks.h"  // install_hud_hooks (M3 stage 2, the HUD)
 #include "hud/module_win32.h"
 #include "hud/wave_win32.h"   // release_wave
+#include "hall/hooks.h"
 
 namespace is::app {
 
@@ -817,6 +819,9 @@ void App::make_parts() {
     intro = std::make_unique<IntroPart>();
     world_module = std::make_unique<world::WorldModule>();
     hud_module = std::make_unique<hud::HudModule>();
+    briefing = std::make_unique<briefing::Program>();
+    desk = std::make_unique<desk::Program>();
+    hall = std::make_unique<hall::Program>();
 }
 
 namespace {

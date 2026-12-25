@@ -18,11 +18,6 @@ namespace is::hall {
 using world::idiv16;
 using world::lo16;
 
-std::function<gfx::VisitShipArt()>& ship_look_slot() {
-    static std::function<gfx::VisitShipArt()> f;
-    return f;
-}
-
 int dead_ship_marks(HDC q, HDC q2, int k, int sz, shell::Rng& rng, const gfx::LaunchTodo& todo) {
     const std::int16_t a = lo16(lo16(sz * k) - 3);  // [bp-0xc] [BYTES seg15:0x28bf-0x28c8]
     const std::int16_t b = lo16((sz - 8) * k);      // [bp-0xa] [BYTES seg15:0x28cb-0x28d4]
@@ -66,8 +61,8 @@ int dead_ship_marks(HDC q, HDC q2, int k, int sz, shell::Rng& rng, const gfx::La
     return draws;
 }
 
-HallGdi::HallGdi(std::function<gfx::Gfx*()> gfx, gfx::LaunchTodo todo)
-    : gfx_(std::move(gfx)), todo_(std::move(todo)), desk_(gfx_, todo_) {
+HallGdi::HallGdi(std::function<gfx::Gfx*()> gfx, ShipLook ship_look, gfx::LaunchTodo todo)
+    : gfx_(std::move(gfx)), ship_look_(std::move(ship_look)), todo_(std::move(todo)), desk_(gfx_, todo_) {
     // seg15:0x9e6 at the launch's step 5 finds DGROUP:0x92b0 and takes the Hall's body and flame
     // square (seg15:0x2a08's branch B early exit) [BYTES seg15:0x2c31-0x2c48].
     desk_.set_visit_pictures([this] {
@@ -113,11 +108,12 @@ void HallGdi::jet_frames(bool dead, shell::Rng& rng) {
     sz_ = 0;
     free_frames();
     gfx::Gfx* g = gfx_();
-    if (!g || !ship_look_slot()) return;
-    gfx::VisitShipArt look = ship_look_slot()();
-    detail_ = look.detail;
-    look.dead = false;  // the marks are drawn here (dead_ship_marks)
-    const gfx::LaunchShip sh = gfx::build_visit_ship(*g, look, todo_);
+    if (!g || !ship_look_) return;
+    std::optional<gfx::VisitShipArt> look = ship_look_();
+    if (!look) return;
+    detail_ = look->detail;
+    look->dead = false;  // the marks are drawn here (dead_ship_marks)
+    const gfx::LaunchShip sh = gfx::build_visit_ship(*g, *look, todo_);
     body_ = sh.body;
     square_ = sh.square;
     flameless_ = sh.flameless;

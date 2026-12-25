@@ -75,20 +75,8 @@ private:
     std::set<std::string> todos_;
 };
 
-std::unique_ptr<BriefingHost> g_host;
-std::unique_ptr<GdiCanvas> g_canvas;
-std::unique_ptr<Briefing> g_briefing;
-std::unique_ptr<Debriefing> g_debrief;  // state 2 (M4 s1 END)
-Debriefing::BoxHook g_debrief_box_hook;
-std::string g_selection;        // DGROUP:0x38c8 as the game-start flow set it
-WaveFlags g_handover;           // DGROUP:0x92e8, 0x94e, 0x950 as Navigation's Enter set them
-bool g_handoff = false;         // state 3 is live: the next state-1 entry is seg9:0x60bc
-bool g_loading_drawn = false;   // DGROUP:0x92e6 [BYTES seg10:0xa9 seg9:0x27b3]
-unsigned long g_wave_frames = 0;  // state-1 frames since seg9:0x60bc
-int g_logged_phase = -1;
-
 void todo_once(const std::string& what, const char* address) {
-    if (g_host) g_host->todo(what, address);
+    if (g.briefing->host) g.briefing->host->todo(what, address);
 }
 
 // The INI Drive root: the first character of Drive (default "C", 10 bytes) + ":\" [DESIGN:
@@ -174,10 +162,10 @@ Setup make_setup() {
     // DGROUP:0x90f8: the DEMO and PLAY command lines are not ported yet (0x9f0, 0x9fa).
     st.command_line = 0;
     st.play_mode = g.play_mode;  // DGROUP:0x9134
-    st.directory = g_selection.empty() ? drive_root() : g_selection;
-    st.flags.demons_gate = g_handover.demons_gate;  // Navigation's Enter (src/nav/enter.h)
-    st.flags.race = g_handover.race;
-    st.flags.duel = g_handover.duel;
+    st.directory = g.briefing->selection.empty() ? drive_root() : g.briefing->selection;
+    st.flags.demons_gate = g.briefing->handover.demons_gate;  // Navigation's Enter (src/nav/enter.h)
+    st.flags.race = g.briefing->handover.race;
+    st.flags.duel = g.briefing->handover.duel;
     // The icon records DGROUP:0x57b4 + 0x23k of the wave set-up (src/world/setup.h) that ran
     // just before: DGROUP:0x91fe records, word +0x18 of each pool-0 record, the found names.
     const world::World& w = world::current();
@@ -202,7 +190,7 @@ Setup make_setup() {
         st.names.push_back(w.icons[static_cast<std::size_t>(k)].name);
     }
     st.generated = generated_inputs(w);  // seg9:0x91b0's inputs (M4 s4 fixer B)
-    if (g_canvas) g_canvas->set_icon_cells(icon_cells(st.icons, st.size_level));
+    if (g.briefing->canvas) g.briefing->canvas->set_icon_cells(icon_cells(st.icons, st.size_level));
     player_stats(st);
     // The pages of ships 0 ... DGROUP:0x9316 for seg17:0x20fa's next-ship step (briefing.h
     // ship_page_stats); a ship the World does not hold keeps a default page so that the indices
@@ -210,16 +198,18 @@ Setup make_setup() {
     world::World& ww = world::current();
     for (int k = 0; k <= ww.last_ship && k < world::kShipCount; ++k) {
         ShipStats s;
-        (void)ship_page_stats(ww, k, s, [](int id) { return g_host ? g_host->lang(id) : std::string(); });
+        (void)ship_page_stats(ww, k, s, [](int id) {
+            return g.briefing->host ? g.briefing->host->lang(id) : std::string();
+        });
         st.ships.push_back(s);
     }
     return st;
 }
 
 void trace_phase(const shell::GameState& s) {
-    if (s.briefing_phase() == g_logged_phase) return;
-    g_logged_phase = s.briefing_phase();
-    app::log("briefing: phase " + std::to_string(g_logged_phase) + " at " +
+    if (s.briefing_phase() == g.briefing->logged_phase) return;
+    g.briefing->logged_phase = s.briefing_phase();
+    app::log("briefing: phase " + std::to_string(g.briefing->logged_phase) + " at " +
              std::to_string(app::now_tick()) + " ms");
 }
 
@@ -252,15 +242,15 @@ void enter_briefing(shell::GameState& s) {
     todo_once("seg9:0x22b4(1) graphics and the wave resets of seg9:0x5cca", "seg9:0x5cca");
     // Its sound part runs whatever DGROUP:0x92e6 holds: seg10:0x744c(0x6e) [BYTES seg9:0x2768
     // seg9:0x276a] (M7 fixer).
-    if (g_host) g_host->sound(0x6e);
-    g_logged_phase = -1;
+    if (g.briefing->host) g.briefing->host->sound(0x6e);
+    g.briefing->logged_phase = -1;
     const Setup setup = make_setup();
-    const int id = g_briefing->enter(s, setup);
-    app::log("briefing: wave " + std::to_string(g_briefing->wave()) + ", text #5000 " +
+    const int id = g.briefing->briefing->enter(s, setup);
+    app::log("briefing: wave " + std::to_string(g.briefing->briefing->wave()) + ", text #5000 " +
              std::to_string(id) + ", directory " + setup.directory + ", " +
              std::to_string(setup.icons) + " icons, QuickIntro " +
              std::to_string(setup.quick_intro));
-    g_handoff = true;
+    g.briefing->handoff = true;
     trace_phase(s);
 }
 
@@ -280,7 +270,8 @@ std::string drive_text() {
     // The volume-label find-first's line, in the form of the Navigation walk's (M3 s1 fixer).
     app::log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
              (found ? "\"" + *found + "\"" : std::string("end")));
-    return std::string(1, letter) + (g_host ? g_host->lang(937) : ":") + shell::label_text(found);
+    return std::string(1, letter) + (g.briefing->host ? g.briefing->host->lang(937) : ":") +
+           shell::label_text(found);
 }
 
 void state1_setup(shell::GameState&) {
@@ -293,22 +284,21 @@ void state1_setup(shell::GameState&) {
     const shell::Tick start = app::now_tick();  // GetCurrentTime + 2000 [BYTES seg10:0x91]
     // The greeting seg15:0x6640: seg10:0x744c(0x6e) plays 0x69 and 0x6e, then
     // seg10:0x754a(0x6f, W/2, H/2 - 240, 4) [BYTES seg15:0x6650 seg15:0x666f].
-    if (g_host) {
-        g_host->sound(0x6e);
-        g_host->sound_at(0x6f, g.area.w / 2, g.area.h / 2 - 240, 4);
+    if (g.briefing->host) {
+        g.briefing->host->sound(0x6e);
+        g.briefing->host->sound_at(0x6f, g.area.w / 2, g.area.h / 2 - 240, 4);
     }
-    if (g.gfx && g_host) {
+    if (g.gfx && g.briefing->host) {
         PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
         const std::tm tm = g.doors.calendar->local_now();
         for (const GreetingLine& l :
-             greeting_lines(*g_host, g.area.w, g.area.h, tm.tm_hour, player, drive_text()))
+             greeting_lines(*g.briefing->host, g.area.w, g.area.h, tm.tm_hour, player, drive_text()))
             gfx::font_text(*g.gfx, 0, 6, l.colour, l.x, l.y, l.text);  // seg10:0x94c4, align 6
     }
     // The load seg9:0x22b4(0) draws LOADING GRAPHICS and the bar and erases both before it
     // returns (DGROUP:0x92e6 = 1 at its end); no screenshot ever shows them, and the port's
     // load is the asset store's, so the port draws neither [BYTES seg9:0x22e5-0x27b3]
     // [ORACLE start-0001] [DESIGN: shell.md "Game-start dialogs" item 13, On screen].
-    g_loading_drawn = true;
     if (g.gfx && g.main) {
         gfx::present(*g.gfx, g.main, true);
         GdiFlush();
@@ -327,7 +317,7 @@ void state1_setup(shell::GameState&) {
     // original the bubbles run for as long as the disk load takes; on a modern disk and in
     // the oracle that is 20 ms [ORACLE sound-0001 main], so the port plays the stop after
     // the 2000 ms window instead, and the bubbles last the load screen [DESIGN ADR 0009].
-    if (g_host) g_host->sound(0x6e);
+    if (g.briefing->host) g.briefing->host->sound(0x6e);
 }
 
 // The wave HUD of the state-1 repaint seg11:0xafe, its scrollbar and seg11:0x2f0 are src/hud's
@@ -336,7 +326,7 @@ void state1_setup(shell::GameState&) {
 // ---- seg9:0x60bc: state 3 -> 1
 
 void enter_wave(shell::GameState&) {
-    g_handoff = false;
+    g.briefing->handoff = false;
     todo_once("seg9:0x699e at the wave start", "seg9:0x699e");
     if (g.main) ShowWindow(g.main, SW_SHOW);
     PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);  // seg9:0x60bc
@@ -344,33 +334,24 @@ void enter_wave(shell::GameState&) {
     // its HUD repaint src/hud's (M3 s2 fixer); the radar brushes seg13:0x2dcc are not ported
     // [OPEN].
     todo_once("wave start: the radar brushes seg13:0x2dcc", "seg9:0x60bc");
-    g_wave_frames = 0;
-    app::log("briefing: wave " + std::to_string(g_briefing->wave()) + " starts at " +
+    app::log("briefing: wave " + std::to_string(g.briefing->briefing->wave()) + " starts at " +
              std::to_string(app::now_tick()) + " ms");
 }
 
 }  // namespace
 
-void set_selection(const std::string& dos_path) { g_selection = dos_path; }
+void set_selection(const std::string& dos_path) { g.briefing->selection = dos_path; }
 void set_handover(int demons_gate, int race, int duel) {
-    g_handover.demons_gate = demons_gate;
-    g_handover.race = race;
-    g_handover.duel = duel;
+    g.briefing->handover.demons_gate = demons_gate;
+    g.briefing->handover.race = race;
+    g.briefing->handover.duel = duel;
 }
 void set_wave(int wave) {
-    if (g_briefing) g_briefing->set_wave(wave);
+    if (g.briefing->briefing) g.briefing->briefing->set_wave(wave);
 }
-int wave() { return g_briefing ? g_briefing->wave() : 0; }
+int wave() { return g.briefing->briefing ? g.briefing->briefing->wave() : 0; }
 
-HighScoreLinks& high_score_links() {
-    static HighScoreLinks l;
-    return l;
-}
-
-void set_debrief_box_hook(std::function<void(const DebriefBox&)> f) {
-    g_debrief_box_hook = std::move(f);
-    if (g_debrief) g_debrief->set_box_hook(g_debrief_box_hook);
-}
+HighScoreLinks& high_score_links() { return g.briefing->high_scores; }
 
 // The values seg9:0x6fee reads, from the program's World (M4 s1 END).
 DebriefInputs debrief_inputs(const world::World& w) {
@@ -415,17 +396,17 @@ DebriefInputs debrief_inputs(const world::World& w) {
 
 // seg9:0x6cc4's start of state 2: the page is built and the next frame draws the box.
 void start_debriefing(world::World& w) {
-    if (!g_debrief || !g_host) return;
+    if (!g.briefing->debriefing || !g.briefing->host) return;
     Debriefing::Setup st;
     st.W = g.area.w;  // DGROUP:0x90ea
     st.H = g.area.h;  // DGROUP:0x10
-    st.wave = g_briefing ? g_briefing->wave() : w.wave;  // DGROUP:0x91f8
+    st.wave = g.briefing->briefing ? g.briefing->briefing->wave() : w.wave;  // DGROUP:0x91f8
     st.play_mode = w.play_mode;      // DGROUP:0x9134 after the tick's clamp (seg7:0x6e4)
     st.player_game = w.player_game != 0;
     const std::string text = debrief_text(
-        debrief_inputs(w), [](int id) { return g_host->lang(id); }, shell::kBriefingLastPhase,
+        debrief_inputs(w), [](int id) { return g.briefing->host->lang(id); }, shell::kBriefingLastPhase,
         [] { return shell::game_rng().rand(); });
-    g_debrief->start(st, text);
+    g.briefing->debriefing->start(st, text);
     app::log("state 2: seg9:0x6cc4, the debriefing page of " + std::to_string(text.size()) + " bytes");
 }
 
@@ -436,20 +417,19 @@ namespace is::app {
 void install_briefing_hooks(App& app) {
     using namespace is::briefing;
     auto& h = app.game.hooks();
-    g_host = std::make_unique<BriefingHost>();
-    g_canvas = std::make_unique<GdiCanvas>(*app.gfx, world::current());
-    g_briefing = std::make_unique<Briefing>(*g_canvas, *g_host);
+    g.briefing->host = std::make_unique<BriefingHost>();
+    g.briefing->canvas = std::make_unique<GdiCanvas>(*app.gfx, world::current());
+    g.briefing->briefing = std::make_unique<Briefing>(*g.briefing->canvas, *g.briefing->host);
 
-    g_debrief = std::make_unique<Debriefing>(*g_canvas, *g_host);
-    if (g_debrief_box_hook) g_debrief->set_box_hook(g_debrief_box_hook);
+    g.briefing->debriefing = std::make_unique<Debriefing>(*g.briefing->canvas, *g.briefing->host);
     world::on_debriefing([](world::World& w) { start_debriefing(w); });
     // State 2: seg9:0x6dec(0) as the frame, seg9:0x6dec(1) as the repaint seg11:0x168f [BYTES
     // seg7:0x3e9 seg11:0x168f] (M4 s1 END).
     h.frame[shell::kDebriefing] = [](shell::GameState& s) {
-        g_debrief->frame(s, 0);
+        g.briefing->debriefing->frame(s, 0);
     };
     h.repaint[shell::kDebriefing] = [](shell::GameState& s) {
-        g_debrief->frame(s, 1);
+        g.briefing->debriefing->frame(s, 1);
     };
     // State 5's entry seg6:0x5d58 [BYTES seg6:0x5d58-0x5f78]: sound 0x6e unless from state 9
     // [BYTES seg6:0x5d65-0x5d7c], the black client [BYTES seg6:0x5dbd-0x5dd7], the score list
@@ -457,7 +437,7 @@ void install_briefing_hooks(App& app) {
     // at least 200000 (0x30d40) with DGROUP:0x93a2 <= 3 (signed), else 5 [BYTES seg6:0x5dfc-0x5e25],
     // then the .ded save, the table's deadline and seg6:0x5f7a(1) (high_score_links, M4 s3 SAVE).
     h.enter[shell::kHighScores] = [](shell::GameState& s) {
-        if (!s.from_ending()) g_host->sound(0x6e);
+        if (!s.from_ending()) g.briefing->host->sound(0x6e);
         if (g.gfx && !g.gfx->surface().empty()) PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
         const HighScoreLinks& l = high_score_links();
         int rank = 0;
@@ -484,19 +464,19 @@ void install_briefing_hooks(App& app) {
     };
     h.enter[shell::kBriefing] = [](shell::GameState& s) { enter_briefing(s); };
     h.frame[shell::kBriefing] = [](shell::GameState& s) {
-        g_briefing->frame(s);
+        g.briefing->briefing->frame(s);
         trace_phase(s);
     };
     // seg11:0xafe case 3: seg9:0x8934(0) unless the phase is 18; a WM_PAINT replays the
     // briefing from phase 0 [BYTES seg11:0x1696-0x169f seg9:0x8bcb].
     h.repaint[shell::kBriefing] = [](shell::GameState& s) {
-        g_briefing->repaint(s);
+        g.briefing->briefing->repaint(s);
         trace_phase(s);
     };
     // The state-1 entry hook is both seg10:0x0 (the state-change step, before the briefing)
     // and seg9:0x60bc (the briefing's end).
     h.enter[shell::kWave] = [](shell::GameState& s) {
-        if (g_handoff)
+        if (g.briefing->handoff)
             enter_wave(s);
         else
             state1_setup(s);
@@ -507,12 +487,11 @@ void install_briefing_hooks(App& app) {
     // decisions 1 and 5).
     h.frame[shell::kWave] = [](shell::GameState&) {
         g.sound->frame(g.area.w / 2, g.area.play_h / 2, app::now_tick());
-        ++g_wave_frames;
     };
     auto prev_teardown = h.teardown;
     h.teardown = [prev_teardown](shell::GameState& s) {
         if (prev_teardown) prev_teardown(s);
-        g_handoff = false;
+        g.briefing->handoff = false;
     };
     // The head of the key-up decode, seg11:0x6b72-0x6c67 (world/viruses.h key_up_exit): ESC in a
     // player game posts 0x991 (seg11:0x6c54) once DGROUP:0x934e > 2 (signed, `jle`), World::seconds
@@ -551,13 +530,12 @@ void install_briefing_hooks(App& app) {
     // measurement, as Navigation Enter does [DESIGN].
     const char* t = std::getenv("IS_TEST_BRIEFING");
     if (t && *t) {
-        if (std::string(t) != "1") g_selection = t;
+        if (std::string(t) != "1") g.briefing->selection = t;
         auto prev_frame = h.frame[shell::kIntro];
         h.frame[shell::kIntro] = [prev_frame](shell::GameState& s) {
             if (prev_frame) prev_frame(s);
-            static bool once = false;
-            if (!once && g.calibrated) {
-                once = true;
+            if (!g.briefing->test_start_asked && g.calibrated) {
+                g.briefing->test_start_asked = true;
                 log("test hook: IS_TEST_BRIEFING requests state 1");
                 s.request(shell::kWave);
             }

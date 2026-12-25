@@ -25,6 +25,7 @@
 #include "briefing/hooks.h"
 #include "desk/desk.h"
 #include "desk/gdi_desk.h"
+#include "desk/hooks.h"
 #include "desk/scene_gdi.h"
 #include "formats/ships.h"
 #include "gfx/launch_ship.h"
@@ -45,7 +46,7 @@
 #include "hud/watch.h"
 #include "hud/wave_win32.h"
 #include "hud/weapons.h"
-#include "hall/hall_gdi.h"
+#include "hall/hooks.h"
 #include "shell/rng.h"
 #include "shell/window_keys.h"
 #include "world/ambulance.h"
@@ -1267,11 +1268,12 @@ private:
 // program's surface, as the desk scene's (src/desk/hooks.cpp). The canvas reads the visit's ship
 // and pad images DGROUP:0x92b0, DGROUP:0x92b2 and DGROUP:0x92a8 (VisitGdi::launch_pictures; the
 // PAD track's Canvas::visit_ship and Canvas::pad_dc), and seg15:0x2a08's branch A from INI
-// MainShip (desk::program_ships) when the visit has no ship image [DESIGN] (M4 s6 PAD, binding 6).
+// MainShip (desk/hooks.h Program::ships) when the visit has no ship image [DESIGN] (M4 s6 PAD,
+// binding 6).
 desk::Desk& launch_desk() {
     static VisitDeskHost host;
     static desk::GdiDesk canvas([] { return g.gfx.get(); }, visit_todo, [](const std::string& n) {
-        return desk::program_ships() ? desk::program_ships()(n) : std::optional<desk::ShipArt>{};
+        return g.desk->ships ? g.desk->ships(n) : std::optional<desk::ShipArt>{};
     });
     static desk::Desk d(canvas, host);
     static const bool wired = (canvas.set_visit_pictures([] {
@@ -1484,13 +1486,13 @@ void install_visit(app::App& app) {
     // seg15:0x20ca's player ship, seg15:0x2a08's INI MainShip for a new body (20 bytes [BYTES
     // seg15:0x2a39-0x2a50]) and the play height DGROUP:0x90ec of seg15:0x482e (M4 s6 PAD, binding 6).
     g_visit_screen->ship_look = visit_ship_look;
-    // The Hall of Justice's jet is seg15:0x20ca's player ship too (hall/hall_gdi.h) (M5 s4
+    // The Hall of Justice's jet is seg15:0x20ca's player ship too (hall/hooks.h) (M5 s4
     // integrate, HALL binding 4).
-    hall::ship_look_slot() = visit_ship_look;
+    g.hall->ship_look = visit_ship_look;
     g_visit_screen->main_ship_art = []() -> std::optional<gfx::LaunchShipArt> {
         const std::string n =
             g.ini ? g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20) : std::string("EAGLE");
-        return desk::program_ships() ? desk::program_ships()(n) : std::optional<gfx::LaunchShipArt>{};
+        return g.desk->ships ? g.desk->ships(n) : std::optional<gfx::LaunchShipArt>{};
     };
     g_visit_screen->play_height = [] { return g.area.play_h; };
     // DGROUP:0x953f != 0 with DGROUP:0x9563 = 0: seg15:0x2a08 branch B's common part at the launch

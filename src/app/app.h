@@ -36,6 +36,15 @@ class EnterParts;  // nav/parts_win32.h
 namespace is::dialogs {
 struct Program;  // dialogs/hooks.h
 }  // namespace is::dialogs
+namespace is::briefing {
+struct Program;  // briefing/hooks.h
+}  // namespace is::briefing
+namespace is::desk {
+struct Program;  // desk/hooks.h
+}  // namespace is::desk
+namespace is::hall {
+struct Program;  // hall/hooks.h
+}  // namespace is::hall
 namespace is::world {
 struct WorldModule;  // world/module_win32.h
 }  // namespace is::world
@@ -180,6 +189,9 @@ struct App {
     std::unique_ptr<IntroPart> intro;
     std::unique_ptr<world::WorldModule> world_module;  // the World and the wave set-up's hooks
     std::unique_ptr<hud::HudModule> hud_module;        // the HUD, the wave's drawing side, the visit
+    std::unique_ptr<briefing::Program> briefing;       // states 2, 3 and 5: refers to the World
+    std::unique_ptr<desk::Program> desk;               // the desk scene of state 0
+    std::unique_ptr<hall::Program> hall;               // state 8: refers to the World
 };
 
 extern App g;

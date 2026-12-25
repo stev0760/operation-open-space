@@ -23,10 +23,8 @@
 
 namespace is::hall {
 
-// seg15:0x20ca's inputs for the player's ship, as the visit's (src/hud/hooks.cpp visit_ship_look
-// fills this slot: binding request) [DESIGN: the slot stands for the far call across the port's
-// libraries]; empty: no ship.
-std::function<gfx::VisitShipArt()>& ship_look_slot();
+// Gives seg15:0x20ca's inputs for the player's ship at each call; nothing: no ship.
+using ShipLook = std::function<std::optional<gfx::VisitShipArt>()>;
 
 // seg15:0x28b2(Q, Q2, k, sz) [BYTES seg15:0x28b2-0x2a06] (read in part B, no verifier has checked
 // it): a = lo16(sz·k) - 3, b = lo16((sz - 8)·k); 250 times: x = rand() % a + 3, y = rand() % b, then
@@ -39,7 +37,7 @@ int dead_ship_marks(HDC q, HDC q2, int k, int sz, shell::Rng& rng, const gfx::La
 
 class HallGdi final : public Screen {
 public:
-    HallGdi(std::function<gfx::Gfx*()> gfx, gfx::LaunchTodo todo);
+    HallGdi(std::function<gfx::Gfx*()> gfx, ShipLook ship_look, gfx::LaunchTodo todo);
     ~HallGdi() override;
 
     std::optional<desk::Rect> landing(int W, int H, int play_h, const std::string& slow, bool render) override;
@@ -63,6 +61,7 @@ private:
     void free_frames();
 
     std::function<gfx::Gfx*()> gfx_;
+    ShipLook ship_look_;
     gfx::LaunchTodo todo_;
     desk::GdiDesk desk_;
     gfx::ImagePtr scene110_;   // DGROUP:0x9294 in DGROUP:0x929a while it holds scene 110

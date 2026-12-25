@@ -287,15 +287,11 @@ void Debriefing::frame(shell::GameState& s, int arg) {
     if (just_made) {  // [BYTES seg9:0x6e15-0x6e21]
         box_ = debrief_box(setup_.W, setup_.H, setup_.wave,
                            [this](int id) { return h_.lang(id); });
-        if (box_hook_) {
-            box_hook_(box_);
-        } else {
-            draw_bevel(c_, box_.frame.width, box_.frame.l, box_.frame.t, box_.frame.r, box_.frame.b);
-            draw_bevel(c_, box_.title_bar.width, box_.title_bar.l, box_.title_bar.t, box_.title_bar.r,
-                       box_.title_bar.b);
-            draw_label(c_, box_.title);
-            draw_label(c_, box_.esc);
-        }
+        draw_bevel(c_, box_.frame.width, box_.frame.l, box_.frame.t, box_.frame.r, box_.frame.b);
+        draw_bevel(c_, box_.title_bar.width, box_.title_bar.l, box_.title_bar.t, box_.title_bar.r,
+                   box_.title_bar.b);
+        draw_label(c_, box_.title);
+        draw_label(c_, box_.esc);
         // The box's inside is not filled: it is seg9:0x6cc4's black [BYTES seg9:0x6d7a].
         c_.clip(true, box_.clip_l, box_.clip_t, box_.clip_r, box_.clip_b);  // [BYTES seg9:0x6f73]
         typer_.set_origin(box_.ox, box_.oy, box_.R);  // DGROUP:0x6088 = R, the wrap edge

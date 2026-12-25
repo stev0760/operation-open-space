@@ -15,11 +15,6 @@
 
 namespace is::desk {
 
-ShipSource& program_ships() {
-    static ShipSource s;
-    return s;
-}
-
 GdiDesk::~GdiDesk() = default;
 
 HDC GdiDesk::screen() const {
