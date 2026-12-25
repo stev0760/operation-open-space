@@ -817,8 +817,14 @@ void install_world_hooks(App& app) {
         // seg15:0x5932, the others nothing) [BYTES seg10:0x208-0x222]; the teardown runs before the
         // state word changes (shell/game_state.cpp) (M5 s6 IMAGES; fixer: the release joined the test).
         if (s.state() == shell::kWave) {
+            // seg10:0x22e frees what the wave's objects own when the wave is left without its
+            // debriefing: the vanish buffers first, the icons' own images last. A record caught
+            // in a vanish would keep its buffer's bitmap and DC for the rest of the run, since
+            // the next set-up clears the record's word.
+            free_wave_buffers(g_world, g_wave_end_host);  // [BYTES seg10:0x269-0x29d]
             release_piece_sources(effect_state());  // seg10:0x22e [BYTES seg10:0x2cb-0x301] (effects.h)
             reset_hazard_keys(g_world.hazard_keys);  // seg10:0x22e's key loop [BYTES seg10:0x2ae-0x2c9]
+            g_wave_end_host.release_wave_dcs();  // seg7:0x49b6 [BYTES seg10:0x323]
         }
         g_briefed = false;  // a state change leaves the wave or its briefing
         g_loaded = false;

@@ -147,6 +147,7 @@ public:
     // seg13:0x5a6a's record fields (Host::cell); it also puts the cell's images in the canvas.
     virtual bool cell(int /*pool*/, int /*rec*/, CellInputs& /*out*/) { return false; }
     virtual bool gate_picture() { return false; }
+    virtual void cell_drawn() {}  // Host::cell_drawn: the images lent for the cell go back [DESIGN]
     virtual bool fragment(int /*k*/) { return false; }
     virtual int client_width() const { return 0; }  // GetClientRect(DGROUP:0x95fc).right
 };

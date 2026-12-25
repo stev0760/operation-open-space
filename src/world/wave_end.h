@@ -134,6 +134,12 @@ void wave_over(WaveEndCtx& c);
 // at once (seg9:0x6dec(1), the Hall of Justice's way); with 0 the first state-2 frame draws it.
 void debrief_entry(WaveEndCtx& c, int arg);
 
+// seg12:0x26a4 for every allocated record of pools 0 to 14 (WaveEndHost::free_buffer): the
+// objects' vanish buffers go where a wave is left, at the debriefing's entry [BYTES
+// seg9:0x6d30-0x6d53] and in the teardown seg10:0x22e of a wave that is given up [BYTES
+// seg10:0x269-0x29d].
+void free_wave_buffers(const World& w, WaveEndHost& host);
+
 // seg9:0x2828 for DGROUP:0x91f8 > 0, after its head [BYTES seg9:0x2af0-0x31f0]: the meal
 // re-check, the flames off and the roster writes per ship, DGROUP:0x931c, the remaining icons
 // into the directory record, the rock / hazard / gate counts and LASTGAME.

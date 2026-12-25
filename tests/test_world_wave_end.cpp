@@ -297,6 +297,29 @@ TEST_CASE("seg7:0x6ac: DGROUP:0x1e84 due: the trial's history box, state 5, then
     CHECK(r.s.state() == shell::kHighScores);
 }
 
+TEST_CASE("seg12:0x26a4 for every allocated record of pools 0 to 14, where a wave is left") {
+    struct BufferHost : WaveEndHost {
+        std::vector<std::pair<int, int>> freed;
+        void free_buffer(int pool, int rec) override { freed.push_back({pool, rec}); }
+    } host;
+    World w;
+    for (int p = 0; p < kPoolCount; ++p) w.pools.set_allocated(p, 0);
+    w.pools.set_allocated(kPoolIcons, 2);
+    w.pools.set_allocated(kPoolShips, 3);
+    w.pools.create_inner_demon_pools();
+    w.pools.set_allocated(15, 1);  // a record above the loop's last pool [BYTES seg10:0x292]
+    free_wave_buffers(w, host);
+    CHECK(host.freed == std::vector<std::pair<int, int>>{{kPoolIcons, 0}, {kPoolIcons, 1}, {kPoolShips, 0},
+                                                         {kPoolShips, 1}, {kPoolShips, 2}});
+    // A count above the pool's block stops at the block.
+    REQUIRE(w.pools.records(kPoolIcons) > 0);
+    host.freed.clear();
+    w.pools.set_allocated(kPoolShips, 0);
+    w.pools.set_allocated(kPoolIcons, static_cast<std::int16_t>(w.pools.records(kPoolIcons) + 5));
+    free_wave_buffers(w, host);
+    CHECK(static_cast<int>(host.freed.size()) == w.pools.records(kPoolIcons));
+}
+
 TEST_CASE("seg9:0x2f82: the remaining icons pack into the directory slots") {
     World w;
     w.wave = 1;

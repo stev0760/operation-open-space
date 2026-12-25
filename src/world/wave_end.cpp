@@ -117,6 +117,11 @@ std::function<void(shell::GameState&, int)>& debrief_entry_slot() {
     return f;
 }
 
+void free_wave_buffers(const World& w, WaveEndHost& host) {
+    for (int p = 0; p <= 14; ++p)
+        for (int r = 0; r < w.pools.allocated(p) && r < w.pools.records(p); ++r) host.free_buffer(p, r);
+}
+
 void debrief_entry(WaveEndCtx& c, int arg) {
     World& w = c.w;
     c.host.reset_sounds();         // seg10:0x7db8 [BYTES seg9:0x6cd1]
@@ -128,8 +133,7 @@ void debrief_entry(WaveEndCtx& c, int arg) {
     if (w.kind == 6) c.host.race_refuel();  // seg9:0x6db0 [BYTES seg9:0x6cf6] [OPEN M6]
     // DGROUP:0x92e0: the port allocates no such block [BYTES seg9:0x6cf9-0x6d1b] [DESIGN].
     c.host.delete_wave_objects();  // seg9:0x1092 [BYTES seg9:0x6d21]
-    for (int p = 0; p <= 14; ++p)  // [BYTES seg9:0x6d30-0x6d53]
-        for (int r = 0; r < w.pools.allocated(p) && r < w.pools.records(p); ++r) c.host.free_buffer(p, r);
+    free_wave_buffers(w, c.host);  // [BYTES seg9:0x6d30-0x6d53]
     c.host.close_hud();         // seg11:0x2f0 [BYTES seg9:0x6d5c]
     c.host.release_wave_dcs();  // seg7:0x49b6 [BYTES seg9:0x6d61]
     c.host.black_client();      // [BYTES seg9:0x6d7a]

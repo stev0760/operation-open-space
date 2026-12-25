@@ -376,6 +376,10 @@ public:
         canvas->src[static_cast<std::size_t>(Img::kFragment)] = im;
         return im != nullptr;
     }
+    void cell_drawn() override {
+        if (!canvas) return;
+        for (const Img lent : kLentImages) canvas->src[static_cast<std::size_t>(lent)] = nullptr;
+    }
     int client_width() const override {
         RECT rc{};
         if (g_watch) GetClientRect(g_watch, &rc);

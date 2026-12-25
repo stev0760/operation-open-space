@@ -382,6 +382,7 @@ void Info::target_picture(int flag) {
                                ? Brush::solid(world::kEffectBrushColours[static_cast<std::size_t>(p.brush)])
                                : Brush::none());
     }
+    h_.cell_drawn();
 }
 
 void Info::target_picture_now(int flag) {

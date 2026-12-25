@@ -1,7 +1,9 @@
 // The target display's texts, picture and next target (src/hud/target.h): seg3:0x1542's "Icon N"
 // and seg3:0xf4's suffix, seg13:0x2206's cone, contact and nearest rules, seg13:0x5a6a /
 // seg13:0x5c22 for pool 0, and seg13:0x58dc through Info::target_picture.
+#include <cstddef>
 #include <map>
+#include <memory>
 
 #include "doctest.h"
 #include "hud/hud.h"
@@ -350,6 +352,50 @@ TEST_CASE("hud target: seg13:0x58dc returns the message display to the target di
     r.info.flush();
     r.info.target_picture_now();
     CHECK(r.info.mode() == kModeMessage);
+}
+
+TEST_CASE("hud target: a ship's sheet lent for the picture does not outlive its slot") {
+    // The image slot holds the sheet; the host lends the canvas a share of it, as the program's
+    // cell() does with world::slot_image.
+    struct LendingHost final : hudtest::FakeHost {
+        explicit LendingHost(hudtest::RecordingCanvas& c) : cv(c) {}
+        hudtest::RecordingCanvas& cv;
+        std::shared_ptr<int> slot = std::make_shared<int>(0);
+        mutable std::shared_ptr<int> lent;
+        std::size_t drawn_before_return = 0;
+        bool cell(int p, int r, CellInputs& out) const override {
+            lent = slot;
+            return FakeHost::cell(p, r, out);
+        }
+        void cell_drawn() override {
+            drawn_before_return = cv.of(Call::kStretch).size();
+            lent.reset();
+        }
+    };
+    hudtest::RecordingCanvas cv;
+    LendingHost h(cv);
+    CellInputs in;
+    in.ship_pool = 14;
+    in.obj.extent = 256;
+    in.ship_slot = 1;
+    h.cells_[{14, 1}] = in;
+    Info info(cv, h);
+    const is::shell::PlayArea a = is::shell::play_area_from_size(1024, 768, 1024, 768);
+    const is::shell::HudValues v = is::shell::hud_values(1024, false);
+    info.layout(is::shell::hud_layout(a, is::shell::hud_inputs(v)), v);
+    info.set_mode(kModeMessage);  // "MESSAGE from" ship 1, as after its capture (message 0x6f)
+    info.mark(1).pool = 14;
+    info.mark(1).rec = 1;
+    cv.calls.clear();
+    info.target_picture_now();
+    const auto stretches = cv.of(Call::kStretch);
+    REQUIRE(stretches.size() == 1);
+    CHECK(stretches[0].src == Img::kShipSprite);
+    CHECK(h.drawn_before_return == 1);  // taken back after the draw, not before
+    // The next wave's set-up deletes the slot's image: no other share keeps it alive.
+    const std::weak_ptr<int> image = h.slot;
+    h.slot.reset();
+    CHECK(image.expired());
 }
 
 TEST_CASE("hud target: seg13:0x5c22's ship pool, slot +0x50 + 0x28 and the cloak") {

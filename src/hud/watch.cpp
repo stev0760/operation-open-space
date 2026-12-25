@@ -117,6 +117,7 @@ void cell_at(WatchHost& h, Canvas& c, int x, int y, int pool, int rec, int flag,
     in.flag = flag;
     in.scale = scale;
     draw_cell(c, h, plan_cell(in, glint));
+    h.cell_drawn();
 }
 }  // namespace
 

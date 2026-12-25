@@ -561,6 +561,10 @@ public:
         g_canvas->set_image(Img::kFragment, im);
         return im != nullptr;
     }
+    void cell_drawn() override {
+        if (!g_canvas) return;
+        for (const Img lent : kLentImages) g_canvas->set_image(lent, nullptr);
+    }
     int game_mode() const override { return call(links().game_mode, int{w().kind}); }
     void draw_race(Canvas& c) override {
         if (links().draw_race) links().draw_race(c);

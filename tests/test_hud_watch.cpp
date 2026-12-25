@@ -4,6 +4,7 @@
 #include "doctest.h"
 
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -86,9 +87,17 @@ struct WHost final : WatchHost {
         return "DEFENDER";
     }
     std::string pilot_name(int s) override { return s == 1 ? "FUZZY 19" : "pilot"; }
+    std::shared_ptr<int> slot = std::make_shared<int>(0), lent;  // the image slot's sheet and the canvas's share
+    int cells = 0, cells_drawn = 0;
     bool cell(int, int, CellInputs& in) override {
         in = CellInputs{};
+        lent = slot;
+        ++cells;
         return true;
+    }
+    void cell_drawn() override {
+        lent.reset();
+        ++cells_drawn;
     }
     int client_width() const override { return 280; }
 };
@@ -226,6 +235,25 @@ TEST_CASE("seg13:0x50b0 the panel's texts and colours") {
     REQUIRE(t.size() == 3);
     CHECK(t[0].text == "REALITY CHECK");
     CHECK(t[0].colour == 0x02AAAAAA);
+}
+
+TEST_CASE("the watch windows give back the images lent for their cells") {
+    WHost h;
+    h.win = true;
+    h.m.pool = 14;
+    h.m.rec = 1;
+    RecordingCanvas c;
+    WatchState ws;
+    watch_paint(h, ws, c, 1);
+    CHECK(h.cells == 1);
+    CHECK(h.cells_drawn == 1);
+    ws.rows = 2;  // ships 1 and 2 pass seg3:0x0
+    CHECK(smart_rows(h, ws, &c, 1, -1) == 0);
+    CHECK(h.cells == 3);
+    CHECK(h.cells_drawn == 3);
+    const std::weak_ptr<int> image = h.slot;  // the slot's delete at the next set-up frees the image
+    h.slot.reset();
+    CHECK(image.expired());
 }
 
 TEST_CASE("seg13:0x50b0 a watched ship that is gone moves the watch on") {

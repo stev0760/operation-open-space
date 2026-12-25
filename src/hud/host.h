@@ -117,6 +117,9 @@ public:
     // seg13:0x5e05: puts graphic 500, seg10:0x6c02(500, 0, -1), in Img::kGatePicture; false when
     // it cannot be loaded (M4 s4 fixer B).
     virtual bool gate_picture() { return false; }
+    // The picture cell() answered for is drawn: the host takes back the images it lent the canvas
+    // (canvas.h kLentImages) [DESIGN].
+    virtual void cell_drawn() {}
     // DGROUP:0x9320, the game mode: 6 suppresses the target display's picture [BYTES
     // seg13:0x5902].
     virtual int game_mode() const { return 0; }
