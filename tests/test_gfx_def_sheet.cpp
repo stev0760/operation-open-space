@@ -267,6 +267,7 @@ TEST_CASE("def sheet golden: defenders in the oracle's frames are the sheet's ce
 }
 
 #ifdef _WIN32
+#include "gfx/surface_win32.h"
 #include <windows.h>
 
 // The original's calls drawn again through GDI: DEF as a monochrome bitmap in its own DC, the
@@ -283,15 +284,15 @@ TEST_CASE("def sheet win32: GDI's BitBlt and negative-extent StretchBlt give the
     gfx::Surface src = gfx::Surface::mono(w, h, bits);
     const DefSheetLayout l = gfx::def_sheet_layout(w, h, 3);
     gfx::Surface dst = gfx::Surface::index8(l.width, l.height);
-    REQUIRE(src.hdc());
-    REQUIRE(dst.hdc());
-    PatBlt(dst.hdc(), 0, 0, l.width, l.height, BLACKNESS);  // [BYTES seg10:0x4778]
-    SetStretchBltMode(dst.hdc(), COLORONCOLOR);
+    REQUIRE(is::gfx::surface_dc(src));
+    REQUIRE(is::gfx::surface_dc(dst));
+    PatBlt(is::gfx::surface_dc(dst), 0, 0, l.width, l.height, BLACKNESS);  // [BYTES seg10:0x4778]
+    SetStretchBltMode(is::gfx::surface_dc(dst), COLORONCOLOR);
     for (const DefCopy& c : gfx::def_sheet_copies(l)) {
         if (c.stretch)
-            StretchBlt(dst.hdc(), c.x, c.y, c.w, c.h, src.hdc(), c.sx, c.sy, l.side, l.side, SRCCOPY);
+            StretchBlt(is::gfx::surface_dc(dst), c.x, c.y, c.w, c.h, is::gfx::surface_dc(src), c.sx, c.sy, l.side, l.side, SRCCOPY);
         else
-            BitBlt(dst.hdc(), c.x, c.y, c.w, c.h, src.hdc(), c.sx, c.sy, SRCCOPY);
+            BitBlt(is::gfx::surface_dc(dst), c.x, c.y, c.w, c.h, is::gfx::surface_dc(src), c.sx, c.sy, SRCCOPY);
     }
     dst.flush();
     const DefSheetPixels p = gfx::def_sheet_pixels(w, h, pattern, 3);

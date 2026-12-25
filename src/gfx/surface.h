@@ -8,25 +8,43 @@
 // (DIB_PAL_COLORS). Its 256 colours are distinct, so a blit between two index bitmaps maps each
 // index to itself under any GDI, and it never changes, so a palette change touches no bitmap:
 // only the presenter's lookup table carries the palette's colours (decision 3). Colours reach
-// GDI as DIBINDEX(n) (Gfx::dc_colour). A monochrome bitmap is a 1-bpp DDB
+// GDI as DIBINDEX(n) (gfx::dc_colour). A monochrome bitmap is a 1-bpp DDB
 // (CreateBitmap), so GDI maps its bits through the destination's text and background colours
 // as the original's LoadBitmap results were. On the host the same class holds a plain buffer
-// and does no drawing. Portable header; the Win32 members are guarded.
+// and does no drawing. Portable: the bitmap itself is made and released by
+// surface_win32.cpp, and surface_win32.h gives its DC to the code that draws.
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "formats/dib.h"
 #include "gfx/palette.h"
 
-#ifdef _WIN32
-#include <windows.h>
-
-#include "platform/handles_win32.h"
-#endif
+namespace is::platform {
+class BitmapDc;  // platform/handles_win32.h
+}
 
 namespace is::gfx {
+
+// ---- the platform's part of a surface (surface_win32.cpp has both builds' definitions)
+// The owner of a bitmap in its memory DC, whose type only the Win32 layer sees complete.
+struct BitmapDcRelease {
+    void operator()(platform::BitmapDc* image) const noexcept;
+};
+using BitmapDcPtr = std::unique_ptr<platform::BitmapDc, BitmapDcRelease>;
+// An index bitmap's image and its rows, inside the image; both null on the host.
+struct IndexBitmap {
+    BitmapDcPtr image;
+    std::uint8_t* bits = nullptr;
+};
+// A top-down 8-bpp DIB section of w x h, all index 0, with index_table() as its colour table; its
+// DC's text colour is DIBINDEX(0) and its background colour DIBINDEX(255). Throws when Windows
+// cannot make it.
+IndexBitmap create_index_bitmap(int w, int h, int stride);
+// CreateBitmap(w, h, 1, 1, rows) in its memory DC. Throws when Windows cannot make it.
+BitmapDcPtr create_mono_bitmap(int w, int h, const std::uint8_t* rows);
 
 class Surface {
 public:
@@ -56,16 +74,11 @@ public:
     const std::uint8_t* pixels() const { return bits_; }
     std::uint8_t at(int x, int y) const;  // index, or 0/1 for mono
 
-    // GdiFlush on Win32: GDI batches drawing into DIB sections.
+    // GdiFlush on Win32: GDI batches drawing into DIB sections. Defined in surface_win32.cpp.
     void flush() const;
 
-#ifdef _WIN32
-    // The memory DC with the bitmap selected; its text colour is DIBINDEX(0) and background
-    // colour DIBINDEX(255), the black and white the original's DCs started with. The bitmap
-    // stays selected for the surface's life: draw through this DC, not another one.
-    HDC hdc() const { return image_.dc(); }
-    HBITMAP bitmap() const { return image_.bitmap(); }
-#endif
+    // The bitmap in its memory DC, for surface_win32.h; null on the host and for an empty surface.
+    const platform::BitmapDc* image() const { return image_.get(); }
 
 private:
     void release();
@@ -74,11 +87,10 @@ private:
     int w_ = 0, h_ = 0, stride_ = 0;
     std::uint8_t* bits_ = nullptr;
     std::vector<std::uint8_t> store_;  // the host's index bits, and every mono bitmap's bits
-#ifdef _WIN32
     // The bitmap (a DIB section whose bits bits_ points at, or the mono DDB) in its memory DC,
-    // released with the DC's own bitmap put back first, then the DC, then the bitmap.
-    platform::BitmapDc image_;
-#endif
+    // released with the DC's own bitmap put back first, then the DC, then the bitmap. Null on
+    // the host.
+    BitmapDcPtr image_;
 };
 
 // The colour table of every index bitmap [DESIGN, ADR 0007 decision 2]: entries 0-9 and

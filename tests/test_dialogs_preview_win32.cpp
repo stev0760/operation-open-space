@@ -1,11 +1,11 @@
-// The LevClass frame as GDI draws it (src/dialogs/dialogs.cpp paint_frame) against the computed
+// The LevClass frame as GDI draws it (src/dialogs/dialogs_win32.cpp paint_frame) against the computed
 // picture of src/dialogs/preview.h, pixel for pixel on a 32 bpp DIB section. Win32 only.
 #ifdef _WIN32
 #include <windows.h>
 
 #include <utility>
 
-#include "dialogs/dialogs.h"
+#include "dialogs/dialogs_win32.h"
 #include "dialogs/preview.h"
 #include "doctest.h"
 #include "platform/handles_win32.h"

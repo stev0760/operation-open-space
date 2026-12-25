@@ -1,4 +1,5 @@
 #include "briefing/gdi_canvas.h"
+#include "gfx/gfx_win32.h"
 
 #include "world/world.h"
 
@@ -28,40 +29,40 @@ HFONT GdiCanvas::font(const Font& f) {
 void GdiCanvas::black(int x, int y, int w, int h) { PatBlt(dc(), x, y, w, h, BLACKNESS); }
 
 void GdiCanvas::fill(int x, int y, int w, int h, Colour brush) {
-    const platform::UniqueBrush b(CreateSolidBrush(gfx_.dc_colour(brush)));
+    const platform::UniqueBrush b(CreateSolidBrush(gfx::dc_colour(gfx_, brush)));
     const platform::SelectGuard selected(dc(), b.get());
     PatBlt(dc(), x, y, w, h, PATCOPY);
 }
 
 void GdiCanvas::line(Colour pen, int x0, int y0, int x1, int y1) {
-    const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx_.dc_colour(pen)));
+    const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx::dc_colour(gfx_, pen)));
     const platform::SelectGuard selected(dc(), p.get());
     MoveToEx(dc(), x0, y0, nullptr);
     LineTo(dc(), x1, y1);
 }
 
 void GdiCanvas::rectangle(Colour pen, bool ltgray, int l, int t, int r, int b) {
-    const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx_.dc_colour(pen)));
+    const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx::dc_colour(gfx_, pen)));
     const platform::SelectGuard pen_selected(dc(), p.get());
     // LTGRAY_BRUSH is a static colour (0xC0C0C0); the surface takes it through dc_colour like
     // the other colours [DESIGN]. The stock NULL_BRUSH is borrowed.
     const platform::MaybeOwnedBrush br =
-        ltgray ? platform::MaybeOwnedBrush(platform::UniqueBrush(CreateSolidBrush(gfx_.dc_colour(0x00C0C0C0))))
+        ltgray ? platform::MaybeOwnedBrush(platform::UniqueBrush(CreateSolidBrush(gfx::dc_colour(gfx_, 0x00C0C0C0))))
                : platform::MaybeOwnedBrush::borrowed(static_cast<HBRUSH>(GetStockObject(NULL_BRUSH)));
     const platform::SelectGuard brush_selected(dc(), br.get());
     Rectangle(dc(), l, t, r, b);
     // The old brush goes back, then the old pen; each object is deleted once it is out.
 }
 
-void GdiCanvas::set_pixel(int x, int y, Colour c) { SetPixel(dc(), x, y, gfx_.dc_colour(c)); }
+void GdiCanvas::set_pixel(int x, int y, Colour c) { SetPixel(dc(), x, y, gfx::dc_colour(gfx_, c)); }
 
 void GdiCanvas::text(const Font& f, Colour c, unsigned align, int x, int y,
                      const std::string& cp1252) {
     const platform::SelectGuard selected(dc(), font(f));  // the cache's font, out again at the end
-    const COLORREF bk = SetBkColor(dc(), gfx_.dc_colour(0));
+    const COLORREF bk = SetBkColor(dc(), gfx::dc_colour(gfx_, 0));
     const int mode = SetBkMode(dc(), TRANSPARENT);
     const UINT al = SetTextAlign(dc(), align);
-    const COLORREF tc = SetTextColor(dc(), gfx_.dc_colour(c));
+    const COLORREF tc = SetTextColor(dc(), gfx::dc_colour(gfx_, c));
     const std::wstring w = platform::widen(cp1252);
     // seg9:0x8bec's TextOut (GDI.33) [BYTES seg9:0x8cab seg9:0x8cdb], with the glyphs placed at the
     // advances of the text extent. On the port's 8-bit DIB section (ADR 0007 decision 2) Wine draws
@@ -111,7 +112,7 @@ void GdiCanvas::icon(int x, int y, int w, int h, int sx, int sy, int sw, int sh)
     if (!cells_) return;
     // SetStretchBltMode(3) in seg17:0x600; seg10:0x9962's stretch with SRCCOPY.
     const int old = SetStretchBltMode(dc(), COLORONCOLOR);
-    StretchBlt(dc(), x, y, w, h, cells_->hdc(), sx, sy, sw, sh, SRCCOPY);
+    StretchBlt(dc(), x, y, w, h, gfx::surface_dc(*cells_), sx, sy, sw, sh, SRCCOPY);
     SetStretchBltMode(dc(), old);
 }
 
@@ -129,7 +130,7 @@ gfx::ImagePtr GdiCanvas::slot_image(int slot) {
     if (!strip_tried_) {
         strip_tried_ = true;
         try {
-            strip_ = gfx_.logo_strip();
+            strip_ = gfx::logo_strip(gfx_);
         } catch (const std::exception&) {
             strip_.reset();
         }
@@ -147,10 +148,10 @@ void GdiCanvas::slot_merge(int slot, Colour brush, int mode, int x, int y, int w
                            int sh) {
     const gfx::ImagePtr img = slot_image(slot);
     if (!img) return;
-    const platform::UniqueBrush b(CreateSolidBrush(gfx_.dc_colour(brush)));
+    const platform::UniqueBrush b(CreateSolidBrush(gfx::dc_colour(gfx_, brush)));
     const platform::SelectGuard selected(dc(), b.get());
     const int om = SetStretchBltMode(dc(), mode);
-    StretchBlt(dc(), x, y, w, h, img->hdc(), sx, sy, sw, sh, 0x00C000CA);  // MERGECOPY
+    StretchBlt(dc(), x, y, w, h, gfx::surface_dc(*img), sx, sy, sw, sh, 0x00C000CA);  // MERGECOPY
     // The original leaves mode 2 set on DGROUP:0x13dc after the stretch [BYTES seg17:0x19d3-0x19d9
     // seg17:0x1a21-0x1a28]; the port restores the mode, because its surface DC is shared with
     // drawing whose original sets its own mode (seg17:0x600, seg17:0x1c9e: mode 3) and with the
@@ -165,7 +166,7 @@ void GdiCanvas::slot_blit(int slot, int x, int y, int w, int h, int sx, int sy, 
     // SetStretchBltMode(3) and seg10:0x9962's stretch with SRCCOPY [BYTES seg17:0x1c9e
     // seg17:0x1cde seg17:0x253a-0x2581].
     const int old = SetStretchBltMode(dc(), COLORONCOLOR);
-    StretchBlt(dc(), x, y, w, h, img->hdc(), sx, sy, sw, sh, SRCCOPY);
+    StretchBlt(dc(), x, y, w, h, gfx::surface_dc(*img), sx, sy, sw, sh, SRCCOPY);
     SetStretchBltMode(dc(), old);
 }
 

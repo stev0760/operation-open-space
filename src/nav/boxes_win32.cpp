@@ -1,6 +1,6 @@
-// The RACE and DUEL boxes: the window side (see boxes.h). Win32 only.
+// The RACE and DUEL boxes: the window side (see boxes_win32.h). Win32 only.
 #ifdef _WIN32
-#include "nav/boxes.h"
+#include "nav/boxes_win32.h"
 
 #include <string>
 
@@ -28,7 +28,7 @@ HWND make(HWND nav, HINSTANCE instance, const wchar_t* cls, const std::string& t
 
 // `font` is borrowed (DGROUP:0x90fe, the program's): the controls keep it through WM_SETFONT,
 // and the program deletes it only after the Navigation window and these children are gone
-// (nav.h Host::font).
+// (nav_win32.h Host::font).
 int create_boxes(HWND nav, HINSTANCE instance, HFONT font,
                  const std::function<std::string(int)>& lang, const settings::IniFile* ini) {
     RECT c{};

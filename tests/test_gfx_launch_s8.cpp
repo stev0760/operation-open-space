@@ -29,7 +29,7 @@
 
 #include "formats/dib.h"
 #include "gfx/gfx.h"
-#include "gfx/launch_ship.h"
+#include "gfx/launch_ship_win32.h"
 #include "hud/visit_win32.h"
 #include "world/visit.h"
 #endif

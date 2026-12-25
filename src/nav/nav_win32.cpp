@@ -1,6 +1,6 @@
-// The Navigation window (see nav.h).
+// The Navigation window (see nav_win32.h).
 #ifdef _WIN32
-#include "nav/nav.h"
+#include "nav/nav_win32.h"
 
 #include <algorithm>
 #include <exception>
@@ -15,6 +15,7 @@
 #include "platform/handles_win32.h"
 #include "platform/text_win32.h"
 #include "settings/settings.h"
+#include "nav/fs_win32.h"
 
 namespace is::nav {
 

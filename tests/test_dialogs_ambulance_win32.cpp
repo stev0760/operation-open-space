@@ -11,7 +11,7 @@
 #include <string>
 
 #include "assets/asset_store.h"
-#include "dialogs/ambulance_options.h"
+#include "dialogs/ambulance_options_win32.h"
 #include "doctest.h"
 #include "hud/weapons.h"
 #include "platform/text_win32.h"

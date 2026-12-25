@@ -1,9 +1,9 @@
-// The race and duel boxes, Enter and the demo pilot plugged into the IS_NAV window (enter.h
-// install_parts, nav.h Parts). Win32 only.
+// The race and duel boxes, Enter and the demo pilot plugged into the IS_NAV window (parts_win32.h
+// install_parts, nav_win32.h Parts). Win32 only.
 #ifdef _WIN32
-#include "nav/boxes.h"
-#include "nav/enter.h"
-#include "nav/nav.h"
+#include "nav/boxes_win32.h"
+#include "nav/parts_win32.h"
+#include "nav/nav_win32.h"
 #include "nav/pilot.h"
 
 #include <exception>

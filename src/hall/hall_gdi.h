@@ -3,7 +3,7 @@
 // (seg15:0x1eac), the descent in state 8 (seg15:0x374c), the dead ship's marks (seg15:0x28b2) and
 // scene 115 (seg15:0x760). The scene DC DGROUP:0x929a of scene 115, the monitor (seg15:0x8604), the
 // typer's glyphs and the launch frames are a desk::GdiDesk's, which this screen owns and lends to
-// the Hall as its desk::Canvas. Every COLORREF goes through gfx::Gfx::dc_colour (ADR 0007). Win32
+// the Hall as its desk::Canvas. Every COLORREF goes through gfx::dc_colour (ADR 0007). Win32
 // only; the host build compiles an empty translation unit.
 #pragma once
 

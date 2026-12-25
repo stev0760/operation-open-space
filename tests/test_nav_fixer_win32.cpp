@@ -6,9 +6,9 @@
 #include <algorithm>
 #include <string>
 
-#include "dialogs/dialogs.h"
+#include "dialogs/dialogs_win32.h"
 #include "doctest.h"
-#include "nav/nav.h"
+#include "nav/nav_win32.h"
 
 TEST_CASE("nav fixer win32: install() names the Host inputs left unset") {
     is::nav::Host h;

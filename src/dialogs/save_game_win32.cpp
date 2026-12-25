@@ -1,7 +1,9 @@
-// The program's saved game (save_game.h, the _WIN32 part): the Win32 SaveHost over LocalPath
+// The program's saved game (save_game_win32.h): the Win32 SaveHost over LocalPath
 // (ADR 0004 decision 5, ADR 0014 decision 1), the copies of the session's words in and out, and
 // the state-5 links. Win32 only: the host build compiles this file empty.
 #ifdef _WIN32
+#include "dialogs/save_game_win32.h"
+
 #include "dialogs/save_game.h"
 
 #include <windows.h>
@@ -18,10 +20,11 @@
 #include "assets/asset_store.h"
 #include "base/local_time.h"
 #include "briefing/hooks.h"
-#include "dialogs/dialogs.h"
+#include "dialogs/dialogs_win32.h"
 #include "dialogs/hooks.h"
+#include "gfx/gfx_win32.h"
 #include "hud/screens.h"
-#include "nav/nav.h"
+#include "nav/nav_win32.h"
 #include "platform/handles_win32.h"
 #include "platform/text_win32.h"
 #include "settings/settings.h"
@@ -284,7 +287,7 @@ void install_high_scores() {
         const auto texts = hud::champion_texts(g.area.w, g.area.play_h, g.area.h, app::store_string(925), rows, sg.rank,
                                                static_cast<std::int32_t>(world::current().score), app::store_string(308),
                                                app::store_string(2063));
-        for (const hud::TableText& t : texts) g.gfx->font_text(t.font, t.align, t.colour, t.x, t.y, t.text);
+        for (const hud::TableText& t : texts) gfx::font_text(*g.gfx, t.font, t.align, t.colour, t.x, t.y, t.text);
         app::present_frame();
         app::log("high scores: seg6:0x62b6 drew " + std::to_string(rows.size()) + " rows");
     };

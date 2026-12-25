@@ -3,7 +3,6 @@
 
 #include <chrono>
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <system_error>
@@ -15,6 +14,7 @@
 #include "audio/music_glue.h"
 #include "audio/wav_source.h"
 #include "audio/wave_out.h"
+#include "platform/process_env.h"
 
 namespace is::audio {
 
@@ -93,23 +93,13 @@ Settings use_snd_path(assets::AssetStore& store, const Settings& in) {
     return s;
 }
 
-std::filesystem::path env_path(const char* name) {
-#ifdef _WIN32
-    std::wstring wname(name, name + std::char_traits<char>::length(name));
-    const wchar_t* v = _wgetenv(wname.c_str());
-#else
-    const char* v = std::getenv(name);
-#endif
-    return v && *v ? std::filesystem::path(v) : std::filesystem::path();
-}
-
 }  // namespace
 
 bool init(const Settings& in, assets::AssetStore& store, void* hwnd_notify) {
     if (g) return true;
     const Settings s = use_snd_path(store, in);
     g = std::make_unique<System>(store);
-    const std::filesystem::path dump = env_path("IS_AUDIO_DUMP");
+    const std::filesystem::path dump = platform::env_path("IS_AUDIO_DUMP");
     const bool device = g->out.open();
     // A run with a dump and no device still counts one device, so the engine plays into the
     // dump [DESIGN] test hook.

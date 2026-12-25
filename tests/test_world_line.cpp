@@ -89,6 +89,7 @@ TEST_CASE("seg12:0x7256 on the Blitter: MoveTo then LineTo, nothing when clipped
 
 #ifdef _WIN32
 #include "gfx/gfx.h"
+#include "world/sprite_win32.h"
 
 TEST_CASE("the GDI blitter's pens and lines: LineTo leaves out the last pixel") {
     is::gfx::Gfx gfx(nullptr);

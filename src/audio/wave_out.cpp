@@ -1,5 +1,5 @@
-// The output (wave_out.h). The waveOut calls are Win32; the dump and the device-less clock
-// are portable.
+// The output (wave_out.h): the dump, the thread and the device-less clock. Portable; the waveOut
+// calls are wave_out_win32.cpp.
 #include "audio/wave_out.h"
 
 #include "formats/bytes.h"
@@ -9,36 +9,13 @@
 #include <cstring>
 #include <vector>
 
-#ifdef _WIN32
-#include <windows.h>
-#include <mmsystem.h>
-
-#include "platform/handles_win32.h"
-#endif
-
 namespace is::audio {
-
-#ifdef _WIN32
-void WaveOut::EventTraits::close(handle_type h) noexcept { platform::KernelHandleTraits::close(h); }
-#else
-void WaveOut::EventTraits::close(handle_type) noexcept {}  // no event is made off Windows
-#endif
-
-namespace {
-constexpr std::size_t kBlockFrames = 512;  // 23 ms at 22,050 Hz
-constexpr int kBlocks = 4;
-
-}  // namespace
 
 // ---------------------------------------------------------------- WAV writer
 
 bool WavWriter::open(const std::filesystem::path& path, std::uint32_t rate) {
     close();
-#ifdef _WIN32
-    f_.reset(_wfopen(path.wstring().c_str(), L"wb"));
-#else
-    f_.reset(std::fopen(path.string().c_str(), "wb"));
-#endif
+    f_ = platform::create_file(path);
     rate_ = rate;
     frames_ = 0;
     if (f_) header();
@@ -84,14 +61,6 @@ void WavWriter::close() {
 
 // ---------------------------------------------------------------- device
 
-int WaveOut::device_count() {
-#ifdef _WIN32
-    return static_cast<int>(waveOutGetNumDevs());
-#else
-    return 0;
-#endif
-}
-
 void WaveOut::dump_to(const std::filesystem::path& wav) {
     std::lock_guard<std::mutex> lock(dump_mu_);
     dump_.close();
@@ -105,28 +74,7 @@ void WaveOut::deliver(const std::int16_t* frames, std::size_t count) {
 
 bool WaveOut::open() {
     if (thread_.joinable()) return device_;
-    device_ = false;
-#ifdef _WIN32
-    event_.reset(CreateEventW(nullptr, FALSE, FALSE, nullptr));
-    // 22,050 Hz first, as a modern device takes it; 11,025 Hz when that fails [DESIGN].
-    for (std::uint32_t rate : {22050u, 11025u}) {
-        WAVEFORMATEX f{};
-        f.wFormatTag = WAVE_FORMAT_PCM;
-        f.nChannels = 2;
-        f.nSamplesPerSec = rate;
-        f.wBitsPerSample = 16;
-        f.nBlockAlign = 4;
-        f.nAvgBytesPerSec = rate * 4;
-        HWAVEOUT h = nullptr;
-        if (waveOutOpen(&h, WAVE_MAPPER, &f, reinterpret_cast<DWORD_PTR>(event_.get()), 0,
-                        CALLBACK_EVENT) == MMSYSERR_NOERROR) {
-            handle_ = h;
-            rate_ = rate;
-            device_ = true;
-            break;
-        }
-    }
-#endif
+    device_ = open_device();
     stop_ = false;
     thread_ = std::thread([this] { run(); });
     return device_;
@@ -135,60 +83,17 @@ bool WaveOut::open() {
 void WaveOut::close() {
     if (thread_.joinable()) {
         stop_ = true;
-#ifdef _WIN32
-        if (event_) SetEvent(event_.get());
-#endif
+        wake();
         thread_.join();
     }
-#ifdef _WIN32
-    if (handle_) {
-        waveOutReset(static_cast<HWAVEOUT>(handle_));
-        waveOutClose(static_cast<HWAVEOUT>(handle_));
-        handle_ = nullptr;
-    }
-    event_.reset();  // CloseHandle, after the device that signals it
-#endif
+    close_device();
     device_ = false;
     std::lock_guard<std::mutex> lock(dump_mu_);
     dump_.close();
 }
 
 void WaveOut::run() {
-#ifdef _WIN32
-    if (device_) {
-        HWAVEOUT h = static_cast<HWAVEOUT>(handle_);
-        std::vector<std::vector<std::int16_t>> data(kBlocks,
-                                                    std::vector<std::int16_t>(kBlockFrames * 2));
-        std::vector<WAVEHDR> hdr(kBlocks);
-        // A failed prepare or write (device removed, driver error) leaves the device: the
-        // block would never come back DONE, the mixer would stop and no channel would
-        // complete, so the thread goes on in the device-less real-time loop below [DESIGN]
-        // (M7 s3 fixer).
-        bool ok = true;
-        for (int i = 0; i < kBlocks; ++i) {
-            hdr[i] = WAVEHDR{};
-            hdr[i].lpData = reinterpret_cast<LPSTR>(data[i].data());
-            hdr[i].dwBufferLength = static_cast<DWORD>(kBlockFrames * 4);
-            if (waveOutPrepareHeader(h, &hdr[i], sizeof(WAVEHDR)) != MMSYSERR_NOERROR) ok = false;
-            hdr[i].dwFlags |= WHDR_DONE;
-        }
-        while (ok && !stop_) {
-            for (int i = 0; i < kBlocks && ok; ++i) {
-                if (!(hdr[i].dwFlags & WHDR_DONE)) continue;
-                mixer_.render(data[i].data(), kBlockFrames, rate_);
-                deliver(data[i].data(), kBlockFrames);
-                hdr[i].dwFlags &= ~static_cast<DWORD>(WHDR_DONE);
-                if (waveOutWrite(h, &hdr[i], sizeof(WAVEHDR)) != MMSYSERR_NOERROR) ok = false;
-            }
-            if (ok) WaitForSingleObject(event_.get(), 100);
-        }
-        waveOutReset(h);
-        for (int i = 0; i < kBlocks; ++i)
-            if (hdr[i].dwFlags & WHDR_PREPARED) waveOutUnprepareHeader(h, &hdr[i], sizeof(WAVEHDR));
-        if (stop_) return;
-        failed_ = true;
-    }
-#endif
+    if (device_ && run_device()) return;
     // No device: the mixer still advances in real time, for the dump and the completions.
     std::vector<std::int16_t> block(kBlockFrames * 2);
     auto next = std::chrono::steady_clock::now();

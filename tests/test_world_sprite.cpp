@@ -12,6 +12,7 @@
 
 #ifdef _WIN32
 #include "gfx/gfx.h"
+#include "world/sprite_win32.h"
 #include "platform/handles_win32.h"
 #endif
 

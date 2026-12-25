@@ -12,8 +12,8 @@
 #include <vector>
 
 #include "assets/asset_store.h"
-#include "dialogs/audio_options.h"
-#include "dialogs/dialogs.h"
+#include "dialogs/audio_options_win32.h"
+#include "dialogs/dialogs_win32.h"
 #include "doctest.h"
 #include "formats/res16.h"
 #include "settings/settings.h"

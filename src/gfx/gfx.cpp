@@ -4,7 +4,6 @@
 #include <cstring>
 
 #include "assets/asset_store.h"
-#include "platform/handles_win32.h"
 #include "shell/geometry.h"
 
 namespace is::gfx {
@@ -65,18 +64,7 @@ void Gfx::set_client_size(int client_w, int client_h, int scale_key) {
                         static_cast<std::size_t>(cw));
     }
     surface_ = std::move(s);
-#ifdef _WIN32
-    presenter_.invalidate();
-#endif
-}
-
-void Gfx::blacken() {
-    if (surface_.empty()) return;
-#ifdef _WIN32
-    PatBlt(surface_.hdc(), 0, 0, surface_.width(), surface_.height(), BLACKNESS);
-#else
-    std::memset(surface_.pixels(), 0, static_cast<std::size_t>(surface_.stride()) * surface_.height());
-#endif
+    invalidate_presenter(presenter_.get());
 }
 
 // ---- palette wrappers (INSPACE seg10, ispace.md "Call sites in INSPACE")
@@ -167,68 +155,5 @@ ImagePtr Gfx::load_bitmap(const std::string& name) {
 ImagePtr Gfx::mask(const Surface& src) {  // seg10:0x6ec6 -> ordinal 6
     return std::make_shared<Surface>(Surface::mono(src.width(), src.height(), mask_bits(src)));
 }
-
-#ifdef _WIN32
-// seg10:0x39a8 -> ordinal 2 with id -1000 and gap 6 -> ISPACE.DLL seg5:0x17c2 (ispace.md
-// "Logo strip") [BYTES ISPACE.DLL seg5:0x17f5 seg5:0x1869 seg5:0x18bb seg5:0x18ea seg5:0x1946
-// seg5:0x19dd seg5:0x1a3c seg5:0x1a9e seg5:0x1aff].
-ImagePtr Gfx::logo_strip() {
-    constexpr int g = 6, c = 40;
-    ImagePtr ring = load_graphic(220, 3, -1);
-    ImagePtr cells = load_graphic(221, 3, -1);
-    ImagePtr m = mask(*cells);
-    ImagePtr strip = create_image(14 * c + 15 * g, c + 2 * g);
-    HDC d = strip->hdc();
-    PatBlt(d, 0, 0, strip->width(), strip->height(), BLACKNESS);
-    for (int i = 0; i < 14; ++i)
-        BitBlt(d, (g + c) * i + g, g, c, c, ring->hdc(), 0, 0, SRCCOPY);
-    const auto put = [&](int x, int src_cell) {
-        BitBlt(d, x, g, c, c, m->hdc(), c * src_cell, 0, SRCAND);
-        BitBlt(d, x, g, c, c, cells->hdc(), c * src_cell, 0, SRCPAINT);
-    };
-    for (int k = 0; k < 4; ++k) {
-        put((g + c) * (k + 1) + g, k);
-        // turned 180 degrees: negative extents from (46(9 - k) + 45, 45)
-        const int x = (g + c) * (9 - k) + g + c - 1;
-        StretchBlt(d, x, g + c - 1, -c, -c, m->hdc(), c * k, 0, c, c, SRCAND);
-        StretchBlt(d, x, g + c - 1, -c, -c, cells->hdc(), c * k, 0, c, c, SRCPAINT);
-    }
-    put(g * 6 + 200, 4);
-    for (int k = 0; k < 4; ++k) put((g + c) * (k + 10) + g, k + 5);
-    return strip;
-}
-
-void Gfx::font_text(int font, int align, std::uint32_t colour, int x, int y,
-                    const std::string& text) {
-    FontCell cell;
-    if (!font_cell_size(font, &cell) || !alphabet_ || surface_.empty()) return;
-    draw_font_text(surface_.hdc(), *alphabet_, cell.w, cell.h, align, dc_colour(colour), x, y,
-                   text);
-}
-
-void Gfx::frame(int x, int y, int w, int h, int style) {
-    if (!surface_.empty()) draw_frame(surface_.hdc(), x, y, w, h, style, resolve_dc_colour, this);
-}
-
-void Gfx::bar(int x, int y, int w, int h, int value) {
-    if (!surface_.empty()) draw_bar(surface_.hdc(), x, y, w, h, value, resolve_dc_colour, this);
-}
-
-bool Gfx::present_dc(HDC dc, int client_w, int client_h, bool force) {
-    return presenter_.present(dc, client_w, client_h, factor_, surface_, palettes_.device(),
-                              palettes_.generation(), force);
-}
-
-bool Gfx::present(HWND hwnd, bool force) {
-    if (!hwnd || surface_.empty() || IsIconic(hwnd)) return false;
-    RECT rc;
-    GetClientRect(hwnd, &rc);
-    // The child controls (the HUD scrollbar) are clipped out: they paint themselves over the
-    // presented surface (ADR 0013 decision 5 and Consequences) [DESIGN].
-    const platform::WindowDc dc(hwnd, GetDCEx(hwnd, nullptr, DCX_CACHE | DCX_CLIPCHILDREN));
-    if (!dc) return false;
-    return present_dc(dc.get(), rc.right, rc.bottom, force);
-}
-#endif
 
 }  // namespace is::gfx

@@ -18,7 +18,7 @@
 #include "formats/bytes.h"
 #include "formats/ne.h"
 #include "formats/res16.h"
-#include "gfx/win16_edit.h"
+#include "gfx/win16_edit_win32.h"
 #include "platform/text_win32.h"
 
 namespace is::install {
@@ -66,7 +66,7 @@ std::vector<std::uint8_t> dialog_template(const SourceSet& set, std::uint16_t id
 
 INT_PTR run_dialog(Ctx& c, std::uint16_t id, DLGPROC proc) {
     const std::vector<std::uint8_t> t = dialog_template(*c.set, id);
-    const gfx::Win16EditScope edits;  // the Win16 edit borders (gfx/win16_edit.h) [DESIGN]
+    const gfx::Win16EditScope edits;  // the Win16 edit borders (gfx/win16_edit_win32.h) [DESIGN]
     return DialogBoxIndirectParamW(c.o->instance, reinterpret_cast<const DLGTEMPLATE*>(t.data()),
                                    nullptr, proc, reinterpret_cast<LPARAM>(&c));
 }

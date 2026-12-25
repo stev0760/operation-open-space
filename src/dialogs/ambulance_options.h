@@ -9,8 +9,7 @@
 // procedure (the fill seg16:0x4bd8, Add>> seg16:0x44fa, Remove seg16:0x4900, the enable rule
 // seg16:0x43f2, OK seg16:0x5b24, the Sell list seg16:0x541c and Sell OK seg16:0x5db0), written
 // against ShopList, the LB_ messages the procedures send. The dialog drives a real listbox
-// through it; the tests drive ModelList. The Win32 part (the dialogs themselves) is guarded by
-// _WIN32.
+// through it; the tests drive ModelList. The dialogs themselves are ambulance_options_win32.h.
 //
 // These are INSPACE's dialogs, not ISPACE.DLL's: they take the HUD font DGROUP:0x90fe through
 // WM_SETFONT (no seg10:0x602a), and place themselves with seg16:0x51d6's rule.
@@ -156,29 +155,3 @@ struct ShopPlacement {
 ShopPlacement shop_placement(int w, int h, int screen_cx, int screen_cy);
 
 }  // namespace is::dialogs
-
-#ifdef _WIN32
-#include <windows.h>
-
-#include "dialogs/dialogs.h"
-
-namespace is::dialogs {
-
-// The dialog's program side: the shop's environment and the HUD font.
-struct AmbulanceEnv {
-    Env env;              // instance, owner DGROUP:0x16, store, strings, sound, todo
-    ShopEnv* shop = nullptr;
-    // DGROUP:0x90fe, borrowed from the program (app::g.font, deleted at step 9 of the
-    // teardown); the controls get it through WM_SETFONT while the modal dialog runs.
-    HFONT font = nullptr;
-};
-
-// DialogBox(DGROUP:0x9212, 0xc2, DGROUP:0x16, seg16:0x4104): the Options dialog, modal; its
-// result is ignored by the visit (verified claim 28) [BYTES seg16:0x1339-0x1344].
-int run_ambulance_options(AmbulanceEnv& a);
-// The same dialog modeless, for the tests; close_ambulance_options() destroys it.
-HWND open_ambulance_options(AmbulanceEnv& a);
-void close_ambulance_options();
-
-}  // namespace is::dialogs
-#endif

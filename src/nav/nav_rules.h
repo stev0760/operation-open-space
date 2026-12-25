@@ -1,6 +1,6 @@
 // The portable rules of the Navigation window IS_NAV (docs/re/shell.md "From ESC to the wave",
 // steps 11 and 12; docs/re/formats.md "INI files", the Nav keys): where it opens, what its
-// close writes, its child layout and what Enter does. The window itself is src/nav/nav.cpp.
+// close writes, its child layout and what Enter does. The window itself is src/nav/nav_win32.cpp.
 #pragma once
 
 #include <string>

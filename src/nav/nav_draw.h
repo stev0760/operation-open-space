@@ -2,7 +2,7 @@
 // "Drawing the file rows", "Preview", "Status line"): what the owner-draw routines seg6:0x47e8
 // and seg6:0x49c0 put in a row, the status band and the preview frame of seg6:0x5b4c, the
 // program-name placeholder seg9:0x352, and the port's own ExtractIcon for listed files (ADR 0012
-// decision 5). Portable: the GDI calls are described as Ops that src/nav/nav.cpp executes, so
+// decision 5). Portable: the GDI calls are described as Ops that src/nav/nav_win32.cpp executes, so
 // tests read them without a display.
 #pragma once
 

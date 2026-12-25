@@ -3,11 +3,11 @@
 // Demon's Gate, race and duel gates, the lock test, the acceptance probe of an ordinary
 // directory, the values handed to the wave set-up, the INI writes of the boxes and the
 // directory record. Portable: the filesystem through the Walker, the strings through Strings,
-// the boxes as the CB_GETCURSEL values the window read (boxes.h read_boxes()).
+// the boxes as the CB_GETCURSEL values the window read (boxes_win32.h read_boxes()).
 //
-// The window side is install_parts() (parts_win32.cpp), which plugs Enter, the boxes and the
-// demo pilot into nav.h's Parts; enter() is the whole routine for the portable model and the
-// tests, check() the part before the window's own acceptance (nav.h accept()).
+// The window side is install_parts() (parts_win32.h), which plugs Enter, the boxes and the
+// demo pilot into nav_win32.h's Parts; enter() is the whole routine for the portable model and the
+// tests, check() the part before the window's own acceptance (nav_win32.h accept()).
 #pragma once
 
 #include <cstdint>
@@ -103,7 +103,7 @@ EnterResult enter(EnterState& state, std::string& dir, const EnterInputs& in, Wa
                   Strings& strings, Records& records, settings::IniFile* ini,
                   const std::function<int()>& rand);
 // seg6:0x301a up to the acceptance seg6:0x3686: enter() without the directory record
-// (record -1, added false), for a window whose own acceptance adds it (nav.cpp accept()).
+// (record -1, added false), for a window whose own acceptance adds it (nav_win32.cpp accept()).
 EnterResult check(EnterState& state, std::string& dir, const EnterInputs& in, Walker& walker,
                   Strings& strings, const Records& records, settings::IniFile* ini,
                   const std::function<int()>& rand);
@@ -119,7 +119,7 @@ struct WaveKind {
 };
 WaveKind decode(const Handover& h);
 
-// What the parts need from the program beyond nav.h's Host (src/dialogs/hooks.cpp fills it).
+// What the parts need from the program beyond nav_win32.h's Host (src/dialogs/hooks.cpp fills it).
 struct EnterHost {
     HostStrings lang;                   // ENG_LANG.DLL, cp1252 (the box strings)
     settings::IniFile* ini = nullptr;   // INSPACE.INI: the box keys and the DEMO keys
@@ -135,20 +135,5 @@ struct EnterHost {
     // 0x94a8, 0x94aa and 0x9ea0 for the wave set-up and the briefing.
     std::function<void(const Handover&)> handover;
 };
-
-#ifdef _WIN32
-// Plugs the boxes, Enter and the demo pilot into the window (nav.h set_parts and
-// set_pilot_target), in src/nav/parts_win32.cpp:
-//   - Parts::create_boxes, layout_boxes and show_box: boxes.h create_boxes, place_boxes and
-//     show_boxes;
-//   - Parts::enter: check() on nav::directory() with read_boxes(), the state kept here, then
-//     EnterHost::handover and nav::accept(handover.directory);
-//   - Parts::initial: DGROUP:0x94e and DGROUP:0x950 from the initial selection (0 unless a
-//     DEMO or PLAY command line set them), so every fill clears them as seg6:0x37ca does;
-//   - Parts::demo_pilot(1): pilot_open(now, tick); the state-0 frame calls pilot_frame(tick).
-void install_parts(const EnterHost& host);
-// The state Enter keeps (DGROUP:0xe32 and the hand-over globals).
-EnterState& enter_state();
-#endif
 
 }  // namespace is::nav

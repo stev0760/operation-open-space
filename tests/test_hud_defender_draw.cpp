@@ -194,7 +194,7 @@ TEST_CASE("defender and virus target texts: seg3:0xf4") {
 
 #include "assets/asset_store.h"
 #include "gfx/def_sheet.h"
-#include "gfx/surface.h"
+#include "gfx/surface_win32.h"
 #include "png_decode.h"
 
 // seg13:0x5c22 case 2 against the oracle: ships-0006 run f3 shot g-c0040 shows the player's
@@ -223,8 +223,8 @@ TEST_CASE("defender picture golden: the target display's 13 x 13 defender, GDI's
     for (int y = 0; y < p.h; ++y)
         for (int x = 0; x < p.w; ++x) sheet.pixels()[static_cast<std::size_t>(y) * sheet.stride() + x] = p.at(x, y);
     is::gfx::Surface out = is::gfx::Surface::index8(13, 13);
-    PatBlt(out.hdc(), 0, 0, 13, 13, WHITENESS);
-    SetStretchBltMode(out.hdc(), COLORONCOLOR);  // [BYTES seg13:0x5c93-0x5c98]
+    PatBlt(is::gfx::surface_dc(out), 0, 0, 13, 13, WHITENESS);
+    SetStretchBltMode(is::gfx::surface_dc(out), COLORONCOLOR);  // [BYTES seg13:0x5c93-0x5c98]
     hud::CellInputs in;
     in.pool = 2;
     in.x = 149;
@@ -238,7 +238,7 @@ TEST_CASE("defender picture golden: the target display's 13 x 13 defender, GDI's
     REQUIRE(q.dx == 164);
     REQUIRE(q.dy == 720);
     CHECK(q.brush == 18);
-    StretchBlt(out.hdc(), 0, 0, q.dw, q.dh, sheet.hdc(), q.sx, q.sy, q.sw, q.sh, SRCCOPY);
+    StretchBlt(is::gfx::surface_dc(out), 0, 0, q.dw, q.dh, is::gfx::surface_dc(sheet), q.sx, q.sy, q.sw, q.sh, SRCCOPY);
     out.flush();
     const pngtest::Image im = pngtest::read(shot.string());
     int match = 0;

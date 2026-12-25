@@ -6,7 +6,8 @@
 #include <utility>
 
 #include "formats/bytes.h"
-#include "gfx/smooth_render.h"
+#include "gfx/gfx_win32.h"
+#include "gfx/smooth_render_win32.h"
 #include "intro/pixels.h"
 #include "platform/text_win32.h"
 
@@ -27,7 +28,7 @@ GdiCanvas::GdiCanvas(gfx::Gfx& gfx, std::function<void(const std::string&)> log)
 
 GdiCanvas::~GdiCanvas() = default;
 
-HDC GdiCanvas::dc() const { return gfx_.surface().empty() ? nullptr : gfx_.dc(); }
+HDC GdiCanvas::dc() const { return gfx_.surface().empty() ? nullptr : gfx::surface_dc(gfx_); }
 
 gfx::ImagePtr& GdiCanvas::slot(Image image) {
     switch (image) {
@@ -53,7 +54,7 @@ void GdiCanvas::fail(const char* what, const std::exception& x) {
 void GdiCanvas::build_strip() {
     if (strip_) return;
     try {
-        strip_ = gfx_.logo_strip();
+        strip_ = gfx::logo_strip(gfx_);
     } catch (const std::exception& x) {
         fail("logo strip (seg10:0x39a8)", x);
     }
@@ -72,9 +73,9 @@ void GdiCanvas::build_credit_cells(int mode) {
     try {
         const gfx::ImagePtr cells = gfx_.load_graphic(kCreditGraphic, mode, -1);
         gfx::ImagePtr slot = gfx_.create_image(383, 47);
-        PatBlt(slot->hdc(), 0, 0, 383, 47, BLACKNESS);
+        PatBlt(gfx::surface_dc(*slot), 0, 0, 383, 47, BLACKNESS);
         for (int k = 0; k < 9; ++k)
-            BitBlt(slot->hdc(), 5 + 42 * k, 5, 37, 37, cells->hdc(), 37 * k, 0, SRCCOPY);
+            BitBlt(gfx::surface_dc(*slot), 5 + 42 * k, 5, 37, 37, gfx::surface_dc(*cells), 37 * k, 0, SRCCOPY);
         slot->flush();
         credits_ = slot;
     } catch (const std::exception& x) {
@@ -115,7 +116,7 @@ void GdiCanvas::black(int x, int y, int w, int h) {
 
 void GdiCanvas::blit(Image src, int dx, int dy, int w, int h, int sx, int sy) {
     const gfx::ImagePtr& s = slot(src);
-    if (HDC d = dc(); d && s) BitBlt(d, dx, dy, w, h, s->hdc(), sx, sy, SRCCOPY);
+    if (HDC d = dc(); d && s) BitBlt(d, dx, dy, w, h, gfx::surface_dc(*s), sx, sy, SRCCOPY);
 }
 
 void GdiCanvas::stretch(Image src, int dx, int dy, int dw, int dh, int sx, int sy, int sw,
@@ -124,14 +125,14 @@ void GdiCanvas::stretch(Image src, int dx, int dy, int dw, int dh, int sx, int s
     HDC d = dc();
     if (!d || !s) return;
     SetStretchBltMode(d, COLORONCOLOR);
-    StretchBlt(d, dx, dy, dw, dh, s->hdc(), sx, sy, sw, sh, SRCCOPY);
+    StretchBlt(d, dx, dy, dw, dh, gfx::surface_dc(*s), sx, sy, sw, sh, SRCCOPY);
 }
 
 void GdiCanvas::double_copy(Image src, int dx, int dy, int sx, int sy, int sw, int sh) {
     const gfx::ImagePtr& s = slot(src);
     if (!s || gfx_.surface().empty()) return;
     // seg15:0x7416 sets COLORONCOLOR on DGROUP:0x13dc before the copy.
-    SetStretchBltMode(gfx_.dc(), COLORONCOLOR);
+    SetStretchBltMode(gfx::surface_dc(gfx_), COLORONCOLOR);
     gfx::Surface& surf = gfx_.surface();
     surf.flush();
     s->flush();
@@ -143,15 +144,15 @@ void GdiCanvas::merge(Image src, int dx, int dy, int w, int h, int sx, int sy, C
     const gfx::ImagePtr& s = slot(src);
     HDC d = dc();
     if (!d || !s) return;
-    const platform::UniqueBrush b(CreateSolidBrush(gfx_.dc_colour(brush)));
+    const platform::UniqueBrush b(CreateSolidBrush(gfx::dc_colour(gfx_, brush)));
     const platform::SelectGuard selected(d, b.get());
-    BitBlt(d, dx, dy, w, h, s->hdc(), sx, sy, MERGECOPY);
+    BitBlt(d, dx, dy, w, h, gfx::surface_dc(*s), sx, sy, MERGECOPY);
 }
 
 void GdiCanvas::line(Colour pen, int width, int x0, int y0, int x1, int y1) {
     HDC d = dc();
     if (!d) return;
-    const platform::UniquePen p(CreatePen(PS_SOLID, width, gfx_.dc_colour(pen)));
+    const platform::UniquePen p(CreatePen(PS_SOLID, width, gfx::dc_colour(gfx_, pen)));
     const platform::SelectGuard selected(d, p.get());
     MoveToEx(d, x0, y0, nullptr);
     LineTo(d, x1, y1);
@@ -185,14 +186,14 @@ void GdiCanvas::delete_font(FontId font) { fonts_.erase(font); }
 Colour GdiCanvas::text_colour(Colour c) {
     const Colour old = text_;
     text_ = c;
-    if (HDC d = dc()) SetTextColor(d, gfx_.dc_colour(c));
+    if (HDC d = dc()) SetTextColor(d, gfx::dc_colour(gfx_, c));
     return old;
 }
 
 Colour GdiCanvas::bk_colour(Colour c) {
     const Colour old = bk_;
     bk_ = c;
-    if (HDC d = dc()) SetBkColor(d, gfx_.dc_colour(c));
+    if (HDC d = dc()) SetBkColor(d, gfx::dc_colour(gfx_, c));
     return old;
 }
 
@@ -232,7 +233,7 @@ int GdiCanvas::text_width(const std::string& s) {
 
 void GdiCanvas::font_text(int font, int align, Colour colour, int x, int y,
                           const std::string& s) {
-    gfx_.font_text(font, align, colour, x, y, s);
+    gfx::font_text(gfx_, font, align, colour, x, y, s);
 }
 
 // ---- palette

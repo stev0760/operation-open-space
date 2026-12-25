@@ -20,11 +20,12 @@
 #include "assets/asset_store.h"
 #include "desk/main_ship.h"
 #include "desk/desk.h"
-#include "dialogs/audio_options.h"  // is::sound (M7 audio rewiring)
+#include "app/sound.h"
 #include "desk/gdi_desk.h"
 #include "desk/scene_gdi.h"
 #include "formats/ne.h"
 #include "formats/records.h"
+#include "gfx/gfx_win32.h"
 #include "gfx/ship_flame.h"
 #include "intro/intro.h"
 #include "platform/handles_win32.h"
@@ -133,7 +134,7 @@ public:
 
 private:
     static void wait_until(Tick t) {
-        if (g.gfx && g.main) g.gfx->present(g.main, true);
+        if (g.gfx && g.main) gfx::present(*g.gfx, g.main, true);
         GdiFlush();
         for (Tick n = app::now_tick(); static_cast<std::int32_t>(t - n) > 0; n = app::now_tick())
             MsgWaitForMultipleObjectsEx(0, nullptr, static_cast<DWORD>(t - n), 0, 0);

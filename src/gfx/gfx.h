@@ -4,9 +4,9 @@
 // names the INSPACE.EXE wrapper (seg10) or the ISPACE.DLL ordinal it stands for.
 //
 // SURFACE (ADR 0006 decision 2, ADR 0007 decision 2)
-//   Gfx::surface(), Gfx::dc()       DGROUP:0x13dc, the DC the original draws into. An 8-bpp
+//   Gfx::surface(), surface_dc(g)   DGROUP:0x13dc, the DC the original draws into. An 8-bpp
 //                                   top-down DIB section of logical_width() x logical_height(),
-//                                   pixels() / stride() everywhere, hdc() on Win32. Draw with the
+//                                   pixels() / stride() everywhere. Draw on the DC with the
 //                                   GDI calls the original makes (PatBlt, BitBlt, StretchBlt,
 //                                   MoveToEx/LineTo, TextOutW, CreateFontW).
 //   Gfx::set_client_size()          WM_SIZE and the mode switches: factor and logical size
@@ -14,7 +14,7 @@
 //   Gfx::factor()                   divide mouse coordinates by it (ADR 0006 Consequences).
 //
 // COLOURS
-//   Gfx::dc_colour(COLORREF)        Every colour the game hands to GDI on the surface or an image
+//   dc_colour(g, COLORREF)          Every colour the game hands to GDI on the surface or an image
 //                                   goes through it: it returns DIBINDEX(n) with n resolved as on
 //                                   the 8-bit display (gfx::colour_index): PALETTEINDEX(n) is n,
 //                                   PALETTERGB the nearest of the 256 entries, a plain RGB the
@@ -38,8 +38,8 @@
 //   A publish changes no bitmap: every index bitmap has the fixed index_table(), so blits copy
 //   indices, and the presenter converts with the device palette.
 //
-// IMAGES (index bitmaps are Surfaces with their own memory DC: draw from image->hdc(), and do
-// not select image->bitmap() into another DC)
+// IMAGES (index bitmaps are Surfaces with their own memory DC: draw from surface_dc(*image), and do
+// not select surface_bitmap(*image) into another DC)
 //   load_graphic(id,mode,arg)  seg10:0x6c02  ordinal 1: #4000 id (220, 221, 300 from
 //                                            ISPACE.DLL, others IGRAPHIC.DLL) through the
 //                                            recolour pass (d 3, a = b = 12) and seg5:0x2080
@@ -59,16 +59,17 @@
 // TEXT AND HELPERS
 //   font_text(font,align,colour,x,y,text)  seg10:0x94c4  ordinal 33 with cells 18x20, 12x18,
 //                                          9x10 for fonts 0-2 (ALPHABET, opaque cells)
-//   frame(x,y,w,h,style)                   seg10:0x949c  ordinal 34
-//   bar(x,y,w,h,value)                     seg10:0x6d52  ordinal 35
+//   draw_frame(x,y,w,h,style)              seg10:0x949c  ordinal 34
+//   draw_bar(x,y,w,h,value)                seg10:0x6d52  ordinal 35
 //
 // PRESENT (ADR 0007 Consequences: the one isolated step)
 //   present(hwnd, force)        the frame path: converts and blits when anything changed
 //   present_dc(hdc, w, h, force) the same into a given DC (WM_PAINT's BeginPaint DC)
 //
 // Not here: sound, ordinal 12's smoothed 2x picture (ispace.md, [OPEN]) and the other ordinals.
-// Portable header: the GDI members are guarded by _WIN32; on the host the palette, surface
-// buffer, image conversion and font layout work without drawing.
+// Portable: on the host the palette, surface buffer, image conversion and font layout work
+// without drawing. The drawing (surface_dc, dc_colour, logo_strip, font_text, draw_frame,
+// draw_bar, present and present_dc) is gfx_win32.h: free functions that take the Gfx first.
 #pragma once
 
 #include <cstdint>
@@ -150,20 +151,8 @@ public:
     // The ALPHABET DIB to use instead of the store's (tests) [DESIGN].
     void set_alphabet(const fmt::Dib& dib) { alphabet_dib_ = dib; }
 
-#ifdef _WIN32
-    HDC dc() const { return surface_.hdc(); }
-    COLORREF dc_colour(COLORREF c) const {
-        return 0x10FF0000u | static_cast<COLORREF>(colour_index(c));
-    }
-    ImagePtr logo_strip();
-    void font_text(int font, int align, std::uint32_t colour, int x, int y,
-                   const std::string& text);
-    void frame(int x, int y, int w, int h, int style);
-    void bar(int x, int y, int w, int h, int value);
-    bool present(HWND hwnd, bool force);
-    bool present_dc(HDC dc, int client_w, int client_h, bool force);
-    const Presenter& presenter() const { return presenter_; }
-#endif
+    // The presenter of gfx_win32.h present(); null on the host.
+    Presenter* presenter() { return presenter_.get(); }
 
 private:
     fmt::Dib sprite(int id) const;
@@ -176,16 +165,7 @@ private:
     int graphic_height_ = 0;  // ISPACE.DLL DGROUP:0x1c72
     ImagePtr alphabet_;
     std::optional<fmt::Dib> alphabet_dib_;
-#ifdef _WIN32
-    Presenter presenter_;
-#endif
+    PresenterPtr presenter_ = make_presenter();  // null on the host
 };
-
-#ifdef _WIN32
-// Gfx::dc_colour as the resolver of font.h draw_frame and draw_bar; gfx is the Gfx.
-inline COLORREF resolve_dc_colour(COLORREF c, const void* gfx) {
-    return static_cast<const Gfx*>(gfx)->dc_colour(c);
-}
-#endif
 
 }  // namespace is::gfx

@@ -1,5 +1,5 @@
 // The intro's Canvas on the renderer of src/gfx: the GDI calls of the original on the surface's
-// DC (DGROUP:0x13dc), every COLORREF through Gfx::dc_colour (ADR 0007), the images as index
+// DC (DGROUP:0x13dc), every COLORREF through gfx::dc_colour (ADR 0007), the images as index
 // bitmaps of the renderer. Win32 only; the host preset builds an empty translation unit.
 #pragma once
 

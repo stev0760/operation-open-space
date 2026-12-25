@@ -19,15 +19,18 @@
 #include "app/todo_once.h"
 #include "base/local_time.h"
 #include "briefing/hooks.h"
-#include "dialogs/audio_options.h"
-#include "dialogs/dialogs.h"
+#include "app/sound.h"
+#include "dialogs/audio_options_win32.h"
+#include "dialogs/dialogs_win32.h"
 #include "dialogs/save_game.h"
+#include "dialogs/save_game_win32.h"
 #include "help/help.h"
 #include "formats/bytes.h"
 #include "formats/res16.h"
+#include "gfx/gfx_win32.h"
 #include "intro/intro.h"
-#include "nav/enter.h"
-#include "nav/nav.h"
+#include "nav/parts_win32.h"
+#include "nav/nav_win32.h"
 #include "nav/pilot.h"
 #include "platform/text_win32.h"
 #include "world/roster_build.h"
@@ -52,7 +55,7 @@ Session g_session;
 app::TodoOncePerText todo_once;
 int g_cache = -1;  // ISPACE.DLL DGROUP:0x1ac
 
-// seg10:0x744c(id): the program's sound wrapper (audio_options.h is::sound).
+// seg10:0x744c(id): the program's sound wrapper (app/sound.h).
 void sound(int id) { is::sound::play(id); }
 
 // seg10:0x7480(code, 1): the music pause (-2) before and resume (-3) after the dialogs.
@@ -225,7 +228,7 @@ public:
     }
     void open_navigation() override {
         sync_records_to_nav();  // the one byte store's counters into Navigation's view (M4 s3 SAVE)
-        nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav.h Host::font)
+        nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
         nav::open(1, g_session.drive);
     }
     void keep_key() override {
@@ -347,7 +350,7 @@ int save_step(int arg) {  // seg10:0x8568
     return r;
 }
 
-// seg10:0x7f18: the menu commands 0x68 and 0xc0 (audio_options.h).
+// seg10:0x7f18: the menu commands 0x68 and 0xc0 (audio_options_win32.h).
 namespace {
 std::function<void()> g_rate_settings;
 }  // namespace
@@ -483,7 +486,7 @@ void install_dialog_hooks(App& app) {
     intro::set_game_start(&g_flow);
     nav::Host h;
     h.instance = app.instance;
-    h.icon = app.icon.get();  // lent: the IS_NAV class icon (nav.h Host::icon)
+    h.icon = app.icon.get();  // lent: the IS_NAV class icon (nav_win32.h Host::icon)
     h.ini = app.ini.get();
     h.ini_changed = save_ini;
     h.lang = [](int id) { return app::store_string(id); };
@@ -493,7 +496,7 @@ void install_dialog_hooks(App& app) {
     h.state = [] { return g.game.state(); };
     h.black_play_area = [] {
         if (g.gfx && !g.gfx->surface().empty()) {
-            PatBlt(g.gfx->dc(), 0, 0, g.area.w, g.area.h, BLACKNESS);
+            PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
             present_frame();
         }
     };
@@ -568,10 +571,10 @@ void install_dialog_hooks(App& app) {
     // seg6:0x1c72(1) from the debriefing's deadline (seg7:0x3ac) and the other callers.
     g.game.hooks().open_navigation = [](shell::GameState&) {
         sync_records_to_nav();  // (M4 s3 SAVE)
-        nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav.h Host::font)
+        nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
         nav::open(1, g_session.drive);
     };
-    // State 5's score list, .ded save and table (save_game.h, M4 s3 SAVE).
+    // State 5's score list, .ded save and table (save_game_win32.h, M4 s3 SAVE).
     install_high_scores();
 }
 

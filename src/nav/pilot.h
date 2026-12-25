@@ -3,8 +3,8 @@
 // (DGROUP:0x9134) set, it walks the Navigation tree one row per pass and tries Enter on each,
 // and the demo's end deletes demogame.sav. Portable: the window is a PilotTarget.
 //
-// Wiring (the contract with src/nav/nav.cpp):
-//   - nav.cpp implements PilotTarget over its tree and Enter, and calls set_pilot_target() once
+// Wiring (the contract with src/nav/nav_win32.cpp):
+//   - nav_win32.cpp implements PilotTarget over its tree and Enter, and calls set_pilot_target() once
 //     with an object that outlives every window (Enter may close the window inside step());
 //   - seg6:0x1c72 calls pilot_open(now, tick) after creating the window, where the original
 //     calls seg6:0x1e68(1) (PlayMode != 0 and DGROUP:0x95bc = 0) [BYTES seg6:0x1d6c seg6:0x1d82];

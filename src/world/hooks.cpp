@@ -94,13 +94,15 @@ DeadlineResult run_wave_deadlines(shell::GameState& s) {
 #include "audio/audio.h"
 #include "base/ascii.h"
 #include "briefing/hooks.h"
-#include "dialogs/audio_options.h"
+#include "app/sound.h"
 #include "assets/asset_store.h"
 #include "formats/icon_source.h"
 #include "formats/ships.h"
-#include "nav/enter.h"
+#include "gfx/gfx_win32.h"
+#include "nav/parts_win32.h"
 #include "nav/fs.h"
-#include "nav/nav.h"
+#include "nav/fs_win32.h"
+#include "nav/nav_win32.h"
 #include "nav/nav_draw.h"
 #include "shell/geometry.h"
 #include "shell/rng.h"
@@ -485,7 +487,7 @@ void build_strip(const World& w) {
         log(std::string("world: icon strip: ") + x.what());
         return;
     }
-    HDC dc = g_strip->hdc();
+    HDC dc = gfx::surface_dc(*g_strip);
     PatBlt(dc, 0, 0, strip_x(w.strip_slots), 44, BLACKNESS);
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof bi.bmiHeader;
@@ -581,7 +583,7 @@ std::function<void(World&)> g_on_debriefing;
 
 app::TodoOncePerSite todo_once;
 
-// seg10:0x754a(id, pool, rec, mode) through M7's one wrapper (dialogs/audio_options.h); the
+// seg10:0x754a(id, pool, rec, mode) through M7's one wrapper (app/sound.h); the
 // mode-1 point is the flight role's audio source (flight_hooks.cpp sound_source).
 void play_object(int id, int pool, int rec, int mode) { is::sound::play_at(id, pool, rec, mode); }
 
@@ -655,7 +657,7 @@ public:
     void release_wave_dcs() override { release_icon_images(); }  // seg7:0x49b6 (world/icon_effects.h)
     void black_client() override {
         if (g.gfx && !g.gfx->surface().empty())
-            PatBlt(g.gfx->dc(), 0, 0, g.area.w, g.area.h, BLACKNESS);  // [BYTES seg9:0x6d7a]
+            PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);  // [BYTES seg9:0x6d7a]
     }
     void free_blocks() override {}  // seg6:0x7266: the port holds no such blocks [DESIGN]
     void flame_off(int ship) override { briefing_flame(g_world, 0, ship); }  // seg11:0xb09c(0, i)

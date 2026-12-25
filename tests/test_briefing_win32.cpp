@@ -15,6 +15,7 @@
 #include "doctest.h"
 #include "formats/ne.h"
 #include "gfx/gfx.h"
+#include "gfx/surface_win32.h"
 #include "shell/game_state.h"
 
 namespace {
@@ -77,7 +78,7 @@ TEST_CASE("briefing win32: golden: the wave 1 briefing, ESC and the hand-off") {
     setup.gone = {false, false, false};
     // The icon cells: three 32x32 cells 38 px apart, filled grey (the wave set-up's are M3).
     auto cells = g.create_image(38 * 3 + 6, 44);
-    PatBlt(cells->hdc(), 0, 0, 38 * 3 + 6, 44, WHITENESS);
+    PatBlt(is::gfx::surface_dc(*cells), 0, 0, 38 * 3 + 6, 44, WHITENESS);
     canvas.set_icon_cells(cells);
 
     is::shell::GameState s;

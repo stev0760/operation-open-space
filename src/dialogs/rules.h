@@ -2,7 +2,7 @@
 // INSPACE.EXE (docs/re/shell.md "Game-start dialogs" and "Exit", docs/re/ispace.md ordinal 10,
 // docs/re/formats.md "Saved games" and "INI files", ADR 0008 decision 3): the list fills, the
 // ship availability, the result mapping, the INI writes of OK in their order and the small
-// arithmetic of the procedures. No Win32: src/dialogs/dialogs.cpp applies these to the
+// arithmetic of the procedures. No Win32: src/dialogs/dialogs_win32.cpp applies these to the
 // controls and the tests check them on the host.
 #pragma once
 

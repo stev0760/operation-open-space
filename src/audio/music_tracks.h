@@ -143,7 +143,7 @@ private:
     int sent_v_ = -1;         // the percent behind sent_, for focus_gained
 };
 
-// ---- the mci backend (music_mci.cpp; Win32 only, declared here so music.h stays as agreed)
+// ---- the mci backend (music_mci_win32.cpp; Win32 only, declared here so music.h stays as agreed)
 
 // String 2219 "Midi Mapper is not available. Continue?" (cp1252), from the language module's
 // string table [BYTES ENG_LANG.DLL STRING 139] id 2219; audio.cpp sets it at init.

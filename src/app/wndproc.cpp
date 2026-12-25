@@ -15,14 +15,16 @@
 
 #include "app/app.h"
 #include "audio/audio.h"  // M7 audio rewiring (implementer C)
-#include "dialogs/audio_options.h"
+#include "app/sound.h"
+#include "dialogs/audio_options_win32.h"
 #include "dialogs/hooks.h"
 #include "formats/bytes.h"
+#include "gfx/gfx_win32.h"
 #include "help/help.h"
 #include "hud/program.h"  // the HUD scrollbar (M3 stage 2, the HUD)
 #include "hud/watch.h"    // the Ship Watch window (M5 s4 integrate)
 #include "intro/intro.h"
-#include "nav/nav.h"
+#include "nav/nav_win32.h"
 #include "shell/command_table.h"
 #include "shell/rng.h"
 #include "world/flight_hooks.h"  // the wave's key latch (M3 stage 2, flight)
@@ -131,9 +133,9 @@ void paint_routine() {
     if (s != shell::kWave && s != shell::kHelp)
         shell::game_rng().srand(static_cast<std::uint16_t>(now_tick() & 0xffff));
     if (s >= 0 && s < shell::kStateCount && !g.game.hooks().repaint[s] && !g.gfx->surface().empty())
-        PatBlt(g.gfx->dc(), 0, 0, g.area.w, g.area.h, BLACKNESS);
+        PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
     g.game.repaint();
-    g.gfx->present(g.main, true);
+    gfx::present(*g.gfx, g.main, true);
 }
 
 // seg6:0x19bc: the teardown, once [BYTES seg6:0x19c9-0x1a5a].
@@ -539,7 +541,7 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         const platform::PaintDc paint(hwnd);
         RECT rc;
         GetClientRect(hwnd, &rc);
-        if (!g.gfx->present_dc(paint.get(), rc.right, rc.bottom, true))
+        if (!gfx::present_dc(*g.gfx, paint.get(), rc.right, rc.bottom, true))
             FillRect(paint.get(), &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
         return 0;
     }
@@ -562,7 +564,7 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
                                                     g.gfx->factor(), g.gfx->logical_width(),
                                                     g.gfx->logical_height());
                 if (r.width() > 0 && r.height() > 0) {
-                    PatBlt(g.gfx->dc(), r.left, r.top, r.width(), r.height(), BLACKNESS);
+                    PatBlt(gfx::surface_dc(*g.gfx), r.left, r.top, r.width(), r.height(), BLACKNESS);
                     if (wave_states && children_invalidated()) children_invalidated()();
                 }
             }

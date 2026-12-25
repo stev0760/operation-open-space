@@ -9,7 +9,7 @@
 // of its colour's ramp with a linear guess and seg5:0x6b72's walk. The result is a picture of hPal
 // indices: 0 (nothing drawn), 0xf5 (too dark for its ramp), or a ramp entry.
 //
-// Portable and pure except smooth_image (Win32). The branch ported is ISPACE.DLL DGROUP:0x1e9a >= 8
+// Portable and pure; the bitmap of the picture is smooth_render_win32.h. The branch ported is ISPACE.DLL DGROUP:0x1e9a >= 8
 // (the port's 8-bpp device, ADR 0007): the output scale k is 1, so the picture is 2H square. Not
 // ported [DESIGN]: below 8 bpp the runs for every scheme with lo/hi from the run's own colours
 // (seg7:0x170e, seg7:0x1c40, seg7:0x1754-0x1a3f, seg7:0x1cad-0x1f98), the blur as a copy
@@ -198,24 +198,5 @@ SmoothPicture smooth_for(const fmt::Dib& graphic, int id, PaletteManager& pm, Pa
 // itself and hand to the Dib overload above [OPEN: seg5:0x1b8e's file path, M8]. Throws as
 // Gfx::sprite does (no asset store, an id the module lacks).
 SmoothPicture smooth_for(Gfx& gfx, int id, const SmoothArgs& a, int dirs = 0);
-
-#ifdef _WIN32
-// The bitmap seg7:0x12d8 returns, on the port's index images: seg5:0x2080 makes the picture a
-// side x side image, CreateCompatibleBitmap(bm_w, bm_h) is Gfx::create_image, then
-// SetStretchBltMode(COLORONCOLOR) and StretchBlt(dst, 0, 0, dst_w, dst_h, src, 0, 0, side, side,
-// SRCCOPY) [BYTES ISPACE.DLL seg7:0x4d75-0x4e5e]. The palette selections of both DCs are not
-// needed on index images (ADR 0007 decision 2) [DESIGN]. Null for an empty picture or a
-// bitmap size that is not positive [DESIGN: CreateCompatibleBitmap fails there].
-ImagePtr smooth_image(Gfx& gfx, const SmoothPicture& p);
-
-// The whole call as INSPACE makes it: smooth_image(gfx, smooth_for(gfx, id, a)), the bitmap that
-// seg15:0x757c keeps in DGROUP:0x95be (the title) and seg15:0x2a08 and seg15:0x20ca keep in
-// DGROUP:0x92b0 (the pad ship) [BYTES seg15:0x7567-0x7591 seg15:0x2b75-0x2b97
-// seg15:0x2137-0x216d] (verified claims 2-4). The pad ship's call is
-//   smooth_bitmap(gfx, BOD +0x21, smooth_args(int8(SHP +0x07), int8(SHP +0x08)))
-// (the bytes sign-extended, `cbw`), a 2H x 2H device bitmap of frame 0 of the body strip; null
-// when seg6:0xc4 returns 0 (a scheme byte 0xff) or the palette handle is unknown.
-ImagePtr smooth_bitmap(Gfx& gfx, int id, const SmoothArgs& a, int dirs = 0);
-#endif
 
 }  // namespace is::gfx

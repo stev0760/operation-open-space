@@ -20,7 +20,7 @@
 #include "app/store_string.h"
 #include "app/todo_once.h"
 #include "audio/audio.h"
-#include "dialogs/audio_options.h"
+#include "app/sound.h"
 #include "shell/rng.h"
 #include "world/debris.h"
 #include "world/effects.h"
@@ -67,6 +67,7 @@
 #include "world/visibility.h"
 #include "world/wildcard.h"
 #include "world/world.h"
+#include "world/sprite_win32.h"
 
 namespace is::world {
 
@@ -116,7 +117,7 @@ public:
     // seg11:0x4e0a and seg8:0x3aec are UpdateHost's defaults on the program's World (shots.h)
     // (M4 s2 fixer).
     // seg13:0x675e at the ship mover's head: the ship loop and the All Ships notice
-    // (pilot_tick.h watch_refresh), whose tail calls the HUD's part (hud/wave.h pictures_tick)
+    // (pilot_tick.h watch_refresh), whose tail calls the HUD's part (hud/wave_win32.h pictures_tick)
     // through PilotHost::watch_tail [BYTES seg13:0x15 seg13:0x675e-0x688d] (M5 s3 integrate,
     // THINK binding 1).
     void watch_refresh() override;
@@ -187,7 +188,7 @@ public:
     void flame_tail(int on, int ship) override {
         if (sprite_links().flame_tail) sprite_links().flame_tail(on, ship);
     }
-    // seg10:0x754a(id, pool, rec, mode) through M7's engine (src/dialogs/audio_options.h
+    // seg10:0x754a(id, pool, rec, mode) through M7's engine (src/app/sound.h
     // is::sound) (M4 s1 COLLIDE).
     void sound(int id, int pool, int rec, int mode) override { is::sound::play_at(id, pool, rec, mode); }
     // ---- M4 s2 CAPTURE: the touch routine's and the icon mover's calls

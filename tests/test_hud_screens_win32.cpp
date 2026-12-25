@@ -16,7 +16,7 @@
 #include "briefing/debriefing.h"
 #include "briefing/gdi_canvas.h"
 #include "doctest.h"
-#include "gfx/gfx.h"
+#include "gfx/gfx_win32.h"
 #include "help/png.h"
 #include "hud/gdi_canvas.h"
 #include "hud/hud.h"
@@ -161,7 +161,7 @@ TEST_CASE("hud screens win32: golden: the message display against core-0001") {
     GdiCanvas cv(s.g, [&font] { return font.get(); });
     std::string why;
     REQUIRE_MESSAGE(cv.load(&why), why);
-    cv.set_image(Img::kLogoStrip, s.g.logo_strip());
+    cv.set_image(Img::kLogoStrip, is::gfx::logo_strip(s.g));
     MessageState m;
     Dispatch d;
     d.s = &s;

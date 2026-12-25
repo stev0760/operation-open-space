@@ -1,5 +1,5 @@
-// The watch windows IS_WATCH and IS_SMART (watch.h). Win32 only: the host build compiles this
-// file empty.
+// The watch windows IS_WATCH and IS_SMART (watch.h). The host's twins of the entry
+// points are at the end: without Win32 there is no window, so they do nothing.
 //
 // As the IS_ICON column does (icon_column_win32.cpp), each window draws into its own 8-bit index
 // image with the original's GDI calls and the image is converted through the game palette onto
@@ -20,14 +20,14 @@
 #include "app/store_string.h"
 #include "app/todo_once.h"
 #include "formats/bytes.h"
-#include "gfx/gfx.h"
-#include "gfx/launch_ship.h"
-#include "gfx/present.h"
+#include "gfx/gfx_win32.h"
+#include "gfx/launch_ship_win32.h"
+#include "gfx/present_win32.h"
 #include "gfx/surface.h"
 #include "hud/focus_win32.h"
-#include "hud/icon_column.h"
+#include "hud/icon_column_win32.h"
 #include "hud/program.h"
-#include "hud/wave.h"
+#include "hud/wave_win32.h"
 #include "platform/handles_win32.h"
 #include "settings/settings.h"
 #include "shell/game_state.h"
@@ -92,9 +92,9 @@ public:
     std::array<gfx::ImagePtr, static_cast<std::size_t>(Img::kCount)> src{};
 
     HDC dc(Img i) const {
-        if (i == Img::kScreen) return screen ? screen->hdc() : nullptr;
+        if (i == Img::kScreen) return screen ? gfx::surface_dc(*screen) : nullptr;
         const auto& p = src[static_cast<std::size_t>(i)];
-        return p ? p->hdc() : nullptr;
+        return p ? gfx::surface_dc(*p) : nullptr;
     }
     bool has(Img i) const override { return dc(i) != nullptr; }
     int width(Img i) const override {
@@ -109,7 +109,7 @@ public:
     // The brush of a call, made for it (empty for any other kind of brush).
     platform::UniqueBrush brush(const Brush& b) const {
         if (b.kind == Brush::Kind::kSolid && g.gfx)
-            return platform::UniqueBrush(CreateSolidBrush(g.gfx->dc_colour(b.colour)));
+            return platform::UniqueBrush(CreateSolidBrush(gfx::dc_colour(*g.gfx, b.colour)));
         if (b.kind == Brush::Kind::kChecker) return gfx::make_checker_brush();
         return {};
     }
@@ -129,14 +129,14 @@ public:
         HDC h = dc(d);
         if (!h || n < 1 || !g.gfx) return;
         const COLORREF c = pen.is_stock ? (pen.stock == kWhitePen ? RGB(255, 255, 255) : RGB(0, 0, 0)) : pen.colour;
-        const platform::UniquePen hp(CreatePen(PS_SOLID, 1, g.gfx->dc_colour(c)));
+        const platform::UniquePen hp(CreatePen(PS_SOLID, 1, gfx::dc_colour(*g.gfx, c)));
         const platform::SelectGuard selected(h, hp.get());
         MoveToEx(h, p[0].x, p[0].y, nullptr);
         for (int i = 1; i < n; ++i) LineTo(h, p[i].x, p[i].y);
     }
     void rectangle(Img, const Pen&, const Brush&, int, int, int, int) override {}
     void set_pixel(Img d, int x, int y, Colour c) override {
-        if (HDC h = dc(d); h && g.gfx) SetPixel(h, x, y, g.gfx->dc_colour(c));
+        if (HDC h = dc(d); h && g.gfx) SetPixel(h, x, y, gfx::dc_colour(*g.gfx, c));
     }
     void stretch_blt(Img d, int x, int y, int cx, int cy, Img s, int sx, int sy, int sw, int sh,
                      std::uint32_t rop, const Brush& br = Brush::none()) override {
@@ -162,7 +162,7 @@ public:
         if (g.font) SelectObject(h, g.font.get());  // the program's font (app.h), borrowed
         SetBkMode(h, TRANSPARENT);
         SetTextAlign(h, align);
-        SetTextColor(h, g.gfx->dc_colour(c));
+        SetTextColor(h, gfx::dc_colour(*g.gfx, c));
         const std::u16string u = fmt::cp1252_to_utf16(text);
         TextOutW(h, x, y, reinterpret_cast<const wchar_t*>(u.c_str()), static_cast<int>(u.size()));
     }
@@ -364,7 +364,7 @@ public:
             if (ship) canvas->src[static_cast<std::size_t>(Img::kShipSprite)] = world::slot_image(out.ship_slot + 0x28);
             if (p == 7) {
                 gfx::ImagePtr strip = world::slot_image(5);
-                if (!strip && g.gfx) strip = g.gfx->logo_strip();
+                if (!strip && g.gfx) strip = gfx::logo_strip(*g.gfx);
                 canvas->src[static_cast<std::size_t>(Img::kLogoStrip)] = strip;
             }
         }
@@ -460,7 +460,7 @@ LRESULT CALLBACK watch_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (g_watch_surface.ensure(hwnd)) {
             RECT rc;
             GetClientRect(hwnd, &rc);
-            PatBlt(g_watch_surface.canvas.screen->hdc(), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg13:0x5054
+            PatBlt(gfx::surface_dc(*g_watch_surface.canvas.screen), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg13:0x5054
             g_host.clear_lines();  // seg13:0x5059-0x506e: both lines emptied
             paint_watch(paint.get(), 1, true);  // seg13:0x5079: seg13:0x50b0(hdc, 1)
         }
@@ -578,7 +578,7 @@ LRESULT CALLBACK smart_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (g_smart_surface.ensure(hwnd)) {
             RECT rc;
             GetClientRect(hwnd, &rc);
-            PatBlt(g_smart_surface.canvas.screen->hdc(), 0, 0, rc.right, rc.bottom, BLACKNESS);
+            PatBlt(gfx::surface_dc(*g_smart_surface.canvas.screen), 0, 0, rc.right, rc.bottom, BLACKNESS);
             paint_smart(paint.get(), 1, -1, true);  // seg13:0x6450(hdc, 1, -1)
         }
         return 0;
@@ -770,6 +770,31 @@ WatchKeys take_watch_keys() {
     g_keys.watch_dirty = g_keys.sm_dirty = false;
     return k;
 }
+
+}  // namespace is::hud
+
+#else  // the host: no window
+
+#include "hud/watch.h"
+
+namespace is::hud {
+
+int watch_key(bool, bool) { return 0; }
+void watch_create() {}
+void watch_destroy() {}
+bool watch_exists() { return false; }
+void smart_create() {}
+void smart_destroy() {}
+bool smart_exists() { return false; }
+int smart_rows_count() { return 0; }
+void watch_ship(int) {}
+void watch_tail() {}
+void smart_row(int, int) {}
+int watch_windows(int) { return 0; }
+void all_ships_notice(int) {}
+void watch_mark2() {}
+WatchKeys take_watch_keys() { return {}; }
+std::string program_object_name(int, int, int, int) { return {}; }
 
 }  // namespace is::hud
 #endif

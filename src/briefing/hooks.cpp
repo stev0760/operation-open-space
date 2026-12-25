@@ -23,7 +23,7 @@
 #include "base/ascii.h"
 #include "formats/icon_source.h"
 #include "audio/audio.h"
-#include "dialogs/audio_options.h"  // is::sound (M7 audio rewiring)
+#include "app/sound.h"
 #include "platform/text_win32.h"
 #include "shell/geometry.h"
 #include "shell/rng.h"
@@ -31,6 +31,7 @@
 #include "briefing/debriefing.h"
 #include "briefing/gdi_canvas.h"
 #include "formats/ne.h"
+#include "gfx/gfx_win32.h"
 #include "world/flight_hooks.h"
 #include "world/hooks.h"
 #include "world/viruses.h"
@@ -111,9 +112,9 @@ gfx::ImagePtr icon_cells(int slots, int b) {
         app::log(std::string("icon cells: ") + x.what());
         return {};
     }
-    PatBlt(img->hdc(), 0, 0, (s + o) * slots + o, s + 2 * o, BLACKNESS);
+    PatBlt(gfx::surface_dc(*img), 0, 0, (s + o) * slots + o, s + 2 * o, BLACKNESS);
     for (int k = 0; k < slots; ++k)
-        StretchBlt(img->hdc(), (s + o) * k + o, o, s, s, strip->hdc(), world::strip_x(k), 6, 32, 32,
+        StretchBlt(gfx::surface_dc(*img), (s + o) * k + o, o, s, s, gfx::surface_dc(*strip), world::strip_x(k), 6, 32, 32,
                    SRCCOPY);
     GdiFlush();
     return img;
@@ -227,7 +228,7 @@ void enter_briefing(shell::GameState& s) {
     // page clip region DGROUP:0x93ae, and draws nothing; the port's page is a std::string and its
     // clip a value, so nothing is left to do [BYTES seg9:0x8908-0x8933 seg17:0x306e-0x30ae].
     if (g.main) ShowWindow(g.main, SW_SHOW);
-    PatBlt(g.gfx->dc(), 0, 0, g.area.w, g.area.h, BLACKNESS);
+    PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
     // DGROUP:0x95bc: the port has no demo yet, so every game is a player game.
     if (g.main) {
         // SetCursorPos(DGROUP:0x1d48, H): the client's bottom in screen coordinates [DESIGN:
@@ -295,13 +296,13 @@ void state1_setup(shell::GameState&) {
         g_host->sound_at(0x6f, g.area.w / 2, g.area.h / 2 - 240, 4);
     }
     if (g.gfx && g_host) {
-        PatBlt(g.gfx->dc(), 0, 0, g.area.w, g.area.h, BLACKNESS);
+        PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
         std::time_t now = std::time(nullptr);
         std::tm tm{};
         localtime_s(&tm, &now);
         for (const GreetingLine& l :
              greeting_lines(*g_host, g.area.w, g.area.h, tm.tm_hour, player, drive_text()))
-            g.gfx->font_text(0, 6, l.colour, l.x, l.y, l.text);  // seg10:0x94c4, align 6
+            gfx::font_text(*g.gfx, 0, 6, l.colour, l.x, l.y, l.text);  // seg10:0x94c4, align 6
     }
     // The load seg9:0x22b4(0) draws LOADING GRAPHICS and the bar and erases both before it
     // returns (DGROUP:0x92e6 = 1 at its end); no screenshot ever shows them, and the port's
@@ -309,7 +310,7 @@ void state1_setup(shell::GameState&) {
     // [ORACLE start-0001] [DESIGN: shell.md "Game-start dialogs" item 13, On screen].
     g_loading_drawn = true;
     if (g.gfx && g.main) {
-        g.gfx->present(g.main, true);
+        gfx::present(*g.gfx, g.main, true);
         GdiFlush();
     }
     app::log("state 1: greeting drawn at " + std::to_string(start) + " ms" +
@@ -339,7 +340,7 @@ void enter_wave(shell::GameState&) {
     g_handoff = false;
     todo_once("seg9:0x699e at the wave start", "seg9:0x699e");
     if (g.main) ShowWindow(g.main, SW_SHOW);
-    PatBlt(g.gfx->dc(), 0, 0, g.area.w, g.area.h, BLACKNESS);  // seg9:0x60bc
+    PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);  // seg9:0x60bc
     // The ships of seg9:0x60bc are src/world's start_wave (with the stars seg8:0x190e, M3 s4) and
     // its HUD repaint src/hud's (M3 s2 fixer); the radar brushes seg13:0x2dcc are not ported
     // [OPEN].
@@ -458,7 +459,7 @@ void install_briefing_hooks(App& app) {
     // then the .ded save, the table's deadline and seg6:0x5f7a(1) (high_score_links, M4 s3 SAVE).
     h.enter[shell::kHighScores] = [](shell::GameState& s) {
         if (!s.from_ending()) g_host->sound(0x6e);
-        if (g.gfx && !g.gfx->surface().empty()) PatBlt(g.gfx->dc(), 0, 0, g.area.w, g.area.h, BLACKNESS);
+        if (g.gfx && !g.gfx->surface().empty()) PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
         const HighScoreLinks& l = high_score_links();
         int rank = 0;
         if (l.build_list)

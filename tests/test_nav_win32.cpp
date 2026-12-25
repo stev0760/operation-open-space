@@ -17,7 +17,7 @@
 #include "assets/asset_store.h"
 #include "doctest.h"
 #include "fixture_dir.h"
-#include "nav/nav.h"
+#include "nav/nav_win32.h"
 #include "nav/nav_rules.h"
 #include "nav_fixture.h"
 #include "settings/settings.h"

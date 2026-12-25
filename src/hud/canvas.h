@@ -11,7 +11,7 @@
 namespace is::hud {
 
 // A COLORREF exactly as the original passes it: 0x02bbggrr is PALETTERGB, 0x00bbggrr a plain
-// RGB. The Win32 canvas resolves it through gfx::Gfx::dc_colour (ADR 0007).
+// RGB. The Win32 canvas resolves it through gfx::dc_colour (ADR 0007).
 using Colour = std::uint32_t;
 
 // The bitmaps the HUD draws to or from, by the DGROUP word that holds the original's handle.
@@ -73,7 +73,7 @@ struct Brush {
     static Brush solid(Colour c) { return {Kind::kSolid, c, 0}; }
     static Brush stock_object(int s) { return {Kind::kStock, 0, s}; }
     static Brush metal() { return {Kind::kMetal, 0, 0}; }  // DGROUP:0x500a
-    static Brush checker() { return {Kind::kChecker, 0, 0}; }  // DGROUP:0x5eaa (gfx/launch_ship.h)
+    static Brush checker() { return {Kind::kChecker, 0, 0}; }  // DGROUP:0x5eaa (gfx/launch_ship_win32.h)
 };
 
 // A 1-pixel pen: CreatePen(PS_SOLID, 1, colour), or a stock pen (WHITE_PEN 6, BLACK_PEN 7).

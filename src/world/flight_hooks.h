@@ -56,7 +56,7 @@ struct WaveLinks {
     // seg7:0x119c(2, 0), the information display back to the target at the end of the speed or
     // message display [BYTES seg7:0xbe5].
     std::function<void()> info_target;
-    // seg13:0x675e's HUD part at the ship mover's head (hud/wave.h pictures_tick) [BYTES
+    // seg13:0x675e's HUD part at the ship mover's head (hud/wave_win32.h pictures_tick) [BYTES
     // seg13:0x15] (M4 s2 fixer).
     std::function<void()> pictures;
     // DGROUP:0x95fc != 0, the Ship Watch window (hud/watch.h watch_exists): the frame's

@@ -29,16 +29,12 @@
 // (seg7:0x19fa) and the entry effect (seg7:0x1ae1), among others; the port's three hook points are
 // world/capture.h, world/gate_exit.h and world/entry_effect.h `menu_refresh()`.
 //
-// The plan is portable; apply_menu_plan is the Win32 half.
+// Portable: the calls on the menu itself are defender_menu_win32.h apply_menu_plan.
 #pragma once
 
 #include <cstdint>
 #include <functional>
 #include <vector>
-
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 namespace is::hud {
 
@@ -81,11 +77,5 @@ std::vector<MenuStep> menu_refresh_plan(const MenuRefreshWords& w);
 
 // The Defenders submenu's flag alone (position m + 2), the rule of claim 59.
 unsigned defenders_menu_flag(const MenuRefreshWords& w);
-
-#ifdef _WIN32
-// The plan on the window's menu: GetSubMenu, GetMenuItemCount for an all-items step, and
-// EnableMenuItem; then DrawMenuBar is not called (the original calls none) [BYTES seg2:0x170e-0x18b6].
-void apply_menu_plan(HMENU menu, const std::vector<MenuStep>& plan);
-#endif
 
 }  // namespace is::hud

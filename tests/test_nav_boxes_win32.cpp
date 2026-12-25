@@ -7,7 +7,7 @@
 #include <string>
 
 #include "doctest.h"
-#include "nav/boxes.h"
+#include "nav/boxes_win32.h"
 #include "settings/settings.h"
 
 using namespace is::nav;

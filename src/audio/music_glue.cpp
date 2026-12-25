@@ -10,14 +10,10 @@
 #include "audio/midi_player.h"
 #include "audio/mixer.h"
 #include "audio/music.h"
+#include "audio/music_host.h"
 #include "audio/music_select.h"
 #include "audio/music_tracks.h"
 #include "audio/synth.h"
-
-#ifdef _WIN32
-#include <windows.h>
-#include <mmsystem.h>
-#endif
 
 namespace is::audio::glue {
 
@@ -32,9 +28,7 @@ void log(const std::string& s) {
     const std::string line = "inspace: " + s + "\n";
     std::fputs(line.c_str(), stderr);
     std::fflush(stderr);
-#ifdef _WIN32
-    OutputDebugStringA(line.c_str());
-#endif
+    debug_output(line);
 }
 
 // A MIDI player over the synth of `kind`, its stream in the mixer and its notify posted to the
@@ -59,14 +53,7 @@ std::unique_ptr<music::Backend> make_synth_backend(music::Kind kind, const std::
     }
     auto player = std::make_shared<music::MidiPlayer>(
         std::move(synth), [hwnd](unsigned wparam, std::uint32_t seq) {
-#ifdef _WIN32
-            PostMessageW(static_cast<HWND>(hwnd), MM_MCINOTIFY, wparam,
-                         static_cast<LPARAM>(kSynthNotify | seq));
-#else
-            (void)hwnd;
-            (void)wparam;
-            (void)seq;
-#endif
+            post_synth_notify(hwnd, wparam, kSynthNotify | seq);
         });
     player->set_volume(initial_volume);  // M7 s2 fixer: see music_init
     if (g_mixer) g_mixer->set_music(player);

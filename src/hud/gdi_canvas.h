@@ -1,5 +1,5 @@
 // hud::Canvas on the ADR 0006 surface and the HUD's index bitmaps (ADR 0007), with the GDI
-// calls the original makes. Every colour goes through gfx::Gfx::dc_colour. Win32 only.
+// calls the original makes. Every colour goes through gfx::dc_colour. Win32 only.
 #pragma once
 
 #ifdef _WIN32

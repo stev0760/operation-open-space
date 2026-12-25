@@ -1,7 +1,7 @@
-// The dialog layer of ISPACE.DLL ordinal 10 (see dialogs.h). Every procedure cites the
+// The dialog layer of ISPACE.DLL ordinal 10 (see dialogs_win32.h). Every procedure cites the
 // ISPACE.DLL routine it ports; the shared rules are in rules.cpp.
 #ifdef _WIN32
-#include "dialogs/dialogs.h"
+#include "dialogs/dialogs_win32.h"
 
 #include <algorithm>
 #include <cstring>
@@ -13,7 +13,8 @@
 #include "briefing/save_text.h"
 #include "dialogs/preview.h"
 #include "nav/fs.h"
-#include "gfx/win16_edit.h"
+#include "nav/fs_win32.h"
+#include "gfx/win16_edit_win32.h"
 #include "platform/handles_win32.h"
 #include "platform/text_win32.h"
 #include "settings/settings.h"
@@ -315,7 +316,7 @@ int Dialog::run_modal() {
         return -1;
     }
     modal_ = true;
-    const gfx::Win16EditScope edits;  // the Win16 edit borders (gfx/win16_edit.h) [DESIGN]
+    const gfx::Win16EditScope edits;  // the Win16 edit borders (gfx/win16_edit_win32.h) [DESIGN]
     Dialog* const outer = g_creating;  // a nested modal (the Sell dialog over the Options)
     g_creating = this;
     const INT_PTR r = DialogBoxIndirectParamW(env_.instance,
@@ -330,7 +331,7 @@ HWND Dialog::create_modeless() {
     if (!env_.store) return nullptr;
     const auto t = env_.store->dialog_template(template_, {}, DS_NOFAILCREATE);
     modal_ = false;
-    const gfx::Win16EditScope edits;  // the Win16 edit borders (gfx/win16_edit.h) [DESIGN]
+    const gfx::Win16EditScope edits;  // the Win16 edit borders (gfx/win16_edit_win32.h) [DESIGN]
     Dialog* const outer = g_creating;
     g_creating = this;
     HWND r = CreateDialogIndirectParamW(env_.instance, reinterpret_cast<const DLGTEMPLATE*>(t.data()),
@@ -991,7 +992,7 @@ int ordinal10(Env& env, int cmd) {
 // M4 s3 VISIT: the Ambulance Options dialog reaches the program through the HUD's slot
 // (src/hud/visit_win32.h): ishud does not link isdialogs, and this object is linked into every
 // program that opens a dialog, so its initialiser fills the slot at start-up [DESIGN].
-#include "dialogs/ambulance_options.h"
+#include "dialogs/ambulance_options_win32.h"
 #include "hud/visit_win32.h"
 namespace {
 const bool g_ambulance_dialog_registered = [] {

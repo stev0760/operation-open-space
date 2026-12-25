@@ -95,7 +95,7 @@ public:
     // and left displays) [BYTES seg13:0x689a-0x68f6].
     virtual void watch_ship(int i);
     // seg13:0x50b0(0, 0); seg13:0x58dc(0, 0) unless the left display's mark pool is the ship
-    // pool; seg7:0x64ac(0, 0, -1) [BYTES seg13:0x67f2-0x6821] (hud/wave.h pictures_tick).
+    // pool; seg7:0x64ac(0, 0, -1) [BYTES seg13:0x67f2-0x6821] (hud/wave_win32.h pictures_tick).
     virtual void watch_tail();
     // DGROUP:0x95fe (the IS_SMART window), DGROUP:0x8f74 (INI SmWnd), DGROUP:0x131c (INI ShipAnim).
     virtual bool smart_window();

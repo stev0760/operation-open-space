@@ -42,7 +42,7 @@ struct Script : PilotTarget {
     }
 };
 
-// The real model: Tree + Enter over the in-memory fixture, as nav.cpp drives them.
+// The real model: Tree + Enter over the in-memory fixture, as nav_win32.cpp drives them.
 struct TreeTarget : PilotTarget {
     MemFs fs;
     navtest::FakeStrings s;

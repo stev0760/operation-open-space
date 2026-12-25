@@ -15,7 +15,7 @@
 #include "assets/asset_store.h"
 #include "base/ascii.h"
 #include "desk/scene_gdi.h"
-#include "dialogs/audio_options.h"  // is::sound
+#include "app/sound.h"
 #include "hall/hall.h"
 #include "hall/hall_gdi.h"
 #include "settings/settings.h"

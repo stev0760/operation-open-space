@@ -1,8 +1,8 @@
-// The Win16 look of WS_BORDER edits (src/gfx/win16_edit.h): under Win32, the formatting
+// The Win16 look of WS_BORDER edits (src/gfx/win16_edit_win32.h): under Win32, the formatting
 // rectangle of a client-edge edit created inside a Win16EditScope against that of an edit
 // created self-bordered (WS_BORDER without WS_EX_CLIENTEDGE, as the Win16 dialog manager
 // creates it). Win32 only.
-#include "gfx/win16_edit.h"
+#include "gfx/win16_edit_win32.h"
 
 #include <initializer_list>
 

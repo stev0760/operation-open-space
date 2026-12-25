@@ -18,21 +18,21 @@
 #include "app/store_string.h"
 #include "app/todo_once.h"
 #include "assets/asset_store.h"
-#include "dialogs/audio_options.h"
+#include "app/sound.h"
 #include "formats/ships.h"
-#include "gfx/gfx.h"
+#include "gfx/gfx_win32.h"
 #include "gfx/palette.h"
 #include "gfx/ship_flame.h"
 #include "gfx/ship_quick.h"
 #include "gfx/ship_sheet.h"
 #include "hud/gdi_canvas.h"
 #include "hud/icon_images.h"
-#include "hud/icon_column.h"
+#include "hud/icon_column_win32.h"
 #include "hud/program.h"
 #include "hud/radar.h"
 #include "hud/status.h"
 #include "hud/watch.h"
-#include "hud/wave.h"
+#include "hud/wave_win32.h"
 #include "hud/weapons.h"
 #include "shell/rng.h"
 #include "world/ambulance.h"
@@ -64,7 +64,7 @@
 #include "world/ship_entry.h"
 #include "world/shots.h"
 #include "world/smoke.h"
-#include "world/sprite.h"
+#include "world/sprite_win32.h"
 #include "world/tank.h"
 #include "world/target_shown.h"
 #include "world/tether.h"
@@ -930,7 +930,7 @@ namespace {
 // review M7; M4 s8 fixer, review H2).
 void make_logo_strip() {
     if (!ready() || g_images[5] != world::kDcNone) return;
-    gfx::ImagePtr logo = g.gfx->logo_strip();
+    gfx::ImagePtr logo = gfx::logo_strip(*g.gfx);
     if (!logo) return;
     g_images[5] = g_blit->bind(logo);
     world::rescale_image(*g_blit, g_images, 5, world::kDcNone, -1, world::current().size, world::current().small_rocks_aliased);

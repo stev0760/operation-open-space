@@ -5,8 +5,9 @@
 #include <exception>
 
 #include "formats/bytes.h"
-#include "gfx/font.h"
-#include "gfx/launch_ship.h"
+#include "gfx/font_win32.h"
+#include "gfx/gfx_win32.h"
+#include "gfx/launch_ship_win32.h"
 #include "gfx/ship_sheet.h"
 
 namespace is::hud {
@@ -32,7 +33,7 @@ bool GdiCanvas::load(std::string* why) {
     }
     metal_.reset();  // a brush of an earlier load goes first
     metal_ = platform::UniqueBrush(
-        CreatePatternBrush(images_[static_cast<std::size_t>(Img::kMetal)]->bitmap()));  // seg11:0xe9
+        CreatePatternBrush(gfx::surface_bitmap(*images_[static_cast<std::size_t>(Img::kMetal)])));  // seg11:0xe9
     if (!metal_) {
         if (why) *why = "CreatePatternBrush(METAL) failed";
         return false;
@@ -45,9 +46,9 @@ void GdiCanvas::set_image(Img img, gfx::ImagePtr image) {
 }
 
 HDC GdiCanvas::dc(Img img) const {
-    if (img == Img::kScreen) return gfx_.surface().empty() ? nullptr : gfx_.dc();
+    if (img == Img::kScreen) return gfx_.surface().empty() ? nullptr : gfx::surface_dc(gfx_);
     const auto& p = images_[static_cast<std::size_t>(img)];
-    return p ? p->hdc() : nullptr;
+    return p ? gfx::surface_dc(*p) : nullptr;
 }
 
 bool GdiCanvas::has(Img img) const {
@@ -74,17 +75,17 @@ void GdiCanvas::create(Img img, int w, int h) {
 
 platform::MaybeOwnedBrush GdiCanvas::make_brush(const Brush& b) const {
     switch (b.kind) {
-    case Brush::Kind::kSolid: return platform::UniqueBrush(CreateSolidBrush(gfx_.dc_colour(b.colour)));
+    case Brush::Kind::kSolid: return platform::UniqueBrush(CreateSolidBrush(gfx::dc_colour(gfx_, b.colour)));
     case Brush::Kind::kStock:
         if (b.stock == kNullBrush)
             return platform::MaybeOwnedBrush::borrowed(static_cast<HBRUSH>(GetStockObject(NULL_BRUSH)));
         // The stock brushes are plain RGB colours; the LTGRAY one is RGB(192, 192, 192), a
-        // static colour (font.cpp draw_frame does the same) [DESIGN ADR 0007].
+        // static colour (font_win32.cpp draw_frame does the same) [DESIGN ADR 0007].
         if (b.stock == kLtGrayBrush)
-            return platform::UniqueBrush(CreateSolidBrush(gfx_.dc_colour(RGB(0xc0, 0xc0, 0xc0))));
-        return platform::UniqueBrush(CreateSolidBrush(gfx_.dc_colour(RGB(0, 0, 0))));
+            return platform::UniqueBrush(CreateSolidBrush(gfx::dc_colour(gfx_, RGB(0xc0, 0xc0, 0xc0))));
+        return platform::UniqueBrush(CreateSolidBrush(gfx::dc_colour(gfx_, RGB(0, 0, 0))));
     case Brush::Kind::kMetal: return platform::MaybeOwnedBrush::borrowed(metal_.get());  // the canvas's
-    case Brush::Kind::kChecker:  // DGROUP:0x5eaa, made at each use as gfx/launch_ship.h does [DESIGN]
+    case Brush::Kind::kChecker:  // DGROUP:0x5eaa, made at each use as gfx/launch_ship_win32.h does [DESIGN]
         return gfx::make_checker_brush();
     case Brush::Kind::kNone: break;
     }
@@ -94,8 +95,8 @@ platform::MaybeOwnedBrush GdiCanvas::make_brush(const Brush& b) const {
 platform::UniquePen GdiCanvas::make_pen(const Pen& p) const {
     if (p.is_stock)  // WHITE_PEN and BLACK_PEN are the static white and black [DESIGN ADR 0007]
         return platform::UniquePen(CreatePen(
-            PS_SOLID, 1, gfx_.dc_colour(p.stock == kWhitePen ? RGB(255, 255, 255) : RGB(0, 0, 0))));
-    return platform::UniquePen(CreatePen(PS_SOLID, 1, gfx_.dc_colour(p.colour)));
+            PS_SOLID, 1, gfx::dc_colour(gfx_, p.stock == kWhitePen ? RGB(255, 255, 255) : RGB(0, 0, 0))));
+    return platform::UniquePen(CreatePen(PS_SOLID, 1, gfx::dc_colour(gfx_, p.colour)));
 }
 
 void GdiCanvas::pat_blt(Img dst, int x, int y, int w, int h, std::uint32_t rop,
@@ -145,7 +146,7 @@ void GdiCanvas::rectangle(Img dst, const Pen& pen, const Brush& brush, int l, in
 }
 
 void GdiCanvas::set_pixel(Img dst, int x, int y, Colour c) {
-    if (HDC d = dc(dst)) SetPixel(d, x, y, gfx_.dc_colour(c));
+    if (HDC d = dc(dst)) SetPixel(d, x, y, gfx::dc_colour(gfx_, c));
 }
 
 void GdiCanvas::stretch_blt(Img dst, int x, int y, int w, int h, Img src, int sx, int sy, int sw,
@@ -166,7 +167,7 @@ void GdiCanvas::frame(Img dst, int x, int y, int w, int h, int style) {
 
 void GdiCanvas::font_text(int font, int align, Colour c, int x, int y, const std::string& text) {
     if (text.empty()) return;
-    gfx_.font_text(font, align, c, x, y, text);
+    gfx::font_text(gfx_, font, align, c, x, y, text);
 }
 
 void GdiCanvas::text_out(Img dst, int x, int y, unsigned align, Colour c,
@@ -180,7 +181,7 @@ void GdiCanvas::text_out(Img dst, int x, int y, unsigned align, Colour c,
     }
     SetBkMode(d, TRANSPARENT);
     SetTextAlign(d, align);
-    SetTextColor(d, gfx_.dc_colour(c));
+    SetTextColor(d, gfx::dc_colour(gfx_, c));
     const std::u16string w = fmt::cp1252_to_utf16(text);
     TextOutW(d, x, y, reinterpret_cast<const wchar_t*>(w.c_str()), static_cast<int>(w.size()));
 }

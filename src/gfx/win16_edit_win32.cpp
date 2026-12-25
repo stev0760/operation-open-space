@@ -1,4 +1,4 @@
-#include "gfx/win16_edit.h"
+#include "gfx/win16_edit_win32.h"
 
 #ifdef _WIN32
 namespace is::gfx {

@@ -1,5 +1,4 @@
-// The watch windows' portable logic (watch.h). The host build's program entry points are here
-// too: without Win32 there is no window, so they do nothing.
+// The watch windows' portable logic (watch.h). The program's entry points are watch_win32.cpp.
 #include "hud/watch.h"
 
 #include "base/text.h"
@@ -224,24 +223,5 @@ WatchLinks& watch_links() {
     static WatchLinks l;
     return l;
 }
-
-#ifndef _WIN32
-int watch_key(bool, bool) { return 0; }
-void watch_create() {}
-void watch_destroy() {}
-bool watch_exists() { return false; }
-void smart_create() {}
-void smart_destroy() {}
-bool smart_exists() { return false; }
-int smart_rows_count() { return 0; }
-void watch_ship(int) {}
-void watch_tail() {}
-void smart_row(int, int) {}
-int watch_windows(int) { return 0; }
-void all_ships_notice(int) {}
-void watch_mark2() {}
-WatchKeys take_watch_keys() { return {}; }
-std::string program_object_name(int, int, int, int) { return {}; }
-#endif
 
 }  // namespace is::hud

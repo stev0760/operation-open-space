@@ -9,7 +9,8 @@
 
 #include "base/arith16.h"
 #include "desk/scene_gdi.h"
-#include "gfx/launch_ship.h"
+#include "gfx/gfx_win32.h"
+#include "gfx/launch_ship_win32.h"
 #include "gfx/pad.h"
 #include "hud/canvas.h"
 #include "hud/gdi_canvas.h"
@@ -28,7 +29,7 @@ VisitGdi::~VisitGdi() = default;
 
 HDC VisitGdi::screen() const {
     gfx::Gfx* x = gfx_();
-    return x && !x->surface().empty() ? x->dc() : nullptr;
+    return x && !x->surface().empty() ? gfx::surface_dc(*x) : nullptr;
 }
 
 // ---- seg15:0x302e / seg15:0x3590 / seg15:0x374c ---------------------------------------------------
@@ -42,7 +43,7 @@ std::optional<world::LandingSlots> VisitGdi::landing_scene(const world::VisitLay
     // seg10:0x94c4(0, 6, 0x0000FF00, W/2, DGROUP:0x90ec/2, text): the play height, not the client
     // height l.H (review L1) [BYTES seg15:0x30e3-0x3148].
     if (!slow_text.empty() && x)
-        x->font_text(0, 6, 0x0000FF00, div16_or_zero(l.W, 2),
+        gfx::font_text(*x, 0, 6, 0x0000FF00, div16_or_zero(l.W, 2),
                      div16_or_zero(play_height ? play_height() : l.H, 2), slow_text);
     incoming_ = 0;
     // Step 5's DGROUP:0x92d6 = trunc(22 H / 100) (seg5:0x110) and DGROUP:0x92d8 = H - 10 [BYTES
@@ -56,8 +57,8 @@ std::optional<world::LandingSlots> VisitGdi::landing_scene(const world::VisitLay
         // seg10:0x9526(out, handle, 105, 0, 0, 0, 0, W, H, 0, 0, 0) [BYTES seg15:0x31e0-0x320b]
         const desk::Render r = scene(105, l.W, l.H);
         scene_img_ = x->create_image(l.W, l.H);
-        desk::draw_scene(*x, scene_img_->hdc(), r, todo);
-        if (s) BitBlt(s, 0, 0, l.W, l.H, scene_img_->hdc(), 0, 0, SRCCOPY);  // [BYTES seg15:0x34fc-0x3519]
+        desk::draw_scene(*x, gfx::surface_dc(*scene_img_), r, todo);
+        if (s) BitBlt(s, 0, 0, l.W, l.H, gfx::surface_dc(*scene_img_), 0, 0, SRCCOPY);  // [BYTES seg15:0x34fc-0x3519]
         if (r.slots.size() >= 2) {
             // out +6, out +0xa [BYTES seg15:0x3248-0x325a]; step 7's DGROUP:0x92de and DGROUP:0x92d6
             // [BYTES seg15:0x34f9] (M4 s6 PAD, binding 10).
@@ -100,7 +101,7 @@ int VisitGdi::incoming(int first) {
     }
     if (!j.started || !work_) return 1;
     if (j.step == 0) j.step = 1;  // [BYTES seg15:0x3d60]
-    HDC w = work_->hdc();
+    HDC w = gfx::surface_dc(*work_);
     const int x0 = half16(W) - half16(f0.w);
     // PatBlt BLACKNESS over the rectangle DGROUP:0x1814 ... 0x181a, then IntersectRect with the
     // clip and the part from the scene DC at (r.left, r.top - DGROUP:0x3cb2) [BYTES
@@ -110,7 +111,7 @@ int VisitGdi::incoming(int first) {
         PatBlt(w, 0, 0, r.right - r.left, r.bottom - r.top, BLACKNESS);
         RECT c{};
         if (scene_img_ && IntersectRect(&c, &r, &j.clip))
-            BitBlt(w, c.left - r.left, c.top - r.top, c.right - c.left, c.bottom - c.top, scene_img_->hdc(), c.left,
+            BitBlt(w, c.left - r.left, c.top - r.top, c.right - c.left, c.bottom - c.top, gfx::surface_dc(*scene_img_), c.left,
                    c.top - j.clip.top, SRCCOPY);
         return r;
     };
@@ -120,11 +121,11 @@ int VisitGdi::incoming(int first) {
         const Frame& fi = tab_[static_cast<std::size_t>(j.idx)];
         const int fx = j.idx < 10 ? 25 - 2 * j.idx : 15 - j.idx;
         const int fy = j.idx < 10 ? 4 * (15 - j.idx) : 30 - j.idx;
-        gfx::shadow_blit(w, half16(f0.w) - half16(fi.w) + fx, fy, fi.w, h, frames_mask_->hdc(), 0, fi.y);
+        gfx::shadow_blit(w, half16(f0.w) - half16(fi.w) + fx, fy, fi.w, h, gfx::surface_dc(*frames_mask_), 0, fi.y);
     };
     const auto frame = [&](const Frame& f, int y) {  // SRCAND, SRCPAINT (verified claim 64)
-        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, frames_mask_->hdc(), 0, f.y, SRCAND);
-        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, frames_->hdc(), 0, f.y, SRCPAINT);
+        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, gfx::surface_dc(*frames_mask_), 0, f.y, SRCAND);
+        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, gfx::surface_dc(*frames_), 0, f.y, SRCPAINT);
     };
     if (j.phase == 1) {  // [BYTES seg15:0x42e1-0x4540] (verified claim 67)
         j.speed = std::max(j.speed - 5, 50);
@@ -182,15 +183,15 @@ void VisitGdi::jet_frames(const world::VisitLayout& l) {
     if (t[0].w <= 0 || total <= 0) return;
     for (std::size_t i = 0; i < t.size(); ++i) tab_[i] = {t[i].w, t[i].h, t[i].y};
     frames_ = g->create_image(t[0].w, total);
-    HDC d = frames_->hdc();
+    HDC d = gfx::surface_dc(*frames_);
     PatBlt(d, 0, 0, t[0].w, total, BLACKNESS);
     SetStretchBltMode(d, COLORONCOLOR);
     const int ks = lo16(gfx::kLaunchK * sz_);
-    for (const Frame& f : tab_) StretchBlt(d, 0, f.y, f.w, f.h, square_->hdc(), 0, 0, ks, ks, SRCCOPY);  // [BYTES seg15:0x1db7-0x1e11]
+    for (const Frame& f : tab_) StretchBlt(d, 0, f.y, f.w, f.h, gfx::surface_dc(*square_), 0, 0, ks, ks, SRCCOPY);  // [BYTES seg15:0x1db7-0x1e11]
     frames_mask_ = g->mask(*frames_);  // [BYTES seg15:0x1e24]
 }
 
-// seg15:0x20ca (gfx/launch_ship.h build_visit_ship) from the player's design, ship and roster records.
+// seg15:0x20ca (gfx/launch_ship_win32.h build_visit_ship) from the player's design, ship and roster records.
 void VisitGdi::build_ship() {
     gfx::Gfx* g = gfx_();
     body_.reset();
@@ -241,11 +242,11 @@ void VisitGdi::two_frames() {
     if (!g || !square_ || !flameless_ || sz_ <= 0) return;
     const int s4 = lo16(4 * sz_), ks = lo16(gfx::kLaunchK * sz_);
     frames_ = g->create_image(s4, lo16(2 * s4));
-    HDC d = frames_->hdc();
+    HDC d = gfx::surface_dc(*frames_);
     PatBlt(d, 0, 0, s4, 2 * s4, BLACKNESS);
     SetStretchBltMode(d, COLORONCOLOR);
-    StretchBlt(d, 0, 0, s4, s4, square_->hdc(), 0, 0, ks, ks, SRCCOPY);
-    StretchBlt(d, 0, s4, s4, s4, flameless_->hdc(), 0, 0, ks, ks, SRCCOPY);
+    StretchBlt(d, 0, 0, s4, s4, gfx::surface_dc(*square_), 0, 0, ks, ks, SRCCOPY);
+    StretchBlt(d, 0, s4, s4, s4, gfx::surface_dc(*flameless_), 0, 0, ks, ks, SRCCOPY);
     frames_mask_ = g->mask(*frames_);
     tab_[0] = {s4, s4, 0};
     tab_[1] = {s4, s4, s4};
@@ -301,11 +302,11 @@ void VisitGdi::descent_start(const world::VisitLayout& l, bool black, bool fade)
     // seg16:0x2144 on the screen after it show the same picture [DESIGN].
     if (g && !g->surface().empty() && l.W > 0 && l.H > 0) {
         gfx::ImagePtr back = g->create_image(l.W, l.H);
-        PatBlt(back->hdc(), 0, 0, l.W, l.H, BLACKNESS);
+        PatBlt(gfx::surface_dc(*back), 0, 0, l.W, l.H, BLACKNESS);
         if (pad_)
-            BitBlt(back->hdc(), half16(l.W) - half16(pad_->width()), l.H - pad_->height(), pad_->width(), pad_->height(),
-                   pad_->hdc(), 0, 0, SRCCOPY);
-        BitBlt(g->dc(), 0, 0, l.W, l.H, back->hdc(), 0, 0, SRCCOPY);
+            BitBlt(gfx::surface_dc(*back), half16(l.W) - half16(pad_->width()), l.H - pad_->height(), pad_->width(), pad_->height(),
+                   gfx::surface_dc(*pad_), 0, 0, SRCCOPY);
+        BitBlt(gfx::surface_dc(*g), 0, 0, l.W, l.H, gfx::surface_dc(*back), 0, 0, SRCCOPY);
     }
     redraw(l, 1, 0, true);
 }
@@ -313,7 +314,7 @@ void VisitGdi::descent_start(const world::VisitLayout& l, bool black, bool fade)
 void VisitGdi::draw_pad(HDC d, int x, int y, int w, int h) {
     // The bare pad from DGROUP:0x92b6 [BYTES seg16:0x260c-0x2716] (verified claim 67).
     if (!pad_ || w <= 0 || h <= 0) return;
-    BitBlt(d, x, y, w, h, pad_->hdc(), 0, 0, SRCCOPY);
+    BitBlt(d, x, y, w, h, gfx::surface_dc(*pad_), 0, 0, SRCCOPY);
 }
 
 // seg15:0x374c's drawing on every call, state 6 (s6-pad.md 3.2) [BYTES seg15:0x39b6-0x3b92]
@@ -328,7 +329,7 @@ void VisitGdi::descent_frame(const world::VisitLayout& l, int y, int s4, int fla
     gfx::Gfx* g = gfx_();
     if (!s || !g || s4 <= 0) return;
     if (!work_ || work_->width() != s4 || work_->height() != s4 + 40) work_ = g->create_image(s4, s4 + 40);
-    HDC w = work_->hdc();
+    HDC w = gfx::surface_dc(*work_);
     const int left = half16(l.W) - half16(s4);
     const RECT ship{left, y, left + s4, y + s4 + 40};
     PatBlt(w, 0, 0, s4, s4 + 40, BLACKNESS);
@@ -336,15 +337,15 @@ void VisitGdi::descent_frame(const world::VisitLayout& l, int y, int s4, int fla
     const RECT pad{pl, pt, pl + l.pad_w, pt + l.pad_c + 0x34};  // DGROUP:0x3cb0 ... 0x3cb6
     RECT i{};
     if (pad_ && IntersectRect(&i, &pad, &ship))
-        BitBlt(w, i.left - ship.left, i.top - ship.top, i.right - i.left, i.bottom - i.top, pad_->hdc(),
+        BitBlt(w, i.left - ship.left, i.top - ship.top, i.right - i.left, i.bottom - i.top, gfx::surface_dc(*pad_),
                i.left - pad.left, i.top - pad.top, SRCCOPY);
     if (frames_ && frames_mask_) {
         const int end = lo16(pt - s4 + l.pad_c - 10);
         const int hgt = lo16(end - y);
-        if (hgt < 0x78) gfx::shadow_blit(w, 0, half16(hgt) + 9, s4, s4, frames_mask_->hdc(), 0, tab_[1].y);
+        if (hgt < 0x78) gfx::shadow_blit(w, 0, half16(hgt) + 9, s4, s4, gfx::surface_dc(*frames_mask_), 0, tab_[1].y);
         const int fy = tab_[flag != 0 ? 1 : 0].y;
-        BitBlt(w, 0, 5, s4, s4, frames_mask_->hdc(), 0, fy, SRCAND);
-        BitBlt(w, 0, 5, s4, s4, frames_->hdc(), 0, fy, SRCPAINT);
+        BitBlt(w, 0, 5, s4, s4, gfx::surface_dc(*frames_mask_), 0, fy, SRCAND);
+        BitBlt(w, 0, 5, s4, s4, gfx::surface_dc(*frames_), 0, fy, SRCPAINT);
     }
     BitBlt(s, ship.left, ship.top, s4, s4 + 40, w, 0, 0, SRCCOPY);
 }
@@ -361,7 +362,7 @@ void VisitGdi::panels(HDC s, const world::VisitLayout& l) {
         PatBlt(s, x, l.ry, pw, bh, PATCOPY);
     };
     const auto outline = [&](int x0, int x1) {         // CreatePen(PS_SOLID, 1, 0x00C0C0C0)
-        const platform::UniquePen pen(CreatePen(PS_SOLID, 1, g->dc_colour(0x00c0c0c0)));
+        const platform::UniquePen pen(CreatePen(PS_SOLID, 1, gfx::dc_colour(*g, 0x00c0c0c0)));
         const platform::SelectGuard selected(s, pen.get());
         MoveToEx(s, x0, l.ry, nullptr);
         LineTo(s, x1, l.ry);
@@ -405,12 +406,12 @@ void VisitGdi::sloped_sides(HDC s, const world::VisitLayout& l) {
         const int h = lo16(div32_or_zero(mul32(i, bot_d - top_d), N) + bh);  // [BYTES seg15:0x46c0-0x46e6]
         // PALETTERGB [BYTES seg15:0x46ec-0x46fb]: one brush per column pair, deleted at the end of
         // its iteration.
-        const platform::UniqueBrush b(CreateSolidBrush(g->dc_colour(0x02000000u | RGB(c, c, c))));
+        const platform::UniqueBrush b(CreateSolidBrush(gfx::dc_colour(*g, 0x02000000u | RGB(c, c, c))));
         const platform::SelectGuard selected(s, b.get());
         PatBlt(s, lo16(edge + i), top, 2, h, PATCOPY);                            // [BYTES seg15:0x4709-0x471a]
         PatBlt(s, lo16(l.rx - 2 - i), top, 2, lo16(h + 2), PATCOPY);              // [BYTES seg15:0x471f-0x473d]
     }
-    const platform::UniquePen pen(CreatePen(PS_SOLID, 2, g->dc_colour(0)));     // [BYTES seg15:0x4756-0x476c]
+    const platform::UniquePen pen(CreatePen(PS_SOLID, 2, gfx::dc_colour(*g, 0)));     // [BYTES seg15:0x4756-0x476c]
     const platform::SelectGuard selected(s, pen.get());
     MoveToEx(s, lo16(edge + 2), lo16(l.ry - 1), nullptr);            // [BYTES seg15:0x476f-0x4796]
     LineTo(s, half, vy);
@@ -431,10 +432,10 @@ void VisitGdi::monitor_faces(HDC s, const world::VisitLayout& l) {
     gfx::Gfx* g = gfx_();
     const int t = l.T() + 3;
     for (const int x : {l.L() + 3, l.lx + 15}) {
-        g->frame(x - 4, t - 4, l.mon_w + 8, l.mon_h + 8, 1);
+        gfx::draw_frame(*g, x - 4, t - 4, l.mon_w + 8, l.mon_h + 8, 1);
         PatBlt(s, x, t, l.mon_w, l.mon_h, BLACKNESS);
     }
-    if (monitor_) BitBlt(s, l.L() + 7, l.T() + 7, monitor_->width(), monitor_->height(), monitor_->hdc(), 0, 0, SRCCOPY);
+    if (monitor_) BitBlt(s, l.L() + 7, l.T() + 7, monitor_->width(), monitor_->height(), gfx::surface_dc(*monitor_), 0, 0, SRCCOPY);
 }
 
 void VisitGdi::status_block(const world::VisitLayout& l) {
@@ -443,7 +444,7 @@ void VisitGdi::status_block(const world::VisitLayout& l) {
     GdiCanvas* cv = canvas_();
     HDC s = screen();
     const VisitStatus st = status_ ? status_() : VisitStatus{};
-    g->frame(l.rx + 4, l.ry + l.panel_h + 15, l.panel_w - 20, 128, 1);  // seg10:0x949c
+    gfx::draw_frame(*g, l.rx + 4, l.ry + l.panel_h + 15, l.panel_w - 20, 128, 1);  // seg10:0x949c
     gfx::ImagePtr labels = cv ? cv->image(Img::kSystems) : nullptr;     // DGROUP:0x5030
     for (int k = 0; k < 5; ++k) {
         int src_y = 0;
@@ -455,9 +456,9 @@ void VisitGdi::status_block(const world::VisitLayout& l) {
             src_y = 11 * (r + 1);
         }
         if (labels)  // 11 x 32 to (rx + 8, ry + panel_h + 0x17 + 25k) [BYTES seg16:0x2530]
-            BitBlt(s, l.rx + 8, l.ry + l.panel_h + 0x17 + 25 * k, 32, 11, labels->hdc(), 0, src_y, SRCCOPY);
-        g->frame(l.rx + 0x39, l.ry + l.panel_h + 20 + 25 * k, l.panel_w - 0x4c, 14, 0);
-        g->bar(l.bar_x(), l.bar_y(k), l.bar_w(), 10, st.value[k]);
+            BitBlt(s, l.rx + 8, l.ry + l.panel_h + 0x17 + 25 * k, 32, 11, gfx::surface_dc(*labels), 0, src_y, SRCCOPY);
+        gfx::draw_frame(*g, l.rx + 0x39, l.ry + l.panel_h + 20 + 25 * k, l.panel_w - 0x4c, 14, 0);
+        gfx::draw_bar(*g, l.bar_x(), l.bar_y(k), l.bar_w(), 10, st.value[k]);
     }
 }
 
@@ -474,7 +475,7 @@ void VisitGdi::redraw(const world::VisitLayout& l, int phase, int saved_phase, b
     // Before the launch the strip alone, nothing while DGROUP:0x953c = 0 (s6-pad-verify.md claim
     // 67) (M4 s6 PAD, binding 10).
     if (before_launch) {
-        if (strip_) BitBlt(s, strip_x_, strip_y_, strip_->width(), strip_->height() - 5, strip_->hdc(), 0, 5, SRCCOPY);
+        if (strip_) BitBlt(s, strip_x_, strip_y_, strip_->width(), strip_->height() - 5, gfx::surface_dc(*strip_), 0, 5, SRCCOPY);
     } else {
         draw_pad(s, px, l.H - l.pad_c - 0x34, l.pad_w, l.pad_c + 52);
     }
@@ -491,15 +492,15 @@ void VisitGdi::ship_on_pad(const world::VisitLayout& l, int x, int y, int s4, in
     gfx::Gfx* g = gfx_();
     if (!s || !g) return;
     if (frames_ && frames_mask_ && s4 > 0) {
-        BitBlt(s, x, y, s4, s4, frames_mask_->hdc(), 0, tab_[1].y, SRCAND);
-        BitBlt(s, x, y, s4, s4, frames_->hdc(), 0, tab_[1].y, SRCPAINT);
+        BitBlt(s, x, y, s4, s4, gfx::surface_dc(*frames_mask_), 0, tab_[1].y, SRCAND);
+        BitBlt(s, x, y, s4, s4, gfx::surface_dc(*frames_), 0, tab_[1].y, SRCPAINT);
     }
     if (!strip_) strip_ = g->create_image(l.pad_w, sh + 0x43);
     if (!strip_) return;
-    PatBlt(strip_->hdc(), 0, 0, l.pad_w, sh + 0x43, BLACKNESS);
+    PatBlt(gfx::surface_dc(*strip_), 0, 0, l.pad_w, sh + 0x43, BLACKNESS);
     strip_x_ = l.W / 2 - l.pad_w / 2;
     strip_y_ = l.H - sh - 0x3e;
-    BitBlt(strip_->hdc(), 0, 5, l.pad_w, sh + 0x3e, s, strip_x_, strip_y_, SRCCOPY);
+    BitBlt(gfx::surface_dc(*strip_), 0, 5, l.pad_w, sh + 0x3e, s, strip_x_, strip_y_, SRCCOPY);
 }
 
 void VisitGdi::pad_strip(const world::VisitLayout& l, int offset, int s4) { pad_move(l, 0, 0, offset, s4); }
@@ -514,11 +515,11 @@ void VisitGdi::pad_move(const world::VisitLayout& l, int first, int down, int of
         gfx::strip_rebuild(*g, *strip_, pw, l.pad_c, s4, pad_.get(), body_.get());  // (verified claims 55-57)
     // BitBlt(DGROUP:0x13dc, half(W) - half(padW), DGROUP:0x181c + DGROUP:0x10 - s4 - 0x43, padW, s4 +
     // 0x3e, strip, 0, 0, SRCCOPY) [BYTES seg15:0x51ed-0x520d] (verified claim 59).
-    BitBlt(s, half16(l.W) - half16(pw), offset + l.H - s4 - 0x43, pw, s4 + 0x3e, strip_->hdc(), 0, 0, SRCCOPY);
+    BitBlt(s, half16(l.W) - half16(pw), offset + l.H - s4 - 0x43, pw, s4 + 0x3e, gfx::surface_dc(*strip_), 0, 0, SRCCOPY);
 }
 
 void VisitGdi::bar(int x, int y, int w, int h, int v) {
-    if (gfx::Gfx* g = gfx_()) g->bar(x, y, w, h, v);
+    if (gfx::Gfx* g = gfx_()) gfx::draw_bar(*g, x, y, w, h, v);
 }
 
 // ---- seg16:0x2e3c's monitor ------------------------------------------------------------------------
@@ -535,10 +536,10 @@ void VisitGdi::monitor_begin(int font_h) {
     // Undone by monitor_end; the two come in pairs (world/visit.cpp). A second begin before an
     // end keeps the first selection's font to put back, which the end's RestoreDC puts back too.
     if (!font_selected_) font_selected_ = platform::SelectGuard(s, font_.get());
-    SetBkColor(s, gfx_()->dc_colour(0));
+    SetBkColor(s, gfx::dc_colour(*gfx_(), 0));
     SetBkMode(s, TRANSPARENT);
     SetTextAlign(s, TA_LEFT | TA_TOP);
-    SetTextColor(s, gfx_()->dc_colour(0x0000FF00));
+    SetTextColor(s, gfx::dc_colour(*gfx_(), 0x0000FF00));
 }
 
 void VisitGdi::monitor_end() {
@@ -573,7 +574,7 @@ void VisitGdi::black(int x, int y, int w, int h) {
 void VisitGdi::block(int x, int y, int w, int h, std::uint32_t colour) {
     HDC s = screen();
     if (!s) return;
-    const platform::UniqueBrush b(CreateSolidBrush(gfx_()->dc_colour(colour)));  // CreateSolidBrush(0x0000FF80) [BYTES seg16:0x316b]
+    const platform::UniqueBrush b(CreateSolidBrush(gfx::dc_colour(*gfx_(), colour)));  // CreateSolidBrush(0x0000FF80) [BYTES seg16:0x316b]
     const platform::SelectGuard selected(s, b.get());
     PatBlt(s, x, y, w, h, PATCOPY);
 }
@@ -591,7 +592,7 @@ void VisitGdi::flash(int x, int y) {
     HDC s = screen();
     gfx::Gfx* g = gfx_();
     if (!s || !g) return;
-    const platform::UniquePen wp(CreatePen(PS_SOLID, 1, g->dc_colour(RGB(255, 255, 255))));
+    const platform::UniquePen wp(CreatePen(PS_SOLID, 1, gfx::dc_colour(*g, RGB(255, 255, 255))));
     const platform::SelectGuard selected(s, wp.get());
     for (int i = 2; i < 200; ++i) {
         const int k = i / 10;
@@ -608,7 +609,7 @@ void VisitGdi::save_monitor(int x, int y, int w, int h) {
     gfx::Gfx* g = gfx_();
     if (!s || !g || w <= 0 || h <= 0) return;
     if (!monitor_) monitor_ = g->create_image(w, h);  // DGROUP:0x953a [BYTES seg16:0x125a-0x1273]
-    if (monitor_) BitBlt(monitor_->hdc(), 0, 0, w, h, s, x, y, SRCCOPY);
+    if (monitor_) BitBlt(gfx::surface_dc(*monitor_), 0, 0, w, h, s, x, y, SRCCOPY);
 }
 
 void VisitGdi::left_monitor(const world::VisitLayout& l, bool) {
@@ -625,13 +626,13 @@ void VisitGdi::left_monitor(const world::VisitLayout& l, bool) {
     const std::string a = lim ? lang(2330) : lang(2027);
     // The full edition's second line is the subgame record's name (DGROUP:0x6da4 + 8) [OPEN M6].
     const std::string b = (lim ? lang(2331) : std::string("INNER DEMON")) + "...";
-    g->font_text(2, 6, 0x0000FF00, x + l.mon_w / 2, y + l.mon_h / 2 - 18, a);
-    g->font_text(2, 6, 0x0000FF00, x + l.mon_w / 2, y + l.mon_h / 2, b);
+    gfx::font_text(*g, 2, 6, 0x0000FF00, x + l.mon_w / 2, y + l.mon_h / 2 - 18, a);
+    gfx::font_text(*g, 2, 6, 0x0000FF00, x + l.mon_w / 2, y + l.mon_h / 2, b);
 }
 
 void VisitGdi::black_screen() {
     if (gfx::Gfx* g = gfx_())
-        if (!g->surface().empty()) PatBlt(g->dc(), 0, 0, g->logical_width(), g->logical_height(), BLACKNESS);
+        if (!g->surface().empty()) PatBlt(gfx::surface_dc(*g), 0, 0, g->logical_width(), g->logical_height(), BLACKNESS);
 }
 
 void VisitGdi::free_scene() {

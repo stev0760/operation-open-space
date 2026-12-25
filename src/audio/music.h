@@ -19,7 +19,7 @@ struct Backend {
     virtual void set_volume(int percent) = 0;
 };
 
-// The MCI sequencer backend (music_mci.cpp); hwnd_notify receives MM_MCINOTIFY.
+// The MCI sequencer backend (music_mci_win32.cpp); hwnd_notify receives MM_MCINOTIFY.
 std::unique_ptr<Backend> make_mci(void* hwnd_notify);
 
 }  // namespace is::audio::music

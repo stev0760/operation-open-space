@@ -26,6 +26,7 @@
 #include "formats/records.h"
 #include "formats/res16.h"
 #include "gfx/gfx.h"
+#include "gfx/surface_win32.h"
 #include "platform/handles_win32.h"
 #include "platform/unique_file.h"
 
@@ -272,7 +273,7 @@ TEST_CASE("scene win32: IGRAPHIC.DLL #6600 100 and 105 replayed at 1024x768 (gol
     const Render r = render(fmt::load_scene6600(graphics, 105), i);
     gfx::ImagePtr img = g.create_image(1024, 768);
     std::vector<std::string> todos;
-    draw_scene(g, img->hdc(), r, [&](const std::string& w, const char*) { todos.push_back(w); });
+    draw_scene(g, is::gfx::surface_dc(*img), r, [&](const std::string& w, const char*) { todos.push_back(w); });
     img->flush();
     CHECK(todos.empty());
     const auto& dev = g.palettes().device();

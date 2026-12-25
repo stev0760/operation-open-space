@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "assets/asset_store.h"
-#include "dialogs/dialogs.h"
+#include "dialogs/dialogs_win32.h"
 #include "doctest.h"
 #include "platform/text_win32.h"
 #include "settings/settings.h"

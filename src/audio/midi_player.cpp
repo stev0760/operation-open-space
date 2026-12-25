@@ -137,7 +137,7 @@ void MidiPlayer::pause() {
 }
 
 // Play on from the paused position to the last end. The Player plays again with play_to_ms
-// instead, as the original does (music_mci.cpp) [DESIGN].
+// instead, as the original does (music_mci_win32.cpp) [DESIGN].
 void MidiPlayer::resume() {
     if (!msg_file_) return;
     queue(Command(Op::kResume));

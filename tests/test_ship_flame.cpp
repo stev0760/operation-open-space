@@ -23,6 +23,7 @@
 #include "world/sprite.h"
 #ifdef _WIN32
 #include "gfx/gfx.h"
+#include "world/sprite_win32.h"
 #endif
 
 using namespace is;

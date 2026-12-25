@@ -4,7 +4,7 @@
 // seg16:0x27ea / seg16:0x2144 (the panels, the monitors, the labels and the bars), seg16:0x2e3c
 // (the monitor's font, colours, cursor and scroll), seg15:0x4c76 (the pad's strip), seg16:0x64fa
 // (the left monitor) and seg15:0x84b0 (the CRT flash). Every COLORREF goes through
-// gfx::Gfx::dc_colour (ADR 0007). The pad ship (seg15:0x20ca, seg15:0x1eac), the jet's frames
+// gfx::dc_colour (ADR 0007). The pad ship (seg15:0x20ca, seg15:0x1eac), the jet's frames
 // (seg15:0x1a42) and flight (seg15:0x3caa), the pad (seg15:0x482e), the descent's drawing
 // (seg15:0x374c) and the pad's move (seg15:0x4c76) are M4 stage 6's (track PAD:
 // work/analysis/m4/s6-pad.md with s6-pad-verify.md, s6-scene.md section 3). Where the original's
@@ -69,7 +69,7 @@ public:
     void pad_strip(const world::VisitLayout& l, int offset, int s4) override;
     // seg15:0x4c76(first, down)'s drawing at DGROUP:0x181c = offset [BYTES seg15:0x4c76-0x52d8]: a
     // first upward call rebuilds the strip from the pad and the body image DGROUP:0x92b0
-    // (gfx/launch_ship.h strip_rebuild), then rows 0 ... s4 + 0x3d to (half(W) - half(padW),
+    // (gfx/launch_ship_win32.h strip_rebuild), then rows 0 ... s4 + 0x3d to (half(W) - half(padW),
     // DGROUP:0x10 - s4 - 0x43 + offset) with no PatBlt before (verified claims 54-59). DGROUP:0x95b8
     // is 7 in a visit, so the desk's composite never runs here (s6-pad.md section 4) [DESIGN].
     void pad_move(const world::VisitLayout& l, int first, int down, int offset, int s4) override;
@@ -194,7 +194,7 @@ private:
     int incoming_ = 0;
 };
 
-// The slot through which src/dialogs reaches the program's Options dialog: src/dialogs/dialogs.cpp
+// The slot through which src/dialogs reaches the program's Options dialog: src/dialogs/dialogs_win32.cpp
 // fills it with dialogs::run_ambulance_options at start-up, src/hud/hooks.cpp calls it (ishud
 // does not link isdialogs, which the link order puts first) [DESIGN].
 std::function<int(dialogs::AmbulanceEnv&)>& ambulance_dialog_slot();

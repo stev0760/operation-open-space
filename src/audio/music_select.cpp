@@ -7,10 +7,6 @@
 #include <cctype>
 #include <system_error>
 
-#ifdef _WIN32
-#include <windows.h>
-#endif
-
 namespace is::audio::music {
 
 namespace {
@@ -47,15 +43,6 @@ const char* kind_name(Kind k) {
     case Kind::kOpl3: return "opl3";
     default: return "mci";
     }
-}
-
-bool under_wine() {
-#ifdef _WIN32
-    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
-    return ntdll && GetProcAddress(ntdll, "wine_get_version") != nullptr;
-#else
-    return false;
-#endif
 }
 
 std::filesystem::path resolve_soundfont(const std::filesystem::path& key, bool wine,

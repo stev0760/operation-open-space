@@ -19,7 +19,7 @@
 #include "help/png.h"
 #include "hud/gdi_canvas.h"
 #include "hud/hud.h"
-#include "hud/scrollbar.h"
+#include "hud/scrollbar_win32.h"
 #include "hud_fakes.h"
 #include "platform/handles_win32.h"
 #include "png_decode.h"

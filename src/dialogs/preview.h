@@ -1,7 +1,7 @@
 // The pictures of the LevClass windows (docs/re/shell.md "Game-start dialogs", Ship previews
 // and Logo; docs/re/ispace.md ordinal 10): the frame of ISPACE.DLL seg10:0x309c, the ship
 // bitmap of seg10:0x2aac with the slot paint seg10:0x2c68, and the Order logo of seg10:0x2f4.
-// Portable: the pictures are computed here as 0x00RRGGBB pixels, and src/dialogs/dialogs.cpp
+// Portable: the pictures are computed here as 0x00RRGGBB pixels, and src/dialogs/dialogs_win32.cpp
 // hands them to GDI with the original's calls.
 #pragma once
 

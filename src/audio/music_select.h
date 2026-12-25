@@ -1,5 +1,5 @@
 // The choice of music backend (ADR 0011 decision 3): [Port] Music = mci | soundfont | opl3 and
-// [Port] SoundFont = <path to a .sf2>. Portable except under_wine(), which is false off Windows.
+// [Port] SoundFont = <path to a .sf2>. Portable; under_wine() is false off Windows (music_host_win32.cpp).
 //
 // The rule [DESIGN]:
 // - an empty value: mci, except under Wine (Wine's MCI sequencer opens a "Midi Through" port

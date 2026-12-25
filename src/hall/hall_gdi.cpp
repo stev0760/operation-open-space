@@ -6,6 +6,8 @@
 
 #include "base/arith16.h"
 #include "desk/scene_gdi.h"
+#include "gfx/gfx_win32.h"
+#include "gfx/launch_ship_win32.h"
 #include "platform/handles_win32.h"
 #include "world/records.h"
 #include "world/rock_images.h"
@@ -80,7 +82,7 @@ HallGdi::~HallGdi() = default;
 
 HDC HallGdi::screen() const {
     gfx::Gfx* x = gfx_();
-    return x && !x->surface().empty() ? x->dc() : nullptr;
+    return x && !x->surface().empty() ? gfx::surface_dc(*x) : nullptr;
 }
 
 void HallGdi::black(int W, int H) {
@@ -92,13 +94,13 @@ std::optional<desk::Rect> HallGdi::landing(int W, int H, int play_h, const std::
     gfx::Gfx* x = gfx_();
     black(W, H);                     // DGROUP:0x93a6 = 0 [BYTES seg15:0x3079-0x3094]
     if (x) x->palette_save(0, 1);    // seg10:0x6da6(0, 1)
-    if (!slow.empty() && x) x->font_text(0, 6, 0x0000FF00, half16(W), half16(play_h), slow);
+    if (!slow.empty() && x) gfx::font_text(*x, 0, 6, 0x0000FF00, half16(W), half16(play_h), slow);
     if (!render || !x || !scene) return std::nullopt;
     // seg10:0x9526(out, DGROUP:0x92a6, 0x6e, 0 x6, W, H, 0, 0, 0) [BYTES seg15:0x3267-0x3284].
     const desk::Render r = scene(110, W, H);
     scene110_ = x->create_image(W, H);
-    desk::draw_scene(*x, scene110_->hdc(), r, todo_);
-    if (HDC s = screen()) BitBlt(s, 0, 0, W, H, scene110_->hdc(), 0, 0, SRCCOPY);  // [BYTES seg15:0x34fc-0x3519]
+    desk::draw_scene(*x, gfx::surface_dc(*scene110_), r, todo_);
+    if (HDC s = screen()) BitBlt(s, 0, 0, W, H, gfx::surface_dc(*scene110_), 0, 0, SRCCOPY);  // [BYTES seg15:0x34fc-0x3519]
     if (r.slots.empty()) return desk::Rect{};
     return r.slots[0];
 }
@@ -124,8 +126,8 @@ void HallGdi::jet_frames(bool dead, shell::Rng& rng) {
         // seg15:0x20ca calls seg15:0x28b2 inside its thrust-over and thrust-behind paths [BYTES
         // seg15:0x23b3 seg15:0x27c3]; the port draws the marks after gfx::build_visit_ship, which on the
         // thrust-over path is after the flame (step 6) instead of before it [DESIGN] (binding
-        // request: the call inside gfx/launch_ship.cpp's `dead`).
-        dead_ship_marks(square_->hdc(), flameless_->hdc(), gfx::kLaunchK, sz_, rng, todo_);
+        // request: the call inside gfx/launch_ship_win32.cpp's `dead`).
+        dead_ship_marks(gfx::surface_dc(*square_), gfx::surface_dc(*flameless_), gfx::kLaunchK, sz_, rng, todo_);
     }
     if (!square_ || sz_ <= 0) return;
     const std::array<gfx::JetFrame, 16> t = gfx::jet_table(sz_, detail_);
@@ -133,11 +135,11 @@ void HallGdi::jet_frames(bool dead, shell::Rng& rng) {
     if (t[0].w <= 0 || total <= 0) return;
     for (std::size_t i = 0; i < t.size(); ++i) tab_[i] = {t[i].w, t[i].h, t[i].y};
     frames_ = g->create_image(t[0].w, total);
-    HDC d = frames_->hdc();
+    HDC d = gfx::surface_dc(*frames_);
     PatBlt(d, 0, 0, t[0].w, total, BLACKNESS);
     SetStretchBltMode(d, COLORONCOLOR);
     const int ks = lo16(gfx::kLaunchK * sz_);
-    for (const Frame& f : tab_) StretchBlt(d, 0, f.y, f.w, f.h, square_->hdc(), 0, 0, ks, ks, SRCCOPY);
+    for (const Frame& f : tab_) StretchBlt(d, 0, f.y, f.w, f.h, gfx::surface_dc(*square_), 0, 0, ks, ks, SRCCOPY);
     frames_mask_ = g->mask(*frames_);
 }
 
@@ -171,14 +173,14 @@ int HallGdi::incoming(int first, int end_y, int start_y, int clip_bottom) {
     }
     if (!j.started || !work_) return 1;
     if (j.step == 0) j.step = 1;
-    HDC w = work_->hdc();
+    HDC w = gfx::surface_dc(*work_);
     const int x0 = half16(W) - half16(f0.w);
     const auto compose = [&](int top) {
         const RECT r{x0, top, x0 + f0.w, top + f0.h + 15};
         PatBlt(w, 0, 0, r.right - r.left, r.bottom - r.top, BLACKNESS);
         RECT c{};
         if (scene110_ && IntersectRect(&c, &r, &j.clip))
-            BitBlt(w, c.left - r.left, c.top - r.top, c.right - c.left, c.bottom - c.top, scene110_->hdc(), c.left,
+            BitBlt(w, c.left - r.left, c.top - r.top, c.right - c.left, c.bottom - c.top, gfx::surface_dc(*scene110_), c.left,
                    c.top - j.clip.top, SRCCOPY);
         return r;
     };
@@ -186,11 +188,11 @@ int HallGdi::incoming(int first, int end_y, int start_y, int clip_bottom) {
         const Frame& fi = tab_[static_cast<std::size_t>(j.idx)];
         const int fx = j.idx < 10 ? 25 - 2 * j.idx : 15 - j.idx;
         const int fy = j.idx < 10 ? 4 * (15 - j.idx) : 30 - j.idx;
-        gfx::shadow_blit(w, half16(f0.w) - half16(fi.w) + fx, fy, fi.w, h, frames_mask_->hdc(), 0, fi.y);
+        gfx::shadow_blit(w, half16(f0.w) - half16(fi.w) + fx, fy, fi.w, h, gfx::surface_dc(*frames_mask_), 0, fi.y);
     };
     const auto frame = [&](const Frame& f, int y) {
-        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, frames_mask_->hdc(), 0, f.y, SRCAND);
-        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, frames_->hdc(), 0, f.y, SRCPAINT);
+        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, gfx::surface_dc(*frames_mask_), 0, f.y, SRCAND);
+        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, gfx::surface_dc(*frames_), 0, f.y, SRCPAINT);
     };
     if (j.phase == 1) {
         j.speed = std::max(j.speed - 5, 50);
@@ -242,11 +244,11 @@ void HallGdi::two_frames() {
     if (!g || !square_ || !flameless_ || sz_ <= 0) return;
     const int s4 = lo16(4 * sz_), ks = lo16(gfx::kLaunchK * sz_);
     frames_ = g->create_image(s4, lo16(2 * s4));
-    HDC d = frames_->hdc();
+    HDC d = gfx::surface_dc(*frames_);
     PatBlt(d, 0, 0, s4, 2 * s4, BLACKNESS);
     SetStretchBltMode(d, COLORONCOLOR);
-    StretchBlt(d, 0, 0, s4, s4, square_->hdc(), 0, 0, ks, ks, SRCCOPY);
-    StretchBlt(d, 0, s4, s4, s4, flameless_->hdc(), 0, 0, ks, ks, SRCCOPY);
+    StretchBlt(d, 0, 0, s4, s4, gfx::surface_dc(*square_), 0, 0, ks, ks, SRCCOPY);
+    StretchBlt(d, 0, s4, s4, s4, gfx::surface_dc(*flameless_), 0, 0, ks, ks, SRCCOPY);
     frames_mask_ = g->mask(*frames_);
     tab_[0] = {s4, s4, 0};
     tab_[1] = {s4, s4, s4};
@@ -270,8 +272,8 @@ Screen::HallScene HallGdi::hall_scene(int W, int H) {
 void HallGdi::ship_frame(int x, int y, int s4) {
     HDC s = screen();
     if (!s || !frames_ || !frames_mask_) return;
-    BitBlt(s, x, y, s4, s4, frames_mask_->hdc(), 0, tab_[1].y, SRCAND);
-    BitBlt(s, x, y, s4, s4, frames_->hdc(), 0, tab_[1].y, SRCPAINT);
+    BitBlt(s, x, y, s4, s4, gfx::surface_dc(*frames_mask_), 0, tab_[1].y, SRCAND);
+    BitBlt(s, x, y, s4, s4, gfx::surface_dc(*frames_), 0, tab_[1].y, SRCPAINT);
 }
 
 // seg15:0x374c's drawing in state 8 [BYTES seg15:0x39b6-0x3b92 seg15:0x3a4d-0x3a76
@@ -283,15 +285,15 @@ void HallGdi::descent_frame(int W, int y, int s4, int flag, int hgt) {
     gfx::Gfx* g = gfx_();
     if (!s || !g || s4 <= 0) return;
     if (!work_ || work_->width() != s4 || work_->height() != s4 + 40) work_ = g->create_image(s4, s4 + 40);
-    HDC w = work_->hdc();
+    HDC w = gfx::surface_dc(*work_);
     const int left = half16(W) - half16(s4);
     desk_.scene_to_screen(left, y, s4, s4 + 40);
     BitBlt(w, 0, 0, s4, s4 + 40, s, left, y, SRCCOPY);
     if (frames_ && frames_mask_) {
-        gfx::shadow_blit(w, 0, half16(hgt) + 9, s4, s4, frames_mask_->hdc(), 0, tab_[1].y);
+        gfx::shadow_blit(w, 0, half16(hgt) + 9, s4, s4, gfx::surface_dc(*frames_mask_), 0, tab_[1].y);
         const int fy = tab_[flag != 0 ? 1 : 0].y;
-        BitBlt(w, 0, 5, s4, s4, frames_mask_->hdc(), 0, fy, SRCAND);
-        BitBlt(w, 0, 5, s4, s4, frames_->hdc(), 0, fy, SRCPAINT);
+        BitBlt(w, 0, 5, s4, s4, gfx::surface_dc(*frames_mask_), 0, fy, SRCAND);
+        BitBlt(w, 0, 5, s4, s4, gfx::surface_dc(*frames_), 0, fy, SRCPAINT);
     }
     BitBlt(s, left, y, s4, s4 + 40, w, 0, 0, SRCCOPY);
 }

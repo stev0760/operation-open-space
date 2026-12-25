@@ -1,6 +1,6 @@
 // The briefing's Canvas on the renderer of src/gfx: the GDI calls of seg9:0x8934, seg9:0x8d18,
 // seg11:0x1774 and seg17 on the surface's DC (DGROUP:0x13dc), every COLORREF through
-// Gfx::dc_colour (ADR 0007). Win32 only; the host preset builds an empty translation unit.
+// gfx::dc_colour (ADR 0007). Win32 only; the host preset builds an empty translation unit.
 #pragma once
 
 #ifdef _WIN32
@@ -11,7 +11,7 @@
 #include <tuple>
 
 #include "briefing/briefing.h"
-#include "gfx/gfx.h"
+#include "gfx/gfx_win32.h"
 #include "platform/handles_win32.h"
 
 namespace is::briefing {
@@ -44,7 +44,7 @@ public:
     void set_icon_cells(gfx::ImagePtr cells) { cells_ = std::move(cells); }
 
 private:
-    HDC dc() const { return gfx_.dc(); }
+    HDC dc() const { return gfx::surface_dc(gfx_); }
     HFONT font(const Font& f);  // lent: the cache below keeps it
     gfx::ImagePtr slot_image(int slot);
 

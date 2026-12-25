@@ -53,11 +53,23 @@ public:
     static int device_count();
 
 private:
+    static constexpr std::size_t kBlockFrames = 512;  // 23 ms at 22,050 Hz
+
     void run();
+
+    // The device's part of open(), close() and run() (wave_out_win32.cpp; the host's do nothing).
+    // Makes event_ and opens handle_ at the first rate the device takes, into rate_; false when
+    // none opens.
+    bool open_device();
+    void wake();          // signals event_: the thread sees stop_ at once
+    void close_device();  // the device, then event_
+    // Feeds the device until close(), then true; false, with failed_ set, when a prepare or a
+    // write fails and the thread goes on without the device.
+    bool run_device();
     void deliver(const std::int16_t* frames, std::size_t count);
 
-    // The device's wake-up event, a Win32 HANDLE made by open(): CloseHandle in wave_out.cpp
-    // (platform::KernelHandleTraits), so this portable header needs no <windows.h>.
+    // The device's wake-up event, a Win32 HANDLE made by open_device(): CloseHandle in
+    // wave_out_win32.cpp (platform::KernelHandleTraits), so this portable header needs no <windows.h>.
     struct EventTraits {
         using handle_type = void*;
         static handle_type invalid() noexcept { return nullptr; }
@@ -67,9 +79,9 @@ private:
     Mixer& mixer_;
     std::uint32_t rate_ = 22050;
     bool device_ = false;
-    void* handle_ = nullptr;  // HWAVEOUT: the device's own open and close (open(), close())
-    // Signalled by the device for every finished block and by close() to stop the thread; closed
-    // by close() after the device, never while the thread waits on it.
+    void* handle_ = nullptr;  // HWAVEOUT: opened by open_device(), closed by close_device()
+    // Signalled by the device for every finished block and by wake() to stop the thread; closed
+    // by close_device() after the device, never while the thread waits on it.
     platform::UniqueHandle<EventTraits> event_;
     std::thread thread_;
     std::atomic<bool> stop_{false};

@@ -44,7 +44,8 @@
 #include "platform/handles_win32.h"
 
 #include "gfx/gfx.h"
-#include "gfx/surface.h"
+#include "world/sprite_win32.h"
+#include "gfx/surface_win32.h"
 #include "gfx/wing_cut.h"
 #endif
 
@@ -924,7 +925,7 @@ TEST_CASE("size sites: ordinal 15's window outside the mask is clipped as GDI cl
             const DcId cell = b.create_image_from(s, s, std::vector<std::uint8_t>(static_cast<std::size_t>(s) * s, 1));
             auto img = b.image(cell);
             REQUIRE(img);
-            BitBlt(img->hdc(), 0, 0, win.w, win.h, mdc, win.sx, win.sy, SRCAND);
+            BitBlt(is::gfx::surface_dc(*img), 0, 0, win.w, win.h, mdc, win.sx, win.sy, SRCAND);
             img->flush();
             const std::vector<std::uint8_t> keep = is::gfx::wing_keep(s, D, 0, true);
             int diff = 0;

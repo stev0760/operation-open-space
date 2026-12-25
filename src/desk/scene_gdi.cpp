@@ -15,7 +15,7 @@
 
 #include "assets/asset_store.h"
 #include "formats/records.h"
-#include "gfx/gfx.h"
+#include "gfx/gfx_win32.h"
 #include "platform/handles_win32.h"
 #include "platform/text_win32.h"
 
@@ -185,10 +185,10 @@ void draw_scene(gfx::Gfx& g, HDC dc, const Render& r, const std::function<void(c
     if (metal && !metal_img && todo) todo("scene METAL not loaded", "ISPACE.DLL seg8:0x34d1");
     if (g76 && !g76_img && todo) todo("scene #4000 76 not loaded", "ISPACE.DLL seg8:0x34ef");
     SceneGdi with;
-    with.colour = [&g](std::uint32_t c) { return g.dc_colour(static_cast<COLORREF>(c)); };
+    with.colour = [&g](std::uint32_t c) { return gfx::dc_colour(g, static_cast<COLORREF>(c)); };
     with.pattern = [&](Pattern p) -> HBITMAP {
-        if (p == Pattern::kMetal && metal_img) return metal_img->bitmap();
-        if (p == Pattern::kGraphic76 && g76_img) return g76_img->bitmap();
+        if (p == Pattern::kMetal && metal_img) return gfx::surface_bitmap(*metal_img);
+        if (p == Pattern::kGraphic76 && g76_img) return gfx::surface_bitmap(*g76_img);
         return nullptr;
     };
     draw_scene(dc, r, with);

@@ -76,12 +76,11 @@ std::string utf8_from_utf16(const std::u16string& w) {
 }
 
 std::string path_utf8(const std::filesystem::path& p) {
-#ifdef _WIN32
-    const auto& n = p.native();  // UTF-16 code units, paired or not
-    return utf8_from_utf16(std::u16string(n.begin(), n.end()));
-#else
-    return p.native();
-#endif
+    const auto& n = p.native();
+    if constexpr (sizeof(std::filesystem::path::value_type) == sizeof(char16_t))
+        return utf8_from_utf16(std::u16string(n.begin(), n.end()));  // UTF-16 code units, paired or not
+    else
+        return std::string(n.begin(), n.end());  // the host's paths are UTF-8 as they stand
 }
 
 char32_t fold_name(char32_t c) {

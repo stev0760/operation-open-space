@@ -1,6 +1,6 @@
 // owner: M4 stage 6, track PAD.
 // The launch pictures against the oracle (Win32, Wine in CTest): the desk's pad ship of
-// seg15:0x2a08 (src/desk/gdi_desk.cpp on src/gfx/launch_ship.h), its rise strip of seg15:0x4c76 and
+// seg15:0x2a08 (src/desk/gdi_desk.cpp on src/gfx/launch_ship_win32.h), its rise strip of seg15:0x4c76 and
 // its launch frame 0 of seg15:0x0, and the visit's ship of seg15:0x20ca with seg15:0x1eac's two
 // frames, phase 2's landed ship and state 6's launch frame 0 (work/analysis/m4/s6-pad.md P1-P6).
 // The goldens read IS_ORIGINAL_DIR (the game) and work/oracle beside it and skip without them:
@@ -27,7 +27,7 @@
 #include "assets/asset_store.h"
 #include "desk/gdi_desk.h"
 #include "doctest.h"
-#include "gfx/gfx.h"
+#include "gfx/gfx_win32.h"
 #include "gfx/launch_ship.h"
 #include "gfx/pad.h"
 #include "gfx/ship_flame.h"
@@ -265,7 +265,7 @@ TEST_CASE("launch pictures win32 golden: the visit's TRANSFORMER landed (frame 1
     CHECK(pics.pad->height() == 126);
     // Phase 2: frame 1 at (446, 576), then the visit's launch frame 0 through the desk machine's canvas.
     g.blacken();
-    BitBlt(g.dc(), 433, 642, 159, 126, pics.pad->hdc(), 0, 0, SRCCOPY);
+    BitBlt(is::gfx::surface_dc(g), 433, 642, 159, 126, is::gfx::surface_dc(*pics.pad), 0, 0, SRCCOPY);
     v.ship_on_pad(l, 446, 576, 132, 132);
     if (const auto png = oracle_png("core-0003/picture/landing-01-scene.png"); !png.empty()) {
         const pngtest::Image o = pngtest::read(png.string());
@@ -284,7 +284,7 @@ TEST_CASE("launch pictures win32 golden: the visit's TRANSFORMER landed (frame 1
     const int s = desk.visit_ship("TRANSFORMER");
     CHECK(s == 33);
     g.blacken();
-    BitBlt(g.dc(), 433, 642, 159, 126, pics.pad->hdc(), 0, 0, SRCCOPY);
+    BitBlt(is::gfx::surface_dc(g), 433, 642, 159, 126, is::gfx::surface_dc(*pics.pad), 0, 0, SRCCOPY);
     is::desk::LaunchDraw ld;
     ld.f = 0;
     ld.s = s;

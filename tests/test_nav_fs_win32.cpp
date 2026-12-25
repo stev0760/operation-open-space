@@ -14,6 +14,7 @@
 #include "fixture_dir.h"
 #include "nav_fixture.h"
 #include "platform/handles_win32.h"
+#include "nav/fs_win32.h"
 
 using namespace is::nav;
 

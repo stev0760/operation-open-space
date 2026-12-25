@@ -28,20 +28,20 @@
 #include "gfx/launch_ship.h"
 #include "gfx/ship_flame.h"
 #include "hud/defender_draw.h"
-#include "hud/defender_menu.h"
+#include "hud/defender_menu_win32.h"
 #include "hud/design.h"
 #include "hud/gdi_canvas.h"
 #include "hud/hooks.h"
 #include "hud/hud.h"
-#include "hud/icon_column.h"
+#include "hud/icon_column_win32.h"
 #include "hud/messages.h"
 #include "hud/program.h"
 #include "hud/screens.h"
-#include "hud/scrollbar.h"
+#include "hud/scrollbar_win32.h"
 #include "hud/target.h"
 #include "hud/visit_win32.h"
 #include "hud/watch.h"
-#include "hud/wave.h"
+#include "hud/wave_win32.h"
 #include "hud/weapons.h"
 #include "hall/hall_gdi.h"
 #include "shell/rng.h"
@@ -70,8 +70,9 @@
 #include "world/viruses.h"
 #include "world/visit.h"
 #include "world/world.h"
-#include "dialogs/ambulance_options.h"
-#include "dialogs/audio_options.h"
+#include "dialogs/ambulance_options_win32.h"
+#include "app/sound.h"
+#include "gfx/gfx_win32.h"
 
 namespace is::hud {
 
@@ -530,7 +531,7 @@ public:
             // (650 x 52, 14 logo cells), as the briefing's canvas takes it [DESIGN].
             if (p == 7) {
                 gfx::ImagePtr strip = world::slot_image(5);
-                if (!strip && g.gfx) strip = g.gfx->logo_strip();
+                if (!strip && g.gfx) strip = gfx::logo_strip(*g.gfx);
                 g_canvas->set_image(Img::kLogoStrip, strip);
             }
         }

@@ -1,6 +1,5 @@
 #include "gfx/surface.h"
 
-#include <cstring>
 #include <stdexcept>
 #include <utility>
 
@@ -27,35 +26,13 @@ Surface Surface::index8(int w, int h) {
     s.w_ = w;
     s.h_ = h;
     s.stride_ = index_stride(w);
-#ifdef _WIN32
-    struct {
-        BITMAPINFOHEADER h;
-        RGBQUAD c[256];
-    } bi{};
-    bi.h.biSize = sizeof(BITMAPINFOHEADER);
-    bi.h.biWidth = w;
-    bi.h.biHeight = -h;  // top-down
-    bi.h.biPlanes = 1;
-    bi.h.biBitCount = 8;
-    bi.h.biCompression = BI_RGB;
-    bi.h.biClrUsed = 256;
-    const DeviceColours& colours = index_table();
-    for (int i = 0; i < 256; ++i) bi.c[i] = RGBQUAD{colours[i].b, colours[i].g, colours[i].r, 0};
-    void* bits = nullptr;
-    platform::UniqueBitmap bitmap(CreateDIBSection(
-        nullptr, reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS, &bits, nullptr, 0));
-    if (!bitmap || !bits) throw std::runtime_error("CreateDIBSection failed");
-    std::memset(bits, 0, static_cast<std::size_t>(s.stride_) * h);
-    platform::UniqueDc dc(CreateCompatibleDC(nullptr));
-    if (!dc) throw std::runtime_error("CreateCompatibleDC failed");
-    s.image_ = platform::BitmapDc(std::move(dc), std::move(bitmap));
-    s.bits_ = static_cast<std::uint8_t*>(bits);
-    SetTextColor(s.hdc(), 0x10FF0000);  // DIBINDEX(0)
-    SetBkColor(s.hdc(), 0x10FF00FF);    // DIBINDEX(255)
-#else
-    s.store_.assign(static_cast<std::size_t>(s.stride_) * h, 0);
-    s.bits_ = s.store_.data();
-#endif
+    IndexBitmap bitmap = create_index_bitmap(w, h, s.stride_);
+    s.image_ = std::move(bitmap.image);
+    s.bits_ = bitmap.bits;
+    if (!s.bits_) {  // the host: a plain buffer
+        s.store_.assign(static_cast<std::size_t>(s.stride_) * h, 0);
+        s.bits_ = s.store_.data();
+    }
     return s;
 }
 
@@ -69,13 +46,7 @@ Surface Surface::mono(int w, int h, std::vector<std::uint8_t> bits) {
     bits.resize(static_cast<std::size_t>(s.stride_) * h, 0);
     s.store_ = std::move(bits);
     s.bits_ = s.store_.data();
-#ifdef _WIN32
-    platform::UniqueBitmap bitmap(CreateBitmap(w, h, 1, 1, s.store_.data()));
-    if (!bitmap) throw std::runtime_error("CreateBitmap failed");
-    platform::UniqueDc dc(CreateCompatibleDC(nullptr));
-    if (!dc) throw std::runtime_error("CreateCompatibleDC failed");
-    s.image_ = platform::BitmapDc(std::move(dc), std::move(bitmap));
-#endif
+    s.image_ = create_mono_bitmap(w, h, s.store_.data());
     return s;
 }
 
@@ -91,9 +62,7 @@ Surface& Surface::operator=(Surface&& o) noexcept {
     const bool own = o.bits_ == o.store_.data();
     store_ = std::move(o.store_);
     bits_ = own ? store_.data() : o.bits_;
-#ifdef _WIN32
     image_ = std::move(o.image_);
-#endif
     o.bits_ = nullptr;
     o.w_ = o.h_ = o.stride_ = 0;
     return *this;
@@ -102,9 +71,7 @@ Surface& Surface::operator=(Surface&& o) noexcept {
 Surface::~Surface() { release(); }
 
 void Surface::release() {
-#ifdef _WIN32
     image_.reset();
-#endif
     bits_ = nullptr;
     store_.clear();
 }
@@ -114,12 +81,6 @@ std::uint8_t Surface::at(int x, int y) const {
     const std::uint8_t* row = bits_ + static_cast<std::size_t>(stride_) * y;
     if (format_ == Format::kMono1) return (row[x >> 3] >> (7 - (x & 7))) & 1;
     return row[x];
-}
-
-void Surface::flush() const {
-#ifdef _WIN32
-    GdiFlush();
-#endif
 }
 
 std::vector<std::uint8_t> dib_indices(const fmt::Dib& dib, const DeviceColours& device) {

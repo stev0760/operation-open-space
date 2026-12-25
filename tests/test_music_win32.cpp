@@ -1,4 +1,4 @@
-// The MCI sequencer backend (src/audio/music_mci.cpp) under Win32 (Wine in CTest): the
+// The MCI sequencer backend (src/audio/music_mci_win32.cpp) under Win32 (Wine in CTest): the
 // mciSendCommand sequence of docs/re/sound.md "MCI sequence" through the test seam, the Midi
 // Mapper question and its IDNO, the failure modes, and a real sequencer open of MAIN.MID when
 // IS_ORIGINAL_DIR is set and the system has one.

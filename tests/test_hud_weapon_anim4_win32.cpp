@@ -26,7 +26,7 @@
 #include "hud_fakes.h"
 #include "platform/handles_win32.h"
 #include "png_decode.h"
-#include "world/sprite.h"
+#include "world/sprite_win32.h"
 
 using namespace is::hud;
 

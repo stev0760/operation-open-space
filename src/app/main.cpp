@@ -24,25 +24,27 @@
 #include "app/startup.h"
 #include "app/store_string.h"
 #include "audio/audio.h"
-#include "dialogs/audio_options.h"  // M7 audio rewiring (implementer C)
+#include "app/sound.h"
+#include "dialogs/audio_options_win32.h"
 #include "settings/ini_location.h"
 #include "formats/bytes.h"
 #include "formats/res16.h"
 #include "install/install_win32.h"
 #include "intro/gdi_canvas.h"
 #include "intro/intro.h"
-#include "nav/nav.h"
+#include "nav/nav_win32.h"
 #include "platform/module_path_win32.h"
 #include "shell/command_table.h"
 #include "shell/options.h"
 #include "shell/rng.h"
 #include "briefing/hooks.h"  // high_score_links (M4 s3 SAVE)
+#include "gfx/gfx_win32.h"
 #include "world/flight_hooks.h"  // install_flight_hooks (M3 stage 2, flight)
 #include "world/hooks.h"
 #include "world/rescale.h"
 #include "world/visit.h"  // the state-6 pace inputs (M4 s3 fixer)
 #include "hud/hooks.h"  // install_hud_hooks (M3 stage 2, the HUD)
-#include "hud/wave.h"   // release_wave
+#include "hud/wave_win32.h"   // release_wave
 
 namespace is::app {
 
@@ -539,7 +541,7 @@ POINT logical_point(LPARAM lparam) {
 // presents it after each frame and state change (ADR 0007 decision 3) [DESIGN].
 void present_frame() {
     if (!g.gfx || !g.main) return;
-    const bool drew = g.gfx->present(g.main, false);
+    const bool drew = gfx::present(*g.gfx, g.main, false);
     static bool logged = false;  // one diagnostic line for the headless checks [DESIGN]
     if (!logged) {
         logged = true;
@@ -605,7 +607,7 @@ public:
     Tick now() override { return now_tick(); }
     intro::Area area() override { return {g.area.w, g.area.h, g.area.play_h}; }
     // The sound wrappers seg10:0x744c and seg10:0x754a and the music selector seg10:0x7480
-    // (src/dialogs/audio_options.h is::sound). The intro plays modes 0 and 4 only, so the host
+    // (src/app/sound.h). The intro plays modes 0 and 4 only, so the host
     // keeps the wrapper's last p DGROUP:0x3b98 itself for the mode-4 sounds at it: (-6000,
     // -6000) after mode 0, (x, y) after mode 4 [DESIGN] [BYTES seg10:0x786f seg10:0x7b22]; the
     // wrapper stores it only on a successful play [OPEN seg10:0x786f: whether a refused play
@@ -671,7 +673,7 @@ public:
     // no message but lets the display driver show the surface (Wine flushes window surfaces
     // there; a Sleep loop leaves the old picture on screen, start-0001) [DESIGN].
     void present_wait(Tick ms) override {
-        if (g.gfx && g.main) g.gfx->present(g.main, true);
+        if (g.gfx && g.main) gfx::present(*g.gfx, g.main, true);
         GdiFlush();
         const Tick start = now_tick();
         for (Tick t = now_tick(); t - start < ms; t = now_tick())

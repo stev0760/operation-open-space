@@ -6,10 +6,11 @@
 #include <string>
 
 #include "base/arith16.h"
-#include "gfx/launch_ship.h"
+#include "gfx/launch_ship_win32.h"
 #include "gfx/pad.h"
 #include "gfx/palette.h"
 #include "desk/scene_gdi.h"
+#include "gfx/gfx_win32.h"
 #include "platform/text_win32.h"
 
 namespace is::desk {
@@ -23,7 +24,7 @@ GdiDesk::~GdiDesk() = default;
 
 HDC GdiDesk::screen() const {
     gfx::Gfx* x = g();
-    return x && !x->surface().empty() ? x->dc() : nullptr;
+    return x && !x->surface().empty() ? gfx::surface_dc(*x) : nullptr;
 }
 
 // ---- palette
@@ -43,7 +44,7 @@ COLORREF GdiDesk::colour(const Rgb& c) {
     gfx::Gfx* x = g();
     if (!x) return 0;
     x->palette_colour(c.r, c.g, c.b);
-    const COLORREF v = x->dc_colour(PALETTERGB(c.r, c.g, c.b));
+    const COLORREF v = gfx::dc_colour(*x, PALETTERGB(c.r, c.g, c.b));
     colours_[key] = v;
     return v;
 }
@@ -69,7 +70,7 @@ void GdiDesk::scene(const Render& r) {
     // [DESIGN] (ADR 0007).
     for (const Rgb& c : {Rgb{64, 64, 64}, Rgb{0, 255, 0}, Rgb{127, 255, 0}, Rgb{127, 0, 0}})
         x->palette_colour(c.r, c.g, c.b);
-    draw_scene(*x, scene_->hdc(), r, todo_);
+    draw_scene(*x, gfx::surface_dc(*scene_), r, todo_);
     colours_.clear();  // dc_colour matches the published palette: look the colours up again
 }
 
@@ -85,8 +86,8 @@ void GdiDesk::monitor(const Rect& s) {
         const platform::UniqueBrush br(CreateSolidBrush(c));
         FillRect(d, &rc, br.get());
     };
-    const COLORREF lt = x->dc_colour(RGB(192, 192, 192)), wh = x->dc_colour(RGB(255, 255, 255)),
-                   bk = x->dc_colour(0), dk = colour({64, 64, 64}), gr = x->dc_colour(RGB(128, 128, 128));
+    const COLORREF lt = gfx::dc_colour(*x, RGB(192, 192, 192)), wh = gfx::dc_colour(*x, RGB(255, 255, 255)),
+                   bk = gfx::dc_colour(*x, 0), dk = colour({64, 64, 64}), gr = gfx::dc_colour(*x, RGB(128, 128, 128));
     x->palette_animate();
     fill(L, T, R, B, lt);                             // LTGRAY_BRUSH
     fill(L + 25, T + 25, R - 25, T + h - 25, bk);     // the screen, DGROUP:0x6084
@@ -111,17 +112,17 @@ void GdiDesk::monitor(const Rect& s) {
     pen_line(wh, {{L, T + h - 5}, {R - 1, T + h - 5}});  // WHITE_PEN
     try {
         if (gfx::ImagePtr logo = x->load_graphic(290, 3, -1))  // IGRAPHIC.DLL #4000 290
-            BitBlt(d, L + 20, T + h - 17, 44, 10, logo->hdc(), 0, 0, SRCCOPY);
+            BitBlt(d, L + 20, T + h - 17, 44, 10, gfx::surface_dc(*logo), 0, 0, SRCCOPY);
     } catch (const std::exception& e) {
         todo_(std::string("#4000 290: ") + e.what(), "seg15:0x8848");
     }
-    pen_line(x->dc_colour(0x0000FF00), {{R - 19, T + h - 5}, {R - 38, T + h - 5}});
+    pen_line(gfx::dc_colour(*x, 0x0000FF00), {{R - 19, T + h - 5}, {R - 38, T + h - 5}});
     pen_line(wh, {{R - 20, B - 16}, {R - 20, B - 6}, {R - 35, B - 6}});
     pen_line(gr, {{R - 35, B - 6}, {R - 35, B - 16}, {R - 20, B - 16}});
     try {
         if (gfx::ImagePtr corner = x->load_bitmap("CORNER")) {
-            BitBlt(d, L + 20, T + h - 25, 5, 5, corner->hdc(), 0, 0, SRCCOPY);
-            BitBlt(d, R - 26, T + 20, 5, 5, corner->hdc(), 0, 0, SRCCOPY);
+            BitBlt(d, L + 20, T + h - 25, 5, 5, gfx::surface_dc(*corner), 0, 0, SRCCOPY);
+            BitBlt(d, R - 26, T + 20, 5, 5, gfx::surface_dc(*corner), 0, 0, SRCCOPY);
         }
     } catch (const std::exception& e) {
         todo_(std::string("CORNER: ") + e.what(), "seg15:0x8abf");
@@ -132,7 +133,7 @@ void GdiDesk::monitor(const Rect& s) {
 // seg8:0x602 seg8:0x60b seg8:0x611 seg8:0x633 seg8:0x657 seg8:0x6c2 seg8:0x707 seg8:0x71a].
 void GdiDesk::frame34(HDC d, int x, int y, int w, int h, int style) {
     gfx::Gfx* gx = g();
-    const COLORREF fillc = gx->dc_colour(style == 0 ? 0 : RGB(192, 192, 192));
+    const COLORREF fillc = gfx::dc_colour(*gx, style == 0 ? 0 : RGB(192, 192, 192));
     {
         // The fill's brush goes before the pens are made.
         const platform::UniqueBrush b(CreateSolidBrush(fillc));
@@ -148,7 +149,7 @@ void GdiDesk::frame34(HDC d, int x, int y, int w, int h, int style) {
     default: p1 = RGB(255, 255, 255); p2 = RGB(0x80, 0x80, 0x80); break;
     }
     auto poly = [&](COLORREF c, POINT a, POINT m, POINT z) {
-        const platform::UniquePen p(CreatePen(PS_SOLID, 1, gx->dc_colour(c)));
+        const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx::dc_colour(*gx, c)));
         const platform::SelectGuard selected(d, p.get());
         MoveToEx(d, a.x, a.y, nullptr);
         LineTo(d, m.x, m.y);
@@ -157,7 +158,7 @@ void GdiDesk::frame34(HDC d, int x, int y, int w, int h, int style) {
     poly(p1, {x + w, y}, {x + w, y + h}, {x, y + h});
     if (has2) poly(p2, {x + w, y}, {x, y}, {x, y + h});
     if (style == 2) {
-        const platform::UniquePen p(CreatePen(PS_SOLID, 1, gx->dc_colour(RGB(0x80, 0x80, 0x80))));
+        const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx::dc_colour(*gx, RGB(0x80, 0x80, 0x80))));
         const platform::SelectGuard selected(d, p.get());
         MoveToEx(d, x, y + h, nullptr);
         LineTo(d, x + w, y + h);
@@ -179,7 +180,7 @@ void GdiDesk::tower(const Rect& s) {
     frame34(d, L + w / 8, T + h / 2, 3 * w / 4, h / 8, 1);
     try {
         if (gfx::ImagePtr logo = x->load_graphic(290, 3, -1))
-            BitBlt(d, L + w / 8 + 2, T + 5 * h / 8 + 3, std::min(3 * w / 4, 44), 10, logo->hdc(), 0, 0, SRCCOPY);
+            BitBlt(d, L + w / 8 + 2, T + 5 * h / 8 + 3, std::min(3 * w / 4, 44), 10, gfx::surface_dc(*logo), 0, 0, SRCCOPY);
     } catch (const std::exception&) {
     }
     const int y = T + 17 * h / 32;
@@ -187,7 +188,7 @@ void GdiDesk::tower(const Rect& s) {
     for (int i = 0; i < 3; ++i) {
         colour({static_cast<std::uint8_t>(GetRValue(leds[i])), static_cast<std::uint8_t>(GetGValue(leds[i])),
                 static_cast<std::uint8_t>(GetBValue(leds[i]))});
-        const platform::UniqueBrush b(CreateSolidBrush(x->dc_colour(leds[i])));
+        const platform::UniqueBrush b(CreateSolidBrush(gfx::dc_colour(*x, leds[i])));
         const platform::SelectGuard selected(d, b.get());
         PatBlt(d, L + (3 + i) * w / 8 - 2, y, 5, 3, PATCOPY);
     }
@@ -203,22 +204,22 @@ void GdiDesk::meal(int graphic, const Rect& s) {
         gfx::ImagePtr img = x->load_graphic(graphic, 3, -1);  // ordinal 1 (seg10:0x6c02)
         if (!img) return;
         gfx::ImagePtr mask = x->mask(*img);                  // seg10:0x6ec6
-        StretchBlt(d, s.l, s.t, s.w(), s.h(), mask->hdc(), 0, 0, img->width(), img->height(), SRCAND);
+        StretchBlt(d, s.l, s.t, s.w(), s.h(), gfx::surface_dc(*mask), 0, 0, img->width(), img->height(), SRCAND);
         SetStretchBltMode(d, COLORONCOLOR);
-        StretchBlt(d, s.l, s.t, s.w(), s.h(), img->hdc(), 0, 0, img->width(), img->height(), SRCPAINT);
+        StretchBlt(d, s.l, s.t, s.w(), s.h(), gfx::surface_dc(*img), 0, 0, img->width(), img->height(), SRCPAINT);
     } catch (const std::exception& e) {
         todo_(std::string("meal graphic: ") + e.what(), "seg15:0xf95");
     }
 }
 
 void GdiDesk::scene_to_screen() {
-    if (HDC s = screen(); s && scene_) BitBlt(s, 0, 0, scene_->width(), scene_->height(), scene_->hdc(), 0, 0, SRCCOPY);
+    if (HDC s = screen(); s && scene_) BitBlt(s, 0, 0, scene_->width(), scene_->height(), gfx::surface_dc(*scene_), 0, 0, SRCCOPY);
 }
 void GdiDesk::screen_to_scene(int x, int y, int w, int h) {
-    if (HDC s = screen(); s && scene_) BitBlt(scene_->hdc(), x, y, w, h, s, x, y, SRCCOPY);
+    if (HDC s = screen(); s && scene_) BitBlt(gfx::surface_dc(*scene_), x, y, w, h, s, x, y, SRCCOPY);
 }
 void GdiDesk::scene_to_screen(int x, int y, int w, int h) {
-    if (HDC s = screen(); s && scene_) BitBlt(s, x, y, w, h, scene_->hdc(), x, y, SRCCOPY);
+    if (HDC s = screen(); s && scene_) BitBlt(s, x, y, w, h, gfx::surface_dc(*scene_), x, y, SRCCOPY);
 }
 
 // ---- the screen
@@ -230,7 +231,7 @@ void GdiDesk::black(int x, int y, int w, int h) {
 void GdiDesk::block(int x, int y, int w, int h, Colour brush) {
     HDC s = screen();
     if (!s) return;
-    const platform::UniqueBrush b(CreateSolidBrush(g()->dc_colour(brush)));
+    const platform::UniqueBrush b(CreateSolidBrush(gfx::dc_colour(*g(), brush)));
     const platform::SelectGuard selected(s, b.get());
     PatBlt(s, x, y, w, h, PATCOPY);
 }
@@ -248,10 +249,10 @@ void GdiDesk::text_char(int x, int y, char c) {
     HDC s = screen();
     if (!s) return;
     const platform::SelectGuard selected(s, font_.get());
-    SetBkColor(s, g()->dc_colour(0));
+    SetBkColor(s, gfx::dc_colour(*g(), 0));
     SetBkMode(s, OPAQUE);
     SetTextAlign(s, TA_LEFT | TA_TOP);
-    SetTextColor(s, g()->dc_colour(0x0000FF00));
+    SetTextColor(s, gfx::dc_colour(*g(), 0x0000FF00));
     const std::wstring w = platform::widen(std::string(1, c));
     TextOutW(s, x, y, w.c_str(), static_cast<int>(w.size()));
 }
@@ -283,7 +284,7 @@ void GdiDesk::flash(int x, int y) {
     // pen out with it) and the white pen is deleted after.
     platform::UniquePen wp;
     const platform::SelectGuard selected(s, GetStockObject(WHITE_PEN));
-    wp.reset(CreatePen(PS_SOLID, 1, g()->dc_colour(RGB(255, 255, 255))));
+    wp.reset(CreatePen(PS_SOLID, 1, gfx::dc_colour(*g(), RGB(255, 255, 255))));
     SelectObject(s, wp.get());  // in place of the stock pen; `selected` puts the DC's own pen back
     // The vertical arm first, then the horizontal; LineTo leaves out its end point, so each arm
     // spans -k .. k-1 [BYTES seg15:0x84f6-0x854b], as briefing_typers.cpp crt_flash draws it.
@@ -294,7 +295,7 @@ void GdiDesk::flash(int x, int y) {
         MoveToEx(s, x - k, y, nullptr);
         LineTo(s, x + k, y);
     }
-    const COLORREF bk = g()->dc_colour(0);
+    const COLORREF bk = gfx::dc_colour(*g(), 0);
     for (int i = 200; i >= 1; --i) {
         const int k = i / 10;
         SetPixel(s, x - k, y, bk);
@@ -345,18 +346,18 @@ int GdiDesk::build_frames(int s) {
     frames_ = ship_frames(s);
     const int total = frames_[kShipFrames - 1].y + frames_[kShipFrames - 1].h;
     ship_ = x->create_image(4 * s, total);
-    HDC fd = ship_->hdc();
+    HDC fd = gfx::surface_dc(*ship_);
     PatBlt(fd, 0, 0, 4 * s, total, BLACKNESS);
     SetStretchBltMode(fd, COLORONCOLOR);
     const int ks = lo16(gfx::kLaunchK * s);
-    for (const ShipFrame& f : frames_) StretchBlt(fd, 0, f.y, f.w, f.h, square_->hdc(), 0, 0, ks, ks, SRCCOPY);
+    for (const ShipFrame& f : frames_) StretchBlt(fd, 0, f.y, f.w, f.h, gfx::surface_dc(*square_), 0, 0, ks, ks, SRCCOPY);
     ship_mask_ = x->mask(*ship_);  // seg10:0x6ec6(DGROUP:0x3ccc)
     x->palette_animate();
     return s;
 }
 
-// seg15:0x9e6 with seg15:0x2a08's branch A in state 0 (gfx/launch_ship.h build_pad_ship) [BYTES
-// seg15:0x2a2f-0x302c seg15:0xa07-0xa32]. INI MainShip comes in the 20-byte buffer
+// seg15:0x9e6 with seg15:0x2a08's branch A in state 0 (gfx/launch_ship_win32.h build_pad_ship)
+// [BYTES seg15:0x2a2f-0x302c seg15:0xa07-0xa32]. INI MainShip comes in the 20-byte buffer
 // [BYTES seg15:0x2a39-0x2a50] (the host's).
 int GdiDesk::make_ship(const std::string& main_ship) {
     gfx::Gfx* x = g();
@@ -425,19 +426,19 @@ void GdiDesk::rise(int pad_w, int pad_h, int s4, int x, int y) {
         // The five blits into the work DC and its copy to the screen (s6-pad-verify.md Note 58)
         // [BYTES seg15:0x5098-0x51bf]: the mask and the strip are read from (0, 0) whatever the
         // offset o, which is (0, 0) on the desk.
-        HDC w = rise_work_->hdc(), st = strip_->hdc();
+        HDC w = gfx::surface_dc(*rise_work_), st = gfx::surface_dc(*strip_);
         const int ox = cl - x, oy = ct - y, rw = cr - cl, rh = cb - ct;
         BitBlt(w, ox, cb - y, pad_w, S - rh, st, 0, rh, SRCCOPY);                       // [BYTES seg15:0x50c8]
         BitBlt(w, ox, oy, pad_w, S, st, 0, 0, SRCCOPY);                                 // [BYTES seg15:0x50f1]
         // The scene at (C.left - A.left + DGROUP:0x3ca4, C.top - A.top + DGROUP:0x3ca6), both pairs
         // slot 0's left and top, so at C itself [BYTES seg15:0x5135].
-        BitBlt(w, ox, oy, rw, rh, scene_->hdc(), cl, ct, SRCCOPY);
-        BitBlt(w, ox, oy, rw, rh, strip_mask_->hdc(), 0, 0, SRCAND);                     // [BYTES seg15:0x5167]
+        BitBlt(w, ox, oy, rw, rh, gfx::surface_dc(*scene_), cl, ct, SRCCOPY);
+        BitBlt(w, ox, oy, rw, rh, gfx::surface_dc(*strip_mask_), 0, 0, SRCAND);                     // [BYTES seg15:0x5167]
         BitBlt(w, ox, oy, rw, rh, st, 0, 0, SRCPAINT);                                  // [BYTES seg15:0x5199]
         BitBlt(s, x, y, pad_w, S, w, 0, 0, SRCCOPY);                                    // [BYTES seg15:0x51bf]
         return;
     }
-    BitBlt(s, x, y, pad_w, S, strip_->hdc(), 0, 0, SRCCOPY);  // [BYTES seg15:0x51ed-0x520d] (verified claim 59)
+    BitBlt(s, x, y, pad_w, S, gfx::surface_dc(*strip_), 0, 0, SRCCOPY);  // [BYTES seg15:0x51ed-0x520d] (verified claim 59)
 }
 
 // The rise's end in state 0: the work DC and DGROUP:0x181e freed, the strip DGROUP:0x953c kept until
@@ -452,7 +453,7 @@ void GdiDesk::pad_to_screen(int x, int y) {
     HDC s = screen();
     gfx::ImagePtr pad = pad_now();
     if (!s || !pad) return;
-    BitBlt(s, x, y, pad->width(), pad->height(), pad->hdc(), 0, 0, SRCCOPY);
+    BitBlt(s, x, y, pad->width(), pad->height(), gfx::surface_dc(*pad), 0, 0, SRCCOPY);
     pad_x_ = x;
     pad_y_ = y;
     pad_shown_ = true;
@@ -468,7 +469,7 @@ void GdiDesk::launch_frame(const LaunchDraw& d) {
     if (!x || !s || !ship_) return;
     const int ww = d.ship.w(), wh = d.ship.h();
     if (!work_ || work_->width() != ww || work_->height() != wh) work_ = x->create_image(ww, wh);
-    HDC w = work_->hdc();
+    HDC w = gfx::surface_dc(*work_);
     PatBlt(w, 0, 0, ww, wh, BLACKNESS);
     const auto part = [&](const Rect& r, HDC src, int sx0, int sy0) {
         const int l = std::max(r.l, d.ship.l), t = std::max(r.t, d.ship.t);
@@ -476,8 +477,8 @@ void GdiDesk::launch_frame(const LaunchDraw& d) {
         if (l >= rr || t >= b) return;  // IntersectRect: empty
         BitBlt(w, l - d.ship.l, t - d.ship.t, rr - l, b - t, src, l - sx0, t - sy0, SRCCOPY);
     };
-    if (d.scene && scene_) part(d.column, scene_->hdc(), 0, 0);
-    if (gfx::ImagePtr pad = pad_now()) part(d.pad, pad->hdc(), d.pad.l, d.pad.t);
+    if (d.scene && scene_) part(d.column, gfx::surface_dc(*scene_), 0, 0);
+    if (gfx::ImagePtr pad = pad_now()) part(d.pad, gfx::surface_dc(*pad), d.pad.l, d.pad.t);
     const ShipFrame& f = frames_[static_cast<std::size_t>(std::clamp(d.f, 0, kShipFrames - 1))];
     const int fx = half16(frames_[0].w) - half16(f.w);
     {
@@ -494,11 +495,11 @@ void GdiDesk::launch_frame(const LaunchDraw& d) {
             }
             const int off = div16_or_zero(risen, 3) + 4;
             const int hh = std::min(frames_[0].h - lo16(d.prev_top - top) - off + 14, f.h);
-            gfx::shadow_blit(w, fx, off, f.w, hh, ship_mask_->hdc(), 0, f.y);
+            gfx::shadow_blit(w, fx, off, f.w, hh, gfx::surface_dc(*ship_mask_), 0, f.y);
         }
     }
-    BitBlt(w, fx, 0, f.w, f.h, ship_mask_->hdc(), 0, f.y, SRCAND);
-    BitBlt(w, fx, 0, f.w, f.h, ship_->hdc(), 0, f.y, SRCPAINT);
+    BitBlt(w, fx, 0, f.w, f.h, gfx::surface_dc(*ship_mask_), 0, f.y, SRCAND);
+    BitBlt(w, fx, 0, f.w, f.h, gfx::surface_dc(*ship_), 0, f.y, SRCPAINT);
     BitBlt(s, d.ship.l, d.ship.t, ww, wh, w, 0, 0, SRCCOPY);
 }
 

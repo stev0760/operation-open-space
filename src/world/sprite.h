@@ -24,17 +24,6 @@
 #include "world/records.h"
 #include "world/world.h"  // Rect16, pt_in_rect
 
-#ifdef _WIN32
-#include <windows.h>
-
-#include "platform/handles_win32.h"
-
-namespace is::gfx {
-class Gfx;
-class Surface;
-}  // namespace is::gfx
-#endif
-
 namespace is::world {
 
 // A DC word: 0 is none. kDcWindow is the window DC DGROUP:0x13dc, which the port's surface
@@ -75,7 +64,7 @@ constexpr int kColorOnColor = 3;                  // SetStretchBltMode COLORONCO
 
 // The GDI calls of the wave's drawing, with the original's arguments. Colours are COLORREFs as
 // the original passes them (PALETTERGB 0x02xxxxxx included); the Win32 Blitter resolves them
-// through Gfx::dc_colour (ADR 0007). The resource calls stand for the original's
+// through gfx::dc_colour (ADR 0007). The resource calls stand for the original's
 // CreateCompatibleBitmap + CreateCompatibleDC pairs, LoadBitmap (seg10:0x6d38), the #4000
 // loader (seg10:0x6c02) and CreateSolidBrush; each returns a new id, 0 when it fails.
 class Blitter {
@@ -123,8 +112,8 @@ public:
     virtual void delete_image(DcId id) { (void)id; }
     // seg10:0x6ec6 (ISPACE.DLL ordinal 6) on the bitmap behind `src`, in a new DC: a monochrome
     // image of the same size, 1 where the source is black (gfx/gfx.h Gfx::mask). Its bits reach
-    // an index image as index 255 (1) and 0 (0) through the DC colours of gfx/surface.cpp, so
-    // SRCAND keeps where the source was black [BYTES seg13:0x4762 seg13:0x47cb seg13:0x469f]
+    // an index image as index 255 (1) and 0 (0) through the DC colours of gfx/surface_win32.cpp,
+    // so SRCAND keeps where the source was black [BYTES seg13:0x4762 seg13:0x47cb seg13:0x469f]
     // (M4 s1 DEATH). The default makes none.
     virtual DcId create_mask(DcId src) {
         (void)src;
@@ -157,8 +146,8 @@ public:
         return false;
     }
     // The pixels of the image behind `id` as 8-bit indices, top-down, w * h; a monochrome image's
-    // bits read as 0 and 255, the indices GDI maps them to on an index image (gfx/surface.h's DC
-    // colours). They let seg10:0x6308 make its copy from Wine's StretchBlt rule on every host
+    // bits read as 0 and 255, the indices GDI maps them to on an index image (the DC colours of
+    // gfx/surface_win32.cpp). They let seg10:0x6308 make its copy from Wine's StretchBlt rule on every host
     // (world/rescale.h rescale_image) [DESIGN ADR 0017 decision 2] (M4 s8 fixer, review M1).
     // False when the Blitter holds no pixels for `id`; the default holds none, so the copy goes
     // through stretch_blt.
@@ -362,97 +351,5 @@ bool erase_and_merge(Blitter& out, DcId dst, DcId src, std::int16_t x, std::int1
                      std::int16_t old_x, std::int16_t old_y, std::int16_t size,
                      std::int16_t gap, std::int16_t src_x, std::int16_t src_y,
                      std::uint32_t rop);
-
-#ifdef _WIN32
-// The Blitter on GDI (sprite_win32.cpp): kDcWindow is the renderer's surface DC (Gfx::dc(),
-// looked up on every call because a resize makes a new surface); every other DC is an index
-// image of the renderer (Gfx::create_image, load_bitmap, load_graphic) or one the caller binds.
-// Colours go through Gfx::dc_colour (ADR 0007). Brushes it creates are deleted with it; stock
-// brushes are GetStockObject(id - kBrushStock).
-class GdiBlitter : public Blitter {
-public:
-    explicit GdiBlitter(gfx::Gfx& gfx);
-    ~GdiBlitter() override;
-    GdiBlitter(const GdiBlitter&) = delete;
-    GdiBlitter& operator=(const GdiBlitter&) = delete;
-
-    // An image the caller made gets a DC id; the blitter keeps it alive.
-    DcId bind(std::shared_ptr<gfx::Surface> image);
-    // A brush the caller made (the HUD's METAL pattern brush): an id, not deleted here.
-    BrushId bind_brush(HBRUSH brush);
-    HDC hdc(DcId id) const;
-    HBRUSH hbrush(BrushId id) const;
-    // The image behind a DC id, null for the window and unknown ids.
-    std::shared_ptr<gfx::Surface> image(DcId id) const;
-    // SelectClipRgn(DGROUP:0x13dc, DGROUP:0x12) of the wave pass (seg7:0x84a): the wave's draws
-    // on the window DC are clipped to the play rectangle from now on. The port clips the wave's
-    // own blits only, not the HUD canvas that shares the surface [DESIGN ADR 0013] [OPEN Status
-    // display at wave start] (M3 s2 fixer).
-    void set_window_clip(const Rect16& r) {
-        clip_ = r;
-        clipped_ = true;
-    }
-
-    void bit_blt(DcId dst, int x, int y, int w, int h, DcId src, int sx, int sy,
-                 std::uint32_t rop) override;
-    void pat_blt(DcId dst, int x, int y, int w, int h, std::uint32_t rop) override;
-    void stretch_blt(DcId dst, int x, int y, int w, int h, DcId src, int sx, int sy, int sw,
-                     int sh, std::uint32_t rop) override;
-    void set_stretch_mode(DcId dc, int mode) override;
-    BrushId select_brush(DcId dc, BrushId brush) override;
-    void set_pixel(DcId dc, int x, int y, std::uint32_t colorref) override;
-    void frame_rect(DcId dc, const Rect16& r, BrushId brush) override;
-    DcId create_image(int w, int h) override;
-    DcId load_bitmap(const std::string& name) override;
-    DcId load_graphic(int id, int mode, int arg) override;
-    BrushId create_solid_brush(std::uint32_t colorref) override;
-    // A borrowed or unknown id does nothing. A brush still selected in the window DC or an
-    // image's DC waits in retired_brushes_ until a later call finds it out of every DC: GDI does
-    // not delete a selected object [REF Win32 SDK DeleteObject], and the wave leaves shot
-    // brushes selected on purpose (world/update.cpp).
-    void delete_brush(BrushId brush) override;
-    BrushId create_pattern_brush(const std::uint8_t (&rows)[8]) override;
-    DcId create_image_from(int w, int h, const std::vector<std::uint8_t>& index) override;
-    void delete_image(DcId id) override;
-    DcId create_mask(DcId src) override;
-    // The bound Surface's width and height (M4 s8 SIZE-CORE).
-    bool image_size(DcId id, int& w, int& h) const override;
-    // The bound Surface's pixels after GdiFlush (M4 s8 fixer).
-    bool read_index(DcId id, std::vector<std::uint8_t>& px, int& w, int& h) const override;
-    // M4 s7 TETHER: the pens (stock pens are GetStockObject(id - kPenStock)); the line calls on
-    // the window DC take the pass's clip as the blits do.
-    PenId create_pen(int style, int width, std::uint32_t colorref) override;
-    PenId select_pen(DcId dc, PenId pen) override;
-    void delete_pen(PenId pen) override;
-    void move_to(DcId dc, int x, int y) override;
-    void line_to(DcId dc, int x, int y) override;
-
-private:
-    BrushId brush_id(HBRUSH h);
-    PenId pen_id(HPEN h);         // M4 s7 TETHER
-    HPEN hpen(PenId id) const;    // M4 s7 TETHER
-    PenId next_pen_ = 0x300;      // M4 s7 TETHER
-    // M4 s7 TETHER: the pens it created (owned, deleted with it or by delete_pen) and the ones a
-    // DC held before (known, borrowed, never deleted here).
-    std::map<PenId, platform::MaybeOwnedPen> pens_;
-    // The window DC with the pass's clip applied (SaveDC + IntersectClipRect), undone by
-    // unclip() (RestoreDC) [DESIGN ADR 0013].
-    HDC clip(DcId id, HDC d) const;
-    void unclip(DcId id, HDC d) const;
-    Rect16 clip_{};
-    bool clipped_ = false;
-    gfx::Gfx& gfx_;
-    DcId next_dc_ = 0x100;
-    BrushId next_brush_ = 0x200;
-    std::map<DcId, std::shared_ptr<gfx::Surface>> images_;
-    // The brushes it created (owned, deleted with it) and the ones it knows without owning
-    // (bind_brush: the HUD's METAL brush; brush_id: a brush a DC held before), borrowed.
-    std::map<BrushId, platform::MaybeOwnedBrush> brushes_;
-    // Whether the window DC or an image's DC has the brush selected.
-    bool brush_selected(HBRUSH brush) const;
-    // Ids given to delete_brush whose brush was still selected; their owners stay in brushes_.
-    std::set<BrushId> retired_brushes_;
-};
-#endif
 
 }  // namespace is::world

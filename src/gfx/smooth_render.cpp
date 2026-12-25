@@ -1,4 +1,4 @@
-// ISPACE.DLL ordinal 12, the smoothed 2x renderer (smooth_render.h). Portable except smooth_image.
+// ISPACE.DLL ordinal 12, the smoothed 2x renderer (smooth_render.h). Portable.
 //
 // Buffers follow the original's: rows bottom-up as in a DIB ("memory rows"), turned top-down only
 // for the returned picture. Every GlobalAlloc(GMEM_ZEROINIT) block is a zero-filled byte vector,
@@ -568,29 +568,5 @@ SmoothPicture smooth_for(Gfx& gfx, int id, const SmoothArgs& a, int dirs) {
     const fmt::Dib d = gfx.graphic_dib(id, 0, a.b1, a.b2, pm.kind(pal) != 0 ? 1 : 0, true);
     return smooth_loaded(d, pm, pal, a, dirs);
 }
-
-#ifdef _WIN32
-ImagePtr smooth_image(Gfx& gfx, const SmoothPicture& p) {
-    if (!p.ok() || p.bm_w <= 0 || p.bm_h <= 0) return nullptr;
-    // seg5:0x2080: the 8-bpp DIB with DIB_PAL_COLORS as a device bitmap [BYTES ISPACE.DLL
-    // seg7:0x4d75-0x4d84]: an index image of the indices.
-    ImagePtr src = gfx.create_image(p.side, p.side);
-    src->flush();
-    for (int y = 0; y < p.side; ++y)
-        std::memcpy(src->pixels() + static_cast<std::size_t>(src->stride()) * static_cast<std::size_t>(y),
-                    p.px.data() + static_cast<std::size_t>(p.side) * static_cast<std::size_t>(y),
-                    static_cast<std::size_t>(p.side));
-    ImagePtr dst = gfx.create_image(p.bm_w, p.bm_h);  // CreateCompatibleBitmap [BYTES ISPACE.DLL seg7:0x4d98-0x4db8]
-    SetStretchBltMode(dst->hdc(), COLORONCOLOR);       // [BYTES ISPACE.DLL seg7:0x4e22-0x4e28]
-    StretchBlt(dst->hdc(), 0, 0, p.dst_w, p.dst_h, src->hdc(), 0, 0, p.side, p.side,
-               SRCCOPY);  // 0x00CC0020 [BYTES ISPACE.DLL seg7:0x4e2d-0x4e5e]
-    dst->flush();
-    return dst;
-}
-
-ImagePtr smooth_bitmap(Gfx& gfx, int id, const SmoothArgs& a, int dirs) {
-    return smooth_image(gfx, smooth_for(gfx, id, a, dirs));
-}
-#endif
 
 }  // namespace is::gfx

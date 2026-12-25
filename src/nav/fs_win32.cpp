@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "nav/fs.h"
+#include "nav/fs_win32.h"
 #include "platform/handles_win32.h"
 #include "platform/text_win32.h"
 

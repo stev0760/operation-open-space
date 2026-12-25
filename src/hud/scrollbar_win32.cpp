@@ -1,7 +1,7 @@
 // The HUD scrollbar as a real SCROLLBAR control (ADR 0013 decision 5). Win32 only: the host
 // build compiles this file empty.
 #ifdef _WIN32
-#include "hud/scrollbar.h"
+#include "hud/scrollbar_win32.h"
 
 namespace is::hud {
 

@@ -2,7 +2,7 @@
 // "Directory records"): the model of listbox 0x65 that seg6:0x37ca fills, seg6:0x4f46 expands
 // and seg6:0x511c collapses, the row text and its three-digit suffix, the built-in rows and
 // their lock rules, the state digit seg6:0x3f4c, the directory records and the initial
-// selection. Portable; the window (src/nav/nav.cpp) mirrors the rows into the real listbox.
+// selection. Portable; the window (src/nav/nav_win32.cpp) mirrors the rows into the real listbox.
 //
 // The model is the listbox: rows() holds the item texts in listbox order, and every change is
 // also queued as a ListEdit (take_edits()) at the index the original's LB_ADDSTRING (sorted) or

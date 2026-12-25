@@ -356,10 +356,8 @@ std::string complete_dir(std::string t) {
 
 fs::path dir_path(const std::string& cp1252) {
     std::string s = cp1252;
-#ifndef _WIN32
-    for (char& c : s)
-        if (c == '\\') c = '/';
-#endif
+    for (char& c : s)  // changes nothing on Windows, whose separator it is
+        if (c == '\\') c = static_cast<char>(fs::path::preferred_separator);
     return assets::path_from_cp1252(s);
 }
 

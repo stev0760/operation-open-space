@@ -551,6 +551,7 @@ TEST_CASE("smooth golden: the scheme-12 designs that take seg7:0x4ee8 modes 0 an
 }
 
 #ifdef _WIN32
+#include "gfx/smooth_render_win32.h"
 TEST_CASE("smooth win32: the bitmap seg7:0x12d8 returns, through StretchBlt on index images") {
     Gfx g(nullptr);
     g.palette_create();

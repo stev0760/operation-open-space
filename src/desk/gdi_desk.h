@@ -1,6 +1,6 @@
 // The desk scene's Canvas on the renderer of src/gfx: the screen DC DGROUP:0x13dc is the
 // surface, the scene DC DGROUP:0x929a an image of the same size; every COLORREF goes through
-// Gfx::dc_colour (ADR 0007). Win32 only; the host preset builds an empty translation unit.
+// gfx::dc_colour (ADR 0007). Win32 only; the host preset builds an empty translation unit.
 #pragma once
 
 #ifdef _WIN32
@@ -16,6 +16,7 @@
 #include "gfx/gfx.h"
 #include "gfx/launch_ship.h"
 #include "gfx/pad.h"
+#include "gfx/surface_win32.h"
 #include "platform/handles_win32.h"
 
 namespace is::desk {
@@ -99,7 +100,7 @@ public:
 private:
     gfx::Gfx* g() const { return gfx_(); }
     HDC screen() const;
-    HDC scene_dc() const { return scene_ ? scene_->hdc() : nullptr; }
+    HDC scene_dc() const { return scene_ ? gfx::surface_dc(*scene_) : nullptr; }
     void frame34(HDC d, int x, int y, int w, int h, int style);  // ordinal 34 on `d`
     // seg15:0x9e6's frames from the square DGROUP:0x92b2 for size s; returns s.
     int build_frames(int s);

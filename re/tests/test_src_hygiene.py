@@ -7,6 +7,7 @@ not a finding. A new rule adds a test function, and an allow-list of its own whe
 one: `{(file, name): reason}`, checked with `check()`, which also fails on an entry that no
 longer matches anything.
 """
+import posixpath
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -180,8 +181,6 @@ def repeated_bodies(files: dict[str, str]) -> list[tuple[str, int, str]]:
 _OWN_LINKS = "returns its own file's g_links, an object of its own type"
 _OWN_STATE = "returns its own file's g_state, an object of its own type"
 _OWN_SLOT = "a slot of its own: the static inside is another object in each"
-_COMMAND_LINE = "a stand-in for the unported DEMO and PLAY command lines, which gives 0"
-_HOST_STUB = "the host build's empty watch window (watch_win32.cpp has the real one)"
 # (file, function): why the equal bodies are not one helper written twice.
 REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
     ("src/hud/program.cpp", "links"): _OWN_LINKS,
@@ -192,10 +191,6 @@ REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
     ("src/world/player_tick.cpp", "player_tick_state"): _OWN_STATE,
     ("src/app/wndproc.cpp", "children_invalidated"): _OWN_SLOT,
     ("src/world/wave_end.cpp", "hall_entry_slot"): _OWN_SLOT,
-    ("src/dialogs/hooks.cpp", "nav_command_line"): _COMMAND_LINE,
-    ("src/hud/watch.cpp", "watch_key"): _HOST_STUB,
-    ("src/hud/watch.cpp", "smart_rows_count"): _HOST_STUB,
-    ("src/hud/watch.cpp", "watch_windows"): _HOST_STUB,
 }
 
 
@@ -212,8 +207,40 @@ def test_the_body_scan_finds_a_copy_and_tells_different_bodies_apart():
     assert repeated_bodies({"a.h": long + long}) == []  # two files, not one
 
 
+# The Win32 layer by name: src/app/, src/platform/, *_win32.*, gdi_*.*, *_gdi.* and the hooks files.
+WIN32_LAYER = re.compile(
+    r"^src/(?:app|platform)/"
+    r"|/(?:\w+_win32|gdi_\w+|\w+_gdi|(?:\w+_)?hooks)\.(?:cpp|h)$")
+# The host's twins at the end of a file of the layer, after `#else  // the host`: stubs that give
+# nothing and share their one-line bodies. A body over several lines there is read like any other.
+_HOST_PART = re.compile(r"^#else  // the host\b[^\n]*\n(.*?)^#endif", re.MULTILINE | re.DOTALL)
+_ONE_LINE_STUB = re.compile(r"^[^\s{}#/][^{};]*\{(?:[^{}\n]|\{[^{}\n]*\})*\}", re.MULTILINE)
+
+
+def without_host_stubs(name: str, text: str) -> str:
+    """`text` without the host's one-line stubs in a file of the Win32 layer, its line numbers kept."""
+    if not WIN32_LAYER.search(name):
+        return text
+
+    def blank(m: re.Match) -> str:
+        return "\n" * m.group().count("\n")
+
+    return _HOST_PART.sub(lambda m: _ONE_LINE_STUB.sub(blank, m.group()), text)
+
+
+def test_only_the_one_line_stubs_of_a_host_part_are_left_out():
+    stub = "int f(int a,\n      int b) { return {}; }\n"
+    copy = "int g(int v) {\n    if (v) { v = 1; }\n    return v;\n}\n"
+    text = f"#ifdef _WIN32\nint f() {{ return h(); }}\n#else  // the host\n{stub}{copy}#endif  // _WIN32\nint h();\n"
+    left = without_host_stubs("src/hud/watch_win32.cpp", text)
+    assert left == text.replace(stub, "\n\n")
+    assert without_host_stubs("src/hud/watch.cpp", text) == text
+    assert repeated_bodies({"src/hud/watch_win32.cpp": left, "src/hud/watch.cpp": copy}) == [
+        ("src/hud/watch_win32.cpp", 6, "g"), ("src/hud/watch.cpp", 1, "g")]
+
+
 def test_no_function_body_is_defined_in_two_files():
-    files = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in code_files()}
+    files = {name: without_host_stubs(name, (REPO_ROOT / name).read_text(encoding="utf-8")) for name in code_files()}
     read = {(f, name) for f, text in files.items() for _line, name, _body in function_bodies(text)}
     assert {("src/base/arith16.h", "lo16"), ("src/world/pilot_guards.h", "ship_or_zero")} <= read
     check(repeated_bodies(files), REPEATED_BODIES_ALLOWED,
@@ -417,7 +444,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
     }),
     **_names(_READER, {
         "src/desk/hooks.cpp": "byte_07 byte_08 byte_19 byte_1a",
-        "src/dialogs/dialogs.cpp": "byte_07 byte_08 byte_1a",
+        "src/dialogs/dialogs_win32.cpp": "byte_07 byte_08 byte_1a",
         "src/formats/records.cpp": "byte_50 byte_51 dword_5c dword_60",
         "src/formats/records.h": "byte_50 byte_51 dword_5c dword_60",
         "src/formats/ships.cpp": "byte_07 byte_08 byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f word_15 word_17",
@@ -645,3 +672,117 @@ def test_no_function_body_is_over_150_lines():
         "the scan reads no member function: mend body_lengths"
     check(long_bodies(code_files(), BODY_LINES), LONG_BODIES_ALLOWED,
           "a function body over 150 lines; split it into named steps")
+
+
+# ---- the platform stays at the edge (CLAUDE.md, "Maintainability")
+
+# WIN32_LAYER above names the layer's files.
+# The headers of src/platform/ that logic may include: they name no Win32 type and include no
+# header of Windows or of the rest of the layer.
+PORTABLE_PLATFORM = re.compile(r"^src/platform/(?!\w+_win32\.h$)\w+\.h$")
+# A build test and a Win32 type: what only the layer may hold.
+PLATFORM_TEST = re.compile(
+    r"\b(?:_WIN32|_WIN64|WIN32|__MINGW32__|__MINGW64__|_MSC_VER|__WINE__|__linux__|__unix__|__CYGWIN__"
+    r"|_WIN32_WINNT|WINVER|UNICODE|_UNICODE|__has_include)\b")
+WIN32_TYPE = re.compile(
+    r"\b(?:HWND|HDC|HINSTANCE|HMODULE|HANDLE|HBITMAP|HBRUSH|HPEN|HFONT|HRGN|HICON|HCURSOR|HMENU|HACCEL"
+    r"|HPALETTE|HGDIOBJ|HHOOK|HGLOBAL|HRSRC|HWAVEOUT|HMIDIOUT|HRESULT|COLORREF|BOOL|WORD|DWORD|DWORD_PTR"
+    r"|UINT|UINT_PTR|LONG_PTR|WPARAM|LPARAM|LRESULT|INT_PTR|WNDPROC|DLGPROC|RECT|POINT|SIZE|MSG|PAINTSTRUCT"
+    r"|BITMAPINFO|BITMAPINFOHEADER|RGBQUAD|WNDCLASSW|WNDCLASSEXW|DRAWITEMSTRUCT|MEASUREITEMSTRUCT"
+    r"|CREATESTRUCTW|LPSTR|LPWSTR|LPCSTR|LPCWSTR|WINAPI|CALLBACK"
+    r"|ACCEL|BYTE|CBT_CREATEWNDW|DLGTEMPLATE|FARPROC|INT|JOYINFO|LARGE_INTEGER|LONG|MCI_GENERIC_PARMS"
+    r"|MCI_OPEN_PARMSW|MCI_PLAY_PARMS|MCI_SEEK_PARMS|MCI_SET_PARMS|MCI_STATUS_PARMS|MENUTEMPLATEW|MINMAXINFO"
+    r"|MMRESULT|OPENFILENAMEW|PWSTR|SHELLEXECUTEINFOW|TEXTMETRICW|ULARGE_INTEGER|ULONGLONG|WAVEFORMATEX"
+    r"|WAVEHDR|WAVEOUTCAPSA|WIN32_FIND_DATAW)\b")
+# An include: what follows the word, over a continued line too.
+_INCLUDE = re.compile(r"^[ \t]*#[ \t]*include\b((?:\\\n|[^\n])*)", re.MULTILINE)
+_STANDARD_HEADER = re.compile(r"<\w+>")  # C++'s own headers have no suffix; every <....h> is the system's
+_OWN_HEADER = re.compile(r'"([^"]+)"')
+# The headers of third_party/ and of the build that the logic includes.
+THIRD_PARTY_HEADERS = {"opl3.h", "tsf.h", "audio/fatman_2op_wopl.h"}
+# (file, name): why the logic needs it. Empty: the logic compiles the same text on every platform.
+PLATFORM_IN_LOGIC_ALLOWED: dict[tuple[str, str], str] = {}
+
+
+def _uncommented(text: str) -> str:
+    """`text` without its comments; the literals, an include's path among them, and the lines kept."""
+    return _NOT_CODE.sub(lambda m: " " + "\n" * m.group().count("\n") if m.group().startswith("/") else m.group(),
+                         text)
+
+
+def _logic_may_include(name: str, included: str, texts: dict[str, str]) -> bool:
+    """Whether the file `name` outside the Win32 layer may include `included`, the text after the
+    word: a C++ header, a third-party one, or a file of `texts` that is itself outside the layer."""
+    if _STANDARD_HEADER.fullmatch(included):
+        return True
+    own = _OWN_HEADER.fullmatch(included)
+    if not own:
+        return False
+    beside, from_src = (posixpath.normpath(f"{top}/{own.group(1)}") for top in (posixpath.dirname(name), "src"))
+    path = beside if beside in texts else from_src
+    if path in texts:
+        return not WIN32_LAYER.search(path) or bool(PORTABLE_PLATFORM.search(path))
+    return own.group(1) in THIRD_PARTY_HEADERS
+
+
+def platform_in_logic(texts: dict[str, str]) -> list[tuple[str, int, str]]:
+    """(file, line, name) of everything of Windows in the files of src/ outside the Win32 layer, and
+    of the Windows types and the includes that logic may not have in the portable headers of
+    src/platform/. `texts` holds the files whole."""
+    found = []
+    for name, text in texts.items():
+        portable = PORTABLE_PLATFORM.search(name)
+        if not name.startswith("src/") or (WIN32_LAYER.search(name) and not portable):
+            continue
+        code, directives = code_only(text), _uncommented(text)
+
+        def line(where: str, m: re.Match) -> int:
+            return where.count("\n", 0, m.start()) + 1
+
+        for m in _INCLUDE.finditer(directives):
+            included = m.group(1).replace("\\\n", " ").strip()
+            if not _logic_may_include(name, included, texts):
+                found.append((name, line(directives, m), included.strip('<>"')))
+        found += [(name, line(code, m), m.group()) for m in WIN32_TYPE.finditer(code)]
+        if not portable:
+            found += [(name, line(code, m), m.group()) for m in PLATFORM_TEST.finditer(code)]
+    return found
+
+
+def test_the_platform_scan_tells_the_layer_from_the_logic():
+    bad = ('// HWND in a comment, "_WIN32"\n#ifdef _WIN32\n#include <windows.h>\n#endif\n'
+           '#include "gfx/gfx_win32.h"\n#include "platform/unique_file.h"\nHWND w; const char* s = "HDC";\n')
+    portable = {"src/platform/unique_file.h": "#include <cstdio>\n"}
+    names = [(line, name) for _f, line, name in platform_in_logic({"src/nav/tree.h": bad, **portable})]
+    assert sorted(names) == [(2, "_WIN32"), (3, "windows.h"), (5, "gfx/gfx_win32.h"), (7, "HWND")]
+    for layer in ("src/app/main.cpp", "src/nav/fs_win32.h", "src/intro/gdi_canvas.h", "src/desk/scene_gdi.cpp",
+                  "src/hud/hooks.cpp", "src/world/flight_hooks.h", "src/platform/text_win32.h"):
+        assert platform_in_logic({layer: bad}) == [], layer
+    assert {name for _f, _line, name in platform_in_logic({"src/platform/unique_file.h": bad})} == {
+        "windows.h", "gfx/gfx_win32.h", "HWND"}
+    for logic in ("src/hud/hud.cpp", "src/gfx/font.h", "src/world/win32.cpp", "src/nav/gdi.h"):
+        assert platform_in_logic({logic: bad}), logic
+
+
+def test_the_platform_scan_reads_every_form_of_include():
+    def found(name: str, text: str) -> list[str]:
+        others = {"src/app/app.h": "", "src/nav/fs.h": "", "src/platform/handles_win32.h": "",
+                  "src/platform/unique_handle.h": ""}
+        return [what for _f, _line, what in platform_in_logic({**others, name: text})]
+
+    for good in ("<vector>", '"nav/fs.h"', '"fs.h"', '"../nav/fs.h"', '"platform/unique_handle.h"', '"opl3.h"'):
+        assert found("src/nav/tree.h", f"#include {good}  // why\n") == [], good
+    for bad in ("<knownfolders.h>", "<Windows.h>", '"windows.h"', "SYS", '"../app/app.h"', '"app/app.h"',
+                "\\\n<windows.h>"):
+        assert len(found("src/nav/tree.h", f"#include {bad}\n")) == 1, bad
+    # A portable header of src/platform/ passes nothing of the layer on; its own build test is allowed.
+    chain = '#ifdef _WIN32\n#include "platform/handles_win32.h"\n#include "app/app.h"\n#endif\n'
+    assert found("src/platform/process_env.h", chain) == ["platform/handles_win32.h", "app/app.h"]
+    assert found("src/nav/tree.h", "#ifndef __linux__\nWAVEHDR h;\n#endif\n") == ["WAVEHDR", "__linux__"]
+    assert found("src/nav/tree.h", "#if __has_include(<windows.h>)\n#endif\n") == ["__has_include"]
+
+
+def test_windows_stays_in_the_win32_layer():
+    files = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in code_files()}
+    check(platform_in_logic(files), PLATFORM_IN_LOGIC_ALLOWED,
+          "Windows outside the Win32 layer; move it behind a function or a file of the layer")

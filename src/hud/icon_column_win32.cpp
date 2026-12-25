@@ -1,4 +1,4 @@
-// The IS_ICON column window (icon_column.h). Win32 only: the host build compiles this file
+// The IS_ICON column window (icon_column_win32.h). Win32 only: the host build compiles this file
 // empty.
 //
 // The column draws into its own 8-bit index image with the GDI calls of seg7:0x64ac and
@@ -7,16 +7,16 @@
 // 0007 decision 3) [DESIGN]. The window keeps the original's pixel sizes; the main window's
 // ADR 0006 factor is not applied to it [DESIGN].
 #ifdef _WIN32
-#include "hud/icon_column.h"
-#include "hud/wave.h"
+#include "hud/icon_column_win32.h"
+#include "hud/wave_win32.h"
 
 #include <array>
 #include <string>
 #include <memory>
 
 #include "app/app.h"
-#include "gfx/present.h"
-#include "gfx/surface.h"
+#include "gfx/present_win32.h"
+#include "gfx/surface_win32.h"
 #include "hud/focus_win32.h"
 #include "hud/target.h"
 #include "platform/handles_win32.h"
@@ -92,19 +92,19 @@ void draw_row(HDC dc, int i, int flag) {
     in.icon.flame_frame = ic.flame_frame;
     in.icon.shattered = ic.shattered;
     in.kind = target_kind(0, i);       // seg13:0x371c: 0 for pool 0 (M4 s2 DISPLAY)
-    fill_fragment_inputs(i, in);       // seg13:0x5f49's inputs (hud/wave.h)
+    fill_fragment_inputs(i, in);       // seg13:0x5f49's inputs (hud/wave_win32.h)
     const CellPlan p = plan_cell(in, g_glint[static_cast<std::size_t>(i)]);
     if (p.clear) PatBlt(dc, p.clear_x, p.clear_y, p.clear_size, p.clear_size, BLACKNESS);
     // The glint (seg13:0x5460, seg13:0x54da) is not drawn [OPEN]; with flag 1 it never runs.
     gfx::ImagePtr strip = world::icon_strip();
     if (p.picture && p.slot == 0xd && strip) {
         SetStretchBltMode(dc, COLORONCOLOR);  // seg13:0x5c98
-        StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, strip->hdc(), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
+        StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, gfx::surface_dc(*strip), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
     } else if (p.picture && p.slot >= world::kIconOwnSlot && p.slot < world::kIconOwnSlot + world::kIconRecords) {
         // A burning icon's own image, slot 14 + i (hud/icon_images.h) [BYTES seg13:0x5d5b-0x5d9b] (M4 s5 ICONS).
         if (gfx::ImagePtr own = world::slot_image(p.slot)) {
             SetStretchBltMode(dc, COLORONCOLOR);
-            StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, own->hdc(), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
+            StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, gfx::surface_dc(*own), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
         }
     }
     // A shattered icon's four quarters [BYTES seg13:0x5f49-0x6057] (M4 s2 DISPLAY).
@@ -114,7 +114,7 @@ void draw_row(HDC dc, int i, int flag) {
                 PatBlt(dc, q.x, q.y, q.side, q.side, BLACKNESS);  // seg13:0x604b
             } else if (gfx::ImagePtr f = fragment_image(q.frag)) {
                 SetStretchBltMode(dc, COLORONCOLOR);
-                StretchBlt(dc, q.x, q.y, q.side, q.side, f->hdc(), p.frag_sx, p.frag_sx, p.frag_size, p.frag_size,
+                StretchBlt(dc, q.x, q.y, q.side, q.side, gfx::surface_dc(*f), p.frag_sx, p.frag_sx, p.frag_size, p.frag_size,
                            SRCCOPY);  // seg13:0x5ffe
             }
         }
@@ -145,7 +145,7 @@ bool ensure_image() {
 int paint_rows(int flag, int row) {
     if (!g_wnd) return 1;  // seg7:0x64b9-0x64c3
     if (ensure_image()) {
-        HDC dc = g_image->hdc();
+        HDC dc = gfx::surface_dc(*g_image);
         if (row == -1) {
             for (int i = 0; i < world::current().icons_c; ++i) draw_row(dc, i, flag);  // seg7:0x6500-0x653a
         } else {
@@ -194,7 +194,7 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (ensure_image()) {
                 RECT rc{};
                 GetClientRect(hwnd, &rc);
-                PatBlt(g_image->hdc(), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg7:0x6365
+                PatBlt(gfx::surface_dc(*g_image), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg7:0x6365
                 more = paint_rows(1, -1);                                      // seg7:0x6372
                 present(paint.get());
             }

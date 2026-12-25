@@ -13,7 +13,7 @@
 
 #include "assets/asset_store.h"
 #include "doctest.h"
-#include "gfx/gfx.h"
+#include "gfx/gfx_win32.h"
 #include "gfx/palette_message.h"
 #include "platform/handles_win32.h"
 #include "shell/game_state.h"
@@ -102,22 +102,22 @@ TEST_CASE("gfx win32: palette sequence, PatBlt and font on the surface, presente
     g.palette_scheme(8, 2);
     g.blacken();
 
-    HDC dc = g.dc();
+    HDC dc = is::gfx::surface_dc(g);
     // a plain RGB brush lands on the static red, 249
     {
-        const is::platform::UniqueBrush red(CreateSolidBrush(g.dc_colour(RGB(255, 0, 0))));
+        const is::platform::UniqueBrush red(CreateSolidBrush(is::gfx::dc_colour(g, RGB(255, 0, 0))));
         const is::platform::SelectGuard selected(dc, red.get());
         PatBlt(dc, 10, 20, 30, 5, PATCOPY);
     }
     // a palette entry by PALETTEINDEX: scheme 8's first entry, 103
     {
-        const is::platform::UniqueBrush p103(CreateSolidBrush(g.dc_colour(0x01000067)));
+        const is::platform::UniqueBrush p103(CreateSolidBrush(is::gfx::dc_colour(g, 0x01000067)));
         const is::platform::SelectGuard selected(dc, p103.get());
         PatBlt(dc, 100, 100, 4, 4, PATCOPY);
     }
     // font 0, align 0, green: "A1" at (200, 50); then font 2 right-aligned
-    g.font_text(0, 0, 0x0000FF00, 200, 50, "A1");
-    g.font_text(2, 2, 0x0000FFFF, 300, 150, "1 ");
+    is::gfx::font_text(g, 0, 0, 0x0000FF00, 200, 50, "A1");
+    is::gfx::font_text(g, 2, 2, 0x0000FFFF, 300, 150, "1 ");
     g.surface().flush();
 
     const Surface& s = g.surface();
@@ -143,7 +143,7 @@ TEST_CASE("gfx win32: palette sequence, PatBlt and font on the surface, presente
 
     // present into a 1203 x 801 "client": 2 x 2 blocks, the spare column and row black
     Target t(1203, 801);
-    REQUIRE(g.present_dc(t.dc, 1203, 801, true));
+    REQUIRE(is::gfx::present_dc(g, t.dc, 1203, 801, true));
     CHECK(t.at(20, 40) == 0xff0000);
     CHECK(t.at(21, 41) == 0xff0000);
     CHECK(t.at(79, 49) == 0xff0000);
@@ -153,19 +153,19 @@ TEST_CASE("gfx win32: palette sequence, PatBlt and font on the surface, presente
     CHECK(t.at(1202, 5) == 0x000000);
     CHECK(t.at(5, 800) == 0x000000);
     // nothing changed: no conversion and, without force, no blit
-    CHECK_FALSE(g.present_dc(t.dc, 1203, 801, false));
+    CHECK_FALSE(is::gfx::present_dc(g, t.dc, 1203, 801, false));
     // a palette change alone recolours the presented pixels; the indices stay
     g.palette_save(0, 1);  // blanks 10-245
-    REQUIRE(g.present_dc(t.dc, 1203, 801, false));
+    REQUIRE(is::gfx::present_dc(g, t.dc, 1203, 801, false));
     CHECK(t.at(200, 200) == 0x000000);
     CHECK(t.at(20, 40) == 0xff0000);  // a static colour does not change
     g.palette_restore(0);
-    g.present_dc(t.dc, 1203, 801, false);
+    is::gfx::present_dc(g, t.dc, 1203, 801, false);
     CHECK(t.at(200, 200) == kSchemes10[7][0].rgb());
 
     // ordinal 34 and 35 on the surface: style 0 is black with a light grey right edge
-    g.frame(400, 300, 20, 10, 0);
-    g.bar(450, 300, 100, 10, 50);
+    is::gfx::draw_frame(g, 400, 300, 20, 10, 0);
+    is::gfx::draw_bar(g, 450, 300, 100, 10, 50);
     g.surface().flush();
     CHECK(s.at(410, 305) == 0);
     CHECK(s.at(420, 305) == 7);    // c0c0c0
@@ -187,7 +187,7 @@ TEST_CASE("gfx win32: images keep indices through blits as the palette changes")
     im->pixels()[1] = 10;
     im->pixels()[2] = 255;
     // indices copy as they are between the image and the surface, duplicates or not
-    BitBlt(g.dc(), 0, 0, 8, 8, im->hdc(), 0, 0, SRCCOPY);
+    BitBlt(is::gfx::surface_dc(g), 0, 0, 8, 8, is::gfx::surface_dc(*im), 0, 0, SRCCOPY);
     g.surface().flush();
     CHECK(g.surface().at(0, 0) == 150);
     CHECK(g.surface().at(1, 0) == 10);
@@ -195,12 +195,12 @@ TEST_CASE("gfx win32: images keep indices through blits as the palette changes")
     // after a palette change too, which leaves every colour table as it was
     g.palette_scheme(8, 0);
     RGBQUAD tab[256];
-    REQUIRE(GetDIBColorTable(im->hdc(), 0, 256, tab) == 256);
+    REQUIRE(GetDIBColorTable(is::gfx::surface_dc(*im), 0, 256, tab) == 256);
     for (int i = 0; i < 256; ++i) {
         CAPTURE(i);
         CHECK(Rgb{tab[i].rgbRed, tab[i].rgbGreen, tab[i].rgbBlue} == index_table()[i]);
     }
-    BitBlt(g.dc(), 0, 1, 8, 1, im->hdc(), 0, 0, SRCCOPY);
+    BitBlt(is::gfx::surface_dc(g), 0, 1, 8, 1, is::gfx::surface_dc(*im), 0, 0, SRCCOPY);
     g.surface().flush();
     CHECK(g.surface().at(0, 1) == 150);
     CHECK(g.surface().at(1, 1) == 10);
@@ -208,15 +208,15 @@ TEST_CASE("gfx win32: images keep indices through blits as the palette changes")
     ImagePtr m = g.mask(*im);
     CHECK(m->at(0, 0) == 0);
     CHECK(m->at(3, 0) == 1);
-    PatBlt(g.dc(), 0, 2, 8, 1, WHITENESS);
-    BitBlt(g.dc(), 0, 2, 8, 1, m->hdc(), 0, 0, SRCAND);
+    PatBlt(is::gfx::surface_dc(g), 0, 2, 8, 1, WHITENESS);
+    BitBlt(is::gfx::surface_dc(g), 0, 2, 8, 1, is::gfx::surface_dc(*m), 0, 0, SRCAND);
     g.surface().flush();
     CHECK(g.surface().at(0, 2) == 0);
     CHECK(g.surface().at(3, 2) == 255);
     // a mirrored StretchBlt with negative extents (ordinal 2's turned cells)
     ImagePtr src = g.create_image(4, 4);
     src->pixels()[0] = 77;  // (0, 0)
-    StretchBlt(g.dc(), 13, 13, -4, -4, src->hdc(), 0, 0, 4, 4, SRCCOPY);
+    StretchBlt(is::gfx::surface_dc(g), 13, 13, -4, -4, is::gfx::surface_dc(*src), 0, 0, 4, 4, SRCCOPY);
     g.surface().flush();
     CHECK(g.surface().at(13, 13) == 77);
     CHECK(g.surface().at(10, 10) == 0);
@@ -239,7 +239,7 @@ TEST_CASE("gfx win32: golden: ALPHABET text and the logo strip") {
     REQUIRE(g.alphabet() != nullptr);
     g.blacken();
     // "I" in font 0: some glyph pixels in green, none outside the 18 x 20 cell
-    g.font_text(0, 0, 0x0000FF00, 10, 10, "I");
+    is::gfx::font_text(g, 0, 0, 0x0000FF00, 10, 10, "I");
     g.surface().flush();
     int green = 0, other = 0;
     for (int y = 0; y < 40; ++y)
@@ -253,7 +253,7 @@ TEST_CASE("gfx win32: golden: ALPHABET text and the logo strip") {
     CHECK(green < 1000);
     CHECK(other == 0);
 
-    ImagePtr strip = g.logo_strip();
+    ImagePtr strip = is::gfx::logo_strip(g);
     REQUIRE(strip != nullptr);
     CHECK(strip->width() == 650);
     CHECK(strip->height() == 52);
@@ -298,9 +298,9 @@ TEST_CASE("gfx win32: the emulated palette message erases to black, after the st
     const auto fill = [&g](int index) {
         {
             const is::platform::UniqueBrush b(
-                CreateSolidBrush(g.dc_colour(0x01000000u | static_cast<unsigned>(index))));
-            const is::platform::SelectGuard selected(g.dc(), b.get());
-            PatBlt(g.dc(), 0, 0, 640, 480, PATCOPY);
+                CreateSolidBrush(is::gfx::dc_colour(g, 0x01000000u | static_cast<unsigned>(index))));
+            const is::platform::SelectGuard selected(is::gfx::surface_dc(g), b.get());
+            PatBlt(is::gfx::surface_dc(g), 0, 0, 640, 480, PATCOPY);
         }
         g.surface().flush();
     };
@@ -359,7 +359,7 @@ TEST_CASE("gfx win32: the emulated palette message erases to black, after the st
 
     // presented: the window shows black (index 0 is the static black)
     Target t(640, 480);
-    REQUIRE(g.present_dc(t.dc, 640, 480, true));
+    REQUIRE(is::gfx::present_dc(g, t.dc, 640, 480, true));
     CHECK(t.at(5, 5) == 0x000000);
     CHECK(t.at(639, 479) == 0x000000);
 }

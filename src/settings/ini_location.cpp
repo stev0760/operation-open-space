@@ -51,10 +51,8 @@ fs::path ini_directory(const fs::path& ini) {
 fs::path path_from_ini(const std::string& cp1252) {
     if (cp1252.empty()) return {};
     std::u16string w = fmt::cp1252_to_utf16(cp1252);
-#ifndef _WIN32
-    for (char16_t& c : w)
-        if (c == u'\\') c = u'/';
-#endif
+    for (char16_t& c : w)  // changes nothing on Windows, whose separator it is
+        if (c == u'\\') c = static_cast<char16_t>(fs::path::preferred_separator);
     return fs::path(w);
 }
 
