@@ -5,13 +5,30 @@
 // defined in world_parts.cpp, the one file that needs this header. Portable, no Win32.
 #pragma once
 
+#include <cstdint>
+
+#include "briefing/debriefing.h"
 #include "world/ambulance.h"
+#include "world/cheats.h"
+#include "world/commands.h"
 #include "world/defender_mover.h"
+#include "world/defenders.h"
+#include "world/design_words.h"
+#include "world/effects.h"
 #include "world/law.h"
+#include "world/lightning.h"
+#include "world/missile.h"
 #include "world/pilot_steer.h"
+#include "world/player_tick.h"
 #include "world/purchases.h"
 #include "world/relations.h"
+#include "world/rescale.h"
+#include "world/roster_build.h"
+#include "world/shift.h"
+#include "world/shots.h"
+#include "world/tether.h"
 #include "world/viruses.h"
+#include "world/visit.h"
 
 namespace is::world {
 
@@ -30,6 +47,23 @@ struct WorldParts {
     SteerGlobals steer;
     VirusState viruses;
     DefenderMoverState defender_mover;
+    DefenderTable defenders;
+    CheatState cheats;
+    CommandWords commands;
+    MissileState missiles;
+    BoltState bolt;
+    EffectState effects;
+    ShotState shots;
+    TetherState tethers;
+    PlayerTickState player_tick;
+    RosterWords roster;
+    RosterSide roster_side;
+    ShiftWords shift;
+    std::int16_t shield_direction = 0;  // DGROUP:0x9522 (input.h shield_direction)
+    SizeSession size_session;
+    VisitState visit;
+    briefing::RelationsSnapshot relations_at_start;
+    DesignStore designs;
 };
 
 }  // namespace is::world

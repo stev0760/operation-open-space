@@ -146,11 +146,12 @@ struct EffectState {
     std::int16_t colour_offset_step = 1;
     std::uint32_t colour_offset_time = 0;
 };
-// The program's one EffectState (DGROUP lives once).
-EffectState& effect_state();
+// The World's EffectState.
+EffectState& effect_state(World& w);
+const EffectState& effect_state(const World& w);
 // Its pod record DGROUP:0x8560 + 0x34·rec (death.h fill_pod); outside the kPodRecords a zeroed
 // scratch record [DESIGN].
-PodRecord& pod_record(int rec);
+PodRecord& pod_record(World& w, int rec);
 
 // The DGROUP words the routines read that the World does not hold.
 struct EffectWords {
@@ -206,7 +207,7 @@ struct EffectCtx {
     std::int16_t* collider_pool = nullptr;   // DGROUP:0x943a/0x943c: the colliding party the
     std::int16_t* collider_rec = nullptr;    //   blast sets before its dispatcher call
     // The weapon words DGROUP:0x2f54 seg12:0x274a reads for a pool-6 record; null reads the
-    // program's (missile.h missile_state) (M4 s2 MISSILE).
+    // World's (missile.h missile_state) (M4 s2 MISSILE).
     const WeaponWords* weapons = nullptr;
     // DGROUP:0xb0c, the dispatcher's word (CollideGlobals::hit_alerts): the blast sets it to 0 around
     // its dispatcher call when the entry's frame counter is not 0, so the dispatcher skips the
@@ -215,7 +216,7 @@ struct EffectCtx {
     // nothing.
     std::int16_t* hit_alerts = nullptr;
     // The shot slots DGROUP:0x6098 whose per-sub-step velocity +0x70/+0x72 seg8:0x9694 reads for
-    // the gun's spark (shots.h); null reads the program's shot_state() (M4 s5 EFFECTS).
+    // the gun's spark (shots.h); null reads the World's shot_state() (M4 s5 EFFECTS).
     ShotState* shots = nullptr;
 };
 

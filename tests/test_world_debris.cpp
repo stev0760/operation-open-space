@@ -215,7 +215,6 @@ struct WingRig {
     RecordingBlitter out;
     ImageSlotTable images{};
     WingRig() {
-        reset_design_words();
         clear_sheet_copies();
         w.size = 1;
         w.shift = 3;
@@ -229,7 +228,7 @@ struct WingRig {
         o.frame = 0;
         DesignWordSet d;
         d.wing_band = 5;
-        set_design_words(0, d);
+        set_design_words(w, 0, d);
         SheetPixels px;
         px.w = 16 * 33 + 17 * 5;
         px.h = 2 * 38 + 5;
@@ -297,6 +296,5 @@ TEST_CASE("debris: seg8:0x2cd8's picture part, the debris path and the cut alone
     CHECK(qc->index[static_cast<std::size_t>(5 + 3) * qc->w + 5 + 22] == 0);
     for (auto& e : q.t) e.counter = 3;  // a full table
     CHECK_FALSE(wing_picture(q.w, q.t, &q.out, &q.images, 0, 1, true));
-    reset_design_words();
     clear_sheet_copies();
 }

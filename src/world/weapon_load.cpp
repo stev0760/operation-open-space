@@ -51,7 +51,7 @@ void set_weapon_image(WeaponImageHook hook) { image_hook() = std::move(hook); }
 const WeaponImageHook& weapon_image() { return image_hook(); }
 
 WeaponLoad load_weapon_program(World& wd, int ship, int w) {
-    return load_weapon(wd, missile_state().words, ship, w, image_hook());
+    return load_weapon(wd, missile_state(wd).words, ship, w, image_hook());
 }
 
 }  // namespace is::world

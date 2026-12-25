@@ -88,8 +88,8 @@ static_assert(offsetof(Defender, state) == kDefenderBaseOffset + defw::kState &&
                   offsetof(Defender, target_rec) == kDefenderBaseOffset + defw::kTargetRec,
               "the defender offsets name the entry's members");
 
-// The table DGROUP:0x52ec and the DGROUP words of the defenders' routines that World does not
-// hold. One per program (DGROUP lives once): defender_table().
+// The table DGROUP:0x52ec and the DGROUP words of the defenders' routines that no other
+// part of the World holds: defender_table().
 struct DefenderTable {
     std::array<Defender, kDefenderEntries> e{};
     // DGROUP:0x57a0 (dword): now + 500 at every defender hit (seg8:0x95f2); the mover reverses the
@@ -107,8 +107,9 @@ struct DefenderTable {
 private:
     mutable Defender scratch_{};  // what at() gives outside the entries, zeroed at each such access
 };
-// The program's table.
-DefenderTable& defender_table();
+// The World's table.
+DefenderTable& defender_table(World& w);
+const DefenderTable& defender_table(const World& w);
 
 // ---- the routines (defenders.md 1, 4, 5)
 
@@ -241,11 +242,11 @@ void ship_defenders_tick(World& w, DefenderTable& t, const TargetChange& change 
 // ---- the program's calls (the integrator's one-line bindings)
 struct CollideCtx;
 struct UpdateCtx;
-// collide.cpp call_on_damage's pool-2 case (kDamagePool2): seg8:0x95f2 on the program's table,
+// collide.cpp call_on_damage's pool-2 case (kDamagePool2): seg8:0x95f2 on the World's table,
 // with the collision host's sound and erase (PatBlt BLACKNESS on DGROUP:0x13dc) and x.g.now.
 std::int16_t defender_on_damage(CollideCtx& x, int pool, int rec, std::int16_t a);
 // UpdateHost::launch_defenders / launch_warning's bodies: the launch and the warning on the frame's World
-// (UpdateHost::frame_world), the program's table, the host's sound, DGROUP:0x92e8 from
+// (UpdateHost::frame_world), its table, the host's sound, DGROUP:0x92e8 from
 // WaveGlobals::demons_gate, DGROUP:0x1048 and DGROUP:0x914e from FrameGlobals. Nothing without a
 // frame World.
 void launch_defenders(UpdateCtx& c);

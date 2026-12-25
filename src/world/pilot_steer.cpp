@@ -53,7 +53,7 @@ void SteerHost::touch(int ship, std::int16_t pool_rec) { linked_missile_host().t
 Point16 SteerHost::to_screen(std::int16_t x, std::int16_t y) { return linked_missile_host().to_screen(x, y); }
 void SteerHost::seg13_4eec(int ship, int v) { linked_missile_host().seg13_4eec(ship, v); }
 void SteerHost::launch(World& world, WaveGlobals& g, shell::Rng& rng, int ship, int pool, int weapon) {
-    MissileCtx mc{world, g, missile_state(), linked_missile_host(), rng};
+    MissileCtx mc{world, g, missile_state(world), linked_missile_host(), rng};
     ::is::world::launch(mc, ship, pool, weapon);  // seg11:0x7c12 [BYTES seg11:0x7c12]
 }
 void SteerHost::fuel_ball(int pool, int rec, int life, int kind) {
@@ -71,7 +71,7 @@ void SteerHost::weapon_display() {
     static LogOnce once;
     guard_todo(once, "the Strategy player's weapon display", "seg11:0x2f8c");
 }
-std::int16_t SteerHost::weapon_word(int w, int off) { return missile_state().words.word(w, off); }
+std::int16_t SteerHost::weapon_word(const World& world, int w, int off) { return missile_state(world).words.word(w, off); }
 
 SteerHost& default_steer_host() {
     static SteerHost h;
@@ -527,7 +527,7 @@ std::int16_t weapon_decision(SteerCtx& c, int i) {
     // A tumbling ship goal with W(+0x18)+0x42 != 0: the table is indexed by the slot number
     // itself, not by the slot's weapon, as the original does (s3-tick-verify.md claim 51 (b))
     // [BYTES seg4:0x5673-0x569f]
-    if (P.goal_pool() == 0xe && c.h.weapon_word(S.weapon_slot, ww::kTumbles) != 0 &&
+    if (P.goal_pool() == 0xe && c.h.weapon_word(w, S.weapon_slot, ww::kTumbles) != 0 &&
         ship_at(w, P.goal_rec()).tumbling != 0)
         c.h.weapon_choice(i);  // seg4:0x6e70(i)
     if (P.weapon_class() != 3) {
@@ -586,19 +586,19 @@ void use_weapon(SteerCtx& c, int k, int s, int life) {
     ShipRecord& S = ship_at(w, s);
     const std::int16_t wpn = slot_weapon(S, k);  // cbw [BYTES seg4:0x5882-0x588f]
     // The waits [BYTES seg4:0x5892-0x58c0]
-    if (c.h.weapon_word(wpn, ww::kTumbles) == 0) {
+    if (c.h.weapon_word(w, wpn, ww::kTumbles) == 0) {
         // byte arithmetic: (byte +0x5e << 2) + low byte of W+0x28, wrapping at 8 bits
         const std::uint8_t v = static_cast<std::uint8_t>(
             static_cast<std::uint8_t>(ship_b(S, pw::kClass) << 2) +
-            static_cast<std::uint8_t>(c.h.weapon_word(wpn, ww::kPilotWait) & 0xff));
+            static_cast<std::uint8_t>(c.h.weapon_word(w, wpn, ww::kPilotWait) & 0xff));
         set_ship_b(S, pw::kWeaponWait, v);
     } else {
         set_ship_b(S, pw::kWeaponWait, 2);
-        set_ship_w(S, pw::kWait2, mul16(c.h.weapon_word(wpn, ww::kPilotWait), 3));
+        set_ship_w(S, pw::kWait2, mul16(c.h.weapon_word(w, wpn, ww::kPilotWait), 3));
     }
     c.h.seg13_4eec(s, 5);  // seg13:0x4eec(s, 5), cdecl [BYTES seg4:0x58c4-0x58ce]
     // The launch or the dispatch [BYTES seg4:0x58d1-0x5978] (s3-tick-verify.md claim 49)
-    if (c.h.weapon_word(wpn, ww::kKind) != 0) {
+    if (c.h.weapon_word(w, wpn, ww::kKind) != 0) {
         c.h.launch(w, g, c.f.rng, s, kPoolShips14, wpn);  // seg11:0x7c12(w, 14, s), Pascal
     } else if (wpn == 5 || wpn == 4) {
         c.h.fuel_ball(kPoolShips14, s, life, wpn);  // seg13:0x1318(14, s, life, w), Pascal

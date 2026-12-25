@@ -186,7 +186,7 @@ struct SheetBuild {
 // A rendered build also becomes the port's copy of ship i's sheet (sheet_copy) and the request
 // is kept (sheet_request) [DESIGN]. The object and roster writes are left to the caller
 // (to_object says which) [DESIGN: the size step is the ship set-up's, setup.h ship_cell_sizes].
-SheetBuild build_ship_sheet(Blitter& out, ImageSlotTable& images, ShipRecord& ship, int i,
+SheetBuild build_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, ShipRecord& ship, int i,
                             const SheetRequest& req, const SheetRenderer& render);
 
 // seg14:0x11a8's tail, the launched weapons' images [BYTES seg14:0x13f3-0x1425] (M4 s2 MISSILE;
@@ -223,7 +223,7 @@ int build_weapon_sheets(Blitter& out, ImageSlotTable& images, Pools& pools, Weap
 // seg12:0x2556 and seg7:0x158e read) [BYTES seg16:0x3636 seg16:0x3645]. Its other writes (ship
 // word +0x20, +0x22, object +0x44, the restore and the roster bytes) are purchases.cpp
 // repair_system's, the whole seg16:0x35db path (s5-sheet-verify.md claim 38).
-SheetBuild rebuild_ship_sheet(Blitter& out, ImageSlotTable& images, ShipRecord& ship,
+SheetBuild rebuild_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, ShipRecord& ship,
                               ObjectRecord& obj, int i, const SheetRequest& req,
                               const SheetRenderer& render);
 

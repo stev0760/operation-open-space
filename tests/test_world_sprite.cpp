@@ -13,6 +13,7 @@
 #ifdef _WIN32
 #include "gfx/gfx.h"
 #include "world/sprite_win32.h"
+#include "world/world.h"
 #include "platform/handles_win32.h"
 #endif
 
@@ -315,7 +316,8 @@ TEST_CASE("sprite: the GDI blitter draws on the surface") {
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
     REQUIRE(gfx.logical_width() > 0);
-    GdiBlitter b(gfx);
+    World wd;
+    GdiBlitter b(wd, gfx);
     const DcId img = b.create_image(8, 8);
     REQUIRE(img != kDcNone);
     b.pat_blt(img, 0, 0, 8, 8, kWhiteness);
@@ -348,7 +350,8 @@ TEST_CASE("sprite: the GDI blitter draws on the surface") {
 TEST_CASE("sprite: the GDI blitter's image of no size is one pixel") {
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
-    GdiBlitter b(gfx);
+    World wd;
+    GdiBlitter b(wd, gfx);
     const int sizes[4][2] = {{0, 0}, {0, 8}, {8, 0}, {-3, 8}};
     for (const auto& s : sizes) {
         const DcId img = b.create_image(s[0], s[1]);
@@ -372,7 +375,8 @@ TEST_CASE("sprite: the GDI blitter clips the wave's window draws, not the HUD's"
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
     REQUIRE(gfx.logical_width() > 0);
-    GdiBlitter b(gfx);
+    World wd;
+    GdiBlitter b(wd, gfx);
     b.set_window_clip(Rect16{0, 0, 32, 24});
     b.pat_blt(kDcWindow, 0, 0, 64, 48, kWhiteness);
     gfx.surface().flush();
@@ -392,7 +396,8 @@ TEST_CASE("sprite: the GDI blitter deletes a brush at once, or when it is out of
     gfx.set_client_size(64, 48, 1);
     REQUIRE(gfx.logical_width() > 0);
     const is::platform::UniqueBrush other(CreateSolidBrush(RGB(1, 2, 3)));
-    GdiBlitter b(gfx);
+    World wd;
+    GdiBlitter b(wd, gfx);
     const BrushId free_one = b.create_solid_brush(0x000000FFu);
     const HBRUSH free_handle = b.hbrush(free_one);
     b.delete_brush(free_one);

@@ -21,11 +21,6 @@ namespace is::world {
 
 using briefing::FArg;
 
-VisitState& visit_state() {
-    static VisitState v;
-    return v;
-}
-
 VisitLinks& visit_links() {
     static VisitLinks l;
     return l;

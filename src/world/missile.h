@@ -44,16 +44,17 @@ constexpr int kWeaponRadarMissiles = 8;     // RADAR-GUIDED MISSILES [BYTES ENG_
 constexpr int kMissileCap = 10;             // the launcher runs while DGROUP:0x9412 < 10 [BYTES seg11:0x7c2b]
 constexpr int kRetargetBest = 20000;        // seg12:0x586's first best [BYTES seg12:0x5a0]
 
-// The wave's DGROUP words of this track that the World does not hold. DGROUP:0x9432 is
+// The missiles' DGROUP words that no other part of the World holds. DGROUP:0x9432 is
 // World::violence, DGROUP:0x9412 / 0x92f8 Pools' in-use / allocated counts of pool 6, DGROUP:0x9498
 // Pools::bad_index_count.
 struct MissileState {
     WeaponWords words;           // DGROUP:0x2f54 with the run-time image slots W(w)-4
     // DGROUP:0x8e28 = now at every use is World::player_fired_time [BYTES seg11:0xacfa].
 };
-// The program's one MissileState (DGROUP lives once). The program fills `words` from
-// hud::WeaponTable at the load (block(w) = table.block(w)) [DESIGN].
-MissileState& missile_state();
+// The World's MissileState. The program fills `words` from hud::WeaponTable at the load
+// (block(w) = table.block(w)) [DESIGN].
+MissileState& missile_state(World& w);
+const MissileState& missile_state(const World& w);
 
 // The calls out of the routines.
 class MissileHost {
@@ -134,7 +135,7 @@ public:
     virtual const VisibilityGlobals* visible() { return last_visibility(); }
     // The rear muzzle entry (x, y) = DGROUP:0x7ba0 / 0x7ba2 + 4·(64n + f), entry 16 + f of design
     // n (shots.h ShotState::mx / my); the default reads shot_state() [BYTES seg11:0x8856 seg11:0x88e3].
-    virtual Point16 muzzle(int n, int k);
+    virtual Point16 muzzle(World& w, int n, int k);
 };
 
 // What the routines touch.

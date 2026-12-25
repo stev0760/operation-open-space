@@ -54,7 +54,9 @@ struct CommandWords {
     // offset, the homing flag, the row, the spin deadline); the mover's head words DGROUP:0x9452,
     // 0x186c and 0x1874 are defender_mover.h DefenderMoverState's (M5 s5).
 };
-CommandWords& command_words();  // the program's (one set, as DGROUP is)
+// The World's command words.
+CommandWords& command_words(World& w);
+const CommandWords& command_words(const World& w);
 
 // --- Calls out of the commands that PilotHost does not carry ------------------------------------
 // Every default logs once through world::guard_todo, names the address and does nothing (ruling R3).
@@ -70,9 +72,9 @@ public:
     virtual void attitude_change(World& w, int a, int b, int dt, int ds, int prop, int kind);
     // seg3:0x33b4(n), the Strategy player's order notice (M8).
     virtual void order_notice(int n);
-    // The pool-2 defender table DGROUP:0x52ec + 0x24·k; the default is the program's
+    // The pool-2 defender table DGROUP:0x52ec + 0x24·k; the default is the World's
     // defenders.h defender_table() (a test passes its own).
-    virtual DefenderTable* defenders();
+    virtual DefenderTable* defenders(World& w);
     // seg13:0x498e(s, flag), cdecl: the resource pack (death.h drop_pod).
     virtual void drop_pod(int s, int flag);
 };

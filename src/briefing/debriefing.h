@@ -104,10 +104,12 @@ std::string relations_paragraph(const DebriefRelations& r, const LangLookup& lan
 struct RelationsSnapshot {
     std::array<std::int16_t, 8> start_attitudes{};
 };
-RelationsSnapshot& relations_snapshot();
-// seg9:0x654c-0x6583 at the wave start, on the program's team table (roster_build.h
+// The World's snapshot.
+RelationsSnapshot& relations_snapshot(world::World& w);
+const RelationsSnapshot& relations_snapshot(const world::World& w);
+// seg9:0x654c-0x6583 at the wave start, on the World's team table (roster_build.h
 // RosterWords::team_table) and the player's design team.
-void snapshot_relations(const world::World& w);
+void snapshot_relations(world::World& w);
 // The paragraph's inputs from the World, the snapshot and the team names.
 DebriefRelations debrief_relations(const world::World& w, const std::function<std::string(int)>& team_name);
 

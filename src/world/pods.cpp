@@ -17,7 +17,7 @@ void move_pods(UpdateCtx& c, World& w) {
     for (int i = 0; i < n; ++i) {
         ObjectRecord& o = pools.rec(11, i);
         const std::int16_t pr = pool_rec(11, i);
-        PodRecord& P = pod_record(i);
+        PodRecord& P = pod_record(w, i);
         if (o.state != 0) {  // [BYTES seg12:0x6beb-0x6bf0 seg12:0x6bb4-0x6bc9]
             if (o.race_status != 0) h.pod_dissolve(11, i);
             continue;
@@ -81,7 +81,7 @@ void pod_destroyed(World& w, int pool, int rec, const PodDestroyOut& d) {
     // seg12:0x6ac5-0x6adc] (M4 s7 FUEL).
     if (pool == 6) {
         MissileSlot& e = w.pools.missile(rec);
-        e.age = weapon_word(e.weapon, ww::kLifetime);
+        e.age = weapon_word(w, e.weapon, ww::kLifetime);
         e.weapon = -1;
     }
     for (int k = 0; k < 5; ++k)  // [BYTES seg12:0x6ae2-0x6afe]

@@ -99,12 +99,14 @@ struct SizeSession {
     bool refused = false;
     std::int16_t refused_ini = 0;
 };
-SizeSession& size_session();
+// The World's session words.
+SizeSession& size_session(World& w);
+const SizeSession& size_session(const World& w);
 // seg6:0xb3e's store of INI `Quick` (GetPrivateProfileInt("Quick", 0) at seg6:0xc60) into
 // DGROUP:0x931e [BYTES seg6:0xc60 seg6:0xc65]. The program calls it where seg6:0xb3e runs.
-void load_quick(int ini_quick);
+void load_quick(World& w, int ini_quick);
 // DGROUP:0x931e for the three `sel` tests.
-std::int16_t quick_word();
+std::int16_t quick_word(const World& w);
 
 // An INI `Size` stored into the port's DGROUP:0x9156: the original stores any value (an INI `Size`
 // of 3 runs with DGROUP:0x9150 = 1 and the ship in two halves, core-0011), but outside 0 ... 2 the
@@ -113,7 +115,7 @@ std::int16_t quick_word();
 // that store (the start-up seg6:0xaf8 and the load's reread seg9:0x23f9) go through it and record
 // the refused value in SizeSession::refused_ini, which seg10:0x7f88's compare takes as the stored
 // word (size_reread) (M4 s8 fixer, review M3). `address` names the read for the log.
-std::int16_t size_from_ini(int ini, const char* address);
+std::int16_t size_from_ini(World& w, int ini, const char* address);
 
 // ---- the host of seg10:0x9a2a and seg10:0x7f88 (P4, P5)
 

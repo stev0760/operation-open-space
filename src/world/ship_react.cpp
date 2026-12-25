@@ -83,7 +83,7 @@ bool lets_player_hit_pass(const Reaction& re, int v, int a) {
 // [BYTES seg4:0x5f7b-0x6031]
 void answer_as_fleeing(CollideCtx& x, const Reaction& re, const AttitudeOut& out, int v, int a, int kind) {
     World& w = re.w;
-    if (team_word(7, ship_team(w, v)) > -100 && team_word(7, ship_team(w, a)) < 100) {
+    if (team_word(w, 7, ship_team(w, v)) > -100 && team_word(w, 7, ship_team(w, a)) < 100) {
         bool charged = false;
         if (re.d > 10) {  // `jle` [BYTES seg4:0x5fb4-0x5fb8]
             // The one rand() of seg4:0x5e8e (seg5:0xdc), % 4 by a 16-bit `idiv` [BYTES seg4:0x5fbc-0x5fca]
@@ -132,7 +132,7 @@ bool pleads_low_fuel(CollideCtx& x, Reaction& re, ShipRecord& V, int v, int a) {
         x.h.message(a, kLiteralShips, v, 0xbe);
         if (grudge(V, a) == 4) {
             re.d = shl16(re.d, 1);  // [BYTES seg4:0x617c]: nothing reads it again
-            if (team_word(7, re.tv) > -100 && team_word(7, re.ta) < 100) x.h.crime_report(a, 3);  // [BYTES seg4:0x61ac]
+            if (team_word(w, 7, re.tv) > -100 && team_word(w, 7, re.ta) < 100) x.h.crime_report(a, 3);  // [BYTES seg4:0x61ac]
         } else {
             x.h.play(0x3d);  // seg10:0x744c(0x3d) [BYTES seg4:0x61b6-0x61bd]
         }
@@ -427,7 +427,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
                 return 0;
             }
             const int k = ship_sb(S, pw::kClass);
-            const std::int16_t v = enforcer_shp_word(k);
+            const std::int16_t v = enforcer_shp_word(w, k);
             return v;
         };
         int j = 0;

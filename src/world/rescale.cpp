@@ -71,8 +71,6 @@ AxisRun axis_runs(int src_len, int dst_len, bool rows, bool orscans) {
     return a;
 }
 
-SizeSession g_session;
-
 }  // namespace
 
 std::int16_t size_scaled(std::int16_t v, int cl) { return sar16(shl16(v, shift_count(cl)), 1); }
@@ -197,12 +195,11 @@ DcId rescale_image(Blitter& out, ImageSlotTable& images, int slot, DcId bitmap, 
 
 // ---- the session words
 
-SizeSession& size_session() { return g_session; }
-void load_quick(int ini_quick) { g_session.quick = lo16(ini_quick); }  // [BYTES seg6:0xc65]
-std::int16_t quick_word() { return g_session.quick; }
+void load_quick(World& w, int ini_quick) { size_session(w).quick = lo16(ini_quick); }  // [BYTES seg6:0xc65]
+std::int16_t quick_word(const World& w) { return size_session(w).quick; }
 
-std::int16_t size_from_ini(int ini, const char* address) {
-    SizeSession& ss = size_session();
+std::int16_t size_from_ini(World& w, int ini, const char* address) {
+    SizeSession& ss = size_session(w);
     const std::int16_t v = lo16(ini);
     if (v >= 0 && v <= 2) {
         ss.refused = false;
@@ -377,9 +374,9 @@ void redraw_ship_sheets(World& w, RescaleHost& h, const RescalePass& pass) {
         const int n = s.design_index;
         if (n < 0 || n >= kShipCount)
             guard_todo(g_once_design, "a design index the port does not hold", "seg10:0x9d1d");  // the write is lost [DESIGN ADR 0016 decision 2]
-        DesignWordSet dw = design_words(n);
+        DesignWordSet dw = design_words(w, n);
         dw.cell_side = side;
-        set_design_words(n, dw);
+        set_design_words(w, n, dw);
         w.restored = 1;  // DGROUP:0x92e4 [BYTES seg10:0x9d28]
         o.size = size_scaled(side, pass.new_size);  // [BYTES seg10:0x9d2e-0x9d48]
         o.gap = size_scaled(gap, pass.new_size);    // [BYTES seg10:0x9d5b-0x9d66]
@@ -435,7 +432,7 @@ void redraw_hazard_images(World& w, RescaleHost& h, const RescalePass& pass) {
         // seg10:0x533a(word DGROUP:0x3d5a) when > 0 and its weapon's word +0x0a (DGROUP:0x2f5e +
         // 0x50·w) != 0 [BYTES seg10:0x9f10-0x9f2b].
         const std::int16_t wpn = e.at(HazardEntryLayout::kWeapon);
-        if (wpn > 0 && missile_state().words.word(wpn, ww::kKind) != 0) h.weapon_image(wpn);
+        if (wpn > 0 && missile_state(w).words.word(wpn, ww::kKind) != 0) h.weapon_image(wpn);
         e.at(HazardEntryLayout::kImageSlot) = r;  // DGROUP:0x3d6e [BYTES seg10:0x9f2c-0x9f33]
     }
 }
@@ -494,14 +491,14 @@ void rescale_designs(World& w, RescaleHost& h, const RescalePass& pass) {
         // block (M4 s8 fixer, review L7) [DESIGN ADR 0016 decision 2].
         if (n < 0 || n >= kShipCount)
             guard_todo(g_once_design, "a design index the port does not hold", "seg10:0x9fe0");
-        DesignWordSet dw = design_words(n);
+        DesignWordSet dw = design_words(w, n);
         std::int16_t* flame_radius = h.flame_radius_of(n);
         if (flame_radius == nullptr)
             log_once(h, g_once_design04, "design word +0x04 the port does not hold", "seg10:0xa01d");
         const RescaledDesign rd = rescaled_design(dw.cell_side, flame_radius != nullptr ? *flame_radius : std::int16_t{0}, pass.new_size);
         dw.front_muzzle_radius = rd.front_muzzle_radius;
         dw.rear_muzzle_radius = rd.rear_muzzle_radius;
-        set_design_words(n, dw);
+        set_design_words(w, n, dw);
         if (flame_radius != nullptr) *flame_radius = rd.flame_radius;
         h.barrel_table(n);  // seg10:0x1502(n) [BYTES seg10:0xa039-0xa047]
         h.flame_strip(i);   // seg10:0x5d3c(i) [BYTES seg10:0xa048-0xa04f]
@@ -527,7 +524,7 @@ void finish_resize(World& w, RescaleHost& h, SizeSession& ss, const RescalePass&
 // ---- seg10:0x9a2a
 
 void rescale_step(World& w, int delta, RescaleHost& h) {
-    SizeSession& ss = size_session();
+    SizeSession& ss = size_session(w);
     // 1.1 The gate: only DGROUP:0x103c = 1, and the epilogue skips the Quick restore [BYTES
     // seg10:0x9a39-0x9a4d] (claim 1). The press changes neither INI `Size` nor DGROUP:0x9156, so
     // the wave frame's seg10:0x7f88 finds no difference unless one existed already (O1): the delta
@@ -597,14 +594,14 @@ void size_reread(World& w, RescaleHost& h) {
     // that value in the original, so the same INI value is no difference there; the port's Size 1
     // must not make one (M4 s8 fixer, review M3) [DESIGN ADR 0016 decision 2]. Any other value
     // compares with the port's Size as the bytes compare it.
-    const SizeSession& ss = size_session();
+    const SizeSession& ss = size_session(w);
     if (ss.refused && ini == ss.refused_ini) return;
     if (ini == old) return;  // [BYTES seg10:0x7fb1-0x7fb4]
     // No sheet in slot 0x28 (DGROUP:0x3a38): DGROUP:0x92e2 = DGROUP:0x103c = 1 [BYTES
     // seg10:0x7fb8-0x7fbd seg10:0x803c-0x8042].
     ImageSlotTable* images = h.images();
     if (images == nullptr || image_slot(*images, kShipImageSlotBase) == kDcNone) {
-        size_session().reread_at_load = 1;
+        size_session(w).reread_at_load = 1;
         h.set_size_reread();
         return;
     }
@@ -625,11 +622,11 @@ void size_reread(World& w, RescaleHost& h) {
 // ---- seg9:0x23e4-0x2418 and seg9:0xd38-0xd5c
 
 void load_size_reread(World& w, RescaleHost& h) {
-    SizeSession& ss = size_session();
+    SizeSession& ss = size_session(w);
     if (ss.reread_at_load != 0) {  // [BYTES seg9:0x23e4-0x23e9]
         // GetPrivateProfileInt("Size", 1) into DGROUP:0x9156 and DGROUP:0x9150 = 4 - Size [BYTES
         // seg9:0x23eb-0x2408].
-        w.size = size_from_ini(h.ini_size(), "seg9:0x23f9");
+        w.size = size_from_ini(w, h.ini_size(), "seg9:0x23f9");
         w.shift = sub16(4, w.size);
         // seg10:0x522(1): seg10:0x552(k, 1) for k = 0 ... 0x39 [BYTES seg9:0x240b-0x2412
         // seg10:0x52f-0x548].

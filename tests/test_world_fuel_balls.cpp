@@ -34,7 +34,7 @@ public:
     std::vector<Sound> sounds;
     std::int16_t cost = 8;  // W(4)+0x2e = W(5)+0x2e = 8 [BYTES seg10:0x205f seg10:0x2015]
     void sound(int id, int pool, int rec, int mode) override { sounds.emplace_back(id, pool, rec, mode); }
-    std::int16_t weapon_word(int w, int off) override {
+    std::int16_t weapon_word(const World&, int w, int off) override {
         if (off == ww::kFuel && (w == 4 || w == 5)) return cost;
         return 0;
     }
@@ -42,7 +42,6 @@ public:
 
 class BallHost : public UpdateHost {
 public:
-    World* world = nullptr;
     std::uint16_t answer = 0xffffu;
     RecordingBlitter* out = nullptr;
     std::vector<std::tuple<std::int16_t, int, int>> drawn;  // (pool_rec, kind, slot)
@@ -50,7 +49,6 @@ public:
     std::vector<std::int16_t> src_x;                        // `src_x` at each draw
     std::vector<std::tuple<int, int, int>> puffs;
     std::vector<Sound> sounds;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     // The pair finder's answer; the pair words as seg8:0x6afa leaves them (the caller A).
     std::uint16_t collide(std::int16_t pr) override {
         if (answer != 0xffffu) {

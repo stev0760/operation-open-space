@@ -415,7 +415,7 @@ void set_gun_record(World& w, SetupHost& h, const GatePlacement& s, ObjectRecord
         h.hazard_image ? h.hazard_image(w, hazard_image_request(e, w.classes)) : std::nullopt;
     const std::int16_t image_slot = built.value_or(he.image_slot());
     const std::int16_t gun_weapon = he.weapon();
-    if (gun_weapon > 0 && missile_state().words.word(gun_weapon, ww::kKind) != 0 && h.hazard_weapon_image)
+    if (gun_weapon > 0 && missile_state(w).words.word(gun_weapon, ww::kKind) != 0 && h.hazard_weapon_image)
         h.hazard_weapon_image(gun_weapon);
     r.gap = sprite_side(hc.cell_gap, w.size);
     r.size = sprite_side(hc.cell_side, w.size);
@@ -597,7 +597,7 @@ void place(World& w, SetupHost& h) {
     w.smoke_count = 0;
     w.effect_count = 0;
     // The nine shot slots DGROUP:0x6098: +0x74 = 50, +0x76 = -1 (shots.h) [BYTES seg9:0x6624].
-    place_shot_slots(shot_state());
+    place_shot_slots(shot_state(w));
     clear_effects(w.effects);
     smoke_place(w.smoke);  // the smoke counters DGROUP:0x58cc + 0x14·k = -1 [BYTES seg9:0x6747-0x675d]
     // E(r)+0 = -1 and `state` 1 for every allocated pool-5 record (fuel_balls.h) [BYTES
@@ -657,7 +657,7 @@ void place(World& w, SetupHost& h) {
     // PlayMode [BYTES seg9:0x6987-0x698a] (shift.h ShiftWords::saved_mode) (M5 s3 integrate, ENTRY
     // binding 7).
     w.pilot.callin_frame = 0;
-    shift_words().saved_mode = w.play_mode;
+    shift_words(w).saved_mode = w.play_mode;
     // DGROUP:0x92e4 stays set through the restored first wave: seg9:0x6cc4 clears it at the
     // debriefing entry (wave_end.cpp debrief_entry) [BYTES seg9:0x6ceb] (M4 s3 ROSTER).
     log_setup(h, "world: placement seg9:0x6624 wave " + std::to_string(w.wave) + ", gate 0 at (" +

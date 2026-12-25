@@ -83,7 +83,7 @@ public:
         log.push_back("wildcard " + std::to_string(pool) + " " + std::to_string(rec));
     }
     void weapon_display() override { log.push_back("display"); }
-    std::int16_t weapon_word(int w, int off) override {
+    std::int16_t weapon_word(const World&, int w, int off) override {
         const auto it = words.find({w, off});
         return it == words.end() ? 0 : it->second;
     }

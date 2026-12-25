@@ -132,9 +132,8 @@ TEST_CASE("weapon load: the program's hook and the capture host's default load_w
     slots(w, {{0, 1}});
     std::vector<int> images;
     set_weapon_image([&](int x) { images.push_back(x); });
-    // The program's words: W(w)+0x0a decides the call; filled from the table here.
-    const WeaponWords saved = missile_state().words;
-    missile_state().words = table_words();
+    // The World's words: W(w)+0x0a decides the call; filled from the table here.
+    missile_state(w).words = table_words();
     CaptureHost ch;
     ch.load_weapon(w, 0, 10);
     CHECK(w.ship(0).slots == 2);
@@ -143,5 +142,4 @@ TEST_CASE("weapon load: the program's hook and the capture host's default load_w
     // A ship index outside the table changes nothing
     CHECK_FALSE(load_weapon_program(w, kShipCount, 11).added);
     set_weapon_image(nullptr);
-    missile_state().words = saved;
 }

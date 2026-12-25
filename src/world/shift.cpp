@@ -9,15 +9,10 @@
 
 namespace is::world {
 
-ShiftWords& shift_words() {
-    static ShiftWords s;
-    return s;
-}
-
 void shift_key_up(World& w) {
     if (w.player_game == 0) return;  // DGROUP:0x95bc = 0 [BYTES seg11:0x6d19-0x6d1e]
     if (w.edition == 3) return;      // [BYTES seg11:0x6dc4-0x6dc9]
-    shift_words().latch = 1;         // [BYTES seg11:0x6dcd]
+    shift_words(w).latch = 1;        // [BYTES seg11:0x6dcd]
 }
 
 namespace {
@@ -30,7 +25,7 @@ bool ship_has_object(const World& w, int i) {
 
 std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals* frame) {
     if (w.kind == 6 || w.kind == 7) return 0;  // [BYTES seg11:0xaedc-0xaeec]
-    shift_words().latch = 0;                   // [BYTES seg11:0xaef1]
+    shift_words(w).latch = 0;                  // [BYTES seg11:0xaef1]
     const std::int16_t p = w.player;           // [bp-4]
     if (!ship_has_object(w, p)) {
         static LogOnce once;
@@ -109,7 +104,7 @@ std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals
 }
 
 std::int16_t shift_pass(World& w, ViewState& v, ShiftHost& h, WaveGlobals* frame) {
-    if (shift_words().latch == 0) return 0;  // [BYTES seg7:0x7d5-0x7da]
+    if (shift_words(w).latch == 0) return 0;  // [BYTES seg7:0x7d5-0x7da]
     return perspective_shift(w, v, h, frame);
 }
 

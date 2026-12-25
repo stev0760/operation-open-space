@@ -110,8 +110,8 @@ public:
     // missile.h MissileHost::sound_reset: seg10:0x754a(0x69, 0, 0, 0) alone [BYTES
     // seg13:0x165f-0x1666] (O16).
     virtual void sound_reset() { sound(0x69, 0, 0, 0); }
-    // W(w)+off of the weapon table DGROUP:0x2f54: the program's words (collide.h weapon_word).
-    virtual std::int16_t weapon_word(int w, int off) { return ::is::world::weapon_word(w, off); }
+    // W(w)+off of the weapon table DGROUP:0x2f54: the World's words (collide.h weapon_word).
+    virtual std::int16_t weapon_word(const World& world, int w, int off) { return ::is::world::weapon_word(world, w, off); }
 };
 // A FuelHost over a sound function: the program's binding (seg10:0x754a through the frame
 // host's sound()) [DESIGN].

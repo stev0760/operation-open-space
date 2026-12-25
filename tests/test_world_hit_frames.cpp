@@ -19,12 +19,10 @@ namespace {
 
 class SimHost : public UpdateHost {
 public:
-    World* world = nullptr;
     VisibilityGlobals* vis = nullptr;
     ViewState* view = nullptr;
     WaveGlobals* g = nullptr;
     int contacts = 0;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     const VisibilityGlobals* visible_list() override { return vis; }
     Blitter* blitter() override { return nullptr; }
     void sound(int id, int, int, int) override {
@@ -116,9 +114,7 @@ namespace {
 
 class EffectHostRec : public UpdateHost {
 public:
-    World* world = nullptr;
     std::vector<int> calls;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     void effect(int k) override {
         calls.push_back(k);
         // An entry that ends and starts the others raises DGROUP:0x9434 inside the loop

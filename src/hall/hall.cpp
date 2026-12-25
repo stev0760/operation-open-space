@@ -301,7 +301,7 @@ void Hall::enter(int W, int H, int play_h) {
 }
 
 void Hall::frame(int arg) {
-    world::VisitState& v = world::visit_state();
+    world::VisitState& v = world::visit_state(w_);
     // [BYTES seg16:0x6935-0x6955]
     if (h_.ctrl_held() && v.descent != 1) v.fast = 1;
     if (h_.quick_intro() > 1) v.fast = 1;
@@ -372,7 +372,7 @@ void Hall::frame(int arg) {
 // seg15:0x302e in state 8 [BYTES seg15:0x302e-0x358d] (verified claim 10, CORRECTED, and the
 // omission "seg15:0x302e's head and tail in state 8").
 void Hall::landing() {
-    world::VisitState& v = world::visit_state();
+    world::VisitState& v = world::visit_state(w_);
     h_.watch_windows(3);  // seg13:0x65f2(3) [BYTES seg15:0x3045]
     h_.music(-2, 1);      // seg10:0x7480(-2, 1), any state but 9
     h_.sound(0x6e);       // seg10:0x744c(0x6e)
@@ -405,7 +405,7 @@ void Hall::landing() {
 
 // seg15:0x3590 in state 8 [BYTES seg15:0x3590-0x374a] (verified claims 11, 12).
 void Hall::descent() {
-    world::VisitState& v = world::visit_state();
+    world::VisitState& v = world::visit_state(w_);
     switch (v.descent) {
     case 0:
         if (v.fast == 0 && scr_.incoming(0, v.end_y, v.start_y, k_.clip_bottom) == 0) return;
@@ -440,7 +440,7 @@ void Hall::descent() {
 // claims 13, 14 and the omission "The descent in state 8"), then the steps that state 6 shares
 // (world/visit.cpp descent_step).
 int Hall::descent_step(bool first) {
-    world::VisitState& v = world::visit_state();
+    world::VisitState& v = world::visit_state(w_);
     const bool slow = h_.calibrate() < 0x514;
     std::int16_t end = lo16(v.end_y), start = lo16(v.start_y), pos = lo16(v.pos10);
     if (first) {
@@ -490,7 +490,7 @@ int Hall::descent_step(bool first) {
 
 // seg15:0x760 [BYTES seg15:0x760-0x9e4] (verified claims 15, 16).
 void Hall::hall_scene() {
-    world::VisitState& v = world::visit_state();
+    world::VisitState& v = world::visit_state(w_);
     if (k_.scene) {
         if ((k_.phase > 1 || v.descent > 0) && v.end_y != -1) {
             desk_.scene_to_screen();  // [BYTES seg15:0x775-0x793]
@@ -626,7 +626,7 @@ void Hall::type(int arg) {
 // seg15:0xcb0 outside state 0 [BYTES seg15:0xcc5-0xcdd seg15:0xd01-0xd08 seg15:0xede seg15:0xee4-0xf20]
 // (verified claim 51 and the omission "seg15:0xcb0's head runs in state 8").
 void Hall::launch_enter() {
-    world::VisitState& v = world::visit_state();
+    world::VisitState& v = world::visit_state(w_);
     h_.sound(0x6e);
     // dword DGROUP:0x6e28 = DGROUP:0x1e50 + 90000 has readers only in state 0 and the title
     // (src/desk/desk.cpp enter_visit) [DESIGN].
@@ -680,7 +680,7 @@ bool Hall::launch_frame() {
 // [BYTES seg15:0x104-0x14a], the drawing with the scene part (seg15:0x317) and the end outside
 // state 0 [BYTES seg15:0x61e-0x6e0].
 int Hall::launch(int arg) {
-    world::VisitState& v = world::visit_state();
+    world::VisitState& v = world::visit_state(w_);
     const int s4v = 4 * k_.size;
     if (arg == 2) {
         h_.sound(0x20);

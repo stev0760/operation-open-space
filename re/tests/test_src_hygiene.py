@@ -179,15 +179,12 @@ def repeated_bodies(files: dict[str, str]) -> list[tuple[str, int, str]]:
 
 
 _OWN_LINKS = "returns its own file's g_links, an object of its own type"
-_OWN_STATE = "returns its own file's g_state, an object of its own type"
 # (file, function): why the equal bodies are not one helper written twice.
 REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
     ("src/hud/program.cpp", "links"): _OWN_LINKS,
     ("src/world/ambulance.cpp", "ambulance_links"): _OWN_LINKS,
     ("src/world/flight_hooks.cpp", "wave_links"): _OWN_LINKS,
     ("src/world/player_tick.cpp", "player_tick_links"): _OWN_LINKS,
-    ("src/nav/parts_win32.cpp", "enter_state"): _OWN_STATE,
-    ("src/world/player_tick.cpp", "player_tick_state"): _OWN_STATE,
 }
 
 

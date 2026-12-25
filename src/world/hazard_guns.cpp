@@ -313,7 +313,7 @@ void fan_effects(UpdateCtx& c, World& w, GunWords& gw, int r, std::int32_t s) {
 // launched weapon (W+0x0a != 0); the FIREBALL and SNOWBALL creator with the record's heading;
 // the switch's other cases; any other weapon nothing.
 void use_weapon(UpdateCtx& c, World& w, GunHost& h, std::int16_t weapon, int pool, int rec, std::int16_t life) {
-    if (h.launched(weapon)) {
+    if (h.launched(w, weapon)) {
         h.launch(c, w, weapon, pool, rec);  // [BYTES seg12:0x6e00-0x6e09]
         return;
     }
@@ -476,16 +476,16 @@ bool GunHost::may_fire(UpdateCtx& c, World& w, int r) {
 
 void GunHost::gun_shot(UpdateCtx& c, World& w, int pool, int r) {
     CollideCtx x = frame_collide_ctx(c, w);
-    ShotCtx sc{x, c.host.shots(), c.host.shot_host(), effect_state()};
+    ShotCtx sc{x, c.host.shots(), c.host.shot_host(), effect_state(w)};
     object_shot(sc, pool, r);
 }
 
-bool GunHost::launched(int weapon) { return missile_state().words.word(weapon, ww::kKind) != 0; }
+bool GunHost::launched(const World& w, int weapon) { return missile_state(w).words.word(weapon, ww::kKind) != 0; }
 
 void GunHost::launch(UpdateCtx& c, World& w, int weapon, int pool, int rec) {
     // seg11:0x7c12(weapon, pool, rec) in push order is missile.h launch(s = rec, pool, w), as the
     // ships' seg11:0x7c12(w, 14, s) (pilot_steer.h).
-    MissileCtx mc{w, c.flight.g, missile_state(), linked_missile_host(), c.flight.rng};
+    MissileCtx mc{w, c.flight.g, missile_state(w), linked_missile_host(), c.flight.rng};
     ::is::world::launch(mc, rec, pool, weapon);
 }
 

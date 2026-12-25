@@ -80,7 +80,7 @@ struct Pool5Entry {
 };
 // A missile's entry DGROUP:0x66e0 + 0x1c·rec (pool 6) is records.h MissileSlot, Pools::missile(rec)
 // [BYTES seg8:0x602d seg8:0x6c71].
-// A defender entry DGROUP:0x52ec + 0x24·k is defenders.h Defender, the program's table
+// A defender entry DGROUP:0x52ec + 0x24·k is defenders.h Defender, the World's table
 // defender_table() (M5 s5).
 // A shot slot of the 0x94-byte table DGROUP:0x6098 as seg8:0x45e0 reads it [BYTES seg8:0x47a7
 // seg8:0x47ae seg8:0x47b5 seg8:0x47bc seg8:0x47cb seg8:0x47d4].
@@ -155,14 +155,14 @@ std::int16_t in_use_word(const CollideCtx& x, int pool);
 // ADR 0015 decision 1: the wave start's reset of the pair orientation [DESIGN ADR 0015].
 inline void reset_collide_wave(CollideGlobals& c) { c.orientation = 0; }
 
-// Shot slot k as seg8:0x45e0 reads it, from the table shots.h set_shot_source registered (the
-// program's shot_state() by default); a k outside the nine slots reads zeros [DESIGN].
-ShotSlotView shot_view(int k);
+// Shot slot k as seg8:0x45e0 reads it, from the World's shot_state() (shots.h); a k outside the
+// nine slots reads zeros [DESIGN].
+ShotSlotView shot_view(const World& w, int k);
 // The weapon table's word DGROUP:0x2f54 + 0x50·w + off: a registered source (tests), else the
-// program's mutable copy missile.h missile_state().words, filled from hud::WeaponTable at the
+// World's mutable copy missile.h missile_state().words, filled from hud::WeaponTable at the
 // load (src/hud/wave_win32.cpp).
 void set_weapon_words(std::function<std::int16_t(int w, int off)> f);
-std::int16_t weapon_word(int w, int off);
+std::int16_t weapon_word(const World& world, int w, int off);
 
 // seg7:0x233c's crack overlay (M4 s2 GUN) [BYTES seg7:0x23cf-0x24a1]: two BitBlts onto the
 // strip DC DGROUP:0x3a02 at (dest_x, dest_y), side x side, from a compatible DC holding graphic
@@ -237,8 +237,8 @@ public:
     virtual std::int16_t info_mode() { return 0; }
     virtual void info_paint() {}
     // seg8:0x9028(k, s, pool, rec), the defender's target change to state s (defenders.h
-    // defender_target_change on defender_table()).
-    virtual void defender_target_change(int k, int s, int pool, int rec);
+    // defender_target_change on the World's defender_table()).
+    virtual void defender_target_change(World& w, int k, int s, int pool, int rec);
     // seg8:0x81f8(pool, rec): the hit goes into the eight-entry hit history the 800 award searches
     // (gate_exit.h push_hit; core.md).
     virtual void push_hit(int pool, int rec) { (void)pool, (void)rec; }
@@ -284,12 +284,12 @@ public:
     virtual std::int16_t other_damage(std::uint32_t handler_id, int pool, int rec, std::int16_t a) {
         return (void)handler_id, (void)pool, (void)rec, (void)a, 0;
     }
-    // Shot slot k of DGROUP:0x6098: the default reads the registered table (shots.h
-    // set_shot_source, the program's shot_state()) (M4 s2 GUN).
-    virtual ShotSlotView shot(int k) { return shot_view(k); }
+    // Shot slot k of DGROUP:0x6098: the default reads the World's shot_state() (shots.h)
+    // (M4 s2 GUN).
+    virtual ShotSlotView shot(const World& w, int k) { return shot_view(w, k); }
     // W(w)+0x24, how weapon w ends, DGROUP:0x2f78 + 0x50·w: the default reads weapon_word(w, ww::kEnd),
-    // the program's weapon words.
-    virtual std::int16_t weapon_end(int w) { return weapon_word(w, ww::kEnd); }
+    // the World's weapon words.
+    virtual std::int16_t weapon_end(const World& world, int w) { return weapon_word(world, w, ww::kEnd); }
     // ---- the icon's on_damage seg7:0x233c and its shatter (damage.h) (M4 s2 GUN)
     // seg7:0x233c's crack overlay on the icon strip DC DGROUP:0x3a02 (the picture both the
     // icon's sprite and its column row are cut from) [BYTES seg7:0x23cf-0x24a1].

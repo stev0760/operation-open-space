@@ -20,10 +20,8 @@ namespace {
 
 class FragHost : public UpdateHost {
 public:
-    World* world = nullptr;
     bool bitmap = true;
     std::vector<std::pair<std::int16_t, int>> drawn;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     std::uint16_t collide(std::int16_t) override { return 0xffffu; }
     bool fragment_has_bitmap(int) override { return bitmap; }
     void draw_fragment(std::int16_t pr, int r) override { drawn.emplace_back(pr, r); }
@@ -104,7 +102,7 @@ TEST_CASE("fragments: the end above 14 damage through seg7:0x2652 and seg7:0x2e0
     w.effects[0].end = 9;
     w.effects[0].type = 1;
     w.effects[0].step = 7;
-    effect_state().sides.centre[0] = EffectPoint{11, 12};
+    effect_state(w).sides.centre[0] = EffectPoint{11, 12};
     CHECK(call_on_damage(x, 1, 2, 14) == 0);
     CHECK(o.state == 0);
     CHECK(call_on_damage(x, 1, 2, 1) == 1);  // 15 > 14
@@ -120,18 +118,17 @@ TEST_CASE("fragments: the end above 14 damage through seg7:0x2652 and seg7:0x2e0
     CHECK(e.step == 1);  // entry 0 <= Detail 1
     CHECK(e.pool == 1);
     CHECK(e.rec == 2);
-    CHECK(effect_state().sides.centre[0].x == 300);
-    CHECK(effect_state().sides.point[0].y == 4100);
+    CHECK(effect_state(w).sides.centre[0].x == 300);
+    CHECK(effect_state(w).sides.point[0].y == 4100);
     CHECK(w.effects[4].frame == 3);
     CHECK(w.effects[4].type == 1);
     CHECK(w.effects[4].step == 0);
-    CHECK(effect_state().sides.centre[4].x == 11);
+    CHECK(effect_state(w).sides.centre[4].x == 11);
     CHECK(w.effect_count == 1);
     // Already broken: only the column row again.
     pickup_destroyed(x, 1, 2);
     CHECK(h.erases == 1);
     CHECK(h.rows.size() == 2);
-    effect_state().sides = EffectSides{};
 }
 
 TEST_CASE("fragments: the target texts of pool 1 [BYTES seg3:0x2cf-0x2ed seg3:0x40b-0x428 seg3:0x16ab]") {

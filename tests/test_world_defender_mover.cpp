@@ -28,13 +28,11 @@ using Sound = std::tuple<int, int, int, int>;
 
 class MoverHost : public UpdateHost {
 public:
-    World* world = nullptr;
     std::uint16_t answer = 0xffffu;
     std::vector<std::int16_t> asked;  // seg8:0x50aa's operands
     std::vector<std::pair<std::int16_t, std::int16_t>> asked_colliders;  // (DGROUP:0x943a, 0x943c) at each ask
     std::vector<Sound> sounds;
     ShotState slots;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     // The pair finder's answer; the pair words as seg8:0x6afa leaves them (the caller A).
     std::uint16_t collide(std::int16_t pr) override {
         asked.push_back(pr);

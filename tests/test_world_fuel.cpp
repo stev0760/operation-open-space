@@ -178,7 +178,7 @@ TEST_CASE("shield: seg11:0x4b00 up and down, the animation word, SHIELD.WAV, the
     CHECK(s.shield_step == 1);
     CHECK(s.w20 == 33 - 12);
     CHECK(s.w22 == 7);
-    CHECK(shield_direction() == 1);
+    CHECK(shield_direction(r.w) == 1);
     CHECK(r.h.renders == 1);
     CHECK(r.h.flames == std::vector<std::pair<int, int>>{{1, 1}});
     CHECK(r.h.sounds == std::vector<std::tuple<int, int, int, int>>{{5, kPoolShips, 1, 1}});
@@ -191,7 +191,7 @@ TEST_CASE("shield: seg11:0x4b00 up and down, the animation word, SHIELD.WAV, the
     CHECK(s.shield_step == 6);
     CHECK(s.w20 == 31);
     CHECK(s.w22 == 1);
-    CHECK(shield_direction() == -1);
+    CHECK(shield_direction(r.w) == -1);
     // No raise below 50 of system 3, but a lowering is allowed.
     s.shield_step = 0;
     s.special_health = 49;

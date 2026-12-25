@@ -184,12 +184,12 @@ void ship_setup_player_only(World& w) {
         // seg14:0x1b84's D, design +0x3c, from BOD +0x1a [BYTES seg14:0x2055-0x208b], and the body
         // bytes seg14:0x11a8's design tail and seg8:0x2cd8's recompute read (design_words.h)
         // (M4 s5 SHEET; s5-sheet-verify.md claim 4).
-        set_design_body(dn, body->byte_1a, static_cast<std::int8_t>(body->byte_1e),
+        set_design_body(w, dn, body->byte_1a, static_cast<std::int8_t>(body->byte_1e),
                         static_cast<std::int8_t>(body->byte_1f));
         {
-            DesignWordSet dw = design_words(dn);
+            DesignWordSet dw = design_words(w, dn);
             dw.wing_band = design_band(body->byte_1a, w.size);
-            set_design_words(dn, dw);
+            set_design_words(w, dn, dw);
         }
         // seg14:0x1430's roster -> ship fill (roster.h) [BYTES seg14:0x1430-0x1b82].
         ship_from_roster(w, w.player, *shp);
@@ -441,7 +441,7 @@ void build_strip(const World& w) {
 // seg10:0x0's load (seg9:0x22b4(0)) after the briefing's state-1 set-up (the greeting).
 void state1(shell::GameState&) {
     World& w = current();
-    bolt_state().pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg10:0x31] (M4 s7 RING)
+    bolt_state(w).pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg10:0x31] (M4 s7 RING)
     read_inputs(w, true);
     // seg9:0x22b4(0)'s LOADING branch: the DGROUP:0x92e2 reread of INI `Size`, which frees the
     // image table so the load's builders make every image at the new Size; without the flag the
@@ -470,7 +470,7 @@ void briefing_entry() {
     if (setup_state().icons) setup_state().icons->clear();
     auto h = make_host();
     enter_briefing(w, *h);
-    bolt_state().pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg9:0x5ddc] (M4 s7 RING)
+    bolt_state(w).pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg9:0x5ddc] (M4 s7 RING)
     // seg9:0x6624's seg14:0x0(-1) builds the sheets (seg16:0x3784 -> seg16:0x3468 ->
     // seg14:0x11a8, only under World::sheet_due and roster.h placement_rebuilds_sheet's tests)
     // and the flame strips (seg10:0x5d3c) inside the briefing entry, before the text [BYTES
@@ -480,7 +480,7 @@ void briefing_entry() {
     // seg14:0x0's per-ship tail for the player (player_sheet.h placement_tail) [BYTES seg14:0xd86-0xd94
     // seg14:0xb97-0xba9 seg14:0xc42-0xc54 seg14:0xc84 seg14:0xcdc]; the RosterHost's ship_tail ran
     // it for every ship inside seg14:0x0(-1) (M5 s3 integrate).
-    if (!setup_state().roster_placed) placement_tail(w, w.player, setup_state().raw_side, shot_state());
+    if (!setup_state().roster_placed) placement_tail(w, w.player, setup_state().raw_side, shot_state(w));
     build_strip(w);
     flush_icon_plans();  // seg10:0x506c, seg7:0x233c(0, k, 0) and seg9:0x94ba on the new strip (world/icon_effects.h)
     bind_flight_world(&w);
@@ -548,7 +548,7 @@ public:
         if (wave_links().menu_refresh) wave_links().menu_refresh();
     }
     // W(weapon)+0x1e from the program's weapon words (collide.h weapon_word) [BYTES seg7:0x1988].
-    std::int16_t weapon_lifetime(int weapon) override { return weapon_word(weapon, ww::kLifetime); }
+    std::int16_t weapon_lifetime(int weapon) override { return weapon_word(current(), weapon, ww::kLifetime); }
     std::string lang(int id) override { return app::store_string_unlogged(id); }
 };
 
@@ -745,7 +745,7 @@ void install_world_hooks(App& app) {
             // in a vanish would keep its buffer's bitmap and DC for the rest of the run, since
             // the next set-up clears the record's word.
             free_wave_buffers(current(), *g.world_module->wave_end_host);  // [BYTES seg10:0x269-0x29d]
-            release_piece_sources(effect_state());  // seg10:0x22e [BYTES seg10:0x2cb-0x301] (effects.h)
+            release_piece_sources(effect_state(current()));  // seg10:0x22e [BYTES seg10:0x2cb-0x301] (effects.h)
             reset_hazard_keys(current().hazard_keys);  // seg10:0x22e's key loop [BYTES seg10:0x2ae-0x2c9]
             g.world_module->wave_end_host->release_wave_dcs();  // seg7:0x49b6 [BYTES seg10:0x323]
         }

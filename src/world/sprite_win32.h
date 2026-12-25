@@ -20,6 +20,8 @@ class Surface;
 
 namespace is::world {
 
+class World;
+
 // The Blitter on GDI (sprite_win32.cpp): kDcWindow is the renderer's surface DC (surface_dc,
 // looked up on every call because a resize makes a new surface); every other DC is an index
 // image of the renderer (Gfx::create_image, load_bitmap, load_graphic) or one the caller binds.
@@ -27,7 +29,9 @@ namespace is::world {
 // brushes are GetStockObject(id - kBrushStock).
 class GdiBlitter : public Blitter {
 public:
-    explicit GdiBlitter(gfx::Gfx& gfx);
+    // The World whose rope pens (tether.h TetherState::pens) this Blitter makes; it must outlive the
+    // Blitter.
+    GdiBlitter(World& w, gfx::Gfx& gfx);
     ~GdiBlitter() override;
     GdiBlitter(const GdiBlitter&) = delete;
     GdiBlitter& operator=(const GdiBlitter&) = delete;
@@ -97,6 +101,7 @@ private:
     void unclip(DcId id, HDC d) const;
     Rect16 clip_{};
     bool clipped_ = false;
+    World& w_;
     gfx::Gfx& gfx_;
     DcId next_dc_ = 0x100;
     BrushId next_brush_ = 0x200;

@@ -25,12 +25,10 @@ constexpr DcId kSheet = 0x55;
 
 class TickHost : public UpdateHost {
 public:
-    World* world = nullptr;
     DrawContext* draw = nullptr;
     std::vector<std::string>* log = nullptr;
     int sprites = 0;
     std::int16_t kind = 0;
-    World* frame_world(Pools&) override { return world; }
     void player_sprite() override {
         ++sprites;
         if (log) log->push_back("sprite");
@@ -64,7 +62,6 @@ struct Rig {
     Rig() {
         is::test::counts_as_loaded(w.pools);
         player_tick_links() = PlayerTickLinks{};
-        player_tick_state() = PlayerTickState{};
         ambulance_state(w).reentry_due = 0;
         host.world = &w;
         host.draw = &dc;
@@ -90,7 +87,6 @@ struct Rig {
     // The links hold lambdas on this rig: the program's state goes back to empty with it.
     ~Rig() {
         player_tick_links() = PlayerTickLinks{};
-        player_tick_state() = PlayerTickState{};
         ambulance_state(w).reentry_due = 0;
     }
     Rig(const Rig&) = delete;
@@ -300,7 +296,7 @@ TEST_CASE("player tick: the Action-mode goal words") {
     CHECK(P.goal_rec == 3);
     CHECK(P.goal_act == 1);
     CHECK(P.goal_app == 5);
-    CHECK(player_tick_state().virus_goal_frame == 777u);  // pool 9 with +0x38 = 1
+    CHECK(player_tick_state(r.w).virus_goal_frame == 777u);  // pool 9 with +0x38 = 1
     CHECK(r.calls.size() >= 2);
     CHECK(r.calls[1] == "seg4:0x59bc");  // after the sprite
     // Strategy mode keeps the goal words and skips seg4:0x59bc.
@@ -318,6 +314,14 @@ TEST_CASE("player tick: the Action-mode goal words") {
     P.refresh_at.set(0);
     r.tick();
     CHECK(std::find(r.calls.begin(), r.calls.end(), "seg4:0x6700") != r.calls.end());
+    // Without a frame World the goal words still follow; no World's tick words are written.
+    r.host.world = nullptr;
+    P.est_pool = 9, P.est_act = 1;
+    r.g.game_frames = 888;
+    P.refresh_at.set(0);
+    r.tick();
+    CHECK(P.goal_pool == 9);
+    CHECK(player_tick_state(r.w).virus_goal_frame == 777u);
 }
 
 TEST_CASE("player tick: the goal ship's own goal, seg13:0x7b40 and the DGROUP:0x596 pacing") {
@@ -339,12 +343,12 @@ TEST_CASE("player tick: the goal ship's own goal, seg13:0x7b40 and the DGROUP:0x
         r.tick();
     };
     tick();
-    CHECK(player_tick_state().chase_pace == 1);
+    CHECK(player_tick_state(r.w).chase_pace == 1);
     CHECK(att.empty());
     tick();
     REQUIRE(att.size() == 1);
     CHECK(att[0] == std::vector<int>{2, 0, 14, 35, 0, 7});  // a = 10 - 3
-    CHECK(player_tick_state().chase_pace == -4);
+    CHECK(player_tick_state(r.w).chase_pace == -4);
     for (int k = 0; k < 5; ++k) tick();  // -3 ... 1
     CHECK(att.size() == 1);
     Q.events[9 * 0 + 7] = 40;  // above 10: b = 10, a = 0
@@ -354,15 +358,15 @@ TEST_CASE("player tick: the goal ship's own goal, seg13:0x7b40 and the DGROUP:0x
     // Ship 1 going for the player instead: DGROUP:0x596 back to 0 [BYTES seg7:0x102e-0x1042].
     Q.goal_rec = 0;
     tick();
-    CHECK(player_tick_state().chase_pace == 0);
+    CHECK(player_tick_state(r.w).chase_pace == 0);
     // +0x52 = 5 with pool-14 record +0x56 in play: seg13:0x7b40(+0x56) when ship 1 goes for it,
     // and DGROUP:0x596 is left alone.
-    player_tick_state().chase_pace = 9;
+    player_tick_state(r.w).chase_pace = 9;
     P.order = 5, P.order_rec = 2;
     Q.goal_rec = 2;
     tick();
     CHECK(report == std::vector<int>{2});
-    CHECK(player_tick_state().chase_pace == 9);
+    CHECK(player_tick_state(r.w).chase_pace == 9);
     CHECK(att.size() == 2);
 }
 
@@ -375,12 +379,12 @@ TEST_CASE("player tick: a goal ship outside the table reads a zeroed record and 
         }
         ~TodoScope() { set_guard_todo(nullptr); }
     } scope(todo);
-    player_tick_state().chase_pace = 5;
+    player_tick_state(r.w).chase_pace = 5;
     ShipRecord& P = r.player();
     P.est_pool = 0xe, P.est_rec = 99, P.est_act = 1;
     r.tick();
     // q's +0x38 reads 0: no call, and the goal ship with +0x38 = 1 resets DGROUP:0x596.
-    CHECK(player_tick_state().chase_pace == 0);
+    CHECK(player_tick_state(r.w).chase_pace == 0);
     bool logged = false;
     for (const std::string& s : todo) logged = logged || s.find("seg7:0xfcc") != std::string::npos;
     CHECK(logged);

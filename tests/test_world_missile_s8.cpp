@@ -61,7 +61,7 @@ public:
     void destroy(int pool, int rec) override;
     void on_destroy(int pool, int rec) override;
     void touch(int ship, std::int16_t pr) override;
-    Point16 muzzle(int, int) override { return rear; }
+    Point16 muzzle(World&, int, int) override { return rear; }
     const VisibilityGlobals* visible() override;
 };
 
@@ -70,15 +70,14 @@ public:
     Scene* s;
     explicit CapHost(Scene* sc) : s(sc) {}
     void sound(int id, int pool, int rec, int mode) override;
-    std::int16_t weapon_word(int w, int off) override;
+    std::int16_t weapon_word(const World&, int w, int off) override;
     void pod_dissolve(int pool, int rec) override;
 };
 
 class FrameHost final : public UpdateHost {
 public:
     Scene* s;
-    explicit FrameHost(Scene* sc) : s(sc) {}
-    World* frame_world(Pools& p) override;
+    explicit FrameHost(Scene* sc);
     const VisibilityGlobals* visible_list() override;
     Blitter* blitter() override { return nullptr; }
     CollideHost& collide_host() override;
@@ -99,10 +98,9 @@ struct Scene {
     VisibilityGlobals vis;
     is::shell::Rng rng;
     CollideGlobals cg;
-    EffectState& es = effect_state();  // seg7:0x2e02 (pickup_destroyed) reads the program's table
+    EffectState& es = effect_state(w);  // seg7:0x2e02 (pickup_destroyed) reads the World's table
     EffectWords ew;
     MissileState st;
-    WeaponWords saved = missile_state().words;
     std::vector<Snd> sounds;         // the collision, effect and capture sounds
     std::vector<Snd> launch_sounds;  // the weapon system's
     std::vector<Hit> hits;           // the blast's dispatcher calls, before the dispatch
@@ -130,10 +128,9 @@ struct Scene {
     MissileCtx mc{w, g, st, mis, rng};
 
     explicit Scene(int weapon, int selected = -2) {
-        es = EffectState{};
         const is::hud::WeaponTable t(0);
         for (int k = 0; k < kWeaponTableBlocks; ++k) st.words.block(k) = t.block(k);
-        missile_state().words = st.words;  // collide.h weapon_word, effects.cpp seg7:0x2e02's reads
+        missile_state(w).words = st.words;  // collide.h weapon_word, effects.cpp seg7:0x2e02's reads
         ec.weapons = &st.words;
         ec.hit_alerts = &cg.hit_alerts;
         clear_effects(w.effects);
@@ -195,10 +192,6 @@ struct Scene {
         o.on_damage.set(kDamageShip);
         weapon_system(mc);
         if (selected != -2) s.weapon[1] = is::lo8(selected);
-    }
-    ~Scene() {
-        missile_state().words = saved;
-        es = EffectState{};
     }
 
     ObjectRecord& ship() { return w.pools.rec(kPoolShips, 0); }
@@ -275,9 +268,9 @@ void MisHost::touch(int ship, std::int16_t pr) {
 }
 const VisibilityGlobals* MisHost::visible() { return &s->vis; }
 void CapHost::sound(int id, int pool, int rec, int) { s->sounds.push_back({id, pool, rec}); }
-std::int16_t CapHost::weapon_word(int w, int off) { return s->st.words.word(w, off); }
+std::int16_t CapHost::weapon_word(const World&, int w, int off) { return s->st.words.word(w, off); }
 void CapHost::pod_dissolve(int pool, int rec) { s->dissolves.push_back({pool, rec}); }
-World* FrameHost::frame_world(Pools& p) { return &s->w.pools == &p ? &s->w : nullptr; }
+FrameHost::FrameHost(Scene* sc) : s(sc) { world = &sc->w; }
 const VisibilityGlobals* FrameHost::visible_list() { return &s->vis; }
 CollideHost& FrameHost::collide_host() { return s->col; }
 CollideGlobals& FrameHost::collide_globals() { return s->cg; }

@@ -104,7 +104,7 @@ public:
     // seg13:0x1fc2(pool, r), Pascal: shots.h object_shot on the frame's shot slots.
     virtual void gun_shot(UpdateCtx& c, World& w, int pool, int r);
     // W(weapon)+0x0a != 0 (missile.h ww::kKind of missile_state().words): the launcher takes it.
-    virtual bool launched(int weapon);
+    virtual bool launched(const World& w, int weapon);
     // seg11:0x7c12(weapon, pool, rec), Pascal: missile.h launch with linked_missile_host().
     virtual void launch(UpdateCtx& c, World& w, int weapon, int pool, int rec);
     // seg12:0x2db6(pool, rec, heading, life, kind), Pascal: the FIREBALL or SNOWBALL creator

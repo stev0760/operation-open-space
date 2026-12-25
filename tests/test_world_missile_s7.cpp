@@ -63,7 +63,7 @@ public:
     void unported(const char* a, int x, int y) override { calls.push_back({a, x, y, 0, 0, 0}); }
     std::int16_t team(const World&, int design) override { return design == 5 ? 7 : 0; }
     const VisibilityGlobals* visible() override { return vis; }
-    Point16 muzzle(int, int) override { return rear; }
+    Point16 muzzle(World&, int, int) override { return rear; }
     int count(const char* what) const {
         int n = 0;
         for (const Call& c : calls) n += std::string(c.what) == what ? 1 : 0;
@@ -81,7 +81,6 @@ class Frame : public UpdateHost {
 public:
     Collide collide;
     std::vector<std::pair<int, int>> dissolved;
-    World* world = nullptr;
     CollideHost& collide_host() override { return collide; }
     void pod_dissolve(int pool, int rec) override { dissolved.push_back({pool, rec}); }
     void draw_sprite(std::int16_t, int, int, int) override {}
@@ -104,12 +103,11 @@ struct Rig {
     MissileState st;
     Host h;
     MissileCtx c{w, g, st, h, rng};
-    WeaponWords saved = missile_state().words;
 
     explicit Rig(int weapon) {
         const is::hud::WeaponTable t(0);
         for (int k = 0; k < kWeaponTableBlocks; ++k) st.words.block(k) = t.block(k);
-        missile_state().words = st.words;  // collide.h weapon_word (seg7:0x2e02's W+0x24)
+        missile_state(w).words = st.words;  // collide.h weapon_word (seg7:0x2e02's W+0x24)
         h.w = &w;
         h.words = &st.words;
         uh.world = &w;
@@ -150,7 +148,6 @@ struct Rig {
         o.mass = 160;
         o.owner_pool = -1;
     }
-    ~Rig() { missile_state().words = saved; }
     ObjectRecord& ship() { return w.pools.rec(kPoolShips, 0); }
     ObjectRecord& missile(int m = 0) { return w.pools.rec(6, m); }
     MissileSlot& entry(int m = 0) { return w.pools.missile(m); }
@@ -396,15 +393,13 @@ TEST_CASE("launched: the rear launch puts a mine behind the ship [BYTES seg11:0x
 TEST_CASE("launched: the default rear muzzle entry reads the shot state's table [BYTES seg11:0x8856]") {
     class Plain : public MissileHost {
     } h;
-    ShotState& s = shot_state();
-    const std::int16_t ox = s.mx(3, 21), oy = s.my(3, 21);
+    World w;
+    ShotState& s = shot_state(w);
     s.mx(3, 21) = 17;
     s.my(3, 21) = -9;
-    const Point16 p = h.muzzle(3, 21);
+    const Point16 p = h.muzzle(w, 3, 21);
     CHECK(p.x == 17);
     CHECK(p.y == -9);
-    s.mx(3, 21) = ox;
-    s.my(3, 21) = oy;
 }
 
 TEST_CASE("launched: ENLIGHTENMENT draws one rand() and calls seg6:0x84fc (ruling R5) [BYTES seg11:0x8087-0x80da]") {
@@ -793,7 +788,7 @@ TEST_CASE("launched: seg13:0x1fc2 fills a gun slot for an object (claims 30-33) 
         std::vector<int> races;
         void race_ricochet(int j) override { races.push_back(j); }
     } sh;
-    ShotCtx c{x, s, sh, effect_state()};
+    ShotCtx c{x, s, sh, effect_state(w)};
     place_shot_slots(s);
     g.ship_pool = kPoolShips;
     g.player = 0;
@@ -867,10 +862,8 @@ struct CatchScene {
     is::shell::Rng rng;
     class FrameHost : public UpdateHost {
     public:
-        World* world = nullptr;
         VisibilityGlobals* vis = nullptr;
         Collide collide;
-        World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
         const VisibilityGlobals* visible_list() override { return vis; }
         Blitter* blitter() override { return nullptr; }
         CollideHost& collide_host() override { return collide; }
@@ -879,12 +872,11 @@ struct CatchScene {
     MissileState st;
     Host h;
     MissileCtx mc{w, g, st, h, rng};
-    WeaponWords saved = missile_state().words;
 
     explicit CatchScene(int selected) {
         const is::hud::WeaponTable t(0);
         for (int k = 0; k < kWeaponTableBlocks; ++k) st.words.block(k) = t.block(k);
-        missile_state().words = st.words;
+        missile_state(w).words = st.words;
         h.w = &w;
         h.words = &st.words;
         host.world = &w;
@@ -937,7 +929,6 @@ struct CatchScene {
         vis.count = 0;
         visibility(w.pools, view, vis, rng, VisibilityHost{});
     }
-    ~CatchScene() { missile_state().words = saved; }
     void frame() {
         host.frame_ctx = &c;
         move_pool6(mc, c);

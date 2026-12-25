@@ -82,9 +82,9 @@ public:
     // rand() (c.flight.rng), `now` DGROUP:0x1e50, the frame's Blitter and DGROUP:0x943a / 0x943c.
     virtual StrikeOutcome strike(UpdateCtx& c, World& w, int i, int tpool, int trec);
     // The LightningHost and the bolt's words the default strike uses: lightning.h
-    // linked_lightning_host() and bolt_state(), the program's.
+    // linked_lightning_host() and the World's bolt_state().
     virtual LightningHost& lightning();
-    virtual BoltState& bolt();
+    virtual BoltState& bolt(World& w);
 };
 
 // The program's links (the glue fills them; an empty slot keeps VirusHost's default).

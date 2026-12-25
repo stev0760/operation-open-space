@@ -105,8 +105,9 @@ public:
     // seg8:0x3aec(j, i), slot j's sub-step i: the default runs shots.h shot_update on the frame
     // World, 0 without one (M4 s2 fixer).
     virtual std::int16_t beam(int i, int j);
-    // The shot slots DGROUP:0x6098 and their words (shots.h); the default is shot_state().
-    virtual ShotState& shots() { return shot_state(); }
+    // The shot slots DGROUP:0x6098 and their words (shots.h); the default is the World's
+    // shot_state(), without a World this host's own.
+    virtual ShotState& shots() { return world ? shot_state(*world) : own_shots_; }
     // The gun's and the shot update's calls out; the default forwards the reset sound (play),
     // seg13:0x4eec, the player's sprite, the thrust step and the brushes and PatBlts on the
     // window DC (blitter(), WaveGraphics::star = DGROUP:0x3b4c).
@@ -217,9 +218,11 @@ public:
     // An ENG_LANG string (LoadString), "" by default.
     virtual std::string lang(int id) { return (void)id, std::string{}; }
     // W(w)+off of the weapon table DGROUP:0x2f54: +0x24 through collide_host().weapon_end(w),
-    // any other word from collide.h weapon_word (the program's mutable copy, M4 s2 fixer).
+    // any other word from collide.h weapon_word (the World's mutable copy, M4 s2 fixer); 0
+    // without a World.
     virtual std::int16_t weapon_word(int w, int off) {
-        return off == ww::kEnd ? collide_host().weapon_end(w) : ::is::world::weapon_word(w, off);
+        if (!world) return 0;
+        return off == ww::kEnd ? collide_host().weapon_end(*world, w) : ::is::world::weapon_word(*world, w, off);
     }
 
     // The collision routines' calls out; the default forwards sound(), destroy() (the
@@ -249,8 +252,8 @@ public:
 
     // The frame's context while the movers run (set by wave_frame, move_rocks, move_gate).
     UpdateCtx* frame_ctx = nullptr;
-    // The World of the frames this host serves (frame_world), set once by whoever makes the host
-    // (the program's: install_flight_hooks); null in a test without one.
+    // The World of the frames this host serves (frame_world, shots, weapon_word), set once by
+    // whoever makes the host (the program's: install_flight_hooks); null in a test without one.
     World* world = nullptr;
 
     UpdateHost() { forward_.u = this; capture_forward_.u = this; shot_forward_.u = this; }
@@ -278,7 +281,7 @@ private:
             u->collide_host().message(ship, pool, rec, code);
         }
         std::string lang(int id) override { return u->lang(id); }
-        std::int16_t weapon_word(int w, int off) override { return u->weapon_word(w, off); }
+        std::int16_t weapon_word(const World&, int w, int off) override { return u->weapon_word(w, off); }
         std::int16_t team(int design) override { return u->design_kind(design); }
         void crime_report(int ship, int code) override { u->collide_host().crime_report(ship, code); }
         // The rivals' call for Pirates seg13:0xadbe(ship, 3, 0x69) (callin.h through the
@@ -304,6 +307,7 @@ private:
     CaptureForward capture_forward_;
     ShotForward shot_forward_;
     CollideGlobals collide_globals_;
+    ShotState own_shots_;
 };
 
 // The drawing side's parts of the small movers (src/hud/wave_win32.cpp fills them; an empty slot
@@ -347,7 +351,7 @@ bool UpdateHost::with_shots(F f) {
     World* w = frame_world(frame_ctx->flight.pools);
     if (!w) return false;
     CollideCtx x = frame_collide_ctx(*frame_ctx, *w);
-    ShotCtx sc{x, shots(), shot_host(), effect_state()};
+    ShotCtx sc{x, shots(), shot_host(), effect_state(*w)};
     f(sc);
     return true;
 }

@@ -41,12 +41,12 @@ public:
     void music_hold(std::uint32_t t) override { holds.push_back(t); }
     void set_target(int s, int p, int r) override { targets.emplace_back(s, p, r); }
     std::int16_t other_damage(std::uint32_t, int, int, std::int16_t) override { return static_cast<std::int16_t>(++other); }
-    ShotSlotView shot(int) override { return slot; }
+    ShotSlotView shot(const World&, int) override { return slot; }
 };
 
 // Three ships: the player 0 (team 0), 1 (team 1) and 2 (team 2), ship i of design i, in play,
-// alive, engine 80; the design teams in World::design_ratings, the program's team table
-// (roster_build.h roster_words()) zeroed.
+// alive, engine 80; the design teams in World::design_ratings, the World's team table
+// (roster_build.h roster_words()) zero.
 struct Rig {
     World w;
     WaveGlobals g;
@@ -85,16 +85,14 @@ struct Rig {
             w.design_ratings[static_cast<std::size_t>(i)].tank = 1320;
             set_team(i, static_cast<std::int16_t>(i));
         }
-        roster_words().team_table.fill(0);
     }
     ~Rig() {
-        roster_words().team_table.fill(0);
         contact_words(w) = ContactWords{};
     }
     void set_team(int i, std::int16_t t) { w.design_ratings[static_cast<std::size_t>(i)].team = t; }
     ShipRecord& s(int i) { return w.ships[static_cast<std::size_t>(i)]; }
     std::int16_t A(int a, int b) { return pilot(s(a)).attitude(b); }
-    std::int16_t& T(int x0, int y0) { return roster_words().team_table[static_cast<std::size_t>(8 * x0 + y0)]; }
+    std::int16_t& T(int x0, int y0) { return roster_words(w).team_table[static_cast<std::size_t>(8 * x0 + y0)]; }
     void set_hurt(int ship, int j, int v) { set_ship_b(s(ship), pw::kHurt0 + 9 * j, static_cast<std::uint8_t>(v)); }
 };
 

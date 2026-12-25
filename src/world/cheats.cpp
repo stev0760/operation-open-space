@@ -154,11 +154,6 @@ void cheat_key(CheatCtx& c, std::uint16_t vk) {
 
 // ---- the program's keys
 
-CheatState& cheat_state() {
-    static CheatState s;
-    return s;
-}
-
 CheatLinks& cheat_links() {
     static CheatLinks l;
     return l;
@@ -222,12 +217,12 @@ CheatHost& linked_cheat_host(World& w) {
 }
 
 bool cheat_gate_program(World& w, std::int16_t& god_mode, std::int16_t& defender_launches) {
-    CheatCtx c{w, cheat_state(), god_mode, defender_launches, linked_cheat_host(w)};
+    CheatCtx c{w, cheat_state(w), god_mode, defender_launches, linked_cheat_host(w)};
     return cheat_gate(c);
 }
 
 void cheat_key_program(World& w, std::int16_t& god_mode, std::int16_t& defender_launches, std::uint16_t vk) {
-    CheatCtx c{w, cheat_state(), god_mode, defender_launches, linked_cheat_host(w)};
+    CheatCtx c{w, cheat_state(w), god_mode, defender_launches, linked_cheat_host(w)};
     cheat_key(c, vk);
 }
 

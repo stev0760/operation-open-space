@@ -16,7 +16,9 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
+#include <utility>
 
 #include "world/records.h"
 
@@ -108,6 +110,13 @@ public:
     virtual int rand() = 0;                          // seg5:0xdc
     virtual void todo(const std::string& what, const char* address) = 0;
 };
+
+// The bytes of a roster index the block does not hold, by (index, offset) [DESIGN: the fakes'
+// store; the original indexes past the block, ADR 0016].
+using RosterSide = std::map<std::pair<int, int>, std::uint8_t>;
+// The World's store of them.
+RosterSide& roster_side(World& w);
+const RosterSide& roster_side(const World& w);
 
 // The default host on the World: the design words the World keeps (World::design_ratings:
 // the tank, the turn byte and lamp row 3; rows 0 ... 2 are 0, 1, 2 for every design [BYTES seg14:0x1d3b

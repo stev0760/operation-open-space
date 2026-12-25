@@ -490,7 +490,7 @@ void move_defenders(DefenderMoverCtx& c) {
 }
 
 void move_defenders(UpdateCtx& u, World& w) {
-    DefenderMoverCtx c{u, w, defender_table(), defender_mover_state(w), effect_state(), defender_mover_links()};
+    DefenderMoverCtx c{u, w, defender_table(w), defender_mover_state(w), effect_state(w), defender_mover_links()};
     move_defenders(c);
 }
 

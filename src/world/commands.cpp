@@ -98,12 +98,6 @@ void record_request(CommandCtx& c, int order, int pool, int rec, int by) {
 
 }  // namespace
 
-// ---- the words' homes
-CommandWords& command_words() {
-    static CommandWords cw;
-    return cw;
-}
-
 // ---- CommandHost defaults (ruling R3)
 void CommandHost::seg13_4eec(int ship, int v) {  // seg13:0x4eec through the program's missile links
     if (missile_links().seg13_4eec) return missile_links().seg13_4eec(ship, v);
@@ -113,14 +107,14 @@ void CommandHost::attitude_change(World& w, int a, int b, int dt, int ds, int pr
     ::is::world::attitude_change(w, a, b, dt, ds, prop, kind);  // seg13:0x2714 (relations.h)
 }
 void CommandHost::order_notice(int) { base::guard_todo_site("the Strategy order notice (M8)", "seg3:0x33b4"); }
-DefenderTable* CommandHost::defenders() { return &defender_table(); }  // DGROUP:0x52ec (M5 s5)
+DefenderTable* CommandHost::defenders(World& w) { return &defender_table(w); }  // DGROUP:0x52ec (M5 s5)
 void CommandHost::drop_pod(int, int) { base::guard_todo_site("the resource pack drop (death.h drop_pod)", "seg13:0x498e"); }
 
 namespace {
 // Entry k of the table, null outside its 32 entries (the loops stop there) [DESIGN ADR 0016
 // decision 2].
 Defender* entry(CommandCtx& c, int k) {
-    DefenderTable* t = c.h.defenders();
+    DefenderTable* t = c.h.defenders(c.p.w);
     if (!t || !t->holds(k)) return nullptr;
     return &t->at(k);
 }
@@ -206,7 +200,7 @@ bool attack_request_dropped(CommandCtx& c, int asker, int P, bool p_in_game, int
     }
     if (asker != P && tp == 9) {                                           // [BYTES seg13:0x8623-0x86b1]
         if (c.cw.virus_ask != 0 && c.cw.virus_ask + 1500u > c.p.g.game_frames) return true;
-        if (player_tick_state().virus_goal_frame != 0 && player_tick_state().virus_goal_frame + 600u > c.p.g.game_frames) return true;
+        if (player_tick_state(c.p.w).virus_goal_frame != 0 && player_tick_state(c.p.w).virus_goal_frame + 600u > c.p.g.game_frames) return true;
         for (int j = 0; j < c.p.g.last_ship && j < kShipCount; ++j) {     // `jge`: j < DGROUP:0x9316
             if (j == P || !ship_alive(c, j)) continue;
             if (w(c, j, pw::kGoalPool) == kShips && w(c, j, pw::kGoalRec) == P && w(c, j, pw::kGoalAct) == 1) return true;
@@ -720,7 +714,7 @@ void gas_command(CommandCtx& c, int asker) {
 // 5 clears word +0x02 and raises the state to 5; any other state raises it to s (max), and 15
 // clears the homing flag; the target words take (pool, rec).
 void defender_order(CommandCtx& c, int k, int s, int pool, int rec) {
-    DefenderTable* t = c.h.defenders();
+    DefenderTable* t = c.h.defenders(c.p.w);
     if (!t) return;
     defender_target_change(*t, k, s, pool, rec);  // defenders.h [BYTES seg8:0x9028-0x90f1] (M5 s5)
 }

@@ -233,7 +233,7 @@ void load(World& w, SetupHost& h) {
     for (int q = 0; q <= w.roles.ships; ++q) p.realloc(q);
     apply_templates(w);
     // seg10:0x69a, the defender entries' template (defenders.h) [BYTES seg9:0x2646 seg9:0x264b] (M5 s5)
-    defender_entry_template(w, defender_table());
+    defender_entry_template(w, defender_table(w));
     // The graphics loads of seg9:0x22b4 are the renderer's [DESIGN]; the two the briefing's pages
     // read (slot 0, the DEF sheet, and slot 0x16, the virus cells) run here, in every load, as the
     // original's chain does at both of its calls [BYTES seg9:0x26a7-0x26b5 seg9:0x2707-0x2710

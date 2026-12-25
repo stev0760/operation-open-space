@@ -309,86 +309,86 @@ public:
 struct LinkGuard {
     KeyLinks saved;
     LinkGuard() : saved(key_links()) { key_links() = KeyLinks{}; }
-    ~LinkGuard() {
-        key_links() = saved;
-        cheat_state() = CheatState{};
-    }
+    ~LinkGuard() { key_links() = saved; }
 };
 
 }  // namespace
 
 TEST_CASE("cheats: no cheat key acts while DGROUP:0x951c is 0") {
     LinkGuard lg;
+    World w;
     std::vector<std::uint16_t> seen;
     key_links().cheat_key = [&](std::uint16_t vk) { seen.push_back(vk); };
     WaveGlobals g;
     g.player_game = 1;
     g.now = 1000;
     KeyState ks;
-    cheat_state() = CheatState{};
     Acts a;
     std::vector<std::uint16_t> vks;
     for (std::uint16_t vk = 0x31; vk <= 0x39; ++vk) vks.push_back(vk);
     for (std::uint16_t vk = 0x72; vk <= 0x78; ++vk) vks.push_back(vk);
     for (std::uint16_t vk : vks)
-        CHECK(key_message(kWmKeyUp, vk, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
+        CHECK(key_message(w, kWmKeyUp, vk, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
     CHECK(seen.empty());
-    cheat_state().cheat_mode = 1;
+    cheat_state(w).cheat_mode = 1;
     for (std::uint16_t vk : vks)
-        CHECK(key_message(kWmKeyUp, vk, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
+        CHECK(key_message(w, kWmKeyUp, vk, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
     CHECK(seen == vks);
 }
 
 TEST_CASE("cheats: the key-up gate: the demo, the lock-out and the player's state") {
     LinkGuard lg;
+    World w;
     int n = 0;
     key_links().cheat_key = [&](std::uint16_t) { ++n; };
     WaveGlobals g;
     g.player_game = 1;
     g.now = 1000;
     KeyState ks;
-    cheat_state().cheat_mode = 1;
+    cheat_state(w).cheat_mode = 1;
     Acts a;
-    CHECK(key_message(kWmKeyUp, '6', g, 2000, 0, false, false, ks, a) == KeyResult::kGated);  // +0x84 > now
-    CHECK(key_message(kWmKeyUp, '6', g, 0, 1, false, false, ks, a) == KeyResult::kGated);     // state != 0
-    CHECK(key_message(kWmKeyUp, '6', g, 1000, 0, false, false, ks, a) == KeyResult::kHandled); // not above now
+    CHECK(key_message(w, kWmKeyUp, '6', g, 2000, 0, false, false, ks, a) == KeyResult::kGated);  // +0x84 > now
+    CHECK(key_message(w, kWmKeyUp, '6', g, 0, 1, false, false, ks, a) == KeyResult::kGated);     // state != 0
+    CHECK(key_message(w, kWmKeyUp, '6', g, 1000, 0, false, false, ks, a) == KeyResult::kHandled); // not above now
     CHECK(n == 1);
     g.player_game = 0;
-    CHECK(key_message(kWmKeyUp, '6', g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
+    CHECK(key_message(w, kWmKeyUp, '6', g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
     CHECK(n == 1);  // seg11:0x6d19: nothing without a player game
 }
 
 TEST_CASE("cheats: other key-ups are the router's, not the cheat switch's") {
     LinkGuard lg;
+    World w;
     WaveGlobals g;
     g.player_game = 1;
     KeyState ks;
-    cheat_state().cheat_mode = 1;
+    cheat_state(w).cheat_mode = 1;
     Acts a;
     for (std::uint16_t vk : std::vector<std::uint16_t>{0x0d, 0x1b, 'P', 'Z', 0x14, 0x7b, 0x30, 0x3a, 0x71, 0x79})
-        CHECK(key_message(kWmKeyUp, vk, g, 0, 0, false, false, ks, a) == KeyResult::kNotMine);
+        CHECK(key_message(w, kWmKeyUp, vk, g, 0, 0, false, false, ks, a) == KeyResult::kNotMine);
     // A locked-out player does not make them the switch's either.
-    CHECK(key_message(kWmKeyUp, 0x0d, g, 5000, 1, false, false, ks, a) == KeyResult::kNotMine);
+    CHECK(key_message(w, kWmKeyUp, 0x0d, g, 5000, 1, false, false, ks, a) == KeyResult::kNotMine);
 }
 
 TEST_CASE("cheats: DELETE on WM_KEYDOWN, 0x99b and 0x99e reaches the gate") {
     LinkGuard lg;
+    World w;
     int n = 0;
     key_links().cheat_gate = [&] { ++n; };
     WaveGlobals g;
     g.player_game = 1;
     KeyState ks;
     Acts a;
-    CHECK(key_message(kWmKeyDown, kVkDelete, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
-    CHECK(key_message(kMsgAltKey, kVkDelete, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
-    CHECK(key_message(kMsgCtrlKey, kVkDelete, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
+    CHECK(key_message(w, kWmKeyDown, kVkDelete, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
+    CHECK(key_message(w, kMsgAltKey, kVkDelete, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
+    CHECK(key_message(w, kMsgCtrlKey, kVkDelete, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
     CHECK(n == 3);
     // Not in the demo (DGROUP:0x95bc = 0), and not past the player's lock-out.
     g.player_game = 0;
-    CHECK(key_message(kWmKeyDown, kVkDelete, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
+    CHECK(key_message(w, kWmKeyDown, kVkDelete, g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
     CHECK(n == 3);
     g.player_game = 1;
-    CHECK(key_message(kWmKeyDown, kVkDelete, g, 0, 1, false, false, ks, a) == KeyResult::kGated);
+    CHECK(key_message(w, kWmKeyDown, kVkDelete, g, 0, 1, false, false, ks, a) == KeyResult::kGated);
     CHECK(n == 3);
 }
 
@@ -442,16 +442,6 @@ TEST_CASE("cheats: DGROUP:0x1048 is 1 in the image and F9's 0 stops the 10 s def
     CHECK(f.defender_launch_due == 40000u);
 }
 
-namespace {
-
-class WorldCounter : public Counter {
-public:
-    World* fw = nullptr;
-    World* frame_world(Pools&) override { return fw; }
-};
-
-}  // namespace
-
 TEST_CASE("cheats: the 10 s defender block tests pool 2's allocated count DGROUP:0x92f0, not its storage") {
     // `cmp word [0x92f0], 0` at seg7:0x898 reads DGROUP:0x92ec + 2·2 (review L1); the storage
     // holds max(allocated, 1) records.
@@ -462,8 +452,8 @@ TEST_CASE("cheats: the 10 s defender block tests pool 2's allocated count DGROUP
     FrameGlobals f;
     ViewState view;
     KeyLatch keys;
-    WorldCounter host;
-    host.fw = &w;
+    Counter host;
+    host.world = &w;
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;

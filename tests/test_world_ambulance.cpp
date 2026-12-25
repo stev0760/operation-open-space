@@ -59,9 +59,7 @@ public:
 
 class FrameHost : public UpdateHost {
 public:
-    World* w = nullptr;
     std::uint16_t hit = 0xffffu;
-    World* frame_world(Pools&) override { return w; }
     std::uint16_t collide(std::int16_t) override { return hit; }
 };
 
@@ -83,7 +81,7 @@ struct Rig {
 
     Rig() {
         is::test::counts_as_loaded(w.pools);
-        fh.w = &w;
+        fh.world = &w;
         g.now = now;
         w.player = 0;
         w.player_game = 1;

@@ -36,13 +36,14 @@ std::int16_t ship_team(const World& w, int i);
 // RosterWords::team_table (roster_words(), its one home). x or y outside 0 ... 7 reads and
 // writes a scratch word, logged once [DESIGN ADR 0016 decision 2]. DGROUP:0x3894 + 2t is T(7, t)
 // and DGROUP:0x3854 + 2t is T(3, t) (0x3894 = 0x3824 + 2·56, 0x3854 = 0x3824 + 2·24).
-std::int16_t& team_word(int x, int y);
+std::int16_t& team_word(World& w, int x, int y);
+std::int16_t team_word(const World& w, int x, int y);
 
 // DGROUP:0x4ed8 + 2k, the MASTER.SHP index of the Enforcer of class k that seg14:0x0 placed
 // (roster_build.h RosterWords::enforcer_shp, its one home); seg4:0x7636 reads it for a dead ship
 // without a roster record. k outside 0 ... 3 (the class byte +0x5e of a non-Enforcer:
 // DGROUP:0x4ee0 and beyond) reads 0, logged once [DESIGN ADR 0016 decision 2].
-std::int16_t enforcer_shp_word(int k);
+std::int16_t enforcer_shp_word(const World& w, int k);
 
 // The DGROUP words of the contact routines that no other part of the World holds (BSS, 0 at load).
 // Each names its address.

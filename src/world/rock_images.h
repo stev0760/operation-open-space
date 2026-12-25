@@ -41,7 +41,7 @@ void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& small
 // images seg10:0x5102 (effects.h build_effect_images) with `enhance`, INI `Enhance`
 // (DGROUP:0x8fe8, 1 by default, formats.md) (M4 s1 DEATH).
 // `size_level` is DGROUP:0x9156, which each builder's own seg10:0x6308 reads (M4 s8 SIZE-SITES).
-void build_wave_images(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased,
+void build_wave_images(World& w, Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased,
                        std::int16_t enhance = 1, int size_level = 1);
 
 // seg10:0x6308(-1, -1, bitmap, -1), the bitmap form of rescale.h rescale_image, for the routines

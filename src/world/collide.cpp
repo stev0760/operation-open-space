@@ -89,7 +89,7 @@ DamageDesign design_from_world(const World& w, int n) {
     // the second wing of core-0001 sets ship word +0x20 = +0x2a - 14 = 33 - 14 = 19 for the
     // TRANSFORMER [ORACLE core-0001], and core-0006 the same 19 for the SKY TALON [ORACLE
     // core-0006] (s5-sheet-verify.md claims 40, 41).
-    const DesignWordSet& dw = design_words(n);
+    const DesignWordSet& dw = design_words(w, n);
     d.cell_side = dw.cell_side;
     d.wing_band = dw.wing_band;
     return d;
@@ -124,12 +124,12 @@ std::function<std::int16_t(int, int)>& weapon_words_fn() {
 }  // namespace
 
 void set_weapon_words(std::function<std::int16_t(int w, int off)> f) { weapon_words_fn() = std::move(f); }
-// Without a registered source the words are the program's one mutable copy DGROUP:0x2f54,
+// Without a registered source the words are the World's one mutable copy DGROUP:0x2f54,
 // missile.h MissileState::words, which the program fills from hud::WeaponTable at the load and
 // seg10:0x533a writes W(w)-4 into (M4 s2 fixer).
-std::int16_t weapon_word(int w, int off) {
+std::int16_t weapon_word(const World& world, int w, int off) {
     const auto& f = weapon_words_fn();
-    return f ? f(w, off) : missile_state().words.word(w, off);
+    return f ? f(w, off) : missile_state(world).words.word(w, off);
 }
 
 // ---- tables
@@ -587,9 +587,9 @@ void credit_attacker(CollideCtx& x, HitState& hit, int tp, int tr, int xp, int x
         const MissileSlot& m = w.pools.missile(xr);  // DGROUP:0x66e0 (records.h)
         hit.cp = m.launcher_pool;
         hit.cr = m.launcher_rec;
-        if (x.h.weapon_end(m.weapon) == 6 && tp == ships) {
+        if (x.h.weapon_end(w, m.weapon) == 6 && tp == ships) {
             const ShipRecord& ts = ship_at(w, tr);
-            if (x.h.weapon_end(ship_sb(ts, pw::kWeapon0 + ts.weapon_slot)) == 6) hit.disp = 0;
+            if (x.h.weapon_end(w, ship_sb(ts, pw::kWeapon0 + ts.weapon_slot)) == 6) hit.disp = 0;
         }
     }
     // Pool 10 or an owned attacker [BYTES seg8:0x606c-0x60a2]
@@ -634,11 +634,11 @@ void book_credit(CollideCtx& x, const HitState& hit, int tp, int tr, int xp) {
     if (hit.cp == ships) stir_hunters(x, hit, tp, tr);
     if ((tp == ships || tp == 0) && c.hit_alerts != 0) {
         // Entry cr is read only for cp = 2 [BYTES seg8:0x6159-0x619b]
-        if (hit.cp == ships || (hit.cp == 2 && !(defender_table().at(hit.cr).owner_pool == tp &&
-                                                 defender_table().at(hit.cr).owner_rec == tr))) {
+        if (hit.cp == ships || (hit.cp == 2 && !(defender_table(w).at(hit.cr).owner_pool == tp &&
+                                                 defender_table(w).at(hit.cr).owner_rec == tr))) {
             // [BYTES seg8:0x619b-0x61d4] (defenders.h defenders_on_attacker)
-            defenders_on_attacker(w, defender_table(), tp, tr, hit.cp, hit.cr,
-                                  [&x](int k, int s, int p, int r) { x.h.defender_target_change(k, s, p, r); });
+            defenders_on_attacker(w, defender_table(w), tp, tr, hit.cp, hit.cr,
+                                  [&x](int k, int s, int p, int r) { x.h.defender_target_change(x.w, k, s, p, r); });
             if (hit.cp == ships && tp == ships) {
                 if (!(xp == ships && hit.big == 0)) attack_reaction(x, tr, hit.cr, hit.a, 1);  // seg4:0x5e8e
                 const ShipRecord& ts = ship_at(w, tr);
@@ -684,7 +684,7 @@ void apply_gates(CollideCtx& x, HitState& hit, int tp, int tr, int xp, int xr) {
         entry(c.pod_ship, xr, scratch) == tr)
         hit.disp = 0;
     if (tp == 2) {
-        const Defender& d = defender_table().at(tr);  // DGROUP:0x5304 / 0x5306 + 0x24·tr (M5 s5)
+        const Defender& d = defender_table(w).at(tr);  // DGROUP:0x5304 / 0x5306 + 0x24·tr (M5 s5)
         if ((d.owner_pool == xp && d.owner_rec == xr) || xp == 2) hit.disp = 0;
         hit.a = sub16(0, hit.a);
     }
@@ -904,14 +904,14 @@ void defender_hit_tail(CollideCtx& x, int tp, int tr, int cp, int cr, std::int16
     (void)res;  // the fifth argument is not read
     // The icon's bytes +0x0a / +0x0b and the first idle defender owned by T turned on the
     // attacker (defenders.h defender_hit_tail) [BYTES seg8:0x99ce-0x9ab6] (M5 s5)
-    defender_hit_tail(x.w, defender_table(), tp, tr, cp, cr,
-                      [&x](int k, int s, int p, int r) { x.h.defender_target_change(k, s, p, r); });
+    defender_hit_tail(x.w, defender_table(x.w), tp, tr, cp, cr,
+                      [&x](int k, int s, int p, int r) { x.h.defender_target_change(x.w, k, s, p, r); });
 }
 
 // ---- seg8:0x9028
 
-void CollideHost::defender_target_change(int k, int s, int pool, int rec) {
-    ::is::world::defender_target_change(defender_table(), k, s, pool, rec);  // [BYTES seg8:0x9028-0x90f1] (M5 s5)
+void CollideHost::defender_target_change(World& w, int k, int s, int pool, int rec) {
+    ::is::world::defender_target_change(defender_table(w), k, s, pool, rec);  // [BYTES seg8:0x9028-0x90f1] (M5 s5)
 }
 
 }  // namespace is::world

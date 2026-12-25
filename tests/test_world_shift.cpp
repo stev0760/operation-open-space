@@ -72,18 +72,16 @@ ViewState view() {
 
 TEST_CASE("shift: WM_KEYUP 'P' latches DGROUP:0x1032 in a player game outside edition 3") {
     World w;
-    shift_words().latch = 0;
     w.player_game = 0;  // the demo [BYTES seg11:0x6d19-0x6d1e]
     shift_key_up(w);
-    CHECK(shift_words().latch == 0);
+    CHECK(shift_words(w).latch == 0);
     w.player_game = 1;
     w.edition = 3;  // [BYTES seg11:0x6dc4-0x6dc9]
     shift_key_up(w);
-    CHECK(shift_words().latch == 0);
+    CHECK(shift_words(w).latch == 0);
     w.edition = 1;
     shift_key_up(w);
-    CHECK(shift_words().latch == 1);  // [BYTES seg11:0x6dcd]
-    shift_words().latch = 0;
+    CHECK(shift_words(w).latch == 1);  // [BYTES seg11:0x6dcd]
 }
 
 TEST_CASE("shift: seg11:0xaece makes the next teammate the player, the roster indices stay") {
@@ -92,12 +90,12 @@ TEST_CASE("shift: seg11:0xaece makes the next teammate the player, the roster in
     ViewState v = view();
     TestShiftHost h;
     WaveGlobals g;
-    shift_words().latch = 1;
+    shift_words(w).latch = 1;
     w.scores_due = 5;
     w.wave_end_due = 6;
     w.design_ratings[1].captures = 0;
     CHECK(shift_pass(w, v, h, &g) == 1);
-    CHECK(shift_words().latch == 0);
+    CHECK(shift_words(w).latch == 0);
     CHECK(w.player == 1);
     CHECK(g.player == 1);
     // +0xd0 / +0xd2 exchanged [BYTES seg11:0xafa9-0xafda]
@@ -125,7 +123,7 @@ TEST_CASE("shift: seg11:0xaece makes the next teammate the player, the roster in
     // A second 'P' moves on to the next live teammate, ship 2; DGROUP:0x6b50 is not stored again
     // while DGROUP:0x951a is set.
     v.cam_x = 7;
-    shift_words().latch = 1;
+    shift_words(w).latch = 1;
     CHECK(shift_pass(w, v, h, &g) == 1);
     CHECK(w.player == 2);
     CHECK(v.cam_x == 7);
@@ -155,14 +153,14 @@ TEST_CASE("shift: the early returns of seg11:0xaece") {
     TestShiftHost h;
     // A race or duel returns before the latch is cleared [BYTES seg11:0xaedc-0xaeec]
     w.kind = 7;
-    shift_words().latch = 1;
+    shift_words(w).latch = 1;
     CHECK(shift_pass(w, v, h) == 0);
-    CHECK(shift_words().latch == 1);
+    CHECK(shift_words(w).latch == 1);
     w.kind = 0;
     // The player out of play: 0, latch cleared [BYTES seg11:0xaf0c-0xaf10]
     w.ship_object(0).state = 1;
     CHECK(shift_pass(w, v, h) == 0);
-    CHECK(shift_words().latch == 0);
+    CHECK(shift_words(w).latch == 0);
     w.ship_object(0).state = 0;
     // Demon's Gate [BYTES seg11:0xaf14-0xaf18]
     w.handover.demons_gate = 1;
@@ -181,7 +179,7 @@ TEST_CASE("pan: the view travels 96 units a frame to the new ship and arrives wi
     w.player = 1;
     w.autopilot = 1;
     w.play_mode = 1;
-    shift_words().saved_mode = 0;  // DGROUP:0x9378, the placement's PlayMode
+    shift_words(w).saved_mode = 0;  // DGROUP:0x9378, the placement's PlayMode
     w.ship_object(1).x = 2600;
     w.ship_object(1).y = 2000;
     w.ship_object(1).scr_x = 512;
@@ -232,7 +230,7 @@ TEST_CASE("pan: PlayMode 2 and 3 make a player game on arrival, and the wrap of 
     w.autopilot = 1;
     w.player_game = 0;
     w.play_mode = 2;
-    shift_words().saved_mode = 3;
+    shift_words(w).saved_mode = 3;
     v.cam_x = w.ship_object(1).x;
     v.cam_y = w.ship_object(1).y;
     CHECK(pan_view(v, w, h, nullptr, 0) == 0);

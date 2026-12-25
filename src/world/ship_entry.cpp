@@ -120,7 +120,7 @@ PlacedSheet ship_sheet_build(PlaceSheetCtx& c, int i, bool due) {
         return r;
     }
     if (src && placement_rebuilds_sheet(due, c.new_body, special, has_dc)) {
-        r.build = rebuild_ship_sheet(c.out, c.images, s, o, i, req, c.render);  // seg16:0x3468(i, 3)
+        r.build = rebuild_ship_sheet(w, c.out, c.images, s, o, i, req, c.render);  // seg16:0x3468(i, 3)
         r.rebuilt = true;
         if (r.build.rendered) {
             // [BYTES seg14:0x12f5-0x134d]: the raw side and gap to the object for a ship without a

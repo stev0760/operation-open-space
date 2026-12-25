@@ -178,7 +178,7 @@ SheetPixels unrotated_sheet(const std::vector<std::uint8_t>& src, int src_w, int
     return px;
 }
 
-SheetBuild build_ship_sheet(Blitter& out, ImageSlotTable& images, ShipRecord& ship, int i,
+SheetBuild build_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, ShipRecord& ship, int i,
                             const SheetRequest& req, const SheetRenderer& render) {
     SheetBuild b;
     if (req.slot < 0 || req.slot >= kImageSlots) return b;  // [DESIGN] storage bound
@@ -231,11 +231,11 @@ SheetBuild build_ship_sheet(Blitter& out, ImageSlotTable& images, ShipRecord& sh
     // The design tail +0x68 ... +0x6e while DGROUP:0x95a6 != 0 [BYTES seg14:0x1380-0x13e0]
     // (s5-weapons-verify.md claim 42), from ordinal 5's side [bp-0xa] [BYTES seg14:0x12dd].
     if (b.rendered && req.shp_loaded) {
-        const DesignBody& bd = design_body(ship.design_index);
+        const DesignBody& bd = design_body(w, ship.design_index);
         if (bd.known) {
-            DesignWordSet dw = design_words(ship.design_index);
+            DesignWordSet dw = design_words(w, ship.design_index);
             design_barrels(dw, bd.barrel_x, bd.barrel_y, b.side, req.size_level);
-            set_design_words(ship.design_index, dw);
+            set_design_words(w, ship.design_index, dw);
         }
     }
     // [BYTES seg14:0x13eb seg14:0x13ef]
@@ -309,11 +309,11 @@ int build_weapon_sheets(Blitter& out, ImageSlotTable& images, Pools& pools, Weap
     return filled;
 }
 
-SheetBuild rebuild_ship_sheet(Blitter& out, ImageSlotTable& images, ShipRecord& ship,
+SheetBuild rebuild_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, ShipRecord& ship,
                               ObjectRecord& obj, int i, const SheetRequest& req,
                               const SheetRenderer& render) {
     ship.wing0 = 0;  // [BYTES seg16:0x3621]
-    SheetBuild b = build_ship_sheet(out, images, ship, i, req, render);  // [BYTES seg16:0x362b]
+    SheetBuild b = build_ship_sheet(w, out, images, ship, i, req, render);  // [BYTES seg16:0x362b]
     const int dcslot = kShipImageSlotBase + i;  // DGROUP:0x3a38[i] [BYTES seg16:0x3636 seg16:0x3645]
     if (dcslot >= 0 && dcslot < kImageSlots)
         obj.src_dc = static_cast<std::int16_t>(images[static_cast<std::size_t>(dcslot)]);
@@ -884,7 +884,7 @@ void build_sheet_program(World& w, int i) {
     SheetRequest req = *rq;
     req.shp_loaded = false;  // DGROUP:0x95a6 = 0 in the visit [ORACLE core-0006]
     ShipRecord& S = w.ship(i);
-    const SheetBuild b = build_ship_sheet(*out, *im, S, i, req, sprite_links().render);
+    const SheetBuild b = build_ship_sheet(w, *out, *im, S, i, req, sprite_links().render);
     if (b.rendered) {
         // [BYTES seg14:0x12f5-0x134d]
         if (b.to_object) {
@@ -900,7 +900,7 @@ void build_sheet_program(World& w, int i) {
     // seg10:0x533a for the ship's weapons [BYTES seg14:0x13f3-0x1425]; the visit's screen state
     // is not 1, so `sel` is INI `Quick` = 2 only (weapon_sheet_sel) and the kept request's `sel`
     // stands for it [DESIGN].
-    build_weapon_sheets(*out, *im, w.pools, missile_state().words, S, req.sel, req.size_level,
+    build_weapon_sheets(*out, *im, w.pools, missile_state(w).words, S, req.sel, req.size_level,
                         sprite_links().render, sprite_links().anim4);
 }
 
@@ -927,9 +927,9 @@ void recut_lost_wings(World& w, int i) {
         // (damage.h wing_tear_head) inside the placement's seg14:0x3eda / seg14:0x4074 bracket,
         // where DGROUP:0x95a6 != 0, so the design recompute does not run [BYTES seg9:0x6883
         // seg9:0x6890 seg8:0x2d23-0x2d27] (M4 s5 fixer, review L13).
-        const int cut = wing_tear_head(S, side, w.clock, kShpBlockLoaded, w.size);
+        const int cut = wing_tear_head(w, S, side, w.clock, kShpBlockLoaded, w.size);
         const ObjectRecord& o = w.ship_object(i);
-        wing_cut_ship(wave_blitter(), program_images(), i, cut != 0, o.size, design_words(n).wing_band, o.gap, o.frame,
+        wing_cut_ship(wave_blitter(), program_images(), i, cut != 0, o.size, design_words(w, n).wing_band, o.gap, o.frame,
                       false);  // ordinal 15, flag 0 [BYTES seg8:0x343d-0x3482]
     }
 }
@@ -938,12 +938,12 @@ void placement_tail(World& w, int i, std::int16_t raw_side, ShotState& shots) {
     if (!ship_ok(i)) return;  // [DESIGN] bounds
     ShipRecord& s = w.ship(i);
     const int dn = s.design_index >= 0 && s.design_index < kShipCount ? s.design_index : 0;
-    DesignWordSet dw = design_words(dn);
+    DesignWordSet dw = design_words(w, dn);
     const RosterRecord* rr = roster_at(w, s.roster_index);
     dw.cell_side = rr ? static_cast<std::int16_t>(static_cast<std::int8_t>(rr->size)) : raw_side;  // cbw [BYTES seg14:0xd8a seg14:0xba9]
     dw.front_muzzle_radius = design_half_side(dw.cell_side, w.size);  // [BYTES seg14:0xc50]
     dw.rear_muzzle_radius = dw.front_muzzle_radius;                            // [BYTES seg14:0xc54]
-    set_design_words(dn, dw);
+    set_design_words(w, dn, dw);
     if (w.restored != 0 && rr && s.has_flame != 0) {
         s.wing0 = rr->wing0;
         s.wing1 = rr->wing1;

@@ -90,12 +90,14 @@ TEST_CASE("seg12:0x7256 on the Blitter: MoveTo then LineTo, nothing when clipped
 #ifdef _WIN32
 #include "gfx/gfx.h"
 #include "world/sprite_win32.h"
+#include "world/world.h"
 
 TEST_CASE("the GDI blitter's pens and lines: LineTo leaves out the last pixel") {
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
     REQUIRE(gfx.logical_width() > 0);
-    GdiBlitter b(gfx);
+    World wd;
+    GdiBlitter b(wd, gfx);
     b.pat_blt(kDcWindow, 0, 0, 64, 48, kBlackness);
     const PenId old = b.select_pen(kDcWindow, kPenWhite);
     CHECK(old == kPenBlack);  // a new DC holds BLACK_PEN

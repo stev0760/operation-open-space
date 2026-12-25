@@ -204,8 +204,8 @@ void callins(PilotCtx& c) {
         }
         for (int k = 0; k < c.pools.in_use(2); ++k) {  // the defenders guarding the player [BYTES seg4:0x8185-0x81bb]
             if (c.obj(2, k).state != 0) continue;
-            if (c.host.defender_word(k, defw::kTargetPool) == 14 && c.host.defender_word(k, defw::kTargetRec) == player &&
-                c.host.defender_word(k, defw::kState) == 10)
+            if (c.host.defender_word(c.w, k, defw::kTargetPool) == 14 && c.host.defender_word(c.w, k, defw::kTargetRec) == player &&
+                c.host.defender_word(c.w, k, defw::kState) == 10)
                 h = add16(h, 1);
         }
         if (n > 0) {  // [BYTES seg4:0x81bd-0x81c1]

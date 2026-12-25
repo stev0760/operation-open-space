@@ -81,8 +81,8 @@ public:
     // seg11:0x2f8c(): the Strategy player's weapon display after a slot change (logs once).
     virtual void weapon_display();
     // The weapon word W(w)+off, DGROUP:0x2f54 + 0x50·w + off (records.h WeaponWords); the default
-    // reads missile.h missile_state().words, the program's table.
-    virtual std::int16_t weapon_word(int w, int off);
+    // reads missile.h missile_state().words, the World's table.
+    virtual std::int16_t weapon_word(const World& world, int w, int off);
 };
 // A SteerHost with the defaults above (the think track's calls unbound).
 SteerHost& default_steer_host();

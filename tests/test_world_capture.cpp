@@ -51,7 +51,7 @@ public:
     std::string lang(int id) override {
         return id == 1700 ? "Out Of Control. That" : id == 1701 ? "Icon Didn't Taste So Good!" : "";
     }
-    std::int16_t weapon_word(int, int off) override { return off == ww::kTumbles ? tumbles : off == ww::kEnd ? end_kind : 0; }
+    std::int16_t weapon_word(const World&, int, int off) override { return off == ww::kTumbles ? tumbles : off == ww::kEnd ? end_kind : 0; }
 };
 
 class RecCollideHost : public CollideHost {
@@ -204,8 +204,7 @@ TEST_CASE("capture: the sound choice [BYTES seg13:0x1bba-0x1c04]") {
 TEST_CASE("capture: defenders change hands, sound 0x69 first, score (n + 4)·1000 [BYTES seg13:0x1b5c-0x1c3e]") {
     Rig r;
     r.w.pools.set_in_use(2, 3);  // pool-2 records 0 ... 2 in play (state 0)
-    DefenderTable& t = defender_table();
-    t.reset();
+    DefenderTable& t = defender_table(r.w);
     t.at(0).owner_pool = 0, t.at(0).owner_rec = 1;  // the icon's
     t.at(1).owner_pool = 0, t.at(1).owner_rec = 2;  // another icon's
     t.at(2).owner_pool = 0, t.at(2).owner_rec = 1;
@@ -217,7 +216,6 @@ TEST_CASE("capture: defenders change hands, sound 0x69 first, score (n + 4)·100
     CHECK(r.cap.plays == std::vector<int>{0x69});
     CHECK(r.cap.sounds == std::vector<Sound>{{0x66, 0, 1, 1}});
     CHECK(r.w.score == 6000u);
-    t.reset();
 }
 
 TEST_CASE("capture: the counters, DGROUP:0x91fc and the directory record [BYTES seg7:0x5a46 seg7:0x5ae8]") {
@@ -446,12 +444,10 @@ namespace {
 // The icon mover with a pair finder that answers the player for icon 1.
 class IconHost : public UpdateHost {
 public:
-    World* world = nullptr;
     std::vector<std::int16_t> asked;
     std::vector<std::tuple<std::int16_t, int>> drawn;
     std::vector<Sound> sounds;
     RecCaptureHost cap;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     std::uint16_t collide(std::int16_t pr) override {
         asked.push_back(pr);
         return pr == pool_rec(kPoolIcons, 1) ? static_cast<std::uint16_t>(pool_rec(kPoolShips, 0)) : 0xffffu;
@@ -558,9 +554,7 @@ namespace {
 
 class TailHost : public UpdateHost {
 public:
-    World* world = nullptr;
     int n551a = 0, n59ec = 0;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     std::uint16_t collide(std::int16_t) override { return 0xffffu; }
     void seg18_551a(int, int) override { ++n551a; }
     void seg18_59ec(int, int) override { ++n59ec; }

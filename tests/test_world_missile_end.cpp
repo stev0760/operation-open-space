@@ -34,7 +34,6 @@ namespace {
 // seg12:0x2af5-0x2b0d].
 class EndHost : public UpdateHost {
 public:
-    World* world = nullptr;
     VisibilityGlobals* vis = nullptr;
     std::vector<int> sounds;
     class Collide final : public CollideHost {
@@ -48,9 +47,8 @@ public:
     void destroyed(int pool, int rec) {
         sounds.push_back(0x45);
         world->pools.rec(pool, rec).state = 1;
-        if (pool == kPoolMissiles) missile_destroyed(world->pools, rec, missile_state().words);
+        if (pool == kPoolMissiles) missile_destroyed(world->pools, rec, missile_state(*world).words);
     }
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     const VisibilityGlobals* visible_list() override { return vis; }
     Blitter* blitter() override { return nullptr; }
     CollideHost& collide_host() override { return collide; }
@@ -68,12 +66,11 @@ struct Scene {
     VisibilityGlobals vis;
     is::shell::Rng rng;
     EndHost host;
-    WeaponWords saved = missile_state().words;
     UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
 
     explicit Scene(std::int16_t missile_x) {
         const is::hud::WeaponTable t(0);
-        for (int k = 0; k < kWeaponTableBlocks; ++k) missile_state().words.block(k) = t.block(k);
+        for (int k = 0; k < kWeaponTableBlocks; ++k) missile_state(w).words.block(k) = t.block(k);
         host.world = &w;
         host.vis = &vis;
         w.size = 1;
@@ -131,7 +128,6 @@ struct Scene {
         vis.count = 0;
         visibility(w.pools, view, vis, rng, VisibilityHost{});
     }
-    ~Scene() { missile_state().words = saved; }
     // seg7:0x3bae (seg7:0xcd8), then seg12:0x0 (seg7:0xcfb)
     void frame() {
         host.frame_ctx = &c;

@@ -24,6 +24,7 @@
 #ifdef _WIN32
 #include "gfx/gfx.h"
 #include "world/sprite_win32.h"
+#include "world/world.h"
 #endif
 
 using namespace is;
@@ -368,7 +369,8 @@ TEST_CASE("flame: TRANSFORMER's flame against the wave-0001 oracle (golden)") {
 TEST_CASE("flame: the GDI paste copies the strip's indices into the sheet") {
     gfx::Gfx g(nullptr);
     g.set_client_size(64, 48, 1);
-    world::GdiBlitter b(g);
+    world::World wd;
+    world::GdiBlitter b(wd, g);
     world::SheetPixels sh;
     sh.w = 16 * 33 + 17 * 5;
     sh.h = 2 * 33 + 3 * 5;

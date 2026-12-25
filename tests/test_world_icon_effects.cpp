@@ -42,11 +42,9 @@ public:
 
 class FxHost : public UpdateHost {
 public:
-    World* world = nullptr;
     FxCollide rc;
     std::vector<Call3> puffs;
     std::vector<Call4> sounds;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     std::uint16_t collide(std::int16_t) override { return 0xffffu; }
     void draw_sprite(std::int16_t, int, int, int) override {}
     CollideHost& collide_host() override { return rc; }

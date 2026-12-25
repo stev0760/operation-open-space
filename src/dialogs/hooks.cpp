@@ -188,7 +188,7 @@ public:
             g_session.table_loaded = true;
             // DGROUP:0x3824's one home (world/roster_build.h RosterWords::team_table) (M5 s3
             // integrate).
-            auto& t = world::roster_words().team_table;
+            auto& t = world::roster_words(world::current()).team_table;
             for (std::size_t i = 0; i < 8; ++i)
                 for (std::size_t j = 0; j < 8; ++j) t[8 * i + j] = g_session.table[i][j];
             app::log("ISPACE.DLL #5600 135 copied to DGROUP:0x3824");
@@ -308,9 +308,9 @@ int dialog(int cmd) {  // seg10:0x82a2
         g.hud_dirty = false;  // DGROUP:0x8f64
         // DGROUP:0x104e, 0x104c and 0x951c = 0 on every accepted command (cheats.h CheatState,
         // CollideGlobals::god_mode) [BYTES seg10:0x8503-0x850b] (M5 s4 integrate, KEYS binding 6).
-        world::cheat_state().wildcard_cheat = 0;
+        world::cheat_state(world::current()).wildcard_cheat = 0;
         world::collide_globals().god_mode = 0;
-        world::cheat_state().cheat_mode = 0;
+        world::cheat_state(world::current()).cheat_mode = 0;
         g_session.demo_restore = 0;  // DGROUP:0x9516
         const std::string drive = ini_string("Drive", "C", 20);  // [BYTES seg10:0x851f]
         g_session.drive = drive.empty() ? 0 : drive[0] - 'C';  // DGROUP:0x94ac
@@ -479,10 +479,10 @@ void install_dialog_hooks(App& app) {
     // for seg10:0x7f88's compare (world/rescale.h size_from_ini, ruling R2) [DESIGN ADR 0016
     // decision 2] (M4 s8 integrate; M4 s8 fixer, review L3, M3).
     const std::int16_t start_size =
-        world::size_from_ini(app.ini ? app.ini->get_int(settings::kGameSection, "Size", 1) : 1, "seg6:0xaf8");
+        world::size_from_ini(world::current(), app.ini ? app.ini->get_int(settings::kGameSection, "Size", 1) : 1, "seg6:0xaf8");
     // The world's guard log (world.h guard_todo) has no sink before install_world_hooks, so the
     // start-up's refusal is logged here (M4 s8 fixer: the L3 log line was lost).
-    if (world::size_session().refused)
+    if (world::size_session(world::current()).refused)
         todo_once("an INI Size outside 0 ... 2 (the port's tables would be indexed outside their storage): Size 1",
                   "seg6:0xaf8");
     g_session.size = start_size;

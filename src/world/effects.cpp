@@ -24,18 +24,13 @@ DcId slot_dc(const EffectCtx& c, int slot) {
 
 }  // namespace
 
-EffectState& effect_state() {
-    static EffectState s;
-    return s;
-}
-
-PodRecord& pod_record(int rec) {
+PodRecord& pod_record(World& w, int rec) {
     static PodRecord scratch;
     if (rec < 0 || rec >= kPodRecords) {
         scratch = PodRecord{};
         return scratch;
     }
-    return effect_state().pods[ix(rec)];
+    return effect_state(w).pods[ix(rec)];
 }
 
 void release_piece_sources(EffectState& st) {
@@ -269,7 +264,7 @@ void pieces_setup_burst(EffectCtx& c, int e, int pool, int rec) {
     if (e < 0 || e >= kPieceEntries) return;  // [DESIGN]
     std::int16_t vx = 0, vy = 0;  // [bp-0xa], [bp-8]
     if (pool == kPieceShotPool) {  // [BYTES seg8:0x96a3-0x96b9]
-        const ShotState& sh = c.shots ? *c.shots : shot_state();
+        const ShotState& sh = c.shots ? *c.shots : shot_state(c.w);
         vx = sh.word(rec, shot::kVx);  // DGROUP:0x6108 + 0x94·rec
         vy = sh.word(rec, shot::kVy);  // DGROUP:0x610a
     } else if (rec_ok(c.w.pools, pool, rec)) {  // [BYTES seg8:0x96bb-0x96d6]
@@ -635,7 +630,7 @@ void object_destroyed(EffectCtx& c, int pool, int rec) {
         }
     }
     if (pool == 6) {  // [BYTES seg12:0x2ae6-0x2afd] (s2-missile.md claim 79)
-        missile_destroyed(w.pools, rec, c.weapons ? *c.weapons : missile_state().words);
+        missile_destroyed(w.pools, rec, c.weapons ? *c.weapons : missile_state(w).words);
         c.host.pool6_destroyed(rec);
     }
     c.host.sound(0x45, pool, rec, 1);            // [BYTES seg12:0x2b0d]
@@ -656,7 +651,7 @@ void pickup_destroyed(CollideCtx& x, int pool, int rec) {
             if (E.frame == kEffectFree || !(E.type > 5)) break;
         }
         if (e < 4) {
-            EffectState& st = effect_state();
+            EffectState& st = effect_state(w);
             // DGROUP:0x5e98 + 2e: the old source released for any pool, then 0 [BYTES
             // seg7:0x3015-0x3039] (verified claim 30); the port releases only its own [DESIGN].
             if (st.piece_src[ix(e)] != kDcNone) {
@@ -676,7 +671,7 @@ void pickup_destroyed(CollideCtx& x, int pool, int rec) {
                 id = 0x1a;  // FLANGE [BYTES seg7:0x303f-0x3076 seg7:0x2e5c-0x2e79]
             } else if (pool == 6) {
                 const std::int16_t W = w.pools.missile(rec).weapon;  // DGROUP:0x66e4 + 0x1c·rec
-                id = x.h.weapon_end(W) == 6 ? 0x1a : 0x1f;          // DGROUP:0x2f78 [BYTES seg7:0x2e9e-0x2ea5]
+                id = x.h.weapon_end(w, W) == 6 ? 0x1a : 0x1f;       // DGROUP:0x2f78 [BYTES seg7:0x2e9e-0x2ea5]
             } else if (pool == 4) {
                 id = 0x1f;  // SHATTER [BYTES seg7:0x2ea8-0x2ec2]
             }

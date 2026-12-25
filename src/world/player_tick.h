@@ -25,9 +25,10 @@
 
 namespace is::world {
 
+class World;
 struct UpdateCtx;
 
-// The DGROUP words of the tick body that no other part of the port holds.
+// The DGROUP words of the tick body that no other part of the World holds.
 struct PlayerTickState {
     // DGROUP:0x596, the pacing count for the player's chase of a ship: -4 after an attitude change
     // (seg13:0x2714, called at seg7:0x101e), which comes above 1 (0 in the image)
@@ -38,8 +39,9 @@ struct PlayerTickState {
     // [BYTES seg7:0xf43-0xf4b seg13:0x864e seg9:0x5d2d].
     std::uint32_t virus_goal_frame = 0;
 };
-// The program's PlayerTickState, one for the run.
-PlayerTickState& player_tick_state();
+// The World's PlayerTickState.
+PlayerTickState& player_tick_state(World& w);
+const PlayerTickState& player_tick_state(const World& w);
 
 // The routines the tick calls that belong to later stages. Each empty slot logs once.
 struct PlayerTickLinks {

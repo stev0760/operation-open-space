@@ -33,7 +33,6 @@ struct Sprite {
 
 class BlockHost : public UpdateHost {
 public:
-    World* w = nullptr;
     RecordingBlitter* out = nullptr;
     std::vector<Sprite> sprites;
     std::vector<std::array<int, 2>> puffs, posts;
@@ -42,7 +41,6 @@ public:
     std::vector<std::int16_t> collided;
     std::vector<std::array<int, 4>> sounds;
     std::uint16_t hit = 0xffffu;
-    World* frame_world(Pools&) override { return w; }
     Blitter* blitter() override { return out; }
     void draw_sprite(std::int16_t pr, int kind, int slot, int masked) override {
         sprites.push_back(Sprite{pr, kind, slot, masked});
@@ -77,7 +75,7 @@ struct BlockRig {
     UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
 
     explicit BlockRig(int records = 3) {
-        host.w = &w;
+        host.world = &w;
         g.now = 50000;
         g.size = 1;
         g.game_frames = 700;

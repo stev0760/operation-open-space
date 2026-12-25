@@ -41,23 +41,21 @@ TEST_CASE("sheet: seg14:0x2070-0x208b's D and seg14:0x1380-0x13e0's barrel words
     CHECK(d.barrel1_x == 12);
     CHECK(d.barrel1_y == -10);
     // The store and seg8:0x2cd8's recompute.
-    reset_design_words();
-    CHECK(design_words(0).wing_band == 0);
-    design_band_recompute(0, 1);  // no body bytes: nothing
-    CHECK(design_words(0).wing_band == 0);
-    set_design_body(0, 10, 4, 6);
-    design_band_recompute(0, 1);
-    CHECK(design_words(0).wing_band == 5);
-    CHECK(design_words(9).wing_band == 0);  // outside the table: zeros
-    // design +0x2a is the store's, not the tank / 40 of the earlier stand-in.
     World w;
+    CHECK(design_words(w, 0).wing_band == 0);
+    design_band_recompute(w, 0, 1);  // no body bytes: nothing
+    CHECK(design_words(w, 0).wing_band == 0);
+    set_design_body(w, 0, 10, 4, 6);
+    design_band_recompute(w, 0, 1);
+    CHECK(design_words(w, 0).wing_band == 5);
+    CHECK(design_words(w, 9).wing_band == 0);  // outside the table: zeros
+    // design +0x2a is the store's, not the tank / 40 of the earlier stand-in.
     w.design_ratings[0].tank = 40 * 34;
-    DesignWordSet e = design_words(0);
+    DesignWordSet e = design_words(w, 0);
     e.cell_side = 35;
-    set_design_words(0, e);
+    set_design_words(w, 0, e);
     CHECK(design_from_world(w, 0).cell_side == 35);
     CHECK(design_from_world(w, 0).wing_band == 5);
-    reset_design_words();
 }
 
 namespace {
@@ -76,39 +74,38 @@ SheetRenderer fixed_render(int w, int h) {
 }  // namespace
 
 TEST_CASE("sheet: a rendered build keeps the copy and the request, and writes the barrel words") {
-    reset_design_words();
+    World w;
     clear_sheet_copies();
     RecordingBlitter out;
     ImageSlotTable images{};
     ShipRecord ship{};
     ship.roster_index = 0;
     ship.design_index = 0;
-    set_design_body(0, 10, 4, 6);
+    set_design_body(w, 0, 10, 4, 6);
     SheetRequest req;
     req.slot = kShipImageSlotBase;
     req.graphic_id = 60;
     req.size_level = 1;
-    const SheetBuild b = build_ship_sheet(out, images, ship, 0, req, fixed_render(651, 157));
+    const SheetBuild b = build_ship_sheet(w, out, images, ship, 0, req, fixed_render(651, 157));
     REQUIRE(b.rendered);
     REQUIRE(sheet_copy(0));
     CHECK(sheet_copy(0)->w == 651);
     REQUIRE(sheet_request(0));
     CHECK(sheet_request(0)->graphic_id == 60);
-    CHECK(design_words(0).barrel0_x == -13);
-    CHECK(design_words(0).barrel0_y == -10);
+    CHECK(design_words(w, 0).barrel0_x == -13);
+    CHECK(design_words(w, 0).barrel0_y == -10);
     // DGROUP:0x95a6 = 0 (the visit's seg16:0x3468): no design tail.
-    reset_design_words();
-    set_design_body(0, 1, 1, 16);
+    World visit;
+    set_design_body(visit, 0, 1, 1, 16);
     req.shp_loaded = false;
     ship.wing0 = 0;
-    build_ship_sheet(out, images, ship, 0, req, fixed_render(651, 157));
-    CHECK(design_words(0).barrel0_x == 0);
+    build_ship_sheet(visit, out, images, ship, 0, req, fixed_render(651, 157));
+    CHECK(design_words(visit, 0).barrel0_x == 0);
     // The already-built path (slot set, both wing bytes set): no render, no design tail.
     req.shp_loaded = true;
-    const SheetBuild c = build_ship_sheet(out, images, ship, 0, req, fixed_render(651, 157));
+    const SheetBuild c = build_ship_sheet(visit, out, images, ship, 0, req, fixed_render(651, 157));
     CHECK_FALSE(c.rendered);
-    CHECK(design_words(0).barrel0_x == 0);
-    reset_design_words();
+    CHECK(design_words(visit, 0).barrel0_x == 0);
     clear_sheet_copies();
 }
 
@@ -167,7 +164,6 @@ struct ShieldRig {
     RecordingBlitter out;
     ImageSlotTable images{};
     ShieldRig() {
-        reset_design_words();
         clear_sheet_copies();
         w.size = 1;
         w.pools.set_in_use(kPoolShips, 1);
@@ -180,7 +176,7 @@ struct ShieldRig {
         req.graphic_id = 60;
         req.colour_a = 0;
         req.colour_b = 10;
-        build_ship_sheet(out, images, w.ship(0), 0, req, fixed_render(651, 157));
+        build_ship_sheet(w, out, images, w.ship(0), 0, req, fixed_render(651, 157));
         images[kShipImageSlotBase] = 0x50;
         out.calls.clear();
         out.images.clear();
@@ -242,8 +238,8 @@ TEST_CASE("sheet: seg14:0xc84-0xcce cuts the lost wings again in a restored game
     r.w.clock = 50000;
     DesignWordSet d;
     d.wing_band = 5;
-    set_design_words(0, d);
-    set_design_body(0, 10, 4, 6);
+    set_design_words(r.w, 0, d);
+    set_design_body(r.w, 0, 10, 4, 6);
     s.wing0 = 0;
     s.wing1 = 1;
     // Not restored: nothing.
@@ -273,7 +269,6 @@ TEST_CASE("sheet: seg14:0xc84-0xcce cuts the lost wings again in a restored game
     int zeros = 0;
     for (std::uint8_t v : sheet_copy(0)->index) zeros += v == 0;
     CHECK(zeros == 0);
-    reset_design_words();
     clear_sheet_copies();
 }
 
@@ -335,7 +330,6 @@ TEST_CASE("sheet: the program's seg14:0x11a8 for seg16:0x3468(i, 3) after a visi
     set_wave_blitter(saved_blitter);
     sprite_links() = saved;
     clear_sheet_copies();
-    reset_design_words();
 }
 
 TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the muzzles (M4 s5 fixer)") {
@@ -353,9 +347,9 @@ TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the mu
     s.roster_index = -1;
     // No roster record: +0x2a = the raw side seg14:0x11a8 left in the object [BYTES seg14:0xba9].
     placement_tail(r.w, 0, 33, shots);
-    CHECK(design_words(0).cell_side == 33);
-    CHECK(design_words(0).front_muzzle_radius == 16);
-    CHECK(design_words(0).rear_muzzle_radius == 16);
+    CHECK(design_words(r.w, 0).cell_side == 33);
+    CHECK(design_words(r.w, 0).front_muzzle_radius == 16);
+    CHECK(design_words(r.w, 0).rear_muzzle_radius == 16);
     // seg10:0x1460 (r = +0x00 + 3 = 19, a from 450) and seg10:0x1620 (r = +0x02 = 16, a from 270)
     // at heading 0: the nose 19 px above the cell's centre, the tail 16 px below it; heading 4:
     // the tail 16 px left of it [BYTES seg10:0x147b seg10:0x163b].
@@ -375,14 +369,13 @@ TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the mu
     s.wing0 = 1;
     s.wing1 = 1;
     placement_tail(r.w, 0, 33, shots);
-    CHECK(design_words(0).cell_side == 35);
-    CHECK(design_words(0).front_muzzle_radius == 17);
+    CHECK(design_words(r.w, 0).cell_side == 35);
+    CHECK(design_words(r.w, 0).front_muzzle_radius == 17);
     CHECK(s.wing0 == 1);  // not restored: the wing bytes stay
     // A restored game takes the wing bytes from roster +0x72 / +0x73 again.
     r.w.restored = 1;
     placement_tail(r.w, 0, 33, shots);
     CHECK(s.wing0 == 0);
     CHECK(s.wing1 == 1);
-    reset_design_words();
     clear_sheet_copies();
 }

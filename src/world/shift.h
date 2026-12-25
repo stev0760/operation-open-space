@@ -17,7 +17,7 @@ class World;
 struct ViewState;
 struct WaveGlobals;
 
-// The DGROUP words of the shift that World does not hold [DESIGN: world.h is the set-up's file].
+// The DGROUP words of the shift that no other part of the World holds.
 struct ShiftWords {
     // DGROUP:0x1032, the 'P' latch: 1 at seg11:0x6dcd, 0 at seg11:0xaef1, tested at seg7:0x7d5;
     // no other reference [BYTES seg11:0x6dcd seg11:0xaef1 seg7:0x7d5].
@@ -27,7 +27,9 @@ struct ShiftWords {
     // writer [BYTES seg9:0x6987-0x698a seg11:0x6db4-0x6db7 seg8:0x148].
     std::int16_t saved_mode = 0;
 };
-ShiftWords& shift_words();
+// The World's shift words.
+ShiftWords& shift_words(World& w);
+const ShiftWords& shift_words(const World& w);
 
 // The calls of seg11:0xaece and of the pan out of src/world; the defaults do nothing.
 class ShiftHost {

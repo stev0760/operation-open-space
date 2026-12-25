@@ -46,7 +46,7 @@ public:
     // ENG_LANG string id (LoadString of DGROUP:0x9212, 0x28 bytes: at most 39 characters).
     virtual std::string lang(int id) { return (void)id, std::string{}; }
     // W(w)+off, word DGROUP:0x2f54 + 0x50·w + off (the weapon table's owner); 0 by default.
-    virtual std::int16_t weapon_word(int w, int off) { return (void)w, (void)off, 0; }
+    virtual std::int16_t weapon_word(const World& world, int w, int off) { return (void)world, (void)w, (void)off, 0; }
     // The design word DGROUP:0x970a + 0xad·n, the team (update.h CaptureForward forwards it to
     // the flight host's design_kind; rating.h DesignRating::team holds it).
     virtual std::int16_t team(int design) { return (void)design, 0; }

@@ -58,7 +58,7 @@ public:
     DefenderTable table;  // a local DGROUP:0x52ec
     void seg13_4eec(int, int) override {}
     void attitude_change(World&, int, int, int, int, int, int) override {}
-    DefenderTable* defenders() override { return &table; }
+    DefenderTable* defenders(World&) override { return &table; }
 };
 
 struct Rig {
@@ -262,7 +262,6 @@ struct ReactRig {
 
     ReactRig() {
         contact_words(w) = ContactWords{};
-        roster_words().team_table.fill(0);
         w.player = 0;
         w.last_ship = 1;
         w.player_game = 1;
@@ -288,7 +287,6 @@ struct ReactRig {
         pilot(w.ships, 1).grudge(0, 1);  // not a first hurt: the d < 33 return of step 2 is skipped
     }
     ~ReactRig() {
-        roster_words().team_table.fill(0);
         contact_words(w) = ContactWords{};
     }
 };

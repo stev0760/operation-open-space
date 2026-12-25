@@ -30,7 +30,7 @@ void tear_wing(CollideCtx& x, int ship, int side);
 // recut_lost_wings): dword +0x156 = now - 10000 (DGROUP:0x1e50), the wing byte cleared (+0xac for
 // side 0, +0xad for side 1) and, while DGROUP:0x95a6 = 0, design +0x3c recomputed. Returns
 // ordinal 15's cut flag [bp-4]: 1 for side 0 [BYTES seg8:0x2cea-0x2d27] (M4 s5 fixer, review L13).
-int wing_tear_head(ShipRecord& S, int side, std::uint32_t now, std::int16_t shp_loaded, int size_level);
+int wing_tear_head(World& w, ShipRecord& S, int side, std::uint32_t now, std::int16_t shp_loaded, int size_level);
 // seg7:0x5090(pool, rec, d): the rock's and the gate post's on_damage, 1 when a rock was
 // destroyed or split [BYTES seg7:0x5090-0x565d].
 std::int16_t rock_damage(CollideCtx& x, int pool, int rec, std::int16_t d);

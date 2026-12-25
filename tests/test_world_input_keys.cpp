@@ -8,6 +8,7 @@
 
 #include "doctest.h"
 #include "world/input.h"
+#include "world/world.h"
 
 using namespace is::world;
 
@@ -24,6 +25,7 @@ public:
 
 struct Rig {
     KeyLinks saved;
+    World w;
     WaveGlobals g;
     KeyState ks;
     Acts a;
@@ -43,7 +45,7 @@ struct Rig {
     KeyResult press(std::uint16_t key, bool ctrl, bool alt) {
         cmds.clear();
         a.log.clear();
-        return key_message(kWmKeyDown, key, g, 0, 0, ctrl, alt, ks, a);
+        return key_message(w, kWmKeyDown, key, g, 0, 0, ctrl, alt, ks, a);
     }
 };
 
@@ -167,34 +169,35 @@ TEST_CASE("keys: W takes every modifier state and passes the demo") {
 TEST_CASE("keys: the menu messages 0x99e and 0x99b force Ctrl and Alt") {
     Rig r;
     r.cmds.clear();
-    key_message(kMsgCtrlKey, 'G', r.g, 0, 0, false, false, r.ks, r.a);
+    key_message(r.w, kMsgCtrlKey, 'G', r.g, 0, 0, false, false, r.ks, r.a);
     CHECK(r.cmds == std::vector<std::string>{"seg13:0xa01c(3)"});
     r.cmds.clear();
-    key_message(kMsgAltKey, 'H', r.g, 0, 0, false, false, r.ks, r.a);
+    key_message(r.w, kMsgAltKey, 'H', r.g, 0, 0, false, false, r.ks, r.a);
     CHECK(r.cmds == std::vector<std::string>{"seg13:0x9ae8(3)"});
 }
 
 TEST_CASE("keys: the gate keeps the commands out while the player is locked out or not in play") {
     Rig r;
-    CHECK(key_message(kWmKeyDown, 'A', r.g, 9999, 0, true, false, r.ks, r.a) == KeyResult::kGated);
+    CHECK(key_message(r.w, kWmKeyDown, 'A', r.g, 9999, 0, true, false, r.ks, r.a) == KeyResult::kGated);
     r.g.now = 0;
-    CHECK(key_message(kWmKeyDown, 'A', r.g, 0, 2, true, false, r.ks, r.a) == KeyResult::kGated);
+    CHECK(key_message(r.w, kWmKeyDown, 'A', r.g, 0, 2, true, false, r.ks, r.a) == KeyResult::kGated);
     CHECK(r.cmds.empty());
     // 'H' passes the gate.
-    CHECK(key_message(kWmKeyDown, 'H', r.g, 0, 2, true, false, r.ks, r.a) == KeyResult::kHandled);
+    CHECK(key_message(r.w, kWmKeyDown, 'H', r.g, 0, 2, true, false, r.ks, r.a) == KeyResult::kHandled);
     CHECK(r.cmds == std::vector<std::string>{"seg13:0x81c2(3)"});
 }
 
 TEST_CASE("keys: an empty slot logs the routine's address") {
     KeyLinks saved = key_links();
     key_links() = KeyLinks{};
+    World w;
     WaveGlobals g;
     g.player_game = 1;
     KeyState ks;
     Acts a;
-    key_message(kWmKeyDown, 'G', g, 0, 0, true, false, ks, a);
-    key_message(kWmKeyDown, 'W', g, 0, 0, false, false, ks, a);
-    key_message(kWmKeyDown, kVkDelete, g, 0, 0, false, false, ks, a);
+    key_message(w, kWmKeyDown, 'G', g, 0, 0, true, false, ks, a);
+    key_message(w, kWmKeyDown, 'W', g, 0, 0, false, false, ks, a);
+    key_message(w, kWmKeyDown, kVkDelete, g, 0, 0, false, false, ks, a);
     REQUIRE(a.log.size() == 3);
     CHECK(a.log[0] == "unported G seg13:0xa01c");
     CHECK(a.log[1] == "unported W seg13:0x563c");

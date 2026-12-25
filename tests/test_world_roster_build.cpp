@@ -9,14 +9,13 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
 #include "doctest.h"
 #include "formats/savegame.h"
 #include "formats/ships.h"
+#include "roster_fakes.h"
 #include "shell/rng.h"
 #include "world/collide.h"
 #include "world/design_words.h"
@@ -27,63 +26,12 @@
 #include "world/setup.h"
 
 using namespace is::world;
+using namespace is::test;
 namespace nav = is::nav;
 namespace fs = std::filesystem;
 
 namespace {
 
-std::vector<std::uint8_t> read_all(const fs::path& p) {
-    std::ifstream f(p, std::ios::binary);
-    return std::vector<std::uint8_t>(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-}
-fs::path original_dir() {
-    const char* v = std::getenv("IS_ORIGINAL_DIR");
-    std::error_code ec;
-    if (v && *v && fs::exists(fs::path(v) / "MASTER.SHP", ec)) return fs::path(v);
-    return {};
-}
-
-// The default [Teams] names of INSPACE.INI (Team1 ... Team8) [BYTES INSPACE.INI].
-const char* kTeams[8] = {"AVENGERS", "PREDATORS", "FUZZY ONES", "PIRATES", "KNIGHTS", "SPEED DEMONS", "RENEGADES", "ENFORCERS"};
-
-struct FakeHost : RosterHost {
-    is::fmt::MasterShp shp;
-    is::fmt::MasterBod bod;
-    is::shell::Rng r;
-    std::array<SlotWords, 8> slots{};
-    std::vector<int> freed, bought, tails;
-    std::vector<std::string> todos;
-    int fills = 0;
-    const is::fmt::MasterShp& ships() override { return shp; }
-    const is::fmt::MasterBod& bodies() override { return bod; }
-    is::shell::Rng& rng() override { return r; }
-    std::string main_ship() override { return "TRANSFORMER"; }
-    std::string pilot() override { return "PILOT"; }
-    std::string team_name(int t) override { return t >= 0 && t < 8 ? kTeams[t] : ""; }
-    SlotWords slot_words(int j) override { return slots[static_cast<std::size_t>(j)]; }
-    void set_slot_words(int j, const SlotWords& v) override { slots[static_cast<std::size_t>(j)] = v; }
-    void slot_free(int j) override {
-        freed.push_back(j);
-        slots[static_cast<std::size_t>(j)] = SlotWords{};
-    }
-    void design_fill(World& w, int i, int s) override {
-        ++fills;
-        design_fill_portable(w, i, shp.records[static_cast<std::size_t>(s)], bod, 0);
-    }
-    void purchases(World&, int i) override { bought.push_back(i); }
-    void ship_tail(World&, int i) override { tails.push_back(i); }
-    void todo(const std::string& what, const char*) override { todos.push_back(what); }
-};
-
-bool load_master(FakeHost& h) {
-    const fs::path dir = original_dir();
-    if (dir.empty()) return false;
-    const auto s = read_all(dir / "MASTER.SHP");
-    const auto b = read_all(dir / "MASTER.BOD");
-    h.shp = is::fmt::parse_master_shp(s.data(), s.size());
-    h.bod = is::fmt::parse_master_bod(b.data(), b.size());
-    return h.shp.records.size() > 88;
-}
 int shp_index(const FakeHost& h, const std::string& name) {
     for (std::size_t v = 0; v < h.shp.records.size(); ++v)
         if (h.shp.records[v].name == name) return static_cast<int>(v);
@@ -99,7 +47,7 @@ void base_world(World& w) {
     w.budget = 1000;
     w.detail = 3;
     w.warrant = -1;
-    roster_words() = RosterWords{};
+    roster_words(w) = RosterWords{};
 }
 
 }  // namespace
@@ -356,7 +304,7 @@ TEST_CASE("seg14:0x0: a Patrol call-in (mode 0x16) and a warrant's Terminator") 
     CHECK(b.count == 2);
     const ShipRecord& P = w.ship(1);
     CHECK(P.roster_index == -1);
-    CHECK(roster_words().enforcer_shp[3] == shp_index(h, "PATROLMAN"));
+    CHECK(roster_words(w).enforcer_shp[3] == shp_index(h, "PATROLMAN"));
     CHECK(design_team(w, P.design_index) == 7);
     CHECK(ship_sb(P, pw::kClass) == 2);  // SHP +0x05 of the PATROLMAN (seg14:0x159f)
     CHECK(P.order == 0x14);         // seg14:0x1657
@@ -375,7 +323,7 @@ TEST_CASE("seg14:0x0: a Patrol call-in (mode 0x16) and a warrant's Terminator") 
     REQUIRE(w.last_ship == 1);
     const ShipRecord& T = w.ship(1);
     CHECK(T.roster_index == -1);
-    const int s = roster_words().enforcer_shp[0];
+    const int s = roster_words(w).enforcer_shp[0];
     CHECK((s == shp_index(h, "TERMINATOR") || s == shp_index(h, "ELIMINATOR")));
     CHECK(T.order == 0x17);
     CHECK(T.order_rec == 0);
@@ -461,7 +409,7 @@ void known_world(World& w, FakeHost& h) {
     w.ship(0).roster_index = 0;
     w.ship(0).design_index = 0;
     set_design_team(w, 0, 0);
-    roster_words().mode = -1;
+    roster_words(w).mode = -1;
 }
 
 }  // namespace

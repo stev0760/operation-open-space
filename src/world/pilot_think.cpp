@@ -433,8 +433,8 @@ std::int16_t PilotHost::weapon_word(int, int) {
     guard_todo(pilot_log_once.wword, "the weapon table", "DGROUP:0x2f54");
     return 0;
 }
-std::int16_t PilotHost::defender_word(int k, int off) {
-    return defender_table().at(k).word_b(off);  // DGROUP:0x52fe + 0x24·k + off (defenders.h) (M5 s5)
+std::int16_t PilotHost::defender_word(const World& w, int k, int off) {
+    return defender_table(w).at(k).word_b(off);  // DGROUP:0x52fe + 0x24·k + off (defenders.h) (M5 s5)
 }
 int PilotHost::visible_count() {
     guard_todo(pilot_log_once.vcount, "the visibility list", "DGROUP:0x9146");
@@ -474,8 +474,8 @@ void needs(PilotCtx& c, int i) {
         std::int16_t last_k = -1, n = 0;
         for (int k = 0; k < c.pools.in_use(2); ++k) {
             if (c.obj(2, k).state != 0) continue;
-            if (c.host.defender_word(k, defw::kTargetPool) != 14 || c.host.defender_word(k, defw::kTargetRec) != i ||
-                c.host.defender_word(k, defw::kState) != 15)
+            if (c.host.defender_word(c.w, k, defw::kTargetPool) != 14 || c.host.defender_word(c.w, k, defw::kTargetRec) != i ||
+                c.host.defender_word(c.w, k, defw::kState) != 15)
                 continue;
             n = add16(n, 1);
             const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(2, k));

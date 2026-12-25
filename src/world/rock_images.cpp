@@ -98,7 +98,7 @@ DcId rescale_bitmap(Blitter& out, DcId bitmap, int size_level) {
     return rescale_image(out, unused, kRescaleSlotNone, bitmap, -1, size_level, small_rocks_aliased);
 }
 
-void build_wave_images(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased,
+void build_wave_images(World& w, Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased,
                        std::int16_t enhance, int size_level) {
     // At 8 bpp and above the chain runs seg10:0x5102 (the explosion images, slots 10 and 11)
     // before seg10:0x3a2e (shell.md "Wave set-up", the graphics chain) [BYTES seg9:0x267e
@@ -112,7 +112,7 @@ void build_wave_images(Blitter& out, ImageSlotTable& images, std::int16_t& small
     create_wave_brushes(out, wave_graphics());
     // seg10:0x4b2e's 20 brushes DGROUP:0x576c for the sparks (effects.h) [BYTES
     // seg10:0x4c0b-0x4d16] (M4 s5 EFFECTS).
-    create_effect_brushes(out, effect_state());
+    create_effect_brushes(out, effect_state(w));
 }
 
 void build_gate_images(Blitter& out, ImageSlotTable& images, WaveGraphics& wg, int size_level) {

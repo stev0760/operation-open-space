@@ -58,7 +58,7 @@ TEST_CASE("shots: seg10:0x1502's two-barrel entries from the stored words [BYTES
     World w;
     DesignWordSet talon = barrels(1, 16, 33, 1);  // SKY TALON
     talon.cell_side = 33;                               // the sheet's side (seg14:0xd94)
-    set_design_words(3, talon);
+    set_design_words(w, 3, talon);
     const DesignWords d = design_words_from_world(w, 3);
     CHECK(d.cell_side == 33);
     CHECK(d.barrel0_x == -16);
@@ -74,13 +74,12 @@ TEST_CASE("shots: seg10:0x1502's two-barrel entries from the stored words [BYTES
 
     DesignWordSet tf = barrels(4, 6, 33, 1);  // TRANSFORMER
     tf.cell_side = 33;
-    set_design_words(3, tf);
+    set_design_words(w, 3, tf);
     fill_muzzles(s, 3, design_words_from_world(w, 3));
     check_barrels(s, 3, 0, {3, 6}, {28, 6});
     check_barrels(s, 3, 3, {20, 1}, {29, 23});
     check_barrels(s, 3, 4, {26, 3}, {26, 28});
     check_barrels(s, 3, 8, {29, 26}, {4, 26});
-    set_design_words(3, DesignWordSet{});
 }
 
 TEST_CASE("shots: seg8:0x29ea's word at seg8:0x6f3c's [bp-0x1e] [BYTES seg8:0x2a02-0x2b4f]") {

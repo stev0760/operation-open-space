@@ -70,11 +70,10 @@ struct Rig {
         d.tank = 40 * 33;
         // Design words +0x2a (the raw side 33) and +0x3c (D 5) as the sheet build and the set-up
         // write them (design_words.h) [ORACLE core-0001].
-        reset_design_words();
         DesignWordSet dw;
         dw.cell_side = 33;
         dw.wing_band = 5;
-        set_design_words(0, dw);
+        set_design_words(w, 0, dw);
         w.roster.assign(1, RosterRecord{});
         g.now = 100000;
         g.size = 1;
@@ -366,10 +365,9 @@ TEST_CASE("damage golden: the shipped TRANSFORMER's divisors are 8, 6, 8, 6") {
     w.design_ratings[0] = design_rating(*t, bod.records[t->body]);
     // design +0x3c from BOD +0x1a (10) at Size 1 [BYTES seg14:0x2070-0x208b]; +0x2a is the sheet
     // build's (tests/test_world_sheet.cpp checks the body heights).
-    reset_design_words();
     DesignWordSet dw;
     dw.wing_band = design_band(bod.records[t->body].byte_1a, 1);
-    set_design_words(0, dw);
+    set_design_words(w, 0, dw);
     const DamageDesign d = design_from_world(w, 0);
     CHECK(d.hit_div[0] == 8);
     CHECK(d.hit_div[1] == 6);
@@ -379,7 +377,6 @@ TEST_CASE("damage golden: the shipped TRANSFORMER's divisors are 8, 6, 8, 6") {
     CHECK(d.repair == 1);
     CHECK(bod.records[t->body].byte_1a == 10);
     CHECK(d.wing_band == 5);
-    reset_design_words();
 }
 
 TEST_CASE("damage: seg8:0x2cd8 runs the picture once, 0x6a only after a debris entry (M4 s5 SHEET)") {
@@ -387,10 +384,10 @@ TEST_CASE("damage: seg8:0x2cd8 runs the picture once, 0x6a only after a debris e
     // ordinal 15's [bp-4] = 1, the recompute of design +0x3c while DGROUP:0x95a6 = 0, one picture
     // call, and 0x6a only when it set up a debris entry.
     Rig r;
-    set_design_body(0, 10, 4, 6);
-    DesignWordSet d = design_words(0);
+    set_design_body(r.w, 0, 10, 4, 6);
+    DesignWordSet d = design_words(r.w, 0);
     d.wing_band = 0;
-    set_design_words(0, d);
+    set_design_words(r.w, 0, d);
     r.ship().wing0 = 1;
     r.ship().wing1 = 1;
     tear_wing(r.x, 0, 0);
@@ -399,7 +396,7 @@ TEST_CASE("damage: seg8:0x2cd8 runs the picture once, 0x6a only after a debris e
     REQUIRE(r.h.cuts.size() == 1);
     CHECK(r.h.cuts[0] == 1);
     CHECK(r.h.debris_asked[0] == 1);
-    CHECK(design_words(0).wing_band == 5);
+    CHECK(design_words(r.w, 0).wing_band == 5);
     REQUIRE(r.h.sounds.size() == 1);
     CHECK(r.h.sounds[0] == 0x6a);
     tear_wing(r.x, 0, 1);
@@ -422,11 +419,10 @@ TEST_CASE("damage: seg8:0x2cd8 runs the picture once, 0x6a only after a debris e
     // With the MASTER.SHP block loaded the recompute does not run.
     Rig h;
     h.c.shp_loaded = 1;
-    set_design_body(0, 10, 4, 6);
-    d = design_words(0);
+    set_design_body(h.w, 0, 10, 4, 6);
+    d = design_words(h.w, 0);
     d.wing_band = 9;
-    set_design_words(0, d);
+    set_design_words(h.w, 0, d);
     tear_wing(h.x, 0, 0);
-    CHECK(design_words(0).wing_band == 9);
-    reset_design_words();
+    CHECK(design_words(h.w, 0).wing_band == 9);
 }

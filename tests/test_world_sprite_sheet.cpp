@@ -155,6 +155,7 @@ TEST_CASE("player sheet: the stand-in sheet puts frame r unrotated in each headi
 }
 
 TEST_CASE("player sheet: seg14:0x11a8 renders into slot 0x28 + i, then skips while +0xac/+0xad hold") {
+    World w;
     RecordingBlitter out;
     ImageSlotTable images{};
     ShipRecord ship{};
@@ -173,7 +174,7 @@ TEST_CASE("player sheet: seg14:0x11a8 renders into slot 0x28 + i, then skips whi
     SheetRequest req;
     req.slot = kShipImageSlotBase + 2;
     req.mode = 1;
-    const SheetBuild b = rebuild_ship_sheet(out, images, ship, obj, 2, req, r);
+    const SheetBuild b = rebuild_ship_sheet(w, out, images, ship, obj, 2, req, r);
     CHECK(renders == 1);
     CHECK(b.rendered);
     CHECK(b.side == 33);
@@ -189,12 +190,12 @@ TEST_CASE("player sheet: seg14:0x11a8 renders into slot 0x28 + i, then skips whi
     CHECK(ship.wing0 == 1);
     CHECK(ship.wing1 == 1);
     // Built: seg14:0x11a8 on its own does not render again [BYTES seg14:0x120e-0x1220].
-    build_ship_sheet(out, images, ship, 2, req, r);
+    build_ship_sheet(w, out, images, ship, 2, req, r);
     CHECK(renders == 1);
     // seg16:0x3468 clears +0xac: the old DC goes (seg10:0x552) and the sheet renders anew, now
     // into the roster bytes' branch's opposite: the slot was not empty.
     const DcId old = images[kShipImageSlotBase + 2];
-    const SheetBuild b2 = rebuild_ship_sheet(out, images, ship, obj, 2, req, r);
+    const SheetBuild b2 = rebuild_ship_sheet(w, out, images, ship, obj, 2, req, r);
     CHECK(renders == 2);
     CHECK_FALSE(b2.to_object);
     REQUIRE(out.deleted.size() == 1);
@@ -204,7 +205,7 @@ TEST_CASE("player sheet: seg14:0x11a8 renders into slot 0x28 + i, then skips whi
     ShipRecord rs{};
     rs.roster_index = 3;
     ImageSlotTable empty{};
-    CHECK_FALSE(build_ship_sheet(out, empty, rs, 0, req, r).to_object);
+    CHECK_FALSE(build_ship_sheet(w, out, empty, rs, 0, req, r).to_object);
 }
 
 namespace {
@@ -443,7 +444,8 @@ TEST_CASE("player sheet: TRANSFORMER's sheet from the original files (golden)") 
         px = unrotated_sheet(src, dib.width, dib.height, q);
         return px.w > 0;
     };
-    const SheetBuild b = rebuild_ship_sheet(out, images, ship, obj, 0, req, r);
+    World w;
+    const SheetBuild b = rebuild_ship_sheet(w, out, images, ship, obj, 0, req, r);
     REQUIRE(b.rendered);
     CHECK(b.side == 33);
     CHECK(b.gap == 5);
@@ -534,7 +536,8 @@ TEST_CASE("player sheet: the render glue through gfx::ship_sheet_for, TRANSFORME
     RecordingBlitter out;
     ImageSlotTable images{};
     ObjectRecord obj{};
-    const SheetBuild b = rebuild_ship_sheet(out, images, ship, obj, 0, req, r);
+    World w;
+    const SheetBuild b = rebuild_ship_sheet(w, out, images, ship, obj, 0, req, r);
     REQUIRE(b.rendered);
     CHECK(b.side == 33);
     CHECK(b.gap == 5);

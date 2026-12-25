@@ -54,7 +54,9 @@ struct TetherState {
     // 0x000000ff, 0x007f007f, 0x007f00ff, 0x00ff00ff [BYTES seg10:0x4db2-0x4df3] (make_rope_pens).
     std::array<PenId, 4> pens{};
 };
-TetherState& tether_state();
+// The World's tether words.
+TetherState& tether_state(World& w);
+const TetherState& tether_state(const World& w);
 
 // The four rope pens' COLORREFs in the order of DGROUP:0x3b44 ... 0x3b4a (verified claim 53).
 constexpr std::array<std::uint32_t, 4> kRopePenColours = {0x000000ffu, 0x007f007fu, 0x007f00ffu,
@@ -73,7 +75,7 @@ bool load_hook_sheet(Blitter& out, ImageSlotTable& images, const Pools& pools, i
                      const SheetRenderer& render);
 
 // The calls the tethers make outside the world's records. Every default draws or plays
-// nothing; weapon_word, team, muzzle and aim read the program's tables.
+// nothing; weapon_word, team, muzzle and aim read the World's tables.
 class TetherHost {
 public:
     virtual ~TetherHost() = default;
@@ -88,11 +90,11 @@ public:
     // seg7:0x1208, the player's sprite.
     virtual void player_sprite() {}
     // W(w)+off, the weapon record DGROUP:0x2f54 + 0x50·w (collide.h weapon_word).
-    virtual std::int16_t weapon_word(int w, int off);
+    virtual std::int16_t weapon_word(const World& world, int w, int off);
     // The design word +0x38 (team, DGROUP:0x970a + 0xad·n) (collide.h design_from_world).
     virtual std::int16_t team(const World& w, int design);
     // The muzzle word DGROUP:0x7b60 + 4·(64n + f) + 2·xy (shots.h ShotState::muzzle).
-    virtual std::int16_t muzzle(int n, int f, int xy);
+    virtual std::int16_t muzzle(World& w, int n, int f, int xy);
     // seg8:0x348e(P, R, TP, TR, S), the aim (missile.h aim_at, ruling R1): false when it
     // stored nothing.
     virtual bool aim(World& w, int P, int R, int TP, int TR, std::int16_t S, int shift);

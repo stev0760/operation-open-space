@@ -253,13 +253,13 @@ MainShipPick pick_main_ship(World& w, const fmt::MasterShp& ships, const fmt::Ma
 
 std::uint8_t remap_weapon(const World& w, std::uint8_t wpn) {
     if (w.plus != 0) return wpn;  // [BYTES seg14:0x33a seg14:0x16e5]
-    if (weapon_word(0, ww::kName) == 0) {
+    if (weapon_word(w, 0, ww::kName) == 0) {
         // The weapon table is not filled yet (seg10:0x1fb2 at the state-1 entry)
         // [DESIGN ADR 0014 decision 11].
         todo("the weapon remap before the weapon table DGROUP:0x2f54 is filled", "seg14:0x16e5");
         return wpn;
     }
-    const std::int16_t m = weapon_word(s8(wpn), ww::kStandardWeapon);  // DGROUP:0x2f8a + 0x50·cbw(w)
+    const std::int16_t m = weapon_word(w, s8(wpn), ww::kStandardWeapon);  // DGROUP:0x2f8a + 0x50·cbw(w)
     return m != -1 ? lo8(m) : wpn;  // [BYTES seg14:0x34d seg14:0x354 seg14:0x170a]
 }
 
@@ -495,7 +495,7 @@ void load_weapons_and_systems(World& w, int i, RosterRecord* r) {
     }
     // DGROUP:0x104e != 0 (cheat key '7', cheats.h CheatState::wildcard_cheat): seg12:0x6d64(i, 13)
     // (world/weapon_load.h) [BYTES seg14:0x1758-0x1764] (M5 s4 integrate, KEYS binding 3).
-    if (cheat_state().wildcard_cheat != 0) (void)load_weapon_program(w, i, 13);
+    if (cheat_state(w).wildcard_cheat != 0) (void)load_weapon_program(w, i, 13);
     // The systems, sign-extended (claim 3) [BYTES seg14:0x1775-0x179b].
     for (int k = 0; k < 4; ++k) S.roster_word(k) = r->systems[static_cast<std::size_t>(k)];
 }

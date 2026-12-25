@@ -128,7 +128,7 @@ void good(CaptureCtx& c, int ship, int pool, int rec) {
     }
     // The icon's defenders in play pass to the ship, state, offset and target kept; DGROUP:0x9602
     // counts them (defenders.h defenders_hand_over) [BYTES seg13:0x1b5c-0x1ba4] (M5 s5).
-    w.capture_defenders = defenders_hand_over(w, defender_table(), rec, g.ship_pool, ship);
+    w.capture_defenders = defenders_hand_over(w, defender_table(w), rec, g.ship_pool, ship);
     if (w.capture_defenders != 0) {  // [BYTES seg13:0x1ba6-0x1bb4]
         c.h.menu_refresh();  // seg2:0x170e
         c.h.play(0x69);      // seg10:0x744c(0x69): only the reset call (s2-capture.md 6)
@@ -183,7 +183,7 @@ bool capture_icon(CaptureCtx& c, int ship, std::int16_t pr) {
 // 100, signed), or takes a new slot through seg12:0x6d64; entry j = 0 is never handed over.
 void pod_weapons(CaptureCtx& c, int ship, int rec) {
     World& w = c.x.w;
-    PodRecord& P = pod_record(rec);
+    PodRecord& P = pod_record(w, rec);
     ShipRecord& S = ship_at(w, ship);
     for (int j = 1; j < 10; ++j) {
         std::int16_t& u = P.weapon[static_cast<std::size_t>(j)];
@@ -215,25 +215,25 @@ void touch_pod(CaptureCtx& c, int ship, std::int16_t pr) {
     // [BYTES seg13:0x1cff seg13:0x1d1a seg13:0x1733].
     if (S.shielded != 0 || O.race_status != 0) return;
     // A dead ship's own pod: straight to the tail (verified claim 31) [BYTES seg13:0x1d24-0x1d3e]
-    if (pool == 11 && pod_record(rec).rec == ship && S.alive == 0) return;
+    if (pool == 11 && pod_record(w, rec).rec == ship && S.alive == 0) return;
     O.race_status = 10;  // [BYTES seg13:0x1d50-0x1d6c]
     O.state = 1;
     O.blast_size = static_cast<std::int16_t>(ship);
-    if (pool == 11 && pod_record(rec).kind == 2) {  // [BYTES seg13:0x1d70-0x1dad]
+    if (pool == 11 && pod_record(w, rec).kind == 2) {  // [BYTES seg13:0x1d70-0x1dad]
         w.w1318 = 1;
         obj(w, kPoolShips, g.player).fixed = 0;  // DGROUP:0x1e30, pool 14 directly
         if (w.w94b2 != 0) w.wave_event_pending = 1;
         c.h.message(g.player, 7, 0, 0xb5);
     }
-    if (pool == 11 && pod_record(rec).kind == 1) {  // [BYTES seg13:0x1db5-0x1de2] (C029)
-        w.capture_value = pod_record(rec).resources;
+    if (pool == 11 && pod_record(w, rec).kind == 1) {  // [BYTES seg13:0x1db5-0x1de2] (C029)
+        w.capture_value = pod_record(w, rec).resources;
         S.resources = add16(S.resources, w.capture_value);
         c.h.message(ship, 7, 0, 0x56);
         pod_weapons(c, ship, rec);
     }
     // Pool 6 with W(w)+0x42 != 0: all three writes behind that one test (verified claim 29;
     // core.md "Other touches" puts them outside it) [BYTES seg13:0x1e8d-0x1ee8].
-    if (pool == 6 && c.h.weapon_word(missile(w, rec).weapon, ww::kTumbles) != 0) {
+    if (pool == 6 && c.h.weapon_word(w, missile(w, rec).weapon, ww::kTumbles) != 0) {
         obj(w, g.ship_pool, ship).angle = 1;  // object word +0x26
         S.tumbling = 1;
         S.lockout.set(g.now + 1200u);  // dword +0x84
@@ -245,7 +245,7 @@ void touch_pod(CaptureCtx& c, int ship, std::int16_t pr) {
     // [BYTES seg13:0x1eec-0x1f32].
     if (pool == 11)
         c.h.sound(0x26, pool, rec, 1);
-    else if (c.h.weapon_word(missile(w, rec).weapon, ww::kEnd) == 6)
+    else if (c.h.weapon_word(w, missile(w, rec).weapon, ww::kEnd) == 6)
         c.h.sound(0x23, g.ship_pool, ship, 1);
     else
         c.h.sound(0x71, g.ship_pool, ship, 1);
@@ -253,7 +253,7 @@ void touch_pod(CaptureCtx& c, int ship, std::int16_t pr) {
     seg13_4eec(S, 50);           // [BYTES seg13:0x1f4d]
     c.h.pod_dissolve(pool, rec);  // [BYTES seg13:0x1f59]; pods.h pod_dissolve
     // [BYTES seg13:0x1f61-0x1f90] (C030); seg13:0xb6f2 is the computer pilots' (M5)
-    if (c.h.team(S.design_index) != 7 && pool == 11 && pod_record(rec).kind == 1 && g.demons_gate == 0)
+    if (c.h.team(S.design_index) != 7 && pool == 11 && pod_record(w, rec).kind == 1 && g.demons_gate == 0)
         c.h.crime_report(ship, 2);
 }
 
@@ -376,7 +376,7 @@ void rivals(CaptureCtx& c, std::int16_t pr, int ship) {
     if (!(add16(w.budget_spent, 20) < w.budget)) return;
     std::int16_t n = div16_fault_dividend(sub16(S.resources, 200), 50);
     // DGROUP:0x3854 + 2·team is the team table's T(3, team) (relations.h team_word) (M5 s3 CONTACT)
-    n = add16(n, div16_fault_dividend(team_word(3, team), -100));
+    n = add16(n, div16_fault_dividend(team_word(w, 3, team), -100));
     n = sub16(n, half16(w.last_ship));
     n = add16(n, half16(w.score_level));
     n = add16(n, 2);
@@ -450,7 +450,7 @@ void touch(CaptureCtx& c, int ship, std::int16_t pr) {
     if (ship == w.served_ship && w.amb_state >= 1 && w.amb_state <= 6) return;  // 2. [BYTES seg13:0x16df-0x16f3]
     // 3. A dead ship takes one point through seg8:0x45e0 with the caller's DGROUP:0x943a / 0x943c
     // (s2-capture.md 4c), unless it touches its own pod [BYTES seg13:0x16fc-0x1726].
-    if (S.alive == 0 && !(pool == 11 && pod_record(rec).rec == ship)) {
+    if (S.alive == 0 && !(pool == 11 && pod_record(w, rec).rec == ship)) {
         ship_damage(c.x, g.ship_pool, ship, 1);
         return;
     }

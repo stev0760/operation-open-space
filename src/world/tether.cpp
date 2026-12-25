@@ -101,8 +101,8 @@ void muzzle(TetherCtx& c, int P, int R, const ObjectRecord& O, ObjectRecord& H) 
         // DGROUP:0x7b60 + 4·(64n + f), n = ship word +0x4e: (lo16(m·4) / 3) << 3, all 16-bit
         // (`shl ax, 2`, `cwd; idiv 3`, `shl ax, 3`) [BYTES seg11:0x966a-0x96a0 seg11:0x9b1c-0x9b53]
         const int n = ship_of(c, R).design_index;
-        H.x = add16(H.x, shl16(idiv16(shl16(c.h.muzzle(n, H.frame, 0), 2), 3), 3));
-        H.y = add16(H.y, shl16(idiv16(shl16(c.h.muzzle(n, H.frame, 1), 2), 3), 3));
+        H.x = add16(H.x, shl16(idiv16(shl16(c.h.muzzle(c.w, n, H.frame, 0), 2), 3), 3));
+        H.y = add16(H.y, shl16(idiv16(shl16(c.h.muzzle(c.w, n, H.frame, 1), 2), 3), 3));
         return;
     }
     // e = O.extent / 2 (`cwd; sub; sar 1`); lo16(e·DGROUP:0x1050[4f]) / 16 (`cwd; and dx, 0xf;
@@ -285,11 +285,6 @@ void fire(TetherCtx& c, int P, int R, int w) {
 
 // ---------------------------------------------------------------- the state and the pens
 
-TetherState& tether_state() {
-    static TetherState s;
-    return s;
-}
-
 void make_rope_pens(Blitter& out, TetherState& st) {
     for (PenId& pen : st.pens) {  // DeleteObject of the old ones [BYTES seg10:0x4d87-0x4db0]
         if (pen != kPenNone) out.delete_pen(pen);
@@ -335,9 +330,9 @@ bool load_hook_sheet(Blitter& out, ImageSlotTable& images, const Pools& pools, i
 
 // ---------------------------------------------------------------- the host's defaults
 
-std::int16_t TetherHost::weapon_word(int w, int off) { return world::weapon_word(w, off); }
+std::int16_t TetherHost::weapon_word(const World& world, int w, int off) { return world::weapon_word(world, w, off); }
 std::int16_t TetherHost::team(const World& w, int design) { return design_from_world(w, design).team; }
-std::int16_t TetherHost::muzzle(int n, int f, int xy) {
+std::int16_t TetherHost::muzzle(World& w, int n, int f, int xy) {
     // DGROUP:0x7b60 + 4·(64n + f): an f past 63 reads the next ship's table, as the flat index
     // does; outside the eight tables the port reads 0 (shots.h) [DESIGN ADR 0016 decision 2].
     const int flat = 64 * n + f;
@@ -346,7 +341,7 @@ std::int16_t TetherHost::muzzle(int n, int f, int xy) {
         guard_todo(once, "a muzzle entry outside the tables reads 0", "DGROUP:0x7b60");
         return 0;
     }
-    ShotState& s = shot_state();
+    ShotState& s = shot_state(w);
     return xy == 0 ? s.mx(flat / 64, flat % 64) : s.my(flat / 64, flat % 64);
 }
 bool TetherHost::aim(World& w, int P, int R, int TP, int TR, std::int16_t S, int shift) {
@@ -381,7 +376,7 @@ void tether_use(TetherCtx& c, int P, int R, int w) {
         // The cost whatever ok is: W(w)+0x2e > `fuel` refuses, else it is paid
         // [BYTES seg11:0x94e6-0x950d] (claims 4, 5)
         ShipRecord& Sw = ship_of(c, R);
-        const std::int16_t cost = c.h.weapon_word(w, ww::kFuel);
+        const std::int16_t cost = c.h.weapon_word(c.w, w, ww::kFuel);
         if (cost > Sw.fuel)
             ok = 0;
         else
@@ -678,7 +673,7 @@ public:
     }
     Blitter* blitter() override { return c_.host.blitter(); }
     void player_sprite() override { c_.host.player_sprite(); }
-    std::int16_t weapon_word(int w, int off) override { return c_.host.weapon_word(w, off); }
+    std::int16_t weapon_word(const World&, int w, int off) override { return c_.host.weapon_word(w, off); }
 
 private:
     UpdateCtx& c_;
@@ -689,7 +684,7 @@ private:
 void move_hooks(UpdateCtx& c, World& w) {
     MoverScope scope(c.host, c);
     FrameTetherHost fh(c);
-    TetherCtx t{w, c.flight.g, fh, c.view.play_w, c.view.play_h, tether_state()};
+    TetherCtx t{w, c.flight.g, fh, c.view.play_w, c.view.play_h, tether_state(w)};
     Pools& p = w.pools;
     WaveGlobals& g = c.flight.g;
     // k < DGROUP:0x941a, read on every pass (a miss recounts it) [BYTES seg12:0x3379-0x337f]
@@ -847,9 +842,9 @@ public:
     void player_sprite() override {
         if (tether_links().player_sprite) tether_links().player_sprite();
     }
-    std::int16_t weapon_word(int w, int off) override {
+    std::int16_t weapon_word(const World& world, int w, int off) override {
         if (tether_links().weapon_word) return tether_links().weapon_word(w, off);
-        return TetherHost::weapon_word(w, off);
+        return TetherHost::weapon_word(world, w, off);
     }
 };
 
@@ -870,7 +865,7 @@ bool with_program(const char* address, F f) {
         pw = s.first;
         ph = s.second;
     }
-    TetherCtx c{*w, *g, linked_tether_host(), pw, ph, tether_state()};
+    TetherCtx c{*w, *g, linked_tether_host(), pw, ph, tether_state(*w)};
     f(c);
     return true;
 }

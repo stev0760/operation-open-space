@@ -77,7 +77,7 @@ public:
     // The weapon table word DGROUP:0x2f54 + 0x50·w + off (missile.h MissileState::words).
     virtual std::int16_t weapon_word(int w, int off);
     // The pool-2 defender table word DGROUP:0x52fe + 0x24·k + off (stage 4).
-    virtual std::int16_t defender_word(int k, int off);
+    virtual std::int16_t defender_word(const World& w, int k, int off);
     // The visibility list (visibility.h): the count DGROUP:0x9146 and entry k, the bytes
     // DGROUP:0x507c + k (pool) and DGROUP:0x50e0 + k (record), each read through `cbw`.
     virtual int visible_count();

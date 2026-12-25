@@ -14,7 +14,7 @@
 // of seg11:0xa234: seg11:0x9fdc, the virus mover seg12:0x53fc (pool 9) and the tether helper
 // seg8:0x22a8, the last two with no fee and no search (O6).
 //
-// The bolt's words live in BoltState (bolt_state(), the program's one): DGROUP:0x1016 (`pending`,
+// The bolt's words live in BoltState (bolt_state(), one per World): DGROUP:0x1016 (`pending`,
 // N + 1 after a drawn bolt, negated by each seg11:0xa9ea call, 0 when done), DGROUP:0x1036
 // (`flashed`), DGROUP:0x951e / 0x9520 (the source) and the point tables. DGROUP:0x1016 is also
 // cleared by the briefing entry seg9:0x5cca (seg9:0x5ddc), the state-1 load seg10:0x0
@@ -70,8 +70,9 @@ struct BoltState {
     // 12s (count DGROUP:0x9528): the screen points of the last drawn bolt.
     shell::BasicBolt<shell::BoltPoint> shape;
 };
-// The program's one BoltState (DGROUP lives once).
-BoltState& bolt_state();
+// The World's BoltState.
+BoltState& bolt_state(World& w);
+const BoltState& bolt_state(const World& w);
 
 // ---- the calls out
 class LightningHost {

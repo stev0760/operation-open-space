@@ -96,13 +96,13 @@ TEST_CASE("relations: the snapshot and the inputs from the World") {
     w.design_ratings[0].team = 1;
     w.design_ratings[1].team = 7;
     w.design_ratings[2].team = 3;
-    auto& t = world::roster_words().team_table;
+    auto& t = world::roster_words(w).team_table;
     t.fill(0);
     t[8 * 7 + 1] = -20;  // T(7, 1)
     t[8 * 3 + 1] = 15;   // T(3, 1)
     snapshot_relations(w);
-    CHECK(relations_snapshot().start_attitudes[7] == -20);
-    CHECK(relations_snapshot().start_attitudes[3] == 15);
+    CHECK(relations_snapshot(w).start_attitudes[7] == -20);
+    CHECK(relations_snapshot(w).start_attitudes[3] == 15);
     t[8 * 7 + 1] = -60;  // the wave lowers the Enforcers' word
     w.killers[3 * 3 + 1] = 0;  // the Renegades remember the player in this wave
     world::contact_words(w).killer_waves[3 * 3 + 1] = 4;

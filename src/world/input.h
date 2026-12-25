@@ -196,7 +196,7 @@ enum class KeyResult {
 // WM_KEYUP 'P' and WM_KEYDOWN 'H'. While DGROUP:0x95bc = 0 (the demo) WM_KEYDOWN takes only
 // VK_ADD, VK_SUBTRACT, 'W', VK_OEM_MINUS and VK_OEM_PLUS [BYTES seg11:0x6e19-0x6e3e].
 // `player_lockout` is the player's ship dword +0x84 and `player_state` its object +0x18.
-KeyResult key_message(std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
+KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
                       std::uint32_t player_lockout, std::int16_t player_state, bool ctrl_down,
                       bool alt_down, KeyState& ks, KeyActions& act);
 
@@ -253,7 +253,8 @@ void set_systems_host(SystemsHost* h);
 
 // DGROUP:0x9522: 1 at a shield raise, -1 at a lower (seg11:0x4b74, seg11:0x4bb4); its readers
 // are [OPEN] for this track.
-std::int16_t& shield_direction();
+std::int16_t& shield_direction(World& w);
+const std::int16_t& shield_direction(const World& w);
 
 // What the toggles read beyond the World: now DGROUP:0x1e50 and the frame count DGROUP:0x1e68.
 struct SystemsCtx {

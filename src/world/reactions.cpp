@@ -117,7 +117,7 @@ void reactions(CommandCtx& c, int i) {
         }
         n = add16(n, 1);
     }
-    if (DefenderTable* t = c.h.defenders(); t) {
+    if (DefenderTable* t = c.h.defenders(c.p.w); t) {
         // k2 < DGROUP:0x940a; the entry DGROUP:0x52ec + 0x24·k2 (defenders.h) (M5 s5)
         for (int k2 = 0; k2 < c.p.pools.in_use(2); ++k2) {
             if (c.p.obj(2, k2).state != 0) continue;                       // DGROUP:0x1e00

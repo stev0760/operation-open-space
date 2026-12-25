@@ -31,7 +31,7 @@ public:
     void message(int, int, int, int code) override { messages.push_back(code); }
     void destroy(int pool, int rec) override { destroyed.push_back({pool, rec}); }
     std::vector<std::string> book;  // the credit bookkeeping's calls
-    void defender_target_change(int k, int code, int pool, int rec) override {
+    void defender_target_change(World&, int k, int code, int pool, int rec) override {
         book.push_back("9028 " + std::to_string(k) + " " + std::to_string(code) + " " + std::to_string(pool) + " " +
                        std::to_string(rec));
     }
@@ -334,10 +334,8 @@ namespace {
 // The sites through the UpdateHost defaults (update.cpp): the frame's World and visibility list.
 class SiteHost : public UpdateHost {
 public:
-    World* world = nullptr;
     VisibilityGlobals* vis = nullptr;
     std::vector<int> sounds;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     const VisibilityGlobals* visible_list() override { return vis; }
     Blitter* blitter() override { return nullptr; }
     void sound(int id, int, int, int) override { sounds.push_back(id); }
@@ -397,9 +395,8 @@ TEST_CASE("collide: DGROUP:0xb0c = 0 skips the defender block and the hit histor
     ic.owner_pool = -1;
     ic.mass = 100;
     // Defender 0 owned by the icon, its pool-2 record 0 in play (the tail tests `state`).
-    defender_table().reset();
-    defender_table().at(0).owner_pool = 0;
-    defender_table().at(0).owner_rec = 0;
+    defender_table(r.w).at(0).owner_pool = 0;
+    defender_table(r.w).at(0).owner_rec = 0;
     r.w.pools.resize(2, 1);
     r.w.pools.set_in_use(2, 1);
     dispatch(r.x, 0, 0, kPoolShips, 0, 4);
@@ -415,5 +412,4 @@ TEST_CASE("collide: DGROUP:0xb0c = 0 skips the defender block and the hit histor
     r.c.hit_alerts = 0;
     dispatch(r.x, 0, 0, kPoolShips, 0, 4);
     CHECK(join(r.h.book) == tail);
-    defender_table().reset();
 }

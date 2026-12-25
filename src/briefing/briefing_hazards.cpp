@@ -86,7 +86,7 @@ HazardInputs hazard_inputs(const world::World& w) {
     }
     hz.table = w.classes;
     for (int k = 0; k < kWeaponNameWords; ++k)
-        hz.weapon_names[static_cast<std::size_t>(k)] = world::weapon_word(k, world::ww::kName);  // W(k)+0x00
+        hz.weapon_names[static_cast<std::size_t>(k)] = world::weapon_word(w, k, world::ww::kName);  // W(k)+0x00
     return hz;
 }
 

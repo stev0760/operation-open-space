@@ -416,9 +416,9 @@ TEST_CASE("crime_report_program: F6 on the program's words (cheat_state().force_
     w.detail = -4;  // Detail + 3 < DGROUP:0x9316: the call-in refuses before any draw [BYTES seg13:0xaeae-0xaeb8]
     contact_words(w).crimes_wave = 0;
     contact_words(w).current_crime = 0;
-    cheat_state().force_crime = 1;    // F6 [BYTES seg11:0x733b]
+    cheat_state(w).force_crime = 1;    // F6 [BYTES seg11:0x733b]
     crime_report_program(w, 0, 9);    // the message is unbound here and logs once
-    CHECK(cheat_state().force_crime == 0);  // [BYTES seg13:0xb801]
+    CHECK(cheat_state(w).force_crime == 0);  // [BYTES seg13:0xb801]
     CHECK(contact_words(w).crimes_wave == 5);
     CHECK(contact_words(w).current_crime == 9);
     CHECK(w.crimes[9] == 1);

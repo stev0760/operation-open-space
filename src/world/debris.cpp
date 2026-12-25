@@ -122,7 +122,7 @@ bool wing_picture(World& w, DebrisTable& t, Blitter* out, const ImageSlotTable* 
     if (ship < 0 || ship >= kShipCount || ship >= w.pools.records(pool)) return false;  // [DESIGN] bounds
     ObjectRecord& o = w.pools.rec(pool, ship);
     const ShipRecord& S = w.ship(ship);
-    const std::int16_t D = design_words(S.design_index).wing_band;  // design +0x3c [BYTES seg8:0x30b5-0x30c0]
+    const std::int16_t D = design_words(w, S.design_index).wing_band;  // design +0x3c [BYTES seg8:0x30b5-0x30c0]
     const int k = make_debris ? debris_start(t, o) : -1;     // [BYTES seg8:0x2d96 seg8:0x33d7-0x33e9]
     if (k < 0) {
         // seg10:0x7370(DGROUP:0x3a38[ship], cut, size, D, gap, heading, 0) [BYTES seg8:0x343d-0x3482]

@@ -114,7 +114,7 @@ bool launch_fuel_ball(FuelCtx& c, int pool, int rec, std::int16_t life, std::int
         for (int l = 1; l < n; ++l) {
             if (ship_sb(S, pw::kWeapon0 + l) != kind) continue;  // the first slot holding kind [BYTES seg13:0x1354-0x135c]
             if (S.fuel > kBallFuelFloor) {                // signed `jle` [BYTES seg13:0x135e-0x1363]
-                const std::int16_t f = sub16(S.fuel, c.h.weapon_word(kind, ww::kFuel));  // [BYTES seg13:0x1365-0x136c]
+                const std::int16_t f = sub16(S.fuel, c.h.weapon_word(w, kind, ww::kFuel));  // [BYTES seg13:0x1365-0x136c]
                 S.fuel = f < 0 ? std::int16_t{0} : f;     // `jns` [BYTES seg13:0x1370-0x1374]
                 go = true;                                // [BYTES seg13:0x1378]
             }

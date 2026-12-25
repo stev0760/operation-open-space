@@ -122,11 +122,6 @@ const Defender& DefenderTable::at(int k) const {
     return scratch_ = Defender{};
 }
 
-DefenderTable& defender_table() {
-    static DefenderTable t;
-    return t;
-}
-
 void DefenderHost::gate_exit(int pool, int rec) {
     (void)pool, (void)rec;
     guard_todo(g_log_once.gate, "a defender's gate exit seg12:0x2288(2, k) is not bound", "seg8:0x9b31");
@@ -267,7 +262,7 @@ void defender_burst(DefenderCtx& c, int pool, int rec) {
     c.h.erase(sub16(o.scr_x, 1), sub16(o.scr_y, 1), side, side);
     // The first of entries 0 ... 3 that is free or of type <= 5 [BYTES seg8:0x942b-0x9444]
     EffectTable& t = w.effects;
-    EffectSides& sd = c.sides ? *c.sides : effect_state().sides;
+    EffectSides& sd = c.sides ? *c.sides : effect_state(w).sides;
     int e = 0;
     for (; e < 4; ++e) {
         const EffectEntry& x = t[static_cast<std::size_t>(e)];
@@ -472,7 +467,7 @@ private:
 
 std::int16_t defender_on_damage(CollideCtx& x, int pool, int rec, std::int16_t a) {
     CollideForward fwd(x.h);
-    DefenderCtx c{x.w, defender_table(), fwd};
+    DefenderCtx c{x.w, defender_table(x.w), fwd};
     c.now = x.g.now;
     c.demons_gate = x.g.demons_gate;
     return defender_on_damage(c, pool, rec, a);
@@ -482,7 +477,7 @@ void launch_defenders(UpdateCtx& u) {
     World* w = u.host.frame_world(u.flight.pools);
     if (!w) return;
     UpdateForward fwd(u.host);
-    DefenderCtx c{*w, defender_table(), fwd};
+    DefenderCtx c{*w, defender_table(*w), fwd};
     c.now = u.flight.g.now;
     c.demons_gate = u.flight.g.demons_gate;
     c.defender_launches = u.f.defender_launches;
@@ -493,7 +488,7 @@ void launch_warning(UpdateCtx& u) {
     World* w = u.host.frame_world(u.flight.pools);
     if (!w) return;
     UpdateForward fwd(u.host);
-    DefenderCtx c{*w, defender_table(), fwd};
+    DefenderCtx c{*w, defender_table(*w), fwd};
     c.now = u.flight.g.now;
     c.demons_gate = u.flight.g.demons_gate;
     c.defender_launches = u.f.defender_launches;

@@ -95,7 +95,7 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
         default:
             break;
         }
-        w.play_mode = shift_words().saved_mode;  // DGROUP:0x9378 [BYTES seg8:0x148-0x14b]
+        w.play_mode = shift_words(w).saved_mode;  // DGROUP:0x9378 [BYTES seg8:0x148-0x14b]
         w.autopilot = 0;                         // [BYTES seg8:0x14e]
         if (frame) {
             frame->play_mode = w.play_mode;

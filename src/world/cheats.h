@@ -24,7 +24,7 @@ namespace is::world {
 
 class World;
 
-// The cheat words of the program: one copy, cheat_state(). A restore and a new game clear cheat_mode and
+// The cheat words, one copy per World: cheat_state(). A restore and a new game clear cheat_mode and
 // wildcard_cheat [BYTES seg6:0x98bb seg6:0x98c1 seg10:0x8505 seg10:0x850b].
 struct CheatState {
     std::int16_t cheat_mode = 0;  // DGROUP:0x951c, the cheat word: DELETE toggles it (0 in the image)
@@ -59,7 +59,9 @@ public:
     virtual void todo(const std::string& what, const char* address) { (void)what, (void)address; }
 };
 
-CheatState& cheat_state();
+// The World's cheat words.
+CheatState& cheat_state(World& w);
+const CheatState& cheat_state(const World& w);
 
 // What the keys read and write: the World, the cheat words, and the two DGROUP words of other
 // parts whose one copy the keys store to: DGROUP:0x104c (god mode, CollideGlobals::god_mode, read by

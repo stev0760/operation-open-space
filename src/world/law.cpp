@@ -190,7 +190,7 @@ LawHost& program_law_host() { return g_law_host; }
 LawCtx program_law_ctx(World& w) {
     g_law_host.w = &w;
     ContactWords& cw = contact_words(w);
-    return LawCtx{w, g_law_host, cw.crimes_wave, cw.current_crime, cheat_state().force_crime};
+    return LawCtx{w, g_law_host, cw.crimes_wave, cw.current_crime, cheat_state(w).force_crime};
 }
 
 void crime_report_program(World& w, int s, int code) {

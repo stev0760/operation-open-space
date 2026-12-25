@@ -606,7 +606,7 @@ bool idle_step() {
     // [OPEN] (M8, the Online Help window).
     // State 6's pace inputs (timing.md): the gate and the slow phase of the visit (world/visit.h)
     // (M4 s3 fixer, review M3).
-    const world::VisitState& vs = world::visit_state();
+    const world::VisitState& vs = world::visit_state(world::current());
     g.scheduler.set_pace(shell::pace_for_state(g.game.state(), {world::visit_pace_gate(vs), world::visit_pace_slow(vs)}),
                          now);
     const bool ran_on = g.game.pass(now);
@@ -626,7 +626,7 @@ void read_rate_settings(Tick now) {
     g.scheduler.set_rate(shell::read_frame_rate(*g.ini), now);  // seg6:0xb7d
     // INI `Quick` into DGROUP:0x931e (world/rescale.h load_quick) [BYTES seg6:0xc60 seg6:0xc65]
     // (M4 s8 integrate).
-    world::load_quick(g.ini->get_int(settings::kGameSection, "Quick", 0));
+    world::load_quick(world::current(), g.ini->get_int(settings::kGameSection, "Quick", 0));
     const shell::BorderMenu b = shell::read_border_menu(*g.ini);  // seg6:0xd20 seg6:0xd36
     if (b.border == g.keys.border && b.menu == g.keys.menu) return;  // seg6:0xd3e-0xd4c
     g.keys.border = b.border;  // seg6:0xd51

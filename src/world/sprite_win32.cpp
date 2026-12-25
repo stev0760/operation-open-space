@@ -13,7 +13,7 @@
 
 namespace is::world {
 
-GdiBlitter::GdiBlitter(gfx::Gfx& gfx) : gfx_(gfx) { set_wave_blitter(this); }
+GdiBlitter::GdiBlitter(World& w, gfx::Gfx& gfx) : w_(w), gfx_(gfx) { set_wave_blitter(this); }
 
 GdiBlitter::~GdiBlitter() {
     if (wave_blitter() == this) {
@@ -21,7 +21,7 @@ GdiBlitter::~GdiBlitter() {
         // The brush and image ids of wave_graphics() are this Blitter's: none outlives it
         // (M3 s4 fixer, review L4).
         wave_graphics() = WaveGraphics{};
-        tether_state().pens = {};  // the rope pens' ids too (M4 s7 TETHER)
+        tether_state(w_).pens = {};  // the rope pens' ids too (M4 s7 TETHER)
     }
     // An owned brush may still be selected into the surface DC (the radar callbacks leave theirs
     // selected, as the original does): a stock brush goes back first (M3 s2 fixer, review L2).

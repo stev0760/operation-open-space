@@ -454,7 +454,7 @@ void bind_missile_links() {
     // seg11:0x8a42, RING OF DEATH (the weapon system's case 0) [BYTES seg11:0xad5a-0xad66] (M4 s7 RING).
     l.ring_of_death = [](int pool, int rec) {
         Runtime& r = rt();
-        if (r.world) ring_of_death(*r.world, effect_state().sides, r.g.now, pool, rec);
+        if (r.world) ring_of_death(*r.world, effect_state(current()).sides, r.g.now, pool, rec);
     };
     // seg11:0x947a, cases 1 and 14 with (DGROUP:0x9324, DGROUP:0x9646, 2 or 0xf) (tether.h)
     // (M4 s7 TETHER).
@@ -486,7 +486,7 @@ void bind_missile_links() {
     l.wildcard = [](int pool, int rec) {
         Runtime& r = rt();
         if (!r.world) return;
-        wildcard(*r.world, r.g, missile_state().words, shell::game_rng(), linked_wildcard_host(), pool, rec);
+        wildcard(*r.world, r.g, missile_state(current()).words, shell::game_rng(), linked_wildcard_host(), pool, rec);
     };
 }
 
@@ -561,7 +561,7 @@ public:
     std::int16_t strength(int a, int b) override {  // seg4:0x5d9c (relations.h)
         return rt().world ? strength_ratio(*rt().world, a, b) : std::int16_t{100};
     }
-    std::int16_t team_word(int x, int y) override { return ::is::world::team_word(x, y); }  // DGROUP:0x3824
+    std::int16_t team_word(int x, int y) override { return ::is::world::team_word(current(), x, y); }  // DGROUP:0x3824
     void message(int recipient, int pool, int rec, int code) override {  // seg3:0x6ec
         rt().collide_host.message(recipient, pool, rec, code);
     }
@@ -634,16 +634,16 @@ public:
     // DGROUP:0x8560 + 0x34·rec + off (effects.h PodRecord, the original's 0x34 bytes).
     std::int16_t pod_word(int rec, int off) override {
         if (rec < 0 || rec >= kPodRecords) return 0;  // [DESIGN ADR 0016 decision 2]
-        return record_word(effect_state().pods[static_cast<std::size_t>(rec)], off);
+        return record_word(effect_state(current()).pods[static_cast<std::size_t>(rec)], off);
     }
     void clear_tallies() override {  // DGROUP:0x9680, 0x9682, 0x8e00, 0x8e04 [BYTES seg4:0x41f9-0x4213]
         ContactWords& c = contact_words(current());
         c.hits_dealt = c.hits_taken = 0;
         c.damage_dealt = c.damage_taken = 0;
     }
-    std::int16_t weapon_word(int w, int off) override { return missile_state().words.word(w, off); }  // DGROUP:0x2f54
+    std::int16_t weapon_word(int w, int off) override { return missile_state(current()).words.word(w, off); }  // DGROUP:0x2f54
     // DGROUP:0x52fe + 0x24·k + off, the defender entry from its base (defenders.h) (M5 s5).
-    std::int16_t defender_word(int k, int off) override { return defender_table().at(k).word_b(off); }
+    std::int16_t defender_word(const World& w, int k, int off) override { return defender_table(w).at(k).word_b(off); }
     // DGROUP:0x9146 and the bytes DGROUP:0x507c / 0x50e0 of the last visibility pass.
     int visible_count() override {
         const VisibilityGlobals* v = last_visibility();
@@ -782,12 +782,12 @@ void bind_pilot_links() {
             void sound(int id, int pool, int rec, int mode) override { rt().h().sound(id, pool, rec, mode); }
             void gate_exit(int pool, int rec) override { rt().h().gate_passed(pool, rec); }  // seg12:0x2288
         } fwd;
-        DefenderCtx c{*r.world, defender_table(), fwd};
+        DefenderCtx c{*r.world, defender_table(current()), fwd};
         c.now = r.g.now;
         defenders_gate_check(c);
     };
     t.ship_defenders_tick = [] {  // seg8:0x9b4e (defenders.h ship_defenders_tick) [BYTES seg7:0x1174] (M5 s5)
-        if (rt().world) ship_defenders_tick(*rt().world, defender_table());
+        if (rt().world) ship_defenders_tick(*rt().world, defender_table(current()));
     };
     AttitudeOut& ao = attitude_links();
     ao.message = [](int recipient, int pool, int rec, int code) {  // seg3:0x6ec
@@ -819,7 +819,7 @@ void bind_callin_links() {
         r.collide_host.message(recipient, pool, rec, code);
     };
     cl.team = [](int design) { return rt().world ? design_team(*rt().world, design) : std::int16_t{0}; };
-    cl.team_table = [] { return roster_words().team_table.data(); };  // DGROUP:0x3824
+    cl.team_table = [] { return roster_words(current()).team_table.data(); };  // DGROUP:0x3824
     cl.current_crime = [] { return std::int16_t{contact_words(current()).current_crime}; };  // DGROUP:0xa163
     cl.music_due = [] { return &rt().f.music_due; };                  // DGROUP:0x2384
     cl.now = [] { return rt().g.now; };                               // DGROUP:0x1e50
@@ -904,7 +904,7 @@ void bind_law_links() {
         Runtime& r = rt();
         if (!r.world) return;
         PilotCtx pc = program_pilot_ctx(r);
-        CommandCtx c{pc, g_command_host, command_words()};
+        CommandCtx c{pc, g_command_host, command_words(current())};
         f(c);
     };
     // The key switch's slots (input.h KeyLinks; KEYS binding 2). The watch key W is the HUD's
@@ -916,7 +916,7 @@ void bind_law_links() {
         if (!r.world) return;
         const bool let = cheat_gate_program(*r.world, r.h().collide_globals().god_mode, r.f.defender_launches);
         app::log("cheat gate seg11:0x6ee7: edition " + std::to_string(r.world->edition) + (let ? ", " : " (refused), ") +
-                 "DGROUP:0x951c = " + std::to_string(cheat_state().cheat_mode));
+                 "DGROUP:0x951c = " + std::to_string(cheat_state(current()).cheat_mode));
     };
     kl.cheat_key = [](std::uint16_t vk) {  // seg11:0x72e0(vk)
         Runtime& r = rt();
@@ -1066,7 +1066,7 @@ void with_effects(F f) {
     if (!r.world) return;
     r.collide_host.u = &r.h();
     const EffectWords in{r.g.now, r.g.autopilot, r.world->w1318};
-    EffectCtx c{*r.world,         effect_state(),
+    EffectCtx c{*r.world,         effect_state(current()),
                 in,               g_effect_host,
                 shell::game_rng(), wave_blitter(),
                 g_links.images ? g_links.images() : nullptr,
@@ -1152,7 +1152,7 @@ BreakSource ProgramCollideHost::break_source(int pool, int rec) {
     case 6: {  // DGROUP:0x39e8[word DGROUP:0x2f50 + 0x50·w], w = DGROUP:0x66e4 + 0x1c·rec [BYTES seg7:0x2e7c-0x2e9e]
         if (rec < 0 || rec >= w->pools.records(6)) return {};
         const std::int16_t wpn = w->pools.missile(rec).weapon;
-        return BreakSource{slot(missile_state().words.word(wpn, ww::kSlot)), false};
+        return BreakSource{slot(missile_state(current()).words.word(wpn, ww::kSlot)), false};
     }
     case 4:  // DGROUP:0x39f0, slot 4 (the tank) [BYTES seg7:0x2ea8-0x2ec2]
         return BreakSource{slot(kSlotTank), false};
@@ -1485,7 +1485,7 @@ void DefaultHost::mover(Mover m) {
     // World; without one only its head runs (DGROUP:0x9452, 0x186c, 0x1874 and the colour cycle
     // DGROUP:0xb6a), with no wave word (DGROUP:0x91f8 read as 0) (M5 s5).
     if (m == Mover::kDefenders) {
-        defender_mover_head(defender_mover_state(current()), effect_state(), r.g.now, r.world ? r.world->wave : 0);
+        defender_mover_head(defender_mover_state(current()), effect_state(current()), r.g.now, r.world ? r.world->wave : 0);
         return;
     }
     todo_once("wave mover", mover_address(m));
@@ -1569,7 +1569,7 @@ bool route_wave(shell::GameState& s, const shell::Input& in) {
     const std::int16_t pstate = w.pools.records(w.roles.ships) > p ? w.pools.rec(w.roles.ships, p).state : 0;
     r.g.now = s.now();
     if (r.zoom) r.ks.zoom = r.zoom();  // DGROUP:0xa6c is the radar's (M3 s2 fixer)
-    const KeyResult res = key_message(in.msg, key, r.g, lockout, pstate, r.keys.down(kVkControl),
+    const KeyResult res = key_message(current(), in.msg, key, r.g, lockout, pstate, r.keys.down(kVkControl),
                                       r.keys.down(kVkMenu), r.ks, r.a());
     return res != KeyResult::kNotMine;  // the others go on (the shell logs them)
 }
@@ -1593,15 +1593,15 @@ bool sound_source(int mode, int a, int b, int& x, int& y) {
     }
     if (mode == 2) {
         if (b < 0 || b >= kShotSlots) return false;
-        const ShotState& s = shot_state();
+        const ShotState& s = shot_state(current());
         const int row = s.word(b, shot::kAlive) == 0 ? 1 : 0;  // DGROUP:0x611c + 0x94·b
         x = s.word(b, shot::kWorldX + 12 * row);              // DGROUP:0x60c8
         y = s.word(b, shot::kWorldY + 12 * row);              // DGROUP:0x60e0
         return true;
     }
     if (mode == 3) {
-        x = effect_state().sound_x;
-        y = effect_state().sound_y;
+        x = effect_state(current()).sound_x;
+        y = effect_state(current()).sound_y;
         return true;
     }
     return false;

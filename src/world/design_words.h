@@ -1,6 +1,6 @@
 // Design-record words the sheet build and the wing tear write, kept per design index n (ship
 // word +0x4e) until the port has the 0xad-byte design table DGROUP:0x96d2 (structs.md "Design
-// records") [DESIGN: one store per word set, the program's, as DGROUP holds them]. Readers:
+// records") [DESIGN: one store per word set, the World's]. Readers:
 // collide.cpp design_from_world (+0x2a, +0x3c), shots.cpp design_words_from_world (+0x2a,
 // +0x68 ... +0x6e), purchases.cpp's design_word(desw::kCellSide), the wing picture (debris.h wing_picture).
 //
@@ -10,9 +10,12 @@
 // Portable, no Win32. M4 stage 5, track SHEET.
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 namespace is::world {
+
+class World;
 
 // The byte offsets of a design record's words, DGROUP:0x96d2 + 0xad·n + off, for the hosts'
 // design_word(n, off) (docs/re/structs.md "Design records").
@@ -58,10 +61,8 @@ struct DesignWordSet {
 };
 
 // Design n's words; a zero set outside 0 ... 7 [DESIGN].
-const DesignWordSet& design_words(int n);
-void set_design_words(int n, const DesignWordSet& d);
-// Every set back to zero (a new World; the tests).
-void reset_design_words();
+const DesignWordSet& design_words(const World& w, int n);
+void set_design_words(World& w, int n, const DesignWordSet& d);
 
 // The MASTER.BOD bytes seg14:0x11a8 and seg8:0x2cd8 read for design n's body (SHP word +0x21's
 // record): +0x1a, +0x1e and +0x1f, each sign-extended at the read (`cbw`, `cwde`) [BYTES
@@ -71,8 +72,17 @@ struct DesignBody {
     std::int8_t wing_band = 0, barrel_x = 0, barrel_y = 0;
     bool known = false;
 };
-const DesignBody& design_body(int n);
-void set_design_body(int n, std::int8_t wing_band, std::int8_t barrel_x, std::int8_t barrel_y);
+const DesignBody& design_body(const World& w, int n);
+void set_design_body(World& w, int n, std::int8_t wing_band, std::int8_t barrel_x, std::int8_t barrel_y);
+
+constexpr int kDesigns = 8;  // kShipCount: one design per ship slot [DESIGN]
+// The store of both. Code outside design_words.cpp uses the functions above, which check n.
+struct DesignStore {
+    std::array<DesignWordSet, kDesigns> words{};
+    std::array<DesignBody, kDesigns> bodies{};
+};
+DesignStore& design_store(World& w);
+const DesignStore& design_store(const World& w);
 
 // seg14:0x1b84's D (seg14:0x2070-0x208b): trunc(((sext(BOD +0x1a) << Size) sar 1) / 2), `shl ax,
 // cl; sar ax, 1; cwd; sub ax, dx; sar ax, 1` in 16 bits, Size masked to 5 bits as a 386 does
@@ -90,7 +100,7 @@ std::int16_t design_half_side(std::int16_t side, int size_level);
 // replaces seg18:0x3307's sext(BOD +0x1a) (2 Size + 1) / 6 (verified claim 4). Nothing for a
 // design whose body bytes are unknown [DESIGN]. seg14:0x3eda and seg14:0x4074 load and free the
 // tables around it (verified claim 5); the port reads no file there [DESIGN].
-void design_band_recompute(int n, int size_level);
+void design_band_recompute(World& w, int n, int size_level);
 
 // seg14:0x11a8's design tail (seg14:0x1380-0x13e0), on its render path only and while
 // DGROUP:0x95a6 != 0 (the placement brackets seg14:0x0 with seg14:0x3eda / seg14:0x4074): with c

@@ -795,8 +795,7 @@ TEST_CASE("effects: seg7:0x2e02 latches the break-up's source and releases an ow
         return BreakSource{0x55, pool == 1};
     };
     effect_links().release = [&released](DcId d) { released.push_back(d); };
-    EffectState& st = effect_state();
-    const EffectState before = st;
+    EffectState& st = effect_state(w);
     st.piece_src[0] = 0x44;  // an owned source left by an entry that never ended
     st.piece_src_owned[0] = true;
     pickup_destroyed(x, 4, 0);
@@ -813,7 +812,6 @@ TEST_CASE("effects: seg7:0x2e02 latches the break-up's source and releases an ow
     pickup_destroyed(x, 4, 0);
     CHECK(released.empty());
     effect_links() = saved;
-    st = before;
 }
 
 TEST_CASE("effects: seg10:0x22e releases the break-up sources at the wave teardown (review L17)") {

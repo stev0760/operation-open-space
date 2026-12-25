@@ -11,11 +11,6 @@
 
 namespace is::world {
 
-MissileState& missile_state() {
-    static MissileState s;
-    return s;
-}
-
 namespace {
 
 bool counted_pool(int pool) {
@@ -449,7 +444,7 @@ void rear_launch(MissileCtx& c, ObjectRecord& M, const ObjectRecord& L, int s) {
     const std::int16_t f = L.frame;                                  // [BYTES seg11:0x882b]
     const int n = ship_at(c.w, s).design_index;                      // ship +0x4e [BYTES seg11:0x8836]
     const std::int16_t fb = imod16(add16(f, 8), 16);                 // `cwd; idiv 16`, the remainder [BYTES seg11:0x8841-0x884e]
-    const Point16 r = c.h.muzzle(n, 16 + f);                         // [BYTES seg11:0x8850-0x8856 seg11:0x88d7-0x88e3]
+    const Point16 r = c.h.muzzle(c.w, n, 16 + f);                    // [BYTES seg11:0x8850-0x8856 seg11:0x88d7-0x88e3]
     const std::int16_t half_e = idiv16(M.extent, 2);                 // `cwd; sub ax, dx; sar ax, 1`
     // /4: `cwd; and dx, 3; add; sar 2` (toward zero) [BYTES seg11:0x885a-0x8896]
     M.x = add16(M.x, sub16(add16(shl16(r.x, 3), idiv16(mul16(wrapped_heading_dx(fb), 11), 4)), half_e));
@@ -705,8 +700,8 @@ void send_ships_after_doughnut(MissileCtx& c, int m) {
 
 }  // namespace
 
-Point16 MissileHost::muzzle(int n, int k) {
-    ShotState& s = shot_state();
+Point16 MissileHost::muzzle(World& w, int n, int k) {
+    ShotState& s = shot_state(w);
     return Point16{s.mx(n, k), s.my(n, k)};
 }
 
@@ -1124,7 +1119,7 @@ void move_pool6(MissileCtx& c, UpdateCtx& u) {
     // seg13:0x1fc2(pool, rec) on the frame's shot slots (shots.h object_shot) (M4 s7 LAUNCHED)
     const std::function<void(int, int)> gun = [&](int pool, int rec) {
         with_collide_ctx(c, u, [&](CollideCtx& x) {
-            ShotCtx sc{x, u.host.shots(), u.host.shot_host(), effect_state()};
+            ShotCtx sc{x, u.host.shots(), u.host.shot_host(), effect_state(w)};
             object_shot(sc, pool, rec);
         });
     };
@@ -1248,12 +1243,12 @@ MissileHost& linked_missile_host() {
 }
 
 void fire_weapon_system(World& w, WaveGlobals& g, shell::Rng& rng) {
-    MissileCtx c{w, g, missile_state(), linked_missile_host(), rng};
+    MissileCtx c{w, g, missile_state(w), linked_missile_host(), rng};
     weapon_system(c);
 }
 
 void move_missiles(World& w, UpdateCtx& u) {
-    MissileCtx c{w, u.flight.g, missile_state(), linked_missile_host(), u.flight.rng};
+    MissileCtx c{w, u.flight.g, missile_state(w), linked_missile_host(), u.flight.rng};
     move_pool6(c, u);
 }
 

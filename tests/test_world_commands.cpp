@@ -83,7 +83,7 @@ public:
         attitudes.push_back({a, b, dt, ds, prop, kind});
     }
     void order_notice(int n) override { notices.push_back(n); }
-    DefenderTable* defenders() override { return &table; }
+    DefenderTable* defenders(World&) override { return &table; }
     void drop_pod(int s, int f) override { pods.push_back({s, f}); }
 };
 

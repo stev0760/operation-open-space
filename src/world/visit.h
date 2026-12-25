@@ -108,8 +108,9 @@ struct VisitState {
     bool strip_saved = false;      // DGROUP:0x953c exists
     VisitLayout lay;
 };
-// The program's visit (DGROUP), as Shop is.
-VisitState& visit_state();
+// The World's visit, as Shop is.
+VisitState& visit_state(World& w);
+const VisitState& visit_state(const World& w);
 
 // ---- the drawing (src/hud/visit_win32.cpp; the tests record) ------------------------------------
 // seg15:0x302e's out block for scene 105: slot 0's bottom + 1 (word +6) and slot 1's top (word

@@ -104,13 +104,12 @@ private:
     std::int16_t scratch_ = 0;
 };
 
-// The program's one ShotState (DGROUP lives once).
-ShotState& shot_state();
+// The World's ShotState.
+ShotState& shot_state(World& w);
+const ShotState& shot_state(const World& w);
 // The placement seg9:0x6624: +0x74 = 50 and +0x76 = -1 in all nine slots (world.md "Update
 // loop" step 4) [BYTES seg9:0x6624]. The placement (setup_place.cpp place) calls it.
 void place_shot_slots(ShotState& s);
-// The source CollideHost::shot(k) reads (collide.h shot_view); the default is shot_state().
-void set_shot_source(const ShotState* s);
 
 // ---- the design words the muzzle tables read (the port has no 0xad-byte design table)
 

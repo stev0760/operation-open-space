@@ -194,14 +194,9 @@ std::string relations_paragraph(const DebriefRelations& r, const LangLookup& lan
     return page;
 }
 
-RelationsSnapshot& relations_snapshot() {
-    static RelationsSnapshot s;
-    return s;
-}
-
-void snapshot_relations(const world::World& w) {
+void snapshot_relations(world::World& w) {
     const int tp = world::ship_team(w, w.player);
-    for (int t = 0; t < 8; ++t) relations_snapshot().start_attitudes[static_cast<std::size_t>(t)] = world::team_word(t, tp);
+    for (int t = 0; t < 8; ++t) relations_snapshot(w).start_attitudes[static_cast<std::size_t>(t)] = world::team_word(w, t, tp);
 }
 
 DebriefRelations debrief_relations(const world::World& w, const std::function<std::string(int)>& team_name) {
@@ -214,8 +209,8 @@ DebriefRelations debrief_relations(const world::World& w, const std::function<st
     const world::ContactWords& cw = world::contact_words(w);
     for (int t = 0; t < 8; ++t) {
         const std::size_t tu = static_cast<std::size_t>(t);
-        r.now[tu] = world::team_word(t, r.tp);
-        r.start[tu] = relations_snapshot().start_attitudes[tu];
+        r.now[tu] = world::team_word(w, t, r.tp);
+        r.start[tu] = relations_snapshot(w).start_attitudes[tu];
         std::int16_t v = 0;
         for (std::size_t j = 0; j < 3; ++j) {
             const std::size_t i = 3 * tu + j;

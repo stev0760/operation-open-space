@@ -130,12 +130,12 @@ const char* command_address(Command c) {
 namespace {
 
 // WM_KEYUP: the cheat keys; any other key is not this switch's [BYTES seg11:0x6d19-0x6d69].
-KeyResult cheat_key_up(std::uint32_t msg, std::uint16_t key, const WaveGlobals& g, std::uint32_t player_lockout,
-                       std::int16_t player_state, KeyActions& act) {
+KeyResult cheat_key_up(const World& w, std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
+                       std::uint32_t player_lockout, std::int16_t player_state, KeyActions& act) {
     if (!is_cheat_vk(key)) return KeyResult::kNotMine;
     if (player_lockout > g.now || player_state != 0) return KeyResult::kGated;  // [BYTES seg11:0x6c9b-0x6cd1]
     if (g.player_game == 0) return KeyResult::kHandled;            // [BYTES seg11:0x6d19-0x6d1e]
-    if (cheat_state().cheat_mode == 0) return KeyResult::kHandled;   // [BYTES seg11:0x6d58-0x6d5d]
+    if (cheat_state(w).cheat_mode == 0) return KeyResult::kHandled;   // [BYTES seg11:0x6d58-0x6d5d]
     if (key_links().cheat_key)
         key_links().cheat_key(key);  // seg11:0x72e0(vk)
     else
@@ -145,12 +145,12 @@ KeyResult cheat_key_up(std::uint32_t msg, std::uint16_t key, const WaveGlobals& 
 
 }  // namespace
 
-KeyResult key_message(std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
+KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
                       std::uint32_t player_lockout, std::int16_t player_state, bool ctrl_down,
                       bool alt_down, KeyState& ks, KeyActions& act) {
     // WM_KEYUP: only the cheat keys are this switch's here (seg11:0x6d19-0x6d69); every other
     // key-up goes on to the router's other routes.
-    if (msg == kWmKeyUp) return cheat_key_up(msg, key, g, player_lockout, player_state, act);
+    if (msg == kWmKeyUp) return cheat_key_up(w, msg, key, g, player_lockout, player_state, act);
     // The gate [BYTES seg11:0x6c75-0x6cd1]
     const bool exempt = (msg == kWmKeyUp && key == 'P') || (msg == kWmKeyDown && key == 'H');
     if ((player_lockout > g.now || player_state != 0) && !exempt) return KeyResult::kGated;
@@ -345,7 +345,6 @@ JoyPost joystick_button(WaveGlobals& g, const JoyState& js, JoyButtons& jb, int 
 namespace {
 SystemsHost g_null_systems;
 SystemsHost* g_systems = nullptr;
-std::int16_t g_shield_direction = 0;
 
 // `sub/sbb` of frame# DGROUP:0x1e68 - dword +0x152, then hi = 0 and lo < 0x96 (`jb`): the
 // 150-frame wait [BYTES seg11:0x4c9d-0x4cb8 seg11:0x4b45-0x4b60].
@@ -354,7 +353,6 @@ bool within_150(std::uint32_t frames, std::uint32_t last) { return frames - last
 
 SystemsHost& systems_host() { return g_systems ? *g_systems : g_null_systems; }
 void set_systems_host(SystemsHost* h) { g_systems = h; }
-std::int16_t& shield_direction() { return g_shield_direction; }
 
 // seg11:0x4c72 [BYTES seg11:0x4c72-0x4d16]
 std::int16_t cloak_toggle(SystemsCtx& c, int i) {
@@ -401,13 +399,13 @@ std::int16_t shield_toggle(SystemsCtx& c, int i) {
     if (!action_player && within_150(c.frames, s.last_toggle_frame.get())) return 0;
     if (s.shielded != 0) {  // down [BYTES seg11:0x4b6e-0x4ba1]
         s.shield_step = 6;
-        g_shield_direction = -1;
+        shield_direction(w) = -1;
         s.w20 = sub16(o.size, 2);
         s.w22 = 1;
         s.shielded = 0;
     } else {  // up [BYTES seg11:0x4ba8-0x4bdf]
         s.shield_step = 1;
-        g_shield_direction = 1;
+        shield_direction(w) = 1;
         s.w20 = sub16(o.size, 12);
         s.w22 = 7;
         s.shielded = 1;

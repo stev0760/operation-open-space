@@ -37,8 +37,6 @@ ScreenPoint screen_of(const ShotCtx& c, const ObjectRecord& o) {
     return to_screen(c, o.x, o.y);
 }
 
-const ShotState* g_shot_source = nullptr;
-
 }  // namespace
 
 // ---- the table
@@ -76,11 +74,6 @@ std::int16_t& ShotState::muzzle_word(int n, int k, int xy) {
     return muzzle[static_cast<std::size_t>((64 * n + k) * 2 + xy)];
 }
 
-ShotState& shot_state() {
-    static ShotState s;
-    return s;
-}
-
 void place_shot_slots(ShotState& s) {
     for (int j = 0; j < kShotSlots; ++j) {
         s.word(j, shot::kAge) = -1;
@@ -88,10 +81,8 @@ void place_shot_slots(ShotState& s) {
     }
 }
 
-void set_shot_source(const ShotState* s) { g_shot_source = s; }
-
-ShotSlotView shot_view(int k) {
-    const ShotState& s = g_shot_source ? *g_shot_source : shot_state();
+ShotSlotView shot_view(const World& w, int k) {
+    const ShotState& s = shot_state(w);
     ShotSlotView v;
     if (k < 0 || k >= kShotSlots) return v;
     // [BYTES seg8:0x47a7 seg8:0x47ae seg8:0x47b5 seg8:0x47bc seg8:0x47cb seg8:0x47d4]
@@ -150,8 +141,7 @@ void fill_muzzles_twin(ShotState& s, int n, const DesignWords& d) {
 }
 
 DesignWords design_words_from_world(const World& w, int n) {
-    (void)w;
-    const DesignWordSet& s = design_words(n);
+    const DesignWordSet& s = design_words(w, n);
     DesignWords d;
     d.front_muzzle_radius = s.front_muzzle_radius;  // DGROUP:0x96d2 + 0xad·n, seg14:0x0's s [BYTES seg14:0xc50] (M4 s5 fixer)
     d.rear_muzzle_radius = s.rear_muzzle_radius;  // DGROUP:0x96d4 + 0xad·n [BYTES seg14:0xc54]

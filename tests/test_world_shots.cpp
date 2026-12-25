@@ -410,22 +410,21 @@ TEST_CASE("shots: a rock hit from slot 1 reaches rock_damage through the pool-30
 }
 
 TEST_CASE("shots: shot_view backs CollideHost::shot") {
-    ShotState s;
+    World w;
+    ShotState& s = shot_state(w);
     s.word(2, shot::kVx) = 7;
     s.word(2, shot::kWorldY) = 99;
     s.word(2, shot::kOwnerPool) = 14;
-    set_shot_source(&s);
     CollideHost h;
-    const ShotSlotView v = h.shot(2);
+    const ShotSlotView v = h.shot(w, 2);
     CHECK(v.vx == 7);
     CHECK(v.y == 99);
     CHECK(v.owner_pool == 14);
-    CHECK(h.shot(9).owner_pool == -1);
-    set_shot_source(nullptr);
+    CHECK(h.shot(w, 9).owner_pool == -1);
     set_weapon_words([](int w, int off) { return static_cast<std::int16_t>(w * 1000 + off); });
-    CHECK(h.weapon_end(8) == 8000 + 0x24);  // W(8)+0x24
+    CHECK(h.weapon_end(w, 8) == 8000 + 0x24);  // W(8)+0x24
     set_weapon_words(nullptr);
-    CHECK(h.weapon_end(8) == 0);
+    CHECK(h.weapon_end(w, 8) == 0);
 }
 
 TEST_CASE("shots: the fire poll seg11:0x4db0") {

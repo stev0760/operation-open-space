@@ -859,8 +859,8 @@ void after_choice(PilotCtx& c, int i, std::int16_t /*a*/) {
         l8 = add16(l8, shl16(static_cast<std::int16_t>(P.allies()), 2));
         if (!(c.host.relation(i, j) < mul16(l8, 10))) {
             for (int k = 0; k < c.pools.in_use(2); ++k)  // defenders of j [BYTES seg4:0x4b13-0x4b41]
-                if (c.host.defender_word(k, defw::kState) == 15 && c.host.defender_word(k, defw::kTargetPool) == 14 &&
-                    c.host.defender_word(k, defw::kTargetRec) == j)
+                if (c.host.defender_word(c.w, k, defw::kState) == 15 && c.host.defender_word(c.w, k, defw::kTargetPool) == 14 &&
+                    c.host.defender_word(c.w, k, defw::kTargetRec) == j)
                     hunters = add16(hunters, 1);
             if (add16(haters, hunters) > 0) {
                 if (hunters > 2) chosen = static_cast<std::int16_t>(j);
@@ -912,7 +912,7 @@ std::int16_t estimate_score(PilotCtx& c, int pool, int rec, int /*a*/) {
     if (pool == 14 || O.capturable != 0) {  // [BYTES seg4:0x86a1-0x86c0]
         sc = 30;
     } else if (pool == 9 || (pool == 8 && pool8_word(c, rec, HazardEntryLayout::kKind) == 2) ||
-               (pool == 2 && c.host.defender_word(rec, defw::kState) == 15)) {
+               (pool == 2 && c.host.defender_word(c.w, rec, defw::kState) == 15)) {
         sc = 20;
     } else if (pool == 5) {
         sc = -200;

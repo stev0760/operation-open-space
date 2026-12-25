@@ -131,7 +131,6 @@ struct Fixture {
     shell::Rng rng;
     Hall hall{w, scr, canvas, host, rng};
     Fixture() {
-        world::visit_state() = world::VisitState{};
         world::shop(w).alive = 1;
         world::law_words(w).arrest_officer = 3;
         w.player = 0;
@@ -167,15 +166,15 @@ TEST_CASE("hall: the phases from the landing to the debriefing") {
     CHECK(f.scr.calls[1] == "jet");
     CHECK(f.host.sounds == std::vector<int>{0x6e, 0x1c});
     CHECK(f.hall.words().monitor == desk::Rect{200, 100, 600, 400});
-    CHECK(world::visit_state().end_y == 120);  // DGROUP:0x3caa + 20
+    CHECK(world::visit_state(f.w).end_y == 120);  // DGROUP:0x3caa + 20
     std::map<int, Tick> start;
     start[1] = f.host.t;
     int guard = 0;
     while (f.host.debriefs == 0 && guard++ < 20000) {
         const int before = f.hall.words().phase;
-        if (before == 1 && world::visit_state().descent == 1 && f.scr.descent_y.size() == 1) {
+        if (before == 1 && world::visit_state(f.w).descent == 1 && f.scr.descent_y.size() == 1) {
             // seg15:0x374c(1): scene 115, the end y on the disc and the start under the monitor.
-            CHECK(world::visit_state().end_y == 600 - 132);
+            CHECK(world::visit_state(f.w).end_y == 600 - 132);
             CHECK(f.hall.words().disc_top == 600);
             CHECK(f.scr.descent_y.front() == 420 - 132);
         }

@@ -7,6 +7,7 @@
 
 #include "doctest.h"
 #include "world/input.h"
+#include "world/world.h"
 
 using namespace is::world;
 
@@ -32,7 +33,8 @@ public:
 KeyResult down(std::uint16_t key, const WaveGlobals& g, KeyState& ks, KeyActions& a,
                bool ctrl = false, bool alt = false, std::uint32_t lockout = 0,
                std::int16_t state = 0) {
-    return key_message(kWmKeyDown, key, g, lockout, state, ctrl, alt, ks, a);
+    const World w;  // no cheat mode
+    return key_message(w, kWmKeyDown, key, g, lockout, state, ctrl, alt, ks, a);
 }
 
 }  // namespace
@@ -123,8 +125,9 @@ TEST_CASE("input: zoom keys and their limits") {
     // Alt and Ctrl: speed and scale; the message forms 0x99b and 0x99e count as the modifiers.
     down(0x6b, g, ks, a, false, true);
     down(0x6d, g, ks, a, true, false);
-    key_message(kMsgAltKey, 0x6d, g, 0, 0, false, false, ks, a);
-    key_message(kMsgCtrlKey, 0x6b, g, 0, 0, false, false, ks, a);
+    const World w;
+    key_message(w, kMsgAltKey, 0x6d, g, 0, 0, false, false, ks, a);
+    key_message(w, kMsgCtrlKey, 0x6b, g, 0, 0, false, false, ks, a);
     CHECK(a.speeds == std::vector<int>{1, -1});
     CHECK(a.scales == std::vector<int>{-1, 1});
     CHECK(ks.zoom == 100);
@@ -145,10 +148,11 @@ TEST_CASE("input: target codes and the watch posts") {
     down('T', g, ks, a, true);
     CHECK(a.manual == 1);
     down('I', g, ks, a, false, true);
-    key_message(kMsgAltKey, 'R', g, 0, 0, false, false, ks, a);
+    const World w;
+    key_message(w, kMsgAltKey, 'R', g, 0, 0, false, false, ks, a);
     CHECK(a.posts == std::vector<std::uint32_t>{0x9aa, 0x9b4});
     CHECK(down('Q', g, ks, a) == KeyResult::kNotMine);
-    CHECK(key_message(kWmKeyUp, 'T', g, 0, 0, false, false, ks, a) == KeyResult::kNotMine);
+    CHECK(key_message(w, kWmKeyUp, 'T', g, 0, 0, false, false, ks, a) == KeyResult::kNotMine);
 }
 
 TEST_CASE("input: the gate and the demo") {

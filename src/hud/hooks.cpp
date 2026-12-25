@@ -308,9 +308,9 @@ public:
     // ---- M5 s4 integrate: the commands' replies (COMMANDS binding B5)
     int mark_pool() const override { return hud() ? hud()->info().mark(0).pool : -1; }  // DGROUP:0x6e54
     int mark_rec() const override { return hud() ? hud()->info().mark(0).rec : -1; }    // DGROUP:0x6e52
-    int request_order() const override { return world::command_words().req_order; }   // DGROUP:0x964e
-    int request_pool() const override { return world::command_words().req_pool; }     // DGROUP:0x9650
-    int request_rec() const override { return world::command_words().req_rec; }       // DGROUP:0x9652
+    int request_order() const override { return world::command_words(world::current()).req_order; }  // DGROUP:0x964e
+    int request_pool() const override { return world::command_words(world::current()).req_pool; }    // DGROUP:0x9650
+    int request_rec() const override { return world::command_words(world::current()).req_rec; }      // DGROUP:0x9652
     void set_request_end() override {
         world::FrameGlobals& f = world::frame_globals();
         f.speed_shown = 0;  // DGROUP:0x870c [BYTES seg3:0x9ca]
@@ -454,9 +454,9 @@ public:
         v.held_by_ambulance = [](int r) { return r >= 0 && r < world::kShipCount ? int{w().ship(r).held_by_ambulance} : 0; };
         // The defender entry DGROUP:0x52ec + 0x24·r (world/defenders.h); past the 32 entries it
         // reads 0 [DESIGN ADR 0016 decision 2] (M5 s5).
-        v.def_state = [](int r) { return int{world::defender_table().at(r).state}; };
-        v.def_pool = [](int r) { return int{world::defender_table().at(r).owner_pool}; };
-        v.def_rec = [](int r) { return int{world::defender_table().at(r).owner_rec}; };
+        v.def_state = [](int r) { return int{world::defender_table(world::current()).at(r).state}; };
+        v.def_pool = [](int r) { return int{world::defender_table(world::current()).at(r).owner_pool}; };
+        v.def_rec = [](int r) { return int{world::defender_table(world::current()).at(r).owner_rec}; };
         v.targetable_hazard = [](int r) { return world::targetable_hazard(w(), r); };
         return v;
     }
@@ -511,8 +511,8 @@ public:
         // + 0x24·r (seg13:0x5c22 cases 2 and 9) (M5 s5).
         if (p == 2 || p == 9) {
             out.obj_frame = o.frame;
-            out.colour_offset = world::effect_state().colour_offset;
-            if (p == 2) out.def_state = world::defender_table().at(r).state;
+            out.colour_offset = world::effect_state(world::current()).colour_offset;
+            if (p == 2) out.def_state = world::defender_table(world::current()).at(r).state;
         }
         // Pool 8: the object word +0x28 and the entry word +0x1e (DGROUP:0x3d6e + 0x34·r), the slot of
         // seg13:0x5c22's case 8 (hud/target.h plan_hazard_picture) (M5 s6 IMAGES).
@@ -676,7 +676,7 @@ public:
         } else if (p == 2) {
             // seg3:0x2f0-0x393: "Defender" + string 2210 (none in ENG_LANG.DLL: empty), and "Icon N"
             // or the owner ship's design name (hud/defender_draw.h defender_target_lines) (M5 s5).
-            const world::Defender& e = world::defender_table().at(r);
+            const world::Defender& e = world::defender_table(world::current()).at(r);
             const TargetLines t = defender_target_lines(lang(0x9a), lang(0x8a2), e.owner_pool, e.owner_rec,
                                                         lang(0x98), ship_design_name(e.owner_rec));
             target_name_ = t.target_name;
@@ -1400,8 +1400,8 @@ ProgramVisitHost g_visit_host;
 
 world::VisitCtx visit_ctx() {
     world::World& w = world::current();
-    world::VisitCtx c(w, world::shop(w), world::visit_state(), g_visit_host, *g_visit_screen, purchase_host(),
-                      world::missile_state().words);
+    world::VisitCtx c(w, world::shop(w), world::visit_state(w), g_visit_host, *g_visit_screen, purchase_host(),
+                      world::missile_state(w).words);
     c.player_game = w.player_game != 0;
     c.restored = w.restored;
     c.plus = static_cast<std::int16_t>(g.edition.plus);
@@ -1416,7 +1416,7 @@ void ProgramVisitHost::options_dialog() {
         return;
     }
     world::World& w = world::current();
-    dialogs::ShopEnv e(w, world::shop(w), purchase_host(), world::missile_state().words);
+    dialogs::ShopEnv e(w, world::shop(w), purchase_host(), world::missile_state(w).words);
     e.player_game = w.player_game != 0;
     e.edition = static_cast<std::int16_t>(g.edition.edition);
     e.plus = static_cast<std::int16_t>(g.edition.plus);
@@ -1510,7 +1510,7 @@ void install_visit(app::App& app) {
     auto prev_route = h.route_input;
     h.route_input = [prev_route](shell::GameState& s, const shell::Input& in) {
         if (s.state() == shell::kAmbulance) {
-            if (in.msg == shell::kWmKeyUp && in.wparam == shell::kVkEscape && world::visit_state().demon == 0) {
+            if (in.msg == shell::kWmKeyUp && in.wparam == shell::kVkEscape && world::visit_state(world::current()).demon == 0) {
                 world::VisitCtx c = visit_ctx();
                 world::visit_click(c, 0, 0, 1);
             }
@@ -1518,7 +1518,7 @@ void install_visit(app::App& app) {
             // DGROUP:0x9530 = 1 (the Inner Demon subgame: the message into the record DGROUP:0x6da4
             // +0x22 ... +0x29, DGROUP:0x9530 = 5, seg16:0x64fa) (verified claim 5, CORRECTED)
             // [BYTES seg11:0x789a-0x78a9 seg16:0x6156-0x6193] [OPEN M6].
-            const world::VisitState& vs = world::visit_state();
+            const world::VisitState& vs = world::visit_state(world::current());
             if (vs.left_on != 0 && vs.left_mode == 1) visit_todo("the Inner Demon subgame's input (M6)", "seg16:0x614c");
             return;
         }
@@ -1534,14 +1534,14 @@ void install_visit(app::App& app) {
     };
     l.wave_setup = [](int ship) {  // seg14:0xd32
         world::World& w = world::current();
-        world::wave_setup_purchases(w, purchase_host(), world::missile_state().words, ship, w.player_game != 0,
+        world::wave_setup_purchases(w, purchase_host(), world::missile_state(w).words, ship, w.player_game != 0,
                                     w.restored, static_cast<std::int16_t>(g.edition.plus));
     };
     // seg14:0xd32's seg16:0x3784(i, 1) for the placement (roster.h purchase_pass), the one port
     // of seg16:0x3784 (world/purchases.h) (M4 s3 fixer, review M1).
     world::set_purchase_pass([](world::World& w, int ship, int mode) {
         if (mode == 1 && world::visit_links().wave_setup) return world::visit_links().wave_setup(ship);
-        world::PurchaseCtx p{w, world::shop(w), world::missile_state().words, purchase_host(), w.player_game != 0,
+        world::PurchaseCtx p{w, world::shop(w), world::missile_state(w).words, purchase_host(), w.player_game != 0,
                              w.restored, static_cast<std::int16_t>(g.edition.plus)};
         world::apply_purchases(p, ship, mode);
     });
@@ -1551,7 +1551,7 @@ void install_visit(app::App& app) {
     world::AmbulanceLinks& al = world::ambulance_links();
     al.purchases = [](int ship, int mode) {
         world::World& w = world::current();
-        world::PurchaseCtx p{w, world::shop(w), world::missile_state().words, purchase_host(), w.player_game != 0,
+        world::PurchaseCtx p{w, world::shop(w), world::missile_state(w).words, purchase_host(), w.player_game != 0,
                              w.restored, static_cast<std::int16_t>(g.edition.plus)};
         world::apply_purchases(p, ship, mode);
     };
@@ -1640,7 +1640,7 @@ void install_hud_hooks(App& app) {
         m.player_game = world::flight_globals().player_game;  // DGROUP:0x95bc
         m.screen_state = static_cast<int>(g.game.state());  // DGROUP:0x90f4
         m.defenders = player_defender_count(wd.pools.in_use(2), wd.player, [](int k) {
-            const world::Defender& e = world::defender_table().at(k);
+            const world::Defender& e = world::defender_table(world::current()).at(k);
             return DefenderOwner{e.owner_pool, e.owner_rec};
         });
         apply_menu_plan(g.menu.get(), menu_refresh_plan(m));
@@ -1653,7 +1653,7 @@ void install_hud_hooks(App& app) {
     // The score panel's colours: DGROUP:0x951c (the cheat word) and DGROUP:0x104c (god mode),
     // and the cheat keys' score redraw DGROUP:0x5018 = 0xffffffff [BYTES seg11:0x535 seg11:0x53c
     // seg11:0x6f1a] (KEYS bindings 2, 4).
-    links().score_alt = [] { return world::cheat_state().cheat_mode != 0; };
+    links().score_alt = [] { return world::cheat_state(world::current()).cheat_mode != 0; };
     links().god_mode = [] { return world::collide_globals().god_mode != 0; };
     // The call-in's seg11:0x238e(DGROUP:0xa7c, 0): the left display painted now [BYTES
     // seg13:0xb440-0xb44b] (M5 s4 integrate).

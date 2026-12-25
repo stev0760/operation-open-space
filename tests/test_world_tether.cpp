@@ -55,9 +55,9 @@ public:
     Point16 to_screen(std::int16_t x, std::int16_t y) override { return screen_of(x, y); }
     Blitter* blitter() override { return &out; }
     void player_sprite() override { ++sprites; }
-    std::int16_t weapon_word(int w, int off) override { return table.word(w, off); }
+    std::int16_t weapon_word(const World&, int w, int off) override { return table.word(w, off); }
     std::int16_t team(const World&, int) override { return team_v; }
-    std::int16_t muzzle(int n, int f, int xy) override {
+    std::int16_t muzzle(World&, int n, int f, int xy) override {
         muzzles.push_back({n, f, xy});
         return muzzle_v[static_cast<std::size_t>(xy)];
     }
@@ -760,7 +760,6 @@ struct FrameRig {
         view.play_h = 400;
         view.shift = 3;
         rng.srand(1234);
-        tether_state() = TetherState{};
         // The hook in flight from the player, 100 cells east after this pass's move
         r.ship().on_screen = 1, r.ship().scr_x = 100, r.ship().scr_y = 100;
         r.w.pools.set_in_use(kPoolHooks, 1);

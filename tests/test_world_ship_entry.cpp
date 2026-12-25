@@ -552,11 +552,10 @@ TEST_CASE("ship sheet: a computer ship's sheet in slot 0x28 + i with its +0x3a, 
 namespace {
 
 struct EntryHost final : UpdateHost {
-    World* w = nullptr;
     std::vector<int> entered;
     std::vector<int> sounds;
     std::int16_t design_kind(int design) override {
-        return design >= 0 && design < kShipCount ? w->design_ratings[static_cast<std::size_t>(design)].team
+        return design >= 0 && design < kShipCount ? world->design_ratings[static_cast<std::size_t>(design)].team
                                                   : std::int16_t{0};
     }
     void ship_entered(int ship) override { entered.push_back(ship); }
@@ -564,7 +563,6 @@ struct EntryHost final : UpdateHost {
         (void)pool, (void)mode;
         sounds.push_back(id * 100 + rec);
     }
-    World* frame_world(Pools&) override { return w; }
 };
 
 }  // namespace
@@ -580,7 +578,7 @@ TEST_CASE("ship entry: the waiting ships come in 5000 ms apart in slot order, an
     w.design_ratings[3].team = 7;
     set_ship_sb(w.ships[3], pw::kClass, 1);  // an Interceptor [BYTES seg7:0x1d80-0x1d99]
     EntryHost h;
-    h.w = &w;
+    h.world = &w;
     FrameGlobals f;
     ViewState v;
     v.play_w = 1024;

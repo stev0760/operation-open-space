@@ -36,15 +36,13 @@ struct Rig {
             w.pools.rec(kPoolShips, i).state = 0;
         }
         for (int i = 0; i < ships; ++i) set_team(i, static_cast<std::int16_t>(2 + i));
-        roster_words().team_table.fill(0);
         out.message = [this](int r, int p, int rec, int code) { messages.emplace_back(r, p, rec, code); };
     }
-    ~Rig() { roster_words().team_table.fill(0); }
     void set_team(int i, std::int16_t t) { w.design_ratings[static_cast<std::size_t>(i)].team = t; }
     ShipRecord& s(int i) { return w.ships[static_cast<std::size_t>(i)]; }
     std::int16_t A(int a, int b) { return pilot(s(a)).attitude(b); }
     void setA(int a, int b, std::int16_t v) { pilot(s(a)).attitude(b, v); }
-    std::int16_t& T(int x, int y) { return roster_words().team_table[static_cast<std::size_t>(8 * x + y)]; }
+    std::int16_t& T(int x, int y) { return roster_words(w).team_table[static_cast<std::size_t>(8 * x + y)]; }
 };
 
 }  // namespace

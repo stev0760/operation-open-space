@@ -289,7 +289,7 @@ void UpdateHost::ship_collide(int i) {
             // [BYTES seg13:0xbee-0xc0e]. In a normal wave this site meets only ships (pool >= 14);
             // whether a ship's object byte +0x53 is ever not 0 is [OPEN] (s2-capture.md 1a).
             touch(cc, i, static_cast<std::int16_t>(hit));
-        } else if (hp == 6 && x.h.weapon_end(weapon_of(*w, hr)) == 6 && x.h.weapon_end(sel) == 6) {
+        } else if (hp == 6 && x.h.weapon_end(*w, weapon_of(*w, hr)) == 6 && x.h.weapon_end(*w, sel) == 6) {
             // [BYTES seg13:0xc12-0xc77]: dead code in a normal wave (the pair finder hands a
             // pool-6 pair to the pool-6 mover, seg12:0x3ad-0x40b, its live copy). +0x53 = 1 before
             // the call (verified claim 6), and the count byte +0xae + slot (the slot re-read)
@@ -696,8 +696,8 @@ void wave_frame(UpdateCtx& c) {
     }
     f.frame_toggle = f.frame_toggle == 0 ? 1 : 0;  // [BYTES seg7:0xc94-0xc9d]
     // DGROUP:0x1016 is the bolt's word (lightning.h BoltState::pending) [BYTES seg7:0xca0-0xca9]
-    // (M4 s7 RING).
-    if (bolt_state().pending != 0) h.bolt_frame(1);
+    // (M4 s7 RING). Without a frame World it reads 0 [DESIGN].
+    if (World* w = h.frame_world(c.flight.pools); w && bolt_state(*w).pending != 0) h.bolt_frame(1);
     h.sound_frame();  // seg7:0xcaf
     if (g.wave_kind == 6) h.seg12_4d8e();
     if (g.dg_913a != 0 || g.dg_913c != 0) h.seg18_d94();

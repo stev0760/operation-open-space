@@ -8,9 +8,6 @@
 #include "world/record_bytes.h"
 #include "world/roster.h"
 
-#include <map>
-#include <utility>
-
 #include "world/weapon_load.h"
 #include "world/world.h"
 #include "shell/rng.h"
@@ -370,14 +367,6 @@ void wave_setup_purchases(World& w, PurchaseHost& h, const WeaponWords& W, int s
 }
 
 // ---- WorldPurchaseHost --------------------------------------------------------------------------
-namespace {
-// The bytes of a roster index the block does not hold, by (index, offset) [DESIGN: the fakes'
-// store; the original indexes past the block, ADR 0016].
-std::map<std::pair<int, int>, std::uint8_t>& roster_side() {
-    static std::map<std::pair<int, int>, std::uint8_t> m;
-    return m;
-}
-}  // namespace
 
 std::int16_t WorldPurchaseHost::design_word(int design, int off) {
     if (design < 0 || design >= kShipCount) return 0;
@@ -389,7 +378,7 @@ std::int16_t WorldPurchaseHost::design_word(int design, int off) {
     case desw::kLampRow + 2: return 1;
     case desw::kLampRow + 4: return 2;
     case desw::kSpecial: return r.special;  // DGROUP:0x96fa
-    case desw::kCellSide: return design_words(design).cell_side;  // DGROUP:0x96fc, the sheet build's (design_words.h) [BYTES seg14:0xba9 seg14:0xd94]
+    case desw::kCellSide: return design_words(w_, design).cell_side;  // DGROUP:0x96fc, the sheet build's (design_words.h) [BYTES seg14:0xba9 seg14:0xd94]
     case desw::kMass: return on_design_mass ? on_design_mass(design) : std::int16_t{0};  // DGROUP:0x9704
     default:
         todo("design word +" + std::to_string(off), "DGROUP:0x96d2");
@@ -408,15 +397,15 @@ int WorldPurchaseHost::roster_byte(int index, int off) {
     // so the visit's s4 was 120 for a size-33 ship, compare item 1).
     if (index >= 0 && static_cast<std::size_t>(index) < w_.roster.size())
         return record_byte(w_.roster[static_cast<std::size_t>(index)], off);
-    auto it = roster_side().find({index, off});
-    return it == roster_side().end() ? 0 : it->second;
+    auto it = roster_side(w_).find({index, off});
+    return it == roster_side(w_).end() ? 0 : it->second;
 }
 void WorldPurchaseHost::set_roster_byte(int index, int off, int v) {
     if (index >= 0 && static_cast<std::size_t>(index) < w_.roster.size()) {
         set_record_byte(w_.roster[static_cast<std::size_t>(index)], off, static_cast<std::uint8_t>(v));
         return;
     }
-    roster_side()[{index, off}] = static_cast<std::uint8_t>(v);
+    roster_side(w_)[{index, off}] = static_cast<std::uint8_t>(v);
 }
 void WorldPurchaseHost::load_weapon(int ship, int w) {
     if (on_load_weapon) return on_load_weapon(ship, w);

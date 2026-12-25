@@ -44,13 +44,11 @@ std::vector<int> tank_phases(std::int16_t step, int& calls, std::vector<std::pai
 
 class MoverHost : public UpdateHost {
 public:
-    World* world = nullptr;
     std::uint16_t answer = 0xffffu;  // the pair finder's answer for every caller
     std::vector<std::tuple<std::int16_t, int, int>> drawn;  // (pool_rec, kind, slot)
     std::vector<int> dissolves;
     std::vector<std::tuple<int, int, int>> puffs;
     std::vector<std::pair<int, int>> destroys;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     std::uint16_t collide(std::int16_t) override { return answer; }
     void draw_sprite(std::int16_t pr, int kind, int slot, int) override { drawn.emplace_back(pr, kind, slot); }
     void tank_dissolve(int rec) override { dissolves.push_back(rec); }
@@ -194,7 +192,7 @@ TEST_CASE("pod mover: capturable at age 3, the expiry after 500 frames with five
     r.w.pools.set_in_use(11, 1);
     ObjectRecord& o = r.w.pools.rec(11, 0);
     o.size = 24, o.gap = 4, o.image_slot = kSlotPod, o.on_destroy.set(kDestroyPool11);
-    PodRecord& P = effect_state().pods[0];
+    PodRecord& P = effect_state(r.w).pods[0];
     P = PodRecord{};
     P.kind = 2;
     P.age.set(0x01f40000u);
@@ -223,7 +221,7 @@ TEST_CASE("pod mover: no expiry in Demon's Gate [BYTES seg12:0x6b8c]") {
     r.w.pools.set_in_use(11, 1);
     ObjectRecord& o = r.w.pools.rec(11, 0);
     o.on_destroy.set(kDestroyPool11);
-    PodRecord& P = effect_state().pods[0];
+    PodRecord& P = effect_state(r.w).pods[0];
     P = PodRecord{};
     P.kind = 1;
     P.age.set(0x01f40000u);

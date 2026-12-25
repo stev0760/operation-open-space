@@ -61,26 +61,39 @@ std::int16_t note_weight(int k) {
 
 // ---- the design team
 
-std::int16_t enforcer_shp_word(int k) {
+std::int16_t enforcer_shp_word(const World& w, int k) {
     if (k < 0 || k > 3) {
         static LogOnce once;
         guard_todo(once, "DGROUP:0x4ed8 read past its four words gives 0", "seg4:0x77f7");
         return 0;
     }
-    return roster_words().enforcer_shp[static_cast<std::size_t>(k)];
+    return roster_words(w).enforcer_shp[static_cast<std::size_t>(k)];
 }
 
 std::int16_t ship_team(const World& w, int i) { return design_team(w, const_ship_at(w, i).design_index); }
 
-std::int16_t& team_word(int x, int y) {
+namespace {
+// Whether (x, y) lies in the 8 x 8 team table; a word outside it is logged once.
+bool in_team_table(int x, int y) {
     if (x < 0 || x > 7 || y < 0 || y > 7) {
         static LogOnce once;
-        static std::int16_t scratch = 0;
         guard_todo(once, "a team-table word outside the 8 x 8 is not kept", "DGROUP:0x3824");
+        return false;
+    }
+    return true;
+}
+}  // namespace
+
+std::int16_t& team_word(World& w, int x, int y) {
+    if (!in_team_table(x, y)) {
+        static std::int16_t scratch = 0;
         scratch = 0;
         return scratch;
     }
-    return roster_words().team_table[static_cast<std::size_t>(8 * x + y)];
+    return roster_words(w).team_table[static_cast<std::size_t>(8 * x + y)];
+}
+std::int16_t team_word(const World& w, int x, int y) {
+    return in_team_table(x, y) ? roster_words(w).team_table[static_cast<std::size_t>(8 * x + y)] : std::int16_t{0};
 }
 
 AttitudeOut& attitude_links() {
@@ -93,7 +106,7 @@ AttitudeOut& attitude_links() {
 std::int16_t relation(const World& w, int a, int b) {
     const ShipRecord& A = const_ship_at(w, a);
     // v = A(a, b) + T(team a, team b) [BYTES seg13:0x2696-0x26cf]
-    std::int16_t v = add16(attitude(w, a, b), team_word(ship_team(w, a), ship_team(w, b)));
+    std::int16_t v = add16(attitude(w, a, b), team_word(w, ship_team(w, a), ship_team(w, b)));
     if (v > 0)  // `or dx, dx; jle` [BYTES seg13:0x26d2-0x26e5]
         v = add16(v, mul16(sub16(3, ship_sb(A, pw::kAllies)), 20));
     else  // [BYTES seg13:0x26ea-0x26fa]
@@ -164,7 +177,7 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
     const int ships = w.roles.ships;  // DGROUP:0x9324
     const std::int16_t ta = ship_team(w, a), tb = ship_team(w, b);  // [bp-6], [bp-8]
     const auto outside = [&](std::int16_t lim) {
-        const std::int16_t p = team_word(ta, tb), q = team_word(tb, ta);
+        const std::int16_t p = team_word(w, ta, tb), q = team_word(w, tb, ta);
         return p < -lim || p > lim || q < -lim || q > lim;
     };
     // The team pair's scaling; abs16 is seg9:0x88ba [BYTES seg13:0x275a-0x2830 seg13:0x2c9c]
@@ -192,12 +205,12 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
     };
     // The team pair [BYTES seg13:0x289a-0x295c]; seg13:0x2da4 (empty) after each change.
     if (tb != ta) {
-        if ((dt < 0 && commanded()) || mul16(team_word(ta, tb), dt) > 0) {
-            team_word(ta, tb) = add16(team_word(ta, tb), idiv16(dt, 2));
-            team_word(tb, ta) = add16(team_word(tb, ta), idiv16(dt, 6));
+        if ((dt < 0 && commanded()) || mul16(team_word(w, ta, tb), dt) > 0) {
+            team_word(w, ta, tb) = add16(team_word(w, ta, tb), idiv16(dt, 2));
+            team_word(w, tb, ta) = add16(team_word(w, tb, ta), idiv16(dt, 6));
         } else {
-            team_word(ta, tb) = add16(team_word(ta, tb), dt);
-            team_word(tb, ta) = add16(team_word(tb, ta), idiv16(dt, 3));
+            team_word(w, ta, tb) = add16(team_word(w, ta, tb), dt);
+            team_word(w, tb, ta) = add16(team_word(w, tb, ta), idiv16(dt, 3));
         }
     }
     // The ship pair [BYTES seg13:0x295f-0x2ab8]; seg13:0x2db8 (empty) after each change.
@@ -221,7 +234,7 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
             if (k >= w.pools.records(ships) || w.pools.rec(ships, k).state != 0) continue;  // DGROUP:0x1df8 + 4·DGROUP:0x9324
             if (ship_at(w, k).alive == 0) continue;
             const std::int16_t tk = ship_team(w, k);  // [bp-0xa]
-            if (abs16(team_word(tk, tb)) >= 350) continue;  // [BYTES seg13:0x2c98-0x2ca5]
+            if (abs16(team_word(w, tk, tb)) >= 350) continue;  // [BYTES seg13:0x2c98-0x2ca5]
             if (relation(w, k, a) < -100) {  // k dislikes a [BYTES seg13:0x2ca7-0x2cb7]
                 std::int16_t n = 11;  // [bp-0xe]
                 const ShipRecord& B = ship_at(w, b);
@@ -230,12 +243,12 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
                     if (out.message) out.message(b, ships, k, 0x51);  // [BYTES seg13:0x2cf7-0x2d03]
                 }
                 if (tk != tb)  // [BYTES seg13:0x2ad0-0x2aea]
-                    team_word(tk, tb) = sub16(team_word(tk, tb), idiv16(mul16(dt, 3), n));
+                    team_word(w, tk, tb) = sub16(team_word(w, tk, tb), idiv16(mul16(dt, 3), n));
                 add_attitude(w, k, b, sub16(0, idiv16(mul16(ds, 3), n)));  // [BYTES seg13:0x2afe-0x2b10]
                 if ((goal_is(A, ships, k) || goal_is(ship_at(w, k), ships, a)) && ds < 0)  // [BYTES seg13:0x2b26-0x2b66]
                     grudge_note(w, k, b, 6);
             } else if (relation(w, k, a) > 100) {  // k likes a [BYTES seg13:0x2b73-0x2b83]
-                if (tk != tb) team_word(tk, tb) = add16(team_word(tk, tb), idiv16(dt, 4));  // [BYTES seg13:0x2b88-0x2ba6]
+                if (tk != tb) team_word(w, tk, tb) = add16(team_word(w, tk, tb), idiv16(dt, 4));  // [BYTES seg13:0x2b88-0x2ba6]
                 add_attitude(w, k, b, idiv16(ds, 4));  // [BYTES seg13:0x2bb8-0x2bce]
                 if ((tk == ta || relation(w, k, a) > 180) && ds < 0) grudge_note(w, k, b, 3);  // [BYTES seg13:0x2be2-0x2c0b]
             }

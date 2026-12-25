@@ -87,7 +87,7 @@ void read_attacker(CollideCtx& x, ShipHit& hit, int ship) {
     CollideGlobals& c = hit.c;
     const int ships = hit.ships;
     if (x.collider_pool == 0x1e) {
-        const ShotSlotView sh = x.h.shot(x.collider_rec);
+        const ShotSlotView sh = x.h.shot(w, x.collider_rec);
         hit.avx = sh.vx, hit.avy = sh.vy, hit.ax = sh.x, hit.ay = sh.y;
         hit.akind = 2;
         // seg4:0x5e8e(damaged ship [bp+8], owner, d, 1): the damaged ship first, pushed from AX =
@@ -203,13 +203,13 @@ void destroy_ship(CollideCtx& x, const ShipHit& hit, int ship) {
     // defenders_owner_died) [BYTES seg8:0x4cd1-0x4d3c] (M5 s5)
     DeathCredit credit;  // [BYTES seg8:0x4cd8-0x4cf4 seg8:0x4d1f-0x4d38]
     if (x.collider_pool == 0x1e) {
-        const ShotSlotView sh = x.h.shot(x.collider_rec);  // +0x7a / +0x7c
+        const ShotSlotView sh = x.h.shot(x.w, x.collider_rec);  // +0x7a / +0x7c
         credit = DeathCredit{true, sh.owner_pool, sh.owner_rec};
     } else if (x.collider_pool == 6) {
         const MissileSlot& m = x.w.pools.missile(x.collider_rec);  // DGROUP:0x66e8 / 0x66ea (records.h)
         credit = DeathCredit{true, m.launcher_pool, m.launcher_rec};
     }
-    defenders_owner_died(x.w, defender_table(), ships, ship, credit);
+    defenders_owner_died(x.w, defender_table(x.w), ships, ship, credit);
 }
 
 }  // namespace
@@ -265,7 +265,7 @@ std::int16_t ship_damage(CollideCtx& x, int pool, int ship, std::int16_t d) {
 
 // ---- seg8:0x2cd8
 
-int wing_tear_head(ShipRecord& S, int side, std::uint32_t now, std::int16_t shp_loaded, int size_level) {
+int wing_tear_head(World& w, ShipRecord& S, int side, std::uint32_t now, std::int16_t shp_loaded, int size_level) {
     S.refresh_at.set(now - 10000u);  // [BYTES seg8:0x2cee-0x2d05]
     // [bp-4], ordinal 15's side: 1 when wing +0xac goes (s5-sheet-verify.md claim 1) [BYTES
     // seg8:0x2cea seg8:0x2d09-0x2d1e].
@@ -279,14 +279,14 @@ int wing_tear_head(ShipRecord& S, int side, std::uint32_t now, std::int16_t shp_
     // The design recompute while the MASTER.SHP block DGROUP:0x95a6 is not loaded (always in a
     // wave): D again from the body byte, the value seg14:0x1b84 stored outside seg18 mode
     // (s5-sheet-verify.md claims 4, 5) [BYTES seg8:0x2d23-0x2d91].
-    if (shp_loaded == 0) design_band_recompute(S.design_index, size_level);
+    if (shp_loaded == 0) design_band_recompute(w, S.design_index, size_level);
     return cut;
 }
 
 void tear_wing(CollideCtx& x, int ship, int side) {
     World& w = x.w;
     ShipRecord& S = ship_at(w, ship);
-    const int cut = wing_tear_head(S, side, x.g.now, x.c.shp_loaded, x.g.size);
+    const int cut = wing_tear_head(w, S, side, x.g.now, x.c.shp_loaded, x.g.size);
     const bool make_debris = w.restored == 0;  // DGROUP:0x92e4 [BYTES seg8:0x2d96]
     (void)side;
     if (make_debris) wing_taunts(x, ship);  // [BYTES seg8:0x2d96-0x2e5b] (ship_react.h, M5 s3 CONTACT)

@@ -31,7 +31,6 @@ using Sound = std::tuple<int, int, int, int>;
 // The frame's UpdateHost: the pair finder's answer, the draws and the sounds.
 class FrameHost : public UpdateHost {
 public:
-    World* world = nullptr;
     std::uint16_t answer = 0xffffu;
     std::vector<std::int16_t> collided;                     // seg8:0x50aa's keys
     std::vector<std::pair<std::int16_t, std::int16_t>> at;  // DGROUP:0x943a / 0x943c at each call
@@ -39,7 +38,6 @@ public:
     std::vector<std::int16_t> drawn_src_x;
     std::vector<Sound> sounds;
     FrameGlobals* f = nullptr;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     std::uint16_t collide(std::int16_t pr) override {
         collided.push_back(pr);
         if (f) at.emplace_back(f->collider_pool, f->collider_rec);
@@ -101,7 +99,7 @@ public:
         return StrikeOutcome::kStruck;
     }
     LightningHost& lightning() override { return lh; }
-    BoltState& bolt() override { return bs; }
+    BoltState& bolt(World&) override { return bs; }
 };
 
 // A wave with n viruses as the template and the placement leave them, the player far away, and

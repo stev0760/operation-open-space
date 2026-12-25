@@ -224,7 +224,7 @@ public:
         return !s.empty() && s[0] == '2' ? 1 : 0;
     }
     int missile_weapon(int rec) const override { return world::current().pools.missile(rec).weapon; }
-    int weapon_name(int wpn) const override { return world::missile_state().words.word(wpn, world::ww::kName); }
+    int weapon_name(int wpn) const override { return world::missile_state(world::current()).words.word(wpn, world::ww::kName); }
     void think(int s) override {
         if (watch_links().think) return watch_links().think(s);
         todo_once("seg4:0x78 from the demo's give-up in seg3:0x1d0a", "seg3:0x2226");
@@ -253,7 +253,7 @@ public:
     DefenderWords defender(int k) const override {
         // DGROUP:0x52ec + 0x24·k (world/defenders.h); outside the 32 entries the table's scratch
         // entry reads 0 and logs once [DESIGN ADR 0016 decision 2] (M5 s5).
-        const world::Defender& e = world::defender_table().at(k);
+        const world::Defender& e = world::defender_table(world::current()).at(k);
         DefenderWords d;
         d.state = e.state;
         d.owner_pool = e.owner_pool;
@@ -352,8 +352,8 @@ public:
         // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state (M5 s5).
         if (p == 2 || p == 9) {
             out.obj_frame = o.frame;
-            out.colour_offset = world::effect_state().colour_offset;
-            if (p == 2) out.def_state = world::defender_table().at(r).state;
+            out.colour_offset = world::effect_state(world::current()).colour_offset;
+            if (p == 2) out.def_state = world::defender_table(world::current()).at(r).state;
         }
         if (canvas) {  // the sources as the HUD's cell() sets them on its canvas
             canvas->src[static_cast<std::size_t>(Img::kIconStrip)] = world::icon_strip();
@@ -402,9 +402,9 @@ private:
         v.held_by_ambulance = [](int r) { return r >= 0 && r < world::kShipCount ? int{world::current().ship(r).held_by_ambulance} : 0; };
         // The defender entry DGROUP:0x52ec + 0x24·r (world/defenders.h); past the 32 entries it
         // reads 0 [DESIGN ADR 0016 decision 2] (M5 s5).
-        v.def_state = [](int r) { return int{world::defender_table().at(r).state}; };
-        v.def_pool = [](int r) { return int{world::defender_table().at(r).owner_pool}; };
-        v.def_rec = [](int r) { return int{world::defender_table().at(r).owner_rec}; };
+        v.def_state = [](int r) { return int{world::defender_table(world::current()).at(r).state}; };
+        v.def_pool = [](int r) { return int{world::defender_table(world::current()).at(r).owner_pool}; };
+        v.def_rec = [](int r) { return int{world::defender_table(world::current()).at(r).owner_rec}; };
         v.targetable_hazard = [](int r) { return world::targetable_hazard(world::current(), r); };
         return v;
     }

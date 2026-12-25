@@ -61,11 +61,6 @@ void with_pen(LightningCtx& c, int width, std::uint32_t colour, F lines) {
 
 }  // namespace
 
-BoltState& bolt_state() {
-    static BoltState s;
-    return s;
-}
-
 // ---- LightningHost's defaults
 
 void LightningHost::sound(int id, int a, int b, int mode) {
@@ -216,7 +211,7 @@ StrikeOutcome lightning_strike(LightningCtx& c, int pool, int rec, int tpool, in
         const ObjectRecord& U = obj(w, pool, rec);
         if (pool == w.roles.ships) {
             const ShipRecord& s = ship_at(w, rec);
-            ShotState& sh = c.shots ? *c.shots : shot_state();
+            ShotState& sh = c.shots ? *c.shots : shot_state(w);
             const int n = s.design_index;  // ship +0x4e (DGROUP:0x70de)
             // x + (DGROUP:0x7b60[64n + frame] << 3), y + (DGROUP:0x7b62[...] << 3), 16-bit
             p0.x = add16(shl16(sh.mx(n, U.frame), 3), U.x);
@@ -369,7 +364,7 @@ public:
 };
 
 LightningCtx program_ctx(World& w, std::uint32_t now) {
-    LightningCtx c{w, bolt_state(), linked_lightning_host(), shell::game_rng(), missile_state().words};
+    LightningCtx c{w, bolt_state(w), linked_lightning_host(), shell::game_rng(), missile_state(w).words};
     c.now = now;
     c.out = wave_blitter();
     c.collider_pool = lightning_links().collider_pool;

@@ -61,10 +61,8 @@ TEST_CASE("m4s2 wiring: the selected weapon is the signed byte +0xb8 + slot") {
 }
 
 TEST_CASE("m4s2 wiring: the weapon words default to the program's mutable copy") {
-    WeaponWords& words = missile_state().words;
-    const std::int16_t old = words.word(8, ww::kEnd);
-    words.set_word(8, ww::kEnd, 1);
-    CHECK(weapon_word(8, ww::kEnd) == 1);
-    CHECK(CollideHost{}.weapon_end(8) == 1);
-    words.set_word(8, ww::kEnd, old);
+    World w;
+    missile_state(w).words.set_word(8, ww::kEnd, 1);
+    CHECK(weapon_word(w, 8, ww::kEnd) == 1);
+    CHECK(CollideHost{}.weapon_end(w, 8) == 1);
 }

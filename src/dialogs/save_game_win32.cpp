@@ -162,7 +162,7 @@ struct ProgramCtx {
         // DGROUP:0x3824's one home is world/roster_build.h RosterWords::team_table, which
         // seg13:0x2714 moves during a wave; the session keeps a copy (M5 s3 integrate, CONTACT
         // binding 9).
-        const auto& t = world::roster_words().team_table;
+        const auto& t = world::roster_words(world::current()).team_table;
         for (std::size_t i = 0; i < 8; ++i)
             for (std::size_t j = 0; j < 8; ++j) s.table[i][j] = t[8 * i + j];
         // DGROUP:0x4fd0, 0x6b10 and 0x6b40 (header +0xe6, +0x116, +0x146): their one home is
@@ -180,8 +180,8 @@ struct ProgramCtx {
         // restore's load (header +0x189) and its step-9 clears [BYTES seg6:0x96ff-0x9704
         // seg6:0x98bb-0x98c1] (M5 s4 integrate, LAW binding 3, KEYS binding 5).
         sg.arrest_officer = world::law_words(world::current()).arrest_officer;
-        sg.cheat_mode = world::cheat_state().cheat_mode;
-        sg.wildcard_cheat = world::cheat_state().wildcard_cheat;
+        sg.cheat_mode = world::cheat_state(world::current()).cheat_mode;
+        sg.wildcard_cheat = world::cheat_state(world::current()).wildcard_cheat;
         sg.god_mode = world::collide_globals().god_mode;
         s.size = q.size;
         s.drive = q.drive;
@@ -195,7 +195,7 @@ struct ProgramCtx {
         q.game_date = s.game_date;
         q.pilot = s.pilot;
         q.table = s.table;
-        auto& t = world::roster_words().team_table;
+        auto& t = world::roster_words(world::current()).team_table;
         for (std::size_t i = 0; i < 8; ++i)
             for (std::size_t j = 0; j < 8; ++j) t[8 * i + j] = s.table[i][j];
         const save::SaveGlobals& sg = save::globals();
@@ -206,8 +206,8 @@ struct ProgramCtx {
         }
         for (std::size_t k = 0; k < 8; ++k) cw.victim_designs[24 + k] = sg.kill_tally[k];
         world::law_words(world::current()).arrest_officer = sg.arrest_officer;
-        world::cheat_state().cheat_mode = sg.cheat_mode;
-        world::cheat_state().wildcard_cheat = sg.wildcard_cheat;
+        world::cheat_state(world::current()).cheat_mode = sg.cheat_mode;
+        world::cheat_state(world::current()).wildcard_cheat = sg.wildcard_cheat;
         world::collide_globals().god_mode = sg.god_mode;
         q.size = s.size;
         q.drive = s.drive;

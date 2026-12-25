@@ -134,8 +134,6 @@ struct Wave {
     World w;
     Host h;
     Wave() {
-        reset_design_words();
-        size_session() = SizeSession{};
         w.size = 1, w.shift = 3;
         w.W = 640, w.H = 400;
         for (int p = 0; p < kStartupPools; ++p) w.pools.resize(p, 1);
@@ -352,7 +350,7 @@ TEST_CASE("rescale: free_image_slot is seg10:0x552(slot, 1)") {
 
 TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, black, Quick") {
     Wave v;
-    load_quick(1);
+    load_quick(v.w, 1);
     v.h.fill(7, 869, 53);
     v.h.fill(6, 869, 53);
     v.h.fill(8, 473, 31);
@@ -368,13 +366,13 @@ TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, bla
     v.w.ships[0].wing0 = 0;  // a lost wing
     DesignWordSet dw;
     dw.cell_side = 33;
-    set_design_words(0, dw);
+    set_design_words(v.w, 0, dw);
 
     rescale_step(v.w, 1, v.h);
 
     CHECK(v.w.size == 2);
     CHECK(v.w.shift == 2);
-    CHECK(quick_word() == 1);  // restored
+    CHECK(quick_word(v.w) == 1);  // restored
     CHECK(v.w.small_rocks_aliased == 1);
     CHECK(v.h.table[kSlotIconBackup] == backup);  // never rescaled
     CHECK(image_of(v.h.out, v.h.table[0xd])->w == 620);
@@ -387,7 +385,7 @@ TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, bla
     CHECK(v.rec(14).gap == 10);
     CHECK(v.rec(14).src_y == 10);
     CHECK(v.rec(14).extent == 33 << 3);  // the ship's extent is untouched
-    CHECK(design_words(0).cell_side == 33);
+    CHECK(design_words(v.w, 0).cell_side == 33);
     // The lost wing is cut again with DGROUP:0x92e4 = 1, which is 0 afterwards.
     CHECK(v.h.logged("cut 0 0"));
     CHECK(!v.h.logged("cut 0 1"));
@@ -398,8 +396,8 @@ TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, bla
     CHECK(!v.h.logged("gates"));
     CHECK(!v.h.logged("strip"));
     // The tail: design words at Size 2, the barrels and the flame strip.
-    CHECK(design_words(0).front_muzzle_radius == 8);
-    CHECK(design_words(0).rear_muzzle_radius == 8);
+    CHECK(design_words(v.w, 0).front_muzzle_radius == 8);
+    CHECK(design_words(v.w, 0).rear_muzzle_radius == 8);
     CHECK(v.h.logged("barrels 0"));
     CHECK(v.h.logged("flame 0"));
     CHECK(v.h.logged("flame_cells"));
@@ -411,10 +409,10 @@ TEST_CASE("rescale step 1 -> 2: images, size words, ship block, INI, dialog, bla
     CHECK(v.h.logged("close"));
     REQUIRE(v.h.posts.size() == 1);
     CHECK(v.h.posts[0] == 0x978u);
-    CHECK(size_session().dialog == 0);
-    CHECK(size_session().resizing == 0);
+    CHECK(size_session(v.w).dialog == 0);
+    CHECK(size_session(v.w).resizing == 0);
     CHECK(v.h.out.calls.back() == pat_blt_call(kDcWindow, 0, 0, 640, 400, kBlackness));
-    CHECK(size_session().reload_ran == 0);
+    CHECK(size_session(v.w).reload_ran == 0);
 }
 
 TEST_CASE("rescale step 1 -> 2 without Enhance keeps the doubled sheets") {
@@ -458,7 +456,7 @@ TEST_CASE("rescale step 2 -> 1 below 8 bpp with Enhance takes the reload path") 
     v.h.fill(0xd, 2 * 38 + 6, 44);
     v.rec(3).size = 44, v.rec(3).gap = 4;
     rescale_step(v.w, -1, v.h);
-    CHECK(size_session().reload_ran == 1);
+    CHECK(size_session(v.w).reload_ran == 1);
     CHECK(v.h.table[14] != flame0);  // the icon flame images are rescaled
     CHECK(image_of(v.h.out, v.h.table[14])->w == 32);
     // The other slots are not rescaled; the reload frees them and calls the builders.
@@ -499,7 +497,7 @@ TEST_CASE("rescale step 1 -> 0 and 0 -> 1") {
     v.rec(3).size = 22, v.rec(3).gap = 4;
     DesignWordSet dw;
     dw.cell_side = 33;
-    set_design_words(0, dw);
+    set_design_words(v.w, 0, dw);
     rescale_step(v.w, -1, v.h);
     CHECK(v.w.size == 0);
     CHECK(v.w.shift == 4);
@@ -509,7 +507,7 @@ TEST_CASE("rescale step 1 -> 0 and 0 -> 1") {
     CHECK(v.rec(3).gap == 2);
     CHECK(image_of(v.h.out, v.h.table[10])->w == 20);
     CHECK(!v.h.logged("sheet 0"));
-    CHECK(design_words(0).front_muzzle_radius == 34);
+    CHECK(design_words(v.w, 0).front_muzzle_radius == 34);
     // 0 -> 1 is a reload: 22/4 rocks, the sheet re-rendered at 1x (the raw 33/5).
     v.h.log.clear();
     rescale_step(v.w, 1, v.h);
@@ -520,7 +518,7 @@ TEST_CASE("rescale step 1 -> 0 and 0 -> 1") {
     CHECK(v.rec(14).size == 33);
     CHECK(v.rec(14).gap == 5);
     CHECK(v.h.logged("gates"));
-    CHECK(design_words(0).front_muzzle_radius == 16);
+    CHECK(design_words(v.w, 0).front_muzzle_radius == 16);
 }
 
 TEST_CASE("rescale step: the side and gap come from the roster record when the ship has one") {
@@ -530,7 +528,7 @@ TEST_CASE("rescale step: the side and gap come from the roster record when the s
     v.w.roster[0].gap = 6;
     v.w.ships[0].roster_index = 0;
     rescale_step(v.w, 1, v.h);
-    CHECK(design_words(0).cell_side == 30);
+    CHECK(design_words(v.w, 0).cell_side == 30);
     CHECK(v.rec(14).size == 60);
     CHECK(v.rec(14).gap == 12);
 }
@@ -538,12 +536,12 @@ TEST_CASE("rescale step: the side and gap come from the roster record when the s
 TEST_CASE("rescale step: the beep path leaves Quick 0 and changes nothing else") {
     Wave v;
     v.w.size = 2, v.w.shift = 2;
-    load_quick(1);
+    load_quick(v.w, 1);
     v.rec(3).size = 44, v.rec(3).gap = 4;
     v.h.fill(10, 40, 40);
     rescale_step(v.w, 1, v.h);
     CHECK(v.h.beeps == 1);
-    CHECK(quick_word() == 0);  // the original's fault, kept (ruling R1)
+    CHECK(quick_word(v.w) == 0);  // the original's fault, kept (ruling R1)
     CHECK(v.w.size == 2);
     CHECK(v.rec(3).size == 44);
     CHECK(v.h.ini_writes.empty());
@@ -557,11 +555,11 @@ TEST_CASE("rescale step: the beep path leaves Quick 0 and changes nothing else")
 
 TEST_CASE("rescale step: outside the wave screen or in seg18 mode only DGROUP:0x103c is set") {
     Wave v;
-    load_quick(1);
+    load_quick(v.w, 1);
     v.h.state = 2;
     rescale_step(v.w, 1, v.h);
     CHECK(v.h.reread == 1);
-    CHECK(quick_word() == 1);  // the gate comes before the save
+    CHECK(quick_word(v.w) == 1);  // the gate comes before the save
     CHECK(v.w.size == 1);
     CHECK(v.h.ini_writes.empty());
     v.h.state = 1;
@@ -580,7 +578,7 @@ TEST_CASE("rescale step: a demo writes Size only; a dialog that fails is not clo
     CHECK(v.h.ini_writes[0].first == "Size");
     CHECK(!v.h.logged("close"));
     CHECK(v.h.posts.empty());
-    CHECK(size_session().resizing == 1);  // set before CreateDialog, cleared only on the close path
+    CHECK(size_session(v.w).resizing == 1);  // set before CreateDialog, cleared only on the close path
 }
 
 TEST_CASE("rescale step: the pool-8 kind-2 entries in the ship block") {
@@ -631,7 +629,7 @@ TEST_CASE("size reread: the INI against Size, one or two steps") {
         Wave v;
         v.h.ini = 2;
         size_reread(v.w, v.h);
-        CHECK(size_session().reread_at_load == 1);
+        CHECK(size_session(v.w).reread_at_load == 1);
         CHECK(v.h.reread == 1);
         CHECK(v.w.size == 1);
     }
@@ -654,38 +652,38 @@ TEST_CASE("size reread: the INI against Size, one or two steps") {
     }
     SUBCASE("an INI Size outside 0 ... 2: the second step beeps and leaves Quick 0 (ruling R2)") {
         Wave v;
-        load_quick(1);
+        load_quick(v.w, 1);
         v.h.fill(0x28, 640, 140);
         v.h.ini = 5;
         size_reread(v.w, v.h);
         CHECK(v.w.size == 2);
         CHECK(v.h.beeps == 1);
-        CHECK(quick_word() == 0);
+        CHECK(quick_word(v.w) == 0);
     }
     SUBCASE("the INI value a refused read stood Size 1 in for: no difference (ruling R2, review M3)") {
         Wave v;
-        load_quick(1);
+        load_quick(v.w, 1);
         v.h.fill(0x28, 640, 140);
-        CHECK(size_from_ini(3, "test") == 1);  // the start-up or the load refused INI `Size` 3
-        CHECK(size_session().refused);
+        CHECK(size_from_ini(v.w, 3, "test") == 1);  // the start-up or the load refused INI `Size` 3
+        CHECK(size_session(v.w).refused);
         v.h.ini = 3;
         size_reread(v.w, v.h);  // the original's DGROUP:0x9156 holds 3: no step, no write, no beep
         CHECK(v.w.size == 1);
         CHECK(v.h.ini_writes.empty());
         CHECK(v.h.beeps == 0);
         CHECK(v.h.reread == 0);
-        CHECK(quick_word() == 1);
+        CHECK(quick_word(v.w) == 1);
         // Another value compares with the port's Size as the bytes compare it, and the completed
         // step ends the stand-in.
         v.h.ini = 2;
         size_reread(v.w, v.h);
         CHECK(v.w.size == 2);
-        CHECK_FALSE(size_session().refused);
-        CHECK(size_from_ini(0, "test") == 0);
-        CHECK(size_from_ini(-1, "test") == 1);
-        CHECK(size_session().refused_ini == -1);
-        CHECK(size_from_ini(2, "test") == 2);
-        CHECK_FALSE(size_session().refused);
+        CHECK_FALSE(size_session(v.w).refused);
+        CHECK(size_from_ini(v.w, 0, "test") == 0);
+        CHECK(size_from_ini(v.w, -1, "test") == 1);
+        CHECK(size_session(v.w).refused_ini == -1);
+        CHECK(size_from_ini(v.w, 2, "test") == 2);
+        CHECK_FALSE(size_session(v.w).refused);
     }
 }
 
@@ -701,11 +699,11 @@ TEST_CASE("load reread: DGROUP:0x92e2 rereads INI Size and frees every slot (rev
         CHECK(v.w.shift == 3);
         CHECK(v.h.table[6] == id);
         CHECK(v.h.log.empty());
-        CHECK(size_session().reread_at_load == 0);
+        CHECK(size_session(v.w).reread_at_load == 0);
     }
     SUBCASE("the flag set: INI Size, DGROUP:0x9150, seg10:0x522(1), seg10:0x5c42, the flag cleared") {
         Wave v;
-        size_session().reread_at_load = 1;
+        size_session(v.w).reread_at_load = 1;
         const DcId a = v.h.fill(0, 4, 4), b = v.h.fill(0x28, 640, 140), c = v.h.fill(0x39, 8, 8);
         v.h.ini = 2;
         load_size_reread(v.w, v.h);
@@ -719,11 +717,11 @@ TEST_CASE("load reread: DGROUP:0x92e2 rereads INI Size and frees every slot (rev
         REQUIRE(v.h.log.size() == 2);
         CHECK(v.h.log[0] == "freed");
         CHECK(v.h.log[1] == "flame_cells");
-        CHECK(size_session().reread_at_load == 0);
+        CHECK(size_session(v.w).reread_at_load == 0);
     }
     SUBCASE("an INI Size of 3: Size 1 stands in for it, and seg10:0x7f88 then finds no difference") {
         Wave v;
-        size_session().reread_at_load = 1;
+        size_session(v.w).reread_at_load = 1;
         v.h.ini = 3;
         load_size_reread(v.w, v.h);
         CHECK(v.w.size == 1);
@@ -759,11 +757,11 @@ TEST_CASE("new game logo: seg9:0xc06 makes slot 5 again at a Size other than 1 (
 }
 
 TEST_CASE("rescale: the session word Quick") {
-    size_session() = SizeSession{};
-    load_quick(2);
-    CHECK(quick_word() == 2);
-    load_quick(0x10001);  // a 16-bit word
-    CHECK(quick_word() == 1);
+    World w;
+    load_quick(w, 2);
+    CHECK(quick_word(w) == 2);
+    load_quick(w, 0x10001);  // a 16-bit word
+    CHECK(quick_word(w) == 1);
 }
 
 #ifdef _WIN32
@@ -774,7 +772,8 @@ TEST_CASE("rescale: the GDI blitter on a real image") {
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
     REQUIRE(gfx.logical_width() > 0);
-    GdiBlitter b(gfx);
+    World wd;
+    GdiBlitter b(wd, gfx);
     ImageSlotTable table{};
     std::int16_t small_rocks_aliased = 0;
     // 4 x 2: columns 10, 20, 30, 40 in both rows.
@@ -834,7 +833,8 @@ TEST_CASE("rescale: stretch_index equals GDI's StretchBlt (Win32)") {
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
     REQUIRE(gfx.logical_width() > 0);
-    GdiBlitter b(gfx);
+    World wd;
+    GdiBlitter b(wd, gfx);
     const std::pair<int, int> sizes[] = {{8, 4}, {13, 7}, {31, 31}, {2, 3}, {3, 1}, {1, 5}, {2, 2}, {3, 3},
                                          {2, 5}, {5, 2}, {3, 4}, {650, 52}, {98, 61}};
     for (const auto& sz : sizes)

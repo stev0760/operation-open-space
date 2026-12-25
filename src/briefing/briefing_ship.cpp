@@ -119,7 +119,7 @@ bool ship_page_stats(world::World& w, int i, ShipStats& st, const std::function<
         static base::LogOnce once;
         world::guard_todo(once, "the briefing's roster record +0xd6 outside the roster: met reads 0", "seg17:0x349e");
     }
-    st.team_view = world::team_word(st.team, st.player_team);
+    st.team_view = world::team_word(w, st.team, st.player_team);
     st.view = world::relation(w, w.player, i);
     // seg3:0x1542(0, 14, i, buf, 3): v = a vowel first, g = 0 when design +0x44 has bit 0x20,
     // else 2; the article 2740 + v + g (2740 ... 2743 are all "THIS ") [BYTES seg3:0x15b7-0x15c6

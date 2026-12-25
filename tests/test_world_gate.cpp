@@ -30,14 +30,12 @@ struct Sprite {
 
 class GateHost : public UpdateHost {
 public:
-    World* w = nullptr;
     RecordingBlitter* out = nullptr;
     VisibilityGlobals vis;
     std::vector<Sprite> sprites;
     std::vector<std::array<int, 2>> passed, puffs, sounds;
     std::uint16_t hit = 0xffffu;
     int posts_hit = 0;
-    World* frame_world(Pools&) override { return w; }
     Blitter* blitter() override { return out; }
     const VisibilityGlobals* visible_list() override { return &vis; }
     void draw_sprite(std::int16_t pr, int kind, int slot, int masked) override {
@@ -69,7 +67,7 @@ struct GateRig {
     UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
 
     GateRig() {
-        host.w = &w;
+        host.world = &w;
         host.out = &out;
         g.now = 50000;
         g.size = 1;
@@ -211,9 +209,10 @@ TEST_CASE("wave images: the seg9:0x22b4 chain as the port has it") {
     RecordingBlitter out;
     ImageSlotTable images{};
     std::int16_t small_rocks_aliased = 1;
+    World w;
     WaveGraphics saved = wave_graphics();
     wave_graphics() = WaveGraphics{};
-    build_wave_images(out, images, small_rocks_aliased);
+    build_wave_images(w, out, images, small_rocks_aliased);
     CHECK(images[kSlotRockBig] != kDcNone);  // seg10:0x3a2e
     CHECK(images[kSlotGate] != kDcNone);     // seg10:0x3ea2
     CHECK(wave_graphics().brushes);
@@ -503,7 +502,7 @@ TEST_CASE("frame: with a World the frame runs the pool-8 mover, else the host's 
     wave_frame(r.c);
     CHECK(r.host.sprites.size() == 2);  // the posts
     // Without a World (the update tests' Recorder) the host's mover(kHazards) runs.
-    r.host.w = nullptr;
+    r.host.world = nullptr;
     r.host.sprites.clear();
     wave_frame(r.c);
     CHECK(r.host.sprites.empty());

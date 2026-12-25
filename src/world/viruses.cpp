@@ -100,10 +100,10 @@ bool VirusHost::shown(int pool, int rec) {
 }
 
 LightningHost& VirusHost::lightning() { return linked_lightning_host(); }
-BoltState& VirusHost::bolt() { return bolt_state(); }
+BoltState& VirusHost::bolt(World& w) { return bolt_state(w); }
 
 StrikeOutcome VirusHost::strike(UpdateCtx& c, World& w, int i, int tpool, int trec) {
-    LightningCtx lc{w, bolt(), lightning(), c.flight.rng, missile_state().words};
+    LightningCtx lc{w, bolt(w), lightning(), c.flight.rng, missile_state(w).words};
     lc.now = c.flight.g.now;     // DGROUP:0x1e50
     lc.out = c.host.blitter();   // the window DC DGROUP:0x13dc
     lc.collider_pool = &c.f.collider_pool;  // the strike sets DGROUP:0x943a / 0x943c before its dispatch

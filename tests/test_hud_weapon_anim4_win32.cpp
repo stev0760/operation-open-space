@@ -27,6 +27,7 @@
 #include "platform/handles_win32.h"
 #include "png_decode.h"
 #include "world/sprite_win32.h"
+#include "world/world.h"
 
 using namespace is::hud;
 
@@ -99,7 +100,8 @@ TEST_CASE("hud win32: golden: weapon 10's animation-4 sheet and picture against 
     REQUIRE_MESSAGE(cv.load(&why), why);
 
     // seg10:0x4412(k, 6, 150, 6): seg10:0x6c02(150, 3, -1), bmHeight, the plan, the GDI calls.
-    is::world::GdiBlitter b(g);
+    is::world::World wd;
+    is::world::GdiBlitter b(wd, g);
     const is::world::DcId graphic = b.load_graphic(150, 3, -1);
     REQUIRE(graphic != is::world::kDcNone);
     const int h = b.image(graphic)->height();

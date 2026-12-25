@@ -34,7 +34,6 @@ constexpr int kFirstGun = 2;  // records 0 and 1 are the gate's posts
 // the shot slots and the window's Blitter.
 class FrameHost : public UpdateHost {
 public:
-    World* world = nullptr;
     FrameGlobals* f = nullptr;
     std::uint16_t answer = 0xffffu;
     std::vector<std::int16_t> collided;
@@ -45,7 +44,6 @@ public:
     VisibilityGlobals vis;
     ShotState slots;
     RecordingBlitter* blit = nullptr;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     std::uint16_t collide(std::int16_t pr) override {
         collided.push_back(pr);
         if (f) at.emplace_back(f->collider_pool, f->collider_rec);
@@ -81,7 +79,7 @@ public:
         CHECK(pool == kPool8);
         shots.emplace_back(g ? g->game_frames : 0u, r);
     }
-    bool launched(int weapon) override { return launchers.count(weapon) != 0; }
+    bool launched(const World&, int weapon) override { return launchers.count(weapon) != 0; }
     void launch(UpdateCtx&, World&, int weapon, int pool, int rec) override {
         launches.emplace_back(g ? g->game_frames : 0u, weapon, pool, rec);
     }

@@ -34,8 +34,7 @@ class Rng;
 
 namespace is::world {
 
-// ---- the DGROUP words of the builder that World does not hold (one set per program, as DGROUP
-// is) [DESIGN: world.h is another track's file; the integrator may move them into World].
+// ---- the DGROUP words of the builder that no other part of the World holds.
 struct RosterWords {
     // DGROUP:0x4ed8 + 2k: the MASTER.SHP index of the Enforcer of class k that seg14:0x0 placed
     // (k = 0 Terminator, 1 Interceptor, 2 and 3 Patrol), read by seg14:0x1430 for a ship with
@@ -50,8 +49,15 @@ struct RosterWords {
     // the program copies dialogs::session().table in before each placement [DESIGN].
     std::array<std::int16_t, 64> team_table{};
     // DGROUP:0x9336 + ... are World's (teammates, opponents, patrol_wanted, warrant, budget_spent, avenger_count, avengers).
+    // The word seg14:0x2300 leaves in its frame's [bp-0x12] (its last score store). seg14:0x0 calls
+    // seg14:0x3274 right after it at the same stack depth, so that word is what seg14:0x3274's
+    // unwritten [bp-0x12] holds for record 0 (s3-roster-verify.md correction 33) [BYTES seg14:0x6c0
+    // seg14:0x6d0 seg14:0x750 seg14:0x766 seg14:0x32c0 seg14:0x32e7] [DESIGN ADR 0016].
+    std::int16_t score_slot = 0;
 };
-RosterWords& roster_words();
+// The World's words of the builder.
+RosterWords& roster_words(World& w);
+const RosterWords& roster_words(const World& w);
 
 // The four words of image slot 0x28 + j (structs.md "Image slots").
 struct SlotWords {

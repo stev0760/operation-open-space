@@ -236,8 +236,8 @@ TEST_CASE("size sites: seg10:0x6ee6's test (gap word, DGROUP:0x9130, Size 2 with
 }
 
 TEST_CASE("size sites: the ship sheet at Size 0 is halved, the copy and bm_height with it") {
-    reset_design_words();
     clear_sheet_copies();
+    World w;
     SizedBlitter out;
     ImageSlotTable images{};
     ShipRecord ship{};
@@ -251,7 +251,7 @@ TEST_CASE("size sites: the ship sheet at Size 0 is halved, the copy and bm_heigh
     req.scale = sheet_scale_flag(0, 0, 0);
     CHECK(req.scale == 0);
     // The TRANSFORMER's 651 x 157 (side 33, gap 5, mode 1).
-    const SheetBuild b = build_ship_sheet(out, images, ship, 0, req, pattern_render(651, 157));
+    const SheetBuild b = build_ship_sheet(w, out, images, ship, 0, req, pattern_render(651, 157));
     REQUIRE(b.rendered);
     CHECK(out.size_of(images[kShipImageSlotBase]) == WH{325, 78});
     CHECK(b.dc == images[kShipImageSlotBase]);
@@ -291,6 +291,7 @@ TEST_CASE("size sites: the ship sheet at Size 0 is halved, the copy and bm_heigh
 
 TEST_CASE("size sites: the ship sheet at Size 2 is rendered 2x with sel 0 and doubled with sel 1") {
     clear_sheet_copies();
+    World w;
     SizedBlitter out;
     ImageSlotTable images{};
     ShipRecord ship{};
@@ -302,7 +303,7 @@ TEST_CASE("size sites: the ship sheet at Size 2 is rendered 2x with sel 0 and do
     req.sel = 0;
     // sel 0: the 2x render (1302 x 314 with the scale flag) stays as rendered: core-0011's fresh
     // render, not a doubling [ORACLE core-0011].
-    const SheetBuild b = build_ship_sheet(out, images, ship, 0, req, pattern_render(1302, 314));
+    const SheetBuild b = build_ship_sheet(w, out, images, ship, 0, req, pattern_render(1302, 314));
     REQUIRE(b.rendered);
     CHECK(out.size_of(images[kShipImageSlotBase]) == WH{1302, 314});
     CHECK(out.stretches_into(images[kShipImageSlotBase]).empty());
@@ -310,7 +311,7 @@ TEST_CASE("size sites: the ship sheet at Size 2 is rendered 2x with sel 0 and do
     // sel 1 (INI Quick): the 1x render doubled by seg10:0x6308.
     ship.wing0 = 0;
     req.sel = 1;
-    const SheetBuild q = build_ship_sheet(out, images, ship, 0, req, pattern_render(651, 157));
+    const SheetBuild q = build_ship_sheet(w, out, images, ship, 0, req, pattern_render(651, 157));
     REQUIRE(q.rendered);
     CHECK(out.size_of(images[kShipImageSlotBase]) == WH{1302, 314});
     CHECK(q.pixels.w == 1302);
@@ -445,8 +446,9 @@ TEST_CASE("size sites: effects, smoke, pods and the tank at Size 0 and 2") {
         SizedBlitter o2;
         ImageSlotTable im2{};
         std::int16_t small_rocks_aliased = 0;
+        World w;
         wave_graphics() = WaveGraphics{};
-        build_wave_images(o2, im2, small_rocks_aliased, 1, size);
+        build_wave_images(w, o2, im2, small_rocks_aliased, 1, size);
         CHECK(o2.size_of(im2[kSlotExplosion]) == (size == 0 ? WH{124, 26} : WH{496, 104}));
         CHECK(o2.size_of(im2[kSlotSmoke]) == (size == 0 ? WH{135, 11} : WH{540, 44}));
         CHECK(o2.size_of(im2[kSlotRockBig]) == (size == 0 ? WH{434, 26} : WH{1738, 106}));
@@ -856,7 +858,8 @@ TEST_CASE("size sites: GDI's halving and doubling equal rescaled_sheet_pixels (W
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
     REQUIRE(gfx.logical_width() > 0);
-    GdiBlitter b(gfx);
+    World wd;
+    GdiBlitter b(wd, gfx);
     const WH sizes[] = {{8, 4}, {13, 7}, {651, 157}, {31, 31}, {2, 3}};
     for (const WH& s : sizes)
         for (int level : {0, 2}) {
@@ -902,7 +905,8 @@ TEST_CASE("size sites: ordinal 15's window outside the mask is clipped as GDI cl
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
     REQUIRE(gfx.logical_width() > 0);
-    GdiBlitter b(gfx);
+    World wd;
+    GdiBlitter b(wd, gfx);
     const is::gfx::WingMask& m = is::gfx::wing_mask();
     // CreateBitmap rows are word-aligned, the first pixel in the high bit, 1 = white.
     const int stride = ((is::gfx::kWingMaskW + 15) / 16) * 2;

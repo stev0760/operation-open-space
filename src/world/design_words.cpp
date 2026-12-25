@@ -1,48 +1,32 @@
 // The design words of the sheet build and the wing tear (src/world/design_words.h).
 #include "world/design_words.h"
 
-#include <array>
-
 #include "base/arith16.h"
 
 namespace is::world {
 
 namespace {
 
-constexpr int kDesigns = 8;  // kShipCount: one design per ship slot [DESIGN]
-
-struct Store {
-    std::array<DesignWordSet, kDesigns> words{};
-    std::array<DesignBody, kDesigns> bodies{};
-};
-
-Store& store() {
-    static Store s;
-    return s;
-}
-
 bool ok(int n) { return n >= 0 && n < kDesigns; }
 
 }  // namespace
 
-const DesignWordSet& design_words(int n) {
+const DesignWordSet& design_words(const World& w, int n) {
     static const DesignWordSet none{};
-    return ok(n) ? store().words[static_cast<std::size_t>(n)] : none;
+    return ok(n) ? design_store(w).words[static_cast<std::size_t>(n)] : none;
 }
 
-void set_design_words(int n, const DesignWordSet& d) {
-    if (ok(n)) store().words[static_cast<std::size_t>(n)] = d;
+void set_design_words(World& w, int n, const DesignWordSet& d) {
+    if (ok(n)) design_store(w).words[static_cast<std::size_t>(n)] = d;
 }
 
-void reset_design_words() { store() = Store{}; }
-
-const DesignBody& design_body(int n) {
+const DesignBody& design_body(const World& w, int n) {
     static const DesignBody none{};
-    return ok(n) ? store().bodies[static_cast<std::size_t>(n)] : none;
+    return ok(n) ? design_store(w).bodies[static_cast<std::size_t>(n)] : none;
 }
 
-void set_design_body(int n, std::int8_t wing_band, std::int8_t barrel_x, std::int8_t barrel_y) {
-    if (ok(n)) store().bodies[static_cast<std::size_t>(n)] = DesignBody{wing_band, barrel_x, barrel_y, true};
+void set_design_body(World& w, int n, std::int8_t wing_band, std::int8_t barrel_x, std::int8_t barrel_y) {
+    if (ok(n)) design_store(w).bodies[static_cast<std::size_t>(n)] = DesignBody{wing_band, barrel_x, barrel_y, true};
 }
 
 std::int16_t design_half_side(std::int16_t side, int size_level) {
@@ -60,11 +44,11 @@ std::int16_t design_band(std::int8_t body_wing_band, int size_level) {
     return half16(static_cast<std::int16_t>(sh >> 1));                        // sar 1; cwd; sub; sar 1 [BYTES seg14:0x2080-0x208b]
 }
 
-void design_band_recompute(int n, int size_level) {
+void design_band_recompute(World& w, int n, int size_level) {
     if (!ok(n)) return;
-    const DesignBody& b = store().bodies[static_cast<std::size_t>(n)];
+    const DesignBody& b = design_store(w).bodies[static_cast<std::size_t>(n)];
     if (!b.known) return;
-    store().words[static_cast<std::size_t>(n)].wing_band = design_band(b.wing_band, size_level);  // [BYTES seg8:0x2d6f-0x2d8d]
+    design_store(w).words[static_cast<std::size_t>(n)].wing_band = design_band(b.wing_band, size_level);  // [BYTES seg8:0x2d6f-0x2d8d]
 }
 
 void design_barrels(DesignWordSet& d, std::int8_t barrel_x, std::int8_t barrel_y, std::int16_t side, int size_level) {

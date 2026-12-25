@@ -243,7 +243,7 @@ TEST_CASE("defenders: the placement's rewrite past the block launches nothing th
 
 namespace {
 
-class PassHost : public UpdateHost {
+class PassHost : public UpdateHost {  // no World: the pass's own DGROUP copies
 public:
     Wave* v = nullptr;
     FrameGlobals* f = nullptr;
@@ -253,7 +253,6 @@ public:
         ::is::world::launch_defenders(v->c);
     }
     void launch_warning() override { ::is::world::launch_warning(v->c, f->launch_warned); }
-    World* frame_world(Pools&) override { return nullptr; }  // the pass's own DGROUP copies
 };
 
 }  // namespace
@@ -676,9 +675,7 @@ namespace {
 
 class AdapterHost : public UpdateHost {
 public:
-    World* world = nullptr;
     std::vector<Sound> sounds;
-    World* frame_world(Pools& p) override { return world && &world->pools == &p ? world : nullptr; }
     void sound(int id, int pool, int rec, int mode) override { sounds.push_back({id, pool, rec, mode}); }
 };
 
@@ -693,7 +690,6 @@ public:
 }  // namespace
 
 TEST_CASE("defenders: the program's calls through the pass and the dispatcher") {
-    defender_table().reset();
     Wave v(2, 1);
     ShipTable ships{};
     WaveGlobals g;
@@ -709,7 +705,7 @@ TEST_CASE("defenders: the program's calls through the pass and the dispatcher") 
     g.now = 5000;
     launch_defenders(u);
     CHECK(v.in_use() == 2);
-    CHECK(defender_table().at(1).owner_rec == 1);
+    CHECK(defender_table(v.w).at(1).owner_rec == 1);
     REQUIRE(host.sounds.size() == 2);
     CHECK(host.sounds[1].id == 0x18);
     v.o(1).state = 1;
@@ -730,10 +726,9 @@ TEST_CASE("defenders: the program's calls through the pass and the dispatcher") 
     v.o(0).size = 14;
     CHECK(defender_on_damage(x, 2, 0, -140) == 1);
     CHECK(v.o(0).state == 1);
-    CHECK(defender_table().reverse_at == 7500u);
-    CHECK(defender_table().at(0).spin_until == 7350u);
+    CHECK(defender_table(v.w).reverse_at == 7500u);
+    CHECK(defender_table(v.w).at(0).spin_until == 7350u);
     REQUIRE(ch.sounds.size() == 1);
     CHECK(ch.sounds[0].id == 0x16);
     CHECK(ch.erased.size() == 1);
-    defender_table().reset();
 }

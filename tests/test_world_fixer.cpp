@@ -336,10 +336,11 @@ TEST_CASE("input: B and M reach the displays [BYTES seg11:0x6e6a seg11:0x6e9a]")
         void show_frame_rate() override { ++b; }
         void show_messages() override { ++m; }
     } a;
+    World w;
     WaveGlobals g;
     KeyState ks;
-    CHECK(key_message(kWmKeyDown, 'B', g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
-    CHECK(key_message(kWmKeyDown, 'M', g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
+    CHECK(key_message(w, kWmKeyDown, 'B', g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
+    CHECK(key_message(w, kWmKeyDown, 'M', g, 0, 0, false, false, ks, a) == KeyResult::kHandled);
     CHECK(a.b == 1);
     CHECK(a.m == 1);
 }

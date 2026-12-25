@@ -698,7 +698,7 @@ void order_needs(PilotCtx& c, int i) {
     }
     for (int k = 0; k < c.pools.in_use(2); ++k) {
         if (c.obj(2, k).state != 0) continue;
-        if (c.host.defender_word(k, defw::kState) != 15 || c.host.defender_word(k, defw::kTargetPool) != 14 || c.host.defender_word(k, defw::kTargetRec) != i)
+        if (c.host.defender_word(c.w, k, defw::kState) != 15 || c.host.defender_word(c.w, k, defw::kTargetPool) != 14 || c.host.defender_word(c.w, k, defw::kTargetRec) != i)
             continue;
         const std::int16_t d = cells_from(c.obj(kPoolShips, i), c.obj(2, k));
         if (d < best) {
