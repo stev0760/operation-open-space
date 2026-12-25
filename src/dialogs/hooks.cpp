@@ -354,7 +354,7 @@ int save_step(int arg) {  // seg10:0x8568
     return r;
 }
 
-// seg10:0x7f18: the menu commands 0x68 and 0xc0 (audio_options_win32.h).
+// seg10:0x7f18: the menu commands 0x68 and 0xc0 (hooks.h).
 namespace {
 std::function<void()> g_rate_settings;
 }  // namespace

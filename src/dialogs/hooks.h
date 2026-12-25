@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 
 namespace is::dialogs {
@@ -45,6 +46,14 @@ std::filesystem::path ship_dir();
 void exit_sequence();
 // The private message 0x991, abort to the intro (shell.md "Exit", **Abort to the intro**).
 void abort_sequence();
+
+// seg10:0x7f18, the menu commands 0x68 and 0xc0: sound 0x6e, music (-2, 1), ordinal 10 command 0,
+// seg6:0xb3e, seg10:0x7f88, DGROUP:0x1e50 = now and DGROUP:0x3b94 = now + 500, music (-3, 1)
+// [BYTES seg10:0x7f22 seg10:0x7f2b seg10:0x7f34 seg10:0x7f4e seg10:0x7f52 seg10:0x7f7e].
+void options_command();
+// The program's seg6:0xb3e (the rate settings and INSPACE's MixChannels), installed by
+// src/app/main.cpp.
+void set_rate_settings_reader(std::function<void()> reader);
 
 }  // namespace is::dialogs
 #endif

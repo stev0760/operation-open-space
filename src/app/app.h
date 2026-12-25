@@ -64,7 +64,28 @@ struct SystemDoors {
     platform::SystemDialogs dialogs;
 };
 
+// The watch windows that 0x9aa and 0x9b4 toggle (seg2:0x4f0, seg2:0x513; Alt+I and Alt+R in a
+// wave, seg11:0x716c and seg11:0x718b). The window's owner fills the slots: exists() stands for
+// the handle DGROUP:0x9458 (IS_ICON) or DGROUP:0x95fe (IS_SMART) being non-zero, create() for
+// seg7:0x641a or seg13:0x638a, destroy() for seg7:0x63f2 or seg13:0x6362. The handler sets
+// IconWnd DGROUP:0x8f72 or SmWnd DGROUP:0x8f74 (App::keys) itself; an empty create or destroy
+// slot logs [BYTES seg2:0x4f0 seg2:0x4f7 seg2:0x4fd seg2:0x505 seg2:0x50b seg2:0x513 seg2:0x51a
+// seg2:0x520 seg2:0x528 seg2:0x52e].
+struct WatchToggle {
+    std::function<bool()> exists;
+    std::function<void()> create;
+    std::function<void()> destroy;
+};
+
+struct IntroPart;  // main.cpp: state 0's host, canvas and logic
+
 struct App {
+    App();   // main.cpp, where the parts' types are complete
+    ~App();
+    // Makes the parts at the end of this struct, in their order. The first statement of wWinMain:
+    // every static object exists by then, and no static initialiser may use a part.
+    void make_parts();
+
     HINSTANCE instance = nullptr;
     // The doors to the system (ADR 0018): `doors` is what the program asks for the time, the date,
     // a held key or an answer, `system` what a player's run puts there.
@@ -127,6 +148,15 @@ struct App {
     bool relayout = false;       // DGROUP:0x1038: the next wave frame runs seg2:0xba4 (M3)
     Tick start_tick = 0;         // DGROUP:0x1d3c
     POINT start_cursor{};        // DGROUP:0x1d48
+
+    // The slots behind the functions of the same names (below).
+    WatchToggle icon_watch, smart_watch;
+    std::function<void()> children_invalidated;
+
+    // The program's parts, made by make_parts() and alive to the program's end; from then on none
+    // is empty, reset or replaced. Declared last, so that they go before the clock, the store and
+    // the renderer they refer to, in the reverse of this order.
+    std::unique_ptr<IntroPart> intro;
 };
 
 extern App g;
@@ -202,18 +232,7 @@ void request_state(int state);
 // MessageBox result (M4 s1 SCREENS).
 int message_box_ids(HWND owner, int id1, int id2);
 
-// The watch windows that 0x9aa and 0x9b4 toggle (seg2:0x4f0, seg2:0x513; Alt+I and Alt+R in a
-// wave, seg11:0x716c and seg11:0x718b). The window's owner fills the slots: exists() stands for
-// the handle DGROUP:0x9458 (IS_ICON) or DGROUP:0x95fe (IS_SMART) being non-zero, create() for
-// seg7:0x641a or seg13:0x638a, destroy() for seg7:0x63f2 or seg13:0x6362. The handler sets
-// IconWnd DGROUP:0x8f72 or SmWnd DGROUP:0x8f74 (App::keys) itself; an empty create or destroy
-// slot logs [BYTES seg2:0x4f0 seg2:0x4f7 seg2:0x4fd seg2:0x505 seg2:0x50b seg2:0x513 seg2:0x51a
-// seg2:0x520 seg2:0x528 seg2:0x52e].
-struct WatchToggle {
-    std::function<bool()> exists;
-    std::function<void()> create;
-    std::function<void()> destroy;
-};
+// The slots of App that the windows' owners fill (WatchToggle above).
 WatchToggle& icon_watch();   // IS_ICON, the icon column (world.md "Icon column")
 WatchToggle& smart_watch();  // IS_SMART, the All Ships watch (shell.md "Watch windows")
 // The surface-drawn child windows' WM_PAINT after the main window's emulated palette message

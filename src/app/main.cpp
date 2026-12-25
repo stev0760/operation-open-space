@@ -26,9 +26,11 @@
 #include "base/calendar.h"
 #include "base/clock.h"
 #include "base/dialog_door.h"
+#include "base/guard.h"
 #include "base/input_state.h"
 #include "app/sound.h"
 #include "dialogs/audio_options_win32.h"
+#include "dialogs/hooks.h"
 #include "settings/ini_location.h"
 #include "formats/bytes.h"
 #include "formats/res16.h"
@@ -580,9 +582,8 @@ POINT logical_point(LPARAM lparam) {
 void present_frame() {
     if (!g.gfx || !g.main) return;
     const bool drew = gfx::present(*g.gfx, g.main, false);
-    static bool logged = false;  // one diagnostic line for the headless checks [DESIGN]
-    if (!logged) {
-        logged = true;
+    static base::LogOnce logged;  // one diagnostic line for the headless checks [DESIGN]
+    if (logged.first()) {
         log("presenting: logical " + std::to_string(g.gfx->logical_width()) + "x" +
             std::to_string(g.gfx->logical_height()) + ", factor " +
             std::to_string(g.gfx->factor()) + (drew ? ", converted" : ", unchanged"));
@@ -745,10 +746,6 @@ private:
     int mix_channels_ = 1;  // DGROUP:0x920a before seg6:0xb3e reads MixChannels (default 1)
 };
 
-std::unique_ptr<IntroHost> g_intro_host;
-std::unique_ptr<intro::GdiCanvas> g_intro_canvas;
-std::unique_ptr<intro::Intro> g_intro;
-
 bool IntroHost::calibrate_step(Tick now) {
     // seg15:0x5f68: the count goes on while now <= DGROUP:0x120e + 1000.
     if (g.calibrated || now - g.calibrate_start <= 1000) return false;
@@ -795,44 +792,62 @@ struct IntroTrace {
         log(buf);
     }
 };
-IntroTrace g_intro_trace;
+
+}  // namespace
+
+// State 0's objects: install_state_hooks makes the first three, release_intro ends them.
+struct IntroPart {
+    std::unique_ptr<IntroHost> host;
+    std::unique_ptr<intro::GdiCanvas> canvas;
+    std::unique_ptr<intro::Intro> intro;
+    IntroTrace trace;
+};
+
+App::App() = default;
+App::~App() = default;
+
+void App::make_parts() {
+    intro = std::make_unique<IntroPart>();
+}
+
+namespace {
 
 void release_intro() {
-    g_intro.reset();
-    g_intro_canvas.reset();
-    g_intro_host.reset();
+    g.intro->intro.reset();
+    g.intro->canvas.reset();
+    g.intro->host.reset();
 }
 
 }  // namespace
 
 void install_state_hooks() {
     auto& h = g.game.hooks();
-    g_intro_host = std::make_unique<IntroHost>();
+    g.intro->host = std::make_unique<IntroHost>();
     // seg6:0xb3e after the Options dialog (seg10:0x7f18 in src/dialogs) (M7 rewiring).
     dialogs::set_rate_settings_reader([] {
         try {
             read_rate_settings(now_tick());
             // seg6:0xc9c: MixChannels (default 1 in INSPACE) into DGROUP:0x920a.
-            if (g_intro_host && g.ini)
-                g_intro_host->set_mix_channels(g.ini->get_int(settings::kGameSection, "MixChannels", 1));
+            if (g.intro->host && g.ini)
+                g.intro->host->set_mix_channels(g.ini->get_int(settings::kGameSection, "MixChannels", 1));
         } catch (const std::exception& x) {
             log(std::string("INSPACE.INI: ") + x.what());
         }
     });
-    g_intro_canvas = std::make_unique<intro::GdiCanvas>(*g.gfx, [](const std::string& s) { log(s); });
-    g_intro = std::make_unique<intro::Intro>(*g_intro_canvas, *g_intro_host, shell::game_rng());
+    g.intro->canvas = std::make_unique<intro::GdiCanvas>(*g.gfx, [](const std::string& s) { log(s); });
+    g.intro->intro = std::make_unique<intro::Intro>(*g.intro->canvas, *g.intro->host, shell::game_rng());
     // State 0: the intro of src/intro (shell.md "Intro and title screen"). The entry seg15:0x5786
     // stores GetCurrentTime in DGROUP:0x1e50; the tick's frame passes redraw 0; the repaint
     // seg11:0xafe case 0 ends with the frame's redraw.
     h.enter[shell::kIntro] = [](shell::GameState&) {
-        g_intro->enter(now_tick());
-        g_intro_trace(*g_intro);
+        g.intro->intro->enter(now_tick());
+        g.intro->trace(*g.intro->intro);
     };
     h.frame[shell::kIntro] = [](shell::GameState& s) {
-        g_intro->frame(s.now(), false);
-        g_intro_trace(*g_intro);
+        g.intro->intro->frame(s.now(), false);
+        g.intro->trace(*g.intro->intro);
     };
-    h.repaint[shell::kIntro] = [](shell::GameState& s) { g_intro->repaint(s.now()); };
+    h.repaint[shell::kIntro] = [](shell::GameState& s) { g.intro->intro->repaint(s.now()); };
     h.enter[shell::kWave] = [](shell::GameState&) {
         log_todo("state-1 set-up", "seg10:0x0");  // M3
     };
@@ -854,7 +869,7 @@ void install_state_hooks() {
     h.route_input = [](shell::GameState& s, const shell::Input& in) {
         if (s.state() == shell::kIntro) {
             // seg11:0x7902 acts on WM_KEYUP only [BYTES seg11:0x7918].
-            if (in.msg == shell::kWmKeyUp) g_intro->key_up(in.wparam, s.now());
+            if (in.msg == shell::kWmKeyUp) g.intro->intro->key_up(in.wparam, s.now());
             return;
         }
         if (in.msg != shell::kWmKeyUp && in.msg != kMsgAltKey && in.msg != kMsgCtrlKey) return;
@@ -879,6 +894,7 @@ void install_state_hooks() {
 }  // namespace is::app
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    is::app::g.make_parts();  // before anything else: release_renderer reads them on every way out
     // Timer resolution (ADR 0001 decision 11) [DESIGN]: the scheduler's waits would otherwise
     // round up to the 15.6 ms tick on Windows 10 and 11. Wine wakes to the millisecond.
     const is::platform::TimerGrain grain;

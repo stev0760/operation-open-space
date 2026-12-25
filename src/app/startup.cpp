@@ -13,6 +13,7 @@
 #include "app/app.h"
 #include "base/calendar.h"
 #include "base/dialog_door.h"
+#include "base/guard.h"
 #include "formats/bytes.h"
 #include "formats/ne.h"
 #include "platform/handles_win32.h"
@@ -141,11 +142,10 @@ shell::EditionInputs edition_inputs() {
     }
     // WIN.INI [Inner Space] CDDrive (40 bytes) [BYTES seg10:0x88db]: read, logged when set, and
     // treated as empty (ADR 0008 decision 4) [DESIGN].
-    static bool cd_logged = false;
+    static base::LogOnce cd_logged;
     wchar_t cd[40] = {};
     GetProfileStringW(L"Inner Space", L"CDDrive", L"", cd, 40);
-    if (cd[0] != 0 && !cd_logged) {
-        cd_logged = true;
+    if (cd[0] != 0 && cd_logged.first()) {
         log_todo("WIN.INI [Inner Space] CDDrive is set and treated as empty (ADR 0008)",
                  "seg10:0x88db");
     }

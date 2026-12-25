@@ -18,7 +18,6 @@
 #include "app/sound.h"
 #include "base/dialog_door.h"
 #include "base/input_state.h"
-#include "dialogs/audio_options_win32.h"
 #include "dialogs/hooks.h"
 #include "formats/bytes.h"
 #include "gfx/gfx_win32.h"
@@ -430,18 +429,9 @@ void toggle_watch(WatchToggle& w, int& key, const char* what, const char* create
 
 }  // namespace
 
-WatchToggle& icon_watch() {
-    static WatchToggle w;
-    return w;
-}
-WatchToggle& smart_watch() {
-    static WatchToggle w;
-    return w;
-}
-std::function<void()>& children_invalidated() {
-    static std::function<void()> f;
-    return f;
-}
+WatchToggle& icon_watch() { return g.icon_watch; }
+WatchToggle& smart_watch() { return g.smart_watch; }
+std::function<void()>& children_invalidated() { return g.children_invalidated; }
 
 // A diagnostic line for the headless checks: class, styles, rectangles, caption and the
 // topmost flag of the main window [DESIGN].
