@@ -255,21 +255,14 @@ protected:
 
 namespace {
 void default_calls(AmbulanceEnv& a);
-std::unique_ptr<Dialog> g_modeless;
 }  // namespace
 
-HWND open_ambulance_options(AmbulanceEnv& a) {
+std::unique_ptr<Dialog> open_ambulance_options(AmbulanceEnv& a) {
     if (!a.shop) return nullptr;
     default_calls(a);
-    close_ambulance_options();
     auto d = std::make_unique<OptionsDialog>(a);
-    HWND h = d->create_modeless();
-    g_modeless = std::move(d);
-    return h;
-}
-void close_ambulance_options() {
-    if (g_modeless && g_modeless->hwnd()) DestroyWindow(g_modeless->hwnd());
-    g_modeless.reset();
+    if (!d->create_modeless()) return nullptr;
+    return d;
 }
 
 namespace {

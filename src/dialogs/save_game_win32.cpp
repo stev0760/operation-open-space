@@ -15,7 +15,6 @@
 #include "app/app.h"
 #include "app/game_ini.h"
 #include "app/store_string.h"
-#include "app/todo_once.h"
 #include "assets/asset_store.h"
 #include "base/calendar.h"
 #include "base/dialog_door.h"
@@ -43,8 +42,6 @@ namespace {
 
 using app::g;
 
-app::TodoOncePerText todo_once;
-
 std::filesystem::path local(const std::string& rel) { return g.local_path / std::filesystem::path(platform::widen(rel)); }
 
 class Win32SaveHost final : public save::SaveHost {
@@ -71,7 +68,7 @@ public:
         std::error_code ec;
         // The target directory created when missing [DESIGN ADR 0014 decision 11].
         if (std::filesystem::create_directories(target.parent_path(), ec))
-            todo_once("the save directory created, where OpenFile OF_CREATE fails", "seg6:0x885c");
+            g.dialogs->save_todos("the save directory created, where OpenFile OF_CREATE fails", "seg6:0x885c");
         const std::filesystem::path tmp = target.wstring() + L".tmp";
         platform::UniqueKernelHandle f(
             CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
@@ -271,7 +268,7 @@ void install_high_scores() {
         // Step 8: DGROUP:0x6b00; the particle bursts seg6:0x72d8 / seg6:0x84fc are not ported
         // [OPEN], so the table is drawn at the deadline [BYTES seg6:0x5e49-0x5f4e].
         sg.table_due = save::table_deadline(static_cast<std::uint32_t>(g.game.now()), sg.rank, from_ending);
-        todo_once("the state-5 particle bursts", "seg6:0x72d8");
+        g.dialogs->save_todos("the state-5 particle bursts", "seg6:0x72d8");
         // Step 9: DGROUP:0x94c4 = 0, seg6:0x5f7a(1) [BYTES seg6:0x5f51-0x5f5d].
         sg.table_drawn = false;
         briefing::high_score_links().frame(true);

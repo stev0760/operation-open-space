@@ -77,7 +77,9 @@ TEST_CASE("DIALOG 194: the Options dialog of the trial's first visit") {
     a.env.store = &store;
     a.env.lang = e.lang;
     a.shop = &e;
-    HWND d = open_ambulance_options(a);
+    std::unique_ptr<Dialog> dialog = open_ambulance_options(a);
+    REQUIRE(dialog != nullptr);
+    HWND d = dialog->hwnd();
     REQUIRE(d != nullptr);
     CHECK(s.dlg == reinterpret_cast<std::uintptr_t>(d));  // DGROUP:0x9532
     HWND list = GetDlgItem(d, kIdOptions);
@@ -97,15 +99,17 @@ TEST_CASE("DIALOG 194: the Options dialog of the trial's first visit") {
     SendMessageW(d, WM_COMMAND, IDOK, 0);
     CHECK(s.refuel == 1);
     CHECK(s.dlg == 0);
-    close_ambulance_options();
+    dialog.reset();
+    CHECK_FALSE(IsWindow(d));
 
     // The two boxes the dialog sets when the shop has none, over the dialog's window.
     doortest::FakeDialogDoor door;
     a.env.dialogs = &door;
     e.message_box = nullptr;
     e.refuse = nullptr;
-    d = open_ambulance_options(a);
-    REQUIRE(d != nullptr);
+    dialog = open_ambulance_options(a);
+    REQUIRE(dialog != nullptr);
+    d = dialog->hwnd();
     REQUIRE(e.message_box);
     REQUIRE(e.refuse);
     e.message_box("too many", MB_OK);
@@ -123,6 +127,5 @@ TEST_CASE("DIALOG 194: the Options dialog of the trial's first visit") {
         CHECK(b.owner == d);
         CHECK((b.caption == L"Inner Space"));
     }
-    close_ambulance_options();
 }
 #endif

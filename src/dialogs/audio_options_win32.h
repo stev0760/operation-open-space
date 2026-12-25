@@ -57,15 +57,22 @@ struct OptionsEnv {
     DialogDoor* dialogs = nullptr;
 };
 
-// The sound settings ISPACE.DLL keeps in memory between the dialogs (SoundVolume and FXMusic
-// moved on a bar stay changed after Cancel, sound.md "Options OK and Cancel" item 4 and Audio
-// OK item 5). load_live_settings reads them from the INI, as the INI reader does.
-audio::Settings& live_settings();
-void load_live_settings(const settings::IniFile& ini);
+// What ISPACE.DLL keeps in memory between the dialogs. The program has one, for its whole run
+// (dialogs/hooks.h Program::options).
+struct OptionsSession {
+    // The sound settings: SoundVolume and FXMusic moved on a bar stay changed after Cancel
+    // (sound.md "Options OK and Cancel" item 4 and Audio OK item 5).
+    audio::Settings live{};
+    bool loaded = false;         // `live` was read from the INI
+    HWND open_dialog = nullptr;  // ISPACE.DLL DGROUP:0x69c, OptionsDialog::open
+};
+// Reads the settings from the INI, as the INI reader does.
+void load_live_settings(OptionsSession& session, const settings::IniFile& ini);
 
 class OptionsDialogBase : public ModalDialog {
 public:
-    OptionsDialogBase(OptionsEnv& env, std::uint16_t id) : env_(env), template_(id) {}
+    OptionsDialogBase(OptionsEnv& env, OptionsSession& session, std::uint16_t id)
+        : env_(env), session_(session), template_(id) {}
     ~OptionsDialogBase() override;
     OptionsDialogBase(const OptionsDialogBase&) = delete;
     OptionsDialogBase& operator=(const OptionsDialogBase&) = delete;
@@ -94,6 +101,7 @@ protected:
     std::string lang(int id) const { return env_.lang ? env_.lang(id) : std::string(); }
 
     OptionsEnv& env_;
+    OptionsSession& session_;
     std::uint16_t template_;
     HWND hwnd_ = nullptr;
     // The two fonts of WM_INITDIALOG, given to the controls: owned here, so they outlive the
@@ -108,7 +116,7 @@ protected:
 // Audio Options #999 (ordinal 38, ISPACE.DLL seg9:0x2f30).
 class AudioDialog final : public OptionsDialogBase {
 public:
-    explicit AudioDialog(OptionsEnv& env) : OptionsDialogBase(env, kDlgAudio) {}
+    AudioDialog(OptionsEnv& env, OptionsSession& session) : OptionsDialogBase(env, session, kDlgAudio) {}
 
 protected:
     void init() override;
@@ -123,10 +131,11 @@ private:
 // Options/Setup #100 (ordinal 11, ISPACE.DLL seg9:0x15cc).
 class OptionsDialog final : public OptionsDialogBase {
 public:
-    explicit OptionsDialog(OptionsEnv& env) : OptionsDialogBase(env, kDlgOptions) {}
+    OptionsDialog(OptionsEnv& env, OptionsSession& session)
+        : OptionsDialogBase(env, session, kDlgOptions) {}
     ~OptionsDialog() override;
     // ISPACE.DLL DGROUP:0x69c: an Options dialog is open (the already-in-use test).
-    static bool open();
+    static bool open(const OptionsSession& session);
 
 protected:
     void init() override;
@@ -145,7 +154,7 @@ private:
 // Ordinal 10 command 0 (ISPACE.DLL seg9:0x1546): string 2220 in a box when an Options dialog
 // is open (returns 0), else sounds 0x6e and 0x13 through seg9:0x298c and DIALOG 100 [BYTES
 // ISPACE.DLL seg9:0x1553 seg9:0x157a seg9:0x158f seg9:0x1596 seg9:0x15ba].
-int options_ordinal10(OptionsEnv& env);
+int options_ordinal10(OptionsEnv& env, OptionsSession& session);
 
 }  // namespace is::dialogs
 #endif

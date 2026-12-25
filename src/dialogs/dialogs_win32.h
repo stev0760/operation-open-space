@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "base/dialog_door.h"
+#include "dialogs/preview.h"
 #include "dialogs/rules.h"
 #include "platform/handles_win32.h"
 
@@ -107,6 +108,18 @@ public:
 
     // The procedure's dispatch, for the static DLGPROC.
     INT_PTR handle(HWND h, UINT msg, WPARAM w, LPARAM l);
+    // A line for Env::todo: an action that a later stage ports, or what stopped a step.
+    void todo(const std::string& what, const char* address) const {
+        if (env_.todo) env_.todo(what, address);
+    }
+
+    // What the LevClass procedure asks the dialog that made its window (preview()). The window
+    // paints the frame and the ship only while no Order dialog is open (ISPACE.DLL DGROUP:0x1f82
+    // = 0) [BYTES ISPACE.DLL seg10:0x30b9]: the Order dialog's own LevClass window is its logo.
+    virtual bool owns_logo_window() const { return false; }
+    virtual void paint_logo_window(HWND h) { (void)h; }
+    // The ship's picture; null: the slot stays black.
+    const ShipBitmap* preview_picture() const { return slot_ ? &*slot_ : nullptr; }
 
 protected:
     virtual void init() = 0;
@@ -151,9 +164,6 @@ protected:
     void sound(int id) const {
         if (env_.sound) env_.sound(id);
     }
-    void todo(const std::string& what, const char* address) const {
-        if (env_.todo) env_.todo(what, address);
-    }
     // A message box over the dialog; `name` is BoxRequest::name.
     int box(const char* name, const std::string& text, UINT flags);
     std::vector<std::uint8_t> lang_resource(int type, int id) const;
@@ -168,6 +178,8 @@ protected:
     // owned here, so they outlive the controls (~Dialog destroys a modeless window first; a
     // modal one is gone when run_modal returns).
     platform::UniqueFont normal_, bold_;
+    // The slot-0 bitmap (ISPACE.DLL DGROUP:0x157c[0] in DGROUP:0x1588[0]).
+    std::optional<ShipBitmap> slot_;
     int result_ = 0;
     bool ended_ = false;
     bool modal_ = false;
@@ -275,7 +287,8 @@ protected:
 class Order final : public Dialog {
 public:
     explicit Order(Env& env) : Dialog(env, kDlgOrder) {}
-    ~Order() override;
+    bool owns_logo_window() const override { return true; }
+    void paint_logo_window(HWND h) override;
 
 protected:
     void init() override;
@@ -285,6 +298,10 @@ private:
     void cleanup(int result);  // seg10:0x78e's cleanup
     void show_serial(bool bump);  // seg10:0x5dfe(hDlg, bump)
     HWND logo_ = nullptr;
+    // The logo with its mask (ISPACE.DLL DGROUP:0x1584, DGROUP:0x1586), loaded on the first paint
+    // of its window; logo_tried_ keeps a load that failed from running again at each paint.
+    std::optional<Logo> logo_picture_;
+    bool logo_tried_ = false;
 };
 
 // Save Game #167 (ISPACE.DLL seg10:0xdc0): 1 with INI Restore written, 0 for Cancel.

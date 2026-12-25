@@ -14,10 +14,6 @@ namespace is::dialogs {
 
 namespace {
 
-audio::Settings g_live{};
-bool g_live_loaded = false;
-HWND g_options_open = nullptr;  // ISPACE.DLL DGROUP:0x69c
-
 INT_PTR CALLBACK options_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     OptionsDialogBase* d = nullptr;
     if (msg == WM_INITDIALOG) {
@@ -43,11 +39,9 @@ int resolved_system(int sound_system, int capability) {
 
 }  // namespace
 
-audio::Settings& live_settings() { return g_live; }
-
-void load_live_settings(const settings::IniFile& ini) {
-    g_live = audio_settings(ini);
-    g_live_loaded = true;
+void load_live_settings(OptionsSession& session, const settings::IniFile& ini) {
+    session.live = audio_settings(ini);
+    session.loaded = true;
 }
 
 // ---- the common part of both procedures
@@ -153,8 +147,8 @@ void OptionsDialogBase::set_text(int id, const std::string& s) {
 // ---- Audio Options #999
 
 void AudioDialog::init() {  // ISPACE.DLL seg9:0x2f30 WM_INITDIALOG
-    if (!g_live_loaded && env_.ini) load_live_settings(*env_.ini);
-    const audio::Settings& s = g_live;
+    if (!session_.loaded && env_.ini) load_live_settings(session_, *env_.ini);
+    const audio::Settings& s = session_.live;
     // The centre position it computes is never applied [BYTES ISPACE.DLL seg9:0x2f4d].
     for (const std::string& e : mix_channel_entries(env_.wavemix)) add(aud::kMixChannels, e);
     const int count = env_.channels ? env_.channels() : s.mix_channels;  // DGROUP:0x219e
@@ -174,11 +168,11 @@ void AudioDialog::init() {  // ISPACE.DLL seg9:0x2f30 WM_INITDIALOG
 
 void AudioDialog::hscroll(int id, int code, int pos) {  // [BYTES ISPACE.DLL seg9:0x31c1-0x322c]
     if (id != aud::kBalanceBar) return;
-    g_live.fx_music = sound_bar_step(g_live.fx_music, code, pos);
-    if (env_.reread) env_.reread(g_live);  // ISPACE.DLL seg9:0xa9e [BYTES seg9:0x320c]
-    if (g_live.fx_music != fx_music_shown_) {
-        SetScrollPos(GetDlgItem(hwnd_, aud::kBalanceBar), SB_CTL, g_live.fx_music, TRUE);
-        fx_music_shown_ = g_live.fx_music;
+    session_.live.fx_music = sound_bar_step(session_.live.fx_music, code, pos);
+    if (env_.reread) env_.reread(session_.live);  // ISPACE.DLL seg9:0xa9e [BYTES seg9:0x320c]
+    if (session_.live.fx_music != fx_music_shown_) {
+        SetScrollPos(GetDlgItem(hwnd_, aud::kBalanceBar), SB_CTL, session_.live.fx_music, TRUE);
+        fx_music_shown_ = session_.live.fx_music;
     }
 }
 
@@ -196,7 +190,7 @@ void AudioDialog::command(int id) {
 void AudioDialog::ok() {  // ISPACE.DLL seg9:0x331a
     AudioValues v;
     v.stereo_effect = selection(aud::kStereoEffect);
-    v.fx_music = g_live.fx_music;
+    v.fx_music = session_.live.fx_music;
     v.music = IsDlgButtonChecked(hwnd_, aud::kMusic) ? 1 : 0;
     v.sound_fx = IsDlgButtonChecked(hwnd_, aud::kSoundFx) ? 1 : 0;
     v.voice_fx = IsDlgButtonChecked(hwnd_, aud::kVoiceFx) ? 1 : 0;
@@ -204,31 +198,31 @@ void AudioDialog::ok() {  // ISPACE.DLL seg9:0x331a
     v.keep = IsDlgButtonChecked(hwnd_, aud::kKeep) ? 1 : 0;
     v.stereo_swap = IsDlgButtonChecked(hwnd_, aud::kSwap) ? 1 : 0;
     for (const IniWrite& w : audio_ok_writes(v)) write(w);
-    g_live.stereo_effect = v.stereo_effect;
-    g_live.music = v.music;
-    g_live.sound_fx = v.sound_fx;
-    g_live.voice_fx = v.voice_fx;
-    g_live.purge_sound = 1 - v.keep;
-    g_live.stereo_swap = v.stereo_swap;
+    session_.live.stereo_effect = v.stereo_effect;
+    session_.live.music = v.music;
+    session_.live.sound_fx = v.sound_fx;
+    session_.live.voice_fx = v.voice_fx;
+    session_.live.purge_sound = 1 - v.keep;
+    session_.live.stereo_swap = v.stereo_swap;
     // Items 2-4: the module loads and unloads, and on a channel-count change with a non-zero
     // sound system the session reopen with MixChannels re-read and the preloads, belong to the
     // audio module, which applies them from the settings it is handed [BYTES ISPACE.DLL
     // seg9:0x34e4-0x35ae] [DESIGN ADR 0011].
-    g_live.mix_channels = mix_channels_of_index(v.mix_index);
+    session_.live.mix_channels = mix_channels_of_index(v.mix_index);
     if (env_.audio_ok)
-        env_.audio_ok(g_live);
+        env_.audio_ok(session_.live);
     else if (env_.reread)
-        env_.reread(g_live);
+        env_.reread(session_.live);
     end(1);
 }
 
 // ---- Options/Setup #100
 
 OptionsDialog::~OptionsDialog() {
-    if (g_options_open == hwnd_) g_options_open = nullptr;
+    if (session_.open_dialog == hwnd_) session_.open_dialog = nullptr;
 }
 
-bool OptionsDialog::open() { return g_options_open != nullptr; }
+bool OptionsDialog::open(const OptionsSession& session) { return session.open_dialog != nullptr; }
 
 void OptionsDialog::show_speed(int position) {  // ISPACE.DLL seg9:0x1ea8
     SetScrollPos(GetDlgItem(hwnd_, opt::kSpeedBar), SB_CTL, position, TRUE);
@@ -236,8 +230,8 @@ void OptionsDialog::show_speed(int position) {  // ISPACE.DLL seg9:0x1ea8
 }
 
 void OptionsDialog::init() {  // ISPACE.DLL seg9:0x15e2-0x1cb3
-    g_options_open = hwnd_;  // DGROUP:0x69c [BYTES ISPACE.DLL seg9:0x15e5]
-    if (!g_live_loaded && env_.ini) load_live_settings(*env_.ini);
+    session_.open_dialog = hwnd_;  // DGROUP:0x69c [BYTES ISPACE.DLL seg9:0x15e5]
+    if (!session_.loaded && env_.ini) load_live_settings(session_, *env_.ini);
     RECT r;
     GetWindowRect(hwnd_, &r);
     // Borrowed (OptionsEnv::game_icon): the static shows it and never destroys it.
@@ -245,7 +239,7 @@ void OptionsDialog::init() {  // ISPACE.DLL seg9:0x15e2-0x1cb3
     const auto ini = [&](const char* key, int def) {
         return env_.ini ? env_.ini->get_int(settings::kGameSection, key, def) : def;
     };
-    music_at_open_ = g_live.music;  // DGROUP:0x2220 [BYTES ISPACE.DLL seg9:0x1683]
+    music_at_open_ = session_.live.music;  // DGROUP:0x2220 [BYTES ISPACE.DLL seg9:0x1683]
     // Play Detail 126: 2221-2224, selected 3 - Detail [BYTES ISPACE.DLL seg9:0x168b-0x16d3].
     // ISPACE.DLL keeps Detail, Quick and Enhance in memory from its INI reader; the port reads
     // the INI, which only this dialog and that reader write [DESIGN].
@@ -263,14 +257,14 @@ void OptionsDialog::init() {  // ISPACE.DLL seg9:0x15e2-0x1cb3
     // 0x82, 0x84, 0x89, 0x8a) needs a writer the port does not have [OPEN ISPACE.DLL seg9:0x1824].
     for (int id : sound_system_strings(env_.capability)) add(opt::kSoundSystem, lang(id));
     for (int id : options_disabled(env_.capability)) enable(id, false);
-    select(opt::kSoundSystem, resolved_system(g_live.sound_system, env_.capability));
+    select(opt::kSoundSystem, resolved_system(session_.live.sound_system, env_.capability));
     speed_ = speed_position(ini("FrameRateSet", 36));  // [BYTES ISPACE.DLL seg9:0x1a25-0x1aad]
     speed_shown_ = speed_;
     SetScrollRange(GetDlgItem(hwnd_, opt::kSpeedBar), SB_CTL, 0, 1000, FALSE);
     show_speed(speed_);
     SetScrollRange(GetDlgItem(hwnd_, opt::kVolumeBar), SB_CTL, 0, 100, FALSE);
-    SetScrollPos(GetDlgItem(hwnd_, opt::kVolumeBar), SB_CTL, g_live.sound_volume, TRUE);
-    volume_shown_ = g_live.sound_volume;
+    SetScrollPos(GetDlgItem(hwnd_, opt::kVolumeBar), SB_CTL, session_.live.sound_volume, TRUE);
+    volume_shown_ = session_.live.sound_volume;
     // MoveWindow to the screen centre [BYTES ISPACE.DLL seg9:0x15ef-0x1632 seg9:0x1b21].
     const Placement p = centred(r.left, r.top, r.right, r.bottom, GetSystemMetrics(SM_CXSCREEN),
                                 GetSystemMetrics(SM_CYSCREEN));
@@ -306,11 +300,11 @@ void OptionsDialog::hscroll(int id, int code, int pos) {
     }
     if (id != opt::kVolumeBar) return;
     if (code == 8 && env_.sound) env_.sound(kVolumeTestSound);  // SB_ENDSCROLL [BYTES seg9:0x1d4a]
-    g_live.sound_volume = sound_bar_step(g_live.sound_volume, code, pos);
-    if (env_.reread) env_.reread(g_live);  // ISPACE.DLL seg9:0xa9e [BYTES seg9:0x1d9e]
-    if (g_live.sound_volume != volume_shown_) {
-        SetScrollPos(GetDlgItem(hwnd_, opt::kVolumeBar), SB_CTL, g_live.sound_volume, TRUE);
-        volume_shown_ = g_live.sound_volume;
+    session_.live.sound_volume = sound_bar_step(session_.live.sound_volume, code, pos);
+    if (env_.reread) env_.reread(session_.live);  // ISPACE.DLL seg9:0xa9e [BYTES seg9:0x1d9e]
+    if (session_.live.sound_volume != volume_shown_) {
+        SetScrollPos(GetDlgItem(hwnd_, opt::kVolumeBar), SB_CTL, session_.live.sound_volume, TRUE);
+        volume_shown_ = session_.live.sound_volume;
     }
 }
 
@@ -327,7 +321,7 @@ void OptionsDialog::command(int id) {  // [BYTES ISPACE.DLL seg9:0x1dce-0x1e81]
         SetFocus(GetDlgItem(hwnd_, opt::kSpeedBar));
         break;
     case opt::kAudio: {  // DialogBox(DIALOG 999, ordinal 38) [BYTES ISPACE.DLL seg9:0x1e14]
-        AudioDialog a(env_);
+        AudioDialog a(env_, session_);
         OptionsEnv& e = env_;
         const HWND owner = e.owner;
         e.owner = hwnd_;
@@ -346,7 +340,7 @@ void OptionsDialog::command(int id) {  // [BYTES ISPACE.DLL seg9:0x1dce-0x1e81]
 }
 
 void OptionsDialog::close(bool ok) {  // ISPACE.DLL seg9:0x1fae
-    const int old_system = resolved_system(g_live.sound_system, env_.capability);
+    const int old_system = resolved_system(session_.live.sound_system, env_.capability);
     int new_system = old_system;
     if (ok) {
         OptionsValues v;
@@ -358,22 +352,22 @@ void OptionsDialog::close(bool ok) {  // ISPACE.DLL seg9:0x1fae
         v.sound_system = new_system;
         v.enhance = IsDlgButtonChecked(hwnd_, opt::kEnhance) ? 1 : 0;
         v.braking = IsDlgButtonChecked(hwnd_, opt::kBraking) ? 1 : 0;
-        v.sound_volume = g_live.sound_volume;
+        v.sound_volume = session_.live.sound_volume;
         v.speed = speed_;
-        g_live.sound_system = new_system;
+        session_.live.sound_system = new_system;
         for (const IniWrite& w : options_ok_writes(v)) write(w);
         // A changed sound system re-runs the INI reader [BYTES ISPACE.DLL seg9:0x2207].
-        if (new_system != old_system && env_.ini) load_live_settings(*env_.ini);
-        if (env_.reread) env_.reread(g_live);
+        if (new_system != old_system && env_.ini) load_live_settings(session_, *env_.ini);
+        if (env_.reread) env_.reread(session_.live);
     }
-    if (options_restarts_music(ok, music_at_open_, g_live.music, old_system, new_system) &&
+    if (options_restarts_music(ok, music_at_open_, session_.live.music, old_system, new_system) &&
         env_.music_restart)
         env_.music_restart();  // seg9:0x3906(DGROUP:0xaa4, 1) [BYTES ISPACE.DLL seg9:0x220a]
     end(ok ? 1 : 0);
 }
 
-int options_ordinal10(OptionsEnv& env) {  // ISPACE.DLL seg9:0x1546
-    if (OptionsDialog::open()) {
+int options_ordinal10(OptionsEnv& env, OptionsSession& session) {  // ISPACE.DLL seg9:0x1546
+    if (OptionsDialog::open(session)) {
         const std::string text = env.lang ? env.lang(2220) : std::string();
         if (env.dialogs)
             env.dialogs->box({"options-in-use", nullptr, platform::widen(text), L"Inner Space",
@@ -384,9 +378,9 @@ int options_ordinal10(OptionsEnv& env) {  // ISPACE.DLL seg9:0x1546
         env.sound(0x6e);
         env.sound(0x13);
     }
-    OptionsDialog d(env);
+    OptionsDialog d(env, session);
     const int r = run_through(env.dialogs, d);
-    g_options_open = nullptr;  // [BYTES ISPACE.DLL seg9:0x15ba]
+    session.open_dialog = nullptr;  // [BYTES ISPACE.DLL seg9:0x15ba]
     return r;
 }
 

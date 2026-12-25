@@ -11,16 +11,17 @@
 #include <algorithm>
 #include <cstdio>
 #include <exception>
+#include <memory>
 
 #include "app/app.h"
 #include "app/game_ini.h"
 #include "app/store_string.h"
-#include "app/todo_once.h"
 #include "base/calendar.h"
 #include "base/clock.h"
 #include "base/dialog_door.h"
 #include "briefing/hooks.h"
 #include "app/sound.h"
+#include "dialogs/ambulance_options_win32.h"
 #include "dialogs/audio_options_win32.h"
 #include "dialogs/dialogs_win32.h"
 #include "dialogs/save_game.h"
@@ -29,6 +30,7 @@
 #include "formats/bytes.h"
 #include "formats/res16.h"
 #include "gfx/gfx_win32.h"
+#include "hud/visit_win32.h"
 #include "intro/intro.h"
 #include "nav/parts_win32.h"
 #include "nav/nav_win32.h"
@@ -52,10 +54,6 @@ using app::ini_int;
 using app::ini_string;
 using app::save_ini;
 
-Session g_session;
-app::TodoOncePerText todo_once;
-int g_cache = -1;  // ISPACE.DLL DGROUP:0x1ac
-
 // seg10:0x744c(id): the program's sound wrapper (app/sound.h).
 void sound(int id) { is::sound::play(id); }
 
@@ -67,7 +65,8 @@ std::filesystem::path path_of(const std::string& cp1252) { return std::filesyste
 // ISPACE.DLL DGROUP:0x1ac, computed once with CDDrive empty (rules.h availability_cache):
 // command 2's result of the edition check and command 10 on the asset directory's #5000 143.
 int availability() {
-    if (g_cache != -1) return g_cache;
+    int& cache = g.dialogs->ship_availability;
+    if (cache != -1) return cache;
     int command10 = 0;
     try {
         if (g.store) {
@@ -83,16 +82,16 @@ int availability() {
         app::log(std::string("INSPACE.EXE #5000 143: ") + x.what());
     }
     const int command2 = g.edition.record_result == -1 ? 1 : g.edition.record_result;
-    g_cache = availability_cache(command2, command10);
-    app::log("ship availability cache " + std::to_string(g_cache));
-    return g_cache;
+    cache = availability_cache(command2, command10);
+    app::log("ship availability cache " + std::to_string(cache));
+    return cache;
 }
 
 // DGROUP:0x95bc: the intro's in state 0, the session's otherwise.
 int player() {
     if (g.game.state() == shell::kIntro)
         if (const intro::Intro* in = intro::Intro::current()) return in->attract() ? 1 : 0;
-    return g_session.player;
+    return g.dialogs->session.player;
 }
 
 Env make_env(int x4, int x5) {
@@ -118,7 +117,7 @@ Env make_env(int x4, int x5) {
     e.exe_string = app::exe_string;
     // The ISPACE.DLL dialogs play through seg9:0x298c (Benefits seg10:0x3af6 ...).
     e.sound = [](int id) { is::sound::play_ispace(id); };
-    e.todo = [](const std::string& what, const char* address) { todo_once(what, address); };
+    e.todo = [](const std::string& what, const char* address) { g.dialogs->flow_todos(what, address); };
     e.ini_changed = save_ini;
     e.dialogs = g.doors.dialogs;
     e.current_time = [] { return g.doors.clock->since_boot(); };
@@ -144,7 +143,7 @@ Env make_env(int x4, int x5) {
 // world/rescale.h size_reread) (M4 s8 integrate). The session's word follows the World's.
 void size_reread() {
     world::program_size_reread();
-    g_session.size = world::current().size;
+    g.dialogs->session.size = world::current().size;
 }
 
 void write_log(int cmd, int result) {
@@ -162,8 +161,8 @@ public:
         // (shell.md "Input") [DESIGN]. It saves and restores the file times of SYSTEM.INI,
         // WIN.INI and IGRAPHIC.DLL around the dialog, which the port never writes [DESIGN].
         *opened = false;
-        if (g_session.order_count >= kOrderLimit) return 0;
-        ++g_session.order_count;
+        if (g.dialogs->session.order_count >= kOrderLimit) return 0;
+        ++g.dialogs->session.order_count;
         *opened = true;
         return dialogs::dialog(kCmdOrder);
     }
@@ -184,13 +183,13 @@ public:
     void load_table() override {  // seg10:0x38e0 [BYTES seg10:0x38ff seg10:0x3963]
         try {
             if (!g.store) return;
-            g_session.table = g.store->table5600().rows;
-            g_session.table_loaded = true;
+            g.dialogs->session.table = g.store->table5600().rows;
+            g.dialogs->session.table_loaded = true;
             // DGROUP:0x3824's one home (world/roster_build.h RosterWords::team_table) (M5 s3
             // integrate).
             auto& t = world::roster_words(world::current()).team_table;
             for (std::size_t i = 0; i < 8; ++i)
-                for (std::size_t j = 0; j < 8; ++j) t[8 * i + j] = g_session.table[i][j];
+                for (std::size_t j = 0; j < 8; ++j) t[8 * i + j] = g.dialogs->session.table[i][j];
             app::log("ISPACE.DLL #5600 135 copied to DGROUP:0x3824");
         } catch (const std::exception& x) {
             app::log(std::string("ISPACE.DLL #5600 135: ") + x.what());
@@ -199,27 +198,27 @@ public:
     void delete_demo_save() override {
         // seg6:0x92b8 deletes <LocalPath><Games>demogame.sav; the port never deletes the
         // user's files (ADR 0002) [DESIGN].
-        todo_once("delete demogame.sav", "seg6:0x92b8");
+        g.dialogs->flow_todos("delete demogame.sav", "seg6:0x92b8");
     }
     void stamp_dates() override {
         // seg10:0x804c(1) = time(), seg10:0x804c(0) = DX tm_year, AX tm_mday | tm_mon << 8
         // [BYTES seg10:0x805d-0x8091].
         const std::tm t = g.doors.calendar->local_now();
-        g_session.game_id = static_cast<std::uint32_t>(g.doors.calendar->now());
-        g_session.game_date = (static_cast<std::uint32_t>(t.tm_year & 0xffff) << 16) |
+        g.dialogs->session.game_id = static_cast<std::uint32_t>(g.doors.calendar->now());
+        g.dialogs->session.game_date = (static_cast<std::uint32_t>(t.tm_year & 0xffff) << 16) |
                               static_cast<std::uint32_t>((t.tm_mday & 0xff) | ((t.tm_mon & 0xff) << 8));
     }
-    void set_demo_restore(int v) override { g_session.demo_restore = v; }
+    void set_demo_restore(int v) override { g.dialogs->session.demo_restore = v; }
     int quick_intro() override { return ini_int("QuickIntro", 0); }
-    void clear_restored() override { g_session.restored = 0; }
+    void clear_restored() override { g.dialogs->session.restored = 0; }
     void clear_wave_if_new() override {
-        if (g_session.restored == 0) {
-            g_session.wave = 0;
+        if (g.dialogs->session.restored == 0) {
+            g.dialogs->session.wave = 0;
             briefing::set_wave(0);
         }
     }
     std::string drive_text() override {  // seg15:0x6558
-        const char letter = static_cast<char>('C' + g_session.drive);
+        const char letter = static_cast<char>('C' + g.dialogs->session.drive);
         const wchar_t root[] = {static_cast<wchar_t>(letter), L':', L'\\', 0};
         wchar_t label[MAX_PATH + 1] = L"";
         std::optional<std::string> name;
@@ -228,28 +227,26 @@ public:
         // The volume-label find-first's line, in the form of the Navigation walk's (M3 s1 fixer).
         app::log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
             (name ? "\"" + *name + "\"" : std::string("end")));
-        return dialogs::drive_text(g_session.drive, app::store_string(937), name);
+        return dialogs::drive_text(g.dialogs->session.drive, app::store_string(937), name);
     }
     void open_navigation() override {
         sync_records_to_nav();  // the one byte store's counters into Navigation's view (M4 s3 SAVE)
         nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
-        nav::open(1, g_session.drive);
+        nav::open(1, g.dialogs->session.drive);
     }
     void keep_key() override {
-        g_session.keep_once = true;
+        g.dialogs->session.keep_once = true;
         g.game.post_input({shell::kWmKeyUp, shell::kVkEscape, 0});
     }
     bool keys_held(intro::Tick now) override {
-        if (g_session.keep_once) {
-            g_session.keep_once = false;
+        if (g.dialogs->session.keep_once) {
+            g.dialogs->session.keep_once = false;
             return false;
         }
-        return now < g_session.key_hold;
+        return now < g.dialogs->session.key_hold;
     }
     void present() override { app::present_frame(); }
 };
-
-Flow g_flow;
 
 }  // namespace
 
@@ -267,8 +264,8 @@ std::filesystem::path ship_dir() {
 // DGROUP:0x9156 has one home, the World's (world.h World::size): the session's copy follows it,
 // so a save after Ctrl +/- writes the Size in force [BYTES seg6:0x8f32-0x8f38] (M4 s8 integrate).
 Session& session() {
-    g_session.size = world::current().size;
-    return g_session;
+    g.dialogs->session.size = world::current().size;
+    return g.dialogs->session;
 }
 
 int dialog(int cmd) {  // seg10:0x82a2
@@ -294,13 +291,13 @@ int dialog(int cmd) {  // seg10:0x82a2
     const int r = ordinal10(env, cmd);
     write_log(cmd, r);
     const shell::Tick now = app::now_tick();  // DGROUP:0x1e50 [BYTES seg10:0x83ef]
-    g_session.key_hold = now + 500;     // DGROUP:0x3b94 [BYTES seg10:0x8401]
-    size_reread();                      // seg10:0x7f88 [BYTES seg10:0x8409]
-    if (cmd == kCmdBenefits) {          // [BYTES seg10:0x841d seg10:0x8429]
+    g.dialogs->session.key_hold = now + 500;  // DGROUP:0x3b94 [BYTES seg10:0x8401]
+    size_reread();                            // seg10:0x7f88 [BYTES seg10:0x8409]
+    if (cmd == kCmdBenefits) {                // [BYTES seg10:0x841d seg10:0x8429]
         if (r != 0) {
             sound(0x13);
             bool opened = false;
-            g_flow.order(&opened);  // seg10:0x80a8
+            g.dialogs->flow->order(&opened);  // seg10:0x80a8
         }
         return r;
     }
@@ -311,15 +308,15 @@ int dialog(int cmd) {  // seg10:0x82a2
         world::cheat_state(world::current()).wildcard_cheat = 0;
         world::collide_globals().god_mode = 0;
         world::cheat_state(world::current()).cheat_mode = 0;
-        g_session.demo_restore = 0;  // DGROUP:0x9516
+        g.dialogs->session.demo_restore = 0;  // DGROUP:0x9516
         const std::string drive = ini_string("Drive", "C", 20);  // [BYTES seg10:0x851f]
-        g_session.drive = drive.empty() ? 0 : drive[0] - 'C';  // DGROUP:0x94ac
+        g.dialogs->session.drive = drive.empty() ? 0 : drive[0] - 'C';  // DGROUP:0x94ac
         if (cmd == kCmdGameStart) {
-            g.play_mode = ini_int("PlayMode", 0);       // DGROUP:0x9134
-            g_session.pilot = ini_string("ThePlayer", "", 20);  // DGROUP:0x380c [BYTES seg10:0x8490]
+            g.play_mode = ini_int("PlayMode", 0);  // DGROUP:0x9134
+            g.dialogs->session.pilot = ini_string("ThePlayer", "", 20);  // DGROUP:0x380c [BYTES seg10:0x8490]
             // Restore into a 9-byte buffer [BYTES seg10:0x84ac]
             if (ini_string("Restore", "", 9).find(' ') != std::string::npos) {
-                g_flow.stamp_dates();
+                g.dialogs->flow->stamp_dates();
                 save_new_game();  // a new game's granularity is 32 (ADR 0014 decision 1) [DESIGN]
             }
         }
@@ -337,7 +334,7 @@ int save_step(int arg) {  // seg10:0x8568
         Env env = make_env(0, 0);
         r = ordinal10(env, kCmdSaveGame);
         write_log(kCmdSaveGame, r);
-        g_session.key_hold = app::now_tick() + 500;  // [BYTES seg10:0x8612 seg10:0x8624]
+        g.dialogs->session.key_hold = app::now_tick() + 500;  // [BYTES seg10:0x8612 seg10:0x8624]
     }
     if (r != 0) {
         // seg10:0x863d: arguments 0 and -1 call seg6:0x885c(1, 0) directly, 1 ... 3 the
@@ -354,13 +351,9 @@ int save_step(int arg) {  // seg10:0x8568
     return r;
 }
 
+void set_rate_settings_reader(std::function<void()> reader) { g.dialogs->rate_settings = std::move(reader); }
+
 // seg10:0x7f18: the menu commands 0x68 and 0xc0 (hooks.h).
-namespace {
-std::function<void()> g_rate_settings;
-}  // namespace
-
-void set_rate_settings_reader(std::function<void()> reader) { g_rate_settings = std::move(reader); }
-
 void options_command() {
     // DGROUP:0x592 = 2 holds the adaptive thresholds, which the port does not have (ADR 0001
     // decision 7) [BYTES seg10:0x7f22].
@@ -402,14 +395,14 @@ void options_command() {
     env.capability = g.sound->capability();
     // WinHelp(<Path><Language>_HELP.HLP, HELP_CONTEXT, 15): the port's manual window [DESIGN].
     env.help = [] { help::open_manual(15); };
-    env.todo = [](const std::string& what, const char* address) { todo_once(what, address); };
+    env.todo = [](const std::string& what, const char* address) { g.dialogs->flow_todos(what, address); };
     env.dialogs = g.doors.dialogs;
-    const int r = options_ordinal10(env);  // ordinal 10 command 0 [BYTES seg10:0x7f4e]
+    const int r = options_ordinal10(env, g.dialogs->options);  // ordinal 10 command 0 [BYTES seg10:0x7f4e]
     write_log(kCmdOptions, r);
-    if (g_rate_settings) g_rate_settings();  // seg6:0xb3e [BYTES seg10:0x7f52]
-    size_reread();                           // seg10:0x7f88
+    if (g.dialogs->rate_settings) g.dialogs->rate_settings();  // seg6:0xb3e [BYTES seg10:0x7f52]
+    size_reread();                            // seg10:0x7f88
     const shell::Tick now = app::now_tick();  // DGROUP:0x1e50 = now [BYTES seg10:0x7f60]
-    g_session.key_hold = now + 500;           // DGROUP:0x3b94
+    g.dialogs->session.key_hold = now + 500;  // DGROUP:0x3b94
     music(-3);  // [BYTES seg10:0x7f7e]
 }
 
@@ -483,12 +476,14 @@ void install_dialog_hooks(App& app) {
     // The world's guard log (world.h guard_todo) has no sink before install_world_hooks, so the
     // start-up's refusal is logged here (M4 s8 fixer: the L3 log line was lost).
     if (world::size_session(world::current()).refused)
-        todo_once("an INI Size outside 0 ... 2 (the port's tables would be indexed outside their storage): Size 1",
-                  "seg6:0xaf8");
-    g_session.size = start_size;
+        g.dialogs->flow_todos(
+            "an INI Size outside 0 ... 2 (the port's tables would be indexed outside their storage): Size 1",
+            "seg6:0xaf8");
+    g.dialogs->session.size = start_size;
     world::current().size = start_size;
     world::current().shift = static_cast<std::int16_t>(4 - start_size);
-    intro::set_game_start(&g_flow);
+    g.dialogs->flow = std::make_unique<Flow>();
+    intro::set_game_start(g.dialogs->flow.get());
     nav::Host h;
     h.instance = app.instance;
     h.icon = app.icon.get();  // lent: the IS_NAV class icon (nav_win32.h Host::icon)
@@ -496,7 +491,7 @@ void install_dialog_hooks(App& app) {
     h.ini_changed = save_ini;
     h.lang = [](int id) { return app::store_string(id); };
     h.sound = is::dialogs::sound;  // seg10:0x744c (nav: 0x6e, 0x4d)
-    h.todo = [](const std::string& what, const char* address) { todo_once(what, address); };
+    h.todo = [](const std::string& what, const char* address) { g.dialogs->flow_todos(what, address); };
     h.log = [](const std::string& s) { log(s); };
     h.state = [] { return g.game.state(); };
     h.black_play_area = [] {
@@ -509,10 +504,10 @@ void install_dialog_hooks(App& app) {
     // briefing [BYTES seg9:0x5fbf]: Navigation in state 2 after a played wave reads it, arms the
     // debriefing's deadline and keeps the game (M4 s1 fixer, review H7).
     h.wave = [] { return briefing::wave(); };
-    h.restored = [] { return g_session.restored; };
+    h.restored = [] { return g.dialogs->session.restored; };
     // seg9:0x6cc4's DGROUP:0x92e4 = 0 [BYTES seg9:0x6ceb] in the game-start flow's copy (M4 s1
     // fixer).
-    world::wave_end_links().clear_restored = [] { g_session.restored = 0; };
+    world::wave_end_links().clear_restored = [] { g.dialogs->session.restored = 0; };
     // LASTGAME at the wave end, seg6:0x885c(0, 0) [BYTES seg9:0x31f0] [DESIGN ADR 0014] (M4 s3 fixer).
     world::wave_end_links().save_lastgame = [] { program_save_lastgame(); };
     h.play_mode = [] { return g.play_mode; };
@@ -577,10 +572,12 @@ void install_dialog_hooks(App& app) {
     g.game.hooks().open_navigation = [](shell::GameState&) {
         sync_records_to_nav();  // (M4 s3 SAVE)
         nav::attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
-        nav::open(1, g_session.drive);
+        nav::open(1, g.dialogs->session.drive);
     };
     // State 5's score list, .ded save and table (save_game_win32.h, M4 s3 SAVE).
     install_high_scores();
+    // The Ambulance Options dialog of state 6 (M4 s3 VISIT).
+    hud::ambulance_dialog_slot() = [](AmbulanceEnv& a) { return run_ambulance_options(a); };
 }
 
 }  // namespace is::app

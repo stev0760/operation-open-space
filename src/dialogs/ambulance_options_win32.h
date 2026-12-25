@@ -5,6 +5,8 @@
 #ifdef _WIN32
 #include <windows.h>
 
+#include <memory>
+
 #include "dialogs/ambulance_options.h"
 #include "dialogs/dialogs_win32.h"
 
@@ -22,9 +24,9 @@ struct AmbulanceEnv {
 // DialogBox(DGROUP:0x9212, 0xc2, DGROUP:0x16, seg16:0x4104): the Options dialog, modal; its
 // result is ignored by the visit (verified claim 28) [BYTES seg16:0x1339-0x1344].
 int run_ambulance_options(AmbulanceEnv& a);
-// The same dialog modeless, for the tests; close_ambulance_options() destroys it.
-HWND open_ambulance_options(AmbulanceEnv& a);
-void close_ambulance_options();
+// The same dialog modeless, for the tests: its window goes with the object, before `a` and its
+// shop. Null when it cannot open.
+std::unique_ptr<Dialog> open_ambulance_options(AmbulanceEnv& a);
 
 }  // namespace is::dialogs
 #endif

@@ -11,13 +11,17 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/asset_store.h"
 #include "dialogs/dialogs_win32.h"
+#include "dialogs/preview.h"
 #include "doctest.h"
 #include "door_fakes.h"
+#include "platform/handles_win32.h"
 #include "platform/text_win32.h"
 #include "settings/settings.h"
 
@@ -122,6 +126,56 @@ HWND lev_child(HWND dlg) {
     for (HWND c = GetWindow(dlg, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT))
         if (is::platform::window_class_name(c) == "LevClass") return c;
     return nullptr;
+}
+
+// What the dialog's LevClass window shows after one more WM_PAINT.
+Image lev_picture(HWND dlg) {
+    HWND lev = lev_child(dlg);
+    REQUIRE(lev != nullptr);
+    InvalidateRect(lev, nullptr, TRUE);
+    UpdateWindow(lev);
+    RECT r{};
+    GetClientRect(lev, &r);
+    Image out(r.right, r.bottom);
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = out.w;
+    bi.bmiHeader.biHeight = -out.h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    const is::platform::WindowDc window(lev);
+    is::platform::UniqueDc dc(CreateCompatibleDC(window.get()));
+    is::platform::UniqueBitmap bm(CreateDIBSection(window.get(), &bi, DIB_RGB_COLORS, &bits, nullptr, 0));
+    REQUIRE(bm);
+    const is::platform::BitmapDc copy(std::move(dc), std::move(bm));
+    BitBlt(copy.dc(), 0, 0, out.w, out.h, window.get(), 0, 0, SRCCOPY);
+    GdiFlush();
+    const auto* px = static_cast<const std::uint32_t*>(bits);
+    for (std::size_t i = 0; i < out.px.size(); ++i) out.px[i] = px[i] & 0xFFFFFF;
+    return out;
+}
+
+int pixels_that_differ(const Image& a, const Image& b) {
+    REQUIRE(a.px.size() == b.px.size());
+    int n = 0;
+    for (std::size_t i = 0; i < a.px.size(); ++i) n += a.px[i] != b.px[i];
+    return n;
+}
+
+// The computed picture of a preview window: the frame, the black slot and the named ship; the slot
+// alone for a name that MASTER.SHP lacks.
+Image preview_of(const Rig& r, const std::string& ship) {
+    Image want = lev_frame(96, 96);
+    const is::assets::Ships s = r.store->ships(r.dir);
+    std::optional<ShipBitmap> bitmap;
+    for (const is::fmt::ShipRecord& rec : s.ships.records) {
+        if (rec.name != ship) continue;
+        const is::fmt::BodyRecord& body = s.bodies.records[rec.body];
+        bitmap = ship_bitmap(r.store->sprite(body.bitmap_id), body.bitmap_id, rec.byte_07, rec.byte_08, body.byte_1a, 0);
+    }
+    paint_slot(want, bitmap ? &*bitmap : nullptr);
+    return want;
 }
 
 }  // namespace
@@ -459,6 +513,132 @@ TEST_CASE("dialogs win32: Order's serial, day text and disabled Register") {
     click(h, 333);
     CHECK(d.result() == 0);
     CHECK_FALSE(IsWindow(lev));
+}
+
+// ISPACE.DLL keeps the slot's bitmap and the logo in DGROUP; the port keeps each with its dialog,
+// so no dialog shows what another one loaded, whether it is gone or still up.
+TEST_CASE("dialogs win32: the preview and the logo belong to their dialog") {
+    Rig r;
+    if (!r.ok()) return;
+    r.env.x5 = 0;  // a registered copy: the INI ship stays
+    r.env.availability_cache = 1;
+    const Image empty = preview_of(r, ""), talon = preview_of(r, "SKY TALON"), transformer = preview_of(r, "TRANSFORMER");
+    REQUIRE(pixels_that_differ(empty, talon) > 100);
+    REQUIRE(pixels_that_differ(empty, transformer) > 100);
+    const auto new_game = [&r] {
+        auto d = std::make_unique<NewGame>(r.env, false, std::vector<NewGame::Drive>{{'C', {}}});
+        REQUIRE(d->create_modeless() != nullptr);
+        return d;
+    };
+    {
+        const auto first = new_game();
+        CHECK(pixels_that_differ(lev_picture(first->hwnd()), talon) == 0);
+        const int t = static_cast<int>(SendDlgItemMessageW(first->hwnd(), 324, CB_FINDSTRINGEXACT, static_cast<WPARAM>(-1),
+                                                           reinterpret_cast<LPARAM>(L"TRANSFORMER")));
+        choose(first->hwnd(), 324, t);
+        CHECK(pixels_that_differ(lev_picture(first->hwnd()), transformer) == 0);
+    }
+    RestoreGame restore(r.env, {});  // NEW GAME: no ship
+    REQUIRE(restore.create_modeless() != nullptr);
+    CHECK(pixels_that_differ(lev_picture(restore.hwnd()), empty) == 0);
+    const auto second = new_game();
+    CHECK(pixels_that_differ(lev_picture(second->hwnd()), talon) == 0);
+    CHECK(pixels_that_differ(lev_picture(restore.hwnd()), empty) == 0);
+
+    r.ini.set_int(is::settings::kRegistrationSection, kSerialKey, 7);
+    std::optional<Image> first_logo;
+    for (int i = 0; i < 2; ++i) {
+        CAPTURE(i);
+        Order order(r.env);
+        REQUIRE(order.create_modeless() != nullptr);
+        const Image shown = lev_picture(order.hwnd());
+        CHECK(pixels_that_differ(shown, Image(shown.w, shown.h, shown.at(0, 0))) > 1000);
+        // The preview beside it keeps its frame and its ship.
+        CHECK(pixels_that_differ(lev_picture(second->hwnd()), talon) == 0);
+        if (i == 0) {
+            first_logo = shown;
+            click(order.hwnd(), 333);
+        } else {
+            CHECK(pixels_that_differ(shown, *first_logo) == 0);
+        }
+    }
+    CHECK(r.todos.empty());
+}
+
+TEST_CASE("dialogs win32: a logo that does not load is tried once per dialog, and that dialog logs it") {
+    namespace fs = std::filesystem;
+    Rig r;
+    if (!r.ok()) return;
+    const fs::path dir = fs::temp_directory_path() / "is_dialogs_no_logo";  // without ISPACE.DLL
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    fs::copy_file(r.dir / "ENG_LANG.DLL", dir / "ENG_LANG.DLL");
+    {
+        const is::assets::AssetStore store(dir);
+        r.ini.set_int(is::settings::kRegistrationSection, kSerialKey, 7);  // no IGRAPHIC.DLL is read
+        std::vector<std::string> second;
+        Env env = r.env;
+        env.store = &store;
+        Order a(env);
+        REQUIRE(a.create_modeless() != nullptr);
+        // What lies under the window, which erases nothing: the dialog, not the class's black brush.
+        const Image bare = lev_picture(a.hwnd());
+        CHECK(pixels_that_differ(bare, Image(bare.w, bare.h)) > 1000);
+        CHECK(pixels_that_differ(lev_picture(a.hwnd()), bare) == 0);
+        REQUIRE(r.todos.size() == 1);
+        CHECK(r.todos[0].find("Order logo: ") == 0);
+        env.todo = [&second](const std::string& w, const char*) { second.push_back(w); };
+        Order b(env);
+        REQUIRE(b.create_modeless() != nullptr);
+        lev_picture(b.hwnd());
+        CHECK(second.size() == 1);
+        CHECK(r.todos.size() == 1);
+        // With the whole game: the logo's computed picture over the same ground.
+        Order c(r.env);
+        REQUIRE(c.create_modeless() != nullptr);
+        Image want = bare;
+        paint_logo(want, order_logo(r.store->sprite(300, is::assets::kGameDll)));
+        CHECK(pixels_that_differ(lev_picture(c.hwnd()), want) == 0);
+        CHECK(pixels_that_differ(bare, want) > 1000);
+    }
+    fs::remove_all(dir);
+}
+
+namespace {
+// A dialog with an owner-draw list whose WM_MEASUREITEM fails: the list sends it before
+// WM_INITDIALOG.
+class FailingMeasure final : public Dialog {
+public:
+    explicit FailingMeasure(Env& env) : Dialog(env, 194) {}  // the Ambulance Options' template
+    int measured = 0;
+
+protected:
+    void init() override {}
+    bool message(UINT msg, WPARAM, LPARAM, INT_PTR&) override {
+        if (msg != WM_MEASUREITEM) return false;
+        CHECK(hwnd() == nullptr);
+        ++measured;
+        throw std::runtime_error("measure");
+    }
+};
+}  // namespace
+
+TEST_CASE("dialogs win32: an exception before WM_INITDIALOG is logged by the dialog it came from") {
+    Rig r;
+    if (!r.ok()) return;
+    std::vector<std::string> second;
+    Env env = r.env;
+    env.todo = [&second](const std::string& w, const char* address) { second.push_back(w + " " + address); };
+    FailingMeasure a(r.env);
+    REQUIRE(a.create_modeless() != nullptr);
+    REQUIRE(a.measured > 0);
+    CHECK(r.todos == std::vector<std::string>(static_cast<std::size_t>(a.measured), "dialog exception: measure"));
+    r.todos.clear();
+    FailingMeasure b(env);
+    REQUIRE(b.create_modeless() != nullptr);
+    CHECK(r.todos.empty());
+    CHECK(second == std::vector<std::string>(static_cast<std::size_t>(b.measured),
+                                             "dialog exception: measure ISPACE.DLL seg10"));
 }
 #endif
 

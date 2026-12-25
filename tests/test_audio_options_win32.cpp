@@ -35,6 +35,7 @@ struct Rig {
     std::unique_ptr<is::assets::AssetStore> store;
     is::settings::IniFile ini{std::filesystem::temp_directory_path() / "is_audio_options_test.ini"};
     OptionsEnv env;
+    OptionsSession session;
     std::vector<is::audio::Settings> rereads;
     std::vector<int> sounds;
     int restarts = 0;
@@ -76,7 +77,7 @@ struct Rig {
         set("Quick", "2");
         set("Complex", "1");
         set("Size", "1");
-        load_live_settings(ini);
+        load_live_settings(session, ini);
     }
 };
 
@@ -98,7 +99,7 @@ std::wstring text(HWND d, int id) {
 TEST_CASE("audio options win32: Audio Options #999 fills and OK") {
     Rig r;
     if (!r.ok()) return;
-    AudioDialog d(r.env);
+    AudioDialog d(r.env, r.session);
     HWND h = d.create_modeless();
     REQUIRE(h != nullptr);
     CHECK(count(h, aud::kMixChannels) == 8);
@@ -120,7 +121,7 @@ TEST_CASE("audio options win32: Audio Options #999 fills and OK") {
     // The balance bar moves FXMusic in memory and recomputes the volumes.
     SendMessageW(h, WM_HSCROLL, MAKEWPARAM(SB_LINEDOWN, 0),
                  reinterpret_cast<LPARAM>(GetDlgItem(h, aud::kBalanceBar)));
-    CHECK(live_settings().fx_music == 31);
+    CHECK(r.session.live.fx_music == 31);
     REQUIRE(!r.rereads.empty());
     CHECK(r.rereads.back().fx_music == 31);
 
@@ -150,13 +151,13 @@ TEST_CASE("audio options win32: Mix Channels follows the session count") {
     r.env.audio_ok = [&](const is::audio::Settings& s) { oks.push_back(s); };
     {
         r.env.channels = [] { return 2; };
-        AudioDialog d(r.env);
+        AudioDialog d(r.env, r.session);
         HWND h = d.create_modeless();
         REQUIRE(h != nullptr);
         CHECK(sel(h, aud::kMixChannels) == 1);  // the session's 2, not the INI's 6
     }
     r.env.channels = [] { return 0; };
-    AudioDialog d(r.env);
+    AudioDialog d(r.env, r.session);
     HWND h = d.create_modeless();
     REQUIRE(h != nullptr);
     CHECK(sel(h, aud::kMixChannels) == CB_ERR);
@@ -175,13 +176,13 @@ TEST_CASE("audio options win32: ordinal 10 command 0 opens Options or says it is
     doortest::FakeDialogDoor door;
     r.env.dialogs = &door;
     door.results = {1};
-    CHECK(options_ordinal10(r.env) == 1);
+    CHECK(options_ordinal10(r.env, r.session) == 1);
     CHECK(door.dialogs == std::vector<int>{100});
     CHECK(door.boxes.empty());
     CHECK(r.sounds == std::vector<int>{0x6e, 0x13});
-    OptionsDialog open(r.env);
+    OptionsDialog open(r.env, r.session);
     REQUIRE(open.create_modeless());
-    CHECK(options_ordinal10(r.env) == 0);
+    CHECK(options_ordinal10(r.env, r.session) == 0);
     CHECK(door.dialogs.size() == 1);
     REQUIRE(door.boxes.size() == 1);
     CHECK(door.boxes[0].name == std::string("options-in-use"));
@@ -191,13 +192,52 @@ TEST_CASE("audio options win32: ordinal 10 command 0 opens Options or says it is
     CHECK(door.boxes[0].flags == (MB_OK | MB_ICONEXCLAMATION));
 }
 
+// What ISPACE.DLL keeps between the dialogs lies in the session a dialog is given, so it outlives the
+// dialog and reaches no other session.
+TEST_CASE("audio options win32: a session keeps its settings and its open dialog between the dialogs") {
+    Rig r;
+    if (!r.ok()) return;
+    OptionsSession other;
+    {
+        AudioDialog d(r.env, r.session);
+        HWND h = d.create_modeless();
+        REQUIRE(h != nullptr);
+        SendMessageW(h, WM_HSCROLL, MAKEWPARAM(SB_LINEDOWN, 0),
+                     reinterpret_cast<LPARAM>(GetDlgItem(h, aud::kBalanceBar)));
+        SendMessageW(h, WM_COMMAND, MAKEWPARAM(aud::kCancel, BN_CLICKED), 0);
+        CHECK(d.ended());
+    }
+    CHECK(r.session.live.fx_music == 31);  // moved on the bar, kept after Cancel
+    CHECK(r.ini.get_int(is::settings::kGameSection, "FXMusic", 0) == 30);
+    CHECK_FALSE(other.loaded);
+    {
+        AudioDialog d(r.env, r.session);
+        HWND h = d.create_modeless();
+        REQUIRE(h != nullptr);
+        CHECK(GetScrollPos(GetDlgItem(h, aud::kBalanceBar), SB_CTL) == 31);  // not read again
+        AudioDialog fresh(r.env, other);
+        HWND f = fresh.create_modeless();
+        REQUIRE(f != nullptr);
+        CHECK(other.loaded);  // the first dialog of a session reads the INI
+        CHECK(GetScrollPos(GetDlgItem(f, aud::kBalanceBar), SB_CTL) == 30);
+    }
+    {
+        OptionsDialog d(r.env, r.session);
+        REQUIRE(d.create_modeless() != nullptr);
+        CHECK(r.session.open_dialog == d.hwnd());
+        CHECK_FALSE(OptionsDialog::open(other));
+    }
+    CHECK_FALSE(OptionsDialog::open(r.session));
+    CHECK(r.session.live.fx_music == 31);
+}
+
 TEST_CASE("audio options win32: Options #100 fills, bars and OK") {
     Rig r;
     if (!r.ok()) return;
-    OptionsDialog d(r.env);
+    OptionsDialog d(r.env, r.session);
     HWND h = d.create_modeless();
     REQUIRE(h != nullptr);
-    CHECK(OptionsDialog::open());
+    CHECK(OptionsDialog::open(r.session));
     CHECK(count(h, opt::kSoundSystem) == 4);
     CHECK(item(h, opt::kSoundSystem, 0) == L"No Sound");
     CHECK(item(h, opt::kSoundSystem, 3) == L"3D Dynamic Sound");
@@ -221,7 +261,7 @@ TEST_CASE("audio options win32: Options #100 fills, bars and OK") {
                  reinterpret_cast<LPARAM>(GetDlgItem(h, opt::kVolumeBar)));
     SendMessageW(h, WM_HSCROLL, MAKEWPARAM(SB_ENDSCROLL, 0),
                  reinterpret_cast<LPARAM>(GetDlgItem(h, opt::kVolumeBar)));
-    CHECK(live_settings().sound_volume == 79);
+    CHECK(r.session.live.sound_volume == 79);
     CHECK(r.sounds == std::vector<int>{0x23});
     // Play Speed: SB_TOP is Full Out.
     SendMessageW(h, WM_HSCROLL, MAKEWPARAM(SB_TOP, 0),

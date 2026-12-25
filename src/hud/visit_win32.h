@@ -194,9 +194,9 @@ private:
     int incoming_ = 0;
 };
 
-// The slot through which src/dialogs reaches the program's Options dialog: src/dialogs/dialogs_win32.cpp
-// fills it with dialogs::run_ambulance_options at start-up, src/hud/hooks.cpp calls it (ishud
-// does not link isdialogs, which the link order puts first) [DESIGN].
+// The slot through which the visit reaches the Ambulance Options dialog: install_dialog_hooks
+// (src/dialogs/hooks.cpp) fills it with dialogs::run_ambulance_options, src/hud/hooks.cpp calls it
+// (ishud does not link isdialogs, which the link order puts first) [DESIGN].
 std::function<int(dialogs::AmbulanceEnv&)>& ambulance_dialog_slot();
 
 }  // namespace is::hud

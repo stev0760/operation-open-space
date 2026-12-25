@@ -666,9 +666,9 @@ public:
     void sound_start() override {
         if (sound_started_ || !g.store || !g.ini) return;
         sound_started_ = true;
-        dialogs::load_live_settings(*g.ini);
+        dialogs::load_live_settings(g.dialogs->options, *g.ini);
         // The port's [Port] Music and SoundFont pick the music backend (ADR 0011 decision 3).
-        audio::Settings s = dialogs::live_settings();
+        audio::Settings s = g.dialogs->options.live;
         settings::PortSettings port;
         port.load(*g.ini);
         s.port_music = port.music;
@@ -682,7 +682,7 @@ public:
         // 0 without [ORACLE sound-0002] (M7 s3 fixer).
         if (s.sound_system == -1) {
             const int level = g.sound->capability();
-            dialogs::live_settings().sound_system = level;
+            g.dialogs->options.live.sound_system = level;
             g.ini->set(settings::kGameSection, "SoundSystem", std::to_string(level));
             save_ini();
         }
@@ -810,6 +810,7 @@ App::~App() = default;
 
 void App::make_parts() {
     sound = std::make_unique<audio::SoundSystem>();
+    dialogs = std::make_unique<dialogs::Program>();
     intro = std::make_unique<IntroPart>();
     world_module = std::make_unique<world::WorldModule>();
     hud_module = std::make_unique<hud::HudModule>();

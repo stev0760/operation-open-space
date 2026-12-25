@@ -10,7 +10,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
+
+#include "app/todo_once.h"
+#include "dialogs/audio_options_win32.h"
+#include "intro/intro.h"
 
 namespace is::dialogs {
 
@@ -33,6 +38,22 @@ struct Session {
     std::array<std::array<std::int16_t, 8>, 8> table{};
 };
 Session& session();
+
+// What src/dialogs keeps for the program's whole run. App holds one Program (app.h), made by
+// App::make_parts() and alive to the program's end. It has no constructor written by hand: only
+// then does std::make_unique<Program>() zero the object before its initialisers run, as a static
+// object is.
+struct Program {
+    Session session;             // session() gives it with the World's Size
+    OptionsSession options;      // the Options and Audio Options dialogs'
+    int ship_availability = -1;  // ISPACE.DLL DGROUP:0x1ac; -1: not computed yet
+    std::function<void()> rate_settings;     // set_rate_settings_reader
+    std::unique_ptr<intro::GameStart> flow;  // the intro's side of the game start, made by
+                                             // install_dialog_hooks
+    // Two objects: a text that both files log appears once for each.
+    app::TodoOncePerText flow_todos;  // hooks.cpp's
+    app::TodoOncePerText save_todos;  // save_game_win32.cpp's
+};
 
 // seg10:0x82a2(cmd): ordinal 10 with its arguments and result tail; returns the result.
 int dialog(int cmd);

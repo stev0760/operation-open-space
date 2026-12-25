@@ -23,18 +23,6 @@ namespace is::dialogs {
 
 namespace {
 
-// The LevClass windows paint the frame only while no Order dialog is open (ISPACE.DLL
-// DGROUP:0x1f82 = 0) [BYTES ISPACE.DLL seg10:0x30b9].
-HWND g_order = nullptr;
-// The todo sink of the open dialog, for the LevClass procedure.
-std::function<void(const std::string&, const char*)> g_todo;
-// The slot-0 bitmap of the open dialog (ISPACE.DLL DGROUP:0x157c[0] in DGROUP:0x1588[0]) and the
-// Order logo with its mask (DGROUP:0x1584, DGROUP:0x1586), loaded on the logo's first paint.
-std::optional<ShipBitmap> g_slot;
-std::optional<Logo> g_logo;
-bool g_logo_tried = false;
-const assets::AssetStore* g_store = nullptr;
-
 constexpr const wchar_t* kLevClass = L"LevClass";
 constexpr int kPreviewId = 100;
 
@@ -56,7 +44,7 @@ INT_PTR CALLBACK dialog_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     try {
         return d->handle(h, msg, w, l);
     } catch (const std::exception& x) {
-        if (g_todo) g_todo(std::string("dialog exception: ") + x.what(), "ISPACE.DLL seg10");
+        d->todo(std::string("dialog exception: ") + x.what(), "ISPACE.DLL seg10");
     } catch (...) {
     }
     return FALSE;
@@ -121,12 +109,12 @@ platform::BitmapDc mem_image(HDC ref, const Image& im) {
 // helper seg10:0x2d3c takes StretchBlt for every true-colour source; the port's dialogs draw at
 // the display's depth, so it is always StretchBlt, in COLORONCOLOR, never HALFTONE (shell.md
 // "Ship previews") [DESIGN].
-void paint_slot_window(HWND h) {
+void paint_slot_window(HWND h, const ShipBitmap* slot) {
     const platform::WindowDc d(h);
     PatBlt(d.get(), 3, 3, 90, 90, BLACKNESS);
-    if (g_slot) {
-        const int w = g_slot->w;
-        const platform::BitmapDc m = mem_image(d.get(), g_slot->image);  // released before d
+    if (slot) {
+        const int w = slot->w;
+        const platform::BitmapDc m = mem_image(d.get(), slot->image);  // released before d
         SetStretchBltMode(d.get(), COLORONCOLOR);
         StretchBlt(d.get(), 48 - w, 48 - w, 2 * w, 2 * w, m.dc(), 0, 0, w, w, SRCCOPY);
     }
@@ -138,40 +126,13 @@ void paint_slot_window(HWND h) {
 // Repainting the whole window put the frame back over the description edit 330's text where the
 // two overlap (dialog x 97..99), which the oracle leaves to the edit's last paint (M4 s5, triage
 // M-4; work/world/m4s4/accept/save.md item 7) [ORACLE core-0003].
-void repaint_slot(HWND dialog) {
-    if (HWND p = GetDlgItem(dialog, kPreviewId)) paint_slot_window(p);
+void repaint_slot(HWND dialog, const ShipBitmap* slot) {
+    if (HWND p = GetDlgItem(dialog, kPreviewId)) paint_slot_window(p, slot);
 }
 
-// ISPACE.DLL seg10:0x2f4, the Order logo (shell.md "Game-start dialogs", Logo).
-void paint_logo_window(HWND h) {
-    if (!g_logo && !g_logo_tried) {  // the first paint, while DGROUP:0x1584 is 0
-        g_logo_tried = true;
-        try {
-            if (g_store) g_logo = order_logo(g_store->sprite(300, assets::kGameDll));
-        } catch (const std::exception& x) {
-            if (g_todo) g_todo(std::string("Order logo: ") + x.what(), "ISPACE.DLL seg10:0x30e");
-        }
-    }
-    if (!g_logo) return;
-    // Released in the reverse order of making at the return: the image, the mask, the DC.
-    const platform::WindowDc d(h);
-    // The mask as the monochrome bitmap of ordinal 6, rows padded to 16 bits [REF Win32 SDK
-    // CreateBitmap].
-    const int stride = ((g_logo->w + 15) / 16) * 2;
-    std::vector<std::uint8_t> bits(static_cast<std::size_t>(stride) * g_logo->h, 0);
-    for (int y = 0; y < g_logo->h; ++y)
-        for (int x = 0; x < g_logo->w; ++x)
-            if (g_logo->white(x, y))
-                bits[static_cast<std::size_t>(y) * stride + x / 8] |= static_cast<std::uint8_t>(0x80 >> (x % 8));
-    platform::UniqueBitmap mono(CreateBitmap(g_logo->w, g_logo->h, 1, 1, bits.data()));
-    platform::UniqueDc mask_dc(CreateCompatibleDC(d.get()));
-    const platform::BitmapDc mask(std::move(mask_dc), std::move(mono));  // the mask selected
-    const platform::BitmapDc im = mem_image(d.get(), g_logo->image);
-    SetBkColor(d.get(), RGB(255, 255, 255));
-    SetTextColor(d.get(), RGB(0, 0, 0));
-    BitBlt(d.get(), kLogoX, kLogoY, kLogoW, kLogoH, mask.dc(), 0, 0, SRCAND);
-    BitBlt(d.get(), kLogoX, kLogoY, kLogoW, kLogoH, im.dc(), 0, 0, SRCPAINT);
-}
+// The dialog that made a LevClass window (Dialog::preview makes them all), from the parent's
+// DWLP_USER, where dialog_proc keeps it; null once ~Dialog has cleared that.
+Dialog* dialog_of(HWND lev) { return reinterpret_cast<Dialog*>(GetWindowLongPtrW(GetParent(lev), DWLP_USER)); }
 
 // ISPACE.DLL seg10:0x309c, the LevClass procedure (ordinal 21).
 LRESULT CALLBACK lev_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -180,22 +141,23 @@ LRESULT CALLBACK lev_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         InvalidateRect(h, nullptr, TRUE);  // [BYTES ISPACE.DLL seg10:0x30ac]
         RECT r{};
         GetClientRect(h, &r);
+        Dialog* const dialog = dialog_of(h);
         bool order = false;
         {
             const platform::PaintDc paint(h);  // EndPaint before the slot or the logo is drawn
-            order = g_order != nullptr;
+            order = dialog && dialog->owns_logo_window();
             if (!order) paint_frame(paint.get(), r);
         }
         // seg10:0x2c68 for slot 0; the original also runs it for slot 1, whose window these
         // dialogs never create, so it returns at once [BYTES ISPACE.DLL seg10:0x2c7b].
-        if (!order) paint_slot_window(h);
-        else paint_logo_window(h);
+        if (!order) paint_slot_window(h, dialog ? dialog->preview_picture() : nullptr);
+        else dialog->paint_logo_window(h);
         return 0;
     }
     case WM_ERASEBKGND:
         // The Order dialog registers LevClass with NULL_BRUSH (seg10:0x4250(1)), so the logo
         // window erases nothing [BYTES ISPACE.DLL seg10:0x290 seg10:0x293].
-        if (g_order) return 1;
+        if (const Dialog* dialog = dialog_of(h); dialog && dialog->owns_logo_window()) return 1;
         break;
     case WM_NCPAINT: return 0;  // [BYTES ISPACE.DLL seg10:0x3311]
     case WM_COMMAND:            // posted on to the parent [BYTES ISPACE.DLL seg10:0x3335]
@@ -209,9 +171,9 @@ LRESULT CALLBACK lev_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 // ISPACE.DLL seg10:0x2aac(ship, 0, flags) for slot 0: the slot's bitmap freed, then built for a
 // ship at or above 0 (ispace.md ordinal 10, Ship previews) [BYTES ISPACE.DLL seg10:0x2b0c
 // seg10:0x2b2a].
-void build_preview(const Env& env, const fmt::MasterShp& ships, const fmt::MasterBod& bodies,
-                   int ship, int flags) {
-    g_slot.reset();
+void build_preview(std::optional<ShipBitmap>& slot, const Env& env, const fmt::MasterShp& ships,
+                   const fmt::MasterBod& bodies, int ship, int flags) {
+    slot.reset();
     if (ship < 0 || static_cast<std::size_t>(ship) >= ships.records.size() || !env.store) return;
     const fmt::ShipRecord& s = ships.records[static_cast<std::size_t>(ship)];
     if (s.body >= bodies.records.size()) return;
@@ -222,8 +184,8 @@ void build_preview(const Env& env, const fmt::MasterShp& ships, const fmt::Maste
         return;
     }
     try {
-        g_slot = ship_bitmap(env.store->sprite(b.bitmap_id), b.bitmap_id, s.byte_07, s.byte_08,
-                             b.byte_1a, flags);
+        slot = ship_bitmap(env.store->sprite(b.bitmap_id), b.bitmap_id, s.byte_07, s.byte_08,
+                           b.byte_1a, flags);
     } catch (const std::exception& x) {
         if (env.todo) env.todo(std::string("ship preview: ") + x.what(), "ISPACE.DLL seg5:0x0");
     }
@@ -344,7 +306,6 @@ INT_PTR Dialog::handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
     switch (msg) {
     case WM_INITDIALOG:
         hwnd_ = h;
-        g_todo = env_.todo;
         GetWindowRect(h, &start_rect_);  // taken at init start [BYTES ISPACE.DLL seg10:0x172d]
         // seg9:0x29c0: CreateFont(14, 6, 0, 0, weight, 0, 0, 0, 0, 0, 0, 2, 0x22, "Arial") with
         // weights 0 and 730 [BYTES ISPACE.DLL seg9:0x29e8 seg9:0x2a0f].
@@ -500,7 +461,7 @@ RestoreGame::RestoreGame(Env& env, std::vector<std::string> saves)
     : Dialog(env, kDlgRestoreGame), saves_(std::move(saves)) {}
 
 void RestoreGame::init() {  // ISPACE.DLL seg10:0x1438
-    g_slot.reset();
+    slot_.reset();
     set_fonts();
     load_ships(env_, &ships_, &bodies_);
     add(332, kNewGameEntry);  // [BYTES ISPACE.DLL seg10:0x1535]
@@ -528,8 +489,8 @@ void RestoreGame::fill(int index) {  // ISPACE.DLL seg10:0x1a80
         set_text(269, "?");
         set_text(330, lang(1149));  // "NEW GAME, STARTING AT WAVE 1."
         ship_ = -1;
-        build_preview(env_, ships_, bodies_, -1, 0);  // seg10:0x1b0a
-        repaint_slot(hwnd_);
+        build_preview(slot_, env_, ships_, bodies_, -1, 0);  // seg10:0x1b0a
+        repaint_slot(hwnd_, preview_picture());
         return;
     }
     const std::string name = selected_text(332);
@@ -545,7 +506,7 @@ void RestoreGame::fill(int index) {  // ISPACE.DLL seg10:0x1a80
     Availability a{env_.availability_cache, env_.x5, &ships_, &bodies_};
     ship_ = restore_ship_index(h->ship, a);
     pilot_ = h->pilot;
-    build_preview(env_, ships_, bodies_, ship_, h->preview);  // seg10:0x1c57, header +0x170
+    build_preview(slot_, env_, ships_, bodies_, ship_, h->preview);  // seg10:0x1c57, header +0x170
     set_text(331, h->pilot);
     std::string ship_name;
     if (ship_ >= 0 && static_cast<std::size_t>(ship_) < ships_.records.size())
@@ -561,7 +522,7 @@ void RestoreGame::fill(int index) {  // ISPACE.DLL seg10:0x1a80
                                                     false));
     else
         set_text(330, "");
-    repaint_slot(hwnd_);
+    repaint_slot(hwnd_, preview_picture());
 }
 
 void RestoreGame::command(int id, int code) {  // ISPACE.DLL seg10:0xec2
@@ -619,7 +580,7 @@ std::vector<NewGame::Drive> NewGame::drives_from(nav::Fs& fs,
 }
 
 void NewGame::init() {  // ISPACE.DLL seg10:0x1e7c
-    g_slot.reset();
+    slot_.reset();
     set_fonts();
     load_ships(env_, &ships_, &bodies_);
     const Availability a{env_.availability_cache, env_.x5, &ships_, &bodies_};
@@ -675,8 +636,8 @@ void NewGame::show_ship(const std::string& name) {
         if (env_.ini)
             team = env_.ini->get_string(lang(2279) + "s", team_key(ships_.records[i].team), "", 20);
         set_text(326, team);
-        build_preview(env_, ships_, bodies_, static_cast<int>(i), 0);
-        repaint_slot(hwnd_);
+        build_preview(slot_, env_, ships_, bodies_, static_cast<int>(i), 0);
+        repaint_slot(hwnd_, preview_picture());
         return;
     }
 }
@@ -800,17 +761,40 @@ void Important::command(int id, int) {  // ISPACE.DLL seg10:0x124a
 
 // ---------------------------------------------------------------- Order #693
 
-Order::~Order() {
-    if (g_order == hwnd_) g_order = nullptr;
-    g_logo.reset();
-    g_logo_tried = false;
+// ISPACE.DLL seg10:0x2f4, the Order logo (shell.md "Game-start dialogs", Logo).
+void Order::paint_logo_window(HWND h) {
+    if (!logo_picture_ && !logo_tried_) {  // the first paint, while DGROUP:0x1584 is 0
+        logo_tried_ = true;
+        try {
+            if (env_.store) logo_picture_ = order_logo(env_.store->sprite(300, assets::kGameDll));
+        } catch (const std::exception& x) {
+            todo(std::string("Order logo: ") + x.what(), "ISPACE.DLL seg10:0x30e");
+        }
+    }
+    if (!logo_picture_) return;
+    // Released in the reverse order of making at the return: the image, the mask, the DC.
+    const platform::WindowDc d(h);
+    // The mask as the monochrome bitmap of ordinal 6, rows padded to 16 bits [REF Win32 SDK
+    // CreateBitmap].
+    const int stride = ((logo_picture_->w + 15) / 16) * 2;
+    std::vector<std::uint8_t> bits(static_cast<std::size_t>(stride) * logo_picture_->h, 0);
+    for (int y = 0; y < logo_picture_->h; ++y)
+        for (int x = 0; x < logo_picture_->w; ++x)
+            if (logo_picture_->white(x, y))
+                bits[static_cast<std::size_t>(y) * stride + x / 8] |= static_cast<std::uint8_t>(0x80 >> (x % 8));
+    platform::UniqueBitmap mono(CreateBitmap(logo_picture_->w, logo_picture_->h, 1, 1, bits.data()));
+    platform::UniqueDc mask_dc(CreateCompatibleDC(d.get()));
+    const platform::BitmapDc mask(std::move(mask_dc), std::move(mono));  // the mask selected
+    const platform::BitmapDc im = mem_image(d.get(), logo_picture_->image);
+    SetBkColor(d.get(), RGB(255, 255, 255));
+    SetTextColor(d.get(), RGB(0, 0, 0));
+    BitBlt(d.get(), kLogoX, kLogoY, kLogoW, kLogoH, mask.dc(), 0, 0, SRCAND);
+    BitBlt(d.get(), kLogoX, kLogoY, kLogoW, kLogoH, im.dc(), 0, 0, SRCPAINT);
 }
 
 void Order::init() {  // ISPACE.DLL seg10:0x0
-    g_order = hwnd_;
-    g_store = env_.store;
-    g_logo.reset();  // DGROUP:0x1584 starts at 0: the first paint loads the logo
-    g_logo_tried = false;  // DGROUP:0x1f82; the attempt counter DGROUP:0x1f8e is the code check's
+    logo_picture_.reset();  // DGROUP:0x1584 starts at 0: the first paint loads the logo
+    logo_tried_ = false;  // DGROUP:0x1f82; the attempt counter DGROUP:0x1f8e is the code check's
     // seg10:0x5dfe(hDlg, 0): the serial record, regenerated by seg10:0x492 when its counter is
     // above 8 or its serial 0, shown with ltoa in static 700, then the focus to edit 701.
     show_serial(false);
@@ -886,9 +870,8 @@ void Order::show_serial(bool bump) {  // ISPACE.DLL seg10:0x5dfe(hDlg, bump)
 void Order::cleanup(int result) {  // ISPACE.DLL seg10:0x78e's cleanup
     if (logo_ && IsWindow(logo_)) DestroyWindow(logo_);
     logo_ = nullptr;
-    g_order = nullptr;
-    g_logo.reset();
-    g_logo_tried = false;
+    logo_picture_.reset();
+    logo_tried_ = false;
     end(result);
 }
 
@@ -988,16 +971,4 @@ int ordinal10(Env& env, int cmd) {
 }
 
 }  // namespace is::dialogs
-
-// M4 s3 VISIT: the Ambulance Options dialog reaches the program through the HUD's slot
-// (src/hud/visit_win32.h): ishud does not link isdialogs, and this object is linked into every
-// program that opens a dialog, so its initialiser fills the slot at start-up [DESIGN].
-#include "dialogs/ambulance_options_win32.h"
-#include "hud/visit_win32.h"
-namespace {
-const bool g_ambulance_dialog_registered = [] {
-    is::hud::ambulance_dialog_slot() = [](is::dialogs::AmbulanceEnv& a) { return is::dialogs::run_ambulance_options(a); };
-    return true;
-}();
-}  // namespace
 #endif
