@@ -47,9 +47,11 @@
 #include "gfx/gfx_win32.h"
 #include "world/flight_hooks.h"  // install_flight_hooks (M3 stage 2, flight)
 #include "world/hooks.h"
+#include "world/module_win32.h"
 #include "world/rescale.h"
 #include "world/visit.h"  // the state-6 pace inputs (M4 s3 fixer)
 #include "hud/hooks.h"  // install_hud_hooks (M3 stage 2, the HUD)
+#include "hud/module_win32.h"
 #include "hud/wave_win32.h"   // release_wave
 
 namespace is::app {
@@ -808,6 +810,8 @@ App::~App() = default;
 
 void App::make_parts() {
     intro = std::make_unique<IntroPart>();
+    world_module = std::make_unique<world::WorldModule>();
+    hud_module = std::make_unique<hud::HudModule>();
 }
 
 namespace {
