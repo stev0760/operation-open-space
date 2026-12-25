@@ -21,7 +21,8 @@ namespace is::world {
 
 namespace {
 
-// The one-time logs, one flag per site.
+// The one-time logs, one flag for each kind of line: the first place that meets it logs its own
+// address, the other places stay silent.
 struct OrdersLogOnce {
     LogOnce ship, last, team, hurt;
     LogOnce defenders, cloak, shield, notice, sound;

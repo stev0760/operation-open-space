@@ -10,7 +10,8 @@
 
 namespace is::world {
 
-// The one-time logs, one flag per site.
+// The one-time logs, one flag for each kind of line: the first place that meets it logs its own
+// address, the other places stay silent.
 struct PilotLogOnce {
     base::LogOnce obj, ship, grudge, last, divisor;
     base::LogOnce design, relation, strength, team, message;

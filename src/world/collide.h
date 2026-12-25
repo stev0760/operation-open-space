@@ -359,9 +359,11 @@ std::int16_t kill_points(int pool);
 std::int16_t kill_weight(int pool);
 
 // Record access with the port's guard: an index outside the storage reads and writes a scratch
-// record, where the original reads past its block; each guard logs once (world.h guard_todo)
-// [DESIGN ADR 0016 decision 2].
+// record, where the original reads past its block; a World that is only read gives a record that is
+// always 0. Each guard logs once (world.h guard_todo) [DESIGN ADR 0016 decision 2].
 ObjectRecord& obj(World& w, int pool, int rec);
+const ObjectRecord& obj(const World& w, int pool, int rec);
 ShipRecord& ship_at(World& w, int i);
+const ShipRecord& ship_at(const World& w, int i);
 
 }  // namespace is::world

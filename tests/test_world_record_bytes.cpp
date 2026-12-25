@@ -2,6 +2,7 @@
 // families built on it: inside the record they read and write the members' bytes; outside it a
 // read is 0, a write is lost and the record that follows is untouched [DESIGN ADR 0016
 // decision 2].
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -51,7 +52,17 @@ struct Three {
 
 const int kShipSize = static_cast<int>(sizeof(ShipRecord));
 
+// A record type of one test case alone, so that no other can have used up its guard's one line.
+struct OwnRecord {
+    std::array<std::uint8_t, 4> b{};
+};
+
 }  // namespace
+
+namespace is::world {
+template <>
+inline constexpr const char* kRecordHome<OwnRecord> = "the record of a test";
+}  // namespace is::world
 
 TEST_CASE("record bytes: the bound of each width") {
     CHECK(in_record<ShipRecord>(0, 1));
@@ -141,7 +152,7 @@ TEST_CASE("record bytes: the roster record's byte at every offset, inside and ou
         CHECK(t.neighbours_zero());
     }
     // One line for the record type, whatever the number of accesses (none if an earlier test case
-    // of this run used the flag up).
+    // of this run used the flag up; that the line comes at all is the last case's to show).
     CHECK(log.lines.size() <= 1);
 }
 
@@ -223,4 +234,16 @@ TEST_CASE("record bytes: a guard logs once per record type, with the table's add
     CHECK(ship <= 1);
     CHECK(pod <= 1);
     CHECK(record_word(p, 0x32) == 0);  // the last word of a zeroed pod record, inside it
+    // A type that nothing has used before: no line inside the record, then exactly one.
+    OwnRecord own;
+    set_record_byte(own, 3, 7);
+    CHECK(record_byte(own, 3) == 7);
+    const auto own_lines = [&log] {
+        return std::count(log.lines.begin(), log.lines.end(), "an offset outside the record reads 0 and loses the write the record of a test");
+    };
+    CHECK(own_lines() == 0);
+    CHECK(record_byte(own, 4) == 0);
+    CHECK(own_lines() == 1);
+    set_record_byte(own, -1, 7);
+    CHECK(own_lines() == 1);
 }

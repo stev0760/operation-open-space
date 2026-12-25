@@ -44,22 +44,43 @@ void set_amb_state(CollideCtx& x, std::int16_t v) {
 
 // ---- record access
 
-ObjectRecord& obj(World& w, int pool, int rec) {
+namespace {
+// Whether the pools hold record (pool, rec), and whether i is one of the eight ships; an index
+// outside is logged once.
+bool in_pools(const World& w, int pool, int rec) {
     if (pool < 0 || pool >= kPoolCount || rec < 0 || rec >= w.pools.records(pool)) {
         static LogOnce once;
         guard_todo(once, "an object record outside its pool reads a scratch record", "DGROUP:0x1df8");
-        return guard_scratch(w).contact_object = ObjectRecord{};
+        return false;
     }
-    return w.pools.rec(pool, rec);
+    return true;
 }
-
-ShipRecord& ship_at(World& w, int i) {
+bool in_ship_table(int i) {
     if (i < 0 || i >= kShipCount) {
         static LogOnce once;
         guard_todo(once, "a ship record outside the eight reads a scratch record", "DGROUP:0x7090");
-        return guard_scratch(w).contact_ship = ShipRecord{};
+        return false;
     }
+    return true;
+}
+}  // namespace
+
+ObjectRecord& obj(World& w, int pool, int rec) {
+    if (!in_pools(w, pool, rec)) return guard_scratch(w).contact_object = ObjectRecord{};
+    return w.pools.rec(pool, rec);
+}
+const ObjectRecord& obj(const World& w, int pool, int rec) {
+    static const ObjectRecord zero{};
+    return in_pools(w, pool, rec) ? w.pools.rec(pool, rec) : zero;
+}
+
+ShipRecord& ship_at(World& w, int i) {
+    if (!in_ship_table(i)) return guard_scratch(w).contact_ship = ShipRecord{};
     return w.ships[static_cast<std::size_t>(i)];
+}
+const ShipRecord& ship_at(const World& w, int i) {
+    static const ShipRecord zero{};
+    return in_ship_table(i) ? w.ships[static_cast<std::size_t>(i)] : zero;
 }
 
 DamageDesign design_from_world(const World& w, int n) {

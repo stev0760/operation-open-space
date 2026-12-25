@@ -13,7 +13,8 @@ namespace is::base {
 
 using GuardTodo = std::function<void(const std::string& what, const char* address)>;
 
-// One site's log-once flag. It reaches nothing but a log call, so it may stay static.
+// A log-once flag, one site's own or shared by several, of which the first to use it logs. It reaches
+// nothing but a log call, so it may stay static.
 class LogOnce {
 public:
     // True on the first call only.

@@ -602,39 +602,6 @@ void set_last_build(World& w, int i, const SheetBuild& b) {
 
 // ---- the ships' image slots across waves (M5 s3 ENTRY)
 
-ShipSlotSnapshot snapshot_ship_slots(const World& w, const ImageSlotTable& images) {
-    ShipSlotSnapshot sn;
-    const ShipSheets& sh = ship_sheets(w);
-    for (int j = 0; j < kShipCount; ++j) {
-        const auto u = static_cast<std::size_t>(j);
-        sn.dc[u] = images[static_cast<std::size_t>(kShipImageSlotBase + j)];
-        sn.px[u] = sh.px[u];
-        sn.has[u] = sh.has[u];
-        sn.req[u] = sh.req[u];
-        sn.has_req[u] = sh.has_req[u];
-        sn.last[u] = sh.last[u];
-        sn.has_last[u] = sh.has_last[u];
-    }
-    sn.taken = true;
-    return sn;
-}
-
-void take_ship_slot(World& w, ImageSlotTable& images, const ShipSlotSnapshot& saved, int to, int from) {
-    if (!ship_ok(to) || !ship_ok(from)) return;
-    const auto t = static_cast<std::size_t>(to), f = static_cast<std::size_t>(from);
-    // [BYTES seg14:0x9a0-0x9c7]: DGROUP:0x39e8, 0x3ad0, 0x3974 and 0x3a5c + 2·(0x28 + to), from
-    // the words seg14:0x0 saved at its entry ([bp-0xb8], [bp-0xc8], [bp-0xd8], [bp-0xe8]).
-    images[static_cast<std::size_t>(kShipImageSlotBase + to)] = saved.dc[f];
-    ShipSheets& sh = ship_sheets(w);
-    sh.px[t] = saved.px[f];
-    sh.has[t] = saved.has[f];
-    sh.req[t] = saved.req[f];
-    sh.req[t].slot = kShipImageSlotBase + to;
-    sh.has_req[t] = saved.has_req[f];
-    sh.last[t] = saved.last[f];
-    sh.has_last[t] = saved.has_last[f];
-}
-
 void zero_ship_slot(World& w, ImageSlotTable& images, int j) {
     if (!ship_ok(j)) return;
     // [BYTES seg14:0x9d1-0x9df]: the four words 0, nothing deleted.
@@ -697,7 +664,9 @@ void ShipSlotCache::set_words(World& w, ImageSlotTable& images, int k, std::uint
         zero_ship_slot(w, images, k);  // [BYTES seg14:0x9d1-0x9df]
         return;
     }
-    // [BYTES seg14:0x9a0-0x9c7]: the four words of the old slot into slot k.
+    // [BYTES seg14:0x9a0-0x9c7]: slot k's four words DGROUP:0x39e8, 0x3ad0, 0x3974 and 0x3a5c
+    // + 2·(0x28 + k) take the old slot's, which seg14:0x0 saved at its entry ([bp-0xb8], [bp-0xc8],
+    // [bp-0xd8], [bp-0xe8]).
     images[static_cast<std::size_t>(kShipImageSlotBase + k)] = dc;
     ShipSheets& sh = ship_sheets(w);
     const auto u = static_cast<std::size_t>(k);
@@ -727,8 +696,6 @@ void ShipSlotCache::free(World& w, Blitter& out, ImageSlotTable& images, int j) 
             break;
         }
 }
-
-void ShipSlotCache::clear() { by_dc_.clear(); }
 
 const SheetRequest* sheet_request(const World& w, int i) {
     if (!ship_ok(i) || !ship_sheets(w).has_req[static_cast<std::size_t>(i)]) return nullptr;

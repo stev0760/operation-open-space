@@ -77,7 +77,7 @@ void pod_destroyed(World& w, int pool, int rec, const PodDestroyOut& d) {
     }
     // Pool 6 (a WILDCARD fruit): the missile entry's age = W(its weapon)+0x1e, then its weapon
     // -1, the weapon read before the store (work/analysis/m4/s7-fuel.md section 5, verified
-    // claim 43; the words are collide.h weapon_word's, the program's table) [BYTES
+    // claim 43; the words are collide.h weapon_word's, the World's table) [BYTES
     // seg12:0x6ac5-0x6adc] (M4 s7 FUEL).
     if (pool == 6) {
         MissileSlot& e = w.pools.missile(rec);

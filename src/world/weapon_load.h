@@ -53,8 +53,8 @@ WeaponLoad load_weapon(World& wd, const WeaponWords& W, int ship, int w, const W
 void set_weapon_image(World& w, WeaponImageHook hook);
 const WeaponImageHook& weapon_image(const World& w);
 
-// seg12:0x6d64 on the program's state: the World given, the weapon words of missile_state()
-// and the hook of set_weapon_image.
+// seg12:0x6d64 on the World's own state: the weapon words of missile_state() and the hook of
+// set_weapon_image.
 WeaponLoad load_weapon_program(World& wd, int ship, int w);
 
 }  // namespace is::world

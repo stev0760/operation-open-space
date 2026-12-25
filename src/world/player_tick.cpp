@@ -14,7 +14,8 @@ namespace is::world {
 
 namespace {
 
-// The one-time logs: one flag per site.
+// The one-time logs, one flag for each kind of line: the first place that meets it logs its own
+// address, the other places stay silent.
 struct PlayerTickLogOnce {
     LogOnce player, ship, object, pool;
     LogOnce wave_event, duel_tank_respawn, mirror, player_estimate;

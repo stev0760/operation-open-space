@@ -5,6 +5,7 @@
 // (team 0, the player's), 2 the Platypus (FUZZY ONES, team 2), 3 a Pirate (team 3).
 #include <array>
 #include <cstdint>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -605,21 +606,17 @@ TEST_CASE("The Strategy player: the request record, the answer and the deferred 
     CHECK(r.cw.req_time == 0u);
 }
 
-TEST_CASE("The keys: Ctrl, Alt and neither call the bytes' routines in order (seg11:0x6f20-0x7130)") {
+TEST_CASE("The Strategy keys do nothing in Action mode [BYTES seg13:0xa186-0xa5c0]") {
     Rig r;
     r.target(0, 0, 1);
     r.w.pools.set_in_use(0, 3);
     r.host.rel[1][0] = 120;
-    key_a(r.c, false, false);  // Action mode: seg13:0xa186 returns at once
+    const ShipTable before = r.w.ships;
+    for (const auto key : {strategy_attack, strategy_capture, strategy_exit, strategy_gas, strategy_help, strategy_needs}) key(r.c);
     CHECK(r.host.msgs.empty());
-    CHECK(r.p(1).order() == 0);
-    key_a(r.c, true, false);
-    CHECK(r.p(1).order() == 2);
-    Rig q;
-    q.target(0, 14, 2);
-    key_f(q.c, false, true);  // F without Ctrl: nothing
-    CHECK(q.host.msgs.empty());
-    key_e(q.c, true, false);
-    CHECK(q.host.msgs == std::vector<Msg>{{0, 7, 0, 0x32}});
+    CHECK(std::memcmp(&r.w.ships, &before, sizeof before) == 0);
+    r.g.play_mode = 1;  // Strategy mode: the last of them gives the player's ship an order
+    strategy_needs(r.c);
+    CHECK(r.p(0).order() == 0x0d);
 }
 

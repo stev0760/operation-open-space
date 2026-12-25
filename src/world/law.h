@@ -111,7 +111,7 @@ void warrant_check(LawCtx& c);
 LawHost& program_law_host(World& w);
 // Makes it, for world_parts.cpp.
 std::unique_ptr<LawHost> make_law_host(World& w);
-// A LawCtx on the program's words (contact_words(), cheat_state()) for World w.
+// A LawCtx on w's own words (contact_words(), cheat_state()).
 LawCtx program_law_ctx(World& w);
 
 // The entry points on the program's World (the other tracks bind these).

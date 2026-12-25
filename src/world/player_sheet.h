@@ -265,21 +265,7 @@ void set_last_build(World& w, int i, const SheetBuild& b);
 // cache across waves; s3-roster-verify.md claims 56, 57, O14) (M5 s3 ENTRY). The slot table is
 // the DC word of slot 0x28 + j; the port's copies (sheet_copy, sheet_request, last_build) go with
 // the slot's words [DESIGN].
-struct ShipSlotSnapshot {
-    bool taken = false;
-    std::array<std::uint16_t, 8> dc{};  // DGROUP:0x3a38 + 2j as seg14:0x0 saved it [BYTES seg14:0x1f9-0x223]
-    std::array<SheetPixels, 8> px{};
-    std::array<bool, 8> has{};
-    std::array<SheetRequest, 8> req{};
-    std::array<bool, 8> has_req{};
-    std::array<SheetBuild, 8> last{};
-    std::array<bool, 8> has_last{};
-};
-// The words of slots 0x28 ... 0x2f and the port's copies, at seg14:0x0's entry.
-ShipSlotSnapshot snapshot_ship_slots(const World& w, const ImageSlotTable& images);
-// seg14:0x9a0-0x9c7: slot 0x28 + `to` takes the saved four words of slot 0x28 + `from` (the
-// ship kept its roster index and moves to a new slot); the copies follow.
-void take_ship_slot(World& w, ImageSlotTable& images, const ShipSlotSnapshot& saved, int to, int from);
+
 // seg14:0x9d1-0x9df: slot 0x28 + j's words zeroed without a free (its DC moved to another slot).
 void zero_ship_slot(World& w, ImageSlotTable& images, int j);
 // seg10:0x1eb6(j, ...): slot 0x28 + j freed when its DC word is not 0; it reads only its first
@@ -301,7 +287,6 @@ public:
     std::uint16_t words(const World& w, const ImageSlotTable& images, int j);
     void set_words(World& w, ImageSlotTable& images, int k, std::uint16_t dc);
     void free(World& w, Blitter& out, ImageSlotTable& images, int j);
-    void clear();
 
 private:
     struct Copies {

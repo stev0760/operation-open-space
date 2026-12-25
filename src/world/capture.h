@@ -74,7 +74,7 @@ public:
     // reaches it through UpdateHost::pod_dissolve, the default does nothing.
     virtual void pod_dissolve(int pool, int rec) { (void)pool, (void)rec; }
     // seg12:0x6d64(ship, weapon): a pod's weapon into a new slot, weapon_load.h load_weapon on
-    // the program's weapon words and seg10:0x533a hook (weapon_load.h load_weapon_program)
+    // the World's weapon words and seg10:0x533a hook (weapon_load.h load_weapon_program)
     // [BYTES seg13:0x1e4e seg12:0x6d64-0x6de9] (M4 s5 WEAPONS).
     virtual void load_weapon(World& w, int ship, int weapon) { load_weapon_program(w, ship, weapon); }
 };

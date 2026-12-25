@@ -13,6 +13,8 @@
 #include <array>
 #include <cstdint>
 
+#include "world/records.h"
+
 namespace is::world {
 
 class World;
@@ -75,7 +77,7 @@ struct DesignBody {
 const DesignBody& design_body(const World& w, int n);
 void set_design_body(World& w, int n, std::int8_t wing_band, std::int8_t barrel_x, std::int8_t barrel_y);
 
-constexpr int kDesigns = 8;  // kShipCount: one design per ship slot [DESIGN]
+constexpr int kDesigns = kShipCount;  // one design for each ship slot [DESIGN]
 // The store of both. Code outside design_words.cpp uses the functions above, which check n.
 struct DesignStore {
     std::array<DesignWordSet, kDesigns> words{};

@@ -29,6 +29,7 @@
 #include "world/pilot_tick.h"
 #include "world/relations.h"
 #include "world/roster_build.h"
+#include "world/shots.h"
 #include "world/tether.h"
 #include "world/update.h"
 
@@ -253,4 +254,23 @@ TEST_CASE("guard scratch: a reference reads 0 at each access and loses what was 
     check_zeroed([&](Rig& r) -> auto& { return ship_or_zero<ThinkScratch>(r.pilot, -1, once, "a test"); });
     check_zeroed([](Rig& r) -> auto& { return r.pilot.obj(-1, 0); });
     check_zeroed([](Rig& r) -> auto& { return team_word(r.w, 0, -1); });
+}
+
+TEST_CASE("guard scratch: a World that is only read gives 0 for an index outside and is not written") {
+    Rig r;
+    const World& w = r.w;
+    CHECK(count_bytes(ship_at(w, kShipCount), 0) == sizeof(ShipRecord));
+    CHECK(count_bytes(obj(w, kPoolRocks, 99), 0) == sizeof(ObjectRecord));
+    // The routines that read a World by these.
+    r.w.ships[0].attitude[1] = 40;
+    r.w.last_ship = 9;
+    CHECK(ship_team(w, 9) == design_team(w, 0));
+    (void)relation(w, 9, 0);
+    (void)relation(w, 0, 9);
+    CHECK(strength_ratio(w, 9, 9) == 0);
+    CHECK(ShotHost{}.design_mass(w, kPoolRocks, 99) == 0);
+    CHECK(touched(r.w) == "");
+    // An index inside is the World's own record.
+    CHECK(&ship_at(w, 3) == &r.w.ships[3]);
+    CHECK(&obj(w, kPoolShips, 3) == &r.w.pools.rec(kPoolShips, 3));
 }

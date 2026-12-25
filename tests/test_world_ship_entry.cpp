@@ -437,47 +437,7 @@ TEST_CASE("call-in: kind 3 sends message 0x67 and sets the -300 attitude") {
     CHECK(logged(h, "ship_reaction 2 14 0 13"));
 }
 
-// ---- the image slots across waves (seg14:0x96c-0x9e3, seg10:0x1eb6)
-
-TEST_CASE("ship slots: a kept ship's sheet moves with its words, the old slot is zeroed, the rest freed") {
-    RecordingBlitter out;
-    ImageSlotTable images{};
-    World w;
-    SheetPixels a;
-    a.w = 2;
-    a.h = 1;
-    a.index = {1, 2};
-    images[kShipImageSlotBase + 1] = 0x501;
-    images[kShipImageSlotBase + 2] = 0x502;
-    images[kShipImageSlotBase + 3] = 0x503;
-    set_sheet_copy(w, 2, a);
-    const ShipSlotSnapshot sn = snapshot_ship_slots(w, images);
-    // The ship of old slot 2 is new slot 1: slot 1 takes slot 2's saved words [BYTES seg14:0x9a0-0x9c7],
-    // slot 2's current DC is still its saved one, so its words are zeroed [BYTES seg14:0x9cb-0x9df].
-    take_ship_slot(w, images, sn, 1, 2);
-    CHECK(images[kShipImageSlotBase + 1] == 0x502);
-    if (images[kShipImageSlotBase + 2] == sn.dc[2]) zero_ship_slot(w, images, 2);
-    CHECK(images[kShipImageSlotBase + 2] == kDcNone);
-    REQUIRE(sheet_copy(w, 1) != nullptr);
-    CHECK(sheet_copy(w, 1)->index == a.index);
-    CHECK(sheet_copy(w, 2) == nullptr);
-    // Slot 3 beyond the new count is freed [BYTES seg14:0xa07-0xa1d seg10:0x1eb6-0x1f27]
-    free_ship_slot(w, out, images, 3);
-    CHECK(images[kShipImageSlotBase + 3] == kDcNone);
-    REQUIRE(out.deleted.size() == 1);
-    CHECK(out.deleted[0] == 0x503);
-    // An empty slot frees nothing [BYTES seg10:0x1ed1-0x1ed6]
-    free_ship_slot(w, out, images, 3);
-    CHECK(out.deleted.size() == 1);
-    // A swap reads the saved words, not slot 2's present ones
-    images[kShipImageSlotBase + 4] = 0x504;
-    images[kShipImageSlotBase + 5] = 0x505;
-    const ShipSlotSnapshot s2 = snapshot_ship_slots(w, images);
-    take_ship_slot(w, images, s2, 4, 5);
-    take_ship_slot(w, images, s2, 5, 4);
-    CHECK(images[kShipImageSlotBase + 4] == 0x505);
-    CHECK(images[kShipImageSlotBase + 5] == 0x504);
-}
+// ---- a ship's sheet in its image slot
 
 TEST_CASE("ship sheet: a computer ship's sheet in slot 0x28 + i with its +0x3a, +0x5b and roster bytes") {
     RecordingBlitter out;
@@ -634,6 +594,9 @@ TEST_CASE("ship slots: the cache moves a kept ship's copies with its DC, in seg1
     CHECK(images[kShipImageSlotBase + 1] == kDcNone);
     REQUIRE(out.deleted.size() == 1);
     CHECK(out.deleted[0] == 0x601);
+    // An empty slot frees nothing [BYTES seg10:0x1ed1-0x1ed6]
+    cache.free(w, out, images, 1);
+    CHECK(out.deleted.size() == 1);
     // Old slot 2's ship is new slot 1: slot 1 takes saved[2], and slot 2 still holds that DC,
     // so its words are zeroed without a free [BYTES seg14:0x9a0-0x9df]
     cache.set_words(w, images, 1, saved[2]);

@@ -316,10 +316,10 @@ MissileLinks& missile_links(World& w);
 MissileHost& linked_missile_host(World& w);
 // Makes it, for world_parts.cpp.
 std::unique_ptr<MissileHost> make_missile_host(World& w);
-// seg11:0xac86 on the program's state: what the key path calls for WM_KEYUP 0x0d / 'Z' with
+// seg11:0xac86 on the World's state: what the key path calls for WM_KEYUP 0x0d / 'Z' with
 // `PlayMode` = 0 (DISPLAY's src/app routing; the caller tests PlayMode, seg11:0x6e11).
 void fire_weapon_system(World& w, WaveGlobals& g, shell::Rng& rng);
-// seg12:0x0 on the program's state, for UpdateHost::mover(Mover::kMissiles) (CAPTURE's update).
+// seg12:0x0 on the World's state, for UpdateHost::mover(Mover::kMissiles) (CAPTURE's update).
 void move_missiles(World& w, UpdateCtx& u);
 
 }  // namespace is::world

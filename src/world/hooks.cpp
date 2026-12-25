@@ -547,7 +547,7 @@ public:
     void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x19fa] (M5 s5)
         if (wave_links().menu_refresh) wave_links().menu_refresh();
     }
-    // W(weapon)+0x1e from the program's weapon words (collide.h weapon_word) [BYTES seg7:0x1988].
+    // W(weapon)+0x1e from the World's weapon words (collide.h weapon_word) [BYTES seg7:0x1988].
     std::int16_t weapon_lifetime(int weapon) override { return weapon_word(current(), weapon, ww::kLifetime); }
     std::string lang(int id) override { return app::store_string_unlogged(id); }
 };

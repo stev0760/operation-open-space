@@ -84,9 +84,9 @@ struct PlacedSheet {
 //    rebuilt sheet sets object +0x3a = the slot's DC, writes the raw side and gap to roster bytes
 //    +0x7a / +0x7b, or to object +0x22 / +0x24 for a ship without a record whose slot was empty
 //    [BYTES seg14:0x12f5-0x134d], and becomes the slot's last build;
-//  - a kept sheet (a ship that kept its roster index, its slot moved by take_ship_slot, or a later
-//    wave without the flag) takes the slot's last build with the port's copy as drawn
-//    (sheet_copy) and object +0x3a = the slot's DC;
+//  - a kept sheet (a ship that kept its roster index, its slot moved by player_sheet.h
+//    ShipSlotCache::set_words, or a later wave without the flag) takes the slot's last build with
+//    the port's copy as drawn (sheet_copy) and object +0x3a = the slot's DC;
 //  - the weapon images seg10:0x533a of ship i's slots after every path [BYTES seg14:0x13f3-0x1425];
 //  - with a rendered sheet: ship byte +0x5b from the sheet's height, design word +0x04, and
 //    seg10:0x5c42 + seg10:0x5d3c(i) on the World's strip (player_sheet.h

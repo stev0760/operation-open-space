@@ -409,7 +409,7 @@ void WorldPurchaseHost::set_roster_byte(int index, int off, int v) {
 }
 void WorldPurchaseHost::load_weapon(int ship, int w) {
     if (on_load_weapon) return on_load_weapon(ship, w);
-    // seg12:0x6d64 on the World's ship, the program's weapon words and seg10:0x533a hook
+    // seg12:0x6d64 on the World's ship, weapon words and seg10:0x533a hook
     // (weapon_load.h) [BYTES seg16:0x39e2 seg16:0x4021 seg12:0x6d64-0x6de9] (M4 s5 WEAPONS).
     load_weapon_program(w_, ship, w);
 }

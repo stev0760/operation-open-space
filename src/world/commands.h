@@ -1,7 +1,7 @@
 // The player's orders to other ships and the ships' orders to each other (docs/re/pilots.md
 // "Commands"; work/analysis/m5/s4-commands.md sections 0, 1, 1.9, 1.11 and 5 as corrected by
-// s4-commands-verify.md, whose CORRECTED verdicts and Omissions are followed): the key handlers
-// of seg11:0x6b64 for A, C, D, E, F, G, H, S [BYTES seg11:0x6f20-0x7130], the command routines
+// s4-commands-verify.md, whose CORRECTED verdicts and Omissions are followed): the command routines
+// behind the letter keys of seg11:0x6b64 (input.h Command; the decode is input.cpp's key_message),
 // seg13:0x81c2 (help), 0x8570 (attack), 0x8e98 (defend), 0x915c (challenge), 0x9810
 // (self-preserve), 0x9ce0 (capture), 0x9f3e (exit), 0xa01c (get gas), seg13:0x910a, seg13:0x9970,
 // the defenders' seg13:0x9a18 (Alt+A), seg13:0x9ae8 (Alt+H) and the Alt+E loop seg11:0x70bb-0x7113
@@ -116,21 +116,6 @@ void strategy_help(CommandCtx& c);                             // seg13:0xa4f4 (
 void strategy_needs(CommandCtx& c);                            // seg13:0xa568 (S)
 // The pool-2 mover seg8:0x8256 (its head and state 15) is defender_mover.h's (M5 s5).
 
-// --- The key handlers (seg11:0x6b64's WM_KEYDOWN letters) ---------------------------------------
-// ctrl and alt are the decode's flags [bp-0x1c] and [bp-0x1a]: GetKeyState(VK_CONTROL) /
-// GetKeyState(VK_MENU) bit 15, or the menu messages 0x99e / 0x99b [BYTES seg11:0x6cd5-0x6d13].
-// Each calls the routines in the bytes' order; the decode's gate (the player's lock-out, the demo)
-// is input.cpp's.
-void key_a(CommandCtx& c, bool ctrl, bool alt);  // seg11:0x7065
-void key_c(CommandCtx& c, bool ctrl, bool alt);  // seg11:0x7019
-void key_d(CommandCtx& c, bool ctrl, bool alt);  // seg11:0x6f20
-void key_e(CommandCtx& c, bool ctrl, bool alt);  // seg11:0x70a5
-void key_f(CommandCtx& c, bool ctrl, bool alt);  // seg11:0x6feb
-void key_g(CommandCtx& c, bool ctrl, bool alt);  // seg11:0x6fff
-void key_s(CommandCtx& c, bool ctrl, bool alt);  // seg11:0x7033
-// H's decode is ambulance.h ambulance_key (seg11:0x6f7a-0x6fe8); its Ctrl and Alt calls are
-// help_command(P) and defenders_return(P).
-
 // --- The program's entry points (the integrator binds `with_ctx`) -------------------------------
 // The program builds the frame's CommandCtx (program_pilot_ctx, its CommandHost, command_words())
 // and runs f in it; unbound, every entry point logs once and does nothing [DESIGN].
@@ -139,17 +124,9 @@ struct CommandLinks {
 };
 CommandLinks& command_links(World& w);
 
-// The keys on the program's World, for track KEYS (KeyActions).
-void command_key_a(World& w, bool ctrl, bool alt);
-void command_key_c(World& w, bool ctrl, bool alt);
-void command_key_d(World& w, bool ctrl, bool alt);
-void command_key_e(World& w, bool ctrl, bool alt);
-void command_key_f(World& w, bool ctrl, bool alt);
-void command_key_g(World& w, bool ctrl, bool alt);
-void command_key_s(World& w, bool ctrl, bool alt);
+// The entries on a World.
 void command_ctrl_h(World& w, int ship);  // ambulance.h AmbulanceHost::ctrl_h: seg13:0x81c2(ship)
 void command_alt_h(World& w, int ship);   // ambulance.h AmbulanceHost::alt_h: seg13:0x9ae8(ship)
-// The other callers' entries on the program's World.
 void command_challenge(World& w, int ship);         // seg13:0x915c (CollideHost::challenge_command, seg4:0x66e3)
 void command_capture(World& w, int ship);           // seg13:0x9ce0 (PilotHost::capture_command, seg4:0x446e)
 void command_defenders_return(World& w, int ship);  // seg13:0x9ae8 (PilotHost::defenders_return)

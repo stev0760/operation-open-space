@@ -42,6 +42,7 @@
 #include "world/visibility.h"
 #include "world/weapon_load.h"
 #include "world/wildcard.h"
+#include "world/world_parts.h"
 
 using namespace is::world;
 namespace nav = is::nav;
@@ -395,10 +396,14 @@ TEST_CASE("two runs: two games flown in turn, each with its own calls bound, com
     const auto count = [](const Game& game, const std::string& what) {
         return std::count_if(game.calls.begin(), game.calls.end(), [&](const std::string& s) { return s.rfind(what, 0) == 0; });
     };
-    for (const char* what : {"the purchases", "the pool-5 tables", "a weapon's picture", "an icon's picture", "the missiles' sound",
-                             "a missile's end", "seg13:0x4eec", "the call-ins", "the claims"}) {
+    for (const char* what : {"the purchases", "the pool-5 tables", "a weapon's picture", "an icon's picture", "seg13:0x4eec",
+                             "the call-ins", "the claims"}) {
         CAPTURE(what);
         CHECK(count(a, what) > 0);
+    }
+    if (a.ships) {  // without the original's files the player's ship launches nothing
+        CHECK(count(a, "the missiles' sound") > 0);
+        CHECK(count(a, "a missile's end") > 0);
     }
 }
 
@@ -412,6 +417,172 @@ TEST_CASE("two runs: a game without a program is not reached by the calls of one
     const Image beside = play_game(37816);
     CHECK(bound.calls == before);
     check_equal(alone, beside);
+}
+
+namespace {
+
+// The words that the World's modules keep beside its own fields, by name: none of them is made anew
+// with a game or a wave, so what one leaves is there in the next.
+Image module_words(World& w) {
+    Image m;
+    const Shop& s = shop(w);
+    add(m, "to-do flags", std::array<std::uint8_t, 5>{s.basic, s.wing, s.refuel, s.double_guns, s.new_body});
+    add(m, "weapons bought", s.bought);
+    add(m, "weapons sold", s.sold);
+    add(m, "powerups", s.powerup);
+    add(m, "UNIFY", s.unify);
+    add(m, "bill", std::array<std::int32_t, 4>{s.cost, s.credit, s.sold_total, s.weapons});
+    add(m, "served ship's life", s.alive);
+    const AmbulanceState& a = ambulance_state(w);
+    add(m, "ambulance", std::array<std::int16_t, 10>{a.lift_step, a.spin, a.lift, a.cooldown, a.spin_step, a.tick, a.pickup_dist,
+                                                     a.busy, a.w9596, a.pickup_size});
+    add(m, "ambulance's distance and cell", std::array<std::int16_t, 2>{a.dist, a.frame});
+    add(m, "ambulance's last heading", a.prev_heading);
+    add(m, "ambulance's deadline", a.due);
+    add(m, "re-entry's deadline", a.reentry_due);
+    const ContactWords& c = contact_words(w);
+    add(m, "kills", c.killer_waves);
+    add(m, "victims", c.victim_designs);
+    add(m, "arrest", std::array<std::uint32_t, 3>{c.arrest_frame, static_cast<std::uint16_t>(c.arrest_wave), c.current_crime});
+    add(m, "hits", std::array<std::uint32_t, 4>{static_cast<std::uint16_t>(c.hits_dealt), static_cast<std::uint16_t>(c.hits_taken),
+                                                c.damage_dealt, c.damage_taken});
+    add(m, "crimes of the wave", c.crimes_wave);
+    add(m, "arrest officer", law_words(w).arrest_officer);
+    add(m, "steering", steer_state(w).steers);
+    add(m, "seg4:0x4a24's words", steer_state(w).w8e3c);
+    add(m, "tab slot", steer_state(w).tab_slot);
+    add(m, "viruses' clock", virus_state(w).recharge_due);
+    const DefenderMoverState& d = defender_mover_state(w);
+    add(m, "defender mover", std::array<std::uint32_t, 4>{static_cast<std::uint16_t>(d.steer), d.steer_due,
+                                                          static_cast<std::uint16_t>(d.step5), d.mark});
+    add(m, "defender entries", defender_table(w).e);
+    add(m, "defenders' reversal", defender_table(w).reverse_at);
+    add(m, "cheats", cheat_state(w));
+    const CommandWords& r = command_words(w);
+    add(m, "request", std::array<std::uint32_t, 6>{static_cast<std::uint16_t>(r.req_order), static_cast<std::uint16_t>(r.req_pool),
+                                                   static_cast<std::uint16_t>(r.req_rec), static_cast<std::uint16_t>(r.req_by),
+                                                   r.req_time, r.reply_due});
+    add(m, "virus request", r.virus_ask);
+    add(m, "ambulance calls", r.ambulance_wave);
+    add(m, "weapon words", missile_state(w).words);
+    const BoltState& b = bolt_state(w);
+    add(m, "bolt", std::array<std::int16_t, 4>{b.pending, b.flashed, b.src_pool, b.src_rec});
+    add(m, "bolt's branches", b.shape.branches.size());
+    const EffectState& e = effect_state(w);
+    add(m, "sound point", std::array<std::int16_t, 2>{e.sound_x, e.sound_y});
+    add(m, "demo death", e.demo_death);
+    add(m, "pods", e.pods);
+    add(m, "pieces", e.pieces);
+    add(m, "pieces' sources", e.piece_src);
+    add(m, "colour offset", std::array<std::uint32_t, 3>{static_cast<std::uint16_t>(e.colour_offset),
+                                                         static_cast<std::uint16_t>(e.colour_offset_step), e.colour_offset_time});
+    const ShotState& t = shot_state(w);
+    add(m, "shot slots", t.words);
+    add(m, "shots' counts", std::array<std::int16_t, 4>{t.gun_slots, t.defender_slots, t.last_update_result, t.stack_1e});
+    add(m, "shots' sub-step", t.substep);
+    add(m, "barrel heads", t.heads);
+    add(m, "muzzle tables", t.muzzle);
+    const TetherState& k = tether_state(w);
+    add(m, "tethers", std::array<std::int16_t, 3>{k.pen_phase, k.impulse_t, k.impulse_h});
+    add(m, "chase pace", player_tick_state(w).chase_pace);
+    add(m, "virus as goal", player_tick_state(w).virus_goal_frame);
+    const RosterWords& o = roster_words(w);
+    add(m, "Enforcers", o.enforcer_shp);
+    add(m, "roster build", std::array<std::int16_t, 2>{o.mode, o.first});
+    add(m, "team table", o.team_table);
+    add(m, "kept score", o.score_slot);
+    add(m, "roster bytes outside the block", roster_side(w).size());
+    add(m, "shift's latch", shift_words(w).latch);
+    add(m, "PlayMode kept", shift_words(w).saved_mode);
+    add(m, "shield's direction", shield_direction(w));
+    const SizeSession& z = size_session(w);
+    add(m, "Size", std::array<std::int16_t, 7>{z.quick, z.reread_at_load, z.reload_ran, z.dialog, z.resizing, z.refused, z.refused_ini});
+    const VisitState& v = visit_state(w);
+    add(m, "visit", std::array<int, 5>{v.phase, v.weapon, v.speed, v.index, static_cast<int>(v.text.size())});
+    add(m, "relations at the start", is::briefing::relations_snapshot(w).start_attitudes);
+    for (int n = 0; n < kShipCount; ++n) {
+        add(m, "design words", design_words(w, n));
+        const DesignBody& y = design_body(w, n);
+        add(m, "design bodies", std::array<std::int8_t, 4>{y.wing_band, y.barrel_x, y.barrel_y, y.known});
+    }
+    return m;
+}
+
+// Every one of those words with its bytes 1 (the team table, which the wave start copies, with
+// another value), as if a game had written them all.
+void write_module_words(World& w) {
+    const auto ones = [](auto& part) {
+        static_assert(std::is_trivially_copyable_v<std::remove_reference_t<decltype(part)>>);
+        std::memset(static_cast<void*>(&part), 1, sizeof part);
+    };
+    ones(shop(w));
+    AmbulanceState& a = ambulance_state(w);
+    a.lift_step = a.spin = a.frame = a.lift = a.dist = a.cooldown = a.spin_step = a.tick = a.pickup_dist = 1;
+    a.prev_heading = a.busy = a.w9596 = a.pickup_size = 1;
+    a.due = a.reentry_due = 1;
+    ones(contact_words(w));
+    ones(law_words(w));
+    ones(steer_state(w));
+    ones(virus_state(w));
+    ones(defender_mover_state(w));
+    ones(defender_table(w));
+    ones(cheat_state(w));
+    ones(command_words(w));
+    ones(missile_state(w));
+    BoltState& b = bolt_state(w);
+    b.pending = b.flashed = b.src_pool = b.src_rec = 1;
+    b.shape.branches.resize(3);
+    ones(effect_state(w));
+    ones(shot_state(w));
+    ones(tether_state(w));
+    ones(player_tick_state(w));
+    ones(roster_words(w));
+    roster_words(w).team_table.fill(2);
+    roster_side(w)[{200, 0x7a}] = 1;
+    ones(shift_words(w));
+    ones(shield_direction(w));
+    ones(size_session(w));
+    VisitState& v = visit_state(w);
+    v.phase = 48, v.weapon = 5, v.speed = 9, v.index = 1, v.text = "X";
+    ones(is::briefing::relations_snapshot(w));
+    ones(design_store(w));
+}
+
+// The names of the words that `step` changes in a World where all are written. The step's draws do
+// not depend on what the game drew before.
+template <class Step>
+std::string changed_by(Game& game, Step step) {
+    game.rng.srand(1);
+    write_module_words(game.w);
+    const Image before = module_words(game.w);
+    step(game);
+    const Image after = module_words(game.w);
+    std::string names;
+    for (std::size_t k = 0; k < before.size(); ++k)
+        if (before[k].second != after[k].second && names.find(before[k].first) == std::string::npos)
+            names += (names.empty() ? "" : ", ") + before[k].first;
+    return names;
+}
+
+}  // namespace
+
+// The program has one World for its whole run: a second game starts on what the first one left.
+TEST_CASE("two runs: the steps into a second game on one World change these words of the modules and no other") {
+    Game game(37816);
+    game.start();
+    game.fly(120);
+    game.w.wave = 6;  // the first game ends in a later wave, which has defenders
+    game.w.score_level = 5;
+    game.w.score = 30000;
+    game.w.rating = 30000;
+    game.start();
+    game.fly(40);
+    CHECK(changed_by(game, [](Game& g) { state1_load(g.w, g.host); }) == "defender entries");
+    CHECK(changed_by(game, [](Game& g) { new_game(g.w); }) == "to-do flags, weapons bought, weapons sold");
+    CHECK(changed_by(game, [](Game& g) { enter_briefing(g.w, g.host); }) ==
+          std::string("served ship's life, ambulance's distance and cell, re-entry's deadline, shot slots, ") +
+              (game.ships ? "Enforcers, roster build, " : "") + "PlayMode kept" + (game.ships ? ", design words, design bodies" : ""));
+    CHECK(changed_by(game, [](Game& g) { start_wave(g.w, g.host); }) == "crimes of the wave, relations at the start");
 }
 
 namespace {

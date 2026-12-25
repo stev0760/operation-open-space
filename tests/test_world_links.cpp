@@ -272,13 +272,6 @@ TEST_CASE("links: the commands' entry points run on the World they are given") {
     for (World* w : {&t.a, &t.b})
         command_links(*w).with_ctx = [n = t.note(*w, "command")](const std::function<void(CommandCtx&)>&) { n(); };
     const std::vector<std::function<void(World&)>> entries = {
-        [](World& w) { command_key_a(w, true, false); },
-        [](World& w) { command_key_c(w, true, false); },
-        [](World& w) { command_key_d(w, true, false); },
-        [](World& w) { command_key_e(w, true, false); },
-        [](World& w) { command_key_f(w, true, false); },
-        [](World& w) { command_key_g(w, true, false); },
-        [](World& w) { command_key_s(w, true, false); },
         [](World& w) { command_ctrl_h(w, 1); },
         [](World& w) { command_alt_h(w, 1); },
         [](World& w) { command_challenge(w, 1); },

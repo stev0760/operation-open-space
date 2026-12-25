@@ -9,6 +9,7 @@
 #include "world/command_ship.h"
 #include "world/design_words.h"
 #include "world/missile.h"
+#include "world/pilot_guards.h"
 #include "world/pilot_orders.h"
 #include "world/player_tick.h"
 #include "world/relations.h"
@@ -51,12 +52,10 @@ std::uint32_t now(CommandCtx& c) { return c.p.g.now; }                      // D
 int player(CommandCtx& c) { return c.p.g.player; }                          // DGROUP:0x9646
 bool strategy(CommandCtx& c) { return c.p.g.play_mode != 0; }               // DGROUP:0x9134
 bool player_game(CommandCtx& c) { return c.p.g.player_game != 0; }          // DGROUP:0x95bc
-// DGROUP:0x9316 as a loop bound: past ship 7 the original's loops read other DGROUP blocks; the
-// port stops at 7 [DESIGN ADR 0016 decision 2].
+// DGROUP:0x9316 as this file's loops read it.
 int last(CommandCtx& c) {
-    if (c.p.g.last_ship < kShipCount) return c.p.g.last_ship;
-    base::guard_todo_site("DGROUP:0x9316 past the ship table", "seg13:0x81c2");
-    return kShipCount - 1;
+    static base::LogOnce once;
+    return last_ship_bound(c.p.g.last_ship, once, "seg13:0x81c2");
 }
 // The design words of ship j's design (+0x4e): +0x38 the team DGROUP:0x970a, +0x1e the tank
 // DGROUP:0x96f0. A ship index past the table reads the zeroed record, design 0.
@@ -126,7 +125,7 @@ std::int16_t help_command(CommandCtx& c, int asker) {
     const int P = player(c);
     if (cooling(c, asker)) return -1;                                      // [BYTES seg13:0x81d5-0x8201]
     setd(c, asker, pw::kNextTalkAt, now(c) + 5000u);                       // [BYTES seg13:0x8204-0x821a]
-    c.h.seg13_4eec(c.p.w, asker, 15);                                             // [BYTES seg13:0x821e-0x8228]
+    c.h.seg13_4eec(c.p.w, asker, 15);                                      // [BYTES seg13:0x821e-0x8228]
     for (int j = 0; j <= last(c); ++j) {                                   // `jg` exit [BYTES seg13:0x8346-0x834f]
         if (!ship_in_play(c, j) || !ship_alive(c, j) || j == asker) continue;        // [BYTES seg13:0x8353-0x8374]
         // Free, or given by the asker, or the player asking in a player game [BYTES seg13:0x8376-0x83a1]
@@ -142,7 +141,7 @@ std::int16_t help_command(CommandCtx& c, int asker) {
         if (team(c, j) == 0 && team(c, asker) == 2) v = add16(v, 350);
         if (low_fuel(c, asker)) v = sub16(v, 1000);
         if (v <= -150) continue;                                           // `cmp 0xff6a; jle` [BYTES seg13:0x8478]
-        c.h.seg13_4eec(c.p.w, asker, 20);                                         // [BYTES seg13:0x8481-0x84a0]
+        c.h.seg13_4eec(c.p.w, asker, 20);                                  // [BYTES seg13:0x8481-0x84a0]
         if (asker == P) c.h.seg13_4eec(c.p.w, j, 40);
         if (j == P && strategy(c) && player_game(c)) {                     // [BYTES seg13:0x84a3-0x8500]
             if (request_window(c)) {
@@ -364,7 +363,7 @@ std::int16_t attack_command(CommandCtx& c, int asker) {
     const int tp = w(c, asker, pw::kTargetPool);                           // [bp-8]
     const int tr = w(c, asker, pw::kTargetRec);                            // [bp-0xa]
     if (attack_request_dropped(c, asker, P, p_in_game, tp, tr)) return 0;
-    c.h.seg13_4eec(c.p.w, asker, 4);                                              // [BYTES seg13:0x86b5-0x86bf]
+    c.h.seg13_4eec(c.p.w, asker, 4);                                       // [BYTES seg13:0x86b5-0x86bf]
     AttackChoice ch;
     for (int j = 0; j <= last(c); ++j) {                                   // [BYTES seg13:0x8ae5-0x8aee]
         const std::int16_t r = attack_answer(c, asker, j, tp, tr);
@@ -962,45 +961,6 @@ void strategy_needs(CommandCtx& c) {  // seg13:0xa568 [BYTES seg13:0xa568-0xa5c0
     setw(c, P, pw::kOrderBy, P);
 }
 
-// ---- the keys [BYTES seg11:0x6f20-0x7130] (verify claim 6, CORRECTED, and its Omissions)
-void key_a(CommandCtx& c, bool ctrl, bool alt) {
-    const int P = player(c);
-    if (ctrl) attack_command(c, P);                                        // seg11:0x706f
-    if (alt) {                                                             // seg11:0x707b: push dword +0x3e
-        send_defenders(c, P, w(c, P, pw::kTargetPool), w(c, P, pw::kTargetRec));
-        return;
-    }
-    if (!ctrl) strategy_attack(c);                                         // seg11:0x709d
-}
-void key_c(CommandCtx& c, bool ctrl, bool) {
-    if (ctrl) capture_command(c, player(c));                               // seg11:0x7023
-    else strategy_capture(c);                                              // seg11:0x702b
-}
-void key_d(CommandCtx& c, bool ctrl, bool) {
-    if (ctrl) defend_command(c, player(c));                                // seg11:0x6f2a
-    else strategy_help(c);                                                 // seg11:0x6f32
-}
-void key_e(CommandCtx& c, bool ctrl, bool alt) {
-    if (ctrl) exit_command(c, player(c));                                  // seg11:0x70af
-    if (alt) {                                                             // seg11:0x70bb-0x7113
-        defenders_leave(c);
-        return;
-    }
-    if (!ctrl) strategy_exit(c);                                           // seg11:0x711f
-}
-void key_f(CommandCtx& c, bool ctrl, bool) {
-    if (ctrl) challenge_command(c, player(c));                             // seg11:0x6ff7
-}
-void key_g(CommandCtx& c, bool ctrl, bool) {
-    if (ctrl) gas_command(c, player(c));                                   // seg11:0x7009
-    else strategy_gas(c);                                                  // seg11:0x7011
-}
-void key_s(CommandCtx& c, bool ctrl, bool alt) {
-    if (ctrl && alt) arrest_command(c, player(c));                         // seg11:0x7043
-    else if (ctrl) preserve_command(c, player(c));                         // seg11:0x7055
-    else strategy_needs(c);                                                // seg11:0x705d
-}
-
 // ---- the program's entry points
 namespace {
 void run(World& w, const char* what, const char* address, const std::function<void(CommandCtx&)>& f) {
@@ -1009,27 +969,6 @@ void run(World& w, const char* what, const char* address, const std::function<vo
 }
 }  // namespace
 
-void command_key_a(World& w, bool ctrl, bool alt) {
-    run(w, "the A key", "seg11:0x7065", [&](CommandCtx& c) { key_a(c, ctrl, alt); });
-}
-void command_key_c(World& w, bool ctrl, bool alt) {
-    run(w, "the C key", "seg11:0x7019", [&](CommandCtx& c) { key_c(c, ctrl, alt); });
-}
-void command_key_d(World& w, bool ctrl, bool alt) {
-    run(w, "the D key", "seg11:0x6f20", [&](CommandCtx& c) { key_d(c, ctrl, alt); });
-}
-void command_key_e(World& w, bool ctrl, bool alt) {
-    run(w, "the E key", "seg11:0x70a5", [&](CommandCtx& c) { key_e(c, ctrl, alt); });
-}
-void command_key_f(World& w, bool ctrl, bool alt) {
-    run(w, "the F key", "seg11:0x6feb", [&](CommandCtx& c) { key_f(c, ctrl, alt); });
-}
-void command_key_g(World& w, bool ctrl, bool alt) {
-    run(w, "the G key", "seg11:0x6fff", [&](CommandCtx& c) { key_g(c, ctrl, alt); });
-}
-void command_key_s(World& w, bool ctrl, bool alt) {
-    run(w, "the S key", "seg11:0x7033", [&](CommandCtx& c) { key_s(c, ctrl, alt); });
-}
 void command_ctrl_h(World& w, int s) {
     run(w, "Ctrl+H", "seg13:0x81c2", [&](CommandCtx& c) { help_command(c, s); });
 }

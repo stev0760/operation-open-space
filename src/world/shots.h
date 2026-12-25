@@ -188,7 +188,7 @@ public:
     // ship's pool record +0x44, which seg14:0x20bc sets from the same value: an equivalence
     // [BYTES seg14:0x1e68 seg14:0x20bc] (triage D-22).
     virtual std::int16_t design_mass(const World& w, int ship_pool, int ship) {
-        return obj(const_cast<World&>(w), ship_pool, ship).mass;
+        return obj(w, ship_pool, ship).mass;
     }
     // The signed roster byte +0x32 of roster record r (far DGROUP:0x6e24 + 0x7c·r): the count of
     // GUNS powerups, which the shot's power grows with (core.md "Power") [BYTES seg8:0x7213-0x724b].

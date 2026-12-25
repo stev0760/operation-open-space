@@ -14,10 +14,6 @@ namespace is::world {
 
 namespace {
 
-// A ship record by index of a const World; outside the eight a scratch record (collide.h
-// ship_at, logged once).
-const ShipRecord& const_ship_at(const World& w, int i) { return ship_at(const_cast<World&>(w), i); }
-
 // A(a, b), ship a's word +0x62 + 2b; b outside 0 ... 7 reads 0 and loses the write
 // [DESIGN ADR 0016 decision 2].
 std::int16_t attitude(const World& w, int a, int b) {
@@ -26,7 +22,7 @@ std::int16_t attitude(const World& w, int a, int b) {
         guard_todo(once, "an attitude word past the eight ships reads 0", "DGROUP:0x70f2");
         return 0;
     }
-    return ship_w(const_ship_at(w, a), pw::kAttitude0 + 2 * b);
+    return ship_w(ship_at(w, a), pw::kAttitude0 + 2 * b);
 }
 void set_attitude(World& w, int a, int b, std::int16_t v) {
     if (b < 0 || b >= kShipCount) {
@@ -71,7 +67,7 @@ std::int16_t enforcer_shp_word(const World& w, int k) {
     return roster_words(w).enforcer_shp[static_cast<std::size_t>(k)];
 }
 
-std::int16_t ship_team(const World& w, int i) { return design_team(w, const_ship_at(w, i).design_index); }
+std::int16_t ship_team(const World& w, int i) { return design_team(w, ship_at(w, i).design_index); }
 
 namespace {
 // Whether (x, y) lies in the 8 x 8 team table; a word outside it is logged once.
@@ -96,7 +92,7 @@ std::int16_t team_word(const World& w, int x, int y) {
 // ---- seg13:0x2688
 
 std::int16_t relation(const World& w, int a, int b) {
-    const ShipRecord& A = const_ship_at(w, a);
+    const ShipRecord& A = ship_at(w, a);
     // v = A(a, b) + T(team a, team b) [BYTES seg13:0x2696-0x26cf]
     std::int16_t v = add16(attitude(w, a, b), team_word(w, ship_team(w, a), ship_team(w, b)));
     if (v > 0)  // `or dx, dx; jle` [BYTES seg13:0x26d2-0x26e5]
@@ -112,8 +108,8 @@ std::int16_t relation(const World& w, int a, int b) {
 std::int16_t strength_ratio(const World& w, int a, int b) {
     // [BYTES seg4:0x5dab-0x5dc4]: signed bounds on both
     if (a < 0 || a > w.last_ship || b < 0 || b > w.last_ship) return 100;  // [BYTES seg4:0x5e81]
-    const ShipRecord& A = const_ship_at(w, a);
-    const ShipRecord& B = const_ship_at(w, b);
+    const ShipRecord& A = ship_at(w, a);
+    const ShipRecord& B = ship_at(w, b);
     // 32-bit `imul` products with EDX dropped by the next `cdq`, `idiv` toward zero [BYTES
     // seg4:0x5dc7-0x5e56].
     const auto strength = [](std::int32_t e, std::int32_t k) -> std::int32_t {
