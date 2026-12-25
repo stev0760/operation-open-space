@@ -215,7 +215,6 @@ struct WingRig {
     RecordingBlitter out;
     ImageSlotTable images{};
     WingRig() {
-        clear_sheet_copies();
         w.size = 1;
         w.shift = 3;
         w.pools.set_in_use(kPoolShips, 1);
@@ -234,7 +233,7 @@ struct WingRig {
         px.h = 2 * 38 + 5;
         px.index.assign(static_cast<std::size_t>(px.w) * px.h, 7);
         px.source_height = 33;
-        set_sheet_copy(0, px);
+        set_sheet_copy(w, 0, px);
         images[kShipImageSlotBase] = 0x50;
     }
 };
@@ -247,7 +246,7 @@ TEST_CASE("debris: seg8:0x2cd8's picture part, the debris path and the cut alone
     CHECK(r.t[0].counter == 1);
     CHECK(r.t[0].x == 1000 - 68);  // over the port wing
     // The cut on the copy: heading 0 keeps columns 11 ... 32 of row 0's cell (s5-sheet.md 2.8).
-    const SheetPixels* c = sheet_copy(0);
+    const SheetPixels* c = sheet_copy(r.w, 0);
     REQUIRE(c);
     CHECK(c->index[static_cast<std::size_t>(5 + 3) * c->w + 5 + 10] == 0);
     CHECK(c->index[static_cast<std::size_t>(5 + 3) * c->w + 5 + 11] == 7);
@@ -290,11 +289,10 @@ TEST_CASE("debris: seg8:0x2cd8's picture part, the debris path and the cut alone
     WingRig q;
     CHECK_FALSE(wing_picture(q.w, q.t, &q.out, &q.images, 0, 0, false));
     CHECK(q.t[0].counter == 0);
-    const SheetPixels* qc = sheet_copy(0);
+    const SheetPixels* qc = sheet_copy(q.w, 0);
     REQUIRE(qc);
     CHECK(qc->index[static_cast<std::size_t>(5 + 3) * qc->w + 5 + 21] == 7);  // cut 0 keeps 0 ... 21
     CHECK(qc->index[static_cast<std::size_t>(5 + 3) * qc->w + 5 + 22] == 0);
     for (auto& e : q.t) e.counter = 3;  // a full table
     CHECK_FALSE(wing_picture(q.w, q.t, &q.out, &q.images, 0, 1, true));
-    clear_sheet_copies();
 }

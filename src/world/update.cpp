@@ -62,8 +62,8 @@ World* UpdateHost::frame_world(Pools& pools) {
 
 std::uint16_t UpdateHost::select_rock_brush(int b) {
     Blitter* out = blitter();
-    if (!out || b < 1 || b > 9) return 0;
-    return out->select_brush(kDcWindow, wave_graphics().heat[static_cast<std::size_t>(b)]);
+    if (!out || !world || b < 1 || b > 9) return 0;
+    return out->select_brush(kDcWindow, wave_graphics(*world).heat[static_cast<std::size_t>(b)]);
 }
 
 void UpdateHost::restore_brush(std::uint16_t old) {
@@ -211,8 +211,8 @@ void UpdateHost::ShotForward::thrust_step(int mode, int ship) {
 // brushes, in the original [OPEN] and selects nothing here [DESIGN].
 void UpdateHost::ShotForward::select_brush(int n) {
     Blitter* out = u->blitter();
-    if (!out) return;
-    WaveGraphics& wg = wave_graphics();
+    if (!out || !u->world) return;
+    WaveGraphics& wg = wave_graphics(*u->world);
     create_wave_brushes(*out, wg);
     if (n >= 0 && n < static_cast<int>(wg.star.size())) out->select_brush(kDcWindow, wg.star[static_cast<std::size_t>(n)]);
 }
@@ -323,7 +323,7 @@ void frame_stars(UpdateCtx& c, int arg) {
         return;
     }
     // The brush tables on first use, when the load did not make them (rock_images.h) [DESIGN].
-    create_wave_brushes(*out, wave_graphics());
+    create_wave_brushes(*out, wave_graphics(*w));
     const WaveGlobals& g = c.flight.g;
     StarInputs in;
     in.ship_pool = g.ship_pool;
@@ -337,7 +337,7 @@ void frame_stars(UpdateCtx& c, int arg) {
     // DGROUP:0x2394 / 0x2396, the pan's step (view.h pan_view) (M5 s3 integrate, ENTRY binding 5).
     in.auto_vx = c.view.pan_dx;
     in.auto_vy = c.view.pan_dy;
-    draw_stars(*w, in, wave_graphics(), *out, c.flight.rng, arg,
+    draw_stars(*w, in, wave_graphics(*w), *out, c.flight.rng, arg,
                [&h](int a) { h.bright_stars(a); });
 }
 
@@ -430,8 +430,10 @@ void particle_burst(UpdateCtx& c) {
     if (g.burst_count >= 50) return;  // [BYTES seg7:0x3769-0x376e]
     UpdateHost& h = c.host;
     Blitter* out = h.blitter();
-    WaveGraphics& wg = wave_graphics();
-    if (out) create_wave_brushes(*out, wg);
+    World* w = h.frame_world(c.flight.pools);
+    WaveGraphics no_brushes;
+    WaveGraphics& wg = w ? wave_graphics(*w) : no_brushes;  // without a World the DC keeps its brush [DESIGN]
+    if (out && w) create_wave_brushes(*out, wg);
     const std::int16_t groups = add16(add16(g.detail, g.detail), 3);  // [bp-0xe] [BYTES seg7:0x3772-0x377a]
     const std::int16_t life = shl16(add16(g.detail, 7), 2);          // [bp-0x10] [BYTES seg7:0x377d-0x3786]
     // A group past the table (Detail 4 or more: 2·Detail + 3 groups of 4 in a 40-entry table) reads
@@ -1067,7 +1069,7 @@ void move_gate(UpdateCtx& c, World& w, int p) {
     const std::int16_t s = w.shift;  // DGROUP:0x9150
     const int size = g.size;          // DGROUP:0x9156
     Blitter* out = h.blitter();
-    WaveGraphics& wg = wave_graphics();
+    WaveGraphics& wg = wave_graphics(w);
     if (out) create_wave_brushes(*out, wg);  // on first use (rock_images.h) [DESIGN]
     r0.collided = 0;  // [BYTES seg12:0x178f-0x17a9]
     r1.collided = 0;

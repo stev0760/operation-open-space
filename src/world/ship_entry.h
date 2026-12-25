@@ -8,6 +8,7 @@
 // effect entry_effect.h (seg12:0x2556, seg7:0x13b2, seg7:0x158e). Portable, no Win32.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -35,9 +36,13 @@ struct DesignSheetSource {
     FlameDesign flame;
     std::int8_t body_flame_radius = 0;
 };
-void set_design_sheet_source(int design, const DesignSheetSource& src);
-const DesignSheetSource* design_sheet_source(int design);
-void clear_design_sheet_sources();
+struct DesignSources {
+    std::array<DesignSheetSource, kShipCount> src{};
+};
+DesignSources& design_sources(World& w);
+const DesignSources& design_sources(const World& w);
+void set_design_sheet_source(World& w, int design, const DesignSheetSource& src);
+const DesignSheetSource* design_sheet_source(const World& w, int design);
 
 // seg14:0x11a8(i)'s request for ship i from its design's source [BYTES seg14:0x11a8-0x12d0]: slot
 // 0x28 + i, the graphic, the file, the scheme bytes, the row mode from ship bytes +0xe4 / +0xe9
@@ -84,7 +89,7 @@ struct PlacedSheet {
 //    (sheet_copy) and object +0x3a = the slot's DC;
 //  - the weapon images seg10:0x533a of ship i's slots after every path [BYTES seg14:0x13f3-0x1425];
 //  - with a rendered sheet: ship byte +0x5b from the sheet's height, design word +0x04, and
-//    seg10:0x5c42 + seg10:0x5d3c(i) on the program's strip (player_sheet.h
+//    seg10:0x5c42 + seg10:0x5d3c(i) on the World's strip (player_sheet.h
 //    ship_flame_after_sheet) when `flame` is set.
 PlacedSheet place_ship_sheet(PlaceSheetCtx& c, int i, bool due);
 
@@ -94,14 +99,14 @@ PlacedSheet place_ship_sheet(PlaceSheetCtx& c, int i, bool due);
 //    sheet: the program runs roster.h purchase_pass (and the computer shop) and then
 //    ship_sheet_build(c, i, true), the rebuild under placement_rebuilds_sheet or the kept sheet,
 //    and the weapon images of seg14:0x11a8's tail;
-//  - RosterHost::ship_tail(w, i) runs roster_build.h ship_tail_sizes(w, i, ship_sheet_height(i))
+//  - RosterHost::ship_tail(w, i) runs roster_build.h ship_tail_sizes(w, i, ship_sheet_height(w, i))
 //    (GetObject's biHeight of the slot's sheet, +0x5b and the `Size` step) and then
 //    ship_sheet_flame(c, i): object +0x3a = the slot's DC [DESIGN: a kept ship whose purchases
 //    did not run, its slot possibly moved, draws from its own slot], design word +0x04
 //    (PlacedSheet::flame_radius) and seg10:0x5c42 + seg10:0x5d3c(i) from the slot's sheet as drawn, on the
 //    object's sizes after the `Size` step [BYTES seg14:0xc3e-0xc7e].
 PlacedSheet ship_sheet_build(PlaceSheetCtx& c, int i, bool due);
-std::int16_t ship_sheet_height(int i);
+std::int16_t ship_sheet_height(const World& w, int i);
 PlacedSheet ship_sheet_flame(PlaceSheetCtx& c, int i);
 
 // The x of a ship that seg13:0xae68 enters at gate g [BYTES seg13:0xb0f2-0xb156

@@ -265,8 +265,12 @@ namespace {
 // seg7:0x64be] [DESIGN].
 class BriefingIconHost final : public CollideHost {
 public:
-    void icon_crack(const CrackPlan& p) override { icon_draw(p); }
+    explicit BriefingIconHost(World& w) : w_(w) {}
+    void icon_crack(const CrackPlan& p) override { icon_draw(w_, p); }
     void refresh_object(int pool, int rec) override { (void)pool, (void)rec; }
+
+private:
+    World& w_;
 };
 
 struct BriefingIcons {
@@ -277,7 +281,7 @@ struct BriefingIcons {
     std::int16_t collider_pool = 0, collider_rec = 0, rock_heat = 0;
     CollideCtx x;
     BriefingIcons(World& w, shell::Rng& rng)
-        : x{w, g, c, host, view, nullptr, rng, collider_pool, collider_rec, rock_heat} {
+        : host(w), x{w, g, c, host, view, nullptr, rng, collider_pool, collider_rec, rock_heat} {
         g.size = w.size;  // DGROUP:0x9156
     }
     BriefingIcons(const BriefingIcons&) = delete;
@@ -312,8 +316,8 @@ void enter_briefing(World& w, SetupHost& h) {
     for (StripCell& c : w.strip) c = StripCell{};
     // The strip's pictures from here to seg9:0x94ba wait for its pixels (icon_effects.h): a list
     // a missing flush left behind is dropped [DESIGN].
-    clear_icon_plans();
-    defer_icon_plans(true);
+    clear_icon_plans(w);
+    defer_icon_plans(w, true);
     fill_icons(w, h);  // seg9:0xb2a [BYTES seg9:0x5d66]
     icon_backup_all(w);  // seg10:0x506c, the bare icons into slot 32 [BYTES seg9:0x5d6b]
     BriefingIcons bi(w, h.rng);
@@ -326,9 +330,9 @@ void enter_briefing(World& w, SetupHost& h) {
     // seg10:0x6308(0xd, -1, -1, -1) [BYTES seg9:0x5da6-0x5db3] (hud/icon_images.h
     // IconImages::strip_rescale) (M4 s8 SIZE-SITES); seg9:0x94ba [BYTES seg9:0x94ba] (verified
     // claims 21, 22).
-    icon_draw(IconStripRescalePlan{w.size});
+    icon_draw(w, IconStripRescalePlan{w.size});
     icon_overlay_pass(bi.x);
-    defer_icon_plans(false);
+    defer_icon_plans(w, false);
     w.inner_demon = 0;
     w.w913a = 0;
     w.w913c = 0;

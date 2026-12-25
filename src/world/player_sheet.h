@@ -234,19 +234,32 @@ std::uint8_t sheet_last_row(std::int16_t bm_height, std::int16_t size, std::int1
 
 // ---- the port's copy of each ship's sheet (M4 s5 SHEET)
 
+// The port's copies of the ships' sheets and their last requests (sheet_copy, sheet_request)
+// [DESIGN].
+struct ShipSheets {
+    std::array<SheetPixels, kShipCount> px{};
+    std::array<bool, kShipCount> has{};
+    std::array<SheetRequest, kShipCount> req{};
+    std::array<bool, kShipCount> has_req{};
+    // The placement's last build of each slot (last_build; M5 s3 ENTRY) [DESIGN].
+    std::array<SheetBuild, kShipCount> last{};
+    std::array<bool, kShipCount> has_last{};
+};
+ShipSheets& ship_sheets(World& w);
+const ShipSheets& ship_sheets(const World& w);
+
 // The sheet DC DGROUP:0x3a38[i] as the port last drew it [DESIGN]: a rendered build sets it
 // (build_ship_sheet), and the flame pastes (ship_flame_tail), the shield's quick cells
 // (shield_render) and the wing cut (wing_cut_ship) write into it as they write into the slot's
 // image, so ordinal 15 cuts the sheet as drawn (work/analysis/m4/s5-sheet.md 2.8: a flame patch
 // wider than the band restores pre-cut pixels inside it). Null for no copy; ships 0 ... 7.
-SheetPixels* sheet_copy(int i);
-void set_sheet_copy(int i, const SheetPixels& px);
-void clear_sheet_copies();
+SheetPixels* sheet_copy(World& w, int i);
+void set_sheet_copy(World& w, int i, const SheetPixels& px);
 // The placement's last build of ship i's slot (null for none), kept with the slot: a later wave
 // whose seg16:0x3468 does not build reads it again, as the original reads the sheet still in the
 // slot (ship_entry.h place_ship_sheet) [DESIGN] (M5 s3 ENTRY).
-const SheetBuild* last_build(int i);
-void set_last_build(int i, const SheetBuild& b);
+const SheetBuild* last_build(const World& w, int i);
+void set_last_build(World& w, int i, const SheetBuild& b);
 
 // ---- the ships' image slots across waves: seg14:0x0's cache (docs/re/ships.md "Pictures", The
 // cache across waves; s3-roster-verify.md claims 56, 57, O14) (M5 s3 ENTRY). The slot table is
@@ -263,15 +276,15 @@ struct ShipSlotSnapshot {
     std::array<bool, 8> has_last{};
 };
 // The words of slots 0x28 ... 0x2f and the port's copies, at seg14:0x0's entry.
-ShipSlotSnapshot snapshot_ship_slots(const ImageSlotTable& images);
+ShipSlotSnapshot snapshot_ship_slots(const World& w, const ImageSlotTable& images);
 // seg14:0x9a0-0x9c7: slot 0x28 + `to` takes the saved four words of slot 0x28 + `from` (the
 // ship kept its roster index and moves to a new slot); the copies follow.
-void take_ship_slot(ImageSlotTable& images, const ShipSlotSnapshot& saved, int to, int from);
+void take_ship_slot(World& w, ImageSlotTable& images, const ShipSlotSnapshot& saved, int to, int from);
 // seg14:0x9d1-0x9df: slot 0x28 + j's words zeroed without a free (its DC moved to another slot).
-void zero_ship_slot(ImageSlotTable& images, int j);
+void zero_ship_slot(World& w, ImageSlotTable& images, int j);
 // seg10:0x1eb6(j, ...): slot 0x28 + j freed when its DC word is not 0; it reads only its first
 // argument [BYTES seg10:0x1eb6-0x1f2e] (claim 57).
-void free_ship_slot(Blitter& out, ImageSlotTable& images, int j);
+void free_ship_slot(World& w, Blitter& out, ImageSlotTable& images, int j);
 
 // The image-slot side of roster_build.h RosterHost over the program's image table, in the order
 // roster_build.cpp's seg14:0x0 calls it: slot_words(j) for every old slot at its entry
@@ -284,9 +297,10 @@ void free_ship_slot(Blitter& out, ImageSlotTable& images, int j);
 // id stands for the DC and its bitmap, so the other three words are 0 [DESIGN ADR 0013].
 class ShipSlotCache {
 public:
-    std::uint16_t words(const ImageSlotTable& images, int j);
-    void set_words(ImageSlotTable& images, int k, std::uint16_t dc);
-    void free(Blitter& out, ImageSlotTable& images, int j);
+    // `w` is the World whose ship_sheets stand for the slots' present DCs.
+    std::uint16_t words(const World& w, const ImageSlotTable& images, int j);
+    void set_words(World& w, ImageSlotTable& images, int k, std::uint16_t dc);
+    void free(World& w, Blitter& out, ImageSlotTable& images, int j);
     void clear();
 
 private:
@@ -302,15 +316,16 @@ private:
     std::vector<Copies> by_dc_;
     Copies* find(std::uint16_t dc);
 };
-// The program's one cache (the integrator's RosterHost binds slot_words / set_slot_words /
-// slot_free to it).
-ShipSlotCache& ship_slot_cache();
+// The World's cache (the integrator's RosterHost binds slot_words / set_slot_words / slot_free to
+// it).
+ShipSlotCache& ship_slot_cache(World& w);
+const ShipSlotCache& ship_slot_cache(const World& w);
 
 // The request of ship i's last build (null for none): the same graphic id, file and scheme bytes
 // seg11:0x4b00 passes to the quick renderer and seg16:0x3468(i, 3) renders again with [BYTES
 // seg11:0x4be4-0x4c37 seg14:0x129c-0x12d0] (s5-sheet-verify.md claim 22) [DESIGN: kept from the
 // build, as the design record keeps them].
-const SheetRequest* sheet_request(int i);
+const SheetRequest* sheet_request(const World& w, int i);
 
 // A rectangle of `px` back into the image `dc`: a temporary image of the whole picture
 // (create_image_from) and one BitBlt SRCCOPY of the rectangle [DESIGN: the Blitter has no pixel
@@ -324,8 +339,8 @@ void upload_sheet_rect(Blitter& out, DcId dc, const SheetPixels& px, int x, int 
 // slot's image the band of row 0 again (upload_sheet_rect at (0, g), 16 (s + g) x s). The flag-0
 // return 0xffff is ignored by INSPACE [BYTES seg8:0x3482]. Empty, and nothing cut, when ship i
 // has no copy [DESIGN]; `out` or `images` null cut the copy alone.
-std::vector<std::uint8_t> wing_cut_ship(Blitter* out, const ImageSlotTable* images, int i, bool cut, int s, int D,
-                                        int g, int f, bool flag);
+std::vector<std::uint8_t> wing_cut_ship(World& w, Blitter* out, const ImageSlotTable* images, int i, bool cut, int s,
+                                        int D, int g, int f, bool flag);
 
 // What seg11:0x4b00 passes on to ordinal 17 through seg10:0x7328 (s5-sheet-verify.md claims 22,
 // 23): design +0x36 (BOD +0x21's graphic), far design +0x84 (BOD +0x23's file), dword design
@@ -517,10 +532,11 @@ void apply_flame_pastes(SheetPixels& sheet, const FlameStrip& strip,
 void paste_flame(Blitter& out, const ImageSlotTable& images, const FlameStrip& strip, int i,
                  const std::vector<FlamePaste>& pastes);
 
-// The program's one strip DGROUP:0x3a2c.
-FlameStrip& flame_strip();
+// The World's one strip DGROUP:0x3a2c.
+FlameStrip& flame_strip(World& w);
+const FlameStrip& flame_strip(const World& w);
 
-// The two calls the drawing side makes on the program's strip:
+// The two calls the drawing side makes on the World's strip:
 //  - after ship i's sheet build (seg14:0x0 at seg14:0xc7e, seg14:0x11a8's shared branch at
 //    seg14:0x1200, Ctrl +/- at seg10:0xa04c): seg10:0x5c42's strip (made once, f =
 //    gfx::flame_cell(Size)), seg10:0x5d3c(i) from the build's pixels and the upload. `flame` is
@@ -529,10 +545,10 @@ FlameStrip& flame_strip();
 //    seg14:0xba9]. Nothing without a rendered build [DESIGN];
 //  - SpriteLinks::flame_tail(on, i): flame_pastes and paste_flame with ship word +0x10, object
 //    +0x28, +0x22, +0x24 and ship byte +0xe4. The caller's seg13:0x6716 redraws (flight.cpp).
-void ship_flame_after_sheet(Blitter& out, const gfx::FlameHeadings& flame, int i,
+void ship_flame_after_sheet(World& w, Blitter& out, const gfx::FlameHeadings& flame, int i,
                             const SheetBuild& build, const ObjectRecord& obj,
                             const ShipRecord& ship, const FlameDesign& design, int size_level);
-void ship_flame_tail(Blitter& out, const ImageSlotTable& images, int i, int on,
+void ship_flame_tail(World& w, Blitter& out, const ImageSlotTable& images, int i, int on,
                      const ShipRecord& ship, const ObjectRecord& obj);
 
 // ---- the calls into the sprite side from the frame (src/world/flight_hooks.cpp DefaultHost)

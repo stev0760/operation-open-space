@@ -128,21 +128,6 @@ struct GuardLog {
     GuardLog& operator=(const GuardLog&) = delete;
 };
 
-// The pattern brushes DGROUP:0x5ea8 and DGROUP:0x5eaa as known ids, restored at the end.
-struct Brushes {
-    BrushId mask, checker;
-    Brushes() : mask(wave_graphics().mask), checker(wave_graphics().checker) {
-        wave_graphics().mask = 0x2a8;
-        wave_graphics().checker = 0x2aa;
-    }
-    ~Brushes() {
-        wave_graphics().mask = mask;
-        wave_graphics().checker = checker;
-    }
-    Brushes(const Brushes&) = delete;
-    Brushes& operator=(const Brushes&) = delete;
-};
-
 }  // namespace
 
 TEST_CASE("fuel balls: the weapon words of weapons 4, 5, 13 and 27 [BYTES seg10:0x205f seg10:0x2015 seg10:0x2a3b seg10:0x2a6e]") {
@@ -389,8 +374,9 @@ TEST_CASE("fuel balls: the centring offset, the screen corner and the record wor
 }
 
 TEST_CASE("fuel balls: the trail's black square and the two PATAND fades on the window [BYTES seg7:0x4288-0x4368] (verified claim 19)") {
-    Brushes br;
     BallRig r;
+    wave_graphics(r.w).mask = 0x2a8;     // DGROUP:0x5ea8
+    wave_graphics(r.w).checker = 0x2aa;  // DGROUP:0x5eaa
     RecordingBlitter out;
     r.host.out = &out;
     r.w.pools.resize(kPool5, 1);

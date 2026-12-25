@@ -123,7 +123,7 @@ world::SpriteGlobals sprite_globals() {
     s.dg_913c = world::current().w913c;
     // DGROUP:0x5ea8, the start-up's sparse-dot pattern brush (rock_images.h WaveGraphics::mask)
     // [BYTES seg10:0xe4 seg10:0xf2] (M3 s4 fixer, draw request 2).
-    s.player_mask_brush = world::wave_graphics().mask;
+    s.player_mask_brush = world::wave_graphics(world::current()).mask;
     return s;
 }
 
@@ -548,7 +548,7 @@ void build_player_sheet(world::World& wd) {
         b = last;
         // The sheet as drawn, its flame pastes and wing cuts included (world/player_sheet.h
         // sheet_copy), for seg14:0x0's flame strip (M4 s5 SHEET) [DESIGN].
-        if (const world::SheetPixels* c = world::sheet_copy(i)) b.pixels = *c;
+        if (const world::SheetPixels* c = world::sheet_copy(wd, i)) b.pixels = *c;
         o.src_dc = static_cast<std::int16_t>(g_images[static_cast<std::size_t>(req.slot)]);  // the slot's DC
         app::log("hud: seg16:0x3468 keeps ship " + std::to_string(i) + "'s sheet (wave " + std::to_string(wd.wave) + ")");
     }
@@ -583,7 +583,7 @@ void build_player_sheet(world::World& wd) {
                     gfx::flame_bitmap_for(g.store->sprite(gfx::kFlameGraphic), g.gfx->palettes(), g.gfx->palette()),
                     wd.size),
                 f);
-            world::ship_flame_after_sheet(*g_blit, fh, i, b, o, s,
+            world::ship_flame_after_sheet(wd, *g_blit, fh, i, b, o, s,
                                           world::flame_design(shp.flags, body.flags, body.byte_19), wd.size);
             app::log("hud: seg10:0x5d3c flame strip for ship " + std::to_string(i) + ", f " + std::to_string(f) +
                      ", +0xe4 " + std::to_string(s.has_flame));
@@ -683,13 +683,13 @@ public:
     std::int16_t demo_death() override { return world::effect_state(world::current()).demo_death; }
     void clear_demo_death() override { world::effect_state(world::current()).demo_death = 0; }
     world::SlotWords slot_words(int j) override {
-        return world::SlotWords{world::ship_slot_cache().words(g_images, j), 0, 0, 0};
+        return world::SlotWords{world::ship_slot_cache(world::current()).words(world::current(), g_images, j), 0, 0, 0};
     }
     void set_slot_words(int j, const world::SlotWords& v) override {
-        world::ship_slot_cache().set_words(g_images, j, v.dc);
+        world::ship_slot_cache(world::current()).set_words(world::current(), g_images, j, v.dc);
     }
     void slot_free(int j) override {  // seg10:0x1eb6(j, ...) [BYTES seg10:0x1eb6-0x1f2e]
-        if (g_blit) world::ship_slot_cache().free(*g_blit, g_images, j);
+        if (g_blit) world::ship_slot_cache(world::current()).free(world::current(), *g_blit, g_images, j);
     }
     // seg14:0x1b84(i, n, R, s): the design words, the object's and the flight words
     // (design_fill_portable), and the words the sheet build and the flame read (design +0x36,
@@ -715,7 +715,7 @@ public:
             src.flame = world::flame_design(shp.flags, body->flags, body->byte_19);
             src.body_flame_radius = body->byte_19;
         }
-        if (i >= 0 && i < world::kShipCount) world::set_design_sheet_source(w.ship(i).design_index, src);
+        if (i >= 0 && i < world::kShipCount) world::set_design_sheet_source(w, w.ship(i).design_index, src);
     }
     // seg16:0x3784(i, 1) [BYTES seg14:0xd32] and its seg16:0x3468(i, 3) sheet (ship_entry.h).
     void purchases(world::World& w, int i) override {
@@ -741,7 +741,7 @@ public:
         if (i < 0 || i >= world::kShipCount || w.pools.records(w.roles.ships) <= i) return;
         const world::ShipRecord& S = w.ship(i);
         const std::int16_t raw = w.ship_object(i).size;  // object +0x22 before the size step [BYTES seg14:0xb97]
-        world::ship_tail_sizes(w, i, world::ship_sheet_height(i));
+        world::ship_tail_sizes(w, i, world::ship_sheet_height(w, i));
         if (ready()) {
             world::PlaceSheetCtx c = ctx(w);
             const world::PlacedSheet p = world::ship_sheet_flame(c, i);
@@ -1003,7 +1003,7 @@ namespace {
 // after a pass that changed the slot's image: the copy stands for the slot's DC as drawn, which
 // the flame strip seg10:0x5d3c and ordinal 15's cut read [DESIGN ADR 0016 decision 3].
 void resync_sheet_copy(int i) {
-    const world::SheetPixels* c = world::sheet_copy(i);
+    const world::SheetPixels* c = world::sheet_copy(world::current(), i);
     if (c == nullptr) return;
     const world::DcId dc = g_images[static_cast<std::size_t>(world::kShipImageSlotBase + i)];
     const std::shared_ptr<gfx::Surface> im = dc == world::kDcNone ? nullptr : g_blit->image(dc);
@@ -1016,7 +1016,7 @@ void resync_sheet_copy(int i) {
     px.index.resize(static_cast<std::size_t>(px.w) * px.h);
     for (int y = 0; y < px.h; ++y)
         for (int x = 0; x < px.w; ++x) px.index[static_cast<std::size_t>(y) * px.w + x] = im->at(x, y);
-    world::set_sheet_copy(i, px);
+    world::set_sheet_copy(world::current(), i, px);
 }
 
 // The "Resizing graphics" dialog DGROUP:0x934c: CreateDialog(ENG_LANG.DLL, DIALOG 101, main,
@@ -1080,7 +1080,7 @@ public:
         // (draw_context) [DESIGN ADR 0016 decision 3].
         g_draw.strip_dc = g_images[world::kIconStripSlot];
         if (!ready()) return;
-        world::refresh_wave_graphics(*g_blit, g_images, world::wave_graphics(), world::current().size);
+        world::refresh_wave_graphics(*g_blit, g_images, world::wave_graphics(world::current()), world::current().size);
         for (int i = 0; i < world::kShipCount; ++i) resync_sheet_copy(i);
     }
     // After the load's seg10:0x522(1) (world/rescale.h load_size_reread): the strip binding goes,
@@ -1099,7 +1099,7 @@ public:
     // seg10:0x5c42 after slot 0x22's free: the strip DGROUP:0x3a2c made again at f =
     // gfx::flame_cell(Size) [BYTES seg10:0x5c4f-0x5cf2 seg10:0x9b95].
     void flame_cells() override {
-        world::FlameStrip& st = world::flame_strip();
+        world::FlameStrip& st = world::flame_strip(world::current());
         if (st.dc != world::kDcNone && g_blit) g_blit->delete_image(st.dc);
         st.dc = world::kDcNone;
         st.w = st.h = 0;  // the free: seg10:0x5c42 makes it again
@@ -1112,7 +1112,7 @@ public:
     // seg14:0x13f3-0x1425]. The port renders the player's sheet only; another ship logs once (M5).
     void ship_sheet(int i) override {
         world::World& wd = world::current();
-        const world::SheetRequest* rq = world::sheet_request(i);
+        const world::SheetRequest* rq = world::sheet_request(wd, i);
         if (!ready() || rq == nullptr || i < 0 || i >= world::kShipCount || wd.pools.records(wd.roles.ships) <= i) {
             todo_once("seg14:0x11a8 for a ship without a sheet request", "seg10:0x9e10");
             return;
@@ -1137,7 +1137,7 @@ public:
             if (i == wd.player) g_last_build = b;
             // The slot's last build for the next placement's kept path and the tail's height
             // and flame (ship_entry.h) [DESIGN] (M5 s3 integrate, ENTRY binding 11).
-            world::set_last_build(i, b);
+            world::set_last_build(wd, i, b);
         }
         world::build_weapon_sheets(*g_blit, g_images, wd.pools, world::missile_state(wd).words, s,
                                    world::weapon_sheet_sel(world::quick_word(wd), g.game.state(), wd.frames), wd.size,
@@ -1155,8 +1155,8 @@ public:
         world::ShipRecord& S = wd.ship(i);
         const int cut = world::wing_tear_head(wd, S, wing, world::flight_globals().now, 0, wd.size);
         const world::ObjectRecord& o = wd.ship_object(i);
-        world::wing_cut_ship(g_blit.get(), &g_images, i, cut != 0, o.size, world::design_words(wd, S.design_index).wing_band,
-                             o.gap, o.frame, false);
+        world::wing_cut_ship(wd, g_blit.get(), &g_images, i, cut != 0, o.size,
+                             world::design_words(wd, S.design_index).wing_band, o.gap, o.frame, false);
     }
     void weapon_image(int wpn) override { hud::weapon_image(wpn); }  // seg10:0x533a [BYTES seg10:0x9f28]
     std::int16_t hazard_image(std::int16_t b, std::int16_t a, std::int16_t key, int fan, int cls,
@@ -1172,7 +1172,7 @@ public:
     }
     // ---- seg10:0x9568's builders after their slots' free, at Size 1 [BYTES seg10:0x9572-0x9668]
     void gate_images() override {
-        if (ready()) world::build_gate_images(*g_blit, g_images, world::wave_graphics(), world::current().size);
+        if (ready()) world::build_gate_images(*g_blit, g_images, world::wave_graphics(world::current()), world::current().size);
     }
     // seg10:0x58ce(1), slot 0x16, the virus cells (world/viruses.h) [BYTES seg10:0x959d]; the
     // rescale freed the slot just before (the intro keeps its logo cells in its own canvas,
@@ -1225,14 +1225,14 @@ public:
         world::World& wd = world::current();
         if (!ready()) return;
         if (i < 0 || i >= world::kShipCount || wd.pools.records(wd.roles.ships) <= i) return;
-        const world::SheetPixels* c = world::sheet_copy(i);
+        const world::SheetPixels* c = world::sheet_copy(wd, i);
         if (c == nullptr) return;
         const world::ShipRecord& s = wd.ship(i);
         const world::ObjectRecord& o = wd.ship_object(i);
         const int n = s.design_index;
         if (n < 0 || n >= world::kShipCount) return;
         world::FlameDesign fd;
-        if (const world::DesignSheetSource* src = world::design_sheet_source(n)) {
+        if (const world::DesignSheetSource* src = world::design_sheet_source(wd, n)) {
             fd = src->flame;
         } else {
             fmt::ShipRecord shp;
@@ -1248,7 +1248,7 @@ public:
                     wd.size),
                 f);
             if (!fh.ok()) return;
-            world::FlameStrip& st = world::flame_strip();
+            world::FlameStrip& st = world::flame_strip(wd);
             world::flame_strip_create(st, fh.f);
             const world::FlameAnchors a =
                 world::flame_anchors(world::design_words(wd, n).cell_side, g_flame_radius[static_cast<std::size_t>(n)], wd.size);
@@ -1488,7 +1488,7 @@ void install_wave(app::App& app) {
     sl.flame_tail = [](int on, int ship) {
         world::World& wd = world::current();
         if (!ready() || ship < 0 || ship >= world::kShipCount || wd.pools.records(wd.roles.ships) <= ship) return;
-        world::ship_flame_tail(*g_blit, g_images, ship, on, wd.ship(ship), wd.ship_object(ship));
+        world::ship_flame_tail(wd, *g_blit, g_images, ship, on, wd.ship(ship), wd.ship_object(ship));
     };
     g_radar.set_scroll_pos = [](int pos) { set_scroll_pos(pos); };
     world::set_zoom_source([] { return g_radar.zoom; });
@@ -1547,7 +1547,7 @@ void install_wave(app::App& app) {
     world::on_wave_start([](world::World& wd) {
         refresh_player_design();  // the design words the panels read (M3 stage 4)
         clear_entries(g_entries);  // [DESIGN] (world/entry_effect.h)
-        if (ready()) world::refresh_shot_brushes(*g_blit);  // the shot and star brushes [DESIGN ADR 0007]
+        if (ready()) world::refresh_shot_brushes(wd, *g_blit);  // the shot and star brushes [DESIGN ADR 0007]
         // seg9:0x695e-0x6963: seg11:0xae94 and seg11:0x2f8c (the weapon picture), only when the
         // placement saw DGROUP:0x91f8 = 1 or DGROUP:0x92e4 != 0 (World::picture_due) [BYTES
         // seg9:0x6951-0x695c] (M3 s4 fixer, review M6); seg11:0xae94 as core.md "The ship

@@ -64,11 +64,7 @@ void build_rocks(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks
         rescale_image(out, images, k, kDcNone, -1, size_level, small_rocks_aliased);
 }
 
-WaveGraphics g_wave_graphics;
-
 }  // namespace
-
-WaveGraphics& wave_graphics() { return g_wave_graphics; }
 
 // [BYTES seg10:0x4bd9 seg10:0x4bcc seg10:0x4bbf seg10:0x4bb2 seg10:0x4ba5 seg10:0x4b98
 // seg10:0x4b8b seg10:0x4b7e seg10:0x4b71]: DGROUP:0x3b76 ... 0x3b86.
@@ -108,8 +104,8 @@ void build_wave_images(World& w, Blitter& out, ImageSlotTable& images, std::int1
     // seg9:0x2696] (smoke.h) (M4 s5 EFFECTS).
     build_smoke_image(out, images, size_level);
     build_rocks(out, images, small_rocks_aliased, size_level);
-    build_gate_images(out, images, wave_graphics(), size_level);  // seg9:0x26e5 [BYTES seg9:0x26e5]
-    create_wave_brushes(out, wave_graphics());
+    build_gate_images(out, images, wave_graphics(w), size_level);  // seg9:0x26e5 [BYTES seg9:0x26e5]
+    create_wave_brushes(out, wave_graphics(w));
     // seg10:0x4b2e's 20 brushes DGROUP:0x576c for the sparks (effects.h) [BYTES
     // seg10:0x4c0b-0x4d16] (M4 s5 EFFECTS).
     create_effect_brushes(out, effect_state(w));
@@ -214,8 +210,8 @@ void create_wave_brushes(Blitter& out, WaveGraphics& wg) {
     wg.checker = out.create_pattern_brush(kCheckerRows);  // [BYTES seg10:0x10a]
 }
 
-void refresh_shot_brushes(Blitter& out) {
-    WaveGraphics& wg = wave_graphics();
+void refresh_shot_brushes(World& w, Blitter& out) {
+    WaveGraphics& wg = wave_graphics(w);
     create_wave_brushes(out, wg);
     // Each brush's successor is made before it goes: no wave start adds to the 20 [DESIGN].
     for (std::size_t n = 0; n < kShotBrushes.size(); ++n) {

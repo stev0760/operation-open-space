@@ -156,7 +156,8 @@ public:
     virtual void set_design_captures(int design, std::int16_t v);
     // ---- the rock mover seg7:0x3bae and the gate posts seg12:0x1776
     // SelectObject(DGROUP:0x13dc, DGROUP:0x3b74[b]) and back: the heated rock's or post's brush.
-    // The defaults select wave_graphics().heat[b] on blitter()'s window DC (M3 s4 DRAW).
+    // The defaults select the World's wave_graphics heat[b] on blitter()'s window DC (M3 s4 DRAW),
+    // nothing without a World.
     virtual std::uint16_t select_rock_brush(int b);
     virtual void restore_brush(std::uint16_t old);
     // seg8:0x50aa(pool * 256 + rec): the collision test; 0xFFFF for none (core.md "Who tests

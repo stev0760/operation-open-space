@@ -442,7 +442,7 @@ TEST_CASE("call-in: kind 3 sends message 0x67 and sets the -300 attitude") {
 TEST_CASE("ship slots: a kept ship's sheet moves with its words, the old slot is zeroed, the rest freed") {
     RecordingBlitter out;
     ImageSlotTable images{};
-    clear_sheet_copies();
+    World w;
     SheetPixels a;
     a.w = 2;
     a.h = 1;
@@ -450,41 +450,38 @@ TEST_CASE("ship slots: a kept ship's sheet moves with its words, the old slot is
     images[kShipImageSlotBase + 1] = 0x501;
     images[kShipImageSlotBase + 2] = 0x502;
     images[kShipImageSlotBase + 3] = 0x503;
-    set_sheet_copy(2, a);
-    const ShipSlotSnapshot sn = snapshot_ship_slots(images);
+    set_sheet_copy(w, 2, a);
+    const ShipSlotSnapshot sn = snapshot_ship_slots(w, images);
     // The ship of old slot 2 is new slot 1: slot 1 takes slot 2's saved words [BYTES seg14:0x9a0-0x9c7],
     // slot 2's current DC is still its saved one, so its words are zeroed [BYTES seg14:0x9cb-0x9df].
-    take_ship_slot(images, sn, 1, 2);
+    take_ship_slot(w, images, sn, 1, 2);
     CHECK(images[kShipImageSlotBase + 1] == 0x502);
-    if (images[kShipImageSlotBase + 2] == sn.dc[2]) zero_ship_slot(images, 2);
+    if (images[kShipImageSlotBase + 2] == sn.dc[2]) zero_ship_slot(w, images, 2);
     CHECK(images[kShipImageSlotBase + 2] == kDcNone);
-    REQUIRE(sheet_copy(1) != nullptr);
-    CHECK(sheet_copy(1)->index == a.index);
-    CHECK(sheet_copy(2) == nullptr);
+    REQUIRE(sheet_copy(w, 1) != nullptr);
+    CHECK(sheet_copy(w, 1)->index == a.index);
+    CHECK(sheet_copy(w, 2) == nullptr);
     // Slot 3 beyond the new count is freed [BYTES seg14:0xa07-0xa1d seg10:0x1eb6-0x1f27]
-    free_ship_slot(out, images, 3);
+    free_ship_slot(w, out, images, 3);
     CHECK(images[kShipImageSlotBase + 3] == kDcNone);
     REQUIRE(out.deleted.size() == 1);
     CHECK(out.deleted[0] == 0x503);
     // An empty slot frees nothing [BYTES seg10:0x1ed1-0x1ed6]
-    free_ship_slot(out, images, 3);
+    free_ship_slot(w, out, images, 3);
     CHECK(out.deleted.size() == 1);
     // A swap reads the saved words, not slot 2's present ones
     images[kShipImageSlotBase + 4] = 0x504;
     images[kShipImageSlotBase + 5] = 0x505;
-    const ShipSlotSnapshot s2 = snapshot_ship_slots(images);
-    take_ship_slot(images, s2, 4, 5);
-    take_ship_slot(images, s2, 5, 4);
+    const ShipSlotSnapshot s2 = snapshot_ship_slots(w, images);
+    take_ship_slot(w, images, s2, 4, 5);
+    take_ship_slot(w, images, s2, 5, 4);
     CHECK(images[kShipImageSlotBase + 4] == 0x505);
     CHECK(images[kShipImageSlotBase + 5] == 0x504);
-    clear_sheet_copies();
 }
 
 TEST_CASE("ship sheet: a computer ship's sheet in slot 0x28 + i with its +0x3a, +0x5b and roster bytes") {
     RecordingBlitter out;
     ImageSlotTable images{};
-    clear_sheet_copies();
-    clear_design_sheet_sources();
     World w;
     w.size = 1;
     w.player = 0;
@@ -500,7 +497,7 @@ TEST_CASE("ship sheet: a computer ship's sheet in slot 0x28 + i with its +0x3a, 
     src.colour_a = 3;
     src.colour_b = 4;
     src.body_flame_radius = 5;
-    set_design_sheet_source(1, src);
+    set_design_sheet_source(w, 1, src);
     int renders = 0;
     int last_slot = 0, last_graphic = 0;
     SheetRenderer r = [&](const SheetRequest& q, SheetPixels& px) {
@@ -532,7 +529,7 @@ TEST_CASE("ship sheet: a computer ship's sheet in slot 0x28 + i with its +0x3a, 
     CHECK(s.anim_last == 1);
     CHECK(p.has_flame_radius);
     CHECK(p.flame_radius == flame_radius_word(5, 33));
-    REQUIRE(last_build(1) != nullptr);
+    REQUIRE(last_build(w, 1) != nullptr);
     // A later wave without the flag keeps the sheet: no render, the same DC, the last build
     const DcId dc = images[kShipImageSlotBase + 1];
     o.src_dc = 0;
@@ -543,8 +540,6 @@ TEST_CASE("ship sheet: a computer ship's sheet in slot 0x28 + i with its +0x3a, 
     CHECK(o.src_dc == static_cast<std::int16_t>(dc));
     CHECK(p.build.rendered);
     CHECK(p.build.side == 33);
-    clear_sheet_copies();
-    clear_design_sheet_sources();
 }
 
 // ---- seg7:0x1d0c with computer ships (update.h ship_entry, general in the ship index)
@@ -616,8 +611,8 @@ TEST_CASE("ship entry: the waiting ships come in 5000 ms apart in slot order, an
 TEST_CASE("ship slots: the cache moves a kept ship's copies with its DC, in seg14:0x0's call order") {
     RecordingBlitter out;
     ImageSlotTable images{};
-    clear_sheet_copies();
-    ShipSlotCache cache;
+    World w;
+    ShipSlotCache& cache = ship_slot_cache(w);
     SheetPixels a, b;
     a.w = 1;
     a.h = 1;
@@ -628,49 +623,46 @@ TEST_CASE("ship slots: the cache moves a kept ship's copies with its DC, in seg1
     images[kShipImageSlotBase + 0] = 0x600;  // the player's
     images[kShipImageSlotBase + 1] = 0x601;
     images[kShipImageSlotBase + 2] = 0x602;
-    set_sheet_copy(1, a);
-    set_sheet_copy(2, b);
+    set_sheet_copy(w, 1, a);
+    set_sheet_copy(w, 2, b);
     // seg14:0x1f9-0x223: the words of every old slot at the entry
     std::array<std::uint16_t, 3> saved{};
-    for (int j = 0; j < 3; ++j) saved[static_cast<std::size_t>(j)] = cache.words(images, j);
+    for (int j = 0; j < 3; ++j) saved[static_cast<std::size_t>(j)] = cache.words(w, images, j);
     CHECK(saved[1] == 0x601);
     // Old slot 1's ship is not kept: seg10:0x1eb6(1, ...) frees it [BYTES seg14:0x8f5-0x963]
-    cache.free(out, images, 1);
+    cache.free(w, out, images, 1);
     CHECK(images[kShipImageSlotBase + 1] == kDcNone);
     REQUIRE(out.deleted.size() == 1);
     CHECK(out.deleted[0] == 0x601);
     // Old slot 2's ship is new slot 1: slot 1 takes saved[2], and slot 2 still holds that DC,
     // so its words are zeroed without a free [BYTES seg14:0x9a0-0x9df]
-    cache.set_words(images, 1, saved[2]);
-    if (saved[2] == cache.words(images, 2)) cache.set_words(images, 2, kDcNone);
+    cache.set_words(w, images, 1, saved[2]);
+    if (saved[2] == cache.words(w, images, 2)) cache.set_words(w, images, 2, kDcNone);
     CHECK(images[kShipImageSlotBase + 1] == 0x602);
     CHECK(images[kShipImageSlotBase + 2] == kDcNone);
-    REQUIRE(sheet_copy(1) != nullptr);
-    CHECK(sheet_copy(1)->index == b.index);
-    CHECK(sheet_copy(2) == nullptr);
+    REQUIRE(sheet_copy(w, 1) != nullptr);
+    CHECK(sheet_copy(w, 1)->index == b.index);
+    CHECK(sheet_copy(w, 2) == nullptr);
     CHECK(out.deleted.size() == 1);
     // A swap of two kept ships reads the words saved at the entry
     images[kShipImageSlotBase + 3] = 0x603;
     images[kShipImageSlotBase + 4] = 0x604;
-    set_sheet_copy(3, a);
-    set_sheet_copy(4, b);
-    const std::uint16_t s3 = cache.words(images, 3), s4 = cache.words(images, 4);
-    cache.set_words(images, 3, s4);
-    cache.set_words(images, 4, s3);
+    set_sheet_copy(w, 3, a);
+    set_sheet_copy(w, 4, b);
+    const std::uint16_t s3 = cache.words(w, images, 3), s4 = cache.words(w, images, 4);
+    cache.set_words(w, images, 3, s4);
+    cache.set_words(w, images, 4, s3);
     CHECK(images[kShipImageSlotBase + 3] == 0x604);
     CHECK(images[kShipImageSlotBase + 4] == 0x603);
-    REQUIRE(sheet_copy(3) != nullptr);
-    REQUIRE(sheet_copy(4) != nullptr);
-    CHECK(sheet_copy(3)->index == b.index);
-    CHECK(sheet_copy(4)->index == a.index);
-    clear_sheet_copies();
+    REQUIRE(sheet_copy(w, 3) != nullptr);
+    REQUIRE(sheet_copy(w, 4) != nullptr);
+    CHECK(sheet_copy(w, 3)->index == b.index);
+    CHECK(sheet_copy(w, 4)->index == a.index);
 }
 
 TEST_CASE("ship sheet: the build and the tail halves of seg14:0x0's per-ship loop") {
     RecordingBlitter out;
     ImageSlotTable images{};
-    clear_sheet_copies();
-    clear_design_sheet_sources();
     World w;
     w.size = 1;
     w.player = 0;
@@ -683,7 +675,7 @@ TEST_CASE("ship sheet: the build and the tail halves of seg14:0x0's per-ship loo
     DesignSheetSource src;
     src.graphic_id = 4002;
     src.body_flame_radius = 3;
-    set_design_sheet_source(2, src);
+    set_design_sheet_source(w, 2, src);
     SheetRenderer r = [&](const SheetRequest& q, SheetPixels& px) {
         const SheetGeometry g = sheet_geometry(66, 33, q.gap_word, q.mode, q.scale);
         px.w = g.w;
@@ -702,8 +694,8 @@ TEST_CASE("ship sheet: the build and the tail halves of seg14:0x0's per-ship loo
     CHECK(b.rebuilt);
     REQUIRE(b.build.rendered);
     CHECK_FALSE(b.has_flame_radius);
-    CHECK(ship_sheet_height(2) == b.build.bm_height);
-    CHECK(ship_sheet_height(5) == 0);
+    CHECK(ship_sheet_height(w, 2) == b.build.bm_height);
+    CHECK(ship_sheet_height(w, 5) == 0);
     // RosterHost::ship_tail: object +0x3a = the slot's DC and design word +0x04 [BYTES seg14:0xc42-0xc68]
     o.src_dc = 0;
     const PlacedSheet t = ship_sheet_flame(c, 2);
@@ -715,8 +707,6 @@ TEST_CASE("ship sheet: the build and the tail halves of seg14:0x0's per-ship loo
     CHECK(ship_sheet_flame(c, 2).flame_radius == flame_radius_word(3, 34));
     // A ship whose slot holds no sheet gets nothing
     CHECK_FALSE(ship_sheet_flame(c, 1).has_flame_radius);
-    clear_sheet_copies();
-    clear_design_sheet_sources();
 }
 
 TEST_CASE("call-in: the program's host joins DGROUP:0x964c and DGROUP:0x8e2c through the links") {

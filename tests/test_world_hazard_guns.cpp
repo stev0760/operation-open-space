@@ -863,7 +863,7 @@ TEST_CASE("guns: the dust marks: the reseed's draws, the first FAN moves and dra
     CHECK(m0.scr_x == 100);
     CHECK(m0.scr_y == 99);
     CHECK(blit.calls[1].op == BlitCall::kSelectBrush);
-    CHECK(blit.calls[1].brush == wave_graphics().star[11]);
+    CHECK(blit.calls[1].brush == wave_graphics(r.w).star[11]);
     CHECK(blit.calls[2] == pat_blt_call(kDcWindow, 100, 99, 2, 2, kPatCopy));
     CHECK(blit.calls[3].op == BlitCall::kSelectBrush);
     CHECK(r.w.no_fan_yet == 0);

@@ -14,6 +14,7 @@
 
 #include "briefing/debriefing.h"
 #include "doctest.h"
+#include "gfx/ship_flame.h"
 #include "hud/weapons.h"
 #include "nav/fs.h"
 #include "roster_fakes.h"
@@ -24,9 +25,11 @@
 #include "world/lightning.h"
 #include "world/missile.h"
 #include "world/player_tick.h"
+#include "world/rock_images.h"
 #include "world/roster_build.h"
 #include "world/setup.h"
 #include "world/shift.h"
+#include "world/ship_entry.h"
 #include "world/shots.h"
 #include "world/tether.h"
 #include "world/update.h"
@@ -271,5 +274,87 @@ TEST_CASE("two runs: the same game on a second World comes out the same") {
         CAPTURE(first[k].first);
         CHECK(first[k].first == second[k].first);
         CHECK(first[k].second == second[k].second);
+    }
+}
+
+namespace {
+
+// The pictures of a World's first wave on a Blitter of its own: the load's images and brushes, the
+// sheets of two ships with their flames, a later wave that keeps one sheet and moves its slot, the
+// flame's paste and the wing cut.
+void draw_first_wave(RecordingBlitter& out) {
+    World w;
+    w.size = 1;
+    w.shift = 3;
+    w.last_ship = 1;
+    ImageSlotTable images{};
+    std::int16_t small_rocks_aliased = 0;
+    build_wave_images(w, out, images, small_rocks_aliased);
+    refresh_shot_brushes(w, out);
+    is::gfx::FlameBitmap lit;
+    lit.cell = 9;
+    lit.dirs = 5;
+    lit.width = 45;
+    lit.height = 18;
+    lit.px.assign(45u * 18u, 40);
+    const is::gfx::FlameHeadings flame = is::gfx::flame_headings(lit, 9);
+    const SheetRenderer render = [](const SheetRequest& q, SheetPixels& px) {
+        const SheetGeometry g = sheet_geometry(66, 33, q.gap_word, q.mode, q.scale);
+        px.w = g.w;
+        px.h = g.h;
+        px.index.assign(static_cast<std::size_t>(g.w) * g.h, static_cast<std::uint8_t>(q.graphic_id));
+        px.source_height = 33;
+        return true;
+    };
+    WeaponWords words;
+    PlaceSheetCtx c{out, images, w, words, render, {}, &flame, 0, 3, 0};
+    for (int i = 0; i < 2; ++i) {
+        ShipRecord& s = w.ship(i);
+        s.design_index = static_cast<std::int16_t>(i);
+        s.roster_index = -1;
+        s.has_flame = 1;
+        w.design_ratings[static_cast<std::size_t>(i)].special = -1;
+        w.ship_object(i).size = 33;
+        w.ship_object(i).gap = 5;
+        DesignSheetSource src;
+        src.graphic_id = 20 + i;
+        src.body_flame_radius = 5;
+        set_design_sheet_source(w, i, src);
+        place_ship_sheet(c, i, true);
+    }
+    ShipSlotCache& cache = ship_slot_cache(w);
+    const std::uint16_t kept = cache.words(w, images, 1);
+    cache.free(w, out, images, 0);
+    cache.set_words(w, images, 0, kept);
+    cache.set_words(w, images, 1, kDcNone);
+    place_ship_sheet(c, 0, false);
+    ship_flame_tail(w, out, images, 0, 1, w.ship(0), w.ship_object(0));
+    wing_cut_ship(w, &out, &images, 0, true, 33, 5, 5, 0, false);
+}
+
+}  // namespace
+
+TEST_CASE("two runs: the pictures of a second World are made and drawn as the first's") {
+    RecordingBlitter first;
+    RecordingBlitter second;
+    draw_first_wave(first);
+    draw_first_wave(second);
+    CHECK(first.brushes.size() > 20u);
+    CHECK(second.calls == first.calls);
+    CHECK(second.deleted == first.deleted);
+    CHECK(second.deleted_brushes == first.deleted_brushes);
+    REQUIRE(second.brushes.size() == first.brushes.size());
+    for (std::size_t k = 0; k < first.brushes.size(); ++k) {
+        CHECK(second.brushes[k].id == first.brushes[k].id);
+        CHECK(second.brushes[k].colorref == first.brushes[k].colorref);
+        CHECK(second.brushes[k].rows == first.brushes[k].rows);
+    }
+    REQUIRE(second.images.size() == first.images.size());
+    for (std::size_t k = 0; k < first.images.size(); ++k) {
+        CAPTURE(k);
+        CHECK(second.images[k].id == first.images[k].id);
+        CHECK(second.images[k].graphic == first.images[k].graphic);
+        CHECK(second.images[k].name == first.images[k].name);
+        CHECK(second.images[k].pixels == first.images[k].pixels);
     }
 }

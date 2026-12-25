@@ -236,7 +236,6 @@ TEST_CASE("size sites: seg10:0x6ee6's test (gap word, DGROUP:0x9130, Size 2 with
 }
 
 TEST_CASE("size sites: the ship sheet at Size 0 is halved, the copy and bm_height with it") {
-    clear_sheet_copies();
     World w;
     SizedBlitter out;
     ImageSlotTable images{};
@@ -259,8 +258,8 @@ TEST_CASE("size sites: the ship sheet at Size 0 is halved, the copy and bm_heigh
     CHECK(b.side == 33);  // ordinal 5's raw side stays (the object's size step halves it)
     CHECK(b.pixels.w == 325);
     CHECK(b.pixels.h == 78);
-    REQUIRE(sheet_copy(0));
-    CHECK(sheet_copy(0)->w == 325);
+    REQUIRE(sheet_copy(w, 0));
+    CHECK(sheet_copy(w, 0)->w == 325);
     // The copy is the render halved on gdi_stretch_map: (19k + 2 + c, 2 + r) from (38k + 5 + 2c,
     // 4 + 2r) for the cells left of the middle run.
     const SheetPixels full = [] {
@@ -272,7 +271,7 @@ TEST_CASE("size sites: the ship sheet at Size 0 is halved, the copy and bm_heigh
     for (int k : {0, 6, 15})
         for (int c : {0, 3, 16}) {
             const int x = 19 * k + 2 + c, y = 2 + 4;
-            CHECK(sheet_copy(0)->index[static_cast<std::size_t>(y) * 325 + x] ==
+            CHECK(sheet_copy(w, 0)->index[static_cast<std::size_t>(y) * 325 + x] ==
                   full.index[static_cast<std::size_t>(my[static_cast<std::size_t>(y)]) * 651 + mx[static_cast<std::size_t>(x)]]);
             if (k == 0) CHECK(mx[static_cast<std::size_t>(x)] == 5 + 2 * c);
         }
@@ -286,11 +285,9 @@ TEST_CASE("size sites: the ship sheet at Size 0 is halved, the copy and bm_heigh
     CHECK(st[0].sh == 157);
     // seg14:0x0's +0x5b with the halved object words 17 / 2: (78 - 2) / 19 - 1 = 3.
     CHECK(sheet_last_row(b.bm_height, 17, 2) == 3);
-    clear_sheet_copies();
 }
 
 TEST_CASE("size sites: the ship sheet at Size 2 is rendered 2x with sel 0 and doubled with sel 1") {
-    clear_sheet_copies();
     World w;
     SizedBlitter out;
     ImageSlotTable images{};
@@ -316,7 +313,6 @@ TEST_CASE("size sites: the ship sheet at Size 2 is rendered 2x with sel 0 and do
     CHECK(out.size_of(images[kShipImageSlotBase]) == WH{1302, 314});
     CHECK(q.pixels.w == 1302);
     CHECK(q.bm_height == 314);
-    clear_sheet_copies();
 }
 
 TEST_CASE("size sites: seg10:0x533a's weapon sheets at Size 0, the animation-4 sheet too") {
@@ -447,14 +443,12 @@ TEST_CASE("size sites: effects, smoke, pods and the tank at Size 0 and 2") {
         ImageSlotTable im2{};
         std::int16_t small_rocks_aliased = 0;
         World w;
-        wave_graphics() = WaveGraphics{};
         build_wave_images(w, o2, im2, small_rocks_aliased, 1, size);
         CHECK(o2.size_of(im2[kSlotExplosion]) == (size == 0 ? WH{124, 26} : WH{496, 104}));
         CHECK(o2.size_of(im2[kSlotSmoke]) == (size == 0 ? WH{135, 11} : WH{540, 44}));
         CHECK(o2.size_of(im2[kSlotRockBig]) == (size == 0 ? WH{434, 26} : WH{1738, 106}));
         CHECK(o2.size_of(im2[kSlotGate]) == (size == 0 ? WH{83, 23} : WH{332, 92}));
         CHECK(small_rocks_aliased == (size == 2 ? 1 : 0));
-        wave_graphics() = WaveGraphics{};
     }
     // Size 1: no StretchBlt into any of them.
     SizedBlitter out;

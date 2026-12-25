@@ -289,7 +289,7 @@ void move_pool5(UpdateCtx& c, World& w) {
     CollideGlobals& cg = h.collide_globals();
     const int P5 = g.pool5;
     const int S = shift_count(w.size);  // DGROUP:0x9156
-    const WaveGraphics& wg = wave_graphics();
+    const WaveGraphics& wg = wave_graphics(w);
     int slot = -1;  // [bp-0x12]: kept from the previous record (O6)
     // r < DGROUP:0x9406 + 2·P5, re-read every iteration [BYTES seg7:0x4736-0x4743]
     for (int r = 0; r < p.in_use(P5); ++r) {

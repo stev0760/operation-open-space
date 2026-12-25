@@ -235,7 +235,7 @@ void reseed_mark(UpdateCtx& c, DustMark& m) {
 // seg12:0x5bbc-0x5cef]: age + 1; x += vx, to 0 above 8W and to 8W below 0 (signed), y alike;
 // the old square blacked, the new screen point kept; off screen (sx < 0, sx > W, sy < 0, sy >
 // H) age 0, else with age < life the square in brush DGROUP:0x3b60 + 2·(age % 5).
-void move_and_draw_mark(UpdateCtx& c, DustMark& m) {
+void move_and_draw_mark(UpdateCtx& c, World& w, DustMark& m) {
     const WaveGlobals& g = c.flight.g;
     m.age = add16(m.age, 1);
     m.x = add16(m.x, m.vx);
@@ -262,7 +262,7 @@ void move_and_draw_mark(UpdateCtx& c, DustMark& m) {
     }
     if (!(m.age < m.life) || !out) return;
     // The age is at least 2 here (it was above 0 before the step), so age % 5 lies in 0 ... 4.
-    WaveGraphics& wg = wave_graphics();
+    WaveGraphics& wg = wave_graphics(w);
     create_wave_brushes(*out, wg);  // on first use (rock_images.h) [DESIGN]
     const std::size_t shade = static_cast<std::size_t>(kDustBrushFirst + imod16(m.age, kDustShades));
     const BrushId old = out->select_brush(kDcWindow, wg.star[shade]);
@@ -294,7 +294,7 @@ void fan_dust(UpdateCtx& c, World& w, GunWords& gw, int r, std::int32_t s) {
             m.vx = add16(m.vx, v.vx);  // [BYTES seg12:0x5ebc]
             m.vy = add16(m.vy, v.vy);  // [BYTES seg12:0x5ec0]
         }
-        if (w.no_fan_yet != 0) move_and_draw_mark(c, m);  // [BYTES seg12:0x5ec4-0x5ecb]
+        if (w.no_fan_yet != 0) move_and_draw_mark(c, w, m);  // [BYTES seg12:0x5ec4-0x5ecb]
     }
 }
 

@@ -84,6 +84,26 @@ const VisitState& visit_state(const World& w) { return w.parts->visit; }
 DesignStore& design_store(World& w) { return w.parts->designs; }
 const DesignStore& design_store(const World& w) { return w.parts->designs; }
 
+// ---- the drawing state
+
+WaveGraphics& wave_graphics(World& w) { return w.parts->wave_graphics; }
+const WaveGraphics& wave_graphics(const World& w) { return w.parts->wave_graphics; }
+
+PlanQueue& icon_plans(World& w) { return w.parts->icon_plans; }
+const PlanQueue& icon_plans(const World& w) { return w.parts->icon_plans; }
+
+ShipSheets& ship_sheets(World& w) { return w.parts->sheets.copies; }
+const ShipSheets& ship_sheets(const World& w) { return w.parts->sheets.copies; }
+
+FlameStrip& flame_strip(World& w) { return w.parts->sheets.flames; }
+const FlameStrip& flame_strip(const World& w) { return w.parts->sheets.flames; }
+
+ShipSlotCache& ship_slot_cache(World& w) { return w.parts->sheets.slots; }
+const ShipSlotCache& ship_slot_cache(const World& w) { return w.parts->sheets.slots; }
+
+DesignSources& design_sources(World& w) { return w.parts->sheets.sources; }
+const DesignSources& design_sources(const World& w) { return w.parts->sheets.sources; }
+
 }  // namespace is::world
 
 namespace is::briefing {

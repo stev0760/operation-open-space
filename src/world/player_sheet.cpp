@@ -25,22 +25,6 @@ namespace is::world {
 
 namespace {
 
-// The port's copies of the ships' sheets and their last requests (sheet_copy, sheet_request)
-// [DESIGN].
-struct ShipSheets {
-    std::array<SheetPixels, kShipCount> px{};
-    std::array<bool, kShipCount> has{};
-    std::array<SheetRequest, kShipCount> req{};
-    std::array<bool, kShipCount> has_req{};
-    // The placement's last build of each slot (last_build; M5 s3 ENTRY) [DESIGN].
-    std::array<SheetBuild, kShipCount> last{};
-    std::array<bool, kShipCount> has_last{};
-};
-ShipSheets& ship_sheets() {
-    static ShipSheets s;
-    return s;
-}
-
 // DGROUP:0x95a6 inside the placement's seg14:0x3eda / seg14:0x4074 bracket: the MASTER.SHP block's
 // handle, non-zero [BYTES seg9:0x6883 seg9:0x6890 seg14:0x3fa1] (globals.md DGROUP:0x95a6). The
 // port holds no handle; any non-zero word stands for it [DESIGN].
@@ -184,8 +168,8 @@ SheetBuild build_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, Ship
     if (req.slot < 0 || req.slot >= kImageSlots) return b;  // [DESIGN] storage bound
     const bool own = ship_ok(i) && req.slot == kShipImageSlotBase + i;  // ship i's own sheet DGROUP:0x3a38[i]
     if (own) {
-        ship_sheets().req[static_cast<std::size_t>(i)] = req;  // sheet_request [DESIGN]
-        ship_sheets().has_req[static_cast<std::size_t>(i)] = true;
+        ship_sheets(w).req[static_cast<std::size_t>(i)] = req;  // sheet_request [DESIGN]
+        ship_sheets(w).has_req[static_cast<std::size_t>(i)] = true;
     }
     std::uint16_t& slot = images[static_cast<std::size_t>(req.slot)];
     // The shared sheet of ship +0x50 [BYTES seg14:0x11cf seg14:0x11db seg14:0x11e2 seg14:0x11ed]: not ported
@@ -227,7 +211,7 @@ SheetBuild build_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, Ship
     // the roster bytes +0x7a / +0x7b [BYTES seg14:0x12f5 seg14:0x130c seg14:0x131c seg14:0x1322
     // seg14:0x1337 seg14:0x134d].
     b.to_object = ship.roster_index == -1 && was_empty;
-    if (b.rendered && own) set_sheet_copy(i, b.pixels);  // the port's copy [DESIGN]
+    if (b.rendered && own) set_sheet_copy(w, i, b.pixels);  // the port's copy [DESIGN]
     // The design tail +0x68 ... +0x6e while DGROUP:0x95a6 != 0 [BYTES seg14:0x1380-0x13e0]
     // (s5-weapons-verify.md claim 42), from ordinal 5's side [bp-0xa] [BYTES seg14:0x12dd].
     if (b.rendered && req.shp_loaded) {
@@ -561,16 +545,11 @@ void paste_flame(Blitter& out, const ImageSlotTable& images, const FlameStrip& s
         out.bit_blt(dst, p.dx, p.dy, strip.f, strip.f, strip.dc, p.sx, p.sy, kSrcCopy);
 }
 
-FlameStrip& flame_strip() {
-    static FlameStrip s;
-    return s;
-}
-
-void ship_flame_after_sheet(Blitter& out, const gfx::FlameHeadings& flame, int i,
+void ship_flame_after_sheet(World& w, Blitter& out, const gfx::FlameHeadings& flame, int i,
                             const SheetBuild& build, const ObjectRecord& obj,
                             const ShipRecord& ship, const FlameDesign& design, int size_level) {
     if (!build.rendered || build.pixels.w <= 0 || !flame.ok()) return;
-    FlameStrip& st = flame_strip();
+    FlameStrip& st = flame_strip(w);
     const bool remade = !st.ok() || st.f != flame.f;
     flame_strip_create(st, flame.f);  // seg10:0x5c42 [BYTES seg10:0x5c8f-0x5cf2]
     if (remade && st.dc != kDcNone) {
@@ -586,14 +565,14 @@ void ship_flame_after_sheet(Blitter& out, const gfx::FlameHeadings& flame, int i
     upload_flame_strip(out, st);
 }
 
-void ship_flame_tail(Blitter& out, const ImageSlotTable& images, int i, int on,
+void ship_flame_tail(World& w, Blitter& out, const ImageSlotTable& images, int i, int on,
                      const ShipRecord& ship, const ObjectRecord& obj) {
-    const FlameStrip& st = flame_strip();
+    const FlameStrip& st = flame_strip(w);
     if (!st.ok() || i < 0 || i >= 8) return;
     const auto p = flame_pastes(st.f, st.anchors[static_cast<std::size_t>(i)], i, on, ship.shield_step,
                                 obj.frame, obj.size, obj.gap, ship.has_flame);
     paste_flame(out, images, st, i, p);
-    if (SheetPixels* c = sheet_copy(i)) apply_flame_pastes(*c, st, p);  // the copy in step [DESIGN]
+    if (SheetPixels* c = sheet_copy(w, i)) apply_flame_pastes(*c, st, p);  // the copy in step [DESIGN]
 }
 
 SpriteLinks& sprite_links() {
@@ -603,35 +582,33 @@ SpriteLinks& sprite_links() {
 
 // ---- the port's copy of each ship's sheet, the wing cut and the shield (M4 s5 SHEET)
 
-SheetPixels* sheet_copy(int i) {
-    if (!ship_ok(i) || !ship_sheets().has[static_cast<std::size_t>(i)]) return nullptr;
-    return &ship_sheets().px[static_cast<std::size_t>(i)];
+SheetPixels* sheet_copy(World& w, int i) {
+    if (!ship_ok(i) || !ship_sheets(w).has[static_cast<std::size_t>(i)]) return nullptr;
+    return &ship_sheets(w).px[static_cast<std::size_t>(i)];
 }
 
-void set_sheet_copy(int i, const SheetPixels& px) {
+void set_sheet_copy(World& w, int i, const SheetPixels& px) {
     if (!ship_ok(i)) return;
-    ship_sheets().px[static_cast<std::size_t>(i)] = px;
-    ship_sheets().has[static_cast<std::size_t>(i)] = px.w > 0 && px.h > 0;
+    ship_sheets(w).px[static_cast<std::size_t>(i)] = px;
+    ship_sheets(w).has[static_cast<std::size_t>(i)] = px.w > 0 && px.h > 0;
 }
 
-void clear_sheet_copies() { ship_sheets() = ShipSheets{}; }
-
-const SheetBuild* last_build(int i) {
-    if (!ship_ok(i) || !ship_sheets().has_last[static_cast<std::size_t>(i)]) return nullptr;
-    return &ship_sheets().last[static_cast<std::size_t>(i)];
+const SheetBuild* last_build(const World& w, int i) {
+    if (!ship_ok(i) || !ship_sheets(w).has_last[static_cast<std::size_t>(i)]) return nullptr;
+    return &ship_sheets(w).last[static_cast<std::size_t>(i)];
 }
 
-void set_last_build(int i, const SheetBuild& b) {
+void set_last_build(World& w, int i, const SheetBuild& b) {
     if (!ship_ok(i)) return;
-    ship_sheets().last[static_cast<std::size_t>(i)] = b;
-    ship_sheets().has_last[static_cast<std::size_t>(i)] = true;
+    ship_sheets(w).last[static_cast<std::size_t>(i)] = b;
+    ship_sheets(w).has_last[static_cast<std::size_t>(i)] = true;
 }
 
 // ---- the ships' image slots across waves (M5 s3 ENTRY)
 
-ShipSlotSnapshot snapshot_ship_slots(const ImageSlotTable& images) {
+ShipSlotSnapshot snapshot_ship_slots(const World& w, const ImageSlotTable& images) {
     ShipSlotSnapshot sn;
-    const ShipSheets& sh = ship_sheets();
+    const ShipSheets& sh = ship_sheets(w);
     for (int j = 0; j < kShipCount; ++j) {
         const auto u = static_cast<std::size_t>(j);
         sn.dc[u] = images[static_cast<std::size_t>(kShipImageSlotBase + j)];
@@ -646,13 +623,13 @@ ShipSlotSnapshot snapshot_ship_slots(const ImageSlotTable& images) {
     return sn;
 }
 
-void take_ship_slot(ImageSlotTable& images, const ShipSlotSnapshot& saved, int to, int from) {
+void take_ship_slot(World& w, ImageSlotTable& images, const ShipSlotSnapshot& saved, int to, int from) {
     if (!ship_ok(to) || !ship_ok(from)) return;
     const auto t = static_cast<std::size_t>(to), f = static_cast<std::size_t>(from);
     // [BYTES seg14:0x9a0-0x9c7]: DGROUP:0x39e8, 0x3ad0, 0x3974 and 0x3a5c + 2·(0x28 + to), from
     // the words seg14:0x0 saved at its entry ([bp-0xb8], [bp-0xc8], [bp-0xd8], [bp-0xe8]).
     images[static_cast<std::size_t>(kShipImageSlotBase + to)] = saved.dc[f];
-    ShipSheets& sh = ship_sheets();
+    ShipSheets& sh = ship_sheets(w);
     sh.px[t] = saved.px[f];
     sh.has[t] = saved.has[f];
     sh.req[t] = saved.req[f];
@@ -662,18 +639,18 @@ void take_ship_slot(ImageSlotTable& images, const ShipSlotSnapshot& saved, int t
     sh.has_last[t] = saved.has_last[f];
 }
 
-void zero_ship_slot(ImageSlotTable& images, int j) {
+void zero_ship_slot(World& w, ImageSlotTable& images, int j) {
     if (!ship_ok(j)) return;
     // [BYTES seg14:0x9d1-0x9df]: the four words 0, nothing deleted.
     images[static_cast<std::size_t>(kShipImageSlotBase + j)] = kDcNone;
-    ShipSheets& sh = ship_sheets();
+    ShipSheets& sh = ship_sheets(w);
     const auto u = static_cast<std::size_t>(j);
     sh.has[u] = false;
     sh.has_req[u] = false;
     sh.has_last[u] = false;
 }
 
-void free_ship_slot(Blitter& out, ImageSlotTable& images, int j) {
+void free_ship_slot(World& w, Blitter& out, ImageSlotTable& images, int j) {
     if (!ship_ok(j)) return;
     std::uint16_t& dc = images[static_cast<std::size_t>(kShipImageSlotBase + j)];
     // [BYTES seg10:0x1ec4-0x1f27]: nothing when the DC word is 0; else the palette and the old
@@ -682,7 +659,7 @@ void free_ship_slot(Blitter& out, ImageSlotTable& images, int j) {
     if (dc == kDcNone) return;
     out.delete_image(dc);
     dc = kDcNone;
-    ShipSheets& sh = ship_sheets();
+    ShipSheets& sh = ship_sheets(w);
     const auto u = static_cast<std::size_t>(j);
     sh.has[u] = false;
     sh.has_req[u] = false;
@@ -695,7 +672,7 @@ ShipSlotCache::Copies* ShipSlotCache::find(std::uint16_t dc) {
     return nullptr;
 }
 
-std::uint16_t ShipSlotCache::words(const ImageSlotTable& images, int j) {
+std::uint16_t ShipSlotCache::words(const World& w, const ImageSlotTable& images, int j) {
     if (!ship_ok(j)) return kDcNone;
     const std::uint16_t dc = images[static_cast<std::size_t>(kShipImageSlotBase + j)];
     if (dc == kDcNone) return dc;
@@ -707,7 +684,7 @@ std::uint16_t ShipSlotCache::words(const ImageSlotTable& images, int j) {
         c = &by_dc_.back();
         c->dc = dc;
     }
-    const ShipSheets& sh = ship_sheets();
+    const ShipSheets& sh = ship_sheets(w);
     const auto u = static_cast<std::size_t>(j);
     c->px = sh.px[u];
     c->has = sh.has[u];
@@ -718,15 +695,15 @@ std::uint16_t ShipSlotCache::words(const ImageSlotTable& images, int j) {
     return dc;
 }
 
-void ShipSlotCache::set_words(ImageSlotTable& images, int k, std::uint16_t dc) {
+void ShipSlotCache::set_words(World& w, ImageSlotTable& images, int k, std::uint16_t dc) {
     if (!ship_ok(k)) return;
     if (dc == kDcNone) {
-        zero_ship_slot(images, k);  // [BYTES seg14:0x9d1-0x9df]
+        zero_ship_slot(w, images, k);  // [BYTES seg14:0x9d1-0x9df]
         return;
     }
     // [BYTES seg14:0x9a0-0x9c7]: the four words of the old slot into slot k.
     images[static_cast<std::size_t>(kShipImageSlotBase + k)] = dc;
-    ShipSheets& sh = ship_sheets();
+    ShipSheets& sh = ship_sheets(w);
     const auto u = static_cast<std::size_t>(k);
     if (const Copies* c = find(dc)) {
         sh.px[u] = c->px;
@@ -743,10 +720,10 @@ void ShipSlotCache::set_words(ImageSlotTable& images, int k, std::uint16_t dc) {
     }
 }
 
-void ShipSlotCache::free(Blitter& out, ImageSlotTable& images, int j) {
+void ShipSlotCache::free(World& w, Blitter& out, ImageSlotTable& images, int j) {
     if (!ship_ok(j)) return;
     const std::uint16_t dc = images[static_cast<std::size_t>(kShipImageSlotBase + j)];
-    free_ship_slot(out, images, j);  // seg10:0x1eb6 [BYTES seg10:0x1eb6-0x1f2e]
+    free_ship_slot(w, out, images, j);  // seg10:0x1eb6 [BYTES seg10:0x1eb6-0x1f2e]
     if (dc == kDcNone) return;
     for (std::size_t n = 0; n < by_dc_.size(); ++n)
         if (by_dc_[n].dc == dc) {
@@ -757,14 +734,9 @@ void ShipSlotCache::free(Blitter& out, ImageSlotTable& images, int j) {
 
 void ShipSlotCache::clear() { by_dc_.clear(); }
 
-ShipSlotCache& ship_slot_cache() {
-    static ShipSlotCache c;
-    return c;
-}
-
-const SheetRequest* sheet_request(int i) {
-    if (!ship_ok(i) || !ship_sheets().has_req[static_cast<std::size_t>(i)]) return nullptr;
-    return &ship_sheets().req[static_cast<std::size_t>(i)];
+const SheetRequest* sheet_request(const World& w, int i) {
+    if (!ship_ok(i) || !ship_sheets(w).has_req[static_cast<std::size_t>(i)]) return nullptr;
+    return &ship_sheets(w).req[static_cast<std::size_t>(i)];
 }
 
 void upload_sheet_rect(Blitter& out, DcId dc, const SheetPixels& px, int x, int y, int w, int h) {
@@ -775,10 +747,10 @@ void upload_sheet_rect(Blitter& out, DcId dc, const SheetPixels& px, int x, int 
     out.delete_image(tmp);
 }
 
-std::vector<std::uint8_t> wing_cut_ship(Blitter* out, const ImageSlotTable* images, int i, bool cut, int s, int D,
-                                        int g, int f, bool flag) {
+std::vector<std::uint8_t> wing_cut_ship(World& w, Blitter* out, const ImageSlotTable* images, int i, bool cut, int s,
+                                        int D, int g, int f, bool flag) {
     std::vector<std::uint8_t> cell;
-    SheetPixels* c = sheet_copy(i);
+    SheetPixels* c = sheet_copy(w, i);
     if (!c) {
         sheet_todo("the wing cut on a ship without a sheet copy", "ISPACE.DLL seg5:0x11a4");
         return cell;
@@ -797,7 +769,7 @@ std::vector<std::uint8_t> wing_cut_ship(Blitter* out, const ImageSlotTable* imag
 
 void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, const QuickRenderer& render) {
     if (!ship_ok(i) || i >= w.pools.records(w.roles.ships)) return;  // [DESIGN] bounds
-    const SheetRequest* rq = sheet_request(i);
+    const SheetRequest* rq = sheet_request(w, i);
     if (!rq || !render) {
         sheet_todo("the shield's quick cells without a sheet request or renderer", "seg10:0x7328");
         return;
@@ -821,7 +793,7 @@ void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, 
                "ISPACE.DLL seg5:0x2810");
     const int slot = kShipImageSlotBase + i;  // DGROUP:0x3a38[i] [BYTES seg11:0x4bed]
     const DcId dc = images[static_cast<std::size_t>(slot)];
-    SheetPixels* copy = sheet_copy(i);
+    SheetPixels* copy = sheet_copy(w, i);
     for (int it = 0; it < 2; ++it) {
         const gfx::QuickBlit b = gfx::quick_blit(cells.h, cells.gap, it, q.size_level);
         if (dc != kDcNone) {
@@ -873,7 +845,7 @@ std::int16_t sheet_dc_word_program(int i) {
 void build_sheet_program(World& w, int i) {
     Blitter* out = wave_blitter();
     ImageSlotTable* im = program_images();
-    const SheetRequest* rq = sheet_request(i);
+    const SheetRequest* rq = sheet_request(w, i);
     if (!out || !im || !rq || !sprite_links().render || !ship_ok(i) || i >= w.pools.records(w.roles.ships)) {
         // The wave set-up's seg16:0x3784(i, 1) reaches it before the placement's first build
         // (src/hud/wave_win32.cpp build_player_sheet stands for seg14:0x0's build) [DESIGN].
@@ -929,8 +901,8 @@ void recut_lost_wings(World& w, int i) {
         // seg9:0x6890 seg8:0x2d23-0x2d27] (M4 s5 fixer, review L13).
         const int cut = wing_tear_head(w, S, side, w.clock, kShpBlockLoaded, w.size);
         const ObjectRecord& o = w.ship_object(i);
-        wing_cut_ship(wave_blitter(), program_images(), i, cut != 0, o.size, design_words(w, n).wing_band, o.gap, o.frame,
-                      false);  // ordinal 15, flag 0 [BYTES seg8:0x343d-0x3482]
+        wing_cut_ship(w, wave_blitter(), program_images(), i, cut != 0, o.size, design_words(w, n).wing_band, o.gap,
+                      o.frame, false);  // ordinal 15, flag 0 [BYTES seg8:0x343d-0x3482]
     }
 }
 

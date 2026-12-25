@@ -35,8 +35,8 @@ constexpr int kSlotRockSmall = 9;      // DGROUP:0x39fa
 // SIZE-SITES).
 void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased, int size_level = 1);
 // The seg9:0x22b4 graphics chain as the port has it: seg10:0x3a2e (build_rock_images), the gate
-// images seg10:0x3ea2 (seg9:0x26e5) and the wave's brush tables (create_wave_brushes) into
-// wave_graphics() [DESIGN: one call for the chain's images] (M3 s4 DRAW). The integration's
+// images seg10:0x3ea2 (seg9:0x26e5) and the wave's brush tables (create_wave_brushes) into the
+// World's wave_graphics [DESIGN: one call for the chain's images] (M3 s4 DRAW). The integration's
 // load (src/hud/wave_win32.cpp load_wave_resources) calls it. The chain also loads the explosion
 // images seg10:0x5102 (effects.h build_effect_images) with `enhance`, INI `Enhance`
 // (DGROUP:0x8fe8, 1 by default, formats.md) (M4 s1 DEATH).
@@ -105,13 +105,15 @@ struct WaveGraphics {
     DcId gate_dc = kDcNone;           // DGROUP:0x39ea, slot 1's DC, which the flash draws on
     bool brushes = false;             // create_wave_brushes ran
 };
-// The program's tables (the window Blitter's objects).
-WaveGraphics& wave_graphics();
+// The World's tables. The ids are the window Blitter's, whose end empties the tables
+// (sprite_win32.h).
+WaveGraphics& wave_graphics(World& w);
+const WaveGraphics& wave_graphics(const World& w);
 // The 20 brushes DGROUP:0x3b4c made again on the palette in force: a PALETTERGB brush resolves
 // against the palette when it is used in the original, while the port's brush keeps the index
 // it was made with (ADR 0007), so the wave start makes them again on the wave's palette
 // [DESIGN ADR 0007] (M4 s2 fixer).
-void refresh_shot_brushes(Blitter& out);
+void refresh_shot_brushes(World& w, Blitter& out);
 
 // The brush colours as the original passes them to CreateSolidBrush (COLORREF 0x00bbggrr; the
 // stars' 0x02 is PALETTERGB) [BYTES seg10:0x4b67-0x4bd9 seg10:0x4d44-0x4d84 seg10:0x4fda-0x501d].

@@ -33,17 +33,6 @@ std::int16_t strip_x_of(Cell c, int i) {
     return add16(mul16(add16(c.size, c.gap), static_cast<std::int16_t>(i)), c.gap);
 }
 
-// ---- the briefing's deferral
-
-struct PlanQueue {
-    bool defer = false;
-    std::vector<IconPlan> pending;
-};
-PlanQueue& queue() {
-    static PlanQueue q;
-    return q;
-}
-
 }  // namespace
 
 IconEffectLinks& icon_effect_links() {
@@ -51,8 +40,10 @@ IconEffectLinks& icon_effect_links() {
     return l;
 }
 
-void icon_draw(const IconPlan& p) {
-    PlanQueue& q = queue();
+// ---- the briefing's deferral
+
+void icon_draw(World& w, const IconPlan& p) {
+    PlanQueue& q = icon_plans(w);
     if (q.defer) {
         q.pending.push_back(p);
         return;
@@ -60,19 +51,19 @@ void icon_draw(const IconPlan& p) {
     if (icon_effect_links().draw) icon_effect_links().draw(p);
 }
 
-void defer_icon_plans(bool on) { queue().defer = on; }
+void defer_icon_plans(World& w, bool on) { icon_plans(w).defer = on; }
 
-void flush_icon_plans() {
-    PlanQueue& q = queue();
+void flush_icon_plans(World& w) {
+    PlanQueue& q = icon_plans(w);
     q.defer = false;
     std::vector<IconPlan> v;
     v.swap(q.pending);
-    for (const IconPlan& p : v) icon_draw(p);
+    for (const IconPlan& p : v) icon_draw(w, p);
 }
 
-const std::vector<IconPlan>& pending_icon_plans() { return queue().pending; }
+const std::vector<IconPlan>& pending_icon_plans(const World& w) { return icon_plans(w).pending; }
 
-void clear_icon_plans() { queue().pending.clear(); }
+void clear_icon_plans(World& w) { icon_plans(w).pending.clear(); }
 
 // The burn deadline DGROUP:0x57a4 + 0x23·i is world.h IconRecord::burn_until; the word has no
 // reader (verified claim 29).
@@ -129,7 +120,7 @@ void icon_melt_step(UpdateCtx& c, World& w, int i) {
     IconRecord& ic = icon_at(w, i);
     const bool own = ic.flame_frame != 0;    // DGROUP:0x57aa + 0x23·i [BYTES seg7:0x4e14-0x4e19]
     const int f = own ? rng.rand() : 0;  // [BYTES seg7:0x4ed4]
-    icon_draw(drip_plan(i, k.size, k.gap, c.flight.g.size, own, a, b, d3, e, f));
+    icon_draw(w, drip_plan(i, k.size, k.gap, c.flight.g.size, own, a, b, d3, e, f));
     if (!own) {
         ic.effect_countdown = sub16(ic.effect_countdown, 1);  // `dec` DGROUP:0x57a8 + 0x23·i [BYTES seg7:0x4ecd]
         return;
@@ -153,7 +144,7 @@ void icon_ignite(UpdateCtx& c, World& w, int i) {
     p.h12 = sar16(shl16(12, shift_count(c.flight.g.size)), 1);  // [BYTES seg7:0x48da-0x48e3]
     p.strip_x = strip_x_of(k, i);
     p.level = c.flight.g.size;
-    icon_draw(p);
+    icon_draw(w, p);
 }
 
 // ---- seg7:0x4ffe
@@ -177,19 +168,19 @@ void icon_burnt_out(UpdateCtx& c, World& w, int i) {
 void icon_restore(CollideCtx& x, int i) {
     if (x.w.pools.records(kPoolIcons) == 0) return;  // [DESIGN]
     const Cell k = cell0(x.w);
-    icon_draw(IconRestorePlan{i, k.size, k.gap, strip_x_of(k, i)});  // [BYTES seg7:0x566d-0x56a2]
+    icon_draw(x.w, IconRestorePlan{i, k.size, k.gap, strip_x_of(k, i)});  // [BYTES seg7:0x566d-0x56a2]
     icon_damage(x, 0, i, 0);  // seg7:0x233c(0, i, 0) [BYTES seg7:0x56a7-0x56af]
 }
 
 void icon_backup(World& w, int i) {
     if (w.pools.records(kPoolIcons) == 0) return;  // [DESIGN]
     const Cell k = cell0(w);
-    icon_draw(IconBackupPlan{i, k.size, k.gap, strip_x_of(k, i)});  // [BYTES seg7:0x56c7-0x56fe]
+    icon_draw(w, IconBackupPlan{i, k.size, k.gap, strip_x_of(k, i)});  // [BYTES seg7:0x56c7-0x56fe]
 }
 
 void icon_backup_all(World& w) {
     // k < DGROUP:0x92ec, pool 0's allocated count [BYTES seg10:0x50bf-0x50f9 seg9:0x24d3]
-    icon_draw(IconBackupAllPlan{w.pools.allocated(kPoolIcons)});
+    icon_draw(w, IconBackupAllPlan{w.pools.allocated(kPoolIcons)});
 }
 
 // ---- seg7:0x2512
@@ -206,7 +197,7 @@ void icon_overlay(CollideCtx& x, int i, int k) {
         p.size = I.size;
         p.x = add16(mul16(add16(p.gap, p.size), static_cast<std::int16_t>(i)), p.gap);
         p.level = x.g.size;
-        icon_draw(p);  // [BYTES seg7:0x2558-0x25ec]
+        icon_draw(w, p);  // [BYTES seg7:0x2558-0x25ec]
         w.dir().set_byte(nav::kDirIconOverlay + ix(i), k + 1);  // [BYTES seg7:0x2612-0x2628]
         if (k == 0) obj(w, kPoolIcons, i).capturable = 2;  // [BYTES seg7:0x262d-0x2637]
     }

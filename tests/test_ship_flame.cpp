@@ -286,8 +286,9 @@ TEST_CASE("flame: TRANSFORMER's flame against the wave-0001 oracle (golden)") {
         world::ShipRecord ws{};
         ws.has_flame = 1;
         world::RecordingBlitter wrec;
-        world::ship_flame_after_sheet(wrec, fh, 0, wb, wo, ws, d, 1);
-        const world::FlameStrip& gs = world::flame_strip();
+        world::World w;
+        world::ship_flame_after_sheet(w, wrec, fh, 0, wb, wo, ws, d, 1);
+        const world::FlameStrip& gs = world::flame_strip(w);
         REQUIRE(gs.ok());
         CHECK(gs.f == st.f);
         for (int k = 0; k < 5; ++k) {
@@ -398,7 +399,7 @@ TEST_CASE("flame: the GDI paste copies the strip's indices into the sheet") {
 }
 #endif
 
-TEST_CASE("flame: the program's strip after the sheet and the flame_tail paste") {
+TEST_CASE("flame: the World's strip after the sheet and the flame_tail paste") {
     // A flame of f = 9 lit everywhere in direction 0 (value 40), and a sheet of TRANSFORMER's
     // measures.
     gfx::FlameBitmap fb;
@@ -422,8 +423,9 @@ TEST_CASE("flame: the program's strip after the sheet and the flame_tail paste")
     s.has_flame = 1;
     s.shield_step = 0;
     world::RecordingBlitter rec;
-    world::ship_flame_after_sheet(rec, fh, 0, b, o, s, world::flame_design(0x15, 0, 23), 1);
-    const world::FlameStrip& st = world::flame_strip();
+    world::World w;
+    world::ship_flame_after_sheet(w, rec, fh, 0, b, o, s, world::flame_design(0x15, 0, 23), 1);
+    const world::FlameStrip& st = world::flame_strip(w);
     REQUIRE(st.ok());
     CHECK(st.f == 9);
     CHECK(st.dc != world::kDcNone);
@@ -434,7 +436,7 @@ TEST_CASE("flame: the program's strip after the sheet and the flame_tail paste")
     world::ImageSlotTable images{};
     images[world::kShipImageSlotBase] = 0x321;
     rec.calls.clear();
-    world::ship_flame_tail(rec, images, 0, 1, s, o);
+    world::ship_flame_tail(w, rec, images, 0, 1, s, o);
     REQUIRE(rec.calls.size() == 16);
     CHECK(rec.calls[6].dst == 0x321);
     CHECK(rec.calls[6].src == st.dc);
@@ -444,6 +446,6 @@ TEST_CASE("flame: the program's strip after the sheet and the flame_tail paste")
     // A body-thrust ship pastes nothing.
     s.has_flame = 0;
     rec.calls.clear();
-    world::ship_flame_tail(rec, images, 0, 1, s, o);
+    world::ship_flame_tail(w, rec, images, 0, 1, s, o);
     CHECK(rec.calls.empty());
 }

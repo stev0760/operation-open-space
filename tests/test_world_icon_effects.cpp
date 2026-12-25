@@ -57,8 +57,6 @@ public:
 struct Sink {
     std::vector<IconPlan> plans;
     Sink() {
-        clear_icon_plans();
-        defer_icon_plans(false);
         icon_effect_links().draw = [this](const IconPlan& p) { plans.push_back(p); };
     }
     ~Sink() { icon_effect_links().draw = nullptr; }
@@ -428,18 +426,19 @@ TEST_CASE("icon effects: the plans on the Blitter (src/hud/icon_images.h)") {
 }
 
 TEST_CASE("icon effects: the plans wait while deferred and flush in order") {
+    World w;
     Sink sink;
-    defer_icon_plans(true);
-    icon_draw(IconBackupAllPlan{8});
-    icon_draw(CrackPlan{});
+    defer_icon_plans(w, true);
+    icon_draw(w, IconBackupAllPlan{8});
+    icon_draw(w, CrackPlan{});
     CHECK(sink.plans.empty());
-    CHECK(pending_icon_plans().size() == 2u);
-    flush_icon_plans();
+    CHECK(pending_icon_plans(w).size() == 2u);
+    flush_icon_plans(w);
     REQUIRE(sink.plans.size() == 2u);
     CHECK(std::holds_alternative<IconBackupAllPlan>(sink.plans[0]));
     CHECK(std::holds_alternative<CrackPlan>(sink.plans[1]));
-    CHECK(pending_icon_plans().empty());
-    icon_draw(IconBackupAllPlan{8});  // no longer deferred
+    CHECK(pending_icon_plans(w).empty());
+    icon_draw(w, IconBackupAllPlan{8});  // no longer deferred
     CHECK(sink.plans.size() == 3u);
 }
 
@@ -514,7 +513,7 @@ TEST_CASE("icon effects: the briefing's seg7:0x233c(0, k, 0) loop writes the -1 
     CHECK(b.w.pools.rec(kPoolIcons, 2).damage == 54);
     // The plans wait for the strip: the backup first, then the one crack.
     CHECK(sink.plans.empty());
-    const std::vector<IconPlan>& pending = pending_icon_plans();
+    const std::vector<IconPlan>& pending = pending_icon_plans(b.w);
     REQUIRE(pending.size() >= 2u);
     REQUIRE(std::holds_alternative<IconBackupAllPlan>(pending[0]));
     CHECK(std::get<IconBackupAllPlan>(pending[0]).count == 8);
@@ -536,9 +535,9 @@ TEST_CASE("icon effects: the briefing's seg7:0x233c(0, k, 0) loop writes the -1 
     if (b.w.kind != 2)
         for (const IconPlan& p : pending) CHECK_FALSE(std::holds_alternative<IconOverlayPlan>(p));
     const std::size_t n = pending.size();
-    flush_icon_plans();
+    flush_icon_plans(b.w);
     CHECK(sink.plans.size() == n);
-    CHECK(pending_icon_plans().empty());
+    CHECK(pending_icon_plans(b.w).empty());
     CHECK(sink.all<CrackPlan>().size() == 1u);
 }
 
@@ -551,9 +550,8 @@ TEST_CASE("icon effects: the briefing's seg9:0x94ba ices a frozen icon's cell [B
     CHECK(static_cast<std::int8_t>(b.w.pools.rec(kPoolIcons, 1).flame) == -100);
     CHECK(b.w.dir().byte(nav::kDirIconOverlay + 1) == 2);
     int ice = 0;
-    for (const IconPlan& p : pending_icon_plans())
+    for (const IconPlan& p : pending_icon_plans(b.w))
         if (const IconOverlayPlan* o = std::get_if<IconOverlayPlan>(&p))
             if (o->icon == 1 && o->cell == 1) ++ice;
     CHECK(ice == 1);
-    clear_icon_plans();
 }

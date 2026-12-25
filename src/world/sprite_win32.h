@@ -29,8 +29,8 @@ class World;
 // brushes are GetStockObject(id - kBrushStock).
 class GdiBlitter : public Blitter {
 public:
-    // The World whose rope pens (tether.h TetherState::pens) this Blitter makes; it must outlive the
-    // Blitter.
+    // The World whose brush tables (rock_images.h wave_graphics) and rope pens (tether.h
+    // TetherState::pens) hold this Blitter's ids; its end empties them, so the World must outlive it.
     GdiBlitter(World& w, gfx::Gfx& gfx);
     ~GdiBlitter() override;
     GdiBlitter(const GdiBlitter&) = delete;

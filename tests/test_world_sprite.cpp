@@ -4,6 +4,7 @@
 // blacked), the ROPs, the pinned player's path with DGROUP:0x951a, 0x238e and 0x238c and the
 // 0x00A000C9 mask, and kinds 4 to 7. On Win32, the GDI Blitter draws on a real surface.
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "doctest.h"
@@ -12,7 +13,9 @@
 
 #ifdef _WIN32
 #include "gfx/gfx.h"
+#include "world/rock_images.h"
 #include "world/sprite_win32.h"
+#include "world/tether.h"
 #include "world/world.h"
 #include "platform/handles_win32.h"
 #endif
@@ -423,5 +426,37 @@ TEST_CASE("sprite: the GDI blitter deletes a brush at once, or when it is out of
     b.delete_brush(kBrushWhite);
     b.delete_brush(kBrushNone);
     CHECK(GetObjectType(other.get()) == OBJ_BRUSH);
+}
+#endif
+
+#ifdef _WIN32
+// The ids of wave_graphics and of the rope pens are the wave's Blitter's: none outlives it.
+TEST_CASE("sprite: the GDI blitter's end empties the brush and pen tables of its own World only") {
+    is::gfx::Gfx gfx(nullptr);
+    gfx.set_client_size(64, 48, 1);
+    World drawn;
+    World other;
+    wave_graphics(other).mask = 0x2a8;
+    tether_state(other).pens[0] = 0x501;
+    {
+        GdiBlitter b(drawn, gfx);
+        create_wave_brushes(b, wave_graphics(drawn));
+        tether_state(drawn).pens[0] = b.create_pen(kPsSolid, 1, 0x000000FFu);
+        CHECK(b.hbrush(wave_graphics(drawn).heat[1]) != nullptr);
+        CHECK(tether_state(drawn).pens[0] != kPenNone);
+    }
+    CHECK_FALSE(wave_graphics(drawn).brushes);
+    CHECK(wave_graphics(drawn).heat[1] == kBrushNone);
+    CHECK(tether_state(drawn).pens[0] == kPenNone);
+    CHECK(wave_graphics(other).mask == 0x2a8);
+    CHECK(tether_state(other).pens[0] == 0x501);
+
+    // One whose place another has taken leaves the tables to it.
+    auto first = std::make_unique<GdiBlitter>(drawn, gfx);
+    GdiBlitter second(drawn, gfx);
+    create_wave_brushes(second, wave_graphics(drawn));
+    first.reset();
+    CHECK(wave_graphics(drawn).brushes);
+    CHECK(second.hbrush(wave_graphics(drawn).heat[1]) != nullptr);
 }
 #endif

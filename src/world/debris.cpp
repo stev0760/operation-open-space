@@ -126,14 +126,14 @@ bool wing_picture(World& w, DebrisTable& t, Blitter* out, const ImageSlotTable* 
     const int k = make_debris ? debris_start(t, o) : -1;     // [BYTES seg8:0x2d96 seg8:0x33d7-0x33e9]
     if (k < 0) {
         // seg10:0x7370(DGROUP:0x3a38[ship], cut, size, D, gap, heading, 0) [BYTES seg8:0x343d-0x3482]
-        wing_cut_ship(out, images, ship, cut != 0, o.size, D, o.gap, o.frame, false);
+        wing_cut_ship(w, out, images, ship, cut != 0, o.size, D, o.gap, o.frame, false);
         return false;
     }
     if (w.inner_demon != 0) sheet_todo("the wing debris in the seg18 mode", "seg8:0x2e67");  // [OPEN M6]
     DebrisEntry& e = t[ix(k)];
     const DebrisWindow win = debris_place(e, o.frame, D, cut != 0);  // [BYTES seg8:0x2f90-0x3096]
     // seg10:0x7370(DGROUP:0x3a38[ship], cut, size, D, gap, heading, 1) [BYTES seg8:0x309a-0x30d9]
-    const std::vector<std::uint8_t> cell = wing_cut_ship(out, images, ship, cut != 0, o.size, D, o.gap, o.frame, true);
+    const std::vector<std::uint8_t> cell = wing_cut_ship(w, out, images, ship, cut != 0, o.size, D, o.gap, o.frame, true);
     if (out) {
         const std::int16_t p = sar16(256, w.shift & 0x1f);  // [bp-0x12] [BYTES seg8:0x33f9-0x3402]
         // The strip: CreateCompatibleBitmap(5p, p), PatBlt BLACKNESS [BYTES seg8:0x310f-0x3177]

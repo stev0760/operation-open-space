@@ -63,7 +63,6 @@ struct GateRig {
     JoyState joy;
     JoyButtons jb;
     RecordingBlitter out;
-    WaveGraphics saved = wave_graphics();
     UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
 
     GateRig() {
@@ -96,7 +95,7 @@ struct GateRig {
         gr.beam = rect16(6424, 14032, 7624, 14080);
         w.beam_index = 1;  // the placement's [BYTES seg9:0x67f4 seg9:0x67fa]
         w.beam_step = 1;
-        WaveGraphics& wg = wave_graphics();
+        WaveGraphics& wg = wave_graphics(w);
         for (std::size_t n = 1; n < wg.beam.size(); ++n) wg.beam[n] = static_cast<BrushId>(0x300 + n);
         for (std::size_t n = 1; n < wg.heat.size(); ++n) wg.heat[n] = static_cast<BrushId>(0x310 + n);
         wg.gate_dc = 0x150;
@@ -104,7 +103,6 @@ struct GateRig {
         wg.brushes = true;  // the ids above stand
         set_wave_blitter(nullptr);
     }
-    ~GateRig() { wave_graphics() = saved; }
     ObjectRecord& post(int k) { return w.pools.rec(kPoolGatePosts, k); }
     std::vector<BlitCall> window_calls() const {
         std::vector<BlitCall> v;
@@ -190,19 +188,17 @@ TEST_CASE("rock images: the two sources are deleted after the frames [BYTES seg1
 
 TEST_CASE("shot brushes: a wave start replaces the 20 and deletes the last ones") {
     RecordingBlitter out;
-    const WaveGraphics kept = wave_graphics();  // the program's table, put back at the end
-    wave_graphics() = WaveGraphics{};
-    refresh_shot_brushes(out);
-    const auto first = wave_graphics().star;
+    World w;
+    refresh_shot_brushes(w, out);
+    const auto first = wave_graphics(w).star;
     const std::size_t made = out.brushes.size(), gone = out.deleted_brushes.size();
-    refresh_shot_brushes(out);
+    refresh_shot_brushes(w, out);
     CHECK(out.brushes.size() - made == first.size());
     REQUIRE(out.deleted_brushes.size() - gone == first.size());
     for (std::size_t n = 0; n < first.size(); ++n) {
         CHECK(out.deleted_brushes[gone + n] == first[n]);
-        CHECK(wave_graphics().star[n] != first[n]);
+        CHECK(wave_graphics(w).star[n] != first[n]);
     }
-    wave_graphics() = kept;
 }
 
 TEST_CASE("wave images: the seg9:0x22b4 chain as the port has it") {
@@ -210,14 +206,11 @@ TEST_CASE("wave images: the seg9:0x22b4 chain as the port has it") {
     ImageSlotTable images{};
     std::int16_t small_rocks_aliased = 1;
     World w;
-    WaveGraphics saved = wave_graphics();
-    wave_graphics() = WaveGraphics{};
     build_wave_images(w, out, images, small_rocks_aliased);
     CHECK(images[kSlotRockBig] != kDcNone);  // seg10:0x3a2e
     CHECK(images[kSlotGate] != kDcNone);     // seg10:0x3ea2
-    CHECK(wave_graphics().brushes);
-    CHECK(wave_graphics().beam[4] != kBrushNone);
-    wave_graphics() = saved;
+    CHECK(wave_graphics(w).brushes);
+    CHECK(wave_graphics(w).beam[4] != kBrushNone);
 }
 
 TEST_CASE("wave brushes: seg10:0x4b2e, seg10:0x4dfe and the start-up's pattern brushes") {

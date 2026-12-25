@@ -75,7 +75,6 @@ SheetRenderer fixed_render(int w, int h) {
 
 TEST_CASE("sheet: a rendered build keeps the copy and the request, and writes the barrel words") {
     World w;
-    clear_sheet_copies();
     RecordingBlitter out;
     ImageSlotTable images{};
     ShipRecord ship{};
@@ -88,10 +87,10 @@ TEST_CASE("sheet: a rendered build keeps the copy and the request, and writes th
     req.size_level = 1;
     const SheetBuild b = build_ship_sheet(w, out, images, ship, 0, req, fixed_render(651, 157));
     REQUIRE(b.rendered);
-    REQUIRE(sheet_copy(0));
-    CHECK(sheet_copy(0)->w == 651);
-    REQUIRE(sheet_request(0));
-    CHECK(sheet_request(0)->graphic_id == 60);
+    REQUIRE(sheet_copy(w, 0));
+    CHECK(sheet_copy(w, 0)->w == 651);
+    REQUIRE(sheet_request(w, 0));
+    CHECK(sheet_request(w, 0)->graphic_id == 60);
     CHECK(design_words(w, 0).barrel0_x == -13);
     CHECK(design_words(w, 0).barrel0_y == -10);
     // DGROUP:0x95a6 = 0 (the visit's seg16:0x3468): no design tail.
@@ -106,7 +105,6 @@ TEST_CASE("sheet: a rendered build keeps the copy and the request, and writes th
     const SheetBuild c = build_ship_sheet(visit, out, images, ship, 0, req, fixed_render(651, 157));
     CHECK_FALSE(c.rendered);
     CHECK(design_words(visit, 0).barrel0_x == 0);
-    clear_sheet_copies();
 }
 
 TEST_CASE("sheet: seg10:0x533a loads one weapon, the animation-4 sheet through seg10:0x4412") {
@@ -164,7 +162,6 @@ struct ShieldRig {
     RecordingBlitter out;
     ImageSlotTable images{};
     ShieldRig() {
-        clear_sheet_copies();
         w.size = 1;
         w.pools.set_in_use(kPoolShips, 1);
         ObjectRecord& o = w.pools.rec(kPoolShips, 0);
@@ -217,7 +214,7 @@ TEST_CASE("sheet: seg10:0x7328 renders the quick cells into column 16, rows 0 an
     }
     CHECK(blits == 2);
     // The copy has the cells in column 16.
-    const SheetPixels* c = sheet_copy(0);
+    const SheetPixels* c = sheet_copy(r.w, 0);
     REQUIRE(c);
     CHECK(c->index[static_cast<std::size_t>(5) * c->w + 613] == 20);
     CHECK(c->index[static_cast<std::size_t>(43 + 32) * c->w + 613 + 32] == 21);
@@ -226,7 +223,6 @@ TEST_CASE("sheet: seg10:0x7328 renders the quick cells into column 16, rows 0 an
     ShieldRig q;
     shield_render(q.out, q.images, q.w, 0, QuickRenderer{});
     CHECK(q.out.calls.empty());
-    clear_sheet_copies();
 }
 
 TEST_CASE("sheet: seg14:0xc84-0xcce cuts the lost wings again in a restored game") {
@@ -244,13 +240,13 @@ TEST_CASE("sheet: seg14:0xc84-0xcce cuts the lost wings again in a restored game
     s.wing1 = 1;
     // Not restored: nothing.
     recut_lost_wings(r.w, 0);
-    CHECK(sheet_copy(0)->index[static_cast<std::size_t>(5 + 4) * 651 + (38 * 3 + 5) + 0] == 7);
+    CHECK(sheet_copy(r.w, 0)->index[static_cast<std::size_t>(5 + 4) * 651 + (38 * 3 + 5) + 0] == 7);
     r.w.restored = 1;
     recut_lost_wings(r.w, 0);
     CHECK(s.refresh_at.get() == 50000u - 10000u);
     // Heading 3's row-0 cell is cut as ordinal 15 with cut 1 does it (wing +0xac); row 1 is not.
     const auto keep = is::gfx::wing_keep(33, 5, 3, true);
-    const SheetPixels* c = sheet_copy(0);
+    const SheetPixels* c = sheet_copy(r.w, 0);
     REQUIRE(c);
     int mismatch = 0;
     for (int y = 0; y < 33; ++y)
@@ -267,9 +263,8 @@ TEST_CASE("sheet: seg14:0xc84-0xcce cuts the lost wings again in a restored game
     q.w.design_ratings[0].special = -1;
     recut_lost_wings(q.w, 0);
     int zeros = 0;
-    for (std::uint8_t v : sheet_copy(0)->index) zeros += v == 0;
+    for (std::uint8_t v : sheet_copy(q.w, 0)->index) zeros += v == 0;
     CHECK(zeros == 0);
-    clear_sheet_copies();
 }
 
 TEST_CASE("sheet golden: design +0x2a is the body's height, not the SHP tank byte (S1-17)") {
@@ -329,7 +324,6 @@ TEST_CASE("sheet: the program's seg14:0x11a8 for seg16:0x3468(i, 3) after a visi
     CHECK(todos.size() == 1);
     set_wave_blitter(saved_blitter);
     sprite_links() = saved;
-    clear_sheet_copies();
 }
 
 TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the muzzles (M4 s5 fixer)") {
@@ -377,5 +371,4 @@ TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the mu
     placement_tail(r.w, 0, 33, shots);
     CHECK(s.wing0 == 0);
     CHECK(s.wing1 == 1);
-    clear_sheet_copies();
 }

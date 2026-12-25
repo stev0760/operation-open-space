@@ -18,9 +18,9 @@ GdiBlitter::GdiBlitter(World& w, gfx::Gfx& gfx) : w_(w), gfx_(gfx) { set_wave_bl
 GdiBlitter::~GdiBlitter() {
     if (wave_blitter() == this) {
         set_wave_blitter(nullptr);
-        // The brush and image ids of wave_graphics() are this Blitter's: none outlives it
+        // The brush and image ids of the World's wave_graphics are this Blitter's: none outlives it
         // (M3 s4 fixer, review L4).
-        wave_graphics() = WaveGraphics{};
+        wave_graphics(w_) = WaveGraphics{};
         tether_state(w_).pens = {};  // the rope pens' ids too (M4 s7 TETHER)
     }
     // An owned brush may still be selected into the surface DC (the radar callbacks leave theirs

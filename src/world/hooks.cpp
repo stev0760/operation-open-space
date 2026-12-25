@@ -482,7 +482,7 @@ void briefing_entry() {
     // it for every ship inside seg14:0x0(-1) (M5 s3 integrate).
     if (!setup_state().roster_placed) placement_tail(w, w.player, setup_state().raw_side, shot_state(w));
     build_strip(w);
-    flush_icon_plans();  // seg10:0x506c, seg7:0x233c(0, k, 0) and seg9:0x94ba on the new strip (world/icon_effects.h)
+    flush_icon_plans(w);  // seg10:0x506c, seg7:0x233c(0, k, 0) and seg9:0x94ba on the new strip (world/icon_effects.h)
     bind_flight_world(&w);
     setup_state().briefed = true;
 }

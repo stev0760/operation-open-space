@@ -113,16 +113,23 @@ struct IconEffectLinks {
 };
 IconEffectLinks& icon_effect_links();
 
+// The briefing's deferral (defer_icon_plans): while `defer` is set the plans wait in `pending`.
+struct PlanQueue {
+    bool defer = false;
+    std::vector<IconPlan> pending;
+};
+PlanQueue& icon_plans(World& w);
+const PlanQueue& icon_plans(const World& w);
 // A plan to the drawing side, or to the pending list while the briefing defers them.
-void icon_draw(const IconPlan& p);
+void icon_draw(World& w, const IconPlan& p);
 // The briefing entry seg9:0x5cca draws its backup, cracks and overlays into the strip that
 // seg10:0x5b30 and seg9:0xb2a made (seg9:0x5d61-0x5db7); the port builds the strip's pixels
 // after enter_briefing (world/hooks.cpp build_strip), so enter_briefing defers its plans and the
 // strip's builder flushes them in order onto the new strip [DESIGN].
-void defer_icon_plans(bool on);
-void flush_icon_plans();
-const std::vector<IconPlan>& pending_icon_plans();
-void clear_icon_plans();
+void defer_icon_plans(World& w, bool on);
+void flush_icon_plans(World& w);
+const std::vector<IconPlan>& pending_icon_plans(const World& w);
+void clear_icon_plans(World& w);
 
 // The burn deadline DGROUP:0x57a4 + 0x23·i (a dword, written only: verified claim 29), now +
 // 4000 at a FIREBALL ignition [BYTES seg7:0x4b3f-0x4b49 seg7:0x45e5]. IconRecord::burn_until
