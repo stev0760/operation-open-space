@@ -220,8 +220,8 @@ struct EffectCtx {
     ShotState* shots = nullptr;
 };
 
-// The program's calls of seg7:0x2e02 for the break-up's source (src/world/flight_hooks.cpp sets
-// them; empty ones give no source and release nothing) (M4 s5 EFFECTS):
+// The program's calls of seg7:0x2e02 for the break-up's source (src/world/combat_host_win32.cpp
+// sets them; empty ones give no source and release nothing) (M4 s5 EFFECTS):
 //  - break_source(pool, rec): seg7:0x303f-0x306e and seg7:0x2e5c-0x2ec2: pool 1 a new DC with the
 //    fragment's bitmap DGROUP:0x4e94 + 2·rec (owned), pool 8 image slot DGROUP:0x39e8[word
 //    DGROUP:0x3d6e + 0x34·rec], pool 6 slot [W(w)-4] (DGROUP:0x2f50 + 0x50·w, w = DGROUP:0x66e4 +

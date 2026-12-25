@@ -97,7 +97,7 @@ public:
 
     // ---- M4 s7 LAUNCHED: the weapon system's switch [BYTES seg11:0xad38-0xadb5]. Each default
     // logs once through `unported` with the routine's address; the other tracks' ports are bound
-    // by the program (flight_hooks.cpp bind_missile_links).
+    // by the program (combat_host_win32.cpp bind_missile_links).
     // seg11:0x8a42(pool, rec), RING OF DEATH, cdecl; the switch passes (DGROUP:0x9324,
     // DGROUP:0x9646) [BYTES seg11:0xad5a-0xad66].
     virtual void ring_of_death(int pool, int rec) { unported("seg11:0x8a42", pool, rec); }
@@ -288,8 +288,8 @@ void dodge(MissileCtx& c, const VisibilityGlobals* vis, int m);
 // through `gun` (null: nothing).
 void missile_fire(MissileCtx& c, int m, int id, const std::function<void(int pool, int rec)>& gun);
 
-// ---- the program's links (the glue, src/world/flight_hooks.cpp, fills them; an empty slot does
-// nothing)
+// ---- the program's links (the glue, src/world/combat_host_win32.cpp, fills them; an empty slot
+// does nothing)
 struct MissileLinks {
     std::function<void(int id, int pool, int rec, int mode)> sound;  // seg10:0x754a
     std::function<void(int ship, int v)> seg13_4eec;                 // seg13:0x4eec, on ship word +0x82

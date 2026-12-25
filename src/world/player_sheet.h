@@ -536,7 +536,7 @@ void ship_flame_after_sheet(World& w, Blitter& out, const gfx::FlameHeadings& fl
 void ship_flame_tail(World& w, Blitter& out, const ImageSlotTable& images, int i, int on,
                      const ShipRecord& ship, const ObjectRecord& obj);
 
-// ---- the calls into the sprite side from the frame (src/world/flight_hooks.cpp DefaultHost)
+// ---- the calls into the sprite side from the frame (src/world/flight_runtime_win32.h DefaultHost)
 
 // The program's slots for the drawing the frame's host reaches (src/hud/wave_win32.cpp fills
 // them): seg12:0x2556 + seg7:0x13b2(2, 14, i) at the ship entry (UpdateHost::ship_entered),

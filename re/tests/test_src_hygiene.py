@@ -290,7 +290,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/damage.cpp": "seg18_633c",
         "src/world/effects.cpp": "seg18_5350",
         "src/world/effects.h": "seg18_5350",
-        "src/world/flight_hooks.cpp": "seg18_551a seg18_59ec",
+        "src/world/flight_runtime_win32.h": "seg18_551a seg18_59ec",
         "src/world/shots.cpp": "seg18_3f02 seg18_49d8 seg18_4dc4",
         "src/world/shots.h": "seg18_3f02 seg18_49d8 seg18_4dc4",
         "src/world/update.cpp": "seg18_551a seg18_59ec",
@@ -315,9 +315,9 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
     **_names(_SHIP_82, {
         "src/world/capture.cpp": "seg13_4eec w82",
         "src/world/capture.h": "seg13_4eec",
+        "src/world/combat_host_win32.cpp": "seg13_4eec",
         "src/world/commands.cpp": "seg13_4eec",
         "src/world/commands.h": "seg13_4eec",
-        "src/world/flight_hooks.cpp": "seg13_4eec",
         "src/world/missile.cpp": "seg13_4eec",
         "src/world/missile.h": "seg13_4eec",
         "src/world/pilot_steer.cpp": "seg13_4eec",
@@ -360,7 +360,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/cheats.cpp": "w1318",
         "src/world/effects.cpp": "dg_1318",
         "src/world/effects.h": "dg_1318",
-        "src/world/flight_hooks.cpp": "w1318",
+        "src/world/flight_runtime_win32.h": "w1318",
         "src/world/lightning.cpp": "w1318",
         "src/world/roster.cpp": "w1318",
         "src/world/world.h": "w1318",
@@ -544,7 +544,6 @@ _WIRING = ("a wiring file with its state at file scope: split by subject once th
 LONG_FILES_ALLOWED = {
     ("src/hud/hooks.cpp", "lines"): _WIRING,
     ("src/hud/wave_win32.cpp", "lines"): _WIRING,
-    ("src/world/flight_hooks.cpp", "lines"): _WIRING,
 }
 
 

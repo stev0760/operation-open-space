@@ -172,8 +172,8 @@ ToScreen frame_to_screen(UpdateCtx& c);
 // (kind 4) from pool-8 record r (fuel_balls.h spawn_fuel_ball, its sound through the frame's host
 // sound()). The blocks' fire calls it [BYTES seg12:0x3d46-0x3d5c]; the guns' seg12:0x6dea (FLAME
 // THROWER, SNOW BLOWER) reaches seg12:0x2db6 through hazard_guns.h GunHost::ball, whose default is
-// the missile host's pool5_shot (flight_hooks.cpp), the same spawn_fuel_ball. True when a ball was
-// made.
+// the missile host's pool5_shot (combat_host_win32.cpp), the same spawn_fuel_ball. True when a
+// ball was made.
 bool fire_hazard_ball(UpdateCtx& c, World& w, int r, std::int16_t heading, std::int16_t life,
                       std::int16_t kind);
 

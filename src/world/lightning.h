@@ -208,8 +208,8 @@ bool bolt_draw(LightningCtx& c, int x1, int y1, int x2, int y2, int pool);
 // seg11:0xa9ea(0) is src/intro Intro::bolt_pass.
 void bolt_frame(LightningCtx& c, int arg);
 
-// ---- the program's links (the glue, src/world/flight_hooks.cpp, fills them; an empty slot keeps
-// LightningHost's default)
+// ---- the program's links (the glue, src/world/combat_host_win32.cpp, fills them; an empty slot
+// keeps LightningHost's default)
 struct LightningLinks {
     std::function<void(int id, int a, int b, int mode)> sound;                             // seg10:0x754a
     std::function<std::int16_t(int tp, int tr, int xp, int xr, std::int16_t a)> dispatch;  // seg8:0x5df2

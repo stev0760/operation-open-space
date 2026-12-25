@@ -60,7 +60,7 @@ public:
 };
 
 // The frame's calls out, without a drawing side: the effects and the destroys on the World, as the
-// program runs them (src/world/flight_hooks.cpp with_effects).
+// program runs them (src/world/flight_runtime_win32.h with_effects).
 class PlayHost : public UpdateHost {
 public:
     VisibilityGlobals vis;

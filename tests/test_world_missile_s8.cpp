@@ -4,8 +4,9 @@
 // handlers seg12:0x274a and seg7:0x2e02, the dispatcher seg8:0x5df2 and the ship's seg8:0x45e0 it
 // reaches, the generic on_damage seg7:0x2652, the kill score, and the DOUGHNUT touch
 // seg13:0x16ac that the pool-6 mover seg12:0x0 reaches. The routines are wired as the program
-// wires them (src/world/flight_hooks.cpp): the effect host's hit() is the dispatcher, a missile's
-// on_destroy is object_destroyed or pickup_destroyed, and the mover's touch is capture.h touch.
+// wires them (src/world/combat_host_win32.cpp): the effect host's hit() is the dispatcher, a
+// missile's on_destroy is object_destroyed or pickup_destroyed, and the mover's touch is capture.h
+// touch.
 // The launches are the weapon system's own (the weapon table of src/hud/weapons.cpp).
 #include <cstdint>
 #include <utility>
@@ -256,7 +257,7 @@ void ColHost::destroy(int pool, int rec) { object_destroyed(s->ec, pool, rec); }
 void EffHost::sound(int id, int pool, int rec, int) { s->sounds.push_back({id, pool, rec}); }
 void EffHost::hit(int pool, int rec, int sp, int sr, std::int16_t amount) {
     s->hits.push_back({pool, rec, sp, sr, amount});
-    dispatch(s->x, pool, rec, sp, sr, amount);  // seg8:0x5df2 as flight_hooks.cpp's ProgramEffectHost
+    dispatch(s->x, pool, rec, sp, sr, amount);  // seg8:0x5df2 as combat_host_win32.cpp's ProgramEffectHost
 }
 void MisHost::sound(int id, int pool, int rec, int) { s->launch_sounds.push_back({id, pool, rec}); }
 void MisHost::destroy(int pool, int rec) { object_destroyed(s->ec, pool, rec); }

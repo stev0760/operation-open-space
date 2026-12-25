@@ -473,7 +473,7 @@ public:
     std::string message_line2() const override { return call(links().message_line2, g_msg.line2); }
     // seg13:0x5a6a's record fields (Info::target_picture): the object record, the pool-0 icon
     // record DGROUP:0x57a8 + 0x23·rec, seg13:0x371c, DGROUP:0x9324, DGROUP:0x9208 and DGROUP:0x131c,
-    // INI ShipAnim (default 1) [BYTES seg6:0xd0a seg13:0x5c67], read as world/flight_hooks.cpp's
+    // INI ShipAnim (default 1) [BYTES seg6:0xd0a seg13:0x5c67], read as world/pilot_host_win32.cpp's
     // ship_anim reads it. The canvas's icon strip is the briefing entry's DGROUP:0x3a02.
     bool cell(int p, int r, CellInputs& out) const override {
         if (links().cell) return links().cell(p, r, out);

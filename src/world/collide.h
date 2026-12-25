@@ -254,7 +254,7 @@ public:
     // seg12:0x274a(pool, rec), the generic destroy (the effects' owner).
     virtual void destroy(int pool, int rec) { (void)pool, (void)rec; }
     // The far call through a record's `on_destroy` (+0x66) from seg7:0x2652 [BYTES seg7:0x26b1]
-    // (the program's: flight_hooks.cpp call_on_destroy).
+    // (the program's: combat_host_win32.cpp call_on_destroy).
     virtual void on_destroy(int pool, int rec) { (void)pool, (void)rec; }
     // seg7:0x5b68(pool, rec, arg), a smoke puff: the pod's expiry seg12:0x6a60 makes five (M4 s3
     // FUEL) [OPEN: seg7:0x5b68 is not ported; the default makes none].

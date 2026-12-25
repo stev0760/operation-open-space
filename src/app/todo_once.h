@@ -1,5 +1,5 @@
 // The one-time forms of app::log_todo. Each source file keeps its own object, so a text two
-// files log appears once for each [DESIGN].
+// files log appears once for each; the files a subject is split over share one [DESIGN].
 #pragma once
 
 #include <string>

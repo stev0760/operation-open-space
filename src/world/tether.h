@@ -180,8 +180,8 @@ public:
     void recount_in_use(int pool, int rec) override;
 };
 
-// ---- the program's links (the integrator fills them in src/world/flight_hooks.cpp; an empty
-// slot makes the TetherHost default)
+// ---- the program's links (the integrator fills them in src/world/combat_host_win32.cpp; an
+// empty slot makes the TetherHost default)
 struct TetherLinks {
     std::function<World*()> world;              // the program's World
     std::function<WaveGlobals*()> globals;      // the program's wave globals
