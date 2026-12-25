@@ -143,6 +143,7 @@ struct CollideGlobals {
                                                     // (effects.h PodRecord::rec; structs.md)
     // The icon fragments of seg7:0x2768 (DGROUP:0x57c3, DGROUP:0x6038) are World's (IconRecord::
     // fragment, World::fragment_icon).
+    Pool5Entry pool5_scratch{};  // what fuel_balls.h pool5_entry gives outside pool5, zeroed at each such access
 };
 // The DGROUP word DGROUP:0x9406 + 2·pool for a pool index past the 21 in-use counts: the words
 // that follow DGROUP:0x9430 (pool 21) ... DGROUP:0x9444 (pool 31). seg7:0x5090's guard reads it

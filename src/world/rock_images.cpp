@@ -93,7 +93,7 @@ void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& small
 DcId rescale_bitmap(Blitter& out, DcId bitmap, int size_level) {
     if (bitmap == kDcNone) return kDcNone;  // [DESIGN]
     // The bitmap form reads neither table nor flag: a scratch pair stands for both [DESIGN].
-    static ImageSlotTable unused{};
+    ImageSlotTable unused{};
     std::int16_t small_rocks_aliased = 0;
     return rescale_image(out, unused, kRescaleSlotNone, bitmap, -1, size_level, small_rocks_aliased);
 }

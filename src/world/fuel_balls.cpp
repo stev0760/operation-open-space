@@ -37,10 +37,9 @@ void FuelHost::sound(int id, int pool, int rec, int mode) {
 
 Pool5Entry& pool5_entry(CollideGlobals& c, int r) {
     if (r >= 0 && r < kPool5Table && r < static_cast<int>(c.pool5.size())) return c.pool5[ix(r)];
-    static Pool5Entry scratch;
     static LogOnce once;
     guard_todo(once, "a pool-5 table index outside its 11 entries", "DGROUP:0x5a4c");  // [DESIGN ADR 0016 decision 2]
-    return scratch = Pool5Entry{};
+    return c.pool5_scratch = Pool5Entry{};
 }
 
 void pool5_grow(Pools& p, CollideGlobals& c, int pool, int r) {

@@ -141,10 +141,6 @@ RosterRecord* roster_at(World& w, int r) {
     return &w.roster[static_cast<std::size_t>(r)];
 }
 
-// The roster record's byte at `off`, in place; outside the record a scratch byte [DESIGN ADR 0016
-// decision 2].
-std::uint8_t& roster_byte(RosterRecord& r, int off) { return record_byte_ref(r, off); }
-
 void roster_to_bytes(const RosterRecord& r, std::uint8_t* out) {
     std::memcpy(out, &r, kRosterRecordSize);  // records.h: no padding, the original's offsets
     auto put = [&](std::size_t off, std::int16_t v) {
@@ -620,7 +616,7 @@ void ship_from_roster(World& w, int i, const fmt::ShipRecord& shp) {
     // DGROUP:0x9316 - 1 (a ship j with -1 reads +0x3b) [BYTES seg14:0x1a2c-0x1a57].
     for (int j = 0; j < w.last_ship && j < 8; ++j)
         S.attitude[static_cast<std::size_t>(j)] =
-            mul16(10, s8(roster_byte(*r, rosw::kRelation + w.ship(j).roster_index)));
+            mul16(10, s8(record_byte(*r, rosw::kRelation + w.ship(j).roster_index)));
 }
 
 bool purchase_due(const World& w, bool fresh, int arg) { return fresh || w.wave == 1 || arg != -1; }
@@ -685,7 +681,8 @@ void roster_from_ship(World& w, int i, RosterUpdate& u) {
     // +0x3c + ship[j].+0xd6 = lo8(word +0x62 + 2j / 10), j = 0 ... DGROUP:0x9316 (i itself
     // included; -1 reaches +0x3b, which the next loop overwrites) [BYTES seg9:0x2b6a seg9:0x2b88].
     for (int j = 0; j <= w.last_ship && j < 8; ++j)
-        roster_byte(r, rosw::kRelation + w.ship(j).roster_index) = lo8(idiv16(S.attitude[static_cast<std::size_t>(j)], 10));
+        set_record_byte(r, rosw::kRelation + w.ship(j).roster_index,
+                        lo8(idiv16(S.attitude[static_cast<std::size_t>(j)], 10)));
     // The systems' low bytes, 101 as 101 (ADR 0014 decision 6) (claim 16) [BYTES seg9:0x2b97-0x2bca].
     for (int k = 0; k < 4; ++k) r.systems[static_cast<std::size_t>(k)] = static_cast<std::int8_t>(lo8(S.roster_word(k)));
     if (S.alive == 0) r.systems[0] = 0;  // [BYTES seg9:0x2bd1 seg9:0x2be1]

@@ -47,7 +47,7 @@ std::vector<std::uint8_t> descramble_name(std::vector<std::uint8_t> b) {
     return b;
 }
 
-std::vector<std::uint8_t> scramble_name(std::vector<std::uint8_t> b, unsigned (*r)(int)) {
+std::vector<std::uint8_t> scramble_name(std::vector<std::uint8_t> b, const std::function<unsigned(int)>& r) {
     for (std::size_t i = 0; i < b.size(); ++i) {  // [BYTES ISPACE.DLL seg10:0x4deb]
         if (static_cast<std::int8_t>(b[i]) < 1)
             b[i] = static_cast<std::uint8_t>(-static_cast<int>(r(static_cast<int>(i)) % 96 + 2));

@@ -31,8 +31,7 @@ PlayerTickLogOnce g_log_once;
 // record [DESIGN ADR 0016 decision 2].
 const ShipRecord& ship_at_or_zero(UpdateCtx& c, int i, const char* address) {
     if (ship_ok(i)) return c.flight.ships[static_cast<std::size_t>(i)];
-    static ShipRecord zero;
-    zero = ShipRecord{};
+    static const ShipRecord zero{};
     guard_todo(g_log_once.ship, "a ship index outside the ship table", address);
     return zero;
 }
@@ -42,8 +41,7 @@ const ShipRecord& ship_at_or_zero(UpdateCtx& c, int i, const char* address) {
 const ObjectRecord& pool14_or_zero(UpdateCtx& c, int i, const char* address) {
     Pools& p = c.flight.pools;
     if (i >= 0 && i < p.records(kPoolShips)) return p.rec(kPoolShips, i);
-    static ObjectRecord zero;
-    zero = ObjectRecord{};
+    static const ObjectRecord zero{};
     guard_todo(g_log_once.object, "a pool-14 record outside the pool", address);
     return zero;
 }

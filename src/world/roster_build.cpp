@@ -14,6 +14,7 @@
 #include "world/flight.h"
 #include "world/pilot.h"
 #include "world/rating.h"
+#include "world/record_bytes.h"
 #include "world/record_checks.h"
 #include "world/roster.h"
 
@@ -606,7 +607,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
         const fmt::ShipRecord& sr = shp_rec(h, R.shp);
         const std::int16_t c = s8(R.cls);
         const std::int16_t e = s8(sr.to_enemies);
-        const std::int16_t rel = s8(roster_byte(const_cast<RosterRecord&>(R), rosw::kRelation + w.player_roster));
+        const std::int16_t rel = s8(record_byte(R, rosw::kRelation + w.player_roster));
         if (kind == 1) {
             if (T != pteam) continue;  // [BYTES seg14:0x3612-0x3629]
             score = -10;               // [BYTES seg14:0x362d]
@@ -723,8 +724,8 @@ void roster_name(World& w, RosterHost& h, int ship, int r) {
     // (a longer name runs into +0x72 ... as in the original) [DESIGN] [BYTES seg9:0x5c5e seg9:0x5c88].
     std::size_t k = 0;
     for (; k < name.size() && rosw::kName + k < kRosterRecordSize - 1; ++k)
-        roster_byte(*R, static_cast<int>(rosw::kName + k)) = static_cast<std::uint8_t>(name[k]);
-    roster_byte(*R, static_cast<int>(rosw::kName + k)) = 0;
+        set_record_byte(*R, static_cast<int>(rosw::kName + k), static_cast<std::uint8_t>(name[k]));
+    set_record_byte(*R, static_cast<int>(rosw::kName + k), 0);
 }
 
 int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
@@ -997,10 +998,10 @@ void pull_relations_to_team(World& w) {
         RosterRecord& K = w.roster[static_cast<std::size_t>(r)];
         const std::int16_t T = team_word(mul16(s8(static_cast<std::uint8_t>(K.team)), 9));
         for (int j = 0; j <= roster_last(w); ++j) {
-            std::uint8_t& b = roster_byte(K, rosw::kRelation + j);
+            const std::uint8_t b = record_byte(K, rosw::kRelation + j);
             static LogOnce once;
             const std::int16_t q1 = q16(mul16(sub16(mul16(s8(b), 10), T), 9), 10, once, "seg14:0x161");
-            b = lo8(q16(add16(q1, T), 10, once, "seg14:0x16b"));
+            set_record_byte(K, rosw::kRelation + j, lo8(q16(add16(q1, T), 10, once, "seg14:0x16b")));
         }
     }
 }

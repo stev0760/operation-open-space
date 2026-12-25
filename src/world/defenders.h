@@ -103,6 +103,9 @@ struct DefenderTable {
     const Defender& at(int k) const;
     bool holds(int k) const { return k >= 0 && k < kDefenderEntries; }
     void reset() { *this = DefenderTable{}; }
+
+private:
+    mutable Defender scratch_{};  // what at() gives outside the entries, zeroed at each such access
 };
 // The program's table.
 DefenderTable& defender_table();

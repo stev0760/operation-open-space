@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -61,7 +62,7 @@ int record_check(const std::vector<std::uint8_t>& install_record, int vidsp, int
 std::vector<std::uint8_t> descramble_name(std::vector<std::uint8_t> bytes);
 // The scramble direction, mode 1, for tests: a byte <= 0 (signed) becomes -(r(i) % 96 + 2),
 // where r(i) stands for the rand() the original draws, the others are XORed with the key.
-std::vector<std::uint8_t> scramble_name(std::vector<std::uint8_t> bytes, unsigned (*r)(int));
+std::vector<std::uint8_t> scramble_name(std::vector<std::uint8_t> bytes, const std::function<unsigned(int)>& r);
 
 // Ordinal 24 command 10 through seg10:0x946a: the descrambled 50 bytes, moved down by 3 when
 // byte 0, 1 or 2 decodes to 0 (the result is then 0), cut at +0x30. Returns the command's

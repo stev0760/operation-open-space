@@ -200,6 +200,30 @@ TEST_CASE("quick: seg5:0x64f8 scans the schemes' ramps and the colour map of ord
     for (int k = 0; k < 10; ++k) CHECK(n[static_cast<std::size_t>(k)] == e);
 }
 
+TEST_CASE("quick: ordinal 17's words are the palette manager's and keep their values between calls") {
+    PaletteManager pm, other;
+    const PalHandle pal = pm.create(0);
+    pm.load_scheme(pal, 8, 0);
+    // The image's values: DGROUP:0x147c = DGROUP:0x1480 = 0, DGROUP:0x1a6 = 40, entry 10.
+    CHECK(pm.quick_state().id_a == 0);
+    CHECK(pm.quick_state().id_b == 0);
+    CHECK(pm.quick_state().last_entry == 10);
+    is::fmt::Dib body = strip4(8, 3, [](int, int) { return 1; });
+    body.palette.assign(16, 0x00808080u);
+    REQUIRE(quick_cells_for(body, 0, pm, pal, 3, 4, 0).ok());
+    const int id_a = scheme_ramp_id(3), id_b = scheme_ramp_id(4);
+    REQUIRE(id_a != 0);
+    REQUIRE(id_b != 0);
+    CHECK(pm.quick_state().id_a == id_a);
+    CHECK(pm.quick_state().id_b == id_b);
+    // Scheme 12 writes neither id; the call before left them.
+    REQUIRE(quick_cells_for(body, 0, pm, pal, 12, 12, 0).ok());
+    CHECK(pm.quick_state().id_a == id_a);
+    CHECK(pm.quick_state().id_b == id_b);
+    CHECK(other.quick_state().id_a == 0);
+    CHECK(other.quick_state().last_entry == 10);
+}
+
 // ---- golden: core-0005's shield on the TRANSFORMER
 
 namespace {

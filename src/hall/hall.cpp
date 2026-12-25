@@ -167,8 +167,8 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
         served = add16(served, s8(w.crimes_served[c]));
     }
     // The player's credit += sext(resources), resources = 0 [BYTES seg16:0x6b76-0x6b87].
-    static world::ShipRecord scratch{};
-    world::ShipRecord& P = (w.player >= 0 && w.player < world::kShipCount) ? w.ship(w.player) : (scratch = {});
+    world::ShipRecord scratch{};
+    world::ShipRecord& P = (w.player >= 0 && w.player < world::kShipCount) ? w.ship(w.player) : scratch;
     std::int32_t credit = static_cast<std::int32_t>(P.credit.get()) + P.resources;
     P.credit.set(static_cast<std::uint32_t>(credit));
     P.resources = 0;

@@ -175,14 +175,9 @@ FlameBitmap rescaled_flame_bitmap(const FlameBitmap& bmp, int size_level) {
     return r;
 }
 
-QuickState& quick_state() {
-    static QuickState s;
-    return s;
-}
-
 QuickCells quick_cells_for(const fmt::Dib& body, int body_id, PaletteManager& pm, PalHandle pal, int b1, int b2,
                            int heading, int gap_word) {
-    QuickState& st = quick_state();
+    QuickState& st = pm.quick_state();
     const bool kind0 = pm.kind(pal) == 0;
     // [BYTES ISPACE.DLL seg6:0x55a8-0x55e5]
     if (static_cast<std::int8_t>(b1) != 12) {

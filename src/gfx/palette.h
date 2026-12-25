@@ -87,6 +87,16 @@ int colour_index(std::uint32_t colorref, const DeviceColours& device);
 
 using PalHandle = std::uint16_t;
 
+// The state ordinal 17 keeps between calls: DGROUP:0x147c and DGROUP:0x1480 (seg5:0x6f58 of b1
+// and b2, written only for a scheme other than 12) [BYTES ISPACE.DLL seg6:0x55a8-0x55e5] and
+// DGROUP:0x1a6, seg5:0x64f8's last entry (DGROUP:0x1a6 = 40 in the image, entry 10) [BYTES
+// ISPACE.DLL DGROUP:0x147c DGROUP:0x1480 DGROUP:0x1a6]. The flame (gfx/ship_flame.h) keeps its own
+// DGROUP:0x1a6 per call [DESIGN].
+struct QuickState {
+    int id_a = 0, id_b = 0;
+    int last_entry = 10;
+};
+
 // The palette manager of ISPACE.DLL seg5. Handles stand for HPALETTEs: non-zero, unique per
 // creation [DESIGN]. Every command finds its slot by handle and does nothing when the handle is
 // not found [BYTES ISPACE.DLL seg5:0x35b4]; where the original would go on with slot 3 and
@@ -186,6 +196,8 @@ public:
     // ordinal 12 writes -1 to k = 0 and 1 before its load [BYTES ISPACE.DLL seg7:0x1328-0x134a].
     void set_blend_from(PalHandle pal, int k, int row);
     int blend_from(PalHandle pal, int k) const;
+    // Ordinal 17's words, for its call (gfx/ship_quick.h quick_cells_for).
+    QuickState& quick_state() { return quick_; }
 
     // ISPACE.DLL seg5:0x64f8(slot, r, g, b, s1, s2), cdecl: 0 in palette mode 2 (`xor al, al`
     // at seg5:0x6512; the callers clear AH); otherwise the scheme ids s1 then s2, each looked
@@ -228,6 +240,7 @@ private:
     std::array<std::array<Ramp, kRecords>, kModes> records_{};         // DGROUP:0x1398
     int alphabet_refs_ = 0;  // DGROUP:0x1f3c
     int single_ramp_a_ = 0, single_ramp_b_ = 0;  // DGROUP:0x1eaa, DGROUP:0x1eac
+    QuickState quick_;
     PublishFn on_publish_;
     AlphabetFn on_alphabet_;
 };

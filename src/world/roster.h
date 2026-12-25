@@ -45,9 +45,6 @@ namespace is::world {
 int roster_last(const World& w);
 // Roster record r, or null for -1 or an index the block does not hold.
 RosterRecord* roster_at(World& w, int r);
-// The raw byte +off of a record (0 ... 0x7b), as the original's byte-indexed accesses read it
-// (+0x3c + roster index, which reaches +0x3b for -1) [BYTES seg9:0x2b88 seg14:0x1a2c].
-std::uint8_t& roster_byte(RosterRecord& r, int off);
 // The 0x7c bytes of a record in the file's order, little-endian words (ADR 0014 decision 1),
 // and back. `out` / `p` hold kRosterRecordSize bytes. The SAVE track's block is the records of
 // w.roster in index order.

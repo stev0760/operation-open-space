@@ -470,11 +470,6 @@ int detail_from_polls(std::uint32_t n) {
 
 // ---- registration
 
-namespace {
-shell::Rng* g_scramble_rng = nullptr;
-unsigned scramble_draw(int) { return static_cast<unsigned>(g_scramble_rng->rand()); }
-}  // namespace
-
 std::vector<std::uint8_t> name_record(const std::string& text, shell::Rng& rng, std::uint16_t seed) {
     // ISPACE.DLL seg10:0x4dba: srand(GetCurrentTime()) in both modes [BYTES ISPACE.DLL
     // seg10:0x4dc9].
@@ -482,9 +477,7 @@ std::vector<std::uint8_t> name_record(const std::string& text, shell::Rng& rng, 
     for (std::size_t i = 0; i < text.size() && i < 50; ++i)
         b[i] = static_cast<std::uint8_t>(text[i]);
     rng.srand(seed);
-    g_scramble_rng = &rng;
-    b = shell::scramble_name(std::move(b), scramble_draw);
-    g_scramble_rng = nullptr;
+    b = shell::scramble_name(std::move(b), [&rng](int) { return static_cast<unsigned>(rng.rand()); });
     return b;
 }
 
@@ -867,10 +860,8 @@ void write_name(Step& st, InstallRun& run, const fs::path& exe, settings::IniFil
 
 // The speed test's detail level.
 void write_detail(Step& st, settings::IniFile& ini) {
-    const int detail = detail_from_polls(speed_polls(st.ui.tick ? st.ui.tick : [] {
-        static std::uint32_t t = 0;
-        return t += 1;
-    }));
+    const int detail = detail_from_polls(
+        speed_polls(st.ui.tick ? st.ui.tick : [t = std::uint32_t{0}]() mutable { return t += 1; }));
     ini.set_int(kGame, "Detail", detail);
     ini.save();
 }

@@ -26,8 +26,7 @@ int last_ship(const World& w, const char* address) { return last_ship_bound(w.la
 // [DESIGN ADR 0016 decision 2].
 const ObjectRecord& obj14(const World& w, int i, const char* address) {
     if (i >= 0 && i < w.pools.records(kPoolShips)) return w.pools.rec(kPoolShips, i);
-    static ObjectRecord zero;
-    zero = ObjectRecord{};
+    static const ObjectRecord zero{};
     guard_todo(g_log_once.ship, "a ship index outside the pool-14 records", address);
     return zero;
 }

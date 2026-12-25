@@ -70,18 +70,6 @@ void set_record_byte(Rec& r, int off, std::uint8_t v) {
     }
     record_detail::bytes(r)[off] = v;
 }
-// The byte at `off` to read and write in place. Outside the record it is a scratch byte, 0 at
-// each such call.
-template <class Rec>
-std::uint8_t& record_byte_ref(Rec& r, int off) {
-    if (!in_record<Rec>(off, 1)) {
-        static std::uint8_t scratch = 0;
-        record_detail::outside<Rec>();
-        scratch = 0;
-        return scratch;
-    }
-    return record_detail::bytes(r)[off];
-}
 
 // The word at `off`, low byte first, signed.
 template <class Rec>

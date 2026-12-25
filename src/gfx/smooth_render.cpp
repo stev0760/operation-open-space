@@ -89,7 +89,7 @@ SmoothArgs smooth_args(int b1, int b2) {
 // ---- seg7:0x4ee8
 
 int smooth_ramp(SmoothPalette& p, int c, int count, int first, SmoothGroup& out) {
-    static PaletteArray scratch{};
+    PaletteArray scratch{};  // the entries of a caller without a palette
     PaletteArray& w = p.working ? *p.working : scratch;
     const auto& s10 = p.schemes10 ? *p.schemes10 : kSchemes10;
     const auto& s5 = p.schemes5 ? *p.schemes5 : kSchemes5;
@@ -233,13 +233,15 @@ struct SmoothPlanes {
     std::vector<std::uint8_t> C;
 
     std::uint8_t& at(std::vector<std::uint8_t>& v, long i) const {
-        static std::uint8_t sink;
         if (i < 0 || static_cast<std::size_t>(i) >= area) {
-            sink = 0;
-            return sink;  // the guards keep every offset inside; the port checks anyway [DESIGN]
+            sink_ = 0;
+            return sink_;  // the guards keep every offset inside; the port checks anyway [DESIGN]
         }
         return v[static_cast<std::size_t>(i)];
     }
+
+private:
+    mutable std::uint8_t sink_ = 0;  // the byte outside the planes, zeroed at each use
 };
 
 // The measures [BYTES ISPACE.DLL seg7:0x1437-0x1455 seg7:0x14f2-0x152c].

@@ -102,17 +102,6 @@ std::vector<int> gdi_shrink_owner(int src_len, int dst_len);
 // is seg10:0x7032's result at that Size. Size 1 returns `bmp` (M4 s8 SIZE-SITES).
 FlameBitmap rescaled_flame_bitmap(const FlameBitmap& bmp, int size_level);
 
-// The state ordinal 17 keeps between calls: DGROUP:0x147c and DGROUP:0x1480 (seg5:0x6f58 of b1
-// and b2, written only for a scheme other than 12) [BYTES ISPACE.DLL seg6:0x55a8-0x55e5] and
-// DGROUP:0x1a6, seg5:0x64f8's last entry (DGROUP:0x1a6 = 40 in the image, entry 10) [BYTES
-// ISPACE.DLL DGROUP:0x147c DGROUP:0x1480 DGROUP:0x1a6]. The flame (gfx/ship_flame.h) keeps its own
-// DGROUP:0x1a6 per call [DESIGN].
-struct QuickState {
-    int id_a = 0, id_b = 0;
-    int last_entry = 10;
-};
-QuickState& quick_state();
-
 // The whole call as seg10:0x7328 makes it for the shield, ordinal 17(hPal, id, lib, hdc, 0x63,
 // a3, b1, b2, heading, DC, 1, Size) on palette `pal` of `pm` [BYTES seg10:0x7335-0x7365]
 // [BYTES ISPACE.DLL seg6:0x5538-0x5e72] (verified claims 23-27):

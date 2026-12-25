@@ -5,6 +5,7 @@
 
 #include "world/design_words.h"
 #include "world/player_sheet.h"
+#include "world/record_bytes.h"
 #include "world/roster.h"
 
 #include <map>
@@ -406,18 +407,18 @@ std::string WorldPurchaseHost::design_name(int design) {
     return {};
 }
 int WorldPurchaseHost::roster_byte(int index, int off) {
-    // The record's own byte +off (roster.h roster_byte), so +0x72/+0x73 (the wings), +0x7a (the
+    // The record's own byte +off (record_bytes.h record_byte), so +0x72/+0x73 (the wings), +0x7a (the
     // size) and +0x7b (the gap) are the fields seg14:0x1430, the wave end and the visit read
     // [BYTES seg14:0x1337 seg16:0xdc1-0xdea seg16:0x154a-0x15e0] (M4 s6 fixer: +0x7b read 0 here,
     // so the visit's s4 was 120 for a size-33 ship, compare item 1).
     if (index >= 0 && static_cast<std::size_t>(index) < w_.roster.size())
-        return world::roster_byte(w_.roster[static_cast<std::size_t>(index)], off);
+        return record_byte(w_.roster[static_cast<std::size_t>(index)], off);
     auto it = roster_side().find({index, off});
     return it == roster_side().end() ? 0 : it->second;
 }
 void WorldPurchaseHost::set_roster_byte(int index, int off, int v) {
     if (index >= 0 && static_cast<std::size_t>(index) < w_.roster.size()) {
-        world::roster_byte(w_.roster[static_cast<std::size_t>(index)], off) = static_cast<std::uint8_t>(v);
+        set_record_byte(w_.roster[static_cast<std::size_t>(index)], off, static_cast<std::uint8_t>(v));
         return;
     }
     roster_side()[{index, off}] = static_cast<std::uint8_t>(v);

@@ -16,7 +16,6 @@ struct DefendersLogOnce {
     LogOnce gate, gate_rec, tail_icon;
 };
 DefendersLogOnce g_log_once;
-Defender g_scratch_entry{};
 ObjectRecord g_scratch_record{};
 ShipRecord g_scratch_ship{};
 
@@ -114,13 +113,13 @@ Defender& DefenderTable::at(int k) {
     if (holds(k)) return e[static_cast<std::size_t>(k)];
     // The brush table DGROUP:0x576c and what follows in the original [DESIGN ADR 0016 decision 2]
     guard_todo(g_log_once.entry, "a defender entry past the 32 of DGROUP:0x52ec reads 0", "DGROUP:0x52ec");
-    return g_scratch_entry = Defender{};
+    return scratch_ = Defender{};
 }
 
 const Defender& DefenderTable::at(int k) const {
     if (holds(k)) return e[static_cast<std::size_t>(k)];
     guard_todo(g_log_once.entry, "a defender entry past the 32 of DGROUP:0x52ec reads 0", "DGROUP:0x52ec");
-    return g_scratch_entry = Defender{};
+    return scratch_ = Defender{};
 }
 
 DefenderTable& defender_table() {

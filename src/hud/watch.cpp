@@ -198,8 +198,8 @@ int smart_rows(WatchHost& h, WatchState& ws, Canvas* c, int mode, int i) {
         return n == 0 ? 1 : 2;
     }
     if (!c) return 0;
+    int scratch = 0;  // the glint of a row outside the table
     const auto row_glint = [&](int k) -> int& {
-        static int scratch = 0;
         return k >= 0 && k < static_cast<int>(ws.row.size()) ? ws.row[static_cast<std::size_t>(k)].glint
                                                                : (scratch = 0);
     };

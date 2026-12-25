@@ -17,9 +17,8 @@ namespace {
 // ship_at, logged once).
 const ShipRecord& const_ship_at(const World& w, int i) { return ship_at(const_cast<World&>(w), i); }
 
-// A(a, b), ship a's word +0x62 + 2b; b outside 0 ... 7 reads and writes a scratch word
+// A(a, b), ship a's word +0x62 + 2b; b outside 0 ... 7 reads 0 and loses the write
 // [DESIGN ADR 0016 decision 2].
-std::int16_t g_scratch_attitude = 0;
 std::int16_t attitude(const World& w, int a, int b) {
     if (b < 0 || b >= kShipCount) {
         static LogOnce once;
@@ -32,7 +31,6 @@ void set_attitude(World& w, int a, int b, std::int16_t v) {
     if (b < 0 || b >= kShipCount) {
         static LogOnce once;
         guard_todo(once, "an attitude word past the eight ships is not kept", "DGROUP:0x70f2");
-        g_scratch_attitude = v;
         return;
     }
     set_ship_w(ship_at(w, a), pw::kAttitude0 + 2 * b, v);

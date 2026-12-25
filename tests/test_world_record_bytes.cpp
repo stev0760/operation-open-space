@@ -76,7 +76,7 @@ TEST_CASE("record bytes: inside the record the bytes are the members'") {
     CHECK(s.fuel == -2);
     set_record_byte(s, 0x1e, 0x80);
     CHECK(s.fuel == static_cast<std::int16_t>(0xff80 - 0x10000));
-    record_byte_ref(s, 0x1f) = 0x01;
+    set_record_byte(s, 0x1f, 0x01);
     CHECK(s.fuel == 0x0180);
 
     set_record_dword(s, 0x84, 0x89abcdefu);  // +0x84 the lock-out time
@@ -106,10 +106,9 @@ TEST_CASE("record bytes: outside the record a read is 0 and a write is lost") {
         set_record_byte(s, off, 0xff);
         set_record_word(s, off, std::int16_t{-1});
         set_record_dword(s, off, 0xffffffffu);
-        std::uint8_t& b = record_byte_ref(s, off);
-        CHECK(b == 0);
-        b = 0xff;
-        CHECK(record_byte_ref(s, off) == 0);  // the scratch byte is 0 again at each call
+        CHECK(record_byte(s, off) == 0);  // still 0 after the writes: nothing kept them
+        CHECK(record_word(s, off) == 0);
+        CHECK(record_dword(s, off) == 0u);
     }
     // A word or a dword that straddles the record's end is outside as a whole.
     set_record_byte(s, kShipSize - 1, 0x77);
@@ -120,6 +119,30 @@ TEST_CASE("record bytes: outside the record a read is 0 and a write is lost") {
     CHECK(record_byte(s, kShipSize - 1) == 0x77);
     CHECK(record_byte(s, kShipSize - 2) == 0);
     CHECK(t.neighbours_zero());
+}
+
+TEST_CASE("record bytes: the roster record's byte at every offset, inside and outside") {
+    GuardLog log;
+    const int size = static_cast<int>(sizeof(RosterRecord));
+    for (int off = -2 * size; off < 3 * size; ++off) {
+        CAPTURE(off);
+        Three<RosterRecord> t;
+        RosterRecord& r = t.mid();
+        CHECK(record_byte(r, off) == 0);
+        set_record_byte(r, off, 0xa5);
+        const bool inside = off >= 0 && off < size;
+        CHECK(record_byte(r, off) == (inside ? 0xa5 : 0));
+        // The write reached the byte at `off` and no other, or no byte at all.
+        const auto* p = reinterpret_cast<const unsigned char*>(&r);
+        int written = 0;
+        for (int k = 0; k < size; ++k) written += p[k] != 0;
+        CHECK(written == (inside ? 1 : 0));
+        if (inside) CHECK(p[off] == 0xa5);
+        CHECK(t.neighbours_zero());
+    }
+    // One line for the record type, whatever the number of accesses (none if an earlier test case
+    // of this run used the flag up).
+    CHECK(log.lines.size() <= 1);
 }
 
 TEST_CASE("record bytes: the ship record's accessors share the bound") {

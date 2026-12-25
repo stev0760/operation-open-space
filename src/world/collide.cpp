@@ -37,9 +37,6 @@ T& entry(std::array<T, N>& a, int k, T& scratch) {
     if (k < 0 || k >= static_cast<int>(N)) return scratch = T{};
     return a[static_cast<std::size_t>(k)];
 }
-Pool5Entry g_scratch_p5{};
-std::int16_t g_scratch_word = 0;
-
 
 // The two words of the World and the flight globals that stand for one DGROUP word.
 void set_amb_state(CollideCtx& x, std::int16_t v) {
@@ -288,7 +285,8 @@ namespace {
 // [BYTES seg8:0x548e-0x5520 seg8:0x5524-0x55b3].
 bool pool5_seen(CollideCtx& x, int p_pool, int p_rec, int q_pool, int q_rec) {
     if (p_pool != x.g.pool5) return false;
-    Pool5Entry& e = entry(x.c.pool5, p_rec, g_scratch_p5);
+    Pool5Entry scratch{};
+    Pool5Entry& e = entry(x.c.pool5, p_rec, scratch);
     if (e.hit_pool == q_pool && e.hit_rec == q_rec) return true;
     if (q_pool == x.g.ship_pool) {
         const ShipRecord& s = ship_at(x.w, q_rec);
@@ -555,8 +553,9 @@ void shake_tether(CollideCtx& x, const HitState& hit, int tp, int tr) {
     World& w = hit.w;
     const int ships = hit.ships;
     const int s = obj(w, tp, tr).held_slot;
+    std::int16_t scratch = 0;
     std::int16_t& tw = s >= 0 && s < kLinkSlots ? w.links[static_cast<std::size_t>(s)].swing
-                                                : (g_scratch_word = 0);
+                                                : scratch;
     if (add16(hit.mX, 100) > hit.mT) tw = tw != 0 ? 0 : 1;  // [BYTES seg8:0x5f6d-0x5f94]
     const std::int16_t r = static_cast<std::int16_t>(x.rng.rand());
     if (add16(imod16(r, 12), 30) < hit.a && hit.a != 100 && tp == ships && s >= 0 && s < kLinkSlots) {
@@ -578,7 +577,8 @@ void credit_attacker(CollideCtx& x, HitState& hit, int tp, int tr, int xp, int x
             const std::int16_t d2 = add16(hit.a, hit.a);
             hit.a = d2 < 20 ? std::int16_t{20} : d2;
         }
-        const Pool5Entry& e = entry(c.pool5, xr, g_scratch_p5);
+        Pool5Entry scratch{};
+        const Pool5Entry& e = entry(c.pool5, xr, scratch);
         hit.cp = e.shooter_pool;
         hit.cr = e.shooter_rec;
     }
@@ -676,11 +676,12 @@ void apply_gates(CollideCtx& x, HitState& hit, int tp, int tr, int xp, int xr) {
         }
         if (hit.big != 0 && hit.cp == 9) hit.disp = 1;
     }
-    if (tp == 11 && xp == ships && entry(c.pod_ship, tr, g_scratch_word) == xr &&
+    std::int16_t scratch = 0;
+    if (tp == 11 && xp == ships && entry(c.pod_ship, tr, scratch) == xr &&
         ship_at(w, xr).alive == 0)
         hit.disp = 0;
     if (tp == ships && ship_at(w, tr).alive == 0 && xp == 11 &&
-        entry(c.pod_ship, xr, g_scratch_word) == tr)
+        entry(c.pod_ship, xr, scratch) == tr)
         hit.disp = 0;
     if (tp == 2) {
         const Defender& d = defender_table().at(tr);  // DGROUP:0x5304 / 0x5306 + 0x24·tr (M5 s5)

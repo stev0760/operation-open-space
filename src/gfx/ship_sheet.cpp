@@ -174,13 +174,18 @@ struct ColourClasses {
     std::array<std::vector<Group>, 2> groups;
 };
 
-std::uint8_t& at(std::vector<std::uint8_t>& v, long i) {
-    static std::uint8_t sink;
-    if (i < 0 || i >= static_cast<long>(v.size())) {
-        sink = 0;
-        return sink;  // the original would touch the neighbouring block [DESIGN]
+// A buffer whose bytes are reached by a checked offset.
+struct CheckedBytes {
+    std::vector<std::uint8_t>& bytes;
+    std::uint8_t sink = 0;  // the byte outside the buffer, zeroed at each use
+};
+
+std::uint8_t& at(CheckedBytes& v, long i) {
+    if (i < 0 || i >= static_cast<long>(v.bytes.size())) {
+        v.sink = 0;
+        return v.sink;  // the original would touch the neighbouring block [DESIGN]
     }
-    return v[static_cast<std::size_t>(i)];
+    return v.bytes[static_cast<std::size_t>(i)];
 }
 
 // The measures of the graphic and of the sheet's cells [BYTES ISPACE.DLL seg6:0x25e-0x322].
@@ -295,9 +300,9 @@ void expand_row(const std::vector<std::uint8_t>& bits, const SheetMeasures& dim,
     if (dim.R != dim.F) f = r > 0 ? dim.F - 1 : 0;  // [BYTES ISPACE.DLL seg6:0x18cb-0x18d8]
     const bool odd = ((f * dim.h) & 1) != 0;
     const long base = (f * dim.h) >> 1;
-    auto& colbuf = B.col[static_cast<std::size_t>(r) * dim.N];
+    CheckedBytes colbuf{B.col[static_cast<std::size_t>(r) * dim.N]};
     for (int L = 0; L < 2; ++L) {
-        auto& ink = B.ink[static_cast<std::size_t>(r) * dim.N * 2 + L];
+        CheckedBytes ink{B.ink[static_cast<std::size_t>(r) * dim.N * 2 + L]};
         for (int y = 0; y < dim.h; ++y) {
             const long row = static_cast<long>(y) * dim.ec;
             for (int x = 0; x < dim.h; ++x) {
@@ -383,7 +388,7 @@ void expand_row(const std::vector<std::uint8_t>& bits, const SheetMeasures& dim,
 // row r's own only for r = 0 [BYTES ISPACE.DLL seg6:0x2a60 seg6:0x2a63 seg6:0x2ced
 // seg6:0x2cf0].
 void smooth_staircase(const SheetMeasures& dim, int r, Buffers& B) {
-    auto& C = B.col[static_cast<std::size_t>(r)];
+    CheckedBytes C{B.col[static_cast<std::size_t>(r)]};
     const auto cls = [&](long i) -> int {
         const std::uint8_t v = at(C, i);
         return v == 100 ? 2 : (v & 1);
@@ -393,13 +398,13 @@ void smooth_staircase(const SheetMeasures& dim, int r, Buffers& B) {
             const long p = 2L * x + 2L * y * dim.S;
             const int c0 = cls(p), cl = cls(p - 2), cu = cls(p - 2L * dim.S), cr = cls(p + 2),
                       cd = cls(p + 2L * dim.S);
-            auto& I0 = B.ink[static_cast<std::size_t>(2 * r)];
-            auto& I1 = B.ink[static_cast<std::size_t>(2 * r + 1)];
+            CheckedBytes I0{B.ink[static_cast<std::size_t>(2 * r)]};
+            CheckedBytes I1{B.ink[static_cast<std::size_t>(2 * r + 1)]};
             const auto fix = [&](long dst, long from, int layer) {
                 at(I1, dst) = 0;
                 at(I0, dst) = at(I1, dst);
                 if (c0 == 2 || layer != 2) {
-                    auto& I = B.ink[static_cast<std::size_t>(2 * r + layer)];
+                    CheckedBytes I{B.ink[static_cast<std::size_t>(2 * r + layer)]};
                     at(I, dst) = at(I, from);
                     at(C, dst) = lo8(at(C, from) + 101);
                 }

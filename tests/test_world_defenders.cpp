@@ -103,6 +103,26 @@ TEST_CASE("defenders: the 0x24-byte entry at its offsets") {
     CHECK(kDgDefenderEntries + kDefenderEntries * 0x24 == 0x576c);  // the brush table follows
 }
 
+TEST_CASE("defenders: an entry outside the table reads 0 and loses its writes [DESIGN ADR 0016 decision 2]") {
+    DefenderTable t, u;
+    for (int k = 0; k < kDefenderEntries; ++k) t.at(k).gain = static_cast<std::int16_t>(k + 1);
+    const DefenderTable& ct = t;
+    for (int k : {-0x7fffffff - 1, -1, kDefenderEntries, 40, 0x7fffffff}) {
+        CAPTURE(k);
+        Defender& d = t.at(k);
+        CHECK(d.state == 0);
+        d.state = 15;
+        d.spin_until = 0xffffffffu;
+        CHECK(u.at(k).state == 0);   // another table's
+        CHECK(ct.at(k).state == 0);  // zeroed at the next access, const or not
+        CHECK(ct.at(k).spin_until == 0u);
+        t.at(k).owner_rec = 7;
+        CHECK(t.at(k).owner_rec == 0);
+    }
+    t.at(-1).gain = 99;
+    for (int k = 0; k < kDefenderEntries; ++k) CHECK(ct.at(k).gain == k + 1);
+}
+
 TEST_CASE("defenders: the template seg10:0x69a") {
     Wave v(3, 4);
     for (int k = 0; k < 32; ++k) {

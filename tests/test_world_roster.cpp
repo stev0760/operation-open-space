@@ -11,6 +11,7 @@
 #include "formats/ships.h"
 #include "shell/rng.h"
 #include "world/collide.h"
+#include "world/record_bytes.h"
 #include "world/roster.h"
 #include "world/setup.h"
 
@@ -328,7 +329,7 @@ TEST_CASE("roster: the record's bytes at formats.md's offsets") {
     CHECK(q.credit10 == 0x1234);
     CHECK(q.resources == -2);
     CHECK(q.systems[1] == 9);
-    CHECK(roster_byte(r, rosw::kWings) == 1);
+    CHECK(record_byte(r, rosw::kWings) == 1);
 }
 
 TEST_CASE("roster: seg9:0x6db0 refuels to the design tank; a computer ship joins (seg14:0xdd6)") {

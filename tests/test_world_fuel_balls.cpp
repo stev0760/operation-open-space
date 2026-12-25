@@ -605,6 +605,22 @@ TEST_CASE("fuel balls: the SNOWBALL split at about +-18 degrees, life 16, no cap
     CHECK(q.B(0).vy == -2 + 5);
 }
 
+TEST_CASE("fuel balls: an entry outside the 11 reads 0 and loses its writes [DESIGN ADR 0016 decision 2]") {
+    CollideGlobals c;
+    for (std::size_t k = 0; k < c.pool5.size(); ++k) c.pool5[k].life = static_cast<std::int16_t>(k + 1);
+    for (int r : {-0x7fffffff - 1, -1, kPool5Table, 31, 32, 0x7fffffff}) {
+        CAPTURE(r);
+        Pool5Entry& e = pool5_entry(c, r);
+        CHECK(e.life == 0);
+        CHECK(e.shooter_pool == 0);
+        e.life = 9;
+        e.tx.fill(9);
+        CHECK(pool5_entry(c, r).life == 0);
+        CHECK(pool5_entry(c, r).tx[0] == 0);
+    }
+    for (std::size_t k = 0; k < c.pool5.size(); ++k) CHECK(c.pool5[k].life == static_cast<std::int16_t>(k + 1));
+}
+
 TEST_CASE("fuel balls: the tables' 11 entries: no ball past them (ruling R2) [DESIGN ADR 0016]") {
     GuardLog log;
     BallRig r;

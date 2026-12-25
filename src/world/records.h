@@ -638,8 +638,8 @@ struct RosterRecord {
     std::uint8_t gap = 0;        // +0x7b the cell gap seg14:0x11a8 writes back [BYTES seg14:0x1337]
 };
 constexpr std::size_t kRosterRecordSize = 0x7c;
-// The byte offsets of the roster record's fields that code reaches by offset (roster.h
-// roster_byte, PurchaseHost::roster_byte) (formats.md "Ship roster records").
+// The byte offsets of the roster record's fields that code reaches by offset (record_bytes.h,
+// PurchaseHost::roster_byte) (formats.md "Ship roster records").
 namespace rosw {
 constexpr int kPowerup = 0x32;           // + k, k = 0 ... 5: how often powerup k was bought (RosterRecord::powerup)
 constexpr int kThrustersPowerup = 0x33;  // kPowerup + 1
