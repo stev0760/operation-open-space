@@ -331,7 +331,7 @@ void OptionsDialog::command(int id) {  // [BYTES ISPACE.DLL seg9:0x1dce-0x1e81]
         OptionsEnv& e = env_;
         const HWND owner = e.owner;
         e.owner = hwnd_;
-        a.run_modal();
+        run_through(e.dialogs, a);
         e.owner = owner;
         break;
     }
@@ -375,10 +375,9 @@ void OptionsDialog::close(bool ok) {  // ISPACE.DLL seg9:0x1fae
 int options_ordinal10(OptionsEnv& env) {  // ISPACE.DLL seg9:0x1546
     if (OptionsDialog::open()) {
         const std::string text = env.lang ? env.lang(2220) : std::string();
-        if (env.message_box)
-            env.message_box(nullptr, text, "Inner Space", MB_OK | MB_ICONEXCLAMATION);
-        else
-            MessageBoxW(nullptr, platform::widen(text).c_str(), L"Inner Space", MB_OK | MB_ICONEXCLAMATION);
+        if (env.dialogs)
+            env.dialogs->box({"options-in-use", nullptr, platform::widen(text), L"Inner Space",
+                              MB_OK | MB_ICONEXCLAMATION});
         return 0;
     }
     if (env.sound) {  // seg9:0x298c(0x6e), (0x13) [BYTES ISPACE.DLL seg9:0x158f seg9:0x1596]
@@ -386,7 +385,7 @@ int options_ordinal10(OptionsEnv& env) {  // ISPACE.DLL seg9:0x1546
         env.sound(0x13);
     }
     OptionsDialog d(env);
-    const int r = d.run_modal();
+    const int r = run_through(env.dialogs, d);
     g_options_open = nullptr;  // [BYTES ISPACE.DLL seg9:0x15ba]
     return r;
 }

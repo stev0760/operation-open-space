@@ -13,6 +13,7 @@
 #include "assets/asset_store.h"
 #include "dialogs/ambulance_options_win32.h"
 #include "doctest.h"
+#include "door_fakes.h"
 #include "hud/weapons.h"
 #include "platform/text_win32.h"
 #include "world/world.h"
@@ -96,6 +97,32 @@ TEST_CASE("DIALOG 194: the Options dialog of the trial's first visit") {
     SendMessageW(d, WM_COMMAND, IDOK, 0);
     CHECK(s.refuel == 1);
     CHECK(s.dlg == 0);
+    close_ambulance_options();
+
+    // The two boxes the dialog sets when the shop has none, over the dialog's window.
+    doortest::FakeDialogDoor door;
+    a.env.dialogs = &door;
+    e.message_box = nullptr;
+    e.refuse = nullptr;
+    d = open_ambulance_options(a);
+    REQUIRE(d != nullptr);
+    REQUIRE(e.message_box);
+    REQUIRE(e.refuse);
+    e.message_box("too many", MB_OK);
+    e.refuse(2320, 2321);
+    e.refuse(2320, -1);
+    REQUIRE(door.boxes.size() == 3);
+    CHECK(door.boxes[0].name == std::string("ambulance"));
+    CHECK((door.boxes[0].text == L"too many"));
+    CHECK(door.boxes[0].flags == MB_OK);
+    CHECK(door.boxes[1].name == std::string("ambulance-refusal"));
+    CHECK((door.boxes[1].text == is::platform::widen(e.lang(2320) + e.lang(2321))));
+    CHECK((door.boxes[2].text == is::platform::widen(e.lang(2320))));
+    CHECK(door.boxes[1].flags == MB_ICONEXCLAMATION);
+    for (const is::BoxRequest& b : door.boxes) {
+        CHECK(b.owner == d);
+        CHECK((b.caption == L"Inner Space"));
+    }
     close_ambulance_options();
 }
 #endif

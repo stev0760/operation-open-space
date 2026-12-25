@@ -6,6 +6,10 @@
 #include <filesystem>
 #include <memory>
 
+namespace is {
+class DialogDoor;
+}
+
 namespace is::audio::music {
 
 struct Backend {
@@ -20,6 +24,7 @@ struct Backend {
 };
 
 // The MCI sequencer backend (music_mci_win32.cpp); hwnd_notify receives MM_MCINOTIFY.
-std::unique_ptr<Backend> make_mci(void* hwnd_notify);
+// `dialogs` shows the Midi Mapper question and outlives the backend.
+std::unique_ptr<Backend> make_mci(void* hwnd_notify, DialogDoor& dialogs);
 
 }  // namespace is::audio::music

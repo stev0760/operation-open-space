@@ -581,11 +581,7 @@ _SCOPE_HEAD = re.compile(r"(?:template ?<[^{}]*> ?)?(?:inline )?(?:namespace|cla
 _BODY_TAIL = re.compile(r"\)(?: ?(?:const|noexcept|override|final|mutable|-> ?[\w:<>,&* ]+))* ?$")
 _WIRING_STATE = ("wiring that installs a window's state held at file scope: split when that state has owners "
                  "(docs/PLAN.md, maintainability pass, step 6)")
-_WIRING_DOORS = ("the program's loop and its window procedure: split when the platform's doors go through their "
-                 "interfaces (docs/PLAN.md, maintainability pass, step 5)")
 LONG_BODIES_ALLOWED = {
-    ("src/app/main.cpp", "run"): _WIRING_DOORS,
-    ("src/app/wndproc.cpp", "handle"): _WIRING_DOORS,
     ("src/hud/hooks.cpp", "install_hud_hooks"): _WIRING_STATE,
     ("src/hud/wave_win32.cpp", "install_wave"): _WIRING_STATE,
 }
@@ -786,3 +782,84 @@ def test_windows_stays_in_the_win32_layer():
     files = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in code_files()}
     check(platform_in_logic(files), PLATFORM_IN_LOGIC_ALLOWED,
           "Windows outside the Win32 layer; move it behind a function or a file of the layer")
+
+
+# ---- the doors to the system (ADR 0018; src/base/doors.h)
+
+# A question to the system about the time, the date, a held key, the pointer, the joystick or the
+# user's answer, and a wait, stand only in the doors' own implementations; everything else asks
+# App::doors. src/ only: the programs of tools/ have no app and no doors.
+DOOR_HOMES = ("src/base/calendar.cpp", "src/platform/system_doors_win32.cpp")
+# The name alone, not only a call: a function handed over by its address counts too. The last two
+# lines keep a dialog from being opened past the door: run_modal called on an object, by a dialog's
+# own member or through its class, and its address; its declarations and definitions pass.
+# Left out: SetTimer (its message comes through the program's own loop) and the modeless
+# CreateDialog family (it waits for no answer).
+DOOR_CALL = re.compile(
+    r"\b(?:GetTickCount(?:64)?|timeGetTime|GetCurrentTime|GetMessageTime|QueryPerformance(?:Counter|Frequency)"
+    r"|timeBeginPeriod|timeEndPeriod|(?:steady|system|high_resolution)_clock"
+    r"|timeSetEvent|timeGetSystemTime|SetWaitableTimer(?:Ex)?|QueryUnbiasedInterruptTime(?:Precise)?"
+    r"|Sleep(?:Ex)?|MsgWaitForMultipleObjects(?:Ex)?|WaitForSingleObject(?:Ex)?|WaitForMultipleObjects(?:Ex)?"
+    r"|WaitMessage|sleep_(?:for|until)|wait_for"
+    r"|GetLocalTime|GetSystemTime(?:AsFileTime|PreciseAsFileTime)?|localtime(?:_[sr])?|gmtime(?:_[sr])?|mktime"
+    r"|_time(?:32|64)|_(?:localtime|gmtime|mktime|ftime)(?:32|64)?(?:_s)?|timespec_get|random_device"
+    r"|Get(?:Date|Time)Format(?:Ex|[AW])?"
+    r"|GetKeyState|GetAsyncKeyState|[GS]etKeyboardState|[GS]etCursorPos|GetMessagePos|joyGetPos(?:Ex)?"
+    r"|joyGetDevCaps[AW]?|joy(?:Set|Release)Capture|XInputGet\w+|GetRawInput\w*|GetLastInputInfo"
+    r"|GetInputState|GetQueueStatus|GetCursorInfo|[GS]etPhysicalCursorPos|SendInput|mouse_event|keybd_event"
+    r"|[GS]etCapture|ReleaseCapture|ClipCursor|GetForegroundWindow"
+    r"|MessageBox(?:Ex|Indirect|Timeout)?[AW]?|DialogBox(?:Indirect)?(?:Param)?[AW]?|Get(?:Open|Save)FileName[AW]?"
+    r"|Choose(?:Color|Font)[AW]?|SHBrowseForFolder[AW]?|TrackPopupMenu(?:Ex)?|GetMessage[AW]?|PeekMessage[AW]?"
+    r"|TaskDialog(?:Indirect)?|ShellAbout[AW]?|ShellMessageBox[AW]?|PrintDlg(?:Ex)?[AW]?"
+    r"|(?:IFile|CLSID_File)(?:Open|Save)Dialog)\b"
+    r"|\bstd::(?:time|clock)\b|(?:\.|->)\s*wait_until\b"
+    r"|(?<![\w.>:])(?:::\s*)?time(?=\s*\(\s*(?:nullptr|NULL|0|&))"
+    r"|(?<!\bint )(?<!::)\brun_modal\b|&\s*(?:\w+::)+run_modal\b"
+    r"|\w+::run_modal(?=\s*\(\s*\)(?!\s*\{))")
+_OWN_LOOP = "the program's own message loop"
+_OUTPUT_THREAD = "the sound output thread keeps the device's timing (ADR 0018 decision 1)"
+_RUN_MODAL = "the body of run_modal, which only a DialogDoor calls"
+_INSTALLER = "the installer's dialogs; a script answers them at install::Ui"
+_PROGRESS = "pump(): keeps the installer's modeless progress window alive; asks the user nothing"
+# (file, name): why it does not go through a door. An entry lets the name pass anywhere in its file,
+# so a new use beside an allowed one is the reviewer's to see.
+DOOR_CALLS_ALLOWED: dict[tuple[str, str], str] = {
+    ("src/app/main.cpp", "PeekMessageW"): _OWN_LOOP,
+    ("src/app/main.cpp", "GetMessageW"): _OWN_LOOP,
+    ("src/app/wndproc.cpp", "GetForegroundWindow"): "the timer's focus test, which pauses the game",
+    ("src/hud/focus_win32.h", "GetForegroundWindow"):
+        "gives the foreground back to the main window; the answer decides that call only, no game logic",
+    ("src/audio/wave_out.cpp", "steady_clock"): _OUTPUT_THREAD,
+    ("src/audio/wave_out.cpp", "sleep_until"): _OUTPUT_THREAD,
+    ("src/audio/wave_out_win32.cpp", "WaitForSingleObject"): _OUTPUT_THREAD,
+    ("src/dialogs/dialogs_win32.cpp", "DialogBoxIndirectParamW"): _RUN_MODAL,
+    ("src/dialogs/audio_options_win32.cpp", "DialogBoxIndirectParamW"): _RUN_MODAL,
+    ("src/install/install_win32.cpp", "DialogBoxIndirectParamW"): _INSTALLER,
+    ("src/install/install_win32.cpp", "PeekMessageW"): _PROGRESS,
+}
+
+
+def test_the_door_scan_tells_the_calls_from_the_doors_own_words():
+    code = code_only("// Sleep(5)\nSleep(1);\nx.run_modal();\nstd::time(nullptr);\np->run_modal();\n"
+                     "t = time(nullptr);\nstd::chrono::steady_clock::now();\nf(&::MessageBoxW);\n")
+    assert [(line, name) for _f, line, name in find(DOOR_CALL, {"t.cpp": code})] == [
+        (2, "Sleep"), (3, "run_modal"), (4, "std::time"), (5, "run_modal"), (6, "time"),
+        (7, "steady_clock"), (8, "MessageBoxW")]
+    for call in ("x = ::time(nullptr);", "return ::time(&t);", "std::clock();", "_time64(&t);",
+                 "_localtime64_s(&a, &b);", "cv.wait_for(l, d);", "fut.wait_until(t);", "timeSetEvent(1, 1, f, 0, 0);",
+                 "return run_modal();", "return Dialog::run_modal();", "(d.*(&ModalDialog::run_modal))();",
+                 "d-> run_modal();", "GetLastInputInfo(&i);", "SendInput(1, &i, n);", "XInputGetState(0, &s);",
+                 "joyGetDevCapsW(0, &c, n);", "TaskDialog(a, b, c, d, e, f, g, h);", "ShellAboutW(a, b, c, d);"):
+        assert len(find(DOOR_CALL, {"t.cpp": code_only(call)})) == 1, call
+    passed = ("int Dialog::run_modal() {}\nint run_modal() override;\nvirtual int run_modal() = 0;\n"
+              "a::time(0);\nwait_until(t);\nSetTimer(w, 1, 1000, nullptr);\n"
+              "std::time_t t;\nMessageBeep(0);\nrest(Rest::kSleep, 1);\n"
+              "host.time(0);\nstd::time_t time() const;\nmessage_box_ids(w, 1, 2);\nDispatchMessageW(&m);\n")
+    assert find(DOOR_CALL, {"t.cpp": code_only(passed)}) == []
+
+
+def test_the_system_is_asked_through_the_doors():
+    found = find(DOOR_CALL, {name: code for name, code in code_files().items() if name.startswith("src/")})
+    assert {f for f, _line, _name in found} >= set(DOOR_HOMES), "a door's implementation moved: mend DOOR_HOMES"
+    check([hit for hit in found if hit[0] not in DOOR_HOMES], DOOR_CALLS_ALLOWED,
+          "the system asked past the doors; go through App::doors (src/base/doors.h)")

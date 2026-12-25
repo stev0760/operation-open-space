@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "base/dialog_door.h"
 #include "dialogs/rules.h"
 #include "platform/handles_win32.h"
 
@@ -69,37 +70,40 @@ struct Env {
     std::function<void(const std::string&, const char*)> todo;
     // The INI changed: persist it (the original's WritePrivateProfileString writes at once).
     std::function<void()> ini_changed;
-    // MessageBox(owner, text, caption, flags); the tests answer it.
-    std::function<int(HWND, const std::string& text, const std::string& caption, UINT flags)>
-        message_box;
+    // What opens the dialogs and shows their message boxes, borrowed from the program
+    // (App::doors); null opens and shows nothing.
+    DialogDoor* dialogs = nullptr;
     // ShellExecute "open" of a text file (ADR 0008 decision 3: the system's text editor).
     std::function<void(const std::filesystem::path&)> open_text;
-    // GetCurrentTime of the serial generator's srand (ISPACE.DLL seg10:0x4a0); null means
-    // GetTickCount, the milliseconds since boot as GetCurrentTime counts them. The tests fix it.
+    // GetCurrentTime of the serial generator's srand (ISPACE.DLL seg10:0x4a0), the milliseconds
+    // since boot; null means 0. The tests fix it.
     std::function<std::uint32_t()> current_time;
 };
 
 // The INI writes of the dialogs, in order, as they happened (for the logs and the tests).
 using WriteLog = std::vector<IniWrite>;
 
-class Dialog {
+class Dialog : public ModalDialog {
 public:
     Dialog(Env& env, std::uint16_t template_id) : env_(env), template_(template_id) {}
-    virtual ~Dialog();
+    ~Dialog() override;
     Dialog(const Dialog&) = delete;
     Dialog& operator=(const Dialog&) = delete;
 
     std::uint16_t template_id() const { return template_; }
+    int dialog_id() const override { return template_; }
     HWND hwnd() const { return hwnd_; }
     // The EndDialog result, and whether the procedure ended the dialog.
-    int result() const { return result_; }
-    bool ended() const { return ended_; }
+    int result() const override { return result_; }
+    bool ended() const override { return ended_; }
     const WriteLog& writes() const { return writes_; }
 
     // DialogBoxIndirectParam with the template; returns the result (-1 when it cannot open).
-    int run_modal();
+    // Only a DialogDoor calls it: everything else opens a dialog with run_through.
+    int run_modal() override;
     // CreateDialogIndirectParam with the same procedure (the tests); null on failure.
     HWND create_modeless();
+    void* open_modeless() override { return create_modeless(); }
 
     // The procedure's dispatch, for the static DLGPROC.
     INT_PTR handle(HWND h, UINT msg, WPARAM w, LPARAM l);
@@ -150,7 +154,8 @@ protected:
     void todo(const std::string& what, const char* address) const {
         if (env_.todo) env_.todo(what, address);
     }
-    int box(const std::string& text, UINT flags);
+    // A message box over the dialog; `name` is BoxRequest::name.
+    int box(const char* name, const std::string& text, UINT flags);
     std::vector<std::uint8_t> lang_resource(int type, int id) const;
     // The LevClass child (ISPACE.DLL seg10:0x4250 and the CreateWindow of each procedure).
     HWND preview(int x, int y, int w, int h);

@@ -7,14 +7,13 @@
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>
-#include <mmsystem.h>
 
 #include <algorithm>
 #include <cstdio>
-#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -24,6 +23,10 @@
 #include "app/startup.h"
 #include "app/store_string.h"
 #include "audio/audio.h"
+#include "base/calendar.h"
+#include "base/clock.h"
+#include "base/dialog_door.h"
+#include "base/input_state.h"
 #include "app/sound.h"
 #include "dialogs/audio_options_win32.h"
 #include "settings/ini_location.h"
@@ -34,6 +37,7 @@
 #include "intro/intro.h"
 #include "nav/nav_win32.h"
 #include "platform/module_path_win32.h"
+#include "platform/system_doors_win32.h"
 #include "shell/command_table.h"
 #include "shell/options.h"
 #include "shell/rng.h"
@@ -52,13 +56,6 @@ App g;
 
 namespace {
 
-LARGE_INTEGER g_qpc_freq{}, g_qpc_start{};
-
-void init_clock() {
-    QueryPerformanceFrequency(&g_qpc_freq);
-    QueryPerformanceCounter(&g_qpc_start);
-}
-
 std::wstring utf16_of_utf8(const std::string& s) {
     if (s.empty()) return {};
     const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
@@ -73,16 +70,15 @@ constexpr const char* kAllTimersUsed = "All timers used. Can't run game.";
 constexpr const char* kAppName = "Inner Space";  // DGROUP:0x82
 
 void fail_box(const std::string& cp1252_text) {
-    MessageBoxW(nullptr, widen(cp1252_text).c_str(), widen(kAppName).c_str(), MB_ICONEXCLAMATION);
+    g.doors.dialogs->box({"start-up", nullptr, widen(cp1252_text), widen(kAppName), MB_ICONEXCLAMATION});
 }
 
 void usage_box(const std::string& utf8) {
     log(utf8);
-    MessageBoxW(nullptr,
-                utf16_of_utf8(utf8 + "\n\nUsage: inspace.exe [--game <dir>] [--ini <path>]\n"
-                                     "       inspace.exe --install <source> [--to <dir>]")
-                    .c_str(),
-                L"Inner Space", MB_ICONEXCLAMATION);
+    g.doors.dialogs->box({"usage", nullptr,
+                          utf16_of_utf8(utf8 + "\n\nUsage: inspace.exe [--game <dir>] [--ini <path>]\n"
+                                               "       inspace.exe --install <source> [--to <dir>]"),
+                          L"Inner Space", MB_ICONEXCLAMATION});
 }
 
 // The process's GDI and USER object counts (GetGuiResources), logged at start-up and at exit so
@@ -210,6 +206,25 @@ void release_renderer() {
     g.gfx.reset();
 }
 
+// The idle step of an empty queue; returns how long the loop then rests, 0 for not at all.
+std::uint32_t idle_wait() {
+    std::uint32_t wait = kRestForever;
+    if (g.idle_allowed) {  // seg2:0x171
+        const bool ran_on = idle_step();
+        const Tick now = now_tick();
+        if (g.game.change_pending()) {
+            wait = 0;
+        } else {
+            wait = g.scheduler.wait(now);
+            // A pass that ended early ran no frame, so a due frame stays due: wait
+            // for the next pass instead of spinning (state 2 with DGROUP:0x1e74
+            // passed, a lasting DGROUP:0x1a) [DESIGN].
+            if (!ran_on && wait == 0) wait = shell::kIdlePassMs;
+        }
+    }
+    return wait;
+}
+
 // The message loop of seg2:0x0 (timing.md "Message loop and idle step").
 int message_loop() {
     MSG m;
@@ -224,22 +239,8 @@ int message_loop() {
             } else {
                 // Empty queue: the idle step, then sleep until the next frame or a message
                 // instead of spinning (ADR 0001 decision 1).
-                DWORD wait = INFINITE;
-                if (g.idle_allowed) {  // seg2:0x171
-                    const bool ran_on = idle_step();
-                    const Tick now = now_tick();
-                    if (g.game.change_pending()) {
-                        wait = 0;
-                    } else {
-                        wait = g.scheduler.wait(now);
-                        // A pass that ended early ran no frame, so a due frame stays due: wait
-                        // for the next pass instead of spinning (state 2 with DGROUP:0x1e74
-                        // passed, a lasting DGROUP:0x1a) [DESIGN].
-                        if (!ran_on && wait == 0) wait = shell::kIdlePassMs;
-                    }
-                }
-                if (wait != 0)
-                    MsgWaitForMultipleObjectsEx(0, nullptr, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                const std::uint32_t wait = idle_wait();
+                if (wait != 0) g.doors.clock->rest(Rest::kMessages, wait);
                 continue;
             }
         } else {
@@ -281,6 +282,7 @@ std::optional<std::filesystem::path> run_install_step(const std::filesystem::pat
     o.ini_path = loc.path;
     o.work_root = loc.path.parent_path() / "INSTALL";
     o.open_readme = open_readme;
+    o.doors = g.doors;
     o.log = [](const std::string& s) { log(s); };
     log("install: " + fmt::path_utf8(source) + " -> INI " + fmt::path_utf8(loc.path));
     return install::run_install_win32(o);
@@ -304,96 +306,81 @@ std::optional<std::filesystem::path> ini_named_game(const std::optional<std::fil
     }
 }
 
-int run(HINSTANCE instance) {
-    g.instance = instance;
-    init_clock();
-    // ShellExecute (the manual, Order's text files) can use COM, so the GUI thread initialises
-    // it first, as the ShellExecute documentation asks [REF Win32 SDK ShellExecute] [DESIGN].
-    struct ComScope {
-        HRESULT hr;
-        ~ComScope() {
-            if (SUCCEEDED(hr)) CoUninitialize();
-        }
-    } const com{CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)};
-    if (FAILED(com.hr)) log("CoInitializeEx failed; ShellExecute runs without COM");
+// COM on the GUI thread, for as long as the object lives.
+struct ComScope {
+    HRESULT hr = E_FAIL;
+    ~ComScope() {
+        if (SUCCEEDED(hr)) CoUninitialize();
+    }
+};
 
-    // ---- the port's command line, the asset directory and the INI
+// The program's arguments, without its own name.
+std::vector<std::filesystem::path> command_line() {
     std::vector<std::filesystem::path> args;
-    {
-        int argc = 0;
-        const platform::UniqueLocalMemory<LPWSTR*> argv(CommandLineToArgvW(GetCommandLineW(), &argc));
-        for (int i = 1; argv && i < argc; ++i) args.emplace_back(argv.get()[i]);
-    }
-    // --ini is optional (ADR 0004 decision 2).
-    const shell::OptionsResult opts = shell::parse_options(args);
-    if (!opts.error.empty()) {
-        usage_box(opts.error);
-        return 2;
-    }
-    // Step 3: single instance, done before the install step and the INI resolution, so two
-    // copies never install at once. Win32 has no hPrevInstance; a named mutex stands in for
-    // it (ADR 0010) [DESIGN]. DEMO and PLAY forwarding to the first instance (seg6:0x1c0c,
-    // seg6:0x1309) is M3 [OPEN]. The handle is closed on every return of run(); the owner reads
-    // no error code, so GetLastError still holds CreateMutexW's.
-    const platform::UniqueKernelHandle mutex(
-        CreateMutexW(nullptr, TRUE, L"Local\\InnerSpacePort.SingleInstance"));
-    if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
-        fail_box(kAnotherInstance);  // seg6:0x1305
-        return 0;
-    }
-    // The install step (ADR 0008 decision 1) [DESIGN]: --install runs it and exits.
-    if (opts.options.install) {
-        const std::optional<std::filesystem::path> dir = run_install_step(
-            *opts.options.install, opts.options.to, opts.options.ini, /*open_readme=*/true);
-        return dir ? 0 : 1;
-    }
+    int argc = 0;
+    const platform::UniqueLocalMemory<LPWSTR*> argv(CommandLineToArgvW(GetCommandLineW(), &argc));
+    for (int i = 1; argv && i < argc; ++i) args.emplace_back(argv.get()[i]);
+    return args;
+}
+
+// The game's directory into `asset_dir`: the command line's or the executable's own, the one the
+// port's INI names, or a new one from the install step. Returns the exit code when the program
+// ends without one.
+std::optional<int> find_game(const shell::Options& options,
+                             std::optional<std::filesystem::path>& asset_dir) {
     std::string why;
-    std::optional<std::filesystem::path> asset_dir =
-        shell::choose_asset_dir(platform::exe_dir(), opts.options.game_dir, &why);
-    if (!asset_dir && !opts.options.game_dir) {
+    asset_dir = shell::choose_asset_dir(platform::exe_dir(), options.game_dir, &why);
+    if (!asset_dir && !options.game_dir) {
         // ADR 0002 decision 1, second place: the directory the port's INI names (Path), which
         // the install step writes [DESIGN].
-        asset_dir = ini_named_game(opts.options.ini);
+        asset_dir = ini_named_game(options.ini);
     }
-    if (!asset_dir && !opts.options.game_dir) {
+    if (!asset_dir && !options.game_dir) {
         // No game: offer the install step, then continue into the game [DESIGN] (ADR 0008).
         std::filesystem::path set;
-        if (install::choose_install_set(nullptr, &set))
-            asset_dir = run_install_step(set, std::nullopt, opts.options.ini, /*open_readme=*/false);
+        if (install::choose_install_set(*g.doors.dialogs, nullptr, &set))
+            asset_dir = run_install_step(set, std::nullopt, options.ini, /*open_readme=*/false);
         if (!asset_dir) return 0;
     }
     if (!asset_dir) {
         usage_box("No game directory found (ADR 0002):\n" + why);
         return 2;
     }
-    g.asset_dir = *asset_dir;
+    return std::nullopt;
+}
 
-    // Step 1: the cursor to the bottom centre, only x halved; the position saved
-    // [BYTES seg2:0x37-0x55].
+// Step 1: the cursor to the bottom centre, only x halved; the position saved
+// [BYTES seg2:0x37-0x55].
+void home_pointer() {
     g.screen_cx = GetSystemMetrics(SM_CXSCREEN);
     g.screen_cy = GetSystemMetrics(SM_CYSCREEN);
-    SetCursorPos(g.screen_cx / 2, g.screen_cy);
-    GetCursorPos(&g.start_cursor);
+    g.doors.input->move_pointer(g.screen_cx / 2, g.screen_cy);
+    const PointerPosition cursor = g.doors.input->pointer();
+    g.start_cursor = {cursor.x, cursor.y};
+}
 
-    // Step 4: SetMessageQueue has no Win32 counterpart; Win32 queues grow as needed [DESIGN]
-    // (win16-translation.md).
-
-    // Step 5: the timer probe [BYTES seg6:0x138a-0x13b1]. timeGetDevCaps's fine-timer flag
-    // DGROUP:0x912e only feeds the millisecond gates, which ADR 0001 decision 7 drops.
+// Step 5: the timer probe [BYTES seg6:0x138a-0x13b1]. timeGetDevCaps's fine-timer flag
+// DGROUP:0x912e only feeds the millisecond gates, which ADR 0001 decision 7 drops.
+// False when no timer is left: the program ends.
+bool window_timer_available() {
     const UINT_PTR probe = SetTimer(nullptr, 1, 1000, nullptr);
     if (!probe) {
         fail_box(kAllTimersUsed);
-        return 0;
+        return false;
     }
     // The original kills id 1 of the NULL window and so leaves its probe running; the port
     // kills the id it got [DESIGN].
     KillTimer(nullptr, probe);
+    return true;
+}
 
-    // Step 6: the INI loader seg6:0x6d8 with ADR 0004's location, first-run copy and
-    // regeneration (src/app/startup.cpp).
+// Step 6: the INI loader seg6:0x6d8 with ADR 0004's location, first-run copy and
+// regeneration (src/app/startup.cpp).
+// Returns the exit code when it fails.
+std::optional<int> load_settings(const std::optional<std::filesystem::path>& ini) {
     try {
         std::string ini_why;
-        if (!open_ini(opts.options.ini, platform::exe_dir(), &ini_why)) {
+        if (!open_ini(ini, platform::exe_dir(), &ini_why)) {
             usage_box("INSPACE.INI: " + ini_why);
             return 2;
         }
@@ -405,10 +392,14 @@ int run(HINSTANCE instance) {
         usage_box(std::string("INSPACE.INI: ") + x.what());
         return 2;
     }
+    return std::nullopt;
+}
 
-    // Step 7: the language module in place of the DLL loader seg10:0x6656 (ADR 0002).
+// Step 7: the language module in place of the DLL loader seg10:0x6656 (ADR 0002).
+// Returns the exit code when it fails.
+std::optional<int> open_game_files() {
     try {
-        g.store = std::make_unique<assets::AssetStore>(*asset_dir);
+        g.store = std::make_unique<assets::AssetStore>(g.asset_dir);
         if (!g.keys.language.empty()) g.store->set_language(g.keys.language);
         g.store->language_dll();
         g.gfx = std::make_unique<gfx::Gfx>(g.store.get());
@@ -416,35 +407,17 @@ int run(HINSTANCE instance) {
         usage_box(std::string("Game files: ") + x.what());
         return 2;
     }
-    log("game directory: " + fmt::path_utf8(*asset_dir) + ", INI: " + fmt::path_utf8(g.ini_path) +
+    log("game directory: " + fmt::path_utf8(g.asset_dir) + ", INI: " + fmt::path_utf8(g.ini_path) +
         ", LocalPath: " + fmt::path_utf8(g.local_path));
+    return std::nullopt;
+}
 
-    // Step 8: the edition check seg10:0x885e(1) [BYTES seg6:0x13e6]. The CD branch that can end
-    // start-up with string 2543 is not ported: CDDrive counts as empty (ADR 0008 decision 4).
-    run_edition_check(1);
-
-    // Steps 9-10: the low-resource check never fires, since Win32 has no fixed resource heaps
-    // and the port counts 100 % free (win16-translation.md, GetFreeSystemResources) [DESIGN];
-    // the pools hold the game state of M3 and M4 [OPEN] (M3).
-
-    // Step 11: seg6:0x0 defaults and clamps the windowed rectangle.
-    g.keys.show = shell::clamp_show_rect(g.keys.show, g.screen_cx, g.screen_cy);
-
-    // Step 12: the seven classes.
-    g.icon = load_game_icon();
-    if (!register_classes()) return 0;
-
-    // Step 13: display capabilities [BYTES seg6:0x170b-0x177c].
-    if (const platform::UniqueDc dc(CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr)); dc)
-        g.depth = std::max(GetDeviceCaps(dc.get(), BITSPIXEL), GetDeviceCaps(dc.get(), PLANES));
-
-    // Step 14: menu 101; attached only when Menu is non-zero [BYTES seg6:0x17f5-0x189a].
-    g.menu = load_menu(101);
-
-    // Step 15: the main window [BYTES seg6:0x180e-0x18a5], without WS_VISIBLE.
+// Step 15: the main window [BYTES seg6:0x180e-0x18a5], without WS_VISIBLE.
+// False when there is no window: the program ends.
+bool open_main_window(HINSTANCE instance) {
     const std::wstring title = lang_string(g.edition.edition == 0 ? 2338 : 2337);  // seg6:0x185c
-    DWORD style;
-    int x, y, w, h;
+    DWORD style = 0;
+    int x = 0, y = 0, w = 0, h = 0;
     if (g.keys.full) {
         style = shell::kStyleFull;
         x = 0;
@@ -475,11 +448,82 @@ int run(HINSTANCE instance) {
         // took it, and the program cannot tell which: the owner lets it go to the process's exit,
         // so that it is never destroyed twice [DESIGN].
         if (g.keys.menu) static_cast<void>(g.menu.release());
-        return 0;
+        return false;
     }
     log_window("after CreateWindow");
     if (g.keys.full && shell::read_on_top(*g.ini))  // seg6:0x18aa-0x18d3
         SetWindowPos(g.main, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+    return true;
+}
+
+int run(HINSTANCE instance) {
+    g.instance = instance;
+    g.system.clock.start();
+    // ShellExecute (the manual, Order's text files) can use COM, so the GUI thread initialises
+    // it first, as the ShellExecute documentation asks [REF Win32 SDK ShellExecute] [DESIGN].
+    const ComScope com{CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)};
+    if (FAILED(com.hr)) log("CoInitializeEx failed; ShellExecute runs without COM");
+
+    // ---- the port's command line, the asset directory and the INI
+    // --ini is optional (ADR 0004 decision 2).
+    const shell::OptionsResult opts = shell::parse_options(command_line());
+    if (!opts.error.empty()) {
+        usage_box(opts.error);
+        return 2;
+    }
+    // Step 3: single instance, done before the install step and the INI resolution, so two
+    // copies never install at once. Win32 has no hPrevInstance; a named mutex stands in for
+    // it (ADR 0010) [DESIGN]. DEMO and PLAY forwarding to the first instance (seg6:0x1c0c,
+    // seg6:0x1309) is M3 [OPEN]. The handle is closed on every return of run(); the owner reads
+    // no error code, so GetLastError still holds CreateMutexW's.
+    const platform::UniqueKernelHandle mutex(
+        CreateMutexW(nullptr, TRUE, L"Local\\InnerSpacePort.SingleInstance"));
+    if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
+        fail_box(kAnotherInstance);  // seg6:0x1305
+        return 0;
+    }
+    // The install step (ADR 0008 decision 1) [DESIGN]: --install runs it and exits.
+    if (opts.options.install) {
+        const std::optional<std::filesystem::path> dir = run_install_step(
+            *opts.options.install, opts.options.to, opts.options.ini, /*open_readme=*/true);
+        return dir ? 0 : 1;
+    }
+    std::optional<std::filesystem::path> asset_dir;
+    if (const std::optional<int> code = find_game(opts.options, asset_dir)) return *code;
+    g.asset_dir = *asset_dir;
+
+    home_pointer();  // step 1
+
+    // Step 4: SetMessageQueue has no Win32 counterpart; Win32 queues grow as needed [DESIGN]
+    // (win16-translation.md).
+
+    if (!window_timer_available()) return 0;  // step 5
+    if (const std::optional<int> code = load_settings(opts.options.ini)) return *code;  // step 6
+    if (const std::optional<int> code = open_game_files()) return *code;  // step 7
+
+    // Step 8: the edition check seg10:0x885e(1) [BYTES seg6:0x13e6]. The CD branch that can end
+    // start-up with string 2543 is not ported: CDDrive counts as empty (ADR 0008 decision 4).
+    run_edition_check(1);
+
+    // Steps 9-10: the low-resource check never fires, since Win32 has no fixed resource heaps
+    // and the port counts 100 % free (win16-translation.md, GetFreeSystemResources) [DESIGN];
+    // the pools hold the game state of M3 and M4 [OPEN] (M3).
+
+    // Step 11: seg6:0x0 defaults and clamps the windowed rectangle.
+    g.keys.show = shell::clamp_show_rect(g.keys.show, g.screen_cx, g.screen_cy);
+
+    // Step 12: the seven classes.
+    g.icon = load_game_icon();
+    if (!register_classes()) return 0;
+
+    // Step 13: display capabilities [BYTES seg6:0x170b-0x177c].
+    if (const platform::UniqueDc dc(CreateDCW(L"DISPLAY", nullptr, nullptr, nullptr)); dc)
+        g.depth = std::max(GetDeviceCaps(dc.get(), BITSPIXEL), GetDeviceCaps(dc.get(), PLANES));
+
+    // Step 14: menu 101; attached only when Menu is non-zero [BYTES seg6:0x17f5-0x189a].
+    g.menu = load_menu(101);
+
+    if (!open_main_window(instance)) return 0;  // step 15
 
     // Step 17: strings 2900-2902 (DGROUP:0x94e4, DGROUP:0x94fa, DGROUP:0x967a): src/intro
     // loads the strings it draws itself. Step 18: CTL3D is not loaded; Win32 controls draw in
@@ -502,13 +546,7 @@ int run(HINSTANCE instance) {
 
 }  // namespace
 
-Tick now_tick() {
-    LARGE_INTEGER c;
-    QueryPerformanceCounter(&c);
-    const auto ms = static_cast<unsigned long long>(c.QuadPart - g_qpc_start.QuadPart) * 1000ull /
-                    static_cast<unsigned long long>(g_qpc_freq.QuadPart ? g_qpc_freq.QuadPart : 1);
-    return static_cast<Tick>(ms);
-}
+Tick now_tick() { return g.doors.clock->now(); }
 
 std::wstring lang_string(std::uint16_t id) {
     try {
@@ -634,7 +672,7 @@ public:
         // cp1252 as every INI path; a narrow std::filesystem::path would throw on a non-UTF-8
         // byte under MinGW (M7 s2 fixer).
         s.port_soundfont = settings::path_from_ini(port.soundfont);
-        const bool ok = audio::init(s, *g.store, g.main);
+        const bool ok = audio::init(s, *g.store, g.main, *g.doors.clock, *g.doors.dialogs);
         log(std::string("sound start: ISPACE ordinal 7 command 0 ") + (ok ? "ok" : "failed"));
         // The INI reader replaces a SoundSystem of -1 with the capability level and writes it
         // back [BYTES ISPACE.DLL seg9:0x2540 seg9:0x254d seg9:0x2569]: 3 with a waveOut device,
@@ -669,24 +707,21 @@ public:
     int mix_channels() override { return mix_channels_; }
     // The credits' and the desk exit's busy waits: the surface is shown, then the time passes
     // without messages, as the original's loops on GetCurrentTime [BYTES seg15:0x7f24
-    // seg15:0x7fcd seg15:0x12aa]. MsgWaitForMultipleObjectsEx with an empty wake mask removes
-    // no message but lets the display driver show the surface (Wine flushes window surfaces
-    // there; a Sleep loop leaves the old picture on screen, start-0001) [DESIGN].
+    // seg15:0x7fcd seg15:0x12aa]. Rest::kShow (MsgWaitForMultipleObjectsEx with an empty wake
+    // mask) removes no message but lets the display driver show the surface (Wine flushes window
+    // surfaces there; a Sleep loop leaves the old picture on screen, start-0001) [DESIGN].
     void present_wait(Tick ms) override {
         if (g.gfx && g.main) gfx::present(*g.gfx, g.main, true);
         GdiFlush();
-        const Tick start = now_tick();
-        for (Tick t = now_tick(); t - start < ms; t = now_tick())
-            MsgWaitForMultipleObjectsEx(0, nullptr, static_cast<DWORD>(ms - (t - start)), 0, 0);
+        hold_since(*g.doors.clock, now_tick(), ms, Rest::kShow);
     }
     void demo_start() override { g.game.request(shell::kIntro); }
     // seg10:0x885e(0) from the state-0 entry and title step 0: the program's check
     // (src/app/startup.cpp), which keeps the flags in g.edition.
     shell::Edition edition_check() override { return run_edition_check(0); }
     intro::LocalDay local_day() override {
-        const std::time_t t = std::time(nullptr);
-        const std::tm* tm = std::localtime(&t);
-        return tm ? intro::LocalDay{tm->tm_year, tm->tm_yday} : intro::LocalDay{};
+        const std::tm t = g.doors.calendar->local_now();
+        return {t.tm_year, t.tm_yday};
     }
     std::string lang(int id) override { return store_string(id); }
     std::string exe_string(int id) override { return app::exe_string(id); }
@@ -846,13 +881,7 @@ void install_state_hooks() {
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     // Timer resolution (ADR 0001 decision 11) [DESIGN]: the scheduler's waits would otherwise
     // round up to the 15.6 ms tick on Windows 10 and 11. Wine wakes to the millisecond.
-    struct TimerPeriod {
-        bool on;
-        explicit TimerPeriod() : on(timeBeginPeriod(1) == TIMERR_NOERROR) {}
-        ~TimerPeriod() {
-            if (on) timeEndPeriod(1);
-        }
-    } const period;
+    const is::platform::TimerGrain grain;
     is::app::log_gui_objects("start-up");
     int code = 1;
     try {

@@ -6,7 +6,6 @@
 #include <mmsystem.h>
 
 #include <cstdio>
-#include <ctime>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -18,6 +17,8 @@
 #include "app/game_ini.h"
 #include "app/store_string.h"
 #include "assets/asset_store.h"
+#include "base/calendar.h"
+#include "base/clock.h"
 #include "desk/main_ship.h"
 #include "desk/desk.h"
 #include "app/sound.h"
@@ -96,9 +97,8 @@ public:
         return out;
     }
     Clock clock() override {
-        const std::time_t t = std::time(nullptr);
-        const std::tm* tm = std::localtime(&t);
-        return tm ? Clock{tm->tm_wday, tm->tm_hour, tm->tm_min} : Clock{};
+        const std::tm t = g.doors.calendar->local_now();
+        return {t.tm_wday, t.tm_hour, t.tm_min};
     }
     int rand() override { return shell::game_rng().rand(); }
     int calibrate_value() override { return shell::kCalibrate; }
@@ -136,8 +136,7 @@ private:
     static void wait_until(Tick t) {
         if (g.gfx && g.main) gfx::present(*g.gfx, g.main, true);
         GdiFlush();
-        for (Tick n = app::now_tick(); static_cast<std::int32_t>(t - n) > 0; n = app::now_tick())
-            MsgWaitForMultipleObjectsEx(0, nullptr, static_cast<DWORD>(t - n), 0, 0);
+        hold_until(*g.doors.clock, t, Rest::kShow);
     }
     std::set<std::string> todos_;
 };

@@ -1,10 +1,10 @@
 // The contract (audio.h) over the engine, the mixer, the output and the music player.
 #include "audio/audio.h"
 
-#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <system_error>
 #include <string>
 
@@ -14,36 +14,41 @@
 #include "audio/music_glue.h"
 #include "audio/wav_source.h"
 #include "audio/wave_out.h"
+#include "base/clock.h"
 #include "platform/process_env.h"
 
 namespace is::audio {
 
 namespace {
 
-std::uint32_t steady_ms() {
-    using namespace std::chrono;
-    static const auto t0 = steady_clock::now();
-    return static_cast<std::uint32_t>(
-        duration_cast<milliseconds>(steady_clock::now() - t0).count());
-}
-
 struct System {
-    explicit System(assets::AssetStore& store)
-        : store(store), out(mixer), source(store), engine(mixer, source, [] { return steady_ms(); }) {}
+    System(assets::AssetStore& store, const Clock& clock)
+        : store(store), clock(clock), out(mixer), source(store),
+          engine(mixer, source, [this] { return elapsed(); }) {}
+    System(const System&) = delete;  // the engine's clock holds `this`
+    System& operator=(const System&) = delete;
     assets::AssetStore& store;
+    const Clock& clock;
+    std::optional<std::uint32_t> first;  // the clock at the first elapsed()
     Mixer mixer;
     WaveOut out;
     StoreWaveSource source;
     Engine engine;
     MusicWrapper wrapper;
     // DGROUP:0x1e50 for the calls that carry no time: the last `now` a caller gave, moved on by
-    // the steady clock [DESIGN].
+    // the clock [DESIGN].
     std::int64_t offset = 0;
-    std::uint32_t now() const {
-        return static_cast<std::uint32_t>(static_cast<std::int64_t>(steady_ms()) + offset);
+    // The milliseconds since the first call.
+    std::uint32_t elapsed() {
+        const std::uint32_t t = clock.now();
+        if (!first) first = t;
+        return t - *first;
+    }
+    std::uint32_t now() {
+        return static_cast<std::uint32_t>(static_cast<std::int64_t>(elapsed()) + offset);
     }
     void sync(std::uint32_t game_now) {
-        offset = static_cast<std::int64_t>(game_now) - static_cast<std::int64_t>(steady_ms());
+        offset = static_cast<std::int64_t>(game_now) - static_cast<std::int64_t>(elapsed());
     }
 };
 
@@ -95,10 +100,11 @@ Settings use_snd_path(assets::AssetStore& store, const Settings& in) {
 
 }  // namespace
 
-bool init(const Settings& in, assets::AssetStore& store, void* hwnd_notify) {
+bool init(const Settings& in, assets::AssetStore& store, void* hwnd_notify, const Clock& clock,
+          DialogDoor& dialogs) {
     if (g) return true;
     const Settings s = use_snd_path(store, in);
-    g = std::make_unique<System>(store);
+    g = std::make_unique<System>(store, clock);
     const std::filesystem::path dump = platform::env_path("IS_AUDIO_DUMP");
     const bool device = g->out.open();
     // A run with a dump and no device still counts one device, so the engine plays into the
@@ -125,7 +131,7 @@ bool init(const Settings& in, assets::AssetStore& store, void* hwnd_notify) {
 
     const auto question = store.find_string(2219);  // [BYTES ENG_LANG.DLL STRING 139] id 2219
     glue::music_init(s, g->engine.sound_system(), hwnd_notify,
-                     question ? question->c_str() : nullptr, &g->mixer, g->out.rate());
+                     question ? question->c_str() : nullptr, &g->mixer, g->out.rate(), dialogs);
     return ok;
 }
 

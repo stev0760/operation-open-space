@@ -13,6 +13,7 @@
 #include "app/app.h"
 #include "app/startup.h"
 #include "assets/game_files.h"
+#include "base/dialog_door.h"
 #include "formats/bytes.h"
 #include "help/export.h"
 #include "help/help.h"
@@ -41,8 +42,8 @@ void fail(const std::string& why) {
     std::wstring text(static_cast<std::size_t>(why.size()), L'\0');
     text.resize(static_cast<std::size_t>(MultiByteToWideChar(
         CP_UTF8, 0, why.data(), static_cast<int>(why.size()), text.data(), static_cast<int>(text.size()))));
-    MessageBoxW(g.main, (L"The manual cannot be opened.\n\n" + text).c_str(), L"Inner Space",
-                MB_OK | MB_ICONEXCLAMATION);
+    g.doors.dialogs->box({"manual", g.main, L"The manual cannot be opened.\n\n" + text, L"Inner Space",
+                          MB_OK | MB_ICONEXCLAMATION});
 }
 
 }  // namespace

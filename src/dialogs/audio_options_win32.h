@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/dialog_door.h"
 #include "dialogs/audio_options.h"
 #include "platform/handles_win32.h"
 
@@ -52,8 +53,8 @@ struct OptionsEnv {
     // WinHelp(<Path><Language>_HELP.HLP, HELP_CONTEXT, 15) [BYTES ISPACE.DLL seg9:0x1e55].
     std::function<void()> help;
     std::function<void(const std::string&, const char*)> todo;
-    // MessageBox(owner, text, caption, flags); the tests answer it.
-    std::function<int(HWND, const std::string&, const std::string&, UINT)> message_box;
+    // What opens the dialogs and shows their message box, as Env::dialogs.
+    DialogDoor* dialogs = nullptr;
 };
 
 // The sound settings ISPACE.DLL keeps in memory between the dialogs (SoundVolume and FXMusic
@@ -62,18 +63,20 @@ struct OptionsEnv {
 audio::Settings& live_settings();
 void load_live_settings(const settings::IniFile& ini);
 
-class OptionsDialogBase {
+class OptionsDialogBase : public ModalDialog {
 public:
     OptionsDialogBase(OptionsEnv& env, std::uint16_t id) : env_(env), template_(id) {}
-    virtual ~OptionsDialogBase();
+    ~OptionsDialogBase() override;
     OptionsDialogBase(const OptionsDialogBase&) = delete;
     OptionsDialogBase& operator=(const OptionsDialogBase&) = delete;
 
-    int run_modal();
+    int dialog_id() const override { return template_; }
+    int run_modal() override;  // only a DialogDoor calls it, as Dialog's
     HWND create_modeless();  // the tests
+    void* open_modeless() override { return create_modeless(); }
     HWND hwnd() const { return hwnd_; }
-    int result() const { return result_; }
-    bool ended() const { return ended_; }
+    int result() const override { return result_; }
+    bool ended() const override { return ended_; }
     const std::vector<IniWrite>& writes() const { return writes_; }
     INT_PTR handle(HWND h, UINT msg, WPARAM w, LPARAM l);
 

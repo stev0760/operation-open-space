@@ -17,6 +17,7 @@
 #include "assets/asset_store.h"
 #include "dialogs/dialogs_win32.h"
 #include "doctest.h"
+#include "door_fakes.h"
 #include "platform/text_win32.h"
 #include "settings/settings.h"
 
@@ -35,10 +36,9 @@ struct Rig {
     std::unique_ptr<is::assets::AssetStore> store;
     is::settings::IniFile ini{std::filesystem::temp_directory_path() / "is_dialogs_test.ini"};
     Env env;
-    std::vector<std::string> boxes;
+    doortest::FakeDialogDoor door;
     std::vector<std::filesystem::path> opened;
     std::vector<std::string> todos;
-    int answer = IDNO;
 
     bool ok() const { return !dir.empty(); }
     Rig() {
@@ -66,10 +66,8 @@ struct Rig {
             return s ? *s : std::string();
         };
         env.todo = [this](const std::string& w, const char*) { todos.push_back(w); };
-        env.message_box = [this](HWND, const std::string& text, const std::string&, UINT) {
-            boxes.push_back(text);
-            return answer;
-        };
+        door.answer = IDNO;
+        env.dialogs = &door;
         env.open_text = [this](const std::filesystem::path& p) { opened.push_back(p); };
         ini.set(is::settings::kGameSection, "MainShip", "SKY TALON");
         ini.set(is::settings::kGameSection, "ThePlayer", "Your Name");
@@ -259,8 +257,12 @@ TEST_CASE("dialogs win32: New Game's fill, the limited refusal and the OK writes
     choose(h, 324, 0);
     CHECK(text_of(h, 326) == "SPEED DEMONS");  // newgame-0001: AQUATIC BULLET's team
     click(h, 1);
-    REQUIRE(r.boxes.size() == 1);
-    CHECK(r.boxes[0].find("only use the Transformer ship") != std::string::npos);
+    REQUIRE(r.door.boxes.size() == 1);
+    CHECK(r.door.boxes[0].name == std::string("transformer-only"));
+    CHECK(r.door.boxes[0].owner == h);
+    CHECK(r.door.boxes[0].text.find(L"only use the Transformer ship") != std::wstring::npos);
+    CHECK((r.door.boxes[0].caption == L"Inner Space"));
+    CHECK(r.door.boxes[0].flags == 0x30);
     CHECK_FALSE(d.ended());
     // back to TRANSFORMER, drive D, Command mode: the StratAsk question; No keeps it open
     const int t = static_cast<int>(SendDlgItemMessageW(h, 324, CB_FINDSTRINGEXACT, static_cast<WPARAM>(-1),
@@ -268,12 +270,14 @@ TEST_CASE("dialogs win32: New Game's fill, the limited refusal and the OK writes
     choose(h, 324, t);
     choose(h, 330, 1);
     choose(h, 325, 1);
-    r.answer = IDNO;
+    r.door.answer = IDNO;
     click(h, 1);
-    REQUIRE(r.boxes.size() == 2);
-    CHECK(r.boxes[1].find("Command Mode") != std::string::npos);
+    REQUIRE(r.door.boxes.size() == 2);
+    CHECK(r.door.boxes[1].name == std::string("command-mode"));
+    CHECK(r.door.boxes[1].text.find(L"Command Mode") != std::wstring::npos);
+    CHECK(r.door.boxes[1].flags == 0x34);
     CHECK_FALSE(d.ended());
-    r.answer = IDYES;
+    r.door.answer = IDYES;
     click(h, 1);
     CHECK(d.ended());
     CHECK(d.result() == 1);
@@ -473,5 +477,24 @@ TEST_CASE("dialogs win32: saved-game names come back upper case, as _dos_findfir
     CHECK(restore_game_names(names, nullptr) == std::vector<std::string>{"LASTGAME", "MINE"});
     CHECK(save_game_names(names, nullptr) == std::vector<std::string>{"DEMOGAME", "MINE"});
     fs::remove_all(dir);
+}
+
+TEST_CASE("dialogs win32: ordinal 10 opens its dialogs through the door") {
+    Env env;  // no store: a dialog that opened past the door would return -1 unrecorded
+    doortest::FakeDialogDoor door;
+    env.dialogs = &door;
+    door.results = {0};
+    CHECK(ordinal10(env, kCmdGameStart) == 0);  // Restore Game alone
+    CHECK(door.dialogs == std::vector<int>{267});
+    door.dialogs.clear();
+    door.results = {1, 1};
+    CHECK(ordinal10(env, kCmdGameStart) == 1);  // then New Game
+    CHECK(door.dialogs == std::vector<int>{267, 321});
+    door.dialogs.clear();
+    door.results = {1, 5};
+    CHECK(ordinal10(env, kCmdOrder) == 5);  // Order, then Important Information
+    CHECK(door.dialogs == std::vector<int>{693, 988});
+    env.dialogs = nullptr;
+    CHECK(ordinal10(env, kCmdImportant) == -1);
 }
 #endif

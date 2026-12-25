@@ -68,6 +68,7 @@ Result install_once(const SourceSet& set, const fs::path& game, const fs::path& 
     ui.date = [](int& y, int& d) {
         y = 126;
         d = 300;
+        return true;
     };
     return run_install(set, ini_path, kDefaultDir, ui);
 }

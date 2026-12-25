@@ -5,7 +5,7 @@
 // call, so the host tests run it against a fake backend.
 //
 // How audio.cpp drives it (one Player per session):
-//   ordinal 7 command 0      -> player.configure(config_from(...)); player.set_backend(make_mci(hwnd))
+//   ordinal 7 command 0      -> player.configure(config_from(...)); player.set_backend(make_mci(hwnd, dialogs))
 //   command 11 (seg10:0x7480's tail) -> player.request(code, flag)
 //   MM_MCINOTIFY             -> player.notify(wparam)
 //   command 3 / command 4    -> player.focus_lost() / player.focus_gained()
@@ -149,13 +149,11 @@ private:
 // string table [BYTES ENG_LANG.DLL STRING 139] id 2219; audio.cpp sets it at init.
 void set_mapper_question(std::string cp1252);
 
-// The test seam of the mci backend: when set, its calls go here instead of to winmm and user32.
-// `params` points at the MCI_*_PARMS structure of the call; `ask` stands for the MessageBox and
-// returns its IDYES/IDNO answer.
+// The test seam of the mci backend: when set, its calls go here instead of to winmm.
+// `params` points at the MCI_*_PARMS structure of the call.
 struct MciSeam {
     std::uint32_t (*send)(std::uint32_t device, std::uint32_t msg, std::uint32_t flags,
                           void* params) = nullptr;
-    int (*ask)(void* hwnd, const std::string& text) = nullptr;
     bool (*get_volume)(std::uint32_t* value) = nullptr;
     void (*set_volume)(std::uint32_t value) = nullptr;
 };

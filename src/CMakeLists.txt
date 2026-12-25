@@ -3,6 +3,14 @@ file(GLOB IS_BASE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/base/*.c
 add_library(isbase STATIC ${IS_BASE_SOURCES})
 target_include_directories(isbase PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
+# The Win32 layer's own sources (src/platform/); the host build compiles them empty.
+file(GLOB IS_PLATFORM_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/platform/*.cpp)
+add_library(isplatform STATIC ${IS_PLATFORM_SOURCES})
+target_link_libraries(isplatform PUBLIC isbase)
+if(WIN32)
+  target_link_libraries(isplatform PUBLIC user32 comdlg32 winmm)
+endif()
+
 # Portable readers for the original's file formats (no Win32 dependency). Every
 # formats/*.cpp belongs to the library, so parallel work never edits this file.
 file(GLOB IS_FORMATS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/formats/*.cpp)
@@ -164,7 +172,7 @@ if(WIN32)
     # through app/inspace.rc.
     enable_language(RC)
     add_executable(inspace WIN32 ${IS_APP_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/app/inspace.rc)
-    target_link_libraries(inspace PRIVATE ${IS_PART_LIBS} isshell gdi32 user32 shell32 ole32 winmm)
+    target_link_libraries(inspace PRIVATE ${IS_PART_LIBS} isshell isplatform gdi32 user32 shell32 ole32 winmm)
     if(TARGET isgfx)
       target_link_libraries(inspace PRIVATE isgfx)
     endif()

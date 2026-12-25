@@ -9,7 +9,6 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <ctime>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -21,6 +20,9 @@
 #include "app/game_ini.h"
 #include "app/store_string.h"
 #include "base/ascii.h"
+#include "base/calendar.h"
+#include "base/clock.h"
+#include "base/input_state.h"
 #include "formats/icon_source.h"
 #include "audio/audio.h"
 #include "app/sound.h"
@@ -235,7 +237,7 @@ void enter_briefing(shell::GameState& s) {
         // the original's full-screen window has its client at the screen origin].
         POINT p{0, g.area.h * (g.gfx ? g.gfx->factor() : 1)};
         ClientToScreen(g.main, &p);
-        SetCursorPos(g.start_cursor.x, p.y);
+        g.doors.input->move_pointer(g.start_cursor.x, p.y);
     }
     // seg2:0xba4 at seg9:0x5d14. The port runs seg2:0x1ac8's play-area hook for its client
     // part, then seg2:0xca4 at seg2:0xc52: the clip region DGROUP:0x12 and the play rectangle
@@ -297,9 +299,7 @@ void state1_setup(shell::GameState&) {
     }
     if (g.gfx && g_host) {
         PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
-        std::time_t now = std::time(nullptr);
-        std::tm tm{};
-        localtime_s(&tm, &now);
+        const std::tm tm = g.doors.calendar->local_now();
         for (const GreetingLine& l :
              greeting_lines(*g_host, g.area.w, g.area.h, tm.tm_hour, player, drive_text()))
             gfx::font_text(*g.gfx, 0, 6, l.colour, l.x, l.y, l.text);  // seg10:0x94c4, align 6
@@ -317,12 +317,11 @@ void state1_setup(shell::GameState&) {
              (g.gfx && g.gfx->alphabet() ? "" : " (no ALPHABET)"));
     // The busy wait to start + 2000 ms [BYTES seg10:0xb7-0xc6]: the time passes without
     // dispatching messages, as the original's loop on GetCurrentTime. The wait goes through
-    // MsgWaitForMultipleObjectsEx with an empty wake mask, which removes no message but lets
-    // the display driver show the surface (Wine flushes window surfaces there) [DESIGN]. Both
-    // editions show the greeting: the unregistered oracle's black shots are Wine not refreshing
-    // during the CPU-bound wait (shell.md, item 13) [DESIGN].
-    while (app::now_tick() - start < 2000)
-        MsgWaitForMultipleObjectsEx(0, nullptr, 10, 0, 0);
+    // Rest::kShow (MsgWaitForMultipleObjectsEx with an empty wake mask), which removes no message
+    // but lets the display driver show the surface (Wine flushes window surfaces there), in
+    // slices of 10 ms [DESIGN]. Both editions show the greeting: the unregistered oracle's black
+    // shots are Wine not refreshing during the CPU-bound wait (shell.md, item 13) [DESIGN].
+    hold_since(*g.doors.clock, start, 2000, Rest::kShow, 10);
     // The load's sound part: seg10:0x744c(0x6e) near the end of seg9:0x22b4 stops the
     // greeting's looping bubbles 0x6f [BYTES seg10:0xad seg9:0x2768 seg9:0x276a]. In the
     // original the bubbles run for as long as the disk load takes; on a modern disk and in

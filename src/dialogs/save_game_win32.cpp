@@ -8,7 +8,6 @@
 
 #include <windows.h>
 
-#include <ctime>
 #include <exception>
 #include <filesystem>
 #include <memory>
@@ -18,7 +17,8 @@
 #include "app/store_string.h"
 #include "app/todo_once.h"
 #include "assets/asset_store.h"
-#include "base/local_time.h"
+#include "base/calendar.h"
+#include "base/dialog_door.h"
 #include "briefing/hooks.h"
 #include "dialogs/dialogs_win32.h"
 #include "dialogs/hooks.h"
@@ -114,11 +114,12 @@ public:
     void ini_set_int(const char* key, int v) override { app::ini_set_int(key, v); }
     void message(int id) override {
         // seg16:0x68d6: MessageBox(hwnd, string, "Inner Space" DGROUP:0x9690, 0x30) [BYTES seg16:0x6920]
-        MessageBoxW(g.main, platform::widen(app::store_string(id)).c_str(), L"Inner Space", MB_ICONEXCLAMATION);
+        g.doors.dialogs->box({"save-message", g.main, platform::widen(app::store_string(id)), L"Inner Space",
+                              MB_ICONEXCLAMATION});
     }
     void log(const std::string& s) override { app::log(s); }
-    std::tm now() override { return local_now(); }
-    std::uint32_t time() override { return static_cast<std::uint32_t>(std::time(nullptr)); }
+    std::tm now() override { return g.doors.calendar->local_now(); }
+    std::uint32_t time() override { return static_cast<std::uint32_t>(g.doors.calendar->now()); }
     int shp_count() override { return ships() ? static_cast<int>(ships_->ships.records.size()) : 0; }
     bool ship_ok(int v) override {
         return ships() ? world::ship_accepted(world::current(), ships_->ships, ships_->bodies, v) : true;

@@ -67,14 +67,14 @@ music::Config config(const Settings& s, int sound_system) {
 }  // namespace
 
 void music_init(const Settings& s, int sound_system, void* hwnd_notify, const char* question,
-                Mixer* mixer, std::uint32_t rate) {
+                Mixer* mixer, std::uint32_t rate, DialogDoor& dialogs) {
     g_mixer = mixer;
     g_player = std::make_unique<music::Player>();
     g_player->configure(config(s, sound_system));
     if (question) music::set_mapper_question(question);
     music::SelectEnv env;
     env.wine = music::under_wine();
-    env.make_mci = [hwnd_notify] { return music::make_mci(hwnd_notify); };
+    env.make_mci = [hwnd_notify, &dialogs] { return music::make_mci(hwnd_notify, dialogs); };
     // The synth starts at the session's music volume when Player::refresh_volume would send
     // one: its cache DGROUP:0xd06 starts at 0, so a volume of 0 at start is never sent, and the
     // mapper then keeps its own volume, where the port's synth has none to keep and would play

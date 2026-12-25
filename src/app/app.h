@@ -13,8 +13,11 @@
 #include <string>
 
 #include "assets/asset_store.h"
+#include "base/calendar.h"
+#include "base/doors.h"
 #include "gfx/gfx.h"
 #include "platform/handles_win32.h"
+#include "platform/system_doors_win32.h"
 #include "platform/text_win32.h"
 #include "settings/settings.h"
 #include "shell/edition.h"
@@ -53,8 +56,20 @@ constexpr UINT kTimerMs = 1000;
 // "Inner Space" (DGROUP:0x82), the class and application name.
 inline constexpr const wchar_t* kMainClass = L"Inner Space";
 
+// The system's own doors, held by the app for the whole run (ADR 0018 decision 3).
+struct SystemDoors {
+    platform::SystemClock clock;
+    SystemCalendar calendar;
+    platform::SystemInput input;
+    platform::SystemDialogs dialogs;
+};
+
 struct App {
     HINSTANCE instance = nullptr;
+    // The doors to the system (ADR 0018): `doors` is what the program asks for the time, the date,
+    // a held key or an answer, `system` what a player's run puts there.
+    SystemDoors system;
+    Doors doors{&system.clock, &system.calendar, &system.input, &system.dialogs};
     HWND main = nullptr;            // DGROUP:0x16, set in WM_CREATE
     // The program's menu bar, accelerators, font and class icon, each held by its owner from its
     // acquisition on; the readers in other directories (src/dialogs, src/hud, src/nav) borrow
@@ -120,7 +135,7 @@ extern App g;
 // counted from start-up. The original's GetCurrentTime counts from boot and its deadlines
 // compare unsigned (seg7:0x3f5), so a deadline armed shortly before the 32-bit wrap fires at
 // once. Counting from start-up keeps the compares faithful and moves that wrap to 49.7 days of
-// process uptime [DESIGN].
+// process uptime [DESIGN]. It reads g.doors.clock.
 Tick now_tick();
 
 // cp1252 game text to UTF-16 at the Win32 call (ADR 0003).

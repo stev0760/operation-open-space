@@ -317,6 +317,7 @@ TEST_CASE("install: an unrecognised installer starts a trial") {
     ui.date = [](int& y, int& d) {
         y = 126;
         d = 295;
+        return true;
     };
     const Result r = run_install(*o.set, ini_path, kDefaultDir, ui);
     CHECK(r.completed);
@@ -357,7 +358,8 @@ fs::path trial_set(const fs::path& sd, const fs::path& to) {
     return to;
 }
 
-is::shell::Edition edition_of(const fs::path& game, const fs::path& ini_path, int yday) {
+is::shell::Edition edition_of(const fs::path& game, const fs::path& ini_path, int yday,
+                              int year = 126) {
     const is::settings::IniFile ini(ini_path);
     is::settings::RegistrationSettings reg;
     reg.load(ini);
@@ -370,7 +372,7 @@ is::shell::Edition edition_of(const fs::path& game, const fs::path& ini_path, in
     in.vidsp = reg.vidsp;
     in.bit32sp = reg.bit32sp;
     in.pdev = reg.pdev;
-    in.tm_year = 126;
+    in.tm_year = year;
     in.tm_yday = yday;
     return is::shell::edition_check(is::shell::Edition{}, 1, in);
 }
@@ -408,6 +410,7 @@ TEST_CASE("install: a reinstall keeps the trial day; a foreign game directory is
     ui.date = [&](int& y, int& d) {
         y = 126;
         d = yday;
+        return true;
     };
 
     offered = {game};
@@ -448,6 +451,17 @@ TEST_CASE("install: a reinstall keeps the trial day; a foreign game directory is
     r = run_install(*o.set, ini_path, kDefaultDir, ui);
     CHECK(r.completed);
     CHECK(offered.empty());
+
+    // A first install on a system that gives no date: the trial starts at the day number 0, so
+    // that day of 1993 is its first [DESIGN].
+    ui.date = [](int&, int&) { return false; };
+    const fs::path undated = tmp.path / "NEW3", undated_ini = tmp.path / "UNDATED.INI";
+    offered = {undated};
+    r = run_install(*o.set, undated_ini, kDefaultDir, ui);
+    REQUIRE(r.completed);
+    const is::shell::Edition first = edition_of(undated, undated_ini, 0, 93);
+    CHECK(first.edition == 1);
+    CHECK(first.day == 1);
 }
 
 TEST_CASE("install: --install and --to options") {

@@ -10,14 +10,15 @@
 
 #include <algorithm>
 #include <cstdio>
-#include <ctime>
 #include <exception>
 
 #include "app/app.h"
 #include "app/game_ini.h"
 #include "app/store_string.h"
 #include "app/todo_once.h"
-#include "base/local_time.h"
+#include "base/calendar.h"
+#include "base/clock.h"
+#include "base/dialog_door.h"
 #include "briefing/hooks.h"
 #include "app/sound.h"
 #include "dialogs/audio_options_win32.h"
@@ -108,7 +109,7 @@ Env make_env(int x4, int x5) {
     e.screen_cy = GetSystemMetrics(SM_CYSCREEN);
     e.x4 = x4;
     e.x5 = x5;
-    const std::tm t = local_now();  // command 15's date [BYTES seg10:0x8303 seg10:0x8314]
+    const std::tm t = g.doors.calendar->local_now();  // command 15's date [BYTES seg10:0x8303 seg10:0x8314]
     e.tm_mday = t.tm_mday;
     e.tm_mon = t.tm_mon;
     e.tm_year = t.tm_year;
@@ -119,6 +120,8 @@ Env make_env(int x4, int x5) {
     e.sound = [](int id) { is::sound::play_ispace(id); };
     e.todo = [](const std::string& what, const char* address) { todo_once(what, address); };
     e.ini_changed = save_ini;
+    e.dialogs = g.doors.dialogs;
+    e.current_time = [] { return g.doors.clock->since_boot(); };
     e.open_text = [](const std::filesystem::path& file) {
         // WinExec("NOTEPAD " + file) becomes the system's text editor (ADR 0008 decision 3).
         std::filesystem::path p = file.lexically_normal();
@@ -168,7 +171,8 @@ public:
     int restore(int edition, int player) override {  // seg6:0x930a
         if (restore_refused(edition, player)) {
             // String 2325 through seg16:0x68d6 [BYTES seg6:0x9329 seg6:0x9330].
-            MessageBoxW(g.main, platform::widen(app::store_string(2325)).c_str(), L"Inner Space", MB_ICONEXCLAMATION);
+            g.doors.dialogs->box({"restore-refused", g.main, platform::widen(app::store_string(2325)),
+                                  L"Inner Space", MB_ICONEXCLAMATION});
             return 0;
         }
         // The reader with ADR 0014 decisions 1, 2, 7 and 9 (save_game.h): step 1's id and date,
@@ -200,8 +204,8 @@ public:
     void stamp_dates() override {
         // seg10:0x804c(1) = time(), seg10:0x804c(0) = DX tm_year, AX tm_mday | tm_mon << 8
         // [BYTES seg10:0x805d-0x8091].
-        const std::tm t = local_now();
-        g_session.game_id = static_cast<std::uint32_t>(std::time(nullptr));
+        const std::tm t = g.doors.calendar->local_now();
+        g_session.game_id = static_cast<std::uint32_t>(g.doors.calendar->now());
         g_session.game_date = (static_cast<std::uint32_t>(t.tm_year & 0xffff) << 16) |
                               static_cast<std::uint32_t>((t.tm_mday & 0xff) | ((t.tm_mon & 0xff) << 8));
     }
@@ -280,7 +284,7 @@ int dialog(int cmd) {  // seg10:0x82a2
         break;
     case kCmdOrder: {  // [BYTES seg10:0x8380 seg10:0x8300]
         x4 = order_x4(g.edition.invalid, g.edition.day);
-        const std::tm t = local_now();
+        const std::tm t = g.doors.calendar->local_now();
         x5 = shell::edition_day_value(t.tm_year, t.tm_yday);  // seg10:0x82a2 computes the same word
         break;
     }
@@ -399,6 +403,7 @@ void options_command() {
     // WinHelp(<Path><Language>_HELP.HLP, HELP_CONTEXT, 15): the port's manual window [DESIGN].
     env.help = [] { help::open_manual(15); };
     env.todo = [](const std::string& what, const char* address) { todo_once(what, address); };
+    env.dialogs = g.doors.dialogs;
     const int r = options_ordinal10(env);  // ordinal 10 command 0 [BYTES seg10:0x7f4e]
     write_log(kCmdOptions, r);
     if (g_rate_settings) g_rate_settings();  // seg6:0xb3e [BYTES seg10:0x7f52]
@@ -414,7 +419,7 @@ void exit_sequence() {  // seg2:0xd78, SC_CLOSE
     // seg2:0xdc0 seg2:0xdcf seg2:0xdda seg2:0xde6 seg2:0xdff]. The port sleeps [DESIGN].
     sound(0x6e);                               // seg10:0x744c [BYTES seg2:0xdba]
     sound(11 + shell::game_rng().rand() % 3);  // seg10:0x744c [BYTES seg2:0xdcf]
-    Sleep(450);
+    g.doors.clock->rest(Rest::kSleep, 450);
     is::sound::play_at(0x50, 0, 0, 0);  // seg10:0x754a(0x50, 0, 0, 0) [BYTES seg2:0xdff]
     g.game.set_suspended(true);  // 2: DGROUP:0x1a = 1 [BYTES seg2:0xe07]
     const int r = dialog(kCmdExit);

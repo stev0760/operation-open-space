@@ -93,6 +93,7 @@ DeadlineResult run_wave_deadlines(shell::GameState& s) {
 #include "app/todo_once.h"
 #include "audio/audio.h"
 #include "base/ascii.h"
+#include "base/dialog_door.h"
 #include "briefing/hooks.h"
 #include "app/sound.h"
 #include "assets/asset_store.h"
@@ -677,7 +678,7 @@ public:
         ProgramGateHost h;
         const std::string text = h.lang(2328) + h.lang(2329);
         log("history MessageBox seg16:0x68d6: " + text);
-        MessageBoxA(g.main, text.c_str(), "Inner Space", MB_ICONEXCLAMATION);
+        g.doors.dialogs->box({"history", g.main, platform::widen(text), L"Inner Space", MB_ICONEXCLAMATION});
     }
     // State 8: WaveEndHost's default calls hall_entry_slot(), which src/hall/hooks.cpp fills
     // (M5 s4 integrate, HALL binding 2).

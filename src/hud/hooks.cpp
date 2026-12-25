@@ -19,6 +19,8 @@
 #include "app/store_string.h"
 #include "assets/asset_store.h"
 #include "audio/audio.h"
+#include "base/clock.h"
+#include "base/input_state.h"
 #include "briefing/debriefing.h"
 #include "briefing/hooks.h"
 #include "desk/desk.h"
@@ -1153,8 +1155,7 @@ void visit_todo(const std::string& what, const char* address) {
 // reaches the window only when presented].
 void busy_ms(int ms) {
     app::present_frame();
-    const Tick t0 = now_tick();
-    while (now_tick() - t0 < static_cast<Tick>(ms)) Sleep(1);
+    hold_since(*g.doors.clock, now_tick(), static_cast<Tick>(ms), Rest::kSleep, 1);
 }
 
 // seg16:0x3784's calls out on the program (world/purchases.h).
@@ -1253,7 +1254,7 @@ public:
 private:
     static void wait_until(desk::Tick t) {
         app::present_frame();
-        while (static_cast<std::int32_t>(t - now_tick()) > 0) Sleep(1);
+        hold_until(*g.doors.clock, t, Rest::kSleep, 1);
     }
 };
 
@@ -1345,7 +1346,7 @@ public:
     std::string pilot() override {
         return g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
     }
-    bool ctrl_held() override { return (GetKeyState(VK_CONTROL) & 0x8000) != 0; }
+    bool ctrl_held() override { return g.doors.input->key_down_in_message(VK_CONTROL); }
     // DGROUP:0x8f70, INI `QuickIntro` (formats.md), not bound here: its default, 0.
     int quick_intro() override { return 0; }
     // DGROUP:0x8ffc: the program's one Calibrate, so every Calibrate branch of the visit is the
@@ -1379,7 +1380,7 @@ public:
         sx = sy = -1000;  // seg8:0x29ea: the next frame's view places the ship [OPEN]
     }
     void watch_windows(int m) override { ::is::hud::watch_windows(m); }  // seg13:0x65f2(m) (WATCH binding 7)
-    void cursor_home() override { SetCursorPos(g.start_cursor.x, g.area.h); }
+    void cursor_home() override { g.doors.input->move_pointer(g.start_cursor.x, g.area.h); }
     void music_back() override { is::sound::music(1, 1); }  // [OPEN: DGROUP:0x9220 = 2 gives 2]
     void message(int ship, int code) override { post_message(ship, 7, 0, code); }
     void repaint_wave() override { g.game.repaint(); }
@@ -1423,6 +1424,14 @@ void ProgramVisitHost::options_dialog() {
         g.ini->set(settings::kGameSection, "MainShip", name);
         app::save_ini();
     };
+    // A loop on the milliseconds since boot without a pause between the readings [DESIGN].
+    e.busy_wait = [](int ms) {
+        Clock& c = *g.doors.clock;
+        const std::uint32_t start = c.since_boot();
+        const std::uint32_t length = static_cast<std::uint32_t>(ms);
+        for (std::uint32_t t = c.since_boot(); t - start < length; t = c.since_boot())
+            c.rest(Rest::kSpin, length - (t - start));
+    };
     dialogs::AmbulanceEnv a;
     a.env.instance = g.instance;
     a.env.owner = g.main;  // DGROUP:0x16
@@ -1430,6 +1439,7 @@ void ProgramVisitHost::options_dialog() {
     a.env.lang = lang_text;
     a.env.sound = [](int id) { is::sound::play(id); };
     a.env.todo = visit_todo;
+    a.env.dialogs = g.doors.dialogs;
     a.env.screen_cx = GetSystemMetrics(SM_CXSCREEN);
     a.env.screen_cy = GetSystemMetrics(SM_CYSCREEN);
     a.shop = &e;

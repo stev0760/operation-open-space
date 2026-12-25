@@ -12,7 +12,7 @@ namespace is::dialogs {
 
 // The dialog's program side: the shop's environment and the HUD font.
 struct AmbulanceEnv {
-    Env env;              // instance, owner DGROUP:0x16, store, strings, sound, todo
+    Env env;              // instance, owner DGROUP:0x16, store, strings, sound, todo, dialogs
     ShopEnv* shop = nullptr;
     // DGROUP:0x90fe, borrowed from the program (app::g.font, deleted at step 9 of the
     // teardown); the controls get it through WM_SETFONT while the modal dialog runs.

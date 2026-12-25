@@ -115,7 +115,7 @@ struct ShopEnv {
     std::function<void(const std::string& name)> write_main_ship;
     // PostMessage(hDlg, WM_COMMAND, id, 0) [BYTES seg16:0x48f3 seg16:0x5412].
     std::function<void(int id)> post_command;
-    // The demo's 1500 ms busy-wait before OK [BYTES seg16:0x5b2f-0x5b62].
+    // The demo's 1500 ms busy-wait before OK [BYTES seg16:0x5b2f-0x5b62]; empty waits for nothing.
     std::function<void(int ms)> busy_wait;
 };
 

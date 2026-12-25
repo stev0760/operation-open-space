@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <optional>
 
+#include "base/doors.h"
 #include "install/install.h"
 
 namespace is::install {
@@ -22,6 +23,9 @@ struct Win32Options {
     std::filesystem::path work_root;              // where the set is copied (INI dir\INSTALL)
     bool open_readme = true;                      // dialog 100's OK runs notepad README.TXT
     Log log;
+    // The app's; the clock, the calendar and the dialogs must be set. The clock must run by itself:
+    // the Detail test (speed_polls) reads it in a loop without a rest.
+    Doors doors;
 };
 
 // Runs the step with the dialogs. The new game directory when the install completed, nullopt
@@ -29,8 +33,8 @@ struct Win32Options {
 std::optional<std::filesystem::path> run_install_win32(const Win32Options& o);
 
 // Start-up without a game [DESIGN]: asks whether to install, then lets the user choose the set's
-// INSTALL.INI (GetOpenFileNameW, filter INSTALL.INI). False when the user declines or cancels.
-bool choose_install_set(HWND owner, std::filesystem::path* ini);
+// INSTALL.INI in a file picker, both through `dialogs`. False when the user declines or cancels.
+bool choose_install_set(DialogDoor& dialogs, HWND owner, std::filesystem::path* ini);
 
 }  // namespace is::install
 

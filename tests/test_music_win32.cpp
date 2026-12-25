@@ -14,6 +14,7 @@
 #include "audio/music.h"
 #include "audio/music_tracks.h"
 #include "doctest.h"
+#include "door_fakes.h"
 
 namespace m = is::audio::music;
 
@@ -27,9 +28,7 @@ struct Call {
 std::vector<Call> g_calls;
 std::uint32_t g_port = 0xffffffffu;  // MIDI_MAPPER
 std::uint32_t g_fail_msg = 0;        // the command that fails
-int g_answer = IDYES;
-int g_asked = 0;
-std::string g_asked_text;
+doortest::FakeDialogDoor g_door;     // answers the Midi Mapper question
 std::vector<std::uint32_t> g_volumes;
 
 std::uint32_t fake_send(std::uint32_t device, std::uint32_t msg, std::uint32_t flags, void* p) {
@@ -52,18 +51,13 @@ std::uint32_t fake_send(std::uint32_t device, std::uint32_t msg, std::uint32_t f
     return msg == g_fail_msg ? MCIERR_DEVICE_NOT_READY : 0;
 }
 
-int fake_ask(void*, const std::string& text) {
-    ++g_asked;
-    g_asked_text = text;
-    return g_answer;
-}
 bool fake_get(std::uint32_t* v) {
     *v = 0x12341234u;
     return true;
 }
 void fake_set(std::uint32_t v) { g_volumes.push_back(v); }
 
-const m::MciSeam kSeam{fake_send, fake_ask, fake_get, fake_set};
+const m::MciSeam kSeam{fake_send, fake_get, fake_set};
 
 struct SeamScope {
     SeamScope() {
@@ -71,8 +65,8 @@ struct SeamScope {
         g_volumes.clear();
         g_port = 0xffffffffu;
         g_fail_msg = 0;
-        g_answer = IDYES;
-        g_asked = 0;
+        g_door = {};
+        g_door.answer = IDYES;
         m::set_mci_seam(&kSeam);
         m::set_mapper_question("Midi Mapper is not available. Continue?");
     }
@@ -82,7 +76,7 @@ struct SeamScope {
 HWND const kWnd = reinterpret_cast<HWND>(0x1234);
 
 m::Player player_on_seam(int sound_system = 3) {
-    m::Player p(m::make_mci(kWnd));
+    m::Player p(m::make_mci(kWnd, g_door));
     m::Config c;
     c.sound_system = sound_system;
     c.snd_path = "C:\\IS\\";
@@ -117,7 +111,7 @@ TEST_CASE("music mci: the sequence of a new track") {
     CHECK(g_calls[5].msg == MCI_PLAY);
     CHECK(g_calls[5].flags == 9);
     CHECK(g_calls[5].to == 287000);
-    CHECK(g_asked == 0);
+    CHECK(g_door.boxes.empty());
     CHECK(g_volumes == std::vector<std::uint32_t>{0xF332F332u});
 
     // A notify seek, the pause and the close of the next file.
@@ -152,19 +146,23 @@ TEST_CASE("music mci: the Midi Mapper question") {
     SeamScope s;
     g_port = 0;  // a port other than the mapper
     m::Player p = player_on_seam();
-    g_answer = IDNO;
+    g_door.answer = IDNO;
     p.request(0, 1);
-    CHECK(g_asked == 1);
-    CHECK(g_asked_text == "Midi Mapper is not available. Continue?");
+    REQUIRE(g_door.boxes.size() == 1);
+    CHECK(g_door.boxes[0].name == std::string("midi-mapper"));
+    CHECK(g_door.boxes[0].owner == kWnd);
+    CHECK((g_door.boxes[0].text == L"Midi Mapper is not available. Continue?"));
+    CHECK(g_door.boxes[0].caption.empty());
+    CHECK(g_door.boxes[0].flags == MB_YESNO);
     // IDNO closes and plays nothing.
     REQUIRE(g_calls.size() == 4);
     CHECK(g_calls[3].msg == MCI_CLOSE);
     CHECK(p.state() == m::State::kClosed);
     // Nothing caches the answer: the box comes back at the next open.
-    g_answer = IDYES;
+    g_door.answer = IDYES;
     g_calls.clear();
     p.request(0, 1);
-    CHECK(g_asked == 2);
+    CHECK(g_door.boxes.size() == 2);
     CHECK(g_calls.back().msg == MCI_PLAY);
     CHECK(p.state() == m::State::kPlaying);
 }
@@ -190,7 +188,7 @@ TEST_CASE("music mci: STATUS and PLAY errors close, SET errors are ignored") {
 TEST_CASE("music mci: the mapper volume and its restore") {
     SeamScope s;
     {
-        auto b = m::make_mci(kWnd);
+        auto b = m::make_mci(kWnd, g_door);
         b->set_volume(95);
         b->set_volume(m::kSystemVolume);
         b->set_volume(47);
@@ -212,7 +210,8 @@ TEST_CASE("music mci: a real sequencer opens MAIN.MID when the system has one") 
     }
     m::set_mci_seam(nullptr);
     m::set_mapper_question("");
-    auto b = m::make_mci(nullptr);
+    doortest::FakeDialogDoor door;
+    auto b = m::make_mci(nullptr, door);
     // Probe first: without a MIDI output, MCI opens no sequencer and the test skips.
     MCI_OPEN_PARMSW o{};
     o.lpstrDeviceType = L"sequencer";

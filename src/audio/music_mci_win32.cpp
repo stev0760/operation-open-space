@@ -13,6 +13,7 @@
 
 #include <cstdio>
 
+#include "base/dialog_door.h"
 #include "platform/text_win32.h"
 
 namespace is::audio::music {
@@ -68,13 +69,6 @@ DWORD send(UINT device, UINT msg, DWORD flags, void* params, const std::string& 
     return r;
 }
 
-int ask(HWND hwnd, const std::string& text) {
-    if (g_seam && g_seam->ask) return g_seam->ask(hwnd, text);
-    // MessageBox(notify window, text, "", MB_YESNO) [BYTES ISPACE.DLL seg9:0x3880-0x3890]; the
-    // owner is the main window, which stands for the hidden NotifyClass window [DESIGN].
-    return MessageBoxW(hwnd, platform::widen(text).c_str(), L"", MB_YESNO);
-}
-
 bool get_mapper_volume(DWORD* v) {
     if (g_seam && g_seam->get_volume) {
         std::uint32_t x = 0;
@@ -100,7 +94,7 @@ void set_mapper_volume(DWORD v) {
 
 class Mci final : public Backend {
 public:
-    explicit Mci(HWND hwnd) : hwnd_(hwnd) {}
+    Mci(HWND hwnd, DialogDoor& dialogs) : hwnd_(hwnd), dialogs_(dialogs) {}
 
     // The original never closes the device at exit: command 1 makes no MCI call
     // [BYTES ISPACE.DLL seg9:0x6a0]; the system closes it with the process. The mapper gets
@@ -131,7 +125,7 @@ public:
         log(buf);
         // The low word against -1 (MIDI_MAPPER) [BYTES ISPACE.DLL seg9:0x3866].
         if (LOWORD(s.dwReturn) != 0xffff) {
-            const int answer = ask(hwnd_, g_question);
+            const int answer = ask(g_question);
             log("Midi Mapper question answered " + std::string(answer == IDNO ? "No" : "Yes"));
             if (answer == IDNO) {  // seg9:0x3895
                 close();
@@ -201,7 +195,14 @@ public:
     }
 
 private:
+    // MessageBox(notify window, text, "", MB_YESNO) [BYTES ISPACE.DLL seg9:0x3880-0x3890]; the
+    // owner is the main window, which stands for the hidden NotifyClass window [DESIGN].
+    int ask(const std::string& text) {
+        return dialogs_.box({"midi-mapper", hwnd_, platform::widen(text), L"", MB_YESNO});
+    }
+
     HWND hwnd_;
+    DialogDoor& dialogs_;
     UINT device_ = 0;  // DGROUP:0x22a6: 0 at start, 0xFFFF after a close
     unsigned to_ = 0;
     bool saved_ = false;
@@ -213,8 +214,8 @@ private:
 void set_mapper_question(std::string cp1252) { g_question = std::move(cp1252); }
 void set_mci_seam(const MciSeam* seam) { g_seam = seam; }
 
-std::unique_ptr<Backend> make_mci(void* hwnd_notify) {
-    return std::make_unique<Mci>(static_cast<HWND>(hwnd_notify));
+std::unique_ptr<Backend> make_mci(void* hwnd_notify, DialogDoor& dialogs) {
+    return std::make_unique<Mci>(static_cast<HWND>(hwnd_notify), dialogs);
 }
 
 }  // namespace is::audio::music
@@ -225,7 +226,7 @@ namespace is::audio::music {
 
 void set_mapper_question(std::string) {}
 void set_mci_seam(const MciSeam*) {}
-std::unique_ptr<Backend> make_mci(void*) { return nullptr; }
+std::unique_ptr<Backend> make_mci(void*, DialogDoor&) { return nullptr; }
 
 }  // namespace is::audio::music
 

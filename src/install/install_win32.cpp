@@ -6,7 +6,6 @@
 
 #include "install/install_win32.h"
 
-#include <commdlg.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -15,6 +14,9 @@
 #include <vector>
 
 #include "assets/game_files.h"
+#include "base/calendar.h"
+#include "base/clock.h"
+#include "base/dialog_door.h"
 #include "formats/bytes.h"
 #include "formats/ne.h"
 #include "formats/res16.h"
@@ -171,7 +173,8 @@ INT_PTR CALLBACK proc300(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (!IsWindowEnabled(GetDlgItem(h, 100))) return TRUE;
             const std::string dir = complete_dir(window_text(h, 301, 0x6e));
             if (!dir_valid(dir_path(dir))) {
-                MessageBoxW(h, platform::widen(kMsgBadPath).c_str(), platform::widen(kTitle).c_str(), kMbStop);
+                c->o->doors.dialogs->box({"install-bad-path", h, platform::widen(kMsgBadPath),
+                                          platform::widen(kTitle), kMbStop});
                 return TRUE;
             }
             c->comp->dir = dir;
@@ -309,7 +312,7 @@ std::optional<fs::path> run_install_win32(const Win32Options& o) {
     Ctx c;
     c.o = &o;
     const auto box = [&](const std::string& t, unsigned f) {
-        return MessageBoxW(nullptr, platform::widen(t).c_str(), platform::widen(kTitle).c_str(), f);
+        return o.doors.dialogs->box({"install", nullptr, platform::widen(t), platform::widen(kTitle), f});
     };
     const OpenResult opened = open_source(o.source, o.work_root, o.log);
     if (!opened.set) {
@@ -361,7 +364,13 @@ std::optional<fs::path> run_install_win32(const Win32Options& o) {
             n = c.name;
             g = c.org;
         };
-        ui.tick = [] { return static_cast<std::uint32_t>(GetTickCount()); };
+        ui.tick = [&] { return o.doors.clock->since_boot(); };
+        ui.date = [&](int& tm_year, int& tm_yday) {
+            const std::tm t = o.doors.calendar->local_now();
+            tm_year = t.tm_year;
+            tm_yday = t.tm_yday;
+            return t.tm_mday != 0;  // all zero: the library gave no date
+        };
         ui.done = [&](const std::string& text, const fs::path& readme) {
             close_progress(c);
             c.done_text = text;
@@ -389,24 +398,19 @@ std::optional<fs::path> run_install_win32(const Win32Options& o) {
     }
 }
 
-bool choose_install_set(HWND owner, fs::path* ini) {
+bool choose_install_set(DialogDoor& dialogs, HWND owner, fs::path* ini) {
     // [DESIGN] (ADR 0008 decision 1): start-up without a game offers the install step.
-    if (MessageBoxW(owner,
-                    L"No Inner Space game directory was found.\n\nInstall the game now from its "
-                    L"install files (the folder holding INSTALL.INI, or the install set's .zip)?",
-                    L"Inner Space", MB_YESNO | MB_ICONQUESTION) != IDYES)
+    if (dialogs.box({"install-offer", owner,
+                     L"No Inner Space game directory was found.\n\nInstall the game now from its "
+                     L"install files (the folder holding INSTALL.INI, or the install set's .zip)?",
+                     L"Inner Space", MB_YESNO | MB_ICONQUESTION}) != IDYES)
         return false;
-    wchar_t file[MAX_PATH] = L"INSTALL.INI";
-    OPENFILENAMEW of{};
-    of.lStructSize = sizeof(of);
-    of.hwndOwner = owner;
-    of.lpstrFilter = L"Install set (INSTALL.INI, *.zip)\0INSTALL.INI;*.zip\0";
-    of.lpstrFile = file;
-    of.nMaxFile = MAX_PATH;
-    of.lpstrTitle = L"Choose the install set's INSTALL.INI or .zip";
-    of.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
-    if (!GetOpenFileNameW(&of)) return false;
-    *ini = fs::path(file);
+    using namespace std::string_literals;  // the filter holds NULs, so its length is written with it
+    const std::optional<fs::path> file =
+        dialogs.pick_file({"install-set", owner, L"Choose the install set's INSTALL.INI or .zip",
+                           L"Install set (INSTALL.INI, *.zip)\0INSTALL.INI;*.zip\0"s, L"INSTALL.INI"});
+    if (!file) return false;
+    *ini = *file;
     return true;
 }
 

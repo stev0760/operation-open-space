@@ -240,7 +240,7 @@ protected:
             AmbulanceEnv inner = a_;
             inner.env.owner = hwnd_;  // owner DGROUP:0x9532
             SellDialog sd(inner, hwnd_);
-            sd.run_modal();
+            run_through(inner.env.dialogs, sd);
             totals();
             enable();
             UpdateWindow(GetDlgItem(hwnd_, kIdOptions));
@@ -254,13 +254,13 @@ protected:
 }  // namespace
 
 namespace {
-void default_calls(ShopEnv& x);
+void default_calls(AmbulanceEnv& a);
 std::unique_ptr<Dialog> g_modeless;
 }  // namespace
 
 HWND open_ambulance_options(AmbulanceEnv& a) {
     if (!a.shop) return nullptr;
-    default_calls(*a.shop);
+    default_calls(a);
     close_ambulance_options();
     auto d = std::make_unique<OptionsDialog>(a);
     HWND h = d->create_modeless();
@@ -273,33 +273,32 @@ void close_ambulance_options() {
 }
 
 namespace {
-void default_calls(ShopEnv& x) {
-    // The procedures' outside calls that need the dialog's window (DGROUP:0x9532).
-    const auto owner = [&x] { return reinterpret_cast<HWND>(x.s.dlg); };
+// Sets the shop's outside calls that are still empty and need the dialog's window
+// (DGROUP:0x9532). `a.shop` is not null.
+void default_calls(AmbulanceEnv& a) {
+    ShopEnv& x = *a.shop;
+    // The door is taken by value: the calls stay in the shop, which may outlive `a`.
+    const auto box = [&x, door = a.env.dialogs](const char* name, const std::string& t, unsigned flags) {
+        if (door) door->box({name, reinterpret_cast<HWND>(x.s.dlg), platform::widen(t), L"Inner Space", flags});
+    };
     if (!x.message_box)
-        x.message_box = [owner](const std::string& t, unsigned flags) {
-            MessageBoxW(owner(), platform::widen(t).c_str(), L"Inner Space", flags);  // DGROUP:0x9690
+        x.message_box = [box](const std::string& t, unsigned flags) {
+            box("ambulance", t, flags);  // the caption is DGROUP:0x9690
         };
     if (!x.refuse)
-        x.refuse = [owner, &x](int s1, int s2) {  // seg16:0x68d6
+        x.refuse = [box, &x](int s1, int s2) {  // seg16:0x68d6
             std::string t = x.lang ? x.lang(s1) : std::string();
             if (s2 != -1 && x.lang) t += x.lang(s2);
-            MessageBoxW(owner(), platform::widen(t).c_str(), L"Inner Space", MB_ICONEXCLAMATION);
-        };
-    if (!x.busy_wait)
-        x.busy_wait = [](int ms) {
-            const DWORD t0 = GetTickCount();
-            while (GetTickCount() - t0 < static_cast<DWORD>(ms)) {
-            }
+            box("ambulance-refusal", t, MB_ICONEXCLAMATION);
         };
 }
 }  // namespace
 
 int run_ambulance_options(AmbulanceEnv& a) {
     if (!a.shop) return -1;
-    default_calls(*a.shop);
+    default_calls(a);
     OptionsDialog d(a);
-    const int r = d.run_modal();
+    const int r = run_through(a.env.dialogs, d);
     a.shop->s.dlg = 0;
     return r;
 }

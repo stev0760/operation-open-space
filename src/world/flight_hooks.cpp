@@ -8,12 +8,12 @@
 #include "world/flight_hooks.h"
 
 #include <windows.h>
-#include <mmsystem.h>
 
 #include <cstdio>
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "app/app.h"
@@ -21,6 +21,7 @@
 #include "app/todo_once.h"
 #include "audio/audio.h"
 #include "app/sound.h"
+#include "base/input_state.h"
 #include "shell/rng.h"
 #include "world/debris.h"
 #include "world/effects.h"
@@ -1385,19 +1386,18 @@ std::int16_t DefaultHost::thrusters_powerup(int roster) {
 }
 
 std::uint16_t DefaultHost::joy_read() {
-    JOYINFO ji{};
     Runtime& r = rt();
-    const MMRESULT rc = joyGetPos(JOYSTICKID1, &ji);
-    if (rc != JOYERR_NOERROR) {
+    const std::optional<JoystickReading> stick = app::g.doors.input->joystick();
+    if (!stick) {
         r.joy = JoyState{};
         r.joy.x = r.joy.y = 0x8000;  // centred
         MessageBeep(0);              // [BYTES ISPACE.DLL seg9:0x3ec3 seg9:0x3ec4]
         return 0xa7;                 // [BYTES ISPACE.DLL seg9:0x3ec9]
     }
-    r.joy.x = static_cast<std::uint16_t>(ji.wXpos);
-    r.joy.y = static_cast<std::uint16_t>(ji.wYpos);
+    r.joy.x = static_cast<std::uint16_t>(stick->x);
+    r.joy.y = static_cast<std::uint16_t>(stick->y);
     for (int i = 0; i < 4; ++i)
-        r.joy.buttons[static_cast<std::size_t>(i)] = (ji.wButtons & (1u << i)) ? 1 : 0;
+        r.joy.buttons[static_cast<std::size_t>(i)] = (stick->buttons & (1u << i)) ? 1 : 0;
     return 0;
 }
 
@@ -1768,7 +1768,7 @@ void feed_key(std::uint32_t msg, std::uintptr_t wparam, std::intptr_t lparam) {
 }
 
 void release_unheld_keys() {
-    rt().keys.release_unheld([](std::uint16_t vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; });
+    rt().keys.release_unheld([](std::uint16_t vk) { return app::g.doors.input->key_down(vk); });
 }
 
 }  // namespace is::world

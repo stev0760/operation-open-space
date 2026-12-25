@@ -15,7 +15,9 @@
 #include "dialogs/audio_options_win32.h"
 #include "dialogs/dialogs_win32.h"
 #include "doctest.h"
+#include "door_fakes.h"
 #include "formats/res16.h"
+#include "platform/text_win32.h"
 #include "settings/settings.h"
 
 using namespace is::dialogs;
@@ -165,6 +167,28 @@ TEST_CASE("audio options win32: Mix Channels follows the session count") {
     REQUIRE(oks.size() == 1);
     CHECK(oks.back().mix_channels == 0);
     CHECK(r.rereads.size() == before);  // Audio OK goes through audio_ok, not reread
+}
+
+TEST_CASE("audio options win32: ordinal 10 command 0 opens Options or says it is open") {
+    Rig r;
+    if (!r.ok()) return;
+    doortest::FakeDialogDoor door;
+    r.env.dialogs = &door;
+    door.results = {1};
+    CHECK(options_ordinal10(r.env) == 1);
+    CHECK(door.dialogs == std::vector<int>{100});
+    CHECK(door.boxes.empty());
+    CHECK(r.sounds == std::vector<int>{0x6e, 0x13});
+    OptionsDialog open(r.env);
+    REQUIRE(open.create_modeless());
+    CHECK(options_ordinal10(r.env) == 0);
+    CHECK(door.dialogs.size() == 1);
+    REQUIRE(door.boxes.size() == 1);
+    CHECK(door.boxes[0].name == std::string("options-in-use"));
+    CHECK(door.boxes[0].owner == nullptr);
+    CHECK((door.boxes[0].text == is::platform::widen(r.env.lang(2220))));
+    CHECK((door.boxes[0].caption == L"Inner Space"));
+    CHECK(door.boxes[0].flags == (MB_OK | MB_ICONEXCLAMATION));
 }
 
 TEST_CASE("audio options win32: Options #100 fills, bars and OK") {

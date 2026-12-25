@@ -6,12 +6,13 @@
 #include <shlobj.h>
 
 #include <algorithm>
-#include <ctime>
 #include <exception>
 #include <system_error>
 #include <vector>
 
 #include "app/app.h"
+#include "base/calendar.h"
+#include "base/dialog_door.h"
 #include "formats/bytes.h"
 #include "formats/ne.h"
 #include "platform/handles_win32.h"
@@ -72,8 +73,8 @@ bool open_ini(const std::optional<fs::path>& override_path, const fs::path& exe_
         // (ADR 0004 decision 7) [DESIGN]. Path is the asset directory (decision 4) and
         // LocalPath the INI's directory (decision 5) [DESIGN].
         if (g.ini->get_string(settings::kGameSection, "Path", "", 0x6d).empty()) {
-            MessageBoxW(nullptr, widen(settings::kRegenerateMessage).c_str(), L"Inner Space",
-                        MB_ICONEXCLAMATION);
+            g.doors.dialogs->box({"regenerate-ini", nullptr, widen(settings::kRegenerateMessage),
+                                  L"Inner Space", MB_ICONEXCLAMATION});
             if (settings::regenerate(*g.ini, g.asset_dir, settings::ini_directory(loc.path))) {
                 g.ini->save();
                 log("INSPACE.INI regenerated: Path " +
@@ -148,11 +149,9 @@ shell::EditionInputs edition_inputs() {
         log_todo("WIN.INI [Inner Space] CDDrive is set and treated as empty (ADR 0008)",
                  "seg10:0x88db");
     }
-    const std::time_t t = std::time(nullptr);
-    if (const std::tm* tm = std::localtime(&t)) {
-        in.tm_year = tm->tm_year;
-        in.tm_yday = tm->tm_yday;
-    }
+    const std::tm t = g.doors.calendar->local_now();
+    in.tm_year = t.tm_year;
+    in.tm_yday = t.tm_yday;
     return in;
 }
 

@@ -16,6 +16,8 @@
 #include "app/app.h"
 #include "audio/audio.h"  // M7 audio rewiring (implementer C)
 #include "app/sound.h"
+#include "base/dialog_door.h"
+#include "base/input_state.h"
 #include "dialogs/audio_options_win32.h"
 #include "dialogs/hooks.h"
 #include "formats/bytes.h"
@@ -55,7 +57,7 @@ int message_box_ids(HWND owner, int id1, int id2) {
     log("seg16:0x68d6: MessageBox " + std::to_string(id1) + " " + std::to_string(id2));
     // DGROUP:0x9690 is the program's name, "Inner Space" (the caption the oracle shows) [ORACLE
     // core-0001].
-    return MessageBoxW(owner, text.c_str(), L"Inner Space", MB_ICONEXCLAMATION | MB_OK);
+    return g.doors.dialogs->box({"string-box", owner, text, L"Inner Space", MB_ICONEXCLAMATION | MB_OK});
 }
 
 namespace {
@@ -69,11 +71,7 @@ void pause_game() {
 
 // seg2:0xa06: resume [BYTES seg2:0xa1a-0xa66].
 void resume_game() {
-    BYTE ks[256];
-    if (GetKeyboardState(ks)) {
-        for (int vk : {VK_SHIFT, VK_CONTROL, VK_MENU, VK_CAPITAL, VK_SPACE}) ks[vk] &= 0x7f;
-        SetKeyboardState(ks);
-    }
+    g.doors.input->lift_modifiers();
     // The wave's key latch stands for GetAsyncKeyState: a key released while a dialog had the
     // keyboard (the Alt of Alt+S or Alt+X) is released in the latch too (M4 s4 fixer B)
     // [DESIGN ADR 0013 decision 6].
@@ -357,7 +355,7 @@ void popup_menu(LPARAM lparam) {
         POINT p{static_cast<short>(LOWORD(lparam)), static_cast<short>(HIWORD(lparam))};
         ClientToScreen(g.main, &p);
         // The submenu is the menu's own (GetSubMenu lends it): destroyed with the menu.
-        TrackPopupMenu(GetSubMenu(m.get(), 0), 0, p.x, p.y, 0, g.main, nullptr);
+        g.doors.dialogs->popup({"popup-menu", g.main, GetSubMenu(m.get(), 0), p.x, p.y});
     } catch (const std::exception& x) {
         log(std::string("POPUPMENU: ") + x.what());
     }
@@ -383,8 +381,7 @@ bool create(HWND hwnd) {
     // (M3).
     if (!SetTimer(hwnd, kTimerId, kTimerMs, nullptr)) {  // seg6:0x9f8 [BYTES seg6:0xa0f]
         // Caption DGROUP:0x9690 "Inner Space", flags 0x30 [BYTES seg6:0xa29-0xa2f].
-        MessageBoxW(hwnd, lang_string(2116).c_str(), widen("Inner Space").c_str(),
-                    MB_ICONEXCLAMATION);
+        g.doors.dialogs->box({"no-timer", hwnd, lang_string(2116), widen("Inner Space"), MB_ICONEXCLAMATION});
         PostMessageW(hwnd, WM_DESTROY, 0, 0);
         return false;
     }
@@ -472,6 +469,85 @@ void log_window(const char* when) {
 
 namespace {
 
+// WM_SIZE seg2:0xa74.
+void window_sized(HWND hwnd, LPARAM lparam) {
+    if (IsIconic(hwnd)) return;
+    const Rect r = window_rect(hwnd);
+    if (shell::needs_full_screen_move(g.keys.full != 0, r, g.screen_cx, g.screen_cy)) {
+        MoveWindow(hwnd, 0, 0, g.screen_cx, g.screen_cy, TRUE);  // seg2:0xaf5
+    } else {
+        // Logical pixels (ADR 0006): the surface follows the client size, and the play
+        // area is the client and the screen divided by the factor.
+        g.gfx->set_client_size(LOWORD(lparam), HIWORD(lparam), g.scale_key);
+        g.area = shell::play_area_from_size(
+            static_cast<std::uint16_t>(logical(LOWORD(lparam))),
+            static_cast<std::uint16_t>(logical(HIWORD(lparam))), logical(g.screen_cx),
+            logical(g.screen_cy));
+    }
+    g.area.hud_top = g.area.h - 85;  // seg2:0xb51, on both paths
+    audio::set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec (M7 fixer)
+    g.clip = shell::clip_rect(g.area, g.keys.border != 0, g.play_mode != 0);  // seg2:0xca4
+    if (g.timer_seen) g.hud_dirty = true;  // seg2:0xb61
+    if (!g.keys.full) {                    // seg2:0xb67-0xb7c
+        g.keys.show_dirty = true;
+        g.keys.show = window_rect(hwnd);
+    }
+}
+
+// WM_PAINT seg2:0x7ac, then DefWindowProc's BeginPaint and EndPaint.
+void paint_window(HWND hwnd) {
+    if (g.timer_seen) {
+        const int s = g.game.state();
+        if (s == shell::kWave || s == shell::kHelp)
+            paint_routine();
+        else
+            PostMessageW(hwnd, kMsgPaint, 0, 0);
+    }
+    // The port presents the surface into the update region itself [DESIGN]. EndPaint comes
+    // with the end of this function.
+    const platform::PaintDc paint(hwnd);
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    if (!gfx::present_dc(*g.gfx, paint.get(), rc.right, rc.bottom, true))
+        FillRect(paint.get(), &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+}
+
+// WM_ERASEBKGND with the DC of its wParam: the presented surface covers the client area [DESIGN].
+// seg2:0x224 leaves WM_ERASEBKGND to DefWindowProc, which fills the client with the class brush
+// BLACK_BRUSH, clipped to the update region that the wParam DC's clip box bounds [REF Win32 SDK
+// WM_ERASEBKGND]. The erase is kept on the surface, over the logical cover of that box [DESIGN]:
+// in state 0, which draws only what changes, before the repaint seg11:0xafe that 0x978 runs; in
+// states 1 and 7 after it, as seg2:0x7ac runs seg2:0x970 before DefWindowProc's BeginPaint
+// [BYTES seg2:0x7c4 seg2:0x7c7 seg6:0x14a8] (ADR 0013 decisions 1 and 3); the IS_INFO children
+// paint again after it (children_invalidated). Other states black the play area in the paint
+// routine until they draw.
+void erase_background(HDC dc) {
+    const int erase_state = g.game.state();
+    const bool wave_states = erase_state == shell::kWave || erase_state == shell::kHelp;
+    if ((erase_state == shell::kIntro || wave_states) && !g.gfx->surface().empty()) {
+        RECT cb{};
+        if (GetClipBox(dc, &cb) != ERROR) {
+            const Rect r = shell::logical_cover(Rect{cb.left, cb.top, cb.right, cb.bottom},
+                                                g.gfx->factor(), g.gfx->logical_width(),
+                                                g.gfx->logical_height());
+            if (r.width() > 0 && r.height() > 0) {
+                PatBlt(gfx::surface_dc(*g.gfx), r.left, r.top, r.width(), r.height(), BLACKNESS);
+                if (wave_states && children_invalidated()) children_invalidated()();
+            }
+        }
+    }
+}
+
+// WM_GETMINMAXINFO seg2:0x3eb.
+void limit_track_size(HWND hwnd, MINMAXINFO& mm) {
+    if (g.game.resizable()) {
+        mm.ptMinTrackSize = {shell::kMinTrackWidth, shell::kMinTrackHeight};
+    } else {
+        const Rect r = window_rect(hwnd);
+        mm.ptMinTrackSize = mm.ptMaxTrackSize = {r.width(), r.height()};
+    }
+}
+
 LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     switch (msg) {
     case WM_CREATE:
@@ -493,28 +569,7 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         }
         return 0;
     case WM_SIZE:  // seg2:0xa74, then DefWindowProc
-        if (!IsIconic(hwnd)) {
-            const Rect r = window_rect(hwnd);
-            if (shell::needs_full_screen_move(g.keys.full != 0, r, g.screen_cx, g.screen_cy)) {
-                MoveWindow(hwnd, 0, 0, g.screen_cx, g.screen_cy, TRUE);  // seg2:0xaf5
-            } else {
-                // Logical pixels (ADR 0006): the surface follows the client size, and the play
-                // area is the client and the screen divided by the factor.
-                g.gfx->set_client_size(LOWORD(lparam), HIWORD(lparam), g.scale_key);
-                g.area = shell::play_area_from_size(
-                    static_cast<std::uint16_t>(logical(LOWORD(lparam))),
-                    static_cast<std::uint16_t>(logical(HIWORD(lparam))), logical(g.screen_cx),
-                    logical(g.screen_cy));
-            }
-            g.area.hud_top = g.area.h - 85;  // seg2:0xb51, on both paths
-            audio::set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec (M7 fixer)
-            g.clip = shell::clip_rect(g.area, g.keys.border != 0, g.play_mode != 0);  // seg2:0xca4
-            if (g.timer_seen) g.hud_dirty = true;  // seg2:0xb61
-            if (!g.keys.full) {                    // seg2:0xb67-0xb7c
-                g.keys.show_dirty = true;
-                g.keys.show = window_rect(hwnd);
-            }
-        }
+        window_sized(hwnd, lparam);
         break;
     case WM_ACTIVATE:  // DefWindowProc only [DESIGN]
         // A 256-colour Windows sent WM_QUERYNEWPALETTE to the window being activated, and the
@@ -528,49 +583,12 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     case WM_SETFOCUS:  // seg2:0x7fa
         if (!IsIconic(hwnd) && !g.running) resume_game();
         return 0;
-    case WM_PAINT: {  // seg2:0x7ac, then DefWindowProc's BeginPaint and EndPaint
-        if (g.timer_seen) {
-            const int s = g.game.state();
-            if (s == shell::kWave || s == shell::kHelp)
-                paint_routine();
-            else
-                PostMessageW(hwnd, kMsgPaint, 0, 0);
-        }
-        // The port presents the surface into the update region itself [DESIGN]. EndPaint at
-        // the end of the case.
-        const platform::PaintDc paint(hwnd);
-        RECT rc;
-        GetClientRect(hwnd, &rc);
-        if (!gfx::present_dc(*g.gfx, paint.get(), rc.right, rc.bottom, true))
-            FillRect(paint.get(), &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+    case WM_PAINT:  // seg2:0x7ac
+        paint_window(hwnd);
         return 0;
-    }
-    case WM_ERASEBKGND: {  // the presented surface covers the client area [DESIGN]
-        // seg2:0x224 leaves WM_ERASEBKGND to DefWindowProc, which fills the client with the
-        // class brush BLACK_BRUSH, clipped to the update region that the wParam DC's clip box
-        // bounds [REF Win32 SDK WM_ERASEBKGND]. The erase is kept on the surface, over the
-        // logical cover of that box [DESIGN]: in state 0, which draws only what changes, before
-        // the repaint seg11:0xafe that 0x978 runs; in states 1 and 7 after it, as seg2:0x7ac runs
-        // seg2:0x970 before DefWindowProc's BeginPaint [BYTES seg2:0x7c4 seg2:0x7c7 seg6:0x14a8]
-        // (ADR 0013 decisions 1 and 3); the IS_INFO children paint again after it
-        // (children_invalidated).
-        // Other states black the play area in the paint routine until they draw.
-        const int erase_state = g.game.state();
-        const bool wave_states = erase_state == shell::kWave || erase_state == shell::kHelp;
-        if ((erase_state == shell::kIntro || wave_states) && !g.gfx->surface().empty()) {
-            RECT cb;
-            if (GetClipBox(reinterpret_cast<HDC>(wparam), &cb) != ERROR) {
-                const Rect r = shell::logical_cover(Rect{cb.left, cb.top, cb.right, cb.bottom},
-                                                    g.gfx->factor(), g.gfx->logical_width(),
-                                                    g.gfx->logical_height());
-                if (r.width() > 0 && r.height() > 0) {
-                    PatBlt(gfx::surface_dc(*g.gfx), r.left, r.top, r.width(), r.height(), BLACKNESS);
-                    if (wave_states && children_invalidated()) children_invalidated()();
-                }
-            }
-        }
+    case WM_ERASEBKGND:  // the presented surface covers the client area [DESIGN]
+        erase_background(reinterpret_cast<HDC>(wparam));
         return 1;
-    }
     case WM_DPICHANGED:  // per-monitor DPI awareness v2 (ADR 0006 decision 4)
         if (!g.keys.full) {
             const auto* r = reinterpret_cast<const RECT*>(lparam);
@@ -578,16 +596,9 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
                          SWP_NOZORDER | SWP_NOACTIVATE);
         }
         return 0;
-    case WM_GETMINMAXINFO: {  // seg2:0x3eb
-        auto* mm = reinterpret_cast<MINMAXINFO*>(lparam);
-        if (g.game.resizable()) {
-            mm->ptMinTrackSize = {shell::kMinTrackWidth, shell::kMinTrackHeight};
-        } else {
-            const Rect r = window_rect(hwnd);
-            mm->ptMinTrackSize = mm->ptMaxTrackSize = {r.width(), r.height()};
-        }
+    case WM_GETMINMAXINFO:  // seg2:0x3eb
+        limit_track_size(hwnd, *reinterpret_cast<MINMAXINFO*>(lparam));
         return 0;
-    }
     case WM_KEYDOWN:
     case WM_KEYUP:
     case WM_SYSKEYDOWN:  // the wave's key latch only (input), then DefWindowProc

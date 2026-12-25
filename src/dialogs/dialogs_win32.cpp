@@ -468,9 +468,9 @@ int Dialog::ini_int(const std::string& key, int def) {
     return env_.ini ? env_.ini->get_int(settings::kGameSection, key, def) : def;
 }
 
-int Dialog::box(const std::string& text, UINT flags) {
-    if (env_.message_box) return env_.message_box(hwnd_, text, "Inner Space", flags);
-    return MessageBoxW(hwnd_, platform::widen(text).c_str(), L"Inner Space", flags);
+int Dialog::box(const char* name, const std::string& text, UINT flags) {
+    if (!env_.dialogs) return 0;
+    return env_.dialogs->box({name, hwnd_, platform::widen(text), L"Inner Space", flags});
 }
 
 std::vector<std::uint8_t> Dialog::lang_resource(int type, int id) const {
@@ -683,7 +683,7 @@ void NewGame::show_ship(const std::string& name) {
 
 void NewGame::ok() {  // ISPACE.DLL seg10:0x250c(hDlg, 1)
     if (limited_ship_refused(env_.x5, ship_)) {
-        box(lang(2326) + lang(2327), MB_ICONEXCLAMATION);  // 0x30 [BYTES ISPACE.DLL seg10:0x2585]
+        box("transformer-only", lang(2326) + lang(2327), MB_ICONEXCLAMATION);  // 0x30 [BYTES ISPACE.DLL seg10:0x2585]
         return;
     }
     const int play = selection(325);
@@ -693,7 +693,7 @@ void NewGame::ok() {  // ISPACE.DLL seg10:0x250c(hDlg, 1)
     if (!demo_) {
         const int strat = ini_int("StratAsk", 0);
         if (strat_ask(play, strat)) {  // [BYTES ISPACE.DLL seg10:0x26cd seg10:0x26f5]
-            const int r = box(lang(2850) + lang(2851) + lang(2852) + lang(2853),
+            const int r = box("command-mode", lang(2850) + lang(2851) + lang(2852) + lang(2853),
                               MB_YESNO | MB_ICONEXCLAMATION);  // 0x34
             if (r != IDYES) return;
             write("StratAsk", std::to_string(strat + 1));  // [BYTES ISPACE.DLL seg10:0x27d9]
@@ -869,7 +869,7 @@ void Order::show_serial(bool bump) {  // ISPACE.DLL seg10:0x5dfe(hDlg, bump)
     // seg10:0x492: srand(GetCurrentTime() low word) and D = x5 of command 8 (the date number,
     // ISPACE.DLL DGROUP:0x213a) [BYTES ISPACE.DLL seg10:0x4a0 seg10:0x532].
     const auto generate = [this] {
-        const std::uint32_t t = env_.current_time ? env_.current_time() : GetTickCount();
+        const std::uint32_t t = env_.current_time ? env_.current_time() : 0;
         return generate_serial(static_cast<std::uint16_t>(t & 0xffff), env_.x5);
     };
     const SerialStep step = serial_step(rec, bump, generate);
@@ -947,39 +947,39 @@ int ordinal10(Env& env, int cmd) {
     switch (cmd) {
     case kCmdGameStart: {  // [BYTES ISPACE.DLL seg10:0x436f-0x43aa]
         RestoreGame restore(env, list_saves(env.local_path));
-        const int r = restore.run_modal();
+        const int r = run_through(env.dialogs, restore);
         if (r != 1) return r;
         NewGame game(env, false, NewGame::system_drives());  // DGROUP:0x1f7a = 0
-        return game.run_modal();
+        return run_through(env.dialogs, game);
     }
     case kCmdNewDemo: {  // DGROUP:0x1f7a = 1 [BYTES ISPACE.DLL seg10:0x43b6]
         NewGame demo(env, true, NewGame::system_drives());
-        return demo.run_modal();
+        return run_through(env.dialogs, demo);
     }
     case kCmdSaveGame: {
         SaveGame save(env, list_saves(env.local_path));
-        return save.run_modal();
+        return run_through(env.dialogs, save);
     }
     case kCmdExit:
     case kCmdAbort: {
         ExitDialog d(env, cmd);
-        return d.run_modal();
+        return run_through(env.dialogs, d);
     }
     case kCmdOrder: {  // Important Information follows a 1 [BYTES ISPACE.DLL seg10:0x434c]
         Order o(env);
-        const int r = o.run_modal();
+        const int r = run_through(env.dialogs, o);
         if (r != 1) return r;
         Important i(env);
-        return i.run_modal();
+        return run_through(env.dialogs, i);
     }
     case kCmdImportant: {
         Important i(env);
-        return i.run_modal();
+        return run_through(env.dialogs, i);
     }
     case kCmdBenefits:
     case kCmdPlusPack: {
         Benefits b(env, cmd);
-        return b.run_modal();
+        return run_through(env.dialogs, b);
     }
     default:
         if (env.todo) env.todo("ordinal 10 command " + std::to_string(cmd), "ISPACE.DLL seg9:0x145e");

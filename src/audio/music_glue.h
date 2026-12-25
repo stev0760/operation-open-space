@@ -7,6 +7,9 @@
 
 #include "audio/settings.h"
 
+namespace is {
+class DialogDoor;
+}
 namespace is::audio {
 class Mixer;
 }
@@ -14,8 +17,9 @@ class Mixer;
 namespace is::audio::glue {
 
 // `mixer` takes a synth backend's stream, rendered at `rate` (the output's rate).
+// `dialogs` shows the MCI backend's Midi Mapper question and outlives the player.
 void music_init(const Settings& s, int sound_system, void* hwnd_notify, const char* question,
-                Mixer* mixer, std::uint32_t rate);
+                Mixer* mixer, std::uint32_t rate, DialogDoor& dialogs);
 void music_shutdown();
 void music_request(int code, int flag);
 // MM_MCINOTIFY: lParam is the MCI device id for the mci backend and 0 for the port's player.

@@ -13,6 +13,10 @@
 #include "audio/settings.h"
 #include "audio/wave_view.h"
 
+namespace is {
+class Clock;
+class DialogDoor;
+}
 namespace is::assets {
 class AssetStore;
 }
@@ -20,8 +24,10 @@ class AssetStore;
 namespace is::audio {
 
 // Ordinal 7 command 0 with INSPACE's argument DGROUP:0x5a0 (3200, 3200); hwnd_notify is the
-// main window (HWND) for the music notifications.
-bool init(const Settings&, is::assets::AssetStore&, void* hwnd_notify);
+// main window (HWND) for the music notifications; `clock` times the priority and music holds, and
+// `dialogs` shows the Midi Mapper question; both outlive the session.
+bool init(const Settings&, is::assets::AssetStore&, void* hwnd_notify, const Clock& clock,
+          DialogDoor& dialogs);
 void shutdown();                                                            // command 1
 void reset_slots();                                                         // command 2
 void focus(bool gained);                                                    // commands 3 and 4

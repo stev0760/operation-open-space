@@ -5,7 +5,6 @@
 #ifdef _WIN32
 #include <windows.h>
 
-#include <ctime>
 #include <memory>
 #include <set>
 #include <string>
@@ -14,6 +13,9 @@
 #include "app/store_string.h"
 #include "assets/asset_store.h"
 #include "base/ascii.h"
+#include "base/calendar.h"
+#include "base/clock.h"
+#include "base/input_state.h"
 #include "desk/scene_gdi.h"
 #include "app/sound.h"
 #include "hall/hall.h"
@@ -48,10 +50,10 @@ public:
     // desk's and the visit's hosts do [DESIGN].
     void pump_until(Tick t) override {
         app::present_frame();
-        while (static_cast<std::int32_t>(t - app::now_tick()) > 0) Sleep(1);
+        hold_until(*g.doors.clock, t, Rest::kSleep, 1);
     }
     void pump() override { app::present_frame(); }
-    bool ctrl_held() override { return (GetKeyState(VK_CONTROL) & 0x8000) != 0; }
+    bool ctrl_held() override { return g.doors.input->key_down_in_message(VK_CONTROL); }
     int quick_intro() override { return 0; }  // DGROUP:0x8f70, INI `QuickIntro`, as the visit's host
     // DGROUP:0x8ffc: the program's one Calibrate (ADR 0001 decision 9).
     int calibrate() override { return shell::kCalibrate; }
@@ -61,9 +63,9 @@ public:
         return g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
     }
     Clock clock() override {
-        const std::time_t t = std::time(nullptr);  // seg5:0x5be
-        const std::tm* tm = std::localtime(&t);    // seg5:0x4c0
-        return tm ? Clock{tm->tm_hour, tm->tm_min, tm->tm_mon, tm->tm_mday, tm->tm_year} : Clock{};
+        const std::tm t = g.doors.calendar->local_now();  // seg5:0x5be, seg5:0x4c0
+        // Day 0 is no date: the library gave none.
+        return t.tm_mday != 0 ? Clock{t.tm_hour, t.tm_min, t.tm_mon, t.tm_mday, t.tm_year} : Clock{};
     }
     std::string main_ship() override {
         return g.ini ? g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20) : std::string("EAGLE");

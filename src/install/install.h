@@ -264,9 +264,9 @@ struct Ui {
     std::function<void(const std::string& text, const fs::path& readme)> done;
     // GetCurrentTime.
     std::function<std::uint32_t()> tick;
-    // The local date as struct tm's tm_year and tm_yday, for the trial start; empty reads
-    // localtime [DESIGN: injectable for the tests].
-    std::function<void(int& tm_year, int& tm_yday)> date;
+    // The local date as struct tm's tm_year and tm_yday, for the trial start; false when the
+    // system gives none. Then, and when empty, the day number stays 0 [DESIGN].
+    std::function<bool(int& tm_year, int& tm_yday)> date;
     Log log;
 };
 

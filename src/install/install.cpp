@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <ctime>
 #include <fstream>
 #include <set>
 #include <system_error>
@@ -886,11 +885,7 @@ void write_registration(Step& st, InstallRun& run, const fs::path& exe, settings
     int day = 0;
     if (st.ui.date) {
         int year = 0, yday = 0;
-        st.ui.date(year, yday);
-        day = shell::edition_day_value(year, yday);
-    } else {
-        const std::time_t t = std::time(nullptr);
-        if (const std::tm* tm = std::localtime(&t)) day = shell::edition_day_value(tm->tm_year, tm->tm_yday);
+        if (st.ui.date(year, yday)) day = shell::edition_day_value(year, yday);
     }
     RegValues v;
     if (st.set.rule == Rule::kRegister) {
