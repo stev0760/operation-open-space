@@ -787,14 +787,13 @@ TEST_CASE("effects: seg7:0x2e02 latches the break-up's source and releases an ow
     clear_effects(w.effects);
     w.pools.set_in_use(4, 1);
     w.pools.rec(4, 0).size = 30;
-    EffectLinks saved = effect_links();
     std::vector<std::pair<int, int>> asked;
     std::vector<DcId> released;
-    effect_links().break_source = [&asked](int pool, int rec) {
+    effect_links(w).break_source = [&asked](int pool, int rec) {
         asked.emplace_back(pool, rec);
         return BreakSource{0x55, pool == 1};
     };
-    effect_links().release = [&released](DcId d) { released.push_back(d); };
+    effect_links(w).release = [&released](DcId d) { released.push_back(d); };
     EffectState& st = effect_state(w);
     st.piece_src[0] = 0x44;  // an owned source left by an entry that never ended
     st.piece_src_owned[0] = true;
@@ -811,22 +810,20 @@ TEST_CASE("effects: seg7:0x2e02 latches the break-up's source and releases an ow
     released.clear();
     pickup_destroyed(x, 4, 0);
     CHECK(released.empty());
-    effect_links() = saved;
 }
 
 TEST_CASE("effects: seg10:0x22e releases the break-up sources at the wave teardown (review L17)") {
-    EffectState st;
+    World w;
+    EffectState& st = effect_state(w);
     std::vector<DcId> released;
-    EffectLinks saved = effect_links();
-    effect_links().release = [&released](DcId dc) { released.push_back(dc); };
+    effect_links(w).release = [&released](DcId dc) { released.push_back(dc); };
     st.piece_src = {0x31, kDcNone, 0x33, 0x34};
     st.piece_src_owned = {true, false, false, true};
-    release_piece_sources(st);
+    release_piece_sources(w, st);
     // Every entry back to 0 [BYTES seg10:0x2f4]; the port deletes only its own DCs [DESIGN].
     CHECK(released == std::vector<DcId>{0x31, 0x34});
     for (int e = 0; e < kPieceEntries; ++e) {
         CHECK(st.piece_src[static_cast<std::size_t>(e)] == kDcNone);
         CHECK_FALSE(st.piece_src_owned[static_cast<std::size_t>(e)]);
     }
-    effect_links() = saved;
 }

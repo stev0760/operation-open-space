@@ -83,8 +83,10 @@ public:
     void launch(UpdateCtx&, World&, int weapon, int pool, int rec) override {
         launches.emplace_back(g ? g->game_frames : 0u, weapon, pool, rec);
     }
-    void ball(int pool, int rec, int heading, int life, int kind) override { balls.emplace_back(pool, rec, heading, life, kind); }
-    void other_weapon(int weapon, int pool, int rec) override { others.emplace_back(weapon, pool, rec); }
+    void ball(World&, int pool, int rec, int heading, int life, int kind) override {
+        balls.emplace_back(pool, rec, heading, life, kind);
+    }
+    void other_weapon(World&, int weapon, int pool, int rec) override { others.emplace_back(weapon, pool, rec); }
     void smoke(UpdateCtx&, int pool, int rec, int arg) override { smokes.emplace_back(pool, rec, arg); }
 };
 

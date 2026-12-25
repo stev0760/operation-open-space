@@ -819,39 +819,38 @@ void TetherLinkHooks::recount_in_use(int pool, int rec) {
 
 // ---------------------------------------------------------------- the program's links
 
-TetherLinks& tether_links() {
-    static TetherLinks l;
-    return l;
-}
-
 namespace {
 
 class LinkedTetherHost final : public TetherHost {
 public:
+    explicit LinkedTetherHost(World& w) : w_(w) {}
     void sound(int id, int pool, int rec, int mode) override {
-        if (tether_links().sound) tether_links().sound(id, pool, rec, mode);
+        if (tether_links(w_).sound) tether_links(w_).sound(id, pool, rec, mode);
     }
     void command(int id) override {
-        if (tether_links().command) tether_links().command(id);
+        if (tether_links(w_).command) tether_links(w_).command(id);
     }
     Point16 to_screen(std::int16_t x, std::int16_t y) override {
-        if (tether_links().to_screen) return tether_links().to_screen(x, y);
+        if (tether_links(w_).to_screen) return tether_links(w_).to_screen(x, y);
         return TetherHost::to_screen(x, y);
     }
-    Blitter* blitter() override { return tether_links().blitter ? tether_links().blitter() : nullptr; }
+    Blitter* blitter() override { return tether_links(w_).blitter ? tether_links(w_).blitter() : nullptr; }
     void player_sprite() override {
-        if (tether_links().player_sprite) tether_links().player_sprite();
+        if (tether_links(w_).player_sprite) tether_links(w_).player_sprite();
     }
     std::int16_t weapon_word(const World& world, int w, int off) override {
-        if (tether_links().weapon_word) return tether_links().weapon_word(w, off);
+        if (tether_links(w_).weapon_word) return tether_links(w_).weapon_word(w, off);
         return TetherHost::weapon_word(world, w, off);
     }
+
+private:
+    World& w_;
 };
 
-// The context on the program's links, or false with one log.
+// The context on the slots of `world`, or false with one log.
 template <typename F>
-bool with_program(const char* address, F f) {
-    TetherLinks& l = tether_links();
+bool with_program(World& world, const char* address, F f) {
+    TetherLinks& l = tether_links(world);
     World* w = l.world ? l.world() : nullptr;
     WaveGlobals* g = l.globals ? l.globals() : nullptr;
     if (!w || !g) {
@@ -865,39 +864,36 @@ bool with_program(const char* address, F f) {
         pw = s.first;
         ph = s.second;
     }
-    TetherCtx c{*w, *g, linked_tether_host(), pw, ph, tether_state(*w)};
+    TetherCtx c{*w, *g, linked_tether_host(world), pw, ph, tether_state(*w)};
     f(c);
     return true;
 }
 
 }  // namespace
 
-TetherHost& linked_tether_host() {
-    static LinkedTetherHost h;
-    return h;
-}
+std::unique_ptr<TetherHost> make_tether_host(World& w) { return std::make_unique<LinkedTetherHost>(w); }
 
-void tether_use_program(int P, int R, int w) {
-    with_program("seg11:0x947a", [&](TetherCtx& c) { tether_use(c, P, R, w); });
+void tether_use_program(World& world, int P, int R, int w) {
+    with_program(world, "seg11:0x947a", [&](TetherCtx& c) { tether_use(c, P, R, w); });
 }
-int hook_meets_program(int Tp, int Tr, int k) {
+int hook_meets_program(World& w, int Tp, int Tr, int k) {
     int r = 0;
-    with_program("seg12:0x3498", [&](TetherCtx& c) { r = hook_meets(c, Tp, Tr, k); });
+    with_program(w, "seg12:0x3498", [&](TetherCtx& c) { r = hook_meets(c, Tp, Tr, k); });
     return r;
 }
-void tether_follow_program(int pool, int rec) {
-    with_program("seg8:0x1e32", [&](TetherCtx& c) { tether_follow(c, pool, rec); });
+void tether_follow_program(World& w, int pool, int rec) {
+    with_program(w, "seg8:0x1e32", [&](TetherCtx& c) { tether_follow(c, pool, rec); });
 }
-void tether_throw_program(int ship) {
-    with_program("seg13:0x6e5", [&](TetherCtx& c) {
-        const VisibilityGlobals* vis = tether_links().visible ? tether_links().visible() : last_visibility();
+void tether_throw_program(World& w, int ship) {
+    with_program(w, "seg13:0x6e5", [&](TetherCtx& c) {
+        const VisibilityGlobals* vis = tether_links(w).visible ? tether_links(w).visible() : last_visibility(w);
         tether_throw(c, vis, ship);
     });
 }
 
-LinkHooks* program_link_hooks() {
-    static TetherLinkHooks h;
-    TetherLinks& l = tether_links();
+LinkHooks* program_link_hooks(World& world) {
+    TetherLinkHooks& h = tether_link_hooks(world);
+    TetherLinks& l = tether_links(world);
     World* w = l.world ? l.world() : nullptr;
     h.out = l.blitter ? l.blitter() : nullptr;
     h.pools = w ? &w->pools : nullptr;

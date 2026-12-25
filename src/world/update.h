@@ -176,11 +176,12 @@ public:
     // with null the frame calls stars(), lines() and mover(kHazards) instead [DESIGN].
     virtual World* frame_world(Pools& pools);
     // The window's Blitter for the draws beside seg8:0xb76 (the beam, the stars); the default
-    // is wave_blitter(). With null the frame calls stars() and draws no beam.
-    virtual Blitter* blitter() { return wave_blitter(); }
+    // is the World's wave_blitter(), null without a World. With null the frame calls stars() and draws
+    // no beam.
+    virtual Blitter* blitter() { return world ? wave_blitter(*world) : nullptr; }
     // The list of the frame's visibility pass (DGROUP:0x507c / 0x50e0, count DGROUP:0x9146);
-    // the default is last_visibility().
-    virtual const VisibilityGlobals* visible_list() { return last_visibility(); }
+    // the default is the World's last_visibility(), null without a World.
+    virtual const VisibilityGlobals* visible_list() { return world ? last_visibility(*world) : nullptr; }
     // seg12:0x1d79-0x1dc3: seg8:0x546c(post mass, extent + 2, &vy, &vx, hit), then
     // seg8:0x5df2(8, r, hit pool, hit rec, amount), its result ignored (s1-hit.md 4)
     // [BYTES seg12:0x1da9 seg12:0x1dae seg12:0x1dbe seg12:0x1dc3].
@@ -253,8 +254,9 @@ public:
 
     // The frame's context while the movers run (set by wave_frame, move_rocks, move_gate).
     UpdateCtx* frame_ctx = nullptr;
-    // The World of the frames this host serves (frame_world, shots, weapon_word), set once by
-    // whoever makes the host (the program's: install_flight_hooks); null in a test without one.
+    // The World of the frames this host serves (frame_world, shots, weapon_word, blitter,
+    // visible_list and the small movers' slots), set once by whoever makes the host (the program's:
+    // install_flight_hooks); null in a test without one.
     World* world = nullptr;
 
     UpdateHost() { forward_.u = this; capture_forward_.u = this; shot_forward_.u = this; }
@@ -318,7 +320,7 @@ struct SmallMoverLinks {
     std::function<bool(int r)> fragment_has_bitmap;         // DGROUP:0x4e94 + 2r != 0
     std::function<void(std::int16_t pool_rec, int r)> draw_fragment;  // seg7:0x333d-0x3388
 };
-SmallMoverLinks& small_mover_links();
+SmallMoverLinks& small_mover_links(World& w);
 
 // What the pass and the frame touch.
 struct UpdateCtx {

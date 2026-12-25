@@ -29,6 +29,7 @@
 #include "shell/command_table.h"
 #include "shell/rng.h"
 #include "world/flight_hooks.h"  // the wave's key latch (M3 stage 2, flight)
+#include "world/hooks.h"
 #include "world/visit.h"  // the visit's click (M4 s3 fixer)
 
 namespace is::app {
@@ -617,7 +618,7 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         return 0;
     case WM_LBUTTONDOWN: {  // seg16:0x638a, the ambulance screen's monitor (world/visit.h) (M4 s3 fixer)
         const POINT p = logical_point(lparam);
-        if (auto& f = is::world::visit_links().click) f(p.x, p.y);
+        if (auto& f = is::world::visit_links(is::world::current()).click) f(p.x, p.y);
         return 0;
     }
     case WM_LBUTTONDBLCLK:  // seg2:0x65e

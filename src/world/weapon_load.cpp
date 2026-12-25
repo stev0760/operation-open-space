@@ -1,22 +1,11 @@
 // seg12:0x6d64, a weapon into a new slot (weapon_load.h). M4 stage 5, track WEAPONS.
 #include "world/weapon_load.h"
 
-#include <utility>
-
 #include "world/missile.h"
 #include "world/pilot.h"
 #include "world/world.h"
 
 namespace is::world {
-
-namespace {
-
-WeaponImageHook& image_hook() {
-    static WeaponImageHook h;
-    return h;
-}
-
-}  // namespace
 
 WeaponLoad load_weapon_slot(ShipRecord& s, int w) {
     WeaponLoad r;
@@ -47,11 +36,8 @@ WeaponLoad load_weapon(World& wd, const WeaponWords& W, int ship, int w, const W
     return r;
 }
 
-void set_weapon_image(WeaponImageHook hook) { image_hook() = std::move(hook); }
-const WeaponImageHook& weapon_image() { return image_hook(); }
-
 WeaponLoad load_weapon_program(World& wd, int ship, int w) {
-    return load_weapon(wd, missile_state(wd).words, ship, w, image_hook());
+    return load_weapon(wd, missile_state(wd).words, ship, w, weapon_image(wd));
 }
 
 }  // namespace is::world

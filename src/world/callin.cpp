@@ -83,12 +83,8 @@ Point16 CallInHost::screen_to_world(std::int16_t sx, std::int16_t sy) {
     return Point16{sx, sy};
 }
 
-CallInWords& callin_words() {
-    static CallInWords w;
-    return w;
-}
-std::int16_t& CallInHost::called_in() { return callin_words().called_in; }
-void CallInHost::set_callin_frame(std::uint32_t frame) { callin_words().callin_frame = frame; }
+std::int16_t& CallInHost::called_in() { return words_.called_in; }
+void CallInHost::set_callin_frame(std::uint32_t frame) { words_.callin_frame = frame; }
 
 CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
                              const std::int16_t* team_table, std::int16_t current_crime) {
@@ -429,93 +425,87 @@ std::int16_t call_in(World& w, CallInHost& h, int ship, int kind, int msg, std::
 
 // ---- the program's call-in
 
-CallInLinks& callin_links() {
-    static CallInLinks l;
-    return l;
-}
-
 namespace {
 
 class LinkedCallInHost final : public CallInHost {
 public:
-    World* w = nullptr;
+    explicit LinkedCallInHost(World& w) : w_(w) {}
     shell::Rng& rng() override { return shell::game_rng(); }
     std::int16_t team(int design) override {
-        if (callin_links().team) return callin_links().team(design);
+        if (callin_links(w_).team) return callin_links(w_).team(design);
         // DGROUP:0x970a + 0xad·n, World::design_ratings[n].team (rating.h) [DESIGN: the port holds
         // designs 0 ... 7].
-        if (w && design >= 0 && design < kShipCount) return w->design_ratings[static_cast<std::size_t>(design)].team;
+        if (design >= 0 && design < kShipCount) return w_.design_ratings[static_cast<std::size_t>(design)].team;
         return 0;
     }
     void play(int id) override {
-        if (callin_links().play) return callin_links().play(id);
+        if (callin_links(w_).play) return callin_links(w_).play(id);
         todo("seg10:0x744c for the call-in", "seg10:0x744c");
     }
     void sound(int id, int pool, int rec, int mode) override {
-        if (callin_links().sound) return callin_links().sound(id, pool, rec, mode);
+        if (callin_links(w_).sound) return callin_links(w_).sound(id, pool, rec, mode);
         todo("seg10:0x754a for the call-in", "seg10:0x754a");
     }
     void music(int track, int flag) override {
-        if (callin_links().music) return callin_links().music(track, flag);
+        if (callin_links(w_).music) return callin_links(w_).music(track, flag);
         todo("seg10:0x7480 for the call-in", "seg10:0x7480");
     }
     void message(int recipient, int pool, int rec, int code) override {
-        if (callin_links().message) return callin_links().message(recipient, pool, rec, code);
+        if (callin_links(w_).message) return callin_links(w_).message(recipient, pool, rec, code);
         todo("seg3:0x6ec for the call-in", "seg3:0x6ec");
     }
     void purchases(int ship) override {
-        if (w) purchase_pass(*w, ship, 1);  // seg16:0x3784(k, 1) (roster.h)
+        purchase_pass(w_, ship, 1);  // seg16:0x3784(k, 1) (roster.h)
     }
     void entered(int ship) override {
-        if (sprite_links().ship_entered) return sprite_links().ship_entered(ship);
+        if (sprite_links(w_).ship_entered) return sprite_links(w_).ship_entered(ship);
         todo("seg12:0x2556 and seg7:0x13b2 for the call-in without the drawing side", "seg7:0x13b2");
     }
     void build_roster(int mode) override {
-        if (callin_links().build_roster) return callin_links().build_roster(mode);
+        if (callin_links(w_).build_roster) return callin_links(w_).build_roster(mode);
         todo("seg14:0x0(mode) for the call-in unbound (track ROSTER)", "seg14:0x0");
     }
     void info_paint_now() override {
-        if (callin_links().info_paint_now) return callin_links().info_paint_now();
+        if (callin_links(w_).info_paint_now) return callin_links(w_).info_paint_now();
         todo("seg11:0x238e(DGROUP:0xa7c, 0) for the call-in", "seg11:0x238e");
     }
     void ship_reaction(int ship, int pool, int rec, int kind) override {
-        if (callin_links().ship_reaction) return callin_links().ship_reaction(ship, pool, rec, kind);
+        if (callin_links(w_).ship_reaction) return callin_links(w_).ship_reaction(ship, pool, rec, kind);
         todo("seg4:0x8346 for the call-in", "seg4:0x8346");
     }
     Point16 screen_to_world(std::int16_t sx, std::int16_t sy) override {
-        if (callin_links().screen_to_world) return callin_links().screen_to_world(sx, sy);
+        if (callin_links(w_).screen_to_world) return callin_links(w_).screen_to_world(sx, sy);
         return CallInHost::screen_to_world(sx, sy);
     }
-    std::uint32_t now() override { return callin_links().now ? callin_links().now() : 0u; }
-    std::uint32_t frames() override { return callin_links().frames ? callin_links().frames() : 0u; }
+    std::uint32_t now() override { return callin_links(w_).now ? callin_links(w_).now() : 0u; }
+    std::uint32_t frames() override { return callin_links(w_).frames ? callin_links(w_).frames() : 0u; }
     std::int16_t& called_in() override {
-        if (callin_links().called_in)
-            if (std::int16_t* p = callin_links().called_in()) return *p;
+        if (callin_links(w_).called_in)
+            if (std::int16_t* p = callin_links(w_).called_in()) return *p;
         return CallInHost::called_in();
     }
     void set_callin_frame(std::uint32_t frame) override {
-        if (callin_links().callin_frame)
-            if (std::uint32_t* p = callin_links().callin_frame()) {
+        if (callin_links(w_).callin_frame)
+            if (std::uint32_t* p = callin_links(w_).callin_frame()) {
                 *p = frame;
                 return;
             }
         CallInHost::set_callin_frame(frame);
     }
     void todo(const std::string& what, const char* address) override {
-        if (callin_links().todo) callin_links().todo(what, address);
+        if (callin_links(w_).todo) callin_links(w_).todo(what, address);
     }
+
+private:
+    World& w_;
 };
 
 }  // namespace
 
-CallInHost& linked_callin_host(World& w) {
-    static LinkedCallInHost h;
-    h.w = &w;
-    return h;
-}
+std::unique_ptr<CallInHost> make_callin_host(World& w) { return std::make_unique<LinkedCallInHost>(w); }
 
 std::int16_t call_in_program(World& w, int ship, int kind, int msg) {
-    CallInLinks& l = callin_links();
+    CallInLinks& l = callin_links(w);
     std::int16_t* table = l.team_table ? l.team_table() : nullptr;
     const std::int16_t current_crime = l.current_crime ? l.current_crime() : std::int16_t{0};
     std::uint32_t* due = l.music_due ? l.music_due() : nullptr;

@@ -320,7 +320,7 @@ void use_weapon(UpdateCtx& c, World& w, GunHost& h, std::int16_t weapon, int poo
     switch (weapon) {
     case kWeaponFireballs:
     case kWeaponSnowballs:
-        h.ball(pool, rec, obj(w, pool, rec).frame, life, weapon);  // [BYTES seg12:0x6e17-0x6e5e]
+        h.ball(w, pool, rec, obj(w, pool, rec).frame, life, weapon);  // [BYTES seg12:0x6e17-0x6e5e]
         break;
     case 1:
     case 2:
@@ -328,7 +328,7 @@ void use_weapon(UpdateCtx& c, World& w, GunHost& h, std::int16_t weapon, int poo
     case 3:
     case 23:
     case 13:
-        h.other_weapon(weapon, pool, rec);  // [BYTES seg12:0x6e60-0x6ecc]
+        h.other_weapon(w, weapon, pool, rec);  // [BYTES seg12:0x6e60-0x6ecc]
         break;
     default:
         break;
@@ -485,16 +485,16 @@ bool GunHost::launched(const World& w, int weapon) { return missile_state(w).wor
 void GunHost::launch(UpdateCtx& c, World& w, int weapon, int pool, int rec) {
     // seg11:0x7c12(weapon, pool, rec) in push order is missile.h launch(s = rec, pool, w), as the
     // ships' seg11:0x7c12(w, 14, s) (pilot_steer.h).
-    MissileCtx mc{w, c.flight.g, missile_state(w), linked_missile_host(), c.flight.rng};
+    MissileCtx mc{w, c.flight.g, missile_state(w), linked_missile_host(w), c.flight.rng};
     ::is::world::launch(mc, rec, pool, weapon);
 }
 
-void GunHost::ball(int pool, int rec, int heading, int life, int kind) {
-    linked_missile_host().pool5_shot(pool, rec, heading, life, kind);
+void GunHost::ball(World& w, int pool, int rec, int heading, int life, int kind) {
+    linked_missile_host(w).pool5_shot(pool, rec, heading, life, kind);
 }
 
-void GunHost::other_weapon(int weapon, int pool, int rec) {
-    MissileHost& m = linked_missile_host();
+void GunHost::other_weapon(World& w, int weapon, int pool, int rec) {
+    MissileHost& m = linked_missile_host(w);
     switch (weapon) {
     case 1: m.ring_of_death(pool, rec); break;              // seg11:0x8a42(pool, rec)
     case 2:
@@ -529,11 +529,6 @@ std::int16_t GunHost::race_fire_range(UpdateCtx& c, World& w, int r) {
     return 0;
 }
 
-GunHost& default_gun_host() {
-    static GunHost h;
-    return h;
-}
-
 // ---- seg12:0x5636
 
 void move_gun_hazard(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
@@ -565,7 +560,10 @@ void move_gun_hazard(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
     collide_gun(c, w, r);  // 8.
 }
 
-void move_gun_hazard(UpdateCtx& c, World& w, int r) { move_gun_hazard(c, w, w.gun_words, default_gun_host(), r); }
+void move_gun_hazard(UpdateCtx& c, World& w, int r) {
+    GunHost h;
+    move_gun_hazard(c, w, w.gun_words, h, r);
+}
 
 // ---- seg12:0x6706
 

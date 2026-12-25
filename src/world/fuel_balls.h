@@ -215,7 +215,7 @@ void pool5_wave_start(Pools& p, int pool5, CollideGlobals* c);
 // The program's pool-5 tables for the routines that run outside a frame host (the set-up's
 // placement): the program registers its collision words (flight_hooks.h collide_globals());
 // unregistered, null [DESIGN].
-void set_pool5_tables(std::function<CollideGlobals*()> f);
-CollideGlobals* pool5_tables();
+void set_pool5_tables(World& w, std::function<CollideGlobals*()> f);
+CollideGlobals* pool5_tables(const World& w);
 
 }  // namespace is::world

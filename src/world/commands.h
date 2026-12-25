@@ -65,7 +65,7 @@ public:
     virtual ~CommandHost() = default;
     // seg13:0x4eec(s, v), cdecl: raises ship word +0x82 towards 1000 (v > 0) or lowers it; what the word
     // stands for is [OPEN].
-    virtual void seg13_4eec(int ship, int v);
+    virtual void seg13_4eec(World& w, int ship, int v);
     // The default calls missile.h missile_links().seg13_4eec, the program's binding.
     // seg13:0x2714(a, b, dt, ds, prop, kind), cdecl: the default is relations.h attitude_change
     // with the program's attitude_links().
@@ -137,23 +137,23 @@ void key_s(CommandCtx& c, bool ctrl, bool alt);  // seg11:0x7033
 struct CommandLinks {
     std::function<void(const std::function<void(CommandCtx&)>& f)> with_ctx;
 };
-CommandLinks& command_links();
+CommandLinks& command_links(World& w);
 
 // The keys on the program's World, for track KEYS (KeyActions).
-void command_key_a(bool ctrl, bool alt);
-void command_key_c(bool ctrl, bool alt);
-void command_key_d(bool ctrl, bool alt);
-void command_key_e(bool ctrl, bool alt);
-void command_key_f(bool ctrl, bool alt);
-void command_key_g(bool ctrl, bool alt);
-void command_key_s(bool ctrl, bool alt);
-void command_ctrl_h(int ship);  // ambulance.h AmbulanceHost::ctrl_h: seg13:0x81c2(ship)
-void command_alt_h(int ship);   // ambulance.h AmbulanceHost::alt_h: seg13:0x9ae8(ship)
+void command_key_a(World& w, bool ctrl, bool alt);
+void command_key_c(World& w, bool ctrl, bool alt);
+void command_key_d(World& w, bool ctrl, bool alt);
+void command_key_e(World& w, bool ctrl, bool alt);
+void command_key_f(World& w, bool ctrl, bool alt);
+void command_key_g(World& w, bool ctrl, bool alt);
+void command_key_s(World& w, bool ctrl, bool alt);
+void command_ctrl_h(World& w, int ship);  // ambulance.h AmbulanceHost::ctrl_h: seg13:0x81c2(ship)
+void command_alt_h(World& w, int ship);   // ambulance.h AmbulanceHost::alt_h: seg13:0x9ae8(ship)
 // The other callers' entries on the program's World.
-void command_challenge(int ship);              // seg13:0x915c (CollideHost::challenge_command, seg4:0x66e3)
-void command_capture(int ship);                // seg13:0x9ce0 (PilotHost::capture_command, seg4:0x446e)
-void command_defenders_return(int ship);       // seg13:0x9ae8 (PilotHost::defenders_return)
-void command_request_reply();                  // seg13:0xa65a (PilotHost::command_report)
-void command_send_defenders(int i, int pool, int rec);  // seg13:0x9a18 (PilotHost::send_defenders)
+void command_challenge(World& w, int ship);         // seg13:0x915c (CollideHost::challenge_command, seg4:0x66e3)
+void command_capture(World& w, int ship);           // seg13:0x9ce0 (PilotHost::capture_command, seg4:0x446e)
+void command_defenders_return(World& w, int ship);  // seg13:0x9ae8 (PilotHost::defenders_return)
+void command_request_reply(World& w);               // seg13:0xa65a (PilotHost::command_report)
+void command_send_defenders(World& w, int i, int pool, int rec);  // seg13:0x9a18 (PilotHost::send_defenders)
 
 }  // namespace is::world

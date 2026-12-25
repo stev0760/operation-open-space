@@ -104,7 +104,6 @@ struct BlockRig {
             hazard_entry(w, k).class_id() = -1;
         }
         for (int k = 2; k < records; ++k) make_block(k);
-        set_wave_blitter(nullptr);
     }
     ObjectRecord& rec(int k) { return w.pools.rec(kPoolGatePosts, k); }
     void make_block(int k) {

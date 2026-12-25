@@ -175,7 +175,8 @@ struct KeyLinks {
     // seg13:0x563c(ctrl, alt): the watch window key W (any modifier) [BYTES seg11:0x7127-0x712b].
     std::function<void(bool ctrl, bool alt)> watch;
 };
-KeyLinks& key_links();
+KeyLinks& key_links(World& w);
+const KeyLinks& key_links(const World& w);
 
 // Messages the switch tests (Win16 and Win32 share the numbers).
 constexpr std::uint32_t kWmKeyDown = 0x100;
@@ -248,8 +249,8 @@ public:
     virtual void strategy_line(const std::string& text) { (void)text; }
 };
 // The program's SystemsHost (src/hud/wave_win32.cpp sets it); a do-nothing host before.
-SystemsHost& systems_host();
-void set_systems_host(SystemsHost* h);
+SystemsHost& systems_host(World& w);
+void set_systems_host(World& w, SystemsHost* h);
 
 // DGROUP:0x9522: 1 at a shield raise, -1 at a lower (seg11:0x4b74, seg11:0x4bb4); its readers
 // are [OPEN] for this track.

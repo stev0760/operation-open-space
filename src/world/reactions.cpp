@@ -221,8 +221,8 @@ void reactions(CommandCtx& c, int i) {
     }
 }
 
-void command_reactions(int i) {
-    if (command_links().with_ctx) return command_links().with_ctx([&](CommandCtx& c) { reactions(c, i); });
+void command_reactions(World& w, int i) {
+    if (command_links(w).with_ctx) return command_links(w).with_ctx([&](CommandCtx& c) { reactions(c, i); });
     base::guard_todo_site("the reactions to other ships", "seg13:0x7ba2");
 }
 

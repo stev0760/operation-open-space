@@ -110,7 +110,8 @@ TEST_CASE("sheet: a rendered build keeps the copy and the request, and writes th
 TEST_CASE("sheet: seg10:0x533a loads one weapon, the animation-4 sheet through seg10:0x4412") {
     RecordingBlitter out;
     ImageSlotTable images{};
-    Pools pools;
+    World w;
+    Pools& pools = w.pools;
     WeaponWords words;
     // Weapon 10 (REAR-DEPLOYED MINES): W+0x06 = 4, graphic 150, n = 6 [BYTES seg10:0x27f8 seg10:0x27ad].
     words.set_word(10, ww::kKind, 1);
@@ -126,7 +127,7 @@ TEST_CASE("sheet: seg10:0x533a loads one weapon, the animation-4 sheet through s
         k_seen = k, pool_seen = pool, id_seen = id, n_seen = n;
         return DcId{0x77};
     };
-    CHECK(load_weapon_sheet(out, images, pools, words, 10, 0, 1, fixed_render(23, 23), anim4));
+    CHECK(load_weapon_sheet(w, out, images, pools, words, 10, 0, 1, fixed_render(23, 23), anim4));
     CHECK(calls == 1);
     CHECK(k_seen == 0x30);
     CHECK(pool_seen == 6);
@@ -136,10 +137,10 @@ TEST_CASE("sheet: seg10:0x533a loads one weapon, the animation-4 sheet through s
     CHECK(words.word(10, ww::kSlot) == 0x30);
     // Without a renderer the slot stays empty.
     ImageSlotTable empty{};
-    CHECK_FALSE(load_weapon_sheet(out, empty, pools, words, 10, 0, 1, fixed_render(23, 23)));
+    CHECK_FALSE(load_weapon_sheet(w, out, empty, pools, words, 10, 0, 1, fixed_render(23, 23)));
     CHECK(empty[0x30] == 0);
     // The ship renderer for the others, into the next empty slot.
-    CHECK(load_weapon_sheet(out, images, pools, words, 8, 0, 1, fixed_render(23, 23), anim4));
+    CHECK(load_weapon_sheet(w, out, images, pools, words, 8, 0, 1, fixed_render(23, 23), anim4));
     CHECK(images[0x31] != 0);
     CHECK(calls == 1);
     // build_weapon_sheets runs the same for each slot l < +0xcb.
@@ -150,7 +151,7 @@ TEST_CASE("sheet: seg10:0x533a loads one weapon, the animation-4 sheet through s
     ImageSlotTable fresh{};
     words.set_word(8, ww::kSlot, 0);  // W(w)-4 from the loads above would make seg10:0x533a reuse slot 0x30
     words.set_word(10, ww::kSlot, 0);
-    CHECK(build_weapon_sheets(out, fresh, pools, words, s, 0, 1, fixed_render(23, 23), anim4) == 2);
+    CHECK(build_weapon_sheets(w, out, fresh, pools, words, s, 0, 1, fixed_render(23, 23), anim4) == 2);
     CHECK(k_seen == 0x31);
 }
 
@@ -296,16 +297,14 @@ TEST_CASE("sheet: the program's seg14:0x11a8 for seg16:0x3468(i, 3) after a visi
     r.w.roster.assign(1, RosterRecord{});
     ShipRecord& s = r.w.ship(0);
     s.roster_index = 0;
-    SpriteLinks saved = sprite_links();
-    Blitter* saved_blitter = wave_blitter();
     std::vector<std::string> todos;
-    sprite_links().images = [&r]() -> ImageSlotTable* { return &r.images; };
-    sprite_links().render = fixed_render(651, 157);
-    sprite_links().todo = [&todos](const std::string& what, const char*) { todos.push_back(what); };
-    set_wave_blitter(&r.out);
-    CHECK(sheet_dc_program(0));
-    CHECK(sheet_dc_word_program(0) == 0x50);
-    CHECK_FALSE(sheet_dc_program(1));
+    sprite_links(r.w).images = [&r]() -> ImageSlotTable* { return &r.images; };
+    sprite_links(r.w).render = fixed_render(651, 157);
+    sprite_links(r.w).todo = [&todos](const std::string& what, const char*) { todos.push_back(what); };
+    set_wave_blitter(r.w, &r.out);
+    CHECK(sheet_dc_program(r.w, 0));
+    CHECK(sheet_dc_word_program(r.w, 0) == 0x50);
+    CHECK_FALSE(sheet_dc_program(r.w, 1));
     // The visit cleared +0xac (seg16:0x3621): the build renders into a new image of the slot, the
     // roster bytes +0x7a/+0x7b get the side and gap, and the wing bytes are 1 again.
     s.wing0 = 0;
@@ -319,11 +318,9 @@ TEST_CASE("sheet: the program's seg14:0x11a8 for seg16:0x3468(i, 3) after a visi
     CHECK(s.wing1 == 1);
     CHECK(todos.empty());
     // Without the drawing side: a todo, nothing built.
-    sprite_links().images = nullptr;
+    sprite_links(r.w).images = nullptr;
     build_sheet_program(r.w, 0);
     CHECK(todos.size() == 1);
-    set_wave_blitter(saved_blitter);
-    sprite_links() = saved;
 }
 
 TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the muzzles (M4 s5 fixer)") {

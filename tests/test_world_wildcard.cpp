@@ -29,7 +29,7 @@ public:
     std::vector<std::tuple<int, int, int, int>> erased;
     std::vector<int> pictures;
     std::int16_t height = 23;
-    void erase(int x, int y, int w, int h) override { erased.emplace_back(x, y, w, h); }
+    void erase(World&, int x, int y, int w, int h) override { erased.emplace_back(x, y, w, h); }
     std::int16_t fruit_image(int id) override {
         pictures.push_back(id);
         return height;
@@ -188,7 +188,7 @@ TEST_CASE("wildcard: the gate: a ship needs weapon 13 or 23 in slots 1 ... +0xcb
 TEST_CASE("wildcard: seg12:0x6a60 on a pool-6 record: the entry's age = W(weapon)+0x1e, weapon -1, five puffs [BYTES seg12:0x6ac5-0x6b0e] (verified claim 43, O14)") {
     WildRig r;
     r.missile(3, kWeaponFruit, 8100, 8000, 50);
-    set_weapon_words([&r](int w, int off) { return r.W.word(w, off); });
+    missile_state(r.w).words = r.W;
     std::vector<std::tuple<int, int, int>> puffs;
     std::vector<std::tuple<int, int, int, int>> erased;
     PodDestroyOut d;
@@ -198,7 +198,6 @@ TEST_CASE("wildcard: seg12:0x6a60 on a pool-6 record: the entry's age = W(weapon
     r.w.W = 640;
     r.w.H = 480;
     pod_destroyed(r.w, kPoolMissiles, 3, d);
-    set_weapon_words({});
     CHECK(r.w.pools.missile(3).age == 50);
     CHECK(r.w.pools.missile(3).weapon == -1);
     CHECK(puffs == std::vector<std::tuple<int, int, int>>(5, {kPoolMissiles, 3, 1}));

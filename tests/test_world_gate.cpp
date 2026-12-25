@@ -101,7 +101,6 @@ struct GateRig {
         wg.gate_dc = 0x150;
         wg.out_sign = 0x151;
         wg.brushes = true;  // the ids above stand
-        set_wave_blitter(nullptr);
     }
     ObjectRecord& post(int k) { return w.pools.rec(kPoolGatePosts, k); }
     std::vector<BlitCall> window_calls() const {

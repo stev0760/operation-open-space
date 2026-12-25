@@ -96,11 +96,6 @@ std::int16_t team_word(const World& w, int x, int y) {
     return in_team_table(x, y) ? roster_words(w).team_table[static_cast<std::size_t>(8 * x + y)] : std::int16_t{0};
 }
 
-AttitudeOut& attitude_links() {
-    static AttitudeOut o;
-    return o;
-}
-
 // ---- seg13:0x2688
 
 std::int16_t relation(const World& w, int a, int b) {
@@ -263,7 +258,7 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
 }
 
 void attitude_change(World& w, int a, int b, int dt, int ds, int prop, int kind) {
-    attitude_change(w, attitude_links(), a, b, dt, ds, prop, kind);
+    attitude_change(w, attitude_links(w), a, b, dt, ds, prop, kind);
 }
 
 // ---- seg4:0x7d36

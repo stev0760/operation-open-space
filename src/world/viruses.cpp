@@ -92,33 +92,23 @@ void virus_spin(ObjectRecord& v) {
 
 // ---- VirusHost's defaults
 
-bool VirusHost::shown(int pool, int rec) {
-    if (virus_links().shown) return virus_links().shown(pool, rec);
+bool VirusHost::shown(World& w, int pool, int rec) {
+    if (virus_links(w).shown) return virus_links(w).shown(pool, rec);
     static LogOnce once;
     guard_todo(once, "the target-display test for a virus (unbound): 0", "seg13:0x59e8");
     return false;
 }
 
-LightningHost& VirusHost::lightning() { return linked_lightning_host(); }
+LightningHost& VirusHost::lightning(World& w) { return linked_lightning_host(w); }
 BoltState& VirusHost::bolt(World& w) { return bolt_state(w); }
 
 StrikeOutcome VirusHost::strike(UpdateCtx& c, World& w, int i, int tpool, int trec) {
-    LightningCtx lc{w, bolt(w), lightning(), c.flight.rng, missile_state(w).words};
+    LightningCtx lc{w, bolt(w), lightning(w), c.flight.rng, missile_state(w).words};
     lc.now = c.flight.g.now;     // DGROUP:0x1e50
     lc.out = c.host.blitter();   // the window DC DGROUP:0x13dc
     lc.collider_pool = &c.f.collider_pool;  // the strike sets DGROUP:0x943a / 0x943c before its dispatch
     lc.collider_rec = &c.f.collider_rec;  //   [BYTES seg11:0xa3f2 seg11:0xa3f9]
     return lightning_strike(lc, kPool9, i, tpool, trec);
-}
-
-VirusLinks& virus_links() {
-    static VirusLinks l;
-    return l;
-}
-
-VirusHost& linked_virus_host() {
-    static VirusHost h;  // the defaults read virus_links() themselves
-    return h;
 }
 
 // ---- seg12:0x532c
@@ -146,7 +136,7 @@ void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h) {
                 V.charge = static_cast<std::uint8_t>(V.charge + 1u);
         }
         // 2. The spin, on screen or shown in a target display [BYTES seg12:0x5500-0x5582].
-        if (pools.rec(kPool9, i).on_screen != 0 || h.shown(kPool9, i)) virus_spin(pools.rec(kPool9, i));
+        if (pools.rec(kPool9, i).on_screen != 0 || h.shown(w, kPool9, i)) virus_spin(pools.rec(kPool9, i));
         // 3. The move [BYTES seg12:0x5588-0x5597]
         if (pools.rec(kPool9, i).on_screen == 0) {
             // Off screen: three steps on every third frame (`mov cx, 3; cdq; idiv cx; or dx, dx`)
@@ -188,7 +178,10 @@ void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h) {
     if (pools.in_use(kPool9) != 0 && recharge_due(s, now)) s.recharge_due = now + kVirusRechargeMs;
 }
 
-void move_viruses(UpdateCtx& c, World& w) { move_viruses(c, w, virus_state(w), linked_virus_host()); }
+void move_viruses(UpdateCtx& c, World& w) {
+    VirusHost h;  // the defaults read virus_links() themselves
+    move_viruses(c, w, virus_state(w), h);
+}
 
 // ---- seg10:0x58ce
 

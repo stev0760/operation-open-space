@@ -21,11 +21,6 @@ namespace is::world {
 
 using briefing::FArg;
 
-VisitLinks& visit_links() {
-    static VisitLinks l;
-    return l;
-}
-
 VisitLayout visit_layout(int W, int client_h, int play_h) {
     VisitLayout l;
     const int H = client_h;  // DGROUP:0x10 [BYTES seg16:0x1fbc seg16:0x1ff5]

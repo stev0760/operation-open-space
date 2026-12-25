@@ -233,8 +233,8 @@ std::int16_t weapon_sheet_sel(int quick, int state, std::uint32_t frames) {
     return quick == 2 ? 1 : 0;                                              // [BYTES seg10:0x53d7-0x53de]
 }
 
-bool load_weapon_sheet(Blitter& out, ImageSlotTable& images, Pools& pools, WeaponWords& words, int w, int sel,
-                       int size_level, const SheetRenderer& render, const Anim4Renderer& anim4) {
+bool load_weapon_sheet(const World& world, Blitter& out, ImageSlotTable& images, Pools& pools, WeaponWords& words,
+                       int w, int sel, int size_level, const SheetRenderer& render, const Anim4Renderer& anim4) {
     const WeaponSlotChoice ch = weapon_image_slot(words, images, pools, w);  // [BYTES seg10:0x533a-0x5445]
     if (!ch.load || ch.slot < 0 || ch.slot >= kImageSlots) return false;
     std::uint16_t& slot = images[static_cast<std::size_t>(ch.slot)];
@@ -242,7 +242,7 @@ bool load_weapon_sheet(Blitter& out, ImageSlotTable& images, Pools& pools, Weapo
     if (words.word(w, ww::kAnim) == 4) {
         // seg10:0x4412(k, 6, W(w)-2, W(w)+0x26) into the empty slot [BYTES seg10:0x5449-0x5461]
         if (!anim4) {
-            sheet_todo("the animation-4 weapon sheet of weapon " + std::to_string(w), "seg10:0x4412");
+            sheet_todo(world, "the animation-4 weapon sheet of weapon " + std::to_string(w), "seg10:0x4412");
             return false;
         }
         slot = anim4(ch.slot, kPoolMissiles, words.word(w, ww::kGraphic), words.word(w, ww::kFrames));
@@ -279,8 +279,8 @@ bool load_weapon_sheet(Blitter& out, ImageSlotTable& images, Pools& pools, Weapo
     return slot != 0;
 }
 
-int build_weapon_sheets(Blitter& out, ImageSlotTable& images, Pools& pools, WeaponWords& words,
-                        const ShipRecord& ship, int sel, int size_level,
+int build_weapon_sheets(const World& world, Blitter& out, ImageSlotTable& images, Pools& pools,
+                        WeaponWords& words, const ShipRecord& ship, int sel, int size_level,
                         const SheetRenderer& render, const Anim4Renderer& anim4) {
     int filled = 0;
     // l = 0 ... (int8) byte +0xcb - 1 [BYTES seg14:0x13f3-0x1425]
@@ -288,7 +288,8 @@ int build_weapon_sheets(Blitter& out, ImageSlotTable& images, Pools& pools, Weap
     for (int l = 0; l < n; ++l) {
         const int w = ship_sb(ship, pw::kWeapon0 + l);
         if (words.word(w, ww::kKind) == 0) continue;  // [BYTES seg14:0x1407]
-        if (load_weapon_sheet(out, images, pools, words, w, sel, size_level, render, anim4)) ++filled;  // seg10:0x533a
+        // seg10:0x533a
+        if (load_weapon_sheet(world, out, images, pools, words, w, sel, size_level, render, anim4)) ++filled;
     }
     return filled;
 }
@@ -575,11 +576,6 @@ void ship_flame_tail(World& w, Blitter& out, const ImageSlotTable& images, int i
     if (SheetPixels* c = sheet_copy(w, i)) apply_flame_pastes(*c, st, p);  // the copy in step [DESIGN]
 }
 
-SpriteLinks& sprite_links() {
-    static SpriteLinks l;
-    return l;
-}
-
 // ---- the port's copy of each ship's sheet, the wing cut and the shield (M4 s5 SHEET)
 
 SheetPixels* sheet_copy(World& w, int i) {
@@ -752,7 +748,7 @@ std::vector<std::uint8_t> wing_cut_ship(World& w, Blitter* out, const ImageSlotT
     std::vector<std::uint8_t> cell;
     SheetPixels* c = sheet_copy(w, i);
     if (!c) {
-        sheet_todo("the wing cut on a ship without a sheet copy", "ISPACE.DLL seg5:0x11a4");
+        sheet_todo(w, "the wing cut on a ship without a sheet copy", "ISPACE.DLL seg5:0x11a4");
         return cell;
     }
     // The flag's copy first [BYTES ISPACE.DLL seg5:0x11f6-0x1276], then the cut of row 0
@@ -771,7 +767,7 @@ void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, 
     if (!ship_ok(i) || i >= w.pools.records(w.roles.ships)) return;  // [DESIGN] bounds
     const SheetRequest* rq = sheet_request(w, i);
     if (!rq || !render) {
-        sheet_todo("the shield's quick cells without a sheet request or renderer", "seg10:0x7328");
+        sheet_todo(w, "the shield's quick cells without a sheet request or renderer", "seg10:0x7328");
         return;
     }
     // The 11 words of seg11:0x4be4-0x4c37 (s5-sheet-verify.md claims 22, 23).
@@ -789,7 +785,7 @@ void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, 
     // colour table into scheme row 12 of DGROUP:0x117c / 0x1cdc; no ramp the port allocates
     // reads row 12, and the copy is not ported [BYTES ISPACE.DLL seg6:0x55e8 seg5:0x2810-0x288a]
     // (s5-sheet.md 4; review L15) [OPEN].
-    sheet_todo("ordinal 17's colour-table copy into scheme row 12 (ISPACE.DLL DGROUP:0x15a)",
+    sheet_todo(w, "ordinal 17's colour-table copy into scheme row 12 (ISPACE.DLL DGROUP:0x15a)",
                "ISPACE.DLL seg5:0x2810");
     const int slot = kShipImageSlotBase + i;  // DGROUP:0x3a38[i] [BYTES seg11:0x4bed]
     const DcId dc = images[static_cast<std::size_t>(slot)];
@@ -825,38 +821,38 @@ void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, 
 
 namespace {
 
-ImageSlotTable* program_images() { return sprite_links().images ? sprite_links().images() : nullptr; }
+ImageSlotTable* program_images(const World& w) { return sprite_links(w).images ? sprite_links(w).images() : nullptr; }
 
 }  // namespace
 
-void sheet_todo(const std::string& what, const char* address) {
-    if (sprite_links().todo) sprite_links().todo(what, address);
+void sheet_todo(const World& w, const std::string& what, const char* address) {
+    if (sprite_links(w).todo) sprite_links(w).todo(what, address);
 }
 
-bool sheet_dc_program(int i) { return sheet_dc_word_program(i) != 0; }
+bool sheet_dc_program(const World& w, int i) { return sheet_dc_word_program(w, i) != 0; }
 
-std::int16_t sheet_dc_word_program(int i) {
-    const ImageSlotTable* im = program_images();
+std::int16_t sheet_dc_word_program(const World& w, int i) {
+    const ImageSlotTable* im = program_images(w);
     const int slot = kShipImageSlotBase + i;
     if (!im || !ship_ok(i) || slot >= kImageSlots) return 0;
     return static_cast<std::int16_t>((*im)[static_cast<std::size_t>(slot)]);  // DGROUP:0x3a38 + 2i
 }
 
 void build_sheet_program(World& w, int i) {
-    Blitter* out = wave_blitter();
-    ImageSlotTable* im = program_images();
+    Blitter* out = wave_blitter(w);
+    ImageSlotTable* im = program_images(w);
     const SheetRequest* rq = sheet_request(w, i);
-    if (!out || !im || !rq || !sprite_links().render || !ship_ok(i) || i >= w.pools.records(w.roles.ships)) {
+    if (!out || !im || !rq || !sprite_links(w).render || !ship_ok(i) || i >= w.pools.records(w.roles.ships)) {
         // The wave set-up's seg16:0x3784(i, 1) reaches it before the placement's first build
         // (src/hud/wave_win32.cpp build_player_sheet stands for seg14:0x0's build) [DESIGN].
-        sheet_todo("seg16:0x3468(i, 3)'s seg14:0x11a8 before the first build or without the drawing side",
+        sheet_todo(w, "seg16:0x3468(i, 3)'s seg14:0x11a8 before the first build or without the drawing side",
                    "seg14:0x11a8");
         return;
     }
     SheetRequest req = *rq;
     req.shp_loaded = false;  // DGROUP:0x95a6 = 0 in the visit [ORACLE core-0006]
     ShipRecord& S = w.ship(i);
-    const SheetBuild b = build_ship_sheet(w, *out, *im, S, i, req, sprite_links().render);
+    const SheetBuild b = build_ship_sheet(w, *out, *im, S, i, req, sprite_links(w).render);
     if (b.rendered) {
         // [BYTES seg14:0x12f5-0x134d]
         if (b.to_object) {
@@ -872,18 +868,18 @@ void build_sheet_program(World& w, int i) {
     // seg10:0x533a for the ship's weapons [BYTES seg14:0x13f3-0x1425]; the visit's screen state
     // is not 1, so `sel` is INI `Quick` = 2 only (weapon_sheet_sel) and the kept request's `sel`
     // stands for it [DESIGN].
-    build_weapon_sheets(*out, *im, w.pools, missile_state(w).words, S, req.sel, req.size_level,
-                        sprite_links().render, sprite_links().anim4);
+    build_weapon_sheets(w, *out, *im, w.pools, missile_state(w).words, S, req.sel, req.size_level,
+                        sprite_links(w).render, sprite_links(w).anim4);
 }
 
 void shield_render_program(World& w, int i) {
-    Blitter* out = wave_blitter();
-    ImageSlotTable* im = program_images();
+    Blitter* out = wave_blitter(w);
+    ImageSlotTable* im = program_images(w);
     if (!out || !im) {
-        sheet_todo("the shield's quick cells without the drawing side", "seg10:0x7328");
+        sheet_todo(w, "the shield's quick cells without the drawing side", "seg10:0x7328");
         return;
     }
-    shield_render(*out, *im, w, i, sprite_links().quick);
+    shield_render(*out, *im, w, i, sprite_links(w).quick);
 }
 
 void recut_lost_wings(World& w, int i) {
@@ -901,7 +897,7 @@ void recut_lost_wings(World& w, int i) {
         // seg9:0x6890 seg8:0x2d23-0x2d27] (M4 s5 fixer, review L13).
         const int cut = wing_tear_head(w, S, side, w.clock, kShpBlockLoaded, w.size);
         const ObjectRecord& o = w.ship_object(i);
-        wing_cut_ship(w, wave_blitter(), program_images(), i, cut != 0, o.size, design_words(w, n).wing_band, o.gap,
+        wing_cut_ship(w, wave_blitter(w), program_images(w), i, cut != 0, o.size, design_words(w, n).wing_band, o.gap,
                       o.frame, false);  // ordinal 15, flag 0 [BYTES seg8:0x343d-0x3482]
     }
 }

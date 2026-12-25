@@ -33,7 +33,7 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
         // Every other case, a player served with DGROUP:0x951a != 0 included (claim 52a as
         // corrected): seg16:0x32a0 [BYTES seg7:0x60b] (M4 s3 AMBFLIGHT).
         AmbulanceCtx ac{w, c.amb ? *c.amb : ambulance_state(w), now,
-                        c.amb_host ? *c.amb_host : linked_ambulance_host()};
+                        c.amb_host ? *c.amb_host : linked_ambulance_host(w)};
         ambulance_drop(ac);
     }
     // DGROUP:0x1e80 [BYTES seg7:0x610-0x705].
@@ -52,7 +52,7 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
         if (w.hall_of_justice != 0) {
             // State 8 with DGROUP:0x929c = 0 and the state-8 frame; DGROUP:0x1e80 stays set
             // [BYTES seg7:0x659 seg7:0x667].
-            c.host.hall_of_justice();
+            c.host.hall_of_justice(w);
             return DeadlineResult::kEndPass;
         }
         if (c.setup) wave0_followups(w, *c.setup);  // seg9:0x2828's head [BYTES seg7:0x66a]
@@ -94,7 +94,7 @@ void wave_over(WaveEndCtx& c) {
     if (w.kind == 6) c.host.race_credit();  // [BYTES seg9:0x6be3] [OPEN M6]
     if (w.hall_of_justice != 0) {  // [BYTES seg9:0x6c5b]
         c.s.set(shell::kJustice);  // DGROUP:0x90f4 = 8 [BYTES seg9:0x6c62]
-        c.host.hall_of_justice();  // DGROUP:0x929c = 0, seg16:0x6928(0) [BYTES seg9:0x6c6a seg9:0x6c6e]
+        c.host.hall_of_justice(w);  // DGROUP:0x929c = 0, seg16:0x6928(0) [BYTES seg9:0x6c6a seg9:0x6c6e]
         w.warrant = -1;            // [BYTES seg9:0x6c74]
         // Only a Terminator-class Enforcer (+0x5e = 0) ordered against the player is taken off;
         // the escort (class 1) keeps `alive` [BYTES seg9:0x6c7a-0x6cb3] (verified claim 9).
@@ -105,16 +105,6 @@ void wave_over(WaveEndCtx& c) {
         return;  // no seg9:0x6cc4 on this path [BYTES seg9:0x6cbc]
     }
     debrief_entry(c, 0);  // [BYTES seg9:0x6cb8]
-}
-
-std::function<void()>& hall_entry_slot() {
-    static std::function<void()> f;
-    return f;
-}
-
-std::function<void(shell::GameState&, int)>& debrief_entry_slot() {
-    static std::function<void(shell::GameState&, int)> f;
-    return f;
 }
 
 void free_wave_buffers(const World& w, WaveEndHost& host) {

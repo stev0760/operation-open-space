@@ -212,10 +212,10 @@ using Anim4Renderer = std::function<DcId(int k, int pool, int id, int n)>;
 // [BYTES seg10:0x4630-0x463d]: the port runs it here after the Anim4Renderer [DESIGN: the
 // renderer is the HUD's] (M4 s8 SIZE-SITES). True when it filled a slot. An empty `anim4`
 // leaves the slot empty and logs (sprite_links().todo) [DESIGN].
-bool load_weapon_sheet(Blitter& out, ImageSlotTable& images, Pools& pools, WeaponWords& words, int w, int sel,
-                       int size_level, const SheetRenderer& render, const Anim4Renderer& anim4 = {});
-int build_weapon_sheets(Blitter& out, ImageSlotTable& images, Pools& pools, WeaponWords& words,
-                        const ShipRecord& ship, int sel, int size_level,
+bool load_weapon_sheet(const World& world, Blitter& out, ImageSlotTable& images, Pools& pools, WeaponWords& words,
+                       int w, int sel, int size_level, const SheetRenderer& render, const Anim4Renderer& anim4 = {});
+int build_weapon_sheets(const World& world, Blitter& out, ImageSlotTable& images, Pools& pools,
+                        WeaponWords& words, const ShipRecord& ship, int sel, int size_level,
                         const SheetRenderer& render, const Anim4Renderer& anim4 = {});
 
 // seg16:0x3468(i, 3)'s sheet part: byte +0xac = 0 so the build renders [BYTES seg16:0x3621], the
@@ -373,8 +373,8 @@ void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, 
 // src/hud/wave_win32.cpp, and the Blitter wave_blitter() (M4 s5 SHEET)
 
 // DGROUP:0x3a38 + 2i != 0 (WorldPurchaseHost::on_sheet_dc) and the word itself (object +0x3a).
-bool sheet_dc_program(int i);
-std::int16_t sheet_dc_word_program(int i);
+bool sheet_dc_program(const World& w, int i);
+std::int16_t sheet_dc_word_program(const World& w, int i);
 // seg14:0x11a8(i) for seg16:0x3468(i, 3)'s path seg16:0x35db after a visit
 // (WorldPurchaseHost::on_build_sheet) [BYTES seg16:0x362b] (s5-sheet-verify.md claims 37-39):
 // build_ship_sheet with ship i's kept request, DGROUP:0x95a6 = 0 (no design tail), the
@@ -407,7 +407,7 @@ struct ShotState;
 //    fill_muzzles) [BYTES seg14:0xcdc seg14:0xce6 seg14:0xcf0].
 void placement_tail(World& w, int i, std::int16_t raw_side, ShotState& shots);
 // The todo log of the sheet side (SpriteLinks::todo; nothing when unset).
-void sheet_todo(const std::string& what, const char* address);
+void sheet_todo(const World& w, const std::string& what, const char* address);
 
 // ---- the thrust flame (M5 s2 FLAME; work/analysis/m5/s2-flame.md, verified in
 // s2-flame-verify.md)
@@ -570,6 +570,7 @@ struct SpriteLinks {
     Anim4Renderer anim4;
     std::function<void(const std::string& what, const char* address)> todo;
 };
-SpriteLinks& sprite_links();
+SpriteLinks& sprite_links(World& w);
+const SpriteLinks& sprite_links(const World& w);
 
 }  // namespace is::world

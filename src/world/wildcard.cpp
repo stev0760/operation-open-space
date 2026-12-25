@@ -19,8 +19,8 @@ std::int16_t raw_gap(int h) { return (h & 1) != 0 ? std::int16_t{5} : std::int16
 
 }  // namespace
 
-void WildcardHost::erase(int x, int y, int w, int h) {
-    if (Blitter* out = wave_blitter()) out->pat_blt(kDcWindow, x, y, w, h, kBlackness);
+void WildcardHost::erase(World& world, int x, int y, int w, int h) {
+    if (Blitter* out = wave_blitter(world)) out->pat_blt(kDcWindow, x, y, w, h, kBlackness);
 }
 
 std::int16_t WildcardHost::fruit_image(int id) {
@@ -30,31 +30,27 @@ std::int16_t WildcardHost::fruit_image(int id) {
     return k >= 0 && k < static_cast<int>(kFruitHeights.size()) ? kFruitHeights[ix(k)] : std::int16_t{0};
 }
 
-WildcardLinks& wildcard_links() {
-    static WildcardLinks l;
-    return l;
-}
-
 namespace {
 
 class LinkedWildcardHost final : public WildcardHost {
 public:
-    void erase(int x, int y, int w, int h) override {
-        if (wildcard_links().erase) return wildcard_links().erase(x, y, w, h);
-        WildcardHost::erase(x, y, w, h);
+    explicit LinkedWildcardHost(World& w) : w_(w) {}
+    void erase(World& world, int x, int y, int w, int h) override {
+        if (wildcard_links(w_).erase) return wildcard_links(w_).erase(x, y, w, h);
+        WildcardHost::erase(world, x, y, w, h);
     }
     std::int16_t fruit_image(int id) override {
-        if (wildcard_links().fruit_image) return wildcard_links().fruit_image(id);
+        if (wildcard_links(w_).fruit_image) return wildcard_links(w_).fruit_image(id);
         return WildcardHost::fruit_image(id);
     }
+
+private:
+    World& w_;
 };
 
 }  // namespace
 
-WildcardHost& linked_wildcard_host() {
-    static LinkedWildcardHost h;
-    return h;
-}
+std::unique_ptr<WildcardHost> make_wildcard_host(World& w) { return std::make_unique<LinkedWildcardHost>(w); }
 
 // ---------------------------------------------------------------- seg11:0x9078
 
@@ -99,7 +95,7 @@ void wildcard(World& w, const WaveGlobals& g, WeaponWords& W, shell::Rng& rng, W
         // seg11:0x943b-0x9458].
         {
             const ObjectRecord& M = p.rec(kPoolMissiles, m);
-            h.erase(M.scr_x, M.scr_y, M.size, M.size);
+            h.erase(w, M.scr_x, M.scr_y, M.size, M.size);
         }
         // [bp-0xc] = the old weapon, never read [BYTES seg11:0x945d-0x9461]. The live fruit e:
         // the last k < DGROUP:0x9412 with age > 0, below its lifetime and weapon 27 [BYTES
@@ -140,7 +136,7 @@ void wildcard(World& w, const WaveGlobals& g, WeaponWords& W, shell::Rng& rng, W
 }
 
 void wildcard(MissileCtx& c, int pool, int rec) {
-    wildcard(c.w, c.g, c.st.words, c.rng, linked_wildcard_host(), pool, rec);
+    wildcard(c.w, c.g, c.st.words, c.rng, linked_wildcard_host(c.w), pool, rec);
 }
 
 void render_fruit_image(Blitter& out, ImageSlotTable& images, DcId graphic, int h) {

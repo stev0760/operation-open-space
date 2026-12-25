@@ -18,7 +18,8 @@ namespace is::briefing {
 
 class GdiCanvas final : public Canvas {
 public:
-    explicit GdiCanvas(gfx::Gfx& gfx) : gfx_(gfx) {}
+    // `w` is the World whose image table gives the wave's pictures (slot_image).
+    GdiCanvas(gfx::Gfx& gfx, const world::World& w) : gfx_(gfx), w_(w) {}
     ~GdiCanvas() override;
 
     void black(int x, int y, int w, int h) override;
@@ -49,6 +50,7 @@ private:
     gfx::ImagePtr slot_image(int slot);
 
     gfx::Gfx& gfx_;
+    const world::World& w_;
     gfx::ImagePtr cells_;
     gfx::ImagePtr strip_;  // DGROUP:0x39e8[5]
     bool strip_tried_ = false;

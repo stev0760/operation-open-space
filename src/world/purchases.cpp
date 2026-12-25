@@ -426,10 +426,10 @@ void WorldPurchaseHost::build_sheet(int ship) {
 }
 bool WorldPurchaseHost::sheet_dc(int ship) {
     if (on_sheet_dc) return on_sheet_dc(ship);
-    return sheet_dc_program(ship);
+    return sheet_dc_program(w_, ship);
 }
 std::int16_t WorldPurchaseHost::sheet_dc_word(int ship) {
-    return sheet_dc_word_program(ship);  // DGROUP:0x3a38 + 2i, the DC (M4 s5 SHEET)
+    return sheet_dc_word_program(w_, ship);  // DGROUP:0x3a38 + 2i, the DC (M4 s5 SHEET)
 }
 void WorldPurchaseHost::designs_begin() { todo("the design table recompute", "seg14:0x3eda"); }
 void WorldPurchaseHost::designs_end() { todo("the design table recompute", "seg14:0x4074"); }

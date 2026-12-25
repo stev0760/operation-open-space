@@ -12,6 +12,7 @@
 #include "world/collide.h"
 #include "world/damage.h"
 #include "world/input.h"
+#include "world/missile.h"
 #include "world/shots.h"
 
 using namespace is::world;
@@ -421,10 +422,9 @@ TEST_CASE("shots: shot_view backs CollideHost::shot") {
     CHECK(v.y == 99);
     CHECK(v.owner_pool == 14);
     CHECK(h.shot(w, 9).owner_pool == -1);
-    set_weapon_words([](int w, int off) { return static_cast<std::int16_t>(w * 1000 + off); });
-    CHECK(h.weapon_end(w, 8) == 8000 + 0x24);  // W(8)+0x24
-    set_weapon_words(nullptr);
     CHECK(h.weapon_end(w, 8) == 0);
+    for (int off = 0; off < 0x4c; off += 2) missile_state(w).words.set_word(8, off, static_cast<std::int16_t>(8000 + off));
+    CHECK(h.weapon_end(w, 8) == 8000 + 0x24);  // W(8)+0x24
 }
 
 TEST_CASE("shots: the fire poll seg11:0x4db0") {

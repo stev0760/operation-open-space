@@ -109,11 +109,11 @@ public:
     virtual void launch(UpdateCtx& c, World& w, int weapon, int pool, int rec);
     // seg12:0x2db6(pool, rec, heading, life, kind), Pascal: the FIREBALL or SNOWBALL creator
     // (fuel_balls.h spawn_fuel_ball through linked_missile_host().pool5_shot).
-    virtual void ball(int pool, int rec, int heading, int life, int kind);
+    virtual void ball(World& w, int pool, int rec, int heading, int life, int kind);
     // The weapon use's other cases, which no class of the table reaches: 1 seg11:0x8a42 RING OF
     // DEATH, 2 and 15 seg11:0x947a, 3 seg11:0x9fdc, 13 seg11:0x9078 (linked_missile_host()'s
     // named calls) and 23 seg11:0x9daa (unported, logged once) [BYTES seg12:0x6e60-0x6ecc].
-    virtual void other_weapon(int weapon, int pool, int rec);
+    virtual void other_weapon(World& w, int weapon, int pool, int rec);
     // seg7:0x5b68(pool, rec, arg), cdecl: the frame host's puff.
     virtual void smoke(UpdateCtx& c, int pool, int rec, int arg);
     // The race rules (M6), each a logged stub naming its address [DESIGN] (ruling R3):
@@ -127,8 +127,6 @@ public:
     // or 0 with DGROUP:0x9eb5 != 0 [BYTES seg12:0x5fcb-0x608c]; the default answers 0.
     virtual std::int16_t race_fire_range(UpdateCtx& c, World& w, int r);
 };
-// The program's GunHost (its defaults read the program's tables).
-GunHost& default_gun_host();
 
 // ---- the routine and its steps
 
@@ -146,7 +144,7 @@ GunHost& default_gun_host();
 //  7. the draw from the entry's image slot, cell frame·(size + gap) + gap;
 //  8. the collision, on screen and not `collided`, or any race record.
 void move_gun_hazard(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r);
-// The same on the World's gun_words and default_gun_host().
+// The same on the World's gun_words and a GunHost of the defaults.
 void move_gun_hazard(UpdateCtx& c, World& w, int r);
 
 // seg12:0x6706(8, r) outside a race (Pascal `retf 4`) [BYTES seg12:0x674a-0x67da]: the nearest

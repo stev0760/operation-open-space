@@ -30,11 +30,6 @@ void todo(const std::string& what, const char* address) {
     if (base::guard_sink()) base::guard_sink()(what, address);
 }
 
-PurchasePass& purchase_fn() {
-    static PurchasePass f;
-    return f;
-}
-
 // The two class tables (claim 22): words DGROUP:0x952 + 2k and DGROUP:0x96c + 2k for k = 1 ... 10
 // [BYTES DGROUP:0x952 DGROUP:0x96c].
 constexpr std::int16_t kClassLo[11] = {0, 0, 28, 34, 40, 48, 55, 63, 70, 80, 97};
@@ -75,7 +70,7 @@ void wing_rebuild(World& w, int i) {
         todo("seg16:0x3468(i, 3)'s new body in the placement's fallback", "seg16:0x3547");
         return;
     }
-    if (design_special(w, i) == -1 && sheet_dc_program(i)) return;  // [BYTES seg16:0x3477-0x34a9]
+    if (design_special(w, i) == -1 && sheet_dc_program(w, i)) return;  // [BYTES seg16:0x3477-0x34a9]
     if (!object_ok(w, i)) return;
     ShipRecord& S = w.ship(i);
     ObjectRecord& o = w.ship_object(i);
@@ -85,7 +80,7 @@ void wing_rebuild(World& w, int i) {
     const std::int8_t wing1 = s8(S.wing1);
     S.wing0 = 0;                      // [BYTES seg16:0x3621]
     build_sheet_program(w, i);        // seg14:0x11a8 [BYTES seg16:0x362b]
-    o.src_dc = sheet_dc_word_program(i);  // [BYTES seg16:0x3631-0x3645]
+    o.src_dc = sheet_dc_word_program(w, i);  // [BYTES seg16:0x3631-0x3645]
     if (w.restored != 0) {            // DGROUP:0x92e4 [BYTES seg16:0x3649-0x365a]
         S.wing0 = lo8(wing0);
         S.wing1 = lo8(wing1);
@@ -626,10 +621,8 @@ bool placement_rebuilds_sheet(bool sheet_due, std::uint8_t new_body, std::int16_
     return !(special == -1 && slot_has_dc);          // [BYTES seg16:0x3477-0x34a9]
 }
 
-void set_purchase_pass(PurchasePass f) { purchase_fn() = std::move(f); }
-
 void purchase_pass(World& w, int i, int mode) {
-    if (purchase_fn()) return purchase_fn()(w, i, mode);
+    if (purchase_pass_slot(w)) return purchase_pass_slot(w)(w, i, mode);
     if (mode != 1) {
         todo("seg16:0x3784 mode " + std::to_string(mode) + " (the VISIT track's purchases)", "seg16:0x3784");
         return;

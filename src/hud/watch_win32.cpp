@@ -357,13 +357,17 @@ public:
         }
         if (canvas) {  // the sources as the HUD's cell() sets them on its canvas
             canvas->src[static_cast<std::size_t>(Img::kIconStrip)] = world::icon_strip();
-            if (p == 2) canvas->src[static_cast<std::size_t>(Img::kDefSheet)] = world::slot_image(0);
-            if (p == 9) canvas->src[static_cast<std::size_t>(Img::kVirusCells)] = world::slot_image(0x16);
+            if (p == 2) canvas->src[static_cast<std::size_t>(Img::kDefSheet)] = world::slot_image(world::current(), 0);
+            if (p == 9)
+                canvas->src[static_cast<std::size_t>(Img::kVirusCells)] = world::slot_image(world::current(), 0x16);
             if (p == 0 && r < world::kIconRecords)
-                canvas->src[static_cast<std::size_t>(Img::kIconOwn)] = world::slot_image(world::kIconOwnSlot + r);
-            if (ship) canvas->src[static_cast<std::size_t>(Img::kShipSprite)] = world::slot_image(out.ship_slot + 0x28);
+                canvas->src[static_cast<std::size_t>(Img::kIconOwn)] =
+                    world::slot_image(world::current(), world::kIconOwnSlot + r);
+            if (ship)
+                canvas->src[static_cast<std::size_t>(Img::kShipSprite)] =
+                    world::slot_image(world::current(), out.ship_slot + 0x28);
             if (p == 7) {
-                gfx::ImagePtr strip = world::slot_image(5);
+                gfx::ImagePtr strip = world::slot_image(world::current(), 5);
                 if (!strip && g.gfx) strip = gfx::logo_strip(*g.gfx);
                 canvas->src[static_cast<std::size_t>(Img::kLogoStrip)] = strip;
             }

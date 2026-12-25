@@ -26,6 +26,7 @@
 #include "platform/handles_win32.h"
 #include "png_decode.h"
 #include "shell/geometry.h"
+#include "world/world.h"
 
 using namespace is::hud;
 using hudtest::FakeHost;
@@ -204,7 +205,8 @@ TEST_CASE("hud screens win32: golden: the debriefing box against core-0001") {
         return;
     }
     Setup s(dir);
-    is::briefing::GdiCanvas c(s.g);
+    is::world::World world;
+    is::briefing::GdiCanvas c(s.g, world);
     debrief_blackout(c, 1024, 768);
     const auto b = is::briefing::debrief_box(1024, 768, 1, [&s](int id) { return s.lang(id); });
     draw_debrief_box(c, b);

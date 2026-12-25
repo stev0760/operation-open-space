@@ -64,28 +64,26 @@ public:
     virtual void seg4_144c(int ship, int arg);
     // ---- seg13:0x16ac(i, pool·256 + rec), cdecl: the touch of an unseen ship (capture.h touch,
     // bound as MissileLinks::touch)
-    virtual void touch(int ship, std::int16_t pool_rec);
+    virtual void touch(World& w, int ship, std::int16_t pool_rec);
     // ---- seg8:0x29ea(x, y): a world point to the screen (MissileLinks::to_screen)
-    virtual Point16 to_screen(std::int16_t x, std::int16_t y);
+    virtual Point16 to_screen(World& w, std::int16_t x, std::int16_t y);
     // ---- seg4:0x584c's dispatch, the M4 launchers
-    virtual void seg13_4eec(int ship, int v);              // seg13:0x4eec(s, v), cdecl, on ship word +0x82 [OPEN]
+    virtual void seg13_4eec(World& w, int ship, int v);  // seg13:0x4eec(s, v), cdecl, on ship word +0x82 [OPEN]
     // seg11:0x7c12(w, 14, s), Pascal: missile.h launch on (world, g, missile_state(),
     // linked_missile_host(), rng).
     virtual void launch(World& world, WaveGlobals& g, shell::Rng& rng, int ship, int pool, int weapon);
-    virtual void fuel_ball(int pool, int rec, int life, int kind);  // seg13:0x1318(14, s, life, w)
-    virtual void ring_of_death(int pool, int rec);            // seg11:0x8a42(14, s), cdecl
-    virtual void tether_use(int pool, int rec, int w);        // seg11:0x947a(14, s, w), cdecl
-    virtual void lightning(int pool, int rec);                // seg11:0x9fdc(14, s), cdecl
+    virtual void fuel_ball(World& w, int pool, int rec, int life, int kind);  // seg13:0x1318(14, s, life, w)
+    virtual void ring_of_death(World& w, int pool, int rec);  // seg11:0x8a42(14, s), cdecl
+    virtual void tether_use(World& world, int pool, int rec, int w);  // seg11:0x947a(14, s, w), cdecl
+    virtual void lightning(World& w, int pool, int rec);      // seg11:0x9fdc(14, s), cdecl
     virtual void shock(int pool, int rec);                    // seg11:0x9daa(14, s), cdecl (M6, logs once)
-    virtual void wildcard(int pool, int rec);                 // seg11:0x9078(14, s), cdecl
+    virtual void wildcard(World& w, int pool, int rec);       // seg11:0x9078(14, s), cdecl
     // seg11:0x2f8c(): the Strategy player's weapon display after a slot change (logs once).
     virtual void weapon_display();
     // The weapon word W(w)+off, DGROUP:0x2f54 + 0x50·w + off (records.h WeaponWords); the default
     // reads missile.h missile_state().words, the World's table.
     virtual std::int16_t weapon_word(const World& world, int w, int off);
 };
-// A SteerHost with the defaults above (the think track's calls unbound).
-SteerHost& default_steer_host();
 
 // Everything the routines touch. `f` is the flight model's context on the same World (its pools
 // and ships are World's), so the thrust calls are flight.h's thrust_step.

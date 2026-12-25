@@ -416,7 +416,7 @@ TEST_CASE("two Worlds: the briefing of one defers its own icon pictures only") {
     World a;
     World b;
     int drawn = 0;
-    icon_effect_links().draw = [&drawn](const IconPlan&) { ++drawn; };
+    for (World* w : {&a, &b}) icon_effect_links(*w).draw = [&drawn](const IconPlan&) { ++drawn; };
     defer_icon_plans(a, true);
     icon_draw(a, IconBackupAllPlan{8});
     CHECK(drawn == 0);
@@ -427,7 +427,6 @@ TEST_CASE("two Worlds: the briefing of one defers its own icon pictures only") {
     CHECK(pending_icon_plans(a).size() == 1u);
     flush_icon_plans(a);
     CHECK(drawn == 2);
-    icon_effect_links().draw = nullptr;
 }
 
 TEST_CASE("two Worlds: a frame draws with the brushes of its host's World, with none without one") {

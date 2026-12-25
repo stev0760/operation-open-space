@@ -491,7 +491,7 @@ void aim_kind5(MissileCtx& c, ObjectRecord& M, int s, int pool, int w, int m) {
     // (b) the best visible object [BYTES seg11:0x82a7-0x844a]
     if (tp == -1) {
         std::int16_t best = 20000;  // [BYTES seg11:0x82b4]
-        const VisibilityGlobals* vis = c.h.visible();
+        const VisibilityGlobals* vis = c.h.visible(c.w);
         const int listed = vis ? vis->count : 0;
         for (int i = 0; i < listed && i < kVisibleMax; ++i) {
             const int P = static_cast<std::int8_t>(vis->pool[static_cast<std::size_t>(i)]);  // cbw [BYTES seg11:0x838b]
@@ -1160,95 +1160,91 @@ void move_pool6(MissileCtx& c, UpdateCtx& u) {
 
 // ---------------------------------------------------------------- the program's links
 
-MissileLinks& missile_links() {
-    static MissileLinks l;
-    return l;
-}
-
 namespace {
 
-class LinkedHost final : public MissileHost {
+class LinkedMissileHost final : public MissileHost {
 public:
+    explicit LinkedMissileHost(World& w) : w_(w) {}
     void sound(int id, int pool, int rec, int mode) override {
-        if (missile_links().sound) missile_links().sound(id, pool, rec, mode);
+        if (missile_links(w_).sound) missile_links(w_).sound(id, pool, rec, mode);
     }
     void seg13_4eec(int ship, int v) override {
-        if (missile_links().seg13_4eec) missile_links().seg13_4eec(ship, v);
+        if (missile_links(w_).seg13_4eec) missile_links(w_).seg13_4eec(ship, v);
     }
     void paint_weapons() override {
-        if (missile_links().paint_weapons) missile_links().paint_weapons();
+        if (missile_links(w_).paint_weapons) missile_links(w_).paint_weapons();
     }
     void choose_target(int ship, std::uint32_t arg) override {
-        if (missile_links().choose_target) missile_links().choose_target(ship, arg);
+        if (missile_links(w_).choose_target) missile_links(w_).choose_target(ship, arg);
     }
     void destroy(int pool, int rec) override {
-        if (missile_links().destroy) missile_links().destroy(pool, rec);
+        if (missile_links(w_).destroy) missile_links(w_).destroy(pool, rec);
     }
     void on_destroy(int pool, int rec) override {
-        if (missile_links().on_destroy) missile_links().on_destroy(pool, rec);
+        if (missile_links(w_).on_destroy) missile_links(w_).on_destroy(pool, rec);
     }
     Point16 to_screen(std::int16_t x, std::int16_t y) override {
-        if (missile_links().to_screen) return missile_links().to_screen(x, y);
+        if (missile_links(w_).to_screen) return missile_links(w_).to_screen(x, y);
         return Point16{x, y};
     }
     void touch(int ship, std::int16_t pr) override {
-        if (missile_links().touch) missile_links().touch(ship, pr);
+        if (missile_links(w_).touch) missile_links(w_).touch(ship, pr);
     }
     void ship_touched(int ship) override {
-        if (missile_links().ship_touched) missile_links().ship_touched(ship);
+        if (missile_links(w_).ship_touched) missile_links(w_).ship_touched(ship);
     }
     void unported(const char* address, int a, int b) override {
-        if (missile_links().unported) missile_links().unported(address, a, b);
+        if (missile_links(w_).unported) missile_links(w_).unported(address, a, b);
     }
     // M4 s7 LAUNCHED: a set link runs the other track's port, else the logging default.
     void ring_of_death(int pool, int rec) override {
-        if (missile_links().ring_of_death) return missile_links().ring_of_death(pool, rec);
+        if (missile_links(w_).ring_of_death) return missile_links(w_).ring_of_death(pool, rec);
         MissileHost::ring_of_death(pool, rec);
     }
     void tether_use(int pool, int rec, int w) override {
-        if (missile_links().tether_use) return missile_links().tether_use(pool, rec, w);
+        if (missile_links(w_).tether_use) return missile_links(w_).tether_use(pool, rec, w);
         MissileHost::tether_use(pool, rec, w);
     }
     void lightning(int pool, int rec) override {
-        if (missile_links().lightning) return missile_links().lightning(pool, rec);
+        if (missile_links(w_).lightning) return missile_links(w_).lightning(pool, rec);
         MissileHost::lightning(pool, rec);
     }
     void fuel_ball(int pool, int rec, int life, int kind) override {
-        if (missile_links().fuel_ball) return missile_links().fuel_ball(pool, rec, life, kind);
+        if (missile_links(w_).fuel_ball) return missile_links(w_).fuel_ball(pool, rec, life, kind);
         MissileHost::fuel_ball(pool, rec, life, kind);
     }
     void wildcard(int pool, int rec) override {
-        if (missile_links().wildcard) return missile_links().wildcard(pool, rec);
+        if (missile_links(w_).wildcard) return missile_links(w_).wildcard(pool, rec);
         MissileHost::wildcard(pool, rec);
     }
     void pool5_shot(int pool, int rec, int heading, int life, int kind) override {
-        if (missile_links().pool5_shot) return missile_links().pool5_shot(pool, rec, heading, life, kind);
+        if (missile_links(w_).pool5_shot) return missile_links(w_).pool5_shot(pool, rec, heading, life, kind);
         MissileHost::pool5_shot(pool, rec, heading, life, kind);
     }
     void particle(int kind, int life, int m) override {
-        if (missile_links().particle) return missile_links().particle(kind, life, m);
+        if (missile_links(w_).particle) return missile_links(w_).particle(kind, life, m);
         MissileHost::particle(kind, life, m);
     }
     std::int16_t relation(int s, int rec) override {
-        if (missile_links().relation) return missile_links().relation(s, rec);
+        if (missile_links(w_).relation) return missile_links(w_).relation(s, rec);
         return MissileHost::relation(s, rec);
     }
+
+private:
+    World& w_;
 };
 
 }  // namespace
 
-MissileHost& linked_missile_host() {
-    static LinkedHost h;
-    return h;
-}
+std::unique_ptr<MissileHost> make_missile_host(World& w) { return std::make_unique<LinkedMissileHost>(w); }
 
 void fire_weapon_system(World& w, WaveGlobals& g, shell::Rng& rng) {
-    MissileCtx c{w, g, missile_state(w), linked_missile_host(), rng};
+    MissileCtx c{w, g, missile_state(w), linked_missile_host(w), rng};
     weapon_system(c);
 }
 
 void move_missiles(World& w, UpdateCtx& u) {
-    MissileCtx c{w, u.flight.g, missile_state(w), linked_missile_host(), u.flight.rng};
+    MissileCtx c{w, u.flight.g, missile_state(w), linked_missile_host(w), u.flight.rng};
     move_pool6(c, u);
 }
 

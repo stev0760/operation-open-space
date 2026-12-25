@@ -2,14 +2,29 @@
 // declare.
 #include "world/world_parts.h"
 
-#include "world/input.h"
+#include <utility>
+
+#include "world/fuel_balls.h"
+#include "world/wave_end.h"
 
 namespace is::world {
 
 void WorldPartsDelete::operator()(WorldParts* p) const noexcept { std::default_delete<WorldParts>{}(p); }
 
-std::unique_ptr<WorldParts, WorldPartsDelete> make_world_parts(World&) {
-    return std::unique_ptr<WorldParts, WorldPartsDelete>(std::make_unique<WorldParts>().release());
+std::unique_ptr<WorldParts, WorldPartsDelete> make_world_parts(World& w) {
+    std::unique_ptr<WorldParts, WorldPartsDelete> parts(std::make_unique<WorldParts>().release());
+    ProgramHosts& hosts = parts->hosts;
+    hosts.ambulance = make_ambulance_host(w);
+    hosts.callin = make_callin_host(w);
+    hosts.cheats = make_cheat_host(w);
+    hosts.law = make_law_host(w);
+    hosts.lightning = make_lightning_host(w);
+    hosts.missiles = make_missile_host(w);
+    hosts.shift = make_shift_host(w);
+    hosts.tethers = make_tether_host(w);
+    hosts.tether_hooks = std::make_unique<TetherLinkHooks>();
+    hosts.wildcard = make_wildcard_host(w);
+    return parts;
 }
 
 // ---- the words of the original. A const World gives a const reference: the pointer to the parts
@@ -103,6 +118,86 @@ const ShipSlotCache& ship_slot_cache(const World& w) { return w.parts->sheets.sl
 
 DesignSources& design_sources(World& w) { return w.parts->sheets.sources; }
 const DesignSources& design_sources(const World& w) { return w.parts->sheets.sources; }
+
+// ---- the calls out: the structs of slots
+
+AmbulanceLinks& ambulance_links(World& w) { return w.parts->links.ambulance; }
+CallInLinks& callin_links(World& w) { return w.parts->links.callin; }
+CheatLinks& cheat_links(World& w) { return w.parts->links.cheats; }
+CommandLinks& command_links(World& w) { return w.parts->links.commands; }
+DefenderMoverLinks& defender_mover_links(World& w) { return w.parts->links.defender_mover; }
+EffectLinks& effect_links(World& w) { return w.parts->links.effects; }
+IconEffectLinks& icon_effect_links(World& w) { return w.parts->links.icon_effects; }
+KeyLinks& key_links(World& w) { return w.parts->links.keys; }
+const KeyLinks& key_links(const World& w) { return w.parts->links.keys; }
+LightningLinks& lightning_links(World& w) { return w.parts->links.lightning; }
+MissileLinks& missile_links(World& w) { return w.parts->links.missiles; }
+SpriteLinks& sprite_links(World& w) { return w.parts->links.sprites; }
+const SpriteLinks& sprite_links(const World& w) { return w.parts->links.sprites; }
+PlayerTickLinks& player_tick_links(World& w) { return w.parts->links.player_tick; }
+AttitudeOut& attitude_links(World& w) { return w.parts->links.attitude; }
+ShiftLinks& shift_links(World& w) { return w.parts->links.shift; }
+TetherLinks& tether_links(World& w) { return w.parts->links.tethers; }
+SmallMoverLinks& small_mover_links(World& w) { return w.parts->links.small_movers; }
+VirusLinks& virus_links(World& w) { return w.parts->links.viruses; }
+VisitLinks& visit_links(World& w) { return w.parts->links.visit; }
+WildcardLinks& wildcard_links(World& w) { return w.parts->links.wildcard; }
+
+// ---- the calls out: the slots that stand alone
+
+void set_pool5_tables(World& w, std::function<CollideGlobals*()> f) { w.parts->links.pool5_tables = std::move(f); }
+CollideGlobals* pool5_tables(const World& w) {
+    const auto& f = w.parts->links.pool5_tables;
+    return f ? f() : nullptr;
+}
+
+void set_purchase_pass(World& w, PurchasePass f) { w.parts->links.purchase_pass = std::move(f); }
+const PurchasePass& purchase_pass_slot(const World& w) { return w.parts->links.purchase_pass; }
+
+void set_target_shown_source(World& w, TargetShownSource f) { w.parts->links.target_shown = std::move(f); }
+bool target_shown(const World& w, int pool, int rec) {
+    const TargetShownSource& f = w.parts->links.target_shown;
+    return f ? target_shown(f(), pool, rec) : false;
+}
+
+std::function<void()>& hall_entry_slot(World& w) { return w.parts->links.hall_entry; }
+std::function<void(shell::GameState&, int)>& debrief_entry_slot(World& w) { return w.parts->links.debrief_entry; }
+
+void set_weapon_image(World& w, WeaponImageHook hook) { w.parts->links.weapon_image = std::move(hook); }
+const WeaponImageHook& weapon_image(const World& w) { return w.parts->links.weapon_image; }
+
+void set_slot_images(World& w, std::function<std::shared_ptr<gfx::Surface>(int)> f) {
+    w.parts->links.slot_images = std::move(f);
+}
+std::shared_ptr<gfx::Surface> slot_image(const World& w, int slot) {
+    const auto& f = w.parts->links.slot_images;
+    return f ? f(slot) : nullptr;
+}
+bool slot_images_linked(const World& w) { return static_cast<bool>(w.parts->links.slot_images); }
+
+SystemsHost& systems_host(World& w) {
+    return w.parts->links.systems ? *w.parts->links.systems : w.parts->hosts.no_systems;
+}
+void set_systems_host(World& w, SystemsHost* h) { w.parts->links.systems = h; }
+
+Blitter* wave_blitter(const World& w) { return w.parts->links.blitter; }
+void set_wave_blitter(World& w, Blitter* b) { w.parts->links.blitter = b; }
+
+const VisibilityGlobals* last_visibility(const World& w) { return w.parts->links.visibility; }
+void set_last_visibility(World& w, const VisibilityGlobals* g) { w.parts->links.visibility = g; }
+
+// ---- the calls out: the hosts over the slots
+
+AmbulanceHost& linked_ambulance_host(World& w) { return *w.parts->hosts.ambulance; }
+CallInHost& linked_callin_host(World& w) { return *w.parts->hosts.callin; }
+CheatHost& linked_cheat_host(World& w) { return *w.parts->hosts.cheats; }
+LawHost& program_law_host(World& w) { return *w.parts->hosts.law; }
+LightningHost& linked_lightning_host(World& w) { return *w.parts->hosts.lightning; }
+MissileHost& linked_missile_host(World& w) { return *w.parts->hosts.missiles; }
+ShiftHost& linked_shift_host(World& w) { return *w.parts->hosts.shift; }
+TetherHost& linked_tether_host(World& w) { return *w.parts->hosts.tethers; }
+TetherLinkHooks& tether_link_hooks(World& w) { return *w.parts->hosts.tether_hooks; }
+WildcardHost& linked_wildcard_host(World& w) { return *w.parts->hosts.wildcard; }
 
 }  // namespace is::world
 

@@ -1,8 +1,6 @@
 // seg13:0x59e8, see target_shown.h. M5 stage 5, track PICTURES.
 #include "world/target_shown.h"
 
-#include <utility>
-
 namespace is::world {
 
 bool target_shown(const TargetShownWords& s, int pool, int rec) {
@@ -22,13 +20,5 @@ bool target_shown(const TargetShownWords& s, int pool, int rec) {
     }
     return false;  // xor ax, ax [BYTES seg13:0x5a61]
 }
-
-namespace {
-TargetShownSource g_source;
-}  // namespace
-
-void set_target_shown_source(TargetShownSource f) { g_source = std::move(f); }
-
-bool target_shown(int pool, int rec) { return g_source ? target_shown(g_source(), pool, rec) : false; }
 
 }  // namespace is::world

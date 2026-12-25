@@ -55,31 +55,31 @@ public:
     void think(int s) override { log.push_back("think " + std::to_string(s)); }
     void hazard_step(int s) override { log.push_back("hazard " + std::to_string(s)); }
     void weapon_choice(int s) override { log.push_back("choice " + std::to_string(s)); }
-    void touch(int s, std::int16_t pr) override {
+    void touch(World&, int s, std::int16_t pr) override {
         log.push_back("touch " + std::to_string(s) + " " + std::to_string(static_cast<std::uint16_t>(pr)));
     }
-    Point16 to_screen(std::int16_t, std::int16_t) override { return screen; }
-    void seg13_4eec(int s, int v) override {
+    Point16 to_screen(World&, std::int16_t, std::int16_t) override { return screen; }
+    void seg13_4eec(World&, int s, int v) override {
         log.push_back("count " + std::to_string(s) + " " + std::to_string(v));
     }
     void launch(World&, WaveGlobals&, is::shell::Rng&, int s, int pool, int w) override {
         log.push_back("launch " + std::to_string(s) + " " + std::to_string(pool) + " " + std::to_string(w));
     }
-    void fuel_ball(int pool, int rec, int life, int kind) override {
+    void fuel_ball(World&, int pool, int rec, int life, int kind) override {
         log.push_back("ball " + std::to_string(pool) + " " + std::to_string(rec) + " " +
                       std::to_string(life) + " " + std::to_string(kind));
     }
-    void ring_of_death(int pool, int rec) override {
+    void ring_of_death(World&, int pool, int rec) override {
         log.push_back("ring " + std::to_string(pool) + " " + std::to_string(rec));
     }
-    void tether_use(int pool, int rec, int w) override {
+    void tether_use(World&, int pool, int rec, int w) override {
         log.push_back("tether " + std::to_string(pool) + " " + std::to_string(rec) + " " + std::to_string(w));
     }
-    void lightning(int pool, int rec) override {
+    void lightning(World&, int pool, int rec) override {
         log.push_back("lightning " + std::to_string(pool) + " " + std::to_string(rec));
     }
     void shock(int pool, int rec) override { log.push_back("shock " + std::to_string(pool) + " " + std::to_string(rec)); }
-    void wildcard(int pool, int rec) override {
+    void wildcard(World&, int pool, int rec) override {
         log.push_back("wildcard " + std::to_string(pool) + " " + std::to_string(rec));
     }
     void weapon_display() override { log.push_back("display"); }

@@ -282,13 +282,4 @@ BrushId RecordingBlitter::create_pattern_brush(const std::uint8_t (&rows)[8]) {
     return next_brush_++;
 }
 
-// ---- the window's Blitter
-
-namespace {
-Blitter* g_wave_blitter = nullptr;
-}  // namespace
-
-Blitter* wave_blitter() { return g_wave_blitter; }
-void set_wave_blitter(Blitter* b) { g_wave_blitter = b; }
-
 }  // namespace is::world

@@ -14,8 +14,6 @@ namespace is::world {
 
 namespace {
 
-PlayerTickLinks g_links;
-
 // The one-time logs: one flag per site.
 struct PlayerTickLogOnce {
     LogOnce player, ship, object, pool;
@@ -71,13 +69,13 @@ void reentry_watch(UpdateCtx& c, World* w) {
 }
 
 // The Action-mode block seg7:0xf07-0x1079 (PlayMode = 0).
-void action_goal(UpdateCtx& c, PlayerTickState& st, int p) {
+void action_goal(UpdateCtx& c, const PlayerTickLinks& links, PlayerTickState& st, int p) {
     WaveGlobals& g = c.flight.g;
     ShipRecord& P = c.flight.ships[static_cast<std::size_t>(p)];
     // seg4:0x59bc, the player's goal estimate; its AX goes to [bp-8], which nothing reads
     // [BYTES seg7:0xf07 seg7:0xf0c].
-    if (g_links.player_estimate)
-        (void)g_links.player_estimate();
+    if (links.player_estimate)
+        (void)links.player_estimate();
     else
         guard_todo(g_log_once.player_estimate, "the player's goal estimate (M5)", "seg4:0x59bc");
     // The goal words from the estimate's words [BYTES seg7:0xf0f-0xf31].
@@ -96,8 +94,8 @@ void action_goal(UpdateCtx& c, PlayerTickState& st, int p) {
         if (P.goal_pool == 0xe) {
             const ShipRecord& Q = ship_at_or_zero(c, P.goal_rec, "seg7:0xf91");
             if (Q.goal_act == 1 && Q.goal_pool == 0xe && Q.goal_rec == P.order_rec) {
-                if (g_links.bidding_report)
-                    g_links.bidding_report(P.order_rec);
+                if (links.bidding_report)
+                    links.bidding_report(P.order_rec);
                 else
                     guard_todo(g_log_once.bidding_report, "the goal ship's report (M5)", "seg13:0x7b40");
             }
@@ -120,8 +118,8 @@ void action_goal(UpdateCtx& c, PlayerTickState& st, int p) {
                 std::int8_t b = ship_sb(*Q, pw::kEvents0 + 9 * p + 7);  // [BYTES seg7:0xfff-0x1009]
                 if (b > 10) b = 10;
                 const std::int16_t a = sub16(10, b);  // `sub ax, 0xa; neg ax` [BYTES seg7:0x100a-0x100d]
-                if (g_links.attitude_change)
-                    g_links.attitude_change(Q->goal_rec, p, add16(a, a), mul16(a, 5), 0, 7);  // [BYTES seg7:0x100f-0x101e]
+                if (links.attitude_change)
+                    links.attitude_change(Q->goal_rec, p, add16(a, a), mul16(a, 5), 0, 7);  // [BYTES seg7:0x100f-0x101e]
                 else
                     guard_todo(g_log_once.attitude_change, "the attitude change (M5)", "seg13:0x2714");
                 st.chase_pace = -4;  // [BYTES seg7:0x1026]
@@ -132,8 +130,8 @@ void action_goal(UpdateCtx& c, PlayerTickState& st, int p) {
     }
     // A goal of pool 0, 4 or 11 with +0x38 = 2: seg4:0x6700(player) [BYTES seg7:0x1048-0x1079].
     if ((P.goal_pool == 0 || P.goal_pool == 4 || P.goal_pool == 0xb) && P.goal_act == 2) {
-        if (g_links.rivals)
-            g_links.rivals(p);
+        if (links.rivals)
+            links.rivals(p);
         else
             guard_todo(g_log_once.rivals, "the player's goal object (M5)", "seg4:0x6700");
     }
@@ -183,8 +181,6 @@ void ship_loop(UpdateCtx& c, int p) {
 
 }  // namespace
 
-PlayerTickLinks& player_tick_links() { return g_links; }
-
 void player_tick(UpdateCtx& c) {
     WaveGlobals& g = c.flight.g;
     Pools& pools = c.flight.pools;
@@ -211,11 +207,14 @@ void player_tick(UpdateCtx& c) {
     P.refresh_at.set(g.now + 1500u);
     ship_touched(c.flight, p);
     World* w = c.host.frame_world(pools);
+    // Without a frame World (a test) every slot is empty [DESIGN].
+    const PlayerTickLinks no_links;
+    const PlayerTickLinks& links = w ? player_tick_links(*w) : no_links;
     // DGROUP:0x913e != 0 (the wave start's chance block, or a kind-2 pod): seg18:0x5cec
     // [BYTES seg7:0xdef-0xdf6]. Without a frame World it reads 0 [DESIGN].
     if (w && w->wave_event_pending != 0) {
-        if (g_links.wave_event)
-            g_links.wave_event();
+        if (links.wave_event)
+            links.wave_event();
         else
             guard_todo(g_log_once.wave_event, "the wave's chance event", "seg18:0x5cec");
     }
@@ -234,8 +233,8 @@ void player_tick(UpdateCtx& c) {
     }
     // A kind-7 wave: seg12:0x515e [BYTES seg7:0xe71-0xe78].
     if (g.wave_kind == 7) {
-        if (g_links.duel_tank_respawn)
-            g_links.duel_tank_respawn();
+        if (links.duel_tank_respawn)
+            links.duel_tank_respawn();
         else
             guard_todo(g_log_once.duel_tank_respawn, "the kind-7 respawn (M6)", "seg12:0x515e");
     }
@@ -245,8 +244,8 @@ void player_tick(UpdateCtx& c) {
     if (g.demons_gate != 0 && g.player_game != 0) {
         g.play_mode = 0;  // [BYTES seg7:0xe8b]
         if (w && w->w94b2 != 0 && g.last_ship == 0 && g.game_frames > 100u) {
-            if (g_links.demons_gate_mirror)
-                g_links.demons_gate_mirror(p);
+            if (links.demons_gate_mirror)
+                links.demons_gate_mirror(p);
             else
                 guard_todo(g_log_once.mirror, "Demon's Gate's mirror (M6)", "seg7:0xea7");
         }
@@ -254,14 +253,14 @@ void player_tick(UpdateCtx& c) {
     if (g.play_mode == 0) {  // [BYTES seg7:0xefe seg7:0xf03]
         // Without a frame World (a test) the block's words start from 0 at each tick [DESIGN].
         PlayerTickState no_words;
-        action_goal(c, w ? player_tick_state(*w) : no_words, p);
+        action_goal(c, links, w ? player_tick_state(*w) : no_words, p);
     }
-    if (g_links.defenders_gate_check)  // [BYTES seg7:0x107a]
-        g_links.defenders_gate_check();
+    if (links.defenders_gate_check)  // [BYTES seg7:0x107a]
+        links.defenders_gate_check();
     else
         guard_todo(g_log_once.defenders_gate_check, "pool 2 at its gate (M5)", "seg8:0x9ab8");
-    if (g_links.claim_reset)  // [BYTES seg7:0x107f]
-        g_links.claim_reset();
+    if (links.claim_reset)  // [BYTES seg7:0x107f]
+        links.claim_reset();
     else
         guard_todo(g_log_once.claim_reset, "the goal reports, message 0xb8 (M5)", "seg13:0x3302");
     // The in-use clamp of pools 0 ... DGROUP:0x9324 (records.h clamp_in_use) [BYTES seg7:0x1084-0x10b7].
@@ -272,16 +271,16 @@ void player_tick(UpdateCtx& c) {
         return;
     }
     ship_loop(c, p);
-    if (g_links.callins)  // [BYTES seg7:0x116a]
-        g_links.callins();
+    if (links.callins)  // [BYTES seg7:0x116a]
+        links.callins();
     else
         guard_todo(g_log_once.callins, "the computer ships' tick (M5)", "seg4:0x7e2a");
-    if (g_links.cloak_guess)  // [BYTES seg7:0x116f]
-        g_links.cloak_guess();
+    if (links.cloak_guess)  // [BYTES seg7:0x116f]
+        links.cloak_guess();
     else
         guard_todo(g_log_once.cloak_guess, "the hunters' fix on a cloaked ship (M5)", "seg4:0x83ae");
-    if (g_links.ship_defenders_tick)  // [BYTES seg7:0x1174]
-        g_links.ship_defenders_tick();
+    if (links.ship_defenders_tick)  // [BYTES seg7:0x1174]
+        links.ship_defenders_tick();
     else
         guard_todo(g_log_once.ship_defenders_tick, "pool 2's goals (M5)", "seg8:0x9b4e");
     ship_goal_text(c, p);  // [BYTES seg7:0x1179 seg7:0x117d]
@@ -303,7 +302,7 @@ void ship_goal_text(UpdateCtx& c, int ship) {
     // for another ship or in Strategy mode, 0 for the player in Action mode [BYTES seg13:0x2f90-0x2fa7].
     const int mode = g.play_mode != 0 ? 1 : 0;
     World* w = c.host.frame_world(c.flight.pools);
-    if (!g_links.activity_text || !w) {
+    if (!w || !player_tick_links(*w).activity_text) {
         guard_todo(g_log_once.text, "the ship activity text, the Strategy-mode command line (M8)", "seg3:0x1d0a");
         return;
     }
@@ -311,7 +310,7 @@ void ship_goal_text(UpdateCtx& c, int ship) {
     // DGROUP:0x8630, and DGROUP:0x58c = 1 when lstrcmp finds them different [BYTES seg13:0x2f63-0x2fd1].
     // The trace seg13:0x4eca (OutputDebugString while INI `Aux` is set) is not ported [DESIGN].
     const std::string before = w->command_line;
-    w->command_line = g_links.activity_text(100, ship, mode);
+    w->command_line = player_tick_links(*w).activity_text(100, ship, mode);
     if (w->command_line != before) w->command_line_changed = 1;
 }
 

@@ -99,7 +99,7 @@ PlacedSheet ship_sheet_build(PlaceSheetCtx& c, int i, bool due) {
     } else if (const SheetRequest* kept = sheet_request(w, i)) {
         req = *kept;  // the slot's last request (a kept sheet) [DESIGN]
     } else {
-        sheet_todo("ship " + std::to_string(i) + "'s design has no sheet source (seg14:0x1b84's design words)",
+        sheet_todo(w, "ship " + std::to_string(i) + "'s design has no sheet source (seg14:0x1b84's design words)",
                    "seg14:0x11a8");
         return r;
     }
@@ -129,7 +129,7 @@ PlacedSheet ship_sheet_build(PlaceSheetCtx& c, int i, bool due) {
     }
     // seg14:0x11a8's tail [BYTES seg14:0x13f3-0x1425], after every path as the player's
     // placement runs it (src/hud/wave_win32.cpp build_player_sheet) [DESIGN].
-    r.weapon_sheets = build_weapon_sheets(c.out, c.images, w.pools, c.words, s,
+    r.weapon_sheets = build_weapon_sheets(w, c.out, c.images, w.pools, c.words, s,
                                           weapon_sheet_sel(c.quick, c.state, w.frames), w.size, c.render, c.anim4);
     return r;
 }

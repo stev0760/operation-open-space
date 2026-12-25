@@ -129,7 +129,7 @@ bool wing_picture(World& w, DebrisTable& t, Blitter* out, const ImageSlotTable* 
         wing_cut_ship(w, out, images, ship, cut != 0, o.size, D, o.gap, o.frame, false);
         return false;
     }
-    if (w.inner_demon != 0) sheet_todo("the wing debris in the seg18 mode", "seg8:0x2e67");  // [OPEN M6]
+    if (w.inner_demon != 0) sheet_todo(w, "the wing debris in the seg18 mode", "seg8:0x2e67");  // [OPEN M6]
     DebrisEntry& e = t[ix(k)];
     const DebrisWindow win = debris_place(e, o.frame, D, cut != 0);  // [BYTES seg8:0x2f90-0x3096]
     // seg10:0x7370(DGROUP:0x3a38[ship], cut, size, D, gap, heading, 1) [BYTES seg8:0x309a-0x30d9]

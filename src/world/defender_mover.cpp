@@ -339,11 +339,6 @@ void path_h(DefenderMoverCtx& c, int k, std::int16_t gutter, std::int16_t cell) 
 
 }  // namespace
 
-DefenderMoverLinks& defender_mover_links() {
-    static DefenderMoverLinks l;
-    return l;
-}
-
 std::int16_t orbit_distance(std::int16_t ox, std::int16_t oy) {
     // a = -ox, b = -oy (16-bit `neg`, `cdq`) [BYTES seg8:0x89a4-0x89b5]
     return length16(sub16(0, ox), sub16(0, oy));
@@ -490,7 +485,7 @@ void move_defenders(DefenderMoverCtx& c) {
 }
 
 void move_defenders(UpdateCtx& u, World& w) {
-    DefenderMoverCtx c{u, w, defender_table(w), defender_mover_state(w), effect_state(w), defender_mover_links()};
+    DefenderMoverCtx c{u, w, defender_table(w), defender_mover_state(w), effect_state(w), defender_mover_links(w)};
     move_defenders(c);
 }
 

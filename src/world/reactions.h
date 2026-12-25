@@ -22,6 +22,6 @@ void reactions(CommandCtx& c, int i);                      // seg13:0x7ba2
 std::int16_t ambulance_time(CommandCtx& c, int i, int n);  // seg13:0x9bb8
 
 // On the program's World (PilotHost::reactions, pilot_think.cpp's step 4c).
-void command_reactions(int i);
+void command_reactions(World& w, int i);
 
 }  // namespace is::world

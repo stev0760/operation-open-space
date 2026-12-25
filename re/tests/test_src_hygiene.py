@@ -182,9 +182,7 @@ _OWN_LINKS = "returns its own file's g_links, an object of its own type"
 # (file, function): why the equal bodies are not one helper written twice.
 REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
     ("src/hud/program.cpp", "links"): _OWN_LINKS,
-    ("src/world/ambulance.cpp", "ambulance_links"): _OWN_LINKS,
     ("src/world/flight_hooks.cpp", "wave_links"): _OWN_LINKS,
-    ("src/world/player_tick.cpp", "player_tick_links"): _OWN_LINKS,
 }
 
 

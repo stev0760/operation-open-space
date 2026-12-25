@@ -437,7 +437,7 @@ void install_briefing_hooks(App& app) {
     using namespace is::briefing;
     auto& h = app.game.hooks();
     g_host = std::make_unique<BriefingHost>();
-    g_canvas = std::make_unique<GdiCanvas>(*app.gfx);
+    g_canvas = std::make_unique<GdiCanvas>(*app.gfx, world::current());
     g_briefing = std::make_unique<Briefing>(*g_canvas, *g_host);
 
     g_debrief = std::make_unique<Debriefing>(*g_canvas, *g_host);

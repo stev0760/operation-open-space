@@ -431,20 +431,26 @@ TEST_CASE("sprite: the GDI blitter deletes a brush at once, or when it is out of
 
 #ifdef _WIN32
 // The ids of wave_graphics and of the rope pens are the wave's Blitter's: none outlives it.
-TEST_CASE("sprite: the GDI blitter's end empties the brush and pen tables of its own World only") {
+TEST_CASE("sprite: the GDI blitter is its own World's, and its end empties that World's brush and pen tables only") {
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
     World drawn;
     World other;
     wave_graphics(other).mask = 0x2a8;
     tether_state(other).pens[0] = 0x501;
+    RecordingBlitter others;
+    set_wave_blitter(other, &others);
     {
         GdiBlitter b(drawn, gfx);
+        CHECK(wave_blitter(drawn) == &b);
+        CHECK(wave_blitter(other) == &others);
         create_wave_brushes(b, wave_graphics(drawn));
         tether_state(drawn).pens[0] = b.create_pen(kPsSolid, 1, 0x000000FFu);
         CHECK(b.hbrush(wave_graphics(drawn).heat[1]) != nullptr);
         CHECK(tether_state(drawn).pens[0] != kPenNone);
     }
+    CHECK(wave_blitter(drawn) == nullptr);
+    CHECK(wave_blitter(other) == &others);
     CHECK_FALSE(wave_graphics(drawn).brushes);
     CHECK(wave_graphics(drawn).heat[1] == kBrushNone);
     CHECK(tether_state(drawn).pens[0] == kPenNone);
@@ -456,6 +462,7 @@ TEST_CASE("sprite: the GDI blitter's end empties the brush and pen tables of its
     GdiBlitter second(drawn, gfx);
     create_wave_brushes(second, wave_graphics(drawn));
     first.reset();
+    CHECK(wave_blitter(drawn) == &second);
     CHECK(wave_graphics(drawn).brushes);
     CHECK(second.hbrush(wave_graphics(drawn).heat[1]) != nullptr);
 }

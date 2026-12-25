@@ -62,7 +62,7 @@ public:
     void particle(int kind, int life, int m) override { calls.push_back({"particle", kind, life, m, 0, 0}); }
     void unported(const char* a, int x, int y) override { calls.push_back({a, x, y, 0, 0, 0}); }
     std::int16_t team(const World&, int design) override { return design == 5 ? 7 : 0; }
-    const VisibilityGlobals* visible() override { return vis; }
+    const VisibilityGlobals* visible(const World&) override { return vis; }
     Point16 muzzle(World&, int, int) override { return rear; }
     int count(const char* what) const {
         int n = 0;

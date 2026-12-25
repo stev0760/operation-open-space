@@ -22,6 +22,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 
 namespace is::world {
 
@@ -107,7 +108,9 @@ void warrant_check(LawCtx& c);
 
 // The program's LawHost: callin.h call_in_program, callin_links().message (seg3:0x6ec) and
 // relations.h ship_team.
-LawHost& program_law_host();
+LawHost& program_law_host(World& w);
+// Makes it, for world_parts.cpp.
+std::unique_ptr<LawHost> make_law_host(World& w);
 // A LawCtx on the program's words (contact_words(), cheat_state()) for World w.
 LawCtx program_law_ctx(World& w);
 

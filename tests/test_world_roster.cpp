@@ -11,6 +11,7 @@
 #include "formats/ships.h"
 #include "shell/rng.h"
 #include "world/collide.h"
+#include "world/missile.h"
 #include "world/record_bytes.h"
 #include "world/roster.h"
 #include "world/setup.h"
@@ -34,24 +35,18 @@ is::fmt::ShipRecord shp_rec(const std::string& name, std::uint8_t tank, std::uin
 
 // The weapon words the remap reads: block 0 word 0 = 186 (the table is filled), word +0x36 = -1
 // but for weapon 1 (17), as hud/weapons.cpp's base table holds [BYTES seg10:0x1fb2].
-struct WeaponWordsRig {
-    WeaponWordsRig() {
-        set_weapon_words([](int w, int off) -> std::int16_t {
-            if (w == 0 && off == 0) return 186;
-            if (off == ww::kStandardWeapon) return w == 1 ? 17 : -1;
-            return 0;
-        });
-    }
-    ~WeaponWordsRig() { set_weapon_words(nullptr); }
-};
+void fill_weapon_words(WeaponWords& words) {
+    for (int k = 0; k < kWeaponTableBlocks; ++k) words.set_word(k, ww::kStandardWeapon, k == 1 ? 17 : -1);
+    words.set_word(0, 0, 186);
+}
 
 struct Rig {
     World w;
     is::fmt::MasterShp ships;
     is::fmt::MasterBod bodies;
     is::shell::Rng rng;
-    WeaponWordsRig words;
     Rig() {
+        fill_weapon_words(missile_state(w).words);
         ship_setup_minimal(w);
         w.player_game = 1;
         bodies.records.resize(3);
@@ -82,8 +77,7 @@ struct Rig {
 }  // namespace
 
 TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORACLE core-0001 core-0003]") {
-    set_purchase_pass(nullptr);  // the fallback of seg16:0x3784(i, 1)
-    Rig r;
+    Rig r;  // no purchase pass bound: the fallback of seg16:0x3784(i, 1)
     World& w = r.w;
     w.wave = 1;  // DGROUP:0x91f8 during the first placement
     r.place("TRANSFORMER");
@@ -173,7 +167,6 @@ TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORAC
 }
 
 TEST_CASE("roster: a routine the file does not port logs through the guard log's sink, at every call") {
-    set_purchase_pass(nullptr);
     World w;
     std::vector<std::string> lines;
     const GuardTodo before = is::base::guard_sink();

@@ -76,14 +76,14 @@ public:
     // seg13:0x59e8(pool, rec), cdecl, "shown in a target display" (track PICTURES' target_shown.h
     // with the HUD's words): the default asks virus_links().shown, and without a link logs once
     // and answers 0 (the virus spins only while on screen then).
-    virtual bool shown(int pool, int rec);
+    virtual bool shown(World& w, int pool, int rec);
     // seg11:0xa234(9, i, tpool, trec), cdecl [BYTES seg12:0x53f1-0x5401] (verified claim 23): the
     // default runs lightning.h lightning_strike on World w with lightning() and bolt(), the frame's
     // rand() (c.flight.rng), `now` DGROUP:0x1e50, the frame's Blitter and DGROUP:0x943a / 0x943c.
     virtual StrikeOutcome strike(UpdateCtx& c, World& w, int i, int tpool, int trec);
     // The LightningHost and the bolt's words the default strike uses: lightning.h
     // linked_lightning_host() and the World's bolt_state().
-    virtual LightningHost& lightning();
+    virtual LightningHost& lightning(World& w);
     virtual BoltState& bolt(World& w);
 };
 
@@ -91,9 +91,7 @@ public:
 struct VirusLinks {
     std::function<bool(int pool, int rec)> shown;  // seg13:0x59e8
 };
-VirusLinks& virus_links();
-// The VirusHost over virus_links().
-VirusHost& linked_virus_host();
+VirusLinks& virus_links(World& w);
 
 // seg12:0x532c, far, no arguments (verified claims 11-24, Omission 9) [BYTES seg12:0x532c-0x5635]:
 // for i < DGROUP:0x9418 (re-read per turn) with `state` 0, in this order:
@@ -118,7 +116,7 @@ VirusHost& linked_virus_host();
 // the destroy's). The draw, the pair finder, the speed limit and the integrator are UpdateHost's
 // and flight.h's, as for the rocks.
 void move_viruses(UpdateCtx& c, World& w, VirusState& s, VirusHost& h);
-// The same on the World's virus_state() and linked_virus_host(): the wave frame's call at
+// The same on the World's virus_state() and a VirusHost of the defaults: the wave frame's call at
 // seg7:0xcdd, after the rock mover.
 void move_viruses(UpdateCtx& c, World& w);
 

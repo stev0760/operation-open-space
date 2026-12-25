@@ -157,12 +157,12 @@ public:
     }
 };
 
-// The window's Blitter, the one the wave pass clips (GdiBlitter registers itself on
-// construction and leaves on destruction): the wave's portable routines that draw beside
+// The window's Blitter, the one the wave pass clips (GdiBlitter registers itself with its World
+// on construction and leaves on destruction): the wave's portable routines that draw beside
 // seg8:0xb76 (the gate beam, the stars, update.h) reach it through UpdateHost::blitter()
 // [DESIGN ADR 0013 decision 1] (M3 s4 DRAW). Null when there is none (host tests set their own).
-Blitter* wave_blitter();
-void set_wave_blitter(Blitter* b);
+Blitter* wave_blitter(const World& w);
+void set_wave_blitter(World& w, Blitter* b);
 
 // One recorded call (RecordingBlitter). Unused fields stay 0.
 struct BlitCall {

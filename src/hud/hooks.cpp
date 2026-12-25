@@ -522,17 +522,18 @@ public:
         }
         if (g_canvas) {
             g_canvas->set_image(Img::kIconStrip, world::icon_strip());
-            if (p == 2) g_canvas->set_image(Img::kDefSheet, world::slot_image(0));      // DGROUP:0x39e8
-            if (p == 9) g_canvas->set_image(Img::kVirusCells, world::slot_image(0x16));  // DGROUP:0x3a14
-            if (p == 8) g_canvas->set_image(Img::kHazardSheet, world::slot_image(out.hazard_slot));  // entry +0x1e
+            // DGROUP:0x39e8, DGROUP:0x3a14 and the slot of entry word +0x1e
+            if (p == 2) g_canvas->set_image(Img::kDefSheet, world::slot_image(world::current(), 0));
+            if (p == 9) g_canvas->set_image(Img::kVirusCells, world::slot_image(world::current(), 0x16));
+            if (p == 8) g_canvas->set_image(Img::kHazardSheet, world::slot_image(world::current(), out.hazard_slot));
             // Slot 14 + r, the icon's own image (hud/icon_images.h) (M4 s5 ICONS).
             if (p == 0 && r < world::kIconRecords)
-                g_canvas->set_image(Img::kIconOwn, world::slot_image(world::kIconOwnSlot + r));
-            if (ship) g_canvas->set_image(Img::kShipSprite, world::slot_image(out.ship_slot + 0x28));
+                g_canvas->set_image(Img::kIconOwn, world::slot_image(world::current(), world::kIconOwnSlot + r));
+            if (ship) g_canvas->set_image(Img::kShipSprite, world::slot_image(world::current(), out.ship_slot + 0x28));
             // The wave's slot 5 when the world holds one, else the renderer's seg10:0x39a8 strip
             // (650 x 52, 14 logo cells), as the briefing's canvas takes it [DESIGN].
             if (p == 7) {
-                gfx::ImagePtr strip = world::slot_image(5);
+                gfx::ImagePtr strip = world::slot_image(world::current(), 5);
                 if (!strip && g.gfx) strip = gfx::logo_strip(*g.gfx);
                 g_canvas->set_image(Img::kLogoStrip, strip);
             }
@@ -848,11 +849,11 @@ namespace {
 // for a weapon the world gave no slot. The quick renderer (sel = 1) is [OPEN]; so is
 // seg10:0x6308's rescale at Size 0.
 gfx::ImagePtr weapon_sheet(const WeaponTable& t, int wpn, const WeaponPicture& p, int size_level) {
-    if (wpn == 0x18) return world::slot_image(p.sheet_slot);  // the player's own sheet
+    if (wpn == 0x18) return world::slot_image(world::current(), p.sheet_slot);  // the player's own sheet
     if (links().weapon_sheet_slot) {
         const int k = links().weapon_sheet_slot(wpn);
         if (k >= 0)
-            if (gfx::ImagePtr im = world::slot_image(k)) return im;
+            if (gfx::ImagePtr im = world::slot_image(world::current(), k)) return im;
     }
     if (!g.store || !g.gfx) return nullptr;
     const int id = t.word(wpn, world::ww::kGraphic);
@@ -1123,7 +1124,7 @@ void bind_pilot_hud() {
             return {};
         }
     };
-    world::ShiftLinks& sh = world::shift_links();
+    world::ShiftLinks& sh = world::shift_links(world::current());
     sh.message = [](int r, int p, int k, int c) { post_message(r, p, k, c); };  // seg3:0x6ec
     sh.next_target = [] { return g_host.next_target(); };                       // seg13:0x2206
     sh.set_target = [](int s, int p, int r) { g_host.set_target(s, p, r); };    // seg3:0xf4
@@ -1187,7 +1188,7 @@ public:
         on_build_sheet = [](int ship) {
             if (!roster_building()) world::build_sheet_program(world::current(), ship);
         };
-        on_sheet_dc = [](int ship) { return world::sheet_dc_program(ship); };
+        on_sheet_dc = [](int ship) { return world::sheet_dc_program(world::current(), ship); };
         // PostMessage(DGROUP:0xa7e / 0xa7c, WM_PAINT): the IS_INFO panels due (ADR 0013 decision 4).
         on_post_info_paint = [] {
             if (Hud* h = hud()) {
@@ -1339,7 +1340,7 @@ public:
     std::uint32_t now() override { return g.game.now(); }
     std::uint32_t current_time() override { return now_tick(); }
     void entry_step() override {  // seg7:0x158e (review H3)
-        if (world::sprite_links().entry_step) world::sprite_links().entry_step();
+        if (world::sprite_links(world::current()).entry_step) world::sprite_links(world::current()).entry_step();
     }
     void busy_wait(int ms) override { busy_ms(ms); }
     void pump_wait(int ms) override { busy_ms(ms); }  // seg10:0x740c's pump [OPEN: the port presents only]
@@ -1463,7 +1464,7 @@ void install_visit(app::App& app) {
     g_visit_screen = std::make_unique<VisitGdi>([] { return g.gfx.get(); }, [] { return g_canvas.get(); }, visit_status,
                                                 [] {
                                                     const world::World& w = world::current();
-                                                    return world::slot_image(world::kShipImageSlotBase + w.player);
+                                                    return world::slot_image(w, world::kShipImageSlotBase + w.player);
                                                 });
     g_visit_screen->lang = lang_text;
     g_visit_screen->limited = [] { return g.edition.edition == 0; };
@@ -1524,7 +1525,7 @@ void install_visit(app::App& app) {
         }
         if (prev_route) prev_route(s, in);
     };
-    world::VisitLinks& l = world::visit_links();
+    world::VisitLinks& l = world::visit_links(world::current());
     l.enter = [] {  // seg7:0x5fa-0x608
         // DGROUP:0x9e5b / 0x9e5d live in the Shop, which AmbulanceState refers to (world/ambulance.h)
         // (M4 s5, D-25).
@@ -1539,8 +1540,8 @@ void install_visit(app::App& app) {
     };
     // seg14:0xd32's seg16:0x3784(i, 1) for the placement (roster.h purchase_pass), the one port
     // of seg16:0x3784 (world/purchases.h) (M4 s3 fixer, review M1).
-    world::set_purchase_pass([](world::World& w, int ship, int mode) {
-        if (mode == 1 && world::visit_links().wave_setup) return world::visit_links().wave_setup(ship);
+    world::set_purchase_pass(world::current(), [](world::World& w, int ship, int mode) {
+        if (mode == 1 && world::visit_links(w).wave_setup) return world::visit_links(w).wave_setup(ship);
         world::PurchaseCtx p{w, world::shop(w), world::missile_state(w).words, purchase_host(), w.player_game != 0,
                              w.restored, static_cast<std::int16_t>(g.edition.plus)};
         world::apply_purchases(p, ship, mode);
@@ -1548,7 +1549,7 @@ void install_visit(app::App& app) {
     // The ambulance's calls out (world/ambulance.h AmbulanceLinks) that the HUD answers: the
     // purchases of seg16:0x872 (seg16:0x3784(DGROUP:0x952e, 0)), seg3:0x6ec, seg11:0x2f8c, the
     // sounds and the sprite (M4 s3 fixer, review H2 / H6).
-    world::AmbulanceLinks& al = world::ambulance_links();
+    world::AmbulanceLinks& al = world::ambulance_links(world::current());
     al.purchases = [](int ship, int mode) {
         world::World& w = world::current();
         world::PurchaseCtx p{w, world::shop(w), world::missile_state(w).words, purchase_host(), w.player_game != 0,
@@ -1601,7 +1602,7 @@ void install_hud_hooks(App& app) {
     app::smart_watch() = app::WatchToggle{[] { return smart_exists(); }, [] { smart_create(); },
                                           [] { smart_destroy(); }};
     // seg11:0x7127: W with any modifier is seg13:0x563c(ctrl, alt) (KEYS binding 2, WATCH binding 3).
-    world::key_links().watch = [](bool ctrl, bool alt) {
+    world::key_links(world::current()).watch = [](bool ctrl, bool alt) {
         const int r = watch_key(ctrl, alt);
         app::log(std::string("watch key seg13:0x563c(") + (ctrl ? "1" : "0") + ", " + (alt ? "1" : "0") + ") -> " +
                  std::to_string(r) + (watch_exists() ? ", the watch window exists" : ""));  // [DESIGN: a diagnostic]
@@ -1613,7 +1614,7 @@ void install_hud_hooks(App& app) {
     world::wave_links().watch_window = [] { return watch_exists(); };  // DGROUP:0x95fc != 0
     // seg13:0x59e8's words (world/target_shown.h) for its three callers: the icon dissolve, the
     // ship mover's body thrust and the virus mover (M5 s5).
-    world::set_target_shown_source([] {
+    world::set_target_shown_source(world::current(), [] {
         world::TargetShownWords s;
         s.icon_column = icon_column_exists();          // DGROUP:0x9458
         s.smart_window = smart_exists();               // DGROUP:0x95fe
@@ -1627,7 +1628,9 @@ void install_hud_hooks(App& app) {
             }
         return s;
     });
-    world::virus_links().shown = [](int pool, int rec) { return world::target_shown(pool, rec); };  // seg12:0x5510
+    world::virus_links(world::current()).shown = [](int pool, int rec) {  // seg12:0x5510
+        return world::target_shown(world::current(), pool, rec);
+    };
     // seg2:0x170e on the window's menu DGROUP:0x90fa (hud/defender_menu.h) (M5 s5).
     world::wave_links().menu_refresh = [] {
         world::World& wd = world::current();
@@ -1657,10 +1660,10 @@ void install_hud_hooks(App& app) {
     links().god_mode = [] { return world::collide_globals().god_mode != 0; };
     // The call-in's seg11:0x238e(DGROUP:0xa7c, 0): the left display painted now [BYTES
     // seg13:0xb440-0xb44b] (M5 s4 integrate).
-    world::callin_links().info_paint_now = [] {
+    world::callin_links(world::current()).info_paint_now = [] {
         if (g_hud) g_hud->info().paint(kInfoTarget);
     };
-    world::cheat_links().score_redraw = [] {
+    world::cheat_links(world::current()).score_redraw = [] {
         if (Hud* h = ::is::hud::hud()) h->panels().state().score_shown = 0xffffffffu;
     };
     // The palette message's InvalidateRect(main, NULL, TRUE) reaches the IS_INFO children too

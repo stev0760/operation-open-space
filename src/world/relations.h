@@ -102,7 +102,7 @@ struct AttitudeOut {
 };
 // The program's (bound once, as the other link tables); unbound members do nothing and
 // info_mode reads 0 [DESIGN].
-AttitudeOut& attitude_links();
+AttitudeOut& attitude_links(World& w);
 
 // ---- seg13:0x2e60(x, y, k), Pascal `retf 6`, in declaration order [BYTES seg13:0x2e60-0x2f2c]
 // k = −1 becomes 9; with y not the player seg13:0x4eec(x, 5·D[k]) and seg13:0x4eec(y, 5·D[k]),

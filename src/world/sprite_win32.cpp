@@ -13,11 +13,11 @@
 
 namespace is::world {
 
-GdiBlitter::GdiBlitter(World& w, gfx::Gfx& gfx) : w_(w), gfx_(gfx) { set_wave_blitter(this); }
+GdiBlitter::GdiBlitter(World& w, gfx::Gfx& gfx) : w_(w), gfx_(gfx) { set_wave_blitter(w_, this); }
 
 GdiBlitter::~GdiBlitter() {
-    if (wave_blitter() == this) {
-        set_wave_blitter(nullptr);
+    if (wave_blitter(w_) == this) {
+        set_wave_blitter(w_, nullptr);
         // The brush and image ids of the World's wave_graphics are this Blitter's: none outlives it
         // (M3 s4 fixer, review L4).
         wave_graphics(w_) = WaveGraphics{};

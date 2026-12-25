@@ -602,7 +602,7 @@ void place(World& w, SetupHost& h) {
     smoke_place(w.smoke);  // the smoke counters DGROUP:0x58cc + 0x14·k = -1 [BYTES seg9:0x6747-0x675d]
     // E(r)+0 = -1 and `state` 1 for every allocated pool-5 record (fuel_balls.h) [BYTES
     // seg9:0x677b-0x67af] (M4 s7 FUEL).
-    pool5_wave_start(p, w.roles.pool5, pool5_tables());
+    pool5_wave_start(p, w.roles.pool5, pool5_tables(w));
     for (World::Particle& q : w.particles) {
         q.age = 0;
         q.x = -100;

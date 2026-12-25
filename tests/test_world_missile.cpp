@@ -561,7 +561,7 @@ TEST_CASE("missile: seg14:0x11a8's tail loads IGRAPHIC 370 for weapon 8 [BYTES s
         px.source_height = 23;
         return true;
     };
-    const int n = build_weapon_sheets(out, images, r.w.pools, r.st.words, r.w.ships[0],
+    const int n = build_weapon_sheets(r.w, out, images, r.w.pools, r.st.words, r.w.ships[0],
                                       weapon_sheet_sel(0, 1, 500), 1, render);
     CHECK(n == 1);
     REQUIRE(asked.size() == 1);
@@ -577,7 +577,7 @@ TEST_CASE("missile: seg14:0x11a8's tail loads IGRAPHIC 370 for weapon 8 [BYTES s
     CHECK(asked[0].sel == 0);
     CHECK(images[0x30] != 0);
     // Built once: the next build reuses the slot.
-    CHECK(build_weapon_sheets(out, images, r.w.pools, r.st.words, r.w.ships[0], 0, 1, render) == 0);
+    CHECK(build_weapon_sheets(r.w, out, images, r.w.pools, r.st.words, r.w.ships[0], 0, 1, render) == 0);
     CHECK(weapon_sheet_sel(2, 0, 0) == 1);
     CHECK(weapon_sheet_sel(1, 1, 1) == 1);
     CHECK(weapon_sheet_sel(1, 1, 0) == 0);

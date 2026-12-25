@@ -33,18 +33,14 @@ PodRecord& pod_record(World& w, int rec) {
     return effect_state(w).pods[ix(rec)];
 }
 
-void release_piece_sources(EffectState& st) {
+void release_piece_sources(World& w, EffectState& st) {
     for (int e = 0; e < kPieceEntries; ++e) {  // [BYTES seg10:0x2cb seg10:0x2fd-0x301]
         if (st.piece_src[ix(e)] == kDcNone) continue;  // [BYTES seg10:0x2d5-0x2da]
-        if (st.piece_src_owned[ix(e)] && effect_links().release) effect_links().release(st.piece_src[ix(e)]);  // [BYTES seg10:0x2e6 seg10:0x2ef]
+        if (st.piece_src_owned[ix(e)] && effect_links(w).release)
+            effect_links(w).release(st.piece_src[ix(e)]);  // [BYTES seg10:0x2e6 seg10:0x2ef]
         st.piece_src[ix(e)] = kDcNone;  // [BYTES seg10:0x2f4]
         st.piece_src_owned[ix(e)] = false;
     }
-}
-
-EffectLinks& effect_links() {
-    static EffectLinks l;
-    return l;
 }
 
 // [BYTES seg10:0x4c0b-0x4d16] (verified claim 31)
@@ -655,14 +651,14 @@ void pickup_destroyed(CollideCtx& x, int pool, int rec) {
             // DGROUP:0x5e98 + 2e: the old source released for any pool, then 0 [BYTES
             // seg7:0x3015-0x3039] (verified claim 30); the port releases only its own [DESIGN].
             if (st.piece_src[ix(e)] != kDcNone) {
-                if (st.piece_src_owned[ix(e)] && effect_links().release) effect_links().release(st.piece_src[ix(e)]);
+                if (st.piece_src_owned[ix(e)] && effect_links(w).release) effect_links(w).release(st.piece_src[ix(e)]);
                 st.piece_src[ix(e)] = kDcNone;
                 st.piece_src_owned[ix(e)] = false;
             }
             // The new source by pool [BYTES seg7:0x303f-0x306e seg7:0x2e5c-0x2ec2]; latched, as
             // the fragment's record may be reused before the break-up ends.
-            if (effect_links().break_source) {
-                const BreakSource src = effect_links().break_source(pool, rec);
+            if (effect_links(w).break_source) {
+                const BreakSource src = effect_links(w).break_source(pool, rec);
                 st.piece_src[ix(e)] = src.dc;
                 st.piece_src_owned[ix(e)] = src.owned;
             }

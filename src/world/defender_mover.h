@@ -84,7 +84,7 @@ struct DefenderMoverLinks {
     // brush of -1 selects nothing (an index past the table) [DESIGN ADR 0016 decision 2].
     std::function<void(int k, int brush)> draw;
 };
-DefenderMoverLinks& defender_mover_links();
+DefenderMoverLinks& defender_mover_links(World& w);
 
 // What the mover touches: the frame (pools, ships, the wave globals and rand(), DGROUP:0x943a /
 // 0x943c, the view, the update host with its pair finder, sprite, sound and shot slots), the

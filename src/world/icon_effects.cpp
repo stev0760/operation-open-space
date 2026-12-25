@@ -35,11 +35,6 @@ std::int16_t strip_x_of(Cell c, int i) {
 
 }  // namespace
 
-IconEffectLinks& icon_effect_links() {
-    static IconEffectLinks l;
-    return l;
-}
-
 // ---- the briefing's deferral
 
 void icon_draw(World& w, const IconPlan& p) {
@@ -48,7 +43,7 @@ void icon_draw(World& w, const IconPlan& p) {
         q.pending.push_back(p);
         return;
     }
-    if (icon_effect_links().draw) icon_effect_links().draw(p);
+    if (icon_effect_links(w).draw) icon_effect_links(w).draw(p);
 }
 
 void defer_icon_plans(World& w, bool on) { icon_plans(w).defer = on; }
@@ -259,8 +254,8 @@ void icon_pool5_hit(UpdateCtx& c, World& w, int R, int icon) {
     obj(w, kPoolIcons, icon).capturable = 0;           // [BYTES seg7:0x4c4b-0x4c4f]
 }
 
-void release_icon_images() {
-    if (icon_effect_links().release) icon_effect_links().release();
+void release_icon_images(World& w) {
+    if (icon_effect_links(w).release) icon_effect_links(w).release();
 }
 
 }  // namespace is::world

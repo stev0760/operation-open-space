@@ -3,6 +3,7 @@
 #include "doctest.h"
 
 #include "world/target_shown.h"
+#include "world/world.h"
 
 using is::world::target_shown;
 using is::world::TargetShownWords;
@@ -75,16 +76,15 @@ TEST_CASE("seg13:0x59e8: the compares are 16-bit words") {
 }
 
 TEST_CASE("seg13:0x59e8: the program's source") {
-    is::world::set_target_shown_source(nullptr);
-    CHECK_FALSE(is::world::target_shown(0, 0));  // no source: 0
-    is::world::set_target_shown_source([] {
+    is::world::World w;
+    CHECK_FALSE(target_shown(w, 0, 0));  // no source: 0
+    is::world::set_target_shown_source(w, [] {
         TargetShownWords s;
         s.info_mode = 2;
         s.mark_pool[0] = 9;
         s.mark_rec[0] = 2;
         return s;
     });
-    CHECK(is::world::target_shown(9, 2));
-    CHECK_FALSE(is::world::target_shown(9, 1));
-    is::world::set_target_shown_source(nullptr);
+    CHECK(target_shown(w, 9, 2));
+    CHECK_FALSE(target_shown(w, 9, 1));
 }

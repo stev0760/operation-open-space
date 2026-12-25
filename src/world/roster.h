@@ -162,9 +162,11 @@ bool purchase_due(const World& w, bool fresh, int arg = -1);
 bool placement_rebuilds_sheet(bool sheet_due, std::uint8_t new_body, std::int16_t special, bool slot_has_dc);
 
 // seg16:0x3784(i, mode), the VISIT track's purchases (src/world/purchases.*): the program binds
-// it here (the fixer); unbound, purchase_pass runs the mode-1 fallback below [DESIGN].
+// it here (the fixer); unbound (an empty purchase_pass_slot), purchase_pass runs the mode-1
+// fallback below [DESIGN].
 using PurchasePass = std::function<void(World& w, int ship, int mode)>;
-void set_purchase_pass(PurchasePass f);
+void set_purchase_pass(World& w, PurchasePass f);
+const PurchasePass& purchase_pass_slot(const World& w);
 void purchase_pass(World& w, int i, int mode);
 // The mode-1 effects of seg16:0x3784 that the placement needs, for the unbound case: seg16:0x3468
 // (i, k) for k = 0, 1, 2 when byte DGROUP:0x953e != 0 or DGROUP:0x92e4 = 0, seg16:0x3468(i, 3),

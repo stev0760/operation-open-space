@@ -705,83 +705,82 @@ void served_ship_move(FlightCtx& f, AmbulanceCtx& c, int i) {
 
 namespace {
 
-AmbulanceLinks g_links;
-
-class LinkedHost final : public AmbulanceHost {
+class LinkedAmbulanceHost final : public AmbulanceHost {
 public:
+    explicit LinkedAmbulanceHost(World& w) : w_(w) {}
     LogOncePerText logged;
     void once(const std::string& what, const char* address) {
         if (!logged.first(what)) return;
-        if (g_links.todo) g_links.todo(what, address);
+        if (ambulance_links(w_).todo) ambulance_links(w_).todo(what, address);
     }
     void sound(int id, int pool, int rec, int arg) override {
-        if (g_links.sound) return g_links.sound(id, pool, rec, arg);
+        if (ambulance_links(w_).sound) return ambulance_links(w_).sound(id, pool, rec, arg);
         once("ambulance sound", "seg10:0x754a");
     }
     void play(int id) override {
-        if (g_links.play) return g_links.play(id);
+        if (ambulance_links(w_).play) return ambulance_links(w_).play(id);
         once("ambulance play", "seg10:0x744c");
     }
     void buffer(int pool, int rec) override {
-        if (g_links.buffer) return g_links.buffer(pool, rec);
+        if (ambulance_links(w_).buffer) return ambulance_links(w_).buffer(pool, rec);
         once("the ambulance's buffer", "seg12:0x2556");
     }
     void buffer_free(int pool, int rec) override {
-        if (g_links.buffer_free) return g_links.buffer_free(pool, rec);
+        if (ambulance_links(w_).buffer_free) return ambulance_links(w_).buffer_free(pool, rec);
         once("the ambulance's buffer free", "seg12:0x26a4");
     }
     void effect(int mode, int pool, int rec) override {
-        if (g_links.effect) return g_links.effect(mode, pool, rec);
+        if (ambulance_links(w_).effect) return ambulance_links(w_).effect(mode, pool, rec);
         once("the ambulance's materialise", "seg7:0x13b2");
     }
     void message(int recipient, int pool, int rec, int code) override {
-        if (g_links.message) return g_links.message(recipient, pool, rec, code);
+        if (ambulance_links(w_).message) return ambulance_links(w_).message(recipient, pool, rec, code);
         once("ambulance message " + std::to_string(code), "seg3:0x6ec");
     }
     void purchases(int ship, int mode) override {
-        if (g_links.purchases) return g_links.purchases(ship, mode);
+        if (ambulance_links(w_).purchases) return ambulance_links(w_).purchases(ship, mode);
         once("the purchases", "seg16:0x3784");
     }
     void weapon_picture() override {
-        if (g_links.weapon_picture) return g_links.weapon_picture();
+        if (ambulance_links(w_).weapon_picture) return ambulance_links(w_).weapon_picture();
         once("the weapon picture after the re-entry", "seg11:0x2f8c");
     }
     void draw_sprite(std::int16_t pr, int kind, int slot, int masked) override {
-        if (g_links.draw_sprite) return g_links.draw_sprite(pr, kind, slot, masked);
+        if (ambulance_links(w_).draw_sprite) return ambulance_links(w_).draw_sprite(pr, kind, slot, masked);
         once("the ambulance's sprite", "seg8:0xb76");
     }
     void composite(std::int16_t den, std::int16_t num, int o_rec, int o_pool, int s_rec, int s_pool) override {
-        if (g_links.composite) return g_links.composite(den, num, o_rec, o_pool, s_rec, s_pool);
+        if (ambulance_links(w_).composite) return ambulance_links(w_).composite(den, num, o_rec, o_pool, s_rec, s_pool);
         once("the pick-up composite", "seg13:0x3d40");
     }
     // seg13:0x81c2(player) and seg13:0x9ae8(player) (commands.h); the key switch reaches them
-    // through key_links().command first (input.cpp), so these serve only the decode without that
+    // through KeyLinks::command first (input.cpp), so these serve only the decode without that
     // slot (M5 s4 integrate, COMMANDS binding B4).
-    void ctrl_h(int s) override { command_ctrl_h(s); }
-    void alt_h(int s) override { command_alt_h(s); }
+    void ctrl_h(int s) override { command_ctrl_h(w_, s); }
+    void alt_h(int s) override { command_alt_h(w_, s); }
     void todo(const std::string& what, const char* address) override { once(what, address); }
-};
 
-LinkedHost g_linked;
+private:
+    World& w_;
+};
 
 }  // namespace
 
-AmbulanceLinks& ambulance_links() { return g_links; }
-AmbulanceHost& linked_ambulance_host() { return g_linked; }
+std::unique_ptr<AmbulanceHost> make_ambulance_host(World& w) { return std::make_unique<LinkedAmbulanceHost>(w); }
 
 int ambulance_key_program(World& w, std::uint32_t now, bool ctrl, bool alt) {
-    AmbulanceCtx c{w, ambulance_state(w), now, g_linked};
+    AmbulanceCtx c{w, ambulance_state(w), now, linked_ambulance_host(w)};
     return ambulance_key(c, ctrl, alt);
 }
 
 std::int16_t ambulance_call_program(World& w, std::uint32_t now, int ship) {
-    AmbulanceCtx c{w, ambulance_state(w), now, g_linked};
+    AmbulanceCtx c{w, ambulance_state(w), now, linked_ambulance_host(w)};
     return ambulance_call(c, ship);  // [BYTES seg16:0xb4e-0xcf4]
 }
 
 void ambulance_frame(UpdateCtx& u, World& w) {
     AmbulanceState& a = ambulance_state(w);
-    AmbulanceCtx c{w, a, u.flight.g.now, g_linked};
+    AmbulanceCtx c{w, a, u.flight.g.now, linked_ambulance_host(w)};
     ambulance_move(u, c);
     // The frame's copies of the same DGROUP words [DESIGN] (ADR 0013, Consequences: the flight
     // globals copied between World and the frame state): the ship mover runs after this in the
@@ -793,13 +792,13 @@ void ambulance_frame(UpdateCtx& u, World& w) {
 }
 
 bool ambulance_reentry_clear_program(World& w, std::uint32_t now) {
-    AmbulanceCtx c{w, ambulance_state(w), now, g_linked};
+    AmbulanceCtx c{w, ambulance_state(w), now, linked_ambulance_host(w)};
     return ambulance_reentry_clear(c);
 }
 
 void ambulance_reentry_program(World& w, WaveGlobals& g, FrameGlobals& f) {
     AmbulanceState& a = ambulance_state(w);
-    AmbulanceCtx c{w, a, g.now, g_linked};
+    AmbulanceCtx c{w, a, g.now, linked_ambulance_host(w)};
     ambulance_reentry(c);
     g.amb_state = w.amb_state;  // the frame's copies [DESIGN] (ADR 0013, Consequences)
     f.reentry_due = a.reentry_due;
@@ -807,7 +806,7 @@ void ambulance_reentry_program(World& w, WaveGlobals& g, FrameGlobals& f) {
 
 void served_ship_move_program(FlightCtx& f, World& w, int i) {
     AmbulanceState& a = ambulance_state(w);
-    AmbulanceCtx c{w, a, f.g.now, g_linked};
+    AmbulanceCtx c{w, a, f.g.now, linked_ambulance_host(w)};
     served_ship_move(f, c, i);
     f.g.amb_state = w.amb_state;
     f.g.served_alive = a.served_alive;

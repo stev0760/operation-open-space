@@ -81,7 +81,8 @@ public:
         else hall_todo("seg13:0x65f2(" + std::to_string(code) + ") at the Hall's landing", "seg13:0x65f2");
     }
     void debriefing() override {
-        if (world::debrief_entry_slot()) world::debrief_entry_slot()(g.game, 1);  // seg9:0x6cc4(1)
+        if (world::debrief_entry_slot(world::current()))
+            world::debrief_entry_slot(world::current())(g.game, 1);  // seg9:0x6cc4(1)
         else hall_todo("seg9:0x6cc4(1) has no slot (world/hooks.cpp binding)", "seg9:0x6cc4");
     }
     void set_state(int s) override { g.game.set(s); }
@@ -135,7 +136,7 @@ void install_hall_hooks(App& app) {
     g_host = std::make_unique<ProgramHallHost>();
     g_hall = std::make_unique<Hall>(world::current(), *g_screen, g_screen->desk(), *g_host, shell::game_rng());
     // seg9:0x6c6a-0x6c6e: the play area DGROUP:0x90ea x DGROUP:0x10 and DGROUP:0x90ec.
-    world::hall_entry_slot() = [] {
+    world::hall_entry_slot(world::current()) = [] {
         g_hall->player_game = world::current().player_game != 0;  // DGROUP:0x95bc
         app::log("state 8: seg9:0x6c62, the Hall of Justice");
         g_hall->enter(g.area.w, g.area.h, g.area.play_h);

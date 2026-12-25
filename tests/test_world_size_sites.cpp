@@ -318,7 +318,8 @@ TEST_CASE("size sites: the ship sheet at Size 2 is rendered 2x with sel 0 and do
 TEST_CASE("size sites: seg10:0x533a's weapon sheets at Size 0, the animation-4 sheet too") {
     SizedBlitter out;
     ImageSlotTable images{};
-    Pools pools;
+    World w;
+    Pools& pools = w.pools;
     WeaponWords words;
     words.set_word(10, ww::kKind, 1);
     words.set_word(10, ww::kAnim, 4);
@@ -332,17 +333,17 @@ TEST_CASE("size sites: seg10:0x533a's weapon sheets at Size 0, the animation-4 s
         images[static_cast<std::size_t>(k)] = anim;
         return anim;
     };
-    REQUIRE(load_weapon_sheet(out, images, pools, words, 10, 0, 0, pattern_render(23, 23), anim4));
+    REQUIRE(load_weapon_sheet(w, out, images, pools, words, 10, 0, 0, pattern_render(23, 23), anim4));
     // seg10:0x4412's tail rescales it whatever sel is.
     CHECK(images[0x30] != anim);
     CHECK(out.size_of(images[0x30]) == WH{69, 15});
     // The ship renderer's weapon sheet, sel 0 at Size 0: halved.
-    REQUIRE(load_weapon_sheet(out, images, pools, words, 8, 0, 0, pattern_render(23, 23), anim4));
+    REQUIRE(load_weapon_sheet(w, out, images, pools, words, 8, 0, 0, pattern_render(23, 23), anim4));
     CHECK(out.size_of(images[0x31]) == WH{11, 11});
     // At Size 2 with sel 0 the scale flag rendered it; nothing more.
     ImageSlotTable fresh{};
     words.set_word(8, ww::kSlot, 0);
-    REQUIRE(load_weapon_sheet(out, fresh, pools, words, 8, 0, 2, pattern_render(46, 46), anim4));
+    REQUIRE(load_weapon_sheet(w, out, fresh, pools, words, 8, 0, 2, pattern_render(46, 46), anim4));
     CHECK(out.size_of(fresh[0x30]) == WH{46, 46});
     CHECK(out.stretches_into(fresh[0x30]).empty());
 }

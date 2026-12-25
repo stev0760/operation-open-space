@@ -17,6 +17,7 @@
 #include "gfx/gfx.h"
 #include "gfx/surface_win32.h"
 #include "shell/game_state.h"
+#include "world/world.h"
 
 namespace {
 
@@ -67,7 +68,8 @@ TEST_CASE("briefing win32: golden: the wave 1 briefing, ESC and the hand-off") {
     g.palette_create();
     g.palette_scheme(8, 2);
     g.blacken();
-    is::briefing::GdiCanvas canvas(g);
+    is::world::World world;
+    is::briefing::GdiCanvas canvas(g, world);
     StoreHost host(store);
     is::briefing::Briefing b(canvas, host);
     is::briefing::Setup setup;
@@ -164,7 +166,8 @@ TEST_CASE("briefing win32: golden: the box at 640x480") {
     g.palette_create();
     g.palette_scheme(8, 2);
     g.blacken();
-    is::briefing::GdiCanvas canvas(g);
+    is::world::World world;
+    is::briefing::GdiCanvas canvas(g, world);
     StoreHost host(store);
     is::briefing::Briefing b(canvas, host);
     is::briefing::Setup setup;

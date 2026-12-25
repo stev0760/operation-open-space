@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 
 #include "world/flight.h"
@@ -203,10 +204,12 @@ struct AmbulanceLinks {
         composite;                                                   // seg13:0x3d40 (draw.h)
     std::function<void(const std::string& what, const char* address)> todo;  // a TODO log
 };
-AmbulanceLinks& ambulance_links();
+AmbulanceLinks& ambulance_links(World& w);
 // The AmbulanceHost over ambulance_links(): an empty slot logs once through `todo` (or does
 // nothing without one).
-AmbulanceHost& linked_ambulance_host();
+AmbulanceHost& linked_ambulance_host(World& w);
+// Makes it, for world_parts.cpp.
+std::unique_ptr<AmbulanceHost> make_ambulance_host(World& w);
 
 // The program's entry points on its World with its ambulance_state() and linked_ambulance_host():
 // the H key (input.cpp's 'H' case), the frame's seg16:0xa2 (UpdateHost::ambulance_move),

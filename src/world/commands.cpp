@@ -99,8 +99,8 @@ void record_request(CommandCtx& c, int order, int pool, int rec, int by) {
 }  // namespace
 
 // ---- CommandHost defaults (ruling R3)
-void CommandHost::seg13_4eec(int ship, int v) {  // seg13:0x4eec through the program's missile links
-    if (missile_links().seg13_4eec) return missile_links().seg13_4eec(ship, v);
+void CommandHost::seg13_4eec(World& w, int ship, int v) {  // seg13:0x4eec through the program's missile links
+    if (missile_links(w).seg13_4eec) return missile_links(w).seg13_4eec(ship, v);
     base::guard_todo_site("the capture count", "seg13:0x4eec");
 }
 void CommandHost::attitude_change(World& w, int a, int b, int dt, int ds, int prop, int kind) {
@@ -126,7 +126,7 @@ std::int16_t help_command(CommandCtx& c, int asker) {
     const int P = player(c);
     if (cooling(c, asker)) return -1;                                      // [BYTES seg13:0x81d5-0x8201]
     setd(c, asker, pw::kNextTalkAt, now(c) + 5000u);                       // [BYTES seg13:0x8204-0x821a]
-    c.h.seg13_4eec(asker, 15);                                             // [BYTES seg13:0x821e-0x8228]
+    c.h.seg13_4eec(c.p.w, asker, 15);                                             // [BYTES seg13:0x821e-0x8228]
     for (int j = 0; j <= last(c); ++j) {                                   // `jg` exit [BYTES seg13:0x8346-0x834f]
         if (!ship_in_play(c, j) || !ship_alive(c, j) || j == asker) continue;        // [BYTES seg13:0x8353-0x8374]
         // Free, or given by the asker, or the player asking in a player game [BYTES seg13:0x8376-0x83a1]
@@ -142,8 +142,8 @@ std::int16_t help_command(CommandCtx& c, int asker) {
         if (team(c, j) == 0 && team(c, asker) == 2) v = add16(v, 350);
         if (low_fuel(c, asker)) v = sub16(v, 1000);
         if (v <= -150) continue;                                           // `cmp 0xff6a; jle` [BYTES seg13:0x8478]
-        c.h.seg13_4eec(asker, 20);                                         // [BYTES seg13:0x8481-0x84a0]
-        if (asker == P) c.h.seg13_4eec(j, 40);
+        c.h.seg13_4eec(c.p.w, asker, 20);                                         // [BYTES seg13:0x8481-0x84a0]
+        if (asker == P) c.h.seg13_4eec(c.p.w, j, 40);
         if (j == P && strategy(c) && player_game(c)) {                     // [BYTES seg13:0x84a3-0x8500]
             if (request_window(c)) {
                 record_request(c, 1, kShips, asker, asker);
@@ -298,12 +298,12 @@ bool keep_refusal(CommandCtx& c, AttackChoice& ch, std::int16_t r, int j) {
 // Ship j obeys: its order, goal and words to the asker; false when the player is asked by a window
 // instead [BYTES seg13:0x8b3f-0x8d8e].
 bool obey_attack(CommandCtx& c, int asker, int P, int j, int tp, int tr) {
-    c.h.seg13_4eec(j, 15);
-    if (asker == P) c.h.seg13_4eec(j, 0x19);
-    c.h.seg13_4eec(asker, 0x14);
+    c.h.seg13_4eec(c.p.w, j, 15);
+    if (asker == P) c.h.seg13_4eec(c.p.w, j, 0x19);
+    c.h.seg13_4eec(c.p.w, asker, 0x14);
     if (tp == 9) {
-        c.h.seg13_4eec(j, -10);
-        c.h.seg13_4eec(asker, -13);
+        c.h.seg13_4eec(c.p.w, j, -10);
+        c.h.seg13_4eec(c.p.w, asker, -13);
         if (asker != P) c.cw.virus_ask = c.p.g.game_frames;
     }
     if (j == P && strategy(c) && player_game(c)) {                     // [BYTES seg13:0x8b9e-0x8bfc]
@@ -364,7 +364,7 @@ std::int16_t attack_command(CommandCtx& c, int asker) {
     const int tp = w(c, asker, pw::kTargetPool);                           // [bp-8]
     const int tr = w(c, asker, pw::kTargetRec);                            // [bp-0xa]
     if (attack_request_dropped(c, asker, P, p_in_game, tp, tr)) return 0;
-    c.h.seg13_4eec(asker, 4);                                              // [BYTES seg13:0x86b5-0x86bf]
+    c.h.seg13_4eec(c.p.w, asker, 4);                                              // [BYTES seg13:0x86b5-0x86bf]
     AttackChoice ch;
     for (int j = 0; j <= last(c); ++j) {                                   // [BYTES seg13:0x8ae5-0x8aee]
         const std::int16_t r = attack_answer(c, asker, j, tp, tr);
@@ -1002,33 +1002,54 @@ void key_s(CommandCtx& c, bool ctrl, bool alt) {
 }
 
 // ---- the program's entry points
-CommandLinks& command_links() {
-    static CommandLinks l;
-    return l;
-}
-
 namespace {
-void run(const char* what, const char* address, const std::function<void(CommandCtx&)>& f) {
-    if (command_links().with_ctx) return command_links().with_ctx(f);
+void run(World& w, const char* what, const char* address, const std::function<void(CommandCtx&)>& f) {
+    if (command_links(w).with_ctx) return command_links(w).with_ctx(f);
     base::guard_todo_site(what, address);
 }
 }  // namespace
 
-void command_key_a(bool ctrl, bool alt) { run("the A key", "seg11:0x7065", [&](CommandCtx& c) { key_a(c, ctrl, alt); }); }
-void command_key_c(bool ctrl, bool alt) { run("the C key", "seg11:0x7019", [&](CommandCtx& c) { key_c(c, ctrl, alt); }); }
-void command_key_d(bool ctrl, bool alt) { run("the D key", "seg11:0x6f20", [&](CommandCtx& c) { key_d(c, ctrl, alt); }); }
-void command_key_e(bool ctrl, bool alt) { run("the E key", "seg11:0x70a5", [&](CommandCtx& c) { key_e(c, ctrl, alt); }); }
-void command_key_f(bool ctrl, bool alt) { run("the F key", "seg11:0x6feb", [&](CommandCtx& c) { key_f(c, ctrl, alt); }); }
-void command_key_g(bool ctrl, bool alt) { run("the G key", "seg11:0x6fff", [&](CommandCtx& c) { key_g(c, ctrl, alt); }); }
-void command_key_s(bool ctrl, bool alt) { run("the S key", "seg11:0x7033", [&](CommandCtx& c) { key_s(c, ctrl, alt); }); }
-void command_ctrl_h(int s) { run("Ctrl+H", "seg13:0x81c2", [&](CommandCtx& c) { help_command(c, s); }); }
-void command_alt_h(int s) { run("Alt+H", "seg13:0x9ae8", [&](CommandCtx& c) { defenders_return(c, s); }); }
-void command_challenge(int s) { run("the challenge", "seg13:0x915c", [&](CommandCtx& c) { challenge_command(c, s); }); }
-void command_capture(int s) { run("the capture command", "seg13:0x9ce0", [&](CommandCtx& c) { capture_command(c, s); }); }
-void command_defenders_return(int s) { run("the defenders' return", "seg13:0x9ae8", [&](CommandCtx& c) { defenders_return(c, s); }); }
-void command_request_reply() { run("the command report", "seg13:0xa65a", [&](CommandCtx& c) { request_reply(c); }); }
-void command_send_defenders(int i, int pool, int rec) {
-    run("the defenders' attack", "seg13:0x9a18", [&](CommandCtx& c) { send_defenders(c, i, pool, rec); });
+void command_key_a(World& w, bool ctrl, bool alt) {
+    run(w, "the A key", "seg11:0x7065", [&](CommandCtx& c) { key_a(c, ctrl, alt); });
+}
+void command_key_c(World& w, bool ctrl, bool alt) {
+    run(w, "the C key", "seg11:0x7019", [&](CommandCtx& c) { key_c(c, ctrl, alt); });
+}
+void command_key_d(World& w, bool ctrl, bool alt) {
+    run(w, "the D key", "seg11:0x6f20", [&](CommandCtx& c) { key_d(c, ctrl, alt); });
+}
+void command_key_e(World& w, bool ctrl, bool alt) {
+    run(w, "the E key", "seg11:0x70a5", [&](CommandCtx& c) { key_e(c, ctrl, alt); });
+}
+void command_key_f(World& w, bool ctrl, bool alt) {
+    run(w, "the F key", "seg11:0x6feb", [&](CommandCtx& c) { key_f(c, ctrl, alt); });
+}
+void command_key_g(World& w, bool ctrl, bool alt) {
+    run(w, "the G key", "seg11:0x6fff", [&](CommandCtx& c) { key_g(c, ctrl, alt); });
+}
+void command_key_s(World& w, bool ctrl, bool alt) {
+    run(w, "the S key", "seg11:0x7033", [&](CommandCtx& c) { key_s(c, ctrl, alt); });
+}
+void command_ctrl_h(World& w, int s) {
+    run(w, "Ctrl+H", "seg13:0x81c2", [&](CommandCtx& c) { help_command(c, s); });
+}
+void command_alt_h(World& w, int s) {
+    run(w, "Alt+H", "seg13:0x9ae8", [&](CommandCtx& c) { defenders_return(c, s); });
+}
+void command_challenge(World& w, int s) {
+    run(w, "the challenge", "seg13:0x915c", [&](CommandCtx& c) { challenge_command(c, s); });
+}
+void command_capture(World& w, int s) {
+    run(w, "the capture command", "seg13:0x9ce0", [&](CommandCtx& c) { capture_command(c, s); });
+}
+void command_defenders_return(World& w, int s) {
+    run(w, "the defenders' return", "seg13:0x9ae8", [&](CommandCtx& c) { defenders_return(c, s); });
+}
+void command_request_reply(World& w) {
+    run(w, "the command report", "seg13:0xa65a", [&](CommandCtx& c) { request_reply(c); });
+}
+void command_send_defenders(World& w, int i, int pool, int rec) {
+    run(w, "the defenders' attack", "seg13:0x9a18", [&](CommandCtx& c) { send_defenders(c, i, pool, rec); });
 }
 
 }  // namespace is::world

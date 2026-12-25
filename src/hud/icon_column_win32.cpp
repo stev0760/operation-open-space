@@ -102,7 +102,7 @@ void draw_row(HDC dc, int i, int flag) {
         StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, gfx::surface_dc(*strip), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
     } else if (p.picture && p.slot >= world::kIconOwnSlot && p.slot < world::kIconOwnSlot + world::kIconRecords) {
         // A burning icon's own image, slot 14 + i (hud/icon_images.h) [BYTES seg13:0x5d5b-0x5d9b] (M4 s5 ICONS).
-        if (gfx::ImagePtr own = world::slot_image(p.slot)) {
+        if (gfx::ImagePtr own = world::slot_image(world::current(), p.slot)) {
             SetStretchBltMode(dc, COLORONCOLOR);
             StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, gfx::surface_dc(*own), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
         }

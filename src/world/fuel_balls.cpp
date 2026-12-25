@@ -19,11 +19,6 @@ namespace is::world {
 
 namespace {
 
-std::function<CollideGlobals*()>& tables_fn() {
-    static std::function<CollideGlobals*()> f;
-    return f;
-}
-
 LogOnce g_once_sound;
 
 }  // namespace
@@ -477,13 +472,6 @@ void pool5_wave_start(Pools& p, int pool5, CollideGlobals* c) {
         if (c) pool5_entry(*c, r).age = -1;
         if (r < p.records(pool5)) p.rec(pool5, r).state = 1;
     }
-}
-
-void set_pool5_tables(std::function<CollideGlobals*()> f) { tables_fn() = std::move(f); }
-
-CollideGlobals* pool5_tables() {
-    const auto& f = tables_fn();
-    return f ? f() : nullptr;
 }
 
 }  // namespace is::world

@@ -145,7 +145,7 @@ void IconImages::release() {
     }
 }
 
-void install_icon_images(world::Blitter& out, world::ImageSlotTable& images,
+void install_icon_images(world::World& w, world::Blitter& out, world::ImageSlotTable& images,
                          std::function<world::DcId()> strip,
                          std::function<void(const world::CrackPlan&)> crack, std::function<bool()> ready,
                          std::function<void(const std::string&, const char*)> todo,
@@ -155,7 +155,7 @@ void install_icon_images(world::Blitter& out, world::ImageSlotTable& images,
     ii->crack = std::move(crack);
     ii->todo = std::move(todo);
     ii->strip_rescaled = std::move(strip_rescaled);
-    world::IconEffectLinks& l = world::icon_effect_links();
+    world::IconEffectLinks& l = world::icon_effect_links(w);
     l.draw = [ii, ready](const world::IconPlan& p) {
         if (!ready || ready()) ii->draw(p);
     };

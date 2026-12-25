@@ -33,6 +33,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 
 #include "shell/bolt.h"
 #include "shell/rng.h"
@@ -221,9 +222,11 @@ struct LightningLinks {
     std::int16_t* collider_pool = nullptr;
     std::int16_t* collider_rec = nullptr;
 };
-LightningLinks& lightning_links();
+LightningLinks& lightning_links(World& w);
 // The LightningHost over lightning_links().
-LightningHost& linked_lightning_host();
+LightningHost& linked_lightning_host(World& w);
+// Makes it, for world_parts.cpp.
+std::unique_ptr<LightningHost> make_lightning_host(World& w);
 // The routines on the program's state: World w, bolt_state(), linked_lightning_host(),
 // shell::game_rng(), missile.h missile_state().words, the window Blitter wave_blitter(), the
 // links' DGROUP:0x943a / 0x943c and `now` (DGROUP:0x1e50).

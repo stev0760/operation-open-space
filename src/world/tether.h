@@ -23,6 +23,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <utility>
 
 #include "world/draw.h"
@@ -193,15 +194,19 @@ struct TetherLinks {
     std::function<std::int16_t(int w, int off)> weapon_word;           // W(w)+off
     std::function<const VisibilityGlobals*()> visible;                 // DGROUP:0x507c / 0x50e0
 };
-TetherLinks& tether_links();
+TetherLinks& tether_links(World& w);
 // The TetherHost over tether_links().
-TetherHost& linked_tether_host();
-// The routines on the program's links: nothing without a World or wave globals (one log).
-void tether_use_program(int P, int R, int w);
-int hook_meets_program(int Tp, int Tr, int k);
-void tether_follow_program(int pool, int rec);
-void tether_throw_program(int ship);
-// seg12:0x3778's hooks on the program's links (UpdateHost::link_hooks).
-LinkHooks* program_link_hooks();
+TetherHost& linked_tether_host(World& w);
+// Makes it, for world_parts.cpp.
+std::unique_ptr<TetherHost> make_tether_host(World& w);
+// The routines on the World's links: nothing until these name a World and wave globals (one log).
+void tether_use_program(World& world, int P, int R, int w);
+int hook_meets_program(World& w, int Tp, int Tr, int k);
+void tether_follow_program(World& w, int pool, int rec);
+void tether_throw_program(World& w, int ship);
+// seg12:0x3778's hooks on the program's links (UpdateHost::link_hooks): tether_link_hooks() with its
+// words from the slots at each call.
+LinkHooks* program_link_hooks(World& world);
+TetherLinkHooks& tether_link_hooks(World& w);
 
 }  // namespace is::world

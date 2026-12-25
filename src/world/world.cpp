@@ -7,7 +7,6 @@
 #include "world/player_sheet.h"
 
 #include <cstring>
-#include <utility>
 
 namespace is::world {
 
@@ -58,15 +57,8 @@ void briefing_flame(World& w, int on, int i) {
     if (i < 0 || i >= kShipCount || w.pools.records(w.roles.ships) <= i) return;
     ObjectRecord& o = w.ship_object(i);
     o.flame = on != 0 ? static_cast<std::uint8_t>(idiv16(w.ship(i).thrust, 20)) : 0;
-    if (sprite_links().flame_tail) sprite_links().flame_tail(on, i);
+    if (sprite_links(w).flame_tail) sprite_links(w).flame_tail(on, i);
 }
-
-namespace {
-std::function<std::shared_ptr<gfx::Surface>(int)> g_slot_images;
-}  // namespace
-void set_slot_images(std::function<std::shared_ptr<gfx::Surface>(int)> f) { g_slot_images = std::move(f); }
-std::shared_ptr<gfx::Surface> slot_image(int slot) { return g_slot_images ? g_slot_images(slot) : nullptr; }
-bool slot_images_linked() { return static_cast<bool>(g_slot_images); }
 
 bool targetable_hazard(const World& w, int rec) {
     if (rec < 0 || rec >= kPool8Max) return false;  // [DESIGN] storage bound

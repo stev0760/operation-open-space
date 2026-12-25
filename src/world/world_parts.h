@@ -1,15 +1,19 @@
 // The state of the wave's modules that the World owns beside its own fields: the words of the
-// original's DGROUP that the module headers declare, and what the drawing side keeps of a wave (its
-// brushes, the ships' sheets, the briefing's icon pictures). The World holds it through one pointer
-// (World::parts), because those headers include world.h. Code reaches each member through its
-// module's accessor (shop(w) of purchases.h, contact_words(w) of relations.h, ...); they are all
-// defined in world_parts.cpp, the one file that needs this header. Portable, no Win32.
+// original's DGROUP that the module headers declare, what the drawing side keeps of a wave (its
+// brushes, the ships' sheets, the briefing's icon pictures), the slots through which the modules
+// call the rest of the program, and the modules' hosts over those slots. The World holds it through
+// one pointer (World::parts), because those headers include world.h. Code reaches each member
+// through its module's accessor (shop(w) of purchases.h, missile_links(w) of missile.h, ...); they
+// are all defined in world_parts.cpp, the one file that needs this header. Portable, no Win32.
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <memory>
 
 #include "briefing/debriefing.h"
 #include "world/ambulance.h"
+#include "world/callin.h"
 #include "world/cheats.h"
 #include "world/commands.h"
 #include "world/defender_mover.h"
@@ -17,6 +21,7 @@
 #include "world/design_words.h"
 #include "world/effects.h"
 #include "world/icon_effects.h"
+#include "world/input.h"
 #include "world/law.h"
 #include "world/lightning.h"
 #include "world/missile.h"
@@ -27,13 +32,20 @@
 #include "world/relations.h"
 #include "world/rescale.h"
 #include "world/rock_images.h"
+#include "world/roster.h"
 #include "world/roster_build.h"
 #include "world/shift.h"
 #include "world/ship_entry.h"
 #include "world/shots.h"
+#include "world/sprite.h"
+#include "world/target_shown.h"
 #include "world/tether.h"
+#include "world/update.h"
 #include "world/viruses.h"
+#include "world/visibility.h"
 #include "world/visit.h"
+#include "world/weapon_load.h"
+#include "world/wildcard.h"
 
 namespace is::world {
 
@@ -44,6 +56,60 @@ struct SheetParts {
     FlameStrip flames;
     ShipSlotCache slots;
     DesignSources sources;
+};
+
+// The slots of the modules' calls out into the rest of the program, each struct declared in its
+// module's header. The program's install functions fill them once (src/world/flight_hooks.cpp,
+// src/world/hooks.cpp, src/hud, src/hall/hooks.cpp); in a World without a program they stay empty,
+// and an empty slot does what its header says.
+struct WorldLinks {
+    AmbulanceLinks ambulance;
+    CallInLinks callin;
+    CheatLinks cheats;
+    CommandLinks commands;
+    DefenderMoverLinks defender_mover;
+    EffectLinks effects;
+    IconEffectLinks icon_effects;
+    KeyLinks keys;
+    LightningLinks lightning;
+    MissileLinks missiles;
+    SpriteLinks sprites;
+    PlayerTickLinks player_tick;
+    AttitudeOut attitude;
+    ShiftLinks shift;
+    TetherLinks tethers;
+    SmallMoverLinks small_movers;
+    VirusLinks viruses;
+    VisitLinks visit;
+    WildcardLinks wildcard;
+    // ---- one slot each
+    std::function<CollideGlobals*()> pool5_tables;                       // fuel_balls.h
+    PurchasePass purchase_pass;                                          // roster.h
+    TargetShownSource target_shown;                                      // target_shown.h
+    std::function<void()> hall_entry;                                    // wave_end.h
+    std::function<void(shell::GameState&, int arg)> debrief_entry;       // wave_end.h
+    WeaponImageHook weapon_image;                                        // weapon_load.h
+    std::function<std::shared_ptr<gfx::Surface>(int slot)> slot_images;  // world.h
+    // ---- objects of the program, null without one
+    SystemsHost* systems = nullptr;                 // input.h
+    Blitter* blitter = nullptr;                     // sprite.h: set and cleared by the Blitter itself
+    const VisibilityGlobals* visibility = nullptr;  // visibility.h
+};
+
+// The modules' hosts over those slots, made by make_world_parts: each keeps its World's reference
+// and reads the slots at each call.
+struct ProgramHosts {
+    std::unique_ptr<AmbulanceHost> ambulance;
+    std::unique_ptr<CallInHost> callin;
+    std::unique_ptr<CheatHost> cheats;
+    std::unique_ptr<LawHost> law;
+    std::unique_ptr<LightningHost> lightning;
+    std::unique_ptr<MissileHost> missiles;
+    std::unique_ptr<ShiftHost> shift;
+    std::unique_ptr<TetherHost> tethers;
+    std::unique_ptr<TetherLinkHooks> tether_hooks;
+    std::unique_ptr<WildcardHost> wildcard;
+    SystemsHost no_systems;  // stands for the program's while WorldLinks::systems is null
 };
 
 // Made with its World and alive as long; never reset or replaced as a whole. No constructor written
@@ -82,6 +148,9 @@ struct WorldParts {
     WaveGraphics wave_graphics;
     PlanQueue icon_plans;
     SheetParts sheets;
+    // ---- the calls out
+    WorldLinks links;
+    ProgramHosts hosts;
 };
 
 }  // namespace is::world

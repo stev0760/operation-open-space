@@ -1,8 +1,6 @@
 // Collisions (collide.h). Every site cites the listing it ports.
 #include "world/collide.h"
 
-#include <utility>
-
 #include "base/arith16.h"
 #include "world/bounce.h"
 #include "world/damage.h"
@@ -116,21 +114,9 @@ std::int16_t in_use_word(const CollideCtx& x, int pool) {
     }
 }
 
-namespace {
-std::function<std::int16_t(int, int)>& weapon_words_fn() {
-    static std::function<std::int16_t(int, int)> f;
-    return f;
-}
-}  // namespace
-
-void set_weapon_words(std::function<std::int16_t(int w, int off)> f) { weapon_words_fn() = std::move(f); }
-// Without a registered source the words are the World's one mutable copy DGROUP:0x2f54,
-// missile.h MissileState::words, which the program fills from hud::WeaponTable at the load and
-// seg10:0x533a writes W(w)-4 into (M4 s2 fixer).
-std::int16_t weapon_word(const World& world, int w, int off) {
-    const auto& f = weapon_words_fn();
-    return f ? f(w, off) : missile_state(world).words.word(w, off);
-}
+// The words are the World's one mutable copy DGROUP:0x2f54, missile.h MissileState::words, which the
+// program fills from hud::WeaponTable at the load and seg10:0x533a writes W(w)-4 into (M4 s2 fixer).
+std::int16_t weapon_word(const World& world, int w, int off) { return missile_state(world).words.word(w, off); }
 
 // ---- tables
 

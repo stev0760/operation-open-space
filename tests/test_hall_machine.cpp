@@ -264,7 +264,7 @@ TEST_CASE("hall: seg9:0x6c62-0x6cb3, the way in") {
         int halls = 0;
         shell::GameState* s = nullptr;
         int state_seen = -1;
-        void hall_of_justice() override {
+        void hall_of_justice(world::World&) override {
             ++halls;
             state_seen = s->state();
         }

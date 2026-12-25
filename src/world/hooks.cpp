@@ -543,7 +543,7 @@ public:
         todo_once("message " + std::to_string(id), "seg3:0x6ec");
     }
     // The vanish's seg7:0x19d6 -> seg12:0x3778 (draw.h draw_lines with tether.h's hooks) (M4 s7 TETHER).
-    void lines() override { draw_lines(current(), current().roles.ships, kDcWindow, program_link_hooks()); }
+    void lines() override { draw_lines(current(), current().roles.ships, kDcWindow, program_link_hooks(current())); }
     void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x19fa] (M5 s5)
         if (wave_links().menu_refresh) wave_links().menu_refresh();
     }
@@ -580,7 +580,7 @@ public:
         if (wave_end_links().close_hud) return wave_end_links().close_hud();
         todo_once("the HUD windows", "seg11:0x2f0");
     }
-    void release_wave_dcs() override { release_icon_images(); }  // seg7:0x49b6 (world/icon_effects.h)
+    void release_wave_dcs() override { release_icon_images(current()); }  // seg7:0x49b6 (world/icon_effects.h)
     void black_client() override {
         if (g.gfx && !g.gfx->surface().empty())
             PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);  // [BYTES seg9:0x6d7a]
@@ -612,7 +612,7 @@ public:
     // seg7:0x5fa-0x608: state 6, DGROUP:0x914a = 0, seg16:0xcfe(1) (visit.h visit_links().enter,
     // bound by src/hud) (M4 s3 fixer, review H3).
     void ambulance_enter() override {
-        if (visit_links().enter) return visit_links().enter();
+        if (visit_links(current()).enter) return visit_links(current()).enter();
         todo_once("the ambulance's state 6", "seg7:0x5fa");
     }
     void delete_demo_game() override { todo_once("the demo's seg6:0x92b8", "seg7:0x64d"); }
@@ -719,7 +719,7 @@ void install_world_hooks(App& app) {
     };
     // seg9:0x6cc4(arg) for the Hall of Justice's phase 10, seg9:0x6cc4(1) [BYTES seg16:0x6a57-0x6ad1]
     // (wave_end.h debrief_entry_slot; M5 s4 integrate, HALL binding 3).
-    debrief_entry_slot() = [](shell::GameState& s, int arg) {
+    debrief_entry_slot(current()) = [](shell::GameState& s, int arg) {
         auto sh = make_host();
         WaveEndCtx c{current(), s, *g.world_module->wave_end_host, sh.get()};
         debrief_entry(c, arg);
@@ -745,7 +745,8 @@ void install_world_hooks(App& app) {
             // in a vanish would keep its buffer's bitmap and DC for the rest of the run, since
             // the next set-up clears the record's word.
             free_wave_buffers(current(), *g.world_module->wave_end_host);  // [BYTES seg10:0x269-0x29d]
-            release_piece_sources(effect_state(current()));  // seg10:0x22e [BYTES seg10:0x2cb-0x301] (effects.h)
+            // seg10:0x22e [BYTES seg10:0x2cb-0x301] (effects.h)
+            release_piece_sources(current(), effect_state(current()));
             reset_hazard_keys(current().hazard_keys);  // seg10:0x22e's key loop [BYTES seg10:0x2ae-0x2c9]
             g.world_module->wave_end_host->release_wave_dcs();  // seg7:0x49b6 [BYTES seg10:0x323]
         }

@@ -27,6 +27,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 
 #include "shell/rng.h"
 #include "world/collide.h"
@@ -131,8 +132,8 @@ public:
         return 0;
     }
     // The visibility list DGROUP:0x507c / 0x50e0 with its count DGROUP:0x9146 (visibility.h), for
-    // the kind-5 aim; the default is the program's last_visibility() (null: an empty list).
-    virtual const VisibilityGlobals* visible() { return last_visibility(); }
+    // the kind-5 aim; the default is the World's last_visibility() (null: an empty list).
+    virtual const VisibilityGlobals* visible(const World& w) { return last_visibility(w); }
     // The rear muzzle entry (x, y) = DGROUP:0x7ba0 / 0x7ba2 + 4·(64n + f), entry 16 + f of design
     // n (shots.h ShotState::mx / my); the default reads shot_state() [BYTES seg11:0x8856 seg11:0x88e3].
     virtual Point16 muzzle(World& w, int n, int k);
@@ -310,9 +311,11 @@ struct MissileLinks {
     std::function<void(int kind, int life, int m)> particle;          // seg6:0x84fc (M6)
     std::function<std::int16_t(int s, int rec)> relation;             // seg13:0x2688 (M5)
 };
-MissileLinks& missile_links();
+MissileLinks& missile_links(World& w);
 // The MissileHost over missile_links().
-MissileHost& linked_missile_host();
+MissileHost& linked_missile_host(World& w);
+// Makes it, for world_parts.cpp.
+std::unique_ptr<MissileHost> make_missile_host(World& w);
 // seg11:0xac86 on the program's state: what the key path calls for WM_KEYUP 0x0d / 'Z' with
 // `PlayMode` = 0 (DISPLAY's src/app routing; the caller tests PlayMode, seg11:0x6e11).
 void fire_weapon_system(World& w, WaveGlobals& g, shell::Rng& rng);

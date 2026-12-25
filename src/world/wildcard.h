@@ -23,6 +23,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <memory>
 
 #include "shell/rng.h"
 #include "world/collide.h"
@@ -51,7 +52,7 @@ public:
     // PatBlt(DGROUP:0x13dc, x, y, w, h, BLACKNESS) of the converted missile's square [BYTES
     // seg11:0x943b-0x9458]. The default draws on the window's Blitter (sprite.h wave_blitter),
     // nothing without one.
-    virtual void erase(int x, int y, int w, int h);
+    virtual void erase(World& world, int x, int y, int w, int h);
     // The picture of slot 0x39 [BYTES seg11:0x9146-0x9347] (verified claim 39): the slot's DC and
     // bitmap released when it holds one, graphic `id` loaded (seg10:0x6c02(id, 0, -1)), h its
     // bmHeight (GetObject), a (2g + h) × (2g + h) bitmap blacked with the graphic BitBlt SRCCOPY
@@ -68,9 +69,11 @@ struct WildcardLinks {
     std::function<void(int x, int y, int w, int h)> erase;  // PatBlt BLACKNESS on DGROUP:0x13dc
     std::function<std::int16_t(int id)> fruit_image;        // seg11:0x9146-0x9347
 };
-WildcardLinks& wildcard_links();
+WildcardLinks& wildcard_links(World& w);
 // The WildcardHost over wildcard_links().
-WildcardHost& linked_wildcard_host();
+WildcardHost& linked_wildcard_host(World& w);
+// Makes it, for world_parts.cpp.
+std::unique_ptr<WildcardHost> make_wildcard_host(World& w);
 
 // seg11:0x9078(pool, rec), cdecl [BYTES seg11:0x9078-0x9479] (s7-fuel.md section 5; verified
 // claims 36-41): for the ship pool (DGROUP:0x9324) only when a slot 1 ... (int8)+0xcb - 1 holds

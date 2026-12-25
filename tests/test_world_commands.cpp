@@ -78,7 +78,7 @@ public:
     std::vector<int> notices;
     std::vector<std::array<int, 2>> pods;
     DefenderTable table;  // a local DGROUP:0x52ec
-    void seg13_4eec(int s, int v) override { counts.push_back({s, v}); }
+    void seg13_4eec(World&, int s, int v) override { counts.push_back({s, v}); }
     void attitude_change(World&, int a, int b, int dt, int ds, int prop, int kind) override {
         attitudes.push_back({a, b, dt, ds, prop, kind});
     }

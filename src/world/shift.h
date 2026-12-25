@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace is::world {
@@ -104,7 +105,10 @@ struct ShiftLinks {
     std::function<void(int mode)> info_mode;                                 // DGROUP:0xa76 + WM_PAINT
     std::function<void(const std::string& what, const char* address)> todo;
 };
-ShiftLinks& shift_links();
-ShiftHost& linked_shift_host();
+ShiftLinks& shift_links(World& w);
+// The ShiftHost over shift_links().
+ShiftHost& linked_shift_host(World& w);
+// Makes it, for world_parts.cpp.
+std::unique_ptr<ShiftHost> make_shift_host(World& w);
 
 }  // namespace is::world

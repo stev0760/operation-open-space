@@ -65,10 +65,10 @@ private:
     world::ImageSlotTable& images_;
 };
 
-// The program's IconImages on `out` and `images` (wave_win32.cpp install_wave): sets
+// The program's IconImages on `out` and `images` (wave_win32.cpp install_wave): sets the World's
 // world::icon_effect_links() to it; `ready` gates every call (wave_win32.cpp ready()).
 // `strip_rescaled` is IconImages::strip_rescaled (M4 s8 SIZE-SITES).
-void install_icon_images(world::Blitter& out, world::ImageSlotTable& images,
+void install_icon_images(world::World& w, world::Blitter& out, world::ImageSlotTable& images,
                          std::function<world::DcId()> strip,
                          std::function<void(const world::CrackPlan&)> crack, std::function<bool()> ready,
                          std::function<void(const std::string&, const char*)> todo,

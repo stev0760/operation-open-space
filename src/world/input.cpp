@@ -97,11 +97,6 @@ bool fire_poll(const WaveGlobals& g, KeyLatch& keys, std::uint32_t player_lockou
            g.joy_fire != 0;                        // DGROUP:0x1042 [BYTES seg11:0x4df4-0x4df9]
 }
 
-KeyLinks& key_links() {
-    static KeyLinks l;
-    return l;
-}
-
 const char* command_address(Command c) {
     switch (c) {
     case Command::kCtrlA: return "seg13:0x8570";
@@ -136,8 +131,8 @@ KeyResult cheat_key_up(const World& w, std::uint32_t msg, std::uint16_t key, con
     if (player_lockout > g.now || player_state != 0) return KeyResult::kGated;  // [BYTES seg11:0x6c9b-0x6cd1]
     if (g.player_game == 0) return KeyResult::kHandled;            // [BYTES seg11:0x6d19-0x6d1e]
     if (cheat_state(w).cheat_mode == 0) return KeyResult::kHandled;   // [BYTES seg11:0x6d58-0x6d5d]
-    if (key_links().cheat_key)
-        key_links().cheat_key(key);  // seg11:0x72e0(vk)
+    if (key_links(w).cheat_key)
+        key_links(w).cheat_key(key);  // seg11:0x72e0(vk)
     else
         act.unported(msg, key, "seg11:0x72e0");
     return KeyResult::kHandled;
@@ -164,15 +159,15 @@ KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, cons
     const int p = g.player;
     // A command key: the integrator's routine, else a logged call [DESIGN].
     const auto command = [&](Command c) {
-        if (key_links().command)
-            key_links().command(c, p);
+        if (key_links(w).command)
+            key_links(w).command(c, p);
         else
             act.unported(msg, key, command_address(c));
     };
     switch (key) {
     case kVkDelete:  // seg11:0x6ee7 [BYTES seg11:0x6e5e seg11:0x6ee7-0x6f1d]
-        if (key_links().cheat_gate)
-            key_links().cheat_gate();
+        if (key_links(w).cheat_gate)
+            key_links(w).cheat_gate();
         else
             act.unported(msg, key, "seg11:0x6ee7");
         return KeyResult::kHandled;
@@ -206,8 +201,8 @@ KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, cons
         command(ctrl && alt ? Command::kCtrlAltS : ctrl ? Command::kCtrlS : Command::kStrategyS);
         return KeyResult::kHandled;
     case 'W':  // seg11:0x7127: seg13:0x563c(ctrl, alt) for every modifier [BYTES seg11:0x7127-0x7130]
-        if (key_links().watch)
-            key_links().watch(ctrl, alt);
+        if (key_links(w).watch)
+            key_links(w).watch(ctrl, alt);
         else
             act.unported(msg, key, "seg13:0x563c");
         return KeyResult::kHandled;
@@ -272,7 +267,7 @@ KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, cons
         // Ctrl: seg13:0x81c2; Alt: seg13:0x9ae8; neither: the ambulance (ambulance.h
         // ambulance_key) in a player game. Without the command slot the ambulance's own Ctrl and
         // Alt stubs answer (M4 s3 fixer).
-        if (!key_links().command) {
+        if (!key_links(w).command) {
             act.ambulance(ctrl, alt);
             return KeyResult::kHandled;
         }
@@ -343,16 +338,10 @@ JoyPost joystick_button(WaveGlobals& g, const JoyState& js, JoyButtons& jb, int 
 // ---- the cloak and the shield (M4 s3 FUEL)
 
 namespace {
-SystemsHost g_null_systems;
-SystemsHost* g_systems = nullptr;
-
 // `sub/sbb` of frame# DGROUP:0x1e68 - dword +0x152, then hi = 0 and lo < 0x96 (`jb`): the
 // 150-frame wait [BYTES seg11:0x4c9d-0x4cb8 seg11:0x4b45-0x4b60].
 bool within_150(std::uint32_t frames, std::uint32_t last) { return frames - last < 150u; }
 }  // namespace
-
-SystemsHost& systems_host() { return g_systems ? *g_systems : g_null_systems; }
-void set_systems_host(SystemsHost* h) { g_systems = h; }
 
 // seg11:0x4c72 [BYTES seg11:0x4c72-0x4d16]
 std::int16_t cloak_toggle(SystemsCtx& c, int i) {

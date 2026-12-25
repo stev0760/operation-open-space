@@ -50,8 +50,8 @@ WeaponLoad load_weapon(World& wd, const WeaponWords& W, int ship, int w, const W
 // The program's seg10:0x533a for load_weapon's callers that have no hook of their own
 // (capture.h CaptureHost::load_weapon, purchases.h WorldPurchaseHost::load_weapon): the HUD sets
 // it (src/hud/wave_win32.cpp) [DESIGN].
-void set_weapon_image(WeaponImageHook hook);
-const WeaponImageHook& weapon_image();
+void set_weapon_image(World& w, WeaponImageHook hook);
+const WeaponImageHook& weapon_image(const World& w);
 
 // seg12:0x6d64 on the program's state: the World given, the weapon words of missile_state()
 // and the hook of set_weapon_image.

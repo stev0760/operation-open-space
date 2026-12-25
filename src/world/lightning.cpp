@@ -325,59 +325,55 @@ void bolt_frame(LightningCtx& c, int arg) {
 
 // ---- the program's links
 
-LightningLinks& lightning_links() {
-    static LightningLinks l;
-    return l;
-}
-
 namespace {
 
 class LinkedLightningHost final : public LightningHost {
 public:
+    explicit LinkedLightningHost(World& w) : w_(w) {}
     void sound(int id, int a, int b, int mode) override {
-        if (lightning_links().sound) return lightning_links().sound(id, a, b, mode);
+        if (lightning_links(w_).sound) return lightning_links(w_).sound(id, a, b, mode);
         LightningHost::sound(id, a, b, mode);
     }
     std::int16_t dispatch(int tp, int tr, int xp, int xr, std::int16_t amount) override {
-        if (lightning_links().dispatch) return lightning_links().dispatch(tp, tr, xp, xr, amount);
+        if (lightning_links(w_).dispatch) return lightning_links(w_).dispatch(tp, tr, xp, xr, amount);
         return LightningHost::dispatch(tp, tr, xp, xr, amount);
     }
     void icon_overlay(int icon, int k) override {
-        if (lightning_links().icon_overlay) return lightning_links().icon_overlay(icon, k);
+        if (lightning_links(w_).icon_overlay) return lightning_links(w_).icon_overlay(icon, k);
         LightningHost::icon_overlay(icon, k);
     }
     Point16 to_screen(std::int16_t x, std::int16_t y) override {
-        if (lightning_links().to_screen) return lightning_links().to_screen(x, y);
+        if (lightning_links(w_).to_screen) return lightning_links(w_).to_screen(x, y);
         return LightningHost::to_screen(x, y);
     }
     std::uint32_t current_time(std::uint32_t pass_now) override {
-        if (lightning_links().current_time) return lightning_links().current_time();
+        if (lightning_links(w_).current_time) return lightning_links(w_).current_time();
         return LightningHost::current_time(pass_now);
     }
     void bk_mode(int mode) override {
-        if (lightning_links().bk_mode) lightning_links().bk_mode(mode);
+        if (lightning_links(w_).bk_mode) lightning_links(w_).bk_mode(mode);
     }
     std::int16_t team(const World& w, int design) override {
-        if (lightning_links().team) return lightning_links().team(design);
+        if (lightning_links(w_).team) return lightning_links(w_).team(design);
         return LightningHost::team(w, design);
     }
+
+private:
+    World& w_;
 };
 
 LightningCtx program_ctx(World& w, std::uint32_t now) {
-    LightningCtx c{w, bolt_state(w), linked_lightning_host(), shell::game_rng(), missile_state(w).words};
+    LightningCtx c{w, bolt_state(w), linked_lightning_host(w), shell::game_rng(), missile_state(w).words};
     c.now = now;
-    c.out = wave_blitter();
-    c.collider_pool = lightning_links().collider_pool;
-    c.collider_rec = lightning_links().collider_rec;
+    c.out = wave_blitter(w);
+    c.collider_pool = lightning_links(w).collider_pool;
+    c.collider_rec = lightning_links(w).collider_rec;
     return c;
 }
 
 }  // namespace
 
-LightningHost& linked_lightning_host() {
-    static LinkedLightningHost h;
-    return h;
-}
+std::unique_ptr<LightningHost> make_lightning_host(World& w) { return std::make_unique<LinkedLightningHost>(w); }
 
 SearchResult lightning_search_on(World& w, std::uint32_t now, int pool, int rec) {
     LightningCtx c = program_ctx(w, now);

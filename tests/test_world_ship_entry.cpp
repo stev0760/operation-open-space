@@ -712,21 +712,22 @@ TEST_CASE("ship sheet: the build and the tail halves of seg14:0x0's per-ship loo
 TEST_CASE("call-in: the program's host joins DGROUP:0x964c and DGROUP:0x8e2c through the links") {
     World w;
     two_ship_wave(w);
-    CallInLinks saved = callin_links();
     std::int16_t called_in = 5;
     std::uint32_t callin_frame = 0;
-    callin_links().called_in = [&] { return &called_in; };
-    callin_links().callin_frame = [&] { return &callin_frame; };
+    callin_links(w).called_in = [&] { return &called_in; };
+    callin_links(w).callin_frame = [&] { return &callin_frame; };
     CallInHost& h = linked_callin_host(w);
     CHECK(h.called_in() == 5);
     h.called_in() = 6;
     CHECK(called_in == 6);
     h.set_callin_frame(1234);
     CHECK(callin_frame == 1234u);
-    callin_links() = saved;
-    // Unset, callin_words() holds them
-    callin_words() = CallInWords{};
-    linked_callin_host(w).called_in() = 2;
-    CHECK(callin_words().called_in == 2);
-    callin_words() = CallInWords{};
+    // Unset, the host's own words hold them
+    callin_links(w) = CallInLinks{};
+    CHECK(h.called_in() == 0);
+    h.called_in() = 2;
+    h.set_callin_frame(99);
+    CHECK(linked_callin_host(w).called_in() == 2);
+    CHECK(called_in == 6);
+    CHECK(callin_frame == 1234u);
 }

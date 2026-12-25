@@ -56,7 +56,7 @@ public:
 class CHost : public CommandHost {
 public:
     DefenderTable table;  // a local DGROUP:0x52ec
-    void seg13_4eec(int, int) override {}
+    void seg13_4eec(World&, int, int) override {}
     void attitude_change(World&, int, int, int, int, int, int) override {}
     DefenderTable* defenders(World&) override { return &table; }
 };

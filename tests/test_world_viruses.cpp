@@ -88,7 +88,7 @@ public:
     std::vector<std::int8_t> strike_charge;          // the virus's charge at each strike
     RecLightning lh;
     BoltState bs;
-    bool shown(int pool, int rec) override {
+    bool shown(World&, int pool, int rec) override {
         shown_calls.emplace_back(pool, rec);
         return shown_answer;
     }
@@ -98,7 +98,7 @@ public:
         if (run_strikes) return VirusHost::strike(c, w, i, tpool, trec);
         return StrikeOutcome::kStruck;
     }
-    LightningHost& lightning() override { return lh; }
+    LightningHost& lightning(World&) override { return lh; }
     BoltState& bolt(World&) override { return bs; }
 };
 

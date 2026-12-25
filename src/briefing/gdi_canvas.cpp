@@ -119,13 +119,13 @@ void GdiCanvas::icon(int x, int y, int w, int h, int sx, int sy, int sw, int sh)
 gfx::ImagePtr GdiCanvas::slot_image(int slot) {
     // A ship's sheet, slot 0x28 + i of DGROUP:0x39e8, comes from the wave's image table
     // (src/world/world.h slot_image) [BYTES seg17:0x2109-0x211a seg17:0x255e-0x2563].
-    if (slot >= kSlotShipBase) return world::slot_image(slot);
+    if (slot >= kSlotShipBase) return world::slot_image(w_, slot);
     // Slots 0 and 0x16, the DEF sheet and the virus cells the load built (M5 s5).
-    if (slot == kSlotDefenders || slot == kSlotViruses) return world::slot_image(slot);
+    if (slot == kSlotDefenders || slot == kSlotViruses) return world::slot_image(w_, slot);
     // The hazard slots of seg10:0x18b0's cache, 0x17 ... 0x1b, and slot 1 for a full cache: the
     // pictures of phases 8 and 9 [BYTES seg17:0x1bef seg17:0x1cc5-0x1cca] (M5 s6).
     if (slot == kSlotHazardFull || (slot >= kSlotHazardFirst && slot <= kSlotHazardLast))
-        return world::slot_image(slot);
+        return world::slot_image(w_, slot);
     if (slot != kSlotStrip) return {};
     if (!strip_tried_) {
         strip_tried_ = true;
@@ -140,7 +140,7 @@ gfx::ImagePtr GdiCanvas::slot_image(int slot) {
 
 bool GdiCanvas::has_slot(int slot) { return slot_image(slot) != nullptr; }
 
-bool GdiCanvas::ship_sheets_linked() { return world::slot_images_linked(); }
+bool GdiCanvas::ship_sheets_linked() { return world::slot_images_linked(w_); }
 
 // Phase 7's picture: the brush, the stretch mode and seg10:0x9962's MERGECOPY StretchBlt [BYTES
 // seg17:0x19c3-0x1a28] (M5 s5).

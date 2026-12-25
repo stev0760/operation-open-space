@@ -70,7 +70,7 @@ struct PlayerTickLinks {
     // Strategy-mode command line, M8); the slot returns the new text [BYTES seg13:0x2fb6].
     std::function<std::string(int a, int ship, int mode)> activity_text;
 };
-PlayerTickLinks& player_tick_links();
+PlayerTickLinks& player_tick_links(World& w);
 
 // seg7:0xdaf-0x117d, the frame's tick path: nothing until ship dword +0x156 <= now (unsigned);
 // with DGROUP:0x951a != 0 only seg13:0x2f30(player), without the re-arm, so it runs on every

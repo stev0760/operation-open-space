@@ -49,34 +49,33 @@ void SteerHost::seg4_144c(int ship, int arg) {
 }
 // The touch, the view and the launchers: the routines M4 ported, through the MissileLinks the
 // program binds (missile.h linked_missile_host), each with the launcher's pool and record.
-void SteerHost::touch(int ship, std::int16_t pool_rec) { linked_missile_host().touch(ship, pool_rec); }
-Point16 SteerHost::to_screen(std::int16_t x, std::int16_t y) { return linked_missile_host().to_screen(x, y); }
-void SteerHost::seg13_4eec(int ship, int v) { linked_missile_host().seg13_4eec(ship, v); }
+void SteerHost::touch(World& w, int ship, std::int16_t pool_rec) { linked_missile_host(w).touch(ship, pool_rec); }
+Point16 SteerHost::to_screen(World& w, std::int16_t x, std::int16_t y) {
+    return linked_missile_host(w).to_screen(x, y);
+}
+void SteerHost::seg13_4eec(World& w, int ship, int v) { linked_missile_host(w).seg13_4eec(ship, v); }
 void SteerHost::launch(World& world, WaveGlobals& g, shell::Rng& rng, int ship, int pool, int weapon) {
-    MissileCtx mc{world, g, missile_state(world), linked_missile_host(), rng};
+    MissileCtx mc{world, g, missile_state(world), linked_missile_host(world), rng};
     ::is::world::launch(mc, ship, pool, weapon);  // seg11:0x7c12 [BYTES seg11:0x7c12]
 }
-void SteerHost::fuel_ball(int pool, int rec, int life, int kind) {
-    linked_missile_host().fuel_ball(pool, rec, life, kind);
+void SteerHost::fuel_ball(World& w, int pool, int rec, int life, int kind) {
+    linked_missile_host(w).fuel_ball(pool, rec, life, kind);
 }
-void SteerHost::ring_of_death(int pool, int rec) { linked_missile_host().ring_of_death(pool, rec); }
-void SteerHost::tether_use(int pool, int rec, int w) { linked_missile_host().tether_use(pool, rec, w); }
-void SteerHost::lightning(int pool, int rec) { linked_missile_host().lightning(pool, rec); }
+void SteerHost::ring_of_death(World& w, int pool, int rec) { linked_missile_host(w).ring_of_death(pool, rec); }
+void SteerHost::tether_use(World& world, int pool, int rec, int w) {
+    linked_missile_host(world).tether_use(pool, rec, w);
+}
+void SteerHost::lightning(World& w, int pool, int rec) { linked_missile_host(w).lightning(pool, rec); }
 void SteerHost::shock(int pool, int rec) {
     static LogOnce once;
     (void)pool, (void)rec, guard_todo(once, "the shock (M6)", "seg11:0x9daa");
 }
-void SteerHost::wildcard(int pool, int rec) { linked_missile_host().wildcard(pool, rec); }
+void SteerHost::wildcard(World& w, int pool, int rec) { linked_missile_host(w).wildcard(pool, rec); }
 void SteerHost::weapon_display() {
     static LogOnce once;
     guard_todo(once, "the Strategy player's weapon display", "seg11:0x2f8c");
 }
 std::int16_t SteerHost::weapon_word(const World& world, int w, int off) { return missile_state(world).words.word(w, off); }
-
-SteerHost& default_steer_host() {
-    static SteerHost h;
-    return h;
-}
 
 void steer_frame(World& w, FlightCtx& f, SteerHost& h, int i) {
     SteerCtx c{w, f, h, steer_state(w)};
@@ -236,7 +235,7 @@ void find_aim_point(SteerCtx& c, const ObjectRecord& own, SteerState& s) {
         // pilots.md read a fixed +0x74, record 1; the bytes give record er).
         const ObjectRecord& E = obj(w, kPoolGateMids12, s.er);
         s.ay = sub16(E.y, 400);  // [BYTES seg4:0xd60-0xd68]
-        const Point16 sp = c.h.to_screen(E.x, E.y);
+        const Point16 sp = c.h.to_screen(c.w, E.x, E.y);
         s.ax = own.scr_x > sp.x ? add16(E.x, 1400) : sub16(E.x, 1400);  // [BYTES seg4:0xd8d-0xdb9]
         const std::int16_t span = shl16(kWorldCells, 3);  // 8·DGROUP:0x5a0
         if (s.ax < 0)
@@ -469,7 +468,7 @@ void touch_unseen(SteerCtx& c, int i, const ObjectRecord& own, const SteerState&
     const std::uint16_t pr = static_cast<std::uint16_t>(
         (static_cast<std::uint16_t>(s.ep & 0xff) << 8) |
         static_cast<std::uint16_t>(static_cast<std::int16_t>(static_cast<std::int8_t>(s.er & 0xff))));
-    c.h.touch(i, static_cast<std::int16_t>(pr));  // seg13:0x16ac(i, pr), cdecl
+    c.h.touch(c.w, i, static_cast<std::int16_t>(pr));  // seg13:0x16ac(i, pr), cdecl
 }
 
 }  // namespace
@@ -534,10 +533,10 @@ std::int16_t weapon_decision(SteerCtx& c, int i) {
         // The direction test on screen points [BYTES seg4:0x56ae-0x57a0]
         const ObjectRecord& G = obj(w, P.goal_pool(), P.goal_rec());
         Point16 gp{G.scr_x, G.scr_y};
-        if (G.on_screen == 0) gp = c.h.to_screen(G.x, G.y);  // [BYTES seg4:0x56d0-0x56ff]
+        if (G.on_screen == 0) gp = c.h.to_screen(c.w, G.x, G.y);  // [BYTES seg4:0x56d0-0x56ff]
         const ObjectRecord& O = obj(w, kPoolShips14, i);
         Point16 op{O.scr_x, O.scr_y};
-        if (O.on_screen == 0) op = c.h.to_screen(O.x, O.y);  // [BYTES seg4:0x5724-0x573e]
+        if (O.on_screen == 0) op = c.h.to_screen(c.w, O.x, O.y);  // [BYTES seg4:0x5724-0x573e]
         // seg8:0x19b0(den = goal x - own x, num = goal y - own y) [BYTES seg4:0x5747-0x5759]
         const std::int16_t h = direction16(sub16(gp.y, op.y), sub16(gp.x, op.x));
         const std::int16_t hd = O.frame;
@@ -596,22 +595,22 @@ void use_weapon(SteerCtx& c, int k, int s, int life) {
         set_ship_b(S, pw::kWeaponWait, 2);
         set_ship_w(S, pw::kWait2, mul16(c.h.weapon_word(w, wpn, ww::kPilotWait), 3));
     }
-    c.h.seg13_4eec(s, 5);  // seg13:0x4eec(s, 5), cdecl [BYTES seg4:0x58c4-0x58ce]
+    c.h.seg13_4eec(c.w, s, 5);  // seg13:0x4eec(s, 5), cdecl [BYTES seg4:0x58c4-0x58ce]
     // The launch or the dispatch [BYTES seg4:0x58d1-0x5978] (s3-tick-verify.md claim 49)
     if (c.h.weapon_word(w, wpn, ww::kKind) != 0) {
         c.h.launch(w, g, c.f.rng, s, kPoolShips14, wpn);  // seg11:0x7c12(w, 14, s), Pascal
     } else if (wpn == 5 || wpn == 4) {
-        c.h.fuel_ball(kPoolShips14, s, life, wpn);  // seg13:0x1318(14, s, life, w), Pascal
+        c.h.fuel_ball(c.w, kPoolShips14, s, life, wpn);  // seg13:0x1318(14, s, life, w), Pascal
     } else if (wpn == 1) {
-        c.h.ring_of_death(kPoolShips14, s);  // seg11:0x8a42(14, s)
+        c.h.ring_of_death(c.w, kPoolShips14, s);  // seg11:0x8a42(14, s)
     } else if (wpn == 2 || wpn == 0xf) {
-        c.h.tether_use(kPoolShips14, s, wpn);  // seg11:0x947a(14, s, w)
+        c.h.tether_use(c.w, kPoolShips14, s, wpn);  // seg11:0x947a(14, s, w)
     } else if (wpn == 3) {
-        c.h.lightning(kPoolShips14, s);  // seg11:0x9fdc(14, s)
+        c.h.lightning(c.w, kPoolShips14, s);  // seg11:0x9fdc(14, s)
     } else if (wpn == 0x17) {
         c.h.shock(kPoolShips14, s);  // seg11:0x9daa(14, s) (M6)
     } else if (wpn == 0xd) {
-        c.h.wildcard(kPoolShips14, s);  // seg11:0x9078(14, s)
+        c.h.wildcard(c.w, kPoolShips14, s);  // seg11:0x9078(14, s)
     }
     // The Strategy player's slot [BYTES seg4:0x597b-0x599f]
     if (s == g.player && g.play_mode != 0 && S.weapon_slot != k) {

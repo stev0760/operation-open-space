@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace is::shell {
@@ -108,11 +109,13 @@ struct CheatLinks {
     std::function<void(int ship, int code)> crime;                            // seg13:0xb6f2
     std::function<void()> score_redraw;                                       // DGROUP:0x5018
 };
-CheatLinks& cheat_links();
+CheatLinks& cheat_links(World& w);
 // The CheatHost over cheat_links(), shell::game_rng(), callin.h call_in_program and weapon_load.h
 // load_weapon_program on `w`; a slot not filled falls back to callin_links()'s play, sound and
 // message, else logs once.
 CheatHost& linked_cheat_host(World& w);
+// Makes it, for world_parts.cpp.
+std::unique_ptr<CheatHost> make_cheat_host(World& w);
 // seg11:0x6ee7 and seg11:0x72e0 on the program's World and cheat_state() with linked_cheat_host;
 // `god_mode` and `defender_launches` are the one copies the program holds (collide_globals().god_mode,
 // FrameGlobals::defender_launches).

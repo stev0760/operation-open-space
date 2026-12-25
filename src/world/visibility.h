@@ -60,7 +60,7 @@ void visibility(Pools& pools, const ViewState& view, VisibilityGlobals& g, shell
 // walk it (the gate test seg12:0x1f7a, update.h): registered once by the program
 // (src/hud/wave_win32.cpp registers its static); null until then. visibility() does not set it,
 // so no caller's local is remembered [DESIGN] (M3 s4 fixer).
-const VisibilityGlobals* last_visibility();
-void set_last_visibility(const VisibilityGlobals* g);
+const VisibilityGlobals* last_visibility(const World& w);
+void set_last_visibility(World& w, const VisibilityGlobals* g);
 
 }  // namespace is::world

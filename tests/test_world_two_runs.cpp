@@ -1,8 +1,10 @@
 // The same game played twice in one process, each time on a World of its own, comes out the same:
 // the set-up (new game, load, briefing entry with the wave's ships, wave start) and the frames
-// leave nothing behind that the next game reads. The guards' log is not compared: its flags are
-// the process's, so a second game says less. The wave's ships come from the original's MASTER
-// files (IS_ORIGINAL_DIR); without them the player flies alone. Portable.
+// leave nothing behind that the next game reads. Two games at once, each with the slots of its
+// World's links bound to itself, do not reach each other either. The guards' log is not compared:
+// its flags are the process's, so a second game says less. The wave's ships come from the
+// original's MASTER files (IS_ORIGINAL_DIR); without them the player flies alone. Portable.
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -22,10 +24,14 @@
 #include "world/death.h"
 #include "world/design_words.h"
 #include "world/effects.h"
+#include "world/fuel_balls.h"
+#include "world/icon_effects.h"
 #include "world/lightning.h"
 #include "world/missile.h"
 #include "world/player_tick.h"
+#include "world/relations.h"
 #include "world/rock_images.h"
+#include "world/roster.h"
 #include "world/roster_build.h"
 #include "world/setup.h"
 #include "world/shift.h"
@@ -124,6 +130,8 @@ struct Game {
     JoyState joy;
     JoyButtons jb;
     UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, play, rng}, f, view, play, joy, jb};
+    std::vector<std::string> calls;  // the calls that came through this game's slots
+    int frames_flown = 0;
 
     explicit Game(std::uint16_t seed) {
         fs.add_drive('D');
@@ -157,6 +165,53 @@ struct Game {
         state1_load(w, host);
         new_game(w);
     }
+    Game(const Game&) = delete;
+    Game& operator=(const Game&) = delete;
+
+    void note(const char* what, int a = 0, int b = 0, int k = 0) {
+        calls.push_back(std::string(what) + " " + std::to_string(a) + " " + std::to_string(b) + " " + std::to_string(k));
+    }
+
+    // Binds slots of the World's links to this game, as the program's install functions bind them
+    // to the program (src/world/flight_hooks.cpp, src/hud): each call is noted, and what a slot does
+    // to a World it does to this one.
+    void bind() {
+        MissileLinks& m = missile_links(w);
+        m.sound = [this](int id, int pool, int rec, int) { note("the missiles' sound", id, pool, rec); };
+        m.destroy = [this](int pool, int rec) {
+            note("a missile's end", pool, rec);
+            if (play.frame_ctx) play.destroy(pool, rec);  // null when another game's frame calls here
+        };
+        m.to_screen = [this](std::int16_t x, std::int16_t y) {
+            const ScreenPoint s = world_to_screen(view, x, y, 0, 0, 0);
+            return Point16{s.x, s.y};
+        };
+        m.ship_touched = [this](int ship) { note("a ship touched", ship); };
+        m.seg13_4eec = [this](int ship, int v) {
+            note("seg13:0x4eec", ship, v);
+            seg13_4eec(w.ship(ship), static_cast<std::int16_t>(v));
+        };
+        set_purchase_pass(w, [this](World& wd, int ship, int mode) {
+            note("the purchases", ship, mode);
+            purchase_pass_fallback(wd, ship);
+        });
+        set_pool5_tables(w, [this]() -> CollideGlobals* {
+            note("the pool-5 tables");
+            return &play.collide_globals();
+        });
+        set_weapon_image(w, [this](int weapon) { note("a weapon's picture", weapon); });
+        icon_effect_links(w).draw = [this](const IconPlan& p) { note("an icon's picture", static_cast<int>(p.index())); };
+        effect_links(w).break_source = [this](int pool, int rec) {
+            note("a break-up's source", pool, rec);
+            return BreakSource{};
+        };
+        attitude_links(w).message = [this](int to, int, int rec, int code) { note("a message", to, rec, code); };
+        PlayerTickLinks& t = player_tick_links(w);
+        t.callins = [this] { note("the call-ins"); };
+        t.claim_reset = [this] { note("the claims"); };
+        t.cloak_guess = [this] { note("the hunters' guess"); };
+        t.ship_defenders_tick = [this] { ship_defenders_tick(w, defender_table(w)); };
+    }
 
     // The briefing entry and the wave start.
     void start() {
@@ -180,16 +235,29 @@ struct Game {
         keys.key_down(kVkUp, false);
     }
 
-    // `frames` frames with the player flying, firing and launching; then the WILDCARD DEFENSE and
-    // the player's resource pack.
-    void fly(int frames) {
-        for (int i = 0; i < frames; ++i) {
+    // n frames with the player flying, firing and launching.
+    void frames(int n) {
+        for (int i = 0; i < n; ++i, ++frames_flown) {
             g.now += 28;
             wave_pass(c, false);
             wave_frame(c);
-            if (i % 40 == 20) fire_weapon_system(w, g, rng);
+            if (frames_flown % 40 == 20) fire_weapon_system(w, g, rng);
         }
-        wildcard(w, g, missile_state(w).words, rng, linked_wildcard_host(), g.ship_pool, w.player);
+    }
+
+    // What the frames of a first wave do not reach by themselves: the player's purchases, the
+    // picture of a weapon he gets and an icon set on fire.
+    void rare_calls() {
+        purchase_pass(w, w.player, 1);
+        load_weapon_program(w, w.player, 10);  // REAR-DEPLOYED MINES
+        icon_ignite(c, w, 0);
+    }
+
+    // n frames, then the WILDCARD DEFENSE and the player's resource pack.
+    void fly(int n) {
+        frames_flown = 0;
+        frames(n);
+        wildcard(w, g, missile_state(w).words, rng, linked_wildcard_host(w), g.ship_pool, w.player);
         play.frame_ctx = &c;
         play.with_effects([this](EffectCtx& ec) { drop_pod(ec, w.player, 1); });
         play.frame_ctx = nullptr;
@@ -241,6 +309,12 @@ struct Game {
         is::shell::Rng ahead = rng;
         for (int k = 0; k < 4; ++k) draws.push_back(static_cast<std::int16_t>(ahead.rand()));
         add(m, "next draws", draws);
+        std::vector<char> text;
+        for (const std::string& call : calls) {
+            text.insert(text.end(), call.begin(), call.end());
+            text.push_back('\n');
+        }
+        add(m, "calls", text);
         for (std::size_t k = first; k < m.size(); ++k) m[k].first = when + ": " + m[k].first;
     }
 };
@@ -262,6 +336,28 @@ Image play_game(std::uint16_t seed) {
     return image;
 }
 
+// A first wave of 240 frames with the World's links bound to the game.
+Image play_bound(std::uint16_t seed) {
+    Game game(seed);
+    Image image;
+    game.bind();
+    game.start();
+    game.frames(120);
+    game.rare_calls();
+    game.frames(120);
+    game.picture(image, "the end");
+    return image;
+}
+
+void check_equal(const Image& a, const Image& b) {
+    REQUIRE(a.size() == b.size());
+    for (std::size_t k = 0; k < a.size(); ++k) {
+        CAPTURE(a[k].first);
+        CHECK(a[k].first == b[k].first);
+        CHECK(a[k].second == b[k].second);
+    }
+}
+
 }  // namespace
 
 TEST_CASE("two runs: the same game on a second World comes out the same") {
@@ -269,12 +365,53 @@ TEST_CASE("two runs: the same game on a second World comes out the same") {
     const Image other = play_game(4711);  // another game in between
     CHECK(other != first);
     const Image second = play_game(37816);
-    REQUIRE(first.size() == second.size());
-    for (std::size_t k = 0; k < first.size(); ++k) {
-        CAPTURE(first[k].first);
-        CHECK(first[k].first == second[k].first);
-        CHECK(first[k].second == second[k].second);
+    check_equal(first, second);
+}
+
+TEST_CASE("two runs: two games flown in turn, each with its own calls bound, come out as each alone") {
+    const Image first = play_bound(37816);
+    const Image other = play_bound(4711);
+    CHECK(other != first);
+    Game a(37816);
+    Game b(4711);
+    a.bind();
+    b.bind();
+    a.start();
+    b.start();
+    for (int turn = 0; turn < 12; ++turn) {
+        if (turn == 6) {
+            a.rare_calls();
+            b.rare_calls();
+        }
+        a.frames(20);
+        b.frames(20);
     }
+    Image left_a;
+    Image left_b;
+    a.picture(left_a, "the end");
+    b.picture(left_b, "the end");
+    check_equal(first, left_a);
+    check_equal(other, left_b);
+    const auto count = [](const Game& game, const std::string& what) {
+        return std::count_if(game.calls.begin(), game.calls.end(), [&](const std::string& s) { return s.rfind(what, 0) == 0; });
+    };
+    for (const char* what : {"the purchases", "the pool-5 tables", "a weapon's picture", "an icon's picture", "the missiles' sound",
+                             "a missile's end", "seg13:0x4eec", "the call-ins", "the claims"}) {
+        CAPTURE(what);
+        CHECK(count(a, what) > 0);
+    }
+}
+
+TEST_CASE("two runs: a game without a program is not reached by the calls of one that has bound its own") {
+    const Image alone = play_game(37816);
+    Game bound(4711);
+    bound.bind();
+    bound.start();
+    bound.frames(40);
+    const std::vector<std::string> before = bound.calls;
+    const Image beside = play_game(37816);
+    CHECK(bound.calls == before);
+    check_equal(alone, beside);
 }
 
 namespace {

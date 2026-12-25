@@ -108,17 +108,11 @@ void UpdateHost::CaptureForward::erase(int x, int y, int w, int h) {
 
 // ---- M4 s3 FUEL: the cloak, the shield and the small movers
 
-namespace {
-SmallMoverLinks g_small_links;
-}  // namespace
-
-SmallMoverLinks& small_mover_links() { return g_small_links; }
-
 std::int16_t UpdateHost::cloak_toggle(int ship) {
     if (!frame_ctx) return 0;
     World* w = frame_world(frame_ctx->flight.pools);
     if (!w) return 0;
-    SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host()};
+    SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host(*w)};
     return ::is::world::cloak_toggle(sc, ship);  // seg11:0x4c72 [BYTES seg13:0x45f]
 }
 
@@ -126,7 +120,7 @@ std::int16_t UpdateHost::shield_toggle(int ship) {
     if (!frame_ctx) return 0;
     World* w = frame_world(frame_ctx->flight.pools);
     if (!w) return 0;
-    SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host()};
+    SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host(*w)};
     return ::is::world::shield_toggle(sc, ship);  // seg11:0x4b00 [BYTES seg13:0x491]
 }
 
@@ -134,12 +128,13 @@ void UpdateHost::strategy_notice(std::uint32_t ids) {
     if (!frame_ctx) return;
     World* w = frame_world(frame_ctx->flight.pools);
     if (!w) return;
-    SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host()};
+    SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host(*w)};
     ::is::world::strategy_notice(sc, ids);  // seg3:0x332e [BYTES seg13:0x4a3]
 }
 
 const ImageSlotTable* UpdateHost::images() {
-    return g_small_links.images ? g_small_links.images() : nullptr;
+    if (!world || !small_mover_links(*world).images) return nullptr;
+    return small_mover_links(*world).images();
 }
 
 namespace {
@@ -168,11 +163,12 @@ void UpdateHost::pod_dissolve(int pool, int rec) {
 }
 
 bool UpdateHost::fragment_has_bitmap(int r) {
-    return g_small_links.fragment_has_bitmap ? g_small_links.fragment_has_bitmap(r) : false;
+    if (!world || !small_mover_links(*world).fragment_has_bitmap) return false;
+    return small_mover_links(*world).fragment_has_bitmap(r);
 }
 
 void UpdateHost::draw_fragment(std::int16_t pr, int r) {
-    if (g_small_links.draw_fragment) g_small_links.draw_fragment(pr, r);
+    if (world && small_mover_links(*world).draw_fragment) small_mover_links(*world).draw_fragment(pr, r);
 }
 
 void UpdateHost::set_design_captures(int design, std::int16_t v) {
@@ -361,7 +357,7 @@ void wave_pass(UpdateCtx& c, bool max_rate) {
     UpdateHost& h = c.host;
     // seg7:0x7d5-0x7dc: the 'P' latch DGROUP:0x1032 calls seg11:0xaece before the DGROUP:0x58c
     // block and step 1 (shift.h) (M5 s3 integrate, ENTRY binding 3).
-    if (World* w = h.frame_world(c.flight.pools)) shift_pass(*w, c.view, linked_shift_host(), &g);
+    if (World* w = h.frame_world(c.flight.pools)) shift_pass(*w, c.view, linked_shift_host(*w), &g);
     // 1. Turn follow-up and radar. The pass that precedes a due frame stands for the original's
     // counter >= threshold [DESIGN ADR 0001]; with threshold 0 (FrameRateSet > 1000) the test is
     // dword DGROUP:0x5a8 % 3 = 0 [BYTES seg7:0x7fe-0x83d].
@@ -560,7 +556,7 @@ void recentre_on_player(UpdateCtx& c, WaveGlobals& g, UpdateHost& h) {
     vi.race_over = g.race_over;
     // The pan's words (shift.h, view.h pan_view) (M5 s3 integrate, ENTRY binding 4).
     vi.world = h.frame_world(c.flight.pools);
-    vi.shift = &linked_shift_host();
+    vi.shift = vi.world ? &linked_shift_host(*vi.world) : nullptr;
     vi.frame = &g;
     vi.now = g.now;
     recentre(c.view, vi);
@@ -774,7 +770,7 @@ void ship_entry(UpdateCtx& c) {
             vi.wave_kind = g.wave_kind;
             vi.race_over = g.race_over;
             vi.world = c.host.frame_world(pools);  // the pan's words (M5 s3 integrate)
-            vi.shift = &linked_shift_host();
+            vi.shift = vi.world ? &linked_shift_host(*vi.world) : nullptr;
             vi.frame = &g;
             vi.now = g.now;
             recentre(c.view, vi);

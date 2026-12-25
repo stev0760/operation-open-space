@@ -306,19 +306,12 @@ public:
     void unported(std::uint32_t, std::uint16_t key, const char*) override { unported_keys.push_back(key); }
 };
 
-struct LinkGuard {
-    KeyLinks saved;
-    LinkGuard() : saved(key_links()) { key_links() = KeyLinks{}; }
-    ~LinkGuard() { key_links() = saved; }
-};
-
 }  // namespace
 
 TEST_CASE("cheats: no cheat key acts while DGROUP:0x951c is 0") {
-    LinkGuard lg;
     World w;
     std::vector<std::uint16_t> seen;
-    key_links().cheat_key = [&](std::uint16_t vk) { seen.push_back(vk); };
+    key_links(w).cheat_key = [&](std::uint16_t vk) { seen.push_back(vk); };
     WaveGlobals g;
     g.player_game = 1;
     g.now = 1000;
@@ -337,10 +330,9 @@ TEST_CASE("cheats: no cheat key acts while DGROUP:0x951c is 0") {
 }
 
 TEST_CASE("cheats: the key-up gate: the demo, the lock-out and the player's state") {
-    LinkGuard lg;
     World w;
     int n = 0;
-    key_links().cheat_key = [&](std::uint16_t) { ++n; };
+    key_links(w).cheat_key = [&](std::uint16_t) { ++n; };
     WaveGlobals g;
     g.player_game = 1;
     g.now = 1000;
@@ -357,7 +349,6 @@ TEST_CASE("cheats: the key-up gate: the demo, the lock-out and the player's stat
 }
 
 TEST_CASE("cheats: other key-ups are the router's, not the cheat switch's") {
-    LinkGuard lg;
     World w;
     WaveGlobals g;
     g.player_game = 1;
@@ -371,10 +362,9 @@ TEST_CASE("cheats: other key-ups are the router's, not the cheat switch's") {
 }
 
 TEST_CASE("cheats: DELETE on WM_KEYDOWN, 0x99b and 0x99e reaches the gate") {
-    LinkGuard lg;
     World w;
     int n = 0;
-    key_links().cheat_gate = [&] { ++n; };
+    key_links(w).cheat_gate = [&] { ++n; };
     WaveGlobals g;
     g.player_game = 1;
     KeyState ks;

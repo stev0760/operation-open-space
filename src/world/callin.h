@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 
 #include "world/records.h"
@@ -42,6 +43,12 @@ struct CallInRequest {
     std::int16_t cls = -1;
     std::int16_t team = 0;
     std::int16_t activity = 0;
+};
+
+// DGROUP:0x964c and DGROUP:0x8e2c as a CallInHost's defaults keep them [DESIGN].
+struct CallInWords {
+    std::int16_t called_in = 0;     // DGROUP:0x964c
+    std::uint32_t callin_frame = 0; // DGROUP:0x8e2c
 };
 
 // What the call-in reaches outside its own words. The defaults do nothing (the sounds and the
@@ -77,19 +84,15 @@ public:
     // default returns the point unchanged and logs.
     virtual Point16 screen_to_world(std::int16_t sx, std::int16_t sy);
     // DGROUP:0x964c, the ships call-ins built this wave (+1 at seg13:0xb644); DGROUP:0x8e2c, the
-    // frame# of the last call-in (seg13:0xb6e0), read by seg4:0x7e2a. The defaults keep their own
-    // copies (callin_words()) [DESIGN: the integrator joins them with the pilot's PilotGlobals].
+    // frame# of the last call-in (seg13:0xb6e0), read by seg4:0x7e2a. The defaults keep the host's own
+    // copies [DESIGN: the integrator joins them with the pilot's PilotGlobals].
     virtual std::int16_t& called_in();
     virtual void set_callin_frame(std::uint32_t frame);
     virtual void todo(const std::string& what, const char* address) { (void)what, (void)address; }
-};
 
-// The program's copies of DGROUP:0x964c and DGROUP:0x8e2c (CallInHost's defaults) [DESIGN].
-struct CallInWords {
-    std::int16_t called_in = 0;     // DGROUP:0x964c
-    std::uint32_t callin_frame = 0; // DGROUP:0x8e2c
+private:
+    CallInWords words_;
 };
-CallInWords& callin_words();
 
 // The refusals and the request of seg13:0xae68 [BYTES seg13:0xae7c-0xb070] (s3-roster-verify.md
 // claims 48, 49, 67 and O30): in a race or duel (DGROUP:0x9320 = 6 or 7) only kind 0x15 with byte
@@ -140,15 +143,17 @@ struct CallInLinks {
     std::function<std::uint32_t()> frames;                                    // DGROUP:0x1e68
     // DGROUP:0x964c and DGROUP:0x8e2c, each one word of the program: the integrator points them at
     // the pilot's PilotGlobals::called_in / ::callin_frame (pilot.h), which seg4:0x7e2a reads;
-    // unset (the tests), callin_words() holds them [DESIGN].
+    // unset (the tests), the host's own words hold them [DESIGN].
     std::function<std::int16_t*()> called_in;
     std::function<std::uint32_t*()> callin_frame;
     std::function<void(const std::string& what, const char* address)> todo;
 };
-CallInLinks& callin_links();
+CallInLinks& callin_links(World& w);
 // The CallInHost over callin_links(), shell::game_rng(), roster.h purchase_pass(w, k, 1) for
 // seg16:0x3784(k, 1) and sprite_links().ship_entered for seg12:0x2556 + seg7:0x13b2.
 CallInHost& linked_callin_host(World& w);
+// Makes it, for world_parts.cpp.
+std::unique_ptr<CallInHost> make_callin_host(World& w);
 // seg13:0xadbe on the program's World with linked_callin_host and callin_links()'s words: the one
 // entry point for THINK's seg4:0x7e2a and the law's callers.
 std::int16_t call_in_program(World& w, int ship, int kind, int msg);

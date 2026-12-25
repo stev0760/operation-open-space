@@ -45,9 +45,7 @@ TEST_CASE("visit s8: WorldPurchaseHost's seg14:0x11a8 and DGROUP:0x3a38 + 2i def
     WorldPurchaseHost h(w);
     std::vector<std::string> host_todos, sheet_todos;
     h.todo_log = [&host_todos](const std::string& what, const char*) { host_todos.push_back(what); };
-    const SpriteLinks saved = sprite_links();
-    sprite_links() = SpriteLinks{};
-    sprite_links().todo = [&sheet_todos](const std::string& what, const char* address) {
+    sprite_links(w).todo = [&sheet_todos](const std::string& what, const char* address) {
         sheet_todos.push_back(std::string(address) + ": " + what);
     };
     h.build_sheet(0);
@@ -58,7 +56,7 @@ TEST_CASE("visit s8: WorldPurchaseHost's seg14:0x11a8 and DGROUP:0x3a38 + 2i def
     CHECK(h.sheet_dc_word(0) == 0);
     ImageSlotTable images{};
     images[kShipImageSlotBase + 1] = 0x50;
-    sprite_links().images = [&images]() -> ImageSlotTable* { return &images; };
+    sprite_links(w).images = [&images]() -> ImageSlotTable* { return &images; };
     CHECK_FALSE(h.sheet_dc(0));
     CHECK(h.sheet_dc(1));
     CHECK(h.sheet_dc_word(1) == 0x50);
@@ -69,7 +67,6 @@ TEST_CASE("visit s8: WorldPurchaseHost's seg14:0x11a8 and DGROUP:0x3a38 + 2i def
     CHECK(sheet_todos.size() == 1);
     h.on_sheet_dc = [](int) { return false; };
     CHECK_FALSE(h.sheet_dc(1));
-    sprite_links() = saved;
 }
 
 #ifdef _WIN32

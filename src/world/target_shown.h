@@ -20,6 +20,8 @@
 
 namespace is::world {
 
+class World;
+
 // The words seg13:0x59e8 reads.
 struct TargetShownWords {
     bool icon_column = false;   // DGROUP:0x9458 != 0: the icon column window exists [BYTES seg13:0x59fb]
@@ -44,10 +46,10 @@ bool target_shown(const TargetShownWords& s, int pool, int rec);
 
 // The program's words, as the HUD keeps them (hud/hooks.cpp binds the source: the icon column,
 // the Smart and watch windows, DGROUP:0xa76 and the three marks). The callers (the icon dissolve,
-// the ship mover's body thrust, the virus mover) ask target_shown(pool, rec); without a source
+// the ship mover's body thrust, the virus mover) ask target_shown(w, pool, rec); without a source
 // the answer is 0, the port's value before this stage [DESIGN].
 using TargetShownSource = std::function<TargetShownWords()>;
-void set_target_shown_source(TargetShownSource f);
-bool target_shown(int pool, int rec);
+void set_target_shown_source(World& w, TargetShownSource f);
+bool target_shown(const World& w, int pool, int rec);
 
 }  // namespace is::world

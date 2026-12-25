@@ -172,25 +172,26 @@ namespace {
 
 class ProgramLawHost final : public LawHost {
 public:
-    World* w = nullptr;
+    explicit ProgramLawHost(World& w) : w_(w) {}
     std::int16_t call_in(int ship, int kind, int msg) override {
-        return w ? call_in_program(*w, ship, kind, msg) : std::int16_t{0};  // seg13:0xadbe (callin.h)
+        return call_in_program(w_, ship, kind, msg);  // seg13:0xadbe (callin.h)
     }
     void message(int recipient, int pool, int rec, int code) override {  // seg3:0x6ec
-        if (callin_links().message) return callin_links().message(recipient, pool, rec, code);
+        if (callin_links(w_).message) return callin_links(w_).message(recipient, pool, rec, code);
         LawHost::message(recipient, pool, rec, code);
     }
+
+private:
+    World& w_;
 };
-ProgramLawHost g_law_host;
 
 }  // namespace
 
-LawHost& program_law_host() { return g_law_host; }
+std::unique_ptr<LawHost> make_law_host(World& w) { return std::make_unique<ProgramLawHost>(w); }
 
 LawCtx program_law_ctx(World& w) {
-    g_law_host.w = &w;
     ContactWords& cw = contact_words(w);
-    return LawCtx{w, g_law_host, cw.crimes_wave, cw.current_crime, cheat_state(w).force_crime};
+    return LawCtx{w, program_law_host(w), cw.crimes_wave, cw.current_crime, cheat_state(w).force_crime};
 }
 
 void crime_report_program(World& w, int s, int code) {

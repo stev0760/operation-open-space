@@ -56,10 +56,9 @@ public:
 // The plans the drawing side would get.
 struct Sink {
     std::vector<IconPlan> plans;
-    Sink() {
-        icon_effect_links().draw = [this](const IconPlan& p) { plans.push_back(p); };
+    explicit Sink(World& w) {
+        icon_effect_links(w).draw = [this](const IconPlan& p) { plans.push_back(p); };
     }
-    ~Sink() { icon_effect_links().draw = nullptr; }
     Sink(const Sink&) = delete;
     Sink& operator=(const Sink&) = delete;
     template <typename T>
@@ -144,7 +143,7 @@ TEST_CASE("icon effects: seg7:0x4d86's columns at S 32, g 6, icon 2 [BYTES seg7:
 
 TEST_CASE("icon effects: a melt runs 74 mover iterations of 4 draws, then seg7:0x4ffe [BYTES seg7:0x322d-0x324b seg7:0x4ffe-0x5084]") {
     Rig r;
-    Sink sink;
+    Sink sink(r.w);
     r.ic().effect_countdown = 80;  // a hot rock's contact [BYTES seg7:0x4ce0]
     const std::uint32_t start = r.rng.state();
     int frames = 0;
@@ -180,7 +179,7 @@ TEST_CASE("icon effects: a burn runs 163 iterations of 5 draws with 48 puffs [BY
     // 4 + 15 * 10 + 5 + 4 = 163 calls, a puff seg7:0x5b68(0, i, 0) after each call that leaves
     // effect_countdown < 50 with effect_countdown % 5 = 0 (45 ... 10, six calls each).
     Rig r;
-    Sink sink;
+    Sink sink(r.w);
     r.ic().effect_countdown = 89;
     r.ic().flame_frame = 3;
     const std::uint32_t start = r.rng.state();
@@ -211,7 +210,7 @@ TEST_CASE("icon effects: a burn runs 163 iterations of 5 draws with 48 puffs [BY
 
 TEST_CASE("icon effects: the mover thaws at heat -2 through seg7:0x5660 [BYTES seg7:0x3193-0x31d8 seg7:0x566d-0x56af]") {
     Rig r;
-    Sink sink;
+    Sink sink(r.w);
     r.icon().flame = 0xfd;  // -3
     r.f.frame_cycle = 30;
     move_icons(r.c, r.w);
@@ -228,7 +227,7 @@ TEST_CASE("icon effects: the mover thaws at heat -2 through seg7:0x5660 [BYTES s
 
 TEST_CASE("icon effects: SNOWBALL freezes, FIREBALL thaws (seg7:0x4a38's pool-5 cases) [BYTES seg7:0x4aa1-0x4b24 seg7:0x4c27-0x4c4f]") {
     Rig r;
-    Sink sink;
+    Sink sink(r.w);
     r.w.pools.rec(5, 0).mass = 0xc8;  // SNOWBALL
     r.w.pools.rec(5, 1).mass = 0x78;  // FIREBALL
     r.host.collide_globals().pool5[1] = Pool5Entry{kPoolShips, 3, 0, 0};
@@ -264,7 +263,7 @@ TEST_CASE("icon effects: SNOWBALL freezes, FIREBALL thaws (seg7:0x4a38's pool-5 
 
 TEST_CASE("icon effects: FIREBALL ignites, SNOWBALL puts it out [BYTES seg7:0x4b2b-0x4ba9 seg7:0x4bc3-0x4c21 seg7:0x477e-0x47b4]") {
     Rig r;
-    Sink sink;
+    Sink sink(r.w);
     r.w.pools.rec(5, 0).mass = 0x78;
     r.w.pools.rec(5, 1).mass = 0xc8;
     // A computer ship (the literal pool 14, ship 1) on its way to this icon.
@@ -305,7 +304,7 @@ TEST_CASE("icon effects: FIREBALL ignites, SNOWBALL puts it out [BYTES seg7:0x4b
     CHECK(sink.all<IconOverlayPlan>().empty());
     // The goal call needs `damage` 0: a damaged icon ignites without it.
     Rig q;
-    Sink s2;
+    Sink s2(q.w);
     q.w.pools.rec(5, 0).mass = 0x78;
     q.host.collide_globals().pool5[0] = Pool5Entry{0xe, 1, 0, 0};
     q.w.ships[1].goal_rec = 2;
@@ -318,7 +317,7 @@ TEST_CASE("icon effects: FIREBALL ignites, SNOWBALL puts it out [BYTES seg7:0x4b
 
 TEST_CASE("icon effects: seg7:0x2512 pastes only while effect_countdown is 0 [BYTES seg7:0x2521-0x252a seg7:0x2612-0x2642]") {
     Rig r;
-    Sink sink;
+    Sink sink(r.w);
     CollideCtx x = frame_collide_ctx(r.c, r.w);
     r.ic().effect_countdown = 5;
     icon_overlay(x, 2, 0);
@@ -427,7 +426,7 @@ TEST_CASE("icon effects: the plans on the Blitter (src/hud/icon_images.h)") {
 
 TEST_CASE("icon effects: the plans wait while deferred and flush in order") {
     World w;
-    Sink sink;
+    Sink sink(w);
     defer_icon_plans(w, true);
     icon_draw(w, IconBackupAllPlan{8});
     icon_draw(w, CrackPlan{});
@@ -501,7 +500,7 @@ TEST_CASE("icon effects: the briefing's seg7:0x233c(0, k, 0) loop writes the -1 
     // -1 of the directory's first seg9:0xb2a and carry it into slots 3 ... 7; a damaged icon gets
     // its slot and its cracks (frame 54 / 70 = 0) on the unscaled strip.
     Briefing b;
-    Sink sink;
+    Sink sink(b.w);
     b.w.added = 0;  // a revisited directory (Navigation Enter found the record)
     b.w.dir().set_word(nav::kDirIconDamage + 2 * 2, 54);
     for (int k = 3; k < 8; ++k) b.w.pools.rec(kPoolIcons, k).damage = -1;
@@ -543,7 +542,7 @@ TEST_CASE("icon effects: the briefing's seg7:0x233c(0, k, 0) loop writes the -1 
 
 TEST_CASE("icon effects: the briefing's seg9:0x94ba ices a frozen icon's cell [BYTES seg9:0x94cd-0x9519]") {
     Briefing b;
-    Sink sink;
+    Sink sink(b.w);
     b.w.added = 0;
     b.w.dir().set_byte(nav::kDirIconOverlay + 1, 2);
     enter_briefing(b.w, b.host);

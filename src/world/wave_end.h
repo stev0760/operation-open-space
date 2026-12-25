@@ -24,10 +24,10 @@ namespace is::world {
 
 // The program's state-8 entry, filled by src/hall/hooks.cpp [DESIGN: the slot stands for the far
 // call from the world's library into the Hall's]; empty: nothing.
-std::function<void()>& hall_entry_slot();
+std::function<void()>& hall_entry_slot(World& w);
 // seg9:0x6cc4(arg) on the program's World and WaveEndHost, for the Hall's phase 10 (arg 1);
 // src/world/hooks.cpp fills it [DESIGN: the slot stands for the far call]; empty: nothing.
-std::function<void(shell::GameState&, int arg)>& debrief_entry_slot();
+std::function<void(shell::GameState&, int arg)>& debrief_entry_slot(World& w);
 
 // The routines of other parts the wave end calls; the defaults do nothing.
 class WaveEndHost {
@@ -71,8 +71,8 @@ public:
     // at once [BYTES seg9:0x6c6a seg9:0x6c6e]; wave_over has set DGROUP:0x90f4 = 8 before it and
     // writes DGROUP:0x9346 and the escorts' `alive` after it. The default calls hall_entry_slot()
     // (src/hall/hooks.cpp fills it) (M5 s4 HALL).
-    virtual void hall_of_justice() {
-        if (hall_entry_slot()) hall_entry_slot()();
+    virtual void hall_of_justice(World& w) {
+        if (hall_entry_slot(w)) hall_entry_slot(w)();
     }
     // The race wave's credit loop of seg9:0x6bc2 (kind 6) [OPEN M6] [BYTES seg9:0x6be3-0x6c59].
     virtual void race_credit() {}

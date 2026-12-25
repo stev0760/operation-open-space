@@ -142,11 +142,9 @@ struct Scene {
 TEST_CASE("missile end: from the left the fuse fires before any contact (one 0x45) [ORACLE core-0002]") {
     Scene s(7680);
     std::vector<int> fuse_sounds;
-    MissileLinks saved = missile_links();
-    missile_links().destroy = [&](int pool, int rec) { s.host.destroyed(pool, rec); };
-    missile_links().sound = [&](int id, int, int, int) { fuse_sounds.push_back(id); };
+    missile_links(s.w).destroy = [&](int pool, int rec) { s.host.destroyed(pool, rec); };
+    missile_links(s.w).sound = [&](int id, int, int, int) { fuse_sounds.push_back(id); };
     s.frame();
-    missile_links() = saved;
     CHECK(s.host.sounds == std::vector<int>{0x45});
     CHECK(s.w.pools.rec(kPoolMissiles, 0).state == 1);
     CHECK(s.w.pools.rec(kPoolMissiles, 0).blast_size == 18);  // `blast_size` <<= 1 [BYTES seg12:0x99e]
@@ -155,11 +153,9 @@ TEST_CASE("missile end: from the left the fuse fires before any contact (one 0x4
 
 TEST_CASE("missile end: from the right the contact comes first (0x06, 0x45, 0x08) [ORACLE core-0006]") {
     Scene s(8320);
-    MissileLinks saved = missile_links();
     int steer_destroys = 0;
-    missile_links().destroy = [&](int, int) { ++steer_destroys; };
+    missile_links(s.w).destroy = [&](int, int) { ++steer_destroys; };
     s.frame();
-    missile_links() = saved;
     CHECK(s.host.sounds == std::vector<int>{0x06, 0x45, 0x08});
     CHECK(s.w.pools.rec(kPoolMissiles, 0).state == 1);
     CHECK(steer_destroys == 0);  // seg12:0x0 skips the record (`state` 1, weapon -1)

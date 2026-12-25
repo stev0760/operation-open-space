@@ -654,10 +654,10 @@ void briefing_flame(World& w, int on, int i);
 // its GdiBlitter): the image behind slot n, null when the slot is empty or no source is set. The
 // briefing's phase 11 reads the ships' sheets, slots 0x28 + i, through it [BYTES
 // seg17:0x2109-0x211a] (M5 s2 BRIEFING).
-void set_slot_images(std::function<std::shared_ptr<gfx::Surface>(int slot)> f);
-std::shared_ptr<gfx::Surface> slot_image(int slot);
+void set_slot_images(World& w, std::function<std::shared_ptr<gfx::Surface>(int slot)> f);
+std::shared_ptr<gfx::Surface> slot_image(const World& w, int slot);
 // Whether a source is set: without one the briefing draws its stand-in outline [DESIGN].
-bool slot_images_linked();
+bool slot_images_linked(const World& w);
 
 // The one-time log of a guard that meets an index outside its storage: `once` is the site's own
 // flag, so each guard logs once per session. The program binds its TODO facility

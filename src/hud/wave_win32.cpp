@@ -152,7 +152,7 @@ world::DcId strip_dc() {
 class HudDissolveHooks final : public world::DissolveHooks {
 public:
     void refresh_object(int pool, int rec) override { ::is::hud::refresh_object(pool, rec); }
-    bool target_shown(int pool, int rec) override { return world::target_shown(pool, rec); }
+    bool target_shown(int pool, int rec) override { return world::target_shown(world::current(), pool, rec); }
 };
 HudDissolveHooks g_dissolve_hooks;
 
@@ -469,7 +469,7 @@ world::DcId anim4_sheet(int k, int pool, int id, int n) {
 void weapon_image(int wpn) {
     if (!ready()) return;
     const int quick = world::quick_word(world::current());  // DGROUP:0x931e (world/rescale.h) (M4 s8 integrate)
-    const bool loaded = world::load_weapon_sheet(*g_blit, g_images, world::current().pools,
+    const bool loaded = world::load_weapon_sheet(world::current(), *g_blit, g_images, world::current().pools,
                                                  world::missile_state(world::current()).words, wpn,
                                                  world::weapon_sheet_sel(quick, g.game.state(), world::current().frames),
                                                  world::current().size, render_sheet, anim4_sheet);
@@ -558,7 +558,7 @@ void build_player_sheet(world::World& wd) {
     // of the roster's weapons [DESIGN] [OPEN: which path builds them in the original then].
 
     fill_weapon_words(wd);
-    const int wsheets = world::build_weapon_sheets(*g_blit, g_images, wd.pools, world::missile_state(wd).words, s,
+    const int wsheets = world::build_weapon_sheets(wd, *g_blit, g_images, wd.pools, world::missile_state(wd).words, s,
                                                    world::weapon_sheet_sel(quick, g.game.state(), wd.frames),
                                                    wd.size, render_sheet, anim4_sheet);
     app::log("hud: seg10:0x533a weapon sheets: " + std::to_string(wsheets) + ", W(8)-4 = " +
@@ -1139,7 +1139,7 @@ public:
             // and flame (ship_entry.h) [DESIGN] (M5 s3 integrate, ENTRY binding 11).
             world::set_last_build(wd, i, b);
         }
-        world::build_weapon_sheets(*g_blit, g_images, wd.pools, world::missile_state(wd).words, s,
+        world::build_weapon_sheets(wd, *g_blit, g_images, wd.pools, world::missile_state(wd).words, s,
                                    world::weapon_sheet_sel(world::quick_word(wd), g.game.state(), wd.frames), wd.size,
                                    render_sheet, anim4_sheet);
         app::log("hud: seg10:0x9a2a's seg14:0x11a8 for ship " + std::to_string(i) + " at Size " +
@@ -1271,7 +1271,7 @@ void install_wave(app::App& app) {
     world::set_rescale_host(&g_rescale);
     // The gate test's list DGROUP:0x507c / 0x50e0 is the program's one visibility list (M3 s4
     // fixer, review M7: a static, never a caller's local).
-    world::set_last_visibility(&g_vis);
+    world::set_last_visibility(world::current(), &g_vis);
     world::WaveLinks& l = world::wave_links();
     l.draw_sprite = draw_sprite;
     l.player_sprite = player_sprite;
@@ -1300,7 +1300,7 @@ void install_wave(app::App& app) {
     // seg7:0x119c(2, 0) at the speed or message display's end [BYTES seg7:0xbe3-0xbe7].
     l.info_target = [] { switch_info_mode(2); };
     // ---- M4 s3 FUEL: the small movers' drawing and the ship systems
-    world::SmallMoverLinks& sm = world::small_mover_links();
+    world::SmallMoverLinks& sm = world::small_mover_links(world::current());
     sm.images = []() -> const world::ImageSlotTable* { return &g_images; };
     sm.fragment_has_bitmap = [](int r) {  // DGROUP:0x4e94 + 2r != 0 [BYTES seg7:0x3336]
         return r >= 0 && r < static_cast<int>(g_fragment_dc.size()) &&
@@ -1315,7 +1315,7 @@ void install_wave(app::App& app) {
                            *g_blit);
         after_draw(sg);
     };
-    world::set_systems_host(&g_systems);
+    world::set_systems_host(world::current(), &g_systems);
     {
         auto& gh = app.game.hooks();
         auto prev_route = gh.route_input;
@@ -1349,7 +1349,8 @@ void install_wave(app::App& app) {
     world::CollideLinks& cl = world::collide_links();
     cl.icon_crack = icon_crack;
     // The icon effects' images: slots 14 + i and 32 of g_images (hud/icon_images.h) (M4 s5 ICONS).
-    install_icon_images(*g_blit, g_images, [] { return strip_dc(); }, icon_crack, [] { return ready(); },
+    install_icon_images(world::current(), *g_blit, g_images, [] { return strip_dc(); }, icon_crack,
+                        [] { return ready(); },
                         [](const std::string& what, const char* address) { todo_once(what, address); },
                         [](world::DcId d) {  // seg9:0x5dae's new DC (M4 s8 SIZE-SITES)
                             g_draw.strip_dc = d;
@@ -1358,7 +1359,7 @@ void install_wave(app::App& app) {
     cl.fragment_bitmap = fragment_bitmap;
     cl.fragment_pictures = fragment_pictures;
     // DGROUP:0x4e94 + 2r for seg7:0x2e02's break-up source (world/effects.h EffectLinks) (M4 s5 EFFECTS).
-    world::effect_links().fragment_dc = [](int r) {
+    world::effect_links(world::current()).fragment_dc = [](int r) {
         return r >= 0 && r < static_cast<int>(g_fragment_dc.size()) ? g_fragment_dc[static_cast<std::size_t>(r)]
                                                                      : world::kDcNone;
     };
@@ -1368,10 +1369,10 @@ void install_wave(app::App& app) {
         return d == world::kDcNone ? nullptr : g_blit->image(d);
     });
     // The launcher's PostMessage(DGROUP:0xa7e, WM_PAINT) [BYTES seg11:0x7e9a-0x7ea6].
-    world::missile_links().paint_weapons = [] { weapon_panel_repaint(); };
+    world::missile_links(world::current()).paint_weapons = [] { weapon_panel_repaint(); };
     // seg11:0x9146-0x9347: slot 0x39's fruit, the graphic's bmHeight back to seg11:0x9078
     // (world/wildcard.h) (M4 s7 FUEL).
-    world::wildcard_links().fruit_image = [](int id) -> std::int16_t {
+    world::wildcard_links(world::current()).fruit_image = [](int id) -> std::int16_t {
         if (!ready()) return 0;
         const world::DcId graphic = g_blit->load_graphic(id, 0, -1);  // seg10:0x6c02(id, 0, -1)
         int h = 0;
@@ -1384,7 +1385,7 @@ void install_wave(app::App& app) {
         return static_cast<std::int16_t>(h);
     };
     // seg12:0x6d64's seg10:0x533a (world/weapon_load.h) (M4 s5 WEAPONS).
-    world::set_weapon_image(weapon_image);
+    world::set_weapon_image(world::current(), weapon_image);
     Links& k = links();
     // seg11:0xac86 on the program's World (Z / Enter, hooks.cpp weapon_keys): the flight role's
     // globals with the clock of the key's message.
@@ -1440,7 +1441,7 @@ void install_wave(app::App& app) {
     // AmbulanceLinks): seg12:0x2556, seg12:0x26a4 and seg7:0x13b2 through the entry effect as the
     // ship's entry uses them, and seg13:0x3d40 (world/draw.h pickup_composite) (M4 s3 fixer,
     // review M7).
-    world::AmbulanceLinks& al = world::ambulance_links();
+    world::AmbulanceLinks& al = world::ambulance_links(world::current());
     al.buffer = [](int pool, int rec) {
         if (!ready()) return;
         world::EntryContext c = entry_context();
@@ -1462,7 +1463,7 @@ void install_wave(app::App& app) {
         world::pickup_composite(c, den, num, o_rec, o_pool, s_rec, s_pool);
         after_draw(c.g.sprite);
     };
-    world::SpriteLinks& sl = world::sprite_links();
+    world::SpriteLinks& sl = world::sprite_links(world::current());
     // The program's sheet side (world/player_sheet.h): the image table, ordinal 2, ordinal 17,
     // seg10:0x4412 and the todo log, for the rebuild after a visit, the shield's quick cells and
     // the restore re-cut (M4 s5 SHEET).
@@ -1498,7 +1499,7 @@ void install_wave(app::App& app) {
     // The image table DGROUP:0x39e8 for the briefing's phase 11 (world.h slot_image): the image
     // behind slot n on the blitter, the ships' sheets 0x28 + i among them [BYTES
     // seg17:0x2109-0x211a] (M5 s2 BRIEFING).
-    world::set_slot_images([](int slot) -> std::shared_ptr<gfx::Surface> {
+    world::set_slot_images(world::current(), [](int slot) -> std::shared_ptr<gfx::Surface> {
         if (!g_blit || slot < 0 || slot >= world::kImageSlots) return nullptr;
         const world::DcId dc = g_images[static_cast<std::size_t>(slot)];
         return dc == world::kDcNone ? nullptr : g_blit->image(dc);
@@ -1534,11 +1535,11 @@ void install_wave(app::App& app) {
     world::on_roster_build([](world::World& wd, int mode) { roster_build(wd, mode); });
     // seg13:0xae68's seg14:0x3eda / seg14:0x0(kind or team) / seg14:0x4074 (world/callin.h, M5 s3
     // integrate, ENTRY binding 1).
-    world::callin_links().build_roster = [](int mode) { roster_build(world::current(), mode); };
+    world::callin_links(world::current()).build_roster = [](int mode) { roster_build(world::current(), mode); };
     // seg8:0x0's pan: PatBlt BLACKNESS over the player's last cell, seg7:0x11cc and seg7:0x1208
     // (world/shift.h ShiftLinks) [BYTES seg8:0x10c-0x123 seg8:0x130 seg8:0x16b] (M5 s3 integrate,
     // ENTRY binding 1; the HUD's calls are bound in src/hud/hooks.cpp).
-    world::ShiftLinks& shl = world::shift_links();
+    world::ShiftLinks& shl = world::shift_links(world::current());
     shl.black_cell = [](int x, int y, int cw, int ch) {
         if (g_blit) g_blit->pat_blt(world::kDcWindow, x, y, cw, ch, world::kBlackness);
     };

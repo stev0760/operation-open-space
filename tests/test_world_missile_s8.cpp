@@ -62,7 +62,7 @@ public:
     void on_destroy(int pool, int rec) override;
     void touch(int ship, std::int16_t pr) override;
     Point16 muzzle(World&, int, int) override { return rear; }
-    const VisibilityGlobals* visible() override;
+    const VisibilityGlobals* visible(const World&) override;
 };
 
 class CapHost final : public CaptureHost {
@@ -266,7 +266,7 @@ void MisHost::touch(int ship, std::int16_t pr) {
     CaptureCtx cc{s->x, s->u.flight, s->cap};
     is::world::touch(cc, ship, pr);  // seg13:0x16ac
 }
-const VisibilityGlobals* MisHost::visible() { return &s->vis; }
+const VisibilityGlobals* MisHost::visible(const World&) { return &s->vis; }
 void CapHost::sound(int id, int pool, int rec, int) { s->sounds.push_back({id, pool, rec}); }
 std::int16_t CapHost::weapon_word(const World&, int w, int off) { return s->st.words.word(w, off); }
 void CapHost::pod_dissolve(int pool, int rec) { s->dissolves.push_back({pool, rec}); }

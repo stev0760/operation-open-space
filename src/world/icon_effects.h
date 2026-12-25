@@ -111,7 +111,7 @@ struct IconEffectLinks {
     // end", seg9:0x6cc4 step 7) [BYTES seg9:0x6d61 seg7:0x49b6].
     std::function<void()> release;
 };
-IconEffectLinks& icon_effect_links();
+IconEffectLinks& icon_effect_links(World& w);
 
 // The briefing's deferral (defer_icon_plans): while `defer` is set the plans wait in `pending`.
 struct PlanQueue {
@@ -183,6 +183,6 @@ void icon_overlay(CollideCtx& x, int i, int k);
 // (seg7:0x2512(icon, 1), heat −100, +0x53 = 0).
 void icon_pool5_hit(UpdateCtx& c, World& w, int R, int icon);
 // seg7:0x49b6 through IconEffectLinks::release [BYTES seg7:0x49b6].
-void release_icon_images();
+void release_icon_images(World& w);
 
 }  // namespace is::world

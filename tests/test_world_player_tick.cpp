@@ -61,7 +61,6 @@ struct Rig {
 
     Rig() {
         is::test::counts_as_loaded(w.pools);
-        player_tick_links() = PlayerTickLinks{};
         ambulance_state(w).reentry_due = 0;
         host.world = &w;
         host.draw = &dc;
@@ -84,18 +83,13 @@ struct Rig {
         w.ships[0].has_flame = 1;  // image slot 0x28 + 0
         images[kShipImageSlotBase] = kSheet;
     }
-    // The links hold lambdas on this rig: the program's state goes back to empty with it.
-    ~Rig() {
-        player_tick_links() = PlayerTickLinks{};
-        ambulance_state(w).reentry_due = 0;
-    }
     Rig(const Rig&) = delete;
     Rig& operator=(const Rig&) = delete;
     ShipRecord& player() { return w.ships[0]; }
     void tick() { player_tick(c); }
     // Every slot of player_tick_links() records its name.
     void record_links() {
-        PlayerTickLinks& l = player_tick_links();
+        PlayerTickLinks& l = player_tick_links(w);
         auto rec = [this](const char* s) { return [this, s] { calls.push_back(s); }; };
         l.wave_event = rec("seg18:0x5cec");
         l.duel_tank_respawn = rec("seg12:0x515e");
@@ -208,7 +202,7 @@ TEST_CASE("player tick: seg13:0x2f30, the goal word and the command line text") 
     Rig r;
     std::vector<int> args;
     std::string text = "Capturing ROCK";
-    player_tick_links().activity_text = [&](int a, int ship, int mode) {
+    player_tick_links(r.w).activity_text = [&](int a, int ship, int mode) {
         args = {a, ship, mode};
         return text;
     };
@@ -314,14 +308,17 @@ TEST_CASE("player tick: the Action-mode goal words") {
     P.refresh_at.set(0);
     r.tick();
     CHECK(std::find(r.calls.begin(), r.calls.end(), "seg4:0x6700") != r.calls.end());
-    // Without a frame World the goal words still follow; no World's tick words are written.
+    // Without a frame World the goal words still follow; no World's tick words are written and no
+    // World's slot is called.
     r.host.world = nullptr;
+    r.calls.clear();
     P.est_pool = 9, P.est_act = 1;
     r.g.game_frames = 888;
     P.refresh_at.set(0);
     r.tick();
     CHECK(P.goal_pool == 9);
     CHECK(player_tick_state(r.w).virus_goal_frame == 777u);
+    CHECK(r.calls == std::vector<std::string>{"sprite"});  // the host's own
 }
 
 TEST_CASE("player tick: the goal ship's own goal, seg13:0x7b40 and the DGROUP:0x596 pacing") {
@@ -329,10 +326,10 @@ TEST_CASE("player tick: the goal ship's own goal, seg13:0x7b40 and the DGROUP:0x
     r.g.last_ship = 2;
     std::vector<std::vector<int>> att;
     std::vector<int> report;
-    player_tick_links().attitude_change = [&](int a, int b, int c, int d, int e, int f) {
+    player_tick_links(r.w).attitude_change = [&](int a, int b, int c, int d, int e, int f) {
         att.push_back({a, b, c, d, e, f});
     };
-    player_tick_links().bidding_report = [&](int s) { report.push_back(s); };
+    player_tick_links(r.w).bidding_report = [&](int s) { report.push_back(s); };
     ShipRecord& P = r.player();
     ShipRecord& Q = r.w.ships[1];
     P.est_pool = 0xe, P.est_rec = 1, P.est_act = 1;  // the goal: ship 1, +0x38 = 1

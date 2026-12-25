@@ -108,53 +108,49 @@ std::int16_t shift_pass(World& w, ViewState& v, ShiftHost& h, WaveGlobals* frame
     return perspective_shift(w, v, h, frame);
 }
 
-ShiftLinks& shift_links() {
-    static ShiftLinks l;
-    return l;
-}
-
 namespace {
 
 class LinkedShiftHost final : public ShiftHost {
 public:
+    explicit LinkedShiftHost(World& w) : w_(w) {}
     void message(int recipient, int pool, int rec, int code) override {
-        if (shift_links().message) shift_links().message(recipient, pool, rec, code);
+        if (shift_links(w_).message) shift_links(w_).message(recipient, pool, rec, code);
     }
-    int next_target() override { return shift_links().next_target ? shift_links().next_target() : -1; }
+    int next_target() override { return shift_links(w_).next_target ? shift_links(w_).next_target() : -1; }
     void set_target(int ship, int pool, int rec) override {
-        if (shift_links().set_target) shift_links().set_target(ship, pool, rec);
+        if (shift_links(w_).set_target) shift_links(w_).set_target(ship, pool, rec);
     }
     void lamps(int ship, int arg) override {
-        if (shift_links().lamps) shift_links().lamps(ship, arg);
+        if (shift_links(w_).lamps) shift_links(w_).lamps(ship, arg);
     }
     void weapon_slot() override {
-        if (shift_links().weapon_slot) shift_links().weapon_slot();
+        if (shift_links(w_).weapon_slot) shift_links(w_).weapon_slot();
     }
     void weapon_picture() override {
-        if (shift_links().weapon_picture) shift_links().weapon_picture();
+        if (shift_links(w_).weapon_picture) shift_links(w_).weapon_picture();
     }
     void black_cell(int x, int y, int w, int h) override {
-        if (shift_links().black_cell) shift_links().black_cell(x, y, w, h);
+        if (shift_links(w_).black_cell) shift_links(w_).black_cell(x, y, w, h);
     }
     void pin_player() override {
-        if (shift_links().pin_player) shift_links().pin_player();
+        if (shift_links(w_).pin_player) shift_links(w_).pin_player();
     }
     void draw_player() override {
-        if (shift_links().draw_player) shift_links().draw_player();
+        if (shift_links(w_).draw_player) shift_links(w_).draw_player();
     }
     void info_mode(int mode) override {
-        if (shift_links().info_mode) shift_links().info_mode(mode);
+        if (shift_links(w_).info_mode) shift_links(w_).info_mode(mode);
     }
     void todo(const std::string& what, const char* address) override {
-        if (shift_links().todo) shift_links().todo(what, address);
+        if (shift_links(w_).todo) shift_links(w_).todo(what, address);
     }
+
+private:
+    World& w_;
 };
 
 }  // namespace
 
-ShiftHost& linked_shift_host() {
-    static LinkedShiftHost h;
-    return h;
-}
+std::unique_ptr<ShiftHost> make_shift_host(World& w) { return std::make_unique<LinkedShiftHost>(w); }
 
 }  // namespace is::world

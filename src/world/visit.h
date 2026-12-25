@@ -299,7 +299,7 @@ struct VisitLinks {
     std::function<void(int ship)> wave_setup;
     std::function<void(int x, int y)> click;
 };
-VisitLinks& visit_links();
+VisitLinks& visit_links(World& w);
 
 // The state-6 pace inputs of timing.md (shell::PaceInputs): the gate (DGROUP:0x952c set,
 // DGROUP:0x9530 = 1) and the slow phase (DGROUP:0x914a = 1, DGROUP:0x92a2 = 0); no other phase

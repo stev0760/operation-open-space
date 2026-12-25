@@ -24,24 +24,21 @@ public:
 };
 
 struct Rig {
-    KeyLinks saved;
     World w;
     WaveGlobals g;
     KeyState ks;
     Acts a;
     std::vector<std::string> cmds;
-    Rig() : saved(key_links()) {
-        key_links() = KeyLinks{};
+    Rig() {
         g.player_game = 1;
         g.player = 3;
-        key_links().command = [this](Command c, int p) {
+        key_links(w).command = [this](Command c, int p) {
             cmds.push_back(std::string(command_address(c)) + "(" + std::to_string(p) + ")");
         };
-        key_links().watch = [this](bool c, bool al) {
+        key_links(w).watch = [this](bool c, bool al) {
             cmds.push_back(std::string("watch ") + (c ? "C" : "-") + (al ? "A" : "-"));
         };
     }
-    ~Rig() { key_links() = saved; }
     KeyResult press(std::uint16_t key, bool ctrl, bool alt) {
         cmds.clear();
         a.log.clear();
@@ -128,7 +125,7 @@ TEST_CASE("keys: H without a modifier is the ambulance, with one it is not") {
     CHECK(r.a.log.empty());
     CHECK(r.cmds == std::vector<std::string>{"seg13:0x81c2(3)"});
     // Without the command slot the ambulance's own Ctrl and Alt answers stay.
-    key_links().command = nullptr;
+    key_links(r.w).command = nullptr;
     r.press('H', true, false);
     CHECK(r.a.log == std::vector<std::string>{"ambC"});
     r.press('H', false, true);
@@ -188,8 +185,6 @@ TEST_CASE("keys: the gate keeps the commands out while the player is locked out 
 }
 
 TEST_CASE("keys: an empty slot logs the routine's address") {
-    KeyLinks saved = key_links();
-    key_links() = KeyLinks{};
     World w;
     WaveGlobals g;
     g.player_game = 1;
@@ -202,5 +197,4 @@ TEST_CASE("keys: an empty slot logs the routine's address") {
     CHECK(a.log[0] == "unported G seg13:0xa01c");
     CHECK(a.log[1] == "unported W seg13:0x563c");
     CHECK(a.log[2].find("seg11:0x6ee7") != std::string::npos);
-    key_links() = saved;
 }

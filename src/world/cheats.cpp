@@ -154,67 +154,61 @@ void cheat_key(CheatCtx& c, std::uint16_t vk) {
 
 // ---- the program's keys
 
-CheatLinks& cheat_links() {
-    static CheatLinks l;
-    return l;
-}
-
 namespace {
 
 class LinkedCheatHost final : public CheatHost {
 public:
-    World* w = nullptr;
+    explicit LinkedCheatHost(World& w) : w_(w) {}
     shell::Rng& rng() override { return shell::game_rng(); }
     std::int16_t call_in(int ship, int kind, int msg) override {
-        return w ? call_in_program(*w, ship, kind, msg) : std::int16_t{0};
+        return call_in_program(w_, ship, kind, msg);
     }
     void play(int id) override {
-        if (cheat_links().play) return cheat_links().play(id);
-        if (callin_links().play) return callin_links().play(id);
+        if (cheat_links(w_).play) return cheat_links(w_).play(id);
+        if (callin_links(w_).play) return callin_links(w_).play(id);
         todo("seg10:0x744c for a cheat key", "seg10:0x744c");
     }
     void sound(int id, int pool, int rec, int mode) override {
-        if (cheat_links().sound) return cheat_links().sound(id, pool, rec, mode);
-        if (callin_links().sound) return callin_links().sound(id, pool, rec, mode);
+        if (cheat_links(w_).sound) return cheat_links(w_).sound(id, pool, rec, mode);
+        if (callin_links(w_).sound) return callin_links(w_).sound(id, pool, rec, mode);
         todo("seg10:0x754a for a cheat key", "seg10:0x754a");
     }
     void message(int recipient, int pool, int rec, int code) override {
-        if (cheat_links().message) return cheat_links().message(recipient, pool, rec, code);
-        if (callin_links().message) return callin_links().message(recipient, pool, rec, code);
+        if (cheat_links(w_).message) return cheat_links(w_).message(recipient, pool, rec, code);
+        if (callin_links(w_).message) return callin_links(w_).message(recipient, pool, rec, code);
         todo("seg3:0x6ec for a cheat key", "seg3:0x6ec");
     }
     void race_finish() override {
-        if (cheat_links().race_finish) return cheat_links().race_finish();
+        if (cheat_links(w_).race_finish) return cheat_links(w_).race_finish();
         todo("the race finish of key '1' (races are out of M5 stage 4)", "seg4:0x2da2");
     }
     void crime(int ship, int code) override {
-        if (cheat_links().crime) return cheat_links().crime(ship, code);
+        if (cheat_links(w_).crime) return cheat_links(w_).crime(ship, code);
         todo("the crime routine of F6", "seg13:0xb6f2");
     }
     void load_weapon(int ship, int wp) override {
-        if (w) load_weapon_program(*w, ship, wp);
+        load_weapon_program(w_, ship, wp);
     }
     void score_redraw() override {
-        if (cheat_links().score_redraw) return cheat_links().score_redraw();
+        if (cheat_links(w_).score_redraw) return cheat_links(w_).score_redraw();
         todo("the score redraw DGROUP:0x5018 = -1 of a cheat key", "seg11:0x6f14");
     }
     void todo(const std::string& what, const char* address) override {
-        if (callin_links().todo) return callin_links().todo(what, address);
+        if (callin_links(w_).todo) return callin_links(w_).todo(what, address);
         // Logged once per text through the guard facility.
         static LogOncePerText seen;
         if (!seen.first(what)) return;
         LogOnce once;
         guard_todo(once, what.c_str(), address);
     }
+
+private:
+    World& w_;
 };
 
 }  // namespace
 
-CheatHost& linked_cheat_host(World& w) {
-    static LinkedCheatHost h;
-    h.w = &w;
-    return h;
-}
+std::unique_ptr<CheatHost> make_cheat_host(World& w) { return std::make_unique<LinkedCheatHost>(w); }
 
 bool cheat_gate_program(World& w, std::int16_t& god_mode, std::int16_t& defender_launches) {
     CheatCtx c{w, cheat_state(w), god_mode, defender_launches, linked_cheat_host(w)};
