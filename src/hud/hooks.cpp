@@ -284,7 +284,7 @@ public:
         f.repeat_request = 0;  // DGROUP:0x9608
     }
     void sound(int id) override {  // seg10:0x744c
-        const int r = audio::play(id);
+        const int r = g.sound->play(id);
         app::log("sound 0x" + hex(id) + " seg10:0x744c (seg3:0x6ec) -> " + std::to_string(r));
     }
     // DGROUP:0x9604 / 0x9602 and seg13:0x218a, the capture's (links(), M4 s2 DISPLAY).

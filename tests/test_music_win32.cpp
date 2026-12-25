@@ -8,6 +8,7 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -58,25 +59,24 @@ bool fake_get(std::uint32_t* v) {
 void fake_set(std::uint32_t v) { g_volumes.push_back(v); }
 
 const m::MciSeam kSeam{fake_send, fake_get, fake_set};
+const char* const kQuestion = "Midi Mapper is not available. Continue?";  // string 2219
 
-struct SeamScope {
-    SeamScope() {
-        g_calls.clear();
-        g_volumes.clear();
-        g_port = 0xffffffffu;
-        g_fail_msg = 0;
-        g_door = {};
-        g_door.answer = IDYES;
-        m::set_mci_seam(&kSeam);
-        m::set_mapper_question("Midi Mapper is not available. Continue?");
-    }
-    ~SeamScope() { m::set_mci_seam(nullptr); }
-};
+// A test begins with an empty record, the mapper's port, no failure and the answer Yes.
+void start_record() {
+    g_calls.clear();
+    g_volumes.clear();
+    g_port = 0xffffffffu;
+    g_fail_msg = 0;
+    g_door = {};
+    g_door.answer = IDYES;
+}
 
 HWND const kWnd = reinterpret_cast<HWND>(0x1234);
 
+std::unique_ptr<m::Backend> mci_on_seam() { return m::make_mci(kWnd, g_door, kQuestion, &kSeam); }
+
 m::Player player_on_seam(int sound_system = 3) {
-    m::Player p(m::make_mci(kWnd, g_door));
+    m::Player p(mci_on_seam());
     m::Config c;
     c.sound_system = sound_system;
     c.snd_path = "C:\\IS\\";
@@ -87,7 +87,7 @@ m::Player player_on_seam(int sound_system = 3) {
 }  // namespace
 
 TEST_CASE("music mci: the sequence of a new track") {
-    SeamScope s;
+    start_record();
     m::Player p = player_on_seam();
     p.request(2, 1);
     // CLOSE to device 0 (nothing open yet), OPEN 0x2200, STATUS port 0x100, SET ms 0x400,
@@ -143,7 +143,7 @@ TEST_CASE("music mci: the sequence of a new track") {
 }
 
 TEST_CASE("music mci: the Midi Mapper question") {
-    SeamScope s;
+    start_record();
     g_port = 0;  // a port other than the mapper
     m::Player p = player_on_seam();
     g_door.answer = IDNO;
@@ -167,8 +167,21 @@ TEST_CASE("music mci: the Midi Mapper question") {
     CHECK(p.state() == m::State::kPlaying);
 }
 
+TEST_CASE("music mci: each backend asks its own question") {
+    start_record();
+    g_port = 0;
+    g_door.answer = IDNO;
+    const std::unique_ptr<m::Backend> first = mci_on_seam();
+    const std::unique_ptr<m::Backend> second = m::make_mci(kWnd, g_door, "A second text?", &kSeam);
+    CHECK_FALSE(first->open("MAIN.MID"));
+    CHECK_FALSE(second->open("MAIN.MID"));
+    REQUIRE(g_door.boxes.size() == 2);
+    CHECK((g_door.boxes[0].text == L"Midi Mapper is not available. Continue?"));
+    CHECK((g_door.boxes[1].text == L"A second text?"));
+}
+
 TEST_CASE("music mci: STATUS and PLAY errors close, SET errors are ignored") {
-    SeamScope s;
+    start_record();
     m::Player p = player_on_seam();
     g_fail_msg = MCI_STATUS;
     p.request(6, 1);
@@ -186,9 +199,9 @@ TEST_CASE("music mci: STATUS and PLAY errors close, SET errors are ignored") {
 }
 
 TEST_CASE("music mci: the mapper volume and its restore") {
-    SeamScope s;
+    start_record();
     {
-        auto b = m::make_mci(kWnd, g_door);
+        auto b = mci_on_seam();
         b->set_volume(95);
         b->set_volume(m::kSystemVolume);
         b->set_volume(47);
@@ -208,8 +221,6 @@ TEST_CASE("music mci: a real sequencer opens MAIN.MID when the system has one") 
         MESSAGE("no MAIN.MID: skipped");
         return;
     }
-    m::set_mci_seam(nullptr);
-    m::set_mapper_question("");
     doortest::FakeDialogDoor door;
     auto b = m::make_mci(nullptr, door);
     // Probe first: without a MIDI output, MCI opens no sequencer and the test skips.

@@ -138,7 +138,7 @@ public:
     virtual bool ambulance_reentry_clear() { return false; }  // seg16:0x33a2
     virtual void ambulance_reentry() {}                // seg16:0x3306
     virtual void bolt_frame(int arg) { (void)arg; }    // seg11:0xa9ea(arg)
-    virtual void sound_frame() {}                      // seg10:0x7b48 (M7's audio::frame)
+    virtual void sound_frame() {}                      // seg10:0x7b48 (audio::SoundSystem::frame)
     virtual void seg12_4d8e() {}                       // seg12:0x4d8e, a race wave's frame call [OPEN M6]
     // seg18:0xd94, the frame call while DGROUP:0x913a or DGROUP:0x913c is not 0 [OPEN M6].
     virtual void seg18_d94() {}

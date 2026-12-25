@@ -19,14 +19,12 @@
 
 namespace is::audio {
 
-namespace {
-
-struct System {
-    System(assets::AssetStore& store, const Clock& clock)
+struct SoundSystem::Session {
+    Session(assets::AssetStore& store, const Clock& clock)
         : store(store), clock(clock), out(mixer), source(store),
           engine(mixer, source, [this] { return elapsed(); }) {}
-    System(const System&) = delete;  // the engine's clock holds `this`
-    System& operator=(const System&) = delete;
+    Session(const Session&) = delete;  // the engine's clock holds `this`
+    Session& operator=(const Session&) = delete;
     assets::AssetStore& store;
     const Clock& clock;
     std::optional<std::uint32_t> first;  // the clock at the first elapsed()
@@ -38,6 +36,7 @@ struct System {
     // DGROUP:0x1e50 for the calls that carry no time: the last `now` a caller gave, moved on by
     // the clock [DESIGN].
     std::int64_t offset = 0;
+    glue::MusicSession music;  // the last member: the player goes before the mixer it plays into
     // The milliseconds since the first call.
     std::uint32_t elapsed() {
         const std::uint32_t t = clock.now();
@@ -52,34 +51,28 @@ struct System {
     }
 };
 
-std::unique_ptr<System> g;
+SoundSystem::SoundSystem() = default;
+SoundSystem::~SoundSystem() = default;
 
-// The INSPACE globals the setters keep while no session exists (M7 fixer).
-int g_area_w = 640, g_area_h = 480;  // DGROUP:0x90ea, DGROUP:0x90ec until the first set_area
-int g_mix_channels = 1;              // DGROUP:0x920a, default 1 [BYTES seg6:0xc9c]
-// The wave's sources (set_world_source), kept across init (M4 s1 fixer).
-std::function<bool(int, int, int, int&, int&)> g_source;
-std::function<void(int&, int&)> g_to_view;
-int g_pool_count = -1;
-std::function<bool(WaveView&)> g_view;  // set_wave_view, kept across init (M4 s8)
-
-void apply_world_source(World& w) {
-    w.pool_count = g_pool_count;
-    w.view = g_view;
-    if (g_source) {
-        w.source = [](int mode, int a, int b, Point& p) { return g_source(mode, a, b, p.x, p.y); };
+void SoundSystem::apply_world_source(World& w) {
+    w.pool_count = pool_count_;
+    w.view = view_;
+    if (source_) {
+        w.source = [this](int mode, int a, int b, Point& p) { return source_(mode, a, b, p.x, p.y); };
     } else {
         w.source = nullptr;
     }
-    if (g_to_view) {
-        w.to_view = [](Point p) {
-            g_to_view(p.x, p.y);
+    if (to_view_) {
+        w.to_view = [this](Point p) {
+            to_view_(p.x, p.y);
             return p;
         };
     } else {
         w.to_view = nullptr;
     }
 }
+
+namespace {
 
 // ISPACE.DLL seg9:0xba opens SndPath + the module name (with a `\` appended, seg9:0x162)
 // [BYTES ISPACE.DLL seg9:0x152 seg9:0x162 seg9:0x1fe]: the asset store's sound directory.
@@ -100,13 +93,13 @@ Settings use_snd_path(assets::AssetStore& store, const Settings& in) {
 
 }  // namespace
 
-bool init(const Settings& in, assets::AssetStore& store, void* hwnd_notify, const Clock& clock,
-          DialogDoor& dialogs) {
-    if (g) return true;
+bool SoundSystem::start(const Settings& in, assets::AssetStore& store, void* hwnd_notify,
+                        const Clock& clock, DialogDoor& dialogs) {
+    if (session_) return true;
     const Settings s = use_snd_path(store, in);
-    g = std::make_unique<System>(store, clock);
+    session_ = std::make_unique<Session>(store, clock);
     const std::filesystem::path dump = platform::env_path("IS_AUDIO_DUMP");
-    const bool device = g->out.open();
+    const bool device = session_->out.open();
     // A run with a dump and no device still counts one device, so the engine plays into the
     // dump [DESIGN] test hook.
     int devices = WaveOut::device_count();
@@ -118,129 +111,128 @@ bool init(const Settings& in, assets::AssetStore& store, void* hwnd_notify, cons
         std::fputs(line.c_str(), stderr);
         std::fflush(stderr);
     }
-    if (!dump.empty()) g->out.dump_to(dump);
+    if (!dump.empty()) session_->out.dump_to(dump);
 
-    g->engine.on_music_volume = [](int) { glue::music_refresh_volume(); };
-    g->engine.on_music_focus = [](bool gained) { glue::music_focus(gained); };
-    g->engine.world().mix_channels = g_mix_channels;
-    g->engine.world().area_w = g_area_w;
-    g->engine.world().area_h = g_area_h;
-    apply_world_source(g->engine.world());
+    session_->engine.on_music_volume = [this](int) { session_->music.refresh_volume(); };
+    session_->engine.on_music_focus = [this](bool gained) { session_->music.focus(gained); };
+    session_->engine.world().mix_channels = mix_channels_;
+    session_->engine.world().area_w = area_w_;
+    session_->engine.world().area_h = area_h_;
+    apply_world_source(session_->engine.world());
     // INSPACE's argument DGROUP:0x5a0 (3200, 3200) [BYTES ISPACE.DLL seg9:0x455] (ispace.md).
-    const bool ok = g->engine.command0(s, devices, 3200, 3200);
+    const bool ok = session_->engine.command0(s, devices, 3200, 3200);
 
     const auto question = store.find_string(2219);  // [BYTES ENG_LANG.DLL STRING 139] id 2219
-    glue::music_init(s, g->engine.sound_system(), hwnd_notify,
-                     question ? question->c_str() : nullptr, &g->mixer, g->out.rate(), dialogs);
+    session_->music.init(s, session_->engine.sound_system(), hwnd_notify,
+                         question ? question->c_str() : nullptr, &session_->mixer,
+                         session_->out.rate(), dialogs);
     return ok;
 }
 
-void shutdown() {
-    if (!g) return;
-    g->engine.command1();
-    glue::music_shutdown();
-    g->out.close();
-    g.reset();
+void SoundSystem::shutdown() {
+    if (!session_) return;
+    session_->engine.command1();
+    session_->music.shutdown();
+    session_->out.close();
+    session_.reset();
 }
 
-void reset_slots() {
-    if (g) g->engine.command2();
+void SoundSystem::reset_slots() {
+    if (session_) session_->engine.command2();
 }
 
-void focus(bool gained) {
-    if (!g) return;
+void SoundSystem::focus(bool gained) {
+    if (!session_) return;
     if (gained)
-        g->engine.command4();
+        session_->engine.command4();
     else
-        g->engine.command3();
+        session_->engine.command3();
 }
 
-namespace {
-void reread(const Settings& in, bool audio_ok) {
-    if (!g) return;
-    const Settings s = use_snd_path(g->store, in);  // seg9:0xba re-reads SndPath at each load
-    g->engine.reread(s, audio_ok);
+void SoundSystem::reread(const Settings& in, bool audio_ok) {
+    if (!session_) return;
+    const Settings s = use_snd_path(session_->store, in);  // seg9:0xba re-reads SndPath at each load
+    session_->engine.reread(s, audio_ok);
     // A plain reconfigure: the music restart of seg9:0x220a runs once, from Options' close,
     // through music_restart_stored() (M7 fixer).
-    glue::music_reconfigure(s, g->engine.sound_system(), false);
-}
-}  // namespace
-
-void reread_settings(const Settings& s) { reread(s, false); }
-
-void audio_ok(const Settings& s) { reread(s, true); }
-
-int channels() { return g ? g->engine.channels() : 0; }
-
-void set_area(int w, int play_h) {
-    g_area_w = w;
-    g_area_h = play_h;
-    if (!g) return;
-    g->engine.world().area_w = w;
-    g->engine.world().area_h = play_h;
+    session_->music.reconfigure(s, session_->engine.sound_system(), false);
 }
 
-void set_world_source(std::function<bool(int mode, int a, int b, int& x, int& y)> source,
-                      std::function<void(int& x, int& y)> to_view, int pool_count) {
-    g_source = std::move(source);
-    g_to_view = std::move(to_view);
-    g_pool_count = pool_count;
-    if (g) apply_world_source(g->engine.world());
+void SoundSystem::reread_settings(const Settings& s) { reread(s, false); }
+
+void SoundSystem::audio_ok(const Settings& s) { reread(s, true); }
+
+int SoundSystem::channels() const { return session_ ? session_->engine.channels() : 0; }
+
+void SoundSystem::set_area(int w, int play_h) {
+    area_w_ = w;
+    area_h_ = play_h;
+    if (!session_) return;
+    session_->engine.world().area_w = w;
+    session_->engine.world().area_h = play_h;
 }
 
-void set_wave_view(std::function<bool(WaveView&)> view) {
-    g_view = std::move(view);
-    if (g) g->engine.world().view = g_view;
+void SoundSystem::set_world_source(std::function<bool(int mode, int a, int b, int& x, int& y)> source,
+                                   std::function<void(int& x, int& y)> to_view, int pool_count) {
+    source_ = std::move(source);
+    to_view_ = std::move(to_view);
+    pool_count_ = pool_count;
+    if (session_) apply_world_source(session_->engine.world());
 }
 
-bool last_call(int& q, bool& played) {
-    if (!g) return false;
-    q = g->engine.last_call_q();
-    played = g->engine.last_played();
+void SoundSystem::set_wave_view(std::function<bool(WaveView&)> view) {
+    view_ = std::move(view);
+    if (session_) session_->engine.world().view = view_;
+}
+
+bool SoundSystem::last_call(int& q, bool& played) const {
+    if (!session_) return false;
+    q = session_->engine.last_call_q();
+    played = session_->engine.last_played();
     return true;
 }
 
-void set_inspace_mix_channels(int n) {
-    g_mix_channels = n;
-    if (g) g->engine.world().mix_channels = n;
+void SoundSystem::set_inspace_mix_channels(int n) {
+    mix_channels_ = n;
+    if (session_) session_->engine.world().mix_channels = n;
 }
 
-void music_restart_stored() {
-    if (g) glue::music_restart_stored();
+void SoundSystem::music_restart_stored() {
+    if (session_) session_->music.restart_stored();
 }
 
-int capability() { return g ? g->engine.capability() : 0; }
+int SoundSystem::capability() const { return session_ ? session_->engine.capability() : 0; }
 
-int play(int id) {
-    if (!g) return 0;
-    return g->engine.play(id, g->now());
+int SoundSystem::play(int id) {
+    if (!session_) return 0;
+    return session_->engine.play(id, session_->now());
 }
 
-int play_at(int id, int x, int y, int mode, std::uint32_t now) {
-    if (!g) return 0;
-    g->sync(now);
-    return g->engine.play_at(id, x, y, mode, now);
+int SoundSystem::play_at(int id, int x, int y, int mode, std::uint32_t now) {
+    if (!session_) return 0;
+    session_->sync(now);
+    return session_->engine.play_at(id, x, y, mode, now);
 }
 
-void frame(int, int, std::uint32_t now) {
-    if (!g) return;
-    g->sync(now);
-    g->engine.frame(now);
+void SoundSystem::frame(int, int, std::uint32_t now) {
+    if (!session_) return;
+    session_->sync(now);
+    session_->engine.frame(now);
 }
 
-void music(int track, int wait) {
-    if (!g) return;
+void SoundSystem::music(int track, int wait) {
+    if (!session_) return;
     int code = track;
-    if (!g->wrapper.filter(code, g->now())) return;
-    glue::music_request(code, wait);
+    if (!session_->wrapper.filter(code, session_->now())) return;
+    session_->music.request(code, wait);
 }
 
-void on_mci_notify(unsigned wparam, unsigned long lparam) {
-    if (g) glue::music_notify(wparam, lparam);
+void SoundSystem::mci_notify(unsigned wparam, unsigned long lparam) {
+    if (session_) session_->music.notify(wparam, lparam);
 }
 
-void dump_to(const std::filesystem::path& wav) {
-    if (g) g->out.dump_to(wav);
+void SoundSystem::dump_to(const std::filesystem::path& wav) {
+    if (session_) session_->out.dump_to(wav);
 }
 
 }  // namespace is::audio

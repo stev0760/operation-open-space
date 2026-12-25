@@ -1,6 +1,5 @@
 // The sound keys of INSPACE.INI [Inner Space] that the audio contract takes (audio.h). Separate
-// from audio.h so that the music code (namespace is::audio::music) can use them without seeing
-// the function is::audio::music [DESIGN].
+// from audio.h so that the engine and the music code can use them without the contract [DESIGN].
 #pragma once
 
 #include <filesystem>

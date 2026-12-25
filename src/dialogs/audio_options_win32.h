@@ -41,10 +41,10 @@ struct OptionsEnv {
     std::function<void()> ini_changed;
     // ISPACE.DLL seg9:0xa9e and the INI reader seg9:0x22ca: the sound settings in memory changed.
     std::function<void(const audio::Settings&)> reread;
-    // Audio OK's steps 2-4 (audio::audio_ok); null: reread (M7 s3 fixer).
+    // Audio OK's steps 2-4 (audio::SoundSystem::audio_ok); null: reread (M7 s3 fixer).
     std::function<void(const audio::Settings&)> audio_ok;
-    // ISPACE.DLL DGROUP:0x219e, the session's channel count (audio::channels); null: the INI's
-    // MixChannels, for a dialog without a sound system (M7 s3 fixer).
+    // ISPACE.DLL DGROUP:0x219e, the session's channel count (audio::SoundSystem::channels); null:
+    // the INI's MixChannels, for a dialog without a sound system (M7 s3 fixer).
     std::function<int()> channels;
     // ISPACE.DLL seg9:0x298c(id): ordinal 9 directly, the test sound.
     std::function<void(int)> sound;

@@ -506,7 +506,7 @@ void install_briefing_hooks(App& app) {
     // The HUD and its scrollbar are src/hud's repaint and seg11:0x2f0 (M3 s2 fixer, ADR 0013
     // decisions 1 and 5).
     h.frame[shell::kWave] = [](shell::GameState&) {
-        audio::frame(g.area.w / 2, g.area.play_h / 2, app::now_tick());
+        g.sound->frame(g.area.w / 2, g.area.play_h / 2, app::now_tick());
         ++g_wave_frames;
     };
     auto prev_teardown = h.teardown;

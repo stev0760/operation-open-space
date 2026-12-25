@@ -1612,7 +1612,7 @@ void bind_flight_world(World* w) {
     Runtime& r = rt();
     r.world = w;
     if (w)
-        audio::set_world_source(
+        g.sound->set_world_source(
             sound_source,
             [](int& x, int& y) {
                 const ScreenPoint p = flight_to_screen(static_cast<std::int16_t>(x), static_cast<std::int16_t>(y));
@@ -1621,12 +1621,12 @@ void bind_flight_world(World* w) {
             },
             w->roles.ships);  // DGROUP:0x9324
     else
-        audio::set_world_source(nullptr, nullptr, -1);
+        g.sound->set_world_source(nullptr, nullptr, -1);
     // seg10:0x7896's player point, the Size wrap's centre and Size, and the activity rectangles
     // (audio/wave_view.h; M4 s8 sound track) [BYTES seg10:0x78d0-0x78e0 seg10:0x77e0-0x781d
     // seg10:0x7914-0x792b].
     if (w)
-        audio::set_wave_view([](audio::WaveView& v) {
+        g.sound->set_wave_view([](audio::WaveView& v) {
             Runtime& rr = rt();
             const World* ww = rr.world;
             if (!ww) return false;
@@ -1649,7 +1649,7 @@ void bind_flight_world(World* w) {
             return true;
         });
     else
-        audio::set_wave_view(nullptr);
+        g.sound->set_wave_view(nullptr);
     // The flight globals stand for DGROUP words and live for the run, as DGROUP does (the 0 ... 8
     // cycle DGROUP:0x95f6 runs on across waves); the INI keys are read again for the new wave
     // [DESIGN].

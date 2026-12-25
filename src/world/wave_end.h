@@ -35,7 +35,7 @@ public:
     virtual ~WaveEndHost() = default;
     // seg10:0x7480(code, arg): the music wrapper; code -1 is the hard pause (sound.md).
     virtual void music(int code, int arg) { (void)code, (void)arg; }
-    // seg10:0x7db8: ISPACE.DLL ordinal 7 command 2 (audio::reset_slots).
+    // seg10:0x7db8: ISPACE.DLL ordinal 7 command 2 (audio::SoundSystem::reset_slots).
     virtual void reset_sounds() {}
     // seg13:0x65f2(1): seg13:0x5850 (window DGROUP:0x95fc), seg7:0x63f2 (the icon column
     // DGROUP:0x9458) and seg13:0x6362 (correction 25) [BYTES seg13:0x669b].

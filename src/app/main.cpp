@@ -675,13 +675,13 @@ public:
         // cp1252 as every INI path; a narrow std::filesystem::path would throw on a non-UTF-8
         // byte under MinGW (M7 s2 fixer).
         s.port_soundfont = settings::path_from_ini(port.soundfont);
-        const bool ok = audio::init(s, *g.store, g.main, *g.doors.clock, *g.doors.dialogs);
+        const bool ok = g.sound->start(s, *g.store, g.main, *g.doors.clock, *g.doors.dialogs);
         log(std::string("sound start: ISPACE ordinal 7 command 0 ") + (ok ? "ok" : "failed"));
         // The INI reader replaces a SoundSystem of -1 with the capability level and writes it
         // back [BYTES ISPACE.DLL seg9:0x2540 seg9:0x254d seg9:0x2569]: 3 with a waveOut device,
         // 0 without [ORACLE sound-0002] (M7 s3 fixer).
         if (s.sound_system == -1) {
-            const int level = audio::capability();
+            const int level = g.sound->capability();
             dialogs::live_settings().sound_system = level;
             g.ini->set(settings::kGameSection, "SoundSystem", std::to_string(level));
             save_ini();
@@ -690,7 +690,7 @@ public:
     void music(int code) override { is::sound::music(code, 1); }
     void set_mix_channels(int n) {  // seg6:0xc9c, from seg10:0x7f18
         mix_channels_ = n;
-        audio::set_inspace_mix_channels(n);  // DGROUP:0x920a for seg10:0x7b48 (M7 fixer)
+        g.sound->set_inspace_mix_channels(n);  // DGROUP:0x920a for seg10:0x7b48 (M7 fixer)
     }
     void todo(const std::string& what, const char* address) override { log_todo(what, address); }
     void show_window() override { ShowWindow(g.main, SW_SHOW); }
@@ -809,6 +809,7 @@ App::App() = default;
 App::~App() = default;
 
 void App::make_parts() {
+    sound = std::make_unique<audio::SoundSystem>();
     intro = std::make_unique<IntroPart>();
     world_module = std::make_unique<world::WorldModule>();
     hud_module = std::make_unique<hud::HudModule>();
@@ -865,7 +866,7 @@ void install_state_hooks() {
         g.area = shell::play_area_from_client(logical(rc.right), logical(rc.bottom),
                                               logical(g.screen_cx), logical(g.screen_cy));
         g.clip.play = {0, 0, g.area.w, g.area.play_h};  // seg2:0x1b5d
-        audio::set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec (M7 fixer)
+        g.sound->set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec (M7 fixer)
         // srand(GetCurrentTime()) [BYTES seg2:0x1b6b]: the low word of the port's tick, which
         // counts from start-up (ADR 0001 decision 5) [DESIGN].
         shell::game_rng().srand(static_cast<std::uint16_t>(now_tick() & 0xffff));

@@ -5,7 +5,8 @@
 // call, so the host tests run it against a fake backend.
 //
 // How audio.cpp drives it (one Player per session):
-//   ordinal 7 command 0      -> player.configure(config_from(...)); player.set_backend(make_mci(hwnd, dialogs))
+//   ordinal 7 command 0      -> player.configure(config_from(...));
+//                               player.set_backend(make_mci(hwnd, dialogs, question))
 //   command 11 (seg10:0x7480's tail) -> player.request(code, flag)
 //   MM_MCINOTIFY             -> player.notify(wparam)
 //   command 3 / command 4    -> player.focus_lost() / player.focus_gained()
@@ -81,8 +82,7 @@ struct Config {
     std::filesystem::path snd_path;
 };
 // From the INI settings: Mm from `master` (SoundVolume, or SaverVolume after command 10) and
-// FXMusic. This header does not take audio.h's Settings: the function is::audio::music of
-// audio.h and the namespace is::audio::music cannot meet in one translation unit.
+// FXMusic: the values and not audio::Settings, whose other keys the music does not read [DESIGN].
 Config config_from(int music, int sound_system, int master, int fx_music,
                    const std::filesystem::path& snd_path);
 
@@ -145,18 +145,13 @@ private:
 
 // ---- the mci backend (music_mci_win32.cpp; Win32 only, declared here so music.h stays as agreed)
 
-// String 2219 "Midi Mapper is not available. Continue?" (cp1252), from the language module's
-// string table [BYTES ENG_LANG.DLL STRING 139] id 2219; audio.cpp sets it at init.
-void set_mapper_question(std::string cp1252);
-
-// The test seam of the mci backend: when set, its calls go here instead of to winmm.
-// `params` points at the MCI_*_PARMS structure of the call.
+// The test seam of the mci backend: when make_mci gets one, its calls go here instead of to
+// winmm. It outlives the backend. `params` points at the MCI_*_PARMS structure of the call.
 struct MciSeam {
     std::uint32_t (*send)(std::uint32_t device, std::uint32_t msg, std::uint32_t flags,
                           void* params) = nullptr;
     bool (*get_volume)(std::uint32_t* value) = nullptr;
     void (*set_volume)(std::uint32_t value) = nullptr;
 };
-void set_mci_seam(const MciSeam* seam);  // nullptr restores winmm
 
 }  // namespace is::audio::music

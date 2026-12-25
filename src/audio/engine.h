@@ -50,7 +50,7 @@ int cell_distance(Point ship, Point p, int cells_x = 3200, int cells_y = 3200);
 // What INSPACE's wrappers read from the game (DGROUP globals); outside a wave the defaults
 // stand for the title screens [OPEN].
 struct World {
-    int area_w = 640, area_h = 480;  // DGROUP:0x90ea, DGROUP:0x90ec (audio::set_area)
+    int area_w = 640, area_h = 480;  // DGROUP:0x90ea, DGROUP:0x90ec (SoundSystem::set_area)
     int inner_demon_area_w = 640, inner_demon_area_h = 480;  // DGROUP:0x88c0, DGROUP:0x88c2, in the Inner Demon subgame
     int inner_demon = 0;     // DGROUP:0x9130: 1 while the Inner Demon subgame runs
     int edition = 0;         // DGROUP:0x920c (3 plays nothing)
@@ -63,7 +63,7 @@ struct World {
     // seg8:0x29ea; identity by default.
     std::function<Point(Point)> to_view;
     // The player's points, Size and the activity rectangles of the running wave; false (or
-    // empty) outside a wave (audio::set_wave_view, M4 s8).
+    // empty) outside a wave (SoundSystem::set_wave_view, M4 s8).
     std::function<bool(WaveView&)> view;
 };
 

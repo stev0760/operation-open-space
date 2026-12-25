@@ -26,6 +26,9 @@
 #include "shell/geometry.h"
 #include "shell/window_keys.h"
 
+namespace is::audio {
+class SoundSystem;  // audio/audio.h
+}  // namespace is::audio
 namespace is::world {
 struct WorldModule;  // world/module_win32.h
 }  // namespace is::world
@@ -163,6 +166,7 @@ struct App {
     // The program's parts, made by make_parts() and alive to the program's end; from then on none
     // is empty, reset or replaced. Declared last, so that they go before the clock, the store and
     // the renderer they refer to, in the reverse of this order.
+    std::unique_ptr<audio::SoundSystem> sound;  // the effects and the music
     std::unique_ptr<IntroPart> intro;
     std::unique_ptr<world::WorldModule> world_module;  // the World and the wave set-up's hooks
     std::unique_ptr<hud::HudModule> hud_module;        // the HUD, the wave's drawing side, the visit

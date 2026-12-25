@@ -145,9 +145,9 @@ void teardown() {
     // 3: seg10:0x22e(1) -> seg10:0x136, whose first act is the music wrapper seg10:0x7480(-1, 1)
     // (the MCI_PAUSE the oracle shows at game end), then ISPACE ordinal 7 command 1 [BYTES
     // seg6:0x19e4 seg10:0x252 seg10:0x148 seg10:0x22e] (M7 s3 fixer).
-    audio::music(-1, 1);
+    g.sound->music(-1, 1);
     log("music seg10:0x7480(-1, 1) at exit (seg10:0x148)");
-    audio::shutdown();
+    g.sound->shutdown();
     // 4: the clip region (the port keeps a rectangle).
     if (g.main) SetMenu(g.main, nullptr);  // 5: out of the window, then DestroyMenu
     g.menu.reset();
@@ -300,12 +300,12 @@ void timer() {
     if (!own_task) {
         if (g.focus_own) {  // seg2:0x12e7: seg10:0x8686, ISPACE ordinal 7 command 3 (M7)
             g.focus_own = false;
-            audio::focus(false);  // M7 rewiring: ISPACE 7:3
+            g.sound->focus(false);  // M7 rewiring: ISPACE 7:3
             log("focus lost: ISPACE 7:3 (seg10:0x8686)");
         }
     } else if (!g.focus_own && !IsIconic(g.main)) {  // seg2:0x1302: 7:4 (M7)
         g.focus_own = true;
-        audio::focus(true);  // M7 rewiring: ISPACE 7:4
+        g.sound->focus(true);  // M7 rewiring: ISPACE 7:4
         log("focus back: ISPACE 7:4 (seg10:0x86a8)");
     }
     // DGROUP:0x934c and the Navigation window DGROUP:0xd1e also count as the game's own.
@@ -476,7 +476,7 @@ void window_sized(HWND hwnd, LPARAM lparam) {
             logical(g.screen_cy));
     }
     g.area.hud_top = g.area.h - 85;  // seg2:0xb51, on both paths
-    audio::set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec (M7 fixer)
+    g.sound->set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec (M7 fixer)
     g.clip = shell::clip_rect(g.area, g.keys.border != 0, g.play_mode != 0);  // seg2:0xca4
     if (g.timer_seen) g.hud_dirty = true;  // seg2:0xb61
     if (!g.keys.full) {                    // seg2:0xb67-0xb7c
@@ -667,7 +667,7 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     case MM_MCINOTIFY:  // the MCI sequencer's notifications (ADR 0011 decision 3) (M7 rewiring)
         // Logged for the oracle comparison (sound-0001 lists every MM_MCINOTIFY) (M7 fixer).
         log("MM_MCINOTIFY wParam " + std::to_string(static_cast<unsigned>(wparam)));
-        audio::on_mci_notify(static_cast<unsigned>(wparam), static_cast<unsigned long>(lparam));
+        g.sound->mci_notify(static_cast<unsigned>(wparam), static_cast<unsigned long>(lparam));
         return 0;
     default: break;
     }

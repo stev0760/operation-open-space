@@ -387,19 +387,19 @@ void options_command() {
         return app::store_string(1148);  // the module is not loaded [BYTES ISPACE.DLL seg9:0x1b3d]
     };
     env.ini_changed = save_ini;
-    env.reread = [](const audio::Settings& s) { audio::reread_settings(s); };
-    env.audio_ok = [](const audio::Settings& s) { audio::audio_ok(s); };  // (M7 s3 fixer)
-    env.channels = [] { return audio::channels(); };                     // DGROUP:0x219e
+    env.reread = [](const audio::Settings& s) { g.sound->reread_settings(s); };
+    env.audio_ok = [](const audio::Settings& s) { g.sound->audio_ok(s); };  // (M7 s3 fixer)
+    env.channels = [] { return g.sound->channels(); };                     // DGROUP:0x219e
     env.sound = [](int id) { is::sound::play_ispace(id); };
     // seg9:0x3906(DGROUP:0xaa4, 1) plays the track ISPACE.DLL stored while the music was off,
     // outside INSPACE's wrapper [BYTES ISPACE.DLL seg9:0x220a seg9:0x2225] (M7 fixer).
     env.music_restart = [] {
         app::log("Options: music restart seg9:0x3906(DGROUP:0xaa4, 1)");
-        audio::music_restart_stored();
+        g.sound->music_restart_stored();
     };
     // DGROUP:0x227e as command 0 found it: 3 with a waveOut device, 0 without [DESIGN ADR 0011
     // decision 2] (M7 fixer).
-    env.capability = audio::capability();
+    env.capability = g.sound->capability();
     // WinHelp(<Path><Language>_HELP.HLP, HELP_CONTEXT, 15): the port's manual window [DESIGN].
     env.help = [] { help::open_manual(15); };
     env.todo = [](const std::string& what, const char* address) { todo_once(what, address); };
@@ -533,7 +533,7 @@ void install_dialog_hooks(App& app) {
     h.help = [] { post(WM_COMMAND, 0xcb, 0); };
     h.torn_down = [] { return g.torn_down; };
     h.reset_sounds = [] {  // seg10:0x7db8 (M7 s3 fixer)
-        audio::reset_slots();
+        g.sound->reset_slots();
         app::log("sound reset: ISPACE ordinal 7 command 2 (seg10:0x7db8)");
     };
     // M3 s1 fixer: the edition DGROUP:0x920c (shell.md "Editions"), the asset store (FLDR, FILES,

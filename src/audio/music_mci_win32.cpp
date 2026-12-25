@@ -20,9 +20,6 @@ namespace is::audio::music {
 
 namespace {
 
-const MciSeam* g_seam = nullptr;
-std::string g_question;  // string 2219, cp1252
-
 // The program's log format ("inspace: ", src/app/main.cpp), written here because the audio
 // library does not link the program [DESIGN].
 void log(const std::string& s) {
@@ -45,56 +42,10 @@ const char* name(UINT msg) {
     }
 }
 
-// mciSendCommandW, or the seam, with one log line: command, device, flags, the detail and the
-// result with its error text.
-DWORD send(UINT device, UINT msg, DWORD flags, void* params, const std::string& detail) {
-    DWORD r;
-    if (g_seam && g_seam->send)
-        r = g_seam->send(device, msg, flags, params);
-    else
-        r = mciSendCommandW(device, msg, flags, reinterpret_cast<DWORD_PTR>(params));
-    char buf[160];
-    std::snprintf(buf, sizeof buf, "mci %s (0x%03x) device %u flags 0x%lx", name(msg), msg, device,
-                  static_cast<unsigned long>(flags));
-    std::string line = buf + (detail.empty() ? std::string() : " " + detail);
-    if (r == 0) {
-        line += " -> 0";
-    } else {
-        wchar_t text[128] = L"";
-        if (!g_seam) mciGetErrorStringW(r, text, 128);
-        std::snprintf(buf, sizeof buf, " -> error %lu ", static_cast<unsigned long>(r));
-        line += buf + platform::utf8_from_wide(text);
-    }
-    log(line);
-    return r;
-}
-
-bool get_mapper_volume(DWORD* v) {
-    if (g_seam && g_seam->get_volume) {
-        std::uint32_t x = 0;
-        const bool ok = g_seam->get_volume(&x);
-        *v = x;
-        return ok;
-    }
-    return midiOutGetVolume(reinterpret_cast<HMIDIOUT>(static_cast<UINT_PTR>(MIDI_MAPPER)), v) ==
-           MMSYSERR_NOERROR;
-}
-
-void set_mapper_volume(DWORD v) {
-    MMRESULT r = MMSYSERR_NOERROR;
-    if (g_seam && g_seam->set_volume)
-        g_seam->set_volume(v);
-    else
-        r = midiOutSetVolume(reinterpret_cast<HMIDIOUT>(static_cast<UINT_PTR>(MIDI_MAPPER)), v);
-    char buf[96];
-    std::snprintf(buf, sizeof buf, "midiOutSetVolume(MIDI_MAPPER, 0x%08lx) -> %u",
-                  static_cast<unsigned long>(v), static_cast<unsigned>(r));
-    log(buf);
-}
-
 class Mci final : public Backend {
 public:
-    Mci(HWND hwnd, DialogDoor& dialogs) : hwnd_(hwnd), dialogs_(dialogs) {}
+    Mci(HWND hwnd, DialogDoor& dialogs, std::string question, const MciSeam* seam)
+        : hwnd_(hwnd), dialogs_(dialogs), question_(std::move(question)), seam_(seam) {}
 
     // The original never closes the device at exit: command 1 makes no MCI call
     // [BYTES ISPACE.DLL seg9:0x6a0]; the system closes it with the process. The mapper gets
@@ -125,7 +76,7 @@ public:
         log(buf);
         // The low word against -1 (MIDI_MAPPER) [BYTES ISPACE.DLL seg9:0x3866].
         if (LOWORD(s.dwReturn) != 0xffff) {
-            const int answer = ask(g_question);
+            const int answer = ask(question_);
             log("Midi Mapper question answered " + std::string(answer == IDNO ? "No" : "Yes"));
             if (answer == IDNO) {  // seg9:0x3895
                 close();
@@ -195,6 +146,53 @@ public:
     }
 
 private:
+    // mciSendCommandW, or the seam, with one log line: command, device, flags, the detail and the
+    // result with its error text.
+    DWORD send(UINT device, UINT msg, DWORD flags, void* params, const std::string& detail) {
+        DWORD r;
+        if (seam_ && seam_->send)
+            r = seam_->send(device, msg, flags, params);
+        else
+            r = mciSendCommandW(device, msg, flags, reinterpret_cast<DWORD_PTR>(params));
+        char buf[160];
+        std::snprintf(buf, sizeof buf, "mci %s (0x%03x) device %u flags 0x%lx", name(msg), msg, device,
+                      static_cast<unsigned long>(flags));
+        std::string line = buf + (detail.empty() ? std::string() : " " + detail);
+        if (r == 0) {
+            line += " -> 0";
+        } else {
+            wchar_t text[128] = L"";
+            if (!seam_) mciGetErrorStringW(r, text, 128);
+            std::snprintf(buf, sizeof buf, " -> error %lu ", static_cast<unsigned long>(r));
+            line += buf + platform::utf8_from_wide(text);
+        }
+        log(line);
+        return r;
+    }
+
+    bool get_mapper_volume(DWORD* v) {
+        if (seam_ && seam_->get_volume) {
+            std::uint32_t x = 0;
+            const bool ok = seam_->get_volume(&x);
+            *v = x;
+            return ok;
+        }
+        return midiOutGetVolume(reinterpret_cast<HMIDIOUT>(static_cast<UINT_PTR>(MIDI_MAPPER)), v) ==
+               MMSYSERR_NOERROR;
+    }
+
+    void set_mapper_volume(DWORD v) {
+        MMRESULT r = MMSYSERR_NOERROR;
+        if (seam_ && seam_->set_volume)
+            seam_->set_volume(v);
+        else
+            r = midiOutSetVolume(reinterpret_cast<HMIDIOUT>(static_cast<UINT_PTR>(MIDI_MAPPER)), v);
+        char buf[96];
+        std::snprintf(buf, sizeof buf, "midiOutSetVolume(MIDI_MAPPER, 0x%08lx) -> %u",
+                      static_cast<unsigned long>(v), static_cast<unsigned>(r));
+        log(buf);
+    }
+
     // MessageBox(notify window, text, "", MB_YESNO) [BYTES ISPACE.DLL seg9:0x3880-0x3890]; the
     // owner is the main window, which stands for the hidden NotifyClass window [DESIGN].
     int ask(const std::string& text) {
@@ -203,6 +201,8 @@ private:
 
     HWND hwnd_;
     DialogDoor& dialogs_;
+    std::string question_;  // string 2219, cp1252
+    const MciSeam* seam_;
     UINT device_ = 0;  // DGROUP:0x22a6: 0 at start, 0xFFFF after a close
     unsigned to_ = 0;
     bool saved_ = false;
@@ -211,11 +211,9 @@ private:
 
 }  // namespace
 
-void set_mapper_question(std::string cp1252) { g_question = std::move(cp1252); }
-void set_mci_seam(const MciSeam* seam) { g_seam = seam; }
-
-std::unique_ptr<Backend> make_mci(void* hwnd_notify, DialogDoor& dialogs) {
-    return std::make_unique<Mci>(static_cast<HWND>(hwnd_notify), dialogs);
+std::unique_ptr<Backend> make_mci(void* hwnd_notify, DialogDoor& dialogs, std::string question,
+                                  const MciSeam* seam) {
+    return std::make_unique<Mci>(static_cast<HWND>(hwnd_notify), dialogs, std::move(question), seam);
 }
 
 }  // namespace is::audio::music
@@ -224,9 +222,7 @@ std::unique_ptr<Backend> make_mci(void* hwnd_notify, DialogDoor& dialogs) {
 
 namespace is::audio::music {
 
-void set_mapper_question(std::string) {}
-void set_mci_seam(const MciSeam*) {}
-std::unique_ptr<Backend> make_mci(void*, DialogDoor&) { return nullptr; }
+std::unique_ptr<Backend> make_mci(void*, DialogDoor&, std::string, const MciSeam*) { return nullptr; }
 
 }  // namespace is::audio::music
 

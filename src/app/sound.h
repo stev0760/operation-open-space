@@ -14,7 +14,7 @@ namespace is::sound {
 
 // seg10:0x744c(id): 0x69, then id [BYTES seg10:0x745f seg10:0x7475].
 inline int play(int id) {
-    const int r = audio::play(id);
+    const int r = app::g.sound->play(id);
     char buf[96];
     std::snprintf(buf, sizeof buf, "sound 0x%x seg10:0x744c -> %d at %lu ms", id, r,
                   static_cast<unsigned long>(app::now_tick()));
@@ -25,12 +25,12 @@ inline int play(int id) {
 // seg10:0x754a(id, x, y, mode).
 inline int play_at(int id, int x, int y, int mode) {
     const std::uint32_t now = app::now_tick();
-    const int r = audio::play_at(id, x, y, mode, now);
+    const int r = app::g.sound->play_at(id, x, y, mode, now);
     // q is seg10:0x7896's result and `played` whether the sound started: r is 1 only for a
     // priority play (sound.md "Playing" step 8), so r = 0 is not a refusal (M4 s8) [DESIGN].
     int q = -2;
     bool played = false;
-    audio::last_call(q, played);
+    app::g.sound->last_call(q, played);
     char buf[160];
     std::snprintf(buf, sizeof buf, "sound 0x%x seg10:0x754a(%d, %d, %d) -> %d at %lu ms q=%d played=%d",
                   id, x, y, mode, r, static_cast<unsigned long>(now), q, played ? 1 : 0);
@@ -45,7 +45,7 @@ inline int play_at(int id, int x, int y, int mode) {
 // DGROUP:0x920c = 3 test and last-played words apply].
 inline int play_ispace(int id) {
     const std::uint32_t now = app::now_tick();
-    const int r = audio::play_at(id, 0, 0, 0, now);
+    const int r = app::g.sound->play_at(id, 0, 0, 0, now);
     char buf[96];
     std::snprintf(buf, sizeof buf, "sound 0x%x ISPACE.DLL seg9:0x298c -> %d at %lu ms", id, r,
                   static_cast<unsigned long>(now));
@@ -55,7 +55,7 @@ inline int play_ispace(int id) {
 
 // seg10:0x7480(code, flag).
 inline void music(int code, int wait = 1) {
-    audio::music(code, wait);
+    app::g.sound->music(code, wait);
     char buf[96];
     std::snprintf(buf, sizeof buf, "music seg10:0x7480(%d, %d) at %lu ms", code, wait,
                   static_cast<unsigned long>(app::now_tick()));

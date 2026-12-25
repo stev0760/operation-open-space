@@ -555,11 +555,11 @@ public:
 class ProgramWaveEndHost final : public WaveEndHost {
 public:
     void music(int code, int arg) override {
-        audio::music(code, arg);
+        g.sound->music(code, arg);
         log("music seg10:0x7480(" + std::to_string(code) + ", " + std::to_string(arg) + ") at the wave end");
     }
     void reset_sounds() override {
-        audio::reset_slots();
+        g.sound->reset_slots();
         log("sound reset: ISPACE ordinal 7 command 2 (seg10:0x7db8) at the wave end");
     }
     void close_watch_windows() override {
