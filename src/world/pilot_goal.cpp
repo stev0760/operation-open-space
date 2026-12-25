@@ -5,6 +5,7 @@
 // listing (work/world/m5s3/think-report.md, "Readings no verifier has checked").
 #include "world/pilot_think.h"
 
+#include <algorithm>
 #include <array>
 
 #include "base/arith16.h"
@@ -216,7 +217,10 @@ void score_target(PilotCtx& c, int i, Pilot P, int j, std::int32_t cost, std::in
 void score_ships(PilotCtx& c, int i, Pilot P, GoalChoice& s) {
     WaveGlobals& g = c.g;
     ShipRecord& S = P.rec();
-    for (int j = 0; j <= s.last; ++j) {
+    // s.last is last_ship()'s bound already; it is said again at the loop, where the optimiser
+    // must see that every subscript of s.desire is inside the table.
+    const int last = std::min(s.last, kShipCount - 1);
+    for (int j = 0; j <= last; ++j) {
         // One draw per j, whatever follows [BYTES seg4:0x3683-0x36a1].
         s.desire[static_cast<std::size_t>(j)] = sub16(add16(static_cast<std::int16_t>(c.rng.rand() % 2), 1), s.enemies);
         std::int16_t& aj = s.desire[static_cast<std::size_t>(j)];
