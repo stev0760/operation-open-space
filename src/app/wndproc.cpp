@@ -17,6 +17,7 @@
 #include "audio/audio.h"  // M7 audio rewiring (implementer C)
 #include "app/sound.h"
 #include "base/dialog_door.h"
+#include "base/guard.h"
 #include "base/input_state.h"
 #include "dialogs/hooks.h"
 #include "formats/bytes.h"
@@ -136,6 +137,8 @@ void paint_routine() {
     gfx::present(*g.gfx, g.main, true);
 }
 
+void write_back_ini();
+
 // seg6:0x19bc: the teardown, once [BYTES seg6:0x19c9-0x1a5a].
 void teardown() {
     if (g.torn_down) return;  // DGROUP:0x49e
@@ -153,8 +156,17 @@ void teardown() {
     g.menu.reset();
     // 6: GDI and memory release (seg10:0x330): the images are released by their owners and the
     // surface with the renderer at the end of WinMain.
-    // 7: the INI write-back seg6:0x33e, bracketed by the wait cursor [BYTES seg6:0x34b
-    // seg6:0x6a7].
+    write_back_ini();  // 7
+    KillTimer(g.main, kTimerId);  // 8
+    g.font.reset();               // 9: the font DGROUP:0x90fe deleted
+    g.nav->attach(g.main, nullptr);  // the Navigation window's borrowed copy of the font goes too
+    g.gfx->palette_delete();  // 10: seg10:0x6e26, ordinal 4 command 2 [BYTES seg6:0x1a53]
+    // 11: the DLLs (none).
+}
+
+// Step 7 of the teardown: the INI write-back seg6:0x33e, bracketed by the wait cursor [BYTES
+// seg6:0x34b seg6:0x6a7].
+void write_back_ini() {
     SetCursor(LoadCursorW(nullptr, IDC_WAIT));  // shared system cursors, never destroyed
     try {
         // The watch windows' rectangles and dirty flags DGROUP:0x8fea / 0x8ff0 (WATCH binding 8).
@@ -173,11 +185,33 @@ void teardown() {
         log(std::string("INI write-back: ") + x.what());
     }
     SetCursor(LoadCursorW(nullptr, IDC_ARROW));
-    KillTimer(g.main, kTimerId);  // 8
-    g.font.reset();               // 9: the font DGROUP:0x90fe deleted
-    g.nav->attach(g.main, nullptr);  // the Navigation window's borrowed copy of the font goes too
-    g.gfx->palette_delete();  // 10: seg10:0x6e26, ordinal 4 command 2 [BYTES seg6:0x1a53]
-    // 11: the DLLs (none).
+}
+
+// True while a box, dialog, picker or menu of the port runs its own message loop: the routine
+// that opened it is on the stack below, and so may be the objects the teardown would destroy
+// (the music backend inside its Midi Mapper question, a dialog's state).
+bool modal_loop_running() { return g.doors.dialogs != nullptr && g.doors.dialogs->modal_open(); }
+
+// WM_CLOSE. The original has no case for it: DefWindowProc destroys the window and the teardown
+// runs [BYTES seg2:0x297 seg2:0x29f seg2:0x2a4 seg2:0x2b5 seg2:0x2bc seg2:0x445] (docs/re/shell.md).
+// While a modal loop of the port runs, a close sent from outside is refused instead: the teardown
+// would end objects whose calls are still running below that loop. The window closes when asked
+// again after the box is answered [DESIGN ADR 0016 decision 4]. True when the close is refused.
+bool close_refused() {
+    if (!modal_loop_running()) return false;
+    base::guard_todo_site("a close of the main window while a modal box is open is refused", "seg2:0x297");
+    return true;
+}
+
+// WM_ENDSESSION with wParam != 0 [BYTES seg2:0x823]: the session ends with the process. Under a
+// modal loop only the INI is written back: the rest of the teardown would end objects still in use
+// below the loop [DESIGN ADR 0016 decision 4].
+void end_session() {
+    if (!modal_loop_running()) {
+        teardown();
+        return;
+    }
+    if (!g.torn_down) write_back_ini();
 }
 
 // seg2:0xd78 SC_CLOSE: the exit sequence of shell.md "Exit" (src/dialogs/hooks.cpp).
@@ -550,8 +584,11 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         PostQuitMessage(0);
         g.main = nullptr;
         return 0;
+    case WM_CLOSE:
+        if (close_refused()) return 0;
+        break;
     case WM_ENDSESSION:  // seg2:0x823
-        if (wparam) teardown();
+        if (wparam) end_session();
         break;
     case WM_MOVE:  // seg2:0x11c0
         if (!IsIconic(hwnd)) {

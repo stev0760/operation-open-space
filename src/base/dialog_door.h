@@ -53,6 +53,10 @@ public:
     virtual int run(ModalDialog& d) = 0;       // the dialog's result, -1 when it cannot open
     virtual std::optional<std::filesystem::path> pick_file(const PickRequest& r) = 0;
     virtual void popup(const PopupRequest& r) = 0;
+    // True while one of the calls above runs a message loop of its own: the program's windows
+    // still get messages then, with the caller of the box on the stack below. A door that
+    // answers from a script runs no loop and says false.
+    virtual bool modal_open() const { return false; }
 };
 
 // Opens `d` through `door`; -1 without a door, as for a dialog that cannot open.

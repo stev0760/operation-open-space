@@ -43,6 +43,10 @@ public:
     int run(ModalDialog& d) override;
     std::optional<std::filesystem::path> pick_file(const PickRequest& r) override;
     void popup(const PopupRequest& r) override;
+    bool modal_open() const override { return open_ > 0; }
+
+private:
+    int open_ = 0;  // the boxes, dialogs, pickers and menus whose loops are running, nested
 };
 
 // Asks for the 1 ms timer grain while it lives (ADR 0001 decision 11).

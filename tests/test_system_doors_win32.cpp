@@ -73,6 +73,52 @@ TEST_CASE("system doors: a dialog runs once with its own loop and gives its resu
     CHECK(d.opened == 2);
 }
 
+namespace {
+
+// A dialog that asks its door, from inside its own loop, whether a loop is running, and opens a
+// second dialog through the same door when it has one.
+struct AskingDialog final : is::ModalDialog {
+    const is::DialogDoor* door = nullptr;
+    is::DialogDoor* nest_through = nullptr;
+    AskingDialog* inner = nullptr;
+    bool open_inside = false;
+    bool open_after_inner = false;
+    int dialog_id() const override { return 6; }
+    int run_modal() override {
+        open_inside = door->modal_open();
+        if (nest_through != nullptr && inner != nullptr) {
+            (void)nest_through->run(*inner);
+            open_after_inner = door->modal_open();
+        }
+        return 1;
+    }
+    void* open_modeless() override { return nullptr; }
+    bool ended() const override { return false; }
+    int result() const override { return 0; }
+};
+
+}  // namespace
+
+// The main window refuses a close while this says true (src/app/wndproc.cpp close_refused).
+TEST_CASE("system doors: the door says a loop is running from inside a dialog, nested too, and not after") {
+    is::platform::SystemDialogs dialogs;
+    CHECK_FALSE(dialogs.modal_open());
+    AskingDialog inner;
+    inner.door = &dialogs;
+    AskingDialog outer;
+    outer.door = &dialogs;
+    outer.nest_through = &dialogs;
+    outer.inner = &inner;
+    CHECK(dialogs.run(outer) == 1);
+    CHECK(outer.open_inside);
+    CHECK(inner.open_inside);
+    CHECK(outer.open_after_inner);  // the inner dialog's end leaves the outer loop counted
+    CHECK_FALSE(dialogs.modal_open());
+    // A door that answers from a script runs no loop.
+    doortest::FakeDialogDoor script;
+    CHECK_FALSE(script.modal_open());
+}
+
 TEST_CASE("system doors: the installer's offer and its file picker") {
     doortest::FakeDialogDoor door;
     std::filesystem::path ini = L"unchanged";

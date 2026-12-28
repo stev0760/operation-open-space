@@ -58,11 +58,31 @@ std::optional<JoystickReading> SystemInput::joystick() const {
     return JoystickReading{ji.wXpos, ji.wYpos, ji.wButtons};
 }
 
+namespace {
+
+// Counts one running loop for as long as it lives.
+class OpenCount {
+public:
+    explicit OpenCount(int& n) : n_(n) { ++n_; }
+    ~OpenCount() { --n_; }
+    OpenCount(const OpenCount&) = delete;
+    OpenCount& operator=(const OpenCount&) = delete;
+
+private:
+    int& n_;
+};
+
+}  // namespace
+
 int SystemDialogs::box(const BoxRequest& r) {
+    const OpenCount open(open_);
     return MessageBoxW(static_cast<HWND>(r.owner), r.text.c_str(), r.caption.c_str(), r.flags);
 }
 
-int SystemDialogs::run(ModalDialog& d) { return d.run_modal(); }
+int SystemDialogs::run(ModalDialog& d) {
+    const OpenCount open(open_);
+    return d.run_modal();
+}
 
 std::optional<std::filesystem::path> SystemDialogs::pick_file(const PickRequest& r) {
     std::wstring file = r.file;
@@ -75,11 +95,13 @@ std::optional<std::filesystem::path> SystemDialogs::pick_file(const PickRequest&
     of.nMaxFile = MAX_PATH;
     of.lpstrTitle = r.title.c_str();
     of.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+    const OpenCount open(open_);
     if (!GetOpenFileNameW(&of)) return std::nullopt;
     return std::filesystem::path(file.c_str());
 }
 
 void SystemDialogs::popup(const PopupRequest& r) {
+    const OpenCount open(open_);
     TrackPopupMenu(static_cast<HMENU>(r.menu), 0, r.x, r.y, 0, static_cast<HWND>(r.owner), nullptr);
 }
 
