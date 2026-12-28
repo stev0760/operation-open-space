@@ -12,10 +12,8 @@ namespace is::hud {
 
 // seg6:0x152b: RegisterClass("IS_ICON") [BYTES seg6:0x152b-0x1579].
 void register_icon_column(HINSTANCE instance);
-// seg13:0x65f2(0)'s column part at the wave start: when `IconWnd` DGROUP:0x8f72 != 0 and the
-// column DGROUP:0x9458 does not exist, PostMessage(main, 0x9aa) [BYTES seg13:0x66af-0x66ca].
-// Returns true when it posted (seg13:0x65f2 returns 1).
-bool icon_column_wave_start();
+// seg13:0x65f2(0)'s column part at the wave start (`IconWnd` DGROUP:0x8f72 != 0 and no column:
+// PostMessage(main, 0x9aa) [BYTES seg13:0x66af-0x66ca]) is in watch_win32.cpp, watch_windows.
 // seg7:0x641a: the rows and CreateWindow("IS_ICON"), then SetActiveWindow(main). The 0x9aa
 // handler seg2:0x4f0 (src/app/wndproc.cpp) calls it through app::icon_watch().
 void icon_column_create();

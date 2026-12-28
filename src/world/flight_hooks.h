@@ -28,9 +28,6 @@ class RescaleHost;
 // The wave's World (the set-up's owner binds it; nullptr unbinds). Binding copies the wave's
 // counts into the flight globals at the next frame.
 void bind_flight_world(World* w);
-// The routines of other parts the update calls (nullptr: the logging defaults). The host's
-// sound_frame replaces the previous state-1 frame hook's call at seg7:0xcaf.
-void set_update_host(UpdateHost* host);
 // The HUD's target codes, Ctrl+T and zoom tail (KeyActions::target_code, toggle_manual_target,
 // zoom_changed); the switch's posts, speed and rescale steps stay the flight role's.
 void set_key_actions(KeyActions* actions);
@@ -99,7 +96,6 @@ void destroy_object(int pool, int rec);
 // the repair deadline, which the placement seg9:0x6624 clears with the frame count
 // [BYTES seg9:0x6689 seg9:0x668d].
 CollideGlobals& collide_globals();
-RepairState& repair_state();
 // seg11:0x1d7c on the bound World, for the status tick's StatusHooks::auto_repair (src/hud).
 void repair_tick();
 
@@ -161,8 +157,6 @@ void program_think(int ship);
 WaveGlobals& flight_globals();
 FrameGlobals& frame_globals();
 ViewState& flight_view();
-KeyLatch& key_latch();
-KeyState& key_state();
 
 // seg8:0x0 for the set-up's SetupHost::recentre: the view from the World's player.
 void recentre_view(World& w);

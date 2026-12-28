@@ -174,6 +174,7 @@ std::int16_t gate_kind(std::int16_t pool, std::int16_t rec);
 void think(PilotCtx& c, int i);
 // seg3:0x21fe-0x2226, the Strategy command line's re-plan (seg3:0x1d0a, M8): +0x94 = 0, +0x52 =
 // -1, then seg4:0x78(i) unless i is the player while DGROUP:0x95bc != 0 [BYTES seg3:0x21fe-0x222b].
+// Its caller, the command line, is M8's: nothing calls it until then.
 void replan_think(PilotCtx& c, int i);
 // seg4:0x2f98(i, a), Pascal, the goal choice [BYTES seg4:0x2f98-0x4748]; `a` is not read.
 void choose_goal(PilotCtx& c, int i);

@@ -278,7 +278,6 @@ void bind_flight_world(World* w) {
     // [DESIGN].
     if (w) r.settings_read = false;
 }
-void set_update_host(UpdateHost* host) { rt().host = host; }
 void set_key_actions(KeyActions* actions) { rt().default_actions.hud = actions; }
 WaveLinks& wave_links() { return *app::g.world_module->wave_links; }
 PilotLinks& pilot_links() { return *app::g.world_module->pilot_links; }
@@ -301,7 +300,6 @@ void wave_started() {
 CollideLinks& collide_links() { return *app::g.world_module->collide_links; }
 void destroy_object(int pool, int rec) { rt().default_host.destroy(pool, rec); }
 CollideGlobals& collide_globals() { return rt().collide; }
-RepairState& repair_state() { return rt().repair; }
 void repair_tick() {
     FlightRuntime& r = rt();
     if (!r.world) return;
@@ -312,8 +310,6 @@ int frame_rate_actual() { return rt().frames_last_second; }
 WaveGlobals& flight_globals() { return rt().g; }
 FrameGlobals& frame_globals() { return rt().f; }
 ViewState& flight_view() { return rt().view; }
-KeyLatch& key_latch() { return rt().keys; }
-KeyState& key_state() { return rt().ks; }
 
 void recentre_view(World& w) {
     FlightRuntime& r = rt();

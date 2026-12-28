@@ -378,7 +378,6 @@ struct FlightRuntime {
     // The wing debris DGROUP:0x915c (debris.h), reset at the wave start [DESIGN] (wave_started).
     // The smoke table is the World's (World::smoke, smoke.h).
     DebrisTable debris{};
-    UpdateHost* host = nullptr;
     bool settings_read = false;
     std::function<std::int32_t()> zoom;  // DGROUP:0xa6c's owner (M3 s2 fixer)
     // The frames-per-second count of the wave tick (timing.md "Every 1000 ms"): the frames
@@ -395,7 +394,7 @@ struct FlightRuntime {
     // The drawing side of the Size change (set_rescale_host), borrowed; null without one.
     RescaleHost* rescale_host = nullptr;
 
-    UpdateHost& h() { return host ? *host : default_host; }
+    UpdateHost& h() { return default_host; }
     KeyActions& a() { return default_actions; }
 };
 

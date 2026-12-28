@@ -289,14 +289,6 @@ void register_icon_column(HINSTANCE instance) {
     if (!icon_column().registered) app::log("hud: RegisterClass(IS_ICON) failed, error " + std::to_string(GetLastError()));
 }
 
-bool icon_column_wave_start() {
-    // seg13:0x66af-0x66ca: IconWnd != 0 and no column: PostMessage(main, 0x9aa, 0, 0), whose
-    // handler seg2:0x4f0 (src/app/wndproc.cpp, app::icon_watch) runs seg7:0x641a.
-    if (g.keys.icon_wnd == 0 || icon_column().window || !g.main) return false;
-    PostMessageW(g.main, app::kMsgIconWatch, 0, 0);
-    return true;
-}
-
 void icon_column_row(int rec) {
     if (!icon_column().window) return;
     // seg7:0x64ac(0, 1, rec): GetDC(DGROUP:0x9458), the row, ReleaseDC; DGROUP:0x91fc = 0 then

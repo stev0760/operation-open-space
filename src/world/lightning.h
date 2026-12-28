@@ -231,6 +231,8 @@ std::unique_ptr<LightningHost> make_lightning_host(World& w);
 // missile_state().words, the window Blitter wave_blitter() and the links' DGROUP:0x943a / 0x943c.
 // The draws are world_rng()'s; `now` is DGROUP:0x1e50.
 SearchResult lightning_search_on(World& w, std::uint32_t now, int pool, int rec);
+// The strike has no caller in the program: the viruses strike with a context of their own
+// (viruses.cpp); the links' test strikes through it.
 StrikeOutcome lightning_strike_on(World& w, std::uint32_t now, int pool, int rec, int tpool, int trec);
 void bolt_frame_on(World& w, std::uint32_t now, int arg);
 
