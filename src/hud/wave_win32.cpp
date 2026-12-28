@@ -557,6 +557,17 @@ void bind_icon_picture_links() {
                    ? wave.fragment_dc[static_cast<std::size_t>(r)]
                    : world::kDcNone;
     };
+    // seg9:0x1092 at the wave's end and in the wave teardown: the fragments' bitmaps are deleted
+    // and their words zeroed [BYTES seg9:0x1092-0x10c9 seg9:0x6d21 seg10:0x31e]. The original's
+    // table has 32 words; the port's holds one for each pool-1 record [DESIGN].
+    world::wave_end_links().delete_fragments = [] {
+        WaveDrawing& wave = wave_drawing();
+        if (!wave.blit) return;
+        for (world::DcId& d : wave.fragment_dc) {
+            if (d != world::kDcNone) wave.blit->delete_image(d);
+            d = world::kDcNone;
+        }
+    };
     set_fragment_images([](int k) -> gfx::ImagePtr {
         WaveDrawing& wave = wave_drawing();
         if (!wave.blit || k < 0 || k >= static_cast<int>(wave.fragment_dc.size())) return nullptr;

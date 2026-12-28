@@ -94,6 +94,9 @@ struct WaveEndLinks {
     // seg6:0x885c(0, 0), LASTGAME at the wave end (src/dialogs program_save_lastgame) [BYTES
     // seg9:0x31f0 seg7:0x687] [DESIGN ADR 0014] (M4 s3 fixer).
     std::function<void()> save_lastgame;
+    // seg9:0x1092: DeleteObject of each non-zero word of the 32 at DGROUP:0x4e94, the icon
+    // fragments' bitmaps, and the words zeroed (src/hud wave_win32.cpp) [BYTES seg9:0x1092-0x10c9].
+    std::function<void()> delete_fragments;
 };
 WaveEndLinks& wave_end_links();
 // The entry effect's context of the wave's drawing side (src/hud wave_win32.cpp entry_context),

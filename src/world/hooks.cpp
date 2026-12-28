@@ -570,7 +570,10 @@ public:
         if (wave_end_links().clear_restored) return wave_end_links().clear_restored();
         todo_once("DGROUP:0x92e4 in the session", "seg9:0x6ceb");
     }
-    void delete_wave_objects() override { todo_once("the 32 objects DGROUP:0x4e94", "seg9:0x1092"); }
+    void delete_wave_objects() override {
+        if (wave_end_links().delete_fragments) return wave_end_links().delete_fragments();
+        todo_once("the 32 objects DGROUP:0x4e94", "seg9:0x1092");
+    }
     void free_buffer(int pool, int rec) override {
         if (!setup_state().entry_context) return;
         EntryContext c = setup_state().entry_context();
@@ -765,6 +768,7 @@ void install_world_hooks(App& app) {
             // seg10:0x22e [BYTES seg10:0x2cb-0x301] (effects.h)
             release_piece_sources(current(), effect_state(current()));
             reset_hazard_keys(current().hazard_keys);  // seg10:0x22e's key loop [BYTES seg10:0x2ae-0x2c9]
+            g.world_module->wave_end_host->delete_wave_objects();  // seg9:0x1092 [BYTES seg10:0x31e]
             g.world_module->wave_end_host->release_wave_dcs();  // seg7:0x49b6 [BYTES seg10:0x323]
         }
         setup_state().briefed = false;  // a state change leaves the wave or its briefing
