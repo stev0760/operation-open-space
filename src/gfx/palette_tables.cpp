@@ -10,12 +10,14 @@ constexpr Rgb C(std::uint32_t c) { return Rgb::of(c); }
 
 // Entries 0-9 and 246-255 of a 256-colour Windows display (shell.md "Palette").
 // [REF Windows SDK, default palette static colours] [REF Wine dlls/winex11.drv/palette.c]
+// clang-format off
 const std::array<std::uint32_t, 20> kStaticColours = {
     0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xc0c0c0, 0xc0dcc0,
     0xa6caf0,  // 0-9
     0xfffbf0, 0xa0a0a4, 0x808080, 0xff0000, 0x00ff00, 0xffff00, 0x0000ff, 0xff00ff, 0x00ffff,
     0xffffff,  // 246-255
 };
+// clang-format on
 
 // ISPACE.DLL DGROUP:0x117c, 18 rows of 10 [BYTES ISPACE.DLL seg5:0x5846 seg5:0x597c].
 const std::array<Scheme10, kSchemeRows> kSchemes10 = {{

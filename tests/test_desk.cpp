@@ -266,8 +266,10 @@ struct FakeHost final : Host {
         }
     }
     std::string lang_text(int, int) override { return "YOUR COMPUTER HAS BEEN INVADED!\r\n"; }
+    // clang-format off
     std::string ini(const char* k, const char* d) override { auto i = strs.find(k); return i == strs.end() ? d : i->second; }
     int ini_int(const char* k, int d) override { auto i = ints.find(k); return i == ints.end() ? d : i->second; }
+    // clang-format on
     Clock clock() override { return c; }
     int rand() override { return 0; }
     int calibrate_value() override { return 14000; }

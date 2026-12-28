@@ -15,6 +15,7 @@ namespace {
 
 // The ENG_LANG.DLL strings the page and the screens use (work/assets/eng_lang.dll/strings.tsv).
 const std::map<int, std::string>& strings() {
+    // clang-format off
     static const std::map<int, std::string> m = {
         {318, "DIRECTORY"}, {545, ": "}, {629, " WOULD LIKE TO MEET YOU IN DODGE CITY."},
         {789, "RELATIONS WITH OTHER TEAMS HAVE NOT CHANGED."}, {797, " AND"},
@@ -34,6 +35,7 @@ const std::map<int, std::string>& strings() {
         {3012, ", %<CAPTURING %#%<DESTROYING %#%>%<BUT HAVE NO ICONS TO SHOW FOR IT%>. "},
         {3014, "%<YOUR TEAMMATE, %>%s%<,%> "},
     };
+    // clang-format on
     return m;
 }
 std::string lang(int id) {

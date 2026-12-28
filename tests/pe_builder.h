@@ -31,8 +31,10 @@ inline std::vector<std::uint8_t> build_pe(const std::vector<PeFakeRes>& res, boo
     using namespace pe_builder;
     const std::uint32_t kVa = 0x1000, kRaw = 0x200;
     // the tree: type -> name -> lang -> resource index
+    // clang-format off
     struct Name { std::uint16_t id = 0; std::u16string name; std::vector<std::size_t> leaves; };
     struct Type { std::uint16_t type = 0; std::vector<Name> names; };
+    // clang-format on
     std::vector<Type> types;
     for (std::size_t i = 0; i < res.size(); ++i) {
         const PeFakeRes& r = res[i];

@@ -326,6 +326,7 @@ TEST_CASE("scene: IGRAPHIC.DLL #6600 100 and 105 at 1024x768 (golden)") {
         int x = 0, y = 0, h = 0, w = 0, weight = 0;
         std::uint32_t rgb = 0;
     };
+    // clang-format off
     const std::vector<Want> want = {
         {"HIGH", 103, 221, 21, 14, 700, 0x980000},      {"VOLTAGE", 103, 263, 21, 14, 700, 0x980000},
         {"That's", 415, 302, 2, 5, 0, 0x7f7f7f},        {"A Good", 476, 302, 2, 5, 0, 0x7f7f7f},
@@ -334,6 +335,7 @@ TEST_CASE("scene: IGRAPHIC.DLL #6600 100 and 105 at 1024x768 (golden)") {
         {"", 693, 145, 9, 6, 0, 0x918141},              {"486", 512, 393, 20, 41, 0, 0xc6c6c6},
         {"Sound Card", 739, 138, 10, 7, 0, 0xb09c4b},   {"Video Card", 816, 131, 14, 9, 0, 0xe3c85c},
     };
+    // clang-format on
     std::vector<const Op*> texts;
     for (const Op& o : c.ops)
         if (o.kind == Op::kText) texts.push_back(&o);

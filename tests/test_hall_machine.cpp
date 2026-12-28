@@ -23,12 +23,14 @@ using namespace is::hall;
 namespace {
 
 std::string lang(int id) {
+    // clang-format off
     static const std::map<int, std::string> m = {
         {234, "%< AND %>%<, %>%# OF %S"}, {723, "THIS IS YOUR %s OFFENSE, "}, {725, "A FINE OF %s ICONS"},
         {788, "Officer"}, {908, "THIS IS THE HALL, %s.%N%N"}, {911, "FATE. %N%N"}, {912, "AFTER OBSERVING YOU"},
         {913, " ARRESTED YOU AT "}, {914, "CHARGED WITH "}, {915, "GUILTY"}, {916, "STAY OUT"},
         {1100, " Removing Evidence"}, {1158, "CREDIT %s ICONS. "}, {2095, "ST"}, {2519, "COUNT"},
     };
+    // clang-format on
     auto it = m.find(id);
     return it == m.end() ? std::string() : it->second;
 }

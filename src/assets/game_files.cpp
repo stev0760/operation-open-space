@@ -18,10 +18,12 @@ using Native = fs::path::string_type;
 using Char = fs::path::value_type;
 
 // re/isre/szdd.py RESTORED_EXTENSIONS: distribution extension (lower case) -> installed one.
+// clang-format off
 constexpr std::pair<const char*, const char*> kRestoredExtensions[] = {
     {"mi1", "MID"}, {"dl1", "DLL"}, {"hl1", "HLP"}, {"bo1", "BOD"}, {"sh1", "SHP"},
     {"in1", "INI"}, {"a1", "AD"},   {"sc1", "SCR"}, {"ex_", "EXE"},
 };
+// clang-format on
 
 Char ascii_lower(Char c) {
     return c >= static_cast<Char>('A') && c <= static_cast<Char>('Z') ? static_cast<Char>(c - 'A' + 'a') : c;

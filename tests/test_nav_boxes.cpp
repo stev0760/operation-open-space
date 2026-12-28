@@ -154,6 +154,7 @@ TEST_CASE("nav boxes: the box strings in ENG_LANG.DLL (golden)") {
         MESSAGE("IS_ASSETS_DIR strings.tsv absent: skipped");
         return;
     }
+    // clang-format off
     const std::map<int, std::string> want = {
         {2145, "RACE"},     {2146, "DUEL"},         {2147, "Solo"},        {2148, "2 Ships"},
         {2149, "3 Ships"},  {2150, "4 Ships"},      {2151, "1 Opponent"},  {2152, "2 Opponents"},
@@ -163,6 +164,7 @@ TEST_CASE("nav boxes: the box strings in ENG_LANG.DLL (golden)") {
         {2165, "Slowest"},  {2166, "Toughest"},     {2167, "Tougher"},     {2168, "Weaker"},
         {2169, "Weakest"},
     };
+    // clang-format on
     for (const auto& [id, text] : want) {
         const auto it = m.find(id);
         REQUIRE(it != m.end());

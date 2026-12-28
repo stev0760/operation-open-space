@@ -328,6 +328,7 @@ TEST_CASE("save flow: the score list from the files and the state-5 deadline") {
 
 namespace {
 std::string lang(int id) {
+    // clang-format off
     static const std::map<int, std::string> m = {
         {304, "SHIP"}, {311, "GOOD"}, {312, "FAIR"}, {313, "BAD"}, {318, "DIRECTORY"}, {797, " AND"},
         {2500, "%d OF THEM"}, {2501, "ALL OF THEM"}, {2502, "NONE OF THEM"}, {2503, "IT"},
@@ -339,6 +340,7 @@ std::string lang(int id) {
         {3027, "%<YOU HAVE%>%<%s HAS%> %<DESTROYED NO SHIPS%>%<DESTROYED %#%>."},
         {3031, "%N%N%<WATCH OUT FOR THOSE PIRATES. THEY WANT YOUR LOOT!%N%N%>YOUR SHIP IS IN %S SHAPE."},
     };
+    // clang-format on
     auto it = m.find(id);
     return it == m.end() ? std::string() : it->second;
 }

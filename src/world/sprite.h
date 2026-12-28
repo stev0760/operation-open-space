@@ -309,7 +309,9 @@ public:
     std::vector<Pen> pens;
 
     // What the resource calls were given, by id. `pixels` holds create_image_from's indices.
+    // clang-format off
     struct Image { DcId id = 0; int w = 0, h = 0; std::string name; int graphic = 0; std::vector<std::uint8_t> pixels{}; };
+    // clang-format on
     std::vector<Image> images;
     std::vector<DcId> deleted;  // delete_image's ids in call order
     // A solid brush's COLORREF; a pattern brush has colorref 0 and its eight rows.

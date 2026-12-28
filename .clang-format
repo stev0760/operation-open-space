@@ -1,0 +1,25 @@
+# The port's layout, as the code was written: the settings were chosen by a search for the ones
+# that change the fewest lines of src/ and tests/ (maintainability pass, step 7). clang-format 23.
+#
+# - ColumnLimit 0: the formatter keeps the author's line breaks and joins or splits only what its
+#   other rules ask for. Lines are written to about 120 columns; nothing enforces it.
+# - ReflowComments false: a comment's words and line breaks are the author's. The evidence tags
+#   ([BYTES ...]) are searched for as written.
+# - SortIncludes and SortUsingDeclarations Never: the order is the author's.
+# - A data table whose rows are packed by hand, and a run of case labels or short statements on
+#   one line, stand between "// clang-format off" and "// clang-format on".
+# re/tests/test_src_hygiene.py fails when a file of src/, tests/ or tools/ is not formatted.
+BasedOnStyle: Google
+IndentWidth: 4
+ColumnLimit: 0
+ReflowComments: false
+SortIncludes: Never
+AccessModifierOffset: -4
+IndentCaseLabels: false
+AlignTrailingComments: {Kind: Leave}
+AllowShortCaseLabelsOnASingleLine: true
+MaxEmptyLinesToKeep: 2
+PenaltyBreakAssignment: 50
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+PackConstructorInitializers: BinPack
+SortUsingDeclarations: Never

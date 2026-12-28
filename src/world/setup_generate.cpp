@@ -38,11 +38,13 @@ constexpr int kCategoryTries = 10000;
 void read_budget(World& w) {
     // seg6:0x11ec [BYTES seg6:0x1204-0x1256]
     switch (w.complex) {
+    // clang-format off
     case 0: w.budget = 130; w.complex_class = 0; break;
     case 1: w.budget = 220; w.complex_class = 0; break;
     case 2: w.budget = 310; w.complex_class = 1; break;
     case 3: w.budget = 420; w.complex_class = 2; break;
     case 4: w.budget = 2000; w.complex_class = 2; break;
+    // clang-format on
     default: break;  // any other value leaves both words
     }
     // The easy first waves [BYTES seg6:0x1258-0x1284].

@@ -35,8 +35,10 @@ const char* env(const char* name) {
 struct Bytes {
     std::vector<std::uint8_t> b;
     void u8(unsigned v) { b.push_back(static_cast<std::uint8_t>(v)); }
+    // clang-format off
     void u16(unsigned v) { u8(v & 0xff); u8(v >> 8); }
     void u32(std::uint32_t v) { u16(v & 0xffff); u16(v >> 16); }
+    // clang-format on
     void tag(const char* t) { b.insert(b.end(), t, t + 4); }
     void name(const char* n) {
         char buf[20] = {};

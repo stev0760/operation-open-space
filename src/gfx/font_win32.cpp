@@ -44,8 +44,10 @@ void draw_frame(HDC hdc, int x, int y, int w, int h, int style, ColourFn rgb, co
     switch (style) {
     case 0: fill_stock = BLACK_BRUSH; g1 = 0xc0; g2 = -1; break;
     case 1:
+    // clang-format off
     case 2: fill_stock = LTGRAY_BRUSH; g1 = 0x00; g2 = 0xff; break;
     case 3: fill_stock = LTGRAY_BRUSH; g1 = 0xff; g2 = 0x80; break;
+    // clang-format on
     default: return;  // the original uses uninitialised objects above 3 [DESIGN]
     }
     // The stock brushes are plain RGB colours: black, and RGB(192, 192, 192).

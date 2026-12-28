@@ -561,11 +561,15 @@ TEST_CASE("audio: any PCM WAV converts to 8-bit 11,025 Hz mono") {
     f.insert(f.end(), {'R', 'I', 'F', 'F'});
     u32(36 + data);
     f.insert(f.end(), {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '});
+    // clang-format off
     u32(16); u16(1); u16(2); u32(22050); u32(22050 * 4); u16(4); u16(16);
+    // clang-format on
     f.insert(f.end(), {'d', 'a', 't', 'a'});
     u32(data);
+    // clang-format off
     for (int i = 0; i < 2; ++i) { u16(16384); u16(static_cast<std::uint16_t>(-16384)); }
     for (int i = 0; i < 2; ++i) { u16(32767); u16(32767); }
+    // clang-format on
     const a::PcmPtr p = a::to_effect_pcm(f.data(), f.size());
     REQUIRE(p != nullptr);
     REQUIRE(p->size() == 2);

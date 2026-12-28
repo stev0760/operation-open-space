@@ -236,6 +236,7 @@ TEST_CASE("def sheet golden: defenders in the oracle's frames are the sheet's ce
         int heading = 0, x = 0, y = 0;
         std::uint32_t rgb = 0;
     };
+    // clang-format off
     const Seen seen[] = {
         {"e1/b-c0008.png", 0, 348, 537, 0xffffff}, {"e1/b-c0010.png", 3, 504, 559, 0xc0c0c0},
         {"d2/g-c0009.png", 12, 466, 334, 0x40ff40}, {"d2/g-c0009.png", 10, 536, 645, 0xe0e0e0},
@@ -244,6 +245,7 @@ TEST_CASE("def sheet golden: defenders in the oracle's frames are the sheet's ce
         {"h1/h-c0031.png", 13, 193, 79, 0xc40000},  {"g1/g-c0031.png", 11, 197, 214, 0xa0a0a0},
         {"i1/i-c0006.png", 6, 77, 330, 0xe0e0e0},   {"d2/g-c0007.png", 14, 135, 130, 0x60e060},
     };
+    // clang-format on
     int checked = 0;
     for (const Seen& s : seen) {
         const fs::path f = od / s.file;

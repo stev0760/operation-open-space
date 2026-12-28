@@ -31,6 +31,7 @@ Colour attitude_colour(int r) {
 int mark_segment(int dir, Point out[3]) {
     // seg11:0x2dac's jump table [BYTES seg11:0x2f50]: (x0, y0) = the origin, sides 14, 29, 43.
     switch (static_cast<unsigned>(dir)) {
+    // clang-format off
     case 0: out[0] = {14, 0}; out[1] = {29, 0}; return 2;
     case 1: out[0] = {29, 0}; out[1] = {43, 0}; out[2] = {43, 14}; return 3;
     case 2: out[0] = {43, 14}; out[1] = {43, 29}; return 2;
@@ -39,6 +40,7 @@ int mark_segment(int dir, Point out[3]) {
     case 5: out[0] = {14, 43}; out[1] = {0, 43}; out[2] = {0, 29}; return 3;
     case 6: out[0] = {0, 14}; out[1] = {0, 29}; return 2;
     case 7: out[0] = {14, 0}; out[1] = {0, 0}; out[2] = {0, 14}; return 3;
+    // clang-format on
     default: return 0;  // ja seg11:0x2f60 [BYTES seg11:0x2f43-0x2f46]
     }
 }

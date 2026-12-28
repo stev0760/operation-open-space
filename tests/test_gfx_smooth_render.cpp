@@ -204,11 +204,13 @@ namespace {
 
 // The 8 x 8 graphic of ord12_test_values.py: top-down nibbles, stored bottom-up at 4 bpp.
 is::fmt::Dib hand_graphic() {
+    // clang-format off
     const int img[8][8] = {
         {15, 15, 1, 2, 2, 1, 15, 15},     {15, 0, 3, 11, 11, 3, 0, 15}, {2, 3, 10, 12, 12, 10, 3, 2},
         {4, 11, 12, 14, 13, 12, 11, 4},   {4, 11, 12, 13, 14, 12, 11, 4}, {5, 6, 10, 12, 12, 10, 6, 5},
         {15, 7, 8, 9, 9, 8, 7, 15},       {15, 15, 9, 15, 15, 9, 15, 15},
     };
+    // clang-format on
     is::fmt::Dib d;
     d.width = 8;
     d.height = 8;

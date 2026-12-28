@@ -14,7 +14,9 @@ namespace hudtest {
 using namespace is::hud;
 
 struct Call {
+    // clang-format off
     enum Op { kPat, kBlt, kLines, kRect, kPixel, kFrame, kFont, kText, kView, kNoView, kCreate, kStretch };
+    // clang-format on
     Op op = kPat;
     Img dst = Img::kScreen, src = Img::kScreen;
     int x = 0, y = 0, w = 0, h = 0, sx = 0, sy = 0, sw = 0, sh = 0;

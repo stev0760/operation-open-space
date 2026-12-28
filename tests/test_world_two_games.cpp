@@ -127,6 +127,7 @@ std::size_t unwritten_bytes() {
 }  // namespace
 
 TEST_CASE("two Worlds: the words of the modules are each World's own") {
+    // clang-format off
     SUBCASE("the shop") { check_apart([](auto& w) -> auto& { return shop(w); }); }
     SUBCASE("the contact words") { check_apart([](auto& w) -> auto& { return contact_words(w); }); }
     SUBCASE("the law words") { check_apart([](auto& w) -> auto& { return law_words(w); }); }
@@ -145,6 +146,7 @@ TEST_CASE("two Worlds: the words of the modules are each World's own") {
     SUBCASE("the shift words") { check_apart([](auto& w) -> auto& { return shift_words(w); }); }
     SUBCASE("the shield's direction") { check_apart([](auto& w) -> auto& { return shield_direction(w); }); }
     SUBCASE("the session words") { check_apart([](auto& w) -> auto& { return size_session(w); }); }
+    // clang-format on
     SUBCASE("the relations at the wave start") {
         check_apart([](auto& w) -> auto& { return is::briefing::relations_snapshot(w); });
     }

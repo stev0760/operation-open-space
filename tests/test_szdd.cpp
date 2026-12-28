@@ -58,10 +58,12 @@ fs::path dist_dir(const fs::path& extracted) {
 // INSTALL.INI lists the installed names), else a trailing '_' becomes the SZDD header's
 // stored last character when it is printable.
 std::string restored_name(const std::string& name, char last_char = 0) {
+    // clang-format off
     static const std::map<std::string, std::string> ext = {
         {"mi1", "MID"}, {"dl1", "DLL"}, {"hl1", "HLP"}, {"bo1", "BOD"}, {"sh1", "SHP"},
         {"in1", "INI"}, {"a1", "AD"},   {"sc1", "SCR"}, {"ex_", "EXE"},
     };
+    // clang-format on
     const auto dot = name.rfind('.');
     if (dot != std::string::npos) {
         std::string e = name.substr(dot + 1);

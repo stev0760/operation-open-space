@@ -1131,7 +1131,9 @@ void visit(VisitCtx& c, int repaint) {
         visit_type(c, 0, 0);
         advance = false;
         break;
+    // clang-format off
     case 5: case 9: case 16: case 23: case 34: case 39: case 42: case 55: case 57: case 62:
+    // clang-format on
         visit_type(c, 0, 1);  // a blank line first [BYTES seg16:0x1430]
         advance = false;
         break;
@@ -1145,14 +1147,18 @@ void visit(VisitCtx& c, int repaint) {
     case 18: case 28: visit_pad(c, 0, 1); advance = false; break;  // [BYTES seg16:0x160e]
     case 19: break;                                          // [BYTES seg16:0x17f5]
     case 20: visit_pad(c, 1, 0); break;                      // [BYTES seg16:0x16e0]
+    // clang-format off
     case 21: case 30: visit_pad(c, 0, 0); advance = false; break;  // [BYTES seg16:0x16e5]
     case 22: case 24: case 25: case 26: case 27: case 29: case 31:
+    // clang-format on
         advance = repair_ship(c, now);
         break;
     case 33: case 35: case 36:
         advance = refuel_ship(c, S, now);
         break;
+    // clang-format off
     case 38: case 40: case 41: case 43: case 44: case 45: case 46: case 47:
+    // clang-format on
         advance = install_upgrades(c);
         break;
     case 48: case 49: case 50: case 51: case 52: case 53:

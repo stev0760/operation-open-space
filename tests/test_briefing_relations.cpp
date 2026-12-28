@@ -18,11 +18,13 @@ using namespace is::briefing;
 namespace {
 
 std::string lang(int id) {
+    // clang-format off
     static const std::map<int, std::string> m = {
         {248, "FRIENDLY"}, {789, "RELATIONS WITH OTHER TEAMS HAVE NOT CHANGED."}, {795, "AND"},
         {798, " HAVE BECOME "}, {799, "MORE "}, {878, "LESS "}, {884, " VENGEANCE LATER"},
         {917, " WILL SEEK"}, {918, " MAJOR"}, {919, " SUPREME"}, {2514, " THE "},
     };
+    // clang-format on
     auto it = m.find(id);
     return it == m.end() ? std::string() : it->second;
 }

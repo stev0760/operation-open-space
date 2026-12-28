@@ -838,9 +838,11 @@ TEST_CASE("assets: resource names fold like file names; messages name the type")
     CHECK(a.accelerators("\xE9" "cran").size() == 1);
     CHECK(a.accelerators("\xC9" "CRAN").size() == 1);
     CHECK_THROWS_AS(a.accelerators("ECRAN"), NotFound);
+    // clang-format off
     CHECK(a.menu("\x8A\x8C" "MENU").at(0).text == "&Go");
     CHECK(a.menu("\x9A\x9C" "Menu").at(0).id == 7);
     CHECK(a.menu_template("\x8A\x9C" "menu") == menu_to_win32(a.menu("\x9A\x8C" "MENU")));
+    // clang-format on
 
     // messages: a standard type by its name, any other type by #number
     try {

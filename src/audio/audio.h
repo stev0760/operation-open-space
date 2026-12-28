@@ -15,10 +15,10 @@
 namespace is {
 class Clock;
 class DialogDoor;
-}
+}  // namespace is
 namespace is::assets {
 class AssetStore;
-}
+}  // namespace is::assets
 
 namespace is::audio {
 

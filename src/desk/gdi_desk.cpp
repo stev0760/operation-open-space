@@ -21,10 +21,12 @@ HDC GdiDesk::screen() const { return gfx::surface_dc_or_null(g()); }
 
 // ---- palette
 
+// clang-format off
 void GdiDesk::palette_save(int set, int blank) { if (g()) g()->palette_save(set, blank); }
 void GdiDesk::palette_scheme(int c, int mode) { if (g()) g()->palette_scheme(c, mode); }
 void GdiDesk::palette_restore(int set) { if (g()) g()->palette_restore(set); }
 void GdiDesk::palette_fade(int mode, int percent) { if (g()) g()->palette_fade(mode, percent); }
+// clang-format on
 
 // A scene colour: ordinal 32 at 8 bpp takes PALETTEINDEX entries of the command-6 ramps; the
 // oracle (24 bpp) shows the PALETTERGB colours of the other depths. The port allocates each
@@ -137,8 +139,10 @@ void GdiDesk::frame34(HDC d, int x, int y, int w, int h, int style) {
     switch (style) {
     case 0: p1 = RGB(0xc0, 0xc0, 0xc0); has2 = false; break;
     case 1:
+    // clang-format off
     case 2: p1 = 0; p2 = RGB(255, 255, 255); break;
     default: p1 = RGB(255, 255, 255); p2 = RGB(0x80, 0x80, 0x80); break;
+    // clang-format on
     }
     auto poly = [&](COLORREF c, POINT a, POINT m, POINT z) {
         const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx::dc_colour(*gx, c)));

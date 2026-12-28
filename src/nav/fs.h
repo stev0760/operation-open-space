@@ -79,7 +79,9 @@ public:
     virtual bool next(FindEntry& out) = 0;
 };
 
+// clang-format off
 enum class DriveType { kNoRoot, kUnknown, kRemovable, kFixed, kRemote, kCdrom, kRamDisk };
+// clang-format on
 struct Drive {
     char letter = 'C';
     DriveType type = DriveType::kFixed;

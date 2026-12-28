@@ -34,6 +34,7 @@ namespace {
 // [BYTES ENG_LANG.DLL STRING 762] ids 12176-12181 [BYTES ENG_LANG.DLL STRING 648] id 10363
 // (re/tests/test_re_facts_m5s6.py test_page_strings).
 const std::map<int, std::string>& eng() {
+    // clang-format off
     static const std::map<int, std::string> m = {
         {3025, "%S ARE %? HAZARDS IN THIS WAVE THAT %<POSE NO THREAT%>%<SHOOT %? AT NEARBY SHIPS%>. %S ARE %S TO DESTROY."},
         {2072, "STATIONARY"}, {2073, "MOVING"}, {2077, "THEIR GUNS"}, {2079, "VERY HARD"}, {2080, "HARD"},
@@ -48,6 +49,7 @@ const std::map<int, std::string>& eng() {
         {3036, "WATCH OUT FOR THE %<%D%<%D%<%D%> IN THIS WAVE."}, {10153, "Rocks"}, {10170, "Viruses"},
         {2537, "WAVE %d MISSION BRIEFING"}, {2268, "PRESS 'ESC' TO START"},
     };
+    // clang-format on
     return m;
 }
 

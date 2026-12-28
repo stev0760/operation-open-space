@@ -32,8 +32,10 @@ std::uint32_t r32(const std::vector<std::uint8_t>& b, std::size_t at) {
 // 40 + 64 + 8 + 8 = 120 bytes.
 std::vector<std::uint8_t> icon_8x2() {
     std::vector<std::uint8_t> b;
+    // clang-format off
     p32(b, 40); p32(b, 8); p32(b, 4); p16(b, 1); p16(b, 4); p32(b, 0);
     p32(b, 0); p32(b, 0); p32(b, 0); p32(b, 0); p32(b, 0);
+    // clang-format on
     for (int i = 0; i < 16; ++i) {
         const unsigned rgb = i == 1 ? 0xFF0000 : i == 2 ? 0x00FF00 : 0;
         b.push_back(rgb & 0xFF); b.push_back((rgb >> 8) & 0xFF); b.push_back(rgb >> 16); b.push_back(0);
@@ -48,9 +50,11 @@ std::vector<std::uint8_t> icon_8x2() {
 // 32x1, 1 bpp: 40 + 8 + 4 + 4 = 56 bytes.
 std::vector<std::uint8_t> icon_32x1() {
     std::vector<std::uint8_t> b;
+    // clang-format off
     p32(b, 40); p32(b, 32); p32(b, 2); p16(b, 1); p16(b, 1); p32(b, 0);
     p32(b, 0); p32(b, 0); p32(b, 0); p32(b, 2); p32(b, 0);
     p32(b, 0x000000); p32(b, 0xFFFFFF);
+    // clang-format on
     p32(b, 0xFFFFFFFF);
     p32(b, 0x0000FFFF);
     return b;
@@ -60,8 +64,10 @@ std::vector<std::uint8_t> group(const std::vector<IconDirEntry>& es) {
     std::vector<std::uint8_t> b;
     p16(b, 0); p16(b, 1); p16(b, static_cast<unsigned>(es.size()));
     for (const auto& e : es) {
+        // clang-format off
         b.push_back(e.width); b.push_back(e.height); b.push_back(e.colors); b.push_back(e.reserved);
         p16(b, e.planes); p16(b, e.bpp); p32(b, e.bytes); p16(b, e.id);
+        // clang-format on
     }
     return b;
 }
@@ -69,7 +75,9 @@ std::vector<std::uint8_t> group(const std::vector<IconDirEntry>& es) {
 IconDirEntry entry(std::uint8_t w, std::uint8_t h, std::uint8_t colors, std::uint16_t bpp,
                    std::uint32_t bytes, std::uint16_t id) {
     IconDirEntry e;
+    // clang-format off
     e.width = w; e.height = h; e.colors = colors; e.planes = 1; e.bpp = bpp; e.bytes = bytes; e.id = id;
+    // clang-format on
     return e;
 }
 }  // namespace
@@ -178,10 +186,12 @@ namespace {
 // 2 palette entries, 8 rows of 4 bytes. 14 + 40 + 8 + 32 = 94 bytes.
 std::vector<std::uint8_t> bm_8x8(std::uint32_t bi_size, std::uint32_t height = 8) {
     std::vector<std::uint8_t> b = {'B', 'M'};
+    // clang-format off
     p32(b, 94); p32(b, 0); p32(b, 14 + 40 + 8);
     p32(b, bi_size); p32(b, 8); p32(b, height); p16(b, 1); p16(b, 1); p32(b, 0);
     p32(b, 0); p32(b, 0); p32(b, 0); p32(b, 2); p32(b, 0);
     p32(b, 0x000000); p32(b, 0xFFFFFF);
+    // clang-format on
     b.insert(b.end(), 32, 0x55);
     return b;
 }

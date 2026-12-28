@@ -119,10 +119,12 @@ std::array<KeyRow, kKeyRows> key_rows() {
     for (int i = 0; i < kKeyRows; ++i) {
         KeyRow& r = rows[static_cast<std::size_t>(i)];
         switch (i) {  // seg15:0x6b93 seg15:0x6c0c seg15:0x6c76
+        // clang-format off
         case 8: r.key_id = 1209; r.desc_id = 1309; break;   // Alt G, Game Settings
         case 9: r.key_id = 1213; r.desc_id = 1313; break;   // Alt X, Exit Game
         case 10: r.key_id = 1207; r.desc_id = 1307; break;  // F1, F2, Online Help
         default: r.key_id = 1223 + i; r.desc_id = 1323 + i; break;
+        // clang-format on
         }
         // red byte -(13 i + 1) = 255 - 13 i, blue byte 12 i + 11 [BYTES seg15:0x6c18 seg15:0x6c26]
         const std::uint32_t red = static_cast<std::uint8_t>(255 - 13 * i);

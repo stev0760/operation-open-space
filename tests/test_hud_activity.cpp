@@ -19,6 +19,7 @@ using namespace is::hud;
 namespace {
 
 struct AHost final : ActivityHost {
+    // clang-format off
     std::map<int, std::string> s = {
         {21, ""},  // erased below: ENG_LANG.DLL has no string 21
         {152, "Icon ^N"}, {153, "Rock^N"}, {154, "Defender^N"}, {155, "Fuel Tank^N"}, {170, "Virus^N"},
@@ -35,6 +36,7 @@ struct AHost final : ActivityHost {
         {2218, "I'M STICKING CLOSE TO DEFEND %s."}, {2217, " OF "}, {2539, "To Defend"},
         {3039, "I'm Leaving The Wave, As Requested by %s."}, {3040, "I'm Attacking %s %? %s."},
         {3041, "I'm Orbiting %s While Shooting At %s."}};
+    // clang-format on
     std::uint32_t clock = 0;
     std::vector<int> thinks;
     std::vector<std::string> todos;

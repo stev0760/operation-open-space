@@ -16,7 +16,9 @@ namespace {
 bool counted_pool(int pool) {
     // [BYTES seg7:0x208d-0x20cd] (verified claim 37's list: 1, 2, 7, 5, 11, 9, 10, 4, 6, 8, 0x13)
     switch (pool) {
+    // clang-format off
     case 1: case 2: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 19:
+    // clang-format on
         return true;
     default:
         return false;

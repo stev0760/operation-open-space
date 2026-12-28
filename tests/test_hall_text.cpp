@@ -19,6 +19,7 @@ namespace {
 
 // ENG_LANG.DLL strings (work/assets/eng_lang.dll/strings.tsv).
 const std::map<int, std::string>& strings() {
+    // clang-format off
     static const std::map<int, std::string> m = {
         {186, "NO WEAPON"}, {201, "HANDCUFFS"}, {234, "%< AND %>%<, %>%# OF %S"}, {248, "FRIENDLY"},
         {291, "SINCE THERE IS AN OUTSTANDING WARRANT FOR YOUR ARREST"},
@@ -41,6 +42,7 @@ const std::map<int, std::string>& strings() {
         {1158, "YOUR CREDIT IS NOW %s ICONS. "}, {2095, "ST"}, {2096, "ND"}, {2097, "RD"}, {2098, "TH"},
         {2518, "WAVE"}, {12518, "WAVES"}, {2519, "COUNT"}, {12519, "COUNTS"},
     };
+    // clang-format on
     return m;
 }
 std::string lang(int id) {

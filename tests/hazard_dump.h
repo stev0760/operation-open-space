@@ -212,7 +212,9 @@ inline std::optional<Table> read_table(const std::filesystem::path& path) {
     std::ifstream f(path);
     if (!f) return std::nullopt;
     Table t;
+    // clang-format off
     enum class Part { kNone, kClasses, kPlaces, kEntries, kObj12, kObj0, kDir };
+    // clang-format on
     Part part = Part::kNone;
     std::string raw;
     while (std::getline(f, raw)) {

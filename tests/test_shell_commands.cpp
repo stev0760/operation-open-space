@@ -37,6 +37,7 @@ struct Row {
     Action want;
 };
 std::vector<Row> doc_rows() {
+    // clang-format off
     return {
         {0x67, post(0x101, 0x1b)},           // Abort: WM_KEYUP VK_ESCAPE
         {0x68, call(Call::kOptions)},        // Options..
@@ -71,6 +72,7 @@ std::vector<Row> doc_rows() {
         {0x1b9, post(0x99b, 'A')}, {0x1c3, post(0x99b, 'H')}, {0x1cd, post(0x99b, 'E')},
         {0xe0, post(0x8e2, 0)},
     };
+    // clang-format on
 }
 
 }  // namespace

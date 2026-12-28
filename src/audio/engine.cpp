@@ -12,6 +12,7 @@ namespace {
 
 // The flag bytes the loader's dispatch stores [BYTES ISPACE.DLL seg9:0x2603 seg9:0x260e
 // seg9:0x2619 seg9:0x2624 seg9:0x262f seg9:0x263a seg9:0x2645 seg9:0x2660].
+// clang-format off
 constexpr std::uint8_t kFlags[kSlots] = {
     0, 2, 2, 0, 2, 6, 0, 2, 0, 6, 6, 6, 6, 6, 6, 6,  // 0x00-0x0f
     6, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,  // 0x10-0x1f
@@ -20,6 +21,7 @@ constexpr std::uint8_t kFlags[kSlots] = {
     3, 2, 6, 7, 3, 0, 2, 3, 3, 3, 6, 7, 7, 7, 6, 7,  // 0x40-0x4f
     7, 7,                                            // 0x50-0x51
 };
+// clang-format on
 
 constexpr int kNoPriority = kMaxChannels;  // channel 8 means none [BYTES ISPACE.DLL seg9:0xd9c]
 constexpr int kPreload = -11111;           // 0xd499 [BYTES ISPACE.DLL seg9:0xe63]
@@ -77,6 +79,7 @@ std::uint8_t slot_flag(int id) {
 // The 36-entry switch on ids 0x26-0x49 [BYTES ISPACE.DLL seg9:0xf88 seg9:0xf93 seg9:0xf98].
 int hold_ms(int id) {
     switch (id) {
+    // clang-format off
     case 0x26: return 900;  case 0x2c: return 730;  case 0x2d: return 900;
     case 0x2e: return 1000; case 0x2f: return 900;  case 0x30: return 600;
     case 0x31: return 1300; case 0x32: return 1100; case 0x33: return 1250;
@@ -84,6 +87,7 @@ int hold_ms(int id) {
     case 0x37: return 540;  case 0x38: return 300;  case 0x3d: return 350;
     case 0x3e: return 640;  case 0x3f: return 750;  case 0x40: return 520;
     case 0x47: return 660;  case 0x48: return 960;  case 0x49: return 700;
+    // clang-format on
     default: return 0;
     }
 }
@@ -403,10 +407,12 @@ int Engine::ordinal9(int id, Point p, int q, int r, int s, int w, int h, std::ui
         slot = 0x47 + pick66;
         break;
     case 0x67: slot = alt_67_ == 0 ? 0x49 : 0x2e; break;
+    // clang-format off
     case 0x68: slot = 0x14; loop = 0x14; break;
     case 0x6f: slot = 0x17; loop = 0x14; break;
     case 0x70: slot = 0x4a; loop = 8; break;
     case 0x75: slot = 0x46; loop = 7; break;
+    // clang-format on
     case 0x6e:
         stop_all();
         busy_until_ = 0;
@@ -630,11 +636,13 @@ int Engine::play_at(int id, int a, int b, int mode, std::uint32_t now) {
     if (world_.edition == 3) return 0;
     if (mode != 5 && id >= 0x6a) {
         struct Seq { int id = 0, first = 0, follow = 0, delay = 0; };
+        // clang-format off
         static constexpr Seq kSeq[] = {
             {0x6a, 0x20, 0x21, 1000}, {0x6b, 0x39, 0x3a, 420}, {0x6c, 0x38, 0x39, 385},
             {0x6d, 0x35, 0x39, 385},  {0x71, 0x24, 0x25, 660}, {0x72, 0x1a, 0x1a, 200},
             {0x73, 0x42, 0x43, 700},  {0x74, 0x42, 0x66, 400}, {0x76, 0x23, 0x25, 400},
         };
+        // clang-format on
         bool seq = false;
         for (const Seq& sq : kSeq) {
             if (sq.id != id) continue;

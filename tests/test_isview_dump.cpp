@@ -352,6 +352,7 @@ TEST_CASE("isview text: controls, DEL and cp1252's undefined bytes are escaped")
 
 TEST_CASE("isview dump: type names follow isre's RES_TYPE_NAMES") {
     // re/isre/ne.py RES_TYPE_NAMES
+    // clang-format off
     const std::pair<std::uint16_t, const char*> isre[] = {
         {1, "CURSOR"}, {2, "BITMAP"}, {3, "ICON"}, {4, "MENU"}, {5, "DIALOG"}, {6, "STRING"},
         {7, "FONTDIR"}, {8, "FONT"}, {9, "ACCELERATOR"}, {10, "RCDATA"}, {11, "MESSAGETABLE"},
@@ -359,6 +360,7 @@ TEST_CASE("isview dump: type names follow isre's RES_TYPE_NAMES") {
         {17, "DLGINCLUDE"}, {19, "PLUGPLAY"}, {20, "VXD"}, {21, "ANICURSOR"}, {22, "ANIICON"},
         {23, "HTML"}, {24, "MANIFEST"},
     };
+    // clang-format on
     std::set<std::uint16_t> named;
     for (const auto& [id, name] : isre) {
         REQUIRE(std_type_name(id) != nullptr);

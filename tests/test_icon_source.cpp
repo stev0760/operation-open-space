@@ -38,9 +38,11 @@ std::vector<std::uint8_t> make_icon(int w, int h, int bpp, const std::vector<std
                                     const std::function<int(int, int)>& index,
                                     const std::function<bool(int, int)>& mask = {}) {
     std::vector<std::uint8_t> b;
+    // clang-format off
     a32(b, 40); a32(b, static_cast<std::uint32_t>(w)); a32(b, static_cast<std::uint32_t>(2 * h));
     a16(b, 1); a16(b, static_cast<unsigned>(bpp)); a32(b, 0);
     a32(b, 0); a32(b, 0); a32(b, 0); a32(b, static_cast<std::uint32_t>(pal.size())); a32(b, 0);
+    // clang-format on
     for (std::uint32_t c : pal) a32(b, c);
     const std::size_t stride = ((static_cast<std::size_t>(w) * bpp + 31) / 32) * 4;
     for (int y = h - 1; y >= 0; --y) {
@@ -64,9 +66,11 @@ std::vector<std::uint8_t> make_icon(int w, int h, int bpp, const std::vector<std
 
 std::vector<std::uint8_t> make_icon32(int w, int h, const std::function<std::uint32_t(int, int)>& argb) {
     std::vector<std::uint8_t> b;
+    // clang-format off
     a32(b, 40); a32(b, static_cast<std::uint32_t>(w)); a32(b, static_cast<std::uint32_t>(2 * h));
     a16(b, 1); a16(b, 32); a32(b, 0);
     a32(b, 0); a32(b, 0); a32(b, 0); a32(b, 0); a32(b, 0);
+    // clang-format on
     for (int y = h - 1; y >= 0; --y)
         for (int x = 0; x < w; ++x) a32(b, argb(x, y));
     b.insert(b.end(), static_cast<std::size_t>((w + 31) / 32 * 4 * h), 0);
@@ -78,8 +82,10 @@ std::vector<std::uint8_t> make_group(const std::vector<Member>& ms) {
     std::vector<std::uint8_t> b;
     a16(b, 0); a16(b, 1); a16(b, static_cast<unsigned>(ms.size()));
     for (const Member& m : ms) {
+        // clang-format off
         b.push_back(m.w); b.push_back(m.h); b.push_back(m.colors); b.push_back(0);
         a16(b, 1); a16(b, m.bpp); a32(b, static_cast<std::uint32_t>(m.bytes)); a16(b, m.id);
+        // clang-format on
     }
     return b;
 }
@@ -518,9 +524,11 @@ TEST_CASE("icon source: members above 256 a side are skipped; V4 headers carry t
     }
     // a 32 bpp BI_BITFIELDS member with a 108-byte BITMAPV4HEADER: the bits follow the header
     std::vector<std::uint8_t> v4;
+    // clang-format off
     a32(v4, 108); a32(v4, 32); a32(v4, 64); a16(v4, 1); a16(v4, 32); a32(v4, 3);
     a32(v4, 0); a32(v4, 0); a32(v4, 0); a32(v4, 0); a32(v4, 0);
     a32(v4, 0x00FF0000); a32(v4, 0x0000FF00); a32(v4, 0x000000FF); a32(v4, 0xFF000000);
+    // clang-format on
     v4.resize(108, 0);
     for (int i = 0; i < 32 * 32; ++i) a32(v4, 0xFF00FF00u);  // opaque green
     v4.insert(v4.end(), 4 * 32, 0);
