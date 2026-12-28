@@ -1,0 +1,32 @@
+# Continuous integration: the six builds with their tests, and the checks (the Python suites and
+# the static analysis). Each job is one call of tools/ci/run.sh in an Arch Linux container; the
+# script says what a job does and how to rehearse it on a workstation. The game's files are never
+# in the repository, so every test that reads them skips here.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  job:
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [host, host-san, mingw-x64, mingw-i686, mingw-x64-san, mingw-x64-release, checks]
+    steps:
+      - uses: actions/checkout@v7
+      - name: ${{ matrix.job }}
+        run: docker run --rm -v "$PWD":/w -w /w archlinux:latest tools/ci/run.sh ${{ matrix.job }}
