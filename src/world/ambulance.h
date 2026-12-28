@@ -188,7 +188,7 @@ void ambulance_reentry(AmbulanceCtx& c);
 // CAPTURED at lift 2 and MISSILE at lift 14, and sets state 8 once it is out.
 void served_ship_move(FlightCtx& f, AmbulanceCtx& c, int i);
 
-// ---- the program's links (src/world/flight_hooks.cpp and src/hud fill them; an empty slot logs)
+// ---- the program's links (src/hud fills them: wave_win32.cpp and visit_hooks.cpp; an empty slot logs)
 
 struct AmbulanceLinks {
     std::function<void(int id, int pool, int rec, int arg)> sound;   // seg10:0x754a
