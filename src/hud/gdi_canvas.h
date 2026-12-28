@@ -34,7 +34,7 @@ public:
     gfx::ImagePtr image(Img img) const { return images_[static_cast<std::size_t>(img)]; }
     // DGROUP:0x500a, the METAL pattern brush (null before load()) (M3 s2 fixer: the radar's
     // brush 3), lent: the canvas owns it. The radar binds it into the wave's blitter for the
-    // program's life (wave_win32.cpp), so load() makes it once (hooks.cpp ensure_loaded).
+    // program's life (ship_sheets_win32.cpp), so load() makes it once (hooks.cpp ensure_loaded).
     HBRUSH metal_brush() const { return metal_.get(); }
 
     bool has(Img img) const override;

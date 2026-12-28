@@ -284,7 +284,7 @@ BreakSource ProgramCollideHost::break_source(int pool, int rec) {
 }
 
 // The break-up's links (effects.h EffectLinks); EffectLinks::fragment_dc is the HUD's
-// (src/hud/wave_win32.cpp, g_fragment_dc).
+// (src/hud/wave_win32.cpp, WaveDrawing::fragment_dc).
 void bind_effect_links() {
     EffectLinks& l = effect_links(current());
     l.break_source = [](int pool, int rec) {

@@ -37,7 +37,7 @@ void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& small
 // The seg9:0x22b4 graphics chain as the port has it: seg10:0x3a2e (build_rock_images), the gate
 // images seg10:0x3ea2 (seg9:0x26e5) and the wave's brush tables (create_wave_brushes) into the
 // World's wave_graphics [DESIGN: one call for the chain's images] (M3 s4 DRAW). The integration's
-// load (src/hud/wave_win32.cpp load_wave_resources) calls it. The chain also loads the explosion
+// load (src/hud/ship_sheets_win32.cpp load_wave_resources) calls it. The chain also loads the explosion
 // images seg10:0x5102 (effects.h build_effect_images) with `enhance`, INI `Enhance`
 // (DGROUP:0x8fe8, 1 by default, formats.md) (M4 s1 DEATH).
 // `size_level` is DGROUP:0x9156, which each builder's own seg10:0x6308 reads (M4 s8 SIZE-SITES).

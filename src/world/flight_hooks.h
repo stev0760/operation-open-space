@@ -104,7 +104,7 @@ RepairState& repair_state();
 void repair_tick();
 
 // The Size change on the program's World (world/rescale.h) (M4 s8 integrate): the program's
-// RescaleHost (src/hud/wave_win32.cpp, the image table, the Blitter and the builders); null:
+// RescaleHost (src/hud/rescale_host_win32.cpp, the image table, the Blitter and the builders); null:
 // Ctrl +/- and the reread log once. The key switch's Ctrl +/- (seg11:0x7207, seg11:0x7266) runs
 // seg10:0x9a2a through it, the wave frame's DGROUP:0x103c path (seg7:0xb7a) and the dialogs'
 // callers (seg10:0x7f58, seg10:0x8409) run seg10:0x7f88 through program_size_reread.

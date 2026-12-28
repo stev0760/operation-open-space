@@ -183,7 +183,7 @@ public:
     virtual void wing_cut(int i, int wing) { (void)i, (void)wing; }
     // seg10:0x18b0(a, b, c, mirror, cls), the hazard image: returns the word stored at
     // DGROUP:0x3d6e + 0x34j. The program's host runs hazard_images.h build_hazard_image
-    // (hud/wave_win32.cpp); the default, with no drawing side, logs once and returns `keep` (the
+    // (hud/ship_sheets_win32.cpp); the default, with no drawing side, logs once and returns `keep` (the
     // word unchanged).
     virtual std::int16_t hazard_image(std::int16_t a, std::int16_t b, std::int16_t c, int mirror,
                                       int cls, std::int16_t keep);

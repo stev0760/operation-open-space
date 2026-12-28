@@ -1,8 +1,8 @@
 // The drawing side of the icon effects (world/icon_effects.h IconPlan; M4 stage 5, track ICONS):
 // the strip DGROUP:0x3a02 (slot 13), the icons' own flame images DGROUP:0x3a04 + 2i (slots
 // 14 ... 21, (5S + 6g) × (2g + S)) and the backup DGROUP:0x3a28 (slot 32, 32·DGROUP:0x92ec ×
-// 32), on the wave's Blitter and the image table DGROUP:0x39e8 (src/hud/wave_win32.cpp g_blit,
-// g_images). The images live in the table's slots, so the icon mover's sprite (seg8:0xb76 from
+// 32), on the wave's Blitter and the image table DGROUP:0x39e8 (src/hud/wave_drawing_win32.h
+// WaveDrawing). The images live in the table's slots, so the icon mover's sprite (seg8:0xb76 from
 // slot 14 + i, icon_mover.cpp) and the column and target pictures (world.h slot_image) find them.
 //
 // Graphics 230 (the flames) and 360 (the overlays) load through Blitter::load_graphic(id, 0, −1)
@@ -32,9 +32,9 @@ public:
     std::function<void(const world::CrackPlan&)> crack;
     // A part not ported, logged once by the caller's facility.
     std::function<void(const std::string& what, const char* address)> todo;
-    // The strip's new DC after strip_rescale (the program's copies of DGROUP:0x3a02: wave_win32.cpp
-    // g_draw.strip_dc and the strip image the column reads) [DESIGN ADR 0016 decision 3]; unset,
-    // only the table's slot 13 holds it.
+    // The strip's new DC after strip_rescale (the program's copies of DGROUP:0x3a02:
+    // WaveDrawing::draw.strip_dc and the strip image the column reads) [DESIGN ADR 0016 decision 3];
+    // unset, only the table's slot 13 holds it.
     std::function<void(world::DcId)> strip_rescaled;
 
     void draw(const world::IconPlan& p);

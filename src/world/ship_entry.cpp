@@ -128,7 +128,7 @@ PlacedSheet ship_sheet_build(PlaceSheetCtx& c, int i, bool due) {
         o.src_dc = static_cast<std::int16_t>(c.images[static_cast<std::size_t>(slot)]);
     }
     // seg14:0x11a8's tail [BYTES seg14:0x13f3-0x1425], after every path as the player's
-    // placement runs it (src/hud/wave_win32.cpp build_player_sheet) [DESIGN].
+    // placement runs it (src/hud/ship_sheets_win32.cpp build_player_sheet) [DESIGN].
     r.weapon_sheets = build_weapon_sheets(w, c.out, c.images, w.pools, c.words, s,
                                           weapon_sheet_sel(c.quick, c.state, w.frames), w.size, c.render, c.anim4);
     return r;

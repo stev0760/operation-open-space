@@ -158,7 +158,7 @@ inline void reset_collide_wave(CollideGlobals& c) { c.orientation = 0; }
 // nine slots reads zeros [DESIGN].
 ShotSlotView shot_view(const World& w, int k);
 // The weapon table's word DGROUP:0x2f54 + 0x50·w + off, from the World's mutable copy missile.h
-// missile_state().words, filled from hud::WeaponTable at the load (src/hud/wave_win32.cpp).
+// missile_state().words, filled from hud::WeaponTable at the load (src/hud/ship_sheets_win32.cpp).
 std::int16_t weapon_word(const World& world, int w, int off);
 
 // seg7:0x233c's crack overlay (M4 s2 GUN) [BYTES seg7:0x23cf-0x24a1]: two BitBlts onto the

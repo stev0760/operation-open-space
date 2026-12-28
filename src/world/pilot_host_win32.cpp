@@ -339,7 +339,7 @@ void bind_pilot_links() {
 // seg13:0xadbe's program side (callin.h CallInLinks, ENTRY binding 1): the sounds, the music, the
 // messages, the team words, DGROUP:0x3824, 0x2384, 0x1e50, 0x1e68, 0xa163 and the pilots' one
 // DGROUP:0x964c / 0x8e2c (pilot.h PilotGlobals). The roster build is the drawing side's
-// (src/hud/wave_win32.cpp).
+// (src/hud/roster_host_win32.cpp).
 void bind_callin_links() {
     CallInLinks& cl = callin_links(current());
     cl.play = [](int id) { rt().h().play(id); };                                                  // seg10:0x744c

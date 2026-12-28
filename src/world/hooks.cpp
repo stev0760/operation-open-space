@@ -110,7 +110,7 @@ namespace {
 void ship_setup_player_only(World& w);
 
 // seg14:0x3eda, seg14:0x0(-1), seg14:0x4074 at seg9:0x6624 [BYTES seg9:0x6883 seg9:0x688a
-// seg9:0x6890]: the whole roster through the program's RosterHost (src/hud wave_win32.cpp,
+// seg9:0x6890]: the whole roster through the program's RosterHost (src/hud roster_host_win32.cpp,
 // roster_build.h build_wave_roster) (M5 s3 integrate, ROSTER binding 1). Without the drawing side
 // or the game files, the player alone as before (ship_setup_player_only).
 void ship_setup_player(World& w) {

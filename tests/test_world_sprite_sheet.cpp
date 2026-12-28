@@ -483,7 +483,7 @@ is::gfx::PalHandle wave_palette(is::assets::AssetStore& store, is::gfx::PaletteM
     return pal;
 }
 
-// The player's request as src/hud/wave_win32.cpp build_player_sheet makes it, Size 1.
+// The player's request as src/hud/ship_sheets_win32.cpp build_player_sheet makes it, Size 1.
 SheetRequest player_request(const is::fmt::ShipRecord& shp, const is::fmt::BodyRecord& body,
                             ShipRecord& ship) {
     const is::world::FlightDesign d = flight_design(shp.thruster, shp.armor, body.strength_base,

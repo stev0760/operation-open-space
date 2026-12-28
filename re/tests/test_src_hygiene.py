@@ -438,7 +438,9 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/formats/ships.cpp": "byte_07 byte_08 byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f word_15 word_17",
         "src/formats/ships.h": "byte_07 byte_08 byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f word_15 word_17",
         "src/hud/hooks.cpp": "byte_07 byte_08 byte_19 byte_1a",
-        "src/hud/wave_win32.cpp": "byte_07 byte_08 byte_19",
+        "src/hud/rescale_host_win32.cpp": "byte_19",
+        "src/hud/roster_host_win32.cpp": "byte_07 byte_08 byte_19",
+        "src/hud/ship_sheets_win32.cpp": "byte_07 byte_08 byte_19",
         "src/world/hooks.cpp": "byte_1a byte_1c byte_1d byte_1e byte_1f",
         "src/world/rating.cpp": "byte_1d",
         "src/world/roster_build.cpp": "byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f",
@@ -543,7 +545,6 @@ _WIRING = ("a wiring file with its state at file scope: split by subject once th
            "(docs/PLAN.md, maintainability pass, step 6)")
 LONG_FILES_ALLOWED = {
     ("src/hud/hooks.cpp", "lines"): _WIRING,
-    ("src/hud/wave_win32.cpp", "lines"): _WIRING,
 }
 
 
@@ -570,7 +571,6 @@ _WIRING_STATE = ("wiring that installs a window's state held at file scope: spli
                  "(docs/PLAN.md, maintainability pass, step 6)")
 LONG_BODIES_ALLOWED = {
     ("src/hud/hooks.cpp", "install_hud_hooks"): _WIRING_STATE,
-    ("src/hud/wave_win32.cpp", "install_wave"): _WIRING_STATE,
 }
 
 

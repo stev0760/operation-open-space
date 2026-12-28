@@ -58,8 +58,8 @@ void visibility(Pools& pools, const ViewState& view, VisibilityGlobals& g, shell
 
 // The program's visibility list DGROUP:0x507c / 0x50e0, for the routines later in the frame that
 // walk it (the gate test seg12:0x1f7a, update.h): registered once by the program
-// (src/hud/wave_win32.cpp registers its static); null until then. visibility() does not set it,
-// so no caller's local is remembered [DESIGN] (M3 s4 fixer).
+// (src/hud/wave_win32.cpp registers WaveDrawing::visible); null until then. visibility() does not
+// set it, so no caller's local is remembered [DESIGN] (M3 s4 fixer).
 const VisibilityGlobals* last_visibility(const World& w);
 void set_last_visibility(World& w, const VisibilityGlobals* g);
 

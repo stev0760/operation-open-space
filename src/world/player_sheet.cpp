@@ -811,7 +811,7 @@ void build_sheet_program(World& w, int i) {
     const SheetRequest* rq = sheet_request(w, i);
     if (!out || !im || !rq || !sprite_links(w).render || !ship_ok(i) || i >= w.pools.records(w.roles.ships)) {
         // The wave set-up's seg16:0x3784(i, 1) reaches it before the placement's first build
-        // (src/hud/wave_win32.cpp build_player_sheet stands for seg14:0x0's build) [DESIGN].
+        // (src/hud/ship_sheets_win32.cpp build_player_sheet stands for seg14:0x0's build) [DESIGN].
         sheet_todo(w, "seg16:0x3468(i, 3)'s seg14:0x11a8 before the first build or without the drawing side",
                    "seg14:0x11a8");
         return;

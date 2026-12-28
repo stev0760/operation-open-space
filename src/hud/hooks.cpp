@@ -99,7 +99,7 @@ std::unique_ptr<GdiCanvas> g_canvas;
 struct PlayerDesign {
     bool found = false;
     DesignPanels panels;
-    fmt::ShipRecord shp;   // the two records, for the player's sheet (wave_win32.cpp, M5 s1 SPRITE)
+    fmt::ShipRecord shp;   // the two records, for the player's sheet (ship_sheets_win32.cpp, M5 s1 SPRITE)
     fmt::BodyRecord body;
 };
 PlayerDesign g_design;
@@ -847,7 +847,7 @@ namespace {
 // (s2-display-verify.md claims 14-16) [BYTES seg10:0x53e3-0x5409 seg10:0x5426-0x5461]
 // [OPEN: a stop-gap that duplicates seg10:0x533a; links().weapon_sheet_slot is bound to the
 // world's W(w)-4 (wave_win32.cpp), so it runs only for a weapon the sheet build skipped]. W(w)+0x06 = 4's
-// loader seg10:0x4412 is wave_win32.cpp anim4_sheet (M4 s5 WEAPONS): this stop-gap reaches it only
+// loader seg10:0x4412 is ship_sheets_win32.cpp anim4_sheet (M4 s5 WEAPONS): this stop-gap reaches it only
 // for a weapon the world gave no slot. The quick renderer (sel = 1) is [OPEN]; so is
 // seg10:0x6308's rescale at Size 0.
 gfx::ImagePtr weapon_sheet(const WeaponTable& t, int wpn, const WeaponPicture& p, int size_level) {

@@ -26,14 +26,14 @@ void install_wave(app::App& app);
 // call does nothing.
 void release_wave();
 // seg9:0x22b4's rock images and seg11:0x0's radar part, once the surface exists (the HUD's
-// state-1 entry calls it after seg11:0x0's HUD loads).
+// state-1 entry calls it after seg11:0x0's HUD loads) (ship_sheets_win32.cpp).
 void load_wave_resources();
 // The visible list of the last visibility pass: DGROUP:0x507c / DGROUP:0x50e0, DGROUP:0x9146
 // entries, as sign-extended (pool, record) pairs (seg13:0x2206's input).
 std::vector<std::pair<int, int>> wave_visible();
 // The player's design words the panels read (src/hud/hooks.cpp), re-read at each wave start.
 void refresh_player_design();
-// Inside seg14:0x0's per-ship loop on the program's RosterHost (wave_win32.cpp): the purchase
+// Inside seg14:0x0's per-ship loop on the program's RosterHost (roster_host_win32.cpp): the purchase
 // pass's seg14:0x11a8 is the host's own sheet build then (M5 s3 integrate).
 bool roster_building();
 }  // namespace is::hud

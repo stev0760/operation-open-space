@@ -653,9 +653,9 @@ const RosterRecord* roster_of(const World& w, int i);
 // frame's FlightCtx (M5 s2 BRIEFING).
 void briefing_flame(World& w, int on, int i);
 
-// The image table DGROUP:0x39e8 as the drawing side keeps it (src/hud/wave_win32.cpp g_images on
-// its GdiBlitter): the image behind slot n, null when the slot is empty or no source is set. The
-// briefing's phase 11 reads the ships' sheets, slots 0x28 + i, through it [BYTES
+// The image table DGROUP:0x39e8 as the drawing side keeps it (src/hud/wave_drawing_win32.h
+// WaveDrawing::images on its GdiBlitter): the image behind slot n, null when the slot is empty or no
+// source is set. The briefing's phase 11 reads the ships' sheets, slots 0x28 + i, through it [BYTES
 // seg17:0x2109-0x211a] (M5 s2 BRIEFING).
 void set_slot_images(World& w, std::function<std::shared_ptr<gfx::Surface>(int slot)> f);
 std::shared_ptr<gfx::Surface> slot_image(const World& w, int slot);

@@ -228,7 +228,7 @@ struct EffectCtx {
 //    0x1c·rec), pool 4 slot 4 (DGROUP:0x39f0), any other pool none;
 //  - release(dc): SelectObject back and DeleteDC of an owned source [BYTES seg7:0x3015-0x3039];
 //  - fragment_dc(r): the DC of pool-1 record r's bitmap DGROUP:0x4e94 + 2r (the HUD's
-//    g_fragment_dc, src/hud/wave_win32.cpp), kDcNone for none.
+//    WaveDrawing::fragment_dc, src/hud/wave_drawing_win32.h), kDcNone for none.
 struct EffectLinks {
     std::function<BreakSource(int pool, int rec)> break_source;
     std::function<void(DcId dc)> release;

@@ -273,7 +273,7 @@ TEST_CASE("flame: TRANSFORMER's flame against the wave-0001 oracle (golden)") {
     world::FlameStrip st;
     world::flame_strip_create(st, f);
     world::build_flame_strip(st, fh, 0, px, size, gap, d, a, 1);
-    // The game's path (src/hud/wave_win32.cpp build_player_sheet): ship_flame_after_sheet derives
+    // The game's path (src/hud/ship_sheets_win32.cpp build_player_sheet): ship_flame_after_sheet derives
     // the anchors' sides from SheetBuild::side and gives the same strip (review L10).
     {
         world::SheetBuild wb;

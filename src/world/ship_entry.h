@@ -71,7 +71,7 @@ struct PlacedSheet {
     int weapon_sheets = 0; // seg10:0x533a slots filled
     // Design word +0x04 (DGROUP:0x96d6 + 0xad·n) from BOD +0x19 and the raw side, one more at Size
     // 0 for an odd side [BYTES seg14:0xbb5-0xbc2 seg14:0xc42-0xc68] (flame_radius_word); for the
-    // caller's table (src/hud/wave_win32.cpp g_flame_radius).
+    // caller's table (src/hud/wave_drawing_win32.h WaveDrawing::flame_radius).
     bool has_flame_radius = false;
     std::int16_t flame_radius = 0;
 };
