@@ -6,7 +6,7 @@
 //   targeting display DGROUP:0xa7c is 0 (command 0xf0, ctx 0) and F2 (command 0x100, ctx 0)
 //   [BYTES seg2:0x1552 seg2:0x1566 seg2:0x1574 seg2:0x157a];
 // - the Navigation window's Help button 0x70 (ctx 5, General) [BYTES seg6:0x2379].
-// Win32 only.
+// Win32 only: src/help/hooks.cpp defines it.
 #pragma once
 
 #include <cstdint>

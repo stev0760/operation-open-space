@@ -16,7 +16,7 @@
 #include "base/dialog_door.h"
 #include "formats/bytes.h"
 #include "help/export.h"
-#include "help/help.h"
+#include "help/help_win32.h"
 
 namespace is::help {
 

@@ -26,7 +26,7 @@
 #include "dialogs/dialogs_win32.h"
 #include "dialogs/save_game.h"
 #include "dialogs/save_game_win32.h"
-#include "help/help.h"
+#include "help/help_win32.h"
 #include "formats/bytes.h"
 #include "formats/res16.h"
 #include "gfx/gfx_win32.h"
