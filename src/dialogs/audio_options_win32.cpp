@@ -25,7 +25,11 @@ INT_PTR CALLBACK options_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     if (!d) return FALSE;
     try {  // no exception may unwind through user32's frames [DESIGN]
         return d->handle(h, msg, w, l);
+    } catch (const std::exception& x) {
+        d->log_exception(x.what());
     } catch (...) {
+        // Ignored: all the port throws is a std::exception, logged above. This only keeps anything
+        // else out of user32's frames.
     }
     return FALSE;
 }

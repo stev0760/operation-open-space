@@ -6,9 +6,8 @@
 # release of clang-tidy brings its new checks along; of modernize and readability only the checks
 # that find faults are taken. What is left out finds matters of taste, or fires on what the port
 # does on purpose (the original's wraps, its repeated branches), or does not follow a test's
-# REQUIRE. bugprone-empty-catch is out for one finding that is right: options_proc in
-# src/dialogs/audio_options_win32.cpp drops an exception without a line in the log. Every other
-# empty handler says why nothing is done there, in a comment that starts with "Ignored:".
+# REQUIRE. An empty handler says why nothing is done there, in a comment that starts with
+# "Ignored:" (bugprone-empty-catch takes that keyword as the reason).
 Checks: >-
   -*,
   clang-diagnostic-*,
@@ -18,7 +17,6 @@ Checks: >-
   bugprone-*,
   -bugprone-branch-clone,
   -bugprone-easily-swappable-parameters,
-  -bugprone-empty-catch,
   -bugprone-implicit-widening-of-multiplication-result,
   -bugprone-misplaced-widening-cast,
   -bugprone-narrowing-conversions,

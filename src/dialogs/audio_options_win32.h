@@ -78,6 +78,12 @@ public:
     void* open_modeless() override { return create_modeless(); }
     INT_PTR handle(HWND h, UINT msg, WPARAM w, LPARAM l);
 
+    // An exception the dialog procedure caught, into the program's log (the procedure lets none
+    // through user32's frames).
+    void log_exception(const std::string& what) {
+        if (env_.todo) env_.todo("options dialog exception: " + what, "ISPACE.DLL seg10");
+    }
+
 protected:
     virtual void init() = 0;
     virtual void command(int id) = 0;
