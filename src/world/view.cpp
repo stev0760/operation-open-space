@@ -8,9 +8,6 @@
 
 namespace is::world {
 
-namespace {
-
-}  // namespace
 
 // seg8:0x0 [BYTES seg8:0x14-0x62 seg8:0x3a7-0x757]
 void recentre(ViewState& v, const ViewInputs& in) {

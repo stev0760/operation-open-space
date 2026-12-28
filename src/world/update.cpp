@@ -43,9 +43,6 @@ const char* mover_address(Mover m) {
     return "?";
 }
 
-namespace {
-
-}  // namespace
 
 // seg8:0x9464 and seg8:0x9564, the defenders' launch and its warning on the frame's World
 // (defenders.h); wave_pass holds a FrameScope, so frame_ctx is set (M5 s5).

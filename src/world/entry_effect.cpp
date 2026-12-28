@@ -8,9 +8,6 @@
 
 namespace is::world {
 
-namespace {
-
-}  // namespace
 
 void clear_entries(EntryTable& t) {
     for (EntrySlot& s : t) s = EntrySlot{};
