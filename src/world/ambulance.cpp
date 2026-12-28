@@ -126,8 +126,15 @@ std::int16_t ambulance_call(AmbulanceCtx& c, int ship) {
     }
     // The placement: post `pick` of pool 8 + (480, -extent), 16-bit (core.md "Placement")
     // [BYTES seg16:0xc75-0xcdf].
+    // A gate whose post pool 8 does not hold reads a zero record and logs once
+    // [DESIGN ADR 0016 decision 2] (the original reads past the block).
+    const bool post_held = rec_ok(p, kPoolGatePosts, pick);
+    if (!post_held) {
+        static LogOnce once;
+        guard_todo(once, "the ambulance's gate post outside pool 8 reads a zero record", "seg16:0xc75");
+    }
     const ObjectRecord& post =
-        rec_ok(p, kPoolGatePosts, pick) ? p.rec(kPoolGatePosts, pick) : guard_scratch(w).ambulance_object;
+        post_held ? p.rec(kPoolGatePosts, pick) : (guard_scratch(w).ambulance_object = ObjectRecord{});
     A.x = add16(post.x, 480);
     A.y = sub16(post.y, A.extent);
     A.on_screen = 0;

@@ -223,7 +223,7 @@ TEST_CASE("ambulance: the placement at the nearest gate") {
     CHECK(one.A().y == 13920 - 320);
 }
 
-TEST_CASE("ambulance: the placement at a gate without a post reads the scratch record, and does not zero it") {
+TEST_CASE("ambulance: the placement at a gate without a post reads a zero record [DESIGN ADR 0016 decision 2]") {
     // Gate 6's centre (pool 12 record 12) is nearest; pool 8 holds no record 12.
     const auto placed = [](Rig& r) {
         r.w.gates = 7;
@@ -235,13 +235,13 @@ TEST_CASE("ambulance: the placement at a gate without a post reads the scratch r
     };
     Rig r;
     CHECK(placed(r) == std::array<int, 2>{480, -320});
-    // Another access may have left the record written. ADR 0016 decision 2 asks for 0 here too; no
-    // routine of the port writes the two words the placement reads.
+    // What another access left in the scratch record is not read: the placement zeroes it first.
     Rig left;
     ObjectRecord& scratch = guard_scratch(left.w).ambulance_object;
     scratch.x = 1000, scratch.y = 2000;
-    CHECK(placed(left) == std::array<int, 2>{1480, 1680});
-    CHECK(scratch.x == 1000);
+    CHECK(placed(left) == std::array<int, 2>{480, -320});
+    CHECK(scratch.x == 0);
+    CHECK(scratch.y == 0);
 }
 
 TEST_CASE("ambulance: the approach divides v by 3 below 120 cells and stops below 10") {

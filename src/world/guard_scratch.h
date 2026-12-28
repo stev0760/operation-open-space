@@ -16,7 +16,7 @@ namespace is::world {
 // one, and not one for each type: two references can be held at the same time, and a write through
 // one must not show in the other.
 struct GuardScratch {
-    ObjectRecord ambulance_object{};  // ambulance.cpp; the placement without a gate post reads it as it was left
+    ObjectRecord ambulance_object{};  // ambulance.cpp
     ShipRecord ambulance_ship{};      // ambulance.cpp
     ObjectRecord contact_object{};    // collide.h obj
     ShipRecord contact_ship{};        // collide.h ship_at
