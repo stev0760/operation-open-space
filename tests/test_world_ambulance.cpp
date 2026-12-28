@@ -347,6 +347,45 @@ TEST_CASE("ambulance: the pickup, the lift and the deadlines of states 1 to 4") 
     CHECK(r.w.amb_state == 4);
 }
 
+// The original's run core-0013: the CLOAK key while the ambulance takes the ship in (states 2 and
+// 3) sends the ambulance home in state 9, where it stays at its place for as long as watched (130
+// s), its `fixed` byte set at the pickup; the ship stays marked as held and no deadline is armed.
+// Another call recovers.
+TEST_CASE("ambulance: a ship that vanishes during the pickup leaves the ambulance in state 9 at its place [ORACLE core-0013]") {
+    Rig r;
+    r.w.amb_state = 1;
+    r.w.served_ship = 0;
+    ObjectRecord& A = r.A();
+    A.state = 0;
+    A.mass = 100;
+    A.x = r.S().x + 160, A.y = r.S().y;
+    r.a.dist = 20;
+    r.a.tick = 7;
+    r.w.ships[0].alive = 0;  // taken without turning, as in the pickup's case above
+    r.step();
+    REQUIRE(r.w.amb_state == 2);
+    REQUIRE(A.fixed == 1);
+    REQUIRE(r.w.ships[0].held_by_ambulance == 1);
+    r.S().vanish_state = 1;  // the ship's own vanish, as the CLOAK key starts it (byte +0x2e = 1)
+    r.step();
+    CHECK(r.w.amb_state == 9);
+    const std::int16_t x = A.x, y = A.y;
+    for (int k = 0; k < 400; ++k) r.step();
+    INFO("A at ", A.x, ", ", A.y, " from ", x, ", ", y, "; state ", r.w.amb_state, ", dist ", r.a.dist);
+    CHECK(r.w.amb_state == 9);
+    CHECK(A.x == x);
+    CHECK(A.y == y);
+    CHECK(A.fixed == 1);
+    CHECK(r.w.served_ship == 0);
+    CHECK(r.w.ships[0].held_by_ambulance == 1);
+    CHECK(r.w.visit_due == 0);
+    // The ship is back (the cloak dropped) and the player calls again: seg16:0xb4e accepts.
+    r.S().vanish_state = 0;
+    AmbulanceCtx again = r.ctx();
+    CHECK(ambulance_call(again, 0) == 1);
+    CHECK(r.w.amb_state == 0);
+}
+
 TEST_CASE("ambulance: the abort sends states 1 and 2 back to the approach") {
     Rig r;
     r.w.amb_state = 2;

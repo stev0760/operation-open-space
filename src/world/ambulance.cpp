@@ -604,6 +604,10 @@ void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
         if (A.alt_dc == 0) h.buffer(kAmb, 0);
         break;
     case 9:  // the return (claim 25) [BYTES seg16:0x5b2-0x5d6]
+        // After a ship lost in states 2 or 3 A is still `fixed` (set at the pickup), so it stays
+        // at its place in this state until the next call, with the ship still marked as held:
+        // the original does the same [ORACLE core-0013]. Kept as it is [DESIGN]: a quirk of the
+        // original that it survives.
         a.busy = 0;
         // DGROUP:0x9e4b is last frame's here; the 1200 of the gone test delays the park by a frame.
         if ((A.on_screen == 0 && a.dist < 200) || a.dist < 110) ambulance_park(c);  // seg16:0x8a0 [BYTES seg16:0x5d3]

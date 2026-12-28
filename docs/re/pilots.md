@@ -928,7 +928,7 @@ Facts of the routines above that the sections leave out.
 ##### Key decode (seg11:0x6b64)
 - In the demo (DGROUP:0x95bc = 0) only VK 0x6b, 0x6d, 'W', 0xbd and 0xbb reach the switch, so no command key works in the demo [BYTES seg11:0x6e19-0x6e3e].
 - H with neither Ctrl nor Alt, in a player game, calls the ambulance. When seg16:0xb4e(P) ≠ 0 it sends seg3:0x6ec(P, 7, 0, 7). Otherwise it sends 0x84 when P's +0xdc + +0xce < −300, else 8 [BYTES seg11:0x6f9c-0x6fe5].
-- Ctrl+Alt+E runs seg13:0x9f3e(P) and then the Alt+E defender loop. Ctrl+F ignores Alt. Ctrl+Alt+X calls seg16:0x8e4(P, DGROUP:0x9324); Ctrl+X alone does nothing [BYTES seg11:0x70a5-0x70b9 seg11:0x6f3a-0x6f55].
+- Ctrl+Alt+E runs seg13:0x9f3e(P) and then the Alt+E defender loop. Ctrl+F ignores Alt. Ctrl+Alt+X calls seg16:0x8e4(P, DGROUP:0x9324); Ctrl+X alone does nothing [BYTES seg11:0x70a5-0x70b9 seg11:0x6f3a-0x6f55]. Under Wine a Ctrl+Alt+X typed through the X server does not reach this handler: `TranslateAccelerator` takes the X for MAINACCEL's character entry Alt+X and sends the Exit Game command, so the exit box opens; a WM_KEYDOWN 'X' that reaches the window while Ctrl and Alt are held self destructs the ship. [ORACLE gameover-0001] Whether Windows matches that entry while Ctrl is also down is [OPEN].
 
 ##### seg13:0x81c2 (help)
 - It calls seg13:0x4eec(c, 15) after the cooldown store. For each scored candidate it calls seg13:0x4eec(c, 20), and seg13:0x4eec(j, 40) when c = P; these run before the team-7 and Strategy tests [BYTES seg13:0x821e seg13:0x8481-0x84a0].
