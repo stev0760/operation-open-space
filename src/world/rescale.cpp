@@ -11,6 +11,8 @@
 #include "world/design_words.h"
 #include "world/hazard_blocks.h"
 #include "world/missile.h"
+#include "world/player_sheet.h"
+#include "world/record_checks.h"
 
 namespace is::world {
 
@@ -112,6 +114,19 @@ void free_image_slot(Blitter& out, ImageSlotTable& images, int slot) {
     out.delete_image(d);
     d = kDcNone;  // [BYTES seg10:0x5f5 seg10:0x60b]
 }
+
+namespace {
+
+// A ship's image slot freed by the rescale. The slot cache's copies under its DC go with the
+// image: the cache hears of a release only through its own free(), and a later image may get the
+// same id [DESIGN].
+void free_ship_image_slot(World& w, Blitter& out, ImageSlotTable& images, int ship) {
+    if (!ship_ok(ship)) return;
+    ship_slot_cache(w).forget(image_slot(images, kShipImageSlotBase + ship));
+    free_image_slot(out, images, kShipImageSlotBase + ship);
+}
+
+}  // namespace
 
 DcId rescale_image(Blitter& out, ImageSlotTable& images, int slot, DcId bitmap, int mode,
                    int size_level, std::int16_t& small_rocks_aliased) {
@@ -349,7 +364,7 @@ void redraw_ship_sheets(World& w, RescaleHost& h, const RescalePass& pass) {
             guard_todo(g_once_ship, "a ship index outside the ship records", "seg10:0x9db8");  // [DESIGN ADR 0016 decision 2]
             break;
         }
-        if (pass.drawing) free_image_slot(*pass.out, *pass.images, kShipImageSlotBase + i);  // [BYTES seg10:0x9db8-0x9dc6]
+        if (pass.drawing) free_ship_image_slot(w, *pass.out, *pass.images, i);  // [BYTES seg10:0x9db8-0x9dc6]
         ShipRecord& s = w.ship(i);
         // The wing bytes before the render, `cbw` [BYTES seg10:0x9dc9-0x9ddb].
         const std::int16_t wing0 = s8(s.wing0), wing1 = s8(s.wing1);
@@ -633,6 +648,8 @@ void load_size_reread(World& w, RescaleHost& h) {
         Blitter* out = h.blitter();
         ImageSlotTable* images = h.images();
         if (out != nullptr && images != nullptr) {
+            // The ships' slots 0x28 ... 0x2f are among them: the slot cache drops their copies.
+            for (int j = 0; j < kShipCount; ++j) ship_slot_cache(w).forget(image_slot(*images, kShipImageSlotBase + j));
             for (int k = 0; k < 0x3a; ++k) free_image_slot(*out, *images, k);
             h.slots_freed();
         }

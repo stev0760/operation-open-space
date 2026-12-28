@@ -568,6 +568,27 @@ TEST_CASE("ship entry: the waiting ships come in 5000 ms apart in slot order, an
 
 // ---- RosterHost's image-slot side (player_sheet.h ShipSlotCache) in roster_build.cpp's order
 
+TEST_CASE("ship slots: a DC the cache is told to forget gives a later slot under the same id no copies") {
+    ImageSlotTable images{};
+    World w;
+    ShipSlotCache& cache = ship_slot_cache(w);
+    SheetPixels a;
+    a.w = 1;
+    a.h = 1;
+    a.index = {7};
+    images[kShipImageSlotBase + 1] = 0x601;
+    set_sheet_copy(w, 1, a);
+    CHECK(cache.words(w, images, 1) == 0x601);  // the copies of slot 1 are kept under 0x601
+    // The rescale deletes the image without the cache's free(): rescale.cpp tells it to forget.
+    cache.forget(0x601);
+    images[kShipImageSlotBase + 1] = kDcNone;
+    // A later image gets the id 0x601 and goes to slot 2: nothing of the old sheet comes with it.
+    cache.set_words(w, images, 2, 0x601);
+    CHECK(images[kShipImageSlotBase + 2] == 0x601);
+    CHECK(sheet_copy(w, 2) == nullptr);
+    cache.forget(kDcNone);  // no DC: nothing happens
+}
+
 TEST_CASE("ship slots: the cache moves a kept ship's copies with its DC, in seg14:0x0's call order") {
     RecordingBlitter out;
     ImageSlotTable images{};

@@ -287,6 +287,9 @@ public:
     std::uint16_t words(const World& w, const ImageSlotTable& images, int j);
     void set_words(World& w, ImageSlotTable& images, int k, std::uint16_t dc);
     void free(World& w, Blitter& out, ImageSlotTable& images, int j);
+    // The copies kept under `dc` are dropped: its image is deleted by a caller that does not go
+    // through free() (the rescale), and a later image may get the same id [DESIGN].
+    void forget(std::uint16_t dc);
 
 private:
     struct Copies {

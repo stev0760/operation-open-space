@@ -689,6 +689,10 @@ void ShipSlotCache::free(World& w, Blitter& out, ImageSlotTable& images, int j) 
     if (!ship_ok(j)) return;
     const std::uint16_t dc = images[static_cast<std::size_t>(kShipImageSlotBase + j)];
     free_ship_slot(w, out, images, j);  // seg10:0x1eb6 [BYTES seg10:0x1eb6-0x1f2e]
+    forget(dc);
+}
+
+void ShipSlotCache::forget(std::uint16_t dc) {
     if (dc == kDcNone) return;
     for (std::size_t n = 0; n < by_dc_.size(); ++n)
         if (by_dc_[n].dc == dc) {
