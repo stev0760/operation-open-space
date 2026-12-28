@@ -605,7 +605,7 @@ TEST_CASE("fuel balls: an entry outside the 11 reads 0 and loses its writes [DES
     for (std::size_t k = 0; k < c.pool5.size(); ++k) CHECK(c.pool5[k].life == static_cast<std::int16_t>(k + 1));
 }
 
-TEST_CASE("fuel balls: the tables' 11 entries: no ball past them (ruling R2) [DESIGN ADR 0016]") {
+TEST_CASE("fuel balls: the tables' 11 entries: no ball past them [DESIGN ADR 0016]") {
     GuardLog log;
     BallRig r;
     r.w.detail = 20;  // a hand-edited Detail: the cap 44

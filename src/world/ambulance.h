@@ -197,7 +197,7 @@ struct AmbulanceLinks {
     std::function<void(int pool, int rec)> buffer_free;              // seg12:0x26a4
     std::function<void(int mode, int pool, int rec)> effect;         // seg7:0x13b2
     std::function<void(int recipient, int pool, int rec, int code)> message;  // seg3:0x6ec
-    std::function<void(int ship, int mode)> purchases;               // seg16:0x3784 (VISIT)
+    std::function<void(int ship, int mode)> purchases;               // seg16:0x3784 (purchases.h)
     std::function<void()> weapon_picture;                            // seg11:0x2f8c
     std::function<void(std::int16_t pr, int kind, int slot, int masked)> draw_sprite;  // seg8:0xb76
     std::function<void(std::int16_t den, std::int16_t num, int o_rec, int o_pool, int s_rec, int s_pool)>

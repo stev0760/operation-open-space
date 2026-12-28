@@ -292,7 +292,7 @@ std::int16_t turn_step(const ShipRecord& s, const ObjectRecord& o, std::int16_t 
 // The control lock-out +0x84 (`cmp dword, now; jb`): passed when it lies before now, unsigned.
 // seg16:0x8e4 sets now + 6000 at death; the tumble ends, the turn keys and the fire poll act
 // only once it has passed [BYTES seg13:0x14b seg11:0x5938 seg11:0x4dba seg16:0xa2d]. The
-// collision tumble of the damage track sets it through set_lockout.
+// collision tumble sets it (collide.cpp).
 inline bool lockout_passed(const ShipRecord& s, std::uint32_t now) { return s.lockout.get() < now; }
 inline void set_lockout(ShipRecord& s, std::uint32_t until) { s.lockout.set(until); }
 

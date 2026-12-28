@@ -180,7 +180,7 @@ struct Rig {
         e.target_cells() = static_cast<std::int16_t>(cells);
     }
     void pass(int k) { move_gun_hazard(c, w, gw, gh, rec(k)); }
-    // The pool-8 mover's head and tail around the gun records (hazards.md 3.6; BLOCKS' port):
+    // The pool-8 mover's head and tail around the gun records (hazards.md 3.6; hazard_blocks.h):
     // the flags, the marks' count, then DGROUP:0x6988 and DGROUP:0x666c after the pass.
     void frame() {
         w.gun_retargeted = 0, w.gun_aimed = 0, w.no_fan_yet = 1;

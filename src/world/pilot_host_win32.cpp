@@ -253,7 +253,7 @@ SteerHost& program_steer_host() { return *rt().steer_host; }
 
 // The player's 1500 ms tick calls (player_tick.h PlayerTickLinks), the attitude change's calls
 // out (relations.h AttitudeOut) and the MISSILE kind-5 aim's relation (missile.h MissileLinks)
-// on the program's World (CONTACT bindings 6-8).
+// on the program's World.
 void bind_pilot_links() {
     PlayerTickLinks& t = player_tick_links(current());
     t.player_estimate = []() -> std::int16_t {  // seg4:0x59bc

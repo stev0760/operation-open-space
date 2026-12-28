@@ -46,6 +46,8 @@ INT_PTR CALLBACK dialog_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     } catch (const std::exception& x) {
         d->todo(std::string("dialog exception: ") + x.what(), "ISPACE.DLL seg10");
     } catch (...) {
+        // Ignored: all the port throws is a std::exception, logged above. This only keeps anything
+        // else out of user32's frames.
     }
     return FALSE;
 }

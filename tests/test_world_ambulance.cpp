@@ -670,7 +670,7 @@ TEST_CASE("ambulance: the steering adds (t·500 - v·40) / mass on frames 0 and 
     CHECK(A.vy == -10);
 }
 
-TEST_CASE("ambulance: DGROUP:0x9e5b / 0x9e5d are the Shop's words (triage D-25)") {
+TEST_CASE("ambulance: DGROUP:0x9e5b / 0x9e5d are the Shop's words") {
     // The pickup writes `served_alive` (seg16:0x441), the visit and the Options dialog read
     // Shop::alive, and seg16:0x3784's dword store (seg16:0x3b07) writes both: one store [DESIGN].
     Shop s;

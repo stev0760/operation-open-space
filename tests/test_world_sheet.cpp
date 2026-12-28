@@ -268,7 +268,7 @@ TEST_CASE("sheet: seg14:0xc84-0xcce cuts the lost wings again in a restored game
     CHECK(zeros == 0);
 }
 
-TEST_CASE("sheet golden: design +0x2a is the body's height, not the SHP tank byte (S1-17)") {
+TEST_CASE("sheet golden: design +0x2a is the body's height, not the SHP tank byte") {
     const char* v = std::getenv("IS_ORIGINAL_DIR");
     if (!v || !*v || !std::filesystem::is_directory(v)) {
         MESSAGE("skipped: IS_ORIGINAL_DIR not available");
@@ -292,7 +292,7 @@ TEST_CASE("sheet golden: design +0x2a is the body's height, not the SHP tank byt
     }
 }
 
-TEST_CASE("sheet: the program's seg14:0x11a8 for seg16:0x3468(i, 3) after a visit (S3-9, A-3)") {
+TEST_CASE("sheet: the program's seg14:0x11a8 for seg16:0x3468(i, 3) after a visit") {
     ShieldRig r;  // ship 0 with a kept request and slot 0x28 = DC 0x50
     r.w.roster.assign(1, RosterRecord{});
     ShipRecord& s = r.w.ship(0);
@@ -323,7 +323,7 @@ TEST_CASE("sheet: the program's seg14:0x11a8 for seg16:0x3468(i, 3) after a visi
     CHECK(todos.size() == 1);
 }
 
-TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the muzzles (M4 s5 fixer)") {
+TEST_CASE("sheet: seg14:0x0's tail writes design +0x2a, +0x00 / +0x02 and the muzzles") {
     // design_half_side: the raw side, +1 at Size 0 when odd, then cwd; sub ax, dx; sar ax, 1
     // [BYTES seg14:0xbb5-0xbc2 seg14:0xc42-0xc54].
     CHECK(design_half_side(33, 1) == 16);

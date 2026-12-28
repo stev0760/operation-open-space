@@ -191,7 +191,7 @@ TEST_CASE("roster: a routine the file does not port logs through the guard log's
     set_guard_todo(nullptr);
     purchase_pass(w, 0, 3);
     set_guard_todo(before);
-    const std::string line = "seg16:0x3784 mode 3 (the VISIT track's purchases) seg16:0x3784";
+    const std::string line = "seg16:0x3784 mode 3 (the purchases) seg16:0x3784";
     CHECK(lines == std::vector<std::string>{line, line});
 }
 
@@ -360,7 +360,7 @@ TEST_CASE("roster: seg9:0x6db0 refuels to the design tank; a computer ship joins
     CHECK(roster_add(w, 1, r.ships.records[2], 2, 7, r.rng) == 7);
 }
 
-TEST_CASE("roster: the sheet's path seg14:0xd1a -> seg16:0x3784 -> seg16:0x3468 (M4 s4, C067)") {
+TEST_CASE("roster: the sheet's path seg14:0xd1a -> seg16:0x3784 -> seg16:0x3468") {
     // world.md Ship sheets, Path: built only when the placement ran seg16:0x3784(i, 1), the
     // new-body flag is 0, and not with design word +0x28 = -1 while the slot holds a DC.
     CHECK(placement_rebuilds_sheet(true, 0, 3, true));

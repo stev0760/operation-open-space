@@ -388,9 +388,8 @@ void start_wave(World& w, SetupHost& h) {
     if (4 < w.score_level && w.handover.demons_gate == 0 && w.kind != 6 && w.kind != 7 &&
         w.edition != 0 && w.edition != 3 && (add16(w.budget_spent, 30) < w.budget || 15 < since)) {
         // The count loop k = 0 ... n - 1 and the chance's second loop k = 1 ... n (one slot later)
-        // [BYTES seg9:0x617d seg9:0x61bb seg9:0x61cf seg9:0x61dd seg9:0x6217 seg9:0x6229], read by
-        // one reading; an independent verifier is still due [OPEN
-        // weapon-slot count].
+        // [BYTES seg9:0x617d seg9:0x61bb seg9:0x61cf seg9:0x61dd seg9:0x6217 seg9:0x6229], read
+        // twice for the port; an independent verifier is still due [OPEN weapon-slot count].
         int16_t heavy = 0;
         const int n = s8(me.slots);
         for (int k = 0; k < n; ++k) {

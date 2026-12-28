@@ -18,19 +18,19 @@ PilotLogOnce pilot_log_once;
 
 // --- PilotHost defaults -------------------------------------------------------------------------
 std::int16_t PilotHost::design_word(int, int) {
-    guard_todo(pilot_log_once.design, "the design table (the roster track's)", "DGROUP:0x96d2");
+    guard_todo(pilot_log_once.design, "the design table", "DGROUP:0x96d2");
     return 0;
 }
 std::int16_t PilotHost::relation(int, int) {
-    guard_todo(pilot_log_once.relation, "the attitude read (the contact track's)", "seg13:0x2688");
+    guard_todo(pilot_log_once.relation, "the attitude read", "seg13:0x2688");
     return 0;
 }
 std::int16_t PilotHost::strength(int, int) {
-    guard_todo(pilot_log_once.strength, "the strength ratio (the contact track's)", "seg4:0x5d9c");
+    guard_todo(pilot_log_once.strength, "the strength ratio", "seg4:0x5d9c");
     return 0;
 }
 std::int16_t PilotHost::team_word(int, int) {
-    guard_todo(pilot_log_once.team, "the team table (stage 4)", "DGROUP:0x3824");
+    guard_todo(pilot_log_once.team, "the team table", "DGROUP:0x3824");
     return 0;
 }
 void PilotHost::message(int, int, int, int) { guard_todo(pilot_log_once.message, "a pilot's message", "seg3:0x6ec"); }
@@ -48,7 +48,7 @@ void PilotHost::weapon_use(int, int, int) { guard_todo(pilot_log_once.wuse, "the
 void PilotHost::thrust(int, int) { guard_todo(pilot_log_once.thrust, "a computer ship's thrust step", "seg11:0x5ab6"); }
 void PilotHost::gun(int) { guard_todo(pilot_log_once.gun, "a computer ship's gun", "seg11:0x4e0a"); }
 std::int16_t PilotHost::call_in(int, int, int) {
-    guard_todo(pilot_log_once.callin, "a call-in (the entry track's)", "seg13:0xadbe");
+    guard_todo(pilot_log_once.callin, "a call-in", "seg13:0xadbe");
     return 0;
 }
 void PilotHost::through_gate(int, int) { guard_todo(pilot_log_once.gate, "an exit through the gate", "seg12:0x2288"); }
@@ -65,12 +65,12 @@ std::int16_t PilotHost::pod_word(int, int) {
 void PilotHost::clear_tallies() {
     guard_todo(pilot_log_once.tallies, "the player's hit tallies DGROUP:0x9680/0x9682/0x8e00/0x8e04", "seg4:0x41ff");
 }
-void PilotHost::reactions(int) { guard_todo(pilot_log_once.reactions, "the reactions to other ships (stage 4)", "seg13:0x7ba2"); }
-void PilotHost::gate_goal(int) { guard_todo(pilot_log_once.gate_goal, "the gate goal (stage 4)", "seg13:0x3678"); }
-void PilotHost::command_report() { guard_todo(pilot_log_once.report, "the command report (stage 4)", "seg13:0xa65a"); }
-void PilotHost::defenders_return(int) { guard_todo(pilot_log_once.defenders_return, "seg13:0x9ae8 (stage 4)", "seg13:0x9ae8"); }
-void PilotHost::capture_command(int) { guard_todo(pilot_log_once.capture_command, "seg13:0x9ce0 (stage 4)", "seg13:0x9ce0"); }
-void PilotHost::announce_help(int, int, int, int) { guard_todo(pilot_log_once.announce_help, "seg4:0x474c (stage 4)", "seg4:0x474c"); }
+void PilotHost::reactions(int) { guard_todo(pilot_log_once.reactions, "the reactions to other ships", "seg13:0x7ba2"); }
+void PilotHost::gate_goal(int) { guard_todo(pilot_log_once.gate_goal, "the gate goal", "seg13:0x3678"); }
+void PilotHost::command_report() { guard_todo(pilot_log_once.report, "the command report", "seg13:0xa65a"); }
+void PilotHost::defenders_return(int) { guard_todo(pilot_log_once.defenders_return, "the ship's defenders called back", "seg13:0x9ae8"); }
+void PilotHost::capture_command(int) { guard_todo(pilot_log_once.capture_command, "the capture command", "seg13:0x9ce0"); }
+void PilotHost::announce_help(int, int, int, int) { guard_todo(pilot_log_once.announce_help, "the help announced to the player", "seg4:0x474c"); }
 void PilotHost::demons_gate(int) { guard_todo(pilot_log_once.demons, "the think's Demon's Gate block (M6)", "seg4:0x174"); }
 void PilotHost::duel(int) { guard_todo(pilot_log_once.duel, "the think's duel blocks (M6)", "seg4:0x24f"); }
 

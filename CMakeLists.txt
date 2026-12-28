@@ -11,9 +11,8 @@ option(IS_WERROR "Treat warnings as errors" ON)
 # LGPL-2.1-or-later, built as the C library nukedopl3) under the port's own General MIDI voice
 # driver, with the Fat Man 2-operator bank (third_party/fatman-2op, MIT). OFF builds the stub
 # make_opl3 (returns nullptr) and does not compile nukedopl3.
-# CMakePresets.json sets it ON in every preset, so a build directory whose cache still holds the
-# stage 2 OFF picks it up on its next preset configure; -DIS_OPL3=OFF on the command line wins
-# (M7 s2b fixer).
+# CMakePresets.json sets it ON in every preset, so a build directory whose cache holds OFF picks it
+# up on its next preset configure; -DIS_OPL3=OFF on the command line wins.
 option(IS_OPL3 "Build the opl3 music synth (Nuked OPL3 + the Fat Man bank)" ON)
 set(IS_ORIGINAL_DIR "${CMAKE_SOURCE_DIR}/work/extracted/game" CACHE PATH
     "Expanded original game files, read by the golden tests (skipped when absent)")

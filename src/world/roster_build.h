@@ -6,7 +6,7 @@
 //
 // Sources: work/analysis/m5/s3-roster.md with s3-roster-verify.md (corrections 5, 33, 43, 52 and
 // the Omissions, which win where the two differ), docs/re/ships.md, docs/re/pilots.md, and the
-// listings read again for the routines part A left open (work/world/m5s3/roster-report.md,
+// listings read again for the routines these leave open (work/world/m5s3/roster-report.md,
 // "Readings no verifier has checked"). The rand() draws follow the original's order:
 // seg14:0x2300 and seg14:0x3274 each draw and discard one rand() at entry, seg14:0xdd6 two per
 // new record, seg16:0x3784's computer shop (src/world/shop.h) its own in the tail loop.

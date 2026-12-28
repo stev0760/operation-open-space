@@ -189,7 +189,7 @@ static Bytes dual_smf(bool marked) {
     return f;
 }
 
-TEST_CASE("midi: a Microsoft-authored dual-mode file plays channels 1-10 only (M7 s2b fixer)") {
+TEST_CASE("midi: a Microsoft-authored dual-mode file plays channels 1-10 only") {
     for (bool marked : {true, false}) {
         CAPTURE(marked);
         const Bytes b = dual_smf(marked);

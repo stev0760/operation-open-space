@@ -168,7 +168,7 @@ public:
     virtual void sound(int id, int pool, int rec, int mode) { (void)id, (void)pool, (void)rec, (void)mode; }
     // seg7:0x1208, the player's sprite.
     virtual void player_sprite() {}
-    // seg8:0x5df2(pool, rec, src_pool, src_rec, amount), the hit dispatcher (COLLIDE's).
+    // seg8:0x5df2(pool, rec, src_pool, src_rec, amount), the hit dispatcher (collide.h dispatch).
     virtual void hit(int pool, int rec, int src_pool, int src_rec, std::int16_t amount) {
         (void)pool, (void)rec, (void)src_pool, (void)src_rec, (void)amount;
     }

@@ -27,6 +27,8 @@ inline std::string store_string_unlogged(int id) {
     try {
         if (g.store) return g.store->find_string(static_cast<std::uint16_t>(id)).value_or("");
     } catch (const std::exception&) {
+        // Ignored: the text is empty, as for a missing string, and to leave the error out of the
+        // log is what this function is for.
     }
     return {};
 }

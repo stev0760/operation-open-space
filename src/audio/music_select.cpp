@@ -65,7 +65,7 @@ std::unique_ptr<Backend> select_backend(const std::string& music_key,
     if (!known) log("music: [Port] Music=" + music_key + " is not mci, soundfont or opl3; using the default");
     const std::filesystem::path sf2 = resolve_soundfont(soundfont_key, env.wine, env.exists);
 
-    // The default rule [DESIGN] (ADR 0011 decision 3 as amended for stage 2b): mci, except under
+    // The default rule [DESIGN] (ADR 0011 decision 3 as amended): mci, except under
     // Wine with an empty key, where Wine's MCI opens a sequencer whose port ("Midi Through") has
     // no synth behind it. There the session takes opl3 when it is built in and opens (the FM
     // rendering is what the game was written on), then soundfont when a SoundFont resolves and

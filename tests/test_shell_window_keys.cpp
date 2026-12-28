@@ -94,7 +94,7 @@ TEST_CASE("window keys: defaults, reads and the write-back") {
           "SScale=0\r\nIconLeft=976\r\nIconTop=5\r\nShowLeft=102\r\nShowRight=921\r\nShowTop=77\r\nShowBottom=691\r\n");
 }
 
-TEST_CASE("window keys: the watch windows' keys in seg6:0x33e's order (M5 s4 integrate)") {
+TEST_CASE("window keys: the watch windows' keys in seg6:0x33e's order") {
     // WatchLeft, WatchRight, WatchTop after Menu while DGROUP:0x8fea is set, SmLeft, SmTop after
     // IconTop while DGROUP:0x8ff0 is set [BYTES seg6:0x3fc-0x470 seg6:0x560-0x5ae].
     const fs::path n = temp_ini("w0.ini", "");

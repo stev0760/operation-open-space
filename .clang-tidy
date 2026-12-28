@@ -6,8 +6,9 @@
 # release of clang-tidy brings its new checks along; of modernize and readability only the checks
 # that find faults are taken. What is left out finds matters of taste, or fires on what the port
 # does on purpose (the original's wraps, its repeated branches), or does not follow a test's
-# REQUIRE. bugprone-string-literal-with-embedded-nul is out for one finding that is right: the
-# literal in tests/test_intro_texts.cpp ends at its NUL, so what it means to show is not tested.
+# REQUIRE. bugprone-empty-catch is out for one finding that is right: options_proc in
+# src/dialogs/audio_options_win32.cpp drops an exception without a line in the log. Every other
+# empty handler says why nothing is done there, in a comment that starts with "Ignored:".
 Checks: >-
   -*,
   clang-diagnostic-*,
@@ -23,7 +24,6 @@ Checks: >-
   -bugprone-narrowing-conversions,
   -bugprone-signed-bitwise,
   -bugprone-signed-char-misuse,
-  -bugprone-string-literal-with-embedded-nul,
   -bugprone-throwing-static-initialization,
   -bugprone-unchecked-optional-access,
   -bugprone-unchecked-string-to-number-conversion,
@@ -53,24 +53,37 @@ Checks: >-
   readability-redundant-declaration,
   readability-reference-to-constructed-temporary,
   readability-suspicious-call-argument
+CheckOptions:
+  bugprone-empty-catch.IgnoreCatchWithKeywords: 'Ignored:'
 WarningsAsErrors: '*'
+# Matched against a header's absolute path; tools/lint/tidy.sh passes both anchored at the
+# repository's root, so that a clone below a directory named `tools` or `third_party` is checked too.
 HeaderFilterRegex: '/(src|tests)/'
 ExcludeHeaderFilterRegex: '/(third_party|tools)/'
 # The compile commands are GCC's: its -Werror would make an error of a warning in third_party, and
 # doctest's macros use __COUNTER__, which clang calls an extension.
 ExtraArgs: ['-Wno-error', '-Wno-c2y-extensions']
 # Checks of our own, for what the two cppcoreguidelines checks leave out: a member of an aggregate
-# nobody constructs yet, an array, an enumeration, a record of a Windows header. A member whose
-# type is a name inside a template's parameter is not seen, nor one of a C record that is declared
-# before it is defined; the two checks above cover those where the object is made.
+# nobody constructs yet, an array, an enumeration, a record of a Windows header.
+#
+# A const member without a value is exempt and stays without one: the compiler refuses an object that
+# leaves it unset, and GCC (-Wmissing-field-initializers) a brace initialiser that forgets it, but
+# only while the member has no value of its own. Where cppcoreguidelines-pro-type-member-init names
+# such a struct, a NOLINT gives this reason.
+#
+# Not seen by any of the four: a std::atomic without a value, which C++17 leaves unset; `new T` and
+# `new T[n]` of a plain type; and what no build compiles, the halves of src/audio for IS_OPL3 off.
+# Not seen by our own two: a member whose type is a name inside a template's parameter, and one of a
+# C record that is declared before it is defined; the other two cover those where the object is made.
 CustomChecks:
   - Name: member-without-a-value
     Query: |
       let Plain hasUnqualifiedDesugaredType(anyOf(builtinType(), pointerType(), memberPointerType(), enumType(), arrayType(), templateTypeParmType()))
       let NoValue unless(hasInClassInitializer(anything()))
       let NoConstructor anyOf(unless(has(cxxConstructorDecl(isUserProvided()))), has(cxxConstructorDecl(isDefaultConstructor(), isDefaulted(), unless(isImplicit()))))
-      let PlainRecord hasUnqualifiedDesugaredType(recordType(hasDeclaration(cxxRecordDecl(NoConstructor, has(fieldDecl(NoValue, hasType(Plain)))))))
-      match fieldDecl(NoValue, unless(isImplicit()), unless(isInstantiated()), anyOf(hasType(Plain), hasType(PlainRecord))).bind("member")
+      let NotConst unless(hasType(isConstQualified()))
+      let PlainRecord hasUnqualifiedDesugaredType(recordType(hasDeclaration(cxxRecordDecl(NoConstructor, has(fieldDecl(NoValue, NotConst, hasType(Plain)))))))
+      match fieldDecl(NoValue, NotConst, unless(isImplicit()), unless(isInstantiated()), anyOf(hasType(Plain), hasType(PlainRecord))).bind("member")
     Diagnostic:
       - BindName: member
         Message: a member of this declaration has no first value
@@ -79,7 +92,7 @@ CustomChecks:
     Query: |
       let Plain hasUnqualifiedDesugaredType(anyOf(builtinType(), pointerType(), memberPointerType(), enumType(), arrayType(), templateTypeParmType()))
       let NoConstructor anyOf(unless(has(cxxConstructorDecl(isUserProvided()))), has(cxxConstructorDecl(isDefaultConstructor(), isDefaulted(), unless(isImplicit()))))
-      let PlainRecord hasUnqualifiedDesugaredType(recordType(hasDeclaration(cxxRecordDecl(NoConstructor, has(fieldDecl(unless(hasInClassInitializer(anything())), hasType(Plain)))))))
+      let PlainRecord hasUnqualifiedDesugaredType(recordType(hasDeclaration(cxxRecordDecl(NoConstructor, has(fieldDecl(unless(hasInClassInitializer(anything())), unless(hasType(isConstQualified())), hasType(Plain)))))))
       let NoArguments hasInitializer(ignoringImplicit(cxxConstructExpr(argumentCountIs(0), unless(isListInitialization()))))
       let NoValue anyOf(unless(hasInitializer(anything())), NoArguments)
       let Local varDecl(hasAutomaticStorageDuration(), isDefinition(), unless(parmVarDecl()), unless(isImplicit()), unless(hasParent(cxxCatchStmt())))

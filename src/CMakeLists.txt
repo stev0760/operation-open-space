@@ -57,14 +57,14 @@ if(IS_GFX_SOURCES AND TARGET isshell)
     target_link_libraries(isgfx PUBLIC gdi32)
   endif()
 endif()
-# The intro (state 0, stage 2): the phase logic, texts and bolt are portable and tested on the
+# The intro (state 0): the phase logic, texts and bolt are portable and tested on the
 # host; the GDI canvas is guarded by _WIN32.
 file(GLOB IS_INTRO_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/intro/*.cpp)
 if(IS_INTRO_SOURCES AND TARGET isgfx)
   add_library(isintro STATIC ${IS_INTRO_SOURCES})
   target_link_libraries(isintro PUBLIC isshell isgfx isformats)
 endif()
-# The parts that hook into the program from outside src/app (stage 3): the dialogs, the help
+# The parts that hook into the program from outside src/app: the dialogs, the help
 # window and the briefing. Each directory is a library of its *.cpp, so parallel work never
 # edits this file; src/app/app.h declares their hook points (install_*_hooks).
 set(IS_PART_LIBS)
@@ -133,7 +133,7 @@ endif()
 if(TARGET isdialogs AND TARGET isnav AND TARGET isbriefing)
   target_link_libraries(isdialogs PUBLIC isnav isbriefing)
 endif()
-# M3 stage 2: the world (src/world) walks the directory through the Walker and draws the icon
+# The world (src/world) walks the directory through the Walker and draws the icon
 # placeholder (isnav); the HUD (src/hud) draws the world; the briefing reads the World's icon
 # records (ADR 0012 consequences, ADR 0013).
 if(TARGET isworld AND TARGET isnav)
@@ -152,7 +152,7 @@ if(TARGET isbriefing AND TARGET isworld)
   # repeats the static libraries of a cycle on the link line.
   target_link_libraries(isworld PUBLIC isbriefing)
 endif()
-# M5 stage 4: the Hall of Justice (src/hall) draws through the desk's canvas and reads the World
+# The Hall of Justice (src/hall) draws through the desk's canvas and reads the World
 # and the briefing's formatter; the HUD's hooks hand it the player's ship look (hall/hooks.h
 # Program::ship_look).
 if(TARGET ishall)

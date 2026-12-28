@@ -19,6 +19,7 @@ inline std::filesystem::path wave_ship_dir() {
     try {
         if (g.ini) s = g.ini->get_string(settings::kGameSection, "ShipPath", "", 0x6d);
     } catch (const std::exception&) {
+        // Ignored: `s` stays empty, and a key that cannot be read counts as empty (above).
     }
     if (!s.empty()) {
         const std::filesystem::path p(widen(s));

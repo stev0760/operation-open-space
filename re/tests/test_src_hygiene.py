@@ -211,6 +211,7 @@ def repeated_bodies(files: dict[str, str]) -> list[tuple[str, int, str]]:
 
 
 _NOT_IMPLEMENTED = "a host interface's default that does nothing with its arguments: no code to share"
+_NO_MESSAGE = "the dialogs' own hook for further messages: the default takes none, no code to share"
 _OWN_FIELDS = "a plain type compares its own fields; C++17 writes no operator== for it"
 _HANDS_ON = "hands the call on to its one definition, text_extent of gfx/gfx_win32.h"
 # (file, function): why the equal bodies are not one helper written twice.
@@ -218,7 +219,7 @@ REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
     ("src/world/draw.h", "LinkHooks::line"): _NOT_IMPLEMENTED,
     ("src/world/effects.h", "EffectHost::hit"): _NOT_IMPLEMENTED,
     ("src/world/shots.h", "ShotHost::patblt"): _NOT_IMPLEMENTED,
-    ("src/dialogs/dialogs_win32.h", "Dialog::message"): _NOT_IMPLEMENTED,
+    ("src/dialogs/dialogs_win32.h", "Dialog::message"): _NO_MESSAGE,
     ("src/world/sprite.h", "Blitter::read_index"): _NOT_IMPLEMENTED,
     ("src/nav/nav_draw.h", "Segment::operator=="): _OWN_FIELDS,
     ("src/world/line.h", "LineEnds::operator=="): _OWN_FIELDS,

@@ -812,7 +812,7 @@ TEST_CASE("effects: seg7:0x2e02 latches the break-up's source and releases an ow
     CHECK(released.empty());
 }
 
-TEST_CASE("effects: seg10:0x22e releases the break-up sources at the wave teardown (review L17)") {
+TEST_CASE("effects: seg10:0x22e releases the break-up sources at the wave teardown") {
     World w;
     EffectState& st = effect_state(w);
     std::vector<DcId> released;

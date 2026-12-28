@@ -20,6 +20,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/index.h"
 #include "formats/pe.h"
 
 namespace is::fmt {
@@ -33,7 +34,7 @@ constexpr int kMaxIconSide = 256;
 // cell is the screen after DrawIcon).
 struct IconCell {
     std::array<std::uint32_t, kIconCell * kIconCell> bgra{};
-    std::uint32_t at(int x, int y) const { return bgra[static_cast<std::size_t>(y) * kIconCell + x]; }
+    std::uint32_t at(int x, int y) const { return bgra[pixel_ix(x, y, kIconCell)]; }
 };
 
 // The display depth the selection fits: the port's display is 8 bpp (ADR 0007 decision 4).

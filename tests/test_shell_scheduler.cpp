@@ -103,7 +103,7 @@ TEST_CASE("scheduler: a change of pace starts with a frame due at once") {
     CHECK_FALSE(s.due(102));
 }
 
-TEST_CASE("scheduler: state 6's 72 <-> 32 Hz change runs no frame early (review L7)") {
+TEST_CASE("scheduler: state 6's 72 <-> 32 Hz change runs no frame early") {
     FrameScheduler s;
     s.set_pace(Pace::kScreen, 1000);
     CHECK(s.due(1000));

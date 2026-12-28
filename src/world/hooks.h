@@ -98,7 +98,7 @@ struct WaveEndLinks {
 };
 WaveEndLinks& wave_end_links();
 // The entry effect's context of the wave's drawing side (src/hud wave_win32.cpp entry_context),
-// for seg12:0x2556, seg7:0x13b2 and seg12:0x26a4 (SCREENS sets it in install_wave).
+// for seg12:0x2556, seg7:0x13b2 and seg12:0x26a4 (install_wave sets it).
 void set_entry_context(std::function<EntryContext()> f);
 // The state-2 screen's start, set by the briefing (src/briefing/hooks.cpp): called after
 // seg9:0x6cc4 with the World whose values the page reads.

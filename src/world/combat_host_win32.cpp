@@ -190,7 +190,7 @@ class ProgramEffectHost final : public EffectHost {
 public:
     void sound(int id, int pool, int rec, int mode) override { rt().h().sound(id, pool, rec, mode); }
     void player_sprite() override { rt().h().player_sprite(); }
-    // seg8:0x5df2 from the blast (COLLIDE's dispatcher; a negative amount is its `neg` path).
+    // seg8:0x5df2 from the blast (collide.h dispatch; a negative amount is its `neg` path).
     void hit(int pool, int rec, int sp, int sr, std::int16_t amount) override {
         FlightRuntime& r = rt();
         if (!r.world) return;

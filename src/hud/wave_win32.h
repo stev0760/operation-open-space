@@ -51,8 +51,8 @@ void weapon_picture_refresh();
 // seg7:0x65aa(pool, rec): the IS_ICON column's row, the watch window (M5) and the left IS_INFO
 // display's picture when its mark holds the object [BYTES seg7:0x65aa-0x6621].
 void refresh_object(int pool, int rec);
-// The icon fragments' bitmaps DGROUP:0x4e94 + 2k, made by the shatter seg7:0x2768 (GUN or
-// CAPTURE); unset: none, and seg13:0x5f49's quarters are not drawn [OPEN].
+// The icon fragments' bitmaps DGROUP:0x4e94 + 2k, made by the shatter seg7:0x2768
+// (world/damage.h); unset: none, and seg13:0x5f49's quarters are not drawn [OPEN].
 void set_fragment_images(std::function<gfx::ImagePtr(int k)> f);
 gfx::ImagePtr fragment_image(int k);
 // The HUD's part of seg13:0x675e, which the ship mover seg13:0x0 calls at its head [BYTES

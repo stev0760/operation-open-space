@@ -180,7 +180,7 @@ public:
     }
     void race_finish() override {
         if (cheat_links(w_).race_finish) return cheat_links(w_).race_finish();
-        todo("the race finish of key '1' (races are out of M5 stage 4)", "seg4:0x2da2");
+        todo("the race finish of key '1' (M6)", "seg4:0x2da2");
     }
     void crime(int ship, int code) override {
         if (cheat_links(w_).crime) return cheat_links(w_).crime(ship, code);

@@ -420,7 +420,7 @@ TEST_CASE("world: targetable_hazard, seg3:0x65e's code-3 table test") {
     CHECK_FALSE(targetable_hazard(w, kPool8Max));
 }
 
-TEST_CASE("world setup: seg8:0x4d94 swaps the player's and ship 0's entry times (M3 s4 DRAW)") {
+TEST_CASE("world setup: seg8:0x4d94 swaps the player's and ship 0's entry times") {
     // s4-draw.md 4 [BYTES seg8:0x4da1 seg8:0x4dbe seg8:0x4dce seg9:0x64a7]: in a new directory
     // ship i enters at now + i·500000; after the swap the player (ship 1) enters first.
     Rig r;
@@ -436,7 +436,7 @@ TEST_CASE("world setup: seg8:0x4d94 swaps the player's and ship 0's entry times 
     CHECK(r.w.ships[0].entry_time.get() == 501000u);
 }
 
-TEST_CASE("world setup: the stars at the wave start and the placement's words (M3 s4 DRAW)") {
+TEST_CASE("world setup: the stars at the wave start and the placement's words") {
     Rig r;
     state1_load(r.w, r.host);
     new_game(r.w);
@@ -464,7 +464,7 @@ TEST_CASE("world setup: the stars at the wave start and the placement's words (M
     CHECK(r.rng.state() == ref.state());
 }
 
-TEST_CASE("world setup: pool 6 holds the missile template, pool-7 record 0 the ambulance (M4 s2 MISSILE)") {
+TEST_CASE("world setup: pool 6 holds the missile template, pool-7 record 0 the ambulance") {
     // seg10:0x108a-0x11ac [BYTES seg10:0x108a-0x1101 seg10:0x1103-0x11ac] (s2-missile.md 6.1,
     // verified claims 69, 70, 73), the placement's entry age 0x191 [BYTES seg9:0x66a0] (claim
     // 72) and the ambulance's `state` writes [BYTES seg9:0x5d42 seg9:0x6876] (claim 71).

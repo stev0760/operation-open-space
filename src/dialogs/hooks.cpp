@@ -375,6 +375,7 @@ void options_command() {
                 return std::string();
             }
         } catch (const std::exception&) {
+            // Ignored: a module that cannot be read counts as not loaded, the string below.
         }
         return app::store_string(1148);  // the module is not loaded [BYTES ISPACE.DLL seg9:0x1b3d]
     };

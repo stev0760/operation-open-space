@@ -764,7 +764,7 @@ TEST_CASE("briefing: the ship page of phase 11") {
     CHECK(r.h.flames == want);
 }
 
-TEST_CASE("briefing: the fly-in's height and width are 16-bit (C064)") {
+TEST_CASE("briefing: the fly-in's height and width are 16-bit") {
     // h = lo16(size·scale%)/100, w = lo16(h·width%)/100 (shell.md Phase 11, Fly-in) [BYTES
     // seg17:0x2503-0x2511 seg17:0x2521-0x252c]: at the hold (scale 300, width 100) a size of
     // 120 gives lo16(36000) = -29536, so h = w = -295.

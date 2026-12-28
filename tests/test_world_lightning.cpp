@@ -433,7 +433,7 @@ TEST_CASE("lightning: a virus bolt: its rand() after the bolt's, the icon's infe
     CHECK(t.w.pools.rec(kPool9, 0).charge == 2);
 }
 
-TEST_CASE("lightning: a virus with charge -1, 0 or 1 skips the faulting division (ruling R1, O8)") {
+TEST_CASE("lightning: a virus with charge -1, 0 or 1 skips the faulting division (O8)") {
     std::vector<std::string> logged;
     set_guard_todo([&](const std::string& what, const char* address) { logged.push_back(what + " " + address); });
     for (int ch : {1, 0, -1}) {

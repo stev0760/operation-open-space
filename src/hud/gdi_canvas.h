@@ -79,8 +79,8 @@ private:
 // mode 0 and the scale flag `scale` (Size >= 2) (s2-display-verify.md claims 14-16) [BYTES
 // seg10:0x53e3-0x5409 seg10:0x5426-0x5461]. The hPal indices become the image's index pixels
 // (ADR 0007 decision 2), the BLACKNESS-only pixels index 0. Null when the graphic is not a 4-bpp
-// sprite. [DESIGN: the HUD's copy of seg10:0x533a, for the weapon picture until
-// something binds the world's slot (src/hud/program.h Links::weapon_sheet_slot).]
+// sprite. [DESIGN: the HUD's copy of seg10:0x533a, for the weapon picture while
+// Links::weapon_sheet_slot (src/hud/program.h) is unset or gives -1.]
 gfx::ImagePtr render_weapon_sheet(gfx::Gfx& gfx, const fmt::Dib& sprite, int graphic, int scale);
 
 }  // namespace is::hud

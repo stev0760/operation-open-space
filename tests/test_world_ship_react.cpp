@@ -207,7 +207,7 @@ TEST_CASE("seg4:0x5e8e: a Patrol Enforcer warns: order 0x15 on the attacker, the
     CHECK(contact_words(r.w).crimes_wave == 3);
 }
 
-TEST_CASE("seg8:0x45e0 passes the damaged ship to seg4:0x5e8e (D1); pool 7 takes nothing (D5)") {
+TEST_CASE("seg8:0x45e0 passes the damaged ship to seg4:0x5e8e; pool 7 takes nothing") {
     Rig r;
     r.collider_pool = 0x1e;  // a gun shot, slot 0 owned by ship 2
     r.collider_rec = 0;

@@ -141,7 +141,7 @@ void ship_setup_player_only(World& w) {
         if (g.ini) name = g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20);
         const assets::Ships ships = g.store->ships(app::wave_ship_dir());
         // DGROUP:0x380c: INI ThePlayer, 12 bytes (shell.md "Player name") [BYTES seg10:0x8c].
-        const std::string pilot = g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
+        const std::string pilot = app::ini_pilot();
         const RosterPlacement rp = roster_placement(w, ships.ships, ships.bodies, name, g.rng, pilot);
         if (rp.pick.rewrite && g.ini) {
             // seg14:0x2300's `MainShip=TRANSFORMER` [BYTES seg14:0x240a seg14:0x2420].
@@ -589,7 +589,7 @@ public:
     // seg6:0x885c(0, 0) [BYTES seg9:0x31f0 seg7:0x687] [DESIGN ADR 0014].
     void save_lastgame() override {
         if (wave_end_links().save_lastgame) return wave_end_links().save_lastgame();
-        todo_once("LASTGAME (stage 3, ADR 0014)", "seg6:0x885c");
+        todo_once("LASTGAME (ADR 0014)", "seg6:0x885c");
     }
     void debriefing_started() override {
         if (setup_state().on_debriefing) setup_state().on_debriefing(current());

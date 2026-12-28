@@ -174,6 +174,8 @@ void GdiDesk::tower(const Rect& s) {
         if (gfx::ImagePtr logo = x->load_graphic(290, 3, -1))
             BitBlt(d, L + w / 8 + 2, T + 5 * h / 8 + 3, std::min(3 * w / 4, 44), 10, gfx::surface_dc(*logo), 0, 0, SRCCOPY);
     } catch (const std::exception&) {
+        // Ignored: the tower goes without its logo; monitor(), which the desk draws just before it,
+        // logs the failure of the same graphic.
     }
     const int y = T + 17 * h / 32;
     const COLORREF leds[3] = {PALETTERGB(0, 255, 0), PALETTERGB(127, 255, 0), PALETTERGB(127, 0, 0)};

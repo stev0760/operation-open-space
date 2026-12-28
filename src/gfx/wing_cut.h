@@ -18,6 +18,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "base/index.h"
+
 namespace is::gfx {
 
 // The mask DGROUP:0x184 (bitmap DGROUP:0x186) that ordinal 4 command 0 builds once: a 450 x 90
@@ -47,7 +49,7 @@ struct WingMask {
     std::vector<std::uint8_t> bit;  // kWingMaskW * kWingMaskH
     bool at(int x, int y) const {
         return x >= 0 && y >= 0 && x < kWingMaskW && y < kWingMaskH &&
-               bit[static_cast<std::size_t>(y) * kWingMaskW + x] != 0;
+               bit[pixel_ix(x, y, kWingMaskW)] != 0;
     }
 };
 const WingMask& wing_mask();

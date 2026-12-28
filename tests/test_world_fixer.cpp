@@ -120,7 +120,7 @@ TEST_CASE("world setup: the briefing entry zeroes the virus requests' frame stam
     CHECK(command_words(r.w).virus_ask == 0);
 }
 
-TEST_CASE("world setup: a revisited directory at the briefing entry loses the gate (review H1)") {
+TEST_CASE("world setup: a revisited directory at the briefing entry loses the gate") {
     OracleRig r;
     r.rng.srand(37816);
     state1_load(r.w, r.host);

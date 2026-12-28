@@ -1,6 +1,6 @@
 // seg14:0x0 and its pickers (roster_build.h). Every site cites the listing it ports; the
 // readings are work/analysis/m5/s3-roster.md's with s3-roster-verify.md's corrections, and the
-// routines part A left open are read again in work/world/m5s3/roster-report.md. Portable.
+// routines those leave open are read again in work/world/m5s3/roster-report.md. Portable.
 #include "world/roster_build.h"
 
 #include <algorithm>

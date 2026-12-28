@@ -650,7 +650,7 @@ TEST_CASE("size reread: the INI against Size, one or two steps") {
         CHECK(v.w.size == 2);
         CHECK(v.h.beeps == 0);
     }
-    SUBCASE("an INI Size outside 0 ... 2: the second step beeps and leaves Quick 0 (ruling R2)") {
+    SUBCASE("an INI Size outside 0 ... 2: the second step beeps and leaves Quick 0") {
         Wave v;
         load_quick(v.w, 1);
         v.h.fill(0x28, 640, 140);
@@ -660,7 +660,7 @@ TEST_CASE("size reread: the INI against Size, one or two steps") {
         CHECK(v.h.beeps == 1);
         CHECK(quick_word(v.w) == 0);
     }
-    SUBCASE("the INI value a refused read stood Size 1 in for: no difference (ruling R2, review M3)") {
+    SUBCASE("the INI value a refused read stood Size 1 in for: no difference") {
         Wave v;
         load_quick(v.w, 1);
         v.h.fill(0x28, 640, 140);
@@ -689,7 +689,7 @@ TEST_CASE("size reread: the INI against Size, one or two steps") {
 
 // ---- seg9:0x23e4-0x2418 and seg9:0xd38-0xd5c
 
-TEST_CASE("load reread: DGROUP:0x92e2 rereads INI Size and frees every slot (review H1)") {
+TEST_CASE("load reread: DGROUP:0x92e2 rereads INI Size and frees every slot") {
     SUBCASE("the flag clear: the Size in force, the table untouched") {
         Wave v;
         const DcId id = v.h.fill(6, 40, 40);
@@ -733,7 +733,7 @@ TEST_CASE("load reread: DGROUP:0x92e2 rereads INI Size and frees every slot (rev
     }
 }
 
-TEST_CASE("new game logo: seg9:0xc06 makes slot 5 again at a Size other than 1 (review H2)") {
+TEST_CASE("new game logo: seg9:0xc06 makes slot 5 again at a Size other than 1") {
     SUBCASE("Size 1: nothing") {
         Wave v;
         const DcId id = v.h.fill(5, 650, 52);

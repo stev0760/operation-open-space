@@ -82,8 +82,8 @@ public:
     // seg10:0x754a(id, a, b, mode): mode 1 at object (a, b), mode 4 at the screen point (a, b).
     // The default logs once.
     virtual void sound(int id, int a, int b, int mode);
-    // seg8:0x5df2(T pool, T rec, X pool, X rec, amount), the hit dispatcher (collide.h dispatch,
-    // COLLIDE's), with DGROUP:0x943a / 0x943c already set; its result is dropped. The default
+    // seg8:0x5df2(T pool, T rec, X pool, X rec, amount), the hit dispatcher (collide.h
+    // dispatch), with DGROUP:0x943a / 0x943c already set; its result is dropped. The default
     // logs once and returns 0.
     virtual std::int16_t dispatch(int tp, int tr, int xp, int xr, std::int16_t amount);
     // seg7:0x2512(icon, k), the overlay (icon_effects.h icon_overlay); the default logs once.

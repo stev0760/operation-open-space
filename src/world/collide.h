@@ -215,8 +215,8 @@ public:
     // ---- The calls of the attack reaction and the death bookkeeping that other
     // parts of the port own. The attitude routines themselves are ported (relations.h,
     // ship_react.h) and the contact code calls them directly.
-    // seg13:0xb6f2(ship, crime), the crime report: law.h's; the program's
-    // host logs it once.
+    // seg13:0xb6f2(ship, crime), the crime report (law.h crime_report_program); the default does
+    // nothing.
     virtual void crime_report(int ship, int code) { (void)ship, (void)code; }
     // seg13:0xadbe(ship, kind, msg), the call-in (callin.h call_in_program): the AX word the
     // callers test with `or ax, ax`; the default refuses (0).
@@ -293,7 +293,8 @@ public:
     // seg7:0x65aa(pool, rec): the object redrawn where the HUD shows it: icon column row, watch
     // window, left display (core.md).
     virtual void refresh_object(int pool, int rec) { (void)pool, (void)rec; }
-    // seg7:0x5ae8(rec, 0): an icon gone, the capture counters' routine [OPEN].
+    // seg7:0x5ae8(rec, 0): an icon gone, the capture counters' routine (capture.h icon_counted); the
+    // default does nothing.
     virtual void icon_gone(int rec, int arg) { (void)rec, (void)arg; }
     // seg7:0x2768's bitmaps: fragment k of icon rec in pool-1 record r gets a fresh
     // CreateCompatibleBitmap(DGROUP:0x13dc, side, side) at DGROUP:0x4e94 + 2r [BYTES

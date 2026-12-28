@@ -80,6 +80,7 @@ INT_PTR CALLBACK resize_dialog_proc(HWND h, UINT msg, WPARAM, LPARAM) {
     try {
         if (g.store) text = g.store->find_string(2269).value_or("");
     } catch (const std::exception&) {
+        // Ignored: `text` stays empty, and the dialog shows without its line.
     }
     SetDlgItemTextA(h, 114, text.c_str());
     RECT r{};

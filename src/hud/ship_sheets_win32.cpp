@@ -50,8 +50,8 @@ using app::g;
 
 // ---- the player's sheet (world/player_sheet.h)
 
-// The renderer seg14:0x11a8 reaches through ordinal 2: ISPACE.DLL seg6:0x11c as the render
-// track ports it (src/gfx/ship_sheet.h ship_sheet_for) on the game palette DGROUP:0x920e, its
+// The renderer seg14:0x11a8 reaches through ordinal 2: ISPACE.DLL seg6:0x11c as
+// src/gfx/ship_sheet.h ship_sheet_for ports it, on the game palette DGROUP:0x920e, its
 // logical-palette indices taken as the port's index pixels (ADR 0007 decision 2) and the
 // BLACKNESS-only pixels as index 0. When it gives no sheet, the stand-in fills every heading with
 // the unrotated frame (world::unrotated_sheet) [DESIGN]: the body graphic recoloured as the New

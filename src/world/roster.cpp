@@ -630,7 +630,7 @@ bool placement_rebuilds_sheet(bool sheet_due, std::uint8_t new_body, std::int16_
 void purchase_pass(World& w, int i, int mode) {
     if (purchase_pass_slot(w)) return purchase_pass_slot(w)(w, i, mode);
     if (mode != 1) {
-        todo("seg16:0x3784 mode " + std::to_string(mode) + " (the VISIT track's purchases)", "seg16:0x3784");
+        todo("seg16:0x3784 mode " + std::to_string(mode) + " (the purchases)", "seg16:0x3784");
         return;
     }
     purchase_pass_fallback(w, i);

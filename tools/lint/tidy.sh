@@ -102,6 +102,11 @@ for preset, files in units.items():
     (out / preset).write_text("".join(f + "\0" for f in sorted(files & wanted)))
 EOF
 
+# The headers whose findings count, by their absolute path: anchored at the root, since a clone may
+# lie below a directory named as one of these. A test's "../tools/..." is reported as it is written.
+root=$(sed 's/[][\.*^$+?(){}|]/\\&/g' <<< "$PWD")
+own+=(--header-filter="^$root/(src|tests)/" --exclude-header-filter="^$root/(.*/\.\./)?(third_party|tools)/")
+
 jobs=${IS_TIDY_JOBS:-$(($(nproc) > 3 ? $(nproc) - 2 : 1))}
 status=0
 analyse() {  # analyse PRESET [argument ...]: reads its list; what clang-tidy prints goes to PRESET.log
@@ -114,10 +119,10 @@ analyse mingw-x64 "${windows[@]}"
 
 # A finding of a header comes once per file that includes it, and in both builds: each is shown once,
 # with its notes. The paths are printed relative to the repository.
-python3 -I - "$out" << 'EOF' || status=1
+python3 -I - "$out" "$status" << 'EOF' || status=1
 import pathlib, re, sys
 
-out = pathlib.Path(sys.argv[1])
+out, failed = pathlib.Path(sys.argv[1]), sys.argv[2] != "0"
 here = str(pathlib.Path.cwd()) + "/"
 HEAD = re.compile(r"^\S.*:\d+:\d+: (?:warning|error|fatal error): ")
 seen, checks = set(), {}
@@ -133,6 +138,8 @@ for preset in ("host", "mingw-x64"):
                 checks[name[1] if name else "?"] = checks.get(name[1] if name else "?", 0) + 1
         if show:
             print(line)
+if failed and not seen:  # a process failed and named no finding: how much was read is not known
+    sys.exit(1)
 count = {p: (out / p).read_bytes().count(b"\0") for p in ("host", "mingw-x64")}
 files = {f for p in count for f in (out / p).read_bytes().split(b"\0") if f}
 for name, n in sorted(checks.items(), key=lambda c: -c[1]):

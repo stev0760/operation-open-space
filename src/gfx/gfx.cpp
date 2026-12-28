@@ -39,7 +39,7 @@ Gfx::Gfx(const assets::AssetStore* store) : store_(store) {
                 c[i] = {p.colours[i].r, p.colours[i].g, p.colours[i].b};
             palettes_.set_colours_5500(c);
         } catch (const std::exception&) {
-            // without ISPACE.DLL the scheme's entries 11-102 stay black [DESIGN]
+            // Ignored: without ISPACE.DLL the scheme's entries 11-102 stay black [DESIGN]
         }
     }
 }

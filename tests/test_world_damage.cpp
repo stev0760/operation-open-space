@@ -379,7 +379,7 @@ TEST_CASE("damage golden: the shipped TRANSFORMER's divisors are 8, 6, 8, 6") {
     CHECK(d.wing_band == 5);
 }
 
-TEST_CASE("damage: seg8:0x2cd8 runs the picture once, 0x6a only after a debris entry (M4 s5 SHEET)") {
+TEST_CASE("damage: seg8:0x2cd8 runs the picture once, 0x6a only after a debris entry") {
     // work/analysis/m4/s5-sheet.md 1.1-1.2 (verified claims 1, 2, 4): side 0 tears +0xac with
     // ordinal 15's [bp-4] = 1, the recompute of design +0x3c while DGROUP:0x95a6 = 0, one picture
     // call, and 0x6a only when it set up a debris entry.

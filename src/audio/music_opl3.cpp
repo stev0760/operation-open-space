@@ -34,7 +34,6 @@ public:
               else
                   OPL3_WriteRegBuffered(&chip_, reg, v);
           }) {
-        std::memset(&chip_, 0, sizeof chip_);
         driver_.set_gain_steps(kOpl3GainSteps);
     }
 

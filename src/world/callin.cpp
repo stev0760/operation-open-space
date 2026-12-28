@@ -463,7 +463,7 @@ public:
     }
     void build_roster(int mode) override {
         if (callin_links(w_).build_roster) return callin_links(w_).build_roster(mode);
-        todo("seg14:0x0(mode) for the call-in unbound (track ROSTER)", "seg14:0x0");
+        todo("seg14:0x0(mode) for the call-in unbound", "seg14:0x0");
     }
     void info_paint_now() override {
         if (callin_links(w_).info_paint_now) return callin_links(w_).info_paint_now();

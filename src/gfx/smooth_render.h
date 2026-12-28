@@ -26,6 +26,7 @@
 #include <functional>
 #include <vector>
 
+#include "base/index.h"
 #include "formats/dib.h"
 #include "gfx/gfx.h"
 #include "gfx/palette.h"
@@ -138,7 +139,7 @@ struct SmoothPicture {
     int dst_w = 0, dst_h = 0;
     int fixes = 0;  // staircase sub-pixels the fix rewrote (diagnostics)
     bool ok() const { return side > 0; }
-    std::uint8_t at(int x, int y) const { return px[static_cast<std::size_t>(y) * side + x]; }
+    std::uint8_t at(int x, int y) const { return px[pixel_ix(x, y, side)]; }
 };
 
 // Sections 2.5-2.8 of s6-ord12.md at depth >= 8 [BYTES ISPACE.DLL seg7:0x200d-0x30f2

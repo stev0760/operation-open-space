@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "base/index.h"
 #include "formats/dib.h"
 #include "gfx/palette.h"
 #include "gfx/ship_flame.h"
@@ -32,7 +33,7 @@ struct QuickCells {
     int side = 0;  // h + 2 gap
     std::array<std::vector<std::uint8_t>, 2> buf{};  // iterations it = 0, 1: body frames 1, 2
     std::uint8_t at(int it, int x, int y) const {
-        return buf[static_cast<std::size_t>(it)][static_cast<std::size_t>(y) * side + x];
+        return buf[static_cast<std::size_t>(it)][pixel_ix(x, y, side)];
     }
     // The h x h cell at (gap, gap) of iteration it, top-down.
     std::vector<std::uint8_t> cell(int it) const;

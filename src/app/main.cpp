@@ -106,6 +106,7 @@ void log_gui_objects(const char* when) noexcept {
             line += " (not available: GetGuiResources error " + std::to_string(gdi_error) + ")";
         log(line);
     } catch (...) {
+        // Ignored: the counts are only a line of the log, and this function never throws.
     }
 }
 

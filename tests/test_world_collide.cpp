@@ -366,7 +366,7 @@ TEST_CASE("collide: the rock mover's site through UpdateHost::collide and rock_h
     CHECK(f.collider_pool == kPoolRocks);
 }
 
-TEST_CASE("collide: the credit bookkeeping's goal stamp is dword +0xa4 (M4 s4, C009)") {
+TEST_CASE("collide: the credit bookkeeping's goal stamp is dword +0xa4") {
     // core.md Hit dispatcher, Credit bookkeeping 1: the credited ship whose word +0x38 is 1 and
     // whose goal (+0x32, +0x34) is T gets dword +0xa4 = now [BYTES seg8:0x60fe-0x6106]; byte
     // +0x147 (`held_by_ambulance`) is not written.
@@ -384,7 +384,7 @@ TEST_CASE("collide: the credit bookkeeping's goal stamp is dword +0xa4 (M4 s4, C
     CHECK(s.held_by_ambulance == 0);
 }
 
-TEST_CASE("collide: DGROUP:0xb0c = 0 skips the defender block and the hit history (M4 s4, C006)") {
+TEST_CASE("collide: DGROUP:0xb0c = 0 skips the defender block and the hit history") {
     // core.md Credit bookkeeping 2: with T an icon, DGROUP:0xb0c != 0 and the player credited,
     // each defender owned by T gets seg8:0x9028(k, 10, cp, cr) and seg8:0x81f8(T) pushes the
     // hit; the blast clears DGROUP:0xb0c around its dispatcher call, which skips both [BYTES

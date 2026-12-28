@@ -29,6 +29,7 @@ std::map<int, std::string> lang_tsv() {
         try {
             m[std::stoi(line.substr(0, tab))] = line.substr(tab + 1);
         } catch (const std::exception&) {
+            // Ignored: a line that does not start with a number, as the head line, holds no string.
         }
     }
     return m;

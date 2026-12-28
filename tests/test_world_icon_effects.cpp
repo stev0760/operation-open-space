@@ -495,7 +495,7 @@ struct Briefing {
 
 }  // namespace
 
-TEST_CASE("icon effects: the briefing's seg7:0x233c(0, k, 0) loop writes the -1 slots (M-3) [BYTES seg9:0x5d6b-0x5d8b]") {
+TEST_CASE("icon effects: the briefing's seg7:0x233c(0, k, 0) loop writes the -1 slots [BYTES seg9:0x5d6b-0x5d8b]") {
     // s5-icons.md 4.3 (verified claims 50, 51, 57-59): records the walk does not activate keep the
     // -1 of the directory's first seg9:0xb2a and carry it into slots 3 ... 7; a damaged icon gets
     // its slot and its cracks (frame 54 / 70 = 0) on the unscaled strip.

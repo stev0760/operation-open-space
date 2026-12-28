@@ -31,7 +31,7 @@ struct Rig {
 
 int cell_of(const std::string& blit) {  // "blit strip x y 40 40 sx 6"
     int dx = 0, dy = 0, w = 0, h = 0, sx = 0, sy = 0;
-    std::sscanf(blit.c_str(), "blit strip %d %d %d %d %d %d", &dx, &dy, &w, &h, &sx, &sy);
+    REQUIRE(std::sscanf(blit.c_str(), "blit strip %d %d %d %d %d %d", &dx, &dy, &w, &h, &sx, &sy) == 6);
     return (sx - 6) / 46;
 }
 
@@ -223,7 +223,7 @@ TEST_CASE("intro: the title reveals each of the 105 rows once") {
     std::set<int> rows;
     for (const auto& b : r.canvas.with_prefix("blit reveal")) {
         int dx = 0, dy = 0, w = 0, h = 0, sx = 0, sy = 0;
-        std::sscanf(b.c_str(), "blit reveal %d %d %d %d %d %d", &dx, &dy, &w, &h, &sx, &sy);
+        REQUIRE(std::sscanf(b.c_str(), "blit reveal %d %d %d %d %d %d", &dx, &dy, &w, &h, &sx, &sy) == 6);
         CHECK(dx == 374);
         CHECK(w == 276);
         CHECK(h == 2);

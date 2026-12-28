@@ -162,6 +162,7 @@ IconSource::IconSource(std::vector<std::uint8_t> bytes) {
                 try {
                     range = {impl->pe->data(*g), impl->pe->size(*g)};
                 } catch (const FormatError&) {
+                    // Ignored: `range` stays empty (above).
                 }
                 impl->groups.push_back(range);
             }
@@ -286,6 +287,7 @@ std::optional<IconCell> IconSource::cell(int index, int display_bpp) const {
                 const auto [mp, mn] = impl_->member(e.id);
                 if (auto h = peek_member(mp, mn)) c.push_back({std::move(*h), mp, mn});
             } catch (const FormatError&) {
+                // Ignored: a member whose bytes are not in the file is not a candidate.
             }
         }
         std::stable_sort(c.begin(), c.end(), [display_bpp](const Candidate& a, const Candidate& b) {
@@ -298,7 +300,9 @@ std::optional<IconCell> IconSource::cell(int index, int display_bpp) const {
                 continue;  // an unreadable member is not a candidate
             }
         }
-    } catch (const std::exception&) {  // FormatError, std::bad_alloc
+    } catch (const std::exception&) {
+        // Ignored: a group that cannot be read (FormatError) or held in memory (std::bad_alloc) has
+        // no cell.
     }
     return std::nullopt;
 }

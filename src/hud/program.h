@@ -14,8 +14,8 @@
 
 namespace is::hud {
 
-// What other modules provide. For an empty slot its reader in the program's hosts (hud_host_win32.cpp,
-// message_host_win32.cpp) answers, from the World where the World holds the word.
+// What other modules provide. For an empty slot its reader answers, from the World where the World
+// holds the word.
 struct Links {
     // The wave's flags (the set-up's and the world's).
     std::function<bool()> race;        // DGROUP:0x94e

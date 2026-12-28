@@ -10,7 +10,7 @@
 #include "doctest.h"
 #include "nav/nav_win32.h"
 
-TEST_CASE("nav fixer win32: install() names the Host inputs left unset") {
+TEST_CASE("nav win32: install() names the Host inputs left unset") {
     is::nav::Host h;
     const auto v = is::nav::unset_inputs(h);
     for (const char* n : {"lang", "edition", "player", "store", "command_line", "demo_type", "wave",
@@ -28,7 +28,7 @@ TEST_CASE("nav fixer win32: install() names the Host inputs left unset") {
     CHECK(is::nav::unset_inputs(h).empty());
 }
 
-TEST_CASE("nav fixer win32: the New Game drive list leaves network drives untouched") {
+TEST_CASE("nav win32: the New Game drive list leaves network drives untouched") {
     is::nav::MemFs fs;
     fs.add_drive('C', is::nav::DriveType::kFixed, "WINDOWSSYSTEM");
     fs.add_drive('D', is::nav::DriveType::kFixed);

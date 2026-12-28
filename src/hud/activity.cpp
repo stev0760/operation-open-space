@@ -246,9 +246,9 @@ namespace {
 struct ActivityDraft {
     world::World& w;
     ActivityHost& h;
-    const int viewer = 0;
-    const int ship_index = 0;  // 0 ... 7
-    const int mode = 0;        // where the text goes (store_lines)
+    const int viewer;
+    const int ship_index;  // 0 ... 7
+    const int mode;        // where the text goes (store_lines)
     world::ShipRecord& ship = w.ships[static_cast<std::size_t>(ship_index)];
     const int player = w.player;
     const bool player_game = w.player_game != 0;  // DGROUP:0x95bc

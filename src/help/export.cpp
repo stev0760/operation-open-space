@@ -528,8 +528,8 @@ std::vector<ExportFile> HtmlManual::render() const {
         try {
             out.push_back({name + ".png", png_from_dib(fmt::parse_dib(bmp.data(), bmp.size()))});
         } catch (const fmt::FormatError&) {
-            // A picture the DIB reader refuses (a bpp it lacks) is left out; its topic shows
-            // the placeholder of a missing picture.
+            // Ignored: a picture the DIB reader refuses (a bpp it lacks) is left out; its topic
+            // shows the placeholder of a missing picture.
         }
     }
     return out;

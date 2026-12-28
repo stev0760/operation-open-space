@@ -218,7 +218,7 @@ TEST_CASE("hud messages: the head's filters, the end times and sender -1") {
     CHECK(h.todos == std::vector<int>{4});
 }
 
-TEST_CASE("hud messages: the ship-credited codes 0x75, 0x76, 0x77 (M4 s4, C021)") {
+TEST_CASE("hud messages: the ship-credited codes 0x75, 0x76, 0x77") {
     // core.md Messages, Ship-credited codes: sound 0x3b, then string 1409 / 1410; 0x77 takes 1411
     // when the player's goal pool is 14 and 1412 otherwise [BYTES seg3:0x11d0-0x120f].
     MessageState s;

@@ -78,7 +78,7 @@ public:
 
 }  // namespace
 
-TEST_CASE("ram: a cold big rock heats on the first ram and breaks on the second within 3 s (M-10)") {
+TEST_CASE("ram: a cold big rock heats on the first ram and breaks on the second within 3 s") {
     World w;
     WaveGlobals g;
     CollideGlobals c;

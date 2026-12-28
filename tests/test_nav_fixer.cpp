@@ -24,7 +24,7 @@ public:
 
 }  // namespace
 
-TEST_CASE("nav fixer: an expanded child that is a reparse point shows with sub 0, unprobed") {
+TEST_CASE("nav: an expanded child that is a reparse point shows with sub 0, unprobed") {
     MemFs fs;
     navtest::build_basic(fs);
     fs.add_dir("D:\\DEEP\\JUNC", kAttrDirectory, true);
@@ -48,7 +48,7 @@ TEST_CASE("nav fixer: an expanded child that is a reparse point shows with sub 0
     for (const std::string& l : lines(calls)) CHECK(l.find("JUNC\\") == std::string::npos);
 }
 
-TEST_CASE("nav fixer: a top-level reparse point shows with sub 0 under INI Tree = 1") {
+TEST_CASE("nav: a top-level reparse point shows with sub 0 under INI Tree = 1") {
     MemFs fs;
     navtest::build_basic(fs);
     fs.add_dir("D:\\JUNC", kAttrDirectory, true);
@@ -62,7 +62,7 @@ TEST_CASE("nav fixer: a top-level reparse point shows with sub 0 under INI Tree 
     CHECK(junc);
 }
 
-TEST_CASE("nav fixer: the drive list probes fixed drives only (ADR 0012 decision 2)") {
+TEST_CASE("nav: the drive list probes fixed drives only (ADR 0012 decision 2)") {
     CountingFs fs;
     fs.add_drive('C', DriveType::kFixed, "SYSTEM");
     fs.add_drive('D', DriveType::kFixed);
@@ -93,7 +93,7 @@ TEST_CASE("nav fixer: the drive list probes fixed drives only (ADR 0012 decision
     CHECK(log[2] == R"(drive fs ISPACE.DLL seg10:0x2104 findfirst "F:\*.*" 0x08 -> not probed (ADR 0012))");
 }
 
-TEST_CASE("nav fixer: cut long names get unique BASE~N names per directory") {
+TEST_CASE("nav: cut long names get unique BASE~N names per directory") {
     ShortNames n;
     n.reserve("PROGRA~1");  // a fitting name already in the directory
     n.reserve("GAMES");
@@ -107,7 +107,7 @@ TEST_CASE("nav fixer: cut long names get unique BASE~N names per directory") {
     CHECK(many.assign("Microsoft Thing 10", "MICROSOF") == "MICRO~10");
 }
 
-TEST_CASE("nav fixer: an icon load that throws is ExtractIcon's 0, never an exception") {
+TEST_CASE("nav: an icon load that throws is ExtractIcon's 0, never an exception") {
     IconReader r([](const std::string&) -> is::fmt::IconSource { throw std::bad_alloc(); });
     CHECK(r.count("D:\\BIG.EXE") == 0);
     CHECK_FALSE(r.has_icon("D:\\BIG.EXE"));

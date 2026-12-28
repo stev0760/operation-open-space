@@ -327,7 +327,7 @@ TEST_CASE("seg11:0x947a: a ship target is aimed at 160 [BYTES seg11:0x9923-0x993
     CHECK(r.h.aims[0].S == 160);
 }
 
-TEST_CASE("seg11:0x947a: an aim across x distance 0 stores nothing; the hook falls back to 7 x the heading (ruling R1, Omission E) [BYTES seg8:0x358e seg11:0x994d-0x99d1]") {
+TEST_CASE("seg11:0x947a: an aim across x distance 0 stores nothing; the hook falls back to 7 x the heading (Omission E) [BYTES seg8:0x358e seg11:0x994d-0x99d1]") {
     // The rock 100 cells straight below the ship, extent 0: the hook's corner (100, 100) and the
     // rock's (100, 200) give ex = (100 << 3) + 0 - (100 << 3) = 0, a divide fault in the
     // original's 32-bit `idiv`. The port's seg8:0x348e stores nothing [DESIGN ADR 0016], so the
@@ -359,7 +359,7 @@ TEST_CASE("seg11:0x947a: an aim across x distance 0 stores nothing; the hook fal
     }
 }
 
-TEST_CASE("seg11:0x947a: an Enforcer's cuffs take ship words +0x54/+0x56 (ruling R4) [BYTES seg11:0x95ab-0x95d9]") {
+TEST_CASE("seg11:0x947a: an Enforcer's cuffs take ship words +0x54/+0x56 [BYTES seg11:0x95ab-0x95d9]") {
     Rig r;
     r.h.team_v = 7;
     r.w.ships[0].weapon[1] = is::lo8(kWeaponCuffs);
@@ -621,7 +621,7 @@ TEST_CASE("seg8:0x1e32: the HANDCUFFS rope beyond 300 cells [BYTES seg8:0x20d8-0
     }
 }
 
-TEST_CASE("seg8:0x1e32: a zero mass skips the cuffs' divisions that fault in the original (ruling R1's rule) [BYTES seg8:0x22ca seg8:0x22dd seg8:0x22fb seg8:0x2346]") {
+TEST_CASE("seg8:0x1e32: a zero mass skips the cuffs' divisions that fault in the original [BYTES seg8:0x22ca seg8:0x22dd seg8:0x22fb seg8:0x2346]") {
     // The Omission K rig above (T moving away at 20, r = 20, X / 200 = 5, X / 100 = 10), with one
     // mass 0. The original faults; the port skips the division and what depends on it
     // [DESIGN ADR 0016].

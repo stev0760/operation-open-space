@@ -20,7 +20,7 @@ constexpr int kDefenderSheetSlot = 0;       // DGROUP:0x39e8, image slot 0 [BYTE
 
 // ---- where else a defender and a virus show: the target display and the watch window
 //
-// seg13:0x5c22's cases 2 and 9 (read whole for this track [BYTES seg13:0x5c22-0x5cda
+// seg13:0x5c22's cases 2 and 9 (read whole [BYTES seg13:0x5c22-0x5cda
 // seg13:0x5cfd-0x5d02 seg13:0x5dcf-0x5ddc seg13:0x5f1e-0x5f46 seg13:0x6070-0x60f2];
 // pictures-report.md "Readings no verifier has checked"). The head reads a = `extent` +0x20 sar 3,
 // `size` +0x22, `gap` +0x24 and the source y +0x12, and the source x [bp-0x18] = +0x28·(gap +
@@ -49,8 +49,8 @@ struct PoolPicture {
 // 0x24·rec) and DGROUP:0xb6a for pool 2. Another pool gives no picture.
 PoolPicture plan_pool_picture(const CellInputs& in, int entry_state, int colour_offset);
 
-// seg3:0xf4's texts for a pool-2 and a pool-9 target (read for this track [BYTES seg3:0x1b1-0x1c6
-// seg3:0x2f0-0x393 seg3:0x3d7-0x3db seg3:0x40b-0x428]): DGROUP:0x960a and DGROUP:0x9628 are first
+// seg3:0xf4's texts for a pool-2 and a pool-9 target [BYTES seg3:0x1b1-0x1c6
+// seg3:0x2f0-0x393 seg3:0x3d7-0x3db seg3:0x40b-0x428]: DGROUP:0x960a and DGROUP:0x9628 are first
 // emptied; then
 // - pool 2: the buffer = seg3:0x1542(0, 2, rec, buf, 0), string 154 "Defender^N" less its code,
 //   with string 2210 lstrcat'ed (ENG_LANG.DLL's block 139 holds no 2210, so LoadString gives the

@@ -29,12 +29,14 @@ std::int16_t roster_byte(const World& w, const ShipRecord& s, int k) {
 namespace {
 
 // What the steps of ship_damage share: the damage as it is scaled, and the attacker.
+// `ships` has no first value, so that the compiler refuses a brace initialiser that forgets it.
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 struct ShipHit {
     // Read once, at the routine's start.
     World& w;
     WaveGlobals& g;
     CollideGlobals& c;
-    const int ships = 0;
+    const int ships;
     // The hit.
     std::int16_t d = 0;               // the damage
     std::int16_t avx = 0, avy = 0;    // the attacker's velocity

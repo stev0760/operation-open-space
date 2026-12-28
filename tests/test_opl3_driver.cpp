@@ -340,7 +340,7 @@ TEST_CASE("opl3 driver: sustain, all notes off, all sound off") {
     for (int i = 0; i < m::kOplVoices; ++i) CHECK(d.voice(i).channel != 1);
 }
 
-TEST_CASE("opl3 driver: a note off ends the oldest voice of its key only (M7 s2b fixer)") {
+TEST_CASE("opl3 driver: a note off ends the oldest voice of its key only") {
     const m::OplBank bank = test_bank();
     Recorder r;
     m::Opl3Driver d(bank, r.sink());

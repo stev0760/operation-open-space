@@ -139,7 +139,7 @@ using SheetRenderer = std::function<bool(const SheetRequest&, SheetPixels&)>;
 // seg10:0x632d seg10:0x63c5-0x641f seg10:0x6546].
 SheetPixels rescaled_sheet_pixels(const SheetPixels& px, int size_level);
 
-// The stand-in render for the rotation of src/gfx/ship_sheet.h [DESIGN]:
+// The stand-in for the rotated render, used when src/gfx/ship_sheet.h gives no sheet [DESIGN]:
 // a black sheet of sheet_geometry's measures with source frame r, unrotated, in every heading
 // column 0 ... 15 of row r < rows (pixel-doubled when the scale flag is set); column 16 stays
 // black. `src` holds the source graphic's top-down palette indices, src_w x src_h.

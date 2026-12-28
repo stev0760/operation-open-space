@@ -50,7 +50,7 @@ public:
     // The design word DGROUP:0x970a + 0xad·n, the team (update.h CaptureForward forwards it to
     // the flight host's design_kind; rating.h DesignRating::team holds it).
     virtual std::int16_t team(int design) { return (void)design, 0; }
-    // seg13:0xb6f2, the crime report: law.h's; the program logs it once.
+    // seg13:0xb6f2, the crime report (law.h crime_report_program); the default does nothing.
     virtual void crime_report(int ship, int code) { (void)ship, (void)code; }
     // seg4:0x8d3a(), the race winner (law.md, The race winner): the alive, in-play ship with
     // pool-14 byte +0x51 = 2 and the least finish dword DGROUP:0x9e60 + 4i. Races are not ported

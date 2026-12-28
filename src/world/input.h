@@ -252,7 +252,7 @@ SystemsHost& systems_host(World& w);
 void set_systems_host(World& w, SystemsHost* h);
 
 // DGROUP:0x9522: 1 at a shield raise, -1 at a lower (seg11:0x4b74, seg11:0x4bb4); its readers
-// are [OPEN] for this track.
+// are [OPEN].
 std::int16_t& shield_direction(World& w);
 const std::int16_t& shield_direction(const World& w);
 

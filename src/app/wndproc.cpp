@@ -718,6 +718,7 @@ void log_exception(UINT msg, const char* what) noexcept {
         std::snprintf(buf, sizeof buf, "window message 0x%x: ", msg);
         log(buf + std::string(what));
     } catch (...) {
+        // Ignored: the log line itself could not be made, and nothing may leave a window procedure.
     }
 }
 

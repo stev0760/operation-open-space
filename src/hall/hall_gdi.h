@@ -25,8 +25,8 @@ namespace is::hall {
 // Gives seg15:0x20ca's inputs for the player's ship at each call; nothing: no ship.
 using ShipLook = std::function<std::optional<gfx::VisitShipArt>()>;
 
-// seg15:0x28b2(Q, Q2, k, sz) [BYTES seg15:0x28b2-0x2a06] (read in part B, no verifier has checked
-// it): a = lo16(sz·k) - 3, b = lo16((sz - 8)·k); 250 times: x = rand() % a + 3, y = rand() % b, then
+// seg15:0x28b2(Q, Q2, k, sz) [BYTES seg15:0x28b2-0x2a06] (no verifier has checked this
+// reading): a = lo16(sz·k) - 3, b = lo16((sz - 8)·k); 250 times: x = rand() % a + 3, y = rand() % b, then
 // rand() % 3 = 0: d = rand() % 4 + 2 and PatBlt(Q and Q2, x, y, d, d, 0x00A000C9 PATAND) under the
 // sparse-dot brush DGROUP:0x5ea8; else d = rand() % 4 + 2 and Ellipse(Q and Q2, x, y, x + d, y + d)
 // under the stock BLACK_BRUSH with each DC's pen. Four draws a mark, 1000 in all. A zero divisor

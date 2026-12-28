@@ -90,11 +90,11 @@ TEST_CASE("intro texts: the text pages split at CR, 11 lines a page") {
     CHECK(p1[2].empty());
     CHECK(p1[10].empty());
     // an empty line is a line; text after the NUL is not read
-    auto e = text_page_lines(bytes("a\r\n\r\nb\r\n\0zzz"), 0);
+    auto e = text_page_lines(bytes(std::string("a\r\n\r\nb\r\n\0zzz", 12)), 0);
     CHECK(e[0] == "a");
     CHECK(e[1].empty());
     CHECK(e[2] == "b");
-    CHECK(e[3].empty());
+    for (std::size_t i = 3; i < e.size(); ++i) CHECK(e[i].empty());
     CHECK(text_page_resource(0) == 136);
     CHECK(text_page_resource(1) == 136);
     CHECK(text_page_resource(2) == 200);

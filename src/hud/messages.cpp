@@ -94,10 +94,10 @@ using briefing::FArg;
 struct MessageCase {
     MessageState& s;
     MessageHost& h;
-    const int recipient = 0;
-    const int pool = 0;
-    const int rec = 0;
-    const int code = 0;
+    const int recipient;
+    const int pool;
+    const int rec;
+    const int code;
     const int player = h.player();
     std::uint32_t now = 0;  // DGROUP:0x1e50, read after the display's flash
     int width = 0;          // DGROUP:0x90ea, read after the end time is set
@@ -590,7 +590,7 @@ void order_dropped_message(const MessageCase& m) {
 bool order_message(const MessageCase& m) {
     switch (m.code) {
     // ---- The codes of the order executor seg13:0x6900, the Enforcers' seg13:0xa6bc
-    // and the revenge recall seg4:0x702e, read from the jump table seg3:0x1356 for the fix (no
+    // and the revenge recall seg4:0x702e, read from the jump table seg3:0x1356 (no
     // verifier has checked them). [bp-0x70] / [bp-0x72] are the sender's +0x54 / +0x56 when the
     // pool is 14 [BYTES seg3:0x73b-0x74f]; mode 1 formats DGROUP:0x8db0 without the split into
     // the two lines, which keep their text [BYTES seg3:0x96b seg10:0xa831-0xa843]. Strings:

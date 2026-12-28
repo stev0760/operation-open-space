@@ -490,12 +490,14 @@ void run_on_destroy(CollideCtx& x, int pool, int rec) {
 namespace {
 
 // What the steps of dispatch share: T is the target (tp, tr), X the attacker (xp, xr).
+// `ships` has no first value, so that the compiler refuses a brace initialiser that forgets it.
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 struct HitState {
     // Read once, at the routine's start.
     World& w;
     WaveGlobals& g;
     CollideGlobals& c;
-    const int ships = 0;
+    const int ships;
     // The hit.
     int disp = 1, big = 0, neg = 0;  // [BYTES seg8:0x5e00 seg8:0x5e05 seg8:0x5e41]
     std::int16_t mT = 0, mX = 0;     // the masses

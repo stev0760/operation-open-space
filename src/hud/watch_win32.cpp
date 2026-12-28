@@ -82,6 +82,7 @@ public:
                     return true;
                 }
         } catch (const std::exception&) {
+            // Ignored: a string that cannot be read counts as missing (below).
         }
         // Win16 LoadString with a missing string block returns 0 and leaves the buffer; the
         // oracle shot that would show it is owed (s4-commands-verify.md claim 68) [DESIGN].

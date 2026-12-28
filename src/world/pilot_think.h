@@ -1,6 +1,6 @@
 // What a computer pilot decides (docs/re/pilots.md "The pilot"; work/analysis/m5/s3-tick.md
 // sections 2.2-2.11 as corrected by s3-tick-verify.md; work/world/m5s3/think-report.md "Readings
-// no verifier has checked" for the routines part A left unread): the think seg4:0x78, the goal
+// no verifier has checked" for the routines those leave unread): the think seg4:0x78, the goal
 // choice seg4:0x2f98, the greed level seg4:0x84de, the needs seg4:0x4d00, the hazard step
 // seg4:0x4fc8 with the obstacle search seg13:0x1076, the follow-up seg4:0x485c, the weapon choice
 // seg4:0x6e70 with its scorer seg4:0x6a78, and the player's activity estimate seg4:0x59bc with
@@ -77,7 +77,7 @@ public:
     // The weapon table word DGROUP:0x2f54 + 0x50·w + off (missile.h MissileState::words).
     virtual std::int16_t weapon_word(int w, int off);
     // The pool-2 defender table word DGROUP:0x52fe + 0x24·k + off.
-    virtual std::int16_t defender_word(const World& w, int k, int off);
+    std::int16_t defender_word(const World& w, int k, int off);
     // The visibility list (visibility.h): the count DGROUP:0x9146 and entry k, the bytes
     // DGROUP:0x507c + k (pool) and DGROUP:0x50e0 + k (record), each read through `cbw`.
     virtual int visible_count();
@@ -130,7 +130,7 @@ public:
     virtual std::string pilot_name();
     virtual std::string shp_name(int n);
 
-    // Stage 4 and later: each logs once and does nothing.
+    // Each of these logs once and does nothing.
     virtual void reactions(int i);                         // seg13:0x7ba2
     virtual void gate_goal(int i);                         // seg13:0x3678
     virtual void command_report();                         // seg13:0xa65a

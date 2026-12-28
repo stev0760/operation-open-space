@@ -73,7 +73,7 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
         // seg7:0x6c4 seg7:0x6d2].
         if (w.edition == 0) c.host.history_box();
         // seg7:0x1d8 clears DGROUP:0x1e84 [BYTES seg7:0x1d8]. enter_high_scores below runs the
-        // same clear on GameState::scores_due, which the program binds to World::scores_due (D-24);
+        // same clear on GameState::scores_due, which the program binds to World::scores_due;
         // this clear keeps the word cleared where the GameState is not bound (the tests).
         w.scores_due = 0;
         // seg6:0x5d58 [BYTES seg7:0x1e1]: state 5 with DGROUP:0x1e7c = DGROUP:0x1e50 + 34000 at

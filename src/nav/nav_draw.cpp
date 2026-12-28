@@ -285,6 +285,7 @@ fmt::IconSource& IconReader::get(const std::string& path) {
     try {
         if (load_) src = load_(path);
     } catch (const std::exception&) {
+        // Ignored: `src` stays empty, count 0 (above).
     }
     cache_.emplace_front(key, std::move(src));
     constexpr std::size_t kKeep = 8;

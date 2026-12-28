@@ -328,7 +328,8 @@ void defender_target_change(DefenderTable& t, int k, int s, int tp, int tr) {
     }
     e.target_pool = static_cast<std::int16_t>(tp);
     e.target_rec = static_cast<std::int16_t>(tr);
-    if (s == 15) e.homing = 0;  // DGROUP:0x52f6 [BYTES seg8:0x90e5-0x90eb]
+    // The original tests s != 5 first, which s == 15 implies [BYTES seg8:0x90e5-0x90eb].
+    if (s == 15) e.homing = 0;  // DGROUP:0x52f6
 }
 
 // ---------------------------------------------------------------- seg8:0x99ce

@@ -2,7 +2,7 @@
 // "Pool-6 mover"): the weapon system seg11:0xac86 that Z and Enter reach, the launcher
 // seg11:0x7c12, the in-use recount seg7:0x2080, the pool-6 mover seg12:0x0 with the retarget
 // seg12:0x586, the steer seg12:0x7c0, the turn seg13:0xd6c and the clamp seg8:0x1cbe, and the
-// generic on_damage seg7:0x2652: weapon 8, RADAR-GUIDED MISSILES.
+// generic on_damage seg7:0x2652.
 //
 // Sources: work/analysis/m4/s2-missile.md and its verification s2-missile-verify.md (77
 // confirmed; claim 7 CORRECTED: DGROUP:0x9432 += 3 only when W(w)+0x46 = 0 and ship word +0x32

@@ -249,12 +249,14 @@ void object_shot(ShotCtx& c, int pool, int rec) {
 namespace {
 
 // What the steps of fire share.
+// `ships` has no first value, so that the compiler refuses a brace initialiser that forgets it.
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 struct GunFire {
     // Read once, at the routine's start.
     World& w;
     WaveGlobals& g;
     ShotState& s;
-    const int ships = 0;
+    const int ships;
     // What the slot scan finds.
     int ok = 1;            // 0: the ship's last shot is too young
     int player_owned = 0;  // a slot, free or busy, has the player's owner words
@@ -704,6 +706,8 @@ std::int16_t shot_power(ShotCtx& c, int j) {
 namespace {
 
 // What the steps of shot_hit_object share.
+// `ships` has no first value, so that the compiler refuses a brace initialiser that forgets it.
+// NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
 struct ShotImpact {
     // Read once, at the routine's start.
     World& w;
@@ -711,7 +715,7 @@ struct ShotImpact {
     CollideGlobals& cg;
     CollideHost& ch;
     ShotState& s;
-    const int ships = 0;
+    const int ships;
     // The hit.
     int op = 0, orr = 0;      // the shot's owner, pool and record
     std::int16_t p = 0;       // the shot's power

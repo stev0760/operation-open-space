@@ -178,7 +178,7 @@ ObjectRecord& add_rock(World& w, int i, std::int16_t x, std::int16_t y) {
 
 }  // namespace
 
-TEST_CASE("launched: the weapon system's switch names the other tracks' routines [BYTES seg11:0xad38-0xadb5]") {
+TEST_CASE("launched: the weapon system's switch names the other parts' routines [BYTES seg11:0xad38-0xadb5]") {
     struct Case {
         int w = 0;
         const char* what = nullptr;
@@ -329,7 +329,7 @@ TEST_CASE("launched: the kind-5 scan prefers a farther rock ahead by 2/3 (claim 
     }
 }
 
-TEST_CASE("launched: a kind-5 target at x distance 0 reaches the aim's guard; both placements run (ruling R1) [BYTES seg8:0x358e seg11:0x844d-0x86b8]") {
+TEST_CASE("launched: a kind-5 target at x distance 0 reaches the aim's guard; both placements run [BYTES seg8:0x358e seg11:0x844d-0x86b8]") {
     // PROTECTIVE PELLETS (extent 72) from the ship at rest heading up: M is at 12800 + 132 - 36
     // = 12896 when seg8:0x348e runs. The one visible rock, extent 352, at x = 12896 - 22 puts its
     // corner (x << 3) + 176 on M's: dx = 0, a divide fault in the original; the port stores
@@ -402,7 +402,7 @@ TEST_CASE("launched: the default rear muzzle entry reads the shot state's table 
     CHECK(p.y == -9);
 }
 
-TEST_CASE("launched: ENLIGHTENMENT draws one rand() and calls seg6:0x84fc (ruling R5) [BYTES seg11:0x8087-0x80da]") {
+TEST_CASE("launched: ENLIGHTENMENT draws one rand() and calls seg6:0x84fc [BYTES seg11:0x8087-0x80da]") {
     Rig r(22);
     is::shell::Rng ref = r.rng;
     const std::int16_t r1 = static_cast<std::int16_t>(ref.rand());
@@ -955,7 +955,7 @@ TEST_CASE("launched: a ship with BOOMERANGS selected catches a boomerang: +0x53,
     CHECK(q.w.ships[0].weapon_count[1] == 17);
 }
 
-TEST_CASE("launched: the table words the stage-7 branches read (verified claims 1-3) [BYTES seg10:0x1fb2-0x2ff8]") {
+TEST_CASE("launched: the table words the remaining weapons' branches read (verified claims 1-3) [BYTES seg10:0x1fb2-0x2ff8]") {
     MissileState st;
     const is::hud::WeaponTable t(0);
     for (int k = 0; k < kWeaponTableBlocks; ++k) st.words.block(k) = t.block(k);

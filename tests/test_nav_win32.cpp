@@ -415,6 +415,8 @@ TEST_CASE("nav win32: the glyphs and icons from the user's files (golden)") {
     try {
         if (orig && *orig) store = std::make_unique<is::assets::AssetStore>(std::filesystem::path(orig));
     } catch (const std::exception&) {
+        // Ignored: `store` stays empty and the case is skipped, as every golden test without the
+        // original.
     }
     if (!store) {
         MESSAGE("IS_ORIGINAL_DIR absent: skipped");

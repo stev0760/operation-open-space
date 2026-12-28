@@ -15,7 +15,7 @@ using namespace is::hud;
 namespace world = is::world;
 using is::world::BlitCall;
 
-TEST_CASE("weapons: the words of the registered edition -1 are filled once (S3-10)") {
+TEST_CASE("weapons: the words of the registered edition -1 are filled once") {
     is::world::World w;
     w.edition = -1;  // the registered edition (shell.md "Editions")
     is::world::WeaponWords words;

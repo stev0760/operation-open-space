@@ -91,6 +91,7 @@ public:
         try {
             if (g.ini) return g.ini->get_string(settings::kGameSection, "ThePlayer", "", 0x1e);
         } catch (const std::exception&) {
+            // Ignored: a key that cannot be read is an empty name, as without an INI.
         }
         return {};
     }
@@ -121,7 +122,7 @@ public:
         if (Hud* h = hud()) h->info().flash();
     }
     // seg3:0x1542(0, pool, rec, ..., 0) for the dispatcher's senders 7 and 2 (core.md "Names":
-    // 347 "Ambulance", 154 "Defender"). A ship's name (pool 14) is [OPEN].
+    // 347 "Ambulance", 154 "Defender").
     std::string name(int pool, int rec) override {
         if (pool == 7) return cut_name_code(lang_text(0x15b));
         if (pool == 2) return cut_name_code(lang_text(0x9a));

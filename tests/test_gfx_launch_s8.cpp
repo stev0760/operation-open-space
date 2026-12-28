@@ -1,7 +1,7 @@
 // The visit's leftovers (work/analysis/m4/s8-triage.md items 6 and 11):
-//  - S3-9 / A-3: seg16:0x3468(i, 3)'s seg14:0x11a8 and the slot word DGROUP:0x3a38 + 2i through
+//  - seg16:0x3468(i, 3)'s seg14:0x11a8 and the slot word DGROUP:0x3a38 + 2i through
 //    world::WorldPurchaseHost's defaults, the program's sheet side (world/player_sheet.h);
-//  - S6-5: the three visit pictures, on hand-made graphics (no game
+//  - the three visit pictures, on hand-made graphics (no game
 //    files): seg15:0x20ca's thrust-behind path (gfx::build_visit_ship), seg15:0x454c's walls between the
 //    panels (hud::VisitGdi::redraw) and the incoming jet seg15:0x3caa (hud::VisitGdi::incoming)
 //    against work/analysis/m4/s6-scene.md section 2's vector (scene 105 at 1024 x 768: DGROUP:0x92d6
@@ -39,7 +39,7 @@ using namespace is::world;
 // host reaches the program's seg14:0x11a8 (build_sheet_program, which logs once and builds nothing
 // without the drawing side) and the slot word DGROUP:0x3a38 + 2i of sprite_links().images; a slot
 // still overrides.
-TEST_CASE("visit s8: WorldPurchaseHost's seg14:0x11a8 and DGROUP:0x3a38 + 2i default to the program's sheet side (S3-9, A-3)") {
+TEST_CASE("visit: WorldPurchaseHost's seg14:0x11a8 and DGROUP:0x3a38 + 2i default to the program's sheet side") {
     World w;
     WorldPurchaseHost h(w);
     std::vector<std::string> host_todos, sheet_todos;
@@ -188,7 +188,7 @@ is::hud::VisitGdi make_visit(Gfx& g) {
 
 }  // namespace
 
-TEST_CASE("visit s8 win32: seg15:0x20ca's thrust behind lays the flame first and keeps it out of DGROUP:0x92b4 (S6-5)") {
+TEST_CASE("visit win32: seg15:0x20ca's thrust behind lays the flame first and keeps it out of DGROUP:0x92b4") {
     Gfx g(nullptr);
     g.palette_create();
     is::gfx::VisitShipArt v = look_of();
@@ -252,7 +252,7 @@ TEST_CASE("visit s8 win32: seg15:0x20ca's thrust behind lays the flame first and
 // height + 2), drawn by seg16:0x2144 between its 47 greys and seg10:0x6e76(0, 1). Before it the
 // landing scene's seg10:0x6da6(0, 1) blacks entries 10-245 [BYTES seg15:0x3099-0x309d], so the 47
 // greys find entries, as in a visit.
-TEST_CASE("visit s8 win32: seg15:0x454c's walls, 2-px grey columns from the panels toward the vanishing point (S6-5)") {
+TEST_CASE("visit win32: seg15:0x454c's walls, 2-px grey columns from the panels toward the vanishing point") {
     const auto start = [](Gfx& x) {
         x.set_client_size(1024, 768, 1);
         x.palette_create();
@@ -339,7 +339,7 @@ TEST_CASE("visit s8 win32: seg15:0x454c's walls, 2-px grey columns from the pane
 // at (W/2 - w0/2 + w0/2 - w_idx/2, y10/10), y10 += 2 speed / -3, and below 10 DGROUP:0x92d6 y10 -= 20,
 // speed 200, phase 1; then speed = max(speed - 5, 50), frame 15 two rows down, y10 += 2 speed / 20,
 // and 1 once y10 > 10 (DGROUP:0x92d6 + 44).
-TEST_CASE("visit s8 win32: seg15:0x3caa's jet, 74 receding calls with frames 0 ... 14 and 60 with frame 15 (S6-5)") {
+TEST_CASE("visit win32: seg15:0x3caa's jet, 74 receding calls with frames 0 ... 14 and 60 with frame 15") {
     Gfx g(nullptr);
     g.set_client_size(1024, 768, 1);
     g.palette_create();

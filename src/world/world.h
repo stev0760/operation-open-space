@@ -520,8 +520,8 @@ public:
     // (seg13:0x1ce8), at a pool-4 destroy (seg12:0x279a) and when the spawner seg12:0x4f4e finds
     // no pending record (seg12:0x514e); the spawner respawns only once now > it, unsigned
     // (s2-capture-verify.md claim 33, CORRECTED) [BYTES seg13:0x1ce8 seg12:0x279a seg12:0x514e
-    // seg12:0x5068-0x5074]. The spawner is [OPEN]; capture.cpp and effects.cpp's
-    // seg12:0x274a both write this word.
+    // seg12:0x5068-0x5074]. The spawner is the race's, not ported [OPEN M6] (tank.h);
+    // capture.cpp and effects.cpp's seg12:0x274a both write this word.
     std::uint32_t tank_respawn_due = 0;
     // DGROUP:0x8ffe: the dissolve step, written as a word by seg6:0xdaa from `Detail` (3, 2, 1, 1),
     // read as a byte by seg7:0x3a42 and seg12:0xe5c (capture.h dissolve_step_for) [BYTES seg6:0xe41

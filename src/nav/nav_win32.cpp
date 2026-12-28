@@ -703,6 +703,8 @@ LRESULT CALLBACK NavWindow::State::nav_proc(HWND h, UINT msg, WPARAM w, LPARAM l
     } catch (const std::exception& x) {
         state->log(std::string("navigation: ") + x.what());
     } catch (...) {
+        // Ignored: all the port throws is a std::exception, logged above. This only keeps anything
+        // else out of user32's frames.
     }
     return DefWindowProcW(h, msg, w, l);
 }

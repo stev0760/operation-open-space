@@ -1,7 +1,7 @@
 // The commands to ships (commands.h). Each routine follows its listing; the readings are
 // work/analysis/m5/s4-commands.md sections 0, 1, 1.9, 1.11 and 5 with s4-commands-verify.md (its
 // CORRECTED verdicts and Omissions win), and work/world/m5s4/commands-report.md "Readings no
-// verifier has checked" for seg8:0x9028 and the mover's state 15 as this track read them.
+// verifier has checked" for seg8:0x9028 and the mover's state 15.
 #include "world/commands.h"
 
 #include "base/arith16.h"
