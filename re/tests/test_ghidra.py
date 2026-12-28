@@ -375,7 +375,9 @@ def test_import_call_sites_in_functions(module):
     """Every far call to an import (9a + import FAR_ADDR site) lies in a function body."""
     from isre import asm
 
-    img = asm.load_work(require(WORK), module)
+    require(WORK / "ne" / f"{module}.json")
+    require(WORK / "unpacked" / module / "unpack.json")
+    img = asm.load_work(WORK, module)
     rows = _index_rows(module)
     calls = []
     for n, sites in asm.build_sites(img, {}).items():

@@ -39,5 +39,10 @@ endif()
 # fall back to the default prefix.
 if(CMAKE_CROSSCOMPILING)
   list(APPEND _is_test_env "WINEPREFIX=${CMAKE_SOURCE_DIR}/work/wine/ctest" "WINEDEBUG=-all")
+  # Wine makes the prefix but not the folder it stands in, which a fresh clone lacks.
+  file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/work/wine")
+  # A new prefix asks to install Mono and Gecko where the system has neither, and under xvfb
+  # nobody answers: the first run then waits five minutes. The tests load neither library.
+  list(APPEND _is_test_env "WINEDLLOVERRIDES=mscoree,mshtml=d")
 endif()
 set_tests_properties(is_tests PROPERTIES ENVIRONMENT "${_is_test_env}")

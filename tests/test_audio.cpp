@@ -147,7 +147,7 @@ TEST_CASE("audio: slot flags, resources and holds match the catalogue") {
 TEST_CASE("audio: the WAV resources load as the catalogue says (IS_ORIGINAL_DIR)") {
     const char* dir = env("IS_ORIGINAL_DIR");
     const auto rows = catalogue();
-    if (!dir || rows.empty()) {
+    if (!dir || !fs::is_directory(dir) || rows.empty()) {
         MESSAGE("IS_ORIGINAL_DIR or the catalogue missing; skipped");
         return;
     }
