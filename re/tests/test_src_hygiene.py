@@ -9,8 +9,13 @@ longer matches anything.
 """
 import posixpath
 import re
+import shutil
+import subprocess
 from functools import lru_cache
+from itertools import zip_longest
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CODE_DIRS = ("src", "tools")
@@ -844,3 +849,324 @@ def test_the_system_is_asked_through_the_doors():
     assert {f for f, _line, _name in found} >= set(DOOR_HOMES), "a door's implementation moved: mend DOOR_HOMES"
     check([hit for hit in found if hit[0] not in DOOR_HOMES], DOOR_CALLS_ALLOWED,
           "the system asked past the doors; go through App::doors (src/base/doors.h)")
+
+
+# ---- state: a variable with static storage has an owner (CLAUDE.md, "State has an owner")
+
+# The types that remember only which log line was said (src/base/guard.h, src/app/todo_once.h). A
+# variable of one of them, or a std::array of them, passes without an entry, and so does one of a struct
+# that holds nothing but LogOnce flags and is named for it.
+LOG_ONCE_TYPES = {"LogOnce", "LogOncePerText", "TodoOncePerText", "TodoOncePerSite"}
+_FLAG_STRUCT = re.compile(r"\bstruct (\w+LogOnce) ?\{(?:\s*(?:\w+::)*LogOnce\s[\w\s,]+;)+\s*\}")
+
+_PARENS = r"\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)"
+# What a declaration may carry that says nothing about its object, and decltype(...), which is a type.
+_ATTRIBUTE = re.compile(rf"\[\[.*?\]\]|\b(?:alignas|__attribute__|__declspec)\s*{_PARENS}", re.DOTALL)
+_DECLTYPE = re.compile(rf"\bdecltype\s*{_PARENS}")
+# What may stand before a declaration in the same statement: labels, a condition, a macro's line.
+_BEFORE = re.compile(
+    r"^(?:(?:(?!class|struct|union|enum)\w+|case\b[^;]*?[^:]) ?:(?!:) ?|(?:else|do) "
+    rf"|(?:if|for|while|switch)(?: constexpr)? ?{_PARENS} ?|[A-Z][A-Z0-9_]+ ?\([^()]*\) (?=\w))+")
+_SPECIFIER = r"(?:static|thread_local|inline|constexpr|constinit|const|volatile|mutable|extern|typedef)"
+_CLASS_KEY = r"(?:class|struct|union|enum(?: class| struct)?)"
+_NAMESPACE_OPENS = re.compile(r"^(?:(?:inline )?namespace\b[\w: ]*|extern)$")  # extern "C": the literal is blanked
+_TYPE_OPENS = re.compile(rf"^(?:template ?<.*> ?)?(?P<specifiers>(?:{_SPECIFIER} )*){_CLASS_KEY}"
+                         r"(?: (?P<name>(?:\w+::)*\w+)(?: ?<.*>)?)?(?: final)?(?: ?:(?!:).*)?$")
+_TYPE_DECLARED = re.compile(rf"^{_CLASS_KEY} (?:\w+::)*\w+(?: ?<.*>)?(?: ?: ?[\w: ]+)?$")
+_NO_OBJECT = re.compile(r"^(?:using|namespace|typedef|friend|extern|static_assert|return|goto)\b|^[^={]*?\boperator\b")
+# After its closing brace a body or a block is over; an initialiser is followed by punctuation.
+_NEW_STATEMENT = re.compile(r"\s*(?:[\w~}]|::|\Z)")
+# `(*name)(int)`, `(World::*name)(int)`, `(CALLBACK* name[4])(int)`: a pointer to a function or an array.
+_POINTER = re.compile(r"\( ?(?:[\w:]+ ?)?[*&]+ ?(const )?(\w+) ?(?:\[[^\]]*\] ?)*\) ?[(\[]")
+# An argument that no parameter of a function can be; a literal's text is blanked.
+_VALUE = re.compile(r"[-+!~]? ?\d|[&*({]|(?:nullptr|true|false|new|this)\b")
+_FURTHER = re.compile(r"([*& ]*(?:const )?)(\w+) ?(?:\[[^\]]*\] ?)*(?:$|[={(])")
+_OWNS = re.compile(r"\b(?:(?:unique|shared|weak)_ptr|reference_wrapper) ?<(?! ?const\b)")
+
+
+def _past(code: str, i: int, pair: str) -> int:
+    """The index past the bracket that closes the one at `i`; the end of `code` if none does."""
+    depth = 0
+    while i < len(code):
+        depth += (code[i] == pair[0]) - (code[i] == pair[1])
+        i += 1
+        if depth == 0:
+            break
+    return i
+
+
+def _statements(code: str) -> list[tuple[int, str, str]]:
+    """(offset, text, scope) of every statement of `code` that ends in a ';'. The scope is "namespace",
+    "class", or "function" for every other pair of braces: a body, a block, a lambda, an initialiser. In
+    the text braces that hold statements are empty, since these are listed for themselves."""
+    found, outer = [], []
+    scope, start, depth, text, read = "namespace", 0, 0, "", 0  # `text` holds the statement as far as `read`
+    for m in re.finditer(r"[()\[\]{};]", code):
+        c, i = m.group(), m.start()
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+        elif c == "{":
+            head = _BEFORE.sub("", " ".join((text + code[read:i]).split()))
+            outer.append((scope, start, depth, text + code[read:i] + "{", i + 1))
+            scope = ("function" if depth else "namespace" if _NAMESPACE_OPENS.match(head)
+                     else "class" if _TYPE_OPENS.match(head) else "function")
+            start, depth, text, read = i + 1, 0, "", i + 1
+        elif c == "}":
+            inner, last = scope, text + code[read:i]
+            scope, start, depth, text, opened = outer.pop()
+            text += (last if inner == "function" and ";" not in code[opened:i] else "") + "}"
+            read = i + 1
+            if inner == "namespace" or (inner == "function" and not depth and _NEW_STATEMENT.match(code, i + 1)):
+                start, text = i + 1, ""
+        elif depth == 0:  # a ';', but not one of a for statement's head
+            found.append((start, text + code[read:i], scope))
+            start, text, read = i + 1, "", i + 1
+    return found
+
+
+def _bare(head: str) -> str:
+    """`head` without its template arguments and array bounds."""
+    flat, i = "", 0
+    while i < len(head):
+        if head[i] in "<[":
+            i = _past(head, i, "<>" if head[i] == "<" else "[]")
+            flat += "" if head.startswith("::", i) else " "
+        else:
+            flat += head[i]
+            i += 1
+    return " ".join(flat.split())
+
+
+def _kind(declared: str, value: str, once: set[str]) -> str:
+    """What an object is: "const", "log-once" or "mutable". `declared` is its declaration as far as the
+    name, `value` its initialiser."""
+    flat = _bare(declared)
+    element = re.search(r"((?:\w+::)*\w+)$", _bare(re.sub(r"\bstd::array ?<([^<>]*),[^<>,]*>", r"\1", declared)))
+    if element and element.group(1).split("::")[-1] in once:
+        return "log-once"
+    if re.search(r"\bconstexpr\b", flat):
+        return "const"
+    # A pointer or a reference is const when what it leads to is: `T* const` and `T&` lead to state.
+    to, sign, own = (re.match(r"(.*)([*&])([^*&]*)$", flat) or re.match(r"(.*)()()$", flat)).groups()
+    if not re.search(r"\bconst\b", to) or (sign == "*" and "const" not in own) or _OWNS.search(declared):
+        return "mutable"
+    # A const object that exists to run its initialiser once: `const bool wired = [] { ...; return true; }();`,
+    # `static const int wired = (f(), 0);`.
+    if re.search(r"\bbool$", flat) and re.search(r"\w ?\(|\[", value):
+        return "mutable"
+    return "mutable" if re.match(r"= ?\(", value) and len(_arguments(value, value.index("(") + 1)) > 1 else "const"
+
+
+def _objects(text: str, scope: str, once: set[str]) -> list[tuple[str, str]]:
+    """(name, kind) of every object with static storage that one statement of _statements() declares."""
+    text = _BEFORE.sub("", " ".join(text.split()))
+    braces = text.find("{")
+    defined = _TYPE_OPENS.match(text[:braces].rstrip()) if braces >= 0 else None
+    if defined and _NO_OBJECT.match(text) is None:  # `struct P {} x;` declares what `P x;` does
+        text = f"{defined['specifiers']}{defined['name'] or 'unnamed'} {text[braces:].lstrip('{} ')}"
+    while text.startswith("template"):
+        text = text[_past(text, text.index("<"), "<>"):].lstrip() if re.match(r"template ?<", text) else text[9:]
+    if _NO_OBJECT.match(text) or _TYPE_DECLARED.match(text):
+        return []
+    stop = 0
+    while stop < len(text) and text[stop] not in "={(,":
+        stop = _past(text, stop, "<>" if text[stop] == "<" else "[]") if text[stop] in "<[" else stop + 1
+    head, rest = text[:stop], text[stop:]
+    if scope != "namespace" and not re.search(r"\b(?:static|thread_local)\b", head):
+        return []
+    pointer = _POINTER.match(rest)
+    if pointer:
+        return [(pointer.group(2), "const" if pointer.group(1) or "constexpr" in head else "mutable")]
+    name = re.match(r"(.*[\w*&]) ?\b((?:\w+::)*\w+)$", _bare(head))
+    if not name or not re.sub(rf"\b{_SPECIFIER}\b", "", name.group(1)).strip():
+        return []  # no type: a constructor, a macro's line
+    if rest.startswith("("):  # a function, or an object with its constructor's arguments
+        values = _arguments(_bare(rest), 1)
+        if scope == "class" or (scope == "namespace" and "thread_local" not in head and not any(
+                _VALUE.match(a) or (not a and len(values) > 1) for a in values)):
+            return []
+    first, *further = _arguments(rest, 0)
+    declared = head[:head.rindex(name.group(2).split("::")[-1])]
+    found = [(name.group(2), _kind(declared, first, once))]
+    for piece in further:
+        m = _FURTHER.match(piece)
+        if m:
+            found.append((m.group(2), _kind(declared.rstrip("*& ") + m.group(1), piece[m.end(2):].lstrip(), once)))
+    return found
+
+
+def log_once_types(files: dict[str, str]) -> set[str]:
+    return LOG_ONCE_TYPES | {m.group(1) for code in files.values() for m in _FLAG_STRUCT.finditer(code)}
+
+
+def static_objects(files: dict[str, str]) -> list[tuple[str, int, str, str]]:
+    """(file, line, name, kind) of every object with static storage that `files` (code_only text) define:
+    at namespace scope, and declared static or thread_local in a class or a function."""
+    once, found = log_once_types(files), []
+    for file, code in files.items():
+        code = _DIRECTIVE.sub(lambda m: "\n" * m.group().count("\n"), code)
+        code = _ATTRIBUTE.sub(lambda m: re.sub(r"[^\n]", " ", m.group()), code)
+        code = _DECLTYPE.sub(lambda m: "decltype_" + re.sub(r"[^\n]", "", m.group()), code)
+        for start, text, scope in _statements(code):
+            first = start + len(text) - len(text.lstrip())
+            found += [(file, code.count("\n", 0, first) + 1, *o) for o in _objects(text, scope, once)]
+    return found
+
+
+def mutable_statics(files: dict[str, str]) -> list[tuple[str, int, str]]:
+    return [(file, line, name) for file, line, name, kind in static_objects(files) if kind == "mutable"]
+
+
+# In every line the names g_... and no others are mutable objects with static storage.
+_MUTABLE = """int g_a; int g_b = 1, *g_c = nullptr, g_d[4];
+static bool g_a; inline std::map<std::string, bool> g_b; constinit int g_c = 0; App g_d;
+std::function<bool(int, const char*)> g_a; std::unique_ptr<Host> g_b;
+const char* g_a = nullptr; static const T* g_b; const char *const kA = "", *g_c = kA; T g_d = {1, {2}};
+RECT g_a{1, 2, kA + kB, 4}; std::array<int, 3> g_b = {1, 2, 3}, g_c{}; int S::g_d = 0;
+std::map<int, std::vector<int>> g_a = {{1, {2, 3}}, {4, {}}}; int g_b[(kA < 3) ? 1 : 2];
+struct S { static int g_a; inline static bool g_b = false; int member = 0; static thread_local T g_c; };
+Links& links() { static Links g_a; return g_a; }
+template <class T> T& slot() { static T g_a; return g_a; }
+template <class T> int g_a = 0; template <> int S<int>::g_b = 0;
+void f() { if (a < b) { static std::set<std::string> g_a; } else { x(); } static T g_b(1, 2); }
+void f() { for (int i = 0; i < 3; ++i) { static int g_a = 0; } switch (k) { case 1: static int g_b; } }
+void f() { int static g_a = 0; static const Seam* g_b = nullptr; static thread_local int g_c; }
+struct S { S() : a_(1), b_{2} { static bool g_a = false; } void f() { static T g_b(1, 2); } int a_, b_; };
+S::S(T a = {}) : x_{1}, y_(2) { static bool g_a = false; }  int g_b;
+void f(T a = {}, U b); int g_a; void f(T a = {}, U b = {}) { } int g_b; App::App() = default; int g_c;
+auto f() -> std::array<int, 2> { return {}; } int g_a; bool operator<(A a, B b) { return true; } int g_b;
+auto g_a = [] { static int g_b; return g_b; }; void f() { run([] { static int g_c = 0; ++g_c; }); }
+const Entry kTable[] = {{1, [] { static int g_a; return g_a; }}};
+struct S { int a = [] { static int g_a; return 1; }(); }; struct { int x; } g_b; struct T { int a; } g_c, *g_d;
+enum E { kA } g_a; static union { int i; } g_b; void f() { struct L { int a; }; static L g_c; }
+void f() { static struct { int a; } g_a; static struct P { int a; } g_b; static struct P { int a; } g_c{1}; }
+void (*g_a)(int) = nullptr; static LRESULT (CALLBACK* g_b)(int); int (World::*g_c)(int); void (*g_d[2])();
+T g_a(1, 2); static T g_b(kA, nullptr); T g_c(&x), g_d; T g_e([](int a) { return a; }); thread_local T g_f(kA);
+alignas(16) int g_a[4]; __attribute__((aligned(4))) static int g_b; [[maybe_unused]] static T g_c; decltype(kX) g_d = 1;
+namespace a::b { inline namespace c { namespace { int g_a; } } int g_b; } extern "C" { int g_c; }
+struct tm g_a; struct tm g_b{}; unsigned long g_c; std::atomic<int> g_d{0}; SOME_MACRO(1) int g_e;
+static T& g_a = *new T; T* const g_b = new T; const std::unique_ptr<T> g_c = make(); auto& g_d = links();
+const bool g_a = [] { slot() = f; return 1; }(); void f() { static const bool g_b = (wire(), true); }
+static const int g_a = (wire(), 0); static const bool g_b{wire()}; base::LogOnce* g_c; std::vector<LogOnce> g_d;
+struct OtherLogOnce { LogOnce a; int count; }; OtherLogOnce g_a;"""
+_NOT_MUTABLE = """constexpr int kA = 1; inline constexpr const wchar_t* kB = L"Space"; const bool kC = true, kD{kC};
+const std::array<int, 2> kT = {1, 2}; static const char* const kNames[] = {"a", "b"}; const static int kB[1] = {1};
+extern App a; extern "C" T header; int f(int a); static int f2(int a, int b = 3) { int c = 0; return c; }
+int f(const std::array<int, 4>& a); void g(int a = 3, const T& b = {}, void (*c)(int) = nullptr);
+struct S { static T invalid() noexcept { return nullptr; } static S make(int n); static constexpr int kB = 2; int m; };
+struct S { S& operator=(const S&) = delete; unsigned a : 3; friend bool operator==(S a, S b) { return true; } };
+class T; struct U<int>; enum class E : int { kA, kB = 2 }; enum { kC, kD }; enum F : int; template class V<int>;
+using X = std::function<void(int)>; typedef int Y; typedef struct { int a; } Z; typedef void (*G)(int);
+void f() { static const std::vector<int> t = make(); static constexpr int k[] = {1, 2}; int x = static_cast<int>(y); }
+void f() { static base::LogOnce once; static std::array<base::LogOnce, 13> each; app::TodoOncePerSite todo; }
+struct TickLogOnce { LogOnce a, b; base::LogOnce c; }; TickLogOnce flags; static LogOncePerText texts;
+void f() { struct L { static int g(int a) { return a; } static int h(int a); int b; }; L l; int a = 0, b = 1; }
+void f() { if (const int a = g(); a > 1) { return; } auto h = [](int a) { int b = a; return b; }; h(1); }
+template <class T> struct Traits { static void close(T h) noexcept { CloseHandle(h); } }; S(int) -> S<int>;
+S::S(int x) : v_(x), w_{2} { int z = 0; } friend_macro(1); namespace a = b::c; int main() try { } catch (...) { }
+const Entry kTable[] = {{1, [] { return 2; }}, {3, nullptr}}; int (*fn(int))(int);
+static_assert(sizeof(int) == 4); const T& kR = kTable[0]; static const T kS[] = {{f(1), 2}, {3, 4}};"""
+
+
+def test_the_static_scan_tells_mutable_objects_from_the_rest():
+    pairs = zip_longest(_MUTABLE.splitlines(), _NOT_MUTABLE.splitlines(), fillvalue="")
+    lines = [line for pair in pairs for line in pair]
+    want = sorted({(at, name) for at, line in enumerate(lines, 1) for name in re.findall(r"\bg_\w+", line)})
+    # One file, so that each line is also read after all the forms above it.
+    found = mutable_statics({"t.cpp": code_only("\n".join(lines))})
+    assert sorted((line, name.split("::")[-1]) for _f, line, name in found) == want
+
+
+# (file, name): why the variable stays static. One entry is one variable.
+STATICS_ALLOWED: dict[tuple[str, str], str] = {
+    ("src/app/main.cpp", "g"): "the program itself, the owner of all the rest",
+    ("src/base/guard.h", "g_guard_sink"): "the guard log's one sink, set at the start; it reaches nothing but the log",
+    ("src/dialogs/dialogs_win32.cpp", "g_creating"):
+        "a dialog's WM_MEASUREITEM comes before WM_INITDIALOG hands the procedure its object",
+    ("src/gfx/win16_edit_win32.cpp", "t_edit"): "Windows gives a hook procedure no context pointer",
+}
+
+
+def port_files() -> dict[str, str]:
+    return {name: code for name, code in code_files().items() if name.startswith("src/")}
+
+
+def test_no_mutable_variable_has_static_storage():
+    for name, code in port_files().items():  # a brace that an #else closes twice would hide what follows
+        code = _DIRECTIVE.sub("", code)
+        assert code.count("{") == code.count("}") and code.count("(") == code.count(")"), f"{name}: unbalanced brackets"
+    found = mutable_statics(port_files())
+    check(found, STATICS_ALLOWED,
+          "a mutable variable with static storage; give it an owner (App, World, a part, a window's state)")
+    assert len(found) == len(STATICS_ALLOWED), "two variables of an allowed name in one file"
+
+
+# What the text does not show: a static that a macro makes, and `T name(arg);` at namespace scope where the
+# argument reads as a parameter. The objects of the Debug Windows build hold every one, as long as they are
+# newer than what they were compiled from. They are told apart by name, so a macro's static under a name that
+# its file or a header of src/ has too stays unseen. The reviewer's to see: a const object that leads to state
+# in another way than _kind() knows, and what a log-once flag's first() is asked for.
+WINDOWS_BUILD = REPO_ROOT / "build/mingw-x64"
+NM = "x86_64-w64-mingw32-nm"
+# (file, name): whose it is.
+OBJECT_STATICS_ALLOWED: dict[tuple[str, str], str] = {
+    ("src/audio/tsf_impl.cpp", "genMetas"): "a table of TinySoundFont (third_party/)",
+}
+
+
+def _output(*command: str) -> str:
+    return subprocess.run(command, cwd=WINDOWS_BUILD, capture_output=True, text=True, check=True).stdout
+
+
+def current_objects() -> dict[str, str]:
+    """Object -> source of each file of src/ whose object is newer than all it was compiled from."""
+    times: dict[str, float] = {}
+
+    def time(name: str) -> float:
+        if name not in times:
+            path = WINDOWS_BUILD / name
+            times[name] = path.stat().st_mtime if path.is_file() else float("inf")
+        return times[name]
+
+    current = {}
+    for m in re.finditer(r"^(src/\S+\.obj): .*\n((?:    .+\n)+)", _output("ninja", "-n", "-t", "deps"), re.MULTILINE):
+        made_from = [line.strip() for line in m.group(2).splitlines()]  # the source, then its headers
+        source = (WINDOWS_BUILD / made_from[0]).resolve()
+        if source.is_relative_to(REPO_ROOT) and max(map(time, made_from)) <= time(m.group(1)) < float("inf"):
+            current[m.group(1)] = source.relative_to(REPO_ROOT).as_posix()
+    return current
+
+
+def object_statics(listing: str, sources: dict[str, str]) -> set[tuple[str, str]]:
+    """(source, last part of the name) of the variables in the output of nm -A -C."""
+    found = set()
+    for m in re.finditer(r"^(\S+\.obj):[0-9a-f]* +[bBdD] (?!\.|guard variable |std::)(.+)$", listing, re.MULTILINE):
+        found.add((sources[m.group(1)], m.group(2).replace("[abi:cxx11]", "").split("::")[-1]))
+    return found
+
+
+def test_the_object_scan_reads_the_variables_of_a_listing():
+    listing = ("a.obj:0000000000000000 b .bss\na.obj:0000000000000010 b is::(anonymous namespace)::g_a\n"
+               "a.obj:0000000000000000 D is::base::sink[abi:cxx11]()::g_b[abi:cxx11]\na.obj:0000000000000000 r is::kT\n"
+               "a.obj:0000000000000000 D guard variable for is::base::sink()::g_b\na.obj:0000000000000000 T is::f()\n"
+               "a.obj:                 U is::g_c\na.obj:0000000000000000 b std::__ioinit\n")
+    assert object_statics(listing, {"a.obj": "src/a.cpp"}) == {("src/a.cpp", "g_a"), ("src/a.cpp", "g_b")}
+
+
+def test_the_built_objects_hold_no_static_that_the_text_scan_misses():
+    if not all((shutil.which("ninja"), shutil.which(NM), (WINDOWS_BUILD / ".ninja_deps").is_file(),
+                (WINDOWS_BUILD / "build.ninja").is_file())):
+        pytest.skip("no build/mingw-x64, or no ninja or nm to read it with")
+    objects = current_objects()
+    known = {(file, name.split("::")[-1]) for file, _line, name, _kind in static_objects(port_files())}
+    in_headers = {name for file, name in known if not file.endswith(".cpp")}
+    found = object_statics(_output(NM, "-A", "-C", *objects) if objects else "", objects)
+    check([(file, 0, name) for file, name in sorted(found - known) if name not in in_headers],
+          {entry: why for entry, why in OBJECT_STATICS_ALLOWED.items() if entry[0] in objects.values()},
+          "a variable with static storage that the text scan does not see; give it an owner")
+    sources = {name for name in port_files() if name.endswith(".cpp")}
+    if sources - set(objects.values()):
+        pytest.skip(f"{len(sources - set(objects.values()))} of {len(sources)} objects of build/mingw-x64 are missing "
+                    "or older than their sources: build it first; the others pass")

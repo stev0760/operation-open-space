@@ -35,7 +35,7 @@ LogOnce g_once_pool8;
 LogOnce g_once_kind;
 LogOnce g_once_hazard;
 LogOnce g_once_weapon;
-LogOnce g_once_builder[13];
+std::array<LogOnce, 13> g_once_builder;
 LogOnce g_once_ini_size;
 
 // One axis of stretch_index: the source indices each destination index takes, a contiguous run

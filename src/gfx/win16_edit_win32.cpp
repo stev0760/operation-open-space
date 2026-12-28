@@ -5,15 +5,20 @@ namespace is::gfx {
 
 namespace {
 
-thread_local HWND t_dialog = nullptr;  // the scope's dialog, once created
-thread_local bool t_active = false;    // a scope waits for or holds its dialog
-thread_local WNDPROC t_edit_proc = nullptr;
-// The thread's one CBT hook: the outermost scope installs it and a nested scope (the Sell
-// dialog over the Ambulance Options dialog) only swaps the dialog it watches. A second hook
-// would see the same HCBT_CREATEWND through CallNextHookEx and subclass the control twice,
-// so that t_edit_proc became nccreate_proc itself and the control's WM_NCCREATE recursed
-// until the stack overflowed (work/world/m4s4/accept/amb.md D1) (M4 s4 fixer B) [DESIGN].
-thread_local HHOOK t_hook = nullptr;
+// What the thread's hook procedures share with the scopes. Windows gives a hook procedure no context
+// pointer, so the state is the thread's.
+struct EditHook {
+    HWND dialog = nullptr;           // the scope's dialog, once created
+    bool active = false;             // a scope waits for or holds its dialog
+    WNDPROC control_proc = nullptr;  // the own procedure of the control being created
+    // The thread's one CBT hook: the outermost scope installs it and a nested scope (the Sell
+    // dialog over the Ambulance Options dialog) only swaps the dialog it watches. A second hook
+    // would see the same HCBT_CREATEWND through CallNextHookEx and subclass the control twice,
+    // so that control_proc became nccreate_proc itself and the control's WM_NCCREATE recursed
+    // until the stack overflowed (work/world/m4s4/accept/amb.md D1) (M4 s4 fixer B) [DESIGN].
+    HHOOK hook = nullptr;
+};
+thread_local EditHook t_edit;
 
 // The controls whose WS_BORDER the version-4 dialog manager turns into WS_EX_CLIENTEDGE and the
 // Win16 one leaves: the edits, and the list boxes of #194 and #378 (the Ambulance Options and
@@ -28,7 +33,7 @@ bool is_bordered_control(HWND h) {
 // Sees only the control's WM_NCCREATE: the CREATESTRUCT the control reads there and the window's
 // styles lose WS_EX_CLIENTEDGE and keep WS_BORDER; then the control's own procedure returns.
 LRESULT CALLBACK nccreate_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
-    const WNDPROC own = t_edit_proc;
+    const WNDPROC own = t_edit.control_proc;
     SetWindowLongPtrW(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(own));
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTW*>(l);
@@ -42,16 +47,16 @@ LRESULT CALLBACK nccreate_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
 }
 
 LRESULT CALLBACK cbt_proc(int code, WPARAM w, LPARAM l) {
-    if (code == HCBT_CREATEWND && t_active) {
+    if (code == HCBT_CREATEWND && t_edit.active) {
         const CREATESTRUCTW* cs = reinterpret_cast<CBT_CREATEWNDW*>(l)->lpcs;
         const HWND h = reinterpret_cast<HWND>(w);
-        if (!t_dialog) {
-            t_dialog = h;  // the first window the scope sees is the dialog itself
-        } else if (cs->hwndParent == t_dialog && (cs->dwExStyle & WS_EX_CLIENTEDGE) &&
+        if (!t_edit.dialog) {
+            t_edit.dialog = h;  // the first window the scope sees is the dialog itself
+        } else if (cs->hwndParent == t_edit.dialog && (cs->dwExStyle & WS_EX_CLIENTEDGE) &&
                    is_bordered_control(h) &&
                    GetWindowLongPtrW(h, GWLP_WNDPROC) != reinterpret_cast<LONG_PTR>(&nccreate_proc)) {
             // The window exists and has had no message yet [REF Win32 SDK CBTProc].
-            t_edit_proc = reinterpret_cast<WNDPROC>(
+            t_edit.control_proc = reinterpret_cast<WNDPROC>(
                 SetWindowLongPtrW(h, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&nccreate_proc)));
         }
     }
@@ -60,22 +65,22 @@ LRESULT CALLBACK cbt_proc(int code, WPARAM w, LPARAM l) {
 
 }  // namespace
 
-Win16EditScope::Win16EditScope() : saved_dialog_(t_dialog), saved_active_(t_active) {
-    t_dialog = nullptr;
-    t_active = true;
-    if (!t_hook) {
+Win16EditScope::Win16EditScope() : saved_dialog_(t_edit.dialog), saved_active_(t_edit.active) {
+    t_edit.dialog = nullptr;
+    t_edit.active = true;
+    if (!t_edit.hook) {
         hook_ = SetWindowsHookExW(WH_CBT, cbt_proc, nullptr, GetCurrentThreadId());
-        t_hook = hook_;
+        t_edit.hook = hook_;
     }
 }
 
 Win16EditScope::~Win16EditScope() {
     if (hook_) {
         UnhookWindowsHookEx(hook_);
-        t_hook = nullptr;
+        t_edit.hook = nullptr;
     }
-    t_dialog = saved_dialog_;
-    t_active = saved_active_;
+    t_edit.dialog = saved_dialog_;
+    t_edit.active = saved_active_;
 }
 
 }  // namespace is::gfx
