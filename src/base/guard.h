@@ -40,17 +40,18 @@ inline GuardTodo& guard_sink() {
 }
 inline void set_guard_todo(GuardTodo f) { guard_sink() = std::move(f); }
 
-// Logs (what, address) the first time for `once`. Without a sink nothing is logged, and the first
-// time is used up all the same.
+// Logs (what, address) the first time for `once` that a sink is there. Without a sink nothing is
+// logged and the flag is kept, so a guard that fires before the program has bound its log is
+// heard the next time it fires.
 inline void guard_todo(LogOnce& once, const char* what, const char* address) {
-    if (once.first() && guard_sink()) guard_sink()(what, address);
+    if (guard_sink() && once.first()) guard_sink()(what, address);
 }
 
 // The same with the memory kept here, by (address, what), for a helper that serves many
 // addresses.
 inline void guard_todo_site(const char* what, const char* address) {
     static LogOncePerText once;
-    if (once.first(std::string(address) + what) && guard_sink()) guard_sink()(what, address);
+    if (guard_sink() && once.first(std::string(address) + what)) guard_sink()(what, address);
 }
 
 }  // namespace is::base

@@ -449,17 +449,22 @@ TEST_CASE("base: the guard log") {
     guard_todo_site("test_base site", "seg1:0x2");
     guard_todo_site("test_base site", "seg1:0x3");
     CHECK(lines == std::vector<std::string>{"a seg1:0x1", "test_base site seg1:0x2", "test_base site seg1:0x3"});
-    // Without a sink the first time is used up: a later sink does not hear of it.
+    // Without a sink nothing is logged and the flag is kept: a later sink hears the next time,
+    // once.
     const GuardTodo sink = guard_sink();
     set_guard_todo({});
     LogOnce unbound;
     guard_todo(unbound, "b", "seg1:0x1");
     guard_todo_site("test_base unbound site", "seg1:0x4");
+    CHECK(lines.size() == 3u);
     set_guard_todo(sink);
     guard_todo(unbound, "b", "seg1:0x1");
+    guard_todo(unbound, "b", "seg1:0x1");
+    guard_todo_site("test_base unbound site", "seg1:0x4");
     guard_todo_site("test_base unbound site", "seg1:0x4");
     set_guard_todo(before);
-    CHECK(lines.size() == 3u);
+    CHECK(lines == std::vector<std::string>{"a seg1:0x1", "test_base site seg1:0x2", "test_base site seg1:0x3", "b seg1:0x1",
+                                            "test_base unbound site seg1:0x4"});
 }
 
 TEST_CASE("base: a log-once flag is true once, the one by text once for each text") {
