@@ -629,6 +629,18 @@ public:
     }
 };
 
+// seg10:0x3864 for the program: the World's roster and directory records (roster.h
+// free_game_blocks) and Navigation's copy of the directory records, which stands for the same
+// block DGROUP:0x94ae with its count DGROUP:0x94a4 and its index DGROUP:0x94a2.
+void free_game_records() {
+    free_game_blocks(current());
+    if (g.nav) {
+        g.nav->records().list.clear();
+        g.nav->records().current = 0;
+    }
+    log("world: seg10:0x3864 the roster and the directory records freed");
+}
+
 }  // namespace
 
 std::unique_ptr<GateExitHost> make_gate_host() { return std::make_unique<ProgramGateHost>(); }
@@ -731,6 +743,9 @@ void install_world_hooks(App& app) {
     h.game_over = [prev_over](shell::GameState& s) {
         if (prev_over) prev_over(s);
         game_over_designs(current());
+        // seg9:0xd6c -> seg10:0x22e -> seg10:0x3864: the roster and the directory records end with
+        // the game [BYTES seg9:0xda9 seg10:0x256 seg10:0x386e-0x38d6] [ORACLE gameover-0001].
+        free_game_records();
         // seg9:0xd6c -> seg10:0x22e's key loop [BYTES seg9:0xda9 seg10:0x2ae-0x2c9] (M5 s6 IMAGES).
         reset_hazard_keys(current().hazard_keys);
     };
@@ -741,6 +756,7 @@ void install_world_hooks(App& app) {
         // seg15:0x5932, the others nothing) [BYTES seg10:0x208-0x222]; the teardown runs before the
         // state word changes (shell/game_state.cpp) (M5 s6 IMAGES; fixer: the release joined the test).
         if (s.state() == shell::kWave) {
+            free_game_records();  // seg10:0x3864 [BYTES seg10:0x256]
             // seg10:0x22e frees what the wave's objects own when the wave is left without its
             // debriefing: the vanish buffers first, the icons' own images last. A record caught
             // in a vanish would keep its buffer's bitmap and DC for the rest of the run, since

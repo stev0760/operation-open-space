@@ -166,6 +166,21 @@ TEST_CASE("roster: wave 1 placement, the wave end, wave 2 carries the ship [ORAC
     CHECK(s.countdown == 0);
 }
 
+TEST_CASE("roster: seg10:0x3864 frees the roster and the directory records and zeroes their counts [ORACLE gameover-0001]") {
+    World w;
+    w.roster.resize(4);  // DGROUP:0x931a = 3
+    w.records.resize(3);  // DGROUP:0x94a4 = 3
+    w.record = 2;         // DGROUP:0x94a2
+    w.records[2].b[0] = 7;
+    free_game_blocks(w);
+    CHECK(roster_last(w) == -1);
+    CHECK(w.records.empty());
+    CHECK(w.record == 0);
+    // The next game's first read of the current record makes record 0, zeroed.
+    CHECK(w.dir().b[0] == 0);
+    CHECK(w.records.size() == 1);
+}
+
 TEST_CASE("roster: a routine the file does not port logs through the guard log's sink, at every call") {
     World w;
     std::vector<std::string> lines;

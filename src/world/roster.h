@@ -43,6 +43,13 @@ namespace is::world {
 // DGROUP:0x931a, the highest roster index: roster.size() - 1, -1 for no block [DESIGN: the
 // vector holds the count] [BYTES seg14:0x287 seg14:0xecd seg10:0x38d6 seg6:0x967f].
 int roster_last(const World& w);
+// seg10:0x3864: the roster block DGROUP:0x95a4 and the directory block DGROUP:0x94ae are freed,
+// and DGROUP:0x94a4, DGROUP:0x94a2 and DGROUP:0x931a are zeroed [BYTES seg10:0x386e-0x38d6]. The
+// wave teardown seg10:0x22e calls it [BYTES seg10:0x256], so the game's end and a wave that is
+// given up leave the next game no record of the roster or of a directory
+// [ORACLE gameover-0001]. Navigation's own copy of the directory records is the caller's to
+// clear (the program's hooks).
+void free_game_blocks(World& w);
 // Roster record r, or null for -1 or an index the block does not hold.
 RosterRecord* roster_at(World& w, int r);
 // The 0x7c bytes of a record in the file's order, little-endian words (ADR 0014 decision 1),

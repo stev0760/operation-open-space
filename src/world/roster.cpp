@@ -131,6 +131,12 @@ void repair_fallback(World& w, int i, int k) {
 
 int roster_last(const World& w) { return static_cast<int>(w.roster.size()) - 1; }
 
+void free_game_blocks(World& w) {
+    w.roster.clear();   // GlobalFree(DGROUP:0x95a4), DGROUP:0x931a = 0 [BYTES seg10:0x386e-0x38d6]
+    w.records.clear();  // GlobalFree(DGROUP:0x94ae), DGROUP:0x94a4 = 0
+    w.record = 0;       // DGROUP:0x94a2 = 0
+}
+
 RosterRecord* roster_at(World& w, int r) {
     if (r < 0 || r >= static_cast<int>(w.roster.size())) return nullptr;
     return &w.roster[static_cast<std::size_t>(r)];
