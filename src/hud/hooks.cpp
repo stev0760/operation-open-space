@@ -438,6 +438,11 @@ void hook_screens_after_the_wave(shell::GameState::Hooks& h) {
         if (prev_over) prev_over(s);
         if (!hud_screen().canvas || !g.gfx || g.gfx->surface().empty()) return;
         game_over_entry(*hud_screen().canvas, g.area.w, g.area.h, s.change_pending(), game_over_lines_now());
+        // The original draws on the screen; the port's surface is presented here, because state 4
+        // has no frame and the entry by Escape on the champions table makes no state change that
+        // would present it: the table stayed on the screen under the drawn GAME OVER
+        // [ORACLE gameover-0001] [DESIGN ADR 0007 decision 3].
+        app::present_frame();
         app::log("hud: seg9:0xd6c GAME OVER drawn");
     };
     // The abort (0x991, request 0) and the demo's end return to state 0 with the column still
