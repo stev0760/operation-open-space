@@ -31,7 +31,9 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
             return DeadlineResult::kEndPass;
         }
         // Every other case, a player served with DGROUP:0x951a != 0 included (claim 52a as
-        // corrected): seg16:0x32a0 [BYTES seg7:0x60b] (M4 s3 AMBFLIGHT).
+        // corrected): seg16:0x32a0 [BYTES seg7:0x60b] (M4 s3 AMBFLIGHT). With nobody served
+        // (DGROUP:0x952e = -1 after a park, the deadline still armed) the drop skips itself
+        // [DESIGN ADR 0016 decision 4].
         AmbulanceCtx ac{w, c.amb ? *c.amb : ambulance_state(w), now,
                         c.amb_host ? *c.amb_host : linked_ambulance_host(w)};
         ambulance_drop(ac);

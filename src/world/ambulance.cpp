@@ -226,6 +226,17 @@ void ambulance_repairs_done(AmbulanceCtx& c) {
 void ambulance_drop(AmbulanceCtx& c) {
     World& w = c.w;
     AmbulanceState& a = c.a;
+    // Nobody served. A ship lost while the ambulance fades out sends it home with the visit's
+    // deadline still armed, and a park before that deadline leaves DGROUP:0x952e = -1 when it falls
+    // due [BYTES seg16:0x234-0x262 seg16:0x8c7 seg7:0x5e1-0x60b]. The original then buys for ship -1
+    // and faults on the ship pool's record -1 [BYTES seg16:0x87c-0x883 seg13:0x34a7-0x34b6]. The
+    // port skips the whole drop: no purchase, no message, no change of the lift or the state, so the
+    // ambulance stays parked and can be called [DESIGN ADR 0016 decision 4].
+    if (!ship_ok(w.served_ship) || !rec_ok(w.pools, w.roles.ships, w.served_ship)) {
+        static LogOnce once;
+        guard_todo(once, "the ambulance's drop with no ship served is skipped", "seg16:0x32a0");
+        return;
+    }
     a.lift_step = -1;  // dword DGROUP:0x9e41 = 0x0032ffff [BYTES seg16:0x32aa]
     a.spin = 50;
     a.frame = 5;       // dword DGROUP:0x9e45 = 0x000f0005 [BYTES seg16:0x32b3]
@@ -573,11 +584,11 @@ void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
                 h.effect(1, kAmb, 0);  // seg7:0x13b2(1, 7, 0) [BYTES seg16:0x53e]
             }
             // No state change: the next frames rewrite DGROUP:0x1e88 until the vanish's end gives
-            // A `state` 1 (gate_exit.h vanish_end, the port's mode-1 end: `state` 1, +0x2e = 0xff,
+            // A `state` 1 (gate_exit.h vanish_end, the mode-1 end: `state` 1, +0x2e = 0xff,
             // seg7:0x2080) and the frame stops calling seg16:0xa2; the deadline then falls due
-            // 1000 ms (4000 ms) after the vanish ends [BYTES seg16:0x546-0x56b] [OPEN: the
-            // original's seg7:0x13b2 end for pool 7 is the port's vanish_end reading, verify
-            // claim 23 note].
+            // 1000 ms (4000 ms) after the vanish ends [BYTES seg16:0x546-0x56b seg7:0x18b7
+            // seg7:0x19d1 seg7:0x19f4 seg7:0xc65]. Nothing but the deadline itself, the briefing's
+            // entry and the game's end clears it: not the return of case 9 and not the park.
             w.visit_due = now + (w.served_ship == w.player ? 1000u : 4000u);  // 32-bit `adc`
         }
         break;

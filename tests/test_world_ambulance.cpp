@@ -399,6 +399,95 @@ TEST_CASE("ambulance: seg16:0x32a0, a computer ship's drop-off") {
     CHECK(r.a.spin == 50);
 }
 
+// The drop with nobody served: the original buys for ship -1 and faults [BYTES seg16:0x87c-0x883
+// seg13:0x34a7-0x34b6]; the port skips the whole drop [DESIGN ADR 0016 decision 4].
+TEST_CASE("ambulance: seg16:0x32a0 with nobody served changes nothing, and the ambulance can be called") {
+    for (const int served : {-1, kShipCount}) {
+        Rig r;
+        r.w.served_ship = static_cast<std::int16_t>(served);
+        r.w.amb_state = 10;
+        r.A().state = 1;
+        r.A().vanish_state = 0xff;
+        r.a.lift = 3, r.a.lift_step = 0, r.a.frame = 2, r.a.spin = 7, r.a.busy = 1;
+        AmbulanceCtx c = r.ctx();
+        ambulance_drop(c);
+        CHECK(r.host.calls.empty());  // no purchases, no message, no buffer, no effect
+        CHECK(r.w.amb_state == 10);
+        CHECK(r.w.served_ship == served);
+        CHECK(r.A().state == 1);
+        CHECK(r.a.lift == 3);
+        CHECK(r.a.lift_step == 0);
+        CHECK(r.a.frame == 2);
+        CHECK(r.a.spin == 7);
+        CHECK(r.a.busy == 1);
+        AmbulanceCtx again = r.ctx();
+        CHECK(ambulance_call(again, 0) == 1);  // parked, so seg16:0xb4e accepts
+        CHECK(r.w.served_ship == 0);
+        CHECK(r.w.amb_state == 0);
+    }
+}
+
+TEST_CASE("ambulance: the deadline with nobody served is cleared and runs no drop") {
+    Rig r;
+    is::shell::GameState s;
+    WaveEndHost weh;
+    s.set(is::shell::kWave);
+    s.pass(10000);  // DGROUP:0x1e50 = 10000
+    r.w.served_ship = -1;
+    r.w.amb_state = 10;
+    r.A().state = 1;
+    r.A().vanish_state = 0xff;
+    r.w.visit_due = 1;
+    WaveEndCtx c{r.w, s, weh, nullptr, &r.a, &r.host};
+    CHECK(wave_deadlines(c) == DeadlineResult::kContinue);
+    CHECK(r.w.visit_due == 0);  // [BYTES seg7:0x5e1]: not tried again
+    CHECK(r.host.calls.empty());
+    CHECK(r.w.amb_state == 10);
+    CHECK(r.A().state == 1);
+}
+
+// The way there in an ordinary game: the served ship fades out while the ambulance does (the
+// player's own CLOAK key, seg11:0x4c72), the head's test sends the ambulance home, and neither
+// that nor the park clears DGROUP:0x1e88 [BYTES seg16:0x234-0x262 seg16:0x5b2-0x5d6
+// seg16:0x8aa-0x8d3].
+TEST_CASE("ambulance: a ship lost in state 4 leaves the deadline armed through the return and the park") {
+    Rig r;
+    r.w.amb_state = 4;
+    r.w.served_ship = 0;
+    ObjectRecord& A = r.A();
+    A.state = 0;
+    A.x = 6912, A.y = 14200;  // at gate 0's second centre, where the return parks
+    r.a.lift = 0;
+    r.a.due = r.now - 1;  // the lift is down and its wait is over
+    r.step();
+    CHECK(r.host.has({"effect", 1, 7, 0}));
+    const std::uint32_t armed = r.now + 1000u;
+    CHECK(r.w.visit_due == armed);
+    A.vanish_state = 1;  // the ambulance fades out,
+    r.S().vanish_state = 1;  // and so does the ship it carries
+    r.step();
+    CHECK(r.w.amb_state == 9);
+    CHECK(r.w.visit_due == armed);
+    r.a.dist = 100;
+    A.x = 6912, A.y = 14200;
+    r.step();
+    CHECK(r.w.amb_state == 10);
+    CHECK(r.w.served_ship == -1);
+    CHECK(r.w.visit_due == armed);
+    // The deadline falls due on a parked ambulance.
+    is::shell::GameState s;
+    WaveEndHost weh;
+    s.set(is::shell::kWave);
+    s.pass(armed);
+    r.host.calls.clear();
+    WaveEndCtx c{r.w, s, weh, nullptr, &r.a, &r.host};
+    CHECK(wave_deadlines(c) == DeadlineResult::kContinue);
+    CHECK(r.w.visit_due == 0);
+    CHECK_FALSE(r.host.has({"purchases", -1, 0}));
+    CHECK(r.host.calls.empty());
+    CHECK(r.w.amb_state == 10);
+}
+
 TEST_CASE("ambulance: the tick's DGROUP:0x1e88 runs seg16:0x32a0 unless the player's visit") {
     Rig r;
     is::shell::GameState s;

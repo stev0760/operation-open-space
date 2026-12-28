@@ -6,6 +6,7 @@
 #include "world/design_words.h"
 #include "world/player_sheet.h"
 #include "world/record_bytes.h"
+#include "world/record_checks.h"
 #include "world/roster.h"
 
 #include "world/weapon_load.h"
@@ -301,6 +302,16 @@ void computer_shop(PurchaseCtx& c, int ship, int mode) {
 
 // ---- seg16:0x3784(ship, mode) --------------------------------------------------------------------
 void apply_purchases(PurchaseCtx& c, int ship, int mode) {
+    // A ship outside the eight, or without its object: the original compares the ship with the
+    // player and nothing else, and its helpers index the ship record, the ship pool, the system
+    // words and the sheet word by it; the first read of the ship pool's record -1 faults [BYTES
+    // seg16:0x378e-0x37c1 seg13:0x34a7-0x34b6]. The port buys nothing and leaves the Shop as it is
+    // [DESIGN ADR 0016 decision 4].
+    if (!ship_ok(ship) || !rec_ok(c.w.pools, c.w.roles.ships, ship)) {
+        static LogOnce once;
+        guard_todo(once, "the purchases for a ship outside the table are skipped", "seg16:0x3784");
+        return;
+    }
     Shop& s = c.s;
     ShipRecord& S = c.w.ship(ship);
     if (mode == 0) {  // credit += (int32)resources; resources = 0 [BYTES seg16:0x3792-0x37a8]

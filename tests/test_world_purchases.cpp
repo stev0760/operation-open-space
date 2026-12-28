@@ -204,6 +204,45 @@ TEST_CASE("seg16:0x3784(player, 0): the player pays nothing here; the flags clea
     CHECK(r.h.paints == 0);      // state 6, not 1
 }
 
+// The original compares the ship with the player and nothing else; its helpers index by it, and
+// the first read of the ship pool's record -1 faults [BYTES seg16:0x378e-0x37c1
+// seg13:0x34a7-0x34b6]. The port buys nothing [DESIGN ADR 0016 decision 4].
+TEST_CASE("seg16:0x3784: a ship outside the table buys nothing and leaves the Shop as it is") {
+    for (const int ship : {-1, kShipCount}) {
+        Rig r;
+        PurchaseCtx c = r.ctx();
+        r.w.rating = 30000;
+        r.w.ship(0).resources = 100;
+        r.s.basic = 1;
+        r.s.refuel = 1;
+        r.s.new_body = 1;
+        r.s.double_guns = 1;
+        r.s.alive = 0;
+        r.s.sold_total = 30;
+        apply_purchases(c, ship, 0);
+        CHECK(r.s.basic == 1);
+        CHECK(r.s.refuel == 1);
+        CHECK(r.s.new_body == 1);
+        CHECK(r.s.double_guns == 1);
+        CHECK(r.s.alive == 0);
+        CHECK(r.s.sold_total == 30);
+        CHECK(r.w.rating == 30000u);  // the repair of system 0 would cut it to two thirds
+        const ShipRecord& S = r.w.ship(0);
+        CHECK(credit_of(S) == 150);
+        CHECK(S.resources == 100);
+        CHECK(S.engine_health == 74);
+        CHECK(S.gun_health == 61);
+        CHECK(S.thruster_health == 74);
+        CHECK(S.special_health == 58);
+        CHECK(S.fuel == 1121);
+        CHECK(S.guns == 1);
+        CHECK(r.h.loads.empty());
+        CHECK(r.h.sheets.empty());
+        CHECK(r.h.rates.empty());
+        CHECK(r.h.paints == 0);
+    }
+}
+
 TEST_CASE("seg16:0x3784: a bought weapon is loaded or reloaded, a sold one removed") {
     Rig r;
     PurchaseCtx c = r.ctx();
