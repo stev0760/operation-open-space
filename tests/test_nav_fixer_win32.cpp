@@ -1,4 +1,4 @@
-// M3 stage 1 fixer cases under Win32: the Host inputs install() checks, and the New Game drive
+// Cases under Win32: the Host inputs install() checks, and the New Game drive
 // list through nav::list_drives (ADR 0012 decision 2).
 #ifdef _WIN32
 #include <windows.h>

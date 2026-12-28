@@ -299,7 +299,7 @@ void draw_lines(World& w, std::int16_t ship_pool, DcId window_dc, LinkHooks* hoo
     }
 }
 
-// ---- seg13:0x3d40 (M4 s3 AMBFLIGHT; core.md "The ship's part", seg13:0x3d40 steps 1-5, C044-C047)
+// ---- seg13:0x3d40
 
 namespace {
 

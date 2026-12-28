@@ -1,4 +1,4 @@
-// The ambulance's call and flight (ambulance.h). M4 stage 3, track AMBFLIGHT. 16-bit arithmetic
+// The ambulance's call and flight (ambulance.h). 16-bit arithmetic
 // as the original's (ADR 0013 decision 7).
 #include "world/ambulance.h"
 
@@ -545,7 +545,7 @@ void ambulance_move(UpdateCtx& u, AmbulanceCtx& c) {
     // seg16:0x2d7-0x4ac seg16:0x572-0x589]. After the park (state 10, DGROUP:0x952e = -1) the
     // frame calls the mover until the vanish gives A `state` 1, and the switch skips every state
     // above 9 [BYTES seg16:0x5d8-0x5e0 seg16:0x7aa], so it reads neither record and the guards
-    // stay quiet (M4 s6 compare 12, S6-9) (M4 s8 VISIT).
+    // stay quiet.
     const bool reads_s = w.served_ship >= 0 || w.amb_state == 0 || w.amb_state == 1 || w.amb_state == 6 || w.amb_state == 8;
     ObjectRecord& S = reads_s ? served_obj(w) : (guard_scratch(w).ambulance_object = ObjectRecord{});
     ShipRecord& Sship = reads_s ? served_ship_record(w) : (guard_scratch(w).ambulance_ship = ShipRecord{});
@@ -647,7 +647,7 @@ void served_ship_move(FlightCtx& f, AmbulanceCtx& c, int i) {
     ShipRecord& Sship = w.ships[static_cast<std::size_t>(i)];
     AmbulanceHost& h = c.host;
     if (w.amb_state == 3) {  // State 3, into A [BYTES seg13:0x3757-0x3971] (C037-C040)
-        // DGROUP:0x9e5b = 0 for a dead ship, and `alive` = 1 on every call (M4 s4 fixer, C039)
+        // DGROUP:0x9e5b = 0 for a dead ship, and `alive` = 1 on every call
         // [BYTES seg13:0x3766 seg13:0x3772 seg13:0x377b].
         if (Sship.alive == 0) a.served_alive = 0;
         Sship.alive = 1;
@@ -776,7 +776,7 @@ public:
     }
     // seg13:0x81c2(player) and seg13:0x9ae8(player) (commands.h); the key switch reaches them
     // through KeyLinks::command first (input.cpp), so these serve only the decode without that
-    // slot (M5 s4 integrate, COMMANDS binding B4).
+    // slot.
     void ctrl_h(int s) override { command_ctrl_h(w_, s); }
     void alt_h(int s) override { command_alt_h(w_, s); }
     void todo(const std::string& what, const char* address) override { once(what, address); }

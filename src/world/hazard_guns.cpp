@@ -1,5 +1,5 @@
-// GUNS: seg12:0x5636 with seg12:0x6706, seg12:0x67e8 and seg12:0x6dea (hazard_guns.h). M5 stage 6
-// part B, track GUNS. Each step cites the original's addresses; the arithmetic is 16-bit where
+// GUNS: seg12:0x5636 with seg12:0x6706, seg12:0x67e8 and seg12:0x6dea (hazard_guns.h).
+// Each step cites the original's addresses; the arithmetic is 16-bit where
 // the original's is and the RTL's 32-bit where it calls seg5:0x314 / seg5:0x110 (ADR 0013
 // decision 7), and every rand() draw has its own statement in the original's order.
 #include "world/hazard_guns.h"

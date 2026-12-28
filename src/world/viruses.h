@@ -1,7 +1,7 @@
 // VIRUSES (pool 9; docs/re/hazards.md 2.1-2.3 and 2.7, work/analysis/m5/s5-viruses.md section 2
 // and its Port plan items 1 and 3, with s5-viruses-verify.md: claims 11-24 CONFIRMED, Omissions
 // 1, 2, 4 and 9): the mover seg12:0x532c with the recharge clock DGROUP:0x1c2e, and the cells of
-// image slot 0x16 that it draws from, seg10:0x58ce. M5 stage 5 part B, track VIRUSES.
+// image slot 0x16 that it draws from, seg10:0x58ce.
 //
 // The template (seg10:0xb94's pool-9 block) and the placement seg10:0xa26 are the set-up's
 // (src/world/setup_templates.cpp apply_templates, setup_place.cpp place_pool9) and write neither the charge byte +0x50 nor
@@ -73,7 +73,7 @@ void virus_spin(ObjectRecord& v);
 class VirusHost {
 public:
     virtual ~VirusHost() = default;
-    // seg13:0x59e8(pool, rec), cdecl, "shown in a target display" (track PICTURES' target_shown.h
+    // seg13:0x59e8(pool, rec), cdecl, "shown in a target display" (target_shown.h
     // with the HUD's words): the default asks virus_links().shown, and without a link logs once
     // and answers 0 (the virus spins only while on screen then).
     virtual bool shown(World& w, int pool, int rec);

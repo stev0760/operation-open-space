@@ -1,6 +1,6 @@
 // The defenders' sheet seg10:0x464a / seg10:0x4672(0, 3) (src/gfx/def_sheet.h), against the
 // listing [BYTES seg10:0x4672-0x49d3], against GDI under Win32 (Wine in CTest) and against the
-// game's BITMAP DEF (skipped without the original). M5 stage 5, track PICTURES.
+// game's BITMAP DEF (skipped without the original).
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>

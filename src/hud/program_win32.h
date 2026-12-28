@@ -23,7 +23,7 @@ void set_scroll_pos(int pos);
 // seg11:0x2f0: the HUD's windows go (the scrollbar control and the IS_INFO panels).
 void close();
 
-// ---- M4 stage 1, track SCREENS: bound by src/hud/hooks.cpp; without the binding they do
+// ---- Bound by src/hud/hooks.cpp; without the binding they do
 // nothing. src/world cannot link src/hud (ishud links isworld), so the world reaches them through a
 // world-side slot that install_wave fills.
 // seg3:0x6ec(recipient, pool, rec, code): the message dispatcher (hud/messages.h) on the

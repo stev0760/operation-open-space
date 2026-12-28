@@ -606,7 +606,7 @@ TEST_CASE("gfx palette: the title palette from the documented call sequence") {
     }
 }
 
-// ISPACE.DLL seg6:0x7fc8 (review H4): under the fixed 16-colour set each pixel keeps the VGA colour
+// ISPACE.DLL seg6:0x7fc8: under the fixed 16-colour set each pixel keeps the VGA colour
 // of its index; graphic 76's grey (8), silver (7) and black (0) stay grey, silver and black
 // [BYTES ISPACE.DLL seg6:0x80bc-0x815b seg6:0x8197-0x81df] [ORACLE core-0008].
 TEST_CASE("gfx palette: seg6:0x7fc8 remaps a fixed-set graphic's nibbles") {

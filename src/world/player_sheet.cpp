@@ -33,7 +33,7 @@ constexpr std::int16_t kShpBlockLoaded = 1;
 // seg10:0x6ee6 hands ordinal 2 a gap word w2 of 100 or more less 100, and remembers in [bp-0x14]
 // that it then skips its seg10:0x6308 (sheet_rescales) [BYTES seg10:0x6f12-0x6f1c]: the hazard
 // image builder's 100 renders with gap 0 (hazard_images.h S4); the ships' and weapons' 99 (0x63)
-// reaches the renderer as it is (M5 s6 IMAGES).
+// reaches the renderer as it is.
 constexpr int kGapWordNoRescale = 100;
 int renderer_gap_word(int gap_word) {
     return gap_word >= kGapWordNoRescale ? gap_word - kGapWordNoRescale : gap_word;
@@ -138,7 +138,7 @@ SheetPixels unrotated_sheet(const std::vector<std::uint8_t>& src, int src_w, int
                             const SheetRequest& req) {
     SheetPixels px;
     if (src_w <= 0 || src_h <= 0 || src.size() < static_cast<std::size_t>(src_w) * src_h) return px;
-    // The gap word ordinal 2 receives (renderer_gap_word, M5 s6 IMAGES).
+    // The gap word ordinal 2 receives (renderer_gap_word).
     const SheetGeometry g = sheet_geometry(src_w, src_h, renderer_gap_word(req.gap_word), req.mode, req.scale);
     px.w = g.w;
     px.h = g.h;
@@ -194,7 +194,7 @@ SheetBuild build_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, Ship
         b.rendered = slot != 0;
         b.bm_height = static_cast<std::int16_t>(px.h);
         if (b.rendered) b.pixels = px;
-        // seg10:0x6ee6's seg10:0x6308(slot, -1, -1, -1) [BYTES seg10:0x6fd4-0x6fe1] (M4 s8 SIZE-SITES):
+        // seg10:0x6ee6's seg10:0x6308(slot, -1, -1, -1) [BYTES seg10:0x6fd4-0x6fe1]:
         // the slot's image through the Blitter, the port's pixels through rescaled_sheet_pixels.
         if (b.rendered && req.size_level != 1 && sheet_rescales(req.size_level, req.gap_word, req.sel)) {
             std::int16_t small_rocks_aliased = 0;  // the sheet slots never set it
@@ -246,7 +246,7 @@ bool load_weapon_sheet(const World& world, Blitter& out, ImageSlotTable& images,
             return false;
         }
         slot = anim4(ch.slot, kPoolMissiles, words.word(w, ww::kGraphic), words.word(w, ww::kFrames));
-        // seg10:0x4412's tail seg10:0x6308(k, -1, -1, -1) [BYTES seg10:0x4630-0x463d] (M4 s8 SIZE-SITES).
+        // seg10:0x4412's tail seg10:0x6308(k, -1, -1, -1) [BYTES seg10:0x4630-0x463d].
         if (slot != kDcNone) rescale_image(out, images, ch.slot, kDcNone, -1, size_level, small_rocks_aliased);
         return slot != kDcNone;
     }
@@ -272,7 +272,7 @@ bool load_weapon_sheet(const World& world, Blitter& out, ImageSlotTable& images,
     SheetPixels px;
     if (render && render(req, px) && px.w > 0 && px.h > 0) {
         slot = out.create_image_from(px.w, px.h, px.index);  // [BYTES seg10:0x6f7f seg10:0x6f89]
-        // seg10:0x6ee6's rescale [BYTES seg10:0x6fd4-0x6fe1] (M4 s8 SIZE-SITES).
+        // seg10:0x6ee6's rescale [BYTES seg10:0x6fd4-0x6fe1].
         if (slot != 0 && sheet_rescales(size_level, req.gap_word, sel))
             rescale_image(out, images, ch.slot, kDcNone, -1, size_level, small_rocks_aliased);
     }
@@ -311,7 +311,7 @@ std::uint8_t sheet_last_row(std::int16_t bm_height, std::int16_t size, std::int1
     return static_cast<std::uint8_t>(sub16(idiv16(sub16(bm_height, gap), d), 1));
 }
 
-// ---- the thrust flame (M5 s2 FLAME)
+// ---- the thrust flame
 
 const std::array<std::int16_t, 5> kFlameCx = {0, -98, -181, -236, -256};  // [BYTES DGROUP:0x6d6]
 const std::array<std::int16_t, 5> kFlameCy = {-256, -236, -181, -98, 0};  // [BYTES DGROUP:0x6e0]
@@ -576,7 +576,7 @@ void ship_flame_tail(World& w, Blitter& out, const ImageSlotTable& images, int i
     if (SheetPixels* c = sheet_copy(w, i)) apply_flame_pastes(*c, st, p);  // the copy in step [DESIGN]
 }
 
-// ---- the port's copy of each ship's sheet, the wing cut and the shield (M4 s5 SHEET)
+// ---- the port's copy of each ship's sheet, the wing cut and the shield
 
 SheetPixels* sheet_copy(World& w, int i) {
     if (!ship_ok(i) || !ship_sheets(w).has[static_cast<std::size_t>(i)]) return nullptr;
@@ -600,7 +600,7 @@ void set_last_build(World& w, int i, const SheetBuild& b) {
     ship_sheets(w).has_last[static_cast<std::size_t>(i)] = true;
 }
 
-// ---- the ships' image slots across waves (M5 s3 ENTRY)
+// ---- the ships' image slots across waves
 
 void zero_ship_slot(World& w, ImageSlotTable& images, int j) {
     if (!ship_ok(j)) return;
@@ -755,7 +755,7 @@ void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, 
     // Ordinal 17 sets ISPACE.DLL DGROUP:0x15a = 1, so its seg5:0x26a2 also copies the graphic's
     // colour table into scheme row 12 of DGROUP:0x117c / 0x1cdc; no ramp the port allocates
     // reads row 12, and the copy is not ported [BYTES ISPACE.DLL seg6:0x55e8 seg5:0x2810-0x288a]
-    // (s5-sheet.md 4; review L15) [OPEN].
+    // (s5-sheet.md 4) [OPEN].
     sheet_todo(w, "ordinal 17's colour-table copy into scheme row 12 (ISPACE.DLL DGROUP:0x15a)",
                "ISPACE.DLL seg5:0x2810");
     const int slot = kShipImageSlotBase + i;  // DGROUP:0x3a38[i] [BYTES seg11:0x4bed]
@@ -773,7 +773,7 @@ void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, 
                 out.delete_image(tmp);
             }
         }
-        if (copy && b.w > 0 && b.h > 0) {  // a stretch as GDI's (gfx::gdi_stretch_map) (M4 s8 SIZE-SITES)
+        if (copy && b.w > 0 && b.h > 0) {  // a stretch as GDI's (gfx::gdi_stretch_map)
             const std::vector<int> mx = b.stretch ? gfx::gdi_stretch_map(b.sw, b.w, false) : std::vector<int>{};
             const std::vector<int> my = b.stretch ? gfx::gdi_stretch_map(b.sh, b.h, true) : std::vector<int>{};
             for (int y = 0; y < b.h; ++y)
@@ -788,7 +788,7 @@ void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, 
     }
 }
 
-// ---- the program's sheet side (M4 s5 SHEET)
+// ---- the program's sheet side
 
 namespace {
 
@@ -865,7 +865,7 @@ void recut_lost_wings(World& w, int i) {
         // seg8:0x2cd8(i, side) with DGROUP:0x92e4 != 0 [BYTES seg14:0xcb0 seg14:0xcc9]: its head
         // (damage.h wing_tear_head) inside the placement's seg14:0x3eda / seg14:0x4074 bracket,
         // where DGROUP:0x95a6 != 0, so the design recompute does not run [BYTES seg9:0x6883
-        // seg9:0x6890 seg8:0x2d23-0x2d27] (M4 s5 fixer, review L13).
+        // seg9:0x6890 seg8:0x2d23-0x2d27].
         const int cut = wing_tear_head(w, S, side, w.clock, kShpBlockLoaded, w.size);
         const ObjectRecord& o = w.ship_object(i);
         wing_cut_ship(w, wave_blitter(w), program_images(w), i, cut != 0, o.size, design_words(w, n).wing_band, o.gap,

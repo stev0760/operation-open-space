@@ -1,4 +1,4 @@
-// SNOWBALLS, FIREBALLS and the FIRE DEMONS' flames (M4 s7 FUEL): src/world/fuel_balls.h against
+// SNOWBALLS, FIREBALLS and the FIRE DEMONS' flames: src/world/fuel_balls.h against
 // work/analysis/m4/s7-fuel.md sections 0-4 with s7-fuel-verify.md and core-0009's SNOWBALLS,
 // FIREBALLS and FIRE DEMONS sections [ORACLE core-0009].
 #include <algorithm>
@@ -502,7 +502,7 @@ TEST_CASE("fuel balls: the mass-160 branch ignites or puts out icon i = the hit 
     CHECK(r.w.icons[2].effect_countdown == 0x59);  // seg7:0x477e's 89
     CHECK(r.w.icons[2].burn_until == 14000u);
     CHECK(std::find(r.host.sounds.begin(), r.host.sounds.end(), Sound{0x6a, 0, 2, 1}) != r.host.sounds.end());
-    // A ported branch logs nothing; only the index guard at seg7:0x45c9 would (review L4).
+    // A ported branch logs nothing; only the index guard at seg7:0x45c9 would.
     CHECK(std::none_of(log.lines.begin(), log.lines.end(),
                        [](const std::string& l) { return l.find("seg7:0x45") != std::string::npos; }));
     // SNOWBALL on a burning icon: both words 0, four puffs on the hit object.
@@ -715,7 +715,7 @@ TEST_CASE("fuel balls: graphics 170 and 175 (golden): frame 7 of a SNOWBALL lies
 namespace {
 
 // The dispatcher's handler call for kDamagePool5 is collide.cpp's own (call_on_damage ->
-// pool5_on_damage, the integrator's binding), so CollideHost::other_damage is never reached for
+// pool5_on_damage, the program's binding), so CollideHost::other_damage is never reached for
 // it: `splits` counts the calls that would take the old route and must stay 0.
 class SplitHost : public BallHost {
 public:

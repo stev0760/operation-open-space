@@ -1,7 +1,7 @@
 // A dead ship's own changes (docs/re/core.md "Death and the explosion"; work/analysis/m4/
 // s1-death.md section 3 with s1-death-verify.md claims 28-29, 33-35): the flames burnt into its
 // sprite sheet, seg13:0x4710, and the pod it drops, seg13:0x498e with its fill seg13:0x4ba0.
-// seg16:0x8e4 (effects.h ship_destroyed) calls both. M4 stage 1, track DEATH.
+// seg16:0x8e4 (effects.h ship_destroyed) calls both.
 //
 // 16-bit arithmetic as the original's (ADR 0013 decision 7). Portable, no Win32.
 #pragma once
@@ -16,7 +16,7 @@ namespace is::world {
 //  - seg10:0x754a(0x6a, DGROUP:0x9324, ship, 1);
 //  - graphic #230 through seg10:0x6c02(0xe6, 0, -1), seg10:0x6308(-1, -1, bitmap, -1) at `Size`
 //    (rock_images.h rescale_bitmap: 160 x 32 becomes 320 x 64 or 80 x 16, five cells of p) and
-//    its mask (seg10:0x6ec6) [BYTES seg13:0x4740-0x4762] (M4 s8 SIZE-SITES);
+//    its mask (seg10:0x6ec6) [BYTES seg13:0x4740-0x4762];
 //  - the mask of the ship's sheet, image slot 0x28 + ship (DGROUP:0x3a38 + 2 ship), SRCAND with
 //    itself shifted up by (9 << Size) >> 1 rows over 16 size + 17 gap x size + 2 gap: the
 //    silhouette and its copy 9 px higher;
@@ -48,7 +48,7 @@ void fill_pod(EffectCtx& c, int ship, int rec, int flag);
 // port drops no pod then [DESIGN ADR 0016 decision 1]). With flag != 0 the first live ship whose
 // design word DGROUP:0x970a is 3, or 7 with ship byte +0x5e > 1, is sent after it: words +0x52 =
 // 0, +0x32 = +0x06 = 11, +0x34 = +0x08 = rec, +0x38 = +0x3c = 2. The "largest word" is the age:
-// the oldest pod gives way. The pool-11 mover seg12:0x6b1e is pods.h move_pods (M4 s3 FUEL); what
+// the oldest pod gives way. The pool-11 mover seg12:0x6b1e is pods.h move_pods; what
 // the pickup gives the ship is M5.
 void drop_pod(EffectCtx& c, int ship, int flag);
 

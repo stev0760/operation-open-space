@@ -1,7 +1,6 @@
-// seg15:0x2a08's MainShip lookup (src/desk/main_ship.h): an exact name match, and ruling R4 of M4
-// stage 6 for a name no record matches: the zeroed scratch record (body 0, SHP +0x07 = +0x08 =
-// +0x09 = 0) logged once per name [DESIGN ADR 0016 decision 2] [BYTES seg15:0x2a2f-0x2a8e]
-// (review M6).
+// seg15:0x2a08's MainShip lookup (src/desk/main_ship.h): an exact name match, and
+// for a name no record matches: the zeroed scratch record (body 0, SHP +0x07 = +0x08 =
+// +0x09 = 0) logged once per name [DESIGN ADR 0016 decision 2] [BYTES seg15:0x2a2f-0x2a8e].
 #include <string>
 #include <vector>
 

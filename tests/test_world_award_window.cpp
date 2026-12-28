@@ -1,4 +1,4 @@
-// M4 stage 5, track WEAPONS: the 800 award's window (src/world/gate_exit.h push_hit, award_entry;
+// The 800 award's window (src/world/gate_exit.h push_hit, award_entry;
 // work/analysis/m4/s5-weapons.md 9.2, verified claims 23-25 with claim 24 as corrected) and the
 // 900 ram of seg7:0x5090 (section 6, verified claims 29-31 with claim 29 as corrected), with the
 // vectors of the analysis. No code change came with them: the port already reads the bytes so.

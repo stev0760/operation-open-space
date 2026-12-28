@@ -12,7 +12,7 @@ int program_roster_save(int player);
 // seg6:0x930a after its callers' trial test (intro::GameStart::restore).
 int program_restore(int player);
 // LASTGAME at the wave end: seg9:0x31f0's seg6:0x885c(0, 0) (wave_end.cpp:52's hook; the
-// world's WaveEndLinks needs a save_lastgame slot that calls this, the fixer's request).
+// world's WaveEndLinks needs a save_lastgame slot that calls this).
 void program_save_lastgame();
 // The directory records' sync at Navigation's open and at Enter (save::sync_to_nav,
 // save::sync_from_nav on the program's World and app::g.nav->records()).

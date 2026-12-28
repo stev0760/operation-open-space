@@ -68,7 +68,7 @@ TEST_CASE("win16 edit win32: a scoped client-edge edit places its text as a self
 // A nested scope (the Sell dialog #378 over the Ambulance Options dialog #194, both run by
 // Dialog::run_modal) must not subclass a control twice: with two hooks the second subclass made
 // the edit's saved procedure nccreate_proc itself and the edit's creation overflowed the stack
-// (work/world/m4s4/accept/amb.md D1) (M4 s4 fixer B).
+// (work/world/m4s4/accept/amb.md D1).
 TEST_CASE("win16 edit win32: nested scopes give each dialog's edits one subclass") {
     HINSTANCE inst = GetModuleHandleW(nullptr);
     const DWORD style = WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL;
@@ -101,7 +101,7 @@ TEST_CASE("win16 edit win32: nested scopes give each dialog's edits one subclass
 
 // The list boxes of #194 and #378 are LISTBOX with WS_BORDER; the oracle draws them with a
 // 1-pixel border, as the Win16 dialog manager leaves WS_BORDER (amb.md D4) [ORACLE core-0003]
-// [BYTES ENG_LANG.DLL DIALOG 194] (M4 s4 fixer B).
+// [BYTES ENG_LANG.DLL DIALOG 194].
 TEST_CASE("win16 edit win32: a scoped client-edge list box keeps a 1-pixel border") {
     HINSTANCE inst = GetModuleHandleW(nullptr);
     HWND parent = nullptr, lb = nullptr;

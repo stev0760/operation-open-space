@@ -1,6 +1,6 @@
 // The defenders' sheet, image slot 0 (DC DGROUP:0x39e8): seg10:0x464a and seg10:0x4672(slot 0,
 // gap 3) (docs/re/defenders.md 3.6; work/analysis/m5/s5-defenders.md claims 37-40, CONFIRMED by
-// s5-defenders-verify.md). M5 stage 5, track PICTURES.
+// s5-defenders-verify.md).
 //
 // seg10:0x464a loads IGRAPHIC.DLL BITMAP "DEF" (DGROUP:0x769) into DGROUP:0x928a through
 // seg10:0x6d38 and calls seg10:0x4672(0, 3) [BYTES seg10:0x4654-0x4667]. DEF is 65 x 26, 1 bpp,

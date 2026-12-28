@@ -3,7 +3,7 @@
 // the frame's step seg7:0x158e, which copies 10 random 2 x 2 blocks a frame from the ship's
 // sheet cell into the buffer that seg8:0xb76 draws while object byte +0x2e = 2. Only the
 // object pools (< 15) are ported; the pool-20 ... 25 effects of the same table are [OPEN].
-// Portable, no Win32 (M5 s1 SPRITE).
+// Portable, no Win32.
 #pragma once
 
 #include <array>

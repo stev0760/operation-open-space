@@ -378,7 +378,7 @@ TEST_CASE("roster: the sheet's path seg14:0xd1a -> seg16:0x3784 -> seg16:0x3468 
 
 // seg9:0x5be0 for the player: the fresh record's +0x65 holds the pilot name DGROUP:0x380c, as
 // the oracle's saves and its .ded hold it at roster +0x65 (save.md DIFFERENT 8; core-0004 rover
-// ded.hex) [BYTES seg9:0x5ca6-0x5cbb] (M4 s4 fixer B).
+// ded.hex) [BYTES seg9:0x5ca6-0x5cbb].
 TEST_CASE("roster: seg9:0x5be0 copies the pilot name into the fresh record's +0x65") {
     Rig r;
     const RosterPlacement p = roster_placement(r.w, r.ships, r.bodies, "TRANSFORMER", r.rng, "PILOT");

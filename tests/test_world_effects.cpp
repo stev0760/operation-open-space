@@ -404,7 +404,7 @@ TEST_CASE("effects: the blast seg8:0x5ab0 (core.md The blast, C001-C007)") {
     CHECK(r.flame == 4);  // +2, +2 more under 150
     CHECK(f.collider_pool == kPoolShips);
     // DGROUP:0xb0c: 0 during the dispatcher call when the frame counter is not 0, 1 after it;
-    // the dispatcher reads the same word (M4 s4 fixer, C006, C084) [BYTES seg8:0x5b88-0x5bb8].
+    // the dispatcher reads the same word [BYTES seg8:0x5b88-0x5bb8].
     REQUIRE(f.host.b0c_seen.size() == 1);
     CHECK(f.host.b0c_seen[0] == 0);
     CHECK(f.b0c == 1);
@@ -462,7 +462,7 @@ TEST_CASE("effects: seg10:0x5102 loads #170 and #175 into empty slots 10 and 11"
     CHECK(out.images[2].graphic == 175);
 }
 
-// ---- M4 s5 EFFECTS: the pieces of types 6 and 7 (work/analysis/m4/s5-effects.md 1.3-1.8 with
+// ---- the pieces of types 6 and 7 (work/analysis/m4/s5-effects.md 1.3-1.8 with
 // s5-effects-verify.md claims 1-34, 54)
 
 namespace {

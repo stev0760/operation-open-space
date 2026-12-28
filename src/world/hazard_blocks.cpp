@@ -311,7 +311,7 @@ void move_block(UpdateCtx& c, World& w, int r) {
     if (cls == kCourseFlag || cls == kWall) {
         // The race's posts: their cells from the frame counter or the frame word, drawn off
         // screen too, and their collision off screen at Detail > 1 [BYTES seg12:0x3945-0x3967
-        // seg12:0x3b67-0x3c0f seg12:0x3d79-0x3d89] (M6, ruling R3).
+        // seg12:0x3b67-0x3c0f seg12:0x3d79-0x3d89] (M6).
         guard_todo(g_once_race, "the race classes COURSE FLAG and WALL (M6)", "seg12:0x390e");
         return;
     }

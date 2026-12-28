@@ -1,5 +1,5 @@
 // The string formatter seg10:0xa332(buf, id, mode, ...) over an ENG_LANG.DLL string, with every
-// directive the listing has [BYTES seg10:0xa332-0xa852] (read for M4 stage 1 from
+// directive the listing has [BYTES seg10:0xa332-0xa852] (read from
 // work/analysis/m4/s1-end-impl/seg10_0xa332.md). Portable.
 //
 // The directives, each taking its arguments in order whether or not its group is on:
@@ -14,11 +14,10 @@
 //   %?  takes (flag, id0, id1): string id1 when flag >= 1, else id0 [BYTES seg10:0xa77c-0xa7a4].
 //   %S %A %V take a string id (at most 79 characters, LoadString's 80-byte buffer); a trailing
 //       two-character caret pair such as "^N" is cut (buf[len - 2] = '^') [BYTES seg10:0xa4c9
-//       seg10:0xa4f7 seg10:0xa50b] (M4 s4 fixer, C076).
+//       seg10:0xa4f7 seg10:0xa50b].
 //   %s %a %v take a string; %l a dword in decimal (seg6:0xeb8); %% a '%'.
 //   %N %n   CR LF whenever output is on: the phase-11 test (DGROUP:0x93aa = 0xb) also needs a
-//       stack byte that holds the directive letter, so it never holds [BYTES seg10:0xa6e3-0xa701]
-//       (M4 s4 fixer, C076).
+//       stack byte that holds the directive letter, so it never holds [BYTES seg10:0xa6e3-0xa701].
 //   %R  takes (m, base): string rand() % m + base, rand() drawn even while output is off, no
 //       caret cut [BYTES seg10:0xa7b4 seg10:0xa7c4 seg10:0xa7d3].
 //   %D  takes (pool, rec, type): the object name of seg3:0x1542, upper-cased for codes 0, 2, 4

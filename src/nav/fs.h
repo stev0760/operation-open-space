@@ -43,7 +43,7 @@ std::string short_name(const std::string& long_name);
 // ASCII upper case (bytes from 0x80 unchanged).
 std::string upper(std::string s);
 
-// The unique 8.3 names of one directory whose volume gives no aliases (M3 s1 fixer) [DESIGN ADR
+// The unique 8.3 names of one directory whose volume gives no aliases [DESIGN ADR
 // 0012 decision 4] [OPEN: ADR 0012 line owed]. A name that fits 8.3 keeps it and is reserved;
 // a long name that does not fit gets its cut (short_name) with a Windows-style tail, BASE~N.EXT,
 // the base cut to leave room for "~N", N from 1 the first not yet used in the directory. The
@@ -112,7 +112,7 @@ struct ListedDrive {
     bool has_label = false;
     std::string label;  // the label as Fs::volume_label gives it
 };
-// The drive list under ADR 0012 decision 2 (M3 s1 fixer): every drive C: to Z: of fs.drives()
+// The drive list under ADR 0012 decision 2: every drive C: to Z: of fs.drives()
 // but a rootless one (the original skips a drive whose _chdrive fails [BYTES ISPACE.DLL
 // seg10:0x2110 seg10:0x2118]); only the drives probe_label_on_listing names are probed for their
 // label (the volume-label find-first [BYTES ISPACE.DLL seg10:0x211f-0x2138]), the others are

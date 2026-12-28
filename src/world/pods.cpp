@@ -78,7 +78,7 @@ void pod_destroyed(World& w, int pool, int rec, const PodDestroyOut& d) {
     // Pool 6 (a WILDCARD fruit): the missile entry's age = W(its weapon)+0x1e, then its weapon
     // -1, the weapon read before the store (work/analysis/m4/s7-fuel.md section 5, verified
     // claim 43; the words are collide.h weapon_word's, the World's table) [BYTES
-    // seg12:0x6ac5-0x6adc] (M4 s7 FUEL).
+    // seg12:0x6ac5-0x6adc].
     if (pool == 6) {
         MissileSlot& e = w.pools.missile(rec);
         e.age = weapon_word(w, e.weapon, ww::kLifetime);
@@ -198,7 +198,7 @@ void build_pod_image(Blitter& out, ImageSlotTable& images, int size_level) {
         out.bit_blt(dc, 0x1c * k + 5, 5, 0x17, 0x17, gr, 0, 0, kSrcCopy);
         out.delete_image(gr);
     }
-    // seg10:0x6308(0x1d, -1, -1, -1) [BYTES seg10:0x43fe-0x440a] (M4 s8 SIZE-SITES).
+    // seg10:0x6308(0x1d, -1, -1, -1) [BYTES seg10:0x43fe-0x440a].
     std::int16_t small_rocks_aliased = 0;  // slot 0x1d never sets it
     rescale_image(out, images, kSlotPod, kDcNone, -1, size_level, small_rocks_aliased);
 }

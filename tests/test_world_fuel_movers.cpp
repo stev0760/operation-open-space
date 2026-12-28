@@ -1,4 +1,4 @@
-// The fuel tank (pool 4) and the pods (pool 11) (M4 s3 FUEL): src/world/tank.h and pods.h
+// The fuel tank (pool 4) and the pods (pool 11): src/world/tank.h and pods.h
 // against work/analysis/m4/s3-fuel.md sections 3 and 5 with s3-fuel-verify.md and core-0003's
 // pickup.
 #include <cstdint>

@@ -4,7 +4,7 @@
 // mass of every ship and the fuel gauge; then seg11:0x1d7c. The panel updates go through
 // seg11:0x4a0 (Panels::update).
 //
-// Ported from the bytes by the M3 s2 fixer [BYTES seg11:0x1bcc-0x1d7b]; world.md names the
+// Ported from the bytes [BYTES seg11:0x1bcc-0x1d7b]; world.md names the
 // routine and its 1000 ms mass rule, the rest of the reading awaits a verifier. Portable.
 #pragma once
 

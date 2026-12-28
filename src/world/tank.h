@@ -1,7 +1,7 @@
 // Pool 4, the fuel tank (docs/re/core.md "Fuel", "Other touches"; work/analysis/m4/s3-fuel.md
 // section 3 with s3-fuel-verify.md claims 19-37, 57, 58): the mover seg12:0xae4, the tank's
 // on_damage seg12:0xdc4 ("volatile": the wobble and the spontaneous explosion), the pickup
-// dissolve seg12:0xe5c and the tank image seg10:0x565a. M4 stage 3, track FUEL.
+// dissolve seg12:0xe5c and the tank image seg10:0x565a.
 //
 // The respawns (core.md "The fuel tank", Respawns; C080): the race respawn seg12:0x4f4e is called
 // only by seg12:0x3e98, which returns at once unless the wave is kind 6 (a race) [BYTES
@@ -9,7 +9,7 @@
 // [BYTES seg7:0xe71 seg7:0xe78], which brings an idle tank back while a ship runs below 40 % of
 // its tank. Outside a race or a duel a collected or destroyed tank stays gone for the wave (the
 // only other `state` = 0 writer is the placement seg9:0xdf6 [BYTES seg9:0xf55]). Both respawns
-// are M6 (races and duels), not ported (M4 s4 fixer).
+// are M6 (races and duels), not ported.
 //
 // 16-bit arithmetic as the original's (ADR 0013 decision 7). Portable, no Win32.
 #pragma once
@@ -75,8 +75,8 @@ std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d);
 // image blacked, then cell k = 0 ... 4 of the graphic (s·k, 0, s x s) at ((g + s)k + g, g). It
 // returns while the slot holds an image made for the same DGROUP:0x9214 (DGROUP:0x17c0). Last,
 // seg10:0x6308(4, -1, -1, -1) at `size_level` (DGROUP:0x9156, rescale.h rescale_image) [BYTES
-// seg10:0x58bb-0x58c4]: the 216 x 48 can becomes 432 x 96 at Size 2 and 108 x 24 at Size 0 (M4 s8
-// SIZE-SITES). The variants 3 and 4 (two graphics, seg10:0x6ea0(9)) are [OPEN] (the meals, M6).
+// seg10:0x58bb-0x58c4]: the 216 x 48 can becomes 432 x 96 at Size 2 and 108 x 24 at Size 0.
+// The variants 3 and 4 (two graphics, seg10:0x6ea0(9)) are [OPEN] (the meals, M6).
 // `made_for` stands for DGROUP:0x17c0.
 void build_tank_image(Blitter& out, ImageSlotTable& images, std::int16_t meal, std::int16_t& made_for,
                       int size_level = 1);

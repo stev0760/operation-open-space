@@ -1,5 +1,5 @@
 // seg13:0x59e8(pool, rec), "is this object shown in a display" (docs/re/hazards.md section 2.2,
-// "seg13:0x59e8"; work/analysis/m5/s5-viruses.md claim 25). M5 stage 5, track PICTURES.
+// "seg13:0x59e8"; work/analysis/m5/s5-viruses.md claim 25).
 //
 // The original is cdecl (`retf`, the caller's `add sp, 4`) with the pool at [bp+6] and the
 // record at [bp+8], and returns 0 or 1 in AX [BYTES seg13:0x59e8-0x5a69]. Its three callers:

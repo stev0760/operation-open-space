@@ -35,7 +35,7 @@ public:
     void notify(unsigned wparam, unsigned long lparam);
     void focus(bool gained);
     void refresh_volume();
-    void restart_stored();  // seg9:0x3906(DGROUP:0xaa4, 1) (M7 fixer)
+    void restart_stored();  // seg9:0x3906(DGROUP:0xaa4, 1)
     void reconfigure(const Settings& s, int sound_system, bool options_restart);
 
 private:

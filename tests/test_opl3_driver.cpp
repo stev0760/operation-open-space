@@ -155,7 +155,7 @@ TEST_CASE("opl3 driver: the reset puts the chip in OPL3 mode with waveform selec
     CHECK(r.writes.front() == std::make_pair<std::uint16_t, std::uint8_t>(0x105, 0x01));
     CHECK((r.at(0x001) & 0x20) == 0x20);
     CHECK(r.at(0x104) == 0x00);
-    CHECK(r.at(0x0bd) == 0xc0);  // deep tremolo and vibrato, the Fat Man bank's flags (M7 s2b fixer)
+    CHECK(r.at(0x0bd) == 0xc0);  // deep tremolo and vibrato, the Fat Man bank's flags
     CHECK(m::kOplDepthBits == 0xc0);
     for (int v = 0; v < m::kOplVoices; ++v) {
         CHECK((r.at(0xb0 + m::Opl3Driver::channel_reg(v)) & 0x20) == 0);  // key off
@@ -509,7 +509,7 @@ TEST_CASE("opl3 driver: the game's music does not clip at the gain") {
         CHECK(f.microsoft_authored());
         for (const auto& e : f.events()) {
             advance_to(e.ms);
-            if (m::dual_mode_skipped(f, e)) continue;  // as the player plays it (M7 s2b fixer)
+            if (m::dual_mode_skipped(f, e)) continue;  // as the player plays it
             if (e.kind == m::MidiEvent::kChannel)
                 s->midi(e.bytes, e.len);
             else

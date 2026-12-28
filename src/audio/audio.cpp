@@ -79,7 +79,7 @@ namespace {
 // An empty SndPath, which the original resolves at the root of the current drive, keeps the
 // game directory for the modules, the custom WAVs and the MIDI files alike [DESIGN] ADR 0011
 // decision 5. A SndPath that becomes empty on a reread goes back to the game directory. The
-// result carries the directory the music opens its files in (M7 s3 fixer).
+// result carries the directory the music opens its files in.
 // A SndPath that names a subdirectory which does not exist (a flat distribution directory's
 // SOUNDS\) reads from the game directory instead, ADR 0004 decision 4 [DESIGN].
 Settings use_snd_path(assets::AssetStore& store, const Settings& in) {
@@ -154,7 +154,7 @@ void SoundSystem::reread(const Settings& in, bool audio_ok) {
     const Settings s = use_snd_path(session_->store, in);  // seg9:0xba re-reads SndPath at each load
     session_->engine.reread(s, audio_ok);
     // A plain reconfigure: the music restart of seg9:0x220a runs once, from Options' close,
-    // through music_restart_stored() (M7 fixer).
+    // through music_restart_stored().
     session_->music.reconfigure(s, session_->engine.sound_system(), false);
 }
 

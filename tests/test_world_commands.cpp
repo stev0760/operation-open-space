@@ -327,8 +327,7 @@ TEST_CASE("seg13:0x8570: an Enforcer refuses 0x96; a computer asker passes the o
 
 TEST_CASE("seg13:0x8570: a busy ship asked to attack a cloaked ship answers 0x8d, never 0x8c") {
     // Each busy code jumps straight to the choice [BYTES seg13:0x8a54 seg13:0x8a6e seg13:0x8a95
-    // seg13:0x8a9c]; the cloak test at seg13:0x8a9e is reached only with r = 1000 and skipped
-    // (review M1).
+    // seg13:0x8a9c]; the cloak test at seg13:0x8a9e is reached only with r = 1000 and skipped.
     Rig r;
     r.g.last_ship = 1;
     r.target(0, 14, 3);

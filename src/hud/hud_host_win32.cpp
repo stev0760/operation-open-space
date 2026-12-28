@@ -68,8 +68,7 @@ int AppHost::amb_state() const { return slot_or(links().amb_state, int{w().amb_s
 bool AppHost::blink() const { return slot_or(links().blink, false); }
 
 // dword DGROUP:0x1e58: the World's score, which the kill scorer and the captures add to
-// (seg11:0x1bcc's DGROUP:0x5018 test, then seg11:0x4a0(0)) [BYTES seg11:0x1bda-0x1beb] (M4 s2
-// DISPLAY).
+// (seg11:0x1bcc's DGROUP:0x5018 test, then seg11:0x4a0(0)) [BYTES seg11:0x1bda-0x1beb].
 std::uint32_t AppHost::score() const { return slot_or(links().score, w().score); }
 
 bool AppHost::score_alt() const { return slot_or(links().score_alt, false); }
@@ -131,15 +130,15 @@ int AppHost::frame_rate_set() const {
 }
 
 // DGROUP:0x59a, the frames of the last second, counted by the wave frame's seg7:0xa60 port
-// (world/flight_hooks.h frame_rate_actual) [BYTES seg7:0xa60-0xaf7] (M3 s4 fixer, review M3).
+// (world/flight_hooks.h frame_rate_actual) [BYTES seg7:0xa60-0xaf7].
 int AppHost::frame_rate_actual() const {
     return links().frame_rate_actual ? links().frame_rate_actual() : world::frame_rate_actual();
 }
 
 // seg11:0x3f2e's attitude is not ported: attitude 0 [OPEN]. seg3:0x0 and seg13:0x371c run on
-// the World (hud/target.h target_valid, target_kind; core.md "Target validity") (M4 s2
-// DISPLAY): a captured or destroyed icon (`state` 1) fails, and the 280 ms retarget moves on.
-// seg13:0x2688(a, b) on the World (relations.h) (M5 s3 integrate).
+// the World (hud/target.h target_valid, target_kind; core.md "Target validity"):
+// a captured or destroyed icon (`state` 1) fails, and the 280 ms retarget moves on.
+// seg13:0x2688(a, b) on the World (relations.h).
 int AppHost::attitude(int a, int b) const {
     if (links().attitude) return links().attitude(a, b);
     return a >= 0 && a < world::kShipCount && b >= 0 && b < world::kShipCount ? world::relation(w(), a, b) : 0;
@@ -167,7 +166,7 @@ TargetValidity AppHost::validity() {
     };
     v.held_by_ambulance = [](int r) { return r >= 0 && r < world::kShipCount ? int{w().ship(r).held_by_ambulance} : 0; };
     // The defender entry DGROUP:0x52ec + 0x24·r (world/defenders.h); past the 32 entries it
-    // reads 0 [DESIGN ADR 0016 decision 2] (M5 s5).
+    // reads 0 [DESIGN ADR 0016 decision 2].
     v.def_state = [](int r) { return int{world::defender_table(world::current()).at(r).state}; };
     v.def_pool = [](int r) { return int{world::defender_table(world::current()).at(r).owner_pool}; };
     v.def_rec = [](int r) { return int{world::defender_table(world::current()).at(r).owner_rec}; };
@@ -214,11 +213,9 @@ bool AppHost::cell(int p, int r, CellInputs& out) const {
         out.icon.shattered = ic.shattered;
         fill_fragment_inputs(r, out);
     }
-    // Pool 7: record 0's word +0x10 (seg13:0x5d2f) and the logo strip DGROUP:0x39e8[5]
-    // (M4 s1 SCREENS).
+    // Pool 7: record 0's word +0x10 (seg13:0x5d2f) and the logo strip DGROUP:0x39e8[5].
     if (p == 7 && w().pools.records(7) > 0) out.pool7_src_x = w().pools.rec(7, 0).src_x;
-    // The ship pool: ship words +0x50 and +0xe8, object word +0x28 (seg13:0x5c22 case 14)
-    // (M5 s3 fixer).
+    // The ship pool: ship words +0x50 and +0xe8, object word +0x28 (seg13:0x5c22 case 14).
     const bool ship = p == w().roles.ships && r < world::kShipCount;
     if (ship) {
         const world::ShipRecord& s = w().ships[static_cast<std::size_t>(r)];
@@ -227,14 +224,14 @@ bool AppHost::cell(int p, int r, CellInputs& out) const {
         out.obj_frame = o.frame;
     }
     // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state DGROUP:0x52fe
-    // + 0x24·r (seg13:0x5c22 cases 2 and 9) (M5 s5).
+    // + 0x24·r (seg13:0x5c22 cases 2 and 9).
     if (p == 2 || p == 9) {
         out.obj_frame = o.frame;
         out.colour_offset = world::effect_state(world::current()).colour_offset;
         if (p == 2) out.def_state = world::defender_table(world::current()).at(r).state;
     }
     // Pool 8: the object word +0x28 and the entry word +0x1e (DGROUP:0x3d6e + 0x34·r), the slot of
-    // seg13:0x5c22's case 8 (hud/target.h plan_hazard_picture) (M5 s6 IMAGES).
+    // seg13:0x5c22's case 8 (hud/target.h plan_hazard_picture).
     if (p == 8) {
         out.obj_frame = o.frame;
         out.hazard_slot = world::hazard_entry(w(), r).image_slot();
@@ -246,7 +243,7 @@ bool AppHost::cell(int p, int r, CellInputs& out) const {
         if (p == 2) screen.canvas->set_image(Img::kDefSheet, world::slot_image(world::current(), 0));
         if (p == 9) screen.canvas->set_image(Img::kVirusCells, world::slot_image(world::current(), 0x16));
         if (p == 8) screen.canvas->set_image(Img::kHazardSheet, world::slot_image(world::current(), out.hazard_slot));
-        // Slot 14 + r, the icon's own image (hud/icon_images.h) (M4 s5 ICONS).
+        // Slot 14 + r, the icon's own image (hud/icon_images.h).
         if (p == 0 && r < world::kIconRecords)
             screen.canvas->set_image(Img::kIconOwn, world::slot_image(world::current(), world::kIconOwnSlot + r));
         if (ship) screen.canvas->set_image(Img::kShipSprite, world::slot_image(world::current(), out.ship_slot + 0x28));
@@ -262,7 +259,7 @@ bool AppHost::cell(int p, int r, CellInputs& out) const {
 }
 
 // seg13:0x5e05: seg10:0x6c02(500, 0, -1); the original loads and deletes it at each call
-// [BYTES seg13:0x5e05 seg13:0x5e8a], the port keeps the one image [DESIGN] (M4 s4 fixer B).
+// [BYTES seg13:0x5e05 seg13:0x5e8a], the port keeps the one image [DESIGN].
 bool AppHost::gate_picture() {
     HudScreen& screen = hud_screen();
     if (!screen.canvas || !g.gfx) return false;
@@ -369,7 +366,7 @@ void AppHost::set_target(int s, int p, int r) {
         // into DGROUP:0x8718 at the tail [BYTES seg3:0x1d3-0x1e4 seg3:0x41f-0x428]; DGROUP:0x960a
         // = string 2207 in Demon's Gate, 322 for a ship of the player's design team, else
         // seg13:0x218a(its team) [BYTES seg3:0x1e7-0x244]; DGROUP:0x9628 = seg17:0x8e60(r)
-        // [BYTES seg3:0x247-0x253] (M5 s3 integrate; read for the integration, no verifier
+        // [BYTES seg3:0x247-0x253] (no verifier
         // has checked it).
         target_name_ = ship_design_name(r);
         const int tr = world::design_team(w(), w().ship(r).design_index);
@@ -391,8 +388,8 @@ void AppHost::set_target(int s, int p, int r) {
             if (const int id = icon_suffix_id(w().pools.rec(0, r).capturable)) target_name_ += lang(id);
     } else if (p == 1 && r >= 0 && r < static_cast<int>(w().fragment_icon.size())) {
         // The icon fragment: its icon's file name and string 892 (hud/target.h
-        // fragment_target_texts) [BYTES seg3:0x2cf-0x2ed seg3:0x40b-0x428] (M4 s3 fixer, FUEL
-        // request 3). An icon index outside the table names nothing [DESIGN].
+        // fragment_target_texts) [BYTES seg3:0x2cf-0x2ed seg3:0x40b-0x428]. An icon index outside
+        // the table names nothing [DESIGN].
         const int icon = w().fragment_icon[static_cast<std::size_t>(r)];
         const std::string name =
             icon >= 0 && icon < world::kIconRecords ? w().icons[static_cast<std::size_t>(icon)].name : std::string();
@@ -407,22 +404,22 @@ void AppHost::set_target(int s, int p, int r) {
         target_affiliation_ = lang(0x8a4);
     } else if (p == 2) {
         // seg3:0x2f0-0x393: "Defender" + string 2210 (none in ENG_LANG.DLL: empty), and "Icon N"
-        // or the owner ship's design name (hud/defender_draw.h defender_target_lines) (M5 s5).
+        // or the owner ship's design name (hud/defender_draw.h defender_target_lines).
         const world::Defender& e = world::defender_table(world::current()).at(r);
         const TargetLines t = defender_target_lines(lang(0x9a), lang(0x8a2), e.owner_pool, e.owner_rec,
                                                     lang(0x98), ship_design_name(e.owner_rec));
         target_name_ = t.target_name;
         target_affiliation_ = t.target_affiliation;
     } else if (p == 9) {
-        target_name_ = virus_target_lines(lang(0xaa)).target_name;  // seg3:0x3d7-0x3db, seg3:0x40b-0x428 (M5 s5)
+        target_name_ = virus_target_lines(lang(0xaa)).target_name;  // seg3:0x3d7-0x3db, seg3:0x40b-0x428
     } else if (p == 8) {
         // seg3:0x3e3-0x3f9 -> seg3:0x40b: seg3:0x1542(0, 8, rec, buf, 0) into DGROUP:0x8718; seg3:0x0
         // has let through only a kind-2 record with a weapon above 0, and DGROUP:0x960a and
-        // DGROUP:0x9628 stay empty [BYTES seg3:0x3e3-0x3f9 seg3:0x40b-0x428] (M5 s6 IMAGES).
+        // DGROUP:0x9628 stay empty [BYTES seg3:0x3e3-0x3f9 seg3:0x40b-0x428].
         target_name_ = hud_screen().message_host->name(8, r);
     } else if (target_kind(p, r) != 0) {
         // seg3:0x3fb-0x419: an exit gate (seg13:0x371c != 0), string 585 "Exit Gate"
-        // (hud/target.h gate_label) (M4 s4 fixer B).
+        // (hud/target.h gate_label).
         target_name_ = gate_label(lang(kStringExitGate));
     } else {
         log_once("the target texts of pool " + std::to_string(p) + " (seg3:0x1542)");
@@ -437,7 +434,7 @@ void AppHost::set_target(int s, int p, int r) {
 void AppHost::refresh_object(int p, int r) {
     if (p == 0) icon_column_row(r);  // seg7:0x64ac(0, 1, rec)
     else if (p == w().roles.ships && r != w().player)
-        smart_row(r, 1);  // seg13:0x6450(0, 1, r) [BYTES seg7:0x65cb-0x65e2] (M5 s4 integrate, WATCH binding 5)
+        smart_row(r, 1);  // seg13:0x6450(0, 1, r) [BYTES seg7:0x65cb-0x65e2]
     Hud* h = hud();
     if (!h) return;
     const int m = info_mode();
@@ -486,7 +483,7 @@ int AppHost::distance(int pa, int ra, int pb, int rb) const {
     return world::distance_cells(a.x, a.y, b.x, b.y, dx, dy);
 }
 
-// seg3:0x65e code 3 on the World's pool-8 side table (M3 s3 fixer) [BYTES seg3:0x6a2-0x6b8].
+// seg3:0x65e code 3 on the World's pool-8 side table [BYTES seg3:0x6a2-0x6b8].
 bool AppHost::targetable_hazard(int r) const {
     return slot_or(links().targetable_hazard, world::targetable_hazard(w(), r), r);
 }

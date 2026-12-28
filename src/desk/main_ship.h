@@ -1,5 +1,5 @@
-// seg15:0x2a08's MainShip record lookup, portable (src/desk/hooks.cpp ship_art). Ruling R4 of M4
-// stage 6: a name no MASTER.SHP record matches reads record DGROUP:0x95aa, one past the table,
+// seg15:0x2a08's MainShip record lookup, portable (src/desk/hooks.cpp ship_art).
+// A name no MASTER.SHP record matches reads record DGROUP:0x95aa, one past the table,
 // which the port reads as the zeroed scratch record (body 0, SHP +0x07 = +0x08 = +0x09 = 0) and
 // logs once per name [DESIGN ADR 0016 decision 2] [BYTES seg15:0x2a2f-0x2a8e].
 #pragma once

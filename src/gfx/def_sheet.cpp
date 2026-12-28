@@ -1,5 +1,4 @@
-// seg10:0x464a / seg10:0x4672(0, 3), the defenders' sheet: see def_sheet.h. M5 stage 5, track
-// PICTURES.
+// seg10:0x464a / seg10:0x4672(0, 3), the defenders' sheet: see def_sheet.h.
 #include "gfx/def_sheet.h"
 
 #include "base/arith16.h"

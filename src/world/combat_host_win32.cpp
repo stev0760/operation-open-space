@@ -45,7 +45,7 @@ namespace is::world {
 using app::g;
 
 // seg13:0xb6f2(ship, crime) on the program's World (law.h), with a line in the log [DESIGN: a
-// diagnostic of the port] (M5 s4 integrate).
+// diagnostic of the port].
 void crime_report_logged(int ship, int code) {
     World* w = rt_world();
     if (!w) return;
@@ -57,7 +57,7 @@ void crime_report_logged(int ship, int code) {
 }
 
 // The pool-6 mover's and the weapon system's calls (missile.h MissileLinks) on the program's
-// World (M4 s2 fixer); paint_weapons is the HUD's (src/hud/wave_win32.cpp).
+// World; paint_weapons is the HUD's (src/hud/wave_win32.cpp).
 void bind_missile_links() {
     MissileLinks& l = missile_links(current());
     l.sound = [](int id, int pool, int rec, int mode) { rt().h().sound(id, pool, rec, mode); };  // seg10:0x754a
@@ -88,23 +88,21 @@ void bind_missile_links() {
         ship_touched(c.flight, ship);
     };
     l.unported = [](const char* address, int, int) { flight_todo_once("missile branch", address); };
-    // ---- M4 s7: the weapon system's other routines (MissileHost's named calls); particle (M6)
+    // ---- The weapon system's other routines (MissileHost's named calls); particle (M6)
     // and relation (M5) stay unbound.
-    // seg11:0x8a42, RING OF DEATH (the weapon system's case 0) [BYTES seg11:0xad5a-0xad66] (M4 s7 RING).
+    // seg11:0x8a42, RING OF DEATH (the weapon system's case 0) [BYTES seg11:0xad5a-0xad66].
     l.ring_of_death = [](int pool, int rec) {
         FlightRuntime& r = rt();
         if (r.world) ring_of_death(*r.world, effect_state(current()).sides, r.g.now, pool, rec);
     };
-    // seg11:0x947a, cases 1 and 14 with (DGROUP:0x9324, DGROUP:0x9646, 2 or 0xf) (tether.h)
-    // (M4 s7 TETHER).
+    // seg11:0x947a, cases 1 and 14 with (DGROUP:0x9324, DGROUP:0x9646, 2 or 0xf) (tether.h).
     l.tether_use = [](int pool, int rec, int w) { tether_use_program(current(), pool, rec, w); };
-    // seg11:0x9fdc, LIGHTNING (case 2) and BATTERIES' seg12:0x66e3 (6, m) [BYTES seg11:0xad82-0xad8e]
-    // (M4 s7 RING).
+    // seg11:0x9fdc, LIGHTNING (case 2) and BATTERIES' seg12:0x66e3 (6, m) [BYTES seg11:0xad82-0xad8e].
     l.lightning = [](int pool, int rec) {
         FlightRuntime& r = rt();
         if (r.world) lightning_search_on(*r.world, r.g.now, pool, rec);
     };
-    // seg13:0x1318 (fuel_balls.h) (M4 s7 FUEL).
+    // seg13:0x1318 (fuel_balls.h).
     l.fuel_ball = [](int pool, int rec, int life, int kind) {
         FlightRuntime& r = rt();
         if (!r.world) return;
@@ -112,7 +110,7 @@ void bind_missile_links() {
         FuelCtx fc{*r.world, r.g, r.h().collide_globals(), fh};
         launch_fuel_ball(fc, pool, rec, lo16(life), lo16(kind));
     };
-    // seg12:0x2db6, FIRE DEMONS' fire (fuel_balls.h) (M4 s7 FUEL).
+    // seg12:0x2db6, FIRE DEMONS' fire (fuel_balls.h).
     l.pool5_shot = [](int pool, int rec, int heading, int life, int kind) {
         FlightRuntime& r = rt();
         if (!r.world) return;
@@ -121,7 +119,7 @@ void bind_missile_links() {
         spawn_fuel_ball(fc, pool, rec, lo16(heading), lo16(life), lo16(kind));
     };
     // seg11:0x9078, WILDCARD DEFENSE (wildcard.h); its run-time W(27) stores go to
-    // missile_state().words, the copy the pool-6 mover reads (M4 s7 FUEL, LAUNCHED binding 3).
+    // missile_state().words, the copy the pool-6 mover reads.
     l.wildcard = [](int pool, int rec) {
         FlightRuntime& r = rt();
         if (!r.world) return;
@@ -130,7 +128,7 @@ void bind_missile_links() {
     };
 }
 
-// The tethers' calls (tether.h TetherLinks) on the program's World (M4 s7 TETHER).
+// The tethers' calls (tether.h TetherLinks) on the program's World.
 void bind_tether_links() {
     TetherLinks& t = tether_links(current());
     t.world = [] { return rt_world(); };
@@ -156,7 +154,7 @@ void ProgramCollideHost::flame_off(int ship) {
     ship_touched(c.flight, ship);  // seg13:0x6716
 }
 
-// ---- M4 s1 fixer: the effects, the death, the debris and the gate on the program's World
+// ---- The effects, the death, the debris and the gate on the program's World
 
 // The collision words of the program for a call outside the movers (the blast of seg8:0x5ab0
 // runs in the pass): the pass's own view, visibility list and DGROUP:0x943a / 0x943c / 0x9454.
@@ -175,7 +173,7 @@ void call_on_destroy(EffectCtx& c, int pool, int rec) {
     if (id == kDestroyShip) return ship_destroyed(c, pool, rec);
     if (id == kDestroyGeneric) return object_destroyed(c, pool, rec);
     // seg7:0x2e02 (the pick-up) and seg12:0x6a60 (pool 11) through collide.h run_on_destroy
-    // (M4 s3 fixer, review M5) [BYTES seg7:0x2e02 seg12:0x6a60].
+    // [BYTES seg7:0x2e02 seg12:0x6a60].
     if (id == kDestroyPickup || id == kDestroyPool11) {
         FlightRuntime& r = rt();
         if (!r.world) return;
@@ -201,8 +199,7 @@ public:
         dispatch(x, pool, rec, sp, sr, amount);
     }
     std::int16_t design_kind(int design) override { return rt().h().design_kind(design); }
-    // seg11:0xaece at the demo player's death (shift.h perspective_shift) [BYTES seg16:0xb2b]
-    // (M5 s3 integrate, ENTRY binding 6).
+    // seg11:0xaece at the demo player's death (shift.h perspective_shift) [BYTES seg16:0xb2b].
     void perspective_shift() override {
         FlightRuntime& r = rt();
         if (r.world) ::is::world::perspective_shift(*r.world, r.view, linked_shift_host(current()), &r.g);
@@ -219,7 +216,7 @@ void ProgramEffectHost::destroy(int pool, int rec) {
 
 std::unique_ptr<EffectHost> make_effect_host() { return std::make_unique<ProgramEffectHost>(); }
 
-// The smoke's context on the program's World (smoke.h; M4 s5 EFFECTS): DGROUP:0x58bc, 0x9456,
+// The smoke's context on the program's World (smoke.h): DGROUP:0x58bc, 0x9456,
 // the pools, the ship records and the muzzle tables, rand(), Detail, Size, DGROUP:0x9324,
 // 0x9646, 0x9130, the window Blitter, slot 12, seg8:0x29ea, the visibility list and the frame's
 // DGROUP:0x58a.
@@ -297,8 +294,7 @@ void bind_effect_links() {
     };
 }
 
-// The LIGHTNING routines' calls out (lightning.h LightningLinks) on the program's World
-// (M4 s7 RING).
+// The LIGHTNING routines' calls out (lightning.h LightningLinks) on the program's World.
 void bind_lightning_links() {
     LightningLinks& l = lightning_links(current());
     l.sound = [](int id, int a, int b, int mode) { rt().h().sound(id, a, b, mode); };  // seg10:0x754a
@@ -324,7 +320,7 @@ void bind_lightning_links() {
     l.collider_pool = &rt().f.collider_pool;  // the words program_collide_ctx hands the dispatcher
     l.collider_rec = &rt().f.collider_rec;
     // USER.15 GetCurrentTime at the strike, the program's clock app::now_tick, which seeds the
-    // bolt's srand [BYTES seg11:0xa4b5-0xa4bb] (lightning.h current_time; review L5).
+    // bolt's srand [BYTES seg11:0xa4b5-0xa4bb] (lightning.h current_time).
     l.current_time = [] { return static_cast<std::uint32_t>(app::now_tick()); };
 }
 

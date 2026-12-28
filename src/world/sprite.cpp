@@ -233,7 +233,7 @@ DcId RecordingBlitter::create_image_from(int w, int h, const std::vector<std::ui
 
 void RecordingBlitter::delete_image(DcId id) { deleted.push_back(id); }
 
-// M4 s8 SIZE-CORE: the last record of the id, unless delete_image freed it.
+// The last record of the id, unless delete_image freed it.
 bool RecordingBlitter::image_size(DcId id, int& w, int& h) const {
     if (std::find(deleted.begin(), deleted.end(), id) != deleted.end()) return false;
     for (auto it = images.rbegin(); it != images.rend(); ++it)

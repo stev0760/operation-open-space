@@ -39,11 +39,11 @@ T slot_or(const F& f, T fallback, A... a) {
 // world set-up flies (INI MainShip, the first record when it is missing) and its MASTER.BOD
 // body, with the ship-path rule of app/ship_dir.h. The world set-up does not
 // hand the HUD its design record yet (seg14:0x1b84 and seg14:0x21ea-0x21f6 are the world's,
-// M5), so the HUD reads the same two records itself [DESIGN, M3 stage 4].
+// M5), so the HUD reads the same two records itself [DESIGN].
 struct PlayerDesign {
     bool found = false;
     DesignPanels panels;
-    fmt::ShipRecord shp;   // the two records, for the player's sheet (ship_sheets_win32.cpp, M5 s1 SPRITE)
+    fmt::ShipRecord shp;   // the two records, for the player's sheet (ship_sheets_win32.cpp)
     fmt::BodyRecord body;
 };
 
@@ -122,7 +122,7 @@ private:
     static world::World& w();
     void log_once(const std::string& what);
     std::string target_title_, target_name_, target_affiliation_;  // DGROUP:0x9628, 0x8718, 0x960a (the fallback's)
-    gfx::ImagePtr gate_image_;  // graphic 500, the exit gate's picture (M4 s4 fixer B)
+    gfx::ImagePtr gate_image_;  // graphic 500, the exit gate's picture
     bool gate_failed_ = false;
     mutable std::unique_ptr<WeaponTable> table_;  // DGROUP:0x2f54
     mutable int table_edition_ = 0;

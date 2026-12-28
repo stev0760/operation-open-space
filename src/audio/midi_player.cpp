@@ -2,7 +2,7 @@
 // close for the synth backends (ADR 0011 decision 3), command for command as ISPACE.DLL sends
 // them (docs/re/sound.md "MCI sequence").
 #include "audio/midi_player.h"
-#include "formats/bytes.h"  // path_utf8 for the log lines (M7 s3 fixer)
+#include "formats/bytes.h"  // path_utf8 for the log lines
 
 #include <algorithm>
 #include <cmath>
@@ -25,11 +25,11 @@ void log(const std::string& s) {
 // stand as they would at the target [DESIGN]. A note struck before the target and still held
 // there is not struck again, so a section that starts inside held notes opens on silence until
 // its next note-on: track 4 (RACE at 34 s) 764 ms, track 11 (ANTHEM at 181 s) 1797 ms, and
-// track 5 (ANTHEM at 200 s) none at all (M7 s2 fixer). Wine's mciseq does the same: while it
+// track 5 (ANTHEM at 200 s) none at all. Wine's mciseq does the same: while it
 // skips to the target it sends only controllers and program changes, and held notes stay
 // silent until struck again [ORACLE sound-0002]. Wine also skips the silence before the first
 // note-on after the target, which the port does not: it plays on in real time [DESIGN]. What
-// Windows' own sequencer does is [OPEN] (M7 s3 fixer).
+// Windows' own sequencer does is [OPEN].
 bool chased(const MidiEvent& e) {
     if (e.kind == MidiEvent::kSysEx) return true;
     const std::uint8_t hi = e.bytes[0] & 0xf0;
@@ -67,7 +67,7 @@ MidiPlayer::~MidiPlayer() = default;
 
 void MidiPlayer::queue(Command c) {
     // The epoch bump and cancel_upto_ under cmd_mu_, as post()'s test and publish, so a notify
-    // is either posted before this command (and cancelled) or refused (M7 s3 fixer).
+    // is either posted before this command (and cancelled) or refused.
     std::lock_guard<std::mutex> lock(cmd_mu_);
     c.epoch = ++epoch_;
     // Every notify posted before this command is superseded (MCI_NOTIFY_SUPERSEDED or
@@ -77,7 +77,7 @@ void MidiPlayer::queue(Command c) {
 }
 
 // Sequence numbers are 31-bit and compared modulo 2^31, so the wrap after 2^31 notifies keeps
-// the order (M7 s2 fixer).
+// the order.
 bool MidiPlayer::accept_notify(std::uint32_t seq) const {
     const std::uint32_t d = (seq - cancel_upto_.load()) & 0x7fffffffu;
     return d != 0 && d < 0x40000000u;
@@ -96,7 +96,7 @@ bool MidiPlayer::open(const std::filesystem::path& midi) {
     std::snprintf(buf, sizeof buf, "open %s: SMF %d, %d tracks, division %d, %.2f s through %s%s",
                   fmt::path_utf8(midi.filename()).c_str(), f->format(), f->tracks(), f->division(),
                   f->length_ms() / 1000.0, synth_name().c_str(),
-                  f->microsoft_authored() ? ", dual-mode: channels 1-10" : "");  // M7 s2b fixer
+                  f->microsoft_authored() ? ", dual-mode: channels 1-10" : "");
     log(buf);
     msg_file_ = f;
     Command c(Op::kOpen);
@@ -119,8 +119,7 @@ bool MidiPlayer::seek_ms(unsigned ms, bool wait) {
 // MCI_PLAY with MCI_TO and MCI_NOTIFY from the current position (seg9:0x3b5c). An end past
 // the file's end plays to the file's end and then notifies success: tracks 5 and 8 ask for
 // one. Wine's mciseq accepts such a play and notifies MCI_NOTIFY_SUCCESSFUL, so the close
-// path ISPACE.DLL seg9:0x3bd1 is not taken [ORACLE sound-0002]; Windows' sequencer is [OPEN]
-// (M7 s3 fixer).
+// path ISPACE.DLL seg9:0x3bd1 is not taken [ORACLE sound-0002]; Windows' sequencer is [OPEN].
 bool MidiPlayer::play_to_ms(unsigned ms) {
     if (!msg_file_) return false;
     Command c(Op::kPlay);
@@ -162,7 +161,7 @@ bool MidiPlayer::playing() const { return pub_playing_.load(); }
 void MidiPlayer::post(std::uint64_t epoch) {
     std::uint32_t seq;
     {
-        // The test and the publish under cmd_mu_, against queue() (M7 s3 fixer).
+        // The test and the publish under cmd_mu_, against queue().
         std::lock_guard<std::mutex> lock(cmd_mu_);
         // A command queued after the one this notify ends has replaced it.
         if (epoch != epoch_.load()) return;
@@ -183,7 +182,7 @@ void MidiPlayer::all_notes_off() {
 
 void MidiPlayer::send(const MidiEvent& e) {
     if (!synth_) return;
-    if (dual_mode_skipped(*file_, e)) return;  // one level of a dual-mode file (M7 s2b fixer)
+    if (dual_mode_skipped(*file_, e)) return;  // one level of a dual-mode file
     if (e.kind == MidiEvent::kSysEx)
         synth_->midi(file_->sysex(e), e.size);
     else

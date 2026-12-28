@@ -40,7 +40,7 @@ SlideKind slide_kind(int kind) {
     // seg10:0x58ce) and pool-9 record 0's cell 38 and gutter 4 at Size 1 (virus_cell,
     // virus_gutter), so each frame stretches a 38 x 38 window at 4 + 42·(a/2) with the cell's black
     // column and row at its top-left [BYTES seg17:0x1bd3-0x1be7 seg17:0x1c1e-0x1c58
-    // seg17:0x1ca3-0x1cde] (M5 stage 5, track PICTURES).
+    // seg17:0x1ca3-0x1cde].
     case 9: return {kSlotViruses, 0x66, 0x09, 0x26, 38, 4};
     default: return {};
     }
@@ -180,7 +180,7 @@ int Briefing::race(int init) {
 }
 
 int Briefing::defenders(int init) {
-    // seg17:0x193c, phase 7 (M5 stage 5, track PICTURES: read whole from the listing)
+    // seg17:0x193c, phase 7 (read whole from the listing)
     // [BYTES seg17:0x193c-0x1b3c]. Every return 0 also clears DGROUP:0x9474, the help window's
     // instant-page flag [BYTES seg17:0x1958-0x195a], which the port's state 3 does not keep
     // (DGROUP:0x9460 = 0, the help window closed).

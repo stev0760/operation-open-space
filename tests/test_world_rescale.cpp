@@ -2,7 +2,7 @@
 // rescale (seg10:0x6308)", "Size entry points"): the 16-bit arithmetic of every transition
 // 0 <-> 1 <-> 2, the image rescale's calls and slot moves, the object size words, DGROUP:0x740,
 // the ship block, the reload path, the beep path that leaves `Quick` 0, the refused path and
-// seg10:0x7f88's steps. On Win32 the GDI Blitter rescales a real image. M4 stage 8, SIZE-CORE.
+// seg10:0x7f88's steps. On Win32 the GDI Blitter rescales a real image.
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -541,7 +541,7 @@ TEST_CASE("rescale step: the beep path leaves Quick 0 and changes nothing else")
     v.h.fill(10, 40, 40);
     rescale_step(v.w, 1, v.h);
     CHECK(v.h.beeps == 1);
-    CHECK(quick_word(v.w) == 0);  // the original's fault, kept (ruling R1)
+    CHECK(quick_word(v.w) == 0);  // the original's fault, kept
     CHECK(v.w.size == 2);
     CHECK(v.rec(3).size == 44);
     CHECK(v.h.ini_writes.empty());
@@ -767,7 +767,7 @@ TEST_CASE("rescale: the session word Quick") {
 #ifdef _WIN32
 // The GDI Blitter measures and rescales a real index image: a doubling duplicates every pixel, a
 // WHITEONBLACK halving keeps every set pixel of a mask, and a COLORONCOLOR halving keeps one pixel
-// of each pair, whichever GDI chooses (ruling R4) [DESIGN ADR 0017].
+// of each pair, whichever GDI chooses [DESIGN ADR 0017].
 TEST_CASE("rescale: the GDI blitter on a real image") {
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);
@@ -828,7 +828,7 @@ TEST_CASE("rescale: the GDI blitter on a real image") {
 // stretch_index is GDI's StretchBlt under Wine, pixel for pixel: the same black image, mode and
 // copy made through the GDI Blitter's calls (seg10:0x6308's PatBlt, SetStretchBltMode and
 // seg10:0x9962) against the index walk the port runs on every host, for COLORONCOLOR and
-// WHITEONBLACK, halving and doubling (ruling R4, review M1) [DESIGN ADR 0017 decision 2].
+// WHITEONBLACK, halving and doubling [DESIGN ADR 0017 decision 2].
 TEST_CASE("rescale: stretch_index equals GDI's StretchBlt (Win32)") {
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);

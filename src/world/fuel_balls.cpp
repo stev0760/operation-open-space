@@ -1,6 +1,5 @@
 // The pool-5 balls (fuel_balls.h). Ported from the listings (isre asm, INSPACE.EXE seg7, seg12,
-// seg13) with work/analysis/m4/s7-fuel.md and its verification s7-fuel-verify.md. M4 stage 7,
-// track FUEL.
+// seg13) with work/analysis/m4/s7-fuel.md and its verification s7-fuel-verify.md.
 #include "world/fuel_balls.h"
 
 #include <cstddef>
@@ -60,7 +59,7 @@ int pool5_free_record(Pools& p, CollideGlobals& c, int pool) {
     for (int r = 0;; ++r) {
         if (r >= kPool5Table) {
             // The original goes on into DGROUP:0x5b28 and DGROUP:0x6038 (s7-fuel.md Port plan 1,
-            // Open items); the port makes no ball [DESIGN ADR 0016 decisions 2 and 3] (ruling R2).
+            // Open items); the port makes no ball [DESIGN ADR 0016 decisions 2 and 3].
             static LogOnce once;
             guard_todo(once, "a pool-5 ball past the 11 table entries (no ball made)", "DGROUP:0x5a4c");
             return -1;
@@ -291,7 +290,7 @@ void move_pool5(UpdateCtx& c, World& w) {
         if (r >= p.records(P5)) break;  // [DESIGN] storage bound
         if (r >= kPool5Table) {
             static LogOnce once;
-            guard_todo(once, "the pool-5 mover past the 11 table entries", "seg7:0x4745");  // [DESIGN ADR 0016 decisions 2 and 3] (ruling R2)
+            guard_todo(once, "the pool-5 mover past the 11 table entries", "seg7:0x4745");  // [DESIGN ADR 0016 decisions 2 and 3]
             break;
         }
         Pool5Entry& E = cg.pool5[ix(r)];

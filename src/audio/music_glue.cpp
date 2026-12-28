@@ -1,7 +1,7 @@
 // The music player behind audio.cpp (music_glue.h): one Player per session, driven as
 // music_tracks.h describes, over the backend music_select.h picks.
 #include "audio/music_glue.h"
-#include "formats/bytes.h"  // path_utf8 for the log lines (M7 s3 fixer)
+#include "formats/bytes.h"  // path_utf8 for the log lines
 
 #include <cstdio>
 #include <memory>
@@ -35,7 +35,7 @@ music::Config config(const Settings& s, int sound_system) {
 // A MIDI player over the synth of `kind`, its stream in the mixer and its notify posted to the
 // main window as MM_MCINOTIFY (wParam MCI_NOTIFY_SUCCESSFUL, lParam kSynthNotify | the notify's
 // sequence number), so notify() takes both backends' notifies [DESIGN]. MCI's own notifies
-// carry the device id in lParam, a small number (M7 s2 fixer).
+// carry the device id in lParam, a small number.
 std::unique_ptr<music::Backend> MusicSession::make_synth_backend(music::Kind kind,
                                                                  const std::filesystem::path& sf2,
                                                                  void* hwnd, std::uint32_t rate,
@@ -58,7 +58,7 @@ std::unique_ptr<music::Backend> MusicSession::make_synth_backend(music::Kind kin
         std::move(synth), [hwnd](unsigned wparam, std::uint32_t seq) {
             post_synth_notify(hwnd, wparam, kSynthNotify | seq);
         });
-    player->set_volume(initial_volume);  // M7 s2 fixer: see init()
+    player->set_volume(initial_volume);  // see init()
     if (mixer_) mixer_->set_music(player);
     midi_ = player;
     return music::backend_of(player);
@@ -78,7 +78,7 @@ void MusicSession::init(const Settings& s, int sound_system, void* hwnd_notify, 
     // one: its cache DGROUP:0xd06 starts at 0, so a volume of 0 at start is never sent, and the
     // mapper then keeps its own volume, where the port's synth has none to keep and would play
     // at 100 %. Below sound system 2 nothing is ever sent and the synth stays at 100 %
-    // [DESIGN] (M7 s2 fixer).
+    // [DESIGN].
     const int v0 = sound_system > 1 ? music::music_volume(player_->config().level) : 100;
     env.make_synth = [this, hwnd_notify, rate, v0](music::Kind k, const std::filesystem::path& sf2) {
         return make_synth_backend(k, sf2, hwnd_notify, rate, v0);
@@ -102,7 +102,7 @@ void MusicSession::notify(unsigned wparam, unsigned long lparam) {
     if (!player_) return;
     // The port's player posts kSynthNotify | its sequence number; one a later command
     // superseded is dropped, as MCI would have sent it as superseded or aborted (midi_player.h)
-    // [DESIGN] (M7 s2 fixer).
+    // [DESIGN].
     if (lparam & kSynthNotify) {
         if (!midi_ || !midi_->accept_notify(static_cast<std::uint32_t>(lparam & ~kSynthNotify)))
             return;
@@ -123,7 +123,7 @@ void MusicSession::refresh_volume() {
 }
 
 // seg9:0x220a's restart: seg9:0x3906(DGROUP:0xaa4, 1) [BYTES ISPACE.DLL seg9:0x220a
-// seg9:0x2225] (M7 fixer).
+// seg9:0x2225].
 void MusicSession::restart_stored() {
     if (player_) player_->request(player_->track(), 1);
 }

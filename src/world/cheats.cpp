@@ -1,5 +1,5 @@
 // The cheat keys (cheats.h): seg11:0x6ee7 and seg11:0x72e0 ported from the listing, each key
-// with exactly the stores the bytes make (ruling R1), the 16-bit widths of the originals.
+// with exactly the stores the bytes make, the 16-bit widths of the originals.
 #include "world/cheats.h"
 
 #include <string>

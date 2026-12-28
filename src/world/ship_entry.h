@@ -1,4 +1,4 @@
-// The other ships of a wave on screen (M5 stage 3 part B, track ENTRY; docs/re/ships.md
+// The other ships of a wave on screen (docs/re/ships.md
 // "Pictures", "Entry of a wave's ships", "The entry buffer"): the sheet of every ship i in its own
 // image slot 0x28 + i through the player's builder seg14:0x11a8, with its weapon images
 // (seg14:0x13f3-0x1425), its flame strip rows 2i / 2i + 1 (seg10:0x5d3c(i)) and ship byte +0x5b,
@@ -26,8 +26,8 @@ class World;
 // seg14:0x129c-0x12d0 seg14:0x1d55-0x1d69 seg14:0x1ed6-0x1f09 seg14:0x1c7f-0x1c88]: design word
 // +0x36 (DGROUP:0x9708) = BOD +0x21, far +0x84 (DGROUP:0x9756) = BOD +0x23's file, bytes +0x18 /
 // +0x1a (DGROUP:0x96ea / 0x96ec) = SHP +0x07 / +0x08, and the flame's words (FlameDesign) and
-// BOD byte +0x19. The port has no 0xad-byte design table: the design fill (track ROSTER's
-// RosterHost::design_fill, the program's) registers them per design index [DESIGN].
+// BOD byte +0x19. The port has no 0xad-byte design table: the design fill (the program's
+// RosterHost::design_fill) registers them per design index [DESIGN].
 struct DesignSheetSource {
     bool known = false;
     int graphic_id = 0;

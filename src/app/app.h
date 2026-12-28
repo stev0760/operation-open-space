@@ -253,7 +253,7 @@ void install_dialog_hooks(App& app);
 void install_help_hooks(App& app);
 void install_briefing_hooks(App& app);
 void install_desk_hooks(App& app);  // src/desk/hooks.cpp: the desk scene of phase 6
-void install_hall_hooks(App& app);  // src/hall/hooks.cpp: state 8, the Hall of Justice (M5 s4)
+void install_hall_hooks(App& app);  // src/hall/hooks.cpp: state 8, the Hall of Justice
 
 // ---- access from outside src/app
 
@@ -275,7 +275,7 @@ void request_state(int state);
 // window [BYTES seg7:0x6c8-0x6d2]. While the box is up, WM_TIMER's focus test finds the box
 // active and pauses: the caption reads "Inner Space - PAUSED.." (string 2044), and the first
 // timer after OK resumes [BYTES seg2:0x1327 seg2:0x1341] [ORACLE core-0001]. Returns the
-// MessageBox result (M4 s1 SCREENS).
+// MessageBox result.
 int message_box_ids(HWND owner, int id1, int id2);
 
 // The slots of App that the windows' owners fill (WatchToggle above).

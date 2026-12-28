@@ -95,7 +95,7 @@ public:
     virtual void radar_refresh() {}                    // seg11:0x3396
     virtual void select_clip() {}                      // SelectClipRgn(DGROUP:0x13dc, DGROUP:0x12)
     // seg11:0x4e0a(ship), the gun: the default runs shots.h fire on the frame World with
-    // shots() and shot_host(); nothing without a World (M4 s2 fixer).
+    // shots() and shot_host(); nothing without a World.
     virtual void fire(int ship);
     // seg8:0x9464 and seg8:0x9564, the defenders' 10 s launch and its warning: the defaults run
     // defenders.h launch_defenders / launch_warning on the frame's World [BYTES seg7:0x891 seg7:0x8bc].
@@ -103,7 +103,7 @@ public:
     virtual void launch_warning();
     virtual void decay_violence() {}  // seg7:0x2128, the violence decay (aggression.h; the program's host runs it)
     // seg8:0x3aec(j, i), slot j's sub-step i: the default runs shots.h shot_update on the frame
-    // World, 0 without one (M4 s2 fixer).
+    // World, 0 without one.
     virtual std::int16_t beam(int i, int j);
     // The shot slots DGROUP:0x6098 and their words (shots.h); the default is the World's
     // shot_state(), without a World this host's own.
@@ -152,24 +152,24 @@ public:
     virtual void watch_key() {}                        // seg13:0x563c, the watch window's W key routine
     // seg7:0x1e4e: the player's design word DGROUP:0x9714 + 0xad·n (`captures`) = 1, so the player
     // always captures (core.md "Who captures"); the default writes the frame World's
-    // design_ratings[n].captures (M4 s2 CAPTURE) [BYTES seg7:0x1e4e].
+    // design_ratings[n].captures [BYTES seg7:0x1e4e].
     virtual void set_design_captures(int design, std::int16_t v);
     // ---- the rock mover seg7:0x3bae and the gate posts seg12:0x1776
     // SelectObject(DGROUP:0x13dc, DGROUP:0x3b74[b]) and back: the heated rock's or post's brush.
-    // The defaults select the World's wave_graphics heat[b] on blitter()'s window DC (M3 s4 DRAW),
+    // The defaults select the World's wave_graphics heat[b] on blitter()'s window DC,
     // nothing without a World.
     virtual std::uint16_t select_rock_brush(int b);
     virtual void restore_brush(std::uint16_t old);
     // seg8:0x50aa(pool * 256 + rec): the collision test; 0xFFFF for none (core.md "Who tests
     // whom"). The default runs collide.h find_pair on the frame's World (frame_world), 0xffff
-    // without one (M4 s1 COLLIDE).
+    // without one.
     virtual std::uint16_t collide(std::int16_t pool_rec);
     // seg7:0x4014-0x4060: amount = seg8:0x546c(rock mass, extent + 2, &vy, &vx, hit), then
     // seg8:0x5df2(DGROUP:0x934a, rock, hit pool, hit rec, amount), its result ignored
     // (s1-hit.md 4) [BYTES seg7:0x4049 seg7:0x404e seg7:0x4060 seg7:0x4065].
     virtual void rock_hit(int rock, std::uint16_t hit);
 
-    // ---- the drawing the frame does itself (M3 s4 DRAW)
+    // ---- the drawing the frame does itself
     // The World whose pools the frame moves: the gates' records, the stars, the link slots and
     // the pool-8 table live there, not in FlightCtx. The default is the member `world` when its
     // pools are `pools`, else null;
@@ -197,7 +197,7 @@ public:
     // seg8:0x1320, the Bright starfield [OPEN].
     virtual void bright_stars(int arg) { (void)arg; }
 
-    // ---- the collisions (collide.h, damage.h) (M4 s1 COLLIDE, M4 s2 CAPTURE)
+    // ---- the collisions (collide.h, damage.h)
     // seg13:0xb5a-0xcf9 for an on-screen ship i (work/analysis/m4/s2-capture.md 1a, verified
     // claims 5-10): DGROUP:0x943c = i, DGROUP:0x943a = DGROUP:0x9324, the pair finder; on a hit
     // the response always, then the touch seg13:0x16ac for a hit object with `capturable` (+0x53)
@@ -210,7 +210,7 @@ public:
     virtual void seg18_551a(int pool, int ship) { (void)pool, (void)ship; }
     virtual void seg18_59ec(int pool, int ship) { (void)pool, (void)ship; }
 
-    // ---- the touch routine's calls out (capture.h CaptureHost) (M4 s2 CAPTURE)
+    // ---- the touch routine's calls out (capture.h CaptureHost)
     // The default forwards erase (blitter()), the first dissolve step (dissolve()), the sounds
     // (sound(), play()), the messages (collide_host().message), lang(), weapon_word() and the
     // team (design_kind); the M5/M6 routines stay CaptureHost's stubs.
@@ -220,7 +220,7 @@ public:
     // An ENG_LANG string (LoadString), "" by default.
     virtual std::string lang(int id) { return (void)id, std::string{}; }
     // W(w)+off of the weapon table DGROUP:0x2f54: +0x24 through collide_host().weapon_end(w),
-    // any other word from collide.h weapon_word (the World's mutable copy, M4 s2 fixer); 0
+    // any other word from collide.h weapon_word (the World's mutable copy); 0
     // without a World.
     virtual std::int16_t weapon_word(int w, int off) {
         if (!world) return 0;
@@ -233,7 +233,7 @@ public:
     virtual CollideHost& collide_host() { return forward_; }
     // The collision DGROUP words; the default is this host's own.
     virtual CollideGlobals& collide_globals() { return collide_globals_; }
-    // ---- M4 s3 FUEL: the cloak, the shield and the small movers (pools 1, 4 and 11)
+    // ---- The cloak, the shield and the small movers (pools 1, 4 and 11)
     // seg11:0x4c72(i), seg11:0x4b00(i) and seg3:0x332e(ids) from the ship mover: input.h
     // cloak_toggle, shield_toggle and strategy_notice on the frame World with systems_host();
     // 0 without a frame World.
@@ -288,13 +288,13 @@ private:
         std::int16_t team(int design) override { return u->design_kind(design); }
         void crime_report(int ship, int code) override { u->collide_host().crime_report(ship, code); }
         // The rivals' call for Pirates seg13:0xadbe(ship, 3, 0x69) (callin.h through the
-        // collision host) (M5 s3 integrate, CONTACT binding 4).
+        // collision host).
         void call_in(int ship, int kind, int msg) override { (void)u->collide_host().call_in(ship, kind, msg); }
         // The touch's first dissolve step of a tank (seg13:0x1cd8) and of a pod or pool-6 record
-        // (seg13:0x1f59) (M4 s3 FUEL).
+        // (seg13:0x1f59).
         void tank_dissolve(int rec) override { u->tank_dissolve(rec); }
         void pod_dissolve(int pool, int rec) override { u->pod_dissolve(pool, rec); }
-        void menu_refresh() override { u->menu_refresh(); }  // seg2:0x170e [BYTES seg13:0x1ba6] (M5 s5)
+        void menu_refresh() override { u->menu_refresh(); }  // seg2:0x170e [BYTES seg13:0x1ba6]
     };
     class ShotForward final : public ShotHost {
     public:
@@ -314,7 +314,7 @@ private:
 };
 
 // The drawing side's parts of the small movers (src/hud/wave_win32.cpp fills them; an empty slot
-// draws nothing) (M4 s3 FUEL).
+// draws nothing).
 struct SmallMoverLinks {
     std::function<const ImageSlotTable*()> images;          // DGROUP:0x39e8
     std::function<bool(int r)> fragment_has_bitmap;         // DGROUP:0x4e94 + 2r != 0
@@ -336,7 +336,7 @@ struct UpdateCtx {
 CollideCtx frame_collide_ctx(UpdateCtx& c, World& w);
 
 // The frame's context on the host while a mover runs; a nested scope keeps the outer one (the
-// movers of M4 s3 FUEL, called directly by tests as by wave_frame).
+// small movers, called directly by tests as by wave_frame).
 struct MoverScope {
     UpdateHost& h;
     UpdateCtx* prev;
@@ -369,11 +369,11 @@ void ship_entry(UpdateCtx& c);
 // seg7:0x3bae: the rock mover.
 void move_rocks(UpdateCtx& c);
 // The collision context of the frame on World w: the host's collision words and calls, the
-// frame's view, visibility list, rand() and DGROUP:0x943a / 0x943c / 0x9454 (M4 s2 CAPTURE).
+// frame's view, visibility list, rand() and DGROUP:0x943a / 0x943c / 0x9454.
 CollideCtx frame_collide_ctx(UpdateCtx& c, World& w);
 
-// ---- the gates (work/analysis/m3/s4-draw.md 1) (M3 s4 DRAW); the pool-8 mover seg12:0x633e that
-// calls them is hazard_blocks.h move_hazard_pool (M5 s6).
+// ---- the gates (work/analysis/m3/s4-draw.md 1); the pool-8 mover seg12:0x633e that
+// calls them is hazard_blocks.h move_hazard_pool.
 
 // seg12:0x1776(p) [BYTES seg12:0x1776-0x1f75]: gate p's posts 2p, 2p + 1: the beam brush
 // index, the moving gate, the posts through seg8:0xb76 from slot 1 (heat <= 2, SRCCOPY) or

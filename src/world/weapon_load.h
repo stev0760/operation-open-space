@@ -1,5 +1,5 @@
 // seg12:0x6d64(s, w): a weapon into a new slot of ship s (work/analysis/m4/s5-weapons.md
-// section 3, verified claims 19-21). M4 stage 5, track WEAPONS. Portable, no Win32.
+// section 3, verified claims 19-21). Portable, no Win32.
 //
 // seg12:0x6d64 is cdecl (`retf`, every caller pops 4 bytes): [bp+6] the ship, [bp+8] the weapon,
 // one local [bp-4] (l) [BYTES seg12:0x6d72 seg12:0x6de9 seg13:0x1e53 seg16:0x39e7]. Its callers

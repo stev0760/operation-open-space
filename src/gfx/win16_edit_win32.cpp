@@ -15,15 +15,15 @@ struct EditHook {
     // dialog over the Ambulance Options dialog) only swaps the dialog it watches. A second hook
     // would see the same HCBT_CREATEWND through CallNextHookEx and subclass the control twice,
     // so that control_proc became nccreate_proc itself and the control's WM_NCCREATE recursed
-    // until the stack overflowed (work/world/m4s4/accept/amb.md D1) (M4 s4 fixer B) [DESIGN].
+    // until the stack overflowed (work/world/m4s4/accept/amb.md D1) [DESIGN].
     HHOOK hook = nullptr;
 };
 thread_local EditHook t_edit;
 
 // The controls whose WS_BORDER the version-4 dialog manager turns into WS_EX_CLIENTEDGE and the
 // Win16 one leaves: the edits, and the list boxes of #194 and #378 (the Ambulance Options and
-// Sell dialogs), whose 1-pixel border core-0003's Options pictures show (amb.md D4) (M4 s4
-// fixer B) [ORACLE core-0003] [BYTES ENG_LANG.DLL DIALOG 194] [BYTES ENG_LANG.DLL DIALOG 378].
+// Sell dialogs), whose 1-pixel border core-0003's Options pictures show (amb.md D4)
+// [ORACLE core-0003] [BYTES ENG_LANG.DLL DIALOG 194] [BYTES ENG_LANG.DLL DIALOG 378].
 bool is_bordered_control(HWND h) {
     wchar_t name[16] = L"";
     GetClassNameW(h, name, 16);

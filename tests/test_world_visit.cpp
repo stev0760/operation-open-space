@@ -195,7 +195,7 @@ struct Rig {
 
 }  // namespace
 
-// seg15:0x374c, the descent (core.md "The descent", steps 1-5; sound.md "The descent") (M4 s4).
+// seg15:0x374c, the descent (core.md "The descent", steps 1-5; sound.md "The descent").
 TEST_CASE("seg15:0x374c: the descent's first call, flag, speed, step and IGNITE") {
     Rig r;
     r.v.phase = 1;
@@ -302,7 +302,7 @@ TEST_CASE("seg16:0x2e3c: four characters per 40 ms, then the NUL advances the ph
 
 // The typing reset's CRT flash seg15:0x84b0 plays 0x14 at its point, mode 4, as the oracle's
 // visits do 1.02 s after sound 9 (shell.md "CRT flash"; core.md the reset; amb.md D5) [BYTES
-// seg15:0x84b0 seg16:0x2e79-0x2ecb] [ORACLE core-0003] (M4 s4 fixer B).
+// seg15:0x84b0 seg16:0x2e79-0x2ecb] [ORACLE core-0003].
 TEST_CASE("seg16:0x2e3c: the reset's CRT flash plays 0x14 at the monitor's middle") {
     Rig r;
     r.v.lay = visit_layout(1024, 768);
@@ -464,7 +464,7 @@ TEST_CASE("phase 64: the hand-back, the free spot and the purchases") {
     CHECK(r.h.messages == 1);  // message 84 [BYTES seg16:0x889]
 }
 
-// ---- M4 stage 6, track PACING (work/analysis/m4/s6-pacing.md section 9 with s6-pacing-verify.md)
+// ---- the visit's pacing (work/analysis/m4/s6-pacing.md section 9 with s6-pacing-verify.md)
 
 // seg16:0x1f78 / seg16:0x27ea / seg16:0x619e and seg16:0x2144's tail (verified claims 70-73).
 TEST_CASE("seg16:0x27ea: the left monitor's record opens with DGROUP:0x9530 = 3 and DGROUP:0x958a cleared") {
@@ -755,7 +755,7 @@ std::uint32_t heard_at(const Host& h, int id, int nth = 0) {
 }  // namespace
 
 // The trial visit from the state's change to 6 to the dialog and on to phase 64 at the screen
-// pace (ruling R1: every state-6 frame at seg7:0x2206's 72 Hz, 32 Hz while DGROUP:0x914a = 1
+// pace (every state-6 frame at seg7:0x2206's 72 Hz, 32 Hz while DGROUP:0x914a = 1
 // and DGROUP:0x92a2 = 0) with Calibrate 14000 (ADR 0001 decision 9), the fast machine's branches:
 // 134 descent calls with IGNITE at call 100, 122 rise calls. The oracle's visits take the slow
 // branches (Calibrate -27858 in core-0007, -28267 in core-0008): 96 descent calls with IGNITE at
@@ -838,7 +838,7 @@ TEST_CASE("state 6 at the screen pace: the descent, the waits, the typing, the d
             break;
         }
     CHECK(t2b - t4b == 1550);
-    // The second 0x1c: the first is seg15:0x3caa(1)'s at the landing (M4 s6 PAD, binding 7).
+    // The second 0x1c: the first is seg15:0x3caa(1)'s at the landing.
     const std::uint32_t t20b = heard_at(r.h, 0x20, 1), t1c = heard_at(r.h, 0x1c, 1), t15b = heard_at(r.h, 0x15);
     // The launch: 122 seg15:0x0 calls at the fast branch (55 in the oracle's paced launches).
     CHECK(lc.draws == 122);
@@ -893,7 +893,7 @@ TEST_CASE("phase 0: s4 from the roster's size and gap bytes") {
     CHECK(r.w.roster[0].gap == 6);
 }
 
-// Review H1 and M6: seg15:0x4c76 takes s4 from the body image on every call (DGROUP:0x181c's
+// seg15:0x4c76 takes s4 from the body image on every call (DGROUP:0x181c's
 // bound s4 + 0x3e), the move down by 2 to the bound and up by 2 to 5, the phase raised at each
 // end, sound 5 on first calls only, and the new body's rebuild with its 2000 ms on the first
 // upward call [BYTES seg15:0x4c8b-0x4ce7 seg15:0x4cec-0x4d1c seg15:0x4dab-0x4dd1

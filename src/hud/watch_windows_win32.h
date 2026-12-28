@@ -84,7 +84,7 @@ public:
         HDC a = dc(d), b = dc(s);
         if (!a || !b) return;
         const platform::UniqueBrush hb = brush(br);
-        // seg13:0x5cc6's SelectObject (pool 2) (M5 s5); put back at the end, seg13:0x60e6-0x60f2.
+        // seg13:0x5cc6's SelectObject (pool 2); put back at the end, seg13:0x60e6-0x60f2.
         const platform::SelectGuard selected(a, hb.get());
         const int mode = SetStretchBltMode(a, COLORONCOLOR);  // seg13:0x5c98
         StretchBlt(a, x, y, cx, cy, b, sx, sy, sw, sh, rop);

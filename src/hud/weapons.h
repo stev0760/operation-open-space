@@ -55,7 +55,7 @@ struct WeaponPictureInputs {
     int size_level = 1;   // byte DGROUP:0x9156, `Size`
     int player = 0;       // DGROUP:0x9646
     // W(w)-4, the run-time image slot seg10:0x533a writes (the const table holds -1 there):
-    // -1 reads the table's word [OPEN: the mutable word is MISSILE's seg10:0x533a].
+    // -1 reads the table's word [OPEN: the mutable word is seg10:0x533a's].
     int sheet_slot = -1;
     // w = 0x18 with W(w)+0x0a = 0: the sign-extended roster bytes +0x7a / +0x7b of the roster
     // record DGROUP:0x6e24 + 0x7c·DGROUP:0x931c [BYTES seg11:0x3058-0x3078] (the ship sheet's
@@ -130,10 +130,10 @@ WeaponKey weapon_key(std::uint32_t msg, std::uint16_t key, const WeaponKeyState&
 
 // seg10:0x1fb2 for the edition DGROUP:0x920c (World::edition) into the words the wave reads and
 // writes, copied in whole when the edition differs from the one `filled_for` names, so
-// seg10:0x533a's run-time W(w)-4 stays between the sheet builds [DESIGN: one mutable copy, M4
-// s2 fixer]. `filled_for` is empty until the first copy: every edition value, the registered
-// edition's -1 among them (shell.md "Editions"), is a real edition and must copy once (M4 s5:
-// a cache whose start value was -1 kept the registered copy's words all 0, so its SKY TALON
+// seg10:0x533a's run-time W(w)-4 stays between the sheet builds [DESIGN: one mutable
+// copy]. `filled_for` is empty until the first copy: every edition value, the registered
+// edition's -1 among them (shell.md "Editions"), is a real edition and must copy once
+// (a cache whose start value was -1 kept the registered copy's words all 0, so its SKY TALON
 // launched nothing). Returns true when it copied.
 bool fill_weapon_words(int edition, world::WeaponWords& words, std::optional<int>& filled_for);
 

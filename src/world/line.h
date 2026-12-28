@@ -3,8 +3,7 @@
 // seg5:0x8c0, seg5:0x346, seg5:0x314 and seg5:0x110, are shl32, sar32, mul32 and div32_or_zero of
 // base/arith16.h [BYTES seg5:0x34a seg5:0x34c seg5:0x116-0x1a7].
 // Every rope draw and erase of the GRAPPLING HOOK and HANDCUFFS, LIGHTNING (seg11:0xa4a6,
-// seg11:0xa9ea) and the race mover (seg12:0x3e98) draw through it, so it lives on its own
-// (M4 s7 TETHER).
+// seg11:0xa9ea) and the race mover (seg12:0x3e98) draw through it, so it lives on its own.
 //
 // clip_line is the routine's arithmetic, pure and exact: it returns the two points the routine
 // passes to MoveTo and LineTo, or nothing when it returns without drawing. draw_clipped_line

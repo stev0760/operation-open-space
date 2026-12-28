@@ -1,4 +1,4 @@
-// M4 stage 8, track TESTS-DOCS: what a launched weapon does when it meets an object, end to end
+// What a launched weapon does when it meets an object, end to end
 // (work/analysis/m4/s8-hits.md with s8-hits-verify.md, claims 1-24 as the verifier corrected
 // them): the shock blast seg8:0x5ab0 run by the effect frame seg8:0x3fbe after the destroy
 // handlers seg12:0x274a and seg7:0x2e02, the dispatcher seg8:0x5df2 and the ship's seg8:0x45e0 it

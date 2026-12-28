@@ -197,7 +197,7 @@ TEST_CASE("hall: ships-0003 k1's eight paragraphs") {
 
 TEST_CASE("hall: seg11:0x3fd4 mode 1 keeps the case of the character after '('") {
     // A design name in lower case (a Ship Factory design): " (iNTERCEPTOR)" [BYTES seg16:0x7184-0x7190
-    // seg11:0x40ce-0x40da] (review L3).
+    // seg11:0x40ce-0x40da].
     K1 f;
     f.w.design_names[2] = "interceptor";
     const HallText t = hall_text(f.w, f.in, lang, f.rng);

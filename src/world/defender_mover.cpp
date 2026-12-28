@@ -1,4 +1,4 @@
-// owner: M5 stage 5 track MOVER. See defender_mover.h.
+// See defender_mover.h.
 #include "world/defender_mover.h"
 
 #include <cstddef>

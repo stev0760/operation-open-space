@@ -62,8 +62,7 @@ bool WaveOut::run_device() {
     std::vector<WAVEHDR> hdr(kBlocks);
     // A failed prepare or write (device removed, driver error) leaves the device: the
     // block would never come back DONE, the mixer would stop and no channel would
-    // complete, so the thread goes on in run()'s device-less real-time loop [DESIGN]
-    // (M7 s3 fixer).
+    // complete, so the thread goes on in run()'s device-less real-time loop [DESIGN].
     bool ok = true;
     for (int i = 0; i < kBlocks; ++i) {
         hdr[i] = WAVEHDR{};

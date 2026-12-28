@@ -3,8 +3,8 @@
 // seg14:0x11a8, its call of the per-slot cache seg10:0x6ee6 into ISPACE.DLL ordinal 2
 // (docs/re/ispace.md), the sheet bitmap's measures of ISPACE.DLL seg6:0x11c, and the values
 // seg14:0x0 reads back. The renderer that fills the cells (the rotation of ISPACE.DLL
-// seg6:0x11c) is the render track's (src/gfx/ship_sheet.h); this side takes it as a
-// SheetRenderer. Portable, no Win32 (M5 s1 SPRITE).
+// seg6:0x11c) is src/gfx/ship_sheet.h's; this side takes it as a
+// SheetRenderer. Portable, no Win32.
 #pragma once
 
 #include <array>
@@ -43,7 +43,7 @@ std::int16_t sheet_gap(int gap_word, int side);
 // BLACKNESS [BYTES ISPACE.DLL seg6:0x2c7 seg6:0x2d2 seg6:0x3a83-0x3ae4 seg6:0x3b3b-0x3b6f].
 // `rows` is the number of frame rows the DLL renders: 2 for mode 1 with more than one source
 // frame, else all w / h [BYTES ISPACE.DLL seg6:0x2d5 seg6:0x2d8 seg6:0x2de seg6:0x2e3]. Column 16
-// (the extra column of mode 1) and what rows 2 and 3 hold are the render track's [OPEN].
+// (the extra column of mode 1) and what rows 2 and 3 hold are [OPEN].
 struct SheetGeometry {
     int size = 0;    // h, the cell side before the scale
     int gap = 0;
@@ -82,8 +82,7 @@ std::int16_t sheet_scale_flag(int size_level, int w6, int sel);
 // and `Size` != 2 or sel != 0. At Size 2 with sel = 0 the scale flag made ordinal 2 render the
 // sheet at twice the size instead (core-0011: the Size 2 ship is a fresh render) [ORACLE
 // core-0011]; at Size 0 the 1x render is halved; at Size 1 seg10:0x6308 returns at once. The
-// port has no seg18 mode, so DGROUP:0x9130 is the caller's `inner_demon` (0) [DESIGN] (M4 s8
-// SIZE-SITES).
+// port has no seg18 mode, so DGROUP:0x9130 is the caller's `inner_demon` (0) [DESIGN].
 bool sheet_rescales(int size_level, int gap_word, int sel, int inner_demon = 0);
 
 // What seg14:0x11a8 hands to seg10:0x6ee6 and on to ordinal 2 (ISPACE.DLL seg6:0x0: hPal, id,
@@ -123,7 +122,7 @@ struct SheetPixels {
 // seg14:0x11a8's arguments as ISPACE.DLL seg6:0x11c reads them [BYTES seg14:0x129c-0x12d0]:
 // gap <- w2, four <- w5, scale <- w6, scheme_a/b <- b1/b2, mode <- b3 (gfx/ship_sheet.h).
 gfx::SheetArgs sheet_args(const SheetRequest& req);
-// Ordinal 2's result from the render track's sheet: the hPal indices as the port's index pixels
+// Ordinal 2's result from src/gfx/ship_sheet.h's sheet: the hPal indices as the port's index pixels
 // (ADR 0007 decision 2), the BLACKNESS-only pixels as index 0, and ordinal 5's value the
 // unscaled cell h (ISPACE.DLL DGROUP:0x1c72) [BYTES ISPACE.DLL seg6:0x2ae]. False for no sheet.
 bool sheet_pixels_from(const gfx::ShipSheet& sh, SheetPixels& px);
@@ -131,15 +130,15 @@ bool sheet_pixels_from(const gfx::ShipSheet& sh, SheetPixels& px);
 // The render: false when there is nothing to render (no graphic), and ordinal 2 returns 0.
 using SheetRenderer = std::function<bool(const SheetRequest&, SheetPixels&)>;
 
-// ---- the port's copy of a rescaled sheet (M4 s8 SIZE-SITES)
+// ---- the port's copy of a rescaled sheet
 
 // seg10:0x6308 on a sheet's pixels: the w x h picture to ((w << Size) sar 1) x ((h << Size) sar
 // 1) through gfx::gdi_stretch_map (gfx/ship_quick.h) on both axes, as GDI's StretchBlt rescales
 // the slot's own image (rescale.h); `source_height` is kept. Size 1 returns `px` [BYTES
-// seg10:0x632d seg10:0x63c5-0x641f seg10:0x6546] (M4 s8 SIZE-SITES).
+// seg10:0x632d seg10:0x63c5-0x641f seg10:0x6546].
 SheetPixels rescaled_sheet_pixels(const SheetPixels& px, int size_level);
 
-// The stand-in render until the render track's rotation lands (src/gfx/ship_sheet.h) [DESIGN]:
+// The stand-in render for the rotation of src/gfx/ship_sheet.h [DESIGN]:
 // a black sheet of sheet_geometry's measures with source frame r, unrotated, in every heading
 // column 0 ... 15 of row r < rows (pixel-doubled when the scale flag is set); column 16 stays
 // black. `src` holds the source graphic's top-down palette indices, src_w x src_h.
@@ -157,7 +156,7 @@ struct SheetBuild {
     bool to_object = false;
     std::int16_t bm_height = 0;
     // The pixels the render put in the slot (empty when it did not render): the sheet DC as
-    // seg10:0x5d3c reads it right after the build (build_flame_strip) [DESIGN] (M5 s2 FLAME).
+    // seg10:0x5d3c reads it right after the build (build_flame_strip) [DESIGN].
     SheetPixels pixels;
 };
 
@@ -175,7 +174,7 @@ struct SheetBuild {
 //    bitmap in a new DC in the slot [BYTES seg10:0x6ee6 seg10:0x6f7f seg10:0x6f89], then under
 //    sheet_rescales seg10:0x6308(slot, -1, -1, -1) at req.size_level [BYTES seg10:0x6fd4-0x6fe1]:
 //    at Size 0 the slot's image is halved, the build's pixels and the port's copy with it
-//    (rescaled_sheet_pixels) and bm_height is the halved height (M4 s8 SIZE-SITES);
+//    (rescaled_sheet_pixels) and bm_height is the halved height;
 //  - on the render path, while DGROUP:0x95a6 != 0 (SheetRequest::shp_loaded), the design tail
 //    +0x68 ... +0x6e from the body's bytes +0x1e/+0x1f (design_words.h design_barrels, the
 //    bytes design_body(ship +0x4e) holds) [BYTES seg14:0x1380-0x13e0] (s5-weapons-verify.md
@@ -189,8 +188,8 @@ struct SheetBuild {
 SheetBuild build_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, ShipRecord& ship, int i,
                             const SheetRequest& req, const SheetRenderer& render);
 
-// seg14:0x11a8's tail, the launched weapons' images [BYTES seg14:0x13f3-0x1425] (M4 s2 MISSILE;
-// s2-missile.md 6.2, verified claims 74-75): after every build path, for each slot l <
+// seg14:0x11a8's tail, the launched weapons' images [BYTES seg14:0x13f3-0x1425]
+// (s2-missile.md 6.2, verified claims 74-75): after every build path, for each slot l <
 // (int8) byte +0xcb (slot 0 included) whose weapon w = (int8) byte +0xb8 + l has W(w)+0x0a !=
 // 0, seg10:0x533a(w) (load_weapon_sheet). `sel` is 1 when INI `Quick` (DGROUP:0x931e) = 2, or
 // when the screen state DGROUP:0x90f4 = 1, the frame counter DGROUP:0x1e68 != 0 and `Quick` = 1
@@ -198,7 +197,7 @@ SheetBuild build_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, Ship
 std::int16_t weapon_sheet_sel(int quick, int state, std::uint32_t frames);
 
 // seg10:0x4412(k, pool, id, n), the animation-4 sheet of a weapon whose W(w)+0x06 = 4 (weapons
-// 10, 16, 17) into the empty slot k: the weapons track's (hud/weapons.h anim4_sheet_plan,
+// 10, 16, 17) into the empty slot k: hud/weapons.h's (anim4_sheet_plan,
 // render_anim4_sheet, anim4_gap_record) [BYTES seg10:0x4412-0x4648] (s5-weapons-verify.md claims
 // 14-18). Returns the DC it put in slot k, kDcNone for none.
 using Anim4Renderer = std::function<DcId(int k, int pool, int id, int n)>;
@@ -210,7 +209,7 @@ using Anim4Renderer = std::function<DcId(int k, int pool, int id, int n)>;
 // [BYTES seg10:0x53b3-0x540c] (weapon 8: IGRAPHIC 370, 23 x 23, one frame), with seg10:0x6ee6's
 // rescale (sheet_rescales). seg10:0x4412 ends with seg10:0x6308(k, -1, -1, -1) whatever sel is
 // [BYTES seg10:0x4630-0x463d]: the port runs it here after the Anim4Renderer [DESIGN: the
-// renderer is the HUD's] (M4 s8 SIZE-SITES). True when it filled a slot. An empty `anim4`
+// renderer is the HUD's]. True when it filled a slot. An empty `anim4`
 // leaves the slot empty and logs (sprite_links().todo) [DESIGN].
 bool load_weapon_sheet(const World& world, Blitter& out, ImageSlotTable& images, Pools& pools, WeaponWords& words,
                        int w, int sel, int size_level, const SheetRenderer& render, const Anim4Renderer& anim4 = {});
@@ -232,7 +231,7 @@ SheetBuild rebuild_ship_sheet(World& w, Blitter& out, ImageSlotTable& images, Sh
 // seg14:0xc3e]. 0 when size + gap is 0 [DESIGN: the original divides by 0].
 std::uint8_t sheet_last_row(std::int16_t bm_height, std::int16_t size, std::int16_t gap);
 
-// ---- the port's copy of each ship's sheet (M4 s5 SHEET)
+// ---- the port's copy of each ship's sheet
 
 // The port's copies of the ships' sheets and their last requests (sheet_copy, sheet_request)
 // [DESIGN].
@@ -241,7 +240,7 @@ struct ShipSheets {
     std::array<bool, kShipCount> has{};
     std::array<SheetRequest, kShipCount> req{};
     std::array<bool, kShipCount> has_req{};
-    // The placement's last build of each slot (last_build; M5 s3 ENTRY) [DESIGN].
+    // The placement's last build of each slot (last_build) [DESIGN].
     std::array<SheetBuild, kShipCount> last{};
     std::array<bool, kShipCount> has_last{};
 };
@@ -257,12 +256,12 @@ SheetPixels* sheet_copy(World& w, int i);
 void set_sheet_copy(World& w, int i, const SheetPixels& px);
 // The placement's last build of ship i's slot (null for none), kept with the slot: a later wave
 // whose seg16:0x3468 does not build reads it again, as the original reads the sheet still in the
-// slot (ship_entry.h place_ship_sheet) [DESIGN] (M5 s3 ENTRY).
+// slot (ship_entry.h place_ship_sheet) [DESIGN].
 const SheetBuild* last_build(const World& w, int i);
 void set_last_build(World& w, int i, const SheetBuild& b);
 
 // ---- the ships' image slots across waves: seg14:0x0's cache (docs/re/ships.md "Pictures", The
-// cache across waves; s3-roster-verify.md claims 56, 57, O14) (M5 s3 ENTRY). The slot table is
+// cache across waves; s3-roster-verify.md claims 56, 57, O14). The slot table is
 // the DC word of slot 0x28 + j; the port's copies (sheet_copy, sheet_request, last_build) go with
 // the slot's words [DESIGN].
 
@@ -304,7 +303,7 @@ private:
     std::vector<Copies> by_dc_;
     Copies* find(std::uint16_t dc);
 };
-// The World's cache (the integrator's RosterHost binds slot_words / set_slot_words / slot_free to
+// The World's cache (the program's RosterHost binds slot_words / set_slot_words / slot_free to
 // it).
 ShipSlotCache& ship_slot_cache(World& w);
 const ShipSlotCache& ship_slot_cache(const World& w);
@@ -352,13 +351,13 @@ using QuickRenderer = std::function<bool(const QuickRequest&, gfx::QuickCells&)>
 // DC DGROUP:0x3a38[i] at column 16, row it: BitBlt SRCCOPY of the h x h cell at (gap, gap) to (16
 // h + 17 gap, (h + gap) it + gap) at `Size` 1, StretchBlt to those << Size sar 1 otherwise
 // (gfx::quick_blit) [BYTES ISPACE.DLL seg6:0x5c6f-0x5d38]; the copy (sheet_copy) gets the same
-// pixels, a stretch through gfx::gdi_stretch_map (M4 s8 SIZE-SITES) [DESIGN ADR 0017]. Nothing
+// pixels, a stretch through gfx::gdi_stretch_map [DESIGN ADR 0017]. Nothing
 // without a kept request or a renderer [DESIGN]. The sprite then shows column 16 row 0 for steps 1-3, row 1 for 4-6 (draw.h
 // player_cell, seg13:0xaa1-0xb37) [ORACLE core-0005].
 void shield_render(Blitter& out, const ImageSlotTable& images, World& w, int i, const QuickRenderer& render);
 
 // ---- the program's sheet side: SpriteLinks' images, render, quick, anim4 and todo, set by
-// src/hud/wave_win32.cpp, and the Blitter wave_blitter() (M4 s5 SHEET)
+// src/hud/wave_win32.cpp, and the Blitter wave_blitter()
 
 // DGROUP:0x3a38 + 2i != 0 (WorldPurchaseHost::on_sheet_dc) and the word itself (object +0x3a).
 bool sheet_dc_program(const World& w, int i);
@@ -383,8 +382,7 @@ void recut_lost_wings(World& w, int i);
 struct ShotState;
 // seg14:0x0's per-ship tail after the sheet build and the flame strip, for ship i, in its order
 // [BYTES seg14:0xd86-0xd94 seg14:0xb97-0xba9 seg14:0xc42-0xc54 seg14:0xc84 seg14:0xcdc]
-// (s5-weapons-verify.md claim 46, s5-sheet-verify.md claims 39, 41) (M4 s5 SHEET; portable since
-// the M4 s5 fixer):
+// (s5-weapons-verify.md claim 46, s5-sheet-verify.md claims 39, 41):
 //  - design +0x2a = sext(roster byte +0x7a) for a ship with a roster record, else `raw_side`,
 //    the object's `size` +0x22 before the size step [BYTES seg14:0xd86-0xd94 seg14:0xb97-0xba9];
 //  - design +0x00 = +0x02 = design_half_side(that, Size) [BYTES seg14:0xc42-0xc54];
@@ -397,7 +395,7 @@ void placement_tail(World& w, int i, std::int16_t raw_side, ShotState& shots);
 // The todo log of the sheet side (SpriteLinks::todo; nothing when unset).
 void sheet_todo(const World& w, const std::string& what, const char* address);
 
-// ---- the thrust flame (M5 s2 FLAME; work/analysis/m5/s2-flame.md, verified in
+// ---- the thrust flame (work/analysis/m5/s2-flame.md, verified in
 // s2-flame-verify.md)
 //
 // ISPACE.DLL ordinal 18 draws the flame in 5 directions and seg10:0x7032 mirrors them to 16
@@ -549,7 +547,7 @@ struct SpriteLinks {
     std::function<void(int ship)> ship_entered;
     std::function<void()> entry_step;
     std::function<void(int on, int ship)> flame_tail;
-    // M4 s5 SHEET: the image table DGROUP:0x39e8, seg10:0x6ee6's ordinal 2 (SheetRenderer), the
+    // The image table DGROUP:0x39e8, seg10:0x6ee6's ordinal 2 (SheetRenderer), the
     // shield's ordinal 17 (QuickRenderer), seg10:0x4412 (Anim4Renderer) and the todo log of the
     // program's sheet side (build_sheet_program, shield_render_program, recut_lost_wings).
     std::function<ImageSlotTable*()> images;

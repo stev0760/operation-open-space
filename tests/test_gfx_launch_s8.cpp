@@ -1,8 +1,7 @@
-// owner: M4 stage 8, track VISIT.
-// The visit's leftovers of M4 stage 8 (work/analysis/m4/s8-triage.md items 6 and 11):
+// The visit's leftovers (work/analysis/m4/s8-triage.md items 6 and 11):
 //  - S3-9 / A-3: seg16:0x3468(i, 3)'s seg14:0x11a8 and the slot word DGROUP:0x3a38 + 2i through
 //    world::WorldPurchaseHost's defaults, the program's sheet side (world/player_sheet.h);
-//  - S6-5: the three visit pictures stage 6 left without a test, on hand-made graphics (no game
+//  - S6-5: the three visit pictures, on hand-made graphics (no game
 //    files): seg15:0x20ca's thrust-behind path (gfx::build_visit_ship), seg15:0x454c's walls between the
 //    panels (hud::VisitGdi::redraw) and the incoming jet seg15:0x3caa (hud::VisitGdi::incoming)
 //    against work/analysis/m4/s6-scene.md section 2's vector (scene 105 at 1024 x 768: DGROUP:0x92d6

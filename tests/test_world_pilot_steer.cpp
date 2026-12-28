@@ -2,7 +2,7 @@
 // escort_slowdown, move_ships): numbers worked from the listing (seg4:0xbde, seg13:0xd6c,
 // seg4:0x5654, seg4:0x584c, seg11:0x5cd7-0x5f11, seg11:0x62ed) and the 20 ms series of
 // oracle/digests/ships-0001.md (work/oracle/ships-0001/g1-ship{1,2}.csv; those tests skip without
-// work/oracle beside IS_ORIGINAL_DIR) (M5 stage 3, track STEER).
+// work/oracle beside IS_ORIGINAL_DIR).
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>

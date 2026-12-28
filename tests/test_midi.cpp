@@ -94,7 +94,7 @@ struct Rig {
                                                 notifies += w == 1;
                                                 last_seq = seq;
                                             });
-        // A name of this process's own, so parallel test runs never share it (M7 s2 fixer).
+        // A name of this process's own, so parallel test runs never share it.
         file = scratch_file("is_test_midi_tiny_" + std::to_string(std::random_device{}()) + "_" +
                                 std::to_string(reinterpret_cast<std::uintptr_t>(this)) + ".mid",
                             tiny_smf());
@@ -172,7 +172,7 @@ TEST_CASE("midi: the SMF parser merges the tracks and keeps the tempo map") {
     CHECK(f.ms_to_tick(1125) == 240);
 }
 
-// A dual-mode file (M7 s2b fixer): Microsoft's FF 7F 03 00 00 41 in track 0, notes on MIDI
+// A dual-mode file: Microsoft's FF 7F 03 00 00 41 in track 0, notes on MIDI
 // channels 1, 10, 13 and 16. The player plays channels 1-10 only; without the marker, all.
 Bytes dual_smf(bool marked) {
     Bytes f;
@@ -329,7 +329,7 @@ TEST_CASE("midi: a later command supersedes a pending notify") {
     CHECK(r.notifies == 2);
     CHECK(r.last_seq == first + 1);
     CHECK(r.p->accept_notify(r.last_seq));
-    // A notify that never arrives does not shift the check of the next one (M7 s2 fixer).
+    // A notify that never arrives does not shift the check of the next one.
     r.p->seek_ms(0, false);
     r.render(10);
     CHECK(r.notifies == 3);  // seq 3: lost on its way
@@ -420,7 +420,7 @@ TEST_CASE("midi: the game's four files and the twelve track sections (IS_ORIGINA
         int sysex = 0;
         for (const auto& e : files[i].events()) sysex += e.kind == m::MidiEvent::kSysEx;
         CHECK(sysex == 0);  // sound.md: no SysEx
-        CHECK(files[i].microsoft_authored());  // FF 7F 03 00 00 41 (M7 s2b fixer)
+        CHECK(files[i].microsoft_authored());  // FF 7F 03 00 00 41
     }
     for (int t = 0; t < m::kTrackCount; ++t) {
         INFO("track " << t);
@@ -457,7 +457,7 @@ TEST_CASE("midi: the game's four files and the twelve track sections (IS_ORIGINA
 // and a simulated message queue (posted notifies delivered between output blocks through
 // accept_notify, as audio.cpp's glue does): the loop of track 1, the notify-driven play of a
 // flag-0 request, the focus pause, the control codes, the 7/8 -> 2 chaining and the stop of
-// track 5 (seg9:0x2ac4, docs/re/sound.md "Music") (M7 s2 fixer).
+// track 5 (seg9:0x2ac4, docs/re/sound.md "Music").
 TEST_CASE("midi: the Player over the MIDI player, end to end (IS_ORIGINAL_DIR)") {
     const char* dir = env("IS_ORIGINAL_DIR");
     if (!dir) {

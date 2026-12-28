@@ -78,7 +78,7 @@ TEST_CASE("input: the latch's down and pressed bits") {
 // Alt+S: Alt's key-down reaches the main window, its key-up the Save Game dialog. At the resume
 // the keys the keyboard reads up are released, so the arrows turn again instead of spinning
 // (work/world/m4s4/accept/save.md DIFFERENT 1; seg2:0xa06 clears Shift, Ctrl, Alt, Caps Lock and
-// Space [BYTES seg2:0xa1a-0xa66]) (M4 s4 fixer B).
+// Space [BYTES seg2:0xa1a-0xa66]).
 TEST_CASE("input: the resume releases the keys the keyboard reads up") {
     KeyLatch k;
     const std::uint16_t alt = kVkMenu, s = 'S';

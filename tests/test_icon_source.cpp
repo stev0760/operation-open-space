@@ -422,7 +422,7 @@ TEST_CASE("icon source: INSPACE.EXE's GAME group through the NE path") {
     CHECK_FALSE(s.cell(1));  // one group
 }
 
-// ---- M3 stage 1 fixer: the bounded reader (ADR 0012 decision 5)
+// ---- the bounded reader (ADR 0012 decision 5)
 
 TEST_CASE("icon source: read() takes the headers and the resource section only") {
     const auto red = make_icon(32, 32, 4, kPal4, [](int, int) { return 1; });

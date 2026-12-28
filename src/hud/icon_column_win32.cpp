@@ -82,7 +82,7 @@ void draw_row(HDC dc, int i, int flag) {
     in.icon.effect_countdown = ic.effect_countdown;
     in.icon.flame_frame = ic.flame_frame;
     in.icon.shattered = ic.shattered;
-    in.kind = target_kind(0, i);       // seg13:0x371c: 0 for pool 0 (M4 s2 DISPLAY)
+    in.kind = target_kind(0, i);       // seg13:0x371c: 0 for pool 0
     fill_fragment_inputs(i, in);       // seg13:0x5f49's inputs (hud/wave_win32.h)
     const CellPlan p = plan_cell(in, icon_column().glint[static_cast<std::size_t>(i)]);
     if (p.clear) PatBlt(dc, p.clear_x, p.clear_y, p.clear_size, p.clear_size, BLACKNESS);
@@ -92,13 +92,13 @@ void draw_row(HDC dc, int i, int flag) {
         SetStretchBltMode(dc, COLORONCOLOR);  // seg13:0x5c98
         StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, gfx::surface_dc(*strip), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
     } else if (p.picture && p.slot >= world::kIconOwnSlot && p.slot < world::kIconOwnSlot + world::kIconRecords) {
-        // A burning icon's own image, slot 14 + i (hud/icon_images.h) [BYTES seg13:0x5d5b-0x5d9b] (M4 s5 ICONS).
+        // A burning icon's own image, slot 14 + i (hud/icon_images.h) [BYTES seg13:0x5d5b-0x5d9b].
         if (gfx::ImagePtr own = world::slot_image(world::current(), p.slot)) {
             SetStretchBltMode(dc, COLORONCOLOR);
             StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, gfx::surface_dc(*own), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
         }
     }
-    // A shattered icon's four quarters [BYTES seg13:0x5f49-0x6057] (M4 s2 DISPLAY).
+    // A shattered icon's four quarters [BYTES seg13:0x5f49-0x6057].
     if (p.sub_cells) {
         for (const CellPlan::SubCell& q : p.subs) {
             if (!q.draw) {

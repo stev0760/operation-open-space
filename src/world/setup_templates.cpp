@@ -136,7 +136,7 @@ void template_fuel_balls(World& w) {
         r.hit_sound = 100;
         r.radar_color.set(0x000000ff);
         r.radar_draw.set(kRadarSmall);
-        // seg7:0x570a, pool 5's handler [BYTES seg10:0x1056 seg10:0x105a] (M4 s2 MISSILE).
+        // seg7:0x570a, pool 5's handler [BYTES seg10:0x1056 seg10:0x105a].
         r.on_damage.set(kDamagePool5);
         r.capturable = 0;
         r.fixed = 0;
@@ -144,7 +144,7 @@ void template_fuel_balls(World& w) {
 }
 
 // Pool 6, the missiles, every allocated record (DGROUP:0x1e10, bound DGROUP:0x92f8) [BYTES
-// seg10:0x108a-0x1101] (s2-missile.md 6.1, verified claim 69; M4 s2 MISSILE).
+// seg10:0x108a-0x1101] (s2-missile.md 6.1, verified claim 69).
 void template_missiles(World& w) {
     Pools& p = w.pools;
     for (int i = 0; i < p.allocated(6); ++i) {
@@ -161,8 +161,8 @@ void template_missiles(World& w) {
     }
 }
 
-// Pool 7, record 0 (DGROUP:0x1e14), the ambulance [BYTES seg10:0x1103-0x11ac] (verified claim 70;
-// M4 s2 MISSILE).
+// Pool 7, record 0 (DGROUP:0x1e14), the ambulance [BYTES seg10:0x1103-0x11ac] (verified claim
+// 70).
 void template_ambulance(World& w) {
     Pools& p = w.pools;
     ObjectRecord& r = p.rec(7, 0);

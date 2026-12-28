@@ -1,4 +1,4 @@
-// RING OF DEATH seg11:0x8a42 (ring.h). M4 stage 7, track RING. Each step cites the original's
+// RING OF DEATH seg11:0x8a42 (ring.h). Each step cites the original's
 // addresses; the arithmetic is 16-bit where the original's is (ADR 0013 decision 7).
 #include "world/ring.h"
 

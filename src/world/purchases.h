@@ -1,4 +1,3 @@
-// owner: M4 stage 3, track VISIT.
 // The purchases of the ambulance (docs/re/core.md "The ambulance", "Credit and resources";
 // work/analysis/m4/s3-visit.md section 4 with the verdicts of s3-visit-verify.md): the shop's
 // DGROUP words (the to-do flags DGROUP:0x953e ... 0x957f and the totals DGROUP:0x9e55 ...
@@ -45,10 +44,10 @@ struct Shop {
 
     std::int16_t cost = 0;         // DGROUP:0x9e55 the bill (TOTAL COST OF WORK)
     std::int32_t credit = 0;       // DGROUP:0x9e57 (dword) the shopping credit, "Remaining"
-    // DGROUP:0x9e5b, the served ship's `alive` at the pickup (seg16:0x441; the AMBFLIGHT track's
+    // DGROUP:0x9e5b, the served ship's `alive` at the pickup (seg16:0x441; the ambulance flight's
     // writer), and DGROUP:0x9e5d, the Sell total. seg16:0x3784's dword write sets both
     // (1, 0) [BYTES seg16:0x3b07] (verified claim 82). The one store of both words:
-    // ambulance.h AmbulanceState::served_alive and ::sold refer to them (triage D-25) [DESIGN].
+    // ambulance.h AmbulanceState::served_alive and ::sold refer to them [DESIGN].
     std::int16_t alive = 1;        // DGROUP:0x9e5b
     std::int16_t sold_total = 0;   // DGROUP:0x9e5d
     std::int16_t weapons = 0;      // DGROUP:0x958e the weapon count the 10-weapon test reads
@@ -199,7 +198,7 @@ void remove_slot(ShipRecord& s, int j);
 void apply_purchases(PurchaseCtx& c, int ship, int mode);
 
 // seg14:0xd32's call seg16:0x3784(i, 1) on the World's Shop: the wave-1 (and fresh-ship and
-// restore) repair and refuel pass, for the ROSTER track's port of seg14:0x0 [BYTES seg14:0xd16
+// restore) repair and refuel pass, for the port of seg14:0x0 [BYTES seg14:0xd16
 // seg14:0xd32]. `h` gives the calls out; the program passes its WorldPurchaseHost.
 void wave_setup_purchases(World& w, PurchaseHost& h, const WeaponWords& W, int ship,
                           bool player_game, std::int16_t restored, std::int16_t plus);

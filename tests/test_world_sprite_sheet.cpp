@@ -372,7 +372,7 @@ TEST_CASE("entry effect: seg7:0x158e fills 288 blocks in 29 frames, then blits t
 TEST_CASE("entry effect: at heading 3 the blocks read the heading's cell and the end blit reads past the buffer") {
     // The original's sources as they stand [BYTES seg7:0x1c62 seg7:0x1a18-0x1a69]: the blocks
     // come from the sheet's heading cell, the end blit takes the buffer at the sheet's x, which
-    // lies inside the (size + 2 gap)-square buffer only at heading 0 (review M4). What GDI then
+    // lies inside the (size + 2 gap)-square buffer only at heading 0. What GDI then
     // copies from outside the bitmap is the device's; the start heading is [OPEN].
     EntryFixture f;
     f.o().frame = 3;
@@ -594,7 +594,7 @@ TEST_CASE("player sheet: a scheme-12 ship (EAGLE, the default MainShip) renders 
     const is::gfx::PalHandle pal = wave_palette(store, pm);
     const is::gfx::ShipSheet sh = is::gfx::ship_sheet_for(dib, body->bitmap_id, pm, pal, sheet_args(req));
     REQUIRE(sh.ok());
-    // Without seg5:0x66ea every colour fell to palette entry 0 (review H2); now each heading
+    // Without seg5:0x66ea every colour fell to palette entry 0; now each heading
     // cell of row 0 carries lit, non-black pixels.
     const auto& work = *pm.working(pal);
     for (int d = 0; d < 16; ++d) {

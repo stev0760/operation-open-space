@@ -34,8 +34,7 @@ std::string hundredths_text(long v, int digits) {
 
 namespace {
 // seg10:0xa332 over word arguments: the %< groups with their ", " and " AND" joins, %> , %S with
-// its caret cut, %? and %N, as shell.md Formatter and Other directives give them (C073-C076)
-// (M4 s4 fixer: the port's one formatter, lang_format.h).
+// its caret cut, %? and %N, as shell.md Formatter and Other directives give them (C073-C076).
 std::string format_ids(Strings& s, const std::string& f, const std::vector<int>& args) {
     const std::vector<FArg> a(args.begin(), args.end());
     return lang_format(f, a, [&s](int id) { return s.lang(id); });
@@ -67,7 +66,7 @@ std::string ship_page_text(Strings& s, int wave, const std::string& directory,
                            const ShipStats& st, int rank) {
     // 3035 through seg10:0xa332 with, in order [BYTES seg17:0x341c-0x347c]: max(wave, 1), the
     // directory, the score dword, the two counts with 2515, and seg6:0xf54(credit, 100, 2) and
-    // seg6:0x1010(resources, 100, 2) as strings (shell.md Phase 11, Text) (M4 s4 fixer).
+    // seg6:0x1010(resources, 100, 2) as strings (shell.md Phase 11, Text).
     std::string out = lang_format(s.lang(3035),
                                   {FArg(std::max(wave, 1)), FArg(directory), FArg(st.score),
                                    FArg(st.captured), FArg(2515), FArg(st.destroyed), FArg(2515),
@@ -218,7 +217,7 @@ const ShipStats& Briefing::page_ship() const {
 // index after that read, so the next ship's first growth frame stretches the previous ship's
 // slot with the new ship's cell and gutter (shell.md Phase 11, Slot; C061) [BYTES seg17:0x2109
 // seg17:0x211a seg17:0x228c]: Briefing::ship latches it in slot_latch_ before the Space step
-// raises DGROUP:0x9464 (M5 stage 4).
+// raises DGROUP:0x9464.
 int Briefing::ship_slot() const { return kSlotShipBase + page_ship().sheet; }
 
 void Briefing::ship_setup() {
@@ -279,7 +278,7 @@ int Briefing::ship(int init, int next) {
                                      : (f.cell0 + f.cell_d * f.frame / f.frames) / 100;
         f.cy = static_cast<int>(f.mid + (f.end ? f.dy * pos / f.end : 0));
         // h = lo16(size·scale%) / 100 and w = lo16(h·width%) / 100, 16-bit `imul` and `idiv`, so
-        // a size above 109 wraps at m = 3 (shell.md Phase 11, Fly-in; C064) (M4 s4 fixer); the
+        // a size above 109 wraps at m = 3 (shell.md Phase 11, Fly-in; C064); the
         // source cell (gap + (gap + cell) k, gap, cell, cell), row 0 [BYTES seg17:0x24ca-0x24e2
         // seg17:0x2503-0x2511 seg17:0x2521-0x252c seg17:0x2545-0x255d].
         const int h = lo16(lo16(ps.size) * lo16(static_cast<std::int32_t>(scale))) / 100;

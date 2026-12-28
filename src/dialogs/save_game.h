@@ -5,7 +5,7 @@
 // and the state-5 deadline of seg6:0x5d58; and the DGROUP words a saved game carries that the
 // port has no other home for (SaveGlobals). The byte layout is src/formats/savegame.h; the
 // files, the INI and the message boxes go through SaveHost (save_game_win32.cpp is the
-// program's). Portable (M4 stage 3, track SAVE).
+// program's). Portable.
 //
 // The Save Game dialog #167 itself (ISPACE.DLL seg10:0xdc0: the combo, the 8-character cut,
 // the LASTGAME refusal and the INI Restore write) is dialogs_win32.cpp SaveGame; the Always Ask for
@@ -37,19 +37,18 @@ using fmt::save::RosterBytes;
 
 // The DGROUP words of the header that no other part of the port holds yet; a restore loads
 // them and a save writes them back, so a file round-trips until their writers are ported
-// (s3-save.md section 7). Their homes in src/world and src/hud are the fixer's requests.
+// (s3-save.md section 7). Their homes belong in src/world and src/hud.
 struct SaveGlobals {
     std::array<std::int16_t, 24> killer_waves{};  // DGROUP:0x4fd0, 8 x 3 (header +0xe6)
     std::array<std::int16_t, 24> victim_designs{};  // DGROUP:0x6b10, 8 x 3 (header +0x116)
     std::array<std::int16_t, 8> kill_tally{};  // DGROUP:0x6b40, 8 words (header +0x146; seg4:0x774a adds)
     // DGROUP:0xa14d / 0xa157 (header +0x174, +0x17e) and DGROUP:0xa161 (+0x188) are the World's
-    // (crimes, crimes_served, arrest_crime, M4 s3 ROSTER). DGROUP:0xa162 (+0x189) and the three cheat words
+    // (crimes, crimes_served, arrest_crime). DGROUP:0xa162 (+0x189) and the three cheat words
     // below have their one homes in src/world (law.h LawWords::arrest_officer, cheats.h CheatState,
     // CollideGlobals::god_mode); the program's glue (save_game_win32.cpp ProgramCtx) copies them in
-    // before and out after each call (M5 s4 integrate).
+    // before and out after each call.
     std::uint8_t arrest_officer = 0;                 // DGROUP:0xa162 (header +0x189)
-    // DGROUP:0x92e2 lives in world/rescale.h (SizeSession::reread_at_load), its one home (M4 s8 fixer,
-    // review L4).
+    // DGROUP:0x92e2 lives in world/rescale.h (SizeSession::reread_at_load), its one home.
     std::int16_t cheat_mode = 0, god_mode = 0, wildcard_cheat = 0;  // cleared by a restore [BYTES seg6:0x98b9-0x98c4]
     // The granularity the game's file was read with; a new game's is 32 (ADR 0014 decision 1).
     fmt::save::Granularity granularity = fmt::save::kNewGameGranularity;
@@ -132,7 +131,7 @@ void sync_to_nav(const world::World& w, nav::Records& nav);
 void sync_from_nav(const nav::Records& nav, world::World& w);
 
 // ---- the roster block: World::roster's records in index order through world::roster_to_bytes
-// and roster_from_bytes (src/world/roster.h, the ROSTER track's).
+// and roster_from_bytes (src/world/roster.h).
 std::vector<RosterBytes> roster_out(const world::World& w);
 void roster_in(world::World& w, const std::vector<RosterBytes>& r);
 
@@ -142,8 +141,8 @@ fmt::save::Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, 
 
 // seg6:0x885c(named, kind): 1 when a file was written.
 int save_game(Ctx& c, int named, int kind);
-// seg6:0x99b6(): the save-time roster update (world::roster_from_ships_for_save, the ROSTER
-// track's loop), then seg6:0x885c(1, 0) at seg6:0x9e56; its result [BYTES seg6:0x99b6-0x9e56].
+// seg6:0x99b6(): the save-time roster update (world::roster_from_ships_for_save's
+// loop), then seg6:0x885c(1, 0) at seg6:0x9e56; its result [BYTES seg6:0x99b6-0x9e56].
 int roster_update_and_save(Ctx& c);
 // seg6:0x930a: 1 when a game was restored. The trial's refusal (2325) is the caller's
 // (intro::GameStart::restore), as the original's callers test before the call.

@@ -97,7 +97,7 @@ void record_request(CommandCtx& c, int order, int pool, int rec, int by) {
 
 }  // namespace
 
-// ---- CommandHost defaults (ruling R3)
+// ---- CommandHost defaults
 void CommandHost::seg13_4eec(World& w, int ship, int v) {  // seg13:0x4eec through the program's missile links
     if (missile_links(w).seg13_4eec) return missile_links(w).seg13_4eec(ship, v);
     base::guard_todo_site("the capture count", "seg13:0x4eec");
@@ -106,7 +106,7 @@ void CommandHost::attitude_change(World& w, int a, int b, int dt, int ds, int pr
     ::is::world::attitude_change(w, a, b, dt, ds, prop, kind);  // seg13:0x2714 (relations.h)
 }
 void CommandHost::order_notice(int) { base::guard_todo_site("the Strategy order notice (M8)", "seg3:0x33b4"); }
-DefenderTable* CommandHost::defenders(World& w) { return &defender_table(w); }  // DGROUP:0x52ec (M5 s5)
+DefenderTable* CommandHost::defenders(World& w) { return &defender_table(w); }  // DGROUP:0x52ec
 void CommandHost::drop_pod(int, int) { base::guard_todo_site("the resource pack drop (death.h drop_pod)", "seg13:0x498e"); }
 
 namespace {
@@ -715,7 +715,7 @@ void gas_command(CommandCtx& c, int asker) {
 void defender_order(CommandCtx& c, int k, int s, int pool, int rec) {
     DefenderTable* t = c.h.defenders(c.p.w);
     if (!t) return;
-    defender_target_change(*t, k, s, pool, rec);  // defenders.h [BYTES seg8:0x9028-0x90f1] (M5 s5)
+    defender_target_change(*t, k, s, pool, rec);  // defenders.h [BYTES seg8:0x9028-0x90f1]
 }
 
 // seg13:0x9a18(i, pool, rec) [BYTES seg13:0x9a18-0x9ae6]

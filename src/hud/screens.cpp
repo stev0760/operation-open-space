@@ -1,4 +1,4 @@
-// The debriefing's blackout and the GAME OVER screen (screens.h). M4 stage 1, track SCREENS.
+// The debriefing's blackout and the GAME OVER screen (screens.h).
 #include "hud/screens.h"
 
 #include <algorithm>
@@ -20,7 +20,7 @@ void game_over_entry(Canvas& c, int W, int H, bool request_pending,
     if (!request_pending) draw_game_over(c, lines);                 // [BYTES seg9:0xde2-0xde9]
 }
 
-// ---- state 5 (M4 s3 SAVE)
+// ---- state 5
 
 std::vector<TableText> champion_texts(int W, int H, int client_h, const std::string& title,
                                       const std::vector<ChampionRow>& rows, int rank, std::int32_t score,
@@ -40,7 +40,7 @@ std::vector<TableText> champion_texts(int W, int H, int client_h, const std::str
     out.push_back({0, 6, 0x000000FFu, w2, h2 + dy - 175, title.substr(0, std::min<std::size_t>(title.size(), 39))});
     // [bp-8] before any row: the loop stores it at seg6:0x6463-0x6477 after its test at
     // seg6:0x645e, so with n >= 1 (a client 47 px or taller) the last row's value is what the read
-    // after the loop sees and this initial value is an equivalence (triage D-9); with n = 0 the
+    // after the loop sees and this initial value is an equivalence; with n = 0 the
     // original reads an unset [bp-8] (the class of ADR 0016) [OPEN] [BYTES seg6:0x645b-0x6477].
     int y = h2 + dy - 130;
     for (int i = 0; i < n; ++i) {

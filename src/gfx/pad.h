@@ -1,4 +1,3 @@
-// owner: M4 stage 6, track PAD.
 // The landing pad: INSPACE.EXE's seg15:0x482e (the geometry, DGROUP:0x3c8c ... 0x3ca2, 0x3ce4,
 // 0x3ce6, 0x92dc) and its drawer seg15:0x4a2e (a 1-bpp trapezoid mask, the grey bands through
 // MERGECOPY, the grey-128 band and the 36-px column) into the pad bitmap DGROUP:0x92a8 of the pad

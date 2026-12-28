@@ -1,4 +1,4 @@
-// The thrust flame (M5 s2 FLAME): ISPACE.DLL ordinal 18 (src/gfx/ship_flame.h), seg10:0x7032's
+// The thrust flame: ISPACE.DLL ordinal 18 (src/gfx/ship_flame.h), seg10:0x7032's
 // mirrors, seg10:0x16ba's anchors, seg10:0x5d3c's strip and seg11:0xb09c's paste
 // (src/world/player_sheet.h), on synthetic inputs, and TRANSFORMER's flame against the oracle:
 // the 33 x 33 player cell at (512, 341) of work/oracle/wave-0001 05-wave (before), 06-fly-up
@@ -274,7 +274,7 @@ TEST_CASE("flame: TRANSFORMER's flame against the wave-0001 oracle (golden)") {
     world::flame_strip_create(st, f);
     world::build_flame_strip(st, fh, 0, px, size, gap, d, a, 1);
     // The game's path (src/hud/ship_sheets_win32.cpp build_player_sheet): ship_flame_after_sheet derives
-    // the anchors' sides from SheetBuild::side and gives the same strip (review L10).
+    // the anchors' sides from SheetBuild::side and gives the same strip.
     {
         world::SheetBuild wb;
         wb.rendered = true;

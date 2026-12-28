@@ -1,8 +1,8 @@
 // The ships' attitudes (docs/re/pilots.md "Teams and attitudes"; work/analysis/m5/s3-contact.md
 // 2.2, 3.2 with s3-contact-verify.md claims 34, 36-39; s3-tick.md 1.3 with s3-tick-verify.md
 // "seg13:0x2714"; the listings of seg13:0x2714, seg13:0x2e60, seg13:0x2da4 and seg13:0x2db8 read
-// again for M5 stage 3 part B, track CONTACT, work/world/m5s3/contact-report.md "Readings no
-// verifier has checked"):
+// again for the port; no
+// verifier has checked them):
 //  - seg13:0x2688(a, b), ship a's view of ship b: its word A(a, b) plus the team table;
 //  - seg4:0x5d9c(a, b), a's strength as a percentage of b's;
 //  - seg13:0x2714(a, b, dt, ds, prop, kind), the attitude change, and its callee seg13:0x2e60;
@@ -70,7 +70,7 @@ struct ContactWords {
     std::int16_t hits_dealt = 0, hits_taken = 0;
     std::uint32_t damage_dealt = 0, damage_taken = 0;
     // DGROUP:0x9648, the wave's crime level (seg4:0x6400, seg4:0x6452); pilot.h
-    // PilotGlobals::crimes_wave is the same word, joined by the integrator.
+    // PilotGlobals::crimes_wave is the same word, joined by the program.
     std::int16_t crimes_wave = 0;
     // DGROUP:0xa163, the code of the crime now being acted on (seg4:0x6419 stores 5, seg13:0xb6f2
     // the others), read by the call-in (callin.h CallInLinks::current_crime) [BYTES seg4:0x6419].

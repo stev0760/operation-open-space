@@ -106,8 +106,8 @@ GeneratedPlan generated_plan(const GeneratedInputs& in);
 // pool 0's record 0 (*DGROUP:0x1df8), the five category counts DGROUP:0x933a … 0x9342,
 // DGROUP:0x4ee0 … 0x4ee6, DGROUP:0x9318 and step 6's count of ships k <= DGROUP:0x9316 with
 // word +0x72 + 2·DGROUP:0x9646 != 0 and signed byte +0xee + DGROUP:0x9646 <= 5 (shell.md
-// "Generated text") [BYTES seg9:0x91b0-0x94b8 seg9:0x9463-0x9491] (M4 s4 fixer B: save.md
-// DIFFERENT 2, the doubled hint of a generated briefing).
+// "Generated text") [BYTES seg9:0x91b0-0x94b8 seg9:0x9463-0x9491] (the
+// doubled hint of a generated briefing).
 GeneratedInputs generated_inputs(const world::World& w);
 
 // Strings and resources for the texts.
@@ -117,8 +117,8 @@ public:
     virtual std::string lang(int id) = 0;  // ENG_LANG.DLL string, cp1252
 };
 
-// ---- the hazards the briefing names: phases 8 and 9 and %D type 8 (M5 stage 6, track BRIEFING;
-// shell.md "Phases 8 and 9", hazards.md 3.3 and 3.12)
+// ---- the hazards the briefing names: phases 8 and 9 and %D type 8 (shell.md
+// "Phases 8 and 9", hazards.md 3.3 and 3.12)
 
 // The words of one entry of the pool-8 table DGROUP:0x3d50 + 0x34·k that the briefing reads,
 // copied through world::HazardEntryView (hazard_blocks.h).
@@ -223,7 +223,7 @@ public:
     // sw, sh, SRCCOPY).
     virtual void slot_blit(int /*slot*/, int /*x*/, int /*y*/, int /*w*/, int /*h*/, int /*sx*/,
                            int /*sy*/, int /*sw*/, int /*sh*/) {}
-    // Phase 7's picture (M5 stage 5): SelectObject(dc, a solid brush of `brush`, the plain RGB
+    // Phase 7's picture: SelectObject(dc, a solid brush of `brush`, the plain RGB
     // COLORREF of DGROUP:0x576c[n]), SetStretchBltMode(dc, mode), seg10:0x9962(0, dc, x, y, w, h,
     // DGROUP:0x39e8[slot], sx, sy, sw, sh, MERGECOPY) and the old brush back [BYTES
     // seg17:0x19c3-0x1a28 seg17:0x1a5b-0x1aca]. An empty slot draws nothing (a StretchBlt from
@@ -266,8 +266,7 @@ class Host : public Strings {
 public:
     // seg10:0x744c (id) and seg10:0x754a (id, x, y, 4).
     virtual void sound(int id) = 0;
-    // seg10:0x754a(id, x, y, mode); the default stands for hosts without positions (M7 audio
-    // rewiring, implementer C).
+    // seg10:0x754a(id, x, y, mode); the default stands for hosts without positions.
     virtual void sound_at(int id, int x, int y, int mode) {
         (void)x, (void)y, (void)mode;
         sound(id);
@@ -437,7 +436,7 @@ struct ShipStats {
     // The class size (roster byte +0x7a, or object +0x22 without a roster record) and the cell
     // side and gap (object +0x22, +0x24) [BYTES seg17:0x22b9-0x22e3 seg17:0x24ca-0x24e2].
     int size = 33, cell = 33, gap = 5;
-    // M5 stage 4: the page of a ship other than the player's (seg17:0x33ee's other-ship branch,
+    // The page of a ship other than the player's (seg17:0x33ee's other-ship branch,
     // seg17:0x4354 and seg17:0x3ba6(0); shell.md "The briefing's pages for the other ships").
     int index = 0;           // the ship index DGROUP:0x9464 of the page
     bool is_player = true;   // DGROUP:0x9464 = DGROUP:0x9646
@@ -526,10 +525,10 @@ struct Setup {
     // Phase 11's player ship, and whether the program gave it (else the ShipStats defaults).
     ShipStats player;
     bool ship_known = false;
-    // M5 stage 4: the pages of every ship 0 ... DGROUP:0x9316 in index order, the player's among
+    // The pages of every ship 0 ... DGROUP:0x9316 in index order, the player's among
     // them (seg17:0x20fa's next-ship step); empty: the player's page alone, as before.
     std::vector<ShipStats> ships;
-    // M5 stage 6: the pool-8 words of phases 8 and 9 and of %D type 8 (hazard_inputs); the gates
+    // The pool-8 words of phases 8 and 9 and of %D type 8 (hazard_inputs); the gates
     // are WaveFlags guns_1 and guns_2.
     HazardInputs hazards;
 };

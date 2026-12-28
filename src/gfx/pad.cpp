@@ -1,4 +1,3 @@
-// owner: M4 stage 6, track PAD.
 // seg15:0x482e and seg15:0x4a2e (src/gfx/pad.h). 16-bit arithmetic as the original's (ADR 0013
 // decision 7).
 #include "gfx/pad.h"

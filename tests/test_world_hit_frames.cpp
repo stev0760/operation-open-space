@@ -1,4 +1,4 @@
-// A rock hit through the frame's movers (M4 s1 fixer): the ship mover seg13:0x0 and the rock
+// A rock hit through the frame's movers: the ship mover seg13:0x0 and the rock
 // mover seg7:0x3bae over 120 frames with the visibility pass seg8:0x4e14 between them, a big rock
 // drifting into the resting player. The pair bounces once and parts, as core-0001's hits do
 // [ORACLE core-0001]; the comparison's "glued rock" (work/world/m4s1/compare/notes.md) does not

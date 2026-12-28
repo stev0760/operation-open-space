@@ -1,8 +1,8 @@
 // seg2:0x170e, the menu refresh, with its flag rule seg2:0x18b8 (docs/re/defenders.md section 6
 // "Menu"; work/analysis/m5/s5-defenders.md claim 59, CONFIRMED by s5-defenders-verify.md; "Port
-// plan" item 12). M5 stage 5, track PICTURES. The routine was read whole from the listing for
-// this track [BYTES seg2:0x170e-0x18b6 seg2:0x18b8-0x1908] (pictures-report.md, "Readings no
-// verifier has checked"):
+// plan" item 12). The routine was read whole from the listing for
+// the port [BYTES seg2:0x170e-0x18b6 seg2:0x18b8-0x1908] (no verifier has
+// checked these readings):
 //
 //   if DGROUP:0x90f6 (INI Menu) == 0: return                                    seg2:0x171b
 //   m = (PlayMode DGROUP:0x9134 != 0) ? 1 : 0                                     seg2:0x1724-0x1732

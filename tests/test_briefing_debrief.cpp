@@ -1,6 +1,6 @@
 // State 2's page text seg9:0x6fee, its box seg9:0x6dec, the formatter seg10:0xa332 and the GAME
 // OVER lines seg9:0x6a12 (src/briefing/debriefing.h, lang_format.h), against the three
-// debriefings of oracle/digests/core-0001.md (M4 s1 END).
+// debriefings of oracle/digests/core-0001.md.
 #include "doctest.h"
 
 #include <map>

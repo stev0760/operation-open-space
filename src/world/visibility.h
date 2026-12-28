@@ -7,8 +7,8 @@
 // listed object is live: the discharge of a charged object (work/analysis/m4/s7-ring-verify.md
 // claim 27 and Omission O7).
 //
-// world.md "Visibility pass (seg8:0x4e14)" and structs.md object +0x1a, +0x1c (M3 s3 fixer,
-// C043-C046) [BYTES seg8:0x4e14-0x50a8]; the player's +0x1a = 0 case stays [OPEN On-screen flag].
+// world.md "Visibility pass (seg8:0x4e14)" and structs.md object +0x1a, +0x1c
+// [BYTES seg8:0x4e14-0x50a8]; the player's +0x1a = 0 case stays [OPEN On-screen flag].
 // Portable, no Win32.
 #pragma once
 
@@ -59,7 +59,7 @@ void visibility(Pools& pools, const ViewState& view, VisibilityGlobals& g, shell
 // The program's visibility list DGROUP:0x507c / 0x50e0, for the routines later in the frame that
 // walk it (the gate test seg12:0x1f7a, update.h): registered once by the program
 // (src/hud/wave_win32.cpp registers WaveDrawing::visible); null until then. visibility() does not
-// set it, so no caller's local is remembered [DESIGN] (M3 s4 fixer).
+// set it, so no caller's local is remembered [DESIGN].
 const VisibilityGlobals* last_visibility(const World& w);
 void set_last_visibility(World& w, const VisibilityGlobals* g);
 

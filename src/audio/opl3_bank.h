@@ -3,7 +3,7 @@
 // WOPL container at first use. Portable.
 #pragma once
 #include <array>
-#include <cstddef>  // std::size_t (M7 s2b fixer)
+#include <cstddef>  // std::size_t
 #include <cstdint>
 namespace is::audio::music {
 struct OplOperator {

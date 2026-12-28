@@ -370,8 +370,8 @@ void thrust(FlightCtx& c, std::int16_t mode, int ship) {
         if (g.wave_kind == 6 && !(g.race_timer >= g.now) && g.race_over == 0) c.host.race_thrust(ship);
     }
     // Mode 1 reaches the store with T ([bp - 0x14]) and k ([bp - 0x10]) never written in that
-    // call, so the original's +0x2f is stale stack; the port uses 0 (world.md "Flame length",
-    // M3 s3 fixer, C054) [BYTES seg11:0x65e7 seg11:0x684a] [DESIGN no ADR yet].
+    // call, so the original's +0x2f is stale stack; the port uses 0 (world.md "Flame length")
+    // [BYTES seg11:0x65e7 seg11:0x684a] [DESIGN no ADR yet].
     o.flame = static_cast<std::uint8_t>(idiv16(mul16(t, k), 20));  // [BYTES seg11:0x684a-0x6865]
 }
 
@@ -679,7 +679,7 @@ void animate_body(FlightCtx& c, int i, ObjectRecord& o, ShipRecord& s, const Shi
         // [bp-0x22]): +1 while +0xea != 0 (sign-extended), else -1, from the shield toggle's 1
         // (up) or 6 (down) to 7 or 0 (s3-fuel-verify.md claim 14) [BYTES seg13:0xd28 seg13:0x384
         // seg13:0x3a0-0x3df]. The branch structure that reaches seg13:0x37f (only past the
-        // wings animation of seg13:0x2a3-0x33e) is the analyst's reading [OPEN] (M4 s3 FUEL).
+        // wings animation of seg13:0x2a3-0x33e) is the analyst's reading [OPEN].
         if (entry.shielded != 0)
             s.shield_step = add16(s.shield_step, 1);
         else
@@ -695,7 +695,7 @@ void animate_body(FlightCtx& c, int i, ObjectRecord& o, ShipRecord& s, const Shi
 // with system 3 < 50 rolls rand() % (2·+0x2c + 1) = 0 for seg11:0x4c72, else a shielded
 // one for seg11:0x4b00; a non-zero return of either for the player gives seg3:0x332e
 // (0x04090417: "Uncloaking Due To System Damage.") [BYTES seg13:0x3e3-0x430
-// seg13:0x439-0x4a9] [MANUAL Special Ship Systems] (M4 s3 FUEL).
+// seg13:0x439-0x4a9] [MANUAL Special Ship Systems].
 void drop_systems_and_think(FlightCtx& c, int i, const ObjectRecord& o, const ShipRecord& s) {
     WaveGlobals& g = c.g;
     const std::int16_t d2 = shl16(g.detail, 1);
@@ -888,7 +888,7 @@ void apply_flight_design(ShipRecord& s, ObjectRecord& o, const FlightDesign& d,
     s.est_act = 0;
     s.thrust_mult = 1;
     s.lockout.set(now);
-    s.shot_row = d.shot_row;  // [BYTES seg14:0x21d0-0x21d6] (M4 s5 fixer)
+    s.shot_row = d.shot_row;  // [BYTES seg14:0x21d0-0x21d6]
     s.has_flame = d.has_flame;
     s.has_cloak = d.cloak;  // [BYTES seg14:0x21ea seg14:0x21ee]
     s.has_shield = d.shield;  // [BYTES seg14:0x21f2 seg14:0x21f6]

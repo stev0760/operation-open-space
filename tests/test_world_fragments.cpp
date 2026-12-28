@@ -1,4 +1,4 @@
-// The icon fragments, pool 1 (M4 s3 FUEL): src/world/fragments.h's mover seg7:0x32d0 and the
+// The icon fragments, pool 1: src/world/fragments.h's mover seg7:0x32d0 and the
 // break-up seg7:0x2e02 (effects.h pickup_destroyed) against work/analysis/m4/s3-fuel.md section 4
 // with s3-fuel-verify.md claims 38-45.
 #include <cstdint>

@@ -1,6 +1,6 @@
 // The Size change: seg10:0x6308, seg10:0x9a2a, seg10:0x7f88 and DGROUP:0x931e (rescale.h).
 // Sources: work/analysis/m4/s8-size.md sections 1-3 with s8-size-verify.md (the verify file wins
-// where they differ). M4 stage 8, track SIZE-CORE.
+// where they differ).
 #include "world/rescale.h"
 
 #include <array>
@@ -18,7 +18,7 @@ namespace is::world {
 
 namespace {
 
-// The log once of a host default or an M5 part (ruling R3).
+// The log once of a host default or an M5 part.
 void log_once(RescaleHost& h, LogOnce& once, const char* what, const char* address) {
     if (once.first()) h.todo(what, address);
 }
@@ -57,7 +57,7 @@ AxisRun axis_runs(int src_len, int dst_len, bool rows, bool orscans) {
     // A halving to one pixel (2 or 3 to 1) ORs the run [0, (src - 1) / 2] on either axis under
     // Wine's GDI, where the walk below would take every source index; the COLORONCOLOR rule of
     // gdi_stretch_map's one-pixel column, the middle, is this run's last [DESIGN: measured with
-    // the Win32 test, sources 2 and 3] (M4 s8 fixer, review M1).
+    // the Win32 test, sources 2 and 3].
     if (dst_len == 1) {
         a.first[0] = 0;
         a.last[0] = (src_len - 1) / 2;
@@ -176,7 +176,7 @@ DcId rescale_image(Blitter& out, ImageSlotTable& images, int slot, DcId bitmap, 
     const int stretch_mode = (slot == 8 || slot == 6) ? kWhiteOnBlack : kColorOnColor;
     // With the source's pixels in hand the copy is Wine's StretchBlt rule on every host
     // (stretch_index), not the host GDI's: the image the PatBlt, SetStretchBltMode and StretchBlt
-    // below would make [DESIGN ADR 0017 decision 2] (M4 s8 fixer, review M1).
+    // below would make [DESIGN ADR 0017 decision 2].
     std::vector<std::uint8_t> px;
     int pw = 0, ph = 0;
     const bool copied = out.read_index(src, px, pw, ph) && pw == w && ph == h;
@@ -222,13 +222,13 @@ std::int16_t size_from_ini(World& w, int ini, const char* address) {
     }
     guard_todo(g_once_ini_size,
                "an INI Size outside 0 ... 2 (the port's tables would be indexed outside their storage): Size 1",
-               address);  // ruling R2 [DESIGN ADR 0016 decision 2]
+               address);  // [DESIGN ADR 0016 decision 2]
     ss.refused = true;
     ss.refused_ini = v;
     return 1;
 }
 
-// ---- the host defaults (ruling R3: logged once)
+// ---- the host defaults (logged once)
 
 std::int16_t RescaleHost::hazard_image(std::int16_t a, std::int16_t b, std::int16_t c, int mirror,
                                        int cls, std::int16_t keep) {
@@ -405,7 +405,7 @@ void redraw_ship_sheets(World& w, RescaleHost& h, const RescalePass& pass) {
 // The hazards' images, made again at the new Size [BYTES seg10:0x9e46-0x9f5c].
 void redraw_hazard_images(World& w, RescaleHost& h, const RescalePass& pass) {
     // The hazard slots and their cache words DGROUP:0x381a, 0x381c, 0x381e + 6k = 0xffff [BYTES
-    // seg10:0x9e46-0x9e72] (claim 19) (hazard_images.h clear_hazard_keys) (M5 s6 IMAGES).
+    // seg10:0x9e46-0x9e72] (claim 19) (hazard_images.h clear_hazard_keys).
     if (pass.drawing)
         for (int k = kSlotHazardFirst; k < kSlotHazardEnd; ++k) free_image_slot(*pass.out, *pass.images, k);
     clear_hazard_keys(w.hazard_keys);
@@ -438,7 +438,7 @@ void redraw_hazard_images(World& w, RescaleHost& h, const RescalePass& pass) {
             P.gap = size_scaled(row.cell_gap, pass.new_size);   // byte 0x4d99 [BYTES seg10:0x9ec5-0x9edf]
             P.size = size_scaled(row.cell_side, pass.new_size);  // byte 0x4d98 [BYTES seg10:0x9ee3-0x9ef9]
             // extent = the scaled side << 3, where the placement stores the unscaled side << 3
-            // (seg9:0x1c9b-0x1caa): a fault of the original the port keeps (ruling R1, claim 21)
+            // (seg9:0x1c9b-0x1caa): a fault of the original the port keeps (claim 21)
             // [BYTES seg10:0x9efd-0x9f0c].
             P.extent = shl16(P.size, 3);
         } else {
@@ -503,7 +503,7 @@ void rescale_designs(World& w, RescaleHost& h, const RescalePass& pass) {
         }
         const int n = w.ship(i).design_index;
         // A design index the port does not hold reads 0 and its writes are lost, as in the ship
-        // block (M4 s8 fixer, review L7) [DESIGN ADR 0016 decision 2].
+        // block [DESIGN ADR 0016 decision 2].
         if (n < 0 || n >= kShipCount)
             guard_todo(g_once_design, "a design index the port does not hold", "seg10:0x9fe0");
         DesignWordSet dw = design_words(w, n);
@@ -554,7 +554,7 @@ void rescale_step(World& w, int delta, RescaleHost& h) {
     pass.size_change = lo16(delta);
     pass.new_size = add16(pass.size_change, w.size);  // [bp - 8] [BYTES seg10:0x9a5c-0x9a5f seg10:0x9aa0]
     // Beyond 0 ... 2 (signed): MessageBeep(0) and the jump past the restore, so `Quick` stays 0,
-    // a fault of the original the port keeps (ruling R1) [BYTES seg10:0x9a63-0x9a73] (claim 2).
+    // a fault of the original the port keeps [BYTES seg10:0x9a63-0x9a73] (claim 2).
     if (pass.new_size > 2 || pass.new_size < 0) {
         h.beep();
         return;
@@ -605,9 +605,9 @@ void rescale_step(World& w, int delta, RescaleHost& h) {
 void size_reread(World& w, RescaleHost& h) {
     const std::int16_t old = w.size;  // [bp - 4] [BYTES seg10:0x7f95-0x7f98]
     const std::int16_t ini = lo16(h.ini_size());  // [bp - 6] [BYTES seg10:0x7f9b-0x7fae]
-    // While Size 1 stands in for a refused INI value (size_from_ini, ruling R2), DGROUP:0x9156 is
+    // While Size 1 stands in for a refused INI value (size_from_ini), DGROUP:0x9156 is
     // that value in the original, so the same INI value is no difference there; the port's Size 1
-    // must not make one (M4 s8 fixer, review M3) [DESIGN ADR 0016 decision 2]. Any other value
+    // must not make one [DESIGN ADR 0016 decision 2]. Any other value
     // compares with the port's Size as the bytes compare it.
     const SizeSession& ss = size_session(w);
     if (ss.refused && ini == ss.refused_ini) return;

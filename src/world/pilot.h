@@ -1,6 +1,6 @@
 // The computer pilot's per-ship words (docs/re/pilots.md "The words a computer ship lives by";
 // work/analysis/m5/s3-tick.md 2.1 as corrected by s3-tick-verify.md) and the DGROUP words the
-// pilot keeps (M5 stage 3, track THINK).
+// pilot keeps.
 //
 // The words live where the original keeps them: in the 0x15a-byte ship record DGROUP:0x7090 +
 // 0x15a·i (records.h ShipRecord). `Pilot` is a view onto the record's bytes at the original's
@@ -241,7 +241,7 @@ inline Pilot pilot(ShipTable& ships, int i) { return Pilot(ships[static_cast<std
 inline Pilot pilot(ShipRecord& s) { return Pilot(s); }
 
 // --- The pilot's DGROUP words ------------------------------------------------------------------
-// [DESIGN] Until World (world.h) carries them, this struct is their home; the integrator keeps
+// [DESIGN] Until World (world.h) carries them, this struct is their home; the program keeps
 // one instance per wave beside World and zeroes it at the wave start (all are BSS, 0 at load).
 struct PilotGlobals {
     // seg4:0x7e2a's warn-then-call deadlines: the Pirate, the Knight and a third the routine

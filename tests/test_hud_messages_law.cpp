@@ -1,4 +1,4 @@
-// M5 stage 4 integrate: seg3:0x6ec's lines of the arrest and the warrant (src/hud/messages.cpp):
+// seg3:0x6ec's lines of the arrest and the warrant (src/hud/messages.cpp):
 // codes 0x3d (552) and 0x57 (578) share seg3:0xf61 (cases 60 and 86 of the table seg3:0x1356,
 // docs/re/ship-contact.md "The taunts and warnings of seg3:0xf61"), code 0xae (1940) is
 // seg3:0x12cd's push 2 / push 0x794 [BYTES seg3:0x13ce seg3:0x1402 seg3:0x14b0 seg3:0x12cd-0x12d2].

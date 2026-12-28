@@ -1,5 +1,5 @@
 // The smoke (work/analysis/m4/s5-effects.md section 2 with s5-effects-verify.md, claims 35-53
-// with 53 CORRECTED, A1, A3; M4 stage 5, track EFFECTS): the 20 records DGROUP:0x58bc
+// with 53 CORRECTED, A1, A3): the 20 records DGROUP:0x58bc
 // (world.h SmokeRecord, World::smoke), the puff seg7:0x5b68 that every smoking object calls
 // (the damaged ship's tail, cold and hit rocks, the gate posts and hazards, missile ends, pod
 // expiry, the icon helpers), the debris puff seg7:0x5d6a, the mover seg7:0x5e04 with its
@@ -37,8 +37,8 @@ constexpr int kSmokeLife = 0x37;        // the counter that frees a record (55 c
 // 6(k + 5) x 2(k + 5) to (3 y_k, 0), y_0 = 0, y_{k+1} = y_k + 2(k + 5) (bands at x = 0, 30, 66,
 // 108, 156, 210); the source freed. The palette DGROUP:0x920e selected into both DCs is the
 // renderer's (ADR 0007). Last, seg10:0x6308(12, -1, -1, -1) at `size_level` (DGROUP:0x9156,
-// rescale.h rescale_image) [BYTES seg10:0x5322-0x532e]: 540 x 44 at Size 2, 135 x 11 at Size 0
-// (M4 s8 SIZE-SITES). The chain runs it only while DGROUP:0x3a00 is 0 [BYTES seg9:0x265c
+// rescale.h rescale_image) [BYTES seg10:0x5322-0x532e]: 540 x 44 at Size 2, 135 x 11 at Size 0.
+// The chain runs it only while DGROUP:0x3a00 is 0 [BYTES seg9:0x265c
 // seg9:0x2696] (shell.md "Load"): the port tests slot 12 here.
 void build_smoke_image(Blitter& out, ImageSlotTable& images, int size_level = 1);
 

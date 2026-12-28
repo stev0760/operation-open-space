@@ -87,7 +87,7 @@ void Opl3Driver::reset() {
     w(0x104, 0x00);  // no four-operator pairs: eighteen two-operator channels
     w(0x001, 0x20);  // waveform select enable (the OPL2 bit; OPL3 mode implies it)
     w(0x008, 0x00);  // CSM off, note select 0
-    w(0x0bd, kOplDepthBits);  // deep tremolo and vibrato, melodic mode (M7 s2b fixer)
+    w(0x0bd, kOplDepthBits);  // deep tremolo and vibrato, melodic mode
     for (int v = 0; v < kOplVoices; ++v) {
         const std::uint16_t c = channel_reg(v);
         w(0xb0 + c, 0x00);  // key off
@@ -193,8 +193,7 @@ void Opl3Driver::note_on(int ch, int key, int velocity) {
 }
 
 // A note off ends one voice: the oldest sounding one of the channel and key, so a key struck
-// twice before its first note off keeps its second note to its own note off [DESIGN]
-// (M7 s2b fixer).
+// twice before its first note off keeps its second note to its own note off [DESIGN].
 void Opl3Driver::note_off(int ch, int key) {
     int oldest = -1;
     for (int v = 0; v < kOplVoices; ++v) {

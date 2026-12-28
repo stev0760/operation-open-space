@@ -140,7 +140,7 @@ std::string debrief_text(const DebriefInputs& in, const LangLookup& lang, int ph
         }
     }
     // 12. Two breaks, then the team paragraph [BYTES seg9:0x8447 seg9:0x844f seg9:0x8455-0x87d9]
-    // (relations_paragraph) (M5 s4 HALL).
+    // (relations_paragraph).
     page += kPageBreak;
     page += kPageBreak;
     page += relations_paragraph(in.relations, lang);

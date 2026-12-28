@@ -50,11 +50,11 @@ public:
     // The design word DGROUP:0x970a + 0xad·n, the team (update.h CaptureForward forwards it to
     // the flight host's design_kind; rating.h DesignRating::team holds it).
     virtual std::int16_t team(int design) { return (void)design, 0; }
-    // seg13:0xb6f2, the crime report: stage 4's law (ruling R3); the program logs it once.
+    // seg13:0xb6f2, the crime report: law.h's; the program logs it once.
     virtual void crime_report(int ship, int code) { (void)ship, (void)code; }
     // seg4:0x8d3a(), the race winner (law.md, The race winner): the alive, in-play ship with
-    // pool-14 byte +0x51 = 2 and the least finish dword DGROUP:0x9e60 + 4i. Races are out of the
-    // stage (ruling R3) and no port writer stores +0x51 = 2, so the scan finds no finished ship
+    // pool-14 byte +0x51 = 2 and the least finish dword DGROUP:0x9e60 + 4i. Races are not ported
+    // and no port writer stores +0x51 = 2, so the scan finds no finished ship
     // and returns its unwritten [bp-0xa], which reads 0, ship 0 [DESIGN ADR 0016 decision 1];
     // logged once [BYTES seg4:0x8d47-0x8db0] (M6 ports the scan with the race).
     virtual std::int16_t race_winner() {
@@ -75,7 +75,7 @@ public:
     virtual void pod_dissolve(int pool, int rec) { (void)pool, (void)rec; }
     // seg12:0x6d64(ship, weapon): a pod's weapon into a new slot, weapon_load.h load_weapon on
     // the World's weapon words and seg10:0x533a hook (weapon_load.h load_weapon_program)
-    // [BYTES seg13:0x1e4e seg12:0x6d64-0x6de9] (M4 s5 WEAPONS).
+    // [BYTES seg13:0x1e4e seg12:0x6d64-0x6de9].
     virtual void load_weapon(World& w, int ship, int weapon) { load_weapon_program(w, ship, weapon); }
 };
 

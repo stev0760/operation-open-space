@@ -1,7 +1,7 @@
 // INSPACE's sound wrappers in a wave (src/audio/engine.h, wave_view.h; docs/re/sound.md
 // "INSPACE wrappers" steps 4 and 5): seg10:0x7896's q on the source point before seg8:0x29ea,
 // seg8:0x285a's cell distance from the player's world point, the activity-rectangle test and
-// the Size wrap around the player's screen point (M4 s8 sound track). Portable.
+// the Size wrap around the player's screen point. Portable.
 #include <cstdint>
 #include <memory>
 #include <string>

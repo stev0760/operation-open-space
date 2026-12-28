@@ -1,8 +1,7 @@
 // The law (src/world/law.h): the crime routine seg13:0xb6f2 and the warrant seg13:0xb93a,
 // against numbers worked from the listing (docs/re/law.md "The crime routine", "The warrant";
 // work/analysis/m5/s4-crime.md sections 3 and 5 with s4-crime-verify.md claims 17-24, 58-61) and
-// the oracle's counters (oracle/digests/ships-0003.md, ships-0004.md) (M5 stage 4 part B, track
-// LAW).
+// the oracle's counters (oracle/digests/ships-0003.md, ships-0004.md).
 #include <array>
 #include <cstdint>
 #include <string>

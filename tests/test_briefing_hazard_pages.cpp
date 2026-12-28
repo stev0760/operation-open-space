@@ -2,8 +2,7 @@
 // "Phases 8 and 9", hazards.md 3.12): the entry search of the inits seg17:0x4b9 / seg17:0x4fa and
 // its fall-back, the slide-in of kind 8 from the found record's slot, cell and gutter
 // (seg17:0x1b3e), the page seg17:0x7614 through the formatter, %D type 8 of the generated text,
-// and the pages and their timing against the oracle's briefings [ORACLE hazards-0002]. M5 stage 6,
-// track BRIEFING.
+// and the pages and their timing against the oracle's briefings [ORACLE hazards-0002].
 #include <array>
 #include <cstdarg>
 #include <cstdio>

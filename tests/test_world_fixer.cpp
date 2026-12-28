@@ -1,4 +1,4 @@
-// The M3 stage 2 fixer's cases: the oracle's wave 1 from seed 37816 (probe-0001's wave dump),
+// The oracle's wave 1 from seed 37816 (probe-0001's wave dump),
 // the visibility pass seg8:0x4e14, the rock images seg10:0x3a2e, the status tick seg11:0x1bcc,
 // the player's flight design, the B and M keys and the latch at the wave start. Portable.
 #include <cstdint>
@@ -73,8 +73,8 @@ struct OracleRig {
 // DGROUP:0x940e = 3 and the in-use counts 38 rocks, 2 gate posts, 2 centres, 1 ship
 // [ORACLE probe-0001 work/probe/dumps/wave-inspace.bin]. Seed 37816 at seg2:0x1b6b, the
 // state-1 load (with DGROUP:0x9346 = 0), seg9:0xc06 and the briefing entry, each with Enter's
-// DGROUP:0x94b0 = 1, reproduce them (implementer A's seed search; restored by the M3 s2 fixer).
-// The same sequence with the briefing entry's DGROUP:0x94b0 turned to 0 (the review's H1) gives
+// DGROUP:0x94b0 = 1, reproduce them (a seed search).
+// The same sequence with the briefing entry's DGROUP:0x94b0 turned to 0 gives
 // no gate.
 TEST_CASE("world setup: seed 37816 reproduces the oracle's wave 1 [ORACLE probe-0001]") {
     OracleRig r;
@@ -371,7 +371,7 @@ TEST_CASE("input: the wave start clears the taps, not the held keys [DESIGN ADR 
     CHECK(k.test(kVkUp, kMaskDown));
 }
 
-// ---- the placers' rules (implementer A's cases, restored by the M3 s2 fixer)
+// ---- the placers' rules
 
 TEST_CASE("world setup: the centre exclusion at 1024 x 683 [BYTES seg10:0x998 seg10:0x99d]") {
     World w;

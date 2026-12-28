@@ -1,5 +1,5 @@
 // The ship watch windows (docs/re/shell.md "The ship watch windows"; work/analysis/m5/s4-commands.md
-// 3.1-3.5 with s4-commands-verify.md claims 57-65 and its Omissions; M5 stage 4, track WATCH):
+// 3.1-3.5 with s4-commands-verify.md claims 57-65 and its Omissions):
 //  - the Ship Watch IS_WATCH that W opens: window DGROUP:0x95fc, the key routine seg13:0x563c,
 //    the creation seg13:0x5878 (the 0x9a0 handler), the title seg13:0x57ac, the window procedure
 //    seg13:0x4f4e and the painter seg13:0x50b0;
@@ -42,7 +42,7 @@ void smart_create();
 // seg13:0x6362: DestroyWindow(DGROUP:0x95fe), DGROUP:0x95fe = 0.
 void smart_destroy();
 bool smart_exists();  // DGROUP:0x95fe != 0
-// DGROUP:0x95fa, the Smart window's ship rows (seg2:0x170e's Ship Cmds and Watch items) (M5 s5).
+// DGROUP:0x95fa, the Smart window's ship rows (seg2:0x170e's Ship Cmds and Watch items).
 int smart_rows_count();
 // seg13:0x6890(i)'s windows part (from seg13:0x675e's 5000 ms ship loop): seg13:0x6450(0, 2, i)
 // with an IS_SMART window and i != the player, then seg13:0x50b0(0, 2) when the watch window
@@ -61,8 +61,8 @@ int watch_windows(int m);
 // seg13:0x6824-0x6881's notice: DGROUP:0x95fa = n and PostMessage(main, 0x9b4) [BYTES seg13:0x6870-0x6881].
 void all_ships_notice(int n);
 // seg3:0x1542(caps, pool, rec, buf, mode) on the program's World and strings (activity.h
-// object_name over the watch windows' ActivityHost), for the message dispatcher's %D (M5 s4
-// integrate, WATCH binding 11); the host build returns "".
+// object_name over the watch windows' ActivityHost), for the message dispatcher's %D;
+// the host build returns "".
 std::string program_object_name(int caps, int pool, int rec, int mode);
 // seg11:0x3ed8(2)'s drawing: GetDC(DGROUP:0x95fc) and seg11:0x2ce6(hdc, 2), the direction mark
 // round the watch's cell (Info::blink_mark through Links::draw_mark2).

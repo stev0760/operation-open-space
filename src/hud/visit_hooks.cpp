@@ -1,4 +1,4 @@
-// State 6, the ambulance visit, in the program (M4 stage 3, track VISIT): its hosts, the desk machine
+// State 6, the ambulance visit, in the program: its hosts, the desk machine
 // of its launch, and install_visit, which install_hud_hooks calls. The visit's logic is
 // src/world/visit.h, its screen visit_win32.h. Win32 only: the host build compiles this file empty.
 #ifdef _WIN32
@@ -85,7 +85,7 @@ public:
             return g.ini ? g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20) : std::string("EAGLE");
         };
         // The design name DGROUP:0x9742 + 0xad·n, design +0x70 (World::design_names, which
-        // seg14:0x1b84 fills); INI MainShip before any placement (M5 s3 integrate).
+        // seg14:0x1b84 fills); INI MainShip before any placement.
         on_design_name = [](int n) {
             const world::World& wd = world::current();
             if (n >= 0 && n < world::kShipCount && !wd.design_names[static_cast<std::size_t>(n)].empty())
@@ -93,9 +93,9 @@ public:
             return g.ini ? g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20) : std::string();
         };
         // seg16:0x3468(i, 3)'s seg14:0x11a8 and DGROUP:0x3a38 + 2i on the program's sheet side
-        // (world/player_sheet.h) (M4 s5 SHEET).
+        // (world/player_sheet.h).
         // Inside seg14:0x0's loop the RosterHost's purchases() builds the sheet right after the
-        // pass (ship_entry.h ship_sheet_build), so the pass builds nothing (M5 s3 integrate).
+        // pass (ship_entry.h ship_sheet_build), so the pass builds nothing.
         on_build_sheet = [](int ship) {
             if (!roster_building()) world::build_sheet_program(world::current(), ship);
         };
@@ -128,7 +128,7 @@ VisitStatus visit_status() {
 }
 
 // The desk machine's calls in state 6 (src/desk/desk.h Host), for the visit's launch at phases
-// 61 and 63 (M4 s6 PACING, plan item 5).
+// 61 and 63.
 class VisitDeskHost final : public desk::Host {
 public:
     desk::Tick now() override { return now_tick(); }  // GetCurrentTime
@@ -169,8 +169,8 @@ private:
     }
 };
 
-// seg15:0x20ca's inputs for the player's ship (gfx/launch_ship.h VisitShipArt) (M4 s6 PAD,
-// binding 6): the player's design records (player_design_records; the design table holds +0x36 =
+// seg15:0x20ca's inputs for the player's ship (gfx/launch_ship.h VisitShipArt):
+// the player's design records (player_design_records; the design table holds +0x36 =
 // BOD +0x21, bytes +0x18 / +0x1a = SHP +0x07 / +0x08, the words +0x44 and +0x48 of
 // world/player_sheet.h flame_design and +0x28 = World::design_ratings special), the ship bytes
 // +0xac, +0xad and +0xe4, the roster bytes +0x7a and +0x7b as phase 0 reads them, DGROUP:0x9e5b
@@ -214,7 +214,7 @@ gfx::VisitShipArt visit_ship_look() {
     // seg15:0x20ca reads BOD +0x19 / +0x1a of the roster's SHP (roster +0x00 -> SHP +0x21 -> BOD)
     // [BYTES seg15:0x22d1 seg15:0x2c66-0x2c85]; the port takes the player's design records, the
     // same records unless the roster's SHP and the player's design differ [OPEN: whether a new body
-    // or a restored game makes them differ; reading the roster's SHP here settles it] (review L6).
+    // or a restored game makes them differ; reading the roster's SHP here settles it].
     v.fy = body.byte_19;
     v.band = body.byte_1a;
     v.dead = world::shop(w).alive == 0;
@@ -227,7 +227,7 @@ class ProgramVisitHost final : public world::VisitHost {
 public:
     std::uint32_t now() override { return g.game.now(); }
     std::uint32_t current_time() override { return now_tick(); }
-    void entry_step() override {  // seg7:0x158e (review H3)
+    void entry_step() override {  // seg7:0x158e
         if (world::sprite_links(world::current()).entry_step) world::sprite_links(world::current()).entry_step();
     }
     void busy_wait(int ms) override { busy_ms(ms); }
@@ -243,10 +243,10 @@ public:
     // DGROUP:0x8f70, INI `QuickIntro` (formats.md), not bound here: its default, 0.
     int quick_intro() override { return 0; }
     // DGROUP:0x8ffc: the program's one Calibrate, so every Calibrate branch of the visit is the
-    // fast machine's (ADR 0001 decision 9, ruling R1 of M4 stage 6) [DESIGN].
+    // fast machine's (ADR 0001 decision 9) [DESIGN].
     int calibrate() override { return shell::kCalibrate; }
     int depth() override { return g.depth; }
-    int client_height() override { return g.area.h; }  // DGROUP:0x10 (M4 s6 PAD, binding 9)
+    int client_height() override { return g.area.h; }  // DGROUP:0x10
     bool limited() override { return g.edition.edition == 0; }
     void options_dialog() override;
     void body_chooser() override { visit_todo("the New Ship Body chooser of a dead ship (M8)", "seg10:0x82a2"); }
@@ -272,7 +272,7 @@ public:
         (void)x, (void)y;
         sx = sy = -1000;  // seg8:0x29ea: the next frame's view places the ship [OPEN]
     }
-    void watch_windows(int m) override { ::is::hud::watch_windows(m); }  // seg13:0x65f2(m) (WATCH binding 7)
+    void watch_windows(int m) override { ::is::hud::watch_windows(m); }  // seg13:0x65f2(m)
     void cursor_home() override { g.doors.input->move_pointer(g.start_cursor.x, g.area.h); }
     void music_back() override { is::sound::music(1, 1); }  // [OPEN: DGROUP:0x9220 = 2 gives 2]
     void message(int ship, int code) override { post_message(ship, 7, 0, code); }
@@ -351,7 +351,7 @@ desk::GdiDesk make_visit_desk_canvas() {
 }
 
 // State 6's hooks: the frame (seg7:0x18f's seg16:0xcfe(0), one per scheduler frame at every
-// phase: ruling R1 of M4 stage 6), the repaint (seg11:0xafe case 6: seg16:0xcfe(1)), the input
+// phase), the repaint (seg11:0xafe case 6: seg16:0xcfe(1)), the input
 // (seg11:0x785e: WM_KEYUP VK_ESCAPE with DGROUP:0x93a6 = 0 reaches seg16:0x638a(0, 0, 0, 1), and
 // any message with DGROUP:0x952c set seg16:0x614c) and the slots of world/visit.h [BYTES
 // seg7:0x18f seg11:0x16b6 seg11:0x787c seg11:0x788b seg11:0x789a-0x78a9].
@@ -365,7 +365,7 @@ void install_visit(app::App& app) {
                                               });
     visit.screen->lang = lang_text;
     visit.screen->limited = [] { return g.edition.edition == 0; };
-    // seg10:0x9526 for the landing scene (ISPACE.DLL ordinal 32, src/desk/scene_gdi.h) (M4 s6 SCENE).
+    // seg10:0x9526 for the landing scene (ISPACE.DLL ordinal 32, src/desk/scene_gdi.h).
     visit.screen->scene = [](int id, int W, int H) -> desk::Render {
         try {
             if (g.store) return desk::render_scene(*g.store, id, W, H, g.screen_cx, g.screen_cy, lang_text);
@@ -379,10 +379,9 @@ void install_visit(app::App& app) {
     };
     visit.screen->todo = visit_todo;
     // seg15:0x20ca's player ship, seg15:0x2a08's INI MainShip for a new body (20 bytes [BYTES
-    // seg15:0x2a39-0x2a50]) and the play height DGROUP:0x90ec of seg15:0x482e (M4 s6 PAD, binding 6).
+    // seg15:0x2a39-0x2a50]) and the play height DGROUP:0x90ec of seg15:0x482e.
     visit.screen->ship_look = visit_ship_look;
-    // The Hall of Justice's jet is seg15:0x20ca's player ship too (hall/hooks.h) (M5 s4
-    // integrate, HALL binding 4).
+    // The Hall of Justice's jet is seg15:0x20ca's player ship too (hall/hooks.h).
     g.hall->ship_look = visit_ship_look;
     visit.screen->main_ship_art = []() -> std::optional<gfx::LaunchShipArt> {
         const std::string n =
@@ -391,7 +390,7 @@ void install_visit(app::App& app) {
     };
     visit.screen->play_height = [] { return g.area.play_h; };
     // DGROUP:0x953f != 0 with DGROUP:0x9563 = 0: seg15:0x2a08 branch B's common part at the launch
-    // (review H2) [BYTES seg15:0x2ca3-0x2cbe].
+    // [BYTES seg15:0x2ca3-0x2cbe].
     visit.screen->wing_repair = [] {
         const world::Shop& s = world::shop(world::current());
         return s.wing != 0 && s.new_body == 0;
@@ -428,8 +427,7 @@ void install_visit(app::App& app) {
     };
     world::VisitLinks& l = world::visit_links(world::current());
     l.enter = [] {  // seg7:0x5fa-0x608
-        // DGROUP:0x9e5b / 0x9e5d live in the Shop, which AmbulanceState refers to (world/ambulance.h)
-        // (M4 s5, D-25).
+        // DGROUP:0x9e5b / 0x9e5d live in the Shop, which AmbulanceState refers to (world/ambulance.h).
         g.game.set(shell::kAmbulance);
         world::VisitCtx c = visit_ctx();
         world::visit_begin(c);
@@ -440,7 +438,7 @@ void install_visit(app::App& app) {
                                     w.restored, static_cast<std::int16_t>(g.edition.plus));
     };
     // seg14:0xd32's seg16:0x3784(i, 1) for the placement (roster.h purchase_pass), the one port
-    // of seg16:0x3784 (world/purchases.h) (M4 s3 fixer, review M1).
+    // of seg16:0x3784 (world/purchases.h).
     world::set_purchase_pass(world::current(), [](world::World& w, int ship, int mode) {
         if (mode == 1 && world::visit_links(w).wave_setup) return world::visit_links(w).wave_setup(ship);
         world::PurchaseCtx p{w, world::shop(w), world::missile_state(w).words, purchase_host(), w.player_game != 0,
@@ -449,7 +447,7 @@ void install_visit(app::App& app) {
     });
     // The ambulance's calls out (world/ambulance.h AmbulanceLinks) that the HUD answers: the
     // purchases of seg16:0x872 (seg16:0x3784(DGROUP:0x952e, 0)), seg3:0x6ec, seg11:0x2f8c, the
-    // sounds and the sprite (M4 s3 fixer, review H2 / H6).
+    // sounds and the sprite.
     world::AmbulanceLinks& al = world::ambulance_links(world::current());
     al.purchases = [](int ship, int mode) {
         world::World& w = world::current();

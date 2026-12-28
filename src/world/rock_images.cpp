@@ -1,4 +1,4 @@
-// seg10:0x3a2e, the rock images (rock_images.h). (M3 s2 fixer)
+// seg10:0x3a2e, the rock images (rock_images.h).
 #include "world/rock_images.h"
 
 #include "world/shots.h"
@@ -59,7 +59,7 @@ void build_rocks(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks
     out.delete_image(rocks);
     // seg10:0x6308(7), (6), (9), (8), each (k, -1, -1, -1) [BYTES seg10:0x3e5c-0x3e95]: at Size 2
     // slot 9 (8) takes slot 7's (6's) unscaled image with DGROUP:0x740 = 1 and the calls for 9
-    // and 8 return at once (rescale.h) (M4 s8 SIZE-SITES).
+    // and 8 return at once (rescale.h).
     for (const int k : {kSlotRockBig, kSlotRockMaskBig, kSlotRockSmall, kSlotRockMaskSmall})
         rescale_image(out, images, k, kDcNone, -1, size_level, small_rocks_aliased);
 }
@@ -98,16 +98,16 @@ void build_wave_images(World& w, Blitter& out, ImageSlotTable& images, std::int1
                        std::int16_t enhance, int size_level) {
     // At 8 bpp and above the chain runs seg10:0x5102 (the explosion images, slots 10 and 11)
     // before seg10:0x3a2e (shell.md "Wave set-up", the graphics chain) [BYTES seg9:0x267e
-    // seg9:0x26cd] (M4 s1 DEATH).
+    // seg9:0x26cd].
     build_effect_images(out, images, enhance, size_level);
     // seg10:0x5202, the smoke strip (slot 12), right after seg10:0x5102 at 8 bpp [BYTES
-    // seg9:0x2696] (smoke.h) (M4 s5 EFFECTS).
+    // seg9:0x2696] (smoke.h).
     build_smoke_image(out, images, size_level);
     build_rocks(out, images, small_rocks_aliased, size_level);
     build_gate_images(out, images, wave_graphics(w), size_level);  // seg9:0x26e5 [BYTES seg9:0x26e5]
     create_wave_brushes(out, wave_graphics(w));
     // seg10:0x4b2e's 20 brushes DGROUP:0x576c for the sparks (effects.h) [BYTES
-    // seg10:0x4c0b-0x4d16] (M4 s5 EFFECTS).
+    // seg10:0x4c0b-0x4d16].
     create_effect_brushes(out, effect_state(w));
 }
 
@@ -168,8 +168,8 @@ void build_gate_images(Blitter& out, ImageSlotTable& images, WaveGraphics& wg, i
     // seg10:0x4288].
     wg.gate_dc = slot(kSlotGate);
     // The copy a previous build left (the rescale's reload path and the load's DGROUP:0x92e2 free
-    // build the gate images again) is the port's own: dropped before the new load (M4 s8 fixer,
-    // review L6) [DESIGN].
+    // build the gate images again) is the port's own: dropped before the new load
+    // [DESIGN].
     if (wg.out_sign != kDcNone) out.delete_image(wg.out_sign);
     wg.out_sign = out.load_bitmap("OUT_SIGN");
     out.bit_blt(slot(kSlotGate), g + 2, g + 10, kOutSignW, kOutSignH, wg.out_sign, kOutSignW, 0,
@@ -177,7 +177,7 @@ void build_gate_images(Blitter& out, ImageSlotTable& images, WaveGraphics& wg, i
     out.bit_blt(slot(kSlotGate), 2 * (g + 3) + c, g + 10, kOutSignW, kOutSignH, wg.out_sign,
                 kOutSignW, 0, kSrcCopy);
     // seg10:0x6308(1, -1, -1, -1), seg10:0x6308(2, -1, -1, -1) [BYTES seg10:0x42c6-0x42e1]; the
-    // flag word is untouched for these slots (M4 s8 SIZE-SITES).
+    // flag word is untouched for these slots.
     std::int16_t small_rocks_aliased = 0;
     rescale_image(out, images, kSlotGate, kDcNone, -1, size_level, small_rocks_aliased);
     rescale_image(out, images, kSlotGateMask, kDcNone, -1, size_level, small_rocks_aliased);
@@ -221,7 +221,7 @@ void refresh_shot_brushes(World& w, Blitter& out) {
     }
 }
 
-// ---- seg10:0x533a (M4 s2 MISSILE)
+// ---- seg10:0x533a
 
 WeaponSlotChoice weapon_image_slot(WeaponWords& words, const ImageSlotTable& images, Pools& pools,
                                    int w) {

@@ -115,7 +115,7 @@ FlameBitmap flame_bitmap_for(const fmt::Dib& flame, PaletteManager& pm, PalHandl
 // the vertical flip, k + 8 the 180-degree turn and 16 - k the horizontal flip of k [BYTES
 // seg10:0x70a4-0x72a7]. The copies StretchBlt cells of s = ordinal 18's cell to f; at Size 1
 // (f = 9 = s) they are exact. At other sizes seg10:0x7032 first rescales the bitmap
-// (gfx/ship_quick.h rescaled_flame_bitmap), so the copies take cells of f = s (M4 s8 SIZE-SITES).
+// (gfx/ship_quick.h rescaled_flame_bitmap), so the copies take cells of f = s.
 struct FlameHeadings {
     int f = 0;
     int width = 0, height = 0;  // 16 f x 2 f

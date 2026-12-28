@@ -1,8 +1,7 @@
 // Where a defender and a virus show outside the play area: their pictures and texts in the target
 // display and the watch window (seg13:0x5c22 cases 2 and 9, seg3:0xf4's pool-2 and pool-9 texts).
 // The defender's draw in the play area, both sites of the pool-2 mover seg8:0x8256, is
-// world/defender_mover.h's (draw, draw_defender) (M5 s5 fixer, review L3: one port of the draw).
-// M5 stage 5, track PICTURES.
+// world/defender_mover.h's (draw, draw_defender).
 //
 // Portable, no Win32.
 #pragma once

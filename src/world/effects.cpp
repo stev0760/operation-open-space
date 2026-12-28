@@ -52,7 +52,7 @@ void build_effect_images(Blitter& out, ImageSlotTable& images, std::int16_t enha
     // i = 0: slot 10, #170, mode 2 with `Enhance` else 0, arg 1 [BYTES seg10:0x51de-0x51f6
     // seg10:0x5128 seg10:0x512d]; i = 1: slot 11, #175 (0, -1) [BYTES seg10:0x513a-0x5149]. Each
     // load is followed by seg10:0x6308(slot, -1, -1, -1) [BYTES seg10:0x51b9-0x51c6], whose flag
-    // word DGROUP:0x740 these slots never set (M4 s8 SIZE-SITES).
+    // word DGROUP:0x740 these slots never set.
     std::int16_t small_rocks_aliased = 0;
     if (images[ix(kSlotExplosion)] == kDcNone) {  // [BYTES seg10:0x5163]
         images[ix(kSlotExplosion)] = out.load_graphic(kGraphicExplosion, enhance != 0 ? 2 : 0, 1);
@@ -173,7 +173,7 @@ void effect_frame(EffectCtx& c, int k) {
     }
 }
 
-// ---- the piece branch (M4 s5 EFFECTS)
+// ---- the piece branch
 
 int piece_index(int e, int i, int j) {
     if (e < 0 || e >= kPieceEntries || i < 0 || i >= kPieceGrid || j < 0 || j >= kPieceGrid) return -1;
@@ -442,7 +442,7 @@ void blast(EffectCtx& c, int k) {
             }
             if (c.collider_pool) *c.collider_pool = sp;  // [BYTES seg8:0x5b7c-0x5b85]
             if (c.collider_rec) *c.collider_rec = sr;
-            // DGROUP:0xb0c, the dispatcher's word (M4 s4 fixer, C006, C084) [BYTES seg8:0x5b88
+            // DGROUP:0xb0c, the dispatcher's word [BYTES seg8:0x5b88
             // seg8:0x5b92 seg8:0x5b99].
             if (c.hit_alerts) *c.hit_alerts = 1;
             if (c.hit_alerts && e.frame != 0) *c.hit_alerts = 0;
@@ -629,7 +629,7 @@ void object_destroyed(EffectCtx& c, int pool, int rec) {
     c.host.sound(0x45, pool, rec, 1);            // [BYTES seg12:0x2b0d]
 }
 
-// ---- seg7:0x2e02 (M4 s3 FUEL)
+// ---- seg7:0x2e02
 
 void pickup_destroyed(CollideCtx& x, int pool, int rec) {
     World& w = x.w;

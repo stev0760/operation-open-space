@@ -122,8 +122,8 @@ int Briefing::enter(shell::GameState& s, const Setup& setup) {
     if (id != 0) {
         text = cut_at_nul(h_.page(id), 0xffff);
     } else {
-        // seg9:0x91b0 reads the wave set-up's counts (Setup::generated, from the World) (M4 s4
-        // fixer B) and names a hazard slot's pool-8 record through %D type 8 (Setup::hazards).
+        // seg9:0x91b0 reads the wave set-up's counts (Setup::generated, from the World)
+        // and names a hazard slot's pool-8 record through %D type 8 (Setup::hazards).
         text = generated_text(h_, generated_plan(setup.generated), nullptr, &setup.hazards);
         if (text.size() > 1999) text.resize(1999);  // the 2000-byte block DGROUP:0x93a8
     }

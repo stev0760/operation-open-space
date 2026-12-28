@@ -1,5 +1,5 @@
 // The message dispatcher seg3:0x6ec for the damage, death and repair codes (src/hud/messages.h)
-// and the message display's pool-7 picture (src/hud/target.h plan_cell), M4 stage 1 SCREENS.
+// and the message display's pool-7 picture (src/hud/target.h plan_cell).
 #include <map>
 #include <string>
 #include <vector>
@@ -214,7 +214,7 @@ TEST_CASE("hud messages: the head's filters, the end times and sender -1") {
     dispatch_message(s, h, 0, 2, 0, 82);
     CHECK(h.end == 15000u);
     CHECK(s.last_code == 82);
-    dispatch_message(s, h, 0, 7, 0, 4);  // a case the port does not carry (seg3:0xbee; code 5 is M5 s4's)
+    dispatch_message(s, h, 0, 7, 0, 4);  // a case the port does not carry (seg3:0xbee; code 5 is a command's reply)
     CHECK(h.todos == std::vector<int>{4});
 }
 

@@ -27,7 +27,7 @@ constexpr const wchar_t* kLevClass = L"LevClass";
 constexpr int kPreviewId = 100;
 
 // The dialog being created: the owner-draw lists send WM_MEASUREITEM before WM_INITDIALOG
-// hands the procedure its object (M4 s3 VISIT) [DESIGN].
+// hands the procedure its object [DESIGN].
 thread_local Dialog* g_creating = nullptr;
 
 INT_PTR CALLBACK dialog_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -124,8 +124,8 @@ void paint_slot_window(HWND h, const ShipBitmap* slot) {
 // GetDC, never an InvalidateRect of the LevClass window, so its frame is drawn only at its own
 // WM_PAINT [BYTES ISPACE.DLL seg10:0x2b2c seg10:0x2be3 seg10:0x2c38 seg10:0x2c57 seg10:0x2c5b].
 // Repainting the whole window put the frame back over the description edit 330's text where the
-// two overlap (dialog x 97..99), which the oracle leaves to the edit's last paint (M4 s5, triage
-// M-4; work/world/m4s4/accept/save.md item 7) [ORACLE core-0003].
+// two overlap (dialog x 97..99), which the oracle leaves to the edit's last paint
+// (work/world/m4s4/accept/save.md item 7) [ORACLE core-0003].
 void repaint_slot(HWND dialog, const ShipBitmap* slot) {
     if (HWND p = GetDlgItem(dialog, kPreviewId)) paint_slot_window(p, slot);
 }
@@ -515,8 +515,8 @@ void RestoreGame::fill(int index) {  // ISPACE.DLL seg10:0x1a80
     set_text(269, std::to_string(h->score));  // ltoa
     // Edit 330: INSPACE.EXE export 13 (seg10:0xa118) formats strings 3000-3002 (and 3027 with the
     // Online Help window open: DGROUP:0x9460 = 0 at the title, so never here) from the header
-    // (briefing/save_text.h restore_description) [BYTES seg10:0xa118-0xa321] (M4 s3 fixer,
-    // SAVE request 2; s3-save.md correction 8).
+    // (briefing/save_text.h restore_description) [BYTES seg10:0xa118-0xa321]
+    // (s3-save.md correction 8).
     if (bytes.size() >= kSaveHeaderRead)
         set_text(330, briefing::restore_description(bytes.data(), std::string(), [this](int id) { return lang(id); },
                                                     false));
@@ -560,7 +560,7 @@ std::vector<NewGame::Drive> NewGame::system_drives() {
 
 std::vector<NewGame::Drive> NewGame::drives_from(nav::Fs& fs,
                                                  const std::function<void(const std::string&)>& log) {
-    // C: to Z: [BYTES ISPACE.DLL seg10:0x20b1] under ADR 0012 decision 2 (M3 s1 fixer): the
+    // C: to Z: [BYTES ISPACE.DLL seg10:0x20b1] under ADR 0012 decision 2: the
     // original's _chdrive and its save and restore of the current drive [BYTES ISPACE.DLL
     // seg10:0x207d seg10:0x2110 seg10:0x223c] are not reproduced; a rootless drive is skipped as
     // a failed _chdrive is. Fixed, removable, CD-ROM and RAM drives get the volume-label

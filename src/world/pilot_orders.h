@@ -1,12 +1,11 @@
-// The computer pilot's orders and reactions (M5 stage 3 part B, fixer): the order executor
+// The computer pilot's orders and reactions: the order executor
 // seg13:0x6900 with the Enforcers' seg13:0xa6bc, the revenge recall seg4:0x702e, the cloak and
 // shield decision seg4:0x79ae and the reaction word seg4:0x8346 with its defenders' order
-// seg13:0x9a18. Read from the listings for the fix (work/world/m5s3/fix-report.md, "Readings no
-// verifier has checked", which gives each routine's reading with its addresses); the review's
-// findings M1-M4 (work/world/m5s3/review.md).
+// seg13:0x9a18. Read from the listings (work/world/m5s3/fix-report.md, "Readings no
+// verifier has checked", which gives each routine's reading with its addresses).
 //
-// Widths are the original's (records.h helpers); the routines draw rand() in the order written
-// (ruling R1). The law's arrest branch seg13:0xa98a-0xac34 (M5 stage 4 part B, track LAW) follows
+// Widths are the original's (records.h helpers); the routines draw rand() in the order written.
+// The law's arrest branch seg13:0xa98a-0xac34 follows
 // docs/re/law.md "The Enforcer's executor" step 4 (work/analysis/m5/s4-crime.md section 4 with
 // s4-crime-verify.md claims 41-49); the Strategy player's activity text of seg13:0x69ad-0x69e0
 // is M8's.

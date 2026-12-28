@@ -64,7 +64,7 @@ public:
     // id: authored for Windows, the dual-mode MPC layout of channels 1-10 extended level and
     // 13-16 base level) [REF Microsoft MPC authoring guidelines]. The four ship-disk files carry
     // it once, in track 0 at file offset 23 [BYTES MAIN.MID] [BYTES RACE.MID] [BYTES ANTHEM.MID]
-    // [BYTES DEMON.MID] (M7 s2b fixer).
+    // [BYTES DEMON.MID].
     bool microsoft_authored() const { return microsoft_authored_; }
 
 private:
@@ -77,7 +77,7 @@ private:
     bool microsoft_authored_ = false;
 };
 
-// Whether the port's MIDI player leaves `e` out (M7 s2b fixer): in a Microsoft-authored
+// Whether the port's MIDI player leaves `e` out: in a Microsoft-authored
 // (dual-mode) file, the channel messages of MIDI channels 11-16, so the synth plays the
 // extended level (channels 1-10, drums on 10) once instead of both levels on top of each other
 // with channel 16's drums as melodic notes. [DESIGN] The extended level fits the Windows 9x Fat

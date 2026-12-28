@@ -1,5 +1,5 @@
-// The violence score DGROUP:0x9432 and its 10-second decay seg7:0x2128 (M4 stage 5, track ICONS,
-// triage M-2; work/analysis/m4/s5-icons.md section 3 with s5-icons-verify.md claims 39-44).
+// The violence score DGROUP:0x9432 and its 10-second decay seg7:0x2128
+// (work/analysis/m4/s5-icons.md section 3 with s5-icons-verify.md claims 39-44).
 //
 // [MANUAL Dealing With Other Ships]: "If you are violent, the game responds with violence, but
 // if you don't try to kill anyone, the game gets less violent." The player's shots, weapon uses,

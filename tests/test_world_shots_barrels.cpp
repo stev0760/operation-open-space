@@ -1,4 +1,4 @@
-// M4 stage 5, track WEAPONS (src/world/shots.h): DOUBLE GUNS' two barrels from seg14:0x11a8's
+// src/world/shots.h: DOUBLE GUNS' two barrels from seg14:0x11a8's
 // design tail and seg10:0x1502 (work/analysis/m4/s5-weapons.md 8, verified claims 42-48), and the
 // seam-fix stack word of seg8:0x6f3c (sections 7 and 9.5, verified claims 32-40 and 49). The
 // heading-3 entries differ by core-0006's (11, 27) between the two trails [ORACLE core-0006].

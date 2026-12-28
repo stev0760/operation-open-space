@@ -37,8 +37,7 @@ void IconImages::draw(const world::IconPlan& p) {
                 if (crack) crack(q);
             } else {
                 // The briefing's strip rescale plan of seg9:0x5dae (world::IconStripRescalePlan
-                // once icon_effects.h holds it): strip_rescale [BYTES seg9:0x5da6-0x5db3] (M4 s8
-                // SIZE-SITES).
+                // once icon_effects.h holds it): strip_rescale [BYTES seg9:0x5da6-0x5db3].
                 strip_rescale(q.level);
             }
         },

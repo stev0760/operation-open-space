@@ -246,7 +246,7 @@ TEST_CASE("desk in state 6: without the pad DC y0 keeps seg15:0xcb0's descent en
 
 TEST_CASE("desk in state 6: the launch from phase 61 to phase 64 at 72 frames per second") {
     // Phase 61's 1550 ms, phase 63's step 5 to 6 (950 ms), 7 (0x1c) and the rise's 120 step-7
-    // calls at the screen pace (ruling R1): 0x1c to 0x15 = 120 frames of 1000/72 ms.
+    // calls at the screen pace: 0x1c to 0x15 = 120 frames of 1000/72 ms.
     Canvas6 cv;
     Host6 h;
     Desk d(cv, h);

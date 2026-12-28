@@ -212,7 +212,7 @@ public:
         out.obj.extent = 256;
         return true;
     }
-    bool gate_ = false;  // Host::gate_picture's answer (M4 s4 fixer B)
+    bool gate_ = false;  // Host::gate_picture's answer
     bool gate_picture() override {
         trace.push_back("gate500");
         return gate_;

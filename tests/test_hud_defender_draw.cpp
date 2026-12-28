@@ -1,6 +1,6 @@
 // The defender and the virus outside the play area (src/hud/defender_draw.h: seg13:0x5c22 cases 2
 // and 9, seg3:0xf4's texts) and the menu refresh (src/hud/defender_menu.h). The play area's draw
-// is tests/test_world_defender_mover.cpp's (M5 s5 fixer, review L3). M5 stage 5, track PICTURES.
+// is tests/test_world_defender_mover.cpp's.
 #include <array>
 #include <cstdint>
 #include <vector>

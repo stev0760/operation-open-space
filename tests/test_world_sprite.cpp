@@ -374,7 +374,7 @@ TEST_CASE("sprite: the GDI blitter's image of no size is one pixel") {
 
 #ifdef _WIN32
 // The pass's SelectClipRgn(DGROUP:0x13dc, DGROUP:0x12) on the wave's blits, and the HUD's own
-// window DC id outside it [DESIGN ADR 0013] (M3 s2 fixer).
+// window DC id outside it [DESIGN ADR 0013].
 TEST_CASE("sprite: the GDI blitter clips the wave's window draws, not the HUD's") {
     is::gfx::Gfx gfx(nullptr);
     gfx.set_client_size(64, 48, 1);

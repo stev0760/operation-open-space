@@ -39,7 +39,7 @@ using app::g;
 
 namespace {
 
-// ---- seg14:0x0's program side (world/roster_build.h RosterHost), M5 s3 integrate
+// ---- seg14:0x0's program side (world/roster_build.h RosterHost)
 //
 // The wave's ships are built by build_wave_roster (seg14:0x0) on this host: MASTER.SHP and
 // MASTER.BOD from the ship path (seg14:0x3eda), rand(), the INI keys, the image slots 0x28 + j

@@ -5,7 +5,7 @@
 // fix of player_sheet.cpp (a gap word of 100 reaches ordinal 2 as 0), and the golden: each class's
 // sheet built from the game's graphics and compared pixel for pixel with the reference cells of
 // work/analysis/m5/s6-img-ref/ and the cells cut from hazards-0002's play area (skips without
-// IS_ORIGINAL_DIR or the bulk). M5 stage 6, track IMAGES.
+// IS_ORIGINAL_DIR or the bulk).
 #include <algorithm>
 #include <array>
 #include <cstdint>

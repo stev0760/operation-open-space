@@ -1,4 +1,4 @@
-// M4 stage 2, track DISPLAY: seg11:0x2ff6's composed weapon picture (src/hud/weapons.h
+// seg11:0x2ff6's composed weapon picture (src/hud/weapons.h
 // weapon_picture, compose_weapon_picture), the selection seg11:0xadf0 / seg11:0xae94 and the
 // weapon keys of seg11:0x6b64 (weapon_key). work/analysis/m4/s2-display.md with its -verify.md.
 #include <array>

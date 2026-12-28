@@ -1,4 +1,4 @@
-// The defenders' mover seg8:0x8256 and their shot seg8:0x90fa (M5 stage 5, track MOVER):
+// The defenders' mover seg8:0x8256 and their shot seg8:0x90fa:
 // src/world/defender_mover.h against numbers worked from the listing (docs/re/defenders.md
 // section 3; work/analysis/m5/s5-defenders.md with s5-defenders-verify.md) and the entry words
 // ships-0006 watched every 20 ms [ORACLE ships-0006]: the launch's first frames of two
@@ -894,7 +894,7 @@ TEST_CASE("defender mover: the draw's source cell and brush [BYTES seg8:0x88c8-0
 }
 
 TEST_CASE("defender mover: a brush index past the 20 of DGROUP:0x576c selects none [BYTES seg8:0x84a2-0x84ac] [DESIGN ADR 0016 decision 2]") {
-    // Moved from the HUD's copy of the draw (M5 s5 fixer, review L3): state 15 with DGROUP:0xb6a
+    // Moved from the HUD's copy of the draw: state 15 with DGROUP:0xb6a
     // = 5 (never reached in play: the stored states are 0, 5, 10, 15 and the offset stays 0 ... 4)
     // gives index 20; the link gets -1, a red row index 19 is passed as it is.
     Rig r;

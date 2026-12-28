@@ -12,7 +12,7 @@ namespace {
 
 // The design team word DGROUP:0x970a + 0xad·(ship word +0x4e) (`imul ..., 0xad; cmp [... +
 // 0x970a], 7`) [BYTES seg12:0x240a-0x2410 seg12:0x249e-0x24aa], read in its one home (roster_build.h
-// design_team, World::design_ratings) (M5 s4 LAW). A ship index outside the table, which the
+// design_team, World::design_ratings). A ship index outside the table, which the
 // holder word +0x34 of step 8 can name, reads 0 [DESIGN ADR 0016 decision 2].
 std::int16_t team_of(GateExitCtx& c, int ship) {
     if (!ship_ok(ship)) {

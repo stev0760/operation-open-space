@@ -48,7 +48,7 @@ namespace is::hud {
 
 using app::g;
 
-// ---- the player's sheet (world/player_sheet.h), M5 s1 SPRITE
+// ---- the player's sheet (world/player_sheet.h)
 
 // The renderer seg14:0x11a8 reaches through ordinal 2: ISPACE.DLL seg6:0x11c as the render
 // track ports it (src/gfx/ship_sheet.h ship_sheet_for) on the game palette DGROUP:0x920e, its
@@ -94,7 +94,7 @@ bool render_sheet(const world::SheetRequest& req, world::SheetPixels& px) {
 }
 
 // seg10:0x7328's ordinal 17 (gfx/ship_quick.h quick_cells_for) on the game palette DGROUP:0x920e,
-// for world/player_sheet.h shield_render (M4 s5 SHEET). A body from a .DIB file is [OPEN].
+// for world/player_sheet.h shield_render. A body from a .DIB file is [OPEN].
 bool render_quick(const world::QuickRequest& q, gfx::QuickCells& cells) {
     if (!g.store || !g.gfx) return false;
     if (q.graphic_id == fmt::kBodyBitmapFromFile) {
@@ -115,8 +115,8 @@ bool render_quick(const world::QuickRequest& q, gfx::QuickCells& cells) {
 // The weapon words DGROUP:0x2f54 the wave reads and writes (world/missile.h MissileState::words):
 // seg10:0x1fb2's table for the edition DGROUP:0x920c (hud/weapons.h fill_weapon_words), copied
 // in whole when the edition changes, so seg10:0x533a's run-time W(w)-4 stays between the sheet
-// builds [DESIGN: one mutable copy, M4 s2 fixer]. The cache starts empty: the registered
-// edition is -1 (M4 s5, triage S3-10).
+// builds [DESIGN: one mutable copy]. The cache starts empty: the registered
+// edition is -1.
 void fill_weapon_words(const world::World& wd) {
     if (!hud::fill_weapon_words(wd.edition, world::missile_state(world::current()).words,
                                 wave_drawing().words_edition))
@@ -133,8 +133,8 @@ void fill_weapon_words(const world::World& wd) {
 // nothing [DESIGN ADR 0016 decision 1]. The
 // original overwrites DGROUP:0x39e8[k]; the port frees the image it held [DESIGN].
 // seg10:0x6308(k, -1, -1, -1) [BYTES seg10:0x463a] runs in player_sheet.cpp load_weapon_sheet
-// after this renderer (M4 s8 SIZE-SITES). player_sheet.h load_weapon_sheet calls it as its
-// Anim4Renderer (M4 s5 WEAPONS).
+// after this renderer. player_sheet.h load_weapon_sheet calls it as its
+// Anim4Renderer.
 world::DcId anim4_sheet(int k, int pool, int id, int n) {
     if (!wave_ready() || k < 0 || k >= world::kImageSlots) return world::kDcNone;
     WaveDrawing& wave = wave_drawing();
@@ -160,7 +160,7 @@ world::DcId anim4_sheet(int k, int pool, int id, int n) {
 void weapon_image(int wpn) {
     if (!wave_ready()) return;
     WaveDrawing& wave = wave_drawing();
-    const int quick = world::quick_word(world::current());  // DGROUP:0x931e (world/rescale.h) (M4 s8 integrate)
+    const int quick = world::quick_word(world::current());  // DGROUP:0x931e (world/rescale.h)
     const bool loaded = world::load_weapon_sheet(world::current(), *wave.blit, wave.images, world::current().pools,
                                                  world::missile_state(world::current()).words, wpn,
                                                  world::weapon_sheet_sel(quick, g.game.state(), world::current().frames),
@@ -172,9 +172,9 @@ void weapon_image(int wpn) {
 // seg10:0x18b0 on the program's image table (world/hazard_images.h). The selector is S3's test,
 // the same as seg10:0x533a's (player_sheet.h weapon_sheet_sel): INI `Quick` = 2 at the placement
 // (state 3), 0 in the rescale, which clears `Quick` for its pass [BYTES seg10:0x1997-0x19c8
-// seg10:0x9a50-0x9a56] (M5 s6 IMAGES).
+// seg10:0x9a50-0x9a56].
 // With no drawing side yet nothing is built and the placement keeps the entry's word, as with no
-// hook [DESIGN] (review L1).
+// hook [DESIGN].
 std::optional<std::int16_t> hazard_image(world::World& wd, const world::HazardImageRequest& r) {
     if (!wave_ready()) return std::nullopt;
     WaveDrawing& wave = wave_drawing();
@@ -220,12 +220,12 @@ void build_player_sheet(world::World& wd) {
     // Ship byte +0xe9 (the body's Shield bit) comes from the ship set-up's apply_flight_design
     // [BYTES seg14:0x21f2 seg14:0x21f6].
     req.mode = world::sheet_mode(s.has_flame, s.has_shield);
-    const int quick = world::quick_word(wd);  // DGROUP:0x931e (world/rescale.h) (M4 s8 integrate)
+    const int quick = world::quick_word(wd);  // DGROUP:0x931e (world/rescale.h)
     req.sel = world::sheet_sel(quick, g.game.state(), wd.frames, i, wd.player);
     req.scale = world::sheet_scale_flag(wd.size, 0, req.sel);
     req.size_level = wd.size;
     // seg16:0x3468(i, 3) builds the sheet only under seg14:0xd1a's test and its own early return
-    // (world.md Ship sheets, Path; C067) (M4 s4 fixer): a later wave without seg14:0x0's local
+    // (world.md Ship sheets, Path; C067): a later wave without seg14:0x0's local
     // flag keeps the old sheet in the slot, and seg14:0x0's +0x5b and flame strip then read that
     // sheet, here the pixels of its last build [DESIGN].
     world::SheetBuild& last = wave.last_build;
@@ -241,13 +241,13 @@ void build_player_sheet(world::World& wd) {
     } else {
         b = last;
         // The sheet as drawn, its flame pastes and wing cuts included (world/player_sheet.h
-        // sheet_copy), for seg14:0x0's flame strip (M4 s5 SHEET) [DESIGN].
+        // sheet_copy), for seg14:0x0's flame strip [DESIGN].
         if (const world::SheetPixels* c = world::sheet_copy(wd, i)) b.pixels = *c;
         o.src_dc = static_cast<std::int16_t>(wave.images[static_cast<std::size_t>(req.slot)]);  // the slot's DC
         app::log("hud: seg16:0x3468 keeps ship " + std::to_string(i) + "'s sheet (wave " + std::to_string(wd.wave) + ")");
     }
     // seg14:0x11a8's tail after every build path: the launched weapons' images seg10:0x533a
-    // into slots 0x30 ... 0x38 and W(w)-4 [BYTES seg14:0x13f3-0x1425] (M4 s2 fixer). The port
+    // into slots 0x30 ... 0x38 and W(w)-4 [BYTES seg14:0x13f3-0x1425]. The port
     // runs it at every placement, also when the sheet is kept, so a later wave has the images
     // of the roster's weapons [DESIGN] [OPEN: which path builds them in the original then].
 
@@ -263,8 +263,7 @@ void build_player_sheet(world::World& wd) {
         // seg10:0x5c42 + seg10:0x5d3c(i) [BYTES seg14:0xc7e seg10:0x5c80 seg10:0x7041-0x7051].
         // Design word +0x04 (DGROUP:0x96d6 + 0xad·n), seg14:0x0's store from BOD +0x19 and the raw
         // side [bp - 0x24], one more at Size 0 for an odd side [BYTES seg14:0xbb5-0xbc2
-        // seg14:0xc42-0xc68], which the rescale's tail rewrites (rescale.h flame_radius_of) (M4 s8
-        // integrate).
+        // seg14:0xc42-0xc68], which the rescale's tail rewrites (rescale.h flame_radius_of).
         {
             const std::int16_t side24 = (wd.size == 0 && (b.side & 1) != 0) ? static_cast<std::int16_t>(b.side + 1)
                                                                             : static_cast<std::int16_t>(b.side);
@@ -287,7 +286,7 @@ void build_player_sheet(world::World& wd) {
             app::log(std::string("hud: flame strip: ") + x.what());
         }
         // The sheet's cell against seg14:0x0's size step of the object's words [BYTES
-        // seg14:0xbb5-0xbc5] (M4 s8 SIZE-SITES).
+        // seg14:0xbb5-0xbc5].
         const bool odd0 = wd.size == 0 && (b.side & 1) != 0;
         const int cell = world::size_scaled(static_cast<std::int16_t>(b.side + (odd0 ? 1 : 0)), wd.size);
         const int cell_gap = world::size_scaled(static_cast<std::int16_t>(b.gap - (odd0 ? 1 : 0)), wd.size);
@@ -308,8 +307,7 @@ void build_player_sheet(world::World& wd) {
 // picture draw their cells from (ambulance.cpp seg16:0xa2's head, hud/target.cpp). An empty slot
 // gets the renderer's strip (ordinal 2 into a CreateCompatibleDC) and then seg10:0x6308(5, -1, -1,
 // -1) at DGROUP:0x9156; a slot that holds an image returns at once, rescale included [BYTES
-// seg10:0x39b2-0x39b7 seg10:0x39dc-0x3a12 seg10:0x3a15-0x3a24] (shell.md "Strip") (M4 s3 fixer,
-// review M7; M4 s8 fixer, review H2).
+// seg10:0x39b2-0x39b7 seg10:0x39dc-0x3a12 seg10:0x3a15-0x3a24] (shell.md "Strip").
 void make_logo_strip() {
     WaveDrawing& wave = wave_drawing();
     if (!wave_ready() || wave.images[5] != world::kDcNone) return;
@@ -321,8 +319,8 @@ void make_logo_strip() {
 }
 
 // seg10:0x464a, image slot 0 (DGROUP:0x39e8): BITMAP DEF built into the 16-heading sheet
-// (gfx/def_sheet.h), then seg10:0x6308(0, -1, -1, -1) at DGROUP:0x9156 [BYTES seg10:0x464a-0x49d3]
-// (M5 s5). Both callers find the slot empty (the load tests it, the rescale frees it).
+// (gfx/def_sheet.h), then seg10:0x6308(0, -1, -1, -1) at DGROUP:0x9156 [BYTES seg10:0x464a-0x49d3].
+// Both callers find the slot empty (the load tests it, the rescale frees it).
 void make_def_image() {
     WaveDrawing& wave = wave_drawing();
     if (!wave_ready() || !g.store || wave.images[0] != world::kDcNone) return;
@@ -341,7 +339,7 @@ void make_def_image() {
 }
 
 // seg10:0x58ce(1), image slot 0x16 (DGROUP:0x3a14): the nine virus cells (world/viruses.h
-// build_virus_cells) [BYTES seg10:0x58ce-0x5b2f] (M5 s5).
+// build_virus_cells) [BYTES seg10:0x58ce-0x5b2f].
 void make_virus_cells() {
     WaveDrawing& wave = wave_drawing();
     if (wave_ready()) world::build_virus_cells(*wave.blit, wave.images, enhance_word(), world::current().size);
@@ -351,26 +349,25 @@ void load_wave_resources() {
     if (!wave_ready()) return;
     WaveDrawing& wave = wave_drawing();
     // seg9:0x26f6's seg10:0x565a (the fuel tank, slot 4) and seg9:0x2733's seg10:0x42ee (the
-    // pods, slot 0x1d) [BYTES seg9:0x26f6 seg9:0x2733] (M4 s3 FUEL).
+    // pods, slot 0x1d) [BYTES seg9:0x26f6 seg9:0x2733].
     world::build_tank_image(*wave.blit, wave.images, world::current().meal, wave.tank_made_for, world::current().size);
     world::build_pod_image(*wave.blit, wave.images, world::current().size);
     // seg9:0x2665's seg10:0x39a8(1), only while slot 12 (DGROUP:0x3a00) is empty, before the
     // smoke strip fills it [BYTES seg9:0x265c-0x266a].
     if (wave.images[12] == world::kDcNone) make_logo_strip();
     // seg9:0x22b4's graphics chain: the rock images seg10:0x3a2e, the gate images seg10:0x3ea2
-    // (seg9:0x26e5) and the wave's brushes [BYTES seg9:0x22b4 seg9:0x26e5] (M3 s4 fixer, review
-    // H1).
+    // (seg9:0x26e5) and the wave's brushes [BYTES seg9:0x22b4 seg9:0x26e5].
     world::build_wave_images(world::current(), *wave.blit, wave.images, world::current().small_rocks_aliased,
                              enhance_word(), world::current().size);
     // seg9:0x26a7-0x26b5: seg10:0x464a when DGROUP:0x932e != 0 and slot 0 is empty; seg9:0x2707-
-    // 0x2710: seg10:0x58ce(1) when DGROUP:0x9418 != 0 (M5 s5). Each load runs them as well
+    // 0x2710: seg10:0x58ce(1) when DGROUP:0x9418 != 0. Each load runs them as well
     // (wave_win32.cpp bind_placement, world/hooks.h on_load_graphics); this call covers seg10:0x0's load
     // when it ran before the HUD's images were ready, and builds nothing twice (the slot-0 test,
     // seg10:0x58ce's own DGROUP:0x3a14 test with DGROUP:0x9130 = 0).
     if (world::current().pool2_units != 0 && wave.images[0] == world::kDcNone) make_def_image();
     if (world::current().pools.in_use(world::kPool9) != 0) make_virus_cells();
     // seg10:0x4b2e's tail, the rope pens DGROUP:0x3b44 ... 0x3b4a, and seg9:0x2722's
-    // seg10:0x561a, the hook sheet IGRAPHIC 180 into image slot 3 (world/tether.h) (M4 s7 TETHER).
+    // seg10:0x561a, the hook sheet IGRAPHIC 180 into image slot 3 (world/tether.h).
     world::make_rope_pens(*wave.blit, world::tether_state(world::current()));
     world::load_hook_sheet(*wave.blit, wave.images, world::current().pools, world::current().size, render_sheet);
     // seg11:0x0's radar part: DGROUP:0x90f0 = 1 on the port's surface (ADR 0007) [BYTES seg11:0xd].

@@ -34,7 +34,7 @@ public:
     void sound(int id, int, int, int) override { sounds.push_back(id); }
     void destroy(int pool, int rec) override { destroyed.push_back({pool, rec}); }
     void ship_destroyed(int pool, int ship) override { ships_down.push_back({pool, ship}); }
-    // seg8:0x2cd8's picture part: `wings` keeps (ship, side) with side = 1 - cut (M4 s5 SHEET).
+    // seg8:0x2cd8's picture part: `wings` keeps (ship, side) with side = 1 - cut.
     bool wing_picture(int ship, int cut, bool make_debris) override {
         wings.push_back({ship, cut != 0 ? 0 : 1});
         cuts.push_back(cut);

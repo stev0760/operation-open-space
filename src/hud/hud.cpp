@@ -104,7 +104,7 @@ bool Hud::gate() const {
 }
 
 void Hud::repaint() {
-    h_.radar_centre();  // seg11:0xb0c-0xb1f: DGROUP:0x5050 = 43, DGROUP:0x5052 = 35 (M3 s2 fixer)
+    h_.radar_centre();  // seg11:0xb0c-0xb1f: DGROUP:0x5050 = 43, DGROUP:0x5052 = 35
     h_.seed_rng();  // seg11:0xb22-0xb28: srand(GetCurrentTime())
     // seg11:0xb2e-0xb68: the DC and the palette are the surface's (ADR 0006, ADR 0007).
     if (gate()) {  // seg11:0xb6e-0xb73

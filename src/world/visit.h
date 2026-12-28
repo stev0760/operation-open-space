@@ -1,4 +1,3 @@
-// owner: M4 stage 3, track VISIT.
 // The ambulance visit, state 6: the phase machine seg16:0xcfe(repaint) with its 65 phases on
 // DGROUP:0x914a, the monitor typing seg16:0x2e3c, the panel layout seg16:0x1f78 / seg16:0x27ea,
 // the pad's lower/raise seg15:0x4c76 in state 6, the descent seg15:0x3590 / seg15:0x374c as far
@@ -62,7 +61,7 @@ class World;
 // half(padW), DGROUP:0x10 - sh - 0x3e)) take the latch, which a Ctrl +/- between the pickup and
 // the visit leaves behind (verified claim 45 of s8-size-verify.md) [BYTES seg16:0xe54
 // seg16:0x2059-0x206f seg16:0x2615-0x262b seg16:0x48f-0x492]. 16-bit, cl the latch's low byte
-// masked to 5 bits as a 386 does (M4 s8 SIZE-SITES).
+// masked to 5 bits as a 386 does.
 std::int16_t visit_strip_shift(const World& w);
 
 // ---- the visit's DGROUP words ----------------------------------------------------------------------
@@ -150,8 +149,8 @@ public:
     virtual void ship_on_pad(const VisitLayout& l, int x, int y, int s4, int strip_h) = 0;
     // seg15:0x4c76's strip at the pad's place, the ship lowered by `offset` pixels.
     virtual void pad_strip(const VisitLayout& l, int offset, int s4) = 0;
-    // seg15:0x4c76(first, down)'s drawing at DGROUP:0x181c = offset [BYTES seg15:0x4c76-0x52d8]
-    // (the PAD track of M4 stage 6); the default draws pad_strip [DESIGN: the fakes].
+    // seg15:0x4c76(first, down)'s drawing at DGROUP:0x181c = offset [BYTES seg15:0x4c76-0x52d8];
+    // the default draws pad_strip [DESIGN: the fakes].
     virtual void pad_move(const VisitLayout& l, int first, int down, int offset, int s4) {
         (void)first, (void)down;
         pad_strip(l, offset, s4);
@@ -221,7 +220,7 @@ public:
     virtual void enter_calls() = 0;
     // seg7:0x158e, the wave's entry/vanish step (world/entry_effect.h entry_step), which
     // seg16:0x2144 calls 120 times while the back buffer DGROUP:0x9580 exists and DGROUP:0x93a6 = 0
-    // [BYTES seg16:0x2764-0x2775] (review H3). The default does nothing [DESIGN: the fakes].
+    // [BYTES seg16:0x2764-0x2775]. The default does nothing [DESIGN: the fakes].
     virtual void entry_step() {}
     // seg10:0x6dd4(0), seg10:0x6e76(8, 0): the palette back for the wave.
     virtual void palette_back() = 0;
@@ -289,9 +288,9 @@ void visit_free_spot(VisitCtx& c, std::int16_t& x, std::int16_t& y);
 // seg16:0x3784 through c.ph and seg3:0x6ec through c.h [BYTES seg16:0x87e-0x893]. seg16:0x32a0
 // (a ship served without the visit) is ambulance.h ambulance_drop.
 void visit_purchases(VisitCtx& c);
-// The program's visit for the other tracks' callers (src/hud/visit_hooks.cpp fills the slots on
+// The program's visit for its other callers (src/hud/visit_hooks.cpp fills the slots on
 // Win32; an empty slot does nothing). The tick's seg7:0x5fa calls `enter` (it sets state 6,
-// DGROUP:0x914a = 0 and runs seg16:0xcfe(1)); ROSTER's seg14:0x0 calls `wave_setup(i)` for seg14:0xd32's seg16:0x3784(i, 1);
+// DGROUP:0x914a = 0 and runs seg16:0xcfe(1)); seg14:0x0 calls `wave_setup(i)` for seg14:0xd32's seg16:0x3784(i, 1);
 // the window procedure's WM_LBUTTONDOWN in state 6 calls `click(x, y)` (seg16:0x638a)
 // [DESIGN: the slots stand for the far calls across the port's libraries].
 struct VisitLinks {
@@ -303,7 +302,7 @@ VisitLinks& visit_links(World& w);
 
 // The state-6 pace inputs of timing.md (shell::PaceInputs): the gate (DGROUP:0x952c set,
 // DGROUP:0x9530 = 1) and the slow phase (DGROUP:0x914a = 1, DGROUP:0x92a2 = 0); no other phase
-// changes the pace (ruling R1 of M4 stage 6) [BYTES seg7:0x126 seg7:0x2241-0x2267].
+// changes the pace [BYTES seg7:0x126 seg7:0x2241-0x2267].
 bool visit_pace_gate(const VisitState& v);
 bool visit_pace_slow(const VisitState& v);
 

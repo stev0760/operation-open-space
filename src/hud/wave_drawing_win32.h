@@ -53,7 +53,7 @@ struct WaveDrawing {
     world::SheetBuild last_build;
     // Design word +0x04 (DGROUP:0x96d6 + 0xad·n) for designs 0 ... 7: seg14:0x0's store
     // (build_player_sheet) and the rescale's tail (world/rescale.h RescaleHost::flame_radius_of); the
-    // flame anchors seg10:0x16ba read it [BYTES seg14:0xc42-0xc68 seg10:0xa015-0xa035] (M4 s8 integrate).
+    // flame anchors seg10:0x16ba read it [BYTES seg14:0xc42-0xc68 seg10:0xa015-0xa035].
     std::array<std::int16_t, world::kShipCount> flame_radius{};
     std::optional<int> words_edition;  // the edition fill_weapon_words last filled the words for
     // Inside seg14:0x0's per-ship loop: the purchase host's seg14:0x11a8 (hud/visit_hooks.cpp

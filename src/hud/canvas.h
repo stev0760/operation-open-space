@@ -29,12 +29,12 @@ enum class Img : int {
     kFuelPanel,   // DGROUP:0x503e: the fuel gauge background, 30 x 85, composed by seg11:0x344
     kWeapon,      // DGROUP:0x5040: the weapon picture of the weapon display
     // DGROUP:0x3a02 (image slot 13 of DGROUP:0x39e8): the icon strip the briefing entry built,
-    // the source of seg13:0x5c22's pool-0 pictures (M3 stage 4).
+    // the source of seg13:0x5c22's pool-0 pictures.
     kIconStrip,
     // DGROUP:0x39e8[5]: the logo strip of seg10:0x39a8, the source of seg13:0x5c22's pool-7
-    // pictures (the SD logo of "MESSAGE from / Ambulance") (M4 s1 SCREENS).
+    // pictures (the SD logo of "MESSAGE from / Ambulance").
     kLogoStrip,
-    // M4 stage 2 (DISPLAY): seg11:0x2ff6's sources, the weapon's sheet DGROUP:0x39e8[W(w)-4]
+    // seg11:0x2ff6's sources, the weapon's sheet DGROUP:0x39e8[W(w)-4]
     // and the overlay graphic G (seg10:0x6c02(0xbf/0xc4/0xc5/0xbd, 0, -1)).
     kWeaponSheet,
     kWeaponOverlay,
@@ -42,24 +42,23 @@ enum class Img : int {
     // drawn (Host::fragment loads it).
     kFragment,
     // seg13:0x5e05's graphic 500, the exit gate's picture of seg13:0x5c22 (Host::gate_picture
-    // loads it) (M4 s4 fixer B).
+    // loads it).
     kGatePicture,
     // DGROUP:0x3a04 + 2r (image slot 14 + r of DGROUP:0x39e8): a burning icon's own image, the
     // source of seg13:0x5c22's pool-0 picture for slots 14 ... 21 (hud/icon_images.h) [BYTES
-    // seg13:0x5d5b-0x5d9b] (M4 s5 ICONS).
+    // seg13:0x5d5b-0x5d9b].
     kIconOwn,
     // DGROUP:0x39e8 + 2·(+0x50 + 0x28): a target ship's own sprite sheet, the source of
-    // seg13:0x5c22's ship-pool picture [BYTES seg13:0x5cdd-0x5ce9 seg13:0x60c8-0x60cd] (M5 s3
-    // fixer).
+    // seg13:0x5c22's ship-pool picture [BYTES seg13:0x5cdd-0x5ce9 seg13:0x60c8-0x60cd].
     kShipSprite,
     // DGROUP:0x39e8[0]: the defenders' DEF sheet (gfx/def_sheet.h), the source of seg13:0x5c22's
-    // pool-2 picture [BYTES seg13:0x5cb0-0x5cda] (M5 s5).
+    // pool-2 picture [BYTES seg13:0x5cb0-0x5cda].
     kDefSheet,
     // DGROUP:0x3a14 (image slot 0x16): the nine virus cells of seg10:0x58ce, the source of
-    // seg13:0x5c22's pool-9 picture [BYTES seg13:0x5cfd] (M5 s5).
+    // seg13:0x5c22's pool-9 picture [BYTES seg13:0x5cfd].
     kVirusCells,
     // DGROUP:0x39e8[entry +0x1e]: a pool-8 record's hazard sheet (a block's or a post's stale
-    // slot included), the source of seg13:0x5c22's case 8 [BYTES seg13:0x5d4e-0x5d59] (M5 s6 IMAGES).
+    // slot included), the source of seg13:0x5c22's case 8 [BYTES seg13:0x5d4e-0x5d59].
     kHazardSheet,
     kCount
 };

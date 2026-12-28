@@ -1,6 +1,5 @@
-// owner: world set-up (the single writer of this file in later stages).
 // The wave set-up (setup.h, docs/re/world.md "Wave set-up"). Each routine cites its original;
-// the readings that go beyond world.md are listed in the stage report for a verifier. Portable.
+// the readings that go beyond world.md await a verifier. Portable.
 // This file: the new game, the load seg9:0x22b4 and the entries. The generator is in
 // setup_generate.cpp, the record templates in setup_templates.cpp, the programs and icons in
 // setup_icons.cpp, the placement in setup_place.cpp.
@@ -49,7 +48,7 @@ void power_on(World& w) {
 
 void new_game(World& w) {
     // seg9:0xc06, world.md "New-game reset" [BYTES seg9:0xc06 seg9:0xc56]. The rating, 0xa1cd,
-    // 0xa1cf, the bytes 0xa193 ... 0xa196 and the DGROUP:0x4eec table (M3 s3 fixer, C016)
+    // 0xa1cf, the bytes 0xa193 ... 0xa196 and the DGROUP:0x4eec table
     // [BYTES seg9:0xc3e seg9:0xc44 seg9:0xc4e seg9:0xc52 seg9:0xc7f seg9:0xc97 seg9:0xc9d seg9:0xca5
     // seg9:0xcb0 seg9:0xcc8].
     w.budget_spent = 0;
@@ -72,10 +71,10 @@ void new_game(World& w) {
     // On every path (claim 28): bytes DGROUP:0xa18f ... 0xa192 = 1, DGROUP:0x953e ... 0x9541 = 0,
     // DGROUP:0x9542 + k = DGROUP:0x9564 + k = 0 for k = 1 ... 26, DGROUP:0x9563 = 0 and
     // DGROUP:0xa161 = 0xff [BYTES seg9:0xcd7 seg9:0xcdd seg9:0xcee seg9:0xcfe-0xd07 seg9:0xd14
-    // seg9:0xd18 seg9:0xd25 seg9:0xd33] (M4 s3 ROSTER). The dword DGROUP:0x5018 = -1 at
+    // seg9:0xd18 seg9:0xd25 seg9:0xd33]. The dword DGROUP:0x5018 = -1 at
     // seg9:0xcdd is the SCORE panel's (src/hud panels.h score_shown) [OPEN: its reset].
     w.ba18f.fill(1);
-    // The shop's to-do flags live in purchases.h Shop, their one home (M4 s3 fixer, review M2)
+    // The shop's to-do flags live in purchases.h Shop, their one home
     // [DESIGN]; this clears only the bytes seg9:0xc06 clears (not the powerups 0x955d ... or
     // UNIFY 0x957f).
     {
@@ -88,7 +87,7 @@ void new_game(World& w) {
         sh.new_body = 0;  // DGROUP:0x9563
     }
     w.arrest_crime = 0xff;
-    // The death and the passage deadlines, on every path (M4 s1 END) [BYTES seg9:0xd28
+    // The death and the passage deadlines, on every path [BYTES seg9:0xd28
     // seg9:0xd2b seg9:0xd2f].
     w.scores_due = 0;
     w.wave_end_due = 0;
@@ -109,12 +108,12 @@ void wave0_followups(World& w, SetupHost& h) {
         return h.design_type ? h.design_type(s.design_index) : int16_t{0};
     };
     // The per-ship seg13:0x2688 reads the roster (M5) [OPEN]. A ship of design type 7 sets the
-    // local flag [bp - 0x16] (M3 s3 fixer, C026) [BYTES seg9:0x2839 seg9:0x2855 seg9:0x285b
+    // local flag [bp - 0x16] [BYTES seg9:0x2839 seg9:0x2855 seg9:0x285b
     // seg9:0x2862].
     bool type7 = false;
     for (int i = 0; i <= w.last_ship && i < kShipCount; ++i)
         if (type_of(w.ship(i)) == 7) type7 = true;
-    // The DGROUP:0x9346 rule (M3 s3 fixer, C017) [BYTES seg9:0x29d6 seg9:0x29e3 seg9:0x29ea
+    // The DGROUP:0x9346 rule [BYTES seg9:0x29d6 seg9:0x29e3 seg9:0x29ea
     // seg9:0x29f1 seg9:0x29fb seg9:0x2a05 seg9:0x2a09].
     for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
         const ShipRecord& s = w.ship(i);
@@ -141,7 +140,7 @@ void wave0_followups(World& w, SetupHost& h) {
     else if (n < 5 || 8 < n) {
         if (n < 9 || 15 < n) {
             if (n >= 16) a = 4;
-        } else if (1 < w.violence_class && !type7) {  // [BYTES seg9:0x2aa6 seg9:0x2aad] (M3 s3 fixer, C026)
+        } else if (1 < w.violence_class && !type7) {  // [BYTES seg9:0x2aa6 seg9:0x2aad]
             a = 3;
         } else {
             a = 4;
@@ -234,12 +233,12 @@ void load(World& w, SetupHost& h) {
     // GlobalReAlloc of pools 0 .. DGROUP:0x9324 [BYTES seg9:0x25c0-0x2619].
     for (int q = 0; q <= w.roles.ships; ++q) p.realloc(q);
     apply_templates(w);
-    // seg10:0x69a, the defender entries' template (defenders.h) [BYTES seg9:0x2646 seg9:0x264b] (M5 s5)
+    // seg10:0x69a, the defender entries' template (defenders.h) [BYTES seg9:0x2646 seg9:0x264b]
     defender_entry_template(w, defender_table(w));
     // The graphics loads of seg9:0x22b4 are the renderer's [DESIGN]; the two the briefing's pages
     // read (slot 0, the DEF sheet, and slot 0x16, the virus cells) run here, in every load, as the
     // original's chain does at both of its calls [BYTES seg9:0x26a7-0x26b5 seg9:0x2707-0x2710
-    // seg9:0x5d3c seg10:0xad] (M5 s5 fixer, review M1).
+    // seg9:0x5d3c seg10:0xad].
     if (h.load_graphics) h.load_graphics(w);
     w.crowding = lo16((w.categories[3] + w.categories[4]) * 2 + w.categories[1] + w.categories[2] + w.categories[0]);
     log_setup(h, "world: load seg9:0x22b4 wave " + std::to_string(w.wave) + ": " + describe_counts(w));
@@ -259,8 +258,8 @@ void state1_load(World& w, SetupHost& h) {
 
 namespace {
 
-// The collision context of the briefing's icon calls seg7:0x233c(0, k, 0) and seg7:0x2512 (M4 s5
-// ICONS): their pictures go to icon_effects.h's plans (deferred until the strip's pixels exist,
+// The collision context of the briefing's icon calls seg7:0x233c(0, k, 0) and seg7:0x2512:
+// their pictures go to icon_effects.h's plans (deferred until the strip's pixels exist,
 // icon_effects.h defer_icon_plans); seg7:0x65aa(0, k) draws nothing here, because the IS_ICON
 // column DGROUP:0x9458 and the HUD windows are closed at the debriefing entry (seg9:0x6cc4 steps
 // 2 and 7, core.md) and not made before wave 1, so seg7:0x64ac returns at once [BYTES
@@ -317,7 +316,7 @@ void enter_briefing(World& w, SetupHost& h) {
     w.pools.rec(7, 0).state = 1;  // the ambulance, DGROUP:0x1e14 [BYTES seg9:0x5d42 seg9:0x5d46] (claim 71)
     w.amb_state = 10;
     w.served_ship = -1;
-    ambulance_briefing_entry(ambulance_state(w), w);  // DGROUP:0x9e5b = 1, DGROUP:0x1e88 = 0 [BYTES seg9:0x5d35 seg9:0x5d58] (M4 s3 fixer)
+    ambulance_briefing_entry(ambulance_state(w), w);  // DGROUP:0x9e5b = 1, DGROUP:0x1e88 = 0 [BYTES seg9:0x5d35 seg9:0x5d58]
     // seg10:0x5b30: the strip for N = the pool-0 in-use count, blacked [BYTES seg10:0x5b3d].
     w.strip_slots = w.pools.in_use(kPoolIcons);
     for (StripCell& c : w.strip) c = StripCell{};
@@ -335,7 +334,7 @@ void enter_briefing(World& w, SetupHost& h) {
     for (int k = 0; k < kIconRecords; ++k) icon_damage(bi.x, 0, k, 0);
     w.w8e34.fill(-1);  // [BYTES seg9:0x5d8d-0x5da4]
     // seg10:0x6308(0xd, -1, -1, -1) [BYTES seg9:0x5da6-0x5db3] (hud/icon_images.h
-    // IconImages::strip_rescale) (M4 s8 SIZE-SITES); seg9:0x94ba [BYTES seg9:0x94ba] (verified
+    // IconImages::strip_rescale); seg9:0x94ba [BYTES seg9:0x94ba] (verified
     // claims 21, 22).
     icon_draw(w, IconStripRescalePlan{w.size});
     icon_overlay_pass(bi.x);
@@ -344,7 +343,7 @@ void enter_briefing(World& w, SetupHost& h) {
     w.w913a = 0;
     w.w913c = 0;
     w.last_effect = 0;
-    w.autopilot = 0;  // [BYTES seg9:0x5dd9] (M5 s3 integrate, ENTRY binding 7)
+    w.autopilot = 0;  // [BYTES seg9:0x5dd9]
     int16_t live = 0;
     for (int k = 0; k < kIconRecords; ++k)
         if (w.pools.rec(kPoolIcons, k).state == 0) ++live;
@@ -377,20 +376,20 @@ void start_wave(World& w, SetupHost& h) {
     w.info_mode = 2;
     w.amb_state = 10;
     w.hall_of_justice = 0;  // the Hall of Justice flag [BYTES seg9:0x6111]
-    // seg8:0x190e at seg9:0x6117: the stars, six rand() each before the chance block (M3 s4
-    // DRAW) [BYTES seg9:0x6117]. seg13:0x2dcc (the radar brushes, called at seg9:0x611c) is
+    // seg8:0x190e at seg9:0x6117: the stars, six rand() each before the chance block
+    // [BYTES seg9:0x6117]. seg13:0x2dcc (the radar brushes, called at seg9:0x611c) is
     // unread and not ported [OPEN seg13:0x2dcc] [BYTES seg9:0x611c].
     init_stars(w, h.rng);
     w.wave_event_pending = 0;
     ShipRecord& me = w.ships[static_cast<std::size_t>(w.player)];
     const int16_t since = sub16(w.wave, w.w93ac);
-    // world.md "Chance block"; the edition DGROUP:0x920c neither 0 nor 3 (M3 s3 fixer, C029)
+    // world.md "Chance block"; the edition DGROUP:0x920c neither 0 nor 3
     // [BYTES seg9:0x6126 seg9:0x612c].
     if (4 < w.score_level && w.handover.demons_gate == 0 && w.kind != 6 && w.kind != 7 &&
         w.edition != 0 && w.edition != 3 && (add16(w.budget_spent, 30) < w.budget || 15 < since)) {
         // The count loop k = 0 ... n - 1 and the chance's second loop k = 1 ... n (one slot later)
         // [BYTES seg9:0x617d seg9:0x61bb seg9:0x61cf seg9:0x61dd seg9:0x6217 seg9:0x6229], read by
-        // the M3 s4 input analyst and implementer; an independent verifier is still due [OPEN
+        // one reading; an independent verifier is still due [OPEN
         // weapon-slot count].
         int16_t heavy = 0;
         const int n = s8(me.slots);
@@ -456,7 +455,7 @@ void start_wave(World& w, SetupHost& h) {
     }
     // seg8:0x4d94(&ship[player].+0x88, &ship[0].+0x88) at seg9:0x64a7, after the ship loop:
     // the two dwords swap, so the player's entry time is ship 0's (now + 0) and the gate test
-    // seg12:0x1f7a compares that (s4-draw.md 4) (M3 s4 DRAW) [BYTES seg8:0x4da1 seg8:0x4dbe
+    // seg12:0x1f7a compares that (s4-draw.md 4) [BYTES seg8:0x4da1 seg8:0x4dbe
     // seg8:0x4dce seg9:0x6498 seg9:0x649e seg9:0x64a4 seg9:0x64a7].
     {
         ShipRecord& s0 = w.ships[0];
@@ -465,10 +464,10 @@ void start_wave(World& w, SetupHost& h) {
         s0.entry_time.set(t);
     }
     // seg3:0x45a(2) and seg11:0x3cc2(player, 0) (the HUD, whose seg11:0xafe seeds rand) follow
-    // [BYTES seg9:0x64ae seg9:0x64ba]: hud::wave_start() runs seg3:0x45a(2) (M3 s3 fixer).
+    // [BYTES seg9:0x64ae seg9:0x64ba]: hud::wave_start() runs seg3:0x45a(2).
     w.info_mode = 2;
     // DGROUP:0x9648 = 0, the wave's crime count (relations.h ContactWords, its one home) [BYTES
-    // seg9:0x64c8] (M5 s3 integrate).
+    // seg9:0x64c8].
     contact_words(w).crimes_wave = 0;
     // The player's +0x5d / +0x5e / +0xd0 / +0xd2 reset while DGROUP:0x91f8 <= 1, the first two
     // waves (structs.md +0x5d, +0x5e; C071) [BYTES seg9:0x64ce seg9:0x64d3 seg9:0x64e3 seg9:0x64f9
@@ -485,10 +484,9 @@ void start_wave(World& w, SetupHost& h) {
     w.captured_at_start = me.captured;
     w.destroyed_at_start = me.destroyed;
     w.seconds = 0;  // [BYTES seg9:0x6524]
-    w.pilot.called_in = 0;  // DGROUP:0x964c [BYTES seg9:0x6527] (M5 s3 integrate)
+    w.pilot.called_in = 0;  // DGROUP:0x964c [BYTES seg9:0x6527]
     // DGROUP:0x9350 ... 0x935e, the copy of T(t, tp) the debriefing's relations paragraph reads
-    // (briefing/debriefing.h snapshot_relations) [BYTES seg9:0x654c-0x6583] (M5 s4 integrate,
-    // HALL binding 5).
+    // (briefing/debriefing.h snapshot_relations) [BYTES seg9:0x654c-0x6583].
     briefing::snapshot_relations(w);
     log_setup(h, "world: wave start seg9:0x60bc wave " + std::to_string(w.wave) + ", player at (" +
                      std::to_string(p.rec(kPoolShips, w.player).x) + ", " +

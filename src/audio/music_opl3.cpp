@@ -75,7 +75,7 @@ public:
         // still outputs -1 in the negative half of its wave [REF Nuked OPL3 opl3.c,
         // OPL3_EnvelopeCalcSin0], so a paused or finished track leaves a floor of a few LSB
         // (about -68 dBFS peak, at the released notes' pitches) as the chip does; the player
-        // keeps rendering while paused for the release tails (M7 s2b fixer).
+        // keeps rendering while paused for the release tails.
         constexpr std::size_t kChunk = 1u << 20;
         while (frames) {
             const std::size_t n = frames < kChunk ? frames : kChunk;

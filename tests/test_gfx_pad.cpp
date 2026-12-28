@@ -1,4 +1,3 @@
-// owner: M4 stage 6, track PAD.
 // The landing pad (src/gfx/pad.h): seg15:0x482e's geometry and seg15:0x4a2e's picture
 // (work/analysis/m4/s6-pad.md section 1 with s6-pad-verify.md claims 1-15). The goldens compare
 // the picture with the oracle's pad at 1024 x 768, newgame-0002's desk (intro-04.png) and

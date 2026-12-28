@@ -81,7 +81,7 @@ std::string lang_format(const std::string& f, const std::vector<FArg>& args, con
         case 'V': {  // [BYTES seg10:0xa4c9]
             // LoadString into the 80-byte [bp-0x68] [BYTES seg10:0xa4dd seg10:0xa4df]; the cut at
             // buf[len - 2] when that byte is '^' drops a trailing caret pair such as ^N [BYTES
-            // seg10:0xa4f7 seg10:0xa50b] (M4 s4 fixer, C076). A string shorter than 2 reads the
+            // seg10:0xa4f7 seg10:0xa50b]. A string shorter than 2 reads the
             // bytes below the buffer in the original; the port leaves it whole [DESIGN].
             std::string s = load(take().v);
             if (s.size() > 0x4f) s.resize(0x4f);
@@ -102,7 +102,7 @@ std::string lang_format(const std::string& f, const std::vector<FArg>& args, con
         case 'n':
             // CR LF whenever output is on: the phase-11 test also needs the byte [bp-0x6a] to be
             // 0, and that byte holds the directive letter [BYTES seg10:0xa3c9 seg10:0xa6e3
-            // seg10:0xa6ec seg10:0xa6f3 seg10:0xa701] (M4 s4 fixer, C076).
+            // seg10:0xa6ec seg10:0xa6f3 seg10:0xa701].
             if (on) out += "\r\n";
             break;
         case 'R': {  // [BYTES seg10:0xa7b4]

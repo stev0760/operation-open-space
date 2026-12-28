@@ -9,7 +9,7 @@ constexpr std::size_t kMaxSections = 96;       // the PE/COFF loader's limit [RE
 constexpr std::size_t kMaxLeaves = 65536;      // bounds for hostile directories [DESIGN ADR 0012]
 constexpr std::size_t kMaxEntries = 1u << 20;   // directory entries read, all levels together
 // UTF-16 units of resource names read and copied into the leaves, all together: every entry may
-// name the same 65535-unit string (M3 s1 fixer) [DESIGN ADR 0012].
+// name the same 65535-unit string [DESIGN ADR 0012].
 constexpr std::size_t kMaxNameUnits = 1u << 20;
 constexpr std::uint32_t kSubdir = 0x80000000u; // IMAGE_RESOURCE_DATA_IS_DIRECTORY
 constexpr std::uint32_t kNamed = 0x80000000u;  // IMAGE_RESOURCE_NAME_IS_STRING

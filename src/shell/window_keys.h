@@ -39,8 +39,7 @@ struct WindowKeys {
 
     // WatchLeft, WatchTop, WatchRight -> DGROUP:0x1ddc, 0x1dde, 0x1de0 while DGROUP:0x8fea is set,
     // and SmLeft, SmTop -> DGROUP:0x1dec, 0x1dee while DGROUP:0x8ff0 is set: the watch windows
-    // store them (src/hud/watch.h take_watch_keys) [BYTES seg6:0x424-0x470 seg6:0x588 seg6:0x5ae]
-    // (M5 s4 integrate).
+    // store them (src/hud/watch.h take_watch_keys) [BYTES seg6:0x424-0x470 seg6:0x588 seg6:0x5ae].
     int watch_left = 0, watch_top = 0, watch_right = 0;
     bool watch_dirty = false;
     int sm_left = 0, sm_top = 0;

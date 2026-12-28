@@ -1,11 +1,11 @@
-// The Size sites (work/analysis/m4/s8-size.md P3 and P8, M4 stage 8, track SIZE-SITES): every
+// The Size sites (work/analysis/m4/s8-size.md P3 and P8): every
 // builder that calls seg10:0x6308 (s8-size.md 2.4) rescales its image at Size 0 and 2, the
 // sheets under seg10:0x6ee6's test, the port's copy of a halved sheet as GDI halves it, the
 // bitmap form for OUT_SIGN and graphics 230 and 360, the briefing strip, and the visit's latched
 // Size DGROUP:0x959e. The goldens read IS_ORIGINAL_DIR and work/oracle/core-0011 beside it and
 // skip without them: the original's Size 0 cell is its Size 1 cell's pixels (2c, 2r), and the
 // ship boxes of core-0011 [ORACLE core-0011]. On Win32 the GDI Blitter's StretchBlt under Wine is
-// held to gdi_stretch_map (ruling R4, ADR 0017's approach).
+// held to gdi_stretch_map (ADR 0017's approach).
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -120,7 +120,7 @@ SheetRenderer pattern_render(int w, int h) {
 
 }  // namespace
 
-// ---- the copy of a halved or doubled picture (ruling R4)
+// ---- the copy of a halved or doubled picture
 
 TEST_CASE("size sites: gdi_stretch_map halves to the second column and the first row of each pair") {
     // 2:1 on an even extent: column d takes 2d + 1, row d takes 2d.
@@ -718,7 +718,7 @@ TEST_CASE("size sites: the original's Size 0 cell is its Size 1 cell halved as t
     REQUIRE(s0.w >= kCellX + 40);
     // The 1x cell as the sheet holds it: 651 x 157, the 33 x 33 cell of heading 0 at (5, 5), its
     // colours as indices, the gap black. Halved by rescaled_sheet_pixels, the 17 x 17 cell at
-    // (2, 2) must be the original's Size 0 picture pixel for pixel (ruling R4).
+    // (2, 2) must be the original's Size 0 picture pixel for pixel.
     std::vector<std::uint32_t> colours{0};
     auto index_of = [&colours](std::uint32_t c) {
         for (std::size_t i = 0; i < colours.size(); ++i)
@@ -847,7 +847,7 @@ TEST_CASE("size sites: the port's TRANSFORMER and SKY TALON at Size 0, 1 and 2 a
 #ifdef _WIN32
 // GDI's StretchBlt in COLORONCOLOR under Wine against gdi_stretch_map, through the program's
 // GDI Blitter and seg10:0x6308 (rescale_image): halvings of even and odd extents (the
-// TRANSFORMER's 651 x 157 sheet among them) and a doubling, every pixel (ruling R4) [DESIGN
+// TRANSFORMER's 651 x 157 sheet among them) and a doubling, every pixel [DESIGN
 // ADR 0017]. The same under Wine 11.20 (CTest) and the oracle's Wine 11.0 old WoW64.
 TEST_CASE("size sites: GDI's halving and doubling equal rescaled_sheet_pixels (Win32)") {
     is::gfx::Gfx gfx(nullptr);

@@ -13,8 +13,8 @@
 //
 // The routines of the body that the port does not have (computer ships and their goals, M5;
 // Demon's Gate and the duel, M6; the Strategy-mode command line, M8) are slots of
-// player_tick_links(): an empty slot logs once through world::guard_todo, naming the address
-// (ruling R3). The inline stores of the body are ported.
+// player_tick_links(): an empty slot logs once through world::guard_todo, naming the address.
+// The inline stores of the body are ported.
 //
 // Portable, no Win32. 16-bit arithmetic as the original's (ADR 0013 decision 7).
 #pragma once

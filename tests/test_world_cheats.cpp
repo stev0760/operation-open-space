@@ -433,7 +433,7 @@ TEST_CASE("cheats: DGROUP:0x1048 is 1 in the image and F9's 0 stops the 10 s def
 }
 
 TEST_CASE("cheats: the 10 s defender block tests pool 2's allocated count DGROUP:0x92f0, not its storage") {
-    // `cmp word [0x92f0], 0` at seg7:0x898 reads DGROUP:0x92ec + 2·2 (review L1); the storage
+    // `cmp word [0x92f0], 0` at seg7:0x898 reads DGROUP:0x92ec + 2·2; the storage
     // holds max(allocated, 1) records.
     World w;
     w.pools.resize(2, 0);

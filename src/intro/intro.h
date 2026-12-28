@@ -202,7 +202,7 @@ public:
 };
 
 // The desk and launch scene of phase 6 (shell.md "Game-start dialogs" items 6-9), which
-// src/desk implements and registers with Intro::set_desk_scene() [stage 3d]. Without one (the
+// src/desk implements and registers with Intro::set_desk_scene(). Without one (the
 // tests' default rig) the ESC flow takes step 9's exit at once, as before.
 class DeskScene {
 public:

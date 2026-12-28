@@ -41,7 +41,7 @@ void build_smoke_image(Blitter& out, ImageSlotTable& images, int size_level) {
         y = add16(y, h);                                                     // [BYTES seg10:0x52ea]
     }
     out.delete_image(src);  // SelectObject back, DeleteObject, DeleteDC [BYTES seg10:0x52f6-0x531d]
-    // seg10:0x6308(12, -1, -1, -1) [BYTES seg10:0x5322-0x532e] (M4 s8 SIZE-SITES).
+    // seg10:0x6308(12, -1, -1, -1) [BYTES seg10:0x5322-0x532e].
     std::int16_t small_rocks_aliased = 0;  // slot 12 never sets it
     rescale_image(out, images, kSlotSmoke, kDcNone, -1, size_level, small_rocks_aliased);
 }
@@ -144,7 +144,7 @@ void smoke_screen(SmokeCtx& c, int k) {
 // [BYTES seg7:0x60ac-0x6123]
 PuffCell puff_cell(std::int16_t counter, std::int16_t size) {
     PuffCell r;
-    const int s = size & 0x1f;  // a 386 masks the shift count to 5 bits [DESIGN] (review L14)
+    const int s = size & 0x1f;  // a 386 masks the shift count to 5 bits [DESIGN]
     r.q = idiv16(counter, 9);  // [BYTES seg7:0x60ac-0x60b8]
     r.p = sar16(shl16(add16(r.q, 5), (s + 1) & 0x1f), 1);  // `inc cl` then the masked count [BYTES seg7:0x610e-0x611a]
     r.h = sar16(shl16(r.q, s), 1);                // [bp-8] at each use [BYTES seg7:0x5eb3-0x5ebc]

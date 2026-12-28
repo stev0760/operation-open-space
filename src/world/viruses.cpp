@@ -1,4 +1,4 @@
-// VIRUSES: seg12:0x532c and seg10:0x58ce (viruses.h). M5 stage 5 part B, track VIRUSES. Each step
+// VIRUSES: seg12:0x532c and seg10:0x58ce (viruses.h). Each step
 // cites the original's addresses; the arithmetic is 16-bit where the original's is (ADR 0013
 // decision 7).
 #include "world/viruses.h"
@@ -210,7 +210,7 @@ void build_virus_cells(Blitter& out, ImageSlotTable& images, std::int16_t enhanc
         out.bit_blt(slot, (kVirusCellGap + kVirusCell) * k + kVirusCellGap, kVirusCellGap, kVirusCell, kVirusCell, src,
                     kVirusCell * k, 0, kSrcCopy);
     out.delete_image(src);  // SelectObject back, DeleteDC, DeleteObject [BYTES seg10:0x5aea-0x5b12]
-    // seg10:0x6308(0x16, -1, -1, -1) when arg != 0 [BYTES seg10:0x5b17-0x5b26] (M4 s8 SIZE-SITES):
+    // seg10:0x6308(0x16, -1, -1, -1) when arg != 0 [BYTES seg10:0x5b17-0x5b26]:
     // slot 0x16 never sets DGROUP:0x740.
     if (arg != 0) {
         std::int16_t small_rocks_aliased = 0;

@@ -1,7 +1,7 @@
 // LIGHTNING (src/world/lightning.h; work/analysis/m4/s7-ring.md section 2 with s7-ring-verify.md:
 // claims 10-28, 23 and 28 as corrected, Omissions O5-O14): the search seg11:0x9fdc (gate, range,
 // pick, fee, the pool-6 launcher zap), the strike seg11:0xa234 (the amount, the dispatch, the
-// charges, team 7, the virus's infection and its divide-by-zero guard of ruling R1), the bolt
+// charges, team 7, the virus's infection and its divide-by-zero guard), the bolt
 // seg11:0xa4a6 (srand, pens, DGROUP:0x1016) and its three frame calls seg11:0xa9ea, and the
 // visibility pass's discharge gates seg8:0x4ffb-0x50a0. The flash colour 0x00ffff7f is the one
 // core-0009's frames show (127, 255, 255) [ORACLE core-0009].

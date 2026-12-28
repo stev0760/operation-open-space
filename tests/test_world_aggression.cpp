@@ -1,4 +1,4 @@
-// The violence decay seg7:0x2128 (src/world/aggression.h; M4 stage 5, track ICONS, triage M-2;
+// The violence decay seg7:0x2128 (src/world/aggression.h;
 // work/analysis/m4/s5-icons.md 3.3-3.4 with s5-icons-verify.md claims 41-44).
 #include <cstdint>
 

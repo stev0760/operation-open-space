@@ -2,8 +2,8 @@
 // s1-death-verify.md claims 42-47): the 3-entry table DGROUP:0x915c that seg8:0x2cd8 fills when a
 // wing is torn off, its mover seg13:0x447a (called at the end of every wave frame), its draw
 // seg8:0x8a6, and the smoke puffs seg7:0x5d6a it starts. The debris is not a pool object and calls
-// no pair finder: it does not collide. M4 stage 1, track DEATH; the placement over the torn wing,
-// its strip and the picture part of seg8:0x2cd8 (wing_picture) are M4 stage 5, track SHEET
+// no pair finder: it does not collide. The placement over the torn wing,
+// its strip and the picture part of seg8:0x2cd8 (wing_picture) are read in
 // (work/analysis/m4/s5-sheet.md 1.2-1.4 and 3, verified in s5-sheet-verify.md claims 2, 6-10).
 //
 // 16-bit arithmetic as the original's (ADR 0013 decision 7). Portable, no Win32.
@@ -15,7 +15,7 @@
 
 #include "shell/rng.h"
 #include "world/records.h"
-// The smoke table DGROUP:0x58bc and seg7:0x5d6a (smoke_start) are smoke.h's (M4 s5 EFFECTS).
+// The smoke table DGROUP:0x58bc and seg7:0x5d6a (smoke_start) are smoke.h's.
 #include "world/smoke.h"
 #include "world/sprite.h"
 #include "world/visibility.h"

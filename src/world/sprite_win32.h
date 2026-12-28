@@ -47,7 +47,7 @@ public:
     // SelectClipRgn(DGROUP:0x13dc, DGROUP:0x12) of the wave pass (seg7:0x84a): the wave's draws
     // on the window DC are clipped to the play rectangle from now on. The port clips the wave's
     // own blits only, not the HUD canvas that shares the surface [DESIGN ADR 0013] [OPEN Status
-    // display at wave start] (M3 s2 fixer).
+    // display at wave start].
     void set_window_clip(const Rect16& r) {
         clip_ = r;
         clipped_ = true;
@@ -75,11 +75,11 @@ public:
     DcId create_image_from(int w, int h, const std::vector<std::uint8_t>& index) override;
     void delete_image(DcId id) override;
     DcId create_mask(DcId src) override;
-    // The bound Surface's width and height (M4 s8 SIZE-CORE).
+    // The bound Surface's width and height.
     bool image_size(DcId id, int& w, int& h) const override;
-    // The bound Surface's pixels after GdiFlush (M4 s8 fixer).
+    // The bound Surface's pixels after GdiFlush.
     bool read_index(DcId id, std::vector<std::uint8_t>& px, int& w, int& h) const override;
-    // M4 s7 TETHER: the pens (stock pens are GetStockObject(id - kPenStock)); the line calls on
+    // The pens (stock pens are GetStockObject(id - kPenStock)); the line calls on
     // the window DC take the pass's clip as the blits do.
     PenId create_pen(int style, int width, std::uint32_t colorref) override;
     PenId select_pen(DcId dc, PenId pen) override;
@@ -89,10 +89,10 @@ public:
 
 private:
     BrushId brush_id(HBRUSH h);
-    PenId pen_id(HPEN h);         // M4 s7 TETHER
-    HPEN hpen(PenId id) const;    // M4 s7 TETHER
-    PenId next_pen_ = kPenFirst;  // M4 s7 TETHER
-    // M4 s7 TETHER: the pens it created (owned, deleted with it or by delete_pen) and the ones a
+    PenId pen_id(HPEN h);
+    HPEN hpen(PenId id) const;
+    PenId next_pen_ = kPenFirst;
+    // The pens it created (owned, deleted with it or by delete_pen) and the ones a
     // DC held before (known, borrowed, never deleted here).
     std::map<PenId, platform::MaybeOwnedPen> pens_;
     // The window DC with the pass's clip applied (SaveDC + IntersectClipRect), undone by

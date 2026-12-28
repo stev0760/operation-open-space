@@ -34,7 +34,7 @@ using app::g;
 
 namespace {
 
-// The sheet DGROUP:0x39e8[W(w)-4] of seg11:0x2ff6. seg10:0x533a (MISSILE's, at the end of
+// The sheet DGROUP:0x39e8[W(w)-4] of seg11:0x2ff6. seg10:0x533a (at the end of
 // seg14:0x11a8) renders it into a slot 0x30 ... 0x38; while links().weapon_sheet_slot is unset or
 // gives no image, the HUD renders the same call itself: seg10:0x6ee6(k, W(w)-2, "", 2, 0x63,
 // W+0x1a, W+0x1c, 1, 0, 0xc, 0xc, 0, sel) is the ship renderer (gfx/ship_sheet.h) with gap 99,
@@ -42,7 +42,7 @@ namespace {
 // (s2-display-verify.md claims 14-16) [BYTES seg10:0x53e3-0x5409 seg10:0x5426-0x5461]
 // [OPEN: a stop-gap that duplicates seg10:0x533a; links().weapon_sheet_slot is bound to the
 // world's W(w)-4 (wave_win32.cpp), so it runs only for a weapon the sheet build skipped]. W(w)+0x06 = 4's
-// loader seg10:0x4412 is ship_sheets_win32.cpp anim4_sheet (M4 s5 WEAPONS): this stop-gap reaches it only
+// loader seg10:0x4412 is ship_sheets_win32.cpp anim4_sheet: this stop-gap reaches it only
 // for a weapon the world gave no slot. The quick renderer (sel = 1) is [OPEN]; so is
 // seg10:0x6308's rescale at Size 0.
 gfx::ImagePtr weapon_sheet(const WeaponTable& t, int wpn, const WeaponPicture& p, int size_level) {
@@ -78,7 +78,7 @@ gfx::ImagePtr weapon_sheet(const WeaponTable& t, int wpn, const WeaponPicture& p
 // seg11:0x2f8c: DeleteObject(DGROUP:0x5040); when the player's slot word +0x18 != 0,
 // DGROUP:0x5040 = seg11:0x2ff6(the slot's weapon byte); PostMessage(DGROUP:0xa7e, WM_PAINT)
 // [BYTES seg11:0x2f9a-0x2fe8]. The composed picture is hud/weapons.h compose_weapon_picture on
-// the canvas (M4 s2 DISPLAY).
+// the canvas.
 void weapon_picture_refresh() {
     HudScreen& screen = hud_screen();
     if (!screen.canvas) return;
@@ -169,7 +169,7 @@ bool weapon_keys(const shell::GameState& s, const shell::Input& in) {
     const std::uint16_t key = screen.weapon_remap.map(static_cast<std::uint16_t>(in.wparam));  // seg11:0x6aa8
     // WM_KEYUP 'P' after the remap: seg11:0x6d19 + seg11:0x6d44 -> seg11:0x6dc4, the latch
     // DGROUP:0x1032 (world/shift.h); the key gate lets it through the lock-out (input.cpp) [BYTES
-    // seg11:0x6d44-0x6d46 seg11:0x6dc4-0x6dd3] (M5 s3 integrate, ENTRY binding 2).
+    // seg11:0x6d44-0x6d46 seg11:0x6dc4-0x6dd3].
     if (in.msg == shell::kWmKeyUp && key == 'P') {
         world::shift_key_up(wd);
         return true;
@@ -198,7 +198,7 @@ bool weapon_keys(const shell::GameState& s, const shell::Input& in) {
 
 // The launcher's PostMessage(DGROUP:0xa7e, WM_PAINT) after the count or fuel change [BYTES
 // seg11:0x7e9a-0x7ea6] (s2-display-verify.md claims 19-21): the port repaints the weapon panel
-// after the frame in which the line's inputs changed [DESIGN: until MISSILE's launch calls the
+// after the frame in which the line's inputs changed [DESIGN: until the launch calls the
 // panel; a launch that leaves the line as it was repaints nothing, which looks the same since
 // seg11:0x238e blacks and redraws the panel whole].
 void weapon_line_watch() {

@@ -1,5 +1,5 @@
-// M4 stage 5, track WEAPONS: a missile's end by its fuse or by a contact (triage M-7 = S2-1;
-// work/analysis/m4/s5-weapons.md 1 and 9.4, verified claims 1-6, 12 as corrected, 13). The
+// A missile's end by its fuse or by a contact
+// (work/analysis/m4/s5-weapons.md 1 and 9.4, verified claims 1-6, 12 as corrected, 13). The
 // rock mover runs before the pool-6 mover in a frame (seg7:0xcd8 before seg7:0xcfb), so a
 // weapon-8 missile that touches its locked rock is dispatched by the rock's pair first (0x06
 // from the record's template hit sound, 0x45 from seg12:0x274a, then the rock's 0x08), while one

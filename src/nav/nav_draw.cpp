@@ -280,7 +280,7 @@ fmt::IconSource& IconReader::get(const std::string& path) {
         }
     ++loads_;
     // A load that throws (out of memory, a filesystem error) is a file ExtractIcon cannot read:
-    // count 0 (M3 s1 fixer) [DESIGN ADR 0012 decision 5].
+    // count 0 [DESIGN ADR 0012 decision 5].
     fmt::IconSource src(std::vector<std::uint8_t>{});
     try {
         if (load_) src = load_(path);
@@ -292,7 +292,7 @@ fmt::IconSource& IconReader::get(const std::string& path) {
     return cache_.front().second;
 }
 
-// No exception leaves the reader: a failure is ExtractIcon's 0 (M3 s1 fixer).
+// No exception leaves the reader: a failure is ExtractIcon's 0.
 int IconReader::count(const std::string& path) {
     try {
         return get(path).count();

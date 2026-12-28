@@ -1,6 +1,6 @@
 // The music backend choice (music_select.h), ADR 0011 decision 3 [DESIGN].
 #include "audio/music_select.h"
-#include "formats/bytes.h"  // path_utf8 for the log lines (M7 s3 fixer)
+#include "formats/bytes.h"  // path_utf8 for the log lines
 
 #include "audio/music_tracks.h"
 

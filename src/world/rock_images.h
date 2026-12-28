@@ -6,7 +6,7 @@
 // rocks the rock mover draws). The rock mover's cells (setup_templates.cpp: size 44 or 22, gap
 // 4) read them at x = (size + gap)·frame + gap.
 //
-// Ported from the bytes by the M3 s2 fixer for a display of 8 bits per pixel or more
+// Ported from the bytes for a display of 8 bits per pixel or more
 // (DGROUP:0x90f0 != 0, which the port's surface is, ADR 0007); world.md has no section for it
 // yet [BYTES seg10:0x3a2e-0x3e98]. Portable, no Win32.
 #pragma once
@@ -31,16 +31,15 @@ constexpr int kSlotRockSmall = 9;      // DGROUP:0x39fa
 // -1) for k = 7, 6, 9, 8 [BYTES seg10:0x3e5c-0x3e95] at `size_level` (DGROUP:0x9156, rescale.h
 // rescale_image): at Size 2 slot 9 (8) takes slot 7's (6's) unscaled image, DGROUP:0x740 = 1 and
 // the calls for 9 and 8 return at once, so the small rocks draw from the big rocks at their own
-// pitch 48; at Size 0 all four are halved (869 x 53 to 434 x 26, 473 x 31 to 236 x 15) (M4 s8
-// SIZE-SITES).
+// pitch 48; at Size 0 all four are halved (869 x 53 to 434 x 26, 473 x 31 to 236 x 15).
 void build_rock_images(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased, int size_level = 1);
 // The seg9:0x22b4 graphics chain as the port has it: seg10:0x3a2e (build_rock_images), the gate
 // images seg10:0x3ea2 (seg9:0x26e5) and the wave's brush tables (create_wave_brushes) into the
-// World's wave_graphics [DESIGN: one call for the chain's images] (M3 s4 DRAW). The integration's
+// World's wave_graphics [DESIGN: one call for the chain's images]. The program's
 // load (src/hud/ship_sheets_win32.cpp load_wave_resources) calls it. The chain also loads the explosion
 // images seg10:0x5102 (effects.h build_effect_images) with `enhance`, INI `Enhance`
-// (DGROUP:0x8fe8, 1 by default, formats.md) (M4 s1 DEATH).
-// `size_level` is DGROUP:0x9156, which each builder's own seg10:0x6308 reads (M4 s8 SIZE-SITES).
+// (DGROUP:0x8fe8, 1 by default, formats.md).
+// `size_level` is DGROUP:0x9156, which each builder's own seg10:0x6308 reads.
 void build_wave_images(World& w, Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks_aliased,
                        std::int16_t enhance = 1, int size_level = 1);
 
@@ -49,10 +48,10 @@ void build_wave_images(World& w, Blitter& out, ImageSlotTable& images, std::int1
 // seg7:0x47d0, seg13:0x4693 and seg13:0x4756, graphic 360 seg7:0x256f): `bitmap` itself at Size 1,
 // else a new image of ((w << Size) sar 1) x ((h << Size) sar 1) with `bitmap` deleted. The bitmap
 // form touches neither the slot table nor DGROUP:0x740 [BYTES seg10:0x6316-0x664b]. kDcNone
-// stays kDcNone [DESIGN: the original would GetObject a null handle] (M4 s8 SIZE-SITES).
+// stays kDcNone [DESIGN: the original would GetObject a null handle].
 DcId rescale_bitmap(Blitter& out, DcId bitmap, int size_level);
 
-// ---- the launched weapons' image slots seg10:0x533a (M4 s2 MISSILE; s2-missile.md 6.2, verified
+// ---- the launched weapons' image slots seg10:0x533a (s2-missile.md 6.2, verified
 // claim 74 with its precision note)
 
 constexpr int kSlotWeaponFirst = 0x30;  // DGROUP:0x3a48 ... DGROUP:0x3a58: slots 0x30 ... 0x38
@@ -90,7 +89,7 @@ struct WaveGraphics {
     std::array<BrushId, 10> heat{};   // DGROUP:0x3b74 + 2n, n = 1 ... 9 (seg10:0x4b2e)
     std::array<BrushId, 6> beam{};    // DGROUP:0x3b88 + 2n, n = 1 ... 5 (seg10:0x4b2e)
     // DGROUP:0x3b4c + 2n, n = 0 ... 19 (seg10:0x4dfe, Bright 0): the shot brushes (shots.h
-    // kShotBrushes), of which the stars use 10 ... 14 (M4 s2 fixer). The Bright != 0 table
+    // kShotBrushes), of which the stars use 10 ... 14. The Bright != 0 table
     // (kShotBrushesBright) is not selected here [OPEN: seg10:0x4dfe's Bright test at the load].
     std::array<BrushId, 20> star{};
     BrushId mask = kBrushNone;        // DGROUP:0x5ea8, the sparse-dot pattern brush (seg10:0xd8)
@@ -98,8 +97,7 @@ struct WaveGraphics {
     // OUT_SIGN as the flash draws it: seg12:0x1776 loads BITMAP OUT_SIGN on every flash and
     // rescales it with seg10:0x6308(-1, -1, bitmap, -1) [BYTES seg12:0x1b76-0x1b94], so its
     // frames are sprite_side(26) wide at every Size; the port keeps one copy made at
-    // `out_sign_level` and makes it again when Size differs (refresh_wave_graphics) [DESIGN] (M4
-    // s8 SIZE-SITES).
+    // `out_sign_level` and makes it again when Size differs (refresh_wave_graphics) [DESIGN].
     DcId out_sign = kDcNone;
     int out_sign_level = 1;
     DcId gate_dc = kDcNone;           // DGROUP:0x39ea, slot 1's DC, which the flash draws on
@@ -112,7 +110,7 @@ const WaveGraphics& wave_graphics(const World& w);
 // The 20 brushes DGROUP:0x3b4c made again on the palette in force: a PALETTERGB brush resolves
 // against the palette when it is used in the original, while the port's brush keeps the index
 // it was made with (ADR 0007), so the wave start makes them again on the wave's palette
-// [DESIGN ADR 0007] (M4 s2 fixer).
+// [DESIGN ADR 0007].
 void refresh_shot_brushes(World& w, Blitter& out);
 
 // The brush colours as the original passes them to CreateSolidBrush (COLORREF 0x00bbggrr; the
@@ -133,16 +131,16 @@ extern const std::uint8_t kCheckerRows[8];
 // seg10:0x6308(1, -1, -1, -1) and seg10:0x6308(2, -1, -1, -1) [BYTES seg10:0x42c6-0x42e1] at
 // `size_level`: 166 x 46 becomes 332 x 92 at Size 2 and 83 x 23 at Size 0, the cells (34 << Size)
 // sar 1 with gaps (6 << Size) sar 1. `wg.out_sign` is then OUT_SIGN rescaled for the flash
-// (WaveGraphics::out_sign) (M4 s8 SIZE-SITES).
+// (WaveGraphics::out_sign).
 void build_gate_images(Blitter& out, ImageSlotTable& images, WaveGraphics& wg, int size_level = 1);
 // The port's copies of slot words in `wg` after the slot table changed (a live rescale,
 // rescale.h RescaleHost::images_changed): `gate_dc` = slot 1, and OUT_SIGN made again at
 // `size_level` when its copy was made at another Size (seg12:0x1776's per-flash load and
-// seg10:0x6308) [DESIGN ADR 0016 decision 3] (M4 s8 SIZE-SITES).
+// seg10:0x6308) [DESIGN ADR 0016 decision 3].
 void refresh_wave_graphics(Blitter& out, const ImageSlotTable& images, WaveGraphics& wg, int size_level);
 // seg10:0x4b2e's heat and beam brushes, seg10:0x4dfe's star brushes (Bright = 0, the branch at
 // seg10:0x4f52) and the start-up's pattern brushes, once per Blitter [DESIGN: the port makes
-// them at the wave's load] (M3 s4 DRAW).
+// them at the wave's load].
 void create_wave_brushes(Blitter& out, WaveGraphics& wg);
 
 }  // namespace is::world

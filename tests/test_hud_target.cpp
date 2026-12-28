@@ -235,7 +235,7 @@ TEST_CASE("hud target: seg13:0x5a6a's unflagged calls and glint counter") {
     CHECK(p.special);
     CHECK(!p.picture);
     // seg13:0x5de0-0x5e62: graphic 500's 41 x 41 at ((x + 1) >> s, (y + 1) >> s), (41 >> s)
-    // square, from (0, 0) (world.md "Object pictures", Gate centres) (M4 s4 fixer B)
+    // square, from (0, 0) (world.md "Object pictures", Gate centres)
     in.x = 2;
     in.y = 17;
     p = plan_cell(in, glint);
@@ -281,7 +281,7 @@ struct Rig {
 
 // The exit gate as the target (pool 12, the gate's middle record 1): its picture, graphic 500,
 // at mark 0's origin + 1, and its name, string 585 less "^N" (capture.md item 1: the oracle's
-// "Exit Gate" with the EXIT picture, core-0002 shatter/icon-c2610) (M4 s4 fixer B).
+// "Exit Gate" with the EXIT picture, core-0002 shatter/icon-c2610).
 TEST_CASE("hud target: an exit gate target shows graphic 500 and \"Exit Gate\"") {
     CHECK(gate_label("Exit Gate^N") == "Exit Gate");
     CHECK(kStringExitGate == 585);

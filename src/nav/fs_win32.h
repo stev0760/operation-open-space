@@ -35,7 +35,7 @@ public:
     // `native_dir`, ending in '\'): on the first cut name of a directory the port lists the
     // whole directory once (at most kMaxEntries entries, not one of the original's calls, so not
     // logged) to reserve its fitting names and number its long names in FindFirstFile order
-    // (M3 s1 fixer) [DESIGN ADR 0012 decision 4] [OPEN].
+    // [DESIGN ADR 0012 decision 4] [OPEN].
     std::string alias(const std::string& dos_dir, const std::wstring& native_dir, const wchar_t* long_name);
 
 private:

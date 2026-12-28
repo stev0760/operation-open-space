@@ -150,7 +150,7 @@ TEST_CASE("music select: under Wine an empty key takes opl3 first when it is bui
     sf.opl3_built = true;
     sf.opl3_ok = false;
     auto c = m::select_backend("", "", sf.make(true));
-    REQUIRE(c);  // M7 s2b fixer
+    REQUIRE(c);
     CHECK(c->open("x.mid"));
     CHECK(sf.calls.log == std::vector<std::string>{"soundfont open"});
     CHECK(sf.asked == std::vector<m::Kind>{m::Kind::kOpl3, m::Kind::kSoundFont});
@@ -158,7 +158,7 @@ TEST_CASE("music select: under Wine an empty key takes opl3 first when it is bui
     Env none;  // opl3 not built in, no SoundFont: mci without asking for soundfont
     none.default_sf2 = false;
     auto d = m::select_backend("", "", none.make(true));
-    REQUIRE(d);  // M7 s2b fixer
+    REQUIRE(d);
     CHECK(d->open("x.mid"));
     CHECK(none.calls.log == std::vector<std::string>{"mci open"});
     CHECK(none.asked == std::vector<m::Kind>{m::Kind::kOpl3});
@@ -169,7 +169,7 @@ TEST_CASE("music select: under Wine an empty key takes opl3 first when it is bui
     Env win;
     win.opl3_built = true;
     auto e = m::select_backend("", "", win.make(false));
-    REQUIRE(e);  // M7 s2b fixer
+    REQUIRE(e);
     CHECK(e->open("x.mid"));
     CHECK(win.calls.log == std::vector<std::string>{"mci open"});
     CHECK(win.asked.empty());
@@ -177,7 +177,7 @@ TEST_CASE("music select: under Wine an empty key takes opl3 first when it is bui
     Env named;
     named.opl3_built = true;
     auto f = m::select_backend("soundfont", "", named.make(true));
-    REQUIRE(f);  // M7 s2b fixer
+    REQUIRE(f);
     CHECK(f->open("x.mid"));
     CHECK(named.calls.log == std::vector<std::string>{"soundfont open"});
     CHECK(named.asked == std::vector<m::Kind>{m::Kind::kSoundFont});
@@ -185,7 +185,7 @@ TEST_CASE("music select: under Wine an empty key takes opl3 first when it is bui
     Env mci;
     mci.opl3_built = true;
     auto g = m::select_backend("mci", "", mci.make(true));
-    REQUIRE(g);  // M7 s2b fixer
+    REQUIRE(g);
     CHECK(g->open("x.mid"));
     CHECK(mci.calls.log == std::vector<std::string>{"mci open"});
     CHECK(mci.asked.empty());

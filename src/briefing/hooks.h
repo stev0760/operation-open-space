@@ -29,7 +29,7 @@ int wave();
 
 // State 5, GAME OVER's high scores (seg6:0x5d58, seg6:0x5f7a, seg6:0x626c): the score list, the
 // .ded save and the table are the saved game's (src/dialogs/save_game.h); the program binds them
-// here (install_dialog_hooks). Unset, the entry plays track 5 by score alone and logs (M4 s3 SAVE).
+// here (install_dialog_hooks). Unset, the entry plays track 5 by score alone and logs.
 struct HighScoreLinks {
     // seg6:0x6576 with the table block: DGROUP:0x93a2, the running game's rank, afterwards.
     std::function<int()> build_list;
@@ -50,7 +50,7 @@ struct Program {
     std::unique_ptr<Host> host;
     std::unique_ptr<GdiCanvas> canvas;
     std::unique_ptr<Briefing> briefing;
-    std::unique_ptr<Debriefing> debriefing;  // state 2 (M4 s1 END)
+    std::unique_ptr<Debriefing> debriefing;  // state 2
     std::string selection;  // DGROUP:0x38c8 as the game-start flow set it (set_selection)
     WaveFlags handover;     // DGROUP:0x92e8, 0x94e, 0x950 as Navigation's Enter set them
     bool handoff = false;   // state 3 is live: the next state-1 entry is seg9:0x60bc

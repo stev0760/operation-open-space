@@ -63,7 +63,7 @@ void shadow_blit(HDC dst, int x, int y, int w, int h, HDC mask, int sx, int sy, 
     if (!dst || !mask) return;
     const platform::UniqueBrush br = make_checker_brush();  // DGROUP:0x5eaa at DGROUP:0x90ee >= 8
     const platform::SelectGuard selected(dst, br.get());   // the brush deselected, then deleted
-    if (kBitsPixel <= 8) {  // the blit runs at depth <= 8 only (ruling R2)
+    if (kBitsPixel <= 8) {  // the blit runs at depth <= 8 only
         if (sw < 0) {
             BitBlt(dst, x, y, w, h, mask, sx, sy, kShadowRop);
         } else {

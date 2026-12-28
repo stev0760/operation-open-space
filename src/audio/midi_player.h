@@ -19,7 +19,7 @@
 //   the receiver drop one that was already posted when a later command came (MCI's
 //   MCI_NOTIFY_SUPERSEDED and MCI_NOTIFY_ABORTED, which Player::notify ignores as wParam != 1).
 //   Each notify carries its sequence number (1, 2, ...), which the glue posts in lParam, so a
-//   lost or stale post never shifts the check of the later ones (M7 s2 fixer).
+//   lost or stale post never shifts the check of the later ones.
 #pragma once
 
 #include <atomic>
@@ -59,7 +59,7 @@ public:
     void set_volume(int percent) override;  // linear amplitude; kSystemVolume is ignored
 
     // The message thread's check of a delivered notify by its sequence number: false when a
-    // command came after it was posted (M7 s2 fixer).
+    // command came after it was posted.
     bool accept_notify(std::uint32_t seq) const;
 
     // ---- MusicSource (output thread)

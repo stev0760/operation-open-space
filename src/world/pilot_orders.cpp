@@ -1,5 +1,5 @@
 // The computer pilot's orders and reactions (src/world/pilot_orders.h). Each routine follows its
-// listing as read for the M5 stage 3 fix; the readings with their addresses are in
+// listing; the readings with their addresses are in
 // work/world/m5s3/fix-report.md, "Readings no verifier has checked".
 #include "world/pilot_orders.h"
 

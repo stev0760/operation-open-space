@@ -20,7 +20,7 @@ std::int16_t roster_byte(const World& w, const ShipRecord& s, int k) {
 // The system words +0x26 ... +0x2c. ADR 0014 decision 6: a repaired system can stand at 101;
 // no routine of this file indexes a table with a system word (seg8:0x45e0 subtracts and
 // compares, seg11:0x1d7c adds below 0x52), so none needs the 101 guard [DESIGN ADR 0014
-// decision 6] (M4 s3 ROSTER).
+// decision 6].
 
 }  // namespace
 
@@ -92,7 +92,7 @@ void read_attacker(CollideCtx& x, ShipHit& hit, int ship) {
         hit.avx = sh.vx, hit.avy = sh.vy, hit.ax = sh.x, hit.ay = sh.y;
         hit.akind = 2;
         // seg4:0x5e8e(damaged ship [bp+8], owner, d, 1): the damaged ship first, pushed from AX =
-        // [bp+8] (s3-contact-verify.md claim 4) [BYTES seg8:0x47d1-0x47e4] (M5 s3 CONTACT, D1).
+        // [bp+8] (s3-contact-verify.md claim 4) [BYTES seg8:0x47d1-0x47e4].
         if (sh.owner_pool == ships && sh.owner_rec != ship) attack_reaction(x, ship, sh.owner_rec, hit.d, 1);
         if (sh.owner_pool == ships && sh.owner_rec == g.player && g.play_mode == 0 && ship != g.player) {
             c.hit_pool = static_cast<std::int16_t>(ships);
@@ -201,7 +201,7 @@ void destroy_ship(CollideCtx& x, const ShipHit& hit, int ship) {
     const int ships = hit.ships;
     x.h.ship_destroyed(ships, ship);  // seg16:0x8e4
     // The defenders owned by the ship go to state 15 on the killer (defenders.h
-    // defenders_owner_died) [BYTES seg8:0x4cd1-0x4d3c] (M5 s5)
+    // defenders_owner_died) [BYTES seg8:0x4cd1-0x4d3c]
     DeathCredit credit;  // [BYTES seg8:0x4cd8-0x4cf4 seg8:0x4d1f-0x4d38]
     if (x.collider_pool == 0x1e) {
         const ShotSlotView sh = x.h.shot(x.w, x.collider_rec);  // +0x7a / +0x7c
@@ -290,7 +290,7 @@ void tear_wing(CollideCtx& x, int ship, int side) {
     const int cut = wing_tear_head(w, S, side, x.g.now, x.c.shp_loaded, x.g.size);
     const bool make_debris = w.restored == 0;  // DGROUP:0x92e4 [BYTES seg8:0x2d96]
     (void)side;
-    if (make_debris) wing_taunts(x, ship);  // [BYTES seg8:0x2d96-0x2e5b] (ship_react.h, M5 s3 CONTACT)
+    if (make_debris) wing_taunts(x, ship);  // [BYTES seg8:0x2d96-0x2e5b] (ship_react.h)
     // The picture: the debris entry with ordinal 15's flag set, or the cut alone; sound 0x6a
     // only after a debris entry [BYTES seg8:0x2e5d seg8:0x33c2 seg8:0x33cd seg8:0x343d-0x3482]
     // (s5-sheet-verify.md claims 2, 10).
@@ -398,7 +398,7 @@ std::int16_t rock_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {
     return 1;  // [BYTES seg7:0x51b7]
 }
 
-// ---- seg7:0x233c, seg7:0x26c4, seg7:0x2768 (M4 s2 GUN)
+// ---- seg7:0x233c, seg7:0x26c4, seg7:0x2768
 
 namespace {
 IconRecord& icon_at(World& w, int rec) { return icon_or_scratch(w, rec, guard_scratch(w).damage_icon); }

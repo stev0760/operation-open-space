@@ -259,7 +259,7 @@ TEST_CASE("briefing: the bevel seg11:0x1774") {
 // port built every generated briefing from zeros, "CONCENTRATE ON GETTING THE ICONS." twice).
 // core-0003's restored ORACLE03 holds directory bytes +0xa0/+0xa1 = 29 small and 10 big rocks,
 // and the oracle's wave-2 briefing reads "WATCH OUT FOR THE ROCKS IN THIS WAVE."
-// (core-0003 restore/18-r-briefing.png) (M4 s4 fixer B).
+// (core-0003 restore/18-r-briefing.png).
 TEST_CASE("briefing: seg9:0x91b0's inputs from the World") {
     is::world::World w;
     w.kind = -1;
@@ -624,7 +624,7 @@ TEST_CASE("briefing: phase 1 with three icons") {
     CHECK(r.t - r.b.phase1_end() < 1000);  // DGROUP:0x187a was armed, then passed
 }
 
-// ---- the remaining pages (stage 3d)
+// ---- the remaining pages
 
 namespace {
 // The phases in the order they were entered, and the frames each lasted, over one cycle from
@@ -711,7 +711,7 @@ TEST_CASE("briefing: the slide-ins' frame counts per kind") {
         if (k.kind == 9) r.setup.flags.viruses_allocated = 1;
         if (k.kind == 8) {
             // One gun record of class 5 in slot 0x1b: kind 8 draws from the found record's entry
-            // word +0x1e (briefing.h hazard_slide_kind, M5 s6).
+            // word +0x1e (briefing.h hazard_slide_kind).
             r.setup.flags.guns_1 = 1;
             r.setup.hazards.classes = {5, -1};
             r.setup.hazards.in_use = 1;

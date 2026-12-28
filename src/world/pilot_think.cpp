@@ -435,7 +435,7 @@ std::int16_t PilotHost::weapon_word(int, int) {
     return 0;
 }
 std::int16_t PilotHost::defender_word(const World& w, int k, int off) {
-    return defender_table(w).at(k).word_b(off);  // DGROUP:0x52fe + 0x24·k + off (defenders.h) (M5 s5)
+    return defender_table(w).at(k).word_b(off);  // DGROUP:0x52fe + 0x24·k + off (defenders.h)
 }
 int PilotHost::visible_count() {
     guard_todo(pilot_log_once.vcount, "the visibility list", "DGROUP:0x9146");

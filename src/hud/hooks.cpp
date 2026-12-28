@@ -123,7 +123,7 @@ public:
         set_scroll_pos(static_cast<std::int16_t>(600 - static_cast<std::int16_t>(zoom)));
         if (links().radar) links().radar();
     }
-    // B, M and seg10:0x7e1c's repaint (M3 s2 fixer).
+    // B, M and seg10:0x7e1c's repaint.
     void show_frame_rate() override {
         if (Hud* h = hud()) h->info().show_frame_rate();  // seg11:0x71d4
     }
@@ -197,7 +197,7 @@ void close_hud() {
     if (screen.hud) screen.hud->info().close();   // seg11:0x310-0x336: DGROUP:0xa7c, DGROUP:0xa7e
 }
 
-// ---- M5 s3 integrate: the HUD's calls of the computer pilots, the contact routines and the
+// ---- The HUD's calls of the computer pilots, the contact routines and the
 // perspective shift (world/flight_hooks.h PilotLinks, world/shift.h ShiftLinks)
 void bind_pilot_hud() {
     world::PilotLinks& pl = world::pilot_links();
@@ -220,7 +220,7 @@ void bind_pilot_hud() {
     // 0x1e·DGROUP:0xa76 is (ship pool, i); seg13:0x58dc returns outside modes 2 and 3 [BYTES
     // seg13:0x68da-0x68f6].
     pl.watch_ship = [](int i) {
-        watch_ship(i);  // seg13:0x6890(i)'s IS_SMART and IS_WATCH parts (hud/watch.h) (M5 s4 integrate, WATCH binding 4)
+        watch_ship(i);  // seg13:0x6890(i)'s IS_SMART and IS_WATCH parts (hud/watch.h)
         HudScreen& screen = hud_screen();
         if (!screen.hud) return;
         const int m = screen.host.info_mode();
@@ -263,19 +263,18 @@ void bind_pilot_hud() {
 
 // ---- the steps of install_hud_hooks, in the order they run
 
-// The watch windows (hud/watch.h) and the W key (M5 s4 integrate: work/world/m5s4/watch-report.md,
-// keys-report.md).
+// The watch windows (hud/watch.h) and the W key.
 void bind_watch_windows() {
-    // The 0x9b4 handler seg2:0x513 (Alt+R and seg13:0x65f2(0)'s post): IS_SMART (WATCH binding 2).
+    // The 0x9b4 handler seg2:0x513 (Alt+R and seg13:0x65f2(0)'s post): IS_SMART.
     app::smart_watch() = app::WatchToggle{[] { return smart_exists(); }, [] { smart_create(); },
                                           [] { smart_destroy(); }};
-    // seg11:0x7127: W with any modifier is seg13:0x563c(ctrl, alt) (KEYS binding 2, WATCH binding 3).
+    // seg11:0x7127: W with any modifier is seg13:0x563c(ctrl, alt).
     world::key_links(world::current()).watch = [](bool ctrl, bool alt) {
         const int r = watch_key(ctrl, alt);
         app::log(std::string("watch key seg13:0x563c(") + (ctrl ? "1" : "0") + ", " + (alt ? "1" : "0") + ") -> " +
                  std::to_string(r) + (watch_exists() ? ", the watch window exists" : ""));  // [DESIGN: a diagnostic]
     };
-    world::PilotLinks& wl = world::pilot_links();  // WATCH binding 6
+    world::PilotLinks& wl = world::pilot_links();
     wl.watch_tail = [] { watch_tail(); };          // seg13:0x50b0(0, 0)
     wl.smart_window = [] { return smart_exists(); };  // DGROUP:0x95fe != 0
     wl.all_ships_notice = [](int n) { all_ships_notice(n); };
@@ -283,7 +282,7 @@ void bind_watch_windows() {
 }
 
 // seg13:0x59e8's words (world/target_shown.h) for its three callers: the icon dissolve, the ship
-// mover's body thrust and the virus mover (M5 s5).
+// mover's body thrust and the virus mover.
 void bind_target_shown() {
     world::set_target_shown_source(world::current(), [] {
         world::TargetShownWords s;
@@ -304,7 +303,7 @@ void bind_target_shown() {
     };
 }
 
-// seg2:0x170e on the window's menu DGROUP:0x90fa (hud/defender_menu.h) (M5 s5).
+// seg2:0x170e on the window's menu DGROUP:0x90fa (hud/defender_menu.h).
 void bind_menu_refresh() {
     world::wave_links().menu_refresh = [] {
         world::World& wd = world::current();
@@ -324,21 +323,20 @@ void bind_menu_refresh() {
     };
 }
 
-// The other modules' calls on the watch windows and the panels, and the cheat words the HUD reads
-// (M5 s4 integrate).
+// The other modules' calls on the watch windows and the panels, and the cheat words the HUD reads.
 void bind_late_links() {
     world::wave_end_links().watch_windows = [](int m) { return watch_windows(m); };  // seg13:0x65f2(m)
-    // seg3:0x1d0a's demo give-up calls seg4:0x78(s) [BYTES seg3:0x2223-0x2226] (WATCH binding 9);
+    // seg3:0x1d0a's demo give-up calls seg4:0x78(s) [BYTES seg3:0x2223-0x2226];
     // the design byte +0x44 (body byte +9 bit 0x20) has no home in the port's design words, so
     // design_flags44 stays unbound and reads 0 [OPEN: English articles do not depend on it].
     watch_windows_state().links.think = [](int s) { world::program_think(s); };
     // The score panel's colours: DGROUP:0x951c (the cheat word) and DGROUP:0x104c (god mode),
     // and the cheat keys' score redraw DGROUP:0x5018 = 0xffffffff [BYTES seg11:0x535 seg11:0x53c
-    // seg11:0x6f1a] (KEYS bindings 2, 4).
+    // seg11:0x6f1a].
     links().score_alt = [] { return world::cheat_state(world::current()).cheat_mode != 0; };
     links().god_mode = [] { return world::collide_globals().god_mode != 0; };
     // The call-in's seg11:0x238e(DGROUP:0xa7c, 0): the left display painted now [BYTES
-    // seg13:0xb440-0xb44b] (M5 s4 integrate).
+    // seg13:0xb440-0xb44b].
     world::callin_links(world::current()).info_paint_now = [] {
         if (hud_screen().hud) hud_screen().hud->info().paint(kInfoTarget);
     };
@@ -374,17 +372,17 @@ void hook_wave_states(shell::GameState::Hooks& h) {
         // again at the next entry; the repaints between two entries do not try [DESIGN].
         hud_screen().load_failed = false;
         ensure_loaded();
-        load_wave_resources();  // the rock images and the radar (M3 s2 fixer)
+        load_wave_resources();  // the rock images and the radar
     };
     // After each wave frame: the IS_INFO panels a PostMessage(WM_PAINT) marked (ADR 0013
     // decision 4).
     auto prev_frame = h.frame[shell::kWave];
     h.frame[shell::kWave] = [prev_frame](shell::GameState& s) {
         if (prev_frame) prev_frame(s);
-        if (s.state() == shell::kWave) weapon_line_watch();  // the launch's WM_PAINT (M4 s2 DISPLAY)
+        if (s.state() == shell::kWave) weapon_line_watch();  // the launch's WM_PAINT
         if (s.state() == shell::kWave || s.state() == shell::kHelp) hud_screen().hud->info().flush();
     };
-    // The weapon keys ahead of the flight role's router (M4 s2 DISPLAY).
+    // The weapon keys ahead of the flight role's router.
     auto prev_route = h.route_input;
     h.route_input = [prev_route](shell::GameState& s, const shell::Input& in) {
         if (weapon_keys(s, in)) return;
@@ -419,13 +417,13 @@ void hook_wave_leave(shell::GameState::Hooks& h) {
 // The icon column at the entries of states 5, 4 and 0, and the GAME OVER screen.
 void hook_screens_after_the_wave(shell::GameState::Hooks& h) {
     // State 5's entry seg6:0x5d58 calls seg13:0x65f2(1) and seg11:0x2f0 [BYTES seg6:0x5d9e
-    // seg6:0x5da4]: the IS_ICON column goes with the HUD (M4 s1 fixer).
+    // seg6:0x5da4]: the IS_ICON column goes with the HUD.
     auto prev_scores = h.enter[shell::kHighScores];
     h.enter[shell::kHighScores] = [prev_scores](shell::GameState& s) {
         if (icon_column_exists()) icon_column_destroy();
         if (prev_scores) prev_scores(s);
     };
-    // State 4, GAME OVER (M4 s1 SCREENS): seg9:0xd6c's blackout and seg9:0x6a12 at the entry
+    // State 4, GAME OVER: seg9:0xd6c's blackout and seg9:0x6a12 at the entry
     // (GameState::enter_game_over runs the hook only with no request pending, so the blackout of
     // a call with DGROUP:0x13de = 1 is not drawn [OPEN]), and seg11:0xafe's case 4, seg9:0x6a12
     // alone [BYTES seg9:0xdcc-0xde9 seg11:0x16af].
@@ -479,15 +477,14 @@ void install_hud_hooks(App& app) {
     bind_program(
         screen.hud.get(), [](int pos) { hud_screen().scroll->set_pos(pos); }, [] { close_hud(); });
 
-    bind_messages(post_message_now, info_mode_now);  // seg3:0x6ec, seg7:0x119c (M4 s1 SCREENS)
+    bind_messages(post_message_now, info_mode_now);  // seg3:0x6ec, seg7:0x119c
     world::set_key_actions(screen.key_actions.get());
-    // The 0x9aa handler seg2:0x4f0 (Alt+I and the wave-start post): the IS_ICON column (M3
-    // stage 4).
+    // The 0x9aa handler seg2:0x4f0 (Alt+I and the wave-start post): the IS_ICON column.
     app::icon_watch() = app::WatchToggle{[] { return icon_column_exists(); }, [] { icon_column_create(); },
                                          [] { icon_column_destroy(); }};
-    install_wave(app);  // the wave's integration, src/hud/wave_win32.cpp (M3 s2 fixer)
-    bind_pilot_hud();    // the computer ships' HUD calls (M5 s3 integrate)
-    install_visit(app);  // state 6, the ambulance visit (M4 s3 VISIT)
+    install_wave(app);  // the wave's integration, src/hud/wave_win32.cpp
+    bind_pilot_hud();    // the computer ships' HUD calls
+    install_visit(app);  // state 6, the ambulance visit
     bind_watch_windows();
     bind_target_shown();
     bind_menu_refresh();

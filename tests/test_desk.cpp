@@ -435,7 +435,7 @@ TEST_CASE("desk: the monitor text keeps the case of the character after a '('") 
 // (strings 3000 and 3031 through desk_progress) and the mission line 3030; with no file it
 // types nothing (formats.md "The desk monitor"; shell.md item 7; save.md DIFFERENT 3: the oracle
 // types "IT'S ... !" and the progress lines, then PREPARE TO LAUNCH / GOOD LUCK) [BYTES
-// seg15:0x53e2-0x5405 seg15:0x54af seg15:0x5601-0x562c] (M4 s4 fixer B).
+// seg15:0x53e2-0x5405 seg15:0x54af seg15:0x5601-0x562c].
 TEST_CASE("desk: seg15:0x52e4's progress lines of a restored game") {
     FakeCanvas cv;
     FakeHost h;

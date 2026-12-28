@@ -191,7 +191,7 @@ TEST_CASE("update: the player enters at the first gate") {
 
 TEST_CASE("update: the entry pushes back only the first later waiting ship") {
     // world.md "Ship entry (seg7:0x1d0c)" step 2: when ship i is in state 100, the first later
-    // ship j with state 100 gets +0x88 = now + 5000 and no other ship does (M3 s3 fixer, C036)
+    // ship j with state 100 gets +0x88 = now + 5000 and no other ship does
     // [BYTES seg7:0x1d4c seg7:0x1d70 seg7:0x1d78].
     Rig r;
     r.g.last_ship = 3;
@@ -214,7 +214,7 @@ TEST_CASE("update: the entry pushes back only the first later waiting ship") {
 }
 
 TEST_CASE("update: the joystick read and the unplugged result") {
-    // world.md "Joystick", "Read" (M3 s3 fixer, C039) [BYTES seg11:0x72c2 seg11:0x72ce
+    // world.md "Joystick", "Read" [BYTES seg11:0x72c2 seg11:0x72ce
     // seg11:0x72d3]: every 50 ms, only while the player's byte +0xe2 is 0; 0xa7 clears JoyStick.
     Rig r;
     r.g.joystick = 1;

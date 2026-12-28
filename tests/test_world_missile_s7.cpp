@@ -1,8 +1,8 @@
-// M4 stage 7, track LAUNCHED: the remaining launched weapons (src/world/missile.h, shots.h
+// The remaining launched weapons (src/world/missile.h, shots.h
 // object_shot) from work/analysis/m4/s7-launched.md with s7-launched-verify.md: the weapon
-// system's named calls, the aim seg8:0x348e with its zero-divisor guard (ruling R1), the
+// system's named calls, the aim seg8:0x348e with its zero-divisor guard, the
 // kind-5 aim seg11:0x8193 with its self-aim, the rear launch seg11:0x881d, ENLIGHTENMENT's
-// rand() (ruling R5), weapon 16's team-7 stores (ruling R4), the dodge seg4:0x5514 with
+// rand(), weapon 16's team-7 stores, the dodge seg4:0x5514 with
 // seg13:0x1076, the fire from a missile seg12:0x64aa, the gun shot of an object seg13:0x1fc2,
 // the dissolve, the ends, the boomerang's catch, and the lives and launch sounds of core-0009
 // [ORACLE core-0009].
@@ -199,7 +199,7 @@ TEST_CASE("launched: the weapon system's switch names the other tracks' routines
         CHECK(c.d == k.d);
         CHECK(r.w.pools.in_use(6) == 0);  // nothing launched
     }
-    // Weapon 23, the shock, stays an M6 stub with its address (ruling R5).
+    // Weapon 23, the shock, stays an M6 stub with its address.
     Rig r(23);
     weapon_system(r.c);
     REQUIRE(r.h.calls.size() == 1);
@@ -255,7 +255,7 @@ TEST_CASE("launched: seg8:0x348e aims at the target's centre, dividing vx by dx 
     CHECK(aim_at(w, same, 3, 6, 0, 6, 1, 100));
     CHECK(o.vx == 7 + 100);  // dy = -32 + 4 = -28: d = magnitude(372, -28)
     // Straight below: dx = 0, a divide fault in the original. The port stores nothing and
-    // returns false (ruling R1, [DESIGN ADR 0016]).
+    // returns false ([DESIGN ADR 0016]).
     t.x = -36, t.y = 400, t.extent = 72;
     o.vx = 11, o.vy = 12;
     CHECK_FALSE(aim_at(w, same, 0, 6, 0, 6, 1, 120));

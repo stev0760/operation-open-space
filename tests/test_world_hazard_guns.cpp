@@ -2,7 +2,6 @@
 // seg12:0x6706, its turn seg12:0x67e8, its weapon use seg12:0x6dea and the FAN, against numbers
 // worked from the listings (work/analysis/m5/s5-hazards.md 4.2, 4.3 with s5-hazards-verify.md
 // claims 34-53; docs/re/hazards.md 3.7, 3.8, 3.11) and hazards-0003's kills [ORACLE hazards-0003].
-// M5 stage 6 part B, track GUNS.
 #include <algorithm>
 #include <cstdint>
 #include <set>

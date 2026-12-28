@@ -104,7 +104,7 @@ const OplBank& fatman_bank() {
         OplBank b;
         // The build embeds a known-good file and tests/test_opl3_bank.cpp checks it parses; were
         // it to fail, every entry is blank, so the synth stays silent instead of playing
-        // all-zero operators (M7 s2b fixer).
+        // all-zero operators.
         if (!parse_wopl(embedded::kFatman2opWopl, embedded::kFatman2opWoplSize, b)) {
             b = OplBank{};
             for (auto& i : b.melodic) i.blank = true;

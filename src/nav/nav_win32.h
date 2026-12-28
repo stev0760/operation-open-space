@@ -66,10 +66,10 @@ struct Host {
     // DGROUP:0x49e: the teardown has run.
     std::function<bool()> torn_down;
     // seg10:0x7db8: ISPACE ordinal 7 command 2, the purge of the deferred sound slots
-    // [BYTES seg10:0x7dc7 seg10:0x7dc9] (M7 s3 fixer).
+    // [BYTES seg10:0x7dc7 seg10:0x7dc9].
     std::function<void()> reset_sounds;
 
-    // ---- M3 stage 1: the tree, the file pane and the preview
+    // ---- the tree, the file pane and the preview
     // DGROUP:0x920c, the edition flag (shell.md "Edition check"); 0 when unset.
     std::function<int()> edition;
     // DGROUP:0x90f8 (a DEMO or PLAY command line) and DemoType DGROUP:0x95ba (default 519), for
@@ -89,10 +89,10 @@ struct Host {
 };
 
 // The inputs install() logs as unset: lang, edition, player, store, command_line, demo_type,
-// wave, restored and entered (M3 s1 fixer).
+// wave, restored and entered.
 std::vector<std::string> unset_inputs(const Host& host);
 
-// ---- the parts implementer D plugs in (nav.md "Race and duel boxes", "Enter", "Demo pilot")
+// ---- the parts plugged in (nav.md "Race and duel boxes", "Enter", "Demo pilot")
 struct Parts {
     // seg6:0x23d4 after listbox 0x6b: the RACE and DUEL group boxes 0x8c and 0x93 and the
     // combos 0x8d-0x92 and 0x94, in a client of cw x ch, with the font DGROUP:0x90fe.
@@ -114,7 +114,7 @@ struct Parts {
 
 // What the last accept() wrote for the wave set-up: DGROUP:0x94a2 (the record) and DGROUP:0x94b0
 // (the record was added) [BYTES seg6:0x36b6 seg6:0x3775]; `serial` counts the accepted Enters, so
-// the set-up reads each Enter's values once (M3 s2 fixer).
+// the set-up reads each Enter's values once.
 struct Accepted {
     int serial = 0;
     int record = -1;
@@ -180,7 +180,7 @@ public:
     // The last accept()'s values.
     const Accepted& last_accepted() const;
     // Whether accept() finds or can add the record of directory(): false at Records::kMax records,
-    // where accept() refuses Enter (M3 s1 fixer) [OPEN: ADR 0012 line owed].
+    // where accept() refuses Enter [OPEN: ADR 0012 line owed].
     bool record_room();
 
 private:

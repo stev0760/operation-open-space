@@ -4,7 +4,7 @@
 // mover seg16:0xa2 (states 0 ... 9), the intercept heading seg8:0x2658 with its square root
 // seg8:0x1290, the park seg16:0x8a0, seg16:0x872, the drop-off of a computer ship seg16:0x32a0,
 // the re-entry test seg16:0x33a2 and the re-entry seg16:0x3306, and the served ship's part
-// seg13:0x3748 (core.md "The ship's part", verified in M4 stage 4: C036-C047).
+// seg13:0x3748 (core.md "The ship's part", verified: C036-C047).
 //
 // A = the ambulance, pool 7 record 0 (far DGROUP:0x1e14). S = the served ship, pool DGROUP:0x9324
 // record DGROUP:0x952e (World::served_ship). DGROUP:0x9e49 (the ambulance's state) is World::amb_state and
@@ -31,11 +31,11 @@ struct UpdateCtx;
 struct FrameGlobals;
 
 // The ambulance's DGROUP words beside World::amb_state / served_ship / visit_due. All BSS (0 at load) unless
-// stated [BYTES DGROUP:0x9e41-0x9e5d]. The visit (seg16:0xcfe, the VISIT track) writes the lift
+// stated [BYTES DGROUP:0x9e41-0x9e5d]. The visit (seg16:0xcfe) writes the lift
 // words at its phase 10. The price words DGROUP:0x9e55 / 0x9e57 are the Shop's (purchases.h),
 // and so are DGROUP:0x9e5b / 0x9e5d: `served_alive` and `sold` are references to Shop::alive
 // and Shop::sold_total, the Shop of the same World unless a test gives its own, so the pickup, the
-// visit, the Options dialog and seg16:0x3784's dword write reach one store (triage D-25)
+// visit, the Options dialog and seg16:0x3784's dword write reach one store
 // [DESIGN].
 struct AmbulanceState {
     explicit AmbulanceState(Shop& s) : served_alive(s.alive), sold(s.sold_total) {}
@@ -98,7 +98,7 @@ public:
     virtual void message(int recipient, int pool, int rec, int code) {
         (void)recipient, (void)pool, (void)rec, (void)code;
     }
-    // seg16:0x3784(ship, mode): the purchases (the VISIT track's) [BYTES seg16:0x87e].
+    // seg16:0x3784(ship, mode): the purchases [BYTES seg16:0x87e].
     virtual void purchases(int ship, int mode) { (void)ship, (void)mode; }
     // seg11:0x2f8c, the weapon picture (src/hud) [BYTES seg16:0x3356].
     virtual void weapon_picture() {}
@@ -137,7 +137,7 @@ int ambulance_reply_code(const World& w, int ship, std::int16_t called);
 // WM_KEYDOWN 'H' (seg11:0x6f7a-0x6fe8): Ctrl seg13:0x81c2(player); Alt seg13:0x9ae8(player) and
 // return; Ctrl returns; the demo (DGROUP:0x95bc = 0) returns; else seg16:0xb4e(player) and
 // seg3:0x6ec(player, 7, 0, code). Returns the code shown, 0 when none.
-// Routing (the FUEL track's src/world/input.cpp key switch, the fixer's wiring): call
+// Routing (src/world/input.cpp's key switch): call
 // ambulance_key_program(ctrl, alt) for WM_KEYDOWN 'H'; the key is already exempt from the
 // state gate (input.cpp, [BYTES seg11:0x6c75-0x6cd1]).
 int ambulance_key(AmbulanceCtx& c, bool ctrl, bool alt);
@@ -217,10 +217,10 @@ std::unique_ptr<AmbulanceHost> make_ambulance_host(World& w);
 // (FlightHost::served_ship_move). The frame keeps copies of DGROUP:0x9e49, 0x952e, 0x9e5b
 // (WaveGlobals) and 0x6da8 (FrameGlobals): these entry points write them back after the call
 // [DESIGN]; the frame's sync_in must copy World::served_ship, ambulance_state().served_alive and
-// ambulance_state().reentry_due in as it copies amb_state (the fixer's request).
+// ambulance_state().reentry_due in as it copies amb_state.
 int ambulance_key_program(World& w, std::uint32_t now, bool ctrl, bool alt);
 // seg16:0xb4e(ship) on the program's World and AmbulanceHost, for a computer pilot's call
-// (pilot_think.h PilotHost::ambulance_call) (M5 s3 integrate).
+// (pilot_think.h PilotHost::ambulance_call).
 std::int16_t ambulance_call_program(World& w, std::uint32_t now, int ship);
 void ambulance_frame(UpdateCtx& u, World& w);
 bool ambulance_reentry_clear_program(World& w, std::uint32_t now);

@@ -456,7 +456,7 @@ void colour_pixels(const SmoothTables& t, const PaletteArray& working, const Smo
         const auto& tab = t.groups[static_cast<std::size_t>(layer)];
         const std::size_t gi = static_cast<std::size_t>(c >> 1);
         // An index past the stored groups reads a zeroed group (the original reads the
-        // neighbouring DGROUP words [OPEN]) [DESIGN ADR 0016 decision 2] (review M7).
+        // neighbouring DGROUP words [OPEN]) [DESIGN ADR 0016 decision 2].
         SmoothGroup gr{};
         if (gi < tab.size()) {
             gr = tab[gi];

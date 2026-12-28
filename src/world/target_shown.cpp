@@ -1,4 +1,4 @@
-// seg13:0x59e8, see target_shown.h. M5 stage 5, track PICTURES.
+// seg13:0x59e8, see target_shown.h.
 #include "world/target_shown.h"
 
 namespace is::world {

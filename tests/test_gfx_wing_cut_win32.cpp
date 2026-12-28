@@ -4,7 +4,7 @@
 // Wine's GDI draws (work/analysis/m4/s5-sheet.md 2.2, its open item) [DESIGN]. The bit-for-bit
 // check runs only under Wine: on real Windows (M9/M10) GDI's polygon edge rule may differ, and
 // the test then reports the count without failing [OPEN: Windows' Polygon raster against the
-// original's, which settles whether the table should follow it] (M4 s5 fixer, review L10).
+// original's, which settles whether the table should follow it].
 #ifdef _WIN32
 #include <windows.h>
 

@@ -46,7 +46,7 @@ using app::g;
 
 namespace {
 
-// ---- the Size change's drawing side (world/rescale.h RescaleHost) (M4 s8 integrate)
+// ---- the Size change's drawing side (world/rescale.h RescaleHost)
 
 // Ship i's sheet slot 0x28 + i read back into the port's copy (world/player_sheet.h sheet_copy)
 // after a pass that changed the slot's image: the copy stands for the slot's DC as drawn, which
@@ -137,7 +137,7 @@ public:
     }
     // After the load's seg10:0x522(1) (world/rescale.h load_size_reread): the strip binding goes,
     // so strip_dc() binds the briefing's new strip into slot 13, and the gate DC and the sheet
-    // copies follow the empty table [DESIGN ADR 0016 decision 3] (M4 s8 fixer, review H1).
+    // copies follow the empty table [DESIGN ADR 0016 decision 3].
     void slots_freed() override {
         WaveDrawing& wave = wave_drawing();
         wave.strip_image = nullptr;
@@ -193,7 +193,7 @@ public:
             }
             if (i == wd.player) wave.last_build = b;
             // The slot's last build for the next placement's kept path and the tail's height
-            // and flame (ship_entry.h) [DESIGN] (M5 s3 integrate, ENTRY binding 11).
+            // and flame (ship_entry.h) [DESIGN].
             world::set_last_build(wd, i, b);
         }
         world::build_weapon_sheets(wd, *wave.blit, wave.images, wd.pools, world::missile_state(wd).words, s,
@@ -237,9 +237,9 @@ public:
     }
     // seg10:0x58ce(1), slot 0x16, the virus cells (world/viruses.h) [BYTES seg10:0x959d]; the
     // rescale freed the slot just before (the intro keeps its logo cells in its own canvas,
-    // intro/intro.h kCredits) (M5 s5).
+    // intro/intro.h kCredits).
     void logo_cells() override { make_virus_cells(); }
-    // seg10:0x464a, slot 0, the DEF sheet [BYTES seg10:0x9644-0x9651] (M5 s5).
+    // seg10:0x464a, slot 0, the DEF sheet [BYTES seg10:0x9644-0x9651].
     void def_image() override { make_def_image(); }
     void tank_image() override {
         WaveDrawing& wave = wave_drawing();
@@ -289,8 +289,7 @@ public:
     // seg10:0x5d3c(i) from ship i's sheet as drawn, with design +0x2a and +0x04 (seg10:0x16ba)
     // [BYTES seg10:0x5d3c-0x6263 seg10:0x5e30]; the flame bitmap seg10:0x7032 at the new Size
     // [BYTES seg10:0x7071-0x708f]. The flame words of ship i's design are the design fill's
-    // (ship_entry.h design_sheet_source), the player's design records without one (M5 s3
-    // integrate).
+    // (ship_entry.h design_sheet_source), the player's design records without one.
     void flame_strip(int i) override {
         world::World& wd = world::current();
         if (!wave_ready()) return;

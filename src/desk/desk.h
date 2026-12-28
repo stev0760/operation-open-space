@@ -3,7 +3,7 @@
 // seg15:0x52e4 with the formatter seg10:0xa332, the typing routine seg15:0x1584, the rise
 // seg15:0x4c76 and the launch seg15:0x0 with its ordinal-14 fades. The same machine runs the
 // visit's launch in state 6 (phases 61 and 63 of seg16:0xcfe): seg15:0xcb0's state != 0 path
-// and steps 5-9 (work/analysis/m4/s6-pacing.md section 7 with s6-pacing-verify.md) (M4 s6).
+// and steps 5-9 (work/analysis/m4/s6-pacing.md section 7 with s6-pacing-verify.md).
 //
 // The logic is portable: it draws through Canvas (the GDI work on DGROUP:0x13dc and the scene
 // DC DGROUP:0x929a, src/desk/gdi_desk.h on Win32) and reaches the program through Host. The
@@ -129,7 +129,7 @@ public:
     virtual void free_all() = 0;               // seg15:0x1328(1) and seg15:0x14be
     virtual bool pad_alive() = 0;              // DGROUP:0x92ac still present
     // ---- state 6: the visit's launch (phase 63). Defaults are the state-0 parts, stand-ins
-    // until the visit's pictures reach the desk's canvas (the PAD track, s6-pad.md P2) [DESIGN].
+    // until the visit's pictures reach the desk's canvas (s6-pad.md P2) [DESIGN].
     // seg15:0x9e6 in state 6 [BYTES seg15:0x11fe seg15:0xa07-0xa32]: s = trunc(bmHeight of the
     // visit's ship image DGROUP:0x92b0 / k) (seg15:0x2a08's branch B and early return while the
     // image exists [BYTES seg15:0x2c31-0x2c48 seg15:0x2ca3-0x2cbb], or seg15:0x9e6's own when a
@@ -164,7 +164,7 @@ public:
     virtual void todo(const std::string& what, const char* address) = 0;
     // seg15:0x5405's open and seg15:0x54af's read: the first 0x1a9 bytes of LocalPath + Games +
     // `restore` + ".sav" (fewer for a short file), or nothing when the file does not open
-    // (formats.md "The desk monitor") (M4 s4 fixer B).
+    // (formats.md "The desk monitor").
     virtual std::optional<std::vector<std::uint8_t>> saved_header(const std::string& /*restore*/) {
         return std::nullopt;
     }

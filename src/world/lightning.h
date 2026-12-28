@@ -1,7 +1,7 @@
 // LIGHTNING (work/analysis/m4/s7-ring.md section 2 with s7-ring-verify.md: claims 10-22, 24-27
 // CONFIRMED, claims 23 and 28 CORRECTED; Omissions O5-O14): the search seg11:0x9fdc, the strike
 // seg11:0xa234, the bolt seg11:0xa4a6 (its points are src/shell/bolt.h make_bolt) and the bolt's
-// life seg11:0xa9ea. M4 stage 7, track RING.
+// life seg11:0xa9ea.
 //
 // The charge is an object's byte +0x50 (`charge`, signed): the 1000-ms tick seg11:0x1bcc raises a
 // ship's while its selected weapon is 3 (src/hud/status.cpp), the strike moves it from the
@@ -26,7 +26,7 @@
 //
 // The drawing goes to the window DC DGROUP:0x13dc through the Blitter (CreatePen, SelectObject,
 // the clipped line seg12:0x7256 of src/world/line.h, SelectObject back, DeleteObject); the pens'
-// RGB colours reach the 8-bit surface through ADR 0007 as the effect brushes do (ruling R6).
+// RGB colours reach the 8-bit surface through ADR 0007 as the effect brushes do.
 //
 // 16-bit arithmetic as the original's (ADR 0013 decision 7). Portable, no Win32.
 #pragma once
@@ -86,7 +86,7 @@ public:
     // COLLIDE's), with DGROUP:0x943a / 0x943c already set; its result is dropped. The default
     // logs once and returns 0.
     virtual std::int16_t dispatch(int tp, int tr, int xp, int xr, std::int16_t amount);
-    // seg7:0x2512(icon, k), the overlay (icon_effects.h icon_overlay, ICONS'); the default logs once.
+    // seg7:0x2512(icon, k), the overlay (icon_effects.h icon_overlay); the default logs once.
     virtual void icon_overlay(int icon, int k);
     // seg8:0x29ea(x, y), a world point to the screen; the default logs once and returns (0, 0).
     virtual Point16 to_screen(std::int16_t x, std::int16_t y);
@@ -158,7 +158,7 @@ enum class StrikeOutcome : std::uint8_t {
 // The amount A of a source with charge c (claim 21): sext8(c), or for a virus source (pool 9)
 // r % sext8(c / 2) + sext8(c / 3) with r its rand() and both quotients 8-bit `idiv`s (the %
 // 16-bit). `ok` is false when c / 2 is 0 (c in -1 ... 1): the original divides by zero at
-// seg11:0xa3a3 and faults; the port computes nothing then (A = 0) [DESIGN ADR 0016 decision 4] (ruling R1)
+// seg11:0xa3a3 and faults; the port computes nothing then (A = 0) [DESIGN ADR 0016 decision 4]
 // [BYTES seg11:0xa37d-0xa3c7].
 std::int16_t strike_amount(int pool, std::int8_t charge, int r, bool* ok);
 // seg11:0xa234(pool, rec, tpool, trec), cdecl [BYTES seg11:0xa234-0xa4a4] (claims 16-25, 23 as
@@ -184,7 +184,7 @@ std::int16_t strike_amount(int pool, std::int8_t charge, int r, bool* ok);
 //  9. A ship source whose design team word (DGROUP:0x970a + 0xad·n) is 7: both charges 0, the
 //     target's in any pool (claim 25).
 // With the virus's division guarded (kGuarded) the steps that take A (the dispatch and both
-// charge stores) are skipped and logged once; the others run [DESIGN ADR 0016 decision 4] (ruling R1).
+// charge stores) are skipped and logged once; the others run [DESIGN ADR 0016 decision 4].
 StrikeOutcome lightning_strike(LightningCtx& c, int pool, int rec, int tpool, int trec);
 
 // ---- seg11:0xa4a6 and seg11:0xa9ea

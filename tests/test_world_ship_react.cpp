@@ -1,7 +1,7 @@
 // A ship's reaction to a hit and a ship's death (src/world/ship_react.h): seg4:0x5e8e,
 // seg4:0x7636, seg8:0x7ce0 and the wing taunts of seg8:0x2cd8, with D1 (seg8:0x45e0's first
 // argument to seg4:0x5e8e) and D5 (pool 7's on_damage), and the message display's texts of the
-// codes these raise (src/hud/messages.h) (M5 stage 3 part B, track CONTACT). The numbers are
+// codes these raise (src/hud/messages.h). The numbers are
 // worked by hand from the listings (work/world/m5s3/contact-report.md).
 #include <array>
 #include <cstdint>

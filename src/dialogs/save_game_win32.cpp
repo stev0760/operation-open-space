@@ -157,8 +157,7 @@ struct ProgramCtx {
         s.game_date = q.game_date;
         s.pilot = q.pilot;
         // DGROUP:0x3824's one home is world/roster_build.h RosterWords::team_table, which
-        // seg13:0x2714 moves during a wave; the session keeps a copy (M5 s3 integrate, CONTACT
-        // binding 9).
+        // seg13:0x2714 moves during a wave; the session keeps a copy.
         const auto& t = world::roster_words(world::current()).team_table;
         for (std::size_t i = 0; i < 8; ++i)
             for (std::size_t j = 0; j < 8; ++j) s.table[i][j] = t[8 * i + j];
@@ -175,7 +174,7 @@ struct ProgramCtx {
         // DGROUP:0xa162 (law.h LawWords) and the cheat words DGROUP:0x951c, 0x104e (cheats.h
         // CheatState) and 0x104c (CollideGlobals::god_mode): their one homes, staged here for the
         // restore's load (header +0x189) and its step-9 clears [BYTES seg6:0x96ff-0x9704
-        // seg6:0x98bb-0x98c1] (M5 s4 integrate, LAW binding 3, KEYS binding 5).
+        // seg6:0x98bb-0x98c1].
         sg.arrest_officer = world::law_words(world::current()).arrest_officer;
         sg.cheat_mode = world::cheat_state(world::current()).cheat_mode;
         sg.wildcard_cheat = world::cheat_state(world::current()).wildcard_cheat;
@@ -183,7 +182,7 @@ struct ProgramCtx {
         s.size = q.size;
         s.drive = q.drive;
         s.play_mode = g.play_mode;
-        s.wave = briefing::wave();  // DGROUP:0x91f8's one home (M4 s1 fixer)
+        s.wave = briefing::wave();  // DGROUP:0x91f8's one home
         s.restored = q.restored;
     }
     void write_back() {
@@ -241,7 +240,7 @@ int program_restore(int player) {
 }
 
 // seg6:0x885c(0, 0) names the file by the live DGROUP:0x95bc: demogame.sav for 0 (the demo, or a
-// virused player's ship the computer flies) [BYTES seg6:0x88d2 seg6:0x88dd seg7:0x687] (M5 s5).
+// virused player's ship the computer flies) [BYTES seg6:0x88d2 seg6:0x88dd seg7:0x687].
 void program_save_lastgame() { program_save(0, 0, world::current().player_game != 0 ? 1 : 0); }
 
 void sync_records_to_nav() { save::sync_to_nav(world::current(), g.nav->records()); }

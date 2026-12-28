@@ -46,8 +46,7 @@ void FrameScheduler::set_pace(Pace pace, Tick now) {
     pace_ = pace;
     // State 6's 72 <-> 32 Hz change: seg7:0x2206 changes only its target and keeps the threshold
     // DGROUP:0x9004, so no frame runs early; the next frame is due one new interval after the last
-    // one, or at once when that has passed [BYTES seg7:0x2213-0x2267] [DESIGN: ADR 0001 decision 8]
-    // (review L7).
+    // one, or at once when that has passed [BYTES seg7:0x2213-0x2267] [DESIGN: ADR 0001 decision 8].
     if (screens && has_run_ && !tick_reached(now, last_run_ + offset(1))) {
         origin_ = last_run_;
         k_ = 1;

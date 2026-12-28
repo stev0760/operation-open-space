@@ -1,4 +1,4 @@
-// M4 stage 3, track AMBFLIGHT: the ambulance's replies of seg3:0x6ec (codes 7, 8, 132) and the
+// The ambulance's replies of seg3:0x6ec (codes 7, 8, 132) and the
 // low-fuel warning (code 9) (src/hud/messages.h; s3-ambflight.md 1.4, verified claim 2;
 // s3-fuel.md 2.2, verified claim 16).
 #include <map>

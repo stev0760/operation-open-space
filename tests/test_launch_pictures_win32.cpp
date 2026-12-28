@@ -1,4 +1,3 @@
-// owner: M4 stage 6, track PAD.
 // The launch pictures against the oracle (Win32, Wine in CTest): the desk's pad ship of
 // seg15:0x2a08 (src/desk/gdi_desk.cpp on src/gfx/launch_ship_win32.h), its rise strip of seg15:0x4c76 and
 // its launch frame 0 of seg15:0x0, and the visit's ship of seg15:0x20ca with seg15:0x1eac's two
@@ -8,7 +7,7 @@
 // core-0003 picture/landing-01-scene.png (frame 1 at (446, 576)) and amb/visit-c0029.png (state 6,
 // frame 0 at (446, 574)) [ORACLE core-0003], newgame-0002-intro/intro-03.png (the rise at offset 74)
 // [ORACLE newgame-0002], core-0008 picture/desk-tf-full-ship-on-pad.png (the rise's end, offset 5)
-// [ORACLE core-0008]. The 24-bpp oracle draws no shadow (ruling R2) and has the x = 1 flame the port
+// [ORACLE core-0008]. The 24-bpp oracle draws no shadow and has the x = 1 flame the port
 // does not read [OPEN: ORD18-x1], so each comparison counts the pixels that differ where the port
 // is black (the checkerboard) and inside the flame box (x 498-525, y 670-701, s6-pad-verify.md claim
 // 68) apart from the rest.
@@ -51,7 +50,7 @@ std::filesystem::path oracle_png(const char* rel) {
     return std::filesystem::exists(p) ? p : std::filesystem::path();
 }
 
-// What src/desk/hooks.cpp ship_art hands the desk for a MainShip (with M4 s6's fields).
+// What src/desk/hooks.cpp ship_art hands the desk for a MainShip (with the launch's fields).
 std::optional<is::gfx::LaunchShipArt> art_of(const is::assets::AssetStore& store, const std::string& name) {
     const is::assets::Ships ships = store.ships(original());
     const is::fmt::ShipRecord* r = ships.find(name);
@@ -308,7 +307,7 @@ TEST_CASE("launch pictures win32 golden: the visit's TRANSFORMER landed (frame 1
         MESSAGE("skipped: work/oracle/core-0003/amb/visit-c0029.png not found");
     }
 }
-// Review H2 and M6: seg15:0x20ca's wing cut (ability 3, ship byte +0xac = 0) blacks the square's
+// seg15:0x20ca's wing cut (ability 3, ship byte +0xac = 0) blacks the square's
 // columns 0 ... k w8 - 1 and keeps them in the body DGROUP:0x92b0; with a wing repair bought,
 // seg15:0x2a08 branch B's common part (gfx::rebuild_pad_ship) copies the uncut body over the square,
 // so the launch has its wing back [BYTES seg15:0x2310-0x237a seg15:0x2ca3-0x2d81].

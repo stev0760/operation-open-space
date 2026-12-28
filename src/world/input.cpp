@@ -87,7 +87,7 @@ constexpr std::uint16_t kVkAdd = 0x6b, kVkSubtract = 0x6d, kVkOemPlus = 0xbb, kV
 
 }  // namespace
 
-// ---- seg11:0x4db0 (M4 s2 GUN)
+// ---- seg11:0x4db0
 
 bool fire_poll(const WaveGlobals& g, KeyLatch& keys, std::uint32_t player_lockout) {
     if (g.play_mode != 0) return false;            // [BYTES seg11:0x4dba-0x4dbf]
@@ -157,7 +157,7 @@ KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, cons
         key != kVkOemPlus)
         return KeyResult::kHandled;  // the demo takes only these [BYTES seg11:0x6e19-0x6e3e]
     const int p = g.player;
-    // A command key: the integrator's routine, else a logged call [DESIGN].
+    // A command key: the program's routine, else a logged call [DESIGN].
     const auto command = [&](Command c) {
         if (key_links(w).command)
             key_links(w).command(c, p);
@@ -207,7 +207,7 @@ KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, cons
             act.unported(msg, key, "seg13:0x563c");
         return KeyResult::kHandled;
     case 'X':  // seg11:0x6f3a: Ctrl+Alt+X, the self destruct [BYTES seg11:0x6f3a-0x6f55]; X without
-        // both is consumed too, `je seg11:0x72a1` / `je seg11:0x6f70` -> 0x72a1 (review L6)
+        // both is consumed too, `je seg11:0x72a1` / `je seg11:0x6f70` -> 0x72a1
         // [BYTES seg11:0x6f3e seg11:0x6f46 seg11:0x6f70].
         if (ctrl && alt) command(Command::kSelfDestruct);
         return KeyResult::kHandled;
@@ -260,13 +260,13 @@ KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, cons
     case 'U':  // seg11:0x7183
         act.target_code(ctrl, 5);
         return KeyResult::kHandled;
-    case 'B':  // seg11:0x71d4: the frame-rate display [BYTES seg11:0x6e6a] (M3 s2 fixer)
+    case 'B':  // seg11:0x71d4: the frame-rate display [BYTES seg11:0x6e6a]
         act.show_frame_rate();
         return KeyResult::kHandled;
     case 'H':  // seg11:0x6f7a [BYTES seg11:0x6f7a-0x6fe8]
         // Ctrl: seg13:0x81c2; Alt: seg13:0x9ae8; neither: the ambulance (ambulance.h
         // ambulance_key) in a player game. Without the command slot the ambulance's own Ctrl and
-        // Alt stubs answer (M4 s3 fixer).
+        // Alt stubs answer.
         if (!key_links(w).command) {
             act.ambulance(ctrl, alt);
             return KeyResult::kHandled;
@@ -275,7 +275,7 @@ KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, cons
         if (alt) command(Command::kAltH);
         if (!ctrl && !alt) act.ambulance(false, false);
         return KeyResult::kHandled;
-    case 'M':  // seg11:0x71a9: the message display [BYTES seg11:0x6e9a] (M3 s2 fixer)
+    case 'M':  // seg11:0x71a9: the message display [BYTES seg11:0x6e9a]
         act.show_messages();
         return KeyResult::kHandled;
     default:
@@ -335,7 +335,7 @@ JoyPost joystick_button(WaveGlobals& g, const JoyState& js, JoyButtons& jb, int 
     }
 }
 
-// ---- the cloak and the shield (M4 s3 FUEL)
+// ---- the cloak and the shield
 
 namespace {
 // `sub/sbb` of frame# DGROUP:0x1e68 - dword +0x152, then hi = 0 and lo < 0x96 (`jb`): the

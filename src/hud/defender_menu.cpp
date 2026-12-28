@@ -1,4 +1,4 @@
-// seg2:0x170e and seg2:0x18b8, the menu refresh: see defender_menu.h. M5 stage 5, track PICTURES.
+// seg2:0x170e and seg2:0x18b8, the menu refresh: see defender_menu.h.
 #include "hud/defender_menu.h"
 
 namespace is::hud {

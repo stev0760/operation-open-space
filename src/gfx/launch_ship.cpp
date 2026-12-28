@@ -1,4 +1,3 @@
-// owner: M4 stage 6, track PAD.
 // The launch pictures (src/gfx/launch_ship.h). INSPACE.EXE addresses; 16-bit arithmetic as the
 // original's (ADR 0013 decision 7).
 #include "gfx/launch_ship.h"
@@ -24,7 +23,7 @@ void jet_frame0(int sz, int detail, int& w, int& h) {
 }
 
 // seg15:0x1a42's table (launch_ship.h) (verified outside state 9, work/analysis/m4/s7-owed-verify.md
-// S6-4) [BYTES seg15:0x1a4f-0x1ca1] (review M2).
+// S6-4) [BYTES seg15:0x1a4f-0x1ca1].
 std::array<JetFrame, 16> jet_table(int sz, int detail) {
     std::array<JetFrame, 16> t{};
     int w0 = 0, h0 = 0;

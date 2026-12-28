@@ -1,4 +1,4 @@
-// M3 stage 1 fixer cases: ADR 0012 decision 3 for expanded children (a reparse point or an
+// Cases for ADR 0012 decision 3 for expanded children (a reparse point or an
 // over-long path is shown with sub 0 and never probed), decision 2 for the New Game drive list
 // (network and unknown drives listed unprobed, rootless drives skipped) and the unique BASE~N
 // names of cut long names (decision 4).

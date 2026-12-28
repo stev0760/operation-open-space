@@ -1,4 +1,3 @@
-// owner: world set-up (the single writer of this file in later stages).
 // The wave set-up (src/world/setup.h; docs/re/world.md "Wave set-up"): the difficulty inputs,
 // the power-on words, the generator's bounds, the icon fill through nav::Walker and IconReader
 // (ADR 0012 decision 5) with its logged calls, the placement's invariants and the wave start.
@@ -149,7 +148,7 @@ TEST_CASE("world setup: new game resets [BYTES seg9:0xc06 seg9:0xc56]") {
     CHECK(w.warrant == -1);
     CHECK(w.violence == 100);
     CHECK(w.budget_spent == 0);
-    // world.md "New-game reset" (M3 s3 fixer, C016) [BYTES seg9:0xc52 seg9:0xc7f seg9:0xc97
+    // world.md "New-game reset" [BYTES seg9:0xc52 seg9:0xc7f seg9:0xc97
     // seg9:0xcb0 seg9:0xcc8]: the rating and DGROUP:0xa1cd cleared, DGROUP:0xa1cf and the bytes
     // DGROUP:0xa193 ... 0xa196 = 1, all 8 x 3 words of DGROUP:0x4eec = -1.
     CHECK(w.rating == 0);
@@ -171,7 +170,7 @@ TEST_CASE("world setup: new game resets [BYTES seg9:0xc06 seg9:0xc56]") {
 }
 
 TEST_CASE("world setup: seg9:0x2828, the type-7 test and DGROUP:0x9346") {
-    // world.md "seg9:0x2828" (M3 s3 fixer, C026): DGROUP:0x964a = 9 ... 15 with DGROUP:0x9332 >= 2
+    // world.md "seg9:0x2828": DGROUP:0x964a = 9 ... 15 with DGROUP:0x9332 >= 2
     // draws one rand() % 100 for 80 %, but a ship of design type 7 makes it certain (no draw)
     // [BYTES seg9:0x2862 seg9:0x2aa6 seg9:0x2aad seg9:0x2abc]; wave 0 clears DGROUP:0x932c again.
     Rig r;
@@ -314,7 +313,7 @@ TEST_CASE("world setup: the icon limit of 10 candidates [BYTES seg9:0x0]") {
 
 // seg9:0x6624 clears the dword DGROUP:0x6da8 at every placement (`sub eax, eax; mov [0x6da8],
 // eax`), so a re-entry watch the tick set before the wave ended does not reach the next wave
-// [BYTES seg9:0x694a-0x694d] (M4 s8 fixer, review M2).
+// [BYTES seg9:0x694a-0x694d].
 TEST_CASE("world setup: the placement clears the re-entry deadline DGROUP:0x6da8") {
     Rig r;
     r.w.wave = 1;
@@ -348,8 +347,8 @@ TEST_CASE("world setup: the briefing entry places once and the wave start follow
         }
     }
     // The latch DGROUP:0x93b0: place() returns at once while it is set [BYTES seg9:0x6624
-    // seg9:0x6633]; the briefing entry clears it first [BYTES seg9:0x5d24] (M3 s2 fixer, review
-    // M6: the old check held trivially).
+    // seg9:0x6633]; the briefing entry clears it first [BYTES seg9:0x5d24]
+    // (the old check held trivially).
     REQUIRE(r.w.placed == 1);
     const std::int16_t gx = r.w.pools.rec(kPoolGatePosts, 0).x, gy = r.w.pools.rec(kPoolGatePosts, 0).y;
     const std::uint32_t state = r.rng.state();
@@ -368,7 +367,7 @@ TEST_CASE("world setup: the briefing entry places once and the wave start follow
 }
 
 TEST_CASE("world setup: the chance block needs an edition other than 0 and 3") {
-    // world.md "Ships at wave start", "Chance block" (M3 s3 fixer, C029) [BYTES seg9:0x6126
+    // world.md "Ships at wave start", "Chance block" [BYTES seg9:0x6126
     // seg9:0x612c]: score level 5, kind 0, six waves since DGROUP:0x93ac, no weapons: chance
     // ((6 - 3) * 2 + 5) * 2 = 22, one rand() % 100 when the edition allows it.
     for (int edition : {-1, 0, 1, 2, 3}) {
@@ -405,7 +404,7 @@ TEST_CASE("world setup: seed_wave takes the low word of the tick [BYTES seg11:0x
 
 TEST_CASE("world: targetable_hazard, seg3:0x65e's code-3 table test") {
     // world.md "Key messages", "Suit test": kind word DGROUP:0x3d6c + 0x34·rec = 2 and class word
-    // DGROUP:0x3d5a + 0x34·rec > 0 (M3 s3 fixer) [BYTES seg3:0x6a2-0x6b8].
+    // DGROUP:0x3d5a + 0x34·rec > 0 [BYTES seg3:0x6a2-0x6b8].
     World w;
     CHECK_FALSE(targetable_hazard(w, 0));
     w.pool8[3].at(HazardEntryLayout::kKind) = 2;

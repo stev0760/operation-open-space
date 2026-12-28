@@ -1,4 +1,4 @@
-// M4 stage 3, track AMBFLIGHT: the ambulance's call and flight (src/world/ambulance.h;
+// The ambulance's call and flight (src/world/ambulance.h;
 // work/analysis/m4/s3-ambflight.md with s3-ambflight-verify.md): the refusal table and the
 // reply codes of seg16:0xb4e / seg11:0x6fb6, the placement at the nearest gate, the approach's
 // v/3 below 120 and the stop, the state sequence 1 -> 2 -> 3 -> 4 with its deadlines and

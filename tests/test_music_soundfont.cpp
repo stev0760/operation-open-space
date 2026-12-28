@@ -239,7 +239,7 @@ fs::path gm_sf2() {
 
 // One of the four MIDI files: <dir>/<NAME>.MID as isre extracts it, or the game's
 // SZDD-packed <NAME>.MI1 in <dir> (IS_ORIGINAL_DIR=original/game) or <dir>/game
-// (IS_ORIGINAL_DIR=original) (M7 s2 fixer). Empty when none is there.
+// (IS_ORIGINAL_DIR=original). Empty when none is there.
 std::vector<std::uint8_t> ship_midi(const fs::path& dir, const std::string& name) {
     for (const fs::path& p :
          {dir / (name + ".MID"), dir / (name + ".MI1"), dir / "game" / (name + ".MI1")}) {
@@ -487,7 +487,7 @@ TEST_CASE("soundfont synth: the game's music does not clip at the gain") {
         CHECK(f.microsoft_authored());
         for (const auto& e : f.events()) {
             advance_to(e.ms);
-            if (m::dual_mode_skipped(f, e)) continue;  // as the player plays it (M7 s2b fixer)
+            if (m::dual_mode_skipped(f, e)) continue;  // as the player plays it
             if (e.kind == m::MidiEvent::kChannel)
                 s->midi(e.bytes, e.len);
             else

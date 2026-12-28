@@ -1,4 +1,4 @@
-// WILDCARD DEFENSE (weapon 13, M4 stage 7, track FUEL): seg11:0x9078, which turns every live
+// WILDCARD DEFENSE (weapon 13): seg11:0x9078, which turns every live
 // pool-6 record within 650 cells of the user into a fruit (weapon 27). The fruit's end at age 50
 // is the pool-6 mover's end kind 5, seg12:0x6a60(6, m) (missile.cpp), whose pool-6 branch is
 // pods.cpp pod_destroyed's.

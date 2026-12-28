@@ -1,4 +1,4 @@
-// M4 stage 1 SCREENS: the message display's flash and mode switch (seg11:0x3e6e, seg7:0x119c), the
+// The message display's flash and mode switch (seg11:0x3e6e, seg7:0x119c), the
 // pool-7 picture on the message display, the debriefing box (seg9:0x6dec's drawing) and the GAME
 // OVER screen (seg9:0xd6c, seg9:0x6a12).
 #include <algorithm>

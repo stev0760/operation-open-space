@@ -63,7 +63,7 @@ struct World {
     // seg8:0x29ea; identity by default.
     std::function<Point(Point)> to_view;
     // The player's points, Size and the activity rectangles of the running wave; false (or
-    // empty) outside a wave (SoundSystem::set_wave_view, M4 s8).
+    // empty) outside a wave (SoundSystem::set_wave_view).
     std::function<bool(WaveView&)> view;
 };
 

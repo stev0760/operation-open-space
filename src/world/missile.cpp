@@ -1,4 +1,4 @@
-// The launched weapons (missile.h). M4 stage 2, track MISSILE.
+// The launched weapons (missile.h).
 #include "world/missile.h"
 
 #include <cstddef>
@@ -146,7 +146,7 @@ void missile_destroyed(Pools& p, int m, const WeaponWords& words) {
     e.weapon = -1;                                // [BYTES seg12:0x2afd]
 }
 
-// ---------------------------------------------------------------- seg8:0x348e (M4 s7 LAUNCHED)
+// ---------------------------------------------------------------- seg8:0x348e
 
 bool aim_at(World& w, const AimToScreen& to_screen, int shift, int P, int R, int TP, int TR,
             std::int16_t V) {
@@ -168,7 +168,7 @@ bool aim_at(World& w, const AimToScreen& to_screen, int shift, int P, int R, int
     const std::int16_t d = magnitude(dx, dy);                   // seg8:0x35d0(dx, dy), >= 1 [BYTES seg8:0x3563]
     if (dx == 0) {
         // `idiv dword [bp-0x28]` with sext(dx) = 0 traps in the original: no store, the record's
-        // velocity stays [DESIGN ADR 0016 decision 4] (ruling R1) [BYTES seg8:0x358e]
+        // velocity stays [DESIGN ADR 0016 decision 4] [BYTES seg8:0x358e]
         static LogOnce once;
         guard_todo(once, "the aim divides by a zero x distance: no velocity stored", "seg8:0x348e");
         return false;
@@ -191,7 +191,7 @@ bool aim_at(MissileCtx& c, int P, int R, int TP, int TR, std::int16_t V) {
     return aim_at(c.w, ts, pixel_shift(c.g.size), P, R, TP, TR, V);
 }
 
-// ---------------------------------------------------------------- seg13:0x1076 (M4 s7 LAUNCHED)
+// ---------------------------------------------------------------- seg13:0x1076
 
 std::uint16_t threat(MissileCtx& c, const VisibilityGlobals* vis, int pool, int rec) {
     World& w = c.w;
@@ -266,7 +266,7 @@ std::uint16_t threat(MissileCtx& c, const VisibilityGlobals* vis, int pool, int 
                                       (static_cast<std::uint16_t>(best_pool & 0xff) << 8));
 }
 
-// ---------------------------------------------------------------- seg4:0x5514 (M4 s7 LAUNCHED)
+// ---------------------------------------------------------------- seg4:0x5514
 
 void dodge(MissileCtx& c, const VisibilityGlobals* vis, int m) {
     World& w = c.w;
@@ -298,7 +298,7 @@ void dodge(MissileCtx& c, const VisibilityGlobals* vis, int m) {
     E.mode = cross > 0 ? 4 : 3;  // [BYTES seg4:0x561c-0x5636]
 }
 
-// ---------------------------------------------------------------- seg12:0x64aa (M4 s7 LAUNCHED)
+// ---------------------------------------------------------------- seg12:0x64aa
 
 void missile_fire(MissileCtx& c, int m, int id, const std::function<void(int pool, int rec)>& gun) {
     World& w = c.w;
@@ -380,7 +380,7 @@ void weapon_system(MissileCtx& c) {
         return;
     }
     // The switch on w - 1, unsigned > 0x16 returns (w = 0 too) [BYTES seg11:0xadac-0xadba]. Every
-    // case passes (DGROUP:0x9324, DGROUP:0x9646) [BYTES seg11:0xad38-0xada7] (M4 s7 LAUNCHED).
+    // case passes (DGROUP:0x9324, DGROUP:0x9646) [BYTES seg11:0xad38-0xada7].
     const unsigned k = static_cast<std::uint16_t>(wpn - 1);
     if (k > 0x16) return;
     const int sp = c.g.ship_pool;
@@ -392,7 +392,7 @@ void weapon_system(MissileCtx& c) {
     case 4: c.h.fuel_ball(sp, pl, 0x1e, 5); break;    // w 5 FIREBALLS [BYTES seg11:0xad38-0xad44]
     case 12: c.h.wildcard(sp, pl); break;             // w 13 WILDCARD DEFENSE [BYTES seg11:0xad9e-0xada7]
     case 14: c.h.tether_use(sp, pl, 0xf); break;      // w 15 HANDCUFFS [BYTES seg11:0xad7e-0xad80]
-    case 22: c.h.unported("seg11:0x9daa", sp, pl); break;  // w 23, the shock (M6, ruling R5) [BYTES seg11:0xad90-0xad99]
+    case 22: c.h.unported("seg11:0x9daa", sp, pl); break;  // w 23, the shock (M6) [BYTES seg11:0xad90-0xad99]
     default: break;
     }
 }
@@ -664,7 +664,7 @@ void set_missile_body(MissileCtx& c, const WeaponWords& W, ObjectRecord& M, int 
     M.damage = 0;
 }
 
-// Graphic -1, weapon 22 ENLIGHTENMENT (M4 s7 LAUNCHED; verified claims 5, 6) [BYTES
+// Graphic -1, weapon 22 ENLIGHTENMENT [BYTES
 // seg11:0x8087-0x80da]
 void launch_enlightenment(MissileCtx& c, const WeaponWords& W, int m, int w) {
     Pools& p = c.w.pools;
@@ -672,7 +672,7 @@ void launch_enlightenment(MissileCtx& c, const WeaponWords& W, int m, int w) {
     // The Demon's Gate store, overwritten by step 11's E.age = 0 before any read
     // (claim 6), kept as the bytes have it: `cwd; and dx, 3; add; sar 2` [BYTES seg11:0x808e-0x80a6]
     if (c.g.demons_gate != 0) p.missile(m).age = idiv16(Ww(ww::kLifetime), 4);
-    // The rand() is drawn here whatever seg6:0x84fc does (ruling R5) [BYTES seg11:0x80c5]
+    // The rand() is drawn here whatever seg6:0x84fc does [BYTES seg11:0x80c5]
     const std::int16_t r = static_cast<std::int16_t>(c.rng.rand());
     // (r % 2 + 1)·10: `cwd; idiv 2; inc dx; imul ax, dx, 10` [BYTES seg11:0x80ca-0x80d1]
     const std::int16_t kind = mul16(add16(imod16(r, 2), 1), 10);
@@ -686,7 +686,7 @@ void send_ships_after_doughnut(MissileCtx& c, int m) {
     // Every ship k < DGROUP:0x9316 (signed: the last ship is left out, `state` not
     // tested) whose design word DGROUP:0x970a + 0xad·(ship +0x4e) is 7 chases the
     // doughnut: words +0x06 = 6, +0x08 = m, +0x3a = 2, +0x36 = 2, dword +0x94 = now +
-    // 100. Their readers are the pilots' (M5); ported per ruling R4 [BYTES seg11:0x812c-0x8177]
+    // 100. Their readers are the pilots' (M5); ported [BYTES seg11:0x812c-0x8177]
     for (int k = 0; k < c.g.last_ship; ++k) {
         ShipRecord& S = ship_at(wd, k);
         if (c.h.team(wd, S.design_index) != 7) continue;  // [BYTES seg11:0x813e-0x814e]
@@ -918,7 +918,7 @@ void steer(MissileCtx& c, int m) {
 namespace {
 
 // seg12:0x6a60(pool, rec) on the frame's collision host, as collide.cpp run_on_destroy builds
-// it (pods.h pod_destroyed) (M4 s7 LAUNCHED) [BYTES seg12:0x6a60-0x6b1c].
+// it (pods.h pod_destroyed) [BYTES seg12:0x6a60-0x6b1c].
 void end_pod_destroyed(CollideCtx& x, int pool, int rec) {
     PodDestroyOut d;
     d.erase = [&x](int px, int py, int pw, int ph) { x.h.erase(px, py, pw, ph); };
@@ -973,7 +973,7 @@ void guide_missile(MissileCtx& c, UpdateCtx& u, const WeaponWords& W, MissileSlo
     Pools& p = c.w.pools;
     auto Wd = [&](int off) { return W.word(id, off); };
     // 2. The dodge seg4:0x5514(m) (Pascal) every 4 passes for W+0x38 != 0 (6, 9) (verify
-    // Omission 11; M4 s7 LAUNCHED) [BYTES seg12:0x7b-0x94]
+    // Omission 11) [BYTES seg12:0x7b-0x94]
     if (Wd(ww::kDodges) != 0 && (E.age & 3) == 0) dodge(c, u.host.visible_list(), m);
     // 3. The retarget [BYTES seg12:0x99-0xe5] (claim 40)
     if (imod16(E.age, 13) == 0 && E.age > 8 && Wd(ww::kKind) != 1 && Wd(ww::kKind) != 5 &&
@@ -1010,7 +1010,7 @@ void fire_payload(MissileCtx& c, const WeaponWords& W, ObjectRecord& M, int m, i
             if (b > 0x4b) b = 0x4b;
             M.charge = static_cast<std::uint8_t>(b);
         }
-        missile_fire(c, m, id, gun);  // seg12:0x64aa(m, id) (M4 s7 LAUNCHED) [BYTES seg12:0x1fd-0x233]
+        missile_fire(c, m, id, gun);  // seg12:0x64aa(m, id) [BYTES seg12:0x1fd-0x233]
     }
 }
 
@@ -1082,14 +1082,14 @@ void age_missile(MissileCtx& c, UpdateCtx& u, const WeaponWords& W, MissileSlot&
     case 4:
         // BEER BOTTLES, SPUD MISSILES: the direct far call seg7:0x2e02(6, m) (effects.h
         // pickup_destroyed: SHATTER 0x1f, the shards), then seg7:0x2080(6, m) (verified claim
-        // 38; M4 s7 LAUNCHED) [BYTES seg12:0x464-0x46d seg12:0x4c9 seg12:0x4d6]
+        // 38) [BYTES seg12:0x464-0x46d seg12:0x4c9 seg12:0x4d6]
         with_collide_ctx(c, u, [&](CollideCtx& x) { pickup_destroyed(x, kPoolMissiles, m); });
         recount_in_use(p, kPoolMissiles);
         break;
     case 5:
         // seg12:0x6a60(6, m), cdecl, no seg7:0x2080: reached by WILDCARD's weapon 27 once
-        // seg11:0x9078 has stored W(27)+0x24 = 5 (claim 2 as corrected; verify Omission 2;
-        // M4 s7 LAUNCHED) [BYTES seg12:0x473-0x483]
+        // seg11:0x9078 has stored W(27)+0x24 = 5 (claim 2 as corrected; verify Omission 2)
+        // [BYTES seg12:0x473-0x483]
         with_collide_ctx(c, u, [&](CollideCtx& x) { end_pod_destroyed(x, kPoolMissiles, m); });
         break;
     case 6:  // the boomerang turns home [BYTES seg12:0x485-0x4c7] (verified claim 39)
@@ -1098,7 +1098,7 @@ void age_missile(MissileCtx& c, UpdateCtx& u, const WeaponWords& W, MissileSlot&
         E.lock = 1;
         if (obj(w, E.launcher_pool, E.launcher_rec).state != 0) {
             // A dead launcher: seg7:0x2e02(6, m) breaks it up (FLANGE 0x1a), seg7:0x2080(6, m)
-            // (M4 s7 LAUNCHED) [BYTES seg12:0x4c9 seg12:0x4d6]
+            // [BYTES seg12:0x4c9 seg12:0x4d6]
             with_collide_ctx(c, u, [&](CollideCtx& x) { pickup_destroyed(x, kPoolMissiles, m); });
             recount_in_use(p, kPoolMissiles);
         }
@@ -1116,7 +1116,7 @@ void move_pool6(MissileCtx& c, UpdateCtx& u) {
     Pools& p = w.pools;
     const WeaponWords& W = c.st.words;
     const int ships = c.g.ship_pool;
-    // seg13:0x1fc2(pool, rec) on the frame's shot slots (shots.h object_shot) (M4 s7 LAUNCHED)
+    // seg13:0x1fc2(pool, rec) on the frame's shot slots (shots.h object_shot)
     const std::function<void(int, int)> gun = [&](int pool, int rec) {
         with_collide_ctx(c, u, [&](CollideCtx& x) {
             ShotCtx sc{x, u.host.shots(), u.host.shot_host(), effect_state(w)};
@@ -1136,8 +1136,8 @@ void move_pool6(MissileCtx& c, UpdateCtx& u) {
                              M.state == 0;
             if (!run) {
                 // The dissolve of an eaten doughnut or a caught boomerang: seg12:0x129e(6, m),
-                // cdecl, pods.h pod_dissolve through the update host (verified claim 4; M4 s7
-                // LAUNCHED) [BYTES seg12:0x4fe-0x516]
+                // cdecl, pods.h pod_dissolve through the update host (verified claim 4)
+                // [BYTES seg12:0x4fe-0x516]
                 if (M.race_status != 0) u.host.pod_dissolve(kPoolMissiles, m);
                 continue;
             }
@@ -1196,7 +1196,7 @@ public:
     void unported(const char* address, int a, int b) override {
         if (missile_links(w_).unported) missile_links(w_).unported(address, a, b);
     }
-    // M4 s7 LAUNCHED: a set link runs the other track's port, else the logging default.
+    // A set link runs the other part's port, else the logging default.
     void ring_of_death(int pool, int rec) override {
         if (missile_links(w_).ring_of_death) return missile_links(w_).ring_of_death(pool, rec);
         MissileHost::ring_of_death(pool, rec);

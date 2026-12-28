@@ -1,4 +1,4 @@
-// The other ships of a wave (M5 stage 3 part B, track ENTRY): the call-in seg13:0xadbe /
+// The other ships of a wave: the call-in seg13:0xadbe /
 // seg13:0xae68 (src/world/callin.h), the gate placement and the per-ship sheet (src/world/
 // ship_entry.h), the image slots across waves (src/world/player_sheet.h) and seg7:0x1d0c's entry
 // of a wave's waiting computer ships (src/world/update.h). The numbers are worked from the

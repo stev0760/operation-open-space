@@ -1,4 +1,4 @@
-// The view at the wave start (M5 s1 VIEW, work/analysis/m5/s1-view.md): the player's cell sizes
+// The view at the wave start: the player's cell sizes
 // from seg14:0x11a8 and seg14:0x0 (setup.h ship_cell_raw, ship_cell_sizes), and the origin
 // DGROUP:0x2400/0x2402 that seg8:0x0 leaves after the ship entry seg7:0x1d0c for the oracle's
 // wave 1 of seed 37816 (tests/test_world_fixer.cpp). Portable.
@@ -102,7 +102,7 @@ TEST_CASE("view start: seed 37816's entry origin is the oracle's (2796, 11188) [
     state1_load(r.w, r.host);
     new_game(r.w);
     enter_briefing(r.w, r.host);
-    // The start heading (M5 s2 BRIEFING): seg14:0x1430 stores object +0x28 = 0 at the
+    // The start heading: seg14:0x1430 stores object +0x28 = 0 at the
     // briefing's placement, with no rand() [BYTES seg14:0x15bc seg14:0x15fa seg9:0x688a].
     CHECK(r.w.pools.rec(kPoolShips, r.w.player).frame == 0);
     start_wave(r.w, r.host);

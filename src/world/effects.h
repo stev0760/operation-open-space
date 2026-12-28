@@ -2,8 +2,8 @@
 // m4/s1-death.md sections 1-3 with s1-death-verify.md): the frame routine seg8:0x3fbe that
 // animates the explosions, the blast seg8:0x5ab0, a ship's death seg16:0x8e4 (its `on_destroy`),
 // the generic destroy handler seg12:0x274a (the fragments), and the explosion images of
-// seg10:0x5102. M4 stage 1, track DEATH. M4 stage 5, track EFFECTS (work/analysis/m4/
-// s5-effects.md section 1 with s5-effects-verify.md): the 5 x 5 pieces of effect types 6 (the
+// seg10:0x5102. Also
+// (work/analysis/m4/s5-effects.md section 1 with s5-effects-verify.md): the 5 x 5 pieces of effect types 6 (the
 // break-up seg7:0x2e02) and 7 (the gun's spark seg8:0x804a, the defender burst seg8:0x92a0), the
 // piece table DGROUP:0x2414, their source DCs DGROUP:0x5e98, the 20 brushes DGROUP:0x576c and
 // their colour offset DGROUP:0xb6a.
@@ -12,7 +12,7 @@
 // DGROUP:0x1e90 and the words DGROUP:0x9430 (World::effect_count), DGROUP:0x9434 (World::last_effect),
 // DGROUP:0x1e80, DGROUP:0x1e84, the rating DGROUP:0x5078 and DGROUP:0x668a (World::gate[0].speed).
 // The words no other part of the port holds live in EffectState. Calls into routines other
-// tracks own go through EffectHost, whose defaults do nothing; each names its address.
+// parts own go through EffectHost, whose defaults do nothing; each names its address.
 //
 // 16-bit arithmetic as the original's (ADR 0013 decision 7). Portable, no Win32.
 #pragma once
@@ -47,7 +47,7 @@ constexpr int kExplosionFrames = 8;
 // DC; otherwise slot 10 (when empty) takes seg10:0x6c02(170, 2 when `Enhance` DGROUP:0x8fe8 != 0
 // else 0, 1) and slot 11 (when empty) seg10:0x6c02(175, 0, -1), each followed by
 // seg10:0x6308(slot, -1, -1, -1) at `size_level` (DGROUP:0x9156, rescale.h rescale_image)
-// [BYTES seg10:0x51b9-0x51c6] (M4 s8 SIZE-SITES). Slot 11's seg9:0x27da(50) (the load's progress
+// [BYTES seg10:0x51b9-0x51c6]. Slot 11's seg9:0x27da(50) (the load's progress
 // step while DGROUP:0x1e68 = 0) is not ported [OPEN]. The wave's load calls it beside
 // seg10:0x3a2e (shell.md "Wave set-up", the graphics chain), through build_wave_images.
 void build_effect_images(Blitter& out, ImageSlotTable& images, std::int16_t enhance, int size_level = 1);
@@ -126,12 +126,11 @@ struct EffectState {
     EffectSides sides;              // DGROUP:0x5170, DGROUP:0x5224
     std::int16_t sound_x = 0;       // DGROUP:0x5144/0x5146: the point a mode-3 sound (KABOOM) plays at
     std::int16_t sound_y = 0;
-    // DGROUP:0xb0c is CollideGlobals::hit_alerts, which the blast reaches through EffectCtx::hit_alerts
-    // (M4 s4 fixer, C006, C084).
+    // DGROUP:0xb0c is CollideGlobals::hit_alerts, which the blast reaches through EffectCtx::hit_alerts.
     std::int16_t demo_death = 0;       // DGROUP:0x95a8 = 1 at the demo player's death [BYTES seg16:0xaea]
     // DGROUP:0x698c (now + 10000 when a pool-4 record is destroyed) is World::tank_respawn_due [BYTES seg12:0x279a].
     std::array<PodRecord, kPodRecords> pods{};  // DGROUP:0x8560
-    // ---- M4 s5 EFFECTS
+    // ---- the pieces of types 6 and 7
     std::array<EffectPiece, kPieceCount> pieces{};  // DGROUP:0x2414
     // DGROUP:0x5e98 + 2e, e < 4: the type-6 entry's source DC; DGROUP:0x5ea0 + 2e (the bitmap
     // the pool-1 DC replaced) is the port's `owned` flag [BYTES seg7:0x3015-0x306e].
@@ -188,7 +187,7 @@ public:
     // seg12:0x2aec-0x2afd: a destroyed pool-6 record's weapon slot DGROUP:0x66e4 + 0x1c·rec
     // (DGROUP:0x66ec = W(w)+0x1e, DGROUP:0x66e4 = -1) [BYTES seg12:0x2aec-0x2afd] (weapons, M4).
     // object_destroyed writes the two words in Pools::missiles itself (missile.h
-    // missile_destroyed) and then calls this, for a copy the program keeps (M4 s2 MISSILE).
+    // missile_destroyed) and then calls this, for a copy the program keeps.
     virtual void pool6_destroyed(int rec) { (void)rec; }
 };
 
@@ -207,21 +206,21 @@ struct EffectCtx {
     std::int16_t* collider_pool = nullptr;   // DGROUP:0x943a/0x943c: the colliding party the
     std::int16_t* collider_rec = nullptr;    //   blast sets before its dispatcher call
     // The weapon words DGROUP:0x2f54 seg12:0x274a reads for a pool-6 record; null reads the
-    // World's (missile.h missile_state) (M4 s2 MISSILE).
+    // World's (missile.h missile_state).
     const WeaponWords* weapons = nullptr;
     // DGROUP:0xb0c, the dispatcher's word (CollideGlobals::hit_alerts): the blast sets it to 0 around
     // its dispatcher call when the entry's frame counter is not 0, so the dispatcher skips the
     // defender block and messages 0x75 / 0x76 for blast hits [BYTES seg8:0x5b88 seg8:0x5b92
-    // seg8:0x5b99 seg8:0x5bb8 seg8:0x616a seg8:0x6589] (M4 s4 fixer, C006, C084). Null writes
+    // seg8:0x5b99 seg8:0x5bb8 seg8:0x616a seg8:0x6589]. Null writes
     // nothing.
     std::int16_t* hit_alerts = nullptr;
     // The shot slots DGROUP:0x6098 whose per-sub-step velocity +0x70/+0x72 seg8:0x9694 reads for
-    // the gun's spark (shots.h); null reads the World's shot_state() (M4 s5 EFFECTS).
+    // the gun's spark (shots.h); null reads the World's shot_state().
     ShotState* shots = nullptr;
 };
 
 // The program's calls of seg7:0x2e02 for the break-up's source (src/world/combat_host_win32.cpp
-// sets them; empty ones give no source and release nothing) (M4 s5 EFFECTS):
+// sets them; empty ones give no source and release nothing):
 //  - break_source(pool, rec): seg7:0x303f-0x306e and seg7:0x2e5c-0x2ec2: pool 1 a new DC with the
 //    fragment's bitmap DGROUP:0x4e94 + 2·rec (owned), pool 8 image slot DGROUP:0x39e8[word
 //    DGROUP:0x3d6e + 0x34·rec], pool 6 slot [W(w)-4] (DGROUP:0x2f50 + 0x50·w, w = DGROUP:0x66e4 +
@@ -240,7 +239,7 @@ EffectLinks& effect_links(World& w);
 // The original deletes the source of any pool, here and in seg7:0x2e02's release [BYTES
 // seg7:0x301a-0x3039]; the port deletes only the DCs it made (`owned`, the pool-1 case, through
 // EffectLinks::release) at both sites and leaves another pool's slot DC to the image table
-// [DESIGN: an ADR line is owed] (M4 s5 fixer, review L17).
+// [DESIGN: an ADR line is owed].
 void release_piece_sources(World& w, EffectState& st);
 
 // seg8:0x3fbe(k) [BYTES seg8:0x3fbe-0x45db] (verified claims 1, 4-13):
@@ -284,7 +283,7 @@ struct CollideCtx;
 
 // seg7:0x2e02(pool, rec), cdecl: the `on_destroy` of pool 1 (the icon fragments) and of the
 // time-of-day tanks [BYTES seg7:0x2e02-0x3099] (s3-fuel-verify.md claims 43-45 with 44's
-// additions; M4 s3 FUEL). Only while `state` = 0: `state` = 1, the square blacked; the first of
+// additions). Only while `state` = 0: `state` = 1, the square blacked; the first of
 // effect entries 0 ... 3 that is free or of type <= 5 becomes the break-up: the sound (0x1a for
 // pools 1 and 8 and for pool 6 with W(w)+0x24 = 6; 0x1f for pool 4 and the other pool-6 records;
 // none for any other pool), an entry still in use (+0x00 > -1, signed) first copied into the first
@@ -297,10 +296,10 @@ struct CollideCtx;
 // original's SelectObject + DeleteDC for any pool; the port releases only a source it owns, as a
 // shared slot DC must survive [DESIGN]), then the new source is latched from
 // effect_links().break_source (the fragment's record may be reused while the 19 frames run)
-// [BYTES seg7:0x3015-0x306e seg7:0x2e5c-0x2ec2] (verified claim 30) (M4 s5 EFFECTS).
+// [BYTES seg7:0x3015-0x306e seg7:0x2e5c-0x2ec2] (verified claim 30).
 void pickup_destroyed(CollideCtx& x, int pool, int rec);
 
-// ---- the piece branch of seg8:0x3fbe (M4 s5 EFFECTS; s5-effects.md 1.3-1.7)
+// ---- the piece branch of seg8:0x3fbe
 
 // The piece record of entry e, row i, column j: (5e + i)·5 + j, 16-bit [BYTES seg8:0x430e-0x431b];
 // -1 outside entries 0 ... 3 [DESIGN].
@@ -308,7 +307,7 @@ int piece_index(int e, int i, int j);
 
 // The eight acceleration cases (ax, ay) of seg7:0x342e and seg8:0x9694, whose switch bodies are
 // the same instruction sequences [BYTES seg7:0x3460-0x3671 seg8:0x96e1-0x98f2] (verified claims
-// 18-20; the other five read from the listing, M4 s5 EFFECTS): 0 (2(i + 5) - 7j, -4(j + 1) + 6i),
+// 18-20; the other five read from the listing): 0 (2(i + 5) - 7j, -4(j + 1) + 6i),
 // 1 (7(2 - j) - 2(i - 2)², -4(j - 2)² + 6(i - 2)), 2 (7(2 - j) - 2(i - 2)², 4(j - 2)² + 6(2 - i)),
 // 3 (2(i - 2) + 7(2 - j)(5 - i), 6(i - 2)(j - 5) + 4(j - 2)), 4 ((2 - j)(i - 2), 9(i - 2)(j - 2)),
 // 5 (6((i - 2)³ + j - 2), 5(i - 2) - 2(j - 2)²), 6 (6((j - 2)³ - (i - 2)³), 7i(i - 2)² -

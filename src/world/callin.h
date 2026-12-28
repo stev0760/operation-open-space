@@ -1,14 +1,14 @@
 // Mid-wave arrivals: the call-in seg13:0xadbe(ship, kind, msg) and its body seg13:0xae68 (docs/re/
 // ships.md "Mid-wave arrivals"; work/analysis/m5/s3-roster.md 2.3 with s3-roster-verify.md, whose
-// correction 52 and Omissions O30-O34 win; the listing read again for the port, M5 stage 3 part B,
-// track ENTRY). A call-in enters an Enforcer that waits off-world, enlists a ship already in play,
+// correction 52 and Omissions O30-O34 win; the listing read again for the port).
+// A call-in enters an Enforcer that waits off-world, enlists a ship already in play,
 // enters an off-world teammate (kind 4) or has seg14:0x0(kind) build a new ship and enters it at a
 // gate. Portable, no Win32: the calls out go through CallInHost.
 //
-// Ruling R1: every rand() is drawn where the original draws it (the gate's rand() % DGROUP:0x9318
+// Every rand() is drawn where the original draws it (the gate's rand() % DGROUP:0x9318
 // after seg14:0x0, Demon's Gate two more), the 16-bit widths and the original's tests as written.
-// Ruling R3: the callers in the law (seg13:0xb6f2, seg13:0xa6bc, seg13:0xb93a) are stage 4; the
-// Pirate, Knight and Patrol call-ins of seg4:0x7e2a (track THINK) and every other caller reach the
+// The callers in the law (seg13:0xb6f2, seg13:0xa6bc, seg13:0xb93a) are law.h's; the
+// Pirate, Knight and Patrol call-ins of seg4:0x7e2a and every other caller reach the
 // same two entry points below.
 #pragma once
 
@@ -60,7 +60,7 @@ public:
     virtual std::uint32_t now() { return 0; }                       // DGROUP:0x1e50, the pass's time
     virtual std::uint32_t frames() { return 0; }                    // DGROUP:0x1e68, the wave frames
     // The design team word DGROUP:0x970a + 0xad·n (design +0x38); the program binds roster_build.h
-    // design_team (track ROSTER).
+    // design_team.
     virtual std::int16_t team(int design) = 0;
     virtual void play(int id) { (void)id; }                         // seg10:0x744c(id)
     virtual void sound(int id, int pool, int rec, int mode) { (void)id, (void)pool, (void)rec, (void)mode; }  // seg10:0x754a
@@ -85,7 +85,7 @@ public:
     virtual Point16 screen_to_world(std::int16_t sx, std::int16_t sy);
     // DGROUP:0x964c, the ships call-ins built this wave (+1 at seg13:0xb644); DGROUP:0x8e2c, the
     // frame# of the last call-in (seg13:0xb6e0), read by seg4:0x7e2a. The defaults keep the host's own
-    // copies [DESIGN: the integrator joins them with the pilot's PilotGlobals].
+    // copies [DESIGN: the program joins them with the pilot's PilotGlobals].
     virtual std::int16_t& called_in();
     virtual void set_callin_frame(std::uint32_t frame);
     virtual void todo(const std::string& what, const char* address) { (void)what, (void)address; }
@@ -109,7 +109,7 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
 // seg13:0xae68(ship, kind, msg) [BYTES seg13:0xae68-0xb6ef]: 0 nothing happened, 1 a ship in the
 // wave was entered or enlisted, 2 a new ship was built and entered. `team_table` is DGROUP:0x3824
 // (the 8 x 8 words, roster_build.h RosterWords::team_table; null reads 0) and `current_crime` the byte
-// DGROUP:0xa163 (the last crime, law's) [DESIGN: both are other tracks' words].
+// DGROUP:0xa163 (the last crime, law's) [DESIGN: both are words of other parts].
 std::int16_t call_in_request(World& w, CallInHost& h, int ship, int kind, int msg,
                              const std::int16_t* team_table = nullptr, std::int16_t current_crime = 0);
 
@@ -141,7 +141,7 @@ struct CallInLinks {
     std::function<std::uint32_t*()> music_due;                                // DGROUP:0x2384
     std::function<std::uint32_t()> now;                                       // DGROUP:0x1e50
     std::function<std::uint32_t()> frames;                                    // DGROUP:0x1e68
-    // DGROUP:0x964c and DGROUP:0x8e2c, each one word of the program: the integrator points them at
+    // DGROUP:0x964c and DGROUP:0x8e2c, each one word of the program: the program points them at
     // the pilot's PilotGlobals::called_in / ::callin_frame (pilot.h), which seg4:0x7e2a reads;
     // unset (the tests), the host's own words hold them [DESIGN].
     std::function<std::int16_t*()> called_in;
@@ -155,7 +155,7 @@ CallInHost& linked_callin_host(World& w);
 // Makes it, for world_parts.cpp.
 std::unique_ptr<CallInHost> make_callin_host(World& w);
 // seg13:0xadbe on the program's World with linked_callin_host and callin_links()'s words: the one
-// entry point for THINK's seg4:0x7e2a and the law's callers.
+// entry point for the think's seg4:0x7e2a and the law's callers.
 std::int16_t call_in_program(World& w, int ship, int kind, int msg);
 
 }  // namespace is::world

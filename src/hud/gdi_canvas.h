@@ -26,13 +26,13 @@ public:
     // seg11:0x0's HUD loads [BYTES seg11:0x4b-0xdd]: BITMAP METAL, graphics 250 and 240
     // (seg10:0x6c02(id, 0, -1)), graphic 45, graphic 260 (mode 0 at 8 bits per pixel), BITMAP
     // DIGITAL and BITMAP SYSTEMS, and the METAL pattern brush DGROUP:0x500a. RADSHIP, the radar
-    // bitmap and the radar brushes are the radar's (implementer D). Returns false, with `why`,
+    // bitmap and the radar brushes are the radar's. Returns false, with `why`,
     // when one is missing.
     bool load(std::string* why);
     // An image in a slot (tests, and the weapon picture DGROUP:0x5040 [OPEN: its loader]).
     void set_image(Img img, gfx::ImagePtr image);
     gfx::ImagePtr image(Img img) const { return images_[static_cast<std::size_t>(img)]; }
-    // DGROUP:0x500a, the METAL pattern brush (null before load()) (M3 s2 fixer: the radar's
+    // DGROUP:0x500a, the METAL pattern brush (null before load()) (the radar's
     // brush 3), lent: the canvas owns it. The radar binds it into the wave's blitter for the
     // program's life (ship_sheets_win32.cpp), so load() makes it once (hooks.cpp ensure_loaded).
     HBRUSH metal_brush() const { return metal_.get(); }
@@ -79,8 +79,8 @@ private:
 // mode 0 and the scale flag `scale` (Size >= 2) (s2-display-verify.md claims 14-16) [BYTES
 // seg10:0x53e3-0x5409 seg10:0x5426-0x5461]. The hPal indices become the image's index pixels
 // (ADR 0007 decision 2), the BLACKNESS-only pixels index 0. Null when the graphic is not a 4-bpp
-// sprite. [DESIGN: the HUD's copy of MISSILE's seg10:0x533a, for the weapon picture until the
-// fixer binds the world's slot (src/hud/program.h Links::weapon_sheet_slot).]
+// sprite. [DESIGN: the HUD's copy of seg10:0x533a, for the weapon picture until
+// something binds the world's slot (src/hud/program.h Links::weapon_sheet_slot).]
 gfx::ImagePtr render_weapon_sheet(gfx::Gfx& gfx, const fmt::Dib& sprite, int graphic, int scale);
 
 }  // namespace is::hud

@@ -1,4 +1,4 @@
-// The sheet side of M4 stage 5, track SHEET (src/world/design_words.h, src/world/player_sheet.h):
+// The sheet side (src/world/design_words.h, src/world/player_sheet.h):
 // the design words +0x2a, +0x3c, +0x68 ... +0x6e (work/analysis/m4/s5-sheet.md sections 1.1 and 6,
 // s5-weapons.md 8 and 9.6, verified claims 4, 41, 42), the port's sheet copies, seg10:0x533a's
 // one-weapon load with the animation-4 renderer, the shield's quick cells into column 16

@@ -4,7 +4,6 @@
 // PodRecord: its dword +0x04 holds the age (low word, DGROUP:0x8564) and the lifetime (high word,
 // DGROUP:0x8566); the fill seg13:0x4ba0 writes 0x01f40000, age 0 and 500 frames (verified claim
 // 53) [BYTES seg13:0x4bb3]. What the pickup gives the ship (the touch's pool-11 branch) is M5.
-// M4 stage 3, track FUEL.
 //
 // 16-bit arithmetic as the original's (ADR 0013 decision 7). Portable, no Win32.
 #pragma once
@@ -70,8 +69,7 @@ std::int16_t pod_dissolve(World& w, int pool, int rec, const DissolveOut& d,
 // x 33 image blacked, then graphic 690 + k (seg10:0x6c02(690 + k, 3, -1)) cell (0, 0, 23 x 23) at
 // (28k + 5, 5) for k = 0, 1, 2; last seg10:0x6308(0x1d, -1, -1, -1) at `size_level`
 // (DGROUP:0x9156, rescale.h rescale_image) [BYTES seg10:0x43fe-0x440a]: 178 x 66 at Size 2, 44 x 16
-// at Size 0, where fill_pod's (24 << Size) sar 1 and (4 << Size) sar 1 read the cells (M4 s8
-// SIZE-SITES).
+// at Size 0, where fill_pod's (24 << Size) sar 1 and (4 << Size) sar 1 read the cells.
 void build_pod_image(Blitter& out, ImageSlotTable& images, int size_level = 1);
 
 }  // namespace is::world

@@ -31,7 +31,7 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
             return DeadlineResult::kEndPass;
         }
         // Every other case, a player served with DGROUP:0x951a != 0 included (claim 52a as
-        // corrected): seg16:0x32a0 [BYTES seg7:0x60b] (M4 s3 AMBFLIGHT). With nobody served
+        // corrected): seg16:0x32a0 [BYTES seg7:0x60b]. With nobody served
         // (DGROUP:0x952e = -1 after a park, the deadline still armed) the drop skips itself
         // [DESIGN ADR 0016 decision 4].
         AmbulanceCtx ac{w, c.amb ? *c.amb : ambulance_state(w), now,
@@ -179,7 +179,7 @@ void wave_into_directory(WaveEndCtx& c) {
     // Per ship [BYTES seg9:0x2e64-0x2e78 seg9:0x2b5d-0x2e59]: the flame off, then for a ship
     // with a roster record (+0xd6 != -1) the ship -> roster write-back roster_from_ship (the
     // systems, the weapons, fuel / 40, the wings, resources, the credit capped at 0x4fff6 in the
-    // ship too and / 10, the class and the directory's list +0x1c0) (roster.h, M4 s3 ROSTER).
+    // ship too and / 10, the class and the directory's list +0x1c0) (roster.h).
     // The class local [bp-0x10] keeps its value from ship to ship (ADR 0014 decision 5).
     RosterUpdate u;
     for (int i = 0; i <= w.last_ship && ship_ok(i); ++i) {
@@ -209,7 +209,7 @@ void wave_into_directory(WaveEndCtx& c) {
         if (nav::kDirHazardDamage + 2 * kk + 1 < kDirRecordSize) d.set_word(nav::kDirHazardDamage + 2 * kk, v);
         if (nav::kDirHazardAngle + 2 * kk + 1 < kDirRecordSize) d.set_word(nav::kDirHazardAngle + 2 * kk, w.pool8[kk].at(HazardEntryLayout::kAngle));  // DGROUP:0x3d7e [BYTES seg9:0x31ba]
     }
-    // LASTGAME [BYTES seg9:0x31ca-0x31f0] (stage 3, ADR 0014).
+    // LASTGAME [BYTES seg9:0x31ca-0x31f0] (ADR 0014).
     if (ship_ok(w.player) && w.ships[static_cast<std::size_t>(w.player)].alive != 0 && w.wave > 0 &&
         (w.player_game != 0 || w.demo_restore == 0))
         c.host.save_lastgame();

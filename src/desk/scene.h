@@ -108,7 +108,7 @@ Projection projection(const Header& h, int W, int H, int cx, int cy, int prev_va
 // What ISPACE.DLL seg8:0x5c86 reads on every ordinal-32 call (s6-scene.md 1.10): the device
 // texts the cards and the chip print (string words -10 ... -13) and the condition flags of
 // seg8:0x1641. The defaults are the INI defaults with cpu = 4 and no coprocessor flag, the
-// port's stand-in for GetWinFlags [DESIGN, ruling R3, docs/re/win16-translation.md].
+// port's stand-in for GetWinFlags [DESIGN, docs/re/win16-translation.md].
 struct Conditions {
     int coprocessor = 0;      // DGROUP:0x22a8: 0xff, then 1 (386 + WF_80x87) or 0 (486)
     int cpu_class = 4;        // DGROUP:0x1c70: the CPU class 2, 3, 4 or 0
@@ -147,7 +147,7 @@ struct DeviceSource {
 };
 // GetWinFlags' WF_CPU486, the port's answer: Win32 has no GetWinFlags, a 486 or later reports
 // this bit under Win16, and the oracle's Wine gave 0x6c29 with it set (the "486" label, no
-// coprocessor flag read on that branch) [DESIGN, ruling R3, docs/re/win16-translation.md]
+// coprocessor flag read on that branch) [DESIGN, docs/re/win16-translation.md]
 // [ORACLE core-0008].
 constexpr std::uint32_t kWinFlagsPort = 0x0008;
 // seg8:0x5c86 on those answers, in the order of its calls [BYTES ISPACE.DLL seg8:0x5c95-0x5fa5].

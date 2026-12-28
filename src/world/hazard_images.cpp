@@ -1,4 +1,4 @@
-// seg10:0x18b0, its cache and its eviction (hazard_images.h). M5 stage 6, track IMAGES.
+// seg10:0x18b0, its cache and its eviction (hazard_images.h).
 // 16-bit arithmetic as the original's (ADR 0013 decision 7).
 #include "world/hazard_images.h"
 

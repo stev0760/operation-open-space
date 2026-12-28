@@ -1,6 +1,5 @@
 // RING OF DEATH, seg11:0x8a42(pool, rec) (work/analysis/m4/s7-ring.md section 1 with
-// s7-ring-verify.md: claims 1-5, 7-9 CONFIRMED, claim 6 CORRECTED; Omissions O1-O4). M4 stage 7,
-// track RING.
+// s7-ring-verify.md: claims 1-5, 7-9 CONFIRMED, claim 6 CORRECTED; Omissions O1-O4).
 //
 // The routine only fills effect-table entries: 24 entries of type 1 on a ring of radius R = 80
 // round the user's top-left point and two of type 0xff06 at that point. The effect frame
@@ -12,8 +11,8 @@
 // seg8:0x4230-0x4250 seg8:0x407b-0x4083 seg8:0x5aec seg8:0x5ce3-0x5cf8]. No rand(), no sound, no
 // drawing, no slot count of its own (O3).
 //
-// Callers: the weapon system's case 0 seg11:0xad5a with (DGROUP:0x9324, DGROUP:0x9646) (the
-// LAUNCHED track's MissileHost::ring_of_death); the computer pilots' seg4:0x591c (M5) and the
+// Callers: the weapon system's case 0 seg11:0xad5a with (DGROUP:0x9324, DGROUP:0x9646) (through
+// MissileHost::ring_of_death); the computer pilots' seg4:0x591c (M5) and the
 // pool-8 weapon dispatcher seg12:0x6dea's seg12:0x6e6c with pool 8 (O4): a user outside the
 // ship pool passes no gate, pays nothing and searches from entry 0.
 //

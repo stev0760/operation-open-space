@@ -8,7 +8,7 @@
 // work/analysis/m4/s2-gun.md and its verification s2-gun-verify.md (59 confirmed, claim 12
 // CORRECTED: sound id 4 only when ship bytes +0xe0 and +0xe1 are both non-zero; the precision
 // notes on claims 10, 14, 23, 25, 28, 33, 38 and 60 followed). Claim 44's stack word [bp-0x1e]
-// of seg8:0x6f3c is the last word seg8:0x29ea left at its depth (seam_word, M4 s5:
+// of seg8:0x6f3c is the last word seg8:0x29ea left at its depth (seam_word:
 // work/analysis/m4/s5-weapons.md sections 7 and 9.5, verified claims 32-40 and 49).
 // 16-bit arithmetic stays 16-bit (ADR 0013 decision 7): the listings print `cwd` as `cdq`, and
 // every `idiv` there is a 16-bit signed divide.
@@ -128,7 +128,7 @@ struct DesignWords {
 // The words the World holds: +0x00, +0x02, +0x2a and +0x68 ... +0x6e as design_words.h keeps them
 // (the sheet build's design tail and seg14:0x0's stores write them, player_sheet.h
 // placement_tail; 0 before any). With s = 16 (side 33) a one-barrel shot leaves 19 px from the
-// cell's centre and the tail smoke and the rear launch 16 px behind it (M4 s5 fixer).
+// cell's centre and the tail smoke and the rear launch 16 px behind it.
 DesignWords design_words_from_world(const World& w, int n);
 // seg10:0x1460(n): entries 0 ... 15, one barrel [BYTES seg10:0x146f-0x14f7].
 void fill_muzzles_single(ShotState& s, int n, const DesignWords& d);
@@ -186,7 +186,7 @@ public:
     }
     // The design word +0x32 (DGROUP:0x9704 + 0xad·n, the design mass); the default reads the
     // ship's pool record +0x44, which seg14:0x20bc sets from the same value: an equivalence
-    // [BYTES seg14:0x1e68 seg14:0x20bc] (triage D-22).
+    // [BYTES seg14:0x1e68 seg14:0x20bc].
     virtual std::int16_t design_mass(const World& w, int ship_pool, int ship) {
         return obj(w, ship_pool, ship).mass;
     }

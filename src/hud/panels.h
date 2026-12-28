@@ -5,7 +5,7 @@
 //
 // The routine bodies seg11:0x344, 0x4a0, 0x4ea, 0x5fe, 0x894, 0x978, 0x1774, 0x1ef6 and 0x2154
 // are read from the bytes for this port; world.md lists them under "Panel routines" [OPEN], so
-// each reading is cited at its instructions and awaits a verifier (the stage report lists them).
+// each reading is cited at its instructions and awaits a verifier.
 #pragma once
 
 #include <cstdint>

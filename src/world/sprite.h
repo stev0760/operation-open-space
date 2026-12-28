@@ -33,7 +33,7 @@ constexpr DcId kDcNone = 0;
 constexpr DcId kDcWindow = 1;
 // The same window DC as the HUD's routines (the radar's blit to the strip) draw on it: the
 // wave pass's clip (GdiBlitter::set_window_clip) does not apply [DESIGN ADR 0013] [OPEN Status
-// display at wave start] (M3 s2 fixer).
+// display at wave start].
 constexpr DcId kDcHudWindow = 2;
 // A brush word: 0 is none. Stock objects have fixed ids (GetStockObject(n) = kBrushStock + n).
 using BrushId = std::uint16_t;
@@ -42,7 +42,7 @@ constexpr BrushId kBrushStock = 0xff00;
 constexpr BrushId kBrushWhite = kBrushStock + 0;  // GetStockObject(WHITE_BRUSH) [BYTES seg11:0x3866]
 constexpr BrushId kBrushBlack = kBrushStock + 4;  // BLACK_BRUSH
 // A pen word: 0 is none. Stock pens have fixed ids (GetStockObject(n) = kPenStock + n); pens the
-// Blitter creates count up from 0x300 (M4 s7 TETHER) [DESIGN ADR 0013].
+// Blitter creates count up from 0x300 [DESIGN ADR 0013].
 using PenId = std::uint16_t;
 constexpr PenId kPenNone = 0;
 constexpr PenId kPenStock = 0xfe00;
@@ -123,7 +123,7 @@ public:
     // (`index` is w * h bytes, row by row): the bitmap ISPACE.DLL ordinal 2 returns with the
     // ship sheet rendered in it, which seg10:0x6ee6 selects into a new CreateCompatibleDC
     // (src/world/player_sheet.h) [BYTES seg10:0x6f7f seg10:0x6f89 seg10:0x6f8e]. The default
-    // makes a black image, for fakes that do not keep pixels (M5 s1 SPRITE).
+    // makes a black image, for fakes that do not keep pixels.
     virtual DcId create_image_from(int w, int h, const std::vector<std::uint8_t>& index) {
         (void)index;
         return create_image(w, h);
@@ -134,14 +134,14 @@ public:
     // seg10:0x6ec6 (ISPACE.DLL ordinal 6) on the bitmap behind `src`, in a new DC: a monochrome
     // image of the same size, 1 where the source is black (gfx/gfx.h Gfx::mask). Its bits reach
     // an index image as index 255 (1) and 0 (0) through the DC colours of gfx/surface_win32.cpp,
-    // so SRCAND keeps where the source was black [BYTES seg13:0x4762 seg13:0x47cb seg13:0x469f]
-    // (M4 s1 DEATH). The default makes none.
+    // so SRCAND keeps where the source was black [BYTES seg13:0x4762 seg13:0x47cb seg13:0x469f].
+    // The default makes none.
     virtual DcId create_mask(DcId src) {
         (void)src;
         return kDcNone;
     }
 
-    // The pen and line calls of the ropes and seg12:0x7256 (M4 s7 TETHER): CreatePen(style,
+    // The pen and line calls of the ropes and seg12:0x7256: CreatePen(style,
     // width, colorref), SelectObject(dc, pen) returning the pen that was selected,
     // DeleteObject(pen), MoveTo and LineTo (LineTo leaves out its last pixel [REF Win16 SDK
     // LineTo]). The colour goes through ADR 0007 as a brush's does. The defaults draw nothing,
@@ -159,8 +159,8 @@ public:
     virtual void line_to(DcId dc, int x, int y) { (void)dc, (void)x, (void)y; }
 
     // GetObject(hbm, 14, &bm)'s bmWidth and bmHeight of the bitmap behind `id`, as seg10:0x6308
-    // measures the image it rescales [BYTES seg10:0x63c8] (s8-size-verify.md claim 31) (M4 s8
-    // SIZE-CORE). False, with w and h untouched, for an id the Blitter does not hold (a GetObject
+    // measures the image it rescales [BYTES seg10:0x63c8] (s8-size-verify.md claim 31).
+    // False, with w and h untouched, for an id the Blitter does not hold (a GetObject
     // that fails); the default holds none.
     virtual bool image_size(DcId id, int& w, int& h) const {
         (void)id, (void)w, (void)h;
@@ -169,7 +169,7 @@ public:
     // The pixels of the image behind `id` as 8-bit indices, top-down, w * h; a monochrome image's
     // bits read as 0 and 255, the indices GDI maps them to on an index image (the DC colours of
     // gfx/surface_win32.cpp). They let seg10:0x6308 make its copy from Wine's StretchBlt rule on every host
-    // (world/rescale.h rescale_image) [DESIGN ADR 0017 decision 2] (M4 s8 fixer, review M1).
+    // (world/rescale.h rescale_image) [DESIGN ADR 0017 decision 2].
     // False when the Blitter holds no pixels for `id`; the default holds none, so the copy goes
     // through stretch_blt.
     virtual bool read_index(DcId id, std::vector<std::uint8_t>& px, int& w, int& h) const {
@@ -181,7 +181,7 @@ public:
 // The window's Blitter, the one the wave pass clips (GdiBlitter registers itself with its World
 // on construction and leaves on destruction): the wave's portable routines that draw beside
 // seg8:0xb76 (the gate beam, the stars, update.h) reach it through UpdateHost::blitter()
-// [DESIGN ADR 0013 decision 1] (M3 s4 DRAW). Null when there is none (host tests set their own).
+// [DESIGN ADR 0013 decision 1]. Null when there is none (host tests set their own).
 Blitter* wave_blitter(const World& w);
 void set_wave_blitter(World& w, Blitter* b);
 
@@ -189,7 +189,7 @@ void set_wave_blitter(World& w, Blitter* b);
 struct BlitCall {
     enum Op {
         kBitBlt, kPatBlt, kStretchBlt, kStretchMode, kSelectBrush, kSetPixel, kFrameRect,
-        // M4 s7 TETHER: kCreatePen (x = style, w = width, rop = colour, pen = the new id),
+        // kCreatePen (x = style, w = width, rop = colour, pen = the new id),
         // kSelectPen (dst, pen), kDeletePen (pen), kMoveTo and kLineTo (dst, x, y).
         kCreatePen, kSelectPen, kDeletePen, kMoveTo, kLineTo
     };
@@ -220,7 +220,7 @@ inline BlitCall pat_blt_call(DcId dst, int x, int y, int w, int h, std::uint32_t
     c.op = BlitCall::kPatBlt, c.dst = dst, c.x = x, c.y = y, c.w = w, c.h = h, c.rop = rop;
     return c;
 }
-// M4 s7 TETHER: the pen and line calls.
+// The pen and line calls.
 inline BlitCall create_pen_call(int style, int width, std::uint32_t colorref, PenId id) {
     BlitCall c;
     c.op = BlitCall::kCreatePen, c.x = style, c.w = width, c.rop = colorref, c.pen = id;
@@ -272,13 +272,13 @@ public:
     void delete_image(DcId id) override;
     // Recorded as an image named "mask" whose `graphic` is the source id.
     DcId create_mask(DcId src) override;
-    // M4 s8 SIZE-CORE: the size an image was made with (create_image, create_image_from) or given
+    // The size an image was made with (create_image, create_image_from) or given
     // by set_image_size (a loaded bitmap or graphic, recorded as 0 x 0); false for an id it never
     // handed out, one delete_image freed, or a 0 x 0 record.
     bool image_size(DcId id, int& w, int& h) const override;
     void set_image_size(DcId id, int w, int h);
 
-    // M4 s7 TETHER: pens get ids counting up from 0x300; select_pen tracks each DC's pen and
+    // Pens get ids counting up from 0x300; select_pen tracks each DC's pen and
     // returns the previous one (kPenNone at first).
     PenId create_pen(int style, int width, std::uint32_t colorref) override {
         const PenId id = next_pen_++;
@@ -316,8 +316,8 @@ private:
     DcId next_dc_ = 0x100;
     BrushId next_brush_ = 0x200;
     std::vector<std::pair<DcId, BrushId>> selected_;
-    PenId next_pen_ = 0x300;                            // M4 s7 TETHER
-    std::vector<std::pair<DcId, PenId>> selected_pen_;  // M4 s7 TETHER
+    PenId next_pen_ = 0x300;
+    std::vector<std::pair<DcId, PenId>> selected_pen_;
 };
 
 // A point in screen pixels.

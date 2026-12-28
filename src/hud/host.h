@@ -108,14 +108,14 @@ public:
     virtual std::string message_line2() const { return {}; }  // DGROUP:0x87b8, its second line
     // The fields seg13:0x5a6a and seg13:0x5c22 read for (pool, rec): the object record, the
     // pool-0 icon record DGROUP:0x57a8 + 0x23·rec, seg13:0x371c, DGROUP:0x9324, DGROUP:0x9208
-    // and DGROUP:0x131c (Info::target_picture, M3 stage 4). Returns false when the record does
+    // and DGROUP:0x131c (Info::target_picture). Returns false when the record does
     // not exist; the picture is then not drawn.
     virtual bool cell(int /*pool*/, int /*rec*/, CellInputs& /*out*/) const { return false; }
     // seg13:0x5f49: puts fragment bitmap DGROUP:0x4e94[k] in Img::kFragment; false when the port
     // has none (the shatter's seg7:0x2768 makes them) [OPEN].
     virtual bool fragment(int /*k*/) { return false; }
     // seg13:0x5e05: puts graphic 500, seg10:0x6c02(500, 0, -1), in Img::kGatePicture; false when
-    // it cannot be loaded (M4 s4 fixer B).
+    // it cannot be loaded.
     virtual bool gate_picture() { return false; }
     // The picture cell() answered for is drawn: the host takes back the images it lent the canvas
     // (canvas.h kLentImages) [DESIGN].
@@ -161,7 +161,7 @@ public:
     // seg11:0x3ed8(2) draws mark 2 into window DGROUP:0x95fc, which the HUD does not own.
     virtual void draw_mark2() {}
 
-    // ---- the state-1 screen of seg11:0x15b9 (implementer D)
+    // ---- the state-1 screen of seg11:0x15b9
     virtual void demo_mark() {}     // word +0x1c = 1 of the record at far pointer DGROUP:0x6da4
     virtual void pin_player() {}    // seg7:0x11cc
     virtual void draw_player() {}   // seg7:0x1208

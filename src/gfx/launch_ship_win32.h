@@ -59,7 +59,7 @@ void strip_rebuild(Gfx& g, Surface& strip, int pw, int pc, int s4, const Surface
 
 // seg15:0x2a08's branch B past its early return, in state 6 with a wing repair bought (DGROUP:0x953f
 // != 0, DGROUP:0x9563 = 0) [BYTES seg15:0x2bff-0x2c88 seg15:0x2ca3-0x2cbe seg15:0x2cbe-0x2d81
-// seg15:0x2d8f-0x2e9b] (review H2): s = trunc(bmHeight(body)/k); the square DGROUP:0x92b2 is
+// seg15:0x2d8f-0x2e9b]: s = trunc(bmHeight(body)/k); the square DGROUP:0x92b2 is
 // overwritten in place by BitBlt(Q, 0, 0, k s, k s, body, 0, 0, SRCCOPY), so the uncut body
 // DGROUP:0x92b0 (seg15:0x20ca keeps both wings in it) replaces the landing's cut square; with ship
 // byte +0xe4 != 0 the flame pair at fx = half(s - 9), fy = sext BOD +0x19 of the roster's SHP, sy

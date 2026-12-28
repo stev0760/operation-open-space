@@ -1,6 +1,6 @@
 // The tethers: GRAPPLING HOOK (weapon 2) and HANDCUFFS (weapon 15) (work/analysis/m4/s7-tether.md
 // with s7-tether-verify.md, whose CORRECTED claims 19 and 49 and Omissions A-Q complete it;
-// core.md "Hit dispatcher" rule 5; world.md "Link lines"). M4 s7 TETHER.
+// core.md "Hit dispatcher" rule 5; world.md "Link lines").
 //
 //   tether_use     seg11:0x947a(P, R, w): fire a hook from object (P, R), or release what it holds
 //   hook_meets     seg12:0x3498(Tp, Tr, k): hook k meets object (Tp, Tr): attach, steal or miss
@@ -9,7 +9,7 @@
 //   tether_throw   seg13:0x6e5-0xa57: a ship lets go of a swung object heading at a heavy one
 //
 // The link table DGROUP:0x65cc (World::links, world.h LinkSlot) pairs slot k with pool-10 record
-// k; DGROUP:0x9300 = 3 slots [BYTES seg9:0x2508] (ruling R3). The ends: A (+0x00/+0x02) is 10
+// k; DGROUP:0x9300 = 3 slots [BYTES seg9:0x2508]. The ends: A (+0x00/+0x02) is 10
 // with the hook record while it flies, then the held object; B (+0x04/+0x06) is the holder. The
 // held object T keeps its holder in +0x32/+0x34 (`owner_pool`/`owner_rec`) and its slot in byte
 // +0x30 (`held_slot`); the holder O keeps what it holds in +0x36/+0x38 (`held_pool`/`held_rec`, 10
@@ -96,7 +96,7 @@ public:
     virtual std::int16_t team(const World& w, int design);
     // The muzzle word DGROUP:0x7b60 + 4·(64n + f) + 2·xy (shots.h ShotState::muzzle).
     virtual std::int16_t muzzle(World& w, int n, int f, int xy);
-    // seg8:0x348e(P, R, TP, TR, S), the aim (missile.h aim_at, ruling R1): false when it
+    // seg8:0x348e(P, R, TP, TR, S), the aim (missile.h aim_at): false when it
     // stored nothing.
     virtual bool aim(World& w, int P, int R, int TP, int TR, std::int16_t S, int shift);
 };
@@ -180,7 +180,7 @@ public:
     void recount_in_use(int pool, int rec) override;
 };
 
-// ---- the program's links (the integrator fills them in src/world/combat_host_win32.cpp; an
+// ---- the program's links (the program fills them in src/world/combat_host_win32.cpp; an
 // empty slot makes the TetherHost default)
 struct TetherLinks {
     std::function<World*()> world;              // the program's World

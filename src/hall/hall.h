@@ -1,6 +1,6 @@
 // State 8, the Hall of Justice (docs/re/law.md "The Hall of Justice (state 8)";
 // work/analysis/m5/s4-hall.md sections 1-4 with the verdicts and omissions of s4-hall-verify.md,
-// which win where the two differ; M5 stage 4 part B, track HALL):
+// which win where the two differ):
 //   - the way in seg9:0x6c62-0x6cb3 (world/wave_end.cpp) and the phase machine seg16:0x6928(arg)
 //     with its eleven phases on DGROUP:0x929c (Hall::frame);
 //   - the landing in state 8: seg15:0x302e (scene 110), seg15:0x3590 / seg15:0x374c (the jet, the
@@ -12,7 +12,7 @@
 // Portable: the pictures go through Screen (src/hall/hall_gdi.h on Win32) and desk::Canvas (the
 // scene DC DGROUP:0x929a, the typer's glyphs and the launch frames: desk::GdiDesk), the program
 // through Host (src/hall/hooks.cpp). The original's widths: 16-bit words, the fine and the credit
-// signed 32-bit dwords, every `rand()` from the one generator in the original's order (ruling R1).
+// signed 32-bit dwords, every `rand()` from the one generator in the original's order.
 #pragma once
 
 #include <array>

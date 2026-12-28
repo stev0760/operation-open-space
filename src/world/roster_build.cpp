@@ -680,7 +680,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
     }
     w.known_ship_score = best;                       // [BYTES seg14:0x3da2-0x3da5]
     // [bp-0x12] is the stack slot seg14:0x2300 shares at the same depth, so a later seg14:0x2300
-    // call that writes no score reads this one's last (review L5) [DESIGN ADR 0016].
+    // call that writes no score reads this one's last [DESIGN ADR 0016].
     roster_words(w).score_slot = score;
     return best > -1000 ? besti : -1;     // [BYTES seg14:0x3d8e-0x3d9d]
 }

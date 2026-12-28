@@ -1,4 +1,4 @@
-// The wave's integration (M3 s2 fixer, the review's H2): the calls of the wave pass and frame
+// The wave's integration: the calls of the wave pass and frame
 // (src/world/update.h through flight_hooks.h WaveLinks) reach the drawing of src/world
 // (draw.h, sprite.h, visibility.h, rock_images.h), the radar (hud/radar.h), the status tick
 // (hud/status.h) and the HUD (hud/program.h); the HUD's slots (links()) reach the radar and the
@@ -74,7 +74,7 @@ std::int16_t enhance_word() {
 
 // The icon strip DGROUP:0x3a02 the briefing entry built, as a DC id; DGROUP:0x3a02 is slot 13 of
 // the table DGROUP:0x39e8 (icon_mover.h kIconStripSlot), which the icon mover draws from
-// [BYTES seg7:0x3282] (M4 s2 fixer). The per-icon slots 14 + i (DGROUP:0x3a04 + 2i) are
+// [BYTES seg7:0x3282]. The per-icon slots 14 + i (DGROUP:0x3a04 + 2i) are
 // hud/icon_images.h's.
 world::DcId strip_dc() {
     WaveDrawing& wave = wave_drawing();
@@ -108,20 +108,20 @@ world::SpriteGlobals sprite_globals() {
     s.served_ship = world::current().served_ship;
     s.amb_state = world::current().amb_state;
     // DGROUP:0x9e47, the ambulance's lift (seg8:0xd04's state-6 alternate source with the lift at
-    // 15) (world/ambulance.h) (M4 s3 fixer, review M7).
+    // 15) (world/ambulance.h).
     s.lift = world::ambulance_state(world::current()).lift;
     s.dg_913a = world::current().w913a;
     s.dg_913c = world::current().w913c;
     // DGROUP:0x5ea8, the start-up's sparse-dot pattern brush (rock_images.h WaveGraphics::mask)
-    // [BYTES seg10:0xe4 seg10:0xf2] (M3 s4 fixer, draw request 2).
+    // [BYTES seg10:0xe4 seg10:0xf2].
     s.player_mask_brush = world::wave_graphics(world::current()).mask;
     return s;
 }
 
-// The dissolve's calls into the HUD (world/draw.h DissolveHooks) (M4 s2 DISPLAY): seg7:0x65aa(0,
+// The dissolve's calls into the HUD (world/draw.h DissolveHooks): seg7:0x65aa(0,
 // i) at the last step redraws the icon's column row and the target display's picture
 // [BYTES seg7:0x3b93] (core.md "The icon after capture"); seg7:0x2080(0, -1) changes nothing for
-// pool 0 [BYTES seg7:0x208d seg7:0x20c9]; seg13:0x59e8(0, i) is world/target_shown.h's (M5 s5).
+// pool 0 [BYTES seg7:0x208d seg7:0x20c9]; seg13:0x59e8(0, i) is world/target_shown.h's.
 class HudDissolveHooks final : public world::DissolveHooks {
 public:
     void refresh_object(int pool, int rec) override { ::is::hud::refresh_object(pool, rec); }
@@ -129,7 +129,7 @@ public:
 };
 
 // The frame's drawing state: DGROUP:0x3a38 is image slot 0x28 of the table DGROUP:0x39e8, the
-// player's ship image (0x39e8 + 2·0x28) [BYTES seg7:0x1208] (M3 s2 fixer reading).
+// player's ship image (0x39e8 + 2·0x28) [BYTES seg7:0x1208].
 world::DrawContext draw_context() {
     WaveDrawing& wave = wave_drawing();
     wave.draw.sprite = sprite_globals();
@@ -139,7 +139,7 @@ world::DrawContext draw_context() {
     wave.draw.last_effect = world::current().last_effect;
     wave.draw.detail = world::current().detail;
     // The byte DGROUP:0x8ffe the dissolve subtracts: the World's word (capture.h
-    // dissolve_step_for at the set-up) [BYTES seg7:0x3a63] (M4 s2 fixer).
+    // dissolve_step_for at the set-up) [BYTES seg7:0x3a63].
     wave.draw.dissolve_step = static_cast<std::uint8_t>(world::current().dissolve_step);
     strip_dc();
     world::World& wd = world::current();
@@ -195,12 +195,12 @@ void player_sprite() {
     WaveDrawing& wave = wave_drawing();
     world::DrawContext c = draw_context();
     // seg7:0x1208 clears DGROUP:0x58a on its drawing path only [BYTES seg7:0x13a2]: the frame's
-    // copy (flight_hooks.h FrameGlobals::player_redraw, which seg7:0x5e04 sets) with it (M4 s5 EFFECTS).
+    // copy (flight_hooks.h FrameGlobals::player_redraw, which seg7:0x5e04 sets) with it.
     const bool drawn = world::player_sprite_drawn(c);
     world::draw_player_sprite(c);
     if (drawn) world::frame_globals().player_redraw = 0;
     // DGROUP:0x1e5c is one word set: the drawing's copy is the stars' exclusion box
-    // [BYTES seg7:0x12e4 seg8:0x17a0] (M3 s4 fixer, draw request 3; inert until the player's
+    // [BYTES seg7:0x12e4 seg8:0x17a0] (inert until the player's
     // sprite draws, M5).
     world::current().player_cell = wave.draw.player_rect;
     after_draw(wave.draw.sprite);
@@ -233,7 +233,7 @@ void visibility() {
         return rec >= 0 && rec < world::kPool8Max ? world::current().pool8[static_cast<std::size_t>(rec)].at(world::HazardEntryLayout::kClass)
                                                  : std::int16_t{0};
     };
-    // The discharge seg11:0x9fdc (world/lightning.h) [BYTES seg8:0x5049-0x505d] (M4 s7 RING).
+    // The discharge seg11:0x9fdc (world/lightning.h) [BYTES seg8:0x5049-0x505d].
     vh.lightning = [](int pool, int rec) {
         world::lightning_search_on(world::current(), world::flight_globals().now, pool, rec);
     };
@@ -247,12 +247,12 @@ void radar_refresh() {
     wave.radar.refresh(radar_inputs(), *wave.blit);
 }
 
-// ---- the cloak and the shield (world/input.h) (M4 s3 FUEL)
+// ---- the cloak and the shield (world/input.h)
 
 world::EntryContext entry_context();
 
 // The toggles' calls: the vanish through the entry effect (world/entry_effect.h), the flame
-// seg11:0xb09c outside the frame (world.h briefing_flame), M7's sounds, the ENG_LANG strings and
+// seg11:0xb09c outside the frame (world.h briefing_flame), the sound engine's sounds, the ENG_LANG strings and
 // the pilot name DGROUP:0x380c (INI ThePlayer, 12 bytes, as the state-1 set-up reads it) [BYTES
 // seg10:0x8c].
 class HudSystemsHost final : public world::SystemsHost {
@@ -267,7 +267,7 @@ public:
         world::EntryContext c = entry_context();
         world::entry_start(c, static_cast<std::uint8_t>(mode), pool, ship);  // seg7:0x13b2
     }
-    // seg10:0x7328, ordinal 17 into column 16 of the sheet (world/player_sheet.h) (M4 s5 SHEET).
+    // seg10:0x7328, ordinal 17 into column 16 of the sheet (world/player_sheet.h).
     void shield_render(int i) override {
         if (wave_ready()) world::shield_render_program(world::current(), i);
     }
@@ -317,10 +317,10 @@ void fuel_mass() {
         if (Hud* x = hud()) x->panels().update(arg, x->gate());
     };
     h.score_shown = [] { return hud() ? hud()->panels().state().score_shown : 0u; };
-    h.score = [] { return links().score ? links().score() : world::current().score; };  // DGROUP:0x1e58 (M4 s2 DISPLAY)
+    h.score = [] { return links().score ? links().score() : world::current().score; };  // DGROUP:0x1e58
     h.design_mass = [](int d) { return world::design_mass(d); };
     // The cloak's auto-off below 120 litres and its notice (world/input.h cloak_toggle,
-    // strategy_notice), the result ignored [BYTES seg11:0x1c8f-0x1c9e] (M4 s3 FUEL).
+    // strategy_notice), the result ignored [BYTES seg11:0x1c8f-0x1c9e].
     h.cloak_toggle = [](int i) {
         world::SystemsCtx sc = systems_ctx();
         world::cloak_toggle(sc, i);
@@ -330,19 +330,19 @@ void fuel_mass() {
         world::strategy_notice(sc, ids);
     };
     h.set_radar_brushes = [] { wave_todo_once("radar brushes", "seg13:0x2dcc"); };
-    h.auto_repair = [] { world::repair_tick(); };  // the auto-repair (world/damage.h auto_repair) (M4 s1 fixer)
+    h.auto_repair = [] { world::repair_tick(); };  // the auto-repair (world/damage.h auto_repair)
     status_tick(world::current(), world::flight_globals().now, wave_drawing().status, h);
 }
 
-// ---- the entry effect (world/entry_effect.h), M5 s1 SPRITE
+// ---- the entry effect (world/entry_effect.h)
 
-// The effect's calls outside the drawing (world/entry_effect.h): the sounds through M7's
-// seg10:0x754a, the vanish's end (world/gate_exit.h vanish_end) (M4 s1 fixer) and seg2:0x170e,
-// the menu refresh (hud/defender_menu.h) (M5 s5).
+// The effect's calls outside the drawing (world/entry_effect.h): the sounds through the sound engine's
+// seg10:0x754a, the vanish's end (world/gate_exit.h vanish_end) and seg2:0x170e,
+// the menu refresh (hud/defender_menu.h).
 class WaveEntryHooks final : public world::EntryHooks {
 public:
     void sound(int id, int pool, int rec, int arg) override { is::sound::play_at(id, pool, rec, arg); }
-    void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x1ae1] (M5 s5)
+    void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x1ae1]
         if (world::wave_links().menu_refresh) world::wave_links().menu_refresh();
     }
     void vanished(int pool, int rec) override {
@@ -362,11 +362,11 @@ world::EntryContext entry_context() {
     return c;
 }
 
-// ---- the icon's crack and fragments (world/collide.h CrackPlan, FragmentPlan) (M4 s2 fixer)
+// ---- the icon's crack and fragments (world/collide.h CrackPlan, FragmentPlan)
 
 // seg7:0x233c's two BitBlts onto the strip DC [BYTES seg7:0x23cf-0x24a1]. seg10:0x6d38 loads
 // the graphic on each call; the port loads it once [DESIGN], and the amount != 0 path's
-// seg10:0x6308(-1, -1, bitmap, -1) rescales a fresh load [BYTES seg7:0x23ea-0x23ff] (M4 s8 SIZE-SITES).
+// seg10:0x6308(-1, -1, bitmap, -1) rescales a fresh load [BYTES seg7:0x23ea-0x23ff].
 void icon_crack(const world::CrackPlan& p) {
     if (!wave_ready()) return;
     WaveDrawing& wave = wave_drawing();
@@ -391,7 +391,7 @@ void fragment_bitmap(int r, std::int16_t side) {
 }
 
 // seg7:0x2768's pictures [BYTES seg7:0x2a20-0x2c82]; "piece" goes through seg10:0x6308(-1, -1,
-// piece, -1) [BYTES seg7:0x29d0-0x29e9] (M4 s8 SIZE-SITES).
+// piece, -1) [BYTES seg7:0x29d0-0x29e9].
 void fragment_pictures(const world::FragmentPlan& p) {
     if (!wave_ready()) return;
     WaveDrawing& wave = wave_drawing();
@@ -465,7 +465,7 @@ void bind_frame_links() {
     l.direction_mark = [](int d) {
         if (Hud* h = hud()) h->info().update_mark(d);  // seg13:0x24aa(d)
     };
-    // ---- M4 s1 fixer: the stage's links into the HUD
+    // ---- The links into the HUD
     // The image table DGROUP:0x39e8 for the effects, the burnt sheet and the debris.
     l.images = []() -> const world::ImageSlotTable* { return &wave_drawing().images; };
     // seg7:0x119c(2, 0) at the speed or message display's end [BYTES seg7:0xbe3-0xbe7].
@@ -474,7 +474,7 @@ void bind_frame_links() {
 
 // The small movers' drawing (world/update.h SmallMoverLinks).
 void bind_small_mover_links() {
-    // ---- M4 s3 FUEL: the small movers' drawing and the ship systems
+    // ---- The small movers' drawing and the ship systems
     world::SmallMoverLinks& sm = world::small_mover_links(world::current());
     sm.images = []() -> const world::ImageSlotTable* { return &wave_drawing().images; };
     sm.fragment_has_bitmap = [](int r) {  // DGROUP:0x4e94 + 2r != 0 [BYTES seg7:0x3336]
@@ -520,12 +520,10 @@ void bind_wave_end_links() {
     world::WaveEndLinks& e = world::wave_end_links();
     e.close_hud = [] { close(); };  // seg11:0x2f0
     // seg13:0x65f2(1): seg13:0x5850, seg7:0x63f2 and seg13:0x6362, the watch window, the IS_ICON
-    // column and IS_SMART [BYTES seg13:0x669b] (hud/watch.h watch_windows; M5 s4 integrate, WATCH
-    // binding 7).
+    // column and IS_SMART [BYTES seg13:0x669b] (hud/watch.h watch_windows).
     e.close_watch_windows = [] { (void)watch_windows(1); };
     e.message = [](int ship, int id) { post_message(ship, 7, 0, id); };  // seg3:0x6ec(ship, 7, 0, id)
-    // seg7:0x65aa(pool, rec) of the vanish (seg7:0x18c5) and the other world callers (M4 s2
-    // DISPLAY).
+    // seg7:0x65aa(pool, rec) of the vanish (seg7:0x18c5) and the other world callers.
     e.refresh_object = [](int pool, int rec) { refresh_object(pool, rec); };
     // seg16:0x68d6(main, 2328, 2329) at seg7:0x6c8 [BYTES seg7:0x6c8 seg16:0x68ed seg16:0x6904
     // seg16:0x691b].
@@ -534,23 +532,22 @@ void bind_wave_end_links() {
 
 // The pictures' tick, and the icons' cracks, fragments and flame images.
 void bind_icon_picture_links() {
-    // ---- M4 s2 fixer: the stage's links
+    // ---- The icon pictures' links
     world::wave_links().pictures = [] { pictures_tick(); };  // seg13:0x675e's HUD part at the ship mover's head
     world::CollideLinks& cl = world::collide_links();
     cl.icon_crack = icon_crack;
-    // The icon effects' images: slots 14 + i and 32 of WaveDrawing::images (hud/icon_images.h) (M4 s5
-    // ICONS).
+    // The icon effects' images: slots 14 + i and 32 of WaveDrawing::images (hud/icon_images.h).
     install_icon_images(world::current(), *wave_drawing().blit, wave_drawing().images,
                         [] { return strip_dc(); }, icon_crack, [] { return wave_ready(); },
                         [](const std::string& what, const char* address) { wave_todo_once(what, address); },
-                        [](world::DcId d) {  // seg9:0x5dae's new DC (M4 s8 SIZE-SITES)
+                        [](world::DcId d) {  // seg9:0x5dae's new DC
                             WaveDrawing& wave = wave_drawing();
                             wave.draw.strip_dc = d;
                             wave.images[world::kIconStripSlot] = d;
                         });
     cl.fragment_bitmap = fragment_bitmap;
     cl.fragment_pictures = fragment_pictures;
-    // DGROUP:0x4e94 + 2r for seg7:0x2e02's break-up source (world/effects.h EffectLinks) (M4 s5 EFFECTS).
+    // DGROUP:0x4e94 + 2r for seg7:0x2e02's break-up source (world/effects.h EffectLinks).
     world::effect_links(world::current()).fragment_dc = [](int r) {
         WaveDrawing& wave = wave_drawing();
         return r >= 0 && r < static_cast<int>(wave.fragment_dc.size())
@@ -581,7 +578,7 @@ void bind_weapon_links() {
     // The launcher's PostMessage(DGROUP:0xa7e, WM_PAINT) [BYTES seg11:0x7e9a-0x7ea6].
     world::missile_links(world::current()).paint_weapons = [] { weapon_panel_repaint(); };
     // seg11:0x9146-0x9347: slot 0x39's fruit, the graphic's bmHeight back to seg11:0x9078
-    // (world/wildcard.h) (M4 s7 FUEL).
+    // (world/wildcard.h).
     world::wildcard_links(world::current()).fruit_image = [](int id) -> std::int16_t {
         if (!wave_ready()) return 0;
         WaveDrawing& wave = wave_drawing();
@@ -590,13 +587,13 @@ void bind_weapon_links() {
         if (graphic != world::kDcNone)
             if (const std::shared_ptr<gfx::Surface> im = wave.blit->image(graphic)) h = im->height();
         world::render_fruit_image(*wave.blit, wave.images, graphic, h);
-        // seg11:0x9347's seg10:0x6308(DGROUP:0x37c0 = 0x39, -1, -1, -1) (M4 s8 SIZE-SITES).
+        // seg11:0x9347's seg10:0x6308(DGROUP:0x37c0 = 0x39, -1, -1, -1).
         std::int16_t small_rocks_aliased = 0;
         world::rescale_image(*wave.blit, wave.images, 0x39, world::kDcNone, -1, world::current().size,
                              small_rocks_aliased);
         return static_cast<std::int16_t>(h);
     };
-    // seg12:0x6d64's seg10:0x533a (world/weapon_load.h) (M4 s5 WEAPONS).
+    // seg12:0x6d64's seg10:0x533a (world/weapon_load.h).
     world::set_weapon_image(world::current(), weapon_image);
 }
 
@@ -658,8 +655,7 @@ void bind_hud_links() {
 void bind_ambulance_drawing() {
     // The ambulance's buffer, materialise and pick-up composite (world/ambulance.h
     // AmbulanceLinks): seg12:0x2556, seg12:0x26a4 and seg7:0x13b2 through the entry effect as the
-    // ship's entry uses them, and seg13:0x3d40 (world/draw.h pickup_composite) (M4 s3 fixer,
-    // review M7).
+    // ship's entry uses them, and seg13:0x3d40 (world/draw.h pickup_composite).
     world::AmbulanceLinks& al = world::ambulance_links(world::current());
     al.buffer = [](int pool, int rec) {
         if (!wave_ready()) return;
@@ -687,11 +683,11 @@ void bind_ambulance_drawing() {
 void bind_sprite_links() {
     // The frame host's calls into the sprite side (world/player_sheet.h SpriteLinks): the
     // entry seg7:0x1d0c's seg12:0x2556(14, i) and seg7:0x13b2(2, 14, i) [BYTES seg7:0x1e7f],
-    // and the frame's seg7:0x158e [BYTES seg7:0x118a] (M5 s1 SPRITE).
+    // and the frame's seg7:0x158e [BYTES seg7:0x118a].
     world::SpriteLinks& sl = world::sprite_links(world::current());
     // The program's sheet side (world/player_sheet.h): the image table, ordinal 2, ordinal 17,
     // seg10:0x4412 and the todo log, for the rebuild after a visit, the shield's quick cells and
-    // the restore re-cut (M4 s5 SHEET).
+    // the restore re-cut.
     sl.images = []() -> world::ImageSlotTable* { return &wave_drawing().images; };
     sl.render = render_sheet;
     sl.quick = render_quick;
@@ -710,7 +706,7 @@ void bind_sprite_links() {
     };
     // seg11:0xb105 to the end of seg11:0xb09c(i, on): the flame pastes into the sheet DC
     // DGROUP:0x39e8[0x28 + i] (world/player_sheet.h ship_flame_tail); the caller's seg13:0x6716
-    // redraws [BYTES seg11:0xb105-0xb302] (M5 s2 FLAME).
+    // redraws [BYTES seg11:0xb105-0xb302].
     sl.flame_tail = [](int on, int ship) {
         WaveDrawing& wave = wave_drawing();
         world::World& wd = world::current();
@@ -726,7 +722,7 @@ void bind_placement() {
     world::set_zoom_source([] { return wave_drawing().radar.zoom; });
     // The image table DGROUP:0x39e8 for the briefing's phase 11 (world.h slot_image): the image
     // behind slot n on the blitter, the ships' sheets 0x28 + i among them [BYTES
-    // seg17:0x2109-0x211a] (M5 s2 BRIEFING).
+    // seg17:0x2109-0x211a].
     world::set_slot_images(world::current(), [](int slot) -> std::shared_ptr<gfx::Surface> {
         WaveDrawing& wave = wave_drawing();
         if (!wave.blit || slot < 0 || slot >= world::kImageSlots) return nullptr;
@@ -735,26 +731,26 @@ void bind_placement() {
     });
     // seg9:0x6624's seg14:0x0(-1) at the briefing entry builds the sheets, under world.md Ship
     // sheets' Path tests (C067), and the flame strip (seg16:0x3784 -> seg16:0x3468 ->
-    // seg14:0x11a8, seg14:0xc7e) [BYTES seg9:0x688a seg14:0xd32 seg16:0x362b] (M5 s2 BRIEFING).
+    // seg14:0x11a8, seg14:0xc7e) [BYTES seg9:0x688a seg14:0xd32 seg16:0x362b].
     // Nothing rebuilds them at the wave start, so phase 11's flame pastes stay in the sheet [BYTES
     // seg9:0x60bc] (s2-briefing.md, "Flame pastes").
     world::on_briefing_placement([](world::World& wd) {
         refresh_player_design();
-        // seg14:0x11a8 for the player (M5 s1 SPRITE) when the placement ran the player-only
-        // set-up; seg14:0x0(-1) on the RosterHost built every ship's sheet (M5 s3 integrate).
+        // seg14:0x11a8 for the player when the placement ran the player-only
+        // set-up; seg14:0x0(-1) on the RosterHost built every ship's sheet.
         if (!world::roster_placed()) build_player_sheet(wd);
     });
     // The load seg9:0x22b4's DEF sheet and virus cells inside each load, the briefing entry's at
     // seg9:0x5d3c included, with the generator's DGROUP:0x932e (before seg9:0x5e64's rewrite) and
     // DGROUP:0x9418: the briefing's virus page (phase 6, slot 0x16) and defenders page (phase 7,
     // slot 0) find them built [BYTES seg9:0x26a7-0x26b5 seg9:0x2707-0x2710 seg9:0x5d3c
-    // seg17:0x1c98-0x1cde seg17:0x1a19] (M5 s5 fixer, review M1).
+    // seg17:0x1c98-0x1cde seg17:0x1a19].
     world::on_load_graphics([](world::World& wd) {
         if (wd.pool2_units != 0 && wave_drawing().images[0] == world::kDcNone) make_def_image();
         if (wd.pools.in_use(world::kPool9) != 0) make_virus_cells();
     });
     // The placement's hazard pictures: seg10:0x18b0, seg10:0x533a and seg10:0x1dd8 (world/hooks.h
-    // on_hazard_images) [BYTES seg9:0x1c18-0x1c54 seg9:0x1e54] (M5 s6 IMAGES).
+    // on_hazard_images) [BYTES seg9:0x1c18-0x1c54 seg9:0x1e54].
     world::on_hazard_images(
         [](world::World& wd, const world::HazardImageRequest& r) { return hazard_image(wd, r); },
         [](int wpn) { weapon_image(wpn); },  // seg10:0x533a [BYTES seg9:0x1c4f]
@@ -762,17 +758,16 @@ void bind_placement() {
             WaveDrawing& wave = wave_drawing();
             if (wave_ready()) world::evict_hazard_images(*wave.blit, wave.images, wd.hazard_keys, wd.classes, wd.hazard_class);
         });
-    // seg14:0x0(mode) on the program's RosterHost (world/hooks.h on_roster_build) (M5 s3 integrate).
+    // seg14:0x0(mode) on the program's RosterHost (world/hooks.h on_roster_build).
     world::on_roster_build([](world::World& wd, int mode) { roster_build(wd, mode); });
-    // seg13:0xae68's seg14:0x3eda / seg14:0x0(kind or team) / seg14:0x4074 (world/callin.h, M5 s3
-    // integrate, ENTRY binding 1).
+    // seg13:0xae68's seg14:0x3eda / seg14:0x0(kind or team) / seg14:0x4074 (world/callin.h).
     world::callin_links(world::current()).build_roster = [](int mode) { roster_build(world::current(), mode); };
 }
 
 void bind_shift_drawing() {
     // seg8:0x0's pan: PatBlt BLACKNESS over the player's last cell, seg7:0x11cc and seg7:0x1208
-    // (world/shift.h ShiftLinks) [BYTES seg8:0x10c-0x123 seg8:0x130 seg8:0x16b] (M5 s3 integrate,
-    // ENTRY binding 1; the HUD's calls are bound in src/hud/hooks.cpp).
+    // (world/shift.h ShiftLinks) [BYTES seg8:0x10c-0x123 seg8:0x130 seg8:0x16b]; the
+    // HUD's calls are bound in src/hud/hooks.cpp.
     world::ShiftLinks& shl = world::shift_links(world::current());
     shl.black_cell = [](int x, int y, int cw, int ch) {
         WaveDrawing& wave = wave_drawing();
@@ -787,17 +782,17 @@ void bind_wave_start() {
     // seg9:0x6320 seg11:0x3e48 seg11:0xb22]. DGROUP:0x8f64 = (seg13:0x65f2(0) != 0) after it is
     // [OPEN]: the port leaves the repaint flag as it is.
     world::on_wave_start([](world::World& wd) {
-        refresh_player_design();  // the design words the panels read (M3 stage 4)
+        refresh_player_design();  // the design words the panels read
         clear_entries(wave_drawing().entries);  // [DESIGN] (world/entry_effect.h)
         // The shot and star brushes [DESIGN ADR 0007].
         if (wave_ready()) world::refresh_shot_brushes(wd, *wave_drawing().blit);
         // seg9:0x695e-0x6963: seg11:0xae94 and seg11:0x2f8c (the weapon picture), only when the
         // placement saw DGROUP:0x91f8 = 1 or DGROUP:0x92e4 != 0 (World::picture_due) [BYTES
-        // seg9:0x6951-0x695c] (M3 s4 fixer, review M6); seg11:0xae94 as core.md "The ship
+        // seg9:0x6951-0x695c]; seg11:0xae94 as core.md "The ship
         // between waves", Weapon picture, reads it [BYTES seg11:0xae9e-0xaec0].
         if (wd.picture_due) {
             // seg11:0xae94: unless DGROUP:0x92e4 != 0, slot 1 when byte +0xcb > 1, else 0
-            // (hud/weapons.h wave_start_slot) (M4 s2 DISPLAY).
+            // (hud/weapons.h wave_start_slot).
             if (wd.player >= 0 && wd.player < world::kShipCount) {
                 world::ShipRecord& r = wd.ship(wd.player);
                 r.weapon_slot = static_cast<std::int16_t>(wave_start_slot(r.weapon_slot, r.slots, wd.restored));
@@ -806,13 +801,13 @@ void bind_wave_start() {
         }
         wave_start();
         // seg11:0x3e48-0x3e5f: seg13:0x65f2(0) after the repaint, whose column part posts 0x9aa
-        // when IconWnd is set and the column does not exist (the IS_ICON column, M3 stage 4),
+        // when IconWnd is set and the column does not exist (the IS_ICON column),
         // and DGROUP:0x8f64 = 1 when it posted, else 0 [BYTES seg11:0x3e4d seg11:0x3e57
         // seg11:0x3e5f seg13:0x66af-0x66ca]. The column's creation reactivates main, whose erase
         // the port follows with a second repaint, so the full status display stands from the
         // first frame (icon_column_win32.cpp) [ORACLE win98-0001] [DESIGN ADR 0013 decision 3].
         // seg13:0x65f2(0) also posts 0x9b4 for SmWnd without an IS_SMART window [BYTES
-        // seg13:0x66d4] (hud/watch.h watch_windows; M5 s4 integrate, WATCH binding 7).
+        // seg13:0x66d4] (hud/watch.h watch_windows).
         Hud* h = hud();
         const bool repainted = h && h->lamp_repaint(wd.player);
         if (repainted) g.hud_dirty = watch_windows(0) != 0;
@@ -826,10 +821,10 @@ void bind_wave_start() {
 void install_wave(app::App& app) {
     WaveDrawing& wave = wave_drawing();
     wave.blit = std::make_unique<world::GdiBlitter>(world::current(), *app.gfx);
-    // seg10:0x9a2a and seg10:0x7f88's drawing side (M4 s8 integrate).
+    // seg10:0x9a2a and seg10:0x7f88's drawing side.
     world::set_rescale_host(wave.rescale_host.get());
-    // The gate test's list DGROUP:0x507c / 0x50e0 is the program's one visibility list (M3 s4
-    // fixer, review M7: WaveDrawing's, never a caller's local).
+    // The gate test's list DGROUP:0x507c / 0x50e0 is the program's one visibility list
+    // (WaveDrawing's, never a caller's local).
     world::set_last_visibility(world::current(), &wave.visible);
     bind_frame_links();
     bind_small_mover_links();

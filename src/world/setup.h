@@ -1,4 +1,3 @@
-// owner: world set-up (the single writer of this file in later stages).
 // The wave set-up (docs/re/world.md "Wave set-up"): the load seg9:0x22b4 with the generator
 // seg9:0x3202, the pool counts and the record templates seg10:0xb94; the briefing entry's part
 // seg9:0x5cca with the icon fill seg9:0xb2a / seg9:0x0 and the placement seg9:0x6624 (rocks,
@@ -51,13 +50,13 @@ struct SetupHost {
     std::function<void(World&)> recentre;
     // The drawing side of the load's graphics chain that the briefing reads, run at its place in
     // every load (seg9:0x26a7-0x26b5 the DEF sheet, seg9:0x2707-0x2710 the virus cells), with the
-    // generator's DGROUP:0x932e and DGROUP:0x9418 before the briefing entry's rewrite (M5 s5
-    // fixer, review M1). Unset: nothing.
+    // generator's DGROUP:0x932e and DGROUP:0x9418 before the briefing entry's rewrite.
+    // Unset: nothing.
     std::function<void(World&)> load_graphics;
     // seg10:0x18b0 for one gun record's picture, the slot returned (hazard_images.h
     // build_hazard_image on the program's image table, the World's keys and class table); unset,
     // or nullopt with no drawing side yet (a headless run): the entry's slot word is kept and the
-    // class bytes +8/+9 stay [DESIGN] (M5 s6 IMAGES, review L1).
+    // class bytes +8/+9 stay [DESIGN].
     std::function<std::optional<std::int16_t>(World&, const HazardImageRequest&)> hazard_image;
     // seg10:0x533a(w) for a gun record's weapon (player_sheet.h load_weapon_sheet); unset: nothing.
     std::function<void(int w)> hazard_weapon_image;
@@ -149,7 +148,7 @@ ShipCellRaw ship_cell_raw(std::int16_t body_height);
 // by 1 with gap 4; then +0x22 = (side << Size) >> 1, +0x24 = (gap << Size) >> 1 and the extent
 // +0x20 = side << 3 (16-bit). The design words DGROUP:0x96fc, 0x96d2, 0x96d4, 0x96d6 + 0xad·n
 // and the frame count +0x5b (from the sheet's GetObject at seg14:0xd59) are not written here
-// [OPEN: the sheet is the sprite track's].
+// [OPEN: the sheet is the sprite side's].
 void ship_cell_sizes(ObjectRecord& o, ShipCellRaw raw, std::int16_t size);
 
 // ---- the entries
@@ -165,7 +164,7 @@ void enter_briefing(World& w, SetupHost& h);
 // icon k < 8, seg7:0x2512(k, byte - 1) when directory byte +0x1c8 + k is non-zero, icon `flame`
 // byte +0x2f = 0x9c when it is 2 (ice), and in a kind-2 wave seg7:0x2512(k, 0) when DGROUP:0x9334
 // = 0 or, with DGROUP:0x9334 != 0, when rand() % 3 = 0 (x.rng). The briefing entry seg9:0x5cca
-// and the rescale's reload path seg10:0x9fb3 call it (M4 s8 integrate).
+// and the rescale's reload path seg10:0x9fb3 call it.
 struct CollideCtx;
 void icon_overlay_pass(CollideCtx& x);
 // seg9:0x60bc's world part: the ships at the wave start (world.md "Ships at wave start").

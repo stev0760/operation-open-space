@@ -1,5 +1,4 @@
-// seg3:0x6ec and its formatter parts (messages.h). M4 stage 1, track SCREENS; codes 7, 8, 9
-// and 132 M4 stage 3, track AMBFLIGHT; codes 0x75 ... 0x77 M4 stage 4.
+// seg3:0x6ec and its formatter parts (messages.h).
 #include "hud/messages.h"
 
 #include <functional>
@@ -57,31 +56,31 @@ bool message_code_ported(int code) {
     case 7: case 8: case 9: case 132:
     case 10: case 11: case 12: case 13: case 72: case 82: case 83: case 84: case 85: case 86: case 91:
     case 94: case 111: case 112: case 0x75: case 0x76: case 0x77:
-    // M5 s3 CONTACT
+    // The contact codes
     case 0x19: case 0x1a: case 0x1b: case 0x1c: case 0x1d: case 0x1e:
     case 0x5f: case 0x60: case 0x61: case 0x62: case 0x63: case 0x89: case 0x8a:
     case 0x29: case 0x2a: case 0x2b: case 0x2d: case 0x2e: case 0x2f: case 0x3b: case 0x41: case 0x43:
     case 0x5c: case 0xbe: case 0x51: case 0x20: case 0x49: case 0x4a:
     case 0x44: case 0x45: case 0x46: case 0x5d: case 0x65: case 0x6e: case 0x72: case 0x86: case 0xb9: case 0xc0:
-    // M5 s3 integrate: the pilots', the call-ins' and the shift's codes
+    // The pilots', the call-ins' and the shift's codes
     case 0x17: case 0x1f: case 0x3c: case 0x3f: case 0x58: case 0x66: case 0x67: case 0x68: case 0x69:
     case 0x6a: case 0x6b: case 0x6c: case 0x6d: case 0x71: case 0xa4: case 0xb4: case 0xb5: case 0xb7:
     case 0xb8: case 0xbf:
-    // M5 s3 fixer: the orders', the revenge's and the Enforcers' codes (world/pilot_orders.h)
+    // The orders', the revenge's and the Enforcers' codes (world/pilot_orders.h)
     case 0x01: case 0x13: case 0x21: case 0x22: case 0x38: case 0x39: case 0x3e: case 0x47: case 0x4f:
     case 0x50: case 0x59: case 0x73: case 0x7f: case 0x80: case 0x81: case 0x83: case 0x88: case 0xaf:
     case 0xb0: case 0xb1: case 0xb2: case 0xb3:
-    // M5 s4 COMMANDS: the replies to the commands (world/commands.h)
+    // The replies to the commands (world/commands.h)
     case 0x02: case 0x34: case 0x05: case 0x06: case 0x0e: case 0x0f: case 0x10: case 0x11: case 0x12:
     case 0x14: case 0x15: case 0x16: case 0x23: case 0x24: case 0x25: case 0x26: case 0x27: case 0x31:
     case 0x32: case 0x35: case 0x36: case 0x40: case 0x4b: case 0x4c: case 0x4d: case 0x4e: case 0x5a:
     case 0x64: case 0x74: case 0x82: case 0x8b: case 0xbc: case 0xbd:
-    // M5 s4 integrate: the arrest's and the warrant's lines (world/pilot_orders.cpp, law.cpp)
+    // The arrest's and the warrant's lines (world/pilot_orders.cpp, law.cpp)
     case 0x3d: case 0x57: case 0xae:
         return true;
     default:
-        // seg3:0x128f and 0x8d's seg3:0x1255 (M5 s4 COMMANDS); code 0 and codes above 0xc0 miss the
-        // table (`dec ax; cmp ax, 0xbf; ja` seg3:0x14d6): the tail (M5 s4 integrate) [BYTES seg3:0x1346-0x134a].
+        // seg3:0x128f and 0x8d's seg3:0x1255; code 0 and codes above 0xc0 miss the
+        // table (`dec ax; cmp ax, 0xbf; ja` seg3:0x14d6): the tail [BYTES seg3:0x1346-0x134a].
         return (code >= 0x8c && code <= 0xa3) || static_cast<std::uint16_t>(code - 1) > 0xbf;
     }
 }
@@ -154,7 +153,7 @@ bool open_message(MessageCase& m) {
 // and the repair.
 bool ship_status_message(const MessageCase& m) {
     switch (m.code) {
-    // M4 stage 3, track AMBFLIGHT: the H key's replies (s3-ambflight.md 1.4, verified claim 2)
+    // The H key's replies (s3-ambflight.md 1.4, verified claim 2)
     // and the low-fuel warning (s3-fuel.md 2.2, verified claim 16).
     case 7:  // case 6 [BYTES seg3:0xcbb seg3:0xcc4 seg3:0xcc9 seg3:0xbb4 seg3:0xbb8 seg3:0xbc0]
         // seg10:0x744c(0x33), RESCUE.WAV; string 110 "Hold Your Horses, %s. Rescue Unit
@@ -233,7 +232,7 @@ bool capture_or_kill_message(const MessageCase& m) {
         m.format2(0x2a8, {FArg(briefing::hundredths_text(lo16(m.h.capture_value()), 2))});
         break;
     // The ship-credited codes of a destroyed target (core.md Messages, Ship-credited codes; the
-    // hit dispatcher's seg8:0x6589-0x66e8) (M4 s4 fixer, C021): sound 0x3b through seg10:0x744c,
+    // hit dispatcher's seg8:0x6589-0x66e8): sound 0x3b through seg10:0x744c,
     // then seg3:0x8d9's seg10:0xa332(DGROUP:0x8db0, id, 2) with no argument.
     case 0x75:  // case 116: string 1409 "Not Bad! Lets Get Every Last Virus!" [BYTES seg3:0x11d0 seg3:0x11da] [BYTES ENG_LANG.DLL STRING 89] id 1409
         m.h.sound(0x3b);
@@ -258,7 +257,7 @@ bool capture_or_kill_message(const MessageCase& m) {
 // The ships' lines on lost wings and on their deaths.
 bool wing_and_death_message(const MessageCase& m) {
     switch (m.code) {
-    // ---- M5 s3 CONTACT: the jump table seg3:0x1356 + 2·(code − 1) (s3-contact-verify.md claims
+    // ---- The jump table seg3:0x1356 + 2·(code − 1) (s3-contact-verify.md claims
     // 28, 29, 35, 47, 48). Every case formats in mode 2 into DGROUP:0x8db0.
     // The wing taunts of seg8:0x2cd8 (ship_react.h wing_taunts) [BYTES seg3:0xda9-0xdee]
     // [BYTES ENG_LANG.DLL STRING 24] ids 373-383; sound 0x3f is GETYOU.WAV.
@@ -306,8 +305,8 @@ bool wing_and_death_message(const MessageCase& m) {
 bool quarrel_message(const MessageCase& m) {
     switch (m.code) {
     // The attack reaction's lines (world/ship_react.h attack_reaction, seg4:0x5e8e), read from the
-    // jump table seg3:0x1356 for M5 s3 part B (contact-report.md "Readings no verifier has
-    // checked"); no %-arguments [BYTES ENG_LANG.DLL STRING 26] ids 411-414.
+    // jump table seg3:0x1356 (no verifier has
+    // checked it); no %-arguments [BYTES ENG_LANG.DLL STRING 26] ids 411-414.
     case 0x29:  // seg3:0xef3: code + 0x172 = 411 "Hey Buddy, What's up? Why Don't You Chill Out?"
     case 0x2a:  // 412 "My Patience Is Running Out. Stop It Or I'll Get You!"
     case 0x2b:  // 413 "If You Insist On A Fight, Let's Get It On!" [BYTES seg3:0xef3-0xefb seg3:0x12bb]
@@ -326,7 +325,7 @@ bool quarrel_message(const MessageCase& m) {
     case 0x3b:  // 550 "Do Not Provoke Me! Or There Will Be Trouble."
     case 0x41:  // 556 "Looking For Trouble? Let Me Do My Job!"
     case 0x43:  // 558 "You Know, A Guy Could Get Arrested For That!"
-    case 0x44: {  // 559, seg13:0xb6f2's warning (stage 4)
+    case 0x44: {  // 559, seg13:0xb6f2's warning
         const int r = m.h.rand() % 4;
         if (r == 0) m.h.sound(0x3d);
         else if (r == 1) m.h.sound(0x3e);
@@ -380,7 +379,7 @@ bool quarrel_message(const MessageCase& m) {
 // The crime report's lines (seg13:0xb6f2).
 bool crime_message(const MessageCase& m) {
     switch (m.code) {
-    // The crime report's lines (seg13:0xb6f2, stage 4) [BYTES seg3:0xf9d-0xfd2 seg3:0x116f-0x117c]
+    // The crime report's lines (seg13:0xb6f2) [BYTES seg3:0xf9d-0xfd2 seg3:0x116f-0x117c]
     // [BYTES ENG_LANG.DLL STRING 36] ids 570, 572 [BYTES ENG_LANG.DLL STRING 61] ids 960-964
     // [BYTES ENG_LANG.DLL STRING 45] id 707.
     case 0x45: m.format2(0x23a, {}); break;  // seg3:0xf9d: 570 "Stop That! You Just Broke a Good Icon!"
@@ -404,9 +403,9 @@ bool crime_message(const MessageCase& m) {
 // The computer pilots', the call-ins', the arrest's and the perspective shift's lines.
 bool pilot_message(const MessageCase& m) {
     switch (m.code) {
-    // ---- M5 s3 integrate: the codes the computer pilots (pilot_think.h, pilot_tick.h), the
+    // ---- The codes the computer pilots (pilot_think.h, pilot_tick.h), the
     // call-in (callin.h) and the perspective shift (shift.h) raise, read from the jump table
-    // seg3:0x1356 + 2·(code − 1) for the integration (no verifier has checked them). seg3:0x8d9
+    // seg3:0x1356 + 2·(code − 1) (no verifier has checked them). seg3:0x8d9
     // formats string id in mode 2 with no argument; seg3:0xa5f with the three words pushed before
     // it, %D's (pool, rec, mode) [BYTES seg3:0x8d9 seg3:0xa5f-0xa6b]. Strings: [BYTES ENG_LANG.DLL
     // STRING 23] id 360, [STRING 25] id 385, [STRING 27] id 426, [STRING 35] ids 551, 554,
@@ -421,8 +420,7 @@ bool pilot_message(const MessageCase& m) {
         m.format2(0x181, {});
         break;
     case 0x3c:  // seg3:0xf61, the shared case of quarrel_message: 551 "The Interceptor Will Make You Abide By The Law!!!"
-    // The arrest's lines (cases 60 and 86 of the table seg3:0x1356) [BYTES seg3:0x13ce seg3:0x1402]
-    // (M5 s4 integrate).
+    // The arrest's lines (cases 60 and 86 of the table seg3:0x1356) [BYTES seg3:0x13ce seg3:0x1402].
     case 0x3d:  // 552 "Follow Me Out. And Don't Try Anything!"
     case 0x57:  // 578 "You Will Pay For That Next Wave, Tough Guy!"
     case 0x3e:  // 553 "Alright Tough Guy, I'll Resort To Force."
@@ -475,7 +473,7 @@ bool pilot_message(const MessageCase& m) {
         m.format2(0x593, {});
         break;
     case 0xae:  // seg3:0x12cd: 1940 "Hey! I Have An Outstanding Warrant For Your Arrest!", the warrant
-        // (law.h warrant_check) [BYTES seg3:0x14b0 seg3:0x12cd-0x12d2] (M5 s4 integrate)
+        // (law.h warrant_check) [BYTES seg3:0x14b0 seg3:0x12cd-0x12d2]
         m.format2(0x794, {});
         break;
     case 0xb4:  // seg3:0x12d5: 1942 "The Key To Victory Is To BE The Demon."
@@ -591,7 +589,7 @@ void order_dropped_message(const MessageCase& m) {
 // The order executor's, the Enforcers' and the revenge recall's lines.
 bool order_message(const MessageCase& m) {
     switch (m.code) {
-    // ---- M5 s3 fixer: the codes of the order executor seg13:0x6900, the Enforcers' seg13:0xa6bc
+    // ---- The codes of the order executor seg13:0x6900, the Enforcers' seg13:0xa6bc
     // and the revenge recall seg4:0x702e, read from the jump table seg3:0x1356 for the fix (no
     // verifier has checked them). [bp-0x70] / [bp-0x72] are the sender's +0x54 / +0x56 when the
     // pool is 14 [BYTES seg3:0x73b-0x74f]; mode 1 formats DGROUP:0x8db0 without the split into
@@ -685,7 +683,7 @@ void request_message(const MessageCase& m) {
 // The replies to the commands, and the requests.
 bool command_message(const MessageCase& m) {
     switch (m.code) {
-    // ---- M5 s4 COMMANDS: the replies of the commands (world/commands.h) and their requests, read
+    // ---- The replies of the commands (world/commands.h) and their requests, read
     // from the jump table seg3:0x1356 + 2·(code - 1) (s4-commands.md 1.10, s4-commands-verify.md;
     // the listing for the argument pushes). [bp-0x74] / [bp-0x76] are the mark DGROUP:0x6e54 /
     // 0x6e52 [BYTES seg3:0x752-0x75b]. Strings: [BYTES ENG_LANG.DLL STRING 19] ids 302, 303,
@@ -802,7 +800,7 @@ void ungrouped_message(const MessageCase& m) {
         return;
     }
     // Code 0 (seg13:0xb6f2's [bp-0xc] read as 0 for crime 7, ADR 0016 decision 1) and codes above 0xc0 miss
-    // the table: the tail, the lines stay [BYTES seg3:0x1346-0x134a] (M5 s4 integrate).
+    // the table: the tail, the lines stay [BYTES seg3:0x1346-0x134a].
     if (static_cast<std::uint16_t>(m.code - 1) > 0xbf) return;
     m.h.todo(m.code);
 }

@@ -2,7 +2,7 @@
 // "Pool-6 mover"): the weapon system seg11:0xac86 that Z and Enter reach, the launcher
 // seg11:0x7c12, the in-use recount seg7:0x2080, the pool-6 mover seg12:0x0 with the retarget
 // seg12:0x586, the steer seg12:0x7c0, the turn seg13:0xd6c and the clamp seg8:0x1cbe, and the
-// generic on_damage seg7:0x2652. M4 stage 2, track MISSILE: weapon 8, RADAR-GUIDED MISSILES.
+// generic on_damage seg7:0x2652: weapon 8, RADAR-GUIDED MISSILES.
 //
 // Sources: work/analysis/m4/s2-missile.md and its verification s2-missile-verify.md (77
 // confirmed; claim 7 CORRECTED: DGROUP:0x9432 += 3 only when W(w)+0x46 = 0 and ship word +0x32
@@ -14,9 +14,9 @@
 //
 // The missile entries DGROUP:0x66e0 are Pools::missiles (records.h), the weapon words
 // DGROUP:0x2f54 are MissileState::words. Calls into routines other parts of the port own go
-// through MissileHost, whose defaults do nothing; each names its address. M4 stage 7, track
-// LAUNCHED (work/analysis/m4/s7-launched.md with s7-launched-verify.md: claims 2, 7, 13, 21, 28
-// and 43 as corrected, Omissions 1-13) ports the other launched weapons (6, 9-12, 14, 16-22):
+// through MissileHost, whose defaults do nothing; each names its address. The launched weapons'
+// routines (work/analysis/m4/s7-launched.md with s7-launched-verify.md: claims 2, 7, 13, 21, 28
+// and 43 as corrected, Omissions 1-13) cover the other launched weapons (6, 9-12, 14, 16-22):
 // the rear launch, the kind-5 aim, the dodge, the fire from a missile, the ends, and names the
 // weapon system's other routines as MissileHost virtuals whose defaults log their address
 // through MissileHost::unported. What stays unported (the Noble weapons' particles and shock,
@@ -73,10 +73,10 @@ public:
     // seg13:0x4eec(ship, v), which raises ship word +0x82 towards 1000 (v > 0) or lowers it; what the
     // word stands for is [OPEN] [BYTES seg11:0xacea].
     virtual void seg13_4eec(int ship, int v) { (void)ship, (void)v; }
-    // PostMessage(DGROUP:0xa7e, WM_PAINT, 0, 0L): the weapon display repaints (DISPLAY's
-    // hud::Info::invalidate(kInfoWeapon)), on every launch [BYTES seg11:0x7e9a-0x7ea6].
+    // PostMessage(DGROUP:0xa7e, WM_PAINT, 0, 0L): the weapon display repaints
+    // (hud::Info::invalidate(kInfoWeapon)), on every launch [BYTES seg11:0x7e9a-0x7ea6].
     virtual void paint_weapons() {}
-    // seg3:0xf4(ship, dword ship +0x32), the target choice (DISPLAY's), kind-2 weapons only
+    // seg3:0xf4(ship, dword ship +0x32), the target choice, kind-2 weapons only
     // [BYTES seg11:0x7f0e-0x7f2f].
     virtual void choose_target(int ship, std::uint32_t arg) { (void)ship, (void)arg; }
     // seg12:0x274a(pool, rec), the generic destroy (effects.h object_destroyed).
@@ -85,7 +85,7 @@ public:
     virtual void on_destroy(int pool, int rec) { (void)pool, (void)rec; }
     // seg8:0x29ea(x, y), a world point to the screen (the W(id)-2 = -1 branch of the mover).
     virtual Point16 to_screen(std::int16_t x, std::int16_t y) { return Point16{x, y}; }
-    // seg13:0x16ac(ship, pool·256 + rec), the touch (the capture track's).
+    // seg13:0x16ac(ship, pool·256 + rec), the touch.
     virtual void touch(int ship, std::int16_t pr) { (void)ship, (void)pr; }
     // seg13:0x6716(ship) before a real ship's one-step turn (flight.h ship_touched).
     virtual void ship_touched(int ship) { (void)ship; }
@@ -95,8 +95,8 @@ public:
     // A branch of a weapon this stage does not port, by its address (M4-later or M6).
     virtual void unported(const char* address, int a, int b) { (void)address, (void)a, (void)b; }
 
-    // ---- M4 s7 LAUNCHED: the weapon system's switch [BYTES seg11:0xad38-0xadb5]. Each default
-    // logs once through `unported` with the routine's address; the other tracks' ports are bound
+    // ---- The weapon system's switch [BYTES seg11:0xad38-0xadb5]. Each default
+    // logs once through `unported` with the routine's address; other parts' ports are bound
     // by the program (combat_host_win32.cpp bind_missile_links).
     // seg11:0x8a42(pool, rec), RING OF DEATH, cdecl; the switch passes (DGROUP:0x9324,
     // DGROUP:0x9646) [BYTES seg11:0xad5a-0xad66].
@@ -113,9 +113,9 @@ public:
     }
     // seg11:0x9078(pool, rec), WILDCARD DEFENSE, cdecl [BYTES seg11:0xad9e-0xadaa].
     virtual void wildcard(int pool, int rec) { unported("seg11:0x9078", pool, rec); }
-    // ---- M4 s7 LAUNCHED: the fire from a missile seg12:0x64aa [BYTES seg12:0x6681-0x66f7]
+    // ---- The fire from a missile seg12:0x64aa [BYTES seg12:0x6681-0x66f7]
     // seg12:0x2db6(pool, rec, heading, life, kind), Pascal `retf 0xa`: a pool-5 ball from an
-    // object (the FUEL track's spawn of seg12:0x2db6) [BYTES seg12:0x6691-0x66c1 seg12:0x3145].
+    // object (the spawn of seg12:0x2db6) [BYTES seg12:0x6691-0x66c1 seg12:0x3145].
     virtual void pool5_shot(int pool, int rec, int heading, int life, int kind) {
         (void)rec, (void)heading, (void)life, unported("seg12:0x2db6", pool, kind);
     }
@@ -236,7 +236,7 @@ std::int16_t generic_on_damage(Pools& p, int pool, int rec, std::int16_t a, Miss
 // then entry weapon = -1 (effects.cpp object_destroyed calls it).
 void missile_destroyed(Pools& p, int m, const WeaponWords& words);
 
-// ---- M4 s7 LAUNCHED (work/analysis/m4/s7-launched.md with s7-launched-verify.md)
+// ---- The launched weapons (work/analysis/m4/s7-launched.md with s7-launched-verify.md)
 
 // seg8:0x348e(P, R, TP, TR, V), cdecl [BYTES seg8:0x348e-0x35cf] (verified claims 17, 18): record
 // (P, R) gets the velocity that aims it at the centre of record (TP, TR) at speed V, plus the
@@ -248,8 +248,8 @@ void missile_destroyed(Pools& p, int m, const WeaponWords& words);
 // [BYTES seg8:0x3585-0x35c3]. The original has no test of dx and faults on dx = 0 (the kind-5
 // self-aim reaches it when M.extent / 2 is 0 after the shift, the hook's aim when the target is
 // straight above or below); the port skips the division and both stores, leaves the record's
-// velocity unchanged, logs once through guard_todo and returns false [DESIGN ADR 0016 decision 4] (ruling
-// R1). True when the velocity was stored.
+// velocity unchanged, logs once through guard_todo and returns false [DESIGN ADR 0016 decision 4].
+// True when the velocity was stored.
 using AimToScreen = std::function<Point16(std::int16_t x, std::int16_t y)>;
 bool aim_at(World& w, const AimToScreen& to_screen, int shift, int P, int R, int TP, int TR,
             std::int16_t V);
@@ -301,7 +301,7 @@ struct MissileLinks {
     std::function<void(int ship, std::int16_t pr)> touch;            // seg13:0x16ac
     std::function<void(int ship)> ship_touched;                      // seg13:0x6716
     std::function<void(const char* address, int a, int b)> unported; // a TODO log
-    // M4 s7 LAUNCHED: the other tracks' routines (empty: MissileHost's logging default).
+    // Other parts' routines (empty: MissileHost's logging default).
     std::function<void(int pool, int rec)> ring_of_death;             // seg11:0x8a42
     std::function<void(int pool, int rec, int w)> tether_use;        // seg11:0x947a
     std::function<void(int pool, int rec)> lightning;                 // seg11:0x9fdc
@@ -317,9 +317,9 @@ MissileHost& linked_missile_host(World& w);
 // Makes it, for world_parts.cpp.
 std::unique_ptr<MissileHost> make_missile_host(World& w);
 // seg11:0xac86 on the World's state: what the key path calls for WM_KEYUP 0x0d / 'Z' with
-// `PlayMode` = 0 (DISPLAY's src/app routing; the caller tests PlayMode, seg11:0x6e11).
+// `PlayMode` = 0 (src/app routing; the caller tests PlayMode, seg11:0x6e11).
 void fire_weapon_system(World& w, WaveGlobals& g, shell::Rng& rng);
-// seg12:0x0 on the World's state, for UpdateHost::mover(Mover::kMissiles) (CAPTURE's update).
+// seg12:0x0 on the World's state, for UpdateHost::mover(Mover::kMissiles) (the frame's update).
 void move_missiles(World& w, UpdateCtx& u);
 
 }  // namespace is::world

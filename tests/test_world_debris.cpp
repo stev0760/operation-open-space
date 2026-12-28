@@ -1,7 +1,7 @@
 // The wing debris (src/world/debris.h; work/analysis/m4/s1-death.md section 6, verified claims
 // 42-47): the entry seg8:0x2cd8 starts, the mover seg13:0x447a (drift, drag, the flames at
 // counter 1, the smoke counters, the end at 70), the draw seg8:0x8a6 (masked over a listed
-// object, plain otherwise, the (-40 ... W + 40) bounds). M4 s5 SHEET: the square over the torn
+// object, plain otherwise, the (-40 ... W + 40) bounds). Also the square over the torn
 // wing, the strip's five blits and seg8:0x2cd8's picture part (work/analysis/m4/s5-sheet.md 1.3,
 // 1.4, verified claims 6-10). seg7:0x5d6a's tests are smoke.h's (tests/test_world_smoke.cpp).
 #include <cstdint>

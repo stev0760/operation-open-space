@@ -3,7 +3,7 @@
 // the slot from the entry word +0x1e, the source cell from the frame word, the destination from
 // the unscaled extent at every Size, a destroyed record drawn too, and a block's stale slot. Worked
 // from the listing seg13:0x5c30-0x60e1 and checked against hazards-0001's snow blower (the cell
-// 1:1 at Size 1). M5 stage 6, track IMAGES.
+// 1:1 at Size 1).
 #include "doctest.h"
 #include "hud/target.h"
 

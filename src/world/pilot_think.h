@@ -4,16 +4,16 @@
 // choice seg4:0x2f98, the greed level seg4:0x84de, the needs seg4:0x4d00, the hazard step
 // seg4:0x4fc8 with the obstacle search seg13:0x1076, the follow-up seg4:0x485c, the weapon choice
 // seg4:0x6e70 with its scorer seg4:0x6a78, and the player's activity estimate seg4:0x59bc with
-// its scorer seg4:0x8626 (M5 stage 3, track THINK).
+// its scorer seg4:0x8626.
 //
 // Every product, sum, shift and compare is made in the original's width (ADR 0013 decision 7):
 // 16-bit words through records.h's helpers, the 32-bit costs of the goal choice as int32 with
 // the RTL's long multiply (seg5:0x314, low 32 bits), long division (seg5:0x110, truncating) and
 // shifts (seg5:0x346 sar, seg5:0x8c0 shl). rand() is drawn from the frame's shell::Rng in the
-// original's order (ruling R1).
+// original's order.
 //
-// Calls into routines other tracks or later stages own go through PilotHost; every default logs
-// once through world::guard_todo, names the address and returns the neutral value (ruling R3).
+// Calls into routines other parts or later stages own go through PilotHost; every default logs
+// once through world::guard_todo, names the address and returns the neutral value.
 //
 // Portable, no Win32.
 #pragma once
@@ -72,11 +72,11 @@ public:
     // The pod table word DGROUP:0x8560 + 0x34·rec + off (effects.h EffectState::pods).
     virtual std::int16_t pod_word(int rec, int off);
     // The player's hit tallies: words DGROUP:0x9680, 0x9682 and dwords DGROUP:0x8e00, 0x8e04 = 0
-    // (the contact track's seg4:0x7d36 words) [BYTES seg4:0x41f9-0x4213].
+    // (seg4:0x7d36's words) [BYTES seg4:0x41f9-0x4213].
     virtual void clear_tallies();
     // The weapon table word DGROUP:0x2f54 + 0x50·w + off (missile.h MissileState::words).
     virtual std::int16_t weapon_word(int w, int off);
-    // The pool-2 defender table word DGROUP:0x52fe + 0x24·k + off (stage 4).
+    // The pool-2 defender table word DGROUP:0x52fe + 0x24·k + off.
     virtual std::int16_t defender_word(const World& w, int k, int off);
     // The visibility list (visibility.h): the count DGROUP:0x9146 and entry k, the bytes
     // DGROUP:0x507c + k (pool) and DGROUP:0x50e0 + k (record), each read through `cbw`.
@@ -130,7 +130,7 @@ public:
     virtual std::string pilot_name();
     virtual std::string shp_name(int n);
 
-    // Stage 4 and later (ruling R3): each logs once and does nothing.
+    // Stage 4 and later: each logs once and does nothing.
     virtual void reactions(int i);                         // seg13:0x7ba2
     virtual void gate_goal(int i);                         // seg13:0x3678
     virtual void command_report();                         // seg13:0xa65a
@@ -141,7 +141,7 @@ public:
     virtual void duel(int i);                              // seg4:0x24f-0x382, seg4:0x44a-0x497 (M6)
 };
 
-// Everything the pilot touches. The frame builds one per call (the integrator: the frame's
+// Everything the pilot touches. The frame builds one per call (the program: the frame's
 // FlightCtx pools and ships, its WaveGlobals, the World and the wave's PilotGlobals).
 struct PilotCtx {
     Pools& pools;

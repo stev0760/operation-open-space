@@ -1,4 +1,4 @@
-// seg12:0x6d64, a weapon into a new slot (weapon_load.h). M4 stage 5, track WEAPONS.
+// seg12:0x6d64, a weapon into a new slot (weapon_load.h).
 #include "world/weapon_load.h"
 
 #include "world/missile.h"

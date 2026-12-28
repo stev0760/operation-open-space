@@ -1,4 +1,4 @@
-// M4 stage 2, track DISPLAY: the capture's message codes of seg3:0x6ec (src/hud/messages.h), the
+// The capture's message codes of seg3:0x6ec (src/hud/messages.h), the
 // score panel's text (src/hud/panels.h score_text) and seg3:0x0 / seg13:0x371c (src/hud/target.h).
 #include <map>
 #include <string>

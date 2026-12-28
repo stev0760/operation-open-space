@@ -232,8 +232,7 @@ void build_tank_image(Blitter& out, ImageSlotTable& images, std::int16_t meal, s
             out.bit_blt(dc, (g + s) * k + g, g, s, s, gr, s * k, 0, kSrcCopy);
         out.delete_image(gr);  // [BYTES seg10:0x580e-0x5836]
     }
-    // seg10:0x6308(4, -1, -1, -1) after the graphic loop [BYTES seg10:0x58bb-0x58c4] (M4 s8
-    // SIZE-SITES).
+    // seg10:0x6308(4, -1, -1, -1) after the graphic loop [BYTES seg10:0x58bb-0x58c4].
     std::int16_t small_rocks_aliased = 0;  // slot 4 never sets it
     rescale_image(out, images, kSlotTank, kDcNone, -1, size_level, small_rocks_aliased);
 }

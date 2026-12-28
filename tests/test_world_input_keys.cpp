@@ -133,7 +133,7 @@ TEST_CASE("keys: H without a modifier is the ambulance, with one it is not") {
 }
 
 TEST_CASE("keys: Ctrl+Alt+X is the self destruct and every other X is consumed") {
-    // seg11:0x6f3e and 0x6f46 jump to the switch's end seg11:0x72a1 (review L6).
+    // seg11:0x6f3e and 0x6f46 jump to the switch's end seg11:0x72a1.
     Rig r;
     CHECK(r.press('X', true, true) == KeyResult::kHandled);
     CHECK(r.cmds == std::vector<std::string>{"seg16:0x8e4(3)"});

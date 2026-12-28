@@ -1,5 +1,5 @@
 // The touch routine seg13:0x16ac and its helpers (src/world/capture.h) and the icon mover
-// seg7:0x309c's touch path (src/world/icon_mover.h) (M4 s2 CAPTURE), against the oracle's four
+// seg7:0x309c's touch path (src/world/icon_mover.h), against the oracle's four
 // captures of core-0002 and the listings' arithmetic (work/analysis/m4/s2-capture.md with
 // s2-capture-verify.md).
 #include <cstdint>
@@ -161,7 +161,7 @@ TEST_CASE("capture: core-0002's four captures [ORACLE core-0002]") {
 
 TEST_CASE("capture: a race's winner seg4:0x8d3a reads ship 0 while races are out [DESIGN ADR 0016 decision 1]") {
     // The scan finds no finished ship (no port writer stores +0x51 = 2), so [bp-0xa] reads 0:
-    // ship 0's capture is no crime, another ship's is crime 8 (review M2) [BYTES seg13:0x1863-0x18a5].
+    // ship 0's capture is no crime, another ship's is crime 8 [BYTES seg13:0x1863-0x18a5].
     class RaceHost : public RecCaptureHost {
     public:
         std::vector<std::pair<int, int>> crimes;

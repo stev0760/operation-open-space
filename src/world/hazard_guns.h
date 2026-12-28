@@ -3,7 +3,7 @@
 // BATTERY LAUNCHER), with its target choice seg12:0x6706, its turn seg12:0x67e8, its weapon use
 // seg12:0x6dea and the FAN's blow, suck and dust marks (docs/re/hazards.md 3.7, 3.8, 3.11;
 // work/analysis/m5/s5-hazards.md 4.2, 4.3 with s5-hazards-verify.md claims 34-53 and its
-// Omissions; s6-images-verify.md correction 35). M5 stage 6 part B, track GUNS.
+// Omissions; s6-images-verify.md correction 35).
 //
 // The entry's fields are hazard_blocks.h HazardEntry's, the pool-8 mover that dispatches here is
 // hazard_blocks.h move_hazard_pool, the fire permission seg12:0x6ed8 is places.h may_fire. The
@@ -116,7 +116,7 @@ public:
     virtual void other_weapon(World& w, int weapon, int pool, int rec);
     // seg7:0x5b68(pool, rec, arg), cdecl: the frame host's puff.
     virtual void smoke(UpdateCtx& c, int pool, int rec, int arg);
-    // The race rules (M6), each a logged stub naming its address [DESIGN] (ruling R3):
+    // The race rules (M6), each a logged stub naming its address [DESIGN]:
     // seg12:0x6706's race branch, seg4:0x8c80's ship when its pool-14 byte +0x51 is 0
     // [BYTES seg12:0x6714-0x6741]; the default answers -1 (no target).
     virtual std::int16_t race_target(UpdateCtx& c, World& w, int r);

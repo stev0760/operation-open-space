@@ -1,6 +1,6 @@
 // The ships' attitudes (src/world/relations.h): seg13:0x2688, seg4:0x5d9c, seg13:0x2e60,
-// seg13:0x2714 and seg4:0x7d36, against numbers worked by hand from the listings (M5 stage 3
-// part B, track CONTACT; work/world/m5s3/contact-report.md "Readings no verifier has checked").
+// seg13:0x2714 and seg4:0x7d36, against numbers worked by hand from the listings
+// (work/world/m5s3/contact-report.md "Readings no verifier has checked").
 #include <array>
 #include <cstdint>
 #include <tuple>

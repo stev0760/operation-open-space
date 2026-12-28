@@ -23,7 +23,7 @@ public:
     virtual ~GateExitHost() = default;
     // seg10:0x754a(id, pool, rec, arg).
     virtual void sound(int id, int pool, int rec, int arg) { (void)id, (void)pool, (void)rec, (void)arg; }
-    // seg12:0x274a(pool, rec): the destroy handler (the death track's) [BYTES seg12:0x22ff].
+    // seg12:0x274a(pool, rec): the destroy handler [BYTES seg12:0x22ff].
     virtual void destroy(int pool, int rec) { (void)pool, (void)rec; }
     // The pool-5 (DGROUP:0x9328) slot words: word DGROUP:0x5a4c + 0x14·rec = word DGROUP:0x5a4e +
     // 0x14·rec - 7 [BYTES seg12:0x22cf seg12:0x22d3 seg12:0x22d6]; what the pair means is [OPEN].
@@ -69,7 +69,7 @@ void gate_exit(GateExitCtx& c, int pool, int rec);
 // seg16:0xa2's states 3/4 and of the park seg16:0x8a0) this is where its `state` becomes 1 and
 // byte +0x2e 0xff, which stops the frame's calls of seg16:0xa2 and lets seg16:0xb4e re-place it
 // (s3-ambflight.md 2.2, 2.6) [OPEN: the verifier left what seg7:0x13b2(1, 7, 0) does to A.state
-// unchecked; this is the port's reading of seg7:0x18b7 and seg7:0x19d1] (M4 s3 AMBFLIGHT).
+// unchecked; this is the port's reading of seg7:0x18b7 and seg7:0x19d1].
 void vanish_end(GateExitCtx& c, int pool, int rec);
 
 // The award's search of the 8-entry hit history [BYTES seg7:0x18f1-0x1945]: the first k whose

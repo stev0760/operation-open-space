@@ -81,8 +81,7 @@ public:
         return app::ini_int(key, def);
     }
     // LocalPath + Games + Restore + ".sav", Games at most 10 characters with '\' appended
-    // (seg6:0x6d8, as dialogs/save_game.h games_dir) [BYTES seg15:0x53e2-0x5405 seg15:0x54af]
-    // (M4 s4 fixer B).
+    // (seg6:0x6d8, as dialogs/save_game.h games_dir) [BYTES seg15:0x53e2-0x5405 seg15:0x54af].
     std::optional<std::vector<std::uint8_t>> saved_header(const std::string& restore) override {
         std::string games = g.ini ? g.ini->get_string(settings::kGameSection, "Games", "", 11) : std::string();
         if (!games.empty() && games.back() != '\\') games += '\\';
@@ -104,7 +103,7 @@ public:
     }
     int rand() override { return g.rng.rand(); }
     int calibrate_value() override { return shell::kCalibrate; }
-    // ISPACE.DLL seg8:0x5c86 on the system (ruling R3 of M4 stage 6) [BYTES ISPACE.DLL
+    // ISPACE.DLL seg8:0x5c86 on the system [BYTES ISPACE.DLL
     // seg8:0x5c95-0x5fa5].
     Conditions conditions() override { return desk::read_devices(); }
     Render render(int id, int W, int H) override {
@@ -181,7 +180,7 @@ std::filesystem::path ship_dir() {
 // record SHP + 0x21 and its graphic BOD + 0x21 [BYTES seg15:0x2a2f seg15:0x2a50 seg15:0x2b8f]. A
 // name no record matches reads record DGROUP:0x95aa, one past the table; the port reads the zeroed
 // scratch record (body 0, SHP +0x07 = +0x08 = +0x09 = 0) and logs that read once [DESIGN ADR 0016
-// decision 2] (ruling R4 of M4 stage 6) [BYTES seg15:0x2a55-0x2a8e] (M4 s6 PAD, binding 5).
+// decision 2] [BYTES seg15:0x2a55-0x2a8e].
 std::optional<ShipArt> ship_art(const std::string& name) {
     if (!g.store) return std::nullopt;
     try {

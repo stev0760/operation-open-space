@@ -23,7 +23,7 @@ namespace {
 const std::string kBase = "D:\\FIX\\";
 
 // The shared fixture lookup of fixture_dir.h (IS_FIXTURE_DIR), as a DOS path with a trailing
-// backslash (M3 s1 fixer: one variable for every golden).
+// backslash.
 std::string fixture_root() {
     std::string d = fixture_dir().string();
     for (char& c : d)

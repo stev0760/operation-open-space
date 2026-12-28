@@ -48,7 +48,7 @@ public:
     int play_at(int id, int x, int y, int mode, std::uint32_t now);
     // INSPACE seg10:0x7b48: the per-frame ordinal 8 update and the pending second sound. The
     // caller's (x, y), the play-area centre, are not read: the player's points come from
-    // set_wave_view (M4 s8) [DESIGN].
+    // set_wave_view [DESIGN].
     void frame(int x, int y, std::uint32_t now);
     // INSPACE seg10:0x7480(track, flag): tracks and control codes -1, -2, -3, -5.
     void music(int track, int wait);
@@ -57,7 +57,7 @@ public:
     // environment variable sets it at start).
     void dump_to(const std::filesystem::path& wav);
 
-    // ---- M7 stage 1 fixer additions to the contract (one writer; listed in the stage report).
+    // ---- Additions to the contract.
     // The play area seg10:0x754a and seg10:0x7b48 pass to ordinals 9 and 8: DGROUP:0x90ea (w) and
     // DGROUP:0x90ec (the play height) [BYTES seg10:0x7838 seg10:0x783b]. Kept across start.
     void set_area(int w, int play_h);
@@ -71,7 +71,7 @@ public:
     // ISPACE.DLL DGROUP:0x227e, the capability level command 0 found (0 before command 0).
     int capability() const;
 
-    // ---- M7 stage 3 fixer additions to the contract.
+    // ---- Further additions to the contract.
     // Audio OK (ISPACE.DLL seg9:0x331a steps 2-4): the settings re-read, the module loads and
     // unloads, and the session reopen when the channel count differs from the session's
     // DGROUP:0x219e [BYTES ISPACE.DLL seg9:0x34e4 seg9:0x3547 seg9:0x3582 seg9:0x3599].
@@ -80,7 +80,7 @@ public:
     // (sound system 0), which Audio init selects as count - 1 [BYTES ISPACE.DLL seg9:0x2fdf].
     int channels() const;
 
-    // ---- M4 stage 1 fixer additions to the contract.
+    // ---- Additions to the contract: the wave's sources.
     // seg10:0x754a's sources in a wave (sound.md "INSPACE wrappers" steps 3 and 4): `source` gives
     // the world point of mode 1 (pool a, record b: object words +4, +6) or mode 3 (the dword
     // DGROUP:0x5144), false for none; `to_view` is seg8:0x29ea, a world point to the play area;
@@ -89,7 +89,7 @@ public:
     void set_world_source(std::function<bool(int mode, int a, int b, int& x, int& y)> source,
                           std::function<void(int& x, int& y)> to_view, int pool_count);
 
-    // ---- M4 stage 8 sound track additions to the contract.
+    // ---- Additions to the contract: the wave view.
     // The rest of what seg10:0x754a, seg10:0x7944 and seg10:0x7b48 read in a wave (wave_view.h):
     // the player's world point, which seg10:0x7896's distance seg8:0x285a measures from, its screen
     // point and Size for the Size wrap, and the activity rectangles seg10:0x7896 tests the source
@@ -106,14 +106,14 @@ private:
     void apply_world_source(World& w);
     void reread(const Settings& in, bool audio_ok);
 
-    // The INSPACE globals the setters keep while no session exists (M7 fixer).
+    // The INSPACE globals the setters keep while no session exists.
     int area_w_ = 640, area_h_ = 480;  // DGROUP:0x90ea, DGROUP:0x90ec until the first set_area
     int mix_channels_ = 1;             // DGROUP:0x920a, default 1 [BYTES seg6:0xc9c]
-    // The wave's sources (set_world_source), kept across start (M4 s1 fixer).
+    // The wave's sources (set_world_source), kept across start.
     int pool_count_ = -1;
     std::function<bool(int, int, int, int&, int&)> source_;
     std::function<void(int&, int&)> to_view_;
-    std::function<bool(WaveView&)> view_;  // set_wave_view, kept across start (M4 s8)
+    std::function<bool(WaveView&)> view_;  // set_wave_view, kept across start
 
     std::unique_ptr<Session> session_;  // last: its engine calls the functions above
 };

@@ -1,4 +1,4 @@
-// The wave's integration (src/hud/wave_win32.cpp, M3 s2 fixer): the calls of the wave pass and
+// The wave's integration (src/hud/wave_win32.cpp): the calls of the wave pass and
 // frame reach the drawing, the radar, the status tick and the HUD. Win32 only.
 #pragma once
 
@@ -34,7 +34,7 @@ std::vector<std::pair<int, int>> wave_visible();
 // The player's design words the panels read (src/hud/hooks.cpp), re-read at each wave start.
 void refresh_player_design();
 // Inside seg14:0x0's per-ship loop on the program's RosterHost (roster_host_win32.cpp): the purchase
-// pass's seg14:0x11a8 is the host's own sheet build then (M5 s3 integrate).
+// pass's seg14:0x11a8 is the host's own sheet build then.
 bool roster_building();
 }  // namespace is::hud
 namespace is::fmt {
@@ -43,11 +43,11 @@ struct BodyRecord;
 }  // namespace is::fmt
 namespace is::hud {
 // The MASTER.SHP record and MASTER.BOD body refresh_player_design found (false before it found
-// them), for the player's sheet (M5 s1 SPRITE).
+// them), for the player's sheet.
 bool player_design_records(fmt::ShipRecord& shp, fmt::BodyRecord& body);
 // seg11:0x2f8c: the weapon picture DGROUP:0x5040 of the player's weapon (weapon_panel_win32.cpp).
 void weapon_picture_refresh();
-// ---- M4 stage 2, track DISPLAY (hud_host_win32.cpp, hooks.cpp and weapon_panel_win32.cpp)
+// ---- the object displays (hud_host_win32.cpp, hooks.cpp and weapon_panel_win32.cpp)
 // seg7:0x65aa(pool, rec): the IS_ICON column's row, the watch window (M5) and the left IS_INFO
 // display's picture when its mark holds the object [BYTES seg7:0x65aa-0x6621].
 void refresh_object(int pool, int rec);
@@ -59,10 +59,10 @@ gfx::ImagePtr fragment_image(int k);
 // seg13:0x15]: seg13:0x58dc(0, 0) when the left display's mark (DGROUP:0xa76 - 2) is not of the
 // ship pool [BYTES seg13:0x67fd-0x6810] and seg7:0x64ac(0, 0, -1) [BYTES seg13:0x6816-0x681c].
 // The ships' loop (seg13:0x6890), seg13:0x50b0(0, 0) and the tail from seg13:0x6824 are [OPEN].
-// Unbound until the mover calls it (CAPTURE's src/world/flight.cpp; the fixer's link).
+// Unbound until the mover calls it (src/world/flight.cpp).
 void pictures_tick();
 // The launcher's PostMessage(DGROUP:0xa7e, WM_PAINT) [BYTES seg11:0x7e9a-0x7ea6]: the weapon
-// panel repaints after the frame (for MISSILE's launch; until it is bound, the frame hook
+// panel repaints after the frame (for the launch; until it is bound, the frame hook
 // repaints when the line's inputs change).
 void weapon_panel_repaint();
 // seg13:0x5f49's inputs of icon rec (hud/target.h CellInputs::frags).

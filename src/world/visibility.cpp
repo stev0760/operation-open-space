@@ -1,4 +1,4 @@
-// seg8:0x4e14, the visibility pass (visibility.h). (M3 s2 fixer)
+// seg8:0x4e14, the visibility pass (visibility.h).
 #include "world/visibility.h"
 
 namespace is::world {

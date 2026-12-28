@@ -195,8 +195,7 @@ void Engine::command10(int saver_volume) {
 
 // The INI reader again [BYTES ISPACE.DLL seg9:0x2207], and with `audio_ok` Audio OK's module
 // and channel steps [BYTES ISPACE.DLL seg9:0x34e4 seg9:0x350a seg9:0x3524 seg9:0x353e
-// seg9:0x3547 seg9:0x3582 seg9:0x3599]; the bars and Options OK change no module or session
-// (M7 s3 fixer).
+// seg9:0x3547 seg9:0x3582 seg9:0x3599]; the bars and Options OK change no module or session.
 void Engine::reread(const Settings& s, bool audio_ok) {
     read_ini(s);
     if (!audio_ok) return;
@@ -215,7 +214,7 @@ void Engine::reread(const Settings& s, bool audio_ok) {
     }
     // The new count (combo index + 1) against the session's count DGROUP:0x219e, not the INI's
     // [BYTES ISPACE.DLL seg9:0x3547 seg9:0x354a]: after a start at sound system 0 the count is 0,
-    // so an Audio OK with no selection (0) reopens nothing [ORACLE sound-0002] (M7 s3 fixer).
+    // so an Audio OK with no selection (0) reopens nothing [ORACLE sound-0002].
     // seg9:0x4e0(1, 0) rebuilds the session; it sets the reference count to 1 only when it is
     // 0 and never increments it [BYTES ISPACE.DLL seg9:0x592 seg9:0x599 seg9:0x5a2 seg9:0x5ab].
     if (s.mix_channels != channels_ && sound_system_ != 0) {
@@ -248,8 +247,7 @@ int Engine::load_slot(int id, int now) {
     // With one channel the resource is kept for sndPlaySound; otherwise WaveMixOpenWave needs
     // an open, active session (DGROUP:0x219e of 0 also takes this branch). So after Options
     // switches the sound system from 0 to non-zero no session exists and every effect stays
-    // silent until a restart or an Audio OK with a channel count [ORACLE sound-0002] (M7 s3
-    // fixer).
+    // silent until a restart or an Audio OK with a channel count [ORACLE sound-0002].
     if (channels_ != 1 && !(session_ && active_session_)) return 0;
     PcmPtr wave = src_.slot(k, slot_resource(id));
     if (!wave) return 0;
@@ -433,7 +431,7 @@ int Engine::ordinal9(int id, Point p, int q, int r, int s, int w, int h, std::ui
     if (!file) {
         // The loader runs only for an empty slot, its result is ignored, and a slot still
         // empty returns 0 before the admission [BYTES ISPACE.DLL seg9:0xe37 seg9:0xe45
-        // seg9:0xe4d seg9:0xe53 seg9:0xe61 seg9:0xe63] (M7 fixer).
+        // seg9:0xe4d seg9:0xe53 seg9:0xe61 seg9:0xe63].
         if (!slots_[static_cast<std::size_t>(slot)]) load_slot(slot, 1);
         if (!slots_[static_cast<std::size_t>(slot)] || p.x == kPreload) return 0;
     } else {
@@ -446,7 +444,7 @@ int Engine::ordinal9(int id, Point p, int q, int r, int s, int w, int h, std::ui
     busy_until_ = now + static_cast<std::uint32_t>(q != 0 ? hold_ms(slot) : 0);
     // A custom WAV that cannot be read fails in the player: sndPlaySound with SND_NODEFAULT, or
     // WaveMixOpenWave, opens SndPath + name + .WAV and never plays slot 0x11, which only books
-    // it [BYTES ISPACE.DLL seg9:0x1333 seg9:0x1367] (M7 s3 fixer).
+    // it [BYTES ISPACE.DLL seg9:0x1333 seg9:0x1367].
     if (file && !file_wave) return 0;
     if (player(slot, file_wave, q, loop, g) == 0) return 0;
     played_ = true;
@@ -576,7 +574,7 @@ bool Engine::source_point(int mode, int a, int b, Point& p, bool& stand_in) {
     case 0: p = {kCentre, kCentre}; return true;
     case 4: p = {a, b}; return true;
     // Case 5 stores 0xd499 in [bp - 8] and jumps to case 4's [bp - 6] store with the same AX, so
-    // the preload point is (-11111, -11111): b is never read (M4 s8 fixer, review L1) [BYTES
+    // the preload point is (-11111, -11111): b is never read [BYTES
     // seg10:0x775c-0x7762 seg10:0x774e].
     case 5: p = {kPreload, kPreload}; return true;
     default: break;

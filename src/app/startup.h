@@ -1,4 +1,4 @@
-// The start-up steps of stage 3 that need Win32: the INI location and regeneration (ADR 0004,
+// The start-up steps that need Win32: the INI location and regeneration (ADR 0004,
 // step 6 of shell.md "Start-up") and the edition check's inputs (ADR 0008, step 8).
 #pragma once
 

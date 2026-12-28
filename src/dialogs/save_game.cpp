@@ -276,7 +276,7 @@ void install(Ctx& c, Parsed& p) {
         w.size = static_cast<std::int16_t>(c.s.size);
         c.host.ini_set_int("Size", c.s.size);
         // DGROUP:0x92e2 = 1: the next load rereads INI `Size` and makes every image again
-        // (world/rescale.h load_size_reread) [BYTES seg6:0x95ed] (M4 s8 fixer, review H1, L4).
+        // (world/rescale.h load_size_reread) [BYTES seg6:0x95ed].
         world::size_session(w).reread_at_load = 1;
     }
     // Step 7 in the reader's order [BYTES seg6:0x95f3-0x9856].

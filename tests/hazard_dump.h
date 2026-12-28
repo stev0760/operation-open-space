@@ -4,7 +4,7 @@
 // Portable and header-only; every read checks its bounds, a missing file gives nullopt and a
 // missing section an empty one, so a test skips or fails a CHECK instead of crashing.
 //
-// Use (the PLACES track reads the place table and the members the same way):
+// Use (the place tests read the place table and the members the same way):
 //   namespace hd = is::test::hazard_dump;
 //   const std::filesystem::path dir = hd::run_dir("b01");        // empty without the bulk
 //   const std::optional<hd::Table> t = hd::read_table(dir / "table-B0.txt");

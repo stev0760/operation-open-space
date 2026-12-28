@@ -291,7 +291,7 @@ TEST_CASE("scene win32: IGRAPHIC.DLL #6600 100 and 105 replayed at 1024x768 (gol
     // #808080 ground with #000000 holes and #C0C0C0 dots. Ordinal 1 gives graphic 76 the fixed
     // 16-colour table (entry 15 is not black) and seg6:0x7fc8 maps its pixels so that each keeps
     // its VGA colour (gfx/palette.h fixed_set_remap) [BYTES ISPACE.DLL seg5:0x571-0x57c
-    // seg6:0x80bc-0x815b] [ORACLE core-0008] (review H4).
+    // seg6:0x80bc-0x815b] [ORACLE core-0008].
     std::map<std::uint32_t, int> box;
     for (int y = 240; y < 250; ++y)
         for (int x = 427; x < 470; ++x) ++box[rgb(x, y)];

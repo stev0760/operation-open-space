@@ -1,6 +1,6 @@
 // The GDI side of ISPACE.DLL ordinal 32 (seg8:0x0): the op list of src/desk/scene.h replayed on a
 // DC, and the device texts of ISPACE.DLL seg8:0x5c86 read from the system as the original reads
-// them (work/analysis/m4/s6-scene.md 1.9, 1.10, 5.2, 5.3; ruling R3). The desk scene
+// them (work/analysis/m4/s6-scene.md 1.9, 1.10, 5.2, 5.3). The desk scene
 // (src/desk/gdi_desk.cpp) and the landing scene (src/hud/visit_win32.cpp) draw through it.
 // Win32 only; the host preset builds an empty translation unit.
 #pragma once
@@ -59,7 +59,7 @@ void draw_scene(gfx::Gfx& g, HDC dc, const Render& r,
 Render render_scene(const assets::AssetStore& store, int id, int W, int H, int cx, int cy,
                     std::function<std::string(int)> strings, int ox = 0, int oy = 0, int z_delta = 0);
 
-// ISPACE.DLL seg8:0x5c86 on the system (ruling R3): GetPrivateProfileStringA on
+// ISPACE.DLL seg8:0x5c86 on the system: GetPrivateProfileStringA on
 // GetWindowsDirectoryA's system.ini, control.ini and protocol.ini and GetSystemDirectoryA's
 // network.inf, waveOutGetNumDevs and waveOutGetDevCapsA(0), and kWinFlagsPort for GetWinFlags
 // [BYTES ISPACE.DLL seg8:0x5c95-0x5fa5] [DESIGN].

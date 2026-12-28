@@ -1,4 +1,4 @@
-// owner: M5 stage 5 track LIFE. See defenders.h; docs/re/defenders.md.
+// See defenders.h; docs/re/defenders.md.
 #include "world/defenders.h"
 
 #include "world/collide.h"

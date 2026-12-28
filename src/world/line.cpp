@@ -1,4 +1,4 @@
-// seg12:0x7256, the clipped line (line.h) (M4 s7 TETHER).
+// seg12:0x7256, the clipped line (line.h).
 #include "world/line.h"
 
 #include "base/arith16.h"

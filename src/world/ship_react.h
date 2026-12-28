@@ -1,19 +1,19 @@
 // What a ship does about being hit and what a ship's death leaves behind (docs/re/ship-contact.md;
 // docs/re/pilots.md "The attack reaction"; work/analysis/m5/s3-contact.md 2.2, 3.2, 3.3 with
 // s3-contact-verify.md claims 17-33 and Omissions 1 and 10; the body of seg4:0x5e8e read from the
-// listing for M5 stage 3 part B, track CONTACT, work/world/m5s3/contact-report.md "Readings no
-// verifier has checked"):
+// listing, no
+// verifier has checked it):
 //  - seg4:0x5e8e(v, a, d, kind), the attack reaction of ship v hit by ship a;
 //  - seg4:0x7636(ship, cp, cr, kill), the killer words, the team tallies, the revenge slots and
 //    the death line of a destroyed ship;
 //  - seg8:0x7ce0(T pool, T rec, a, res), the player's assist score;
 //  - seg8:0x2d96-0x2e5b, the wing taunts of a ship that lost a wing.
 // The calls out (messages, sounds, the crime report, the call-in, the target, seg13:0x915c, the
-// music's hold) go through the collision context's CollideHost; the law is stage 4's (ruling R3):
+// music's hold) go through the collision context's CollideHost; the law is law.h's:
 // seg13:0xb6f2 is a host call the program logs once.
 //
 // The original's 16/32-bit widths (ADR 0013 decision 7). seg4:0x5e8e draws its one rand() at
-// seg4:0x5fbc in the original's place (ruling R1); its callees' draws (the formatter's %R of
+// seg4:0x5fbc in the original's place; its callees' draws (the formatter's %R of
 // seg3:0x6ec, seg13:0xadbe's) are theirs. seg4:0x7636 and seg8:0x7ce0 draw none. Portable, no
 // Win32.
 #pragma once

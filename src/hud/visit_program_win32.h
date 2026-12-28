@@ -33,9 +33,8 @@ struct VisitProgram {
     // The visit's desk machine (seg15:0xcb0 / seg15:0x10be in state 6) on its own canvas over the
     // program's surface, as the desk scene's (src/desk/hooks.cpp). The canvas reads the visit's ship
     // and pad images DGROUP:0x92b0, DGROUP:0x92b2 and DGROUP:0x92a8 (VisitGdi::launch_pictures; the
-    // PAD track's Canvas::visit_ship and Canvas::pad_dc), and seg15:0x2a08's branch A from INI
-    // MainShip (desk/hooks.h Program::ships) when the visit has no ship image [DESIGN] (M4 s6 PAD,
-    // binding 6).
+    // Canvas::visit_ship and Canvas::pad_dc), and seg15:0x2a08's branch A from INI
+    // MainShip (desk/hooks.h Program::ships) when the visit has no ship image [DESIGN].
     std::unique_ptr<desk::Host> desk_host = make_visit_desk_host();
     desk::GdiDesk desk_canvas = make_visit_desk_canvas();
     desk::Desk desk{desk_canvas, *desk_host};

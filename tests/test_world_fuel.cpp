@@ -1,4 +1,4 @@
-// Fuel, the cloak and the shield (M4 s3 FUEL): the status tick's fuel block seg11:0x1bcc
+// Fuel, the cloak and the shield: the status tick's fuel block seg11:0x1bcc
 // (src/hud/status.h), the toggles seg11:0x4c72 and seg11:0x4b00, seg3:0x332e and the CapsLock key
 // (src/world/input.h), against work/analysis/m4/s3-fuel.md with s3-fuel-verify.md and the
 // oracle's burn of core-0003.

@@ -45,7 +45,7 @@ namespace is::world {
 
 using app::g;
 
-// ---- M5 s3 integrate: the computer pilots on the program's World (pilot_think.h, pilot_tick.h,
+// ---- The computer pilots on the program's World (pilot_think.h, pilot_tick.h,
 // pilot_steer.h), the bindings of work/world/m5s3/think-report.md, steer-report.md and
 // contact-report.md
 
@@ -59,7 +59,7 @@ std::string hex_word(int v) {
 
 // The pilot's calls out on the program (pilot_think.h PilotHost); the subjects of later stages
 // (the law, the commands, the reactions, Demon's Gate, duels) keep PilotHost's logged-once
-// defaults (ruling R3).
+// defaults.
 class ProgramPilotHost final : public PilotHost {
 public:
     // DGROUP:0x96d2 + 0xad·n + off: the words of rating.h DesignRating (World::design_ratings).
@@ -102,10 +102,9 @@ public:
         return pilot_links().visible && pilot_links().visible(pool, rec) ? std::int16_t{1} : std::int16_t{0};
     }
     // seg13:0x9a18(i, pool, rec), the defenders sent after (pool, rec) with the homing store
-    // DGROUP:0x52f6 (commands.h send_defenders) (M5 s4 integrate, COMMANDS binding B2).
+    // DGROUP:0x52f6 (commands.h send_defenders).
     void send_defenders(int i, int pool, int rec) override { command_send_defenders(current(), i, pool, rec); }
-    // ---- M5 s4 integrate: the commands and the reactions (commands.h, reactions.h), COMMANDS
-    // binding B2
+    // ---- The commands and the reactions (commands.h, reactions.h)
     void reactions(int i) override { command_reactions(current(), i); }                // seg13:0x7ba2
     void command_report() override { command_request_reply(current()); }               // seg13:0xa65a
     void defenders_return(int i) override { command_defenders_return(current(), i); }  // seg13:0x9ae8
@@ -168,7 +167,7 @@ public:
         c.damage_dealt = c.damage_taken = 0;
     }
     std::int16_t weapon_word(int w, int off) override { return missile_state(current()).words.word(w, off); }  // DGROUP:0x2f54
-    // DGROUP:0x52fe + 0x24·k + off, the defender entry from its base (defenders.h) (M5 s5).
+    // DGROUP:0x52fe + 0x24·k + off, the defender entry from its base (defenders.h).
     std::int16_t defender_word(const World& w, int k, int off) override { return defender_table(w).at(k).word_b(off); }
     // DGROUP:0x9146 and the bytes DGROUP:0x507c / 0x50e0 of the last visibility pass.
     int visible_count() override {
@@ -195,8 +194,7 @@ public:
     }
     // seg13:0x50b0(0, 0), seg13:0x58dc(0, 0), seg7:0x64ac(0, 0, -1) [BYTES seg13:0x67f2-0x6821]:
     // seg13:0x50b0 is the watch window's painter (hud/watch.h watch_tail, PilotLinks::watch_tail),
-    // and the HUD's pictures_tick (WaveLinks::pictures) is the other two (M5 s4 integrate, WATCH
-    // binding 6).
+    // and the HUD's pictures_tick (WaveLinks::pictures) is the other two.
     void watch_tail() override {
         if (pilot_links().watch_tail) pilot_links().watch_tail();
         if (wave_links().pictures) wave_links().pictures();
@@ -231,7 +229,7 @@ PilotCtx program_pilot_ctx(FlightRuntime& r) {
 
 namespace {
 
-// The steer's calls into the think (pilot_steer.h SteerHost, STEER binding B1); the touch, the
+// The steer's calls into the think (pilot_steer.h SteerHost); the touch, the
 // view and the launchers keep SteerHost's MissileLinks defaults.
 class ProgramSteerHost final : public SteerHost {
 public:
@@ -257,7 +255,7 @@ SteerHost& program_steer_host() { return *rt().steer_host; }
 
 // The player's 1500 ms tick calls (player_tick.h PlayerTickLinks), the attitude change's calls
 // out (relations.h AttitudeOut) and the MISSILE kind-5 aim's relation (missile.h MissileLinks)
-// on the program's World (THINK binding 3, CONTACT bindings 6-8).
+// on the program's World (CONTACT bindings 6-8).
 void bind_pilot_links() {
     PlayerTickLinks& t = player_tick_links(current());
     t.player_estimate = []() -> std::int16_t {  // seg4:0x59bc
@@ -283,7 +281,7 @@ void bind_pilot_links() {
         if (!r.world) return;
         PilotCtx c = program_pilot_ctx(r);
         // DGROUP:0x9648's one home is relations.h ContactWords::crimes_wave (the attack reaction adds
-        // to it); the pilot's copy follows it before the read [DESIGN] (THINK binding 5).
+        // to it); the pilot's copy follows it before the read [DESIGN].
         c.pg.crimes_wave = contact_words(current()).crimes_wave;
         callins(c);
     };
@@ -302,7 +300,7 @@ void bind_pilot_links() {
     t.attitude_change = [](int a, int b, int dt, int ds, int prop, int kind) {  // seg13:0x2714
         if (rt().world) attitude_change(*rt().world, a, b, dt, ds, prop, kind);
     };
-    t.defenders_gate_check = [] {  // seg8:0x9ab8 (defenders.h defenders_gate_check) [BYTES seg7:0x107a] (M5 s5)
+    t.defenders_gate_check = [] {  // seg8:0x9ab8 (defenders.h defenders_gate_check) [BYTES seg7:0x107a]
         FlightRuntime& r = rt();
         if (!r.world) return;
         struct Gate final : DefenderHost {
@@ -313,7 +311,7 @@ void bind_pilot_links() {
         c.now = r.g.now;
         defenders_gate_check(c);
     };
-    t.ship_defenders_tick = [] {  // seg8:0x9b4e (defenders.h ship_defenders_tick) [BYTES seg7:0x1174] (M5 s5)
+    t.ship_defenders_tick = [] {  // seg8:0x9b4e (defenders.h ship_defenders_tick) [BYTES seg7:0x1174]
         if (rt().world) ship_defenders_tick(*rt().world, defender_table(current()));
     };
     AttitudeOut& ao = attitude_links(current());
@@ -331,7 +329,7 @@ void bind_pilot_links() {
     };
 }
 
-// seg13:0xadbe's program side (callin.h CallInLinks, ENTRY binding 1): the sounds, the music, the
+// seg13:0xadbe's program side (callin.h CallInLinks): the sounds, the music, the
 // messages, the team words, DGROUP:0x3824, 0x2384, 0x1e50, 0x1e68, 0xa163 and the pilots' one
 // DGROUP:0x964c / 0x8e2c (pilot.h PilotGlobals). The roster build is the drawing side's
 // (src/hud/roster_host_win32.cpp).
@@ -355,7 +353,7 @@ void bind_callin_links() {
     cl.callin_frame = [] { return &current().pilot.callin_frame; };   // DGROUP:0x8e2c
     cl.todo = [](const std::string& what, const char* address) { flight_todo_once(what, address); };
     // seg4:0x8346(k, 14, ship, 0xd) for a Pirates' call-in (pilot_orders.h ship_reaction), the
-    // cheat key '4''s path [BYTES seg13:0xb2de-0xb2f3] (M5 s4 integrate).
+    // cheat key '4''s path [BYTES seg13:0xb2de-0xb2f3].
     cl.ship_reaction = [](int s, int pool, int rec, int kind) {
         FlightRuntime& r = rt();
         if (!r.world) return;
@@ -364,12 +362,12 @@ void bind_callin_links() {
     };
 }
 
-// ---- M5 s4 integrate: the law, the cheat keys and the commands on the program's World
+// ---- The law, the cheat keys and the commands on the program's World
 // (work/world/m5s4/law-report.md, keys-report.md, commands-report.md)
 
 namespace {
 
-// The commands' calls PilotHost does not carry (commands.h CommandHost, COMMANDS binding B1):
+// The commands' calls PilotHost does not carry (commands.h CommandHost):
 // the defender table DGROUP:0x52ec (CommandHost's default, defenders.h defender_table()) and seg13:0x498e, the
 // resource pack (death.h drop_pod on the program's EffectCtx, as effects.cpp's seg16:0xb3c).
 // seg13_4eec and attitude_change keep CommandHost's defaults (missile_links().seg13_4eec,
@@ -383,7 +381,7 @@ public:
 
 // A command key's routine (input.h Command) in the bytes' order of seg11:0x6b64's letters: the
 // decode (input.cpp key_message) has picked the routine by Ctrl and Alt, so each runs alone
-// [BYTES seg11:0x6f20-0x7130 seg11:0x6f3a-0x6f55] (KEYS binding 2, COMMANDS binding B6).
+// [BYTES seg11:0x6f20-0x7130 seg11:0x6f3a-0x6f55].
 void run_command(Command k, int P) {
     command_links(current()).with_ctx([&](CommandCtx& c) {
         World& w = c.p.w;
@@ -424,8 +422,7 @@ void run_command(Command k, int P) {
 std::unique_ptr<CommandHost> make_command_host() { return std::make_unique<ProgramCommandHost>(); }
 
 void bind_law_links() {
-    // The commands' context: the pilot's (program_pilot_ctx), the host above and the words
-    // (COMMANDS binding B1).
+    // The commands' context: the pilot's (program_pilot_ctx), the host above and the words.
     command_links(current()).with_ctx = [](const std::function<void(CommandCtx&)>& f) {
         FlightRuntime& r = rt();
         if (!r.world) return;
@@ -433,7 +430,7 @@ void bind_law_links() {
         CommandCtx c{pc, *r.command_host, command_words(current())};
         f(c);
     };
-    // The key switch's slots (input.h KeyLinks; KEYS binding 2). The watch key W is the HUD's
+    // The key switch's slots (input.h KeyLinks). The watch key W is the HUD's
     // (src/hud/hooks.cpp). DGROUP:0x104c is the one CollideGlobals::god_mode damage.cpp reads, and
     // DGROUP:0x1048 the frame's FrameGlobals::defender_launches.
     KeyLinks& kl = key_links(current());
@@ -454,11 +451,11 @@ void bind_law_links() {
     };
     kl.command = [](Command k, int player) { run_command(k, player); };
     // The cheat keys' calls (cheats.h CheatLinks): play, sound and message fall back to
-    // callin_links(); F6's crime is seg13:0xb6f2 (LAW binding 6); '1''s race finish stays logged
-    // (ruling R3); the score redraw is the HUD's (src/hud/hooks.cpp).
+    // callin_links(); F6's crime is seg13:0xb6f2; '1''s race finish stays logged;
+    // the score redraw is the HUD's (src/hud/hooks.cpp).
     cheat_links(current()).crime = [](int s, int code) { crime_report_logged(s, code); };
     // Ctrl+H and Alt+H through the ambulance's decode (ambulance.h AmbulanceHost::ctrl_h, alt_h)
-    // are bound in ambulance.cpp (COMMANDS binding B4).
+    // are bound in ambulance.cpp.
 }
 
 }  // namespace is::world

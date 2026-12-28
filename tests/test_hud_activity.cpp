@@ -1,5 +1,5 @@
 // The activity text seg3:0x1d0a, the names seg3:0x1542, the lines
-// seg3:0x31d0 (src/hud/activity.h; M5 stage 4, track WATCH). The expected texts are the oracle's
+// seg3:0x31d0 (src/hud/activity.h). The expected texts are the oracle's
 // watch lines (ships-0001 g1/watch1.png, ships-0005 b1/c3, win98-0001) and numbers worked from the
 // listings.
 #include "doctest.h"

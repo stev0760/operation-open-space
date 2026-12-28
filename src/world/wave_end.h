@@ -70,7 +70,7 @@ public:
     // State 8, the Hall of Justice: DGROUP:0x929c = 0 and seg16:0x6928(0), which runs phase 0
     // at once [BYTES seg9:0x6c6a seg9:0x6c6e]; wave_over has set DGROUP:0x90f4 = 8 before it and
     // writes DGROUP:0x9346 and the escorts' `alive` after it. The default calls hall_entry_slot()
-    // (src/hall/hooks.cpp fills it) (M5 s4 HALL).
+    // (src/hall/hooks.cpp fills it).
     virtual void hall_of_justice(World& w) {
         if (hall_entry_slot(w)) hall_entry_slot(w)();
     }
@@ -80,7 +80,7 @@ public:
     virtual void race_refuel() {}
     // The ambulance: DGROUP:0x1e88 due with the player served and DGROUP:0x951a = 0: the
     // seg7:0x5fa path, DGROUP:0x90f4 = 6, DGROUP:0x914a = 0, push 1, jmp seg7:0x18f =
-    // seg16:0xcfe(1) once in this tick (the VISIT track's state-6 entry) [BYTES seg7:0x5fa
+    // seg16:0xcfe(1) once in this tick (the visit's state-6 entry) [BYTES seg7:0x5fa
     // seg7:0x608] (s3-ambflight-verify.md claim 52a).
     virtual void ambulance_enter() {}
     // seg6:0x92b8 in the demo's end seg7:0x62b-0x69a: demogame.sav deleted (shell.md).

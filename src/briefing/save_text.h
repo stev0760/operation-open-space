@@ -3,7 +3,7 @@
 // Restore Game dialog's edit 330, and the desk monitor's progress lines of seg15:0x52e4 after a
 // restore. Both are pure functions of a copy of the 0x1a9 header bytes: export 13 writes its
 // quotients back into its own buffer, which ISPACE re-reads from the file at each selection, so
-// the write-back is not visible [DESIGN]. Portable (M4 stage 3, track SAVE).
+// the write-back is not visible [DESIGN]. Portable.
 #pragma once
 
 #include <cstdint>

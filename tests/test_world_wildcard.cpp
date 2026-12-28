@@ -1,4 +1,4 @@
-// WILDCARD DEFENSE (M4 s7 FUEL): src/world/wildcard.h and pods.cpp's pool-6 branch against
+// WILDCARD DEFENSE: src/world/wildcard.h and pods.cpp's pool-6 branch against
 // work/analysis/m4/s7-fuel.md section 5 with s7-fuel-verify.md (claims 36-43, 46; O10-O12,
 // O14; the key-down rule) and core-0009's WILDCARD DEFENSE section [ORACLE core-0009].
 #include <algorithm>

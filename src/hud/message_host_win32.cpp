@@ -42,11 +42,11 @@ using app::g;
 
 std::string lang_text(int id) { return app::store_string(id, "hud: "); }
 
-// ---- M5 s3 integrate: the names of the wave's ships
+// ---- The names of the wave's ships
 
 // seg3:0x1542(0, 14, i, buf, 0) for a ship: lstrcpy(buf, design +0x70 of ship i's design), the
 // SHP name (World::design_names) [BYTES seg3:0x1582-0x159c]; mode 0 adds no article [BYTES
-// seg3:0x19b8-0x1a1d] (read for the integration; no verifier has checked it).
+// seg3:0x19b8-0x1a1d] (no verifier has checked it).
 std::string ship_design_name(int i) {
     world::World& wd = world::current();
     if (i < 0 || i >= world::kShipCount) {
@@ -102,8 +102,7 @@ public:
     int ship_est_pool(int rec) const override {
         return rec >= 0 && rec < world::kShipCount ? w().ship(rec).est_pool : -1;
     }
-    // A ship's word (the death lines' killer, 0x49's goal, 0x20's order words) (M5 s3 integrate,
-    // CONTACT binding 5).
+    // A ship's word (the death lines' killer, 0x49's goal, 0x20's order words).
     int ship_word(int rec, int off) const override {
         return rec >= 0 && rec < world::kShipCount ? world::ship_w(w().ship(rec), off) : -1;
     }
@@ -122,16 +121,15 @@ public:
         if (Hud* h = hud()) h->info().flash();
     }
     // seg3:0x1542(0, pool, rec, ..., 0) for the dispatcher's senders 7 and 2 (core.md "Names":
-    // 347 "Ambulance", 154 "Defender"). A ship's name (pool 14) is the ship track's [OPEN].
+    // 347 "Ambulance", 154 "Defender"). A ship's name (pool 14) is [OPEN].
     std::string name(int pool, int rec) override {
         if (pool == 7) return cut_name_code(lang_text(0x15b));
         if (pool == 2) return cut_name_code(lang_text(0x9a));
-        if (pool == world::kPoolShips) return ship_design_name(rec);  // [BYTES seg3:0x1582-0x159c] (M5 s3 integrate)
+        if (pool == world::kPoolShips) return ship_design_name(rec);  // [BYTES seg3:0x1582-0x159c]
         // The other pools of %D (core.md "Names"): 152 "Icon" cut by 2 and the index for pool 0,
         // 892 for pool 1, 153 "Rock" for pool 3, 170 "Virus" for pool 9, 585 "Exit Gate" for pool
         // 12; the articles of seg3:0x1542's mode argument are not added [OPEN] [BYTES seg3:0x15ce
-        // seg3:0x15e4 seg3:0x16ab seg3:0x16c6 seg3:0x16e6 seg3:0x16f8 seg3:0x1747 seg3:0x1772]
-        // (M5 s3 integrate).
+        // seg3:0x15e4 seg3:0x16ab seg3:0x16c6 seg3:0x16e6 seg3:0x16f8 seg3:0x1747 seg3:0x1772].
         if (pool == 0) return icon_label(lang_text(0x98), rec);
         if (pool == 1) return cut_name_code(lang_text(kStringIconFragment));
         if (pool == 3) return cut_name_code(lang_text(0x99));
@@ -139,7 +137,7 @@ public:
         if (pool == 12) return gate_label(lang_text(kStringExitGate));
         // Pool 4 by DGROUP:0x9214: 155 "Fuel Tank", 235, 236, then by the record's word +0x26
         // 237 / 238 and 241 / 242; another value names nothing [BYTES seg3:0x1777-0x1815]
-        // (read for the integration; no verifier has checked it).
+        // (no verifier has checked it).
         if (pool == 4) {
             const int v = w().meal;
             const bool a0 = rec >= 0 && rec < w().pools.records(4) && w().pools.rec(4, rec).angle == 0;
@@ -149,7 +147,7 @@ public:
         }
         // Pool 8: the kind's name (world/hazard_blocks.h hazard_name_id) by LoadString, then
         // seg3:0x1ae6's cut of the code [BYTES seg3:0x1817-0x184c seg3:0x186c-0x189c
-        // seg3:0x19a4-0x19b5] (M5 s6 IMAGES).
+        // seg3:0x19a4-0x19b5].
         if (pool == 8 && rec >= 0 && rec < world::kPool8Max) {
             const world::HazardEntryView e = world::hazard_entry(std::as_const(w()), rec);
             const std::int16_t id = world::hazard_name_id(e.kind(), e.class_id(), w().classes);
@@ -168,10 +166,10 @@ public:
         const int r = g.sound->play(id);
         app::log("sound 0x" + hex(id) + " seg10:0x744c (seg3:0x6ec) -> " + std::to_string(r));
     }
-    // DGROUP:0x9604 / 0x9602 and seg13:0x218a, the capture's (links(), M4 s2 DISPLAY).
+    // DGROUP:0x9604 / 0x9602 and seg13:0x218a, the capture's (links()).
     int capture_value() const override { return slot_or(links().capture_value, 0); }
     int capture_defenders() const override { return slot_or(links().capture_defenders, 0); }
-    // seg13:0x218a(design word DGROUP:0x970a of ship rec) (M5 s3 integrate).
+    // seg13:0x218a(design word DGROUP:0x970a of ship rec).
     std::string team_name(int ship) override {
         if (links().team_name) return links().team_name(ship);
         if (ship < 0 || ship >= world::kShipCount) return {};
@@ -180,13 +178,13 @@ public:
     int attitude(int a, int b) const override { return world::relation(w(), a, b); }  // seg13:0x2688
     std::string taunt() const override { return w().pilot.taunt; }                  // DGROUP:0x8d38
     // %D's seg3:0x1542(code in {0, 2, 4, 7}, pool, rec, buf, code) with its articles (activity.h
-    // object_name) [BYTES seg10:0xa754 seg10:0xa787 seg10:0xa7ba] (M5 s4 integrate, WATCH
-    // binding 11): ships-0005's "I'M DEFENDING THE SKY TALON (YOU)."
+    // object_name) [BYTES seg10:0xa754 seg10:0xa787 seg10:0xa7ba]:
+    // ships-0005's "I'M DEFENDING THE SKY TALON (YOU)."
     std::string object_name(int pool, int rec, int code) override {
         const int up = code == 0 || code == 2 || code == 4 || code == 7 ? 1 : 0;
         return program_object_name(up, pool, rec, code);
     }
-    // ---- M5 s4 integrate: the commands' replies (COMMANDS binding B5)
+    // ---- The commands' replies
     int mark_pool() const override { return hud() ? hud()->info().mark(0).pool : -1; }  // DGROUP:0x6e54
     int mark_rec() const override { return hud() ? hud()->info().mark(0).rec : -1; }    // DGROUP:0x6e52
     int request_order() const override { return world::command_words(world::current()).req_order; }  // DGROUP:0x964e
@@ -225,7 +223,7 @@ void post_message_now(int recipient, int pool, int rec, int code) {
     const std::string before = screen.message.text;
     dispatch_message(screen.message, *screen.message_host, recipient, pool, rec, code);
     // The log's trace of seg3:0x6ec for the player, with the pilot's name masked [DESIGN: a
-    // diagnostic of the port] (M5 s4 integrate).
+    // diagnostic of the port].
     if (recipient != world::current().player) return;
     std::string t = screen.message.text == before ? std::string("(no new text)") : screen.message.text;
     const std::string p = screen.message_host->pilot();

@@ -68,7 +68,7 @@ HazardCell record_at(const HazardInputs& hz, int k) {
 
 }  // namespace
 
-// ---- the hazards the briefing names (M5 stage 6, track BRIEFING)
+// ---- the hazards the briefing names
 
 HazardInputs hazard_inputs(const world::World& w) {
     HazardInputs hz;

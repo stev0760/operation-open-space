@@ -56,7 +56,7 @@ void GdiDesk::scene(const Render& r) {
     scene_ = x->create_image(r.proj.W, r.proj.H);
     // seg15:0xcb0's DGROUP:0x3d48 / 0x3d4a (slot 0's left and top), slot 0's width and DGROUP:0x92de
     // = max(slot 2 bottom, slot 3 bottom), the column of seg15:0x4c76's composite [BYTES seg15:0xd44
-    // seg15:0xe66 seg15:0xe69] (M4 s6 PAD).
+    // seg15:0xe66 seg15:0xe69].
     client_h_ = r.proj.H;
     if (r.slots.size() > 3)
         column_ = {r.slots[0].l, r.slots[0].t, r.slots[0].r, std::max(r.slots[2].b, r.slots[3].b)};
@@ -301,7 +301,7 @@ void GdiDesk::flash(int x, int y) {
     }
 }
 
-// ---- launch (M4 s6 PAD: work/analysis/m4/s6-pad.md sections 1, 2, 4 and 5 with s6-pad-verify.md)
+// ---- launch
 
 gfx::ImagePtr GdiDesk::pad_now() const {
     if (pad_) return pad_;
@@ -310,7 +310,7 @@ gfx::ImagePtr GdiDesk::pad_now() const {
 
 void GdiDesk::make_pad(int w, int h) {
     // The Canvas's sized form, for the fakes; this canvas overrides make_pad_for, which the desk's
-    // step 2 calls with the play height (Desk::frame), so nothing reaches it (review L3) [DESIGN].
+    // step 2 calls with the play height (Desk::frame), so nothing reaches it [DESIGN].
     if (todo_) todo_("the pad of " + std::to_string(w) + " x " + std::to_string(h) + " without a play height", "seg15:0x482e");
 }
 
@@ -380,7 +380,7 @@ int GdiDesk::make_ship(const std::string& main_ship) {
 // trunc(bmHeight(DGROUP:0x92b0) / k) and the frames come from the visit's DGROUP:0x92b2 [BYTES
 // seg15:0x2bff-0x2c48 seg15:0x2ca3-0x2cbb] (verified claims 23, 25, 40). With the wing repair the
 // common part runs on the visit's pictures (gfx::rebuild_pad_ship): the uncut body over the landing's cut
-// square and the flame (review H2) [BYTES seg15:0x2cbe-0x2eda]. Without the visit's pictures,
+// square and the flame [BYTES seg15:0x2cbe-0x2eda]. Without the visit's pictures,
 // branch A from MainShip.
 int GdiDesk::visit_ship(const std::string& main_ship) {
     const LaunchPictures p = visit_pictures_ ? visit_pictures_() : LaunchPictures{};
@@ -456,8 +456,8 @@ void GdiDesk::pad_to_screen(int x, int y) {
 
 // One seg15:0x0 drawing (shell.md item 9, Drawing) [BYTES seg15:0x163 seg15:0x30b seg15:0x32b
 // seg15:0x377 seg15:0x390 seg15:0x3d4 seg15:0x4e1 seg15:0x518 seg15:0x55f seg15:0x58d], with the
-// shadow between the pad part and the frame at depth <= 8 (s6-pad.md section 5; ruling R2 of M4
-// stage 6, ADR 0007 Consequences) [BYTES seg15:0x3d9-0x4d1] (verified claim 63).
+// shadow between the pad part and the frame at depth <= 8 (s6-pad.md section 5; ADR 0007
+// Consequences) [BYTES seg15:0x3d9-0x4d1] (verified claim 63).
 void GdiDesk::launch_frame(const LaunchDraw& d) {
     gfx::Gfx* x = g();
     HDC s = screen();

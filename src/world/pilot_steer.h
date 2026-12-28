@@ -1,15 +1,15 @@
-// How a computer ship flies and fires (M5 stage 3 part B, track STEER): the steer seg4:0xbde,
+// How a computer ship flies and fires: the steer seg4:0xbde,
 // the turn seg13:0xd6c for a ship, the weapon system decision seg4:0x5654 and the weapon use
 // seg4:0x584c (docs/re/pilots.md "The steer", "The weapon system decision", "The weapon use";
 // work/analysis/m5/s3-tick.md 2.3, 2.5, 2.9, 2.10 as corrected by s3-tick-verify.md claims 34,
 // 35, 37, 38, 49 and its Omissions on seg4:0xbde). The speed cap and the escort slow-down of
 // seg11:0x5ab6 are flight.h's (thrust_step, computer_cap, escort_slowdown); the obstacle ahead
 // seg13:0x1076, which only the hazard step seg4:0x4fc8 and the pool-6 mover call, is missile.h's
-// `threat` (M4 s7, verified claims 22-25); the steer does not call it.
+// `threat`; the steer does not call it.
 //
-// Every routine keeps the original's 16/32-bit widths and its rand() draws in the order written
-// (ruling R1). The calls into the think track (seg4:0x78, seg4:0x4fc8, seg4:0x6e70), the contact
-// track (seg13:0x16ac) and the M4 launchers go through SteerHost, so the tracks build apart; the
+// Every routine keeps the original's 16/32-bit widths and its rand() draws in the order written.
+// The calls into the think (seg4:0x78, seg4:0x4fc8, seg4:0x6e70), the contact
+// routine (seg13:0x16ac) and the M4 launchers go through SteerHost, so the parts build apart; the
 // defaults log once and do nothing.
 //
 // Portable, no Win32.
@@ -46,8 +46,8 @@ SteerGlobals& steer_state(World& w);
 const SteerGlobals& steer_state(const World& w);
 
 // --- The calls out of the steer and the weapon use ---------------------------------------------
-// Each names the original's routine. The think track's three calls and the races log once
-// (world::guard_todo) and do nothing until the integrator binds them; the touch, the view and
+// Each names the original's routine. The think's three calls and the races log once
+// (world::guard_todo) and do nothing until the program binds them; the touch, the view and
 // the weapon dispatch default to the routines M4 ported, through missile.h's
 // linked_missile_host() (the MissileLinks the program binds in bind_missile_links), the same
 // calls the player's weapon system seg11:0xac86 makes, so a computer ship launches through
@@ -55,7 +55,7 @@ const SteerGlobals& steer_state(const World& w);
 class SteerHost {
 public:
     virtual ~SteerHost() = default;
-    // ---- track THINK
+    // ---- the think's routines
     virtual void think(int ship);                  // seg4:0x78(i), Pascal `retf 2`
     virtual void hazard_step(int ship);            // seg4:0x4fc8(i), Pascal (the race path)
     virtual void weapon_choice(int ship);          // seg4:0x6e70(i), cdecl
@@ -137,7 +137,7 @@ std::int16_t weapon_decision(SteerCtx& c, int i);
 // by W+0x0a or the dispatch by weapon, and +0x18 = k.
 void use_weapon(SteerCtx& c, int k, int s, int life);
 
-// The frame's entry points for the integrator's bindings: each builds a SteerCtx over
+// The frame's entry points for the program's bindings: each builds a SteerCtx over
 // the World's steer_state() for one call. `w` must be the World whose pools and ships `f` moves.
 void steer_frame(World& w, FlightCtx& f, SteerHost& h, int i);                       // seg4:0xbde(i)
 std::int16_t weapon_decision_frame(World& w, FlightCtx& f, SteerHost& h, int i);      // seg4:0x5654(i)

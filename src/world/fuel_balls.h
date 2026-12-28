@@ -1,5 +1,5 @@
-// The pool-5 balls, SNOWBALLS (weapon 4) and FIREBALLS (weapon 5), and the FIRE DEMONS' flames
-// (M4 stage 7, track FUEL): the player's launcher seg13:0x1318, the other creator seg12:0x2db6,
+// The pool-5 balls, SNOWBALLS (weapon 4) and FIREBALLS (weapon 5), and the FIRE DEMONS' flames:
+// the player's launcher seg13:0x1318, the other creator seg12:0x2db6,
 // the pool-5 mover seg7:0x40c4 with its trail, its heating copies and its end, and the pool's
 // on_damage seg7:0x570a with the SNOWBALL split.
 //
@@ -11,7 +11,7 @@
 // The tables: the entry E(r) (DGROUP:0x5a4c + 0x14·r) and the trail T(r) (DGROUP:0x5eac +
 // 0x24·r) are collide.h Pool5Entry, CollideGlobals::pool5[r]. The original holds 11 of each
 // (kPool5Table); the port keeps 11 and refuses the ball that would pass them [DESIGN ADR 0016 decisions 2 and 3]
-// (stage 7 ruling R2: a Proposed line of ADR 0016). The pool-5 records are Pools' pool
+// (a Proposed line of ADR 0016). The pool-5 records are Pools' pool
 // DGROUP:0x9328 (5 in a wave; seg13:0x1318 names the literal 5).
 //
 // The in-use count DGROUP:0x9410 the cap reads is seg7:0x2080's recount (missile.h
@@ -80,7 +80,7 @@ void pool5_grow(Pools& p, CollideGlobals& c, int pool, int r);
 // seg7:0x573d-0x5896 seg12:0x2e08-0x2f67]: r = 0, 1, ...; at r = the allocated count the record
 // is grown (pool5_grow); the first r with E(r)+0 = -1 is returned. An r that reaches
 // kPool5Table returns -1 with no write past the tables and logs once: no ball is made [DESIGN
-// ADR 0016 decisions 2 and 3] (ruling R2).
+// ADR 0016 decisions 2 and 3].
 int pool5_free_record(Pools& p, CollideGlobals& c, int pool);
 
 // seg13:0x1318's cap: 2·(`Detail` + 2), 16-bit [BYTES seg13:0x139a-0x139f].
@@ -157,8 +157,8 @@ bool launch_fuel_ball(FuelCtx& c, int pool, int rec, std::int16_t life, std::int
 // Tx/Ty[0 ... 4] = -100; the corner with E/32 + 4 heading steps of `heading`; the shooter and
 // the last hit = (pool, rec); `vx`/`vy` = lo16(6·heading) without the launcher's velocity;
 // seg10:0x754a(0x1b when life > 25, else 0x19, DGROUP:0x9328, r, 1) (with the cap it is always
-// 0x19); the life; seg7:0x2080(DGROUP:0x9328, -1). The FIRE DEMONS' fire (seg12:0x64aa, the
-// LAUNCHED track's) calls it as (6, m, frame, 0xb, 5 or 4). True when a ball was made.
+// 0x19); the life; seg7:0x2080(DGROUP:0x9328, -1). The FIRE DEMONS' fire (seg12:0x64aa, a
+// launched weapon's) calls it as (6, m, frame, 0xb, 5 or 4). True when a ball was made.
 bool spawn_fuel_ball(FuelCtx& c, int pool, int rec, std::int16_t heading, std::int16_t life,
                      std::int16_t kind);
 
@@ -195,7 +195,7 @@ void move_pool5(UpdateCtx& c, World& w);
 // -100, the parent's `x`/`y`, shooter and last hit, `vx` = svy/3 + svx, `vy` = svx/(-3) + svy,
 // life 16; seg7:0x2080(DGROUP:0x9328, -1); the parent `vx` = svy/(-3) + svx, `vy` = svx/3 +
 // svy, split 1, life 16. When the search would pass the 11 table entries the new half is not
-// made and the parent's half runs alone [DESIGN ADR 0016 decisions 2 and 3] (ruling R2). The object writes go to
+// made and the parent's half runs alone [DESIGN ADR 0016 decisions 2 and 3]. The object writes go to
 // the `pool` argument's records, the counts and the search to DGROUP:0x9328, as the bytes do
 // (the same pool in a wave). The dispatcher's handler call (collide.h call_on_damage) reaches it
 // for kDamagePool5.

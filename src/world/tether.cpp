@@ -1,4 +1,4 @@
-// The tethers, GRAPPLING HOOK and HANDCUFFS (tether.h). M4 s7 TETHER.
+// The tethers, GRAPPLING HOOK and HANDCUFFS (tether.h).
 #include "world/tether.h"
 
 #include <cstddef>
@@ -235,7 +235,7 @@ void fire(TetherCtx& c, int P, int R, int w) {
     if (P == g.ship_pool) {
         const ShipRecord& S = ship_of(c, R);
         // A team-7 (ENFORCERS) ship with HANDCUFFS takes its arrest target, ship words
-        // +0x54/+0x56 [BYTES seg11:0x95ab-0x95d9] (claim 9; ruling R4). The store [bp-0x16] = 200
+        // +0x54/+0x56 [BYTES seg11:0x95ab-0x95d9] (claim 9). The store [bp-0x16] = 200
         // is never read [BYTES seg11:0x95dc].
         if (c.h.team(wd, S.design_index) == 7 && w == kWeaponCuffs) {
             tp = S.order_pool;
@@ -265,7 +265,7 @@ void fire(TetherCtx& c, int P, int R, int w) {
     H.vy = O.vy;
     muzzle(c, P, R, O, H);  // f = record k's own, stale frame (claim 16)
     // seg8:0x348e(10, k, tp, tr, S): the target's velocity plus the terms (verified claim 19 as
-    // corrected); the x distance 0 stores nothing (ruling R1, missile.h aim_at)
+    // corrected); the x distance 0 stores nothing (missile.h aim_at)
     // [BYTES seg11:0x9923-0x994a]
     const std::int16_t speed = tp == g.ship_pool ? 160 : 110;
     c.h.aim(wd, kPoolHooks, k, tp, tr, speed, pixel_shift(g.size));
@@ -319,7 +319,7 @@ bool load_hook_sheet(Blitter& out, ImageSlotTable& images, const Pools& pools, i
     SheetPixels px;
     if (render && render(req, px) && px.w > 0 && px.h > 0) {
         slot = out.create_image_from(px.w, px.h, px.index);  // [BYTES seg10:0x6f7f seg10:0x6f89]
-        // seg10:0x6ee6's seg10:0x6308(3, -1, -1, -1) [BYTES seg10:0x6fd4-0x6fe1] (M4 s8 SIZE-SITES).
+        // seg10:0x6ee6's seg10:0x6308(3, -1, -1, -1) [BYTES seg10:0x6fd4-0x6fe1].
         std::int16_t small_rocks_aliased = 0;
         if (slot != 0 && sheet_rescales(size_level, req.gap_word, req.sel))
             rescale_image(out, images, kHookImageSlot, kDcNone, -1, size_level, small_rocks_aliased);
@@ -534,7 +534,7 @@ void pull_cuffed(TetherState& st, LinkSlot& l, ObjectRecord& T, ObjectRecord& H,
     if (dot < 0) {  // the high word's sign [BYTES seg8:0x22b0-0x22b4]
         // aT = lo16((100·r) / ((100·mT) / mH + 100)), aH = r - aT [BYTES seg8:0x22b6-0x22ea].
         // mH = 0 (the 32-bit `idiv`) or a zero divisor of seg5:0x110 trap in the original;
-        // the port leaves aT = aH = 0 and logs once [DESIGN ADR 0016 decision 4] (ruling R1's rule).
+        // the port leaves aT = aH = 0 and logs once [DESIGN ADR 0016 decision 4].
         const std::int32_t den = mh == 0 ? 0 : add32(div32_or_zero(sext(mt) * 100, sext(mh)), 100);
         if (den == 0) {
             static LogOnce once;
@@ -545,7 +545,7 @@ void pull_cuffed(TetherState& st, LinkSlot& l, ObjectRecord& T, ObjectRecord& H,
         }
     }
     // aT += X / mT, then T's velocity; aH += X / mH, then H's (16-bit `idiv`; mass 0 traps
-    // in the original: the port skips that add, ruling R1's rule) [BYTES seg8:0x22f7-0x2386]
+    // in the original: the port skips that add) [BYTES seg8:0x22f7-0x2386]
     if (mt != 0)
         at = add16(at, idiv16(x, mt));
     else {

@@ -1,5 +1,5 @@
 // The target display's and the watch window's defender and virus (seg13:0x5c22 cases 2 and 9,
-// seg3:0xf4): see defender_draw.h. M5 stage 5, track PICTURES.
+// seg3:0xf4): see defender_draw.h.
 #include "hud/defender_draw.h"
 
 #include "base/arith16.h"

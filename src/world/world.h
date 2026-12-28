@@ -1,4 +1,3 @@
-// owner: world set-up (the single writer of this file in later stages).
 // The wave's state: the part of the original's DGROUP that the wave set-up writes and the other
 // wave routines read (docs/re/world.md "Wave set-up", docs/re/structs.md). One World lives for
 // the whole game, as DGROUP does: pools keep their records across waves (GlobalReAlloc keeps the
@@ -106,7 +105,7 @@ std::int16_t distance_cells(std::int16_t x1, std::int16_t y1, std::int16_t x2, s
 class World;
 // seg3:0x65e's code-3 table test on pool-8 record rec: word DGROUP:0x3d6c + 0x34·rec (the kind,
 // +0x1c of the side table) = 2, a gun class, and word DGROUP:0x3d5a + 0x34·rec (+0x0a, the
-// weapon) > 0, so not a FAN (world.md "Key messages", "Suit test"; M3 s3 fixer, KEY-14) [BYTES
+// weapon) > 0, so not a FAN (world.md "Key messages", "Suit test") [BYTES
 // seg3:0x6a2-0x6b8]. The Y key's pool-8 targets.
 bool targetable_hazard(const World& w, int rec);
 
@@ -126,10 +125,10 @@ struct IconRecord {
     // at activation [BYTES seg7:0x2799 seg13:0x5f35].
     std::int16_t shattered = 0;
     // DGROUP:0x57c3 + k, bytes +0x1b ... +0x1e: the pool-1 record of fragment k after the shatter
-    // seg7:0x2768 [BYTES seg7:0x2c84-0x2cb4] (M4 s2 GUN).
+    // seg7:0x2768 [BYTES seg7:0x2c84-0x2cb4].
     std::array<std::uint8_t, 4> fragment{};
     // DGROUP:0x57a4 + 0x23s (bytes +0x1f ... +0x22 of record s - 1): now + 4000 at a FIREBALL
-    // ignition; no reader (s5-icons-verify.md claim 29) [BYTES seg7:0x4b49 seg7:0x45e5] (M4 s5 ICONS).
+    // ignition; no reader (s5-icons-verify.md claim 29) [BYTES seg7:0x4b49 seg7:0x45e5].
     std::uint32_t burn_until = 0;
 };
 constexpr int kIconRecords = 8;  // pool 0 holds 8 records [BYTES seg9:0x24b5]
@@ -181,7 +180,7 @@ struct Pool8Entry {
 constexpr int kPool8Max = 80;  // the pool-8 cap [BYTES seg9:0x2563]
 
 // ---- the smoke table DGROUP:0x58bc + 0x14·k, k < 20 (work/analysis/m4/s5-effects.md 2.1,
-// verified claims 35, 36; M4 s5 EFFECTS). seg7:0x5e04 and seg8:0x124a index it from
+// verified claims 35, 36). seg7:0x5e04 and seg8:0x124a index it from
 // DGROUP:0x58bc with `imul bx, k, 0x14`; seg7:0x5b68 and seg7:0x5d6a fill +0x08 ... +0x10 of the
 // same records [BYTES seg8:0x125c-0x1280 seg7:0x5e94-0x5ea8 seg7:0x5c8c-0x5c93 seg7:0x5dcc-0x5df9].
 // The routines are src/world/smoke.h. Nothing resets +0x00 ... +0x06 or +0x12 between uses.
@@ -230,7 +229,7 @@ struct LinkSlot {
     std::int16_t pool_a = -1, rec_a = 0;  // DGROUP:0x65cc, 0x65ce: end A, pool -1 = none
     std::int16_t pool_b = -1, rec_b = 0;  // DGROUP:0x65d0, 0x65d2: end B
     std::int16_t flight_passes = 0;       // +0x08 DGROUP:0x65d4: the hook's flight count in passes, + 50 when it is far; above 41 it has missed [BYTES seg12:0x32ed seg12:0x333d]
-    // ---- M4 s7 TETHER: words +0x0a ... +0x0e (work/analysis/m4/s7-tether.md 1.1, tether.h)
+    // ---- words +0x0a ... +0x0e (work/analysis/m4/s7-tether.md 1.1, tether.h)
     // +0x0a DGROUP:0x65d6: the weapon, 2 GRAPPLING HOOK or 15 HANDCUFFS [BYTES seg11:0x957a
     // seg8:0x1e6d seg13:0x74d]; +0x0c DGROUP:0x65d8: no instruction references it; +0x0e
     // DGROUP:0x65da: the hook's swing direction 0/1, toggled by the hit dispatcher and read by
@@ -238,17 +237,17 @@ struct LinkSlot {
     std::int16_t weapon = 0;
     std::int16_t w0c = 0;
     std::int16_t swing = 0;
-    // ---- end M4 s7 TETHER
+    // ---- end of those words
     // DGROUP:0x65dc ... 0x65ea: the line's coordinate words, by offset (0x65dc + 2k).
     std::array<std::int16_t, 8> line{};
 };
-constexpr int kLinkSlots = 3;  // DGROUP:0x9300, pool 10's allocated count from the load [BYTES seg9:0x2508] (ruling R3)
+constexpr int kLinkSlots = 3;  // DGROUP:0x9300, pool 10's allocated count from the load [BYTES seg9:0x2508]
 
 // A star of seg8:0x158a's moving pass is the Star above; its table and words:
 //   the current count DGROUP:0x9152 (World::star_count), the wanted count DGROUP:0x9154
 //   (World::star_wanted), Bright DGROUP:0x8ff2, the toggle DGROUP:0x6ae (s4-draw.md 2.1-2.2).
 
-// ---- M4 stage 2: the missile table DGROUP:0x66e0 is records.h MissileSlot (Pools::missiles); the
+// ---- the missile table DGROUP:0x66e0 is records.h MissileSlot (Pools::missiles); the
 // pod table DGROUP:0x8560 is EffectState::pods (effects.h).
 
 
@@ -298,8 +297,7 @@ public:
     // highest index DGROUP:0x931a is roster.size() - 1: the port keeps the count in the vector,
     // so its writers (seg14:0x287 = 0, seg14:0xecd + 1, seg10:0x38d6 = 0 with the block freed,
     // seg6:0x967f from header +0x34) size the vector [DESIGN] (roster.h roster_last).
-    // seg14:0x0 makes record 0 for the player when DGROUP:0x91f8 <= 1 [BYTES seg14:0x232-0x3f3]
-    // (M4 s3 ROSTER).
+    // seg14:0x0 makes record 0 for the player when DGROUP:0x91f8 <= 1 [BYTES seg14:0x232-0x3f3].
     std::vector<RosterRecord> roster;
     std::int16_t player_roster = 0;  // DGROUP:0x931c [BYTES seg14:0x240 seg9:0x2e8c seg6:0x9d03 seg6:0x9663]
     // DGROUP:0x95b4: seg14:0x2300's best score, -1000 when no record matched; seg14:0xdd6 adds a
@@ -357,8 +355,7 @@ public:
     // seg14:0xd1a's test for the player at the last placement (its local flag [bp-0x54], wave 1
     // or an argument != -1: roster.h purchase_due), so seg16:0x3784(i, 1) ran and with it
     // seg16:0x3468(i, 3)'s sheet build (world.md Ship sheets, Path; C067) [DESIGN: kept for the
-    // drawing side's build at the briefing entry] [BYTES seg14:0xd1a seg14:0xd32 seg16:0x38d2]
-    // (M4 s4 fixer).
+    // drawing side's build at the briefing entry] [BYTES seg14:0xd1a seg14:0xd32 seg16:0x38d2].
     bool sheet_due = true;
     std::int16_t star_count = 0;  // DGROUP:0x9152, the stars in the table
     std::int16_t star_wanted = 0; // DGROUP:0x9154, the count by Detail (seg6:0xe36)
@@ -434,7 +431,7 @@ public:
     // first generator run finds no class [BYTES seg10:0xa7-0xb4].
     HazardClassTable classes{};
     // The hazard pictures' cache keys DGROUP:0x381a + 6s, s = 0x17 ... 0x1b (hazard_images.h):
-    // BSS, zero at the process start and kept across waves and games (M5 s6 IMAGES).
+    // BSS, zero at the process start and kept across waves and games.
     HazardImageKeys hazard_keys{};
 
     // ---- icons (world.md "Programs and icons")
@@ -467,14 +464,14 @@ public:
     std::uint32_t wave_end_due = 0;  // DGROUP:0x1e80 = now + 1000 after the player's passage
     GunWords gun_words{};         // DGROUP:0xd16 and the FAN's dust marks DGROUP:0x6938 (hazard_guns.h)
 
-    // ---- M4 stage 1: the wave end (src/world/wave_end.h). The pair orientation word (ADR
+    // ---- the wave end (src/world/wave_end.h). The pair orientation word (ADR
     // 0015) and DGROUP:0x9436 / 0x9438 are the collision words' (collide.h CollideGlobals
     // orientation, dB, dA), reset at the wave start by flight_hooks.h wave_started.
     // DGROUP:0x1e84, the death deadline of the wave case (seg7:0x6ac): = now at seg7:0x6f7,
     // now + 1500 at seg12:0x2ac1 (the player destroyed in a player game), now + 8000 at
     // seg16:0xacd; due → the history MessageBox and seg6:0x5d58 (shell.md "Wave deadlines").
     // The one store of DGROUP:0x1e84; the shell's state-9 case (seg7:0x1c5) reads it through
-    // GameState::bind_scores_due (world/hooks.cpp install_world_hooks) (M4 s5, D-24).
+    // GameState::bind_scores_due (world/hooks.cpp install_world_hooks).
     std::uint32_t scores_due = 0;
     // DGROUP:0x93a4 = 1: the wave ends into the Hall of Justice (seg12:0x2472, seg12:0x24b1);
     // cleared at seg9:0x6111 [BYTES seg12:0x2472 seg12:0x24b1 seg9:0x6111].
@@ -502,7 +499,7 @@ public:
     // The words of pool 6 that the vanish's end resets, DGROUP:0x66e4 / 0x66ec + 0x1c·rec, are the
     // missile entry's weapon and age (Pools::missile) [BYTES seg7:0x1983 seg7:0x1990].
 
-    // ---- M4 stage 2 (capture, scoring, weapons): the words the four tracks share
+    // ---- capture, scoring, weapons: the words they share
     // The missile table DGROUP:0x66e0 is Pools::missiles (records.h).
     // The pod table DGROUP:0x8560 is EffectState::pods (effects.h, death.h fill_pod);
     // CollideGlobals::pod_ship stands for its word +0x0a (`rec`), the ship a pod came from.
@@ -523,7 +520,7 @@ public:
     // (seg13:0x1ce8), at a pool-4 destroy (seg12:0x279a) and when the spawner seg12:0x4f4e finds
     // no pending record (seg12:0x514e); the spawner respawns only once now > it, unsigned
     // (s2-capture-verify.md claim 33, CORRECTED) [BYTES seg13:0x1ce8 seg12:0x279a seg12:0x514e
-    // seg12:0x5068-0x5074]. The spawner is M4 stage 3 [OPEN]; capture.cpp and effects.cpp's
+    // seg12:0x5068-0x5074]. The spawner is [OPEN]; capture.cpp and effects.cpp's
     // seg12:0x274a both write this word.
     std::uint32_t tank_respawn_due = 0;
     // DGROUP:0x8ffe: the dissolve step, written as a word by seg6:0xdaa from `Detail` (3, 2, 1, 1),
@@ -566,12 +563,11 @@ public:
     // The computer pilots' DGROUP words World had no field for (pilot.h PilotGlobals): the
     // call-in deadlines DGROUP:0x1d0a / 0x1d0e / 0x1d12, DGROUP:0x8e2c, the estimate's outputs
     // DGROUP:0x9686 / 0x9688 / 0x968a, DGROUP:0x964c and the greed level DGROUP:0x967e. Their
-    // one home; callin.h and roster_build.h read them through the program's links (M5 s3
-    // integrate, THINK binding 5). DGROUP:0x9648's home is relations.h ContactWords::crimes_wave.
+    // one home; callin.h and roster_build.h read them through the program's links.
+    // DGROUP:0x9648's home is relations.h ContactWords::crimes_wave.
     PilotGlobals pilot;
     // DGROUP:0x9742 + 0xad·n, design +0x70: the SHP name seg14:0x1b84 copies from MASTER.SHP +0x0a
-    // [BYTES seg14:0x208f-0x209e]; seg3:0x1542 names a ship by it [BYTES seg3:0x1588-0x159c]
-    // (M5 s3 integrate).
+    // [BYTES seg14:0x208f-0x209e]; seg3:0x1542 names a ship by it [BYTES seg3:0x1588-0x159c].
     std::array<std::string, kShipCount> design_names{};
 
     // ---- placement (world.md "Placement")
@@ -607,7 +603,7 @@ public:
     std::int16_t w913c = 0;        // DGROUP:0x913c
     // The smoke table DGROUP:0x58bc (smoke.h), the one store of the counters DGROUP:0x58cc +
     // 0x14·k; the placement writes -1 to every counter (smoke.h smoke_place) [BYTES
-    // seg9:0x6747-0x675d] (M4 s5 EFFECTS).
+    // seg9:0x6747-0x675d].
     SmokeRecords smoke{};
     // DGROUP:0x226c + 0x5a k: the pool of entry effect k, -1 free and at the placement.
     std::array<std::int16_t, 4> entry_effect_pools{};
@@ -649,13 +645,13 @@ const RosterRecord* roster_of(const World& w, int i);
 // seg11:0xb09c(on, i) outside the wave frame (the briefing's phase 11): object byte +0x2f = ship
 // word +0x0c / 20 or 0 [BYTES seg11:0xb0db-0xb100], then the paste through SpriteLinks::flame_tail
 // (seg11:0xb105 on, src/world/player_sheet.h). The steps of flight.cpp `flame`, which needs the
-// frame's FlightCtx (M5 s2 BRIEFING).
+// frame's FlightCtx.
 void briefing_flame(World& w, int on, int i);
 
 // The image table DGROUP:0x39e8 as the drawing side keeps it (src/hud/wave_drawing_win32.h
 // WaveDrawing::images on its GdiBlitter): the image behind slot n, null when the slot is empty or no
 // source is set. The briefing's phase 11 reads the ships' sheets, slots 0x28 + i, through it [BYTES
-// seg17:0x2109-0x211a] (M5 s2 BRIEFING).
+// seg17:0x2109-0x211a].
 void set_slot_images(World& w, std::function<std::shared_ptr<gfx::Surface>(int slot)> f);
 std::shared_ptr<gfx::Surface> slot_image(const World& w, int slot);
 // Whether a source is set: without one the briefing draws its stand-in outline [DESIGN].

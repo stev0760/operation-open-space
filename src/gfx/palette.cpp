@@ -565,7 +565,7 @@ void fixed_set_remap(fmt::Dib& dib) {
         }
 }
 
-// ---- ISPACE.DLL seg5:0x64f8 and ordinal 17's colour map (M4 s5 SHEET)
+// ---- ISPACE.DLL seg5:0x64f8 and ordinal 17's colour map
 
 int PaletteManager::nearest_scheme_entry(PalHandle pal, Rgb c, int s1, int s2, int& last) const {
     const int s = slot_of(pal);

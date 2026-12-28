@@ -1,6 +1,6 @@
 // Mid-wave arrivals (callin.h): seg13:0xadbe and seg13:0xae68, ported from the listing
 // [BYTES seg13:0xadbe-0xae67 seg13:0xae68-0xb6ef] with the original's 16-bit widths (ADR 0013
-// decision 7) and its rand() order (ruling R1).
+// decision 7) and its rand() order.
 #include "world/callin.h"
 
 #include "shell/rng.h"

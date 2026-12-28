@@ -45,7 +45,7 @@ const char* mover_address(Mover m) {
 
 
 // seg8:0x9464 and seg8:0x9564, the defenders' launch and its warning on the frame's World
-// (defenders.h); wave_pass holds a FrameScope, so frame_ctx is set (M5 s5).
+// (defenders.h); wave_pass holds a FrameScope, so frame_ctx is set.
 void UpdateHost::launch_defenders() {
     if (frame_ctx) ::is::world::launch_defenders(*frame_ctx);  // [BYTES seg7:0x8ad]
 }
@@ -67,7 +67,7 @@ void UpdateHost::restore_brush(std::uint16_t old) {
     if (Blitter* out = blitter(); out && old != 0) out->select_brush(kDcWindow, old);
 }
 
-// ---- the collisions (M4 s1 COLLIDE)
+// ---- the collisions
 
 namespace {
 
@@ -103,7 +103,7 @@ void UpdateHost::CaptureForward::erase(int x, int y, int w, int h) {
     if (Blitter* out = u->blitter()) out->pat_blt(kDcWindow, x, y, w, h, kBlackness);
 }
 
-// ---- M4 s3 FUEL: the cloak, the shield and the small movers
+// ---- the cloak, the shield and the small movers
 
 std::int16_t UpdateHost::cloak_toggle(int ship) {
     if (!frame_ctx) return 0;
@@ -177,7 +177,7 @@ void UpdateHost::set_design_captures(int design, std::int16_t v) {
 
 CollideCtx frame_collide_ctx(UpdateCtx& c, World& w) { return collide_ctx(c.host, c, w); }
 
-// ---- the gun and the shots (shots.h) (M4 s2 fixer)
+// ---- the gun and the shots (shots.h)
 
 void UpdateHost::fire(int ship) {
     with_shots([ship](ShotCtx& sc) { ::is::world::fire(sc, ship); });  // seg11:0x4e0a(ship)
@@ -327,7 +327,7 @@ void frame_stars(UpdateCtx& c, int arg) {
     in.shake_x = c.view.shake_x;  // DGROUP:0x2390
     in.shake_y = c.view.shake_y;  // DGROUP:0x2392
     in.demons_gate = g.demons_gate;
-    // DGROUP:0x2394 / 0x2396, the pan's step (view.h pan_view) (M5 s3 integrate, ENTRY binding 5).
+    // DGROUP:0x2394 / 0x2396, the pan's step (view.h pan_view).
     in.auto_vx = c.view.pan_dx;
     in.auto_vy = c.view.pan_dy;
     draw_stars(*w, in, wave_graphics(*w), *out, c.flight.rng, arg,
@@ -353,7 +353,7 @@ void wave_pass(UpdateCtx& c, bool max_rate) {
     FrameGlobals& f = c.f;
     UpdateHost& h = c.host;
     // seg7:0x7d5-0x7dc: the 'P' latch DGROUP:0x1032 calls seg11:0xaece before the DGROUP:0x58c
-    // block and step 1 (shift.h) (M5 s3 integrate, ENTRY binding 3).
+    // block and step 1 (shift.h).
     if (World* w = h.frame_world(c.flight.pools)) shift_pass(*w, c.view, linked_shift_host(*w), &g);
     // 1. Turn follow-up and radar. The pass that precedes a due frame stands for the original's
     // counter >= threshold [DESIGN ADR 0001]; with threshold 0 (FrameRateSet > 1000) the test is
@@ -416,8 +416,7 @@ void wave_pass(UpdateCtx& c, bool max_rate) {
     particle_burst(c);  // seg7:0x375a [BYTES seg7:0x993]
 }
 
-// seg7:0x375a [BYTES seg7:0x3769-0x3a33] with seg8:0x83e(n, k) [BYTES seg8:0x84c-0x897] (M5 s3
-// fixer, comparison D7).
+// seg7:0x375a [BYTES seg7:0x3769-0x3a33] with seg8:0x83e(n, k) [BYTES seg8:0x84c-0x897].
 void particle_burst(UpdateCtx& c) {
     WaveGlobals& g = c.flight.g;
     if (g.burst_count >= 50) return;  // [BYTES seg7:0x3769-0x376e]
@@ -551,7 +550,7 @@ void recentre_on_player(UpdateCtx& c, WaveGlobals& g, UpdateHost& h) {
     vi.shake = g.shake_vx;
     vi.wave_kind = g.wave_kind;
     vi.race_over = g.race_over;
-    // The pan's words (shift.h, view.h pan_view) (M5 s3 integrate, ENTRY binding 4).
+    // The pan's words (shift.h, view.h pan_view).
     vi.world = h.frame_world(c.flight.pools);
     vi.shift = vi.world ? &linked_shift_host(*vi.world) : nullptr;
     vi.frame = &g;
@@ -575,43 +574,43 @@ void show_direction_marks(const WaveGlobals& g, FrameGlobals& f, UpdateHost& h) 
 void run_movers(UpdateCtx& c, const FrameGlobals& f, UpdateHost& h) {
     move_ships(c.flight);  // seg13:0x0
     move_rocks(c);         // seg7:0x3bae
-    if (World* w = h.frame_world(c.flight.pools))  // seg12:0x532c, the pool-9 mover (viruses.h) (M5 s5)
+    if (World* w = h.frame_world(c.flight.pools))  // seg12:0x532c, the pool-9 mover (viruses.h)
         move_viruses(c, *w);
     else
         h.mover(Mover::kViruses);
-    if (World* w = h.frame_world(c.flight.pools))  // seg12:0x633e (M3 s4 DRAW)
-        move_hazard_pool(c, *w);  // hazard_blocks.h (M5 s6)
+    if (World* w = h.frame_world(c.flight.pools))  // seg12:0x633e
+        move_hazard_pool(c, *w);  // hazard_blocks.h
     else
         h.mover(Mover::kHazards);
-    if (World* w = h.frame_world(c.flight.pools))  // seg8:0x8256, the pool-2 mover (defender_mover.h) (M5 s5)
+    if (World* w = h.frame_world(c.flight.pools))  // seg8:0x8256, the pool-2 mover (defender_mover.h)
         move_defenders(c, *w);
     else
         h.mover(Mover::kDefenders);
-    if (World* w = h.frame_world(c.flight.pools))  // seg7:0x309c (M4 s2 CAPTURE)
+    if (World* w = h.frame_world(c.flight.pools))  // seg7:0x309c
         move_icons(c, *w);
     else
         h.mover(Mover::kIcons);
-    if (World* w = h.frame_world(c.flight.pools))  // seg7:0x32d0, pool 1 (fragments.h) (M4 s3 FUEL)
+    if (World* w = h.frame_world(c.flight.pools))  // seg7:0x32d0, pool 1 (fragments.h)
         move_fragments(c, *w);
     else
         h.mover(Mover::kFragments);
-    if (World* w = h.frame_world(c.flight.pools))  // seg7:0x40c4, the pool-5 mover (fuel_balls.h) (M4 s7 FUEL)
+    if (World* w = h.frame_world(c.flight.pools))  // seg7:0x40c4, the pool-5 mover (fuel_balls.h)
         move_pool5(c, *w);
     else
         h.mover(Mover::kBalls);
-    if (World* w = h.frame_world(c.flight.pools))  // seg12:0x0, the pool-6 mover (missile.h) (M4 s2 fixer)
+    if (World* w = h.frame_world(c.flight.pools))  // seg12:0x0, the pool-6 mover (missile.h)
         move_missiles(*w, c);
     else
         h.mover(Mover::kMissiles);
     h.mover(Mover::k6_73f6);
     h.mover(Mover::k6_7c14);
     if (World* w = h.frame_world(c.flight.pools); w && w->smoke_count > 0) h.mover(Mover::kSmoke);
-    if (World* w = h.frame_world(c.flight.pools))  // seg12:0x3148, the pool-10 mover (tether.h) (M4 s7 TETHER)
+    if (World* w = h.frame_world(c.flight.pools))  // seg12:0x3148, the pool-10 mover (tether.h)
         move_hooks(c, *w);
     else
         h.mover(Mover::kHooks);
     // seg12:0x6b1e (pool 11), seg12:0xae4 (pool 4) while DGROUP:0x9600 != 0, then seg12:0x3e98(0)
-    // [BYTES seg7:0xd1b seg7:0xd20 seg7:0xd27 seg7:0xd2e] (s3-fuel-verify.md claim 58) (M4 s3 FUEL).
+    // [BYTES seg7:0xd1b seg7:0xd20 seg7:0xd27 seg7:0xd2e] (s3-fuel-verify.md claim 58).
     // DGROUP:0x9600 has one writer, seg9:0x6833 (= 1), and nothing clears it: once a placement
     // has run, the pool-4 mover runs on every later frame of the session (verified claim 57).
     if (World* w = h.frame_world(c.flight.pools)) {
@@ -625,7 +624,7 @@ void run_movers(UpdateCtx& c, const FrameGlobals& f, UpdateHost& h) {
     // race body, which calls the tank respawn seg12:0x4f4e at seg12:0x3ee5, is M6: the stub
     // stays. A kind-7 wave's frame calls the duel respawn seg12:0x515e instead [BYTES seg7:0xe71
     // seg7:0xe78] (core.md "The fuel tank", Respawns; C080), also M6 and not ported; outside both
-    // a taken tank is not respawned, as in the original (M4 s4 fixer).
+    // a taken tank is not respawned, as in the original.
     h.mover(Mover::kRaceMover);
 }
 
@@ -648,7 +647,7 @@ void wave_frame(UpdateCtx& c) {
         if (deadline_passed(f.joy_due, g.now)) {
             f.joy_due = g.now + 50u;
             // seg11:0x72b2: the read runs only while the player's byte +0xe2 is 0, and a result
-            // of 0xa7 clears `JoyStick` (world.md "Joystick", M3 s3 fixer, C039) [BYTES
+            // of 0xa7 clears `JoyStick` (world.md "Joystick") [BYTES
             // seg11:0x72c2 seg11:0x72c9 seg11:0x72ce seg11:0x72d3].
             if (c.flight.ships[static_cast<std::size_t>(g.player)].tumbling == 0 && h.joy_read() == 0xa7)
                 g.joystick = 0;
@@ -664,7 +663,7 @@ void wave_frame(UpdateCtx& c) {
         h.size_reread();
         f.size_reread = 0;
     }
-    frame_stars(c, 0);  // seg7:0xb87 seg8:0x158a(0) (M3 s4 DRAW)
+    frame_stars(c, 0);  // seg7:0xb87 seg8:0x158a(0)
     recentre_on_player(c, g, h);
     if (f.entry_pending != 0) ship_entry(c);  // [BYTES seg7:0xb91-0xb99]
     f.visible_count = 0;
@@ -677,8 +676,8 @@ void wave_frame(UpdateCtx& c) {
         else
             h.show_target_display();
     }
-    frame_lines(c);  // seg7:0xbed seg12:0x3778 (M3 s4 DRAW)
-    // The icon dissolves [BYTES seg7:0xbf2-0xc1a] [OPEN Draw order] (M3 s2 fixer)
+    frame_lines(c);  // seg7:0xbed seg12:0x3778
+    // The icon dissolves [BYTES seg7:0xbf2-0xc1a] [OPEN Draw order]
     for (int i = 0; i < c.flight.pools.in_use(kPoolIcons) && i < c.flight.pools.records(kPoolIcons);
          ++i)
         if (c.flight.pools.rec(kPoolIcons, i).race_status != 0) h.dissolve(i);
@@ -690,8 +689,8 @@ void wave_frame(UpdateCtx& c) {
         if (h.ambulance_reentry_clear()) h.ambulance_reentry();
     }
     f.frame_toggle = f.frame_toggle == 0 ? 1 : 0;  // [BYTES seg7:0xc94-0xc9d]
-    // DGROUP:0x1016 is the bolt's word (lightning.h BoltState::pending) [BYTES seg7:0xca0-0xca9]
-    // (M4 s7 RING). Without a frame World it reads 0 [DESIGN].
+    // DGROUP:0x1016 is the bolt's word (lightning.h BoltState::pending) [BYTES seg7:0xca0-0xca9].
+    // Without a frame World it reads 0 [DESIGN].
     if (World* w = h.frame_world(c.flight.pools); w && bolt_state(*w).pending != 0) h.bolt_frame(1);
     h.sound_frame();  // seg7:0xcaf
     if (g.wave_kind == 6) h.seg12_4d8e();
@@ -707,7 +706,7 @@ void wave_frame(UpdateCtx& c) {
     // != 0 skips both [BYTES seg7:0xd98-0xdac]; otherwise, DGROUP:0x951a != 0 included
     // (seg7:0xd9d jumps to seg7:0xdaf), the tick path seg7:0xdaf-0x117d (player_tick.h): the
     // tick once ship dword +0x156 has passed, whose seg13:0x6716 redraws the player every
-    // 1500 ms and so shows a cloaked ship's ghost at rest (M4 s8 TICK, compare D-3).
+    // 1500 ms and so shows a cloaked ship's ghost at rest.
     const ShipRecord& ps = c.flight.ships[static_cast<std::size_t>(g.player)];
     if ((f.player_redraw != 0 || f.dg_588 != 0 || ps.no_turn != 0) && g.autopilot == 0) {
         if (g.shake_vx == 0) h.player_sprite();  // seg7:0xda9
@@ -719,8 +718,8 @@ void wave_frame(UpdateCtx& c) {
 }
 
 // seg7:0x1d0c [BYTES seg7:0x1d1b-0x1f2c], docs/re/world.md "Ship entry (seg7:0x1d0c)". The entry
-// moves the player from the set-up's gate centre to the post [BYTES seg7:0x1dd0 seg9:0x6320]
-// (M3 s3 fixer, C033-C036); the start heading stays [OPEN Start heading].
+// moves the player from the set-up's gate centre to the post [BYTES seg7:0x1dd0 seg9:0x6320];
+// the start heading stays [OPEN Start heading].
 void ship_entry(UpdateCtx& c) {
     WaveGlobals& g = c.flight.g;
     FrameGlobals& f = c.f;
@@ -731,7 +730,7 @@ void ship_entry(UpdateCtx& c) {
         if (!(si.entry_time.get() < g.now)) continue;  // [BYTES seg7:0x1efe-0x1f16]
         const std::int16_t kind = c.flight.host.design_kind(si.design_index);  // DGROUP:0x970a
         // When ship i waits off-world, only the first later waiting ship gets now + 5000: the
-        // store falls through out of the j loop (M3 s3 fixer, C036) [BYTES seg7:0x1d4c seg7:0x1d57
+        // store falls through out of the j loop [BYTES seg7:0x1d4c seg7:0x1d57
         // seg7:0x1d70 seg7:0x1d78].
         for (int j = i + 1; j <= g.last_ship && j < kShipCount; ++j) {
             if (c.flight.ship_obj(i).state == 100 && c.flight.ship_obj(j).state == 100) {
@@ -766,7 +765,7 @@ void ship_entry(UpdateCtx& c) {
             vi.shake = g.shake_vx;
             vi.wave_kind = g.wave_kind;
             vi.race_over = g.race_over;
-            vi.world = c.host.frame_world(pools);  // the pan's words (M5 s3 integrate)
+            vi.world = c.host.frame_world(pools);  // the pan's words
             vi.shift = vi.world ? &linked_shift_host(*vi.world) : nullptr;
             vi.frame = &g;
             vi.now = g.now;
@@ -779,8 +778,7 @@ void ship_entry(UpdateCtx& c) {
             if (c.flight.ship_obj(j).state == 100 && c.flight.ships[static_cast<std::size_t>(j)].alive != 0)
                 f.entry_pending = 1;
         if (f.entry_pending == 0 && g.wave_kind == 7) {  // [BYTES seg7:0x1ebb-0x1ec9]
-            // DGROUP:0x668a is gate 0's speed word World::gate[0].speed, its one copy (M3 s4 DRAW,
-            // s4 fixer review L6).
+            // DGROUP:0x668a is gate 0's speed word World::gate[0].speed, its one copy.
             if (World* w = c.host.frame_world(pools)) w->gate[0].speed = 1;
         }
         if ((f.race != 0 || f.duel != 0) && i != g.player) c.host.watch_key();  // [BYTES seg7:0x1ecf-0x1eee]
@@ -875,8 +873,8 @@ void move_rocks(UpdateCtx& c) {
     }
 }
 
-// ---- seg12:0x1776, seg12:0x1f7a (work/analysis/m3/s4-draw.md 1) (M3 s4 DRAW); seg12:0x633e is
-// hazard_blocks.h move_hazard_pool (M5 s6)
+// ---- seg12:0x1776, seg12:0x1f7a (work/analysis/m3/s4-draw.md 1); seg12:0x633e is
+// hazard_blocks.h move_hazard_pool
 
 namespace {
 
@@ -1138,7 +1136,7 @@ std::uint16_t gate_test(UpdateCtx& c, World& w, int p) {
         o.vy = 0;
         // The hand-off runs when the gate stands, or closes (speed < 0) with the beam within 16
         // of 480 wide: seg9:0x88ba is abs, its argument beam.r - beam.l - 0x1e0
-        // [BYTES seg12:0x216e-0x218c] (M3 s4 fixer, review M1).
+        // [BYTES seg12:0x216e-0x218c].
         const std::int16_t sp = gate.speed;
         const std::int16_t off = sub16(sub16(gate.beam.r, gate.beam.l), 0x1e0);
         const std::int16_t aoff = off < 0 ? sub16(0, off) : off;

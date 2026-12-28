@@ -1,7 +1,7 @@
 // The gate exit seg12:0x2288 with its vanish (seg7:0x13b2 mode 1, seg7:0x158e, the end
 // seg7:0x17dc-0x1a02), the 800 award's search, the tick's deadline block seg7:0x5ce-0x707,
 // seg9:0x6bc2 / seg9:0x6cc4 and seg9:0x2828's remaining icons (src/world/gate_exit.h,
-// wave_end.h) (M4 s1 END).
+// wave_end.h).
 #include "doctest.h"
 
 #include <string>
@@ -357,8 +357,8 @@ TEST_CASE("seg9:0x2cdb: the wave end writes credit / 10 and resources into the r
 }
 
 TEST_CASE("seg9:0x2b5d: the wave end writes the damaged ship into the roster [ORACLE core-0001 core-0003]") {
-    // The user's bug of M4 s3: wave 2 came back with full systems, ammo and fuel. The wave end
-    // must run roster_from_ship for the ship (M4 s3 fixer, review H4).
+    // The user's bug: wave 2 came back with full systems, ammo and fuel. The wave end
+    // must run roster_from_ship for the ship.
     EndFixture f;
     f.w.roster.resize(1);
     ShipRecord& s = f.w.ships[0];

@@ -33,8 +33,8 @@ TEST_CASE("scheduler: the pace of each screen state") {
     for (int s : {2, 3, 5, 7, 8, 9}) CHECK(pace_for_state(s) == Pace::kScreen);
     CHECK(pace_for_state(4) == Pace::kNone);
     // State 6: one pace for every phase of the visit, seg7:0x2206's 72 Hz or its 32 Hz slow
-    // phase, and the wave rate under the gate (ADR 0001 decisions 2 and 8, ruling R1 of M4
-    // stage 6) [BYTES seg7:0x18f seg7:0x2241-0x2267].
+    // phase, and the wave rate under the gate (ADR 0001 decisions 2 and 8)
+    // [BYTES seg7:0x18f seg7:0x2241-0x2267].
     CHECK(pace_for_state(6) == Pace::kScreen);
     CHECK(pace_for_state(6, {false, false}) == Pace::kScreen);
     CHECK(pace_for_state(6, {false, true}) == Pace::kScreen32);

@@ -26,7 +26,7 @@ namespace is::fmt {
 
 constexpr int kIconCell = 32;  // the original's cell, whatever SM_CXICON says [BYTES seg9:0x1d2]
 // The largest icon member side the reader decodes: an icon directory entry holds the size in a
-// byte (0 for 256) [REF Win32 SDK ICONDIRENTRY] [DESIGN ADR 0012] (M3 s1 fixer).
+// byte (0 for 256) [REF Win32 SDK ICONDIRENTRY] [DESIGN ADR 0012].
 constexpr int kMaxIconSide = 256;
 
 // A 32x32 cell, top-down, 0xFFRRGGBB per pixel (to_bgra's layout; always opaque, since the
@@ -46,7 +46,7 @@ public:
     // A random-access read of `n` bytes at `offset` into `out`; false when they are not there.
     using ReadAt = std::function<bool(std::uint64_t offset, std::size_t n, std::uint8_t* out)>;
     // The module of a file of `size` bytes, read through `read_at` without reading it whole
-    // [DESIGN ADR 0012 decision 5] (M3 s1 fixer): the MZ header and the signature at e_lfanew;
+    // [DESIGN ADR 0012 decision 5]: the MZ header and the signature at e_lfanew;
     // for a PE image the headers and section table (at most kMaxPeHeaders bytes) and the raw
     // data of the section that holds the resource directory (at most kMaxPeResources bytes; the
     // other sections are left out, so a resource outside it gives no cell); an NE module of at
@@ -68,7 +68,7 @@ public:
     int count() const;
     // ExtractIcon(path, index) drawn over black. From the group's members that decode (1, 4, 8,
     // 24 and 32 bpp DIBs of at most kMaxIconSide pixels a side, ranked by their headers and only
-    // the chosen one decoded (M3 s1 fixer) [DESIGN ADR 0012]; PNG members are skipped [OPEN])
+    // the chosen one decoded [DESIGN ADR 0012]; PNG members are skipped [OPEN])
     // it takes the size nearest 32x32 (sum
     // of the width and height differences; the larger on a tie), then the highest depth not
     // above display_bpp, else the lowest above it, then the first in group order [DESIGN ADR

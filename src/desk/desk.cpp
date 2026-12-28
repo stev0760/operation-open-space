@@ -166,8 +166,7 @@ std::string Desk::monitor_text() {
         // ".sav" and returns before the mission text when it does not open; seg15:0x54af reads
         // the header without testing the read, and the lines are strings 3000, 3001 and 3031
         // (briefing/save_text.h desk_progress; formats.md "The desk monitor"; shell.md item 7)
-        // [BYTES seg15:0x53e2-0x5405 seg15:0x5449 seg15:0x54af seg15:0x54b7 seg15:0x5601-0x562c]
-        // (M4 s4 fixer B: save.md DIFFERENT 3).
+        // [BYTES seg15:0x53e2-0x5405 seg15:0x5449 seg15:0x54af seg15:0x54b7 seg15:0x5601-0x562c].
         std::optional<std::vector<std::uint8_t>> header = host_.saved_header(restore);
         if (!header) return {};
         // A file shorter than the header leaves the rest of the buffer as it was [OPEN
@@ -205,7 +204,7 @@ bool Desk::frame(Tick now) {
         const Tick t = host_.now() + 1460;
         host_.pump_until(t - 400);
         // seg15:0x482e from the play height and the client height (gfx/pad.h) [BYTES
-        // seg15:0x483d-0x4975] (M4 s6 PAD, binding 2).
+        // seg15:0x483d-0x4975].
         const gfx::PadGeometry pg = gfx::pad_geometry(play_h_, H_);
         pad_w_ = pg.pw;
         pad_c_ = pg.pc;
@@ -398,7 +397,7 @@ bool Desk::rise(bool first) {
     }
     if (!rise_alive_) return false;
     // The blit at the current offset, then the update, on the first call too (s6-pad-verify.md
-    // claim 60) [BYTES seg15:0x51ed-0x520d seg15:0x5212-0x5238] (M4 s6 PAD, binding 3).
+    // claim 60) [BYTES seg15:0x51ed-0x520d seg15:0x5212-0x5238].
     canvas_.rise(pad_w_, pad_c_ + 52, s4_, W_ / 2 - pad_w_ / 2, H_ - s4_ - 0x43 + rise_off_);
     if (rise_off_ <= 5) {
         ++step_;
@@ -420,7 +419,7 @@ std::array<ShipFrame, kShipFrames> ship_frames(int s) {
         w -= step;
         const int p = i <= 9 ? 101 - 6 * i : 41 + 13 * (i - 10);
         y += out[i - 1].h;
-        // The 16-bit product before the divide (verified claim 42) (M4 s6 PAD, binding 4).
+        // The 16-bit product before the divide (verified claim 42).
         out[i] = {w, static_cast<std::int16_t>(w * p) / 100, y};
     }
     return out;
@@ -526,7 +525,7 @@ int Desk::launch(int arg) {
         // seg15:0x606), seg10:0x754a(0x4c, 0, 0, 0) at seg15:0x613, the CRT flash seg15:0x84b0,
         // silent at step 7 (seg15:0x84bf), the second restore (seg15:0x725) and the 1460 ms
         // GetCurrentTime pump-wait (seg15:0x72a-0x74f). core-0007 shows the ship gone 20 ms after
-        // 0x4c and step 8 1.478 s after it (compare item 2) [BYTES seg15:0x5c4-0x613 seg15:0x6c3-0x6db
+        // 0x4c and step 8 1.478 s after it [BYTES seg15:0x5c4-0x613 seg15:0x6c3-0x6db
         // seg15:0x725-0x74f] [ORACLE core-0007].
         const int x = monitor_.l + 29, y = monitor_.t + 29, w = monitor_.w() - 58, h = screen_h_ - 58;
         canvas_.scene_to_screen(x, y, w, h);

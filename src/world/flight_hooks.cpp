@@ -2,7 +2,7 @@
 //
 // The frame hook of state 1 runs, in the original's order, the wave pass (update.h wave_pass)
 // and the wave frame (wave_frame) on the pass that precedes each due frame [DESIGN ADR 0001].
-// The previous state-1 frame hook (the briefing's stand-in, which calls M7's seg10:0x7b48) runs
+// The previous state-1 frame hook (the briefing's stand-in, which calls seg10:0x7b48) runs
 // at the frame's seg7:0xcaf, where the original calls seg10:0x7b48.
 #ifdef _WIN32
 #include "world/flight_hooks.h"
@@ -92,14 +92,14 @@ void sync_in(FlightRuntime& r, shell::GameState& s) {
     gl.demons_gate = w.handover.demons_gate;
     gl.amb_state = w.amb_state;
     // DGROUP:0x952e, 0x9e5b and 0x6da8: the ambulance's words (ambulance.h), copied in as
-    // DGROUP:0x9e49 is (M4 s3 fixer, review H2) [DESIGN].
+    // DGROUP:0x9e49 is [DESIGN].
     gl.served_ship = w.served_ship;
     gl.served_alive = ambulance_state(current()).served_alive;
     r.f.reentry_due = ambulance_state(current()).reentry_due;
     gl.race_started = static_cast<std::uint8_t>(w.race_started);
     gl.crowding = w.crowding;
     // DGROUP:0x951a: the World's word is the one copy; seg11:0xaece and the pan write both
-    // (shift.h, view.h) [DESIGN] (M5 s3 integrate, ENTRY binding 6).
+    // (shift.h, view.h) [DESIGN].
     gl.autopilot = w.autopilot;
     gl.game_frames = w.frames;
     gl.burst_count = w.burst_count;
@@ -108,7 +108,7 @@ void sync_in(FlightRuntime& r, shell::GameState& s) {
     r.f.tank_mover_on = w.tank_mover_on;
     r.f.entry_pending = w.entry_pending;
     r.f.info_mode = w.info_mode;
-    // DGROUP:0x95fc, the watch window's handle, which the HUD's window code holds (M5 s4 integrate).
+    // DGROUP:0x95fc, the watch window's handle, which the HUD's window code holds.
     r.f.watch_window = wave_links().watch_window && wave_links().watch_window() ? 1 : 0;
     r.view.play_w = w.W;
     r.view.play_h = w.H;
@@ -122,7 +122,7 @@ void sync_out(FlightRuntime& r) {
     w.entry_pending = r.f.entry_pending;
     w.info_mode = r.f.info_mode;
     w.play_mode = r.g.play_mode;
-    w.player_game = r.g.player_game;  // DGROUP:0x95bc: the think's hand-back writes 1 [BYTES seg4:0x4cc seg4:0x5d8] (M5 s5)
+    w.player_game = r.g.player_game;  // DGROUP:0x95bc: the think's hand-back writes 1 [BYTES seg4:0x4cc seg4:0x5d8]
 }
 
 }  // namespace
@@ -182,7 +182,7 @@ bool route_wave(shell::GameState& s, const shell::Input& in) {
     if (r.g.inner_demon != 0) return false;  // seg18:0xd4e [OPEN]
     // The WM_KEYDOWN, 0x99b and 0x99e keys, and WM_KEYUP for the cheat keys '1' ... '9' and F3
     // ... F9 (seg11:0x6d19-0x6d69): key_message returns kNotMine for every other key-up, so ESC,
-    // Enter, Z, CAPS and P go on to the previous route_input (M5 s4 integrate, KEYS binding 1).
+    // Enter, Z, CAPS and P go on to the previous route_input.
     if (in.msg != kWmKeyDown && in.msg != kWmKeyUp && in.msg != kMsgAltKey && in.msg != kMsgCtrlKey) return false;
     if (!r.settings_read) read_settings(r);
     std::uint16_t key = static_cast<std::uint16_t>(in.wparam);
@@ -192,7 +192,7 @@ bool route_wave(shell::GameState& s, const shell::Input& in) {
     const std::uint32_t lockout = w.ships[static_cast<std::size_t>(p)].lockout.get();
     const std::int16_t pstate = w.pools.records(w.roles.ships) > p ? w.pools.rec(w.roles.ships, p).state : 0;
     r.g.now = s.now();
-    if (r.zoom) r.ks.zoom = r.zoom();  // DGROUP:0xa6c is the radar's (M3 s2 fixer)
+    if (r.zoom) r.ks.zoom = r.zoom();  // DGROUP:0xa6c is the radar's
     const KeyResult res = key_message(current(), in.msg, key, r.g, lockout, pstate, r.keys.down(kVkControl),
                                       r.keys.down(kVkMenu), r.ks, r.a());
     return res != KeyResult::kNotMine;  // the others go on (the shell logs them)
@@ -202,9 +202,9 @@ bool route_wave(shell::GameState& s, const shell::Input& in) {
 
 // seg10:0x754a's mode-1, mode-2 and mode-3 points (sound.md "INSPACE wrappers" step 3): object
 // words +4, +6 of record b of pool a; shot slot b's world head (+0x30, +0x48) + 12·row, row 1
-// when the slot's word +0x84 (barrel 0 alive) is 0, else row 0 (shots.h) (M4 s2 fixer); and the
+// when the slot's word +0x84 (barrel 0 alive) is 0, else row 0 (shots.h); and the
 // dword DGROUP:0x5144 (effects.h EffectState::sound_x). Step 4's seg8:0x29ea is the flight
-// view's (M4 s1 fixer, review M14) [BYTES seg10:0x76d9-0x775c seg10:0x778b].
+// view's [BYTES seg10:0x76d9-0x775c seg10:0x778b].
 bool sound_source(int mode, int a, int b, int& x, int& y) {
     const World* w = rt().world;
     if (!w) return false;
@@ -246,7 +246,7 @@ void bind_flight_world(World* w) {
     else
         g.sound->set_world_source(nullptr, nullptr, -1);
     // seg10:0x7896's player point, the Size wrap's centre and Size, and the activity rectangles
-    // (audio/wave_view.h; M4 s8 sound track) [BYTES seg10:0x78d0-0x78e0 seg10:0x77e0-0x781d
+    // (audio/wave_view.h) [BYTES seg10:0x78d0-0x78e0 seg10:0x77e0-0x781d
     // seg10:0x7914-0x792b].
     if (w)
         g.sound->set_wave_view([](audio::WaveView& v) {
@@ -324,7 +324,7 @@ void recentre_view(World& w) {
     vi.shake = r.g.shake_vx;
     vi.wave_kind = w.kind;
     vi.race_over = r.g.race_over;
-    // The pan's words (shift.h, view.h pan_view) (M5 s3 integrate, ENTRY binding 4).
+    // The pan's words (shift.h, view.h pan_view).
     vi.world = &w;
     vi.shift = &linked_shift_host(w);
     vi.frame = &r.g;
@@ -357,17 +357,17 @@ void install_flight_hooks(App& app) {
     using namespace is::world;
     auto& h = app.game.hooks();
     FlightRuntime& r = rt();
-    r.default_host.world = &current();  // the frame's own drawing reads this World (update.h, M3 s4 DRAW)
+    r.default_host.world = &current();  // the frame's own drawing reads this World (update.h)
     r.default_host.prev_frame = h.frame[shell::kWave];
     bind_missile_links();
-    bind_tether_links();     // M4 s7 TETHER
-    bind_lightning_links();  // M4 s7 RING
-    // The program's pool-5 tables for the set-up's seg9:0x6624 (fuel_balls.h) (M4 s7 FUEL).
+    bind_tether_links();
+    bind_lightning_links();
+    // The program's pool-5 tables for the set-up's seg9:0x6624 (fuel_balls.h).
     set_pool5_tables(current(), []() -> CollideGlobals* { return &rt().h().collide_globals(); });
     bind_effect_links();
-    bind_pilot_links();   // M5 s3 integrate
-    bind_callin_links();  // M5 s3 integrate
-    bind_law_links();     // M5 s4 integrate
+    bind_pilot_links();
+    bind_callin_links();
+    bind_law_links();
     h.frame[shell::kWave] = [](shell::GameState& s) {
         rt().default_host.state = &s;
         wave_hook(s);

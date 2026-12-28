@@ -1,8 +1,8 @@
 // The icon mover's helpers (src/world/icon_effects.h) and their pictures (src/hud/icon_images.h)
-// (M4 stage 5, track ICONS; work/analysis/m4/s5-icons.md sections 1 and 4 with
+// (work/analysis/m4/s5-icons.md sections 1 and 4 with
 // s5-icons-verify.md): the melt and the burn through the mover, the drip columns, the burnt-out
 // end, the pool-5 FIREBALL and SNOWBALL cases, the overlay, the backup and the briefing's crack
-// loop seg9:0x5d70 (triage M-3).
+// loop seg9:0x5d70.
 #include <array>
 #include <cstdint>
 #include <map>

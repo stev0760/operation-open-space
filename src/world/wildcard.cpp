@@ -1,6 +1,5 @@
 // WILDCARD DEFENSE (wildcard.h). Ported from the listing of seg11:0x9078 (isre asm, INSPACE.EXE
-// seg11) with work/analysis/m4/s7-fuel.md section 5 and s7-fuel-verify.md. M4 stage 7, track
-// FUEL.
+// seg11) with work/analysis/m4/s7-fuel.md section 5 and s7-fuel-verify.md.
 #include "world/wildcard.h"
 #include "world/pilot.h"
 

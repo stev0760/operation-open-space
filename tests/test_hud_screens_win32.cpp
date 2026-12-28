@@ -1,8 +1,8 @@
-// M4 stage 1 SCREENS on GDI (Wine in CTest), with the original's files (IS_ORIGINAL_DIR): the
+// GDI (Wine in CTest), with the original's files (IS_ORIGINAL_DIR): the
 // message display, the debriefing box and the GAME OVER screen drawn at 1024 x 768 and compared
 // pixel by pixel with the oracle's core-0001 screenshots (work/oracle/core-0001). The comparison
 // reports the differing pixels per region; it does not require a match (the wave's palette and
-// the parts other tracks draw differ) [DESIGN].
+// the parts drawn elsewhere differ) [DESIGN].
 #ifdef _WIN32
 #include <windows.h>
 

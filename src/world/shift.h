@@ -1,6 +1,6 @@
 // Perspective shifting (docs/re/ships.md "Perspective shifting"; work/analysis/m5/s3-roster.md 4
 // with s3-roster-verify.md, whose correction 61 wins: the roster indices are not exchanged; the
-// listing read again for the port, M5 stage 3 part B, track ENTRY): WM_KEYUP 'P' latches
+// listing read again for the port): WM_KEYUP 'P' latches
 // DGROUP:0x1032 (seg11:0x6dc4), the wave pass's seg7:0x7d5 calls seg11:0xaece, which makes the
 // next live, in-play ship of the player's design team the player's ship DGROUP:0x9646 and starts
 // the pan of the view (seg8:0x65-0x248, view.h ViewInputs::pan). Portable, no Win32: the HUD and

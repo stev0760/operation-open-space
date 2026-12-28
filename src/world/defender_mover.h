@@ -1,4 +1,3 @@
-// owner: M5 stage 5 track MOVER.
 // The pool-2 mover seg8:0x8256 and the defenders' shot seg8:0x90fa (docs/re/defenders.md section
 // 3; work/analysis/m5/s5-defenders.md "Port plan" items 4 and 6 with s5-defenders-verify.md,
 // whose Omissions O2, O3, O4, O5 and O11 win where the two differ): the head (the steering tick
@@ -9,8 +8,8 @@
 // spin frames, the aim, the steering, the draw, the shot, the return to state 10, the integration
 // and contact site 1), the draw of both paths, the shot and the reversal word's clear.
 //
-// The entry is track LIFE's world::Defender (defenders.h); the entry's other routines (the
-// launch, on_damage, the target change seg8:0x9028) are LIFE's. 16-bit arithmetic as the
+// The entry is world::Defender (defenders.h); the entry's other routines (the
+// launch, on_damage, the target change seg8:0x9028) are defenders.h's too. 16-bit arithmetic as the
 // original's (ADR 0013 decision 7): every product, sum and quotient keeps the width the listing
 // gives it, the 32-bit RTL products and divisions (seg5:0x314, seg5:0x110) included. rand():
 // one rand() % 6 per entry in state 15 on a frame with DGROUP:0xb6a = 4 and DGROUP:0x9452 != 0

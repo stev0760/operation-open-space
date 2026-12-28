@@ -32,7 +32,7 @@ bool Mixer::play(int channel, PcmPtr wave, int plays, bool notify) {
     // WaveMix posts MM_WOM_DONE for a wave it clears from the queue (sound.md open questions).
     ch_[static_cast<std::size_t>(channel)] = Channel{std::move(wave), 0, std::max(plays, 0), notify};
     // A completion of the replaced wave that the engine has not taken yet would clear the new
-    // wave's record; the replaced wave's completion goes with it [DESIGN] (M7 s3 fixer).
+    // wave's record; the replaced wave's completion goes with it [DESIGN].
     done_.erase(std::remove(done_.begin(), done_.end(), channel), done_.end());
     return true;
 }
@@ -124,7 +124,7 @@ void Mixer::render_effects(std::int16_t* out, std::size_t frames, std::uint32_t 
         // The device volume scales the output linearly: 0xFFFF is unity. The Win32 docs say a
         // device may interpret waveOutSetVolume's words logarithmically [REF Microsoft
         // waveOutSetVolume], and how the original's devices mapped them is [OPEN]; linear is
-        // the port's choice until ADR 0011 records one (M7 fixer).
+        // the port's choice until ADR 0011 records one.
         out[2 * f] = static_cast<std::int16_t>(static_cast<std::int64_t>(held_) * left_ / 0xFFFF);
         out[2 * f + 1] = static_cast<std::int16_t>(static_cast<std::int64_t>(held_) * right_ / 0xFFFF);
     }

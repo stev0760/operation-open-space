@@ -18,13 +18,12 @@ GdiBlitter::GdiBlitter(World& w, gfx::Gfx& gfx) : w_(w), gfx_(gfx) { set_wave_bl
 GdiBlitter::~GdiBlitter() {
     if (wave_blitter(w_) == this) {
         set_wave_blitter(w_, nullptr);
-        // The brush and image ids of the World's wave_graphics are this Blitter's: none outlives it
-        // (M3 s4 fixer, review L4).
+        // The brush and image ids of the World's wave_graphics are this Blitter's: none outlives it.
         wave_graphics(w_) = WaveGraphics{};
-        tether_state(w_).pens = {};  // the rope pens' ids too (M4 s7 TETHER)
+        tether_state(w_).pens = {};  // the rope pens' ids too
     }
     // An owned brush may still be selected into the surface DC (the radar callbacks leave theirs
-    // selected, as the original does): a stock brush goes back first (M3 s2 fixer, review L2).
+    // selected, as the original does): a stock brush goes back first.
     // These selections span calls, so no guard holds them; they are undone here, before the
     // pools let go of their owned objects.
     if (HDC d = gfx::surface_dc(gfx_)) SelectObject(d, GetStockObject(WHITE_BRUSH));
@@ -32,7 +31,7 @@ GdiBlitter::~GdiBlitter() {
         if (img && gfx::surface_dc(*img)) SelectObject(gfx::surface_dc(*img), GetStockObject(WHITE_BRUSH));
     retired_brushes_.clear();
     brushes_.clear();  // deletes the owned brushes; the borrowed ones stay their owners'
-    // A created pen may still be selected: the stock black pen goes back first (M4 s7 TETHER).
+    // A created pen may still be selected: the stock black pen goes back first.
     if (HDC d = gfx::surface_dc(gfx_)) SelectObject(d, GetStockObject(BLACK_PEN));
     for (auto& [id, img] : images_)
         if (img && gfx::surface_dc(*img)) SelectObject(gfx::surface_dc(*img), GetStockObject(BLACK_PEN));
@@ -172,7 +171,7 @@ DcId GdiBlitter::create_image(int w, int h) {
 }
 
 // Surface::index8 and the indices row by row into its DIB section (stride (w + 3) & ~3); the
-// DIB section is the bitmap, so GDI sees the pixels at once [DESIGN ADR 0013] (M5 s1 SPRITE).
+// DIB section is the bitmap, so GDI sees the pixels at once [DESIGN ADR 0013].
 DcId GdiBlitter::create_image_from(int w, int h, const std::vector<std::uint8_t>& index) {
     if (w <= 0 || h <= 0) return kDcNone;
     auto s = std::make_shared<gfx::Surface>(gfx::Surface::index8(w, h));
@@ -191,7 +190,7 @@ DcId GdiBlitter::create_image_from(int w, int h, const std::vector<std::uint8_t>
 
 void GdiBlitter::delete_image(DcId id) { images_.erase(id); }
 
-// GetObject's bmWidth / bmHeight: the bound Surface's (M4 s8 SIZE-CORE) [BYTES seg10:0x63c8].
+// GetObject's bmWidth / bmHeight: the bound Surface's [BYTES seg10:0x63c8].
 bool GdiBlitter::image_size(DcId id, int& w, int& h) const {
     const std::shared_ptr<gfx::Surface> img = image(id);
     if (!img || img->empty()) return false;
@@ -201,7 +200,7 @@ bool GdiBlitter::image_size(DcId id, int& w, int& h) const {
 }
 
 // The bound Surface's pixels: an index bitmap's bits after GdiFlush, a monochrome bitmap's bits
-// as 0 (text colour DIBINDEX(0)) and 255 (background DIBINDEX(255)) (M4 s8 fixer, review M1).
+// as 0 (text colour DIBINDEX(0)) and 255 (background DIBINDEX(255)).
 bool GdiBlitter::read_index(DcId id, std::vector<std::uint8_t>& px, int& w, int& h) const {
     const std::shared_ptr<gfx::Surface> img = image(id);
     if (!img || img->empty()) return false;
@@ -220,7 +219,7 @@ bool GdiBlitter::read_index(DcId id, std::vector<std::uint8_t>& px, int& w, int&
 }
 
 // seg10:0x6ec6 -> ordinal 6 on the image behind `src` (Gfx::mask): a monochrome Surface in its
-// own DC (M4 s1 DEATH).
+// own DC.
 DcId GdiBlitter::create_mask(DcId src) {
     const std::shared_ptr<gfx::Surface> img = image(src);
     if (!img || img->empty()) return kDcNone;
@@ -294,7 +293,7 @@ BrushId GdiBlitter::create_pattern_brush(const std::uint8_t (&rows)[8]) {
     return id;
 }
 
-// --- Pens and lines (M4 s7 TETHER) -------------------------------------------------------------
+// --- Pens and lines -------------------------------------------------------------
 // CreatePen(style, width, c) with c through gfx::dc_colour, as create_solid_brush does (ADR
 // 0007): the ropes' RGB COLORREFs reach the 8-bit surface by its colour rule [BYTES
 // seg12:0x3289 seg10:0x4db2-0x4df3].

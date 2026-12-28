@@ -1,4 +1,3 @@
-// owner: M4 stage 3, track VISIT.
 // The landing scene of the ambulance visit on the ADR 0006 surface: world::VisitScreen with the
 // GDI calls of seg15:0x302e, seg15:0x3590 / seg15:0x374c (the descent), seg16:0x1f78 /
 // seg16:0x27ea / seg16:0x2144 (the panels, the monitors, the labels and the bars), seg16:0x2e3c
@@ -6,8 +5,8 @@
 // (the left monitor) and seg15:0x84b0 (the CRT flash). Every COLORREF goes through
 // gfx::dc_colour (ADR 0007). The pad ship (seg15:0x20ca, seg15:0x1eac), the jet's frames
 // (seg15:0x1a42) and flight (seg15:0x3caa), the pad (seg15:0x482e), the descent's drawing
-// (seg15:0x374c) and the pad's move (seg15:0x4c76) are M4 stage 6's (track PAD:
-// work/analysis/m4/s6-pad.md with s6-pad-verify.md, s6-scene.md section 3). Where the original's
+// (seg15:0x374c) and the pad's move (seg15:0x4c76) are read in
+// work/analysis/m4/s6-pad.md with s6-pad-verify.md and s6-scene.md section 3. Where the original's
 // pictures are read only in summary (the #6600 scene, the monitor face DGROUP:0x95a0) the port
 // draws a plain stand-in, tagged [OPEN] at each. Win32 only; the host build compiles an empty
 // translation unit.
@@ -61,7 +60,7 @@ public:
     void redraw(const world::VisitLayout& l, int phase, int saved_phase, bool left_on) override;
     void ship_on_pad(const world::VisitLayout& l, int x, int y, int s4, int strip_h) override;
     // seg15:0x4c76's drawing at `offset` without a first call (pad_move(l, 0, 0, offset, s4)); the
-    // visit calls pad_move with its first and down arguments (M4 s6 PAD, binding 8) [DESIGN].
+    // visit calls pad_move with its first and down arguments [DESIGN].
     void pad_strip(const world::VisitLayout& l, int offset, int s4) override;
     // seg15:0x4c76(first, down)'s drawing at DGROUP:0x181c = offset [BYTES seg15:0x4c76-0x52d8]: a
     // first upward call rebuilds the strip from the pad and the body image DGROUP:0x92b0
@@ -73,7 +72,7 @@ public:
     // 0x92b4 deleted and seg15:0x2a08's branch A from INI MainShip (main_ship_art) [BYTES
     // seg15:0x4c84-0x4cea] (verified claim 33 of s3-visit-verify.md); the 2000 ms is the visit's.
     void rebuild_ship() override;
-    // 4·trunc(bmHeight(DGROUP:0x92b0)/k) [BYTES seg15:0x4cec-0x4d1c] (review H1).
+    // 4·trunc(bmHeight(DGROUP:0x92b0)/k) [BYTES seg15:0x4cec-0x4d1c].
     int pad_s4(int roster_s4) override;
     void bar(int x, int y, int w, int h, int v) override;
     void monitor_begin(int font_h) override;
@@ -111,7 +110,7 @@ public:
     // The pictures state 6's launch reads (src/desk/gdi_desk.h GdiDesk::set_visit_pictures):
     // DGROUP:0x92b0, DGROUP:0x92b2 and the pad DGROUP:0x92a8.
     // With DGROUP:0x953f != 0 and DGROUP:0x9563 = 0 they carry ship_look() for seg15:0x2a08 branch
-    // B's common part (review H2) [BYTES seg15:0x2ca3-0x2cbe].
+    // B's common part [BYTES seg15:0x2ca3-0x2cbe].
     desk::LaunchPictures launch_pictures() const {
         desk::LaunchPictures p;
         p.body = body_;

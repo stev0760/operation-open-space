@@ -140,7 +140,7 @@ Env make_env(int x4, int x5) {
 
 // seg10:0x7f88: INI Size against DGROUP:0x9156 [BYTES seg10:0x7fa9 seg10:0x7fb1], on the
 // program's World with the program's RescaleHost (world/flight_hooks.h program_size_reread,
-// world/rescale.h size_reread) (M4 s8 integrate). The session's word follows the World's.
+// world/rescale.h size_reread). The session's word follows the World's.
 void size_reread() {
     world::program_size_reread();
     g.dialogs->session.size = world::current().size;
@@ -177,7 +177,7 @@ public:
         // The reader with ADR 0014 decisions 1, 2, 7 and 9 (save_game.h): step 1's id and date,
         // the file, the blocks into the World, g.nav->records() and the session, DGROUP:0x92e4 = 1
         // in both the session and the World (setup.cpp's new-game reset skips) [BYTES
-        // seg6:0x933f seg6:0x98c4] (M4 s3 SAVE).
+        // seg6:0x933f seg6:0x98c4].
         return program_restore(player);
     }
     void load_table() override {  // seg10:0x38e0 [BYTES seg10:0x38ff seg10:0x3963]
@@ -185,8 +185,7 @@ public:
             if (!g.store) return;
             g.dialogs->session.table = g.store->table5600().rows;
             g.dialogs->session.table_loaded = true;
-            // DGROUP:0x3824's one home (world/roster_build.h RosterWords::team_table) (M5 s3
-            // integrate).
+            // DGROUP:0x3824's one home (world/roster_build.h RosterWords::team_table).
             auto& t = world::roster_words(world::current()).team_table;
             for (std::size_t i = 0; i < 8; ++i)
                 for (std::size_t j = 0; j < 8; ++j) t[8 * i + j] = g.dialogs->session.table[i][j];
@@ -224,13 +223,13 @@ public:
         std::optional<std::string> name;
         if (GetVolumeInformationW(root, label, MAX_PATH + 1, nullptr, nullptr, nullptr, nullptr, 0))
             name = label_as_find_first(platform::narrow(label));
-        // The volume-label find-first's line, in the form of the Navigation walk's (M3 s1 fixer).
+        // The volume-label find-first's line, in the form of the Navigation walk's.
         app::log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
             (name ? "\"" + *name + "\"" : std::string("end")));
         return dialogs::drive_text(g.dialogs->session.drive, app::store_string(937), name);
     }
     void open_navigation() override {
-        sync_records_to_nav();  // the one byte store's counters into Navigation's view (M4 s3 SAVE)
+        sync_records_to_nav();  // the one byte store's counters into Navigation's view
         g.nav->attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
         g.nav->open(1, g.dialogs->session.drive);
     }
@@ -262,7 +261,7 @@ std::filesystem::path ship_dir() {
 }
 
 // DGROUP:0x9156 has one home, the World's (world.h World::size): the session's copy follows it,
-// so a save after Ctrl +/- writes the Size in force [BYTES seg6:0x8f32-0x8f38] (M4 s8 integrate).
+// so a save after Ctrl +/- writes the Size in force [BYTES seg6:0x8f32-0x8f38].
 Session& session() {
     g.dialogs->session.size = world::current().size;
     return g.dialogs->session;
@@ -304,7 +303,7 @@ int dialog(int cmd) {  // seg10:0x82a2
     if (r != 0) {  // [BYTES seg10:0x845b-0x8534]
         g.hud_dirty = false;  // DGROUP:0x8f64
         // DGROUP:0x104e, 0x104c and 0x951c = 0 on every accepted command (cheats.h CheatState,
-        // CollideGlobals::god_mode) [BYTES seg10:0x8503-0x850b] (M5 s4 integrate, KEYS binding 6).
+        // CollideGlobals::god_mode) [BYTES seg10:0x8503-0x850b].
         world::cheat_state(world::current()).wildcard_cheat = 0;
         world::collide_globals().god_mode = 0;
         world::cheat_state(world::current()).cheat_mode = 0;
@@ -381,17 +380,17 @@ void options_command() {
     };
     env.ini_changed = save_ini;
     env.reread = [](const audio::Settings& s) { g.sound->reread_settings(s); };
-    env.audio_ok = [](const audio::Settings& s) { g.sound->audio_ok(s); };  // (M7 s3 fixer)
+    env.audio_ok = [](const audio::Settings& s) { g.sound->audio_ok(s); };
     env.channels = [] { return g.sound->channels(); };                     // DGROUP:0x219e
     env.sound = [](int id) { is::sound::play_ispace(id); };
     // seg9:0x3906(DGROUP:0xaa4, 1) plays the track ISPACE.DLL stored while the music was off,
-    // outside INSPACE's wrapper [BYTES ISPACE.DLL seg9:0x220a seg9:0x2225] (M7 fixer).
+    // outside INSPACE's wrapper [BYTES ISPACE.DLL seg9:0x220a seg9:0x2225].
     env.music_restart = [] {
         app::log("Options: music restart seg9:0x3906(DGROUP:0xaa4, 1)");
         g.sound->music_restart_stored();
     };
     // DGROUP:0x227e as command 0 found it: 3 with a waveOut device, 0 without [DESIGN ADR 0011
-    // decision 2] (M7 fixer).
+    // decision 2].
     env.capability = g.sound->capability();
     // WinHelp(<Path><Language>_HELP.HLP, HELP_CONTEXT, 15): the port's manual window [DESIGN].
     env.help = [] { help::open_manual(15); };
@@ -469,12 +468,12 @@ void install_dialog_hooks(App& app) {
     // DGROUP:0x9156 and DGROUP:0x9150 = 4 - Size from the start-up's read, so the Restore before
     // any wave compares the saved Size with the INI's [BYTES seg6:0xaf8-0xb07 seg6:0x95b4]; a value
     // outside 0 ... 2 is refused and logged once, as the load's reread refuses it, and recorded
-    // for seg10:0x7f88's compare (world/rescale.h size_from_ini, ruling R2) [DESIGN ADR 0016
-    // decision 2] (M4 s8 integrate; M4 s8 fixer, review L3, M3).
+    // for seg10:0x7f88's compare (world/rescale.h size_from_ini) [DESIGN ADR 0016
+    // decision 2].
     const std::int16_t start_size =
         world::size_from_ini(world::current(), app.ini ? app.ini->get_int(settings::kGameSection, "Size", 1) : 1, "seg6:0xaf8");
     // The world's guard log (world.h guard_todo) has no sink before install_world_hooks, so the
-    // start-up's refusal is logged here (M4 s8 fixer: the L3 log line was lost).
+    // start-up's refusal is logged here.
     if (world::size_session(world::current()).refused)
         g.dialogs->flow_todos(
             "an INI Size outside 0 ... 2 (the port's tables would be indexed outside their storage): Size 1",
@@ -502,13 +501,12 @@ void install_dialog_hooks(App& app) {
     };
     // DGROUP:0x91f8 is the briefing's counter (briefing::wave), which seg9:0x5cca raises at each
     // briefing [BYTES seg9:0x5fbf]: Navigation in state 2 after a played wave reads it, arms the
-    // debriefing's deadline and keeps the game (M4 s1 fixer, review H7).
+    // debriefing's deadline and keeps the game.
     h.wave = [] { return briefing::wave(); };
     h.restored = [] { return g.dialogs->session.restored; };
-    // seg9:0x6cc4's DGROUP:0x92e4 = 0 [BYTES seg9:0x6ceb] in the game-start flow's copy (M4 s1
-    // fixer).
+    // seg9:0x6cc4's DGROUP:0x92e4 = 0 [BYTES seg9:0x6ceb] in the game-start flow's copy.
     world::wave_end_links().clear_restored = [] { g.dialogs->session.restored = 0; };
-    // LASTGAME at the wave end, seg6:0x885c(0, 0) [BYTES seg9:0x31f0] [DESIGN ADR 0014] (M4 s3 fixer).
+    // LASTGAME at the wave end, seg6:0x885c(0, 0) [BYTES seg9:0x31f0] [DESIGN ADR 0014].
     world::wave_end_links().save_lastgame = [] { program_save_lastgame(); };
     h.play_mode = [] { return g.play_mode; };
     h.player = [] { return player(); };
@@ -519,19 +517,19 @@ void install_dialog_hooks(App& app) {
     };
     // Enter hands the directory DGROUP:0x38c8 and the wave DGROUP:0x91f8 to the briefing.
     // The wave reached the briefing when the game-start flow wrote it (the restore, the new
-    // game's clear) (M4 s1 fixer).
+    // game's clear).
     h.entered = [](const std::string& dir) {
-        sync_records_from_nav();  // Enter's record into the one byte store (M4 s3 SAVE)
+        sync_records_from_nav();  // Enter's record into the one byte store
         briefing::set_selection(dir);
     };
     // seg2:0x190a(5, 0): the main window's command 0xcb runs it (shell::command_table) [DESIGN].
     h.help = [] { post(WM_COMMAND, 0xcb, 0); };
     h.torn_down = [] { return g.torn_down; };
-    h.reset_sounds = [] {  // seg10:0x7db8 (M7 s3 fixer)
+    h.reset_sounds = [] {  // seg10:0x7db8
         g.sound->reset_slots();
         app::log("sound reset: ISPACE ordinal 7 command 2 (seg10:0x7db8)");
     };
-    // M3 s1 fixer: the edition DGROUP:0x920c (shell.md "Editions"), the asset store (FLDR, FILES,
+    // The edition DGROUP:0x920c (shell.md "Editions"), the asset store (FLDR, FILES,
     // GROUP_ICON 105-107) and the DEMO/PLAY command line and DemoType, from one source shared with
     // EnterHost below [BYTES seg6:0x3c43 seg6:0x3c4c].
     h.edition = [] { return g.edition.edition; };
@@ -570,13 +568,13 @@ void install_dialog_hooks(App& app) {
     };
     // seg6:0x1c72(1) from the debriefing's deadline (seg7:0x3ac) and the other callers.
     g.game.hooks().open_navigation = [](shell::GameState&) {
-        sync_records_to_nav();  // (M4 s3 SAVE)
+        sync_records_to_nav();
         g.nav->attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
         g.nav->open(1, g.dialogs->session.drive);
     };
-    // State 5's score list, .ded save and table (save_game_win32.h, M4 s3 SAVE).
+    // State 5's score list, .ded save and table (save_game_win32.h).
     install_high_scores();
-    // The Ambulance Options dialog of state 6 (M4 s3 VISIT).
+    // The Ambulance Options dialog of state 6.
     hud::visit_program().options_dialog = [](AmbulanceEnv& a) { return run_ambulance_options(a); };
 }
 

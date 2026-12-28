@@ -16,7 +16,7 @@ namespace is::hud {
 
 // What other modules provide. An empty slot gives hud::Host's default.
 struct Links {
-    // The wave's flags (the set-up, implementer A; the world, B and F).
+    // The wave's flags (the set-up's and the world's).
     std::function<bool()> race;        // DGROUP:0x94e
     std::function<bool()> inner_demon;  // DGROUP:0x9130
     std::function<bool()> autopilot;   // DGROUP:0x951a
@@ -57,7 +57,7 @@ struct Links {
     std::function<int()> ships_in_use;                         // DGROUP:0x9422
     std::function<bool()> watch_window;                        // DGROUP:0x95fc
     std::function<void()> draw_mark2;
-    // The state-1 screen of seg11:0x15b9 and the radar (implementer D).
+    // The state-1 screen of seg11:0x15b9 and the radar.
     std::function<void()> demo_mark, pin_player, draw_player, command_line_changed, draw_command_line, radar;
     std::function<void()> radar_centre;  // seg11:0xb0c-0xb1f (Radar::set_centre)
     // The radar's zoom (src/hud/radar.h): 600 - DGROUP:0xa6c for SetScrollPos, and the
@@ -68,17 +68,17 @@ struct Links {
     // SetScrollPos(600 - zoom) and the radar [BYTES seg11:0x7233-0x7247].
     std::function<void(std::int32_t)> zoom_changed;
 
-    // ---- M4 stage 2, track DISPLAY: what the other tracks of the stage own. An empty slot
+    // ---- What other parts of the port own. An empty slot
     // keeps the default named at each.
     // seg11:0xac86, the weapon system, for WM_KEYUP VK_RETURN / 'Z' in Action mode and the
-    // WILDCARD's WM_KEYDOWN (MISSILE's fire_weapon_system) [BYTES seg11:0x6e11 seg11:0x6f6e];
+    // WILDCARD's WM_KEYDOWN (world::fire_weapon_system) [BYTES seg11:0x6e11 seg11:0x6f6e];
     // empty: logged once.
     std::function<void()> weapon_system;
-    // W(w)-4, the image slot seg10:0x533a gave weapon w (MISSILE's mutable word); empty or -1:
+    // W(w)-4, the image slot seg10:0x533a gave weapon w (the mutable word); empty or -1:
     // the HUD renders the sheet itself (weapon_panel_win32.cpp weapon_sheet) [DESIGN, duplicate].
     std::function<int(int w)> weapon_sheet_slot;
     // The capture's words for message 0x55 / 0x56: DGROUP:0x9604 (the value in hundredths) and
-    // DGROUP:0x9602 (the defenders), CAPTURE's; empty: 0.
+    // DGROUP:0x9602 (the defenders); empty: 0.
     std::function<int()> capture_value, capture_defenders;
     // seg13:0x218a(design word DGROUP:0x970a of ship rec): the team name of message 0x6f (M5);
     // empty: "" [OPEN].

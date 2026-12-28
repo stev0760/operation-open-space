@@ -207,7 +207,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         // slots"); a dead record (+0x18 != 0) shows the cell at 6·gap + 5·size, y gap, a live one
         // the source x of record 0's +0x10 with its own +0x12; the extent is halved (idiv 2).
         // Then seg13:0x5dcf (seg13:0x371c = 0 here, tested above) and seg13:0x5f1e-0x5f46 /
-        // seg13:0x6070-0x6074 lead every pool-7 call to the draw at seg13:0x6096 (M4 s1 SCREENS).
+        // seg13:0x6070-0x6074 lead every pool-7 call to the draw at seg13:0x6096.
         c.slot = 5;
         if (in.obj.state != 0) {
             c.sx = lo16(lo16(gap * 6) + lo16(size * 5));
@@ -246,7 +246,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         c.picture = true;
         return c;
     }
-    if (in.pool == 2 || in.pool == 9) {  // seg13:0x5c22 cases 2 and 9 (hud/defender_draw.h) (M5 s5)
+    if (in.pool == 2 || in.pool == 9) {  // seg13:0x5c22 cases 2 and 9 (hud/defender_draw.h)
         const PoolPicture q = plan_pool_picture(in, in.def_state, in.colour_offset);
         c.picture = c.pool_picture = q.picture;
         c.slot = q.slot;
@@ -256,7 +256,7 @@ CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
         c.brush = q.brush;
         return c;
     }
-    if (in.pool == kHazardPool) {  // seg13:0x5c22 case 8 (M5 s6 IMAGES)
+    if (in.pool == kHazardPool) {  // seg13:0x5c22 case 8
         plan_hazard_picture(in, c);
         return c;
     }

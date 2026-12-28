@@ -574,7 +574,7 @@ TEST_CASE("audio: any PCM WAV converts to 8-bit 11,025 Hz mono") {
     CHECK(a::to_effect_pcm(f.data(), 10) == nullptr);
 }
 
-// M7 fixer: ordinal 9 returns 0 while the slot stays empty after the loader, before the
+// Ordinal 9 returns 0 while the slot stays empty after the loader, before the
 // admission can stop anything [BYTES ISPACE.DLL seg9:0xe37-0xe68].
 TEST_CASE("audio: an effect refused by the loader stops no voice") {
     a::Settings nf = defaults();
@@ -591,7 +591,7 @@ TEST_CASE("audio: an effect refused by the loader stops no voice") {
     CHECK(e.busy_until() == busy);
 }
 
-// M7 fixer: Audio OK's seg9:0x4e0(1, 0) rebuilds the session whatever the reference count
+// Audio OK's seg9:0x4e0(1, 0) rebuilds the session whatever the reference count
 // [BYTES ISPACE.DLL seg9:0x3547 seg9:0x3582].
 TEST_CASE("audio: Audio OK opens a session after a start with SoundSystem 0") {
     a::Settings s0 = defaults();
@@ -607,7 +607,7 @@ TEST_CASE("audio: Audio OK opens a session after a start with SoundSystem 0") {
     CHECK(rig.eng.ordinal9(0x13, {-6000, -6000}, 0, 1, 1, 640, 480, 100) == 1);
 }
 
-// M7 s3 fixer: Options OK's 0 -> 3 re-runs the INI reader only; no session opens and the
+// Options OK's 0 -> 3 re-runs the INI reader only; no session opens and the
 // effects stay silent [ORACLE sound-0002]. Audio OK with no selection writes MixChannels 0,
 // which equals the session count 0 and reopens nothing [BYTES ISPACE.DLL seg9:0x3547].
 TEST_CASE("audio: a 0 -> 3 switch in Options leaves the effects silent") {
@@ -627,7 +627,7 @@ TEST_CASE("audio: a 0 -> 3 switch in Options leaves the effects silent") {
     CHECK(rig.eng.ordinal9(0x13, {-6000, -6000}, 0, 1, 1, 640, 480, 200) == 0);
 }
 
-// M7 s3 fixer: the channel step compares with the session's count, not the INI's value, and
+// The channel step compares with the session's count, not the INI's value, and
 // only Audio OK runs it [BYTES ISPACE.DLL seg9:0x3547 seg9:0x354a].
 TEST_CASE("audio: only Audio OK reopens the session, against the session count") {
     Rig rig;  // MixChannels 4
@@ -642,7 +642,7 @@ TEST_CASE("audio: only Audio OK reopens the session, against the session count")
     CHECK(rig.eng.channels() == 2);
 }
 
-// M7 s3 fixer: a custom WAV (id -1) that cannot be read plays nothing, not slot 0x11, which
+// A custom WAV (id -1) that cannot be read plays nothing, not slot 0x11, which
 // only books it [BYTES ISPACE.DLL seg9:0xc72 seg9:0x1333 seg9:0x1367].
 TEST_CASE("audio: a missing custom WAV plays nothing") {
     Rig rig;
@@ -651,7 +651,7 @@ TEST_CASE("audio: a missing custom WAV plays nothing") {
     CHECK_FALSE(rig.mixer.busy(0));
 }
 
-// M7 s3 fixer: a completion still waiting for the engine does not clear the record of the
+// A completion still waiting for the engine does not clear the record of the
 // wave that replaced it on the same channel.
 TEST_CASE("audio: a stale completion does not clear the next wave's record") {
     a::Mixer m;

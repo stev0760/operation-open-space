@@ -57,7 +57,7 @@ void virused(CaptureCtx& c, int ship) {
         }
         // DGROUP:0x95bc and DGROUP:0x9134 are the World's too (flight_hooks.cpp sync_out copies
         // PlayMode back; the port writes both words here) [DESIGN ADR 0013 Consequences: the flight
-        // globals are copied between World and the frame state] (triage D-23).
+        // globals are copied between World and the frame state].
         w.player_game = g.player_game;
         w.play_mode = g.play_mode;
         if (g.play_mode > 2) {  // [BYTES seg13:0x1963-0x19bc]
@@ -127,7 +127,7 @@ void good(CaptureCtx& c, int ship, int pool, int rec) {
         }
     }
     // The icon's defenders in play pass to the ship, state, offset and target kept; DGROUP:0x9602
-    // counts them (defenders.h defenders_hand_over) [BYTES seg13:0x1b5c-0x1ba4] (M5 s5).
+    // counts them (defenders.h defenders_hand_over) [BYTES seg13:0x1b5c-0x1ba4].
     w.capture_defenders = defenders_hand_over(w, defender_table(w), rec, g.ship_pool, ship);
     if (w.capture_defenders != 0) {  // [BYTES seg13:0x1ba6-0x1bb4]
         c.h.menu_refresh();  // seg2:0x170e
@@ -375,7 +375,7 @@ void rivals(CaptureCtx& c, std::int16_t pr, int ship) {
     if (team == 3) return;
     if (!(add16(w.budget_spent, 20) < w.budget)) return;
     std::int16_t n = div16_fault_dividend(sub16(S.resources, 200), 50);
-    // DGROUP:0x3854 + 2·team is the team table's T(3, team) (relations.h team_word) (M5 s3 CONTACT)
+    // DGROUP:0x3854 + 2·team is the team table's T(3, team) (relations.h team_word)
     n = add16(n, div16_fault_dividend(team_word(w, 3, team), -100));
     n = sub16(n, half16(w.last_ship));
     n = add16(n, half16(w.score_level));

@@ -276,7 +276,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
     // DGROUP:0xa157 = DGROUP:0xa14d [BYTES seg16:0x7167-0x7182].
     w.crimes_served = w.crimes;
     // seg11:0x3fd4(text, 1) [BYTES seg16:0x7184-0x7190]: the character after each '(' keeps its
-    // case [BYTES seg11:0x40ce-0x40da] (review L3).
+    // case [BYTES seg11:0x40ce-0x40da].
     t = case_rule(std::move(t), 1);
     return out;
 }

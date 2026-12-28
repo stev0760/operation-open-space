@@ -1,6 +1,6 @@
 // The activity text of a ship and the object names it uses (docs/re/shell.md "The activity text
 // seg3:0x1d0a", "The articles of seg3:0x1542"; work/analysis/m5/s4-commands.md 3.6 with
-// s4-commands-verify.md claims 66-69 and its Omissions; M5 stage 4, track WATCH):
+// s4-commands-verify.md claims 66-69 and its Omissions):
 //  - seg3:0x1542(caps, pool, rec, buf, mode), the object name with its article;
 //  - seg3:0x1d0a(a, s, mode), what ship s is doing and why, as seen by a;
 //  - seg3:0x304c(a, k, mode), a defender's text;
@@ -85,8 +85,7 @@ void store_lines(ActivityState& st, int mode, std::string l1, std::string l2);
 
 // seg3:0x1d0a(a, s, mode) [BYTES seg3:0x1d0a-0x304b]: a is the viewer (the player's index, or
 // 100 when the player watches itself). The demo's give-up writes ship s's words and calls
-// ActivityHost::think. Race waves and the duel commentary are logged and leave line 2 empty
-// (ruling R3).
+// ActivityHost::think. Race waves and the duel commentary are logged and leave line 2 empty.
 void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, int s, int mode);
 
 // seg3:0x304c(a, k, mode) [BYTES seg3:0x304c-0x31cf] for defender entry k: its state word

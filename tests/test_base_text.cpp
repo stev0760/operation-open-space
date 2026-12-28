@@ -17,7 +17,7 @@ TEST_CASE("base text: seg11:0x3fd4's modes on names and activity texts") {
     CHECK(case_rule("SO I SAID", 3) == "So I said");
     // Mode 3: upper after '.', '!' and the spaces that follow.
     CHECK(case_rule("one. two! three", 3) == "One. Two! Three");
-    // Mode 1 skips the character after '(' too (the Hall's charge text, review L3).
+    // Mode 1 skips the character after '(' too (the Hall's charge text).
     CHECK(case_rule("officer 2771 (interceptor)", 1) == "OFFICER 2771 (iNTERCEPTOR)");
 }
 

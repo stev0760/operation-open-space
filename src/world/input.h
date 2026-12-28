@@ -1,6 +1,6 @@
 // The wave's input (docs/re/world.md "Input"; ADR 0013 decision 6): the key latch that stands
 // for GetAsyncKeyState at the polled sites, the key remap seg11:0xb306, the state-1 key-message
-// switch seg11:0x6b64 for the keys of M3 stage 2, the target-code call seg11:0x772e's shape, the
+// switch seg11:0x6b64 for the port's keys, the target-code call seg11:0x772e's shape, the
 // joystick table DGROUP:0x1018 and the steering seg11:0x7504 / seg11:0x7650.
 //
 // Portable, no Win32. The hooks (flight_hooks.cpp) feed the latch from WM_KEYDOWN and WM_KEYUP
@@ -36,15 +36,14 @@ public:
     void reset();
     // Every `pressed` bit cleared, the `down` bits kept: the wave start, so a tap made in the
     // briefing does not fire through the port's 0x8001 fire mask, which the original's 0x8000
-    // mask would not see [DESIGN ADR 0013 decision 6] (M3 s2 fixer).
+    // mask would not see [DESIGN ADR 0013 decision 6].
     void clear_pressed() { pressed_.fill(false); }
     // Every key the latch holds down that `held(vk)` reports up is released (its `pressed` bit
     // kept): the window's activation comes back (seg2:0xa06, resume) after a key-up went to
     // another window, as the Alt of Alt+S does to the Save Game dialog. The original's
     // GetAsyncKeyState reads the keyboard, so its Alt reads up there; a latch fed only by the
     // main window's messages kept Alt down and turned every arrow into Alt+arrow, the spin of
-    // world.md "Turning" (work/world/m4s4/accept/save.md DIFFERENT 1) [DESIGN ADR 0013 decision 6]
-    // (M4 s4 fixer B).
+    // world.md "Turning" (work/world/m4s4/accept/save.md DIFFERENT 1) [DESIGN ADR 0013 decision 6].
     template <class Held>
     void release_unheld(Held held) {
         for (int vk = 0; vk < kKeys; ++vk)
@@ -74,7 +73,7 @@ constexpr std::uint16_t kMaskDownOrPressed = 0x8001;
 // once at its one pass per frame [DESIGN ADR 0013 decision 6].
 constexpr std::uint16_t kFireMask = kMaskDownOrPressed;
 
-// --- The fire poll seg11:0x4db0 (M4 s2 GUN) -------------------------------------------------
+// --- The fire poll seg11:0x4db0 -------------------------------------------------
 // seg11:0x4db0: true when the gun seg11:0x4e0a(player) is due: PlayMode DGROUP:0x9134 = 0, the
 // player's lock-out dword +0x84 before now (unsigned), then GetAsyncKeyState(VK_SHIFT) & 0x8000,
 // else VK_SPACE (read only when Shift is up), else the joystick word DGROUP:0x1042
@@ -123,7 +122,7 @@ public:
     // left display repaints in its new mode [BYTES seg10:0x7e3f].
     virtual void info_repaint() {}
     // WM_KEYDOWN 'H' (seg11:0x6f7a-0x6fe8): Ctrl / Alt / the call seg16:0xb4e with its reply
-    // (ambulance.h ambulance_key) (M4 s3 fixer).
+    // (ambulance.h ambulance_key).
     virtual void ambulance(bool ctrl, bool alt) { (void)ctrl, (void)alt; }
     // A key of the switch that a later stage ports: wParam and the case's address.
     virtual void unported(std::uint32_t msg, std::uint16_t key, const char* address) {
@@ -163,7 +162,7 @@ enum class Command : std::uint8_t {
 // The address of a command's routine, for the log of an unfilled slot.
 const char* command_address(Command c);
 
-// The routines the key switch calls beyond the HUD's KeyActions; the integrator fills the slots.
+// The routines the key switch calls beyond the HUD's KeyActions; the program fills the slots.
 // An empty slot logs once (KeyActions::unported) [DESIGN].
 struct KeyLinks {
     // seg11:0x6ee7: the cheat gate (DELETE, WM_KEYDOWN, 0x99b, 0x99e).
@@ -217,7 +216,7 @@ std::int32_t zoom_minus(std::int32_t zoom);
 int speed_step_rate(int rate, int d);
 
 // --- The cloak and the shield (work/analysis/m4/s3-fuel.md 1.2-1.4 with s3-fuel-verify.md) ------
-// M4 stage 3, track FUEL. The toggles work on the program's World (its ship records and the
+// The toggles work on the program's World (its ship records and the
 // ship pool's objects); the routines they call in other parts go through SystemsHost.
 
 class World;

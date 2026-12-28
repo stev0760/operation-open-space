@@ -219,7 +219,7 @@ TEST_CASE("state 9: DGROUP:0x1e84 leads to state 5; states 6, 8, 9 pin the windo
 
 TEST_CASE("state 9: DGROUP:0x1e84 is one word with the wave's (bind_scores_due, triage D-24)") {
     // seg7:0x1c5 (state 9) and seg7:0x6ac (the wave) read the same DGROUP:0x1e84: bound to the
-    // World's word (world/hooks.cpp), a write on either side is the other's read (M4 s5 fixer).
+    // World's word (world/hooks.cpp), a write on either side is the other's read.
     Tick word = 0;
     GameState g;
     g.bind_scores_due(&word);

@@ -25,7 +25,7 @@ namespace {
 using FArgs = std::vector<briefing::FArg>;
 
 // The object record (pool, rec); a record the port does not hold is a zeroed one, so every
-// field of it reads 0 and `state` 0 is in play (review L4) [DESIGN ADR 0016 decision 2].
+// field of it reads 0 and `state` 0 is in play [DESIGN ADR 0016 decision 2].
 const world::ObjectRecord& object_or_zero(const world::World& w, int pool, int rec) {
     if (pool < 0 || pool >= world::kPoolCount || rec < 0 || rec >= w.pools.records(pool)) {
         base::guard_todo_site("seg3: a pool record outside the port's pools reads 0", "seg3:0x1d0a");
@@ -368,7 +368,7 @@ void attack_reason(ActivityDraft& t) {
             else if (t.reaction == 0x15) t.reason_id = at_a ? 0x6c6 : 0x6ac;  // 1734 / 1708
             else t.reason_id = 0x1ca;  // 458
         } else {
-            // The duel commentary 1710-1747 (ruling R3: duels are later).
+            // The duel commentary 1710-1747 (duels are later).
             t.h.todo("the duel commentary of the watch (1710-1747)", "seg3:0x2390");
         }
     } else if (t.order == 1) {  // order 1: "To Help %s."
@@ -617,7 +617,7 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
     if (s == w.served_ship && w.amb_state >= 0 && w.amb_state < 9) {
         ambulance_text(t);
     } else if (w.kind == 6 && world::ship_team(w, s) != 7) {
-        // 3. Race waves (ruling R3): the race block is not ported; the lines stay empty.
+        // 3. Race waves: the race block is not ported; the lines stay empty.
         h.todo("the race activity text (1079-1089 and the time gap)", "seg3:0x1eec");
         t.verb.clear();
         t.reason.clear();

@@ -3,7 +3,7 @@
 // (the held object's pull, swing, rope and breaks), seg13:0x6e5-0xa57 (the throw) and the hit
 // dispatcher's tethered target (work/analysis/m4/s7-tether.md with s7-tether-verify.md). Every
 // expected value is worked by hand from the listings; core-0009's numbers are the costs 25 and 20
-// and the sounds 0x1d, 0x06 and 0x14 [ORACLE core-0009] (M4 s7 TETHER).
+// and the sounds 0x1d, 0x06 and 0x14 [ORACLE core-0009].
 #include <array>
 #include <cstdint>
 #include <string>

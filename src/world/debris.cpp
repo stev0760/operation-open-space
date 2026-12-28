@@ -50,7 +50,7 @@ int debris_start(DebrisTable& t, const ObjectRecord& so) {
     return k;
 }
 
-// ---- the debris over the torn wing (M4 s5 SHEET)
+// ---- the debris over the torn wing
 
 // DGROUP:0x66e: 128 sin and -128 cos of 22.5 degree steps, (x, y) per heading [BYTES DGROUP:0x66e].
 const std::array<std::int16_t, 32> kDebrisT128 = {
@@ -210,7 +210,7 @@ void move_debris(DebrisCtx& c) {
         if (e.counter == 1) {
             // The flames into the strip, then the player's sprite [BYTES seg13:0x467d-0x4554];
             // graphic 230 through seg10:0x6308(-1, -1, bitmap, -1) before its mask [BYTES
-            // seg13:0x467d-0x469b] (rock_images.h rescale_bitmap) (M4 s8 SIZE-SITES).
+            // seg13:0x467d-0x469b] (rock_images.h rescale_bitmap).
             if (c.out) {
                 const std::int16_t p = debris_cell(c.size, c.inner_demon);
                 const DcId g = rescale_bitmap(*c.out, c.out->load_graphic(kGraphicFlames, 0, -1), c.size);

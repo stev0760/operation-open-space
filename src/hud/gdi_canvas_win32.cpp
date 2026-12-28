@@ -154,7 +154,7 @@ void GdiCanvas::stretch_blt(Img dst, int x, int y, int w, int h, Img src, int sx
     HDC d = dc(dst), s = dc(src);
     if (!d || !s) return;
     const platform::MaybeOwnedBrush b = make_brush(brush);
-    // seg13:0x5cc6's SelectObject (pool 2) (M5 s5); put back at the end, seg13:0x60e6-0x60f2.
+    // seg13:0x5cc6's SelectObject (pool 2); put back at the end, seg13:0x60e6-0x60f2.
     const platform::SelectGuard selected(d, b.get());
     const int mode = SetStretchBltMode(d, COLORONCOLOR);  // seg13:0x5c98: mode 3
     StretchBlt(d, x, y, w, h, s, sx, sy, sw, sh, rop);

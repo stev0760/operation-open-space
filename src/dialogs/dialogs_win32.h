@@ -131,7 +131,7 @@ protected:
         return TRUE;
     }
     // Any other message (WM_DRAWITEM, WM_MEASUREITEM ...): true when handled, with `result` the
-    // procedure's return (M4 s3 VISIT). WM_MEASUREITEM of an owner-draw list arrives before
+    // procedure's return. WM_MEASUREITEM of an owner-draw list arrives before
     // WM_INITDIALOG; it reaches the dialog being created (hwnd() still null).
     virtual bool message(UINT msg, WPARAM w, LPARAM l, INT_PTR& result) {
         (void)msg, (void)w, (void)l, (void)result;

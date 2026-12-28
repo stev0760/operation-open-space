@@ -2,7 +2,7 @@
 // the prisoner's gate passage (src/world/gate_exit.h, seg12:0x23fd-0x24b1), against numbers
 // worked from the listing (docs/re/law.md "The Enforcer's executor" step 4 and "The HANDCUFFS,
 // the escort and the gate"; work/analysis/m5/s4-crime.md section 4 with s4-crime-verify.md claims
-// 41-49) and the oracle's arrest of ships-0003 k1 and ships-0004 (M5 stage 4 part B, track LAW).
+// 41-49) and the oracle's arrest of ships-0003 k1 and ships-0004.
 #include <array>
 #include <cstdint>
 #include <tuple>

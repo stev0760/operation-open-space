@@ -143,7 +143,7 @@ void fill_muzzles_twin(ShotState& s, int n, const DesignWords& d) {
 DesignWords design_words_from_world(const World& w, int n) {
     const DesignWordSet& s = design_words(w, n);
     DesignWords d;
-    d.front_muzzle_radius = s.front_muzzle_radius;  // DGROUP:0x96d2 + 0xad·n, seg14:0x0's s [BYTES seg14:0xc50] (M4 s5 fixer)
+    d.front_muzzle_radius = s.front_muzzle_radius;  // DGROUP:0x96d2 + 0xad·n, seg14:0x0's s [BYTES seg14:0xc50]
     d.rear_muzzle_radius = s.rear_muzzle_radius;  // DGROUP:0x96d4 + 0xad·n [BYTES seg14:0xc54]
     d.cell_side = s.cell_side;  // DGROUP:0x96fc + 0xad·n
     d.barrel0_x = s.barrel0_x;  // DGROUP:0x973a ... 0x9740 + 0xad·n
@@ -190,7 +190,7 @@ void trail_point(ShotCtx& c, int k, int j) {
     }
 }
 
-// ---- seg13:0x1fc2 (M4 s7 LAUNCHED)
+// ---- seg13:0x1fc2
 
 void object_shot(ShotCtx& c, int pool, int rec) {
     World& w = c.x.w;
@@ -847,7 +847,7 @@ void stir_hunters(ShotCtx& c, const ShotImpact& hit, int pool, int rec) {
         if (i == hit.orr) continue;
         const ShipRecord& I = ship_at(w, i);
         if (I.alive != 0 && I.goal_pool == pool && I.goal_rec == rec && I.goal_act == 1)
-            attitude_change(w, attitude_out(c.x), i, hit.orr, 5, 10, 0, -1);  // seg13:0x2714 (relations.h, M5 s3)
+            attitude_change(w, attitude_out(c.x), i, hit.orr, 5, 10, 0, -1);  // seg13:0x2714 (relations.h)
     }
 }
 
@@ -939,7 +939,7 @@ void book_hit(ShotCtx& c, const ShotImpact& hit, int pool, int rec) {
     }
     // 11. [BYTES seg8:0x79e7-0x7a19]
     if (hit.res_od != 0 && pool == ships) {
-        ship_killed(c.x, rec, hit.op, hit.orr, hit.flag);  // seg4:0x7636 (ship_react.h, M5 s3)
+        ship_killed(c.x, rec, hit.op, hit.orr, hit.flag);  // seg4:0x7636 (ship_react.h)
         if (hit.op == ships && hit.orr == g.player) w.violence = add16(w.violence, 200);
     }
     // 12. (claim 52) [BYTES seg8:0x7a1f-0x7a3c]
@@ -1000,7 +1000,7 @@ std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j) {
         play_hit_sound(hit, pool, rec, j);
         if (hit.op == ships) stir_hunters(c, hit, pool, rec);
         // 2. [BYTES seg8:0x75d9-0x75f0]
-        if (hit.op == ships && pool == ships) fight_record(w, contact_words(w), hit.orr, rec, cg.dA);  // seg4:0x7d36 (relations.h, M5 s3)
+        if (hit.op == ships && pool == ships) fight_record(w, contact_words(w), hit.orr, rec, cg.dA);  // seg4:0x7d36 (relations.h)
         if (hit.op == ships && hit.orr == g.player && !(pool == ships && rec == g.player)) mark_player_target(hit, O, pool, rec);
         // 4. on_damage, attacker pool 30 [BYTES seg8:0x768f-0x76ae]
         hit.res_od = call_on_damage(c.x, pool, rec, cg.dA);

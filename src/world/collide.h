@@ -6,7 +6,7 @@
 //
 // Sources: the listings (isre asm) of every routine named, read with work/analysis/m4/s1-hit.md
 // and its verification s1-hit-verify.md (claims 22, 25 and 29 as the verifier corrected them),
-// the M4 stage 4 verification of the credit bookkeeping, the gates and the destroyed block
+// the verification of the credit bookkeeping, the gates and the destroyed block
 // (core.md "Hit dispatcher", C008-C025) and s1-bounce.md. The pair
 // orientation word follows ADR 0015 decision 1. All arithmetic keeps the original's widths
 // (ADR 0013 decision 7). The routines and tables other parts of the port own are reached
@@ -60,7 +60,7 @@ DamageDesign design_from_world(const World& w, int n);
 struct Pool5Entry {
     std::int16_t shooter_pool = 0, shooter_rec = 0;  // DGROUP:0x5a50, 0x5a52
     std::int16_t hit_pool = 0, hit_rec = 0;          // DGROUP:0x5a54, 0x5a56
-    // ---- M4 s7 FUEL: the rest of the entry E(r) = DGROUP:0x5a4c + 0x14·r and the record's
+    // ---- The rest of the entry E(r) = DGROUP:0x5a4c + 0x14·r and the record's
     // trail T(r) = DGROUP:0x5eac + 0x24·r, both 11 entries in the original (fuel_balls.h
     // kPool5Table) (work/analysis/m4/s7-fuel.md 0.1, 0.2; s7-fuel-verify.md claims 6, 7, 15,
     // 33). They follow the first four words so the aggregate initialisers of those keep their
@@ -80,7 +80,7 @@ struct Pool5Entry {
 // A missile's entry DGROUP:0x66e0 + 0x1c·rec (pool 6) is records.h MissileSlot, Pools::missile(rec)
 // [BYTES seg8:0x602d seg8:0x6c71].
 // A defender entry DGROUP:0x52ec + 0x24·k is defenders.h Defender, the World's table
-// defender_table() (M5 s5).
+// defender_table().
 // A shot slot of the 0x94-byte table DGROUP:0x6098 as seg8:0x45e0 reads it [BYTES seg8:0x47a7
 // seg8:0x47ae seg8:0x47b5 seg8:0x47bc seg8:0x47cb seg8:0x47d4].
 struct ShotSlotView {
@@ -114,7 +114,7 @@ struct CollideGlobals {
     // messages 0x75 and 0x76 (core.md). The program's one copy: the blast seg8:0x5ab0 writes it
     // through EffectCtx::hit_alerts (0 around its dispatcher call when the entry's frame counter is
     // not 0) and the dispatcher reads it at seg8:0x616a and seg8:0x6589 [BYTES DGROUP:0xb0c
-    // seg8:0x5b88 seg8:0x5b99 seg8:0x5bb8 seg8:0x616a seg8:0x6589] (M4 s4 fixer, C006, C084).
+    // seg8:0x5b88 seg8:0x5b99 seg8:0x5bb8 seg8:0x616a seg8:0x6589].
     std::int16_t hit_alerts = 1;
     // DGROUP:0x104c: the player takes no damage while it is set (the HUD's god_mode; F8, law.md);
     // DGROUP:0x95a6, the MASTER.SHP block's handle, set between seg14:0x3eda and
@@ -161,7 +161,7 @@ ShotSlotView shot_view(const World& w, int k);
 // missile_state().words, filled from hud::WeaponTable at the load (src/hud/ship_sheets_win32.cpp).
 std::int16_t weapon_word(const World& world, int w, int off);
 
-// seg7:0x233c's crack overlay (M4 s2 GUN) [BYTES seg7:0x23cf-0x24a1]: two BitBlts onto the
+// seg7:0x233c's crack overlay [BYTES seg7:0x23cf-0x24a1]: two BitBlts onto the
 // strip DC DGROUP:0x3a02 at (dest_x, dest_y), side x side, from a compatible DC holding graphic
 // "CRACKS" (DGROUP:0xb8b, seg10:0x6d38), MERGEPAINT 0xbb0226 from x = (frame + 3)·side, then
 // SRCAND 0x8800c6 from x = frame·side, y 0, frame = damage / 70. With amount != 0 the graphic
@@ -179,7 +179,7 @@ struct CrackPlan {
 constexpr std::uint32_t kRopMergePaint = 0x00bb0226;
 constexpr std::uint32_t kRopSrcAnd = 0x008800c6;
 constexpr std::uint32_t kRopSrcCopy = 0x00cc0020;
-// seg7:0x2768's pictures (M4 s2 GUN) [BYTES seg7:0x2a20-0x2c82]: for each fragment q (pool-1
+// seg7:0x2768's pictures [BYTES seg7:0x2a20-0x2c82]: for each fragment q (pool-1
 // record rec[q]): PatBlt(bitmap, 0, 0, side, side, BLACKNESS); BitBlt(bitmap, piece_at,
 // piece_at, piece, piece, the "piece" graphic DGROUP:0xb92 through seg10:0x6d38 and
 // seg10:0x6308(-1, -1), 0, 0, SRCCOPY); BitBlt(bitmap, quad_at, quad_at, quad, quad, strip DC
@@ -212,10 +212,10 @@ public:
         sound(0x69, 0, 0, 0);
         if (id != 0x69) sound(id, 0, 0, 0);
     }
-    // ---- M5 s3 CONTACT: the calls of the attack reaction and the death bookkeeping that other
+    // ---- The calls of the attack reaction and the death bookkeeping that other
     // parts of the port own. The attitude routines themselves are ported (relations.h,
     // ship_react.h) and the contact code calls them directly.
-    // seg13:0xb6f2(ship, crime), the crime report: stage 4's law (ruling R3); the program's
+    // seg13:0xb6f2(ship, crime), the crime report: law.h's; the program's
     // host logs it once.
     virtual void crime_report(int ship, int code) { (void)ship, (void)code; }
     // seg13:0xadbe(ship, kind, msg), the call-in (callin.h call_in_program): the AX word the
@@ -256,8 +256,8 @@ public:
     // The far call through a record's `on_destroy` (+0x66) from seg7:0x2652 [BYTES seg7:0x26b1]
     // (the program's: combat_host_win32.cpp call_on_destroy).
     virtual void on_destroy(int pool, int rec) { (void)pool, (void)rec; }
-    // seg7:0x5b68(pool, rec, arg), a smoke puff: the pod's expiry seg12:0x6a60 makes five (M4 s3
-    // FUEL) [OPEN: seg7:0x5b68 is not ported; the default makes none].
+    // seg7:0x5b68(pool, rec, arg), a smoke puff: the pod's expiry seg12:0x6a60 makes five
+    // [OPEN: seg7:0x5b68 is not ported; the default makes none].
     virtual void puff(int pool, int rec, int arg) { (void)pool, (void)rec, (void)arg; }
     // seg16:0x8e4(pool, ship), the ship's on_destroy (the death's owner).
     virtual void ship_destroyed(int pool, int ship) { (void)pool, (void)ship; }
@@ -281,20 +281,19 @@ public:
     virtual std::int16_t other_damage(std::uint32_t handler_id, int pool, int rec, std::int16_t a) {
         return (void)handler_id, (void)pool, (void)rec, (void)a, 0;
     }
-    // Shot slot k of DGROUP:0x6098: the default reads the World's shot_state() (shots.h)
-    // (M4 s2 GUN).
+    // Shot slot k of DGROUP:0x6098: the default reads the World's shot_state() (shots.h).
     virtual ShotSlotView shot(const World& w, int k) { return shot_view(w, k); }
     // W(w)+0x24, how weapon w ends, DGROUP:0x2f78 + 0x50·w: the default reads weapon_word(w, ww::kEnd),
     // the World's weapon words.
     virtual std::int16_t weapon_end(const World& world, int w) { return weapon_word(world, w, ww::kEnd); }
-    // ---- the icon's on_damage seg7:0x233c and its shatter (damage.h) (M4 s2 GUN)
+    // ---- the icon's on_damage seg7:0x233c and its shatter (damage.h)
     // seg7:0x233c's crack overlay on the icon strip DC DGROUP:0x3a02 (the picture both the
     // icon's sprite and its column row are cut from) [BYTES seg7:0x23cf-0x24a1].
     virtual void icon_crack(const CrackPlan& p) { (void)p; }
     // seg7:0x65aa(pool, rec): the object redrawn where the HUD shows it: icon column row, watch
     // window, left display (core.md).
     virtual void refresh_object(int pool, int rec) { (void)pool, (void)rec; }
-    // seg7:0x5ae8(rec, 0): an icon gone, the capture counters' routine (CAPTURE's) [OPEN].
+    // seg7:0x5ae8(rec, 0): an icon gone, the capture counters' routine [OPEN].
     virtual void icon_gone(int rec, int arg) { (void)rec, (void)arg; }
     // seg7:0x2768's bitmaps: fragment k of icon rec in pool-1 record r gets a fresh
     // CreateCompatibleBitmap(DGROUP:0x13dc, side, side) at DGROUP:0x4e94 + 2r [BYTES
@@ -339,11 +338,11 @@ void tail_b(CollideCtx& x, int flag);
 // [BYTES seg8:0x5df2-0x6989].
 std::int16_t dispatch(CollideCtx& x, int tp, int tr, int xp, int xr, std::int16_t a);
 // The far call through T's on_damage (+0x5e) of seg8:0x647c [BYTES seg8:0x647c]. The tank's
-// seg12:0xdc4 is tank.h tank_damage (M4 s3 FUEL).
+// seg12:0xdc4 is tank.h tank_damage.
 std::int16_t call_on_damage(CollideCtx& x, int pool, int rec, std::int16_t a);
 // The far call through a record's `on_destroy` (+0x66) [BYTES seg7:0x26b1 seg12:0xe30
 // seg12:0x6b95]: seg7:0x2e02 (effects.h pickup_destroyed) and seg12:0x6a60 (pods.h
-// pod_destroyed) run here; every other handler goes to CollideHost::on_destroy (M4 s3 FUEL).
+// pod_destroyed) run here; every other handler goes to CollideHost::on_destroy.
 void run_on_destroy(CollideCtx& x, int pool, int rec);
 // seg8:0x7be8(pool, rec, a, res): the kill scorer [BYTES seg8:0x7be8-0x7cdf].
 void kill_score(CollideCtx& x, int pool, int rec, std::int16_t a, std::int16_t res);

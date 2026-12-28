@@ -7,13 +7,13 @@
 // the defenders' seg13:0x9a18 (Alt+A), seg13:0x9ae8 (Alt+H) and the Alt+E loop seg11:0x70bb-0x7113
 // with the pool-2 mover's state 15 (seg8:0x8f5b-0x9000, seg8:0x8300-0x847e), the request record
 // of a computer ship to the Strategy player (seg13:0xa5c2, seg13:0xa65a), the Strategy keys
-// seg13:0xa186 ... 0xa568 and Ctrl+Alt+S seg13:0x4ac4 (M5 stage 4 part B, track COMMANDS).
+// seg13:0xa186 ... 0xa568 and Ctrl+Alt+S seg13:0x4ac4.
 //
 // Notation: P = DGROUP:0x9646 (the player), now = DGROUP:0x1e50, "ship word +N" = DGROUP:0x7090
 // + 0x15a·i + N (pilot.h), team(i) = design word +0x38 of ship i (DGROUP:0x970a + 0xad·n),
 // msg(r, p, s, m) = seg3:0x6ec(r, p, s, m). Widths are the original's (records.h helpers: every
 // `imul byte` is AX = sext(AL)·sext(byte), every `cdq; idiv r16` a 16-bit signed divide), and
-// every rand() is drawn from PilotCtx::rng in the original's order (ruling R1).
+// every rand() is drawn from PilotCtx::rng in the original's order.
 //
 // Portable, no Win32.
 #pragma once
@@ -30,7 +30,7 @@
 namespace is::world {
 
 // --- The DGROUP words of the commands ---------------------------------------------------------
-// [DESIGN] Their one home until the integrator joins them into World; all BSS (0 at load).
+// [DESIGN] Their one home until the program joins them into World; all BSS (0 at load).
 struct CommandWords {
     // The request a computer ship made of the Strategy player (s4-commands.md 1.11): the order
     // (1 help, 4 attack, 5 defend, 0x0b duel), its object, the requester, the time it was
@@ -45,21 +45,21 @@ struct CommandWords {
     // dword DGROUP:0x8710: frame# (DGROUP:0x1e68) of the last pool-9 attack a computer ship got
     // obeyed (seg13:0x8570) [BYTES seg13:0x8623-0x8662]. Dword DGROUP:0x8714, frame# of the
     // player's last virus attack goal, has its one home in player_tick.h PlayerTickState::virus_goal_frame,
-    // which seg7:0xf4b writes (M5 s4 integrate, COMMANDS binding B8).
+    // which seg7:0xf4b writes.
     std::uint32_t virus_ask = 0;    // DGROUP:0x8710
     // DGROUP:0x1c8e + 2i: the wave (DGROUP:0x91f8) of ship i's last "time for the ambulance"
     // (seg13:0x9bb8) [BYTES seg13:0x9c36-0x9c66].
     std::array<std::int16_t, 8> ambulance_wave{};
     // The pool-2 defender entries DGROUP:0x52ec + 0x24·k are defenders.h Defender (the orbit
     // offset, the homing flag, the row, the spin deadline); the mover's head words DGROUP:0x9452,
-    // 0x186c and 0x1874 are defender_mover.h DefenderMoverState's (M5 s5).
+    // 0x186c and 0x1874 are defender_mover.h DefenderMoverState's.
 };
 // The World's command words.
 CommandWords& command_words(World& w);
 const CommandWords& command_words(const World& w);
 
 // --- Calls out of the commands that PilotHost does not carry ------------------------------------
-// Every default logs once through world::guard_todo, names the address and does nothing (ruling R3).
+// Every default logs once through world::guard_todo, names the address and does nothing.
 class CommandHost {
 public:
     virtual ~CommandHost() = default;
@@ -114,9 +114,9 @@ void strategy_exit(CommandCtx& c);                             // seg13:0xa3c8 (
 void strategy_gas(CommandCtx& c);                              // seg13:0xa47c (G)
 void strategy_help(CommandCtx& c);                             // seg13:0xa4f4 (D)
 void strategy_needs(CommandCtx& c);                            // seg13:0xa568 (S)
-// The pool-2 mover seg8:0x8256 (its head and state 15) is defender_mover.h's (M5 s5).
+// The pool-2 mover seg8:0x8256 (its head and state 15) is defender_mover.h's.
 
-// --- The program's entry points (the integrator binds `with_ctx`) -------------------------------
+// --- The program's entry points (the program binds `with_ctx`) -------------------------------
 // The program builds the frame's CommandCtx (program_pilot_ctx, its CommandHost, command_words())
 // and runs f in it; unbound, every entry point logs once and does nothing [DESIGN].
 struct CommandLinks {

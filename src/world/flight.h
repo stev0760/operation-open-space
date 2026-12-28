@@ -144,7 +144,7 @@ public:
     // seg11:0xb105 to the end of seg11:0xb09c: the paste of strip row 2 ship + on into the ship's
     // sheet after +0x2f (world/player_sheet.h flame_pastes, paste_flame) [BYTES seg11:0xb105-0xb302].
     virtual void flame_tail(int on, int ship) { (void)on, (void)ship; }
-    // seg10:0x754a(id, pool, rec, arg): a sound (M7's engine; not wired in this stage).
+    // seg10:0x754a(id, pool, rec, arg): a sound (the sound engine's; not wired here).
     virtual void sound(int id, int pool, int rec, int arg) { (void)id, (void)pool, (void)rec, (void)arg; }
     // The design record word +0x38 (DGROUP:0x970a + 0xad n), the team: seg11:0x5ce2 compares it
     // with 5 (SPEED DEMONS) for the computer speed cap, seg16:0x8e4 and seg7:0x1180 with 7
@@ -173,8 +173,8 @@ public:
     virtual void seg4_277a() {}
     // seg4:0x144c(ship, arg), a computer ship's race routine; what it decides is [OPEN M6].
     virtual void seg4_144c(int ship, int arg) { (void)ship, (void)arg; }
-    // seg4:0xbde(i), the computer ship's steer (pilot_steer.h steer), and seg4:0x78(i), its think
-    // (track THINK); seg13:0x0 calls them for every ship but the Action-mode player.
+    // seg4:0xbde(i), the computer ship's steer (pilot_steer.h steer), and seg4:0x78(i), its think;
+    // seg13:0x0 calls them for every ship but the Action-mode player.
     virtual void steer(int ship) { (void)ship; }
     virtual void think(int ship) { (void)ship; }
     // seg8:0x1e32(pool, rec): an owned object follows its owner (tether.h tether_follow).
@@ -311,7 +311,7 @@ struct FlightDesign {
     // Ship byte +0xe3, the gun shots' colour row: the low byte of design word +0x44 (DGROUP:0x9716,
     // 0 when SHP +9 bit 0x01 is set, else 1, OR 0x20 for bit 0x20) AND 1 [BYTES seg14:0x1ed6-0x1eef
     // seg14:0x1f09 seg14:0x21d0-0x21d6]: 0 for the TRANSFORMER (SHP flags 0x15, yellow shots
-    // [ORACLE core-0002]), 1 for the SKY TALON (0x1c, cyan shots [ORACLE core-0006]) (M4 s5 fixer).
+    // [ORACLE core-0002]), 1 for the SKY TALON (0x1c, cyan shots [ORACLE core-0006]).
     std::uint8_t shot_row = 1;
 };
 // SHP bytes +1 (Thruster) and +2 (Armor), body bytes +0x1b, +0x1c, +0x1d and the flags +0x20,

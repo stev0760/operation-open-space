@@ -137,7 +137,7 @@ std::string item_text(HWND list, int index) {
 }
 
 // WM_SETREDRAW FALSE for the life of the guard; TRUE and a repaint when it ends, also when the
-// selection throws (M3 s1 fixer) [DESIGN].
+// selection throws [DESIGN].
 class RedrawOff {
 public:
     explicit RedrawOff(HWND h) : h_(h) {
@@ -157,7 +157,7 @@ private:
 };
 
 // The shift uses the depth digit, the third-to-last character of the row text (nav.md "Drawing
-// the tree", "Focus"; M3 s3 fixer, C006) [BYTES seg6:0x4e5e seg6:0x4f0a]. For itemID -1 the
+// the tree", "Focus") [BYTES seg6:0x4e5e seg6:0x4f0a]. For itemID -1 the
 // original reads a stack buffer LB_GETTEXT(-1) never fills; the port applies no shift
 // [OPEN nav.md focus rectangle for itemID -1].
 RECT focus_rect(const DRAWITEMSTRUCT* d) {
@@ -194,7 +194,7 @@ struct NavWindow::State {
     std::string status;            // DGROUP:0x6a24
     bool demo_named = false;       // DGROUP:0x94be; kept
     RECT rect{kDefaultLeft, kDefaultTop, kDefaultLeft + kDefaultRight, kDefaultTop + kDefaultBottom};  // DGROUP:0x6af0
-    Accepted last_accepted;        // DGROUP:0x94a2 and DGROUP:0x94b0 of the last Enter; kept (M3 s2 fixer)
+    Accepted last_accepted;        // DGROUP:0x94a2 and DGROUP:0x94b0 of the last Enter; kept
 
     std::string lang(int id) { return strings.lang(id); }
     void todo(const std::string& what, const char* address) {
@@ -435,7 +435,7 @@ void NavWindow::State::select_current() {
 void NavWindow::State::fill_tree() {
     HWND l = dir_list();
     {
-        RedrawOff off(l);  // [BYTES seg6:0x37ca] (M3 s1 fixer)
+        RedrawOff off(l);  // [BYTES seg6:0x37ca]
         live.tree->fill(drive_root(drive));
         replay();
     }
@@ -749,8 +749,7 @@ void NavWindow::State::close() {  // seg6:0x2ebc
     }
     const bool torn = host.torn_down && host.torn_down();
     // Outside the teardown, seg10:0x7db8 (ordinal 7 command 2) purges the deferred sound slots
-    // before the main window is enabled [BYTES seg6:0x2fca seg6:0x2fd1 seg6:0x2fdc] (M7 s3
-    // fixer).
+    // before the main window is enabled [BYTES seg6:0x2fca seg6:0x2fd1 seg6:0x2fdc].
     if (!torn && host.reset_sounds) host.reset_sounds();
     if (!torn && host.main) EnableWindow(host.main, TRUE);
     HWND h = window;
@@ -777,7 +776,7 @@ int NavWindow::State::enter() {  // seg6:0x301a
     }
     // Step 7: seg6:0x4190(DGROUP:0x38c8) and seg6:0x3f4c(DGROUP:0x6990) < 2 [BYTES seg6:0x3666
     // seg6:0x366e seg6:0x3675 seg6:0x367e].
-    if (!live.walker->has_exe(label, "seg6:0x301a via seg6:0x4190")) return 0;  // (M3 s1 fixer)
+    if (!live.walker->has_exe(label, "seg6:0x301a via seg6:0x4190")) return 0;
     if (state_of(dir) >= kStateComplete) return 0;
     return accept(label);
 }
@@ -790,12 +789,12 @@ int NavWindow::State::accept(const std::string& label) {  // seg6:0x3686
     if (r < 0) {
         // The 99th record would end past the 64 KB block [BYTES seg6:0x3775]: the port refuses
         // Enter, so the wave's +0x1d0 and counters never land on another directory's record
-        // (M3 s1 fixer) [OPEN: ADR 0012 line owed].
+        // [OPEN: ADR 0012 line owed].
         log("navigation Enter: refused, no room for a directory record of " + dir + " [OPEN]");
         return 0;
     }
     log("navigation Enter: record " + std::to_string(r) + (added ? " added for " : " found for ") + dir);
-    ++last_accepted.serial;  // (M3 s2 fixer)
+    ++last_accepted.serial;
     last_accepted.record = r;
     last_accepted.added = added;
     last_accepted.dir = dir;
@@ -828,7 +827,7 @@ void NavWindow::State::expand_or_collapse() {
     if (sel < 0) return;
     const int sub = live.tree->sub_digit(sel);  // seg6:0x5260
     if (sub != kSubCollapsed && sub != kSubExpanded) return;
-    RedrawOff off(l);  // (M3 s1 fixer)
+    RedrawOff off(l);
     if (sub == kSubCollapsed) live.tree->expand(sel, dir);  // seg6:0x4f46 on DGROUP:0x6990
     else live.tree->collapse(sel);           // seg6:0x511c
     replay();
@@ -860,7 +859,7 @@ NavWindow::~NavWindow() {
 bool NavWindow::install(const Host& host) {
     state_->host = host;
     // An input the game leaves unset falls back to a default that is wrong for some copies
-    // (edition 0 locks the built-in levels of a registered copy) (M3 s1 fixer).
+    // (edition 0 locks the built-in levels of a registered copy).
     for (const std::string& n : unset_inputs(host))
         if (host.log) host.log("IS_NAV: Host::" + n + " is not set");
     UnregisterClassW(kClass, host.instance);

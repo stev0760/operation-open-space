@@ -14,7 +14,7 @@
 #include <string>
 
 #include "app/app.h"
-#include "audio/audio.h"  // M7 audio rewiring (implementer C)
+#include "audio/audio.h"
 #include "app/sound.h"
 #include "base/dialog_door.h"
 #include "base/guard.h"
@@ -23,15 +23,15 @@
 #include "formats/bytes.h"
 #include "gfx/gfx_win32.h"
 #include "help/help_win32.h"
-#include "hud/program_win32.h"  // the HUD scrollbar (M3 stage 2, the HUD)
-#include "hud/watch.h"          // the Ship Watch window (M5 s4 integrate)
+#include "hud/program_win32.h"  // the HUD scrollbar (the HUD)
+#include "hud/watch.h"          // the Ship Watch window
 #include "intro/intro.h"
 #include "nav/nav_win32.h"
 #include "shell/command_table.h"
 #include "shell/rng.h"
-#include "world/flight_hooks.h"  // the wave's key latch (M3 stage 2, flight)
+#include "world/flight_hooks.h"  // the wave's key latch (flight)
 #include "world/hooks.h"
-#include "world/visit.h"  // the visit's click (M4 s3 fixer)
+#include "world/visit.h"  // the visit's click
 
 namespace is::app {
 
@@ -74,7 +74,7 @@ void pause_game() {
 void resume_game() {
     g.doors.input->lift_modifiers();
     // The wave's key latch stands for GetAsyncKeyState: a key released while a dialog had the
-    // keyboard (the Alt of Alt+S or Alt+X) is released in the latch too (M4 s4 fixer B)
+    // keyboard (the Alt of Alt+S or Alt+X) is released in the latch too
     // [DESIGN ADR 0013 decision 6].
     world::release_unheld_keys();
     set_caption(2337);  // "Inner Space"
@@ -147,7 +147,7 @@ void teardown() {
     g.game.teardown();  // 2: the current state (seg2:0x1d58)
     // 3: seg10:0x22e(1) -> seg10:0x136, whose first act is the music wrapper seg10:0x7480(-1, 1)
     // (the MCI_PAUSE the oracle shows at game end), then ISPACE ordinal 7 command 1 [BYTES
-    // seg6:0x19e4 seg10:0x252 seg10:0x148 seg10:0x22e] (M7 s3 fixer).
+    // seg6:0x19e4 seg10:0x252 seg10:0x148 seg10:0x22e].
     g.sound->music(-1, 1);
     log("music seg10:0x7480(-1, 1) at exit (seg10:0x148)");
     g.sound->shutdown();
@@ -169,7 +169,7 @@ void teardown() {
 void write_back_ini() {
     SetCursor(LoadCursorW(nullptr, IDC_WAIT));  // shared system cursors, never destroyed
     try {
-        // The watch windows' rectangles and dirty flags DGROUP:0x8fea / 0x8ff0 (WATCH binding 8).
+        // The watch windows' rectangles and dirty flags DGROUP:0x8fea / 0x8ff0.
         const hud::WatchKeys wk = hud::take_watch_keys();
         g.keys.watch_dirty = wk.watch_dirty;
         g.keys.watch_left = wk.watch_left;
@@ -269,7 +269,7 @@ void command(WORD id) {
     }
     char what[80];
     switch (a.call) {
-    case shell::Call::kOptions: dialogs::options_command(); return;  // seg10:0x7f18 (M7 rewiring)
+    case shell::Call::kOptions: dialogs::options_command(); return;  // seg10:0x7f18
     case shell::Call::kSave: {
         const int arg = shell::save_argument(g.game.state());
         if (arg < 0) return;
@@ -332,14 +332,14 @@ void timer() {
     if (active) GetWindowThreadProcessId(active, &pid);
     const bool own_task = active && pid == GetCurrentProcessId();
     if (!own_task) {
-        if (g.focus_own) {  // seg2:0x12e7: seg10:0x8686, ISPACE ordinal 7 command 3 (M7)
+        if (g.focus_own) {  // seg2:0x12e7: seg10:0x8686, ISPACE ordinal 7 command 3
             g.focus_own = false;
-            g.sound->focus(false);  // M7 rewiring: ISPACE 7:3
+            g.sound->focus(false);  // ISPACE 7:3
             log("focus lost: ISPACE 7:3 (seg10:0x8686)");
         }
-    } else if (!g.focus_own && !IsIconic(g.main)) {  // seg2:0x1302: 7:4 (M7)
+    } else if (!g.focus_own && !IsIconic(g.main)) {  // seg2:0x1302: 7:4
         g.focus_own = true;
-        g.sound->focus(true);  // M7 rewiring: ISPACE 7:4
+        g.sound->focus(true);  // ISPACE 7:4
         log("focus back: ISPACE 7:4 (seg10:0x86a8)");
     }
     // DGROUP:0x934c and the Navigation window DGROUP:0xd1e also count as the game's own.
@@ -510,7 +510,7 @@ void window_sized(HWND hwnd, LPARAM lparam) {
             logical(g.screen_cy));
     }
     g.area.hud_top = g.area.h - 85;  // seg2:0xb51, on both paths
-    g.sound->set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec (M7 fixer)
+    g.sound->set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec
     g.clip = shell::clip_rect(g.area, g.keys.border != 0, g.play_mode != 0);  // seg2:0xca4
     if (g.timer_seen) g.hud_dirty = true;  // seg2:0xb61
     if (!g.keys.full) {                    // seg2:0xb67-0xb7c
@@ -653,7 +653,7 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     case WM_VSCROLL:  // seg2:0x6a7: seg11:0x7798(code, pos), the HUD scrollbar
         hud::vscroll(LOWORD(wparam), HIWORD(wparam));
         return 0;
-    case WM_LBUTTONDOWN: {  // seg16:0x638a, the ambulance screen's monitor (world/visit.h) (M4 s3 fixer)
+    case WM_LBUTTONDOWN: {  // seg16:0x638a, the ambulance screen's monitor (world/visit.h)
         const POINT p = logical_point(lparam);
         if (auto& f = is::world::visit_links(is::world::current()).click) f(p.x, p.y);
         return 0;
@@ -685,7 +685,7 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     case kMsgAbort:  // seg2:0x536 (src/dialogs/hooks.cpp)
         dialogs::abort_sequence();
         return 0;
-    case kMsgShipWatch:  // seg2:0x4e1 -> seg13:0x5878 (WATCH binding 1)
+    case kMsgShipWatch:  // seg2:0x4e1 -> seg13:0x5878
         hud::watch_create();
         log(std::string("0x9a0: seg13:0x5878, the watch window ") + (hud::watch_exists() ? "exists" : "not made"));
         return 0;
@@ -699,10 +699,10 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     case kMsgDemo:
     case kMsgPlay: log_todo("DEMO and PLAY", "seg2:0x86a"); return 0;  // [OPEN] (M3)
     // seg2:0x4cf pushes only wParam; seg10:0x7480 reads a stale stack word as the flag
-    // (sound.md "Wait or notify"); the port passes 1 [OPEN seg2:0x4cc] (M7 rewiring).
+    // (sound.md "Wait or notify"); the port passes 1 [OPEN seg2:0x4cc].
     case kMsgMusic: is::sound::music(static_cast<int>(static_cast<short>(wparam)), 1); return 0;
-    case MM_MCINOTIFY:  // the MCI sequencer's notifications (ADR 0011 decision 3) (M7 rewiring)
-        // Logged for the oracle comparison (sound-0001 lists every MM_MCINOTIFY) (M7 fixer).
+    case MM_MCINOTIFY:  // the MCI sequencer's notifications (ADR 0011 decision 3)
+        // Logged for the oracle comparison (sound-0001 lists every MM_MCINOTIFY).
         log("MM_MCINOTIFY wParam " + std::to_string(static_cast<unsigned>(wparam)));
         g.sound->mci_notify(static_cast<unsigned>(wparam), static_cast<unsigned long>(lparam));
         return 0;

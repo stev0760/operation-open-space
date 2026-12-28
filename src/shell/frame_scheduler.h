@@ -46,7 +46,7 @@ struct PaceInputs {
 // State 6 has no pace per phase: each state-6 frame calls seg16:0xcfe(0) once, whatever the
 // phase, after seg7:0x2206 [BYTES seg7:0x17e seg7:0x18f], so every phase of the visit steps
 // at the screen pace and waits on its own deadlines (the typing's 40 ms, the 1000 ms after the
-// landing, ...) (ADR 0001 decision 8 as corrected in M4 stage 6, ruling R1) [DESIGN]. The
+// landing, ...) (ADR 0001 decision 8) [DESIGN]. The
 // oracle's unpaced stretches (a frame per pass while DGROUP:0x9004 <= 0, from a negative
 // Calibrate or the 16-bit wrap of seg7:0x2206's 1000 ms product above 511) are not reproduced
 // (decision 7) [ORACLE core-0007] [ORACLE core-0008].

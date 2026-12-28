@@ -1,4 +1,4 @@
-// owner: M5 stage 5 track LIFE (the defender's life from the wave's set-up to its burst).
+// The defender's life from the wave's set-up to its burst.
 // The defenders, pool 2 (docs/re/defenders.md; work/analysis/m5/s5-defenders.md with
 // s5-defenders-verify.md, whose verdicts win): the 0x24-byte entry DGROUP:0x52ec + 0x24·k that
 // steers pool-2 record k, the entry template seg10:0x69a, the launch seg8:0x9464 and its warning
@@ -7,7 +7,7 @@
 // the two 1500 ms calls seg8:0x9ab8 and seg8:0x9b4e.
 //
 // The mover seg8:0x8256 (paths O and H, the shot seg8:0x90fa, the contact sites) and the
-// pictures (the DEF sheet, the draw, the briefing's page) are other tracks' and use this header
+// pictures (the DEF sheet, the draw, the briefing's page) are elsewhere and use this header
 // for the entry.
 //
 // Indices outside the storage follow ADR 0016 decision 2: a pool-2 record outside the pool's
@@ -113,7 +113,7 @@ const DefenderTable& defender_table(const World& w);
 // ---- the routines (defenders.md 1, 4, 5)
 
 // The calls the routines make into other parts of the port; the defaults do nothing but log once
-// where a call is owed (ruling R3).
+// where a call is owed.
 class DefenderHost {
 public:
     virtual ~DefenderHost() = default;
@@ -238,7 +238,7 @@ void defenders_gate_check(DefenderCtx& c);
 // 15: owner ship word +0x38 = 1 → seg8:0x9028(k, 10, ship +0x32, ship +0x34), else state 5.
 void ship_defenders_tick(World& w, DefenderTable& t, const TargetChange& change = {});
 
-// ---- the program's calls (the integrator's one-line bindings)
+// ---- the program's calls (one-line bindings)
 struct CollideCtx;
 struct UpdateCtx;
 // collide.cpp call_on_damage's pool-2 case (kDamagePool2): seg8:0x95f2 on the World's table,

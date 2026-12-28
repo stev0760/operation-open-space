@@ -2,7 +2,7 @@
 // (seg10:0x6308)", "Size entry points"): the image rescale seg10:0x6308 with its copy primitive
 // seg10:0x9962, the live rescale seg10:0x9a2a, the INI reread seg10:0x7f88 and the session word
 // DGROUP:0x931e (`Quick`). Sources: work/analysis/m4/s8-size.md sections 1-3 as corrected by
-// s8-size-verify.md (claims 1-47, Omissions O1-O12). M4 stage 8, track SIZE-CORE.
+// s8-size-verify.md (claims 1-47, Omissions O1-O12).
 //
 // The image-slot tables DGROUP:0x39e8 (DC), DGROUP:0x3ad0 (bitmap), DGROUP:0x3974 (saved object)
 // and DGROUP:0x3a5c (saved palette) collapse into the port's DC word, which stands for the DC with
@@ -60,15 +60,15 @@ constexpr int kSlotFlameCells = 0x22;  // DGROUP:0x3a2c, seg10:0x5c42's cells [B
 // a 2:1 shrink keeps is Wine's GDI's (ADR 0017's approach): when the Blitter hands out the source's
 // pixels (Blitter::read_index) the copy is stretch_index's on every host, the new image made from
 // its result; otherwise the calls go to the Blitter's stretch_blt (the recording fakes) [DESIGN ADR
-// 0017 decision 2] (M4 s8 fixer, review M1).
+// 0017 decision 2].
 DcId rescale_image(Blitter& out, ImageSlotTable& images, int slot, DcId bitmap, int mode,
                    int size_level, std::int16_t& small_rocks_aliased);
 
 // StretchBlt(dst 0, 0, W, H, src 0, 0, w, h, SRCCOPY) of a w x h index image into a black W x H one
-// as Wine's GDI makes it (ruling R4, ADR 0017): per axis gfx::gdi_stretch_map's pixel for a
+// as Wine's GDI makes it (ADR 0017): per axis gfx::gdi_stretch_map's pixel for a
 // stretch and, in COLORONCOLOR (`stretch_mode` 3), for a shrink; in WHITEONBLACK (2) a shrink ORs
 // every source pixel of the walk's run (gfx::gdi_shrink_owner), so a halved mask keeps each set
-// pixel. Pinned against GDI under Wine by tests/test_world_rescale.cpp (M4 s8 fixer, review M1).
+// pixel. Pinned against GDI under Wine by tests/test_world_rescale.cpp.
 std::vector<std::uint8_t> stretch_index(const std::vector<std::uint8_t>& src, int w, int h, int W, int H,
                                         int stretch_mode);
 
@@ -84,7 +84,7 @@ struct SizeSession {
     // DGROUP:0x92e2: 1 makes the next load reread INI `Size` (load_size_reread, seg9:0x23e4);
     // seg10:0x7f88 sets it when no ship sheet exists [BYTES seg10:0x803c] and the Restore's header
     // read when the saved Size differs (dialogs/save_game.cpp step 6) [BYTES seg6:0x95ed]. Its one
-    // home (M4 s8 fixer, review L4).
+    // home.
     std::int16_t reread_at_load = 0;
     // DGROUP:0x103a = 1 on the reload path; its only reader clears it (pitfalls.md) [BYTES seg10:0x9ab6].
     std::int16_t reload_ran = 0;
@@ -94,8 +94,8 @@ struct SizeSession {
     std::int16_t resizing = 0;
     // The INI value outside 0 ... 2 that the last refused read (size_from_ini) stood Size 1 in for:
     // the original stored it in DGROUP:0x9156, so seg10:0x7f88 finds no difference while the INI
-    // still holds it. A read of a value in range and a completed seg10:0x9a2a step end it (ruling
-    // R2, review M3) [DESIGN ADR 0016 decision 2].
+    // still holds it. A read of a value in range and a completed seg10:0x9a2a step end it
+    // [DESIGN ADR 0016 decision 2].
     bool refused = false;
     std::int16_t refused_ini = 0;
 };
@@ -111,17 +111,17 @@ std::int16_t quick_word(const World& w);
 // An INI `Size` stored into the port's DGROUP:0x9156: the original stores any value (an INI `Size`
 // of 3 runs with DGROUP:0x9150 = 1 and the ship in two halves, core-0011), but outside 0 ... 2 the
 // port's sheet build indexes its pixel tables outside their storage, so such a value is refused
-// and Size 1 stands in for it, logged once (ruling R2) [DESIGN ADR 0016 decision 2]. The two reads
+// and Size 1 stands in for it, logged once [DESIGN ADR 0016 decision 2]. The two reads
 // that store (the start-up seg6:0xaf8 and the load's reread seg9:0x23f9) go through it and record
 // the refused value in SizeSession::refused_ini, which seg10:0x7f88's compare takes as the stored
-// word (size_reread) (M4 s8 fixer, review M3). `address` names the read for the log.
+// word (size_reread). `address` names the read for the log.
 std::int16_t size_from_ini(World& w, int ini, const char* address);
 
 // ---- the host of seg10:0x9a2a and seg10:0x7f88 (P4, P5)
 
 // What the rescale reaches outside the World: the drawing side's image table and Blitter, the
 // window calls and the builders. Every default does nothing; the M5 and unported parts log once
-// through todo() (ruling R3).
+// through todo().
 class RescaleHost {
 public:
     virtual ~RescaleHost() = default;
@@ -163,7 +163,7 @@ public:
     // slot words (the strip DC of slot 13, the gate DC, the sheet copies) let go of them, so the
     // builders that follow make the images again [DESIGN ADR 0016 decision 3].
     virtual void slots_freed() {}
-    // The log once of an unported or M5 part (ruling R3).
+    // The log once of an unported or M5 part.
     virtual void todo(const std::string& what, const char* address) { (void)what, (void)address; }
 
     // The fragments' bitmaps DGROUP:0x4e94 + 2i (32 words in the original, wave_end.h); null for
@@ -249,9 +249,9 @@ void rescale_step(World& w, int delta, RescaleHost& h);
 // seg10:0x7f88 (P5) [BYTES seg10:0x7f95-0x8042] (verified claim 36, O9): INI `Size` against
 // DGROUP:0x9156; on a difference with ship sheet slot 0x28 (DGROUP:0x3a38) empty, DGROUP:0x92e2 = 1
 // and DGROUP:0x103c = 1; else one rescale_step of the difference's sign for a difference of +-1,
-// two for any other (an INI value outside 0 ... 2 beeps on the second, ruling R2). An INI value
+// two for any other (an INI value outside 0 ... 2 beeps on the second). An INI value
 // equal to the one a refused read recorded (SizeSession::refused_ini) is no difference, as the
-// original, which stored it, finds none [DESIGN ADR 0016 decision 2] (review M3). The GetDC /
+// original, which stored it, finds none [DESIGN ADR 0016 decision 2]. The GetDC /
 // ReleaseDC of DGROUP:0x13dc around the steps stand for the window DC the port keeps [DESIGN ADR
 // 0013]; the palette select with its stale saved word (O9) selects nothing [DESIGN ADR 0016
 // decision 1].
@@ -263,12 +263,12 @@ void size_reread(World& w, RescaleHost& h);
 // seg10:0x522(1) (seg10:0x552(k, 1) for k = 0 ... 0x39) and seg10:0x5c42; then DGROUP:0x92e2 = 0
 // whatever it held [BYTES seg9:0x22e9 seg9:0x23e4-0x2418 seg10:0x522-0x548] (verified claim 39).
 // No other load reads INI `Size`: without the flag the wave loads at the Size in force and a
-// pending DGROUP:0x103c rescales it in the first frame (M4 s8 fixer, review H1).
+// pending DGROUP:0x103c rescales it in the first frame.
 void load_size_reread(World& w, RescaleHost& h);
 
 // seg9:0xc06's tail before seg9:0x5cca, at a new or restored game's state change to state 1: when
 // DGROUP:0x9156 != 1, seg10:0x552(5, 1), seg10:0x39a8(1) (the logo strip made at the Size) and
-// seg10:0x552(0x16, 1) [BYTES seg9:0xd38-0xd5c] (M4 s8 fixer, review H2).
+// seg10:0x552(0x16, 1) [BYTES seg9:0xd38-0xd5c].
 void new_game_logo(World& w, RescaleHost& h);
 
 }  // namespace is::world

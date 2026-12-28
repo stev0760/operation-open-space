@@ -1,5 +1,5 @@
-// What the player sees of the wave's end and of the game's end (M4 stage 1, track SCREENS). The
-// geometry and the texts are track END's (src/briefing/debriefing.h: debrief_box,
+// What the player sees of the wave's end and of the game's end. The
+// geometry and the texts are src/briefing/debriefing.h's (debrief_box,
 // game_over_lines, from s1-end.md section 4a and seg9:0x6a12); these functions draw them:
 // - the debriefing box of seg9:0x6dec on the briefing's canvas (briefing::Debriefing's box
 //   hook), and the client blackout of seg9:0x6cc4;
@@ -32,7 +32,7 @@ void draw_game_over(Canvas& c, const std::vector<briefing::GameOverLine>& lines)
 void game_over_entry(Canvas& c, int W, int H, bool request_pending,
                      const std::vector<briefing::GameOverLine>& lines);
 
-// ---- state 5: the champions table seg6:0x62b6 (M4 s3 SAVE)
+// ---- state 5: the champions table seg6:0x62b6
 // One text of the table, drawn through seg10:0x94c4(font, align, colour, x, y, text).
 struct TableText {
     int font = 0;

@@ -89,12 +89,12 @@ DamageDesign design_from_world(const World& w, int n) {
     const DesignRating& r = w.design_ratings[static_cast<std::size_t>(n)];
     // The shot divisors +0x08 ... +0x0e (s/4, s/4, s/5, s/5 by lamp) that seg14:0x1b84 writes
     // [BYTES seg14:0x1cae-0x1cde], seg8:0x45e0's selector-2 row [BYTES seg8:0x4a1e]
-    // (s3-contact.md D2, verified claims 5, 6) (M5 s3 CONTACT).
+    // (s3-contact.md D2, verified claims 5, 6).
     d.shot_div = r.shot_div;
     d.hit_div = {r.armor4a, r.armor5a, r.armor4b, r.armor5b};
     d.lamp_row = {0, 1, 2, r.special};
     // +0x2e, the hit sound SHP word +0x1f [BYTES seg14:0x1e18 seg14:0x1e1e] (D3), and +0x38, the
-    // team word the roster's seg14:0x1430 writes (roster_build.h design_team) (D4) (M5 s3 CONTACT).
+    // team word the roster's seg14:0x1430 writes (roster_build.h design_team) (D4).
     d.hit_sound = r.hit_sound;
     d.team = design_team(w, n);
     d.captures = r.captures;
@@ -110,7 +110,7 @@ DamageDesign design_from_world(const World& w, int n) {
     return d;
 }
 
-// ---- the words past the in-use counts, the weapon words (M4 s2 GUN)
+// ---- the words past the in-use counts, the weapon words
 
 std::int16_t in_use_word(const CollideCtx& x, int pool) {
     if (pool >= 0 && pool < kPoolCount) return x.w.pools.in_use(pool);
@@ -132,7 +132,7 @@ std::int16_t in_use_word(const CollideCtx& x, int pool) {
 }
 
 // The words are the World's one mutable copy DGROUP:0x2f54, missile.h MissileState::words, which the
-// program fills from hud::WeaponTable at the load and seg10:0x533a writes W(w)-4 into (M4 s2 fixer).
+// program fills from hud::WeaponTable at the load and seg10:0x533a writes W(w)-4 into.
 std::int16_t weapon_word(const World& world, int w, int off) { return missile_state(world).words.word(w, off); }
 
 // ---- tables
@@ -449,15 +449,15 @@ std::int16_t call_on_damage(CollideCtx& x, int pool, int rec, std::int16_t a) {
     const std::uint32_t id = obj(x.w, pool, rec).on_damage.get();
     if (id == kDamageShip) return ship_damage(x, pool, rec, a);
     if (id == kDamageRock) return rock_damage(x, pool, rec, a);
-    if (id == kDamageIcon) return icon_damage(x, pool, rec, a);  // seg7:0x233c (M4 s2 GUN)
-    if (id == kDamagePool4) return tank_damage(x, pool, rec, a);  // seg12:0xdc4 (M4 s3 FUEL)
-    if (id == kDamagePool5) return pool5_on_damage(x, pool, rec, a);  // seg7:0x570a (M4 s7 FUEL)
+    if (id == kDamageIcon) return icon_damage(x, pool, rec, a);  // seg7:0x233c
+    if (id == kDamagePool4) return tank_damage(x, pool, rec, a);  // seg12:0xdc4
+    if (id == kDamagePool5) return pool5_on_damage(x, pool, rec, a);  // seg7:0x570a
     // seg16:0x85e, the ambulance's: `xor ax, ax` between the prologue and the epilogue, no
-    // write (s3-contact-verify.md claim 1) [BYTES seg16:0x868] (M5 s3 CONTACT, D5).
+    // write (s3-contact-verify.md claim 1) [BYTES seg16:0x868].
     if (id == kDamagePool7) return 0;
-    if (id == kDamagePool2) return defender_on_damage(x, pool, rec, a);  // seg8:0x95f2 (defenders.h) (M5 s5)
+    if (id == kDamagePool2) return defender_on_damage(x, pool, rec, a);  // seg8:0x95f2 (defenders.h)
     // seg7:0x2652, the generic handler of the missiles and the other generic records (missile.h
-    // generic_on_damage); its far call through +0x66 is CollideHost::on_destroy (M4 s2 fixer).
+    // generic_on_damage); its far call through +0x66 is CollideHost::on_destroy.
     if (id == kDamageGeneric) {
         struct Forward final : MissileHost {
             CollideCtx& cx;
@@ -551,7 +551,7 @@ void credit_owner(HitState& hit, int tp, int tr, int xp, int xr) {
 // the slot's swing direction +0x0e (DGROUP:0x65da + 0x20·s), which seg8:0x1e32 reads
 // (tether.h tether_follow); one rand() always; a hard hit on a held ship makes the holder
 // let go through seg11:0x947a(holder, 2), which passes the release's gates and pays W(2)'s
-// 25 fuel even for HANDCUFFS (M4 s7 TETHER).
+// 25 fuel even for HANDCUFFS.
 void shake_tether(CollideCtx& x, const HitState& hit, int tp, int tr) {
     World& w = hit.w;
     const int ships = hit.ships;
@@ -616,7 +616,7 @@ void stir_hunters(CollideCtx& x, const HitState& hit, int tp, int tr) {
     WaveGlobals& g = hit.g;
     ShipRecord& cs = ship_at(w, hit.cr);
     // The goal stamp, dword +0xa4 (DGROUP:0x7134) = now [BYTES seg8:0x60fe seg8:0x6102
-    // seg8:0x6106] (M4 s4 fixer, C009: +0xa4, not +0x144, whose high byte +0x147 is
+    // seg8:0x6106] (+0xa4, not +0x144, whose high byte +0x147 is
     // `held_by_ambulance`).
     if (cs.goal_act == 1 && cs.goal_pool == tp && cs.goal_rec == tr) cs.goal_since.set(g.now);
     for (int j = 0; j <= w.last_ship; ++j) {
@@ -687,7 +687,7 @@ void apply_gates(CollideCtx& x, HitState& hit, int tp, int tr, int xp, int xr) {
         entry(c.pod_ship, xr, scratch) == tr)
         hit.disp = 0;
     if (tp == 2) {
-        const Defender& d = defender_table(w).at(tr);  // DGROUP:0x5304 / 0x5306 + 0x24·tr (M5 s5)
+        const Defender& d = defender_table(w).at(tr);  // DGROUP:0x5304 / 0x5306 + 0x24·tr
         if ((d.owner_pool == xp && d.owner_rec == xr) || xp == 2) hit.disp = 0;
         hit.a = sub16(0, hit.a);
     }
@@ -695,7 +695,7 @@ void apply_gates(CollideCtx& x, HitState& hit, int tp, int tr, int xp, int xr) {
     if (xp == 10) {
         // A hook as the attacker: seg12:0x3498(T pool, T rec, X rec), the attach of
         // tether.h hook_meets through the host, and no damage handler [BYTES seg8:0x640e-0x6425]
-        // (s7-tether-verify.md Omission B; M4 s7 TETHER).
+        // (s7-tether-verify.md Omission B).
         x.h.hook_meets(tp, tr, xr);
         hit.disp = 0;
     }
@@ -780,8 +780,8 @@ void book_destroyed(CollideCtx& x, HitState& hit, int tp, int tr, int xp, bool b
     if (hit.cp == ships && tp == ships) {  // a ship kill [BYTES seg8:0x67d4-0x6835] (C024)
         if (hit.cr == g.player) w.violence = add16(w.violence, 200);
         attitude_change(w, attitude_out(x), tr, hit.cr, -50, -150, 1, -1);  // seg13:0x2714
-        // seg13:0x2e60(j, cr, 4) in declaration order [BYTES seg8:0x6827 seg13:0x2f2c]
-        // (M4 s4 fixer, C024); seg13:0x2688 and seg13:0x2e60 are relations.h's (M5 s3).
+        // seg13:0x2e60(j, cr, 4) in declaration order [BYTES seg8:0x6827 seg13:0x2f2c];
+        // seg13:0x2688 and seg13:0x2e60 are relations.h's.
         for (int j = 0; j < w.last_ship; ++j)
             if (relation(w, j, tr) > 0) grudge_note(w, j, hit.cr, 4);
     }
@@ -841,8 +841,7 @@ std::int16_t dispatch(CollideCtx& x, int tp, int tr, int xp, int xr, std::int16_
     if (xp > ships) {
         // seg18 attackers go straight to the handler [BYTES seg8:0x5e54-0x5e5c seg8:0x642c],
         // past the -1 test of seg8:0x5e93: a separating response's -1 (not negated: `cmp -1;
-        // jge` at seg8:0x5e46) reaches the handler as the amount [BYTES seg8:0x5e46 seg8:0x5e4a]
-        // (M4 s1 fixer, review M12);
+        // jge` at seg8:0x5e46) reaches the handler as the amount [BYTES seg8:0x5e46 seg8:0x5e4a];
         // the credit rec [bp-0x12] is never written on this path (s1-hit-verify.md 3): the port
         // passes 0 [OPEN].
         hit.cp = xp;
@@ -906,7 +905,7 @@ void kill_score(CollideCtx& x, int pool, int rec, std::int16_t a, std::int16_t r
 void defender_hit_tail(CollideCtx& x, int tp, int tr, int cp, int cr, std::int16_t res) {
     (void)res;  // the fifth argument is not read
     // The icon's bytes +0x0a / +0x0b and the first idle defender owned by T turned on the
-    // attacker (defenders.h defender_hit_tail) [BYTES seg8:0x99ce-0x9ab6] (M5 s5)
+    // attacker (defenders.h defender_hit_tail) [BYTES seg8:0x99ce-0x9ab6]
     defender_hit_tail(x.w, defender_table(x.w), tp, tr, cp, cr,
                       [&x](int k, int s, int p, int r) { x.h.defender_target_change(x.w, k, s, p, r); });
 }
@@ -914,7 +913,7 @@ void defender_hit_tail(CollideCtx& x, int tp, int tr, int cp, int cr, std::int16
 // ---- seg8:0x9028
 
 void CollideHost::defender_target_change(World& w, int k, int s, int pool, int rec) {
-    ::is::world::defender_target_change(defender_table(w), k, s, pool, rec);  // [BYTES seg8:0x9028-0x90f1] (M5 s5)
+    ::is::world::defender_target_change(defender_table(w), k, s, pool, rec);  // [BYTES seg8:0x9028-0x90f1]
 }
 
 }  // namespace is::world

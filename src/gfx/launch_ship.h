@@ -1,4 +1,3 @@
-// owner: M4 stage 6, track PAD.
 // The launch pictures on the port's index images, shared by the desk (src/desk/gdi_desk.cpp,
 // states 0 and 6) and the visit (src/hud/visit_win32.cpp): the pad bitmap DGROUP:0x92a8 of
 // seg15:0x482e, the pad ship of seg15:0x2a08 (the desk's, and the visit's after a new body) and of
@@ -7,7 +6,7 @@
 // s6-pad-verify.md, claims 30 and 32 as CORRECTED). Every bitmap is an index image of Gfx (ADR
 // 0007 decision 2); the GDI calls, ROPs and extents are the bytes'. The port's device is 8 bpp
 // (DGROUP:0x90ee = gfx::kBitsPixel, ADR 0007 decision 4), so k = 2, DGROUP:0x90f0 is set (the
-// flame through seg10:0x9962) and every depth <= 8 shadow is drawn (ruling R2 of M4 stage 6, ADR
+// flame through seg10:0x9962) and every depth <= 8 shadow is drawn (ADR
 // 0007 Consequences). Portable: the records, the tables, the pad's image and the
 // flame; the drawing is launch_ship_win32.h.
 #pragma once
@@ -47,7 +46,7 @@ struct LaunchFlame {
 LaunchFlame launch_flame(Gfx& g, const fmt::Dib& flame280, int row);
 
 // What seg15:0x2a08's branch A reads (s6-pad.md 2.1): the MASTER.SHP record of INI MainShip (or
-// the zeroed scratch record under ADR 0016 decision 2, ruling R4: body 0, a = b = 0, +0x09 = 0) and
+// the zeroed scratch record under ADR 0016 decision 2: body 0, a = b = 0, +0x09 = 0) and
 // its MASTER.BOD record, the roster's wing bytes when the game is kept.
 struct LaunchShipArt {
     fmt::Dib body;       // IGRAPHIC.DLL #4000 BOD +0x21 as stored

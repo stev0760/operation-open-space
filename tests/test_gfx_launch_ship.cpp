@@ -1,4 +1,3 @@
-// owner: M4 stage 6, track PAD.
 // The portable tables of src/gfx/launch_ship.h: seg15:0x20ca's size, seg15:0x2855's frame 0 by
 // `Detail` and seg15:0x1a42's 16 jet frames (work/analysis/m4/s6-pad.md 2.2 and 2.6, the listing of
 // seg15:0x1a42).

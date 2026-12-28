@@ -1,7 +1,7 @@
 // Pool 1, the icon fragments (work/analysis/m4/s3-fuel.md section 4 with s3-fuel-verify.md claims
 // 38-46): the mover seg7:0x32d0 and its off-screen step seg7:0x3400. A fragment lives (`state` 0)
 // until its damage passes `max_damage` 14 through the generic on_damage seg7:0x2652, whose
-// on_destroy seg7:0x2e02 is effects.h pickup_destroyed; there is no timer. M4 stage 3, track FUEL.
+// on_destroy seg7:0x2e02 is effects.h pickup_destroyed; there is no timer.
 //
 // 16-bit arithmetic as the original's (ADR 0013 decision 7). Portable, no Win32.
 #pragma once

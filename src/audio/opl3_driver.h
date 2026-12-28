@@ -33,7 +33,7 @@ inline constexpr double kOplClockHz = 49716.0;   // the YMF262's sample clock (1
 // vibrato depth 14 cents instead of 7 [REF YMF262 data sheet, register BD]; bits 5-0 0, melodic
 // mode. The Fat Man bank's WOPL header flags byte is 3, deep tremolo and deep vibrato
 // [REF libADLMIDI v1.6.2.1 src/wopl/wopl_file.h WOPL_FLAG_DEEP_TREMOLO, WOPL_FLAG_DEEP_VIBRATO],
-// and audio/opl3_bank.h keeps no flags, so the depths are this constant (M7 s2b fixer).
+// and audio/opl3_bank.h keeps no flags, so the depths are this constant.
 inline constexpr std::uint8_t kOplDepthBits = 0xc0;
 
 // The F-number of each note of the octave from middle C (MIDI 60..71) at block 4:

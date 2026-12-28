@@ -48,12 +48,12 @@
 #include "briefing/hooks.h"
 #include "desk/hooks.h"
 #include "gfx/gfx_win32.h"
-#include "world/flight_hooks.h"  // install_flight_hooks (M3 stage 2, flight)
+#include "world/flight_hooks.h"  // install_flight_hooks (flight)
 #include "world/hooks.h"
 #include "world/module_win32.h"
 #include "world/rescale.h"
-#include "world/visit.h"  // the state-6 pace inputs (M4 s3 fixer)
-#include "hud/hooks.h"  // install_hud_hooks (M3 stage 2, the HUD)
+#include "world/visit.h"  // the state-6 pace inputs
+#include "hud/hooks.h"  // install_hud_hooks (the HUD)
 #include "hud/module_win32.h"
 #include "hud/wave_win32.h"   // release_wave
 #include "hall/hooks.h"
@@ -447,7 +447,7 @@ bool open_main_window(HINSTANCE instance) {
     install_world_hooks(g);   // src/world/hooks.cpp (the wave set-up)
     install_flight_hooks(g);  // src/world/flight_hooks.cpp
     install_hud_hooks(g);     // src/hud/hooks.cpp (after the world and flight hooks)
-    install_hall_hooks(g);    // src/hall/hooks.cpp: state 8 (M5 s4 integrate, HALL binding 1)
+    install_hall_hooks(g);    // src/hall/hooks.cpp: state 8
     // The result is discarded; DGROUP:0x16 comes from WM_CREATE [BYTES seg2:0x390].
     CreateWindowExW(0, kMainClass, title.c_str(), style, x, y, w, h, nullptr,
                     g.keys.menu ? g.menu.get() : nullptr, instance, nullptr);
@@ -608,8 +608,7 @@ bool idle_step() {
     g.frame_running = true;  // DGROUP:0x968c
     // The help window's dialog pass seg17:0x60d8 replaces the tick while DGROUP:0x9460 is set
     // [OPEN] (M8, the Online Help window).
-    // State 6's pace inputs (timing.md): the gate and the slow phase of the visit (world/visit.h)
-    // (M4 s3 fixer, review M3).
+    // State 6's pace inputs (timing.md): the gate and the slow phase of the visit (world/visit.h).
     const world::VisitState& vs = world::visit_state(world::current());
     g.scheduler.set_pace(shell::pace_for_state(g.game.state(), {world::visit_pace_gate(vs), world::visit_pace_slow(vs)}),
                          now);
@@ -628,8 +627,7 @@ bool idle_step() {
 namespace {
 void read_rate_settings(Tick now) {
     g.scheduler.set_rate(shell::read_frame_rate(*g.ini), now);  // seg6:0xb7d
-    // INI `Quick` into DGROUP:0x931e (world/rescale.h load_quick) [BYTES seg6:0xc60 seg6:0xc65]
-    // (M4 s8 integrate).
+    // INI `Quick` into DGROUP:0x931e (world/rescale.h load_quick) [BYTES seg6:0xc60 seg6:0xc65].
     world::load_quick(world::current(), g.ini->get_int(settings::kGameSection, "Quick", 0));
     const shell::BorderMenu b = shell::read_border_menu(*g.ini);  // seg6:0xd20 seg6:0xd36
     if (b.border == g.keys.border && b.menu == g.keys.menu) return;  // seg6:0xd3e-0xd4c
@@ -677,13 +675,13 @@ public:
         port.load(*g.ini);
         s.port_music = port.music;
         // cp1252 as every INI path; a narrow std::filesystem::path would throw on a non-UTF-8
-        // byte under MinGW (M7 s2 fixer).
+        // byte under MinGW.
         s.port_soundfont = settings::path_from_ini(port.soundfont);
         const bool ok = g.sound->start(s, *g.store, g.main, *g.doors.clock, *g.doors.dialogs);
         log(std::string("sound start: ISPACE ordinal 7 command 0 ") + (ok ? "ok" : "failed"));
         // The INI reader replaces a SoundSystem of -1 with the capability level and writes it
         // back [BYTES ISPACE.DLL seg9:0x2540 seg9:0x254d seg9:0x2569]: 3 with a waveOut device,
-        // 0 without [ORACLE sound-0002] (M7 s3 fixer).
+        // 0 without [ORACLE sound-0002].
         if (s.sound_system == -1) {
             const int level = g.sound->capability();
             g.dialogs->options.live.sound_system = level;
@@ -694,7 +692,7 @@ public:
     void music(int code) override { is::sound::music(code, 1); }
     void set_mix_channels(int n) {  // seg6:0xc9c, from seg10:0x7f18
         mix_channels_ = n;
-        g.sound->set_inspace_mix_channels(n);  // DGROUP:0x920a for seg10:0x7b48 (M7 fixer)
+        g.sound->set_inspace_mix_channels(n);  // DGROUP:0x920a for seg10:0x7b48
     }
     void todo(const std::string& what, const char* address) override { log_todo(what, address); }
     void show_window() override { ShowWindow(g.main, SW_SHOW); }
@@ -840,7 +838,7 @@ intro::Intro* running_intro() { return g.intro->intro.get(); }
 void install_state_hooks() {
     auto& h = g.game.hooks();
     g.intro->host = std::make_unique<IntroHost>();
-    // seg6:0xb3e after the Options dialog (seg10:0x7f18 in src/dialogs) (M7 rewiring).
+    // seg6:0xb3e after the Options dialog (seg10:0x7f18 in src/dialogs).
     dialogs::set_rate_settings_reader([] {
         try {
             read_rate_settings(now_tick());
@@ -878,7 +876,7 @@ void install_state_hooks() {
         g.area = shell::play_area_from_client(logical(rc.right), logical(rc.bottom),
                                               logical(g.screen_cx), logical(g.screen_cy));
         g.clip.play = {0, 0, g.area.w, g.area.play_h};  // seg2:0x1b5d
-        g.sound->set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec (M7 fixer)
+        g.sound->set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec
         // srand(GetCurrentTime()) [BYTES seg2:0x1b6b]: the low word of the port's tick, which
         // counts from start-up (ADR 0001 decision 5) [DESIGN].
         g.rng.srand(static_cast<std::uint16_t>(now_tick() & 0xffff));

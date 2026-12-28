@@ -1,4 +1,4 @@
-// seg11:0x1bcc (status.h). (M3 s2 fixer)
+// seg11:0x1bcc (status.h).
 #include "hud/status.h"
 #include "world/pilot.h"
 

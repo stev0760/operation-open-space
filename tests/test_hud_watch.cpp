@@ -1,5 +1,5 @@
-// The Ship Watch's key, title and painter and the All Ships rows (src/hud/watch.h; M5 stage 4,
-// track WATCH), against the listings of seg13:0x563c, seg13:0x57ac, seg13:0x50b0 and seg13:0x6450
+// The Ship Watch's key, title and painter and the All Ships rows (src/hud/watch.h),
+// against the listings of seg13:0x563c, seg13:0x57ac, seg13:0x50b0 and seg13:0x6450
 // and the panels of ships-0005 ("FUZZY ONES - ALLY +28", "TEAMMATE - ALLY +29").
 #include "doctest.h"
 

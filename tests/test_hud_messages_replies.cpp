@@ -1,4 +1,4 @@
-// M5 stage 4, track COMMANDS: seg3:0x6ec's replies to the commands (src/hud/messages.cpp; the case
+// seg3:0x6ec's replies to the commands (src/hud/messages.cpp; the case
 // targets of the jump table seg3:0x1356 and the sub-switch seg3:0xac3, s4-commands.md 1.10 with
 // s4-commands-verify.md), each with its string id, sound and %-arguments, and the lines
 // ships-0005 recorded.

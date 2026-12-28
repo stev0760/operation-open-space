@@ -2,7 +2,7 @@
 // (src/briefing/save_text.h) and the champions table (src/hud/screens.h), with a fake host: the
 // writer's gates and names, a save and restore round trip, a refused file leaving the running
 // game alone (ADR 0014 decision 2), the version rule, the purge, the state-5 deadline, and
-// oracle/digests/core-0003.md's Restore Game and desk texts (M4 s3 SAVE).
+// oracle/digests/core-0003.md's Restore Game and desk texts.
 #include "doctest.h"
 
 #include <map>

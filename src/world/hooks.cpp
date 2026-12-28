@@ -1,4 +1,3 @@
-// owner: world set-up (the single writer of this file in later stages).
 // The wave set-up's hooks (hooks.h): the state-1 load, the briefing entry's world part and the wave
 // start, wired around the briefing's own state-1 and state-3 hooks (src/briefing/hooks.cpp). Win32
 // only: the host build compiles this file empty.
@@ -85,7 +84,7 @@ bool run_roster_build(World& w, int mode) {
     return true;
 }
 // DGROUP:0x9704 + 0xad·n, design word +0x32 [BYTES seg14:0x1e35-0x1e8f] (roster_build.h
-// design_fill_portable) (M5 s3 integrate, STEER B4).
+// design_fill_portable).
 std::int16_t design_mass(int design) {
     return design >= 0 && design < kShipCount ? current().design_ratings[static_cast<std::size_t>(design)].mass
                                               : std::int16_t{0};
@@ -94,8 +93,8 @@ WaveEndLinks& wave_end_links() { return *g.world_module->wave_end_links; }
 
 namespace {
 
-// The player's ship of seg14's set-up seg14:0x0(-1) at the placement seg9:0x6624 (M4 s3 ROSTER;
-// src/world/roster.h for the order): the set-up's player alone (ship_setup_minimal), the roster
+// The player's ship of seg14's set-up seg14:0x0(-1) at the placement seg9:0x6624
+// (src/world/roster.h for the order): the set-up's player alone (ship_setup_minimal), the roster
 // choice (the fresh record of wave 1 with seg14:0x2300's MainShip pick, or DGROUP:0x931c's
 // record), the design seg14:0x1b84 (flight.h flight_design, apply_flight_design with roster byte
 // +0x33, rating.h) from the SHP record that roster +0x00 names and its MASTER.BOD body, the
@@ -111,7 +110,7 @@ void ship_setup_player_only(World& w);
 
 // seg14:0x3eda, seg14:0x0(-1), seg14:0x4074 at seg9:0x6624 [BYTES seg9:0x6883 seg9:0x688a
 // seg9:0x6890]: the whole roster through the program's RosterHost (src/hud roster_host_win32.cpp,
-// roster_build.h build_wave_roster) (M5 s3 integrate, ROSTER binding 1). Without the drawing side
+// roster_build.h build_wave_roster). Without the drawing side
 // or the game files, the player alone as before (ship_setup_player_only).
 void ship_setup_player(World& w) {
     setup_state().roster_placed = false;
@@ -128,9 +127,9 @@ void ship_setup_player_only(World& w) {
     ObjectRecord& o = w.ship_object(w.player);
     // seg14 gives a ship record radar_draw seg11:0x37a0 and the radar brush of design word
     // DGROUP:0x96fe + 0xad·n, which seg14:0x1e08 sets to 7 on every path (the player's own
-    // marker takes WHITE_BRUSH) [BYTES seg14:0x2141 seg14:0x20d7 seg14:0x1e08] (M3 s4 fixer:
-    // the radar's player marker, comparison item 6), its on_damage seg8:0x45e0 and its
-    // on_destroy seg16:0x8e4 [BYTES seg14:0x2158 seg14:0x212a] (M4 s1 fixer).
+    // marker takes WHITE_BRUSH) [BYTES seg14:0x2141 seg14:0x20d7 seg14:0x1e08]
+    // (the radar's player marker), its on_damage seg8:0x45e0 and its
+    // on_destroy seg16:0x8e4 [BYTES seg14:0x2158 seg14:0x212a].
     o.radar_draw.set(kRadarShip);
     o.radar_brush = 7;
     o.on_damage.set(kDamageShip);
@@ -174,16 +173,15 @@ void ship_setup_player_only(World& w) {
         // through seg10:0x7944 on every hit, since DGROUP:0xb0a stays 0, and does not read +0x42
         // there (0x07 for TRANSFORMER) (structs.md Callbacks of the ship pool, The ship's hit
         // sound; C085) [BYTES seg14:0x1e18 seg14:0x1e2d seg14:0x20c0 seg14:0x20d3 seg8:0x49bc]
-        // [BYTES MASTER.SHP] [ORACLE core-0001] [ORACLE probe-0001] (M4 s1 fixer, s4 fixer).
+        // [BYTES MASTER.SHP] [ORACLE core-0001] [ORACLE probe-0001].
         o.hit_sound = static_cast<std::int16_t>(shp->hit_sound);
-        // The design words of seg13:0x33d6 (rating.h) (M5 s2 BRIEFING).
+        // The design words of seg13:0x33d6 (rating.h).
         const int dn = s.design_index >= 0 && s.design_index < kShipCount ? s.design_index : 0;
         w.design_ratings[static_cast<std::size_t>(dn)] = design_rating(*shp, *body);
         w.design_ratings[static_cast<std::size_t>(dn)].mass = d.mass;  // +0x32 [BYTES seg14:0x1e8f]
         w.design_names[static_cast<std::size_t>(dn)] = shp->name;     // +0x70 [BYTES seg14:0x209e]
         // seg14:0x1b84's D, design +0x3c, from BOD +0x1a [BYTES seg14:0x2055-0x208b], and the body
-        // bytes seg14:0x11a8's design tail and seg8:0x2cd8's recompute read (design_words.h)
-        // (M4 s5 SHEET; s5-sheet-verify.md claim 4).
+        // bytes seg14:0x11a8's design tail and seg8:0x2cd8's recompute read (design_words.h).
         set_design_body(w, dn, body->byte_1a, static_cast<std::int8_t>(body->byte_1e),
                         static_cast<std::int8_t>(body->byte_1f));
         {
@@ -194,8 +192,8 @@ void ship_setup_player_only(World& w) {
         // seg14:0x1430's roster -> ship fill (roster.h) [BYTES seg14:0x1430-0x1b82].
         ship_from_roster(w, w.player, *shp);
         // seg14:0x0's three muzzle-table calls run after the sheet build and the +0x2a store of
-        // the same iteration: briefing_entry, after the placement hook (M4 s5 SHEET;
-        // s5-weapons-verify.md claim 46).
+        // the same iteration: briefing_entry, after the placement hook
+        // (s5-weapons-verify.md claim 46).
         // seg14:0xd1a-0xd32: seg16:0x3784(i, 1) for a fresh ship, wave 1 or the restored first
         // wave; it repairs to 100, sets the gun flags +0x24 / +0xe0 / +0xe1 from +0x0a and the
         // wings, and fills the tank (the oracle's wave 1: systems 100, +0x24 = 1, +0xe0 = +0xe1 =
@@ -209,14 +207,14 @@ void ship_setup_player_only(World& w) {
         // so seg16:0x35ec's ship word +0x20 = object `size` - 2 reads the record before any size
         // is written: -2, with +0x22 = 1, as core-0001, core-0005 and core-0006 read through the
         // wave (structs.md Ship records +0x20) [BYTES seg14:0xd32 seg14:0xd75 seg14:0xbe5
-        // seg16:0x35ec-0x35fb] [ORACLE core-0005] (M4 s5 fixer).
-        w.sheet_due = purchase_due(w, rp.fresh_ship);  // the sheet's path (C067) (M4 s4 fixer)
+        // seg16:0x35ec-0x35fb] [ORACLE core-0005].
+        w.sheet_due = purchase_due(w, rp.fresh_ship);  // the sheet's path (C067)
         if (w.sheet_due) purchase_pass(w, w.player, 1);
         // The cell sizes +0x20, +0x22, +0x24 (seg14:0x11a8's raw side and gap, seg14:0x0's
         // scaling; setup.h ship_cell_raw, ship_cell_sizes). The raw side is the body DIB's
         // height; TRANSFORMER's #4000 60 is 132 x 33, so Size 1 gives extent 264 and size 33,
         // which the oracle's entry origin (2796, 11188 - 30 (F - 1)) and its cell box
-        // DGROUP:0x1e5c = (514, 343, 543, 372) need [ORACLE probe-0001] (M5 s1 VIEW). A body
+        // DGROUP:0x1e5c = (514, 343, 543, 372) need [ORACLE probe-0001]. A body
         // from a .DIB file (+0x21 = 0xffff, read from +0x23) is [OPEN] here.
         if (body->bitmap_id != fmt::kBodyBitmapFromFile) {
             const fmt::Dib dib = g.store->sprite(body->bitmap_id);
@@ -225,7 +223,7 @@ void ship_setup_player_only(World& w) {
             ship_cell_sizes(o, raw, w.size);
             // With a roster record seg14:0x11a8 writes the raw side and gap to roster bytes
             // +0x7a / +0x7b (s1-sprite.md claim 14), the class size of the briefing's ship page
-            // [BYTES seg14:0x131c seg14:0x1337 seg17:0x22b9-0x22e3] (M5 s2 BRIEFING).
+            // [BYTES seg14:0x131c seg14:0x1337 seg17:0x22b9-0x22e3].
             if (RosterRecord* rr = roster_at(w, s.roster_index)) {
                 rr->size = static_cast<std::uint8_t>(raw.side);
                 rr->gap = static_cast<std::uint8_t>(raw.gap);
@@ -249,14 +247,14 @@ std::unique_ptr<SetupHost> make_host() {
     h->now = [] { return static_cast<std::uint32_t>(app::now_tick()); };
     h->log = [](const std::string& s) { log(s); };
     h->recentre = [](World& w) { recentre_view(w); };  // seg8:0x0 (flight role)
-    h->ship_setup = [](World& w) { ship_setup_player(w); };  // seg14 (M3 s2 fixer)
-    // The design team word DGROUP:0x970a + 0xad·n (roster_build.h design_team) (M5 s3 integrate).
+    h->ship_setup = [](World& w) { ship_setup_player(w); };  // seg14
+    // The design team word DGROUP:0x970a + 0xad·n (roster_build.h design_team).
     h->design_type = [](int design) { return design_team(current(), design); };
-    // The load's DEF sheet and virus cells (hooks.h on_load_graphics) (M5 s5 fixer, review M1).
+    // The load's DEF sheet and virus cells (hooks.h on_load_graphics).
     h->load_graphics = [](World& w) {
         if (setup_state().on_load_graphics) setup_state().on_load_graphics(w);
     };
-    // The placement's hazard pictures (hooks.h on_hazard_images) (M5 s6 IMAGES).
+    // The placement's hazard pictures (hooks.h on_hazard_images).
     h->hazard_image = setup_state().on_hazard_image;
     h->hazard_weapon_image = setup_state().on_hazard_weapon;
     h->evict_hazard_images = setup_state().on_hazard_evict;
@@ -272,7 +270,7 @@ void read_inputs(World& w, bool new_entry) {
         const auto& k = settings::kGameSection;
         // DGROUP:0x9156 is not read here: its INI reads are the start-up's (seg6:0xaf8,
         // dialogs/hooks.cpp) and the load's DGROUP:0x92e2 reread (state1, rescale.h
-        // load_size_reread) [BYTES seg6:0xaf8-0xb07 seg9:0x23e4-0x2418] (M4 s8 fixer, review H1).
+        // load_size_reread) [BYTES seg6:0xaf8-0xb07 seg9:0x23e4-0x2418].
         w.detail = static_cast<std::int16_t>(g.ini->get_int(k, "Detail", 3));   // DGROUP:0x9208
         w.complex = static_cast<std::int16_t>(g.ini->get_int(k, "Complex", 0)); // DGROUP:0x8ff8
         std::string path = g.ini->get_string(k, "Path", "", 100);               // DGROUP:0x8f7a
@@ -286,12 +284,12 @@ void read_inputs(World& w, bool new_entry) {
     if (g.ini) {
         // DGROUP:0x8ff2 `Bright` and the star count DGROUP:0x9154 of seg6:0xe36; the copy into
         // DGROUP:0x9152 (seg6:0xb0d) at the state-1 load [DESIGN: the port reads the INI at the
-        // wave's entries] (M3 s4 DRAW) [BYTES seg6:0xe36 seg6:0xe88 seg6:0xea3].
+        // wave's entries] [BYTES seg6:0xe36 seg6:0xe88 seg6:0xea3].
         w.bright = static_cast<std::int16_t>(g.ini->get_int(settings::kGameSection, "Bright", 0));
     }
     // seg6:0xe36 runs once per INI read in the original; the port reads at every entry, so it
     // starts each time from the count before its first run (a Detail outside 0 ... 3 keeps it,
-    // and Bright must not take one more each entry) [DESIGN] (M3 s4 fixer, review L5).
+    // and Bright must not take one more each entry) [DESIGN].
     if (!w.star_base_set) {
         w.star_base = w.star_wanted;
         w.star_base_set = true;
@@ -299,14 +297,14 @@ void read_inputs(World& w, bool new_entry) {
     w.star_wanted = star_count_for(w.detail, g.ini ? w.bright : std::int16_t{0}, w.star_base);
     if (new_entry) w.star_count = w.star_wanted;
     // DGROUP:0x8ffe, the dissolve step of the same routine seg6:0xdaa (capture.h dissolve_step_for)
-    // (M4 s2 CAPTURE) [BYTES seg6:0xe41 seg6:0xe4f seg6:0xe5d seg6:0xe6b-0xe78].
+    // [BYTES seg6:0xe41 seg6:0xe4f seg6:0xe5d seg6:0xe6b-0xe78].
     w.dissolve_step = dissolve_step_for(w.detail, w.dissolve_step);
     w.play_mode = static_cast<std::int16_t>(g.play_mode);
     w.edition = static_cast<std::int16_t>(g.edition.edition);  // DGROUP:0x920c (shell.md "Editions")
     w.plus = static_cast<std::int16_t>(g.edition.plus);      // DGROUP:0x11aa (shell/edition.h)
     w.player_game = 1;  // DGROUP:0x95bc: the port has no demo yet
     // DGROUP:0x94a6, the icon count of Navigation's last selection (seg6:0x4368's sum), which
-    // the generator and the debriefing read (M4 s1 END) [BYTES seg6:0x589b seg9:0x70e7].
+    // the generator and the debriefing read [BYTES seg6:0x589b seg9:0x70e7].
     w.directory_icons = static_cast<std::int16_t>(g.nav->selection().pane.icons);
     nav::Handover v = g.nav_parts->state().handover;
     if (v.directory.empty()) {
@@ -328,8 +326,7 @@ void read_inputs(World& w, bool new_entry) {
     w.handover.laps = static_cast<std::int16_t>(v.laps);
     // DGROUP:0x94a2 and DGROUP:0x94b0 are Enter's (seg6:0x36b6): written once per accepted Enter
     // and kept through both generator runs, the state-1 load and the briefing entry's, and
-    // through the next waves of the directory [BYTES seg6:0x36b6 seg9:0x3214 seg9:0x10d4]
-    // (M3 s2 fixer: the briefing entry no longer turns a new directory into a revisited one).
+    // through the next waves of the directory [BYTES seg6:0x36b6 seg9:0x3214 seg9:0x10d4].
     const nav::Accepted& acc = g.nav->last_accepted();
     if (acc.serial != 0) {
         if (acc.serial != setup_state().enter_serial) {
@@ -441,12 +438,12 @@ void build_strip(const World& w) {
 // seg10:0x0's load (seg9:0x22b4(0)) after the briefing's state-1 set-up (the greeting).
 void state1(shell::GameState&) {
     World& w = current();
-    bolt_state(w).pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg10:0x31] (M4 s7 RING)
+    bolt_state(w).pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg10:0x31]
     read_inputs(w, true);
     // seg9:0x22b4(0)'s LOADING branch: the DGROUP:0x92e2 reread of INI `Size`, which frees the
     // image table so the load's builders make every image at the new Size; without the flag the
     // wave loads at the Size in force, and a pending DGROUP:0x103c rescales it in the first frame
-    // [BYTES seg9:0x22e9 seg9:0x23e4-0x2418] (M4 s8 fixer, review H1).
+    // [BYTES seg9:0x22e9 seg9:0x23e4-0x2418].
     program_load_size_reread(g.ini ? g.ini->get_int(settings::kGameSection, "Size", 1) : 1);
     w.wave = static_cast<std::int16_t>(briefing::wave());
     auto h = make_host();
@@ -462,24 +459,23 @@ void briefing_entry() {
     if (setup_state().loaded) {
         new_game(w);  // seg9:0xc06 runs only on the state-change path
         // seg9:0xc06's tail: the logo strip made again at a Size other than 1 (slot 5, which the
-        // ambulance and the target picture read with Size-scaled words) [BYTES seg9:0xd38-0xd5c]
-        // (M4 s8 fixer, review H2).
+        // ambulance and the target picture read with Size-scaled words) [BYTES seg9:0xd38-0xd5c].
         program_new_game_logo();
     }
     setup_state().loaded = false;
     if (setup_state().icons) setup_state().icons->clear();
     auto h = make_host();
     enter_briefing(w, *h);
-    bolt_state(w).pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg9:0x5ddc] (M4 s7 RING)
+    bolt_state(w).pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg9:0x5ddc]
     // seg9:0x6624's seg14:0x0(-1) builds the sheets (seg16:0x3784 -> seg16:0x3468 ->
     // seg14:0x11a8, only under World::sheet_due and roster.h placement_rebuilds_sheet's tests)
     // and the flame strips (seg10:0x5d3c) inside the briefing entry, before the text [BYTES
     // seg9:0x5e5d seg9:0x688a seg14:0xc7e seg14:0xd32 seg16:0x362b]: the drawing side registers
-    // that work here (M5 s2 BRIEFING; world.md Ship sheets, Path, C067).
+    // that work here.
     if (setup_state().on_placement) setup_state().on_placement(w);
     // seg14:0x0's per-ship tail for the player (player_sheet.h placement_tail) [BYTES seg14:0xd86-0xd94
     // seg14:0xb97-0xba9 seg14:0xc42-0xc54 seg14:0xc84 seg14:0xcdc]; the RosterHost's ship_tail ran
-    // it for every ship inside seg14:0x0(-1) (M5 s3 integrate).
+    // it for every ship inside seg14:0x0(-1).
     if (!setup_state().roster_placed) placement_tail(w, w.player, setup_state().raw_side, shot_state(w));
     build_strip(w);
     flush_icon_plans(w);  // seg10:0x506c, seg7:0x233c(0, k, 0) and seg9:0x94ba on the new strip (world/icon_effects.h)
@@ -489,7 +485,7 @@ void briefing_entry() {
 
 // The play rectangle DGROUP:0x1d30 (the stars' wrap) as seg2:0xca4 set it inside seg2:0xba4 at
 // seg9:0x5d14: the briefing's hook (src/briefing/hooks.cpp enter_briefing) computes g.clip
-// there; the World keeps its copy [BYTES seg2:0xd54 seg9:0x5d14] (M3 s4 DRAW, s4 fixer).
+// there; the World keeps its copy [BYTES seg2:0xd54 seg9:0x5d14].
 void play_region(World& w) {
     w.play_rect = rect16(g.clip.play.left, g.clip.play.top, g.clip.play.right, g.clip.play.bottom);
 }
@@ -500,16 +496,16 @@ void wave_start() {
     auto h = make_host();
     start_wave(w, *h);
     setup_state().briefed = false;
-    wave_started();  // the latch's taps from the briefing are gone (M3 s2 fixer)
+    wave_started();  // the latch's taps from the briefing are gone
     // seg11:0x3cc2(player) and the rest of seg9:0x60bc's tail (src/hud) [BYTES seg9:0x6320].
     if (setup_state().on_wave_start) setup_state().on_wave_start(w);
 }
 
-// ---- M4 stage 1, track END: the hosts of the gate exit and the wave end
+// ---- The hosts of the gate exit and the wave end
 
 app::TodoOncePerSite todo_once;
 
-// seg10:0x754a(id, pool, rec, mode) through M7's one wrapper (app/sound.h); the
+// seg10:0x754a(id, pool, rec, mode) through the one sound wrapper (app/sound.h); the
 // mode-1 point is the flight role's audio source (flight_hooks.cpp sound_source).
 void play_object(int id, int pool, int rec, int mode) { is::sound::play_at(id, pool, rec, mode); }
 
@@ -517,18 +513,17 @@ class ProgramGateHost final : public GateExitHost {
 public:
     void sound(int id, int pool, int rec, int arg) override { play_object(id, pool, rec, arg); }
     void destroy(int pool, int rec) override { destroy_object(pool, rec); }  // seg12:0x274a
-    // seg12:0x22cf-0x22d6 (fuel_balls.h pool5_gate) (M4 s7 FUEL).
+    // seg12:0x22cf-0x22d6 (fuel_balls.h pool5_gate).
     void pool5_slot(int rec) override { pool5_gate(collide_globals(), rec); }
     void removed(int pool, int rec) override {
         if (pool == 0 || pool == 14) return;  // a no-op for pools 0 and 14 (s1-end.md 1c.6)
         // seg7:0x2080 on the program's World (missile.h recount_in_use): the in-use count drops
         // past the record, so the ambulance's pool 7 reads 0 after its vanish and the next H is
-        // not refused as busy (M4 s3 fixer, review M8) [BYTES seg7:0x2080].
+        // not refused as busy [BYTES seg7:0x2080].
         (void)rec;
         recount_in_use(current().pools, pool);
     }
-    // seg7:0x5ae8 on the program's World (capture.h icon_counted) unless a link replaces it
-    // (M4 s2 CAPTURE).
+    // seg7:0x5ae8 on the program's World (capture.h icon_counted) unless a link replaces it.
     void icon_counted(int rec, int arg) override {
         if (wave_end_links().icon_counted) return wave_end_links().icon_counted(rec, arg);
         World& w = current();
@@ -542,9 +537,9 @@ public:
         if (wave_end_links().message) return wave_end_links().message(ship, id);
         todo_once("message " + std::to_string(id), "seg3:0x6ec");
     }
-    // The vanish's seg7:0x19d6 -> seg12:0x3778 (draw.h draw_lines with tether.h's hooks) (M4 s7 TETHER).
+    // The vanish's seg7:0x19d6 -> seg12:0x3778 (draw.h draw_lines with tether.h's hooks).
     void lines() override { draw_lines(current(), current().roles.ships, kDcWindow, program_link_hooks(current())); }
-    void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x19fa] (M5 s5)
+    void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x19fa]
         if (wave_links().menu_refresh) wave_links().menu_refresh();
     }
     // W(weapon)+0x1e from the World's weapon words (collide.h weapon_word) [BYTES seg7:0x1988].
@@ -591,7 +586,7 @@ public:
     void free_blocks() override {}  // seg6:0x7266: the port holds no such blocks [DESIGN]
     void flame_off(int ship) override { briefing_flame(current(), 0, ship); }  // seg11:0xb09c(0, i)
     void meal_check() override { todo_once("the meal re-check", "seg10:0x9672"); }
-    // seg6:0x885c(0, 0) [BYTES seg9:0x31f0 seg7:0x687] [DESIGN ADR 0014] (M4 s3 fixer).
+    // seg6:0x885c(0, 0) [BYTES seg9:0x31f0 seg7:0x687] [DESIGN ADR 0014].
     void save_lastgame() override {
         if (wave_end_links().save_lastgame) return wave_end_links().save_lastgame();
         todo_once("LASTGAME (stage 3, ADR 0014)", "seg6:0x885c");
@@ -608,12 +603,11 @@ public:
         log("history MessageBox seg16:0x68d6: " + text);
         g.doors.dialogs->box({"history", g.main, platform::widen(text), L"Inner Space", MB_ICONEXCLAMATION});
     }
-    // State 8: WaveEndHost's default calls hall_entry_slot(), which src/hall/hooks.cpp fills
-    // (M5 s4 integrate, HALL binding 2).
+    // State 8: WaveEndHost's default calls hall_entry_slot(), which src/hall/hooks.cpp fills.
     void race_credit() override { todo_once("the race credit", "seg9:0x6be3"); }
     void race_refuel() override { refuel_all(current()); }  // seg9:0x6db0 (roster.h) [BYTES seg9:0x6cf6]
     // seg7:0x5fa-0x608: state 6, DGROUP:0x914a = 0, seg16:0xcfe(1) (visit.h visit_links().enter,
-    // bound by src/hud) (M4 s3 fixer, review H3).
+    // bound by src/hud).
     void ambulance_enter() override {
         if (visit_links(current()).enter) return visit_links(current()).enter();
         todo_once("the ambulance's state 6", "seg7:0x5fa");
@@ -703,9 +697,9 @@ void install_world_hooks(App& app) {
     set_world_rng(current(), app.rng);
     power_on(current());
     // The guards of ADR 0016 decision 2, those of src/gfx included, and the roster routines' stubs
-    // log through the program's TODO facility (base/guard.h) (M4 s6 fixer, review M7; M4 s3 ROSTER).
+    // log through the program's TODO facility (base/guard.h).
     set_guard_todo([](const std::string& what, const char* address) { todo_once(what, address); });
-    // DGROUP:0x1e84 in one store: the shell's state-9 case reads World::scores_due (M4 s5, D-24).
+    // DGROUP:0x1e84 in one store: the shell's state-9 case reads World::scores_due.
     app.game.bind_scores_due(&current().scores_due);
     auto& h = app.game.hooks();
     // The state-1 entry: seg10:0x0 (the greeting, then the load) or seg9:0x60bc after the
@@ -716,7 +710,7 @@ void install_world_hooks(App& app) {
         // seg10:0x0 for state 1: seg10:0x6e76(8, 0) at seg10:0x37 (scheme 8 in mode 0, which
         // puts the ramps at 103 ... 192, so the border tiles' trace colour c3af00 is entry
         // 126) and seg10:0x6e4c at seg10:0x3f, before the greeting and the load seg9:0x22b4 at
-        // seg10:0xad (s4-draw.md 3.2) (M3 s4 DRAW) [BYTES seg10:0x35 seg10:0x37 seg10:0x3f
+        // seg10:0xad (s4-draw.md 3.2) [BYTES seg10:0x35 seg10:0x37 seg10:0x3f
         // seg10:0xad].
         if (!start && g.gfx) {
             g.gfx->palette_scheme(8, 0);
@@ -737,14 +731,13 @@ void install_world_hooks(App& app) {
         play_region(current());
     };
     // seg9:0x6cc4(arg) for the Hall of Justice's phase 10, seg9:0x6cc4(1) [BYTES seg16:0x6a57-0x6ad1]
-    // (wave_end.h debrief_entry_slot; M5 s4 integrate, HALL binding 3).
+    // (wave_end.h debrief_entry_slot).
     debrief_entry_slot(current()) = [](shell::GameState& s, int arg) {
         auto sh = make_host();
         WaveEndCtx c{current(), s, *g.world_module->wave_end_host, sh.get()};
         debrief_entry(c, arg);
     };
-    // seg9:0xd6c's design clear (roster_build.h game_over_designs) [BYTES seg9:0xdb4-0xdca]
-    // (M5 s3 integrate, ROSTER binding 3).
+    // seg9:0xd6c's design clear (roster_build.h game_over_designs) [BYTES seg9:0xdb4-0xdca].
     auto prev_over = h.game_over;
     h.game_over = [prev_over](shell::GameState& s) {
         if (prev_over) prev_over(s);
@@ -752,7 +745,7 @@ void install_world_hooks(App& app) {
         // seg9:0xd6c -> seg10:0x22e -> seg10:0x3864: the roster and the directory records end with
         // the game [BYTES seg9:0xda9 seg10:0x256 seg10:0x386e-0x38d6] [ORACLE gameover-0001].
         free_game_records();
-        // seg9:0xd6c -> seg10:0x22e's key loop [BYTES seg9:0xda9 seg10:0x2ae-0x2c9] (M5 s6 IMAGES).
+        // seg9:0xd6c -> seg10:0x22e's key loop [BYTES seg9:0xda9 seg10:0x2ae-0x2c9].
         reset_hazard_keys(current().hazard_keys);
     };
     auto prev_teardown = h.teardown;
@@ -760,7 +753,7 @@ void install_world_hooks(App& app) {
         if (prev_teardown) prev_teardown(s);
         // seg10:0x1fe calls seg10:0x22e(1) only when the state being left is 1 (state 0 takes
         // seg15:0x5932, the others nothing) [BYTES seg10:0x208-0x222]; the teardown runs before the
-        // state word changes (shell/game_state.cpp) (M5 s6 IMAGES; fixer: the release joined the test).
+        // state word changes (shell/game_state.cpp).
         if (s.state() == shell::kWave) {
             free_game_records();  // seg10:0x3864 [BYTES seg10:0x256]
             // seg10:0x22e frees what the wave's objects own when the wave is left without its

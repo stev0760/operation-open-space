@@ -3,7 +3,7 @@
 // lightning.h, seg11:0xa4a6 from the strike seg11:0xa234): the point rules, the Newton step
 // seg8:0x1290 the length takes, and the trivial rejection of the clipped line seg12:0x7256 the
 // intro draws with. It lives in the shell so that the wave uses it without including the intro;
-// src/intro/bolt.h gives the intro its names for it (ruling R6 of M4 stage 7) [DESIGN]. Portable.
+// src/intro/bolt.h gives the intro its names for it [DESIGN]. Portable.
 //
 // The points are a template on the caller's point type P (any struct with int-assignable `x`,
 // `y`): the intro keeps its own Point, the wave takes BoltPoint below [DESIGN].

@@ -82,10 +82,10 @@ public:
     void draw_mark(int d);
     // seg13:0x58dc(hdc, flag) on the current view: the picture of the left display's object
     // (mark a76 - 2) through seg13:0x5a6a / seg13:0x5c22; in mode 3 an object that is gone
-    // returns the display to mode 2 (M3 stage 4).
+    // returns the display to mode 2.
     void target_picture(int flag);
     // seg13:0x58dc(0, flag) on its own DC: flag 1 from seg7:0x65aa, flag 0 from the ship mover's
-    // seg13:0x675e (M4 s2 DISPLAY); on the left panel, without a repaint.
+    // seg13:0x675e; on the left panel, without a repaint.
     void target_picture_now(int flag = 1);
     // seg11:0x3f2e(r): the attitude text DGROUP:0x93e0.
     void attitude_text(int r);
@@ -107,10 +107,10 @@ public:
     // seg7:0xadf: the frame rate was measured; mode 4 repaints.
     void frame_rate_measured();
     // seg7:0x119c(mode, 0): DGROUP:0xa76 = mode, and WM_PAINT to the left panel while it
-    // exists [BYTES seg7:0x11a6-0x11bf] (M4 s1 SCREENS).
+    // exists [BYTES seg7:0x11a6-0x11bf].
     void switch_mode(int m);
     // seg11:0x3e6e: unless the mode is 4, GetDC, PatBlt(0, 0, client, WHITENESS), ReleaseDC and
-    // WM_PAINT to the left panel [BYTES seg11:0x3e7b-0x3ecb] (M4 s1 SCREENS).
+    // WM_PAINT to the left panel [BYTES seg11:0x3e7b-0x3ecb].
     void flash();
 
     std::uint32_t deadline() const { return deadline_; }

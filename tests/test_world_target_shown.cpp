@@ -1,5 +1,5 @@
 // seg13:0x59e8, the "shown in a display" test (src/world/target_shown.h), against the listing
-// [BYTES seg13:0x59e8-0x5a69]. M5 stage 5, track PICTURES.
+// [BYTES seg13:0x59e8-0x5a69].
 #include "doctest.h"
 
 #include "world/target_shown.h"

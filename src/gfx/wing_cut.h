@@ -62,7 +62,7 @@ const WingMask& wing_mask();
 // destination left as it is, as GDI's BitBlt clips a source rectangle to its bitmap
 // (tests/test_world_size_sites.cpp draws heading 0 through GDI under Wine for s = 100 ... 120)
 // [DESIGN ADR 0017]. Only Size 2 reaches it, with a body side above 45: the add-on's IDRAGON (53,
-// 106 at Size 2); the game's widest body, ORCA's 41, gives 82 (M4 s8 SIZE-SITES).
+// 106 at Size 2); the game's widest body, ORCA's 41, gives 82.
 struct WingWindow {
     int sx = 0, sy = 0, w = 0, h = 0;
 };

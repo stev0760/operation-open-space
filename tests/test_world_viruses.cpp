@@ -3,7 +3,7 @@
 // kill of a virus through the dispatcher and the strike, against numbers worked from the listings
 // (work/analysis/m5/s5-viruses.md section 2 with s5-viruses-verify.md) and hazards-0001's charge
 // ramp, animation rates, strike drops, death damages and the player's +1500 kill [ORACLE
-// hazards-0001]. M5 stage 5 part B, track VIRUSES.
+// hazards-0001].
 #include <algorithm>
 #include <array>
 #include <cmath>

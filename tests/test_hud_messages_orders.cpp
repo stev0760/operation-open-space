@@ -1,4 +1,4 @@
-// M5 stage 3 fixer: seg3:0x6ec's cases for the order executor seg13:0x6900, the Enforcers'
+// seg3:0x6ec's cases for the order executor seg13:0x6900, the Enforcers'
 // seg13:0xa6bc and the revenge recall seg4:0x702e (src/hud/messages.cpp; the case targets of the
 // jump table seg3:0x1356 and the sub-switches seg3:0x9ab and seg3:0xb63).
 #include <map>

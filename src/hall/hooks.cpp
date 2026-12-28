@@ -81,7 +81,7 @@ public:
     }
     void watch_windows(int code) override {
         // seg13:0x65f2(3) [BYTES seg15:0x3045]: the watch windows hidden (hud/watch.h
-        // watch_windows through WaveEndLinks::watch_windows) (M5 s4 integrate).
+        // watch_windows through WaveEndLinks::watch_windows).
         if (world::wave_end_links().watch_windows) world::wave_end_links().watch_windows(code);
         else hall_todo("seg13:0x65f2(" + std::to_string(code) + ") at the Hall's landing", "seg13:0x65f2");
     }
@@ -95,7 +95,7 @@ public:
 };
 
 // The log's trace of the phases DGROUP:0x929c, and the text of seg16:0x6afe once it is made
-// (phase 3), with the pilot's name masked [DESIGN: a diagnostic of the port] (M5 s4 integrate).
+// (phase 3), with the pilot's name masked [DESIGN: a diagnostic of the port].
 void trace_phase(int before) {
     const int now = g.hall->hall->words().phase;
     if (now == before) return;

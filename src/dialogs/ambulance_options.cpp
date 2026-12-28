@@ -1,4 +1,3 @@
-// owner: M4 stage 3, track VISIT.
 // The Ambulance Options and Sell dialogs (ambulance_options.h). INSPACE.EXE addresses; the
 // verdicts are work/analysis/m4/s3-visit-verify.md's, the Ghidra C and listings those of
 // work/analysis/m4/s3-visit-packs/.

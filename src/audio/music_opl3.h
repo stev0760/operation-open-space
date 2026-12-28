@@ -21,7 +21,7 @@ inline constexpr bool kOpl3BuiltIn = false;
 // player plays them (channels 1-10 of the dual-mode files, midi_file.h dual_mode_skipped)
 // through the Fat Man bank at 22,050 Hz peak at MAIN -7.4, RACE -8.7, ANTHEM -7.9 and DEMON
 // -9.2 dBFS with no clipped sample (RMS -26.9, -24.6, -24.0 and -25.3 dBFS): the OPL3's own
-// mix leaves headroom for an 18-voice load and the files never reach it (M7 s2b fixer).
+// mix leaves headroom for an 18-voice load and the files never reach it.
 // The music then sits about 8 to 10 dB (RMS) above the soundfont synth's at its -22 dB, and
 // the mixer's sum of this music and a loud effect burst can reach full scale and clip
 // (decision 1's sum-and-clip); the level against the effects and against the soundfont synth

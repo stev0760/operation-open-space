@@ -1,4 +1,4 @@
-// The target display's texts and pictures and the next-target choice (M3 stage 4, docs/re/world.md
+// The target display's texts and pictures and the next-target choice (docs/re/world.md
 // "Target display", "Icon column"):
 // - seg3:0x1542's pool-0 label ("Icon N", N the record index) and seg3:0xf4's icon suffix;
 // - seg13:0x2206, the next target of Ctrl+T and of seg13:0x24aa's retarget;
@@ -27,7 +27,7 @@ std::string icon_label(const std::string& string152, int rec);
 int icon_suffix_id(int capturable);
 
 // seg3:0xf4's texts for a pool-1 target, the icon fragment [BYTES seg3:0x2cf-0x2ed seg3:0x40b-0x428
-// seg3:0x16ab] (work/analysis/m4/s3-fuel-verify.md claim 46) (M4 s3 FUEL): DGROUP:0x9628 = the
+// seg3:0x16ab] (work/analysis/m4/s3-fuel-verify.md claim 46): DGROUP:0x9628 = the
 // file name of the fragment's icon (DGROUP:0x57b4 + 0x23·DGROUP:0x6038[rec]), DGROUP:0x8718 =
 // seg3:0x1542(0, 1, rec, buf, 0) = string 892 "Icon Fragment^N" less its 2-character code, and
 // DGROUP:0x960a stays the empty DGROUP:0x13c0.
@@ -44,7 +44,7 @@ FragmentTexts fragment_target_texts(const std::string& icon_name, const std::str
 // "Exit Gate^N" less its 2-character code, and DGROUP:0x9628 and DGROUP:0x960a keep the empty
 // texts of seg3:0x150-0x165 (core.md "Target validity", Names; world.md "Target texts") [BYTES
 // seg3:0x3fb seg3:0x3ff seg3:0x409 seg3:0x40b seg3:0x419 seg3:0x428 seg3:0x1747 seg3:0x1772]
-// [ORACLE core-0002] (M4 s4 fixer B: capture.md item 1).
+// [ORACLE core-0002].
 constexpr int kStringExitGate = 0x249;  // 585 [BYTES ENG_LANG.DLL STRING 37] id 585
 std::string gate_label(const std::string& string585);
 
@@ -138,7 +138,7 @@ struct CellPlan {
     // StretchBlt SRCCOPY from (0, 0) 41 x 41 to ((x + 1) >> s, (y + 1) >> s), (41 >> s) square,
     // then the DC and the bitmap deleted (world.md "Object pictures", Gate centres) [BYTES
     // seg13:0x5de5-0x5df7 seg13:0x5e02 seg13:0x5e05 seg13:0x5e2a seg13:0x5e44-0x5e62
-    // seg13:0x5e82 seg13:0x5e8a] (M4 s4 fixer B: capture.md item 1). dx, dy, dw, dh, sw and sh
+    // seg13:0x5e82 seg13:0x5e8a]. dx, dy, dw, dh, sw and sh
     // hold the call's values.
     bool special = false;
     static constexpr int kGateGraphic = 500;  // 0x1f4 [BYTES seg13:0x5e02]
@@ -162,13 +162,13 @@ struct CellPlan {
     // The ship pool (case 14 of seg13:0x5dac): `picture` from image slot +0x50 + 0x28
     // (DGROUP:0x39e8 + 2·slot); for a cloaked ship (byte +0xe8 != 0, [bp-0x14] = 1) the cell is
     // then PatBlt with the checkerboard brush DGROUP:0x5eaa and ROP 0x00A000C9 (D AND P)
-    // [BYTES seg13:0x5cdd-0x5cfa seg13:0x60f7-0x612c] (M5 s3 fixer, comparison D4).
+    // [BYTES seg13:0x5cdd-0x5cfa seg13:0x60f7-0x612c].
     bool ship = false;
     bool cloak = false;
     static constexpr std::uint32_t kCloakRop = 0x00A000C9;  // [BYTES seg13:0x611b]
     // Pools 2 and 9 (seg13:0x5c22 cases 2 and 9, hud/defender_draw.h plan_pool_picture):
     // `picture` from slot 0 (the DEF sheet, MERGECOPY with the brush DGROUP:0x576c[brush]) or slot
-    // 0x16 (the virus cells, SRCCOPY) [BYTES seg13:0x5cb0-0x5cda seg13:0x5cfd] (M5 s5).
+    // 0x16 (the virus cells, SRCCOPY) [BYTES seg13:0x5cb0-0x5cda seg13:0x5cfd].
     bool pool_picture = false;
     std::uint32_t rop = 0x00CC0020;  // SRCCOPY
     int brush = -1;
@@ -176,8 +176,7 @@ struct CellPlan {
     // +0x1e (DGROUP:0x3d6e + 0x34·rec), SRCCOPY, for every pool-8 record and every state. Only a
     // gun record's word is ever written (hazard_images.h), so a block or a gate post shows the slot
     // an earlier wave's gun record left at its index, slot 0 in a new process [BYTES
-    // seg13:0x5d4e-0x5d59 seg9:0x1cb3 seg10:0x9f33] [DESIGN ADR 0016 decisions 3 and 2] (M5 s6
-    // IMAGES).
+    // seg13:0x5d4e-0x5d59 seg9:0x1cb3 seg10:0x9f33] [DESIGN ADR 0016 decisions 3 and 2].
     bool hazard = false;
 };
 
@@ -210,17 +209,17 @@ struct CellInputs {
     int cloaked = 0;
     int obj_frame = 0;
     // Pool 2: the entry state DGROUP:0x52fe + 0x24·rec and the colour step DGROUP:0xb6a, the
-    // brush index of seg13:0x5cbc-0x5cc6 (M5 s5).
+    // brush index of seg13:0x5cbc-0x5cc6.
     int def_state = 0;
     int colour_offset = 0;
-    // Pool 8: the entry word +0x1e (DGROUP:0x3d6e + 0x34·rec), the image slot of seg13:0x5d4e
-    // (M5 s6 IMAGES). The source column is the object word +0x28 (`obj_frame`).
+    // Pool 8: the entry word +0x1e (DGROUP:0x3d6e + 0x34·rec), the image slot of seg13:0x5d4e.
+    // The source column is the object word +0x28 (`obj_frame`).
     int hazard_slot = 0;
 };
 
 // The pool-8 record (seg13:0x5c22 case 8) [BYTES seg13:0x5d4e-0x5d59].
 constexpr int kHazardPool = 8;
-// seg13:0x5c22's path for a pool-8 record (M5 s6 IMAGES): slot = the entry word +0x1e; the
+// seg13:0x5c22's path for a pool-8 record: slot = the entry word +0x1e; the
 // source (+0x28·(gap + size) + gap, +0x12, size, size), 16-bit, as for every pool other than
 // DGROUP:0x9324 [BYTES seg13:0x5c73-0x5c90 seg13:0x5c58]; seg13:0x371c(8, rec) = 0, and both
 // branches of the state test reach the StretchBlt, so a destroyed record is drawn too [BYTES

@@ -1,4 +1,4 @@
-// M4 stage 5, track WEAPONS, on GDI (Wine in CTest): seg10:0x4412's animation-4 sheet of weapon 10
+// On GDI (Wine in CTest): seg10:0x4412's animation-4 sheet of weapon 10
 // (REAR-DEPLOYED MINES, IGRAPHIC 150, six frames) drawn through the GdiBlitter in COLORONCOLOR,
 // then seg11:0x2ff6's picture from frame 5 and the weapon display, compared with core-0006's crop
 // "20 - REAR-DEPLOYED MINES" (work/oracle/core-0006/picture/tf-weapon-slot1.png, 352 x 84 from

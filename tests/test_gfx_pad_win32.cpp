@@ -1,4 +1,3 @@
-// owner: M4 stage 6, track PAD.
 // The pad's polygon raster (src/gfx/pad.h pad_mask) and its whole picture (pad_picture) against
 // GDI under Win32 (Wine in CTest): seg15:0x4a2e's calls drawn again, the mask into a 1-bpp bitmap
 // compatible with a fresh memory DC for every play height 1 ... 3000, and the whole pad for 683

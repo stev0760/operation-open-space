@@ -33,7 +33,7 @@ Drawn draw_32(const std::uint8_t* p, std::size_t n) {
     if (comp != 0 && comp != 3) throw FormatError("compressed DIBs are not supported");
     if (w <= 0 || w > 1024 || h2 <= 0 || h2 > 2048 || h2 % 2) throw FormatError("bad DIB size");
     if (hsize > n) throw FormatError("DIB header past end");
-    // BI_BITFIELDS masks follow a 40-byte header; V4 and V5 headers hold them (M3 s1 fixer)
+    // BI_BITFIELDS masks follow a 40-byte header; V4 and V5 headers hold them
     // [REF Win32 SDK BITMAPV4HEADER].
     std::size_t at = hsize + (comp == 3 && hsize == 40 ? 12 : 0);
     const std::size_t h = static_cast<std::size_t>(h2 / 2), ww = static_cast<std::size_t>(w);
@@ -78,7 +78,7 @@ Drawn draw_member(const std::uint8_t* p, std::size_t n) {
 }
 
 // A member's size and depth from its header alone, without decoding it; nullopt for PNG, an
-// unknown header or a side above kMaxIconSide (M3 s1 fixer) [DESIGN ADR 0012].
+// unknown header or a side above kMaxIconSide [DESIGN ADR 0012].
 std::optional<Drawn> peek_member(const std::uint8_t* p, std::size_t n) {
     if (!p || n < 16) return std::nullopt;
     if (p[0] == 0x89 && p[1] == 'P' && p[2] == 'N' && p[3] == 'G') return std::nullopt;
@@ -167,7 +167,7 @@ IconSource::IconSource(std::vector<std::uint8_t> bytes) {
             }
         }
     } catch (const std::exception&) {
-        return;  // not a valid module, or out of memory (M3 s1 fixer): count 0
+        return;  // not a valid module, or out of memory: count 0
     }
     kind_ = k;
     impl_ = std::move(impl);
@@ -178,7 +178,7 @@ IconSource none() { return IconSource(std::vector<std::uint8_t>{}); }
 }  // namespace
 
 IconSource IconSource::read(std::uint64_t size, const ReadAt& read_at) {
-    // (M3 s1 fixer) [DESIGN ADR 0012 decision 5]: only the headers and the resource section.
+    // [DESIGN ADR 0012 decision 5]: only the headers and the resource section.
     try {
         if (!read_at || size < 0x40) return none();
         std::vector<std::uint8_t> mz(0x40);
@@ -237,7 +237,7 @@ IconSource IconSource::read(std::uint64_t size, const ReadAt& read_at) {
             }
         }
         return IconSource(std::move(img));
-    } catch (...) {  // std::bad_alloc and its kin: count 0 (M3 s1 fixer)
+    } catch (...) {  // std::bad_alloc and its kin: count 0
         return none();
     }
 }
@@ -274,7 +274,7 @@ std::optional<IconCell> IconSource::cell(int index, int display_bpp) const {
     try {
         const std::vector<IconDirEntry> entries = parse_group_icon(gp, gn);
         // Rank the members by their headers, then decode in rank order until one decodes: the
-        // best member that decodes, as before, without decoding the others (M3 s1 fixer).
+        // best member that decodes, as before, without decoding the others.
         struct Candidate {
             Drawn head;
             const std::uint8_t* p;
@@ -298,7 +298,7 @@ std::optional<IconCell> IconSource::cell(int index, int display_bpp) const {
                 continue;  // an unreadable member is not a candidate
             }
         }
-    } catch (const std::exception&) {  // FormatError, std::bad_alloc (M3 s1 fixer)
+    } catch (const std::exception&) {  // FormatError, std::bad_alloc
     }
     return std::nullopt;
 }

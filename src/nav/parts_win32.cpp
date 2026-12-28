@@ -91,7 +91,7 @@ int EnterParts::enter_part() {
         log("navigation Enter refused: " + dir);
         return 0;
     }
-    if (!nav_.record_room()) {  // accept() would refuse: no hand-over (M3 s1 fixer) [OPEN]
+    if (!nav_.record_room()) {  // accept() would refuse: no hand-over [OPEN]
         log("navigation Enter refused: no room for a directory record of " + dir + " [OPEN]");
         return 0;
     }

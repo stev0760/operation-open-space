@@ -1,4 +1,3 @@
-// owner: world set-up (the single writer of this file in later stages).
 // The World's helpers (world.h). Portable.
 #include "world/world.h"
 

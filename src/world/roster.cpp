@@ -218,7 +218,7 @@ MainShipPick pick_main_ship(World& w, const fmt::MasterShp& ships, const fmt::Ma
             }
         }
     } else {
-        // seg14:0x31d0(0, buffer): the demo's random ship (roster_build.h demo_ship) (M5 s3)
+        // seg14:0x31d0(0, buffer): the demo's random ship (roster_build.h demo_ship)
         // [BYTES seg14:0x2427-0x242f].
         demo_ship(w, ships, bodies, rng, 0, p.name);
     }
@@ -321,12 +321,12 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
         if (out.pick.index >= 0) {
             const fmt::ShipRecord& shp = ships.records[static_cast<std::size_t>(out.pick.index)];
             w.roster[0] = fresh_record(w, shp, out.pick.index);
-            // DGROUP:0x970a (design 0's team word) = cbw(SHP +0x03) (M5 s3) [BYTES seg14:0x3e4-0x3e9].
+            // DGROUP:0x970a (design 0's team word) = cbw(SHP +0x03) [BYTES seg14:0x3e4-0x3e9].
             set_design_team(w, 0, s8(shp.team));
         }
         w.crimes.fill(0);  // [BYTES seg14:0x3fc-0x410]
         w.crimes_served.fill(0);
-        roster_pilot_name(w.roster[0], pilot);  // seg9:0x5be0(DGROUP:0x9646, 0) [BYTES seg14:0x418] (M4 s4 fixer B)
+        roster_pilot_name(w.roster[0], pilot);  // seg9:0x5be0(DGROUP:0x9646, 0) [BYTES seg14:0x418]
         out.fresh_ship = true;  // [bp-0x54] for slot 0 [BYTES seg14:0x425]
         s0.roster_index = 0;    // [BYTES seg14:0x42c-0x435]
         s0.design_index = 0;
@@ -348,7 +348,7 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
             s0.design_index = 0;     // the first wave after a restore [BYTES seg14:0x466]
         }
         // The design team word DGROUP:0x970a + 0xad·(ship 0 +0x4e) = cbw(roster +0x64) of
-        // DGROUP:0x931c (M5 s3) [BYTES seg14:0x46c-0x47e].
+        // DGROUP:0x931c [BYTES seg14:0x46c-0x47e].
         set_design_team(w, s0.design_index, w.roster[static_cast<std::size_t>(w.player_roster)].team);
     }
     // seg14:0x1430's s = roster +0x00, with `cmp; jge` against the SHP count - 1: the record and s
@@ -423,7 +423,7 @@ void give_first_order(World& w, int i) {
     // +0x52 = 7 for the player with PlayMode != 0, else 0 [BYTES seg14:0x162e seg14:0x163b].
     S.order = (i == w.player && w.play_mode != 0) ? 7 : 0;
     // A team-7 design with signed +0x5e > 1 (the Patrol class): +0x52 = 0x14, +0x54 = DGROUP:0x9324,
-    // +0x56 = DGROUP:0x9646 (M5 s3) [BYTES seg14:0x163f-0x1667].
+    // +0x56 = DGROUP:0x9646 [BYTES seg14:0x163f-0x1667].
     if (design_team(w, S.design_index) == 7 && ship_sb(S, pw::kClass) > 1) {
         S.order = 0x14;
         S.order_pool = w.roles.ships;
@@ -431,7 +431,7 @@ void give_first_order(World& w, int i) {
     }
     // A kind-7 wave (the duel): every ship but the player of a player game gets dword +0x52 =
     // 0x000e0004, +0x56 = the player (1 for the player itself), seg3:0xf4(i, 14, that) and +0x58 =
-    // i [BYTES seg14:0x166b-0x16bd] (M6: the retarget is a logged stub, ruling R3).
+    // i [BYTES seg14:0x166b-0x16bd] (M6: the retarget is a logged stub).
     if (w.kind == 7 && !(i == w.player && w.player_game != 0)) {
         S.order = 4;
         S.order_pool = 14;
@@ -454,7 +454,7 @@ void fill_ship_without_record(World& w, int i, const fmt::ShipRecord& shp) {
     // The Terminator class (+0x5e = 0): +0x52 = 0x17, +0x54 = DGROUP:0x9324, +0x56 = the ship
     // holding the warrant's roster index (seg14:0x4520(DGROUP:0x9346, DGROUP:0x9316)) with
     // byte +0xcd its low byte, both the player when that byte is negative, then +0xed = 1
-    // (M5 s3) [BYTES seg14:0x1a8a-0x1ad0].
+    // [BYTES seg14:0x1a8a-0x1ad0].
     if (ship_sb(S, pw::kClass) == 0) {
         S.order = 0x17;
         S.order_pool = w.roles.ships;
@@ -495,7 +495,7 @@ void load_weapons_and_systems(World& w, int i, RosterRecord* r) {
         S.weapon_count[kk] = r->count[kk];
     }
     // DGROUP:0x104e != 0 (cheat key '7', cheats.h CheatState::wildcard_cheat): seg12:0x6d64(i, 13)
-    // (world/weapon_load.h) [BYTES seg14:0x1758-0x1764] (M5 s4 integrate, KEYS binding 3).
+    // (world/weapon_load.h) [BYTES seg14:0x1758-0x1764].
     if (cheat_state(w).wildcard_cheat != 0) (void)load_weapon_program(w, i, 13);
     // The systems, sign-extended (claim 3) [BYTES seg14:0x1775-0x179b].
     for (int k = 0; k < 4; ++k) S.roster_word(k) = r->systems[static_cast<std::size_t>(k)];
@@ -513,7 +513,7 @@ void load_relations(World& w, int i, const RosterRecord* r) {
     // The five-entry memory back onto the ships present: for a = 0 ... 4 and every ship j != i
     // with +0xd6 = sext(+0x17 + a) and word +0x08 + 2a > 1, +0xee + j = +0x12 + a and +0x72 + 2j
     // = that word; then the killers of the team's members DGROUP:0x4eec + 2·(3·team + k), k < 3,
-    // give relation 4 with +15 while the word is below 15 (M5 s3) [BYTES seg14:0x17cc-0x18b5].
+    // give relation 4 with +15 while the word is below 15 [BYTES seg14:0x17cc-0x18b5].
     for (int a = 0; a < 5; ++a)
         for (int j = 0; j <= w.last_ship && j < kShipCount; ++j) {
             const auto aa = static_cast<std::size_t>(a);
@@ -691,7 +691,7 @@ void roster_from_ship(World& w, int i, RosterUpdate& u) {
         r.count[static_cast<std::size_t>(k)] = S.weapon_count[static_cast<std::size_t>(k)];
     }
     r.slots = S.slots;
-    relation_memory(w, i);  // seg14:0x421c(i) (roster_build.h, M5 s3) [BYTES seg9:0x2c5a]
+    relation_memory(w, i);  // seg14:0x421c(i) (roster_build.h) [BYTES seg9:0x2c5a]
     // Claim 18 [BYTES seg9:0x2c60-0x2cdb].
     r.w06 = S.w82;
     r.fuel40 = lo8(idiv16(S.fuel, 40));  // `cwd; idiv`, every time
@@ -772,7 +772,7 @@ void roster_ratings(World& w, const fmt::MasterShp& ships) {
     }
 }
 
-// ---------------------------------------------------------------- M5
+// ---------------------------------------------------------------- joining the roster
 
 namespace {
 // roster_add's host: the one SHP record at its index, the caller's rand() and beep, no names

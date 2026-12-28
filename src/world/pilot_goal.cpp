@@ -1,7 +1,7 @@
 // What a computer pilot goes for (pilot_think.h): the greed level seg4:0x84de, the goal choice
 // seg4:0x2f98, the answer to a call for help seg13:0x78b8, the call to help seg4:0x485c, and the
 // player's activity estimate seg4:0x59bc with its scorer seg4:0x8626. Portable.
-// The goal choice seg4:0x2f98 and the greed level seg4:0x84de are this track's readings of the
+// The goal choice seg4:0x2f98 and the greed level seg4:0x84de are the port's readings of the
 // listing (work/world/m5s3/think-report.md, "Readings no verifier has checked").
 #include "world/pilot_think.h"
 
@@ -305,7 +305,7 @@ bool price_by_pool(PilotCtx& c, int i, Pilot P, int pool, int rec, const ObjectR
         } else {
             // The side table is indexed by the pool number, 8, not by the record (`imul bx,
             // [bp-4], 0x34`): every hazard reads entry 8's kind and class. The original's
-            // fault, kept (ruling R1) [BYTES seg4:0x3823 seg4:0x3845].
+            // fault, kept [BYTES seg4:0x3823 seg4:0x3845].
             const Pool8Entry& E = c.w.pool8[8];
             if (E.w[0x1c / 2] == 2) {
                 if (E.w[0x0a / 2] == -3) cost = shl32(add32(cost, 2500), 3);

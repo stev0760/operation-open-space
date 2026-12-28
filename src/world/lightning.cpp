@@ -1,5 +1,5 @@
-// LIGHTNING: seg11:0x9fdc, seg11:0xa234, seg11:0xa4a6, seg11:0xa9ea (lightning.h). M4 stage 7,
-// track RING. Each step cites the original's addresses; the arithmetic is 16-bit where the
+// LIGHTNING: seg11:0x9fdc, seg11:0xa234, seg11:0xa4a6, seg11:0xa9ea (lightning.h).
+// Each step cites the original's addresses; the arithmetic is 16-bit where the
 // original's is (ADR 0013 decision 7).
 #include "world/lightning.h"
 
@@ -48,7 +48,7 @@ void branch_lines(LightningCtx& c) {
 // CreatePen(PS_SOLID, width, colour), SelectObject, the lines, SelectObject back, DeleteObject of
 // the pen it returns [BYTES seg11:0xa8c1-0xa90b seg11:0xa932-0xa9d5 seg11:0xaa6b-0xaabb
 // seg11:0xaaff-0xaba2]. Without a window DC the Blitter's SelectObject returns no pen; the port
-// then deletes the pen it made, which it would otherwise keep [DESIGN] (review L3).
+// then deletes the pen it made, which it would otherwise keep [DESIGN].
 template <typename F>
 void with_pen(LightningCtx& c, int width, std::uint32_t colour, F lines) {
     Blitter& o = *c.out;
@@ -185,7 +185,7 @@ std::int16_t strike_amount(int pool, std::int8_t charge, int r, bool* ok) {
     const std::int16_t third = static_cast<std::int16_t>(static_cast<std::int8_t>(charge / 3));
     if (half == 0) {
         // The original's `idiv si` with si = 0 at seg11:0xa3a3 faults; the port skips it and
-        // the stores that take its result [DESIGN ADR 0016 decision 4] (ruling R1).
+        // the stores that take its result [DESIGN ADR 0016 decision 4].
         if (ok) *ok = false;
         return 0;
     }

@@ -23,20 +23,20 @@ namespace is::desk {
 
 // What seg15:0x2a08's branch A reads for INI MainShip (src/gfx/launch_ship.h LaunchShipArt): the
 // MASTER.SHP record found by exact compare against SHP + 0x0a [BYTES seg15:0x2a50], its MASTER.BOD
-// record and body graphic, graphic 280 and the kept game's wing bytes (M4 s6 PAD).
+// record and body graphic, graphic 280 and the kept game's wing bytes.
 using ShipArt = gfx::LaunchShipArt;
 // The record of a MainShip name; for a name no record matches, the zeroed scratch record (body 0,
-// SHP +0x07 = +0x08 = +0x09 = 0) under ADR 0016 decision 2 (ruling R4 of M4 stage 6) [DESIGN];
+// SHP +0x07 = +0x08 = +0x09 = 0) under ADR 0016 decision 2 [DESIGN];
 // nullopt only when the body cannot be read.
 using ShipSource = std::function<std::optional<ShipArt>(const std::string& main_ship)>;
 
 // The DGROUP pictures that state 6's launch reads from the visit (src/hud/visit_win32.h
 // VisitGdi::launch_pictures): seg15:0x20ca's body DGROUP:0x92b0 and flame square DGROUP:0x92b2
-// (or seg15:0x2a08's after a new body) and seg15:0x482e's pad DGROUP:0x92a8 (M4 s6 PAD).
+// (or seg15:0x2a08's after a new body) and seg15:0x482e's pad DGROUP:0x92a8.
 struct LaunchPictures {
     gfx::ImagePtr body, square, pad;
     // DGROUP:0x953f != 0 (a wing repair bought) with DGROUP:0x9563 = 0, and seg15:0x2a08 branch B's
-    // inputs at the launch (gfx::rebuild_pad_ship) [BYTES seg15:0x2ca3-0x2cbe] (review H2).
+    // inputs at the launch (gfx::rebuild_pad_ship) [BYTES seg15:0x2ca3-0x2cbe].
     bool wing_repair = false;
     std::optional<gfx::VisitShipArt> look;
 };

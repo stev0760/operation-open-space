@@ -1,6 +1,6 @@
 // The ship between waves: the roster block DGROUP:0x95a4 (far DGROUP:0x6e24, 0x7c-byte records,
 // records.h RosterRecord) and the routines that move a ship's state into it at the wave end and
-// back out at the next placement. Portable, no Win32 (M4 s3 ROSTER).
+// back out at the next placement. Portable, no Win32.
 //
 // Sources: work/analysis/m4/s3-roster.md with the verdicts of s3-roster-verify.md (claims 5,
 // 11, 20, 35 and 36 CORRECTED, 30 REFUTED, 31 limited to the wave-1 player call), docs/re/
@@ -53,7 +53,7 @@ void free_game_blocks(World& w);
 // Roster record r, or null for -1 or an index the block does not hold.
 RosterRecord* roster_at(World& w, int r);
 // The 0x7c bytes of a record in the file's order, little-endian words (ADR 0014 decision 1),
-// and back. `out` / `p` hold kRosterRecordSize bytes. The SAVE track's block is the records of
+// and back. `out` / `p` hold kRosterRecordSize bytes. The save's block is the records of
 // w.roster in index order.
 void roster_to_bytes(const RosterRecord& r, std::uint8_t* out);
 RosterRecord roster_from_bytes(const std::uint8_t* p);
@@ -122,7 +122,7 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
 // (formats.md "Names" seg17:0x8e60) [BYTES seg9:0x5bee-0x5bfd seg9:0x5ca6-0x5cbb]. DGROUP:0x380c
 // holds at most 11 characters (INI ThePlayer, 12 bytes, shell.md "Player name"); the port stops
 // at the field's 13th byte [DESIGN]. Another ship's name (seg9:0x5c00-0x5ca4, its team's name
-// cut at ' ' or a final 'S', plus its index) is roster_build.h roster_name (M5 s3).
+// cut at ' ' or a final 'S', plus its index) is roster_build.h roster_name.
 void roster_pilot_name(RosterRecord& r, const std::string& pilot);
 
 // seg17:0x8e60(i, buf) [BYTES seg17:0x8e60-0x8f1c], the name of ship i (`s` is its record). With a
@@ -165,11 +165,11 @@ bool purchase_due(const World& w, bool fresh, int arg = -1);
 // special-ability word +0x28 is -1 while the slot DGROUP:0x3a38 + 2i already holds a DC. A
 // later wave without the local flag keeps the old sheet (world.md Ship sheets, Path; C067)
 // [BYTES seg14:0xd1a seg14:0xd32 seg16:0x38d2 seg16:0x3477 seg16:0x348e seg16:0x34a0
-// seg16:0x3547 seg16:0x362b] (M4 s4 fixer).
+// seg16:0x3547 seg16:0x362b].
 bool placement_rebuilds_sheet(bool sheet_due, std::uint8_t new_body, std::int16_t special, bool slot_has_dc);
 
-// seg16:0x3784(i, mode), the VISIT track's purchases (src/world/purchases.*): the program binds
-// it here (the fixer); unbound (an empty purchase_pass_slot), purchase_pass runs the mode-1
+// seg16:0x3784(i, mode), the purchases (src/world/purchases.*): the program binds
+// it here; unbound (an empty purchase_pass_slot), purchase_pass runs the mode-1
 // fallback below [DESIGN].
 using PurchasePass = std::function<void(World& w, int ship, int mode)>;
 void set_purchase_pass(World& w, PurchasePass f);
@@ -179,7 +179,7 @@ void purchase_pass(World& w, int i, int mode);
 // (i, k) for k = 0, 1, 2 when byte DGROUP:0x953e != 0 or DGROUP:0x92e4 = 0, seg16:0x3468(i, 3),
 // seg16:0x3e80(i), seg13:0x33d6(i), ship +0x02 = 0 and object word +0x26 = 0; the credit is
 // unchanged (claims 11-14 as corrected). seg16:0x3b18, the flag-driven calls, the weapon loop,
-// seg16:0x3468's lamp-row early return and its wing rebuild are the VISIT track's [OPEN].
+// seg16:0x3468's lamp-row early return and its wing rebuild are the visit's [OPEN].
 void purchase_pass_fallback(World& w, int i);
 
 // seg9:0x6db0: every ship 0 ... DGROUP:0x9316 refuelled to its design tank. Only kind-6 waves
@@ -205,7 +205,7 @@ struct RosterUpdate {
 // +0x72, +0x73, +0x04, the credit (capped at 0x4fff6 in the ship too) / 10, the class +0x76 and
 // the current directory record's list +0x1c0. No captured or destroyed counts (claim 19).
 void roster_from_ship(World& w, int i, RosterUpdate& u);
-// seg6:0x99b6's loop for the save (SAVE track): roster_from_ship for every ship 0 ... DGROUP:0x9316
+// seg6:0x99b6's loop for the save: roster_from_ship for every ship 0 ... DGROUP:0x9316
 // with a record, no flame-off, then DGROUP:0x931c = the player's +0xd6; nothing when
 // DGROUP:0x91f8 <= 0 [BYTES seg6:0x99c5 seg6:0x99ca seg6:0x9d03] (claim 21).
 void roster_from_ships_for_save(World& w);
@@ -219,11 +219,11 @@ std::int16_t roster_class(std::int16_t v, std::int16_t prev);
 // (claims 23, 24). An SHP index outside `ships` reads byte 0 [DESIGN ADR 0014 decision 11].
 void roster_ratings(World& w, const fmt::MasterShp& ships);
 
-// ---- M5: ships joining the roster
+// ---- ships joining the roster
 
 // seg14:0xdd6(slot, shp, r0) for one SHP record: roster_build.h roster_take with a host that
 // holds `shp` at `shp_index`, the caller's rand() and `beep` (MessageBeep(0)) and no team names
-// (the program's placement calls roster_take with its own host) (M5 s3).
+// (the program's placement calls roster_take with its own host).
 int roster_add(World& w, int slot, const fmt::ShipRecord& shp, int shp_index, int r0, shell::Rng& rng,
                const std::function<void()>& beep = {});
 

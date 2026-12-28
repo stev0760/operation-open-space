@@ -1,4 +1,4 @@
-// seg13:0x33d6 and its inputs (src/world/rating.h). Portable (M5 s2 BRIEFING).
+// seg13:0x33d6 and its inputs (src/world/rating.h). Portable.
 #include "world/rating.h"
 
 #include "base/arith16.h"
@@ -20,7 +20,7 @@ DesignRating design_rating(const fmt::ShipRecord& shp, const fmt::BodyRecord& bo
     DesignRating d;
     // `idiv bl` / `idiv cl` of the sign-extended armor byte [BYTES seg14:0x1cae-0x1d0e].
     const std::int16_t armor = static_cast<std::int8_t>(shp.armor);
-    // The shot row: +0x0a = s/4, +0x0c = s/5, +0x0e = s/5, +0x08 = s/4 (M5 s3)
+    // The shot row: +0x0a = s/4, +0x0c = s/5, +0x0e = s/5, +0x08 = s/4
     // [BYTES seg14:0x1cae-0x1cde].
     d.shot_div = {idiv16(armor, 4), idiv16(armor, 4), idiv16(armor, 5), idiv16(armor, 5)};
     d.armor = static_cast<std::int8_t>(shp.armor);  // +0xa6 [BYTES seg14:0x1d16]

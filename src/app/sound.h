@@ -27,7 +27,7 @@ inline int play_at(int id, int x, int y, int mode) {
     const std::uint32_t now = app::now_tick();
     const int r = app::g.sound->play_at(id, x, y, mode, now);
     // q is seg10:0x7896's result and `played` whether the sound started: r is 1 only for a
-    // priority play (sound.md "Playing" step 8), so r = 0 is not a refusal (M4 s8) [DESIGN].
+    // priority play (sound.md "Playing" step 8), so r = 0 is not a refusal [DESIGN].
     int q = -2;
     bool played = false;
     app::g.sound->last_call(q, played);

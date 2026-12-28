@@ -1,4 +1,4 @@
-// The icon mover's helpers (M4 stage 5, track ICONS): the melt and the burn, the burnt-out end,
+// The icon mover's helpers: the melt and the burn, the burnt-out end,
 // the flame image, the backup slot 32 and its two copies, the ice and virus overlay and the
 // pool-5 FIREBALL / SNOWBALL cases of seg7:0x4a38 (work/analysis/m4/s5-icons.md sections 1.1-1.8
 // with s5-icons-verify.md: claims 1-29 CONFIRMED, 51 with its additions). The icon mover
@@ -94,7 +94,7 @@ struct IconOverlayPlan {
     std::int16_t level = 1;          // Size DGROUP:0x9156
 };
 // seg9:0x5cca's seg10:0x6308(0xd, -1, -1, -1) between the crack loop and seg9:0x94ba [BYTES
-// seg9:0x5da6-0x5db3] (hud/icon_images.h IconImages::strip_rescale) (M4 s8 SIZE-SITES).
+// seg9:0x5da6-0x5db3] (hud/icon_images.h IconImages::strip_rescale).
 struct IconStripRescalePlan {
     std::int16_t level = 1;  // Size DGROUP:0x9156
 };

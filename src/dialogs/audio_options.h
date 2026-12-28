@@ -65,11 +65,11 @@ std::vector<int> audio_disabled(int capability);
 std::vector<std::string> mix_channel_entries(bool wavemix);
 // MixChannels from the combo index: index + 1 [BYTES ISPACE.DLL seg9:0x3367 seg9:0x3493], so
 // a combo with no selection (CB_ERR) writes 0, as the original does after a start at sound
-// system 0 [ORACLE sound-0002] (M7 s3 fixer).
+// system 0 [ORACLE sound-0002].
 int mix_channels_of_index(int index);
 // The combo selection for the session's channel count DGROUP:0x219e (not the INI's
 // MixChannels): count - 1 [BYTES ISPACE.DLL seg9:0x2fdf] [ORACLE sound-0002], so a count of 0
-// (no session: a start at sound system 0) selects nothing (-1) (M7 s3 fixer). A count above
+// (no session: a start at sound system 0) selects nothing (-1). A count above
 // the list selects its last entry [DESIGN].
 int mix_channel_index(int channels, bool wavemix);
 

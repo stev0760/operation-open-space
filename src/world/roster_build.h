@@ -2,13 +2,12 @@
 // player, the known ships of a revisited directory, the teammates, the other teams, the
 // Enforcers; at most 8) and places them, with its pickers seg14:0x2300 and seg14:0x3274, the
 // class routine seg14:0x40d8, the record step seg14:0xdd6, the names seg9:0x5be0, the per-ship
-// fill seg14:0x1430 and the relation memory seg14:0x421c. Portable, no Win32 (M5 stage 3 part B,
-// track ROSTER).
+// fill seg14:0x1430 and the relation memory seg14:0x421c. Portable, no Win32.
 //
 // Sources: work/analysis/m5/s3-roster.md with s3-roster-verify.md (corrections 5, 33, 43, 52 and
 // the Omissions, which win where the two differ), docs/re/ships.md, docs/re/pilots.md, and the
 // listings read again for the routines part A left open (work/world/m5s3/roster-report.md,
-// "Readings no verifier has checked"). The rand() draws follow the original's order (ruling R1):
+// "Readings no verifier has checked"). The rand() draws follow the original's order:
 // seg14:0x2300 and seg14:0x3274 each draw and discard one rand() at entry, seg14:0xdd6 two per
 // new record, seg16:0x3784's computer shop (src/world/shop.h) its own in the tail loop.
 //

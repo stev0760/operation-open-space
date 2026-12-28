@@ -71,10 +71,10 @@ struct QuickBlit {
 };
 QuickBlit quick_blit(int h, int gap, int it, int scale);
 
-// ---- GDI's StretchBlt on index pixels (M4 s8 SIZE-SITES)
+// ---- GDI's StretchBlt on index pixels
 
 // The port's StretchBlt in COLORONCOLOR (STRETCH_DELETESCANS) on one axis, as Wine's GDI walks it
-// (the oracle's renderer, ruling R4, ADR 0017's approach): map[d] is the source index that
+// (the oracle's renderer, ADR 0017's approach): map[d] is the source index that
 // destination index d of `dst_len` takes from `src_len`. A stretch (dst >= src) walks the
 // destination with e = 2 src - dst, a shrink walks the source with e = dst - src - 1; after each
 // step e > 0 moves on and adds 2 (min - max), else adds 2 min. In a shrink each source column
@@ -92,14 +92,14 @@ std::vector<int> gdi_stretch_map(int src_len, int dst_len, bool rows);
 // The same walk's runs for a shrink (dst_len < src_len): the destination index each source index
 // falls in, -1 where the walk ends before it. WHITEONBLACK ORs every source pixel of a run into its
 // destination pixel, along both axes, where COLORONCOLOR keeps the one gdi_stretch_map names
-// (world/rescale.h stretch_index) (M4 s8 fixer, review M1) [DESIGN ADR 0017].
+// (world/rescale.h stretch_index) [DESIGN ADR 0017].
 std::vector<int> gdi_shrink_owner(int src_len, int dst_len);
 
 // seg10:0x7032's seg10:0x6308(-1, -1, bitmap, -1) on ordinal 18's flame bitmap outside seg18 mode
 // [BYTES seg10:0x7071-0x708f]: ((w << Size) sar 1) x ((h << Size) sar 1) through gdi_stretch_map,
 // so its cell (h / 2) becomes seg10:0x5c42's f = (9 << Size) sar 1, which the copies then take
 // unstretched ([bp-0x1a] = f, seg10:0x7092-0x7095); gfx/ship_flame.h flame_headings(result, f)
-// is seg10:0x7032's result at that Size. Size 1 returns `bmp` (M4 s8 SIZE-SITES).
+// is seg10:0x7032's result at that Size. Size 1 returns `bmp`.
 FlameBitmap rescaled_flame_bitmap(const FlameBitmap& bmp, int size_level);
 
 // The whole call as seg10:0x7328 makes it for the shield, ordinal 17(hPal, id, lib, hdc, 0x63,

@@ -332,7 +332,7 @@ using ImageSlotTable = std::array<std::uint16_t, kImageSlots>;
 // DGROUP:0x39e8 + 2k, the DC word of slot k, k in 0 ... kImageSlots - 1.
 inline std::uint16_t& image_slot(ImageSlotTable& images, int k) { return images[ix(k)]; }
 
-// --- The missile entries DGROUP:0x66e0 + 0x1c·m (M4 s2 MISSILE) -------------------------------
+// --- The missile entries DGROUP:0x66e0 + 0x1c·m -------------------------------
 // One 0x1c-byte entry per pool-6 record m, 14 words (work/analysis/m4/s2-missile.md 0.1, claims
 // 19-22, 29, 40-43, 49-50, 56, 72 verified). The launcher seg11:0x7c12 grows pool 6 only while
 // DGROUP:0x9412 < 10, so m < 10 [BYTES seg11:0x7c2b seg11:0x7c3a seg11:0x7c45].
@@ -356,7 +356,7 @@ constexpr std::size_t kMissileSlotSize = 0x1c;
 constexpr int kMissileSlots = 10;
 constexpr std::uint16_t kDgMissileTable = 0x66e0;
 
-// --- The weapon table DGROUP:0x2f54 as the wave reads and writes it (M4 s2 MISSILE) -----------
+// --- The weapon table DGROUP:0x2f54 as the wave reads and writes it -----------
 // 28 blocks of 0x50 bytes (src/hud/weapons.h holds the filler seg10:0x1fb2's values; isworld
 // does not link src/hud, so the program copies its blocks in, block(w) = hud::WeaponTable::
 // block(w)) [DESIGN]. Words -8 ... -2 of weapon w are words +0x48 ... +0x4e of block w - 1;
@@ -600,7 +600,7 @@ constexpr int kPowerups = 6;  // k = 0 ... 5 [BYTES seg16:0x3784 seg16:0x4bd8]
 // record r at + 0x7c·r) [BYTES seg14:0x252-0x26c seg14:0xee5]. The members sit at the record's
 // byte offsets with no padding (every word at an even offset; the static_asserts below check
 // each one), so the saved game's roster block is these bytes in order: roster_to_bytes and
-// roster_from_bytes (roster.h) copy them little-endian, field for field, for the SAVE track
+// roster_from_bytes (roster.h) copy them little-endian, field for field, for the save
 // (ADR 0014 decision 1). Rows beyond formats.md's table come from work/analysis/m4/s3-roster.md
 // with s3-roster-verify.md (claims 1, 5, 8, 16-18). A new record is zero everywhere seg14:0x0
 // writes nothing: GlobalAlloc(0x42) zero-fills [BYTES seg14:0x252 seg14:0x256 seg14:0x258].

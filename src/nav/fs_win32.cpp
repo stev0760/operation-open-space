@@ -75,7 +75,7 @@ private:
             const std::string full = narrow_lossy(d_.cFileName, &lossy);
             name = short_name(full);  // [DESIGN ADR 0012 decision 4]
             if (lossy || name != upper(full)) {
-                // a unique BASE~N name (M3 s1 fixer) [DESIGN ADR 0012 decision 4] [OPEN]
+                // a unique BASE~N name [DESIGN ADR 0012 decision 4] [OPEN]
                 name = fs_.alias(dir_, native_dir_, d_.cFileName);
                 fs_.remember(upper(dir_ + name), native_dir_ + d_.cFileName);
             }

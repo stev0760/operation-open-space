@@ -73,8 +73,7 @@ void GdiCanvas::text(const Font& f, Colour c, unsigned align, int x, int y,
     // is 160 px of extent at both depths, its ink spans 158 px on a 32-bit DIB as in the oracle's
     // debriefing (642 ... 799), 150 px on an 8-bit DIB, and 158 px on the 8-bit DIB with the
     // extent's advances (a Win32 GDI probe under the oracle's Wine 11.0). Where the two agree, as
-    // GDI on Windows keeps them, the advances change nothing [DESIGN ADR 0007] [ORACLE core-0001]
-    // (M4 s5, triage S1-7).
+    // GDI on Windows keeps them, the advances change nothing [DESIGN ADR 0007] [ORACLE core-0001].
     const int n = static_cast<int>(w.size());
     std::vector<INT> part(static_cast<std::size_t>(n)), dx(static_cast<std::size_t>(n));
     SIZE ext{};
@@ -120,10 +119,10 @@ gfx::ImagePtr GdiCanvas::slot_image(int slot) {
     // A ship's sheet, slot 0x28 + i of DGROUP:0x39e8, comes from the wave's image table
     // (src/world/world.h slot_image) [BYTES seg17:0x2109-0x211a seg17:0x255e-0x2563].
     if (slot >= kSlotShipBase) return world::slot_image(w_, slot);
-    // Slots 0 and 0x16, the DEF sheet and the virus cells the load built (M5 s5).
+    // Slots 0 and 0x16, the DEF sheet and the virus cells the load built.
     if (slot == kSlotDefenders || slot == kSlotViruses) return world::slot_image(w_, slot);
     // The hazard slots of seg10:0x18b0's cache, 0x17 ... 0x1b, and slot 1 for a full cache: the
-    // pictures of phases 8 and 9 [BYTES seg17:0x1bef seg17:0x1cc5-0x1cca] (M5 s6).
+    // pictures of phases 8 and 9 [BYTES seg17:0x1bef seg17:0x1cc5-0x1cca].
     if (slot == kSlotHazardFull || (slot >= kSlotHazardFirst && slot <= kSlotHazardLast))
         return world::slot_image(w_, slot);
     if (slot != kSlotStrip) return {};
@@ -143,7 +142,7 @@ bool GdiCanvas::has_slot(int slot) { return slot_image(slot) != nullptr; }
 bool GdiCanvas::ship_sheets_linked() { return world::slot_images_linked(w_); }
 
 // Phase 7's picture: the brush, the stretch mode and seg10:0x9962's MERGECOPY StretchBlt [BYTES
-// seg17:0x19c3-0x1a28] (M5 s5).
+// seg17:0x19c3-0x1a28].
 void GdiCanvas::slot_merge(int slot, Colour brush, int mode, int x, int y, int w, int h, int sx, int sy, int sw,
                            int sh) {
     const gfx::ImagePtr img = slot_image(slot);
@@ -155,8 +154,7 @@ void GdiCanvas::slot_merge(int slot, Colour brush, int mode, int x, int y, int w
     // The original leaves mode 2 set on DGROUP:0x13dc after the stretch [BYTES seg17:0x19d3-0x19d9
     // seg17:0x1a21-0x1a28]; the port restores the mode, because its surface DC is shared with
     // drawing whose original sets its own mode (seg17:0x600, seg17:0x1c9e: mode 3) and with the
-    // port's own GDI calls, so no pixel of the original depends on the mode left [DESIGN] (M5 s5
-    // fixer, review L6).
+    // port's own GDI calls, so no pixel of the original depends on the mode left [DESIGN].
     SetStretchBltMode(dc(), om);
 }
 

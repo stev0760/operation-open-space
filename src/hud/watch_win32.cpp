@@ -131,7 +131,7 @@ int ProgramWatchHost::defenders() const { return world::current().pools.in_use(2
 
 DefenderWords ProgramWatchHost::defender(int k) const {
     // DGROUP:0x52ec + 0x24·k (world/defenders.h); outside the 32 entries the table's scratch
-    // entry reads 0 and logs once [DESIGN ADR 0016 decision 2] (M5 s5).
+    // entry reads 0 and logs once [DESIGN ADR 0016 decision 2].
     const world::Defender& e = world::defender_table(world::current()).at(k);
     DefenderWords d;
     d.state = e.state;
@@ -228,7 +228,7 @@ bool ProgramWatchHost::cell(int p, int r, CellInputs& out) {
     out.ship_pool = world::current().roles.ships;
     out.detail = world::current().detail;
     // DGROUP:0x131c, INI ShipAnim (default 1): a ship's cell turns with its heading and
-    // glints [BYTES seg6:0xd0a seg13:0x5b0d seg13:0x5c67] (fixer: was 0).
+    // glints [BYTES seg6:0xd0a seg13:0x5b0d seg13:0x5c67].
     out.ship_anim = g.ini ? g.ini->get_int(settings::kGameSection, "ShipAnim", 1) : 1;
     out.obj.state = o.state;
     out.obj.extent = o.extent;
@@ -252,7 +252,7 @@ bool ProgramWatchHost::cell(int p, int r, CellInputs& out) {
         out.cloaked = s.cloaked;
         out.obj_frame = o.frame;
     }
-    // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state (M5 s5).
+    // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state.
     if (p == 2 || p == 9) {
         out.obj_frame = o.frame;
         out.colour_offset = world::effect_state(world::current()).colour_offset;
@@ -311,7 +311,7 @@ TargetValidity ProgramWatchHost::validity() {  // seg3:0x0 on the World, as hud_
     };
     v.held_by_ambulance = [](int r) { return r >= 0 && r < world::kShipCount ? int{world::current().ship(r).held_by_ambulance} : 0; };
     // The defender entry DGROUP:0x52ec + 0x24·r (world/defenders.h); past the 32 entries it
-    // reads 0 [DESIGN ADR 0016 decision 2] (M5 s5).
+    // reads 0 [DESIGN ADR 0016 decision 2].
     v.def_state = [](int r) { return int{world::defender_table(world::current()).at(r).state}; };
     v.def_pool = [](int r) { return int{world::defender_table(world::current()).at(r).owner_pool}; };
     v.def_rec = [](int r) { return int{world::defender_table(world::current()).at(r).owner_rec}; };

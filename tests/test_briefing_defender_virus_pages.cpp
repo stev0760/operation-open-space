@@ -2,7 +2,7 @@
 // seg17:0x1b3e with kind 9) (src/briefing/briefing.h), on a fake clock with a recording canvas:
 // the label, the picture of each page from its image slot with the pool record's cell and
 // gutter, phase 7's brush pulse DGROUP:0x5780[n], and the pages' texts against the oracle's
-// briefings [ORACLE hazards-0001] [ORACLE ships-0005]. M5 stage 5, track PICTURES.
+// briefings [ORACLE hazards-0001] [ORACLE ships-0005].
 #include <cctype>
 #include <cstdarg>
 #include <cstdio>

@@ -7,7 +7,7 @@
 // Sources: work/analysis/m4/s5-sheet.md sections 1.1, 5.4 and 6 (verified claims 4, 41, 42 in
 // s5-sheet-verify.md) and work/analysis/m4/s5-weapons.md sections 8 and 9.6 (verified claims 42,
 // 45, 46 in s5-weapons-verify.md). 16-bit arithmetic as the original's (ADR 0013 decision 7).
-// Portable, no Win32. M4 stage 5, track SHEET.
+// Portable, no Win32.
 #pragma once
 
 #include <array>
@@ -53,12 +53,12 @@ struct DesignWordSet {
     // +0x00 and +0x02 (DGROUP:0x96d2, 0x96d4): seg14:0x0's s = trunc(side / 2) of the raw side
     // [bp-0x24] (design_half_side), the radii of the muzzle tables seg10:0x1460 (r = +0x00 + 3)
     // and seg10:0x1620 (r = +0x02) [BYTES seg14:0xc42-0xc54 seg10:0x147b seg10:0x163b]
-    // (formats.md MASTER.BOD +0x19) (M4 s5 fixer).
+    // (formats.md MASTER.BOD +0x19).
     std::int16_t front_muzzle_radius = 0, rear_muzzle_radius = 0;
     // +0x04 (DGROUP:0x96d6): -sext(BOD +0x19), the flame anchor, stored by seg14:0x1b84 at
     // seg14:0x1c7f-0x1c88, and made 4 - v - side / 2 while negative at seg14:0xc58-0xc68 (the
     // placement), seg10:0xa01d (the rescale) and seg16:0x60ef (s3-owed-verify.md, Size-core)
-    // [BYTES seg14:0x1c7f-0x1c88 seg14:0xc58-0xc68] (M5 s3 ROSTER: roster_build.h).
+    // [BYTES seg14:0x1c7f-0x1c88 seg14:0xc58-0xc68].
     std::int16_t flame_radius = 0;
 };
 

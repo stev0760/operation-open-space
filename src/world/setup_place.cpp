@@ -39,7 +39,7 @@ int16_t random_coord(shell::Rng& rng, int16_t cells) {
 
 bool in_place_range(const SpecialPlace& p, int k) { return p.first <= k && k < p.end; }
 
-LogOnce g_once_race_position;  // a race hazard's position seg9:0x225a, log-once (ruling R3)
+LogOnce g_once_race_position;  // a race hazard's position seg9:0x225a, log-once
 
 }  // namespace
 
@@ -335,7 +335,7 @@ void choose_hazard_position(World& w, shell::Rng& rng, GatePlacement& s, ObjectR
         if (!found) {
             e.at(HazardEntryLayout::kPlace) = -1;
             if (w.kind != 6) draw_free_position(w, rng, s, k);
-            // A race takes seg9:0x225a's position (M6, ruling R3).
+            // A race takes seg9:0x225a's position (M6).
             if (w.kind == 6)
                 guard_todo(g_once_race_position, "a race hazard's position seg9:0x225a (M6)", "seg9:0x17f5");
         }
@@ -409,7 +409,7 @@ void set_gun_record(World& w, SetupHost& h, const GatePlacement& s, ObjectRecord
     // seg10:0x18b0(+0x22, +0x20, +0x2a, fan, class) before the size stores, which read the
     // class bytes +8/+9 it writes (hc refers to the row) [BYTES seg9:0x1c18-0x1c32]; then
     // seg10:0x533a(weapon) for a weapon above 0 with W(w)+0x0a != 0 [BYTES seg9:0x1c38-0x1c54]
-    // (hazard_images.h) (M5 s6 IMAGES).
+    // (hazard_images.h).
     HazardEntry he = hazard_entry(w, k);
     const std::optional<std::int16_t> built =
         h.hazard_image ? h.hazard_image(w, hazard_image_request(e, w.classes)) : std::nullopt;
@@ -538,7 +538,7 @@ void place_gates(World& w, SetupHost& h) {
     if (w.added != 0 && w.kind != 6) (void)make_special_places(w, h.rng);  // [BYTES seg9:0x1655-0x1664]
     place_hazards(w, h, s);
     // seg10:0x1dd8, the image cache's eviction, after the hazard loop [BYTES seg9:0x1e54]
-    // (hazard_images.h) (M5 s6 IMAGES).
+    // (hazard_images.h).
     if (h.evict_hazard_images) h.evict_hazard_images(w);
     place_icons_at_places(w);
     if (w.kind == 6 && w.pools.in_use(kPoolIcons) != 0) line_up_race_icons(w);
@@ -581,13 +581,13 @@ void place(World& w, SetupHost& h) {
     w.frames = 0;
     w.burst_count = 0x65;
     // Every allocated pool-6 record: entry age DGROUP:0x66ec + 0x1c·i = 0x191 and `state` 1
-    // [BYTES seg9:0x669c seg9:0x66a0 seg9:0x66ae seg9:0x66b7] (verified claim 72; M4 s2 MISSILE).
+    // [BYTES seg9:0x669c seg9:0x66a0 seg9:0x66ae seg9:0x66b7] (verified claim 72).
     for (int i = 0; i < p.allocated(6); ++i) {
         p.missile(i).age = 0x191;
         p.rec(6, i).state = 1;
     }
     for (int i = 0; i < p.allocated(10); ++i) p.rec(10, i).state = 1;
-    // The link slots DGROUP:0x65cc + 0x20 k, k < DGROUP:0x9300: both ends' pools -1 (M3 s4 DRAW)
+    // The link slots DGROUP:0x65cc + 0x20 k, k < DGROUP:0x9300: both ends' pools -1
     // [BYTES seg9:0x66ce seg9:0x66dd seg9:0x66e1].
     for (int k = 0; k < p.allocated(10) && k < kLinkSlots; ++k) {
         w.links[static_cast<std::size_t>(k)].pool_a = -1;
@@ -601,7 +601,7 @@ void place(World& w, SetupHost& h) {
     clear_effects(w.effects);
     smoke_place(w.smoke);  // the smoke counters DGROUP:0x58cc + 0x14·k = -1 [BYTES seg9:0x6747-0x675d]
     // E(r)+0 = -1 and `state` 1 for every allocated pool-5 record (fuel_balls.h) [BYTES
-    // seg9:0x677b-0x67af] (M4 s7 FUEL).
+    // seg9:0x677b-0x67af].
     pool5_wave_start(p, w.roles.pool5, pool5_tables(w));
     for (World::Particle& q : w.particles) {
         q.age = 0;
@@ -609,7 +609,7 @@ void place(World& w, SetupHost& h) {
         q.y = -100;
     }
     w.amb_state = 10;
-    // The beam brush index DGROUP:0x9492 and its step DGROUP:0x9494 (M3 s4 DRAW) [BYTES
+    // The beam brush index DGROUP:0x9492 and its step DGROUP:0x9494 [BYTES
     // seg9:0x67f4 seg9:0x67f7 seg9:0x67fa].
     w.beam_step = 1;
     w.beam_index = 1;
@@ -620,7 +620,7 @@ void place(World& w, SetupHost& h) {
     place_gates(w, h);                                                         // [BYTES seg9:0x6854]
     w.clock = setup_now(h);                                               // [BYTES seg9:0x6859]
     p.set_in_use(7, 0);
-    ambulance_placement(ambulance_state(w));  // DGROUP:0x9e5b, 0x9e4b, 0x9e45 = 0 [BYTES seg9:0x6865-0x686d] (M4 s3 fixer)
+    ambulance_placement(ambulance_state(w));  // DGROUP:0x9e5b, 0x9e4b, 0x9e45 = 0 [BYTES seg9:0x6865-0x686d]
     w.amb_state = 10;
     p.rec(7, 0).state = 1;  // the ambulance, DGROUP:0x1e14 [BYTES seg9:0x6876 seg9:0x687a] (claim 71)
     // seg14:0x3eda, seg14:0x0(-1), seg14:0x4074 [BYTES seg9:0x685e seg9:0x6883 seg9:0x688a seg9:0x6890]
@@ -640,26 +640,25 @@ void place(World& w, SetupHost& h) {
     }
     // seg9:0x6db0 (every ship's fuel to its design tank) only in a kind-6 wave; its three
     // sounds are M6 [OPEN M6]. Every other wave keeps the roster's fuel (roster.h ship_from_roster)
-    // [BYTES seg9:0x6901 seg9:0x6906 seg9:0x6909] (M4 s3 ROSTER, claim 25).
+    // [BYTES seg9:0x6901 seg9:0x6906 seg9:0x6909].
     if (w.kind == 6) refuel_all(w);
     w.defender_launch_due = w.clock + 10000;
     // `sub eax, eax; mov dword [0x6da8], eax`: the re-entry deadline cleared at every placement,
     // so a watch store of the tick (player_tick.cpp reentry_watch) whose step 20 has not run
-    // when a wave ends does not reach the next wave [BYTES seg9:0x694a-0x694d] (M4 s8 fixer,
-    // review M2). The frame's FrameGlobals::reentry_due takes it at the next sync
+    // when a wave ends does not reach the next wave [BYTES seg9:0x694a-0x694d].
+    // The frame's FrameGlobals::reentry_due takes it at the next sync
     // (flight_hooks.cpp, ambulance.cpp).
     ambulance_state(w).reentry_due = 0;
     // seg11:0xae94 and seg11:0x2f8c (the weapon picture) run only for wave 1 or a restored game;
     // the program runs them at the wave start (src/hud/wave_win32.cpp) [BYTES seg9:0x6951
-    // seg9:0x6958 seg9:0x695c seg9:0x695e seg9:0x6963] (M3 s4 fixer, review M6).
+    // seg9:0x6958 seg9:0x695c seg9:0x695e seg9:0x6963].
     w.picture_due = w.wave == 1 || w.restored != 0;
     // DGROUP:0x8e2c = 0 [BYTES seg9:0x6968-0x696b] (World::pilot, callin.h) and DGROUP:0x9378 =
-    // PlayMode [BYTES seg9:0x6987-0x698a] (shift.h ShiftWords::saved_mode) (M5 s3 integrate, ENTRY
-    // binding 7).
+    // PlayMode [BYTES seg9:0x6987-0x698a] (shift.h ShiftWords::saved_mode).
     w.pilot.callin_frame = 0;
     shift_words(w).saved_mode = w.play_mode;
     // DGROUP:0x92e4 stays set through the restored first wave: seg9:0x6cc4 clears it at the
-    // debriefing entry (wave_end.cpp debrief_entry) [BYTES seg9:0x6ceb] (M4 s3 ROSTER).
+    // debriefing entry (wave_end.cpp debrief_entry) [BYTES seg9:0x6ceb].
     log_setup(h, "world: placement seg9:0x6624 wave " + std::to_string(w.wave) + ", gate 0 at (" +
                      std::to_string(p.rec(kPoolGatePosts, 0).x) + ", " + std::to_string(p.rec(kPoolGatePosts, 0).y) +
                      "), " + std::to_string(p.in_use(kPoolRocks)) + " rocks");

@@ -1,4 +1,4 @@
-// M4 stage 2, track DISPLAY, on GDI (Wine in CTest): the weapon display with weapon 8's composed
+// On GDI (Wine in CTest): the weapon display with weapon 8's composed
 // picture (seg11:0x2ff6 from the HUD's seg10:0x533a sheet of graphic 370) and the score panel,
 // drawn by the HUD's repaint at 1024 x 768 with the original's files (IS_ORIGINAL_DIR) and
 // compared pixel by pixel with the oracle's crops of core-0002 (work/oracle/core-0002/picture):

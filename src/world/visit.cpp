@@ -1,4 +1,3 @@
-// owner: M4 stage 3, track VISIT.
 // The visit seg16:0xcfe and its parts (visit.h). INSPACE.EXE addresses; the verdicts are
 // work/analysis/m4/s3-visit-verify.md's, the Ghidra C and listings those of
 // work/analysis/m4/s3-visit-packs/seg16_0xcfe.md and its siblings.
@@ -29,7 +28,7 @@ VisitLayout visit_layout(int W, int client_h, int play_h) {
     // seg15:0x482e's pad from the play height DGROUP:0x90ec and the client height (gfx/pad.h
     // pad_geometry: k = trunc(lo16(4·play_h)/3) - 1100, width k/36 + 164, the column k/30 + 80,
     // the vanishing point's y DGROUP:0x3ca2; the desk's values, src/desk/desk.cpp step 2) [BYTES
-    // seg15:0x483d-0x4975] (M4 s6 PAD, binding 9).
+    // seg15:0x483d-0x4975].
     const gfx::PadGeometry pg = gfx::pad_geometry(play_h, client_h);
     l.pad_w = pg.pw;
     l.pad_c = pg.pc;
@@ -95,7 +94,7 @@ void bar_k(VisitCtx& c, int k, int v) {
     c.scr.bar(l.bar_x(), l.bar_y(k), l.bar_w(), 10, v);
 }
 
-// seg16:0x64fa's tail (M4 s6 PACING, plan item 6): DGROUP:0x958a = ([bp-0x76] != 0) on every
+// seg16:0x64fa's tail: DGROUP:0x958a = ([bp-0x76] != 0) on every
 // call (verified claim 75, CORRECTED: but the early return of seg16:0x6507-0x651a, DGROUP:0x13dc
 // = 0 with DGROUP:0x9530 = 2, which the port's surface never meets [DESIGN]). [bp-0x76] starts
 // at 0 and only seg16:0x6818 sets it, outside state 1 when DGROUP:0x9530 = 6, which only
@@ -115,7 +114,7 @@ void redraw(VisitCtx& c) {
 }  // namespace
 
 // seg16:0x1f78's state, called by seg15:0x374c(1) in state 6 (verified claim 70) [BYTES
-// seg15:0x3859 seg16:0x2052 seg16:0x2056] (M4 s6 PACING, plan item 4): seg16:0x27ea stores
+// seg15:0x3859 seg16:0x2052 seg16:0x2056]: seg16:0x27ea stores
 // DGROUP:0x952c = seg16:0x619e() when DGROUP:0x93a6 = 0 (verified claim 71) [BYTES
 // seg16:0x2e26-0x2e31]; seg16:0x619e runs seg16:0x64c8 (DGROUP:0x9530 = 3), sets DGROUP:0x958a =
 // 1 and returns 1 (verified claim 72) [BYTES seg16:0x630a seg16:0x630d seg16:0x6310]; the layout
@@ -136,7 +135,7 @@ void visit_panels(VisitCtx& c) {
 namespace {
 
 // seg15:0x374c(first) in state 6, the descent's step (core.md "The descent", steps 1-5,
-// C050-C054; sound.md Catalogue "The descent", C052) [BYTES seg15:0x374c-0x3bf9] (M4 s4 fixer).
+// C050-C054; sound.md Catalogue "The descent", C052) [BYTES seg15:0x374c-0x3bf9].
 // The drawing between the sound and the step is VisitScreen::descent_frame's. Every word is
 // 16-bit signed, as the original's (ADR 0013 decision 7). The state-8 store DGROUP:0x92d8 = -1
 // at the return [BYTES seg15:0x3bdf seg15:0x3be6] is the desk launch's, not the visit's.
@@ -208,7 +207,7 @@ void descent(VisitCtx& c) {
         v.descent = 1;
         // seg16:0x2144's 120 calls of seg7:0x158e at the descent's first redraw, which flush every
         // entry effect still pending (their rand() draws, blits and sound 0x65), with DGROUP:0x93a6
-        // = 0 (review H3) [BYTES seg16:0x2764-0x2775]. The port makes them before the descent's
+        // = 0 [BYTES seg16:0x2764-0x2775]. The port makes them before the descent's
         // set-up: nothing between draws rand(), and their window blits are covered there by the
         // black screen (DGROUP:0x93a6 = 0 [BYTES seg15:0x35d8-0x35f3]) as the back buffer's whole
         // blit covers them in the original [DESIGN]. The demon's seg7:0x13b2 calls there
@@ -240,7 +239,7 @@ void descent(VisitCtx& c) {
         // seg15:0x3710-0x3717]. core-0007 and core-0008 hear phase 2's 0x14 46-51 ms after
         // DGROUP:0x92a2 = 2, three to four 72 Hz frames, where the port's two give 27 ms [OPEN: a
         // relay trace counting seg7:0x2206's calls between the two in a paced visit settles
-        // whether the oracle ran extra frames or slower ones] (compare item 9).
+        // whether the oracle ran extra frames or slower ones].
         ++v.phase;
         return;
     }
@@ -258,10 +257,10 @@ void landing(VisitCtx& c) {
     // trunc(22·H/100), DGROUP:0x92d8 = H - 10 and, with the scene, DGROUP:0x92de = out +6 and
     // DGROUP:0x92d6 = out +0xa - 0x28 are the screen's, which alone reads them (hud/visit_win32.h
     // VisitGdi end_y / start_y / clip_bottom) [BYTES seg15:0x314b-0x318f seg15:0x3192-0x3199
-    // seg15:0x3248-0x325a seg15:0x34f9] (review M1).
+    // seg15:0x3248-0x325a seg15:0x34f9].
     (void)c.scr.landing_scene(v.lay, slow, v.demon == 0, v.fast == 0);
     v.descent = 0;  // [BYTES seg15:0x354b]
-    // seg15:0x3caa(1) with its sound 0x1c [BYTES seg15:0x3cc6-0x3d5a] (M4 s6 PAD, binding 7); it
+    // seg15:0x3caa(1) with its sound 0x1c [BYTES seg15:0x3cc6-0x3d5a]; it
     // returns 1 at once, before its sound 0x1c and its set-up, while the fast flag DGROUP:0x928 is
     // set (Ctrl at this frame, or DGROUP:0x8f70 > 1) (s6-pacing.md section 10, verified claims
     // 14-15) [BYTES seg15:0x3551-0x3554 seg15:0x3cb9-0x3cc3 seg15:0x3cf9].
@@ -300,7 +299,7 @@ void visit_type(VisitCtx& c, int init, int blank) {
         // [BYTES seg16:0x2e79-0x2ecb] (verified claim 9). The CRT flash seg15:0x84b0(x, y) plays
         // seg10:0x754a(0x14, x, y, 4) before it draws, outside state 0's step 7 (shell.md "CRT
         // flash"; the oracle plays 0x14 1.02 s after sound 9 in every visit, amb.md D5) [BYTES
-        // seg15:0x84b0 seg15:0x84d5] [ORACLE core-0003] (M4 s4 fixer B).
+        // seg15:0x84b0 seg15:0x84d5] [ORACLE core-0003].
         const int fx = idiv16(lo16(l.mon_w), 2) + L + 3, fy = idiv16(lo16(l.mon_h), 2) + T + 3;
         c.h.sound_at(0x14, fx, fy, 4);
         c.scr.flash(fx, fy);
@@ -387,7 +386,7 @@ void visit_pad(VisitCtx& c, int first, int down) {
             c.h.busy_wait(2000);
         }
     }
-    // s4 from the body image DGROUP:0x92b0 on every call, not phase 0's roster s4 (review H1)
+    // s4 from the body image DGROUP:0x92b0 on every call, not phase 0's roster s4
     // [BYTES seg15:0x4cec-0x4d1c seg15:0x4dab-0x4db1].
     const int s4 = c.scr.pad_s4(v.s4);
     v.pad_max = add16(lo16(s4), 0x3e);  // [bp-0x26] [BYTES seg15:0x4dab-0x4db1]
@@ -395,8 +394,8 @@ void visit_pad(VisitCtx& c, int first, int down) {
         c.h.sound(5);  // [BYTES seg15:0x4dbd]
         if (down != 0) v.pad_off = 0;  // [BYTES seg15:0x4dd1]
     }
-    // The blit at the current offset, then the update, on first calls too (M4 s6 PAD:
-    // s6-pad-verify.md claim 60) [BYTES seg15:0x51ed-0x520d seg15:0x5212-0x5238].
+    // The blit at the current offset, then the update, on first calls too
+    // (s6-pad-verify.md claim 60) [BYTES seg15:0x51ed-0x520d seg15:0x5212-0x5238].
     c.scr.pad_move(v.lay, first, down, v.pad_off, s4);
     // (verified claim 32) [BYTES seg15:0x5238-0x52d8]
     if (down != 0) {
@@ -448,8 +447,8 @@ void visit_click(VisitCtx& c, int x, int y, int esc) {
 
 // ---- seg16:0x872 ------------------------------------------------------------------------------
 namespace {
-// The visit's routing of ambulance.h ambulance_repairs_done, the one port of seg16:0x872 (M4 s3
-// fixer, review H6): seg16:0x3784 through the visit's PurchaseHost, seg3:0x6ec through its
+// The visit's routing of ambulance.h ambulance_repairs_done, the one port of seg16:0x872:
+// seg16:0x3784 through the visit's PurchaseHost, seg3:0x6ec through its
 // VisitHost [DESIGN].
 class VisitAmbulanceHost final : public AmbulanceHost {
 public:
@@ -533,7 +532,7 @@ void begin_landing(VisitCtx& c) {
     }
     {
         // The width DGROUP:0x90ea, the client height DGROUP:0x10 and the play height
-        // DGROUP:0x90ec (M4 s6 PAD, binding 9) [BYTES seg16:0x1fbc seg16:0x1ff5 seg15:0x483d].
+        // DGROUP:0x90ec [BYTES seg16:0x1fbc seg16:0x1ff5 seg15:0x483d].
         const int ch = c.h.client_height();
         v.lay = visit_layout(c.w.W, ch > 0 ? ch : c.w.H, c.w.H);
     }
@@ -556,7 +555,7 @@ bool report_condition(VisitCtx& c, ShipRecord& S) {
     switch (v.phase) {
     case 2: {  // [BYTES seg16:0xdc1-0xf55] (verified claims 7-8)
         const int x = idiv16(lo16(v.lay.W), 2) - idiv16(lo16(v.s4), 2);
-        const int sh = visit_strip_shift(c.w);  // DGROUP:0x959e, the pickup's Size [BYTES seg16:0xe54] (M4 s8 SIZE-SITES)
+        const int sh = visit_strip_shift(c.w);  // DGROUP:0x959e, the pickup's Size [BYTES seg16:0xe54]
         c.scr.ship_on_pad(v.lay, x, v.end_y + 2, v.s4, sh);
         v.strip_saved = true;
         fmt(c, 1184, served_d(c));  // "%D HAS LANDED.."
@@ -634,7 +633,7 @@ bool transfer_resources(VisitCtx& c, ShipRecord& S, std::uint32_t now) {
         break;
     case 10:  // [BYTES seg16:0x1170-0x11bb] (verified claims 22-23)
         c.h.sound(0x6e);
-        {  // the lift words and DGROUP:0x111e (ambulance.h AmbulanceState) [BYTES seg16:0x1178] (M4 s3 fixer)
+        {  // the lift words and DGROUP:0x111e (ambulance.h AmbulanceState) [BYTES seg16:0x1178]
             AmbulanceState& a = ambulance_state(c.w);
             a.lift_step = -1;  // DGROUP:0x9e41
             a.spin = 50;       // DGROUP:0x9e43
@@ -1068,12 +1067,12 @@ void hand_back(VisitCtx& c, std::uint32_t now) {
         c.h.demon_end();  // DGROUP:0x92be = 0, seg16:0x7210(1)
         return;
     }
-    ambulance_state(c.w).dist = 1200;  // DGROUP:0x9e4b [BYTES seg16:0x1bfb] (M4 s3 fixer)
+    ambulance_state(c.w).dist = 1200;  // DGROUP:0x9e4b [BYTES seg16:0x1bfb]
     ObjectRecord& so = c.w.ship_object(c.w.served_ship);
     ObjectRecord& amb = c.w.pools.rec(kPool7, 0);
     so.state = 1;   // [BYTES seg16:0x1bfb]
     amb.state = 1;  // [BYTES seg16:0x1c05]
-    ambulance_state(c.w).reentry_due = now + 3000u;  // dword DGROUP:0x6da8, the re-entry deadline [BYTES seg16:0x1c0f] (M4 s3 fixer)
+    ambulance_state(c.w).reentry_due = now + 3000u;  // dword DGROUP:0x6da8, the re-entry deadline [BYTES seg16:0x1c0f]
     c.h.recreate_dcs();  // seg10:0xa90c
     if (v.w9662 != 0) c.h.seg18_7b2();  // with DGROUP:0x92e4 = 1 around it
     std::int16_t x = amb.x, y = amb.y;

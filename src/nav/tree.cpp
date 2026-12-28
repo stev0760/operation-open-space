@@ -172,7 +172,7 @@ void Tree::fill(const std::string& root) {
             if (got && is_subdir(e)) {
                 const std::string p = root_ + e.name;
                 if (!w_.enterable(p)) {
-                    // Too long or a reparse point: shown, never probed or expanded (M3 s1 fixer)
+                    // Too long or a reparse point: shown, never probed or expanded
                     // [DESIGN ADR 0012 decision 3].
                     const int state = state_digit(p, g_, r_, s_);
                     if (state < 2) all_complete_ = false;
@@ -262,8 +262,8 @@ bool Tree::expand(int index, const std::string& dir) {
         if (got && is_subdir(e)) {
             const std::string child = dir + e.name;
             if (!w_.enterable(child)) {
-                // Too long or a reparse point: shown with sub 0, never probed or expanded (M3 s1
-                // fixer) [DESIGN ADR 0012 decision 3].
+                // Too long or a reparse point: shown with sub 0, never probed or expanded
+                // [DESIGN ADR 0012 decision 3].
                 insert(at, row_text(e.name, depth + 1, 0, state_digit(child, g_, r_, s_)));
                 ++count_;
             } else if (w_.passes(child, root_)) {  // [BYTES seg6:0x5065]
@@ -404,7 +404,7 @@ InitialSelection initial_selection(Tree& tree, Strings& s, const Records& r, con
             if (seen != 0) {
                 int f = tree.find_exact(sel, comp);
                 // nav.md "Initial selection" step 2: the prefix search starts at -1, the top
-                // (M3 s3 fixer, C003) [BYTES seg6:0x3ec5 seg6:0x3ee0].
+                // [BYTES seg6:0x3ec5 seg6:0x3ee0].
                 if (f == -1) f = tree.find_prefix(-1, comp);
                 sel = f;
             }

@@ -1,4 +1,3 @@
-// owner: M4 stage 3, track VISIT.
 // The purchase-applier seg16:0x3784 and its helpers (purchases.h). Every address below is
 // INSPACE.EXE; the verdicts are work/analysis/m4/s3-visit-verify.md's.
 #include "world/purchases.h"
@@ -217,7 +216,7 @@ void computer_shop(PurchaseCtx& c, int ship, int mode) {
     ShipRecord& S = c.w.ship(ship);
     if (mode != 2) {
         // 0x9563, 0x9541, 0x953f, 0x9540, 0x953e; 0x9542 + w and 0x9564 + w for w = 1 ... 26;
-        // 0x955d + k for k = 0 ... 5. UNIFY 0x957f is not cleared here (M5 s3 ROSTER, read again)
+        // 0x955d + k for k = 0 ... 5. UNIFY 0x957f is not cleared here
         // [BYTES seg16:0x3b26-0x3b6c].
         s.basic = s.wing = s.refuel = s.double_guns = s.new_body = 0;
         for (int w = 1; w <= kShopWeapons; ++w) {
@@ -404,8 +403,8 @@ std::string WorldPurchaseHost::design_name(int design) {
 int WorldPurchaseHost::roster_byte(int index, int off) {
     // The record's own byte +off (record_bytes.h record_byte), so +0x72/+0x73 (the wings), +0x7a (the
     // size) and +0x7b (the gap) are the fields seg14:0x1430, the wave end and the visit read
-    // [BYTES seg14:0x1337 seg16:0xdc1-0xdea seg16:0x154a-0x15e0] (M4 s6 fixer: +0x7b read 0 here,
-    // so the visit's s4 was 120 for a size-33 ship, compare item 1).
+    // [BYTES seg14:0x1337 seg16:0xdc1-0xdea seg16:0x154a-0x15e0] (+0x7b read 0 here,
+    // so the visit's s4 was 120 for a size-33 ship).
     if (index >= 0 && static_cast<std::size_t>(index) < w_.roster.size())
         return record_byte(w_.roster[static_cast<std::size_t>(index)], off);
     auto it = roster_side(w_).find({index, off});
@@ -421,7 +420,7 @@ void WorldPurchaseHost::set_roster_byte(int index, int off, int v) {
 void WorldPurchaseHost::load_weapon(int ship, int w) {
     if (on_load_weapon) return on_load_weapon(ship, w);
     // seg12:0x6d64 on the World's ship, weapon words and seg10:0x533a hook
-    // (weapon_load.h) [BYTES seg16:0x39e2 seg16:0x4021 seg12:0x6d64-0x6de9] (M4 s5 WEAPONS).
+    // (weapon_load.h) [BYTES seg16:0x39e2 seg16:0x4021 seg12:0x6d64-0x6de9].
     load_weapon_program(w_, ship, w);
 }
 void WorldPurchaseHost::rate(int ship) { rate_ship(w_, ship); }
@@ -429,7 +428,7 @@ void WorldPurchaseHost::rate(int ship) { rate_ship(w_, ship); }
 // it tests and stores [BYTES seg16:0x3477-0x34a9 seg16:0x3631-0x3645]: unless a slot overrides
 // them, the program's sheet side (player_sheet.h build_sheet_program, sheet_dc_program,
 // sheet_dc_word_program), the one port of seg14:0x11a8 after a visit's wing repair, which also
-// serves roster.cpp's unbound fallback (S3-9, A-3) (M4 s8 VISIT). Without the drawing side
+// serves roster.cpp's unbound fallback (S3-9, A-3). Without the drawing side
 // build_sheet_program logs once and builds nothing.
 void WorldPurchaseHost::build_sheet(int ship) {
     if (on_build_sheet) return on_build_sheet(ship);
@@ -440,7 +439,7 @@ bool WorldPurchaseHost::sheet_dc(int ship) {
     return sheet_dc_program(w_, ship);
 }
 std::int16_t WorldPurchaseHost::sheet_dc_word(int ship) {
-    return sheet_dc_word_program(w_, ship);  // DGROUP:0x3a38 + 2i, the DC (M4 s5 SHEET)
+    return sheet_dc_word_program(w_, ship);  // DGROUP:0x3a38 + 2i, the DC
 }
 void WorldPurchaseHost::designs_begin() { todo("the design table recompute", "seg14:0x3eda"); }
 void WorldPurchaseHost::designs_end() { todo("the design table recompute", "seg14:0x4074"); }

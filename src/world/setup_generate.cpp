@@ -15,7 +15,7 @@ const HazardClass& hazard_class(const World& w, int c) { return hazard_class_row
 
 namespace {
 
-// The log-once flags of the generator's M6 sites (ruling R3).
+// The log-once flags of the generator's M6 sites.
 LogOnce g_once_race_class;
 LogOnce g_once_category_stuck;  // seg9:0x3f74: no category can be accepted
 LogOnce g_once_category_idle;   // seg9:0x4079: no accepted category changes S
@@ -82,7 +82,7 @@ int16_t gun_class_score(const World& w, int c, const HazardClass& hc, int r) {
         v = add16(v, mul16(sub16(w.score_level, hc.level), 35));
     }
     // A race adds 1000 to the course's own class, byte DGROUP:0x9f39 + DGROUP:0x94a8 +
-    // 2·DGROUP:0x9322 (M6; ruling R3) [BYTES seg9:0x4206-0x4221].
+    // 2·DGROUP:0x9322 (M6) [BYTES seg9:0x4206-0x4221].
     if (w.kind == 6) guard_todo(g_once_race_class, "the race's gun class DGROUP:0x9f39 (M6)", "seg9:0x4206");
     v = add16(v, mul16(5, hc.pick_weight));  // [BYTES seg9:0x4226-0x4230]
     if (hc.weapon == kFireballsWeapon && w.kind == 4) v = add16(v, 35);  // [BYTES seg9:0x4233-0x4241]
@@ -375,7 +375,7 @@ void draw_race(World& w, shell::Rng& rng, const WaveDraft& s) {
     const int16_t racers = static_cast<int16_t>(mod16_or_zero(rng.rand(), 3) + 1);
     w.handover.laps = static_cast<int16_t>(((rng.rand() & 1) + 1) * 5);
     if (w.handover.laps == 10 && mod16_or_zero(rng.rand(), 5) == 3) w.handover.laps = 1;
-    w.race_started = 0;  // byte DGROUP:0x9eb4 = 0 (M5 s3 ROSTER) [BYTES seg9:0x3b03]
+    w.race_started = 0;  // byte DGROUP:0x9eb4 = 0 [BYTES seg9:0x3b03]
     w.handover.race = static_cast<int16_t>(course * 4 + racers + 1);
     int16_t& aa = w.handover.opponent;  // DGROUP:0x94aa
     const int16_t lv = w.score_level, bl = w.complex_class, n = w.w967c;
@@ -448,7 +448,7 @@ void settle_opponents(World& w, WaveDraft& s) {
         w.opponents = imod16(v, 4);
         w.course = idiv16(v, 4);
         // seg10:0x320a, the race course set-up, is M6 [OPEN].
-        w.race_started = 0;  // byte DGROUP:0x9eb4 = 0 (M5 s3 ROSTER) [BYTES seg9:0x3dee]
+        w.race_started = 0;  // byte DGROUP:0x9eb4 = 0 [BYTES seg9:0x3dee]
         w.teammates = 0;
     }
     if (w.handover.duel != 0) {  // [BYTES seg9:0x3e00-0x3e10]
@@ -493,7 +493,7 @@ void restore_directory_counts(World& w) {
 
 // The category draw loop [BYTES seg9:0x3efa-0x4079], then the thin categories
 // [BYTES seg9:0x407d-0x40cd] (world.md "Difficulty inputs", Categories "Draw", "Stop",
-// "Thin pass"; M3 s3 fixer, C021-C023); DGROUP:0x994 stays [OPEN DGROUP:0x994].
+// "Thin pass"); DGROUP:0x994 stays [OPEN DGROUP:0x994].
 void draw_categories(World& w, shell::Rng& rng, WaveDraft& s) {
     bool settled = false;
     while (!settled) {
@@ -662,7 +662,7 @@ void generate(World& w, shell::Rng& rng) {
     WaveDraft s;
     level_from_score(w);  // seg9:0x484c
     w.place_count = 0;
-    w.pilot.greed = 100;  // DGROUP:0x967e [BYTES seg9:0x3234] (M5 s3 integrate)
+    w.pilot.greed = 100;  // DGROUP:0x967e [BYTES seg9:0x3234]
     read_budget(w);  // seg6:0x11ec
     ShipRecord& me = w.ships[static_cast<std::size_t>(w.player)];
 

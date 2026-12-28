@@ -2,7 +2,7 @@
 // s5-viruses-verify.md claims 29-43 and Omissions 6, 7 and 11): the hand-back of control by the
 // think's re-plan, the clean-up that brings it forward, the hazard step skipped while PlayMode = 2,
 // and the ESC / 'R' exit of seg11:0x6b72-0x6c67 (viruses.h key_up_exit). The capture's own branch
-// is tests/test_world_capture.cpp's. M5 stage 5 part B, track VIRUSES.
+// is tests/test_world_capture.cpp's.
 #include <array>
 #include <cstdint>
 #include <vector>

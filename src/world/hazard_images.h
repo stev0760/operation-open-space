@@ -8,7 +8,7 @@
 // at the Size-1 geometry whatever `Size` is, then scaled by seg10:0x6308 (S16).
 //
 // Sources: work/analysis/m5/s6-images.md as corrected by s6-images-verify.md (claims 1-46, the
-// Omissions), work/analysis/m5/s6-docs-report.md. M5 stage 6, track IMAGES. Portable, no Win32.
+// Omissions), work/analysis/m5/s6-docs-report.md. Portable, no Win32.
 //
 // This header is light on purpose: World owns the key table (world.h includes this header), so it
 // names the drawing types by declaration only.

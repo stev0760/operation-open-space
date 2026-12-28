@@ -2,11 +2,10 @@
 // 1.4, 1.6-1.8, 1.10 as corrected by s3-tick-verify.md claims 1-5, 10-11, 14-19 and its
 // Omissions; work/world/m5s3/think-report.md "Readings" for the parts read again from the
 // listing): the rivals seg4:0x6700, the capture-claim reset seg13:0x3302, the call-ins seg4:0x7e2a,
-// the cloaked ship's guessed position seg4:0x83ae, and seg13:0x675e's ship loop (M5 stage 3,
-// track THINK).
+// the cloaked ship's guessed position seg4:0x83ae, and seg13:0x675e's ship loop.
 //
-// Each routine keeps the original's widths and its rand() draws in the order written (ruling R1).
-// Calls into other tracks and later stages go through PilotHost (pilot_think.h).
+// Each routine keeps the original's widths and its rand() draws in the order written.
+// Calls into other parts and later stages go through PilotHost (pilot_think.h).
 //
 // Portable, no Win32.
 #pragma once

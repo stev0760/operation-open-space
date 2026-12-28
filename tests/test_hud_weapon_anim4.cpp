@@ -1,5 +1,5 @@
-// M4 stage 5, track WEAPONS (hud/weapons.h): the run-time weapon words for every edition, the
-// registered one's -1 included (triage S3-10), and seg10:0x4412's animation-4 sheet for weapons
+// The run-time weapon words for every edition, the
+// registered one's -1 included, and seg10:0x4412's animation-4 sheet for weapons
 // 10, 16 and 17 (work/analysis/m4/s5-weapons.md 2.5, verified claims 14-18), with the bitmap
 // sizes of IGRAPHIC.DLL #4000 150, 840 and 860 [BYTES IGRAPHIC.DLL #4000 150] [BYTES
 // IGRAPHIC.DLL #4000 840] [BYTES IGRAPHIC.DLL #4000 860].

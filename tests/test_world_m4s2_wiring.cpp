@@ -1,4 +1,4 @@
-// The M4 stage 2 fixer's wiring: the missile's on_damage seg7:0x2652 through the dispatcher's far
+// The wiring of the missile's on_damage seg7:0x2652 through the dispatcher's far
 // call (collide.h call_on_damage), the one missile table DGROUP:0x66e0 (records.h
 // Pools::missile) that the pair test reads, the selected weapon byte +0xb8 + slot (world.h
 // selected_weapon) and the weapon words' default source (collide.h weapon_word).

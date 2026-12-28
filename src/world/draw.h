@@ -24,7 +24,7 @@ struct DrawGlobals {
     std::int16_t inner_demon = 0;       // DGROUP:0x9130: 1 while the Inner Demon subgame runs
     // DGROUP:0x3a38, slot 0x28 of the DC table DGROUP:0x39e8: ship record 0's image, so the
     // player's only when DGROUP:0x9646 = 0 (world.md "The player's sprite", "Conditions";
-    // structs.md "Image slots"; M3 s3 fixer, C071) [BYTES seg7:0x1257 seg13:0xa9b].
+    // structs.md "Image slots") [BYTES seg7:0x1257 seg13:0xa9b].
     std::int16_t ship0_dc = 0;
     std::int16_t last_effect = 0;       // DGROUP:0x9434: the last effect-table index in use
     std::int16_t detail = 0;            // DGROUP:0x9208 `Detail`
@@ -104,7 +104,7 @@ void dissolve_pass(DrawContext& c);
 
 // ---- the frame's draw calls before the movers (ADR 0013 decision 8)
 
-// ---- the stars seg8:0x158a and their set-up seg8:0x190e (s4-draw.md 2) (M3 s4 DRAW)
+// ---- the stars seg8:0x158a and their set-up seg8:0x190e (s4-draw.md 2)
 
 // The star count DGROUP:0x9154 of the INI read seg6:0xe36: Detail 0, 1, 2, 3 give 4, 7, 13,
 // 18 (another Detail keeps `current`), one less when Bright != 0 [BYTES seg6:0xe36 seg6:0xe3b
@@ -178,7 +178,7 @@ void draw_lines(World& w, std::int16_t ship_pool, DcId window_dc, LinkHooks* hoo
 //   dissolve_pass(c)          seg7:0xbf2-0xc1a
 // and the movers from seg7:0xcd3 draw their own objects (seg8:0xb76, seg7:0x1208).
 
-// ---- the ambulance's pick-up and drop-off composite seg13:0x3d40 (M4 s3 AMBFLIGHT)
+// ---- the ambulance's pick-up and drop-off composite seg13:0x3d40
 
 // seg13:0x3d40(den, num, o_rec, o_pool, s_rec, s_pool) (near, `retf 0xc`) [BYTES
 // seg13:0x3d40-0x446a] (core.md "The ship's part", seg13:0x3d40, C044-C047): the ship S scaled

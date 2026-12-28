@@ -1,6 +1,6 @@
 // The clipped line seg12:0x7256 (src/world/line.h) and the seg5 long helpers it computes with
 // (work/analysis/m4/s7-tether.md section 7, s7-tether-verify.md claims 55, 56 and Omission N).
-// Every expected value is worked by hand from the listing seg12:0x7256-0x75c9 (M4 s7 TETHER).
+// Every expected value is worked by hand from the listing seg12:0x7256-0x75c9.
 #include <climits>
 #include <cstdint>
 #include <optional>

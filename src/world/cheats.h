@@ -1,5 +1,5 @@
 // The cheat keys (docs/re/law.md "Cheat keys"; work/analysis/m5/s4-crime.md section 1 with
-// s4-crime-verify.md claims 1-16 and 69; M5 stage 4 part B, track KEYS): the gate seg11:0x6ee7
+// s4-crime-verify.md claims 1-16 and 69): the gate seg11:0x6ee7
 // (DELETE) and the per-key table seg11:0x72e0(vk) with its switch at seg11:0x749e.
 //
 // The gate of the key-up switch (seg11:0x6d58, input.cpp key_message) lets '1' ... '9' and F3 ...
@@ -7,8 +7,8 @@
 // bytes make; the routines of other parts (the call-in, the crime routine, the weapon loader, the
 // race finish) go through CheatHost, whose defaults do nothing.
 //
-// Ruling R3: '1' calls the race finish seg4:0x2da2 as a logged host call (races are out of the
-// stage); '5' sets what the bytes set and no more (Demon's Gate is out of the stage).
+// '1' calls the race finish seg4:0x2da2 as a logged host call (races are not
+// ported); '5' sets what the bytes set and no more (Demon's Gate is not ported).
 // Portable, no Win32.
 #pragma once
 
@@ -48,7 +48,7 @@ public:
     // seg3:0x6ec(recipient, pool, rec, code), the message dispatcher.
     virtual void message(int recipient, int pool, int rec, int code) { (void)recipient, (void)pool, (void)rec, (void)code; }
     // seg4:0x2da2(), the race finish (the race bonus to the score and the rating, the place
-    // sounds, the finish clock): races are out of stage 4 (R3), the default logs once.
+    // sounds, the finish clock): races are not ported, the default logs once.
     virtual void race_finish() {}
     // seg13:0xb6f2(ship, code), the crime routine (law.h); DGROUP:0x104a is set before the call.
     virtual void crime(int ship, int code) { (void)ship, (void)code; }
@@ -100,7 +100,7 @@ bool cheat_gate(CheatCtx& c);
 // (seg11:0x6d58) has tested DGROUP:0x951c; a VK outside '1' ... '9', F3 ... F9 does nothing.
 void cheat_key(CheatCtx& c, std::uint16_t vk);
 
-// ---- the program's keys (the slots the integrator fills; an empty slot logs once)
+// ---- the program's keys (the slots the program fills; an empty slot logs once)
 struct CheatLinks {
     std::function<void(int id)> play;                                         // seg10:0x744c
     std::function<void(int id, int pool, int rec, int mode)> sound;           // seg10:0x754a

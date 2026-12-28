@@ -119,7 +119,7 @@ void DefaultHost::move_debris() {
     World& w = *r.world;
     // W, H: DGROUP:0x90ea, 0x90ec
     // The debris's puffs seg7:0x5d6a go to the World's smoke table DGROUP:0x58bc (smoke.h
-    // smoke_start) (M4 s5 EFFECTS).
+    // smoke_start).
     DebrisCtx c{r.debris,       w.smoke,         w.smoke_count,           w.pools,
                 g.rng,          r.g.size,        r.g.inner_demon,         w.W,
                 w.H,            r.g.detail,      wave_blitter(current()), flight_to_point16,
@@ -184,10 +184,10 @@ std::uint16_t DefaultHost::joy_read() {
 void DefaultHost::mover(Mover m) {
     FlightRuntime& r = rt();
     // seg12:0x3e98 returns at once outside a kind-6 wave [BYTES seg12:0x3ea8-0x3eaf]: only a race
-    // wave misses its body (M4 s3 fixer, review L2).
+    // wave misses its body.
     if (m == Mover::kRaceMover && r.g.wave_kind != 6) return;
     // seg7:0x5e04, the smoke (smoke.h move_smoke); update.cpp calls it while DGROUP:0x9456 > 0
-    // [BYTES seg7:0xd0a-0xd11] (M4 s5 EFFECTS).
+    // [BYTES seg7:0xd0a-0xd11].
     if (m == Mover::kSmoke) {
         if (!r.world) return;
         SmokeCtx c = program_smoke_ctx(r);
@@ -195,7 +195,7 @@ void DefaultHost::mover(Mover m) {
     }
     // seg8:0x8256 runs as defender_mover.h move_defenders from update.cpp when the frame has a
     // World; without one only its head runs (DGROUP:0x9452, 0x186c, 0x1874 and the colour cycle
-    // DGROUP:0xb6a), with no wave word (DGROUP:0x91f8 read as 0) (M5 s5).
+    // DGROUP:0xb6a), with no wave word (DGROUP:0x91f8 read as 0).
     if (m == Mover::kDefenders) {
         defender_mover_head(defender_mover_state(current()), effect_state(current()), r.g.now, r.world ? r.world->wave : 0);
         return;
@@ -235,7 +235,7 @@ void DefaultActions::speed_step(int d) {
     r.f.speed_shown = r.g.now + 5000u;  // DGROUP:0x870c [BYTES seg10:0x7e35]
     r.f.info_mode = 4;                  // [BYTES seg10:0x7e3f]
     // DGROUP:0xa76 is the World's word; the frame's sync would otherwise undo the 4, and the
-    // left display repaints (M3 s2 fixer).
+    // left display repaints.
     if (r.world) r.world->info_mode = 4;
     if (default_actions_hud()) default_actions_hud()->info_repaint();
     app::log("FrameRateSet " + std::to_string(rate) + " (seg10:0x7e1c)");
@@ -259,7 +259,7 @@ void DefaultActions::ambulance(bool ctrl, bool alt) {
     r.g.served_ship = r.world->served_ship;
 }
 
-// ---- the Size change (world/rescale.h) on the program's World (M4 s8 integrate)
+// ---- the Size change (world/rescale.h) on the program's World
 
 // DGROUP:0x9156 and DGROUP:0x9150 are one word each in the original, so the rest of a frame
 // that rescaled reads the new Size: the flight role's copies follow at once [DESIGN].

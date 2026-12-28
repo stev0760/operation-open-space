@@ -1,4 +1,3 @@
-// owner: M4 stage 3, track VISIT.
 // The Ambulance Options and Sell dialogs on their controls (ambulance_options_win32.h). The rules
 // are ambulance_options.cpp. Win32 only: the host build compiles this file empty.
 #ifdef _WIN32

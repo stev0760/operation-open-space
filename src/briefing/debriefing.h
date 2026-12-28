@@ -50,7 +50,7 @@ struct DebriefShip {
 };
 
 // The relations paragraph's inputs (seg9:0x8455-0x87d9; s4-hall.md section 4 with
-// s4-hall-verify.md claims 53-59) (M5 s4 HALL).
+// s4-hall-verify.md claims 53-59).
 struct DebriefRelations {
     int tp = 0;                           // the player's design team, DGROUP:0x970a + 0xad·(P +0x4e)
     std::array<bool, 8> present{};        // a ship 0 ... DGROUP:0x9316 has design team t (no alive test)

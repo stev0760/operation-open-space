@@ -172,14 +172,14 @@ Setup make_setup() {
     // The pool words the phase table tests, the allocated counts DGROUP:0x92ec + 2p as the
     // entry's load and rewrite left them: DGROUP:0x92f2 (pool 3, phase 4), DGROUP:0x92fe (pool 9,
     // phase 6, the viruses' page) and DGROUP:0x92f0 (pool 2 after the rewrite, phase 7)
-    // [BYTES seg17:0x226 seg17:0x269 seg17:0x2ac seg9:0x2530-0x2538 seg9:0x5ee4] (M5 s5 fixer:
-    // the page was skipped in every virus wave, compare c3 against hazards-0001).
+    // [BYTES seg17:0x226 seg17:0x269 seg17:0x2ac seg9:0x2530-0x2538 seg9:0x5ee4]
+    // (the page was skipped in every virus wave, compare c3 against hazards-0001).
     st.flags.rocks_allocated = w.pools.allocated(world::kPoolRocks);
     st.flags.viruses_allocated = w.pools.allocated(world::kPool9);
     st.flags.defenders_allocated = w.pools.allocated(2);
     // The gun-class counts DGROUP:0x4ee0 / 0x4ee2 that gate phases 8 and 9, as the placement and its
     // 40-record cap left them, and the pool-8 words the hazard pages and %D type 8 read (briefing.h
-    // hazard_inputs) [BYTES seg17:0x279 seg17:0x280 seg9:0x5a6e seg9:0x5a8a] (M5 s6 BRIEFING).
+    // hazard_inputs) [BYTES seg17:0x279 seg17:0x280 seg9:0x5a6e seg9:0x5a8a].
     st.flags.guns_1 = w.gun_counts[0];
     st.flags.guns_2 = w.gun_counts[1];
     st.hazards = hazard_inputs(w);
@@ -189,12 +189,12 @@ Setup make_setup() {
                           w.pools.rec(world::kPoolIcons, k).state != 0);
         st.names.push_back(w.icons[static_cast<std::size_t>(k)].name);
     }
-    st.generated = generated_inputs(w);  // seg9:0x91b0's inputs (M4 s4 fixer B)
+    st.generated = generated_inputs(w);  // seg9:0x91b0's inputs
     if (g.briefing->canvas) g.briefing->canvas->set_icon_cells(icon_cells(st.icons, st.size_level));
     player_stats(st);
     // The pages of ships 0 ... DGROUP:0x9316 for seg17:0x20fa's next-ship step (briefing.h
     // ship_page_stats); a ship the World does not hold keeps a default page so that the indices
-    // stay in step (M5 s4 integrate, WATCH binding 10).
+    // stay in step.
     world::World& ww = world::current();
     for (int k = 0; k <= ww.last_ship && k < world::kShipCount; ++k) {
         ShipStats s;
@@ -232,7 +232,7 @@ void enter_briefing(shell::GameState& s) {
     // seg2:0xba4 at seg9:0x5d14. The port runs seg2:0x1ac8's play-area hook for its client
     // part, then seg2:0xca4 at seg2:0xc52: the clip region DGROUP:0x12 and the play rectangle
     // DGROUP:0x1d30 with the Border and PlayMode insets, (68, 78, 956, 663) at 1024 x 768
-    // [BYTES seg2:0xc52 seg2:0xcb8-0xd69 seg9:0x5d14] (M3 s4 fixer, review M9). seg2:0xba4's
+    // [BYTES seg2:0xc52 seg2:0xcb8-0xd69 seg9:0x5d14]. seg2:0xba4's
     // player-square blackout with seg7:0x11cc / seg7:0x1208 (seg2:0xc08-0xc3d), the blackout of
     // DGROUP:0x1d28 (seg2:0xc55-0xc86, under the PatBlt above) and its PostMessage(WM_PAINT)
     // (seg2:0xc97) are not ported [OPEN].
@@ -241,7 +241,7 @@ void enter_briefing(shell::GameState& s) {
     // seg9:0x22b4(1) draws nothing here: seg10:0x0's call has set DGROUP:0x92e6 = 1.
     todo_once("seg9:0x22b4(1) graphics and the wave resets of seg9:0x5cca", "seg9:0x5cca");
     // Its sound part runs whatever DGROUP:0x92e6 holds: seg10:0x744c(0x6e) [BYTES seg9:0x2768
-    // seg9:0x276a] (M7 fixer).
+    // seg9:0x276a].
     if (g.briefing->host) g.briefing->host->sound(0x6e);
     g.briefing->logged_phase = -1;
     const Setup setup = make_setup();
@@ -267,7 +267,7 @@ std::string drive_text() {
     if (GetVolumeInformationW(root, label, MAX_PATH + 1, nullptr, nullptr, nullptr, nullptr, 0))
         name = platform::narrow(label);
     const std::optional<std::string> found = shell::label_as_find_first(name);
-    // The volume-label find-first's line, in the form of the Navigation walk's (M3 s1 fixer).
+    // The volume-label find-first's line, in the form of the Navigation walk's.
     app::log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
              (found ? "\"" + *found + "\"" : std::string("end")));
     return std::string(1, letter) + (g.briefing->host ? g.briefing->host->lang(937) : ":") +
@@ -276,7 +276,7 @@ std::string drive_text() {
 
 void state1_setup(shell::GameState&) {
     // seg10:0x0's palette scheme 8 (seg10:0x37, seg10:0x3f) and the load run in src/world/hooks.cpp
-    // around this part (M3 s4).
+    // around this part.
     // DGROUP:0x380c: INI ThePlayer (default "", 12 bytes) outside the demo [BYTES seg10:0x8c];
     // the port has no demo yet.
     const std::string player =
@@ -321,7 +321,7 @@ void state1_setup(shell::GameState&) {
 }
 
 // The wave HUD of the state-1 repaint seg11:0xafe, its scrollbar and seg11:0x2f0 are src/hud's
-// (ADR 0013 decisions 1 and 5): the briefing's stand-ins are gone (M3 s2 fixer).
+// (ADR 0013 decisions 1 and 5): the briefing's stand-ins are gone.
 
 // ---- seg9:0x60bc: state 3 -> 1
 
@@ -330,8 +330,8 @@ void enter_wave(shell::GameState&) {
     todo_once("seg9:0x699e at the wave start", "seg9:0x699e");
     if (g.main) ShowWindow(g.main, SW_SHOW);
     PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);  // seg9:0x60bc
-    // The ships of seg9:0x60bc are src/world's start_wave (with the stars seg8:0x190e, M3 s4) and
-    // its HUD repaint src/hud's (M3 s2 fixer); the radar brushes seg13:0x2dcc are not ported
+    // The ships of seg9:0x60bc are src/world's start_wave (with the stars seg8:0x190e) and
+    // its HUD repaint src/hud's; the radar brushes seg13:0x2dcc are not ported
     // [OPEN].
     todo_once("wave start: the radar brushes seg13:0x2dcc", "seg9:0x60bc");
     app::log("briefing: wave " + std::to_string(g.briefing->briefing->wave()) + " starts at " +
@@ -353,7 +353,7 @@ int wave() { return g.briefing->briefing ? g.briefing->briefing->wave() : 0; }
 
 HighScoreLinks& high_score_links() { return g.briefing->high_scores; }
 
-// The values seg9:0x6fee reads, from the program's World (M4 s1 END).
+// The values seg9:0x6fee reads, from the program's World.
 DebriefInputs debrief_inputs(const world::World& w) {
     DebriefInputs in;
     in.kind = w.kind;                      // DGROUP:0x9320
@@ -389,7 +389,7 @@ DebriefInputs debrief_inputs(const world::World& w) {
     }
     in.dodge_city = w.duel_challenger != -1;  // the name of seg14:0x4520's ship is M5 [OPEN]
     // Step 12's relations paragraph (seg9:0x8455-0x87d9) with seg13:0x218a's team names, INI
-    // [Teams] Team<t + 1>, 20 bytes [BYTES seg13:0x2197-0x21fa] (M5 s4 integrate, HALL binding 6).
+    // [Teams] Team<t + 1>, 20 bytes [BYTES seg13:0x2197-0x21fa].
     in.relations = debrief_relations(w, app::ini_team_name);
     return in;
 }
@@ -424,7 +424,7 @@ void install_briefing_hooks(App& app) {
     g.briefing->debriefing = std::make_unique<Debriefing>(*g.briefing->canvas, *g.briefing->host);
     world::on_debriefing([](world::World& w) { start_debriefing(w); });
     // State 2: seg9:0x6dec(0) as the frame, seg9:0x6dec(1) as the repaint seg11:0x168f [BYTES
-    // seg7:0x3e9 seg11:0x168f] (M4 s1 END).
+    // seg7:0x3e9 seg11:0x168f].
     h.frame[shell::kDebriefing] = [](shell::GameState& s) {
         g.briefing->debriefing->frame(s, 0);
     };
@@ -435,7 +435,7 @@ void install_briefing_hooks(App& app) {
     // [BYTES seg6:0x5d65-0x5d7c], the black client [BYTES seg6:0x5dbd-0x5dd7], the score list
     // seg6:0x6576 [BYTES seg6:0x5df9], the music: track 11 from state 9, or for a score dword of
     // at least 200000 (0x30d40) with DGROUP:0x93a2 <= 3 (signed), else 5 [BYTES seg6:0x5dfc-0x5e25],
-    // then the .ded save, the table's deadline and seg6:0x5f7a(1) (high_score_links, M4 s3 SAVE).
+    // then the .ded save, the table's deadline and seg6:0x5f7a(1) (high_score_links).
     h.enter[shell::kHighScores] = [](shell::GameState& s) {
         if (!s.from_ending()) g.briefing->host->sound(0x6e);
         if (g.gfx && !g.gfx->surface().empty()) PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
@@ -483,7 +483,7 @@ void install_briefing_hooks(App& app) {
     };
     // The state-1 frame hook: seg10:0x7b48 alone, which the wave frame (src/world/flight_hooks.cpp)
     // calls at seg7:0xcaf as UpdateHost::sound_frame, with the play-area centre [OPEN seg7:0xcaf].
-    // The HUD and its scrollbar are src/hud's repaint and seg11:0x2f0 (M3 s2 fixer, ADR 0013
+    // The HUD and its scrollbar are src/hud's repaint and seg11:0x2f0 (ADR 0013
     // decisions 1 and 5).
     h.frame[shell::kWave] = [](shell::GameState&) {
         g.sound->frame(g.area.w / 2, g.area.play_h / 2, app::now_tick());
@@ -495,9 +495,9 @@ void install_briefing_hooks(App& app) {
     };
     // The head of the key-up decode, seg11:0x6b72-0x6c67 (world/viruses.h key_up_exit): ESC in a
     // player game posts 0x991 (seg11:0x6c54) once DGROUP:0x934e > 2 (signed, `jle`), World::seconds
-    // the wave's seconds that seg11:0x1f1e counts (src/hud panels.cpp) (M5 s4 integrate, KEYS
-    // binding 7); ESC or 'R' while DGROUP:0x95bc = 0 (the demo, or a virused player's ship the
-    // computer flies) ends the game to the title (M5 s5).
+    // the wave's seconds that seg11:0x1f1e counts (src/hud panels.cpp);
+    // ESC or 'R' while DGROUP:0x95bc = 0 (the demo, or a virused player's ship the
+    // computer flies) ends the game to the title.
     auto prev_route = h.route_input;
     h.route_input = [prev_route](shell::GameState& s, const shell::Input& in) {
         if (s.state() == shell::kWave && in.msg == shell::kWmKeyUp) {

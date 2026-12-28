@@ -1,4 +1,3 @@
-// owner: M4 stage 3, track VISIT.
 // The landing scene's GDI work (visit_win32.h). INSPACE.EXE addresses; the verdicts are
 // work/analysis/m4/s3-visit-verify.md's.
 #ifdef _WIN32
@@ -36,14 +35,14 @@ std::optional<world::LandingSlots> VisitGdi::landing_scene(const world::VisitLay
     if (black && s) PatBlt(s, 0, 0, l.W, l.H, BLACKNESS);  // DGROUP:0x93a6 = 0 [BYTES seg15:0x3079-0x3094]
     if (x) x->palette_save(0, 1);                          // seg10:0x6da6(0, 1) [BYTES seg15:0x3099-0x309d]
     // seg10:0x94c4(0, 6, 0x0000FF00, W/2, DGROUP:0x90ec/2, text): the play height, not the client
-    // height l.H (review L1) [BYTES seg15:0x30e3-0x3148].
+    // height l.H [BYTES seg15:0x30e3-0x3148].
     if (!slow_text.empty() && x)
         gfx::font_text(*x, 0, 6, 0x0000FF00, div16_or_zero(l.W, 2),
                      div16_or_zero(play_height ? play_height() : l.H, 2), slow_text);
     incoming_ = 0;
     // Step 5's DGROUP:0x92d6 = trunc(22 H / 100) (seg5:0x110) and DGROUP:0x92d8 = H - 10 [BYTES
     // seg15:0x314b-0x318f]; DGROUP:0x92de is the scene's slot 0 bottom + 1 (step 7), the client
-    // height without a scene [DESIGN] (M4 s6 PAD, for the jet).
+    // height without a scene [DESIGN].
     end_y = lo16(22 * l.H / 100);
     start_y = lo16(l.H - 10);
     clip_bottom = l.H;
@@ -56,22 +55,22 @@ std::optional<world::LandingSlots> VisitGdi::landing_scene(const world::VisitLay
         if (s) BitBlt(s, 0, 0, l.W, l.H, gfx::surface_dc(*scene_img_), 0, 0, SRCCOPY);  // [BYTES seg15:0x34fc-0x3519]
         if (r.slots.size() >= 2) {
             // out +6, out +0xa [BYTES seg15:0x3248-0x325a]; step 7's DGROUP:0x92de and DGROUP:0x92d6
-            // [BYTES seg15:0x34f9] (M4 s6 PAD, binding 10).
+            // [BYTES seg15:0x34f9].
             out = world::LandingSlots{r.slots[0].b, r.slots[1].t};
             clip_bottom = out->bottom;
             end_y = lo16(out->top - 40);
         }
     }
     // Step 9: seg15:0x1a42, the ship and the jet's frames, with or without the fast flag [BYTES
-    // seg15:0x3192-0x3199 seg15:0x3547] (M4 s6 PAD).
+    // seg15:0x3192-0x3199 seg15:0x3547].
     jet_frames(l);
     return out;
 }
 
 // seg15:0x3caa(first) in state 6 (s6-scene.md section 3; s6-scene-verify.md claims 61-68): the jet
 // from y = DGROUP:0x92d8 up past DGROUP:0x92d6 through frames 0 ... 15 and down again with frame
-// 15, composited in the work DC over the scene DC's clipped copy, its shadow at depth <= 8 (ruling
-// R2), the ordinal-14 fade at each index change; 1 when it has landed [BYTES seg15:0x3cc6-0x3d5a
+// 15, composited in the work DC over the scene DC's clipped copy, its shadow at depth <= 8,
+// the ordinal-14 fade at each index change; 1 when it has landed [BYTES seg15:0x3cc6-0x3d5a
 // seg15:0x3d60-0x3e44 seg15:0x3e47-0x3eb5 seg15:0x3f57-0x3f6a seg15:0x3f6d-0x3fda seg15:0x3fdf-0x4043
 // seg15:0x4046-0x40d0 seg15:0x40d5-0x4141 seg15:0x4144-0x4219 seg15:0x42ac-0x42de seg15:0x42e1-0x4362
 // seg15:0x43b3-0x4468 seg15:0x446d-0x451a seg15:0x451f-0x4540]. The fast flag's return at its entry
@@ -316,7 +315,7 @@ void VisitGdi::draw_pad(HDC d, int x, int y, int w, int h) {
 // (verified claims 46-49): the ship rectangle (half(W) - half(s4), y, + s4, + s4 + 40); the work DC
 // seg15:0x3bfa(s4, s4 + 40) blacked; the pad inside the rectangle from DGROUP:0x92b6; the shadow while
 // hgt = DGROUP:0x92d6 - y is below 120, from frame 1's mask at (0, half(hgt) + 9) through
-// DGROUP:0x5eaa (ruling R2); frame `flag` (0 with the flame, 1 without) at (0, 5) through its mask;
+// DGROUP:0x5eaa; frame `flag` (0 with the flame, 1 without) at (0, 5) through its mask;
 // the work DC to the screen. DGROUP:0x92d6 is the descent's end, H - pad_c - 0x34 - s4 + pad_c - 10
 // (world/visit.cpp descent_step) [BYTES seg15:0x385e-0x3870].
 void VisitGdi::descent_frame(const world::VisitLayout& l, int y, int s4, int flag) {
@@ -379,9 +378,9 @@ void VisitGdi::panels(HDC s, const world::VisitLayout& l) {
 
 // seg15:0x454c: the room's walls between the panels, 2-px PatBlt columns from each panel's inner
 // edge toward the vanishing point (W/2, DGROUP:0x3ca2), grey 170 - 150·i/N, then four black 2-px
-// pen lines to it (read by the SCENE track, M4 stage 6) [BYTES seg15:0x454c-0x482c]. seg5:0x314
+// pen lines to it [BYTES seg15:0x454c-0x482c]. seg5:0x314
 // and seg5:0x110 are the long multiply and the truncating long divide (verified,
-// work/analysis/m4/s7-owed-verify.md S6-3) (review M2).
+// work/analysis/m4/s7-owed-verify.md S6-3).
 void VisitGdi::sloped_sides(HDC s, const world::VisitLayout& l) {
     gfx::Gfx* g = gfx_();
     if (!g) return;
@@ -422,7 +421,7 @@ void VisitGdi::monitor_faces(HDC s, const world::VisitLayout& l) {
     // The monitor face DGROUP:0x95a0 of seg16:0x27ea on both panels, the insides blacked [OPEN:
     // the face is a bevelled frame of ordinal 34 here. core-0007 v1-scene-complete and core-0008
     // monitor-sky-full show a light-grey bezel with a bottom strip holding a green LED and a small
-    // button, about 12-14k px per monitor apart from this stand-in (compare item 3); a line-by-line
+    // button, about 12-14k px per monitor apart from this stand-in; a line-by-line
     // reading of seg16:0x27ea's drawing (548 instructions, summarised in s3-visit.md) settles it].
     gfx::Gfx* g = gfx_();
     const int t = l.T() + 3;
@@ -468,7 +467,7 @@ void VisitGdi::redraw(const world::VisitLayout& l, int phase, int saved_phase, b
     const int px = l.W / 2 - l.pad_w / 2;
     const bool before_launch = phase < 63 && !(phase == -1 && saved_phase >= 63);
     // Before the launch the strip alone, nothing while DGROUP:0x953c = 0 (s6-pad-verify.md claim
-    // 67) (M4 s6 PAD, binding 10).
+    // 67).
     if (before_launch) {
         if (strip_) BitBlt(s, strip_x_, strip_y_, strip_->width(), strip_->height() - 5, gfx::surface_dc(*strip_), 0, 5, SRCCOPY);
     } else {

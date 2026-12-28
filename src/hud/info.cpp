@@ -15,7 +15,7 @@ namespace {
 constexpr Colour kMarkWhite = 0x02FFFFFF, kMarkYellow = 0x0200FFFF, kMarkGreen = 0x0200FF00,
                  kMarkDark = 0x02007200;
 constexpr Colour kRule = 0x00008000;     // seg11:0x24a4, seg11:0x285f
-constexpr Colour kWeaponRule = 0x00FF00FF;  // seg11:0x2b6b [OPEN Weapon rule colour] (M3 s2 fixer)
+constexpr Colour kWeaponRule = 0x00FF00FF;  // seg11:0x2b6b [OPEN Weapon rule colour]
 constexpr Colour kOther = 0x00008000;    // a target that is not a ship [BYTES seg11:0x266e]
 constexpr Colour kYellow = 0x0000FFFF;   // seg11:0x2816-0x281b
 
@@ -341,16 +341,16 @@ void Info::target_picture(int flag) {
         c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kIconStrip, p.sx, p.sy, p.sw, p.sh,
                        kSrcCopy);
     // A target ship's own sprite sheet, slot +0x50 + 0x28, and for a cloaked ship the
-    // checkerboard over it [BYTES seg13:0x5cdd-0x5cfa seg13:0x60bd-0x612c] (M5 s3 fixer).
+    // checkerboard over it [BYTES seg13:0x5cdd-0x5cfa seg13:0x60bd-0x612c].
     if (p.picture && p.ship) {
         c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kShipSprite, p.sx, p.sy, p.sw, p.sh,
                        kSrcCopy);
         if (p.cloak) c_.pat_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, CellPlan::kCloakRop, Brush::checker());
     }
-    // A burning icon's own image, slot 14 + r [BYTES seg13:0x5d5b-0x5d9b] (M4 s5 ICONS).
+    // A burning icon's own image, slot 14 + r [BYTES seg13:0x5d5b-0x5d9b].
     if (p.picture && p.slot >= world::kIconOwnSlot && p.slot < world::kIconOwnSlot + world::kIconRecords)
         c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kIconOwn, p.sx, p.sy, p.sw, p.sh, kSrcCopy);
-    // A shattered icon's four quarters [BYTES seg13:0x5f49-0x6057] (M4 s2 DISPLAY).
+    // A shattered icon's four quarters [BYTES seg13:0x5f49-0x6057].
     if (p.sub_cells) {
         for (const CellPlan::SubCell& q : p.subs) {
             if (q.draw && h_.fragment(q.frag))
@@ -360,20 +360,20 @@ void Info::target_picture(int flag) {
                 c_.pat_blt(Img::kScreen, q.x, q.y, q.side, q.side, kBlackness, Brush::none());
         }
     }
-    // The exit gate's graphic 500 [BYTES seg13:0x5e05 seg13:0x5e62] (M4 s4 fixer B).
+    // The exit gate's graphic 500 [BYTES seg13:0x5e05 seg13:0x5e62].
     if (p.special && h_.gate_picture())
         c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kGatePicture, p.sx, p.sy, p.sw, p.sh,
                        kSrcCopy);
-    // Pool 7's slot 5, the logo strip [BYTES seg13:0x5d3a seg13:0x60cd-0x60e1] (M4 s1 SCREENS).
+    // Pool 7's slot 5, the logo strip [BYTES seg13:0x5d3a seg13:0x60cd-0x60e1].
     if (p.picture && p.slot == 5 && c_.has(Img::kLogoStrip))
         c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kLogoStrip, p.sx, p.sy, p.sw, p.sh,
                        kSrcCopy);
     // Pool 8: the slot the entry word +0x1e names, SRCCOPY [BYTES seg13:0x5d4e-0x5d59
-    // seg13:0x60bd-0x60e1] (M5 s6 IMAGES).
+    // seg13:0x60bd-0x60e1].
     if (p.picture && p.hazard && c_.has(Img::kHazardSheet))
         c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kHazardSheet, p.sx, p.sy, p.sw, p.sh, kSrcCopy);
     // Pools 2 and 9: slot 0 with MERGECOPY and the brush DGROUP:0x576c[E.state + DGROUP:0xb6a], slot
-    // 0x16 SRCCOPY [BYTES seg13:0x5cb0-0x5cda seg13:0x5cfd seg13:0x60bd-0x60f2] (M5 s5).
+    // 0x16 SRCCOPY [BYTES seg13:0x5cb0-0x5cda seg13:0x5cfd seg13:0x60bd-0x60f2].
     if (p.pool_picture) {
         const Img src = p.slot == 0 ? Img::kDefSheet : Img::kVirusCells;
         if (c_.has(src))

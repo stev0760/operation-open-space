@@ -141,7 +141,7 @@ TEST_CASE("audio options win32: Audio Options #999 fills and OK") {
     CHECK(r.rereads.back().music == 1);
 }
 
-// M7 s3 fixer: the selection is the session's count - 1, so with no session (a start at sound
+// The selection is the session's count - 1, so with no session (a start at sound
 // system 0) combo 128 shows nothing and OK writes MixChannels 0 through Audio OK's path
 // [BYTES ISPACE.DLL seg9:0x2fdf seg9:0x3367] [ORACLE sound-0002].
 TEST_CASE("audio options win32: Mix Channels follows the session count") {

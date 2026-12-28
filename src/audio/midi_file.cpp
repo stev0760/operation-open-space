@@ -3,7 +3,7 @@
 
 #include "assets/game_files.h"
 #include "audio/big_endian.h"
-#include "formats/bytes.h"  // path_utf8 for the log lines (M7 s3 fixer)
+#include "formats/bytes.h"  // path_utf8 for the log lines
 
 #include <algorithm>
 #include <cmath>
@@ -130,7 +130,7 @@ bool MidiFile::parse(const std::uint8_t* data, std::size_t size, std::string* wh
                 else if (type == 0x2f)
                     ended = true;
                 else if (type == 0x7f && len == 3 && d[0] == 0x00 && d[1] == 0x00 && d[2] == 0x41)
-                    microsoft_authored_ = true;  // Microsoft's id (M7 s2b fixer)
+                    microsoft_authored_ = true;  // Microsoft's id
                 running = 0;  // meta events cancel running status [REF Standard MIDI Files 1.0]
                 continue;
             }

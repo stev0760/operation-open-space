@@ -1,7 +1,7 @@
 // The lightning bolt of the credits (docs/re/shell.md "Credits", Bolt shape): the point rules of
 // seg11:0xa4a6 and the trivial rejection of the clipped line seg12:0x7256 on the intro's Point.
-// The code lives in src/shell/bolt.h, shared with the wave's LIGHTNING (ruling R6 of M4 stage
-// 7) [DESIGN]; these are the intro's names for it. Portable.
+// The code lives in src/shell/bolt.h, shared with the wave's LIGHTNING
+// [DESIGN]; these are the intro's names for it. Portable.
 #pragma once
 
 #include "intro/texts.h"

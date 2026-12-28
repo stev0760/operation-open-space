@@ -1,4 +1,3 @@
-// owner: M4 stage 3, track VISIT.
 // The Ambulance Options dialog (ENG_LANG.DLL DIALOG 194, "Ambulance Options (To Buy)", procedure
 // INSPACE seg16:0x4104) and its Sell dialog (DIALOG 378, "Ship Options (To Sell)", procedure
 // seg16:0x42a2): work/analysis/m4/s3-visit.md section 3 with s3-visit-verify.md's verdicts, and

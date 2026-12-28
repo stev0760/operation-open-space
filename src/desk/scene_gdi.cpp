@@ -66,7 +66,7 @@ public:
             } else {
                 // type_detail >= 100 other than 100 and 120 makes CreatePatternBrush of the unwritten
                 // [bp-0x76]; the port leaves the DC's own brush, as a failed CreatePatternBrush
-                // does (see SceneGdi::pattern) [DESIGN ADR 0016 decision 1] (review M7).
+                // does (see SceneGdi::pattern) [DESIGN ADR 0016 decision 1].
                 if (o.pattern == Pattern::kNone) {
                     static base::LogOnce once;
                     gfx::guard_todo(once, "scene pattern f21 >= 100 other than 100 / 120: the unwritten bitmap",
@@ -230,7 +230,7 @@ Conditions read_devices() {
     s.wave_devs = waveOutGetNumDevs();  // [BYTES ISPACE.DLL seg8:0x5ddf]
     if (s.wave_devs != 0) {
         // A failed call leaves the Win16 stack buffer as it was, unwritten; the port's is zero
-        // [DESIGN ADR 0016 decision 1] (review M7).
+        // [DESIGN ADR 0016 decision 1].
         WAVEOUTCAPSA caps{};
         if (waveOutGetDevCapsA(0, &caps, sizeof caps) != MMSYSERR_NOERROR) {  // [BYTES ISPACE.DLL seg8:0x5df9]
             static base::LogOnce once;

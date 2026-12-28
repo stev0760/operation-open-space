@@ -1,5 +1,5 @@
 // The briefing's pages for the ships other than the player's (src/briefing/briefing.h
-// other_ship_text, other_ship_labels, other_ship_line, ship_page_stats; M5 stage 4, track WATCH),
+// other_ship_text, other_ship_labels, other_ship_line, ship_page_stats),
 // against seg17:0x33ee-0x3745 and the pages of ships-0005 br1 (the teammate GOLDEN VIPER, the
 // PLATYPUS) and br2 (the COLD HEART), read from the shots brief24 and brief34.
 #include "doctest.h"
