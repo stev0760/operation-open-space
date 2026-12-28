@@ -5,6 +5,7 @@
 // 0x00A000C9 mask, and kinds 4 to 7. On Win32, the GDI Blitter draws on a real surface.
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <vector>
 
 #include "doctest.h"
@@ -467,3 +468,37 @@ TEST_CASE("sprite: the GDI blitter is its own World's, and its end empties that 
     CHECK(second.hbrush(wave_graphics(drawn).heat[1]) != nullptr);
 }
 #endif
+
+// The Blitter's own ids (sprite.h next_free_id): a counter that only counted up gave 0, the
+// window's ids and then live images' ids after 65,280 images.
+TEST_CASE("sprite: an id is taken from its range in turn, never while held, and again once free") {
+    std::set<std::uint16_t> held;
+    const auto is_held = [&held](std::uint16_t id) { return held.count(id) != 0; };
+    std::uint16_t next = kDcFirst;
+    CHECK(next_free_id(next, kDcFirst, kDcLast, is_held) == kDcFirst);
+    CHECK(next_free_id(next, kDcFirst, kDcLast, is_held) == kDcFirst + 1);
+    // At the range's end the counter goes back to its start, past 0, the window's ids and the
+    // ids still held.
+    held = {kDcFirst, kDcFirst + 1, kDcFirst + 3};
+    next = kDcLast;
+    CHECK(next_free_id(next, kDcFirst, kDcLast, is_held) == kDcLast);
+    CHECK(next_free_id(next, kDcFirst, kDcLast, is_held) == kDcFirst + 2);
+    held.insert(kDcFirst + 2);
+    CHECK(next_free_id(next, kDcFirst, kDcLast, is_held) == kDcFirst + 4);
+    // A counter outside the range starts at the range's first id.
+    next = 1;
+    held.clear();
+    CHECK(next_free_id(next, kBrushFirst, kBrushLast, is_held) == kBrushFirst);
+    // The brushes' and pens' ranges end below the stock ids.
+    next = kBrushLast;
+    CHECK(next_free_id(next, kBrushFirst, kBrushLast, is_held) == kBrushLast);
+    CHECK(next_free_id(next, kBrushFirst, kBrushLast, is_held) == kBrushFirst);
+    CHECK(kBrushLast < kBrushStock);
+    CHECK(kPenLast < kPenStock);
+    // Every id held: none.
+    std::uint16_t small = 10;
+    held = {10, 11, 12};
+    CHECK(next_free_id(small, 10, 12, is_held) == 0);
+    held.erase(11);
+    CHECK(next_free_id(small, 10, 12, is_held) == 11);
+}

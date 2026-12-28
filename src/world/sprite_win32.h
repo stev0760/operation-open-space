@@ -91,7 +91,7 @@ private:
     BrushId brush_id(HBRUSH h);
     PenId pen_id(HPEN h);         // M4 s7 TETHER
     HPEN hpen(PenId id) const;    // M4 s7 TETHER
-    PenId next_pen_ = 0x300;      // M4 s7 TETHER
+    PenId next_pen_ = kPenFirst;  // M4 s7 TETHER
     // M4 s7 TETHER: the pens it created (owned, deleted with it or by delete_pen) and the ones a
     // DC held before (known, borrowed, never deleted here).
     std::map<PenId, platform::MaybeOwnedPen> pens_;
@@ -103,8 +103,11 @@ private:
     bool clipped_ = false;
     World& w_;
     gfx::Gfx& gfx_;
-    DcId next_dc_ = 0x100;
-    BrushId next_brush_ = 0x200;
+    // The ids are given from their ranges in turn and again once free (sprite.h next_free_id).
+    DcId next_dc_ = kDcFirst;
+    BrushId next_brush_ = kBrushFirst;
+    BrushId next_brush_id();
+    PenId next_pen_id();
     std::map<DcId, std::shared_ptr<gfx::Surface>> images_;
     // The brushes it created (owned, deleted with it) and the ones it knows without owning
     // (bind_brush: the HUD's METAL brush; brush_id: a brush a DC held before), borrowed.

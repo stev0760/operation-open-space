@@ -48,6 +48,27 @@ constexpr PenId kPenNone = 0;
 constexpr PenId kPenStock = 0xfe00;
 constexpr PenId kPenWhite = kPenStock + 6;  // GetStockObject(6) WHITE_PEN [BYTES seg8:0x25eb]
 constexpr PenId kPenBlack = kPenStock + 7;  // GetStockObject(7) BLACK_PEN [BYTES seg11:0x9d07]
+
+// The ranges the Blitter's own ids come from: above the fixed ids and below the stock ones.
+constexpr DcId kDcFirst = 0x100, kDcLast = 0xffff;
+constexpr BrushId kBrushFirst = 0x200, kBrushLast = kBrushStock - 1;
+constexpr PenId kPenFirst = 0x300, kPenLast = kPenStock - 1;
+
+// The next id of [first, last] that `held` does not hold, counting on from `next`, which goes back
+// to `first` after `last`: an id is given again once its object is gone, and never while it is
+// held. 0 (none) when every id of the range is held. A counter that only counted up gave 0, the
+// window's ids and then live objects' ids after 65,280 images, hours into one run [DESIGN].
+template <typename Held>
+std::uint16_t next_free_id(std::uint16_t& next, std::uint16_t first, std::uint16_t last, Held held) {
+    const std::uint32_t span = static_cast<std::uint32_t>(last - first) + 1u;
+    for (std::uint32_t tries = 0; tries < span; ++tries) {
+        if (next < first || next > last) next = first;
+        const std::uint16_t id = next;
+        next = id == last ? first : static_cast<std::uint16_t>(id + 1u);
+        if (!held(id)) return id;
+    }
+    return 0;
+}
 constexpr int kPsSolid = 0;                 // CreatePen style PS_SOLID [BYTES seg12:0x3289]
 
 // The raster operations the wave passes [REF Win16 SDK, ternary raster operations].

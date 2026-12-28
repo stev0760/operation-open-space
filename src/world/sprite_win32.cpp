@@ -53,14 +53,24 @@ void GdiBlitter::unclip(DcId id, HDC d) const {
 
 DcId GdiBlitter::bind(std::shared_ptr<gfx::Surface> image) {
     if (!image || image->empty()) return kDcNone;
-    const DcId id = next_dc_++;
+    const DcId id = next_free_id(next_dc_, kDcFirst, kDcLast, [this](DcId d) { return images_.count(d) != 0; });
+    if (id == kDcNone) return kDcNone;  // every id holds a live image
     images_[id] = std::move(image);
     return id;
 }
 
+BrushId GdiBlitter::next_brush_id() {
+    return next_free_id(next_brush_, kBrushFirst, kBrushLast, [this](BrushId b) { return brushes_.count(b) != 0; });
+}
+
+PenId GdiBlitter::next_pen_id() {
+    return next_free_id(next_pen_, kPenFirst, kPenLast, [this](PenId p) { return pens_.count(p) != 0; });
+}
+
 BrushId GdiBlitter::bind_brush(HBRUSH brush) {
     if (!brush) return kBrushNone;
-    const BrushId id = next_brush_++;
+    const BrushId id = next_brush_id();
+    if (id == kBrushNone) return kBrushNone;
     brushes_[id] = platform::MaybeOwnedBrush::borrowed(brush);  // the caller's: never deleted here
     return id;
 }
@@ -236,7 +246,8 @@ DcId GdiBlitter::load_graphic(int id, int mode, int arg) {
 BrushId GdiBlitter::create_solid_brush(std::uint32_t colorref) {
     platform::UniqueBrush h(CreateSolidBrush(gfx::dc_colour(gfx_, colorref)));
     if (!h) return kBrushNone;
-    const BrushId id = next_brush_++;
+    const BrushId id = next_brush_id();
+    if (id == kBrushNone) return kBrushNone;  // h deletes the brush
     brushes_[id] = std::move(h);  // owned: deleted with the blitter
     return id;
 }
@@ -277,7 +288,8 @@ BrushId GdiBlitter::create_pattern_brush(const std::uint8_t (&rows)[8]) {
         h = platform::UniqueBrush(CreatePatternBrush(bm.get()));
     }  // the bitmap is deleted here, at once
     if (!h) return kBrushNone;
-    const BrushId id = next_brush_++;
+    const BrushId id = next_brush_id();
+    if (id == kBrushNone) return kBrushNone;  // h deletes the brush
     brushes_[id] = std::move(h);  // owned: deleted with the blitter
     return id;
 }
@@ -289,7 +301,8 @@ BrushId GdiBlitter::create_pattern_brush(const std::uint8_t (&rows)[8]) {
 PenId GdiBlitter::create_pen(int style, int width, std::uint32_t colorref) {
     platform::UniquePen h(CreatePen(style, width, gfx::dc_colour(gfx_, colorref)));
     if (!h) return kPenNone;
-    const PenId id = next_pen_++;
+    const PenId id = next_pen_id();
+    if (id == kPenNone) return kPenNone;  // h deletes the pen
     pens_[id] = std::move(h);  // owned: deleted by delete_pen or with the blitter
     return id;
 }
@@ -307,7 +320,8 @@ PenId GdiBlitter::pen_id(HPEN h) {
         if (GetStockObject(s) == h) return static_cast<PenId>(kPenStock + s);
     for (const auto& [id, p] : pens_)
         if (p.get() == h) return id;
-    const PenId id = next_pen_++;  // a pen the DC held before: known from now on, not owned
+    const PenId id = next_pen_id();  // a pen the DC held before: known from now on, not owned
+    if (id == kPenNone) return kPenNone;
     pens_[id] = platform::MaybeOwnedPen::borrowed(h);
     return id;
 }
