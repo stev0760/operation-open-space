@@ -34,6 +34,7 @@
 #include "world/hazard_blocks.h"
 #include "world/hooks.h"
 #include "world/icon_mover.h"
+#include "world/record_checks.h"
 #include "world/relations.h"
 #include "world/roster_build.h"
 #include "world/world.h"
@@ -174,8 +175,10 @@ TargetValidity AppHost::validity() {
     return v;
 }
 
+// DGROUP:0x9498 + 1 [BYTES seg11:0x24e3-0x2514 seg3:0x14d]: the World's counter.
 void AppHost::bump_bad_index() {
-    if (links().bump_bad_index) links().bump_bad_index();
+    if (links().bump_bad_index) return links().bump_bad_index();
+    w().pools.bad_index_count = world::add16(w().pools.bad_index_count, 1);
 }
 
 std::string AppHost::target_title() const { return slot_or(links().target_title, target_title_); }
@@ -456,6 +459,8 @@ Point AppHost::screen_point(int p, int r) const {
 
 Point AppHost::player_point() const {
     if (links().player_point) return links().player_point();
+    // A player outside the ship pool's records reads (0, 0) [DESIGN ADR 0016 decision 2].
+    if (!world::rec_ok(w().pools, w().roles.ships, w().player)) return Point{};
     const world::ObjectRecord& p = w().pools.rec(w().roles.ships, w().player);
     return Point{p.scr_x, p.scr_y};  // +0x00, +0x02 [BYTES seg13:0x25b0-0x25cb]
 }
