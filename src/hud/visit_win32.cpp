@@ -19,11 +19,6 @@
 
 namespace is::hud {
 
-std::function<int(dialogs::AmbulanceEnv&)>& ambulance_dialog_slot() {
-    static std::function<int(dialogs::AmbulanceEnv&)> f;
-    return f;
-}
-
 // font_selected_ puts the screen DC's font back, then font_ is deleted (the members' order).
 VisitGdi::~VisitGdi() = default;
 

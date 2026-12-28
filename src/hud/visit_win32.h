@@ -12,7 +12,7 @@
 // draws a plain stand-in, tagged [OPEN] at each. Win32 only; the host build compiles an empty
 // translation unit.
 //
-// This file does not reach app::g: the program (src/hud/hooks.cpp) hands it the renderer, the
+// This file does not reach app::g: the program (src/hud/visit_hooks.cpp) hands it the renderer, the
 // HUD canvas and its data through the constructor, so the tests and the dialogs library can
 // link it.
 #pragma once
@@ -32,10 +32,6 @@
 #include "gfx/pad.h"
 #include "platform/handles_win32.h"
 #include "world/visit.h"
-
-namespace is::dialogs {
-struct AmbulanceEnv;
-}
 
 namespace is::hud {
 
@@ -193,11 +189,6 @@ private:
     int saved_dc_ = 0;
     int incoming_ = 0;
 };
-
-// The slot through which the visit reaches the Ambulance Options dialog: install_dialog_hooks
-// (src/dialogs/hooks.cpp) fills it with dialogs::run_ambulance_options, src/hud/hooks.cpp calls it
-// (ishud does not link isdialogs, which the link order puts first) [DESIGN].
-std::function<int(dialogs::AmbulanceEnv&)>& ambulance_dialog_slot();
 
 }  // namespace is::hud
 #endif

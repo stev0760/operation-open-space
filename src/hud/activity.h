@@ -62,8 +62,8 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
 // named by its record's string +0x65; an Enforcer (no record) is string 788 "Officer", " " and
 // lo16(2·lo16(lo16(lo16((2i + 3)·(c + 2))·(i + 6))·(i + 7))) / (c + 3) + 956, c = sbyte +0x5e
 // (16-bit `imul` low words, CWD, `idiv`) [BYTES seg17:0x8ebd-0x8ee5]. The same reading as
-// src/hud/hooks.cpp ship_pilot_name, made portable here; a divisor c + 3 = 0 gives 0 [DESIGN ADR
-// 0016].
+// message_host_win32.cpp ship_pilot_name, made portable here; a divisor c + 3 = 0 gives 0
+// [DESIGN ADR 0016].
 std::string ship_pilot_name(const world::World& w, ActivityHost& h, int i);
 // seg3:0x1ae6(buf): the gender of a name from its code letter (^M 0, ^F 2, ^P 4, ^N 6) and the
 // code cut; 6 and no cut without a code [BYTES seg3:0x1ae6-0x1b89].

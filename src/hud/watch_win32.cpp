@@ -297,7 +297,7 @@ int ProgramWatchHost::client_width() const {
     return rc.right;
 }
 
-TargetValidity ProgramWatchHost::validity() {  // seg3:0x0 on the World, as src/hud/hooks.cpp builds it
+TargetValidity ProgramWatchHost::validity() {  // seg3:0x0 on the World, as hud_host_win32.cpp builds it
     TargetValidity v;
     v.ship_pool = world::current().roles.ships;
     v.player = world::current().player;

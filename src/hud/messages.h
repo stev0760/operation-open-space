@@ -100,7 +100,8 @@ public:
     // [DESIGN: what seg3:0x1542's flag does for each pool is the names' owner's; the program's
     // host may override] (M5 s3 CONTACT). Inline like every other member, so no translation
     // unit owns the vtable: an out-of-line key function made the linker take the vtable from the
-    // first archive member holding it (hud/hooks.cpp) and pull the program's hooks into the tests.
+    // first archive member holding it (hud/message_host_win32.cpp) and pull the program's hooks
+    // into the tests.
     virtual std::string object_name(int pool, int rec, int code) {
         std::string n = name(pool, rec);
         if (code == 0 || code == 2 || code == 4 || code == 7)  // upper = 1 [BYTES seg10:0xa754-0xa787]

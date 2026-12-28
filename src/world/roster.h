@@ -124,10 +124,10 @@ void roster_pilot_name(RosterRecord& r, const std::string& pilot);
 // Without one (an Enforcer) it is string 788 "Officer", " " (DGROUP:0xced) and the decimal of
 // lo16(2 * lo16(lo16(lo16((2i + 3) * (c + 2)) * (i + 6)) * (i + 7))) / (c + 3) + 956 with c = sbyte
 // +0x5e, the class (16-bit `imul` low words, CWD, `idiv`) [BYTES seg17:0x8ebd-0x8ee5]. The one copy
-// of the routine: the HUD (hud/hooks.cpp), the activity text (hud/activity.cpp) and the Hall
-// (hall/hall.cpp) pass their own string 788 and log, each in its own way, the two reads the
-// original leaves undefined [DESIGN ADR 0016 decisions 2 and 4]: `missing_record`, a roster index
-// past the records the port holds (the name is empty), and `zero_divisor`, c + 3 = 0, which no
+// of the routine: the HUD (hud/message_host_win32.cpp), the activity text (hud/activity.cpp)
+// and the Hall (hall/hall.cpp) pass their own string 788 and log, each in its own way, the two reads
+// the original leaves undefined [DESIGN ADR 0016 decisions 2 and 4]: `missing_record`, a roster
+// index past the records the port holds (the name is empty), and `zero_divisor`, c + 3 = 0, which no
 // class byte gives (the quotient is 0).
 struct ShipPilotName {
     std::string text;

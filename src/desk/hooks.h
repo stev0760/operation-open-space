@@ -15,7 +15,7 @@ namespace is::desk {
 // before its initialisers run, as a static object is.
 struct Program {
     // The program's MainShip lookup (hooks.cpp ship_art), which install_desk_hooks fills, for the
-    // visit's launch canvas and seg15:0x4c76's new body (src/hud/hooks.cpp) [DESIGN: the slot
+    // visit's launch canvas and seg15:0x4c76's new body (src/hud/visit_hooks.cpp) [DESIGN: the slot
     // stands for the far call across the port's libraries].
     ShipSource ships;
     // The desk scene of state 0 phase 6, made by install_desk_hooks; the scene refers to the two

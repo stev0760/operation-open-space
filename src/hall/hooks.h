@@ -16,9 +16,9 @@ namespace is::hall {
 // no constructor written by hand: only then does std::make_unique<Program>() zero the object
 // before its initialisers run, as a static object is.
 struct Program {
-    // seg15:0x20ca's inputs for the player's ship, as the visit's (src/hud/hooks.cpp visit_ship_look
-    // fills this slot: binding request) [DESIGN: the slot stands for the far call across the port's
-    // libraries]; empty: no ship.
+    // seg15:0x20ca's inputs for the player's ship, as the visit's (src/hud/visit_hooks.cpp
+    // visit_ship_look fills this slot: binding request) [DESIGN: the slot stands for the far call
+    // across the port's libraries]; empty: no ship.
     std::function<gfx::VisitShipArt()> ship_look;
     app::TodoOncePerSite todos;
     // State 8, made by install_hall_hooks; the Hall refers to the two above it and to the World.

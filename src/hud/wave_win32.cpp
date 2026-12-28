@@ -592,8 +592,8 @@ void bind_weapon_links() {
 // What the panels and the radar's keys ask of the wave (hud/program.h Links).
 void bind_hud_links() {
     Links& k = links();
-    // seg11:0xac86 on the program's World (Z / Enter, hooks.cpp weapon_keys): the flight role's
-    // globals with the clock of the key's message.
+    // seg11:0xac86 on the program's World (Z / Enter, weapon_panel_win32.cpp weapon_keys): the
+    // flight role's globals with the clock of the key's message.
     k.weapon_system = [] {
         world::WaveGlobals& fg = world::flight_globals();
         fg.now = g.game.now();

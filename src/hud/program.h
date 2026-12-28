@@ -75,7 +75,7 @@ struct Links {
     // empty: logged once.
     std::function<void()> weapon_system;
     // W(w)-4, the image slot seg10:0x533a gave weapon w (MISSILE's mutable word); empty or -1:
-    // the HUD renders the sheet itself (hooks.cpp weapon_sheet) [DESIGN, duplicate].
+    // the HUD renders the sheet itself (weapon_panel_win32.cpp weapon_sheet) [DESIGN, duplicate].
     std::function<int(int w)> weapon_sheet_slot;
     // The capture's words for message 0x55 / 0x56: DGROUP:0x9604 (the value in hundredths) and
     // DGROUP:0x9602 (the defenders), CAPTURE's; empty: 0.

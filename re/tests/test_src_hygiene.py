@@ -285,7 +285,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/update.h": "seg12_4d8e",
     }),
     **_names(_DEMON, {
-        "src/hud/hooks.cpp": "seg18_7b2",
+        "src/hud/visit_hooks.cpp": "seg18_7b2",
         "src/world/collide.h": "seg18_633c",
         "src/world/damage.cpp": "seg18_633c",
         "src/world/effects.cpp": "seg18_5350",
@@ -437,10 +437,10 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/formats/records.h": "byte_50 byte_51 dword_5c dword_60",
         "src/formats/ships.cpp": "byte_07 byte_08 byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f word_15 word_17",
         "src/formats/ships.h": "byte_07 byte_08 byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f word_15 word_17",
-        "src/hud/hooks.cpp": "byte_07 byte_08 byte_19 byte_1a",
         "src/hud/rescale_host_win32.cpp": "byte_19",
         "src/hud/roster_host_win32.cpp": "byte_07 byte_08 byte_19",
         "src/hud/ship_sheets_win32.cpp": "byte_07 byte_08 byte_19",
+        "src/hud/visit_hooks.cpp": "byte_07 byte_08 byte_19 byte_1a",
         "src/world/hooks.cpp": "byte_1a byte_1c byte_1d byte_1e byte_1f",
         "src/world/rating.cpp": "byte_1d",
         "src/world/roster_build.cpp": "byte_19 byte_1a byte_1c byte_1d byte_1e byte_1f",
@@ -541,11 +541,8 @@ def test_no_record_offset_is_a_hex_literal_at_the_point_of_use():
 
 # A file holds one subject (CLAUDE.md "Maintainability"): over FILE_LINES lines it is split.
 FILE_LINES = 1500
-_WIRING = ("a wiring file with its state at file scope: split by subject once that state has owners "
-           "(docs/PLAN.md, maintainability pass, step 6)")
-LONG_FILES_ALLOWED = {
-    ("src/hud/hooks.cpp", "lines"): _WIRING,
-}
+# (file, "lines"): why it is not split. Empty: no file is longer.
+LONG_FILES_ALLOWED: dict[tuple[str, str], str] = {}
 
 
 def long_files(files: dict[str, str], limit: int) -> list[tuple[str, int, str]]:
@@ -567,11 +564,8 @@ def test_no_source_file_is_over_1500_lines():
 BODY_LINES = 150
 _SCOPE_HEAD = re.compile(r"(?:template ?<[^{}]*> ?)?(?:inline )?(?:namespace|class|struct|union|enum|extern)\b")
 _BODY_TAIL = re.compile(r"\)(?: ?(?:const|noexcept|override|final|mutable|-> ?[\w:<>,&* ]+))* ?$")
-_WIRING_STATE = ("wiring that installs a window's state held at file scope: split when that state has owners "
-                 "(docs/PLAN.md, maintainability pass, step 6)")
-LONG_BODIES_ALLOWED = {
-    ("src/hud/hooks.cpp", "install_hud_hooks"): _WIRING_STATE,
-}
+# (file, function): why it is not cut into steps. Empty: no body is longer.
+LONG_BODIES_ALLOWED: dict[tuple[str, str], str] = {}
 
 
 def _body_name(head: str) -> str:
@@ -651,7 +645,7 @@ def test_the_body_scan_measures_functions_members_and_constructors():
 
 def test_no_function_body_is_over_150_lines():
     read = long_bodies(code_files(), 100)
-    assert any(body == "HlpFile::parse_topics" or f == "src/hud/hooks.cpp" for f, _line, body in read), \
+    assert any(body == "HlpFile::parse_topics" for _f, _line, body in read), \
         "the scan reads no member function: mend body_lengths"
     check(long_bodies(code_files(), BODY_LINES), LONG_BODIES_ALLOWED,
           "a function body over 150 lines; split it into named steps")

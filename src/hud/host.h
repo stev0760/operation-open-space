@@ -3,7 +3,7 @@
 // of other modules that seg11:0xafe, the panel routines and the IS_INFO paint call. Every
 // member names the DGROUP word or routine of INSPACE.EXE it stands for (docs/re/world.md,
 // structs.md, globals.md). The defaults are what a wave without that module would show (tests
-// override what they need); src/hud/hooks.cpp implements it for the program. Portable.
+// override what they need); src/hud/hud_host_win32.cpp implements it for the program. Portable.
 #pragma once
 
 #include <cstdint>

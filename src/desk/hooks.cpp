@@ -233,7 +233,7 @@ void install_desk_hooks(App&) {
     g.desk->canvas = std::make_unique<GdiDesk>([] { return g.gfx.get(); },
                                                [](const std::string& w, const char* a) { log_todo(w, a); },
                                                ship_art);
-    g.desk->ships = ship_art;  // the visit's launch and new body (src/hud/hooks.cpp)
+    g.desk->ships = ship_art;  // the visit's launch and new body (src/hud/visit_hooks.cpp)
     g.desk->scene = std::make_unique<SceneHook>(*g.desk->canvas, *g.desk->host);
     running_intro()->set_desk_scene(g.desk->scene.get());
 }

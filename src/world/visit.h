@@ -7,7 +7,7 @@
 // s3-visit-verify.md; docs/re/core.md "The visit"; docs/re/shell.md "State 6"; the oracle's
 // core-0003 (fuel, a full visit) and wave-0001 ("Ambulance"). Portable: the drawing goes
 // through VisitScreen (src/hud/visit_win32.cpp on Win32), the program's calls through
-// VisitHost (src/hud/hooks.cpp).
+// VisitHost (src/hud/visit_hooks.cpp).
 #pragma once
 
 #include <cstdint>
@@ -289,7 +289,7 @@ void visit_free_spot(VisitCtx& c, std::int16_t& x, std::int16_t& y);
 // seg16:0x3784 through c.ph and seg3:0x6ec through c.h [BYTES seg16:0x87e-0x893]. seg16:0x32a0
 // (a ship served without the visit) is ambulance.h ambulance_drop.
 void visit_purchases(VisitCtx& c);
-// The program's visit for the other tracks' callers (src/hud/hooks.cpp fills the slots on
+// The program's visit for the other tracks' callers (src/hud/visit_hooks.cpp fills the slots on
 // Win32; an empty slot does nothing). The tick's seg7:0x5fa calls `enter` (it sets state 6,
 // DGROUP:0x914a = 0 and runs seg16:0xcfe(1)); ROSTER's seg14:0x0 calls `wave_setup(i)` for seg14:0xd32's seg16:0x3784(i, 1);
 // the window procedure's WM_LBUTTONDOWN in state 6 calls `click(x, y)` (seg16:0x638a)

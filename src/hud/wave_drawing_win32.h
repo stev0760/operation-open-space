@@ -56,7 +56,7 @@ struct WaveDrawing {
     // flame anchors seg10:0x16ba read it [BYTES seg14:0xc42-0xc68 seg10:0xa015-0xa035] (M4 s8 integrate).
     std::array<std::int16_t, world::kShipCount> flame_radius{};
     std::optional<int> words_edition;  // the edition fill_weapon_words last filled the words for
-    // Inside seg14:0x0's per-ship loop: the purchase host's seg14:0x11a8 (hud/hooks.cpp
+    // Inside seg14:0x0's per-ship loop: the purchase host's seg14:0x11a8 (hud/visit_hooks.cpp
     // ProgramPurchaseHost::on_build_sheet) is ship_entry.h ship_sheet_build, which the host's
     // purchases() runs right after the pass, so the pass builds nothing itself [DESIGN].
     bool roster_building = false;

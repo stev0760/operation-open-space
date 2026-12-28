@@ -45,9 +45,9 @@ namespace is::hud {
 // The MASTER.SHP record and MASTER.BOD body refresh_player_design found (false before it found
 // them), for the player's sheet (M5 s1 SPRITE).
 bool player_design_records(fmt::ShipRecord& shp, fmt::BodyRecord& body);
-// seg11:0x2f8c: the weapon picture DGROUP:0x5040 of the player's weapon (src/hud/hooks.cpp).
+// seg11:0x2f8c: the weapon picture DGROUP:0x5040 of the player's weapon (weapon_panel_win32.cpp).
 void weapon_picture_refresh();
-// ---- M4 stage 2, track DISPLAY (src/hud/hooks.cpp)
+// ---- M4 stage 2, track DISPLAY (hud_host_win32.cpp, hooks.cpp and weapon_panel_win32.cpp)
 // seg7:0x65aa(pool, rec): the IS_ICON column's row, the watch window (M5) and the left IS_INFO
 // display's picture when its mark holds the object [BYTES seg7:0x65aa-0x6621].
 void refresh_object(int pool, int rec);

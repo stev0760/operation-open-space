@@ -86,8 +86,8 @@ public:
     bool pad_alive() override { return rise_work_ != nullptr; }  // DGROUP:0x92ac of the rise
     int visit_ship(const std::string& main_ship) override;
     bool pad_dc() override { return pad_now() != nullptr; }
-    // State 6's pictures (hud/hooks.cpp launch_desk) [DESIGN: the DGROUP words the visit and the
-    // desk machine share].
+    // State 6's pictures (hud/visit_program_win32.h VisitProgram::desk_canvas) [DESIGN: the DGROUP
+    // words the visit and the desk machine share].
     void set_visit_pictures(PictureSource s) { visit_pictures_ = std::move(s); }
 
     // The scene's colours as the surface holds them (for the headless checks).

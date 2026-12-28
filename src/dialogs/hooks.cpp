@@ -30,7 +30,7 @@
 #include "formats/bytes.h"
 #include "formats/res16.h"
 #include "gfx/gfx_win32.h"
-#include "hud/visit_win32.h"
+#include "hud/visit_program_win32.h"
 #include "intro/intro.h"
 #include "nav/parts_win32.h"
 #include "nav/nav_win32.h"
@@ -577,7 +577,7 @@ void install_dialog_hooks(App& app) {
     // State 5's score list, .ded save and table (save_game_win32.h, M4 s3 SAVE).
     install_high_scores();
     // The Ambulance Options dialog of state 6 (M4 s3 VISIT).
-    hud::ambulance_dialog_slot() = [](AmbulanceEnv& a) { return run_ambulance_options(a); };
+    hud::visit_program().options_dialog = [](AmbulanceEnv& a) { return run_ambulance_options(a); };
 }
 
 }  // namespace is::app
