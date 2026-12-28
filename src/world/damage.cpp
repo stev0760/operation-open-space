@@ -401,10 +401,7 @@ std::int16_t rock_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {
 // ---- seg7:0x233c, seg7:0x26c4, seg7:0x2768 (M4 s2 GUN)
 
 namespace {
-IconRecord& icon_at(World& w, int rec) {
-    if (rec < 0 || rec >= kIconRecords) return guard_scratch(w).damage_icon = IconRecord{};
-    return w.icons[static_cast<std::size_t>(rec)];
-}
+IconRecord& icon_at(World& w, int rec) { return icon_or_scratch(w, rec, guard_scratch(w).damage_icon); }
 }  // namespace
 
 std::int16_t icon_damage(CollideCtx& x, int pool, int rec, std::int16_t d) {

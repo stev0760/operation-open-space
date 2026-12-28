@@ -40,4 +40,11 @@ struct GuardScratch {
 // The records of World w (world_parts.cpp).
 GuardScratch& guard_scratch(World& w);
 
+// Icon record i of DGROUP:0x57a8; outside the 32 the caller's scratch record, zeroed
+// [DESIGN ADR 0016 decision 2].
+inline IconRecord& icon_or_scratch(World& w, int i, IconRecord& scratch) {
+    if (i < 0 || i >= kIconRecords) return scratch = IconRecord{};
+    return w.icons[static_cast<std::size_t>(i)];
+}
+
 }  // namespace is::world

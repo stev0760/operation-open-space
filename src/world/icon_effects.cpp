@@ -13,10 +13,7 @@ namespace is::world {
 
 namespace {
 
-IconRecord& icon_at(World& w, int i) {
-    if (i < 0 || i >= kIconRecords) return guard_scratch(w).effect_icon = IconRecord{};
-    return w.icons[ix(i)];
-}
+IconRecord& icon_at(World& w, int i) { return icon_or_scratch(w, i, guard_scratch(w).effect_icon); }
 
 // The cell of pool-0 record 0, as seg7:0x477e, seg7:0x4d86, seg7:0x5660 and seg7:0x56ba read it
 // through the far pointer DGROUP:0x1df8 [BYTES seg7:0x479e-0x47ad seg7:0x4d95-0x4da4

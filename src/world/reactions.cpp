@@ -7,6 +7,7 @@
 #include "world/command_ship.h"
 #include "world/defenders.h"
 #include "world/design_words.h"
+#include "world/pilot_guards.h"
 #include "world/pilot_orders.h"
 #include "world/world.h"
 
@@ -31,7 +32,11 @@ std::int8_t sbk(CommandCtx& c, int i, int base, int k) {
     return sb(c, i, off);
 }
 std::int16_t team(CommandCtx& c, int j) { return c.p.host.design_word(command_ship(c, j, "seg13:0x970a").design_index, desw::kTeam); }
-int last(CommandCtx& c) { return c.p.g.last_ship < kShipCount ? c.p.g.last_ship : kShipCount - 1; }
+// DGROUP:0x9316 as this file's loops read it.
+int last(CommandCtx& c) {
+    static base::LogOnce once;
+    return last_ship_bound(c.p.g.last_ship, once, "seg13:0x7ba2");
+}
 
 // Some other ship m (in play, alive, m != i, m != P) holds order 1 on i (+0x56 = i)
 // [BYTES seg13:0x7f6b-0x7fb5 seg13:0x803e-0x8088].

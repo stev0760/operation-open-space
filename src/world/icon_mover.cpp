@@ -22,10 +22,7 @@ struct Scope {
     Scope& operator=(const Scope&) = delete;
 };
 
-IconRecord& icon_rec(World& w, int i) {
-    if (i < 0 || i >= kIconRecords) return guard_scratch(w).mover_icon = IconRecord{};
-    return w.icons[static_cast<std::size_t>(i)];
-}
+IconRecord& icon_rec(World& w, int i) { return icon_or_scratch(w, i, guard_scratch(w).mover_icon); }
 
 }  // namespace
 
