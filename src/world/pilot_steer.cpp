@@ -75,7 +75,7 @@ void SteerHost::weapon_display() {
     static LogOnce once;
     guard_todo(once, "the Strategy player's weapon display", "seg11:0x2f8c");
 }
-std::int16_t SteerHost::weapon_word(const World& world, int w, int off) { return missile_state(world).words.word(w, off); }
+std::int16_t SteerHost::weapon_word(const World& world, int w, int off) { return ::is::world::weapon_word(world, w, off); }
 
 void steer_frame(World& w, FlightCtx& f, SteerHost& h, int i) {
     SteerCtx c{w, f, h, steer_state(w)};

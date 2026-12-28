@@ -10,7 +10,6 @@
 #ifdef _WIN32
 #include <windows.h>
 
-#include <array>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -58,7 +57,6 @@ public:
 
 private:
     HDC screen() const;
-    void free_frames();
 
     std::function<gfx::Gfx*()> gfx_;
     ShipLook ship_look_;
@@ -70,12 +68,7 @@ private:
     gfx::ImagePtr flameless_;  // DGROUP:0x92b4
     int sz_ = 0;
     int detail_ = 3;
-    gfx::ImagePtr frames_;     // DGROUP:0x3ccc in DGROUP:0x3cdc
-    gfx::ImagePtr frames_mask_;// DGROUP:0x3cce in DGROUP:0x3cde
-    struct Frame {
-        int w = 0, h = 0, y = 0;
-    };
-    std::array<Frame, 16> tab_{};
+    gfx::ShipFrames frames_;   // DGROUP:0x3ccc: the jet's 16 or the descent's 2
     gfx::ImagePtr work_;       // DGROUP:0x92b8
     struct Jet {
         int y10 = 0, phase = 0, idx = 0, speed = 0, step = 0, level = 0, prevy = 0;

@@ -17,10 +17,7 @@ namespace is::desk {
 
 GdiDesk::~GdiDesk() = default;
 
-HDC GdiDesk::screen() const {
-    gfx::Gfx* x = g();
-    return x && !x->surface().empty() ? gfx::surface_dc(*x) : nullptr;
-}
+HDC GdiDesk::screen() const { return gfx::surface_dc_or_null(g()); }
 
 // ---- palette
 
@@ -220,7 +217,7 @@ void GdiDesk::scene_to_screen(int x, int y, int w, int h) {
 // ---- the screen
 
 void GdiDesk::black(int x, int y, int w, int h) {
-    if (HDC s = screen()) PatBlt(s, x, y, w, h, BLACKNESS);
+    gfx::black_rect(screen(), x, y, w, h);
 }
 
 void GdiDesk::block(int x, int y, int w, int h, Colour brush) {
@@ -253,13 +250,7 @@ void GdiDesk::text_char(int x, int y, char c) {
 }
 
 int GdiDesk::text_extent(const std::string& cp1252) {
-    HDC s = screen();
-    if (!s || cp1252.empty()) return 0;
-    const platform::SelectGuard selected(s, font_.get());
-    const std::wstring w = platform::widen(cp1252);
-    SIZE sz{};
-    GetTextExtentPoint32W(s, w.c_str(), static_cast<int>(w.size()), &sz);
-    return sz.cx;
+    return gfx::text_extent(screen(), font_.get(), cp1252);
 }
 
 void GdiDesk::scroll_up(const Rect& r, int pixels) {

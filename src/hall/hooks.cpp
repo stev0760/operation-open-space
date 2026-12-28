@@ -12,17 +12,15 @@
 #include <string>
 
 #include "app/app.h"
+#include "app/game_ini.h"
 #include "app/store_string.h"
 #include "assets/asset_store.h"
 #include "base/ascii.h"
 #include "base/calendar.h"
-#include "base/clock.h"
-#include "base/input_state.h"
 #include "desk/scene_gdi.h"
 #include "app/sound.h"
 #include "hall/hall.h"
 #include "hall/hall_gdi.h"
-#include "settings/settings.h"
 #include "shell/game_state.h"
 #include "shell/rng.h"
 #include "shell/window_keys.h"
@@ -53,28 +51,21 @@ public:
     void music(int code, int arg) override { is::sound::music(code, arg); }
     // seg10:0x740c: the port shows the surface and lets the time pass without dispatching, as the
     // desk's and the visit's hosts do [DESIGN].
-    void pump_until(Tick t) override {
-        app::present_frame();
-        hold_until(*g.doors.clock, t, Rest::kSleep, 1);
-    }
+    void pump_until(Tick t) override { app::present_until(t); }
     void pump() override { app::present_frame(); }
-    bool ctrl_held() override { return g.doors.input->key_down_in_message(VK_CONTROL); }
+    bool ctrl_held() override { return app::ctrl_held(); }
     int quick_intro() override { return 0; }  // DGROUP:0x8f70, INI `QuickIntro`, as the visit's host
     // DGROUP:0x8ffc: the program's one Calibrate (ADR 0001 decision 9).
     int calibrate() override { return shell::kCalibrate; }
     int depth() override { return g.depth; }
     std::string lang(int id) override { return app::store_string(id); }
-    std::string pilot() override {
-        return g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
-    }
+    std::string pilot() override { return app::ini_pilot(); }
     Clock clock() override {
         const std::tm t = g.doors.calendar->local_now();  // seg5:0x5be, seg5:0x4c0
         // Day 0 is no date: the library gave none.
         return t.tm_mday != 0 ? Clock{t.tm_hour, t.tm_min, t.tm_mon, t.tm_mday, t.tm_year} : Clock{};
     }
-    std::string main_ship() override {
-        return g.ini ? g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20) : std::string("EAGLE");
-    }
+    std::string main_ship() override { return app::ini_main_ship(); }
     void close_hud() override {
         if (world::wave_end_links().close_hud) world::wave_end_links().close_hud();  // seg11:0x2f0
         else hall_todo("seg11:0x2f0 has no slot", "seg11:0x2f0");

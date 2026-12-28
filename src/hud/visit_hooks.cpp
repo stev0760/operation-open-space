@@ -81,9 +81,7 @@ public:
         todo_log = visit_todo;
         on_design_mass = [](int d) { return world::design_mass(d); };
         on_game_state = [] { return g.game.state(); };
-        on_ini_main_ship = [] {
-            return g.ini ? g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20) : std::string("EAGLE");
-        };
+        on_ini_main_ship = [] { return app::ini_main_ship(); };
         // The design name DGROUP:0x9742 + 0xad·n, design +0x70 (World::design_names, which
         // seg14:0x1b84 fills); INI MainShip before any placement.
         on_design_name = [](int n) {
@@ -139,8 +137,8 @@ public:
     // owns the active window, not a message pump (verified claim 22) [BYTES seg10:0x7419-0x7441];
     // the port shows the surface and lets the time pass without dispatching [DESIGN].
     void pump() override { app::present_frame(); }
-    void pump_until(desk::Tick t) override { wait_until(t); }
-    void busy_until(desk::Tick t) override { wait_until(t); }
+    void pump_until(desk::Tick t) override { app::present_until(t); }
+    void busy_until(desk::Tick t) override { app::present_until(t); }
     std::string lang(int id) override { return hud::lang_text(id); }
     std::string lang_text(int, int) override { return {}; }  // the desk monitor's only (state 0)
     // seg15:0x2a08's GetPrivateProfileString into 20 bytes [BYTES seg15:0x2a39-0x2a50].
@@ -161,12 +159,6 @@ public:
         return r;
     }
     void todo(const std::string& what, const char* address) override { visit_todo(what, address); }
-
-private:
-    static void wait_until(desk::Tick t) {
-        app::present_frame();
-        hold_until(*g.doors.clock, t, Rest::kSleep, 1);
-    }
 };
 
 // seg15:0x20ca's inputs for the player's ship (gfx/launch_ship.h VisitShipArt):
@@ -228,7 +220,7 @@ public:
     std::uint32_t now() override { return g.game.now(); }
     std::uint32_t current_time() override { return now_tick(); }
     void entry_step() override {  // seg7:0x158e
-        if (world::sprite_links(world::current()).entry_step) world::sprite_links(world::current()).entry_step();
+        world::run_entry_step(world::current());
     }
     void busy_wait(int ms) override { busy_ms(ms); }
     void pump_wait(int ms) override { busy_ms(ms); }  // seg10:0x740c's pump [OPEN: the port presents only]
@@ -236,10 +228,8 @@ public:
     void sound_at(int id, int a, int b, int mode) override { is::sound::play_at(id, a, b, mode); }
     std::string lang(int id) override { return lang_text(id); }
     std::string ship_name(int) override { return lang_text(2702) + purchase_host().design_name(0); }
-    std::string pilot() override {
-        return g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
-    }
-    bool ctrl_held() override { return g.doors.input->key_down_in_message(VK_CONTROL); }
+    std::string pilot() override { return app::ini_pilot(); }
+    bool ctrl_held() override { return app::ctrl_held(); }
     // DGROUP:0x8f70, INI `QuickIntro` (formats.md), not bound here: its default, 0.
     int quick_intro() override { return 0; }
     // DGROUP:0x8ffc: the program's one Calibrate, so every Calibrate branch of the visit is the
@@ -384,8 +374,7 @@ void install_visit(app::App& app) {
     // The Hall of Justice's jet is seg15:0x20ca's player ship too (hall/hooks.h).
     g.hall->ship_look = visit_ship_look;
     visit.screen->main_ship_art = []() -> std::optional<gfx::LaunchShipArt> {
-        const std::string n =
-            g.ini ? g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20) : std::string("EAGLE");
+        const std::string n = app::ini_main_ship();
         return g.desk->ships ? g.desk->ships(n) : std::optional<gfx::LaunchShipArt>{};
     };
     visit.screen->play_height = [] { return g.area.play_h; };

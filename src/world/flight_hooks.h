@@ -64,6 +64,8 @@ struct WaveLinks {
     std::function<void()> menu_refresh;
 };
 WaveLinks& wave_links();
+// WaveLinks::menu_refresh; an empty slot does nothing.
+void run_menu_refresh();
 // DGROUP:0xa6c's owner (the radar, src/hud/radar.h): the key switch reads the zoom through it,
 // so KeyState::zoom only carries the value into seg11:0x6b64.
 void set_zoom_source(std::function<std::int32_t()> zoom);
@@ -71,7 +73,7 @@ void set_zoom_source(std::function<std::int32_t()> zoom);
 void wave_started();
 
 // DGROUP:0x59a: the wave frames of the last full second (the wave tick's count, seg7:0xadc), for
-// the B display's ACTUAL line (src/hud links HudLinks::frame_rate_actual to it).
+// the B display's ACTUAL line (the HUD's host reads it, hud/hud_host_win32.cpp).
 int frame_rate_actual();
 
 // The collisions' calls into the HUD: the message display seg3:0x6ec and the

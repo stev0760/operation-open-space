@@ -4,6 +4,7 @@
 #include "hud/visit_win32.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 
 #include "base/arith16.h"
@@ -21,10 +22,7 @@ namespace is::hud {
 // font_selected_ puts the screen DC's font back, then font_ is deleted (the members' order).
 VisitGdi::~VisitGdi() = default;
 
-HDC VisitGdi::screen() const {
-    gfx::Gfx* x = gfx_();
-    return x && !x->surface().empty() ? gfx::surface_dc(*x) : nullptr;
-}
+HDC VisitGdi::screen() const { return gfx::surface_dc_or_null(gfx_()); }
 
 // ---- seg15:0x302e / seg15:0x3590 / seg15:0x374c ---------------------------------------------------
 // seg15:0x302e (s6-scene.md section 2; verified claims 53-58).
@@ -79,9 +77,9 @@ int VisitGdi::incoming(int first) {
     gfx::Gfx* g = gfx_();
     HDC s = screen();
     Jet& j = jet_;
-    if (!g || !s || !frames_ || !frames_mask_ || tab_[0].w <= 0) return 1;
+    if (!g || !s || !frames_.image || !frames_.mask || frames_.tab[0].w <= 0) return 1;
     const int W = g->logical_width();
-    const Frame& f0 = tab_[0];
+    const gfx::JetFrame& f0 = frames_.tab[0];
     if (first != 0) {
         j.y10 = lo16(10 * start_y);
         j.phase = 0;
@@ -112,20 +110,20 @@ int VisitGdi::incoming(int first) {
     // The idx frame's mask through DGROUP:0x5eaa at (half(w0) - half(w_idx) + fx, fy) [BYTES
     // seg15:0x4050-0x40c4 seg15:0x43b3-0x445c] (verified claim 65).
     const auto shadow = [&](int h) {
-        const Frame& fi = tab_[static_cast<std::size_t>(j.idx)];
+        const gfx::JetFrame& fi = frames_.tab[static_cast<std::size_t>(j.idx)];
         const int fx = j.idx < 10 ? 25 - 2 * j.idx : 15 - j.idx;
         const int fy = j.idx < 10 ? 4 * (15 - j.idx) : 30 - j.idx;
-        gfx::shadow_blit(w, half16(f0.w) - half16(fi.w) + fx, fy, fi.w, h, gfx::surface_dc(*frames_mask_), 0, fi.y);
+        gfx::shadow_blit(w, half16(f0.w) - half16(fi.w) + fx, fy, fi.w, h, gfx::surface_dc(*frames_.mask), 0, fi.y);
     };
-    const auto frame = [&](const Frame& f, int y) {  // SRCAND, SRCPAINT (verified claim 64)
-        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, gfx::surface_dc(*frames_mask_), 0, f.y, SRCAND);
-        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, gfx::surface_dc(*frames_), 0, f.y, SRCPAINT);
+    const auto frame = [&](const gfx::JetFrame& f, int y) {  // SRCAND, SRCPAINT (verified claim 64)
+        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, gfx::surface_dc(*frames_.mask), 0, f.y, SRCAND);
+        BitBlt(w, half16(f0.w) - half16(f.w), y, f.w, f.h, gfx::surface_dc(*frames_.image), 0, f.y, SRCPAINT);
     };
     if (j.phase == 1) {  // [BYTES seg15:0x42e1-0x4540] (verified claim 67)
         j.speed = std::max(j.speed - 5, 50);
         const RECT r = compose(div16_or_zero(j.y10, 10));
-        shadow(tab_[static_cast<std::size_t>(j.idx)].h);  // the idx frame's own height here [BYTES seg15:0x4442]
-        frame(tab_[15], 2);
+        shadow(frames_.tab[static_cast<std::size_t>(j.idx)].h);  // the idx frame's own height here [BYTES seg15:0x4442]
+        frame(frames_.tab[15], 2);
         BitBlt(s, r.left, r.top, r.right - r.left, r.bottom - r.top, w, 0, 0, SRCCOPY);
         j.y10 = lo16(j.y10 + div16_or_zero(lo16(2 * j.speed), 20));
         return j.y10 > lo16(10 * (end_y + 44)) ? 1 : 0;
@@ -145,11 +143,11 @@ int VisitGdi::incoming(int first) {
     j.speed = std::max(150 - 4 * j.idx, 9);  // [BYTES seg15:0x3f57-0x3f6a]
     const RECT r = compose(y);
     {
-        const Frame& fi = tab_[static_cast<std::size_t>(j.idx)];
+        const gfx::JetFrame& fi = frames_.tab[static_cast<std::size_t>(j.idx)];
         const int fy = j.idx < 10 ? 4 * (15 - j.idx) : 30 - j.idx;
         shadow(std::min(f0.h - (j.prevy - y) - fy + 14, fi.h));
     }
-    frame(tab_[static_cast<std::size_t>(j.idx)], 0);
+    frame(frames_.tab[static_cast<std::size_t>(j.idx)], 0);
     BitBlt(s, r.left, r.top, r.right - r.left, r.bottom - r.top, w, 0, 0, SRCCOPY);
     j.prevy = y;
     j.y10 = lo16(j.y10 + div16_or_zero(lo16(2 * j.speed), -3));  // [BYTES seg15:0x42ac-0x42de] (verified claim 66)
@@ -169,20 +167,20 @@ int VisitGdi::incoming(int first) {
 void VisitGdi::jet_frames(const world::VisitLayout& l) {
     (void)l;
     build_ship();
-    free_frames();
+    frames_.clear();
     gfx::Gfx* g = gfx_();
     if (!g || !square_ || sz_ <= 0) return;
     const std::array<gfx::JetFrame, 16> t = gfx::jet_table(sz_, ship_look ? ship_look().detail : 3);
     const int total = gfx::jet_table_height(t);
     if (t[0].w <= 0 || total <= 0) return;
-    for (std::size_t i = 0; i < t.size(); ++i) tab_[i] = {t[i].w, t[i].h, t[i].y};
-    frames_ = g->create_image(t[0].w, total);
-    HDC d = gfx::surface_dc(*frames_);
+    frames_.tab = t;
+    frames_.image = g->create_image(t[0].w, total);
+    HDC d = gfx::surface_dc(*frames_.image);
     PatBlt(d, 0, 0, t[0].w, total, BLACKNESS);
     SetStretchBltMode(d, COLORONCOLOR);
     const int ks = lo16(gfx::kLaunchK * sz_);
-    for (const Frame& f : tab_) StretchBlt(d, 0, f.y, f.w, f.h, gfx::surface_dc(*square_), 0, 0, ks, ks, SRCCOPY);  // [BYTES seg15:0x1db7-0x1e11]
-    frames_mask_ = g->mask(*frames_);  // [BYTES seg15:0x1e24]
+    for (const gfx::JetFrame& f : frames_.tab) StretchBlt(d, 0, f.y, f.w, f.h, gfx::surface_dc(*square_), 0, 0, ks, ks, SRCCOPY);  // [BYTES seg15:0x1db7-0x1e11]
+    frames_.mask = g->mask(*frames_.image);  // [BYTES seg15:0x1e24]
 }
 
 // seg15:0x20ca (gfx/launch_ship_win32.h build_visit_ship) from the player's design, ship and roster records.
@@ -221,29 +219,23 @@ int VisitGdi::pad_s4(int roster_s4) {
     return lo16(div16_or_zero(body_->height(), gfx::kLaunchK) * 4);
 }
 
-void VisitGdi::free_frames() {
-    frames_.reset();
-    frames_mask_.reset();
-    tab_ = {};
-}
-
 // seg15:0x1eac [BYTES seg15:0x1eba-0x2081] (verified claim 38): ks = k sz, s4 = 4 sz; DGROUP:0x3ccc =
 // s4 x 2 s4, black, COLORONCOLOR; frame 0 at y 0 from DGROUP:0x92b2 (with the flame), frame 1 at y
 // s4 from DGROUP:0x92b4 (without), both seg10:0x9962 from (0, 0, ks, ks); the mask DGROUP:0x3cce.
 void VisitGdi::two_frames() {
-    free_frames();
+    frames_.clear();
     gfx::Gfx* g = gfx_();
     if (!g || !square_ || !flameless_ || sz_ <= 0) return;
     const int s4 = lo16(4 * sz_), ks = lo16(gfx::kLaunchK * sz_);
-    frames_ = g->create_image(s4, lo16(2 * s4));
-    HDC d = gfx::surface_dc(*frames_);
+    frames_.image = g->create_image(s4, lo16(2 * s4));
+    HDC d = gfx::surface_dc(*frames_.image);
     PatBlt(d, 0, 0, s4, 2 * s4, BLACKNESS);
     SetStretchBltMode(d, COLORONCOLOR);
     StretchBlt(d, 0, 0, s4, s4, gfx::surface_dc(*square_), 0, 0, ks, ks, SRCCOPY);
     StretchBlt(d, 0, s4, s4, s4, gfx::surface_dc(*flameless_), 0, 0, ks, ks, SRCCOPY);
-    frames_mask_ = g->mask(*frames_);
-    tab_[0] = {s4, s4, 0};
-    tab_[1] = {s4, s4, s4};
+    frames_.mask = g->mask(*frames_.image);
+    frames_.tab[0] = {s4, s4, 0};
+    frames_.tab[1] = {s4, s4, s4};
 }
 
 // seg15:0x3590 sub-step 0, state 6: seg10:0x6e76(-1, 1), seg10:0x6d7a(v, v, v) for v = 40 ... 224
@@ -333,13 +325,13 @@ void VisitGdi::descent_frame(const world::VisitLayout& l, int y, int s4, int fla
     if (pad_ && IntersectRect(&i, &pad, &ship))
         BitBlt(w, i.left - ship.left, i.top - ship.top, i.right - i.left, i.bottom - i.top, gfx::surface_dc(*pad_),
                i.left - pad.left, i.top - pad.top, SRCCOPY);
-    if (frames_ && frames_mask_) {
+    if (frames_.image && frames_.mask) {
         const int end = lo16(pt - s4 + l.pad_c - 10);
         const int hgt = lo16(end - y);
-        if (hgt < 0x78) gfx::shadow_blit(w, 0, half16(hgt) + 9, s4, s4, gfx::surface_dc(*frames_mask_), 0, tab_[1].y);
-        const int fy = tab_[flag != 0 ? 1 : 0].y;
-        BitBlt(w, 0, 5, s4, s4, gfx::surface_dc(*frames_mask_), 0, fy, SRCAND);
-        BitBlt(w, 0, 5, s4, s4, gfx::surface_dc(*frames_), 0, fy, SRCPAINT);
+        if (hgt < 0x78) gfx::shadow_blit(w, 0, half16(hgt) + 9, s4, s4, gfx::surface_dc(*frames_.mask), 0, frames_.tab[1].y);
+        const int fy = frames_.tab[flag != 0 ? 1 : 0].y;
+        BitBlt(w, 0, 5, s4, s4, gfx::surface_dc(*frames_.mask), 0, fy, SRCAND);
+        BitBlt(w, 0, 5, s4, s4, gfx::surface_dc(*frames_.image), 0, fy, SRCPAINT);
     }
     BitBlt(s, ship.left, ship.top, s4, s4 + 40, w, 0, 0, SRCCOPY);
 }
@@ -485,9 +477,9 @@ void VisitGdi::ship_on_pad(const world::VisitLayout& l, int x, int y, int s4, in
     HDC s = screen();
     gfx::Gfx* g = gfx_();
     if (!s || !g) return;
-    if (frames_ && frames_mask_ && s4 > 0) {
-        BitBlt(s, x, y, s4, s4, gfx::surface_dc(*frames_mask_), 0, tab_[1].y, SRCAND);
-        BitBlt(s, x, y, s4, s4, gfx::surface_dc(*frames_), 0, tab_[1].y, SRCPAINT);
+    if (frames_.image && frames_.mask && s4 > 0) {
+        BitBlt(s, x, y, s4, s4, gfx::surface_dc(*frames_.mask), 0, frames_.tab[1].y, SRCAND);
+        BitBlt(s, x, y, s4, s4, gfx::surface_dc(*frames_.image), 0, frames_.tab[1].y, SRCPAINT);
     }
     if (!strip_) strip_ = g->create_image(l.pad_w, sh + 0x43);
     if (!strip_) return;
@@ -545,13 +537,7 @@ void VisitGdi::monitor_end() {
 }
 
 int VisitGdi::text_extent(const std::string& cp1252) {
-    HDC s = screen();
-    if (!s || cp1252.empty()) return 0;
-    const platform::SelectGuard selected(s, font_.get());
-    const std::wstring w = platform::widen(cp1252);
-    SIZE sz{};
-    GetTextExtentPoint32W(s, w.c_str(), static_cast<int>(w.size()), &sz);
-    return sz.cx;
+    return gfx::text_extent(screen(), font_.get(), cp1252);
 }
 
 void VisitGdi::glyph(int x, int y, char c) {
@@ -562,7 +548,7 @@ void VisitGdi::glyph(int x, int y, char c) {
 }
 
 void VisitGdi::black(int x, int y, int w, int h) {
-    if (HDC s = screen()) PatBlt(s, x, y, w, h, BLACKNESS);
+    gfx::black_rect(screen(), x, y, w, h);
 }
 
 void VisitGdi::block(int x, int y, int w, int h, std::uint32_t colour) {
@@ -635,7 +621,7 @@ void VisitGdi::free_scene() {
     // The launch's step 9 (seg15:0x1328(1), seg15:0x14be, seg15:0x152e) frees the frames, DGROUP:0x92b0
     // ... 0x92b4, the flame and the pad DC [BYTES seg15:0x125b-0x12bd seg15:0x14be] (shell.md item 10);
     // the visit's copies go with the scene here [DESIGN].
-    free_frames();
+    frames_.clear();
     body_.reset();
     square_.reset();
     flameless_.reset();

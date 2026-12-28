@@ -156,7 +156,7 @@ public:
         if (wave_links().dissolve) wave_links().dissolve(i);
     }
     void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h)
-        if (wave_links().menu_refresh) wave_links().menu_refresh();
+        run_menu_refresh();
     }
     // seg13:0x59e8(14, ship), the ship mover's body thrust: the literal 14 [BYTES seg13:0x291-0x297]
     // (world/target_shown.h, the HUD's words).
@@ -181,7 +181,7 @@ public:
         if (sprite_links(current()).ship_entered) sprite_links(current()).ship_entered(ship);
     }
     void entry_step() override {
-        if (sprite_links(current()).entry_step) sprite_links(current()).entry_step();
+        run_entry_step(current());
     }
     void flame_tail(int on, int ship) override {
         if (sprite_links(current()).flame_tail) sprite_links(current()).flame_tail(on, ship);
@@ -255,9 +255,7 @@ public:
         if (rt_world()) ::is::world::recount_in_use(rt_world()->pools, pool);
     }
     void flame_off(int ship) override;
-    void erase(int x, int y, int w, int h) override {
-        if (Blitter* out = u->blitter()) out->pat_blt(kDcWindow, x, y, w, h, kBlackness);
-    }
+    void erase(int x, int y, int w, int h) override { erase_window(u->blitter(), x, y, w, h); }
     // seg13:0xb6f2(ship, crime), the crime report (law.h) at every crime site (collide.cpp,
     // shots.cpp, icon_effects.cpp, capture.cpp, ship_react.cpp) [BYTES seg13:0xb6f2-0xb939].
     void crime_report(int ship, int code) override { crime_report_logged(ship, code); }

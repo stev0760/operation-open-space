@@ -36,6 +36,7 @@
 #include <functional>
 #include <vector>
 
+#include "base/index.h"
 #include "formats/dib.h"
 
 namespace is::gfx {
@@ -74,7 +75,7 @@ std::vector<DefCopy> def_sheet_copies(const DefSheetLayout& l);
 struct DefSheetPixels {
     int w = 0, h = 0;
     std::vector<std::uint8_t> px;
-    std::uint8_t at(int x, int y) const { return px[static_cast<std::size_t>(y) * w + x]; }
+    std::uint8_t at(int x, int y) const { return px[pixel_ix(x, y, w)]; }
 };
 // The sheet from a monochrome source: white(x, y) is true where the bitmap's pixel is white.
 DefSheetPixels def_sheet_pixels(int bmp_w, int bmp_h, const std::function<bool(int, int)>& white,

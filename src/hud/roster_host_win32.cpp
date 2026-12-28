@@ -86,20 +86,14 @@ public:
     const fmt::MasterShp& ships() override { return s_.ships; }
     const fmt::MasterBod& bodies() override { return s_.bodies; }
     shell::Rng& rng() override { return g.rng; }  // seg5:0xdc
-    // GetPrivateProfileString("Inner Space", "MainShip", "EAGLE", buf, 20) [BYTES seg14:0x23a8].
-    std::string main_ship() override {
-        return g.ini ? g.ini->get_string(settings::kGameSection, "MainShip", "EAGLE", 20) : std::string("EAGLE");
-    }
+    std::string main_ship() override { return app::ini_main_ship(); }
     // seg14:0x2300's `MainShip=TRANSFORMER` [BYTES seg14:0x240a seg14:0x2420].
     void main_ship_rewritten() override {
         if (!g.ini) return;
         g.ini->set(settings::kGameSection, "MainShip", "TRANSFORMER");
         app::save_ini();
     }
-    // DGROUP:0x380c: INI ThePlayer, 12 bytes [BYTES seg10:0x8c].
-    std::string pilot() override {
-        return g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
-    }
+    std::string pilot() override { return app::ini_pilot(); }
     // seg13:0x218a(team, buf): GetPrivateProfileString("Teams", "Team<team + 1>", "", buf, 20)
     // [BYTES seg13:0x2197-0x21fa] [BYTES ENG_LANG.DLL STRING 11] id 175.
     std::string team_name(int team) override {

@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "base/index.h"
 #include "formats/dib.h"
 #include "gfx/palette.h"
 
@@ -81,7 +82,7 @@ struct FlameBitmap {
     int cell = 0;  // H / 2
     int dirs = 0;
     std::vector<std::uint8_t> px;
-    std::uint8_t at(int x, int y) const { return px[static_cast<std::size_t>(y) * width + x]; }
+    std::uint8_t at(int x, int y) const { return px[pixel_ix(x, y, width)]; }
     bool ok() const { return width > 0; }
 };
 
@@ -120,7 +121,7 @@ struct FlameHeadings {
     int f = 0;
     int width = 0, height = 0;  // 16 f x 2 f
     std::vector<std::uint8_t> px;
-    std::uint8_t at(int x, int y) const { return px[static_cast<std::size_t>(y) * width + x]; }
+    std::uint8_t at(int x, int y) const { return px[pixel_ix(x, y, width)]; }
     bool ok() const { return width > 0; }
 };
 FlameHeadings flame_headings(const FlameBitmap& bmp, int f);

@@ -56,8 +56,8 @@ void AppHost::seed_rng() {
     g.rng.srand(static_cast<std::uint16_t>(app::now_tick() & 0xffff));
 }
 
-// The World (src/world/hooks.h) holds the DGROUP words the set-up writes; a links() slot,
-// when filled, takes precedence.
+// The World (src/world/hooks.h) holds the DGROUP words the set-up writes; a links() slot, where
+// there is one and it is filled, takes precedence.
 bool AppHost::race() const { return slot_or(links().race, w().handover.race != 0); }
 bool AppHost::inner_demon() const { return slot_or(links().inner_demon, w().inner_demon != 0); }
 bool AppHost::autopilot() const { return slot_or(links().autopilot, false); }
@@ -73,7 +73,7 @@ std::uint32_t AppHost::score() const { return slot_or(links().score, w().score);
 
 bool AppHost::score_alt() const { return slot_or(links().score_alt, false); }
 bool AppHost::god_mode() const { return slot_or(links().god_mode, false); }
-std::uint32_t AppHost::wave_ticks() const { return slot_or(links().wave_ticks, w().frames); }
+std::uint32_t AppHost::wave_ticks() const { return w().frames; }
 void AppHost::set_wave_seconds(int s) { w().seconds = static_cast<std::int16_t>(s); }
 
 // The ship record's fields, and for the player the design words the panels read
@@ -125,33 +125,22 @@ void AppHost::message(int ship, int id) {
     post_message(ship, 7, 0, id);
 }
 
-int AppHost::frame_rate_set() const {
-    return links().frame_rate_set ? links().frame_rate_set() : g.scheduler.rate();
-}
+int AppHost::frame_rate_set() const { return g.scheduler.rate(); }
 
 // DGROUP:0x59a, the frames of the last second, counted by the wave frame's seg7:0xa60 port
 // (world/flight_hooks.h frame_rate_actual) [BYTES seg7:0xa60-0xaf7].
-int AppHost::frame_rate_actual() const {
-    return links().frame_rate_actual ? links().frame_rate_actual() : world::frame_rate_actual();
-}
+int AppHost::frame_rate_actual() const { return world::frame_rate_actual(); }
 
-// seg11:0x3f2e's attitude is not ported: attitude 0 [OPEN]. seg3:0x0 and seg13:0x371c run on
-// the World (hud/target.h target_valid, target_kind; core.md "Target validity"):
-// a captured or destroyed icon (`state` 1) fails, and the 280 ms retarget moves on.
 // seg13:0x2688(a, b) on the World (relations.h).
 int AppHost::attitude(int a, int b) const {
-    if (links().attitude) return links().attitude(a, b);
     return a >= 0 && a < world::kShipCount && b >= 0 && b < world::kShipCount ? world::relation(w(), a, b) : 0;
 }
 
-bool AppHost::target_ok(int p, int r) const {
-    if (links().target_ok) return links().target_ok(p, r);
-    return target_valid(validity(), p, r);
-}
+// seg3:0x0 and seg13:0x371c run on the World (hud/target.h target_valid, target_kind; core.md "Target
+// validity"): a captured or destroyed icon (`state` 1) fails, and the 280 ms retarget moves on.
+bool AppHost::target_ok(int p, int r) const { return target_valid(validity(), p, r); }
 
-int AppHost::target_kind(int p, int r) const {
-    return slot_or(links().target_kind, ::is::hud::target_kind(p, r), p, r);
-}
+int AppHost::target_kind(int p, int r) const { return ::is::hud::target_kind(p, r); }
 
 TargetValidity AppHost::validity() {
     TargetValidity v;
@@ -176,7 +165,6 @@ TargetValidity AppHost::validity() {
 
 // DGROUP:0x9498 + 1 [BYTES seg11:0x24e3-0x2514 seg3:0x14d]: the World's counter.
 void AppHost::bump_bad_index() {
-    if (links().bump_bad_index) return links().bump_bad_index();
     w().pools.bad_index_count = world::add16(w().pools.bad_index_count, 1);
 }
 
@@ -290,7 +278,7 @@ void AppHost::cell_drawn() {
     for (const Img lent : kLentImages) screen.canvas->set_image(lent, nullptr);
 }
 
-int AppHost::game_mode() const { return slot_or(links().game_mode, int{w().kind}); }
+int AppHost::game_mode() const { return w().kind; }
 
 void AppHost::draw_race(Canvas& c) {
     if (links().draw_race) links().draw_race(c);
@@ -446,7 +434,6 @@ void AppHost::refresh_object(int p, int r) {
 // seg13:0x2577-0x25aa: (+0x00, +0x02) when word +0x1a != 0, else seg8:0x29ea of the world
 // position dword +0x04 (world::flight_to_screen).
 Point AppHost::screen_point(int p, int r) const {
-    if (links().screen_point) return links().screen_point(p, r);
     if (p < 0 || p >= world::kPoolCount || r < 0 || r >= w().pools.records(p)) return Point{};
     const world::ObjectRecord& o = w().pools.rec(p, r);
     if (o.on_screen != 0) return Point{o.scr_x, o.scr_y};
@@ -455,7 +442,6 @@ Point AppHost::screen_point(int p, int r) const {
 }
 
 Point AppHost::player_point() const {
-    if (links().player_point) return links().player_point();
     // A player outside the ship pool's records reads (0, 0) [DESIGN ADR 0016 decision 2].
     if (!world::rec_ok(w().pools, w().roles.ships, w().player)) return Point{};
     const world::ObjectRecord& p = w().pools.rec(w().roles.ships, w().player);

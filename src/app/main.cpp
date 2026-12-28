@@ -596,6 +596,13 @@ void present_frame() {
     }
 }
 
+void present_until(Tick due) {
+    present_frame();
+    hold_until(*g.doors.clock, due, Rest::kSleep, 1);
+}
+
+bool ctrl_held() { return g.doors.input->key_down_in_message(VK_CONTROL); }
+
 // GameFrame seg2:0x1c08: a pending state change runs the state-change step instead of a
 // pass [BYTES seg2:0x1c64]; otherwise one pass, and the state's frame when it is due.
 bool idle_step() {

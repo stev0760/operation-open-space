@@ -280,6 +280,9 @@ void bind_flight_world(World* w) {
 }
 void set_key_actions(KeyActions* actions) { rt().default_actions.hud = actions; }
 WaveLinks& wave_links() { return *app::g.world_module->wave_links; }
+void run_menu_refresh() {
+    if (wave_links().menu_refresh) wave_links().menu_refresh();
+}
 PilotLinks& pilot_links() { return *app::g.world_module->pilot_links; }
 void program_think(int ship) {
     FlightRuntime& r = rt();

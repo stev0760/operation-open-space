@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "base/index.h"
 #include "world/records.h"
 #include "world/sprite.h"
 
@@ -459,7 +460,7 @@ struct FlameStrip {
     std::vector<std::uint8_t> px;
     std::array<FlameAnchors, 8> anchors{};
     DcId dc = kDcNone;
-    std::uint8_t at(int x, int y) const { return px[static_cast<std::size_t>(y) * w + x]; }
+    std::uint8_t at(int x, int y) const { return px[pixel_ix(x, y, w)]; }
     bool ok() const { return w > 0; }
 };
 // seg10:0x5c42's strip part: creates the black 16 f x 16 f strip when there is none (f =
@@ -558,5 +559,7 @@ struct SpriteLinks {
 };
 SpriteLinks& sprite_links(World& w);
 const SpriteLinks& sprite_links(const World& w);
+// SpriteLinks::entry_step on this World.
+void run_entry_step(World& w);
 
 }  // namespace is::world

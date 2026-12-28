@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "formats/find_resource.h"
+
 namespace is::fmt {
 
 namespace {
@@ -183,9 +185,7 @@ void PeModule::read_resources(std::uint32_t rva, std::uint32_t size) {
 }
 
 const PeResource* PeModule::find(std::uint16_t type, std::uint16_t id) const {
-    for (const auto& e : res_)
-        if (e.type == type && e.type_name.empty() && e.name.empty() && e.id == id) return &e;
-    return nullptr;
+    return find_resource(res_, type, id);
 }
 
 const PeResource* PeModule::find(std::uint16_t type, const std::u16string& name) const {

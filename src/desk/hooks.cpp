@@ -11,13 +11,13 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
 #include "app/app.h"
 #include "app/game_ini.h"
 #include "app/store_string.h"
+#include "app/todo_once.h"
 #include "assets/asset_store.h"
 #include "base/calendar.h"
 #include "base/clock.h"
@@ -130,7 +130,7 @@ public:
         return r;
     }
     void todo(const std::string& what, const char* address) override {
-        if (todos_.insert(what + address).second) app::log_todo(what, address);
+        todos_(what, address);
     }
 
 private:
@@ -139,7 +139,7 @@ private:
         GdiFlush();
         hold_until(*g.doors.clock, t, Rest::kShow);
     }
-    std::set<std::string> todos_;
+    app::TodoOncePerSite todos_;
 };
 
 class SceneHook final : public intro::DeskScene {

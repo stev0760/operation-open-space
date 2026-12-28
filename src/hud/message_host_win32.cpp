@@ -166,12 +166,11 @@ public:
         const int r = g.sound->play(id);
         app::log("sound 0x" + hex(id) + " seg10:0x744c (seg3:0x6ec) -> " + std::to_string(r));
     }
-    // DGROUP:0x9604 / 0x9602 and seg13:0x218a, the capture's (links()).
+    // DGROUP:0x9604 / 0x9602, the capture's (links()).
     int capture_value() const override { return slot_or(links().capture_value, 0); }
     int capture_defenders() const override { return slot_or(links().capture_defenders, 0); }
     // seg13:0x218a(design word DGROUP:0x970a of ship rec).
     std::string team_name(int ship) override {
-        if (links().team_name) return links().team_name(ship);
         if (ship < 0 || ship >= world::kShipCount) return {};
         return app::ini_team_name(world::design_team(w(), w().ship(ship).design_index));
     }

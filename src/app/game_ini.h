@@ -20,6 +20,11 @@ inline int ini_int(const char* key, int def) {
     return g.ini ? g.ini->get_int(settings::kGameSection, key, def) : def;
 }
 
+// DGROUP:0x380c: INI ThePlayer, 12 bytes; empty without an INI [BYTES seg10:0x8c].
+inline std::string ini_pilot() { return ini_string("ThePlayer", "", 12); }
+// GetPrivateProfileString("Inner Space", "MainShip", "EAGLE", buf, 20) [BYTES seg14:0x23a8].
+inline std::string ini_main_ship() { return ini_string("MainShip", "EAGLE", 20); }
+
 // seg13:0x218a(team, buf): INI [Teams] Team<team + 1>, 20 bytes; empty without an INI [BYTES
 // seg13:0x2197-0x21fa].
 inline std::string ini_team_name(int team) {

@@ -96,11 +96,11 @@ void UpdateHost::Forward::flame_off(int ship) {
 }
 
 void UpdateHost::Forward::erase(int x, int y, int w, int h) {
-    if (Blitter* out = u->blitter()) out->pat_blt(kDcWindow, x, y, w, h, kBlackness);
+    erase_window(u->blitter(), x, y, w, h);
 }
 
 void UpdateHost::CaptureForward::erase(int x, int y, int w, int h) {
-    if (Blitter* out = u->blitter()) out->pat_blt(kDcWindow, x, y, w, h, kBlackness);
+    erase_window(u->blitter(), x, y, w, h);
 }
 
 // ---- the cloak, the shield and the small movers

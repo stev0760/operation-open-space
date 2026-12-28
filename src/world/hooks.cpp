@@ -540,7 +540,7 @@ public:
     // The vanish's seg7:0x19d6 -> seg12:0x3778 (draw.h draw_lines with tether.h's hooks).
     void lines() override { draw_lines(current(), current().roles.ships, kDcWindow, program_link_hooks(current())); }
     void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x19fa]
-        if (wave_links().menu_refresh) wave_links().menu_refresh();
+        run_menu_refresh();
     }
     // W(weapon)+0x1e from the World's weapon words (collide.h weapon_word) [BYTES seg7:0x1988].
     std::int16_t weapon_lifetime(int weapon) override { return weapon_word(current(), weapon, ww::kLifetime); }

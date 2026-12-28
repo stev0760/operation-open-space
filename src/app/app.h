@@ -234,6 +234,11 @@ int logical(int physical);
 POINT logical_point(LPARAM lparam);
 // Converts and shows the surface when it or the palette changed (the frame path).
 void present_frame();
+// The same, then the sleep until `due`: the time of a wait of the original passes with the surface
+// shown and no message dispatched [DESIGN].
+void present_until(Tick due);
+// Ctrl was down when the message in hand was sent.
+bool ctrl_held();
 
 // The idle step seg2:0x1c08 (timing.md "Message loop and idle step"). Returns false when it
 // ran a pass that ended early (pass() false: suspended, a deadline, routed input), so that the

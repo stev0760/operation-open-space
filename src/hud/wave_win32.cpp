@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "app/app.h"
+#include "app/game_ini.h"
 #include "app/sound.h"
 #include "app/store_string.h"
 #include "app/todo_once.h"
@@ -274,9 +275,7 @@ public:
     void flame(int on, int ship) override { world::briefing_flame(world::current(), on, ship); }
     void sound(int id, int pool, int rec, int mode) override { is::sound::play_at(id, pool, rec, mode); }
     std::string lang(int id) override { return app::store_string_unlogged(id); }
-    std::string pilot() override {
-        return g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
-    }
+    std::string pilot() override { return app::ini_pilot(); }
     void strategy_line(const std::string& text) override {
         // seg7:0x1f38 draws "Cmd Mode: " + DGROUP:0x8630 only in Strategy mode [BYTES seg7:0x1f45]
         if (world::current().play_mode == 1) wave_todo_once("the strategy command line", "seg7:0x1f38");
@@ -343,7 +342,7 @@ class WaveEntryHooks final : public world::EntryHooks {
 public:
     void sound(int id, int pool, int rec, int arg) override { is::sound::play_at(id, pool, rec, arg); }
     void menu_refresh() override {  // seg2:0x170e (hud/defender_menu.h) [BYTES seg7:0x1ae1]
-        if (world::wave_links().menu_refresh) world::wave_links().menu_refresh();
+        world::run_menu_refresh();
     }
     void vanished(int pool, int rec) override {
         world::run_vanish_end(pool, rec, world::flight_globals().now);  // [BYTES seg7:0x181e-0x19ff]

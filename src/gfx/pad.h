@@ -16,6 +16,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "base/index.h"
+
 namespace is::gfx {
 
 struct PadPoint {
@@ -76,7 +78,7 @@ std::vector<std::uint8_t> pad_mask(const PadGeometry& g);
 struct PadPicture {
     int w = 0, h = 0;
     std::vector<std::uint8_t> grey;
-    std::uint8_t at(int x, int y) const { return grey[static_cast<std::size_t>(y) * w + x]; }
+    std::uint8_t at(int x, int y) const { return grey[pixel_ix(x, y, w)]; }
     bool ok() const { return w > 0 && h > 0; }
 };
 PadPicture pad_picture(const PadGeometry& g);

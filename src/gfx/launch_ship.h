@@ -115,4 +115,17 @@ std::array<JetFrame, 16> jet_table(int sz, int detail);
 // The height of DGROUP:0x3ccc: the sum of the 16 heights [BYTES seg15:0x1d1b-0x1d2c].
 int jet_table_height(const std::array<JetFrame, 16>& t);
 
+// The frames of the ship that lands at the visit and at the Hall: the jet's 16 (seg15:0x1a42) or the
+// descent's two (seg15:0x1eac).
+struct ShipFrames {
+    ImagePtr image;  // DGROUP:0x3ccc in DGROUP:0x3cdc
+    ImagePtr mask;   // DGROUP:0x3cce in DGROUP:0x3cde
+    std::array<JetFrame, 16> tab{};
+    void clear() {
+        image.reset();
+        mask.reset();
+        tab = {};
+    }
+};
+
 }  // namespace is::gfx

@@ -136,6 +136,9 @@ LightningLinks& lightning_links(World& w) { return w.parts->links.lightning; }
 MissileLinks& missile_links(World& w) { return w.parts->links.missiles; }
 SpriteLinks& sprite_links(World& w) { return w.parts->links.sprites; }
 const SpriteLinks& sprite_links(const World& w) { return w.parts->links.sprites; }
+void run_entry_step(World& w) {
+    if (sprite_links(w).entry_step) sprite_links(w).entry_step();
+}
 PlayerTickLinks& player_tick_links(World& w) { return w.parts->links.player_tick; }
 AttitudeOut& attitude_links(World& w) { return w.parts->links.attitude; }
 ShiftLinks& shift_links(World& w) { return w.parts->links.shift; }

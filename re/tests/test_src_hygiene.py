@@ -94,11 +94,13 @@ def test_no_handle_is_released_by_hand():
 
 # ---- helpers: one definition per body (CLAUDE.md, "One definition per helper")
 
-# A head that opens a function: its name, its parameter list, then nothing but qualifiers. The
-# text is the head without its template parameter list, on one line.
+# A head that opens a function: its name with the classes it is qualified by, its parameter list,
+# then nothing but qualifiers and a constructor's initialisers. The text is the head without its
+# template parameter list, on one line.
 _FUNCTION_HEAD = re.compile(
-    r"([A-Za-z_~][\w:]*) ?(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))"
-    r"(?: ?(?:const|noexcept|->[\w:<>*& ]+))*$")
+    r"((?:[A-Za-z_]\w*(?: ?<[^<>()]*>)?::)*(?:~?[A-Za-z_]\w*|operator ?(?:\(\)|[^\w\s()]+|\w[\w:<>*& ]*)))"
+    r" ?(\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))"
+    r"(?: ?(?:const|noexcept|override|final|&&?|->[\w:<>*& ]+))*( ?:(?!:).*)?$")
 _NAMESPACE_HEAD = re.compile(r'(?:^|\s)(?:inline )?namespace(?: [\w:]+)?$|^extern LITERAL\d+$')
 _TEMPLATE_HEAD = re.compile(r"^template ?<(?:[^<>]|<[^<>]*>)*> ?")
 _DIRECTIVE = re.compile(r"^[ \t]*#(?:\\\n|[^\n])*", re.MULTILINE)
@@ -133,20 +135,41 @@ def _parameter_names(params: str) -> list[str]:
     return names
 
 
+# A member's body is often one short call: a getter, a stub or a call passed on to its one definition.
+# Only a member with more than this many characters is compared, a parameter or a literal counted as two.
+MEMBER_BODY = 40
+
+
+def _measure(body: str) -> int:
+    return len(re.sub(r"\b(?:PARAMETER|LITERAL)\d+\b", "__", body))
+
+
 def function_bodies(text: str) -> list[tuple[int, str, str]]:
-    """(line, name, body) of every free function defined at namespace scope, anonymous
-    namespaces included. The body is normalised: no comments, white space or std:: and project
-    qualifiers, and the parameters named by position. Class members (in or out of the class),
-    operators, lambdas and macros are not read; a copy with a local renamed counts as another
-    body."""
+    """(line, name, body) of every function defined at namespace scope, anonymous namespaces
+    included, and of every member function over MEMBER_BODY, in its class (constructors, destructors
+    and operators too) or out of it. A member's name carries its classes. The body is normalised: no
+    comments, white space or std:: and project qualifiers, and the parameters named by position.
+    Lambdas, macros and what stands inside a function are not read for themselves; a copy with a
+    local renamed counts as another body, and a constructor's initialisers are not compared."""
     code, found = _comments_out(text), []
+    classes: list[str] = []  # of the open scopes, "" for a namespace
     i = start = 0
     while i < len(code):
         if code[i] in ";}":
             start = i + 1
+            if code[i] == "}" and classes:
+                classes.pop()
         elif code[i] == "{":
             head = " ".join(code[start:i].split())
             if _NAMESPACE_HEAD.search(head):
+                classes.append("")
+                i += 1
+                start = i
+                continue
+            head = _BEFORE.sub("", head)  # `public:` before a member
+            opens = _TYPE_OPENS.match(head)
+            if opens and not re.search(r"\benum\b", head):
+                classes.append(opens["name"] or "unnamed")
                 i += 1
                 start = i
                 continue
@@ -156,17 +179,20 @@ def function_bodies(text: str) -> list[tuple[int, str, str]]:
                 end += 1
             head = _TEMPLATE_HEAD.sub("", head)
             m = _FUNCTION_HEAD.search(head)
+            if head.count("(") > head.count(")") or (m and m.group(3) and re.search(r"[\w>]$", head)):
+                i = end  # `f(T a = {})`, `S(int x) : v_{x}, ...`: the head goes on
+                continue
             before = head[:m.start()] if m else ""
-            if (m and before.strip() and not before.endswith("::") and "::" not in m.group(1)
-                    and "=" not in before and "operator" not in before
-                    and not re.match(r"(?:class|struct|enum|union)\b", head)):
+            name = "::".join([c for c in classes if c] + [m.group(1)]) if m else ""
+            if m and "=" not in before and (before.strip() or "::" in name):
                 body = _QUALIFIER.sub("", code[i + 1:end - 1])
-                for k, name in enumerate(_parameter_names(m.group(2))):
-                    if name:
-                        body = re.sub(rf"(?<![.\w]){name}\b", f"PARAMETER{k}", body)
+                for k, parameter in enumerate(_parameter_names(m.group(2))):
+                    if parameter:
+                        body = re.sub(rf"(?<![.\w]){parameter}\b", f"PARAMETER{k}", body)
                 body = re.sub(r" ?([^\w ]) ?", r"\1", " ".join(body.split()))
-                first = start + len(code[start:i]) - len(code[start:i].lstrip())
-                found.append((code.count("\n", 0, first) + 1, m.group(1), body))
+                first = start + _LABELS.match(code[start:i]).end()
+                if "::" not in name or _measure(body) > MEMBER_BODY:
+                    found.append((code.count("\n", 0, first) + 1, name, body))
             i = start = end
             continue
         i += 1
@@ -184,8 +210,25 @@ def repeated_bodies(files: dict[str, str]) -> list[tuple[str, int, str]]:
             for hit in group]
 
 
+_NOT_IMPLEMENTED = "a host interface's default that does nothing with its arguments: no code to share"
+_OWN_FIELDS = "a plain type compares its own fields; C++17 writes no operator== for it"
+_HANDS_ON = "hands the call on to its one definition, text_extent of gfx/gfx_win32.h"
 # (file, function): why the equal bodies are not one helper written twice.
-REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {}
+REPEATED_BODIES_ALLOWED: dict[tuple[str, str], str] = {
+    ("src/world/draw.h", "LinkHooks::line"): _NOT_IMPLEMENTED,
+    ("src/world/effects.h", "EffectHost::hit"): _NOT_IMPLEMENTED,
+    ("src/world/shots.h", "ShotHost::patblt"): _NOT_IMPLEMENTED,
+    ("src/dialogs/dialogs_win32.h", "Dialog::message"): _NOT_IMPLEMENTED,
+    ("src/world/sprite.h", "Blitter::read_index"): _NOT_IMPLEMENTED,
+    ("src/nav/nav_draw.h", "Segment::operator=="): _OWN_FIELDS,
+    ("src/world/line.h", "LineEnds::operator=="): _OWN_FIELDS,
+    ("src/nav/nav_draw.h", "Rect::operator=="): _OWN_FIELDS,
+    ("src/nav/nav_rules.h", "Box::operator=="): _OWN_FIELDS,
+    ("src/shell/geometry.h", "Rect::operator=="): _OWN_FIELDS,
+    ("src/world/view.h", "ViewRect::operator=="): _OWN_FIELDS,
+    ("src/desk/gdi_desk.cpp", "GdiDesk::text_extent"): _HANDS_ON,
+    ("src/hud/visit_win32.cpp", "VisitGdi::text_extent"): _HANDS_ON,
+}
 
 
 def test_the_body_scan_finds_a_copy_and_tells_different_bodies_apart():
@@ -199,6 +242,29 @@ def test_the_body_scan_finds_a_copy_and_tells_different_bodies_apart():
     long = "template <class T, int N = 2>\nT f(T a,\n    T b) {\n  if (a) {\n    b = a;\n  }\n  return b;\n}\n"
     assert repeated_bodies({"a.h": long, "b.inc": "\n\n" + long}) == [("a.h", 1, "f"), ("b.inc", 3, "f")]
     assert repeated_bodies({"a.h": long + long}) == []  # two files, not one
+
+
+def test_the_body_scan_reads_members():
+    # 41 characters in the normalised form, and 40: a parameter counts as two whatever it is called.
+    over, under = "return table_.at(%s).words.word(0, seven);", "return table_.at(%s).words.word(0, seve);"
+    inside = ("namespace is {\nclass A final : public B<int> {\npublic:\n    // the word\n"
+              f"    int word(int index) const override {{\n        {over % 'index'}\n    }}\n"
+              f"    int less(int k) const {{ {under % 'k'} }}\nprivate:\n    int n_ = 0, m_{{1}};\n}};\n}}\n")
+    outside = f"int C::D::word_of(const int k) const {{ {over % 'k'} }}\nint C::less(int k) {{ {under % 'k'} }}\n"
+    free = f"static int word_of(int i) {{ {over % 'i'} }}\nint less(int i) {{ {under % 'i'} }}\n"
+    assert repeated_bodies({"a.h": inside, "c.cpp": outside}) == [("a.h", 5, "A::word"), ("c.cpp", 1, "C::D::word_of")]
+    # A free function is compared at any length, but not with a short member.
+    assert repeated_bodies({"a.h": inside, "f.cpp": free}) == [("a.h", 5, "A::word"), ("f.cpp", 1, "word_of")]
+    assert repeated_bodies({"a.h": inside, "b.h": inside.replace("seven", "eight")}) == []
+    # Constructors with initialisers, destructors, operators, nested classes, templates.
+    end = "if (hwnd_ && !modal_) { DestroyWindow(hwnd_); hwnd_ = nullptr; }"
+    classes = ("template <class T>\nstruct S : B {\n    enum class E { a, b }; private:\n"
+               "    struct In { int a = 0; ~In() { END } };\n    explicit S(int x) : B(x), v_{x}, w_(2) { END }\n"
+               "    bool operator==(const S& o) const { END }\n    template <class U> void f(U u = {}) noexcept { END }\n"
+               "    int z() { return 0; }\n};\nvoid g() { END }\n").replace("END", end)
+    assert [(line, name) for line, name, _body in function_bodies(classes)] == [
+        (4, "S::In::~In"), (5, "S::S"), (6, "S::operator=="), (7, "S::f"), (10, "g")]
+    assert len(repeated_bodies({"s.h": classes, "t.cpp": f"S::~S()\n{{\n    {end}\n}}\n"})) == 6
 
 
 # The Win32 layer by name: src/app/, src/platform/, *_win32.*, gdi_*.*, *_gdi.* and the hooks files.
@@ -236,7 +302,9 @@ def test_only_the_one_line_stubs_of_a_host_part_are_left_out():
 def test_no_function_body_is_defined_in_two_files():
     files = {name: without_host_stubs(name, (REPO_ROOT / name).read_text(encoding="utf-8")) for name in code_files()}
     read = {(f, name) for f, text in files.items() for _line, name, _body in function_bodies(text)}
-    assert {("src/base/arith16.h", "lo16"), ("src/world/pilot_guards.h", "ship_or_zero")} <= read
+    assert {("src/base/arith16.h", "lo16"), ("src/world/pilot_guards.h", "ship_or_zero"),
+            ("src/dialogs/template_dialog_win32.cpp", "TemplateDialog::~TemplateDialog"),
+            ("src/hud/hud_host_win32.cpp", "AppHost::ship"), ("src/formats/bytes.h", "Reader::u16")} <= read
     check(repeated_bodies(files), REPEATED_BODIES_ALLOWED,
           "a function body defined in two files; give it one home in a shared header")
 

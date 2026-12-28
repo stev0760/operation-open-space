@@ -22,10 +22,9 @@
 #include <string>
 #include <vector>
 
-#include "base/dialog_door.h"
 #include "dialogs/preview.h"
 #include "dialogs/rules.h"
-#include "platform/handles_win32.h"
+#include "dialogs/template_dialog_win32.h"
 
 namespace is::assets {
 class AssetStore;
@@ -81,23 +80,11 @@ struct Env {
     std::function<std::uint32_t()> current_time;
 };
 
-// The INI writes of the dialogs, in order, as they happened (for the logs and the tests).
-using WriteLog = std::vector<IniWrite>;
-
-class Dialog : public ModalDialog {
+class Dialog : public TemplateDialog {
 public:
-    Dialog(Env& env, std::uint16_t template_id) : env_(env), template_(template_id) {}
-    ~Dialog() override;
-    Dialog(const Dialog&) = delete;
-    Dialog& operator=(const Dialog&) = delete;
+    Dialog(Env& env, std::uint16_t template_id) : TemplateDialog(template_id), env_(env) {}
 
     std::uint16_t template_id() const { return template_; }
-    int dialog_id() const override { return template_; }
-    HWND hwnd() const { return hwnd_; }
-    // The EndDialog result, and whether the procedure ended the dialog.
-    int result() const override { return result_; }
-    bool ended() const override { return ended_; }
-    const WriteLog& writes() const { return writes_; }
 
     // DialogBoxIndirectParam with the template; returns the result (-1 when it cannot open).
     // Only a DialogDoor calls it: everything else opens a dialog with run_through.
@@ -138,10 +125,6 @@ protected:
         return false;
     }
 
-    void end(int result);
-    // seg10:0x602a(hDlg, 0): the bold font to push buttons, the normal one to the rest, and
-    // every child shown.
-    void set_fonts();
     void bold(int id);
     // The MoveWindow centring of every procedure, from the window rectangle taken at init.
     void centre();
@@ -150,12 +133,8 @@ protected:
     void size_combo(int id, int height);
     // STM_SETICON of the GAME icon on the SS_ICON control 591.
     void set_icon();
-    void set_text(int id, const std::string& cp1252);
     std::string text(int id, int max_chars) const;
-    void add(int id, const std::string& cp1252);  // CB_ADDSTRING
     int find(int id, const std::string& cp1252);  // CB_FINDSTRING(-1, ...)
-    void select(int id, int index);
-    int selection(int id) const;
     std::string selected_text(int id) const;
     void write(const std::string& key, const std::string& value);
     std::string ini_string(const std::string& key, const std::string& def, std::size_t nsize);
@@ -171,19 +150,9 @@ protected:
     HWND preview(int x, int y, int w, int h);
 
     Env& env_;
-    std::uint16_t template_;
-    HWND hwnd_ = nullptr;
     RECT start_rect_{};
-    // seg9:0x29c0's two fonts, made at WM_INITDIALOG and given to the controls with WM_SETFONT:
-    // owned here, so they outlive the controls (~Dialog destroys a modeless window first; a
-    // modal one is gone when run_modal returns).
-    platform::UniqueFont normal_, bold_;
     // The slot-0 bitmap (ISPACE.DLL DGROUP:0x157c[0] in DGROUP:0x1588[0]).
     std::optional<ShipBitmap> slot_;
-    int result_ = 0;
-    bool ended_ = false;
-    bool modal_ = false;
-    WriteLog writes_;
 };
 
 // The saved games of <LocalPath>GAMES\*.SAV in find order (attribute 1: files, not

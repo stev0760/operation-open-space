@@ -10,9 +10,8 @@
 #include <string>
 #include <vector>
 
-#include "base/dialog_door.h"
 #include "dialogs/audio_options.h"
-#include "platform/handles_win32.h"
+#include "dialogs/template_dialog_win32.h"
 
 namespace is::assets {
 class AssetStore;
@@ -69,48 +68,26 @@ struct OptionsSession {
 // Reads the settings from the INI, as the INI reader does.
 void load_live_settings(OptionsSession& session, const settings::IniFile& ini);
 
-class OptionsDialogBase : public ModalDialog {
+class OptionsDialogBase : public TemplateDialog {
 public:
     OptionsDialogBase(OptionsEnv& env, OptionsSession& session, std::uint16_t id)
-        : env_(env), session_(session), template_(id) {}
-    ~OptionsDialogBase() override;
-    OptionsDialogBase(const OptionsDialogBase&) = delete;
-    OptionsDialogBase& operator=(const OptionsDialogBase&) = delete;
+        : TemplateDialog(id), env_(env), session_(session) {}
 
-    int dialog_id() const override { return template_; }
     int run_modal() override;  // only a DialogDoor calls it, as Dialog's
     HWND create_modeless();  // the tests
     void* open_modeless() override { return create_modeless(); }
-    HWND hwnd() const { return hwnd_; }
-    int result() const override { return result_; }
-    bool ended() const override { return ended_; }
-    const std::vector<IniWrite>& writes() const { return writes_; }
     INT_PTR handle(HWND h, UINT msg, WPARAM w, LPARAM l);
 
 protected:
     virtual void init() = 0;
     virtual void command(int id) = 0;
     virtual void hscroll(int id, int code, int pos) = 0;
-    void end(int r);
     void write(const IniWrite& w);
     void enable(int id, bool on);
-    void add(int id, const std::string& cp1252);
-    void select(int id, int index);
-    int selection(int id) const;
-    void set_text(int id, const std::string& cp1252);
     std::string lang(int id) const { return env_.lang ? env_.lang(id) : std::string(); }
 
     OptionsEnv& env_;
     OptionsSession& session_;
-    std::uint16_t template_;
-    HWND hwnd_ = nullptr;
-    // The two fonts of WM_INITDIALOG, given to the controls: owned here, so they outlive the
-    // controls (as Dialog's).
-    platform::UniqueFont normal_, bold_;
-    bool modal_ = false;
-    bool ended_ = false;
-    int result_ = 0;
-    std::vector<IniWrite> writes_;
 };
 
 // Audio Options #999 (ordinal 38, ISPACE.DLL seg9:0x2f30).

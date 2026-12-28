@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "formats/find_resource.h"
+
 namespace is::fmt {
 
 NeModule::NeModule(std::vector<std::uint8_t> bytes) : bytes_(std::move(bytes)) {
@@ -51,9 +53,7 @@ NeModule::NeModule(std::vector<std::uint8_t> bytes) : bytes_(std::move(bytes)) {
 NeModule NeModule::load(const std::filesystem::path& path) { return NeModule(read_file(path)); }
 
 const NeResource* NeModule::find(std::uint16_t type, std::uint16_t id) const {
-    for (const auto& e : res_)
-        if (e.type == type && e.type_name.empty() && e.name.empty() && e.id == id) return &e;
-    return nullptr;
+    return find_resource(res_, type, id);
 }
 
 const NeResource* NeModule::find(std::uint16_t type, const std::string& name) const {

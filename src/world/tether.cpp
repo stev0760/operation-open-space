@@ -89,7 +89,7 @@ void roll(LinkSlot& l) {
 // PatBlt(DGROUP:0x13dc, scr_x, scr_y, size, size, BLACKNESS) of a hook record, the ROP pushed
 // as high word 0, low word 0x42 [BYTES seg11:0x9d6e seg11:0x9d70 seg12:0x3554 seg12:0x3556].
 void black_square(TetherCtx& c, const ObjectRecord& h) {
-    if (Blitter* out = c.h.blitter()) out->pat_blt(kDcWindow, h.scr_x, h.scr_y, h.size, h.size, kBlackness);
+    erase_window(c.h.blitter(), h.scr_x, h.scr_y, h.size, h.size);
 }
 ShipRecord& ship_of(TetherCtx& c, int i) { return ship_at(c.w, i); }
 

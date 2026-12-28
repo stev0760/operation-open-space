@@ -7,6 +7,7 @@
 #include "gfx/font_win32.h"
 #include "gfx/present_win32.h"
 #include "platform/handles_win32.h"
+#include "platform/text_win32.h"
 
 namespace is::gfx {
 
@@ -42,6 +43,15 @@ ImagePtr logo_strip(Gfx& g) {
     put(gap * 6 + 200, 4);
     for (int k = 0; k < 4; ++k) put((gap + c) * (k + 10) + gap, k + 5);
     return strip;
+}
+
+int text_extent(HDC dc, HFONT font, const std::string& cp1252) {
+    if (!dc || cp1252.empty()) return 0;
+    const platform::SelectGuard selected(dc, font);
+    const std::wstring w = platform::widen(cp1252);
+    SIZE sz{};
+    GetTextExtentPoint32W(dc, w.c_str(), static_cast<int>(w.size()), &sz);
+    return sz.cx;
 }
 
 void font_text(Gfx& g, int font, int align, std::uint32_t colour, int x, int y, const std::string& text) {

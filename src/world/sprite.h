@@ -184,6 +184,11 @@ public:
 // [DESIGN ADR 0013 decision 1]. Null when there is none (host tests set their own).
 Blitter* wave_blitter(const World& w);
 void set_wave_blitter(World& w, Blitter* b);
+// PatBlt(DGROUP:0x13dc, x, y, w, h, BLACKNESS), the erase of a picture on the window; nothing
+// without a Blitter.
+inline void erase_window(Blitter* out, int x, int y, int w, int h) {
+    if (out) out->pat_blt(kDcWindow, x, y, w, h, kBlackness);
+}
 
 // One recorded call (RecordingBlitter). Unused fields stay 0.
 struct BlitCall {

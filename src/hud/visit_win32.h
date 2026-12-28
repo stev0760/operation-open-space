@@ -19,7 +19,6 @@
 #ifdef _WIN32
 #include <windows.h>
 
-#include <array>
 #include <functional>
 #include <optional>
 #include <string>
@@ -144,7 +143,6 @@ private:
     void build_ship();  // seg15:0x20ca
     void two_frames();  // seg15:0x1eac
     void build_pad(const world::VisitLayout& l);  // seg15:0x3590's greys and seg15:0x482e
-    void free_frames();  // DGROUP:0x3ccc / 0x3cce
 
     std::function<gfx::Gfx*()> gfx_;
     std::function<GdiCanvas*()> canvas_;
@@ -159,12 +157,7 @@ private:
     int sz_ = 0;               // seg15:0x20ca's sz
     gfx::ImagePtr pad_;        // DGROUP:0x92a8 in DGROUP:0x92b6
     gfx::PadGeometry pad_geo_;
-    gfx::ImagePtr frames_;     // DGROUP:0x3ccc in DGROUP:0x3cdc: the jet's 16 or the descent's 2
-    gfx::ImagePtr frames_mask_;  // DGROUP:0x3cce in DGROUP:0x3cde
-    struct Frame {
-        int w = 0, h = 0, y = 0;  // DGROUP:0x3d08 + 4i, DGROUP:0x3d0a + 4i, DGROUP:0x3ce8 + 2i
-    };
-    std::array<Frame, 16> tab_{};
+    gfx::ShipFrames frames_;   // DGROUP:0x3ccc: the jet's 16 or the descent's 2
     gfx::ImagePtr work_;       // DGROUP:0x92ac in DGROUP:0x92b8 (seg15:0x3bfa)
     // seg15:0x3caa's words [BYTES seg15:0x3cc6-0x3d5a].
     struct Jet {

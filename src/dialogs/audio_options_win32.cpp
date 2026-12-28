@@ -46,14 +46,6 @@ void load_live_settings(OptionsSession& session, const settings::IniFile& ini) {
 
 // ---- the common part of both procedures
 
-// The fonts (members) go after this body, so after the window and the controls that hold them.
-OptionsDialogBase::~OptionsDialogBase() {
-    if (hwnd_ && IsWindow(hwnd_) && !modal_) {
-        SetWindowLongPtrW(hwnd_, DWLP_USER, 0);
-        DestroyWindow(hwnd_);
-    }
-}
-
 int OptionsDialogBase::run_modal() {
     if (!env_.store) return -1;
     std::vector<std::uint8_t> t;
@@ -84,17 +76,8 @@ INT_PTR OptionsDialogBase::handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
     switch (msg) {
     case WM_INITDIALOG:
         hwnd_ = h;
-        // ISPACE.DLL seg9:0x29c0's two fonts, then seg10:0x602a(hDlg, 0) (as dialogs_win32.cpp).
-        normal_ = platform::UniqueFont(CreateFontW(14, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
-        bold_ = platform::UniqueFont(CreateFontW(14, 6, 0, 0, 730, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
-        for (HWND c = GetWindow(h, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
-            const auto style = static_cast<std::uint32_t>(GetWindowLongW(c, GWL_STYLE));
-            SendMessageW(c, WM_SETFONT,
-                         reinterpret_cast<WPARAM>(bold_child(platform::window_class_name(c), style) ? bold_.get()
-                                                                                                    : normal_.get()),
-                         TRUE);
-            ShowWindow(c, SW_SHOW);
-        }
+        make_fonts();
+        set_fonts();
         init();
         return FALSE;  // both procedures set the focus themselves or leave it
     case WM_COMMAND:
@@ -110,12 +93,6 @@ INT_PTR OptionsDialogBase::handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
     return FALSE;
 }
 
-void OptionsDialogBase::end(int r) {
-    result_ = r;
-    ended_ = true;
-    if (modal_) EndDialog(hwnd_, r);
-}
-
 void OptionsDialogBase::write(const IniWrite& w) {
     writes_.push_back(w);
     if (!env_.ini) return;
@@ -125,23 +102,6 @@ void OptionsDialogBase::write(const IniWrite& w) {
 
 void OptionsDialogBase::enable(int id, bool on) {
     if (HWND c = GetDlgItem(hwnd_, id)) EnableWindow(c, on ? TRUE : FALSE);
-}
-
-void OptionsDialogBase::add(int id, const std::string& s) {
-    SendDlgItemMessageW(hwnd_, id, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(platform::widen(s).c_str()));
-}
-
-void OptionsDialogBase::select(int id, int index) {
-    SendDlgItemMessageW(hwnd_, id, CB_SETCURSEL, static_cast<WPARAM>(index), 0);
-}
-
-int OptionsDialogBase::selection(int id) const {
-    if (!GetDlgItem(hwnd_, id)) return 0;
-    return static_cast<int>(SendDlgItemMessageW(hwnd_, id, CB_GETCURSEL, 0, 0));
-}
-
-void OptionsDialogBase::set_text(int id, const std::string& s) {
-    SetDlgItemTextW(hwnd_, id, platform::widen(s).c_str());
 }
 
 // ---- Audio Options #999

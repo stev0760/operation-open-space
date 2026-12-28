@@ -19,7 +19,7 @@ std::int16_t raw_gap(int h) { return (h & 1) != 0 ? std::int16_t{5} : std::int16
 }  // namespace
 
 void WildcardHost::erase(World& world, int x, int y, int w, int h) {
-    if (Blitter* out = wave_blitter(world)) out->pat_blt(kDcWindow, x, y, w, h, kBlackness);
+    erase_window(wave_blitter(world), x, y, w, h);
 }
 
 std::int16_t WildcardHost::fruit_image(int id) {

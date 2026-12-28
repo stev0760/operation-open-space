@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/index.h"
 #include "formats/dib.h"
 
 namespace is::dialogs {
@@ -21,9 +22,9 @@ struct Image {
     Image(int width, int height, std::uint32_t fill = 0)
         : w(width), h(height), px(static_cast<std::size_t>(width) * height, fill) {}
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
-    std::uint32_t at(int x, int y) const { return px[static_cast<std::size_t>(y) * w + x]; }
+    std::uint32_t at(int x, int y) const { return px[pixel_ix(x, y, w)]; }
     void set(int x, int y, std::uint32_t c) {
-        if (inside(x, y)) px[static_cast<std::size_t>(y) * w + x] = c;
+        if (inside(x, y)) px[pixel_ix(x, y, w)] = c;
     }
     void fill(int x0, int y0, int x1, int y1, std::uint32_t c);  // [x0, x1) × [y0, y1)
 };
@@ -64,7 +65,7 @@ struct Logo {
     Image image;
     std::vector<std::uint8_t> mask;  // 1 = white
     int w = 0, h = 0;
-    bool white(int x, int y) const { return mask[static_cast<std::size_t>(y) * w + x] != 0; }
+    bool white(int x, int y) const { return mask[pixel_ix(x, y, w)] != 0; }
 };
 Logo order_logo(const fmt::Dib& graphic300);
 // FloodFill(x, y, crColor 0) with a black brush on the mask: the white region around (x, y),

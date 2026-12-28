@@ -131,7 +131,7 @@ void repaint_slot(HWND dialog, const ShipBitmap* slot) {
 }
 
 // The dialog that made a LevClass window (Dialog::preview makes them all), from the parent's
-// DWLP_USER, where dialog_proc keeps it; null once ~Dialog has cleared that.
+// DWLP_USER, where dialog_proc keeps it; null once ~TemplateDialog has cleared that.
 Dialog* dialog_of(HWND lev) { return reinterpret_cast<Dialog*>(GetWindowLongPtrW(GetParent(lev), DWLP_USER)); }
 
 // ISPACE.DLL seg10:0x309c, the LevClass procedure (ordinal 21).
@@ -258,14 +258,6 @@ std::vector<std::string> list_saves(const std::filesystem::path& local_path) {
 
 // ---------------------------------------------------------------- Dialog
 
-// The fonts (members) go after this body, so after the window and the controls that hold them.
-Dialog::~Dialog() {
-    if (hwnd_ && IsWindow(hwnd_) && !modal_) {
-        SetWindowLongPtrW(hwnd_, DWLP_USER, 0);  // no dispatch into a half-destroyed object
-        DestroyWindow(hwnd_);
-    }
-}
-
 int Dialog::run_modal() {
     if (!env_.store) return -1;
     std::vector<std::uint8_t> t;
@@ -307,10 +299,7 @@ INT_PTR Dialog::handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
     case WM_INITDIALOG:
         hwnd_ = h;
         GetWindowRect(h, &start_rect_);  // taken at init start [BYTES ISPACE.DLL seg10:0x172d]
-        // seg9:0x29c0: CreateFont(14, 6, 0, 0, weight, 0, 0, 0, 0, 0, 0, 2, 0x22, "Arial") with
-        // weights 0 and 730 [BYTES ISPACE.DLL seg9:0x29e8 seg9:0x2a0f].
-        normal_ = platform::UniqueFont(CreateFontW(14, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
-        bold_ = platform::UniqueFont(CreateFontW(14, 6, 0, 0, 730, 0, 0, 0, 0, 0, 0, 2, 0x22, L"Arial"));
+        make_fonts();
         init();
         return FALSE;  // every procedure sets the focus itself
     case WM_COMMAND:
@@ -321,23 +310,6 @@ INT_PTR Dialog::handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
     INT_PTR r = FALSE;
     if (message(msg, w, l, r)) return r;
     return FALSE;
-}
-
-void Dialog::end(int result) {
-    result_ = result;
-    ended_ = true;
-    if (modal_) EndDialog(hwnd_, result);
-}
-
-void Dialog::set_fonts() {  // ISPACE.DLL seg10:0x602a(hDlg, 0)
-    for (HWND c = GetWindow(hwnd_, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
-        const auto style = static_cast<std::uint32_t>(GetWindowLongW(c, GWL_STYLE));
-        SendMessageW(c, WM_SETFONT,
-                     reinterpret_cast<WPARAM>(bold_child(platform::window_class_name(c), style) ? bold_.get()
-                                                                                                : normal_.get()),
-                     TRUE);
-        ShowWindow(c, SW_SHOW);
-    }
 }
 
 void Dialog::bold(int id) {
@@ -372,10 +344,6 @@ void Dialog::set_icon() {
     SendDlgItemMessageW(hwnd_, 591, STM_SETICON, reinterpret_cast<WPARAM>(env_.game_icon), 0);
 }
 
-void Dialog::set_text(int id, const std::string& s) {
-    SetDlgItemTextW(hwnd_, id, platform::widen(s).c_str());
-}
-
 std::string Dialog::text(int id, int max_chars) const {
     std::wstring buf(static_cast<std::size_t>(max_chars) + 1, L'\0');
     const int n = GetDlgItemTextW(hwnd_, id, buf.data(), max_chars + 1);
@@ -383,23 +351,9 @@ std::string Dialog::text(int id, int max_chars) const {
     return platform::narrow(buf);
 }
 
-void Dialog::add(int id, const std::string& s) {
-    SendDlgItemMessageW(hwnd_, id, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(platform::widen(s).c_str()));
-}
-
 int Dialog::find(int id, const std::string& s) {
     return static_cast<int>(SendDlgItemMessageW(hwnd_, id, CB_FINDSTRING, static_cast<WPARAM>(-1),
                                                 reinterpret_cast<LPARAM>(platform::widen(s).c_str())));
-}
-
-void Dialog::select(int id, int index) {
-    SendDlgItemMessageW(hwnd_, id, CB_SETCURSEL, static_cast<WPARAM>(index), 0);
-}
-
-int Dialog::selection(int id) const {
-    // A missing control answers 0, as SendDlgItemMessage to no window does.
-    if (!GetDlgItem(hwnd_, id)) return 0;
-    return static_cast<int>(SendDlgItemMessageW(hwnd_, id, CB_GETCURSEL, 0, 0));
 }
 
 std::string Dialog::selected_text(int id) const {

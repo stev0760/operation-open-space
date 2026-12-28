@@ -14,7 +14,8 @@
 
 namespace is::hud {
 
-// What other modules provide. An empty slot gives hud::Host's default.
+// What other modules provide. For an empty slot its reader in the program's hosts (hud_host_win32.cpp,
+// message_host_win32.cpp) answers, from the World where the World holds the word.
 struct Links {
     // The wave's flags (the set-up's and the world's).
     std::function<bool()> race;        // DGROUP:0x94e
@@ -29,32 +30,28 @@ struct Links {
     std::function<std::uint32_t()> score;       // DGROUP:0x1e58
     std::function<bool()> score_alt;            // DGROUP:0x951c
     std::function<bool()> god_mode;             // DGROUP:0x104c
-    std::function<std::uint32_t()> wave_ticks;  // DGROUP:0x1e68
     std::function<ShipView(int)> ship;
     std::function<WeaponView()> weapon;
     std::function<void(int, int)> message;      // seg3:0x6ec(ship, 7, 0, id)
-    std::function<int()> frame_rate_set;        // DGROUP:0x59c
-    std::function<int()> frame_rate_actual;     // DGROUP:0x59a
     // The target and message displays.
-    std::function<int(int, int)> attitude;      // seg13:0x2688
-    std::function<bool(int, int)> target_ok;    // seg3:0x0
-    std::function<int(int, int)> target_kind;   // seg13:0x371c
-    std::function<void()> bump_bad_index;       // DGROUP:0x9498
     std::function<std::string()> target_title, target_name, target_affiliation, message_sender, message_line1,
         message_line2;  // DGROUP:0x9628, 0x8718, 0x960a, 0x8740, 0x8768, 0x87b8
     std::function<bool(int, int, CellInputs&)> cell;  // seg13:0x5a6a's record fields
-    std::function<int()> game_mode;                   // DGROUP:0x9320
-    std::function<void(Canvas&)> draw_race;         // seg11:0x41bc(hdc, 1, 1)
+    // seg11:0x41bc(hdc, 1, 1), the race display in the target display's place: unported, so no part
+    // fills the slot; empty: nothing is drawn [OPEN M6].
+    std::function<void(Canvas&)> draw_race;
     std::function<int()> player_target_pool, player_target_rec;  // ship +0x3e, +0x40
     std::function<int()> next_target;                          // seg13:0x2206
     std::function<void(int, int, int)> set_target;             // seg3:0xf4
-    std::function<Point(int, int)> screen_point;
-    std::function<Point()> player_point;
     std::function<int(int, int)> direction16;                  // seg8:0x19b0
     std::function<int(int)> in_use;                            // DGROUP:0x9406
     std::function<int(int, int, int, int)> distance;           // seg8:0x285a
     std::function<bool(int)> targetable_hazard;                   // DGROUP:0x3d6c / 0x3d5a
-    std::function<int()> ships_in_use;                         // DGROUP:0x9422
+    // DGROUP:0x9422, the ship pool's in-use count, which bounds seg3:0x45a's step to the next record
+    // for a target in a pool above 14 [BYTES seg3:0x574]. Those pools are the Inner Demon's (world/records.h
+    // kInnerDemonFirstPool), which is unported, so no part fills the slot; empty: 0, which leaves that
+    // step out [OPEN M6].
+    std::function<int()> ships_in_use;
     std::function<bool()> watch_window;                        // DGROUP:0x95fc
     std::function<void()> draw_mark2;
     // The state-1 screen of seg11:0x15b9 and the radar.
@@ -80,9 +77,6 @@ struct Links {
     // The capture's words for message 0x55 / 0x56: DGROUP:0x9604 (the value in hundredths) and
     // DGROUP:0x9602 (the defenders); empty: 0.
     std::function<int()> capture_value, capture_defenders;
-    // seg13:0x218a(design word DGROUP:0x970a of ship rec): the team name of message 0x6f (M5);
-    // empty: "" [OPEN].
-    std::function<std::string(int ship)> team_name;
     // seg13:0x5f49's data of a shattered icon, written by the shatter seg7:0x2768: the fragment
     // index byte DGROUP:0x57c3 + 0x23·rec + i and the fragment's icon word DGROUP:0x6038 + 2k;
     // empty: -1 (the quarter is blacked) [OPEN].

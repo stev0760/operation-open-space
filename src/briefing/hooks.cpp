@@ -12,13 +12,13 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
 #include "app/app.h"
 #include "app/game_ini.h"
 #include "app/store_string.h"
+#include "app/todo_once.h"
 #include "base/ascii.h"
 #include "base/calendar.h"
 #include "base/clock.h"
@@ -55,7 +55,7 @@ public:
     // seg11:0xb09c(on, ship) of phase 11 on the program's World (src/world/hooks.h).
     void flame(int on, int ship) override { world::briefing_flame(world::current(), on, ship); }
     void todo(const std::string& what, const char* address) override {
-        if (todos_.insert(what + address).second) app::log_todo(what, address);
+        todos_(what, address);
     }
     std::vector<std::uint8_t> page(int id) override {
         try {
@@ -72,7 +72,7 @@ public:
     }
 
 private:
-    std::set<std::string> todos_;
+    app::TodoOncePerSite todos_;
 };
 
 void todo_once(const std::string& what, const char* address) {
@@ -279,8 +279,7 @@ void state1_setup(shell::GameState&) {
     // around this part.
     // DGROUP:0x380c: INI ThePlayer (default "", 12 bytes) outside the demo [BYTES seg10:0x8c];
     // the port has no demo yet.
-    const std::string player =
-        g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
+    const std::string player = app::ini_pilot();
     const shell::Tick start = app::now_tick();  // GetCurrentTime + 2000 [BYTES seg10:0x91]
     // The greeting seg15:0x6640: seg10:0x744c(0x6e) plays 0x69 and 0x6e, then
     // seg10:0x754a(0x6f, W/2, H/2 - 240, 4) [BYTES seg15:0x6650 seg15:0x666f].
@@ -368,7 +367,7 @@ DebriefInputs debrief_inputs(const world::World& w) {
         in.dir_state = d.byte(nav::kDirState);
     }
     // DGROUP:0x380c: INI ThePlayer, as the state-1 set-up reads it [BYTES seg10:0x8c].
-    in.pilot = g.ini ? g.ini->get_string(settings::kGameSection, "ThePlayer", "", 12) : std::string();
+    in.pilot = app::ini_pilot();
     in.seconds = w.seconds;                  // DGROUP:0x934e
     in.player = w.player;
     if (w.player >= 0 && w.player < world::kShipCount) {

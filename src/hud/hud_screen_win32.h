@@ -47,7 +47,7 @@ struct PlayerDesign {
     fmt::BodyRecord body;
 };
 
-// hud::Host for the program: the shell's globals from app::g, the rest through links(). The
+// hud::Host for the program: the shell's globals from app::g, the rest from the World and links(). The
 // bodies are in hud_host_win32.cpp.
 class AppHost final : public Host {
 public:

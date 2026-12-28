@@ -20,6 +20,7 @@
 #include <functional>
 #include <vector>
 
+#include "base/index.h"
 #include "formats/dib.h"
 #include "gfx/palette.h"
 
@@ -100,7 +101,7 @@ struct ShipSheet {
     int rows = 0;    // R, the rendered rows
     int dirs = 0;    // N, DGROUP:0x1ccc
     std::vector<std::int16_t> px;
-    std::int16_t at(int x, int y) const { return px[static_cast<std::size_t>(y) * width + x]; }
+    std::int16_t at(int x, int y) const { return px[pixel_ix(x, y, width)]; }
     // The cell of heading d in row r, as seg7:0x1208 picks it: x = d (h + g) + g,
     // y = r (h + g) + g, all << s [BYTES ISPACE.DLL seg6:0x5434-0x5474].
     int cell_x(int d) const { return (d * (cell + gap) + gap) << scale; }

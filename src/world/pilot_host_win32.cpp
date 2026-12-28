@@ -167,8 +167,6 @@ public:
         c.damage_dealt = c.damage_taken = 0;
     }
     std::int16_t weapon_word(int w, int off) override { return missile_state(current()).words.word(w, off); }  // DGROUP:0x2f54
-    // DGROUP:0x52fe + 0x24·k + off, the defender entry from its base (defenders.h).
-    std::int16_t defender_word(const World& w, int k, int off) override { return defender_table(w).at(k).word_b(off); }
     // DGROUP:0x9146 and the bytes DGROUP:0x507c / 0x50e0 of the last visibility pass.
     int visible_count() override {
         const VisibilityGlobals* v = last_visibility(current());
