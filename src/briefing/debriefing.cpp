@@ -279,6 +279,15 @@ void Debriefing::start(const Setup& s, std::string text) {
     loaded_ = false;  // DGROUP:0x6078 = 0: the briefing's last phase freed it (s1-end.md 4a.2)
 }
 
+void draw_debrief_box(Canvas& c, const DebriefBox& b) {
+    // [BYTES seg9:0x6e7b-0x6e8d]
+    draw_bevel(c, b.frame.width, b.frame.l, b.frame.t, b.frame.r, b.frame.b);
+    // [BYTES seg9:0x6e95-0x6ead]
+    draw_bevel(c, b.title_bar.width, b.title_bar.l, b.title_bar.t, b.title_bar.r, b.title_bar.b);
+    draw_label(c, b.title);  // [BYTES seg9:0x6eb5-0x6eec]
+    draw_label(c, b.esc);    // [BYTES seg9:0x6ef2-0x6f22]
+}
+
 void Debriefing::frame(shell::GameState& s, int arg) {
     // 1. Not in the demo, not while now = DGROUP:0x1e70 [BYTES seg9:0x6e00 seg9:0x6e10].
     if (!setup_.player_game || s.now() == s.deadlines().debrief_next) return;
@@ -287,11 +296,7 @@ void Debriefing::frame(shell::GameState& s, int arg) {
     if (just_made) {  // [BYTES seg9:0x6e15-0x6e21]
         box_ = debrief_box(setup_.W, setup_.H, setup_.wave,
                            [this](int id) { return h_.lang(id); });
-        draw_bevel(c_, box_.frame.width, box_.frame.l, box_.frame.t, box_.frame.r, box_.frame.b);
-        draw_bevel(c_, box_.title_bar.width, box_.title_bar.l, box_.title_bar.t, box_.title_bar.r,
-                   box_.title_bar.b);
-        draw_label(c_, box_.title);
-        draw_label(c_, box_.esc);
+        draw_debrief_box(c_, box_);
         // The box's inside is not filled: it is seg9:0x6cc4's black [BYTES seg9:0x6d7a].
         c_.clip(true, box_.clip_l, box_.clip_t, box_.clip_r, box_.clip_b);  // [BYTES seg9:0x6f73]
         typer_.set_origin(box_.ox, box_.oy, box_.R);  // DGROUP:0x6088 = R, the wrap edge

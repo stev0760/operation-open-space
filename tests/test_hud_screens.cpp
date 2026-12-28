@@ -136,7 +136,7 @@ TEST_CASE("hud screens: the message display draws the ambulance's logo cell") {
 TEST_CASE("hud screens: the debriefing box at 1024 x 768") {
     BCanvas c;
     const is::briefing::DebriefBox b = is::briefing::debrief_box(1024, 768, 1, lang);
-    draw_debrief_box(c, b);
+    is::briefing::draw_debrief_box(c, b);
     // The two bevels and the title texts with their white copies [ORACLE core-0001]
     // (43-debriefing.png: the box at 216,196-808,564).
     int texts = 0;

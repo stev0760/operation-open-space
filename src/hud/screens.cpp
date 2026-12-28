@@ -1,19 +1,9 @@
-// The debriefing box and the GAME OVER screen (screens.h). M4 stage 1, track SCREENS.
+// The debriefing's blackout and the GAME OVER screen (screens.h). M4 stage 1, track SCREENS.
 #include "hud/screens.h"
 
 #include <algorithm>
 
 namespace is::hud {
-
-void draw_debrief_box(briefing::Canvas& c, const briefing::DebriefBox& b) {
-    // [BYTES seg9:0x6e7b-0x6e8d]
-    briefing::draw_bevel(c, b.frame.width, b.frame.l, b.frame.t, b.frame.r, b.frame.b);
-    // [BYTES seg9:0x6e95-0x6ead]
-    briefing::draw_bevel(c, b.title_bar.width, b.title_bar.l, b.title_bar.t, b.title_bar.r,
-                         b.title_bar.b);
-    briefing::draw_label(c, b.title);  // [BYTES seg9:0x6eb5-0x6eec]
-    briefing::draw_label(c, b.esc);    // [BYTES seg9:0x6ef2-0x6f22]
-}
 
 void debrief_blackout(briefing::Canvas& c, int W, int H) {
     c.black(0, 0, W, H);  // [BYTES seg9:0x6d7a]

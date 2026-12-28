@@ -209,7 +209,7 @@ TEST_CASE("hud screens win32: golden: the debriefing box against core-0001") {
     is::briefing::GdiCanvas c(s.g, world);
     debrief_blackout(c, 1024, 768);
     const auto b = is::briefing::debrief_box(1024, 768, 1, [&s](int id) { return s.lang(id); });
-    draw_debrief_box(c, b);
+    is::briefing::draw_debrief_box(c, b);
     s.g.surface().flush();
     dump(s.g, "debriefing.png");
     report(s.g, "hit/43-debriefing.png",
