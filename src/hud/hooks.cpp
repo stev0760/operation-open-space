@@ -370,6 +370,9 @@ void hook_wave_states(shell::GameState::Hooks& h) {
     auto prev_enter = h.enter[shell::kWave];
     h.enter[shell::kWave] = [prev_enter](shell::GameState& s) {
         if (prev_enter) prev_enter(s);
+        // seg11:0x0 loads while its bitmap DGROUP:0x5042 is 0, so a load that failed is tried
+        // again at the next entry; the repaints between two entries do not try [DESIGN].
+        hud_screen().load_failed = false;
         ensure_loaded();
         load_wave_resources();  // the rock images and the radar (M3 s2 fixer)
     };

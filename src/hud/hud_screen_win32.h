@@ -146,7 +146,7 @@ struct HudScreen {
     std::unique_ptr<world::KeyActions> key_actions = make_key_actions();
     std::unique_ptr<ScrollBar> scroll;  // install_hud_hooks makes it
     std::unique_ptr<Hud> hud;           // install_hud_hooks makes it
-    bool load_failed = false;           // the HUD's bitmaps did not load: no second try
+    bool load_failed = false;           // the HUD's bitmaps did not load: no second try before the next wave entry
     // DGROUP:0x9524, the slot seg11:0xadf0 keeps (no other reader ported) [BYTES seg11:0xae08
     // seg11:0xae55].
     std::int16_t tab_slot = 0;
