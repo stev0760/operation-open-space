@@ -56,19 +56,9 @@ void DefaultHost::steer(int ship) {
     with_flight([&](FlightCtx& f) { steer_frame(*r.world, f, program_steer_host(), ship); });  // seg4:0xbde(i)
 }
 
-void DefaultHost::think(int ship) {
-    FlightRuntime& r = rt();
-    if (!r.world) return;
-    PilotCtx c = program_pilot_ctx(r);
-    ::is::world::think(c, ship);  // seg4:0x78(i)
-}
+void DefaultHost::think(int ship) { program_think(ship); }  // seg4:0x78(i)
 
-void DefaultHost::weapon_choice(int ship) {
-    FlightRuntime& r = rt();
-    if (!r.world) return;
-    PilotCtx c = program_pilot_ctx(r);
-    choose_weapon(c, ship);  // seg4:0x6e70(i)
-}
+void DefaultHost::weapon_choice(int ship) { program_steer_host().weapon_choice(ship); }  // seg4:0x6e70(i)
 
 std::int16_t DefaultHost::design_kind(int design) {
     const World* w = rt().world;

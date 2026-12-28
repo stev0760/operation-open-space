@@ -74,7 +74,7 @@ struct WaveDrawing {
 WaveDrawing& wave_drawing();
 
 // ---- wave_win32.cpp
-bool wave_ready();                 // the wave's Blitter and the surface are there
+bool wave_ready();            // the wave's Blitter and the surface are there
 std::int16_t enhance_word();  // DGROUP:0x8fe8, INI `Enhance`
 world::DcId strip_dc();       // DGROUP:0x3a02, the icon strip
 

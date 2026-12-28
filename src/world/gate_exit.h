@@ -3,7 +3,7 @@
 // work/analysis/m4/s1-end.md sections 1, 1b, 1c with s1-end-verify.md claims 1-18, the
 // verifier's corrections 10, 12, 13, 15 and 18 followed). Portable, no Win32.
 //
-// Wiring (the update's owner, src/world/update.cpp and flight_hooks.cpp): UpdateHost::gate_passed
+// Wiring (the update's owner, src/world/update.cpp and frame_host_win32.cpp): UpdateHost::gate_passed
 // (seg12:0x1776's call at seg12:0x1e17 / seg12:0x1e45) calls gate_exit(), and EntryHooks::vanished
 // (entry_effect.cpp finish(), after its seg7:0x1819 PatBlt) calls vanish_end().
 #pragma once

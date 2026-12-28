@@ -43,9 +43,8 @@ struct HighScoreLinks {
 };
 HighScoreLinks& high_score_links();
 
-// App holds one Program (app.h), made by App::make_parts() and alive to the program's end. It has
-// no constructor written by hand: only then does std::make_unique<Program>() zero the object
-// before its initialisers run, as a static object is.
+// App holds one Program (app.h), made by App::make_parts() and alive to the program's end. No
+// constructor written by hand (base/make_zeroed.h).
 struct Program {
     // Made by install_briefing_hooks; the machines refer to the host and the canvas above them.
     std::unique_ptr<Host> host;

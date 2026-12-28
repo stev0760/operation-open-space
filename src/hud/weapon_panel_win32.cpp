@@ -15,7 +15,7 @@
 #include "hud/gdi_canvas.h"
 #include "hud/hud.h"
 #include "hud/hud_screen_win32.h"
-#include "hud/program.h"
+#include "hud/program_win32.h"
 #include "hud/wave_win32.h"
 #include "hud/weapons.h"
 #include "shell/game_state.h"

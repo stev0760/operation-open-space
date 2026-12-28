@@ -276,8 +276,7 @@ struct WorldPartsDelete {
 };
 std::unique_ptr<WorldParts, WorldPartsDelete> make_world_parts(World& w);
 
-// No constructor written by hand, here or in WorldParts: only then does std::make_unique<World>()
-// zero the object before its initialisers run, as a static object is.
+// No constructor written by hand, here or in WorldParts (base/make_zeroed.h).
 class World {
 public:
     World() = default;

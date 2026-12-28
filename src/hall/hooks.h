@@ -12,9 +12,8 @@
 
 namespace is::hall {
 
-// App holds one Program (app.h), made by App::make_parts() and alive to the program's end. It has
-// no constructor written by hand: only then does std::make_unique<Program>() zero the object
-// before its initialisers run, as a static object is.
+// App holds one Program (app.h), made by App::make_parts() and alive to the program's end. No
+// constructor written by hand (base/make_zeroed.h).
 struct Program {
     // seg15:0x20ca's inputs for the player's ship, as the visit's (src/hud/visit_hooks.cpp
     // visit_ship_look fills this slot: binding request) [DESIGN: the slot stands for the far call

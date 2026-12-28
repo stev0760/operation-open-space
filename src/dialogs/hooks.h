@@ -41,9 +41,8 @@ struct Session {
 Session& session();
 
 // What src/dialogs keeps for the program's whole run. App holds one Program (app.h), made by
-// App::make_parts() and alive to the program's end. It has no constructor written by hand: only
-// then does std::make_unique<Program>() zero the object before its initialisers run, as a static
-// object is.
+// App::make_parts() and alive to the program's end. No constructor written by hand
+// (base/make_zeroed.h).
 struct Program {
     Session session;             // session() gives it with the World's Size
     save::SaveGlobals save;      // the words a saved game holds that no other part keeps

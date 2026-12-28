@@ -10,6 +10,7 @@
 
 #include "assets/asset_store.h"
 #include "base/guard.h"
+#include "base/make_zeroed.h"
 #include "gfx/surface.h"
 #include "nav/files.h"
 #include "nav/nav_rules.h"
@@ -169,10 +170,10 @@ RECT focus_rect(const DRAWITEMSTRUCT* d) {
 }  // namespace
 
 // What the program keeps of the window: one object for the NavWindow's whole life, which nothing
-// resets. `live` is the open window's and is made anew at each WM_CREATE; what is marked "kept"
-// outlives a close. Its constructor stays defaulted: only then does std::make_unique<State>() zero
-// the object before its initialisers run, as a static object is. The window holds its address
-// (GWLP_USERDATA) and `strings` refers to `host`, so it is not copied.
+// resets. `live` is the open window's: build() replaces its walk at each WM_CREATE and close() frees
+// its bitmaps; the walk itself stays until the next opening. What is marked "kept" outlives a close.
+// Its constructor stays defaulted (base/make_zeroed.h). The window holds its address (GWLP_USERDATA)
+// and `strings` refers to `host`, so it is not copied.
 struct NavWindow::State {
     State() = default;
     State(const State&) = delete;
@@ -848,7 +849,7 @@ std::vector<std::string> unset_inputs(const Host& h) {
     return v;
 }
 
-NavWindow::NavWindow() : state_(std::make_unique<State>()) {}
+NavWindow::NavWindow() : state_(base::make_zeroed<State>()) {}
 
 NavWindow::~NavWindow() {
     // A window that is still up, as after an exception that ended the program, stays up and loses

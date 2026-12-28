@@ -23,7 +23,7 @@
 #include "gfx/surface_win32.h"
 #include "hud/focus_win32.h"
 #include "hud/icon_column_win32.h"
-#include "hud/program.h"
+#include "hud/program_win32.h"
 #include "hud/watch_windows_win32.h"
 #include "hud/wave_win32.h"
 #include "platform/handles_win32.h"

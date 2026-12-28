@@ -10,9 +10,8 @@
 
 namespace is::desk {
 
-// App holds one Program (app.h), made by App::make_parts() and alive to the program's end. It has
-// no constructor written by hand: only then does std::make_unique<Program>() zero the object
-// before its initialisers run, as a static object is.
+// App holds one Program (app.h), made by App::make_parts() and alive to the program's end. No
+// constructor written by hand (base/make_zeroed.h).
 struct Program {
     // The program's MainShip lookup (hooks.cpp ship_art), which install_desk_hooks fills, for the
     // visit's launch canvas and seg15:0x4c76's new body (src/hud/visit_hooks.cpp) [DESIGN: the slot

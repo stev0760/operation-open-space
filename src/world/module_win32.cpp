@@ -3,6 +3,7 @@
 #ifdef _WIN32
 #include "world/module_win32.h"
 
+#include "base/make_zeroed.h"
 #include "world/flight_hooks.h"
 #include "world/flight_runtime_win32.h"
 #include "world/gate_exit.h"
@@ -14,15 +15,15 @@
 namespace is::world {
 
 WorldModule::WorldModule()
-    : world(std::make_unique<World>()),
-      setup(std::make_unique<SetupState>()),
-      wave_end_links(std::make_unique<WaveEndLinks>()),
+    : world(base::make_zeroed<World>()),
+      setup(base::make_zeroed<SetupState>()),
+      wave_end_links(base::make_zeroed<WaveEndLinks>()),
       gate_host(make_gate_host()),
       wave_end_host(make_wave_end_host()),
-      wave_links(std::make_unique<WaveLinks>()),
-      collide_links(std::make_unique<CollideLinks>()),
-      pilot_links(std::make_unique<PilotLinks>()),
-      flight(std::make_unique<FlightRuntime>()) {}
+      wave_links(base::make_zeroed<WaveLinks>()),
+      collide_links(base::make_zeroed<CollideLinks>()),
+      pilot_links(base::make_zeroed<PilotLinks>()),
+      flight(base::make_zeroed<FlightRuntime>()) {}
 
 WorldModule::~WorldModule() = default;
 

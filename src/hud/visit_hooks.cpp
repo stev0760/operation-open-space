@@ -7,7 +7,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -33,7 +32,7 @@
 #include "hud/gdi_canvas.h"
 #include "hud/hud.h"
 #include "hud/hud_screen_win32.h"
-#include "hud/program.h"
+#include "hud/program_win32.h"
 #include "hud/visit_program_win32.h"
 #include "hud/visit_win32.h"
 #include "hud/watch.h"

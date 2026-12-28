@@ -28,6 +28,7 @@
 #include "base/dialog_door.h"
 #include "base/guard.h"
 #include "base/input_state.h"
+#include "base/make_zeroed.h"
 #include "app/sound.h"
 #include "dialogs/audio_options_win32.h"
 #include "dialogs/hooks.h"
@@ -815,13 +816,13 @@ void App::make_parts() {
     sound = std::make_unique<audio::SoundSystem>();
     nav = std::make_unique<nav::NavWindow>();
     nav_parts = std::make_unique<nav::EnterParts>(*nav);
-    dialogs = std::make_unique<dialogs::Program>();
-    intro = std::make_unique<IntroPart>();
+    dialogs = base::make_zeroed<dialogs::Program>();
+    intro = base::make_zeroed<IntroPart>();
     world_module = std::make_unique<world::WorldModule>();
     hud_module = std::make_unique<hud::HudModule>();
-    briefing = std::make_unique<briefing::Program>();
-    desk = std::make_unique<desk::Program>();
-    hall = std::make_unique<hall::Program>();
+    briefing = base::make_zeroed<briefing::Program>();
+    desk = base::make_zeroed<desk::Program>();
+    hall = base::make_zeroed<hall::Program>();
 }
 
 namespace {
@@ -921,11 +922,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     } catch (const std::exception& x) {
         is::app::log(std::string("fatal: ") + x.what());
     }
-    // For the early returns and the exceptions, which leave run() before its own call: the
-    // statics' order of destruction would not keep the renderer alive for its users.
+    // For the early returns and the exceptions, which leave run() before its own call. main_wndproc
+    // then finds no renderer and answers the messages of the parts' end with Windows' defaults.
     is::app::release_renderer();
-    // After run(): every owner of run() has let go; the static ones (App's, the other
-    // directories' pools) still hold what they hold to the program's end.
+    // After run(): every owner of run() has let go; App's parts still hold what they hold to its end.
     is::app::log_gui_objects("exit");
     return code;
 }

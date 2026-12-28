@@ -4,6 +4,7 @@
 
 #include <utility>
 
+#include "base/make_zeroed.h"
 #include "world/fuel_balls.h"
 #include "world/wave_end.h"
 
@@ -12,7 +13,7 @@ namespace is::world {
 void WorldPartsDelete::operator()(WorldParts* p) const noexcept { std::default_delete<WorldParts>{}(p); }
 
 std::unique_ptr<WorldParts, WorldPartsDelete> make_world_parts(World& w) {
-    std::unique_ptr<WorldParts, WorldPartsDelete> parts(std::make_unique<WorldParts>().release());
+    std::unique_ptr<WorldParts, WorldPartsDelete> parts(base::make_zeroed<WorldParts>().release());
     ProgramHosts& hosts = parts->hosts;
     hosts.ambulance = make_ambulance_host(w);
     hosts.callin = make_callin_host(w);

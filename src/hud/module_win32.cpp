@@ -6,9 +6,10 @@
 #include <utility>
 
 #include "app/app.h"
+#include "base/make_zeroed.h"
 #include "hud/hud_screen_win32.h"
 #include "hud/icon_column_state_win32.h"
-#include "hud/program.h"
+#include "hud/program_win32.h"
 #include "hud/visit_program_win32.h"
 #include "hud/watch_windows_win32.h"
 #include "hud/wave_drawing_win32.h"
@@ -16,12 +17,12 @@
 namespace is::hud {
 
 HudModule::HudModule()
-    : program(std::make_unique<ProgramHud>()),
-      screen(std::make_unique<HudScreen>()),
-      wave(std::make_unique<WaveDrawing>()),
-      visit(std::make_unique<VisitProgram>()),
-      icon_column(std::make_unique<IconColumn>()),
-      watch(std::make_unique<WatchWindows>()) {}
+    : program(base::make_zeroed<ProgramHud>()),
+      screen(base::make_zeroed<HudScreen>()),
+      wave(base::make_zeroed<WaveDrawing>()),
+      visit(base::make_zeroed<VisitProgram>()),
+      icon_column(base::make_zeroed<IconColumn>()),
+      watch(base::make_zeroed<WatchWindows>()) {}
 
 HudModule::~HudModule() = default;
 
@@ -31,7 +32,7 @@ VisitProgram& visit_program() { return *app::g.hud_module->visit; }
 IconColumn& icon_column() { return *app::g.hud_module->icon_column; }
 WatchWindows& watch_windows_state() { return *app::g.hud_module->watch; }
 
-// ---- program.h's free functions, on the program's part
+// ---- program_win32.h's free functions, on the program's part
 
 namespace {
 ProgramHud& program_hud() { return *app::g.hud_module->program; }

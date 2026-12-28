@@ -199,10 +199,10 @@ private:
         return dialogs_.box({"midi-mapper", hwnd_, platform::widen(text), L"", MB_YESNO});
     }
 
-    HWND hwnd_;
+    HWND hwnd_ = nullptr;
     DialogDoor& dialogs_;
     std::string question_;  // string 2219, cp1252
-    const MciSeam* seam_;
+    const MciSeam* seam_ = nullptr;
     UINT device_ = 0;  // DGROUP:0x22a6: 0 at start, 0xFFFF after a close
     unsigned to_ = 0;
     bool saved_ = false;

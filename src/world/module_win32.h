@@ -19,8 +19,7 @@ struct FlightRuntime;
 
 // Made by App::make_parts() and alive to the program's end; no member is ever empty, reset or
 // replaced. It holds pointers only, so its constructor can leave no value unset. What they point to
-// has no constructor written by hand: only then does std::make_unique<T>() zero the object before
-// its initialisers run, as a static object is.
+// has no constructor written by hand (base/make_zeroed.h).
 struct WorldModule {
     WorldModule();
     ~WorldModule();

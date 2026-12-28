@@ -337,9 +337,7 @@ void ProgramCollideHost::on_destroy(int pool, int rec) {
     with_effects([&](EffectCtx& c) { call_on_destroy(c, pool, rec); });  // [BYTES seg7:0x26b1]
 }
 
-void ProgramCollideHost::destroy(int pool, int rec) {
-    with_effects([&](EffectCtx& c) { object_destroyed(c, pool, rec); });  // seg12:0x274a
-}
+void ProgramCollideHost::destroy(int pool, int rec) { destroy_object(pool, rec); }  // seg12:0x274a
 
 void ProgramCollideHost::ship_destroyed(int pool, int ship) {
     with_effects([&](EffectCtx& c) { ::is::world::ship_destroyed(c, pool, ship); });  // seg16:0x8e4

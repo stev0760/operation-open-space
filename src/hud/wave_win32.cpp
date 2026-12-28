@@ -25,7 +25,7 @@
 #include "gfx/gfx.h"
 #include "gfx/surface.h"
 #include "hud/icon_images.h"
-#include "hud/program.h"
+#include "hud/program_win32.h"
 #include "hud/radar.h"
 #include "hud/status.h"
 #include "hud/watch.h"

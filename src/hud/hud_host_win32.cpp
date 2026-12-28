@@ -20,7 +20,7 @@
 #include "hud/hud.h"
 #include "hud/hud_screen_win32.h"
 #include "hud/icon_column_win32.h"
-#include "hud/program.h"
+#include "hud/program_win32.h"
 #include "hud/target.h"
 #include "hud/watch.h"
 #include "hud/wave_win32.h"

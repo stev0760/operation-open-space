@@ -22,8 +22,8 @@
 #include "formats/bytes.h"
 #include "gfx/gfx_win32.h"
 #include "help/help.h"
-#include "hud/program.h"  // the HUD scrollbar (M3 stage 2, the HUD)
-#include "hud/watch.h"    // the Ship Watch window (M5 s4 integrate)
+#include "hud/program_win32.h"  // the HUD scrollbar (M3 stage 2, the HUD)
+#include "hud/watch.h"          // the Ship Watch window (M5 s4 integrate)
 #include "intro/intro.h"
 #include "nav/nav_win32.h"
 #include "shell/command_table.h"

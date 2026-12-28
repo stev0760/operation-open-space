@@ -21,7 +21,7 @@
 #include "hud/hud.h"
 #include "hud/hud_screen_win32.h"
 #include "hud/messages.h"
-#include "hud/program.h"
+#include "hud/program_win32.h"
 #include "hud/target.h"
 #include "hud/watch.h"
 #include "settings/settings.h"

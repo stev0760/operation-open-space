@@ -411,7 +411,7 @@ void exit_sequence() {  // seg2:0xd78, SC_CLOSE
     // 1: sounds 0x6e and 11 + rand() % 3, a 450 ms busy wait and sound 0x50 [BYTES seg2:0xdb8
     // seg2:0xdc0 seg2:0xdcf seg2:0xdda seg2:0xde6 seg2:0xdff]. The port sleeps [DESIGN].
     sound(0x6e);                               // seg10:0x744c [BYTES seg2:0xdba]
-    sound(11 + g.rng.rand() % 3);  // seg10:0x744c [BYTES seg2:0xdcf]
+    sound(11 + g.rng.rand() % 3);              // seg10:0x744c [BYTES seg2:0xdcf]
     g.doors.clock->rest(Rest::kSleep, 450);
     is::sound::play_at(0x50, 0, 0, 0);  // seg10:0x754a(0x50, 0, 0, 0) [BYTES seg2:0xdff]
     g.game.set_suspended(true);  // 2: DGROUP:0x1a = 1 [BYTES seg2:0xe07]

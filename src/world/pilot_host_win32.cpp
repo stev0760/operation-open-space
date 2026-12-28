@@ -235,12 +235,7 @@ namespace {
 // view and the launchers keep SteerHost's MissileLinks defaults.
 class ProgramSteerHost final : public SteerHost {
 public:
-    void think(int ship) override {  // seg4:0x78
-        FlightRuntime& r = rt();
-        if (!r.world) return;
-        PilotCtx c = program_pilot_ctx(r);
-        ::is::world::think(c, ship);
-    }
+    void think(int ship) override { program_think(ship); }  // seg4:0x78
     void hazard_step(int ship) override {  // seg4:0x4fc8
         FlightRuntime& r = rt();
         if (!r.world) return;
