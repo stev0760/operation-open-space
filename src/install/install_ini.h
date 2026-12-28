@@ -31,7 +31,7 @@ struct InstallIni {
     std::vector<std::string> dirs;
     // Sections [0] ... [7], keys in file order (GetPrivateProfileString(section, NULL),
     // INSTALL.EXE seg2:0x14ec).
-    std::array<std::vector<IniEntry>, kGroupCount> groups;
+    std::array<std::vector<IniEntry>, kGroupCount> groups{};
 };
 
 // INSTALL.EXE seg2:0x4a92: every character of `v` (up to its length) adds (c - '0') * w to a

@@ -69,7 +69,7 @@ TEST_CASE("effects: the fireballs of slot 10 against the core-0001 death (golden
 
     // The source squares as seg8:0x3fbe issues them for +0x00 = 1 ... 8 at Size 1.
     struct Cell {
-        int sx, side;
+        int sx = 0, side = 0;
     };
     std::vector<Cell> cells;
     {
@@ -110,8 +110,8 @@ TEST_CASE("effects: the fireballs of slot 10 against the core-0001 death (golden
     // with a few smoke pixels over them [ORACLE core-0001].
     const int kTol = 48 * 48;  // squared RGB distance for a match [DESIGN]
     struct Case {
-        const char* shot;
-        int frame;
+        const char* shot = nullptr;
+        int frame = 0;
     };
     for (const Case& cs : {Case{"death-c0705.png", 4}, Case{"death-c0707.png", 5}}) {
         const std::string shot = cs.shot;

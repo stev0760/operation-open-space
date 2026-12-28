@@ -174,7 +174,7 @@ void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, 
     if (outside(800)) dt = 0;
     if (a == b) return;  // [BYTES seg13:0x2847-0x284d]
     ShipRecord& A = ship_at(w, a);
-    std::int8_t c;
+    std::int8_t c = 0;
     if (ds < 0) {  // [BYTES seg13:0x2851-0x2876]
         if (A.goal_act == 4 && A.goal_rec == b) {
             ds = shl16(ds, 1);

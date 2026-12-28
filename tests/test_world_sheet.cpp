@@ -279,8 +279,8 @@ TEST_CASE("sheet golden: design +0x2a is the body's height, not the SHP tank byt
     // TRANSFORMER and SKY TALON: tank byte 33, body 33 high (core-0001 and core-0006's +0x20 =
     // 19 = 33 - 14) [ORACLE core-0001] [ORACLE core-0006]; NEMESIS: tank 34, body SKULL 35 high.
     struct Case {
-        const char* name;
-        int tank, height;
+        const char* name = nullptr;
+        int tank = 0, height = 0;
     };
     for (const Case& c : {Case{"TRANSFORMER", 33, 33}, Case{"SKY TALON", 33, 33}, Case{"NEMESIS", 34, 35}}) {
         const is::fmt::ShipRecord* r = ships.find(c.name);

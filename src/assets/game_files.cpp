@@ -23,7 +23,9 @@ constexpr std::pair<const char*, const char*> kRestoredExtensions[] = {
     {"in1", "INI"}, {"a1", "AD"},   {"sc1", "SCR"}, {"ex_", "EXE"},
 };
 
-Char ascii_lower(Char c) { return c >= Char('A') && c <= Char('Z') ? Char(c - 'A' + 'a') : c; }
+Char ascii_lower(Char c) {
+    return c >= static_cast<Char>('A') && c <= static_cast<Char>('Z') ? static_cast<Char>(c - 'A' + 'a') : c;
+}
 
 // name_key over UTF-16 (Windows): every letter that fmt::fold_name folds is one code unit.
 // Only the overload for the platform's native string is used.
@@ -44,7 +46,7 @@ Char ascii_lower(Char c) { return c >= Char('A') && c <= Char('Z') ? Char(c - 'A
         if ((b != 0xC3 && b != 0xC5) || i + 1 >= s.size()) continue;
         const auto t = static_cast<unsigned char>(s[i + 1]);
         if ((t & 0xC0) != 0x80) continue;
-        const char32_t c = (char32_t(b & 0x1F) << 6) | (t & 0x3F);
+        const char32_t c = (static_cast<char32_t>(b & 0x1F) << 6) | (t & 0x3F);
         const char32_t up = fmt::fold_name(c);
         s[i] = static_cast<char>(0xC0 | (up >> 6));
         s[i + 1] = static_cast<char>(0x80 | (up & 0x3F));
@@ -55,7 +57,7 @@ Char ascii_lower(Char c) { return c >= Char('A') && c <= Char('Z') ? Char(c - 'A
 // s[pos..] equals the lower-case ASCII `lower`, ignoring ASCII case.
 bool tail_equals(const Native& s, std::size_t pos, const char* lower) {
     for (; pos < s.size() && *lower; ++pos, ++lower)
-        if (ascii_lower(s[pos]) != Char(*lower)) return false;
+        if (ascii_lower(s[pos]) != static_cast<Char>(*lower)) return false;
     return pos == s.size() && !*lower;
 }
 
@@ -75,18 +77,18 @@ char stored_last_char(const fs::path& p) {
 
 fs::path restored_name(const fs::path& name, char last_char) {
     const Native& s = name.native();
-    const auto dot = s.rfind(Char('.'));
+    const auto dot = s.rfind(static_cast<Char>('.'));
     if (dot != Native::npos)
         for (const auto& [ext, installed] : kRestoredExtensions)
             if (tail_equals(s, dot + 1, ext)) {
                 Native out = s.substr(0, dot + 1);
-                for (const char* c = installed; *c; ++c) out.push_back(Char(*c));
+                for (const char* c = installed; *c; ++c) out.push_back(static_cast<Char>(*c));
                 return fs::path(out);
             }
     const auto c = static_cast<unsigned char>(last_char);
-    if (!s.empty() && s.back() == Char('_') && c > 0x20 && c < 0x7F) {
+    if (!s.empty() && s.back() == static_cast<Char>('_') && c > 0x20 && c < 0x7F) {
         Native out = s;
-        out.back() = Char(c);
+        out.back() = static_cast<Char>(c);
         return fs::path(out);
     }
     return name;
@@ -118,7 +120,7 @@ GameFiles::GameFiles(fs::path dir) : dir_(std::move(dir)) {
     for (const fs::path& p : files) {
         const fs::path file = p.filename();
         const Native& s = file.native();
-        const char last = !s.empty() && s.back() == Char('_') ? stored_last_char(p) : 0;
+        const char last = !s.empty() && s.back() == static_cast<Char>('_') ? stored_last_char(p) : 0;
         Entry e{p, restored_name(file, last), false};
         e.distribution_name = e.name.native() != s;
         const Native key = name_key(e.name);

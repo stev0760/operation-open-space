@@ -227,7 +227,7 @@ Json read_json(const fs::path& p) {
 std::u16string u16(const std::string& ascii) { return std::u16string(ascii.begin(), ascii.end()); }
 
 std::u16string hex(std::uint32_t v, int digits) {
-    char buf[16];
+    char buf[16] = {};
     std::snprintf(buf, sizeof buf, "0x%0*x", digits, v);
     return u16(buf);
 }
@@ -422,7 +422,7 @@ TEST_CASE("VERSION golden: every module's resource equals isre's version.json") 
     const fs::path theworks = base.parent_path() / "theworks" / "FACTORY.EXE";
     struct Mod {
         fs::path file;
-        const char* assets_dir;
+        const char* assets_dir = nullptr;
     };
     std::vector<Mod> mods = {{dir / "INSPACE.EXE", "inspace.exe"},
                              {dir / "FACTORY.EXE", "factory.exe"},

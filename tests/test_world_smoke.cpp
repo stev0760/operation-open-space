@@ -24,7 +24,7 @@ using namespace is::world;
 namespace {
 
 struct Sound {
-    int id, pool, rec, mode;
+    int id = 0, pool = 0, rec = 0, mode = 0;
     bool operator==(const Sound& o) const { return id == o.id && pool == o.pool && rec == o.rec && mode == o.mode; }
 };
 
@@ -230,7 +230,9 @@ TEST_CASE("smoke: seg7:0x5e04's cells, sides and offsets at Size 1 (verified cla
     // Source x for c = 0, 3, 6, 9, 17, 18, 27, 36, 45, 53 (s5-effects.md 2.3).
     const std::array<std::pair<int, int>, 10> want = {
         {{0, 0}, {3, 10}, {6, 20}, {9, 30}, {17, 54}, {18, 66}, {27, 108}, {36, 156}, {45, 210}, {53, 250}}};
-    for (const auto& [cc, sx] : want) {
+    for (const auto& pair : want) {
+        const int cc = pair.first;
+        const int sx = pair.second;
         CAPTURE(cc);
         const PuffCell p = puff_cell(static_cast<std::int16_t>(cc), 1);
         CHECK(p.src_x == sx);
@@ -257,7 +259,10 @@ TEST_CASE("smoke: seg7:0x5e04's cells, sides and offsets at Size 1 (verified cla
     // core-0006 tf/wing-c0142 ... c0146: counters 3, 10, 17, 24, 31 are band 0 cell 1, band 1
     // cell 0, band 1 cell 2, band 2 cell 2, band 3 cell 1 (verified claim 56).
     const std::array<std::tuple<int, int, int>, 5> wing = {{{3, 0, 1}, {10, 1, 0}, {17, 1, 2}, {24, 2, 2}, {31, 3, 1}}};
-    for (const auto& [cc, band, cell] : wing) {
+    for (const auto& w : wing) {
+        const int cc = std::get<0>(w);
+        const int band = std::get<1>(w);
+        const int cell = std::get<2>(w);
         CAPTURE(cc);
         const PuffCell p = puff_cell(static_cast<std::int16_t>(cc), 1);
         CHECK(p.q == band);
@@ -471,7 +476,7 @@ TEST_CASE("smoke: #4000 200's cells for counters 3, 10, 17, 24, 31 against core-
     }
     // core-0006 tf/wing-c0142 ... c0146 (verified claim 56): non-black pixels and their boxes.
     struct Want {
-        int counter, lit, bw, bh;
+        int counter = 0, lit = 0, bw = 0, bh = 0;
     };
     const std::array<Want, 5> want = {{{3, 35, 8, 8}, {10, 62, 11, 10}, {17, 91, 12, 12}, {24, 135, 14, 14}, {31, 174, 16, 16}}};
     for (const Want& wv : want) {

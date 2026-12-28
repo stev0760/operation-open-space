@@ -30,7 +30,7 @@ struct QuickCells {
     int h = 0;     // the source height (ISPACE.DLL DGROUP:0x1c72), the cell side
     int gap = 0;   // gap word 0x63 becomes 5 for an odd h, 6 for an even one [BYTES ISPACE.DLL seg6:0x5e1b-0x5e2b]
     int side = 0;  // h + 2 gap
-    std::array<std::vector<std::uint8_t>, 2> buf;  // iterations it = 0, 1: body frames 1, 2
+    std::array<std::vector<std::uint8_t>, 2> buf{};  // iterations it = 0, 1: body frames 1, 2
     std::uint8_t at(int it, int x, int y) const {
         return buf[static_cast<std::size_t>(it)][static_cast<std::size_t>(y) * side + x];
     }

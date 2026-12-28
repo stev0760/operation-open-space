@@ -19,7 +19,7 @@ using namespace is::world;
 namespace {
 
 struct Sound {
-    int id, pool, rec;
+    int id = 0, pool = 0, rec = 0;
 };
 
 class Calls : public CollideHost {

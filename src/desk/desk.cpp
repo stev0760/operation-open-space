@@ -427,7 +427,7 @@ std::array<ShipFrame, kShipFrames> ship_frames(int s) {
 
 int launch_frame_of(int y0, int ye, int pos10, int prev_f) {
     const int span = (y0 - ye) / 2;
-    int f;
+    int f = 0;
     if (prev_f < 10) {
         const int d = std::max(1, span / 10);
         f = (y0 - pos10 / 10) / d;

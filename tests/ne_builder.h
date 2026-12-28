@@ -6,8 +6,8 @@
 #include <vector>
 
 struct FakeRes {
-    std::uint16_t type;
-    std::uint16_t id;          // 0 with a name
+    std::uint16_t type = 0;
+    std::uint16_t id = 0;      // 0 with a name
     std::string name;
     std::vector<std::uint8_t> data;
 };

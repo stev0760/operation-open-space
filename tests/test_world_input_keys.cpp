@@ -50,7 +50,7 @@ struct Rig {
 
 TEST_CASE("keys: the Ctrl commands call their routine with the player") {
     Rig r;
-    struct Row { char key; const char* routine; };
+    struct Row { char key = '\0'; const char* routine = nullptr; };
     const Row rows[] = {{'A', "seg13:0x8570"}, {'C', "seg13:0x9ce0"}, {'D', "seg13:0x8e98"}, {'E', "seg13:0x9f3e"},
                         {'F', "seg13:0x915c"}, {'G', "seg13:0xa01c"}, {'H', "seg13:0x81c2"}, {'S', "seg13:0x9810"}};
     for (const Row& row : rows) {

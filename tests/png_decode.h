@@ -21,8 +21,8 @@ struct Image {
 namespace detail {
 
 struct Bits {
-    const std::uint8_t* p;
-    std::size_t n, pos = 0;
+    const std::uint8_t* p = nullptr;
+    std::size_t n = 0, pos = 0;
     std::uint32_t buf = 0;
     int cnt = 0;
     bool bad = false;
@@ -99,13 +99,13 @@ inline bool inflate(const std::vector<std::uint8_t>& in, std::vector<std::uint8_
         }
         Huff lit, dist;
         if (type == 1) {
-            int l[288];
+            int l[288] = {};
             for (int i = 0; i < 144; ++i) l[i] = 8;
             for (int i = 144; i < 256; ++i) l[i] = 9;
             for (int i = 256; i < 280; ++i) l[i] = 7;
             for (int i = 280; i < 288; ++i) l[i] = 8;
             lit.build(l, 288);
-            int d[30];
+            int d[30] = {};
             for (int& x : d) x = 5;
             dist.build(d, 30);
         } else if (type == 2) {

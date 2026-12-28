@@ -33,7 +33,7 @@ TEST_CASE("path_utf8 gives a message path without throwing") {
     CHECK(path_utf8(std::filesystem::path(u"tw-é")) == "tw-\xC3\xA9");
 #ifdef _WIN32
     // NTFS allows an unpaired surrogate in a name; libstdc++'s path::u8string throws for it
-    const std::filesystem::path odd(std::wstring(L"A") + wchar_t(0xD800) + L".DLL");
+    const std::filesystem::path odd(std::wstring(L"A") + static_cast<wchar_t>(0xD800) + L".DLL");
     CHECK(path_utf8(odd) == "A\xEF\xBF\xBD.DLL");
     // read_file reports it as a FormatError, not as a filesystem_error from the message
     CHECK_THROWS_AS(read_file(std::filesystem::path(L"no-such-dir") / odd), FormatError);

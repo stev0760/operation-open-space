@@ -65,7 +65,7 @@ std::int16_t next_target(const NextTargetInputs& in, const NextTargetHost& h) {
         const Point t = h.point(p, r);
         const int dx = lo16(t.x - me.x), dy = lo16(t.y - me.y);  // seg13:0x22dc, seg13:0x22e7
         const int a = lo16(h.direction16(dy, dx));               // seg13:0x22f4
-        bool in_cone;
+        bool in_cone = false;
         if (heading >= 0xe)  // seg13:0x22fc -> 0x225d: h - a < 3, else a = 0
             in_cone = lo16(heading - a) < 3 || a == 0;
         else if (heading <= 2)  // seg13:0x2304 -> 0x224f: a - h < 3, else a = 15

@@ -227,8 +227,8 @@ struct GuardLog {
 
 TEST_CASE("hazard images: the layout S7, S9, S10, S17 (F3)") {
     struct Case {
-        std::int16_t wa, wb;
-        bool fan;
+        std::int16_t wa = 0, wb = 0;
+        bool fan = false;
         HazardLayout want;
     };
     const Case cases[] = {
@@ -880,9 +880,9 @@ struct Tally {
 };
 
 struct RefSet {
-    int cls;
-    const char* prefix;  // s6-img-ref file prefix
-    const char* runs[3];  // hazards-0002 runs with cells of the class at Size 1
+    int cls = 0;
+    const char* prefix = nullptr;  // s6-img-ref file prefix
+    const char* runs[3] = {};  // hazards-0002 runs with cells of the class at Size 1
 };
 
 }  // namespace

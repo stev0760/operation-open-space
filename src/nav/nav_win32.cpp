@@ -153,7 +153,7 @@ public:
     RedrawOff& operator=(const RedrawOff&) = delete;
 
 private:
-    HWND h_;
+    HWND h_ = nullptr;
 };
 
 // The shift uses the depth digit, the third-to-last character of the row text (nav.md "Drawing
@@ -350,7 +350,7 @@ void NavWindow::State::render_preview(const Preview& p) {
 // seg6:0x5b4c(dc, paint): the status band, on WM_PAINT the preview frame, and the preview
 // stretched 2x [BYTES seg6:0x5b4c].
 void NavWindow::State::draw_status(HDC dc, bool paint) {
-    RECT c;
+    RECT c{};
     GetClientRect(window, &c);
     run(dc, status_band(c.right, c.bottom, status));
     if (paint) run(dc, preview_frame(c.right));
@@ -467,7 +467,7 @@ void NavWindow::State::build(HWND h) {
     static base::LogOnce logged_glyphs;
     if ((!live.fldr || !live.files) && logged_glyphs.first())
         todo("Navigation glyphs: IGRAPHIC.DLL BITMAP FLDR or FILES is not available", "seg6:0x2401");
-    RECT c;
+    RECT c{};
     GetClientRect(h, &c);
     child(h, L"button", load(strings, kEnterString, 0x28), kEnterStyle, enter_create_box(c.right, c.bottom), kEnterId);
     child(h, L"button", load(strings, kHelpString, 0x28), kHelpStyle, help_create_box(c.right, c.bottom), kHelpId);
@@ -612,7 +612,7 @@ LRESULT NavWindow::State::handle(HWND h, UINT msg, WPARAM w, LPARAM l) {
         return 0;
     case WM_SIZE: {  // [BYTES seg6:0x1f22]
         GetWindowRect(h, &rect);
-        RECT c;
+        RECT c{};
         GetClientRect(h, &c);
         place(h, kEnterId, enter_box(c.right, c.bottom));
         place(h, kHelpId, help_box(c.right, c.bottom));

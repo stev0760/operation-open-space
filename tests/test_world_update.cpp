@@ -285,7 +285,7 @@ TEST_CASE("update: seg7:0x375a, the OverThruster's burst starts a group and turn
     r.host.shots().my(1, 16 + 4) = -1;
     particle_burst(r.c);
     CHECK(r.g.burst_count == 1);
-    const BurstEntry* e = &r.g.burst[0];
+    const BurstEntry* e = r.g.burst.data();
     // start: x = 1000 + (2 << 3), y = 2000 + (-1 << 3); step -(16 << 2), -(0 << 2); age 0, then
     // the move: x += vx, age 1 [BYTES seg7:0x382b-0x38a5 seg7:0x3951-0x396d]
     CHECK(e[0].x == 1016 - 64);

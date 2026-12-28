@@ -85,7 +85,7 @@ void check_place(const World& w, int p, std::int16_t first, std::int16_t end, st
 }
 
 struct Member {
-    std::int16_t x, y, degrees;
+    std::int16_t x = 0, y = 0, degrees = 0;
 };
 
 void check_members(const World& w, int first_record, const std::vector<Member>& members) {

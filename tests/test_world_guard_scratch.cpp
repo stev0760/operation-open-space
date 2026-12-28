@@ -119,6 +119,7 @@ std::string touched(World& w) {
 
 class NoAmbulance : public AmbulanceHost {};
 class NoDefenders : public DefenderHost {
+public:
     void gate_exit(int, int) override {}
 };
 
@@ -163,8 +164,8 @@ struct Rig {
 
 // A routine with an index its table does not hold, and the scratch records it reaches.
 struct Site {
-    const char* reached;
-    void (*run)(Rig&);
+    const char* reached = nullptr;
+    void (*run)(Rig&) = nullptr;
 };
 const Site kSites[] = {
     {"ambulance_object",  // the served ship's object

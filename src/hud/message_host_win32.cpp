@@ -205,7 +205,7 @@ public:
 private:
     static world::World& w() { return world::current(); }
     static std::string hex(int v) {
-        char b[16];
+        char b[16] = {};
         std::snprintf(b, sizeof b, "%x", v);
         return b;
     }
@@ -230,7 +230,7 @@ void post_message_now(int recipient, int pool, int rec, int code) {
         for (std::size_t k = t.find(p); k != std::string::npos; k = t.find(p, k + 7)) t.replace(k, p.size(), "<pilot>");
     app::log("message seg3:0x6ec(" + std::to_string(recipient) + ", " + std::to_string(pool) + ", " +
              std::to_string(rec) + ", 0x" + [code] {
-                 char b[8];
+                 char b[8] = {};
                  std::snprintf(b, sizeof b, "%x", code & 0xffff);
                  return std::string(b);
              }() + "): " + screen.message.sender + " / " + t);

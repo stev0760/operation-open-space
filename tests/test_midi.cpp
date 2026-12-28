@@ -30,8 +30,8 @@ constexpr std::int16_t kTone = 1000;
 
 // Records every message and renders a constant `kTone` on both sides.
 struct FakeSynth final : m::Synth {
-    std::vector<Bytes>* msgs;
-    int* resets;
+    std::vector<Bytes>* msgs = nullptr;
+    int* resets = nullptr;
     FakeSynth(std::vector<Bytes>* m, int* r) : msgs(m), resets(r) {}
     bool open(const m::SynthConfig&) override { return true; }
     void reset() override { ++*resets; }
@@ -132,7 +132,8 @@ const char* env(const char* name) {
 fs::path find_ci(const fs::path& dir, const std::string& name) {
     std::error_code ec;
     for (const auto& e : fs::directory_iterator(dir, ec)) {
-        std::string a = e.path().filename().string(), b = name;
+        const std::string a = e.path().filename().string();
+        const std::string& b = name;
         if (a.size() != b.size()) continue;
         bool same = true;
         for (std::size_t i = 0; i < a.size() && same; ++i)
@@ -174,7 +175,7 @@ TEST_CASE("midi: the SMF parser merges the tracks and keeps the tempo map") {
 
 // A dual-mode file: Microsoft's FF 7F 03 00 00 41 in track 0, notes on MIDI
 // channels 1, 10, 13 and 16. The player plays channels 1-10 only; without the marker, all.
-Bytes dual_smf(bool marked) {
+static Bytes dual_smf(bool marked) {
     Bytes f;
     chunk(f, "MThd", {0, 1, 0, 2, 0, 96});
     Bytes t0 = {0x00, 0xff, 0x51, 3, 0x07, 0xa1, 0x20};
@@ -396,14 +397,14 @@ TEST_CASE("midi: the game's four files and the twelve track sections (IS_ORIGINA
         return;
     }
     struct Expect {
-        const char* name;
-        int tracks;
-        double seconds;
+        const char* name = nullptr;
+        int tracks = 0;
+        double seconds = 0.0;
     };
     // docs/re/sound.md "Music": format 1, division 480, the track counts and lengths.
     const Expect expect[m::kFileCount] = {
         {"MAIN.MID", 15, 295.52}, {"RACE.MID", 13, 295.26}, {"ANTHEM.MID", 14, 200.80}, {"DEMON.MID", 13, 223.98}};
-    m::MidiFile files[m::kFileCount];
+    m::MidiFile files[m::kFileCount] = {};
     for (int i = 0; i < m::kFileCount; ++i) {
         const fs::path p = find_ci(dir, expect[i].name);
         if (p.empty()) {

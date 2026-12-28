@@ -32,7 +32,8 @@ namespace is::hud {
 // The slot's answer, or `fallback` while the slot is empty.
 template <class T, class F, class... A>
 T slot_or(const F& f, T fallback, A... a) {
-    return f ? f(a...) : fallback;
+    if (f) return f(a...);
+    return fallback;
 }
 
 // The player's design as the panels read it (hud/design.h), from the MASTER.SHP record the

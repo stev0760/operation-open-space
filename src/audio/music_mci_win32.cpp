@@ -71,7 +71,7 @@ public:
             close();  // seg9:0x3861
             return false;
         }
-        char buf[64];
+        char buf[64] = {};
         std::snprintf(buf, sizeof buf, "port 0x%lx", static_cast<unsigned long>(s.dwReturn));
         log(buf);
         // The low word against -1 (MIDI_MAPPER) [BYTES ISPACE.DLL seg9:0x3866].
@@ -149,12 +149,12 @@ private:
     // mciSendCommandW, or the seam, with one log line: command, device, flags, the detail and the
     // result with its error text.
     DWORD send(UINT device, UINT msg, DWORD flags, void* params, const std::string& detail) {
-        DWORD r;
+        DWORD r = 0;
         if (seam_ && seam_->send)
             r = seam_->send(device, msg, flags, params);
         else
             r = mciSendCommandW(device, msg, flags, reinterpret_cast<DWORD_PTR>(params));
-        char buf[160];
+        char buf[160] = {};
         std::snprintf(buf, sizeof buf, "mci %s (0x%03x) device %u flags 0x%lx", name(msg), msg, device,
                       static_cast<unsigned long>(flags));
         std::string line = buf + (detail.empty() ? std::string() : " " + detail);
@@ -187,7 +187,7 @@ private:
             seam_->set_volume(v);
         else
             r = midiOutSetVolume(reinterpret_cast<HMIDIOUT>(static_cast<UINT_PTR>(MIDI_MAPPER)), v);
-        char buf[96];
+        char buf[96] = {};
         std::snprintf(buf, sizeof buf, "midiOutSetVolume(MIDI_MAPPER, 0x%08lx) -> %u",
                       static_cast<unsigned long>(v), static_cast<unsigned>(r));
         log(buf);
@@ -222,6 +222,8 @@ std::unique_ptr<Backend> make_mci(void* hwnd_notify, DialogDoor& dialogs, std::s
 
 namespace is::audio::music {
 
+// The question is taken by value because the Windows half above moves it into its object.
+// NOLINTNEXTLINE(performance-unnecessary-value-param)
 std::unique_ptr<Backend> make_mci(void*, DialogDoor&, std::string, const MciSeam*) { return nullptr; }
 
 }  // namespace is::audio::music

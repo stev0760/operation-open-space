@@ -83,7 +83,9 @@ void check_export(const std::vector<std::uint8_t>& hlp, std::size_t topics, std:
     const fmt::HlpTopic* contents = hf.contents_topic();
     REQUIRE(contents != nullptr);
     std::size_t unmapped = 0;
-    for (const auto& [id, off] : hf.ctxomap()) {
+    for (const auto& entry : hf.ctxomap()) {
+        const auto id = entry.first;
+        const auto off = entry.second;
         INFO("map id " << id);
         const fmt::HlpTopic* t = hf.topic_for_map_id(id);
         if (!t) {

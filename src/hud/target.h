@@ -155,7 +155,7 @@ struct CellPlan {
         bool draw = false;
         int frag = 0;
     };
-    SubCell subs[4];
+    SubCell subs[4] = {};
     int frag_sx = 0, frag_size = 0;
     // A pool other than 0, 7 and the ship pool [OPEN: M4/M5].
     bool other_pool = false;
@@ -201,7 +201,7 @@ struct CellInputs {
     struct Fragment {
         int index = -1, state = 1, parent = -1;
     };
-    Fragment frags[4];
+    Fragment frags[4] = {};
     // The ship pool: ship word +0x50 (the sprite slot; image slot +0x50 + 0x28), byte +0xe8 (the
     // cloak) and the object word +0x28 (the source cell column when DGROUP:0x131c != 0) [BYTES
     // seg13:0x5c73-0x5c90 seg13:0x5cdd-0x5cf5].

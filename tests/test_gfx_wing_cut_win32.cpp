@@ -40,8 +40,8 @@ TEST_CASE("wing cut win32: GDI draws the mask DGROUP:0x184 bit for bit as the po
     SelectObject(dc, ob);
     selected.restore();  // GetDIBits takes a bitmap no DC holds
     struct {
-        BITMAPINFOHEADER h;
-        RGBQUAD c[2];
+        BITMAPINFOHEADER h{};
+        RGBQUAD c[2] = {};
     } bi{};
     bi.h.biSize = sizeof(BITMAPINFOHEADER);
     bi.h.biWidth = 450;

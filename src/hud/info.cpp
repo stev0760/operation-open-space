@@ -119,7 +119,7 @@ void Info::target_display(int width) {
     std::string t = narrow ? std::string() : h_.lang(0x3a2);
     t += h_.lang(0x3a3);
     t += h_.lang(manual_ ? 0x3a5 : 0x3a4);  // seg11:0x259b: AUTO when DGROUP:0xa62 = 0
-    t += ")";
+    t += ')';
     c_.text_out(Img::kScreen, 1, 0, kTaLeft, title, t);  // seg11:0x25f4
     // seg11:0x25f9: TA_RIGHT from here on.
     const int x = lo16(values_.target_w - margin);
@@ -195,7 +195,7 @@ void Info::paint_weapon(const shell::Box& b) {
     c_.lines(Img::kScreen, Pen::solid(kWeaponRule), p, 2);
     if (!c_.has(Img::kWeapon)) return;  // seg11:0x2baa: DGROUP:0x5040 = 0
     const int bw = c_.width(Img::kWeapon), bh = c_.height(Img::kWeapon);
-    int y;
+    int y = 0;
     if (w.counted && w.name_id != 0xc4 && w.name_id != 0xc6 && w.name_id != 0xcb)
         y = 0x1c;  // seg11:0x2c28
     else if (w.name_id == 0xcb)
@@ -293,7 +293,7 @@ void Info::draw_mark(int d) {
         m.oy = 2;
     }
     const auto segment = [&](int dir, bool pen) {
-        Point p[3];
+        Point p[3] = {};
         const int n = mark_segment(dir, p);
         if (n == 0) return;
         for (int i = 0; i < n; ++i) {
@@ -397,7 +397,7 @@ void Info::target_picture_now(int flag) {
 void Info::attitude_text(int r) {
     // seg11:0x3f3b-0x3f86: strings 580-584 by attitude [BYTES seg11:0x3f3b seg11:0x3f4b
     // seg11:0x3f5a seg11:0x3f69].
-    int id;
+    int id = 0;
     if (r < -0xfa)
         id = 0x244;
     else if (r < -0x50)
@@ -453,7 +453,7 @@ void Info::set_target_of(bool mark2, int pool, int rec) {
 
 void Info::select_target(int code) {
     bool mark2 = false;
-    int pool, rec;
+    int pool = 0, rec = 0;
     if (code == 6) {  // seg3:0x46d-0x495
         rec = marks_[2].rec;
         pool = marks_[2].pool;

@@ -21,7 +21,7 @@ using namespace is::world;
 namespace {
 
 struct Msg {
-    int to, pool, rec, code;
+    int to = 0, pool = 0, rec = 0, code = 0;
 };
 
 class OrdersHost : public PilotHost {

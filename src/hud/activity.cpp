@@ -134,7 +134,7 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
         if (caps != 0) {  // seg3:0x166f-0x169e: " (", the file name, ")"
             buf += " (";
             if (rec >= 0 && rec < world::kIconRecords) buf += w.icons[static_cast<std::size_t>(rec)].name;
-            buf += ")";
+            buf += ')';
         }
     } else if (pool == 1) {
         load(0x37c);  // 892 [BYTES seg3:0x16ab]
@@ -214,12 +214,12 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
 
 void store_lines(ActivityState& st, int mode, std::string l1, std::string l2) {
     if (!l2.empty() && l2[0] == '.') {  // seg3:0x31de-0x3229: the dot moves to line 1
-        l1 += ".";
+        l1 += '.';
         l2.erase(0, 1);
     }
     if (l2.empty()) {  // seg3:0x322e-0x3265 (an empty line 1 reads the byte before it [DESIGN])
         const char last = l1.empty() ? '\0' : l1.back();
-        if (last != '.' && last != '!') l1 += ".";
+        if (last != '.' && last != '!') l1 += '.';
     }
     switch (mode) {  // seg3:0x3313-0x3322
     case 0:
@@ -246,9 +246,9 @@ namespace {
 struct ActivityDraft {
     world::World& w;
     ActivityHost& h;
-    const int viewer;
-    const int ship_index;  // 0 ... 7
-    const int mode;        // where the text goes (store_lines)
+    const int viewer = 0;
+    const int ship_index = 0;  // 0 ... 7
+    const int mode = 0;        // where the text goes (store_lines)
     world::ShipRecord& ship = w.ships[static_cast<std::size_t>(ship_index)];
     const int player = w.player;
     const bool player_game = w.player_game != 0;  // DGROUP:0x95bc

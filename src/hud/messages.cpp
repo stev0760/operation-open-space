@@ -94,10 +94,10 @@ using briefing::FArg;
 struct MessageCase {
     MessageState& s;
     MessageHost& h;
-    const int recipient;
-    const int pool;
-    const int rec;
-    const int code;
+    const int recipient = 0;
+    const int pool = 0;
+    const int rec = 0;
+    const int code = 0;
     const int player = h.player();
     std::uint32_t now = 0;  // DGROUP:0x1e50, read after the display's flash
     int width = 0;          // DGROUP:0x90ea, read after the end time is set

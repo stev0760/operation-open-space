@@ -22,7 +22,7 @@ using namespace is::world;
 namespace {
 
 struct Sound {
-    int id, pool, rec, mode;
+    int id = 0, pool = 0, rec = 0, mode = 0;
 };
 
 class Host : public MissileHost {
@@ -49,8 +49,8 @@ public:
 class Frame : public UpdateHost {
 public:
     struct Draw {
-        std::int16_t pr;
-        int kind, slot, masked;
+        std::int16_t pr = 0;
+        int kind = 0, slot = 0, masked = 0;
     };
     std::vector<Draw> drawn;
     void draw_sprite(std::int16_t pr, int kind, int slot, int masked) override {

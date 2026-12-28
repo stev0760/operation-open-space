@@ -196,7 +196,7 @@ void Briefing::run(shell::GameState& s, int a, int b) {
     }
     // Step 3.
     if (b != 0) {
-        int r;
+        int r = 0;
         if (space) {
             r = typer_.step(now_, 0, 0);
         } else {

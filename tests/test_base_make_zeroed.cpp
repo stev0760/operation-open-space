@@ -22,12 +22,16 @@ struct FilledHeap {
     static void operator delete(void* p) { ::operator delete(p); }
 };
 
+// Two members without a first value, against the rule of .clang-tidy: that make_zeroed zeroes them
+// is what the test shows.
+// NOLINTBEGIN(custom-member-without-a-value,cppcoreguidelines-pro-type-member-init)
 struct Part : FilledHeap {
     int set = 7;
     int unset;
     const char* pointer;
     std::string text;
 };
+// NOLINTEND(custom-member-without-a-value,cppcoreguidelines-pro-type-member-init)
 
 struct WithConstructor {
     WithConstructor() {}
@@ -36,7 +40,7 @@ struct WithConstructor {
 struct WithDefaulted {
     WithDefaulted() = default;
     WithDefaulted(const WithDefaulted&) = delete;
-    int unset;
+    int unset = 0;
 };
 
 }  // namespace

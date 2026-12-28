@@ -350,7 +350,7 @@ LRESULT CALLBACK watch_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_MOVE: {  // seg13:0x4fa8-0x4fde
         WatchWindows& windows = watch_windows_state();
-        RECT r;
+        RECT r{};
         GetWindowRect(hwnd, &r);
         if (r.left != windows.watch_rect.left || r.top != windows.watch_rect.top) {
             windows.watch_rect = r;           // CopyRect into DGROUP:0x1ddc
@@ -375,7 +375,7 @@ LRESULT CALLBACK watch_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         InvalidateRect(hwnd, nullptr, TRUE);
         const platform::PaintDc paint(hwnd);  // EndPaint at the case's end
         if (windows.watch_surface.ensure(hwnd)) {
-            RECT rc;
+            RECT rc{};
             GetClientRect(hwnd, &rc);
             PatBlt(gfx::surface_dc(*windows.watch_surface.canvas.screen), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg13:0x5054
             windows.host.clear_lines();  // seg13:0x5059-0x506e: both lines emptied
@@ -423,7 +423,7 @@ void check_scale() {
 }
 
 void move_to_own_rect(HWND hwnd) {
-    RECT r;
+    RECT r{};
     GetWindowRect(hwnd, &r);
     MoveWindow(hwnd, r.left, r.top, r.right - r.left, r.bottom - r.top, TRUE);
 }
@@ -474,7 +474,7 @@ LRESULT CALLBACK smart_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return DefWindowProcW(hwnd, msg, wp, lp);
     case WM_MOVE: {
         WatchWindows& windows = watch_windows_state();
-        RECT r;
+        RECT r{};
         GetWindowRect(hwnd, &r);
         if (r.left != windows.smart_left || r.top != windows.smart_top) {
             windows.smart_left = r.left;
@@ -501,7 +501,7 @@ LRESULT CALLBACK smart_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         InvalidateRect(hwnd, nullptr, TRUE);
         const platform::PaintDc paint(hwnd);  // EndPaint at the case's end
         if (windows.smart_surface.ensure(hwnd)) {
-            RECT rc;
+            RECT rc{};
             GetClientRect(hwnd, &rc);
             PatBlt(gfx::surface_dc(*windows.smart_surface.canvas.screen), 0, 0, rc.right, rc.bottom, BLACKNESS);
             paint_smart(paint.get(), 1, -1, true);  // seg13:0x6450(hdc, 1, -1)
@@ -673,7 +673,7 @@ void watch_mark2() {
     m.oy = 2;
     ImageCanvas& c = windows.watch_surface.canvas;
     const auto segment = [&](int dir, bool pen) {
-        Point p[3];
+        Point p[3] = {};
         const int n = mark_segment(dir, p);
         if (n == 0) return;
         for (int i = 0; i < n; ++i) {

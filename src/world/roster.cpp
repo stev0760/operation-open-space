@@ -749,7 +749,7 @@ void roster_ratings(World& w, const fmt::MasterShp& ships) {
         const std::int16_t c = s8(r.cls);
         const std::int16_t D = w.score_level;  // DGROUP:0x9334
         const std::int16_t x = r.w06;
-        std::int16_t d;
+        std::int16_t d = 0;
         if (add16(c, 3) < D)  // [BYTES seg9:0x2f51 seg9:0x2f5a]
             d = idiv16(x, -3);
         else if (add16(c, 1) < D)  // `cwd; and dx, 7; add; sar 3`, then `neg` [BYTES seg9:0x2ea4-0x2eb8]

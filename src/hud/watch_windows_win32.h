@@ -118,7 +118,7 @@ struct WatchSurface {
 
     bool ensure(HWND hwnd) {
         if (!app::g.gfx || !hwnd) return false;
-        RECT rc;
+        RECT rc{};
         GetClientRect(hwnd, &rc);
         const int cx = rc.right > 0 ? rc.right : 1, cy = rc.bottom > 0 ? rc.bottom : 1;
         if (!canvas.screen || canvas.screen->width() != cx || canvas.screen->height() != cy) {
@@ -129,7 +129,7 @@ struct WatchSurface {
     void present(HWND hwnd, HDC dc, bool force) {
         if (!canvas.screen || !app::g.gfx) return;
         if (!presenter) presenter = std::make_unique<gfx::Presenter>();
-        RECT rc;
+        RECT rc{};
         GetClientRect(hwnd, &rc);
         presenter->present(dc, rc.right, rc.bottom, 1, *canvas.screen, app::g.gfx->palettes().device(),
                            app::g.gfx->palettes().generation(), force);

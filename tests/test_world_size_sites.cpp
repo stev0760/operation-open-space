@@ -782,10 +782,10 @@ TEST_CASE("size sites: the port's TRANSFORMER and SKY TALON at Size 0, 1 and 2 a
     const is::gfx::PalHandle pal = pm.create(0);
     pm.load_scheme(pal, 8, 0);  // the wave palette, seg10:0x6e76(8, 0) [BYTES seg10:0x37]
     struct Ship {
-        const char* name;
-        int heading;           // the sweep's heading (core-0011's stills; heading 0 nose up)
+        const char* name = nullptr;
+        int heading = 0;       // the sweep's heading (core-0011's stills; heading 0 nose up)
         Box box0, box1, box2;  // core-0011's boxes at Size 0, 1 and 2
-        bool exact_lit;  // the lit counts too (the TRANSFORMER's)
+        bool exact_lit = false;  // the lit counts too (the TRANSFORMER's)
     };
     const Ship list[] = {{"TRANSFORMER", 0, {15, 11, 101}, {31, 23, 423}, {62, 46, 1734}, true},
                          {"SKY TALON", 0, {15, 13, 89}, {31, 28, 398}, {62, 56, 1612}, false}};

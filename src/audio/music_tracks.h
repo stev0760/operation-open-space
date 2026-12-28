@@ -33,9 +33,9 @@ constexpr int kTrackCount = 12;
 constexpr int kFileCount = 4;
 
 struct TrackInfo {
-    int file;    // DGROUP:0xad8[t]
-    int start;   // DGROUP:0xaa8[t], in 100 ms
-    int length;  // DGROUP:0xac0[t], in 100 ms
+    int file = 0;    // DGROUP:0xad8[t]
+    int start = 0;   // DGROUP:0xaa8[t], in 100 ms
+    int length = 0;  // DGROUP:0xac0[t], in 100 ms
 };
 extern const std::array<TrackInfo, kTrackCount> kTracks;
 

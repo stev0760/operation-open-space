@@ -23,7 +23,7 @@ public:
     std::vector<FragmentPlan> pictures;
     std::vector<std::pair<int, int>> bitmaps;
     struct Erase {
-        int x, y, w, h;
+        int x = 0, y = 0, w = 0, h = 0;
     };
     std::vector<Erase> erased;
     void sound(int id, int, int, int) override { sounds.push_back(id); }

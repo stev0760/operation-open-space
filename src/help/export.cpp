@@ -94,14 +94,14 @@ std::string block_plain(const fmt::HlpBlock& b) {
 
 // Half points (HC31's paragraph unit) as CSS points.
 std::string pt(int half_points) {
-    char buf[32];
+    char buf[32] = {};
     const int a = half_points < 0 ? -half_points : half_points;
     std::snprintf(buf, sizeof buf, "%s%d%spt", half_points < 0 ? "-" : "", a / 2, a % 2 ? ".5" : "");
     return buf;
 }
 
 std::string colour(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
-    char buf[8];
+    char buf[8] = {};
     std::snprintf(buf, sizeof buf, "#%02x%02x%02x", r, g, b);
     return buf;
 }
@@ -142,7 +142,7 @@ const char* const kPageEnd = "</body>\n</html>\n";
 
 HtmlManual::HtmlManual(const HlpFile& hf) : hf_(hf) {
     for (const auto& t : hf.topics()) {
-        char nn[16];
+        char nn[16] = {};
         std::snprintf(nn, sizeof nn, "%02d-", t.index);
         std::string title = t.title;
         if (title.empty()) {
@@ -376,7 +376,7 @@ std::string HtmlManual::paragraph_html(const HlpTopic& t, const HlpParagraph& p)
     if (p.align == fmt::HlpAlign::kRight) style += "text-align:right;";
     std::string h = "<p class=\"p\"";
     if (!style.empty()) h += " style=\"" + style + "\"";
-    h += ">";
+    h += '>';
     const std::string body = runs_html(t, p);
     // An empty paragraph keeps its line, as WinHelp shows a blank \par.
     h += body.empty() ? "&nbsp;" : body;

@@ -27,7 +27,7 @@ void Sha256::reset() {
 }
 
 void Sha256::block(const std::uint8_t* p) {
-    std::uint32_t w[64];
+    std::uint32_t w[64] = {};
     for (int i = 0; i < 16; ++i)
         w[i] = std::uint32_t{p[4 * i]} << 24 | std::uint32_t{p[4 * i + 1]} << 16 |
                std::uint32_t{p[4 * i + 2]} << 8 | std::uint32_t{p[4 * i + 3]};
@@ -90,7 +90,7 @@ Sha256Digest Sha256::finish() {
     std::fill(buf_.begin() + static_cast<std::ptrdiff_t>(used_), buf_.begin() + 56, 0);
     for (int i = 0; i < 8; ++i) buf_[56 + i] = static_cast<std::uint8_t>(bits >> (56 - 8 * i));
     block(buf_.data());
-    Sha256Digest d;
+    Sha256Digest d{};
     for (int i = 0; i < 8; ++i)
         for (int k = 0; k < 4; ++k) d[4 * i + k] = static_cast<std::uint8_t>(h_[i] >> (24 - 8 * k));
     reset();

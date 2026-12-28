@@ -183,7 +183,7 @@ int descent_step(VisitCtx& c, bool first) {
     c.scr.descent_frame(v.lay, idiv16(pos, 10), v.s4, v.flag);
     // 5. The step 2·speed / d, d = 5 (flag 0) or 3 (flag set), 6 and 4 at Calibrate >= 1300; the
     // return without a clamp [BYTES seg15:0x3b97-0x3bf1] (C053, C054).
-    const std::int16_t d = v.flag == 0 ? std::int16_t(slow ? 5 : 6) : std::int16_t(slow ? 3 : 4);
+    const std::int16_t d = v.flag == 0 ? static_cast<std::int16_t>(slow ? 5 : 6) : static_cast<std::int16_t>(slow ? 3 : 4);
     pos = add16(pos, idiv16(add16(sp, sp), d));
     v.pos10 = pos;
     return mul16(end, 10) < pos ? 1 : 0;
@@ -420,7 +420,7 @@ void visit_click(VisitCtx& c, int x, int y, int esc) {
     const VisitLayout& l = v.lay;
     // DGROUP:0x6e08, the left monitor's rectangle (lx + 15, T + 3, + mon_w, + mon_h).
     const int ml = l.lx + 15, mt = l.ry + l.mon_dy + 3;
-    bool hit;
+    bool hit = false;
     if (esc != 0)
         hit = v.left_mode != 1;  // the hit flag without a PtInRect test [BYTES seg16:0x63c1]
     else

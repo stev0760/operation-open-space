@@ -81,58 +81,58 @@ using FarPtr = Dword;
 
 // --- Object record (0x70 bytes; structs.md "Object record") ----------------------------------
 struct ObjectRecord {
-    std::int16_t scr_x;        // +0x00 screen x [BYTES seg12:0x27ee seg7:0x11e8]
-    std::int16_t scr_y;        // +0x02 screen y [BYTES seg12:0x27f3 seg7:0x11fc]
-    std::int16_t x;            // +0x04 world x [BYTES seg8:0x1be0]
-    std::int16_t y;            // +0x06 world y [BYTES seg8:0x1c1a]
-    std::int16_t old_scr_x;    // +0x08 screen x before the last move; placement -1000 [BYTES seg8:0xb76 seg10:0x8c7]
-    std::int16_t old_scr_y;    // +0x0a [BYTES seg10:0x8e4]
-    std::int16_t vx;           // +0x0c world units per integrator step [BYTES seg8:0x1bdc]
-    std::int16_t vy;           // +0x0e [BYTES seg8:0x1bea]
-    std::int16_t src_x;        // +0x10 sprite cell x in the source DC [BYTES seg7:0x133d seg8:0xb76]
-    std::int16_t src_y;        // +0x12 [BYTES seg7:0x1384 seg9:0x6624]
-    std::int16_t w14;          // +0x14 [OPEN]
-    std::int16_t w16;          // +0x16 [OPEN]
-    std::int16_t state;        // +0x18 0 = in play; destroy writes 1 [BYTES seg12:0x2a97 seg11:0x372f]
-    std::int16_t on_screen;    // +0x1a 0 while off screen [BYTES seg8:0xbc5 seg7:0x3bae seg13:0x631]
-    std::int16_t collided;     // +0x1c 1 once the object has collided in this frame: the collision test returns while it is not 0, the visibility pass clears it [BYTES seg8:0x6cda seg8:0x50d7 seg8:0x4e89]
-    std::int16_t damage;       // +0x1e [BYTES seg7:0x2699]
-    std::int16_t extent;       // +0x20 side in world units [BYTES seg10:0xbc5 seg9:0x60bc]
-    std::int16_t size;         // +0x22 cell side in pixels, (side << Size) >> 1 [BYTES seg10:0xbbd]
-    std::int16_t gap;          // +0x24 gap between source cells, (gap << Size) >> 1 [BYTES seg10:0xbda]
-    std::int16_t angle;        // +0x26 rock spin 0..1799, pool 9 rand()%900; ship turn clears it [BYTES seg10:0x994 seg7:0x3bae seg11:0x6437]
-    std::int16_t frame;        // +0x28 ship heading 0..15, icon index, rock angle/100 [BYTES seg10:0xbe5 seg7:0x132e]
-    std::int16_t w2a;          // +0x2a [OPEN]
-    std::int16_t max_damage;   // +0x2c [BYTES seg7:0x2678]
-    std::uint8_t vanish_state; // +0x2e where the object stands in the vanish effect: 0 none, 1 vanishing, 2 appearing, 0xfe the ship whose cloak vanish ended (its cell is masked), 0xff gone, not drawn; not 0 draws from alt_dc (core.md "The vanish (seg7:0x13b2 and seg7:0x158e)") [BYTES seg7:0x14b2 seg7:0x1842 seg7:0x19d1 seg8:0xb76]
-    std::uint8_t flame;        // +0x2f ship flame length (thrust x mult)/20; gate posts 2 [BYTES seg11:0x6865 seg9:0x10d4]
-    std::int8_t held_slot;     // +0x30 the slot of the tether that holds this object, read signed [BYTES seg12:0x36ec seg8:0x1e60]
-    std::int8_t own_slot;      // +0x31 the slot of the tether this object fired, read signed [BYTES seg11:0x95f2 seg11:0x9cd5]
-    std::int16_t owner_pool;   // +0x32 -1 = none [BYTES seg11:0x9a19 seg8:0x5f0b seg9:0x6624]
-    std::int16_t owner_rec;    // +0x34 [BYTES seg11:0x9a24 seg8:0x5f14]
-    std::int16_t held_pool;    // +0x36 for a holder: the pool of what its tether holds, 10 while the hook flies, -1 for nothing and at wave start [BYTES seg11:0x9a55 seg12:0x3703 seg9:0x6624]
-    std::int16_t held_rec;     // +0x38 for a holder: the record of what its tether holds, the slot k while the hook flies [BYTES seg11:0x9a63 seg12:0x371a]
-    std::int16_t src_dc;       // +0x3a the source DC the last sprite draw was given [BYTES seg8:0xcbb seg8:0x10da]
-    std::uint16_t alt_dc;      // +0x3c DC word the sprite draw uses while vanish_state != 0 [BYTES seg8:0xb76]
-    std::int16_t alt_bitmap;   // +0x3e the bitmap of alt_dc, which holds the object's cell during the vanish [BYTES seg12:0x25cd] (core.md "seg12:0x2288(pool, rec): an object goes through")
-    std::int16_t alt_old_bitmap;  // +0x40 the object SelectObject replaced in alt_dc; no use in the port [BYTES seg12:0x25b4]
-    std::int16_t hit_sound;    // +0x42 sound id [BYTES seg8:0x6459 seg14:0x20d3]
-    std::int16_t mass;         // +0x44 m [BYTES seg11:0x6613 seg11:0x1d26 seg11:0x35f6]
-    std::int16_t radar_brush;  // +0x46 index into DGROUP:0x5004 [BYTES seg11:0x3884]
-    std::int16_t blast_size;   // +0x48 fragment count [BYTES seg12:0x2816]
-    std::int16_t image_slot;   // +0x4a for a pod: the image slot of its cells (structs.md "Pool-11 pods") [BYTES seg12:0x6c61]
-    Dword radar_color;         // +0x4c COLORREF for SetPixel [BYTES seg11:0x39c3 seg11:0x3cad]
-    std::uint8_t charge;       // +0x50 the electric charge, signed (record_checks.h charge_of) [BYTES seg11:0x1cfa seg11:0xa45a]; a pool-4 tank keeps its wobble rate here, 0 at the placement [BYTES seg9:0xdf6]
-    std::uint8_t race_status;  // +0x51 pool 14 race code; pool 0 icon dissolve counter [BYTES seg4:0x26b7 seg7:0x3a42]
-    std::uint8_t b52;          // +0x52 for a race block of class 4 the row of its cell in the sheet (hazards.md 3.6 step 4) [BYTES seg12:0x3b67-0x3c48]; the pilots read it as a flag of the race marker, which side a ship passes by (pilot_steer.cpp)
-    std::uint8_t capturable;   // +0x53 not 0 for an object a ship can touch: 1 for icons, 0 for rocks; 2 marks a virused icon [BYTES seg13:0x16d7 seg13:0x18d7 seg10:0xc2b seg10:0xec2]
-    std::uint8_t fixed;        // +0x54 not 0 for an object that collisions do not move, 1 for gate posts; the kill bonus tests it too [BYTES seg8:0x6b3b seg8:0x56d0 seg8:0x7c6d seg8:0x1b7e]
-    std::array<std::uint8_t, 9> near_miss;  // +0x55 + j, one byte per shot slot j = 0 ... 8: the passes the slot's hit test may skip, read signed [BYTES seg11:0x52c8 seg8:0x6f7d seg8:0x7131]
-    FarPtr on_damage;          // +0x5e cdecl (pool, record, amount) [BYTES seg8:0x647c]
-    FarPtr radar_draw;         // +0x62 Pascal (pool, record, hDC) [BYTES seg11:0x375f]
-    FarPtr on_destroy;         // +0x66 cdecl (pool, record) [BYTES seg7:0x26b1]
-    Dword cool_at;             // +0x6a when the heat `flame` of a rock or a block next falls by 1, on the DGROUP:0x1e50 clock (hazards.md 3.6 step 2) [BYTES seg7:0x3c17 seg7:0x3c3b seg7:0x3fa1 seg10:0x981]
-    std::int16_t alt_old_palette;  // +0x6e the palette SelectPalette replaced in alt_dc; no use in the port [BYTES seg12:0x25b4]
+    std::int16_t scr_x = 0;          // +0x00 screen x [BYTES seg12:0x27ee seg7:0x11e8]
+    std::int16_t scr_y = 0;          // +0x02 screen y [BYTES seg12:0x27f3 seg7:0x11fc]
+    std::int16_t x = 0;              // +0x04 world x [BYTES seg8:0x1be0]
+    std::int16_t y = 0;              // +0x06 world y [BYTES seg8:0x1c1a]
+    std::int16_t old_scr_x = 0;      // +0x08 screen x before the last move; placement -1000 [BYTES seg8:0xb76 seg10:0x8c7]
+    std::int16_t old_scr_y = 0;      // +0x0a [BYTES seg10:0x8e4]
+    std::int16_t vx = 0;             // +0x0c world units per integrator step [BYTES seg8:0x1bdc]
+    std::int16_t vy = 0;             // +0x0e [BYTES seg8:0x1bea]
+    std::int16_t src_x = 0;          // +0x10 sprite cell x in the source DC [BYTES seg7:0x133d seg8:0xb76]
+    std::int16_t src_y = 0;          // +0x12 [BYTES seg7:0x1384 seg9:0x6624]
+    std::int16_t w14 = 0;            // +0x14 [OPEN]
+    std::int16_t w16 = 0;            // +0x16 [OPEN]
+    std::int16_t state = 0;          // +0x18 0 = in play; destroy writes 1 [BYTES seg12:0x2a97 seg11:0x372f]
+    std::int16_t on_screen = 0;      // +0x1a 0 while off screen [BYTES seg8:0xbc5 seg7:0x3bae seg13:0x631]
+    std::int16_t collided = 0;       // +0x1c 1 once the object has collided in this frame: the collision test returns while it is not 0, the visibility pass clears it [BYTES seg8:0x6cda seg8:0x50d7 seg8:0x4e89]
+    std::int16_t damage = 0;         // +0x1e [BYTES seg7:0x2699]
+    std::int16_t extent = 0;         // +0x20 side in world units [BYTES seg10:0xbc5 seg9:0x60bc]
+    std::int16_t size = 0;           // +0x22 cell side in pixels, (side << Size) >> 1 [BYTES seg10:0xbbd]
+    std::int16_t gap = 0;            // +0x24 gap between source cells, (gap << Size) >> 1 [BYTES seg10:0xbda]
+    std::int16_t angle = 0;          // +0x26 rock spin 0..1799, pool 9 rand()%900; ship turn clears it [BYTES seg10:0x994 seg7:0x3bae seg11:0x6437]
+    std::int16_t frame = 0;          // +0x28 ship heading 0..15, icon index, rock angle/100 [BYTES seg10:0xbe5 seg7:0x132e]
+    std::int16_t w2a = 0;            // +0x2a [OPEN]
+    std::int16_t max_damage = 0;     // +0x2c [BYTES seg7:0x2678]
+    std::uint8_t vanish_state = 0;   // +0x2e where the object stands in the vanish effect: 0 none, 1 vanishing, 2 appearing, 0xfe the ship whose cloak vanish ended (its cell is masked), 0xff gone, not drawn; not 0 draws from alt_dc (core.md "The vanish (seg7:0x13b2 and seg7:0x158e)") [BYTES seg7:0x14b2 seg7:0x1842 seg7:0x19d1 seg8:0xb76]
+    std::uint8_t flame = 0;          // +0x2f ship flame length (thrust x mult)/20; gate posts 2 [BYTES seg11:0x6865 seg9:0x10d4]
+    std::int8_t held_slot = 0;       // +0x30 the slot of the tether that holds this object, read signed [BYTES seg12:0x36ec seg8:0x1e60]
+    std::int8_t own_slot = 0;        // +0x31 the slot of the tether this object fired, read signed [BYTES seg11:0x95f2 seg11:0x9cd5]
+    std::int16_t owner_pool = 0;     // +0x32 -1 = none [BYTES seg11:0x9a19 seg8:0x5f0b seg9:0x6624]
+    std::int16_t owner_rec = 0;      // +0x34 [BYTES seg11:0x9a24 seg8:0x5f14]
+    std::int16_t held_pool = 0;      // +0x36 for a holder: the pool of what its tether holds, 10 while the hook flies, -1 for nothing and at wave start [BYTES seg11:0x9a55 seg12:0x3703 seg9:0x6624]
+    std::int16_t held_rec = 0;       // +0x38 for a holder: the record of what its tether holds, the slot k while the hook flies [BYTES seg11:0x9a63 seg12:0x371a]
+    std::int16_t src_dc = 0;         // +0x3a the source DC the last sprite draw was given [BYTES seg8:0xcbb seg8:0x10da]
+    std::uint16_t alt_dc = 0;        // +0x3c DC word the sprite draw uses while vanish_state != 0 [BYTES seg8:0xb76]
+    std::int16_t alt_bitmap = 0;     // +0x3e the bitmap of alt_dc, which holds the object's cell during the vanish [BYTES seg12:0x25cd] (core.md "seg12:0x2288(pool, rec): an object goes through")
+    std::int16_t alt_old_bitmap = 0;  // +0x40 the object SelectObject replaced in alt_dc; no use in the port [BYTES seg12:0x25b4]
+    std::int16_t hit_sound = 0;      // +0x42 sound id [BYTES seg8:0x6459 seg14:0x20d3]
+    std::int16_t mass = 0;           // +0x44 m [BYTES seg11:0x6613 seg11:0x1d26 seg11:0x35f6]
+    std::int16_t radar_brush = 0;    // +0x46 index into DGROUP:0x5004 [BYTES seg11:0x3884]
+    std::int16_t blast_size = 0;     // +0x48 fragment count [BYTES seg12:0x2816]
+    std::int16_t image_slot = 0;     // +0x4a for a pod: the image slot of its cells (structs.md "Pool-11 pods") [BYTES seg12:0x6c61]
+    Dword radar_color;               // +0x4c COLORREF for SetPixel [BYTES seg11:0x39c3 seg11:0x3cad]
+    std::uint8_t charge = 0;         // +0x50 the electric charge, signed (record_checks.h charge_of) [BYTES seg11:0x1cfa seg11:0xa45a]; a pool-4 tank keeps its wobble rate here, 0 at the placement [BYTES seg9:0xdf6]
+    std::uint8_t race_status = 0;    // +0x51 pool 14 race code; pool 0 icon dissolve counter [BYTES seg4:0x26b7 seg7:0x3a42]
+    std::uint8_t b52 = 0;            // +0x52 for a race block of class 4 the row of its cell in the sheet (hazards.md 3.6 step 4) [BYTES seg12:0x3b67-0x3c48]; the pilots read it as a flag of the race marker, which side a ship passes by (pilot_steer.cpp)
+    std::uint8_t capturable = 0;     // +0x53 not 0 for an object a ship can touch: 1 for icons, 0 for rocks; 2 marks a virused icon [BYTES seg13:0x16d7 seg13:0x18d7 seg10:0xc2b seg10:0xec2]
+    std::uint8_t fixed = 0;          // +0x54 not 0 for an object that collisions do not move, 1 for gate posts; the kill bonus tests it too [BYTES seg8:0x6b3b seg8:0x56d0 seg8:0x7c6d seg8:0x1b7e]
+    std::array<std::uint8_t, 9> near_miss{};  // +0x55 + j, one byte per shot slot j = 0 ... 8: the passes the slot's hit test may skip, read signed [BYTES seg11:0x52c8 seg8:0x6f7d seg8:0x7131]
+    FarPtr on_damage;                // +0x5e cdecl (pool, record, amount) [BYTES seg8:0x647c]
+    FarPtr radar_draw;               // +0x62 Pascal (pool, record, hDC) [BYTES seg11:0x375f]
+    FarPtr on_destroy;               // +0x66 cdecl (pool, record) [BYTES seg7:0x26b1]
+    Dword cool_at;                   // +0x6a when the heat `flame` of a rock or a block next falls by 1, on the DGROUP:0x1e50 clock (hazards.md 3.6 step 2) [BYTES seg7:0x3c17 seg7:0x3c3b seg7:0x3fa1 seg10:0x981]
+    std::int16_t alt_old_palette = 0;  // +0x6e the palette SelectPalette replaced in alt_dc; no use in the port [BYTES seg12:0x25b4]
 };
 constexpr std::size_t kObjectRecordSize = 0x70;
 
@@ -143,15 +143,15 @@ constexpr std::size_t kObjectRecordSize = 0x70;
 // [BYTES seg16:0x91e seg12:0x28d8 seg8:0x4190 seg8:0x419c seg8:0x41aa]. The entry's screen
 // centre and world point sit in the side arrays DGROUP:0x5170 and DGROUP:0x5224 (EffectSides).
 struct EffectEntry {
-    std::uint16_t frame;  // +0x00 1 at creation, +1 per seg8:0x3fbe call; 0xffff = free [BYTES seg16:0x91e seg12:0x28d8 seg8:0x4190 seg8:0x41aa]
-    std::int16_t end;     // +0x02 the frame count: the entry ends when +0x00 >= +0x02 [BYTES seg16:0x939 seg12:0x291b seg8:0x419c]
-    std::int16_t step;    // +0x04 step of the 5 x 5 piece loops (types >= 6) [BYTES seg8:0x4523]
-    std::int16_t pool;    // +0x06 source pool [BYTES seg16:0x942 seg12:0x295f]
-    std::int16_t rec;     // +0x08 source record [BYTES seg16:0x949 seg12:0x2966]
-    std::int16_t type;    // +0x0a 1 secondary blast, 4 first fragment, 5 ship death entry 0, 3, 6/7 pieces, 0xff06 [BYTES seg16:0x914 seg16:0x9f1 seg12:0x28ce seg12:0x2a6f]
-    std::int16_t side;    // +0x0c piece side (types >= 6) [BYTES seg8:0x4326]
-    std::int16_t brush;   // +0x0e piece brush index (types >= 6) [BYTES seg8:0x42f5]
-    Dword start;          // +0x10 start time on the DGROUP:0x1e50 clock; types 1 and < 0 wait for it [BYTES seg16:0x931 seg12:0x2913 seg8:0x3ffe]
+    std::uint16_t frame = 0;  // +0x00 1 at creation, +1 per seg8:0x3fbe call; 0xffff = free [BYTES seg16:0x91e seg12:0x28d8 seg8:0x4190 seg8:0x41aa]
+    std::int16_t end = 0;     // +0x02 the frame count: the entry ends when +0x00 >= +0x02 [BYTES seg16:0x939 seg12:0x291b seg8:0x419c]
+    std::int16_t step = 0;    // +0x04 step of the 5 x 5 piece loops (types >= 6) [BYTES seg8:0x4523]
+    std::int16_t pool = 0;    // +0x06 source pool [BYTES seg16:0x942 seg12:0x295f]
+    std::int16_t rec = 0;     // +0x08 source record [BYTES seg16:0x949 seg12:0x2966]
+    std::int16_t type = 0;    // +0x0a 1 secondary blast, 4 first fragment, 5 ship death entry 0, 3, 6/7 pieces, 0xff06 [BYTES seg16:0x914 seg16:0x9f1 seg12:0x28ce seg12:0x2a6f]
+    std::int16_t side = 0;    // +0x0c piece side (types >= 6) [BYTES seg8:0x4326]
+    std::int16_t brush = 0;   // +0x0e piece brush index (types >= 6) [BYTES seg8:0x42f5]
+    Dword start;              // +0x10 start time on the DGROUP:0x1e50 clock; types 1 and < 0 wait for it [BYTES seg16:0x931 seg12:0x2913 seg8:0x3ffe]
 };
 constexpr std::size_t kEffectEntrySize = 0x14;
 constexpr int kEffectCount = 45;
@@ -180,111 +180,111 @@ struct EffectSides {
 
 // --- Ship record (0x15a bytes; structs.md "Ship records") ------------------------------------
 struct ShipRecord {
-    std::int16_t countdown;       // +0x00 a countdown to 0: 4 when a ship that missed a wave is placed again; at 4 it greets the player (message 0x88), and no revenge taunt follows while it runs [BYTES seg4:0x707f-0x70e0]
-    std::int16_t thrusting;       // +0x02 [BYTES seg11:0x63e2 seg11:0x6894]
-    std::int16_t w04;             // +0x04 the ship index + 0x28, written at each placement; no reader is known [OPEN] [BYTES seg14:0x152d]
-    std::int16_t est_pool, est_rec;  // +0x06, +0x08 the estimate: pool and record of the object this think plans for; a dead ship's killer (pilots.md "The words a computer ship lives by")
-    std::int16_t guns;            // +0x0a the gun count, 1 or 2 (DOUBLE GUNS); every repair copies it into barrels [BYTES seg16:0x352e seg16:0x3ef6]
-    std::int16_t thrust;          // +0x0c T = SHP byte +1 x 5 [BYTES seg14:0x21a9]
-    std::int16_t drag;            // +0x0e D = body byte +0x1c [BYTES seg14:0x21b1]
-    std::int16_t shield_step;     // +0x10 the shield's animation step: 0 down, 1 ... 6 moving, 7 up (core.md "The shield (seg11:0x4b00)"); picks the sprite cells [BYTES seg7:0x12ee]
-    std::int16_t spin;            // +0x12 -1, 0, 1 [BYTES seg11:0x599b seg4:0x0]
-    std::int16_t turn;            // +0x14 turn word r [BYTES seg14:0x22a2 seg13:0x616]
-    std::int16_t turn_acc;        // +0x16 turn accumulator [BYTES seg13:0x616]
-    std::int16_t weapon_slot;     // +0x18 [BYTES seg11:0xacc5]
-    std::int16_t w1a;             // +0x1a [OPEN]
-    std::int16_t thrust_mult;     // +0x1c k: OverThruster 5, decays to 1 [BYTES seg11:0x5c21 seg14:0x21bb]
-    std::int16_t fuel;            // +0x1e [BYTES seg11:0x65d7 seg11:0x1cfe]
-    std::int16_t w20, w22;        // +0x20, +0x22 [OPEN] written together by a wing tear (design word +0x2a - 14, and 7), the wing repair and the shield toggle; no reader is known [BYTES seg8:0x4b1e-0x4c61] (damage.cpp)
-    std::int16_t barrels;         // +0x24 gun barrels in use, 1 or 2; a wing tear leaves at most 1 [BYTES seg11:0x518e seg8:0x4b1e-0x4c61]
+    std::int16_t countdown = 0;        // +0x00 a countdown to 0: 4 when a ship that missed a wave is placed again; at 4 it greets the player (message 0x88), and no revenge taunt follows while it runs [BYTES seg4:0x707f-0x70e0]
+    std::int16_t thrusting = 0;        // +0x02 [BYTES seg11:0x63e2 seg11:0x6894]
+    std::int16_t w04 = 0;              // +0x04 the ship index + 0x28, written at each placement; no reader is known [OPEN] [BYTES seg14:0x152d]
+    std::int16_t est_pool = 0, est_rec = 0;  // +0x06, +0x08 the estimate: pool and record of the object this think plans for; a dead ship's killer (pilots.md "The words a computer ship lives by")
+    std::int16_t guns = 0;             // +0x0a the gun count, 1 or 2 (DOUBLE GUNS); every repair copies it into barrels [BYTES seg16:0x352e seg16:0x3ef6]
+    std::int16_t thrust = 0;           // +0x0c T = SHP byte +1 x 5 [BYTES seg14:0x21a9]
+    std::int16_t drag = 0;             // +0x0e D = body byte +0x1c [BYTES seg14:0x21b1]
+    std::int16_t shield_step = 0;      // +0x10 the shield's animation step: 0 down, 1 ... 6 moving, 7 up (core.md "The shield (seg11:0x4b00)"); picks the sprite cells [BYTES seg7:0x12ee]
+    std::int16_t spin = 0;             // +0x12 -1, 0, 1 [BYTES seg11:0x599b seg4:0x0]
+    std::int16_t turn = 0;             // +0x14 turn word r [BYTES seg14:0x22a2 seg13:0x616]
+    std::int16_t turn_acc = 0;         // +0x16 turn accumulator [BYTES seg13:0x616]
+    std::int16_t weapon_slot = 0;      // +0x18 [BYTES seg11:0xacc5]
+    std::int16_t w1a = 0;              // +0x1a [OPEN]
+    std::int16_t thrust_mult = 0;      // +0x1c k: OverThruster 5, decays to 1 [BYTES seg11:0x5c21 seg14:0x21bb]
+    std::int16_t fuel = 0;             // +0x1e [BYTES seg11:0x65d7 seg11:0x1cfe]
+    std::int16_t w20 = 0, w22 = 0;     // +0x20, +0x22 [OPEN] written together by a wing tear (design word +0x2a - 14, and 7), the wing repair and the shield toggle; no reader is known [BYTES seg8:0x4b1e-0x4c61] (damage.cpp)
+    std::int16_t barrels = 0;          // +0x24 gun barrels in use, 1 or 2; a wing tear leaves at most 1 [BYTES seg11:0x518e seg8:0x4b1e-0x4c61]
     // +0x26 ... +0x2d the health 0 ... 100 of the four systems (structs.md "Ship records"), from
     // roster bytes +0x38 ... +0x3b [BYTES seg18:0x4a7].
-    std::int16_t engine_health;   // +0x26 below 1 the ship is destroyed [BYTES seg8:0x4a99] (core.md "Damage to a ship")
-    std::int16_t gun_health;      // +0x28
-    std::int16_t thruster_health; // +0x2a at 0 the flame goes out and thrust is a third [BYTES seg11:0x662b seg11:0x66a9 seg11:0x5b35]
-    std::int16_t special_health;  // +0x2c the special ability: wings, cloak or shield [BYTES seg8:0x4b23 seg11:0x4d3e seg11:0x4b10]
-    std::int16_t w2e;             // +0x2e [OPEN] 1 when the ship leaves through a gate, 2 at a cloak toggle (core.md "The cloak"); purchases.cpp reads it as a fifth system word [BYTES seg16:0x3e6e]
-    std::int16_t thinks;          // +0x30 the think count (pilots.md "The words a computer ship lives by")
-    std::int16_t goal_pool;       // +0x32 the goal: pool of the object the ship acts on (pilots.md); 8 at a race flag [BYTES seg4:0x216e seg11:0x5ba5]
-    std::int16_t goal_rec;        // +0x34 the goal: record of that object; in a race the gate post, checkpoint + 2 x gates [BYTES seg4:0x2174]
-    std::int16_t est_act;         // +0x36 the estimate's activity: 1 attack, 2 capture, pick up or leave, 3 go to or follow, 4 defend, 5 hold (pilots.md)
-    std::int16_t goal_act;        // +0x38 the goal's activity, the same values (pilots.md); a computer ship goes while it is set [BYTES seg11:0x5ba7]
-    std::int16_t est_app;         // +0x3a the estimate's approach: 2 head for it, 3 and 4 veer, 5 away, 7 one think of 3 (pilots.md); thrust adds 2 to k when 5 [BYTES seg11:0x6613]
-    std::int16_t goal_app;        // +0x3c the goal's approach, the same values (pilots.md)
-    std::int16_t target_pool;     // +0x3e [BYTES seg3:0x10a]
-    std::int16_t target_rec;      // +0x40 [BYTES seg3:0x111]
-    std::int16_t w42;             // +0x42 [OPEN]
-    std::array<std::int16_t, 5> hit_stamps;  // +0x44 frame# / 10 of the player's last five hits on this ship, newest first (law.md "The hit stamps are the player's") [BYTES seg4:0x7de1-0x7e1e]
-    std::int16_t design_index;    // +0x4e 0xad-byte design record index [BYTES seg3:0x208]
-    std::int16_t sprite_slot;     // +0x50 [OPEN] image slot of a body-thrust ship [BYTES seg7:0x130b]
+    std::int16_t engine_health = 0;    // +0x26 below 1 the ship is destroyed [BYTES seg8:0x4a99] (core.md "Damage to a ship")
+    std::int16_t gun_health = 0;       // +0x28
+    std::int16_t thruster_health = 0;  // +0x2a at 0 the flame goes out and thrust is a third [BYTES seg11:0x662b seg11:0x66a9 seg11:0x5b35]
+    std::int16_t special_health = 0;   // +0x2c the special ability: wings, cloak or shield [BYTES seg8:0x4b23 seg11:0x4d3e seg11:0x4b10]
+    std::int16_t w2e = 0;              // +0x2e [OPEN] 1 when the ship leaves through a gate, 2 at a cloak toggle (core.md "The cloak"); purchases.cpp reads it as a fifth system word [BYTES seg16:0x3e6e]
+    std::int16_t thinks = 0;           // +0x30 the think count (pilots.md "The words a computer ship lives by")
+    std::int16_t goal_pool = 0;        // +0x32 the goal: pool of the object the ship acts on (pilots.md); 8 at a race flag [BYTES seg4:0x216e seg11:0x5ba5]
+    std::int16_t goal_rec = 0;         // +0x34 the goal: record of that object; in a race the gate post, checkpoint + 2 x gates [BYTES seg4:0x2174]
+    std::int16_t est_act = 0;          // +0x36 the estimate's activity: 1 attack, 2 capture, pick up or leave, 3 go to or follow, 4 defend, 5 hold (pilots.md)
+    std::int16_t goal_act = 0;         // +0x38 the goal's activity, the same values (pilots.md); a computer ship goes while it is set [BYTES seg11:0x5ba7]
+    std::int16_t est_app = 0;          // +0x3a the estimate's approach: 2 head for it, 3 and 4 veer, 5 away, 7 one think of 3 (pilots.md); thrust adds 2 to k when 5 [BYTES seg11:0x6613]
+    std::int16_t goal_app = 0;         // +0x3c the goal's approach, the same values (pilots.md)
+    std::int16_t target_pool = 0;      // +0x3e [BYTES seg3:0x10a]
+    std::int16_t target_rec = 0;       // +0x40 [BYTES seg3:0x111]
+    std::int16_t w42 = 0;              // +0x42 [OPEN]
+    std::array<std::int16_t, 5> hit_stamps{};  // +0x44 frame# / 10 of the player's last five hits on this ship, newest first (law.md "The hit stamps are the player's") [BYTES seg4:0x7de1-0x7e1e]
+    std::int16_t design_index = 0;     // +0x4e 0xad-byte design record index [BYTES seg3:0x208]
+    std::int16_t sprite_slot = 0;      // +0x50 [OPEN] image slot of a body-thrust ship [BYTES seg7:0x130b]
     // +0x52 ... +0x58, +0x98, +0xc2, +0xcd and +0xed: the pilot's order words (structs.md "Ship records").
-    std::int16_t order;           // +0x52 the pilot's order: 0 none, -1 re-plan, 1 help, 2 ... 4 commands, 7 wait for the ambulance, 0x14 ... 0x17 the Enforcers' orders, 0x3e fight back
-    std::int16_t order_pool;      // +0x54 pool of the order's object
-    std::int16_t order_rec;       // +0x56 record of the order's object
-    std::int16_t order_by;        // +0x58 the ship that gave the order
-    std::int8_t anim_step;        // +0x5a 1 or -1 [BYTES seg13:0x2c0]
-    std::uint8_t anim_last;       // +0x5b [BYTES seg13:0x2d3]
-    std::uint8_t anim_frame;      // +0x5c [BYTES seg13:0x2c4]
-    std::int8_t allies;           // +0x5d attitude to allies, SHP +0x04: 0 LOYAL ... 3 DISINTERESTED (ships.md "The relation memory")
-    std::int8_t enemies;          // +0x5e attitude to enemies, SHP +0x05: 0 PSYCHOPATHIC ... 3 DISINTERESTED (ships.md "The relation memory"); for team 7 the Enforcer class, read through pw::kClass [BYTES seg14:0x1596]
-    std::uint8_t weapon_class;    // +0x5f the selected weapon's class 0 ... 3 [BYTES seg14:0x2238]
-    std::uint8_t overthrust_cool; // +0x60 OverThruster cooldown [BYTES seg11:0x64b6 seg7:0xafd]
-    std::uint8_t no_cap;          // +0x61 no speed cap this think [BYTES seg11:0x5c5d]
-    std::array<std::int16_t, 8> attitude;  // +0x62 this ship's attitude to ship j (formats.md, roster +0x3c)
-    std::array<std::int16_t, 8> revenge;   // +0x72 the strength of what this ship remembers of ship j, hostile or friendly as memory_kind says (pilots.md "seg4:0x702e(i), the revenge recall") [BYTES seg4:0x7060]
-    std::int16_t w82;             // +0x82 [OPEN] 0 ... 1000, raised by acts of the ship (capture 35, fuel 30, shot 1), lowered by some commands [BYTES seg13:0x4eec]
-    Dword lockout;                // +0x84 control lock-out time; seg16:0x8e4 sets now + 6000 at death, the tumble ends when it passes (locked_out) [BYTES seg11:0x5938 seg11:0x5c03 seg16:0xa2d seg13:0x14b]
-    Dword entry_time;             // +0x88 the time the ship enters the wave [BYTES seg9:0x60bc seg7:0x1efe]
-    Dword gun_interval;           // +0x8c frames added to the fixed 5 between gun shots, from the damage to the guns (core.md, the gun interval) [BYTES seg11:0x4e51 seg16:0x3520]
-    Dword flame_until;            // +0x90 end of the 250 ms flame window [BYTES seg11:0x63e2]
-    Dword replan_at;              // +0x94 the re-plan deadline [BYTES seg13:0x19c7 seg11:0x9fbc]
-    Dword order_until;            // +0x98 the order's deadline (structs.md "Ship records", the order words)
-    Dword next_talk_at;           // +0x9c the talk cooldown: when this ship may next ask or command; 1 becomes now + 5000 at the next re-plan (pilots.md)
-    Dword last_shot_frame;        // +0xa0 frame# of the last gun shot; a front missile launch sets it 0x24 frames ahead [BYTES seg11:0x4e6f seg11:0x50b7 seg11:0x7c12]
-    Dword goal_since;             // +0xa4 the time of the last goal change; a hit on the goal restarts it (core.md "The goal stamp") [BYTES seg8:0x60fe]
-    Dword goal_since2;            // +0xa8 the same time, a second copy (pilots.md "The words a computer ship lives by")
-    std::uint8_t wing0;           // +0xac not 0 while wing 0, the left, is on [BYTES seg8:0x2d0e]
-    std::uint8_t wing1;           // +0xad not 0 while wing 1, the right, is on [BYTES seg8:0x2d1e]
-    std::array<std::uint8_t, 10> weapon_count;  // +0xae count per weapon slot [BYTES seg11:0x2a66]
-    std::array<std::uint8_t, 10> weapon;        // +0xb8 weapon per slot; extent past 10 [OPEN] [BYTES seg11:0xacc9]
-    std::array<std::int8_t, 8> grudge;  // +0xc2 how often ship j has hurt this ship; 0xff marks j as the target of revenge (structs.md "Ship records", the order words)
-    std::uint8_t weapon_wait;     // +0xca the weapon wait, in thinks (pilots.md)
-    std::uint8_t slots;           // +0xcb the weapon slots in use + 1: seg13:0x4ba0 copies slots 1 ... slots - 1 and sets 1 [BYTES seg13:0x4c10 seg13:0x4c51]
-    std::uint8_t gun_wait;        // +0xcc the gun wait, in thinks (pilots.md) [BYTES seg11:0x5098]
-    std::int8_t called_for;       // +0xcd the ship this one was called in for, -1 none (structs.md "Ship records", the order words)
-    std::int16_t resources;       // +0xce icons captured in this wave and not yet traded, in hundredths; the pod takes them [BYTES seg13:0x4c49 seg13:0x4c84]
-    std::int16_t destroyed;       // +0xd0 icons destroyed [BYTES seg7:0x5b39]
-    std::int16_t captured;        // +0xd2 icons captured [BYTES seg13:0x1b12]
-    std::int16_t wait2;           // +0xd4 a second weapon wait (pilots.md "The words a computer ship lives by")
-    std::int16_t roster_index;    // +0xd6 [BYTES seg18:0x4ad]
-    std::int16_t kill_value;      // +0xd8 [BYTES seg8:0x7c50]
-    std::int16_t laps;            // +0xda [BYTES seg4:0x8bb7]
-    Dword credit;                 // +0xdc credit in hundredths of an icon, signed [BYTES seg14:0x1997 seg16:0x11f8]
-    std::uint8_t barrel0_alive;   // +0xe0 barrel 0 of a two-barrel gun is alive [BYTES seg11:0x519b]
-    std::uint8_t barrel1_alive;   // +0xe1 barrel 1 of a two-barrel gun is alive [BYTES seg11:0x51a4]
-    std::uint8_t tumbling;        // +0xe2 the ship tumbles out of control: seg16:0x8e4 sets 1, the mover steps the heading while set; skips action-mode flight [BYTES seg16:0x9ff seg13:0xdc seg13:0x156 seg13:0x224 seg11:0x600d]
-    std::uint8_t shot_row;        // +0xe3 the gun shots' colour row, design +0x44 AND 1 [BYTES seg14:0x21d6 seg8:0x3aec seg8:0x3c99]
-    std::uint8_t has_flame;       // +0xe4 0 for a body-thrust ship [BYTES seg14:0x1f41 seg11:0xb122]
-    std::uint8_t has_pull_off_wings;  // +0xe5 the body has pull-off wings, on or torn off: design byte DGROUP:0x9775 != 0 (world.md; core.md, the wings to refit)
-    std::uint8_t anim_wrap;       // +0xe6 not 0 wraps, 0 bounces [BYTES seg13:0x25a]
-    std::uint8_t has_cloak;       // +0xe7 the ship has a cloak; lamp row 4 [BYTES seg11:0x3d0e]
-    std::uint8_t cloaked;         // +0xe8 the cloak is on (structs.md "Ship records")
-    std::uint8_t has_shield;      // +0xe9 the ship has a shield; lamp row 5, sprite row [BYTES seg11:0x3db2 seg7:0x1371]
-    std::uint8_t shielded;        // +0xea the shield is on [BYTES seg11:0x4ba1 seg11:0x4bdf]
-    std::uint8_t no_turn;         // +0xeb the heading is held, and the cloak cannot toggle, while the entry or vanish effect runs [BYTES seg11:0x5938 seg7:0x14e5 seg7:0x1adc]
-    std::uint8_t alive;           // +0xec 1 from the set-up (seg14:0x21a0), 0 when destroyed (seg16:0x8e4), 1 again at the ambulance's pickup [BYTES seg16:0xa3d seg4:0x8c3f seg7:0x1266]
-    std::uint8_t one_shot;        // +0xed a one-shot flag of the order: 1 say the line, 2 second round, -1 (structs.md "Ship records", the order words)
-    std::array<std::uint8_t, 8> memory_kind;  // +0xee what this ship remembers of ship j, an event kind: 0 nothing, 1 fought with ... 5 hostile, 6 ... 8 friendly (ships.md "The relation memory (seg14:0x421c)") [BYTES seg4:0x704d]
-    std::array<std::int8_t, 8 * 9> events;  // +0xf6 byte 9j + k: this wave's sum of the weights of event kind k (0 ... 8) toward ship j; kind 1 is the hurt byte (teams.md "seg13:0x2e60(x, y, k): the event bytes")
-    std::array<std::int8_t, 8> fight;  // +0x13e falls while ship j attacks this ship, rises while it attacks j [BYTES seg4:0x7d7e-0x7db1]
-    std::int8_t reaction;         // +0x146 the last reaction kind [BYTES seg4:0x8397-0x839f]
-    std::uint8_t held_by_ambulance;  // +0x147 1 from the ambulance's pickup to the release: no radar mark, no damage, no destruction [BYTES seg16:0x446 seg13:0x3a93 seg8:0x45f4 seg11:0x37af]
-    std::uint8_t checkpoint;      // +0x148 in a race the flag index within the lap [BYTES seg4:0x215c]; else the capture claim's pool, 0xff none, read through pw::kClaimPool [BYTES seg13:0x3302-0x33d5]
-    std::int8_t claim_rec;        // +0x149 the capture claim's record (pilots.md) [BYTES seg13:0x3302-0x33d5]; in a race the heading bias, read through pw::kCheckpointBias [BYTES seg13:0xe48-0xef1]
-    std::int16_t guess_x, guess_y;  // +0x14a, +0x14c the ship's last known point: its last hit, shot or cloak-on, re-rolled for a cloaked ship [BYTES seg4:0x83ae]
-    Dword guess_time;             // +0x14e the time of that hit, shot or cloak-on [BYTES seg8:0x48b9 seg11:0x50e1 seg11:0x4d73]
-    Dword last_toggle_frame;      // +0x152 frame# of the last cloak or shield toggle [BYTES seg11:0x4d0d seg11:0x4c3e]
-    Dword refresh_at;             // +0x156 when the ship's displays are next refreshed: the watch windows for a computer ship (pilots.md "seg13:0x675e(), the watch windows' 5000 ms refresh"), the 1500 ms tick for the player, which does more than drawing (core.md) [BYTES seg7:0xdbc]
+    std::int16_t order = 0;            // +0x52 the pilot's order: 0 none, -1 re-plan, 1 help, 2 ... 4 commands, 7 wait for the ambulance, 0x14 ... 0x17 the Enforcers' orders, 0x3e fight back
+    std::int16_t order_pool = 0;       // +0x54 pool of the order's object
+    std::int16_t order_rec = 0;        // +0x56 record of the order's object
+    std::int16_t order_by = 0;         // +0x58 the ship that gave the order
+    std::int8_t anim_step = 0;         // +0x5a 1 or -1 [BYTES seg13:0x2c0]
+    std::uint8_t anim_last = 0;        // +0x5b [BYTES seg13:0x2d3]
+    std::uint8_t anim_frame = 0;       // +0x5c [BYTES seg13:0x2c4]
+    std::int8_t allies = 0;            // +0x5d attitude to allies, SHP +0x04: 0 LOYAL ... 3 DISINTERESTED (ships.md "The relation memory")
+    std::int8_t enemies = 0;           // +0x5e attitude to enemies, SHP +0x05: 0 PSYCHOPATHIC ... 3 DISINTERESTED (ships.md "The relation memory"); for team 7 the Enforcer class, read through pw::kClass [BYTES seg14:0x1596]
+    std::uint8_t weapon_class = 0;     // +0x5f the selected weapon's class 0 ... 3 [BYTES seg14:0x2238]
+    std::uint8_t overthrust_cool = 0;  // +0x60 OverThruster cooldown [BYTES seg11:0x64b6 seg7:0xafd]
+    std::uint8_t no_cap = 0;           // +0x61 no speed cap this think [BYTES seg11:0x5c5d]
+    std::array<std::int16_t, 8> attitude{};  // +0x62 this ship's attitude to ship j (formats.md, roster +0x3c)
+    std::array<std::int16_t, 8> revenge{};  // +0x72 the strength of what this ship remembers of ship j, hostile or friendly as memory_kind says (pilots.md "seg4:0x702e(i), the revenge recall") [BYTES seg4:0x7060]
+    std::int16_t w82 = 0;              // +0x82 [OPEN] 0 ... 1000, raised by acts of the ship (capture 35, fuel 30, shot 1), lowered by some commands [BYTES seg13:0x4eec]
+    Dword lockout;                     // +0x84 control lock-out time; seg16:0x8e4 sets now + 6000 at death, the tumble ends when it passes (locked_out) [BYTES seg11:0x5938 seg11:0x5c03 seg16:0xa2d seg13:0x14b]
+    Dword entry_time;                  // +0x88 the time the ship enters the wave [BYTES seg9:0x60bc seg7:0x1efe]
+    Dword gun_interval;                // +0x8c frames added to the fixed 5 between gun shots, from the damage to the guns (core.md, the gun interval) [BYTES seg11:0x4e51 seg16:0x3520]
+    Dword flame_until;                 // +0x90 end of the 250 ms flame window [BYTES seg11:0x63e2]
+    Dword replan_at;                   // +0x94 the re-plan deadline [BYTES seg13:0x19c7 seg11:0x9fbc]
+    Dword order_until;                 // +0x98 the order's deadline (structs.md "Ship records", the order words)
+    Dword next_talk_at;                // +0x9c the talk cooldown: when this ship may next ask or command; 1 becomes now + 5000 at the next re-plan (pilots.md)
+    Dword last_shot_frame;             // +0xa0 frame# of the last gun shot; a front missile launch sets it 0x24 frames ahead [BYTES seg11:0x4e6f seg11:0x50b7 seg11:0x7c12]
+    Dword goal_since;                  // +0xa4 the time of the last goal change; a hit on the goal restarts it (core.md "The goal stamp") [BYTES seg8:0x60fe]
+    Dword goal_since2;                 // +0xa8 the same time, a second copy (pilots.md "The words a computer ship lives by")
+    std::uint8_t wing0 = 0;            // +0xac not 0 while wing 0, the left, is on [BYTES seg8:0x2d0e]
+    std::uint8_t wing1 = 0;            // +0xad not 0 while wing 1, the right, is on [BYTES seg8:0x2d1e]
+    std::array<std::uint8_t, 10> weapon_count{};  // +0xae count per weapon slot [BYTES seg11:0x2a66]
+    std::array<std::uint8_t, 10> weapon{};  // +0xb8 weapon per slot; extent past 10 [OPEN] [BYTES seg11:0xacc9]
+    std::array<std::int8_t, 8> grudge{};  // +0xc2 how often ship j has hurt this ship; 0xff marks j as the target of revenge (structs.md "Ship records", the order words)
+    std::uint8_t weapon_wait = 0;      // +0xca the weapon wait, in thinks (pilots.md)
+    std::uint8_t slots = 0;            // +0xcb the weapon slots in use + 1: seg13:0x4ba0 copies slots 1 ... slots - 1 and sets 1 [BYTES seg13:0x4c10 seg13:0x4c51]
+    std::uint8_t gun_wait = 0;         // +0xcc the gun wait, in thinks (pilots.md) [BYTES seg11:0x5098]
+    std::int8_t called_for = 0;        // +0xcd the ship this one was called in for, -1 none (structs.md "Ship records", the order words)
+    std::int16_t resources = 0;        // +0xce icons captured in this wave and not yet traded, in hundredths; the pod takes them [BYTES seg13:0x4c49 seg13:0x4c84]
+    std::int16_t destroyed = 0;        // +0xd0 icons destroyed [BYTES seg7:0x5b39]
+    std::int16_t captured = 0;         // +0xd2 icons captured [BYTES seg13:0x1b12]
+    std::int16_t wait2 = 0;            // +0xd4 a second weapon wait (pilots.md "The words a computer ship lives by")
+    std::int16_t roster_index = 0;     // +0xd6 [BYTES seg18:0x4ad]
+    std::int16_t kill_value = 0;       // +0xd8 [BYTES seg8:0x7c50]
+    std::int16_t laps = 0;             // +0xda [BYTES seg4:0x8bb7]
+    Dword credit;                      // +0xdc credit in hundredths of an icon, signed [BYTES seg14:0x1997 seg16:0x11f8]
+    std::uint8_t barrel0_alive = 0;    // +0xe0 barrel 0 of a two-barrel gun is alive [BYTES seg11:0x519b]
+    std::uint8_t barrel1_alive = 0;    // +0xe1 barrel 1 of a two-barrel gun is alive [BYTES seg11:0x51a4]
+    std::uint8_t tumbling = 0;         // +0xe2 the ship tumbles out of control: seg16:0x8e4 sets 1, the mover steps the heading while set; skips action-mode flight [BYTES seg16:0x9ff seg13:0xdc seg13:0x156 seg13:0x224 seg11:0x600d]
+    std::uint8_t shot_row = 0;         // +0xe3 the gun shots' colour row, design +0x44 AND 1 [BYTES seg14:0x21d6 seg8:0x3aec seg8:0x3c99]
+    std::uint8_t has_flame = 0;        // +0xe4 0 for a body-thrust ship [BYTES seg14:0x1f41 seg11:0xb122]
+    std::uint8_t has_pull_off_wings = 0;  // +0xe5 the body has pull-off wings, on or torn off: design byte DGROUP:0x9775 != 0 (world.md; core.md, the wings to refit)
+    std::uint8_t anim_wrap = 0;        // +0xe6 not 0 wraps, 0 bounces [BYTES seg13:0x25a]
+    std::uint8_t has_cloak = 0;        // +0xe7 the ship has a cloak; lamp row 4 [BYTES seg11:0x3d0e]
+    std::uint8_t cloaked = 0;          // +0xe8 the cloak is on (structs.md "Ship records")
+    std::uint8_t has_shield = 0;       // +0xe9 the ship has a shield; lamp row 5, sprite row [BYTES seg11:0x3db2 seg7:0x1371]
+    std::uint8_t shielded = 0;         // +0xea the shield is on [BYTES seg11:0x4ba1 seg11:0x4bdf]
+    std::uint8_t no_turn = 0;          // +0xeb the heading is held, and the cloak cannot toggle, while the entry or vanish effect runs [BYTES seg11:0x5938 seg7:0x14e5 seg7:0x1adc]
+    std::uint8_t alive = 0;            // +0xec 1 from the set-up (seg14:0x21a0), 0 when destroyed (seg16:0x8e4), 1 again at the ambulance's pickup [BYTES seg16:0xa3d seg4:0x8c3f seg7:0x1266]
+    std::uint8_t one_shot = 0;         // +0xed a one-shot flag of the order: 1 say the line, 2 second round, -1 (structs.md "Ship records", the order words)
+    std::array<std::uint8_t, 8> memory_kind{};  // +0xee what this ship remembers of ship j, an event kind: 0 nothing, 1 fought with ... 5 hostile, 6 ... 8 friendly (ships.md "The relation memory (seg14:0x421c)") [BYTES seg4:0x704d]
+    std::array<std::int8_t, 8 * 9> events{};  // +0xf6 byte 9j + k: this wave's sum of the weights of event kind k (0 ... 8) toward ship j; kind 1 is the hurt byte (teams.md "seg13:0x2e60(x, y, k): the event bytes")
+    std::array<std::int8_t, 8> fight{};  // +0x13e falls while ship j attacks this ship, rises while it attacks j [BYTES seg4:0x7d7e-0x7db1]
+    std::int8_t reaction = 0;          // +0x146 the last reaction kind [BYTES seg4:0x8397-0x839f]
+    std::uint8_t held_by_ambulance = 0;  // +0x147 1 from the ambulance's pickup to the release: no radar mark, no damage, no destruction [BYTES seg16:0x446 seg13:0x3a93 seg8:0x45f4 seg11:0x37af]
+    std::uint8_t checkpoint = 0;       // +0x148 in a race the flag index within the lap [BYTES seg4:0x215c]; else the capture claim's pool, 0xff none, read through pw::kClaimPool [BYTES seg13:0x3302-0x33d5]
+    std::int8_t claim_rec = 0;         // +0x149 the capture claim's record (pilots.md) [BYTES seg13:0x3302-0x33d5]; in a race the heading bias, read through pw::kCheckpointBias [BYTES seg13:0xe48-0xef1]
+    std::int16_t guess_x = 0, guess_y = 0;  // +0x14a, +0x14c the ship's last known point: its last hit, shot or cloak-on, re-rolled for a cloaked ship [BYTES seg4:0x83ae]
+    Dword guess_time;                  // +0x14e the time of that hit, shot or cloak-on [BYTES seg8:0x48b9 seg11:0x50e1 seg11:0x4d73]
+    Dword last_toggle_frame;           // +0x152 frame# of the last cloak or shield toggle [BYTES seg11:0x4d0d seg11:0x4c3e]
+    Dword refresh_at;                  // +0x156 when the ship's displays are next refreshed: the watch windows for a computer ship (pilots.md "seg13:0x675e(), the watch windows' 5000 ms refresh"), the 1500 ms tick for the player, which does more than drawing (core.md) [BYTES seg7:0xdbc]
 
     // The four system healths +0x26 ... +0x2c by index 0 ... 3 [BYTES seg18:0x4a7].
     std::int16_t& roster_word(int i) {
@@ -580,7 +580,7 @@ public:
 
 private:
     MissileSlot scratch_missile_{};
-    std::array<std::vector<ObjectRecord>, kPoolCount> store_;
+    std::array<std::vector<ObjectRecord>, kPoolCount> store_{};
     std::array<std::int16_t, kPoolCount> allocated_{};  // DGROUP:0x92ec
     std::array<std::int16_t, kPoolCount> in_use_{};     // DGROUP:0x9406
 };

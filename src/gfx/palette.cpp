@@ -16,7 +16,7 @@ namespace {
 // [BYTES ISPACE.DLL DGROUP:0x178 DGROUP:0x17c DGROUP:0x180]; kind 1: entries 10, 83 and 112,
 // the ranges shell.md gives for ordinal 14 on other kinds. Kinds above 1 use kind 1's [DESIGN].
 struct Bases {
-    int ramp, grey, top;
+    int ramp = 0, grey = 0, top = 0;
 };
 Bases bases(int kind) { return kind == 0 ? Bases{185, 213, 230} : Bases{10, 83, 112}; }
 
@@ -570,19 +570,19 @@ void fixed_set_remap(fmt::Dib& dib) {
 int PaletteManager::nearest_scheme_entry(PalHandle pal, Rgb c, int s1, int s2, int& last) const {
     const int s = slot_of(pal);
     if (s < 0) return last;  // [DESIGN] no slot: nothing scanned
-    const Slot& sl = slots_[s];
-    if (sl.mode == 2) return 0;  // xor al, al [BYTES ISPACE.DLL seg5:0x6512]
-    if (sl.mode < 0 || sl.mode >= kModes) return last;
+    const Slot& slot = slots_[s];
+    if (slot.mode == 2) return 0;  // xor al, al [BYTES ISPACE.DLL seg5:0x6512]
+    if (slot.mode < 0 || slot.mode >= kModes) return last;
     int best = 1000;  // [BYTES ISPACE.DLL seg5:0x6562]
     for (const int sc : {s1, s2}) {
         if (sc == -1) continue;  // [BYTES ISPACE.DLL seg5:0x6517-0x655a]
         if (sc < 0 || sc >= kSchemeIds) continue;  // [DESIGN] storage bound
-        const int rec = scheme_record_[sl.mode][sc];
+        const int rec = scheme_record_[slot.mode][sc];
         if (rec < 0 || rec >= kRecords) continue;  // [OPEN] no record; the port skips it [DESIGN]
-        const Ramp r = records_[sl.mode][rec];
+        const Ramp r = records_[slot.mode][rec];
         for (int e = r.first; e <= r.last; ++e) {
             if (e < 0 || e > 255) continue;  // [DESIGN] storage bound
-            const PalEntry& p = sl.working[static_cast<std::size_t>(e)];
+            const PalEntry& p = slot.working[static_cast<std::size_t>(e)];
             // |dr| + |dg| + |db| [BYTES ISPACE.DLL seg5:0x6573-0x664d]
             const int dist = std::abs(c.r - p.r) + std::abs(c.g - p.g) + std::abs(c.b - p.b);
             if (dist < best) {  // strictly smaller [BYTES ISPACE.DLL seg5:0x6650-0x665e]
@@ -606,7 +606,7 @@ QuickColourMap quick_colour_map(PaletteManager& pm, PalHandle pal, const std::ve
     for (int k = 0; k < 15; ++k) {  // [BYTES ISPACE.DLL seg5:0x2a73-0x2ba2]
         const Rgb c = Rgb::of(k < static_cast<int>(table.size()) ? table[static_cast<std::size_t>(k)] : 0);
         const auto sa = static_cast<std::int8_t>(b1), sb = static_cast<std::int8_t>(b2);
-        int v;
+        int v = 0;
         if ((k < 10 && sa != 12) || (k >= 10 && sb != 12)) {
             v = pm.nearest_scheme_entry(pal, c, id_a, id_b, last_entry);  // [BYTES ISPACE.DLL seg5:0x2a98-0x2ac5]
         } else {

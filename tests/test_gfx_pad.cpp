@@ -176,9 +176,9 @@ int pad_diff(const pngtest::Image& img, const PadPicture& p, int x0, int y0, con
 TEST_CASE("pad golden: the desk's pad of newgame-0002 and the visit's of core-0003, 0 px") {
     const PadPicture p = pad_picture(pad_geometry(683, 768));
     struct Shot {
-        const char* run;
-        const char* file;
-        int skip[4];  // the landed ship's square (phase 2's frame 1 at (446, 576), 132 x 132)
+        const char* run = nullptr;
+        const char* file = nullptr;
+        int skip[4] = {};  // the landed ship's square (phase 2's frame 1 at (446, 576), 132 x 132)
     };
     for (const Shot& s : {Shot{"newgame-0002-intro", "intro-04.png", {0, 0, 0, 0}},
                           Shot{"core-0003", "picture/landing-01-scene.png", {446, 576, 446 + 132, 576 + 132}}}) {

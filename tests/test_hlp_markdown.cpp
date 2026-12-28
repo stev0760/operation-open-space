@@ -465,8 +465,8 @@ private:
 
     struct Seg {
         U text;
-        bool bold, ital;
-        int link;
+        bool bold = false, ital = false;
+        int link = 0;
     };
 
     std::vector<Seg> segments(const std::vector<HlpRun>& runs) const {
@@ -542,7 +542,7 @@ private:
             U mark;
             if (s.bold && !plain_bold) mark += u("**");
             if (s.ital && !plain_ital) mark += u("*");
-            if (!mark.empty() && !strip(body).empty() && s.text.find(char32_t(0)) == U::npos) {
+            if (!mark.empty() && !strip(body).empty() && s.text.find(static_cast<char32_t>(0)) == U::npos) {
                 U rev(mark.rbegin(), mark.rend());
                 out += lead + mark + strip(body) + rev + trail;
             } else {
@@ -738,7 +738,9 @@ void check_against(const HlpFile& hf, const std::string& name, const fs::path& g
         CHECK(enc(w.topic_markdown(t)) == slurp(p));
         ++files;
     }
-    for (const auto& [pname, pic] : hf.pictures()) {
+    for (const auto& picture : hf.pictures()) {
+        const std::string& pname = picture.first;
+        const auto& pic = picture.second;
         INFO("picture " << pname);
         const auto bmp = pic.to_bmp();
         REQUIRE(!bmp.empty());

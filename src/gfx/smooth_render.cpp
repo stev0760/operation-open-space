@@ -21,7 +21,7 @@ namespace {
 // c0 01). Kinds above 1 read past the table in the original; the port takes kind 1's [DESIGN ADR
 // 0016 decision 2: no palette of another kind exists, palette.h create].
 struct Bases {
-    int a, b, e;
+    int a = 0, b = 0, e = 0;
 };
 Bases bases(int kind) { return kind == 0 ? Bases{0x2e4, 0x354, 0x398} : Bases{0x28, 0x14c, 0x1c0}; }
 
@@ -229,7 +229,7 @@ struct SmoothMeasures {
 // seg7:0x1481-0x14ee] (verified claim 12).
 struct SmoothPlanes {
     std::size_t area = 0;
-    std::array<std::vector<std::uint8_t>, 4> P;
+    std::array<std::vector<std::uint8_t>, 4> P{};
     std::vector<std::uint8_t> C;
 
     std::uint8_t& at(std::vector<std::uint8_t>& v, long i) const {

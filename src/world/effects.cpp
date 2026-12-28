@@ -413,7 +413,7 @@ void blast(EffectCtx& c, int k) {
             // The source only for type 0xff06 [BYTES seg8:0x5ce3-0x5cf8].
             if (type == kEffectTypeFF06 && p == sp && r == sr) continue;
             std::int16_t dx = 0, dy = 0;
-            std::int16_t d;
+            std::int16_t d = 0;
             {
                 const ObjectRecord& o = pools.rec(p, r);
                 d = distance_cells(o.x, o.y, pt.x, pt.y, dx, dy);  // seg8:0x285a [BYTES seg8:0x5d20]

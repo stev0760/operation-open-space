@@ -13,7 +13,7 @@ namespace {
 // The frame's context on the host while the mover runs (as update.cpp's movers do).
 struct Scope {
     UpdateHost& h;
-    UpdateCtx* prev;
+    UpdateCtx* prev = nullptr;
     Scope(UpdateHost& host, UpdateCtx& c) : h(host), prev(host.frame_ctx) {
         if (!prev) h.frame_ctx = &c;
     }
@@ -55,7 +55,7 @@ void move_icons(UpdateCtx& c, World& w) {
         }
         const std::int16_t pr = pool_rec(kPoolIcons, i);
         if (o.on_screen != 0) {  // [BYTES seg7:0x325c]
-            int slot;
+            int slot = 0;
             if (ic.flame_frame == 0) {  // the strip cell [BYTES seg7:0x3272-0x3285]
                 o.src_x = add16(mul16(add16(gap, size), static_cast<std::int16_t>(i)), gap);
                 slot = kIconStripSlot;

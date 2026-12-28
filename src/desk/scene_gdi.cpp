@@ -131,7 +131,7 @@ private:
         SetBkColor(dc_, obk);
     }
 
-    HDC dc_;
+    HDC dc_ = nullptr;
     const SceneGdi& with_;
     HGDIOBJ brush0_ = nullptr, pen0_ = nullptr, font0_ = nullptr;  // the DC's own, borrowed
     // The replay's current pen and brush, deleted after the destructor's body has put the DC's

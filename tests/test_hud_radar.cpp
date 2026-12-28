@@ -226,7 +226,7 @@ TEST_CASE("radar: the callbacks") {
     CHECK(draws[2] == px);
     // Box sides by zoom: (zoom - 200)/150 + 2 by (zoom - 200)/200 + 2.
     struct Side {
-        int zoom, w, h;
+        int zoom = 0, w = 0, h = 0;
     };
     for (const Side& c : {Side{100, 2, 2}, Side{349, 2, 2}, Side{350, 3, 2}, Side{400, 3, 3},
                           Side{500, 4, 3}}) {

@@ -122,10 +122,10 @@ struct Rig {
 
 TEST_CASE("ambulance: seg16:0xb4e's refusals") {
     struct Row {
-        const char* what;
-        void (*set)(Rig&);
-        int ship;
-        std::int16_t want;
+        const char* what = nullptr;
+        void (*set)(Rig&) = nullptr;
+        int ship = 0;
+        std::int16_t want = 0;
     };
     const Row rows[] = {
         {"passes", [](Rig&) {}, 0, 1},

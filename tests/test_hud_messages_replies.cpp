@@ -156,8 +156,8 @@ TEST_CASE("seg3:0x6ec code 0x34: the request record DGROUP:0x964e / 0x9650 / 0x9
 
 TEST_CASE("seg3:0x6ec: the refusals and acceptances of the commands (strings and sounds)") {
     struct Case {
-        int code;
-        const char* text;
+        int code = 0;
+        const char* text = nullptr;
         std::vector<int> snd;
     };
     const std::vector<Case> cases = {

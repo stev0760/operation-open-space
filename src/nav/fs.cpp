@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <utility>
 
 namespace is::nav {
 
@@ -269,7 +270,7 @@ bool FsCall::operator==(const FsCall& o) const {
 
 std::string describe(const FsCall& c) {
     std::string s = c.routine + " ";
-    char buf[32];
+    char buf[32] = {};
     switch (c.op) {
     case FsCall::Op::kFindFirst:
         std::snprintf(buf, sizeof buf, "0x%02x", static_cast<unsigned>(c.arg));
@@ -370,7 +371,7 @@ bool Walker::Find::next(FindEntry& out) {
     c.ok = true;
     c.name = e.name;
     w_->push(c);
-    out = e;
+    out = std::move(e);
     return true;
 }
 

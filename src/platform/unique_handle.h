@@ -96,7 +96,7 @@ public:
     }
 
 private:
-    handle_type handle_;
+    handle_type handle_{};
 };
 
 // A handle that is either owned (closed with this holder) or borrowed (another object's or a
@@ -147,7 +147,7 @@ public:
     }
 
 private:
-    handle_type handle_;  // the handle in use: owner_'s, or a borrowed one
+    handle_type handle_{};  // the handle in use: owner_'s, or a borrowed one
     owner_type owner_;    // empty for a borrowed handle
 };
 

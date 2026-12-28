@@ -340,11 +340,11 @@ TEST_CASE("wing cut golden: core-0006's SKY TALON at its second wing loss and af
     // black), so only the port's lit pixels are compared there. c0030 is left out: the piece's
     // masked erase (seg8:0x8a6, SRCAND from the strip's mask) blacks part of the ship's band.
     struct Case {
-        const char* name;
-        const PortSheet* sheet;
-        int cuts;
-        int heading;
-        bool piece;
+        const char* name = nullptr;
+        const PortSheet* sheet = nullptr;
+        int cuts = 0;
+        int heading = 0;
+        bool piece = false;
     };
     const Case cases[] = {{"sky-wing2-c0027.png", &one, 1, 12, false}, {"sky-wing2-c0029.png", &none, 3, 5, true},
                           {"sky-wing2-c0031.png", &none, 3, 5, false}, {"v1-back-cell.png", &s, 0, 4, false},

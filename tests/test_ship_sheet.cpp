@@ -323,9 +323,9 @@ TEST_CASE("ship sheet: TRANSFORMER against the wave-0001 oracle (golden)") {
     // DGROUP:0x3a2c into the sheet DC, which is not ordinal 2's work; tests/test_ship_flame.cpp
     // checks those cells [BYTES seg11:0xb09c] [ORACLE wave-0001].
     struct Expect {
-        const char* name;
-        int heading;
-        bool exact;
+        const char* name = nullptr;
+        int heading = 0;
+        bool exact = false;
     };
     const Expect cases[] = {{"05-wave.png", 6, true},
                             {"07-fly-left.png", 2, true},
@@ -362,7 +362,7 @@ TEST_CASE("ship sheet: TRANSFORMER against the wave-0001 oracle (golden)") {
                 const std::uint32_t pb = crop.at(m.ox + x, m.oy + y);
                 if (pa == pb) continue;
                 if (x < 4 || x > 12 || y < 4 || y > 12) ++outside;  // heading 6's paste box (4, 4) + 9 x 9
-                char buf[80];
+                char buf[80] = {};
                 std::snprintf(buf, sizeof buf, "(%d,%d) port %06x oracle %06x\n",
                               static_cast<int>(x), static_cast<int>(y), pa, pb);
                 dump += buf;

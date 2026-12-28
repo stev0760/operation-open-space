@@ -92,7 +92,7 @@ bool MidiPlayer::open(const std::filesystem::path& midi) {
         log("open " + fmt::path_utf8(midi) + " failed: " + why);
         return false;
     }
-    char buf[160];
+    char buf[160] = {};
     std::snprintf(buf, sizeof buf, "open %s: SMF %d, %d tracks, division %d, %.2f s through %s%s",
                   fmt::path_utf8(midi.filename()).c_str(), f->format(), f->tracks(), f->division(),
                   f->length_ms() / 1000.0, synth_name().c_str(),
@@ -159,7 +159,7 @@ double MidiPlayer::position_ms() const { return pub_pos_ms_.load(); }
 bool MidiPlayer::playing() const { return pub_playing_.load(); }
 
 void MidiPlayer::post(std::uint64_t epoch) {
-    std::uint32_t seq;
+    std::uint32_t seq = 0;
     {
         // The test and the publish under cmd_mu_, against queue().
         std::lock_guard<std::mutex> lock(cmd_mu_);

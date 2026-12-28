@@ -105,7 +105,7 @@ std::vector<std::uint32_t> to_bgra(const Dib& d, int transparent_index, std::uin
     std::vector<std::uint32_t> out(static_cast<std::size_t>(d.width) * d.height);
     for (int y = 0; y < d.height; ++y)
         for (int x = 0; x < d.width; ++x) {
-            std::uint32_t c;
+            std::uint32_t c = 0;
             if (d.bpp <= 8 && d.index_at(x, y) == transparent_index)
                 c = background & 0x00FFFFFF;
             else

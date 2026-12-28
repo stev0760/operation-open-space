@@ -108,7 +108,7 @@ struct Rig {
     FakeSource src;
     std::uint32_t clock = 10000;
     a::Engine eng{mixer, src, [this] { return clock; }};
-    explicit Rig(a::Settings s = defaults()) { eng.command0(s, 1); }
+    explicit Rig(const a::Settings& s = defaults()) { eng.command0(s, 1); }
     // Plays every channel to its end and delivers the completions.
     void finish() {
         for (int i = 0; i < 100000 && (mixer.busy(0) || mixer.busy(1) || mixer.busy(2) ||
@@ -224,7 +224,7 @@ TEST_CASE("audio: the device test and the sound system") {
 
 namespace {
 // Ordinal 8's words for a point, with the listener at the centre of 640x480 plus 1.
-std::uint32_t words(a::Settings s, int x, int y) {
+std::uint32_t words(const a::Settings& s, int x, int y) {
     Rig rig(s);
     rig.eng.ordinal8(640, 480, 1, 1, {x, y});
     return rig.mixer.volume();

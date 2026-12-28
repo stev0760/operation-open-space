@@ -18,6 +18,9 @@ std::filesystem::path full_path(const std::filesystem::path& p) {
         using Fn = LPWSTR(CDECL*)(LPCSTR);
         if (HMODULE k = GetModuleHandleW(L"kernel32.dll"))
             if (FARPROC raw = GetProcAddress(k, "wine_get_dos_file_name")) {
+                // Through void*: GCC warns of a direct cast between function types that differ
+                // (-Wcast-function-type), which is what GetProcAddress asks for.
+                // NOLINTNEXTLINE(bugprone-casting-through-void)
                 const Fn fn = reinterpret_cast<Fn>(reinterpret_cast<void*>(raw));
                 const std::string u8 = fmt::path_utf8(p);
                 const platform::UniqueHeapMemory<LPWSTR> dos(fn(u8.c_str()));
@@ -27,7 +30,7 @@ std::filesystem::path full_path(const std::filesystem::path& p) {
         // file functions accept, rather than put it on the current drive.
         return p;
     }
-    wchar_t buf[MAX_PATH * 4];
+    wchar_t buf[MAX_PATH * 4] = {};
     const DWORD n = GetFullPathNameW(w.c_str(), MAX_PATH * 4, buf, nullptr);
     if (n == 0 || n >= MAX_PATH * 4) return p;
     return std::filesystem::path(buf);

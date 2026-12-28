@@ -51,7 +51,7 @@ public:
 
 struct GateExitCtx {
     World& w;
-    std::uint32_t now;            // DGROUP:0x1e50
+    std::uint32_t now = 0;        // DGROUP:0x1e50
     GateExitHost& host;
     EntryContext* entry = nullptr;  // seg12:0x2556 / seg7:0x13b2 / seg12:0x26a4; null: none [DESIGN]
 };

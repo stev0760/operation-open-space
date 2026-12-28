@@ -48,10 +48,11 @@ std::string_view file_stem(int file) {
 std::filesystem::path midi_path(const std::filesystem::path& snd_path, int file) {
     auto s = snd_path.native();
     using C = std::filesystem::path::value_type;
-    if (s.empty() || (s.back() != C('\\') && s.back() != C('/'))) s.push_back(C('\\'));
+    if (s.empty() || (s.back() != static_cast<C>('\\') && s.back() != static_cast<C>('/')))
+        s.push_back(static_cast<C>('\\'));
     const std::string_view stem = file_stem(file);
-    for (char c : stem) s.push_back(C(c));
-    for (char c : std::string_view(".mid")) s.push_back(C(c));
+    for (char c : stem) s.push_back(static_cast<C>(c));
+    for (char c : std::string_view(".mid")) s.push_back(static_cast<C>(c));
     return std::filesystem::path(s);
 }
 

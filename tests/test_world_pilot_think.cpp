@@ -21,10 +21,10 @@ using namespace is::world;
 namespace {
 
 struct Msg {
-    int to, pool, rec, code;
+    int to = 0, pool = 0, rec = 0, code = 0;
 };
 struct Call {
-    int ship, kind, msg;
+    int ship = 0, kind = 0, msg = 0;
 };
 
 class TestHost : public PilotHost {

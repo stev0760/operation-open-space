@@ -75,7 +75,7 @@ bool present_dc(Gfx& g, HDC dc, int client_w, int client_h, bool force) {
 
 bool present(Gfx& g, HWND hwnd, bool force) {
     if (!hwnd || g.surface().empty() || IsIconic(hwnd)) return false;
-    RECT rc;
+    RECT rc{};
     GetClientRect(hwnd, &rc);
     // The child controls (the HUD scrollbar) are clipped out: they paint themselves over the
     // presented surface (ADR 0013 decision 5 and Consequences) [DESIGN].

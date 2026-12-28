@@ -136,7 +136,7 @@ std::string d_text(Strings& s, const Slot& slot, bool* todo, const HazardInputs*
 std::string generated_text(Strings& s, const GeneratedPlan& p, bool* todo, const HazardInputs* hz) {
     std::string t;
     if (p.lead) t += s.lang(p.lead);
-    if (p.lead_space) t += " ";  // DGROUP:0xa5f
+    if (p.lead_space) t += ' ';  // DGROUP:0xa5f
     if (p.body == 3036) {
         std::vector<std::string> names;
         for (const Slot& sl : p.slots) names.push_back(d_text(s, sl, todo, hz));

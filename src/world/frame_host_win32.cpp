@@ -306,7 +306,7 @@ void program_load_size_reread(int ini_size) {
     } else {
         // No drawing side (the host tests): the INI's Size and shift only, the table untouched.
         struct IniOnly final : RescaleHost {
-            int v;
+            int v = 0;
             explicit IniOnly(int s) : v(s) {}
             int ini_size() override { return v; }
         } h(ini_size);

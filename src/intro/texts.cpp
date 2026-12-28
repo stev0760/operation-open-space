@@ -104,7 +104,7 @@ std::array<std::string, kPageLines> text_page_lines(const std::vector<std::uint8
     };
     std::size_t off = 0;
     for (int i = 0; i < page * kPageLines; ++i) off += line_at(off).size() + 2;
-    std::array<std::string, kPageLines> lines;
+    std::array<std::string, kPageLines> lines{};
     for (int i = 0; i < kPageLines; ++i) {
         lines[static_cast<std::size_t>(i)] = line_at(off);
         off += lines[static_cast<std::size_t>(i)].size() + 2;

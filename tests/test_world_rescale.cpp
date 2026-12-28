@@ -167,8 +167,8 @@ TEST_CASE("rescale: (v << Size) sar 1 in 16 bits, the count masked as a 386 does
 
 TEST_CASE("rescale: the object size words of every transition (seg10:0x9bbc-0x9ca5)") {
     struct Row {
-        int pool, delta, new_size;
-        std::int16_t enh, deep, size, gap, want_size, want_gap;
+        int pool = 0, delta = 0, new_size = 0;
+        std::int16_t enh = 0, deep = 0, size = 0, gap = 0, want_size = 0, want_gap = 0;
     };
     const Row rows[] = {
         // pool 3, a big rock 44/4 and a small rock 22/4 (the templates at Size 1)

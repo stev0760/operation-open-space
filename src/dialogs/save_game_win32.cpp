@@ -52,7 +52,7 @@ public:
                                                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
         if (!f) return std::nullopt;
         std::vector<std::uint8_t> out;
-        std::uint8_t buf[0x4000];
+        std::uint8_t buf[0x4000] = {};
         while (out.size() < max) {
             const DWORD want = static_cast<DWORD>(std::min<std::size_t>(sizeof buf, max - out.size()));
             DWORD got = 0;

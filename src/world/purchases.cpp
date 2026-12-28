@@ -261,7 +261,7 @@ void computer_shop(PurchaseCtx& c, int ship, int mode) {
                 bool owned = false;
                 for (int j = 1; j < static_cast<std::int8_t>(S.slots); ++j)
                     if (static_cast<std::int8_t>(S.weapon[static_cast<std::size_t>(j)]) == w) owned = true;
-                std::int16_t cst;
+                std::int16_t cst = 0;
                 if (!owned) {
                     cst = c.W.word(w, ww::kPrice);
                 } else {

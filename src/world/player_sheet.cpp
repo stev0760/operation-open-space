@@ -496,7 +496,7 @@ std::vector<FlamePaste> flame_pastes(int f, const FlameAnchors& a, int i, int on
     const int sy = (2 * i + (on != 0 ? 1 : 0)) * f;
     for (int h = 0; h < 16; ++h) {
         if (!all && h != heading) continue;      // [BYTES seg11:0xb2b9-0xb2d5]
-        int ox, oy;
+        int ox = 0, oy = 0;
         if (h < 5) {
             ox = a.d[static_cast<std::size_t>(h)].x;
             oy = a.d[static_cast<std::size_t>(h)].y;

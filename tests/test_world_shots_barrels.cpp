@@ -17,7 +17,7 @@ using namespace is::world;
 namespace {
 
 struct Entry {
-    int x, y;
+    int x = 0, y = 0;
 };
 Entry e(ShotState& s, int n, int k) { return {s.mx(n, k), s.my(n, k)}; }
 

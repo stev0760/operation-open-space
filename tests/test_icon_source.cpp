@@ -73,7 +73,7 @@ std::vector<std::uint8_t> make_icon32(int w, int h, const std::function<std::uin
     return b;
 }
 
-struct Member { std::uint8_t w, h, colors; std::uint16_t bpp; std::uint16_t id; std::size_t bytes; };
+struct Member { std::uint8_t w = 0, h = 0, colors = 0; std::uint16_t bpp = 0; std::uint16_t id = 0; std::size_t bytes = 0; };
 std::vector<std::uint8_t> make_group(const std::vector<Member>& ms) {
     std::vector<std::uint8_t> b;
     a16(b, 0); a16(b, 1); a16(b, static_cast<unsigned>(ms.size()));
@@ -88,7 +88,7 @@ std::vector<std::uint8_t> make_group(const std::vector<Member>& ms) {
 constexpr std::array<std::uint32_t, 16> kVga16 = {
     0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xC0C0C0,
     0x808080, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF};
-struct Style { int bg, fg; const char* shape; };
+struct Style { int bg = 0, fg = 0; const char* shape = nullptr; };
 constexpr Style kStyles[] = {{9, 15, "square"},   {10, 0, "diamond"}, {12, 15, "cross"},
                              {11, 0, "circle"},   {13, 15, "triangle"}, {14, 0, "xmark"},
                              {3, 15, "ring"},     {5, 15, "bars"},    {2, 15, "square"},
@@ -98,7 +98,7 @@ std::array<std::array<int, 32>, 32> fixture_pixels(int n) {
     const Style& s = kStyles[n % 10];
     const int back = n == 6 ? -1 : s.bg;  // TRANSPARENT_BG = {6}
     const std::string shape = s.shape;
-    std::array<std::array<int, 32>, 32> px;
+    std::array<std::array<int, 32>, 32> px{};
     for (auto& row : px) row.fill(back);
     for (int y = 0; y < 32; ++y)
         for (int x = 0; x < 32; ++x) {
@@ -339,7 +339,7 @@ TEST_CASE("icon source: the fixture drive's programs, counted and drawn") {
         MESSAGE("skipped: fixture drive not available (IS_FIXTURE_DIR)");
         return;
     }
-    struct Case { const char* path; std::vector<int> icons; };
+    struct Case { const char* path = nullptr; std::vector<int> icons; };
     const Case cases[] = {{"GAMES/ALPHA.EXE", {0}}, {"GAMES/BRAVO.EXE", {1}}, {"GAMES/CHARLIE.EXE", {2}},
                           {"TOOLS/DELTA.EXE", {3}}, {"TOOLS/ECHO.EXE", {4, 5, 6}},
                           {"DEEP/A/B/FOXTROT.EXE", {7}}};

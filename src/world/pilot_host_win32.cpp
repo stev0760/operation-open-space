@@ -52,7 +52,7 @@ using app::g;
 namespace {
 
 std::string hex_word(int v) {
-    char b[16];
+    char b[16] = {};
     std::snprintf(b, sizeof b, "%x", v & 0xffff);
     return b;
 }
@@ -442,7 +442,7 @@ void bind_law_links() {
     kl.cheat_key = [](std::uint16_t vk) {  // seg11:0x72e0(vk)
         FlightRuntime& r = rt();
         if (!r.world) return;
-        char buf[64];
+        char buf[64] = {};
         std::snprintf(buf, sizeof buf, "cheat key seg11:0x72e0(0x%x)", vk);
         app::log(buf);
         cheat_key_program(*r.world, r.h().collide_globals().god_mode, r.f.defender_launches, vk);

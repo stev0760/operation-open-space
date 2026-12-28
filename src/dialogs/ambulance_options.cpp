@@ -36,7 +36,7 @@ char at(const std::string& t, int i) {
 }
 std::string L(const ShopEnv& e, int id) { return e.lang ? e.lang(id) : std::string(); }
 // seg10:0xa332(buf, id, 1, args...) with the shop's strings.
-std::string fmt1(const ShopEnv& e, int id, std::vector<briefing::FArg> args) {
+std::string fmt1(const ShopEnv& e, int id, const std::vector<briefing::FArg>& args) {
     std::string out;
     briefing::lang_format_into(out, id, 1, args, [&e](int i) { return L(e, i); });
     return out;
@@ -87,10 +87,10 @@ std::string shop_entry_text(int price, int flag, const std::string& name) {
     if (price <= 0) return {};
     std::string s;  // DGROUP:0x115b ""
     if (flag != -1) {
-        if (flag != 0) s += " ";  // DGROUP:0x115c
-        if (flag == 2) s += " ";  // DGROUP:0x115e
+        if (flag != 0) s += ' ';  // DGROUP:0x115c
+        if (flag == 2) s += ' ';  // DGROUP:0x115e
     }
-    if (price > 999) s += "a";  // DGROUP:0x1160
+    if (price > 999) s += 'a';  // DGROUP:0x1160
     s += briefing::hundredths_text(static_cast<std::int16_t>(price), 1);  // seg6:0x1010(price, 100, 1)
     s += " - ";  // DGROUP:0x1162
     s += name;
@@ -185,7 +185,7 @@ void shop_fill(ShopEnv& e, ShopList& options) {
     if (!(s.credit < -349 || s.alive == 0 || !e.player_game)) {
         const bool missing = !(S.has_pull_off_wings == 0 || (S.wing0 != 0 && S.wing1 != 0));
         if (r3 != -1) price = sub16(100, world::system_word(S, 3));
-        int kind;
+        int kind = 0;
         if (S.has_shield != 0) {
             kind = 5;
             price = add16(price, sub16(100, world::system_word(S, 3)));
@@ -199,7 +199,7 @@ void shop_fill(ShopEnv& e, ShopList& options) {
             std::string t;  // DGROUP:0x1151 ""
             if (r3 != -1) {
                 t += L(e, 1152);                      // "WING"
-                if (kind == 5 || kind == 4) t += "\\";  // DGROUP:0x1152
+                if (kind == 5 || kind == 4) t += '\\';  // DGROUP:0x1152
             }
             if (kind == 5) t += L(e, 1155);  // "SHIELD"
             else if (kind == 4) t += L(e, 1156);  // "CLOAK"
@@ -238,7 +238,7 @@ void shop_fill(ShopEnv& e, ShopList& options) {
                 break;
             }
         }
-        std::int16_t p;
+        std::int16_t p = 0;
         if (owned) {
             p = mul16(sub16(static_cast<std::int8_t>(S.weapon_count[static_cast<std::size_t>(j < 10 ? j : 0)]), 20), -10);
             if (!ammo) continue;

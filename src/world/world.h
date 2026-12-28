@@ -435,8 +435,8 @@ public:
     HazardImageKeys hazard_keys{};
 
     // ---- icons (world.md "Programs and icons")
-    std::array<IconRecord, kIconRecords> icons;  // DGROUP:0x57a8
-    std::array<IconSlot, kIconRecords> strip;    // DGROUP:0x3a02 cells
+    std::array<IconRecord, kIconRecords> icons{};  // DGROUP:0x57a8
+    std::array<IconSlot, kIconRecords> strip{};    // DGROUP:0x3a02 cells
     std::int16_t icon_number = 0;   // DGROUP:0x9200
     std::int16_t icons_placed = 0;  // DGROUP:0x9202
     std::int16_t icon_limit = 8;    // DGROUP:0x9204

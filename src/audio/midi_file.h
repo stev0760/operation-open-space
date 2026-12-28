@@ -54,9 +54,9 @@ public:
     std::uint32_t ms_to_tick(double ms) const;
 
     struct Tempo {
-        std::uint32_t tick;
-        std::uint32_t us_per_quarter;
-        double ms;  // the time of `tick`
+        std::uint32_t tick = 0;
+        std::uint32_t us_per_quarter = 0;
+        double ms = 0.0;  // the time of `tick`
     };
     const std::vector<Tempo>& tempo_map() const { return tempo_; }
 

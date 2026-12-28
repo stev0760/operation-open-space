@@ -22,8 +22,8 @@ namespace m = is::audio::music;
 namespace {
 
 struct Call {
-    std::uint32_t device, msg, flags, to;
-    DWORD_PTR callback;
+    std::uint32_t device = 0, msg = 0, flags = 0, to = 0;
+    DWORD_PTR callback = 0;
 };
 
 std::vector<Call> g_calls;

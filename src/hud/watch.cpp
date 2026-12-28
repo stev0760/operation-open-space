@@ -153,7 +153,7 @@ void watch_paint(WatchHost& h, WatchState& ws, Canvas& c, int mode) {
     // [BYTES seg13:0x522c-0x542a]
     c.pat_blt(Img::kScreen, kTextX, 0, h.client_width(), 0x30, kBlackness, Brush::none());
     std::string title;
-    Colour colour;
+    Colour colour = 0;
     if (p == ship_pool) {
         const int v = h.attitude(r, P);  // r's view of the player [BYTES seg13:0x5289-0x5297]
         if (r == P) {

@@ -174,7 +174,7 @@ public:
         if (!app::post(static_cast<UINT>(msg), key)) app::log("wave: the joystick post failed");
     }
     void ship_entered(int ship) override {
-        char buf[64];
+        char buf[64] = {};
         std::snprintf(buf, sizeof buf, "wave: ship %d enters", ship);
         app::log(buf);
         // seg12:0x2556 + seg7:0x13b2, the entry materialise (src/hud wave_win32.cpp install_wave)
@@ -303,7 +303,7 @@ public:
     // The far call through +0x66 from seg7:0x2652 (call_on_destroy).
     void on_destroy(int pool, int rec) override;
     std::int16_t other_damage(std::uint32_t id, int pool, int, std::int16_t) override {
-        char buf[64];
+        char buf[64] = {};
         std::snprintf(buf, sizeof buf, "on_damage seg%u:0x%x pool %d", id >> 16, id & 0xffffu, pool);
         flight_todo_once(buf, "seg8:0x647c");
         return 0;
@@ -345,7 +345,7 @@ public:
     // rescale_step) through the program's RescaleHost.
     void rescale_step(int d) override;
     void unported(std::uint32_t msg, std::uint16_t key, const char* address) override {
-        char buf[64];
+        char buf[64] = {};
         std::snprintf(buf, sizeof buf, "key msg 0x%x key 0x%x", msg, key);
         flight_todo_once(buf, address);
     }

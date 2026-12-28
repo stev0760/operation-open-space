@@ -192,7 +192,7 @@ void OptionsDialog::show_speed(int position) {  // ISPACE.DLL seg9:0x1ea8
 void OptionsDialog::init() {  // ISPACE.DLL seg9:0x15e2-0x1cb3
     session_.open_dialog = hwnd_;  // DGROUP:0x69c [BYTES ISPACE.DLL seg9:0x15e5]
     if (!session_.loaded && env_.ini) load_live_settings(session_, *env_.ini);
-    RECT r;
+    RECT r{};
     GetWindowRect(hwnd_, &r);
     // Borrowed (OptionsEnv::game_icon): the static shows it and never destroys it.
     SendDlgItemMessageW(hwnd_, opt::kIcon, STM_SETICON, reinterpret_cast<WPARAM>(env_.game_icon), 0);

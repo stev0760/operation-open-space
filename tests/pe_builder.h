@@ -6,10 +6,10 @@
 #include <vector>
 
 struct PeFakeRes {
-    std::uint16_t type;
-    std::uint16_t id;      // 0 with a name
+    std::uint16_t type = 0;
+    std::uint16_t id = 0;  // 0 with a name
     std::u16string name;
-    std::uint16_t lang;
+    std::uint16_t lang = 0;
     std::vector<std::uint8_t> data;
 };
 
@@ -31,8 +31,8 @@ inline std::vector<std::uint8_t> build_pe(const std::vector<PeFakeRes>& res, boo
     using namespace pe_builder;
     const std::uint32_t kVa = 0x1000, kRaw = 0x200;
     // the tree: type -> name -> lang -> resource index
-    struct Name { std::uint16_t id; std::u16string name; std::vector<std::size_t> leaves; };
-    struct Type { std::uint16_t type; std::vector<Name> names; };
+    struct Name { std::uint16_t id = 0; std::u16string name; std::vector<std::size_t> leaves; };
+    struct Type { std::uint16_t type = 0; std::vector<Name> names; };
     std::vector<Type> types;
     for (std::size_t i = 0; i < res.size(); ++i) {
         const PeFakeRes& r = res[i];

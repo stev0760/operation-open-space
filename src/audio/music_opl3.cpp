@@ -97,7 +97,7 @@ private:
     }
 
     std::mutex mu_;
-    opl3_chip chip_;
+    opl3_chip chip_{};
     bool direct_ = false;
     std::uint32_t rate_ = 0;  // 0 until open
     Opl3Driver driver_;

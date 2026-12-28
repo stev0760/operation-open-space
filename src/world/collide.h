@@ -313,7 +313,7 @@ struct CollideCtx {
     CollideGlobals& c;
     CollideHost& h;
     const ViewState& view;
-    const VisibilityGlobals* vis;  // DGROUP:0x507c / 0x50e0, null: an empty list
+    const VisibilityGlobals* vis = nullptr;  // DGROUP:0x507c / 0x50e0, null: an empty list
     shell::Rng& rng;
     std::int16_t& collider_pool;  // DGROUP:0x943a, the colliding mover's pool
     std::int16_t& collider_rec;  // DGROUP:0x943c, its record

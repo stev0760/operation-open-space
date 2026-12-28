@@ -206,7 +206,7 @@ private:
     void show_ship(const std::string& name);  // the preview and TEAM (seg10:0x2978)
     void ok();                                // seg10:0x250c(hDlg, 1)
 
-    bool demo_;
+    bool demo_ = false;
     std::vector<Drive> drives_;
     fmt::MasterShp ships_;
     fmt::MasterBod bodies_;
@@ -223,7 +223,7 @@ protected:
     void command(int id, int code) override;
 
 private:
-    int cmd_;
+    int cmd_ = 0;
 };
 
 // Registration Benefits #799 (command 12) and the Plus Pack #1872 (command 14), procedure
@@ -238,7 +238,7 @@ protected:
     void command(int id, int code) override;
 
 private:
-    int cmd_;
+    int cmd_ = 0;
 };
 
 // Important Information #988 (ISPACE ordinal 39, ISPACE.DLL seg10:0x124a).

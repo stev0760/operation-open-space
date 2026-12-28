@@ -30,6 +30,8 @@ namespace {
 template <class T>
 bool same_bytes(const T& a, const T& b) {
     static_assert(std::is_trivially_copyable_v<T>);
+    // The padding is meant to be compared too (above).
+    // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison)
     return std::memcmp(&a, &b, sizeof(T)) == 0;
 }
 
@@ -107,7 +109,7 @@ public:
 template <class T>
 std::size_t unwritten_bytes() {
     struct Raw {
-        alignas(T) unsigned char bytes[sizeof(T)];
+        alignas(T) unsigned char bytes[sizeof(T)] = {};
     };
     const auto a = std::make_unique<Raw>();
     const auto b = std::make_unique<Raw>();

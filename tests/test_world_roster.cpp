@@ -386,7 +386,7 @@ TEST_CASE("roster: seg9:0x5be0 copies the pilot name into the fresh record's +0x
     REQUIRE(r.w.roster.size() == 1u);
     CHECK(std::string(r.w.roster[0].name.data()) == "PILOT");
     // The record's bytes: +0x65 starts the name, NUL-terminated within +0x71.
-    const auto* b = reinterpret_cast<const unsigned char*>(&r.w.roster[0]);
+    const auto* b = reinterpret_cast<const unsigned char*>(r.w.roster.data());
     CHECK(b[0x65] == 'P');
     CHECK(b[0x6a] == 0);
     RosterRecord q;

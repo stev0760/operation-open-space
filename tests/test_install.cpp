@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <set>
 #include <string>
 #include <vector>
@@ -56,7 +57,7 @@ struct TempDir {
     TempDir() {
         path = fs::temp_directory_path() /
                ("is_install_" + std::to_string(reinterpret_cast<std::uintptr_t>(this)) + "_" +
-                std::to_string(std::rand()));
+                std::to_string(std::random_device{}()));
         fs::remove_all(path);
         fs::create_directories(path);
     }

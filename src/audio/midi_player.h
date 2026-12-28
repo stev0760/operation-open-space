@@ -74,7 +74,7 @@ private:
     enum class Op { kOpen, kClose, kSeek, kPlay, kPause, kResume };
     struct Command {
         explicit Command(Op o) : op(o) {}
-        Op op;
+        Op op{};
         std::shared_ptr<const MidiFile> file;  // kOpen
         double ms = 0;                         // kSeek target, kPlay end
         bool notify = false;                   // kSeek without wait

@@ -59,7 +59,7 @@ int Typewriter::step(Tick now, int reset, int instant) {
             // seg9:0x8fc4: the next word with its delimiter.
             std::string word;
             int j = index_;
-            char ch;
+            char ch = '\0';
             do {
                 ++j;
                 ch = at(j);
@@ -124,7 +124,7 @@ int PageTyper::step(Tick now, int reset, int instant, int phase) {
                 std::string word;
                 bool tab_or_cr = false;
                 int j = index_;
-                char ch;
+                char ch = '\0';
                 do {
                     ++j;
                     ch = at(j);

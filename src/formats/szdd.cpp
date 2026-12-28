@@ -39,7 +39,7 @@ SzddFile szdd_expand(const std::uint8_t* p, std::size_t n) {
     // A flag byte and eight 2-byte matches give at most 144 bytes from 17: never reserve
     // more than the stream can produce, whatever the header claims.
     f.data.reserve(std::min(size, len * 9));
-    std::array<std::uint8_t, kWindow> win;
+    std::array<std::uint8_t, kWindow> win{};
     win.fill(0x20);
     std::size_t pos = kWindow - 16;
     auto put = [&](std::uint8_t c) {

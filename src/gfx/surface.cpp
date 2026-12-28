@@ -94,7 +94,7 @@ std::vector<std::uint8_t> dib_indices(const fmt::Dib& dib, const DeviceColours& 
     }
     for (int y = 0; y < dib.height; ++y)
         for (int x = 0; x < dib.width; ++x) {
-            std::uint8_t v;
+            std::uint8_t v = 0;
             if (dib.bpp == 8)
                 v = dib.index_at(x, y);
             else if (dib.bpp < 8)

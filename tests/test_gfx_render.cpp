@@ -127,7 +127,7 @@ TEST_CASE("gfx render: an index surface is top-down with DIB rows") {
     CHECK(s.at(4, 2) == 9);
     Surface t = std::move(s);
     CHECK(t.at(4, 2) == 9);
-    CHECK(s.empty());
+    CHECK(s.empty());  // NOLINT(bugprone-use-after-move): the test shows that the moved-from surface is empty
     CHECK_THROWS(Surface::index8(0, 3));
 }
 

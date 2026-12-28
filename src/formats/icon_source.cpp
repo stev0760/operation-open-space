@@ -185,7 +185,7 @@ IconSource IconSource::read(std::uint64_t size, const ReadAt& read_at) {
         if (!read_at(0, mz.size(), mz.data()) || mz[0] != 'M' || mz[1] != 'Z') return none();
         const std::uint64_t lfanew = le32(mz.data() + 0x3C);
         if (lfanew < 0x40 || lfanew > size || size - lfanew < 24) return none();
-        std::uint8_t coff[24];
+        std::uint8_t coff[24] = {};
         if (!read_at(lfanew, sizeof coff, coff)) return none();
         if (coff[0] == 'N' && coff[1] == 'E') {
             if (size > kMaxNeImage) return none();  // [DESIGN ADR 0012] [OPEN]
@@ -277,8 +277,8 @@ std::optional<IconCell> IconSource::cell(int index, int display_bpp) const {
         // best member that decodes, as before, without decoding the others.
         struct Candidate {
             Drawn head;
-            const std::uint8_t* p;
-            std::size_t n;
+            const std::uint8_t* p = nullptr;
+            std::size_t n = 0;
         };
         std::vector<Candidate> c;
         for (const IconDirEntry& e : entries) {

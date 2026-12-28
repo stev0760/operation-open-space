@@ -26,13 +26,13 @@ enum class Package : std::uint8_t {
 const char* package_label(Package p);
 
 struct KnownFile {
-    const char* name;          // installed name, as `isre extract` spells it
-    Package package;
-    std::uint32_t size;        // installed (expanded) size
-    const char* sha256;        // lowercase hex SHA-256 of the installed bytes
-    const char* dist_name;     // the name as shipped (equal to `name` for unchanged files)
-    std::uint32_t dist_size;   // the size as shipped
-    const char* dist_sha256;   // the SHA-256 as shipped: original.sha256's value
+    const char* name = nullptr;  // installed name, as `isre extract` spells it
+    Package package{};
+    std::uint32_t size = 0;             // installed (expanded) size
+    const char* sha256 = nullptr;       // lowercase hex SHA-256 of the installed bytes
+    const char* dist_name = nullptr;    // the name as shipped (equal to `name` for unchanged files)
+    std::uint32_t dist_size = 0;        // the size as shipped
+    const char* dist_sha256 = nullptr;  // the SHA-256 as shipped: original.sha256's value
 };
 
 struct KnownFiles {

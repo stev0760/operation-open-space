@@ -164,7 +164,7 @@ TEST_CASE("pe: fixture programs list one RT_GROUP_ICON per icon") {
         MESSAGE("skipped: fixture drive not available (IS_FIXTURE_DIR)");
         return;
     }
-    struct Case { const char* path; std::size_t icons; };
+    struct Case { const char* path = nullptr; std::size_t icons = 0; };
     const Case cases[] = {{"GAMES/ALPHA.EXE", 1}, {"GAMES/BRAVO.EXE", 1}, {"GAMES/CHARLIE.EXE", 1},
                           {"TOOLS/DELTA.EXE", 1}, {"TOOLS/ECHO.EXE", 3},  {"DEEP/A/B/FOXTROT.EXE", 1}};
     for (const Case& c : cases) {

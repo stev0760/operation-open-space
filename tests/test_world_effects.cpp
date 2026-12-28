@@ -544,7 +544,7 @@ TEST_CASE("effects: seg7:0x342e, the s5-effects 1.6 vector, 25 rand() in i-outer
     pieces_setup_break(f.c, 0, 1, 2);
     CHECK(f.rng.state() == expect.state());  // exactly 25
     struct V {
-        int i, j, wx, wy, vx, vy, ax, ay;
+        int i = 0, j = 0, wx = 0, wy = 0, vx = 0, vy = 0, ax = 0, ay = 0;
     };
     const std::array<V, 6> want = {{{0, 0, 1000, 2000, -13, 13, 6, -28},
                                     {0, 1, 1032, 2000, -5, 13, -1, -48},
@@ -578,7 +578,7 @@ TEST_CASE("effects: seg8:0x9694 from the shot slot's velocity, the s5-effects 1.
     pieces_setup_burst(f.c, 1, kPieceShotPool, 3);
     CHECK(f.rng.state() == expect.state());
     struct V {
-        int i, j, wx, wy, vx, vy, ax, ay;
+        int i = 0, j = 0, wx = 0, wy = 0, vx = 0, vy = 0, ax = 0, ay = 0;
     };
     const std::array<V, 4> want = {{{0, 0, 5008, 6008, 104, -26, 6, -28},
                                     {0, 2, 5040, 6008, 120, -26, 48, 0},

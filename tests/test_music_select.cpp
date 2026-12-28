@@ -23,8 +23,8 @@ struct Calls {
 
 struct FakeBackend final : m::Backend {
     std::string name;
-    Calls* c;
-    bool open_ok;
+    Calls* c = nullptr;
+    bool open_ok = false;
     FakeBackend(std::string n, Calls* calls, bool ok) : name(std::move(n)), c(calls), open_ok(ok) {}
     bool open(const fs::path&) override {
         c->log.push_back(name + " open");

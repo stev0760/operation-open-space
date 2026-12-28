@@ -23,8 +23,8 @@ class FakeCanvas : public Canvas {
 public:
     std::vector<std::string> ops;
     void put(const char* fmt, ...) {
-        char buf[256];
-        va_list a;
+        char buf[256] = {};
+        va_list a{};
         va_start(a, fmt);
         std::vsnprintf(buf, sizeof buf, fmt, a);
         va_end(a);
@@ -703,7 +703,7 @@ TEST_CASE("briefing: the slide-ins' frame counts per kind") {
     CHECK(slide_kind(9).slot == kSlotViruses);
     // Kinds 9 (phase 6, pool-9 records) and 8 (phase 8, DGROUP:0x4ee0) run their counts.
     struct K {
-        int kind, phase;
+        int kind = 0, phase = 0;
     };
     for (K k : {K{9, 6}, K{8, 8}}) {
         CAPTURE(k.kind);

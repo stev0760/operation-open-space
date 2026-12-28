@@ -142,13 +142,13 @@ platform::UniqueIcon load_game_icon() {
 // Step 12: the seven window classes, INSPACE.EXE's only RegisterClass calls.
 bool register_classes() {
     struct ClassDef {
-        const wchar_t* name;
-        UINT style;
-        WNDPROC proc;
-        bool icon;
-        bool arrow;
-        int brush;
-        const char* original_proc;
+        const wchar_t* name = nullptr;
+        UINT style = 0;
+        WNDPROC proc = nullptr;
+        bool icon = false;
+        bool arrow = false;
+        int brush = 0;
+        const char* original_proc = nullptr;
     };
     // The procedures of the six other classes come with the windows that use them; until
     // then they are DefWindowProcW.
@@ -235,7 +235,7 @@ std::uint32_t idle_wait() {
 
 // The message loop of seg2:0x0 (timing.md "Message loop and idle step").
 int message_loop() {
-    MSG m;
+    MSG m{};
     for (;;) {
         // PeekMessage while running; a modeless Navigation window (DGROUP:0xd1e with
         // DGROUP:0x95bc = 0) and the help dialog DGROUP:0x9460 also belong to the condition
@@ -797,7 +797,7 @@ struct IntroTrace {
             extra = " entry " + std::to_string(entry) + " line " + std::to_string(line);
         else if (pages)
             extra = " page " + std::to_string(page);
-        char buf[160];
+        char buf[160] = {};
         std::snprintf(buf, sizeof buf, "intro: phase %d step %d%s at %lu ms, frame %lu", phase,
                       step, extra.c_str(), static_cast<unsigned long>(now_tick()), frames);
         log(buf);
@@ -877,7 +877,7 @@ void install_state_hooks() {
         // seg2:0x1ac8: the play area from the client rectangle and the clip rectangle without
         // the border inset. Logical pixels: the client and the screen divided by the scale
         // factor (ADR 0006).
-        RECT rc;
+        RECT rc{};
         GetClientRect(g.main, &rc);
         g.gfx->set_client_size(rc.right, rc.bottom, g.scale_key);
         g.area = shell::play_area_from_client(logical(rc.right), logical(rc.bottom),
@@ -895,7 +895,7 @@ void install_state_hooks() {
             return;
         }
         if (in.msg != shell::kWmKeyUp && in.msg != kMsgAltKey && in.msg != kMsgCtrlKey) return;
-        char buf[96];
+        char buf[96] = {};
         std::snprintf(buf, sizeof buf, "input msg 0x%x key 0x%x in state %d", in.msg, in.wparam,
                       s.state());
         log_todo(buf, "seg11:0x6aa8");

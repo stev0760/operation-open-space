@@ -275,7 +275,7 @@ template <class Pointer>
 struct LocalMemoryTraits {
     using handle_type = Pointer;
     static handle_type invalid() noexcept { return nullptr; }
-    static void close(handle_type p) noexcept { LocalFree(p); }
+    static void close(handle_type p) noexcept { LocalFree(static_cast<HLOCAL>(p)); }
 };
 template <class Pointer>
 using UniqueLocalMemory = UniqueHandle<LocalMemoryTraits<Pointer>>;

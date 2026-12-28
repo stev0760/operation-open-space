@@ -87,7 +87,7 @@ public:
     }
 
 private:
-    Blitter* out_;
+    Blitter* out_ = nullptr;
     DcId dc_ = kDcNone;
 };
 

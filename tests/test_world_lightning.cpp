@@ -24,9 +24,9 @@ namespace {
 constexpr int kPoolBattery = 6;  // pool 6, the launched weapons (missile.h kPoolMissiles)
 
 struct Dispatch {
-    int tp, tr, xp, xr;
-    std::int16_t amount;
-    std::int16_t collider_pool, collider_rec;  // DGROUP:0x943a / 0x943c at the call
+    int tp = 0, tr = 0, xp = 0, xr = 0;
+    std::int16_t amount = 0;
+    std::int16_t collider_pool = 0, collider_rec = 0;  // DGROUP:0x943a / 0x943c at the call
 };
 
 struct Host : LightningHost {
@@ -306,8 +306,8 @@ TEST_CASE("lightning: the player's strike: sound, bolt, dispatch and the charges
 
 TEST_CASE("lightning: the amount mapping and a rock's full discharge (claims 21, 23, 24; O10)") {
     struct Case {
-        int charge;
-        std::int16_t amount;
+        int charge = 0;
+        std::int16_t amount = 0;
     };
     for (const Case k : {Case{108, 2054}, Case{3, 2001}, Case{1, 2000}, Case{0, 2000}, Case{-1, 2000}, Case{-4, 1998}}) {
         CAPTURE(k.charge);

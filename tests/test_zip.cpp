@@ -24,7 +24,7 @@ std::vector<std::uint8_t> bytes(const std::string& s) { return {s.begin(), s.end
 // dynamic-code block (BTYPE 2).
 std::vector<std::uint8_t> sample_text() {
     std::string t;
-    char line[96];
+    char line[96] = {};
     for (int i = 0; i < 40; ++i) {
         std::snprintf(line, sizeof line, "[Group%d]\r\nINSPACE.EXE=1\r\nSHIP%02d.SHP=%d\r\n", i % 5,
                       i, i * 7);

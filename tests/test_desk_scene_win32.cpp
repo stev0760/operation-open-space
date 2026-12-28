@@ -81,7 +81,7 @@ public:
     int h() const { return h_; }
 
 private:
-    int w_, h_;
+    int w_ = 0, h_ = 0;
     std::uint32_t* bits_ = nullptr;  // into image_'s bitmap
     platform::BitmapDc image_;
 };

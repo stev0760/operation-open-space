@@ -106,8 +106,8 @@ struct TetherCtx {
     World& w;
     WaveGlobals& g;
     TetherHost& h;
-    std::int16_t play_w;
-    std::int16_t play_h;
+    std::int16_t play_w = 0;
+    std::int16_t play_h = 0;
     TetherState& st;
 };
 

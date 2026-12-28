@@ -100,7 +100,7 @@ TEST_CASE("sprite: MERGECOPY lowers a negative move by 2 before the tests") {
 
 TEST_CASE("sprite: a move within the size blacks the L-shaped strips (four directions)") {
     struct Case {
-        std::int16_t x, y;
+        std::int16_t x = 0, y = 0;
         BlitCall a, b;
     };
     // Old cell (100, 100) 32 x 32; the strips cover exactly the part of the old cell outside

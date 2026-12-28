@@ -124,8 +124,8 @@ private:
 
     const OplBank& bank_;
     Write write_;
-    Channel channels_[16];
-    Voice voices_[kOplVoices];
+    Channel channels_[16] = {};
+    Voice voices_[kOplVoices] = {};
     int gain_steps_ = 0;
     std::uint64_t clock_ = 0;   // bumped by every note on and note off: the voices' age
 };

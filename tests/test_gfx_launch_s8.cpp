@@ -345,7 +345,7 @@ TEST_CASE("visit s8 win32: seg15:0x3caa's jet, 74 receding calls with frames 0 .
     g.palette_create();
     g.blacken();
     is::hud::VisitGdi v = make_visit(g);
-    const is::gfx::VisitShipArt look = look_of();
+    is::gfx::VisitShipArt look = look_of();
     v.ship_look = [&look] { return look; };
     const VisitLayout l = visit_layout(1024, 768);
     v.landing_scene(l, "", true, false);  // no scene: step 5's words, then seg15:0x1a42's frames

@@ -194,7 +194,7 @@ TEST_CASE("gfx win32: images keep indices through blits as the palette changes")
     CHECK(g.surface().at(2, 0) == 255);
     // after a palette change too, which leaves every colour table as it was
     g.palette_scheme(8, 0);
-    RGBQUAD tab[256];
+    RGBQUAD tab[256] = {};
     REQUIRE(GetDIBColorTable(is::gfx::surface_dc(*im), 0, 256, tab) == 256);
     for (int i = 0; i < 256; ++i) {
         CAPTURE(i);

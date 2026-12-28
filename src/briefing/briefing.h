@@ -46,14 +46,14 @@ Box box_for(int W, int H);
 
 // The bevels seg11:0x1774(width, l, t, r, b) of the three bars [BYTES seg9:0x8a29-0x8a92].
 struct Bevel {
-    int width, l, t, r, b;
+    int width = 0, l = 0, t = 0, r = 0, b = 0;
 };
 std::vector<Bevel> box_bevels(const Box& b);
 
 // A label of seg9:0x8bec [BYTES seg9:0x8a95-0x8b82].
 struct Label {
-    int x, y, height, width;
-    unsigned align;  // TA_LEFT 0, TA_RIGHT 2
+    int x = 0, y = 0, height = 0, width = 0;
+    unsigned align = 0;  // TA_LEFT 0, TA_RIGHT 2
     std::string text;
 };
 
@@ -91,7 +91,7 @@ struct GeneratedInputs {
 };
 // One %D argument (type, arg) with code 7.
 struct Slot {
-    int type, arg;
+    int type = 0, arg = 0;
 };
 // seg9:0x91b0's plan: the string ids and slots in order (shell.md "Generated text" steps 1-6).
 struct GeneratedPlan {

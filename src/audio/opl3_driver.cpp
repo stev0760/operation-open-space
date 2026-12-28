@@ -34,10 +34,10 @@ OplPitch opl_pitch(double semitones) {
     double fnum = kFnum[n % 12] * std::pow(2.0, (semitones - whole) / 12.0);
     int block = n / 12 - 1;
     if (block < 0) {
-        fnum /= double(1 << -block);
+        fnum /= static_cast<double>(1 << -block);
         block = 0;
     } else if (block > 7) {
-        fnum *= double(1 << (block - 7));
+        fnum *= static_cast<double>(1 << (block - 7));
         block = 7;
     }
     OplPitch p;

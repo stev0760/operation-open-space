@@ -40,7 +40,7 @@ namespace {
 using shell::Rect;
 
 Rect window_rect(HWND hwnd) {
-    RECT r;
+    RECT r{};
     GetWindowRect(hwnd, &r);
     return {r.left, r.top, r.right, r.bottom};
 }
@@ -267,7 +267,7 @@ void command(WORD id) {
         return;
     case shell::ActionKind::kCall: break;
     }
-    char what[80];
+    char what[80] = {};
     switch (a.call) {
     case shell::Call::kOptions: dialogs::options_command(); return;  // seg10:0x7f18
     case shell::Call::kSave: {
@@ -399,7 +399,7 @@ void popup_menu(LPARAM lparam) {
 bool create(HWND hwnd) {
     g.main = hwnd;  // DGROUP:0x16 [BYTES seg2:0x390]
     // The surface at the client's logical size, black.
-    RECT rc;
+    RECT rc{};
     GetClientRect(hwnd, &rc);
     g.gfx->set_client_size(rc.right, rc.bottom, g.scale_key);
     g.gfx->blacken();
@@ -476,12 +476,12 @@ void log_window(const char* when) {
     wchar_t title[128] = L"";
     GetWindowTextW(g.main, title, 128);
     const Rect r = window_rect(g.main);
-    RECT c;
+    RECT c{};
     GetClientRect(g.main, &c);
     const auto style = static_cast<unsigned long>(GetWindowLongW(g.main, GWL_STYLE));
     const auto ex = static_cast<unsigned long>(GetWindowLongW(g.main, GWL_EXSTYLE));
     const std::u16string cls16(cls, cls + wcslen(cls)), title16(title, title + wcslen(title));
-    char buf[512];
+    char buf[512] = {};
     std::snprintf(buf, sizeof buf,
                   "window %s: class \"%s\" title \"%s\" style 0x%08lx exstyle 0x%08lx "
                   "rect %d,%d,%d,%d client %ldx%ld menu %s state %d scale %d logical %dx%d",
@@ -714,7 +714,7 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
 // Logs an exception caught in a window procedure; never throws.
 void log_exception(UINT msg, const char* what) noexcept {
     try {
-        char buf[64];
+        char buf[64] = {};
         std::snprintf(buf, sizeof buf, "window message 0x%x: ", msg);
         log(buf + std::string(what));
     } catch (...) {

@@ -25,7 +25,7 @@ using namespace is::world;
 namespace {
 
 struct Msg {
-    int to, pool, rec, code;
+    int to = 0, pool = 0, rec = 0, code = 0;
     bool operator==(const Msg& o) const { return to == o.to && pool == o.pool && rec == o.rec && code == o.code; }
 };
 

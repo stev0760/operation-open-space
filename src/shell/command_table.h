@@ -58,7 +58,7 @@ struct Action {
 };
 
 struct CommandEntry {
-    std::uint16_t id;
+    std::uint16_t id = 0;
     Action action;
 };
 
@@ -82,13 +82,13 @@ enum class SysAction : std::uint8_t {
 };
 
 struct SysEntry {
-    std::uint16_t code;
-    SysAction action;
+    std::uint16_t code = 0;
+    SysAction action{};
     // seg2:0xd78 returns non-zero, so WndProc also calls DefWindowProc [BYTES seg2:0x63f].
     // For 0x60 the original returns what DrawMenuBar leaves in AX; DefWindowProc ignores the
     // code either way, so the port calls it not at all [DESIGN].
-    bool def_window_proc;
-    const char* address;
+    bool def_window_proc = false;
+    const char* address = nullptr;
 };
 
 const std::vector<SysEntry>& sys_command_table();

@@ -121,7 +121,7 @@ public:
 struct AmbulanceCtx {
     World& w;
     AmbulanceState& a;
-    std::uint32_t now;  // DGROUP:0x1e50
+    std::uint32_t now = 0;  // DGROUP:0x1e50
     AmbulanceHost& host;
 };
 

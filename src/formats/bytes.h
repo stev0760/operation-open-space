@@ -75,9 +75,9 @@ private:
         if (k > n_ - p_) throw FormatError("read past end");
     }
 
-    const std::uint8_t* d_;
-    std::size_t n_;
-    std::size_t p_;
+    const std::uint8_t* d_ = nullptr;
+    std::size_t n_ = 0;
+    std::size_t p_ = 0;
 };
 
 // ---- little-endian fields at p, for a caller that has checked the bounds

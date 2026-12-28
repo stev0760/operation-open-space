@@ -216,7 +216,7 @@ void ship_tail_sizes(World& w, int i, std::int16_t bm_height) {
     ShipRecord& S = w.ship(i);
     ObjectRecord& o = w.ship_object(i);
     const int n = S.design_index;
-    std::int16_t side, gap;
+    std::int16_t side = 0, gap = 0;
     if (S.roster_index == -1) {  // [BYTES seg14:0xd6b-0xd75 seg14:0xb86-0xbad]
         side = o.size;
         gap = o.gap;
@@ -720,7 +720,7 @@ void roster_name(World& w, RosterHost& h, int ship, int r) {
 
 int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
     static LogOnce once;
-    int r;
+    int r = 0;
     if (w.new_ship_score > w.known_ship_score) {  // [BYTES seg14:0xde5-0xdec]
         if (roster_last(w) <= 38) {
             // inc DGROUP:0x931a; GlobalReAlloc(…, 0x42): the new record is zero [BYTES seg14:0xecd-0xf00].
@@ -901,7 +901,7 @@ void ship_place(World& w, RosterHost& h, int i) {
     ShipRecord& S = w.ship(i);
     const int R = S.roster_index;
     // s: roster +0x00, or DGROUP:0x4ed8 + 2·sext(+0x5e) without a record [BYTES seg14:0x1444-0x146e].
-    int s;
+    int s = 0;
     if (R != -1) {
         s = rec(w, R, "seg14:0x1457").shp;
     } else {

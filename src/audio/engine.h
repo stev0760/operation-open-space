@@ -162,7 +162,7 @@ public:
 
 private:
     int admission(int id, int q, int loop);
-    int player(int id, PcmPtr file_wave, int q, int loop, int g);
+    int player(int id, const PcmPtr& file_wave, int q, int loop, int g);
     void read_ini(const Settings& s);
     bool load_module(int k);
     int q_for(int mode, Point p);

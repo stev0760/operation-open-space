@@ -232,9 +232,9 @@ TEST_CASE("def sheet golden: defenders in the oracle's frames are the sheet's ce
     // RGB(64, 255, 64) brush 8 (state 5), RGB(196, 0, 0) brush 16 and RGB(223, 32, 0) brush 17
     // (state 15) [ORACLE ships-0006].
     struct Seen {
-        const char* file;
-        int heading, x, y;
-        std::uint32_t rgb;
+        const char* file = nullptr;
+        int heading = 0, x = 0, y = 0;
+        std::uint32_t rgb = 0;
     };
     const Seen seen[] = {
         {"e1/b-c0008.png", 0, 348, 537, 0xffffff}, {"e1/b-c0010.png", 3, 504, 559, 0xc0c0c0},

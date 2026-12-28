@@ -312,7 +312,7 @@ TEST_CASE("flame: TRANSFORMER's flame against the wave-0001 oracle (golden)") {
                 if (a1 == b1) continue;
                 ++diff;
                 if (dump) {
-                    char buf[64];
+                    char buf[64] = {};
                     std::snprintf(buf, sizeof buf, "(%d,%d) port %06x oracle %06x\n", x, y, a1, b1);
                     *dump += buf;
                 }

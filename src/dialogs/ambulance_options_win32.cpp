@@ -51,7 +51,7 @@ public:
     void redraw(bool on) override { SendMessageW(h_, WM_SETREDRAW, on ? TRUE : FALSE, 0); }
 
 private:
-    HWND h_;
+    HWND h_ = nullptr;
 };
 
 // The controls WM_SETFONT(DGROUP:0x90fe, TRUE) reaches; not the buttons [BYTES seg16:0x5240-0x52f0].
@@ -156,7 +156,7 @@ protected:
     INT_PTR command_result(int id) const override { return id == IDOK ? 1 : 0; }
 
     AmbulanceEnv& a_;
-    bool options_;
+    bool options_ = false;
 };
 
 // DIALOG 378 with procedure seg16:0x42a2 (INSPACE export 12) [BYTES seg16:0x42a2-0x43f0].
@@ -197,7 +197,7 @@ protected:
     }
 
 private:
-    HWND parent_;
+    HWND parent_ = nullptr;
 };
 
 // DIALOG 194 with procedure seg16:0x4104 (INSPACE export 7) [BYTES seg16:0x4104-0x429e].

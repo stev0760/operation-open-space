@@ -20,8 +20,8 @@ using namespace is::world;
 namespace {
 
 struct Hit {
-    int pool, rec, sp, sr;
-    std::int16_t amount;
+    int pool = 0, rec = 0, sp = 0, sr = 0;
+    std::int16_t amount = 0;
 };
 
 struct Host : EffectHost {
@@ -76,10 +76,10 @@ struct Rig {
 
 // The verified table of claim 4: block k's signs, whether x takes a, and m = base + sign·j.
 struct Block {
-    int sx;
-    bool xa;
-    int sy;
-    int base, sign;
+    int sx = 0;
+    bool xa = false;
+    int sy = 0;
+    int base = 0, sign = 0;
 };
 const Block kBlocks[8] = {{+1, true, -1, 0, +1},  {+1, false, -1, 5, -1}, {+1, false, +1, 5, +1},
                           {+1, true, +1, 10, -1}, {-1, true, -1, 20, -1}, {-1, false, -1, 15, +1},
@@ -151,8 +151,8 @@ TEST_CASE("ring: clockwise from 12 o'clock over 0 ... 600 ms (claim 4)") {
     // Sort the ring's screen offsets by start: each later point lies clockwise (screen y down),
     // so the cross product of successive offsets is never negative.
     struct P {
-        std::uint32_t t;
-        int x, y;
+        std::uint32_t t = 0;
+        int x = 0, y = 0;
     };
     std::vector<P> v;
     for (int e = 1; e <= 24; ++e) {

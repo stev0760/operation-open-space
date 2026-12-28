@@ -46,9 +46,10 @@ TEST_CASE("SHA-256: lengths around the padding boundaries") {
         {119, "9ce7368e4daf32341631b492e80359dc9f594b48453cd0dd5bf0b19279cc177e"},
         {120, "7836b787757e95e58b3ca5aec90b1b004e8deba1e50e9675af9cabf1a13a04b5"},
     };
-    for (const auto& [n, hex] : want) {
+    for (const auto& known : want) {
+        const std::size_t n = known.first;
         const auto m = pattern(n);
-        CHECK_MESSAGE(sha256_hex(m.data(), m.size()) == hex, n << " bytes");
+        CHECK_MESSAGE(sha256_hex(m.data(), m.size()) == known.second, n << " bytes");
     }
 }
 

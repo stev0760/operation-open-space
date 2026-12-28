@@ -40,9 +40,9 @@ TEST_CASE("rng: the probe's dumps lie on the orbits of their seeds (rng.md Oracl
     constexpr std::uint32_t kInv = 0xb9b33155u;
     CHECK(214013u * kInv == 1u);
     struct Dump {
-        std::uint32_t state;
-        std::uint16_t seed;
-        int draws;
+        std::uint32_t state = 0;
+        std::uint16_t seed = 0;
+        int draws = 0;
     };
     const Dump dumps[] = {
         {0x25da5ef6u, 0x3375, 891},  {0xe43e04a1u, 0xb411, 2512}, {0x1dae3fcbu, 0xb411, 2522},

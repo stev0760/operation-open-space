@@ -229,12 +229,12 @@ private:
     static int luminance(Rgb c);  // the brightness test of seg5:0x26a2
 
     std::array<Slot, kSlots> slots_{};
-    DeviceColours device_;
+    DeviceColours device_{};
     std::uint32_t generation_ = 0;
     PalHandle next_handle_ = 0;
     Colours5500 res5500_{};
-    std::array<Scheme10, kSchemeRows> schemes10_;
-    std::array<Scheme5, kSchemeRows> schemes5_;
+    std::array<Scheme10, kSchemeRows> schemes10_{};
+    std::array<Scheme5, kSchemeRows> schemes5_{};
     std::array<std::array<int, kSchemeIds>, kModes> scheme_record_{};   // DGROUP:0x1dea
     std::array<std::array<int, kRecords>, kModes> record_uses_{};      // DGROUP:0x1eb8
     std::array<std::array<Ramp, kRecords>, kModes> records_{};         // DGROUP:0x1398

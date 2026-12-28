@@ -48,7 +48,7 @@ fs::path find_ci(const fs::path& dir, const std::string& name) {
 }
 
 struct Blt {
-    int x, y, w, h;
+    int x = 0, y = 0, w = 0, h = 0;
     bool operator==(const Blt& o) const { return x == o.x && y == o.y && w == o.w && h == o.h; }
 };
 std::vector<Blt> blts(const std::vector<Op>& ops) {
@@ -323,8 +323,8 @@ TEST_CASE("scene: IGRAPHIC.DLL #6600 100 and 105 at 1024x768 (golden)") {
     // the PALETTERGB colour) [ORACLE core-0008].
     struct Want {
         std::string text;
-        int x, y, h, w, weight;
-        std::uint32_t rgb;
+        int x = 0, y = 0, h = 0, w = 0, weight = 0;
+        std::uint32_t rgb = 0;
     };
     const std::vector<Want> want = {
         {"HIGH", 103, 221, 21, 14, 700, 0x980000},      {"VOLTAGE", 103, 263, 21, 14, 700, 0x980000},

@@ -33,7 +33,7 @@ Action call(Call c, int arg = 0) {
 
 // globals.md's table, row by row.
 struct Row {
-    std::uint16_t id;
+    std::uint16_t id = 0;
     Action want;
 };
 std::vector<Row> doc_rows() {
@@ -105,9 +105,9 @@ TEST_CASE("commands: Save's argument by state") {
 
 TEST_CASE("syscommands: seg2:0xd78's table") {
     struct R {
-        std::uint32_t w;
-        SysAction a;
-        bool def;
+        std::uint32_t w = 0;
+        SysAction a{};
+        bool def = false;
     };
     for (const R& r : {R{0x60, SysAction::kToggleMenu, false}, R{0xc0, SysAction::kGameOptions, false},
                        R{0xF020, SysAction::kPause, true}, R{0xF030, SysAction::kFullScreen, true},

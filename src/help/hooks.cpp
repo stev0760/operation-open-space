@@ -49,7 +49,7 @@ void fail(const std::string& why) {
 }  // namespace
 
 bool open_manual(std::uint32_t ctx) {
-    char head[96];
+    char head[96] = {};
     std::snprintf(head, sizeof head, "help: seg2:0x190a(%u): %s", static_cast<unsigned>(ctx),
                   ctx ? "HELP_CONTEXT" : "HELP_INDEX");
     log(head);

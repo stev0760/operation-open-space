@@ -13,15 +13,15 @@ namespace {
 // [BYTES seg10:0x3007-0x31fc]; hazards.md 3.1's table holds the same rows, and the oracle's dumps
 // read them back byte for byte [ORACLE probe-0001] [ORACLE hazards-0002].
 struct RowValues {
-    std::uint8_t category;
-    std::int8_t image_key;
-    std::uint8_t stationary;
-    std::int8_t weapon;
-    std::int8_t burst;
-    std::int8_t level;
-    std::uint8_t unread_06;
-    std::int8_t pick_weight;
-    std::int16_t mass, max_damage, graphic_a, graphic_b, name_id;
+    std::uint8_t category = 0;
+    std::int8_t image_key = 0;
+    std::uint8_t stationary = 0;
+    std::int8_t weapon = 0;
+    std::int8_t burst = 0;
+    std::int8_t level = 0;
+    std::uint8_t unread_06 = 0;
+    std::int8_t pick_weight = 0;
+    std::int16_t mass = 0, max_damage = 0, graphic_a = 0, graphic_b = 0, name_id = 0;
 };
 constexpr std::array<RowValues, 12> kRows = {{
     {kHazardBlock, 0, 0, 5, 0, 3, 1, 8, 0, 0, 0, 0, 2170},           // 1 FIRE BLOCK, FIREBALLS

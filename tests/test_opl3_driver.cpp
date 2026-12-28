@@ -129,7 +129,7 @@ struct Chip {
     std::unique_ptr<opl3_chip> chip;
     bool direct = false;
     m::Opl3Driver drv;
-    std::uint32_t rate;
+    std::uint32_t rate = 0;
 };
 
 // The chip's floor once a voice has sounded: an operator at full attenuation outputs 0 in the
@@ -325,7 +325,7 @@ TEST_CASE("opl3 driver: sustain, all notes off, all sound off") {
     CHECK(!d.voice(v).on);
 
     // CC 123 keys every voice of the channel off, other channels keep theirs.
-    for (int k = 0; k < 5; ++k) send(d, {0x90, std::uint8_t(60 + k), 100});
+    for (int k = 0; k < 5; ++k) send(d, {0x90, static_cast<std::uint8_t>(60 + k), 100});
     send(d, {0x91, 40, 100});
     send(d, {0xb0, 123, 0});
     for (int i = 0; i < m::kOplVoices; ++i) {
@@ -375,7 +375,7 @@ TEST_CASE("opl3 driver: voice allocation and stealing") {
     Recorder r;
     m::Opl3Driver d(bank, r.sink());
     d.reset();
-    for (int k = 0; k < 18; ++k) send(d, {0x90, std::uint8_t(40 + k), 100});
+    for (int k = 0; k < 18; ++k) send(d, {0x90, static_cast<std::uint8_t>(40 + k), 100});
     for (int v = 0; v < 18; ++v) {
         CHECK(d.voice(v).on);
         CHECK(d.voice(v).key == 40 + v);
@@ -387,7 +387,7 @@ TEST_CASE("opl3 driver: voice allocation and stealing") {
     // The steal keyed the old note off before the new key-on.
     const std::uint16_t b0 = 0xb0;
     int off = -1, on = -1;
-    for (int i = int(r.writes.size()) - 1; i >= 0; --i) {
+    for (int i = static_cast<int>(r.writes.size()) - 1; i >= 0; --i) {
         if (r.writes[i].first != b0) continue;
         if (r.writes[i].second & 0x20) {
             if (on < 0) on = i;
@@ -500,9 +500,9 @@ TEST_CASE("opl3 driver: the game's music does not clip at the gain") {
             buf.resize((target - frames) * 2);
             s->render(buf.data(), target - frames);
             for (auto x : buf) {
-                pk = std::max(pk, std::abs(int(x)));
+                pk = std::max(pk, std::abs(static_cast<int>(x)));
                 if (x == 32767 || x == -32768) ++clipped;
-                sum += double(x) * x;
+                sum += static_cast<double>(x) * x;
             }
             frames = target;
         };
@@ -517,7 +517,7 @@ TEST_CASE("opl3 driver: the game's music does not clip at the gain") {
         }
         advance_to(f.length_ms() + 2000);
         const double peak_db = 20 * std::log10(std::max(pk, 1) / 32768.0);
-        const double rms_db = 20 * std::log10(std::sqrt(sum / double(frames * 2)) / 32768.0);
+        const double rms_db = 20 * std::log10(std::sqrt(sum / static_cast<double>(frames * 2)) / 32768.0);
         MESSAGE(name, ": ", f.length_ms() / 1000.0, " s, peak ", peak_db, " dBFS, RMS ", rms_db,
                 " dBFS, clipped samples ", clipped);
         CHECK(clipped == 0);

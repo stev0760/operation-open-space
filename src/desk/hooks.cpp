@@ -113,7 +113,7 @@ public:
                 // seg10:0x9530-0x955d] [BYTES ISPACE.DLL seg8:0x1b45-0x1b54].
                 Render r = desk::render_scene(*g.store, id, W, H, g.screen_cx, g.screen_cy,
                                               [this](int s) { return lang(s); });
-                char buf[160];
+                char buf[160] = {};
                 for (std::size_t i = 0; i < r.slots.size(); ++i) {
                     const Rect& s = r.slots[i];
                     std::snprintf(buf, sizeof buf, "desk: slot %zu (%d, %d, %d, %d)", i, s.l, s.t, s.r, s.b);

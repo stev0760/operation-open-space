@@ -36,8 +36,8 @@ public:
 
     void put(const char* fmt, ...) {
         if (!record) return;
-        char buf[256];
-        va_list a;
+        char buf[256] = {};
+        va_list a{};
         va_start(a, fmt);
         std::vsnprintf(buf, sizeof buf, fmt, a);
         va_end(a);

@@ -340,8 +340,8 @@ void check_game_store(const AssetStore& a) {
     CHECK_NOTHROW(a.bitmap("SD_LOGO", kGameDll));
     // ISPACE.DLL's three sprites (work/assets/ispace.dll/4000)
     struct SpriteSize {
-        std::uint16_t id;
-        int width, height;
+        std::uint16_t id = 0;
+        int width = 0, height = 0;
     };
     for (const SpriteSize& z : {SpriteSize{220, 40, 40}, {221, 360, 40}, {300, 138, 138}}) {
         CAPTURE(z.id);
@@ -880,7 +880,7 @@ TEST_CASE("assets: a path that UTF-8 cannot hold still gives NotFound and Format
     TempDir t;
 #ifdef _WIN32
     // NTFS allows an unpaired surrogate in a name; libstdc++'s path::u8string throws for it
-    const fs::path odd = t.sub("odd") / (std::wstring(L"tw-") + wchar_t(0xD800));
+    const fs::path odd = t.sub("odd") / (std::wstring(L"tw-") + static_cast<wchar_t>(0xD800));
 #else
     const fs::path odd = t.sub("odd") / std::string("tw-\xFF");  // not UTF-8
 #endif

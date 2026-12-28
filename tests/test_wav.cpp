@@ -166,10 +166,10 @@ TEST_CASE("SND_FX.DLL and ENG_FX.DLL: every #100 WAV parses and equals isre's .w
     // docs/re/resources.md#custom-types: 46 and 32 WAVs, ids 100-178 and 138-180,
     // all PCM 11,025 Hz 8-bit mono
     struct Module {
-        const char* file;
-        const char* module;
-        std::size_t count;
-        std::uint16_t lo, hi;
+        const char* file = nullptr;
+        const char* module = nullptr;
+        std::size_t count = 0;
+        std::uint16_t lo = 0, hi = 0;
     };
     const Module mods[] = {{"SND_FX.DLL", "ISND_FX", 46, 100, 178}, {"ENG_FX.DLL", "VOICE_FX", 32, 138, 180}};
     for (const Module& mod : mods) {

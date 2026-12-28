@@ -1,0 +1,90 @@
+# The checks the code is held to. Run them with tools/lint/tidy.sh, which passes the flag the
+# checks of our own need. A finding is an error; a NOLINT stands only where a finding is wrong,
+# names its check and gives the reason.
+#
+# bugprone, misc and performance are taken whole but for the checks named below, so that a new
+# release of clang-tidy brings its new checks along; of modernize and readability only the checks
+# that find faults are taken. What is left out finds matters of taste, or fires on what the port
+# does on purpose (the original's wraps, its repeated branches), or does not follow a test's
+# REQUIRE. bugprone-string-literal-with-embedded-nul is out for one finding that is right: the
+# literal in tests/test_intro_texts.cpp ends at its NUL, so what it means to show is not tested.
+Checks: >-
+  -*,
+  clang-diagnostic-*,
+  custom-*,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-pro-type-member-init,
+  bugprone-*,
+  -bugprone-branch-clone,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-empty-catch,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-misplaced-widening-cast,
+  -bugprone-narrowing-conversions,
+  -bugprone-signed-bitwise,
+  -bugprone-signed-char-misuse,
+  -bugprone-string-literal-with-embedded-nul,
+  -bugprone-throwing-static-initialization,
+  -bugprone-unchecked-optional-access,
+  -bugprone-unchecked-string-to-number-conversion,
+  misc-*,
+  -misc-const-correctness,
+  -misc-explicit-constructor,
+  -misc-include-cleaner,
+  -misc-misplaced-const,
+  -misc-multiple-inheritance,
+  -misc-no-recursion,
+  -misc-non-private-member-variables-in-classes,
+  -misc-use-anonymous-namespace,
+  performance-*,
+  -performance-enum-size,
+  -performance-inefficient-string-concatenation,
+  -performance-inefficient-vector-operation,
+  -performance-no-int-to-ptr,
+  modernize-avoid-c-style-cast,
+  modernize-make-shared,
+  modernize-make-unique,
+  modernize-use-nullptr,
+  modernize-use-override,
+  readability-container-data-pointer,
+  readability-delete-null-pointer,
+  readability-misleading-indentation,
+  readability-misplaced-array-index,
+  readability-redundant-declaration,
+  readability-reference-to-constructed-temporary,
+  readability-suspicious-call-argument
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/(src|tests)/'
+ExcludeHeaderFilterRegex: '/(third_party|tools)/'
+# The compile commands are GCC's: its -Werror would make an error of a warning in third_party, and
+# doctest's macros use __COUNTER__, which clang calls an extension.
+ExtraArgs: ['-Wno-error', '-Wno-c2y-extensions']
+# Checks of our own, for what the two cppcoreguidelines checks leave out: a member of an aggregate
+# nobody constructs yet, an array, an enumeration, a record of a Windows header. A member whose
+# type is a name inside a template's parameter is not seen, nor one of a C record that is declared
+# before it is defined; the two checks above cover those where the object is made.
+CustomChecks:
+  - Name: member-without-a-value
+    Query: |
+      let Plain hasUnqualifiedDesugaredType(anyOf(builtinType(), pointerType(), memberPointerType(), enumType(), arrayType(), templateTypeParmType()))
+      let NoValue unless(hasInClassInitializer(anything()))
+      let NoConstructor anyOf(unless(has(cxxConstructorDecl(isUserProvided()))), has(cxxConstructorDecl(isDefaultConstructor(), isDefaulted(), unless(isImplicit()))))
+      let PlainRecord hasUnqualifiedDesugaredType(recordType(hasDeclaration(cxxRecordDecl(NoConstructor, has(fieldDecl(NoValue, hasType(Plain)))))))
+      match fieldDecl(NoValue, unless(isImplicit()), unless(isInstantiated()), anyOf(hasType(Plain), hasType(PlainRecord))).bind("member")
+    Diagnostic:
+      - BindName: member
+        Message: a member of this declaration has no first value
+        Level: Warning
+  - Name: local-without-a-value
+    Query: |
+      let Plain hasUnqualifiedDesugaredType(anyOf(builtinType(), pointerType(), memberPointerType(), enumType(), arrayType(), templateTypeParmType()))
+      let NoConstructor anyOf(unless(has(cxxConstructorDecl(isUserProvided()))), has(cxxConstructorDecl(isDefaultConstructor(), isDefaulted(), unless(isImplicit()))))
+      let PlainRecord hasUnqualifiedDesugaredType(recordType(hasDeclaration(cxxRecordDecl(NoConstructor, has(fieldDecl(unless(hasInClassInitializer(anything())), hasType(Plain)))))))
+      let NoArguments hasInitializer(ignoringImplicit(cxxConstructExpr(argumentCountIs(0), unless(isListInitialization()))))
+      let NoValue anyOf(unless(hasInitializer(anything())), NoArguments)
+      let Local varDecl(hasAutomaticStorageDuration(), isDefinition(), unless(parmVarDecl()), unless(isImplicit()), unless(hasParent(cxxCatchStmt())))
+      match varDecl(Local, NoValue, anyOf(hasType(Plain), hasType(PlainRecord))).bind("local")
+    Diagnostic:
+      - BindName: local
+        Message: a variable of this declaration has no first value
+        Level: Warning

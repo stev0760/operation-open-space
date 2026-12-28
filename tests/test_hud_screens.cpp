@@ -52,7 +52,7 @@ struct BCanvas : is::briefing::Canvas {
     void set_pixel(int, int, is::briefing::Colour) override { ops.push_back("pixel"); }
     void text(const is::briefing::Font& f, is::briefing::Colour c, unsigned align, int x, int y,
               const std::string& s) override {
-        char b[160];
+        char b[160] = {};
         std::snprintf(b, sizeof b, "text %dx%d w%d %08x a%u %d,%d %s", f.height, f.width, f.weight, c, align, x, y,
                       s.c_str());
         ops.push_back(b);

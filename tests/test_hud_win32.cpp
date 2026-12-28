@@ -52,8 +52,8 @@ std::uint32_t rgb_of(const is::gfx::Gfx& g, int x, int y) {
 }
 
 struct Region {
-    const char* name;
-    int x, y, w, h;
+    const char* name = nullptr;
+    int x = 0, y = 0, w = 0, h = 0;
 };
 
 // Differing pixels of a region, the port's surface against the oracle's screenshot; `wide`
@@ -144,7 +144,7 @@ TEST_CASE("hud win32: the scrollbar control is created once, moved, and goes in 
     REQUIRE(h != nullptr);
     CHECK(GetDlgCtrlID(h) == 200);
     CHECK((GetWindowLongW(h, GWL_STYLE) & 0x50000001) == 0x50000001);
-    RECT r;
+    RECT r{};
     GetWindowRect(h, &r);
     MapWindowPoints(nullptr, main, reinterpret_cast<POINT*>(&r), 2);
     CHECK(r.left == 562);

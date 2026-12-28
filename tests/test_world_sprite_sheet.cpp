@@ -215,7 +215,7 @@ namespace {
 struct EntryFixture {
     Pools pools;
     ShipTable ships{};
-    EntryTable table;
+    EntryTable table{};
     RecordingBlitter out;
     is::shell::Rng rng;
     std::int16_t entry_effects_running = 0;
@@ -332,7 +332,7 @@ TEST_CASE("entry effect: seg7:0x158e fills 288 blocks in 29 frames, then blits t
     for (int done = 0; done < 289;) {
         ++frames;
         for (int pick = 0; pick < 10 && done < 289; ++pick) {
-            int r;
+            int r = 0;
             do r = ref.rand() % 289;
             while (used[static_cast<std::size_t>(r)]);
             used[static_cast<std::size_t>(r)] = true;

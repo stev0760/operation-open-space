@@ -257,9 +257,9 @@ namespace {
 
 struct Field {
     std::string_view key;
-    int& (*int_ref)(GameSettings&);          // integer keys
-    std::string& (*str_ref)(GameSettings&);  // string keys
-    std::size_t nsize;                       // string keys: the read size
+    int& (*int_ref)(GameSettings&) = nullptr;          // integer keys
+    std::string& (*str_ref)(GameSettings&) = nullptr;  // string keys
+    std::size_t nsize = 0;                             // string keys: the read size
 };
 
 #define IS_INT(k, m) Field{k, [](GameSettings& s) -> int& { return s.m; }, nullptr, 0}

@@ -58,7 +58,7 @@ std::int16_t ship_rating(const ShipRecord& s, const ObjectRecord& o, const Desig
     // t = design +0x1e / 20 [BYTES seg13:0x33ea-0x33fa]
     const std::int16_t t = idiv16(d.tank, 20);
     // q [BYTES seg13:0x33fd-0x34a0]
-    std::int16_t q;
+    std::int16_t q = 0;
     if (r == nullptr) {
         q = d.armor4a;
     } else {

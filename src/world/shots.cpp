@@ -254,7 +254,7 @@ struct GunFire {
     World& w;
     WaveGlobals& g;
     ShotState& s;
-    const int ships;
+    const int ships = 0;
     // What the slot scan finds.
     int ok = 1;            // 0: the ship's last shot is too young
     int player_owned = 0;  // a slot, free or busy, has the player's owner words
@@ -689,6 +689,8 @@ std::int16_t shot_power(ShotCtx& c, int j) {
         if (D.team == 7 && ship_sb(S, pw::kClass) == 0) p = half16(mul16(p, 5));  // [BYTES seg8:0x719d-0x71ce]
     }
     if (op == ships)  // the design mass DGROUP:0x9704 [BYTES seg8:0x71d1-0x71f8]
+        // `ships` is the ships' pool and `orr` the record: the order design_mass declares.
+        // NOLINTNEXTLINE(readability-suspicious-call-argument)
         p = idiv16(mul16(c.h.design_mass(w, ships, orr), p), 250);
     if (g.demons_gate != 0 && orr != g.player) p = mul16(p, 3);  // the record only (claim 39) [BYTES seg8:0x71fb-0x7210]
     if (op == ships) {
@@ -709,7 +711,7 @@ struct ShotImpact {
     CollideGlobals& cg;
     CollideHost& ch;
     ShotState& s;
-    const int ships;
+    const int ships = 0;
     // The hit.
     int op = 0, orr = 0;      // the shot's owner, pool and record
     std::int16_t p = 0;       // the shot's power

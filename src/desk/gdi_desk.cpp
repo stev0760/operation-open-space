@@ -31,7 +31,7 @@ void GdiDesk::palette_fade(int mode, int percent) { if (g()) g()->palette_fade(m
 // colour it draws through command 6 and draws it with PALETTERGB, so the 8-bit surface shows
 // the oracle's colours where the palette has room (ADR 0007) [DESIGN].
 COLORREF GdiDesk::colour(const Rgb& c) {
-    const auto key = std::make_tuple(int(c.r), int(c.g), int(c.b));
+    const auto key = std::make_tuple(static_cast<int>(c.r), static_cast<int>(c.g), static_cast<int>(c.b));
     if (auto it = colours_.find(key); it != colours_.end()) return it->second;
     gfx::Gfx* x = g();
     if (!x) return 0;

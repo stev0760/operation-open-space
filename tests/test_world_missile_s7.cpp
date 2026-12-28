@@ -26,8 +26,8 @@ using namespace is::world;
 namespace {
 
 struct Call {
-    const char* what;
-    int a, b, c, d, e;
+    const char* what = nullptr;
+    int a = 0, b = 0, c = 0, d = 0, e = 0;
 };
 
 class Host : public MissileHost {
@@ -180,10 +180,10 @@ ObjectRecord& add_rock(World& w, int i, std::int16_t x, std::int16_t y) {
 
 TEST_CASE("launched: the weapon system's switch names the other tracks' routines [BYTES seg11:0xad38-0xadb5]") {
     struct Case {
-        int w;
-        const char* what;
-        int c;  // the third argument (tether w, fuel_ball life)
-        int d;  // fuel_ball kind
+        int w = 0;
+        const char* what = nullptr;
+        int c = 0;  // the third argument (tether w, fuel_ball life)
+        int d = 0;  // fuel_ball kind
     };
     for (const Case k : {Case{1, "ring", 0, 0}, Case{2, "tether", 2, 0}, Case{3, "lightning", 0, 0},
                          Case{4, "fuel_ball", 0x1e, 4}, Case{5, "fuel_ball", 0x1e, 5},
@@ -451,7 +451,7 @@ TEST_CASE("launched: the launch sounds and lives by age of core-0009 [ORACLE cor
     // (0.94 - 0.96 s), MINES 37 (1.00 - 1.01 s), STARS 47 (1.26 - 1.28 s), DUMB 55 (1.47 -
     // 1.50 s), DOUGHNUTS 180 (5.6 s) at 26 - 31 ms a frame; the entry ends with age = lifetime.
     struct Case {
-        int w, sound, life, passes;
+        int w = 0, sound = 0, life = 0, passes = 0;
     };
     for (const Case k : {Case{17, 0x1c, 60, 35}, Case{10, 0x18, 64, 37}, Case{21, 0x02, 85, 47},
                          Case{11, 0x1c, 100, 55}, Case{16, 0x18, 350, 180}}) {

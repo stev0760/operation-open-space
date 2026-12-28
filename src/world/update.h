@@ -332,14 +332,15 @@ struct UpdateCtx {
     JoyButtons& joy_buttons;
 };
 
-// The collision context of the frame on World w (below).
+// The collision context of the frame on World w: the host's collision words and calls, the
+// frame's view, visibility list, rand() and DGROUP:0x943a / 0x943c / 0x9454.
 CollideCtx frame_collide_ctx(UpdateCtx& c, World& w);
 
 // The frame's context on the host while a mover runs; a nested scope keeps the outer one (the
 // small movers, called directly by tests as by wave_frame).
 struct MoverScope {
     UpdateHost& h;
-    UpdateCtx* prev;
+    UpdateCtx* prev = nullptr;
     MoverScope(UpdateHost& host, UpdateCtx& c) : h(host), prev(host.frame_ctx) {
         if (!prev) h.frame_ctx = &c;
     }
@@ -368,9 +369,6 @@ void wave_frame(UpdateCtx& c);
 void ship_entry(UpdateCtx& c);
 // seg7:0x3bae: the rock mover.
 void move_rocks(UpdateCtx& c);
-// The collision context of the frame on World w: the host's collision words and calls, the
-// frame's view, visibility list, rand() and DGROUP:0x943a / 0x943c / 0x9454.
-CollideCtx frame_collide_ctx(UpdateCtx& c, World& w);
 
 // ---- the gates (work/analysis/m3/s4-draw.md 1); the pool-8 mover seg12:0x633e that
 // calls them is hazard_blocks.h move_hazard_pool.

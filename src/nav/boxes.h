@@ -50,11 +50,11 @@ enum class BoxKind { kNone = 0, kRace = 1, kDuel = 2 };
 
 // One combo of the table.
 struct Combo {
-    int id;
-    const char* key;  // the INI key, [Inner Space]
-    int def;          // GetPrivateProfileInt's default
+    int id = 0;
+    const char* key = nullptr;  // the INI key, [Inner Space]
+    int def = 0;                // GetPrivateProfileInt's default
     std::vector<int> strings;  // CB_ADDSTRING (0x403) in this order
-    BoxKind box;
+    BoxKind box{};
 };
 
 // The seven combos in seg6:0x23d4's creation order, which is also the order of the INI reads

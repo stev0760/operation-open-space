@@ -34,7 +34,7 @@ struct ShipHit {
     World& w;
     WaveGlobals& g;
     CollideGlobals& c;
-    const int ships;
+    const int ships = 0;
     // The hit.
     std::int16_t d = 0;               // the damage
     std::int16_t avx = 0, avy = 0;    // the attacker's velocity
@@ -123,7 +123,7 @@ void turn_from_hit(const ShipHit& hit, ObjectRecord& O) {
 // 8. The mode factor: what a shielded, a cloaked and a plain ship take of the damage
 // [BYTES seg8:0x4968-0x49b8]
 void store_mode_damage(const ShipHit& hit, const ShipRecord& S, ObjectRecord& O) {
-    std::int16_t v;
+    std::int16_t v = 0;
     if (S.shielded != 0) {
         v = idiv16(shl16(hit.d, 2), 3);
         if (v < 1) v = 1;
@@ -141,7 +141,7 @@ void store_mode_damage(const ShipHit& hit, const ShipRecord& S, ObjectRecord& O)
 void damage_systems(const ShipHit& hit, ShipRecord& S, const ObjectRecord& O, const DamageDesign& D) {
     World& w = hit.w;
     for (int k = 0; k < 4; ++k) {
-        std::int16_t q;
+        std::int16_t q = 0;
         if (hit.akind == 2) {
             q = div16_or_zero(O.damage, D.shot_div[static_cast<std::size_t>(k)]);
             if (S.roster_index != -1)

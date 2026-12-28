@@ -117,7 +117,7 @@ TEST_CASE("ENG_LANG.DLL: strings match isre's strings.tsv") {
         std::u16string theirs;
         for (std::size_t i = 0; i < text.size();) {  // minimal UTF-8 decode
             unsigned char c = static_cast<unsigned char>(text[i]);
-            char32_t cp;
+            char32_t cp = 0;
             int len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
             cp = len == 1 ? c : len == 2 ? (c & 0x1F) : len == 3 ? (c & 0x0F) : (c & 0x07);
             for (int k = 1; k < len; ++k) cp = (cp << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3F);

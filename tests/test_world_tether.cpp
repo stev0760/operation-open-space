@@ -23,11 +23,11 @@ using namespace is::world;
 namespace {
 
 struct Sound {
-    int id, pool, rec, mode;
+    int id = 0, pool = 0, rec = 0, mode = 0;
     bool operator==(const Sound& o) const { return id == o.id && pool == o.pool && rec == o.rec && mode == o.mode; }
 };
 struct Aim {
-    int P, R, TP, TR, S, shift;
+    int P = 0, R = 0, TP = 0, TR = 0, S = 0, shift = 0;
 };
 
 // to_screen: (x >> 3) - 1500, (y >> 3) - 1500, so the world point (12800, 12800) is (100, 100).
@@ -727,8 +727,8 @@ namespace {
 class Frame : public UpdateHost {
 public:
     struct Draw {
-        std::int16_t pr;
-        int kind, slot, masked;
+        std::int16_t pr = 0;
+        int kind = 0, slot = 0, masked = 0;
     };
     std::vector<Draw> drawn;
     std::vector<Sound> sounds;

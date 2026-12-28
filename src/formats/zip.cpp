@@ -67,8 +67,8 @@ public:
     }
 
 private:
-    const std::uint8_t* p_;
-    std::size_t n_;
+    const std::uint8_t* p_ = nullptr;
+    std::size_t n_ = 0;
     std::size_t pos_ = 0;
     std::uint32_t buf_ = 0;
     int have_ = 0;

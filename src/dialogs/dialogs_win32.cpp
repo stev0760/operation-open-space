@@ -333,7 +333,7 @@ int Dialog::text_height() {
 void Dialog::size_combo(int id, int height) {
     HWND c = GetDlgItem(hwnd_, id);
     if (!c) return;
-    RECT r;
+    RECT r{};
     GetWindowRect(c, &r);
     MapWindowPoints(nullptr, hwnd_, reinterpret_cast<POINT*>(&r), 2);
     MoveWindow(c, r.left, r.top, r.right - r.left, height, TRUE);
@@ -428,7 +428,7 @@ void RestoreGame::init() {  // ISPACE.DLL seg10:0x1438
     if (index < 0) index = 0;
     select(332, index);
     // The preview at (4, client bottom - 113) [BYTES ISPACE.DLL seg10:0x1649 seg10:0x167d].
-    RECT c;
+    RECT c{};
     GetClientRect(hwnd_, &c);
     preview(4, c.bottom - 113, 96, 96);
     fill(index);
@@ -560,7 +560,7 @@ void NewGame::init() {  // ISPACE.DLL seg10:0x1e7c
     }
     // The preview at (client right - 104, client bottom - 103) [BYTES ISPACE.DLL seg10:0x22c8
     // seg10:0x22cf seg10:0x22e7], then the centring at seg10:0x2308.
-    RECT c;
+    RECT c{};
     GetClientRect(hwnd_, &c);
     preview(c.right - 104, c.bottom - 103, 96, 96);
     centre();
@@ -770,7 +770,7 @@ void Order::init() {  // ISPACE.DLL seg10:0x0
     // the dialogs' true colour and is not ported [DESIGN] [BYTES ISPACE.DLL seg10:0x285
     // seg5:0x446e]. The logo child at (window width - 161, 70), 146 x 114 [BYTES ISPACE.DLL
     // seg10:0x28b seg10:0x2c6].
-    RECT w;
+    RECT w{};
     GetWindowRect(hwnd_, &w);
     logo_ = preview((w.right - w.left) - 161, 70, 146, 114);
     SetFocus(GetDlgItem(hwnd_, 701));

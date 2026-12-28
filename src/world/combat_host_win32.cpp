@@ -50,7 +50,7 @@ void crime_report_logged(int ship, int code) {
     World* w = rt_world();
     if (!w) return;
     crime_report_program(*w, ship, code);
-    char buf[96];
+    char buf[96] = {};
     std::snprintf(buf, sizeof buf, "law: seg13:0xb6f2(%d, %d): DGROUP:0x9648 %d, 0xa163 %d", ship, code,
                   contact_words(current()).crimes_wave, contact_words(current()).current_crime);
     app::log(buf);
@@ -181,7 +181,7 @@ void call_on_destroy(EffectCtx& c, int pool, int rec) {
         CollideCtx x = program_collide_ctx(r);
         return run_on_destroy(x, pool, rec);
     }
-    char buf[64];
+    char buf[64] = {};
     std::snprintf(buf, sizeof buf, "on_destroy seg%u:0x%x pool %d", id >> 16, id & 0xffffu, pool);
     flight_todo_once(buf, "seg13:0x4a1d");
 }

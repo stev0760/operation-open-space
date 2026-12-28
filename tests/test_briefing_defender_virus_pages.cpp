@@ -30,8 +30,8 @@ class PageCanvas : public Canvas {
 public:
     std::vector<std::string> ops;
     void put(const char* fmt, ...) {
-        char buf[256];
-        va_list a;
+        char buf[256] = {};
+        va_list a{};
         va_start(a, fmt);
         std::vsnprintf(buf, sizeof buf, fmt, a);
         va_end(a);
@@ -124,7 +124,7 @@ struct Rig {
 std::string merge_op(std::uint32_t brush, int sx, int sw) {
     // 1024 x 768: the page's right edge DGROUP:0x6088 = 816 and top DGROUP:0x6086 = 165 (shell.md
     // "Box"), so x = 816 / 2 - 200 = 208 and y = 165 + 30 + 50 = 245.
-    char buf[96];
+    char buf[96] = {};
     std::snprintf(buf, sizeof buf, "merge 0 %06x 2 208 245 13 13 %d %d %d %d", brush, sx, sx, sw, sw);
     return buf;
 }
@@ -250,7 +250,7 @@ TEST_CASE("briefing pages: the viruses page stretches slot 0x16 from 4 + 42 per 
     // [BYTES seg17:0x1ca3-0x1cde].
     for (std::size_t i = 0; i < 18; ++i) {
         const int a = static_cast<int>(i + 1) % 18;
-        char want[48];
+        char want[48] = {};
         std::snprintf(want, sizeof want, " %d 4 38 38", 4 + 42 * (a / 2));
         INFO("frame ", i);
         const std::string& b = blits[i];

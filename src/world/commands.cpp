@@ -262,7 +262,8 @@ std::int16_t attack_answer(CommandCtx& c, int asker, int j, int tp, int tr) {
                 if (o != 0 && o != 7 && o != 0x0d && d(c, j, pw::kOrderUntil) > now(c) && w(c, j, pw::kOrderBy) != asker) {
                     if (!(w(c, j, pw::kOrderPool) == kShips && w(c, j, pw::kOrderRec) == asker)) r = 0x8d;
                     else if (o == 1 || o == 5) r = 0x9f;
-                    else if (o >= 2 || !(o > 4)) r = w(c, j, pw::kOrderBy) == j ? 0xa1 : 0xa0;  // always [BYTES seg13:0x8a70-0x8a97]
+                    // The original's last test here, o >= 2 or not o > 4, holds for every o [BYTES seg13:0x8a70-0x8a97].
+                    else r = w(c, j, pw::kOrderBy) == j ? 0xa1 : 0xa0;
                 }
                 // Each busy code jumps straight to the choice [BYTES seg13:0x8a54 seg13:0x8a6e
                 // seg13:0x8a95 seg13:0x8a9c]; the cloak test is reached only from the not-busy

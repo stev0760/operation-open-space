@@ -39,7 +39,7 @@ PaletteArray synth_pal() {
 std::uint32_t crc(const std::vector<std::uint8_t>& v) { return is::fmt::crc32(v.data(), v.size()); }
 
 struct RampCase {
-    int kind, c, count, first, mode, lo, hi, t1, t0, w_lo, w_hi;
+    int kind = 0, c = 0, count = 0, first = 0, mode = 0, lo = 0, hi = 0, t1 = 0, t0 = 0, w_lo = 0, w_hi = 0;
     std::vector<std::uint32_t> written;  // entries w_lo ... w_hi after the call
 };
 
@@ -519,10 +519,10 @@ TEST_CASE("smooth golden: the scheme-12 designs that take seg7:0x4ee8 modes 0 an
     is::assets::AssetStore store(dir);
     const is::assets::Ships ships = store.ships(dir);
     struct Want {
-        const char* name;
-        int bitmap;
+        const char* name = nullptr;
+        int bitmap = 0;
         std::vector<int> modes;
-        std::uint32_t crc;
+        std::uint32_t crc = 0;
     };
     const std::vector<Want> wants = {
         {"KILLER WHALE", 600, {2, 1, 1}, 0x0a1e794eu},  {"REBEL", 177, {0, 0, 3}, 0xfec937dau},

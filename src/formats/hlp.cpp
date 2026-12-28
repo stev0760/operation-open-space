@@ -665,7 +665,7 @@ void HlpFile::parse_topics() {
             break;
         }
         seen.insert(pos);
-        std::size_t o;
+        std::size_t o = 0;
         try {
             o = to_off(pos);
         } catch (const FormatError& e) {

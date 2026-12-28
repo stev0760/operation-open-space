@@ -80,7 +80,7 @@ public:
 class TimedCanvas : public Canvas {
 public:
     struct Op {
-        Tick t;
+        Tick t = 0;
         std::string s;
     };
     std::vector<Op> ops;
@@ -88,8 +88,8 @@ public:
     bool slots = true;
     bool linked = false;
     void put(const char* fmt, ...) {
-        char buf[256];
-        va_list a;
+        char buf[256] = {};
+        va_list a{};
         va_start(a, fmt);
         std::vsnprintf(buf, sizeof buf, fmt, a);
         va_end(a);
@@ -278,7 +278,9 @@ TEST_CASE("hazard pages: seg17:0x7614's eight pages") {
     MapStrings s;
     const w::HazardClassTable t = class_table();
     const auto names = weapon_names();
-    for (const auto& [q, want] : pages()) {
+    for (const auto& page : pages()) {
+        const auto& want = page.second;
+        const int q = page.first;
         CAPTURE(q);
         const w::HazardClass& row = t[static_cast<std::size_t>(q)];
         const int wpn = row.weapon;
@@ -319,7 +321,9 @@ TEST_CASE("hazard pages golden: the eight pages from ENG_LANG.DLL") {
         }
     } s(store);
     const w::HazardClassTable t = class_table();
-    for (const auto& [q, want] : pages()) {
+    for (const auto& page : pages()) {
+        const auto& want = page.second;
+        const int q = page.first;
         CAPTURE(q);
         const w::HazardClass& row = t[static_cast<std::size_t>(q)];
         const int wpn = row.weapon;
@@ -437,7 +441,7 @@ TEST_CASE("hazard pages: phase 8 draws the record's cells from its slot and type
         const int s = std::min(52, (26 * n) / 55);
         const int slide_shift = s < 52 ? n : 109;
         const int a = n % 32;
-        char want[96];
+        char want[96] = {};
         std::snprintf(want, sizeof want, "slot 27 %d %d %d %d %d 4 26 26", 512 - s / 2 - slide_shift - 30,
                       (165 - 443) / 2 - s / 2 + 443, s, s, 4 + 30 * (a / 2));
         CHECK(blits[static_cast<std::size_t>(n - 1)].s == want);
@@ -578,7 +582,7 @@ TEST_CASE("hazard pages: the oracle's five pages word for word, in the order of 
     // hazards-0002: t5 (snow blower, then gun turret), m1 (gun turret, then doughnut launcher),
     // z2 (doughnut launcher, then flame thrower), t7 (missile launcher) [ORACLE hazards-0002].
     struct Wave {
-        int q0, q1;
+        int q0 = 0, q1 = 0;
     };
     for (const Wave wv : {Wave{w::kSnowBlower, w::kGunTurret}, Wave{w::kGunTurret, w::kDoughnutLauncher},
                           Wave{w::kDoughnutLauncher, w::kFlameThrower}, Wave{w::kMissileLauncher, -1}}) {

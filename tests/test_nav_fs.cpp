@@ -178,7 +178,7 @@ TEST_CASE("nav fs: ADR 0012 bounds: path length, reparse points, entry count") {
     for (int i = 0; i < 12; ++i) {
         deep += "DIRECTRY";  // 8 bytes + '\' per level
         fs.add_dir(deep);
-        deep += "\\";
+        deep += '\\';
     }
     fs.add_file(deep + "X.EXE");
     std::vector<FsCall> calls;

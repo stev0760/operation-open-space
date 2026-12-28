@@ -198,8 +198,6 @@ bool route_wave(shell::GameState& s, const shell::Input& in) {
     return res != KeyResult::kNotMine;  // the others go on (the shell logs them)
 }
 
-}  // namespace
-
 // seg10:0x754a's mode-1, mode-2 and mode-3 points (sound.md "INSPACE wrappers" step 3): object
 // words +4, +6 of record b of pool a; shot slot b's world head (+0x30, +0x48) + 12·row, row 1
 // when the slot's word +0x84 (barrel 0 alive) is 0, else row 0 (shots.h); and the
@@ -230,6 +228,8 @@ bool sound_source(int mode, int a, int b, int& x, int& y) {
     }
     return false;
 }
+
+}  // namespace
 
 void bind_flight_world(World* w) {
     FlightRuntime& r = rt();

@@ -495,7 +495,7 @@ struct HitState {
     World& w;
     WaveGlobals& g;
     CollideGlobals& c;
-    const int ships;
+    const int ships = 0;
     // The hit.
     int disp = 1, big = 0, neg = 0;  // [BYTES seg8:0x5e00 seg8:0x5e05 seg8:0x5e41]
     std::int16_t mT = 0, mX = 0;     // the masses
@@ -798,7 +798,7 @@ void tumble_ship(const HitState& hit, ShipRecord& ts, int tp, int tr, int xp, in
     ts.tumbling = 1;
     ObjectRecord& T = obj(w, tp, tr);
     if (T.angle == 0) T.angle = 1;
-    std::int16_t L;
+    std::int16_t L = 0;
     if (hit.big != 0) {
         L = mul16(hit.a, 25);
         if (L < 900) L = 900;

@@ -37,14 +37,14 @@ std::vector<std::uint8_t> gdi_mask(const is::gfx::PadGeometry& g) {
     SelectGuard selected(m, bm);
     PatBlt(m, 0, 0, g.pw, g.pc, BLACKNESS);
     HGDIOBJ ob = SelectObject(m, GetStockObject(WHITE_BRUSH));
-    POINT p[4];
+    POINT p[4] = {};
     for (int i = 0; i < 4; ++i) p[i] = {g.poly[static_cast<std::size_t>(i)].x, g.poly[static_cast<std::size_t>(i)].y};
     Polygon(m, p, 4);
     SelectObject(m, ob);
     selected.restore();  // GetDIBits takes a bitmap no DC holds
     struct {
-        BITMAPINFOHEADER h;
-        RGBQUAD c[2];
+        BITMAPINFOHEADER h{};
+        RGBQUAD c[2] = {};
     } bi{};
     bi.h.biSize = sizeof(BITMAPINFOHEADER);
     bi.h.biWidth = g.pw;
@@ -105,7 +105,7 @@ TEST_CASE("pad win32: seg15:0x4a2e drawn with GDI at 1024 x 768 equals pad_pictu
     const HDC m = mask.dc();
     PatBlt(m, 0, 0, g.pw, g.pc, BLACKNESS);
     HGDIOBJ ob = SelectObject(m, GetStockObject(WHITE_BRUSH));
-    POINT pts[4];
+    POINT pts[4] = {};
     for (int i = 0; i < 4; ++i) pts[i] = {g.poly[static_cast<std::size_t>(i)].x, g.poly[static_cast<std::size_t>(i)].y};
     Polygon(m, pts, 4);
     SelectObject(m, ob);

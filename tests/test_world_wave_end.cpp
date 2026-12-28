@@ -38,7 +38,7 @@ struct GateFixture {
     World w;
     RecordingBlitter out;
     shell::Rng rng;
-    EntryTable table;
+    EntryTable table{};
     std::int16_t entry_effects_running = 0;
     GateHost host;
     struct Hooks : EntryHooks {

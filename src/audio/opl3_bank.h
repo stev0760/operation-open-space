@@ -7,11 +7,11 @@
 #include <cstdint>
 namespace is::audio::music {
 struct OplOperator {
-    std::uint8_t avekf;   // register 0x20: AM, VIB, EG type, KSR, multiplier
-    std::uint8_t ksl_tl;  // register 0x40: key scale level, total level
-    std::uint8_t ad;      // register 0x60: attack, decay
-    std::uint8_t sr;      // register 0x80: sustain, release
-    std::uint8_t wave;    // register 0xE0: waveform
+    std::uint8_t avekf = 0;   // register 0x20: AM, VIB, EG type, KSR, multiplier
+    std::uint8_t ksl_tl = 0;  // register 0x40: key scale level, total level
+    std::uint8_t ad = 0;      // register 0x60: attack, decay
+    std::uint8_t sr = 0;      // register 0x80: sustain, release
+    std::uint8_t wave = 0;    // register 0xE0: waveform
 };
 struct OplInstrument {
     std::uint8_t feedconn = 0;      // register 0xC0 low nibble: feedback << 1 | connection
@@ -24,8 +24,8 @@ struct OplInstrument {
     std::uint16_t ms_sound_kon = 0, ms_sound_koff = 0;  // WOPL v3 delays, unused by the driver
 };
 struct OplBank {
-    std::array<OplInstrument, 128> melodic;     // General MIDI programs 0..127
-    std::array<OplInstrument, 128> percussion;  // General MIDI drum keys 0..127
+    std::array<OplInstrument, 128> melodic{};     // General MIDI programs 0..127
+    std::array<OplInstrument, 128> percussion{};  // General MIDI drum keys 0..127
 };
 // The embedded Fat Man bank, parsed once; the same object on every call.
 const OplBank& fatman_bank();

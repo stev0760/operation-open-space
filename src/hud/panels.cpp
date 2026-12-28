@@ -62,7 +62,7 @@ void Panels::score_digits() {
     // narrow layout's seg11:0x2154 paints the '-' cell black (claim 28); what the wide layouts'
     // seg10:0x94c4 draws for it is [OPEN].
     const std::string text = score_text(score);
-    Colour c;
+    Colour c = 0;
     if (h_.score_alt())  // seg11:0x535-0x554: DGROUP:0x951c, then DGROUP:0x104c
         c = h_.god_mode() ? 0x02FFC800 : 0x02FFFFFF;
     else  // seg11:0x556-0x567: DGROUP:0x90f0
@@ -83,7 +83,7 @@ void Panels::lamps(int force) {
     bool quiet = lo16(s_.seconds) < 4;
     for (int k = 0; k < 4; ++k) {
         // seg11:0x837-0x84d, seg11:0x627-0x68e: the lamp state from the system's health.
-        int s;
+        int s = 0;
         if (ship.lamp_row[k] == -1)
             s = 0x2a;
         else if (lo16(ship.health[k]) > 0x4b)
@@ -213,7 +213,7 @@ void Panels::clock(int force, bool gate) {
 
 void Panels::small_text(int align, Colour c, int x, int y, const std::string& text) {
     const int n = static_cast<int>(text.size());
-    int x0;
+    int x0 = 0;
     switch (align) {  // seg11:0x2167-0x21dc
     case 0: x0 = x; break;
     case 2: x0 = lo16(x - n * 10); break;
@@ -223,7 +223,7 @@ void Panels::small_text(int align, Colour c, int x, int y, const std::string& te
     const Brush b = Brush::solid(c);  // seg11:0x2181-0x218f
     for (int i = 0; i < n; ++i) {     // seg11:0x2280-0x22cb
         const int ch = static_cast<signed char>(text[static_cast<std::size_t>(i)]);
-        int cell;
+        int cell = 0;
         if (ch > '/' && ch < ':') {
             cell = ch - '0';
         } else {
@@ -281,7 +281,7 @@ void Panels::panel_frame(int style, int x0, int y0, int x1, int y1) {
 void Panels::compose_lamps(int ship) {
     const ShipView sv = h_.ship(ship);
     for (int k = 0; k < 4; ++k) {  // seg11:0x3d01-0x3da3
-        int s;
+        int s = 0;
         if (k == 3 && sv.has_shield)
             s = 5;  // seg11:0x3dad-0x3dbb
         else if (k == 3 && sv.has_cloak)

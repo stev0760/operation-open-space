@@ -126,10 +126,10 @@ private:
     Canvas& c_;
     Host& h_;
     bool manual_ = true;    // DGROUP:0xa62 (1 in the file)
-    Mark marks_[3];
+    Mark marks_[3] = {};
     std::uint32_t deadline_ = 0;  // dword DGROUP:0x17b8
     std::string attitude_line_;   // DGROUP:0x93e0
-    shell::Box rect_[2];          // the windows' rectangles
+    shell::Box rect_[2] = {};     // the windows' rectangles
     shell::HudValues values_;
     int w_ = 0;                   // DGROUP:0x90ea at the last layout
     bool exists_ = false;

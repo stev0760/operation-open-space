@@ -54,8 +54,8 @@ std::uint32_t rgb_of(const is::gfx::Gfx& g, int x, int y) {
 }
 
 struct Region {
-    const char* name;
-    int x, y, w, h;
+    const char* name = nullptr;
+    int x = 0, y = 0, w = 0, h = 0;
 };
 
 int diff(const is::gfx::Gfx& g, const pngtest::Image& o, const Region& r, int* wide, int tol = 12) {
@@ -227,7 +227,7 @@ TEST_CASE("hud screens win32: golden: GAME OVER against core-0001") {
         return;
     }
     Setup s(dir);
-    GdiCanvas cv(s.g, [] { return HFONT(nullptr); });
+    GdiCanvas cv(s.g, [] { return static_cast<HFONT>(nullptr); });
     const auto lines =
         is::briefing::game_over_lines(1024, 768, 3, 1, 0, 4900, true, [&s](int id) { return s.lang(id); });
     REQUIRE(lines.size() == 6u);

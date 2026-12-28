@@ -364,7 +364,7 @@ bool draw_race_chance(World& w, shell::Rng& rng, const ShipRecord& me, WaveDraft
 
 // A race's course, racers and laps, its opponent and the difficulty.
 void draw_race(World& w, shell::Rng& rng, const WaveDraft& s) {
-    int16_t course;
+    int16_t course = 0;
     if (s.stored_race == 0) {
         course = mod16_or_zero(rng.rand(), 3);
     } else {
@@ -567,7 +567,8 @@ void take_race_counts(World& w) {
     const auto c = static_cast<std::size_t>(w.course) % 3;
     w.course_flags = w.race_flag_count[c];
     w.course_blocks = static_cast<int16_t>(w.race_block_count[c] - w.race_flag_count[c]);
-    w.course_guns = (w.complex_class < 2 || w.handover.difficulty < 1) ? int16_t(0) : int16_t(w.race_gun_count[c]);
+    w.course_guns = (w.complex_class < 2 || w.handover.difficulty < 1) ? static_cast<int16_t>(0)
+                                                                       : static_cast<int16_t>(w.race_gun_count[c]);
     w.categories[2] = add16(w.course_flags, w.course_blocks);
     w.categories[4] = w.course_guns;
     // The race buffer GlobalAlloc(0x42, ...) DGROUP:0x92e0 is M6 [OPEN].

@@ -336,10 +336,9 @@ TEST_CASE("isview text: exception messages decode UTF-8 paths and cp1252 names")
 }
 
 TEST_CASE("isview text: controls, DEL and cp1252's undefined bytes are escaped") {
-    for (char16_t c : {char16_t(0), char16_t(0x1F), char16_t(0x7F), char16_t(0x81), char16_t(0x8D),
-                       char16_t(0x8F), char16_t(0x90), char16_t(0x9D), char16_t(0x9F)})
+    for (char16_t c : {u'\0', u'\x1F', u'\x7F', u'\x81', u'\x8D', u'\x8F', u'\x90', u'\x9D', u'\x9F'})
         CHECK_FALSE(printable(c));
-    for (char16_t c : {char16_t(' '), char16_t('~'), char16_t(0xA0), char16_t(0xFF), char16_t(0x20AC)})
+    for (char16_t c : {u' ', u'~', u'\xA0', u'\xFF', u'\x20AC'})
         CHECK(printable(c));
     // every byte that cp1252 defines widens to a printable character
     for (int b = 0x20; b < 0x100; ++b) {
@@ -481,7 +480,7 @@ TEST_CASE("isview dump: module helpers") {
     std::vector<ModuleInfo> mods(2);
     mods[0].name = "ENG_LANG.DLL";
     mods[1].name = "eng_fx.dll";
-    CHECK(find_module(mods, "eng_lang.dll") == &mods[0]);
+    CHECK(find_module(mods, "eng_lang.dll") == mods.data());
     CHECK(find_module(mods, "ENG_FX.DLL") == &mods[1]);
     CHECK(find_module(mods, "SND_FX.DLL") == nullptr);
 
@@ -509,7 +508,7 @@ TEST_CASE("isview dump: path_utf16 keeps a Windows name's code units and never t
     CHECK(path_utf16(fs::path(u"tw-\u00e9")) == u"tw-\u00e9");
 #ifdef _WIN32
     // NTFS allows an unpaired surrogate; path::u16string converts through UTF-8 and throws
-    const std::u16string odd = std::u16string(u"A") + char16_t(0xD800) + u".DLL";
+    const std::u16string odd = std::u16string(u"A") + static_cast<char16_t>(0xD800) + u".DLL";
     const fs::path p(std::wstring(odd.begin(), odd.end()));
     std::u16string got;
     CHECK_NOTHROW(got = path_utf16(p));

@@ -72,7 +72,7 @@ std::optional<std::filesystem::path> choose_asset_dir(
         return false;
     };
     if (!exe_dir.empty() && check(exe_dir)) return exe_dir;
-    if (named && check(*named)) return *named;
+    if (named && check(*named)) return named;
     if (why) *why = tried;
     return std::nullopt;
 }

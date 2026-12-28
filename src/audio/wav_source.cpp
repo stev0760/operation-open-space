@@ -31,7 +31,7 @@ PcmPtr to_effect_pcm(const std::uint8_t* file, std::size_t n) {
         long sum = 0;
         for (unsigned c = 0; c < w.channels; ++c) {
             const std::uint8_t* s = d + f * w.block_align + c * bytes;
-            int v;
+            int v = 0;
             if (bytes == 1) {
                 v = (static_cast<int>(s[0]) - 128) * 256;
             } else {

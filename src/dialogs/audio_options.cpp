@@ -76,7 +76,7 @@ int sound_bar_step(int value, int code, int pos) {
 }
 
 int speed_position(int r) {
-    long p;
+    long p = 0;
     if (r == 1200)
         p = 1000;
     else if (r <= 36)
@@ -110,7 +110,7 @@ int speed_bar_step(int value, int code, int pos) {
 
 std::string speed_label(int position) {
     const int r = speed_rate(position);
-    char rate[40];
+    char rate[40] = {};
     if (r == 1200)
         std::snprintf(rate, sizeof rate, "%s", "Full Out");
     else

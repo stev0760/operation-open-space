@@ -21,8 +21,8 @@ using namespace is::world;
 namespace {
 
 struct Sprite {
-    std::int16_t pr;
-    int kind, slot, masked;
+    std::int16_t pr = 0;
+    int kind = 0, slot = 0, masked = 0;
     bool operator==(const Sprite& o) const {
         return pr == o.pr && kind == o.kind && slot == o.slot && masked == o.masked;
     }

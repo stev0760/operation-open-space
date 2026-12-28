@@ -82,7 +82,7 @@ struct Rig {
 };
 
 SIZE client(HWND h) {
-    RECT r;
+    RECT r{};
     GetClientRect(h, &r);
     return {r.right, r.bottom};
 }
@@ -116,7 +116,7 @@ std::string combo_item(HWND h, int id, int i) {
 
 // The child's rectangle in the dialog's client coordinates.
 RECT child_rect(HWND dlg, HWND c) {
-    RECT r;
+    RECT r{};
     GetWindowRect(c, &r);
     MapWindowPoints(nullptr, dlg, reinterpret_cast<POINT*>(&r), 2);
     return r;
@@ -185,7 +185,7 @@ TEST_CASE("dialogs win32: the client sizes of dialogs-0001 and the documented co
     if (!r.ok()) return;
     struct Expect {
         std::unique_ptr<Dialog> d;
-        int w, h;
+        int w = 0, h = 0;
         std::vector<int> ids;
     };
     std::vector<Expect> all;
@@ -214,7 +214,7 @@ TEST_CASE("dialogs win32: the client sizes of dialogs-0001 and the documented co
             CHECK(has(h, id));
         }
         // centred as MoveWindow does it: the window's centre at the screen's (512, 384)
-        RECT w;
+        RECT w{};
         GetWindowRect(h, &w);
         CHECK(std::abs((w.left + w.right) - 1024) <= 1);
         CHECK(std::abs((w.top + w.bottom) - 768) <= 1);
@@ -224,7 +224,7 @@ TEST_CASE("dialogs win32: the client sizes of dialogs-0001 and the documented co
             if (is::platform::window_class_name(c) != "Edit") continue;
             CAPTURE(GetDlgCtrlID(c));
             CHECK((GetWindowLongW(c, GWL_EXSTYLE) & WS_EX_CLIENTEDGE) == 0);
-            RECT wr, cr;
+            RECT wr{}, cr{};
             GetWindowRect(c, &wr);
             GetClientRect(c, &cr);
             const LONG st = GetWindowLongW(c, GWL_STYLE);

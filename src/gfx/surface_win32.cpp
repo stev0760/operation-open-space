@@ -20,8 +20,8 @@ void BitmapDcRelease::operator()(platform::BitmapDc* image) const noexcept {
 
 IndexBitmap create_index_bitmap(int w, int h, int stride) {
     struct {
-        BITMAPINFOHEADER h;
-        RGBQUAD c[256];
+        BITMAPINFOHEADER h{};
+        RGBQUAD c[256] = {};
     } bi{};
     bi.h.biSize = sizeof(BITMAPINFOHEADER);
     bi.h.biWidth = w;

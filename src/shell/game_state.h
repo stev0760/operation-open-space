@@ -66,12 +66,12 @@ public:
 
     // The work that later stages fill. Empty hooks are stubs that do nothing.
     struct Hooks {
-        std::array<Hook, kStateCount> frame;    // the state's frame function (timing.md)
-        std::array<Hook, kStateCount> repaint;  // seg11:0xafe's table entry
+        std::array<Hook, kStateCount> frame{};    // the state's frame function (timing.md)
+        std::array<Hook, kStateCount> repaint{};  // seg11:0xafe's table entry
         // The state entry seg10:0x0 for states 0 and 1 (seg15:0x5786, the wave set-up),
         // and the drawing parts of the entry routines of states 2-5 (seg9:0x6cc4,
         // seg9:0x5cca, seg9:0xd6c, seg6:0x5d58).
-        std::array<Hook, kStateCount> enter;
+        std::array<Hook, kStateCount> enter{};
         Hook teardown;          // seg10:0x1fe, before a state change [BYTES seg2:0x1d7b]
         Hook play_area;         // the play-area and clip recomputation of seg2:0x1ac8
         Hook open_navigation;   // seg6:0x1c72(1): create or show IS_NAV

@@ -27,18 +27,18 @@ using namespace is::world;
 namespace {
 
 struct Snd {
-    int id, pool, rec;
+    int id = 0, pool = 0, rec = 0;
 };
 struct Hit {
-    int p, r, sp, sr;
-    int amount;
+    int p = 0, r = 0, sp = 0, sr = 0;
+    int amount = 0;
 };
 
 struct Scene;
 
 class ColHost final : public CollideHost {
 public:
-    Scene* s;
+    Scene* s = nullptr;
     explicit ColHost(Scene* sc) : s(sc) {}
     void sound(int id, int pool, int rec, int mode) override;
     void on_destroy(int pool, int rec) override;
@@ -47,7 +47,7 @@ public:
 
 class EffHost final : public EffectHost {
 public:
-    Scene* s;
+    Scene* s = nullptr;
     explicit EffHost(Scene* sc) : s(sc) {}
     void sound(int id, int pool, int rec, int mode) override;
     void hit(int pool, int rec, int sp, int sr, std::int16_t amount) override;
@@ -55,7 +55,7 @@ public:
 
 class MisHost final : public MissileHost {
 public:
-    Scene* s;
+    Scene* s = nullptr;
     Point16 rear{10, 30};
     explicit MisHost(Scene* sc) : s(sc) {}
     void sound(int id, int pool, int rec, int mode) override;
@@ -68,7 +68,7 @@ public:
 
 class CapHost final : public CaptureHost {
 public:
-    Scene* s;
+    Scene* s = nullptr;
     explicit CapHost(Scene* sc) : s(sc) {}
     void sound(int id, int pool, int rec, int mode) override;
     std::int16_t weapon_word(const World&, int w, int off) override;
@@ -77,7 +77,7 @@ public:
 
 class FrameHost final : public UpdateHost {
 public:
-    Scene* s;
+    Scene* s = nullptr;
     explicit FrameHost(Scene* sc);
     const VisibilityGlobals* visible_list() override;
     Blitter* blitter() override { return nullptr; }
@@ -291,7 +291,7 @@ int range_of(int b) { return ((b < 7 ? b : 7) + 8) * 15; }
 
 TEST_CASE("hits: the launch gives the missile record the words the contact chain reads [BYTES seg11:0x7ff5-0x8031 seg11:0x80dd-0x8113]") {
     struct Case {
-        int w, max_damage, blast, on_destroy_pickup;
+        int w = 0, max_damage = 0, blast = 0, on_destroy_pickup = 0;
     };
     for (const Case k : {Case{11, 1, 8, 0}, Case{18, 1, 4, 1}, Case{19, 1, 7, 1}, Case{20, 1, 5, 1},
                          Case{21, 3, 3, 0}, Case{16, 1, 6, 0}, Case{9, 1, 6, 0}}) {
@@ -488,7 +488,7 @@ TEST_CASE("hits: an amount of exactly -1 does nothing in the dispatcher, the hea
 
 TEST_CASE("hits: every launched weapon blasts its range from the frame its destroy handler sets, the launcher included [BYTES seg8:0x5d77 seg12:0x274a seg7:0x2e02 seg8:0x4234 seg8:0x42d0]") {
     struct Case {
-        int w, b, r, pass;  // weapon, B, R, the effect call that blasts (6 for type 4, 5 for type 6)
+        int w = 0, b = 0, r = 0, pass = 0;  // weapon, B, R, the effect call that blasts (6 for type 4, 5 for type 6)
     };
     for (const Case k : {Case{6, 7, 225, 6}, Case{7, 7, 225, 6}, Case{8, 9, 225, 6}, Case{9, 6, 210, 6},
                          Case{10, 6, 210, 6}, Case{11, 8, 225, 6}, Case{12, 6, 210, 6}, Case{14, 6, 210, 6},

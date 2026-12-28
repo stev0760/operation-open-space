@@ -395,7 +395,7 @@ int level_of(const Header& h, const Record& r) {
 
 std::uint32_t shade_colour(const Header& h, int col, int peak, int level) {
     if (level > 0xff) level = 0xff;  // `cmp ax, 0xff; jle` [BYTES ISPACE.DLL seg8:0x2802-0x2807]
-    std::uint8_t ch[3];
+    std::uint8_t ch[3] = {};
     const i32 div = colour_word(h, col, peak);
     for (int j = 0; j < 3; ++j)
         ch[j] = j == peak ? lo8(level) : lo8(div32_or_zero(mul32(colour_word(h, col, j), level), div));
@@ -519,7 +519,7 @@ void strip_fill(std::vector<Op>& out, const Header& h, const Projection& p, cons
             const int yi = dir == 1 ? lo16(A - div32_or_zero(mul32(lo16(A - B), c), e))
                                     : lo16(div32_or_zero(mul32(lo16(A - B), c), e) + A);
             brush(yi, 0x2159);
-            int xl, y, w;
+            int xl = 0, y = 0, w = 0;
             if (dir == 1) {
                 xl = lo16(div32_or_zero(mul32(c, dx0), e) + P[3].x);
                 y = lo16(P[0].y - lo16(c) + e);
@@ -644,7 +644,7 @@ struct Drawer {
         o.kind = Op::kText;
         o.record = index;
         const int v[3] = {r, g, b};
-        int c[3];
+        int c[3] = {};
         for (int k = 0; k < 3; ++k) {
             c[k] = lo16(div32_or_zero(mul32(lo16(v[k] << 4), lo16(yb - p.vanish_y)), lo16(p.front_y - p.vanish_y)));
             if (c[k] != 0) {
@@ -785,8 +785,8 @@ struct Drawer {
             const i32 sxp = div32_or_zero(mul32(SX, s), 1000);
             const int mid = lo16(yb - lo16(zp) - lo16(h2));
             const int h = lo16(sar32(h2, 1));
-            int v;
-            int edge;
+            int v = 0;
+            int edge = 0;
             if (right) {
                 edge = lo16(lo16(div32_or_zero(sxp, 2)) + centre);
                 v = sar16(lo16(div32_or_zero(lo16(yb - p.vanish_y) * 1800, lo16(p.front_y - p.vanish_y))) + 0x280, 4);
@@ -831,7 +831,7 @@ struct Drawer {
         };
         // The side [BYTES ISPACE.DLL seg8:0x3b62-0x3dd3].
         for (int x = 0; static_cast<i32>(x) < sxm; x = lo16(x + t)) {
-            int y[2];
+            int y[2] = {};
             for (int k = 0; k < 2; ++k) {
                 const i32 h = div32_or_zero(sxm, 2);
                 const i32 X0 = x;
@@ -904,7 +904,7 @@ struct Drawer {
     // has such a record.
     void triangle(const Record& r, int col, int peak, int L) {
         const i32 k = lo16(10 * r.type_detail);
-        int x[3], yb[3], h[3];
+        int x[3] = {}, yb[3] = {}, h[3] = {};
         for (int i = 0; i < 3; ++i) {
             const i32 s = p.scale(r.size[i]);
             yb[i] = p.yb(s);

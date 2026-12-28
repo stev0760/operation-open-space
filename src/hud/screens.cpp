@@ -48,11 +48,11 @@ std::vector<TableText> champion_texts(int W, int H, int client_h, const std::str
         if (static_cast<std::size_t>(i) >= rows.size() || rows[static_cast<std::size_t>(i)].text.empty())
             break;  // [BYTES seg6:0x6497-0x649b]
         const ChampionRow& r = rows[static_cast<std::size_t>(i)];
-        Colour colour;
+        Colour colour = 0;
         if (r.score == score) {
             colour = 0x02FFFFFFu;  // [BYTES seg6:0x64ba-0x64c0]
         } else {
-            int g;
+            int g = 0;
             if (i < 3 && rank > 7)  // [BYTES seg6:0x635d-0x636a]
                 g = 0xff;
             else  // imul 0xff01; cdq; idiv 10; + 0xe6 [BYTES seg6:0x6371-0x637f]

@@ -119,7 +119,7 @@ void move_tanks(UpdateCtx& c, World& w) {
                 continue;
             }
         }
-        std::int16_t a;
+        std::int16_t a = 0;
         const bool icon_hot = hp == 0 && hr < kIconRecords && w.icons[static_cast<std::size_t>(hr)].flame_frame != 0;
         if (icon_hot || hp == c.flight.g.pool5) {
             a = 125;  // [BYTES seg12:0xbc5-0xbe7]

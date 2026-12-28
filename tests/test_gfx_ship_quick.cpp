@@ -54,7 +54,7 @@ QuickColourMap plus_one() {
 TEST_CASE("quick: heading 0 shifts frame 1 by one column and frame 2 by two for an odd h") {
     // Frame f's pixel (x, t) is nibble (x + 3 t + f) % 15; frame 0 is transparent (15).
     const int h = 33;
-    const auto v = [h](int x, int t) {
+    const auto v = [](int x, int t) {
         const int f = x / h, p = x % h;
         return f == 0 ? 15 : (p + 3 * t + f) % 15;
     };
@@ -80,7 +80,7 @@ TEST_CASE("quick: heading 0 shifts frame 1 by one column and frame 2 by two for 
 
 TEST_CASE("quick: an even h has no shift, and heading 4 is a clockwise quarter turn (odd h)") {
     const int h = 8;
-    const auto v = [h](int x, int t) {
+    const auto v = [](int x, int t) {
         const int f = x / h, p = x % h;
         return f == 0 ? 15 : (p + 2 * t + 5 * f) % 15;
     };
@@ -99,7 +99,7 @@ TEST_CASE("quick: an even h has no shift, and heading 4 is a clockwise quarter t
     // shift, so row 0 stays empty. For an even h (2c = h) the turn lands one row up and column x
     // = 0 falls outside: the original's arithmetic [BYTES ISPACE.DLL seg6:0x5981-0x5a71].
     const int ho = 9;
-    const auto vo = [ho](int x, int t) {
+    const auto vo = [](int x, int t) {
         const int f = x / ho, p = x % ho;
         return f == 0 ? 15 : (p + 2 * t + 5 * f) % 15;
     };
@@ -120,7 +120,7 @@ TEST_CASE("quick: the gap fill at headings 2, 6, 10, 14 below the cell's top gap
     const int h = 32;
     const auto v = [](int x, int t) { return ((x + t) & 1) ? 15 : 3; };  // a checkerboard: holes before the fill
     const is::fmt::Dib body = strip4(h, 3, v);
-    const auto holes = [h](const QuickCells& q, int from_row) {
+    const auto holes = [](const QuickCells& q, int from_row) {
         int n = 0;
         const auto c = q.cell(0);
         for (int t = from_row; t < h; ++t)

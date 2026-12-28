@@ -24,8 +24,8 @@ using namespace is::world;
 namespace {
 
 struct Sprite {
-    std::int16_t pr;
-    int kind, slot, masked;
+    std::int16_t pr = 0;
+    int kind = 0, slot = 0, masked = 0;
     bool operator==(const Sprite& o) const {
         return pr == o.pr && kind == o.kind && slot == o.slot && masked == o.masked;
     }
@@ -325,9 +325,9 @@ TEST_CASE("blocks: the race classes are logged stubs [BYTES seg12:0x3945-0x3967]
 
 TEST_CASE("blocks: the heat byte's picture and brush [BYTES seg12:0x396e-0x3a0f seg12:0x3c4c-0x3c83]") {
     struct Case {
-        std::int8_t heat;
-        std::int16_t osc;
-        int brush;
+        std::int8_t heat = 0;
+        std::int16_t osc = 0;
+        int brush = 0;
     };
     // n = heat - DGROUP:0xd08 above 4, heat + DGROUP:0xd08 - 2 for 3 and 4, at least 1.
     const std::array<Case, 8> cases = {{{3, 2, 3}, {3, 4, 5}, {4, 3, 5}, {5, 2, 3}, {5, 4, 1}, {5, 5, 1}, {9, 2, 7}, {6, 1, 5}}};

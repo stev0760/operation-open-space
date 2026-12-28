@@ -308,7 +308,7 @@ int Engine::admission(int id, int q, int loop) {
 // The player seg9:0x11f4 [BYTES ISPACE.DLL seg9:0x1207 seg9:0x1238 seg9:0x124d seg9:0x1282
 // seg9:0x1298 seg9:0x12b8 seg9:0x12c9 seg9:0x12ce seg9:0x1304 seg9:0x1383 seg9:0x13be
 // seg9:0x13ef seg9:0x1404 seg9:0x140f seg9:0x143d].
-int Engine::player(int id, PcmPtr file_wave, int q, int loop, int g) {
+int Engine::player(int id, const PcmPtr& file_wave, int q, int loop, int g) {
     const int n = channels_;
     if (n <= 0) return 0;
     const std::uint32_t now = clock_();
@@ -335,7 +335,7 @@ int Engine::player(int id, PcmPtr file_wave, int q, int loop, int g) {
     if (c < 0) c = 0;
 
     const PcmPtr wave = file_wave ? file_wave : slots_[static_cast<std::size_t>(id)];
-    bool ok;
+    bool ok = false;
     if (n == 1) {
         // sndPlaySound: one voice, SND_LOOP for a loop word, no completion message.
         ok = mixer_.play(0, wave, loop != 0 ? Mixer::kForever : 1, false);
@@ -471,7 +471,7 @@ int Engine::ordinal8(int w, int h, int b, int a, Point p) {
     }
     if (on_music_volume) on_music_volume(music_volume_percent());
 
-    int left, right, v;
+    int left = 0, right = 0, v = 0;
     if (p.x == kCentre) {
         left = right = 80;
         v = 100;
@@ -486,7 +486,7 @@ int Engine::ordinal8(int w, int h, int b, int a, Point p) {
         };
         const int dx = axis(p.x, lst_w_, lst_a_, period_x_);
         const int d = scale(std::abs(dx), s_.stereo_effect);
-        int A, B;
+        int A = 0, B = 0;
         if (d < 300) {
             A = d / 60 + 95;
             B = 10 * d / (-35) + 95;
@@ -629,7 +629,7 @@ int Engine::play_at(int id, int a, int b, int mode, std::uint32_t now) {
     if (id == 0x6e) mode = 0;
     if (world_.edition == 3) return 0;
     if (mode != 5 && id >= 0x6a) {
-        struct Seq { int id, first, follow, delay; };
+        struct Seq { int id = 0, first = 0, follow = 0, delay = 0; };
         static constexpr Seq kSeq[] = {
             {0x6a, 0x20, 0x21, 1000}, {0x6b, 0x39, 0x3a, 420}, {0x6c, 0x38, 0x39, 385},
             {0x6d, 0x35, 0x39, 385},  {0x71, 0x24, 0x25, 660}, {0x72, 0x1a, 0x1a, 200},

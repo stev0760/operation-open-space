@@ -91,7 +91,7 @@ private:
     }
 
     Win32Fs& fs_;
-    unsigned attr_;
+    unsigned attr_ = 0;
     std::string dir_, mask_;
     std::wstring native_dir_;
     platform::UniqueFindHandle h_;  // the search, closed with the object

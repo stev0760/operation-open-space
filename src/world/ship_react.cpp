@@ -499,7 +499,7 @@ void wing_taunts(CollideCtx& x, int ship) {
         const ShipRecord& S = ship_at(w, ship);
         const std::uint8_t s_wing0 = S.wing0, s_wing1 = S.wing1;
         const std::uint8_t j_wing0 = J.wing0, j_wing1 = J.wing1;
-        int code;
+        int code = 0;
         if (j_wing0 == s_wing0 && j_wing1 == s_wing1) {  // [BYTES seg8:0x2e3b-0x2e57]
             code = 0x1b;
         } else if (s_wing0 != 0 || s_wing1 != 0) {  // [BYTES seg8:0x2da6-0x2de7]

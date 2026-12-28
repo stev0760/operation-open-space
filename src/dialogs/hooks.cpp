@@ -147,7 +147,7 @@ void size_reread() {
 }
 
 void write_log(int cmd, int result) {
-    char buf[96];
+    char buf[96] = {};
     std::snprintf(buf, sizeof buf, "dialog: ordinal 10 command %d returned %d", cmd, result);
     app::log(buf);
 }

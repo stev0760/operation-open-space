@@ -218,7 +218,7 @@ TEST_CASE("hud info: the weapon display") {
 }
 
 TEST_CASE("hud info: the direction marks") {
-    Point p[3];
+    Point p[3] = {};
     CHECK(mark_segment(0, p) == 2);
     CHECK(p[0].x == 14);
     CHECK(p[1].x == 29);

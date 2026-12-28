@@ -22,8 +22,8 @@ bool fail(std::string* why, const std::string& s) {
 }
 
 struct Reader {
-    const std::uint8_t* p;
-    const std::uint8_t* end;
+    const std::uint8_t* p = nullptr;
+    const std::uint8_t* end = nullptr;
     bool ok = true;
     std::uint8_t byte() {
         if (p >= end) {
@@ -59,7 +59,7 @@ int data_bytes(std::uint8_t status) {
 }
 
 struct RawTempo {
-    std::uint32_t tick, us;
+    std::uint32_t tick = 0, us = 0;
 };
 
 }  // namespace

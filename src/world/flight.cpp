@@ -65,7 +65,7 @@ std::int16_t cos128(std::int16_t a) {
 std::int16_t magnitude(std::int32_t a, std::int32_t b) {
     const std::int32_t ab = abs32(b);  // [bp-0xa]
     const std::int32_t aa = abs32(a);  // [bp-6]
-    std::int32_t g;
+    std::int32_t g = 0;
     if (aa < ab)
         g = static_cast<std::int32_t>(static_cast<std::uint32_t>(sar32(aa, 1)) +
                                       static_cast<std::uint32_t>(ab));
@@ -133,7 +133,7 @@ void integrate(FlightCtx& c, std::int16_t steps, std::int16_t pool_rec) {
 // seg8:0x1d54 [BYTES seg8:0x1d72-0x1e27]
 void limit_speed(Pools& pools, std::int16_t limit, std::int16_t pool_rec) {
     ObjectRecord& o = pools.rec(pool_of(pool_rec), rec_of(pool_rec));
-    std::int16_t sx, sy, s;
+    std::int16_t sx = 0, sy = 0, s = 0;
     if (o.vx > 0) {
         s = o.vx;
         sx = 1;

@@ -111,7 +111,8 @@ TEST_CASE("intro win32: golden: phases 0-5 on the surface") {
     // phase 2: the title after step 0
     run_until(in, host, [&] { return in.phase() == 2 && in.step() == 1; });
     h = histogram(g, 374, 229, 650, 439);
-    for (const auto& [k, n] : h) {
+    for (const auto& bin : h) {
+        const auto k = bin.first;
         CAPTURE(k);
         CHECK((k == 0 || k == 0xf5 || (k >= 188 && k <= 229)));
     }

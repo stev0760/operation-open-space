@@ -25,7 +25,7 @@ namespace is::app {
 namespace fs = std::filesystem;
 
 fs::path windows_directory() {
-    wchar_t buf[MAX_PATH + 1];
+    wchar_t buf[MAX_PATH + 1] = {};
     const UINT n = GetWindowsDirectoryW(buf, MAX_PATH + 1);
     if (n == 0 || n > MAX_PATH) return {};
     return fs::path(std::wstring(buf, n));

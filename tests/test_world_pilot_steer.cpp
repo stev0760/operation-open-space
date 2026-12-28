@@ -811,7 +811,7 @@ std::vector<Sample> read_series(const std::filesystem::path& p) {
     std::getline(in, line);  // time,x,y,vx,vy,state,onscr,frame
     while (std::getline(in, line)) {
         std::stringstream ss(line);
-        std::string f[8];
+        std::string f[8] = {};
         for (auto& s : f) std::getline(ss, s, ',');
         Sample s;
         s.vx = static_cast<std::int16_t>(std::stoi(f[3]));

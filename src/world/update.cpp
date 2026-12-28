@@ -74,7 +74,7 @@ namespace {
 // The frame's context on the host while a mover runs; nested scopes keep the outer one.
 struct FrameScope {
     UpdateHost& h;
-    UpdateCtx* prev;
+    UpdateCtx* prev = nullptr;
     FrameScope(UpdateHost& host, UpdateCtx& c) : h(host), prev(host.frame_ctx) {
         if (!prev) h.frame_ctx = &c;
     }
@@ -883,10 +883,10 @@ struct GateFrame {
     GateRecord& gate;
     ObjectRecord& r0;
     ObjectRecord& r1;
-    Blitter* out;
+    Blitter* out = nullptr;
     WaveGraphics& wg;
-    std::int16_t s;            // DGROUP:0x9150
-    int size;                  // DGROUP:0x9156
+    std::int16_t s = 0;        // DGROUP:0x9150
+    int size = 0;              // DGROUP:0x9156
     std::int16_t draw_w = 0;   // [bp-0xc], the PATCOPY width
     std::int16_t erase_w = 0;  // [bp-0xe], the erase width (gap + 16)
 };

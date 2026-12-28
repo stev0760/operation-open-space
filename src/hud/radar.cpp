@@ -55,7 +55,7 @@ std::int32_t Radar::wrap_delta(std::int32_t v, std::int16_t centre_units,
     // [BYTES seg11:0x1aff seg11:0x1b03 seg11:0x1b0b seg11:0x1b12-0x1b37]
     const std::int16_t a = lo16(sar32(v, 3));
     const std::int16_t c = sar16(centre_units, 3);
-    std::int16_t r;
+    std::int16_t r = 0;
     if (a > c) {
         const std::int16_t t = add16(sub16(c, a), world_cells);  // the way round
         const std::int16_t u = sub16(a, c);
@@ -71,7 +71,7 @@ std::int32_t Radar::wrap_delta(std::int32_t v, std::int16_t centre_units,
 std::int32_t Radar::wrap_x(const RadarInputs& in, std::int32_t v) const {
     // The centre: DGROUP:0x5a0 << 2 in a race, the player's x while DGROUP:0x951a = 0, else
     // DGROUP:0x6b50 [BYTES seg11:0x1ac4 seg11:0x1acb seg11:0x1adc seg11:0x1ae3 seg11:0x1af9].
-    std::int16_t c;
+    std::int16_t c = 0;
     if (in.race != 0)
         c = shl16(world::kWorldCells, 2);
     else if (in.autopilot == 0)
@@ -83,7 +83,7 @@ std::int32_t Radar::wrap_x(const RadarInputs& in, std::int32_t v) const {
 
 std::int32_t Radar::wrap_y(const RadarInputs& in, std::int32_t v) const {
     // [BYTES seg11:0x1b52 seg11:0x1b59 seg11:0x1b64 seg11:0x1b6b seg11:0x1b81]
-    std::int16_t c;
+    std::int16_t c = 0;
     if (in.race != 0)
         c = shl16(world::kWorldCells, 2);
     else if (in.autopilot == 0)

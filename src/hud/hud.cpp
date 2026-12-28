@@ -168,7 +168,7 @@ void Hud::score_box(const shell::PlayArea& a) {
     if (score.size() > 5) score.resize(5);
     const shell::HudValues& v = values_;
     const int top = a.hud_top;
-    int h;
+    int h = 0;
     const auto letter = [&](int i) {
         return i < static_cast<int>(score.size()) ? score.substr(static_cast<std::size_t>(i), 1)
                                                   : std::string();

@@ -352,6 +352,8 @@ int wave() { return g.briefing->briefing ? g.briefing->briefing->wave() : 0; }
 
 HighScoreLinks& high_score_links() { return g.briefing->high_scores; }
 
+namespace {
+
 // The values seg9:0x6fee reads, from the program's World.
 DebriefInputs debrief_inputs(const world::World& w) {
     DebriefInputs in;
@@ -408,6 +410,8 @@ void start_debriefing(world::World& w) {
     g.briefing->debriefing->start(st, text);
     app::log("state 2: seg9:0x6cc4, the debriefing page of " + std::to_string(text.size()) + " bytes");
 }
+
+}  // namespace
 
 }  // namespace is::briefing
 

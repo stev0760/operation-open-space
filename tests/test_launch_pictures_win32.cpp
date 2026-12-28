@@ -96,7 +96,7 @@ Diff compare(is::gfx::Gfx& g, const pngtest::Image& o, int x0, int y0, int w, in
         for (int x = x0; x < x0 + w; ++x) {
             ++d.compared;
             const is::gfx::Rgb c = dev[g.surface().at(x, y)];
-            const std::uint32_t pc = (std::uint32_t(c.r) << 16) | (std::uint32_t(c.g) << 8) | c.b;
+            const std::uint32_t pc = (static_cast<std::uint32_t>(c.r) << 16) | (static_cast<std::uint32_t>(c.g) << 8) | c.b;
             const std::uint32_t oc = o.at(x, y);
             if (pc == oc) continue;
             ++d.total;
@@ -109,7 +109,7 @@ Diff compare(is::gfx::Gfx& g, const pngtest::Image& o, int x0, int y0, int w, in
                 // of seg15:0x3590's 47 greys of the second pass, read back through set 1 (ADR 0007
                 // decision 1); the 24-bpp oracle shows the exact greys.
                 ++d.grey;
-                d.grey_max = std::max(d.grey_max, std::abs(int(c.r) - int(oc & 0xff)));
+                d.grey_max = std::max(d.grey_max, std::abs(static_cast<int>(c.r) - static_cast<int>(oc & 0xff)));
             }
             else {
                 if (d.other < 4)

@@ -302,10 +302,10 @@ namespace {
 // waves, so the gates draw two words each), and the class table's bytes +8/+9 are the dump's (the
 // image builder seg10:0x18b0 writes them before the size stores; the test has no drawing side).
 struct OrbitStart {
-    const char* digest;
-    const char* name;
-    std::uint16_t seed;
-    int start;  // draws from the seed to the placement's first draw
+    const char* digest = nullptr;
+    const char* name = nullptr;
+    std::uint16_t seed = 0;
+    int start = 0;  // draws from the seed to the placement's first draw
     Poke poke;
 };
 

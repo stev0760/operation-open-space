@@ -48,7 +48,7 @@ protected:
     void select(int id, int index);               // CB_SETCURSEL
     int selection(int id) const;                  // CB_GETCURSEL; 0 for a missing control
 
-    std::uint16_t template_;
+    std::uint16_t template_ = 0;
     HWND hwnd_ = nullptr;
     // make_fonts' two, given to the controls with WM_SETFONT: owned here, so they outlive the
     // controls (they go after the destructor's body).

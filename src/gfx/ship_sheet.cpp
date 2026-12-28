@@ -171,7 +171,7 @@ struct Group {
 struct ColourClasses {
     std::array<int, 16> bright{};
     std::array<int, 17> group{};  // local_14a[c + 1]; [16] = 100 for colour 15
-    std::array<std::vector<Group>, 2> groups;
+    std::array<std::vector<Group>, 2> groups{};
 };
 
 // A buffer whose bytes are reached by a checked offset.

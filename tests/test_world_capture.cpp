@@ -23,13 +23,13 @@ namespace nav = is::nav;
 namespace {
 
 struct Sound {
-    int id, pool, rec, mode;
+    int id = 0, pool = 0, rec = 0, mode = 0;
     bool operator==(const Sound& o) const {
         return id == o.id && pool == o.pool && rec == o.rec && mode == o.mode;
     }
 };
 struct Msg {
-    int ship, pool, rec, code;
+    int ship = 0, pool = 0, rec = 0, code = 0;
     bool operator==(const Msg& o) const {
         return ship == o.ship && pool == o.pool && rec == o.rec && code == o.code;
     }

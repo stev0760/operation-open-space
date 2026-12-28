@@ -192,7 +192,7 @@ TEST_CASE("nav win32: the IS_NAV window on the fixture drive") {
     CHECK((static_cast<unsigned long>(GetWindowLongW(nav, GWL_STYLE)) & 0xffff0000ul &
            ~static_cast<unsigned long>(WS_CLIPSIBLINGS)) == 0x10cc0000ul);
     CHECK(GetWindow(nav, GW_OWNER) == main);
-    RECT r;
+    RECT r{};
     GetWindowRect(nav, &r);
     CHECK(r.left == 40);
     CHECK(r.top == 30);
@@ -209,14 +209,14 @@ TEST_CASE("nav win32: the IS_NAV window on the fixture drive") {
     CHECK((static_cast<unsigned long>(GetWindowLongW(files, GWL_STYLE)) & 0xffffu) == 0x0b53u);
     CHECK(creates == 1);
     CHECK(layouts >= 1);
-    RECT c;
+    RECT c{};
     GetClientRect(nav, &c);
-    RECT er;
+    RECT er{};
     GetWindowRect(enter, &er);
     MapWindowPoints(nullptr, nav, reinterpret_cast<POINT*>(&er), 2);
     CHECK(er.left == c.right - 105);
     CHECK(er.top == 5);
-    RECT fr;
+    RECT fr{};
     GetWindowRect(files, &fr);
     MapWindowPoints(nullptr, nav, reinterpret_cast<POINT*>(&fr), 2);
     CHECK(fr.left == 164);
@@ -317,7 +317,7 @@ TEST_CASE("nav win32: the IS_NAV window on the fixture drive") {
     SendMessageW(nav, WM_COMMAND, MAKEWPARAM(is::nav::kHelpId, BN_CLICKED), reinterpret_cast<LPARAM>(help));
     CHECK(helps == 1);
     SendMessageW(nav, WM_SYSCOMMAND, SC_CLOSE, 0);
-    MSG m;
+    MSG m{};
     bool forwarded = false;
     while (PeekMessageW(&m, main, WM_SYSCOMMAND, WM_SYSCOMMAND, PM_REMOVE))
         if (m.wParam == SC_CLOSE) forwarded = true;
@@ -425,7 +425,7 @@ TEST_CASE("nav win32: the glyphs and icons from the user's files (golden)") {
     const auto pump = [&] {
         const DWORD end = GetTickCount() + static_cast<DWORD>(show_ms);
         do {
-            MSG m;
+            MSG m{};
             while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
                 TranslateMessage(&m);
                 DispatchMessageW(&m);

@@ -146,10 +146,10 @@ TEST_CASE("hud win32: golden: the weapon display and the score panel against cor
 
     const auto pd = picture_dir();
     const struct {
-        int count;
-        std::uint32_t score;
-        const char* weapon_png;
-        const char* score_png;
+        int count = 0;
+        std::uint32_t score = 0;
+        const char* weapon_png = nullptr;
+        const char* score_png = nullptr;
     } cases[] = {{20, 0, "weapon-20-start.png", "score-000.png"},
                  {19, 4000, "weapon-19.png", "score-4000.png"},
                  {16, 900, "weapon-16-tab2.png", "score-900-kill.png"},

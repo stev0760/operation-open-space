@@ -123,7 +123,7 @@ private:
         words_->at(off) = to_i16(v & 0xffffu);
         words_->at(off + 2) = to_i16(v >> 16);
     }
-    Words* words_;
+    Words* words_ = nullptr;
 };
 using HazardEntry = BasicHazardEntry<Pool8Entry>;
 using HazardEntryView = BasicHazardEntry<const Pool8Entry>;

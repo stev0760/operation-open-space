@@ -70,7 +70,7 @@ private:
 // `strip_rescaled` is IconImages::strip_rescaled.
 void install_icon_images(world::World& w, world::Blitter& out, world::ImageSlotTable& images,
                          std::function<world::DcId()> strip,
-                         std::function<void(const world::CrackPlan&)> crack, std::function<bool()> ready,
+                         std::function<void(const world::CrackPlan&)> crack, const std::function<bool()>& ready,
                          std::function<void(const std::string&, const char*)> todo,
                          std::function<void(world::DcId)> strip_rescaled = {});
 

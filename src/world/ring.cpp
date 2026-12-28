@@ -20,11 +20,11 @@ namespace {
 // offset's sign and whether x takes a (y then takes b) or b (y takes a), the y offset's sign, and
 // the start multiplier m = base + sign·j.
 struct RingBlock {
-    std::int16_t sx;      // +1 / -1
-    bool x_takes_a;       // x ± 8a, y ± 8b; else x ± 8b, y ± 8a
-    std::int16_t sy;
-    std::int16_t m_base;  // [BYTES seg11:0x8b52 seg11:0x8bda seg11:0x8c65 seg11:0x8cea seg11:0x8d79 seg11:0x8e04 seg11:0x8e8f seg11:0x8f1a]
-    std::int16_t m_sign;
+    std::int16_t sx = 0;     // +1 / -1
+    bool x_takes_a = false;  // x ± 8a, y ± 8b; else x ± 8b, y ± 8a
+    std::int16_t sy = 0;
+    std::int16_t m_base = 0;  // [BYTES seg11:0x8b52 seg11:0x8bda seg11:0x8c65 seg11:0x8cea seg11:0x8d79 seg11:0x8e04 seg11:0x8e8f seg11:0x8f1a]
+    std::int16_t m_sign = 0;
 };
 constexpr std::array<RingBlock, 8> kRingBlocks = {{
     {+1, true, -1, 0, +1},    // 1: (X + A8, Y - B8), m = j

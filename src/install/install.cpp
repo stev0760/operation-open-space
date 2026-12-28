@@ -121,7 +121,7 @@ std::optional<fs::path> unpack_zip(const fs::path& zip, const fs::path& work_roo
     // Every name is checked, and the total size bounded, before anything is removed or written
     // [DESIGN]: a refused set leaves the working root as it was.
     struct Item {
-        const fmt::ZipEntry* e;
+        const fmt::ZipEntry* e = nullptr;
         fs::path rel;
     };
     std::vector<Item> items;
@@ -181,7 +181,7 @@ std::optional<fs::path> unpack_zip(const fs::path& zip, const fs::path& work_roo
     } catch (const std::exception& x) {
         return fail("Cannot unpack the zip install set " + fmt::path_utf8(zip) + ": " + x.what());
     }
-    const std::optional<fs::path> dir = ini_dir_under(to);
+    std::optional<fs::path> dir = ini_dir_under(to);
     if (!dir) return fail("The zip install set " + fmt::path_utf8(zip) + " holds no INSTALL.INI");
     return dir;
 }
@@ -527,7 +527,7 @@ RegValues ini_values(int mode, int x, const RegValues& stored, shell::Rng& rng, 
     }
     // 32BitSP [BYTES ISPACE.DLL seg10:0x5d38-0x5dc3]
     const int xx = lo16(2 * s - pdev - 0x4cf);
-    int v32;
+    int v32 = 0;
     if (mode == 0x5b) {
         v32 = xx;
     } else {

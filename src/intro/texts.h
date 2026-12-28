@@ -77,10 +77,10 @@ int text_page_resource(int edition);
 
 // ---- phase 5: Basic Key Commands (seg15:0x6b52)
 struct KeyRow {
-    int key_id = 0;        // the key string, 1223 + i except rows 8-10
-    int desc_id = 0;       // the description, 1323 + i except rows 8-10
-    std::uint32_t colour;  // RGB(255 - 13 i, 0, 12 i + 11), a plain COLORREF
-    int dy = 0;            // y relative to H/2: 30 (i - 5)
+    int key_id = 0;            // the key string, 1223 + i except rows 8-10
+    int desc_id = 0;           // the description, 1323 + i except rows 8-10
+    std::uint32_t colour = 0;  // RGB(255 - 13 i, 0, 12 i + 11), a plain COLORREF
+    int dy = 0;                // y relative to H/2: 30 (i - 5)
 };
 constexpr int kKeyRows = 11;
 std::array<KeyRow, kKeyRows> key_rows();

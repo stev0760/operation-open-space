@@ -90,7 +90,7 @@ std::vector<std::uint8_t> tiny_sf2() {
     inam.b = {'t', 'i', 'n', 'y', 0, 0};
 
     Bytes phdr, pbag, pmod, pgen, inst, ibag, imod, igen, shdr;
-    const struct { const char* n; unsigned preset, bank, instrument; } presets[] = {
+    const struct { const char* n = nullptr; unsigned preset = 0, bank = 0, instrument = 0; } presets[] = {
         {"sine", 0, 0, 0}, {"square", 1, 0, 1}, {"kit", 0, 128, 1}};
     unsigned bag = 0;
     for (const auto& p : presets) {
@@ -194,8 +194,8 @@ int peak(const std::vector<std::int16_t>& v) {
 
 double rms(const std::vector<std::int16_t>& v) {
     double s = 0;
-    for (auto x : v) s += double(x) * x;
-    return v.empty() ? 0 : std::sqrt(s / double(v.size()));
+    for (auto x : v) s += static_cast<double>(x) * x;
+    return v.empty() ? 0 : std::sqrt(s / static_cast<double>(v.size()));
 }
 
 // Rising zero crossings of the left channel per second.
@@ -203,7 +203,8 @@ double frequency(const std::vector<std::int16_t>& v, std::uint32_t rate) {
     int n = 0;
     for (std::size_t i = 2; i < v.size(); i += 2)
         if (v[i - 2] < 0 && v[i] >= 0) ++n;
-    return n * double(rate) / double(v.size() / 2);
+    const std::size_t frames = v.size() / 2;
+    return n * static_cast<double>(rate) / static_cast<double>(frames);
 }
 
 void send(m::Synth& s, std::initializer_list<std::uint8_t> msg) {
@@ -479,8 +480,8 @@ TEST_CASE("soundfont synth: the game's music does not clip at the gain") {
             buf.resize((target - frames) * 2);
             s->render(buf.data(), target - frames);
             for (auto x : buf) {
-                pk = std::max(pk, std::abs(int(x)));
-                sum += double(x) * x;
+                pk = std::max(pk, std::abs(static_cast<int>(x)));
+                sum += static_cast<double>(x) * x;
             }
             frames = target;
         };
@@ -495,7 +496,7 @@ TEST_CASE("soundfont synth: the game's music does not clip at the gain") {
         }
         advance_to(f.length_ms() + 2000);
         const double peak_db = 20 * std::log10(std::max(pk, 1) / 32768.0);
-        const double rms_db = 20 * std::log10(std::sqrt(sum / double(frames * 2)) / 32768.0);
+        const double rms_db = 20 * std::log10(std::sqrt(sum / static_cast<double>(frames * 2)) / 32768.0);
         MESSAGE(name, ": ", f.length_ms() / 1000.0, " s, peak ", peak_db, " dBFS, RMS ", rms_db, " dBFS");
         CHECK(pk < 32767);
         CHECK(rms_db > -40.0);

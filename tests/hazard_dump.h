@@ -250,7 +250,7 @@ inline std::optional<Table> read_table(const std::filesystem::path& path) {
             part = Part::kObj0;
         } else if (detail::starts(line, "directory record")) {
             part = Part::kDir;
-            const std::size_t eq = line.find("=");
+            const std::size_t eq = line.find('=');
             if (eq != std::string::npos) t.dir_index = std::atoi(line.substr(eq + 1).c_str());
         } else if (part == Part::kClasses || part == Part::kPlaces) {
             const int row = std::atoi(line.c_str());

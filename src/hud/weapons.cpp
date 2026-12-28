@@ -8,6 +8,8 @@
 #include "base/arith16.h"
 #include "world/world.h"  // guard_todo
 
+#include <algorithm>
+
 namespace is::hud {
 
 namespace {
@@ -45,8 +47,8 @@ const WeaponTable::Block kBase[kWeaponBlocks] = {
 };
 
 struct Override {
-    int block, offset;
-    std::int16_t value;
+    int block = 0, offset = 0;
+    std::int16_t value = 0;
 };
 // The 23 words whose store sits behind cmp word ptr [0x920c], 3 / jne: their values for
 // DGROUP:0x920c = 3 [BYTES seg10:0x1fb2-0x2ff8].
@@ -145,7 +147,7 @@ WeaponPicture weapon_picture(const WeaponTable& t, int weapon, const WeaponPictu
         p.side_plain = lo16(2 * cell);
     // seg11:0x3229-0x3253: an odd A grows by one with gap 4, an even one keeps gap 6; both
     // scale by Size as (v << Size) sar 1.
-    int b;
+    int b = 0;
     if (a & 1) {
         a = lo16(a + 1);
         b = 4;
@@ -176,7 +178,7 @@ void compose_weapon_picture(Canvas& c, const WeaponPicture& p) {
     if (p.kind != WeaponPicture::Kind::kComposed) return;
     // G != 0 [BYTES seg11:0x30d0-0x30d4]: the overlay the caller loaded.
     const bool g = p.overlay != 0 && !p.overlay_unset && c.has(Img::kWeaponOverlay);
-    int side, wd, ht, ys = 0, yg = 0, gw = 0, gh = 0;
+    int side = 0, wd = 0, ht = 0, ys = 0, yg = 0, gw = 0, gh = 0;
     if (g) {
         // seg11:0x30d8-0x3177: GetObject's bmWidth / bmHeight [BYTES seg11:0x30e2-0x313f].
         gw = c.width(Img::kWeaponOverlay);
@@ -209,7 +211,7 @@ bool fill_weapon_words(int edition, world::WeaponWords& words, std::optional<int
     if (filled_for && *filled_for == edition) return false;
     filled_for = edition;
     const WeaponTable t(edition);
-    for (int k = 0; k < world::kWeaponTableBlocks && k < kWeaponBlocks; ++k) words.block(k) = t.block(k);
+    for (int k = 0; k < std::min(world::kWeaponTableBlocks, kWeaponBlocks); ++k) words.block(k) = t.block(k);
     return true;
 }
 

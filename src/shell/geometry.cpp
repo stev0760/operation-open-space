@@ -116,7 +116,7 @@ HudValues hud_values(int w, bool race) {
 }
 
 int scale_factor(int key, int client_w, int client_h) {
-    int f;
+    int f = 0;
     if (key >= 1 && key <= kMaxScale)
         f = key;
     else

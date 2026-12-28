@@ -108,7 +108,7 @@ struct SmoothTables {
     std::array<int, 16> L{};    // [bp - 0x166 + 2c]: colour_brightness, no +5; L[15] unset (0)
     std::array<int, 16> grp{};  // [bp - 0x146 + 2c]: the colour's group; grp[15] = 100
     std::array<int, 16> id{};   // [bp - 0x1da + 2c]: 100, then seg5:0x66ea or seg5:0x6f58
-    std::array<std::vector<SmoothGroup>, 2> groups;  // by layer, indexed by group
+    std::array<std::vector<SmoothGroup>, 2> groups{};  // by layer, indexed by group
     std::vector<int> modes;     // seg7:0x4ee8's mode for each call, in call order
 };
 // seg7:0x1541-0x1ffe [BYTES ISPACE.DLL seg7:0x1555-0x1ffe] with b1, b2 as they stand after the

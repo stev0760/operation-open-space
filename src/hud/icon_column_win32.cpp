@@ -117,7 +117,7 @@ void present(HDC wdc) {
     IconColumn& column = icon_column();
     if (!column.image || !g.gfx) return;
     if (!column.presenter) column.presenter = std::make_unique<gfx::Presenter>();
-    RECT rc;
+    RECT rc{};
     GetClientRect(column.window, &rc);
     column.presenter->present(wdc, rc.right, rc.bottom, 1, *column.image, g.gfx->palettes().device(),
                               g.gfx->palettes().generation(), true);
@@ -126,7 +126,7 @@ void present(HDC wdc) {
 bool ensure_image() {
     IconColumn& column = icon_column();
     if (!g.gfx || !column.window) return false;
-    RECT rc;
+    RECT rc{};
     GetClientRect(column.window, &rc);
     const int cx = rc.right > 0 ? rc.right : 1, cy = rc.bottom > 0 ? rc.bottom : 1;
     if (!column.image || column.image->width() != cx || column.image->height() != cy)
@@ -161,7 +161,7 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_MOVE: {  // seg7:0x62a1-0x62d3
         IconColumn& column = icon_column();
-        RECT r;
+        RECT r{};
         GetWindowRect(hwnd, &r);
         if (r.left != column.left || r.top != column.top) {
             // CopyRect into DGROUP:0x1de4 and DGROUP:0x8fee = 1; seg6:0x33e writes IconLeft and
@@ -216,7 +216,7 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if ((wp & 0xfff0) == kScaleItem) {
             g.keys.vscale = g.keys.vscale < 1 ? 1 : 0;  // seg7:0x622a-0x6233: DGROUP:0xb6e
             check_scale();
-            RECT r;
+            RECT r{};
             GetWindowRect(hwnd, &r);
             MoveWindow(hwnd, r.left, r.top, r.right - r.left, r.bottom - r.top, TRUE);
             reactivate_main();  // seg7:0x6273

@@ -16,7 +16,7 @@ namespace {
 
 // Records every backend call as one string.
 struct Fake final : m::Backend {
-    std::vector<std::string>* log;
+    std::vector<std::string>* log = nullptr;
     bool open_ok = true, seek_ok = true, play_ok = true;
     explicit Fake(std::vector<std::string>* l) : log(l) {}
     bool open(const std::filesystem::path& midi) override {
@@ -40,7 +40,7 @@ struct Fake final : m::Backend {
 
 struct Rig {
     std::vector<std::string> calls;
-    Fake* fake;
+    Fake* fake = nullptr;
     m::Player player;
     explicit Rig(int sound_system = 1, int music = 1) {
         auto f = std::make_unique<Fake>(&calls);

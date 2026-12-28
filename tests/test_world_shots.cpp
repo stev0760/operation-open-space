@@ -29,8 +29,8 @@ class Draws : public ShotHost {
 public:
     std::vector<int> resets, brushes, thrusts;
     struct Blt {
-        std::int16_t x, y, w, h;
-        std::uint32_t rop;
+        std::int16_t x = 0, y = 0, w = 0, h = 0;
+        std::uint32_t rop = 0;
     };
     std::vector<Blt> blts;
     void play(int id) override { resets.push_back(id); }

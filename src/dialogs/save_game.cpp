@@ -396,8 +396,8 @@ const ScoreList& score_list(Ctx& c) {
     std::vector<ScoreFile> files;
     const std::string games = games_dir(c.host), dead = dead_dir(c.host);
     const struct {
-        const std::string* dir;
-        const char* pattern;
+        const std::string* dir = nullptr;
+        const char* pattern = nullptr;
     } passes[3] = {{&games, "*.sav"}, {&dead, "*.ded"}, {&dead, "*.don"}};  // DGROUP:0xf61, 0xf6d, 0xf67
     for (int k = 0; k < 3; ++k) {
         for (const std::string& n : c.host.find(*passes[k].dir, passes[k].pattern)) {

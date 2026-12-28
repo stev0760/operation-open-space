@@ -105,7 +105,7 @@ private:
 
     Canvas& c_;
     Host& h_;
-    Children* children_;
+    Children* children_ = nullptr;
     Panels panels_;
     Info info_;
     TileCounter tiles_;

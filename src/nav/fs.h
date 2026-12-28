@@ -205,9 +205,9 @@ public:
     private:
         friend class Walker;
         Find(Walker& w, std::string routine, std::string pattern, unsigned attr);
-        Walker* w_;
+        Walker* w_ = nullptr;
         std::string routine_, pattern_;
-        unsigned attr_;
+        unsigned attr_ = 0;
         std::unique_ptr<Search> search_;
         bool started_ = false, refused_ = false, done_ = false;
         int delivered_ = 0;

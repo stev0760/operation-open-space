@@ -4,6 +4,7 @@
 
 #include "formats/bytes.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -25,9 +26,9 @@ bool WavWriter::open(const std::filesystem::path& path, std::uint32_t rate) {
 void WavWriter::header() {
     std::uint8_t h[44] = {};
     const std::uint32_t data = static_cast<std::uint32_t>(frames_ * 4);
-    std::memcpy(h, "RIFF", 4);
+    std::copy_n("RIFF", 4, h);
     fmt::put_le32(h + 4, 36 + data);
-    std::memcpy(h + 8, "WAVEfmt ", 8);
+    std::copy_n("WAVEfmt ", 8, h + 8);
     fmt::put_le32(h + 16, 16);
     fmt::put_le16(h + 20, 1);
     fmt::put_le16(h + 22, 2);
@@ -35,7 +36,7 @@ void WavWriter::header() {
     fmt::put_le32(h + 28, rate_ * 4);
     fmt::put_le16(h + 32, 4);
     fmt::put_le16(h + 34, 16);
-    std::memcpy(h + 36, "data", 4);
+    std::copy_n("data", 4, h + 36);
     fmt::put_le32(h + 40, data);
     std::fseek(f_.get(), 0, SEEK_SET);
     std::fwrite(h, 1, sizeof h, f_.get());

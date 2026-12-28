@@ -60,8 +60,8 @@ std::vector<std::uint32_t> icon_to_bgra(const Icon& icon) {
 std::vector<std::uint8_t> build_ico(const NeModule& m, const NeResource& group) {
     const auto entries = parse_group_icon(m.data(group), m.size(group));
     struct Image {
-        const std::uint8_t* data;
-        std::size_t size;
+        const std::uint8_t* data = nullptr;
+        std::size_t size = 0;
     };
     std::vector<Image> images;
     for (const IconDirEntry& e : entries) {

@@ -499,7 +499,7 @@ std::string describe_counts(const World& w) {
     for (int q = 0; q < kStartupPools; ++q)
         s += " " + std::to_string(q) + ":" + std::to_string(w.pools.allocated(q)) + "/" +
              std::to_string(w.pools.in_use(q));
-    char buf[160];
+    char buf[160] = {};
     std::snprintf(buf, sizeof buf,
                   "; kind %d, categories %d %d %d %d %d, gates %d, pool-2 units %d, opponents %d, "
                   "budget %d, 0x992 %d",

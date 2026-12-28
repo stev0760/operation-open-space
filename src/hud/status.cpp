@@ -28,7 +28,7 @@ void status_tick(world::World& w, std::uint32_t now, StatusState& s, const Statu
             world::ShipRecord& r = w.ship(i);
             // al = 5 · byte +0xe8 (imul byte) [BYTES seg11:0x1c5c-0x1c63 seg11:0x1d43-0x1d45]
             const std::int16_t burn = static_cast<std::int16_t>(5 * static_cast<std::int8_t>(r.cloaked));
-            std::int16_t f;
+            std::int16_t f = 0;
             if (r.thrusting == 0) {
                 f = sub16(r.fuel, burn);  // [BYTES seg11:0x1c67-0x1c6b]
             } else {

@@ -160,7 +160,7 @@ struct GatePlacement {
 // A gate post's record, with the stored position in a revisited directory.
 void set_post_record(World& w, shell::Rng& rng, GatePlacement& s, ObjectRecord& r, int k) {
     off_screen(r);
-    r.damage = w.added == 0 ? s.d.w(nav::kDirHazardDamage + 2 * k) : int16_t(0);
+    r.damage = w.added == 0 ? s.d.w(nav::kDirHazardDamage + 2 * k) : static_cast<int16_t>(0);
     if (w.added == 0) {
         s.x = s.d.w(nav::kDirHazardX + 4 * k);
         s.y = s.d.w(nav::kDirHazardY + 4 * k);
@@ -288,7 +288,7 @@ void draw_free_position(World& w, shell::Rng& rng, GatePlacement& s, int k) {
         ok = true;
         s.x = shl16(mod16_or_zero(rng.rand(), s.cells_x), 3);
         s.y = shl16(mod16_or_zero(rng.rand(), s.cells_y), 3);
-        int16_t dx, dy;
+        int16_t dx = 0, dy = 0;
         for (int g = 0; g < w.gates; ++g) {
             const ObjectRecord& c = p.rec(kPoolGateCentres, 2 * g);
             if (distance_cells(c.x, c.y, s.x, s.y, dx, dy, s.cells_x, s.cells_y) < 150) ok = false;
@@ -433,7 +433,7 @@ void draw_fire_timing(World& w, shell::Rng& rng, Pool8Entry& e) {
     e.at(HazardEntryLayout::kNextFire + 2) = 0;
     e.at(HazardEntryLayout::kFireRandom) = static_cast<int16_t>(mod16_or_zero(rng.rand(), mul16(add16(w.wave, 1), 200)) + 20);
     int16_t t = mul16(add16(w.wave, 5), 3);
-    e.at(HazardEntryLayout::kBallLife) = 22 < t ? int16_t(22) : t;
+    e.at(HazardEntryLayout::kBallLife) = 22 < t ? static_cast<int16_t>(22) : t;
     e.at(HazardEntryLayout::kCoin) = mod16_or_zero(rng.rand(), 2);
 }
 

@@ -63,7 +63,7 @@ std::string fixed_word(std::int16_t v) {
         v = sub16(0, v);
     }
     s += std::to_string(idiv16(v, 100));
-    s += ".";  // DGROUP:0x493
+    s += '.';  // DGROUP:0x493
     s += cut2(static_cast<std::uint16_t>(world::imod16(v, 100)));
     return s;
 }
@@ -75,7 +75,7 @@ std::string fixed_dword(std::int32_t v) {
         v = static_cast<std::int32_t>(0u - static_cast<std::uint32_t>(v));
     }
     s += std::to_string(v / 100);
-    s += ".";  // DGROUP:0x48f
+    s += '.';  // DGROUP:0x48f
     s += cut2(static_cast<std::uint32_t>(v % 100));
     return s;
 }
@@ -86,7 +86,7 @@ std::string hall_clock(const Clock& t) {
     if (pm) h -= 12;
     if (h == 0) h = 12;
     std::string s = std::to_string(h) + ":";        // DGROUP:0x8e7 "", DGROUP:0x8e8 ":"
-    if (t.minute < 10) s += "0";                    // DGROUP:0x8ea
+    if (t.minute < 10) s += '0';                    // DGROUP:0x8ea
     s += std::to_string(t.minute);
     s += pm ? "PM" : "AM";                          // DGROUP:0x8ec, DGROUP:0x8ef
     s += " " + std::to_string(t.mon + 1) + "/" + std::to_string(t.mday) + "/" + std::to_string(t.year);  // DGROUP:0x8f2-0x8f6
@@ -196,7 +196,7 @@ HallText hall_text(world::World& w, const TextInputs& in, const Lang& lang, shel
         const int n = E.design_index;
         if (n >= 0 && n < world::kShipCount) t += w.design_names[static_cast<std::size_t>(n)];  // DGROUP:0x9742 + 0xad·n
     }
-    t += ")";                           // DGROUP:0x1181
+    t += ')';                           // DGROUP:0x1181
     t += L(lang, 913);
     t += hall_clock(in.now);            // seg10:0x97ce: the time now, not the arrest's
     t += ". ";                          // DGROUP:0x9ee
@@ -478,7 +478,7 @@ int Hall::descent_step(bool first) {
     v.pos10 = pos;
     const int y = idiv16(pos, 10);
     scr_.descent_frame(W_, y, v.s4, v.flag, sub16(end, lo16(y)));
-    const std::int16_t d = v.flag == 0 ? std::int16_t(slow ? 5 : 6) : std::int16_t(slow ? 3 : 4);
+    const std::int16_t d = v.flag == 0 ? static_cast<std::int16_t>(slow ? 5 : 6) : static_cast<std::int16_t>(slow ? 3 : 4);
     pos = add16(pos, idiv16(add16(sp, sp), d));
     v.pos10 = pos;
     if (mul16(end, 10) < pos) {
