@@ -10,8 +10,10 @@
 #include "hud/status.h"
 #include "nav/fs.h"
 #include "shell/rng.h"
+#include "world/commands.h"
 #include "world/flight.h"
 #include "world/input.h"
+#include "world/player_tick.h"
 #include "world/rock_images.h"
 #include "world/setup.h"
 #include "world/sprite.h"
@@ -102,6 +104,20 @@ TEST_CASE("world setup: seed 37816 reproduces the oracle's wave 1 [ORACLE probe-
     CHECK(r.w.pools.rec(kPoolShips, r.w.player).x == 6912);
     CHECK(r.w.pools.rec(kPoolShips, r.w.player).y == 13770);
     CHECK(r.w.pools.rec(kPoolShips, r.w.player).state == 100);
+}
+
+// seg9:0x5d2a-0x5d31: the briefing entry zeroes the frame stamps of the virus requests. The frame
+// counter restarts with the wave, so a stamp of the wave before would otherwise stand above it.
+TEST_CASE("world setup: the briefing entry zeroes the virus requests' frame stamps [BYTES seg9:0x5d2d seg9:0x5d31]") {
+    OracleRig r;
+    r.rng.srand(37816);
+    state1_load(r.w, r.host);
+    new_game(r.w);
+    player_tick_state(r.w).virus_goal_frame = 4321;  // DGROUP:0x8714, left by the wave before
+    command_words(r.w).virus_ask = 1234;             // DGROUP:0x8710
+    enter_briefing(r.w, r.host);
+    CHECK(player_tick_state(r.w).virus_goal_frame == 0);
+    CHECK(command_words(r.w).virus_ask == 0);
 }
 
 TEST_CASE("world setup: a revisited directory at the briefing entry loses the gate (review H1)") {

@@ -11,6 +11,7 @@
 #include "nav/dir_offsets.h"
 #include "world/ambulance.h"
 #include "world/collide.h"
+#include "world/commands.h"
 #include "world/damage.h"
 #include "world/defenders.h"
 #include "world/draw.h"
@@ -18,6 +19,7 @@
 #include "world/hazard_classes.h"
 #include "world/icon_effects.h"
 #include "world/pilot.h"
+#include "world/player_tick.h"
 #include "world/purchases.h"
 #include "world/relations.h"
 #include "world/setup_internal.h"
@@ -306,6 +308,11 @@ void icon_overlay_pass(CollideCtx& x) {
 void enter_briefing(World& w, SetupHost& h) {
     // seg9:0x5cca [BYTES seg9:0x5cca]
     w.placed = 0;  // DGROUP:0x93b0 = 0 [BYTES seg9:0x5d24]
+    // The two frame stamps of the virus requests, dwords DGROUP:0x8714 and DGROUP:0x8710, are
+    // zeroed: the frame counter they are compared with restarts with the wave
+    // [BYTES seg9:0x5d2a-0x5d31].
+    player_tick_state(w).virus_goal_frame = 0;
+    command_words(w).virus_ask = 0;
     load(w, h);        // seg9:0x22b4(1) [BYTES seg9:0x5d3c]
     w.pools.rec(7, 0).state = 1;  // the ambulance, DGROUP:0x1e14 [BYTES seg9:0x5d42 seg9:0x5d46] (claim 71)
     w.amb_state = 10;

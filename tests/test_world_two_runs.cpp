@@ -580,7 +580,8 @@ TEST_CASE("two runs: the steps into a second game on one World change these word
     CHECK(changed_by(game, [](Game& g) { state1_load(g.w, g.host); }) == "defender entries");
     CHECK(changed_by(game, [](Game& g) { new_game(g.w); }) == "to-do flags, weapons bought, weapons sold");
     CHECK(changed_by(game, [](Game& g) { enter_briefing(g.w, g.host); }) ==
-          std::string("served ship's life, ambulance's distance and cell, re-entry's deadline, shot slots, ") +
+          std::string("served ship's life, ambulance's distance and cell, re-entry's deadline, virus request, shot slots, "
+                      "virus as goal, ") +
               (game.ships ? "Enforcers, roster build, " : "") + "PlayMode kept" + (game.ships ? ", design words, design bodies" : ""));
     CHECK(changed_by(game, [](Game& g) { start_wave(g.w, g.host); }) == "crimes of the wave, relations at the start");
 }
