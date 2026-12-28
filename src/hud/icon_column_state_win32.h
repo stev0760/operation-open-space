@@ -3,11 +3,29 @@
 #pragma once
 
 #ifdef _WIN32
+#include <windows.h>
+
+#include <array>
+#include <memory>
+
+#include "gfx/gfx.h"
+#include "gfx/present_win32.h"
+#include "world/world.h"
 
 namespace is::hud {
 
 // HudModule::icon_column. No constructor written by hand (module_win32.h).
-struct IconColumn {};
+struct IconColumn {
+    bool registered = false;
+    HWND window = nullptr;         // DGROUP:0x9458
+    HMENU sys_menu = nullptr;      // DGROUP:0x945a, the window's system menu (GetSystemMenu): the window's
+    int left = 0, top = 0;         // DGROUP:0x1de4 / 0x1de6 (IconLeft, IconTop)
+    bool position_read = false;
+    // The row marks DGROUP:0x6e38 + 0x1e·(i + 3): +0x14, the glint counter of seg13:0x5a6a.
+    std::array<int, world::kIconRecords> glint{};
+    gfx::ImagePtr image;
+    std::unique_ptr<gfx::Presenter> presenter;
+};
 IconColumn& icon_column();
 
 }  // namespace is::hud

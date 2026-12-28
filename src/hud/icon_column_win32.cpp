@@ -10,14 +10,14 @@
 #include "hud/icon_column_win32.h"
 #include "hud/wave_win32.h"
 
-#include <array>
-#include <string>
 #include <memory>
+#include <string>
 
 #include "app/app.h"
 #include "gfx/present_win32.h"
 #include "gfx/surface_win32.h"
 #include "hud/focus_win32.h"
+#include "hud/icon_column_state_win32.h"
 #include "hud/target.h"
 #include "platform/handles_win32.h"
 #include "shell/game_state.h"
@@ -35,36 +35,27 @@ constexpr const wchar_t* kClass = L"IS_ICON";  // DGROUP:0x52d / DGROUP:0xb99
 constexpr UINT kScaleItem = 0xf0;               // the appended "1/2x Scale" item
 constexpr int kRowPitch = 0x2e;                 // 46 [BYTES seg7:0x6525]
 
-bool g_registered = false;
-HWND g_wnd = nullptr;         // DGROUP:0x9458
-HMENU g_sys = nullptr;        // DGROUP:0x945a, the window's system menu (GetSystemMenu): the window's
-int g_left = 0, g_top = 0;    // DGROUP:0x1de4 / 0x1de6 (IconLeft, IconTop)
-bool g_pos_read = false;
-// The row marks DGROUP:0x6e38 + 0x1e·(i + 3): +0x14, the glint counter of seg13:0x5a6a.
-std::array<int, world::kIconRecords> g_glint{};
-gfx::ImagePtr g_image;
-std::unique_ptr<gfx::Presenter> g_presenter;
-
 int vscale() { return g.keys.vscale; }  // DGROUP:0xb6e
 
 void read_position() {
-    if (g_pos_read) return;
-    g_pos_read = true;
+    IconColumn& column = icon_column();
+    if (column.position_read) return;
+    column.position_read = true;
     // seg6:0x205-0x245: IconLeft (screen width - 48) and IconTop (0) [BYTES seg6:0x205
     // seg6:0x245].
-    g_left = g.screen_cx - 48;
-    g_top = 0;
+    column.left = g.screen_cx - 48;
+    column.top = 0;
     if (g.ini) {
-        g_left = g.ini->get_int(settings::kGameSection, "IconLeft", g_left);
-        g_top = g.ini->get_int(settings::kGameSection, "IconTop", 0);
+        column.left = g.ini->get_int(settings::kGameSection, "IconLeft", column.left);
+        column.top = g.ini->get_int(settings::kGameSection, "IconTop", 0);
     }
 }
 
 // seg7:0x63b6(menu, item, check, text): the "1/2x Scale" check.
 void check_scale() {
-    if (!g_sys) return;
-    ModifyMenuW(g_sys, kScaleItem, MF_BYCOMMAND | MF_STRING | (vscale() ? MF_CHECKED : MF_UNCHECKED),
-                kScaleItem, L"1/2x Scale");
+    if (!icon_column().sys_menu) return;
+    ModifyMenuW(icon_column().sys_menu, kScaleItem,
+                MF_BYCOMMAND | MF_STRING | (vscale() ? MF_CHECKED : MF_UNCHECKED), kScaleItem, L"1/2x Scale");
 }
 
 // One cell: seg13:0x5a6a(hdc, 0, 46i + 4, 0, i, i + 3, flag, VScale) on the column's image.
@@ -93,7 +84,7 @@ void draw_row(HDC dc, int i, int flag) {
     in.icon.shattered = ic.shattered;
     in.kind = target_kind(0, i);       // seg13:0x371c: 0 for pool 0 (M4 s2 DISPLAY)
     fill_fragment_inputs(i, in);       // seg13:0x5f49's inputs (hud/wave_win32.h)
-    const CellPlan p = plan_cell(in, g_glint[static_cast<std::size_t>(i)]);
+    const CellPlan p = plan_cell(in, icon_column().glint[static_cast<std::size_t>(i)]);
     if (p.clear) PatBlt(dc, p.clear_x, p.clear_y, p.clear_size, p.clear_size, BLACKNESS);
     // The glint (seg13:0x5460, seg13:0x54da) is not drawn [OPEN]; with flag 1 it never runs.
     gfx::ImagePtr strip = world::icon_strip();
@@ -123,29 +114,32 @@ void draw_row(HDC dc, int i, int flag) {
 
 // Converts the image onto the window (ADR 0007 decision 3).
 void present(HDC wdc) {
-    if (!g_image || !g.gfx) return;
-    if (!g_presenter) g_presenter = std::make_unique<gfx::Presenter>();
+    IconColumn& column = icon_column();
+    if (!column.image || !g.gfx) return;
+    if (!column.presenter) column.presenter = std::make_unique<gfx::Presenter>();
     RECT rc;
-    GetClientRect(g_wnd, &rc);
-    g_presenter->present(wdc, rc.right, rc.bottom, 1, *g_image, g.gfx->palettes().device(),
-                         g.gfx->palettes().generation(), true);
+    GetClientRect(column.window, &rc);
+    column.presenter->present(wdc, rc.right, rc.bottom, 1, *column.image, g.gfx->palettes().device(),
+                              g.gfx->palettes().generation(), true);
 }
 
 bool ensure_image() {
-    if (!g.gfx || !g_wnd) return false;
+    IconColumn& column = icon_column();
+    if (!g.gfx || !column.window) return false;
     RECT rc;
-    GetClientRect(g_wnd, &rc);
+    GetClientRect(column.window, &rc);
     const int cx = rc.right > 0 ? rc.right : 1, cy = rc.bottom > 0 ? rc.bottom : 1;
-    if (!g_image || g_image->width() != cx || g_image->height() != cy) g_image = g.gfx->create_image(cx, cy);
-    return g_image != nullptr;
+    if (!column.image || column.image->width() != cx || column.image->height() != cy)
+        column.image = g.gfx->create_image(cx, cy);
+    return column.image != nullptr;
 }
 
 // seg7:0x64ac(hdc, flag, row) on the image: every row for row = -1. Returns 0 when the wave
 // has no icon column (DGROUP:0x91fc = 0) [BYTES seg7:0x64b9-0x65a3].
 int paint_rows(int flag, int row) {
-    if (!g_wnd) return 1;  // seg7:0x64b9-0x64c3
+    if (!icon_column().window) return 1;  // seg7:0x64b9-0x64c3
     if (ensure_image()) {
-        HDC dc = gfx::surface_dc(*g_image);
+        HDC dc = gfx::surface_dc(*icon_column().image);
         if (row == -1) {
             for (int i = 0; i < world::current().icons_c; ++i) draw_row(dc, i, flag);  // seg7:0x6500-0x653a
         } else {
@@ -158,23 +152,24 @@ int paint_rows(int flag, int row) {
 LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE:  // seg7:0x61bf-0x6210
-        g_wnd = hwnd;
-        g_sys = GetSystemMenu(hwnd, FALSE);
-        AppendMenuW(g_sys, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(g_sys, MF_STRING, kScaleItem, L"1/2x Scale");  // DGROUP:0xb80
+        icon_column().window = hwnd;
+        icon_column().sys_menu = GetSystemMenu(hwnd, FALSE);
+        AppendMenuW(icon_column().sys_menu, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(icon_column().sys_menu, MF_STRING, kScaleItem, L"1/2x Scale");  // DGROUP:0xb80
         check_scale();
         DrawMenuBar(hwnd);
         return 0;
     case WM_MOVE: {  // seg7:0x62a1-0x62d3
+        IconColumn& column = icon_column();
         RECT r;
         GetWindowRect(hwnd, &r);
-        if (r.left != g_left || r.top != g_top) {
+        if (r.left != column.left || r.top != column.top) {
             // CopyRect into DGROUP:0x1de4 and DGROUP:0x8fee = 1; seg6:0x33e writes IconLeft and
             // IconTop back at exit (shell::write_window_keys).
-            g_left = r.left;
-            g_top = r.top;
-            g.keys.icon_left = g_left;
-            g.keys.icon_top = g_top;
+            column.left = r.left;
+            column.top = r.top;
+            g.keys.icon_left = column.left;
+            g.keys.icon_top = column.top;
             g.keys.icon_dirty = true;
         }
         // seg7:0x6273: SetActiveWindow(main). The main window's reactivation runs the emulated
@@ -194,7 +189,7 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (ensure_image()) {
                 RECT rc{};
                 GetClientRect(hwnd, &rc);
-                PatBlt(gfx::surface_dc(*g_image), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg7:0x6365
+                PatBlt(gfx::surface_dc(*icon_column().image), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg7:0x6365
                 more = paint_rows(1, -1);                                      // seg7:0x6372
                 present(paint.get());
             }
@@ -230,8 +225,8 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if ((wp & 0xfff0) == SC_CLOSE) g.keys.icon_wnd = 0;  // seg7:0x627f: DGROUP:0x8f72 = 0
         return DefWindowProcW(hwnd, msg, wp, lp);
     case WM_DESTROY:
-        if (g_wnd == hwnd) g_wnd = nullptr;
-        g_sys = nullptr;
+        if (icon_column().window == hwnd) icon_column().window = nullptr;
+        icon_column().sys_menu = nullptr;
         return 0;
     default: break;
     }
@@ -242,10 +237,11 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 // seg7:0x641a [BYTES seg7:0x6427-0x649f].
 void icon_column_create() {
-    if (g_wnd || world::current().icons_b == 0 || !g.main) {  // seg7:0x6427-0x643a (DGROUP:0xa7c: the HUD's)
-        if (!g_wnd) app::log("hud: seg7:0x641a: no icon column (DGROUP:0x91fc " +
-                              std::to_string(world::current().icons_b) +
-                 (g_wnd ? ", it exists" : "") + ")");
+    IconColumn& column = icon_column();
+    if (column.window || world::current().icons_b == 0 || !g.main) {  // seg7:0x6427-0x643a (DGROUP:0xa7c: the HUD's)
+        if (!column.window) app::log("hud: seg7:0x641a: no icon column (DGROUP:0x91fc " +
+                                     std::to_string(world::current().icons_b) +
+                                     (column.window ? ", it exists" : "") + ")");
         reactivate_main();
         return;
     }
@@ -253,15 +249,15 @@ void icon_column_create() {
     // seg7:0x643c-0x646c: the rows' marks {2, 46i + 2, i, 0} (origin, record, pool 0); the
     // column's cells take their origin from seg7:0x64ac's arguments, so only the glint counters
     // are kept [DESIGN].
-    g_glint.fill(0);
+    column.glint.fill(0);
     read_position();
     // CreateWindow("IS_ICON", "", 0x10CC0000, IconLeft, IconTop, 50, 150, main, 0) [BYTES
     // seg7:0x646e-0x6496]: visible, captioned, a system menu and a sizing frame; an owned
     // top-level window. Its activation takes it from main, and seg7:0x649b gives it back
     // [BYTES seg7:0x649b].
-    HWND h = CreateWindowExW(0, kClass, L"", WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, g_left,
-                             g_top, 0x32, 0x96, g.main, nullptr, g.instance, nullptr);
-    app::log(h ? "hud: seg7:0x641a: IS_ICON at (" + std::to_string(g_left) + ", " + std::to_string(g_top) +
+    HWND h = CreateWindowExW(0, kClass, L"", WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, column.left,
+                             column.top, 0x32, 0x96, g.main, nullptr, g.instance, nullptr);
+    app::log(h ? "hud: seg7:0x641a: IS_ICON at (" + std::to_string(column.left) + ", " + std::to_string(column.top) +
                      "), " + std::to_string(world::current().icons_c) + " rows"
                : "hud: seg7:0x641a: CreateWindow(IS_ICON) failed, error " + std::to_string(GetLastError()));
     reactivate_main();  // seg7:0x649b
@@ -275,7 +271,7 @@ void icon_column_create() {
 }
 
 void register_icon_column(HINSTANCE instance) {
-    if (g_registered) return;
+    if (icon_column().registered) return;
     // The program registers the seven classes at start-up with DefWindowProc for the windows
     // that come later (src/app/main.cpp register_classes); the column registers IS_ICON again
     // with its procedure, as src/nav does for IS_NAV [DESIGN].
@@ -289,42 +285,42 @@ void register_icon_column(HINSTANCE instance) {
     wc.hCursor = nullptr;
     wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName = kClass;
-    g_registered = RegisterClassW(&wc) != 0;
-    if (!g_registered) app::log("hud: RegisterClass(IS_ICON) failed, error " + std::to_string(GetLastError()));
+    icon_column().registered = RegisterClassW(&wc) != 0;
+    if (!icon_column().registered) app::log("hud: RegisterClass(IS_ICON) failed, error " + std::to_string(GetLastError()));
 }
 
 bool icon_column_wave_start() {
     // seg13:0x66af-0x66ca: IconWnd != 0 and no column: PostMessage(main, 0x9aa, 0, 0), whose
     // handler seg2:0x4f0 (src/app/wndproc.cpp, app::icon_watch) runs seg7:0x641a.
-    if (g.keys.icon_wnd == 0 || g_wnd || !g.main) return false;
+    if (g.keys.icon_wnd == 0 || icon_column().window || !g.main) return false;
     PostMessageW(g.main, app::kMsgIconWatch, 0, 0);
     return true;
 }
 
 void icon_column_row(int rec) {
-    if (!g_wnd) return;
+    if (!icon_column().window) return;
     // seg7:0x64ac(0, 1, rec): GetDC(DGROUP:0x9458), the row, ReleaseDC; DGROUP:0x91fc = 0 then
     // destroys the window (seg7:0x659e).
     const int more = paint_rows(1, rec);
-    if (const platform::WindowDc dc(g_wnd); dc) present(dc.get());  // released before the window may go
+    if (const platform::WindowDc dc(icon_column().window); dc) present(dc.get());  // released before the window may go
     if (more == 0) icon_column_destroy();
 }
 
 void icon_column_rows_tick() {
-    if (!g_wnd) return;
+    if (!icon_column().window) return;
     const int more = paint_rows(0, -1);
-    if (const platform::WindowDc dc(g_wnd); dc) present(dc.get());  // released before the window may go
+    if (const platform::WindowDc dc(icon_column().window); dc) present(dc.get());  // released before the window may go
     if (more == 0) icon_column_destroy();
 }
 
 void icon_column_destroy() {
-    if (!g_wnd) return;  // seg7:0x63fc
-    HWND h = g_wnd;
-    g_wnd = nullptr;  // seg7:0x640c
+    if (!icon_column().window) return;  // seg7:0x63fc
+    HWND h = icon_column().window;
+    icon_column().window = nullptr;  // seg7:0x640c
     DestroyWindow(h);
 }
 
-bool icon_column_exists() { return g_wnd != nullptr; }
+bool icon_column_exists() { return icon_column().window != nullptr; }
 
 }  // namespace is::hud
 #endif
