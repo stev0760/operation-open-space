@@ -116,7 +116,8 @@ void choose_weapon(PilotCtx& c, int i) {
     }
     auto select = [&](std::int16_t k) {  // [BYTES seg4:0x6f1c-0x7002]
         const std::int16_t cls = c.host.weapon_word(ship_sb(S, pw::kWeapon0 + k), ww::kLaunch);
-        P.weapon_class(cls == 2 ? 2 : cls == 3 ? 3 : 1);
+        P.weapon_class(cls == 2 ? 2 : cls == 3 ? 3
+                                               : 1);
         S.weapon_slot = k;
     };
     if (best > 0) {

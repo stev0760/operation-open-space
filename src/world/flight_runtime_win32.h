@@ -410,9 +410,9 @@ void with_effects(F f) {
     if (!r.world) return;
     r.collide_host.u = &r.h();
     const EffectWords in{r.g.now, r.g.autopilot, r.world->w1318};
-    EffectCtx c{*r.world,         effect_state(current()),
-                in,               *r.effect_host,
-                app::g.rng,       wave_blitter(current()),
+    EffectCtx c{*r.world, effect_state(current()),
+                in, *r.effect_host,
+                app::g.rng, wave_blitter(current()),
                 wave_links().images ? wave_links().images() : nullptr,
                 flight_to_point16, &r.f.collider_pool,
                 &r.f.collider_rec};

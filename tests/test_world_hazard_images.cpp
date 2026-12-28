@@ -150,7 +150,8 @@ Pix ball(int n, std::uint8_t v) {
 bool synthetic_loader(int id, int /*mode*/, Pix& p) {
     switch (id) {
     case 610: p = ball(17, 20); return true;
-    case 630: case 700: p = ball(22, 21); return true;
+    case 630:
+    case 700: p = ball(22, 21); return true;
     case 620: p = ball(13, 30); return true;
     case 640: p = ball(17, 31); return true;
     case 850: p = ball(31, 32); return true;
@@ -284,10 +285,8 @@ TEST_CASE("hazard images: the angle walk and cos128 / sin128 of the angles (F5, 
 
 TEST_CASE("hazard images: A's and B's places in the built cell (F7, F8)") {
     // (X - cell_left, Y - gap) with cell_left = gap + (gap + side)·i.
-    const int turret[16][2] = {{6, 0}, {8, 1}, {10, 2}, {11, 4}, {12, 6}, {11, 8}, {10, 10}, {8, 11},
-                               {6, 12}, {4, 11}, {2, 10}, {1, 8}, {0, 6}, {1, 4}, {2, 2}, {4, 1}};
-    const int cone[16][2] = {{8, 0}, {11, 1}, {13, 3}, {15, 5}, {16, 8}, {15, 11}, {13, 13}, {11, 15},
-                             {8, 16}, {5, 15}, {3, 13}, {1, 11}, {0, 8}, {1, 5}, {3, 3}, {5, 1}};
+    const int turret[16][2] = {{6, 0}, {8, 1}, {10, 2}, {11, 4}, {12, 6}, {11, 8}, {10, 10}, {8, 11}, {6, 12}, {4, 11}, {2, 10}, {1, 8}, {0, 6}, {1, 4}, {2, 2}, {4, 1}};
+    const int cone[16][2] = {{8, 0}, {11, 1}, {13, 3}, {15, 5}, {16, 8}, {15, 11}, {13, 13}, {11, 15}, {8, 16}, {5, 15}, {3, 13}, {1, 11}, {0, 8}, {1, 5}, {3, 3}, {5, 1}};
     const HazardLayout t = hazard_layout(13, 17, false), s = hazard_layout(17, 17, false);
     for (int i = 0; i < 16; ++i) {
         CAPTURE(i);
@@ -387,8 +386,7 @@ TEST_CASE("hazard images: a turret's build, call by call (seg10:0x18b0 S1-S17)")
     REQUIRE(b_dc != kDcNone);
     REQUIRE(mask_dc != kDcNone);
     for (int i = 0; i < 16; ++i) want.push_back(bit_blt_call(sheet, 9 + 30 * i, 9, 17, 17, b_dc, 0, 0, kSrcCopy));
-    const int f7[16][2] = {{6, 0}, {8, 1}, {10, 2}, {11, 4}, {12, 6}, {11, 8}, {10, 10}, {8, 11},
-                           {6, 12}, {4, 11}, {2, 10}, {1, 8}, {0, 6}, {1, 4}, {2, 2}, {4, 1}};
+    const int f7[16][2] = {{6, 0}, {8, 1}, {10, 2}, {11, 4}, {12, 6}, {11, 8}, {10, 10}, {8, 11}, {6, 12}, {4, 11}, {2, 10}, {1, 8}, {0, 6}, {1, 4}, {2, 2}, {4, 1}};
     for (int i = 0; i < 16; ++i) {
         const int x = 5 + 30 * i + f7[i][0], y = 5 + f7[i][1];
         want.push_back(bit_blt_call(sheet, x, y, 13, 13, mask_dc, 13 * i, 0, kSrcAnd));
@@ -913,9 +911,11 @@ TEST_CASE("hazard images: golden: the classes' sheets against the oracle's cells
         const GoldenSheet g = golden.build(set.cls, 1);
         REQUIRE(g.w > 0);
         Tally tally;
-        const int want_w = set.cls == kGunTurret ? 485 : set.cls == kFan ? 581 : 613;
+        const int want_w = set.cls == kGunTurret ? 485 : set.cls == kFan ? 581
+                                                                         : 613;
         CHECK(g.w == want_w);
-        CHECK(g.side == (set.cls == kGunTurret ? 26 : set.cls == kFan ? 32 : 34));
+        CHECK(g.side == (set.cls == kGunTurret ? 26 : set.cls == kFan ? 32
+                                                                      : 34));
         // The reference crops of the briefing pages (1x cells of the 2x picture).
         if (std::filesystem::is_directory(refs)) {
             for (const auto& e : std::filesystem::directory_iterator(refs)) {

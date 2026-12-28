@@ -24,7 +24,9 @@
 
 namespace is::audio::music {
 
-enum class Kind { kMci, kSoundFont, kOpl3 };
+enum class Kind { kMci,
+                  kSoundFont,
+                  kOpl3 };
 
 // "mci", "soundfont", "opl3", ignoring case and surrounding blanks; an empty value is mci and
 // known; any other value is mci with *known = false.

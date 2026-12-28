@@ -118,7 +118,7 @@ TEST_CASE("shift: seg11:0xaece makes the next teammate the player, the roster in
     CHECK(v.cam_y == 2000);
     // seg3:0x6ec is sent while DGROUP:0x9646 is still the old ship; then the target and the HUD
     const std::vector<std::string> want = {"message 0 14 1 113", "next_target", "set_target 1 3 2",
-                                           "lamps 1 1",          "weapon_slot", "weapon_picture"};
+                                           "lamps 1 1", "weapon_slot", "weapon_picture"};
     CHECK(h.log == want);
     // A second 'P' moves on to the next live teammate, ship 2; DGROUP:0x6b50 is not stored again
     // while DGROUP:0x951a is set.

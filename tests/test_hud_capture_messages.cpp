@@ -115,7 +115,11 @@ TEST_CASE("hud target: seg13:0x371c and seg3:0x0") {
     TargetValidity v;
     v.ship_pool = 14;
     v.player = 0;
-    v.allocated = [](int p) { return p == 0 ? 8 : p == 2 ? 2 : p == 12 ? 2 : p == 14 ? 2 : p == 8 ? 1 : 0; };
+    v.allocated = [](int p) { return p == 0 ? 8 : p == 2 ? 2
+                                              : p == 12  ? 2
+                                              : p == 14  ? 2
+                                              : p == 8   ? 1
+                                                         : 0; };
     v.state = [&st](int p, int r) { auto it = st.find({p, r}); return it == st.end() ? 0 : it->second; };
     int hide = 0;
     v.held_by_ambulance = [&hide](int) { return hide; };

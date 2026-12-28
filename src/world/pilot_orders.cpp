@@ -31,7 +31,7 @@ struct OrdersLogOnce {
 OrdersLogOnce g_log_once;
 // The owner of this file's ship_or_zero scratch record (pilot_guards.h).
 struct OrdersScratch {
-    static constexpr ShipRecord GuardScratch::*kShip = &GuardScratch::pilot_orders_ship;
+    static constexpr ShipRecord GuardScratch::* kShip = &GuardScratch::pilot_orders_ship;
 };
 
 // DGROUP:0x9316 as this file's loops read it.
@@ -780,7 +780,9 @@ void order_executor(PilotCtx& c, int i) {
     }
     switch (P.order()) {
     case 1: order_help(c, i); return;
-    case 2: case 3: case 4: order_command(c, i); return;
+    case 2:
+    case 3:
+    case 4: order_command(c, i); return;
     case 5: order_follow(c, i); return;
     case 7: order_hold(c, i); return;
     case 9: order_flee(c, i); return;

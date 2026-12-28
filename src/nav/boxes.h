@@ -46,7 +46,9 @@ constexpr unsigned long kComboStyle = 0x50210003ul;
 
 // Which box seg6:0x2dba shows: 0 neither, 1 RACE (0x8c-0x90), 2 DUEL (0x93, 0x91, 0x92, 0x94),
 // SW_SHOW (5) or SW_HIDE (0) per control [BYTES seg6:0x2dba].
-enum class BoxKind { kNone = 0, kRace = 1, kDuel = 2 };
+enum class BoxKind { kNone = 0,
+                     kRace = 1,
+                     kDuel = 2 };
 
 // One combo of the table.
 struct Combo {

@@ -23,8 +23,8 @@ namespace {
 // DGROUP:0x10d0 + 4f: the non-ship muzzle offsets (x, y), 16 pairs (Omission D) [BYTES
 // DGROUP:0x10d0].
 constexpr std::array<std::int16_t, 32> kHookMuzzle = {
-    -14, -23, -7, -24, -3, -21, -3, -18, 0,   -14, -2,  -8,  -4,  -6,  -6,  -3,
-    -13, 0,   -16, 0,  -21, -4, -22, -10, -22, -13, -23, -18, -24, -22, -18, -23};
+    -14, -23, -7, -24, -3, -21, -3, -18, 0, -14, -2, -8, -4, -6, -6, -3,
+    -13, 0, -16, 0, -21, -4, -22, -10, -22, -13, -23, -18, -24, -22, -18, -23};
 
 // The slot k of the link table, or a scratch slot with a one-time log for a k the table does not
 // hold (the original reads DGROUP:0x65cc + 0x20k past its three slots) [DESIGN ADR 0016 decision 2].
@@ -178,7 +178,7 @@ void search(TetherCtx& c, int P, int R, std::int16_t& tp, std::int16_t& tr) {
             // lo16(((2·300 - d)·score) / 600): the 16 x 16 `imul` kept in 32 bits, seg5:0x110
             // [BYTES seg11:0x971e-0x973a]
             score = lo16(div32_or_zero(sext(sub16(add16(radius, radius), d)) * sext(score),
-                                  add32(sext(radius), sext(radius))));
+                                       add32(sext(radius), sext(radius))));
             if (score > best) {  // `jle` skips [BYTES seg11:0x973d-0x974e]
                 tp = static_cast<std::int16_t>(q);
                 tr = static_cast<std::int16_t>(j);

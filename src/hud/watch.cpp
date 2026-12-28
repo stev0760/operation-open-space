@@ -162,7 +162,8 @@ void watch_paint(WatchHost& h, WatchState& ws, Canvas& c, int mode) {
             title = h.team(P) == h.team(r) ? h.lang(0x7fa) : h.team_name(h.team(r));  // 2042 "TEAMMATE"
             title += " - " + h.attitude_words(v);  // DGROUP:0x1378, DGROUP:0x93e0
         }
-        colour = v > 0x50 ? kTitleFriend : v < -0x50 ? kTitleFoe : kTitleOther;
+        colour = v > 0x50 ? kTitleFriend : v < -0x50 ? kTitleFoe
+                                                     : kTitleOther;
     } else {
         // 2531 "%D %D" with (2, r, code 0) and (the owner, code 6) [BYTES seg13:0x537e-0x5399].
         colour = kTitleDefender;
@@ -201,7 +202,7 @@ int smart_rows(WatchHost& h, WatchState& ws, Canvas* c, int mode, int i) {
     int scratch = 0;  // the glint of a row outside the table
     const auto row_glint = [&](int k) -> int& {
         return k >= 0 && k < static_cast<int>(ws.row.size()) ? ws.row[static_cast<std::size_t>(k)].glint
-                                                               : (scratch = 0);
+                                                             : (scratch = 0);
     };
     if (i == -1) {  // seg13:0x6531-0x6577: every row
         for (int k = 0; k < ws.rows && k < static_cast<int>(ws.row.size()); ++k)

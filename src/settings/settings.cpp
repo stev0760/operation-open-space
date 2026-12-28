@@ -263,7 +263,10 @@ struct Field {
 };
 
 #define IS_INT(k, m) Field{k, [](GameSettings& s) -> int& { return s.m; }, nullptr, 0}
-#define IS_STR(k, m, n) Field{k, nullptr, [](GameSettings& s) -> std::string& { return s.m; }, n}
+#define IS_STR(k, m, n)                                                    \
+    Field {                                                                \
+        k, nullptr, [](GameSettings& s) -> std::string& { return s.m; }, n \
+    }
 
 // The order of formats.md's tables; the test test_settings.cpp holds the two together.
 const std::vector<Field>& fields() {

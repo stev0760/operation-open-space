@@ -95,7 +95,9 @@ public:
     const Image& image() const { return img_; }
 
 private:
-    enum Kind { kSolid, kBits, kUnknown };
+    enum Kind { kSolid,
+                kBits,
+                kUnknown };
     void put(int x, int y, std::uint32_t c, bool unsure) {
         if (x < 0 || y < 0 || x >= img_.w || y >= img_.h) return;
         const std::size_t i = static_cast<std::size_t>(y) * static_cast<std::size_t>(img_.w) + static_cast<std::size_t>(x);

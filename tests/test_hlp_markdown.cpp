@@ -367,7 +367,9 @@ public:
                 for (const auto& t : hf_.topics())
                     if (std::find(t.bitmaps.begin(), t.bitmaps.end(), nm) != t.bitmaps.end())
                         users.push_back(topic_ref(&t));
-                const U ptype = p.ptype == 5 ? u("DDB") : p.ptype == 6 ? u("DIB") : p.ptype == 8 ? u("metafile") : num(p.ptype);
+                const U ptype = p.ptype == 5 ? u("DDB") : p.ptype == 6 ? u("DIB")
+                                                      : p.ptype == 8   ? u("metafile")
+                                                                       : num(p.ptype);
                 const char* packs[] = {"none", "RunLen", "LZ77", "LZ77+RunLen"};
                 const U pack = u(p.packing < 4 ? packs[p.packing] : "?");
                 const U link = p.ptype == 5 || p.ptype == 6 ? u("[") + u(nm) + u(".bmp](") + u(nm) + u(".bmp)") : u(nm);

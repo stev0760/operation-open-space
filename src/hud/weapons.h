@@ -63,7 +63,9 @@ struct WeaponPictureInputs {
     int ship_cell = 0, ship_gap = 0;
 };
 struct WeaponPicture {
-    enum class Kind { kNone, kGraphic, kComposed };
+    enum class Kind { kNone,
+                      kGraphic,
+                      kComposed };
     Kind kind = Kind::kNone;
     int graphic = 0;  // kGraphic: the IGRAPHIC id
     // ---- kComposed

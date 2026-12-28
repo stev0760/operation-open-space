@@ -142,8 +142,11 @@ public:
         if (pool == 4) {
             const int v = w().meal;
             const bool a0 = rec >= 0 && rec < w().pools.records(4) && w().pools.rec(4, rec).angle == 0;
-            const int id = v == 0 ? 0x9b : v == 1 ? 0xeb : v == 2 ? 0xec : v == 3 ? (a0 ? 0xed : 0xee)
-                                                                           : v == 4 ? (a0 ? 0xf1 : 0xf2) : -1;
+            const int id = v == 0 ? 0x9b : v == 1 ? 0xeb
+                                       : v == 2   ? 0xec
+                                       : v == 3   ? (a0 ? 0xed : 0xee)
+                                       : v == 4   ? (a0 ? 0xf1 : 0xf2)
+                                                  : -1;
             return id < 0 ? std::string() : cut_name_code(lang_text(id));
         }
         // Pool 8: the kind's name (world/hazard_blocks.h hazard_name_id) by LoadString, then
@@ -234,7 +237,8 @@ void post_message_now(int recipient, int pool, int rec, int code) {
                  char b[8] = {};
                  std::snprintf(b, sizeof b, "%x", code & 0xffff);
                  return std::string(b);
-             }() + "): " + screen.message.sender + " / " + t);
+             }() +
+             "): " + screen.message.sender + " / " + t);
 }
 
 }  // namespace is::hud

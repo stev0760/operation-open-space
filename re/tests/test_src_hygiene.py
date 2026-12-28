@@ -1404,3 +1404,52 @@ def test_the_built_objects_hold_no_static_that_the_text_scan_misses():
     if sources - set(objects.values()):
         pytest.skip(f"{len(sources - set(objects.values()))} of {len(sources)} objects of build/mingw-x64 are missing "
                     "or older than their sources: build it first; the others pass")
+
+
+# ---- the layout: .clang-format (maintainability pass, step 7)
+
+CLANG_FORMAT_MAJOR = 23  # the release .clang-format was written against; another one lays a few constructs out differently
+FORMATTED_DIRS = ("src", "tests", "tools")
+
+
+def clang_format_major() -> int | None:
+    exe = shutil.which("clang-format")
+    if not exe:
+        return None
+    m = re.search(r"version (\d+)\.", subprocess.run([exe, "--version"], capture_output=True, text=True).stdout)
+    return int(m.group(1)) if m else None
+
+
+def unformatted(files: list[str]) -> list[str]:
+    """Those of `files` (paths from the repository's root) that clang-format would change."""
+    bad: set[str] = set()
+    for i in range(0, len(files), 60):
+        run = subprocess.run(["clang-format", "--style=file", "--dry-run", "-Werror", *files[i:i + 60]],
+                             cwd=REPO_ROOT, capture_output=True, text=True)
+        if run.returncode != 0:
+            found = set(re.findall(r"^([^:\n]+):\d+:\d+: error", run.stderr, flags=re.M))
+            bad |= found or set(files[i:i + 60])  # a failure without a place names its whole batch
+    return sorted(bad)
+
+
+def test_the_sources_are_formatted(tmp_path):
+    """Every C++ file of src/, tests/ and tools/ is as clang-format leaves it under the repository's .clang-format:
+    `clang-format -i <file>` settles a finding. The scan's own check first: a file with a doubled blank and a
+    misplaced brace is found. It skips where clang-format 23 is not installed, so at a stage's end a skip here counts
+    as a failure."""
+    major = clang_format_major()
+    if major != CLANG_FORMAT_MAJOR:
+        pytest.skip(f"clang-format {CLANG_FORMAT_MAJOR} is not installed (found {major})")
+    probe = REPO_ROOT / "work" / "format-probe" if (REPO_ROOT / "work").is_dir() else tmp_path
+    probe.mkdir(parents=True, exist_ok=True)
+    (probe / ".clang-format").write_text((REPO_ROOT / ".clang-format").read_text(encoding="utf-8"), encoding="utf-8")
+    (probe / "good.cpp").write_text("int f(int a) {\n    return a + 1;\n}\n", encoding="utf-8")
+    (probe / "bad.cpp").write_text("int f(int a)\n{\n  return a+1 ;\n}\n", encoding="utf-8")
+    seen = subprocess.run(["clang-format", "--style=file", "--dry-run", "-Werror", "good.cpp", "bad.cpp"],
+                          cwd=probe, capture_output=True, text=True)
+    assert "bad.cpp" in seen.stderr and "good.cpp" not in seen.stderr, seen.stderr
+    files = sorted(p.relative_to(REPO_ROOT).as_posix() for d in FORMATTED_DIRS for p in (REPO_ROOT / d).rglob("*")
+                   if p.suffix in (".cpp", ".h"))
+    assert len(files) > 700, "the sources were not found"
+    bad = unformatted(files)
+    assert not bad, "not as clang-format leaves it (run clang-format -i on each): " + ", ".join(bad)

@@ -21,8 +21,12 @@ std::vector<std::uint8_t> packed_dib() {
     p32(b, 0); p32(b, 0); p32(b, 0); p32(b, 16); p32(b, 0);
     // clang-format on
     for (int i = 0; i < 16; ++i) {
-        const unsigned rgb = i == 1 ? 0xFF0000 : i == 15 ? 0x000000 : 0x0000FF;
-        b.push_back(rgb & 0xFF); b.push_back((rgb >> 8) & 0xFF); b.push_back(rgb >> 16); b.push_back(0);
+        const unsigned rgb = i == 1 ? 0xFF0000 : i == 15 ? 0x000000
+                                                         : 0x0000FF;
+        b.push_back(rgb & 0xFF);
+        b.push_back((rgb >> 8) & 0xFF);
+        b.push_back(rgb >> 16);
+        b.push_back(0);
     }
     // bottom row first: indices 15 1 15 / top row: 1 15 1
     const std::uint8_t rows[] = {0xF1, 0xF0, 0, 0, 0x1F, 0x10, 0, 0};

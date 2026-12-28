@@ -134,7 +134,9 @@ TEST_CASE("defenders: the template seg10:0x69a") {
         CHECK(v.e(k).w08 == 0);
         CHECK(v.e(k).homing == 0);
         // 17, 13, 11, 9 by unit (ships-0006: word +4 = 0x11 for entries 0 ... 7, 0x0d from 8)
-        CHECK(v.e(k).gain == (k < 8 ? 0x11 : k < 16 ? 0x0d : k < 24 ? 0x0b : 0x09));
+        CHECK(v.e(k).gain == (k < 8 ? 0x11 : k < 16 ? 0x0d
+                                         : k < 24   ? 0x0b
+                                                    : 0x09));
     }
     CHECK(defender_gain(0) == 17);
     CHECK(defender_gain(31) == 9);

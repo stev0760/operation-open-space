@@ -116,7 +116,8 @@ void read_demo_race(settings::IniFile* ini, const std::function<int()>& rand, Ha
         // rand() % 7 by signed idiv: 4 gives 1 lap, 5 gives 10, anything else 5
         // [BYTES seg6:0x328b-0x32a6].
         const int m = (rand ? rand() : 0) % 7;
-        h.laps = m == 4 ? 1 : m == 5 ? 10 : 5;
+        h.laps = m == 4 ? 1 : m == 5 ? 10
+                                     : 5;
     } else if (l == 1) {
         h.laps = 1;
     } else if (l == 2) {

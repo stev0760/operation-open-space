@@ -161,8 +161,7 @@ TEST_CASE("scene win32: draw_scene matches the host rasteriser on a hand-made op
     Op b = op(Op::kBrush);
     b.colour = 0x02204080u;
     r.ops.push_back(b);
-    for (const auto& e : std::vector<std::array<int, 4>>{{10, 10, 5, 3}, {20, 10, -4, 3}, {30, 20, 3, -5}, {40, 30, -2, -2},
-                                                        {50, 5, 0, 4}, {5, 40, 6, 0}, {2, 2, 1, 1}}) {
+    for (const auto& e : std::vector<std::array<int, 4>>{{10, 10, 5, 3}, {20, 10, -4, 3}, {30, 20, 3, -5}, {40, 30, -2, -2}, {50, 5, 0, 4}, {5, 40, 6, 0}, {2, 2, 1, 1}}) {
         Op p = op(Op::kPatBlt);
         p.x = e[0], p.y = e[1], p.w = e[2], p.h = e[3];
         r.ops.push_back(p);
@@ -241,7 +240,8 @@ TEST_CASE("scene win32: IGRAPHIC.DLL #6600 100 and 105 replayed at 1024x768 (gol
     const scene_raster::PatternBits metal_bits = bits_of(Pattern::kMetal), g76_bits = bits_of(Pattern::kGraphic76);
     PatternBitmap metal(metal_bits), g76(g76_bits);
     auto pattern = [&](Pattern p) -> HBITMAP {
-        return p == Pattern::kMetal ? metal.bmp.get() : p == Pattern::kGraphic76 ? g76.bmp.get() : nullptr;
+        return p == Pattern::kMetal ? metal.bmp.get() : p == Pattern::kGraphic76 ? g76.bmp.get()
+                                                                                 : nullptr;
     };
 
     const char* dump = std::getenv("IS_SCENE_DUMP_DIR");

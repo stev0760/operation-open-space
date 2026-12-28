@@ -92,7 +92,10 @@ std::vector<std::uint8_t> tiny_sf2() {
     inam.b = {'t', 'i', 'n', 'y', 0, 0};
 
     Bytes phdr, pbag, pmod, pgen, inst, ibag, imod, igen, shdr;
-    const struct { const char* n = nullptr; unsigned preset = 0, bank = 0, instrument = 0; } presets[] = {
+    const struct {
+        const char* n = nullptr;
+        unsigned preset = 0, bank = 0, instrument = 0;
+    } presets[] = {
         {"sine", 0, 0, 0}, {"square", 1, 0, 1}, {"kit", 0, 128, 1}};
     unsigned bag = 0;
     for (const auto& p : presets) {

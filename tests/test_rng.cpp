@@ -45,8 +45,11 @@ TEST_CASE("rng: the probe's dumps lie on the orbits of their seeds (rng.md Oracl
         int draws = 0;
     };
     const Dump dumps[] = {
-        {0x25da5ef6u, 0x3375, 891},  {0xe43e04a1u, 0xb411, 2512}, {0x1dae3fcbu, 0xb411, 2522},
-        {0x732657cau, 0xb411, 2627}, {0x507159d6u, 0xb411, 2799},
+        {0x25da5ef6u, 0x3375, 891},
+        {0xe43e04a1u, 0xb411, 2512},
+        {0x1dae3fcbu, 0xb411, 2522},
+        {0x732657cau, 0xb411, 2627},
+        {0x507159d6u, 0xb411, 2799},
     };
     for (const Dump& d : dumps) {
         Rng r;

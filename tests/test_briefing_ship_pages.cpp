@@ -18,14 +18,7 @@ namespace {
 
 struct Lang final : Strings {
     std::map<int, std::string> s = {
-        {921, "THIS IS YOUR FIRST ENCOUNTER WITH %D."}, {922, " TWICE"}, {923, " ONCE BEFORE"},
-        {3034, "YOU HAVE MET %D %<%?%>%<%d TIMES%>."}, {2046, "YOU INTERACTED WITH HIM IN THE PAST"},
-        {790, "DOESN'T LIKE"}, {791, "IS NEUTRAL TO"}, {792, "LIKES"}, {793, "IS ON"},
-        {794, "HE %S YOUR TEAM %? HE %S YOU.%N%N"}, {795, "AND"}, {2048, "BUT"},
-        {3023, "%<YOUR%>%<THIS%> SHIP IS %S."}, {720, "A PUSHOVER"}, {2521, "%S SHIP"},
-        {2522, "(%<this is you%>%<from %? team%>)"}, {581, "HOSTILE"}, {582, "NEUTRAL"}, {583, "FRIENDLY"},
-        {527, "another"}, {528, "your"}, {327, "THIS TEAMMATE"}, {310, " IS "},
-        {2740, "THIS "}, {2741, "THIS "}, {2742, "THIS "}, {2743, "THIS "}};
+        {921, "THIS IS YOUR FIRST ENCOUNTER WITH %D."}, {922, " TWICE"}, {923, " ONCE BEFORE"}, {3034, "YOU HAVE MET %D %<%?%>%<%d TIMES%>."}, {2046, "YOU INTERACTED WITH HIM IN THE PAST"}, {790, "DOESN'T LIKE"}, {791, "IS NEUTRAL TO"}, {792, "LIKES"}, {793, "IS ON"}, {794, "HE %S YOUR TEAM %? HE %S YOU.%N%N"}, {795, "AND"}, {2048, "BUT"}, {3023, "%<YOUR%>%<THIS%> SHIP IS %S."}, {720, "A PUSHOVER"}, {2521, "%S SHIP"}, {2522, "(%<this is you%>%<from %? team%>)"}, {581, "HOSTILE"}, {582, "NEUTRAL"}, {583, "FRIENDLY"}, {527, "another"}, {528, "your"}, {327, "THIS TEAMMATE"}, {310, " IS "}, {2740, "THIS "}, {2741, "THIS "}, {2742, "THIS "}, {2743, "THIS "}};
     std::string lang(int id) override {
         auto it = s.find(id);
         return it == s.end() ? std::string() : it->second;

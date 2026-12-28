@@ -39,22 +39,39 @@ inline std::vector<std::uint8_t> build_pe(const std::vector<PeFakeRes>& res, boo
     for (std::size_t i = 0; i < res.size(); ++i) {
         const PeFakeRes& r = res[i];
         Type* t = nullptr;
-        for (auto& x : types) if (x.type == r.type) t = &x;
-        if (!t) { types.push_back({r.type, {}}); t = &types.back(); }
+        for (auto& x : types)
+            if (x.type == r.type) t = &x;
+        if (!t) {
+            types.push_back({r.type, {}});
+            t = &types.back();
+        }
         Name* n = nullptr;
-        for (auto& x : t->names) if (x.id == r.id && x.name == r.name) n = &x;
-        if (!n) { t->names.push_back({r.id, r.name, {}}); n = &t->names.back(); }
+        for (auto& x : t->names)
+            if (x.id == r.id && x.name == r.name) n = &x;
+        if (!n) {
+            t->names.push_back({r.id, r.name, {}});
+            n = &t->names.back();
+        }
         n->leaves.push_back(i);
     }
     auto dir_size = [](std::size_t k) { return 16 + 8 * k; };
     std::size_t at = dir_size(types.size());
     std::vector<std::size_t> type_dir, name_dir_start;
-    for (auto& t : types) { type_dir.push_back(at); at += dir_size(t.names.size()); }
+    for (auto& t : types) {
+        type_dir.push_back(at);
+        at += dir_size(t.names.size());
+    }
     std::vector<std::vector<std::size_t>> lang_dir(types.size());
     for (std::size_t ti = 0; ti < types.size(); ++ti)
-        for (auto& n : types[ti].names) { lang_dir[ti].push_back(at); at += dir_size(n.leaves.size()); }
+        for (auto& n : types[ti].names) {
+            lang_dir[ti].push_back(at);
+            at += dir_size(n.leaves.size());
+        }
     std::vector<std::size_t> data_entry(res.size());
-    for (std::size_t i = 0; i < res.size(); ++i) { data_entry[i] = at; at += 16; }
+    for (std::size_t i = 0; i < res.size(); ++i) {
+        data_entry[i] = at;
+        at += 16;
+    }
     std::vector<std::uint8_t> d(at, 0);
     // names
     auto put_name = [&](const std::u16string& s) {
@@ -98,9 +115,11 @@ inline std::vector<std::uint8_t> build_pe(const std::vector<PeFakeRes>& res, boo
     while (d.size() % 0x200) d.push_back(0);
 
     std::vector<std::uint8_t> b(kRaw, 0);
-    b[0] = 'M'; b[1] = 'Z';
+    b[0] = 'M';
+    b[1] = 'Z';
     w32(b, 0x3C, 0x40);
-    b[0x40] = 'P'; b[0x41] = 'E';
+    b[0x40] = 'P';
+    b[0x41] = 'E';
     const std::size_t coff = 0x44;
     const std::uint16_t opt_size = pe32_plus ? 0xF0 : 0xE0;
     w16(b, coff, pe32_plus ? 0x8664 : 0x14C);

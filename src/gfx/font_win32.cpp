@@ -42,9 +42,13 @@ void draw_frame(HDC hdc, int x, int y, int w, int h, int style, ColourFn rgb, co
     // style: brush, pen 1 grey (right and bottom), pen 2 grey (top and left, -1 none)
     int fill_stock = 0, g1 = 0, g2 = 0;
     switch (style) {
-    case 0: fill_stock = BLACK_BRUSH; g1 = 0xc0; g2 = -1; break;
+    case 0:
+        fill_stock = BLACK_BRUSH;
+        g1 = 0xc0;
+        g2 = -1;
+        break;
     case 1:
-    // clang-format off
+        // clang-format off
     case 2: fill_stock = LTGRAY_BRUSH; g1 = 0x00; g2 = 0xff; break;
     case 3: fill_stock = LTGRAY_BRUSH; g1 = 0xff; g2 = 0x80; break;
     // clang-format on

@@ -242,7 +242,7 @@ void roster_build(world::World& wd, int mode) {
                                 : world::roster_words(wd).enforcer_shp[static_cast<std::size_t>(world::ship_sb(S, world::pw::kClass) & 3)];
             const std::string design =
                 shp >= 0 && shp < static_cast<int>(ships.ships.records.size()) ? ships.ships.records[static_cast<std::size_t>(shp)].name
-                                                                             : std::string("?");
+                                                                               : std::string("?");
             line += "; " + std::to_string(i) + ": " + design + " roster " + std::to_string(S.roster_index) + " design " +
                     std::to_string(S.design_index) + " team " + std::to_string(world::design_team(wd, S.design_index)) +
                     (b.fresh[static_cast<std::size_t>(i)] != 0 ? " fresh" : " kept");

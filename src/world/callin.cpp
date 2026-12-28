@@ -193,7 +193,9 @@ struct CallInWork {
 };
 
 // How the scan of the ships in the wave ends.
-enum class WaveScan { kAnswered, kRefused, kNewShip };
+enum class WaveScan { kAnswered,
+                      kRefused,
+                      kNewShip };
 
 // A waiting officer (team 7) enters through a gate; false when none waits [BYTES
 // seg13:0xb075-0xb1ea].

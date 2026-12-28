@@ -292,9 +292,9 @@ void build_player_sheet(world::World& wd) {
         const int cell_gap = world::size_scaled(static_cast<std::int16_t>(b.gap - (odd0 ? 1 : 0)), wd.size);
         if (cell != o.size || cell_gap != o.gap)
             wave_todo_once("ship sheet cell " + std::to_string(cell) + " gap " + std::to_string(cell_gap) +
-                          " against the object's size " + std::to_string(o.size) + " gap " +
-                          std::to_string(o.gap) + " at Size " + std::to_string(wd.size),
-                      "seg10:0x6308");
+                               " against the object's size " + std::to_string(o.size) + " gap " +
+                               std::to_string(o.gap) + " at Size " + std::to_string(wd.size),
+                           "seg10:0x6308");
     }
     app::log("hud: seg14:0x11a8 player sheet slot " + std::to_string(req.slot) + " body " +
              std::to_string(req.graphic_id) + " mode " + std::to_string(req.mode) + ": " +

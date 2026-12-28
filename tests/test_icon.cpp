@@ -37,8 +37,12 @@ std::vector<std::uint8_t> icon_8x2() {
     p32(b, 0); p32(b, 0); p32(b, 0); p32(b, 0); p32(b, 0);
     // clang-format on
     for (int i = 0; i < 16; ++i) {
-        const unsigned rgb = i == 1 ? 0xFF0000 : i == 2 ? 0x00FF00 : 0;
-        b.push_back(rgb & 0xFF); b.push_back((rgb >> 8) & 0xFF); b.push_back(rgb >> 16); b.push_back(0);
+        const unsigned rgb = i == 1 ? 0xFF0000 : i == 2 ? 0x00FF00
+                                                        : 0;
+        b.push_back(rgb & 0xFF);
+        b.push_back((rgb >> 8) & 0xFF);
+        b.push_back(rgb >> 16);
+        b.push_back(0);
     }
     const std::uint8_t xor_rows[] = {0x22, 0x22, 0x22, 0x22, 0x12, 0x12, 0x00, 0x00};  // bottom row first
     const std::uint8_t and_rows[] = {0x01, 0, 0, 0, 0x0F, 0, 0, 0};
@@ -62,7 +66,9 @@ std::vector<std::uint8_t> icon_32x1() {
 
 std::vector<std::uint8_t> group(const std::vector<IconDirEntry>& es) {
     std::vector<std::uint8_t> b;
-    p16(b, 0); p16(b, 1); p16(b, static_cast<unsigned>(es.size()));
+    p16(b, 0);
+    p16(b, 1);
+    p16(b, static_cast<unsigned>(es.size()));
     for (const auto& e : es) {
         // clang-format off
         b.push_back(e.width); b.push_back(e.height); b.push_back(e.colors); b.push_back(e.reserved);
@@ -210,7 +216,10 @@ TEST_CASE("DIB headers with out-of-range heights or header sizes are rejected") 
     bm = bm_8x8(40, 0x80000000u);
     CHECK_THROWS_WITH_AS(parse_dib(bm.data(), bm.size()), "bad DIB size", FormatError);
     auto ic = icon_8x2();
-    ic[8] = 0; ic[9] = 0; ic[10] = 0; ic[11] = 0x80;
+    ic[8] = 0;
+    ic[9] = 0;
+    ic[10] = 0;
+    ic[11] = 0x80;
     CHECK_THROWS_WITH_AS(parse_icon(ic.data(), ic.size()), "bad DIB size", FormatError);
 
     // biSize 0xFFFFFFF2 after the 14-byte file header: 14 + biSize wraps a 32-bit size_t
@@ -340,8 +349,8 @@ TEST_CASE("game: every GROUP_ICON decodes and builds the .ico isre wrote") {
     if (assets.empty()) MESSAGE("skipped: IS_ASSETS_DIR not available for the .ico comparison");
     // the NE modules of the distribution (docs/re/resources.md#inventory)
     const char* modules[] = {"ENG_LANG.DLL", "IGRAPHIC.DLL", "ISPACE.DLL", "INSPACE.EXE",
-                             "SND_FX.DLL",   "ENG_FX.DLL",   "FACTORY.EXE", "INSPACE.SCR",
-                             "INRUN.AD",     "INSTALL.EXE",  "CTL3D.DLL",   "WAVEMIX.DLL"};
+                             "SND_FX.DLL", "ENG_FX.DLL", "FACTORY.EXE", "INSPACE.SCR",
+                             "INRUN.AD", "INSTALL.EXE", "CTL3D.DLL", "WAVEMIX.DLL"};
     std::size_t groups = 0;
     for (const char* f : modules) groups += check_groups(dir, f, assets, lower(f));
     CHECK(groups == 8);  // ISPACE.DLL 3, five other modules 1 each

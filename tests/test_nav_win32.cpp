@@ -223,7 +223,7 @@ TEST_CASE("nav win32: the IS_NAV window on the fixture drive") {
     CHECK(fr.right - fr.left == c.right - 284);
 
     // seg6:0x37ca's rows in listbox order (newgame-0001, newgame-0002)
-    const std::vector<std::string> tree0 = {" D:\\112",  "DEEP110",  "DEMON'S GATE103", "Dodge City - DUEL103",
+    const std::vector<std::string> tree0 = {" D:\\112", "DEEP110", "DEMON'S GATE103", "Dodge City - DUEL103",
                                             "EMPTY100", "GAMES100", "Grand Prix - RACE103", "Lazy Loop - RACE100",
                                             "SDi Speedway - RACE103", "TOOLS100"};
     CHECK(items(list) == tree0);

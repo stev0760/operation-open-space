@@ -106,8 +106,8 @@ bool SoundSystem::start(const Settings& in, assets::AssetStore& store, void* hwn
     if (devices == 0 && !dump.empty()) devices = 1;
     {
         const std::string line = "inspace: audio: waveOut " +
-            std::string(device ? "opened" : "did not open") + ", " + std::to_string(devices) +
-            " device(s)" + (dump.empty() ? "" : ", dump on") + "\n";
+                                 std::string(device ? "opened" : "did not open") + ", " + std::to_string(devices) +
+                                 " device(s)" + (dump.empty() ? "" : ", dump on") + "\n";
         std::fputs(line.c_str(), stderr);
         std::fflush(stderr);
     }

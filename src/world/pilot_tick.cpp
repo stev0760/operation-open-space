@@ -21,7 +21,7 @@ struct TickLogOnce {
 TickLogOnce g_log_once;
 // The owner of this file's ship_or_zero scratch record (pilot_guards.h).
 struct TickScratch {
-    static constexpr ShipRecord GuardScratch::*kShip = &GuardScratch::pilot_tick_ship;
+    static constexpr ShipRecord GuardScratch::* kShip = &GuardScratch::pilot_tick_ship;
 };
 
 // DGROUP:0x9316 as this file's loops read it.
@@ -195,7 +195,8 @@ void callins(PilotCtx& c) {
             const std::int16_t tj = c.team(j);
             // The helpers of the player's kind: team 0 for a team-2 player, team 3 for team 3,
             // team 4 otherwise [BYTES seg4:0x815d-0x817b seg4:0x80a0-0x80d3]
-            const bool kind = tp == 2 ? tj == 0 : tp == 3 ? tj == 3 : tj == 4;
+            const bool kind = tp == 2 ? tj == 0 : tp == 3 ? tj == 3
+                                                          : tj == 4;
             if (kind) {
                 n = sub16(n, 1);
                 if (ship_sb(Js, pw::kCalledFor) == player) n = 0;

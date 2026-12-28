@@ -22,7 +22,9 @@ constexpr int kInfoTarget = 0xd2;  // DGROUP:0xa7c, the left display
 constexpr int kInfoWeapon = 0xdc;  // DGROUP:0xa7e, the right display
 
 // DGROUP:0xa76, the left display's mode.
-enum InfoMode : int { kModeTarget = 2, kModeMessage = 3, kModeFrameRate = 4 };
+enum InfoMode : int { kModeTarget = 2,
+                      kModeMessage = 3,
+                      kModeFrameRate = 4 };
 
 // One entry of the direction-mark table DGROUP:0x6e38 + 0x1e·d, d = 0..2 [BYTES seg11:0x2ce6
 // seg11:0x2dac seg13:0x24aa seg11:0x3ed8]. Entry 0's object is the target display's
@@ -62,7 +64,10 @@ public:
     void layout(const shell::HudLayout& l, const shell::HudValues& v);
     bool exists() const { return exists_; }
     // seg11:0x2f0 for the panels: the windows are gone, nothing paints.
-    void close() { exists_ = false; dirty_[0] = dirty_[1] = false; }
+    void close() {
+        exists_ = false;
+        dirty_[0] = dirty_[1] = false;
+    }
     // PostMessage(window, WM_PAINT, 0, 0) [DESIGN ADR 0013 decision 4].
     void invalidate(int id);
     bool dirty(int id) const { return dirty_[id == kInfoWeapon ? 1 : 0]; }

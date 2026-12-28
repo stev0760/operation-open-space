@@ -29,7 +29,7 @@ extern PilotLogOnce pilot_log_once;  // pilot_think.cpp
 
 // The owner of the ship_or_zero scratch record these files share (pilot_guards.h).
 struct ThinkScratch {
-    static constexpr ShipRecord GuardScratch::*kShip = &GuardScratch::pilot_think_ship;
+    static constexpr ShipRecord GuardScratch::* kShip = &GuardScratch::pilot_think_ship;
 };
 
 std::int16_t pod_recipient_of(PilotCtx& c, int k, const char* address);  // pilot_think.cpp

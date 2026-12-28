@@ -135,17 +135,17 @@ public:
     explicit Pilot(ShipRecord& s) : s_(s) {}
     ShipRecord& rec() { return s_; }
 
-#define IS_PILOT_W(name, off)                                                    \
-    std::int16_t name() const { return ship_w(s_, off); }                        \
+#define IS_PILOT_W(name, off)                             \
+    std::int16_t name() const { return ship_w(s_, off); } \
     void name(std::int16_t v) { set_ship_w(s_, off, v); }
-#define IS_PILOT_B(name, off)                                                    \
-    std::uint8_t name() const { return ship_b(s_, off); }                        \
+#define IS_PILOT_B(name, off)                             \
+    std::uint8_t name() const { return ship_b(s_, off); } \
     void name(std::uint8_t v) { set_ship_b(s_, off, v); }
-#define IS_PILOT_SB(name, off)                                                   \
-    std::int8_t name() const { return ship_sb(s_, off); }                        \
+#define IS_PILOT_SB(name, off)                            \
+    std::int8_t name() const { return ship_sb(s_, off); } \
     void name(std::int8_t v) { set_ship_sb(s_, off, v); }
-#define IS_PILOT_D(name, off)                                                    \
-    std::uint32_t name() const { return ship_d(s_, off); }                       \
+#define IS_PILOT_D(name, off)                              \
+    std::uint32_t name() const { return ship_d(s_, off); } \
     void name(std::uint32_t v) { set_ship_d(s_, off, v); }
 
     IS_PILOT_W(est_pool, pw::kEstPool)

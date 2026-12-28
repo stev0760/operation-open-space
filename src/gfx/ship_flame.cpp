@@ -82,9 +82,9 @@ FlameBitmap render_flame(const fmt::Dib& flame, const std::vector<std::uint32_t>
                 const int v = nibble(flame, c, r);
                 if (v == 0) continue;  // index 0 is transparent
                 const int A = lo16((r - c0) * kFlameT1[static_cast<std::size_t>(d)] +
-                                  (c0 - c) * kFlameT2[static_cast<std::size_t>(d)]);
+                                   (c0 - c) * kFlameT2[static_cast<std::size_t>(d)]);
                 const int B = lo16((c0 - r) * kFlameT2[static_cast<std::size_t>(d)] +
-                                  (c0 - c) * kFlameT1[static_cast<std::size_t>(d)]);
+                                   (c0 - c) * kFlameT1[static_cast<std::size_t>(d)]);
                 const int X = round512(A) + kFlameOffX[static_cast<std::size_t>(d)] + c0;
                 const int Y = round512(B) + kFlameOffY[static_cast<std::size_t>(d)] + c0;
                 if (X < 0 || X >= W || Y < 0 || Y >= H) continue;

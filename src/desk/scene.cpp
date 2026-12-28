@@ -59,7 +59,8 @@ int field_word(const Record& r, int offset) {
 }  // namespace
 
 namespace {
-int typed_channel(const Rgb& c, int ch) { return ch == 0 ? c.r : ch == 1 ? c.g : c.b; }
+int typed_channel(const Rgb& c, int ch) { return ch == 0 ? c.r : ch == 1 ? c.g
+                                                                         : c.b; }
 int raw_word(const Header& h, int o) {
     return o >= 0 && o + 1 < static_cast<int>(h.raw.size()) ? fmt::le_i16(h.raw.data() + static_cast<std::size_t>(o)) : 0;
 }
@@ -725,7 +726,8 @@ struct Drawer {
         if (type_detail >= 100) {                                  // [BYTES ISPACE.DLL seg8:0x34c5-0x3542]
             Op o;
             o.kind = Op::kPattern;
-            o.pattern = type_detail == 100 ? Pattern::kMetal : type_detail == 120 ? Pattern::kGraphic76 : Pattern::kNone;
+            o.pattern = type_detail == 100 ? Pattern::kMetal : type_detail == 120 ? Pattern::kGraphic76
+                                                                                  : Pattern::kNone;
             o.record = index;
             o.site = 0x3508;
             out.ops.push_back(o);

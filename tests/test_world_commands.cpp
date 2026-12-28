@@ -618,4 +618,3 @@ TEST_CASE("The Strategy keys do nothing in Action mode [BYTES seg13:0xa186-0xa5c
     strategy_needs(r.c);
     CHECK(r.p(0).order() == 0x0d);
 }
-

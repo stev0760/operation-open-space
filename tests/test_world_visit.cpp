@@ -28,14 +28,7 @@ namespace {
 // [BYTES ENG_LANG.DLL STRING 75] ids 1183-1184 [BYTES ENG_LANG.DLL STRING 20] ids 311-314 [BYTES
 // ENG_LANG.DLL STRING 158] ids 2516-2517, 2527 [BYTES ENG_LANG.DLL STRING 159] id 2540.
 const std::map<int, std::string> kStrings = {
-    {311, "GOOD"}, {312, "FAIR"}, {313, "BAD"}, {314, "SORRY"},
-    {1154, "REPAIRS COMPLETE."}, {1157, "%S REQUIRED"}, {1158, "YOUR CREDIT IS NOW %s ICONS. "},
-    {1173, "TRANSFERRING %s ICONS... "}, {1174, "TRANSFER COMPLETE. "}, {1175, "%S IN PROGRESS.."},
-    {1176, "REFUEL%< COMPLETE.%>"}, {1177, "REFUELING"}, {1179, "TOTAL COST OF WORK: %s ICONS."},
-    {1180, "PREPARE FOR LAUNCH"}, {1183, "YOU'RE IN %S SHAPE, %s"}, {1184, "%D HAS LANDED.."},
-    {2702, "THE "},
-    {2516, "BASIC REPAIRS"}, {2517, "WING REPAIR"}, {2527, "%D HAS NO RESOURCES..."},
-    {2540, "REFUELING %D..."}};
+    {311, "GOOD"}, {312, "FAIR"}, {313, "BAD"}, {314, "SORRY"}, {1154, "REPAIRS COMPLETE."}, {1157, "%S REQUIRED"}, {1158, "YOUR CREDIT IS NOW %s ICONS. "}, {1173, "TRANSFERRING %s ICONS... "}, {1174, "TRANSFER COMPLETE. "}, {1175, "%S IN PROGRESS.."}, {1176, "REFUEL%< COMPLETE.%>"}, {1177, "REFUELING"}, {1179, "TOTAL COST OF WORK: %s ICONS."}, {1180, "PREPARE FOR LAUNCH"}, {1183, "YOU'RE IN %S SHAPE, %s"}, {1184, "%D HAS LANDED.."}, {2702, "THE "}, {2516, "BASIC REPAIRS"}, {2517, "WING REPAIR"}, {2527, "%D HAS NO RESOURCES..."}, {2540, "REFUELING %D..."}};
 
 struct Screen final : VisitScreen {
     std::string typed;
@@ -817,9 +810,9 @@ TEST_CASE("state 6 at the screen pace: the descent, the waits, the typing, the d
     CHECK(fours * 10 > static_cast<int>(loop.typing.size()) * 7);
     const std::uint32_t t14 = heard_at(r.h, 0x14);
     MESSAGE("state 6 -> phase 1 " << (loop.at(1) - t0) << " ms, -> 0x20 " << (t20 - t0) << " ms, -> 9 " << (t9 - t0)
-                                    << " ms, -> phase 2 " << (loop.at(2) - t0) << " ms, -> 0x14 " << (t14 - t0)
-                                    << " ms, -> phase 15 " << (t15 - t0) << " ms, -> dialog " << (r.h.dialog_t - t0)
-                                    << " ms; 0x14 -> phase 15 " << (t15 - t14) << " ms");
+                                  << " ms, -> phase 2 " << (loop.at(2) - t0) << " ms, -> 0x14 " << (t14 - t0)
+                                  << " ms, -> phase 15 " << (t15 - t0) << " ms, -> dialog " << (r.h.dialog_t - t0)
+                                  << " ms; 0x14 -> phase 15 " << (t15 - t14) << " ms");
     // On to phase 64.
     loop.until([&] { return r.h.state == 1; });
     REQUIRE(r.h.state == 1);

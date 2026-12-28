@@ -28,7 +28,10 @@ public:
     std::vector<Call> calls;
     is::shell::Rng r;
     is::shell::Rng& rng() override { return r; }
-    std::int16_t call_in(int s, int k, int m) override { calls.push_back({"call_in", s, k, m}); return 1; }
+    std::int16_t call_in(int s, int k, int m) override {
+        calls.push_back({"call_in", s, k, m});
+        return 1;
+    }
     void play(int id) override { calls.push_back({"play", id}); }
     void sound(int id, int pool, int rec, int mode) override { calls.push_back({"sound", id, pool, rec, mode}); }
     void message(int rc, int pool, int rec, int code) override { calls.push_back({"message", rc, pool, rec, code}); }

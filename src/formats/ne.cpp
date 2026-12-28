@@ -40,8 +40,10 @@ NeModule::NeModule(std::vector<std::uint8_t> bytes) : bytes_(std::move(bytes)) {
             e.flags = r.u16();
             const std::uint16_t id = r.u16();
             r.skip(4);
-            if (type & 0x8000) e.type = type & 0x7FFF; else e.type_name = name_at(type);
-            if (id & 0x8000) e.id = id & 0x7FFF; else e.name = name_at(id);
+            if (type & 0x8000) e.type = type & 0x7FFF;
+            else e.type_name = name_at(type);
+            if (id & 0x8000) e.id = id & 0x7FFF;
+            else e.name = name_at(id);
             if (e.offset > bytes_.size()) throw FormatError("resource past end of file");
             e.length = static_cast<std::uint32_t>(
                 std::min<std::size_t>(e.length, bytes_.size() - e.offset));

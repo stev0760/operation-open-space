@@ -13,9 +13,17 @@
 namespace is::fmt {
 
 enum : std::uint16_t {
-    RT16_CURSOR = 1, RT16_BITMAP = 2, RT16_ICON = 3, RT16_MENU = 4, RT16_DIALOG = 5,
-    RT16_STRING = 6, RT16_ACCELERATOR = 9, RT16_RCDATA = 10, RT16_GROUP_CURSOR = 12,
-    RT16_GROUP_ICON = 14, RT16_VERSION = 16,
+    RT16_CURSOR = 1,
+    RT16_BITMAP = 2,
+    RT16_ICON = 3,
+    RT16_MENU = 4,
+    RT16_DIALOG = 5,
+    RT16_STRING = 6,
+    RT16_ACCELERATOR = 9,
+    RT16_RCDATA = 10,
+    RT16_GROUP_CURSOR = 12,
+    RT16_GROUP_ICON = 14,
+    RT16_VERSION = 16,
 };
 
 struct NeResource {

@@ -9,9 +9,9 @@
 namespace is::world {
 
 const std::array<std::uint8_t, 91> kSineTable = {
-    0,   2,   4,   6,   9,   11,  13,  15,  18,  20,  22,  24,  27,  29,  31,  33,  35,  38,  40,
-    42,  44,  46,  49,  51,  53,  55,  57,  59,  61,  63,  65,  67,  69,  71,  73,  74,  76,  78,
-    80,  82,  83,  85,  87,  88,  90,  92,  93,  95,  96,  98,  99,  101, 102, 103, 105, 106, 107,
+    0, 2, 4, 6, 9, 11, 13, 15, 18, 20, 22, 24, 27, 29, 31, 33, 35, 38, 40,
+    42, 44, 46, 49, 51, 53, 55, 57, 59, 61, 63, 65, 67, 69, 71, 73, 74, 76, 78,
+    80, 82, 83, 85, 87, 88, 90, 92, 93, 95, 96, 98, 99, 101, 102, 103, 105, 106, 107,
     108, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 119, 120, 121, 122, 122, 123, 123, 124,
     124, 125, 125, 125, 126, 126, 127, 127, 127, 127, 127, 127, 128, 128, 128};
 
@@ -288,7 +288,8 @@ Dv drift_dv(std::int16_t heading, std::int16_t drag, std::int16_t mass, std::int
     std::int16_t along = 0, across = 0;
     {
         const std::int32_t den = static_cast<std::int32_t>(static_cast<std::uint32_t>(
-                                     static_cast<std::int32_t>(mass)) << 9);
+                                                               static_cast<std::int32_t>(mass))
+                                                           << 9);
         const std::uint32_t num = static_cast<std::uint32_t>(static_cast<std::int32_t>(cos128(a))) *
                                   static_cast<std::uint32_t>(d32) * static_cast<std::uint32_t>(sp);
         along = den == 0 ? 0 : lo16(div32(static_cast<std::int32_t>(num), den));
@@ -723,7 +724,7 @@ void drop_systems_and_think(FlightCtx& c, int i, const ObjectRecord& o, const Sh
         bool called = false;
         if (s.cloaked != 0) {
             if (s.special_health < 50 && imod16(static_cast<std::int16_t>(c.rng.rand()),
-                                      add16(shl16(s.special_health, 1), 1)) == 0) {
+                                                add16(shl16(s.special_health, 1), 1)) == 0) {
                 r = c.host.cloak_toggle(i);
                 called = true;
             }

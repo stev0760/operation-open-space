@@ -172,7 +172,7 @@ TEST_CASE("dialogs flow: QuickIntro 2 goes to phase 7 at once") {
     CHECK(r.intro.phase() == 7);
     CHECK_FALSE(r.host.has_todo("desk scene"));
     CHECK(r.canvas.ops == std::vector<std::string>{
-                             "font_text 0 6 0000ff00 512 344 Analysing Drive C:Unknown_HD..."});
+                              "font_text 0 6 0000ff00 512 344 Analysing Drive C:Unknown_HD..."});
     CHECK(r.gs.called("navigation"));
 }
 

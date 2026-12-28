@@ -229,12 +229,21 @@ struct FakeCanvas final : Canvas {
     int text_extent(const std::string& s) override { return 6 * static_cast<int>(s.size()); }
     void scroll_up(const Rect&, int) override { calls.push_back("scroll"); }
     void flash(int, int) override { calls.push_back("flash"); }
-    void make_pad(int w, int h) override { calls.push_back("pad " + std::to_string(w) + " " + std::to_string(h)); pad = true; }
+    void make_pad(int w, int h) override {
+        calls.push_back("pad " + std::to_string(w) + " " + std::to_string(h));
+        pad = true;
+    }
     std::string main_ship;
     std::vector<LaunchDraw> draws;
-    int make_ship(const std::string& n) override { main_ship = n; return 32; }
+    int make_ship(const std::string& n) override {
+        main_ship = n;
+        return 32;
+    }
     void rise(int, int, int, int, int) override {}
-    void free_rise() override { pad = false; calls.push_back("free rise"); }
+    void free_rise() override {
+        pad = false;
+        calls.push_back("free rise");
+    }
     void pad_to_screen(int, int) override { calls.push_back("pad shown"); }
     void launch_frame(const LaunchDraw& d) override { draws.push_back(d); }
     void free_all() override { calls.push_back("free all"); }
@@ -254,8 +263,12 @@ struct FakeHost final : Host {
     }
     void music(int) override {}
     void pump() override {}
-    void pump_until(Tick u) override { if (static_cast<std::int32_t>(u - t) > 0) t = u; }
-    void busy_until(Tick u) override { if (static_cast<std::int32_t>(u - t) > 0) t = u; }
+    void pump_until(Tick u) override {
+        if (static_cast<std::int32_t>(u - t) > 0) t = u;
+    }
+    void busy_until(Tick u) override {
+        if (static_cast<std::int32_t>(u - t) > 0) t = u;
+    }
     std::string lang(int id) override {
         switch (id) {
         case 3032: return "IT'S %<%S %S%>%<%S%>, %s!%NI HOPE YOU'RE READY TO PLAY..%N%N";

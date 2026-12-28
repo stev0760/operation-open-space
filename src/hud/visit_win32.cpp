@@ -36,7 +36,7 @@ std::optional<world::LandingSlots> VisitGdi::landing_scene(const world::VisitLay
     // height l.H [BYTES seg15:0x30e3-0x3148].
     if (!slow_text.empty() && x)
         gfx::font_text(*x, 0, 6, 0x0000FF00, div16_or_zero(l.W, 2),
-                     div16_or_zero(play_height ? play_height() : l.H, 2), slow_text);
+                       div16_or_zero(play_height ? play_height() : l.H, 2), slow_text);
     incoming_ = 0;
     // Step 5's DGROUP:0x92d6 = trunc(22 H / 100) (seg5:0x110) and DGROUP:0x92d8 = H - 10 [BYTES
     // seg15:0x314b-0x318f]; DGROUP:0x92de is the scene's slot 0 bottom + 1 (step 7), the client
@@ -438,7 +438,8 @@ void VisitGdi::status_block(const world::VisitLayout& l) {
             src_y = st.row[k] == -1 ? 0 : 11 * (st.row[k] + 1);
         } else if (k == 3) {
             if (st.row[3] == -1) continue;  // the label and the gauge skipped [BYTES seg16:0x24b6 seg16:0x24f5]
-            const int r = st.shield ? 5 : st.cloak ? 4 : st.row[3];
+            const int r = st.shield ? 5 : st.cloak ? 4
+                                                   : st.row[3];
             src_y = 11 * (r + 1);
         }
         if (labels)  // 11 x 32 to (rx + 8, ry + panel_h + 0x17 + 25k) [BYTES seg16:0x2530]

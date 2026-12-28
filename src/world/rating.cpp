@@ -12,7 +12,7 @@ namespace {
 
 // The 32 initialised bytes DGROUP:0x1332-0x1351 [BYTES DGROUP:0x1332].
 constexpr std::int8_t kWeaponStrength[32] = {0, 8, 10, 8, 4, 5, 10, 6, 7, 6, 4, 3, 4, 6, 9, 7,
-                                             3, 6, 5, 6, 5, 6, 8,  8, 7, 5, 9, 0, 4, 0, 0, 0};
+                                             3, 6, 5, 6, 5, 6, 8, 8, 7, 5, 9, 0, 4, 0, 0, 0};
 
 }  // namespace
 

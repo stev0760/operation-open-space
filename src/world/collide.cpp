@@ -140,7 +140,7 @@ std::int16_t weapon_word(const World& world, int w, int off) { return missile_st
 namespace {
 // DGROUP:0xb0e and DGROUP:0xb38, 21 words each [BYTES DGROUP:0xb0e DGROUP:0xb38].
 constexpr std::int16_t kKillPoints[kPoolCount] = {1000, 600, 1200, 900, 200, 0, 1000, 0, 3400, 500, 500,
-                                                  0,    0,   5000, 0,   0,   0, 0,    0, 0,    0};
+                                                  0, 0, 5000, 0, 0, 0, 0, 0, 0, 0};
 constexpr std::int16_t kKillWeight[kPoolCount] = {1, 1, 1, 2, 0, 0, 0, 0, 4, 3, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0};
 }  // namespace
 

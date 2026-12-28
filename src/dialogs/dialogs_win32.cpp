@@ -474,8 +474,7 @@ void RestoreGame::fill(int index) {  // ISPACE.DLL seg10:0x1a80
     // (briefing/save_text.h restore_description) [BYTES seg10:0xa118-0xa321]
     // (s3-save.md correction 8).
     if (bytes.size() >= kSaveHeaderRead)
-        set_text(330, briefing::restore_description(bytes.data(), std::string(), [this](int id) { return lang(id); },
-                                                    false));
+        set_text(330, briefing::restore_description(bytes.data(), std::string(), [this](int id) { return lang(id); }, false));
     else
         set_text(330, "");
     repaint_slot(hwnd_, preview_picture());

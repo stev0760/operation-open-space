@@ -114,7 +114,8 @@ public:
     // Each byte is as wide as the selected font's width, or half its height.
     int text_width(const std::string& s) override {
         const auto it = fonts.find(font);
-        const int w = it == fonts.end() ? 8 : it->second.width ? it->second.width : it->second.height / 2;
+        const int w = it == fonts.end() ? 8 : it->second.width ? it->second.width
+                                                               : it->second.height / 2;
         return w * static_cast<int>(s.size());
     }
     void font_text(int f, int a, Colour c, int x, int y, const std::string& s) override {

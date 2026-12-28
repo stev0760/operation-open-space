@@ -68,8 +68,7 @@ public:
 
 class PageHost : public Host {
 public:
-    std::map<int, std::string> strings = {{2537, "WAVE %d MISSION BRIEFING"}, {2268, "PRESS 'ESC' TO START"},
-                                          {12530, "Defenders"}, {10170, "Viruses"}};
+    std::map<int, std::string> strings = {{2537, "WAVE %d MISSION BRIEFING"}, {2268, "PRESS 'ESC' TO START"}, {12530, "Defenders"}, {10170, "Viruses"}};
     std::map<int, std::string> pages = {{304, "COMPUTER VIRUSES"}, {305, "DEFENDERS ARE"}};
     std::vector<std::string> todos;
     std::string lang(int id) override {

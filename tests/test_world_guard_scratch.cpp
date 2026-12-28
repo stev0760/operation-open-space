@@ -54,11 +54,14 @@ void fill(T& v) {
     std::memset(static_cast<void*>(&v), kFill, sizeof v);
 }
 // Whether the record still holds the fill, in all of it or in none.
-enum class Fill { kAll, kNone, kPart };
+enum class Fill { kAll,
+                  kNone,
+                  kPart };
 template <class T>
 Fill fill_left(const T& v) {
     const std::size_t n = count_bytes(v, kFill);
-    return n == sizeof v ? Fill::kAll : n == 0 ? Fill::kNone : Fill::kPart;
+    return n == sizeof v ? Fill::kAll : n == 0 ? Fill::kNone
+                                               : Fill::kPart;
 }
 // An icon record holds a string, so its fields are written one by one.
 void fill(IconRecord& v) {
@@ -71,10 +74,11 @@ void fill(IconRecord& v) {
 Fill fill_left(const IconRecord& v) {
     const std::array<bool, 9> kept = {
         v.effect_countdown == kFill, v.flame_frame == kFill, v.number == kFill, v.shattered == kFill, v.killer_pool == kFill,
-        v.killer_rec == kFill,       v.name == "ICON.EXE",   v.burn_until == kFill,
+        v.killer_rec == kFill, v.name == "ICON.EXE", v.burn_until == kFill,
         std::find(v.fragment.begin(), v.fragment.end(), kFill) != v.fragment.end()};
     const auto n = std::count(kept.begin(), kept.end(), true);
-    return n == 9 ? Fill::kAll : n == 0 ? Fill::kNone : Fill::kPart;
+    return n == 9 ? Fill::kAll : n == 0 ? Fill::kNone
+                                        : Fill::kPart;
 }
 
 // Calls `f` with the name and the record of every member. A member added later does not compile

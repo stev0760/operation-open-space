@@ -168,7 +168,10 @@ public:
 
     // The fragments' bitmaps DGROUP:0x4e94 + 2i (32 words in the original, wave_end.h); null for
     // an index the port does not hold [BYTES seg10:0x9b4d-0x9b80].
-    virtual DcId* fragment_word(int i) { (void)i; return nullptr; }
+    virtual DcId* fragment_word(int i) {
+        (void)i;
+        return nullptr;
+    }
     // seg10:0x5c42: the flame cells DGROUP:0x3c60 and slot 0x22 at the new Size [BYTES
     // seg10:0x9b95] (player_sheet.h flame_strip_create).
     virtual void flame_cells() {}
@@ -214,7 +217,10 @@ public:
 
     // ---- the design-word tail, every ship [BYTES seg10:0x9fd9-0xa078]
     // Design word +0x04 (DGROUP:0x96d6 + 0xad·n); null when the port does not hold it.
-    virtual std::int16_t* flame_radius_of(int n) { (void)n; return nullptr; }
+    virtual std::int16_t* flame_radius_of(int n) {
+        (void)n;
+        return nullptr;
+    }
     virtual void barrel_table(int n) { (void)n; }  // seg10:0x1502(n)
     virtual void flame_strip(int i) { (void)i; }   // seg10:0x5d3c(i)
 };

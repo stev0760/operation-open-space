@@ -183,7 +183,8 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
 // ---- the writer seg6:0x885c
 
 int save_game(Ctx& c, int named, int kind_n) {
-    const Kind kind = kind_n == 2 ? Kind::kDon : kind_n == 1 ? Kind::kDed : Kind::kSav;
+    const Kind kind = kind_n == 2 ? Kind::kDon : kind_n == 1 ? Kind::kDed
+                                                             : Kind::kSav;
     // 1. The score gate: a signed dword below 1000 [BYTES seg6:0x886b-0x8884].
     if (kind != Kind::kSav && static_cast<std::int32_t>(c.w.score) < 1000) {
         c.host.log("save: seg6:0x885c(" + std::to_string(named) + ", " + std::to_string(kind_n) +

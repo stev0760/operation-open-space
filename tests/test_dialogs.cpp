@@ -40,8 +40,8 @@ struct Tables {
     MasterBod bodies;
     Tables() {
         bodies.records = {body(100), body(178), body(604), body(601)};
-        ships.records = {ship("EAGLE", 0, 1),       ship("TRANSFORMER", 0, 0),
-                         ship("SKY TALON", 2, 3),   ship("", 0, 0),
+        ships.records = {ship("EAGLE", 0, 1), ship("TRANSFORMER", 0, 0),
+                         ship("SKY TALON", 2, 3), ship("", 0, 0),
                          ship("RENEGADE ONE", 7, 0), ship("DOGGY", 1, 2)};
     }
     Availability limited() const { return {0, 1, &ships, &bodies}; }

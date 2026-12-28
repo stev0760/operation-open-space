@@ -48,7 +48,8 @@ BitmapDcPtr create_mono_bitmap(int w, int h, const std::uint8_t* rows);
 
 class Surface {
 public:
-    enum class Format { kIndex8, kMono1 };
+    enum class Format { kIndex8,
+                        kMono1 };
 
     Surface() = default;
     // An index bitmap of w x h, all index 0, with index_table() as its colour table.

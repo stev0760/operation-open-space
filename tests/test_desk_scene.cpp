@@ -103,10 +103,7 @@ TEST_CASE("scene: the strip filler's rows, the y moving up (a top face)") {
     strip_fill(ops, white_header(), strip_projection(), P, 0, 0, 200, 400, 380, true, 7);
     // E = 8 < 20: strips 2 px high; the last strip (c = E) is drawn twice; the staircase PatBlts
     // after the first strip, one of them -1 px wide.
-    const std::vector<Blt> want = {{100, 108, 71, 2}, {102, 106, 64, 2}, {102, 107, -1, 1}, {166, 107, 2, 1},
-                                   {105, 104, 56, 2}, {105, 105, -1, 1}, {161, 105, 2, 1},  {107, 102, 49, 2},
-                                   {107, 103, -1, 1}, {156, 103, 2, 1},  {110, 100, 41, 2}, {110, 101, -1, 1},
-                                   {151, 101, 2, 1},  {110, 100, 41, 2}};
+    const std::vector<Blt> want = {{100, 108, 71, 2}, {102, 106, 64, 2}, {102, 107, -1, 1}, {166, 107, 2, 1}, {105, 104, 56, 2}, {105, 105, -1, 1}, {161, 105, 2, 1}, {107, 102, 49, 2}, {107, 103, -1, 1}, {156, 103, 2, 1}, {110, 100, 41, 2}, {110, 101, -1, 1}, {151, 101, 2, 1}, {110, 100, 41, 2}};
     CHECK(blts(ops) == want);
     CHECK(peaks(ops) == std::vector<int>{53, 51, 49, 47, 45, 45});
     for (const Op& o : ops) {
@@ -119,10 +116,7 @@ TEST_CASE("scene: the strip filler's rows, the y moving down (P3 above P0)") {
     std::vector<Op> ops;
     const std::array<Point, 4> P = {Point{105, 220}, Point{160, 220}, Point{170, 213}, Point{100, 213}};
     strip_fill(ops, white_header(), strip_projection(), P, 0, 0, 150, 500, 470, true, 3);
-    const std::vector<Blt> want = {{100, 213, 71, 2}, {101, 215, 67, 2}, {101, 215, 0, 1}, {168, 215, 1, 1},
-                                   {102, 217, 63, 2}, {102, 217, 0, 1},  {165, 217, 1, 1}, {104, 219, 59, 2},
-                                   {104, 219, -1, 1}, {163, 219, 1, 1},  {105, 220, 56, 2}, {105, 220, 0, 1},
-                                   {161, 220, 1, 1}};
+    const std::vector<Blt> want = {{100, 213, 71, 2}, {101, 215, 67, 2}, {101, 215, 0, 1}, {168, 215, 1, 1}, {102, 217, 63, 2}, {102, 217, 0, 1}, {165, 217, 1, 1}, {104, 219, 59, 2}, {104, 219, -1, 1}, {163, 219, 1, 1}, {105, 220, 56, 2}, {105, 220, 0, 1}, {161, 220, 1, 1}};
     CHECK(blts(ops) == want);
     CHECK(peaks(ops) == std::vector<int>{79, 75, 71, 68, 66});
 }
@@ -131,10 +125,7 @@ TEST_CASE("scene: the strip filler's columns (a side face)") {
     std::vector<Op> ops;
     const std::array<Point, 4> P = {Point{200, 300}, Point{209, 304}, Point{209, 330}, Point{200, 338}};
     strip_fill(ops, white_header(), strip_projection(), P, 0, 0, 180, 450, 420, false, 5);
-    const std::vector<Blt> want = {{200, 300, 2, 39}, {202, 300, 2, 37}, {202, 337, 1, 1}, {204, 301, 2, 34},
-                                   {204, 301, 1, 0},  {204, 335, 1, 1},  {206, 302, 2, 31}, {206, 302, 1, 0},
-                                   {206, 333, 1, 1},  {208, 303, 2, 29}, {208, 303, 1, 0},  {208, 332, 1, 0},
-                                   {209, 304, 2, 27}, {209, 304, 1, 0},  {209, 331, 1, 0}};
+    const std::vector<Blt> want = {{200, 300, 2, 39}, {202, 300, 2, 37}, {202, 337, 1, 1}, {204, 301, 2, 34}, {204, 301, 1, 0}, {204, 335, 1, 1}, {206, 302, 2, 31}, {206, 302, 1, 0}, {206, 333, 1, 1}, {208, 303, 2, 29}, {208, 303, 1, 0}, {208, 332, 1, 0}, {209, 304, 2, 27}, {209, 304, 1, 0}, {209, 331, 1, 0}};
     CHECK(blts(ops) == want);
     CHECK(peaks(ops) == std::vector<int>{69, 67, 63, 60, 58, 56});
 }
@@ -362,8 +353,7 @@ TEST_CASE("scene: IGRAPHIC.DLL #6600 100 and 105 at 1024x768 (golden)") {
         CHECK(o.record != 40);
         CHECK(o.record != 39);
     }
-    CHECK(pattern_of == std::map<int, int>{{2, int(Pattern::kGraphic76)}, {4, int(Pattern::kGraphic76)},
-                                           {9, int(Pattern::kMetal)}});
+    CHECK(pattern_of == std::map<int, int>{{2, int(Pattern::kGraphic76)}, {4, int(Pattern::kGraphic76)}, {9, int(Pattern::kMetal)}});
     CHECK(frames == std::set<int>{2, 3});
     CHECK(framed_records == std::set<int>{9});
     for (int rec : {31, 32, 43, 59}) {

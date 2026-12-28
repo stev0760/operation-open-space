@@ -138,7 +138,8 @@ std::string cut_net_text(std::string s);
 // leaves in the buffer; the directories are GetWindowsDirectory's and GetSystemDirectory's.
 struct DeviceSource {
     std::function<std::string(const std::string& section, const std::string& key, const std::string& def,
-                              int size, const std::string& file)> profile;
+                              int size, const std::string& file)>
+        profile;
     std::string windows_dir, system_dir;
     unsigned wave_devs = 0;            // waveOutGetNumDevs()
     std::uint32_t wave_support = 0;    // waveOutGetDevCaps(0): dwSupport
@@ -216,7 +217,8 @@ std::vector<Op> frame_ops(const Op& frame);
 // in its brush colour and each LineTo as a line in its pen. tests/test_desk.cpp reads it; the
 // drawing replays `ops` (src/desk/scene_gdi.h).
 struct Prim {
-    enum Kind { kFill, kLine } kind = kFill;
+    enum Kind { kFill,
+                kLine } kind = kFill;
     int x = 0, y = 0, w = 0, h = 0;
     int x1 = 0, y1 = 0;
     int width = 0;

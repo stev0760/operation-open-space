@@ -294,7 +294,8 @@ void visit_type(VisitCtx& c, int init, int blank) {
     VisitState& v = c.v;
     const VisitLayout& l = v.lay;
     const int L = l.L(), T = l.T();
-    const int h = l.W < 700 ? 12 : l.W < 860 ? 13 : 14;  // [BYTES seg16:0x2e4b-0x2e69] (verified claim 11)
+    const int h = l.W < 700 ? 12 : l.W < 860 ? 13
+                                             : 14;  // [BYTES seg16:0x2e4b-0x2e69] (verified claim 11)
     if (init != 0) {
         // [BYTES seg16:0x2e79-0x2ecb] (verified claim 9). The CRT flash seg15:0x84b0(x, y) plays
         // seg10:0x754a(0x14, x, y, 4) before it draws, outside state 0's step 7 (shell.md "CRT
@@ -572,7 +573,9 @@ bool report_condition(VisitCtx& c, ShipRecord& S) {
             if (s.alive == 0) {
                 fmt(c, 2021, {FArg(c.h.pilot())});  // "YOU'RE DEAD, %s"
             } else {
-                const int id = mean >= 0x47 ? 311 : mean >= 0x2e ? 312 : mean >= 0x1c ? 313 : 314;
+                const int id = mean >= 0x47 ? 311 : mean >= 0x2e ? 312
+                                                : mean >= 0x1c   ? 313
+                                                                 : 314;
                 fmt(c, 1183, {FArg(id), FArg(c.h.pilot())});  // "YOU'RE IN %S SHAPE, %s"
             }
         } else {
@@ -929,7 +932,8 @@ bool exchange_weapons(VisitCtx& c) {
         }
         fmt(c, 1199, {FArg(186 + v.weapon)});  // "UNLOADING %S..."
         break;
-    case 49: case 52:  // [BYTES seg16:0x19ff-0x1a12]
+    case 49:
+    case 52:  // [BYTES seg16:0x19ff-0x1a12]
         visit_type(c, 0, v.blank_w);
         v.blank_w = 0;
         advance = false;
@@ -1124,50 +1128,78 @@ void visit(VisitCtx& c, int repaint) {
         descent(c);
         advance = false;
         break;
-    case 2: case 4: case 6:
+    case 2:
+    case 4:
+    case 6:
         advance = report_condition(c, S);
         break;
-    case 3: case 7: case 12: case 14: case 32: case 37:  // [BYTES seg16:0x170e]
+    case 3:
+    case 7:
+    case 12:
+    case 14:
+    case 32:
+    case 37:  // [BYTES seg16:0x170e]
         visit_type(c, 0, 0);
         advance = false;
         break;
-    // clang-format off
+        // clang-format off
     case 5: case 9: case 16: case 23: case 34: case 39: case 42: case 55: case 57: case 62:
-    // clang-format on
+        // clang-format on
         visit_type(c, 0, 1);  // a blank line first [BYTES seg16:0x1430]
         advance = false;
         break;
-    case 8: case 10: case 11: case 13:
+    case 8:
+    case 10:
+    case 11:
+    case 13:
         advance = transfer_resources(c, S, now);
         break;
     case 15:
         advance = choose_options(c, S);
         break;
     case 17: visit_pad(c, 1, 1); break;                      // [BYTES seg16:0x15f7]
-    case 18: case 28: visit_pad(c, 0, 1); advance = false; break;  // [BYTES seg16:0x160e]
+    case 18:
+    case 28:
+        visit_pad(c, 0, 1);
+        advance = false;
+        break;  // [BYTES seg16:0x160e]
     case 19: break;                                          // [BYTES seg16:0x17f5]
-    case 20: visit_pad(c, 1, 0); break;                      // [BYTES seg16:0x16e0]
+    case 20:
+        visit_pad(c, 1, 0);
+        break;                      // [BYTES seg16:0x16e0]
     // clang-format off
     case 21: case 30: visit_pad(c, 0, 0); advance = false; break;  // [BYTES seg16:0x16e5]
     case 22: case 24: case 25: case 26: case 27: case 29: case 31:
     // clang-format on
         advance = repair_ship(c, now);
         break;
-    case 33: case 35: case 36:
+    case 33:
+    case 35:
+    case 36:
         advance = refuel_ship(c, S, now);
         break;
-    // clang-format off
+        // clang-format off
     case 38: case 40: case 41: case 43: case 44: case 45: case 46: case 47:
-    // clang-format on
+        // clang-format on
         advance = install_upgrades(c);
         break;
-    case 48: case 49: case 50: case 51: case 52: case 53:
+    case 48:
+    case 49:
+    case 50:
+    case 51:
+    case 52:
+    case 53:
         advance = exchange_weapons(c);
         break;
-    case 54: case 56: case 58: case 59:
+    case 54:
+    case 56:
+    case 58:
+    case 59:
         advance = settle_account(c, S);
         break;
-    case 60: case 61: case 63:
+    case 60:
+    case 61:
+    case 63:
         advance = launch_ship(c, now);
         break;
     case 64:

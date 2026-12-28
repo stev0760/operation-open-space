@@ -110,8 +110,7 @@ Diff compare(is::gfx::Gfx& g, const pngtest::Image& o, int x0, int y0, int w, in
                 // decision 1); the 24-bpp oracle shows the exact greys.
                 ++d.grey;
                 d.grey_max = std::max(d.grey_max, std::abs(static_cast<int>(c.r) - static_cast<int>(oc & 0xff)));
-            }
-            else {
+            } else {
                 if (d.other < 4)
                     d.first += "(" + std::to_string(x) + ", " + std::to_string(y) + ") port " + std::to_string(pc) +
                                " oracle " + std::to_string(oc) + "; ";
@@ -165,8 +164,8 @@ TEST_CASE("launch pictures win32 golden: the desk's TRANSFORMER, the rise strip 
         d.desk.rise(pw, pc + 0x34, s4, 433, y);
         const Diff r = compare(d.g, o, 433, y, pw, std::min(s4 + 0x3e, 768 - y), false);
         MESSAGE(std::string(rel) << " (offset " << off << "): " << r.total << " of " << r.compared << " differ: " << r.shadow
-                    << " where the port is black (the shadow), " << r.grey << " pad greys (at most "
-                    << r.grey_max << " apart), " << r.other << " other" << (r.other ? " from " + r.first : ""));
+                                 << " where the port is black (the shadow), " << r.grey << " pad greys (at most "
+                                 << r.grey_max << " apart), " << r.other << " other" << (r.other ? " from " + r.first : ""));
         CHECK(r.other == 0);
     }
     // seg15:0x0(2)'s first drawing: frame 0 with the flame at (446, 574), the pad part, the shadow.

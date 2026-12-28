@@ -141,7 +141,8 @@ w::HazardClassTable class_table() {
     w::fill_hazard_classes(t);
     for (int c = w::kGunTurret; c <= w::kBatteryLauncher; ++c) {
         auto& r = t[static_cast<std::size_t>(c)];
-        r.cell_side = static_cast<std::int8_t>(c == w::kGunTurret ? 26 : c == w::kFan ? 32 : 34);
+        r.cell_side = static_cast<std::int8_t>(c == w::kGunTurret ? 26 : c == w::kFan ? 32
+                                                                                      : 34);
         r.cell_gap = 4;
     }
     return t;

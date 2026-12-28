@@ -97,7 +97,9 @@ int state_digit(const std::string& path, const Game& g, const Records& r, String
 // ---- the tree
 
 struct ListEdit {
-    enum class Op { kReset, kInsert, kDelete };  // LB_RESETCONTENT, LB_INSERTSTRING, LB_DELETESTRING
+    enum class Op { kReset,
+                    kInsert,
+                    kDelete };  // LB_RESETCONTENT, LB_INSERTSTRING, LB_DELETESTRING
     Op op = Op::kInsert;
     int index = 0;
     std::string text;  // kInsert only

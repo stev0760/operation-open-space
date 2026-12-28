@@ -85,7 +85,10 @@ int wing_cell(int f);
 //   cut = 0: the same composed with a turn: 0 ... 4 turn, 5 ... 7 mirror y, 8 ... 12 identity,
 //   13 ... 15 mirror x [BYTES ISPACE.DLL seg5:0x13ad-0x1488 seg5:0x14d6-0x1521
 //   seg5:0x160a-0x16cb seg5:0x1721-0x1780 seg5:0x1324-0x13ab seg5:0x1570-0x15fd].
-enum class WingOrient : std::uint8_t { kIdentity, kMirrorX, kMirrorY, kTurn };
+enum class WingOrient : std::uint8_t { kIdentity,
+                                       kMirrorX,
+                                       kMirrorY,
+                                       kTurn };
 WingOrient wing_orient(int f, bool cut);
 
 // What the sheet pass does to the s x s cell of heading f: 1 where the pixel stays, 0 where

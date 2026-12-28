@@ -135,7 +135,9 @@ constexpr int kIconRecords = 8;  // pool 0 holds 8 records [BYTES seg9:0x24b5]
 
 // One 32x32 cell of the icon strip DGROUP:0x3a02 at (38·s + 6, 6) [BYTES seg9:0x1d2].
 struct IconSlot {
-    enum class Kind { kBlack, kIcon, kPlaceholder };
+    enum class Kind { kBlack,
+                      kIcon,
+                      kPlaceholder };
     Kind kind = Kind::kBlack;
     fmt::IconCell cell;  // kIcon: DrawIcon over black
     // kPlaceholder: seg9:0x352(dc, 38s + 6, flag, 32, 6, name) with the name cut by seg9:0x278.

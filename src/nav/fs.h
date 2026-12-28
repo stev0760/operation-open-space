@@ -170,7 +170,9 @@ std::string with_slash(const std::string& dir);
 
 // One filesystem call of the walk, as nav.md's table names it.
 struct FsCall {
-    enum class Op { kFindFirst, kFindNext, kExtractIcon };
+    enum class Op { kFindFirst,
+                    kFindNext,
+                    kExtractIcon };
     std::string routine;   // "seg6:0x4748"
     Op op = Op::kFindFirst;
     std::string path;      // the find pattern or ExtractIcon's path; empty for find-next

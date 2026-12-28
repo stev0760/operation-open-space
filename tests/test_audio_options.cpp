@@ -77,10 +77,7 @@ TEST_CASE("audio options: Options OK writes in the original's order") {
     OptionsValues v;
     v.complex = 4, v.braking = 1, v.enhance = 0, v.sound_volume = 73, v.sound_system = 2;
     v.quick = 0, v.detail_index = 1, v.zoom_index = 0, v.speed = 500;
-    const std::vector<IniWrite> want{{"Complex", "4"},     {"Braking", "1"}, {"Enhance", "0"},
-                                     {"SoundVolume", "73"}, {"SoundSystem", "2"},
-                                     {"Quick", "0"},       {"Detail", "2"},  {"Size", "2"},
-                                     {"SetSize", "2"},     {"FrameRateSet", "36"}};
+    const std::vector<IniWrite> want{{"Complex", "4"}, {"Braking", "1"}, {"Enhance", "0"}, {"SoundVolume", "73"}, {"SoundSystem", "2"}, {"Quick", "0"}, {"Detail", "2"}, {"Size", "2"}, {"SetSize", "2"}, {"FrameRateSet", "36"}};
     CHECK(options_ok_writes(v) == want);
 }
 
@@ -88,10 +85,7 @@ TEST_CASE("audio options: Audio OK writes in the original's order") {
     AudioValues v;
     v.stereo_effect = 3, v.fx_music = 40, v.music = 0, v.sound_fx = 1, v.voice_fx = 0;
     v.mix_index = 5, v.keep = 1, v.stereo_swap = 1;
-    const std::vector<IniWrite> want{{"StereoEffect", "3"}, {"FXMusic", "40"},
-                                     {"Music", "0"},        {"SoundFX", "1"},
-                                     {"VoiceFX", "0"},      {"MixChannels", "6"},
-                                     {"PurgeSound", "0"},   {"StereoSwap", "1"}};
+    const std::vector<IniWrite> want{{"StereoEffect", "3"}, {"FXMusic", "40"}, {"Music", "0"}, {"SoundFX", "1"}, {"VoiceFX", "0"}, {"MixChannels", "6"}, {"PurgeSound", "0"}, {"StereoSwap", "1"}};
     CHECK(audio_ok_writes(v) == want);
 }
 

@@ -33,7 +33,12 @@ using Bytes = std::vector<std::uint8_t>;
 // ---- a minimal JSON reader; strings stay UTF-8, numbers are integers
 
 struct Json {
-    enum Kind { Null, Bool, Num, Str, Arr, Obj } kind = Null;
+    enum Kind { Null,
+                Bool,
+                Num,
+                Str,
+                Arr,
+                Obj } kind = Null;
     long long num = 0;
     std::string str;
     std::vector<Json> arr;
@@ -306,7 +311,9 @@ TEST_CASE("isview text: UTF-8 output, cp1252 file names") {
     CHECK(utf8_from_utf16(u"tw-é €") == "tw-\xC3\xA9 \xE2\x82\xAC");
     CHECK(utf8_from_utf16(u"\U0001F600") == "\xF0\x9F\x98\x80");
     // unpaired surrogates
-    CHECK(utf8_from_utf16(std::u16string(1, char16_t(0xD800)) + u"a") == "\xEF\xBF\xBD" "a");
+    CHECK(utf8_from_utf16(std::u16string(1, char16_t(0xD800)) + u"a") ==
+          "\xEF\xBF\xBD"
+          "a");
     CHECK(utf8_from_utf16(std::u16string(1, char16_t(0xDC00))) == "\xEF\xBF\xBD");
 
     CHECK(cp1252_from_utf16(u"ENG_LANG.DLL") == std::string("ENG_LANG.DLL"));
@@ -488,8 +495,12 @@ TEST_CASE("isview dump: module helpers") {
 
     // names fold as GameFiles and the asset store fold them (is::fmt::fold_name)
     mods.push_back(ModuleInfo{});
-    mods[2].name = "\xC9" "CRAN.DLL";  // cp1252 E acute
-    CHECK(find_module(mods, "\xE9" "cran.dll") == &mods[2]);
+    mods[2].name =
+        "\xC9"
+        "CRAN.DLL";  // cp1252 E acute
+    CHECK(find_module(mods,
+                      "\xE9"
+                      "cran.dll") == &mods[2]);
     CHECK(find_module(mods, "ECRAN.DLL") == nullptr);
     CHECK(same_name("\x9A\x9C\x9E\xFF.wav", "\x8A\x8C\x8E\x9F.WAV"));
     CHECK_FALSE(same_name("\xDF.DLL", "SS.DLL"));

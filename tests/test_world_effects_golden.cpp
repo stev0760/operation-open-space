@@ -140,8 +140,8 @@ TEST_CASE("effects: the fireballs of slot 10 against the core-0001 death (golden
                 }
             }
         MESSAGE(shot << ": fireball " << cs.frame << " (side " << cl.side << ", source x " << cl.sx
-                        << ") at (" << b.x << ", " << b.y << "), " << b.miss << " of " << b.lit
-                        << " lit pixels differ");
+                     << ") at (" << b.x << ", " << b.y << "), " << b.miss << " of " << b.lit
+                     << " lit pixels differ");
         CHECK(b.lit > 500);
         CHECK(b.miss == 0);
     }

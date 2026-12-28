@@ -68,12 +68,16 @@ enum class Img : int {
 // keeps nothing [BYTES seg13:0x60c8-0x60e1], and a canvas that kept a share of a ship's sheet would
 // keep its bitmap and DC alive after the slot deleted it [DESIGN].
 inline constexpr std::array<Img, 8> kLentImages = {
-    Img::kIconStrip, Img::kLogoStrip, Img::kFragment,   Img::kIconOwn,
+    Img::kIconStrip, Img::kLogoStrip, Img::kFragment, Img::kIconOwn,
     Img::kShipSprite, Img::kDefSheet, Img::kVirusCells, Img::kHazardSheet};
 
 // A brush selected for a PatBlt or a ROP that uses the pattern.
 struct Brush {
-    enum class Kind { kNone, kSolid, kStock, kMetal, kChecker };
+    enum class Kind { kNone,
+                      kSolid,
+                      kStock,
+                      kMetal,
+                      kChecker };
     Kind kind = Kind::kNone;
     Colour colour = 0;  // kSolid: CreateSolidBrush(colour)
     int stock = 0;      // kStock: GetStockObject(stock): LTGRAY_BRUSH 1, NULL_BRUSH 5

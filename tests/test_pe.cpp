@@ -84,11 +84,15 @@ TEST_CASE("pe: module kinds") {
     const auto txt = bytes({'h', 'e', 'l', 'l', 'o'});
     CHECK(module_kind(txt.data(), txt.size()) == ModuleKind::kNone);
     std::vector<std::uint8_t> mz(0x80, 0);
-    mz[0] = 'M'; mz[1] = 'Z'; mz[0x3C] = 0x40;
+    mz[0] = 'M';
+    mz[1] = 'Z';
+    mz[0x3C] = 0x40;
     CHECK(module_kind(mz.data(), mz.size()) == ModuleKind::kNone);  // plain DOS program
-    mz[0x40] = 'N'; mz[0x41] = 'E';
+    mz[0x40] = 'N';
+    mz[0x41] = 'E';
     CHECK(module_kind(mz.data(), mz.size()) == ModuleKind::kNe);
-    mz[0x3C] = 0xFF; mz[0x3D] = 0xFF;  // e_lfanew past the end
+    mz[0x3C] = 0xFF;
+    mz[0x3D] = 0xFF;  // e_lfanew past the end
     CHECK(module_kind(mz.data(), mz.size()) == ModuleKind::kNone);
 }
 
@@ -164,9 +168,11 @@ TEST_CASE("pe: fixture programs list one RT_GROUP_ICON per icon") {
         MESSAGE("skipped: fixture drive not available (IS_FIXTURE_DIR)");
         return;
     }
-    struct Case { const char* path = nullptr; std::size_t icons = 0; };
-    const Case cases[] = {{"GAMES/ALPHA.EXE", 1}, {"GAMES/BRAVO.EXE", 1}, {"GAMES/CHARLIE.EXE", 1},
-                          {"TOOLS/DELTA.EXE", 1}, {"TOOLS/ECHO.EXE", 3},  {"DEEP/A/B/FOXTROT.EXE", 1}};
+    struct Case {
+        const char* path = nullptr;
+        std::size_t icons = 0;
+    };
+    const Case cases[] = {{"GAMES/ALPHA.EXE", 1}, {"GAMES/BRAVO.EXE", 1}, {"GAMES/CHARLIE.EXE", 1}, {"TOOLS/DELTA.EXE", 1}, {"TOOLS/ECHO.EXE", 3}, {"DEEP/A/B/FOXTROT.EXE", 1}};
     for (const Case& c : cases) {
         INFO(c.path);
         PeModule m = PeModule::load(dir / c.path);

@@ -6,10 +6,10 @@ using namespace is::fmt;
 
 TEST_CASE("NE resource table: integer and named entries, shifted offsets") {
     auto img = build_ne("TESTMOD", {
-        {RT16_STRING, 2, "", string_block({"a", "b"})},
-        {RT16_ACCELERATOR, 0, "MAINACCEL", {0x81, 0x41, 0, 0x10, 0}},
-        {4000, 60, "", std::vector<std::uint8_t>(40, 7)},
-    });
+                                       {RT16_STRING, 2, "", string_block({"a", "b"})},
+                                       {RT16_ACCELERATOR, 0, "MAINACCEL", {0x81, 0x41, 0, 0x10, 0}},
+                                       {4000, 60, "", std::vector<std::uint8_t>(40, 7)},
+                                   });
     NeModule m(img);
     CHECK(m.module_name() == "TESTMOD");
     CHECK(m.align_shift() == 4);

@@ -193,10 +193,20 @@ inline void erase_window(Blitter* out, int x, int y, int w, int h) {
 // One recorded call (RecordingBlitter). Unused fields stay 0.
 struct BlitCall {
     enum Op {
-        kBitBlt, kPatBlt, kStretchBlt, kStretchMode, kSelectBrush, kSetPixel, kFrameRect,
+        kBitBlt,
+        kPatBlt,
+        kStretchBlt,
+        kStretchMode,
+        kSelectBrush,
+        kSetPixel,
+        kFrameRect,
         // kCreatePen (x = style, w = width, rop = colour, pen = the new id),
         // kSelectPen (dst, pen), kDeletePen (pen), kMoveTo and kLineTo (dst, x, y).
-        kCreatePen, kSelectPen, kDeletePen, kMoveTo, kLineTo
+        kCreatePen,
+        kSelectPen,
+        kDeletePen,
+        kMoveTo,
+        kLineTo
     };
     Op op = kBitBlt;
     DcId dst = 0;
@@ -305,7 +315,10 @@ public:
     void delete_pen(PenId pen) override { calls.push_back(delete_pen_call(pen)); }
     void move_to(DcId dc, int x, int y) override { calls.push_back(move_to_call(dc, x, y)); }
     void line_to(DcId dc, int x, int y) override { calls.push_back(line_to_call(dc, x, y)); }
-    struct Pen { PenId id = 0; std::uint32_t colorref = 0; };
+    struct Pen {
+        PenId id = 0;
+        std::uint32_t colorref = 0;
+    };
     std::vector<Pen> pens;
 
     // What the resource calls were given, by id. `pixels` holds create_image_from's indices.
@@ -315,7 +328,11 @@ public:
     std::vector<Image> images;
     std::vector<DcId> deleted;  // delete_image's ids in call order
     // A solid brush's COLORREF; a pattern brush has colorref 0 and its eight rows.
-    struct Brush { BrushId id = 0; std::uint32_t colorref = 0; std::array<std::uint8_t, 8> rows{}; };
+    struct Brush {
+        BrushId id = 0;
+        std::uint32_t colorref = 0;
+        std::array<std::uint8_t, 8> rows{};
+    };
     std::vector<Brush> brushes;
     std::vector<BrushId> deleted_brushes;  // delete_brush's ids in call order
 

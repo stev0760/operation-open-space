@@ -827,16 +827,29 @@ TEST_CASE("assets: resource names fold like file names; messages name the type")
     no_font.push_back(0);
     const Bytes accel = {0x81, 0x70, 0x00, 0x09, 0x00};
     // RC stores names in upper case; a crafted module may not, so both sides fold
-    write(dir / path_from_cp1252("\xC9" "CRAN_LANG.DLL"),
-          build_ne("IN_DLOG", {{RT16_ACCELERATOR, 0, "\xC9" "CRAN", accel},
-                               {RT16_MENU, 0, "\x9A\x9C" "menu", make_menu("&Go", 7)},
+    write(dir / path_from_cp1252("\xC9"
+                                 "CRAN_LANG.DLL"),
+          build_ne("IN_DLOG", {{RT16_ACCELERATOR, 0,
+                                "\xC9"
+                                "CRAN",
+                                accel},
+                               {RT16_MENU, 0,
+                                "\x9A\x9C"
+                                "menu",
+                                make_menu("&Go", 7)},
                                {RT16_DIALOG, 322, "", no_font}}));
     write(dir / "IGRAPHIC.DLL", graphic_dll());
     AssetStore a(dir);
-    a.set_language("\xE9" "cran");  // e acute finds E acute
+    a.set_language(
+        "\xE9"
+        "cran");  // e acute finds E acute
     CHECK(a.language_dll().module_name() == "IN_DLOG");
-    CHECK(a.accelerators("\xE9" "cran").size() == 1);
-    CHECK(a.accelerators("\xC9" "CRAN").size() == 1);
+    CHECK(a.accelerators("\xE9"
+                         "cran")
+              .size() == 1);
+    CHECK(a.accelerators("\xC9"
+                         "CRAN")
+              .size() == 1);
     CHECK_THROWS_AS(a.accelerators("ECRAN"), NotFound);
     // clang-format off
     CHECK(a.menu("\x8A\x8C" "MENU").at(0).text == "&Go");
@@ -952,7 +965,7 @@ TEST_CASE("assets: the known-file table is consistent") {
     CHECK(known_name("eng_lang.dll"));
     CHECK_FALSE(known_name("FRA_LANG.DLL"));
     const KnownFile* inspace = find_known("inspace.exe", 310112,
-        "fcc51839146d312209ba4123043d8a874dd2418344401ceed2afbdc888fbb66f");
+                                          "fcc51839146d312209ba4123043d8a874dd2418344401ceed2afbdc888fbb66f");
     REQUIRE(inspace);
     CHECK(inspace->package == Package::kGame);
     CHECK(std::string(inspace->dist_name) == "INSPACE.ex_");
@@ -966,8 +979,9 @@ TEST_CASE("assets golden: the generated table equals original.sha256 and origina
     const fs::path repo = original_root();
     const fs::path manifest = repo.empty() ? fs::path() : repo / "original.sha256";
     if (manifest.empty() || !fs::is_regular_file(manifest)) {
-        MESSAGE("skipped: original.sha256 and original/game not found from IS_DIST_DIR, "
-                "IS_ASSETS_DIR or IS_ORIGINAL_DIR");
+        MESSAGE(
+            "skipped: original.sha256 and original/game not found from IS_DIST_DIR, "
+            "IS_ASSETS_DIR or IS_ORIGINAL_DIR");
         return;
     }
     using Row = std::tuple<int, std::string, std::uint32_t, std::string, std::string,
@@ -1009,7 +1023,7 @@ TEST_CASE("assets golden: the generated table equals original.sha256 and origina
     CHECK(want.size() == 166);
     for (const Row& r : want)
         CHECK_MESSAGE(have.count(r), "missing or stale row: " << std::get<1>(r)
-                                     << " (re-run tools/gen_known_files.py)");
+                                                              << " (re-run tools/gen_known_files.py)");
     for (const Row& r : have)
         CHECK_MESSAGE(want.count(r), "row not in the manifest: " << std::get<1>(r));
 }

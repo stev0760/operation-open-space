@@ -121,7 +121,8 @@ std::string hazard_page_text(Strings& s, const world::HazardClass& row, int weap
     // [BYTES seg17:0x7614-0x76e3]. A store of 2089 for class 11 at seg17:0x762e is overwritten on
     // every path below it [BYTES seg17:0x7627-0x766a].
     const int mass = row.mass;  // word +0x0a, signed
-    const int difficulty = mass > kVeryHardMass ? kVeryHard : mass > kHardMass ? kHard : kNotTooHard;
+    const int difficulty = mass > kVeryHardMass ? kVeryHard : mass > kHardMass ? kHard
+                                                                               : kNotTooHard;
     const std::int16_t name = world::add16(row.name_id, kPluralOffset);  // word +0x12 + 10000, a 16-bit add
     const int stationary = static_cast<std::int8_t>(row.stationary);    // sext8(byte +2)
     const int w = row.weapon;                                            // sext8(byte +3)

@@ -80,22 +80,22 @@ public:
 class FakeHost : public Host {
 public:
     std::map<int, std::string> strings = {
-        {2537, "WAVE %d MISSION BRIEFING"}, {2268, "PRESS 'ESC' TO START"}, {2316, "%#"},
-        {2515, "ICON"}, {12515, "ICONS"}, {2538, "SHIP IS"}, {12538, "SHIPS ARE"},
-        {3036, "WATCH OUT FOR THE %<%D%<%D%<%D%> IN THIS WAVE."},
-        {3037, "%# OUT TO GET YOU."}, {1189, "CONCENTRATE ON GETTING THE ICONS."},
-        {1190, "THIS DIRECTORY HAS FALLEN ILL WITH VIRUSES!"},
-        {1998, "THE ICONS HAVE BEEN INFECTED BY VIRUSES!"}, {10153, "Rocks"},
-        {10170, "Viruses"}, {797, " AND"}, {311, "GOOD"}, {590, "It's "},
-        {639, "Morning"}, {640, "Afternoon"}, {641, "Evening"}, {642, "Late"},
-        {645, "Welcome to Inner Space"}, {936, "Entering Drive "}, {523, "REALITY CHECK"},
-        {2522, "(%<this is you%>%<from %? team%>)"}, {2053, "YOU HAVE BEEN"},
-        {3035, "WAVE %d%N%s%NSCORE : %l%N%NCAPTURED: %#%NDESTROYED : %#%NCREDIT : %s "
-               "ICONS%NRESOURCES : %s ICONS"},
-        {12530, "Defenders"}, {246, "LOYAL"}, {247, "HELPFUL"}, {252, "UNFRIENDLY"},
-        {541, " TO "}, {542, " IN "}, {2528, "%S %? ALLIES AND"}, {2524, "%S %? ENEMIES. "},
-        {3023, "%<YOUR%>%<THIS%> SHIP IS %S."}, {716, "TOUGH"}, {717, "RESPECTABLE"},
-        {722, "DEFENSELESS"}, {709, "BEYOND REASON"}};
+        {2537, "WAVE %d MISSION BRIEFING"}, {2268, "PRESS 'ESC' TO START"}, {2316, "%#"}, {2515, "ICON"}, {12515, "ICONS"}, {2538, "SHIP IS"}, {12538, "SHIPS ARE"}, {3036, "WATCH OUT FOR THE %<%D%<%D%<%D%> IN THIS WAVE."}, {3037, "%# OUT TO GET YOU."}, {1189, "CONCENTRATE ON GETTING THE ICONS."}, {1190, "THIS DIRECTORY HAS FALLEN ILL WITH VIRUSES!"}, {1998, "THE ICONS HAVE BEEN INFECTED BY VIRUSES!"}, {10153, "Rocks"}, {10170, "Viruses"}, {797, " AND"}, {311, "GOOD"}, {590, "It's "}, {639, "Morning"}, {640, "Afternoon"}, {641, "Evening"}, {642, "Late"}, {645, "Welcome to Inner Space"}, {936, "Entering Drive "}, {523, "REALITY CHECK"}, {2522, "(%<this is you%>%<from %? team%>)"}, {2053, "YOU HAVE BEEN"}, {3035,
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          "WAVE %d%N%s%NSCORE : %l%N%NCAPTURED: %#%NDESTROYED : %#%NCREDIT : %s "
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          "ICONS%NRESOURCES : %s ICONS"},
+        {12530, "Defenders"},
+        {246, "LOYAL"},
+        {247, "HELPFUL"},
+        {252, "UNFRIENDLY"},
+        {541, " TO "},
+        {542, " IN "},
+        {2528, "%S %? ALLIES AND"},
+        {2524, "%S %? ENEMIES. "},
+        {3023, "%<YOUR%>%<THIS%> SHIP IS %S."},
+        {716, "TOUGH"},
+        {717, "RESPECTABLE"},
+        {722, "DEFENSELESS"},
+        {709, "BEYOND REASON"}};
     std::map<int, std::string> pages = {{300, "IF YOU CAPTURE AN ICON"}};
     std::vector<std::string> todos;
     std::vector<int> sounds;
@@ -828,9 +828,10 @@ TEST_CASE("briefing: the 3035 page text") {
     st.credit = 150;
     const std::string t = ship_page_text(h, 1, "D:\\GAMES\\", st, 717);
     // start-0001's page: 3035, two " \r\n" breaks and the sentence [ORACLE start-0001].
-    CHECK(t == "WAVE 1\r\nD:\\GAMES\\\r\nSCORE : 0\r\n\r\nCAPTURED: 0 ICONS\r\nDESTROYED : 0 "
-               "ICONS\r\nCREDIT : 1.50 ICONS\r\nRESOURCES : 0.0 ICONS \r\n \r\nYOUR SHIP IS "
-               "RESPECTABLE.");
+    CHECK(t ==
+          "WAVE 1\r\nD:\\GAMES\\\r\nSCORE : 0\r\n\r\nCAPTURED: 0 ICONS\r\nDESTROYED : 0 "
+          "ICONS\r\nCREDIT : 1.50 ICONS\r\nRESOURCES : 0.0 ICONS \r\n \r\nYOUR SHIP IS "
+          "RESPECTABLE.");
     st.credit = 105;
     st.resources = 5;
     const std::string u = ship_page_text(h, 2, "D:\\", st, 717);

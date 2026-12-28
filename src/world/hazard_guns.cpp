@@ -168,8 +168,9 @@ void fan_push_objects(UpdateCtx& c, World& w, int r, std::int32_t s) {
         const std::optional<VelocityStep> v = fan_object_push(s, d, dx, dy, O.mass);
         if (!v) {
             static LogOnce once;
-            guard_todo(once, "the FAN's push on an object of mass -199 ... -1 (a divide trap) is skipped "
-                             "[DESIGN ADR 0016 decision 4]",
+            guard_todo(once,
+                       "the FAN's push on an object of mass -199 ... -1 (a divide trap) is skipped "
+                       "[DESIGN ADR 0016 decision 4]",
                        "seg12:0x59c1");
             continue;
         }
@@ -208,8 +209,9 @@ void reseed_mark(UpdateCtx& c, DustMark& m) {
     const std::int16_t H = c.view.play_h;  // DGROUP:0x90ec
     if (W == 0 || H == 0) {
         static LogOnce once;
-        guard_todo(once, "a dust mark's reseed with no play area (a divide trap) is skipped "
-                         "[DESIGN ADR 0016 decision 4]",
+        guard_todo(once,
+                   "a dust mark's reseed with no play area (a divide trap) is skipped "
+                   "[DESIGN ADR 0016 decision 4]",
                    "seg12:0x5d06");
         return;
     }
@@ -276,8 +278,9 @@ void fan_dust(UpdateCtx& c, World& w, GunWords& gw, int r, std::int32_t s) {
     for (int k = 0; k < w.dust_mark_count; ++k) {
         if (k >= kDustMarks) {
             static LogOnce once;
-            guard_todo(once, "the dust marks past the five below DGROUP:0x6988 are skipped "
-                             "[DESIGN ADR 0016 decision 2]",
+            guard_todo(once,
+                       "the dust marks past the five below DGROUP:0x6988 are skipped "
+                       "[DESIGN ADR 0016 decision 2]",
                        "seg12:0x5d9b");
             break;
         }

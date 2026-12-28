@@ -109,10 +109,15 @@ std::string status_display(const std::string& raw);
 
 // seg6:0x5524's classification of DGROUP:0x6990 without its last character, by case-sensitive
 // ends-with, testing 760, then 739, then 736 [BYTES seg6:0x5524 seg6:0x55bd seg16:0x5f0e].
-enum class RowKind { kDirectory, kDemonsGate, kRace, kDuel };
+enum class RowKind { kDirectory,
+                     kDemonsGate,
+                     kRace,
+                     kDuel };
 RowKind classify(const std::string& dir, Strings& s);
 
-enum class EnterButton { kEnabled, kDisabled, kUnchanged };
+enum class EnterButton { kEnabled,
+                         kDisabled,
+                         kUnchanged };
 
 // The result of one seg6:0x5524 call.
 struct Selected {

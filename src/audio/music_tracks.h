@@ -71,7 +71,11 @@ std::uint32_t volume_dword(int v);
 
 // ISPACE.DLL DGROUP:0x2292 [BYTES ISPACE.DLL seg9:0x3a34 seg9:0x3a88 seg9:0x3ab3 seg9:0x3acd
 // seg9:0x3bd6].
-enum class State { kClosed = 0, kPlaying = 1, kPaused = 2, kSeeked = 3, kHardPaused = 4 };
+enum class State { kClosed = 0,
+                   kPlaying = 1,
+                   kPaused = 2,
+                   kSeeked = 3,
+                   kHardPaused = 4 };
 
 // The music side of the settings: `Music` (DGROUP:0x221e), the sound system (DGROUP:0x2280), Mm
 // and SndPath.

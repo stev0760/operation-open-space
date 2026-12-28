@@ -131,10 +131,7 @@ TEST_CASE("audio options win32: Audio Options #999 fills and OK") {
     SendMessageW(h, WM_COMMAND, MAKEWPARAM(aud::kOk, BN_CLICKED), 0);
     CHECK(d.ended());
     CHECK(d.result() == 1);
-    const std::vector<IniWrite> want{{"StereoEffect", "1"}, {"FXMusic", "31"},
-                                     {"Music", "1"},        {"SoundFX", "1"},
-                                     {"VoiceFX", "0"},      {"MixChannels", "3"},
-                                     {"PurgeSound", "0"},   {"StereoSwap", "1"}};
+    const std::vector<IniWrite> want{{"StereoEffect", "1"}, {"FXMusic", "31"}, {"Music", "1"}, {"SoundFX", "1"}, {"VoiceFX", "0"}, {"MixChannels", "3"}, {"PurgeSound", "0"}, {"StereoSwap", "1"}};
     CHECK(d.writes() == want);
     CHECK(r.ini.get_int(is::settings::kGameSection, "MixChannels", 0) == 3);
     CHECK(r.rereads.back().mix_channels == 3);
@@ -271,11 +268,7 @@ TEST_CASE("audio options win32: Options #100 fills, bars and OK") {
     SendDlgItemMessageW(h, opt::kSoundSystem, CB_SETCURSEL, 2, 0);
     SendMessageW(h, WM_COMMAND, MAKEWPARAM(opt::kOk, BN_CLICKED), 0);
     CHECK(d.ended());
-    const std::vector<IniWrite> want{{"Complex", "1"},      {"Braking", "0"},
-                                     {"Enhance", "1"},      {"SoundVolume", "79"},
-                                     {"SoundSystem", "2"},  {"Quick", "2"},
-                                     {"Detail", "3"},       {"Size", "1"},
-                                     {"SetSize", "1"},      {"FrameRateSet", "1200"}};
+    const std::vector<IniWrite> want{{"Complex", "1"}, {"Braking", "0"}, {"Enhance", "1"}, {"SoundVolume", "79"}, {"SoundSystem", "2"}, {"Quick", "2"}, {"Detail", "3"}, {"Size", "1"}, {"SetSize", "1"}, {"FrameRateSet", "1200"}};
     CHECK(d.writes() == want);
     CHECK(r.restarts == 0);  // Music stays 0 and the sound system stays non-zero
 }

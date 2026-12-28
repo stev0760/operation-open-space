@@ -55,25 +55,25 @@ void change_target(DefenderTable& t, const TargetChange& change, int k, int s, i
 
 std::int16_t Defender::word(int off) const {
     switch (off) {
-        case 0x00: return ox;
-        case 0x02: return oy;
-        case 0x04: return w04;
-        case 0x06: return w06;
-        case 0x08: return w08;
-        case 0x0a: return homing;
-        case 0x0c: return w0c;
-        case 0x0e: return w0e;
-        case 0x10: return w10;
-        case 0x12: return state;
-        case 0x14: return row;
-        case 0x16: return gain;
-        case 0x18: return owner_pool;
-        case 0x1a: return owner_rec;
-        case 0x1c: return target_pool;
-        case 0x1e: return target_rec;
-        case 0x20: return to_i16(spin_until);
-        case 0x22: return to_i16(spin_until >> 16);
-        default: break;
+    case 0x00: return ox;
+    case 0x02: return oy;
+    case 0x04: return w04;
+    case 0x06: return w06;
+    case 0x08: return w08;
+    case 0x0a: return homing;
+    case 0x0c: return w0c;
+    case 0x0e: return w0e;
+    case 0x10: return w10;
+    case 0x12: return state;
+    case 0x14: return row;
+    case 0x16: return gain;
+    case 0x18: return owner_pool;
+    case 0x1a: return owner_rec;
+    case 0x1c: return target_pool;
+    case 0x1e: return target_rec;
+    case 0x20: return to_i16(spin_until);
+    case 0x22: return to_i16(spin_until >> 16);
+    default: break;
     }
     // [DESIGN ADR 0016 decision 2]
     guard_todo(g_log_once.word, "a defender entry word outside the 0x24 bytes reads 0", "DGROUP:0x52ec");
@@ -83,27 +83,27 @@ std::int16_t Defender::word(int off) const {
 void Defender::set_word(int off, int v) {
     const std::int16_t x = lo16(v);
     switch (off) {
-        case 0x00: ox = x; return;
-        case 0x02: oy = x; return;
-        case 0x04: w04 = x; return;
-        case 0x06: w06 = x; return;
-        case 0x08: w08 = x; return;
-        case 0x0a: homing = x; return;
-        case 0x0c: w0c = x; return;
-        case 0x0e: w0e = x; return;
-        case 0x10: w10 = x; return;
-        case 0x12: state = x; return;
-        case 0x14: row = x; return;
-        case 0x16: gain = x; return;
-        case 0x18: owner_pool = x; return;
-        case 0x1a: owner_rec = x; return;
-        case 0x1c: target_pool = x; return;
-        case 0x1e: target_rec = x; return;
-        case 0x20: spin_until = (spin_until & 0xffff0000u) | static_cast<std::uint16_t>(x); return;
-        case 0x22:
-            spin_until = (spin_until & 0xffffu) | (static_cast<std::uint32_t>(static_cast<std::uint16_t>(x)) << 16);
-            return;
-        default: break;
+    case 0x00: ox = x; return;
+    case 0x02: oy = x; return;
+    case 0x04: w04 = x; return;
+    case 0x06: w06 = x; return;
+    case 0x08: w08 = x; return;
+    case 0x0a: homing = x; return;
+    case 0x0c: w0c = x; return;
+    case 0x0e: w0e = x; return;
+    case 0x10: w10 = x; return;
+    case 0x12: state = x; return;
+    case 0x14: row = x; return;
+    case 0x16: gain = x; return;
+    case 0x18: owner_pool = x; return;
+    case 0x1a: owner_rec = x; return;
+    case 0x1c: target_pool = x; return;
+    case 0x1e: target_rec = x; return;
+    case 0x20: spin_until = (spin_until & 0xffff0000u) | static_cast<std::uint16_t>(x); return;
+    case 0x22:
+        spin_until = (spin_until & 0xffffu) | (static_cast<std::uint32_t>(static_cast<std::uint16_t>(x)) << 16);
+        return;
+    default: break;
     }
     // [DESIGN ADR 0016 decision 2]
     guard_todo(g_log_once.word, "a defender entry word outside the 0x24 bytes reads 0", "DGROUP:0x52ec");
@@ -132,11 +132,11 @@ void DefenderHost::gate_exit(int pool, int rec) {
 std::int16_t defender_gain(int k) {
     // k / 8 as `cdq; and dx, 7; add ax, dx; sar ax, 3` (toward zero) [BYTES seg10:0x6ee-0x6f7]
     switch (idiv16(static_cast<std::int16_t>(k), 8)) {
-        case 0: return 0x11;  // [BYTES seg10:0x6b3]
-        case 1: return 0x0d;  // [BYTES seg10:0x70d]
-        case 2: return 0x0b;  // [BYTES seg10:0x719]
-        case 3: return 0x09;  // [BYTES seg10:0x725]
-        default: return 0;    // no store [BYTES seg10:0x707]
+    case 0: return 0x11;  // [BYTES seg10:0x6b3]
+    case 1: return 0x0d;  // [BYTES seg10:0x70d]
+    case 2: return 0x0b;  // [BYTES seg10:0x719]
+    case 3: return 0x09;  // [BYTES seg10:0x725]
+    default: return 0;    // no store [BYTES seg10:0x707]
     }
 }
 

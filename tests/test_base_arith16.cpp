@@ -27,8 +27,8 @@ using std::uint16_t;
 using std::uint32_t;
 using std::uint8_t;
 
-constexpr int32_t kWordEdges[] = {0,       1,       -1,       2,       -2,      3,       -3,     5,        -5,
-                                  7,       -7,      0x7ffe,   0x7fff,  -0x7fff, -0x8000, 0x8000, 0xffff,   0x10000,
+constexpr int32_t kWordEdges[] = {0, 1, -1, 2, -2, 3, -3, 5, -5,
+                                  7, -7, 0x7ffe, 0x7fff, -0x7fff, -0x8000, 0x8000, 0xffff, 0x10000,
                                   0x10001, -0x8001, -0x10000, INT_MAX, INT_MIN, INT_MIN + 1, 0x12345678, -0x12345678};
 
 // Every word, and a spread of 32-bit values: the edges and steps of a prime stride.

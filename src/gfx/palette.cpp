@@ -390,8 +390,10 @@ void PaletteManager::scale(PalHandle pal, int mode, int percent) {
                         : (from >= 0 && from < kSchemeRows ? schemes5_[from][k] : Rgb{});
             c.push_back({mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)});
         }
-        const int steps = m == 0 ? 8 : m == 1 ? 7 : 4;
-        int pos = m == 0 ? bs.ramp : m == 1 ? bs.grey : bs.top;
+        const int steps = m == 0 ? 8 : m == 1 ? 7
+                                              : 4;
+        int pos = m == 0 ? bs.ramp : m == 1 ? bs.grey
+                                            : bs.top;
         const int groups = m == 0 ? 9 : 4;
         for (int k = 0; k < groups; ++k) {
             int r = c[k].r, g = c[k].g, b = c[k].b;
@@ -409,7 +411,7 @@ void PaletteManager::scale(PalHandle pal, int mode, int percent) {
     }
     animate(pal);
     if (sl.kind == 1 && percent == 40) sl.blend_from[mode < 0 || mode > 2 ? 2 : mode] =
-        sl.blend_to[mode < 0 || mode > 2 ? 2 : mode];
+                                           sl.blend_to[mode < 0 || mode > 2 ? 2 : mode];
 }
 
 // The brightness of seg5:0x26a2's monotonic test: (R - R/4, G, B/2 + B/8), the root of the

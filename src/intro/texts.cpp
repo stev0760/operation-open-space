@@ -150,6 +150,7 @@ TitleLayout title_layout(int w, int h, int d, int c) {
     return t;
 }
 
-int title_offset(int h) { return h < 440 ? 40 : h < 500 ? 30 : 0; }
+int title_offset(int h) { return h < 440 ? 40 : h < 500 ? 30
+                                                        : 0; }
 
 }  // namespace is::intro

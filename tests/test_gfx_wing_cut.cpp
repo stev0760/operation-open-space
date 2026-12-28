@@ -346,9 +346,7 @@ TEST_CASE("wing cut golden: core-0006's SKY TALON at its second wing loss and af
         int heading = 0;
         bool piece = false;
     };
-    const Case cases[] = {{"sky-wing2-c0027.png", &one, 1, 12, false}, {"sky-wing2-c0029.png", &none, 3, 5, true},
-                          {"sky-wing2-c0031.png", &none, 3, 5, false}, {"v1-back-cell.png", &s, 0, 4, false},
-                          {"v2-back-cell.png", &s, 0, 11, false}};
+    const Case cases[] = {{"sky-wing2-c0027.png", &one, 1, 12, false}, {"sky-wing2-c0029.png", &none, 3, 5, true}, {"sky-wing2-c0031.png", &none, 3, 5, false}, {"v1-back-cell.png", &s, 0, 4, false}, {"v2-back-cell.png", &s, 0, 11, false}};
     for (const Case& c : cases) {
         const pngtest::Image crop = crop_of(od / "picture" / c.name, 0, 0, 128, 128);
         REQUIRE(crop.w == 128);
@@ -372,8 +370,8 @@ TEST_CASE("wing cut golden: core-0006's SKY TALON at its second wing loss and af
             g += '\n';
         }
         MESSAGE(std::string(c.name) << ": heading " << m.heading << ", flame box at (" << bx << ", " << by << "), " << diff
-                       << " pixels differ outside it (" << lit_diff << " lit in the port), " << m.outside
-                       << " oracle pixels lit outside the kept region");
+                                    << " pixels differ outside it (" << lit_diff << " lit in the port), " << m.outside
+                                    << " oracle pixels lit outside the kept region");
         if (std::getenv("IS_WING_DUMP")) MESSAGE(g);
         CHECK(lit_diff == 0);
         if (!c.piece) {

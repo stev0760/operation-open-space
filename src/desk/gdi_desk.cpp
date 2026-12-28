@@ -137,12 +137,15 @@ void GdiDesk::frame34(HDC d, int x, int y, int w, int h, int style) {
     COLORREF p1 = 0, p2 = 0;
     bool has2 = true;
     switch (style) {
-    case 0: p1 = RGB(0xc0, 0xc0, 0xc0); has2 = false; break;
+    case 0:
+        p1 = RGB(0xc0, 0xc0, 0xc0);
+        has2 = false;
+        break;
     case 1:
-    // clang-format off
+        // clang-format off
     case 2: p1 = 0; p2 = RGB(255, 255, 255); break;
     default: p1 = RGB(255, 255, 255); p2 = RGB(0x80, 0x80, 0x80); break;
-    // clang-format on
+        // clang-format on
     }
     auto poly = [&](COLORREF c, POINT a, POINT m, POINT z) {
         const platform::UniquePen p(CreatePen(PS_SOLID, 1, gfx::dc_colour(*gx, c)));

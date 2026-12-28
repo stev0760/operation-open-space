@@ -21,9 +21,11 @@ inline void put16(std::vector<std::uint8_t>& b, std::size_t at, std::uint16_t v)
 // MZ stub, NE header at 0x40, resource table at NE+0x40, alignment shift 4.
 inline std::vector<std::uint8_t> build_ne(const std::string& module, const std::vector<FakeRes>& res) {
     std::vector<std::uint8_t> b(0x80, 0);
-    b[0] = 'M'; b[1] = 'Z';
+    b[0] = 'M';
+    b[1] = 'Z';
     b[0x3C] = 0x40;
-    b[0x40] = 'N'; b[0x41] = 'E';
+    b[0x40] = 'N';
+    b[0x41] = 'E';
     const std::size_t ne = 0x40, rt = ne + 0x40;
     std::vector<std::uint8_t> t;
     put16(t, 0, 4);
@@ -54,8 +56,7 @@ inline std::vector<std::uint8_t> build_ne(const std::string& module, const std::
         put16(t, p + 8, static_cast<std::uint16_t>(offs[i] >> 4));
         put16(t, p + 10, static_cast<std::uint16_t>((res[i].data.size() + 15) >> 4));
         put16(t, p + 12, 0x30);
-        put16(t, p + 14, res[i].name.empty() ? static_cast<std::uint16_t>(0x8000 | res[i].id)
-                                             : static_cast<std::uint16_t>(name_off[i]));
+        put16(t, p + 14, res[i].name.empty() ? static_cast<std::uint16_t>(0x8000 | res[i].id) : static_cast<std::uint16_t>(name_off[i]));
         put16(t, p + 16, 0);
         put16(t, p + 18, 0);
         p += 20;

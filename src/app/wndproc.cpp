@@ -85,8 +85,7 @@ void resume_game() {
 void go_full_screen() {
     g.keys.full = 1;
     const LONG style = GetWindowLongW(g.main, GWL_STYLE);
-    SetWindowLongW(g.main, GWL_STYLE, static_cast<LONG>(static_cast<DWORD>(style) &
-                                                        shell::kFullScreenMask));
+    SetWindowLongW(g.main, GWL_STYLE, static_cast<LONG>(static_cast<DWORD>(style) & shell::kFullScreenMask));
     // Win32 caches the frame of a window; SWP_FRAMECHANGED applies the new style before the
     // move [DESIGN].
     SetWindowPos(g.main, nullptr, 0, 0, 0, 0,
@@ -697,7 +696,9 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         toggle_watch(smart_watch(), g.keys.sm_wnd, "IS_SMART", "seg13:0x638a", "seg13:0x6362");
         return 0;
     case kMsgDemo:
-    case kMsgPlay: log_todo("DEMO and PLAY", "seg2:0x86a"); return 0;  // [OPEN] (M3)
+    case kMsgPlay:
+        log_todo("DEMO and PLAY", "seg2:0x86a");
+        return 0;  // [OPEN] (M3)
     // seg2:0x4cf pushes only wParam; seg10:0x7480 reads a stale stack word as the flag
     // (sound.md "Wait or notify"); the port passes 1 [OPEN seg2:0x4cc].
     case kMsgMusic: is::sound::music(static_cast<int>(static_cast<short>(wparam)), 1); return 0;

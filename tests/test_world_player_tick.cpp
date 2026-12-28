@@ -464,8 +464,8 @@ TEST_CASE("player tick: the calls out in address order") {
     r.w.wave_event_pending = 1;
     r.g.wave_kind = 7;
     r.tick();
-    const std::vector<std::string> want = {"sprite",       "seg18:0x5cec", "seg12:0x515e", "seg4:0x59bc",
-                                           "seg8:0x9ab8",  "seg13:0x3302", "seg4:0x7e2a",  "seg4:0x83ae",
-                                           "seg8:0x9b4e",  "seg3:0x1d0a"};
+    const std::vector<std::string> want = {"sprite", "seg18:0x5cec", "seg12:0x515e", "seg4:0x59bc",
+                                           "seg8:0x9ab8", "seg13:0x3302", "seg4:0x7e2a", "seg4:0x83ae",
+                                           "seg8:0x9b4e", "seg3:0x1d0a"};
     CHECK(r.calls == want);
 }

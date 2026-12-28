@@ -50,7 +50,9 @@ public:
     void flame(int on, int ship) override { flames.emplace_back(on, ship); }
     void sound(int id, int pool, int rec, int mode) override { sounds.emplace_back(id, pool, rec, mode); }
     std::string lang(int id) override {
-        return id == 1033 ? "Uncloaking " : id == 1048 ? "Because I'm Low On Gas." : id == 1047 ? "Due To System Damage." : "";
+        return id == 1033 ? "Uncloaking " : id == 1048 ? "Because I'm Low On Gas."
+                                        : id == 1047   ? "Due To System Damage."
+                                                       : "";
     }
     std::string pilot() override { return "PILOT"; }
     void strategy_line(const std::string& t) override { line = t; }

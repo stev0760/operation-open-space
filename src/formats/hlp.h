@@ -78,7 +78,10 @@ struct HlpFont {
     bool italic() const { return attributes & 2; }
 };
 
-enum class HlpLinkKind : std::uint8_t { kJump, kPopup, kMacro, kExternal };
+enum class HlpLinkKind : std::uint8_t { kJump,
+                                        kPopup,
+                                        kMacro,
+                                        kExternal };
 
 struct HlpLink {
     HlpLinkKind kind = HlpLinkKind::kJump;
@@ -86,7 +89,11 @@ struct HlpLink {
     std::optional<std::uint32_t> hash;
 };
 
-enum class HlpRunKind : std::uint8_t { kText, kTab, kBreak, kImage, kEmbed };
+enum class HlpRunKind : std::uint8_t { kText,
+                                       kTab,
+                                       kBreak,
+                                       kImage,
+                                       kEmbed };
 
 // A piece of paragraph content. `link` indexes HlpTopic::link_table, -1 for none.
 struct HlpRun {
@@ -97,7 +104,9 @@ struct HlpRun {
     char align = 0;    // images: 'c' inline (0x86), 'l' left (0x87), 'r' right (0x88)
 };
 
-enum class HlpAlign : std::uint8_t { kLeft, kRight, kCenter };
+enum class HlpAlign : std::uint8_t { kLeft,
+                                     kRight,
+                                     kCenter };
 
 struct HlpParagraph {
     std::vector<HlpRun> runs;

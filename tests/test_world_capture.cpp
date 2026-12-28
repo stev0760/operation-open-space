@@ -49,9 +49,11 @@ public:
     void play(int id) override { plays.push_back(id); }
     void message(int ship, int pool, int rec, int code) override { msgs.push_back({ship, pool, rec, code}); }
     std::string lang(int id) override {
-        return id == 1700 ? "Out Of Control. That" : id == 1701 ? "Icon Didn't Taste So Good!" : "";
+        return id == 1700 ? "Out Of Control. That" : id == 1701 ? "Icon Didn't Taste So Good!"
+                                                                : "";
     }
-    std::int16_t weapon_word(const World&, int, int off) override { return off == ww::kTumbles ? tumbles : off == ww::kEnd ? end_kind : 0; }
+    std::int16_t weapon_word(const World&, int, int off) override { return off == ww::kTumbles ? tumbles : off == ww::kEnd ? end_kind
+                                                                                                                           : 0; }
 };
 
 class RecCollideHost : public CollideHost {

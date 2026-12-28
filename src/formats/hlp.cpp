@@ -842,7 +842,8 @@ void take_picture(const Bytes& ld1, std::uint8_t cmd, HlpTopic& topic, DisplaySt
     const std::int32_t psize = ci32(ld1, st.p);
     if (ptype == 0x22) cu16(ld1, st.p);
     const std::size_t start = st.p;
-    const char align = cmd == 0x86 ? 'c' : cmd == 0x87 ? 'l' : 'r';
+    const char align = cmd == 0x86 ? 'c' : cmd == 0x87 ? 'l'
+                                                       : 'r';
     if (ptype == 3 || ptype == 0x22) {
         if (u16(ld1, st.p) == 0) {
             const std::string name = "bm" + std::to_string(u16(ld1, st.p + 2));
@@ -853,13 +854,13 @@ void take_picture(const Bytes& ld1, std::uint8_t cmd, HlpTopic& topic, DisplaySt
         } else {
             add_run(st, cur, HlpRunKind::kEmbed, "embedded picture (not extracted)", align);
             errors.push_back("topic " + std::to_string(topic.index) +
-                              ": embedded picture not extracted");
+                             ": embedded picture not extracted");
         }
     } else if (ptype == 5) {
         add_run(st, cur, HlpRunKind::kEmbed, cstr(ld1, st.p + 6), align);
     } else {
         errors.push_back("topic " + std::to_string(topic.index) +
-                          ": unknown picture type " + hex(ptype));
+                         ": unknown picture type " + hex(ptype));
     }
     st.p = start + static_cast<std::size_t>(static_cast<std::int64_t>(psize));
 }

@@ -22,7 +22,10 @@ namespace {
 // LineTo from (x0, y0) to (x1, y1) for the axis-parallel lines of the frame: the end point is
 // left out [REF Win32 SDK LineTo].
 void line(Image& im, int x0, int y0, int x1, int y1, std::uint32_t c) {
-    const int dx = x1 > x0 ? 1 : x1 < x0 ? -1 : 0, dy = y1 > y0 ? 1 : y1 < y0 ? -1 : 0;
+    const int dx = x1 > x0 ? 1 : x1 < x0 ? -1
+                                         : 0,
+              dy = y1 > y0 ? 1 : y1 < y0 ? -1
+                                         : 0;
     for (int x = x0, y = y0; x != x1 || y != y1; x += dx, y += dy) im.set(x, y, c);
 }
 

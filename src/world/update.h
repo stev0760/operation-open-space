@@ -259,7 +259,11 @@ public:
     // install_flight_hooks); null in a test without one.
     World* world = nullptr;
 
-    UpdateHost() { forward_.u = this; capture_forward_.u = this; shot_forward_.u = this; }
+    UpdateHost() {
+        forward_.u = this;
+        capture_forward_.u = this;
+        shot_forward_.u = this;
+    }
     UpdateHost(const UpdateHost&) = delete;
     UpdateHost& operator=(const UpdateHost&) = delete;
 

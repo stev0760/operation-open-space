@@ -42,7 +42,10 @@ public:
     virtual ~CheatHost() = default;
     virtual shell::Rng& rng() = 0;                                            // seg5:0xdc
     // seg13:0xadbe(ship, kind, msg), the call-in (callin.h call_in); the result is ignored.
-    virtual std::int16_t call_in(int ship, int kind, int msg) { (void)ship, (void)kind, (void)msg; return 0; }
+    virtual std::int16_t call_in(int ship, int kind, int msg) {
+        (void)ship, (void)kind, (void)msg;
+        return 0;
+    }
     virtual void play(int id) { (void)id; }                                   // seg10:0x744c(id)
     virtual void sound(int id, int pool, int rec, int mode) { (void)id, (void)pool, (void)rec, (void)mode; }  // seg10:0x754a
     // seg3:0x6ec(recipient, pool, rec, code), the message dispatcher.

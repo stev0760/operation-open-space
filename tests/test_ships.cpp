@@ -61,7 +61,7 @@ std::vector<std::uint8_t> ship_bytes() {
 
 // The sum of one number field over every record.
 template <class Rec, class Field>
-long field_sum(const std::vector<Rec>& recs, Field Rec::*field) {
+long field_sum(const std::vector<Rec>& recs, Field Rec::* field) {
     long sum = 0;
     for (const auto& r : recs) sum += static_cast<long>(r.*field);
     return sum;

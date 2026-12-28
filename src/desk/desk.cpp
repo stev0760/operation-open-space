@@ -175,7 +175,8 @@ std::string Desk::monitor_text() {
         buf += briefing::desk_progress(header->data(), lang);
     }
     const int m = meal_;
-    const int food = m == 1 ? 235 : m == 2 ? 236 : 648;
+    const int food = m == 1 ? 235 : m == 2 ? 236
+                                           : 648;
     buf += format(host_.lang(3030), {m != 3 ? 1 : 0, m == 3 ? 1 : 0, m == 0 ? 1 : 0, m != 0 ? 1 : 0, food, name}, lang);
     // seg11:0x3fd4(buf, 1): the character after a '(' keeps its case [BYTES seg15:0x5765-0x576f
     // seg11:0x40d4-0x40da].

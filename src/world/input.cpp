@@ -198,7 +198,8 @@ KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, cons
         command(ctrl ? Command::kCtrlG : Command::kStrategyG);
         return KeyResult::kHandled;
     case 'S':  // seg11:0x7033: Ctrl+Alt, Ctrl, else the Strategy call [BYTES seg11:0x7033-0x7062]
-        command(ctrl && alt ? Command::kCtrlAltS : ctrl ? Command::kCtrlS : Command::kStrategyS);
+        command(ctrl && alt ? Command::kCtrlAltS : ctrl ? Command::kCtrlS
+                                                        : Command::kStrategyS);
         return KeyResult::kHandled;
     case 'W':  // seg11:0x7127: seg13:0x563c(ctrl, alt) for every modifier [BYTES seg11:0x7127-0x7130]
         if (key_links(w).watch)
@@ -363,8 +364,7 @@ std::int16_t cloak_toggle(SystemsCtx& c, int i) {
     } else {  // on [BYTES seg11:0x4d1c-0x4da0]
         if (s.special_health == 0) return 0;
         if (!action_player && s.special_health <= 40) return 0;     // jle 0x28 [BYTES seg11:0x4d3e]
-        set_ship_d(s, pw::kGuessX, static_cast<std::uint32_t>(static_cast<std::uint16_t>(o.x)) |
-                                     (static_cast<std::uint32_t>(static_cast<std::uint16_t>(o.y)) << 16));
+        set_ship_d(s, pw::kGuessX, static_cast<std::uint32_t>(static_cast<std::uint16_t>(o.x)) | (static_cast<std::uint32_t>(static_cast<std::uint16_t>(o.y)) << 16));
         s.guess_time.set(c.now);                                    // [BYTES seg11:0x4d6f-0x4d73]
         c.h.vanish_buffer(pool, i);
         s.w2e = 2;
@@ -414,7 +414,7 @@ void strategy_notice(SystemsCtx& c, std::uint32_t ids) {
     };
     World& w = c.w;
     w.command_line = c.h.pilot() + ": " + cut(c.h.lang(static_cast<int>(ids >> 16))) +
-              cut(c.h.lang(static_cast<int>(ids & 0xffffu)));  // DGROUP:0x13d6 ": "
+                     cut(c.h.lang(static_cast<int>(ids & 0xffffu)));  // DGROUP:0x13d6 ": "
     w.command_line_changed = 1;  // [BYTES seg3:0x3397]
     w.w05c0 = c.now + 1200u;     // [BYTES seg3:0x339d-0x33a7]
     c.h.strategy_line(w.command_line);  // seg7:0x1f38 draws it only while PlayMode = 1 (M8) [BYTES seg7:0x1f45]

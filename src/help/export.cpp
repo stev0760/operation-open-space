@@ -52,11 +52,9 @@ std::string esc(const std::string& s) {
 // _SYMBOL_MAP and _WINGDINGS_MAP; other symbols keep their cp1252 reading [DESIGN].
 std::u16string symbol_text(const std::string& s, bool wingdings) {
     static const std::map<std::uint8_t, char16_t> kSymbol = {
-        {0xB7, 0x2022}, {0xAE, 0x2192}, {0xAC, 0x2190}, {0xAD, 0x2191}, {0xAF, 0x2193},
-        {0xD7, 0x22C5}, {0xB0, 0x00B0}, {0xB4, 0x00D7}, {0xA5, 0x221E}};
+        {0xB7, 0x2022}, {0xAE, 0x2192}, {0xAC, 0x2190}, {0xAD, 0x2191}, {0xAF, 0x2193}, {0xD7, 0x22C5}, {0xB0, 0x00B0}, {0xB4, 0x00D7}, {0xA5, 0x221E}};
     static const std::map<std::uint8_t, char16_t> kWingdings = {
-        {0x9F, 0x2022}, {0x6C, 0x25CF}, {0x6E, 0x25A0}, {0xA7, 0x25AA},
-        {0xD8, 0x27A2}, {0xE8, 0x2794}, {0xFC, 0x2714}, {0x4A, 0x263A}};
+        {0x9F, 0x2022}, {0x6C, 0x25CF}, {0x6E, 0x25A0}, {0xA7, 0x25AA}, {0xD8, 0x27A2}, {0xE8, 0x2794}, {0xFC, 0x2714}, {0x4A, 0x263A}};
     const auto& table = wingdings ? kWingdings : kSymbol;
     std::u16string out;
     const std::u16string plain = fmt::cp1252_to_utf16(s);
@@ -189,8 +187,9 @@ std::string HtmlManual::display_title(const HlpTopic& t) const {
 }
 
 std::string HtmlManual::page_head(const std::string& title) const {
-    std::string h = "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n"
-                    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>";
+    std::string h =
+        "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>";
     h += esc(title);
     const std::string file_title = utf8(hf_.system().title);
     if (!file_title.empty() && file_title != title) h += " - " + esc(file_title);
@@ -312,7 +311,8 @@ std::string HtmlManual::runs_html(const HlpTopic& t, const HlpParagraph& p) cons
             case HlpRunKind::kImage: {
                 close_font();
                 const auto it = hf_.pictures().find(r.text);
-                const char* cls = r.align == 'l' ? "il" : r.align == 'r' ? "ir" : "ic";
+                const char* cls = r.align == 'l' ? "il" : r.align == 'r' ? "ir"
+                                                                         : "ic";
                 if (it != hf_.pictures().end() && !it->second.to_bmp().empty())
                     h += std::string("<img class=\"") + cls + "\" src=\"" + r.text + ".png\" width=\"" +
                          std::to_string(it->second.width) + "\" height=\"" + std::to_string(it->second.height) +
@@ -470,9 +470,13 @@ std::string HtmlManual::stylesheet() const {
     std::string c =
         "/* The help file's fonts and colours. Written by Inner Space from the help file. */\n"
         ":root { color-scheme: light; }\n"
-        "body { margin: 0; background: " + scroll_bg + "; color: #000000;"
+        "body { margin: 0; background: " +
+        scroll_bg +
+        "; color: #000000;"
         " font: 10pt \"MS Sans Serif\", \"Microsoft Sans Serif\", Arial, sans-serif; }\n"
-        ".top { position: sticky; top: 0; z-index: 1; background: " + nsr_bg + "; }\n"
+        ".top { position: sticky; top: 0; z-index: 1; background: " +
+        nsr_bg +
+        "; }\n"
         ".bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: #c0c0c0;"
         " border-bottom: 1px solid #808080; }\n"
         ".btn { font: 9pt \"MS Sans Serif\", \"Microsoft Sans Serif\", Arial, sans-serif; color: #000000;"
@@ -480,7 +484,9 @@ std::string HtmlManual::stylesheet() const {
         " border: 2px outset #ffffff; }\n"
         ".btn:active { border-style: inset; }\n"
         ".btn.off { color: #808080; }\n"
-        ".nsr { padding: 4px 8px; border-bottom: 1px solid #000000; background: " + nsr_bg + "; }\n"
+        ".nsr { padding: 4px 8px; border-bottom: 1px solid #000000; background: " +
+        nsr_bg +
+        "; }\n"
         ".sr { display: block; padding: 4px 8px 16px; }\n"
         ".p { margin: 0; white-space: pre-wrap; tab-size: 36pt; -moz-tab-size: 36pt; }\n"
         ".tab { display: inline-block; box-sizing: border-box; padding-right: 0.3em;"

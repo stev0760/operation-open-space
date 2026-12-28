@@ -324,7 +324,7 @@ int Briefing::routine(shell::GameState& s, int p, int init) {
 
 int page_resource(int kind, int meal, int ship_page) {
     switch (kind) {
-    // clang-format off
+        // clang-format off
     case 2: case 8: case 9: case 11: case 12: case 16: case 402: return 0;  // [BYTES seg17:0x313a]
     // clang-format on
     default: break;

@@ -61,9 +61,7 @@ using V = std::vector<std::string>;
 
 TEST_CASE("music: the track table of sound.md") {
     // Track: file, start, length (100 ms) [BYTES ISPACE.DLL DGROUP:0xaa8 DGROUP:0xac0 DGROUP:0xad8]
-    const int expect[12][3] = {{2, 0, 1810},    {0, 45, 1495},   {0, 1700, 1170}, {1, 0, 290},
-                               {1, 340, 2550},  {2, 2000, 166},  {3, 190, 2030},  {0, 2870, 50},
-                               {0, 2920, 90},   {3, 0, 89},      {3, 89, 101},    {2, 1810, 190}};
+    const int expect[12][3] = {{2, 0, 1810}, {0, 45, 1495}, {0, 1700, 1170}, {1, 0, 290}, {1, 340, 2550}, {2, 2000, 166}, {3, 190, 2030}, {0, 2870, 50}, {0, 2920, 90}, {3, 0, 89}, {3, 89, 101}, {2, 1810, 190}};
     for (int t = 0; t < 12; ++t) {
         CAPTURE(t);
         CHECK(m::kTracks[t].file == expect[t][0]);

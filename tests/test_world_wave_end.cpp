@@ -310,8 +310,7 @@ TEST_CASE("seg12:0x26a4 for every allocated record of pools 0 to 14, where a wav
     w.pools.create_inner_demon_pools();
     w.pools.set_allocated(15, 1);  // a record above the loop's last pool [BYTES seg10:0x292]
     free_wave_buffers(w, host);
-    CHECK(host.freed == std::vector<std::pair<int, int>>{{kPoolIcons, 0}, {kPoolIcons, 1}, {kPoolShips, 0},
-                                                         {kPoolShips, 1}, {kPoolShips, 2}});
+    CHECK(host.freed == std::vector<std::pair<int, int>>{{kPoolIcons, 0}, {kPoolIcons, 1}, {kPoolShips, 0}, {kPoolShips, 1}, {kPoolShips, 2}});
     // A count above the pool's block stops at the block.
     REQUIRE(w.pools.records(kPoolIcons) > 0);
     host.freed.clear();

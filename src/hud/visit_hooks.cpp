@@ -335,9 +335,7 @@ std::unique_ptr<world::VisitHost> make_visit_host() { return std::make_unique<Pr
 std::unique_ptr<desk::Host> make_visit_desk_host() { return std::make_unique<VisitDeskHost>(); }
 
 desk::GdiDesk make_visit_desk_canvas() {
-    return desk::GdiDesk([] { return g.gfx.get(); }, visit_todo, [](const std::string& n) {
-        return g.desk->ships ? g.desk->ships(n) : std::optional<desk::ShipArt>{};
-    });
+    return desk::GdiDesk([] { return g.gfx.get(); }, visit_todo, [](const std::string& n) { return g.desk->ships ? g.desk->ships(n) : std::optional<desk::ShipArt>{}; });
 }
 
 // State 6's hooks: the frame (seg7:0x18f's seg16:0xcfe(0), one per scheduler frame at every
@@ -351,8 +349,7 @@ void install_visit(app::App& app) {
     visit.screen = std::make_unique<VisitGdi>([] { return g.gfx.get(); }, [] { return hud_screen().canvas.get(); },
                                               visit_status, [] {
                                                   const world::World& w = world::current();
-                                                  return world::slot_image(w, world::kShipImageSlotBase + w.player);
-                                              });
+                                                  return world::slot_image(w, world::kShipImageSlotBase + w.player); });
     visit.screen->lang = lang_text;
     visit.screen->limited = [] { return g.edition.edition == 0; };
     // seg10:0x9526 for the landing scene (ISPACE.DLL ordinal 32, src/desk/scene_gdi.h).

@@ -410,8 +410,10 @@ TEST_CASE("seg4:0x83ae: the hunters' guess at a cloaked ship, wrapped once") {
     is::shell::Rng mirror = r.rng;
     int x = mirror.rand() % 4000 + 100 - 2000;
     int y = mirror.rand() % 4000 + 25000 - 2000;
-    if (x < 0) x += 25600; else if (x > 25600) x -= 25600;
-    if (y < 0) y += 25600; else if (y > 25600) y -= 25600;
+    if (x < 0) x += 25600;
+    else if (x > 25600) x -= 25600;
+    if (y < 0) y += 25600;
+    else if (y > 25600) y -= 25600;
     cloak_guess(r.c);
     CHECK(T.guess_x() == x);
     CHECK(T.guess_y() == y);

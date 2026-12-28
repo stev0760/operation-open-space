@@ -82,7 +82,12 @@ Bytes sample(std::uint32_t signature = FixedFileInfo::kSignature,
 // ---- a minimal JSON reader for isre's output; strings decode to UTF-16
 
 struct Json {
-    enum Kind { Null, Bool, Num, Str, Arr, Obj } kind = Null;
+    enum Kind { Null,
+                Bool,
+                Num,
+                Str,
+                Arr,
+                Obj } kind = Null;
     double num = 0;
     std::u16string str;
     std::vector<Json> arr;
@@ -143,20 +148,24 @@ private:
                 if (i_ >= s_.size()) fail();
                 const char e = s_[i_++];
                 switch (e) {
-                    case 'n': out.push_back(u'\n'); break;
-                    case 'r': out.push_back(u'\r'); break;
-                    case 't': out.push_back(u'\t'); break;
-                    case 'b': out.push_back(u'\b'); break;
-                    case 'f': out.push_back(u'\f'); break;
-                    case 'u': out.push_back(static_cast<char16_t>(hex4())); break;
-                    default: out.push_back(static_cast<char16_t>(e));
+                case 'n': out.push_back(u'\n'); break;
+                case 'r': out.push_back(u'\r'); break;
+                case 't': out.push_back(u'\t'); break;
+                case 'b': out.push_back(u'\b'); break;
+                case 'f': out.push_back(u'\f'); break;
+                case 'u': out.push_back(static_cast<char16_t>(hex4())); break;
+                default: out.push_back(static_cast<char16_t>(e));
                 }
                 continue;
             }
             // UTF-8 to UTF-16
-            const int len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+            const int len = c < 0x80 ? 1 : c < 0xE0 ? 2
+                                       : c < 0xF0   ? 3
+                                                    : 4;
             if (i_ + static_cast<std::size_t>(len) > s_.size()) fail();
-            char32_t cp = len == 1 ? c : len == 2 ? (c & 0x1F) : len == 3 ? (c & 0x0F) : (c & 0x07);
+            char32_t cp = len == 1 ? c : len == 2 ? (c & 0x1F)
+                                     : len == 3   ? (c & 0x0F)
+                                                  : (c & 0x07);
             for (int k = 1; k < len; ++k) cp = (cp << 6) | (static_cast<unsigned char>(s_[++i_]) & 0x3F);
             ++i_;
             if (cp >= 0x10000) {

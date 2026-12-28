@@ -983,7 +983,7 @@ std::int16_t estimate_score(PilotCtx& c, int pool, int rec, int /*a*/) {
         sc = add16(sc, v);
         if (pool == 12 && approach > 0x4b && facing > 0x4b) sc = add16(sc, add16(base, 10));
         bool close_in = approach > 0x69 || facing > 0x69 || (approach > 0x50 && facing > 0x50) ||
-                    (approach > 0x37 && facing > 0x37 && O.capturable == 1);
+                        (approach > 0x37 && facing > 0x37 && O.capturable == 1);
         if (close_in && d < 0x168) {
             c.pg.capture_gate = 1;
             if (O.capturable == 1) sc = add16(sc, add16(lo16(div32(approach, 3)), lo16(div32(facing, 5))));

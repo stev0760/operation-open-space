@@ -16,7 +16,8 @@
 namespace is::fmt {
 
 // The Win32 type ids equal the Win16 ones (formats/ne.h RT16_*). [REF Win32 SDK winuser.h]
-enum : std::uint16_t { RTPE_ICON = 3, RTPE_GROUP_ICON = 14 };
+enum : std::uint16_t { RTPE_ICON = 3,
+                       RTPE_GROUP_ICON = 14 };
 
 struct PeSection {
     std::string name;  // up to 8 bytes, NULs stripped
@@ -79,7 +80,9 @@ private:
 
 // The signature at the MZ header's e_lfanew: "NE" or "PE\0\0"; kNone for anything else,
 // including a file too short to hold one. Never throws.
-enum class ModuleKind { kNone, kNe, kPe };
+enum class ModuleKind { kNone,
+                        kNe,
+                        kPe };
 ModuleKind module_kind(const std::uint8_t* p, std::size_t n);
 
 }  // namespace is::fmt

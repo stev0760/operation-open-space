@@ -208,7 +208,7 @@ void move_smoke(SmokeCtx& c) {
                 if (c.player_redraw && rec_ok(c.pools, c.ship_pool, c.player)) {
                     const ObjectRecord& pl = c.pools.rec(c.ship_pool, c.player);
                     const Rect16 grown = rect16(pl.scr_x - pc.p, pl.scr_y - pc.p, pl.scr_x + pl.size + pc.p,
-                                               pl.scr_y + pl.size + pc.p);
+                                                pl.scr_y + pl.size + pc.p);
                     if (pt_in_rect(grown, r.sx, r.sy)) *c.player_redraw = 1;
                 }
             }

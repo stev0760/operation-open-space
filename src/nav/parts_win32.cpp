@@ -110,7 +110,8 @@ void EnterParts::install(const EnterHost& host) {
     };
     p.layout_boxes = [this](HWND nav, int cw, int ch) { place_boxes(nav, cw, ch, box_extent_); };
     p.show_box = [](HWND nav, int kind) {
-        show_boxes(nav, kind == 1 ? BoxKind::kRace : kind == 2 ? BoxKind::kDuel : BoxKind::kNone);
+        show_boxes(nav, kind == 1 ? BoxKind::kRace : kind == 2 ? BoxKind::kDuel
+                                                               : BoxKind::kNone);
     };
     p.enter = [this] { return enter_part(); };
     p.demo_pilot = [this](int arg) {

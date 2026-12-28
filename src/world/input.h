@@ -294,7 +294,9 @@ void strategy_notice(SystemsCtx& c, std::uint32_t ids);
 // (verified claim 10): the key switch's gate (the player's lock-out or `state`) and the WM_KEYUP
 // demo filter DGROUP:0x95bc != 0 come first; then nothing while PlayMode != 0; else the shield
 // toggle when the player has `has_shield` +0xe9, else the cloak toggle with `has_cloak` +0xe7.
-enum class CapsAction : std::uint8_t { kNone, kShield, kCloak };
+enum class CapsAction : std::uint8_t { kNone,
+                                       kShield,
+                                       kCloak };
 constexpr std::uint16_t kVkCapital = 0x14;
 CapsAction capslock_action(bool gated, std::int16_t demo, std::int16_t play_mode, std::uint8_t has_shield,
                            std::uint8_t has_cloak);

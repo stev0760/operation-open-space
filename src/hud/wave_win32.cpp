@@ -232,7 +232,7 @@ void visibility() {
     world::VisibilityHost vh;
     vh.hazard_class_id = [](int rec) -> std::int16_t {
         return rec >= 0 && rec < world::kPool8Max ? world::current().pool8[static_cast<std::size_t>(rec)].at(world::HazardEntryLayout::kClass)
-                                                 : std::int16_t{0};
+                                                  : std::int16_t{0};
     };
     // The discharge seg11:0x9fdc (world/lightning.h) [BYTES seg8:0x5049-0x505d].
     vh.lightning = [](int pool, int rec) {
@@ -536,9 +536,7 @@ void bind_icon_picture_links() {
     world::CollideLinks& cl = world::collide_links();
     cl.icon_crack = icon_crack;
     // The icon effects' images: slots 14 + i and 32 of WaveDrawing::images (hud/icon_images.h).
-    install_icon_images(world::current(), *wave_drawing().blit, wave_drawing().images,
-                        [] { return strip_dc(); }, icon_crack, [] { return wave_ready(); },
-                        [](const std::string& what, const char* address) { wave_todo_once(what, address); },
+    install_icon_images(world::current(), *wave_drawing().blit, wave_drawing().images, [] { return strip_dc(); }, icon_crack, [] { return wave_ready(); }, [](const std::string& what, const char* address) { wave_todo_once(what, address); },
                         [](world::DcId d) {  // seg9:0x5dae's new DC
                             WaveDrawing& wave = wave_drawing();
                             wave.draw.strip_dc = d;
@@ -620,7 +618,7 @@ void bind_hud_links() {
     k.fragment_parent = [](int f) {
         const auto& icons = world::current().fragment_icon;
         return f >= 0 && f < static_cast<int>(icons.size()) ? int{icons[static_cast<std::size_t>(f)]}
-                                                                         : -1;
+                                                            : -1;
     };
     k.radar = [] {
         WaveDrawing& wave = wave_drawing();

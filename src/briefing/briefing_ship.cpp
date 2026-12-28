@@ -143,7 +143,8 @@ namespace {
 // else 792 "LIKES" (signed `jge`).
 int relation_word(int v) {
     const auto x = static_cast<std::int16_t>(v);
-    return x < -80 ? 0x316 : x < 80 ? 0x317 : 0x318;
+    return x < -80 ? 0x316 : x < 80 ? 0x317
+                                    : 0x318;
 }
 }  // namespace
 
@@ -178,8 +179,10 @@ LabelLines other_ship_labels(Strings& s, const ShipStats& st) {
     const auto lang = [&s](int id) { return s.lang(id); };
     LabelLines l;
     const auto v = static_cast<std::int16_t>(st.view);
-    const int id = v < -80 ? 0x245 : v < 80 ? 0x246 : 0x247;  // 581 / 582 / 583
-    l.colour = v < -80 ? 0x020080FF : v < 80 ? 0x02D2D2D2 : 0x02FFAA00;
+    const int id = v < -80 ? 0x245 : v < 80 ? 0x246
+                                            : 0x247;  // 581 / 582 / 583
+    l.colour = v < -80 ? 0x020080FF : v < 80 ? 0x02D2D2D2
+                                             : 0x02FFAA00;
     l.line1 = lang_format(s.lang(0x9d9), {FArg(id)}, lang);  // 2521 "%S SHIP"
     l.line2 = lang_format(s.lang(0x9da), {FArg(0), FArg(1), FArg(st.team == st.player_team ? 1 : 0), FArg(0x20f), FArg(0x210)},
                           lang);  // 2522 with 527 "another" / 528 "your"
@@ -209,7 +212,8 @@ int Briefing::last_ship() const {
 // The ShipStats of DGROUP:0x9464; the player's when the program gave no ships' pages.
 const ShipStats& Briefing::page_ship() const {
     if (setup_.ships.empty()) return setup_.player;
-    const int k = ship_ < 0 ? 0 : ship_ > last_ship() ? last_ship() : ship_;
+    const int k = ship_ < 0 ? 0 : ship_ > last_ship() ? last_ship()
+                                                      : ship_;
     return setup_.ships[static_cast<std::size_t>(k)];
 }
 

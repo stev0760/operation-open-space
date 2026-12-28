@@ -54,8 +54,8 @@ int debris_start(DebrisTable& t, const ObjectRecord& so) {
 
 // DGROUP:0x66e: 128 sin and -128 cos of 22.5 degree steps, (x, y) per heading [BYTES DGROUP:0x66e].
 const std::array<std::int16_t, 32> kDebrisT128 = {
-    0,    -128, 48,   -110, 91,   -91,  110,  -48, 128,  0,   110,  48,   91,   91,   48,   110,
-    0,    128,  -48,  110,  -91,  91,   -110, 48,  -128, 0,   -110, -48,  -91,  -91,  -48,  -110};
+    0, -128, 48, -110, 91, -91, 110, -48, 128, 0, 110, 48, 91, 91, 48, 110,
+    0, 128, -48, 110, -91, 91, -110, 48, -128, 0, -110, -48, -91, -91, -48, -110};
 
 std::int16_t debris_reach(std::int16_t D, std::int16_t extent) {
     const std::int16_t a = shl16(idiv16(D, 2), 3);          // cwd; sub; sar 1; shl 3 [BYTES seg8:0x3414-0x341b]

@@ -92,7 +92,7 @@ std::vector<std::uint8_t> stretch_index(const std::vector<std::uint8_t>& src, in
             for (int sy = ay.first[static_cast<std::size_t>(y)]; sy <= ay.last[static_cast<std::size_t>(y)]; ++sy)
                 for (int sx = ax.first[static_cast<std::size_t>(x)]; sx <= ax.last[static_cast<std::size_t>(x)]; ++sx)
                     v = static_cast<std::uint8_t>(v | src[static_cast<std::size_t>(sy) * static_cast<std::size_t>(w) +
-                                                           static_cast<std::size_t>(sx)]);
+                                                          static_cast<std::size_t>(sx)]);
             dst[static_cast<std::size_t>(y) * static_cast<std::size_t>(W) + static_cast<std::size_t>(x)] = v;
         }
     return dst;
@@ -181,8 +181,8 @@ DcId rescale_image(Blitter& out, ImageSlotTable& images, int slot, DcId bitmap, 
     int pw = 0, ph = 0;
     const bool copied = out.read_index(src, px, pw, ph) && pw == w && ph == h;
     const DcId made = copied ? out.create_image_from(mw, mh,
-                                                      W > 0 && H > 0 ? stretch_index(px, w, h, W, H, stretch_mode)
-                                                                     : std::vector<std::uint8_t>(1, 0))
+                                                     W > 0 && H > 0 ? stretch_index(px, w, h, W, H, stretch_mode)
+                                                                    : std::vector<std::uint8_t>(1, 0))
                              : out.create_image(mw, mh);
     if (made == kDcNone) {
         // The port could not make the image (no surface): the slot keeps its picture [DESIGN].
@@ -488,7 +488,7 @@ void reload_images(World& w, RescaleHost& h, const RescalePass& pass) {
     if (pass.drawing)
         for (int i = 0; i < w.pools.allocated(0); ++i)
             pass.out->bit_blt(image_slot(*pass.images, 0xd), add16(mul16(lo16(i), 0x26), 6), 6, 0x20, 0x20,
-                         image_slot(*pass.images, kSlotIconBackup), shl16(lo16(i), 5), 0, kSrcCopy);
+                              image_slot(*pass.images, kSlotIconBackup), shl16(lo16(i), 5), 0, kSrcCopy);
     h.icon_overlays();  // seg9:0x94ba [BYTES seg10:0x9fb3]
     for (int i = 0; i < w.pools.allocated(0); ++i) h.icon_crack(i);  // [BYTES seg10:0x9fbf-0x9fd7]
 }

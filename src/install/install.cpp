@@ -420,10 +420,15 @@ std::vector<std::uint8_t> read_source(const fs::path& path, bool lz) {
 // ---- dialogs 1922 and 1774
 
 void write_difficulty(settings::IniFile& ini, int d, int sp) {
-    const int complex = d == 142 ? 0 : d == 143 ? 1 : d == 144 ? 2 : d == 145 ? 3 : 4;
+    const int complex = d == 142 ? 0 : d == 143 ? 1
+                                   : d == 144   ? 2
+                                   : d == 145   ? 3
+                                                : 4;
     ini.set_int(kGame, "Complex", complex);
     if (d == 142 || d == 143) ini.set(kGame, "Braking", "0");
-    const int rate = sp == 137 ? 20 : sp == 138 ? 36 : sp == 139 ? 54 : 72;
+    const int rate = sp == 137 ? 20 : sp == 138 ? 36
+                                  : sp == 139   ? 54
+                                                : 72;
     ini.set_int(kGame, "FrameRateSet", rate);
 }
 
@@ -884,7 +889,8 @@ void write_registration(Step& st, InstallRun& run, const fs::path& exe, settings
         // word is the game directory's letter - 0x40 (LocalPath in the original) [DESIGN].
         const char letter = st.game_text.empty() ? 0 : st.game_text[0];
         const int drive = static_cast<int>(static_cast<signed char>(
-                              ascii_upper(letter))) - 0x40;
+                              ascii_upper(letter))) -
+                          0x40;
         const std::vector<std::uint8_t> rec = install_record(run.rng, drive);
         if (!write_resource(exe, 5500, 110, rec, &why)) {
             st.log("#5500 110: " + why);
@@ -918,7 +924,8 @@ void report_outcome(Step& st, const InstallRun& run, Result& res) {
         ask(st.ui, text, kMbExclamation);
     }
     res.completed = st.percent == 100 && !run.record_failed;
-    const char* text = !res.completed ? kDoneCancelled : res.registered ? kDoneValid : kDoneDemo;
+    const char* text = !res.completed ? kDoneCancelled : res.registered ? kDoneValid
+                                                                        : kDoneDemo;
     if (st.ui.done) {
         const fs::path* readme = st.set.find("README.TXT");
         st.ui.done(text, readme ? *readme : fs::path());
@@ -940,8 +947,9 @@ Result run_install(const SourceSet& set, const fs::path& ini_path, const std::st
     check_installed_before(st, run);
     if (!run_first_phase(st)) return res;
     if (!set.new_install)
-        st.log("the set's INSTALL.EXE records name a previous install; the reinstall and demo "
-               "questions of seg2:0x46af are [OPEN]; installing as new");
+        st.log(
+            "the set's INSTALL.EXE records name a previous install; the reinstall and demo "
+            "questions of seg2:0x46af are [OPEN]; installing as new");
 
     run.c = initial_components(set);
     run.c.dir = default_dir;

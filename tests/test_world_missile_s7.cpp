@@ -471,8 +471,7 @@ TEST_CASE("launched: the launch sounds and lives by age of core-0009 [ORACLE cor
         CHECK(r.w.pools.in_use(6) == 0);
     }
     // The other launch sounds: 0x1c for 6 and 14, 0x02 for 9, 18, 19, 20, 0x4e for 12.
-    for (const std::pair<int, int> k : {std::pair<int, int>{6, 0x1c}, {14, 0x1c}, {9, 0x02}, {18, 0x02},
-                                        {19, 0x02}, {20, 0x02}, {12, 0x4e}}) {
+    for (const std::pair<int, int> k : {std::pair<int, int>{6, 0x1c}, {14, 0x1c}, {9, 0x02}, {18, 0x02}, {19, 0x02}, {20, 0x02}, {12, 0x4e}}) {
         CAPTURE(k.first);
         Rig r(k.first);
         weapon_system(r.c);

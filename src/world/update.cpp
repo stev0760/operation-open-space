@@ -84,8 +84,8 @@ struct FrameScope {
 };
 
 CollideCtx collide_ctx(UpdateHost& h, UpdateCtx& c, World& w) {
-    return CollideCtx{w,        c.flight.g,     h.collide_globals(), h.collide_host(),
-                      c.view,   h.visible_list(), c.flight.rng,      c.f.collider_pool,
+    return CollideCtx{w, c.flight.g, h.collide_globals(), h.collide_host(),
+                      c.view, h.visible_list(), c.flight.rng, c.f.collider_pool,
                       c.f.collider_rec, c.f.rock_heat};
 }
 
@@ -1030,8 +1030,8 @@ void pass_gate(UpdateCtx& c, World& w, const WaveGlobals& g, UpdateHost& h, Pool
     if (t == 0xffffu || tp >= kPoolCount || tr >= pools.records(tp)) return;
     // Ship byte +0xe8 (DGROUP:0x7178) [BYTES seg12:0x1dda seg12:0x1dff].
     const std::int8_t cloaked = tp == g.ship_pool && tr < kShipCount
-                                ? static_cast<std::int8_t>(c.flight.ships[static_cast<std::size_t>(tr)].cloaked)
-                                : std::int8_t{0};
+                                    ? static_cast<std::int8_t>(c.flight.ships[static_cast<std::size_t>(tr)].cloaked)
+                                    : std::int8_t{0};
     ObjectRecord& to = pools.rec(tp, tr);
     if (to.vanish_state != 0 && cloaked == 0) return;
     h.gate_passed(tp, tr);  // seg12:0x2288 [OPEN]

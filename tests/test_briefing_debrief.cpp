@@ -72,7 +72,8 @@ TEST_CASE("seg10:0xa332: %< groups join with \", \" and \" AND\", %# and %? pick
     CHECK(lang_format(lang(3004), {1, 4600L}, lang, 0xb) == "SCORE: 4600\r\n\r\n");
     // %S cuts a trailing caret pair at buf[len - 2], not a lone trailing caret (C076).
     const LangLookup carets = [](int id) {
-        return id == 1 ? std::string("Icon ^N") : id == 2 ? std::string("A^") : std::string("%S|%A|%V");
+        return id == 1 ? std::string("Icon ^N") : id == 2 ? std::string("A^")
+                                                          : std::string("%S|%A|%V");
     };
     CHECK(lang_format("%S|%A|%V", {1, 2, 1}, carets) == "Icon |A^|Icon ");
     CHECK(lang_format("%%^Pa%z", {}, lang) == "%a");

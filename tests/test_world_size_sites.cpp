@@ -58,9 +58,7 @@ namespace {
 class SizedBlitter : public RecordingBlitter {
 public:
     std::map<int, std::pair<int, int>> graphic = {
-        {170, {248, 52}}, {175, {196, 46}}, {200, {60, 90}}, {230, {160, 32}}, {360, {64, 32}},
-        {690, {23, 23}},  {691, {23, 23}},  {692, {23, 23}}, {270, {180, 36}}, {50, {774, 43}},
-        {210, {34, 34}},  {820, {68, 34}}};
+        {170, {248, 52}}, {175, {196, 46}}, {200, {60, 90}}, {230, {160, 32}}, {360, {64, 32}}, {690, {23, 23}}, {691, {23, 23}}, {692, {23, 23}}, {270, {180, 36}}, {50, {774, 43}}, {210, {34, 34}}, {820, {68, 34}}};
     std::map<std::string, std::pair<int, int>> bitmap = {
         {"OUT_SIGN", {52, 13}}, {"ROCKS", {774, 43}}, {"BW_BLOCKS", {34, 34}}, {"BW_MBLOCKS", {68, 34}}};
     DcId load_graphic(int id, int mode, int arg) override {
@@ -398,12 +396,14 @@ TEST_CASE("size sites: the gate images seg10:0x3ea2, OUT_SIGN and refresh_wave_g
         ImageSlotTable images{};
         WaveGraphics wg;
         build_gate_images(out, images, wg, size);
-        const WH gate = size == 0 ? WH{83, 23} : size == 1 ? WH{166, 46} : WH{332, 92};
+        const WH gate = size == 0 ? WH{83, 23} : size == 1 ? WH{166, 46}
+                                                           : WH{332, 92};
         CHECK(out.size_of(images[kSlotGate]) == gate);
         CHECK(out.size_of(images[kSlotGateMask]) == gate);
         CHECK(wg.gate_dc == images[kSlotGate]);
         // The flash's OUT_SIGN: frames of sprite_side(26) x sprite_side(13).
-        const WH sign = size == 0 ? WH{26, 6} : size == 1 ? WH{52, 13} : WH{104, 26};
+        const WH sign = size == 0 ? WH{26, 6} : size == 1 ? WH{52, 13}
+                                                          : WH{104, 26};
         CHECK(out.size_of(wg.out_sign) == sign);
         CHECK(wg.out_sign_level == size);
         // The frame-1 blits onto slot 1 came from the unscaled OUT_SIGN, before the rescale.
@@ -828,8 +828,8 @@ TEST_CASE("size sites: the port's TRANSFORMER and SKY TALON at Size 0, 1 and 2 a
             return rgb(static_cast<std::int16_t>(h0.index[static_cast<std::size_t>(g0 + y) * h0.w + d * (n0 + g0) + g0 + x]));
         });
         MESSAGE(std::string(sp.name) << ": Size 0 " << p0.w << " x " << p0.h << " (" << p0.lit << " px), Size 1 " << p1.w << " x "
-                        << p1.h << " (" << p1.lit << " px), Size 2 " << p2.w << " x " << p2.h << " (" << p2.lit
-                        << " px)");
+                                     << p1.h << " (" << p1.lit << " px), Size 2 " << p2.w << " x " << p2.h << " (" << p2.lit
+                                     << " px)");
         CHECK(p1.w == sp.box1.w);
         CHECK(p1.h == sp.box1.h);
         CHECK(p2.w == sp.box2.w);

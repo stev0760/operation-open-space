@@ -201,7 +201,10 @@ std::string object_name(const world::World& w, ActivityHost& h, int caps, int po
     }
     if (g == -1) g = name_gender(buf);  // seg3:0x19a4-0x19b5
     std::string article;                // [bp-0x34]
-    const int base = mode == 1 ? 0xa8c : mode == 2 ? 0xaa0 : mode == 6 ? 0xac8 : mode == 3 ? 0xab4 : 0;
+    const int base = mode == 1 ? 0xa8c : mode == 2 ? 0xaa0
+                                     : mode == 6   ? 0xac8
+                                     : mode == 3   ? 0xab4
+                                                   : 0;
     if (base != 0) h.load(base + v + g, article, 0x28);  // 2700 / 2720 / 2760 / 2740 + v + g
     if (caps != 0) {  // seg3:0x1a1d-0x1a75: one trailing space cut, a ... z upper-cased
         if (!buf.empty() && buf.back() == ' ') buf.pop_back();
@@ -424,8 +427,8 @@ void attack_reason(ActivityDraft& t) {
                 // seg3:0x2876-0x28ea]
                 t.load(0x457, t.reason);
                 std::string nm = t.goal_rec >= 0 && t.goal_rec < world::kIconRecords
-                                       ? t.w.icons[static_cast<std::size_t>(t.goal_rec)].name
-                                       : std::string();
+                                     ? t.w.icons[static_cast<std::size_t>(t.goal_rec)].name
+                                     : std::string();
                 const auto dot = nm.find('.');
                 if (dot != std::string::npos) nm.resize(dot);
                 t.reason += nm + "!";
@@ -487,7 +490,8 @@ void capture_or_leave_text(ActivityDraft& t) {
             } else if (t.order == 0x0e) {
                 t.reason = t.format(0x202, t.object_args(14, ship_w(t.ship, world::pw::kOrderRec), 5));  // 514 "Stealing From %D"
             } else if (t.goal_pool == 0xb) {
-                t.reason_id = team == 3 ? 0x1fe : team == 7 ? 0x444 : 0x1ff;  // 510 / 1092 / 511
+                t.reason_id = team == 3 ? 0x1fe : team == 7 ? 0x444
+                                                            : 0x1ff;  // 510 / 1092 / 511
             } else if (t.goal_pool == 6 && team == 7) {
                 t.reason_id = 0x200;  // 512
             } else if (t.goal_pool == 4 && t.ship.fuel < 300) {
@@ -515,7 +519,8 @@ void capture_or_leave_text(ActivityDraft& t) {
                 break;
             }
         }
-        t.reason_id = held ? 0x45e : t.viewer == 100 ? (!t.player_game ? 0x45f : 0x461) : 0x1dd;  // 1118 / 1119 / 1121 / 477
+        t.reason_id = held ? 0x45e : t.viewer == 100 ? (!t.player_game ? 0x45f : 0x461)
+                                                     : 0x1dd;  // 1118 / 1119 / 1121 / 477
     } else {
         // The arrest: 507 "Arresting You For " or 508 "Arresting %D For ", then the crime
         if (ship_w(t.ship, world::pw::kOrderRec) == t.viewer)

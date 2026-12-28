@@ -150,8 +150,12 @@ TEST_CASE("two Worlds: the words of the modules are each World's own") {
     SUBCASE("the relations at the wave start") {
         check_apart([](auto& w) -> auto& { return is::briefing::relations_snapshot(w); });
     }
-    SUBCASE("the design words") { check_apart([](auto& w) -> auto& { return design_store(w); }); }
-    SUBCASE("the wave's brushes") { check_apart([](auto& w) -> auto& { return wave_graphics(w); }); }
+    SUBCASE("the design words") {
+        check_apart([](auto& w) -> auto& { return design_store(w); });
+    }
+    SUBCASE("the wave's brushes") {
+        check_apart([](auto& w) -> auto& { return wave_graphics(w); });
+    }
     SUBCASE("the bolt") {
         check_apart([](auto& w) -> auto& { return bolt_state(w); },
                     [](BoltState& b) { b.pending = 1, b.flashed = 1, b.src_pool = 9, b.src_rec = 2, b.shape.branches.resize(3); },

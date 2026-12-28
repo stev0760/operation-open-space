@@ -69,11 +69,11 @@ void build_rocks(Blitter& out, ImageSlotTable& images, std::int16_t& small_rocks
 // [BYTES seg10:0x4bd9 seg10:0x4bcc seg10:0x4bbf seg10:0x4bb2 seg10:0x4ba5 seg10:0x4b98
 // seg10:0x4b8b seg10:0x4b7e seg10:0x4b71]: DGROUP:0x3b76 ... 0x3b86.
 const std::array<std::uint32_t, 10> kHeatColours = {
-    0,          0x0040407Fu, 0x0030307Fu, 0x002020B0u, 0x001020C0u,
+    0, 0x0040407Fu, 0x0030307Fu, 0x002020B0u, 0x001020C0u,
     0x000020D0u, 0x000030E0u, 0x000040EAu, 0x000060FFu, 0x000072FFu};
 // [BYTES seg10:0x4d4d seg10:0x4d5b seg10:0x4d69 seg10:0x4d77 seg10:0x4d84]: DGROUP:0x3b8a ...
 // 0x3b92 (plain RGB: 00007f, 007fc4, 00c4ff, 00ffff, ffffff as RRGGBB).
-const std::array<std::uint32_t, 6> kBeamColours = {0,           0x007F0000u, 0x00C47F00u,
+const std::array<std::uint32_t, 6> kBeamColours = {0, 0x007F0000u, 0x00C47F00u,
                                                    0x00FFC400u, 0x00FFFF00u, 0x00FFFFFFu};
 // [BYTES seg10:0x4fe5 seg10:0x4ff3 seg10:0x5001 seg10:0x500f seg10:0x501d]: DGROUP:0x3b60 ...
 // 0x3b68 (PALETTERGB 00ffff, 00d7e6, 00afcd, 0082a0, 006482 as RRGGBB).

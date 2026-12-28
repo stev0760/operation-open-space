@@ -75,8 +75,8 @@ struct Rig {
         env.open_text = [this](const std::filesystem::path& p) { opened.push_back(p); };
         ini.set(is::settings::kGameSection, "MainShip", "SKY TALON");
         ini.set(is::settings::kGameSection, "ThePlayer", "Your Name");
-        const char* teams[] = {"AVENGERS", "PREDATORS", "FUZZY ONES",   "PIRATES",
-                               "KNIGHTS",  "SPEED DEMONS", "RENEGADES", "ENFORCERS"};
+        const char* teams[] = {"AVENGERS", "PREDATORS", "FUZZY ONES", "PIRATES",
+                               "KNIGHTS", "SPEED DEMONS", "RENEGADES", "ENFORCERS"};
         for (int i = 0; i < 8; ++i) ini.set("Teams", "Team" + std::to_string(i + 1), teams[i]);
     }
 };
@@ -189,18 +189,20 @@ TEST_CASE("dialogs win32: the client sizes of dialogs-0001 and the documented co
         std::vector<int> ids;
     };
     std::vector<Expect> all;
-    all.push_back({std::make_unique<RestoreGame>(r.env, std::vector<std::string>{}), 315, 232,
-                   {1, 333, 332, 331, 329, 269, 330}});
+    all.push_back({std::make_unique<RestoreGame>(r.env, std::vector<std::string>{}), 315, 232, {1, 333, 332, 331, 329, 269, 330}});
     all.push_back({std::make_unique<NewGame>(r.env, false, std::vector<NewGame::Drive>{{'C', {}}}),
-                   297, 190, {1, 333, 322, 324, 325, 326, 330, 332}});
+                   297,
+                   190,
+                   {1, 333, 322, 324, 325, 326, 330, 332}});
     all.push_back({std::make_unique<NewGame>(r.env, true, std::vector<NewGame::Drive>{{'C', {}}}),
-                   297, 171, {1, 333, 324, 326, 330}});
+                   297,
+                   171,
+                   {1, 333, 324, 326, 330}});
     all.push_back({std::make_unique<ExitDialog>(r.env, kCmdExit), 339, 93, {1, 333, 593, 590, 591, 326}});
     all.push_back({std::make_unique<Benefits>(r.env, kCmdBenefits), 416, 414, {1, 2, 591, 800, 801}});
     all.push_back({std::make_unique<Benefits>(r.env, kCmdPlusPack), 516, 442, {1, 2, 591, 800, 801}});
     all.push_back({std::make_unique<Important>(r.env), 465, 401, {1, 2, 245, 247, 591, 989}});
-    all.push_back({std::make_unique<Order>(r.env), 453, 382,
-                   {1, 333, 694, 695, 700, 701, 704, 709, 710, 711, 712}});
+    all.push_back({std::make_unique<Order>(r.env), 453, 382, {1, 333, 694, 695, 700, 701, 704, 709, 710, 711, 712}});
     all.push_back({std::make_unique<SaveGame>(r.env, std::vector<std::string>{}), 270, 70, {1, 333, 332, 334}});
     for (Expect& e : all) {
         CAPTURE(e.d->template_id());
@@ -336,9 +338,7 @@ TEST_CASE("dialogs win32: New Game's fill, the limited refusal and the OK writes
     CHECK(d.ended());
     CHECK(d.result() == 1);
     // the writes of both OKs in order; Yes adds StratAsk = 1
-    const std::vector<IniWrite> once{{"MainShip", "TRANSFORMER"}, {"Drive", "D"},
-                                     {"Size", "1"},               {"SetSize", "1"},
-                                     {"ThePlayer", "Your Name"},  {"PlayMode", "1"}};
+    const std::vector<IniWrite> once{{"MainShip", "TRANSFORMER"}, {"Drive", "D"}, {"Size", "1"}, {"SetSize", "1"}, {"ThePlayer", "Your Name"}, {"PlayMode", "1"}};
     std::vector<IniWrite> expect = once;
     expect.insert(expect.end(), once.begin(), once.end());
     expect.push_back({"StratAsk", "1"});

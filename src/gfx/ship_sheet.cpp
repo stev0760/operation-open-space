@@ -13,10 +13,10 @@
 
 namespace is::gfx {
 
-const std::array<std::int16_t, 16> kSheetSin = {0,   196,  362,  473,  512,  473,  362,  196,
-                                                0,   -196, -362, -473, -512, -473, -362, -196};
-const std::array<std::int16_t, 16> kSheetCos = {-512, -473, -362, -196, 0,   196,  362,  473,
-                                                512,  473,  362,  196,  0,   -196, -362, -473};
+const std::array<std::int16_t, 16> kSheetSin = {0, 196, 362, 473, 512, 473, 362, 196,
+                                                0, -196, -362, -473, -512, -473, -362, -196};
+const std::array<std::int16_t, 16> kSheetCos = {-512, -473, -362, -196, 0, 196, 362, 473,
+                                                512, 473, 362, 196, 0, -196, -362, -473};
 
 namespace {
 
@@ -36,7 +36,8 @@ struct Buffers {
 
 int scheme_ramp_id(int scheme) {
     switch (scheme) {  // [BYTES ISPACE.DLL seg5:0x6f58]
-    case 0: case 0x10: return 2;
+    case 0:
+    case 0x10: return 2;
     case 1: return 5;
     case 2: return 0xd;
     case 3: return 6;
@@ -44,8 +45,10 @@ int scheme_ramp_id(int scheme) {
     case 5: return 7;
     case 6: return 0xc;
     case 7: return 8;
-    case 8: case 9: return 0;
-    case 10: case 11: return 4;
+    case 8:
+    case 9: return 0;
+    case 10:
+    case 11: return 4;
     case 0xd: return 10;
     case 0xe: return 0xb;
     case 0xf: return 3;
@@ -464,8 +467,10 @@ void fill_holes(const SheetMeasures& dim, Buffers& B) {
                 for (int x = 1; x < dim.S - 1; ++x) {
                     const std::size_t p = static_cast<std::size_t>(y) * dim.S + x;
                     if (I0[p] >= 0x1c || I1[p] >= 0x1c) continue;
-                    const int a = I0[p - 1] ? 1 : I1[p - 1] ? 2 : 0;
-                    const int b = I0[p + 1] ? 1 : I1[p + 1] ? 2 : 0;
+                    const int a = I0[p - 1] ? 1 : I1[p - 1] ? 2
+                                                            : 0;
+                    const int b = I0[p + 1] ? 1 : I1[p + 1] ? 2
+                                                            : 0;
                     if (!a || !b) continue;
                     auto& I = a == 1 ? I0 : I1;
                     I[p] = I[p - 1];

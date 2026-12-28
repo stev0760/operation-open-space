@@ -302,7 +302,7 @@ std::optional<std::filesystem::path> ini_named_game(const std::optional<std::fil
     try {
         const settings::IniLocation loc =
             settings::resolve_ini_location(ini, platform::exe_dir(), roaming_app_data(),
-                                       exe_game_dir());
+                                           exe_game_dir());
         std::error_code ec;
         if (!std::filesystem::exists(loc.path, ec)) return std::nullopt;
         const settings::IniFile f(loc.path);

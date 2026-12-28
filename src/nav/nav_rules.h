@@ -79,7 +79,9 @@ std::string drive_root(int drive_offset);
 // seg6:0x301a once it accepts the selection: state 1 is requested when DGROUP:0x91f8 = 0 or
 // DGROUP:0x92e4 != 0; otherwise DGROUP:0x1e74 = 0 and DGROUP:0x1e70 = now [BYTES seg6:0x3686
 // seg6:0x368c seg6:0x3693 seg6:0x369d seg6:0x36a0 seg6:0x36a5 seg6:0x36b2].
-enum class EnterAction { kRefused, kRequestWave, kArmDebriefing };
+enum class EnterAction { kRefused,
+                         kRequestWave,
+                         kArmDebriefing };
 EnterAction enter_action(bool armed, int wave, int restored);
 
 }  // namespace is::nav

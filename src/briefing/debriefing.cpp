@@ -181,7 +181,9 @@ std::string relations_paragraph(const DebriefRelations& r, const LangLookup& lan
     if (count == 0) return L(kStrNoChange);  // [BYTES seg9:0x87d2]
     const auto name = [&](int t) { return t >= 0 && t < 8 ? r.names[static_cast<std::size_t>(t)] : std::string(); };
     const auto verb = [&](std::int16_t d, std::int16_t v) {  // [BYTES seg9:0x86d6-0x8727 seg9:0x8778-0x87c1]
-        if (v != 0) return L(917) + (v == 2 ? L(918) : v > 2 ? L(919) : std::string()) + L(884);
+        if (v != 0) return L(917) + (v == 2 ? L(918) : v > 2 ? L(919)
+                                                             : std::string()) +
+                           L(884);
         return L(798) + (d < 0 ? L(878) : L(799)) + L(248);
     };
     std::string page = L(2514) + name(best_t[0]);  // seg9:0x95ba(2514), seg13:0x218a

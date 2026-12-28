@@ -308,7 +308,7 @@ TargetValidity ProgramWatchHost::validity() {  // seg3:0x0 on the World, as hud_
     v.state = [](int p, int r) {
         const world::Pools& pools = world::current().pools;
         return p >= 0 && p < world::kPoolCount && r >= 0 && r < pools.records(p) ? int{pools.rec(p, r).state}
-                                                                                     : 1;
+                                                                                 : 1;
     };
     v.held_by_ambulance = [](int r) { return r >= 0 && r < world::kShipCount ? int{world::current().ship(r).held_by_ambulance} : 0; };
     // The defender entry DGROUP:0x52ec + 0x24·r (world/defenders.h); past the 32 entries it

@@ -53,40 +53,42 @@ std::string cut_name_code(std::string name) {
 
 bool message_code_ported(int code) {
     switch (code) {
-    // clang-format off
+        // clang-format off
     case 7: case 8: case 9: case 132:
     case 10: case 11: case 12: case 13: case 72: case 82: case 83: case 84: case 85: case 86: case 91:
     case 94: case 111: case 112: case 0x75: case 0x76: case 0x77:
-    // clang-format on
-    // The contact codes
-    // clang-format off
+        // clang-format on
+        // The contact codes
+        // clang-format off
     case 0x19: case 0x1a: case 0x1b: case 0x1c: case 0x1d: case 0x1e:
     case 0x5f: case 0x60: case 0x61: case 0x62: case 0x63: case 0x89: case 0x8a:
     case 0x29: case 0x2a: case 0x2b: case 0x2d: case 0x2e: case 0x2f: case 0x3b: case 0x41: case 0x43:
     case 0x5c: case 0xbe: case 0x51: case 0x20: case 0x49: case 0x4a:
     case 0x44: case 0x45: case 0x46: case 0x5d: case 0x65: case 0x6e: case 0x72: case 0x86: case 0xb9: case 0xc0:
-    // clang-format on
-    // The pilots', the call-ins' and the shift's codes
-    // clang-format off
+        // clang-format on
+        // The pilots', the call-ins' and the shift's codes
+        // clang-format off
     case 0x17: case 0x1f: case 0x3c: case 0x3f: case 0x58: case 0x66: case 0x67: case 0x68: case 0x69:
     case 0x6a: case 0x6b: case 0x6c: case 0x6d: case 0x71: case 0xa4: case 0xb4: case 0xb5: case 0xb7:
     case 0xb8: case 0xbf:
-    // clang-format on
-    // The orders', the revenge's and the Enforcers' codes (world/pilot_orders.h)
-    // clang-format off
+        // clang-format on
+        // The orders', the revenge's and the Enforcers' codes (world/pilot_orders.h)
+        // clang-format off
     case 0x01: case 0x13: case 0x21: case 0x22: case 0x38: case 0x39: case 0x3e: case 0x47: case 0x4f:
     case 0x50: case 0x59: case 0x73: case 0x7f: case 0x80: case 0x81: case 0x83: case 0x88: case 0xaf:
     case 0xb0: case 0xb1: case 0xb2: case 0xb3:
-    // clang-format on
-    // The replies to the commands (world/commands.h)
-    // clang-format off
+        // clang-format on
+        // The replies to the commands (world/commands.h)
+        // clang-format off
     case 0x02: case 0x34: case 0x05: case 0x06: case 0x0e: case 0x0f: case 0x10: case 0x11: case 0x12:
     case 0x14: case 0x15: case 0x16: case 0x23: case 0x24: case 0x25: case 0x26: case 0x27: case 0x31:
     case 0x32: case 0x35: case 0x36: case 0x40: case 0x4b: case 0x4c: case 0x4d: case 0x4e: case 0x5a:
     case 0x64: case 0x74: case 0x82: case 0x8b: case 0xbc: case 0xbd:
     // clang-format on
     // The arrest's and the warrant's lines (world/pilot_orders.cpp, law.cpp)
-    case 0x3d: case 0x57: case 0xae:
+    case 0x3d:
+    case 0x57:
+    case 0xae:
         return true;
     default:
         // seg3:0x128f and 0x8d's seg3:0x1255; code 0 and codes above 0xc0 miss the
@@ -214,7 +216,9 @@ bool ship_status_message(const MessageCase& m) {
     case 91:   // case 90: string 687 [BYTES seg3:0x1078-0x1086]
     case 94:   // case 93: string 692 [BYTES seg3:0x109a-0x10a8]
     case 112:  // case 111: string 1064 [BYTES seg3:0x1089-0x1097]
-        m.format2(m.code == 91 ? 0x2af : m.code == 94 ? 0x2b4 : 0x428, {FArg(4), FArg(0x2b0), FArg(m.h.pilot())});
+        m.format2(m.code == 91 ? 0x2af : m.code == 94 ? 0x2b4
+                                                      : 0x428,
+                  {FArg(4), FArg(0x2b0), FArg(m.h.pilot())});
         break;
     default: return false;
     }
@@ -521,7 +525,8 @@ void order_taken_message(const MessageCase& m) {
         m.h.sound(0x37);
         m.format2(0x125, {});
         break;
-    case 2: case 3:  // seg3:0x8a5: seg10:0x744c(0x6c); a virus: 1402 / 1403 by seg13:0x2688(sender, player) > -50
+    case 2:
+    case 3:  // seg3:0x8a5: seg10:0x744c(0x6c); a virus: 1402 / 1403 by seg13:0x2688(sender, player) > -50
         m.h.sound(0x6c);
         if (op == 9)
             m.format2(m.h.attitude(m.rec, m.player) > -50 ? 0x57a : 0x57b, {});
@@ -570,7 +575,9 @@ void order_dropped_message(const MessageCase& m) {
         m.h.sound(0x44);
         m.format2(0x156, {});
         break;
-    case 2: case 3: case 4:  // seg3:0xafb: seg10:0x744c(0x44), 344 "Breaking Off Attack On %D."
+    case 2:
+    case 3:
+    case 4:  // seg3:0xafb: seg10:0x744c(0x44), 344 "Breaking Off Attack On %D."
         m.h.sound(0x44);
         m.format2(0x158, {FArg(m.h.object_name(op, orc, 5)), FArg(orc), FArg(5)});
         break;
@@ -613,7 +620,8 @@ bool order_message(const MessageCase& m) {
     case 0x13:  // seg3:0xae0: by the sender's order +0x52 [BYTES seg3:0xae0-0xb63]
         order_dropped_message(m);
         break;
-    case 0x21: case 0x22: {  // seg3:0xe01 / 0xe11: 394 / 396 with %D = (sender +0x54, +0x56, 5)
+    case 0x21:
+    case 0x22: {  // seg3:0xe01 / 0xe11: 394 / 396 with %D = (sender +0x54, +0x56, 5)
         const int op = m.h.ship_word(m.rec, pw::kOrderPool), orc = m.h.ship_word(m.rec, pw::kOrderRec);
         m.format2(m.code == 0x21 ? 0x18a : 0x18c, {FArg(m.h.object_name(op, orc, 5)), FArg(orc), FArg(5)});
         break;
@@ -621,7 +629,8 @@ bool order_message(const MessageCase& m) {
     case 0x38: m.format2(0x1c0, {}); break;  // seg3:0xf49: 448 "I Can't Find A Tank Of Gas Anywhere!"
     case 0x39: m.format2(0x1c4, {}); break;  // seg3:0xf51: 452 "There Are No Threats To Worry About."
     case 0x47: m.format2(0x28a, {}); break;  // seg3:0xf29: 650 "Leave Me Be! Can't You See You've Done Enough?"
-    case 0x4f: case 0x50:  // seg3:0x1039 / 0x103d: seg10:0x744c(0x3b / 0x3f), the taunt DGROUP:0x8d38 split by seg3:0x3498
+    case 0x4f:
+    case 0x50:  // seg3:0x1039 / 0x103d: seg10:0x744c(0x3b / 0x3f), the taunt DGROUP:0x8d38 split by seg3:0x3498
         m.h.sound(m.code == 0x4f ? 0x3b : 0x3f);
         m.s.text = m.h.taunt();
         split_lines(m.s.text, m.s.line1, m.s.line2);
@@ -642,7 +651,10 @@ bool order_message(const MessageCase& m) {
     case 0x81: m.format2(0x58a, {}); break;  // seg3:0x122d: 1418
     case 0x83: break;                        // the tail seg3:0x14d6 itself: the lines stay [BYTES seg3:0x1356]
     case 0x88: m.format2(0x590, {}); break;  // seg3:0x123d: 1424
-    case 0xaf: case 0xb0: case 0xb1: case 0xb2:  // seg3:0x12b3: code + 0x6d1 = 1920 ... 1923
+    case 0xaf:
+    case 0xb0:
+    case 0xb1:
+    case 0xb2:  // seg3:0x12b3: code + 0x6d1 = 1920 ... 1923
         m.format2(m.code + 0x6d1, {});
         break;
     case 0xb3:  // seg3:0x12bf: 1924 "I Need More %D Before I Can Help You." with %D = (4, 0, 0)
@@ -666,7 +678,9 @@ void request_message(const MessageCase& m) {
         m.h.sound(0x34);
         m.format2(0xbcc, {FArg(m.h.pilot())});
         break;
-    case 2: case 3: case 4: {  // seg3:0xa10 [BYTES seg3:0xa10-0xa6b]
+    case 2:
+    case 3:
+    case 4: {  // seg3:0xa10 [BYTES seg3:0xa10-0xa6b]
         // 0x34 when ship r hunts the sender (goal (14, sender), +0x38 = 1), else 0x40
         const bool hunts = p == 0xe && m.h.ship_word(r, pw::kGoalPool) == 0xe && m.h.ship_word(r, pw::kGoalRec) == m.rec &&
                            m.h.ship_word(r, pw::kGoalAct) == 1;

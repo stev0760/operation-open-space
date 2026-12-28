@@ -23,7 +23,7 @@ std::int16_t labs_lo(std::int16_t v) { return lo16(abs32(sext(v))); }
 // seg8:0x1290(y·y + x·x, sext(lo16(|y|) + lo16(|x|))), the low word.
 std::int16_t length16(std::int16_t x, std::int16_t y) {
     const std::int32_t n = to_i32(static_cast<std::uint32_t>(mul32(sext(y), sext(y))) +
-                                static_cast<std::uint32_t>(mul32(sext(x), sext(x))));  // 32-bit `add; adc`
+                                  static_cast<std::uint32_t>(mul32(sext(x), sext(x))));  // 32-bit `add; adc`
     const std::int16_t g = add16(labs_lo(y), labs_lo(x));
     return lo16(newton_sqrt_step(sext(g), n));
 }
@@ -386,7 +386,7 @@ OrbitOut orbit_pull(const OrbitIn& in) {
         const std::int16_t rvy16 = sub16(out.vy, in.owner_vy);  // [BYTES seg8:0x8b6b-0x8b72]
         // ox·rvx + oy·rvy, two seg5:0x314 products, 32-bit [BYTES seg8:0x8b78-0x8b98]
         const std::int32_t dot = to_i32(static_cast<std::uint32_t>(mul32(ox, sext(rvx16))) +
-                                      static_cast<std::uint32_t>(mul32(oy, sext(rvy16))));
+                                        static_cast<std::uint32_t>(mul32(oy, sext(rvy16))));
         if (dot < 0) {  // `jl` on the high word [BYTES seg8:0x8ba0-0x8ba2]
             std::int16_t rO = orbit_length(in.ox, in.oy);  // [BYTES seg8:0x8ba7-0x8bef]
             std::int16_t rV = orbit_length(rvx16, rvy16);   // [BYTES seg8:0x8bf2-0x8c3a]

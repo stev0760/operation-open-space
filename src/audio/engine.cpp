@@ -79,7 +79,7 @@ std::uint8_t slot_flag(int id) {
 // The 36-entry switch on ids 0x26-0x49 [BYTES ISPACE.DLL seg9:0xf88 seg9:0xf93 seg9:0xf98].
 int hold_ms(int id) {
     switch (id) {
-    // clang-format off
+        // clang-format off
     case 0x26: return 900;  case 0x2c: return 730;  case 0x2d: return 900;
     case 0x2e: return 1000; case 0x2f: return 900;  case 0x30: return 600;
     case 0x31: return 1300; case 0x32: return 1100; case 0x33: return 1250;
@@ -406,8 +406,10 @@ int Engine::ordinal9(int id, Point p, int q, int r, int s, int w, int h, std::ui
         if (pick66 == last_66_) pick66 = (pick66 + 1) % 3;
         slot = 0x47 + pick66;
         break;
-    case 0x67: slot = alt_67_ == 0 ? 0x49 : 0x2e; break;
-    // clang-format off
+    case 0x67:
+        slot = alt_67_ == 0 ? 0x49 : 0x2e;
+        break;
+        // clang-format off
     case 0x68: slot = 0x14; loop = 0x14; break;
     case 0x6f: slot = 0x17; loop = 0x14; break;
     case 0x70: slot = 0x4a; loop = 8; break;
@@ -635,7 +637,9 @@ int Engine::play_at(int id, int a, int b, int mode, std::uint32_t now) {
     if (id == 0x6e) mode = 0;
     if (world_.edition == 3) return 0;
     if (mode != 5 && id >= 0x6a) {
-        struct Seq { int id = 0, first = 0, follow = 0, delay = 0; };
+        struct Seq {
+            int id = 0, first = 0, follow = 0, delay = 0;
+        };
         // clang-format off
         static constexpr Seq kSeq[] = {
             {0x6a, 0x20, 0x21, 1000}, {0x6b, 0x39, 0x3a, 420}, {0x6c, 0x38, 0x39, 385},

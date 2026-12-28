@@ -16,9 +16,9 @@ namespace {
 bool counted_pool(int pool) {
     // [BYTES seg7:0x208d-0x20cd] (verified claim 37's list: 1, 2, 7, 5, 11, 9, 10, 4, 6, 8, 0x13)
     switch (pool) {
-    // clang-format off
+        // clang-format off
     case 1: case 2: case 4: case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 19:
-    // clang-format on
+        // clang-format on
         return true;
     default:
         return false;
@@ -222,7 +222,8 @@ std::uint16_t threat(MissileCtx& c, const VisibilityGlobals* vis, int pool, int 
         if (i >= listed) {
             cp = 0xc;                                                     // [BYTES seg13:0x10fc]
             cr = add16(add16(sub16(static_cast<std::int16_t>(i), static_cast<std::int16_t>(listed)),
-                             sub16(static_cast<std::int16_t>(i), static_cast<std::int16_t>(listed))), 1);  // [BYTES seg13:0x1101-0x110b]
+                             sub16(static_cast<std::int16_t>(i), static_cast<std::int16_t>(listed))),
+                       1);  // [BYTES seg13:0x1101-0x110b]
         } else if (i < kVisibleMax) {
             cp = static_cast<std::int8_t>(vis->pool[static_cast<std::size_t>(i)]);  // cbw [BYTES seg13:0x12e7]
             cr = static_cast<std::int8_t>(vis->rec[static_cast<std::size_t>(i)]);   // [BYTES seg13:0x12ef]
@@ -821,7 +822,7 @@ void retarget(MissileCtx& c, std::int16_t range, int m) {
                 d = mul16(7, d);
             if (W.word(id, ww::kKind) == 4) {  // [BYTES seg12:0x715-0x74b]
                 d = add16(d, static_cast<std::int16_t>(static_cast<std::int8_t>(0xe7) *
-                                                        static_cast<std::int8_t>(C.flame)));
+                                                       static_cast<std::int8_t>(C.flame)));
                 if (pl == c.g.pool5) d = idiv16(d, 2);
             } else if (pl == ships) {  // add ax, ax; cwd; idiv 3 [BYTES seg12:0x5fa-0x60d]
                 d = idiv16(add16(d, d), 3);
@@ -936,7 +937,7 @@ void end_pod_destroyed(CollideCtx& x, int pool, int rec) {
 template <class Routine>
 void with_collide_ctx(MissileCtx& c, UpdateCtx& u, const Routine& f) {
     CollideGlobals& cg = u.host.collide_globals();
-    CollideCtx x{c.w,    c.g,      cg,         u.host.collide_host(),
+    CollideCtx x{c.w, c.g, cg, u.host.collide_host(),
                  u.view, u.host.visible_list(), u.flight.rng, u.f.collider_pool,
                  u.f.collider_rec, u.f.rock_heat};
     f(x);

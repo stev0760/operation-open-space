@@ -335,7 +335,8 @@ TEST_CASE("quick golden: core-0005's shield pictures against the port's quick ce
                 const std::uint32_t pc = v == 0 ? 0u : (*pm.working(pal))[v].rgb().rgb();
                 const std::uint32_t oc = o.at(16 + x, 16 + y);
                 if (!in_box(x, y)) diff += pc != oc;
-                g += in_box(x, y) ? (pc == oc ? ',' : '#') : pc == oc ? (pc ? 'o' : '.') : (pc == 0 ? '+' : (oc == 0 ? '-' : 'x'));
+                g += in_box(x, y) ? (pc == oc ? ',' : '#') : pc == oc ? (pc ? 'o' : '.')
+                                                                      : (pc == 0 ? '+' : (oc == 0 ? '-' : 'x'));
             }
             g += '\n';
         }

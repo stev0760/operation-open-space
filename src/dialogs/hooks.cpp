@@ -205,7 +205,7 @@ public:
         const std::tm t = g.doors.calendar->local_now();
         g.dialogs->session.game_id = static_cast<std::uint32_t>(g.doors.calendar->now());
         g.dialogs->session.game_date = (static_cast<std::uint32_t>(t.tm_year & 0xffff) << 16) |
-                              static_cast<std::uint32_t>((t.tm_mday & 0xff) | ((t.tm_mon & 0xff) << 8));
+                                       static_cast<std::uint32_t>((t.tm_mday & 0xff) | ((t.tm_mon & 0xff) << 8));
     }
     void set_demo_restore(int v) override { g.dialogs->session.demo_restore = v; }
     int quick_intro() override { return ini_int("QuickIntro", 0); }
@@ -225,7 +225,7 @@ public:
             name = label_as_find_first(platform::narrow(label));
         // The volume-label find-first's line, in the form of the Navigation walk's.
         app::log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
-            (name ? "\"" + *name + "\"" : std::string("end")));
+                 (name ? "\"" + *name + "\"" : std::string("end")));
         return dialogs::drive_text(g.dialogs->session.drive, app::store_string(937), name);
     }
     void open_navigation() override {

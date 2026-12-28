@@ -479,11 +479,9 @@ HWND child(const wchar_t* cls, DWORD style, DWORD ex, int id, const wchar_t* tex
 }
 
 void create_children() {
-    g.tree = child(L"LISTBOX", WS_VISIBLE | WS_VSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT |
-                                   LBS_OWNERDRAWFIXED,
+    g.tree = child(L"LISTBOX", WS_VISIBLE | WS_VSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED,
                    0, kIdTree);
-    g.report = child(L"LISTBOX", WS_VSCROLL | WS_HSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT |
-                                     LBS_OWNERDRAWFIXED | LBS_EXTENDEDSEL,
+    g.report = child(L"LISTBOX", WS_VSCROLL | WS_HSCROLL | WS_TABSTOP | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | LBS_EXTENDEDSEL,
                      0, kIdReport);
     g.canvas = child(L"ISViewCanvas", WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 0, kIdCanvas);
     g.search = child(L"EDIT", WS_TABSTOP | ES_AUTOHSCROLL, WS_EX_CLIENTEDGE, kIdSearch);

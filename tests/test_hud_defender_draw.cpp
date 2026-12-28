@@ -65,9 +65,7 @@ TEST_CASE("defender menu: seg2:0x170e's calls in Action mode and in Command mode
     w.screen_state = 1;
     std::vector<MenuStep> p = hud::menu_refresh_plan(w);
     const std::vector<MenuStep> action = {
-        {1, kMenuAllItems, kMenuEnabled}, {3, 1, kMenuEnabled}, {3, 2, kMenuEnabled},
-        {2, kMenuAllItems, kMenuEnabled}, {3, 3, kMenuEnabled}, {0, 0, kMenuEnabled},
-        {0, 3, kMenuEnabled}};
+        {1, kMenuAllItems, kMenuEnabled}, {3, 1, kMenuEnabled}, {3, 2, kMenuEnabled}, {2, kMenuAllItems, kMenuEnabled}, {3, 3, kMenuEnabled}, {0, 0, kMenuEnabled}, {0, 3, kMenuEnabled}};
     CHECK(p == action);
     CHECK(hud::defenders_menu_flag(w) == kMenuEnabled);
     // No defender owned: the Defenders submenu greyed.

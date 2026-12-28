@@ -38,7 +38,7 @@ struct Two {
 
 // `accessor` gives each World the slots its `member` holds.
 template <class Slots>
-void check_own(World& a, World& b, Slots& (*accessor)(World&), Slots WorldLinks::*member) {
+void check_own(World& a, World& b, Slots& (*accessor)(World&), Slots WorldLinks::* member) {
     CHECK(&accessor(a) == &(a.parts->links.*member));
     CHECK(&accessor(b) == &(b.parts->links.*member));
 }

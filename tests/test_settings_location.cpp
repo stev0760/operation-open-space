@@ -165,8 +165,9 @@ TEST_CASE("settings: the [Registration] keys are read, never written") {
         CHECK(reg.bit32sp == 0);
         CHECK(reg.pdev == 0);
     }
-    write_text(p, "[Inner Space]\r\nPath=C:\\G\\\r\n[registration]\r\nvidsp=12\r\n32BitSP=-7\r\n"
-                  "PDev=700\r\n");
+    write_text(p,
+               "[Inner Space]\r\nPath=C:\\G\\\r\n[registration]\r\nvidsp=12\r\n32BitSP=-7\r\n"
+               "PDev=700\r\n");
     IniFile ini(p);
     RegistrationSettings reg;
     reg.load(ini);

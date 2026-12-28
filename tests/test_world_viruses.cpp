@@ -350,7 +350,9 @@ TEST_CASE("viruses: hazards-0001's cell periods by charge band, at the oracle's 
         r.pass();
         if (r.V(0).frame != cell) {
             const int c = static_cast<std::int8_t>(r.V(0).charge);
-            const int b = c < 50 ? c / 10 : c < 80 ? 5 : c >= 90 ? 6 : -1;
+            const int b = c < 50 ? c / 10 : c < 80 ? 5
+                                        : c >= 90  ? 6
+                                                   : -1;
             if (b >= 0 && k > 0) band[b].push_back(t - since);
             cell = r.V(0).frame;
             since = t;

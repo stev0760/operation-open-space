@@ -103,7 +103,8 @@ struct WaveEndCtx {
     AmbulanceHost* amb_host = nullptr;
 };
 
-enum class DeadlineResult { kContinue, kEndPass };
+enum class DeadlineResult { kContinue,
+                            kEndPass };
 
 // seg7:0x5ce-0x707 [BYTES seg7:0x5ce-0x707]: with now = s.now() (DGROUP:0x1e50),
 //   - DGROUP:0x1e88 (armed, not above now): cleared; with the player served and DGROUP:0x951a

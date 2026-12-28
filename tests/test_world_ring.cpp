@@ -81,9 +81,7 @@ struct Block {
     int sy = 0;
     int base = 0, sign = 0;
 };
-const Block kBlocks[8] = {{+1, true, -1, 0, +1},  {+1, false, -1, 5, -1}, {+1, false, +1, 5, +1},
-                          {+1, true, +1, 10, -1}, {-1, true, -1, 20, -1}, {-1, false, -1, 15, +1},
-                          {-1, false, +1, 15, -1}, {-1, true, +1, 10, +1}};
+const Block kBlocks[8] = {{+1, true, -1, 0, +1}, {+1, false, -1, 5, -1}, {+1, false, +1, 5, +1}, {+1, true, +1, 10, -1}, {-1, true, -1, 20, -1}, {-1, false, -1, 15, +1}, {-1, false, +1, 15, -1}, {-1, true, +1, 10, +1}};
 const int kA[3] = {11, 32, 53};
 const int kB[3] = {79, 73, 60};  // seg8:0x1290(6400 - a², 80 - a / 4)
 

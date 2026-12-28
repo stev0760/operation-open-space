@@ -38,7 +38,7 @@ constexpr int kCategoryTries = 10000;
 void read_budget(World& w) {
     // seg6:0x11ec [BYTES seg6:0x1204-0x1256]
     switch (w.complex) {
-    // clang-format off
+        // clang-format off
     case 0: w.budget = 130; w.complex_class = 0; break;
     case 1: w.budget = 220; w.complex_class = 0; break;
     case 2: w.budget = 310; w.complex_class = 1; break;
@@ -57,7 +57,7 @@ void read_budget(World& w) {
 
 void level_from_score(World& w) {
     // seg9:0x484c: the thresholds DGROUP:0x9bc + 4k from the file [BYTES DGROUP:0x9bc seg9:0x484c].
-    static constexpr std::uint32_t kThreshold[12] = {26000,  40000,  55000,  70000,  90000,  120000,
+    static constexpr std::uint32_t kThreshold[12] = {26000, 40000, 55000, 70000, 90000, 120000,
                                                      150000, 200000, 280000, 400000, 550000, 700000};
     w.score_level = 0;
     const std::int32_t score = static_cast<std::int32_t>(w.rating);
@@ -216,7 +216,7 @@ void draw_avengers(World& w, shell::Rng& rng, const ShipRecord& me) {
         const int16_t v = me.resources;
         if (400 < v && w.budget_spent < sub16(idiv16(mul16(w.budget, 3), 5), mul16(w.avenger_count, 50))) {
             int16_t c = lo16(idiv16(v, 25) - idiv16(me.engine_health, 5) + (w.score_level + 10) * 2 - idiv16(w.budget_spent, 5) -
-                            w.avenger_count * 35 + w.complex_class * 3);
+                             w.avenger_count * 35 + w.complex_class * 3);
             if (75 < c) c = 75;
             if (mod16_or_zero(rng.rand(), 100) < c) {
                 w.budget_spent = add16(w.budget_spent, 25);

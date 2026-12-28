@@ -77,10 +77,17 @@ std::vector<std::uint8_t> make_icon32(int w, int h, const std::function<std::uin
     return b;
 }
 
-struct Member { std::uint8_t w = 0, h = 0, colors = 0; std::uint16_t bpp = 0; std::uint16_t id = 0; std::size_t bytes = 0; };
+struct Member {
+    std::uint8_t w = 0, h = 0, colors = 0;
+    std::uint16_t bpp = 0;
+    std::uint16_t id = 0;
+    std::size_t bytes = 0;
+};
 std::vector<std::uint8_t> make_group(const std::vector<Member>& ms) {
     std::vector<std::uint8_t> b;
-    a16(b, 0); a16(b, 1); a16(b, static_cast<unsigned>(ms.size()));
+    a16(b, 0);
+    a16(b, 1);
+    a16(b, static_cast<unsigned>(ms.size()));
     for (const Member& m : ms) {
         // clang-format off
         b.push_back(m.w); b.push_back(m.h); b.push_back(m.colors); b.push_back(0);
@@ -94,11 +101,11 @@ std::vector<std::uint8_t> make_group(const std::vector<Member>& ms) {
 constexpr std::array<std::uint32_t, 16> kVga16 = {
     0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xC0C0C0,
     0x808080, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF};
-struct Style { int bg = 0, fg = 0; const char* shape = nullptr; };
-constexpr Style kStyles[] = {{9, 15, "square"},   {10, 0, "diamond"}, {12, 15, "cross"},
-                             {11, 0, "circle"},   {13, 15, "triangle"}, {14, 0, "xmark"},
-                             {3, 15, "ring"},     {5, 15, "bars"},    {2, 15, "square"},
-                             {4, 15, "diamond"}};
+struct Style {
+    int bg = 0, fg = 0;
+    const char* shape = nullptr;
+};
+constexpr Style kStyles[] = {{9, 15, "square"}, {10, 0, "diamond"}, {12, 15, "cross"}, {11, 0, "circle"}, {13, 15, "triangle"}, {14, 0, "xmark"}, {3, 15, "ring"}, {5, 15, "bars"}, {2, 15, "square"}, {4, 15, "diamond"}};
 
 std::array<std::array<int, 32>, 32> fixture_pixels(int n) {
     const Style& s = kStyles[n % 10];
@@ -160,19 +167,25 @@ TEST_CASE("icon source: files that are not NE or PE modules count 0") {
     CHECK(t.kind() == ModuleKind::kNone);
     CHECK_FALSE(t.cell(0));
     std::vector<std::uint8_t> dos(0x80, 0);  // a DOS program: MZ without NE or PE
-    dos[0] = 'M'; dos[1] = 'Z'; dos[0x3C] = 0x40;
+    dos[0] = 'M';
+    dos[1] = 'Z';
+    dos[0x3C] = 0x40;
     CHECK(IconSource(dos).count() == 0);
     // an NE header whose resource table runs past the end
     std::vector<std::uint8_t> ne(0x80, 0);
-    ne[0] = 'M'; ne[1] = 'Z'; ne[0x3C] = 0x40; ne[0x40] = 'N'; ne[0x41] = 'E';
-    ne[0x64] = 0xF0; ne[0x66] = 0xF8;
+    ne[0] = 'M';
+    ne[1] = 'Z';
+    ne[0x3C] = 0x40;
+    ne[0x40] = 'N';
+    ne[0x41] = 'E';
+    ne[0x64] = 0xF0;
+    ne[0x66] = 0xF8;
     CHECK(IconSource(ne).count() == 0);
     CHECK(IconSource::load(fs::path("no such dir") / "NOFILE.EXE").count() == 0);
 }
 
 TEST_CASE("icon source: an NE module counts its groups in table order and draws them over black") {
-    const auto red = make_icon(32, 32, 4, kPal4, [](int x, int) { return x < 16 ? 1 : 2; },
-                               [](int x, int y) { return x == 0 && y == 0; });
+    const auto red = make_icon(32, 32, 4, kPal4, [](int x, int) { return x < 16 ? 1 : 2; }, [](int x, int y) { return x == 0 && y == 0; });
     const auto blue = make_icon(32, 32, 4, kPal4, [](int, int) { return 3; });
     const auto mod = build_ne("TEST", {{RT16_ICON, 1, "", red},
                                        {RT16_ICON, 2, "", blue},
@@ -228,11 +241,7 @@ TEST_CASE("icon source: the member nearest 32x32 at the best depth for the displ
                                     {RT16_ICON, 3, "", i32x4},
                                     {RT16_ICON, 4, "", i32x8},
                                     {RT16_ICON, 5, "", i32x32},
-                                    {RT16_GROUP_ICON, 1, "", make_group({{16, 16, 16, 4, 1, i16.size()},
-                                                                        {32, 32, 2, 1, 2, i32x1.size()},
-                                                                        {32, 32, 16, 4, 3, i32x4.size()},
-                                                                        {32, 32, 0, 32, 5, i32x32.size()},
-                                                                        {32, 32, 0, 8, 4, i32x8.size()}})}});
+                                    {RT16_GROUP_ICON, 1, "", make_group({{16, 16, 16, 4, 1, i16.size()}, {32, 32, 2, 1, 2, i32x1.size()}, {32, 32, 16, 4, 3, i32x4.size()}, {32, 32, 0, 32, 5, i32x32.size()}, {32, 32, 0, 8, 4, i32x8.size()}})}});
     IconSource s(mod);
     REQUIRE(s.count() == 1);
     CHECK(s.cell(0)->at(3, 3) == 0xFF123456);            // 8 bpp display: the 8 bpp member
@@ -260,8 +269,7 @@ TEST_CASE("icon source: another size is scaled to 32x32 by nearest neighbour") {
         IconSource s(build_ne("T", {{RT16_ICON, 1, "", i16},
                                     {RT16_ICON, 2, "", i48},
                                     {RT16_ICON, 3, "", i64},
-                                    {RT16_GROUP_ICON, 1, "", make_group({{16, 16, 16, 4, 1, i16.size()},
-                                                                        {48, 48, 16, 4, 2, i48.size()}})},
+                                    {RT16_GROUP_ICON, 1, "", make_group({{16, 16, 16, 4, 1, i16.size()}, {48, 48, 16, 4, 2, i48.size()}})},
                                     {RT16_GROUP_ICON, 2, "", make_group({{64, 64, 16, 4, 3, i64.size()}})}}));
         CHECK(s.cell(0)->at(0, 0) == 0xFF00FF00);
         auto c = s.cell(1);
@@ -284,9 +292,7 @@ TEST_CASE("icon source: 32 bpp members blend by alpha; PNG and broken members ar
                                     {RT16_ICON, 5, "", broken},
                                     {RT16_GROUP_ICON, 1, "", make_group({{32, 32, 0, 32, 1, half.size()}})},
                                     {RT16_GROUP_ICON, 2, "", make_group({{32, 32, 0, 32, 2, noalpha.size()}})},
-                                    {RT16_GROUP_ICON, 3, "", make_group({{0, 0, 0, 32, 3, png.size()},
-                                                                        {32, 32, 0, 4, 5, broken.size()},
-                                                                        {16, 16, 16, 4, 4, blue.size()}})},
+                                    {RT16_GROUP_ICON, 3, "", make_group({{0, 0, 0, 32, 3, png.size()}, {32, 32, 0, 4, 5, broken.size()}, {16, 16, 16, 4, 4, blue.size()}})},
                                     {RT16_GROUP_ICON, 4, "", make_group({{0, 0, 0, 32, 3, png.size()}})}});
     IconSource s(mod);
     REQUIRE(s.count() == 4);
@@ -345,10 +351,11 @@ TEST_CASE("icon source: the fixture drive's programs, counted and drawn") {
         MESSAGE("skipped: fixture drive not available (IS_FIXTURE_DIR)");
         return;
     }
-    struct Case { const char* path = nullptr; std::vector<int> icons; };
-    const Case cases[] = {{"GAMES/ALPHA.EXE", {0}}, {"GAMES/BRAVO.EXE", {1}}, {"GAMES/CHARLIE.EXE", {2}},
-                          {"TOOLS/DELTA.EXE", {3}}, {"TOOLS/ECHO.EXE", {4, 5, 6}},
-                          {"DEEP/A/B/FOXTROT.EXE", {7}}};
+    struct Case {
+        const char* path = nullptr;
+        std::vector<int> icons;
+    };
+    const Case cases[] = {{"GAMES/ALPHA.EXE", {0}}, {"GAMES/BRAVO.EXE", {1}}, {"GAMES/CHARLIE.EXE", {2}}, {"TOOLS/DELTA.EXE", {3}}, {"TOOLS/ECHO.EXE", {4, 5, 6}}, {"DEEP/A/B/FOXTROT.EXE", {7}}};
     const is::gfx::DeviceColours dev = is::gfx::default_device_colours();
     for (const Case& k : cases) {
         INFO(k.path);
@@ -466,7 +473,11 @@ TEST_CASE("icon source: read() takes the headers and the resource section only")
 
 TEST_CASE("icon source: an NE module above the cap counts 0 unread") {
     std::vector<std::uint8_t> mz(0x80, 0);
-    mz[0] = 'M'; mz[1] = 'Z'; mz[0x3C] = 0x40; mz[0x40] = 'N'; mz[0x41] = 'E';
+    mz[0] = 'M';
+    mz[1] = 'Z';
+    mz[0x3C] = 0x40;
+    mz[0x40] = 'N';
+    mz[0x41] = 'E';
     std::uint64_t asked = 0;
     const IconSource s = IconSource::read(IconSource::kMaxNeImage + 1,
                                           [&](std::uint64_t off, std::size_t n, std::uint8_t* out) {

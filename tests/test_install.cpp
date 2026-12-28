@@ -210,7 +210,7 @@ TEST_CASE("install: a full install of the game registers") {
     // Every produced file equals work/extracted/game, except the two records of INSPACE.EXE
     // and INSTALL.EXE's copy BACKUP.EXE.
     std::set<std::string> want = {
-        "MASTER.BOD", "MASTER.SHP", "WAVEMIX.DLL", "WAVEMIX.INI", "CTL3D.DLL",  "ISPACE.DLL",
+        "MASTER.BOD", "MASTER.SHP", "WAVEMIX.DLL", "WAVEMIX.INI", "CTL3D.DLL", "ISPACE.DLL",
         "ENG_LANG.DLL", "IGRAPHIC.DLL", "INSPACE.EXE", "INSTALL.EXE", "ENG_HELP.HLP",
         "README.TXT", "ORDER.TXT", "FACTORY.EXE", "SND_FX.DLL", "ENG_FX.DLL", "MAIN.MID",
         "RACE.MID", "DEMON.MID", "ANTHEM.MID", "INSPACE.SCR", "INRUN.AD"};
@@ -433,7 +433,9 @@ TEST_CASE("install: a reinstall keeps the trial day; a foreign game directory is
     // again [DESIGN ADR 0008 decision 1].
     const fs::path foreign = tmp.path / "OTHER";
     fs::create_directories(foreign);
-    { std::ofstream(foreign / "inspace.exe", std::ios::binary).put('M'); }
+    {
+        std::ofstream(foreign / "inspace.exe", std::ios::binary).put('M');
+    }
     const fs::path fresh = tmp.path / "NEW";
     asked.clear();
     offered = {foreign, fresh};

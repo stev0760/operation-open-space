@@ -292,8 +292,7 @@ struct Game {
         for (int k = 0; k < kWeaponTableBlocks; ++k)
             for (int off = -4; off < 0x4c; off += 2) words.push_back(missile_state(w).words.word(k, off));
         add(m, "weapon words", words);
-        add(m, "the player's tick", std::array<std::uint32_t, 2>{static_cast<std::uint16_t>(player_tick_state(w).chase_pace),
-                                                               player_tick_state(w).virus_goal_frame});
+        add(m, "the player's tick", std::array<std::uint32_t, 2>{static_cast<std::uint16_t>(player_tick_state(w).chase_pace), player_tick_state(w).virus_goal_frame});
         add(m, "team table", roster_words(w).team_table);
         add(m, "Enforcers", roster_words(w).enforcer_shp);
         add(m, "roster words", std::array<std::int16_t, 3>{roster_words(w).mode, roster_words(w).first, roster_words(w).score_slot});
@@ -434,8 +433,7 @@ Image module_words(World& w) {
     add(m, "bill", std::array<std::int32_t, 4>{s.cost, s.credit, s.sold_total, s.weapons});
     add(m, "served ship's life", s.alive);
     const AmbulanceState& a = ambulance_state(w);
-    add(m, "ambulance", std::array<std::int16_t, 10>{a.lift_step, a.spin, a.lift, a.cooldown, a.spin_step, a.tick, a.pickup_dist,
-                                                     a.busy, a.w9596, a.pickup_size});
+    add(m, "ambulance", std::array<std::int16_t, 10>{a.lift_step, a.spin, a.lift, a.cooldown, a.spin_step, a.tick, a.pickup_dist, a.busy, a.w9596, a.pickup_size});
     add(m, "ambulance's distance and cell", std::array<std::int16_t, 2>{a.dist, a.frame});
     add(m, "ambulance's last heading", a.prev_heading);
     add(m, "ambulance's deadline", a.due);
@@ -444,8 +442,7 @@ Image module_words(World& w) {
     add(m, "kills", c.killer_waves);
     add(m, "victims", c.victim_designs);
     add(m, "arrest", std::array<std::uint32_t, 3>{c.arrest_frame, static_cast<std::uint16_t>(c.arrest_wave), c.current_crime});
-    add(m, "hits", std::array<std::uint32_t, 4>{static_cast<std::uint16_t>(c.hits_dealt), static_cast<std::uint16_t>(c.hits_taken),
-                                                c.damage_dealt, c.damage_taken});
+    add(m, "hits", std::array<std::uint32_t, 4>{static_cast<std::uint16_t>(c.hits_dealt), static_cast<std::uint16_t>(c.hits_taken), c.damage_dealt, c.damage_taken});
     add(m, "crimes of the wave", c.crimes_wave);
     add(m, "arrest officer", law_words(w).arrest_officer);
     add(m, "steering", steer_state(w).steers);
@@ -453,15 +450,12 @@ Image module_words(World& w) {
     add(m, "tab slot", steer_state(w).tab_slot);
     add(m, "viruses' clock", virus_state(w).recharge_due);
     const DefenderMoverState& d = defender_mover_state(w);
-    add(m, "defender mover", std::array<std::uint32_t, 4>{static_cast<std::uint16_t>(d.steer), d.steer_due,
-                                                          static_cast<std::uint16_t>(d.step5), d.mark});
+    add(m, "defender mover", std::array<std::uint32_t, 4>{static_cast<std::uint16_t>(d.steer), d.steer_due, static_cast<std::uint16_t>(d.step5), d.mark});
     add(m, "defender entries", defender_table(w).e);
     add(m, "defenders' reversal", defender_table(w).reverse_at);
     add(m, "cheats", cheat_state(w));
     const CommandWords& r = command_words(w);
-    add(m, "request", std::array<std::uint32_t, 6>{static_cast<std::uint16_t>(r.req_order), static_cast<std::uint16_t>(r.req_pool),
-                                                   static_cast<std::uint16_t>(r.req_rec), static_cast<std::uint16_t>(r.req_by),
-                                                   r.req_time, r.reply_due});
+    add(m, "request", std::array<std::uint32_t, 6>{static_cast<std::uint16_t>(r.req_order), static_cast<std::uint16_t>(r.req_pool), static_cast<std::uint16_t>(r.req_rec), static_cast<std::uint16_t>(r.req_by), r.req_time, r.reply_due});
     add(m, "virus request", r.virus_ask);
     add(m, "ambulance calls", r.ambulance_wave);
     add(m, "weapon words", missile_state(w).words);
@@ -474,8 +468,7 @@ Image module_words(World& w) {
     add(m, "pods", e.pods);
     add(m, "pieces", e.pieces);
     add(m, "pieces' sources", e.piece_src);
-    add(m, "colour offset", std::array<std::uint32_t, 3>{static_cast<std::uint16_t>(e.colour_offset),
-                                                         static_cast<std::uint16_t>(e.colour_offset_step), e.colour_offset_time});
+    add(m, "colour offset", std::array<std::uint32_t, 3>{static_cast<std::uint16_t>(e.colour_offset), static_cast<std::uint16_t>(e.colour_offset_step), e.colour_offset_time});
     const ShotState& t = shot_state(w);
     add(m, "shot slots", t.words);
     add(m, "shots' counts", std::array<std::int16_t, 4>{t.gun_slots, t.defender_slots, t.last_update_result, t.stack_1e});

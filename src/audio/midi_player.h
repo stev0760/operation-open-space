@@ -71,7 +71,12 @@ public:
     std::string synth_name() const { return synth_ ? synth_->name() : std::string(); }
 
 private:
-    enum class Op { kOpen, kClose, kSeek, kPlay, kPause, kResume };
+    enum class Op { kOpen,
+                    kClose,
+                    kSeek,
+                    kPlay,
+                    kPause,
+                    kResume };
     struct Command {
         explicit Command(Op o) : op(o) {}
         Op op{};

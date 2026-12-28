@@ -120,9 +120,9 @@ void DefaultHost::move_debris() {
     // W, H: DGROUP:0x90ea, 0x90ec
     // The debris's puffs seg7:0x5d6a go to the World's smoke table DGROUP:0x58bc (smoke.h
     // smoke_start).
-    DebrisCtx c{r.debris,       w.smoke,         w.smoke_count,           w.pools,
-                g.rng,          r.g.size,        r.g.inner_demon,         w.W,
-                w.H,            r.g.detail,      wave_blitter(current()), flight_to_point16,
+    DebrisCtx c{r.debris, w.smoke, w.smoke_count, w.pools,
+                g.rng, r.g.size, r.g.inner_demon, w.W,
+                w.H, r.g.detail, wave_blitter(current()), flight_to_point16,
                 last_visibility(current()), [] { rt().h().player_sprite(); }};
     ::is::world::move_debris(c);
 }

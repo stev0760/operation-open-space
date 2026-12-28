@@ -78,10 +78,10 @@ struct Huff {
 inline bool inflate(const std::vector<std::uint8_t>& in, std::vector<std::uint8_t>& out) {
     if (in.size() < 2) return false;
     Bits b{in.data() + 2, in.size() - 2};
-    static const int lbase[29] = {3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258};
-    static const int lext[29] = {0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0};
-    static const int dbase[30] = {1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577};
-    static const int dext[30] = {0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13};
+    static const int lbase[29] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
+    static const int lext[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+    static const int dbase[30] = {1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+    static const int dext[30] = {0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
     int last = 0;
     while (!last) {
         last = b.bit();
@@ -110,7 +110,7 @@ inline bool inflate(const std::vector<std::uint8_t>& in, std::vector<std::uint8_
             dist.build(d, 30);
         } else if (type == 2) {
             const int nlen = b.bits(5) + 257, ndist = b.bits(5) + 1, ncode = b.bits(4) + 4;
-            static const int order[19] = {16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15};
+            static const int order[19] = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
             int cl[19] = {};
             for (int i = 0; i < ncode; ++i) cl[order[i]] = b.bits(3);
             Huff ch;
@@ -207,7 +207,11 @@ inline Image read(const std::string& path) {
     // filters work on whole bytes (bpp 1) [REF PNG 1.2 sections 2.3, 6.3].
     const bool packed = (ctype == 0 || ctype == 3) && (depth == 1 || depth == 2 || depth == 4);
     if (depth != 8 && !packed) return img;
-    const int bpp = ctype == 0 ? 1 : ctype == 2 ? 3 : ctype == 3 ? 1 : ctype == 4 ? 2 : ctype == 6 ? 4 : 0;
+    const int bpp = ctype == 0 ? 1 : ctype == 2 ? 3
+                                 : ctype == 3   ? 1
+                                 : ctype == 4   ? 2
+                                 : ctype == 6   ? 4
+                                                : 0;
     if (bpp == 0) return img;
     std::vector<std::uint8_t> raw;
     if (!detail::inflate(z, raw)) return img;
@@ -262,8 +266,10 @@ inline Image read(const std::string& path) {
             const std::uint8_t* px = &cur[static_cast<std::size_t>(x) * bpp];
             std::uint32_t c = 0;
             switch (ctype) {
-            case 0: case 4: c = (px[0] << 16) | (px[0] << 8) | px[0]; break;
-            case 2: case 6: c = (static_cast<std::uint32_t>(px[0]) << 16) | (px[1] << 8) | px[2]; break;
+            case 0:
+            case 4: c = (px[0] << 16) | (px[0] << 8) | px[0]; break;
+            case 2:
+            case 6: c = (static_cast<std::uint32_t>(px[0]) << 16) | (px[1] << 8) | px[2]; break;
             case 3: c = px[0] < pal.size() ? pal[px[0]] : 0; break;
             default: break;
             }

@@ -162,7 +162,7 @@ void drop_barred_goal(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
 void step_strategy_back(PilotCtx& c) {
     WaveGlobals& g = c.g;
     switch (g.play_mode) {
-    // clang-format off
+        // clang-format off
     case 2: g.play_mode = 0; g.player_game = 1; break;
     case 3: g.play_mode = 1; g.player_game = 1; break;
     // clang-format on

@@ -466,9 +466,9 @@ TEST_CASE("rescale step 2 -> 1 below 8 bpp with Enhance takes the reload path") 
     CHECK(v.rec(3).gap == 4);
     CHECK(v.w.small_rocks_aliased == 0);  // seg10:0x3a2e cleared it
     // The ship block and the builders in the bytes' order.
-    const std::vector<std::string> want = {"gates", "logo_cells", "tank",  "smoke", "logo_strip",
-                                           "rocks", "effects",    "pods",  "hook",  "def",
-                                           "strip", "overlays",   "crack 0", "crack 1"};
+    const std::vector<std::string> want = {"gates", "logo_cells", "tank", "smoke", "logo_strip",
+                                           "rocks", "effects", "pods", "hook", "def",
+                                           "strip", "overlays", "crack 0", "crack 1"};
     std::vector<std::string> got;
     for (const auto& l : v.h.log)
         for (const auto& x : want)
@@ -835,8 +835,7 @@ TEST_CASE("rescale: stretch_index equals GDI's StretchBlt (Win32)") {
     REQUIRE(gfx.logical_width() > 0);
     World wd;
     GdiBlitter b(wd, gfx);
-    const std::pair<int, int> sizes[] = {{8, 4}, {13, 7}, {31, 31}, {2, 3}, {3, 1}, {1, 5}, {2, 2}, {3, 3},
-                                         {2, 5}, {5, 2}, {3, 4}, {650, 52}, {98, 61}};
+    const std::pair<int, int> sizes[] = {{8, 4}, {13, 7}, {31, 31}, {2, 3}, {3, 1}, {1, 5}, {2, 2}, {3, 3}, {2, 5}, {5, 2}, {3, 4}, {650, 52}, {98, 61}};
     for (const auto& sz : sizes)
         for (int level : {0, 2})
             for (int mode : {kWhiteOnBlack, kColorOnColor})

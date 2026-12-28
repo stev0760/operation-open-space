@@ -38,7 +38,9 @@ std::vector<std::uint8_t> wopl_image(std::uint16_t version, std::uint16_t melodi
             r[36] = 0xFE;  // velocity offset -2
             r[37] = 0x05;  // second voice detune, ignored
             r[38] = drums ? static_cast<std::uint8_t>(k + 1) : 0;
-            r[39] = k == 5 ? 0x04 : k == 6 ? 0x01 : k == 7 ? 0x02 : 0x00;
+            r[39] = k == 5 ? 0x04 : k == 6 ? 0x01
+                                : k == 7   ? 0x02
+                                           : 0x00;
             r[40] = 0x0B;  // feedback 5, additive
             r[41] = 0x33;
             for (int op = 0; op < 4; ++op)

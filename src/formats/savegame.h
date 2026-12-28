@@ -31,7 +31,9 @@ using DirBytes = std::array<std::uint8_t, kDirRecordSize>;
 using HeaderBytes = std::array<std::uint8_t, kHeaderSize>;
 
 // seg6:0x885c's kind: 0 .sav (Games), 1 .ded and 2 .don (Dead) [BYTES seg6:0x8993-0x89be].
-enum class Kind { kSav = 0, kDed = 1, kDon = 2 };
+enum class Kind { kSav = 0,
+                  kDed = 1,
+                  kDon = 2 };
 // ".sav" DGROUP:0xfcf, ".ded" DGROUP:0xfca, ".don" DGROUP:0xfc5 [BYTES seg6:0x8993-0x89be].
 const char* extension(Kind k);
 
@@ -40,7 +42,11 @@ const char* extension(Kind k);
 // up to a multiple of 32 [REF Wine 11.0 dlls/krnl386.exe16/global.c GLOBAL_Alloc] [REF
 // Microsoft KB Q92942]; standard mode gives an odd multiple of 16 (16, 48, 80 ...) [REF KB
 // Q92942]; 64, 128 and 256 are the other candidates for the Windows 98 machine [OPEN].
-enum class Granularity : std::uint8_t { k32 = 0, kOdd16, k64, k128, k256 };
+enum class Granularity : std::uint8_t { k32 = 0,
+                                        kOdd16,
+                                        k64,
+                                        k128,
+                                        k256 };
 // The reader's fixed order: 32, standard mode's odd 16s, 64, 128, 256 [DESIGN ADR 0014 d1].
 constexpr std::array<Granularity, 5> kGranularityOrder = {
     Granularity::k32, Granularity::kOdd16, Granularity::k64, Granularity::k128, Granularity::k256};

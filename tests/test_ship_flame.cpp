@@ -129,8 +129,7 @@ TEST_CASE("flame: the design words and seg10:0x16ba's anchors for TRANSFORMER at
 TEST_CASE("flame: seg11:0xb09c's paste boxes") {
     const world::FlameAnchors a = world::flame_anchors(33, 11, 1);
     // Type 0: every heading into row 0; (ox, oy) as s2-flame.md lists them.
-    const int want[16][2] = {{12, 23}, {8, 23}, {4, 20}, {1, 15}, {1, 12}, {1, 9},  {4, 4},  {8, 1},
-                             {12, 1},  {16, 1}, {20, 4}, {23, 9}, {23, 12}, {23, 15}, {20, 20}, {16, 23}};
+    const int want[16][2] = {{12, 23}, {8, 23}, {4, 20}, {1, 15}, {1, 12}, {1, 9}, {4, 4}, {8, 1}, {12, 1}, {16, 1}, {20, 4}, {23, 9}, {23, 12}, {23, 15}, {20, 20}, {16, 23}};
     const auto v = world::flame_pastes(9, a, 0, 1, 0, 6, 33, 5, 1);
     REQUIRE(v.size() == 16);
     for (int h = 0; h < 16; ++h) {

@@ -33,7 +33,9 @@ std::string unescape(const std::string& s) {
     for (std::size_t i = 0; i < s.size(); ++i) {
         if (s[i] == '\\' && i + 1 < s.size()) {
             const char c = s[++i];
-            o.push_back(c == 't' ? '\t' : c == 'r' ? '\r' : c == 'n' ? '\n' : c);
+            o.push_back(c == 't' ? '\t' : c == 'r' ? '\r'
+                                      : c == 'n'   ? '\n'
+                                                   : c);
         } else {
             o.push_back(s[i]);
         }
@@ -118,8 +120,12 @@ TEST_CASE("ENG_LANG.DLL: strings match isre's strings.tsv") {
         for (std::size_t i = 0; i < text.size();) {  // minimal UTF-8 decode
             unsigned char c = static_cast<unsigned char>(text[i]);
             char32_t cp = 0;
-            int len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
-            cp = len == 1 ? c : len == 2 ? (c & 0x1F) : len == 3 ? (c & 0x0F) : (c & 0x07);
+            int len = c < 0x80 ? 1 : c < 0xE0 ? 2
+                                 : c < 0xF0   ? 3
+                                              : 4;
+            cp = len == 1 ? c : len == 2 ? (c & 0x1F)
+                            : len == 3   ? (c & 0x0F)
+                                         : (c & 0x07);
             for (int k = 1; k < len; ++k) cp = (cp << 6) | (static_cast<unsigned char>(text[i + k]) & 0x3F);
             theirs.push_back(static_cast<char16_t>(cp));
             i += static_cast<std::size_t>(len);

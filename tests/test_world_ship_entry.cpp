@@ -170,7 +170,7 @@ TEST_CASE("call-in: kind 0x16 with no Patrol present builds a ship, enters it at
     CHECK(w.budget_spent == 15);                       // [BYTES seg13:0xb462]
     // The order of the calls [BYTES seg13:0xb3fa-0xb5f1 seg13:0xae4e]
     const std::vector<std::string> want = {"designs_begin", "message 0 7 0 109", "info_paint_now", "build_roster 22",
-                                           "designs_end",   "sound 39 14 2 1",   "entered 2",  "music 2 0"};
+                                           "designs_end", "sound 39 14 2 1", "entered 2", "music 2 0"};
     CHECK(h.log == want);
     CHECK(h.r.state() != 0);
 }

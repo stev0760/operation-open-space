@@ -115,10 +115,7 @@ void place_pool4(World& w, shell::Rng& rng, int i) {
         if (w.pools.in_use(kPool4) == 17 && i == 16) {
             // The ring of 17: the offsets DGROUP:0x104c + 4k (y) and 0x104e + 4k (x) from the
             // file, times 208 [BYTES DGROUP:0x104c seg9:0xfe1].
-            static constexpr int16_t kOff[17][2] = {{0, 0},   {0, -16},  {6, -15},  {11, -11}, {15, -6},
-                                                    {16, 0},  {15, 6},   {11, 11},  {6, 15},   {0, 16},
-                                                    {-6, 16}, {-11, 11}, {-15, 6},  {-16, 0},  {-15, -6},
-                                                    {-11, -11}, {-6, -15}};
+            static constexpr int16_t kOff[17][2] = {{0, 0}, {0, -16}, {6, -15}, {11, -11}, {15, -6}, {16, 0}, {15, 6}, {11, 11}, {6, 15}, {0, 16}, {-6, 16}, {-11, 11}, {-15, 6}, {-16, 0}, {-15, -6}, {-11, -11}, {-6, -15}};
             ObjectRecord& r0 = pool_object(w, kPool4, 0);
             r0.vy = 0;
             r0.vx = r0.vy;

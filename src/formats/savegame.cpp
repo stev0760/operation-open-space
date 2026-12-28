@@ -195,7 +195,7 @@ std::int16_t shape_of(const std::array<std::int16_t, 4>& systems, std::int16_t d
     std::int16_t sum = 0;
     for (int i = 0; i < n; ++i)  // 16-bit add of ship words +0x26 + 2i
         sum = static_cast<std::int16_t>(static_cast<std::uint16_t>(sum) +
-                                         static_cast<std::uint16_t>(systems[static_cast<std::size_t>(i)]));
+                                        static_cast<std::uint16_t>(systems[static_cast<std::size_t>(i)]));
     const std::int16_t a = static_cast<std::int16_t>(sum / n);  // cwd; idiv [BYTES seg6:0x917a]
     if (a > 70) return 100;                                     // jle [BYTES seg6:0x9180]
     if (a > 45) return 101;                                     // [BYTES seg6:0x9191]

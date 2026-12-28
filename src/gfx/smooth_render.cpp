@@ -58,7 +58,8 @@ std::uint8_t table_byte(const std::array<std::array<Rgb, N>, kSchemeRows>& t, in
     }
     const Rgb& c = t[static_cast<std::size_t>(x / row_bytes)][static_cast<std::size_t>((x % row_bytes) / 3)];
     const int ch = x % 3;
-    return ch == 0 ? c.r : ch == 1 ? c.g : c.b;
+    return ch == 0 ? c.r : ch == 1 ? c.g
+                                   : c.b;
 }
 
 // One byte of the working PALETTEENTRY array at byte offset `off` (DGROUP:0x1168 + off).
