@@ -636,12 +636,15 @@ public:
 // free_game_blocks) and Navigation's copy of the directory records, which stands for the same
 // block DGROUP:0x94ae with its count DGROUP:0x94a4 and its index DGROUP:0x94a2.
 void free_game_records() {
+    // A wave that is given up reaches this twice, from the game-over entry and from the state
+    // teardown, as the original calls seg10:0x22e at both; the second call finds nothing.
+    const bool held = !current().roster.empty() || !current().records.empty() || (g.nav && !g.nav->records().list.empty());
     free_game_blocks(current());
     if (g.nav) {
         g.nav->records().list.clear();
         g.nav->records().current = 0;
     }
-    log("world: seg10:0x3864 the roster and the directory records freed");
+    if (held) log("world: seg10:0x3864 the roster and the directory records freed");
 }
 
 }  // namespace
