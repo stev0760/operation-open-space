@@ -166,7 +166,6 @@ struct App {
     // DGROUP:0x920c, 0x11aa, 0x922a, 0x922c and 0x9224 with the decoded name: what the last
     // edition check seg10:0x885e left (run_edition_check).
     shell::Edition edition;
-    int play_mode = 0;  // DGROUP:0x9134 (INI PlayMode, read at game start)
 
     bool one_shot = false;       // DGROUP:0x1c: the first WM_TIMER is the one-shot
     bool timer_seen = false;     // DGROUP:0x1e: set by the one-shot
@@ -179,7 +178,7 @@ struct App {
     bool torn_down = false;      // DGROUP:0x49e
     bool focus_own = false;      // DGROUP:0x8e5c: which focus-watch command ran last
     bool hud_dirty = false;      // DGROUP:0x8f64
-    bool relayout = false;       // DGROUP:0x1038: the next wave frame runs seg2:0xba4 (M3)
+    bool relayout = false;       // DGROUP:0x1038: the next wave pass runs seg2:0xba4 (relayout_if_due)
     Tick start_tick = 0;         // DGROUP:0x1d3c
     POINT start_cursor{};        // DGROUP:0x1d48
 
@@ -244,6 +243,19 @@ bool ctrl_held();
 // ran a pass that ended early (pass() false: suspended, a deadline, routed input), so that the
 // message loop does not spin on a frame the pass keeps from running.
 bool idle_step();
+// What the play mode turns (play_mode.cpp).
+// seg2:0x16a2: the menu bar of the mode, MENU 102 with the Strategy popup while DGROUP:0x9134 is not
+// 0, else MENU 101, attached while INI Menu is set [BYTES seg2:0x16a2-0x170c].
+void reload_menu();
+// The play area DGROUP:0x90ea, 0x10, 0x90ec, 0x8e5a and the clip rectangle DGROUP:0x1d30, 0x12 in
+// force, with the copies the sound and the World keep of them.
+void use_play_area(const shell::PlayArea& area, const shell::Clip& clip);
+// seg2:0xba4: the screen of the wave laid out again for the client's size, INI Border and the play
+// mode; the black rectangles; and WM_PAINT for the rest [BYTES seg2:0xba4-0xca3].
+void relayout();
+// seg7:0x793: the wave pass's call of it while DGROUP:0x1038 is set, before the shift step
+// seg7:0x7d5 [BYTES seg7:0x793-0x79a].
+void relayout_if_due();
 // The state hooks of shell::GameState: state 0 is the intro of src/intro.
 void install_state_hooks();
 // The program's intro, IntroPart::intro (main.cpp): made by install_state_hooks, null before it and
@@ -259,6 +271,7 @@ void install_help_hooks(App& app);
 void install_briefing_hooks(App& app);
 void install_desk_hooks(App& app);  // src/desk/hooks.cpp: the desk scene of phase 6
 void install_hall_hooks(App& app);  // src/hall/hooks.cpp: state 8, the Hall of Justice
+void install_play_mode_hooks(App& app);  // play_mode.cpp: the F12 key and the menu bar of the mode
 
 // ---- access from outside src/app
 

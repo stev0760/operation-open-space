@@ -41,7 +41,7 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
     // DGROUP:0x1e80 [BYTES seg7:0x610-0x705].
     if (due(w.wave_end_due, now)) {
         if (w.player_game != 0) {  // [BYTES seg7:0x62b seg7:0x630]
-            if (w.play_mode > 1) w.play_mode = 1;  // [BYTES seg7:0x6dd seg7:0x6e4]
+            if (is_virused(w.play_mode)) w.play_mode = PlayMode::kCommand;  // [BYTES seg7:0x6dd seg7:0x6e4]
             if (ship_ok(w.player) && w.ships[static_cast<std::size_t>(w.player)].alive == 0)
                 w.scores_due = now;  // [BYTES seg7:0x6f0 seg7:0x6f7]
             else

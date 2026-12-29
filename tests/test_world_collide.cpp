@@ -3,6 +3,7 @@
 // with the bounce and its tails, the dispatcher seg8:0x5df2, and the three sites of
 // src/world/update.cpp (s1-hit.md 4). The rock-against-player hit reproduces core-0001's hit 5
 // losses [ORACLE core-0001].
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -354,7 +355,7 @@ TEST_CASE("collide: the rock mover's site through UpdateHost::collide and rock_h
     KeyLatch keys;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{r.w.pools, r.w.ships, g, keys, host, r.rng}, f, r.view, host, joy, jb};
+    UpdateCtx c{FlightCtx{r.w.pools, r.w.ships, g, keys, host, r.rng, r.w.play_mode}, f, r.view, host, joy, jb};
     r.rock().vx = 0;
     move_rocks(c);
     // The rock moved one step (vx 0) and met the player: 0x07 then 0x08, the hit-5 losses
@@ -412,4 +413,25 @@ TEST_CASE("collide: DGROUP:0xb0c = 0 skips the defender block and the hit histor
     r.c.hit_alerts = 0;
     dispatch(r.x, 0, 0, kPoolShips, 0, 4);
     CHECK(join(r.h.book) == tail);
+}
+
+TEST_CASE("collide: the attack order ends with its target in Action mode and stays in Command mode [BYTES seg8:0x65c4]") {
+    // The player has the order to attack the rock (order 3 of ship 1); its hit destroys it.
+    const auto order_after_kill = [](PlayMode mode) {
+        Rig r;
+        r.w.play_mode = mode;
+        r.w.pools.set_in_use(kPoolShips, 2);
+        ShipRecord& s = r.w.ships[0];
+        s.order = 3;
+        s.order_by = 1;
+        s.order_pool = kPoolRocks;
+        s.order_rec = 0;
+        r.rock().max_damage = 1;
+        r.rock().flame = 8;  // hot enough to burst [BYTES seg7:0x5171-0x5184]
+        dispatch(r.x, kPoolRocks, 0, kPoolShips, 0, 50);
+        const bool told = std::find(r.h.messages.begin(), r.h.messages.end(), 0x76) != r.h.messages.end();
+        return std::make_pair(int{s.order}, told);
+    };
+    CHECK(order_after_kill(PlayMode::kCommand) == std::make_pair(3, true));
+    CHECK(order_after_kill(PlayMode::kAction) == std::make_pair(0, true));
 }

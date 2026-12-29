@@ -60,6 +60,7 @@ public:
     bool monochrome() const override;
     void log(const std::string& s) override;
     void seed_rng() override;
+    int rand() override;
     bool race() const override;
     bool inner_demon() const override;
     bool autopilot() const override;

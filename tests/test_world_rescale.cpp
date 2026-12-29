@@ -3,6 +3,7 @@
 // 0 <-> 1 <-> 2, the image rescale's calls and slot moves, the object size words, DGROUP:0x740,
 // the ship block, the reload path, the beep path that leaves `Quick` 0, the refused path and
 // seg10:0x7f88's steps. On Win32 the GDI Blitter rescales a real image.
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -72,6 +73,7 @@ struct Host : RescaleHost {
     void post_main(std::uint32_t m) override { posts.push_back(m); }
     void write_ini(const char* key, int v) override { ini_writes.emplace_back(key, v); }
     int ini_size() override { return ini; }
+    void fill_weapon_words() override { log.push_back("weapon words"); }
     void todo(const std::string&, const char*) override {}
     DcId* fragment_word(int i) override {
         return i >= 0 && i < static_cast<int>(frags.size()) ? &frags[static_cast<std::size_t>(i)] : nullptr;
@@ -685,6 +687,34 @@ TEST_CASE("size reread: the INI against Size, one or two steps") {
         CHECK(size_from_ini(v.w, 2, "test") == 2);
         CHECK_FALSE(size_session(v.w).refused);
     }
+}
+
+// ---- seg10:0x522
+
+TEST_CASE("a new game's entry frees every picture but the 13 that follow the Size alone [BYTES seg10:0x47 seg10:0x552-0x611]") {
+    Wave v;
+    std::vector<DcId> ids;
+    for (int k = 0; k < kImageSlots; ++k) ids.push_back(v.h.fill(k, 8, 8));
+    v.w.hazard_keys.slot[0].graphic_a = 41;  // the hazard pictures' keys stay
+    v.w.hazard_keys.slot[4].image_key = 4;
+    reset_game_images(v.w, v.h);
+    const std::vector<int> kept = {1, 2, 4, 5, 6, 7, 8, 9, 0xa, 0xb, 0xc, 0x16, 0x22};
+    for (int k = 0; k < kImageSlots; ++k) {
+        CAPTURE(k);
+        const DcId id = ids[static_cast<std::size_t>(k)];
+        const bool keep = std::find(kept.begin(), kept.end(), k) != kept.end();
+        CHECK(v.h.table[static_cast<std::size_t>(k)] == (keep ? id : kDcNone));
+        CHECK(deleted(v.h.out, id) == !keep);
+    }
+    CHECK(v.w.hazard_keys.slot[0].graphic_a == 41);
+    CHECK(v.w.hazard_keys.slot[4].image_key == 4);
+    // The weapon words after the free, as the bytes call them [BYTES seg10:0x47 seg10:0x51].
+    CHECK(v.h.log == std::vector<std::string>{"freed", "weapon words"});
+    CHECK(v.w.size == 1);
+    // A second time finds the freed slots empty and deletes nothing more [BYTES seg10:0x562-0x569].
+    const std::size_t before = v.h.out.deleted.size();
+    reset_game_images(v.w, v.h);
+    CHECK(v.h.out.deleted.size() == before);
 }
 
 // ---- seg9:0x23e4-0x2418 and seg9:0xd38-0xd5c

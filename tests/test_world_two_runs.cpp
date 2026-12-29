@@ -130,7 +130,7 @@ struct Game {
     PlayHost play;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, play, rng}, f, view, play, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, play, rng, w.play_mode}, f, view, play, joy, jb};
     std::vector<std::string> calls;  // the calls that came through this game's slots
     int frames_flown = 0;
 
@@ -157,12 +157,7 @@ struct Game {
         w.added = 1;
         w.record = 0;
         w.dir();
-        // The weapon table is filled once, as the program fills it once for an edition; what the
-        // game writes into it stays.
-        if (WeaponWords& words = missile_state(w).words; words.word(kWeaponRadarMissiles, ww::kName) == 0) {
-            const is::hud::WeaponTable table(1);
-            for (int k = 0; k < kWeaponTableBlocks; ++k) words.block(k) = table.block(k);
-        }
+        is::hud::fill_weapon_words(1, missile_state(w).words);  // at every game's entry [BYTES seg10:0x51]
         state1_load(w, host);
         new_game(w);
     }
@@ -573,7 +568,7 @@ TEST_CASE("two runs: the steps into a second game on one World change these word
     CHECK(changed_by(game, [](Game& g) { state1_load(g.w, g.host); }) == "defender entries");
     CHECK(changed_by(game, [](Game& g) { new_game(g.w); }) == "to-do flags, weapons bought, weapons sold");
     CHECK(changed_by(game, [](Game& g) { enter_briefing(g.w, g.host); }) ==
-          std::string("served ship's life, ambulance's distance and cell, re-entry's deadline, virus request, shot slots, "
+          std::string("served ship's life, ambulance's distance and cell, re-entry's deadline, hits, virus request, shot slots, "
                       "virus as goal, ") +
               (game.ships ? "Enforcers, roster build, " : "") + "PlayMode kept" + (game.ships ? ", design words, design bodies" : ""));
     CHECK(changed_by(game, [](Game& g) { start_wave(g.w, g.host); }) == "crimes of the wave, relations at the start");

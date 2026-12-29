@@ -6,6 +6,8 @@
 #include "nav/dir_offsets.h"
 #include "world/hazard_classes.h"
 #include "world/places.h"
+#include "world/relations.h"
+#include "world/roster.h"
 #include "world/setup_internal.h"
 
 namespace is::world {
@@ -200,37 +202,125 @@ void carry_budget_spent(World& w, const ShipRecord& me, const WaveDraft& s) {
     }
 }
 
-// The avengers the budget has room for; the place of the two roster blocks is marked here
-// [BYTES seg9:0x3331-0x364e].
-void draw_avengers(World& w, shell::Rng& rng, const ShipRecord& me) {
-    if (w.budget_spent < idiv16(mul16(w.budget, 2), 3)) {
-        // The two roster blocks are not ported [OPEN]. The first (seg9:0x3331-0x344e) counts, per
-        // team, the entries of the table DGROUP:0x4eec that name the player's roster record and
-        // draws (seg9:0x33a0, seg9:0x33ce, with the table DGROUP:0x4fd0 + 6·team) only when one
-        // does; the second (seg9:0x344e-0x357b) draws once (seg9:0x3550) only for a roster record
-        // of another team that holds the player in a slot +0x17 + j with +0x12 + j <= 5 and word
-        // +8 + 2j > 4. Neither draws in a new game (DGROUP:0x4eec is -1 throughout) nor in the
-        // restored game of hazards-0002, whose replay reaches the oracle's words; a game where they
-        // draw puts the port's later draws out of step [BYTES seg9:0x3331-0x357b].
-        // The player's ship block [BYTES seg9:0x357b-0x364e].
-        const int16_t v = me.resources;
-        if (400 < v && w.budget_spent < sub16(idiv16(mul16(w.budget, 3), 5), mul16(w.avenger_count, 50))) {
-            int16_t c = lo16(idiv16(v, 25) - idiv16(me.engine_health, 5) + (w.score_level + 10) * 2 - idiv16(w.budget_spent, 5) -
-                             w.avenger_count * 35 + w.complex_class * 3);
-            if (75 < c) c = 75;
-            if (mod16_or_zero(rng.rand(), 100) < c) {
-                w.budget_spent = add16(w.budget_spent, 25);
-                if (w.avenger_count < 8) w.avengers[static_cast<std::size_t>(w.avenger_count)] = -100;
-                w.avenger_count = add16(w.avenger_count, 1);
-            }
-            if (mod16_or_zero(rng.rand(), 250) < c &&
-                w.budget_spent < sub16(idiv16(mul16(w.budget, 3), 5), mul16(w.avenger_count, 45))) {
-                w.budget_spent = add16(w.budget_spent, 30);
-                if (w.avenger_count < 8) w.avengers[static_cast<std::size_t>(w.avenger_count)] = -100;
-                w.avenger_count = add16(w.avenger_count, 1);
+// Two thirds of the budget, what the avengers' three blocks may spend up to [BYTES
+// seg9:0x331e-0x3327 seg9:0x342e-0x3437 seg9:0x3463-0x346c].
+int16_t avenger_budget(const World& w) { return idiv16(mul16(w.budget, 2), 3); }
+
+// One more entry of the avenger list DGROUP:0x4f1c, with what it costs the budget. A run of the
+// generator makes at most five of the list's eight [BYTES seg9:0x3400-0x340e seg9:0x3568-0x3576
+// seg9:0x35fc-0x360d seg9:0x3639-0x364a].
+void list_avenger(World& w, int16_t entry, int16_t cost) {
+    if (w.avenger_count >= 0 && w.avenger_count < static_cast<int16_t>(w.avengers.size())) {
+        w.avengers[static_cast<std::size_t>(w.avenger_count)] = entry;
+    } else {  // the store is dropped [DESIGN ADR 0016 decision 2]
+        static LogOnce once;
+        guard_todo(once, "an avenger past the list's eight entries", "seg9:0x3404");
+    }
+    w.avenger_count = add16(w.avenger_count, 1);
+    w.budget_spent = add16(w.budget_spent, cost);
+}
+
+// The team of roster record r, byte +0x64. A number past the roster's records reads a zeroed
+// record [DESIGN ADR 0016 decision 2] [BYTES seg9:0x3339-0x3342 seg9:0x34f5-0x3508].
+int16_t roster_team(World& w, int r, const char* address) {
+    if (const RosterRecord* const record = roster_at(w, r)) return record->team;
+    base::guard_todo_site("the generator reads a zeroed record for a number past the roster", address);
+    return 0;
+}
+
+// How many of the team's three places in the killers' table DGROUP:0x4eec name the player. None
+// count for the player's own team, nor for a team that is in the avenger list, as -team, already
+// [BYTES seg9:0x3339-0x338d].
+int16_t team_grudges(World& w, int16_t team) {
+    int16_t named = 0;
+    for (int k = 0; k < 3; ++k)
+        if (roster_team(w, w.player_roster, "seg9:0x3342") != team &&
+            w.killers[static_cast<std::size_t>(3 * team + k)] == w.player_roster)
+            named = add16(named, 1);
+    for (std::size_t a = 0; a < w.avengers.size() && static_cast<int>(a) < w.avenger_count; ++a)
+        if (add16(w.avengers[a], team) == 0) named = 0;
+    return named;
+}
+
+// One pass of the first roster block: the team that lost the most members to the player may send
+// an avenger, more surely the more it lost and the longer ago. Of two teams that lost as many, one
+// draw decides [BYTES seg9:0x3413-0x344b seg9:0x338f-0x3410].
+void draw_team_avenger(World& w, shell::Rng& rng) {
+    if (w.roster.empty()) return;  // the far pointer DGROUP:0x6e24 is 0
+    if (avenger_budget(w) <= add16(mul16(w.avenger_count, 100), w.budget_spent)) return;
+    int16_t most = 0;   // [bp - 0x2c]
+    int16_t team = -1;  // [bp - 0x2e]
+    for (int16_t t = 0; t < 8; ++t) {
+        const int16_t named = team_grudges(w, t);
+        if (named < most || named == 0) continue;
+        if (named == most && (rng.rand() & 1) == 0) continue;
+        most = named;
+        team = t;
+    }
+    if (most <= 0) return;
+    const int16_t r = mod16_or_zero(rng.rand(), 100);
+    // The wave of the kill is the team's first place's, whichever place names the player, and an
+    // empty place keeps the wave of its last kill, from an earlier game too [BYTES seg9:0x33dc-0x33e0].
+    const int16_t killed_in = contact_words(w).killer_waves[static_cast<std::size_t>(3 * team)];
+    const int16_t waves = sub16(sub16(w.wave, killed_in), mul16(w.avenger_count, 3));
+    const int16_t chance = add16(add16(mul16(waves, 10), mul16(most, 35)), 25);
+    if (r < chance) list_avenger(w, sub16(0, team), 30);
+}
+
+// The second roster block: the ship of another team that remembers the player's attacks most
+// strongly may come as an avenger. A dead ship forgets the player here, whether or not the wave
+// draws. Neither the first nor the last record of the roster is looked at, as in the original
+// [BYTES seg9:0x344e-0x3576].
+void draw_ship_avenger(World& w, shell::Rng& rng) {
+    if (w.roster.empty()) return;  // the far pointer DGROUP:0x6e24 is 0
+    if (avenger_budget(w) <= add16(mul16(w.avenger_count, 75), w.budget_spent)) return;
+    int16_t strongest = 0;  // [bp - 0x2c]
+    int16_t ship = -1;      // [bp - 0x2e]
+    for (int r = 1; r < roster_last(w); ++r) {
+        RosterRecord& record = w.roster[static_cast<std::size_t>(r)];
+        for (std::size_t a = 0; a < record.revenge.size(); ++a) {
+            if (s8(record.remembered[a]) != w.player_roster) continue;
+            if (5 < s8(record.memory_kind[a])) continue;
+            if (record.revenge[a] <= 4) continue;
+            // The player's ship slot DGROUP:0x9646 stands where a roster number belongs, a fault of
+            // the original [BYTES seg9:0x34f5].
+            if (record.team == roster_team(w, w.player, "seg9:0x3502")) continue;
+            if (record.systems[0] <= 0) {  // [BYTES seg9:0x350e-0x3530]
+                record.remembered[a] = 0xff;
+                record.revenge[a] = -1;
+            } else if (strongest < record.revenge[a]) {
+                strongest = record.revenge[a];
+                ship = static_cast<int16_t>(r);
             }
         }
     }
+    if (strongest == 0) return;
+    if (mod16_or_zero(rng.rand(), 100) < add16(strongest, 40)) list_avenger(w, ship, 30);
+}
+
+// The third block: up to two Pirates (entry -100) after a player with resources above 400 [BYTES
+// seg9:0x357b-0x364a].
+void draw_pirate_avengers(World& w, shell::Rng& rng, const ShipRecord& me) {
+    const int16_t v = me.resources;
+    if (v <= 400 || sub16(idiv16(mul16(w.budget, 3), 5), mul16(w.avenger_count, 50)) <= w.budget_spent) return;
+    int16_t c = lo16(idiv16(v, 25) - idiv16(me.engine_health, 5) + (w.score_level + 10) * 2 - idiv16(w.budget_spent, 5) -
+                     w.avenger_count * 35 + w.complex_class * 3);
+    if (75 < c) c = 75;
+    if (mod16_or_zero(rng.rand(), 100) < c) list_avenger(w, -100, 25);
+    if (mod16_or_zero(rng.rand(), 250) < c &&
+        w.budget_spent < sub16(idiv16(mul16(w.budget, 3), 5), mul16(w.avenger_count, 45)))
+        list_avenger(w, -100, 30);
+}
+
+// The avenger list DGROUP:0x4f1c, as far as the budget has room: -team for any ship of the team, a
+// roster number for one ship, -100 for a Pirate. The roster builder gives a ship that answers an
+// entry 2000 points (roster_build.cpp; docs/re/ships.md "The generator's counts") [BYTES
+// seg9:0x331e-0x364e].
+void draw_avengers(World& w, shell::Rng& rng, const ShipRecord& me) {
+    if (avenger_budget(w) <= w.budget_spent) return;
+    for (int pass = 0; pass < 2; ++pass) draw_team_avenger(w, rng);
+    draw_ship_avenger(w, rng);
+    draw_pirate_avengers(w, rng, me);
 }
 
 // The wave kind DGROUP:0x9320 and the target at score level 0 and in the first five waves [BYTES

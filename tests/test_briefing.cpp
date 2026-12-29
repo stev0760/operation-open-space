@@ -6,9 +6,11 @@
 #include <cstdio>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "briefing/briefing.h"
+#include "briefing/debriefing.h"
 #include "world/world.h"
 #include "doctest.h"
 #include "shell/game_state.h"
@@ -106,6 +108,8 @@ public:
     void sound(int id) override { sounds.push_back(id); }
     std::vector<std::pair<int, int>> flames;
     void flame(int on, int ship) override { flames.emplace_back(on, ship); }
+    is::world::PlayMode mode = is::world::PlayMode::kAction;
+    is::world::PlayMode play_mode() override { return mode; }
     void todo(const std::string& w, const char* a) override { todos.push_back(w + " " + a); }
     std::vector<std::uint8_t> page(int id) override {
         auto it = pages.find(id);
@@ -533,7 +537,7 @@ TEST_CASE("briefing: the phase cycle of a player game, ESC and the hand-off") {
 
 TEST_CASE("briefing: PlayMode != 0 ends the briefing after phase 17") {
     Rig r;
-    r.setup.play_mode = 1;
+    r.h.mode = is::world::PlayMode::kCommand;
     r.start();
     REQUIRE(r.until_phase(17));
     r.tick();
@@ -914,4 +918,29 @@ TEST_CASE("briefing: the CRT flash seg15:0x84b0") {
     CHECK(c.count("black 99 199 2 2") == 200);
     // The longest arm: half-length 19.
     CHECK(c.with("line ").back() == "line 00ffffff 81 200 119 200");
+}
+
+TEST_CASE("debriefing: Navigation is due 3 s after the text in Command mode and not in Action mode [BYTES seg9:0x6fb1-0x6fe1]") {
+    const auto due_after = [](is::world::PlayMode mode) {
+        GameState s;
+        FakeCanvas c;
+        FakeHost h;
+        h.mode = mode;
+        Debriefing d(c, h);
+        s.enter_debriefing(false);
+        Debriefing::Setup setup;
+        setup.W = 1024;
+        setup.H = 768;
+        d.start(setup, "YOU HAVE FINISHED");
+        Tick t = 1000;
+        // The typer answers 1 once its page has stood for the hold of 3500 ms.
+        for (int k = 0; k < 1000 && s.deadlines().debrief_nav == 0; ++k) {
+            s.pass(t += 14);
+            d.frame(s, 0);
+        }
+        REQUIRE(d.loaded());
+        return s.deadlines().debrief_nav == 0 ? -1 : static_cast<int>(s.deadlines().debrief_nav - t);
+    };
+    CHECK(due_after(is::world::PlayMode::kCommand) == 3000);
+    CHECK(due_after(is::world::PlayMode::kAction) == -1);
 }

@@ -12,11 +12,11 @@
 #include <array>
 #include <cstdint>
 #include <functional>
-#include <optional>
 #include <vector>
 
 #include "hud/canvas.h"
 #include "hud/host.h"
+#include "world/play_mode.h"
 #include "world/records.h"
 #include "world/sprite.h"
 
@@ -101,9 +101,9 @@ struct TabSelection {
 };
 // seg11:0xadf0 [BYTES seg11:0xadf0-0xae93]: `slot` is ship word +0x18, `slots` the signed ship
 // byte +0xcb, `weapon_byte(j)` the ship byte +0xb8 + j (j may pass the ten slots: the original
-// reads on into the record), `play_mode` DGROUP:0x9134.
+// reads on into the record), `mode` DGROUP:0x9134.
 TabSelection tab_select(int slot, int slots, const std::function<int(int)>& weapon_byte,
-                        int play_mode);
+                        world::PlayMode mode);
 // seg11:0xae94 [BYTES seg11:0xae9e-0xaec0]: the slot at the wave start, or `slot` unchanged when
 // DGROUP:0x92e4 (`restored`) != 0.
 int wave_start_slot(int slot, int slots, int restored);
@@ -118,7 +118,7 @@ enum class WeaponKey {
 struct WeaponKeyState {
     bool gated = false;   // the player's dword +0x84 > now or object `state` != 0 [BYTES seg11:0x6c9b-0x6cd1]
     int player_game = 1;  // DGROUP:0x95bc: 0 in the demo
-    int play_mode = 0;    // DGROUP:0x9134
+    world::PlayMode play_mode = world::PlayMode::kAction;  // DGROUP:0x9134
     int weapon = 0;       // the selected weapon byte +0xb8 + slot
 };
 // The decision for WM_KEYDOWN (0x100) and WM_KEYUP (0x101) with the remapped key: WM_KEYUP
@@ -131,13 +131,10 @@ WeaponKey weapon_key(std::uint32_t msg, std::uint16_t key, const WeaponKeyState&
 // ---- the run-time copy of the table (world/missile.h MissileState::words)
 
 // seg10:0x1fb2 for the edition DGROUP:0x920c (World::edition) into the words the wave reads and
-// writes, copied in whole when the edition differs from the one `filled_for` names, so
-// seg10:0x533a's run-time W(w)-4 stays between the sheet builds [DESIGN: one mutable
-// copy]. `filled_for` is empty until the first copy: every edition value, the registered
-// edition's -1 among them (shell.md "Editions"), is a real edition and must copy once
-// (a cache whose start value was -1 kept the registered copy's words all 0, so its SKY TALON
-// launched nothing). Returns true when it copied.
-bool fill_weapon_words(int edition, world::WeaponWords& words, std::optional<int>& filled_for);
+// writes: every word, so the W(w)-4 that seg10:0x533a stored and the words the wildcard's fruit
+// changed go with the game that stored them. It runs once a game, at the state-1 entry
+// (world/rescale.h reset_game_images) [BYTES seg10:0x51].
+void fill_weapon_words(int edition, world::WeaponWords& words);
 
 // ---- seg10:0x4412(k, pool, id, n), the animation-4 sheet (weapons 10, 16 and 17)
 // [BYTES seg10:0x4412-0x4648] (work/analysis/m4/s5-weapons.md 2.5, verified claims 14-18):

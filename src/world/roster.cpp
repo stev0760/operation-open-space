@@ -421,7 +421,7 @@ void reset_ship_words(World& w, int i, const RosterRecord* r, const fmt::ShipRec
 void give_first_order(World& w, int i) {
     ShipRecord& S = w.ship(i);
     // +0x52 = 7 for the player with PlayMode != 0, else 0 [BYTES seg14:0x162e seg14:0x163b].
-    S.order = (i == w.player && w.play_mode != 0) ? 7 : 0;
+    S.order = (i == w.player && computer_flies(w.play_mode)) ? 7 : 0;
     // A team-7 design with signed +0x5e > 1 (the Patrol class): +0x52 = 0x14, +0x54 = DGROUP:0x9324,
     // +0x56 = DGROUP:0x9646 [BYTES seg14:0x163f-0x1667].
     if (design_team(w, S.design_index) == 7 && ship_sb(S, pw::kClass) > 1) {

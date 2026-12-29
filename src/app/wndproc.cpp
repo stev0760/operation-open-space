@@ -424,22 +424,6 @@ bool create(HWND hwnd) {
     return true;
 }
 
-// seg2:0x16a2: menu 102 when DGROUP:0x9134 is set, else 101, attached when Menu is set.
-void reload_menu() {
-    if (g.menu) {
-        SetMenu(g.main, nullptr);  // out of the window, then DestroyMenu
-        g.menu.reset();
-    }
-    try {
-        const auto t = g.store->menu_template(g.play_mode ? 102 : 101);
-        g.menu.reset(LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data())));
-    } catch (const std::exception& x) {
-        g.menu.reset();
-        log(std::string("menu: ") + x.what());
-    }
-    if (g.keys.menu) SetMenu(g.main, g.menu.get());
-}
-
 // seg2:0x4f0 and seg2:0x513: a window that exists is destroyed and its INI key cleared, else the
 // key is set and the window created (the creator applies its own conditions, world.md "Icon
 // column") [BYTES seg2:0x4f0 seg2:0x4f7 seg2:0x4fd seg2:0x505 seg2:0x50b seg2:0x513 seg2:0x51a
@@ -509,8 +493,9 @@ void window_sized(HWND hwnd, LPARAM lparam) {
             logical(g.screen_cy));
     }
     g.area.hud_top = g.area.h - 85;  // seg2:0xb51, on both paths
-    g.sound->set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec
-    g.clip = shell::clip_rect(g.area, g.keys.border != 0, g.play_mode != 0);  // seg2:0xca4
+    // seg2:0xca4 by the mode of the moment: a virus's and a shift's travel move the clip rectangle
+    // too [BYTES seg2:0xd1b-0xd22].
+    use_play_area(g.area, shell::clip_rect(g.area, g.keys.border != 0, world::computer_flies(world::current().play_mode)));
     if (g.timer_seen) g.hud_dirty = true;  // seg2:0xb61
     if (!g.keys.full) {                    // seg2:0xb67-0xb7c
         g.keys.show_dirty = true;
@@ -688,7 +673,7 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         hud::watch_create();
         log(std::string("0x9a0: seg13:0x5878, the watch window ") + (hud::watch_exists() ? "exists" : "not made"));
         return 0;
-    case kMsgMenuReload: reload_menu(); return 0;  // seg2:0x4e9
+    case kMsgMenuReload: reload_menu(); return 0;  // seg2:0x4e9 (play_mode.cpp)
     case kMsgIconWatch:  // seg2:0x358 -> seg2:0x4f0
         toggle_watch(icon_watch(), g.keys.icon_wnd, "IS_ICON", "seg7:0x641a", "seg7:0x63f2");
         return 0;

@@ -43,7 +43,6 @@ public:
     std::vector<std::tuple<int, int, int, int>> sounds;
     std::vector<std::pair<int, int>> flames;
     int renders = 0;
-    std::string line;
     void vanish_buffer(int pool, int ship) override { vanish.emplace_back(0, pool, ship); }
     void vanish_start(int mode, int pool, int ship) override { vanish.emplace_back(mode, pool, ship); }
     void shield_render(int) override { ++renders; }
@@ -55,7 +54,6 @@ public:
                                                        : "";
     }
     std::string pilot() override { return "PILOT"; }
-    void strategy_line(const std::string& t) override { line = t; }
 };
 
 struct ShipRig {
@@ -207,17 +205,15 @@ TEST_CASE("seg3:0x332e: the strategy line's text and words [BYTES seg3:0x332e-0x
     strategy_notice(c, 0x04090418u);
     CHECK(r.w.command_line == "PILOT: Uncloaking Because I'm Low On Gas.");
     CHECK(r.w.command_line_changed == 1);
-    CHECK(r.w.w05c0 == 8200u);
-    CHECK(r.h.line == r.w.command_line);
     strategy_notice(c, 0x04090417u);
     CHECK(r.w.command_line == "PILOT: Uncloaking Due To System Damage.");
 }
 
 TEST_CASE("CapsLock: WM_KEYUP 0x14 toggles the shield, else the cloak, in action mode [BYTES seg11:0x6d19 seg11:0x6dd6-0x6e0a]") {
-    CHECK(capslock_action(false, 1, 0, 1, 1) == CapsAction::kShield);
-    CHECK(capslock_action(false, 1, 0, 0, 1) == CapsAction::kCloak);
-    CHECK(capslock_action(false, 1, 0, 0, 0) == CapsAction::kNone);
-    CHECK(capslock_action(false, 1, 1, 1, 1) == CapsAction::kNone);  // PlayMode != 0
-    CHECK(capslock_action(false, 0, 0, 1, 1) == CapsAction::kNone);  // the demo
-    CHECK(capslock_action(true, 1, 0, 1, 1) == CapsAction::kNone);   // the switch's gate
+    CHECK(capslock_action(false, 1, PlayMode::kAction, 1, 1) == CapsAction::kShield);
+    CHECK(capslock_action(false, 1, PlayMode::kAction, 0, 1) == CapsAction::kCloak);
+    CHECK(capslock_action(false, 1, PlayMode::kAction, 0, 0) == CapsAction::kNone);
+    CHECK(capslock_action(false, 1, PlayMode::kCommand, 1, 1) == CapsAction::kNone);  // PlayMode != 0
+    CHECK(capslock_action(false, 0, PlayMode::kAction, 1, 1) == CapsAction::kNone);  // the demo
+    CHECK(capslock_action(true, 1, PlayMode::kAction, 1, 1) == CapsAction::kNone);   // the switch's gate
 }

@@ -13,6 +13,7 @@
 #include <string>
 
 #include "world/cheats.h"
+#include "world/play_mode.h"
 
 namespace is::world {
 
@@ -80,7 +81,7 @@ constexpr std::uint16_t kFireMask = kMaskDownOrPressed;
 // [BYTES seg11:0x4dba-0x4e00]. The port reads kFireMask (0x8001) [DESIGN ADR 0013 decision 6].
 // The frame calls it at seg7:0x881 only while the player's object +0x18 = 0 [BYTES
 // seg7:0x871-0x881]; update.cpp's step 3 calls it.
-bool fire_poll(const WaveGlobals& g, KeyLatch& keys, std::uint32_t player_lockout);
+bool fire_poll(const WaveGlobals& g, KeyLatch& keys, std::uint32_t player_lockout, PlayMode mode);
 
 // --- The key remap seg11:0xb306 ---------------------------------------------------------------
 // DGROUP:0x94e4 holds ENG_LANG string 2900 and DGROUP:0x94fa string 2901, both loaded at start-up
@@ -169,6 +170,8 @@ struct KeyLinks {
     std::function<void()> cheat_gate;
     // seg11:0x72e0(vk): a cheat key's WM_KEYUP, called only while cheat_state().cheat_mode is set.
     std::function<void(std::uint16_t vk)> cheat_key;
+    // seg11:0x6d6c: F12's WM_KEYUP in a player's game (play_mode.h toggle_play_mode).
+    std::function<void()> toggle_play_mode;
     // The commands (above); `player` is DGROUP:0x9646.
     std::function<void(Command c, int player)> command;
     // seg13:0x563c(ctrl, alt): the watch window key W (any modifier) [BYTES seg11:0x7127-0x712b].
@@ -200,10 +203,12 @@ KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, cons
                       std::uint32_t player_lockout, std::int16_t player_state, bool ctrl_down,
                       bool alt_down, KeyState& ks, KeyActions& act);
 
-// WM_KEYUP (msg 0x101) takes only the cheat keys '1' ... '9' and F3 ... F9 (seg11:0x6d19-0x6d69):
-// every other key-up is kNotMine, so the router's other key-up routes still see it; a cheat key's
-// key-up passes the same gate, then nothing without a player game (DGROUP:0x95bc) and nothing
-// while cheat_state().cheat_mode is 0.
+// WM_KEYUP (msg 0x101) takes only F12 and the cheat keys '1' ... '9' and F3 ... F9 [BYTES
+// seg11:0x6d19-0x6d69]: every other key-up is kNotMine, so the router's other key-up routes still
+// see it. Their key-ups pass the same gate, then nothing without a player game (DGROUP:0x95bc: the
+// demo, or a virus has the player's ship), and a cheat key nothing while cheat_state().cheat_mode
+// is 0. The Strategy items of menu 102 post key-ups of 'Q', 'A', 'D', 'G', 'S' and 'E', which no
+// route takes: they do nothing, as in the original [BYTES seg2:0x1516-0x154f seg11:0x6d22-0x6d5f].
 //
 // The zoom step of the plus and minus keys: zoom + 8 capped at 500, or zoom - 8 floored at 100,
 // as 32-bit compares [BYTES seg11:0x7215-0x7233 seg11:0x7268-0x7286].
@@ -244,8 +249,6 @@ public:
     // LoadString(DGROUP:0x9212, id, buf, 40) and the pilot name DGROUP:0x380c (seg3:0x332e).
     virtual std::string lang(int id) { return (void)id, std::string{}; }
     virtual std::string pilot() { return {}; }
-    // seg7:0x1f38's draw of DGROUP:0x8630 in Strategy mode (PlayMode 1): M8 [OPEN].
-    virtual void strategy_line(const std::string& text) { (void)text; }
 };
 // The program's SystemsHost (src/hud/wave_win32.cpp sets it); a do-nothing host before.
 SystemsHost& systems_host(World& w);
@@ -283,11 +286,10 @@ std::int16_t cloak_toggle(SystemsCtx& c, int i);
 // seg13:0x37f) and the sprite shows column 16 row 0 for steps 1-3, row 1 for 4-6 [ORACLE
 // core-0005].
 std::int16_t shield_toggle(SystemsCtx& c, int i);
-// seg3:0x332e(a, b), Pascal [BYTES seg3:0x332e-0x33b1] (verified claims 3-5): DGROUP:0x8630 =
-// pilot + ": " + string a + string b (each LoadString at most 39 characters), DGROUP:0x58c = 1,
-// dword DGROUP:0x5c0 = now + 1200 (a dead store: the frame's gate reads DGROUP:0x5bc). `ids` is
-// the pushed dword, a in the high word (0x04090418: 1033 "Uncloaking ", 1048 "Because I'm Low
-// On Gas.").
+// seg3:0x332e(a, b), Pascal [BYTES seg3:0x332e-0x33b1] (verified claims 3-5): the command line's
+// notice (command_line.h) pilot + ": " + string a + string b, each LoadString at most 39
+// characters. `ids` is the pushed dword, a in the high word (0x04090418: 1033 "Uncloaking ", 1048
+// "Because I'm Low On Gas."). The pass draws the line, and only while PlayMode = 1.
 void strategy_notice(SystemsCtx& c, std::uint32_t ids);
 
 // WM_KEYUP VK_CAPITAL in seg11:0x6b64 (seg11:0x6dd6) [BYTES seg11:0x6d19 seg11:0x6dd6-0x6e0a]
@@ -298,7 +300,8 @@ enum class CapsAction : std::uint8_t { kNone,
                                        kShield,
                                        kCloak };
 constexpr std::uint16_t kVkCapital = 0x14;
-CapsAction capslock_action(bool gated, std::int16_t demo, std::int16_t play_mode, std::uint8_t has_shield,
+constexpr std::uint16_t kVkF12 = 0x7b;  // key_message's toggle [BYTES seg11:0x6d25]
+CapsAction capslock_action(bool gated, std::int16_t demo, PlayMode mode, std::uint8_t has_shield,
                            std::uint8_t has_cloak);
 
 // --- Joystick (world.md "Joystick") -----------------------------------------------------------
@@ -320,7 +323,7 @@ struct JoyButtons {
 std::int16_t stick_target(std::uint16_t x, std::uint16_t y);
 // seg11:0x7650(target, from_stick): the steering flags DGROUP:0x1040, 0x1044, 0x1046
 // [BYTES seg11:0x7650-0x772c].
-void steer(WaveGlobals& g, std::int16_t heading, std::int16_t target, bool from_stick);
+void steer(WaveGlobals& g, PlayMode mode, std::int16_t heading, std::int16_t target, bool from_stick);
 // A message seg11:0x7588 posts to the main window for a button.
 struct JoyPost {
     std::uint32_t msg = 0;
@@ -330,7 +333,7 @@ struct JoyPost {
 // `post`, at most one per button) and steers by the stick. Runs only while `JoyStick` is on.
 template <typename Post>
 void joystick_poll(WaveGlobals& g, const JoyState& js, JoyButtons& jb, std::int16_t heading,
-                   Post&& post);
+                   PlayMode mode, Post&& post);
 // One button of seg11:0x7588 [BYTES seg11:0x7588-0x764e]; returns the post (msg 0: none).
 JoyPost joystick_button(WaveGlobals& g, const JoyState& js, JoyButtons& jb, int i);
 
@@ -342,14 +345,14 @@ namespace is::world {
 
 template <typename Post>
 void joystick_poll(WaveGlobals& g, const JoyState& js, JoyButtons& jb, std::int16_t heading,
-                   Post&& post) {
+                   PlayMode mode, Post&& post) {
     if (g.joystick == 0) return;  // [BYTES seg11:0x7512]
     g.joy_overthrust = g.joy_fire = g.joy_left = g.joy_right = 0;  // [BYTES seg11:0x7519-0x7524]
     for (int i = 0; i < 4; ++i) {
         const JoyPost p = joystick_button(g, js, jb, i);
         if (p.msg != 0) post(p.msg, p.key);
     }
-    steer(g, heading, stick_target(js.x, js.y), true);  // seg11:0x7575: push 1
+    steer(g, mode, heading, stick_target(js.x, js.y), true);  // seg11:0x7575: push 1
 }
 
 }  // namespace is::world

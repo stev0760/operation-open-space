@@ -106,8 +106,8 @@ void draw_cell(Canvas& c, WatchHost& h, const CellPlan& p) {
 }
 
 namespace {
-// seg13:0x5a6a(hdc, x, y, pool, rec, mark, flag, scale) with the mark's glint counter.
-void cell_at(WatchHost& h, Canvas& c, int x, int y, int pool, int rec, int flag, int scale, int& glint) {
+// seg13:0x5a6a(hdc, x, y, pool, rec, mark, flag, scale) with the mark's glint and origin.
+void cell_at(WatchHost& h, Canvas& c, int x, int y, int pool, int rec, int flag, int scale, Glint& glint, Point origin) {
     CellInputs in;
     if (!h.cell(pool, rec, in)) return;  // no such record in the port's pools [DESIGN]
     in.x = x;
@@ -116,7 +116,12 @@ void cell_at(WatchHost& h, Canvas& c, int x, int y, int pool, int rec, int flag,
     in.rec = rec;
     in.flag = flag;
     in.scale = scale;
-    draw_cell(c, h, plan_cell(in, glint));
+    const CellPlan p = plan_cell(in, glint.count);
+    CanvasPixels pixels(c);
+    const GlintPlace glint_at{origin.x, origin.y, scale};
+    if (p.glint) erase_glint(glint, in.motion, glint_at, pixels);  // [BYTES seg13:0x5b2f]
+    draw_cell(c, h, p);
+    if (p.glint) move_glint(glint, in.motion, glint_at, pixels, [&h] { return h.rand(); });  // [BYTES seg13:0x5c14]
     h.cell_drawn();
 }
 }  // namespace
@@ -136,7 +141,7 @@ void watch_paint(WatchHost& h, WatchState& ws, Canvas& c, int mode) {
         }
     }
     // The cell at DGROUP:0x6e8a / 0x6e8c, mark 2, flag `mode`, scale 0 [BYTES seg13:0x514b-0x5162].
-    cell_at(h, c, m.ox, m.oy, p, r, mode, 0, m.glint);
+    cell_at(h, c, m.ox, m.oy, p, r, mode, 0, m.glint, {m.ox, m.oy});
     // The text, every 500 ms or when line 1 is empty [BYTES seg13:0x5165-0x5220].
     const std::uint32_t now = h.now();
     bool changed = false;
@@ -199,20 +204,19 @@ int smart_rows(WatchHost& h, WatchState& ws, Canvas* c, int mode, int i) {
         return n == 0 ? 1 : 2;
     }
     if (!c) return 0;
-    int scratch = 0;  // the glint of a row outside the table
-    const auto row_glint = [&](int k) -> int& {
-        return k >= 0 && k < static_cast<int>(ws.row.size()) ? ws.row[static_cast<std::size_t>(k)].glint
-                                                             : (scratch = 0);
+    WatchState::Row scratch;  // the mark of a row outside the table
+    const auto draw_row = [&](int k, int ship) {
+        WatchState::Row& mark = k >= 0 && k < static_cast<int>(ws.row.size()) ? ws.row[static_cast<std::size_t>(k)] : scratch;
+        cell_at(h, *c, 0, 0x2e * k + 4, ship_pool, ship, mode, ws.half, mark.glint, {mark.x, mark.y});
     };
     if (i == -1) {  // seg13:0x6531-0x6577: every row
         for (int k = 0; k < ws.rows && k < static_cast<int>(ws.row.size()); ++k)
-            cell_at(h, *c, 0, 0x2e * k + 4, ship_pool, ws.row[static_cast<std::size_t>(k)].rec, mode, ws.half,
-                    row_glint(k));
+            draw_row(k, ws.row[static_cast<std::size_t>(k)].rec);
         return 0;
     }
     int k = 0;  // seg13:0x6579-0x65bb: ship i's row, or row n when it has none
     while (k < ws.rows && !(k < static_cast<int>(ws.row.size()) && ws.row[static_cast<std::size_t>(k)].rec == i)) ++k;
-    cell_at(h, *c, 0, 0x2e * k + 4, ship_pool, i, mode, ws.half, row_glint(k));
+    draw_row(k, i);
     return 0;
 }
 

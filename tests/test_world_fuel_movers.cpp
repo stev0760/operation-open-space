@@ -67,7 +67,7 @@ struct MoverRig {
     JoyButtons jb;
     is::shell::Rng rng;
     MoverHost host;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     MoverRig() {
         host.world = &w;
         g.now = 10000;

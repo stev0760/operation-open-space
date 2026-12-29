@@ -69,6 +69,17 @@ struct Clip {
     Box text_line;  // DGROUP:0x1d28..0x1d2e
 };
 Clip clip_rect(const PlayArea& a, bool border, bool play_mode);
+// seg2:0xba4, the relayout of the wave's screen, as the sizes and the rectangles it works out, in the
+// order it uses them [BYTES seg2:0xbbc-0xc86]. The player's position and size are its object's words
+// +0x00, +0x02 and +0x22, read before the routine puts the player back into the middle.
+struct Relayout {
+    PlayArea area;      // the sizes of the client, which the caller read
+    Box player_square;  // blacked first: the player's picture and 20 pixels around it
+    Clip clip;          // seg2:0xca4
+    Box blackout;       // blacked last: the message line with Border on, else the whole play area
+};
+Relayout relayout_plan(const PlayArea& area, bool border, bool play_mode, int player_x, int player_y,
+                       int player_size);
 // The Border inset L of seg2:0xca4 and of seg11:0xafe's border tiles: 78 - (58 - W mod 58) / 2.
 int border_inset(int w);
 

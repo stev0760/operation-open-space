@@ -11,6 +11,7 @@
 
 #include "gfx/gfx.h"
 #include "hud/target.h"
+#include "world/records.h"
 
 namespace is::app {
 struct App;
@@ -67,6 +68,8 @@ void pictures_tick();
 void weapon_panel_repaint();
 // seg13:0x5f49's inputs of icon rec (hud/target.h CellInputs::frags).
 void fill_fragment_inputs(int rec, CellInputs& in);
+// What moves the glint of an object's cell on the program's World and view (hud/glint.h).
+CellMotion cell_motion(const world::ObjectRecord& o);
 // The METAL pattern brush DGROUP:0x500a of the HUD's canvas (src/hud/hooks.cpp), null before
 // seg11:0x0 ran; lent: the canvas owns it.
 HBRUSH metal_brush();

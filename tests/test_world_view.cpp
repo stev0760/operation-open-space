@@ -5,6 +5,7 @@
 
 #include "doctest.h"
 #include "world/view.h"
+#include "world/world.h"
 
 using namespace is::world;
 
@@ -34,14 +35,31 @@ TEST_CASE("view: the origin keeps the player at the centre") {
     CHECK(v.x0l == v.x0);
     CHECK(v.y0l == v.y0);
     const ScreenPoint p = world_to_screen(v, 12800, 12800, 0, 0, 0);
-    const ScreenPoint pin = pinned_player(v);
-    CHECK(pin.x == 512);
-    CHECK(pin.y == 341);
-    CHECK(p.x == pin.x);  // (12800 - 8704) >> 3
-    CHECK(p.y == pin.y);  // 2732 >> 3 = 341
+    CHECK(p.x == 512);  // (12800 - 8704) >> 3
+    CHECK(p.y == 341);  // 2732 >> 3
     // One activity rectangle, the view grown by 600 units
     CHECK(v.active_count == 1);
     CHECK(v.active[0] == ViewRect{8104, 9468, 17496, 16132});
+}
+
+TEST_CASE("view: the pinned player follows the play area at once, before the view does [BYTES seg7:0x11e0-0x11fc]") {
+    World w;
+    w.player = 1;
+    w.pools.resize(kPoolShips, 2);
+    w.pools.set_in_use(kPoolShips, 2);
+    w.W = 1024;
+    w.H = 664;  // the menu bar has just taken 19 rows
+    pin_player(w);
+    CHECK(w.ship_object(1).scr_x == 512);
+    CHECK(w.ship_object(1).scr_y == 332);
+    CHECK(w.ship_object(0).scr_x == 0);
+    w.H = 683;
+    pin_player(w);
+    CHECK(w.ship_object(1).scr_y == 341);
+    w.player = 5;  // no such record: nothing is written
+    w.W = 640;
+    pin_player(w);
+    CHECK(w.ship_object(1).scr_x == 512);
 }
 
 TEST_CASE("view: world to screen wraps across the torus") {

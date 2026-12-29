@@ -87,7 +87,7 @@ struct Rig {
         g.ship_pool = kPoolShips;
         g.size = 1;
         g.game_frames = 1;
-        g.play_mode = 0;
+        w.play_mode = PlayMode::kAction;
         w.roles.radar_first = 0;
         for (int p = 0; p < kStartupPools; ++p) {
             w.pools.set_in_use(p, 0);
@@ -753,7 +753,7 @@ struct FrameRig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx u{FlightCtx{r.w.pools, r.w.ships, r.g, keys, uh, rng}, f, view, uh, joy, jb};
+    UpdateCtx u{FlightCtx{r.w.pools, r.w.ships, r.g, keys, uh, rng, r.w.play_mode}, f, view, uh, joy, jb};
 
     FrameRig() {
         view.play_w = 640;
@@ -853,7 +853,7 @@ TEST_CASE("seg13:0x6e5-0xa57: the throw [BYTES seg13:0x6e5-0xa54]") {
     // The player in Strategy mode swings the goal rock (moving east at 50); a heavy rock 200 cells
     // east: t = -((0 + 50·-200) / 200) = 50, (50 << 7) / 50 = 128 > 125: the release.
     auto rig = [](Rig& r, std::int16_t vx) {
-        r.g.play_mode = 1;
+        r.w.play_mode = PlayMode::kCommand;
         r.g.detail = 3;
         r.w.ships[0].goal_act = 1;
         r.w.ships[0].goal_pool = kPoolRocks, r.w.ships[0].goal_rec = 0;
@@ -884,7 +884,7 @@ TEST_CASE("seg13:0x6e5-0xa57: the throw [BYTES seg13:0x6e5-0xa54]") {
     {
         Rig r;
         rig(r, 50);
-        r.g.play_mode = 0;  // the player in Action mode never throws
+        r.w.play_mode = PlayMode::kAction;  // the player in Action mode never throws
         tether_throw(r.c, &vis, 0);
         CHECK(r.rock().owner_pool == kPoolShips);
     }

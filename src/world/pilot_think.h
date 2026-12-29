@@ -89,7 +89,8 @@ public:
     // The tick calls' host side (pilot_tick.h).
     // seg4:0x6906-0x69af: the player taken as a rival: DGROUP:0x8630 = string 1413 + the name of
     // (pool, rec) (seg3:0x1542) + string 1414 + the name of ship s + DGROUP:0x13da, then
-    // DGROUP:0x58c = 1 and DGROUP:0x5c0 = now + 1200.
+    // DGROUP:0x58c = 1 and DGROUP:0x5c0 = now + 1200. Its test DGROUP:0x95bc = 0 leaves it to the
+    // demo, whose command line shows [OPEN M6]; while a virus has the player's ship no line shows.
     virtual void steal_text(int pool, int rec, int s);
     // seg13:0x6890(i), cdecl: the watch windows' refresh of ship i (IS_SMART rows, the right
     // and left displays) [BYTES seg13:0x689a-0x68f6].
@@ -121,7 +122,8 @@ public:
     // seg10:0x754a(id, pool, rec, mode), cdecl: a positional sound.
     virtual void sound(int id, int pool, int rec, int mode);
     // seg13:0x69ad-0x69e0: the player's activity text DGROUP:0x8630 = seg10:0xa332(1421, mode 1,
-    // the player's +0x58, ...), DGROUP:0x58c = 1, DGROUP:0x5c0 = now + 700 (Strategy mode, M8).
+    // the player's +0x58, ...), DGROUP:0x58c = 1, DGROUP:0x5c0 = now + 700; the demo's only, as
+    // steal_text [OPEN M6].
     virtual void order_text(int i);
     // LoadString(DGROUP:0x9212, id, buf, 40) [BYTES seg4:0x71de], the pilot name DGROUP:0x380c
     // [BYTES seg4:0x713d] and the name +0x0a of MASTER.SHP record n (far DGROUP:0x6e20 + 0x41·n +
@@ -136,7 +138,9 @@ public:
     virtual void command_report();                         // seg13:0xa65a
     virtual void defenders_return(int i);                  // seg13:0x9ae8, the ship's defenders called back
     virtual void capture_command(int i);                   // seg13:0x9ce0, "capture my target"
-    virtual void announce_help(int i, int pool, int rec, int kind);  // seg4:0x474c, to the player (teams.md)
+    // seg4:0x474c, the helper's line to the player: the program's host keeps the time of the last
+    // one and calls announce_help below.
+    virtual void announce_help(int i, int pool, int rec, int kind);
     virtual void demons_gate(int i);                       // seg4:0x174-0x249 (M6)
     virtual void duel(int i);                              // seg4:0x24f-0x382, seg4:0x44a-0x497 (M6)
 };
@@ -146,8 +150,8 @@ public:
 struct PilotCtx {
     Pools& pools;
     ShipTable& ships;
-    WaveGlobals& g;  // now, player, ship_pool, last_ship, gates, play_mode, demo, wave_kind, detail, ...
-    World& w;        // pod_recipient, strategy_replan_at, complex_class, score_level, budget, budget_spent, crimes_session, ...
+    WaveGlobals& g;  // now, player, ship_pool, last_ship, gates, player_game, wave_kind, detail, ...
+    World& w;        // play_mode, pod_recipient, strategy_replan_at, complex_class, score_level, budget, budget_spent, crimes_session, ...
     PilotGlobals& pg;
     shell::Rng& rng;
     PilotHost& host;
@@ -170,18 +174,20 @@ std::int16_t gate_kind(std::int16_t pool, std::int16_t rec);
 
 // seg4:0x78(i), Pascal, the think [BYTES seg4:0x78-0xbdc]. Its callers: seg13:0x0 on the
 // DGROUP:0x134e cadence (flight.cpp, FlightHost::think), the steer seg4:0xbde for an estimate
-// pool of -1 (pilot_steer.cpp, SteerHost::think) and seg3:0x1d0a through replan_think.
+// pool of -1 (pilot_steer.cpp, SteerHost::think) and the give-up of seg3:0x1d0a's activity text
+// (hud/activity.cpp give_up_attack).
 void think(PilotCtx& c, int i);
-// seg3:0x21fe-0x2226, the Strategy command line's re-plan (seg3:0x1d0a, M8): +0x94 = 0, +0x52 =
-// -1, then seg4:0x78(i) unless i is the player while DGROUP:0x95bc != 0 [BYTES seg3:0x21fe-0x222b].
-// Its caller, the command line, is M8's: nothing calls it until then.
-void replan_think(PilotCtx& c, int i);
 // seg4:0x2f98(i, a), Pascal, the goal choice [BYTES seg4:0x2f98-0x4748]; `a` is not read.
 void choose_goal(PilotCtx& c, int i);
 // seg4:0x84de(), cdecl: the greed level DGROUP:0x967e [BYTES seg4:0x84de-0x8625].
 void greed_level(PilotCtx& c);
 // seg4:0x485c(i, a), Pascal [BYTES seg4:0x485c-0x4cfb].
 void after_choice(PilotCtx& c, int i, std::int16_t a);
+// seg4:0x474c(i, pool, rec, kind), cdecl [BYTES seg4:0x474c-0x485a]: ship i, on screen, tells the
+// player that it comes to help (kind 5) or joins the player's attack on (pool, rec) (kind 2), in one
+// of the messages 0xa5 ... 0xad. `quiet_until` is DGROUP:0x1d06, the one timer of all helpers: 20 s
+// from the last call that passed the two tests, whether or not a message followed.
+void announce_help(PilotCtx& c, std::uint32_t& quiet_until, int i, int pool, int rec, int kind);
 // seg13:0x78b8(i, j), cdecl: whether i takes an order to help j; a ship index (j's first
 // attacker that i likes enough) or -1 to accept, -2 ... -6 to refuse [BYTES seg13:0x78b8-0x7b3f].
 std::int16_t help_answer(PilotCtx& c, int i, int j);

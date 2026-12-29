@@ -188,20 +188,32 @@ std::string ProgramWatchHost::attitude_words(int v) {
 std::string ProgramWatchHost::lang(int id) { return app::store_string(id, "watch: "); }
 bool ProgramWatchHost::monochrome() const { return false; }  // DGROUP:0x90ee: the 8-bit surface [DESIGN ADR 0007]
 
-void ProgramWatchHost::activity(int a, int r) {
-    WatchWindows& windows = watch_windows_state();
-    const int before = windows.text.bad_index;
-    activity_text(world::current(), *windows.activity_host, windows.text, a, r, 3);
+namespace {
+// Runs a text routine on the program's text buffers and adds its raises of DGROUP:0x9498 to the
+// World's counter.
+template <typename F>
+void counted_text(F text) {
+    ActivityState& st = watch_windows_state().text;
+    const int before = st.bad_index;
+    text(st);
     world::Pools& pools = world::current().pools;
-    for (int k = before; k < windows.text.bad_index; ++k) pools.bad_index_count = world::add16(pools.bad_index_count, 1);
+    for (int k = before; k < st.bad_index; ++k) pools.bad_index_count = world::add16(pools.bad_index_count, 1);
+}
+}  // namespace
+
+void ProgramWatchHost::activity(int a, int r) {
+    counted_text([&](ActivityState& st) { activity_text(world::current(), *watch_windows_state().activity_host, st, a, r, 3); });
 }
 
 void ProgramWatchHost::defender_activity(int r) {
-    WatchWindows& windows = watch_windows_state();
-    const int before = windows.text.bad_index;
-    defender_text(world::current(), *windows.activity_host, windows.text, world::current().player, defender(r), 3);
-    world::Pools& pools = world::current().pools;
-    for (int k = before; k < windows.text.bad_index; ++k) pools.bad_index_count = world::add16(pools.bad_index_count, 1);
+    counted_text([&](ActivityState& st) {
+        defender_text(world::current(), *watch_windows_state().activity_host, st, world::current().player, defender(r), 3);
+    });
+}
+
+std::string command_line_activity(int a, int ship, int mode) {
+    counted_text([&](ActivityState& st) { activity_text(world::current(), *watch_windows_state().activity_host, st, a, ship, mode); });
+    return watch_windows_state().text.command_line;
 }
 
 const std::string& ProgramWatchHost::line1() const { return watch_windows_state().text.watch_line1; }
@@ -237,6 +249,7 @@ bool ProgramWatchHost::cell(int p, int r, CellInputs& out) {
     out.obj.gap = o.gap;
     out.obj.src_y = o.src_y;
     out.obj.race_status = o.race_status;
+    out.motion = cell_motion(o);
     if (p == 0 && r < world::kIconRecords) {
         const world::IconRecord& ic = world::current().icons[static_cast<std::size_t>(r)];
         out.icon.effect_countdown = ic.effect_countdown;

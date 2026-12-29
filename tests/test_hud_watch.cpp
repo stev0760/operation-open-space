@@ -89,8 +89,12 @@ struct WHost final : WatchHost {
     std::string pilot_name(int s) override { return s == 1 ? "FUZZY 19" : "pilot"; }
     std::shared_ptr<int> slot = std::make_shared<int>(0), lent;  // the image slot's sheet and the canvas's share
     int cells = 0, cells_drawn = 0;
+    CellMotion motion;
+    int rand() override { return 100; }
     bool cell(int, int, CellInputs& in) override {
         in = CellInputs{};
+        in.motion = motion;
+        in.ship_anim = 1;
         lent = slot;
         ++cells;
         return true;
@@ -300,4 +304,25 @@ TEST_CASE("seg13:0x6450 the All Ships rows") {
     CHECK(smart_width(1) == 25);
     CHECK(smart_height(18, 2, 0) == 18 + 92 + 6);
     CHECK(smart_height(18, 2, 1) == 18 + 46 + 3);
+}
+
+TEST_CASE("the watched ship's cell has a glint, at the mark's origin [BYTES seg13:0x5b05-0x5b2f seg13:0x5c14]") {
+    WHost h;
+    WatchState ws;
+    RecordingCanvas c;
+    c.black = true;
+    h.win = true;
+    h.m.pool = 14;
+    h.m.rec = 1;
+    h.m.ox = h.m.oy = 2;
+    h.motion.vx = 40;  // to the right, so the glint leaves the cell at the left on its first move
+    watch_paint(h, ws, c, 0);
+    watch_paint(h, ws, c, 0);
+    CHECK(c.of(Call::kPixel).empty());
+    watch_paint(h, ws, c, 0);  // every third call
+    const std::vector<Call> lit = c.of(Call::kPixel);
+    REQUIRE(lit.size() == 1u);
+    CHECK(lit[0].x == 2 + 43);
+    CHECK(lit[0].y == 2 + 100 % 43);
+    CHECK(lit[0].colour == 0x00FFFF00);
 }

@@ -170,7 +170,7 @@ None of this is in the ten calls. seg13:0x0 ([world.md](world.md#ships-seg130x0)
 | seg4:0xbde(i), the steer | turn counter +0x16 < 10: +0x16 += turn word +0x14 (×3 off screen outside a race) [BYTES seg13:0x616-0x676] |
 | the throw seg13:0x6e5–0xa57 | `Detail` > 1, on screen, +0x38 = 1, object +0x36 ≥ 0 ([core.md](core.md)) |
 
-With the defaults (`Detail` 3): the think runs on frames with DGROUP:0x134e ≡ 0 (mod 4) on screen and ≡ 0 (mod 6) anywhere; DGROUP:0x134e cycles 0 … 100 (101 values) so the pattern restarts every 101 frames. `Detail` = 5 makes the first divisor 0, a divide fault in the original
+With the defaults (`Detail` 3): the think runs on frames with DGROUP:0x134e ≡ 0 (mod 4) on screen and ≡ 0 (mod 6) anywhere; DGROUP:0x134e cycles 0 … 100 (101 values) so the pattern restarts every 101 frames; it starts a process at 4 and no wave sets it ([world.md](world.md#ships-seg130x0), Head). `Detail` = 5 makes the first divisor 0, a divide fault in the original
 [BYTES seg13:0x3e3-0x41a] [OPEN].
 
 ### The words a computer ship lives by

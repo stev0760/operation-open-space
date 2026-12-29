@@ -181,7 +181,6 @@ struct ProgramCtx {
         sg.god_mode = world::collide_globals().god_mode;
         s.size = q.size;
         s.drive = q.drive;
-        s.play_mode = g.play_mode;
         s.wave = briefing::wave();  // DGROUP:0x91f8's one home
         s.restored = q.restored;
     }
@@ -207,7 +206,6 @@ struct ProgramCtx {
         world::collide_globals().god_mode = sg.god_mode;
         q.size = s.size;
         q.drive = s.drive;
-        g.play_mode = s.play_mode;
         q.wave = s.wave;
         briefing::set_wave(s.wave);
         q.restored = s.restored;

@@ -67,7 +67,7 @@ struct Rig {
         g.player = 0;
         g.last_ship = 2;
         g.now = 50000;
-        g.play_mode = 0;
+        w.play_mode = PlayMode::kAction;
         g.player_game = 1;
         w.pools.set_in_use(kPoolShips, 3);
         for (int i = 0; i < 3; ++i) {
@@ -164,7 +164,7 @@ TEST_CASE("seg4:0x5e8e: the player's light kind-1 hit on a ship it does not hunt
     Rig q;
     q.w.frames = 10000;                  // frame# / 10 = 1000
     q.s(1).hit_stamps[1] = 950;
-    q.g.play_mode = 1;                   // (v is not the player either way)
+    q.w.play_mode = PlayMode::kCommand;                   // (v is not the player either way)
     attack_reaction(q.x, 1, 0, 40, 1);
     CHECK(pilot(q.s(1)).grudge(0) >= 1);
     // A stamp 81 back returns [BYTES seg4:0x5f36-0x5f39]

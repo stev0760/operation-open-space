@@ -132,7 +132,7 @@ std::int16_t in_use_word(const CollideCtx& x, int pool) {
 }
 
 // The words are the World's one mutable copy DGROUP:0x2f54, missile.h MissileState::words, which the
-// program fills from hud::WeaponTable at the load and seg10:0x533a writes W(w)-4 into.
+// program fills from hud::WeaponTable at each game's entry and seg10:0x533a writes W(w)-4 into.
 std::int16_t weapon_word(const World& world, int w, int off) { return missile_state(world).words.word(w, off); }
 
 // ---- tables
@@ -524,7 +524,7 @@ void report_ram(CollideCtx& x, const HitState& hit, int tp, int xp, int xr) {
     WaveGlobals& g = hit.g;
     const int ships = hit.ships;
     if (ship_at(w, g.player).thrust_mult > 2 && xp == ships && xr == g.player &&
-        (tp == g.rock_pool || tp == 8 || tp == 9) && g.play_mode < 2) {
+        (tp == g.rock_pool || tp == 8 || tp == 9) && !is_virused(w.play_mode)) {
         x.h.message(g.player, 7, 0, 0xd);
         x.h.crime_report(g.player, 9);
     }
@@ -731,7 +731,7 @@ void settle_orders(CollideCtx& x, HitState& hit, int tp, int tr, int xp) {
             said = true;
         }
         if (said) {
-            if (g.play_mode == 0 || (hit.cr != g.player && w.player_game == 0)) cs.order = 0;
+            if (player_flies(w.play_mode) || (hit.cr != g.player && w.player_game == 0)) cs.order = 0;
             hit.kill = 1;
         }
     }

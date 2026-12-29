@@ -94,6 +94,9 @@ public:
     virtual void turn_followup() {}                    // seg11:0x894 [OPEN]
     virtual void radar_refresh() {}                    // seg11:0x3396
     virtual void select_clip() {}                      // SelectClipRgn(DGROUP:0x13dc, DGROUP:0x12)
+    // seg7:0x1f38, the command line's draw (hud/command_line.h): the default is the World's
+    // small_mover_links().draw_command_line [BYTES seg7:0x7fb].
+    virtual void draw_command_line();
     // seg11:0x4e0a(ship), the gun: the default runs shots.h fire on the frame World with
     // shots() and shot_host(); nothing without a World.
     virtual void fire(int ship);
@@ -190,8 +193,11 @@ public:
     virtual void gate_passed(int pool, int rec) { (void)pool, (void)rec; }
     // seg2:0x170e, the menu refresh (the program's: hud/defender_menu.h); the default does nothing.
     virtual void menu_refresh() {}
-    // seg13:0x2f30 after seg12:0x1f7a's AI words for ship k (M5).
-    virtual void gate_ai(int ship) { (void)ship; }
+    // seg13:0x2f30(k), the command line's text (player_tick.h ship_goal_text), after the gate test
+    // has sent a ship on through the gate. k is the ship's place in the visibility list, which the
+    // original passes where the ship's number belongs [BYTES seg12:0x218e seg12:0x21c9]. The default
+    // runs it on the frame's context.
+    virtual void gate_hand_on(int k);
     // seg12:0x3778's erase and its seg7:0x2080 call (draw.h LinkHooks); null draws nothing.
     virtual LinkHooks* link_hooks() { return nullptr; }
     // seg8:0x1320, the Bright starfield [OPEN].
@@ -240,6 +246,10 @@ public:
     std::int16_t cloak_toggle(int ship) override;
     std::int16_t shield_toggle(int ship) override;
     void strategy_notice(std::uint32_t ids) override;
+    // seg11:0x6544-0x65a2: the player's OverThruster burst away from pool-8 record +0x08 under the
+    // computer pilot; when that record is a FAN that pulls, the command line says so
+    // (command_line.h). Nothing without a frame World.
+    void command_mode_line() override;
     // The image table DGROUP:0x39e8; the default is small_mover_links().images (null: none).
     virtual const ImageSlotTable* images();
     // seg12:0xe5c(i) and seg12:0x129e(pool, rec), the pickup dissolves (tank.h, pods.h) on the
@@ -317,12 +327,13 @@ private:
     ShotState own_shots_;
 };
 
-// The drawing side's parts of the small movers (src/hud/wave_win32.cpp fills them; an empty slot
-// draws nothing).
+// The drawing side's parts of the small movers and of the pass (src/hud/wave_win32.cpp fills them;
+// an empty slot draws nothing).
 struct SmallMoverLinks {
     std::function<const ImageSlotTable*()> images;          // DGROUP:0x39e8
     std::function<bool(int r)> fragment_has_bitmap;         // DGROUP:0x4e94 + 2r != 0
     std::function<void(std::int16_t pool_rec, int r)> draw_fragment;  // seg7:0x333d-0x3388
+    std::function<void()> draw_command_line;                // seg7:0x1f38
 };
 SmallMoverLinks& small_mover_links(World& w);
 

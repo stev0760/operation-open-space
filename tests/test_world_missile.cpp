@@ -70,7 +70,7 @@ struct Rig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, uh, rng}, f, view, uh, joy, jb};
+    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, uh, rng, w.play_mode}, f, view, uh, joy, jb};
     MissileState st;
     Host h;
     MissileCtx c{w, g, st, h, rng};

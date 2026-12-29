@@ -71,7 +71,9 @@ int name_gender(std::string& buf);
 
 // The DGROUP buffers the text routines write (one set per program, as DGROUP is).
 struct ActivityState {
-    std::string command_line;          // DGROUP:0x8630, modes 0 and 1 (the Strategy command line)
+    // The text of modes 0 and 1 on its way to command_line_activity's caller. DGROUP:0x8630 itself is
+    // World::command_line.
+    std::string command_line;
     // DGROUP:0x8db0 and its split DGROUP:0x8768 / 0x87b8, mode 2 (the help page).
     std::string message_text, message_line1, message_line2;
     std::string watch_line1, watch_line2;  // DGROUP:0x8694 / 0x86d0, mode 3 (the watch's lines)
@@ -85,7 +87,8 @@ void store_lines(ActivityState& st, int mode, std::string l1, std::string l2);
 
 // seg3:0x1d0a(a, s, mode) [BYTES seg3:0x1d0a-0x304b]: a is the viewer (the player's index, or
 // 100 when the player watches itself). The demo's give-up writes ship s's words and calls
-// ActivityHost::think. Race waves and the duel commentary are logged and leave line 2 empty.
+// ActivityHost::think. In a race wave the race block is unported: it is logged, the second line stays
+// empty and the first keeps its opening alone ("You Are .") [OPEN M6].
 void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, int s, int mode);
 
 // seg3:0x304c(a, k, mode) [BYTES seg3:0x304c-0x31cf] for defender entry k: its state word

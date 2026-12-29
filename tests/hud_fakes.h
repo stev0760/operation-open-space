@@ -82,6 +82,8 @@ public:
         c.op = Call::kPixel, c.dst = dst, c.x = x, c.y = y, c.colour = col;
         calls.push_back(c);
     }
+    bool black = false;  // what every pixel asked for is
+    bool is_black(Img, int, int) const override { return black; }
     void stretch_blt(Img dst, int x, int y, int w, int h, Img src, int sx, int sy, int sw, int sh,
                      std::uint32_t rop, const Brush& brush = Brush::none()) override {
         Call c;
@@ -175,6 +177,7 @@ public:
     }
     bool monochrome() const override { return mono_; }
     void seed_rng() override { trace.push_back("srand"); }
+    int rand() override { return 100; }
     bool race() const override { return race_; }
     bool inner_demon() const override { return demo_; }
     bool autopilot() const override { return alt_; }

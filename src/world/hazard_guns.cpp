@@ -23,7 +23,6 @@ namespace is::world {
 namespace {
 
 constexpr int kHazardPool = kPoolGatePosts;  // pool 8: the gate posts, then the hazards
-constexpr std::int16_t kRaceKind = 6;        // DGROUP:0x9320 = 6, a race wave
 constexpr int kDustBrushFirst = 10;          // DGROUP:0x3b60 = DGROUP:0x3b4c + 2·10 [BYTES seg12:0x5cb2]
 constexpr int kDustShades = 5;               // brush DGROUP:0x3b60 + 2·(age % 5) [BYTES seg12:0x5ca8]
 constexpr std::int16_t kDustSide = 2;        // the mark's square (2 << Size) sar 1 [BYTES seg12:0x5c42-0x5c47]
@@ -81,7 +80,7 @@ void roll_burst(UpdateCtx& c, HazardEntry e) {
 // [BYTES seg12:0x56c7-0x5787]: DGROUP:0x949a = 1, the target, its distance, the burst roll.
 void retarget(UpdateCtx& c, World& w, GunHost& h, int r) {
     w.gun_retargeted = 1;
-    const std::int16_t t = w.kind == kRaceKind ? h.race_target(c, w, r) : nearest_ship(w, c.flight.g, r);
+    const std::int16_t t = w.kind == kRaceWave ? h.race_target(c, w, r) : nearest_ship(w, c.flight.g, r);
     HazardEntry e = hazard_entry(w, r);
     // `mov al, ah; sub ah, ah` and `mov al, [bp-0x1c]` (AH still 0): both bytes zero-extended,
     // so no target leaves +0x28 = 0xff under the -1 that follows [BYTES seg12:0x56d9-0x56e8].
@@ -423,7 +422,7 @@ void aim_or_burst(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
         hazard_entry(w, r).target_cells() > kGunChaseCells && gun(w, r).fixed == 0 ? kAimAway : kAimToward;
     // The turn [BYTES seg12:0x5f50-0x5fc7]: seg12:0x6902 in a race with DGROUP:0x9eb5 = 0 (M6),
     // else seg12:0x67e8(gun y, gun x, target y, target x, mode, frame).
-    if (w.kind == kRaceKind && g.race_over == 0) {
+    if (w.kind == kRaceWave && g.race_over == 0) {
         gun(w, r).frame = h.race_aim(c, w, r, hazard_entry(w, r).target_rec(), gun(w, r).frame);
     } else {
         const HazardEntry e = hazard_entry(w, r);
@@ -432,7 +431,7 @@ void aim_or_burst(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
         G.frame = turn_gun(G.x, G.y, T.x, T.y, mode, G.frame);
     }
     // The range: 200 cells outside a race [BYTES seg12:0x5fcb-0x6093].
-    const std::int16_t range = w.kind == kRaceKind ? h.race_fire_range(c, w, r) : kGunFireCells;
+    const std::int16_t range = w.kind == kRaceWave ? h.race_fire_range(c, w, r) : kGunFireCells;
     if (hazard_entry(w, r).target_cells() < range || mode == kAimAway) fire(c, w, h, r, mode, range);
     refresh_distance(w, gw, r);
 }
@@ -452,7 +451,7 @@ void draw_gun(UpdateCtx& c, World& w, int r, std::int16_t size, std::int16_t gap
 void collide_gun(UpdateCtx& c, World& w, int r) {
     {
         const ObjectRecord& G = gun(w, r);
-        if (!((G.on_screen != 0 && G.collided == 0) || w.kind == kRaceKind)) return;
+        if (!((G.on_screen != 0 && G.collided == 0) || w.kind == kRaceWave)) return;
     }
     c.f.collider_pool = kHazardPool;               // [BYTES seg12:0x62c8]
     c.f.collider_rec = static_cast<std::int16_t>(r);  // [BYTES seg12:0x62ce-0x62d1]
@@ -549,7 +548,7 @@ void move_gun_hazard(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
     if (retarget_due(c, w, r)) retarget(c, w, h, r);  // 2.
     move_free_gun(c, w, r);                            // 3.
     // 4. Off screen outside a race: straight to the collision [BYTES seg12:0x57b5-0x57cb].
-    if (gun(w, r).on_screen != 0 || w.kind == kRaceKind) {
+    if (gun(w, r).on_screen != 0 || w.kind == kRaceWave) {
         gun_smoke(c, w, h, r);  // 5.
         if (gun_spins(c, w, r)) {  // 6.
             const std::int16_t weapon = hazard_entry(w, r).weapon();

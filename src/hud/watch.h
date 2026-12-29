@@ -99,7 +99,8 @@ struct WatchState {
     int rows = 0;
     int half = 0;
     struct Row {
-        int glint = 0, x = 2, y = 2, rec = 0, pool = 14;
+        Glint glint;
+        int x = 2, y = 2, rec = 0, pool = 14;
     };
     std::array<Row, 9> row{};
 };
@@ -146,6 +147,7 @@ public:
     // seg13:0x5a6a's record fields (Host::cell); it also puts the cell's images in the canvas.
     virtual bool cell(int /*pool*/, int /*rec*/, CellInputs& /*out*/) { return false; }
     virtual bool gate_picture() { return false; }
+    virtual int rand() { return 0; }  // seg5:0xdc, for the glint of a cell
     virtual void cell_drawn() {}  // Host::cell_drawn: the images lent for the cell go back [DESIGN]
     virtual bool fragment(int /*k*/) { return false; }
     virtual int client_width() const { return 0; }  // GetClientRect(DGROUP:0x95fc).right
@@ -159,7 +161,7 @@ std::string watch_title(WatchHost& h);
 // seg13:0x50b0(hdc, mode) on `c` (Img::kScreen is the window's client) [BYTES seg13:0x50b0-0x545f].
 void watch_paint(WatchHost& h, WatchState& ws, Canvas& c, int mode);
 // seg13:0x5a6a(hdc, x, y, pool, rec, mark, flag, scale)'s drawing on `c` from a plan, as the left
-// display's Info::target_picture draws it (the glint is not drawn [OPEN]).
+// display's Info::target_picture draws it, but for the glint.
 void draw_cell(Canvas& c, WatchHost& h, const CellPlan& p);
 // seg13:0x6450(hdc, mode, i) [BYTES seg13:0x6450-0x65f1]. Returns 0 after drawing, 1 when the row
 // count became 0 (the caller runs seg13:0x6362) and 2 when it changed (the caller moves the

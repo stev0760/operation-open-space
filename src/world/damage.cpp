@@ -96,7 +96,7 @@ void read_attacker(CollideCtx& x, ShipHit& hit, int ship) {
         // seg4:0x5e8e(damaged ship [bp+8], owner, d, 1): the damaged ship first, pushed from AX =
         // [bp+8] (s3-contact-verify.md claim 4) [BYTES seg8:0x47d1-0x47e4].
         if (sh.owner_pool == ships && sh.owner_rec != ship) attack_reaction(x, ship, sh.owner_rec, hit.d, 1);
-        if (sh.owner_pool == ships && sh.owner_rec == g.player && g.play_mode == 0 && ship != g.player) {
+        if (sh.owner_pool == ships && sh.owner_rec == g.player && player_flies(w.play_mode) && ship != g.player) {
             c.hit_pool = static_cast<std::int16_t>(ships);
             c.hit_rec = static_cast<std::int16_t>(ship);
             c.hit_time = g.now;

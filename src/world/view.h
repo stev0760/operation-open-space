@@ -95,7 +95,10 @@ struct ScreenPoint {
 ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
                             std::int16_t wave_kind, std::uint8_t race_over, std::int16_t inner_demon);
 
-// seg7:0x11cc: the player's screen position, (W / 2, H / 2) [BYTES seg7:0x11e8 seg7:0x11fc].
-ScreenPoint pinned_player(const ViewState& v);
+// seg7:0x11cc: the player's object +0x00 / +0x02 = (W / 2, H / 2) of the play area DGROUP:0x90ea /
+// 0x90ec, which WM_SIZE and the relayout have just written (World::W, World::H): the view's copy
+// follows only with the next pass. A player outside the ship pool's records is left alone [DESIGN ADR
+// 0016 decision 3] [BYTES seg7:0x11e0-0x11fc].
+void pin_player(World& w);
 
 }  // namespace is::world

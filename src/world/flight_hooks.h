@@ -108,6 +108,9 @@ void repair_tick();
 // callers (seg10:0x7f58, seg10:0x8409) run seg10:0x7f88 through program_size_reread.
 void set_rescale_host(RescaleHost* host);
 void program_size_reread();
+// seg10:0x522(0) and seg10:0x1fb2 at the head of a game's state-1 entry, on the program's World and RescaleHost
+// (world/rescale.h reset_game_images).
+void program_reset_game_images();
 // seg9:0x23e4-0x2418 (the load's DGROUP:0x92e2 reread) and seg9:0xd38-0xd5c (seg9:0xc06's logo
 // strip at Size != 1) on the program's World and RescaleHost (world/rescale.h load_size_reread,
 // new_game_logo); without a host the reread still sets Size and the shift from the INI.

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "hud/canvas.h"
+#include "hud/glint.h"
 
 namespace is::hud {
 
@@ -193,6 +194,7 @@ struct CellInputs {
     // live pool-7 object [BYTES seg13:0x5d2f-0x5d37].
     int pool7_src_x = 0;
     CellObject obj;
+    CellMotion motion;  // the glint's
     CellIcon icon;
     // seg13:0x5f49's inputs: pool-1 record 0's +0x22 (size) and +0x24 (gap) (far DGROUP:0x1dfc),
     // and for i = 0 ... 3 the signed byte k = DGROUP:0x57c3 + 0x23·rec + i, pool-1 record k's
@@ -230,7 +232,8 @@ constexpr int kHazardPool = 8;
 void plan_hazard_picture(const CellInputs& in, CellPlan& c);
 
 // seg13:0x5a6a(hdc, x, y, pool, rec, mark, flag, scale): `glint_counter` is the mark's +0x14
-// (DGROUP:0x6e4c + 0x1e·mark), which the call updates.
+// (DGROUP:0x6e4c + 0x1e·mark, Glint::count), which the call updates. Where the plan has the glint, the
+// caller runs glint.h's erase_glint before the picture and move_glint after it.
 CellPlan plan_cell(const CellInputs& in, int& glint_counter);
 
 }  // namespace is::hud

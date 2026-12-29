@@ -706,3 +706,75 @@ def test_teams_attitude_lengths():
 def test_teams_start_relation_pair():
     """3.3: the helper's announcement cooldown is 20 000 ms; the call-in scores' constants (720, 300)."""
     assert 0x4E20 == 20000
+
+
+# ------------------------------------------------------------------ PART B: the readings the port's work added
+
+PARTB_BYTES = _facts("""
+seg13:0x29 ff 06 4e 13
+seg13:0x2d 83 3e 4e 13 64
+seg13:0x34 c7 06 4e 13 00 00
+seg10:0x44 6a 00
+seg10:0x51 e8 5e 1f
+seg10:0x15b e8 c4 03
+seg10:0x252 e8 e1 fe
+seg15:0x593f 9a 36 01
+seg7:0x1ffe 1e 68 68 8e 1e 68 30 86
+seg11:0x4dba 83 3e 34 91 00
+seg11:0x4dbf 75 42
+seg13:0x70ca 3d 1e 00
+seg13:0x70dd 3d 1e 00
+seg13:0x70e5 6a 05
+seg2:0xc0c 6b 1e 46 96 70
+seg2:0xc15 26 8b 00
+seg2:0xc1e 26 8b 47 02
+seg2:0xc26 26 8b 47 22
+seg9:0x3406 89 87 1c 4f
+seg14:0x13eb 88 87 3d 71
+seg14:0x13ef 88 87 3c 71
+seg10:0x844a c7 06 64 8f 00 00
+seg2:0x9b7 c7 06 64 8f 01 00
+seg11:0x911e c7 06 c0 37 39 00
+seg11:0x9124 c7 06 e8 37 05 00
+seg9:0x608d c7 06 34 91 00 00
+seg9:0x60a7 c7 06 34 91 00 00
+seg9:0x60cf 68 30 86
+seg9:0x5d14 9a a4 0b
+seg9:0x5e5d e8 c4 07
+seg12:0x218e 8b 5e e4
+seg12:0x21c9 53
+""")
+
+
+@pytest.mark.parametrize("addr,hexs", PARTB_BYTES, ids=[f"{a}:{h[:14]}" for a, h in PARTB_BYTES])
+def test_partb_bytes(ins, addr, hexs):
+    """The think counter DGROUP:0x134e (one more each call, 0 after 100); the state-1 entry's free seg10:0x522(0)
+    and its refill of the weapon table seg10:0x1fb2; the teardown's free and its two callers; lstrcat(DGROUP:0x8e68,
+    DGROUP:0x8630) in the command line's draw; the gun's PlayMode test; order 7's two compares with 30 and its
+    thrust code 5; the relayout's reads of the player's object words +0x00, +0x02 and +0x22; the avenger list's
+    store; the two wing bytes; the repaint flag DGROUP:0x8f64 cleared and set; the two table stores of seg11; the
+    briefing entry's Action mode for a race and Demon's Gate; the command line's buffer at the wave start; the
+    entry's call of the relayout; the hand-on's argument taken from [bp-0x1c]."""
+    assert _bytes_fact(addr, hexs)
+
+
+def test_partb_think_counter_image(dgroup):
+    """DGROUP:0x134e is 4 in the program file, below the end of the initialised data at DGROUP:0x17b5."""
+    assert struct.unpack_from("<H", dgroup, 0x134E)[0] == 4
+    assert 0x134E < 0x17B5
+
+
+def test_partb_briefing_entry_clears():
+    """seg9:0x5dba-0x5e53: the words the briefing entry stores, in the listing's order."""
+    data = unpacked_seg("inspace", 9)[0x5DBA:0x5E53]
+    for off in (0x666C, 0x93A6, 0x9130, 0x9666, 0x913A, 0x913C, 0x965E, 0x951A, 0x1016, 0x9146, 0x9148, 0x9434,
+                0x9682, 0x9680, 0x8E04):
+        assert struct.pack("<H", off) in data, hex(off)
+    assert bytes.fromhex("c7 06 96 94 01 00") in data  # DGROUP:0x9496 = 1
+
+
+def test_partb_think_counter_references(ins):
+    """Five instructions name DGROUP:0x134e: the head's count, compare and reset, and the think's two reads. None
+    stores a start value, so the file's 4 stands until the first frame of the process's first wave."""
+    refs = sorted(i.addr for i in ins.refs(0x134E, 0x134F))
+    assert refs == ["seg13:0x29", "seg13:0x2d", "seg13:0x34", "seg13:0x3e3", "seg13:0x415"]

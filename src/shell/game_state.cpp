@@ -28,14 +28,20 @@ bool GameState::change_step(Tick now) {
     change_pending_ = false;  // seg2:0x1db0
     state_ = requested_;      // seg2:0x1db9
     state_entry();            // seg2:0x1dbd; seg2:0x1ac8 returns 1 on every path
-    if (state_ == kWave) enter_briefing();  // seg2:0x1bce -> seg9:0xc06 -> seg9:0x5cca
+    start_of_game();          // seg2:0x1bce -> seg9:0xc06 -> seg9:0x5cca
     return true;
 }
 
 void GameState::start(Tick now) {
     now_ = now;
     state_entry();
-    if (state_ == kWave) enter_briefing();  // seg2:0x1bce
+    start_of_game();  // seg2:0x1bce
+}
+
+void GameState::start_of_game() {
+    if (state_ != kWave) return;
+    run(hooks_.game_start);  // seg9:0xc39
+    enter_briefing();        // seg9:0xd5f
 }
 
 void GameState::enter_debriefing(bool draw) {
@@ -45,6 +51,7 @@ void GameState::enter_debriefing(bool draw) {
 }
 
 void GameState::enter_briefing() {
+    run(hooks_.briefing_head);
     state_ = kBriefing;   // seg9:0x5d19
     briefing_phase_ = 0;  // seg9:0x8934 starts seg17:0x0 at phase 0 [BYTES seg9:0x8bcb]
     run(hooks_.enter[kBriefing]);

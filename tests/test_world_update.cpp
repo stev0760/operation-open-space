@@ -50,7 +50,8 @@ struct Rig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{pools, ships, g, keys, host, rng}, f, view, host, joy, jb};
+    PlayMode play_mode = PlayMode::kAction;
+    UpdateCtx c{FlightCtx{pools, ships, g, keys, host, rng, play_mode}, f, view, host, joy, jb};
 
     Rig() {
         is::test::counts_as_loaded(pools);

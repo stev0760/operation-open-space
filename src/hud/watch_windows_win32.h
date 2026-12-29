@@ -79,6 +79,10 @@ public:
     void set_pixel(Img d, int x, int y, Colour c) override {
         if (HDC h = dc(d); h && app::g.gfx) SetPixel(h, x, y, gfx::dc_colour(*app::g.gfx, c));
     }
+    bool is_black(Img d, int x, int y) const override {
+        HDC h = dc(d);
+        return h && GetPixel(h, x, y) == RGB(0, 0, 0);
+    }
     void stretch_blt(Img d, int x, int y, int cx, int cy, Img s, int sx, int sy, int sw, int sh,
                      std::uint32_t rop, const Brush& br = Brush::none()) override {
         HDC a = dc(d), b = dc(s);
@@ -173,6 +177,7 @@ public:
     std::string pilot_name(int s) override;
     bool cell(int p, int r, CellInputs& out) override;
     bool fragment(int k) override;
+    int rand() override { return app::g.rng.rand(); }
     void cell_drawn() override;
     int client_width() const override;
 
@@ -181,6 +186,9 @@ private:
 };
 
 std::unique_ptr<ActivityHost> make_activity_host();  // the texts' host (watch_win32.cpp)
+// seg3:0x1d0a(a, ship, mode) for the command line (modes 0 and 1): the text it leaves in
+// DGROUP:0x8630 (watch_win32.cpp).
+std::string command_line_activity(int a, int ship, int mode);
 
 // HudModule::watch. No constructor written by hand (module_win32.h).
 struct WatchWindows {

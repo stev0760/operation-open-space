@@ -6,12 +6,14 @@
 #include "world/rock_images.h"
 #include "world/shift.h"
 
+#include "world/command_line.h"
 #include "world/damage.h"
 #include "world/defender_mover.h"
 #include "world/defenders.h"
 #include "world/fragments.h"
 #include "world/fuel_balls.h"
 #include "world/hazard_blocks.h"
+#include "world/hazard_guns.h"
 #include "world/icon_mover.h"
 #include "world/lightning.h"
 #include "world/missile.h"
@@ -127,6 +129,26 @@ void UpdateHost::strategy_notice(std::uint32_t ids) {
     if (!w) return;
     SystemsCtx sc{*w, frame_ctx->flight.g.now, frame_ctx->flight.g.game_frames, systems_host(*w)};
     ::is::world::strategy_notice(sc, ids);  // seg3:0x332e [BYTES seg13:0x4a3]
+}
+
+void UpdateHost::command_mode_line() {
+    if (!frame_ctx) return;
+    World* w = frame_world(frame_ctx->flight.pools);
+    if (!w) return;
+    // The table has 80 entries: a record past them reads 0 [DESIGN ADR 0016 decision 2]
+    // (hazard_blocks.h hazard_entry) [BYTES seg11:0x6544-0x654e].
+    if (hazard_entry(*w, ship_at(*w, frame_ctx->flight.g.player).est_rec).weapon() != kFanSucks) return;
+    // 515 "Being Sucked By A Fan!" and 516 "I've Got To Escape!", with no space between them
+    // [BYTES seg11:0x6550-0x65a2].
+    command_line_notice(*w, loaded_40(lang(515)) + loaded_40(lang(516)));
+}
+
+void UpdateHost::draw_command_line() {
+    if (world && small_mover_links(*world).draw_command_line) small_mover_links(*world).draw_command_line();
+}
+
+void UpdateHost::gate_hand_on(int k) {
+    if (frame_ctx) ship_goal_text(*frame_ctx, k);
 }
 
 const ImageSlotTable* UpdateHost::images() {
@@ -354,7 +376,11 @@ void wave_pass(UpdateCtx& c, bool max_rate) {
     UpdateHost& h = c.host;
     // seg7:0x7d5-0x7dc: the 'P' latch DGROUP:0x1032 calls seg11:0xaece before the DGROUP:0x58c
     // block and step 1 (shift.h).
-    if (World* w = h.frame_world(c.flight.pools)) shift_pass(*w, c.view, linked_shift_host(*w), &g);
+    World* const pass_world = h.frame_world(c.flight.pools);
+    if (pass_world) shift_pass(*pass_world, c.view, linked_shift_host(*pass_world), &g);
+    // A changed command line is drawn at once: the block's third test, dword DGROUP:0x5bc < now, always
+    // holds, because nothing writes that word [BYTES seg7:0x7e1-0x7fb DGROUP:0x5bc].
+    if (pass_world && pass_world->command_line_changed != 0 && g.autopilot == 0) h.draw_command_line();
     // 1. Turn follow-up and radar. The pass that precedes a due frame stands for the original's
     // counter >= threshold [DESIGN ADR 0001]; with threshold 0 (FrameRateSet > 1000) the test is
     // dword DGROUP:0x5a8 % 3 = 0 [BYTES seg7:0x7fe-0x83d].
@@ -371,7 +397,8 @@ void wave_pass(UpdateCtx& c, bool max_rate) {
     // seg11:0x4e0a(player) [BYTES seg7:0x871-0x881 seg11:0x4dba-0x4e00].
     ObjectRecord& player = c.flight.ship_obj(g.player);
     if (player.state == 0 &&
-        fire_poll(g, c.flight.keys, c.flight.ships[static_cast<std::size_t>(g.player)].lockout.get()))
+        fire_poll(g, c.flight.keys, c.flight.ships[static_cast<std::size_t>(g.player)].lockout.get(),
+                  c.flight.play_mode))
         h.fire(g.player);
     // The 10 s defender block [BYTES seg7:0x886-0x8d0]: DGROUP:0x1e6c is the World's defender_launch_due and
     // DGROUP:0x92f0 = DGROUP:0x92ec + 2·2, pool 2's allocated count (`cmp word [0x92f0], 0` at
@@ -652,7 +679,7 @@ void wave_frame(UpdateCtx& c) {
             if (c.flight.ships[static_cast<std::size_t>(g.player)].tumbling == 0 && h.joy_read() == 0xa7)
                 g.joystick = 0;
         }
-        joystick_poll(g, c.joy, c.joy_buttons, c.flight.ship_obj(g.player).frame,
+        joystick_poll(g, c.joy, c.joy_buttons, c.flight.ship_obj(g.player).frame, c.flight.play_mode,
                       [&h](std::uint32_t msg, std::uint16_t key) { h.post_key(msg, key); });
     }
     if (g.inner_demon != 0) {  // [BYTES seg7:0xb64-0xb70]
@@ -1127,7 +1154,7 @@ std::uint16_t gate_test(UpdateCtx& c, World& w, int p) {
         if (!ship) continue;
         ShipRecord& sr = c.flight.ships[static_cast<std::size_t>(lr)];
         if (sr.goal_pool != 12 || sr.goal_rec != gate.post || sr.goal_act != 2) continue;
-        if (lr == g.player && g.play_mode == 0) continue;
+        if (c.flight.action_player(lr)) continue;
         if (pools.records(kPoolGateCentres) <= gate.post || gate.post < 0) continue;
         const ObjectRecord& centre = pools.rec(kPoolGateCentres, gate.post);
         const Rect16 around = rect16(o.x - 320, o.y - 320, o.x + 800, o.y + 800);
@@ -1150,7 +1177,10 @@ std::uint16_t gate_test(UpdateCtx& c, World& w, int p) {
             sr.est_act = 2;
             sr.goal_app = 2;
             sr.est_app = 2;
-            c.host.gate_ai(lr);  // seg13:0x2f30 (M5)
+            // A fault of the original, kept: seg13:0x2f30 takes a ship and gets the place k in the
+            // list, so the player's line is rebuilt when the ship stands at place DGROUP:0x9646
+            // [BYTES seg12:0x218e seg12:0x21c9-0x21ca].
+            c.host.gate_hand_on(k);
         }
     }
     return 0xffffu;

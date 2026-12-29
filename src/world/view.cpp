@@ -77,25 +77,12 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
         // GDI.29 PatBlt(DGROUP:0x13dc, +0x00, +0x02, +0x22, +0x22, BLACKNESS 0x00000042) [BYTES seg8:0x10c-0x123]
         h.black_cell(o.scr_x, o.scr_y, o.size, o.size);
         h.pin_player();                                   // seg7:0x11cc [BYTES seg8:0x128]
-        switch (w.play_mode) {                            // [BYTES seg8:0x12d-0x184]
-        case 2:
-            w.play_mode = 0;
-            w.player_game = 1;
-            break;
-        case 3:
-            w.play_mode = 1;
-            w.player_game = 1;
-            break;
-        case 4:
-            w.play_mode = 1;
-            break;
-        default:
-            break;
-        }
-        w.play_mode = shift_words(w).saved_mode;  // DGROUP:0x9378 [BYTES seg8:0x148-0x14b]
+        // The end of a virus as at seg4:0x4a4 (mode_after_virus), whose mode the next store replaces
+        // in every case [BYTES seg8:0x12d-0x184]: DGROUP:0x9378 [BYTES seg8:0x148-0x14b].
+        if (returns_to_player(w.play_mode)) w.player_game = 1;
+        w.play_mode = shift_words(w).saved_mode;
         w.autopilot = 0;                         // [BYTES seg8:0x14e]
         if (frame) {
-            frame->play_mode = w.play_mode;
             frame->player_game = w.player_game;
             frame->autopilot = 0;
         }
@@ -277,6 +264,16 @@ ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
     return p;
 }
 
-ScreenPoint pinned_player(const ViewState& v) { return {half16(v.play_w), half16(v.play_h)}; }
+void pin_player(World& w) {
+    if (w.player < 0 || w.player >= w.pools.records(w.roles.ships)) {
+        // The two stores are dropped [DESIGN ADR 0016 decision 2].
+        static LogOnce once;
+        guard_todo(once, "the pin of a player outside the ship pool's records", "seg7:0x11cc");
+        return;
+    }
+    ObjectRecord& o = w.ship_object(w.player);
+    o.scr_x = idiv16(w.W, 2);
+    o.scr_y = idiv16(w.H, 2);
+}
 
 }  // namespace is::world

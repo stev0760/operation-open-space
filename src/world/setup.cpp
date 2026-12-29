@@ -21,6 +21,7 @@
 #include "world/player_tick.h"
 #include "world/purchases.h"
 #include "world/relations.h"
+#include "world/roster_build.h"
 #include "world/setup_internal.h"
 #include "world/view.h"
 
@@ -28,6 +29,11 @@
 #include <string>
 
 namespace is::world {
+
+namespace {
+
+
+}  // namespace
 
 void log_setup(SetupHost& h, const std::string& s) {
     if (h.log) h.log(s);
@@ -112,12 +118,12 @@ void wave0_followups(World& w, SetupHost& h) {
     // seg9:0x2862].
     bool type7 = false;
     for (int i = 0; i <= w.last_ship && i < kShipCount; ++i)
-        if (type_of(w.ship(i)) == 7) type7 = true;
+        if (type_of(w.ship(i)) == kTeamEnforcers) type7 = true;
     // The DGROUP:0x9346 rule [BYTES seg9:0x29d6 seg9:0x29e3 seg9:0x29ea
     // seg9:0x29f1 seg9:0x29fb seg9:0x2a05 seg9:0x2a09].
     for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
         const ShipRecord& s = w.ship(i);
-        if (s.alive != 0 && type_of(s) == 7 && ship_b(s, pw::kClass) == 0 && s.order_pool == 14 && s.order_rec == w.player)
+        if (s.alive != 0 && type_of(s) == kTeamEnforcers && ship_b(s, pw::kClass) == 0 && s.order_pool == 14 && s.order_rec == w.player)
             w.warrant = w.ship(w.player).roster_index;
     }
     if (w.violence < 50)
@@ -304,8 +310,36 @@ void icon_overlay_pass(CollideCtx& x) {
     }
 }
 
+namespace {
+
+// The words a wave starts from at zero, or at none [BYTES seg9:0x5dba-0x5e53].
+void clear_wave_words(World& w) {
+    // The guns' next aim: the frame counter it is compared with restarts with the wave [BYTES
+    // seg9:0x5dc0-0x5dc3].
+    w.gun_aim_frame = 0;
+    w.inner_demon = 0;
+    w.w913a = 0;
+    w.w913c = 0;
+    w.last_effect = 0;
+    w.autopilot = 0;  // [BYTES seg9:0x5dd9]
+    // The eight newest hits name no object [BYTES seg9:0x5df0-0x5dff].
+    w.hit_pool.fill(0xff);
+    w.hit_rec.fill(0);
+    w.hit_stamp.fill(0);
+    w.pod_recipient.fill(-1);  // [BYTES seg9:0x5e2a-0x5e41]
+    // The player's hits and damage in the fights of the wave [BYTES seg9:0x5e43-0x5e53].
+    ContactWords& contact = contact_words(w);
+    contact.hits_dealt = contact.hits_taken = 0;
+    contact.damage_dealt = contact.damage_taken = 0;
+}
+
+}  // namespace
+
 void enter_briefing(World& w, SetupHost& h) {
     // seg9:0x5cca [BYTES seg9:0x5cca]
+    // The relayout seg2:0xba4 of the entry pins the player's screen position to the play area's
+    // centre [BYTES seg9:0x5d14 seg2:0xc38].
+    pin_player(w);
     w.placed = 0;  // DGROUP:0x93b0 = 0 [BYTES seg9:0x5d24]
     // The two frame stamps of the virus requests, dwords DGROUP:0x8714 and DGROUP:0x8710, are
     // zeroed: the frame counter they are compared with restarts with the wave
@@ -339,17 +373,11 @@ void enter_briefing(World& w, SetupHost& h) {
     icon_draw(w, IconStripRescalePlan{w.size});
     icon_overlay_pass(bi.x);
     defer_icon_plans(w, false);
-    w.inner_demon = 0;
-    w.w913a = 0;
-    w.w913c = 0;
-    w.last_effect = 0;
-    w.autopilot = 0;  // [BYTES seg9:0x5dd9]
+    clear_wave_words(w);
     int16_t live = 0;
     for (int k = 0; k < kIconRecords; ++k)
         if (w.pools.rec(kPoolIcons, k).state == 0) ++live;
-    w.hit_stamp.fill(0);
-    w.budget_spent = add16(w.budget_spent, mul16(live, 4));
-    w.pod_recipient.fill(-1);
+    w.budget_spent = add16(w.budget_spent, mul16(live, 4));  // [BYTES seg9:0x5e20-0x5e26]
     w.wave = add16(w.wave, 1);  // [BYTES seg9:0x5e58]
     place(w, h);                // [BYTES seg9:0x5e5d]
     w.wave = sub16(w.wave, 1);  // [BYTES seg9:0x5e60]
@@ -371,8 +399,96 @@ void enter_briefing(World& w, SetupHost& h) {
     if (w.kind == 6) w.w94ca = w.wave;
 }
 
+namespace {
+
+// How often a resident ship's place is drawn before the port keeps the last one. The original
+// draws on for as long as the ship's square meets another object's; no wave of the game fills the
+// world [DESIGN ADR 0016 decision 4] [BYTES seg9:0x6433-0x6495].
+constexpr int kResidentTries = 10000;
+
+// Whether ship i was in the directory when the player left it: its roster index stands in the
+// record's list of residents. The loop reads nine bytes where the list has eight, so the first
+// icon's overlay counts as a ninth, as in the original. The player is no resident [BYTES
+// seg9:0x63dd-0x6421].
+bool is_resident(World& w, int i) {
+    if (w.added != 0 || i == w.player) return false;
+    const DirView d = directory_view(w);
+    const std::int16_t roster_index = w.ships[static_cast<std::size_t>(i)].roster_index;
+    for (int k = 0; k < 9; ++k)
+        if (d.s8(nav::kDirResidents + k) == roster_index) return true;
+    return false;
+}
+
+// Whether the square of the object at `s` meets that of an object in use, the ships left out
+// [BYTES seg9:0x6237-0x62a8 seg9:0x6461-0x6495].
+bool meets_an_object(const Pools& p, const ObjectRecord& s) {
+    const Rect16 square = rect16(s.x, s.y, s.x + s.extent, s.y + s.extent);
+    for (int q = 0; q < kPoolShips; ++q)
+        for (int k = 0; k < p.in_use(q) && k < p.records(q); ++k) {
+            const ObjectRecord& o = p.rec(q, k);
+            if (intersect(square, rect16(o.x, o.y, o.x + o.extent, o.y + o.extent))) return true;
+        }
+    return false;
+}
+
+// A resident ship drifts at a place of its own [BYTES seg9:0x6433-0x6495 seg9:0x62aa-0x62fe].
+void place_resident(World& w, shell::Rng& rng, ObjectRecord& s) {
+    bool meets = true;
+    for (int tries = 0; meets && tries < kResidentTries; ++tries) {
+        s.x = shl16(mod16_or_zero(rng.rand(), kWorldCells), 3);
+        s.y = shl16(mod16_or_zero(rng.rand(), kWorldCells), 3);
+        meets = meets_an_object(w.pools, s);
+    }
+    if (meets) {
+        static LogOnce once;
+        guard_todo(once, "a resident ship's place: the last of 10000 tries is taken", "seg9:0x62ae");
+    }
+    s.state = 0;
+    s.vx = static_cast<int16_t>(mod16_or_zero(rng.rand(), 60) - 30);
+    s.vy = static_cast<int16_t>(mod16_or_zero(rng.rand(), 60) - 30);
+}
+
+// A ship that waits off the world for its turn at the gate; the player at the first gate's
+// centre, which is where the view of the wave's first frame stands [BYTES seg9:0x6301-0x6394].
+void park_off_world(World& w, SetupHost& h, int i, ObjectRecord& s) {
+    s.x = -1000;
+    s.y = static_cast<int16_t>((-10 - i) * 100);
+    if (i == w.player) {
+        const ObjectRecord& c = w.pools.rec(kPoolGateCentres, 0);
+        s.x = c.x;
+        s.y = c.y;
+        if (h.recentre) h.recentre(w);  // seg8:0x0
+    }
+    s.state = 100;
+    s.vx = 0;
+    s.vy = -30;
+}
+
+// The ships of the wave, one after the other [BYTES seg9:0x6234-0x6495].
+void place_ships_at_start(World& w, SetupHost& h) {
+    const std::uint32_t now = setup_now(h);
+    for (int i = 0; i <= w.last_ship && i < w.pools.records(kPoolShips) && i < kShipCount; ++i) {
+        ObjectRecord& s = w.pools.rec(kPoolShips, i);
+        ShipRecord& ship = w.ships[static_cast<std::size_t>(i)];
+        s.scr_y = -100;  // [BYTES seg9:0x63ca seg9:0x63d2]
+        if (is_resident(w, i) && w.kind != kRaceWave) {
+            place_resident(w, h.rng, s);
+            ship.entry_time.set(now);
+        } else {
+            park_off_world(w, h, i, s);
+            ship.entry_time.set(now + static_cast<std::uint32_t>(i) * 500000u);
+        }
+        // No ship was called in for anybody yet. A Terminator keeps the ship it is after [BYTES
+        // seg9:0x639a-0x63b8].
+        if (design_team(w, ship.design_index) != kTeamEnforcers || ship_b(ship, pw::kClass) != 0) ship.called_for = -1;
+    }
+}
+
+}  // namespace
+
 void start_wave(World& w, SetupHost& h) {
     // seg9:0x60bc [BYTES seg9:0x60ff seg9:0x6320]
+    w.command_line.clear();  // DGROUP:0x8630, the last wave's line [BYTES seg9:0x60ce-0x60d6]
     w.info_mode = 2;
     w.amb_state = 10;
     w.hall_of_justice = 0;  // the Hall of Justice flag [BYTES seg9:0x6111]
@@ -406,52 +522,7 @@ void start_wave(World& w, SetupHost& h) {
             if (mod16_or_zero(h.rng.rand(), 100) < chance) w.wave_event_pending = 1;
         }
     }
-    Pools& p = w.pools;
-    const std::uint32_t now = setup_now(h);
-    for (int i = 0; i <= w.last_ship && i < p.records(kPoolShips); ++i) {
-        ObjectRecord& s = p.rec(kPoolShips, i);
-        ShipRecord& sr = w.ships[static_cast<std::size_t>(i)];
-        s.scr_y = -100;  // [BYTES seg9:0x63ca seg9:0x63d2]
-        bool resident = false;
-        if (w.added == 0) {
-            for (int k = 0; k < 9; ++k)
-                if (i != w.player && directory_view(w).s8(nav::kDirResidents + k) == sr.roster_index) resident = true;
-        }
-        if (!resident || w.kind == 6) {
-            // Off-world, the player at the first gate's centre [BYTES seg9:0x6320-0x633a].
-            s.x = -1000;
-            s.y = static_cast<int16_t>((-10 - i) * 100);
-            if (i == w.player) {
-                const ObjectRecord& c = p.rec(kPoolGateCentres, 0);
-                s.x = c.x;
-                s.y = c.y;
-                if (h.recentre) h.recentre(w);  // seg8:0x0
-            }
-            s.state = 100;
-            sr.entry_time.set(now + static_cast<std::uint32_t>(i) * 500000u);
-            s.vx = 0;
-            s.vy = -30;
-        } else {
-            // A resident ship [BYTES seg9:0x6433-0x6488 seg9:0x628a-0x62f6].
-            bool hit = true;
-            while (hit) {
-                s.x = shl16(mod16_or_zero(h.rng.rand(), kWorldCells), 3);
-                s.y = shl16(mod16_or_zero(h.rng.rand(), kWorldCells), 3);
-                const Rect16 a = rect16(s.x, s.y, s.x + s.extent, s.y + s.extent);
-                hit = false;
-                for (int q = 0; q < 14; ++q)
-                    for (int k = 0; k < p.in_use(q); ++k) {
-                        const ObjectRecord& o = p.rec(q, k);
-                        if (intersect(a, rect16(o.x, o.y, o.x + o.extent, o.y + o.extent))) hit = true;
-                    }
-            }
-            s.state = 0;
-            s.vx = static_cast<int16_t>(mod16_or_zero(h.rng.rand(), 60) - 30);
-            s.vy = static_cast<int16_t>(mod16_or_zero(h.rng.rand(), 60) - 30);
-            sr.entry_time.set(now);
-        }
-        // Ship byte +0xcd = 0xff unless its design type is 7 (M5) [OPEN].
-    }
+    place_ships_at_start(w, h);
     // seg8:0x4d94(&ship[player].+0x88, &ship[0].+0x88) at seg9:0x64a7, after the ship loop:
     // the two dwords swap, so the player's entry time is ship 0's (now + 0) and the gate test
     // seg12:0x1f7a compares that (s4-draw.md 4) [BYTES seg8:0x4da1 seg8:0x4dbe
@@ -488,9 +559,9 @@ void start_wave(World& w, SetupHost& h) {
     // (briefing/debriefing.h snapshot_relations) [BYTES seg9:0x654c-0x6583].
     briefing::snapshot_relations(w);
     log_setup(h, "world: wave start seg9:0x60bc wave " + std::to_string(w.wave) + ", player at (" +
-                     std::to_string(p.rec(kPoolShips, w.player).x) + ", " +
-                     std::to_string(p.rec(kPoolShips, w.player).y) + ") heading " +
-                     std::to_string(p.rec(kPoolShips, w.player).frame));
+                     std::to_string(w.pools.rec(kPoolShips, w.player).x) + ", " +
+                     std::to_string(w.pools.rec(kPoolShips, w.player).y) + ") heading " +
+                     std::to_string(w.pools.rec(kPoolShips, w.player).frame));
 }
 
 std::string describe_counts(const World& w) {

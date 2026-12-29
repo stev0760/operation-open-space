@@ -777,7 +777,7 @@ void tether_throw(TetherCtx& c, const VisibilityGlobals* vis, int i) {
     const ObjectRecord& O = w.pools.rec(g.ship_pool, i);
     const ShipRecord& S = ship_of(c, i);
     if (O.on_screen == 0 || S.goal_act != 1 || !(O.held_pool > -1)) return;  // [BYTES seg13:0x6ff-0x717]
-    if (i == g.player && g.play_mode == 0) return;                 // [BYTES seg13:0x71c-0x729]
+    if (i == g.player && player_flies(w.play_mode)) return;                 // [BYTES seg13:0x71c-0x729]
     if (O.held_pool == kPoolHooks) return;                                // [BYTES seg13:0x73c-0x741]
     if (link_at(w, O.own_slot).weapon != kWeaponHook) return;      // [BYTES seg13:0x743-0x752]
     const ObjectRecord& G = obj(w, O.held_pool, O.held_rec);

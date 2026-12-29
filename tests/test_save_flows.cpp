@@ -174,6 +174,44 @@ TEST_CASE("save flow: a manual .sav round trip restores the header's globals and
     CHECK(r.g.granularity == fs::Granularity::k32);
 }
 
+TEST_CASE("save flow: the play mode is the header's byte +0x16e and comes back as saved [BYTES seg6:0x904e-0x9051 seg6:0x9727-0x9737]") {
+    for (int v = 0; v <= 4; ++v) {
+        CAPTURE(v);
+        Fixture f;
+        f.w.play_mode = world::play_mode_from_int(v);
+        REQUIRE(save_game(f.c, 1, 0) == 1);
+        const auto p = fs::parse(f.host.files["GAMES\\ORACLE03.sav"], fs::Kind::kSav);
+        REQUIRE(p);
+        CHECK(p->header.play_mode == v);
+        Fixture r;
+        r.host.files = f.host.files;
+        REQUIRE(restore_game(r.c) == 1);
+        CHECK(world::play_mode_int(r.w.play_mode) == v);
+        // The demo's restore makes it Command mode whatever the byte holds.
+        Fixture d;
+        d.c.player_game = 0;
+        d.host.files["GAMES\\demogame.sav"] = f.host.files["GAMES\\ORACLE03.sav"];
+        REQUIRE(restore_game(d.c) == 1);
+        CHECK(d.w.play_mode == world::PlayMode::kCommand);
+    }
+}
+
+TEST_CASE("save flow: a game saved after F12 holds the new mode [BYTES seg11:0x6d6c-0x6d92 seg6:0x904e-0x9051]") {
+    struct Yes final : world::PlayModeHost {
+        bool confirm_command_mode() override { return true; }
+    };
+    Yes yes;
+    Fixture f;
+    f.w.play_mode = world::PlayMode::kAction;
+    for (const int want : {1, 0}) {
+        world::toggle_play_mode(f.w, yes);
+        REQUIRE(save_game(f.c, 1, 0) == 1);
+        const auto p = fs::parse(f.host.files["GAMES\\ORACLE03.sav"], fs::Kind::kSav);
+        REQUIRE(p);
+        CHECK(p->header.play_mode == want);
+    }
+}
+
 TEST_CASE("save flow: the trial refuses inside the writer, 2324 for a manual .sav only") {
     Fixture f;
     f.c.edition = 0;

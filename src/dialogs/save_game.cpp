@@ -132,7 +132,9 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
         static base::LogOnce once;
         world::guard_todo(once, "header +0x22 without the player's roster record reads 0", "seg6:0x9034");
     }
-    h.play_mode = lo8(c.s.play_mode);                          // +0x16e [BYTES seg6:0x904e-0x9051]
+    h.play_mode = lo8(world::play_mode_int(w.play_mode));  // +0x16e, the word as it stands: a wave saved while a
+                                                          // virus or a shift holds it saves that
+                                                          // [BYTES seg6:0x904e-0x9051]
     h.drive = lo8(c.s.drive);                                  // +0x16f [BYTES seg6:0x9056-0x9059]
     h.w93ac = w.w93ac;                                         // +0x166 [BYTES seg6:0x9061]
     h.w94ca = w.w94ca;                                         // +0x168 [BYTES seg6:0x9069]
@@ -310,9 +312,8 @@ void install(Ctx& c, Parsed& p) {
     player_ship(w).weapon_slot = s8(h.weapon_slot);  // DGROUP:0x9646's word +0x18 [BYTES seg6:0x9707-0x9713]
     w.ship(0).captured = h.captured;                   // [BYTES seg6:0x971c]
     w.ship(0).destroyed = h.destroyed;  // [BYTES seg6:0x9724]
-    c.s.play_mode = s8(h.play_mode);              // [BYTES seg6:0x9727-0x972c]
-    if (c.player_game == 0) c.s.play_mode = 1;    // [BYTES seg6:0x9730-0x9737]
-    w.play_mode = static_cast<std::int16_t>(c.s.play_mode);
+    w.play_mode = world::play_mode_from_int(s8(h.play_mode));             // [BYTES seg6:0x9727-0x972c]
+    if (c.player_game == 0) w.play_mode = world::PlayMode::kCommand;      // [BYTES seg6:0x9730-0x9737]
     c.s.drive = s8(h.drive);                      // [BYTES seg6:0x9741-0x9747]
     w.drive_offset = static_cast<std::int16_t>(c.s.drive);
     c.frames = h.frames;                          // [BYTES seg6:0x974a-0x9757]

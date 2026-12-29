@@ -318,7 +318,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
     if (kind != 1 || hurt(ship_at(w, v), a) > 8)
         attitude_change(w, out, v, a, sub16(0, add16(idiv16(re.d, 2), 7)), sub16(-10, re.d), 1, kind);
     // The player's own ship in Action mode or a player game [BYTES seg4:0x620a-0x6220]
-    if (v == g.player && (g.play_mode == 0 || g.player_game != 0)) return;
+    if (v == g.player && (player_flies(x.w.play_mode) || g.player_game != 0)) return;
     // seg4:0x5d9c(v, a) [BYTES seg4:0x6223-0x6256]
     const std::int16_t s = strength_ratio(w, v, a);
     if (ship_sb(ship_at(w, v), pw::kClass) > 1 && (s < 15 || s > 700) && re.tv != 7) return;

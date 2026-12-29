@@ -162,12 +162,11 @@ class Debriefing {
 public:
     Debriefing(Canvas& c, Host& h) : c_(c), h_(h), typer_(c, h) {}
 
-    // What the frame reads besides the page text: the play area, the wave for the title,
-    // PlayMode DGROUP:0x9134 and the demo flag DGROUP:0x95bc.
+    // What the frame reads besides the page text and the host's play mode: the play area, the wave
+    // for the title and the demo flag DGROUP:0x95bc.
     struct Setup {
         int W = 0, H = 0;
         int wave = 0;
-        int play_mode = 0;
         bool player_game = true;
     };
     // seg9:0x6cc4's part: the next frame finds no page (DGROUP:0x6078 = 0) and loads it from

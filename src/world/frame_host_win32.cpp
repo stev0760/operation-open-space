@@ -300,6 +300,9 @@ void program_size_reread() {
     world::size_reread(current(), *rt().rescale_host);  // [BYTES seg10:0x7f58 seg10:0x8409]
     size_sync(rt());
 }
+void program_reset_game_images() {
+    if (rt().rescale_host) world::reset_game_images(current(), *rt().rescale_host);
+}
 void program_load_size_reread(int ini_size) {
     if (rt().rescale_host) {
         world::load_size_reread(current(), *rt().rescale_host);  // [BYTES seg9:0x23e4-0x2418]

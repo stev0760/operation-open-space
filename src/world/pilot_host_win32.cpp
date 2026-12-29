@@ -109,6 +109,12 @@ public:
     void command_report() override { command_request_reply(current()); }               // seg13:0xa65a
     void defenders_return(int i) override { command_defenders_return(current(), i); }  // seg13:0x9ae8
     void capture_command(int i) override { command_capture(current(), i); }            // seg13:0x9ce0
+    void announce_help(int i, int pool, int rec, int kind) override {                  // seg4:0x474c
+        FlightRuntime& r = rt();
+        if (!r.world) return;
+        PilotCtx c = program_pilot_ctx(r);
+        ::is::world::announce_help(c, help_quiet_until_, i, pool, rec, kind);
+    }
     // seg11:0x4c72 / seg11:0x4b00 / seg3:0x332e inside the frame (update.h UpdateHost).
     std::int16_t cloak_toggle(int i) override { return rt().h().cloak_toggle(i); }
     std::int16_t shield_toggle(int i) override { return rt().h().shield_toggle(i); }
@@ -211,6 +217,11 @@ public:
         if (pilot_links().all_ships_notice) return pilot_links().all_ships_notice(n);
         flight_todo_once("the All Ships window 0x9b4 (IS_SMART)", "seg13:0x6881");
     }
+
+private:
+    // DGROUP:0x1d06, the time before which no helper speaks to the player again. Nothing resets it,
+    // so it runs on across the waves and the games of a session, as this host does.
+    std::uint32_t help_quiet_until_ = 0;
 };
 
 }  // namespace
@@ -369,9 +380,13 @@ namespace {
 // the defender table DGROUP:0x52ec (CommandHost's default, defenders.h defender_table()) and seg13:0x498e, the
 // resource pack (death.h drop_pod on the program's EffectCtx, as effects.cpp's seg16:0xb3c).
 // seg13_4eec and attitude_change keep CommandHost's defaults (missile_links().seg13_4eec,
-// relations.h attitude_change); seg3:0x33b4 stays logged (M8).
+// relations.h attitude_change).
 class ProgramCommandHost final : public CommandHost {
 public:
+    std::string object_name(int pool, int rec) override {  // seg3:0x1542(0, pool, rec, buf, 0)
+        const CommandLinks& l = command_links(current());
+        return l.object_name ? l.object_name(pool, rec) : std::string{};
+    }
     void drop_pod(int s, int flag) override {
         with_effects([&](EffectCtx& c) { ::is::world::drop_pod(c, s, flag); });  // seg13:0x498e(s, flag)
     }

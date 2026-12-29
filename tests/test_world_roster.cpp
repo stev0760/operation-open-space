@@ -394,3 +394,14 @@ TEST_CASE("roster: seg9:0x5be0 copies the pilot name into the fresh record's +0x
     CHECK(std::string(q.name.data()) == "ABCDEFGHIJKL");
     CHECK(q.name[12] == 0);
 }
+
+TEST_CASE("roster: the player's ship starts a Command-mode wave with order 7 [BYTES seg14:0x162e-0x163b]") {
+    const auto first_order = [](PlayMode mode) {
+        Rig r;
+        r.w.play_mode = mode;
+        r.place("TRANSFORMER");
+        return int{r.w.ship(0).order};
+    };
+    CHECK(first_order(PlayMode::kCommand) == 7);
+    CHECK(first_order(PlayMode::kAction) == 0);
+}

@@ -606,13 +606,17 @@ void NewGame::ok() {  // ISPACE.DLL seg10:0x250c(hDlg, 1)
     for (const IniWrite& w : new_game_writes(demo_, ship_, selected_text(330), selection(332),
                                              text(322, 19), play))
         write(w.key, w.value);
-    if (!demo_) {
+    if (!demo_ && play != 0) {  // [BYTES ISPACE.DLL seg10:0x26cd]
+        // seg9:0x298c(0x6e), which stops every sound, and the question's sound, played before
+        // StratAsk is read and so without a question too [BYTES ISPACE.DLL seg10:0x26d7-0x26e6].
+        sound(0x6e);
+        sound(kCommandModeSound);
         const int strat = ini_int("StratAsk", 0);
-        if (strat_ask(play, strat)) {  // [BYTES ISPACE.DLL seg10:0x26cd seg10:0x26f5]
-            const int r = box("command-mode", lang(2850) + lang(2851) + lang(2852) + lang(2853),
+        if (strat_ask(play, strat)) {  // [BYTES ISPACE.DLL seg10:0x26f5]
+            const int r = box("command-mode", command_mode_question(env_.lang),
                               MB_YESNO | MB_ICONEXCLAMATION);  // 0x34
             if (r != IDYES) return;
-            write("StratAsk", std::to_string(strat + 1));  // [BYTES ISPACE.DLL seg10:0x27d9]
+            write("StratAsk", std::to_string(strat + kNewGameYes));  // [BYTES ISPACE.DLL seg10:0x27d9]
         }
     }
     end(1);  // DGROUP:0x1f7a cleared first [BYTES ISPACE.DLL seg10:0x2846]
@@ -630,6 +634,23 @@ void NewGame::command(int id, int code) {  // ISPACE.DLL seg10:0xf26
         break;
     default: break;
     }
+}
+
+// ---------------------------------------------------------------- the prompt of F12
+
+bool confirm_command_mode(Env& env) {  // INSPACE.EXE seg10:0xa96c
+    const int strat = env.ini ? env.ini->get_int(settings::kGameSection, "StratAsk", 0) : 0;
+    if (!f12_asks(strat)) return true;  // [BYTES seg10:0xa990-0xa995]
+    if (env.sound) env.sound(kCommandModeSound);  // [BYTES seg10:0xa999]
+    if (!env.dialogs) return false;
+    const int r = env.dialogs->box({"command-mode-f12", env.owner, platform::widen(command_mode_question(env.lang)),
+                                    L"Inner Space", MB_YESNO | MB_ICONEXCLAMATION});  // [BYTES seg10:0xaa27-0xaa37]
+    if (r != IDYES) return false;  // [BYTES seg10:0xaa3c-0xaa46]
+    if (env.ini) {
+        env.ini->set(settings::kGameSection, "StratAsk", std::to_string(strat + kF12Yes));  // [BYTES seg10:0xaa4e-0xaa6f]
+        if (env.ini_changed) env.ini_changed();
+    }
+    return true;  // [BYTES seg10:0xaa74]
 }
 
 // ---------------------------------------------------------------- the exit dialog #244

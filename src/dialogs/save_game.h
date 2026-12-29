@@ -66,8 +66,8 @@ struct SaveGlobals {
 // 0014 decision 1].
 void new_game(SaveGlobals& g);
 
-// The game-start session's words a saved game holds (dialogs/hooks.h Session, the program's
-// PlayMode): the glue copies them in and out.
+// The game-start session's words a saved game holds (dialogs/hooks.h Session): the glue
+// copies them in and out.
 struct SessionValues {
     std::uint32_t game_id = 0;     // DGROUP:0x939a
     std::uint32_t game_date = 0;   // DGROUP:0x939e (low word) and DGROUP:0x93a0 (high word)
@@ -75,7 +75,6 @@ struct SessionValues {
     std::array<std::array<std::int16_t, 8>, 8> table{};  // DGROUP:0x3824
     int size = 1;                  // DGROUP:0x9156
     int drive = 0;                 // DGROUP:0x94ac
-    int play_mode = 0;             // DGROUP:0x9134
     int wave = 0;                  // DGROUP:0x91f8
     int restored = 0;              // DGROUP:0x92e4
 };

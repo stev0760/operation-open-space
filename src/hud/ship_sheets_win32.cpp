@@ -112,18 +112,6 @@ bool render_quick(const world::QuickRequest& q, gfx::QuickCells& cells) {
     }
 }
 
-// The weapon words DGROUP:0x2f54 the wave reads and writes (world/missile.h MissileState::words):
-// seg10:0x1fb2's table for the edition DGROUP:0x920c (hud/weapons.h fill_weapon_words), copied
-// in whole when the edition changes, so seg10:0x533a's run-time W(w)-4 stays between the sheet
-// builds [DESIGN: one mutable copy]. The cache starts empty: the registered
-// edition is -1.
-void fill_weapon_words(const world::World& wd) {
-    if (!hud::fill_weapon_words(wd.edition, world::missile_state(world::current()).words,
-                                wave_drawing().words_edition))
-        return;
-    app::log("hud: seg10:0x1fb2 weapon words for edition " + std::to_string(wd.edition));
-}
-
 // seg10:0x4412(k, pool, id, n), the animation-4 sheet of a weapon whose W(w)+0x06 = 4 (weapons
 // 10, 16, 17; hud/weapons.h anim4_sheet_plan, render_anim4_sheet) [BYTES seg10:0x4412-0x4648]:
 // the graphic through seg10:0x6c02(id, 3, -1) [BYTES seg10:0x4421-0x4429], its bmHeight
@@ -250,8 +238,6 @@ void build_player_sheet(world::World& wd) {
     // into slots 0x30 ... 0x38 and W(w)-4 [BYTES seg14:0x13f3-0x1425]. The port
     // runs it at every placement, also when the sheet is kept, so a later wave has the images
     // of the roster's weapons [DESIGN] [OPEN: which path builds them in the original then].
-
-    fill_weapon_words(wd);
     const int wsheets = world::build_weapon_sheets(wd, *wave.blit, wave.images, wd.pools,
                                                    world::missile_state(wd).words, s,
                                                    world::weapon_sheet_sel(quick, g.game.state(), wd.frames),

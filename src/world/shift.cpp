@@ -88,8 +88,7 @@ std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals
     // [BYTES seg11:0xb045-0xb04c]
     w.scores_due = 0;
     w.wave_end_due = 0;
-    w.play_mode = 1;  // [BYTES seg11:0xb050]
-    if (frame) frame->play_mode = 1;
+    w.play_mode = PlayMode::kCommand;  // [BYTES seg11:0xb050]
     if (w.autopilot == 0) {  // [BYTES seg11:0xb056-0xb070]: dword DGROUP:0x6b50 = p's (x, y)
         const ObjectRecord& o = w.ship_object(p);
         v.cam_x = o.x;

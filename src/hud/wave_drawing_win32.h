@@ -55,7 +55,6 @@ struct WaveDrawing {
     // (build_player_sheet) and the rescale's tail (world/rescale.h RescaleHost::flame_radius_of); the
     // flame anchors seg10:0x16ba read it [BYTES seg14:0xc42-0xc68 seg10:0xa015-0xa035].
     std::array<std::int16_t, world::kShipCount> flame_radius{};
-    std::optional<int> words_edition;  // the edition fill_weapon_words last filled the words for
     // Inside seg14:0x0's per-ship loop: the purchase host's seg14:0x11a8 (hud/visit_hooks.cpp
     // ProgramPurchaseHost::on_build_sheet) is ship_entry.h ship_sheet_build, which the host's
     // purchases() runs right after the pass, so the pass builds nothing itself [DESIGN].
@@ -82,7 +81,6 @@ world::DcId strip_dc();       // DGROUP:0x3a02, the icon strip
 bool render_sheet(const world::SheetRequest& req, world::SheetPixels& px);  // ISPACE.DLL ordinal 2
 bool render_quick(const world::QuickRequest& q, gfx::QuickCells& cells);    // ISPACE.DLL ordinal 17
 world::DcId anim4_sheet(int k, int pool, int id, int n);                    // seg10:0x4412
-void fill_weapon_words(const world::World& wd);                             // seg10:0x1fb2
 void weapon_image(int wpn);                                                 // seg10:0x533a
 std::optional<std::int16_t> hazard_image(world::World& wd, const world::HazardImageRequest& r);  // seg10:0x18b0
 void build_player_sheet(world::World& wd);                                  // seg16:0x3468(player, 3)

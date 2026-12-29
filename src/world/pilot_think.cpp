@@ -10,6 +10,7 @@
 #include "world/pilot_orders.h"
 #include "world/pilot_think_internal.h"
 #include "world/record_checks.h"
+#include "world/roster_build.h"
 #include "world/world.h"
 
 namespace is::world {
@@ -125,16 +126,6 @@ std::int16_t pod_recipient_of(PilotCtx& c, int k, const char* address) {
     return 0;
 }
 
-// --- seg3:0x21fe, the command line's re-plan ------------------------------------------------------
-void replan_think(PilotCtx& c, int i) {
-    if (!ship_ok(i)) return;
-    Pilot P = c.p(i);
-    P.replan_at(0);  // [BYTES seg3:0x2203]
-    P.order(-1);     // [BYTES seg3:0x220c]
-    if (i == c.g.player && c.g.player_game != 0) return;  // [BYTES seg3:0x2212-0x221f]
-    think(c, i);                                    // [BYTES seg3:0x2226]
-}
-
 // --- seg4:0x78, the think -----------------------------------------------------------------------
 namespace {
 
@@ -151,7 +142,7 @@ void drop_barred_goal(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
         P.order(0);
     }
     if (P.goal_pool() == 14 && ship_or_zero<ThinkScratch>(c, P.goal_rec(), pilot_log_once.ship, "seg4:0xf1").alive == 0) P.replan_at(0);
-    if (g.play_mode >= 2 && i == g.player && c.w.strategy_replan_at < s.now && S.engine_health < 40) P.replan_at(0);
+    if (is_virused(c.w.play_mode) && i == g.player && c.w.strategy_replan_at < s.now && S.engine_health < 40) P.replan_at(0);
     if (P.goal_act() == 1 && P.goal_pool() == 14 && pod_recipient_of(c, P.goal_rec(), "seg4:0x152") == i && s.team != 7) {
         P.order(0);
         P.replan_at(0);
@@ -161,14 +152,11 @@ void drop_barred_goal(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
 // The Strategy player's step back to the plain play mode [BYTES seg4:0x4a4-0x4e8].
 void step_strategy_back(PilotCtx& c) {
     WaveGlobals& g = c.g;
-    switch (g.play_mode) {
-        // clang-format off
-    case 2: g.play_mode = 0; g.player_game = 1; break;
-    case 3: g.play_mode = 1; g.player_game = 1; break;
-    // clang-format on
-    case 4: g.play_mode = 1; break;
-    default: break;
+    if (returns_to_player(c.w.play_mode)) {
+        g.player_game = 1;
+        c.w.player_game = 1;  // the World's word at once too, as at the capture (capture.cpp)
     }
+    c.w.play_mode = mode_after_virus(c.w.play_mode);
     c.w.strategy_replan_at = 0;
     c.host.message(g.player, 7, 0, 0xa4);
 }
@@ -177,7 +165,7 @@ void step_strategy_back(PilotCtx& c) {
 // [BYTES seg4:0x567-0x6eb].
 void renew_estimate(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
     WaveGlobals& g = c.g;
-    const bool strategy_player = i == g.player && g.play_mode != 0 && g.player_game != 0;
+    const bool strategy_player = i == g.player && flies_by_orders(c.w.play_mode, g.player_game);
     if (P.order() < 1 && !strategy_player) {
         P.one_shot(0);                         // [BYTES seg4:0x5b2]
         if (P.est_act() != 4) choose_goal(c, i);  // seg4:0x2f98(i, 1)
@@ -196,7 +184,7 @@ void renew_estimate(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
     if (g.wave_kind != 6) {  // [BYTES seg4:0x641-0x681]
         bool report = false;
         if ((P.order() == 3 || P.order() == 4) && g.wave_kind != 7) report = true;
-        if (!report && i == g.player && g.play_mode != 0 && g.player_game != 0) report = true;
+        if (!report && i == g.player && flies_by_orders(c.w.play_mode, g.player_game)) report = true;
         if (report)
             c.host.command_report();  // seg13:0xa65a
         else
@@ -256,7 +244,7 @@ void replan(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
             P.order(0);  // [BYTES seg4:0x499-0x49e]
     }
     // b. The Strategy player's step back [BYTES seg4:0x4a4-0x4e8]
-    if (i == g.player && g.play_mode >= 2) step_strategy_back(c);
+    if (i == g.player && is_virused(c.w.play_mode)) step_strategy_back(c);
     // c. [BYTES seg4:0x4eb-0x562]
     bool to_f = revenge_recall(c, i) != 0;  // seg4:0x702e
     if (!to_f && gate_kind(P.goal_pool(), P.goal_rec()) != 0 && P.goal_app() == 2 && P.goal_act() == 2 &&
@@ -413,7 +401,7 @@ void think(PilotCtx& c, int i) {
 
     // ---- every think [BYTES seg4:0x864-0xbd2]
     P.thinks(add16(P.thinks(), 1));
-    if (g.play_mode != 2) hazard_step(c, i);  // seg4:0x4fc8 [BYTES seg4:0x86d-0x878]
+    if (c.w.play_mode != PlayMode::kVirusedAction) hazard_step(c, i);  // seg4:0x4fc8 [BYTES seg4:0x86d-0x878]
     measure_estimate(c, i, P, s);
     if (P.goal_act() == 4) defend(c, i, P, s);
     if (held_by_ambulance(c, i)) return;  // [BYTES seg4:0x97c-0x990]
@@ -454,7 +442,7 @@ void PilotHost::target_mark(std::int16_t& pool, std::int16_t& rec) {
     rec = -1;
 }
 void PilotHost::steal_text(int, int, int) {
-    guard_todo(pilot_log_once.steal, "the player's activity text as a rival", "seg4:0x6906");
+    guard_todo(pilot_log_once.steal, "the demo's command line as a rival (M6)", "seg4:0x6906");
 }
 void PilotHost::watch_ship(int) { guard_todo(pilot_log_once.watch, "the watch windows' ship refresh", "seg13:0x6890"); }
 void PilotHost::watch_tail() { guard_todo(pilot_log_once.tail, "the watch windows' tail calls", "seg13:0x67f2"); }
@@ -463,6 +451,37 @@ std::int16_t PilotHost::smwnd() { return 0; }
 std::int16_t PilotHost::ship_anim() { return 0; }  // hud/target.h ship_anim
 void PilotHost::all_ships_notice(int) {
     guard_todo(pilot_log_once.notice, "the All Ships notice", "seg13:0x6881");
+}
+
+// --- seg4:0x474c, the helper's announcement -------------------------------------------------------
+namespace {
+
+// The message for a helper that joins the player's attack on (pool, rec); 0 for a pool without one.
+int joined_attack_message(PilotCtx& c, int i, int pool, int rec) {
+    switch (pool) {
+    case kPoolRocks:
+    case kPoolGatePosts:
+    case 1: return 0xa6;  // the icon fragments [BYTES seg4:0x4799-0x47ab]
+    case kPool9: return 0xa7;          // a virus [BYTES seg4:0x47b1-0x47b7]
+    case kPoolIcons:                   // `capturable` 1, else any other value [BYTES seg4:0x47bd-0x47dd]
+        return c.obj(kPoolIcons, rec).capturable == 1 ? 0xa8 : 0xa9;
+    case 2: return 0xaa;  // a defender [BYTES seg4:0x47e2-0x47e8]
+    case kPoolShips:      // [BYTES seg4:0x47ed-0x483f]
+        if (c.host.relation(i, rec) >= 0) return 0xac;
+        return c.team(rec) == kTeamPirates ? 0xad : 0xab;
+    default: return 0;
+    }
+}
+
+}  // namespace
+
+void announce_help(PilotCtx& c, std::uint32_t& quiet_until, int i, int pool, int rec, int kind) {
+    if (quiet_until > c.g.now) return;                    // unsigned, `ja` [BYTES seg4:0x4757-0x4764]
+    if (c.obj(kPoolShips, i).on_screen == 0) return;      // the literal 14 [BYTES seg4:0x4766-0x4773]
+    quiet_until = c.g.now + 20000u;                       // [BYTES seg4:0x4778-0x4781]
+    const int code = kind == 5 ? 0xa5 : kind == 2 ? joined_attack_message(c, i, pool, rec)
+                                                  : 0;
+    if (code != 0) c.host.message(c.g.player, kPoolShips, i, code);  // [BYTES seg4:0x4842-0x484b]
 }
 
 // --- seg4:0x4d00, the needs -------------------------------------------------------------------------

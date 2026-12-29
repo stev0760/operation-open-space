@@ -255,7 +255,7 @@ void Briefing::advance(shell::GameState& s) {
     // seg17:0x3b2 [BYTES seg17:0x3bf seg17:0x3c7 seg17:0x3cd seg17:0x3d4 seg17:0x3db].
     h_.sound(0x6e);
     s.set_briefing_skip(0);
-    if (s.briefing_phase() > 17 && setup_.play_mode == 0) s.set_briefing_phase(1);
+    if (s.briefing_phase() > 17 && world::player_flies(h_.play_mode())) s.set_briefing_phase(1);
     black_page();
     const int p = s.briefing_phase();
     if (p >= 1 && p <= 17) routine(s, p, 1);

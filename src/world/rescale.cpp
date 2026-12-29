@@ -13,6 +13,10 @@
 #include "world/missile.h"
 #include "world/player_sheet.h"
 #include "world/record_checks.h"
+#include "world/rock_images.h"
+#include "world/smoke.h"
+#include "world/tank.h"
+#include "world/viruses.h"
 
 namespace is::world {
 
@@ -634,6 +638,37 @@ void size_reread(World& w, RescaleHost& h) {
     }
 }
 
+// ---- seg10:0x522
+
+namespace {
+
+// The 13 pictures that outlive a game: the gate posts, the fuel tank, the logo strip, the rocks,
+// the fireballs, the snowballs and the smoke, the virus cells and the flame cells. Their builders
+// return at once while the slot holds a picture [BYTES seg10:0x56c-0x5bb].
+constexpr bool outlives_a_game(int slot) {
+    return slot == kSlotGate || slot == kSlotGateMask || (slot >= kSlotTank && slot <= kSlotSmoke) || slot == kSlotVirus ||
+           slot == kSlotFlameCells;
+}
+
+// seg10:0x522(all): seg10:0x552(k, all) for every slot [BYTES seg10:0x52f-0x548].
+void free_image_slots(World& w, RescaleHost& h, bool all) {
+    Blitter* out = h.blitter();
+    ImageSlotTable* images = h.images();
+    if (out == nullptr || images == nullptr) return;
+    // The ships' slots are among them: the slot cache drops their copies.
+    for (int j = 0; j < kShipCount; ++j) ship_slot_cache(w).forget(image_slot(*images, kShipImageSlotBase + j));
+    for (int k = 0; k < kImageSlots; ++k)
+        if (all || !outlives_a_game(k)) free_image_slot(*out, *images, k);
+    h.slots_freed();
+}
+
+}  // namespace
+
+void reset_game_images(World& w, RescaleHost& h) {
+    free_image_slots(w, h, false);  // [BYTES seg10:0x44-0x47]
+    h.fill_weapon_words();          // [BYTES seg10:0x51]
+}
+
 // ---- seg9:0x23e4-0x2418 and seg9:0xd38-0xd5c
 
 void load_size_reread(World& w, RescaleHost& h) {
@@ -643,16 +678,7 @@ void load_size_reread(World& w, RescaleHost& h) {
         // seg9:0x23eb-0x2408].
         w.size = size_from_ini(w, h.ini_size(), "seg9:0x23f9");
         w.shift = sub16(4, w.size);
-        // seg10:0x522(1): seg10:0x552(k, 1) for k = 0 ... 0x39 [BYTES seg9:0x240b-0x2412
-        // seg10:0x52f-0x548].
-        Blitter* out = h.blitter();
-        ImageSlotTable* images = h.images();
-        if (out != nullptr && images != nullptr) {
-            // The ships' slots 0x28 ... 0x2f are among them: the slot cache drops their copies.
-            for (int j = 0; j < kShipCount; ++j) ship_slot_cache(w).forget(image_slot(*images, kShipImageSlotBase + j));
-            for (int k = 0; k < 0x3a; ++k) free_image_slot(*out, *images, k);
-            h.slots_freed();
-        }
+        free_image_slots(w, h, true);  // seg10:0x522(1) [BYTES seg9:0x240b-0x2412]
         h.flame_cells();  // seg10:0x5c42 [BYTES seg9:0x2413]
     }
     ss.reread_at_load = 0;  // [BYTES seg9:0x2418]

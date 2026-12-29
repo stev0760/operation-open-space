@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
-#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -43,8 +42,7 @@ struct WildRig {
     is::shell::Rng rng;
     RecWildcardHost h;
     WildRig() {
-        std::optional<int> filled;
-        is::hud::fill_weapon_words(-1, W, filled);  // seg10:0x1fb2, the registered edition
+        is::hud::fill_weapon_words(-1, W);  // seg10:0x1fb2, the registered edition
         g.player = 0;
         w.player = 0;
         w.size = 1;
@@ -248,7 +246,7 @@ TEST_CASE("wildcard: WM_KEYDOWN fires weapon 13 only, with no repeat test; WM_KE
     CHECK(is::hud::weapon_key(0x100, 'Z', s) == is::hud::WeaponKey::kIgnored);
     CHECK(is::hud::weapon_key(0x101, 'Z', s) == is::hud::WeaponKey::kFire);
     s.weapon = kWeaponWildcard;
-    s.play_mode = 1;
+    s.play_mode = is::world::PlayMode::kCommand;
     CHECK(is::hud::weapon_key(0x100, 'Z', s) == is::hud::WeaponKey::kIgnored);
 }
 

@@ -213,7 +213,7 @@ void follow_race_course(SteerCtx& c, int i, Pilot P, std::int16_t count) {
     P.est_rec(P.goal_rec());
     P.est_app(P.goal_app());
     P.est_act(P.goal_act());
-    if (g.play_mode != 2) c.h.hazard_step(i);  // seg4:0x4fc8(i) [BYTES seg4:0xc7e-0xc89]
+    if (c.w.play_mode != PlayMode::kVirusedAction) c.h.hazard_step(i);  // seg4:0x4fc8(i) [BYTES seg4:0xc7e-0xc89]
 }
 
 // The aim point [BYTES seg4:0xcd5-0xdee]
@@ -446,10 +446,10 @@ void approach_capture(SteerCtx& c, int i, Pilot P, const ObjectRecord& own, cons
         } else if (s.d < 0x190) {
             if (s.d > 0x50 && g.detail > 1) {
                 grab_with_tether(c, i, P, own, s);
-            } else if (g.play_mode == 2 && s.d < 0x64) {
+            } else if (w.play_mode == PlayMode::kVirusedAction && s.d < 0x64) {
                 thrust_step(c.f, 2, i);  // [BYTES seg4:0x1386-0x1398]
             }
-        } else if (g.play_mode == 2 && s.d < 0x64) {
+        } else if (w.play_mode == PlayMode::kVirusedAction && s.d < 0x64) {
             thrust_step(c.f, 2, i);  // [BYTES seg4:0x1386-0x1398]
         }
     }
@@ -581,7 +581,7 @@ void use_weapon(SteerCtx& c, int k, int s, int life) {
     World& w = c.w;
     WaveGlobals& g = c.f.g;
     if (obj(w, kPoolShips14, s).vanish_state != 0) return;  // [BYTES seg4:0x585a-0x5867]
-    if (s == g.player && g.play_mode == 0) w.player_fired_time = g.now;  // DGROUP:0x8e28 [BYTES seg4:0x586b-0x587e]
+    if (s == g.player && player_flies(w.play_mode)) w.player_fired_time = g.now;  // DGROUP:0x8e28 [BYTES seg4:0x586b-0x587e]
     ShipRecord& S = ship_at(w, s);
     const std::int16_t wpn = slot_weapon(S, k);  // cbw [BYTES seg4:0x5882-0x588f]
     // The waits [BYTES seg4:0x5892-0x58c0]
@@ -613,7 +613,7 @@ void use_weapon(SteerCtx& c, int k, int s, int life) {
         c.h.wildcard(c.w, kPoolShips14, s);  // seg11:0x9078(14, s)
     }
     // The Strategy player's slot [BYTES seg4:0x597b-0x599f]
-    if (s == g.player && g.play_mode != 0 && S.weapon_slot != k) {
+    if (s == g.player && computer_flies(w.play_mode) && S.weapon_slot != k) {
         c.sg.tab_slot = static_cast<std::int16_t>(k);
         S.weapon_slot = static_cast<std::int16_t>(k);
         c.h.weapon_display();  // seg11:0x2f8c

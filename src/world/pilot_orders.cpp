@@ -69,7 +69,7 @@ std::int16_t PilotHost::shield_toggle(int) {
 void PilotHost::notice(std::uint32_t) { guard_todo(g_log_once.notice, "the player's notice", "seg3:0x332e"); }
 void PilotHost::sound(int, int, int, int) { guard_todo(g_log_once.sound, "a pilot's sound", "seg10:0x754a"); }
 void PilotHost::order_text(int) {
-    guard_todo(g_log_once.text, "the Strategy player's order text (M8)", "seg13:0x69ad");
+    guard_todo(g_log_once.text, "the demo player's order text (M6)", "seg13:0x69ad");
 }
 std::string PilotHost::lang(int) {
     guard_todo(g_log_once.lang, "the pilot's strings", "seg4:0x71de");
@@ -109,7 +109,7 @@ void bidding_report(PilotCtx& c, int k) {
         return;
     }
     Pilot P = c.p(p);
-    if (c.g.play_mode == 0) P.order(0);  // [BYTES seg13:0x7b5d-0x7b6a]
+    if (player_flies(c.w.play_mode)) P.order(0);  // [BYTES seg13:0x7b5d-0x7b6a]
     if (P.order_pool() == 9)             // [BYTES seg13:0x7b70-0x7b96]
         attitude_change(c.w, k, p, 10, 0x16, 0, 6);
     else
@@ -514,7 +514,7 @@ void order_follow(PilotCtx& c, int i) {
     P.est_act(3);
     P.replan_at(now + 700u);
     const ShipRecord& T = ship_or_zero<OrdersScratch>(c, P.order_rec(), g_log_once.ship, "seg13:0x6e37");
-    if (T.engine_health > 40 && P.order_until() < now && !(i == c.g.player && c.g.play_mode != 0 && c.g.player_game != 0)) {
+    if (T.engine_health > 40 && P.order_until() < now && !(i == c.g.player && flies_by_orders(c.w.play_mode, c.g.player_game))) {
         c.host.message(P.order_by(), kPoolShips, i, 0x13);  // [BYTES seg13:0x6e65-0x6e77]
         P.order(0);
         if (P.called_for() == P.order_rec() && i != c.g.player) {  // [BYTES seg13:0x6e85-0x6eb3]
@@ -605,7 +605,7 @@ void order_flee(PilotCtx& c, int i) {
         n = add16(n, 1);
     }
     if ((n != 0 && best < 0x46) || n > 1) {  // [BYTES seg13:0x71c2-0x7212]
-        if (!(c.g.play_mode != 0 && c.g.player_game != 0 && i == c.g.player)) {
+        if (!(flies_by_orders(c.w.play_mode, c.g.player_game) && i == c.g.player)) {
             P.order_pool(0);
             P.order(0);
             P.replan_at(now);
@@ -734,7 +734,7 @@ void order_race(PilotCtx& c, int i) {
     const int t = P.order_rec();
     const Pilot T(ship_or_zero<OrdersScratch>(c, t, g_log_once.ship, "seg13:0x7780"));
     bool drop = T.alive() == 0 || c.obj(kPoolShips, t).state != 0 || T.goal_act() == 1;
-    if (!drop && T.goal_act() != 2 && !(t == c.g.player && c.g.play_mode == 0)) drop = true;  // [BYTES seg13:0x77ad-0x77bf]
+    if (!drop && T.goal_act() != 2 && !(t == c.g.player && player_flies(c.w.play_mode))) drop = true;  // [BYTES seg13:0x77ad-0x77bf]
     if (drop) {  // [BYTES seg13:0x7833-0x784b]: +0x94 = now, the dx:ax of the +0x98 store
         P.order(0);
         P.order_until(now);

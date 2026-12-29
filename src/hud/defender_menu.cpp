@@ -25,7 +25,7 @@ int player_defender_count(int in_use, std::int16_t player, const std::function<D
 std::vector<MenuStep> menu_refresh_plan(const MenuRefreshWords& w) {
     std::vector<MenuStep> p;
     if (w.menu_on == 0) return p;  // [BYTES seg2:0x171b-0x1720]
-    const int m = w.play_mode != 0 ? 1 : 0;  // [BYTES seg2:0x1724-0x1732]
+    const int m = world::computer_flies(w.play_mode) ? 1 : 0;  // [BYTES seg2:0x1724-0x1732]
     const auto f = [&w](int v) { return menu_flag(v, w.player_game, w.screen_state); };
     const unsigned ships = f(w.all_ships);                         // [BYTES seg2:0x1737-0x1740]
     p.push_back(MenuStep{m + 1, kMenuAllItems, ships});           // [BYTES seg2:0x1743-0x177b]

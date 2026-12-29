@@ -2,6 +2,7 @@
 #include "world/input.h"
 
 #include "world/collide.h"
+#include "world/command_line.h"
 #include "world/pilot.h"
 #include "world/world.h"
 
@@ -89,8 +90,8 @@ constexpr std::uint16_t kVkAdd = 0x6b, kVkSubtract = 0x6d, kVkOemPlus = 0xbb, kV
 
 // ---- seg11:0x4db0
 
-bool fire_poll(const WaveGlobals& g, KeyLatch& keys, std::uint32_t player_lockout) {
-    if (g.play_mode != 0) return false;            // [BYTES seg11:0x4dba-0x4dbf]
+bool fire_poll(const WaveGlobals& g, KeyLatch& keys, std::uint32_t player_lockout, PlayMode mode) {
+    if (computer_flies(mode)) return false;            // [BYTES seg11:0x4dba-0x4dbf]
     if (!(player_lockout < g.now)) return false;   // `ja` / `jae` on the dword [BYTES seg11:0x4dc1-0x4dda]
     return keys.test(kVkShift, kFireMask) ||       // [BYTES seg11:0x4ddc-0x4de6]
            keys.test(kVkSpace, kFireMask) ||       // [BYTES seg11:0x4de8-0x4df2]
@@ -124,12 +125,19 @@ const char* command_address(Command c) {
 
 namespace {
 
-// WM_KEYUP: the cheat keys; any other key is not this switch's [BYTES seg11:0x6d19-0x6d69].
-KeyResult cheat_key_up(const World& w, std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
-                       std::uint32_t player_lockout, std::int16_t player_state, KeyActions& act) {
-    if (!is_cheat_vk(key)) return KeyResult::kNotMine;
+// WM_KEYUP: F12 and the cheat keys; any other key is not this switch's [BYTES seg11:0x6d19-0x6d69].
+KeyResult key_up(const World& w, std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
+                 std::uint32_t player_lockout, std::int16_t player_state, KeyActions& act) {
+    if (key != kVkF12 && !is_cheat_vk(key)) return KeyResult::kNotMine;
     if (player_lockout > g.now || player_state != 0) return KeyResult::kGated;  // [BYTES seg11:0x6c9b-0x6cd1]
     if (g.player_game == 0) return KeyResult::kHandled;            // [BYTES seg11:0x6d19-0x6d1e]
+    if (key == kVkF12) {  // [BYTES seg11:0x6d25-0x6d28]
+        if (key_links(w).toggle_play_mode)
+            key_links(w).toggle_play_mode();
+        else
+            act.unported(msg, key, "seg11:0x6d6c");
+        return KeyResult::kHandled;
+    }
     if (cheat_state(w).cheat_mode == 0) return KeyResult::kHandled;   // [BYTES seg11:0x6d58-0x6d5d]
     if (key_links(w).cheat_key)
         key_links(w).cheat_key(key);  // seg11:0x72e0(vk)
@@ -143,9 +151,9 @@ KeyResult cheat_key_up(const World& w, std::uint32_t msg, std::uint16_t key, con
 KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
                       std::uint32_t player_lockout, std::int16_t player_state, bool ctrl_down,
                       bool alt_down, KeyState& ks, KeyActions& act) {
-    // WM_KEYUP: only the cheat keys are this switch's here (seg11:0x6d19-0x6d69); every other
-    // key-up goes on to the router's other routes.
-    if (msg == kWmKeyUp) return cheat_key_up(w, msg, key, g, player_lockout, player_state, act);
+    // WM_KEYUP: only F12 and the cheat keys are this switch's here (seg11:0x6d19-0x6d69); every
+    // other key-up goes on to the router's other routes.
+    if (msg == kWmKeyUp) return key_up(w, msg, key, g, player_lockout, player_state, act);
     // The gate [BYTES seg11:0x6c75-0x6cd1]
     const bool exempt = (msg == kWmKeyUp && key == 'P') || (msg == kWmKeyDown && key == 'H');
     if ((player_lockout > g.now || player_state != 0) && !exempt) return KeyResult::kGated;
@@ -295,8 +303,8 @@ std::int16_t stick_target(std::uint16_t x, std::uint16_t y) {
     return kStickTable[static_cast<std::size_t>(cy * 5 + cx)];
 }
 
-void steer(WaveGlobals& g, std::int16_t heading, std::int16_t target, bool from_stick) {
-    if (g.play_mode != 0) return;                      // [BYTES seg11:0x765e]
+void steer(WaveGlobals& g, PlayMode mode, std::int16_t heading, std::int16_t target, bool from_stick) {
+    if (computer_flies(mode)) return;                      // [BYTES seg11:0x765e]
     if (!from_stick && g.arrow_keys_turn != 0) return;  // [BYTES seg11:0x7667-0x7672]
     if (target > -1 && heading == target) {            // [BYTES seg11:0x7676-0x7695]
         g.joy_thrust = 1;
@@ -350,7 +358,7 @@ std::int16_t cloak_toggle(SystemsCtx& c, int i) {
     if (i < 0 || i >= kShipCount || i >= w.pools.records(w.roles.ships)) return 0;  // [DESIGN] bounds
     ShipRecord& s = w.ship(i);
     ObjectRecord& o = w.ship_object(i);
-    const bool action_player = i == w.player && w.play_mode == 0;  // [BYTES seg11:0x4c8e-0x4c9b]
+    const bool action_player = i == w.player && player_flies(w.play_mode);  // [BYTES seg11:0x4c8e-0x4c9b]
     if (s.has_cloak == 0) return 0;                                 // [BYTES seg11:0x4c82]
     if (!action_player && within_150(c.frames, s.last_toggle_frame.get())) return 0;
     if (s.cloaked == 0 && s.fuel < 120) return 0;                   // [BYTES seg11:0x4cbf-0x4ccb]
@@ -384,7 +392,7 @@ std::int16_t shield_toggle(SystemsCtx& c, int i) {
     if (s.special_health < 50 && s.shielded == 0) return 0;  // [BYTES seg11:0x4b0b-0x4b1e]
     if (s.shield_step >= 1 && s.shield_step <= 6) return 0;  // [BYTES seg11:0x4b23-0x4b34]
     // The 150-frame wait (s3-fuel-verify.md claim 11, CORRECTED) [BYTES seg11:0x4b36-0x4b60].
-    const bool action_player = i == w.player && w.play_mode == 0;
+    const bool action_player = i == w.player && player_flies(w.play_mode);
     if (!action_player && within_150(c.frames, s.last_toggle_frame.get())) return 0;
     if (s.shielded != 0) {  // down [BYTES seg11:0x4b6e-0x4ba1]
         s.shield_step = 6;
@@ -408,22 +416,14 @@ std::int16_t shield_toggle(SystemsCtx& c, int i) {
 
 // seg3:0x332e [BYTES seg3:0x332e-0x33b1]
 void strategy_notice(SystemsCtx& c, std::uint32_t ids) {
-    auto cut = [](std::string t) {  // LoadString's cchMax 40 [BYTES seg3:0x3355-0x3392]
-        if (t.size() > 39) t.resize(39);
-        return t;
-    };
-    World& w = c.w;
-    w.command_line = c.h.pilot() + ": " + cut(c.h.lang(static_cast<int>(ids >> 16))) +
-                     cut(c.h.lang(static_cast<int>(ids & 0xffffu)));  // DGROUP:0x13d6 ": "
-    w.command_line_changed = 1;  // [BYTES seg3:0x3397]
-    w.w05c0 = c.now + 1200u;     // [BYTES seg3:0x339d-0x33a7]
-    c.h.strategy_line(w.command_line);  // seg7:0x1f38 draws it only while PlayMode = 1 (M8) [BYTES seg7:0x1f45]
+    const auto part = [&c](std::uint32_t id) { return loaded_40(c.h.lang(static_cast<int>(id))); };  // [BYTES seg3:0x3355-0x3392]
+    command_line_notice(c.w, c.h.pilot() + ": " + part(ids >> 16) + part(ids & 0xffffu));  // DGROUP:0x13d6 ": "
 }
 
-CapsAction capslock_action(bool gated, std::int16_t demo, std::int16_t play_mode, std::uint8_t has_shield,
+CapsAction capslock_action(bool gated, std::int16_t demo, PlayMode mode, std::uint8_t has_shield,
                            std::uint8_t has_cloak) {
     if (gated || demo == 0) return CapsAction::kNone;  // [BYTES seg11:0x6c9b-0x6cd1 seg11:0x6d19]
-    if (play_mode != 0) return CapsAction::kNone;      // [BYTES seg11:0x6dd6-0x6ddb]
+    if (computer_flies(mode)) return CapsAction::kNone;      // [BYTES seg11:0x6dd6-0x6ddb]
     if (has_shield != 0) return CapsAction::kShield;   // [BYTES seg11:0x6ddf-0x6df1]
     if (has_cloak != 0) return CapsAction::kCloak;     // [BYTES seg11:0x6df6-0x6e0a]
     return CapsAction::kNone;

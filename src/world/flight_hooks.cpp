@@ -84,7 +84,6 @@ void sync_in(FlightRuntime& r, shell::GameState& s) {
     gl.rock_pool = w.roles.rocks;
     gl.pool5 = w.roles.pool5;
     gl.gates = w.gates;
-    gl.play_mode = w.play_mode;
     gl.player_game = w.player_game;
     gl.wave_kind = w.kind;
     gl.size = w.size;
@@ -121,7 +120,6 @@ void sync_out(FlightRuntime& r) {
     w.burst_count = r.g.burst_count;
     w.entry_pending = r.f.entry_pending;
     w.info_mode = r.f.info_mode;
-    w.play_mode = r.g.play_mode;
     w.player_game = r.g.player_game;  // DGROUP:0x95bc: the think's hand-back writes 1 [BYTES seg4:0x4cc seg4:0x5d8]
 }
 
@@ -129,7 +127,7 @@ void sync_out(FlightRuntime& r) {
 
 UpdateCtx make_ctx(FlightRuntime& r) {
     World& w = *r.world;
-    return UpdateCtx{FlightCtx{w.pools, w.ships, r.g, r.keys, r.h(), g.rng},
+    return UpdateCtx{FlightCtx{w.pools, w.ships, r.g, r.keys, r.h(), g.rng, w.play_mode},
                      r.f, r.view, r.h(), r.joy, r.jb};
 }
 
@@ -165,6 +163,7 @@ void wave_hook(shell::GameState& s) {
     // The tick's deadline block seg7:0x5ce-0x707 before the pass: a deadline that fires ends
     // the tick there (the wave end, the history MessageBox, state 5) [DESIGN ADR 0001] (wave_end.h).
     if (run_wave_deadlines(s) == DeadlineResult::kEndPass) return;
+    app::relayout_if_due();  // seg2:0xba4 while DGROUP:0x1038 != 0 [BYTES seg7:0x793-0x79a]
     sync_in(r, s);
     UpdateCtx c = make_ctx(r);
     wave_pass(c, g.scheduler.rate() > shell::kMaxRateThreshold);
@@ -180,8 +179,8 @@ bool route_wave(shell::GameState& s, const shell::Input& in) {
     FlightRuntime& r = rt();
     if (s.state() != shell::kWave || !r.world) return false;
     if (r.g.inner_demon != 0) return false;  // seg18:0xd4e [OPEN]
-    // The WM_KEYDOWN, 0x99b and 0x99e keys, and WM_KEYUP for the cheat keys '1' ... '9' and F3
-    // ... F9 (seg11:0x6d19-0x6d69): key_message returns kNotMine for every other key-up, so ESC,
+    // The WM_KEYDOWN, 0x99b and 0x99e keys, and WM_KEYUP for F12 and the cheat keys '1' ... '9' and
+    // F3 ... F9 (seg11:0x6d19-0x6d69): key_message returns kNotMine for every other key-up, so ESC,
     // Enter, Z, CAPS and P go on to the previous route_input.
     if (in.msg != kWmKeyDown && in.msg != kWmKeyUp && in.msg != kMsgAltKey && in.msg != kMsgCtrlKey) return false;
     if (!r.settings_read) read_settings(r);

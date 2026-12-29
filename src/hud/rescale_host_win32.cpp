@@ -19,6 +19,7 @@
 #include "gfx/surface.h"
 #include "hud/wave_drawing_win32.h"
 #include "hud/wave_win32.h"
+#include "hud/weapons.h"
 #include "settings/settings.h"
 #include "world/damage.h"
 #include "world/design_words.h"
@@ -135,6 +136,11 @@ public:
         world::refresh_wave_graphics(*wave.blit, wave.images, world::wave_graphics(world::current()),
                                      world::current().size);
         for (int i = 0; i < world::kShipCount; ++i) resync_sheet_copy(i);
+    }
+    void fill_weapon_words() override {
+        world::World& wd = world::current();
+        ::is::hud::fill_weapon_words(wd.edition, world::missile_state(wd).words);
+        app::log("hud: seg10:0x1fb2 weapon words for edition " + std::to_string(wd.edition));
     }
     // After the load's seg10:0x522(1) (world/rescale.h load_size_reread): the strip binding goes,
     // so strip_dc() binds the briefing's new strip into slot 13, and the gate DC and the sheet

@@ -3,7 +3,6 @@
 // 10, 16 and 17 (work/analysis/m4/s5-weapons.md 2.5, verified claims 14-18), with the bitmap
 // sizes of IGRAPHIC.DLL #4000 150, 840 and 860 [BYTES IGRAPHIC.DLL #4000 150] [BYTES
 // IGRAPHIC.DLL #4000 840] [BYTES IGRAPHIC.DLL #4000 860].
-#include <optional>
 
 #include "doctest.h"
 #include "hud/weapons.h"
@@ -15,26 +14,27 @@ using namespace is::hud;
 namespace world = is::world;
 using is::world::BlitCall;
 
-TEST_CASE("weapons: the words of the registered edition -1 are filled once") {
-    is::world::World w;
-    w.edition = -1;  // the registered edition (shell.md "Editions")
+TEST_CASE("weapons: a game's entry fills every word again, for every edition [BYTES seg10:0x51]") {
     is::world::WeaponWords words;
-    std::optional<int> filled;
-    CHECK(fill_weapon_words(w.edition, words, filled));
+    fill_weapon_words(-1, words);  // the registered edition (shell.md "Editions")
     CHECK(words.word(7, world::ww::kKind) == 4);     // HEATSEEKER MISSILES: launched [BYTES seg10:0x2389]
     CHECK(words.word(7, world::ww::kSound) == 0x1c);  // its launch sound [BYTES seg10:0x23d4]
     CHECK(words.word(7, world::ww::kGraphic) == 370);     // its graphic [BYTES seg10:0x23bf]
     CHECK(words.word(7, world::ww::kPrice) == 800);   // its price [BYTES seg10:0x243c]
     CHECK(words.word(8, world::ww::kSlot) == -1);      // no image slot before seg10:0x533a
-    // The same edition again copies nothing, so seg10:0x533a's W(w)-4 stays
+    // The next game of the same edition: the slot that seg10:0x533a stored and the two words of the
+    // wildcard's fruit are the table's again [BYTES seg10:0x5389 seg11:0x911e seg11:0x9124].
     words.set_word(8, world::ww::kSlot, 0x30);
-    CHECK_FALSE(fill_weapon_words(-1, words, filled));
-    CHECK(words.word(8, world::ww::kSlot) == 0x30);
-    // Another edition copies again; edition 3 takes its 23 words (W(6)+0x36 = 7)
-    CHECK(fill_weapon_words(0, words, filled));
+    words.set_word(27, world::ww::kSlot, 0x39);
+    words.set_word(27, world::ww::kEnd, 5);
+    fill_weapon_words(-1, words);
     CHECK(words.word(8, world::ww::kSlot) == -1);
+    CHECK(words.word(27, world::ww::kSlot) == -1);
+    CHECK(words.word(27, world::ww::kEnd) == 1);
+    // Edition 3 takes its 23 words (W(6)+0x36 = 7)
+    fill_weapon_words(0, words);
     CHECK(words.word(6, world::ww::kStandardWeapon) == 8);
-    CHECK(fill_weapon_words(3, words, filled));
+    fill_weapon_words(3, words);
     CHECK(words.word(6, world::ww::kStandardWeapon) == 7);
 }
 

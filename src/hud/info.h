@@ -12,6 +12,7 @@
 #include <string>
 
 #include "hud/canvas.h"
+#include "hud/glint.h"
 #include "hud/host.h"
 #include "shell/geometry.h"
 
@@ -35,7 +36,7 @@ struct Mark {
     int shown = 0;            // +0x02 (DGROUP:0x6e3a): the direction on screen
     int lit = 0;              // +0x04 (DGROUP:0x6e3c): drawn in colour (1) or black (0)
     Colour colour = 0;        // +0x0c (DGROUP:0x6e44): the pen colour
-    int glint = 0;            // +0x14 (DGROUP:0x6e4c): seg13:0x5a6a's glint counter 0..2
+    Glint glint;              // +0x06 ... +0x14 (DGROUP:0x6e3e ... 0x6e4c)
     int ox = 0, oy = 0;       // +0x16/+0x18 (DGROUP:0x6e4e/0x6e50): the frame origin
     int rec = 0;              // +0x1a (DGROUP:0x6e52)
     int pool = 0;             // +0x1c (DGROUP:0x6e54)

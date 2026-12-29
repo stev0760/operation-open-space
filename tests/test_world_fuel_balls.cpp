@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -81,7 +80,7 @@ struct BallRig {
     is::shell::Rng rng;
     BallHost host;
     RecFuelHost fh;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     FuelCtx fc{w, g, host.collide_globals(), fh};
     BallRig() {
         host.world = &w;
@@ -133,8 +132,7 @@ struct GuardLog {
 TEST_CASE("fuel balls: the weapon words of weapons 4, 5, 13 and 27 [BYTES seg10:0x205f seg10:0x2015 seg10:0x2a3b seg10:0x2a6e]") {
     // seg10:0x1fb2's table for the registered edition (-1) through hud::fill_weapon_words.
     WeaponWords W;
-    std::optional<int> filled;
-    REQUIRE(is::hud::fill_weapon_words(-1, W, filled));
+    is::hud::fill_weapon_words(-1, W);
     CHECK(W.word(4, ww::kFuel) == 8);   // 8 fuel per SNOWBALL (core-0009: 1437 -> 1429 ...) [ORACLE core-0009]
     CHECK(W.word(5, ww::kFuel) == 8);   // 8 per FIREBALL (1146 -> 1138 ...) [ORACLE core-0009]
     CHECK(W.word(4, ww::kKind) == 0);   // not launched: the switch's cases 3 and 4 [BYTES seg11:0xad10]
@@ -750,7 +748,7 @@ TEST_CASE("fuel balls: a SNOWBALL into a gate post splits in the mover's pass; t
     is::shell::Rng rng;
     SplitHost host;
     RecFuelHost fh;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     FuelCtx fc{w, g, host.collide_globals(), fh};
     host.world = &w;
     g.now = 10000;

@@ -761,6 +761,10 @@ void NavWindow::State::close() {  // seg6:0x2ebc
     if (!torn && host.main) {
         ShowWindow(host.main, SW_SHOW);
         SetActiveWindow(host.main);
+        // The window that went uncovers the main window, whose WM_PAINT gives rand() its next seed
+        // (rng.md "Seeds"). A composited desktop keeps the picture and sends none, so the port asks for
+        // it [DESIGN] [BYTES seg2:0x7ca-0x7dc].
+        InvalidateRect(host.main, nullptr, FALSE);
     }
 }
 

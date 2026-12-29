@@ -110,8 +110,7 @@ TEST_CASE("shift: seg11:0xaece makes the next teammate the player, the roster in
     CHECK(w.design_ratings[1].captures == 1);  // [BYTES seg11:0xaffe]
     CHECK(w.scores_due == 0u);
     CHECK(w.wave_end_due == 0u);
-    CHECK(w.play_mode == 1);
-    CHECK(g.play_mode == 1);
+    CHECK(w.play_mode == PlayMode::kCommand);
     CHECK(w.autopilot == 1);
     CHECK(g.autopilot == 1);
     CHECK(v.cam_x == 1000);  // DGROUP:0x6b50 = the old ship's (x, y) [BYTES seg11:0xb05c-0xb070]
@@ -178,8 +177,8 @@ TEST_CASE("pan: the view travels 96 units a frame to the new ship and arrives wi
     // The new player, ship 1, at (2600, 2000); the pan point at (1000, 2000): 200 cells apart.
     w.player = 1;
     w.autopilot = 1;
-    w.play_mode = 1;
-    shift_words(w).saved_mode = 0;  // DGROUP:0x9378, the placement's PlayMode
+    w.play_mode = PlayMode::kCommand;
+    shift_words(w).saved_mode = PlayMode::kAction;  // DGROUP:0x9378, the placement's PlayMode
     w.ship_object(1).x = 2600;
     w.ship_object(1).y = 2000;
     w.ship_object(1).scr_x = 512;
@@ -214,8 +213,7 @@ TEST_CASE("pan: the view travels 96 units a frame to the new ship and arrives wi
     CHECK(frames == 17);
     CHECK(v.cam_x == 1000 + 16 * 96);
     CHECK(v.x0 == 2600 - 4096);  // the player centred [BYTES seg8:0xcf-0xef]
-    CHECK(w.play_mode == 0);     // DGROUP:0x9378 [BYTES seg8:0x148]
-    CHECK(g.play_mode == 0);
+    CHECK(w.play_mode == PlayMode::kAction);     // DGROUP:0x9378 [BYTES seg8:0x148]
     CHECK(g.autopilot == 0);
     const std::vector<std::string> want = {"black_cell 512 341 33 33", "pin_player", "draw_player", "info_mode 2"};
     CHECK(h.log == want);
@@ -229,13 +227,13 @@ TEST_CASE("pan: PlayMode 2 and 3 make a player game on arrival, and the wrap of 
     w.player = 1;
     w.autopilot = 1;
     w.player_game = 0;
-    w.play_mode = 2;
-    shift_words(w).saved_mode = 3;
+    w.play_mode = PlayMode::kVirusedAction;
+    shift_words(w).saved_mode = PlayMode::kVirusedCommand;
     v.cam_x = w.ship_object(1).x;
     v.cam_y = w.ship_object(1).y;
     CHECK(pan_view(v, w, h, nullptr, 0) == 0);
     CHECK(w.player_game == 1);  // [BYTES seg8:0x13c-0x142]
-    CHECK(w.play_mode == 3);    // then DGROUP:0x9378 in every case
+    CHECK(w.play_mode == PlayMode::kVirusedCommand);    // then DGROUP:0x9378 in every case
     // The wrap: from x = 25590 toward a ship at 100 across the edge (the short way), the step goes
     // past 25600 and wraps to the left [BYTES seg8:0x1bb-0x1c7]
     w.autopilot = 1;

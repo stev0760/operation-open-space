@@ -104,7 +104,7 @@ struct Rig {
     KeyLatch keys;
     Host host;
     is::shell::Rng rng;
-    FlightCtx f{w.pools, w.ships, g, keys, host, rng};
+    FlightCtx f{w.pools, w.ships, g, keys, host, rng, w.play_mode};
     Calls calls;
     SteerGlobals sg;
     SteerCtx c{w, f, calls, sg};
@@ -741,7 +741,7 @@ TEST_CASE("weapon use: the waits, the dispatch and the slot") {
     q.s(0).weapon[1] = 3;
     use_weapon(q.c, 1, 0, 0);
     CHECK(q.w.player_fired_time == q.g.now);
-    q.g.play_mode = 1;
+    q.w.play_mode = PlayMode::kCommand;
     q.s(0).weapon_slot = 0;
     use_weapon(q.c, 1, 0, 0);
     CHECK(q.sg.tab_slot == 1);
@@ -785,6 +785,22 @@ TEST_CASE("ship mover: a computer ship's think, weapon choice and steer, in orde
     r.host.thinks = 0;
     for (int frame = 0; frame < 101; ++frame) move_ships(r.f);
     CHECK(r.host.thinks == 51);  // the even values of the 0 ... 100 cycle
+}
+
+TEST_CASE("ship mover: the program's first think comes in the second frame at Detail 3 [BYTES DGROUP:0x134e] [ORACLE setup-0001]") {
+    // DGROUP:0x134e is 4 in the program file. In v6 and rb0 of setup-0001 it is 4 before the first frame,
+    // and the two ships that are in play from the wave's start have thought seven times after 42 and 41
+    // frames: in the frames 2, 8, 14, 20, 26, 32 and 38.
+    Rig r;
+    r.g.last_ship = 1;
+    r.s().goal_act = 1;
+    std::vector<int> thinks;
+    for (int frame = 1; frame <= 42; ++frame) {
+        const int before = r.host.thinks;
+        move_ships(r.f);
+        if (r.host.thinks != before) thinks.push_back(frame);
+    }
+    CHECK(thinks == std::vector<int>{2, 8, 14, 20, 26, 32, 38});
 }
 
 // ------------------------------------------------------------------ ships-0001's series

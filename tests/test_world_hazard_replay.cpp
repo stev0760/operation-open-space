@@ -20,6 +20,7 @@
 #include "world/pilot.h"
 #include "world/places.h"
 #include "world/setup.h"
+#include "world_from_dump.h"
 
 using namespace is::world;
 namespace hd = is::test::hazard_dump;
@@ -52,56 +53,12 @@ std::optional<Run> load_run(const std::string& name, const std::string& digest =
 // The World as the restored game left it at the Navigation window, with the INI and the words
 // Enter hands to the set-up.
 void world_from_run(World& w, const Run& r) {
-    const hd::Dump& n = r.nav;
-    const hd::Dump& b = r.after;
     w.size = static_cast<std::int16_t>(r.table.ini_int("Size", 1));
     w.shift = static_cast<std::int16_t>(4 - w.size);
     w.detail = static_cast<std::int16_t>(r.table.ini_int("Detail", 3));
     w.complex = static_cast<std::int16_t>(r.table.ini_int("Complex", 0));
-    w.wave = n.word(0x91f8);
-    w.rating = n.dword(0x5078);
-    w.score = n.dword(0x1e58);
-    w.restored = n.word(0x92e4);
-    w.player = n.word(0x9646);
-    w.last_ship = n.word(0x9316);
-    w.kind = n.word(0x9320);
-    w.course = n.word(0x9322);
-    w.opponents = n.word(0x9338);
-    w.teammates = n.word(0x9336);
-    w.budget_spent = n.word(0x992);
-    w.warrant = n.word(0x9346);
-    w.violence = n.word(0x9432);
-    w.crimes_session = n.word(0x964a);
-    w.violence_class = n.word(0x9332);
-    w.patrol_wanted = n.word(0x932c);
-    w.w94ca = n.word(0x94ca);
-    w.directory_icons = n.word(0x94a6);
-    w.w967c = n.word(0x967c);
-    for (std::size_t i = 0; i < w.teaching_waves.size(); ++i) w.teaching_waves[i] = n.word(0x986 + 2 * static_cast<int>(i));
-    for (std::size_t c = 0; c < w.class_seen.size(); ++c) w.class_seen[c] = n.byte(0x1822 + static_cast<int>(c));
-    for (std::size_t k = 0; k < 2; ++k) {
-        const int o = 2 * static_cast<int>(k);
-        w.hazard_class[k] = n.word(0x4ed4 + o);
-        w.gun_counts[k] = n.word(0x4ee0 + o);
-        w.block_counts[k] = n.word(0x4ee4 + o);
-        w.block_classes[k] = n.word(0x4ee8 + o);
-    }
-    constexpr int kStride = static_cast<int>(kShipRecordSize);  // DGROUP:0x7090 + 0x15a·i
-    for (int i = 0; i < kShipCount; ++i)
-        for (int off = 0; off < kStride; off += 2)
-            set_ship_w(w.ships[static_cast<std::size_t>(i)], off, lo16(n.word(0x7090 + kStride * i + off)));
-    w.program_path = n.cstr(0x8f7a);
-    // What Enter hands over (nav.md "Values handed to the wave set-up").
-    w.handover.directory = b.cstr(0x38c8);
-    w.handover.race = b.word(0x94e);
-    w.handover.duel = b.word(0x950);
-    w.handover.difficulty = b.word(0x94a8);
-    w.handover.opponent = b.word(0x94aa);
-    w.handover.laps = b.word(0x9ea0);
-    w.handover.demons_gate = b.word(0x92e8);
-    w.added = b.word(0x94b0);
-    w.record = b.word(0x94a2);
-    w.dir();
+    is::test::game_words_from(w, r.nav);
+    is::test::handover_from(w, r.after);
 }
 
 struct Outcome {

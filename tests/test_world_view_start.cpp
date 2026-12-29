@@ -134,7 +134,7 @@ TEST_CASE("view start: seed 37816's entry origin is the oracle's (2796, 11188) [
     UpdateHost uh;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{r.w.pools, r.w.ships, g, keys, uh, r.rng}, f, view, uh, joy, jb};
+    UpdateCtx c{FlightCtx{r.w.pools, r.w.ships, g, keys, uh, r.rng, r.w.play_mode}, f, view, uh, joy, jb};
     ship_entry(c);
     CHECK(me.state == 0);
     CHECK(me.x == 6892);

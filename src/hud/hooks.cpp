@@ -24,6 +24,8 @@
 #include "briefing/hooks.h"
 #include "formats/ships.h"
 #include "gfx/surface.h"
+#include "hud/activity.h"
+#include "hud/command_line.h"
 #include "hud/defender_menu_win32.h"
 #include "hud/design.h"
 #include "hud/gdi_canvas.h"
@@ -43,12 +45,15 @@
 #include "shell/game_state.h"
 #include "world/callin.h"
 #include "world/cheats.h"
+#include "world/commands.h"
 #include "world/defenders.h"
 #include "world/flight_hooks.h"
 #include "world/hooks.h"
 #include "world/input.h"
+#include "world/player_tick.h"
 #include "world/shift.h"
 #include "world/target_shown.h"
+#include "world/update.h"
 #include "world/viruses.h"
 #include "world/world.h"
 
@@ -104,6 +109,11 @@ void fill_fragment_inputs(int rec, CellInputs& in) {
         f.state = f.index >= 0 && f.index < wd.pools.records(1) ? int{wd.pools.rec(1, f.index).state} : 1;
         f.parent = links().fragment_parent && f.index >= 0 ? links().fragment_parent(f.index) : -1;
     }
+}
+
+CellMotion cell_motion(const world::ObjectRecord& o) {
+    const world::ViewState& view = world::flight_view();
+    return CellMotion{o.vx, o.vy, world::flight_globals().shake_vx, view.shake_x, view.shake_y};
 }
 
 namespace {
@@ -303,17 +313,34 @@ void bind_target_shown() {
     };
 }
 
+// The command line DGROUP:0x8630 (world/command_line.h): its text, the name an order notice puts in
+// it, and its draw seg7:0x1f38 from the wave pass and from the repaint of states 1 and 7.
+void bind_command_line() {
+    // seg13:0x2f30's call of seg3:0x1d0a [BYTES seg13:0x2fb6].
+    world::player_tick_links(world::current()).activity_text = command_line_activity;
+    // seg3:0x33b4's call of seg3:0x1542(0, pool, rec, buf, 0) [BYTES seg3:0x33e9-0x3401].
+    world::command_links(world::current()).object_name = [](int pool, int rec) {
+        return object_name(world::current(), *watch_windows_state().activity_host, 0, pool, rec, 0);
+    };
+    const auto draw = [] {
+        if (!hud_screen().canvas || !g.gfx || g.gfx->surface().empty()) return;
+        draw_command_line(world::current(), *hud_screen().canvas, g.clip.text_line, lang_text);
+    };
+    world::small_mover_links(world::current()).draw_command_line = draw;     // [BYTES seg7:0x7fb]
+    links().command_line_changed = [] { world::current().command_line_changed = 1; };  // [BYTES seg11:0x15ea]
+    links().draw_command_line = draw;                                        // [BYTES seg11:0x15f0]
+}
+
 // seg2:0x170e on the window's menu DGROUP:0x90fa (hud/defender_menu.h).
 void bind_menu_refresh() {
     world::wave_links().menu_refresh = [] {
         world::World& wd = world::current();
         MenuRefreshWords m;
         m.menu_on = g.keys.menu;                            // DGROUP:0x90f6
-        // The callers run inside the wave frame, whose copies of DGROUP:0x9134 and 0x95bc are live.
-        m.play_mode = world::flight_globals().play_mode;    // DGROUP:0x9134
+        m.play_mode = wd.play_mode;                         // DGROUP:0x9134
         m.all_ships = smart_rows_count();                   // DGROUP:0x95fa
         m.icons_left = wd.icons_b;                          // DGROUP:0x91fc
-        m.player_game = world::flight_globals().player_game;  // DGROUP:0x95bc
+        m.player_game = wd.player_game;                     // DGROUP:0x95bc
         m.screen_state = static_cast<int>(g.game.state());  // DGROUP:0x90f4
         m.defenders = player_defender_count(wd.pools.in_use(2), wd.player, [](int k) {
             const world::Defender& e = world::defender_table(world::current()).at(k);
@@ -487,6 +514,7 @@ void install_hud_hooks(App& app) {
     install_visit(app);  // state 6, the ambulance visit
     bind_watch_windows();
     bind_target_shown();
+    bind_command_line();
     bind_menu_refresh();
     bind_late_links();
     auto& h = app.game.hooks();

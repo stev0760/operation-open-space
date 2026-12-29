@@ -178,7 +178,7 @@ TEST_CASE("shots: the slot scan's refusals and the bookkeeping without a slot") 
     }
     SUBCASE("a computer ship needs two free slots, or one whose stale owner is the player") {
         Rig r;
-        r.g.play_mode = 0;
+        r.w.play_mode = PlayMode::kAction;
         // Ship 1 aims at nothing in particular: its goal (0, 0) on screen at its own point
         // gives dir 4 or 12; face it so the aim test passes.
         ObjectRecord& O = r.w.pools.rec(kPoolShips, 1);
@@ -429,20 +429,40 @@ TEST_CASE("shots: shot_view backs CollideHost::shot") {
 
 TEST_CASE("shots: the fire poll seg11:0x4db0") {
     WaveGlobals g;
+    PlayMode mode = PlayMode::kAction;
     KeyLatch keys;
     g.now = 1000;
-    CHECK_FALSE(fire_poll(g, keys, 0));
+    CHECK_FALSE(fire_poll(g, keys, 0, mode));
     keys.key_down(kVkShift, false);
-    CHECK(fire_poll(g, keys, 0));
-    CHECK_FALSE(fire_poll(g, keys, 1000));  // the lock-out has not passed
-    g.play_mode = 1;
-    CHECK_FALSE(fire_poll(g, keys, 0));
-    g.play_mode = 0;
+    CHECK(fire_poll(g, keys, 0, mode));
+    CHECK_FALSE(fire_poll(g, keys, 1000, mode));  // the lock-out has not passed
+    mode = PlayMode::kCommand;
+    CHECK_FALSE(fire_poll(g, keys, 0, mode));
+    mode = PlayMode::kAction;
     keys.reset();
     keys.key_down(kVkSpace, false);
     keys.key_up(kVkSpace);
-    CHECK(fire_poll(g, keys, 0));   // a tap between passes (0x8001) [DESIGN ADR 0013]
-    CHECK_FALSE(fire_poll(g, keys, 0));
+    CHECK(fire_poll(g, keys, 0, mode));   // a tap between passes (0x8001) [DESIGN ADR 0013]
+    CHECK_FALSE(fire_poll(g, keys, 0, mode));
     g.joy_fire = 1;
-    CHECK(fire_poll(g, keys, 0));
+    CHECK(fire_poll(g, keys, 0, mode));
+}
+
+TEST_CASE("shots: in Command mode the player's gun fires only when the ship points at its goal [BYTES seg11:0x4eb8-0x4fe2]") {
+    const auto fires = [](PlayMode mode, int heading) {
+        Rig r;
+        r.w.play_mode = mode;
+        r.w.ships[0].goal_pool = kPoolShips;
+        r.w.ships[0].goal_rec = 1;
+        ObjectRecord& me = r.w.pools.rec(kPoolShips, 0);
+        ObjectRecord& goal = r.w.pools.rec(kPoolShips, 1);
+        me.scr_x = 500, me.scr_y = 500;
+        goal.scr_x = 700, goal.scr_y = 500;  // to the right: heading 4
+        me.frame = static_cast<std::int16_t>(heading);
+        fire(r.sc, 0);
+        return r.s.word(0, shot::kAge) != -1;
+    };
+    CHECK(fires(PlayMode::kCommand, 4));
+    CHECK_FALSE(fires(PlayMode::kCommand, 5));
+    CHECK(fires(PlayMode::kAction, 5));
 }

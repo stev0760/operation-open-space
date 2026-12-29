@@ -54,6 +54,9 @@ public:
     void sound_at(int id, int x, int y, int mode) override { is::sound::play_at(id, x, y, mode); }
     // seg11:0xb09c(on, ship) of phase 11 on the program's World (src/world/hooks.h).
     void flame(int on, int ship) override { world::briefing_flame(world::current(), on, ship); }
+    // The briefing entry and the wave end's clamp (seg7:0x6e4) have written the word before the
+    // two screens read it.
+    world::PlayMode play_mode() override { return world::current().play_mode; }
     void todo(const std::string& what, const char* address) override {
         todos_(what, address);
     }
@@ -161,7 +164,6 @@ Setup make_setup() {
     if (st.size_level < 0 || st.size_level > 2) st.size_level = 1;
     // DGROUP:0x90f8: the DEMO and PLAY command lines are not ported yet (0x9f0, 0x9fa).
     st.command_line = 0;
-    st.play_mode = g.play_mode;  // DGROUP:0x9134
     st.directory = g.briefing->selection.empty() ? drive_root() : g.briefing->selection;
     st.flags.demons_gate = g.briefing->handover.demons_gate;  // Navigation's Enter (src/nav/enter.h)
     st.flags.race = g.briefing->handover.race;
@@ -215,7 +217,8 @@ void trace_phase(const shell::GameState& s) {
 
 // ---- seg9:0x5cca: the state-3 entry
 
-void enter_briefing(shell::GameState& s) {
+// Its head, before the wave's set-up (src/shell/game_state.h Hooks::briefing_head).
+void briefing_head(shell::GameState&) {
     // seg9:0x8908 frees the previous page block DGROUP:0x948e (seg17:0x306e) and deletes the
     // page clip region DGROUP:0x93ae, and draws nothing; the port's page is a std::string and its
     // clip a value, so nothing is left to do [BYTES seg9:0x8908-0x8933 seg17:0x306e-0x30ae].
@@ -229,22 +232,26 @@ void enter_briefing(shell::GameState& s) {
         ClientToScreen(g.main, &p);
         g.doors.input->move_pointer(g.start_cursor.x, p.y);
     }
-    // seg2:0xba4 at seg9:0x5d14. The port runs seg2:0x1ac8's play-area hook for its client
-    // part, then seg2:0xca4 at seg2:0xc52: the clip region DGROUP:0x12 and the play rectangle
-    // DGROUP:0x1d30 with the Border and PlayMode insets, (68, 78, 956, 663) at 1024 x 768
-    // [BYTES seg2:0xc52 seg2:0xcb8-0xd69 seg9:0x5d14]. seg2:0xba4's
-    // player-square blackout with seg7:0x11cc / seg7:0x1208 (seg2:0xc08-0xc3d), the blackout of
-    // DGROUP:0x1d28 (seg2:0xc55-0xc86, under the PatBlt above) and its PostMessage(WM_PAINT)
-    // (seg2:0xc97) are not ported [OPEN].
-    if (s.hooks().play_area) s.hooks().play_area(s);
-    g.clip = shell::clip_rect(g.area, g.keys.border != 0, g.play_mode != 0);
+    // seg2:0xba4: the play area of the client and the clip rectangle with the Border and PlayMode
+    // insets, (68, 78, 956, 663) at 1024 x 768 in Action mode. Its WM_PAINT repaints the briefing
+    // from phase 0 and gives rand() the briefing's seed (rng.md "Seeds") [BYTES seg9:0x5d14].
+    app::relayout();
+    // seg2:0x170e on the menu bar that seg9:0xc39 may have just loaded, with the last wave's words.
+    // Its states are the same for the screen states 1, 2 and 3 [BYTES seg9:0x5d1f seg2:0x18d7-0x18e8].
+    world::run_menu_refresh();
+}
+
+void enter_briefing(shell::GameState& s) {
+    // The placement has read the clock into DGROUP:0x1e50 [BYTES seg9:0x6859-0x6861], so after the 2 s
+    // of the load screen the text too waits its 500 ms before it types [ORACLE newgame-0002].
+    s.sample(world::current().clock);
     // seg9:0x22b4(1) draws nothing here: seg10:0x0's call has set DGROUP:0x92e6 = 1.
-    todo_once("seg9:0x22b4(1) graphics and the wave resets of seg9:0x5cca", "seg9:0x5cca");
     // Its sound part runs whatever DGROUP:0x92e6 holds: seg10:0x744c(0x6e) [BYTES seg9:0x2768
     // seg9:0x276a].
     if (g.briefing->host) g.briefing->host->sound(0x6e);
     g.briefing->logged_phase = -1;
     const Setup setup = make_setup();
+    world::briefing_play_mode(world::current());  // [BYTES seg9:0x5fc3-0x60a7]
     const int id = g.briefing->briefing->enter(s, setup);
     app::log("briefing: wave " + std::to_string(g.briefing->briefing->wave()) + ", text #5000 " +
              std::to_string(id) + ", directory " + setup.directory + ", " +
@@ -402,7 +409,6 @@ void start_debriefing(world::World& w) {
     st.W = g.area.w;  // DGROUP:0x90ea
     st.H = g.area.h;  // DGROUP:0x10
     st.wave = g.briefing->briefing ? g.briefing->briefing->wave() : w.wave;  // DGROUP:0x91f8
-    st.play_mode = w.play_mode;      // DGROUP:0x9134 after the tick's clamp (seg7:0x6e4)
     st.player_game = w.player_game != 0;
     const std::string text = debrief_text(
         debrief_inputs(w), [](int id) { return g.briefing->host->lang(id); }, shell::kBriefingLastPhase,
@@ -465,6 +471,7 @@ void install_briefing_hooks(App& app) {
     h.repaint[shell::kHighScores] = [](shell::GameState&) {
         if (high_score_links().frame) high_score_links().frame(true);
     };
+    h.briefing_head = briefing_head;
     h.enter[shell::kBriefing] = [](shell::GameState& s) { enter_briefing(s); };
     h.frame[shell::kBriefing] = [](shell::GameState& s) {
         g.briefing->briefing->frame(s);

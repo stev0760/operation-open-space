@@ -87,7 +87,7 @@ TEST_CASE("collide: a rock and the resting player bounce once and part, through 
     r.max_damage = 1000;
     r.on_damage.set(kDamageRock);
     r.hit_sound = 8;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     for (int frame = 0; frame < 120; ++frame) {
         g.now += 28;
         ViewInputs vi;
@@ -135,7 +135,7 @@ TEST_CASE("update: the pass's effect loop reads DGROUP:0x9430 once and DGROUP:0x
     is::shell::Rng rng;
     EffectHostRec host;
     host.world = &w;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     wave_pass(c, false);
     CHECK(host.calls.empty());  // DGROUP:0x9430 = 0
     w.effect_count = 1;

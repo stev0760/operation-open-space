@@ -47,7 +47,7 @@ struct Rig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     EffectTable effects{};
     ImageSlotTable images{};
     DrawGlobals dg;
@@ -214,7 +214,7 @@ TEST_CASE("player tick: seg13:0x2f30, the goal word and the command line text") 
     r.w.command_line_changed = 0;
     ship_goal_text(r.c, 0);
     CHECK(r.w.command_line_changed == 0);  // the same text
-    r.g.play_mode = 1;      // Strategy mode: mode 1
+    r.w.play_mode = PlayMode::kCommand;      // Strategy mode: mode 1
     ship_goal_text(r.c, 0);
     CHECK(args == std::vector<int>{100, 0, 1});
     // A negative word +0x06 becomes 0 and ends the call [BYTES seg13:0x2f53-0x2f60].
@@ -295,7 +295,7 @@ TEST_CASE("player tick: the Action-mode goal words") {
     CHECK(r.calls[1] == "seg4:0x59bc");  // after the sprite
     // Strategy mode keeps the goal words and skips seg4:0x59bc.
     r.calls.clear();
-    r.g.play_mode = 1;
+    r.w.play_mode = PlayMode::kCommand;
     P.est_pool = 4;
     P.refresh_at.set(0);
     r.tick();
@@ -303,7 +303,7 @@ TEST_CASE("player tick: the Action-mode goal words") {
     for (const std::string& s : r.calls) CHECK(s != "seg4:0x59bc");
     // A goal of pool 4 with +0x38 = 2 calls seg4:0x6700 [BYTES seg7:0x1048-0x1079].
     r.calls.clear();
-    r.g.play_mode = 0;
+    r.w.play_mode = PlayMode::kAction;
     P.est_act = 2;
     P.refresh_at.set(0);
     r.tick();
@@ -446,11 +446,11 @@ TEST_CASE("player tick: Demon's Gate sets Action mode and calls the mirror") {
     r.record_links();
     r.g.demons_gate = 1;
     r.g.player_game = 1;
-    r.g.play_mode = 1;
+    r.w.play_mode = PlayMode::kCommand;
     r.w.w94b2 = 1;
     r.g.game_frames = 100;
     r.tick();
-    CHECK(r.g.play_mode == 0);
+    CHECK(r.w.play_mode == PlayMode::kAction);
     CHECK(std::find(r.calls.begin(), r.calls.end(), "mirror") == r.calls.end());
     r.g.game_frames = 101;
     r.player().refresh_at.set(0);

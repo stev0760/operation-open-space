@@ -207,12 +207,9 @@ void compose_weapon_picture(Canvas& c, const WeaponPicture& p) {
     if (g) c.bit_blt(Img::kWeapon, side, yg, gw, gh, Img::kWeaponOverlay, 0, 0, kSrcCopy);
 }
 
-bool fill_weapon_words(int edition, world::WeaponWords& words, std::optional<int>& filled_for) {
-    if (filled_for && *filled_for == edition) return false;
-    filled_for = edition;
+void fill_weapon_words(int edition, world::WeaponWords& words) {
     const WeaponTable t(edition);
     for (int k = 0; k < std::min(world::kWeaponTableBlocks, kWeaponBlocks); ++k) words.block(k) = t.block(k);
-    return true;
 }
 
 Anim4Sheet anim4_sheet_plan(int h, int n) {
@@ -264,7 +261,7 @@ void anim4_gap_record(world::Pools& pools, int pool, int gap) {
     pools.rec(pool, 0).gap = lo16(gap);  // [BYTES seg10:0x4453 seg10:0x4465]
 }
 
-TabSelection tab_select(int slot, int slots, const std::function<int(int)>& weapon_byte, int play_mode) {
+TabSelection tab_select(int slot, int slots, const std::function<int(int)>& weapon_byte, world::PlayMode mode) {
     TabSelection r;
     const std::int16_t old = lo16(slot);
     r.tab_slot = old;  // seg11:0xae04-0xae0b
@@ -276,7 +273,7 @@ TabSelection tab_select(int slot, int slots, const std::function<int(int)>& weap
         if ((weapon_byte(s) & 0xff) == 0) s = lo16(s + 1);
         // cbw of +0xcb against DGROUP:0x9524, jg (signed) [BYTES seg11:0xae2c-0xae35]; the wrap
         // is 0 in Strategy mode and 1 in Action mode [BYTES seg11:0xae37-0xae46].
-        if (!(cb > s)) s = play_mode != 0 ? 0 : 1;
+        if (!(cb > s)) s = world::computer_flies(mode) ? 0 : 1;
         r.tab_slot = s;
         r.slot = s;  // [BYTES seg11:0xae55]
     } else {
@@ -298,7 +295,7 @@ WeaponKey weapon_key(std::uint32_t msg, std::uint16_t key, const WeaponKeyState&
     if (msg == 0x101) {
         if (!fire_key) return WeaponKey::kNone;
         if (s.gated || s.player_game == 0) return WeaponKey::kIgnored;  // [BYTES seg11:0x6cd1 seg11:0x6d1e]
-        return s.play_mode == 0 ? WeaponKey::kFire : WeaponKey::kIgnored;  // [BYTES seg11:0x6e11-0x6e16]
+        return world::player_flies(s.play_mode) ? WeaponKey::kFire : WeaponKey::kIgnored;  // [BYTES seg11:0x6e11-0x6e16]
     }
     if (msg != 0x100) return WeaponKey::kNone;
     if (key == 0x09) {
@@ -308,7 +305,7 @@ WeaponKey weapon_key(std::uint32_t msg, std::uint16_t key, const WeaponKeyState&
     if (!fire_key) return WeaponKey::kNone;
     if (s.gated || s.player_game == 0) return WeaponKey::kIgnored;
     // [BYTES seg11:0x6f58-0x6f69]: PlayMode 0 and weapon 13
-    return s.play_mode == 0 && s.weapon == 13 ? WeaponKey::kFire : WeaponKey::kIgnored;
+    return world::player_flies(s.play_mode) && s.weapon == 13 ? WeaponKey::kFire : WeaponKey::kIgnored;
 }
 
 }  // namespace is::hud

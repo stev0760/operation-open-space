@@ -64,6 +64,9 @@ int save_step(int arg);
 // else the asset directory's SHIPS\ (a key written for another machine or prefix), else the
 // asset directory itself (a flat distribution) [DESIGN].
 std::filesystem::path ship_dir();
+// seg10:0xa96c on the program's INI and main window: the Command-mode prompt of the F12 key
+// (dialogs_win32.h).
+bool confirm_command_mode();
 // seg2:0xd78's SC_CLOSE: the exit sequence of shell.md "Exit".
 void exit_sequence();
 // The private message 0x991, abort to the intro (shell.md "Exit", **Abort to the intro**).

@@ -191,9 +191,27 @@ std::string drive_text(int offset, const std::string& colon,
 std::vector<IniWrite> new_game_writes(bool demo, const std::string& ship,
                                       const std::string& drive_entry_text, int zoom,
                                       const std::string& pilot, int play);
-// After those writes, Command mode with StratAsk 0 or 10 asks 2850-2853 (Yes writes
-// StratAsk + 1) [BYTES ISPACE.DLL seg10:0x26ab seg10:0x26cd seg10:0x26f5].
+// A PLAY combo with nothing selected (an INI PlayMode it does not list) gives CB_ERR, -1: it is
+// written as -1, and like every value but 0 it plays as Command mode [BYTES ISPACE.DLL
+// seg10:0x26ab-0x26d2].
+//
+// The Command-mode prompt: New Game's OK and the F12 key ask the same question. INI StratAsk holds
+// who has had a Yes, New Game's in its units and F12's in its tens, so each asks until its first Yes.
+//
+// After those writes, Command mode with StratAsk 0 or 10 asks (Yes writes StratAsk + 1) [BYTES
+// ISPACE.DLL seg10:0x26ab seg10:0x26cd seg10:0x26f5 seg10:0x27a5-0x27d9].
 bool strat_ask(int play, int strat_ask_key);
+constexpr int kNewGameYes = 1;
+// seg10:0xa96c, F12 on the way to Command mode: StratAsk 0 or 1 asks (Yes writes StratAsk + 10), any
+// other value switches without a question [BYTES seg10:0xa97a-0xa995 seg10:0xaa4e].
+bool f12_asks(int strat_ask_key);
+constexpr int kF12Yes = 10;
+// The question: strings 2850, 2851, 2852 and 2853 one after the other [BYTES seg10:0xa9a0-0xaa22
+// ISPACE.DLL seg10:0x270a-0x2796].
+std::string command_mode_question(const std::function<std::string(int)>& lang);
+// Sound 0x2c (ENG_FX.DLL 144), which goes with the question [BYTES seg10:0xa999 ISPACE.DLL
+// seg10:0x26df].
+constexpr int kCommandModeSound = 0x2c;
 
 // ---- the exit dialog #244 (ISPACE.DLL seg10:0x103c, init seg10:0x109a)
 

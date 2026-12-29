@@ -2,6 +2,7 @@
 #include "world/capture.h"
 
 #include "base/arith16.h"
+#include "world/command_line.h"
 #include "world/damage.h"
 #include "world/effects.h"
 #include "world/hazard_blocks.h"
@@ -45,31 +46,16 @@ void virused(CaptureCtx& c, int ship) {
     S.resources = r;
     c.h.message(ship, 7, 0, 0x48);  // seg3:0x6ec(ship, 7, 0, 0x48) [BYTES seg13:0x18fd]
     // The player's PlayMode while it is < 2 [BYTES seg13:0x1905-0x19bc].
-    if (ship == g.player && g.play_mode < 2) {
-        if (g.player_game != 0 && g.play_mode == 0) {
-            g.player_game = 0;
-            g.play_mode = 2;
-        } else if (g.player_game != 0 && g.play_mode != 0) {
-            g.player_game = 0;
-            g.play_mode = 3;
-        } else if (g.player_game == 0 && g.play_mode != 0) {
-            g.play_mode = 4;
-        }
-        // DGROUP:0x95bc and DGROUP:0x9134 are the World's too (flight_hooks.cpp sync_out copies
-        // PlayMode back; the port writes both words here) [DESIGN ADR 0013 Consequences: the flight
-        // globals are copied between World and the frame state].
-        w.player_game = g.player_game;
-        w.play_mode = g.play_mode;
-        if (g.play_mode > 2) {  // [BYTES seg13:0x1963-0x19bc]
-            // LoadString 1700 into a 0x28-byte buffer, lstrcpy; LoadString 1701, lstrcat.
-            auto load = [&](int id) {
-                std::string s = c.h.lang(id);
-                if (s.size() > 0x27) s.resize(0x27);
-                return s;
-            };
-            w.command_line = load(1700) + load(1701);  // [BYTES ENG_LANG.DLL STRING 107] ids 1700-1701
-            w.command_line_changed = 1;
-            w.w05c0 = g.now + 1200u;
+    if (ship == g.player && !is_virused(w.play_mode)) {
+        w.play_mode = virused_mode(w.play_mode, g.player_game);
+        // DGROUP:0x95bc = 0 is the World's too: the port writes both words here [DESIGN ADR 0013
+        // Consequences: the flight globals are copied between World and the frame state].
+        g.player_game = 0;
+        w.player_game = 0;
+        if (is_virused_under_pilot(w.play_mode)) {  // [BYTES seg13:0x1963-0x19bc]
+            // LoadString 1700 into a 0x28-byte buffer, lstrcpy; LoadString 1701, lstrcat
+            // [BYTES ENG_LANG.DLL STRING 107] ids 1700-1701.
+            command_line_notice(w, loaded_40(c.h.lang(1700)) + loaded_40(c.h.lang(1701)));
         }
     }
     S.replan_at.set(g.now + 15000u);  // [BYTES seg13:0x19c0-0x19d6]
@@ -330,7 +316,9 @@ void rivals(CaptureCtx& c, std::int16_t pr, int ship) {
     const std::int16_t pool = static_cast<std::int16_t>(pool_of(pr));
     const std::int16_t rec = static_cast<std::int16_t>(rec_of(pr));
     ShipRecord& S = ship_at(w, ship);
-    const int last = w.last_ship;
+    // The loops read the bound DGROUP:0x9316 at every pass: a call-in inside one adds a ship [BYTES
+    // seg13:0x3084 seg13:0x319a seg13:0x32ef].
+    const auto listed = [&w](int k) { return k <= w.last_ship && k < kShipCount; };
     auto alive_in_play = [&](int k) {
         return obj(w, g.ship_pool, k).state == 0 && ship_at(w, k).alive != 0;
     };
@@ -339,7 +327,7 @@ void rivals(CaptureCtx& c, std::int16_t pr, int ship) {
         c.h.message(S.order_by, g.ship_pool, ship, 0x20);
         S.order = 0;
         S.replan_at.set(g.now);
-        for (int k = 0; k <= last && k < kShipCount; ++k) {
+        for (int k = 0; listed(k); ++k) {
             if (k == ship) continue;
             const ShipRecord& K = ship_at(w, k);
             // The same word +0x06 against the pool and then the record (verified claim 17).
@@ -351,7 +339,7 @@ void rivals(CaptureCtx& c, std::int16_t pr, int ship) {
         }
     } else {
         // 2. The ships whose goal it was [BYTES seg13:0x3132-0x3216] (M5: computer ships)
-        for (int k = 0; k <= last && k < kShipCount; ++k) {
+        for (int k = 0; listed(k); ++k) {
             if (k == ship) continue;
             const ShipRecord& K = ship_at(w, k);
             if (K.goal_pool != pool || K.goal_act != 2 || K.goal_rec != rec || !alive_in_play(k)) continue;
@@ -367,7 +355,8 @@ void rivals(CaptureCtx& c, std::int16_t pr, int ship) {
             attack_reaction(c.x, k, ship, pool == 4 ? 50 : 90, 2);  // seg4:0x5e8e, which turns 90 into 50
         }
     }
-    // 3. A computer ship's call for help (M5) [BYTES seg13:0x3219-0x32f5]; the player draws no rand().
+    // 3. A rich capture calls a Pirate onto the ship that made it [BYTES seg13:0x3219-0x32f5]; the
+    // player's captures draw no rand().
     if (ship == g.player) return;
     if (!(S.resources > 350)) return;
     if (!(add16(w.detail, 3) > w.last_ship)) return;
@@ -383,7 +372,9 @@ void rivals(CaptureCtx& c, std::int16_t pr, int ship) {
     if (S.engine_health < 40) n = add16(n, 1);  // [BYTES seg13:0x3294-0x329c]
     const std::int16_t r = imod16(static_cast<std::int16_t>(c.x.rng.rand()), 30);  // seg5:0xdc [BYTES seg13:0x329f]
     if (r >= n || w.score_level <= 0) return;
-    for (int k = 0; k <= last && k < kShipCount; ++k) {
+    // One call for every ship that is dead, of team 0 or called in for ship 0, not one in all; a second
+    // call finds the Pirate there and enlists it again (callin.h) [BYTES seg13:0x32b6-0x32f5].
+    for (int k = 0; listed(k); ++k) {
         const ShipRecord& K = ship_at(w, k);
         if (K.alive == 0 || c.h.team(K.design_index) == 0 || K.called_for == 0)
             c.h.call_in(ship, 3, 0x69);
@@ -478,7 +469,7 @@ void touch(CaptureCtx& c, int ship, std::int16_t pr) {
     }
     if (pool == 11 || pool == 6) touch_pod(c, ship, pr);
     // The tail [BYTES seg13:0x1f98-0x1fb2]
-    if (ship == g.player && g.player_game != 0 && g.play_mode != 0) S.order = 7;
+    if (ship == g.player && flies_by_orders(c.x.w.play_mode, g.player_game)) S.order = 7;
 }
 
 }  // namespace is::world

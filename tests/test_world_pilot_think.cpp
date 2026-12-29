@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest.h"
@@ -597,4 +598,93 @@ TEST_CASE("seg4:0x59bc: the player's estimate takes a gate ahead, or idles at (8
     CHECK(P.est_act() == 3);
     CHECK(P.est_app() == 2);
     CHECK(r.pg.attacked == 0);  // [bp-0x2e] unwritten: 0 (ADR 0016)
+}
+
+TEST_CASE("seg4:0x474c: the helper's line to the player, by what the player attacks") {
+    // [BYTES seg4:0x4785-0x484b]: the message of a helper that joins the attack on (pool, rec), and of
+    // one that comes against the player's attacker (kind 5).
+    struct Row {
+        int kind = 0, pool = 0, rec = 0;
+        int code = 0;  // 0: no message
+    };
+    const std::vector<Row> rows = {
+        {5, 14, 2, 0xa5},
+        {2, 3, 0, 0xa6},
+        {2, 8, 4, 0xa6},
+        {2, 1, 2, 0xa6},
+        {2, 9, 0, 0xa7},
+        {2, 0, 1, 0xa8},   // an icon that can be captured
+        {2, 0, 2, 0xa9},   // one that cannot
+        {2, 2, 0, 0xaa},
+        {2, 14, 2, 0xad},  // disliked, a Pirate
+        {2, 14, 3, 0xab},  // disliked, another team
+        {2, 14, 4, 0xac},  // liked
+        {2, 4, 0, 0},
+        {2, 7, 0, 0},
+        {2, 12, 0, 0},
+        {3, 3, 0, 0},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.kind);
+        CAPTURE(row.pool);
+        CAPTURE(row.rec);
+        Rig r;
+        r.o(kPoolShips, 1).on_screen = 1;
+        r.o(kPoolIcons, 1).capturable = 1;
+        r.o(kPoolIcons, 2).capturable = 2;
+        for (int i = 0; i < kShipCount; ++i) r.s(i).design_index = static_cast<std::int16_t>(i);
+        r.host.team = {0, 0, 3, 6, 3, 0, 0, 0};
+        r.host.rel[1][2] = -1;
+        r.host.rel[1][3] = -1;
+        r.host.rel[1][4] = 0;  // 0 is not below 0
+        std::uint32_t quiet_until = 100000;  // DGROUP:0x1d06 = now: `ja` does not hold
+        announce_help(r.c, quiet_until, 1, row.pool, row.rec, row.kind);
+        CHECK(quiet_until == 120000u);  // set whether or not a message follows
+        if (row.code == 0) {
+            CHECK(r.host.msgs.empty());
+            continue;
+        }
+        REQUIRE(r.host.msgs.size() == 1);
+        CHECK(r.host.msgs[0].to == 0);
+        CHECK(r.host.msgs[0].pool == 14);
+        CHECK(r.host.msgs[0].rec == 1);
+        CHECK(r.host.msgs[0].code == row.code);
+    }
+}
+
+TEST_CASE("seg4:0x474c: one line in 20 s for all helpers, and only from a ship on screen") {
+    Rig r;
+    r.o(kPoolShips, 1).on_screen = 1;
+    std::uint32_t quiet_until = 0;
+    announce_help(r.c, quiet_until, 2, 3, 0, 2);  // ship 2 is off screen: no line, the timer untouched
+    CHECK(quiet_until == 0);
+    CHECK(r.host.msgs.empty());
+    announce_help(r.c, quiet_until, 1, 3, 0, 2);
+    CHECK(r.host.msgs.size() == 1);
+    r.o(kPoolShips, 2).on_screen = 1;
+    r.g.now = 119999;
+    announce_help(r.c, quiet_until, 2, 3, 0, 2);
+    CHECK(r.host.msgs.size() == 1);
+    r.g.now = 120000;
+    announce_help(r.c, quiet_until, 2, 3, 0, 2);
+    CHECK(r.host.msgs.size() == 2);
+    CHECK(quiet_until == 140000u);
+}
+
+TEST_CASE("seg4:0x567: the player of a player game flies by orders in Command mode and never by a goal of the pilot's own [BYTES seg4:0x58b-0x5ab]") {
+    // The g1 scene with the player as the ship that thinks: outside the orders the pilot goes for the
+    // rock, the tank or an icon.
+    const auto order_after = [](PlayMode mode) {
+        Rig r;
+        g1_scene(r);
+        r.g.player = 1;
+        r.g.player_game = 1;
+        r.w.play_mode = mode;
+        pilot(r.w.ships, 1).order(0);
+        pilot(r.w.ships, 1).replan_at(0);
+        think(r.c, 1);
+        return int{r.s(1).order};
+    };
+    CHECK(order_after(PlayMode::kCommand) == 7);  // the executor's default: drift and wait for a command
+    CHECK(order_after(PlayMode::kAction) != 7);
 }

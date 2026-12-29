@@ -77,7 +77,7 @@ struct Rig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, fh, rng}, f, view, fh, joy, jb};
+    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, fh, rng, w.play_mode}, f, view, fh, joy, jb};
     std::uint32_t now = 100000;
 
     Rig() {

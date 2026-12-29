@@ -52,8 +52,8 @@ struct MissileState {
     WeaponWords words;           // DGROUP:0x2f54 with the run-time image slots W(w)-4
     // DGROUP:0x8e28 = now at every use is World::player_fired_time [BYTES seg11:0xacfa].
 };
-// The World's MissileState. The program fills `words` from hud::WeaponTable at the load
-// (block(w) = table.block(w)) [DESIGN].
+// The World's MissileState. The program fills `words` from hud::WeaponTable at each game's entry
+// (rescale.h reset_game_images) [DESIGN].
 MissileState& missile_state(World& w);
 const MissileState& missile_state(const World& w);
 

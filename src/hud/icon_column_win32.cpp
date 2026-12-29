@@ -14,6 +14,7 @@
 #include <string>
 
 #include "app/app.h"
+#include "gfx/gfx_win32.h"
 #include "gfx/present_win32.h"
 #include "gfx/surface_win32.h"
 #include "hud/focus_win32.h"
@@ -58,6 +59,19 @@ void check_scale() {
                 MF_BYCOMMAND | MF_STRING | (vscale() ? MF_CHECKED : MF_UNCHECKED), kScaleItem, L"1/2x Scale");
 }
 
+// The pixels of the column's image for its glints.
+class DcPixels final : public CellPixels {
+public:
+    explicit DcPixels(HDC dc) : dc_(dc) {}
+    bool black(int x, int y) const override { return GetPixel(dc_, x, y) == RGB(0, 0, 0); }
+    void set(int x, int y, Colour c) override {
+        if (g.gfx) SetPixel(dc_, x, y, gfx::dc_colour(*g.gfx, c));
+    }
+
+private:
+    HDC dc_ = nullptr;  // borrowed from the image
+};
+
 // One cell: seg13:0x5a6a(hdc, 0, 46i + 4, 0, i, i + 3, flag, VScale) on the column's image.
 void draw_row(HDC dc, int i, int flag) {
     world::World& wd = world::current();
@@ -84,9 +98,13 @@ void draw_row(HDC dc, int i, int flag) {
     in.icon.shattered = ic.shattered;
     in.kind = target_kind(0, i);       // seg13:0x371c: 0 for pool 0
     fill_fragment_inputs(i, in);       // seg13:0x5f49's inputs (hud/wave_win32.h)
-    const CellPlan p = plan_cell(in, icon_column().glint[static_cast<std::size_t>(i)]);
+    in.motion = cell_motion(o);
+    Glint& glint = icon_column().glint[static_cast<std::size_t>(i)];
+    const CellPlan p = plan_cell(in, glint.count);
+    const GlintPlace glint_at{2, kRowPitch * i + 2, in.scale};  // the row's mark [BYTES seg7:0x643c-0x646c]
+    DcPixels pixels(dc);
     if (p.clear) PatBlt(dc, p.clear_x, p.clear_y, p.clear_size, p.clear_size, BLACKNESS);
-    // The glint (seg13:0x5460, seg13:0x54da) is not drawn [OPEN]; with flag 1 it never runs.
+    if (p.glint) erase_glint(glint, in.motion, glint_at, pixels);  // [BYTES seg13:0x5b2f]
     gfx::ImagePtr strip = world::icon_strip();
     if (p.picture && p.slot == 0xd && strip) {
         SetStretchBltMode(dc, COLORONCOLOR);  // seg13:0x5c98
@@ -110,6 +128,7 @@ void draw_row(HDC dc, int i, int flag) {
             }
         }
     }
+    if (p.glint) move_glint(glint, in.motion, glint_at, pixels, [] { return g.rng.rand(); });  // [BYTES seg13:0x5c14]
 }
 
 // Converts the image onto the window (ADR 0007 decision 3).
@@ -246,10 +265,8 @@ void icon_column_create() {
         return;
     }
     register_icon_column(g.instance);
-    // seg7:0x643c-0x646c: the rows' marks {2, 46i + 2, i, 0} (origin, record, pool 0); the
-    // column's cells take their origin from seg7:0x64ac's arguments, so only the glint counters
-    // are kept [DESIGN].
-    column.glint.fill(0);
+    // seg7:0x643c-0x646c writes the rows' marks {2, 46i + 2, i, 0} (origin, record, pool 0), which
+    // draw_row works out itself, and nothing of their glints [DESIGN].
     read_position();
     // CreateWindow("IS_ICON", "", 0x10CC0000, IconLeft, IconTop, 50, 150, main, 0) [BYTES
     // seg7:0x646e-0x6496]: visible, captioned, a system menu and a sizing frame; an owned

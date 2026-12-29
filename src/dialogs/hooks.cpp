@@ -302,6 +302,10 @@ int dialog(int cmd) {  // seg10:0x82a2
     }
     if (r != 0) {  // [BYTES seg10:0x845b-0x8534]
         g.hud_dirty = false;  // DGROUP:0x8f64
+        // The WM_PAINT that the closed dialog leaves the main window draws nothing and sets the flag
+        // again [BYTES seg2:0x9b7]: without it the briefing's repaint is the one left out, and with it
+        // the briefing's seed. A composited desktop sends none, so the port asks for it [DESIGN].
+        if (g.main) InvalidateRect(g.main, nullptr, FALSE);
         // DGROUP:0x104e, 0x104c and 0x951c = 0 on every accepted command (cheats.h CheatState,
         // CollideGlobals::god_mode) [BYTES seg10:0x8503-0x850b].
         world::cheat_state(world::current()).wildcard_cheat = 0;
@@ -311,7 +315,9 @@ int dialog(int cmd) {  // seg10:0x82a2
         const std::string drive = ini_string("Drive", "C", 20);  // [BYTES seg10:0x851f]
         g.dialogs->session.drive = drive.empty() ? 0 : drive[0] - 'C';  // DGROUP:0x94ac
         if (cmd == kCmdGameStart) {
-            g.play_mode = ini_int("PlayMode", 0);  // DGROUP:0x9134
+            // Any value goes in: a -1, which a PLAY combo with nothing selected wrote, is not 0
+            // and so plays as Command mode [BYTES seg10:0x847d].
+            world::current().play_mode = world::play_mode_from_int(ini_int("PlayMode", 0));
             g.dialogs->session.pilot = ini_string("ThePlayer", "", 20);  // DGROUP:0x380c [BYTES seg10:0x8490]
             // Restore into a 9-byte buffer [BYTES seg10:0x84ac]
             if (ini_string("Restore", "", 9).find(' ') != std::string::npos) {
@@ -348,6 +354,17 @@ int save_step(int arg) {  // seg10:0x8568
     }
     music(-3);  // [BYTES seg10:0x8679]
     return r;
+}
+
+bool confirm_command_mode() {
+    Env env;
+    env.owner = g.main;  // DGROUP:0x16
+    env.ini = g.ini.get();
+    env.lang = [](int id) { return app::store_string(id); };
+    env.sound = sound;  // seg10:0x744c
+    env.ini_changed = save_ini;
+    env.dialogs = g.doors.dialogs;
+    return confirm_command_mode(env);
 }
 
 void set_rate_settings_reader(std::function<void()> reader) { g.dialogs->rate_settings = std::move(reader); }
@@ -509,7 +526,7 @@ void install_dialog_hooks(App& app) {
     world::wave_end_links().clear_restored = [] { g.dialogs->session.restored = 0; };
     // LASTGAME at the wave end, seg6:0x885c(0, 0) [BYTES seg9:0x31f0] [DESIGN ADR 0014].
     world::wave_end_links().save_lastgame = [] { program_save_lastgame(); };
-    h.play_mode = [] { return g.play_mode; };
+    h.play_mode = [] { return int{world::play_mode_int(world::current().play_mode)}; };
     h.player = [] { return player(); };
     h.request_state = [](int s) { request_state(s); };
     h.arm_debriefing = [] {
@@ -562,7 +579,7 @@ void install_dialog_hooks(App& app) {
     // frame is the demo pilot seg6:0x1e68 instead of the intro [BYTES seg7:0x233 seg7:0x248].
     auto intro_frame = g.game.hooks().frame[shell::kIntro];
     g.game.hooks().frame[shell::kIntro] = [intro_frame](shell::GameState& s) {
-        if (g.nav->window() && g.play_mode != 0 && player() == 0 &&
+        if (g.nav->window() && world::computer_flies(world::current().play_mode) && player() == 0 &&
             g.nav_parts->pilot().frame(static_cast<std::uint32_t>(s.now())))
             return;
         if (intro_frame) intro_frame(s);

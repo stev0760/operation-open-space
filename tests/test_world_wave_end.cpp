@@ -31,6 +31,10 @@ struct GateHost : GateExitHost {
     void message(int, int id) override { messages.push_back(id); }
     void lines() override { ++lines_n; }
     void menu_refresh() override { ++menus; }
+    // String 1422 of the game, 43 characters [BYTES ENG_LANG.DLL STRING 89].
+    std::string lang(int id) override {
+        return id == 1422 ? "Trying To Hide Eh? Well I'll Sniff You Out!" : std::string();
+    }
 };
 
 // The player (pool 14 record 0) with TRANSFORMER's cell at Size 1: size 33, gap 5, on screen.
@@ -203,6 +207,26 @@ TEST_CASE("seg7:0x181e: a vanishing ship with word +0x2e = 2 keeps its buffer an
     CHECK(f.host.columns.empty());
 }
 
+TEST_CASE("seg7:0x1847: the player's vanished target is a whole notice of the command line in Command mode [BYTES seg7:0x1847-0x1890 seg10:0xa365]") {
+    const auto after_vanish = [](PlayMode mode, std::int16_t goal_act) {
+        GateFixture f;
+        f.w.pools.resize(kPoolShips, 2);
+        f.w.pools.set_in_use(kPoolShips, 2);
+        f.w.last_ship = 1;
+        f.w.play_mode = mode;
+        f.w.ships[1].w2e = 2;
+        f.w.ships[0].goal_pool = kPoolShips;
+        f.w.ships[0].goal_rec = 1;
+        f.w.ships[0].goal_act = goal_act;
+        GateExitCtx c{f.w, 1000, f.host, &f.ec};
+        vanish_end(c, kPoolShips, 1);
+        return f.w.command_line;
+    };
+    CHECK(after_vanish(PlayMode::kCommand, 1) == "Trying To Hide Eh? Well I'll Sniff You Out!");
+    CHECK(after_vanish(PlayMode::kCommand, 2).empty());
+    CHECK(after_vanish(PlayMode::kAction, 1).empty());
+}
+
 namespace {
 
 struct EndHost : WaveEndHost {
@@ -246,12 +270,12 @@ TEST_CASE("seg7:0x610: nothing armed, or DGROUP:0x1e80 not yet due, runs the wav
 TEST_CASE("seg7:0x610: DGROUP:0x1e80 due with the player alive goes to state 2 through seg9:0x6bc2") {
     EndFixture f;
     f.w.wave_end_due = 10000;  // not above now
-    f.w.play_mode = 2;
+    f.w.play_mode = PlayMode::kVirusedAction;
     f.s.deadlines().debrief_nav = 5;
     CHECK(wave_deadlines(f.c) == DeadlineResult::kEndPass);
     CHECK(f.s.state() == shell::kDebriefing);
     CHECK(f.w.wave_end_due == 0u);
-    CHECK(f.w.play_mode == 1);                 // [BYTES seg7:0x6e4]
+    CHECK(f.w.play_mode == PlayMode::kCommand);                 // [BYTES seg7:0x6e4]
     CHECK(f.s.deadlines().debrief_nav == 0u);  // DGROUP:0x1e74
     CHECK(f.w.scene_off == 1);
     CHECK(f.host.calls == std::vector<std::string>{"music -1 1", "reset", "watch", "hud", "black",

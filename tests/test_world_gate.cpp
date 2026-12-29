@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "doctest.h"
@@ -46,8 +47,8 @@ public:
     void gate_passed(int pool, int rec) override { passed.push_back({pool, rec}); }
     void puff(int pool, int rec, int) override { puffs.push_back({pool, rec}); }
     void sound(int id, int pool, int rec, int) override { sounds.push_back({id, pool * 256 + rec}); }
-    std::vector<int> ai;
-    void gate_ai(int ship) override { ai.push_back(ship); }
+    std::vector<int> handed_on;  // the places in the visibility list
+    void gate_hand_on(int k) override { handed_on.push_back(k); }
 };
 
 // The wave-1 gate of the probe (tests/test_world_fixer.cpp's numbers): post 0 at (6152, 13920),
@@ -63,7 +64,7 @@ struct GateRig {
     JoyState joy;
     JoyButtons jb;
     RecordingBlitter out;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
 
     GateRig() {
         host.world = &w;
@@ -473,8 +474,9 @@ TEST_CASE("gate: a computer ship's hand-off tests |beam.r - beam.l - 480| <= 16 
         CHECK(gate_test(r.c, r.w, 0) == 0xffffu);
         CHECK(s1.vx == 0);  // stopped whatever the speed [BYTES seg12:0x2142 seg12:0x2168]
         CHECK(s1.vy == 0);
-        const bool handed = !r.host.ai.empty();
+        const bool handed = !r.host.handed_on.empty();
         if (handed) {
+            CHECK(r.host.handed_on == std::vector<int>{0});  // ship 1's place in the list [BYTES seg12:0x21c9]
             CHECK(r.w.ships[1].goal_rec == 1);
             CHECK(r.w.ships[1].est_rec == 1);
         }
@@ -498,4 +500,30 @@ TEST_CASE("frame: with a World the frame runs the pool-8 mover, else the host's 
     r.host.sprites.clear();
     wave_frame(r.c);
     CHECK(r.host.sprites.empty());
+}
+
+TEST_CASE("gate: the gate stops the player's ship and hands it on in Command mode only [BYTES seg12:0x20a8-0x21ca]") {
+    const auto at_the_gate = [](PlayMode mode) {
+        GateRig r;
+        r.w.play_mode = mode;
+        r.w.gate[0].speed = 0;  // the gate stands
+        r.w.pools.set_in_use(kPoolGateCentres, 1);
+        ObjectRecord& centre = r.w.pools.rec(kPoolGateCentres, 0);
+        centre.x = 7024, centre.y = 14056;
+        ObjectRecord& me = r.w.pools.rec(kPoolShips, 0);
+        me.extent = 256;
+        me.x = 6900, me.y = 13500;  // above the beam, the centre within 320 and 800 units
+        me.vx = 12, me.vy = 30;
+        r.host.vis.count = 1;
+        r.host.vis.pool[0] = kPoolShips;
+        r.host.vis.rec[0] = 0;
+        ShipRecord& s = r.w.ships[0];
+        s.goal_pool = 12;
+        s.goal_rec = 0;
+        s.goal_act = 2;
+        gate_test(r.c, r.w, 0);
+        return std::make_pair(int{me.vy}, r.host.handed_on.size());
+    };
+    CHECK(at_the_gate(PlayMode::kCommand) == std::make_pair(0, std::size_t{1}));
+    CHECK(at_the_gate(PlayMode::kAction) == std::make_pair(30, std::size_t{0}));
 }

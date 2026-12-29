@@ -36,6 +36,8 @@
 #include <functional>
 #include <vector>
 
+#include "world/play_mode.h"
+
 namespace is::hud {
 
 constexpr unsigned kMenuEnabled = 0x400;  // MF_BYPOSITION | MF_ENABLED [BYTES seg2:0x18fa]
@@ -56,7 +58,7 @@ int player_defender_count(int in_use, std::int16_t player, const std::function<D
 // The words seg2:0x170e reads.
 struct MenuRefreshWords {
     int menu_on = 1;            // DGROUP:0x90f6, INI Menu (0: no menu bar, the routine returns)
-    int play_mode = 0;          // DGROUP:0x9134 PlayMode
+    world::PlayMode play_mode = world::PlayMode::kAction;  // DGROUP:0x9134
     int all_ships = 0;          // DGROUP:0x95fa, the All Ships window's rows
     int defenders = 0;          // seg2:0x17a8's count (player_defender_count)
     int icons_left = 0;         // DGROUP:0x91fc, the icons still in play

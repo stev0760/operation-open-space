@@ -159,9 +159,12 @@ public:
     // sheet) are the same locations as the table's (ADR 0016 decision 3): called once at the end
     // of a pass that changed the table [DESIGN].
     virtual void images_changed() {}
-    // After seg10:0x522(1) emptied the whole table (load_size_reread): the port's own holders of
-    // slot words (the strip DC of slot 13, the gate DC, the sheet copies) let go of them, so the
-    // builders that follow make the images again [DESIGN ADR 0016 decision 3].
+    // seg10:0x1fb2 on the weapon words the wave reads and writes (hud/weapons.h fill_weapon_words).
+    virtual void fill_weapon_words() {}
+    // After seg10:0x522 emptied the table, whole (load_size_reread) or but for the pictures that
+    // outlive a game (reset_game_images): the port's own holders of slot words (the strip DC of
+    // slot 13, the gate DC, the sheet copies) let go of them, so the builders that follow make the
+    // images again [DESIGN ADR 0016 decision 3].
     virtual void slots_freed() {}
     // The log once of an unported or M5 part.
     virtual void todo(const std::string& what, const char* address) { (void)what, (void)address; }
@@ -262,6 +265,19 @@ void rescale_step(World& w, int delta, RescaleHost& h);
 // 0013]; the palette select with its stale saved word (O9) selects nothing [DESIGN ADR 0016
 // decision 1].
 void size_reread(World& w, RescaleHost& h);
+
+// seg10:0x44-0x51, the head of every new or restored game's state-1 entry, before the load.
+// seg10:0x522(0): every image slot is freed but the 13 that the entry would only make again at another Size
+// (1, 2, 4 ... 0xc, 0x16 and 0x22). So a game starts without a ship sheet of the game before it:
+// the placement makes the sheet of every ship, and with it the side and gap of its roster record.
+// The five keys of the hazard pictures (World::hazard_keys) stay, so a key that still matches finds
+// a slot without a picture, as in the original (hazards.md 3.10) [BYTES seg10:0x44-0x47
+// seg10:0x52f-0x548 seg10:0x55d-0x611]. The original runs the same free when a wave or the intro
+// is left (seg10:0x15b), which makes no picture before this one frees again.
+// seg10:0x1fb2: the weapon table filled again. W(w)-4, the slot of a weapon's picture, is -1 again,
+// or the slot search seg10:0x533a would find the last game's word on a slot that another weapon's
+// picture fills by then [BYTES seg10:0x51 seg10:0x5367-0x5389].
+void reset_game_images(World& w, RescaleHost& h);
 
 // seg9:0x23e4-0x2418, in the LOADING branch of the load seg9:0x22b4(0) that seg10:0x0 runs at a
 // game's start (the briefing entry's seg9:0x22b4(1) skips it, DGROUP:0x92e6 = 1): with

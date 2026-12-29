@@ -11,9 +11,9 @@
 // (sprite.cpp), the dithered ghost of core-0010. The rest of the body is the tick's bookkeeping
 // for the ambulance, the pools and the other ships.
 //
-// The routines of the body that the port does not have (computer ships and their goals, M5;
-// Demon's Gate and the duel, M6; the Strategy-mode command line, M8) are slots of
-// player_tick_links(): an empty slot logs once through world::guard_todo, naming the address.
+// The routines of the body that belong to other parts, and those the port does not have (Demon's Gate and
+// the duel, M6), are slots of player_tick_links(): an empty slot logs once through world::guard_todo,
+// naming the address.
 // The inline stores of the body are ported.
 //
 // Portable, no Win32. 16-bit arithmetic as the original's (ADR 0013 decision 7).
@@ -66,8 +66,8 @@ struct PlayerTickLinks {
     std::function<void()> callins;            // seg4:0x7e2a, the call-ins with their warnings [BYTES seg7:0x116a]
     std::function<void()> cloak_guess;        // seg4:0x83ae, the hunters' guess at a cloaked ship [BYTES seg7:0x116f]
     std::function<void()> ship_defenders_tick;  // seg8:0x9b4e, defenders follow their owner's goal [BYTES seg7:0x1174]
-    // seg3:0x1d0a(a, ship, mode): the ship activity text, which it writes to DGROUP:0x8630 (the
-    // Strategy-mode command line, M8); the slot returns the new text [BYTES seg13:0x2fb6].
+    // seg3:0x1d0a(a, ship, mode): the ship activity text, which it writes to DGROUP:0x8630, the command
+    // line; the slot returns the new text (hud/activity.h activity_text) [BYTES seg13:0x2fb6].
     std::function<std::string(int a, int ship, int mode)> activity_text;
 };
 PlayerTickLinks& player_tick_links(World& w);

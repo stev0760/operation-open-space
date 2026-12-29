@@ -293,6 +293,12 @@ private:
 // return 0. Command 4 and the second half of 1 enumerate the drives.
 int ordinal10(Env& env, int cmd);
 
+// INSPACE.EXE seg10:0xa96c, the Command-mode prompt of the F12 key: true when the switch goes on.
+// Without a question, true (rules.h f12_asks); else sound 0x2c, the Yes/No box on env.owner through
+// env.dialogs, and after a Yes StratAsk + 10 in the INI. Any other answer is false. It reads env.ini,
+// env.lang, env.sound (seg10:0x744c), env.dialogs and env.ini_changed [BYTES seg10:0xa96c-0xaa7d].
+bool confirm_command_mode(Env& env);
+
 // The LevClass frame of ISPACE.DLL seg10:0x309c on the client rectangle `r`, with GDI.
 void paint_frame(HDC dc, const RECT& r);
 

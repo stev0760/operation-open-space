@@ -334,11 +334,12 @@ void Info::target_picture(int flag) {
     in.rec = k.rec;
     in.flag = flag;
     in.scale = 0;
-    const CellPlan p = plan_cell(in, k.glint);
+    const CellPlan p = plan_cell(in, k.glint.count);
+    CanvasPixels pixels(c_);
+    const GlintPlace glint_at{k.ox, k.oy, in.scale};
     if (p.clear) c_.pat_blt(Img::kScreen, p.clear_x, p.clear_y, p.clear_size, p.clear_size, kBlackness,
                             Brush::none());
-    // The glint (seg13:0x5460, seg13:0x54da) is not drawn [OPEN]; with flag 1 it never runs
-    // (seg13:0x5af3).
+    if (p.glint) erase_glint(k.glint, in.motion, glint_at, pixels);  // [BYTES seg13:0x5b2f]
     if (p.picture && p.slot == 0xd)
         c_.stretch_blt(Img::kScreen, p.dx, p.dy, p.dw, p.dh, Img::kIconStrip, p.sx, p.sy, p.sw, p.sh,
                        kSrcCopy);
@@ -384,6 +385,7 @@ void Info::target_picture(int flag) {
                                ? Brush::solid(world::kEffectBrushColours[static_cast<std::size_t>(p.brush)])
                                : Brush::none());
     }
+    if (p.glint) move_glint(k.glint, in.motion, glint_at, pixels, [this] { return h_.rand(); });  // [BYTES seg13:0x5c14]
     h_.cell_drawn();
 }
 

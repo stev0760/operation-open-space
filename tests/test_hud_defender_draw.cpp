@@ -57,7 +57,7 @@ TEST_CASE("defender menu: seg2:0x170e's calls in Action mode and in Command mode
     using hud::kMenuGrayed;
     using hud::MenuStep;
     hud::MenuRefreshWords w;
-    w.play_mode = 0;
+    w.play_mode = is::world::PlayMode::kAction;
     w.all_ships = 2;
     w.defenders = 1;
     w.icons_left = 3;
@@ -74,7 +74,7 @@ TEST_CASE("defender menu: seg2:0x170e's calls in Action mode and in Command mode
     CHECK(p[3] == MenuStep{2, kMenuAllItems, kMenuGrayed});
     CHECK(hud::defenders_menu_flag(w) == kMenuGrayed);
     // Command mode (PlayMode 1, menu 102): every position one later.
-    w.play_mode = 1;
+    w.play_mode = is::world::PlayMode::kCommand;
     w.defenders = 1;
     p = hud::menu_refresh_plan(w);
     CHECK(p[0] == MenuStep{2, kMenuAllItems, kMenuEnabled});
@@ -88,7 +88,7 @@ TEST_CASE("defender menu: a virused player or the demo greys everything, submenu
     using hud::kMenuGrayed;
     using hud::MenuStep;
     hud::MenuRefreshWords w;
-    w.play_mode = 2;  // virused in Action mode
+    w.play_mode = is::world::PlayMode::kVirusedAction;  // virused in Action mode
     w.defenders = 1;
     w.all_ships = 1;
     w.icons_left = 1;

@@ -449,6 +449,7 @@ bool open_main_window(HINSTANCE instance) {
     install_flight_hooks(g);  // src/world/flight_hooks.cpp
     install_hud_hooks(g);     // src/hud/hooks.cpp (after the world and flight hooks)
     install_hall_hooks(g);    // src/hall/hooks.cpp: state 8
+    install_play_mode_hooks(g);  // play_mode.cpp: the F12 key, the menu bar of the mode
     // The result is discarded; DGROUP:0x16 comes from WM_CREATE [BYTES seg2:0x390].
     CreateWindowExW(0, kMainClass, title.c_str(), style, x, y, w, h, nullptr,
                     g.keys.menu ? g.menu.get() : nullptr, instance, nullptr);

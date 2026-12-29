@@ -149,6 +149,12 @@ void GdiCanvas::set_pixel(Img dst, int x, int y, Colour c) {
     if (HDC d = dc(dst)) SetPixel(d, x, y, gfx::dc_colour(gfx_, c));
 }
 
+// The fixed colour table of the index bitmaps has one black, index 0 (gfx/surface.h) [DESIGN ADR 0007].
+bool GdiCanvas::is_black(Img dst, int x, int y) const {
+    HDC d = dc(dst);
+    return d && GetPixel(d, x, y) == RGB(0, 0, 0);
+}
+
 void GdiCanvas::stretch_blt(Img dst, int x, int y, int w, int h, Img src, int sx, int sy, int sw,
                             int sh, std::uint32_t rop, const Brush& brush) {
     HDC d = dc(dst), s = dc(src);
@@ -184,6 +190,26 @@ void GdiCanvas::text_out(Img dst, int x, int y, unsigned align, Colour c,
     SetTextColor(d, gfx::dc_colour(gfx_, c));
     const std::u16string w = fmt::cp1252_to_utf16(text);
     TextOutW(d, x, y, reinterpret_cast<const wchar_t*>(w.c_str()), static_cast<int>(w.size()));
+}
+
+void GdiCanvas::clipped_text(Img dst, const ClippedText& t) {
+    HDC d = dc(dst);
+    if (!d || t.text.empty()) return;
+    const platform::UniqueFont font(CreateFontW(t.font_h, t.font_w, 0, 0, 0, 0, 0, 0, 0, 0, 0, PROOF_QUALITY,
+                                                VARIABLE_PITCH | FF_SWISS, L"Arial"));
+    // The DC's state comes back before the font goes. The original puts back the font and the two
+    // colours and leaves the background mode and the alignment; every text of the port sets its own
+    // [DESIGN].
+    const platform::SaveDcGuard saved(d);
+    if (font) SelectObject(d, font.get());
+    SetBkColor(d, gfx::dc_colour(gfx_, t.back));
+    SetBkMode(d, OPAQUE);
+    SetTextAlign(d, TA_LEFT);
+    SetTextColor(d, gfx::dc_colour(gfx_, t.colour));
+    const RECT clip{t.clip.left, t.clip.top, t.clip.right, t.clip.bottom};
+    const std::u16string w = fmt::cp1252_to_utf16(t.text);
+    ExtTextOutW(d, t.x, t.y, ETO_CLIPPED, &clip, reinterpret_cast<const wchar_t*>(w.c_str()),
+                static_cast<UINT>(w.size()), nullptr);
 }
 
 void GdiCanvas::set_view(int x, int y, int w, int h) {

@@ -15,6 +15,7 @@
 #include <cstdint>
 
 #include "shell/rng.h"
+#include "world/play_mode.h"
 #include "world/records.h"
 
 namespace is::world {
@@ -81,7 +82,6 @@ struct WaveGlobals {
     std::int16_t pool5 = kPool5;     // DGROUP:0x9328
     std::int16_t last_ship = 0;      // DGROUP:0x9316
     std::int16_t gates = 1;          // DGROUP:0x9318
-    std::int16_t play_mode = 0;      // DGROUP:0x9134 `PlayMode`: 0 = action mode
     std::int16_t player_game = 1;    // DGROUP:0x95bc: 1 in a player's game, 0 in the demo
     std::int16_t wave_kind = 0;      // DGROUP:0x9320
     std::uint8_t race_started = 0;   // DGROUP:0x9eb4: not 0 once the race has started (ships.md)
@@ -90,7 +90,10 @@ struct WaveGlobals {
                                        // would steer towards the key's heading (world.md). Never
                                        // written [BYTES DGROUP:0x1034]
     std::int16_t cycle = 0;          // DGROUP:0x95f6, the 0 ... 8 cycle
-    std::int16_t think_cycle = 0;    // DGROUP:0x134e, 0 ... 100: the frames the computer pilots think on (pilots.md)
+    // DGROUP:0x134e, 0 ... 100: the frames the computer pilots think on (pilots.md). The program starts
+    // with 4 and no wave sets it back, so at `Detail` 3 the first think comes in the second frame of the
+    // first wave [BYTES DGROUP:0x134e seg13:0x29-0x34].
+    std::int16_t think_cycle = 4;
     std::uint32_t weapon_choice_due = 0;  // DGROUP:0x1350, when the computer ships choose their
                                           // weapons again, every 9000 ms (pilots.md)
     std::int16_t inner_demon = 0;    // DGROUP:0x9130: 1 while the Inner Demon subgame runs (globals.md)
@@ -158,7 +161,7 @@ public:
     // seg13:0x59e8(14, ship): 1 when the ship shows in a target display or the Smart window
     // (target_shown.h); the default answers 0.
     virtual bool target_shown(int ship) { return (void)ship, false; }
-    // Command mode's "drifting" line (seg11:0x6550-0x65a2) [OPEN].
+    // The command line's notice when the player bursts away from a FAN (update.h) [BYTES seg11:0x6544-0x65a2].
     virtual void command_mode_line() {}
     // The computer pilots and the special paths of seg13:0x0.
     // seg13:0x3748(ship): the ship the ambulance serves moves into it and out of it (ambulance.h
@@ -216,10 +219,13 @@ struct FlightCtx {
     KeyLatch& keys;
     FlightHost& host;
     shell::Rng& rng;
+    // DGROUP:0x9134, the World's word itself (World::play_mode) and not a copy, so that a store in
+    // the middle of a frame is seen at once. It has no default: every maker names the word.
+    const PlayMode& play_mode;
 
     ObjectRecord& ship_obj(int i) { return pools.rec(g.ship_pool, i); }
     // "The player in action mode": DGROUP:0x9134 = 0 and the ship is DGROUP:0x9646.
-    bool action_player(int i) const { return g.play_mode == 0 && i == g.player; }
+    bool action_player(int i) const { return player_flies(play_mode) && i == g.player; }
 };
 
 // --- The routines -----------------------------------------------------------------------------

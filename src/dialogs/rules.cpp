@@ -208,7 +208,16 @@ std::vector<IniWrite> new_game_writes(bool demo, const std::string& ship,
 }
 
 bool strat_ask(int play, int strat_ask_key) {
-    return play != 0 && (strat_ask_key == 0 || strat_ask_key == 10);
+    return play != 0 && (strat_ask_key == 0 || strat_ask_key == kF12Yes);
+}
+
+bool f12_asks(int strat_ask_key) { return strat_ask_key == 0 || strat_ask_key == kNewGameYes; }
+
+std::string command_mode_question(const std::function<std::string(int)>& lang) {
+    std::string s;
+    if (!lang) return s;
+    for (const int id : {2850, 2851, 2852, 2853}) s += lang(id);
+    return s;
 }
 
 bool save_exit_enabled(int x4, int x5) { return x5 != 0 && x4 >= 1 && x4 <= 3; }

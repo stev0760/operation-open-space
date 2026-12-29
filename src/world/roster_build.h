@@ -111,6 +111,8 @@ public:
 };
 
 // ---- the design words of the builder (rating.h DesignRating, World::design_ratings)
+// Two of the teams 0 ... 7 (docs/re/teams.md). A class byte 0 among the Enforcers is a Terminator.
+constexpr std::int16_t kTeamPirates = 3, kTeamEnforcers = 7;
 // The design team word DGROUP:0x970a + 0xad·n (design +0x38; rating.h DesignRating::team, which
 // seg14:0x1430 writes), 0 outside 0 ... 7 [DESIGN].
 std::int16_t design_team(const World& w, int n);

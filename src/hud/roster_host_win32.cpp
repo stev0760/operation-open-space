@@ -143,12 +143,19 @@ public:
     // seg16:0x3784(i, 1) [BYTES seg14:0xd32] and its seg16:0x3468(i, 3) sheet (ship_entry.h).
     void purchases(world::World& w, int i) override {
         world::purchase_pass(w, i, 1);
+        if (i < 0 || i >= world::kShipCount) return;  // [DESIGN ADR 0016 decision 2] (purchase_pass logs it)
         if (!wave_ready()) {
             wave_todo_once("seg14:0x11a8 for a ship without the surface", "seg14:0x11a8");
             return;
         }
         world::PlaceSheetCtx c = ctx(w);
+        // The sheet's build makes the wings whole, and the pass has already done with them: a restored
+        // game's come back from it [BYTES seg16:0x3649-0x365a].
+        const world::ShipRecord& after_pass = w.ship(i);
+        const std::uint8_t wing0 = after_pass.wing0, wing1 = after_pass.wing1;
         const world::PlacedSheet p = world::ship_sheet_build(c, i, true);
+        w.ship(i).wing0 = wing0;
+        w.ship(i).wing1 = wing1;
         app::log("hud: seg16:0x3468 ship " + std::to_string(i) + ": " +
                  (p.rebuilt ? (p.build.rendered ? "sheet rendered, side " + std::to_string(p.build.side) + " gap " +
                                                       std::to_string(p.build.gap)
@@ -227,7 +234,6 @@ void roster_build(world::World& wd, int mode) {
         const assets::Ships ships = g.store->ships(world::program_ship_dir());  // seg14:0x3eda
         ProgramRosterHost rh(ships);
         if (wave_ready()) rh.make_flame(wd.size);
-        fill_weapon_words(wd);
         wave.roster_building = true;
         const world::RosterBuild b = world::build_wave_roster(wd, rh, mode);
         wave.roster_building = false;

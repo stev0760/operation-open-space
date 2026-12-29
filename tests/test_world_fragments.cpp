@@ -50,7 +50,7 @@ TEST_CASE("fragments: on screen with a bitmap they drift and draw; off screen ev
     is::shell::Rng rng;
     FragHost host;
     host.world = &w;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     w.pools.set_in_use(1, 2);
     ObjectRecord& a = w.pools.rec(1, 0);
     a.on_screen = 1, a.x = 5000, a.y = 5000, a.vx = 6, a.vy = -2, a.gap = 6, a.size = 20;

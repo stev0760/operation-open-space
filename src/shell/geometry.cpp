@@ -75,6 +75,17 @@ Clip clip_rect(const PlayArea& a, bool border, bool play_mode) {
     return c;
 }
 
+Relayout relayout_plan(const PlayArea& area, bool border, bool play_mode, int player_x, int player_y,
+                       int player_size) {
+    Relayout r;
+    r.area = area;
+    const int side = lo16(player_size + 40);  // seg2:0xc26-0xc2e
+    r.player_square = {lo16(player_x - 20), lo16(player_y - 20), side, side};  // seg2:0xc15-0xc25
+    r.clip = clip_rect(area, border, play_mode);                               // seg2:0xc52
+    r.blackout = border ? r.clip.text_line : Box{0, 0, area.w, area.play_h};   // seg2:0xc55-0xc7e
+    return r;
+}
+
 HudLayout hud_layout(const PlayArea& a, const HudInputs& in) {
     HudLayout h;
     h.scrollbar = {a.w / 2 + 50, a.hud_top, 14, 85};                      // seg11:0xcd9

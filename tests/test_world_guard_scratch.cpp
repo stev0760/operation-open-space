@@ -139,7 +139,7 @@ struct Rig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons buttons;
-    UpdateCtx update{FlightCtx{w.pools, w.ships, g, keys, frame_host, rng}, f, view, frame_host, joy, buttons};
+    UpdateCtx update{FlightCtx{w.pools, w.ships, g, keys, frame_host, rng, w.play_mode}, f, view, frame_host, joy, buttons};
     PilotHost pilot_host;
     PilotCtx pilot{w.pools, w.ships, g, w, w.pilot, rng, pilot_host};
     CommandHost command_host;

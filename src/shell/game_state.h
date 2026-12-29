@@ -72,6 +72,14 @@ public:
         // and the drawing parts of the entry routines of states 2-5 (seg9:0x6cc4,
         // seg9:0x5cca, seg9:0xd6c, seg6:0x5d58).
         std::array<Hook, kStateCount> enter{};
+        // The first act of seg9:0xc06 ("START OF GAME!"), which seg2:0x1b96 runs between a requested
+        // state 1's set-up and its briefing, for a new game and a restored one: the menu bar of the
+        // play mode, seg2:0x16a2 [BYTES seg2:0x1bce seg9:0xc39].
+        Hook game_start;
+        // The head of the briefing entry seg9:0x5cca, still in the old state 1 or 2: the black
+        // screen, the relayout seg2:0xba4 and the menu's states seg2:0x170e, before the wave
+        // set-up of enter[kBriefing] [BYTES seg9:0x5cd8-0x5d1f].
+        Hook briefing_head;
         Hook teardown;          // seg10:0x1fe, before a state change [BYTES seg2:0x1d7b]
         Hook play_area;         // the play-area and clip recomputation of seg2:0x1ac8
         Hook open_navigation;   // seg6:0x1c72(1): create or show IS_NAV
@@ -111,8 +119,10 @@ public:
     void set_abort(bool a) { abort_ = a; }
     bool abort_pending() const { return abort_; }
 
-    // DGROUP:0x1e50, the tick sampled by the last pass.
+    // DGROUP:0x1e50, the tick sampled by the last pass, or by the last sample() after it.
     Tick now() const { return now_; }
+    // The same word written outside a pass, as the wave's placement does [BYTES seg9:0x6859-0x6861].
+    void sample(Tick now) { now_ = now; }
     Deadlines& deadlines() { return deadlines_; }
     const Deadlines& deadlines() const { return deadlines_; }
     // DGROUP:0x1e84, one word for state 9 (seg7:0x1c5) and the wave (seg7:0x6ac): the program
@@ -173,6 +183,9 @@ private:
         if (h) h(*this);
     }
     void state_entry();  // seg2:0x1ac8 and seg10:0x0
+    // seg2:0x1b96: after the entry of a state 1 that was asked for, seg9:0xc06 and with it the
+    // briefing [BYTES seg2:0x1bce-0x1bd5 seg9:0xd5f].
+    void start_of_game();
     // The screen handlers of states 2-5 (seg11:0x7b7a, seg11:0x7bbc, seg11:0x78bc,
     // seg11:0x7b30): WM_KEYUP with VK_ESCAPE, and VK_SPACE in state 3.
     void screen_input(const Input& in);

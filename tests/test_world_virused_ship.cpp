@@ -105,86 +105,90 @@ struct Rig {
 
 TEST_CASE("virused ship: no hand-back before the deadline while the goal is in play [BYTES seg4:0x3b1-0x3e8]") {
     Rig r;
-    r.g.play_mode = 2;
+    r.w.play_mode = PlayMode::kVirusedAction;
     r.g.player_game = 0;
     r.w.strategy_replan_at = r.g.now + 7500u;
     think(r.c, 0);
-    CHECK(r.g.play_mode == 2);
+    CHECK(r.w.play_mode == PlayMode::kVirusedAction);
     CHECK(r.g.player_game == 0);
     CHECK(!r.said_a4());
 }
 
 TEST_CASE("virused ship: the re-plan hands control back: 2 -> 0 with DGROUP:0x95bc = 1, line 0xa4 (verified claims 33, 34) [BYTES seg4:0x4a4-0x4e8]") {
     Rig r;
-    r.g.play_mode = 2;
+    r.w.play_mode = PlayMode::kVirusedAction;
     r.g.player_game = 0;
+    r.w.player_game = 0;  // the World's word turns with the frame's, for the readers between frames
     r.w.strategy_replan_at = r.g.now + 100u;
     pilot(r.w.ships, 0).replan_at(r.g.now - 1u);  // the 15 s of +0x94 have passed
     think(r.c, 0);
-    CHECK(r.g.play_mode == 0);
+    CHECK(r.w.play_mode == PlayMode::kAction);
     CHECK(r.g.player_game == 1);
+    CHECK(r.w.player_game == 1);
     CHECK(r.w.strategy_replan_at == 0u);
     CHECK(r.said_a4());
 }
 
 TEST_CASE("virused ship: Command mode 3 -> 1 with DGROUP:0x95bc = 1; the demo's 4 -> 1 keeps it [BYTES seg4:0x5d2-0x5e4]") {
     Rig r;
-    r.g.play_mode = 3;
+    r.w.play_mode = PlayMode::kVirusedCommand;
     r.g.player_game = 0;
     pilot(r.w.ships, 0).replan_at(r.g.now - 1u);
     think(r.c, 0);
-    CHECK(r.g.play_mode == 1);
+    CHECK(r.w.play_mode == PlayMode::kCommand);
     CHECK(r.g.player_game == 1);
     CHECK(r.said_a4());
     Rig q;
-    q.g.play_mode = 4;
+    q.w.play_mode = PlayMode::kVirusedDemo;
     q.g.player_game = 0;
+    q.w.player_game = 0;
     pilot(q.w.ships, 0).replan_at(q.g.now - 1u);
     think(q.c, 0);
-    CHECK(q.g.play_mode == 1);
+    CHECK(q.w.play_mode == PlayMode::kCommand);
     CHECK(q.g.player_game == 0);
+    CHECK(q.w.player_game == 0);
     CHECK(q.said_a4());
 }
 
 TEST_CASE("virused ship: the goal leaving play brings the hand-back forward [BYTES seg4:0x3c1-0x3e8]") {
     Rig r;
-    r.g.play_mode = 2;
+    r.w.play_mode = PlayMode::kVirusedAction;
     r.g.player_game = 0;
     r.w.pools.rec(kPoolRocks, 0).state = 1;  // the rock it was sent at broke
     think(r.c, 0);
-    CHECK(r.g.play_mode == 0);
+    CHECK(r.w.play_mode == PlayMode::kAction);
     CHECK(r.said_a4());
 }
 
 TEST_CASE("virused ship: an Engine below 40 after 7.5 s zeroes +0x94 (verified claim 32) [BYTES seg4:0x107-0x136]") {
     Rig r;
-    r.g.play_mode = 2;
+    r.w.play_mode = PlayMode::kVirusedAction;
     r.g.player_game = 0;
     r.w.strategy_replan_at = r.g.now - 1u;
     r.s(0).engine_health = 40;  // not below 40: nothing
     think(r.c, 0);
-    CHECK(r.g.play_mode == 2);
+    CHECK(r.w.play_mode == PlayMode::kVirusedAction);
     r.s(0).engine_health = 39;
     think(r.c, 0);
-    CHECK(r.g.play_mode == 0);
+    CHECK(r.w.play_mode == PlayMode::kAction);
     CHECK(r.said_a4());
     // Before the 7.5 s (DGROUP:0x8690 not below now, unsigned) the Engine does not matter.
     Rig q;
-    q.g.play_mode = 2;
+    q.w.play_mode = PlayMode::kVirusedAction;
     q.g.player_game = 0;
     q.w.strategy_replan_at = q.g.now;
     q.s(0).engine_health = 10;
     think(q.c, 0);
-    CHECK(q.g.play_mode == 2);
+    CHECK(q.w.play_mode == PlayMode::kVirusedAction);
 }
 
 TEST_CASE("virused ship: a computer ship's re-plan changes no PlayMode and says nothing [BYTES seg4:0x4a4-0x4b1]") {
     Rig r;
-    r.g.play_mode = 2;
+    r.w.play_mode = PlayMode::kVirusedAction;
     r.g.player_game = 0;
     pilot(r.w.ships, 1).replan_at(r.g.now - 1u);
     think(r.c, 1);
-    CHECK(r.g.play_mode == 2);
+    CHECK(r.w.play_mode == PlayMode::kVirusedAction);
     CHECK(r.g.player_game == 0);
     CHECK(!r.said_a4());
 }
@@ -192,9 +196,9 @@ TEST_CASE("virused ship: a computer ship's re-plan changes no PlayMode and says 
 TEST_CASE("virused ship: PlayMode 2 skips every ship's hazard step, so a nearby virus is not dodged (Port plan item 6) [BYTES seg4:0x86d-0x878]") {
     // A computer ship on screen with a virus on screen 100 cells away: with PlayMode 0 the hazard
     // step makes the virus its estimate (activity 3); with PlayMode 2 the estimate stays.
-    auto run = [](std::int16_t mode) {
+    auto run = [](PlayMode mode) {
         Rig r;
-        r.g.play_mode = mode;
+        r.w.play_mode = mode;
         r.w.pools.set_in_use(kPool9, 1);
         ObjectRecord& v = r.w.pools.rec(kPool9, 0);
         v.x = 5800, v.y = 4000, v.on_screen = 1, v.state = 0, v.mass = 360, v.extent = 296;
@@ -203,8 +207,8 @@ TEST_CASE("virused ship: PlayMode 2 skips every ship's hazard step, so a nearby 
         Pilot P = pilot(r.w.ships, 1);
         return std::array<int, 3>{P.est_pool(), P.est_rec(), P.est_act()};
     };
-    CHECK(run(0) == std::array<int, 3>{kPool9, 0, 3});
-    CHECK(run(2) == std::array<int, 3>{kPoolRocks, 0, 2});
+    CHECK(run(PlayMode::kAction) == std::array<int, 3>{kPool9, 0, 3});
+    CHECK(run(PlayMode::kVirusedAction) == std::array<int, 3>{kPoolRocks, 0, 2});
 }
 
 TEST_CASE("virused ship: ESC and 'R' while DGROUP:0x95bc = 0 end the game; ESC in a player game asks (verified claim 36) [BYTES seg11:0x6b72-0x6c67]") {

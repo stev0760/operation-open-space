@@ -190,24 +190,24 @@ TEST_CASE("input: the joystick table and steering") {
     CHECK(stick_target(0x8000, 0xffff) == 8);
     CHECK(stick_target(0, 0x8000) == 12);
     WaveGlobals g;
-    steer(g, 0, 0, true);
+    steer(g, PlayMode::kAction, 0, 0, true);
     CHECK(g.joy_thrust == 1);
     g = WaveGlobals{};
-    steer(g, 0, 2, true);   // |2 - 0| <= 8, heading < target: right
+    steer(g, PlayMode::kAction, 0, 2, true);   // |2 - 0| <= 8, heading < target: right
     CHECK(g.joy_right == 1);
     CHECK(g.joy_left == 0);
     g = WaveGlobals{};
-    steer(g, 0, 14, true);  // the short way round: left
+    steer(g, PlayMode::kAction, 0, 14, true);  // the short way round: left
     CHECK(g.joy_left == 1);
     g = WaveGlobals{};
-    steer(g, 14, 2, true);  // |2 - 14| = 12 > 8, heading > target: right
+    steer(g, PlayMode::kAction, 14, 2, true);  // |2 - 14| = 12 > 8, heading > target: right
     CHECK(g.joy_right == 1);
     g = WaveGlobals{};
-    steer(g, 5, -1, true);
+    steer(g, PlayMode::kAction, 5, -1, true);
     CHECK(g.joy_thrust == 0);
     CHECK(g.joy_left + g.joy_right == 0);
     g = WaveGlobals{};
-    steer(g, 0, 2, false);  // not from the stick, with DGROUP:0x1034 = 1: nothing
+    steer(g, PlayMode::kAction, 0, 2, false);  // not from the stick, with DGROUP:0x1034 = 1: nothing
     CHECK(g.joy_right == 0);
     // The buttons: 0 fire, 1 Enter up, 2 Tab down, 3 OverThruster; posted once per press.
     g = WaveGlobals{};
@@ -218,12 +218,12 @@ TEST_CASE("input: the joystick table and steering") {
     JoyButtons jb;
     jb.config = {0, 1, 2, 3};
     std::vector<std::pair<std::uint32_t, std::uint16_t>> posts;
-    joystick_poll(g, js, jb, 0, [&posts](std::uint32_t m, std::uint16_t k) { posts.emplace_back(m, k); });
+    joystick_poll(g, js, jb, 0, PlayMode::kAction, [&posts](std::uint32_t m, std::uint16_t k) { posts.emplace_back(m, k); });
     CHECK(g.joy_fire == 1);
     CHECK(g.joy_overthrust == 1);
     CHECK(posts.size() == 2);
     posts.clear();
-    joystick_poll(g, js, jb, 0, [&posts](std::uint32_t m, std::uint16_t k) { posts.emplace_back(m, k); });
+    joystick_poll(g, js, jb, 0, PlayMode::kAction, [&posts](std::uint32_t m, std::uint16_t k) { posts.emplace_back(m, k); });
     CHECK(posts.empty());   // held: configs 1 and 2 wait for a new press
     CHECK(g.joy_fire == 1); // configs 0 and 3 act while held
 }

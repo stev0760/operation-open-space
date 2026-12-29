@@ -20,6 +20,7 @@
 #include "shell/game_state.h"
 #include "shell/shared_rules.h"
 #include "world/hazard_classes.h"
+#include "world/play_mode.h"
 
 namespace is::world {
 class World;
@@ -274,6 +275,8 @@ public:
     // seg11:0xb09c(on, ship): the flame cells pasted into the ship's sheet (phase 11's calls,
     // [BYTES seg17:0x22fb seg17:0x25f2 seg17:0x2a32]). The default does nothing.
     virtual void flame(int on, int ship) { (void)on, (void)ship; }
+    // DGROUP:0x9134, the World's play mode; a host without a World is in Action mode [DESIGN].
+    virtual world::PlayMode play_mode() { return world::PlayMode::kAction; }
     // An unimplemented path, once per address is the host's choice.
     virtual void todo(const std::string& what, const char* address) = 0;
     // ENG_LANG.DLL #5000 id; empty when absent.
@@ -512,7 +515,6 @@ struct Setup {
     int W = 0, H = 0;         // DGROUP:0x90ea, DGROUP:0x10
     int quick_intro = 0;      // DGROUP:0x8f70
     int command_line = 0;     // DGROUP:0x90f8 (DEMO or PLAY)
-    int play_mode = 0;        // DGROUP:0x9134
     int size_level = 1;       // DGROUP:0x9156
     std::string directory;    // DGROUP:0x38c8
     int icons = 0;            // DGROUP:0x91fe, the icon records

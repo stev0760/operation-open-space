@@ -6,6 +6,8 @@
 
 #include "base/arith16.h"
 #include "base/guard.h"
+#include "briefing/lang_format.h"
+#include "world/command_line.h"
 #include "world/command_ship.h"
 #include "world/design_words.h"
 #include "world/missile.h"
@@ -50,7 +52,7 @@ void setbk(CommandCtx& c, int j, int base, int k, std::uint8_t v, const char* a)
 
 std::uint32_t now(CommandCtx& c) { return c.p.g.now; }                      // DGROUP:0x1e50
 int player(CommandCtx& c) { return c.p.g.player; }                          // DGROUP:0x9646
-bool strategy(CommandCtx& c) { return c.p.g.play_mode != 0; }               // DGROUP:0x9134
+bool strategy(CommandCtx& c) { return computer_flies(c.p.w.play_mode); }               // DGROUP:0x9134
 bool player_game(CommandCtx& c) { return c.p.g.player_game != 0; }          // DGROUP:0x95bc
 // DGROUP:0x9316 as this file's loops read it.
 int last(CommandCtx& c) {
@@ -105,7 +107,10 @@ void CommandHost::seg13_4eec(World& w, int ship, int v) {  // seg13:0x4eec throu
 void CommandHost::attitude_change(World& w, int a, int b, int dt, int ds, int prop, int kind) {
     ::is::world::attitude_change(w, a, b, dt, ds, prop, kind);  // seg13:0x2714 (relations.h)
 }
-void CommandHost::order_notice(int) { base::guard_todo_site("the Strategy order notice (M8)", "seg3:0x33b4"); }
+std::string CommandHost::object_name(int, int) {
+    base::guard_todo_site("an object's name for the order notice", "seg3:0x1542");
+    return {};
+}
 DefenderTable* CommandHost::defenders(World& w) { return &defender_table(w); }  // DGROUP:0x52ec
 void CommandHost::drop_pod(int, int) { base::guard_todo_site("the resource pack drop (death.h drop_pod)", "seg13:0x498e"); }
 
@@ -119,6 +124,40 @@ Defender* entry(CommandCtx& c, int k) {
 }
 int defender_count(CommandCtx& c) { return c.p.pools.in_use(2); }  // DGROUP:0x940a
 }  // namespace
+
+// ---- seg3:0x33b4(n), the order notice [BYTES seg3:0x33b4-0x3496]
+void order_notice(CommandCtx& c, OrderNotice n) {
+    const auto lang = [&c](int id) { return c.p.host.lang(id); };
+    std::string text;
+    switch (n) {
+    case OrderNotice::kHelp:  // [BYTES seg3:0x342f-0x3442]
+        text = briefing::lang_format(lang(1405), {}, lang);
+        break;
+    case OrderNotice::kAttack: {  // [BYTES seg3:0x33c7-0x342a]
+        // A fault of the original, kept: the name is that of the player's own order object, which
+        // its last Command-mode key left there, and not of the target the ship was just sent
+        // against (+0x3e / +0x40). An object the wave does not hold has the name its lookup's
+        // guards give [DESIGN ADR 0016 decision 2] (hud/activity.h object_name).
+        const int P = player(c);
+        const int pool = w(c, P, pw::kOrderPool);
+        const std::string name = pool == kPool9 ? loaded_40(lang(1400))  // "A Virus"
+                                                : c.h.object_name(pool, w(c, P, pw::kOrderRec));
+        text = briefing::lang_format(lang(1404), {briefing::FArg(name)}, lang);
+        break;
+    }
+    case OrderNotice::kDuel:
+    case OrderNotice::kCapture:
+        // A fault of the original, kept: seg3:0x346a pushes the argument where the string's id
+        // belongs, and ENG_LANG.DLL has no string 3 or 9, so 1406 "Requesting Duel with %D." and
+        // 1407 "Requesting Someone To Get %D." never show. The original's formatter then runs over a
+        // buffer nothing wrote; here the text is empty, so the line reads "Cmd Mode: " until its
+        // next rebuild [DESIGN ADR 0016 decision 1] [BYTES seg3:0x345b-0x3476 seg10:0xa358-0xa392].
+        base::guard_todo_site("the order notice's string of a duel or a capture does not exist: empty", "seg3:0x346a");
+        break;
+    default: return;  // [BYTES seg3:0x3480]
+    }
+    command_line_notice(c.p.w, text);  // [BYTES seg3:0x3404-0x341a seg3:0x3445-0x3455]
+}
 
 // ---- seg13:0x81c2(c), "help me" [BYTES seg13:0x81c2-0x856e]
 std::int16_t help_command(CommandCtx& c, int asker) {
@@ -153,7 +192,7 @@ std::int16_t help_command(CommandCtx& c, int asker) {
         // seg13:0x8233 [BYTES seg13:0x8233-0x8343]
         if (team(c, j) == 7) continue;
         if (w(c, j, pw::kOrder) != 0) msg(c, w(c, j, pw::kOrderBy), kShips, asker, 0x13);
-        if (asker == P && c.p.g.play_mode == 1) c.h.order_notice(1);
+        if (asker == P && c.p.w.play_mode == PlayMode::kCommand) order_notice(c, OrderNotice::kHelp);
         setd(c, j, pw::kReplanAt, now(c) + 200u);
         setw(c, j, pw::kOrder, 1);
         setw(c, j, pw::kOrderPool, kShips);
@@ -321,7 +360,7 @@ bool obey_attack(CommandCtx& c, int asker, int P, int j, int tp, int tr) {
     else if (sb(c, j, pw::kAllies) == 0) setw(c, j, pw::kOrder, 4);
     ship_reaction(c.p, j, tp, tr, 9);                                  // seg4:0x8346(j, tp, tr, 9)
     if (j == P) setw(c, j, pw::kOrder, 2);
-    if (asker == P && c.p.g.play_mode == 1) c.h.order_notice(2);
+    if (asker == P && c.p.w.play_mode == PlayMode::kCommand) order_notice(c, OrderNotice::kAttack);
     setd(c, j, pw::kReplanAt, now(c) + 400u);
     setw(c, j, pw::kOrderPool, tp);
     setw(c, j, pw::kOrderRec, tr);
@@ -569,7 +608,7 @@ void challenge_command(CommandCtx& c, int asker) {
         if (q != 0) {
             setbk(c, asker, pw::kFight0, t, 0, kAddress);
             setbk(c, t, pw::kFight0, asker, 0, kAddress);
-            if (asker == P && c.p.g.play_mode == 1) c.h.order_notice(3);
+            if (asker == P && c.p.w.play_mode == PlayMode::kCommand) order_notice(c, OrderNotice::kDuel);
         }
         c.h.attitude_change(c.p.w, w(c, asker, pw::kTargetRec), asker, -12, -55, 1, -1);  // [BYTES seg13:0x9742-0x975b]
     }
@@ -657,7 +696,7 @@ std::int16_t capture_command(CommandCtx& c, int asker) {
         setd(c, asker, pw::kNextTalkAt, now(c) + 15000u);
         setb(c, j, pw::kOneShot, 1);
         msg(c, j, kShips, asker, 2);
-        if (asker == P && c.p.g.play_mode == 1) c.h.order_notice(9);
+        if (asker == P && c.p.w.play_mode == PlayMode::kCommand) order_notice(c, OrderNotice::kCapture);
         if (j != P) target(c, j, tp, tr);
         return 1;
     }

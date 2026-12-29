@@ -315,10 +315,11 @@ void Debriefing::frame(shell::GameState& s, int arg) {
     } else {
         c_.clip(true, box_.clip_l, box_.clip_t, box_.clip_r, box_.clip_b);  // [BYTES seg9:0x6fac]
     }
-    // 8. The step and DGROUP:0x1e74 [BYTES seg9:0x6fbd seg9:0x6fc5 seg9:0x6fc9 seg9:0x6fd0
-    // seg9:0x6fe1].
+    // 8. The step and DGROUP:0x1e74 [BYTES seg9:0x6fb1-0x6fe1]. The original skips the step without a
+    // page block (DGROUP:0x6078) and then compares a local it never set; the port's page is a string,
+    // and every frame that gets here has it.
     const int r = typer_.step(s.now(), 0, 0, phase);
-    if (setup_.play_mode != 0 && r == 1) s.deadlines().debrief_nav = s.now() + 3000;
+    if (world::computer_flies(h_.play_mode()) && r == 1) s.deadlines().debrief_nav = s.now() + 3000;
     c_.clip(false, 0, 0, 0, 0);
 }
 

@@ -243,7 +243,7 @@ void player_tick(UpdateCtx& c) {
     // DGROUP:0x94b2 != 0, the player alone (DGROUP:0x9316 = 0) and frame# > 100 (unsigned), the
     // mirror [BYTES seg7:0xe7d-0xefb]. Without a frame World DGROUP:0x94b2 reads 0 [DESIGN].
     if (g.demons_gate != 0 && g.player_game != 0) {
-        g.play_mode = 0;  // [BYTES seg7:0xe8b]
+        if (w) w->play_mode = PlayMode::kAction;  // [BYTES seg7:0xe8b]
         if (w && w->w94b2 != 0 && g.last_ship == 0 && g.game_frames > 100u) {
             if (links.demons_gate_mirror)
                 links.demons_gate_mirror(p);
@@ -251,7 +251,7 @@ void player_tick(UpdateCtx& c) {
                 guard_todo(g_log_once.mirror, "Demon's Gate's mirror (M6)", "seg7:0xea7");
         }
     }
-    if (g.play_mode == 0) {  // [BYTES seg7:0xefe seg7:0xf03]
+    if (player_flies(c.flight.play_mode)) {  // [BYTES seg7:0xefe seg7:0xf03]
         // Without a frame World (a test) the block's words start from 0 at each tick [DESIGN].
         PlayerTickState no_words;
         action_goal(c, links, w ? player_tick_state(*w) : no_words, p);
@@ -301,10 +301,10 @@ void ship_goal_text(UpdateCtx& c, int ship) {
     }
     // Object +0x1a != 0 or the ship is the player: always, here [BYTES seg13:0x2f81-0x2f8e]. Mode 1
     // for another ship or in Strategy mode, 0 for the player in Action mode [BYTES seg13:0x2f90-0x2fa7].
-    const int mode = g.play_mode != 0 ? 1 : 0;
+    const int mode = computer_flies(c.flight.play_mode) ? 1 : 0;
     World* w = c.host.frame_world(c.flight.pools);
     if (!w || !player_tick_links(*w).activity_text) {
-        guard_todo(g_log_once.text, "the ship activity text, the Strategy-mode command line (M8)", "seg3:0x1d0a");
+        guard_todo(g_log_once.text, "the ship activity text of the command line", "seg3:0x1d0a");
         return;
     }
     // The text before the call (lstrcpy to [bp-0xaa]), seg3:0x1d0a(100, ship, mode) into

@@ -51,6 +51,8 @@ std::string AppHost::lang(int id) { return hud::lang_text(id); }
 bool AppHost::monochrome() const { return g.depth == 1; }  // DGROUP:0x90ee
 void AppHost::log(const std::string& s) { app::log(s); }
 
+int AppHost::rand() { return g.rng.rand(); }
+
 // srand(GetCurrentTime()): the low word of the port's tick (ADR 0001 decision 5) [DESIGN].
 void AppHost::seed_rng() {
     g.rng.srand(static_cast<std::uint16_t>(app::now_tick() & 0xffff));
@@ -60,7 +62,7 @@ void AppHost::seed_rng() {
 // there is one and it is filled, takes precedence.
 bool AppHost::race() const { return slot_or(links().race, w().handover.race != 0); }
 bool AppHost::inner_demon() const { return slot_or(links().inner_demon, w().inner_demon != 0); }
-bool AppHost::autopilot() const { return slot_or(links().autopilot, false); }
+bool AppHost::autopilot() const { return slot_or(links().autopilot, w().autopilot != 0); }
 int AppHost::player() const { return slot_or(links().player, int{w().player}); }
 int AppHost::ship_pool() const { return slot_or(links().ship_pool, int{w().roles.ships}); }
 int AppHost::served_ship() const { return slot_or(links().served_ship, int{w().served_ship}); }
@@ -194,6 +196,7 @@ bool AppHost::cell(int p, int r, CellInputs& out) const {
     out.obj.gap = o.gap;
     out.obj.src_y = o.src_y;
     out.obj.race_status = o.race_status;
+    out.motion = cell_motion(o);
     if (p == 0 && r < world::kIconRecords) {
         const world::IconRecord& ic = w().icons[static_cast<std::size_t>(r)];
         out.icon.effect_countdown = ic.effect_countdown;

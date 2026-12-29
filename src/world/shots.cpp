@@ -314,7 +314,7 @@ void note_firing(ShotCtx& c, const GunFire& gun, int ship, ShipRecord& S, const 
     S.last_shot_frame.set(frame);
     set_ship_d(S, pw::kGuessX, static_cast<std::uint16_t>(O.x) | (static_cast<std::uint32_t>(static_cast<std::uint16_t>(O.y)) << 16));
     S.guess_time.set(g.now);
-    if (ship == g.player && g.play_mode != 0) c.h.player_sprite();  // seg7:0x1208
+    if (ship == g.player && computer_flies(w.play_mode)) c.h.player_sprite();  // seg7:0x1208
 }
 
 // The slot's start: the trail, the head at the ship, the owner and the barrels
@@ -445,7 +445,7 @@ void fire(ShotCtx& c, int ship) {
     // Off screen, a goal outside pools 0, 9 and the ships [BYTES seg11:0x4e93-0x4eb4]
     if (O.on_screen == 0 && S.goal_pool != 0 && S.goal_pool != 9 && S.goal_pool != ships) return;
     // The aim test: not for the player in action mode [BYTES seg11:0x4eb8-0x4fe2]
-    if (!(ship == g.player && g.play_mode == 0) && !aim_and_brake(c, gun, ship, S, O)) return;
+    if (!(ship == g.player && player_flies(w.play_mode)) && !aim_and_brake(c, gun, ship, S, O)) return;
     if (ship == g.player) w.player_fired_time = g.now;  // DGROUP:0x8e28, World::player_fired_time [BYTES seg11:0x4fed-0x4ff1]
     scan_slots(gun, ship);
     if (!(gun.free_count >= 2 || gun.player_owned != 0 || ship == g.player)) return;  // [BYTES seg11:0x503f-0x5053]
@@ -898,7 +898,7 @@ void settle_goals(ShotCtx& c, ShotImpact& hit, int pool, int rec) {
                 said = true;
             }
             if (said) {  // [BYTES seg8:0x77ff-0x7820]
-                if (g.play_mode == 0 || !(hit.orr == g.player || g.player_game != 0)) S.order = 0;
+                if (player_flies(w.play_mode) || !(hit.orr == g.player || g.player_game != 0)) S.order = 0;
                 hit.flag = 1;
             }
         }

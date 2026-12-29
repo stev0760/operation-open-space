@@ -191,7 +191,7 @@ void turn_input(FlightCtx& c) {
     WaveGlobals& g = c.g;
     if (g.arrow_keys_turn == 0) return;
     if (g.wave_kind == 6 && g.race_started == 0) return;
-    if (g.play_mode != 0) return;
+    if (computer_flies(c.play_mode)) return;
     ShipRecord& s = c.ships[static_cast<std::size_t>(g.player)];
     if (s.no_turn != 0) return;
     if (!(s.lockout.get() < g.now)) return;  // jb seg11:0x5971: lock-out before now
@@ -329,7 +329,7 @@ void thrust(FlightCtx& c, std::int16_t mode, int ship) {
         }
     }
     // The OverThruster [BYTES seg11:0x6446-0x65e2].
-    const std::uint16_t ctrl = g.play_mode != 0 ? 0 : c.keys.async(kVkControl);
+    const std::uint16_t ctrl = computer_flies(c.play_mode) ? 0 : c.keys.async(kVkControl);
     if (ship == g.player && g.joy_overthrust != 0) g.overthrust_requested = 1;
     if (s.overthrust_cool < 4) {
         const bool ctrl_hit = (ctrl & 0x8000) != 0 && ship == g.player;
@@ -344,9 +344,9 @@ void thrust(FlightCtx& c, std::int16_t mode, int ship) {
                 g.burst_pool = g.ship_pool;
                 g.burst_rec = static_cast<std::int16_t>(ship);
                 g.burst_count = 0;
-                if (g.play_mode != 0 && g.play_mode != 2 && ship == g.player && s.est_app == 5 &&
+                if (computer_flies(c.play_mode) && c.play_mode != PlayMode::kVirusedAction && ship == g.player && s.est_app == 5 &&
                     s.est_pool == 8) {
-                    c.host.command_mode_line();  // seg11:0x6544-0x65a2 [OPEN]
+                    c.host.command_mode_line();  // seg11:0x6544-0x65a2
                 }
                 if (s.overthrust_cool != 0 && !c.action_player(ship))
                     s.overthrust_cool = 0x1c;
@@ -452,13 +452,13 @@ void thrust_step(FlightCtx& c, std::int16_t mode, int ship) {
     }
     // Brake or thrust [BYTES seg11:0x5f7a-0x600b]
     const bool down = c.keys.test(kVkDown, kMaskDownOrPressed);
-    if ((down && g.play_mode == 0 && ship == g.player && go) || (mode == 5 && go)) {
+    if ((down && player_flies(c.play_mode) && ship == g.player && go) || (mode == 5 && go)) {
         brake(c, ship);
         escort_slowdown(c, ship);  // jmp seg11:0x62ed [BYTES seg11:0x5faf]
         return;
     }
     const bool up = c.keys.test(kVkUp, kMaskDownOrPressed) || g.joy_thrust != 0;
-    if (up && g.play_mode == 0 && mode == 4 && go && !no_thrust) {
+    if (up && player_flies(c.play_mode) && mode == 4 && go && !no_thrust) {
         thrust(c, mode, ship);
         escort_slowdown(c, ship);  // jmp seg11:0x62ed [BYTES seg11:0x5fe6]
         return;
@@ -487,7 +487,7 @@ void thrust_step(FlightCtx& c, std::int16_t mode, int ship) {
             dv.dx = sub16(0, idiv16(mul16(d, o.vx), m4));
             dv.dy = sub16(0, idiv16(mul16(o.vy, d), m4));
         }
-    } else if (g.braking != 0 && ship == g.player && g.play_mode == 0) {
+    } else if (g.braking != 0 && c.action_player(ship)) {
         if (m != 0) {
             const std::int16_t c0 = sub16(sub16(sub16(idiv16(m, -60), idiv16(s.thrusting, 8)), d), 30);
             dv.dx = idiv16(mul16(c0, o.vx), m);
@@ -639,7 +639,7 @@ void tumble_ship(FlightCtx& c, int i, ObjectRecord& o, ShipRecord& s) {
         s.tumbling = 0;
         o.angle = 0;
     } else if (g.wave_kind == 6) {
-        if (g.play_mode == 0 && i == g.player)
+        if (c.action_player(i))
             c.host.seg4_277a();
         else
             c.host.seg4_144c(i, 0);

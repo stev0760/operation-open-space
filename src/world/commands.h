@@ -21,6 +21,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 #include "world/collide.h"
@@ -70,8 +71,9 @@ public:
     // seg13:0x2714(a, b, dt, ds, prop, kind), cdecl: the default is relations.h attitude_change
     // with the program's attitude_links().
     virtual void attitude_change(World& w, int a, int b, int dt, int ds, int prop, int kind);
-    // seg3:0x33b4(n), the Strategy player's order notice (M8).
-    virtual void order_notice(int n);
+    // seg3:0x1542(0, pool, rec, buf, 0): the object's name without an article or capitals, for the
+    // order notice.
+    virtual std::string object_name(int pool, int rec);
     // The pool-2 defender table DGROUP:0x52ec + 0x24·k; the default is the World's
     // defenders.h defender_table() (a test passes its own).
     virtual DefenderTable* defenders(World& w);
@@ -107,6 +109,16 @@ void arrest_command(CommandCtx& c, int s);                     // seg13:0x4ac4 (
 // The request record (s4-commands.md 1.11).
 void request_answered(CommandCtx& c);                          // seg13:0xa5c2
 void request_reply(CommandCtx& c);                             // seg13:0xa65a (seg4:0x681)
+// seg3:0x33b4(n), cdecl [BYTES seg3:0x33b4-0x3496]: the notice on the command line when an order of
+// the Command-mode player has found the ship that takes it. The number is the argument the original
+// passes; any other number would write nothing.
+enum class OrderNotice : std::uint8_t {
+    kHelp = 1,     // 1405 "Requesting Assistence. I'm In Trouble."
+    kAttack = 2,   // 1404 "Requesting Attack On %s." with the name of the player's own order object
+    kDuel = 3,     // the number itself as the string id: see the body
+    kCapture = 9,  // the same
+};
+void order_notice(CommandCtx& c, OrderNotice n);
 // The Strategy keys (each returns at once while DGROUP:0x9134 = 0).
 void strategy_attack(CommandCtx& c);                           // seg13:0xa186 (A)
 void strategy_capture(CommandCtx& c);                          // seg13:0xa234 (C)
@@ -121,6 +133,8 @@ void strategy_needs(CommandCtx& c);                            // seg13:0xa568 (
 // and runs f in it; unbound, every entry point logs once and does nothing [DESIGN].
 struct CommandLinks {
     std::function<void(const std::function<void(CommandCtx&)>& f)> with_ctx;
+    // CommandHost::object_name for the program (hud/activity.h object_name); empty: no name.
+    std::function<std::string(int pool, int rec)> object_name;
 };
 CommandLinks& command_links(World& w);
 

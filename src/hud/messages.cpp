@@ -71,6 +71,7 @@ bool message_code_ported(int code) {
     case 0x17: case 0x1f: case 0x3c: case 0x3f: case 0x58: case 0x66: case 0x67: case 0x68: case 0x69:
     case 0x6a: case 0x6b: case 0x6c: case 0x6d: case 0x71: case 0xa4: case 0xb4: case 0xb5: case 0xb7:
     case 0xb8: case 0xbf:
+    case 0xa5: case 0xa6: case 0xa7: case 0xa8: case 0xa9: case 0xaa: case 0xab: case 0xac: case 0xad:
         // clang-format on
         // The orders', the revenge's and the Enforcers' codes (world/pilot_orders.h)
         // clang-format off
@@ -485,6 +486,21 @@ bool pilot_message(const MessageCase& m) {
     case 0xa4:  // seg3:0x1299: seg10:0x744c(0x30), 1427 "Are You Alright? You Seem To Have Lost Your Mind!"
         m.h.sound(0x30);
         m.format2(0x593, {});
+        break;
+    // A helper's line to the player (world/pilot_think.h announce_help): 1900 "You Look To Be In
+    // Trouble. I'm Coming To Help Out." ... 1908 "Lets Finish Him Off And Split His Booty!", no sound
+    // [BYTES seg3:0x12a9-0x12bc] [BYTES ENG_LANG.DLL STRING 119] ids 1900-1903 [BYTES ENG_LANG.DLL
+    // STRING 120] ids 1904-1908.
+    case 0xa5:
+    case 0xa6:
+    case 0xa7:
+    case 0xa8:
+    case 0xa9:
+    case 0xaa:
+    case 0xab:
+    case 0xac:
+    case 0xad:
+        m.format2(m.code + 0x6c7, {});
         break;
     case 0xae:  // seg3:0x12cd: 1940 "Hey! I Have An Outstanding Warrant For Your Arrest!", the warrant
         // (law.h warrant_check) [BYTES seg3:0x14b0 seg3:0x12cd-0x12d2]

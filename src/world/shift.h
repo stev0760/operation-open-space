@@ -12,6 +12,8 @@
 #include <memory>
 #include <string>
 
+#include "world/play_mode.h"
+
 namespace is::world {
 
 class World;
@@ -26,7 +28,7 @@ struct ShiftWords {
     // DGROUP:0x9378, the PlayMode the pan restores on arrival (seg8:0x148): written by the
     // placement's tail (seg9:0x698a, = PlayMode) and the F12 toggle (seg11:0x6db7); no other
     // writer [BYTES seg9:0x6987-0x698a seg11:0x6db4-0x6db7 seg8:0x148].
-    std::int16_t saved_mode = 0;
+    PlayMode saved_mode = PlayMode::kAction;
 };
 // The World's shift words.
 ShiftWords& shift_words(World& w);
@@ -83,7 +85,7 @@ void shift_key_up(World& w);
 //  - DGROUP:0x1e84 = DGROUP:0x1e80 = 0, PlayMode = 1, DGROUP:0x6b50 = p's object (x, y) when
 //    DGROUP:0x951a was 0, DGROUP:0x951a = 1, seg11:0x3cc2(s, 1), seg11:0xae94, seg11:0x2f8c; 1
 //    [BYTES seg11:0xb045-0xb090].
-// `frame` (nullable) is the frame's copy of the words (WaveGlobals player, play_mode, autopilot),
+// `frame` (nullable) is the frame's copy of the words (WaveGlobals player, autopilot),
 // written with the World's so the frame's sync_out keeps them [DESIGN].
 std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals* frame = nullptr);
 

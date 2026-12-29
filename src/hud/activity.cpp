@@ -1,16 +1,20 @@
 // The activity text and the object names (activity.h).
 #include "hud/activity.h"
 
+#include "base/arith16.h"
 #include "base/ascii.h"
 #include "base/guard.h"
 #include "base/text.h"
 #include "briefing/lang_format.h"
 #include "hud/messages.h"
 #include "hud/target.h"
+#include "world/command_line.h"
+#include "world/effects.h"
 #include "world/hazard_blocks.h"
 #include "world/pilot.h"
 #include "world/relations.h"
 #include "world/roster.h"
+#include "world/roster_build.h"
 #include "world/world.h"
 
 namespace is::hud {
@@ -227,8 +231,7 @@ void store_lines(ActivityState& st, int mode, std::string l1, std::string l2) {
     switch (mode) {  // seg3:0x3313-0x3322
     case 0:
     case 1:  // seg3:0x32e4-0x330c
-        st.command_line = l1;
-        if (mode == 1) st.command_line += " " + l2;
+        st.command_line = world::held_command_line(mode == 1 ? l1 + " " + l2 : l1);
         break;
     case 2:  // seg3:0x3270-0x32a7
         st.message_text = l1 + " " + l2;
@@ -255,7 +258,7 @@ struct ActivityDraft {
     world::ShipRecord& ship = w.ships[static_cast<std::size_t>(ship_index)];
     const int player = w.player;
     const bool player_game = w.player_game != 0;  // DGROUP:0x95bc
-    const int play_mode = w.play_mode;            // DGROUP:0x9134
+    const world::PlayMode play_mode = w.play_mode;  // DGROUP:0x9134
     const std::uint32_t now = h.now();            // DGROUP:0x1e50
     const int goal_pool = ship_w(ship, world::pw::kGoalPool);  // [bp-4]
     const int goal_rec = ship_w(ship, world::pw::kGoalRec);    // [bp-6]
@@ -290,7 +293,7 @@ std::vector<briefing::FArg> join_args(std::vector<briefing::FArg> x, const std::
 
 // The goal's name and the line's prefix [BYTES seg3:0x1d19-0x1dd5].
 void name_goal(ActivityDraft& t) {
-    if (t.goal_pool == 14 && t.goal_rec == t.viewer && (t.ship_index != t.player || t.play_mode == 0 || !t.player_game))
+    if (t.goal_pool == 14 && t.goal_rec == t.viewer && (t.ship_index != t.player || world::player_flies(t.play_mode) || !t.player_game))
         t.load(0x1c8, t.name);  // 456 "You."
     else
         t.name = object_name(t.w, t.h, 1, t.goal_pool, t.goal_rec, 5, t.name);
@@ -354,6 +357,109 @@ void give_up_attack(ActivityDraft& t) {
     }
 }
 
+// ---- The duel commentary: what the watched ship says in the watch window while it fights the
+// player on its own account, strings 1710 ... 1747 [BYTES seg3:0x22d7-0x269b] (docs/re/teams.md). A
+// Pirate that robs the player, a ship that takes its revenge and an accepted challenge reach it
+// outside duel waves. The strings' first '.' ends line 1 (store_lines).
+
+// The means of the opponents' engine and fight bytes (+0x13e + the viewer), over the ships in play
+// whose order is against the viewer.
+struct DuelMeans {
+    std::int16_t engine = 0;  // [bp-0x112]
+    std::int16_t fight = 0;   // [bp-0x114]
+};
+
+DuelMeans duel_means(const ActivityDraft& t) {  // [BYTES seg3:0x22d7-0x2382]
+    std::int16_t engine = 0, fight = 0, count = 0;
+    for (int k = 0; k <= t.w.last_ship && k < world::kShipCount; ++k) {
+        if (k == t.viewer || obj_state(t.w, world::kPoolShips, k) != 0) continue;
+        const world::ShipRecord& K = t.w.ships[static_cast<std::size_t>(k)];
+        if (ship_w(K, world::pw::kOrderPool) != 14 || ship_w(K, world::pw::kOrderRec) != t.viewer) continue;
+        const int weight = k == t.ship_index ? 2 : 1;  // the watched ship counts twice
+        for (int i = 0; i < weight; ++i) {
+            engine = add16(engine, K.engine_health);
+            fight = add16(fight, ship_sb(K, world::pw::kFight0 + t.viewer));
+            count = add16(count, 1);
+        }
+        // Another opponent that is dead replaces the sum so far; the ships after it add to it again.
+        if (k != t.ship_index && K.alive == 0) engine = -100;
+    }
+    if (count == 0) count = 1;
+    return {idiv16(engine, count), idiv16(fight, count)};
+}
+
+// The watched ship's attitude to its enemies, byte +0x5e, below 2: the fiercer of two lines.
+bool fierce(const ActivityDraft& t) { return ship_sb(t.ship, world::pw::kClass) < 2; }
+
+// The viewer is dead [BYTES seg3:0x23e1-0x2485].
+int duel_won_line(const ActivityDraft& t) {
+    const world::PodRecord& pack = world::effect_state(t.w).pods[0];  // DGROUP:0x8560
+    if (t.viewer == pack.rec && pack.resources <= 0) return 1745;     // "What? No Icons?"
+    if (ship_sb(t.ship, world::pw::kClass) == 3) return 1744;
+    if (world::ship_team(t.w, t.ship_index) == world::kTeamPirates) return 1743;
+    if (t.ship.engine_health > 65) return 1746;
+    if (ship_sb(t.ship, world::pw::kClass) == 0) return 1747;
+    if (ship_sb(t.ship, world::pw::kAllies) < 2) return 1740;
+    if ((t.w.duel_challenger & 0xff) != 0xff) return 1741;            // byte DGROUP:0x93b6
+    return (t.w.wave & 1) != 0 ? 1739 : 1742;
+}
+
+// Both live [BYTES seg3:0x2488-0x269b]: by the engines and by the damage the player dealt and took
+// in the fights of the wave, the low words of DGROUP:0x8e00 and DGROUP:0x8e04.
+int duel_fight_line(const ActivityDraft& t, const DuelMeans& mean) {
+    const world::ContactWords& tally = world::contact_words(t.w);
+    const std::int16_t dealt = to_i16(tally.damage_dealt);
+    const std::int16_t taken = to_i16(tally.damage_taken);
+    const std::int16_t engine = t.w.ships[static_cast<std::size_t>(t.viewer)].engine_health;
+    const std::int16_t dealt3 = mul16(dealt, 3);
+    if (quarter16(mul16(engine, 3)) < mean.engine) {  // the opponents stand better
+        if (taken > dealt) {
+            if (mean.fight > 2 && taken > 80) return fierce(t) ? 1710 : 1711;
+            if (dealt > 120 && mean.fight < -2 && t.w.frames > 900u) return 1712;
+            return fierce(t) ? 1713 : 1714;
+        }
+        if (idiv16(dealt3, 5) < taken) {
+            if (mean.fight > 1) return fierce(t) ? 1715 : 1716;
+            if (mean.fight < -2) return 1717;
+            return fierce(t) ? 1719 : 1718;
+        }
+        if (engine < mean.engine) return 1720;
+        if (mean.fight > 2) return fierce(t) ? 1715 : 1716;
+        return 1721;
+    }
+    if (quarter16(dealt3) < taken && half16(engine) < mean.engine) {
+        if (mean.fight > 1) return fierce(t) ? 1722 : 1716;
+        if (mean.fight < -2) return 1717;
+        return fierce(t) ? 1723 : 1724;
+    }
+    if (idiv16(dealt, 3) > taken) {
+        if (fierce(t)) return 1725;
+        // The original tests the fierce side once more here, for 1726, which no ship can say [BYTES
+        // seg3:0x262d-0x2639].
+        return mean.fight < -2 && mean.engine < 35 ? 1727 : 1728;
+    }
+    if (mean.fight > 1) return fierce(t) ? 1730 : 1731;
+    if (mean.fight < -2 && mean.engine < 30) return fierce(t) ? 1729 : 1727;
+    return 1732;
+}
+
+// The string of line 2 [BYTES seg3:0x2386-0x23dd].
+int duel_line(const ActivityDraft& t) {
+    const DuelMeans mean = duel_means(t);
+    const world::ContactWords& tally = world::contact_words(t.w);
+    if (tally.hits_taken < 3 && tally.hits_dealt < 3) return 1735;  // DGROUP:0x9682, DGROUP:0x9680
+    if (mean.engine < 0) return ship_sb(t.ship, world::pw::kAllies) < 2 ? 1736 : 1738;
+    if (t.ship.alive == 0) return 1737;
+    // The player that watches itself is viewer 100: ship record 100 lies past the eight, reads 0 and
+    // so counts as dead [DESIGN ADR 0016 decision 2] [BYTES seg13:0x51a4-0x51c4 seg3:0x23d3].
+    if (t.viewer < 0 || t.viewer >= world::kShipCount) {
+        base::guard_todo_site("the duel commentary's opponent outside the eight ship records reads 0", "seg3:0x23d3");
+        return duel_won_line(t);
+    }
+    if (t.w.ships[static_cast<std::size_t>(t.viewer)].alive == 0) return duel_won_line(t);
+    return duel_fight_line(t, mean);
+}
+
 // Why the ship attacks, by its order, its reaction and the goal's pool.
 void attack_reason(ActivityDraft& t) {
     if (t.reaction == 0x0d) {  // seg3:0x225e-0x2280
@@ -371,8 +477,7 @@ void attack_reason(ActivityDraft& t) {
             else if (t.reaction == 0x15) t.reason_id = at_a ? 0x6c6 : 0x6ac;  // 1734 / 1708
             else t.reason_id = 0x1ca;  // 458
         } else {
-            // The duel commentary 1710-1747 (duels are later).
-            t.h.todo("the duel commentary of the watch (1710-1747)", "seg3:0x2390");
+            t.reason_id = duel_line(t);
         }
     } else if (t.order == 1) {  // order 1: "To Help %s."
         const int k = ship_w(t.ship, world::pw::kOrderRec);
@@ -478,7 +583,7 @@ void attack_text(ActivityDraft& t) {
 void capture_or_leave_text(ActivityDraft& t) {
     const int kind = target_kind(t.goal_pool, t.goal_rec);
     if (kind == 0) {
-        if (object_or_zero(t.w, t.goal_pool, t.goal_rec).capturable == 0 && (t.ship_index != t.player || t.play_mode > 1)) {
+        if (object_or_zero(t.w, t.goal_pool, t.goal_rec).capturable == 0 && (t.ship_index != t.player || world::is_virused(t.play_mode))) {
             t.load(0x6a4, t.verb);  // 1700
             t.reason_id = 0x6a5;    // 1701
         } else {
@@ -533,7 +638,7 @@ void capture_or_leave_text(ActivityDraft& t) {
 
 // Goal activity 3, the approach [BYTES seg3:0x2bd3-0x2f4d].
 void approach_text(ActivityDraft& t) {
-    if (t.goal_pool != 14 || (t.play_mode == 1 && t.player_game && t.ship_index == t.player && t.order != 5)) {
+    if (t.goal_pool != 14 || (t.play_mode == world::PlayMode::kCommand && t.player_game && t.ship_index == t.player && t.order != 5)) {
         if (t.order == 7 || (t.ship_index == t.player && t.goal_pool == 8 && t.goal_rec == 0)) {
             t.load(0x1d6, t.verb);  // 470 "Just Wandering."
             if (t.goal_pool == 0) {
@@ -558,13 +663,13 @@ void approach_text(ActivityDraft& t) {
         t.reason_id = 0x1d5;    // 469
     } else {
         t.verb = t.format(0x1d0, {briefing::FArg(t.name)});  // 464 "Sticking Near %s"
-        const bool not_strategy_self = t.play_mode == 0 || t.ship_index != t.player || !t.player_game;
+        const bool not_strategy_self = world::player_flies(t.play_mode) || t.ship_index != t.player || !t.player_game;
         if (t.goal_rec == t.viewer && not_strategy_self) t.load(0x1c8, t.name);  // 456
         else if (not_strategy_self) t.load(0x1cf, t.name);  // 463 "Him."
         if (t.order == 5) {
             if (!t.player_game || t.ship_index != t.player) {
                 t.reason_id = ship_w(t.ship, world::pw::kOrderBy) == t.ship_index ? 0x28e2 : 0x28e1;  // 10466 / 10465
-            } else if (t.play_mode != 0) {
+            } else if (world::computer_flies(t.play_mode)) {
                 t.verb = t.format(0x594, {briefing::FArg(t.name)});  // 1428 "Defending %s"
             } else {
                 t.load(0x127, t.verb);  // 295, unformatted (seg3:0x1e99 into [bp-0x98])
@@ -622,7 +727,7 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
     if (s == w.served_ship && w.amb_state >= 0 && w.amb_state < 9) {
         ambulance_text(t);
     } else if (w.kind == 6 && world::ship_team(w, s) != 7) {
-        // 3. Race waves: the race block is not ported; the lines stay empty.
+        // 3. Race waves: the race block is not ported, and both parts of the text stay empty [OPEN M6].
         h.todo("the race activity text (1079-1089 and the time gap)", "seg3:0x1eec");
         t.verb.clear();
         t.reason.clear();

@@ -31,7 +31,6 @@ constexpr int kSteamHit = 2;
 constexpr std::int8_t kHeatMax = 9;   // a FIREBALL partner's heat cap [BYTES seg12:0x3dde]
 constexpr std::int16_t kFireBallMass = 0x78;  // a FIREBALL's `mass` [BYTES seg12:0x3dc9]
 constexpr std::int16_t kSnowBallMass = 0xc8;  // a SNOWBALL's `mass` [BYTES seg12:0x3e1d]
-constexpr std::int16_t kRaceWave = 6;          // DGROUP:0x9320 of a race [BYTES seg12:0x647c]
 constexpr std::uint32_t kRetargetMs = 1000;    // [BYTES seg12:0x6468]
 constexpr std::uint32_t kFireWindow = 8, kRaceFireWindow = 3;  // frames [BYTES seg12:0x6496 seg12:0x648a]
 

@@ -93,9 +93,19 @@ public:
         // seg16:0x3468(i, 3)'s seg14:0x11a8 and DGROUP:0x3a38 + 2i on the program's sheet side
         // (world/player_sheet.h).
         // Inside seg14:0x0's loop the RosterHost's purchases() builds the sheet right after the
-        // pass (ship_entry.h ship_sheet_build), so the pass builds nothing.
+        // pass (ship_entry.h ship_sheet_build). The pass gets what seg14:0x11a8 leaves the ship with,
+        // two whole wings, because it reads them next: for the roster record and for the guns [BYTES
+        // seg14:0x13eb seg14:0x13ef seg16:0x366c-0x3692].
         on_build_sheet = [](int ship) {
-            if (!roster_building()) world::build_sheet_program(world::current(), ship);
+            world::World& wd = world::current();
+            if (!roster_building()) return world::build_sheet_program(wd, ship);
+            if (ship < 0 || ship >= world::kShipCount) {  // [DESIGN ADR 0016 decision 2]
+                static base::LogOnce once;
+                base::guard_todo(once, "the wings of a ship outside the eight", "seg14:0x13eb");
+                return;
+            }
+            wd.ship(ship).wing0 = 1;
+            wd.ship(ship).wing1 = 1;
         };
         on_sheet_dc = [](int ship) { return world::sheet_dc_program(world::current(), ship); };
         // PostMessage(DGROUP:0xa7e / 0xa7c, WM_PAINT): the IS_INFO panels due (ADR 0013 decision 4).

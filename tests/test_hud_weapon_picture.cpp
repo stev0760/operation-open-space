@@ -141,23 +141,23 @@ TEST_CASE("hud weapons: seg11:0xadf0 Tab and seg11:0xae94") {
     // core-0002: +0xb9 = 8, +0xcb = 2 at the wave start; Tab twice changes nothing visible
     std::array<int, 12> wb{0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     const auto byte = [&wb](int j) { return j >= 0 && j < 12 ? wb[static_cast<std::size_t>(j)] : 0; };
-    TabSelection s = tab_select(1, 2, byte, 0);
+    TabSelection s = tab_select(1, 2, byte, is::world::PlayMode::kAction);
     CHECK(s.slot == 1);  // 2, then weapon 0 skipped to 3, past +0xcb: Action mode wraps to 1
     CHECK(s.tab_slot == 1);
     CHECK(!s.clear_charge);
-    s = tab_select(1, 2, byte, 1);
+    s = tab_select(1, 2, byte, is::world::PlayMode::kCommand);
     CHECK(s.slot == 0);  // Strategy mode wraps to 0
-    s = tab_select(1, 1, byte, 0);
+    s = tab_select(1, 1, byte, is::world::PlayMode::kAction);
     CHECK(s.slot == 0);  // one slot or fewer
     CHECK(s.tab_slot == 1);
     // three slots: 1 -> 2 -> wrap; a weapon-0 slot skipped once
     wb = {0, 8, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0};
-    CHECK(tab_select(1, 4, byte, 0).slot == 2);
-    s = tab_select(2, 4, byte, 0);
+    CHECK(tab_select(1, 4, byte, is::world::PlayMode::kAction).slot == 2);
+    s = tab_select(2, 4, byte, is::world::PlayMode::kAction);
     CHECK(s.slot == 3);
     CHECK(s.clear_charge);  // leaving weapon 3 (LIGHTNING)
     wb = {0, 8, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0};
-    CHECK(tab_select(1, 4, byte, 0).slot == 3);
+    CHECK(tab_select(1, 4, byte, is::world::PlayMode::kAction).slot == 3);
     CHECK(wave_start_slot(0, 2, 0) == 1);
     CHECK(wave_start_slot(0, 1, 0) == 0);
     CHECK(wave_start_slot(3, 2, 1) == 3);  // DGROUP:0x92e4 != 0
@@ -173,11 +173,11 @@ TEST_CASE("hud weapons: the weapon keys of seg11:0x6b64") {
     CHECK(weapon_key(0x100, 'T', s) == WeaponKey::kNone);
     s.weapon = 13;
     CHECK(weapon_key(0x100, 'Z', s) == WeaponKey::kFire);  // the WILDCARD
-    s.play_mode = 1;
+    s.play_mode = is::world::PlayMode::kCommand;
     CHECK(weapon_key(0x100, 'Z', s) == WeaponKey::kIgnored);
     CHECK(weapon_key(0x101, 'Z', s) == WeaponKey::kIgnored);
     CHECK(weapon_key(0x100, 0x09, s) == WeaponKey::kTab);  // no PlayMode test
-    s.play_mode = 0;
+    s.play_mode = is::world::PlayMode::kAction;
     s.gated = true;
     CHECK(weapon_key(0x101, 'Z', s) == WeaponKey::kIgnored);
     CHECK(weapon_key(0x100, 0x09, s) == WeaponKey::kIgnored);

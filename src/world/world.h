@@ -23,6 +23,7 @@
 #include "world/hazard_guns.h"
 #include "world/hazard_images.h"
 #include "world/pilot.h"
+#include "world/play_mode.h"
 #include "world/rating.h"
 #include "world/records.h"
 
@@ -132,6 +133,7 @@ struct IconRecord {
     std::uint32_t burn_until = 0;
 };
 constexpr int kIconRecords = 8;  // pool 0 holds 8 records [BYTES seg9:0x24b5]
+constexpr std::int16_t kRaceWave = 6;  // World::kind of a race
 
 // One 32x32 cell of the icon strip DGROUP:0x3a02 at (38·s + 6, 6) [BYTES seg9:0x1d2].
 struct IconSlot {
@@ -348,7 +350,10 @@ public:
     std::int16_t small_rocks_aliased = 0;  // DGROUP:0x740: 1 once the Size rescale gave the
                                   // small-rock slots 8 and 9 the big rocks' unscaled images, so their
                                   // gap differs (globals.md, shell.md)
-    std::int16_t play_mode = 0;   // DGROUP:0x9134 PlayMode
+    // DGROUP:0x9134 PlayMode, the word's one home. It lasts from wave to wave: New Game's INI value
+    // [BYTES seg10:0x847d] or the saved game's [BYTES seg6:0x972d], then what F12, a race, Demon's
+    // Gate, a virus and a shift make of it (play_mode.h).
+    PlayMode play_mode = PlayMode::kAction;
     std::int16_t player_game = 1; // DGROUP:0x95bc
     std::int16_t restored = 0;    // DGROUP:0x92e4
     // The placement's test at seg9:0x6951 (wave 1 or DGROUP:0x92e4 != 0) for its seg11:0xae94
@@ -493,9 +498,8 @@ public:
     // the array hit_stamp below), pool (byte DGROUP:0x938a + k) and record (byte DGROUP:0x9392 + k);
     // entry 0 is the newest [BYTES seg8:0x820f seg8:0x8240 seg8:0x8246 seg8:0x824c].
     std::array<std::uint8_t, 8> hit_pool{}, hit_rec{};
-    // DGROUP:0x5c0 (now + 1200) and DGROUP:0x58c = 1 of a vanished target ship (seg7:0x186a);
-    // DGROUP:0x8630, the message buffer string 1422 goes to [BYTES seg7:0x186a seg7:0x187e].
-    std::uint32_t w05c0 = 0;
+    // DGROUP:0x58c, 1 when the command line has to be drawn again, and DGROUP:0x8630, its text
+    // (command_line.h).
     std::int16_t command_line_changed = 0;
     std::string command_line;
     // The words of pool 6 that the vanish's end resets, DGROUP:0x66e4 / 0x66ec + 0x1c·rec, are the

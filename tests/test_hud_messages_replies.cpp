@@ -56,6 +56,15 @@ const std::map<int, std::string> kStrings = {
     {1856, "Why Would You Want That? I Happen To Like Him."},
     {1858, "We Don't Work That Way, We Are Pacifists."},
     {1874, "Try That Command When There's Someone Around."},
+    {1900, "You Look To Be In Trouble. I'm Coming To Help Out."},
+    {1901, "Let Me Help Get That Rubble Out Of Here."},
+    {1902, "Here's The Plan: I'll Shoot, You Divert The Lightning."},
+    {1903, "Should We Be Doing This? We Could Get In Trouble."},
+    {1904, "This Icon Is Just A Bunch Of Rubbish Now."},
+    {1905, "There's A Tricky Target. Lets See Who Can Hit Him."},
+    {1906, "I'd Like To Have A Piece Of Him Too. Need An Ally?"},
+    {1907, "I'm Torn. I Guess I'll Take Your Side In This Fight."},
+    {1908, "Lets Finish Him Off And Split His Booty!"},
     {1948, "You're Gonna Get It When I Get %D!"},
     {2000, "I Don't Accept. I'm Here To Help %D."},
     {3019, "Can you help me attack this Virus?"},
@@ -195,6 +204,26 @@ TEST_CASE("seg3:0x6ec: the refusals and acceptances of the commands (strings and
         CAPTURE(c.code);
         CHECK(show(h, c.code) == c.text);
         CHECK(h.sounds == c.snd);
+    }
+}
+
+TEST_CASE("seg3:0x6ec: a helper's lines, codes 0xa5 ... 0xad, without a sound [BYTES seg3:0x12a9-0x12bc]") {
+    const std::vector<std::string> lines = {
+        "YOU LOOK TO BE IN TROUBLE. I'M COMING TO HELP OUT.",
+        "LET ME HELP GET THAT RUBBLE OUT OF HERE.",
+        "HERE'S THE PLAN: I'LL SHOOT, YOU DIVERT THE LIGHTNING.",
+        "SHOULD WE BE DOING THIS? WE COULD GET IN TROUBLE.",
+        "THIS ICON IS JUST A BUNCH OF RUBBISH NOW.",
+        "THERE'S A TRICKY TARGET. LETS SEE WHO CAN HIT HIM.",
+        "I'D LIKE TO HAVE A PIECE OF HIM TOO. NEED AN ALLY?",
+        "I'M TORN. I GUESS I'LL TAKE YOUR SIDE IN THIS FIGHT.",
+        "LETS FINISH HIM OFF AND SPLIT HIS BOOTY!",
+    };
+    for (std::size_t k = 0; k < lines.size(); ++k) {
+        ReplyHost h;
+        CAPTURE(k);
+        CHECK(show(h, 0xa5 + static_cast<int>(k)) == lines[k]);
+        CHECK(h.sounds.empty());
     }
 }
 

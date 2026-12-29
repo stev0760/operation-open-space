@@ -358,7 +358,7 @@ TEST_CASE("cheats: other key-ups are the router's, not the cheat switch's") {
     KeyState ks;
     cheat_state(w).cheat_mode = 1;
     Acts a;
-    for (std::uint16_t vk : std::vector<std::uint16_t>{0x0d, 0x1b, 'P', 'Z', 0x14, 0x7b, 0x30, 0x3a, 0x71, 0x79})
+    for (std::uint16_t vk : std::vector<std::uint16_t>{0x0d, 0x1b, 'P', 'Z', 0x14, 0x30, 0x3a, 0x71, 0x79})
         CHECK(key_message(w, kWmKeyUp, vk, g, 0, 0, false, false, ks, a) == KeyResult::kNotMine);
     // A locked-out player does not make them the switch's either.
     CHECK(key_message(w, kWmKeyUp, 0x0d, g, 5000, 1, false, false, ks, a) == KeyResult::kNotMine);
@@ -412,7 +412,8 @@ TEST_CASE("cheats: DGROUP:0x1048 is 1 in the image and F9's 0 stops the 10 s def
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{pools, ships, g, keys, host, rng}, f, view, host, joy, jb};
+    const PlayMode play_mode = PlayMode::kAction;
+    UpdateCtx c{FlightCtx{pools, ships, g, keys, host, rng, play_mode}, f, view, host, joy, jb};
     g.now = 50000;
     view.play_w = 1024;
     view.play_h = 683;
@@ -450,7 +451,7 @@ TEST_CASE("cheats: the 10 s defender block tests pool 2's allocated count DGROUP
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     g.now = 50000;
     view.play_w = 1024;
     view.play_h = 683;

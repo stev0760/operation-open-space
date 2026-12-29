@@ -69,6 +69,14 @@ public:
         p = mark_pool;
         r = mark_rec;
     }
+    std::string lang(int id) override {  // [BYTES ENG_LANG.DLL STRING 88]
+        switch (id) {
+        case 1400: return "A Virus";
+        case 1404: return "Requesting Attack On %s.";
+        case 1405: return "Requesting Assistence. I'm In Trouble.";
+        default: return {};  // STRING block 1 (ids 0 ... 15) does not exist
+        }
+    }
     ShipTable* ships = nullptr;
 };
 
@@ -76,14 +84,17 @@ class CHost : public CommandHost {
 public:
     std::vector<std::array<int, 2>> counts;
     std::vector<std::array<int, 6>> attitudes;
-    std::vector<int> notices;
+    std::vector<std::array<int, 2>> named;  // the objects whose names an order notice asked for
     std::vector<std::array<int, 2>> pods;
     DefenderTable table;  // a local DGROUP:0x52ec
     void seg13_4eec(World&, int s, int v) override { counts.push_back({s, v}); }
     void attitude_change(World&, int a, int b, int dt, int ds, int prop, int kind) override {
         attitudes.push_back({a, b, dt, ds, prop, kind});
     }
-    void order_notice(int n) override { notices.push_back(n); }
+    std::string object_name(int pool, int rec) override {
+        named.push_back({pool, rec});
+        return "Object " + std::to_string(pool) + "/" + std::to_string(rec);
+    }
     DefenderTable* defenders(World&) override { return &table; }
     void drop_pod(int s, int f) override { pods.push_back({s, f}); }
 };
@@ -105,7 +116,7 @@ struct Rig {
         g.player = 0;
         g.last_ship = 3;
         g.player_game = 1;  // a player game
-        g.play_mode = 0;  // Action mode
+        w.play_mode = PlayMode::kAction;  // Action mode
         g.detail = 3;
         g.gates = 1;
         w.last_ship = 3;
@@ -575,7 +586,7 @@ TEST_CASE("seg13:0x4ac4 Ctrl+Alt+S: the pod, then the first hunter without a ros
 
 TEST_CASE("The Strategy player: the request record, the answer and the deferred reply") {
     Rig r;
-    r.g.play_mode = 1;
+    r.w.play_mode = PlayMode::kCommand;
     r.host.rel[2][0] = 100;
     r.host.rel[2][1] = -500;
     r.host.rel[2][3] = -500;
@@ -614,7 +625,61 @@ TEST_CASE("The Strategy keys do nothing in Action mode [BYTES seg13:0xa186-0xa5c
     for (const auto key : {strategy_attack, strategy_capture, strategy_exit, strategy_gas, strategy_help, strategy_needs}) key(r.c);
     CHECK(r.host.msgs.empty());
     CHECK(std::memcmp(&r.w.ships, &before, sizeof before) == 0);
-    r.g.play_mode = 1;  // Strategy mode: the last of them gives the player's ship an order
+    r.w.play_mode = PlayMode::kCommand;  // Strategy mode: the last of them gives the player's ship an order
     strategy_needs(r.c);
     CHECK(r.p(0).order() == 0x0d);
+}
+
+TEST_CASE("seg3:0x33b4: the notices of the Command-mode player's requests [BYTES seg3:0x33b4-0x3496]") {
+    Rig r;
+    r.w.play_mode = PlayMode::kCommand;
+    r.w.command_line = "You Are Drifting Aimlessly.";
+    SUBCASE("help: 1405") {
+        r.host.rel[0][1] = 100;
+        CHECK(help_command(r.c, 0) == 1);
+        CHECK(r.w.command_line == "Requesting Assistence. I'm In Trouble.");
+        CHECK(r.w.command_line_changed == 1);
+    }
+    SUBCASE("in Action mode, and for a computer ship, the line stays") {
+        r.host.rel[0][1] = 100;
+        r.w.play_mode = PlayMode::kAction;
+        CHECK(help_command(r.c, 0) == 1);
+        CHECK(r.w.command_line == "You Are Drifting Aimlessly.");
+        CHECK(r.w.command_line_changed == 0);
+        Rig q;
+        q.w.play_mode = PlayMode::kCommand;
+        q.host.rel[2][1] = 100;
+        CHECK(help_command(q.c, 2) == 1);
+        CHECK(q.w.command_line_changed == 0);
+    }
+    SUBCASE("attack: 1404 with the player's own order object, not the target it asks for") {
+        // The Viper takes the attack on icon 2; the player's last order was at icon 0.
+        r.w.pools.set_in_use(0, 3);
+        r.o(0, 2).capturable = 1;
+        r.target(0, 0, 2);
+        r.host.rel[0][1] = 100;
+        r.p(0).order_pool(0);
+        r.p(0).order_rec(0);
+        CHECK(attack_command(r.c, 0) == 1);
+        CHECK(r.ch.named == std::vector<std::array<int, 2>>{{0, 0}});
+        CHECK(r.w.command_line == "Requesting Attack On Object 0/0.");
+        CHECK(r.w.command_line_changed == 1);
+    }
+    SUBCASE("attack with a virus as the order object: 1400") {
+        r.p(0).order_pool(9);
+        r.p(0).order_rec(1);
+        order_notice(r.c, OrderNotice::kAttack);
+        CHECK(r.ch.named.empty());
+        CHECK(r.w.command_line == "Requesting Attack On A Virus.");
+    }
+    SUBCASE("a duel and a capture: strings 3 and 9 do not exist, so the text is empty (ADR 0016 site)") {
+        order_notice(r.c, OrderNotice::kDuel);
+        CHECK(r.w.command_line.empty());
+        CHECK(r.w.command_line_changed == 1);
+        r.w.command_line = "old";
+        r.w.command_line_changed = 0;
+        order_notice(r.c, OrderNotice::kCapture);
+        CHECK(r.w.command_line.empty());
+        CHECK(r.w.command_line_changed == 1);
+    }
 }

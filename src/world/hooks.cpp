@@ -299,7 +299,6 @@ void read_inputs(World& w, bool new_entry) {
     // DGROUP:0x8ffe, the dissolve step of the same routine seg6:0xdaa (capture.h dissolve_step_for)
     // [BYTES seg6:0xe41 seg6:0xe4f seg6:0xe5d seg6:0xe6b-0xe78].
     w.dissolve_step = dissolve_step_for(w.detail, w.dissolve_step);
-    w.play_mode = static_cast<std::int16_t>(g.play_mode);
     w.edition = static_cast<std::int16_t>(g.edition.edition);  // DGROUP:0x920c (shell.md "Editions")
     w.plus = static_cast<std::int16_t>(g.edition.plus);      // DGROUP:0x11aa (shell/edition.h)
     w.player_game = 1;  // DGROUP:0x95bc: the port has no demo yet
@@ -440,6 +439,7 @@ void state1(shell::GameState&) {
     World& w = current();
     bolt_state(w).pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg10:0x31]
     read_inputs(w, true);
+    program_reset_game_images();  // seg10:0x522(0) and seg10:0x1fb2 [BYTES seg10:0x44-0x51]
     // seg9:0x22b4(0)'s LOADING branch: the DGROUP:0x92e2 reread of INI `Size`, which frees the
     // image table so the load's builders make every image at the new Size; without the flag the
     // wave loads at the Size in force, and a pending DGROUP:0x103c rescales it in the first frame
@@ -481,13 +481,6 @@ void briefing_entry() {
     flush_icon_plans(w);  // seg10:0x506c, seg7:0x233c(0, k, 0) and seg9:0x94ba on the new strip (world/icon_effects.h)
     bind_flight_world(&w);
     setup_state().briefed = true;
-}
-
-// The play rectangle DGROUP:0x1d30 (the stars' wrap) as seg2:0xca4 set it inside seg2:0xba4 at
-// seg9:0x5d14: the briefing's hook (src/briefing/hooks.cpp enter_briefing) computes g.clip
-// there; the World keeps its copy [BYTES seg2:0xd54 seg9:0x5d14].
-void play_region(World& w) {
-    w.play_rect = rect16(g.clip.play.left, g.clip.play.top, g.clip.play.right, g.clip.play.bottom);
 }
 
 // seg9:0x60bc after the briefing's own part.
@@ -728,7 +721,6 @@ void install_world_hooks(App& app) {
     h.enter[shell::kBriefing] = [prev_brief](shell::GameState& s) {
         briefing_entry();
         if (prev_brief) prev_brief(s);
-        play_region(current());
     };
     // seg9:0x6cc4(arg) for the Hall of Justice's phase 10, seg9:0x6cc4(1) [BYTES seg16:0x6a57-0x6ad1]
     // (wave_end.h debrief_entry_slot).

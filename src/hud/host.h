@@ -53,6 +53,8 @@ public:
     virtual void log(const std::string&) {}
     // srand(GetCurrentTime()) of seg11:0xafe [BYTES seg11:0xb22 seg11:0xb28] (rng.md "Seeds").
     virtual void seed_rng() {}
+    // seg5:0xdc, for the glint of the target's cell (glint.h) [BYTES seg13:0x5588 seg13:0x55c6].
+    virtual int rand() { return 0; }
     // seg11:0xb0c-0xb1f: the radar's centre (Radar::set_centre).
     virtual void radar_centre() {}
 

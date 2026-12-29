@@ -276,11 +276,6 @@ public:
     void sound(int id, int pool, int rec, int mode) override { is::sound::play_at(id, pool, rec, mode); }
     std::string lang(int id) override { return app::store_string_unlogged(id); }
     std::string pilot() override { return app::ini_pilot(); }
-    void strategy_line(const std::string& text) override {
-        // seg7:0x1f38 draws "Cmd Mode: " + DGROUP:0x8630 only in Strategy mode [BYTES seg7:0x1f45]
-        if (world::current().play_mode == 1) wave_todo_once("the strategy command line", "seg7:0x1f38");
-        app::log("wave: seg3:0x332e " + text);
-    }
 };
 
 world::SystemsCtx systems_ctx() {
@@ -638,14 +633,7 @@ void bind_hud_links() {
             wave.radar.zoom = z;
     };
     k.blink = [] { return wave_drawing().status.blink != 0; };
-    // seg7:0x11cc: the player's (+0x00, +0x02) = (W / 2, H / 2) [BYTES seg7:0x11e8 seg7:0x11fc].
-    k.pin_player = [] {
-        if (world::current().pools.records(world::current().roles.ships) <= world::current().player) return;
-        const world::ScreenPoint p = world::pinned_player(world::flight_view());
-        world::ObjectRecord& o = world::current().ship_object(world::current().player);
-        o.scr_x = p.x;
-        o.scr_y = p.y;
-    };
+    k.pin_player = [] { world::pin_player(world::current()); };  // seg7:0x11cc
     k.draw_player = player_sprite;
 }
 

@@ -407,6 +407,33 @@ TEST_CASE("nav win32: a demo opens on the root row") {
     navigation.close();
     DestroyWindow(main);
 }
+
+TEST_CASE("nav win32: the closed window leaves the main window a WM_PAINT, which reseeds rand() [BYTES seg2:0x7ca-0x7dc]") {
+    HINSTANCE inst = GetModuleHandleW(nullptr);
+    HWND main = CreateWindowExW(0, L"STATIC", L"main", WS_POPUP | WS_VISIBLE, 0, 0, 100, 100, nullptr, nullptr,
+                                inst, nullptr);
+    REQUIRE(main);
+    auto strings = std::make_shared<navtest::FakeStrings>();
+    auto fs = std::make_shared<is::nav::MemFs>();
+    navtest::build_basic(*fs);
+    is::nav::Records records;
+    is::nav::Host h;
+    h.instance = inst;
+    h.lang = [strings](int id) { return strings->lang(id); };
+    h.fs = fs;
+    h.records = &records;
+    is::nav::NavWindow navigation;
+    REQUIRE(navigation.install(h));
+    navigation.attach(main, nullptr);
+    navigation.open(1, 1);
+    REQUIRE(navigation.window());
+    ValidateRect(main, nullptr);
+    REQUIRE(GetUpdateRect(main, nullptr, FALSE) == FALSE);
+    navigation.close();
+    CHECK(GetUpdateRect(main, nullptr, FALSE) != FALSE);
+    DestroyWindow(main);
+}
+
 TEST_CASE("nav win32: the glyphs and icons from the user's files (golden)") {
     // IS_ORIGINAL_DIR names the distribution (CMake default work/extracted/game); with
     // IS_NAV_SHOW=<ms> the window stays up that long after each step, for screenshots.

@@ -71,5 +71,12 @@ Rises of the player's damage word (pool-14 record word +0x1e) with the velocity 
 - **A duel directory left through the gate and entered again, and a fire block in a snow blower's line of fire (the block's heat byte going negative):** not made. The first needs a duel row of the Navigation list and the second a wave with both a fire block and a snow blower (`vs_1` has snow blocks only). [ORACLE hazards-0005] [OPEN]
 - **Needs a user-flown run:** a mine or battery that reaches a ship in motion (what a mine does on contact, how long it lives, the heat on a hit by a fireball) and a ship held at the edge of a turret's range while it turns; the user flies a mine layer wave with god mode off, keeps 100 ... 300 units behind the layer for 60 s and records at 60 fps. [ORACLE hazards-0005] [OPEN]
 
+## `replay.tsv` replayed by the port's push
+`tests/test_world_fan_replay.cpp` feeds the table's rows to the port's FAN push (2026-12-29).
+- **The push agrees.** Of the 3331 rows 3265 span one frame, and in 1832 of these a FAN is in reach: 1767 agree exactly, 9 were sampled inside a frame (the move is in the row and the push in the next), 53 touch the FAN so that the collision's answer is added, 1 is a jump of the ship, and 2 are left (a knock of (−4, −1) at t = 47006 ms, one unit of the farthest FAN missing at t = 52384 ms). Without the push 614 agree. [ORACLE hazards-0005]
+- **The ship's mass word is not constant** in `tf_3`: object +0x44 runs from 302 to 312. [ORACLE hazards-0005]
+- **The rows out of reach are the drag:** of 1433 such rows the drag alone explains 1419, 10 are braking before the first placement and 4 follow a knock at 18.7 s. [ORACLE hazards-0005]
+- **The "603 of 1943" above measures that section's model, not the push:** the model took the true hypotenuse where the original has the Newton step, rounded cells toward zero where it shifts right, used the previous frame's position, no drag and a fixed mass of 310. [ORACLE hazards-0005]
+
 ## Cleanup
 - Stopped at the end: Xvfb on `:234` and the wineserver of `work/wine/m5s7-oracle-3` (by pid); the PulseAudio null sink `hazards0005` unloaded by its module id (29); `pactl list short modules` holds the sinks of the other runners only. Kept: the prefix `work/wine/m5s7-oracle-3`, the wave videos of the cited runs. [ORACLE hazards-0005]

@@ -1,9 +1,11 @@
 // The computer pilot's orders and reactions (src/world/pilot_orders.h) against numbers worked
 // by hand from the listings: seg4:0x8346, seg4:0x79ae, seg4:0x702e, seg13:0x6900 and seg13:0xa6bc
 // (work/world/m5s3/fix-report.md, "Readings no verifier has checked").
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest.h"
@@ -545,7 +547,7 @@ TEST_CASE("seg13:0x7b40: message 3, the order cleared in Action mode, the attitu
     // In Strategy mode (DGROUP:0x9134 != 0) the order stays.
     Rig s;
     s.host.team = r.host.team;
-    s.g.play_mode = 1;
+    s.w.play_mode = PlayMode::kCommand;
     Pilot Q = s.p(0);
     Q.order(4);
     Q.order_pool(9);  // against a virus: seg13:0x2714(k, P, 10, 0x16, 0, 6)
@@ -553,4 +555,49 @@ TEST_CASE("seg13:0x7b40: message 3, the order cleared in Action mode, the attitu
     CHECK(Q.order() == 4);
     CHECK(ship_w(s.s(2), pw::kAttitude0 + 2 * 0) > 0);
     CHECK(ship_w(s.s(2), pw::kAttitude0 + 2 * 0) < ship_w(r.s(1), pw::kAttitude0 + 2 * 0));  // 0x16 against 0x41
+}
+
+TEST_CASE("seg13:0x6da9: the follow order of the Command-mode player does not run out [BYTES seg13:0x6e4d-0x6e77]") {
+    const auto follow = [](PlayMode mode) {
+        Rig r;
+        r.g.player_game = 1;
+        r.w.play_mode = mode;
+        r.s(1).engine_health = 100;
+        Pilot P = r.p(0);
+        P.order(5);
+        P.order_pool(kPoolShips);
+        P.order_rec(1);
+        P.order_by(0);
+        P.order_until(r.g.now - 1);
+        r.place(kPoolShips, 0, 8000, 8000);
+        r.place(kPoolShips, 1, 9000, 8000);
+        order_executor(r.c, 0);
+        const bool gave_up = std::any_of(r.host.msgs.begin(), r.host.msgs.end(), [](const Msg& m) { return m.code == 0x13; });
+        return std::make_pair(int{r.s(0).order}, gave_up);
+    };
+    CHECK(follow(PlayMode::kCommand) == std::make_pair(5, false));
+    CHECK(follow(PlayMode::kAction) == std::make_pair(0, true));
+}
+
+TEST_CASE("seg13:0x712b: hunters do not take the capture order from the Command-mode player [BYTES seg13:0x71c2-0x7212]") {
+    const auto hunted = [](PlayMode mode) {
+        Rig r;
+        r.g.player_game = 1;
+        r.w.play_mode = mode;
+        r.w.pools.set_in_use(kPoolIcons, 1);
+        for (int j = 1; j <= 2; ++j) {
+            Pilot J = r.p(j);
+            J.goal_pool(kPoolShips);
+            J.goal_rec(0);
+            J.goal_act(1);
+        }
+        Pilot P = r.p(0);
+        P.order(9);
+        P.order_pool(kPoolIcons);
+        P.order_rec(0);
+        order_executor(r.c, 0);
+        return int{r.s(0).order};
+    };
+    CHECK(hunted(PlayMode::kCommand) == 9);
+    CHECK(hunted(PlayMode::kAction) == 0);
 }

@@ -2,6 +2,7 @@
 // the power-on words, the generator's bounds, the icon fill through nav::Walker and IconReader
 // (ADR 0012 decision 5) with its logged calls, the placement's invariants and the wave start.
 // Everything runs on nav::MemFs with a fake icon reader, so the suite is portable.
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <map>
@@ -9,10 +10,13 @@
 #include <vector>
 
 #include "doctest.h"
+#include "nav/dir_offsets.h"
 #include "nav/fs.h"
 #include "shell/rng.h"
 #include "world/ambulance.h"
 #include "world/hazard_blocks.h"
+#include "world/relations.h"
+#include "world/roster_build.h"
 #include "world/setup.h"
 
 using namespace is::world;
@@ -361,7 +365,9 @@ TEST_CASE("world setup: the briefing entry places once and the wave start follow
     CHECK(r.w.placed == 1);
     CHECK(r.rng.state() != state);  // placed again, drawing rand()
     // The wave start: the player's ship (ship_setup_minimal) is in play.
+    r.w.command_line = "the wave before";
     start_wave(r.w, r.host);
+    CHECK(r.w.command_line.empty());  // [BYTES seg9:0x60ce-0x60d6]
     CHECK(r.w.pools.in_use(kPoolShips) >= 1);
     CHECK(r.w.pools.rec(kPoolShips, r.w.player).state != 0);
 }
@@ -434,6 +440,160 @@ TEST_CASE("world setup: seg8:0x4d94 swaps the player's and ship 0's entry times"
     start_wave(r.w, r.host);
     CHECK(r.w.ships[1].entry_time.get() == 1000u);
     CHECK(r.w.ships[0].entry_time.get() == 501000u);
+}
+
+TEST_CASE("world setup: the briefing entry clears the words a wave starts from [BYTES seg9:0x5dba-0x5e53]") {
+    Rig r;
+    state1_load(r.w, r.host);
+    new_game(r.w);
+    r.w.gun_aim_frame = 5000;  // DGROUP:0x666c: the last wave's guns aimed at its frame 5000
+    r.w.hit_pool.fill(3);
+    r.w.hit_rec.fill(7);
+    r.w.hit_stamp.fill(12);
+    r.w.pod_recipient.fill(2);
+    ContactWords& contact = contact_words(r.w);
+    contact.hits_dealt = contact.hits_taken = 4;
+    contact.damage_dealt = contact.damage_taken = 40;
+    enter_briefing(r.w, r.host);
+    CHECK(r.w.gun_aim_frame == 0u);
+    for (std::size_t k = 0; k < 8; ++k) {
+        CHECK(r.w.hit_pool[k] == 0xff);
+        CHECK(r.w.hit_rec[k] == 0);
+        CHECK(r.w.hit_stamp[k] == 0);
+        CHECK(r.w.pod_recipient[k] == -1);
+    }
+    CHECK(contact.hits_dealt == 0);
+    CHECK(contact.hits_taken == 0);
+    CHECK(contact.damage_dealt == 0);
+    CHECK(contact.damage_taken == 0);
+    // The relayout of the entry pins the player's cell to the play area's centre, W 640 and H 400
+    // [BYTES seg9:0x5d14 seg2:0xc38].
+    CHECK(r.w.pools.rec(kPoolShips, 0).scr_x == 320);
+    CHECK(r.w.pools.rec(kPoolShips, 0).scr_y == 200);
+}
+
+namespace {
+
+// A placed wave with the ships 0 ... last in play, ship 0 the player's.
+void place_wave_of(Rig& r, int last) {
+    state1_load(r.w, r.host);
+    new_game(r.w);
+    enter_briefing(r.w, r.host);
+    r.w.last_ship = static_cast<std::int16_t>(last);
+    r.w.pools.resize(kPoolShips, static_cast<std::int16_t>(last + 1));
+    for (int i = 0; i <= last; ++i) {
+        r.w.ship(i).design_index = static_cast<std::int16_t>(i);
+        r.w.ship(i).roster_index = static_cast<std::int16_t>(i);
+        r.w.pools.rec(kPoolShips, i).extent = 248;
+    }
+}
+
+}  // namespace
+
+TEST_CASE("world setup: the wave start frees every ship but a Terminator of the ship it is after [BYTES seg9:0x639a-0x63b8]") {
+    Rig r;
+    place_wave_of(r, 4);
+    for (int i = 0; i <= 4; ++i) r.w.ship(i).called_for = 0;
+    set_design_team(r.w, 1, 7);  // an Enforcer of class 0, a Terminator
+    set_design_team(r.w, 2, 7);  // an Interceptor
+    set_design_team(r.w, 3, 3);  // a Pirate, whose attitude byte is 0 too
+    r.w.ship(1).enemies = 0;
+    r.w.ship(2).enemies = 1;
+    r.w.ship(3).enemies = 0;
+    r.w.ship(4).enemies = 2;
+    r.w.added = 1;
+    start_wave(r.w, r.host);
+    CHECK(r.w.ship(0).called_for == -1);
+    CHECK(r.w.ship(1).called_for == 0);
+    CHECK(r.w.ship(2).called_for == -1);
+    CHECK(r.w.ship(3).called_for == -1);
+    CHECK(r.w.ship(4).called_for == -1);
+}
+
+TEST_CASE("world setup: a resident ship draws a place until its square is clear [BYTES seg9:0x6433-0x6495]") {
+    // Ship 1 was in the directory when the player left it: its roster index 1 is on the record's
+    // list. Its two numbers per try, then two for the drift.
+    Rig r;
+    place_wave_of(r, 1);
+    r.w.added = 0;
+    r.w.star_count = 0;
+    r.w.dir().set_byte(nav::kDirResidents, 1);
+    for (int pool = 0; pool < kPoolShips; ++pool) r.w.pools.set_in_use(pool, 0);
+    // One object over the world's left half: a place there is drawn again.
+    r.w.pools.set_in_use(kPoolRocks, 1);
+    ObjectRecord& rock = r.w.pools.rec(kPoolRocks, 0);
+    rock.x = 0;
+    rock.y = -4000;
+    rock.extent = 12800;
+    int again = 0;
+    for (int seed = 1; seed <= 20; ++seed) {
+        INFO("seed ", seed);
+        r.rng.srand(static_cast<std::uint16_t>(seed));
+        start_wave(r.w, r.host);
+        is::shell::Rng ref;
+        ref.srand(static_cast<std::uint16_t>(seed));
+        int x = 0, y = 0, tries = 0;
+        do {
+            x = ref.rand() % 3200 * 8;
+            y = ref.rand() % 3200 * 8;
+            ++tries;
+        } while (x < 12800 && y < 8800);
+        if (tries > 1) ++again;
+        const ObjectRecord& ship = r.w.pools.rec(kPoolShips, 1);
+        CHECK(ship.x == x);
+        CHECK(ship.y == y);
+        CHECK(ship.vx == ref.rand() % 60 - 30);
+        CHECK(ship.vy == ref.rand() % 60 - 30);
+        CHECK(ship.state == 0);
+        CHECK(r.rng.state() == ref.state());
+    }
+    CHECK(again > 0);
+}
+
+TEST_CASE("world setup: nine bytes name the residents, and a race has none [BYTES seg9:0x63dd-0x642e]") {
+    // 100: the ship waits off the world for its turn; 0: it drifts in the world from the start.
+    const auto state_of_ship_1 = [](int byte, std::int16_t kind) {
+        Rig r;
+        place_wave_of(r, 1);
+        r.w.added = 0;
+        r.w.kind = kind;
+        for (int k = 0; k < 10; ++k) r.w.dir().set_byte(nav::kDirResidents + k, 0xff);
+        r.w.dir().set_byte(static_cast<std::size_t>(nav::kDirResidents + byte), 1);
+        start_wave(r.w, r.host);
+        return int{r.w.pools.rec(kPoolShips, 1).state};
+    };
+    CHECK(state_of_ship_1(0, 0) == 0);
+    CHECK(state_of_ship_1(7, 0) == 0);
+    CHECK(state_of_ship_1(8, 0) == 0);  // past the list's eight: the first icon's overlay
+    CHECK(state_of_ship_1(9, 0) == 100);
+    CHECK(state_of_ship_1(0, kRaceWave) == 100);
+}
+
+TEST_CASE("world setup: a resident ship in a full world takes its 10000th place [DESIGN ADR 0016 decision 4]") {
+    std::vector<std::string> log;
+    set_guard_todo([&log](const std::string& what, const char* address) { log.push_back(what + " " + address); });
+    Rig r;
+    place_wave_of(r, 1);
+    r.w.added = 0;
+    r.w.star_count = 0;
+    r.w.dir().set_byte(nav::kDirResidents, 1);
+    for (int pool = 0; pool < kPoolShips; ++pool) r.w.pools.set_in_use(pool, 0);
+    r.w.pools.set_in_use(kPoolRocks, 1);
+    ObjectRecord& rock = r.w.pools.rec(kPoolRocks, 0);
+    rock.x = 0;
+    rock.y = 0;
+    rock.extent = 32000;  // the whole world, 25600 units a side
+    for (int run = 0; run < 2; ++run) {
+        r.rng.srand(1234);
+        start_wave(r.w, r.host);
+        is::shell::Rng ref;
+        ref.srand(1234);
+        for (int k = 0; k < 2 * 10000 + 2; ++k) (void)ref.rand();
+        CHECK(r.rng.state() == ref.state());
+        CHECK(r.w.pools.rec(kPoolShips, 1).state == 0);
+    }
+    set_guard_todo(nullptr);
+    CHECK(std::count_if(log.begin(), log.end(), [](const std::string& s) { return s.find("seg9:0x62ae") != std::string::npos; }) == 1);
 }
 
 TEST_CASE("world setup: the stars at the wave start and the placement's words") {

@@ -2,6 +2,7 @@
 // decision 7).
 #include "world/gate_exit.h"
 
+#include "world/command_line.h"
 #include "world/record_checks.h"
 #include "world/relations.h"
 #include "world/roster_build.h"
@@ -152,12 +153,12 @@ void vanish_end(GateExitCtx& c, int pool, int rec) {
     // no buffer free (correction 13) [BYTES seg7:0x181e-0x1898].
     if (pool == 14 && ship_ok(rec) && w.ships[static_cast<std::size_t>(rec)].w2e == 2) {
         o.vanish_state = 0xfe;  // [BYTES seg7:0x1842]
-        if (w.play_mode != 0 && ship_ok(w.player)) {  // [BYTES seg7:0x1847]
+        if (computer_flies(w.play_mode) && ship_ok(w.player)) {  // [BYTES seg7:0x1847]
             const ShipRecord& p = w.ships[static_cast<std::size_t>(w.player)];
             if (p.goal_pool == pool && p.goal_rec == rec && p.goal_act == 1) {  // [BYTES seg7:0x185a seg7:0x1864 seg7:0x186a]
-                w.w05c0 = c.now + 1200u;  // [BYTES seg7:0x187e]
-                w.command_line_changed = 1;  // [BYTES seg7:0x1885]
-                w.command_line = c.host.lang(1422);  // seg10:0xa332(DGROUP:0x8630, 0x58e, 1) [BYTES seg7:0x1890]
+                // Whole: seg10:0xa332 loads up to 129 characters, not the 39 of the other notices [BYTES
+                // seg7:0x187e-0x1890 seg10:0xa365].
+                command_line_notice(w, c.host.lang(1422));
             }
         }
         return;  // the tail seg7:0x1acb (end_slot)

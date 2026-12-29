@@ -81,7 +81,7 @@ struct Rig {
     NullFlightHost fh;
     RecCaptureHost cap;
     CollideCtx x{w, g, cg, ch, view, nullptr, rng, a, b, h};
-    FlightCtx f{w.pools, w.ships, g, keys, fh, rng};
+    FlightCtx f{w.pools, w.ships, g, keys, fh, rng, w.play_mode};
     CaptureCtx c{x, f, cap};
 
     Rig() {
@@ -321,7 +321,7 @@ TEST_CASE("capture: a virused icon [BYTES seg13:0x18d7-0x1ad6]") {
     Rig r;
     r.w.ships[0].resources = 150;
     r.icon(1).capturable = 2;
-    r.g.play_mode = 0;
+    r.w.play_mode = PlayMode::kAction;
     // A gate post's beam (pool 8, side kind 2) is the nearest goal.
     r.w.pools.set_in_use(8, 1);
     r.w.pool8[0].at(HazardEntryLayout::kKind) = 2;
@@ -331,8 +331,9 @@ TEST_CASE("capture: a virused icon [BYTES seg13:0x18d7-0x1ad6]") {
     CHECK(r.cap.msgs == std::vector<Msg>{{0, 7, 0, 0x48}});
     CHECK(r.cap.sounds.empty());
     CHECK(r.w.score == 0u);
-    CHECK(r.g.play_mode == 2);
+    CHECK(r.w.play_mode == PlayMode::kVirusedAction);
     CHECK(r.g.player_game == 0);
+    CHECK(r.w.player_game == 0);  // DGROUP:0x95bc is the World's too
     CHECK(r.w.command_line.empty());  // PlayMode 2: no strings
     CHECK(r.w.ships[0].goal_pool == 8);
     CHECK(r.w.ships[0].goal_rec == 0);
@@ -342,12 +343,11 @@ TEST_CASE("capture: a virused icon [BYTES seg13:0x18d7-0x1ad6]") {
     // From PlayMode 1: 3, with strings 1700 + 1701.
     Rig q;
     q.icon(1).capturable = 2;
-    q.g.play_mode = 1;
+    q.w.play_mode = PlayMode::kCommand;
     touch(q.c, 0, pool_rec(kPoolIcons, 1));
-    CHECK(q.g.play_mode == 3);
+    CHECK(q.w.play_mode == PlayMode::kVirusedCommand);
     CHECK(q.w.command_line == "Out Of Control. ThatIcon Didn't Taste So Good!");
     CHECK(q.w.command_line_changed == 1);
-    CHECK(q.w.w05c0 == q.g.now + 1200u);
     CHECK(q.w.ships[0].resources == 0);
     // The tail is skipped: +0x52 stays.
     CHECK(q.w.ships[0].order == 0);
@@ -355,12 +355,18 @@ TEST_CASE("capture: a virused icon [BYTES seg13:0x18d7-0x1ad6]") {
 
 TEST_CASE("capture: the tail sets +0x52 = 7 for the player when PlayMode != 0 [BYTES seg13:0x1f98-0x1fb2]") {
     Rig r;
-    r.g.play_mode = 1;
+    r.w.play_mode = PlayMode::kCommand;
     touch(r.c, 0, pool_rec(kPoolIcons, 1));
     CHECK(r.w.ships[0].order == 7);
     Rig q;
     touch(q.c, 0, pool_rec(kPoolIcons, 1));
     CHECK(q.w.ships[0].order == 0);
+    // The demo's ship keeps its order [BYTES seg13:0x1f9e-0x1fa7].
+    Rig demo;
+    demo.w.play_mode = PlayMode::kCommand;
+    demo.g.player_game = 0;
+    touch(demo.c, 0, pool_rec(kPoolIcons, 1));
+    CHECK(demo.w.ships[0].order == 0);
 }
 
 TEST_CASE("capture: the fuel tank [BYTES seg13:0x1c42-0x1ce8]") {
@@ -489,7 +495,7 @@ TEST_CASE("icon mover: the player captures through seg7:0x309c and seg7:0x4a38 [
     // seg7:0x5a46 counts records 0 ... 7 whatever the in-use count: the unused ones are state 1.
     for (int i = 3; i < 8; ++i) w.pools.rec(kPoolIcons, i).state = 1;
     count_icons(w);
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     move_icons(c, w);
     // Icons 0 and 1 drawn from the strip (slot 13) at their cells; icon 2 off screen is not drawn.
     CHECK(host.drawn.size() == 2);
@@ -517,7 +523,7 @@ TEST_CASE("icon mover: the player captures through seg7:0x309c and seg7:0x4a38 [
     }
     IconHost h2;
     h2.world = &w2;
-    UpdateCtx c2{FlightCtx{w2.pools, w2.ships, g, keys, h2, rng}, f, view, h2, joy, jb};
+    UpdateCtx c2{FlightCtx{w2.pools, w2.ships, g, keys, h2, rng, w2.play_mode}, f, view, h2, joy, jb};
     move_icons(c2, w2);
     CHECK(w2.pools.rec(kPoolIcons, 1).state == 0);
     CHECK(w2.score == 0u);
@@ -541,7 +547,7 @@ TEST_CASE("icon mover: an off-screen icon steps every third frame, a negative he
     o.x = 1000;
     o.flame = 0xff;  // heat -1
     o.capturable = 0;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     f.frame_cycle = 30;  // % 3 = 0 and % 30 = 0
     move_icons(c, w);
     CHECK(o.x == 1012);  // seg8:0x1b54(3, i)
@@ -579,7 +585,7 @@ TEST_CASE("ship mover: the weapon tail runs without a hit; an off-screen ship sk
     w.ships[0].weapon_slot = 1;
     w.ships[0].weapon[1] = 0x1a;
     w.pools.rec(kPoolShips, 0).on_screen = 1;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
     host.frame_ctx = &c;
     g.game_frames = 8;
     host.ship_collide(0);
@@ -595,4 +601,98 @@ TEST_CASE("ship mover: the weapon tail runs without a hit; an off-screen ship sk
     host.ship_collide(0);
     CHECK(host.n551a == 3);
     host.frame_ctx = nullptr;
+}
+
+TEST_CASE("capture: a rich computer ship's capture calls a Pirate for each ship that counts, a ship that enters among them [BYTES seg13:0x3219-0x32f5]") {
+    // Ship 1 (team 0) holds 1200 of resources: c = (1200 - 200)/50 + 0/-100 - 2/2 + 10/2 + 2 = 26.
+    struct Called {
+        int ship = 0, kind = 0, msg = 0;
+    };
+    class CallHost : public RecCaptureHost {
+    public:
+        World* w = nullptr;
+        std::vector<Called> calls;
+        std::array<std::int16_t, 8> teams{};
+        std::int16_t team(int design) override { return teams[static_cast<std::size_t>(design)]; }
+        void call_in(int ship, int kind, int msg) override {
+            calls.push_back({ship, kind, msg});
+            // The first call builds a ship, called in for ship 0, behind the loop's bound.
+            if (calls.size() == 1) {
+                ++w->last_ship;
+                w->ship(w->last_ship).alive = 1;
+                w->ship(w->last_ship).called_for = 0;
+                w->ship(w->last_ship).design_index = 3;
+            }
+        }
+    };
+    Rig r;
+    CallHost host;
+    host.w = &r.w;
+    host.teams = {2, 1, 1, 3, 1, 1, 1, 1};
+    CaptureCtx c{r.x, r.f, host};
+    r.w.last_ship = 2;
+    r.w.detail = 3;
+    r.w.budget = 100;
+    r.w.score_level = 10;
+    for (int k = 0; k < 3; ++k) {
+        r.w.ship(k).alive = 1;
+        r.w.ship(k).design_index = static_cast<std::int16_t>(k);
+        r.w.ship(k).called_for = -1;
+    }
+    r.w.ship(1).resources = 1200;
+    r.w.ship(2).alive = 0;  // the one of the three that counts
+    is::shell::Rng probe;
+    std::uint32_t st = 1;
+    for (;; ++st) {
+        probe.set_state(st);
+        if (probe.rand() % 30 < 26) break;
+    }
+    r.rng.set_state(st);
+    rivals(c, static_cast<std::int16_t>(kPoolIcons << 8), 1);
+    REQUIRE(host.calls.size() == 2);  // ship 2, and ship 3, which the first call added
+    CHECK(host.calls[1].ship == 1);
+    CHECK(host.calls[1].kind == 3);
+    CHECK(host.calls[1].msg == 0x69);
+    CHECK(r.w.last_ship == 3);
+}
+
+TEST_CASE("capture: a ship that enters while the others are told is told too [BYTES seg13:0x3084 seg13:0x319a]") {
+    // The first message builds ship 3, as a call-in inside the message's reaction does.
+    class EntryHost : public RecCaptureHost {
+    public:
+        World* w = nullptr;
+        std::vector<int> told;  // the ships that say "Hey, I Wanted That"
+        void message(int ship, int pool, int rec, int code) override {
+            RecCaptureHost::message(ship, pool, rec, code);
+            if (code != 0x49) return;
+            told.push_back(rec);
+            if (w->last_ship == 2) {
+                w->last_ship = 3;
+                w->ship(3) = w->ship(2);
+            }
+        }
+    };
+    const auto told_after = [](bool escort) {
+        Rig r;
+        EntryHost host;
+        host.w = &r.w;
+        CaptureCtx c{r.x, r.f, host};
+        r.w.pools.set_in_use(kPoolShips, 4);
+        r.w.last_ship = 2;
+        for (int k = 0; k < 4; ++k) r.w.ship(k).alive = 1;
+        // Ship 2 is after icon 0, by its estimate and by its goal, and has claimed it.
+        ShipRecord& s = r.w.ship(2);
+        s.est_pool = s.est_rec = 0;
+        s.est_act = 2;
+        s.goal_pool = s.goal_rec = 0;
+        s.goal_act = 2;
+        set_ship_b(s, pw::kClaimPool, 0);
+        set_ship_b(s, pw::kClaimRec, 0);
+        r.w.ship(1).order = escort ? 9 : 0;  // ship 1 takes the icon by an order, or for itself
+        r.w.ship(1).order_pool = r.w.ship(1).order_rec = 0;
+        rivals(c, pool_rec(kPoolIcons, 0), 1);
+        return host.told;
+    };
+    CHECK(told_after(true) == std::vector<int>{2, 3});
+    CHECK(told_after(false) == std::vector<int>{2, 3});
 }

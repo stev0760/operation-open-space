@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <string>
 
+#include "shell/geometry.h"
+
 namespace is::hud {
 
 // A COLORREF exactly as the original passes it: 0x02bbggrr is PALETTERGB, 0x00bbggrr a plain
@@ -101,6 +103,17 @@ struct Point {
     int x = 0, y = 0;
 };
 
+// A text in a font made for the call, cut at a rectangle: CreateFont(font_h, font_w, 0 x 9,
+// PROOF_QUALITY, VARIABLE_PITCH | FF_SWISS, "Arial"), SetBkMode(OPAQUE), SetTextAlign(0) and
+// ExtTextOut(x, y, ETO_CLIPPED, clip, text).
+struct ClippedText {
+    int font_h = 0, font_w = 0;
+    Colour colour = 0, back = 0;  // SetTextColor, SetBkColor
+    int x = 0, y = 0;
+    shell::Rect clip;
+    std::string text;
+};
+
 // Raster operations the HUD passes.
 constexpr std::uint32_t kSrcCopy = 0x00CC0020;
 constexpr std::uint32_t kSrcPaint = 0x00EE0086;
@@ -142,6 +155,9 @@ public:
     virtual void rectangle(Img dst, const Pen& pen, const Brush& brush, int l, int t, int r,
                            int b) = 0;
     virtual void set_pixel(Img dst, int x, int y, Colour c) = 0;
+    // GetPixel(dst, x, y) = 0. A pixel outside the drawing area is not black, as GetPixel answers -1
+    // there; a canvas without the call has no black pixel (the default).
+    virtual bool is_black(Img /*dst*/, int /*x*/, int /*y*/) const { return false; }
     // SetStretchBltMode(dst, COLORONCOLOR) and StretchBlt(dst, x, y, w, h, src, sx, sy, sw, sh,
     // rop) with `brush` selected in the destination for the call (MERGECOPY uses it, the pool-2
     // picture): seg13:0x5c22's picture [BYTES seg13:0x5c93-0x5c98 seg13:0x60e1 seg13:0x5cc6-0x5cda
@@ -157,6 +173,8 @@ public:
     // TextOut with font DGROUP:0x90fe, TRANSPARENT, the alignment and the text colour.
     virtual void text_out(Img dst, int x, int y, unsigned align, Colour c,
                           const std::string& text) = 0;
+    // A canvas without the call draws nothing (the default).
+    virtual void clipped_text(Img /*dst*/, const ClippedText& /*t*/) {}
 
     // An IS_INFO panel drawn on the surface (ADR 0013 decision 4): until clear_view(), the
     // window DC's coordinates start at (x, y) and its drawing is clipped to w x h, as the child

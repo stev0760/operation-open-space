@@ -24,7 +24,8 @@ struct Rig {
     KeyLatch keys;
     FlightHost host;
     is::shell::Rng rng;
-    FlightCtx c{pools, ships, g, keys, host, rng};
+    PlayMode play_mode = PlayMode::kAction;
+    FlightCtx c{pools, ships, g, keys, host, rng, play_mode};
 
     Rig() {
         g.now = 100000;
@@ -250,7 +251,7 @@ TEST_CASE("flight: the brake reaches exactly 0") {
 TEST_CASE("flight: turning needs the key down; both keys cancel") {
     Rig r;
     CountingHost host;
-    FlightCtx c{r.pools, r.ships, r.g, r.keys, host, r.rng};
+    FlightCtx c{r.pools, r.ships, r.g, r.keys, host, r.rng, r.play_mode};
     r.o().frame = 15;
     r.keys.key_down(kVkRight, false);
     turn_input(c);
@@ -279,7 +280,7 @@ TEST_CASE("flight: turning needs the key down; both keys cancel") {
 TEST_CASE("flight: Alt spin and the turn cadence") {
     Rig r;
     CountingHost host;
-    FlightCtx c{r.pools, r.ships, r.g, r.keys, host, r.rng};
+    FlightCtx c{r.pools, r.ships, r.g, r.keys, host, r.rng, r.play_mode};
     r.o().frame = 3;
     r.keys.key_down(kVkMenu, false);
     r.keys.key_down(kVkRight, false);
@@ -414,4 +415,50 @@ TEST_CASE("flight: the design's thrust, drag, mass and turn word") {
     s.roster_index = 1;    // T'' = (lo16((5 + 10) * 10) * 60) / 100 = 90
     apply_flight_design(s, o, d, false, 1234, 5);
     CHECK(s.turn == 1200 * 7 / 90);
+}
+
+// ---- Command mode: the same keys, and the ship does not answer
+
+TEST_CASE("flight: the arrow keys turn the ship in Action mode only [BYTES seg11:0x592a-0x5aa7]") {
+    const auto frame_after_right = [](PlayMode mode) {
+        Rig r;
+        r.play_mode = mode;
+        r.o().frame = 5;
+        r.keys.key_down(kVkRight, false);
+        turn_input(r.c);
+        return int{r.o().frame};
+    };
+    CHECK(frame_after_right(PlayMode::kAction) == 6);
+    CHECK(frame_after_right(PlayMode::kCommand) == 5);
+}
+
+TEST_CASE("flight: Ctrl fires the OverThruster in Action mode only [BYTES seg11:0x6446-0x645a]") {
+    // The start-thrust call of both modes (1), with Ctrl held.
+    const auto fuel_after = [](PlayMode mode) {
+        Rig r;
+        r.play_mode = mode;
+        r.g.served_ship = -1;  // no ambulance
+        r.keys.key_down(kVkControl, false);
+        thrust_step(r.c, 1, 0);
+        return int{r.s().fuel};
+    };
+    CHECK(fuel_after(PlayMode::kAction) == 575);
+    CHECK(fuel_after(PlayMode::kCommand) == 600);
+}
+
+TEST_CASE("flight: Down brakes and Up thrusts in Action mode only [BYTES seg11:0x5f7a-0x5fe6]") {
+    const auto speed_after = [](PlayMode mode, int key, int vy) {
+        Rig r;
+        r.play_mode = mode;
+        r.g.served_ship = -1;  // no ambulance
+        r.o().vy = static_cast<std::int16_t>(vy);
+        r.keys.key_down(key, false);
+        thrust_step(r.c, 4, 0);
+        return int{r.o().vy};
+    };
+    // The brake takes 48/50 of the speed (the case on the brake above), the thrust gives 19 upwards.
+    CHECK(speed_after(PlayMode::kAction, kVkDown, -50) == -2);
+    CHECK(speed_after(PlayMode::kCommand, kVkDown, -50) < -40);
+    CHECK(speed_after(PlayMode::kAction, kVkUp, 0) == -19);
+    CHECK(speed_after(PlayMode::kCommand, kVkUp, 0) == 0);
 }
