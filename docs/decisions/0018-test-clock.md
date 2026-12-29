@@ -1,7 +1,7 @@
 # ADR 0018: The test clock and unattended runs
 
-- **Status:** Accepted (2026-12-22). [DESIGN]
-- **Scope:** where the port's time comes from, and a test-only way to run the game with nobody at the keyboard, no window and no waiting. It serves the tests, the replay of recorded sessions and the soak harness of [PLAN.md](../PLAN.md). It changes nothing a player sees or hears. [DESIGN]
+- **Status:** Accepted (2026-12-22; decision 8 on 2026-12-29). [DESIGN]
+- **Scope:** where the port's time comes from, and the port's debug mode: a way to run the game with nobody at the keyboard, no window and no waiting, reached from the command line alone. It serves the tests, the replay of recorded sessions and the soak harness of [PLAN.md](../PLAN.md). It changes nothing a player sees or hears. [DESIGN]
 - **Facts:** [timing.md](../re/timing.md) and [rng.md](../re/rng.md) hold the original's timing and seeds, and [ADR 0001](0001-timestep.md) the port's timestep. Each Context bullet keeps only the conclusion the decision needs.
 
 ## Context
@@ -29,7 +29,7 @@
 7. **Two programs use it.** [DESIGN]
    - **The port itself with test switches** (a script file, the manual clock, no window; the names are settled with the code): the whole program, the Windows layer included, under Wine or Windows. This comes first, and with `mingw-x64-san` it is the soak's first vehicle. With the manual clock and a window, the steps paced at a chosen multiple of real time, a recorded run can be watched.
    - **A native runner** built by the `host` presets from the portable libraries, for the address and leak checks of `host-san`. It needs the session's logic (the wave's pass, the briefing, the ambulance visit, the Hall of Justice) to run without the Windows layer, which holds part of it today in the `*_win32.*` and hooks files. The maintainability pass's "platform at the edge" step moves that logic, and the runner is that step's proof.
-8. **Test-only.** No menu, key or INI key of the game reaches the manual clock, and the game's own speed controls are untouched (ADR 0001 decision 6). Whether a release build carries the switches is M9's decision. A fast-forward for players is a remaster idea (M10), not this ADR. [DESIGN]
+8. **A debug mode in every build, reached from the command line alone.** Every build carries the switches, the release build included, so that a test on real Windows runs the same scripts as a test under Wine. No menu, key or INI key of the game reaches the manual clock, and the game's own speed controls are untouched (ADR 0001 decision 6). A run without a switch takes the system's doors and is unchanged. The script is read like any other file the port reads: every length and index is checked, and a script that cannot be read ends the run with its line and reason. A fast-forward for players is a remaster idea (M10), not this ADR. [DESIGN]
 9. **Runs write under `work/soak/`,** which git ignores: the script, the log, a record per wave, and the ADR 0016 guards and the logged stubs the run reached. A script that pins a regression is committed as a test. The runs use no agents. [DESIGN]
 
 ## Alternatives
