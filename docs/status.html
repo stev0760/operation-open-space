@@ -1,118 +1,377 @@
 <title>Open Space Status</title>
-<meta name="claude:search" content="Status page of Operation: Open Space, a Win32 port of the 1994 Windows game Operation: Inner Space. It shows how many of the original's behaviours are ported, as progress bars in total and per feature area, with the milestones, the commits per working day and the size of the work. One reading column with blue bars: a project dashboard or progress report.">
+<meta name="claude:search" content="Status page of Operation: Open Space, a Win32 port of the 1994 Windows game Operation: Inner Space. It leads with how many of the original's behaviours are ported, then charts that count and the commits per day since October 2026, lists what plays in the port today and what is still ahead, and gives the count per feature area, the milestones, the latest work and what comes next. One reading column under a navy title bar, with teal bars: a project dashboard or progress report.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap">
 <style>
-/* Layout: one reading column; a headline bar, then the same bar repeated per feature area, then milestones and pace. */
+/* Layout: one reading column on a single plane. A title bar, the headline count with its split, the count over time, then lists. */
 :root{
-  --bg:#f6f8fb; --panel:#ffffff; --fg:#16202e; --muted:#5b6b80; --line:#dbe2ec;
-  --verified:#0b3c6f; --done:#2f7fd1; --wip:#a9cdf2; --todo:#e3e9f1;
-  --ok:#1f7a4d; --warn:#9a6200;
-  --display:"Space Grotesk","Segoe UI",system-ui,sans-serif; --body:Inter,"Segoe UI",system-ui,sans-serif;
+  --surface:#ffffff; --ink:#13201f; --ink-2:#566664; --line:#d9e1e0; --grid:#e8eded; --axis:#bcc8c7;
+  --title:#101a66; --title-ink:#ffffff; --title-box:#c3c9cf;
+  --s-verified:#0a4a47; --s-done:#12847e; --s-wip:#74bcb6; --s-todo:#e1e9e8;
+  --on-verified:#ffffff; --on-done:#ffffff; --on-wip:#0b0b0b; --on-todo:#13201f;
+  --context:#a3b3b1; --good:#006c10; --warn:#8a5a00;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#0c1320; --panel:#131d2e; --fg:#e6edf7; --muted:#93a3b8; --line:#26344a;
-  --verified:#cfe6ff; --done:#4f9be6; --wip:#2a5688; --todo:#1c2a3f; --ok:#5fd09a; --warn:#e6b455; color-scheme:dark } }
+  --surface:#141c1d; --ink:#e6eeed; --ink-2:#94a5a3; --line:#263233; --grid:#222e2f; --axis:#3f4e4f;
+  --title:#1c2880; --title-ink:#ffffff; --title-box:#aab2ba;
+  --s-verified:#b9ebe6; --s-done:#2fa39b; --s-wip:#235f5c; --s-todo:#1f2b2c;
+  --on-verified:#0b0b0b; --on-done:#0b0b0b; --on-wip:#ffffff; --on-todo:#e6eeed;
+  --context:#4d5f5e; --good:#53c556; --warn:#e6b455; color-scheme:dark } }
 :root[data-theme="dark"]{
-  --bg:#0c1320; --panel:#131d2e; --fg:#e6edf7; --muted:#93a3b8; --line:#26344a;
-  --verified:#cfe6ff; --done:#4f9be6; --wip:#2a5688; --todo:#1c2a3f; --ok:#5fd09a; --warn:#e6b455; color-scheme:dark }
-body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);padding-block:28px 48px;
+  --surface:#141c1d; --ink:#e6eeed; --ink-2:#94a5a3; --line:#263233; --grid:#222e2f; --axis:#3f4e4f;
+  --title:#1c2880; --title-ink:#ffffff; --title-box:#aab2ba;
+  --s-verified:#b9ebe6; --s-done:#2fa39b; --s-wip:#235f5c; --s-todo:#1f2b2c;
+  --on-verified:#0b0b0b; --on-done:#0b0b0b; --on-wip:#ffffff; --on-todo:#e6eeed;
+  --context:#4d5f5e; --good:#53c556; --warn:#e6b455; color-scheme:dark }
+body{background:var(--surface);color:var(--ink);font:15px/1.55 var(--body);padding-block:20px 56px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:36px}
-h1{font:700 30px/1.15 var(--display);margin:0;text-wrap:balance}
-h2{font:700 19px/1.2 var(--display);margin:0 0 4px}
-p{margin:0;max-width:65ch} .muted{color:var(--muted)} .sub{color:var(--muted);margin-bottom:14px}
-section{display:flex;flex-direction:column}
-.bar{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden;background:var(--bg)}
-.bar.big{height:30px}
-.bar i{display:block;min-width:0} .v{background:var(--verified)} .d{background:var(--done)} .w{background:var(--wip)} .t{background:var(--todo)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:13px;color:var(--muted)}
+main{max-width:880px;margin:0 auto;display:flex;flex-direction:column;gap:40px}
+h1,h2,h3,p,ul,figure,table{margin:0}
+h2{font:600 21px/1.2 var(--display);text-wrap:balance}
+h3{font:600 13px/1.3 var(--body);color:var(--ink-2);text-transform:uppercase;letter-spacing:.06em}
+p{max-width:68ch} .muted{color:var(--ink-2)} .small{font-size:13px}
+section{display:flex;flex-direction:column;gap:14px}
+section+section{border-top:1px solid var(--line);padding-top:28px}
+
+/* The title bar of a Windows 3.1 window: the control-menu box, then the caption. */
+.titlebar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--title);color:var(--title-ink);padding:9px 14px 9px 9px}
+.titlebar i{flex:none;width:20px;height:20px;background:var(--title-box);display:grid;place-items:center}
+.titlebar i::before{content:"";width:11px;height:3px;background:#fff;box-shadow:1px 1px 0 #14181c}
+.titlebar h1{font:700 19px/1.2 var(--display);letter-spacing:.01em;flex:1 1 auto}
+.titlebar time{font:500 13px var(--mono);opacity:.85}
+header{display:flex;flex-direction:column;gap:14px}
+
+/* Headline count and its split. */
+.hero{display:flex;align-items:baseline;gap:8px 16px;flex-wrap:wrap}
+.hero b{font:600 60px/1 var(--body);letter-spacing:-.02em}
+.hero span{font-size:17px;color:var(--ink-2)} .hero span strong{color:var(--ink);font-weight:600}
+.split{display:flex;gap:2px;height:28px}
+.split div{min-width:0;border-radius:4px;display:flex;align-items:center;padding-left:8px;font:600 13px var(--body);white-space:nowrap}
+.verified{background:var(--s-verified);color:var(--on-verified)} .done{background:var(--s-done);color:var(--on-done)}
+.wip{background:var(--s-wip);color:var(--on-wip)} .todo{background:var(--s-todo);color:var(--on-todo)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:var(--ink-2)}
 .legend b{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.legend span strong{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
-.areas{display:grid;grid-template-columns:minmax(0,13.5em) minmax(0,1fr) 4.2em;gap:9px 12px;align-items:center}
-.areas .n{font-size:13px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
-.areas .lab{font-size:14px;overflow-wrap:anywhere}
-@media (max-width:520px){.areas{grid-template-columns:minmax(0,1fr) 4.2em}.areas .lab{grid-column:1/-1;margin-bottom:-6px}}
-table{border-collapse:collapse;width:100%;font-size:14px} td{padding:8px 8px 8px 0;border-top:1px solid var(--line);vertical-align:top}
-td:last-child{white-space:nowrap;text-align:right;padding-right:0}
-.pill{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
-.pill.ok{color:var(--ok);border-color:var(--ok)} .pill.part{color:var(--warn);border-color:var(--warn)}
-.cols{display:flex;align-items:flex-end;gap:4px;height:130px;border-bottom:1px solid var(--line)}
-.cols div{flex:1;min-width:0;background:var(--done);border-radius:4px 4px 0 0;position:relative}
-.cols div span{position:absolute;top:-18px;left:0;right:0;text-align:center;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
-.xl{display:flex;gap:4px;font-size:11px;color:var(--muted);margin-top:4px} .xl span{flex:1;min-width:0;text-align:center}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 24px}
-.facts div b{display:block;font:700 22px var(--display);font-variant-numeric:tabular-nums}
-.facts div span{font-size:13px;color:var(--muted)}
-ul{margin:0;padding-left:1.2em;max-width:65ch} li{margin:3px 0}
+.legend b.todo{box-shadow:inset 0 0 0 1px var(--axis)}
+
+/* Charts. */
+figure{position:relative}
+.plot{outline-offset:4px;border-radius:2px} .plot:focus-visible{outline:2px solid var(--s-done)}
+svg{display:block;width:100%;overflow:visible} svg text{font:12px var(--body);fill:var(--ink-2)}
+svg .tick{font-variant-numeric:tabular-nums} svg .lab{fill:var(--ink);font-weight:600}
+.tip{position:absolute;z-index:2;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;
+  box-shadow:0 4px 14px rgba(0,0,0,.14);padding:8px 10px;font-size:13px;line-height:1.45;min-width:150px}
+.tip[hidden]{display:none} .tip .h{color:var(--ink-2);margin-bottom:2px}
+.tip .r{display:flex;align-items:center;gap:8px} .tip .r i{flex:none;width:12px;height:3px;border-radius:2px}
+.tip .r b{font-weight:600;font-variant-numeric:tabular-nums;margin-right:auto} .tip .r span{color:var(--ink-2)}
+details{font-size:13px} summary{cursor:pointer;color:var(--ink-2);width:max-content;max-width:100%;padding:2px 0}
+summary:hover{color:var(--ink)} summary:focus-visible{outline:2px solid var(--s-done);outline-offset:3px}
+.scroll{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 14px 5px 0;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--ink-2);border-top:0} th:first-child,td:first-child{text-align:left}
+
+/* What plays today. */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 40px}
+.two>div{display:flex;flex-direction:column;gap:10px}
+ul{padding:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+ul li{padding-left:20px;position:relative;max-width:68ch}
+ul li::before{content:"";position:absolute;left:1px;top:.5em;width:9px;height:9px;border-radius:2px}
+ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 0 0 1.5px var(--axis)}
+
+/* Feature areas: a name, a thin split bar and a figure per row. */
+.areas{display:grid;grid-template-columns:minmax(0,14.5em) minmax(0,1fr) 5.2em;gap:10px 14px;align-items:center}
+.areas .row{display:contents}
+.areas .name{font-size:14px;overflow-wrap:anywhere}
+.areas .bar{display:flex;gap:2px;height:8px;border-radius:99px;overflow:hidden}
+.areas .bar i{min-width:0}
+.areas .fig{font-size:13px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink-2)} .areas .fig strong{color:var(--ink);font-weight:600}
+.areas .row:focus-visible .name{outline:2px solid var(--s-done);outline-offset:2px}
+@media (max-width:540px){.areas{grid-template-columns:minmax(0,1fr) 5.2em}.areas .name{grid-column:1/-1;margin-bottom:-6px}}
+
+/* Milestones. */
+.ms{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content}
+.ms>div{display:contents} .ms>div>*{padding:9px 14px 9px 0;border-top:1px solid var(--line)} .ms>div:first-child>*{border-top:0} .ms>div>.state{padding-right:0}
+.ms .id{font:500 13px/1.7 var(--mono);color:var(--ink-2)} .ms .what span{color:var(--ink-2)}
+.state{font-size:13px;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:7px;justify-content:flex-end;align-self:start}
+.state i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor}
+.state.ok{color:var(--good)} .state.ok i{background:currentColor}
+.state.part{color:var(--warn)} .state.part i{background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.state.none{color:var(--ink-2);font-weight:500}
+@media (max-width:540px){.ms{grid-template-columns:max-content minmax(0,1fr)}.ms .state{grid-column:2;justify-content:flex-start;border-top:0;padding-top:0;margin-top:-4px}}
+
+/* Latest work and the figures. */
+.log{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:14px 14px}
+.log time{font:500 13px/1.75 var(--mono);color:var(--ink-2)} .log p strong{font-weight:600}
+@media (max-width:540px){.log{grid-template-columns:minmax(0,1fr);gap:2px}.log p{margin-bottom:12px}}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:18px 24px}
+.facts b{display:block;font:600 26px/1.15 var(--body)} .facts span{font-size:13px;color:var(--ink-2)}
 </style>
 <main>
 <header>
-  <h1>Operation: Open Space, status on 29 December 2026</h1>
-  <p class="muted" style="margin-top:8px">The other ships are in the wave. From wave 2 on, computer ships enter by the gate, pick goals, capture, fire, die and drop pods, and the P key shifts to a teammate. The law is in the port: a crime is witnessed and warned, an Enforcer arrests with the handcuffs and escorts the ship to the Hall of Justice, which types the charges and takes the fine. The commands to other ships and the Ship Watch window work too. The Hall of Justice matches the original frame by frame. The defenders and the viruses are in the port now: from the second wave on the icons launch defenders every 10 seconds, a captured icon's defenders orbit the ship that took it and obey its commands, and the viruses charge, strike and infect icons. The hazards are in the port too: blocks, turrets, launchers and fans, the rings they stand in and their pictures, and the port's wave generator reproduces recorded waves of the original word for word. The build now has two checked variants that stop on memory errors and undefined behaviour, and they run at the end of every stage. Strategy mode is in the port now: F12 switches between flying the ship and commanding it, behind the original's Yes/No box, a command line shows what the ship is doing, and a wave can be played from its start to the gate with the command keys alone. The port builds every recorded first wave of the original word for word from its seed, and in a session with a forced seed it draws the original's random numbers frame by frame for the first 103 frames.</p>
+  <div class="titlebar"><i aria-hidden="true"></i><h1>Operation: Open Space</h1><time datetime="2026-12-29">Status, 29 December 2026</time></div>
+  <p>A port of <strong>Operation: Inner Space</strong>, the 1994 Windows game, to Windows 10 and 11 and to Linux through Wine. It is rewritten in C++ from the original's bytes and checked against the original running under Wine. The game's own files are not part of the project: the port reads them from your copy.</p>
 </header>
 
-<section>
-  <h2>Feature checklist: 372 of 665 rows ported</h2>
-  <p class="sub">Each row is one behaviour of the original. "Verified" means compared against the original running under Wine.</p>
-  <div class="bar big" id="total"></div>
+<section aria-labelledby="h-count">
+  <h2 id="h-count">How far the port is</h2>
+  <div class="hero"><b>372</b><span>of <strong>665</strong> behaviours of the original are ported, <strong>56%</strong></span></div>
+  <div class="split" id="split" role="img" aria-label="62 rows verified, 310 done, 58 in progress, 235 not started"></div>
   <div class="legend">
-    <span><b class="v"></b>Verified <strong>62</strong></span><span><b class="d"></b>Done <strong>310</strong></span>
-    <span><b class="w"></b>In progress <strong>58</strong></span><span><b class="t" style="outline:1px solid var(--line)"></b>Not started <strong>235</strong></span>
+    <span><b class="verified"></b>Verified against the original</span><span><b class="done"></b>Done</span>
+    <span><b class="wip"></b>In progress</span><span><b class="todo"></b>Not started</span>
+  </div>
+  <p class="muted small">Each row of the checklist is one behaviour of the original: a key, a weapon, a dialog, a rule. A row counts as ported when it is done or verified. Verified means the port was compared with the original running under Wine and matches it.</p>
+</section>
+
+<section aria-labelledby="h-time">
+  <h2 id="h-time">Progress since October</h2>
+  <figure>
+    <div class="plot" id="plot" tabindex="0" role="img" aria-label="Checklist rows ported, from 0 on 24 October to 372 on 29 December 2026, above the commits per day. The arrow keys step through the days; the table below has every number."></div>
+    <div class="tip" id="tip" hidden></div>
+  </figure>
+  <p class="muted small">The count is flat where no behaviour was added: no work was done from 22 November to 8 December, and from 22 to 28 December a maintainability pass reorganised the code without changing what it does.</p>
+  <details><summary>Show these numbers as a table</summary><div class="scroll"><table id="t-time"></table></div></details>
+</section>
+
+<section aria-labelledby="h-plays">
+  <h2 id="h-plays">What plays today</h2>
+  <div class="two">
+    <div><h3>In the port</h3><ul class="in">
+      <li>The install from your own copy, the intro, the title and the launch scene</li>
+      <li>Navigation: pick a directory on your disk and fly into it</li>
+      <li>A whole wave: capture icons, fire all 21 weapons, take damage, burn fuel, cloak, raise a shield, zoom</li>
+      <li>The ambulance visit with its repairs, fuel and purchases, and saved games</li>
+      <li>Computer ships from the second wave on: they enter by the gate, capture, fight, die and drop pods</li>
+      <li>The law: witnessed crimes, warnings, Enforcers, the arrest and the Hall of Justice</li>
+      <li>Defenders launched by the icons, and viruses that infect them</li>
+      <li>All ten hazard classes: blocks, turrets, launchers and fans</li>
+      <li>Strategy mode: F12 hands the flying to the ship, and you give it commands</li>
+      <li>Sound effects and music, through the port's own mixer</li>
+    </ul></div>
+    <div><h3>Still ahead</h3><ul class="out">
+      <li>Races and duels</li>
+      <li>The Inner Demon and the Noble Weapons</li>
+      <li>The Ship Factory and the two extra ship sets</li>
+      <li>The screen savers</li>
+      <li>Most of the settings dialogs</li>
+      <li>A release build</li>
+      <li>A recorded test on real Windows. The port has had one informal run there, where it starts and plays</li>
+    </ul></div>
   </div>
 </section>
 
-<section>
-  <h2>By feature area</h2>
-  <p class="sub">Bars are each area's own rows, so every bar is full width. The count on the right is ported rows out of the area's total.</p>
-  <div class="areas" id="areas"></div>
+<section aria-labelledby="h-areas">
+  <h2 id="h-areas">By feature area</h2>
+  <p class="muted small">Every bar is the area's own rows, so all bars have the same length. The areas are ordered by the share that is ported; the figure is ported rows of the area's total.</p>
+  <figure>
+    <div class="areas" id="areas"></div>
+    <div class="tip" id="tip2" hidden></div>
+  </figure>
+  <details><summary>Show every count as a table</summary><div class="scroll"><table id="t-areas"></table></div></details>
 </section>
 
-<section>
-  <h2>Milestones</h2>
-  <table id="ms"></table>
+<section aria-labelledby="h-ms">
+  <h2 id="h-ms">Milestones</h2>
+  <div class="ms" id="ms"></div>
 </section>
 
-<section>
-  <h2>Commits per working day</h2>
-  <p class="sub">194 commits since 23 October. Days without commits are left out.</p>
-  <div class="cols" id="cols"></div><div class="xl" id="xl"></div>
+<section aria-labelledby="h-log">
+  <h2 id="h-log">Latest work</h2>
+  <div class="log">
+    <time datetime="2026-12-29">29 Dec</time>
+    <p><strong>Strategy mode and the teams.</strong> F12 switches between flying the ship and commanding it, with the original's prompt, window layout, menu and command line. A test builds 21 recorded first waves of the original from their seeds and compares every word. A session with a forced seed, compared with the original frame by frame, found three faults, all fixed.</p>
+    <time datetime="2026-12-28">28 Dec</time>
+    <p><strong>Continuous integration.</strong> Every push builds the six variants of the port and runs their tests, both Python test suites and the static analysis.</p>
+    <time datetime="2026-12-28">28 Dec</time>
+    <p><strong>Maintainability pass.</strong> Seven steps that change no behaviour: every Windows handle has an owner, fields and routines have names in place of addresses, no routine is longer than 150 lines, the Windows code sits in one layer, and a formatter and a static analysis with 154 checks run over every file. Nine independent reviews found no difference in behaviour. The work also found and fixed a write outside the ship table that the original answers with a protection fault: the port stays up.</p>
+    <time datetime="2026-12-10">10 Dec</time>
+    <p><strong>Hazards.</strong> Blocks, turrets, launchers and fans, with the rings they stand in, their pictures and their briefing pages. The port's wave generator reproduces recorded waves of the original word for word.</p>
+  </div>
 </section>
 
-<section>
-  <h2>Size of the work</h2>
+<section aria-labelledby="h-next">
+  <h2 id="h-next">Next</h2>
+  <ul class="out">
+    <li><strong>Unattended test runs.</strong> A test clock that steps instead of waiting, and a harness that plays Strategy mode by script overnight and logs what it meets. The design is accepted and Strategy mode is ported, so this is the next piece.</li>
+    <li><strong>Flights of the original.</strong> Recordings that need real flying, such as a fight at a defended icon or a virus striking the ship, are flown by hand in a recorded session and then compared with the port.</li>
+    <li><strong>Real Windows.</strong> A recorded run on Windows 10 or 11, and a look at the original on a Windows 98 machine for the questions Wine cannot answer.</li>
+    <li><strong>Races, duels and the Inner Demon,</strong> the next milestone with new play in it.</li>
+  </ul>
+</section>
+
+<section aria-labelledby="h-facts">
+  <h2 id="h-facts">How it is checked</h2>
+  <p>Every claim about the original is tied to its bytes or to a recording of the original running under Wine. Six builds, two of them with checks for memory errors and undefined behaviour, run with their tests at the end of every stage, and continuous integration builds them again on every push.</p>
   <div class="facts">
     <div><b>114,600</b><span>lines of port source</span></div>
     <div><b>2,071</b><span>port test cases, all passing under Wine</span></div>
-    <div><b>2,753</b><span>fact tests pinning the original's bytes</span></div>
-    <div><b>46</b><span>recordings of the original (digests)</span></div>
+    <div><b>2,753</b><span>fact tests on the original's bytes</span></div>
+    <div><b>46</b><span>recorded runs of the original</span></div>
     <div><b>18</b><span>design decision records</span></div>
+    <div><b>195</b><span>commits since 23 October</span></div>
   </div>
-</section>
-
-<section>
-  <h2>What is next</h2>
-  <ul>
-    <li><strong>Strategy mode and the teams, done on 29 December:</strong> the F12 mode in which the player gives commands and the ship flies itself is ported, with its prompt, the window's new layout, the Strategy menu and the command line, whose picture matches the original's pixel for pixel in 14 recorded frames. The teams' last texts are in: a helper's announcement and the watch window's commentary on a fight. A test builds each of 21 recorded first waves of the original from its seed and compares every word. A session with a forced seed, compared frame by frame with the original, found three faults, all fixed: the computer pilots began to think four frames late, the glint on the icon cells was missing, and the briefing did not reseed the random numbers. A game restored twice in one run now frees its pictures as the original does. Two independent reviews and the comparison raised 17 findings, all settled.</li>
-    <li><strong>Hazards, done on 10 December:</strong> blocks, turrets, launchers and fans, the rings they stand in, their pictures and their briefing pages are in the port. Its wave generator and placement reproduce 21 and 19 recorded waves of the original word for word. Three test shortcuts (a saved game at a raised rating, a raised pick weight, the ship placed at rest beside a hazard) recorded every class in the original, the mine layer, the fan and the battery launcher for the first time.</li>
-    <li><strong>Maintainability pass, done on 28 December:</strong> seven steps that change no behaviour, before more code is added. Every Windows handle the port takes (drawing objects, device contexts, files, menus, memory) belongs to an owning object that releases it, where 124 releases were written by hand. The arithmetic and text helpers that were copied from file to file, 170 definitions, have one home each. Routines, variables and record fields that were named by the original's addresses and offsets, 568 names, say what they do, with the address kept in the comment; 66 keep an address because their purpose is still unknown, and a test fails if another appears. The 32 routines longer than 150 lines, the longest 621, are split into named steps, and the three largest files into fifteen by subject; five independent reviews compared each routine before and after the split, 30 by running both on the same inputs and two by their compiled code, and found no difference; a test fails on a routine over 150 lines. The Windows-only code sits in one layer: nothing outside it includes a Windows header or names a Windows type, where 42 files mixed the two. What the program asks the system while it runs (the time, a wait, the calendar, held keys and the pointer, the answer of a box or a dialog) goes through four interfaces that the program owns, so that a test can put a clock it steps by hand and a script in their place; that is the base of the unattended overnight runs planned for Strategy mode. Tests fail on a Windows type outside the layer and on a question to the system that goes past the interfaces. The program's state has owners: the 545 variables that lived for the whole run outside any object are members of the game world, of a window or of a part that the program makes at its start in a written order, so that two games in one process share nothing by accident. Four remain, each with its reason, beside 231 flags that only keep a log line from repeating, and a test fails on a new one, by the source text and by the compiled program. The three largest wiring files are fourteen by subject, and their two long set-up routines are nineteen named steps. Nine independent reviews found no difference in behaviour; the last five ran the program before and after on a clock stepped by hand with scripted keys and compared more than 1.2 million frames, each by its picture or by a digest of the game's state. On the way the work found and fixed a leak of about 22 drawing handles per wave, two faults at exit, a ship left unable to turn after buying a powerup, a powerup that did not strengthen shots, three texts that capitalised one letter too many, a damaged help file that made the help reader run out of memory, a division by zero when two colliding objects have masses that sum to zero, ship pictures that the status display kept alive after their wave, and the fade-out images of a wave left with Escape. The faults the reviews met on the way are settled too. The worst was a write outside the ship table when the ambulance parks with nobody aboard, which a player reaches by cloaking the ship as the ambulance carries it off: runs of the original show that it ends there with a protection fault, where the port now stays up with the ambulance parked. A second game in one run no longer inherits the first game's visited directories and recorded waves; GAME OVER shows when Escape ends the champions table; the pictures' internal numbers no longer run out after some hours of one unbroken run; and a close sent to the game while one of its boxes is open no longer tears it down under that box. The last step gave the code its tools: the layout is a formatter's, a static analysis with 154 checks runs over every file as each build compiles it and passes, every variable has a first value where it is declared, the member functions that stood twice have one body, and the comments say what the code does and where the original has it, without the marks of the work stages that wrote them. Tests fail on an unformatted file and on a copied body.</li>
-    <li><strong>Unattended test runs, designed on 22 December:</strong> a test clock that steps instead of waiting, and a harness that plays Strategy mode by script overnight and logs what it meets. Strategy mode is ported, so it is the next piece.</li>
-    <li><strong>Flights of the original:</strong> recordings that need real flying (a fight at a defended icon, commands to an owned defender, a virus striking the ship, a virused icon captured, a ship destroyed, the fight with a Patrol officer) are flown by hand in a recorded session.</li>
-    <li><strong>Real Windows:</strong> the port has had one informal run there, in November: it starts and plays. A recorded run is still owed before any claim rests on it. Some questions wait for a look at the original on a Windows 98 machine: whether the icon column stays on screen during the ambulance visit and in the Hall of Justice, and how the landed ship's edge and the typing cursor look at 256 colours.</li>
-    <li><strong>Ship sets:</strong> the Military Vehicles and Nations of the World sets have arrived; reading them belongs to the Ship Factory milestone (M8).</li>
-  </ul>
 </section>
 </main>
 <script>
+// Checklist counts at the end of each day the checklist changed: date, verified, done, in progress, not started.
+const H=[["2026-10-24",0,0,0,636],["2026-10-25",1,39,9,590],["2026-10-26",21,61,8,549],["2026-10-27",23,71,11,534],["2026-10-28",33,84,33,489],["2026-11-01",33,87,34,499],["2026-11-02",31,127,50,445],["2026-11-06",58,135,42,424],["2026-11-08",60,142,37,423],["2026-11-09",60,145,34,423],["2026-11-10",60,180,63,359],["2026-11-11",60,210,56,336],["2026-11-15",60,220,62,320],["2026-11-16",60,220,62,321],["2026-11-21",60,269,67,267],["2026-12-09",60,277,61,265],["2026-12-10",60,292,61,252],["2026-12-22",60,293,71,241],["2026-12-29",62,310,58,235]];
+// Commits per day; days without commits are absent.
+const C=[["2026-10-23",3],["2026-10-24",23],["2026-10-25",14],["2026-10-26",7],["2026-10-27",6],["2026-10-28",4],["2026-11-01",7],["2026-11-02",4],["2026-11-05",1],["2026-11-06",4],["2026-11-08",4],["2026-11-09",3],["2026-11-10",4],["2026-11-11",6],["2026-11-14",1],["2026-11-15",2],["2026-11-16",1],["2026-11-21",2],["2026-12-09",7],["2026-12-10",8],["2026-12-22",4],["2026-12-23",1],["2026-12-24",19],["2026-12-25",19],["2026-12-28",39],["2026-12-29",2]];
+// Feature areas: name, verified, done, in progress, not started.
 const A=[["Key bindings and mouse",5,55,5,21],["Windows, dialogs and panels",11,33,1,14],["Navigation and waves",11,7,3,2],["Flight model",0,14,1,2],["Weapons",2,25,2,1],["Hazards",0,19,0,3],["Ship systems and powerups",3,12,3,4],["Teams and attitudes",0,16,2,0],["Laws and Enforcers",0,22,2,0],["Ambulance, credit and fuel",8,12,3,0],["Computer ships",0,11,1,0],["Races and duels",0,0,1,19],["Inner Demon and Noble Weapons",0,0,0,13],["Settings dialogs",0,2,0,31],["INI keys",11,53,28,51],["Sound and music",5,7,1,0],["Ship Factory",0,0,0,29],["Screen savers",0,0,0,15],["Modes, demo and sessions",4,9,3,12],["Install, protection and help",2,13,2,18]];
-const K=["v","d","w","t"],N=["verified","done","in progress","not started"];
-const bar=(c)=>c.map((n,i)=>n?`<i class="${K[i]}" style="flex:${n}" title="${n} ${N[i]}"></i>`:"").join("");
-document.getElementById("total").innerHTML=bar([62,310,58,235]);
-document.getElementById("areas").innerHTML=A.map(([l,...c])=>{const t=c[0]+c[1]+c[2]+c[3];
-  return `<div class="lab">${l}</div><div class="bar">${bar(c)}</div><div class="n">${c[0]+c[1]} / ${t}</div>`}).join("");
-const M=[["M1 Foundations: readers for every original file format","Done","ok"],["M2 Shell: window, intro, dialogs, installer","Done","ok"],["M3 World: Navigation, wave generation, flight, status display","In progress","part"],["M4 Core loop: capture, damage, weapons, ambulance, saved games","Done","ok"],["M5 Ships and AI: teams, Enforcers, laws, hazards","Other ships fly, the law works; defenders, viruses, all ten hazard classes and Strategy mode are ported, and the wave's set-up replays the recorded waves of the original word for word. Its last planned stage is done","part"],["M6 Specials: races, duels, Inner Demon","Not started",""],["M7 Audio: own mixer, MIDI through OPL3 or a SoundFont","Nearly done","part"],["M8 Extras: Ship Factory, screen savers","Not started",""],["M9 Release","Not started",""],["M10 Quality pass: the remaster","Not started",""]];
-document.getElementById("ms").innerHTML=M.map(m=>`<tr><td>${m[0]}</td><td><span class="pill ${m[2]}">${m[1]}</span></td></tr>`).join("");
-const C=[["Oct 23",3],["24",23],["25",14],["26",7],["27",6],["28",4],["Nov 1",7],["2",4],["5",1],["6",4],["8",4],["9",3],["10",4],["11",6],["14",1],["15",2],["16",1],["21",2],["Dec 9",7],["10",8],["22",4],["23",1],["24",19],["25",19],["28",39],["29",1]];
-document.getElementById("cols").innerHTML=C.map(c=>`<div style="height:${c[1]/Math.max(...C.map(d=>d[1]))*100}%" title="${c[0]}: ${c[1]} commits"><span>${c[1]}</span></div>`).join("");
-document.getElementById("xl").innerHTML=C.map(c=>`<span>${c[0]}</span>`).join("");
+// Milestones: id, name, scope, state, class.
+const M=[["M1","Foundations","readers for every file format of the game","Done","ok"],["M2","Shell","window, intro, dialogs, installer, launch scene","Done","ok"],["M3","World","Navigation, wave generation, flight, status display","In progress","part"],["M4","Core loop","capture, damage, weapons, ambulance, saved games","Done","ok"],["M5","Ships and AI","teams, Enforcers, laws, hazards, Strategy mode. Its last planned stage is done","In progress","part"],["M6","Specials","races, duels, the Inner Demon","Not started","none"],["M7","Audio","the port's own mixer, MIDI through OPL3 or a SoundFont. Nearly done","In progress","part"],["M8","Extras","Ship Factory, screen savers","Not started","none"],["M9","Release","","Not started","none"],["M10","Quality pass","the remaster","Not started","none"]];
+
+const K=["verified","done","wip","todo"],N=["Verified","Done","In progress","Not started"];
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const css=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const DAY=864e5,MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const ts=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10));
+const dm=t=>{const d=new Date(t);return d.getUTCDate()+" "+MON[d.getUTCMonth()]};
+
+// A tooltip: a heading line, then rows of [colour or null, value, label].
+function showTip(tip,x,y,head,rows){
+  tip.replaceChildren(el("div","h",head));
+  for(const [c,v,l] of rows){const r=el("div","r");const k=el("i");if(c)k.style.background=c;r.append(k,el("b","",v),el("span","",l));tip.append(r)}
+  tip.hidden=false;
+  const w=tip.offsetWidth,W=tip.parentElement.clientWidth;
+  tip.style.left=Math.max(0,Math.min(x+14,W-w))+"px";tip.style.top=y+"px";
+}
+
+// The headline split: one block per state, its count printed where it fits.
+(function(){
+  const last=H[H.length-1].slice(1),box=$("split");
+  last.forEach((n,i)=>{const b=el("div",K[i],String(n));b.style.flex=n+" 1 0";b.title=n+" rows: "+N[i].toLowerCase();box.append(b)});
+  const fit=()=>[...box.children].forEach((b,i)=>{b.textContent=String(last[i]);if(b.scrollWidth>b.clientWidth)b.textContent=""});
+  fit();addEventListener("resize",fit);if(document.fonts)document.fonts.ready.then(fit);
+})();
+
+// Feature areas, ordered by the share ported.
+(function(){
+  const box=$("areas"),tip=$("tip2");
+  const rows=A.map(([name,...c])=>({name,c,tot:c[0]+c[1]+c[2]+c[3],port:c[0]+c[1]})).sort((a,b)=>b.port/b.tot-a.port/a.tot||b.tot-a.tot);
+  for(const r of rows){
+    const row=el("div","row");row.tabIndex=0;
+    const bar=el("div","bar");
+    r.c.forEach((n,i)=>{if(n){const s=el("i",K[i]);s.style.flex=n+" 1 0";bar.append(s)}});
+    const fig=el("div","fig");fig.append(el("strong","",String(r.port))," of "+r.tot);
+    row.append(el("div","name",r.name),bar,fig);box.append(row);
+    const show=()=>{const f=box.parentElement.getBoundingClientRect(),b=bar.getBoundingClientRect();
+      showTip(tip,b.left-f.left,b.bottom-f.top+8,r.name,r.c.map((n,i)=>[css("--s-"+K[i]),String(n),N[i].toLowerCase()]))};
+    row.addEventListener("pointerenter",show);row.addEventListener("focus",show);
+    row.addEventListener("pointerleave",()=>tip.hidden=true);row.addEventListener("blur",()=>tip.hidden=true);
+  }
+  const t=$("t-areas"),hd=el("tr");["Area",...N,"Rows"].forEach(h=>hd.append(el("th","",h)));t.append(hd);
+  for(const r of rows){const tr=el("tr");[r.name,...r.c,r.tot].forEach(v=>tr.append(el("td","",String(v))));t.append(tr)}
+})();
+
+// Milestones.
+(function(){
+  const box=$("ms");
+  for(const [id,name,scope,state,cls] of M){
+    const row=el("div"),what=el("div","what");what.append(el("strong","",name));if(scope)what.append(el("span","",": "+scope));
+    const st=el("div","state "+cls);st.append(el("i"),document.createTextNode(state));
+    row.append(el("div","id",id),what,st);box.append(row);
+  }
+})();
+
+// Progress over time: the ported rows as a step line above the commits per day, on one time axis.
+(function(){
+  const plot=$("plot"),tip=$("tip"),NS="http://www.w3.org/2000/svg";
+  const t0=ts(C[0][0]),t1=ts(H[H.length-1][0]),days=Math.round((t1-t0)/DAY);
+  const ported=H.map(h=>[ts(h[0]),h[1]+h[2],h[1]+h[2]+h[3]+h[4]]);
+  const commits=new Map(C.map(c=>[ts(c[0]),c[1]]));
+  const total=ported[ported.length-1][2],now=ported[ported.length-1][1],cmax=Math.max(...C.map(c=>c[1]));
+  const at=t=>{let r=null;for(const p of ported)if(p[0]<=t)r=p;return r};
+  const s=(tag,attrs,text)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e};
+  let geo=null,cur=null;
+
+  function draw(){
+    const W=Math.max(300,plot.clientWidth),L=38,R=44,T=22,h1=200,G=44,h2=72,B=26,Ht=T+h1+G+h2+B;
+    const pw=W-L-R,dw=pw/(days+1),x=t=>L+((t-t0)/DAY+.5)*dw;
+    const y1=v=>T+h1-v/700*h1,top2=T+h1+G,y2=v=>top2+h2-v/40*h2;
+    const svg=s("svg",{viewBox:`0 0 ${W} ${Ht}`,height:Ht,"aria-hidden":"true"});
+    const line=(x1,ya,x2,yb,c,w,dash)=>svg.append(s("line",Object.assign({x1,y1:ya,x2,y2:yb,stroke:c,"stroke-width":w||1},dash?{"stroke-dasharray":dash}:{})));
+    const text=(tx,ty,str,anchor,cls)=>svg.append(s("text",{x:tx,y:ty,"text-anchor":anchor||"start","class":cls||""},str));
+    const grid=css("--grid"),axis=css("--axis"),ink2=css("--ink-2"),accent=css("--s-done"),ctx=css("--context"),surf=css("--surface");
+
+    // Panel 1: rows ported.
+    text(L,T-10,"Checklist rows ported");
+    for(const v of [200,400,600]){line(L,y1(v),W-R,y1(v),grid);text(L-8,y1(v)+4,String(v),"end","tick")}
+    text(L-8,y1(0)+4,"0","end","tick");
+    let d=`M${x(ported[0][0])},${y1(ported[0][1])}`;
+    for(let i=1;i<ported.length;i++)d+=`H${x(ported[i][0])}V${y1(ported[i][1])}`;
+    const xe=x(t1);
+    svg.append(s("path",{d:d+`V${y1(0)}H${x(ported[0][0])}Z`,fill:accent,opacity:.1}));
+    line(L,y1(0),W-R,y1(0),axis);
+    line(L,y1(total),W-R,y1(total),ink2,1.5,"6 4");
+    text(W-R,y1(total)-7,`All ${total} rows`,"end");
+    svg.append(s("path",{d,fill:"none",stroke:accent,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+    svg.append(s("circle",{cx:xe,cy:y1(now),r:5,fill:accent,stroke:surf,"stroke-width":2}));
+    text(xe+10,y1(now)+4,String(now),"start","lab");
+
+    // Panel 2: commits per day.
+    text(L,top2-10,"Commits per day");
+    for(const v of [20,40]){line(L,y2(v),W-R,y2(v),grid);text(L-8,y2(v)+4,String(v),"end","tick")}
+    text(L-8,y2(0)+4,"0","end","tick");
+    const bw=Math.max(2,Math.min(24,dw-2));
+    for(const [t,n] of commits){
+      const cx=x(t),yt=y2(n),r=Math.min(4,bw/2,(y2(0)-yt));
+      svg.append(s("path",{d:`M${cx-bw/2},${y2(0)}V${yt+r}Q${cx-bw/2},${yt} ${cx-bw/2+r},${yt}H${cx+bw/2-r}Q${cx+bw/2},${yt} ${cx+bw/2},${yt+r}V${y2(0)}Z`,fill:ctx}));
+      if(n===cmax)text(cx,yt-6,String(n),"middle","lab");
+    }
+    line(L,y2(0),W-R,y2(0),axis);
+
+    // The shared time axis.
+    const ticks=W<520?["2026-11-01","2026-12-01"]:["2026-11-01","2026-11-15","2026-12-01","2026-12-15"];
+    for(const k of ticks){const tx=x(ts(k));line(tx,y2(0),tx,y2(0)+5,axis);text(tx,y2(0)+19,dm(ts(k)),"middle","tick")}
+    line(xe,y2(0),xe,y2(0)+5,axis);text(xe,y2(0)+19,dm(t1),"middle","tick");
+
+    const hair=s("line",{y1:T,y2:y2(0),stroke:ink2,"stroke-width":1,visibility:"hidden"});
+    const dot=s("circle",{r:4,fill:accent,stroke:surf,"stroke-width":2,visibility:"hidden"});
+    svg.append(hair,dot);
+    plot.replaceChildren(svg);
+    geo={L,dw,x,y1,hair,dot,T};
+    if(cur!=null)mark(cur);
+  }
+
+  function mark(i){
+    cur=Math.max(0,Math.min(days,i));
+    const t=t0+cur*DAY,p=at(t),px=geo.x(t),n=commits.get(t)||0;
+    geo.hair.setAttribute("x1",px);geo.hair.setAttribute("x2",px);geo.hair.setAttribute("visibility","visible");
+    if(p){geo.dot.setAttribute("cx",px);geo.dot.setAttribute("cy",geo.y1(p[1]));geo.dot.setAttribute("visibility","visible")}
+    else geo.dot.setAttribute("visibility","hidden");
+    showTip(tip,px,geo.T,dm(t)+" 2026",[
+      [css("--s-done"),p?String(p[1]):"none yet",p?`of ${p[2]} rows ported`:"checklist rows"],
+      [css("--context"),String(n),n===1?"commit that day":"commits that day"]]);
+    if(px+14+tip.offsetWidth>plot.clientWidth)tip.style.left=Math.max(0,px-14-tip.offsetWidth)+"px";
+  }
+  function clear(){cur=null;tip.hidden=true;if(geo){geo.hair.setAttribute("visibility","hidden");geo.dot.setAttribute("visibility","hidden")}}
+
+  plot.addEventListener("pointermove",e=>{const r=plot.getBoundingClientRect();mark(Math.round((e.clientX-r.left-geo.L)/geo.dw-.5))});
+  plot.addEventListener("pointerleave",()=>{if(document.activeElement!==plot)clear()});
+  plot.addEventListener("focus",()=>{if(cur==null)mark(days)});
+  plot.addEventListener("blur",clear);
+  plot.addEventListener("keydown",e=>{const step={ArrowLeft:-1,ArrowRight:1,Home:-days,End:days}[e.key];if(step){e.preventDefault();mark((cur==null?days:cur)+step)}});
+
+  draw();
+  let w=plot.clientWidth;
+  new ResizeObserver(()=>{if(plot.clientWidth!==w){w=plot.clientWidth;draw()}}).observe(plot);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change",draw);
+  new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+  if(document.fonts)document.fonts.ready.then(draw);
+
+  // The same numbers as a table: every day with a commit or a change of the checklist.
+  const tb=$("t-time"),hd=el("tr");["Day","Ported","Verified","Done","In progress","Not started","Commits"].forEach(h=>hd.append(el("th","",h)));tb.append(hd);
+  const hm=new Map(H.map(h=>[ts(h[0]),h]));
+  for(const t of [...new Set([...hm.keys(),...commits.keys()])].sort((a,b)=>a-b)){
+    const h=hm.get(t),tr=el("tr");
+    [dm(t),...(h?[h[1]+h[2],h[1],h[2],h[3],h[4]]:["","","","",""]),commits.get(t)||0].forEach(v=>tr.append(el("td","",String(v))));
+    tb.append(tr);
+  }
+})();
 </script>
