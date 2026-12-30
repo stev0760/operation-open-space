@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "app/app.h"
+#include "app/debug_run.h"
 #include "app/game_ini.h"
 #include "app/ship_dir.h"
 #include "app/store_string.h"
@@ -684,6 +685,7 @@ namespace is::app {
 void install_world_hooks(App& app) {
     using namespace is::world;
     setup_state().fs = std::make_unique<nav::Win32Fs>();
+    if (g.debug_run) g.debug_run->map_tree(*setup_state().fs);
     setup_state().walker =
         std::make_unique<nav::Walker>(*setup_state().fs, [](const std::string& s) { app::log("world fs " + s); });
     setup_state().icons = std::make_unique<Win32IconReader>(*setup_state().fs);

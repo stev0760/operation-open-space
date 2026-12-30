@@ -104,7 +104,7 @@ void relayout() {
     black(r.blackout);  // [BYTES seg2:0xc55-0xc86]
     // PostMessage(WM_PAINT) [BYTES seg2:0xc8b-0xc97]; Win32 asks for it through the update region
     // [DESIGN]. The repaint it brings reseeds rand() (rng.md "Seeds").
-    InvalidateRect(g.main, nullptr, FALSE);
+    ask_paint(g.main);
 }
 
 void relayout_if_due() {

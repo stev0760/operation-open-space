@@ -312,6 +312,10 @@ int frame_rate_actual() { return rt().frames_last_second; }
 WaveGlobals& flight_globals() { return rt().g; }
 FrameGlobals& frame_globals() { return rt().f; }
 ViewState& flight_view() { return rt().view; }
+FlightWords flight_words() {
+    const FlightRuntime& r = rt();
+    return FlightWords{r.g, r.f, r.view, r.ks, r.keys, r.collide, r.repair, r.debris, r.joy, r.jb};
+}
 
 void recentre_view(World& w) {
     FlightRuntime& r = rt();

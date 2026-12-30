@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 namespace is::shell {
 
@@ -10,7 +11,10 @@ class Rng {
 public:
     // INSPACE seg5:0xc4: the 16-bit seed goes to the low word of the state, the high word is
     // cleared [BYTES seg5:0xcc seg5:0xcf].
-    void srand(std::uint16_t seed) { state_ = seed; }
+    void srand(std::uint16_t seed) { state_ = forced_ ? *forced_ : seed; }
+    // Every srand from now on takes this word in place of its own (a run with --seed, or a script's
+    // seed) [DESIGN ADR 0018 decision 5].
+    void force_seed(std::uint16_t word) { forced_ = word; }
     // INSPACE seg5:0xdc: state = state * 214013 + 2531011 (mod 2^32), bits 16-30 returned,
     // 0..32767 [BYTES seg5:0xe1 seg5:0xf6 seg5:0x105].
     int rand() {
@@ -23,6 +27,7 @@ public:
 
 private:
     std::uint32_t state_ = 1;  // DGROUP:0x144c starts at 1 [BYTES DGROUP:0x144c]
+    std::optional<std::uint16_t> forced_;  // force_seed
 };
 
 // rand() % n as the original's `cwd; idiv` computes it for a positive constant n (rng.md

@@ -44,7 +44,7 @@ INT_PTR CALLBACK dialog_proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     try {
         return d->handle(h, msg, w, l);
     } catch (const std::exception& x) {
-        d->todo(std::string("dialog exception: ") + x.what(), "ISPACE.DLL seg10");
+        d->log_exception(x.what());
     } catch (...) {
         // Ignored: all the port throws is a std::exception, logged above. This only keeps anything
         // else out of user32's frames.
@@ -507,10 +507,15 @@ NewGame::NewGame(Env& env, bool demo, std::vector<Drive> drives)
     : Dialog(env, demo ? kDlgNewDemo : kDlgNewGame), demo_(demo), drives_(std::move(drives)) {}
 
 std::vector<NewGame::Drive> NewGame::system_drives() {
-    // SetErrorMode(1) without a restore [BYTES ISPACE.DLL seg10:0x2087].
-    SetErrorMode(SEM_FAILCRITICALERRORS);
+    // SetErrorMode(1) without a restore [BYTES ISPACE.DLL seg10:0x2087]; the modes the process has
+    // already stay [DESIGN].
+    SetErrorMode(GetErrorMode() | SEM_FAILCRITICALERRORS);
     nav::Win32Fs fs;
     return drives_from(fs, {});
+}
+
+std::vector<NewGame::Drive> NewGame::drives_of(const Env& env) {
+    return env.fs ? drives_from(*env.fs, {}) : system_drives();
 }
 
 std::vector<NewGame::Drive> NewGame::drives_from(nav::Fs& fs,
@@ -908,11 +913,11 @@ int ordinal10(Env& env, int cmd) {
         RestoreGame restore(env, list_saves(env.local_path));
         const int r = run_through(env.dialogs, restore);
         if (r != 1) return r;
-        NewGame game(env, false, NewGame::system_drives());  // DGROUP:0x1f7a = 0
+        NewGame game(env, false, NewGame::drives_of(env));  // DGROUP:0x1f7a = 0
         return run_through(env.dialogs, game);
     }
     case kCmdNewDemo: {  // DGROUP:0x1f7a = 1 [BYTES ISPACE.DLL seg10:0x43b6]
-        NewGame demo(env, true, NewGame::system_drives());
+        NewGame demo(env, true, NewGame::drives_of(env));
         return run_through(env.dialogs, demo);
     }
     case kCmdSaveGame: {

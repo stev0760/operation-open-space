@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -432,6 +433,27 @@ TEST_CASE("nav win32: the closed window leaves the main window a WM_PAINT, which
     navigation.close();
     CHECK(GetUpdateRect(main, nullptr, FALSE) != FALSE);
     DestroyWindow(main);
+}
+
+TEST_CASE("nav win32: the host asks for the main window's paint, and hears of an exception") {
+    Program p;
+    int repaints = 0;
+    std::vector<std::string> caught;
+    is::nav::Host h = p.host();
+    h.repaint_main = [&] { ++repaints; };
+    h.caught = [&](const std::string& what) { caught.push_back(what); };
+    h.help = [] { throw std::runtime_error("no help"); };
+    is::nav::NavWindow navigation;
+    REQUIRE(navigation.install(h));
+    navigation.attach(p.main, nullptr);
+    navigation.open(1, 1);
+    REQUIRE(navigation.window());
+    SendMessageW(navigation.window(), WM_COMMAND, MAKEWPARAM(is::nav::kHelpId, BN_CLICKED), 0);
+    CHECK(caught == std::vector<std::string>{"navigation: no help"});
+    CHECK(std::find(p.log.begin(), p.log.end(), "navigation: no help") != p.log.end());
+    CHECK(repaints == 0);
+    navigation.close();
+    CHECK(repaints == 1);
 }
 
 TEST_CASE("nav win32: the glyphs and icons from the user's files (golden)") {

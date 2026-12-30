@@ -161,7 +161,7 @@ void ProgramWatchHost::post_create() {
 
 void ProgramWatchHost::post_paint() {
     WatchWindows& windows = watch_windows_state();
-    if (windows.watch) InvalidateRect(windows.watch, nullptr, FALSE);  // PostMessage(WM_PAINT) [DESIGN]
+    if (windows.watch) app::ask_paint(windows.watch);  // PostMessage(WM_PAINT) [DESIGN]
 }
 
 void ProgramWatchHost::set_title(const std::string& t) {
@@ -356,7 +356,8 @@ void paint_watch(HDC dc, int mode, bool force) {
     }
 }
 
-LRESULT CALLBACK watch_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+LRESULT CALLBACK handle_watch(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    app::paint_follows(hwnd, msg, wp, lp);
     switch (msg) {
     case WM_CREATE:  // seg13:0x4f92-0x4f99
         watch_windows_state().watch = hwnd;
@@ -388,7 +389,9 @@ LRESULT CALLBACK watch_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         WatchWindows& windows = watch_windows_state();
         InvalidateRect(hwnd, nullptr, TRUE);
         const platform::PaintDc paint(hwnd);  // EndPaint at the case's end
-        if (windows.watch_surface.ensure(hwnd)) {
+        if (!app::begins_paint(hwnd)) {
+            if (windows.watch_surface.ensure(hwnd)) windows.watch_surface.present(hwnd, paint.get(), true);
+        } else if (windows.watch_surface.ensure(hwnd)) {
             RECT rc{};
             GetClientRect(hwnd, &rc);
             PatBlt(gfx::surface_dc(*windows.watch_surface.canvas.screen), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg13:0x5054
@@ -408,6 +411,10 @@ LRESULT CALLBACK watch_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     default: break;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+LRESULT CALLBACK watch_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    return app::guarded_proc(handle_watch, hwnd, msg, wp, lp);
 }
 
 void register_class(const wchar_t* name, WNDPROC proc, bool& done) {
@@ -464,7 +471,8 @@ void paint_smart(HDC dc, int mode, int i, bool force) {
     }
 }
 
-LRESULT CALLBACK smart_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+LRESULT CALLBACK handle_smart(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    app::paint_follows(hwnd, msg, wp, lp);
     switch (msg) {
     case WM_CREATE:  // seg13:0x6175-0x61c0
         watch_windows_state().smart = hwnd;
@@ -514,7 +522,9 @@ LRESULT CALLBACK smart_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         WatchWindows& windows = watch_windows_state();
         InvalidateRect(hwnd, nullptr, TRUE);
         const platform::PaintDc paint(hwnd);  // EndPaint at the case's end
-        if (windows.smart_surface.ensure(hwnd)) {
+        if (!app::begins_paint(hwnd)) {
+            if (windows.smart_surface.ensure(hwnd)) windows.smart_surface.present(hwnd, paint.get(), true);
+        } else if (windows.smart_surface.ensure(hwnd)) {
             RECT rc{};
             GetClientRect(hwnd, &rc);
             PatBlt(gfx::surface_dc(*windows.smart_surface.canvas.screen), 0, 0, rc.right, rc.bottom, BLACKNESS);
@@ -533,6 +543,10 @@ LRESULT CALLBACK smart_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     default: break;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+LRESULT CALLBACK smart_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    return app::guarded_proc(handle_smart, hwnd, msg, wp, lp);
 }
 
 }  // namespace

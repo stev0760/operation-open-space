@@ -4,6 +4,7 @@
 //
 //   inspace.exe [--game <dir>] [--ini <path>]      (src/shell/options.h, ADR 0004)
 //   inspace.exe --install <source> [--to <dir>]    (src/install, ADR 0008 decision 1)
+//   inspace.exe --ini <path> --script <file> ...   (the debug mode, app/debug_run.h, ADR 0018)
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>
@@ -19,6 +20,7 @@
 #include <vector>
 
 #include "app/app.h"
+#include "app/debug_run.h"
 #include "app/game_ini.h"
 #include "app/startup.h"
 #include "app/store_string.h"
@@ -29,6 +31,7 @@
 #include "base/guard.h"
 #include "base/input_state.h"
 #include "base/make_zeroed.h"
+#include "debug/state_log.h"
 #include "app/sound.h"
 #include "dialogs/audio_options_win32.h"
 #include "dialogs/hooks.h"
@@ -52,6 +55,7 @@
 #include "world/hooks.h"
 #include "world/module_win32.h"
 #include "world/rescale.h"
+#include "world/state_digest.h"
 #include "world/visit.h"  // the state-6 pace inputs
 #include "hud/hooks.h"  // install_hud_hooks (the HUD)
 #include "hud/module_win32.h"
@@ -64,28 +68,30 @@ App g;
 
 namespace {
 
-std::wstring utf16_of_utf8(const std::string& s) {
-    if (s.empty()) return {};
-    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<std::size_t>(n), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
-
 // The DGROUP literals of the start-up messages [BYTES DGROUP:0x4a0 DGROUP:0x4ea].
 constexpr const char* kAnotherInstance = "Another version of game already running.";
 constexpr const char* kAllTimersUsed = "All timers used. Can't run game.";
 constexpr const char* kAppName = "Inner Space";  // DGROUP:0x82
 
+// The program cannot start, and nobody is there to read a box: a debug run ends with the text instead.
+// False in a player's run.
+bool refuse_debug_run(const std::string& utf8) {
+    if (g.debug_run) g.debug_run->stop(debug::Outcome::kRefused, utf8);
+    return g.debug_run != nullptr;
+}
+
 void fail_box(const std::string& cp1252_text) {
+    if (refuse_debug_run(platform::utf8_from_wide(widen(cp1252_text)))) return;
     g.doors.dialogs->box({"start-up", nullptr, widen(cp1252_text), widen(kAppName), MB_ICONEXCLAMATION});
 }
 
 void usage_box(const std::string& utf8) {
     log(utf8);
+    if (refuse_debug_run(utf8)) return;
     g.doors.dialogs->box({"usage", nullptr,
-                          utf16_of_utf8(utf8 + "\n\nUsage: inspace.exe [--game <dir>] [--ini <path>]\n"
-                                               "       inspace.exe --install <source> [--to <dir>]"),
+                          platform::wide_from_utf8(utf8 + "\n\nUsage: inspace.exe [--game <dir>] [--ini <path>]\n"
+                                                          "       inspace.exe --install <source> [--to <dir>]\n"
+                                                          "       inspace.exe --ini <path> --script <file> (debug mode)"),
                           L"Inner Space", MB_ICONEXCLAMATION});
 }
 
@@ -215,7 +221,8 @@ void release_renderer() {
     g.gfx.reset();
 }
 
-// The idle step of an empty queue; returns how long the loop then rests, 0 for not at all.
+}  // namespace
+
 std::uint32_t idle_wait() {
     std::uint32_t wait = kRestForever;
     if (g.idle_allowed) {  // seg2:0x171
@@ -234,7 +241,21 @@ std::uint32_t idle_wait() {
     return wait;
 }
 
-// The message loop of seg2:0x0 (timing.md "Message loop and idle step").
+void dispatch(MSG& m) {
+    // TranslateAccelerator only while the main window is active [BYTES seg2:0x196]; the
+    // IsDialogMessage calls for DGROUP:0x9460 and DGROUP:0xd1e come with those windows.
+    if (g.accel && g.main && active_window() == g.main &&
+        TranslateAcceleratorW(g.main, g.accel.get(), &m))
+        return;
+    if (HWND nav = g.nav->window(); nav && IsDialogMessageW(nav, &m)) return;  // [BYTES seg2:0x1dc]
+    TranslateMessage(&m);
+    DispatchMessageW(&m);
+}
+
+namespace {
+
+// The message loop of seg2:0x0 (timing.md "Message loop and idle step"); a debug run has its own
+// (DebugRun::loop).
 int message_loop() {
     MSG m{};
     for (;;) {
@@ -257,14 +278,7 @@ int message_loop() {
             if (r == 0) return static_cast<int>(m.wParam);
             if (r < 0) return 1;
         }
-        // TranslateAccelerator only while the main window is active [BYTES seg2:0x196]; the
-        // IsDialogMessage calls for DGROUP:0x9460 and DGROUP:0xd1e come with those windows.
-        if (g.accel && g.main && GetActiveWindow() == g.main &&
-            TranslateAcceleratorW(g.main, g.accel.get(), &m))
-            continue;
-        if (HWND nav = g.nav->window(); nav && IsDialogMessageW(nav, &m)) continue;  // [BYTES seg2:0x1dc]
-        TranslateMessage(&m);
-        DispatchMessageW(&m);
+        dispatch(m);
     }
 }
 
@@ -344,7 +358,7 @@ std::optional<int> find_game(const shell::Options& options,
         // the install step writes [DESIGN].
         asset_dir = ini_named_game(options.ini);
     }
-    if (!asset_dir && !options.game_dir) {
+    if (!asset_dir && !options.game_dir && !g.debug_run) {
         // No game: offer the install step, then continue into the game [DESIGN] (ADR 0008).
         std::filesystem::path set;
         if (install::choose_install_set(*g.doors.dialogs, nullptr, &set))
@@ -361,8 +375,8 @@ std::optional<int> find_game(const shell::Options& options,
 // Step 1: the cursor to the bottom centre, only x halved; the position saved
 // [BYTES seg2:0x37-0x55].
 void home_pointer() {
-    g.screen_cx = GetSystemMetrics(SM_CXSCREEN);
-    g.screen_cy = GetSystemMetrics(SM_CYSCREEN);
+    g.screen_cx = g.debug_run ? g.debug_run->header().screen_w : GetSystemMetrics(SM_CXSCREEN);
+    g.screen_cy = g.debug_run ? g.debug_run->header().screen_h : GetSystemMetrics(SM_CYSCREEN);
     g.doors.input->move_pointer(g.screen_cx / 2, g.screen_cy);
     const PointerPosition cursor = g.doors.input->pointer();
     g.start_cursor = {cursor.x, cursor.y};
@@ -466,9 +480,36 @@ bool open_main_window(HINSTANCE instance) {
     return true;
 }
 
+// The files that a run writes by the debug mode's switches: --state-log, which a player's run takes too,
+// and --record. Once the game's directory is known, since neither may stand in it (ADR 0002 decision 5).
+// Returns the exit code when one does or does not open.
+std::optional<int> open_run_files(const shell::Options& options) {
+    const auto fault = [](const char* name, const std::filesystem::path& file, const char* what) {
+        usage_box(std::string(name) + what + fmt::path_utf8(file));
+        return 2;
+    };
+    constexpr const char* kInGame = " is not written in the game directory (ADR 0002 decision 5): ";
+    constexpr const char* kUnopened = " does not open: ";
+    if (options.state_log && shell::lies_in(*options.state_log, g.asset_dir))
+        return fault("The state log", *options.state_log, kInGame);
+    if (options.record && shell::lies_in(*options.record, g.asset_dir))
+        return fault("The record", *options.record, kInGame);
+    if (options.state_log) {
+        g.state_log = std::make_unique<debug::StateLog>();
+        if (!g.state_log->open(*options.state_log)) return fault("The state log", *options.state_log, kUnopened);
+    }
+    if (g.debug_run && options.record && !g.debug_run->open_record())
+        return fault("The record", *options.record, kUnopened);
+    return std::nullopt;
+}
+
 int run(HINSTANCE instance) {
     g.instance = instance;
     g.system.clock.start();
+    const shell::OptionsResult opts = shell::parse_options(command_line());
+    // Before COM, which makes a hidden window: a debug run first leaves the user's desktop.
+    if (opts.unattended)
+        if (const std::optional<int> code = begin_debug_run(opts)) return *code;
     // ShellExecute (the manual, Order's text files) can use COM, so the GUI thread initialises
     // it first, as the ShellExecute documentation asks [REF Win32 SDK ShellExecute] [DESIGN].
     const ComScope com{CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE)};
@@ -476,18 +517,19 @@ int run(HINSTANCE instance) {
 
     // ---- the port's command line, the asset directory and the INI
     // --ini is optional (ADR 0004 decision 2).
-    const shell::OptionsResult opts = shell::parse_options(command_line());
     if (!opts.error.empty()) {
         usage_box(opts.error);
         return 2;
     }
+    if (opts.options.seed) g.rng.force_seed(*opts.options.seed);  // --seed works in a player's run too
     // Step 3: single instance, done before the install step and the INI resolution, so two
     // copies never install at once. Win32 has no hPrevInstance; a named mutex stands in for
     // it (ADR 0010) [DESIGN]. DEMO and PLAY forwarding to the first instance (seg6:0x1c0c,
     // seg6:0x1309) is M3 [OPEN]. The handle is closed on every return of run(); the owner reads
-    // no error code, so GetLastError still holds CreateMutexW's.
+    // no error code, so GetLastError still holds CreateMutexW's. Debug runs go side by side, and beside
+    // a player's run: they neither make nor test it.
     const platform::UniqueKernelHandle mutex(
-        CreateMutexW(nullptr, TRUE, L"Local\\InnerSpacePort.SingleInstance"));
+        g.debug_run ? nullptr : CreateMutexW(nullptr, TRUE, L"Local\\InnerSpacePort.SingleInstance"));
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         fail_box(kAnotherInstance);  // seg6:0x1305
         return 0;
@@ -501,6 +543,7 @@ int run(HINSTANCE instance) {
     std::optional<std::filesystem::path> asset_dir;
     if (const std::optional<int> code = find_game(opts.options, asset_dir)) return *code;
     g.asset_dir = *asset_dir;
+    if (const std::optional<int> code = open_run_files(opts.options)) return *code;
 
     home_pointer();  // step 1
 
@@ -534,6 +577,7 @@ int run(HINSTANCE instance) {
     g.menu = load_menu(101);
 
     if (!open_main_window(instance)) return 0;  // step 15
+    if (g.debug_run && !g.debug_run->window_fits()) return 2;
 
     // Step 17: strings 2900-2902 (DGROUP:0x94e4, DGROUP:0x94fa, DGROUP:0x967a): src/intro
     // loads the strings it draws itself. Step 18: CTL3D is not loaded; Win32 controls draw in
@@ -543,7 +587,11 @@ int run(HINSTANCE instance) {
     // Step 19: the start time and MainAccel, then the loop [BYTES seg2:0xa5 seg2:0xb9].
     g.start_tick = now_tick();
     g.accel = load_accelerators();
-    const int code = message_loop();
+    const int code = g.debug_run ? g.debug_run->loop() : message_loop();
+    if (g.state_log && !g.debug_run) {  // a debug run has ended its own
+        g.state_log->close();
+        if (g.state_log->failed()) log("the state log could not be written to its end");
+    }
 
     g.accel.reset();      // DestroyAcceleratorTable
     g.icon.reset();       // DestroyIcon, after the message loop: the seven classes borrow it
@@ -572,7 +620,7 @@ void log(const std::string& utf8) {
     const std::string line = "inspace: " + utf8 + "\n";
     std::fputs(line.c_str(), stderr);
     std::fflush(stderr);
-    OutputDebugStringW(utf16_of_utf8(line).c_str());
+    OutputDebugStringW(platform::wide_from_utf8(line).c_str());
 }
 
 void log_todo(const std::string& what, const char* address) {
@@ -589,6 +637,7 @@ POINT logical_point(LPARAM lparam) {
 // presents it after each frame and state change (ADR 0007 decision 3) [DESIGN].
 void present_frame() {
     if (!g.gfx || !g.main) return;
+    if (g.debug_run && !g.debug_run->shows()) return;  // nobody looks
     const bool drew = gfx::present(*g.gfx, g.main, false);
     static base::LogOnce logged;  // one diagnostic line for the headless checks [DESIGN]
     if (logged.first()) {
@@ -605,6 +654,19 @@ void present_until(Tick due) {
 
 bool ctrl_held() { return g.doors.input->key_down_in_message(VK_CONTROL); }
 
+namespace {
+
+// The state log's line of the step the program made; without a log, nothing.
+void log_state() {
+    if (!g.state_log) return;
+    const debug::LoggedStep s{now_tick(), g.frames_run, g.game.state()};
+    if (!g.state_log->wants(s)) return;
+    const world::World& w = world::current();
+    g.state_log->step(s, world::digest(w, world::flight_words()), world::summary(w));
+}
+
+}  // namespace
+
 // GameFrame seg2:0x1c08: a pending state change runs the state-change step instead of a
 // pass [BYTES seg2:0x1c64]; otherwise one pass, and the state's frame when it is due.
 bool idle_step() {
@@ -612,6 +674,7 @@ bool idle_step() {
     if (g.game.change_pending()) {
         g.game.change_step(now);
         present_frame();
+        log_state();
         return true;
     }
     g.frame_running = true;  // DGROUP:0x968c
@@ -624,10 +687,12 @@ bool idle_step() {
     const bool ran_on = g.game.pass(now);
     if (ran_on && g.scheduler.due(now)) {
         g.game.frame();
+        ++g.frames_run;
         g.scheduler.ran(now);
         present_frame();
     }
     g.frame_running = false;
+    log_state();
     return ran_on;
 }
 
@@ -648,7 +713,7 @@ void read_rate_settings(Tick now) {
     g.start_cursor.y = 0x244;             // seg6:0xd80: DGROUP:0x1d4a = 0x244
     g.relayout = true;                    // seg6:0xd86: DGROUP:0x1038 = 1
     // seg6:0xd98 posts WM_PAINT; Win32 asks for it through the update region [DESIGN].
-    InvalidateRect(g.main, nullptr, FALSE);
+    ask_paint(g.main);
 }
 
 // ---- state 0: the intro (src/intro)
@@ -928,10 +993,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         code = is::app::run(instance);
     } catch (const std::exception& x) {
         is::app::log(std::string("fatal: ") + x.what());
+        if (is::app::g.debug_run) is::app::g.debug_run->stop(is::debug::Outcome::kFatal, x.what());
     }
     // For the early returns and the exceptions, which leave run() before its own call. main_wndproc
     // then finds no renderer and answers the messages of the parts' end with Windows' defaults.
     is::app::release_renderer();
+    if (is::app::g.debug_run) code = is::app::g.debug_run->end_outside_loop();
     // After run(): every owner of run() has let go; App's parts still hold what they hold to its end.
     is::app::log_gui_objects("exit");
     return code;

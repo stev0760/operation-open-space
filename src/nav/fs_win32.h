@@ -4,6 +4,7 @@
 #ifdef _WIN32
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,12 @@ public:
     std::wstring native(const std::string& dos_path) const;
     // Records a cut name: `dos_path` (upper case) stands for `native_path`.
     void remember(const std::string& dos_path, const std::wstring& native_path);
+    // The directory is the root of the drive `letter` (C ... Z) from now on, in place of a drive the
+    // machine may have there: a fixed disk without a label, and the only one that drives() lists, so that
+    // the list is every machine's. For the tree of a debug run [DESIGN ADR 0018 decision 5].
+    void map_drive(char letter, const std::wstring& directory);
+    // `dos_dir` ("T:\") is the root of such a drive.
+    bool is_mapped_root(const std::string& dos_dir) const;
     // The unique 8.3 name of the long name `long_name` in the directory `dos_dir` (native
     // `native_dir`, ending in '\'): on the first cut name of a directory the port lists the
     // whole directory once (at most kMaxEntries entries, not one of the original's calls, so not
@@ -41,6 +48,7 @@ public:
 private:
     std::map<std::string, std::wstring> long_names_;
     std::map<std::string, ShortNames> dirs_;
+    std::set<char> mapped_;  // the letters of map_drive, in upper case
 };
 
 }  // namespace is::nav

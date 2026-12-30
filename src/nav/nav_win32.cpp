@@ -702,6 +702,7 @@ LRESULT CALLBACK NavWindow::State::nav_proc(HWND h, UINT msg, WPARAM w, LPARAM l
         return state->handle(h, msg, w, l);
     } catch (const std::exception& x) {
         state->log(std::string("navigation: ") + x.what());
+        if (state->host.caught) state->host.caught(std::string("navigation: ") + x.what());
     } catch (...) {
         // Ignored: all the port throws is a std::exception, logged above. This only keeps anything
         // else out of user32's frames.
@@ -764,7 +765,8 @@ void NavWindow::State::close() {  // seg6:0x2ebc
         // The window that went uncovers the main window, whose WM_PAINT gives rand() its next seed
         // (rng.md "Seeds"). A composited desktop keeps the picture and sends none, so the port asks for
         // it [DESIGN] [BYTES seg2:0x7ca-0x7dc].
-        InvalidateRect(host.main, nullptr, FALSE);
+        if (host.repaint_main) host.repaint_main();
+        else InvalidateRect(host.main, nullptr, FALSE);
     }
 }
 

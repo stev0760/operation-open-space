@@ -168,7 +168,8 @@ int paint_rows(int flag, int row) {
     return world::current().icons_b != 0 ? 1 : 0;  // seg7:0x658e
 }
 
-LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+LRESULT CALLBACK handle_column(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    app::paint_follows(hwnd, msg, wp, lp);
     switch (msg) {
     case WM_CREATE:  // seg7:0x61bf-0x6210
         icon_column().window = hwnd;
@@ -205,7 +206,9 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         {
             // EndPaint at the block's end, before the window may go.
             const platform::PaintDc paint(hwnd);
-            if (ensure_image()) {
+            if (!app::begins_paint(hwnd)) {
+                if (ensure_image()) present(paint.get());
+            } else if (ensure_image()) {
                 RECT rc{};
                 GetClientRect(hwnd, &rc);
                 PatBlt(gfx::surface_dc(*icon_column().image), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg7:0x6365
@@ -252,6 +255,10 @@ LRESULT CALLBACK wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
+LRESULT CALLBACK column_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    return app::guarded_proc(handle_column, hwnd, msg, wp, lp);
+}
+
 }  // namespace
 
 // seg7:0x641a [BYTES seg7:0x6427-0x649f].
@@ -296,7 +303,7 @@ void register_icon_column(HINSTANCE instance) {
     // seg6:0x152b-0x1579: style 3, seg7:0x6184, LoadIcon("GAME"), no cursor, BLACK_BRUSH.
     WNDCLASSW wc{};
     wc.style = CS_VREDRAW | CS_HREDRAW;
-    wc.lpfnWndProc = wndproc;
+    wc.lpfnWndProc = column_proc;
     wc.hInstance = instance;
     wc.hIcon = g.icon.get();  // the program's icon (app.h), borrowed by the class
     wc.hCursor = nullptr;

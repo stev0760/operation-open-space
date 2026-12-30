@@ -96,6 +96,22 @@ public:
     // point against. `view` fills the struct and returns true while a wave runs; an empty function
     // or false makes every point near and leaves points unwrapped. Kept across start.
     void set_wave_view(std::function<bool(WaveView&)> view);
+    // ---- Additions to the contract: a debug run (ADR 0018 decision 5).
+    // Asked before start(): the session opens no device and starts no thread. It counts one device
+    // whatever the machine has, plays its music through the port's own MIDI player whatever [Port]
+    // Music says, and its time is the clock's, up to which advance() takes it. Kept across start.
+    void play_by_clock();
+    // In such a session: the mixer and the music move to the clock's tick, on the caller's thread, so
+    // that a channel's end and the music's notice come at ticks of the clock. True when the music's
+    // notice went to the main window's queue (MM_MCINOTIFY) in the call. The calls above that change
+    // what plays move them first, too, so that a sound after a hold starts at its own tick; a notice
+    // of such a call waits in the queue and is not told here. In any other session, and without one,
+    // it does nothing and returns false.
+    bool advance();
+    // The session's output runs a thread of its own: true in a player's session, with a device or
+    // without; false in a debug run's, and without a session.
+    bool has_output_thread() const;
+
     // The last play_at call for the log: seg10:0x7896's q (-2 when the call returned before it) and
     // whether ordinal 9 played (its result is 1 only for a priority play) [DESIGN]. False before start.
     bool last_call(int& q, bool& played) const;
@@ -114,6 +130,7 @@ private:
     std::function<bool(int, int, int, int&, int&)> source_;
     std::function<void(int&, int&)> to_view_;
     std::function<bool(WaveView&)> view_;  // set_wave_view, kept across start
+    bool by_clock_ = false;                // play_by_clock, kept across start
 
     std::unique_ptr<Session> session_;  // last: its engine calls the functions above
 };

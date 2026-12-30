@@ -40,6 +40,15 @@ inline std::string utf8_from_wide(const std::wstring& w) {
     return s;
 }
 
+// UTF-8 to UTF-16 by MultiByteToWideChar; a byte that is no UTF-8 becomes U+FFFD.
+inline std::wstring wide_from_utf8(const std::string& s) {
+    if (s.empty()) return {};
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    std::wstring w(static_cast<std::size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
+    return w;
+}
+
 // The class name of a window (GetClassName, at most 63 characters); empty when it has none.
 inline std::string window_class_name(HWND h) {
     wchar_t buf[64] = L"";

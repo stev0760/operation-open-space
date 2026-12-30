@@ -52,6 +52,8 @@ struct OptionsEnv {
     // WinHelp(<Path><Language>_HELP.HLP, HELP_CONTEXT, 15) [BYTES ISPACE.DLL seg9:0x1e55].
     std::function<void()> help;
     std::function<void(const std::string&, const char*)> todo;
+    // As Env::caught.
+    std::function<void(const std::string& what)> caught;
     // What opens the dialogs and shows their message box, as Env::dialogs.
     DialogDoor* dialogs = nullptr;
 };
@@ -82,6 +84,7 @@ public:
     // through user32's frames).
     void log_exception(const std::string& what) {
         if (env_.todo) env_.todo("options dialog exception: " + what, "ISPACE.DLL seg10");
+        if (env_.caught) env_.caught("dialog " + std::to_string(template_) + ": " + what);
     }
 
 protected:

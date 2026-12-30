@@ -9,6 +9,8 @@
 #ifdef _WIN32
 #include <windows.h>
 
+#include "platform/handles_win32.h"
+
 namespace is::gfx {
 
 // While it lives, the dialog the thread creates next gets its WS_BORDER edits and list boxes as
@@ -28,7 +30,7 @@ public:
     Win16EditScope& operator=(const Win16EditScope&) = delete;
 
 private:
-    HHOOK hook_ = nullptr;
+    platform::UniqueHook hook_;  // the outermost scope's
     HWND saved_dialog_ = nullptr;
     bool saved_active_ = false;
 };

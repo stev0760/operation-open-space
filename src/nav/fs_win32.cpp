@@ -40,7 +40,7 @@ private:
 class Win32Search : public Search {
 public:
     Win32Search(Win32Fs& fs, const std::string& pattern, unsigned attr)
-        : fs_(fs), attr_(attr), dir_(pattern_dir(pattern)), mask_(pattern.substr(pattern_dir(pattern).size())) {
+        : fs_(fs), attr_(attr), dir_(pattern_dir(pattern)), mask_(pattern.substr(pattern_dir(pattern).size())), at_mapped_root_(fs.is_mapped_root(dir_)) {
         native_dir_ = fs.native(dir_);
         if (!native_dir_.empty() && native_dir_.back() != L'\\' && native_dir_.back() != L':')
             native_dir_ += L'\\';
@@ -67,6 +67,8 @@ public:
 
 private:
     bool convert(FindEntry& out) {
+        // The root of a drive has no entries for itself and its parent; a mapped directory has them.
+        if (at_mapped_root_ && (wcscmp(d_.cFileName, L".") == 0 || wcscmp(d_.cFileName, L"..") == 0)) return false;
         bool lossy = false;
         std::string name;
         if (d_.cAlternateFileName[0] != L'\0') {
@@ -93,6 +95,7 @@ private:
     Win32Fs& fs_;
     unsigned attr_ = 0;
     std::string dir_, mask_;
+    bool at_mapped_root_ = false;
     std::wstring native_dir_;
     platform::UniqueFindHandle h_;  // the search, closed with the object
     WIN32_FIND_DATAW d_{};
@@ -106,6 +109,17 @@ Win32Fs::~Win32Fs() = default;
 
 void Win32Fs::remember(const std::string& dos_path, const std::wstring& native_path) {
     long_names_[upper(dos_path)] = native_path;
+}
+
+void Win32Fs::map_drive(char letter, const std::wstring& directory) {
+    const std::string drive = upper(std::string(1, letter) + ":");
+    mapped_.insert(drive[0]);
+    remember(drive, directory);  // native() finds it as it finds a cut name
+}
+
+bool Win32Fs::is_mapped_root(const std::string& dos_dir) const {
+    const std::string up = upper(dos_dir);
+    return up.size() == 3 && up[1] == ':' && up[2] == '\\' && mapped_.count(up[0]) != 0;
 }
 
 std::wstring Win32Fs::native(const std::string& dos_path) const {
@@ -162,6 +176,7 @@ std::unique_ptr<Search> Win32Fs::find(const std::string& pattern, unsigned attr)
 }
 
 bool Win32Fs::volume_label(char letter, std::string& label) {
+    if (is_mapped_root(std::string(1, letter) + ":\\")) return false;
     const wchar_t root[] = {static_cast<wchar_t>(letter), L':', L'\\', 0};
     wchar_t name[MAX_PATH + 1] = {};
     QuietErrors quiet;
@@ -173,6 +188,8 @@ bool Win32Fs::volume_label(char letter, std::string& label) {
 
 std::vector<Drive> Win32Fs::drives() {
     std::vector<Drive> v;
+    for (const char letter : mapped_) v.push_back({letter, DriveType::kFixed});
+    if (!v.empty()) return v;
     const DWORD mask = GetLogicalDrives();
     for (char c = 'C'; c <= 'Z'; ++c) {
         if (!(mask & (1u << (c - 'A')))) continue;

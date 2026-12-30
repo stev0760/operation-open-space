@@ -67,3 +67,20 @@ TEST_CASE("rng: rand_mod is the plain remainder") {
     Rng q;
     for (int i = 0; i < 100; ++i) CHECK(is::shell::rand_mod(r, 105) == q.rand() % 105);
 }
+
+TEST_CASE("rng: a forced seed replaces the seed of every srand and nothing else") {
+    Rng r;
+    r.force_seed(0x1234);
+    CHECK(r.state() == 1);  // until the next srand
+    CHECK(r.rand() == 41);
+    r.srand(7);
+    CHECK(r.state() == 0x1234u);
+    const int first = r.rand();
+    r.srand(0xffff);
+    CHECK(r.rand() == first);
+    r.set_state(5);
+    CHECK(r.state() == 5u);
+    r.force_seed(0);  // 0 is a seed too
+    r.srand(7);
+    CHECK(r.state() == 0u);
+}

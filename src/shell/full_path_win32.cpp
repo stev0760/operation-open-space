@@ -1,4 +1,4 @@
-// full_path (full_path.h): Win32, and the host's twin after it.
+// full_path and names_match (full_path.h): Win32, and the host's twins after them.
 #include "shell/full_path.h"
 
 #ifdef _WIN32
@@ -36,6 +36,11 @@ std::filesystem::path full_path(const std::filesystem::path& p) {
     return std::filesystem::path(buf);
 }
 
+bool names_match(const std::filesystem::path& a, const std::filesystem::path& b) {
+    const std::wstring x = a.wstring(), y = b.wstring();
+    return CompareStringOrdinal(x.c_str(), -1, y.c_str(), -1, TRUE) == CSTR_EQUAL;
+}
+
 }  // namespace is::shell
 
 #else  // the host
@@ -43,6 +48,8 @@ std::filesystem::path full_path(const std::filesystem::path& p) {
 namespace is::shell {
 
 std::filesystem::path full_path(const std::filesystem::path& p) { return p; }
+
+bool names_match(const std::filesystem::path& a, const std::filesystem::path& b) { return a.native() == b.native(); }
 
 }  // namespace is::shell
 #endif

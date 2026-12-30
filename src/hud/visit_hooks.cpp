@@ -330,6 +330,7 @@ void ProgramVisitHost::options_dialog() {
     a.env.lang = lang_text;
     a.env.sound = [](int id) { is::sound::play(id); };
     a.env.todo = visit_todo;
+    a.env.caught = app::caught_exception;
     a.env.dialogs = g.doors.dialogs;
     a.env.screen_cx = GetSystemMetrics(SM_CXSCREEN);
     a.env.screen_cy = GetSystemMetrics(SM_CYSCREEN);

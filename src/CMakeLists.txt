@@ -44,6 +44,13 @@ if(IS_SHELL_SOURCES)
     endif()
   endforeach()
 endif()
+# The debug run's portable part (ADR 0018): the script, its events, the key driver, the record, the
+# loop on the manual clock and the state log. It reads the World through world/state_digest.h alone.
+file(GLOB IS_DEBUG_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/debug/*.cpp)
+add_library(isdebug STATIC ${IS_DEBUG_SOURCES})
+target_link_libraries(isdebug PUBLIC isformats isshell)
+# The door that answers from a script (platform/scripted_dialogs_win32.h).
+target_link_libraries(isplatform PUBLIC isdebug)
 # The renderer (ADR 0006, ADR 0007): palette, surface, images, font and presenter. The portable
 # parts build and are tested on the host; the GDI parts are guarded by _WIN32.
 file(GLOB IS_GFX_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/gfx/*.cpp)
@@ -172,7 +179,7 @@ if(WIN32)
     # through app/inspace.rc.
     enable_language(RC)
     add_executable(inspace WIN32 ${IS_APP_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/app/inspace.rc)
-    target_link_libraries(inspace PRIVATE ${IS_PART_LIBS} isshell isplatform gdi32 user32 shell32 ole32 winmm)
+    target_link_libraries(inspace PRIVATE ${IS_PART_LIBS} isshell isdebug isplatform gdi32 user32 shell32 ole32 winmm)
     if(TARGET isgfx)
       target_link_libraries(inspace PRIVATE isgfx)
     endif()

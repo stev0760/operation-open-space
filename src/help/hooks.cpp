@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "app/app.h"
+#include "app/debug_run.h"
 #include "app/startup.h"
 #include "assets/game_files.h"
 #include "base/dialog_door.h"
@@ -84,6 +85,10 @@ bool open_manual(std::uint32_t ctx) {
     else
         log("help: the export in " + fmt::path_utf8(dir) + " is current");
     const fs::path page = fs::path(r.page).make_preferred();
+    if (g.debug_run) {  // it starts no other program
+        log("help: the page is not opened in a debug run");
+        return true;
+    }
     // ShellExecuteW returns a value greater than 32 on success.
     auto rc = reinterpret_cast<INT_PTR>(
         ShellExecuteW(g.main, L"open", page.c_str(), nullptr, nullptr, SW_SHOWNORMAL));

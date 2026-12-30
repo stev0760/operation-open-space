@@ -11,6 +11,7 @@
 
 #include "world/damage.h"
 #include "world/input.h"
+#include "world/state_digest.h"
 #include "world/update.h"
 #include "world/view.h"
 
@@ -161,6 +162,8 @@ void program_think(int ship);
 WaveGlobals& flight_globals();
 FrameGlobals& frame_globals();
 ViewState& flight_view();
+// All of it, for the state log (state_digest.h).
+FlightWords flight_words();
 
 // seg8:0x0 for the set-up's SetupHost::recentre: the view from the World's player.
 void recentre_view(World& w);

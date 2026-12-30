@@ -499,7 +499,8 @@ void install_hud_hooks(App& app) {
     // is linked [BYTES DGROUP:0xa6c].
     screen.scroll = std::make_unique<ScrollBar>(
         [] { return links().scroll_pos ? links().scroll_pos() : 600 - 120; },
-        [] { return g.main; }, [] { return g.gfx ? g.gfx->factor() : 1; });
+        [] { return g.main; }, [] { return g.gfx ? g.gfx->factor() : 1; },
+        [] { app::child_moved(); });
     screen.hud = std::make_unique<Hud>(*screen.canvas, screen.host, screen.scroll.get());
     bind_program(
         screen.hud.get(), [](int pos) { hud_screen().scroll->set_pos(pos); }, [] { close_hud(); });

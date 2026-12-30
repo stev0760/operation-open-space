@@ -264,19 +264,11 @@ void enter_briefing(shell::GameState& s) {
 // ---- seg10:0x0 for state 1: the state-1 set-up before the briefing
 
 // seg15:0x6558(DGROUP:0x94ac): 'C' + the INI Drive offset, string 937 and the volume label as
-// the Win16 find-first gives it, "Unknown_HD" when there is none: shell/shared_rules.h
-// label_text and label_as_find_first, as the dialogs use them [BYTES seg15:0x656b-0x6628].
+// the Win16 find-first gives it, "Unknown_HD" when there is none: app::drive_label and
+// shell/shared_rules.h label_text, as the dialogs use them [BYTES seg15:0x656b-0x6628].
 std::string drive_text() {
     const char letter = drive_root()[0];
-    const wchar_t root[] = {static_cast<wchar_t>(letter), L':', L'\\', 0};
-    wchar_t label[MAX_PATH + 1] = L"";
-    std::string name;
-    if (GetVolumeInformationW(root, label, MAX_PATH + 1, nullptr, nullptr, nullptr, nullptr, 0))
-        name = platform::narrow(label);
-    const std::optional<std::string> found = shell::label_as_find_first(name);
-    // The volume-label find-first's line, in the form of the Navigation walk's.
-    app::log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
-             (found ? "\"" + *found + "\"" : std::string("end")));
+    const std::optional<std::string> found = app::drive_label(letter);
     return std::string(1, letter) + (g.briefing->host ? g.briefing->host->lang(937) : ":") +
            shell::label_text(found);
 }

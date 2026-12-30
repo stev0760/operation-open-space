@@ -105,6 +105,12 @@ void SystemDialogs::popup(const PopupRequest& r) {
     TrackPopupMenu(static_cast<HMENU>(r.menu), 0, r.x, r.y, 0, static_cast<HWND>(r.owner), nullptr);
 }
 
+void set_message_keys(const std::array<bool, 256>& down) {
+    std::array<BYTE, 256> states{};
+    for (std::size_t vk = 0; vk < states.size(); ++vk) states[vk] = down[vk] ? 0x80 : 0;
+    SetKeyboardState(states.data());
+}
+
 TimerGrain::TimerGrain() : on_(timeBeginPeriod(1) == TIMERR_NOERROR) {}
 TimerGrain::~TimerGrain() {
     if (on_) timeEndPeriod(1);

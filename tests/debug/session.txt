@@ -1,0 +1,66 @@
+open-space script 1
+# The session of the determinism test (tests/debug_run_test.cmake): the start-up, the intro, New Game, the
+# Navigation window, the briefing and a short wave by hand, which ends in the gate; the next wave, a few
+# seconds of it by hand and four minutes by the key driver; and the window closed. The checks say where
+# the game must stand, but none follows the driver: what it reaches changes with the game's rules.
+set tick 1000
+set date 2001-01-03 12:30:00
+set tree T "tree"
+
+# The second Esc ends the intro, which asks: a new game, with everything as it is.
++0 answer box regenerate-ini with ok
++3000 answer dialog 267 with press 1
++0 answer dialog 321 with press 1
++0 tap esc
++5000 tap esc
++8000 check navigation is 1
+
+# The drive's root becomes the wave.
++0 navigate row 101 0
++500 navigate press 1
++5000 check state is 3
++15000 tap esc
++2000 check state is 1
++0 check wave is 1
++0 check playing is 1
+
+# Half a turn to the left and into the gate behind the ship, which ends the wave. The turn may be 25 ms
+# shorter or longer; it needs another length when the flight or the placing of the gate changes.
++1000 tap left for 2025
++2125 tap up for 1500
++15000 check state is 2
+
+# Esc ends the debriefing. The next wave: the directory GAMES.
++0 tap esc
++3000 check navigation is 1
+# Rows 1 and 2, the Demon's Gate and the duel, are locked in a new game.
++0 navigate row 101 3
++500 navigate press 1
++5000 check state is 3
++0 tap esc
++2000 check state is 1
++0 check wave is 2
++0 check ships above 0
+
+# The targets and a watch window, a flight and some fire; the exit box, cancelled.
++1000 tap tab
++500 tap w
++500 message ctrl t
++500 tap up+right for 1500
++500 tap space for 1000
++3000 answer dialog 244 with press 333
++0 close ask
++500 check state is 1
+
+# In the background the game stands still.
++500 focus away
++2500 check playing is 0
++0 tap space
++500 focus here
++500 check playing is 1
+
++1000 driver keys 7
++240000 driver off
++0 note "the window closes"
++0 close now
++2000 end closed

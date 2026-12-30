@@ -136,10 +136,14 @@ TEST_CASE("hud win32: the scrollbar control is created once, moved, and goes in 
                                 nullptr, GetModuleHandleW(nullptr), nullptr);
     REQUIRE(main != nullptr);
     int factor = 1, pos = 600 - 120;
-    ScrollBar sb([&] { return pos; }, [&] { return main; }, [&] { return factor; });
+    int moved = 0;
+    ScrollBar sb([&] { return pos; }, [&] { return main; }, [&] { return factor; }, [&] { ++moved; });
     is::shell::HudLayout l;
     l.scrollbar = {562, 683, 14, 85};
     sb.layout(l, false);
+    CHECK(moved == 1);
+    sb.layout(l, false);  // in its place: nothing moves
+    CHECK(moved == 1);
     HWND h = sb.hwnd();
     REQUIRE(h != nullptr);
     CHECK(GetDlgCtrlID(h) == 200);
@@ -167,12 +171,14 @@ TEST_CASE("hud win32: the scrollbar control is created once, moved, and goes in 
     CHECK(r.top == 1366);
     CHECK(r.right - r.left == 28);
     CHECK(GetScrollPos(h, SB_CTL) == 400);
+    CHECK(moved == 2);
     sb.set_pos(300);
     CHECK(GetScrollPos(h, SB_CTL) == 300);
     // a race destroys it and creates none
     sb.layout(l, true);
     CHECK(sb.hwnd() == nullptr);
     CHECK(!IsWindow(h));
+    CHECK(moved == 3);
     sb.layout(l, false);
     CHECK(sb.hwnd() != nullptr);
     sb.destroy();

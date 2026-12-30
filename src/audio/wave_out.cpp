@@ -1,10 +1,11 @@
-// The output (wave_out.h): the dump, the thread and the device-less clock. Portable; the waveOut
-// calls are wave_out_win32.cpp.
+// The output (wave_out.h): the dump, the thread and its device-less timing, and the stream by the
+// clock. Portable; the waveOut calls are wave_out_win32.cpp.
 #include "audio/wave_out.h"
 
 #include "formats/bytes.h"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -44,12 +45,21 @@ void WavWriter::header() {
 }
 
 void WavWriter::write(const std::int16_t* frames, std::size_t count) {
+    append(frames, count);
+    sync();
+}
+
+void WavWriter::append(const std::int16_t* frames, std::size_t count) {
     if (!f_) return;
     std::vector<std::uint8_t> b(count * 4);
     for (std::size_t i = 0; i < count * 2; ++i)
         fmt::put_le16(b.data() + 2 * i, static_cast<std::uint16_t>(frames[i]));
     std::fwrite(b.data(), 1, b.size(), f_.get());
     frames_ += count;
+}
+
+void WavWriter::sync() {
+    if (!f_) return;
     header();
     std::fflush(f_.get());
 }
@@ -81,6 +91,34 @@ bool WaveOut::open() {
     return device_;
 }
 
+void WaveOut::open_by_clock(std::uint32_t tick) {
+    rate_ = kClockedRate;
+    tick_ = tick;
+    passed_ms_ = 0;
+    rendered_ = 0;
+    by_clock_ = true;
+}
+
+void WaveOut::render_to(std::uint32_t tick) {
+    if (!by_clock_) return;
+    passed_ms_ += static_cast<std::uint32_t>(tick - tick_);  // modulo 2^32, as the clock
+    tick_ = tick;
+    const std::uint64_t target = passed_ms_ * rate_ / 1000;
+    const std::uint64_t seconds = rendered_ / rate_;
+    std::array<std::int16_t, kBlockFrames * 2> block{};
+    while (rendered_ < target) {
+        const auto n = static_cast<std::size_t>(std::min<std::uint64_t>(kBlockFrames, target - rendered_));
+        mixer_.render(block.data(), n, rate_);
+        rendered_ += n;
+        const std::lock_guard<std::mutex> lock(dump_mu_);
+        dump_.append(block.data(), n);
+    }
+    // The dump's header once a second: a run without waits would spend its time rewriting it.
+    if (rendered_ / rate_ == seconds) return;
+    const std::lock_guard<std::mutex> lock(dump_mu_);
+    dump_.sync();
+}
+
 void WaveOut::close() {
     if (thread_.joinable()) {
         stop_ = true;
@@ -89,6 +127,7 @@ void WaveOut::close() {
     }
     close_device();
     device_ = false;
+    by_clock_ = false;
     std::lock_guard<std::mutex> lock(dump_mu_);
     dump_.close();
 }

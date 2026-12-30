@@ -56,6 +56,10 @@ struct Program {
     app::TodoOncePerText save_todos;  // save_game_win32.cpp's
 };
 
+// The session's drive DGROUP:0x94ac from the INI's Drive, as every accepted dialog sets it: the drive
+// that the Navigation window opens on.
+void take_drive_from_ini();
+
 // seg10:0x82a2(cmd): ordinal 10 with its arguments and result tail; returns the result.
 int dialog(int cmd);
 // seg10:0x8568(arg): the Save Game step of Save & Exit, Save.. and the abort dialog.

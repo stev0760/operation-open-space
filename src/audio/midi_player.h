@@ -61,6 +61,8 @@ public:
     // The message thread's check of a delivered notify by its sequence number: false when a
     // command came after it was posted.
     bool accept_notify(std::uint32_t seq) const;
+    // The sequence number of the last notify given, 0 before the first.
+    std::uint32_t last_notify() const { return posted_.load(); }
 
     // ---- MusicSource (output thread)
     void render_music(std::int16_t* out, std::size_t frames, std::uint32_t rate) override;

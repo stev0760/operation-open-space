@@ -11,8 +11,18 @@
 // --install runs the port's install step (ADR 0008 decision 1, src/install) from the install
 // set <source> (a directory with INSTALL.INI, or that file) and exits; --to gives the
 // directory the components dialog proposes (the original proposes C:\SPACE\) [DESIGN].
+//
+// The debug mode (ADR 0018 decision 8), in every build and reached from here alone [DESIGN]:
+//   inspace.exe [--game <dir>] --ini <path> --script <file> [--state-log <file>] [--record <file>]
+//               [--seed <hex>] [--window [--pace <n>]]
+// --script runs the game by a script (src/debug/script.h) on a clock that waits for nothing, with
+// nobody at the keyboard and no window; everything it writes lies in the INI's directory, but for the
+// files the line names, and none of it in the game's directory. --state-log writes the state log (src/debug/state_log.h) and --seed gives
+// every srand of the clock's word that word instead; both work in a player's run too. --record writes
+// what was delivered, as a script. --window shows the run's window, --pace at n times the real time.
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -29,17 +39,32 @@ struct Options {
     std::optional<std::filesystem::path> ini;
     std::optional<std::filesystem::path> install;  // --install <source>
     std::optional<std::filesystem::path> to;       // --to <dir>, only with --install
+    // ---- the debug mode
+    std::optional<std::filesystem::path> script;     // --script <file>
+    std::optional<std::filesystem::path> state_log;  // --state-log <file>
+    std::optional<std::filesystem::path> record;     // --record <file>, only with --script
+    std::optional<std::uint16_t> seed;               // --seed <1 to 4 hex digits>
+    bool window = false;                             // --window, only with --script
+    std::optional<int> pace;                         // --pace <n>, 1 ... 1000, only with --window; 1 without
 };
 
 struct OptionsResult {
     Options options;
     std::string error;  // empty when the line parsed; otherwise a UTF-8 message
+    // --script is among the arguments, whether or not the line parsed: nobody is there to click a
+    // message box away.
+    bool unattended = false;
 };
 
-// Parses the arguments after the program name. Each option takes the next argument as its
-// value; an option given twice, an unknown argument or a missing value is an error. Every
-// option is optional; --to needs --install, and --install excludes --game.
+// Parses the arguments after the program name. Each option but --window takes the next argument as
+// its value; an option given twice, an unknown argument or a missing value is an error. Every
+// option is optional. --to needs --install, --script needs --ini, --record and --window need
+// --script, --pace needs --window; --install excludes --game and the debug mode; no two of --ini,
+// --script, --state-log and --record name one file.
 OptionsResult parse_options(const std::vector<std::filesystem::path>& args);
+
+// Whether the file, which need not exist, lies in the directory or below it.
+bool lies_in(const std::filesystem::path& file, const std::filesystem::path& directory);
 
 // The files the installer puts in the game directory, by which ADR 0002 decision 1 recognises
 // one: INSPACE.EXE, ISPACE.DLL and IGRAPHIC.DLL.

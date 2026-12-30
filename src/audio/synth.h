@@ -20,9 +20,12 @@ struct Synth {
     virtual void midi(const std::uint8_t* msg, std::size_t len) = 0;
     // Renders 'frames' stereo frames at the configured rate, REPLACING 'out' (not adding).
     virtual void render(std::int16_t* out, std::size_t frames) = 0;
-    virtual std::string name() const = 0;          // "soundfont" or "opl3"
+    virtual std::string name() const = 0;          // "soundfont", "opl3" or "silent"
 };
 // Factories: nullptr when the synth is not built in (opl3 behind the CMake option IS_OPL3).
 std::unique_ptr<Synth> make_soundfont();   // music_soundfont.cpp (TinySoundFont)
 std::unique_ptr<Synth> make_opl3();        // music_opl3.cpp (Nuked OPL3) or a stub
+// The synth of a debug run that nobody hears (ADR 0018 decision 5): it takes every message, renders
+// zeros and always opens. The player's position and its notices do not depend on the synth.
+std::unique_ptr<Synth> make_silent();      // synth.cpp
 }  // namespace is::audio::music

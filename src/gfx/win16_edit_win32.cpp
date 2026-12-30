@@ -69,14 +69,14 @@ Win16EditScope::Win16EditScope() : saved_dialog_(t_edit.dialog), saved_active_(t
     t_edit.dialog = nullptr;
     t_edit.active = true;
     if (!t_edit.hook) {
-        hook_ = SetWindowsHookExW(WH_CBT, cbt_proc, nullptr, GetCurrentThreadId());
-        t_edit.hook = hook_;
+        hook_.reset(SetWindowsHookExW(WH_CBT, cbt_proc, nullptr, GetCurrentThreadId()));
+        t_edit.hook = hook_.get();
     }
 }
 
 Win16EditScope::~Win16EditScope() {
     if (hook_) {
-        UnhookWindowsHookEx(hook_);
+        hook_.reset();
         t_edit.hook = nullptr;
     }
     t_edit.dialog = saved_dialog_;

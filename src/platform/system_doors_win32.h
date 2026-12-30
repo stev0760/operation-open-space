@@ -2,6 +2,7 @@
 // The bodies are in system_doors_win32.cpp. Win32 only.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -48,6 +49,11 @@ public:
 private:
     int open_ = 0;  // the boxes, dialogs, pickers and menus whose loops are running, nested
 };
+
+// Gives the thread the state of every key, by virtual key code, as the message in hand finds it
+// (SetKeyboardState): what the accelerators and a dialog's keys read. For a run whose keys come from a
+// script.
+void set_message_keys(const std::array<bool, 256>& down);
 
 // Asks for the 1 ms timer grain while it lives (ADR 0001 decision 11).
 class TimerGrain {

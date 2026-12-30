@@ -5,7 +5,8 @@
 // a program, and the guards' scratch records (guard_scratch.h). The World holds it through one
 // pointer (World::parts), because those headers include world.h. Code reaches each member through its
 // module's accessor (shop(w) of purchases.h, missile_links(w) of missile.h, ...); they are all defined
-// in world_parts.cpp, the one file that needs this header. Portable, no Win32.
+// in world_parts.cpp. Beside it only state_digest.cpp needs this header, to read every member; a member
+// that is added goes into the digest there. Portable, no Win32.
 #pragma once
 
 #include <cstdint>

@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "app/app.h"
+#include "app/debug_run.h"
+#include "base/ascii.h"
 #include "base/calendar.h"
 #include "base/dialog_door.h"
 #include "base/guard.h"
@@ -19,6 +21,8 @@
 #include "platform/handles_win32.h"
 #include "settings/ini_location.h"
 #include "settings/settings.h"
+#include "shell/options.h"
+#include "shell/shared_rules.h"
 
 namespace is::app {
 
@@ -42,12 +46,49 @@ fs::path roaming_app_data() {
     return r;
 }
 
+namespace {
+
+// Why a debug run cannot use the INI at `loc`; empty when it can.
+std::string debug_ini_fault(const settings::IniLocation& loc) {
+    if (loc.override_refused || shell::lies_in(loc.path, g.asset_dir))
+        return "a debug run does not write in the game directory (ADR 0002 decision 5)";
+    std::error_code ec;
+    if (loc.source != settings::IniSource::kOverride || !fs::is_regular_file(loc.path, ec))
+        return "a debug run needs a file that exists, not " + fmt::path_utf8(loc.path.filename());
+    return {};
+}
+
+// Whether a directory of the INI, which the program puts behind LocalPath, stays inside it.
+bool stays_inside(const std::string& directory) {
+    return directory.find(':') == std::string::npos && directory.find("..") == std::string::npos &&
+           directory.find_first_of("\\/") != 0;
+}
+
+// The LocalPath of a debug run: everything it writes lies beside its INI. Returns why it cannot be.
+std::string use_debug_local_path(const settings::IniFile& ini, const fs::path& ini_dir) {
+    for (const char* const key : {"Games", "Dead"})
+        if (!stays_inside(ini.get_string(settings::kGameSection, key, "")))
+            return std::string("the key ") + key + " leaves the INI's directory";
+    if ((g.local_path / "").lexically_normal() != (ini_dir / "").lexically_normal())
+        log("debug run: LocalPath is the INI's directory, not " + fmt::path_utf8(g.local_path));
+    g.local_path = ini_dir;
+    return {};
+}
+
+}  // namespace
+
 bool open_ini(const std::optional<fs::path>& override_path, const fs::path& exe_dir,
               std::string* why) {
     try {
         const settings::IniLocation loc =
             settings::resolve_ini_location(override_path, exe_dir, roaming_app_data(),
                                            g.asset_dir);
+        if (g.debug_run) {
+            if (const std::string fault = debug_ini_fault(loc); !fault.empty()) {
+                if (why) *why = fault;
+                return false;
+            }
+        }
         g.ini_path = loc.path;
         if (loc.override_refused)
             log("--ini names a file in the game directory, which the port never writes (ADR "
@@ -89,6 +130,14 @@ bool open_ini(const std::optional<fs::path>& override_path, const fs::path& exe_
         g.local_path = settings::path_from_ini(
             g.ini->get_string(settings::kGameSection, "LocalPath", "", 0x6d));
         if (g.local_path.empty()) g.local_path = settings::ini_directory(loc.path);
+        if (g.debug_run) {
+            if (const std::string fault = use_debug_local_path(*g.ini, settings::ini_directory(loc.path)); !fault.empty()) {
+                if (why) *why = fault;
+                return false;
+            }
+            const std::string drive = g.ini->get_string(settings::kGameSection, "Drive", "C", 20);
+            g.debug_run->note_drive(drive.empty() ? 'C' : ascii_upper(drive[0]));
+        }
         return true;
     } catch (const std::exception& x) {
         if (why) *why = x.what();
@@ -132,7 +181,7 @@ shell::EditionInputs edition_inputs() {
         in.vidsp = reg.vidsp;
         in.bit32sp = reg.bit32sp;
         in.pdev = reg.pdev;
-    } else {
+    } else if (!g.debug_run) {  // the machine's files are no input of a debug run: it keeps the zeros
         // GetWindowsDirectory + "\SYSTEM.INI" [386Enh] and WIN.INI [windows] [BYTES
         // seg10:0x89d0 seg10:0x8a26 seg10:0x8a3f seg10:0x8a52]. Win32 returns a 32-bit value
         // that edition_check cuts to the original's 16-bit word [DESIGN].
@@ -146,7 +195,7 @@ shell::EditionInputs edition_inputs() {
     static base::LogOnce cd_logged;
     wchar_t cd[40] = {};
     GetProfileStringW(L"Inner Space", L"CDDrive", L"", cd, 40);
-    if (cd[0] != 0 && cd_logged.first()) {
+    if (cd[0] != 0 && !g.debug_run && cd_logged.first()) {
         log_todo("WIN.INI [Inner Space] CDDrive is set and treated as empty (ADR 0008)",
                  "seg10:0x88db");
     }
@@ -176,6 +225,19 @@ const shell::Edition& run_edition_check(int arg) {
             " bytes, returns " + std::to_string(ret));
     }
     return g.edition;
+}
+
+std::optional<std::string> drive_label(char letter) {
+    const wchar_t root[] = {static_cast<wchar_t>(letter), L':', L'\\', 0};
+    wchar_t label[MAX_PATH + 1] = L"";
+    std::optional<std::string> found;
+    const bool tree = g.debug_run && g.debug_run->is_tree(letter);
+    if (!tree && GetVolumeInformationW(root, label, MAX_PATH + 1, nullptr, nullptr, nullptr, nullptr, 0))
+        found = shell::label_as_find_first(platform::narrow(label));
+    // The volume-label find-first's line, in the form of the Navigation walk's.
+    log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
+        (found ? "\"" + *found + "\"" : std::string("end")));
+    return found;
 }
 
 bool post(UINT msg, WPARAM wparam, LPARAM lparam) {

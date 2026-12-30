@@ -37,6 +37,12 @@ struct SoundSystem::Session {
     // the clock [DESIGN].
     std::int64_t offset = 0;
     glue::MusicSession music;  // the last member: the player goes before the mixer it plays into
+    // A debug run's stream up to the clock's tick, before a call that changes what plays: a hold
+    // moves the clock within one step of the loop, and what starts after it starts at its own tick.
+    // A player's session has the output's thread for that.
+    void catch_up() {
+        if (out.by_clock()) out.render_to(clock.now());
+    }
     // The milliseconds since the first call.
     std::uint32_t elapsed() {
         const std::uint32_t t = clock.now();
@@ -99,14 +105,18 @@ bool SoundSystem::start(const Settings& in, assets::AssetStore& store, void* hwn
     const Settings s = use_snd_path(store, in);
     session_ = std::make_unique<Session>(store, clock);
     const std::filesystem::path dump = platform::env_path("IS_AUDIO_DUMP");
-    const bool device = session_->out.open();
+    if (by_clock_) session_->out.open_by_clock(clock.now());
+    const bool device = !by_clock_ && session_->out.open();
     // A run with a dump and no device still counts one device, so the engine plays into the
-    // dump [DESIGN] test hook.
-    int devices = WaveOut::device_count();
+    // dump [DESIGN] test hook. A debug run counts one whatever the machine has, so that the
+    // capability level is the same everywhere [DESIGN ADR 0018 decision 5].
+    int devices = by_clock_ ? 1 : WaveOut::device_count();
     if (devices == 0 && !dump.empty()) devices = 1;
     {
-        const std::string line = "inspace: audio: waveOut " +
-                                 std::string(device ? "opened" : "did not open") + ", " + std::to_string(devices) +
+        const std::string output = by_clock_ ? "the clock's output, no thread"
+                                   : device  ? "waveOut opened"
+                                             : "waveOut did not open";
+        const std::string line = "inspace: audio: " + output + ", " + std::to_string(devices) +
                                  " device(s)" + (dump.empty() ? "" : ", dump on") + "\n";
         std::fputs(line.c_str(), stderr);
         std::fflush(stderr);
@@ -122,6 +132,11 @@ bool SoundSystem::start(const Settings& in, assets::AssetStore& store, void* hwn
     // INSPACE's argument DGROUP:0x5a0 (3200, 3200) [BYTES ISPACE.DLL seg9:0x455] (ispace.md).
     const bool ok = session_->engine.command0(s, devices, 3200, 3200);
 
+    if (by_clock_) {
+        session_->music.init_by_clock(s, session_->engine.sound_system(), hwnd_notify, &session_->mixer,
+                                      session_->out.rate(), !dump.empty());
+        return ok;
+    }
     const auto question = store.find_string(2219);  // [BYTES ENG_LANG.DLL STRING 139] id 2219
     session_->music.init(s, session_->engine.sound_system(), hwnd_notify,
                          question ? question->c_str() : nullptr, &session_->mixer,
@@ -131,6 +146,7 @@ bool SoundSystem::start(const Settings& in, assets::AssetStore& store, void* hwn
 
 void SoundSystem::shutdown() {
     if (!session_) return;
+    session_->catch_up();
     session_->engine.command1();
     session_->music.shutdown();
     session_->out.close();
@@ -138,11 +154,14 @@ void SoundSystem::shutdown() {
 }
 
 void SoundSystem::reset_slots() {
-    if (session_) session_->engine.command2();
+    if (!session_) return;
+    session_->catch_up();
+    session_->engine.command2();
 }
 
 void SoundSystem::focus(bool gained) {
     if (!session_) return;
+    session_->catch_up();
     if (gained)
         session_->engine.command4();
     else
@@ -151,6 +170,7 @@ void SoundSystem::focus(bool gained) {
 
 void SoundSystem::reread(const Settings& in, bool audio_ok) {
     if (!session_) return;
+    session_->catch_up();
     const Settings s = use_snd_path(session_->store, in);  // seg9:0xba re-reads SndPath at each load
     session_->engine.reread(s, audio_ok);
     // A plain reconfigure: the music restart of seg9:0x220a runs once, from Options' close,
@@ -198,41 +218,64 @@ void SoundSystem::set_inspace_mix_channels(int n) {
 }
 
 void SoundSystem::music_restart_stored() {
-    if (session_) session_->music.restart_stored();
+    if (!session_) return;
+    session_->catch_up();
+    session_->music.restart_stored();
 }
+
+void SoundSystem::play_by_clock() { by_clock_ = true; }
+
+// The session's own output is asked, not by_clock_: one that began before play_by_clock() has its
+// device and its thread to the end.
+bool SoundSystem::advance() {
+    if (!session_ || !session_->out.by_clock()) return false;
+    const std::uint32_t before = session_->music.last_notice();
+    session_->catch_up();
+    return session_->music.last_notice() != before;
+}
+
+bool SoundSystem::has_output_thread() const { return session_ && session_->out.has_thread(); }
 
 int SoundSystem::capability() const { return session_ ? session_->engine.capability() : 0; }
 
 int SoundSystem::play(int id) {
     if (!session_) return 0;
+    session_->catch_up();
     return session_->engine.play(id, session_->now());
 }
 
 int SoundSystem::play_at(int id, int x, int y, int mode, std::uint32_t now) {
     if (!session_) return 0;
+    session_->catch_up();
     session_->sync(now);
     return session_->engine.play_at(id, x, y, mode, now);
 }
 
 void SoundSystem::frame(int, int, std::uint32_t now) {
     if (!session_) return;
+    session_->catch_up();
     session_->sync(now);
     session_->engine.frame(now);
 }
 
 void SoundSystem::music(int track, int wait) {
     if (!session_) return;
+    session_->catch_up();
     int code = track;
     if (!session_->wrapper.filter(code, session_->now())) return;
     session_->music.request(code, wait);
 }
 
 void SoundSystem::mci_notify(unsigned wparam, unsigned long lparam) {
-    if (session_) session_->music.notify(wparam, lparam);
+    if (!session_) return;
+    session_->catch_up();
+    session_->music.notify(wparam, lparam);
 }
 
 void SoundSystem::dump_to(const std::filesystem::path& wav) {
-    if (session_) session_->out.dump_to(wav);
+    if (!session_) return;
+    session_->catch_up();
+    session_->out.dump_to(wav);
 }
 
 }  // namespace is::audio

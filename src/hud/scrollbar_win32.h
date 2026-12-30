@@ -24,9 +24,10 @@ constexpr int kScrollMin = 100, kScrollMax = 500;
 class ScrollBar final : public Children {
 public:
     // `pos` gives 600 - DGROUP:0xa6c; `main` the parent DGROUP:0x16; `factor` the ADR 0006 scale
-    // of the rectangle.
-    ScrollBar(std::function<int()> pos, std::function<HWND()> main, std::function<int()> factor)
-        : pos_(std::move(pos)), main_(std::move(main)), factor_(std::move(factor)) {}
+    // of the rectangle. `moved` hears when the control comes, moves or goes.
+    ScrollBar(std::function<int()> pos, std::function<HWND()> main, std::function<int()> factor,
+              std::function<void()> moved)
+        : pos_(std::move(pos)), main_(std::move(main)), factor_(std::move(factor)), moved_(std::move(moved)) {}
     ~ScrollBar() override { destroy(); }
 
     // seg11:0xc5d-0xd00: in a race the control goes (DestroyWindow runs, CreateWindow does
@@ -44,6 +45,8 @@ private:
     std::function<int()> pos_;
     std::function<HWND()> main_;
     std::function<int()> factor_;
+    std::function<void()> moved_;
+    RECT place_{};         // in the parent's client
     HWND hwnd_ = nullptr;  // DGROUP:0xa7a
     shell::Box box_{};
     bool laid_out_ = false;

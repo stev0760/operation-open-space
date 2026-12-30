@@ -14,6 +14,7 @@
 #include <memory>
 
 #include "app/app.h"
+#include "app/debug_run.h"
 #include "app/game_ini.h"
 #include "app/store_string.h"
 #include "base/calendar.h"
@@ -32,6 +33,7 @@
 #include "gfx/gfx_win32.h"
 #include "hud/visit_program_win32.h"
 #include "intro/intro.h"
+#include "nav/fs_win32.h"
 #include "nav/parts_win32.h"
 #include "nav/nav_win32.h"
 #include "nav/pilot.h"
@@ -94,6 +96,14 @@ int player() {
     return g.dialogs->session.player;
 }
 
+// The file system of a debug run's directory tree; null without one, for the system's.
+std::shared_ptr<nav::Fs> debug_tree() {
+    if (!g.debug_run || !g.debug_run->has_tree()) return nullptr;
+    auto fs = std::make_shared<nav::Win32Fs>();
+    g.debug_run->map_tree(*fs);
+    return fs;
+}
+
 Env make_env(int x4, int x5) {
     Env e;
     e.instance = g.instance;
@@ -118,13 +128,19 @@ Env make_env(int x4, int x5) {
     // The ISPACE.DLL dialogs play through seg9:0x298c (Benefits seg10:0x3af6 ...).
     e.sound = [](int id) { is::sound::play_ispace(id); };
     e.todo = [](const std::string& what, const char* address) { g.dialogs->flow_todos(what, address); };
+    e.caught = app::caught_exception;
     e.ini_changed = save_ini;
     e.dialogs = g.doors.dialogs;
     e.current_time = [] { return g.doors.clock->since_boot(); };
+    e.fs = debug_tree();
     e.open_text = [](const std::filesystem::path& file) {
         // WinExec("NOTEPAD " + file) becomes the system's text editor (ADR 0008 decision 3).
         std::filesystem::path p = file.lexically_normal();
         p.make_preferred();
+        if (g.debug_run) {  // it starts no other program
+            app::log("open " + fmt::path_utf8(p.filename()) + ": not in a debug run");
+            return;
+        }
         auto r = reinterpret_cast<INT_PTR>(
             ShellExecuteW(g.main, L"open", p.c_str(), nullptr, nullptr, SW_SHOW));
         if (r == SE_ERR_NOASSOC) {
@@ -217,16 +233,8 @@ public:
         }
     }
     std::string drive_text() override {  // seg15:0x6558
-        const char letter = static_cast<char>('C' + g.dialogs->session.drive);
-        const wchar_t root[] = {static_cast<wchar_t>(letter), L':', L'\\', 0};
-        wchar_t label[MAX_PATH + 1] = L"";
-        std::optional<std::string> name;
-        if (GetVolumeInformationW(root, label, MAX_PATH + 1, nullptr, nullptr, nullptr, nullptr, 0))
-            name = label_as_find_first(platform::narrow(label));
-        // The volume-label find-first's line, in the form of the Navigation walk's.
-        app::log(std::string("drive fs seg15:0x6558 findfirst \"") + letter + ":\\*.*\" 0x08 -> " +
-                 (name ? "\"" + *name + "\"" : std::string("end")));
-        return dialogs::drive_text(g.dialogs->session.drive, app::store_string(937), name);
+        const int drive = g.dialogs->session.drive;
+        return dialogs::drive_text(drive, app::store_string(937), app::drive_label(static_cast<char>('C' + drive)));
     }
     void open_navigation() override {
         sync_records_to_nav();  // the one byte store's counters into Navigation's view
@@ -267,6 +275,11 @@ Session& session() {
     return g.dialogs->session;
 }
 
+void take_drive_from_ini() {
+    const std::string drive = ini_string("Drive", "C", 20);  // [BYTES seg10:0x851f]
+    g.dialogs->session.drive = drive.empty() ? 0 : drive[0] - 'C';  // DGROUP:0x94ac
+}
+
 int dialog(int cmd) {  // seg10:0x82a2
     music(-2);  // [BYTES seg10:0x82bb]
     int x4 = 0, x5 = 0;
@@ -305,15 +318,14 @@ int dialog(int cmd) {  // seg10:0x82a2
         // The WM_PAINT that the closed dialog leaves the main window draws nothing and sets the flag
         // again [BYTES seg2:0x9b7]: without it the briefing's repaint is the one left out, and with it
         // the briefing's seed. A composited desktop sends none, so the port asks for it [DESIGN].
-        if (g.main) InvalidateRect(g.main, nullptr, FALSE);
+        if (g.main) app::ask_paint(g.main);
         // DGROUP:0x104e, 0x104c and 0x951c = 0 on every accepted command (cheats.h CheatState,
         // CollideGlobals::god_mode) [BYTES seg10:0x8503-0x850b].
         world::cheat_state(world::current()).wildcard_cheat = 0;
         world::collide_globals().god_mode = 0;
         world::cheat_state(world::current()).cheat_mode = 0;
         g.dialogs->session.demo_restore = 0;  // DGROUP:0x9516
-        const std::string drive = ini_string("Drive", "C", 20);  // [BYTES seg10:0x851f]
-        g.dialogs->session.drive = drive.empty() ? 0 : drive[0] - 'C';  // DGROUP:0x94ac
+        take_drive_from_ini();
         if (cmd == kCmdGameStart) {
             // Any value goes in: a -1, which a PLAY combo with nothing selected wrote, is not 0
             // and so plays as Command mode [BYTES seg10:0x847d].
@@ -413,6 +425,7 @@ void options_command() {
     // WinHelp(<Path><Language>_HELP.HLP, HELP_CONTEXT, 15): the port's manual window [DESIGN].
     env.help = [] { help::open_manual(15); };
     env.todo = [](const std::string& what, const char* address) { g.dialogs->flow_todos(what, address); };
+    env.caught = app::caught_exception;
     env.dialogs = g.doors.dialogs;
     const int r = options_ordinal10(env, g.dialogs->options);  // ordinal 10 command 0 [BYTES seg10:0x7f4e]
     write_log(kCmdOptions, r);
@@ -543,6 +556,8 @@ void install_dialog_hooks(App& app) {
     // seg2:0x190a(5, 0): the main window's command 0xcb runs it (shell::command_table) [DESIGN].
     h.help = [] { post(WM_COMMAND, 0xcb, 0); };
     h.torn_down = [] { return g.torn_down; };
+    h.repaint_main = [] { ask_paint(g.main); };
+    h.caught = caught_exception;
     h.reset_sounds = [] {  // seg10:0x7db8
         g.sound->reset_slots();
         app::log("sound reset: ISPACE ordinal 7 command 2 (seg10:0x7db8)");
@@ -554,6 +569,7 @@ void install_dialog_hooks(App& app) {
     h.store = [] { return static_cast<const assets::AssetStore*>(g.store.get()); };
     h.command_line = [] { return nav_command_line() != 0; };
     h.demo_type = [] { return nav_demo_type(); };
+    h.fs = debug_tree();
     if (!g.nav->install(h)) log("IS_NAV: RegisterClass failed");
     // The race and duel boxes, Enter's checks and hand-over and the demo pilot (src/nav/enter.h).
     nav::EnterHost eh;

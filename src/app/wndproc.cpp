@@ -14,6 +14,7 @@
 #include <string>
 
 #include "app/app.h"
+#include "app/debug_run.h"
 #include "audio/audio.h"
 #include "app/sound.h"
 #include "base/dialog_door.h"
@@ -326,7 +327,7 @@ void timer() {
     if (!g.idle_allowed) return;  // seg2:0x12b6
     // Win16's GetActiveWindow is system-wide; Win32's foreground window is its counterpart
     // [DESIGN].
-    HWND active = GetForegroundWindow();
+    HWND active = foreground_window();
     DWORD pid = 0;
     if (active) GetWindowThreadProcessId(active, &pid);
     const bool own_task = active && pid == GetCurrentProcessId();
@@ -412,7 +413,8 @@ bool create(HWND hwnd) {
     // seg6:0x2ca's class icon is main.cpp's load_game_icon; its INI Aux, QuickIntro and Rate
     // reads are left to their readers (the briefing and dialog hooks read QuickIntro) [OPEN]
     // (M3).
-    if (!SetTimer(hwnd, kTimerId, kTimerMs, nullptr)) {  // seg6:0x9f8 [BYTES seg6:0xa0f]
+    // A debug run's loop sends the timer's messages itself, at ticks of its clock.
+    if (!g.debug_run && !SetTimer(hwnd, kTimerId, kTimerMs, nullptr)) {  // seg6:0x9f8 [BYTES seg6:0xa0f]
         // Caption DGROUP:0x9690 "Inner Space", flags 0x30 [BYTES seg6:0xa29-0xa2f].
         g.doors.dialogs->box({"no-timer", hwnd, lang_string(2116), widen("Inner Space"), MB_ICONEXCLAMATION});
         PostMessageW(hwnd, WM_DESTROY, 0, 0);
@@ -447,6 +449,33 @@ void toggle_watch(WatchToggle& w, int& key, const char* what, const char* create
 
 }  // namespace
 
+HWND active_window() { return g.debug_run ? g.debug_run->active_window() : GetActiveWindow(); }
+HWND foreground_window() { return g.debug_run ? g.debug_run->foreground_window() : GetForegroundWindow(); }
+
+void ask_paint(HWND window) {
+    InvalidateRect(window, nullptr, FALSE);
+    if (g.debug_run) g.debug_run->paints().ask(window);
+}
+
+void child_moved() {
+    if (g.debug_run) g.debug_run->paints().ask(g.main);
+}
+
+void paint_follows(HWND window, UINT msg, WPARAM wparam, LPARAM lparam) {
+    if (g.debug_run) g.debug_run->paints().follow(window, msg, wparam, lparam);
+}
+
+bool begins_paint(HWND window) {
+    if (!g.debug_run) return true;
+    if (!g.debug_run->paints().painting(window)) return false;
+    g.debug_run->paints().begin(window);
+    return true;
+}
+
+void caught_exception(const std::string& what) {
+    if (g.debug_run) g.debug_run->stop(debug::Outcome::kFatal, what);
+}
+
 WatchToggle& icon_watch() { return g.icon_watch; }
 WatchToggle& smart_watch() { return g.smart_watch; }
 std::function<void()>& children_invalidated() { return g.children_invalidated; }
@@ -480,6 +509,7 @@ namespace {
 // WM_SIZE seg2:0xa74.
 void window_sized(HWND hwnd, LPARAM lparam) {
     if (IsIconic(hwnd)) return;
+    if (g.debug_run) g.debug_run->client_sized(LOWORD(lparam), HIWORD(lparam));
     const Rect r = window_rect(hwnd);
     if (shell::needs_full_screen_move(g.keys.full != 0, r, g.screen_cx, g.screen_cy)) {
         MoveWindow(hwnd, 0, 0, g.screen_cx, g.screen_cy, TRUE);  // seg2:0xaf5
@@ -503,9 +533,17 @@ void window_sized(HWND hwnd, LPARAM lparam) {
     }
 }
 
+void erase_client(const RECT& part);
+
 // WM_PAINT seg2:0x7ac, then DefWindowProc's BeginPaint and EndPaint.
 void paint_window(HWND hwnd) {
-    if (g.timer_seen) {
+    const bool asked = g.debug_run && g.debug_run->paints().painting(hwnd);
+    RECT rc{};
+    GetClientRect(hwnd, &rc);
+    // Under Wine, whose SetWindowPos of the scrollbar in the repaint erases what waits for it, a player's
+    // run has the erase before the repaint draws too.
+    if (asked && g.debug_run->paints().erases(hwnd)) erase_client(rc);
+    if (g.timer_seen && (asked || !g.debug_run)) {
         const int s = g.game.state();
         if (s == shell::kWave || s == shell::kHelp)
             paint_routine();
@@ -515,8 +553,7 @@ void paint_window(HWND hwnd) {
     // The port presents the surface into the update region itself [DESIGN]. EndPaint comes
     // with the end of this function.
     const platform::PaintDc paint(hwnd);
-    RECT rc{};
-    GetClientRect(hwnd, &rc);
+    if (asked) g.debug_run->paints().begin(hwnd);
     if (!gfx::present_dc(*g.gfx, paint.get(), rc.right, rc.bottom, true))
         FillRect(paint.get(), &rc, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
 }
@@ -529,22 +566,23 @@ void paint_window(HWND hwnd) {
 // states 1 and 7 after it, as seg2:0x7ac runs seg2:0x970 before DefWindowProc's BeginPaint
 // [BYTES seg2:0x7c4 seg2:0x7c7 seg6:0x14a8] (ADR 0013 decisions 1 and 3); the IS_INFO children
 // paint again after it (children_invalidated). Other states black the play area in the paint
-// routine until they draw.
+// routine until they draw. In a debug run the erase comes with the paints that the program asks for
+// (paint_window), and a WM_ERASEBKGND of the system's own erases nothing.
 void erase_background(HDC dc) {
+    RECT clip{};
+    if (!g.debug_run && GetClipBox(dc, &clip) != ERROR) erase_client(clip);
+}
+
+// The erase of a part of the client.
+void erase_client(const RECT& part) {
     const int erase_state = g.game.state();
     const bool wave_states = erase_state == shell::kWave || erase_state == shell::kHelp;
-    if ((erase_state == shell::kIntro || wave_states) && !g.gfx->surface().empty()) {
-        RECT cb{};
-        if (GetClipBox(dc, &cb) != ERROR) {
-            const Rect r = shell::logical_cover(Rect{cb.left, cb.top, cb.right, cb.bottom},
-                                                g.gfx->factor(), g.gfx->logical_width(),
-                                                g.gfx->logical_height());
-            if (r.width() > 0 && r.height() > 0) {
-                PatBlt(gfx::surface_dc(*g.gfx), r.left, r.top, r.width(), r.height(), BLACKNESS);
-                if (wave_states && children_invalidated()) children_invalidated()();
-            }
-        }
-    }
+    if ((erase_state != shell::kIntro && !wave_states) || g.gfx->surface().empty()) return;
+    const Rect r = shell::logical_cover(Rect{part.left, part.top, part.right, part.bottom}, g.gfx->factor(),
+                                        g.gfx->logical_width(), g.gfx->logical_height());
+    if (r.width() <= 0 || r.height() <= 0) return;
+    PatBlt(gfx::surface_dc(*g.gfx), r.left, r.top, r.width(), r.height(), BLACKNESS);
+    if (wave_states && children_invalidated()) children_invalidated()();
 }
 
 // WM_GETMINMAXINFO seg2:0x3eb.
@@ -557,7 +595,8 @@ void limit_track_size(HWND hwnd, MINMAXINFO& mm) {
     }
 }
 
-LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+LRESULT CALLBACK handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    paint_follows(hwnd, msg, wparam, lparam);
     switch (msg) {
     case WM_CREATE:
         if (!create(hwnd)) PostQuitMessage(0);  // seg6:0x19b0
@@ -593,6 +632,8 @@ LRESULT handle(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         DefWindowProcW(hwnd, msg, wparam, lparam);
         return 0;
     case WM_SETFOCUS:  // seg2:0x7fa
+        // The system may activate the window of a debug run whose script has it in the background.
+        if (g.debug_run && g.debug_run->focus_away()) return 0;
         if (!IsIconic(hwnd) && !g.running) resume_game();
         return 0;
     case WM_PAINT:  // seg2:0x7ac
@@ -703,6 +744,7 @@ void log_exception(UINT msg, const char* what) noexcept {
         char buf[64] = {};
         std::snprintf(buf, sizeof buf, "window message 0x%x: ", msg);
         log(buf + std::string(what));
+        caught_exception(buf + std::string(what));
     } catch (...) {
         // Ignored: the log line itself could not be made, and nothing may leave a window procedure.
     }
@@ -710,21 +752,23 @@ void log_exception(UINT msg, const char* what) noexcept {
 
 }  // namespace
 
-// No exception may unwind through user32's frames: the procedure catches everything, logs it
-// and leaves the message to DefWindowProc [DESIGN].
-LRESULT CALLBACK main_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
-    // The renderer is made before the window and goes at the program's end. An exception that
-    // leaves the message loop leaves this window up without it, and the end of the HUD's child
-    // windows then sends messages here (WM_ERASEBKGND): Windows' defaults answer them [DESIGN].
-    if (!g.gfx) return DefWindowProcW(hwnd, msg, wparam, lparam);
+LRESULT guarded_proc(WNDPROC work, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     try {
-        return handle(hwnd, msg, wparam, lparam);
+        return work(hwnd, msg, wparam, lparam);
     } catch (const std::exception& x) {
         log_exception(msg, x.what());
     } catch (...) {
         log_exception(msg, "unknown exception");
     }
     return DefWindowProcW(hwnd, msg, wparam, lparam);
+}
+
+LRESULT CALLBACK main_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
+    // The renderer is made before the window and goes at the program's end. An exception that
+    // leaves the message loop leaves this window up without it, and the end of the HUD's child
+    // windows then sends messages here (WM_ERASEBKGND): Windows' defaults answer them [DESIGN].
+    if (!g.gfx) return DefWindowProcW(hwnd, msg, wparam, lparam);
+    return guarded_proc(handle, hwnd, msg, wparam, lparam);
 }
 
 }  // namespace is::app

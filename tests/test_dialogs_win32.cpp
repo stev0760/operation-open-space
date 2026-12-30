@@ -629,6 +629,8 @@ TEST_CASE("dialogs win32: an exception before WM_INITDIALOG is logged by the dia
     std::vector<std::string> second;
     Env env = r.env;
     env.todo = [&second](const std::string& w, const char* address) { second.push_back(w + " " + address); };
+    std::vector<std::string> caught;
+    env.caught = [&caught](const std::string& what) { caught.push_back(what); };
     FailingMeasure a(r.env);
     REQUIRE(a.create_modeless() != nullptr);
     REQUIRE(a.measured > 0);
@@ -639,6 +641,7 @@ TEST_CASE("dialogs win32: an exception before WM_INITDIALOG is logged by the dia
     CHECK(r.todos.empty());
     CHECK(second == std::vector<std::string>(static_cast<std::size_t>(b.measured),
                                              "dialog exception: measure ISPACE.DLL seg10"));
+    CHECK(caught == std::vector<std::string>(static_cast<std::size_t>(b.measured), "dialog 194: measure"));
 }
 #endif
 

@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "assets/asset_store.h"
@@ -30,6 +31,9 @@
 namespace is::audio {
 class SoundSystem;  // audio/audio.h
 }  // namespace is::audio
+namespace is::debug {
+class StateLog;  // debug/state_log.h
+}  // namespace is::debug
 namespace is::nav {
 class NavWindow;   // nav/nav_win32.h
 class EnterParts;  // nav/parts_win32.h
@@ -107,6 +111,7 @@ struct WatchToggle {
     std::function<void()> destroy;
 };
 
+class DebugRun;    // app/debug_run.h
 struct IntroPart;  // main.cpp: state 0's host, canvas and logic
 
 struct App {
@@ -121,6 +126,12 @@ struct App {
     // a held key or an answer, `system` what a player's run puts there.
     SystemDoors system;
     Doors doors{&system.clock, &system.calendar, &system.input, &system.dialogs};
+    // The debug mode (ADR 0018), reached from the command line alone: the run of a script, whose doors
+    // stand in `doors` then, and the state log. Both are null in a player's run without a switch. They
+    // are declared before all that asks the doors, so that they go after it.
+    std::unique_ptr<DebugRun> debug_run;
+    std::unique_ptr<debug::StateLog> state_log;
+    std::uint64_t frames_run = 0;  // the frames of every state since the start
     HWND main = nullptr;            // DGROUP:0x16, set in WM_CREATE
     // The program's menu bar, accelerators, font and class icon, each held by its owner from its
     // acquisition on; the readers in other directories (src/dialogs, src/hud, src/nav) borrow
@@ -224,6 +235,9 @@ void log_todo(const std::string& what, const char* address);
 void log_window(const char* when);
 
 LRESULT CALLBACK main_wndproc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
+// Does the work of a window procedure. No exception may unwind through user32's frames: this catches
+// everything, logs it, ends a debug run by it and leaves the message to DefWindowProc [DESIGN].
+LRESULT guarded_proc(WNDPROC work, HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);
 
 // The client size and the screen size in logical pixels: physical / the scale factor
 // (ADR 0006 decision 2).
@@ -243,6 +257,33 @@ bool ctrl_held();
 // ran a pass that ended early (pass() false: suspended, a deadline, routed input), so that the
 // message loop does not spin on a frame the pass keeps from running.
 bool idle_step();
+// The idle step of an empty queue; returns how long the loop then rests, 0 for not at all.
+std::uint32_t idle_wait();
+// Hands a message on as the loop does: to the accelerators, to the Navigation window's dialog keys, to
+// its window.
+void dispatch(MSG& m);
+// GetActiveWindow, and GetForegroundWindow, which stands for Win16's GetActiveWindow [DESIGN]; a debug
+// run's come from its script (wndproc.cpp).
+HWND active_window();
+HWND foreground_window();
+
+// ---- WM_PAINT, whose work is part of the game: it seeds and draws from the generator. A player's
+// windows paint when the system says so. A debug run's paint when the program does, through these, so
+// that the run does not hang on what a display uncovers (platform/asked_paints_win32.h).
+//
+// The window paints its whole client again (InvalidateRect without an erase).
+void ask_paint(HWND window);
+// A child of the main window has come, moved or gone, and the main window paints under it: the system
+// sees to it in a player's run.
+void child_moved();
+// Every procedure of a window that paints calls it first, with each message: a window that is shown or
+// takes another size paints its whole client, as the system has it.
+void paint_follows(HWND window, UINT msg, WPARAM wparam, LPARAM lparam);
+// Whether the WM_PAINT in hand is to do its work, which begins now; else it shows the picture again.
+bool begins_paint(HWND window);
+// An exception that a window procedure caught and logged is the end of a debug run.
+void caught_exception(const std::string& what);
+
 // What the play mode turns (play_mode.cpp).
 // seg2:0x16a2: the menu bar of the mode, MENU 102 with the Strategy popup while DGROUP:0x9134 is not
 // 0, else MENU 101, attached while INI Menu is set [BYTES seg2:0x16a2-0x170c].
@@ -282,6 +323,10 @@ const shell::Edition& edition();
 // start-up (arg 1), the state-0 entry and title step 0 (through the intro host), and 'R' after
 // the Order dialog returns non-zero (arg 0).
 const shell::Edition& run_edition_check(int arg);
+// The volume label of a drive as the Win16 find-first gives it (shell/shared_rules.h
+// label_as_find_first), with that find-first's line in the log; nothing for a drive without one and for
+// the tree of a debug run [BYTES seg15:0x656b-0x6628].
+std::optional<std::string> drive_label(char letter);
 // PostMessage to the main window (the private kMsg* messages of WndProc). False when there is
 // no main window or the post fails.
 bool post(UINT msg, WPARAM wparam = 0, LPARAM lparam = 0);

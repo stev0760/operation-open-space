@@ -360,6 +360,24 @@ struct AcceleratorTraits {
 };
 using UniqueAccelerators = UniqueHandle<AcceleratorTraits>;
 
+// A desktop this code created (CreateDesktopW): CloseDesktop. The system refuses to close one that a
+// thread of the process still stands on: move the thread off it first (own_desktop_win32.h), or it
+// ends with the process.
+struct DesktopTraits {
+    using handle_type = HDESK;
+    static handle_type invalid() noexcept { return nullptr; }
+    static void close(handle_type h) noexcept { CloseDesktop(h); }
+};
+using UniqueDesktop = UniqueHandle<DesktopTraits>;
+
+// A hook this code set (SetWindowsHookExW): UnhookWindowsHookEx.
+struct HookTraits {
+    using handle_type = HHOOK;
+    static handle_type invalid() noexcept { return nullptr; }
+    static void close(handle_type h) noexcept { UnhookWindowsHookEx(h); }
+};
+using UniqueHook = UniqueHandle<HookTraits>;
+
 }  // namespace is::platform
 
 #endif  // _WIN32

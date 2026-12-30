@@ -80,7 +80,7 @@ HANDLE_RELEASE = re.compile(
     r"\b(?:DeleteObject|DeleteDC|ReleaseDC|EndPaint|GlobalFree|GlobalUnlock|LocalFree|CloseHandle"
     r"|FindClose|DestroyIcon|DestroyCursor|DestroyMenu|DestroyAcceleratorTable|CoTaskMemFree"
     r"|HeapFree|FreeLibrary|fclose|DeletePen|DeleteBrush|DeleteFont|DeleteBitmap|DeleteRgn"
-    r"|DeletePalette)\b")
+    r"|DeletePalette|CloseDesktop|UnhookWindowsHookEx)\b")
 # (file, call): the reason it cannot be an owner's. Empty: every release is in the owners.
 RELEASES_ALLOWED: dict[tuple[str, str], str] = {}
 
@@ -368,6 +368,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/flight_runtime_win32.h": "seg18_551a seg18_59ec",
         "src/world/shots.cpp": "seg18_3f02 seg18_49d8 seg18_4dc4",
         "src/world/shots.h": "seg18_3f02 seg18_49d8 seg18_4dc4",
+        "src/world/state_digest.cpp": "w959a w9662",
         "src/world/update.cpp": "seg18_551a seg18_59ec",
         "src/world/update.h": "seg18_551a seg18_59ec",
         "src/world/visit.cpp": "seg18_7b2 w959a w9662",
@@ -383,6 +384,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/setup.cpp": "w913a w913c",
         "src/world/sprite.cpp": "dg_913a dg_913c",
         "src/world/sprite.h": "dg_913a dg_913c",
+        "src/world/state_digest.cpp": "dg_913a dg_913c w913a w913c",
         "src/world/update.cpp": "dg_913a dg_913c seg18_d94",
         "src/world/update.h": "seg18_d94",
         "src/world/world.h": "w913a w913c",
@@ -438,6 +440,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/flight_runtime_win32.h": "w1318",
         "src/world/lightning.cpp": "w1318",
         "src/world/roster.cpp": "w1318",
+        "src/world/state_digest.cpp": "w1318",
         "src/world/world.h": "w1318",
     }),
     **_names(_GLOBAL, {
@@ -458,6 +461,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/player_tick.cpp": "w94b2",
         "src/world/roster.cpp": "d8e08",
         "src/world/setup.cpp": "w8e34 w9348",
+        "src/world/state_digest.cpp": "ba198 d8e08 dg_588 dg_5a4 due_1d12 w8e30 w8e34 w9330 w9348 w93b2 w94b2 w9596",
         "src/world/update.cpp": "dg_588 dg_5a4",
         "src/world/update.h": "dg_588 dg_5a4",
         "src/world/wave_end.cpp": "w9330 w93b2",
@@ -469,6 +473,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/formats/savegame.h": "a193 a1cf w93ac w94ca w967c",
         "src/world/setup.cpp": "ba18f ba193 w93ac w94ca w967c wa1cd wa1cf",
         "src/world/setup_generate.cpp": "w94ca w967c",
+        "src/world/state_digest.cpp": "ba18f ba193 w93ac w94ca w967c wa1cd wa1cf",
         "src/world/world.h": "ba18f ba193 w93ac w94ca w967c wa1cd wa1cf",
     }),
     **_names(_RECORD_WORD, {
@@ -483,6 +488,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/setup_icons.cpp": "kDir1d1",
         "src/world/shots.cpp": "kW80",
         "src/world/shots.h": "kW80",
+        "src/world/state_digest.cpp": "w20",
     }),
     **_names(_TITLE_MOVER, {
         "src/world/update.cpp": "k6_73f6 k6_7c14",
@@ -502,6 +508,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
     **_names(_STACK, {
         "src/world/shots.cpp": "stack_1e",
         "src/world/shots.h": "stack_1e",
+        "src/world/state_digest.cpp": "stack_1e",
     }),
     **_names(_READER, {
         "src/desk/hooks.cpp": "byte_07 byte_08 byte_19 byte_1a",
@@ -880,6 +887,9 @@ _PROGRESS = "pump(): keeps the installer's modeless progress window alive; asks 
 DOOR_CALLS_ALLOWED: dict[tuple[str, str], str] = {
     ("src/app/main.cpp", "PeekMessageW"): _OWN_LOOP,
     ("src/app/main.cpp", "GetMessageW"): _OWN_LOOP,
+    ("src/app/debug_run.cpp", "PeekMessageW"): _OWN_LOOP,
+    ("src/platform/scripted_dialogs_win32.cpp", "PeekMessageW"):
+        "hands a dialog the commands it posted to itself; waits for nothing",
     ("src/app/wndproc.cpp", "GetForegroundWindow"): "the timer's focus test, which pauses the game",
     ("src/hud/focus_win32.h", "GetForegroundWindow"):
         "gives the foreground back to the main window; the answer decides that call only, no game logic",

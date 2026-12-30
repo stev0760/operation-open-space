@@ -2,7 +2,7 @@
 file(GLOB IS_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test_*.cpp)
 add_executable(is_tests ${IS_TEST_SOURCES})
 target_link_libraries(is_tests PRIVATE isformats)
-foreach(_dep isplatform isassets issettings isshell isgfx isintro isdialogs ishelp isbriefing isnav isinstall isdesk isaudio isworld ishud ishall)
+foreach(_dep isplatform isassets issettings isshell isdebug isgfx isintro isdialogs ishelp isbriefing isnav isinstall isdesk isaudio isworld ishud ishall)
   if(TARGET ${_dep})
     target_link_libraries(is_tests PRIVATE ${_dep})
   endif()
@@ -46,3 +46,24 @@ if(CMAKE_CROSSCOMPILING)
   list(APPEND _is_test_env "WINEDLLOVERRIDES=mscoree,mshtml=d")
 endif()
 set_tests_properties(is_tests PROPERTIES ENVIRONMENT "${_is_test_env}")
+
+# The determinism test of the debug mode (ADR 0018 decision 5): the program itself plays a script twice
+# and its state logs must be the same. It has a Wine prefix of its own, which the four Windows presets
+# share and which needs no display, so it may run beside is_tests and beside another preset's tests. A
+# run writes into the build directory only.
+if(WIN32)
+  find_program(IS_PYTHON NAMES python3 python)
+  set(_debug_run_args "-DIS_PROGRAM=$<TARGET_FILE:inspace>" "-DIS_ORIGINAL_DIR=${IS_ORIGINAL_DIR}"
+      "-DIS_INPUTS=${CMAKE_CURRENT_SOURCE_DIR}/debug" "-DIS_WORK=${CMAKE_BINARY_DIR}/debug-run")
+  if(IS_PYTHON)
+    list(APPEND _debug_run_args "-DIS_PYTHON=${IS_PYTHON}"
+         "-DIS_COMPARE=${CMAKE_SOURCE_DIR}/tools/debug/compare_state_logs.py")
+  endif()
+  if(CMAKE_CROSSCOMPILING AND CMAKE_CROSSCOMPILING_EMULATOR)
+    list(APPEND _debug_run_args "-DIS_WINE=${CMAKE_CROSSCOMPILING_EMULATOR}"
+         "-DIS_PREFIX=${CMAKE_SOURCE_DIR}/work/wine/ctest-debug")
+  endif()
+  add_test(NAME debug_run COMMAND ${CMAKE_COMMAND} ${_debug_run_args}
+           -P ${CMAKE_CURRENT_SOURCE_DIR}/debug_run_test.cmake)
+  set_tests_properties(debug_run PROPERTIES TIMEOUT 300 SKIP_REGULAR_EXPRESSION "SKIPPED: the game's files are not here")
+endif()

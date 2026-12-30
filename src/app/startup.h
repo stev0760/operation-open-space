@@ -18,6 +18,9 @@ std::filesystem::path roaming_app_data();
 // file into g.ini and, when Path is empty, shows the original's message and regenerates the
 // keys with the asset directory and the INI's directory. Sets g.ini_path and g.local_path.
 // Returns false with a UTF-8 message in *why when the file cannot be read or written.
+// A debug run (ADR 0018) takes the file that --ini names and no other: it must exist, outside the game
+// directory; LocalPath is its directory whatever the key says, and the directories of the saved games
+// must lie in it.
 bool open_ini(const std::optional<std::filesystem::path>& override_path,
               const std::filesystem::path& exe_dir, std::string* why);
 

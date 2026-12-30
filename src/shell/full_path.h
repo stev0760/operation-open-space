@@ -1,5 +1,5 @@
-// The full path of a command-line option. Portable declaration; full_path_win32.cpp has both
-// builds' definitions.
+// The full path of a command-line option, and when two paths are one name. Portable declarations;
+// full_path_win32.cpp has both builds' definitions.
 #pragma once
 
 #include <filesystem>
@@ -14,5 +14,9 @@ namespace is::shell {
 // open [DESIGN] [REF Wine dlls/kernel32/path.c wine_get_dos_file_name]. Host builds keep the
 // argument as given.
 std::filesystem::path full_path(const std::filesystem::path& p);
+
+// Whether the two texts are one name to the system's files: Windows takes no notice of case, nor does
+// Wine; the host does.
+bool names_match(const std::filesystem::path& a, const std::filesystem::path& b);
 
 }  // namespace is::shell

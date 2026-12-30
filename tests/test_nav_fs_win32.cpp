@@ -6,7 +6,10 @@
 #ifdef _WIN32
 #include <windows.h>
 
+#include <algorithm>
+#include <array>
 #include <cstdlib>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -144,6 +147,60 @@ TEST_CASE("nav fs win32: long names become 8.3 names that reach their files") {
 
     DeleteFileW(file.c_str());
     RemoveDirectoryW(sub.c_str());
+    RemoveDirectoryW(base.c_str());
+}
+
+TEST_CASE("nav fs win32: a directory mapped as a drive") {
+    // A drive letter that the machine need not have: the calls below never reach it.
+    std::array<wchar_t, MAX_PATH> tmp{};
+    REQUIRE(GetTempPathW(MAX_PATH, tmp.data()) > 0);
+    const std::wstring base = std::wstring(tmp.data()) + L"isnavmap_" + std::to_wstring(GetCurrentProcessId());
+    REQUIRE(CreateDirectoryW(base.c_str(), nullptr));
+    REQUIRE(CreateDirectoryW((base + L"\\GAMES").c_str(), nullptr));
+    for (const wchar_t* const name : {L"\\ROOT.EXE", L"\\GAMES\\ALPHA.EXE"}) {
+        const is::platform::UniqueKernelHandle h(CreateFileW((base + name).c_str(), GENERIC_WRITE, 0, nullptr,
+                                                             CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
+        REQUIRE(h);
+    }
+
+    Win32Fs fs;
+    fs.map_drive('t', base);
+    CHECK(fs.is_mapped_root("T:\\"));
+    CHECK(fs.is_mapped_root("t:\\"));
+    CHECK_FALSE(fs.is_mapped_root("T:\\GAMES\\"));
+    CHECK_FALSE(fs.is_mapped_root("U:\\"));
+    CHECK_FALSE(fs.is_mapped_root(""));
+    CHECK((fs.native("T:\\GAMES\\ALPHA.EXE") == base + L"\\GAMES\\ALPHA.EXE"));
+    CHECK((fs.native("U:\\GAMES") == L"U:\\GAMES"));
+
+    const auto names = [&](const std::string& pattern) {
+        std::vector<std::string> found;
+        const std::unique_ptr<Search> search = fs.find(pattern, kTreeAttr);
+        FindEntry e;
+        while (search->next(e)) found.push_back(e.name);
+        std::sort(found.begin(), found.end());
+        return found;
+    };
+    // A drive's root has no entries for itself and its parent, a directory of it has.
+    CHECK(names("T:\\*.*") == std::vector<std::string>{"GAMES", "ROOT.EXE"});
+    CHECK(names("T:\\GAMES\\*.*") == std::vector<std::string>{".", "..", "ALPHA.EXE"});
+
+    // It is the only drive in the list: the machine's own, C: of every Windows among them, are no input.
+    CHECK_FALSE(Win32Fs().drives().empty());
+    const std::vector<Drive> drives = fs.drives();
+    REQUIRE(drives.size() == 1);
+    CHECK(drives[0].letter == 'T');
+    CHECK(drives[0].type == DriveType::kFixed);
+    std::string label = "unchanged";
+    CHECK_FALSE(fs.volume_label('T', label));
+    CHECK(label == "unchanged");
+    // The New Game list has it without a label.
+    for (const ListedDrive& d : list_drives(fs))
+        if (d.letter == 'T') CHECK_FALSE(d.has_label);
+
+    DeleteFileW((base + L"\\GAMES\\ALPHA.EXE").c_str());
+    DeleteFileW((base + L"\\ROOT.EXE").c_str());
+    RemoveDirectoryW((base + L"\\GAMES").c_str());
     RemoveDirectoryW(base.c_str());
 }
 

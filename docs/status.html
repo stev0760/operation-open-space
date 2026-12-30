@@ -111,7 +111,7 @@ ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 
 </style>
 <main>
 <header>
-  <div class="titlebar"><i aria-hidden="true"></i><h1>Operation: Open Space</h1><time datetime="2026-12-29">Status, 29 December 2026</time></div>
+  <div class="titlebar"><i aria-hidden="true"></i><h1>Operation: Open Space</h1><time datetime="2026-12-30">Status, 30 December 2026</time></div>
   <p>A port of <strong>Operation: Inner Space</strong>, the 1994 Windows game, to Windows 10 and 11 and to Linux through Wine. It is rewritten in C++ from the original's bytes and checked against the original running under Wine. The game's own files are not part of the project: the port reads them from your copy.</p>
 </header>
 
@@ -181,21 +181,21 @@ ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 
 <section aria-labelledby="h-log">
   <h2 id="h-log">Latest work</h2>
   <div class="log">
+    <time datetime="2026-12-30">30 Dec</time>
+    <p><strong>The debug mode.</strong> Started with a script, the port plays itself with nobody at the keyboard: no window, no sound device and no waiting. An hour of game time takes about ten seconds in the optimised build, and a run gives the same result every time, on every build. Scripted runs of up to six hours of game time ended without a crash or a hang, and a test now plays a two-wave session twice on every Windows build and compares every frame.</p>
     <time datetime="2026-12-29">29 Dec</time>
     <p><strong>Strategy mode and the teams.</strong> F12 switches between flying the ship and commanding it, with the original's prompt, window layout, menu and command line. A test builds 21 recorded first waves of the original from their seeds and compares every word. A session with a forced seed, compared with the original frame by frame, found three faults, all fixed.</p>
     <time datetime="2026-12-28">28 Dec</time>
     <p><strong>Continuous integration.</strong> Every push builds the six variants of the port and runs their tests, both Python test suites and the static analysis.</p>
     <time datetime="2026-12-28">28 Dec</time>
     <p><strong>Maintainability pass.</strong> Seven steps that change no behaviour: every Windows handle has an owner, fields and routines have names in place of addresses, no routine is longer than 150 lines, the Windows code sits in one layer, and a formatter and a static analysis with 154 checks run over every file. Nine independent reviews found no difference in behaviour. The work also found and fixed a write outside the ship table that the original answers with a protection fault: the port stays up.</p>
-    <time datetime="2026-12-10">10 Dec</time>
-    <p><strong>Hazards.</strong> Blocks, turrets, launchers and fans, with the rings they stand in, their pictures and their briefing pages. The port's wave generator reproduces recorded waves of the original word for word.</p>
   </div>
 </section>
 
 <section aria-labelledby="h-next">
   <h2 id="h-next">Next</h2>
   <ul class="out">
-    <li><strong>Unattended test runs.</strong> A test clock that steps instead of waiting, and a harness that plays Strategy mode by script overnight and logs what it meets. The design is accepted and Strategy mode is ported, so this is the next piece.</li>
+    <li><strong>Overnight runs.</strong> On top of the debug mode: a driver that plays Strategy mode by itself, checks on the game's state at every frame, and one report each morning of what hundreds of hours of play met.</li>
     <li><strong>Flights of the original.</strong> Recordings that need real flying, such as a fight at a defended icon or a virus striking the ship, are flown by hand in a recorded session and then compared with the port.</li>
     <li><strong>Real Windows.</strong> A recorded run on Windows 10 or 11, and a look at the original on a Windows 98 machine for the questions Wine cannot answer.</li>
     <li><strong>Races, duels and the Inner Demon,</strong> the next milestone with new play in it.</li>
@@ -204,14 +204,14 @@ ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 
 
 <section aria-labelledby="h-facts">
   <h2 id="h-facts">How it is checked</h2>
-  <p>Every claim about the original is tied to its bytes or to a recording of the original running under Wine. Six builds, two of them with checks for memory errors and undefined behaviour, run with their tests at the end of every stage, and continuous integration builds them again on every push.</p>
+  <p>Every claim about the original is tied to its bytes or to a recording of the original running under Wine. Six builds, two of them with checks for memory errors and undefined behaviour, run with their tests at the end of every stage, and continuous integration builds them again on every push. A scripted session of the whole program runs twice on every Windows build and must give the same state at every frame.</p>
   <div class="facts">
-    <div><b>114,600</b><span>lines of port source</span></div>
-    <div><b>2,071</b><span>port test cases, all passing under Wine</span></div>
-    <div><b>2,753</b><span>fact tests on the original's bytes</span></div>
+    <div><b>119,700</b><span>lines of port source</span></div>
+    <div><b>2,210</b><span>port test cases, all passing under Wine</span></div>
+    <div><b>2,824</b><span>fact tests on the original's bytes</span></div>
     <div><b>46</b><span>recorded runs of the original</span></div>
     <div><b>18</b><span>design decision records</span></div>
-    <div><b>195</b><span>commits since 23 October</span></div>
+    <div><b>197</b><span>commits since 23 October</span></div>
   </div>
 </section>
 </main>
@@ -219,7 +219,7 @@ ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 
 // Checklist counts at the end of each day the checklist changed: date, verified, done, in progress, not started.
 const H=[["2026-10-24",0,0,0,636],["2026-10-25",1,39,9,590],["2026-10-26",21,61,8,549],["2026-10-27",23,71,11,534],["2026-10-28",33,84,33,489],["2026-11-01",33,87,34,499],["2026-11-02",31,127,50,445],["2026-11-06",58,135,42,424],["2026-11-08",60,142,37,423],["2026-11-09",60,145,34,423],["2026-11-10",60,180,63,359],["2026-11-11",60,210,56,336],["2026-11-15",60,220,62,320],["2026-11-16",60,220,62,321],["2026-11-21",60,269,67,267],["2026-12-09",60,277,61,265],["2026-12-10",60,292,61,252],["2026-12-22",60,293,71,241],["2026-12-29",62,310,58,235]];
 // Commits per day; days without commits are absent.
-const C=[["2026-10-23",3],["2026-10-24",23],["2026-10-25",14],["2026-10-26",7],["2026-10-27",6],["2026-10-28",4],["2026-11-01",7],["2026-11-02",4],["2026-11-05",1],["2026-11-06",4],["2026-11-08",4],["2026-11-09",3],["2026-11-10",4],["2026-11-11",6],["2026-11-14",1],["2026-11-15",2],["2026-11-16",1],["2026-11-21",2],["2026-12-09",7],["2026-12-10",8],["2026-12-22",4],["2026-12-23",1],["2026-12-24",19],["2026-12-25",19],["2026-12-28",39],["2026-12-29",2]];
+const C=[["2026-10-23",3],["2026-10-24",23],["2026-10-25",14],["2026-10-26",7],["2026-10-27",6],["2026-10-28",4],["2026-11-01",7],["2026-11-02",4],["2026-11-05",1],["2026-11-06",4],["2026-11-08",4],["2026-11-09",3],["2026-11-10",4],["2026-11-11",6],["2026-11-14",1],["2026-11-15",2],["2026-11-16",1],["2026-11-21",2],["2026-12-09",7],["2026-12-10",8],["2026-12-22",4],["2026-12-23",1],["2026-12-24",19],["2026-12-25",19],["2026-12-28",39],["2026-12-29",3],["2026-12-30",1]];
 // Feature areas: name, verified, done, in progress, not started.
 const A=[["Key bindings and mouse",5,55,5,21],["Windows, dialogs and panels",11,33,1,14],["Navigation and waves",11,7,3,2],["Flight model",0,14,1,2],["Weapons",2,25,2,1],["Hazards",0,19,0,3],["Ship systems and powerups",3,12,3,4],["Teams and attitudes",0,16,2,0],["Laws and Enforcers",0,22,2,0],["Ambulance, credit and fuel",8,12,3,0],["Computer ships",0,11,1,0],["Races and duels",0,0,1,19],["Inner Demon and Noble Weapons",0,0,0,13],["Settings dialogs",0,2,0,31],["INI keys",11,53,28,51],["Sound and music",5,7,1,0],["Ship Factory",0,0,0,29],["Screen savers",0,0,0,15],["Modes, demo and sessions",4,9,3,12],["Install, protection and help",2,13,2,18]];
 // Milestones: id, name, scope, state, class.

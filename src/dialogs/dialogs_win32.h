@@ -68,6 +68,8 @@ struct Env {
     std::function<void(int)> sound;
     // log_todo: an action that a later stage ports.
     std::function<void(const std::string&, const char*)> todo;
+    // An exception that the dialog's procedure caught, after its line for `todo`.
+    std::function<void(const std::string& what)> caught;
     // The INI changed: persist it (the original's WritePrivateProfileString writes at once).
     std::function<void()> ini_changed;
     // What opens the dialogs and shows their message boxes, borrowed from the program
@@ -75,6 +77,9 @@ struct Env {
     DialogDoor* dialogs = nullptr;
     // ShellExecute "open" of a text file (ADR 0008 decision 3: the system's text editor).
     std::function<void(const std::filesystem::path&)> open_text;
+    // The file system whose drives New Game lists; null: the system's (NewGame::system_drives). A debug
+    // run with a tree gives its own (ADR 0018 decision 5).
+    std::shared_ptr<nav::Fs> fs;
     // GetCurrentTime of the serial generator's srand (ISPACE.DLL seg10:0x4a0), the milliseconds
     // since boot; null means 0. The tests fix it.
     std::function<std::uint32_t()> current_time;
@@ -98,6 +103,11 @@ public:
     // A line for Env::todo: an action that a later stage ports, or what stopped a step.
     void todo(const std::string& what, const char* address) const {
         if (env_.todo) env_.todo(what, address);
+    }
+    // For the static DLGPROC: an exception that it caught.
+    void log_exception(const std::string& what) const {
+        todo("dialog exception: " + what, "ISPACE.DLL seg10");
+        if (env_.caught) env_.caught("dialog " + std::to_string(template_) + ": " + what);
     }
 
     // What the LevClass procedure asks the dialog that made its window (preview()). The window
@@ -194,6 +204,8 @@ public:
     // (GetLogicalDrives, SetCurrentDirectory("X:") and GetVolumeInformation in place of
     // _chdrive and the find-first of attribute 8) [DESIGN].
     static std::vector<Drive> system_drives();
+    // Those of env.fs, or the system's.
+    static std::vector<Drive> drives_of(const Env& env);
     // The list from a filesystem (system_drives() passes Win32Fs; tests pass a MemFs).
     static std::vector<Drive> drives_from(nav::Fs& fs, const std::function<void(const std::string&)>& log);
     bool demo() const { return demo_; }

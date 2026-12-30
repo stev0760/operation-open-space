@@ -73,6 +73,8 @@ inspace.exe --install <your game files> --to <dir>
 inspace.exe --game <dir>
 ```
 
+For testing, the port can also play a script with nobody at the keyboard: no window, no sound device and no waiting, an hour of game time in seconds, the same result every time ([`docs/debug-mode.md`](docs/debug-mode.md)).
+
 ## Original files
 To work on the port you need your own copy of the game, v1.29.08 (its `INSTALL.INI` says `V=12908`), and The Works! add-on for the Ship Factory work. Put the game's 25 files in `original/game/` and The Works' files in `original/theworks/`, then check them:
 

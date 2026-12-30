@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -226,6 +227,21 @@ TEST_CASE("audio options win32: a session keeps its settings and its open dialog
     }
     CHECK_FALSE(OptionsDialog::open(r.session));
     CHECK(r.session.live.fx_music == 31);
+}
+
+TEST_CASE("audio options win32: an exception in a dialog goes to the log and to who listens") {
+    Rig r;
+    if (!r.ok()) return;
+    std::vector<std::string> todos, caught;
+    r.env.todo = [&](const std::string& what, const char*) { todos.push_back(what); };
+    r.env.caught = [&](const std::string& what) { caught.push_back(what); };
+    r.env.help = [] { throw std::runtime_error("no help"); };
+    OptionsDialog d(r.env, r.session);
+    REQUIRE(d.create_modeless() != nullptr);
+    SendMessageW(d.hwnd(), WM_COMMAND, MAKEWPARAM(opt::kHelp, BN_CLICKED), 0);
+    CHECK(todos == std::vector<std::string>{"options dialog exception: no help"});
+    CHECK(caught == std::vector<std::string>{"dialog 100: no help"});
+    CHECK_FALSE(d.ended());
 }
 
 TEST_CASE("audio options win32: Options #100 fills, bars and OK") {

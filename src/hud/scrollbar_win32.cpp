@@ -21,6 +21,7 @@ void ScrollBar::relayout() {
     if (!parent) return;
     const int f = factor_ ? factor_() : 1;
     const int x = box_.x * f, y = box_.y * f, cx = box_.cx * f, cy = box_.cy * f;
+    const RECT place{x, y, x + cx, y + cy};
     if (hwnd_ && !IsWindow(hwnd_)) hwnd_ = nullptr;
     if (!hwnd_) {
         // seg11:0xca9-0xcde: class "scrollbar", style 0x50000001 (WS_CHILD | WS_VISIBLE |
@@ -29,9 +30,12 @@ void ScrollBar::relayout() {
                                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(0xc8)),
                                 GetModuleHandleW(nullptr), nullptr);
         if (!hwnd_) return;
+        moved_();
     } else {
         MoveWindow(hwnd_, x, y, cx, cy, TRUE);
+        if (!EqualRect(&place, &place_)) moved_();
     }
+    place_ = place;
     SetScrollRange(hwnd_, SB_CTL, kScrollMin, kScrollMax, FALSE);  // seg11:0xceb
     if (pos_) set_pos(pos_());                                     // seg11:0xcf0-0xd00
 }
@@ -41,7 +45,10 @@ void ScrollBar::set_pos(int pos) {
 }
 
 void ScrollBar::destroy() {
-    if (hwnd_ && IsWindow(hwnd_)) DestroyWindow(hwnd_);  // seg11:0x2fa-0x30a
+    if (hwnd_ && IsWindow(hwnd_)) {
+        DestroyWindow(hwnd_);  // seg11:0x2fa-0x30a
+        moved_();
+    }
     hwnd_ = nullptr;
     laid_out_ = false;
 }
