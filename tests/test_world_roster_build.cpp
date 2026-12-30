@@ -331,6 +331,61 @@ TEST_CASE("seg14:0x0: a Patrol call-in (mode 0x16) and a warrant's Terminator") 
     CHECK(w.warrant == -1);  // the tail clears the warrant [BYTES seg14:0xdbd]
 }
 
+TEST_CASE("seg14:0x0: a Terminator call-in that counts two ships builds both [DESIGN ADR 0016]") {
+    FakeHost h;
+    if (!load_master(h)) {
+        MESSAGE("skipped: IS_ORIGINAL_DIR not available");
+        return;
+    }
+    World w;
+    base_world(w);
+    w.wave = 1;
+    build_wave_roster(w, h, -1);
+    REQUIRE(w.last_ship == 0);
+    w.wave = 3;
+    // The second slot's rule [BYTES seg14:0x7f8-0x830]: a rating level above 6, the warrant on the
+    // player's record and more than two Enforcers killed.
+    w.score_level = 7;
+    w.warrant = w.ship(0).roster_index;
+    w.crimes[0] = 3;
+    h.bought.clear();
+    const RosterBuild b = build_wave_roster(w, h, 0x14);
+    CHECK(b.count == 3);
+    REQUIRE(w.last_ship == 2);
+    const int s = roster_words(w).enforcer_shp[0];
+    CHECK((s == shp_index(h, "TERMINATOR") || s == shp_index(h, "ELIMINATOR")));
+    for (int k = 1; k <= 2; ++k) {
+        CAPTURE(k);
+        const ShipRecord& T = w.ship(k);
+        CHECK(T.roster_index == -1);
+        CHECK(T.design_index == k);  // a call-in's slot is its design [BYTES seg14:0xb66-0xb6d]
+        CHECK(design_team(w, T.design_index) == 7);
+        CHECK(ship_sb(T, pw::kClass) == 0);
+        CHECK(T.sprite_slot == k);          // the per-ship loop ran for it [BYTES seg14:0xd0a]
+        CHECK(w.ship_object(k).mass > 0);   // seg14:0x1b84 filled the object
+        CHECK(T.order == 0x17);
+        CHECK(T.order_rec == 0);
+    }
+    CHECK(w.ship_object(1).mass == w.ship_object(2).mass);  // the same design [BYTES seg14:0x145c-0x146a]
+    const std::vector<int> bought = {1, 2};                 // seg16:0x3784 for each new ship
+    CHECK(h.bought == bought);
+    CHECK(roster_words(w).first == 0);  // [BYTES seg14:0xdc5]
+    CHECK(w.warrant == -1);
+
+    // One Terminator, as the original builds it: without the second slot's rule the call adds one.
+    World v;
+    base_world(v);
+    v.wave = 1;
+    build_wave_roster(v, h, -1);
+    v.wave = 3;
+    h.bought.clear();
+    const RosterBuild one = build_wave_roster(v, h, 0x14);
+    CHECK(one.count == 2);
+    CHECK(v.last_ship == 1);
+    CHECK(v.ship_object(1).mass > 0);
+    CHECK(h.bought == std::vector<int>{1});
+}
+
 TEST_CASE("seg14:0x0 on ships-0001's restored game: AVENGER 1 and FUZZY 2 in the revisited directory") {
     FakeHost h;
     const char* env = std::getenv("IS_ASSETS_DIR");

@@ -175,6 +175,58 @@ TEST_CASE("call-in: kind 0x16 with no Patrol present builds a ship, enters it at
     CHECK(h.r.state() != 0);
 }
 
+TEST_CASE("call-in: a Terminator call that adds two ships brings in both, each by a gate draw of its own [DESIGN ADR 0016]") {
+    World w;
+    two_ship_wave(w);
+    TestHost h;
+    h.w = &w;
+    h.r.set_state(4321);
+    std::uint32_t music_due = 0;
+    // seg14:0x0(0x14) counts a second Terminator [BYTES seg14:0x7f8-0x830]: ships 2 and 3, their
+    // objects as the regrown block has them, with owner pool 0 [BYTES seg14:0xa40-0xa61].
+    h.on_build = [&w](int mode) {
+        CHECK(mode == kCallInTerminator);
+        w.last_ship = 3;
+        for (int k = 2; k <= 3; ++k) {
+            w.design_ratings[static_cast<std::size_t>(k)].team = 7;
+            set_ship_sb(w.ships[static_cast<std::size_t>(k)], pw::kClass, 0);
+            w.design_ratings[static_cast<std::size_t>(k)].captures = 1;
+            w.pools.rec(kPoolShips, k).owner_pool = 0;
+            w.pools.rec(kPoolShips, k).held_pool = 0;
+            w.pools.rec(kPoolShips, k).state = 1;
+        }
+    };
+    const std::int16_t r = call_in(w, h, 1, kCallInTerminator, -1, &music_due);
+    CHECK(r != 0);
+    for (int k = 2; k <= 3; ++k) {
+        CAPTURE(k);
+        const int g = gate_after(4321, k - 2, 2);  // one rand() for each ship, in slot order
+        const ObjectRecord& o = w.pools.rec(kPoolShips, k);
+        CHECK(o.state == 0);
+        CHECK(o.y == post_y(w, g));
+        CHECK(o.x == callin_gate_x(post_x(w, g), post_size(w, g), 33, w.gate[static_cast<std::size_t>(g)].width));
+        CHECK(o.src_y == 6);
+        CHECK(o.owner_pool == -1);
+        CHECK(o.held_pool == -1);
+        const ShipRecord& s = w.ships[static_cast<std::size_t>(k)];
+        CHECK(s.order == 0x17);  // the Terminator's activity [BYTES seg13:0xaee3-0xaee8]
+        CHECK(s.order_pool == 14);
+        CHECK(s.order_rec == 1);
+        CHECK(s.goal_pool == 14);
+        CHECK(s.goal_rec == 1);
+        CHECK(s.order_by == k);  // its own slot
+        CHECK(s.one_shot == 1);
+        CHECK(s.called_for == 1);
+        CHECK(s.order_until.get() == 105000u);
+        CHECK(w.design_ratings[static_cast<std::size_t>(k)].captures == 0);
+    }
+    CHECK(h.called == 2);       // DGROUP:0x964c counts the ships built
+    CHECK(h.frame_set == 77u);  // DGROUP:0x8e2c, once
+    const std::vector<std::string> want = {"designs_begin", "info_paint_now", "build_roster 20", "designs_end", "sound 39 14 2 1",
+                                           "entered 2", "sound 39 14 3 1", "entered 3", "music 7 0"};
+    CHECK(h.log == want);
+}
+
 TEST_CASE("call-in: a waiting Interceptor enters at once with the siren (kind 0x15)") {
     World w;
     two_ship_wave(w);

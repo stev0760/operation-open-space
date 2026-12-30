@@ -3,6 +3,8 @@
 // decision 7) and its rand() order.
 #include "world/callin.h"
 
+#include <algorithm>
+
 #include "shell/rng.h"
 #include "world/flight.h"
 #include "world/pilot.h"
@@ -319,27 +321,10 @@ void place_near_player(World& w, CallInHost& h, std::int16_t by) {
     h.todo("seg13:0xae68's Demon's Gate arrival (M6)", "seg13:0xb4bf");
 }
 
-// A new ship joins the wave at a gate [BYTES seg13:0xb3fa-0xb6e4].
-std::int16_t enter_new_ship(World& w, CallInHost& h, const CallInWork& s, int ship, int kind, int msg) {
-    const std::int16_t by = static_cast<std::int16_t>(s.k);  // [bp-6] = the old DGROUP:0x9316 + 1
-    h.designs_begin();                                       // seg14:0x3eda
-    if (kind == kCallInInterceptor) {                        // [BYTES seg13:0xb3ff-0xb425]
-        if (ship == w.player)
-            h.play(0x70);
-        else
-            h.sound(0x70, kPool14, ship, 1);
-    }
-    if (msg != -1) h.message(ship, 7, 0, msg);  // seg3:0x6ec(ship, 7, 0, msg) [BYTES seg13:0xb428-0xb43d]
-    h.info_paint_now();                         // [BYTES seg13:0xb440-0xb44b]
-    h.build_roster(kind == kCallInHelp ? s.q.team : kind);  // seg14:0x0 [BYTES seg13:0xb44e-0xb461]
-    w.budget_spent = add16(w.budget_spent, 10);                 // [BYTES seg13:0xb462]
-    h.designs_end();                            // seg14:0x4074
-    const int n = w.last_ship;                  // DGROUP:0x9316 after seg14:0x0
-    if (!ship_in_pool14(w, n)) {
-        static LogOnce once;
-        guard_todo(once, "seg13:0xae68's new ship outside the ship records", "seg13:0xb46c");
-        return 2;
-    }
+// One new ship's arrival: its object's start, a gate, the sound and the order words
+// [BYTES seg13:0xb46c-0xb47d seg13:0xb4b2-0xb6d8]. `n` is the ship and `by` its +0x58, which the
+// original takes from [bp-6].
+void arrive_at_gate(World& w, CallInHost& h, const CallInWork& s, int ship, int kind, int n, std::int16_t by) {
     ObjectRecord& N = w.pools.rec(kPool14, n);
     ShipRecord& NS = w.ships[static_cast<std::size_t>(n)];
     N.src_y = N.gap;  // +0x12 = +0x24 [BYTES seg13:0xb46c-0xb47d]
@@ -368,7 +353,40 @@ std::int16_t enter_new_ship(World& w, CallInHost& h, const CallInWork& s, int sh
             NS.attitude[static_cast<std::size_t>(ship)] = kind == kCallInPirates ? std::int16_t{-300} : std::int16_t{300};
         if (kind == kCallInPirates) h.ship_reaction(n, kPool14, ship, 0xd);
     }
-    NS.order_until.set(s.now + 5000u);                  // [BYTES seg13:0xb6c1-0xb6d8]
+    NS.order_until.set(s.now + 5000u);  // [BYTES seg13:0xb6c1-0xb6d8]
+}
+
+// A new ship joins the wave at a gate [BYTES seg13:0xb3fa-0xb6e4].
+//
+// The original brings in the new last ship alone, with [bp-6] in its +0x58. When the roster routine
+// has added two (a second Terminator, roster_build.cpp build_called_in_ships), the port brings in
+// each in slot order, with a gate draw of its own and its own slot in +0x58 [DESIGN ADR 0016]. A
+// call that added none brings in the last ship again, as the original does.
+std::int16_t enter_new_ship(World& w, CallInHost& h, const CallInWork& s, int ship, int kind, int msg) {
+    const int first_new = s.k;  // [bp-6] = the old DGROUP:0x9316 + 1
+    h.designs_begin();          // seg14:0x3eda
+    if (kind == kCallInInterceptor) {  // [BYTES seg13:0xb3ff-0xb425]
+        if (ship == w.player)
+            h.play(0x70);
+        else
+            h.sound(0x70, kPool14, ship, 1);
+    }
+    if (msg != -1) h.message(ship, 7, 0, msg);  // seg3:0x6ec(ship, 7, 0, msg) [BYTES seg13:0xb428-0xb43d]
+    h.info_paint_now();                         // [BYTES seg13:0xb440-0xb44b]
+    h.build_roster(kind == kCallInHelp ? s.q.team : kind);  // seg14:0x0 [BYTES seg13:0xb44e-0xb461]
+    w.budget_spent = add16(w.budget_spent, 10);             // [BYTES seg13:0xb462]
+    h.designs_end();                                        // seg14:0x4074
+    const int last = w.last_ship;                           // DGROUP:0x9316 after seg14:0x0
+    if (!ship_in_pool14(w, last)) {
+        static LogOnce once;
+        guard_todo(once, "seg13:0xae68's new ship outside the ship records", "seg13:0xb46c");
+        return 2;
+    }
+    const bool several = first_new < last;
+    for (int n = std::min(first_new, last); n <= last; ++n) {
+        if (!ship_in_pool14(w, n)) continue;
+        arrive_at_gate(w, h, s, ship, kind, n, static_cast<std::int16_t>(several ? n : first_new));
+    }
     h.set_callin_frame(h.frames());  // DGROUP:0x8e2c = DGROUP:0x1e68 [BYTES seg13:0xb6dc-0xb6e0]
     return 2;
 }

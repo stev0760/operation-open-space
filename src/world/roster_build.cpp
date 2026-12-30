@@ -1225,6 +1225,29 @@ void finish_ships(World& w, RosterHost& h, int mode, const std::array<std::int16
     }
 }
 
+// A call-in's new ships: the design index is the slot's own, and the per-ship loop starts at the
+// first of them [BYTES seg14:0xb66-0xb7a].
+//
+// The original builds the new last ship alone. The Terminators' block can count two slots in one
+// call (seg14:0x7f8-0x830), and the slot before the last then stays a zeroed object that the same
+// pass over the ships faults on [BYTES seg8:0x2052 seg8:0x22fb]. The port builds every slot the
+// call added, as the wave's set-up does [DESIGN ADR 0016]. A call that added none builds the last
+// ship again, as the original does.
+void build_called_in_ships(World& w, RosterHost& h, const RosterDraft& draft) {
+    const int last = w.last_ship;
+    const int first = std::min(draft.old_last + 1, last);
+    if (first < last) {
+        static LogOnce once;
+        guard_todo(once, "a call-in that adds two ships builds both, not the last alone", "seg14:0xb66");
+    }
+    for (int k = first; k <= last; ++k) {
+        if (!ship_ok(k)) continue;
+        w.ship(k).design_index = static_cast<std::int16_t>(k);
+        ship_place(w, h, k);
+    }
+    roster_words(w).first = static_cast<std::int16_t>(first);
+}
+
 }  // namespace
 
 RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
@@ -1277,12 +1300,7 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
         place_wave_ships(w, h, draft, fresh);
         rw.first = 0;
     } else {
-        const int L = w.last_ship;  // [BYTES seg14:0xb66-0xb7a]
-        if (ship_ok(L)) {
-            w.ship(L).design_index = static_cast<std::int16_t>(L);
-            ship_place(w, h, L);
-        }
-        rw.first = static_cast<std::int16_t>(L);
+        build_called_in_ships(w, h, draft);
     }
     finish_ships(w, h, mode, fresh);
     if (mode == -1) h.weapon_images();  // [BYTES seg14:0xda0-0xdbb]
