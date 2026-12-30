@@ -117,6 +117,8 @@ enum class ValueName : std::uint8_t {
     kIcons,       // the icons the wave has left
     kPlaying,     // 1, or 0 while the game is paused
     kNavigation,  // 1 while the Navigation window is open
+    kEdition,     // the edition: -1 registered, 0 Limited, 1 the trial, 2 the 35-day form (shell/edition.h)
+    kTrialDay,    // the day the edition check left (shell/edition.h Edition::day)
 };
 enum class Compare : std::uint8_t { kEqual,
                                     kBelow,

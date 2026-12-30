@@ -180,6 +180,58 @@ TEST_CASE("edition: a registered record with matching values") {
     CHECK(ret == 0);
 }
 
+TEST_CASE("edition: --trial-day gives the day block its day, whatever the date and the values are") {
+    // The unregistered game counts day 12086 from the date; the 14 days of the trial are days 1 ... 14.
+    int ret = -5;
+    for (const int day : {1, 2, 14}) {
+        CAPTURE(day);
+        for (EditionInputs in : {inputs(0, 0, 0), inputs(2000, 0, 2000 + 77), inputs(-5, 9, 31000)}) {
+            in.install_record = std::vector<std::uint8_t>(10, 0);
+            in.trial_day = day;
+            const Edition e = edition_check(Edition{}, 1, in, &ret);
+            CHECK(e.edition == 1);
+            CHECK(e.day == day);
+            CHECK(e.plus == 0);
+            CHECK(e.invalid == 0);
+            CHECK(ret == 0);
+        }
+    }
+    // From day 15 on the trial is over: the Limited edition, with the day it was given.
+    for (const int day : {15, 200, 32767}) {
+        CAPTURE(day);
+        EditionInputs in = inputs(0, 0, 0);
+        in.trial_day = day;
+        const Edition e = edition_check(Edition{}, 0, in, &ret);
+        CHECK(e.edition == 0);
+        CHECK(e.day == day);
+        CHECK(ret == 1);
+    }
+    // A code's 35 days are counted with the given day as well: 32BitSP = low16(2 V - P - 1231).
+    EditionInputs code = inputs(2000, static_cast<std::int16_t>(2 * 2000 - 2077 - 1231), 2077);
+    code.trial_day = 20;
+    Edition e = edition_check(Edition{}, 0, code, &ret);
+    CHECK(e.edition == 2);
+    CHECK(e.day == -20);  // -1 - dd, dd = 19
+    // It makes no copy a registered one, and leaves a registered one as it is.
+    EditionInputs registered = inputs(kV, 1234, kP);
+    registered.install_record = install_record(kD);
+    registered.name_record = name_record("Test User - Test Org");
+    registered.name_found = true;
+    registered.trial_day = 3;
+    e = edition_check(Edition{}, 1, registered, &ret);
+    CHECK(e.edition == -1);
+    CHECK(e.plus == 1);
+    CHECK(e.day == 0);  // the day block does not run
+    // A record that fails the check stays "not valid on this hard drive" after the trial's days.
+    EditionInputs mismatch = inputs(kV, 0, kP + 1);
+    mismatch.install_record = install_record(kD);
+    mismatch.trial_day = 15;
+    e = edition_check(Edition{}, 0, mismatch, &ret);
+    CHECK(e.record_result == 1000);
+    CHECK(e.edition == 0);
+    CHECK(e.invalid == 1);
+}
+
 TEST_CASE("edition: a mismatch gives DGROUP:0x922a = 1 with the Limited edition") {
     EditionInputs in = inputs(kV, 0, kP + 5);
     in.install_record = install_record(kD);

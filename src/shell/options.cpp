@@ -11,6 +11,7 @@
 #include "assets/asset_store.h"
 #include "assets/game_files.h"
 #include "formats/bytes.h"
+#include "shell/edition.h"
 #include "shell/full_path.h"
 #include "shell/seed_word.h"
 
@@ -35,14 +36,14 @@ constexpr std::array<PathSwitch, 7> kPathSwitches = {{{"--game", &Options::game_
                                                       {"--state-log", &Options::state_log},
                                                       {"--record", &Options::record}}};
 
-// A pace of --pace: a whole number of kLeastPace ... kMostPace in decimal digits.
+// The value of --pace or --trial-day: a whole number of least ... most in decimal digits.
 constexpr int kLeastPace = 1, kMostPace = 1000;
-std::optional<int> pace_of(const std::string& text) {
-    int pace = 0;
+std::optional<int> number_in(const std::string& text, int least, int most) {
+    int number = 0;
     const char* const end = text.data() + text.size();
-    const auto [stop, error] = std::from_chars(text.data(), end, pace);
-    if (stop != end || error != std::errc() || pace < kLeastPace || pace > kMostPace) return std::nullopt;
-    return pace;
+    const auto [stop, error] = std::from_chars(text.data(), end, number);
+    if (stop != end || error != std::errc() || number < least || number > most) return std::nullopt;
+    return number;
 }
 
 // Reads the switch args[i] with its value into `o` and leaves `i` on the last argument it took.
@@ -56,8 +57,8 @@ std::string read_switch(const std::vector<std::filesystem::path>& args, std::siz
     }
     const auto path = std::find_if(kPathSwitches.begin(), kPathSwitches.end(),
                                    [&](const PathSwitch& s) { return same(a, s.name); });
-    const bool seed = same(a, "--seed"), pace = same(a, "--pace");
-    if (path == kPathSwitches.end() && !seed && !pace) return "unknown argument: " + fmt::path_utf8(a);
+    const bool seed = same(a, "--seed"), pace = same(a, "--pace"), trial_day = same(a, "--trial-day");
+    if (path == kPathSwitches.end() && !seed && !pace && !trial_day) return "unknown argument: " + fmt::path_utf8(a);
     const std::string name = fmt::path_utf8(a);
     std::string twice = name + " given twice";
     if (i + 1 >= args.size()) return name + " needs a value";
@@ -69,8 +70,13 @@ std::string read_switch(const std::vector<std::filesystem::path>& args, std::siz
     }
     if (pace) {
         if (o.pace) return twice;
-        o.pace = pace_of(fmt::path_utf8(value));
+        o.pace = number_in(fmt::path_utf8(value), kLeastPace, kMostPace);
         return o.pace ? std::string() : "--pace is not a number from 1 to 1000";
+    }
+    if (trial_day) {
+        if (o.trial_day) return twice;
+        o.trial_day = number_in(fmt::path_utf8(value), kLeastTrialDay, kMostTrialDay);
+        return o.trial_day ? std::string() : "--trial-day is not a number from 1 to 32767";
     }
     if (o.*path->value) return twice;
     o.*path->value = full_path(value);
@@ -112,6 +118,7 @@ std::string combination_fault(const Options& o) {
     if (o.install && o.script) return "--script and --install exclude each other";
     if (o.install && o.state_log) return "--state-log and --install exclude each other";
     if (o.install && o.seed) return "--seed and --install exclude each other";
+    if (o.install && o.trial_day) return "--trial-day and --install exclude each other";
     if (o.script && !o.ini) return "--script needs --ini: a debug run writes beside that file";
     if (o.record && !o.script) return "--record needs --script";
     if (o.window && !o.script) return "--window needs --script";

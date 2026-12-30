@@ -113,7 +113,8 @@ Edition edition_check(const Edition& prev, int arg, const EditionInputs& in, int
     if (r2 > 0) {
         const std::int16_t v = lo16(in.vidsp), s = lo16(in.bit32sp), p = lo16(in.pdev);
         const std::int16_t k = lo16(lo16(p - v) ^ 0xff);
-        const std::int16_t dd = lo16(dayval - k);
+        // With --trial-day the day is the given one, whatever the date and k are [DESIGN ADR 0008 decision 5].
+        const std::int16_t dd = in.trial_day ? lo16(*in.trial_day - 1) : lo16(dayval - k);
         e.day = lo16(dd + 1);
         if (e.day < 1) e.day = 200;
         const std::int16_t x = lo16(2 * v - p - 1231);  // - 0x4cf

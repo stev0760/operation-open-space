@@ -14,12 +14,14 @@
 //
 // The debug mode (ADR 0018 decision 8), in every build and reached from here alone [DESIGN]:
 //   inspace.exe [--game <dir>] --ini <path> --script <file> [--state-log <file>] [--record <file>]
-//               [--seed <hex>] [--window [--pace <n>]]
+//               [--seed <hex>] [--trial-day <n>] [--window [--pace <n>]]
 // --script runs the game by a script (src/debug/script.h) on a clock that waits for nothing, with
 // nobody at the keyboard and no window; everything it writes lies in the INI's directory, but for the
 // files the line names, and none of it in the game's directory. --state-log writes the state log (src/debug/state_log.h) and --seed gives
 // every srand of the clock's word that word instead; both work in a player's run too. --record writes
 // what was delivered, as a script. --window shows the run's window, --pace at n times the real time.
+// --trial-day gives the edition check that day of the trial, 1 the first, for the one the date gives
+// (ADR 0008 decision 5); it works in a player's run too, and makes no copy a registered one.
 #pragma once
 
 #include <cstdint>
@@ -44,6 +46,7 @@ struct Options {
     std::optional<std::filesystem::path> state_log;  // --state-log <file>
     std::optional<std::filesystem::path> record;     // --record <file>, only with --script
     std::optional<std::uint16_t> seed;               // --seed <1 to 4 hex digits>
+    std::optional<int> trial_day;                    // --trial-day <n>, 1 ... 32767
     bool window = false;                             // --window, only with --script
     std::optional<int> pace;                         // --pace <n>, 1 ... 1000, only with --window; 1 without
 };

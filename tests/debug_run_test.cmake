@@ -10,9 +10,9 @@
 # state logs must be the same: the World's digest at every frame and at every wave's end. The same with
 # tests/debug/strategy.txt and action.txt, ten and five minutes of the drivers that play whole games; in
 # their logs the soak's reader must find what it counts. All check the World's invariants at every frame.
-# After them come the scripts that each pin one fault of the game, and short runs that must not end well,
-# each with its exit code and a piece of its last line. A pass deletes what the runs wrote; after a failure
-# it stays in IS_WORK. Without the game's files the test is skipped.
+# After them come the scripts that each pin one fault of the game, the trial's day, and short runs that must not
+# end well, each with its exit code and a piece of its last line. A pass deletes what the runs wrote; after a
+# failure it stays in IS_WORK. Without the game's files the test is skipped.
 cmake_minimum_required(VERSION 3.20)
 
 if(NOT EXISTS "${IS_ORIGINAL_DIR}/INSPACE.EXE")
@@ -148,6 +148,16 @@ expect_line(no-defenders "a defender launch into a record that the load has not 
 file(WRITE "${IS_WORK}/minimised/INSPACE.INI"
      "[Inner Space]\nFull=0\nMenu=0\nDrive=T\nPath=\nThePlayer=PILOT\nPlayMode=1\nStratAsk=11\n")
 play(minimised "${IS_INPUTS}/minimised.txt")
+
+# ---- the trial's day: the script's, and the command line's, which wins
+play(trial "${IS_INPUTS}/trial.txt")
+expect_line(trial "the edition check takes day 14 of the trial")
+start(trial-over "${IS_INPUTS}/trial.txt" "${IS_ORIGINAL_DIR}" --ini "${IS_WORK}/trial-over/INSPACE.INI" --trial-day 15)
+if(NOT _code EQUAL 10 OR NOT _result MATCHES "edition")
+  message(FATAL_ERROR "With --trial-day 15 the trial is over and the script's check of the edition fails; "
+                      "the run ended otherwise: exit ${_code}, ${_result}. What it wrote is in ${_dir}.")
+endif()
+expect_line(trial-over "the edition check takes day 15 of the trial")
 
 # ---- the ends that are not good (src/debug/result.cpp)
 set(_game "${IS_ORIGINAL_DIR}")

@@ -202,6 +202,7 @@ shell::EditionInputs edition_inputs() {
     const std::tm t = g.doors.calendar->local_now();
     in.tm_year = t.tm_year;
     in.tm_yday = t.tm_yday;
+    in.trial_day = g.trial_day;
     return in;
 }
 
@@ -210,6 +211,11 @@ shell::EditionInputs edition_inputs() {
 const shell::Edition& edition() { return g.edition; }
 
 const shell::Edition& run_edition_check(int arg) {
+    // Start-up's call is the first and the only one with 1 [BYTES seg6:0x13e6]: the log says once that
+    // the day is a given one.
+    if (arg == 1 && g.trial_day) {
+        log("the edition check takes day " + std::to_string(*g.trial_day) + " of the trial for the date's (--trial-day)");
+    }
     if (g.edition.edition == -1) return g.edition;  // seg10:0x8874: returns at once
     const shell::Edition before = g.edition;
     int ret = 0;

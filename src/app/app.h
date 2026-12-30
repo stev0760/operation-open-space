@@ -177,6 +177,9 @@ struct App {
     // DGROUP:0x920c, 0x11aa, 0x922a, 0x922c and 0x9224 with the decoded name: what the last
     // edition check seg10:0x885e left (run_edition_check).
     shell::Edition edition;
+    // --trial-day, or the script's `set trial-day`: the day of the trial that the check takes for the
+    // date's (ADR 0008 decision 5). Unset in a run without the switch.
+    std::optional<int> trial_day;
 
     std::optional<shell::Rect> shown_rect;  // the main window's, when it had a size other than an icon's last
     bool one_shot = false;       // DGROUP:0x1c: the first WM_TIMER is the one-shot

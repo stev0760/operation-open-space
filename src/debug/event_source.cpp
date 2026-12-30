@@ -38,6 +38,8 @@ std::int64_t value_of(const StateView& view, ValueName name) {
     case ValueName::kIcons: return view.icons;
     case ValueName::kPlaying: return view.playing ? 1 : 0;
     case ValueName::kNavigation: return view.navigation ? 1 : 0;
+    case ValueName::kEdition: return view.edition;
+    case ValueName::kTrialDay: return view.trial_day;
     }
     return 0;
 }

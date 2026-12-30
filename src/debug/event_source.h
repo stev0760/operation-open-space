@@ -44,6 +44,8 @@ struct StateView {
     bool playing = false;       // not paused
     bool navigation = false;    // the Navigation window is open
     bool joystick = false;      // the program reads a joystick (the INI's JoyStick)
+    int edition = 0;            // shell/edition.h Edition::edition, as the last check left it
+    int trial_day = 0;          // Edition::day
     // The rows that its directory list holds; none while it is closed. The game's own count of them is not
     // theirs: a directory that is folded up leaves it as it was (docs/re/nav.md, DGROUP:0x94b6).
     std::vector<NavigationRow> navigation_list;

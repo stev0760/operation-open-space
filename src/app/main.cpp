@@ -522,6 +522,7 @@ int run(HINSTANCE instance) {
         return 2;
     }
     if (opts.options.seed) g.rng.force_seed(*opts.options.seed);  // --seed works in a player's run too
+    if (opts.options.trial_day) g.trial_day = opts.options.trial_day;  // and so does --trial-day
     // Step 3: single instance, done before the install step and the INI resolution, so two
     // copies never install at once. Win32 has no hPrevInstance; a named mutex stands in for
     // it (ADR 0010) [DESIGN]. DEMO and PLAY forwarding to the first instance (seg6:0x1c0c,

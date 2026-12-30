@@ -115,6 +115,7 @@ TEST_CASE("debug script: the first line alone is a script, with every setting at
     CHECK_FALSE(h.limit_frames);
     CHECK(h.stuck_ms == 60000);
     CHECK_FALSE(h.seed);
+    CHECK_FALSE(h.trial_day);
     CHECK_FALSE(h.tree);
     CHECK(h.unanswered == Unanswered::kLeast);
     CHECK_FALSE(h.invariants);
@@ -169,6 +170,10 @@ TEST_CASE("debug script: every setting takes its value and its bounds") {
     CHECK(h.date.second == 58);
     CHECK(h.start_tick == 0xffffffffu);
     CHECK(parsed("set limit 0\nset frames 0\nset seed ffff").header.limit_ms == 0);
+    CHECK(parsed("set trial-day 1").header.trial_day == 1);
+    CHECK(parsed("set trial-day 32767").header.trial_day == 32767);
+    CHECK(fault("set trial-day 0") == "line 2: the day is outside 1 ... 32767: 0");
+    CHECK(fault("set trial-day 32768") == "line 2: the day is outside 1 ... 32767: 32768");
     CHECK(parsed("set date 2000-02-29 00:00:00").header.date.day == 29);
     CHECK(parsed("set date 1980-12-31 00:00:00").header.date.month == 12);
 }
@@ -265,8 +270,8 @@ TEST_CASE("debug script: the driver, the checks and the end") {
     CHECK(check.number == -5);
     CHECK(first<CheckEvent>("+0 check frames below 4294967295").number == 4294967295);
     CHECK(first<CheckEvent>("+0 check frames below 1").compare == Compare::kBelow);
-    const std::vector<std::string> values = {"state", "wave", "frames", "seconds", "score",
-                                             "credit", "ships", "icons", "playing", "navigation"};
+    const std::vector<std::string> values = {"state", "wave", "frames", "seconds", "score", "credit",
+                                             "ships", "icons", "playing", "navigation", "edition", "trial-day"};
     for (std::size_t i = 0; i < values.size(); ++i)
         CHECK(static_cast<std::size_t>(first<CheckEvent>("+0 check " + values[i] + " is 1").value) == i);
 

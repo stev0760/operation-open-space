@@ -9,7 +9,7 @@ A [driver](#drivers) plays without a script of its keys, the [invariants](#invar
 ## Switches
 
 ```
-inspace.exe [--game <dir>] --ini <path> --script <file> [--state-log <file>] [--record <file>] [--seed <hex>] [--window [--pace <n>]]
+inspace.exe [--game <dir>] --ini <path> --script <file> [--state-log <file>] [--record <file>] [--seed <hex>] [--trial-day <n>] [--window [--pace <n>]]
 ```
 
 The source is [`src/shell/options.cpp`](../src/shell/options.cpp). [DESIGN]
@@ -22,6 +22,7 @@ The source is [`src/shell/options.cpp`](../src/shell/options.cpp). [DESIGN]
 | `--state-log <file>` | Write the [state log](#state-log) | also in a player's run [DESIGN] |
 | `--record <file>` | Write what was delivered and answered, as a script | needs `--script` [DESIGN] |
 | `--seed <hex>` | One to four hex digits: every seeding from the clock takes this word. It wins over the script's `set seed` | also in a player's run [DESIGN] |
+| `--trial-day <n>` | The edition check takes day `n` of the trial, 1 to 32767, for the day the date gives: days 1 to 14 are the trial, later ones the Limited edition after it ([ADR 0008](decisions/0008-registration.md) decision 5). It wins over the script's `set trial-day` and leaves a registered copy registered | also in a player's run; not with `--install` [DESIGN] |
 | `--window` | Show the run's window, at real time | needs `--script` [DESIGN] |
 | `--pace <n>` | Show it at `n` times real time, 1 to 1000 | needs `--window` [DESIGN] |
 
@@ -52,6 +53,7 @@ A script is lines of text. The first line is `open-space script 1`. Words are se
 | `set frames` | number | none | the same after this many frames [DESIGN] |
 | `set stuck` | ms, at least 1000 | 60000 | with no input left, this long without a frame, a new screen state or an event is `stuck` [DESIGN] |
 | `set seed` | 1 to 4 hex digits | none | as `--seed` [DESIGN] |
+| `set trial-day` | 1 ... 32767 | none | as `--trial-day` [DESIGN] |
 | `set tree` | letter `C` ... `Z`, `"directory"` | none | the directory the program sees as that drive; a relative one starts at the script's directory [DESIGN] |
 | `set unanswered` | `least` or `stop` | `least` | what a question without an answer gets [DESIGN] |
 | `set invariants` | `on` or `off` | `off` | check the World's [invariants](#invariants) after every frame [DESIGN] |
@@ -92,6 +94,7 @@ VALUE is one of: [DESIGN]
 | `ships`, `icons` | ships of the wave alive, icons left [DESIGN] |
 | `frames` | frames the program ran [DESIGN] |
 | `playing`, `navigation` | 1 or 0: not paused; the Navigation window is open [DESIGN] |
+| `edition`, `trial-day` | what the last edition check left: the edition (-1 registered, 0 Limited, 1 the trial, 2 the 35-day form) and its day ([shell.md](re/shell.md#intro-and-title-screen), **Editions**) [DESIGN] |
 
 ### Answers and acts
 
@@ -322,7 +325,7 @@ The program is a window program, so `start /wait` is what makes `cmd` wait for i
 4. In [`tests/debug_run_test.cmake`](../tests/debug_run_test.cmake), before the ends that are not good, add `play(NAME "${IS_INPUTS}/NAME.txt")`. It fails unless the run ends with 0. `play` gives the run the tests' INI and tree and no saved games. A script that needs an INI of its own has it written to `${IS_WORK}/NAME/INSPACE.INI` first, as `call-in` has. A script that hangs on its start tick gets `expect_line(NAME "PATTERN")` too, which fails when the log no longer has the line that the script is for. [DESIGN]
 5. Run `ctest --preset mingw-x64 -R debug_run`. [DESIGN]
 
-The determinism test is that same CTest entry, `debug_run` ([`tests/debug_run_test.cmake`](../tests/debug_run_test.cmake)): it plays `session.txt`, `strategy.txt` and `action.txt` of `tests/debug/` twice each and then the first run's record, and the three state logs must be equal. It also reads the two drivers' logs with the soak's own reader, plays the scripts that each pin one fault, and checks the outcomes that are not good, `fatal` aside, with their exit codes. It is skipped without the game's files, and it covers only what those scripts reach. [DESIGN]
+The determinism test is that same CTest entry, `debug_run` ([`tests/debug_run_test.cmake`](../tests/debug_run_test.cmake)): it plays `session.txt`, `strategy.txt` and `action.txt` of `tests/debug/` twice each and then the first run's record, and the three state logs must be equal. It also reads the two drivers' logs with the soak's own reader, plays the scripts that each pin one fault and the one of the trial's day (`trial.txt`, by its own setting and under `--trial-day`), and checks the outcomes that are not good, `fatal` aside, with their exit codes. It is skipped without the game's files, and it covers only what those scripts reach. [DESIGN]
 
 ## Drivers
 

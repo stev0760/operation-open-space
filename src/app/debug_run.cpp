@@ -83,6 +83,7 @@ std::filesystem::path script_directory(const shell::Options& line) {
 
 debug::ScriptHeader header_for(debug::ScriptHeader header, const shell::Options& line) {
     if (line.seed) header.seed = line.seed;
+    if (line.trial_day) header.trial_day = line.trial_day;
     return header;
 }
 
@@ -308,6 +309,8 @@ debug::StateView DebugRun::view() const {
     v.playing = g.running;
     v.navigation = g.nav->window() != nullptr;
     v.joystick = world::flight_globals().joystick != 0;
+    v.edition = g.edition.edition;
+    v.trial_day = g.edition.day;
     v.navigation_list = navigation_list();
     const world::CommandWords& commands = world::command_words(w);
     v.asked_order = commands.req_order;
@@ -455,6 +458,7 @@ std::optional<int> begin_debug_run(const shell::OptionsResult& line) {
     g.doors = g.debug_run->doors();
     g.sound->play_by_clock();
     if (g.debug_run->header().seed) g.rng.force_seed(*g.debug_run->header().seed);
+    g.trial_day = g.debug_run->header().trial_day;
     if (const std::string why = g.debug_run->prepare(); !why.empty()) {
         g.debug_run->stop(debug::Outcome::kRefused, why);
         return g.debug_run->end_outside_loop();

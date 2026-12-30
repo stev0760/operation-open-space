@@ -58,6 +58,7 @@ struct ScriptHeader {
     std::optional<std::uint64_t> limit_frames;  // frames the program ran
     std::uint32_t stuck_ms = 60'000;            // run_loop.h LoopLimits
     std::optional<std::uint16_t> seed;          // every srand of the clock's word takes this one
+    std::optional<int> trial_day;               // the edition check takes this day of the trial (--trial-day)
     std::optional<DriveTree> tree;
     Unanswered unanswered = Unanswered::kLeast;
     bool invariants = false;  // the World's invariants are checked after every frame

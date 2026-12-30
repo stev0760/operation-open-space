@@ -238,7 +238,9 @@ TEST_CASE("debug source: a check compares the value it names") {
     v.icons = 8;
     v.playing = true;
     v.navigation = false;
-    const std::vector<std::int64_t> values = {1, 2, 3, 4, -5, 6, 7, 8, 1, 0};
+    v.edition = -1;
+    v.trial_day = 14;
+    const std::vector<std::int64_t> values = {1, 2, 3, 4, -5, 6, 7, 8, 1, 0, -1, 14};
     for (std::size_t i = 0; i < values.size(); ++i) {
         CAPTURE(i);
         CHECK(value_of(v, static_cast<ValueName>(i)) == values[i]);
@@ -616,7 +618,7 @@ TEST_CASE("debug record: the header is written with every value and reads back a
     CHECK(to_text(ScriptHeader{}) == defaults);
     const std::string all =
         "open-space script 1\nset tick 4294967295\nset date 2099-12-31 03:04:05\nset screen 640 480\nset limit 0\n"
-        "set frames 4294967295\nset stuck 1000\nset seed f\nset tree C \"a \\\"b\\\" \\\\ \xc3\xa9\"\nset unanswered stop\nset invariants on\n";
+        "set frames 4294967295\nset stuck 1000\nset seed f\nset trial-day 14\nset tree C \"a \\\"b\\\" \\\\ \xc3\xa9\"\nset unanswered stop\nset invariants on\n";
     CHECK(to_text(parsed(all).header) == all);
 }
 

@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -45,7 +46,14 @@ struct EditionInputs {
     // localtime(time()): tm_year (years since 1900) and tm_yday (0-365).
     int tm_year = 0;
     int tm_yday = 0;
+    // --trial-day, or a script's `set trial-day`: the day block takes this day of the trial, 1 the
+    // first, for the one that the date and the INI's values give. Unset in a run without the switch
+    // [DESIGN ADR 0008 decision 5].
+    std::optional<int> trial_day;
 };
+
+// The days --trial-day takes: the day less 1 is the day block's 16-bit dd.
+inline constexpr int kLeastTrialDay = 1, kMostTrialDay = 32767;
 
 // seg10:0x885e's day value: (tm_year - 93) * 365 + tm_yday as a 16-bit word [BYTES
 // seg10:0x886d seg10:0x8874].

@@ -11,6 +11,7 @@
 #include "debug/keys.h"
 #include "debug/script_line.h"
 #include "debug/words.h"
+#include "shell/edition.h"
 #include "shell/seed_word.h"
 
 namespace is::debug {
@@ -133,6 +134,7 @@ private:
     void set_frames(LineReader& line);
     void set_stuck(LineReader& line);
     void set_seed(LineReader& line);
+    void set_trial_day(LineReader& line);
     void set_tree(LineReader& line);
     void set_unanswered(LineReader& line);
     void set_invariants(LineReader& line);
@@ -232,13 +234,14 @@ void ScriptParser::read_line(std::string_view text) {
 }
 
 void ScriptParser::read_setting(LineReader& line) {
-    static constexpr std::array<Part, 10> kSettings = {{{"tick", &ScriptParser::set_tick},
+    static constexpr std::array<Part, 11> kSettings = {{{"tick", &ScriptParser::set_tick},
                                                         {"date", &ScriptParser::set_date},
                                                         {"screen", &ScriptParser::set_screen},
                                                         {"limit", &ScriptParser::set_limit},
                                                         {"frames", &ScriptParser::set_frames},
                                                         {"stuck", &ScriptParser::set_stuck},
                                                         {"seed", &ScriptParser::set_seed},
+                                                        {"trial-day", &ScriptParser::set_trial_day},
                                                         {"tree", &ScriptParser::set_tree},
                                                         {"unanswered", &ScriptParser::set_unanswered},
                                                         {"invariants", &ScriptParser::set_invariants}}};
@@ -381,6 +384,10 @@ void ScriptParser::set_seed(LineReader& line) {
     const std::optional<std::uint16_t> seed = shell::seed_word(line.word("the seed"));
     if (!seed) throw LineFault("the seed is not one to four hex digits");
     script_.header.seed = seed;
+}
+
+void ScriptParser::set_trial_day(LineReader& line) {
+    script_.header.trial_day = static_cast<int>(line.number("the day", shell::kLeastTrialDay, shell::kMostTrialDay));
 }
 
 void ScriptParser::set_tree(LineReader& line) {

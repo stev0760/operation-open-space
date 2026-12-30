@@ -128,6 +128,7 @@ std::string to_text(const ScriptHeader& header) {
     if (header.limit_frames) text += setting("frames", std::to_string(*header.limit_frames));
     text += setting("stuck", std::to_string(header.stuck_ms));
     if (header.seed) text += setting("seed", hex_digits(*header.seed));
+    if (header.trial_day) text += setting("trial-day", std::to_string(*header.trial_day));
     if (header.tree) text += setting("tree", std::string(1, header.tree->letter) + " " + in_quotes(header.tree->directory));
     text += setting("unanswered", word_or_number(kUnansweredWords, header.unanswered));
     text += setting("invariants", word_or_number(kOnOffWords, header.invariants));

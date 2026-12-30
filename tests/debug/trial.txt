@@ -1,0 +1,12 @@
+open-space script 1
+# The trial's day is a given one (--trial-day, ADR 0008 decision 5): on day 14, the trial's last, the edition is
+# the trial whatever the date is. The test plays this script once more with --trial-day 15 on the command line,
+# which wins: the trial is over, and the first check fails.
+set tick 1000
+set tree T "tree"
+set trial-day 14
+
++0 answer box regenerate-ini with ok
++2000 check edition is 1
++0 check trial-day is 14
++0 end
