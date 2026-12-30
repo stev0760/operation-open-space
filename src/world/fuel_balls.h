@@ -10,9 +10,8 @@
 //
 // The tables: the entry E(r) (DGROUP:0x5a4c + 0x14·r) and the trail T(r) (DGROUP:0x5eac +
 // 0x24·r) are collide.h Pool5Entry, CollideGlobals::pool5[r]. The original holds 11 of each
-// (kPool5Table); the port keeps 11 and refuses the ball that would pass them [DESIGN ADR 0016 decisions 2 and 3]
-// (a Proposed line of ADR 0016). The pool-5 records are Pools' pool
-// DGROUP:0x9328 (5 in a wave; seg13:0x1318 names the literal 5).
+// (kPool5Table); the port keeps 11 and refuses the ball that would pass them [DESIGN ADR 0016 decisions 2 and 3].
+// The pool-5 records are Pools' pool DGROUP:0x9328 (5 in a wave; seg13:0x1318 names the literal 5).
 //
 // The in-use count DGROUP:0x9410 the cap reads is seg7:0x2080's recount (missile.h
 // recount_in_use), which every launch and every ball's end calls: it drops to the highest live
