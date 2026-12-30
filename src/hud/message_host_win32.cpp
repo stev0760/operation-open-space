@@ -90,8 +90,9 @@ public:
     std::string pilot() const override {
         try {
             if (g.ini) return g.ini->get_string(settings::kGameSection, "ThePlayer", "", 0x1e);
-        } catch (const std::exception&) {
-            // Ignored: a key that cannot be read is an empty name, as without an INI.
+        } catch (const std::exception& x) {
+            // A key that cannot be read is an empty name, as without an INI.
+            app::log_caught_once(std::string("hud: INI ThePlayer: ") + x.what());
         }
         return {};
     }

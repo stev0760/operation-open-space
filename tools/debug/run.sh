@@ -6,7 +6,7 @@
 #
 #   -p PRESET  the build that runs (default mingw-x64)
 #   -l LABEL   the run's directory is work/soak/LABEL, made anew (default: the script's name)
-#   -d DIR     holds the run's INSPACE.INI and, if there are any, its saved games in GAMES and DEAD
+#   -d DIR     holds the run's INSPACE.INI and, if there are any, its saved games in GAMES, RETIRED and DEAD
 #              (default: the script's directory)
 #   -g GAME    the original game's files (default: the ones the build's tests read)
 #   -w NAME    the Wine prefix is work/wine/NAME, made when it is not there (default debug)
@@ -73,7 +73,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/start"
 cp "$script" "$work/script.txt"
 cp -p "$inputs/INSPACE.INI" "$work/start/"
-for saves in GAMES DEAD; do
+for saves in GAMES DEAD RETIRED; do
     [ ! -d "$inputs/$saves" ] || cp -pr "$inputs/$saves" "$work/start/"
 done
 cp -pr "$work/start/." "$work/"
@@ -83,10 +83,11 @@ case $tree in
 .. | ../* | */.. | */../*) fail "the tree lies outside the script's directory: $tree" ;;
 *)
     mkdir -p "$work/$(dirname "$tree")"
-    cp -pr "$(dirname "$script")/$tree" "$work/$tree"
+    cp -prH "$(dirname "$script")/$tree" "$work/$tree"  # of a run that a soak kept it is a link
     ;;
 esac
 mkdir -p "$root/work/soak"
+[ ! -e "$out/plan.json" ] || fail "work/soak/$label is a soak: give another name with -l"
 rm -rf "$out"
 mv "$work" "$out"
 

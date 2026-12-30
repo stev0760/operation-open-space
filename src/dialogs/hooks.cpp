@@ -81,7 +81,7 @@ int availability() {
             }
         }
     } catch (const std::exception& x) {
-        app::log(std::string("INSPACE.EXE #5000 143: ") + x.what());
+        app::log_caught(std::string("INSPACE.EXE #5000 143: ") + x.what());
     }
     const int command2 = g.edition.record_result == -1 ? 1 : g.edition.record_result;
     cache = availability_cache(command2, command10);
@@ -207,7 +207,7 @@ public:
                 for (std::size_t j = 0; j < 8; ++j) t[8 * i + j] = g.dialogs->session.table[i][j];
             app::log("ISPACE.DLL #5600 135 copied to DGROUP:0x3824");
         } catch (const std::exception& x) {
-            app::log(std::string("ISPACE.DLL #5600 135: ") + x.what());
+            app::log_caught(std::string("ISPACE.DLL #5600 135: ") + x.what());
         }
     }
     void delete_demo_save() override {
@@ -403,8 +403,9 @@ void options_command() {
                 if (fmt::load_string(g.store->sound_module(name), 2314)) return app::store_string(2314);
                 return std::string();
             }
-        } catch (const std::exception&) {
-            // Ignored: a module that cannot be read counts as not loaded, the string below.
+        } catch (const std::exception& x) {
+            // A module that cannot be read counts as not loaded, the string below.
+            app::log_caught_once(std::string("dialogs: the sound module: ") + x.what());
         }
         return app::store_string(1148);  // the module is not loaded [BYTES ISPACE.DLL seg9:0x1b3d]
     };
@@ -576,6 +577,7 @@ void install_dialog_hooks(App& app) {
     eh.lang = [](int id) { return app::store_string(id); };
     eh.ini = app.ini.get();
     eh.ini_changed = save_ini;
+    eh.caught = caught_exception;
     eh.log = [](const std::string& s) { log(s); };
     // DGROUP:0x90f8 and DGROUP:0x8e5e: the DEMO and PLAY command lines are not ported yet
     // (shell.md "Start-up"), so both are 0.

@@ -1,0 +1,28 @@
+open-space script 1
+# The game in a window (INI Full=0) is minimised in the ambulance's visit and comes back as it was (src/app/wndproc.cpp
+# limit_track_size). With the size of its icon it would have a client without a height, in which the next visit does
+# not end.
+set tick 1000
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer dialog 267 with press 1
++0 answer dialog 321 with press 1
++3000 tap esc
++5000 tap esc
++8000 check navigation is 1
++0 navigate row 101 0
++500 navigate press 1
++5000 tap esc
++3000 check state is 1
++2000 tap c
++30000 tap h
++15000 check state is 6
++0 system minimize
++2000 system restore
++20000 check state is 1
++5000 tap h
++15000 check state is 6
++20000 check state is 1
++0 end

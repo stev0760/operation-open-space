@@ -9,7 +9,8 @@
 namespace is::debug {
 
 // The virtual key codes the debug run names itself (Win32's VK_*).
-constexpr std::uint16_t kKeyShift = 0x10, kKeyCtrl = 0x11, kKeyAlt = 0x12, kKeyCapsLock = 0x14, kKeySpace = 0x20;
+constexpr std::uint16_t kKeyShift = 0x10, kKeyCtrl = 0x11, kKeyAlt = 0x12, kKeyCapsLock = 0x14, kKeySpace = 0x20,
+                        kKeyF12 = 0x7b;
 
 // The key of a name, in any case: a ... z, 0 ... 9, f1 ... f12, the words of the table in keys.cpp
 // (esc, enter, space, up, plus, ...) and vk00 ... vkff for any code. Nothing for another text.

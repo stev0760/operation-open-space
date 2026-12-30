@@ -360,6 +360,7 @@ void bind_callin_links() {
     cl.frames = [] { return rt().g.game_frames; };                    // DGROUP:0x1e68
     cl.called_in = [] { return &current().pilot.called_in; };         // DGROUP:0x964c (World::pilot)
     cl.callin_frame = [] { return &current().pilot.callin_frame; };   // DGROUP:0x8e2c
+    cl.last_ship = [] { return &rt().g.last_ship; };                  // DGROUP:0x9316 as the frame reads it
     cl.todo = [](const std::string& what, const char* address) { flight_todo_once(what, address); };
     // seg4:0x8346(k, 14, ship, 0xd) for a Pirates' call-in (pilot_orders.h ship_reaction), the
     // cheat key '4''s path [BYTES seg13:0xb2de-0xb2f3].

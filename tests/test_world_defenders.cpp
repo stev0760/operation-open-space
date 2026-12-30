@@ -243,6 +243,24 @@ TEST_CASE("defenders: the placement's rewrite past the block launches nothing th
     CHECK(v.h.sounds.size() == 1);
 }
 
+TEST_CASE("defenders: a wave loaded without defenders gets none from the placement's rewrite") {
+    // The load made no unit, and the rewrite raised DGROUP:0x92f0 to 8 (defenders.md 1.2). The block has
+    // its least size, one record that no template fills: zeroed, or left from the wave before [BYTES
+    // seg9:0x2600-0x2619].
+    Wave v(3, 0);
+    REQUIRE(v.w.pools.records(kPoolDefenders) == 1);
+    v.w.pools.set_allocated(kPoolDefenders, 8);
+    SUBCASE("a zeroed record, which looks like one in play") { REQUIRE(v.o(0).state == 0); }
+    SUBCASE("a record of the wave before, not in play") { v.o(0).state = 1; }
+    const std::int16_t state = v.o(0).state;
+    for (int n = 0; n < 2; ++n) {
+        launch_defenders(v.c);
+        CHECK(v.in_use() == 0);
+        CHECK(v.o(0).state == state);
+        CHECK(v.h.sounds.empty());
+    }
+}
+
 namespace {
 
 class PassHost : public UpdateHost {  // no World: the pass's own DGROUP copies

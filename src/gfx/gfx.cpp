@@ -2,13 +2,16 @@
 
 #include <algorithm>
 #include <cstring>
+#include <string>
+#include <utility>
 
 #include "assets/asset_store.h"
+#include "gfx/guard.h"
 #include "shell/geometry.h"
 
 namespace is::gfx {
 
-Gfx::Gfx(const assets::AssetStore* store) : store_(store) {
+Gfx::Gfx(const assets::AssetStore* store, Caught caught) : store_(store), caught_(std::move(caught)) {
     // ISPACE.DLL loads ALPHABET inside command 0 while DGROUP:0x1ea2 is 0 and deletes it with
     // the last palette [BYTES ISPACE.DLL seg5:0x3712 seg5:0x3b95].
     palettes_.on_alphabet([this](bool load) {
@@ -27,8 +30,9 @@ Gfx::Gfx(const assets::AssetStore* store) : store_(store) {
                 else
                     alphabet_ = image_from_dib(d);
             }
-        } catch (const std::exception&) {
+        } catch (const std::exception& x) {
             alphabet_.reset();  // ordinal 33 then draws nothing [DESIGN]
+            if (caught_) caught_(std::string("gfx: BITMAP ALPHABET: ") + x.what());
         }
     });
     if (store_) {
@@ -38,8 +42,9 @@ Gfx::Gfx(const assets::AssetStore* store) : store_(store) {
             for (std::size_t i = 0; i < c.size(); ++i)
                 c[i] = {p.colours[i].r, p.colours[i].g, p.colours[i].b};
             palettes_.set_colours_5500(c);
-        } catch (const std::exception&) {
-            // Ignored: without ISPACE.DLL the scheme's entries 11-102 stay black [DESIGN]
+        } catch (const std::exception& x) {
+            // Without ISPACE.DLL's table the scheme's entries 11-102 stay black [DESIGN].
+            if (caught_) caught_(std::string("gfx: the colours of #5500: ") + x.what());
         }
     }
 }
@@ -105,7 +110,19 @@ fmt::Dib Gfx::sprite(int id) const {
                           own ? assets::kGameDll : assets::kGraphicsDll);
 }
 
+// CreateCompatibleBitmap gives a 1 x 1 bitmap for a width or height of 0, and where it fails (a
+// negative one) the memory DC keeps the 1 x 1 bitmap it was made with: either way the original's
+// draws land on one pixel and the game goes on [REF Win32 SDK CreateCompatibleBitmap,
+// CreateCompatibleDC]. The image is one pixel here too. The entry effect asks for such an image
+// for a ship of size 0 (seg12:0x2593: a ship whose sheet was kept and whose roster record holds
+// no size, met in a game restored after Exit in the same run of the program).
 ImagePtr Gfx::create_image(int w, int h) {
+    if (w <= 0 || h <= 0) {
+        static LogOnce once;
+        guard_todo(once, "an image of no size: one pixel, as CreateCompatibleBitmap gives", "seg12:0x2593");
+        w = 1;
+        h = 1;
+    }
     return std::make_shared<Surface>(Surface::index8(w, h));
 }
 

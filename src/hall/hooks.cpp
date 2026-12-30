@@ -118,7 +118,7 @@ void install_hall_hooks(App& app) {
             if (g.store) return desk::render_scene(*g.store, id, W, H, g.screen_cx, g.screen_cy,
                                                    [](int s) { return app::store_string(s); });
         } catch (const std::exception& x) {
-            hall_todo(std::string("#6600 ") + std::to_string(id) + ": " + x.what(), "ISPACE.DLL seg8:0x5b76");
+            app::log_caught("hall: #6600 " + std::to_string(id) + " (ISPACE.DLL seg8:0x5b76): " + x.what());
         }
         desk::Render r;
         r.proj.W = W;

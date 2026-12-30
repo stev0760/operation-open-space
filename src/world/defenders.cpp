@@ -157,10 +157,21 @@ void defender_entry_template(World& w, DefenderTable& t) {
 
 // ---------------------------------------------------------------- seg8:0x9464
 
+namespace {
+// The records of pool 2 that the load made, 8 for each unit: its templates fill them. The block of a
+// load without a unit still holds one record, which no template fills [BYTES seg9:0x2600-0x2619
+// seg10:0x6bc-0x6cc seg10:0xd31-0xdc5].
+int loaded_defenders(const Pools& p) {
+    const int in_block = p.records(kPoolDefenders);
+    return in_block < kIconRecords ? 0 : in_block;
+}
+}  // namespace
+
 void launch_defenders(DefenderCtx& c) {
     World& w = c.w;
     Pools& p = w.pools;
     if (c.demons_gate != 0 || c.defender_launches == 0) return;  // [BYTES seg8:0x9472-0x9480]
+    const int loaded = loaded_defenders(p);
     // i < DGROUP:0x9406 (pool 0's in-use count, re-read) [BYTES seg8:0x952c-0x9535]
     for (int i = 0; i < p.in_use(kPoolIcons); ++i) {
         const ObjectRecord& icon = rec_or_scratch(w, kPoolIcons, i, g_log_once.icon,
@@ -168,12 +179,13 @@ void launch_defenders(DefenderCtx& c) {
         if (icon.state != 0) continue;  // [BYTES seg8:0x953b-0x9544]
         // k = i, i + DGROUP:0x9406, ... < DGROUP:0x92f0, both re-read [BYTES seg8:0x948b-0x9497]
         for (int k = i; k < p.allocated(kPoolDefenders); k = add16(static_cast<std::int16_t>(k), p.in_use(kPoolIcons))) {
-            if (k >= p.records(kPoolDefenders) || !c.t.holds(k)) {
-                // The placement's rewrite raised DGROUP:0x92f0 above the block the load sized
+            if (k >= loaded || !c.t.holds(k)) {
+                // The placement's rewrite raised DGROUP:0x92f0 above the records of the load
                 // (defenders.md 1.2): the original writes record k past the pool-2 block and, from
                 // k = 32, the entries into the brush table DGROUP:0x576c. No defender is launched
-                // into a record outside the block [DESIGN ADR 0016 decision 2].
-                guard_todo(g_log_once.block, "a defender launch into a record outside the pool-2 block is refused",
+                // into a record outside the block [DESIGN ADR 0016 decision 2], nor into the one of a
+                // load without defenders [DESIGN ADR 0016 "A wave loaded without defenders"].
+                guard_todo(g_log_once.block, "a defender launch into a record that the load has not made is refused",
                            "seg8:0x9464");
                 break;
             }
@@ -199,7 +211,10 @@ void launch_defenders(DefenderCtx& c) {
             break;  // [bp-6] = DGROUP:0x92f0 [BYTES seg8:0x9526-0x9529]
         }
     }
-    recount_in_use(p, kPoolDefenders);  // seg7:0x2080(2, -1) [BYTES seg8:0x954f-0x9558]
+    // Without a loaded record DGROUP:0x940a stays the 0 of the load: the original's recount reads on
+    // from the raised count, past the block, and would take the one unfilled record, whose `state` is
+    // 0, for a defender in play [DESIGN ADR 0016 "A wave loaded without defenders"].
+    if (loaded != 0) recount_in_use(p, kPoolDefenders);  // seg7:0x2080(2, -1) [BYTES seg8:0x954f-0x9558]
 }
 
 // ---------------------------------------------------------------- seg8:0x9564

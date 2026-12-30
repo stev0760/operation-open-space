@@ -1,6 +1,7 @@
 #include "app/debug_run.h"
 
 #include <algorithm>
+#include <csignal>
 #include <memory>
 #include <system_error>
 #include <utility>
@@ -14,6 +15,7 @@
 #include "debug/wall_calendar.h"
 #include "dialogs/hooks.h"
 #include "formats/bytes.h"
+#include "nav/files.h"
 #include "nav/fs_win32.h"
 #include "nav/nav_win32.h"
 #include "platform/crash_boxes_win32.h"
@@ -21,7 +23,11 @@
 #include "platform/text_win32.h"
 #include "shell/command_table.h"
 #include "shell/game_state.h"
+#include "world/commands.h"
+#include "world/flight.h"
+#include "world/flight_hooks.h"
 #include "world/hooks.h"
+#include "world/invariants.h"
 #include "world/state_digest.h"
 
 namespace is::app {
@@ -35,6 +41,9 @@ constexpr int kMostMessagesPerTurn = 100'000;
 constexpr std::int32_t kMostLagMs = 200;
 
 void say(const std::string& line) { log("debug run: " + line); }
+
+// SIGABRT, by which a check of the standard library ends the program: the line that tells where it was.
+void tell_abort(int) { say("aborted at" + platform::program_callers()); }
 
 std::string size_text(int width, int height) { return std::to_string(width) + " x " + std::to_string(height); }
 
@@ -237,9 +246,51 @@ void DebugRun::timer() {
 
 bool DebugRun::sound() { return g.sound->advance(); }
 
-std::uint32_t DebugRun::idle() { return idle_wait(); }
+std::uint32_t DebugRun::idle() {
+    const std::uint32_t wait = idle_wait();
+    note_state();
+    check_invariants();
+    return wait;
+}
+
+void DebugRun::note_state() {
+    const int state = g.game.state();
+    if (state == state_) return;
+    const world::World& w = world::current();
+    const world::WaveSummary wave = world::summary(w);
+    say("state " + std::to_string(state_) + " -> " + std::to_string(state) + " at tick " +
+        std::to_string(clock_.now()) + ", wave " + std::to_string(wave.wave) + ", kind " + std::to_string(w.kind) +
+        ", " + std::to_string(wave.seconds) + " s, score " + std::to_string(wave.score) + ", " +
+        std::to_string(wave.icons_captured) + " captured");
+    state_ = state;
+}
+
+void DebugRun::check_invariants() {
+    if (!header_.invariants || stopped_ || g.frames_run == checked_frames_) return;
+    checked_frames_ = g.frames_run;
+    const int state = g.game.state();
+    const std::optional<world::Breach> breach = world::first_breach(world::current(), shell::within_a_wave(state));
+    if (!breach) return;
+    if (g.state_log) g.state_log->broken(*breach, {clock_.now(), g.frames_run, state});
+    stop(debug::Outcome::kBroken, world::breach_text(*breach));
+}
 
 bool DebugRun::playing() const { return g.running; }
+
+std::vector<debug::NavigationRow> DebugRun::navigation_list() {
+    std::vector<debug::NavigationRow> list;
+    const nav::Tree* const tree = g.nav->tree();
+    if (tree == nullptr) return list;
+    for (std::size_t i = 0; i < tree->rows().size(); ++i) {
+        const nav::RowDigits digits = nav::parse_row(tree->rows()[i]);
+        debug::NavigationRow row;
+        row.state = digits.state;
+        row.more = i > 0 && digits.sub == nav::kSubCollapsed;  // the root's list is always shown
+        row.kind = nav::classify(digits.name + "\\", g.nav->strings());
+        list.push_back(row);
+    }
+    return list;
+}
 
 debug::StateView DebugRun::view() const {
     const world::World& w = world::current();
@@ -256,7 +307,13 @@ debug::StateView DebugRun::view() const {
     v.icons = wave.icons_left;
     v.playing = g.running;
     v.navigation = g.nav->window() != nullptr;
-    v.navigation_rows = v.navigation ? g.nav->row_count() : 0;
+    v.joystick = world::flight_globals().joystick != 0;
+    v.navigation_list = navigation_list();
+    const world::CommandWords& commands = world::command_words(w);
+    v.asked_order = commands.req_order;
+    v.asked_pool = commands.req_pool;
+    v.asked_rec = commands.req_rec;
+    v.asked_at = commands.req_time;
     v.world = &w;
     return v;
 }
@@ -378,6 +435,7 @@ std::string DebugRun::hand(const debug::DriverEvent& e) {
 
 std::optional<int> begin_debug_run(const shell::OptionsResult& line) {
     platform::end_without_crash_boxes();
+    if (std::signal(SIGABRT, tell_abort) == SIG_ERR) say("an abort will not tell where it was");
     // A run that has no script to begin with has no clock and no answers either: its line alone.
     const auto no_run = [](debug::Outcome outcome, std::string why) {
         debug::RunResult r;

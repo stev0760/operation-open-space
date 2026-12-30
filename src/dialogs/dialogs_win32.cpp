@@ -189,7 +189,7 @@ void build_preview(std::optional<ShipBitmap>& slot, const Env& env, const fmt::M
         slot = ship_bitmap(env.store->sprite(b.bitmap_id), b.bitmap_id, s.byte_07, s.byte_08,
                            b.byte_1a, flags);
     } catch (const std::exception& x) {
-        if (env.todo) env.todo(std::string("ship preview: ") + x.what(), "ISPACE.DLL seg5:0x0");
+        env.failed(std::string("ship preview: ") + x.what(), "ISPACE.DLL seg5:0x0");
     }
 }
 
@@ -202,7 +202,7 @@ void load_ships(const Env& env, fmt::MasterShp* ships, fmt::MasterBod* bodies) {
         *ships = s.ships;
         *bodies = s.bodies;
     } catch (const std::exception& x) {
-        if (env.todo) env.todo(std::string("MASTER.SHP: ") + x.what(), "ISPACE.DLL seg10:0x406a");
+        env.failed(std::string("MASTER.SHP: ") + x.what(), "ISPACE.DLL seg10:0x406a");
     }
 }
 
@@ -268,7 +268,7 @@ int Dialog::run_modal() {
         // (shell.md "ISPACE dialogs in common") [DESIGN].
         t = env_.store->dialog_template(template_, {}, DS_NOFAILCREATE);
     } catch (const std::exception& x) {
-        todo(std::string("dialog template: ") + x.what(), "ISPACE.DLL seg9:0x145e");
+        env_.failed(std::string("dialog template: ") + x.what(), "ISPACE.DLL seg9:0x145e");
         return -1;
     }
     modal_ = true;
@@ -399,7 +399,7 @@ std::vector<std::uint8_t> Dialog::lang_resource(int type, int id) const {
                 return std::vector<std::uint8_t>(m.data(*r), m.data(*r) + m.size(*r));
         }
     } catch (const std::exception& x) {
-        todo(std::string("resource: ") + x.what(), "ISPACE.DLL seg10");
+        env_.failed(std::string("resource: ") + x.what(), "ISPACE.DLL seg10");
     }
     return {};
 }
@@ -749,7 +749,7 @@ void Order::paint_logo_window(HWND h) {
         try {
             if (env_.store) logo_picture_ = order_logo(env_.store->sprite(300, assets::kGameDll));
         } catch (const std::exception& x) {
-            todo(std::string("Order logo: ") + x.what(), "ISPACE.DLL seg10:0x30e");
+            env_.failed(std::string("Order logo: ") + x.what(), "ISPACE.DLL seg10:0x30e");
         }
     }
     if (!logo_picture_) return;
@@ -828,7 +828,7 @@ void Order::show_serial(bool bump) {  // ISPACE.DLL seg10:0x5dfe(hDlg, bump)
                 }
             }
         } catch (const std::exception& x) {
-            todo(std::string("IGRAPHIC.DLL: ") + x.what(), "ISPACE.DLL seg10:0x5dfe");
+            env_.failed(std::string("IGRAPHIC.DLL: ") + x.what(), "ISPACE.DLL seg10:0x5dfe");
         }
     }
     // seg10:0x492: srand(GetCurrentTime() low word) and D = x5 of command 8 (the date number,

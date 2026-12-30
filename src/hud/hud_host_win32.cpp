@@ -258,7 +258,7 @@ bool AppHost::gate_picture() {
         try {
             gate_image_ = g.gfx->load_graphic(CellPlan::kGateGraphic, 0, -1);
         } catch (const std::exception& x) {
-            if (!gate_failed_) app::log(std::string("hud: graphic 500 (seg13:0x5e05): ") + x.what());
+            if (!gate_failed_) app::log_caught(std::string("hud: graphic 500 (seg13:0x5e05): ") + x.what());
             gate_failed_ = true;
             return false;
         }

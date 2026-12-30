@@ -16,8 +16,18 @@
 namespace is::world {
 class World;  // world/world.h
 }  // namespace is::world
+namespace is::nav {
+enum class RowKind;  // nav/files.h
+}  // namespace is::nav
 
 namespace is::debug {
+
+// A row of the Navigation window's directory list, as the player sees it.
+struct NavigationRow {
+    int state = 0;        // nav/tree.h kStateNew, kStateVisited, kStateComplete or kStateLocked
+    bool more = false;    // it has directories that the list does not show
+    nav::RowKind kind{};  // a directory, or one of the built-in levels
+};
 
 // What a check compares and a driver may read, taken between two steps of the program. Nothing here
 // lets a driver change the game: it plays by events alone.
@@ -33,7 +43,14 @@ struct StateView {
     int icons = 0;              // left in the wave
     bool playing = false;       // not paused
     bool navigation = false;    // the Navigation window is open
-    int navigation_rows = 0;    // the rows of its directory list
+    bool joystick = false;      // the program reads a joystick (the INI's JoyStick)
+    // The rows that its directory list holds; none while it is closed. The game's own count of them is not
+    // theirs: a directory that is folded up leaves it as it was (docs/re/nav.md, DGROUP:0x94b6).
+    std::vector<NavigationRow> navigation_list;
+    // What a computer ship last asked of the player in Command mode (world/commands.h CommandWords):
+    // the order it wants, 0 for none, its object and the time.
+    int asked_order = 0, asked_pool = 0, asked_rec = 0;
+    std::uint32_t asked_at = 0;
     // The game's own state, for a driver that plays by it; it includes world/world.h itself. Null
     // outside the program.
     const world::World* world = nullptr;
@@ -55,7 +72,8 @@ public:
     // delivers it before the first pass at its tick, replays the same run.
     virtual void step(const StateView& view, std::vector<Event>& out) = 0;
 };
-// The driver of a name a script may use ("keys", key_driver.h); null for another name.
+// The driver of a name a script may use ("keys", key_driver.h; "strategy" and "action", game_driver.h);
+// null for another name.
 std::unique_ptr<Driver> make_driver(std::string_view name, std::uint32_t seed);
 bool is_driver(std::string_view name);
 using DriverMaker = std::unique_ptr<Driver> (*)(std::string_view name, std::uint32_t seed);

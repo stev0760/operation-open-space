@@ -195,7 +195,7 @@ gfx::VisitShipArt visit_ship_look() {
         v.body = g.store->sprite(body.bitmap_id);
         v.flame = g.store->sprite(gfx::kFlameGraphic);
     } catch (const std::exception& x) {
-        visit_todo(std::string("the pad ship: ") + x.what(), "seg15:0x20ca");
+        app::log_caught_once(std::string("the pad ship (seg15:0x20ca): ") + x.what());
         return gfx::VisitShipArt{};
     }
     const world::ShipRecord& S = w.ship(w.player);
@@ -368,7 +368,7 @@ void install_visit(app::App& app) {
         try {
             if (g.store) return desk::render_scene(*g.store, id, W, H, g.screen_cx, g.screen_cy, lang_text);
         } catch (const std::exception& x) {
-            visit_todo(std::string("#6600 ") + std::to_string(id) + ": " + x.what(), "ISPACE.DLL seg8:0x5b76");
+            app::log_caught("visit: #6600 " + std::to_string(id) + " (ISPACE.DLL seg8:0x5b76): " + x.what());
         }
         desk::Render r;
         r.proj.W = W;

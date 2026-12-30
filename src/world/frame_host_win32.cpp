@@ -245,7 +245,7 @@ void DefaultActions::speed_step(int d) {
             g.ini->save();
         }
     } catch (const std::exception& x) {
-        app::log(std::string("INSPACE.INI: ") + x.what());
+        app::log_caught(std::string("INSPACE.INI: ") + x.what());
     }
 }
 

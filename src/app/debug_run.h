@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/calendar.h"
 #include "base/clock.h"
@@ -97,6 +98,12 @@ public:
 
 private:
     platform::ScriptedDialogs::Host dialog_host();
+    // A line of the log when the screen has changed: the soak reads its screens and waves there.
+    void note_state();
+    // After a frame: ends the run when an invariant of the World does not hold (`set invariants on`).
+    void check_invariants();
+    // The rows of the Navigation window; none while it is closed.
+    static std::vector<debug::NavigationRow> navigation_list();
     // The tick, the time and the frames of this moment.
     debug::RunResult result_now(debug::Outcome outcome, const std::string& why) const;
     // Writes the run's last lines, the first time; the exit code of that time.
@@ -141,6 +148,8 @@ private:
     std::uint32_t real_due_ = 0;   // of a watched run: the system clock's tick of the clock's moment
     std::uint32_t unpassed_ = 0;   // the clock's ms of a watched run that are no whole real one yet
     bool away_ = false;
+    int state_ = 0;  // the screen of the last note_state()
+    std::uint64_t checked_frames_ = 0;  // App::frames_run at the last check_invariants()
     std::optional<std::string> client_;  // the size window_fits() saw, or client_sized() since
     std::optional<debug::RunResult> stopped_;
     std::optional<int> exit_code_;  // of finish()

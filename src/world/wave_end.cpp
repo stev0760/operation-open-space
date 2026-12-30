@@ -52,8 +52,9 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
         // The demo [BYTES seg7:0x634-0x69a] [OPEN: the demo is not ported].
         if (w.dir().byte(nav::kDirState) == 2 && w.demo_pilot_done != 0) c.host.delete_demo_game();  // [BYTES seg7:0x64d]
         if (w.hall_of_justice != 0) {
-            // State 8 with DGROUP:0x929c = 0 and the state-8 frame; DGROUP:0x1e80 stays set
-            // [BYTES seg7:0x659 seg7:0x667].
+            // State 8 with DGROUP:0x929c = 0 and the state-8 frame. DGROUP:0x1e80 stays set, so the
+            // pass after the Hall ends the game below [BYTES seg7:0x652-0x667].
+            s.set(shell::kJustice);
             c.host.hall_of_justice(w);
             return DeadlineResult::kEndPass;
         }

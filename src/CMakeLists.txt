@@ -44,8 +44,9 @@ if(IS_SHELL_SOURCES)
     endif()
   endforeach()
 endif()
-# The debug run's portable part (ADR 0018): the script, its events, the key driver, the record, the
-# loop on the manual clock and the state log. It reads the World through world/state_digest.h alone.
+# The debug run's portable part (ADR 0018): the script, its events, the drivers, the record, the loop on
+# the manual clock and the state log. Of the World it uses the headers alone and links no library: what
+# takes a routine of src/world is asked by src/app and handed in.
 file(GLOB IS_DEBUG_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/debug/*.cpp)
 add_library(isdebug STATIC ${IS_DEBUG_SOURCES})
 target_link_libraries(isdebug PUBLIC isformats isshell)

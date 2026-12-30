@@ -33,6 +33,7 @@ LINES = {
     "f": re.compile(rf"f ({NUMBER}) ({NUMBER}) ({NUMBER}){DIGESTS}"),
     "s": re.compile(rf"s ({NUMBER}) ({NUMBER}) ({NUMBER})"),
     "w": re.compile(rf"w ({SIGNED}) ({NUMBER}) ({NUMBER})((?: [a-z_]{{1,40}}={SIGNED})*){DIGESTS}"),
+    "b": re.compile(rf"b ([a-z][a-z-]{{0,39}}) ({NUMBER}) ({NUMBER}) ({SIGNED}) ({SIGNED})"),
     "e": re.compile(rf"e ([a-z][a-z-]{{0,39}}) ({NUMBER}) ({NUMBER})"),
 }
 PARTS = re.compile(r"parts((?: [a-z_]{1,40})+)")

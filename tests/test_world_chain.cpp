@@ -26,6 +26,7 @@
 #include "hud/glint.h"
 #include "hud/target.h"
 #include "hud/weapons.h"
+#include "invariant_check.h"
 #include "nav/dir_offsets.h"
 #include "nav/fs.h"
 #include "roster_fakes.h"
@@ -580,6 +581,7 @@ Replay first_wave_of(const Recording& r, const Poke& poke = {}) {
     out.chain->take(*before, *out.finished);
     if (poke) poke(out.chain->w);
     out.chain->first_wave(r.enter_seed);
+    is::test::check_invariants(out.chain->w, false);
     return out;
 }
 
@@ -590,6 +592,7 @@ void check_start(Chain& c, std::uint16_t briefing_seed, const fs::path& dir, con
     c.start(briefing_seed);
     const Differences d = compare_start(c, *started);
     CHECK_MESSAGE(d.lines.empty(), d.text());
+    is::test::check_invariants(c.w, true);
 }
 
 std::unique_ptr<Chain> check_first_wave(const Recording& r, const Poke& poke = {}) {
@@ -642,6 +645,7 @@ void check_gate_run(const Recording& first, const std::vector<LaterWave>& later)
         REQUIRE(wave);
         replay.chain->take_after_wave(*debriefing, *wave);
         replay.chain->next_wave(l.seed);
+        is::test::check_invariants(replay.chain->w, false);
         if (l.after_set_up != 0) CHECK(replay.chain->rng.state() == l.after_set_up);
         const Differences d = compare(replay.chain->w, *wave, l.after_set_up != 0 ? kShipCount : 1);
         CHECK_MESSAGE(d.lines.empty(), d.text());
@@ -968,6 +972,7 @@ void check_first_frames(const Recording& r, int frames) {
     for (int k = 1; k <= frames; ++k) {
         CAPTURE(k);
         flight.frame();
+        is::test::check_invariants(c.w, true);
         // The log's next states, in the frames' order.
         const auto next = std::find(log.begin() + static_cast<std::ptrdiff_t>(seen) + 1, log.end(), c.rng.state());
         CHECK(next != log.end());
@@ -975,6 +980,13 @@ void check_first_frames(const Recording& r, int frames) {
         seen = static_cast<std::size_t>(next - log.begin());
         CHECK(c.view.x0 == x - 20);
         CHECK(c.view.y0 == y + 150 - 30 * (k - 1));
+    }
+    // The wave flies on without its recording: the rocks meet, and the ships that wait come in.
+    for (int k = 0; k < 400; ++k) {
+        CAPTURE(k);
+        flight.frame();
+        is::test::check_invariants(c.w, true);
+        c.roster.blit.calls.clear();
     }
 }
 

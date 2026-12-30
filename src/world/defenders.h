@@ -154,9 +154,9 @@ std::int16_t defender_gain(int k);
 // pool-2 record k = i, i + DGROUP:0x9406, ... < DGROUP:0x92f0 that is not in play: sound 0x18 at
 // the icon, offset (-48, -240), vx 70, vy -130, `state` 0, byte +0x2e 0, entry +0x10 -1, damage
 // 0, entry +0x08 0, owner (0, i), row 0, target (0, i), state 0. Then seg7:0x2080(2, -1). No
-// rand(). A record outside the pool-2 block the load sized (the placement's rewrite can raise
-// DGROUP:0x92f0 above it, defenders.md 1.2) is not launched and logs once [DESIGN ADR 0016
-// decision 2].
+// rand(). A record that the load has not made (the placement's rewrite can raise DGROUP:0x92f0 above
+// its count, from none too, defenders.md 1.2) is not launched and logs once [DESIGN ADR 0016
+// decision 2 and "A wave loaded without defenders"].
 void launch_defenders(DefenderCtx& c);
 
 // seg8:0x9564, the warning [BYTES seg8:0x9564-0x95f1] (defenders.md 1.4), called by the wave pass

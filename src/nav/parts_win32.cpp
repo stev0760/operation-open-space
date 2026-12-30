@@ -83,7 +83,9 @@ int EnterParts::enter_part() {
             try {
                 host_.ini_changed();
             } catch (const std::exception& x) {
-                log(std::string("navigation Enter: INI: ") + x.what());
+                const std::string what = std::string("navigation Enter: INI: ") + x.what();
+                log(what);
+                if (host_.caught) host_.caught(what);
             }
         }
     }

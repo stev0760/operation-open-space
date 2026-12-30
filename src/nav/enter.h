@@ -124,6 +124,7 @@ struct EnterHost {
     HostStrings lang;                   // ENG_LANG.DLL, cp1252 (the box strings)
     settings::IniFile* ini = nullptr;   // INSPACE.INI: the box keys and the DEMO keys
     std::function<void()> ini_changed;  // after Enter wrote the box keys
+    std::function<void(const std::string& what)> caught;  // as Host::caught (nav_win32.h)
     std::function<void(const std::string&)> log;
     std::function<int()> command_line;  // DGROUP:0x90f8
     std::function<int()> demo;          // DGROUP:0x8e5e

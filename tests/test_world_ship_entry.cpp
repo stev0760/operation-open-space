@@ -715,3 +715,59 @@ TEST_CASE("call-in: the program's host joins DGROUP:0x964c and DGROUP:0x8e2c thr
     CHECK(called_in == 6);
     CHECK(callin_frame == 1234u);
 }
+
+TEST_CASE("call-in: the rest of the frame moves and counts the ship built in it [BYTES seg13:0x3a-0x48 seg13:0xcfc]") {
+    World w;
+    two_ship_wave(w);
+    w.pools.resize(kPoolShips, 2);
+    w.pools.set_in_use(kPoolShips, 2);
+    // The program's seg14:0x0 puts the third ship behind the others, here already under way.
+    callin_links(w).build_roster = [&w](int) {
+        w.last_ship = 2;
+        w.pools.resize(kPoolShips, 3);
+        w.pools.set_in_use(kPoolShips, 3);
+        w.pools.rec(kPoolShips, 2).size = 33;
+        w.pools.rec(kPoolShips, 2).vx = 24;
+    };
+    WaveGlobals g;
+    g.last_ship = w.last_ship;
+    g.gates = w.gates;
+    g.served_ship = -1;
+    callin_links(w).last_ship = [&g] { return &g.last_ship; };
+
+    struct FrameHost final : UpdateHost {
+        bool calls_when_thinking = false;
+        void think(int ship) override {
+            if (ship == 1 && calls_when_thinking) call_in_program(*world, 0, kCallInPatrol, -1);
+        }
+        void steer(int) override {}
+    } h;
+    h.world = &w;
+    FrameGlobals f;
+    ViewState v;
+    JoyState joy;
+    JoyButtons jb;
+    KeyLatch keys;
+    is::shell::Rng rng;
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, h, rng, w.play_mode}, f, v, h, joy, jb};
+    const auto entered_at = [&w] {
+        for (int k = 0; k < 2; ++k)
+            if (w.pools.rec(kPoolShips, 2).y == post_y(w, k))
+                return callin_gate_x(post_x(w, k), post_size(w, k), 33, w.gate[static_cast<std::size_t>(k)].width);
+        return std::int16_t{-1};
+    };
+    SUBCASE("before the ships move, as the hits of the shots do") {
+        call_in_program(w, 0, kCallInPatrol, -1);
+        move_ships(c.flight);
+    }
+    SUBCASE("while they move, by a ship that thinks") {
+        h.calls_when_thinking = true;
+        g.think_cycle = 5;  // the next one, 6, is a frame to think on at Detail 3
+        move_ships(c.flight);
+    }
+    REQUIRE(w.last_ship == 2);
+    CHECK(g.last_ship == 2);
+    CHECK(w.pools.in_use(kPoolShips) == 3);
+    CHECK(w.pools.allocated(kPoolShips) == 3);
+    CHECK(w.pools.rec(kPoolShips, 2).x == add16(entered_at(), 24));
+}

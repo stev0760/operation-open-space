@@ -70,7 +70,7 @@ public:
                 }
             }
         } catch (const std::exception& x) {
-            app::log("#" + std::to_string(type) + " " + std::to_string(id) + ": " + x.what());
+            app::log_caught("#" + std::to_string(type) + " " + std::to_string(id) + ": " + x.what());
         }
         return {};
     }
@@ -122,7 +122,7 @@ public:
                 return r;
             }
         } catch (const std::exception& x) {
-            app::log_todo(std::string("#6600 ") + std::to_string(id) + ": " + x.what(), "ISPACE.DLL seg8:0x5b76");
+            app::log_caught("desk: #6600 " + std::to_string(id) + " (ISPACE.DLL seg8:0x5b76): " + x.what());
         }
         Render r;
         r.proj.W = W;
@@ -216,7 +216,7 @@ std::optional<ShipArt> ship_art(const std::string& name) {
         }
         return a;
     } catch (const std::exception& x) {
-        app::log_todo(std::string("launch ship: ") + x.what(), "seg15:0x2a08");
+        app::log_caught(std::string("launch ship (seg15:0x2a08): ") + x.what());
         return std::nullopt;
     }
 }

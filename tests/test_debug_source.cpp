@@ -22,6 +22,7 @@
 #include "debug/run_loop.h"
 #include "debug/script.h"
 #include "debug/scripted_input.h"
+#include "debug/game_driver.h"
 #include "debug_temp_file.h"
 #include "doctest.h"
 
@@ -95,9 +96,10 @@ private:
 
 ControlAct made_up_act(Dice& dice) {
     ControlAct act;
-    act.kind = static_cast<ControlAct::Kind>(dice.roll(7));
+    act.kind = static_cast<ControlAct::Kind>(dice.roll(8));
     act.id = dice.from_to(1, 0xffff);
-    if (act.kind == ControlAct::Kind::kRow || act.kind == ControlAct::Kind::kSlide) act.number = dice.from_to(0, 0xffff);
+    if (act.kind == ControlAct::Kind::kRow || act.kind == ControlAct::Kind::kAny || act.kind == ControlAct::Kind::kSlide)
+        act.number = dice.from_to(0, 0xffff);
     if (act.kind == ControlAct::Kind::kCheck) act.number = dice.from_to(0, 1);
     if (act.kind == ControlAct::Kind::kText || act.kind == ControlAct::Kind::kWrite) act.text = dice.text(false);
     return act;
@@ -140,7 +142,7 @@ What made_up_event(std::size_t index, Dice& dice) {
         return CheckEvent{static_cast<ValueName>(dice.roll(10)), static_cast<Compare>(dice.roll(3)),
                           std::int64_t{a} * 131071};
     case 12: return NoteEvent{dice.text(true)};
-    case 13: return coin ? DriverEvent{"keys", dice.roll(0x80000000u) * 2} : DriverEvent{};
+    case 13: return coin ? DriverEvent{dice.coin() ? "keys" : "strategy", dice.roll(0x80000000u) * 2} : DriverEvent{};
     default: return EndEvent{coin};
     }
 }
@@ -379,8 +381,12 @@ TEST_CASE("debug source: a driver's events wait for the next tick and stand in o
 
 TEST_CASE("debug source: only the known drivers are made") {
     CHECK(is_driver("keys"));
-    CHECK(make_driver("keys", 1) != nullptr);
-    for (const char* const name : {"", "key", "Keys", "strategy"}) {
+    CHECK(dynamic_cast<KeyDriver*>(make_driver("keys", 1).get()) != nullptr);
+    for (const char* const name : {"strategy", "action"}) {
+        CHECK(is_driver(name));
+        CHECK(dynamic_cast<GameDriver*>(make_driver(name, 1).get()) != nullptr);
+    }
+    for (const char* const name : {"", "key", "Keys", "strateg"}) {
         CHECK_FALSE(is_driver(name));
         CHECK(make_driver(name, 1) == nullptr);
     }
@@ -408,7 +414,7 @@ std::string drive(std::uint32_t seed) {
         for (std::uint32_t in = 0; in < stay.ms; in += 27, tick += 27) {
             StateView v = view_at(tick, stay.state);
             v.navigation = stay.navigation;
-            v.navigation_rows = 5;
+            v.navigation_list.resize(5);
             std::vector<Event> out;
             driver.step(v, out);
             std::uint32_t before = tick + 1;
@@ -459,7 +465,7 @@ TEST_CASE("debug key driver: in the Navigation window it chooses a row and then 
     CHECK(said(driver, v).empty());
     v = view_at(2000, 2);  // the window opens in the state that is there already
     v.navigation = true;
-    v.navigation_rows = 1;
+    v.navigation_list.resize(1);
     CHECK(said(driver, v).empty());
     v.tick = 3499;
     CHECK(said(driver, v).empty());
@@ -484,7 +490,7 @@ TEST_CASE("debug key driver: in the Navigation window it chooses a row and then 
     CHECK(said(other, v).empty());
     v.tick = 1500;
     CHECK(said(other, v).empty());
-    v.navigation_rows = 9;
+    v.navigation_list.resize(9);
     v.tick = 3500;
     CHECK(said(other, v).substr(0, 23) == "@3501 navigate row 101 ");
 }
@@ -606,11 +612,11 @@ TEST_CASE("debug record: a written event or answer reads back as itself") {
 TEST_CASE("debug record: the header is written with every value and reads back as itself") {
     const std::string defaults =
         "open-space script 1\nset tick 0\nset date 2001-01-03 12:30:00\nset screen 1024 768\n"
-        "set stuck 60000\nset unanswered least\n";
+        "set stuck 60000\nset unanswered least\nset invariants off\n";
     CHECK(to_text(ScriptHeader{}) == defaults);
     const std::string all =
         "open-space script 1\nset tick 4294967295\nset date 2099-12-31 03:04:05\nset screen 640 480\nset limit 0\n"
-        "set frames 4294967295\nset stuck 1000\nset seed f\nset tree C \"a \\\"b\\\" \\\\ \xc3\xa9\"\nset unanswered stop\n";
+        "set frames 4294967295\nset stuck 1000\nset seed f\nset tree C \"a \\\"b\\\" \\\\ \xc3\xa9\"\nset unanswered stop\nset invariants on\n";
     CHECK(to_text(parsed(all).header) == all);
 }
 
@@ -681,7 +687,7 @@ public:
         v.frames = frames_;
         v.playing = true;
         v.navigation = v.state == 2;
-        v.navigation_rows = 3;
+        v.navigation_list.resize(3);
         return v;
     }
     const std::optional<RunResult>& stopped() const override { return stopped_; }
@@ -780,7 +786,7 @@ TEST_CASE("debug script: broken scripts are refused with a line and a reason, an
 
 TEST_CASE("debug result: every outcome has its word, its exit code and its line") {
     const std::vector<std::pair<std::string, int>> ends = {
-        {"ended", 0}, {"refused", 2}, {"check-failed", 10}, {"stuck", 11}, {"limit", 12}, {"bad-script", 13}, {"fatal", 14}, {"closed", 15}, {"unanswered", 16}};
+        {"ended", 0}, {"refused", 2}, {"check-failed", 10}, {"stuck", 11}, {"limit", 12}, {"bad-script", 13}, {"fatal", 14}, {"closed", 15}, {"unanswered", 16}, {"broken", 17}};
     for (std::size_t i = 0; i < ends.size(); ++i) {
         const auto o = static_cast<Outcome>(i);
         CHECK(outcome_word(o) == ends[i].first);

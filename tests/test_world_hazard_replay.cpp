@@ -13,6 +13,7 @@
 
 #include "doctest.h"
 #include "hazard_dump.h"
+#include "invariant_check.h"
 #include "nav/fs.h"
 #include "shell/rng.h"
 #include "world/hazard_blocks.h"
@@ -130,6 +131,7 @@ Outcome replay(const Run& r, std::uint16_t seed, int screen_draws, bool table_be
     for (int c : poke) w.classes.at(static_cast<std::size_t>(c)).pick_weight = 127;
     new_game(w);        // seg9:0xc06 (seg2:0x1bd5)
     load(w, h);         // seg9:0x5d3c
+    is::test::check_invariants(w, false);
     Outcome o = compare(w, r);
     o.state_after_first_run = after_first;
     return o;

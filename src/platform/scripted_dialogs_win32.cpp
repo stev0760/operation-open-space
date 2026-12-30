@@ -43,7 +43,8 @@ std::string choose_row(HWND window, HWND control, const ControlAct& act) {
     if (!combo && !is_class(control, "ListBox")) return control_name(act.id) + " is no list";
     const ListKind& list = combo ? kComboBox : kListBox;
     const LRESULT rows = SendMessageW(control, list.count, 0, 0);
-    LRESULT row = act.number;
+    if (act.kind == ControlAct::Kind::kAny && rows <= 0) return {};
+    LRESULT row = act.kind == ControlAct::Kind::kAny ? act.number % rows : act.number;
     if (act.kind == ControlAct::Kind::kText) {
         const std::wstring text = wide_from_utf8(act.text);
         row = SendMessageW(control, list.find, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(text.c_str()));
@@ -129,6 +130,7 @@ std::string act_on(HWND window, const ControlAct& act) {
         notify(window, control, act.id, BN_CLICKED);
         return {};
     case ControlAct::Kind::kRow:
+    case ControlAct::Kind::kAny:
     case ControlAct::Kind::kText: return choose_row(window, control, act);
     case ControlAct::Kind::kDouble:
         if (!is_class(control, "ListBox")) return control_name(act.id) + " is no list box";

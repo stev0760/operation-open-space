@@ -73,6 +73,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -96,7 +97,10 @@ class Gfx {
 public:
     // `store` gives ISPACE.DLL #5500 100, the graphics and the bitmaps; null in tests that hand
     // in what they need (set_colours_5500, set_alphabet).
-    explicit Gfx(const assets::AssetStore* store);
+    // `caught` is told of an exception that the renderer goes on from (the ALPHABET bitmap, the
+    // colours of #5500); the program binds its log, a test leaves it out.
+    using Caught = std::function<void(const std::string& what)>;
+    explicit Gfx(const assets::AssetStore* store, Caught caught = {});
     Gfx(const Gfx&) = delete;
     Gfx& operator=(const Gfx&) = delete;
     ~Gfx();
@@ -142,6 +146,9 @@ public:
     fmt::Dib graphic_dib(int id, int d, int a, int b, int last, bool ordinal12);
     ImagePtr load_bitmap(const std::string& name);
     ImagePtr mask(const Surface& src);
+    // An image without area, as for a window whose client has no height left, is one pixel: CreateCompatibleBitmap
+    // gives that where a side is 0, and where it fails, for a negative one, the memory DC keeps the bitmap of one
+    // pixel it was made with, so the original's draws go on [REF Win32 SDK CreateCompatibleBitmap, CreateCompatibleDC].
     ImagePtr create_image(int w, int h);
     // seg5:0x2080 for a DIB in hand: an index image (dib_indices with the device palette).
     ImagePtr image_from_dib(const fmt::Dib& dib);
@@ -163,6 +170,7 @@ private:
     Surface surface_;
     int factor_ = 1, client_w_ = 0, client_h_ = 0;
     int graphic_height_ = 0;  // ISPACE.DLL DGROUP:0x1c72
+    Caught caught_;
     ImagePtr alphabet_;
     std::optional<fmt::Dib> alphabet_dib_;
     PresenterPtr presenter_ = make_presenter();  // null on the host

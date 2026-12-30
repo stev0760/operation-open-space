@@ -66,7 +66,7 @@ void read_settings(FlightRuntime& r) {
             r.remap.from[0] = 'Y';
         }
     } catch (const std::exception& x) {
-        app::log(std::string("flight settings: ") + x.what());
+        app::log_caught(std::string("flight settings: ") + x.what());
         r.remap.from[0] = 'Y';
     }
     r.settings_read = true;

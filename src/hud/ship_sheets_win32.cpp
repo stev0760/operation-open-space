@@ -88,7 +88,7 @@ bool render_sheet(const world::SheetRequest& req, world::SheetPixels& px) {
         wave_todo_once("ship sheet: no render, the stand-in draws the unrotated frame", "ISPACE.DLL seg6:0x11c");
         return px.w > 0;
     } catch (const std::exception& x) {
-        app::log(std::string("hud: ship sheet: ") + x.what());
+        app::log_caught(std::string("hud: ship sheet: ") + x.what());
         return false;
     }
 }
@@ -107,7 +107,7 @@ bool render_quick(const world::QuickRequest& q, gfx::QuickCells& cells) {
                                      q.colour_b, q.heading, q.gap_word);
         return cells.ok();
     } catch (const std::exception& x) {
-        app::log(std::string("hud: quick cells: ") + x.what());
+        app::log_caught(std::string("hud: quick cells: ") + x.what());
         return false;
     }
 }
@@ -269,7 +269,7 @@ void build_player_sheet(world::World& wd) {
             app::log("hud: seg10:0x5d3c flame strip for ship " + std::to_string(i) + ", f " + std::to_string(f) +
                      ", +0xe4 " + std::to_string(s.has_flame));
         } catch (const std::exception& x) {
-            app::log(std::string("hud: flame strip: ") + x.what());
+            app::log_caught(std::string("hud: flame strip: ") + x.what());
         }
         // The sheet's cell against seg14:0x0's size step of the object's words [BYTES
         // seg14:0xbb5-0xbc5].
@@ -314,7 +314,7 @@ void make_def_image() {
     try {
         def = g.store->bitmap("DEF", assets::kGraphicsDll);
     } catch (const std::exception& x) {
-        wave_todo_once(std::string("BITMAP DEF: ") + x.what(), "seg10:0x464a");
+        app::log_caught(std::string("BITMAP DEF (seg10:0x464a): ") + x.what());
         return;
     }
     const gfx::DefSheetPixels px = gfx::def_sheet_pixels(def, gfx::kDefGap);

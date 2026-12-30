@@ -91,7 +91,8 @@ ControlAct read_act(LineReader& line) {
     switch (act.kind) {
     case ControlAct::Kind::kPress:
     case ControlAct::Kind::kDouble: break;
-    case ControlAct::Kind::kRow: act.number = static_cast<int>(line.number("the row", 0, kMost16)); break;
+    case ControlAct::Kind::kRow:
+    case ControlAct::Kind::kAny: act.number = static_cast<int>(line.number("the row", 0, kMost16)); break;
     case ControlAct::Kind::kSlide: act.number = static_cast<int>(line.number("the position", 0, kMost16)); break;
     case ControlAct::Kind::kCheck: act.number = line.one_of(kCheckWords, "the word \"on\" or \"off\""); break;
     case ControlAct::Kind::kText:
@@ -134,6 +135,7 @@ private:
     void set_seed(LineReader& line);
     void set_tree(LineReader& line);
     void set_unanswered(LineReader& line);
+    void set_invariants(LineReader& line);
 
     // ---- the verbs
     void read_key(LineReader& line);
@@ -230,15 +232,16 @@ void ScriptParser::read_line(std::string_view text) {
 }
 
 void ScriptParser::read_setting(LineReader& line) {
-    static constexpr std::array<Part, 9> kSettings = {{{"tick", &ScriptParser::set_tick},
-                                                       {"date", &ScriptParser::set_date},
-                                                       {"screen", &ScriptParser::set_screen},
-                                                       {"limit", &ScriptParser::set_limit},
-                                                       {"frames", &ScriptParser::set_frames},
-                                                       {"stuck", &ScriptParser::set_stuck},
-                                                       {"seed", &ScriptParser::set_seed},
-                                                       {"tree", &ScriptParser::set_tree},
-                                                       {"unanswered", &ScriptParser::set_unanswered}}};
+    static constexpr std::array<Part, 10> kSettings = {{{"tick", &ScriptParser::set_tick},
+                                                        {"date", &ScriptParser::set_date},
+                                                        {"screen", &ScriptParser::set_screen},
+                                                        {"limit", &ScriptParser::set_limit},
+                                                        {"frames", &ScriptParser::set_frames},
+                                                        {"stuck", &ScriptParser::set_stuck},
+                                                        {"seed", &ScriptParser::set_seed},
+                                                        {"tree", &ScriptParser::set_tree},
+                                                        {"unanswered", &ScriptParser::set_unanswered},
+                                                        {"invariants", &ScriptParser::set_invariants}}};
     const std::string name = line.word("the setting");
     const Part* const setting = find(kSettings, name);
     if (setting == nullptr) throw LineFault(shown_quoted(name) + " is no setting");
@@ -392,6 +395,10 @@ void ScriptParser::set_tree(LineReader& line) {
 
 void ScriptParser::set_unanswered(LineReader& line) {
     script_.header.unanswered = line.one_of(kUnansweredWords, "the word \"least\" or \"stop\"");
+}
+
+void ScriptParser::set_invariants(LineReader& line) {
+    script_.header.invariants = line.one_of(kOnOffWords, "the word \"on\" or \"off\"");
 }
 
 // ---- the verbs

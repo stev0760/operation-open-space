@@ -1,0 +1,28 @@
+open-space script 1
+# A ship called in while the wave runs belongs to it at once: the frame that builds it counts it with the
+# others (src/world/callin.h CallInLinks::last_ship). Command mode from the start, with Complex=3 in the INI
+# (tests/debug_run_test.cmake): out of the first wave by the gate, and in the second an icon to capture. The
+# start tick is one whose second wave calls a ship in before the ships of a frame move; when the game's rules
+# change it needs another.
+set tick 94800
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer dialog 267 with press 1
++0 answer dialog 321 with press 1
++0 answer box command-mode with yes
++3000 tap esc
++5000 tap esc
++2000 navigate row 101 3
++300 navigate press 1
++5000 tap esc
++1000 tap e
++15000 tap esc
++3000 navigate row 101 0
++300 navigate press 1
++500 tap esc
++500 tap c
++22000 check ships is 4
++2000 check ships is 5
++0 end

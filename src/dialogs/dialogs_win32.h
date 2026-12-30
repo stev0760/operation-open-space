@@ -68,8 +68,13 @@ struct Env {
     std::function<void(int)> sound;
     // log_todo: an action that a later stage ports.
     std::function<void(const std::string&, const char*)> todo;
-    // An exception that the dialog's procedure caught, after its line for `todo`.
+    // An exception that a dialog caught, after its line for `todo`.
     std::function<void(const std::string& what)> caught;
+    // Tells both of an exception behind which the dialog goes on.
+    void failed(const std::string& what, const char* address) const {
+        if (todo) todo(what, address);
+        if (caught) caught(what);
+    }
     // The INI changed: persist it (the original's WritePrivateProfileString writes at once).
     std::function<void()> ini_changed;
     // What opens the dialogs and shows their message boxes, borrowed from the program

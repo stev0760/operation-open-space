@@ -298,6 +298,7 @@ int IconReader::count(const std::string& path) {
     try {
         return get(path).count();
     } catch (const std::exception&) {
+        // Ignored: a program file that cannot be read has no icon [DESIGN ADR 0012 decision 5].
         return 0;
     }
 }
@@ -308,6 +309,7 @@ std::optional<fmt::IconCell> IconReader::cell(const std::string& path) {
     try {
         return get(path).cell(0);
     } catch (const std::exception&) {
+        // Ignored: a program file that cannot be read has no icon [DESIGN ADR 0012 decision 5].
         return std::nullopt;
     }
 }

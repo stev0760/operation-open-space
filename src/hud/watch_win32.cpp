@@ -81,8 +81,9 @@ public:
                     if (cap > 0 && static_cast<int>(buf.size()) > cap - 1) buf.resize(static_cast<std::size_t>(cap - 1));
                     return true;
                 }
-        } catch (const std::exception&) {
-            // Ignored: a string that cannot be read counts as missing (below).
+        } catch (const std::exception& x) {
+            // A string that cannot be read counts as missing (below).
+            app::log_caught_once("hud: string " + std::to_string(id) + ": " + x.what());
         }
         // Win16 LoadString with a missing string block returns 0 and leaves the buffer; the
         // oracle shot that would show it is owed (s4-commands-verify.md claim 68) [DESIGN].

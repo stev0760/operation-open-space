@@ -203,6 +203,10 @@ struct NavWindow::State {
     void log(const std::string& s) {
         if (host.log) host.log(s);
     }
+    void log_caught(const std::string& what) {
+        log(what);
+        if (host.caught) host.caught(what);
+    }
     Records& recs() { return host.records ? *host.records : own_records; }
     int ini_int(const char* key, int def) {
         return host.ini ? host.ini->get_int(settings::kGameSection, key, def) : def;
@@ -274,7 +278,7 @@ platform::UniqueBitmap NavWindow::State::load_bitmap(const char* name) {
         }
         return colour_bitmap(d);
     } catch (const std::exception& x) {
-        log(std::string("navigation: IGRAPHIC.DLL BITMAP ") + name + ": " + x.what());
+        log_caught(std::string("navigation: IGRAPHIC.DLL BITMAP ") + name + ": " + x.what());
         return {};
     }
 }
@@ -330,7 +334,7 @@ void NavWindow::State::render_preview(const Preview& p) {
             if (auto c = group_cell(store->group_icon(assets::kGameDll, static_cast<std::uint16_t>(p.icon_id))))
                 preview_cell(*c);
         } catch (const std::exception& x) {
-            log("navigation: ISPACE.DLL GROUP_ICON " + std::to_string(p.icon_id) + ": " + x.what());
+            log_caught("navigation: ISPACE.DLL GROUP_ICON " + std::to_string(p.icon_id) + ": " + x.what());
         }
         break;
     }
@@ -701,8 +705,7 @@ LRESULT CALLBACK NavWindow::State::nav_proc(HWND h, UINT msg, WPARAM w, LPARAM l
     try {
         return state->handle(h, msg, w, l);
     } catch (const std::exception& x) {
-        state->log(std::string("navigation: ") + x.what());
-        if (state->host.caught) state->host.caught(std::string("navigation: ") + x.what());
+        state->log_caught(std::string("navigation: ") + x.what());
     } catch (...) {
         // Ignored: all the port throws is a std::exception, logged above. This only keeps anything
         // else out of user32's frames.
@@ -747,7 +750,7 @@ void NavWindow::State::close() {  // seg6:0x2ebc
                 host.ini->set_int(settings::kGameSection, kv.first, kv.second);
             if (host.ini_changed) host.ini_changed();
         } catch (const std::exception& x) {
-            log(std::string("Nav keys: ") + x.what());
+            log_caught(std::string("Nav keys: ") + x.what());
         }
     }
     const bool torn = host.torn_down && host.torn_down();

@@ -146,6 +146,9 @@ struct CallInLinks {
     // unset (the tests), the host's own words hold them [DESIGN].
     std::function<std::int16_t*()> called_in;
     std::function<std::uint32_t*()> callin_frame;
+    // The running frame's copy of DGROUP:0x9316 (WaveGlobals::last_ship), the original's one word: the
+    // rest of the frame moves, draws and counts the ship that a call-in has built in it.
+    std::function<std::int16_t*()> last_ship;
     std::function<void(const std::string& what, const char* address)> todo;
 };
 CallInLinks& callin_links(World& w);

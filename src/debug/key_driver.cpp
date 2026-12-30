@@ -13,7 +13,6 @@ namespace is::debug {
 namespace {
 
 // A tap and the chord let go before the shortest time to the next act, so that no two acts mix.
-constexpr std::uint32_t kTapMs = 50;
 constexpr std::uint32_t kShortestActMs = 60, kActSpreadMs = 350;
 constexpr std::uint32_t kPeriodMs = 2000;  // outside a wave
 
@@ -48,17 +47,7 @@ constexpr std::uint32_t kFlightShare = 40, kFireShare = 55, kTapShare = 88, kCtr
 
 }  // namespace
 
-void KeyDriver::Hand::tap(std::uint16_t vk) {
-    key(vk, true);
-    key(vk, false, kTapMs);
-}
-
-std::uint32_t KeyDriver::draw(std::uint32_t below) {
-    random_ = random_ * 1103515245u + 12345u;
-    return below == 0 ? 0 : (random_ >> 16 & 0x7fffu) % below;
-}
-
-void KeyDriver::toggle(std::uint16_t vk, Hand& hand) {
+void KeyDriver::toggle(std::uint16_t vk, DriverHand& hand) {
     const auto held = std::find(held_.begin(), held_.end(), vk);
     const bool press = held == held_.end();
     if (press) held_.push_back(vk);
@@ -67,7 +56,7 @@ void KeyDriver::toggle(std::uint16_t vk, Hand& hand) {
 }
 
 void KeyDriver::step(const StateView& view, std::vector<Event>& out) {
-    Hand hand(view.tick, out);
+    DriverHand hand(view.tick, out);
     if (view.state != state_ || view.navigation != navigation_) {
         state_ = view.state;
         navigation_ = view.navigation;
@@ -86,7 +75,7 @@ void KeyDriver::step(const StateView& view, std::vector<Event>& out) {
     next_ = view.tick + wait;
 }
 
-std::uint32_t KeyDriver::choose_in_navigation(const StateView& view, Hand& hand) {
+std::uint32_t KeyDriver::choose_in_navigation(const StateView& view, DriverHand& hand) {
     const std::uint32_t in_state = view.tick - state_since_;
     if (in_state < kNavigationMs) return kNavigationMs - in_state;
     ControlAct act;
@@ -97,16 +86,16 @@ std::uint32_t KeyDriver::choose_in_navigation(const StateView& view, Hand& hand)
         hand.act(NavigationEvent{act});
         return kPeriodMs - kRowToButtonMs;
     }
-    if (view.navigation_rows <= 0) return kPeriodMs;  // nothing to choose yet
+    if (view.navigation_list.empty()) return kPeriodMs;  // nothing to choose yet
     act.kind = ControlAct::Kind::kRow;
     act.id = kDirectoryList;
-    act.number = static_cast<int>(draw(static_cast<std::uint32_t>(view.navigation_rows)));
+    act.number = static_cast<int>(random_.below(static_cast<std::uint32_t>(view.navigation_list.size())));
     hand.act(NavigationEvent{act});
     row_chosen_ = true;
     return kRowToButtonMs;
 }
 
-std::uint32_t KeyDriver::leave_state(const StateView& view, Hand& hand) {
+std::uint32_t KeyDriver::leave_state(const StateView& view, DriverHand& hand) {
     if (view.state == shell::kHelp) return kPeriodMs;
     const std::uint32_t in_state = view.tick - state_since_;
     const std::uint32_t patience = view.state == shell::kIntro ? kIntroMs : kScreenMs;
@@ -116,31 +105,31 @@ std::uint32_t KeyDriver::leave_state(const StateView& view, Hand& hand) {
     return kPeriodMs;
 }
 
-std::uint32_t KeyDriver::play_wave(std::uint32_t in_state, Hand& hand) {
+std::uint32_t KeyDriver::play_wave(std::uint32_t in_state, DriverHand& hand) {
     if (in_state < kWaveQuietMs) return kWaveQuietMs - in_state;
-    const std::uint32_t wait = kShortestActMs + draw(kActSpreadMs);
+    const std::uint32_t wait = kShortestActMs + random_.below(kActSpreadMs);
     if (in_state < kWaveStartMs) {
         hand.tap(kKeyDelete);
         return wait;
     }
-    const std::uint32_t kind = draw(100);
+    const std::uint32_t kind = random_.below(100);
     if (kind < kFlightShare) {
-        toggle(kFlightKeys[draw(kFlightKeys.size())], hand);
+        toggle(kFlightKeys[random_.below(kFlightKeys.size())], hand);
     } else if (kind < kFireShare) {
         toggle(kKeySpace, hand);
     } else if (kind < kTapShare) {
-        hand.tap(kTapKeys[draw(kTapKeys.size())]);
+        hand.tap(kTapKeys[random_.below(kTapKeys.size())]);
     } else if (kind < kCtrlShare) {
-        hand.act(KeyMessageEvent{kCtrlKeys[draw(kCtrlKeys.size())], false});
+        hand.ctrl(kCtrlKeys[random_.below(kCtrlKeys.size())]);
     } else if (kind < kAltShare) {
-        hand.act(KeyMessageEvent{kAltKeys[draw(kAltKeys.size())], true});
+        hand.alt(kAltKeys[random_.below(kAltKeys.size())]);
     } else if (in_state >= kDestructMs) {
         hand.key(kKeyCtrl, true);
         hand.key(kKeyAlt, true, 1);
         hand.key('X', true, 2);
-        hand.key('X', false, kTapMs);
-        hand.key(kKeyAlt, false, kTapMs + 1);
-        hand.key(kKeyCtrl, false, kTapMs + 2);
+        hand.key('X', false, DriverHand::kTapMs);
+        hand.key(kKeyAlt, false, DriverHand::kTapMs + 1);
+        hand.key(kKeyCtrl, false, DriverHand::kTapMs + 2);
     }
     return wait;
 }

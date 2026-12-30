@@ -1,0 +1,28 @@
+open-space script 1
+# A wave that the load gives no defenders gets none from the briefing's count either (src/world/defenders.h
+# launch_defenders). With one or two icons left the briefing can raise the count above the records that the
+# load has made; the first launch comes ten seconds after it. The start tick is one whose second wave is such
+# a wave; when the game's rules change it needs another (tests/debug_run_test.cmake looks for the log's line).
+set tick 14100
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer dialog 267 with press 1
++0 answer dialog 321 with press 1
++3000 tap esc
++5000 tap esc
++2000 navigate row 101 3
++300 navigate press 1
++5000 tap esc
+# Command mode, for the pilot to leave by the gate.
++0 answer box command-mode-f12 with yes
++500 tap f12
++500 tap e
++15000 tap esc
++3000 navigate row 101 0
++300 navigate press 1
++500 tap esc
++20000 check state is 1
++0 check wave is 2
++0 end

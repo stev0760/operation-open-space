@@ -464,8 +464,13 @@ public:
         todo("seg12:0x2556 and seg7:0x13b2 for the call-in without the drawing side", "seg7:0x13b2");
     }
     void build_roster(int mode) override {
-        if (callin_links(w_).build_roster) return callin_links(w_).build_roster(mode);
-        todo("seg14:0x0(mode) for the call-in unbound", "seg14:0x0");
+        const CallInLinks& links = callin_links(w_);
+        if (!links.build_roster) return todo("seg14:0x0(mode) for the call-in unbound", "seg14:0x0");
+        links.build_roster(mode);
+        // seg14:0x0 stores DGROUP:0x9316 [BYTES seg14:0xa23], and what comes after it in the frame reads
+        // the new value: the ship loop's bound at every pass, the pool counts [BYTES seg13:0xcfc seg13:0x3a-0x48].
+        if (links.last_ship)
+            if (std::int16_t* const of_frame = links.last_ship()) *of_frame = w_.last_ship;
     }
     void info_paint_now() override {
         if (callin_links(w_).info_paint_now) return callin_links(w_).info_paint_now();

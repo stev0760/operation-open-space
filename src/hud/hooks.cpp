@@ -78,7 +78,7 @@ void refresh_player_design() {
         screen.design.shp = *shp;
         screen.design.body = *body;
     } catch (const std::exception& x) {
-        app::log(std::string("hud: the player's design: ") + x.what());
+        app::log_caught(std::string("hud: the player's design: ") + x.what());
     }
 }
 
@@ -153,7 +153,7 @@ void ensure_loaded() {
     std::string why;
     if (!screen.canvas->load(&why)) {
         screen.load_failed = true;
-        app::log("hud: the HUD bitmaps did not load: " + why);
+        app::log_caught("hud: the HUD bitmaps did not load: " + why);
         return;
     }
     screen.hud->loaded();
@@ -249,7 +249,8 @@ void bind_pilot_hud() {
             const assets::Ships ships = g.store->ships(world::program_ship_dir());
             if (n < 0 || n >= static_cast<int>(ships.ships.records.size())) return {};  // [DESIGN ADR 0016 decision 2]
             return ships.ships.records[static_cast<std::size_t>(n)].name;
-        } catch (const std::exception&) {
+        } catch (const std::exception& x) {
+            app::log_caught(std::string("hud: a design's name: ") + x.what());
             return {};
         }
     };

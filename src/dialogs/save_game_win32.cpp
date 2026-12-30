@@ -136,7 +136,7 @@ private:
             if (!g.store) return nullptr;
             ships_ = std::make_unique<assets::Ships>(g.store->ships(ship_dir()));
         } catch (const std::exception& x) {
-            app::log(std::string("save: MASTER.SHP: ") + x.what());
+            app::log_caught(std::string("save: MASTER.SHP: ") + x.what());
         }
         return ships_.get();
     }

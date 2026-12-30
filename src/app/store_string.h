@@ -18,7 +18,7 @@ inline std::string store_string(int id, const char* log_prefix = "") {
         if (g.store)
             if (auto s = g.store->find_string(static_cast<std::uint16_t>(id))) return *s;
     } catch (const std::exception& x) {
-        log(std::string(log_prefix) + "string " + std::to_string(id) + ": " + x.what());
+        log_caught(std::string(log_prefix) + "string " + std::to_string(id) + ": " + x.what());
     }
     return {};
 }
@@ -41,7 +41,7 @@ inline std::string exe_string(int id) {
             if (auto s = fmt::load_string(g.store->module(assets::kMainProgram), static_cast<std::uint16_t>(id)))
                 return *s;
     } catch (const std::exception& x) {
-        log("INSPACE.EXE string " + std::to_string(id) + ": " + x.what());
+        log_caught("INSPACE.EXE string " + std::to_string(id) + ": " + x.what());
     }
     return {};
 }

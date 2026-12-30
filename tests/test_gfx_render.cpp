@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <set>
+#include <utility>
 
 #include "assets/asset_store.h"
 #include "doctest.h"
@@ -129,6 +130,17 @@ TEST_CASE("gfx render: an index surface is top-down with DIB rows") {
     CHECK(t.at(4, 2) == 9);
     CHECK(s.empty());  // NOLINT(bugprone-use-after-move): the test shows that the moved-from surface is empty
     CHECK_THROWS(Surface::index8(0, 3));
+}
+
+TEST_CASE("gfx render: an image without area has one pixel, as CreateCompatibleBitmap's") {
+    Gfx g(nullptr);
+    for (const auto& [w, h] : {std::pair{152, 0}, std::pair{0, 27}, std::pair{0, 0}, std::pair{152, -85}}) {
+        const ImagePtr image = g.create_image(w, h);
+        REQUIRE(image);
+        CHECK(image->width() == 1);
+        CHECK(image->height() == 1);
+    }
+    CHECK(g.create_image(152, 1)->width() == 152);
 }
 
 TEST_CASE("gfx render: the fixed index table keeps the statics and has 256 distinct colours") {

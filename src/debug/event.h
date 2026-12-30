@@ -82,6 +82,7 @@ struct ControlAct {
     enum class Kind : std::uint8_t {
         kPress,   // a push button: WM_COMMAND with the control's id
         kRow,     // a list or combo box: row `number`, then the notice of the new choice
+        kAny,     // the same, counted round the list: a list without rows stays as it is
         kText,    // a list or combo box: the first row that starts with `text`, then the notice
         kDouble,  // a list box: the notice of a double click
         kCheck,   // a check box or radio button: `number` 0 or 1, then its WM_COMMAND

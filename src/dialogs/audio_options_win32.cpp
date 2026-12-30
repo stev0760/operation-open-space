@@ -57,7 +57,7 @@ int OptionsDialogBase::run_modal() {
         // DS_NOFAILCREATE: SS_ICON 591 names icon 246, which ENG_LANG.DLL lacks [DESIGN].
         t = env_.store->dialog_template(template_, {}, DS_NOFAILCREATE);
     } catch (const std::exception& x) {
-        if (env_.todo) env_.todo(std::string("dialog template: ") + x.what(), "ISPACE.DLL seg9:0x15a8");
+        log_exception(std::string("dialog template (ISPACE.DLL seg9:0x15a8): ") + x.what());
         return -1;
     }
     modal_ = true;

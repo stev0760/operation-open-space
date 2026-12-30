@@ -57,7 +57,8 @@ if(WIN32)
       "-DIS_INPUTS=${CMAKE_CURRENT_SOURCE_DIR}/debug" "-DIS_WORK=${CMAKE_BINARY_DIR}/debug-run")
   if(IS_PYTHON)
     list(APPEND _debug_run_args "-DIS_PYTHON=${IS_PYTHON}"
-         "-DIS_COMPARE=${CMAKE_SOURCE_DIR}/tools/debug/compare_state_logs.py")
+         "-DIS_COMPARE=${CMAKE_SOURCE_DIR}/tools/debug/compare_state_logs.py"
+         "-DIS_SOAK_LOG=${CMAKE_SOURCE_DIR}/tools/debug/soak_log.py")
   endif()
   if(CMAKE_CROSSCOMPILING AND CMAKE_CROSSCOMPILING_EMULATOR)
     list(APPEND _debug_run_args "-DIS_WINE=${CMAKE_CROSSCOMPILING_EMULATOR}"

@@ -1,0 +1,23 @@
+open-space script 1
+# Five minutes of the driver that plays whole games by the ship's own controls (src/debug/game_driver.h,
+# action_wave.h): keys held down, or the stick where the INI has a joystick, as debug_run_test.cmake gives it one.
+# The answers are the script's part, as in strategy.txt.
+set tick 1000
+set date 2001-01-03 12:30:00
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer box command-mode-f12 always with yes
++0 answer dialog 267 always with press 1
++0 answer dialog 321 always with press 1
++0 answer dialog 589 always with press 1
++0 answer dialog 693 always with press 333
++0 answer dialog 244 always with press 1
++0 answer dialog 167 always with press 1; press 333
++0 answer dialog 194 always with any 101 4; press 105; any 101 9; press 105; press 1
++0 answer dialog 100 always with press 1
+
++0 driver action 20
++300000 check frames above 5000
++0 end

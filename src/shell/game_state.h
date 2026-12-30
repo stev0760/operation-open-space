@@ -27,6 +27,8 @@ enum StateId : int {
     kEnding = 9,      // game-completion ending
 };
 constexpr int kStateCount = 10;
+// The wave, or a screen that it goes on after: the ambulance's visit and the help window.
+constexpr bool within_a_wave(int state) { return state == kWave || state == kAmbulance || state == kHelp; }
 
 // Window message numbers that the state handlers test; Win16 and Win32 share them.
 constexpr std::uint32_t kWmKeyDown = 0x100;

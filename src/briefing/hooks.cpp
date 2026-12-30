@@ -68,7 +68,7 @@ public:
                     return std::vector<std::uint8_t>(m.data(*r), m.data(*r) + m.size(*r));
             }
         } catch (const std::exception& x) {
-            app::log("#5000 " + std::to_string(id) + ": " + x.what());
+            app::log_caught("#5000 " + std::to_string(id) + ": " + x.what());
         }
         app::log("#5000 " + std::to_string(id) + " missing");
         return {};
@@ -102,7 +102,7 @@ gfx::ImagePtr icon_cells(int slots, int b) {
     try {
         img = g.gfx->create_image((s + o) * slots + o, s + 2 * o);
     } catch (const std::exception& x) {
-        app::log(std::string("icon cells: ") + x.what());
+        app::log_caught(std::string("icon cells: ") + x.what());
         return {};
     }
     PatBlt(gfx::surface_dc(*img), 0, 0, (s + o) * slots + o, s + 2 * o, BLACKNESS);

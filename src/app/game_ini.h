@@ -36,7 +36,7 @@ inline void save_ini() {
     try {
         if (g.ini) g.ini->save();
     } catch (const std::exception& x) {
-        log(std::string("INSPACE.INI: ") + x.what());
+        log_caught(std::string("INSPACE.INI: ") + x.what());
     }
 }
 // Sets an [Inner Space] number and writes the file back.

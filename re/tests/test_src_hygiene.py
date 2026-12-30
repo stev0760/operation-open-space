@@ -929,6 +929,67 @@ def test_the_system_is_asked_through_the_doors():
           "the system asked past the doors; go through App::doors (src/base/doors.h)")
 
 
+# ---- exceptions: one that the program goes on from ends a debug run
+
+CATCH = re.compile(r"\bcatch\s*\([^)]*\)\s*\{")
+# What a block may do with it: tell the debug run (app.h log_caught, caught_exception and the `caught` of the
+# hosts), hand it on, or end the run itself.
+CATCH_TELLS = re.compile(r"\b(?:log_caught|log_caught_once|caught_exception|caught|log_exception|failed|throw|stop|guard_todo|"
+                         r"guard_todo_site)\b")
+_START_UP = "the program does not start, or looks in the next place"
+_TOLD_BY_TODO = "a picture that does not load is told as an unported path is, which the soak's report lists"
+_TOLD_BY_CALLER = "the caller tells it"
+CATCHES_ALLOWED: dict[tuple[str, str], str] = {
+    ("src/app/main.cpp", "return std::nullopt;"): _START_UP,
+    ("src/app/main.cpp", "usage_box(std::string( ) + x.what()); return"): _START_UP,
+    ("src/app/startup.cpp", "if (why) *why = x.what(); return false;"): _START_UP,
+    ("src/briefing/gdi_canvas.cpp", "strip_.reset();"): "the intro loads the same strip first and tells it",
+    ("src/desk/gdi_desk.cpp", "todo_(std::string( ) + e.what(), );"): _TOLD_BY_TODO,
+    ("src/desk/scene_gdi.cpp", "if (todo) todo(std::string( ) + e.what(), );"): _TOLD_BY_TODO,
+    ("src/help/hooks.cpp", "fail(name + + e.what()); return false;"): "the manual's file may lack, and the log says so",
+    ("src/hud/gdi_canvas_win32.cpp", "if (why) *why = x.what(); return false;"): _TOLD_BY_CALLER,
+    ("src/install/install_win32.cpp", "close_progress(c); c.log(std::string( ) + x."): "the installer runs without a script",
+    ("src/intro/gdi_canvas.cpp", "fail( , x);"): "its log is app.h's log_caught (src/app/main.cpp)",
+}
+
+
+def quiet_catches(texts: dict[str, str]) -> list[tuple[str, int, str]]:
+    """(file, line, start of the body) of every catch in the Win32 layer from which the program goes on without a word
+    to a debug run, and without a comment "Ignored:" that says why. `texts` holds the files whole."""
+    found = []
+    for name, text in texts.items():
+        if not WIN32_LAYER.search(name):
+            continue
+        code, lines = code_only(text), text.split("\n")
+        for m in CATCH.finditer(code):
+            depth, end = 1, m.end()
+            while depth and end < len(code):
+                depth += {"{": 1, "}": -1}.get(code[end], 0)
+                end += 1
+            first, last = code.count("\n", 0, m.start()), code.count("\n", 0, end)
+            body = " ".join(code[m.end():end - 1].split())
+            if CATCH_TELLS.search(body) or any("// Ignored:" in line for line in lines[first:last + 1]):
+                continue
+            found.append((name, first + 1, body[:44].rstrip()))
+    return found
+
+
+def test_the_catch_scan_tells_a_quiet_block_from_one_that_tells():
+    text = ("void f() {\n    try { g(); } catch (const std::exception& x) {\n        log(x.what());\n    }\n"
+            "    try { g(); } catch (const std::exception& x) {\n        app::log_caught(x.what());\n    }\n"
+            "    try { g(); } catch (...) {\n        // Ignored: a line of the log alone.\n    }\n"
+            "    try { g(); } catch (const Fault&) { throw; }\n}\n")
+    assert quiet_catches({"src/hud/hooks.cpp": text}) == [("src/hud/hooks.cpp", 2, "log(x.what());")]
+    assert quiet_catches({"src/hud/activity.cpp": text}) == []  # logic, which knows no debug run
+
+
+def test_an_exception_that_the_program_goes_on_from_ends_a_debug_run():
+    """A soak sees how a run ends: a catch that only logs would hide the fault from it (docs/debug-mode.md)."""
+    files = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in code_files() if name.startswith("src/")}
+    check(quiet_catches(files), CATCHES_ALLOWED,
+          "a catch of the Win32 layer that no debug run hears of; call app.h log_caught, or say why with \"Ignored:\"")
+
+
 # ---- state: a variable with static storage has an owner (CLAUDE.md, "State has an owner")
 
 # The types that remember only which log line was said (src/base/guard.h, src/app/todo_once.h). A
@@ -1243,6 +1304,7 @@ FIRST_CALLS_ALLOWED: dict[tuple[str, str], str] = {
     **_names("the answer decides a log line and nothing else", {
         "src/app/main.cpp": "first",
         "src/app/startup.cpp": "first",
+        "src/app/wndproc.cpp": "first",
         "src/desk/main_ship.cpp": "first",
         "src/nav/nav_win32.cpp": "first",
         "src/world/ambulance.cpp": "first",

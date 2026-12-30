@@ -117,6 +117,7 @@ TEST_CASE("debug script: the first line alone is a script, with every setting at
     CHECK_FALSE(h.seed);
     CHECK_FALSE(h.tree);
     CHECK(h.unanswered == Unanswered::kLeast);
+    CHECK_FALSE(h.invariants);
     // The end stands a minute behind the check for a hang.
     REQUIRE(r.script->events.size() == 1);
     CHECK(std::holds_alternative<EndEvent>(r.script->events[0].what));
@@ -146,9 +147,11 @@ TEST_CASE("debug script: every setting takes its value and its bounds") {
     const ScriptHeader h = parsed(
                                "set unanswered stop\nset tree D \"a \\\"b\\\" \\\\ \xc3\xa4\"\nset seed 0Fe\n"
                                "set stuck 1000\nset frames 4294967295\nset limit 0x10\nset screen 640 4320\n"
-                               "set date 2096-02-29 23:59:58\nset tick 0xffffffff\n")
+                               "set date 2096-02-29 23:59:58\nset tick 0xffffffff\nset invariants on\n")
                                .header;
     CHECK(h.unanswered == Unanswered::kStop);
+    CHECK(h.invariants);
+    CHECK_FALSE(parsed("set invariants off\n").header.invariants);
     REQUIRE(h.tree);
     CHECK(h.tree->letter == 'D');
     CHECK(h.tree->directory == "a \"b\" \\ \xc3\xa4");
@@ -238,6 +241,8 @@ TEST_CASE("debug script: the acts on a window's controls") {
     CHECK(act("double 107").kind == ControlAct::Kind::kDouble);
     CHECK(act("row 101 65535").kind == ControlAct::Kind::kRow);
     CHECK(act("row 101 65535").number == 65535);
+    CHECK(act("any 101 65535").kind == ControlAct::Kind::kAny);
+    CHECK(act("any 101 65535").number == 65535);
     CHECK(act("slide 7 40").kind == ControlAct::Kind::kSlide);
     CHECK(act("slide 7 40").number == 40);
     CHECK(act("check 8 on").kind == ControlAct::Kind::kCheck);
@@ -413,6 +418,7 @@ TEST_CASE("debug script: the faults of numbers") {
     CHECK(fault("+0 joystick 65536 0 0") == "line 2: x is outside 0 ... 65535: 65536");
     CHECK(fault("+0 navigate press 0") == "line 2: the control's number is outside 1 ... 65535: 0");
     CHECK(fault("+0 navigate row 1 65536") == "line 2: the row is outside 0 ... 65535: 65536");
+    CHECK(fault("+0 navigate any 1 65536") == "line 2: the row is outside 0 ... 65535: 65536");
     CHECK(fault("+0 answer dialog 0 with press 1") == "line 2: the dialog's number is outside 1 ... 65535: 0");
     CHECK(fault("+0 answer popup p with 0") == "line 2: the command is outside 1 ... 65535: 0");
 }
@@ -447,6 +453,8 @@ TEST_CASE("debug script: the faults of the settings") {
         CHECK(fault("set tree " + std::string(drive) + " \"tree\"") == "line 2: the drive is not a letter from C to Z");
     CHECK(fault("set tree T tree") == "line 2: the directory is missing");
     CHECK(fault("set unanswered never") == "line 2: \"never\" is not one of least, stop");
+    CHECK(fault("set invariants 1") == "line 2: \"1\" is not one of on, off");
+    CHECK(fault("set invariants") == "line 2: the word \"on\" or \"off\" is missing");
 }
 
 TEST_CASE("debug script: the faults of the stamped lines") {
@@ -496,7 +504,7 @@ TEST_CASE("debug script: the faults of the stamped lines") {
     CHECK(fault("+0 focus back") == "line 2: \"back\" is not one of away, here");
     CHECK(fault("+0 navigate") == "line 2: the act is missing");
     CHECK(fault("+0 navigate click 1") ==
-          "line 2: \"click\" is not one of press, row, text, double, check, write, slide");
+          "line 2: \"click\" is not one of press, row, any, text, double, check, write, slide");
     CHECK(fault("+0 navigate check 1 yes") == "line 2: \"yes\" is not one of on, off");
     CHECK(fault("+0 navigate write 1 x") == "line 2: the text is missing");
     CHECK(fault("+0 navigate press 1; press 2") == "line 2: \";\" follows the end of the line");

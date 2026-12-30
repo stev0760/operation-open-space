@@ -1,0 +1,32 @@
+open-space script 1
+# Ten minutes of the strategy driver (src/debug/game_driver.h), which plays whole games in Command
+# mode: from the intro through Navigation and the briefing into the waves, and from a game's end into the
+# next. The answers are the script's part: the dialogs that the driver's way opens. No check follows the
+# driver, as what it reaches changes with the game's rules; a screen that it cannot leave ends the run.
+set tick 1000
+set date 2001-01-03 12:30:00
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
+# Command mode, asked by New Game and by F12.
++0 answer box command-mode always with yes
++0 answer box command-mode-f12 always with yes
+# Esc in the intro: a new game, with everything as it is.
++0 answer dialog 267 always with press 1
++0 answer dialog 321 always with press 1
+# Esc in a wave: the game is dropped.
++0 answer dialog 244 always with press 1
+# The ambulance: two purchases, then its sale, where the same goes on.
++0 answer dialog 194 always with any 101 4; press 105; any 101 9; press 105; press 195; press 1
++0 answer dialog 378 always with any 101 1; press 105; press 1
+# The options, now and then in a wave, and Save.. of the menu, whose box refuses a game without a name.
++0 answer dialog 100 always with press 1
++0 answer dialog 167 always with press 1; press 333
+# The title's own keys: the new demo and the order form.
++0 answer dialog 589 always with press 1
++0 answer dialog 693 always with press 333
+
++0 driver strategy 28
++600000 check frames above 10000
++0 end

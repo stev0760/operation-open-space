@@ -84,6 +84,13 @@ def test_another_kind_of_line(run, at, text):
     assert run(RUN, with_line(at, text)) == (1, f"different at line {at}\n  A: {RUN[at - 1]}\n  B: {text}\n")
 
 
+def test_an_invariant_that_did_not_hold(run):
+    broken = [*RUN[:7], "b ship-systems 1081 3 14 2", "e broken 1081 3"]
+    assert run(broken, broken) == (0, "equal: 3 frames, 0 waves\n")
+    other = [*broken[:7], "b roster-size 1081 3 -1 -1", broken[8]]
+    assert run(broken, other) == (1, f"different at line 8\n  A: {broken[7]}\n  B: {other[7]}\n")
+
+
 def test_a_missing_line(run):
     code, out = run(RUN, [*RUN[:4], *RUN[5:]])
     assert (code, out.splitlines()[0]) == (1, "different at frame 2, tick 1054: frame, tick, state, parts random, objects, ships")
@@ -132,6 +139,7 @@ HEAD = f"{MAGIC}\n{PARTS}\n".encode("ascii")
     (HEAD + b"f -1 1027 1 00000001 00000002 00000003\n", "3: not a state log line"),
     (HEAD + b"f " + b"9" * 4000 + b" 1 1 00000001 00000002 00000003\n", "3: not a state log line"),
     (HEAD + b"s 1 2\n", "3: not a state log line"),
+    (HEAD + b"b ship-systems 1 2 14\n", "3: not a state log line"),
     (HEAD + b"w 1 2 3 seconds 00000001 00000002 00000003\n", "3: not a state log line"),
     (HEAD + b"e ended 1 2\ns 1 0 1\n", "4: a line follows the end of the run"),
     (HEAD + b"s 1 0 1\n" + b"f" * 10_000_000 + b"\n", "4: the line is longer than 4096 bytes"),

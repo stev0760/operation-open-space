@@ -178,6 +178,7 @@ struct App {
     // edition check seg10:0x885e left (run_edition_check).
     shell::Edition edition;
 
+    std::optional<shell::Rect> shown_rect;  // the main window's, when it had a size other than an icon's last
     bool one_shot = false;       // DGROUP:0x1c: the first WM_TIMER is the one-shot
     bool timer_seen = false;     // DGROUP:0x1e: set by the one-shot
     bool idle_allowed = false;   // DGROUP:0x8f66: set by the 0x9d0 handler
@@ -281,8 +282,13 @@ void child_moved();
 void paint_follows(HWND window, UINT msg, WPARAM wparam, LPARAM lparam);
 // Whether the WM_PAINT in hand is to do its work, which begins now; else it shows the picture again.
 bool begins_paint(HWND window);
-// An exception that a window procedure caught and logged is the end of a debug run.
+// An exception that was caught and logged is the end of a debug run, which would else go on without a
+// part of the program and end well. A player's run goes on.
 void caught_exception(const std::string& what);
+// The same with its line of the log: for a catch behind which the program goes on.
+void log_caught(const std::string& what);
+// The same for a place that every frame or every message can reach: the line is written once for each text.
+void log_caught_once(const std::string& what);
 
 // What the play mode turns (play_mode.cpp).
 // seg2:0x16a2: the menu bar of the mode, MENU 102 with the Strategy popup while DGROUP:0x9134 is not

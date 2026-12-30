@@ -68,7 +68,7 @@ gfx::ImagePtr weapon_sheet(const WeaponTable& t, int wpn, const WeaponPicture& p
                  (im ? std::to_string(im->width()) + " x " + std::to_string(im->height()) : std::string("none")) +
                  " (the HUD's seg10:0x533a)");
     } catch (const std::exception& x) {
-        app::log("hud: weapon sheet " + std::to_string(id) + ": " + x.what());
+        app::log_caught("hud: weapon sheet " + std::to_string(id) + ": " + x.what());
     }
     return im;
 }
@@ -101,14 +101,14 @@ void weapon_picture_refresh() {
                 try {
                     screen.canvas->set_image(Img::kWeapon, g.gfx->load_graphic(p.graphic, 0, -1));
                 } catch (const std::exception& x) {
-                    app::log("hud: weapon picture " + std::to_string(p.graphic) + ": " + x.what());
+                    app::log_caught("hud: weapon picture " + std::to_string(p.graphic) + ": " + x.what());
                 }
             } else if (p.kind == WeaponPicture::Kind::kComposed && g.gfx) {
                 if (p.overlay != 0) {  // seg10:0x6c02(G, 0, -1); a failed load leaves G = 0
                     try {
                         screen.canvas->set_image(Img::kWeaponOverlay, g.gfx->load_graphic(p.overlay, 0, -1));
                     } catch (const std::exception& x) {
-                        app::log("hud: weapon overlay " + std::to_string(p.overlay) + ": " + x.what());
+                        app::log_caught("hud: weapon overlay " + std::to_string(p.overlay) + ": " + x.what());
                     }
                 }
                 screen.canvas->set_image(Img::kWeaponSheet, weapon_sheet(table, wpn, p, wd.size));

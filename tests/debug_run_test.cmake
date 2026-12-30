@@ -2,13 +2,17 @@
 #
 #   cmake -DIS_PROGRAM=<inspace.exe> -DIS_ORIGINAL_DIR=<the game's files> -DIS_INPUTS=<tests/debug>
 #         -DIS_WORK=<a directory of the test's own> [-DIS_WINE=<wine> -DIS_PREFIX=<Wine prefix>]
-#         [-DIS_PYTHON=<python3> -DIS_COMPARE=<compare_state_logs.py>] -P tests/debug_run_test.cmake
+#         [-DIS_PYTHON=<python3> -DIS_COMPARE=<compare_state_logs.py> -DIS_SOAK_LOG=<soak_log.py>]
+#         -P tests/debug_run_test.cmake
 #
 # The program plays tests/debug/session.txt twice, each time in a directory of its own with fresh copies
 # of the inputs (a run changes its INI and leaves saves), and then the record of the first run. The three
-# state logs must be the same: the World's digest at every frame and at every wave's end. After them come
-# short runs that must not end well, each with its exit code and a piece of its last line. A pass deletes
-# what the runs wrote; after a failure it stays in IS_WORK. Without the game's files the test is skipped.
+# state logs must be the same: the World's digest at every frame and at every wave's end. The same with
+# tests/debug/strategy.txt and action.txt, ten and five minutes of the drivers that play whole games; in
+# their logs the soak's reader must find what it counts. All check the World's invariants at every frame.
+# After them come the scripts that each pin one fault of the game, and short runs that must not end well,
+# each with its exit code and a piece of its last line. A pass deletes what the runs wrote; after a failure
+# it stays in IS_WORK. Without the game's files the test is skipped.
 cmake_minimum_required(VERSION 3.20)
 
 if(NOT EXISTS "${IS_ORIGINAL_DIR}/INSPACE.EXE")
@@ -54,6 +58,43 @@ function(play run script)
   endif()
 endfunction()
 
+# Fails when no line of the log of `run` matches `pattern`: the game's rules have changed, and the script no
+# longer reaches what it is for.
+function(expect_line run pattern)
+  file(STRINGS "${IS_WORK}/${run}/run.log" _lines REGEX "${pattern}")
+  if(NOT _lines)
+    message(FATAL_ERROR "The run ${run} ended well, but its log has no line \"${pattern}\": the script needs another "
+                        "start tick, as its comment says.")
+  endif()
+endfunction()
+
+# Fails when the soak does not find in the log of `run`, which plays whole waves, what it counts there: a line
+# that it goes by has other words now.
+function(expect_read run)
+  if(NOT IS_PYTHON)
+    return()
+  endif()
+  execute_process(COMMAND "${IS_PYTHON}" -I "${IS_SOAK_LOG}" "${IS_WORK}/${run}/run.log"
+                  RESULT_VARIABLE _code OUTPUT_VARIABLE _facts ERROR_VARIABLE _facts)
+  if(NOT _code EQUAL 0)
+    message(FATAL_ERROR "The log of ${run} is not read: ${_facts}")
+  endif()
+  string(JSON _outcome GET "${_facts}" result 0)
+  string(JSON _edition TYPE "${_facts}" edition)
+  string(JSON _waves GET "${_facts}" waves)
+  string(JSON _games GET "${_facts}" games)
+  string(JSON _captured GET "${_facts}" captured)
+  string(JSON _unknown ERROR_VARIABLE _none TYPE "${_facts}" kinds "?")
+  string(JSON _asked ERROR_VARIABLE _missing GET "${_facts}" questions "dialog 321")
+  string(JSON _states GET "${_facts}" states)
+  string(REGEX REPLACE "[^0-9]+" "," _states "${_states}")
+  message(STATUS "${run} as the soak reads it: ${_waves} waves, ${_games} games, ${_captured} icons, states ${_states}")
+  if(NOT _outcome STREQUAL "ended" OR NOT _edition STREQUAL "NUMBER" OR _waves LESS 2 OR _games LESS 1
+     OR _captured LESS 1 OR NOT _none OR _missing OR NOT _states MATCHES ",0,1,2,3,")
+    message(FATAL_ERROR "tools/debug/soak_log.py does not find in the log of ${run} what is there: ${_facts}")
+  endif()
+endfunction()
+
 # Plays the lines `script`, with `ini` as the INI's path in the run's directory; the test fails when the run
 # does not end with `code` and a last line that has `piece` in it. ARGN: more of the command line.
 function(expect_end run code piece script game ini)
@@ -65,9 +106,9 @@ function(expect_end run code piece script game ini)
   endif()
 endfunction()
 
-# Fails when the state log of `run` is not the first run's.
-function(expect_same run)
-  set(_a "${IS_WORK}/first/state.log")
+# Fails when the state log of `run` is not that of `first`.
+function(expect_same first run)
+  set(_a "${IS_WORK}/${first}/state.log")
   set(_b "${IS_WORK}/${run}/state.log")
   if(IS_PYTHON)
     execute_process(COMMAND "${IS_PYTHON}" -I "${IS_COMPARE}" "${_a}" "${_b}"
@@ -76,18 +117,37 @@ function(expect_same run)
     execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${_a}" "${_b}"
                     RESULT_VARIABLE _code OUTPUT_VARIABLE _said ERROR_VARIABLE _said)
   endif()
-  message(STATUS "first and ${run}: ${_said}")
+  message(STATUS "${first} and ${run}: ${_said}")
   if(NOT _code EQUAL 0)
-    message(FATAL_ERROR "The run ${run} is not the first run over again. The logs are in ${IS_WORK}.")
+    message(FATAL_ERROR "The run ${run} is not the run ${first} over again. The logs are in ${IS_WORK}.")
   endif()
 endfunction()
 
 file(REMOVE_RECURSE "${IS_WORK}")
-play(first "${IS_INPUTS}/session.txt")
-play(second "${IS_INPUTS}/session.txt")
-expect_same(second)
-play(replay "${IS_WORK}/first/record.txt")
-expect_same(replay)
+foreach(_run IN ITEMS action action-again action-replay)  # in Action mode, with a joystick
+  file(WRITE "${IS_WORK}/${_run}/INSPACE.INI"
+       "[Inner Space]\nFull=1\nMenu=0\nDrive=T\nPath=\nSoundSystem=3\nMusic=1\nThePlayer=PILOT\nPlayMode=0\nJoyStick=1\n")
+endforeach()
+foreach(_script IN ITEMS session strategy action)
+  play(${_script} "${IS_INPUTS}/${_script}.txt")
+  play(${_script}-again "${IS_INPUTS}/${_script}.txt")
+  expect_same(${_script} ${_script}-again)
+  play(${_script}-replay "${IS_WORK}/${_script}/record.txt")
+  expect_same(${_script} ${_script}-replay)
+endforeach()
+expect_read(strategy)
+expect_read(action)
+
+# ---- the scripts that pin a fault
+file(WRITE "${IS_WORK}/call-in/INSPACE.INI"
+     "[Inner Space]\nFull=1\nMenu=0\nDrive=T\nPath=\nSoundSystem=3\nMusic=1\nThePlayer=PILOT\nComplex=3\nPlayMode=1\n")
+play(call-in "${IS_INPUTS}/call-in.txt")
+expect_line(call-in "seg14:0x0\\([0-9]+\\) wave 2: 5 ships")
+play(no-defenders "${IS_INPUTS}/no-defenders.txt")
+expect_line(no-defenders "a defender launch into a record that the load has not made is refused")
+file(WRITE "${IS_WORK}/minimised/INSPACE.INI"
+     "[Inner Space]\nFull=0\nMenu=0\nDrive=T\nPath=\nThePlayer=PILOT\nPlayMode=1\nStratAsk=11\n")
+play(minimised "${IS_INPUTS}/minimised.txt")
 
 # ---- the ends that are not good (src/debug/result.cpp)
 set(_game "${IS_ORIGINAL_DIR}")
@@ -129,4 +189,16 @@ expect_end(limit 12 "limit after 3000 ms" "set limit 3000\n${_ok}\n+9000 end" "$
 expect_end(bad-script 13 "line 6: \"jump\" is no verb" "${_ok}\n+1000 start\n+0 jump" "${_game}" INSPACE.INI)
 expect_end(closed 15 "closed after" "${_ok}\n+3000 close now\n+3000 end" "${_game}" INSPACE.INI)
 expect_end(unanswered 16 "box regenerate-ini has no answer" "set unanswered stop\n+3000 end" "${_game}" INSPACE.INI)
+
+# A World that breaks an invariant. The game's rules keep them all, so the INI has a PlayMode that New Game's
+# list does not hold: its OK stores -1, as the original's does (src/dialogs/hooks.cpp).
+file(WRITE "${IS_WORK}/broken/INSPACE.INI" "[Inner Space]\nFull=1\nMenu=0\nDrive=T\nPath=\nThePlayer=PILOT\nPlayMode=9\n")
+string(CONCAT _new_game "+0 answer dialog 267 with press 1\n+0 answer box command-mode with yes\n"
+              "+0 answer dialog 321 with press 1\n+3000 tap esc\n+1000 end")
+expect_end(broken 17 "play-mode: DGROUP:0x9134 is -1, outside 0 ... 4" "set invariants on\n${_ok}\n${_new_game}"
+           "${_game}" INSPACE.INI --state-log "${IS_WORK}/broken/state.log")
+file(STRINGS "${IS_WORK}/broken/state.log" _lines REGEX "^[be] ")
+if(NOT _lines MATCHES "^b play-mode [0-9]+ [0-9]+ -1 -1;e broken [0-9]+ [0-9]+$")
+  message(FATAL_ERROR "The state log does not end with the invariant that did not hold: ${_lines}")
+endif()
 file(REMOVE_RECURSE "${IS_WORK}")

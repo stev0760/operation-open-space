@@ -163,7 +163,7 @@ std::vector<std::uint8_t> exe_record(std::uint16_t type, std::uint16_t id, std::
         const std::size_t len = std::min(n, m.size(*r));
         return std::vector<std::uint8_t>(m.data(*r), m.data(*r) + len);
     } catch (const std::exception& x) {
-        log("INSPACE.EXE #" + std::to_string(type) + " " + std::to_string(id) + ": " + x.what());
+        log_caught("INSPACE.EXE #" + std::to_string(type) + " " + std::to_string(id) + ": " + x.what());
         return {};
     }
 }

@@ -63,6 +63,7 @@ namespace {
 
 using app::g;
 using app::log;
+using app::log_caught;
 
 SetupState& setup_state() { return *g.world_module->setup; }
 
@@ -239,7 +240,7 @@ void ship_setup_player_only(World& w) {
             ", fuel " + std::to_string(s.fuel) + ", systems " + std::to_string(s.engine_health) + "/" + std::to_string(s.gun_health) +
             "/" + std::to_string(s.thruster_health) + "/" + std::to_string(s.special_health) + ")");
     } catch (const std::exception& x) {
-        log(std::string("world: ship set-up: ") + x.what());
+        log_caught(std::string("world: ship set-up: ") + x.what());
     }
 }
 
@@ -410,7 +411,7 @@ void build_strip(const World& w) {
     try {
         setup_state().strip = g.gfx->create_image(strip_x(w.strip_slots), 44);  // seg10:0x5b30
     } catch (const std::exception& x) {
-        log(std::string("world: icon strip: ") + x.what());
+        log_caught(std::string("world: icon strip: ") + x.what());
         return;
     }
     HDC dc = gfx::surface_dc(*setup_state().strip);
@@ -615,7 +616,7 @@ public:
             const assets::Ships ships = g.store->ships(app::wave_ship_dir());
             ::is::world::roster_ratings(current(), ships.ships);
         } catch (const std::exception& x) {
-            log(std::string("world: roster ratings: ") + x.what());
+            log_caught(std::string("world: roster ratings: ") + x.what());
         }
     }
 };

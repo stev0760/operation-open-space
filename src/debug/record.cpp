@@ -43,6 +43,7 @@ std::string words_of(const ControlAct& act) {
     case ControlAct::Kind::kPress:
     case ControlAct::Kind::kDouble: return head;
     case ControlAct::Kind::kRow:
+    case ControlAct::Kind::kAny:
     case ControlAct::Kind::kSlide: return head + " " + std::to_string(act.number);
     case ControlAct::Kind::kCheck: return head + " " + word_or_number(kCheckWords, act.number);
     case ControlAct::Kind::kText:
@@ -129,6 +130,7 @@ std::string to_text(const ScriptHeader& header) {
     if (header.seed) text += setting("seed", hex_digits(*header.seed));
     if (header.tree) text += setting("tree", std::string(1, header.tree->letter) + " " + in_quotes(header.tree->directory));
     text += setting("unanswered", word_or_number(kUnansweredWords, header.unanswered));
+    text += setting("invariants", word_or_number(kOnOffWords, header.invariants));
     return text;
 }
 

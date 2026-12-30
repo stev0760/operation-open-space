@@ -61,7 +61,7 @@ void reload_menu() {
         g.menu.reset(LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data())));
     } catch (const std::exception& x) {
         g.menu.reset();
-        log(std::string("menu: ") + x.what());
+        log_caught(std::string("menu: ") + x.what());
     }
     if (g.keys.menu) SetMenu(g.main, g.menu.get());  // [BYTES seg2:0x16f5-0x1701]
     log("menu bar seg2:0x16a2: MENU " + std::to_string(id));

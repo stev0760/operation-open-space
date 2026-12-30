@@ -35,8 +35,9 @@ inline constexpr std::array<Term<std::uint16_t>, 5> kSystemWords = {{{"minimize"
 inline constexpr std::array<Term<bool>, 2> kCloseWords = {{{"ask", true}, {"now", false}}};
 inline constexpr std::array<Term<bool>, 2> kFocusWords = {{{"away", false}, {"here", true}}};
 
-inline constexpr std::array<Term<ControlAct::Kind>, 7> kActWords = {{{"press", ControlAct::Kind::kPress},
+inline constexpr std::array<Term<ControlAct::Kind>, 8> kActWords = {{{"press", ControlAct::Kind::kPress},
                                                                      {"row", ControlAct::Kind::kRow},
+                                                                     {"any", ControlAct::Kind::kAny},
                                                                      {"text", ControlAct::Kind::kText},
                                                                      {"double", ControlAct::Kind::kDouble},
                                                                      {"check", ControlAct::Kind::kCheck},
@@ -66,6 +67,8 @@ inline constexpr std::array<Term<int>, 7> kBoxButtonWords = {
 
 inline constexpr std::array<Term<Unanswered>, 2> kUnansweredWords = {
     {{"least", Unanswered::kLeast}, {"stop", Unanswered::kStop}}};
+// A setting that is on or off (ScriptHeader::invariants).
+inline constexpr std::array<Term<bool>, 2> kOnOffWords = {{{"on", true}, {"off", false}}};
 
 // The value of a word, nothing for one the table does not have.
 template <typename T, std::size_t N>

@@ -6,6 +6,7 @@ open-space script 1
 set tick 1000
 set date 2001-01-03 12:30:00
 set tree T "tree"
+set invariants on
 
 # The second Esc ends the intro, which asks: a new game, with everything as it is.
 +0 answer box regenerate-ini with ok

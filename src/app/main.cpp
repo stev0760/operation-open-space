@@ -141,7 +141,7 @@ platform::UniqueIcon load_game_icon() {
                                                              bytes, TRUE, 0x00030000, 32, 32,
                                                              LR_DEFAULTCOLOR));
     } catch (const std::exception& x) {
-        log(std::string("class icon: ") + x.what());
+        log_caught(std::string("class icon: ") + x.what());
         return {};
     }
 }
@@ -192,7 +192,7 @@ platform::UniqueMenu load_menu(std::uint16_t id) {
         const auto t = g.store->menu_template(id);
         return platform::UniqueMenu(LoadMenuIndirectW(reinterpret_cast<const MENUTEMPLATEW*>(t.data())));
     } catch (const std::exception& x) {
-        log(std::string("menu ") + std::to_string(id) + ": " + x.what());
+        log_caught(std::string("menu ") + std::to_string(id) + ": " + x.what());
         return {};
     }
 }
@@ -205,7 +205,7 @@ platform::UniqueAccelerators load_accelerators() {
         if (a.empty()) return {};
         return platform::UniqueAccelerators(CreateAcceleratorTableW(a.data(), static_cast<int>(a.size())));
     } catch (const std::exception& x) {
-        log(std::string("MainAccel: ") + x.what());
+        log_caught(std::string("MainAccel: ") + x.what());
         return {};
     }
 }
@@ -425,7 +425,7 @@ std::optional<int> open_game_files() {
         g.store = std::make_unique<assets::AssetStore>(g.asset_dir);
         if (!g.keys.language.empty()) g.store->set_language(g.keys.language);
         g.store->language_dll();
-        g.gfx = std::make_unique<gfx::Gfx>(g.store.get());
+        g.gfx = std::make_unique<gfx::Gfx>(g.store.get(), [](const std::string& what) { log_caught_once(what); });
     } catch (const std::exception& x) {
         usage_box(std::string("Game files: ") + x.what());
         return 2;
@@ -611,7 +611,7 @@ std::wstring lang_string(std::uint16_t id) {
         if (g.store)
             if (auto s = g.store->find_string(id)) return widen(*s);
     } catch (const std::exception& x) {
-        log("string " + std::to_string(id) + ": " + x.what());
+        log_caught("string " + std::to_string(id) + ": " + x.what());
     }
     return {};
 }
@@ -813,7 +813,7 @@ public:
                     return std::vector<std::uint8_t>(m.data(*r), m.data(*r) + m.size(*r));
             }
         } catch (const std::exception& x) {
-            log("resource " + std::to_string(type) + " " + std::to_string(id) + ": " + x.what());
+            log_caught("resource " + std::to_string(type) + " " + std::to_string(id) + ": " + x.what());
         }
         return {};
     }
@@ -835,7 +835,7 @@ bool IntroHost::calibrate_step(Tick now) {
         g.ini->set_int(settings::kGameSection, "Calibrate", shell::kCalibrate);
         g.ini->save();
     } catch (const std::exception& x) {
-        log(std::string("INSPACE.INI: ") + x.what());
+        log_caught(std::string("INSPACE.INI: ") + x.what());
     }
     log("Calibrate done: FrameRateSet " + std::to_string(g.scheduler.rate()) + " at " +
         std::to_string(now) + " ms");
@@ -920,10 +920,10 @@ void install_state_hooks() {
             if (g.intro->host && g.ini)
                 g.intro->host->set_mix_channels(g.ini->get_int(settings::kGameSection, "MixChannels", 1));
         } catch (const std::exception& x) {
-            log(std::string("INSPACE.INI: ") + x.what());
+            log_caught(std::string("INSPACE.INI: ") + x.what());
         }
     });
-    g.intro->canvas = std::make_unique<intro::GdiCanvas>(*g.gfx, [](const std::string& s) { log(s); });
+    g.intro->canvas = std::make_unique<intro::GdiCanvas>(*g.gfx, log_caught);
     g.intro->intro = std::make_unique<intro::Intro>(*g.intro->canvas, *g.intro->host, g.rng);
     // State 0: the intro of src/intro (shell.md "Intro and title screen"). The entry seg15:0x5786
     // stores GetCurrentTime in DGROUP:0x1e50; the tick's frame passes redraw 0; the repaint

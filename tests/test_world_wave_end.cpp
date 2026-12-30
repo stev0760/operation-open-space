@@ -293,6 +293,34 @@ TEST_CASE("seg7:0x610: DGROUP:0x1e80 due with the player dead arms DGROUP:0x1e84
     CHECK(f.host.calls.empty());
 }
 
+TEST_CASE("seg7:0x652: a virused player's arrest goes to state 8, and the pass after the Hall ends the game") {
+    struct HallHost final : EndHost {
+        const shell::GameState* s = nullptr;
+        std::vector<int> states;  // the state at each entry of the Hall
+        void hall_of_justice(World&) override { states.push_back(s->state()); }
+    } host;
+    EndFixture f;
+    host.s = &f.s;
+    WaveEndCtx c{f.w, f.s, host, nullptr};
+    f.w.player_game = 0;  // DGROUP:0x95bc, as a virus leaves it [BYTES seg13:0x1905-0x19bc]
+    f.w.play_mode = PlayMode::kVirusedCommand;
+    f.w.hall_of_justice = 1;
+    f.w.wave_end_due = 10000;
+    CHECK(wave_deadlines(c) == DeadlineResult::kEndPass);
+    CHECK(f.s.state() == shell::kJustice);  // [BYTES seg7:0x659]
+    CHECK(host.states == std::vector<int>{shell::kJustice});
+    CHECK(f.w.wave_end_due == 10000u);  // [BYTES seg7:0x667]
+    CHECK(f.w.hall_of_justice == 1);
+    // The Hall's last phase goes back to state 1 and clears the flag (law.md "The state-8 frame").
+    f.w.hall_of_justice = 0;
+    f.s.set(shell::kWave);
+    CHECK(wave_deadlines(c) == DeadlineResult::kEndPass);
+    CHECK(host.states.size() == 1);
+    CHECK(f.w.wave_end_due == 0u);
+    CHECK(f.s.state() == shell::kGameOver);          // seg9:0xd6c [BYTES seg7:0x68f]
+    CHECK(f.s.requested() == shell::kIntro);  // [BYTES seg7:0x694]
+}
+
 TEST_CASE("seg7:0x6ac: DGROUP:0x1e84 due: the trial's history box, state 5, then GAME OVER") {
     EndFixture f;
     f.w.scores_due = 10000;

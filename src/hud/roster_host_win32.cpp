@@ -213,7 +213,7 @@ public:
                 f);
             flame_ok_ = flame_.ok();
         } catch (const std::exception& x) {
-            app::log(std::string("hud: the ships' flame headings: ") + x.what());
+            app::log_caught(std::string("hud: the ships' flame headings: ") + x.what());
         }
     }
 
@@ -256,7 +256,7 @@ void roster_build(world::World& wd, int mode) {
         app::log(line);
     } catch (const std::exception& x) {
         wave.roster_building = false;
-        app::log(std::string("hud: seg14:0x0: ") + x.what());
+        app::log_caught(std::string("hud: seg14:0x0: ") + x.what());
     }
 }
 

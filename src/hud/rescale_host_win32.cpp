@@ -80,8 +80,9 @@ INT_PTR CALLBACK resize_dialog_proc(HWND h, UINT msg, WPARAM, LPARAM) {
     std::string text;
     try {
         if (g.store) text = g.store->find_string(2269).value_or("");
-    } catch (const std::exception&) {
-        // Ignored: `text` stays empty, and the dialog shows without its line.
+    } catch (const std::exception& x) {
+        // `text` stays empty, and the dialog shows without its line.
+        app::log_caught_once(std::string("hud: string 2269: ") + x.what());
     }
     SetDlgItemTextA(h, 114, text.c_str());
     RECT r{};
@@ -109,7 +110,7 @@ public:
             wave.resize_dialog = CreateDialogIndirectParamW(g.instance, reinterpret_cast<const DLGTEMPLATE*>(t.data()),
                                                             g.main, resize_dialog_proc, 0);
         } catch (const std::exception& x) {
-            app::log(std::string("hud: the Resizing graphics dialog: ") + x.what());
+            app::log_caught(std::string("hud: the Resizing graphics dialog: ") + x.what());
             wave.resize_dialog = nullptr;
         }
         return wave.resize_dialog != nullptr;
@@ -333,7 +334,7 @@ public:
             world::build_flame_strip(st, fh, i, *c, o.size, o.gap, fd, a, s.has_flame);
             world::upload_flame_strip(*wave.blit, st);
         } catch (const std::exception& x) {
-            app::log(std::string("hud: the rescale's flame strip: ") + x.what());
+            app::log_caught(std::string("hud: the rescale's flame strip: ") + x.what());
         }
     }
 };

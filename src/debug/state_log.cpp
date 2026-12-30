@@ -42,11 +42,6 @@ void add_digests(std::string& line, const world::WorldDigest& digests) {
     }
 }
 
-// The screens that a wave goes on after: the visit of the ambulance and the help window.
-bool within_a_wave(int state) {
-    return state == shell::kWave || state == shell::kAmbulance || state == shell::kHelp;
-}
-
 }  // namespace
 
 bool StateLog::open(const std::filesystem::path& path) {
@@ -81,7 +76,7 @@ void StateLog::step(const LoggedStep& s, const world::WorldDigest& d, const worl
         add(line, std::to_string(s.state));
         write(std::move(line));
     }
-    if (in_wave_ && !within_a_wave(s.state)) {
+    if (in_wave_ && !shell::within_a_wave(s.state)) {
         wave_ended(s, d, w);
         in_wave_ = false;
     }
@@ -107,6 +102,16 @@ void StateLog::wave_ended(const LoggedStep& s, const world::WorldDigest& d, cons
     add_digests(line, d);
     write(std::move(line));
     flush();
+}
+
+void StateLog::broken(const world::Breach& b, const LoggedStep& s) {
+    std::string line = line_of('b');
+    add(line, b.name);
+    add(line, std::to_string(s.tick));
+    add(line, std::to_string(s.frames));
+    add(line, std::to_string(b.pool));
+    add(line, std::to_string(b.rec));
+    write(std::move(line));
 }
 
 void StateLog::end(std::string_view word, const LoggedStep& s) {

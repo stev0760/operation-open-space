@@ -60,6 +60,7 @@ struct ScriptHeader {
     std::optional<std::uint16_t> seed;          // every srand of the clock's word takes this one
     std::optional<DriveTree> tree;
     Unanswered unanswered = Unanswered::kLeast;
+    bool invariants = false;  // the World's invariants are checked after every frame
 };
 
 struct Script {

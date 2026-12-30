@@ -17,12 +17,13 @@ enum class Outcome : std::uint8_t {
     kFatal,        // an exception left the program or one of its window procedures
     kClosed,       // the program's window closed before the script's end
     kUnanswered,   // a question had no answer that fits
+    kBroken,       // an invariant of the World did not hold after a frame (world/invariants.h)
 };
 
 // The word of the result line and of the state log's last line.
 const char* outcome_word(Outcome o);
-// 0 for kEnded and 2 for kRefused, which a run without a script gives too; 10 ... 16 for the others
-// in the order above. No other end of the program gives 10 ... 16.
+// 0 for kEnded and 2 for kRefused, which a run without a script gives too; 10 ... 17 for the others
+// in the order above. No other end of the program gives 10 ... 17.
 int exit_code(Outcome o);
 
 struct RunResult {

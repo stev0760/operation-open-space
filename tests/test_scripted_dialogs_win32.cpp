@@ -190,6 +190,19 @@ TEST_CASE("scripted dialogs: the acts on each kind of control") {
     CHECK(p.told == Lines{"command 101/1", "command 101/1", "command 101/2", "command 103/1", "command 103/1"});
     p.told.clear();
 
+    // Any number names a row, counted round the list; a list without rows has none, and that is no fault.
+    CHECK(act_on(w, act(Kind::kAny, kList, 7)).empty());
+    CHECK(p.ask(kList, LB_GETCURSEL) == 1);
+    CHECK(act_on(w, act(Kind::kAny, kCombo, 65535)).empty());
+    CHECK(p.ask(kCombo, CB_GETCURSEL) == 0);
+    CHECK(p.told == Lines{"command 101/1", "command 103/1"});
+    p.told.clear();
+    SendDlgItemMessageW(w, kSeveral, LB_RESETCONTENT, 0, 0);
+    CHECK(act_on(w, act(Kind::kAny, kSeveral, 4)).empty());
+    CHECK(p.told.empty());
+    for (const wchar_t* const row : {L"one", L"two", L"three"})
+        SendDlgItemMessageW(w, kSeveral, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(row));
+
     // A click in a list of several choices leaves its row alone.
     CHECK(act_on(w, act(Kind::kRow, kSeveral, 0)).empty());
     CHECK(act_on(w, act(Kind::kRow, kSeveral, 2)).empty());
@@ -235,6 +248,7 @@ TEST_CASE("scripted dialogs: acts that cannot be say why and change nothing") {
     CHECK(act_on(w, act(Kind::kRow, 1, 0)) == "there is no control 1");
     CHECK(act_on(w, act(Kind::kPress, kList)) == "control 101 is no button");
     CHECK(act_on(w, act(Kind::kRow, kButton, 0)) == "control 107 is no list");
+    CHECK(act_on(w, act(Kind::kAny, kButton, 0)) == "control 107 is no list");
     CHECK(act_on(w, act(Kind::kRow, kList, 3)) == "control 101 has 3 rows and no row 3");
     CHECK(act_on(w, act(Kind::kRow, kCombo, 65535)) == "control 103 has 3 rows and no row 65535");
     CHECK(act_on(w, act(Kind::kText, kList, 0, "delta")) == "control 101 has no row that starts with \"delta\"");

@@ -4,6 +4,8 @@ The port's program, started with `--script`, plays the game with nobody at the k
 
 A run shows that the game's logic holds over the play the script drives. It does not show the picture, the sound, the lateness of the real loop or the real timing of messages, and it says nothing about the original: see [ADR 0018's Consequences](decisions/0018-test-clock.md#consequences), and the ADR for why the mode is built this way. [DESIGN]
 
+A [driver](#drivers) plays without a script of its keys, the [invariants](#invariants) check the World at every frame, and the [soak](#the-soak) plays many such runs side by side for hours and reports what went wrong. [DESIGN]
+
 ## Switches
 
 ```
@@ -31,6 +33,7 @@ What a debug run does differently from a player's run ([`src/app/debug_run.cpp`]
 - The INI's `Drive` should be the letter of the script's tree. Another letter walks a disk of the machine, and the log says so. With `Full=1` and `Menu=0` the window is the script's screen; another setting leaves its size to the system. [DESIGN]
 - Without `--window` the program runs on a desktop of its own where the system gives one. With it, the machine's keyboard and mouse still do not reach the game. [DESIGN]
 - It can run beside a player's run and other debug runs, and a crash opens no system box. [DESIGN]
+- An exception ends it as `fatal`, also one that a part of the program catches and goes on from: a player's run logs that one and loses the part alone, a picture or a roster. Three kinds stay out of it: a program file whose icon cannot be read, which has no icon ([ADR 0012](decisions/0012-filesystem-walk.md)); a picture of the desk or the launch scene that does not load, which is a line of the unported paths; and a picture that the wave's blitter cannot load, which is a guard line with the picture's name. The soak's report lists the last two. An abort, as by a check of the standard library, logs `aborted at` with the addresses of the program's functions that were being called. [DESIGN]
 
 ## The script
 
@@ -51,6 +54,7 @@ A script is lines of text. The first line is `open-space script 1`. Words are se
 | `set seed` | 1 to 4 hex digits | none | as `--seed` [DESIGN] |
 | `set tree` | letter `C` ... `Z`, `"directory"` | none | the directory the program sees as that drive; a relative one starts at the script's directory [DESIGN] |
 | `set unanswered` | `least` or `stop` | `least` | what a question without an answer gets [DESIGN] |
+| `set invariants` | `on` or `off` | `off` | check the World's [invariants](#invariants) after every frame [DESIGN] |
 
 ### Events
 
@@ -72,7 +76,7 @@ Every other line is a stamp, a verb and its arguments. `+MS` is milliseconds aft
 | `navigate` | ACT | an act on the open Navigation window [DESIGN] |
 | `start` | | a wave of the tree's root without the Navigation window; only after the intro has measured the speed [DESIGN] |
 | `answer` | see below | the answer to a box, dialog, file picker or popup menu [DESIGN] |
-| `driver` | `keys` SEED, or `off` | a [driver](#drivers) starts or stops [DESIGN] |
+| `driver` | `keys`, `strategy` or `action`, SEED; or `off` | a [driver](#drivers) starts or stops [DESIGN] |
 | `check` | VALUE, `is`, `below` or `above`, NUMBER | the value must compare so, or the run ends [DESIGN] |
 | `note` | `"text"` (ASCII) | a line of the log [DESIGN] |
 | `end` | [`closed`] | the run ends well here: with the window open, or closed [DESIGN] |
@@ -108,6 +112,7 @@ Without an answer and with `unanswered least`, a box gets its least button (Canc
 |---|---|
 | `press ID` | a push button; 1 and 2 (OK, Cancel) work without a button [DESIGN] |
 | `row ID N`, `text ID "start"` | a list or combo box: row N from 0, or the first row that starts so [DESIGN] |
+| `any ID N` | the same, with N counted round the list, whatever its length; an empty list stays as it is [DESIGN] |
 | `double ID` | a double click on a list box [DESIGN] |
 | `check ID on` or `off` | a check box or radio button [DESIGN] |
 | `write ID "text"` | replaces an edit control's text [DESIGN] |
@@ -202,6 +207,12 @@ set tree T "tree"
 tools/debug/run.sh -d work/try work/try/drive.txt
 ```
 
+[`tests/debug/strategy.txt`](../tests/debug/strategy.txt) is an example of whole games: ten minutes of the driver `strategy`, with the answers it needs. [DESIGN]
+
+```
+tools/debug/run.sh tests/debug/strategy.txt
+```
+
 ## The end of a run
 
 The program prints one result line on standard error, among its log lines, and exits with the outcome's code ([`src/debug/result.cpp`](../src/debug/result.cpp)). [DESIGN]
@@ -220,9 +231,32 @@ A `: detail` follows where there is something to say, such as `line 2: "jump" is
 | `stuck` | 11 | nothing due and no input left for the `stuck` time, or the clock stood still [DESIGN] |
 | `limit` | 12 | `set limit` or `set frames` was reached [DESIGN] |
 | `bad-script` | 13 | the script could not be read [DESIGN] |
-| `fatal` | 14 | an exception left the program [DESIGN] |
+| `fatal` | 14 | an exception left the program, or a part of it caught one and went on [DESIGN] |
 | `closed` | 15 | the window closed before the script's end [DESIGN] |
 | `unanswered` | 16 | a question had no answer that fits, or an event could not be delivered (no Navigation window for `navigate`, `start` in the intro's measuring) [DESIGN] |
+| `broken` | 17 | an [invariant](#invariants) did not hold after a frame [DESIGN] |
+
+A crash leaves no result line, and its exit code is the system's: 3 for an abort, else the exception's code, of which Wine hands on the low byte (5 for an access violation, 29 for a trap of the checked build). [DESIGN]
+
+The log also has a line for every change of the screen, with the wave, its kind and seconds, the score and the icons captured in the game: [DESIGN]
+
+```
+inspace: debug run: state 3 -> 1 at tick 21545, wave 1, kind 0, 0 s, score 0, 0 captured
+```
+
+## Invariants
+
+With `set invariants on` the World is checked after every frame against conditions that hold whatever the game plays, so that a fault shows at the frame that makes it. A check changes nothing and draws no number: a run with them and one without have the same state log. The list, with the original's evidence for each condition, is [`src/world/invariants.cpp`](../src/world/invariants.cpp). [DESIGN]
+
+The conditions are `pool-storage`, `pool-in-use`, `ship-count`, `pool-roles`, `link-slots`, `held-ends`, `callbacks`, `ship-systems`, `ship-heading`, `ship-mass`, `ship-indices`, `roster-size`, `play-mode`, `positions`, `ambulance`, `counts`, `effect-count`, `smoke-count`, `order-word` and `directory`. Outside a wave (the wave, the ambulance's visit and the help are inside) only those hold that no wave set-up makes: `pool-storage`, `pool-in-use`, `pool-roles`, `roster-size`, `play-mode`, `ambulance` and `counts`. [DESIGN]
+
+The first condition that does not hold ends the run as `broken`, code 17. The detail of the result line is the breach: the condition, the record that broke it by pool and number, the word with its offset or its DGROUP address, its value, and what it may be. [DESIGN]
+
+```
+inspace: debug run: broken after 17926 ms and 1136 frames, at tick 702094781: positions: pool 3 record 48: object word +0x4 is -17816, outside -10240 ... 27648
+```
+
+To read one: the frame is the first at whose end the condition failed, so the cause lies in that frame, or in the act just before it in `record.txt`. The offsets are those of [structs.md](re/structs.md), and the comment above the condition in `invariants.cpp` names the original's writers of the word. A breach is a fault of the port, a quirk of the original that the condition does not know, or a condition that is wrong; the last two are settled by the original's bytes, never by a wider margin alone. [DESIGN]
 
 ## State log
 
@@ -235,6 +269,7 @@ A `: detail` follows where there is something to say, such as `line 2: "jump" is
 | `f FRAME TICK STATE HEX ...` | a frame; one digest of eight hex digits per part [DESIGN] |
 | `s TICK FROM TO` | the screen state changed [DESIGN] |
 | `w WAVE TICK FRAME name=value ... HEX ...` | a wave ended: its totals and digests [DESIGN] |
+| `b NAME TICK FRAME POOL REC` | an invariant did not hold after this frame; -1 -1 when no record broke it [DESIGN] |
 | `e WORD TICK FRAME` | the run ended with this outcome; a player's run and a crashed run have no such line [DESIGN] |
 
 The file is flushed at each wave's end and at the run's, so a crash loses what came after the last flush. To compare two logs: [DESIGN]
@@ -253,7 +288,7 @@ It prints `equal: N frames, M waves`, or the first place that differs with its f
 tools/debug/run.sh [-p PRESET] [-l LABEL] [-d DIR] [-g GAME] [-w NAME] SCRIPT [SWITCH...]
 ```
 
-- `-d DIR` holds `INSPACE.INI` and any `GAMES` and `DEAD` directories (default: the script's directory). The tree is taken from beside the script. [DESIGN]
+- `-d DIR` holds `INSPACE.INI` and any `GAMES`, `RETIRED` and `DEAD` directories (default: the script's directory). The tree is taken from beside the script. [DESIGN]
 - `-l LABEL` names the run's directory, `work/soak/LABEL` (default: the script's name). It is made anew and holds `script.txt`, `run.log`, `state.log`, `record.txt`, the INI and saves as the run left them, and `start/` with them as they were. [DESIGN]
 - `-g GAME` is the game's files, `-w NAME` the prefix (default `debug`). Further words go to the program, such as `--seed 1f` or `--window --pace 4`. [DESIGN]
 - It exits with the program's code, 124 after `RUN_TIMEOUT` seconds of real time (default 3600), 2 for a line it cannot read. [DESIGN]
@@ -282,13 +317,132 @@ The program is a window program, so `start /wait` is what makes `cmd` wait for i
 ## A fault as a regression test
 
 1. Run the script that shows the fault with `--record` (the wrapper always does). The record holds what was delivered and answered, needs no driver, and is written line by line, so it leads up to a crash. [DESIGN]
-2. Copy `work/soak/LABEL/record.txt` to `tests/debug/NAME.txt` and cut what the fault does not need. Its tree path is relative to its own directory. Run it after each cut. [DESIGN]
+2. Copy `work/soak/LABEL/record.txt` to `tests/debug/NAME.txt` and cut what the fault does not need. Its tree path is relative to its own directory. Run it after each cut. Copy nothing else from there: `run.log` and the run's `INSPACE.INI` hold directories of the machine. [DESIGN]
 3. Add a `check` that fails with the fault and holds without it, and an `end`. A crash or a hang needs no check: the run does not end with 0. The record of a run that ended another way than by its `end` line has no `end`, and a check that failed is already its last line. [DESIGN]
-4. In [`tests/debug_run_test.cmake`](../tests/debug_run_test.cmake), before the ends that are not good, add `play(NAME "${IS_INPUTS}/NAME.txt")`. It fails unless the run ends with 0. `play` gives the run the tests' INI and tree and no saved games. [DESIGN]
+4. In [`tests/debug_run_test.cmake`](../tests/debug_run_test.cmake), before the ends that are not good, add `play(NAME "${IS_INPUTS}/NAME.txt")`. It fails unless the run ends with 0. `play` gives the run the tests' INI and tree and no saved games. A script that needs an INI of its own has it written to `${IS_WORK}/NAME/INSPACE.INI` first, as `call-in` has. A script that hangs on its start tick gets `expect_line(NAME "PATTERN")` too, which fails when the log no longer has the line that the script is for. [DESIGN]
 5. Run `ctest --preset mingw-x64 -R debug_run`. [DESIGN]
 
-The determinism test is that same CTest entry, `debug_run`: it plays `tests/debug/session.txt` twice and then the first run's record, and the three state logs must be equal. It is skipped without the game's files, and it covers only what that session reaches. [DESIGN]
+The determinism test is that same CTest entry, `debug_run` ([`tests/debug_run_test.cmake`](../tests/debug_run_test.cmake)): it plays `session.txt`, `strategy.txt` and `action.txt` of `tests/debug/` twice each and then the first run's record, and the three state logs must be equal. It also reads the two drivers' logs with the soak's own reader, plays the scripts that each pin one fault, and checks the outcomes that are not good, `fatal` aside, with their exit codes. It is skipped without the game's files, and it covers only what those scripts reach. [DESIGN]
 
 ## Drivers
 
-A driver is a player without hands: after each step of the program it gets a `StateView` (the check values, the Navigation window's row count and the World, read only) and appends events, and it can change the game by events alone ([`src/debug/event_source.h`](../src/debug/event_source.h)). It draws from a generator of its own, never the game's, and what it sends lands in the record, so a replay runs without it. The one driver is `keys` ([`src/debug/key_driver.h`](../src/debug/key_driver.h)): random keys in a wave and the least that leads to the next one in between. Another driver is a class derived from `Driver`, with its name in `make_driver` and `is_driver`. [DESIGN]
+A driver is a player without hands: after each step of the program it gets a `StateView` (the check values, the rows of the Navigation window's list, what a computer ship last asked of the player, and the World, read only) and appends events, and it can change the game by events alone ([`src/debug/event_source.h`](../src/debug/event_source.h)). It draws from a generator of its own, never the game's, and what it sends lands in the record, so a replay runs without it. Its line in a script names it and gives its seed: [DESIGN]
+
+```
++0 driver strategy 28
+```
+
+| Driver | What it plays |
+|---|---|
+| `keys` | random keys in a wave, and the least that leads to the next one in between ([`key_driver.h`](../src/debug/key_driver.h)) [DESIGN] |
+| `strategy` | whole games in Command mode ([`game_driver.h`](../src/debug/game_driver.h), [`strategy_wave.h`](../src/debug/strategy_wave.h)) [DESIGN] |
+| `action` | whole games by the ship's own controls, or by the joystick when the INI's `JoyStick` is 1 ([`action_wave.h`](../src/debug/action_wave.h)) [DESIGN] |
+
+`strategy` and `action` go from the intro through New Game, Navigation, the briefing and up to 26 waves to the end of the game, and into the next one: [DESIGN]
+
+- **A wave has a plan,** drawn when it begins and noted in the log. `strategy` gives orders with the letter keys: it captures, attacks ships, icons and guns, calls the ambulance, grants requests, and leaves by the gate, now and then by self-destruction. `action` flies to one aim after another, shoots, changes weapons and flies out by a gate. A race and Demon's Gate, which know no Command mode, are flown by hand. A game that lasts as long as the driver wants is dropped by Esc. [DESIGN]
+- **Beside the plan** come the displays, orders to other ships and defenders, the menus' commands, the size of the picture, the speed, the options, a window minimised and restored. The menu's commands are sent whether or not the menu greys the item, so a fault met behind one is a player's only if the item can be chosen there. [DESIGN]
+- **The dialogs are the script's part.** [`tests/debug/strategy.txt`](../tests/debug/strategy.txt) and [`action.txt`](../tests/debug/action.txt) hold the answers that the drivers' ways need. Without `answer box command-mode-f12 always with yes` the least answer keeps the game in Action mode, and `strategy` only leaves its waves. [DESIGN]
+- **Every screen has a patience,** from one minute to four. A screen, a wave or a Navigation window that does not end by then, or a wave whose seconds stand still for a minute, makes the driver give up: a note `driver: no way out of state 6 after 180 s`, and a check that cannot hold, so the run ends as `check-failed`. The record holds both and ends the same way. [DESIGN]
+
+Another driver is a class derived from `Driver`, with its name in `make_driver` and `is_driver`; another way to play the waves is a `WavePlayer` ([`wave_player.h`](../src/debug/wave_player.h)) for the `GameDriver`. [DESIGN]
+
+## The soak
+
+[`tools/debug/soak.py`](../tools/debug/soak.py) plays many debug runs side by side for hours, each with a driver and with the invariants on, keeps those that did not end well, plays them once more from their records, and writes a report. It plays the checked build `mingw-x64-san` unless told otherwise, under Wine and without a display. [DESIGN]
+
+A soak of an hour, eight runs at a time: [DESIGN]
+
+```
+tools/debug/soak.py first
+```
+
+A night, to half past six, fourteen at a time: [DESIGN]
+
+```
+tools/debug/soak.py night --until 06:30 --jobs 14
+```
+
+It needs the preset built, the game's files, and MinGW's `i686` compiler for the [trees](#what-the-runs-play). A run takes about 300 MB of memory. A build may go on beside it, as it plays copies of the programs. Ctrl+C stops the runs and writes the report of what has ended. [DESIGN]
+
+| Option | Meaning |
+|---|---|
+| `--hours H`, `--until HH:MM`, `--runs N` | how long: hours (default 1), a time of day, or so many runs after the first round [DESIGN] |
+| `--jobs K` | runs side by side (default 8) [DESIGN] |
+| `--game-hours G` | game time of a run (default 2) [DESIGN] |
+| `--presets LIST`, `--program PATH` | the builds that play, with commas between, or a program of another place [DESIGN] |
+| `--trees LIST` | some of the trees (default all) [DESIGN] |
+| `--seed S` | the same seed, with the same settings, plans the same runs (default from the clock) [DESIGN] |
+| `--keys PERCENT` | the share of the driver `keys` (default 15); of the rest, a third is `action` [DESIGN] |
+| `--checks FILE` | script lines for every run after its driver starts [DESIGN] |
+| `--silence SECONDS` | a run whose log and record do not grow for so long hangs (default 300) [DESIGN] |
+| `--timeout SECONDS` | and so does one of so much real time (default 3600) [DESIGN] |
+| `--floor GB` | no run starts with less of the disk free (default 20); at half of it the runs in play are stopped [DESIGN] |
+| `--game DIR`, `--prefix NAME`, `--work DIR` | the game's files, the Wine prefix under `work/wine/` (default `soak`), another place than `work/` [DESIGN] |
+
+The exit code is 0 when every run ended well, 1 when some did not, 2 when the soak could not run or was broken off by its set-up, 130 after Ctrl+C. [DESIGN]
+
+Two soaks at a time need two names and two prefixes. When the time is over no run starts any more, and those in play go on to their ends; one that is still in play half an hour later is stopped and reported. [DESIGN]
+
+### What the runs play
+
+Each run is drawn from the soak's seed and its own number ([`tools/debug/soak_plan.py`](../tools/debug/soak_plan.py)): the driver with its seed, the date, the screen's size, the INI (among it `Size`, `Detail`, `Complex`, the frame rate, the sound, the joystick, a window in place of the full screen), saved games of made-up pilots, and the answers to the dialogs. A quarter of the runs that play whole games close the program at their end as a player does. [DESIGN]
+
+The trees are made by [`tools/debug/make_trees.py`](../tools/debug/make_trees.py) into `work/soak-trees/`: `small` (the tests' tree), `basic`, `wide`, `deep`, `crowd` (600 programs in one directory; its runs take several times as long), `vast` (588 directories) and `odd` (broken programs, names that are not ASCII). [DESIGN]
+
+The first round is one run of six minutes of game time for each program and tree. When one of them is refused or reaches no wave, the set-up is wrong: the soak is broken off, and that run is kept. [DESIGN]
+
+A run that ends well leaves its line in the summary and nothing else. Those of the first round and one in fifty of the others are played again from their records before that, and must be the same run: the same frames, waves, icons, log lines and questions. [DESIGN]
+
+### The directory
+
+| In `work/soak/NAME/` | What |
+|---|---|
+| `report.md` | the report, written at the end [DESIGN] |
+| `summary.json` | a line for each run and each replay, written when it has ended [DESIGN] |
+| `plan.json` | the settings, and every run as it was planned [DESIGN] |
+| `run-0118/` | a run that did not end well: `script.txt`, `record.txt`, `run.log` (its last 2 MB; of a signature's eleventh run on, 100 KB), `INSPACE.INI` as the run left it, `start/` with the INI and the saved games as they were, `tree` as a link [DESIGN] |
+| `again-0118/` | the same run played from its record [DESIGN] |
+| `bin/` | the programs that played; gone when every run ended well [DESIGN] |
+
+The report, `summary.json` and `plan.json` name no directory of the machine and no account; the runs' logs and INIs do. A tool that was killed leaves a `summary.json` that is whole up to its last line: `tools/debug/soak.py --report NAME` writes the report from it. A soak never writes over another, so its directory is removed by hand. [DESIGN]
+
+### The report
+
+- **The headline** says `no failure`, or how many kinds there are. `broken off` means that the set-up failed, and `did not play` that no run ended: both say why. [DESIGN]
+- **Failures** are grouped by signature, which is the same text for runs that ended the same way. Each group has an example with its command, the runs in it, and how many of those that were played again ended the same. One that never does is no run of its inputs alone, and that is the first thing to look into. [DESIGN]
+- **Unported paths** and **guards that fired** are the log's `unimplemented:` lines, with the number of runs that had each: features that play reaches and the port lacks, and [ADR 0016](decisions/0016-undefined-reads.md) guards. Neither is a failure. [DESIGN]
+- **Coverage** has the screens, the kinds of wave, and what the runs aim at and did not reach. A path that is missing there has not been tested, whatever the headline says. [DESIGN]
+
+| Signature | Meaning |
+|---|---|
+| `broken NAME` | the invariant that did not hold; the example has the breach [DESIGN] |
+| `check of the standard library: ...` | an index or an iterator outside its container, with the container's type; the replay adds the function, its line and its caller [DESIGN] |
+| `crash N (...)`, `crash by signal N` | the process ended by a fault, a trap of the checked build among them; the replay adds the function and the line [DESIGN] |
+| `fatal: ...` | an exception, by its text [DESIGN] |
+| `hang` | the log and the record stood still, or the time was over; the last lines of the logs tell whether it is one fault or several [DESIGN] |
+| `no way out of ...` | the driver gave up [DESIGN] |
+| `in play for too long after the soak's time` | stopped half an hour after the end [DESIGN] |
+| `a log without end after "..."` | the log grew to 512 MB [DESIGN] |
+| `a run that ended well does not repeat` | its replay was another run; the example says in what [DESIGN] |
+| `more than 1024 MB of memory` | a run takes about a quarter of that [DESIGN] |
+| `reached no wave` | in the first round [DESIGN] |
+| `check failed: ...`, `stuck`, `closed`, `unanswered: ...`, `refused: ...`, `bad-script: ...` | as the [outcomes](#the-end-of-a-run) of a debug run [DESIGN] |
+
+### From a failure to its cause
+
+The report gives the command that plays the example again, with the program that met it. It says whether the run ends the same, and exits with 0 or 1: [DESIGN]
+
+```
+tools/debug/soak.py --replay night 118
+```
+
+To play it with the program as it is built now, with a state log, into `work/soak/record/`: [DESIGN]
+
+```
+tools/debug/run.sh -d work/soak/night/run-0118/start work/soak/night/run-0118/record.txt
+```
+
+A change of the game's rules changes the play, and the record's keys then no longer fit: a record that ends as `unanswered` or `check-failed` after a fix proves nothing. `script.txt` in place of `record.txt` plays the run with its driver. From there on it is [a regression test](#a-fault-as-a-regression-test). [DESIGN]
+
+What the soak does not see: the picture and the sound, handles that are not released (Wine does not tell their number), and whatever the game's edition locks. [DESIGN]

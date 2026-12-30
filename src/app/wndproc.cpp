@@ -182,7 +182,7 @@ void write_back_ini() {
         g.ini->save();
         log("INI written back");
     } catch (const std::exception& x) {
-        log(std::string("INI write-back: ") + x.what());
+        log_caught(std::string("INI write-back: ") + x.what());
     }
     SetCursor(LoadCursorW(nullptr, IDC_ARROW));
 }
@@ -391,7 +391,7 @@ void popup_menu(LPARAM lparam) {
         // The submenu is the menu's own (GetSubMenu lends it): destroyed with the menu.
         g.doors.dialogs->popup({"popup-menu", g.main, GetSubMenu(m.get(), 0), p.x, p.y});
     } catch (const std::exception& x) {
-        log(std::string("POPUPMENU: ") + x.what());
+        log_caught(std::string("POPUPMENU: ") + x.what());
     }
 }
 
@@ -476,6 +476,17 @@ void caught_exception(const std::string& what) {
     if (g.debug_run) g.debug_run->stop(debug::Outcome::kFatal, what);
 }
 
+void log_caught(const std::string& what) {
+    log(what);
+    caught_exception(what);
+}
+
+void log_caught_once(const std::string& what) {
+    static base::LogOncePerText once;
+    if (once.first(what)) log(what);
+    caught_exception(what);
+}
+
 WatchToggle& icon_watch() { return g.icon_watch; }
 WatchToggle& smart_watch() { return g.smart_watch; }
 std::function<void()>& children_invalidated() { return g.children_invalidated; }
@@ -511,6 +522,7 @@ void window_sized(HWND hwnd, LPARAM lparam) {
     if (IsIconic(hwnd)) return;
     if (g.debug_run) g.debug_run->client_sized(LOWORD(lparam), HIWORD(lparam));
     const Rect r = window_rect(hwnd);
+    g.shown_rect = r;
     if (shell::needs_full_screen_move(g.keys.full != 0, r, g.screen_cx, g.screen_cy)) {
         MoveWindow(hwnd, 0, 0, g.screen_cx, g.screen_cy, TRUE);  // seg2:0xaf5
     } else {
@@ -590,7 +602,9 @@ void limit_track_size(HWND hwnd, MINMAXINFO& mm) {
     if (g.game.resizable()) {
         mm.ptMinTrackSize = {shell::kMinTrackWidth, shell::kMinTrackHeight};
     } else {
-        const Rect r = window_rect(hwnd);
+        // The size is the last one shown, not the window's rectangle: while Windows restores a minimised window it
+        // asks with the icon's rectangle still in place [DESIGN ADR 0016].
+        const Rect r = g.shown_rect.value_or(window_rect(hwnd));
         mm.ptMinTrackSize = mm.ptMaxTrackSize = {r.width(), r.height()};
     }
 }
@@ -743,8 +757,7 @@ void log_exception(UINT msg, const char* what) noexcept {
     try {
         char buf[64] = {};
         std::snprintf(buf, sizeof buf, "window message 0x%x: ", msg);
-        log(buf + std::string(what));
-        caught_exception(buf + std::string(what));
+        log_caught(buf + std::string(what));
     } catch (...) {
         // Ignored: the log line itself could not be made, and nothing may leave a window procedure.
     }

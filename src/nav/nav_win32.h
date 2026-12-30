@@ -67,7 +67,7 @@ struct Host {
     std::function<bool()> torn_down;
     // The main window paints its whole client again; null: InvalidateRect.
     std::function<void()> repaint_main;
-    // An exception that the window's procedure caught, after its line in the log.
+    // An exception that the window caught, after its line in the log.
     std::function<void(const std::string& what)> caught;
     // seg10:0x7db8: ISPACE ordinal 7 command 2, the purge of the deferred sound slots
     // [BYTES seg10:0x7dc7 seg10:0x7dc9].

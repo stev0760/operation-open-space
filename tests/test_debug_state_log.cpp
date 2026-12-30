@@ -107,6 +107,26 @@ TEST_CASE("debug state log: the version, the parts, a frame, a change of state, 
                              last + "e ended 5 2\n");
 }
 
+TEST_CASE("debug state log: an invariant that did not hold, between its frame and the run's end") {
+    const LogFile file("broken");
+    StateLog log;
+    REQUIRE(log.open(file.path()));
+    const is::debug::LoggedStep step{1027, 1, shell::kWave};
+    log.step(step, digests_from(0), {});
+    is::world::Breach of_a_ship;
+    of_a_ship.name = "ship-systems";
+    of_a_ship.pool = 14;
+    of_a_ship.rec = 2;
+    of_a_ship.what = "the state log leaves the text to the program's log";
+    log.broken(of_a_ship, step);
+    is::world::Breach of_no_record;
+    of_no_record.name = "roster-size";
+    log.broken(of_no_record, step);
+    log.end("broken", step);
+    CHECK(file.text() == kHead + "f 1 1027 1" + kFromZero + "s 1027 0 1\nb ship-systems 1027 1 14 2\n" +
+                             "b roster-size 1027 1 -1 -1\ne broken 1027 1\n");
+}
+
 TEST_CASE("debug state log: a wave ends when its screen gives way, not at the ambulance's visit or the help window") {
     const LogFile file("waves");
     StateLog log;

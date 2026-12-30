@@ -15,6 +15,7 @@ const char* outcome_word(Outcome o) {
     case Outcome::kFatal: return "fatal";
     case Outcome::kClosed: return "closed";
     case Outcome::kUnanswered: return "unanswered";
+    case Outcome::kBroken: return "broken";
     }
     return "";
 }
@@ -30,6 +31,7 @@ int exit_code(Outcome o) {
     case Outcome::kFatal: return 14;
     case Outcome::kClosed: return 15;
     case Outcome::kUnanswered: return 16;
+    case Outcome::kBroken: return 17;
     }
     return 14;
 }

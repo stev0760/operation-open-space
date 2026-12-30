@@ -5,14 +5,17 @@
 #include <utility>
 
 #include "base/arith16.h"
+#include "debug/action_wave.h"
+#include "debug/game_driver.h"
 #include "debug/key_driver.h"
+#include "debug/strategy_wave.h"
 #include "shell/frame_scheduler.h"
 
 namespace is::debug {
 
 namespace {
 
-constexpr std::string_view kKeyDriverName = "keys";
+constexpr std::string_view kKeyDriverName = "keys", kStrategyDriverName = "strategy", kActionDriverName = "action";
 
 // Whether an event is a key or a button that goes up.
 bool is_release(const Event& e) {
@@ -55,10 +58,15 @@ bool holds(const CheckEvent& check, const StateView& view) {
 }
 
 std::unique_ptr<Driver> make_driver(std::string_view name, std::uint32_t seed) {
-    return is_driver(name) ? std::make_unique<KeyDriver>(seed) : nullptr;
+    if (name == kKeyDriverName) return std::make_unique<KeyDriver>(seed);
+    if (name == kStrategyDriverName) return std::make_unique<GameDriver>(seed, std::make_unique<StrategyWave>());
+    if (name == kActionDriverName) return std::make_unique<GameDriver>(seed, std::make_unique<ActionWave>());
+    return nullptr;
 }
 
-bool is_driver(std::string_view name) { return name == kKeyDriverName; }
+bool is_driver(std::string_view name) {
+    return name == kKeyDriverName || name == kStrategyDriverName || name == kActionDriverName;
+}
 
 ScriptSource::ScriptSource(std::vector<Event> events, DriverMaker make) : events_(std::move(events)), make_(make) {
     const auto last = std::find_if(events_.rbegin(), events_.rend(), reaches_program);
