@@ -4,6 +4,8 @@
 
 #include <algorithm>
 
+#include "briefing/debriefing_page.h"
+
 #include "base/arith16.h"
 #include "base/guard.h"
 #include "world/record_checks.h"
@@ -16,25 +18,9 @@ namespace is::briefing {
 namespace {
 
 constexpr int kDebriefPageMost = 1999;  // the block DGROUP:0x6078 holds 2000 bytes [BYTES seg17:0x310a]
-constexpr int kKindRace = 6, kKindDuel = 7;     // DGROUP:0x9320
+constexpr int kKindRace = world::kRaceWave, kKindDuel = world::kDuelWave;  // DGROUP:0x9320
 constexpr int kLastHostileKind = 5;             // the event kinds 1 ... 5 are hostile, 6 ... 8 friendly
 constexpr int kFaintMemory = 5;                 // a memory no stronger than this adds no owed_line
-
-// What the lines are written with: the strings, the formatter seg10:0xa332 and rand().
-struct PageText {
-    const LangLookup& lang;
-    int phase = 0;
-    const std::function<int()>& rand;
-
-    // seg9:0x95ba(id): LoadString(id) appended to the page [BYTES seg9:0x95ba].
-    std::string load(int id) const { return lang ? lang(id) : std::string(); }
-    // seg10:0xa332(page, id, 0, ...), which appends [BYTES seg10:0xa37b-0xa38a].
-    std::string format(int id, const std::vector<FArg>& a) const {
-        std::string s;
-        lang_format_into(s, id, 0, a, lang, phase, rand);
-        return s;
-    }
-};
 
 // Whether the ship died by the player's hand: the words +0x06 / +0x08 name (14, the player).
 bool killed_by_player(const DebriefInputs& in, const DebriefShip& sh) {
@@ -192,12 +178,15 @@ DebriefPage debrief_page(const DebriefInputs& in, const LangLookup& lang, int ph
     const PageText t{lang, phase, rand};
     DebriefPage page;
     page.wave = directory_lines(in, t);
-    // A race's page goes on with its own block, seg9:0x71dc-0x7db5 [OPEN M6], and ends there
-    // [BYTES seg9:0x71d3 seg9:0x71d8 seg9:0x7db5].
-    if (in.kind == kKindRace) return page;
+    if (in.kind == kKindRace) {  // and the page ends there [BYTES seg9:0x71d3 seg9:0x71d8 seg9:0x7db5]
+        page.wave += race_block(in, t);
+        return page;
+    }
     page.wave += play_time(in, t);
-    // A duel's the same with seg9:0x7e17-0x7fa0 [OPEN M6] [BYTES seg9:0x7e13 seg9:0x7fa0].
-    if (in.kind == kKindDuel) return page;
+    if (in.kind == kKindDuel) {  // and here [BYTES seg9:0x7e13 seg9:0x7fa0]
+        page.wave += duel_block(in, t);
+        return page;
+    }
     page.wave += icons_taken(in, t);
     if (in.revenge) page.ships += revenge_line(t);
     page.ships += dead_ships(in, t);
@@ -268,6 +257,19 @@ DebriefShip debrief_ship(const world::World& w, int i, const DebriefNames& names
     return sh;
 }
 
+// The counters of the fights between the player and the ships he fought [BYTES seg9:0x7e29-0x7e41].
+DebriefDuel debrief_duel(const world::World& w) {
+    const world::ContactWords& cw = world::contact_words(w);
+    DebriefDuel d;
+    d.opponents = w.last_ship;
+    d.hits = cw.hits_dealt;
+    d.damage = to_i32(cw.damage_dealt);
+    d.hits_taken = cw.hits_taken;
+    d.damage_taken = to_i32(cw.damage_taken);
+    if (world::ship_ok(w.player)) d.engine = w.ships[static_cast<std::size_t>(w.player)].engine_health;
+    return d;
+}
+
 }  // namespace
 
 DebriefInputs debrief_inputs(const world::World& w, const DebriefNames& names) {
@@ -300,6 +302,7 @@ DebriefInputs debrief_inputs(const world::World& w, const DebriefNames& names) {
         in.dodge_name =
             names.object(1, world::kPoolShips, world::ship_with_roster(w, w.duel_challenger, w.last_ship), 1);
     in.relations = debrief_relations(w, names.team);
+    in.duel = debrief_duel(w);
     return in;
 }
 

@@ -12,6 +12,7 @@
 #include "world/effects.h"
 #include "world/hazard_blocks.h"
 #include "world/pilot.h"
+#include "world/race_time.h"
 #include "world/relations.h"
 #include "world/roster.h"
 #include "world/roster_build.h"
@@ -332,7 +333,7 @@ void ambulance_text(ActivityDraft& t) {
 // attitude and a new plan [BYTES seg3:0x219f-0x222b seg3:0x222e-0x2257].
 void give_up_attack(ActivityDraft& t) {
     bool retargeted = false;
-    if (t.w.kind == 7) {  // seg3:0x21a4-0x21fa: the duel's next ship
+    if (t.w.kind == world::kDuelWave) {  // seg3:0x21a4-0x21fa: the duel's next ship
         for (int k = 0; k <= t.w.last_ship; ++k) {
             if (k == t.ship_index || ship_w(t.ship, world::pw::kOrderRec) == k) continue;
             if (obj_state(t.w, world::kPoolShips, k) != 0) continue;  // far DGROUP:0x1e30
@@ -464,7 +465,7 @@ int duel_line(const ActivityDraft& t) {
 void attack_reason(ActivityDraft& t) {
     if (t.reaction == 0x0d) {  // seg3:0x225e-0x2280
         t.reason_id = t.goal_rec == t.viewer ? 0x1f0 : 0x1f1;  // 496 / 497
-    } else if ((t.order > 1 && t.order < 5 && (t.ship_index != t.player || !t.player_game)) || t.w.kind == 7) {
+    } else if ((t.order > 1 && t.order < 5 && (t.ship_index != t.player || !t.player_game)) || t.w.kind == world::kDuelWave) {
         if (ship_w(t.ship, world::pw::kOrderBy) != t.ship_index) {
             // 459 "As Requested By %D." with (14, +0x58, the offset of [bp-0x34]) and a
             // leftover 5: the code is a stack address, so the name has no article and
@@ -697,6 +698,40 @@ void approach_text(ActivityDraft& t) {
     }
 }
 
+// How far ship i is from the player in a race: a sentence of its own, or the time between them at the last flag that both
+// have passed. The gap changes at flags alone, so the text stands still between two [BYTES seg3:0x1f6d-0x2086].
+std::string gap_text(const ActivityDraft& t, std::int32_t gap) {
+    switch (gap) {
+    case world::kGapNone: return t.h.lang(1079);       // "Off And Running."
+    case world::kGapPassedYou: return t.h.lang(1080);  // "I Passed You."
+    case world::kGapYouPassed: return t.h.lang(1081);  // "You Passed Me."
+    default: break;
+    }
+    const std::string time = world::race_time(world::RaceTimeForm::kSecondsWord, static_cast<std::uint32_t>(abs32(gap)),
+                                              t.h.lang(world::kStrSeconds));
+    if (gap < 0) return t.h.lang(1083) + time + t.h.lang(1084);  // "I'm ... Ahead Of You"
+    return t.h.lang(1083) + t.h.lang(1085) + time;               // "I'm Trailing You By ..."
+}
+
+// What a ship does in a race [BYTES seg3:0x1ede-0x20ba]. Line 2 is always empty.
+void race_text(ActivityDraft& t) {
+    const world::RaceState& race = t.w.race;
+    t.reason.clear();
+    if (race.started == 0) {
+        t.load(1086, t.verb);  // "Awaiting The Start Gun."
+    } else if (race.phase != world::kRaceRuns) {
+        t.load(1088, t.verb);  // "Leaving The Course."
+    } else if (object_or_zero(t.w, world::kPoolShips, t.ship_index).race_status != world::kRacing) {
+        t.load(1087, t.verb);  // "Practicing Until Other Racers Finish."
+    } else if (t.ship_index == t.player) {
+        // The flag he flies to, counted from 0 [BYTES seg3:0x1f4b].
+        t.verb = t.h.lang(1089) + std::to_string(static_cast<std::int8_t>(t.ship.checkpoint));
+    } else {
+        t.prefix.clear();
+        t.verb = gap_text(t, race.gap[static_cast<std::size_t>(t.ship_index)]);
+    }
+}
+
 // The two lines from their parts, to where the mode says [BYTES seg3:0x2a71-0x3048].
 void finish_text(ActivityDraft& t, ActivityState& st) {
     if (t.ship_index == t.player && t.player_game && t.h.help_window() == 0) {
@@ -726,11 +761,8 @@ void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, i
     // 2. The ambulance's ship [BYTES seg3:0x1dda-0x1e99].
     if (s == w.served_ship && w.amb_state >= 0 && w.amb_state < 9) {
         ambulance_text(t);
-    } else if (w.kind == 6 && world::ship_team(w, s) != 7) {
-        // 3. Race waves: the race block is not ported, and both parts of the text stay empty [OPEN M6].
-        h.todo("the race activity text (1079-1089 and the time gap)", "seg3:0x1eec");
-        t.verb.clear();
-        t.reason.clear();
+    } else if (w.kind == world::kRaceWave && world::ship_team(w, s) != world::kTeamEnforcers) {
+        race_text(t);  // 3. [BYTES seg3:0x1ec2-0x20ba]
     } else {
         // 4. By the goal's activity +0x38 [BYTES seg3:0x20b5-0x20d9].
         const int act = ship_w(t.ship, world::pw::kGoalAct);

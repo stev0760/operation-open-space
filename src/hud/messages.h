@@ -13,7 +13,7 @@
 // 0xc0 that the crime report raises), the tail seg3:0x14d6,
 // seg10:0xa332's %S %s %d %? %R %< %> and its mode-2 split, and seg3:0x3498. The orders', the
 // commands', the computer pilots' and the arrest's codes are ported too: message_code_ported
-// accepts 161 of the table's 192 codes. The other 31 are [OPEN]: for them the
+// accepts 163 of the table's 192 codes. The other 29 are [OPEN]: for them the
 // dispatcher shows the sender and switches the display, as the original's head does, and leaves
 // the two lines as they were; MessageHost::todo names the code.
 #pragma once

@@ -315,12 +315,8 @@ std::string pick_entry(World& w, RosterHost& h) {
         guard_todo(once, "a one-record MASTER.SHP: the rand() % 0 dropped", "seg14:0x231d");
     }
     if (w.player_roster > roster_last(w)) w.player_roster = 0;
-    if (w.kind == 6 || w.kind == 7) {
-        // The race INI reads Ship1 / Ship2 and seg14:0x31d0 behind DGROUP:0x90f8 and DGROUP:0x8e5e
-        // (M6) [BYTES seg14:0x2339-0x239c].
-        static LogOnce once;
-        guard_todo(once, "seg14:0x2300's race and duel names (Ship1, Ship2) are M6", "seg14:0x2347");
-    }
+    // In a race and a duel the DEMO and PLAY command lines name the designs of slots 0 and 1 by the INI's Ship1 and Ship2,
+    // or by seg14:0x31d0 without them [OPEN M6] [BYTES seg14:0x2339-0x239c].
     std::string name;
     if (w.demo_restore == 0) {
         name = h.main_ship();
@@ -450,7 +446,88 @@ std::int16_t score_other(World& w, RosterHost& h, int v, int slot) {
     return s;
 }
 
+// The marks of MASTER.SHP's design v.
+DesignMarks marks_of(RosterHost& h, int v) {
+    const fmt::ShipRecord& r = shp_rec(h, v);
+    return design_marks(r, bod_rec(h.bodies(), r.body));
+}
+
+// What a design earns for a mark by its likeness to the player's: full - |(player - design)·full / player|. A mark of the
+// player's that is 0 leaves the full value, where the original stops with a division error; no design of the game's files
+// has one [DESIGN ADR 0016 decision 4].
+std::int16_t likeness(std::int32_t player, std::int32_t design, std::int16_t full, const char* addr) {
+    static LogOnce once;
+    return sub16(full, lo16(abs32(q32(mul32(sub32(player, design), full), player, once, addr))));
+}
+
+constexpr std::int16_t kOwnDesignScore = 900;  // "Same Ships" [BYTES seg14:0x2bec]
+
 }  // namespace
+
+std::int16_t race_score(const DesignMarks& design, DesignMarks player, int speed, bool own, shell::Rng& rng) {
+    static LogOnce once;
+    switch (speed) {
+    case 0: {  // "Fastest" [BYTES seg14:0x2799-0x27b4]
+        const std::int16_t r = rand_mod(rng, 100, once, "seg14:0x27a2");
+        return add16(add16(r, mul16(design.acceleration, 10)), idiv16(design.top_speed, 100));
+    }
+    case 1:  // "Faster": like a design a quarter better than the player's [BYTES seg14:0x27b7-0x27d4]
+        player.acceleration = quarter16(mul16(player.acceleration, 5));
+        player.top_speed = quarter16(mul16(player.top_speed, 5));
+        break;
+    case 2: break;                                                        // "Similar"
+    case 3: return own ? kOwnDesignScore : std::int16_t{0};               // [BYTES seg14:0x283b-0x2841 seg14:0x2bea-0x2bec]
+    case 4:  // "Slower": a quarter worse [BYTES seg14:0x2844-0x2858]
+        player.acceleration = quarter16(mul16(player.acceleration, 3));
+        player.top_speed = quarter16(mul16(player.top_speed, 3));
+        break;
+    case 5: {  // "Slowest" [BYTES seg14:0x285b-0x2876]
+        const std::int16_t r = rand_mod(rng, 100, once, "seg14:0x2864");
+        return sub16(add16(r, mul16(sub16(100, design.acceleration), 10)), idiv16(design.top_speed, 100));
+    }
+    default: return 0;  // [BYTES seg14:0x2879-0x287c]
+    }
+    // [BYTES seg14:0x27d7-0x2838 seg14:0x2bdc]
+    const std::int16_t r = rand_mod(rng, 150, once, "seg14:0x27e0");
+    const std::int16_t a = likeness(player.acceleration, design.acceleration, 500, "seg14:0x27fc");
+    return add16(add16(r, a), likeness(player.top_speed, design.top_speed, 400, "seg14:0x2828"));
+}
+
+std::int16_t duel_score(const DesignMarks& design, DesignMarks player, int strength, bool own, shell::Rng& rng) {
+    static LogOnce once;
+    // A duel takes 1 for an acceleration below it [BYTES seg14:0x296e-0x2976 seg14:0x2a73-0x2a7b].
+    const std::int16_t acceleration = max16(1, design.acceleration);
+    const std::int16_t tough_and_quick = add16(lo16(design.toughness), acceleration);
+    player.acceleration = max16(1, player.acceleration);
+    switch (strength) {
+    case 0: {  // "Toughest" [BYTES seg14:0x2adc-0x2b06]
+        const std::int16_t r = rand_mod(rng, 230, once, "seg14:0x2ae5");
+        return add16(add16(mul16(tough_and_quick, 10), r), idiv16(design.top_speed, 100));
+    }
+    case 1:  // "Tougher": like a design half again as good as the player's [BYTES seg14:0x2b09-0x2b48]
+        player.acceleration = quarter16(mul16(player.acceleration, 6));
+        player.top_speed = quarter16(mul16(player.top_speed, 6));
+        player.toughness = div32(mul32(player.toughness, 6), 4);
+        break;
+    case 2: break;                                           // "Similar"
+    case 3: return own ? kOwnDesignScore : std::int16_t{0};  // [BYTES seg14:0x2be4-0x2bf1]
+    case 4:  // "Weaker": two thirds as good [BYTES seg14:0x2bf4-0x2c1e seg14:0x2b3d-0x2b48]
+        player.acceleration = idiv16(add16(player.acceleration, player.acceleration), 3);
+        player.top_speed = idiv16(add16(player.top_speed, player.top_speed), 3);
+        player.toughness = div32(add32(player.toughness, player.toughness), 3);
+        break;
+    case 5: {  // "Weakest" [BYTES seg14:0x2c21-0x2c4c]
+        const std::int16_t r = rand_mod(rng, 200, once, "seg14:0x2c2a");
+        return sub16(add16(r, mul16(sub16(100, tough_and_quick), 10)), idiv16(design.top_speed, 100));
+    }
+    default: return 0;  // [BYTES seg14:0x2c4f-0x2c54]
+    }
+    // [BYTES seg14:0x2b4d-0x2be1]
+    const std::int16_t r = rand_mod(rng, 150, once, "seg14:0x2b56");
+    const std::int16_t a = likeness(player.acceleration, acceleration, 300, "seg14:0x2b74");
+    const std::int16_t t = likeness(player.top_speed, design.top_speed, 200, "seg14:0x2ba0");
+    return add16(add16(r, a), add16(t, likeness(player.toughness, design.toughness, 700, "seg14:0x2bca")));
+}
 
 int pick_design(World& w, RosterHost& h, int kind, int slot) {
     const std::string name = pick_entry(w, h);
@@ -459,6 +536,11 @@ int pick_design(World& w, RosterHost& h, int kind, int slot) {
     int besti = 0;              // [bp-0x16], written whenever best is
     std::int16_t score = roster_words(w).score_slot;  // [bp-0x12]
     static LogOnce once;
+    // A race's and a duel's computer ships are weighed against the player's design, word +0x00 of his roster record
+    // [BYTES seg14:0x261e-0x262c seg14:0x28c0-0x28ce].
+    const bool by_marks = slot != w.player && ((w.kind == kRaceWave && kind == 4) || w.kind == kDuelWave);
+    const int player_design = by_marks ? int{rec(w, w.player_roster, "seg14:0x2629").shp} : 0;
+    const DesignMarks player_marks = by_marks ? marks_of(h, player_design) : DesignMarks{};
     for (int v = 0; v < count; ++v) {
         const fmt::ShipRecord& r = h.ships().records[static_cast<std::size_t>(v)];
         if (r.name.empty() || !ship_accepted(w, h.ships(), h.bodies(), v)) {  // [BYTES seg14:0x3173 seg14:0x243d-0x244e]
@@ -466,8 +548,8 @@ int pick_design(World& w, RosterHost& h, int kind, int slot) {
             continue;
         }
         if (kind == 0) {
-            // The MainShip record wins at once with 20000 (the race paths are M6) [BYTES
-            // seg14:0x24e1-0x2520 seg14:0x2492-0x249d].
+            // The MainShip record wins at once with 20000 [BYTES seg14:0x24e1-0x250a seg14:0x2492-0x249d]; a race or a
+            // duel of the DEMO and PLAY command lines passes it over [OPEN M6] [BYTES seg14:0x250c-0x2520].
             if (r.name == name) {
                 besti = v;
                 best = 20000;
@@ -475,16 +557,14 @@ int pick_design(World& w, RosterHost& h, int kind, int slot) {
             }
             continue;
         }
-        if (kind == 2) {
-            if (r.team == 7 && s8(r.to_enemies) > 1) {  // [BYTES seg14:0x252a-0x2542]
-                if (w.violence_class < 2 || w.crimes_session > 7)
-                    score = r.to_enemies == 2 ? 100 : 20;  // PATROLMAN [BYTES seg14:0x2544-0x256e]
-                else
-                    score = r.to_enemies == 3 ? 50 : 20;   // CONSTABLE [BYTES seg14:0x2571-0x2585]
-                if (score > best) {                         // [BYTES seg14:0x314f-0x315d]
-                    besti = v;
-                    best = score;
-                }
+        if (kind == 2 && r.team == 7 && s8(r.to_enemies) > 1) {  // [BYTES seg14:0x252a-0x2542]
+            if (w.violence_class < 2 || w.crimes_session > 7)
+                score = r.to_enemies == 2 ? 100 : 20;  // PATROLMAN [BYTES seg14:0x2544-0x256e]
+            else
+                score = r.to_enemies == 3 ? 50 : 20;  // CONSTABLE [BYTES seg14:0x2571-0x2585]
+            if (score > best) {                       // [BYTES seg14:0x314f-0x315d]
+                besti = v;
+                best = score;
             }
             continue;
         }
@@ -496,14 +576,12 @@ int pick_design(World& w, RosterHost& h, int kind, int slot) {
             }
             continue;
         }
-        if ((w.kind == 6 && slot != w.player && r.team != 7 && kind == 4) ||
-            (w.kind == 7 && slot != w.player && r.team != 7)) {  // [BYTES seg14:0x25ec-0x2612 seg14:0x2894-0x28b4]
-            // The race and duel scores, the DGROUP:0x94aa switches (M6) [BYTES seg14:0x25ec-0x2c5e].
-            static LogOnce race;
-            guard_todo(race, "seg14:0x2300's race and duel scores are M6: the normal scores stand in",
-                       "seg14:0x2617");
-        }
-        if (kind == 1) {
+        if (by_marks && r.team != 7) {  // [BYTES seg14:0x25ec-0x2614 seg14:0x2894-0x28b6]
+            const DesignMarks marks = design_marks(r, bod_rec(h.bodies(), r.body));
+            const bool own = v == player_design;
+            score = w.kind == kRaceWave ? race_score(marks, player_marks, w.race.opponent, own, h.rng())
+                                        : duel_score(marks, player_marks, w.race.opponent, own, h.rng());
+        } else if (kind == 1) {
             if (s8(r.team) != player_team(w)) continue;  // [BYTES seg14:0x2c71-0x2c8e]
             score = score_teammate(w, h, v, slot);
         } else if (kind == 4) {
@@ -564,7 +642,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
     static LogOnce once;
     (void)h.rng().rand();  // rand() % (count - 1) into [bp-6], overwritten [BYTES seg14:0x3283-0x3290 seg14:0x32aa]
     std::int16_t best = -1000;  // [BYTES seg14:0x3293]
-    if (w.kind == 6) {          // [BYTES seg14:0x3298-0x32a7]
+    if (w.kind == kRaceWave) {          // [BYTES seg14:0x3298-0x32a7]
         w.known_ship_score = -10000;
         return 0;
     }
@@ -588,7 +666,7 @@ int pick_known(World& w, RosterHost& h, int kind, int slot) {
             score = -1000;
             continue;
         }
-        if (w.kind == 7 && slot == 1 && r == w.duel_challenger) {  // the duel's challenger [BYTES seg14:0x35e7-0x3607]
+        if (w.kind == kDuelWave && slot == 1 && r == w.duel_challenger) {  // the duel's challenger [BYTES seg14:0x35e7-0x3607]
             besti = r;
             best = 30000;
             continue;
@@ -1256,7 +1334,7 @@ RosterBuild build_wave_roster(World& w, RosterHost& h, int mode) {
     RosterBuild out;
     std::array<std::int16_t, 8>& fresh = out.fresh;
     RosterDraft draft;
-    draft.race_or_duel = w.kind == 6 || w.kind == 7;
+    draft.race_or_duel = w.kind == kRaceWave || w.kind == kDuelWave;
     draft.demon = w.handover.demons_gate != 0;
     settle_wanted_counts(w, h, mode, draft, fresh);
     draft.old_last = std::min<int>(w.last_ship, kShipCount - 1);

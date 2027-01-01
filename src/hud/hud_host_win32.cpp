@@ -23,6 +23,7 @@
 #include "hud/hud_screen_win32.h"
 #include "hud/icon_column_win32.h"
 #include "hud/program_win32.h"
+#include "hud/race_display.h"
 #include "hud/target.h"
 #include "hud/watch.h"
 #include "hud/wave_win32.h"
@@ -227,7 +228,9 @@ void AppHost::cell_drawn() {
 int AppHost::game_mode() const { return w().kind; }
 
 void AppHost::draw_race(Canvas& c) {
-    if (links().draw_race) links().draw_race(c);
+    RaceScreen screen = race_screen();
+    screen.canvas = &c;
+    world::with_frame_ctx([&screen](world::UpdateCtx& u, world::World& w) { race_display(u, w, screen, true, true); });
 }
 
 int AppHost::player_target_pool() const {
@@ -447,6 +450,18 @@ void AppHost::log_once(const std::string& what) {
 
 void AppHost::run(const std::function<void()>& f) {
     if (f) f();
+}
+
+RaceScreen race_screen() {
+    RaceScreen s;
+    s.lang = [](int id) { return lang_text(id); };
+    s.play = g.clip.play;
+    s.monochrome = g.depth == 1;  // DGROUP:0x90ee
+    Hud* const h = hud();
+    if (!h || !h->info().exists()) return s;  // no panel: nothing is drawn
+    s.canvas = hud_screen().canvas.get();
+    s.panel = h->info().target_box();
+    return s;
 }
 
 void refresh_object(int pool, int rec) { hud_screen().host.refresh_object(pool, rec); }

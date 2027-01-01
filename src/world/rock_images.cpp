@@ -198,6 +198,23 @@ void refresh_wave_graphics(Blitter& out, const ImageSlotTable& images, WaveGraph
     wg.out_sign_level = size_level;
 }
 
+void build_flag_image(Blitter& out, ImageSlotTable& images, int size_level) {
+    DcId& dc = images[static_cast<std::size_t>(kSlotFlag)];
+    if (dc != kDcNone) return;
+    constexpr int kWidth = kFlagCells * kFlagCell + (kFlagCells + 1) * kFlagGap;  // 76
+    constexpr int kHeight = kFlagCell + 2 * kFlagGap;                             // 22
+    const DcId graphic = out.load_graphic(kFlagGraphic, 0, -1);
+    dc = out.create_image(kWidth, kHeight);
+    if (dc == kDcNone) return;
+    out.pat_blt(dc, 0, 0, kWidth, kHeight, kBlackness);
+    for (int k = 0; k < kFlagCells; ++k)
+        out.bit_blt(dc, (kFlagGap + kFlagCell) * k + kFlagGap, kFlagGap, kFlagCell, kFlagCell, graphic, k * kFlagCell, 0,
+                    kSrcCopy);
+    out.delete_image(graphic);
+    std::int16_t small_rocks_aliased = 0;  // slot 0x1e never sets it
+    rescale_image(out, images, kSlotFlag, kDcNone, -1, size_level, small_rocks_aliased);
+}
+
 void create_wave_brushes(Blitter& out, WaveGraphics& wg) {
     if (wg.brushes) return;
     wg.brushes = true;

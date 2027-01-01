@@ -24,7 +24,7 @@ bool ship_has_object(const World& w, int i) {
 }  // namespace
 
 std::int16_t perspective_shift(World& w, ViewState& v, ShiftHost& h, WaveGlobals* frame) {
-    if (w.kind == 6 || w.kind == 7) return 0;  // [BYTES seg11:0xaedc-0xaeec]
+    if (w.kind == kRaceWave || w.kind == kDuelWave) return 0;  // [BYTES seg11:0xaedc-0xaeec]
     shift_words(w).latch = 0;                  // [BYTES seg11:0xaef1]
     const std::int16_t p = w.player;           // [bp-4]
     if (!ship_has_object(w, p)) {

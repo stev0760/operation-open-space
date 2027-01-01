@@ -753,7 +753,7 @@ struct FrameRig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx u{FlightCtx{r.w.pools, r.w.ships, r.g, keys, uh, rng, r.w.play_mode}, f, view, uh, joy, jb};
+    UpdateCtx u{FlightCtx{r.w.pools, r.w.ships, r.g, keys, uh, rng, r.w.play_mode, r.w.race}, f, view, uh, joy, jb};
 
     FrameRig() {
         view.play_w = 640;

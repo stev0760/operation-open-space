@@ -142,7 +142,6 @@ public:
     // one and calls announce_help below.
     virtual void announce_help(int i, int pool, int rec, int kind);
     virtual void demons_gate(int i);                       // seg4:0x174-0x249 (M6)
-    virtual void duel(int i);                              // seg4:0x24f-0x382, seg4:0x44a-0x497 (M6)
 };
 
 // Everything the pilot touches. The frame builds one per call (the program: the frame's

@@ -667,7 +667,7 @@ public:
     void command(int id) override { c_.host.play(id); }
     Point16 to_screen(std::int16_t x, std::int16_t y) override {
         const WaveGlobals& g = c_.flight.g;
-        const ScreenPoint p = world_to_screen(c_.view, x, y, g.wave_kind, g.race_over, g.inner_demon);
+        const ScreenPoint p = world_to_screen(c_.view, x, y, g.wave_kind, c_.flight.race.phase, g.inner_demon);
         return Point16{p.x, p.y};
     }
     Blitter* blitter() override { return c_.host.blitter(); }

@@ -95,7 +95,6 @@ void sync_in(FlightRuntime& r, shell::GameState& s) {
     gl.served_ship = w.served_ship;
     gl.served_alive = ambulance_state(current()).served_alive;
     r.f.reentry_due = ambulance_state(current()).reentry_due;
-    gl.race_started = static_cast<std::uint8_t>(w.race_started);
     gl.crowding = w.crowding;
     // DGROUP:0x951a: the World's word is the one copy; seg11:0xaece and the pan write both
     // (shift.h, view.h) [DESIGN].
@@ -127,7 +126,7 @@ void sync_out(FlightRuntime& r) {
 
 UpdateCtx make_ctx(FlightRuntime& r) {
     World& w = *r.world;
-    return UpdateCtx{FlightCtx{w.pools, w.ships, r.g, r.keys, r.h(), g.rng, w.play_mode},
+    return UpdateCtx{FlightCtx{w.pools, w.ships, r.g, r.keys, r.h(), g.rng, w.play_mode, w.race},
                      r.f, r.view, r.h(), r.joy, r.jb};
 }
 
@@ -314,6 +313,16 @@ FlightWords flight_words() {
     return FlightWords{r.g, r.f, r.view, r.ks, r.keys, r.collide, r.repair, r.debris, r.joy, r.jb};
 }
 
+void with_frame_ctx(const std::function<void(UpdateCtx&, World&)>& f) {
+    FlightRuntime& r = rt();
+    if (!r.world) return;
+    UpdateHost& h = r.h();
+    if (h.frame_ctx) return f(*h.frame_ctx, *r.world);
+    UpdateCtx between = make_ctx(r);
+    const MoverScope scope(h, between);
+    f(between, *r.world);
+}
+
 void recentre_view(World& w) {
     FlightRuntime& r = rt();
     r.view.play_w = w.W;
@@ -326,7 +335,7 @@ void recentre_view(World& w) {
     vi.autopilot = r.g.autopilot;
     vi.shake = r.g.shake_vx;
     vi.wave_kind = w.kind;
-    vi.race_over = r.g.race_over;
+    vi.race_phase = w.race.phase;
     // The pan's words (shift.h, view.h pan_view).
     vi.world = &w;
     vi.shift = &linked_shift_host(w);
@@ -337,7 +346,8 @@ void recentre_view(World& w) {
 
 ScreenPoint flight_to_screen(std::int16_t x, std::int16_t y) {
     FlightRuntime& r = rt();
-    return world_to_screen(r.view, x, y, r.g.wave_kind, r.g.race_over, r.g.inner_demon);
+    const std::uint8_t race_phase = r.world ? r.world->race.phase : kRaceRuns;
+    return world_to_screen(r.view, x, y, r.g.wave_kind, race_phase, r.g.inner_demon);
 }
 
 void feed_key(std::uint32_t msg, std::uintptr_t wparam, std::intptr_t lparam) {

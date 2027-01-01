@@ -61,7 +61,7 @@ struct Rig {
     JoyButtons jb;
     is::shell::Rng rng;
     MoverHost host;
-    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     DefenderTable t;
     DefenderMoverState s;
     EffectState fx;

@@ -309,7 +309,7 @@ void move_pool5(UpdateCtx& c, World& w) {
             B.x = sub16(B.x, o8);  // [BYTES seg7:0x4151]
             B.y = sub16(B.y, o8);  // [BYTES seg7:0x4164]
             // seg8:0x29ea(x, y), the dword copied into +0x00 [BYTES seg7:0x4168-0x4193]
-            const ScreenPoint sp = world_to_screen(c.view, B.x, B.y, g.wave_kind, g.race_over, g.inner_demon);
+            const ScreenPoint sp = world_to_screen(c.view, B.x, B.y, g.wave_kind, c.flight.race.phase, g.inner_demon);
             B.scr_x = sp.x;
             B.scr_y = sp.y;
             E.tx[0] = B.scr_x;  // [BYTES seg7:0x41ab]
@@ -367,7 +367,7 @@ void move_pool5(UpdateCtx& c, World& w) {
         }
         integrate(c.flight, 1, pool_rec(P5, r));  // seg8:0x1b54(P5·256 + r, 1)
         // 2.7 the collision [BYTES seg7:0x43a3-0x4437]
-        if (p.rec(P5, r).on_screen != 0 || g.wave_kind == 6) {
+        if (p.rec(P5, r).on_screen != 0 || g.wave_kind == kRaceWave) {
             c.f.collider_rec = static_cast<std::int16_t>(r);  // [BYTES seg7:0x43c1]
             c.f.collider_pool = static_cast<std::int16_t>(P5);  // [BYTES seg7:0x43c9]
             const std::uint16_t hit = h.collide(pool_rec(P5, r));  // seg8:0x50aa [BYTES seg7:0x43d4]

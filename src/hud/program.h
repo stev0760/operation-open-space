@@ -37,9 +37,6 @@ struct Links {
     std::function<std::string()> target_title, target_name, target_affiliation, message_sender, message_line1,
         message_line2;  // DGROUP:0x9628, 0x8718, 0x960a, 0x8740, 0x8768, 0x87b8
     std::function<bool(int, int, CellInputs&)> cell;  // seg13:0x5a6a's record fields
-    // seg11:0x41bc(hdc, 1, 1), the race display in the target display's place: unported, so no part
-    // fills the slot; empty: nothing is drawn [OPEN M6].
-    std::function<void(Canvas&)> draw_race;
     std::function<int()> player_target_pool, player_target_rec;  // ship +0x3e, +0x40
     std::function<int()> next_target;                          // seg13:0x2206
     std::function<void(int, int, int)> set_target;             // seg3:0xf4

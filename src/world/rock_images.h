@@ -138,6 +138,16 @@ void build_gate_images(Blitter& out, ImageSlotTable& images, WaveGraphics& wg, i
 // `size_level` when its copy was made at another Size (seg12:0x1776's per-flash load and
 // seg10:0x6308) [DESIGN ADR 0016 decision 3].
 void refresh_wave_graphics(Blitter& out, const ImageSlotTable& images, WaveGraphics& wg, int size_level);
+
+// ---- the flag of a race, seg10:0x49d4
+
+constexpr int kSlotFlag = 0x1e;  // DGROUP:0x3a24
+// Graphic 420 is four cells of 14 x 14 side by side; the slot has them 4 pixels apart on black.
+constexpr int kFlagGraphic = 420, kFlagCells = 4, kFlagCell = 14, kFlagGap = 4;
+// seg10:0x49d4 into slot 0x1e, only while it is empty, for a race's load and a race's rescale, then
+// seg10:0x6308(0x1e, -1, -1, -1) at `size_level` [BYTES seg10:0x49e1-0x4b27 seg9:0x273d-0x2744 seg10:0x9660-0x9668].
+void build_flag_image(Blitter& out, ImageSlotTable& images, int size_level);
+
 // seg10:0x4b2e's heat and beam brushes, seg10:0x4dfe's star brushes (Bright = 0, the branch at
 // seg10:0x4f52) and the start-up's pattern brushes, once per Blitter [DESIGN: the port makes
 // them at the wave's load].

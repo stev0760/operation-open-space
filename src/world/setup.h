@@ -62,6 +62,13 @@ struct SetupHost {
     std::function<void(int w)> hazard_weapon_image;
     // seg10:0x1dd8 after the hazard loop (hazard_images.h evict_hazard_images); unset: nothing.
     std::function<void(World&)> evict_hazard_images;
+    // seg10:0x7480(track, flag), the track of the wave's start [BYTES seg9:0x65de]; unset: none.
+    std::function<void(int track, int flag)> music;
+    // seg10:0x754a(id, 0, 0, 5): a sound loaded ahead of its use [BYTES seg9:0x690c-0x6939]; unset: nothing.
+    std::function<void(int id)> preload_sound;
+    // seg9:0x5fcc-0x6081, in the briefing entry of a race: the course on the radar's map, without its walls
+    // (hud/course_picture.h); unset: nothing.
+    std::function<void(World&)> race_map;
 };
 
 // The DGROUP words the set-up reads before anything writes them: DGROUP:0x986 ... 0x990 from the
@@ -167,6 +174,13 @@ void enter_briefing(World& w, SetupHost& h);
 // and the rescale's reload path seg10:0x9fb3 call it.
 struct CollideCtx;
 void icon_overlay_pass(CollideCtx& x);
+// The computer pilots' base handicap in a race, DGROUP:0x9348 (RaceState::base_handicap), by the INI's `Complex` as
+// DGROUP:0x9000 holds it (World::complex_class) and the player's level DGROUP:0x9334: the load stores it for a race [BYTES
+// seg9:0x25aa-0x25e3].
+std::int16_t race_base_handicap(std::int16_t complexity, std::int16_t level);
+// The track that a wave starts with: 3 for a race, 7 for Demon's Gate and for a duel, 1 for any other, by the codes of
+// the hand-over, so that a duel's directory that is drawn as a race has the race's [BYTES seg9:0x65b1-0x65d4].
+std::int16_t wave_music(const World& w);
 // seg9:0x60bc's world part: the ships at the wave start (world.md "Ships at wave start").
 void start_wave(World& w, SetupHost& h);
 // The seed of the wave start: seg9:0x60bc -> seg11:0x3cc2 -> seg11:0xafe, srand(GetCurrentTime)

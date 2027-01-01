@@ -16,6 +16,7 @@
 
 #include "shell/rng.h"
 #include "world/play_mode.h"
+#include "world/race_state.h"
 #include "world/records.h"
 
 namespace is::world {
@@ -86,8 +87,6 @@ struct WaveGlobals {
     std::int16_t gates = 1;          // DGROUP:0x9318
     std::int16_t player_game = 1;    // DGROUP:0x95bc: 1 in a player's game, 0 in the demo
     std::int16_t wave_kind = 0;      // DGROUP:0x9320
-    std::uint8_t race_started = 0;   // DGROUP:0x9eb4: not 0 once the race has started (ships.md)
-    std::uint8_t race_over = 0;      // DGROUP:0x9eb5: 1 once ESC ended the race (shell.md)
     std::int16_t arrow_keys_turn = 1;  // DGROUP:0x1034: 1, the arrow keys turn the ship step by step; 0
                                        // would steer towards the key's heading (world.md). Never
                                        // written [BYTES DGROUP:0x1034]
@@ -122,7 +121,6 @@ struct WaveGlobals {
     std::int16_t joy_fire = 0;       // DGROUP:0x1042
     std::int16_t joy_left = 0;       // DGROUP:0x1044
     std::int16_t joy_right = 0;      // DGROUP:0x1046
-    std::uint32_t race_timer = 0;    // DGROUP:0x1c3e
     std::int16_t burst_count = 50;   // DGROUP:0x9510, the particle burst's step
     std::int16_t burst_pool = 0;     // DGROUP:0x9512
     std::int16_t burst_rec = 0;      // DGROUP:0x9514
@@ -173,11 +171,16 @@ public:
     virtual void seg13_3b88() {}
     // seg12:0x274a(pool, rec), the generic destroy (effects.h object_destroyed).
     virtual void destroy(int pool, int rec) { (void)pool, (void)rec; }
-    // seg4:0x277a, in a race: a view centred on a pool-8 record, projected, and the view restored;
-    // what the projection is for is [OPEN M6].
-    virtual void seg4_277a() {}
-    // seg4:0x144c(ship, arg), a computer ship's race routine; what it decides is [OPEN M6].
-    virtual void seg4_144c(int ship, int arg) { (void)ship, (void)arg; }
+    // ---- a race wave's calls (kind 6)
+    // seg4:0x277a: the player's flags, laps and finish (race.h race_player_flags).
+    virtual void race_player_flags() {}
+    // seg4:0x144c(ship, full): a computer ship on the course (race_pilot.h).
+    virtual void race_pilot(int ship, int full) { (void)ship, (void)full; }
+    // seg13:0x545-0x614: the line-up before the gun (race.h line_up_ship).
+    virtual void race_line_up(int ship) { (void)ship; }
+    // seg11:0x4108, for the player every 9th frame: the race display (hud/race_display.h), which also
+    // steps the countdown and counts the player's place [BYTES seg13:0x507-0x52e seg11:0x4108-0x418e].
+    virtual void race_display_tick() {}
     // seg4:0xbde(i), the computer ship's steer (pilot_steer.h steer), and seg4:0x78(i), its think;
     // seg13:0x0 calls them for every ship but the Action-mode player.
     virtual void steer(int ship) { (void)ship; }
@@ -205,10 +208,6 @@ public:
     virtual void strategy_notice(std::uint32_t ids) { (void)ids; }
     // seg4:0x6e70(ship): a computer ship chooses its weapon slot (pilot_think.h choose_weapon).
     virtual void weapon_choice(int ship) { (void)ship; }
-    // seg11:0x4108, called for the player every 9th frame of a race [OPEN M6].
-    virtual void seg11_4108() {}
-    virtual void race_step(int ship) { (void)ship; }   // seg13:0x545-0x614 (kind-6 waves) M6
-    virtual void race_thrust(int ship) { (void)ship; } // seg11:0x674d-0x6846 (kind-6 waves) M6
     // seg13:0x675e, the watch windows' 5000 ms refresh, at the head of seg13:0x0.
     virtual void watch_refresh() {}
 };
@@ -224,6 +223,8 @@ struct FlightCtx {
     // DGROUP:0x9134, the World's word itself (World::play_mode) and not a copy, so that a store in
     // the middle of a frame is seen at once. It has no default: every maker names the word.
     const PlayMode& play_mode;
+    // World::race itself, for the same reason.
+    RaceState& race;
 
     ObjectRecord& ship_obj(int i) { return pools.rec(g.ship_pool, i); }
     // "The player in action mode": DGROUP:0x9134 = 0 and the ship is DGROUP:0x9646.

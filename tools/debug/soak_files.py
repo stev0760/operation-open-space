@@ -5,10 +5,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 from soak_log import CRASH, MOST_LINE_BYTES, TRACE_LINE
+
+
+GAME_LINK, REGISTRATION_LINK = "game", "registration"
 
 
 class Fault(Exception):
@@ -98,13 +101,17 @@ class SoakDirectory:
             except FileExistsError:
                 number += 1
 
-    def link_game(self, game: Path) -> None:
-        """Notes where the game's files are, for the replays: as a link, as no text of the soak names a directory."""
-        (self.root / "game").symlink_to(game)
+    def link_game(self, game: Path, registration: Path | None) -> None:
+        """Notes where the game's files and the INI with their registration are, for the replays: as links, as no text
+        of the soak names a directory."""
+        (self.root / GAME_LINK).symlink_to(game)
+        if registration is not None:
+            (self.root / REGISTRATION_LINK).symlink_to(registration)
 
     def unlink_game(self) -> None:
-        if (self.root / "game").is_symlink():
-            (self.root / "game").unlink()
+        for name in (GAME_LINK, REGISTRATION_LINK):
+            if (self.root / name).is_symlink():
+                (self.root / name).unlink()
 
     def remove(self, path: Path) -> None:
         inside = path.parent == self.root and not path.is_symlink() and path.resolve().parent == self.root.resolve()
@@ -122,16 +129,16 @@ class SoakDirectory:
             self.root.rmdir()
 
 
-def trim_log(path: Path, most: int) -> None:
+def trim_log(path: Path, most: int, hide: Callable[[bytes], bytes] = bytes) -> None:
     """Keeps the last `most` bytes of a log from a line's start on. Of Wine's trace of exceptions, only the last one
-    of the machine's and what follows it."""
+    of the machine's and what follows it. `hide` takes out of a line what no file may keep (soak_registration.py)."""
     fresh = path.with_name("run.log.new")
     crash: list[bytes] = []
     try:
         with open(path, "rb") as log, open(fresh, "wb") as kept:
             while line := log.readline(MOST_LINE_BYTES):
                 if not TRACE_LINE.match(line):
-                    kept.write(line)
+                    kept.write(hide(line))
                 elif CRASH.search(line.decode("latin-1")):
                     crash = [line]
                 elif crash and len(crash) < 20:

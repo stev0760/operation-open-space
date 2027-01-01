@@ -128,7 +128,7 @@ public:
     // DGROUP:0x9320, the game mode: 6 suppresses the target display's picture [BYTES
     // seg13:0x5902].
     virtual int game_mode() const { return 0; }
-    // seg11:0x41bc(hdc, 1, 1): the race display that replaces the target display [OPEN].
+    // seg11:0x41bc(hdc, 1, 1): the race display that replaces the target display (race_display.h).
     virtual void draw_race(Canvas&) {}
 
     // ---- the direction marks (seg13:0x24aa) and the target codes (seg3:0x45a)

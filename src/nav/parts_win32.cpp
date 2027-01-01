@@ -98,7 +98,6 @@ int EnterParts::enter_part() {
         return 0;
     }
     log("navigation Enter: hand-over " + describe(r.handover));
-    if (host_.handover) host_.handover(r.handover);
     return nav_.accept(r.handover.directory);  // seg6:0x3686
 }
 

@@ -152,7 +152,7 @@ void build_virus_cells(Blitter& out, ImageSlotTable& images, std::int16_t enhanc
 enum class KeyUpExit : std::uint8_t {
     kNone,      // not ESC, nor 'R' with DGROUP:0x95bc = 0: on to the rest of the decode
     kRaceEnd,   // a kind-6 race's ESC (seg11:0x6bb7-0x6c31): seg10:0x744c(0x14), DGROUP:0x9eb5 = 1,
-                //   seg11:0x488c(0), seg12:0x3e98 over the course, the ships' race words (M6)
+                //   seg11:0x488c(0), seg12:0x3e98 over the course, the ships' race words (race.h end_race_by_key)
     kAbort,     // PostMessage(DGROUP:0x16, 0x991, 0, 0), the exit dialog (seg11:0x6c47-0x6c54)
     kHeld,      // ESC in a player game while DGROUP:0x934e <= 2 (signed): nothing (seg11:0x6c40-0x6c45)
     kGameOver,  // DGROUP:0x13de = 1, DGROUP:0x968e = 0, seg9:0xd6c: the game ends to the title with
@@ -168,7 +168,7 @@ enum class KeyUpExit : std::uint8_t {
 //    != ':' an ESC ends the race [BYTES seg11:0x6b91-0x6bb7];
 //  - otherwise DGROUP:0x95bc != 0 with ESC posts 0x991 when DGROUP:0x934e > 2, else nothing; and
 //    DGROUP:0x95bc = 0 (ESC or 'R') ends the game [BYTES seg11:0x6c33-0x6c67].
-KeyUpExit key_up_exit(std::uint16_t key, std::int16_t player_game, std::int16_t wave_kind, std::uint8_t race_over,
+KeyUpExit key_up_exit(std::uint16_t key, std::int16_t player_game, std::int16_t wave_kind, std::uint8_t race_phase,
                       std::uint8_t race_started, std::uint8_t path_second_char, std::int16_t seconds);
 
 }  // namespace is::world

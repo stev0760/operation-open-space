@@ -64,7 +64,7 @@ struct GateRig {
     JoyState joy;
     JoyButtons jb;
     RecordingBlitter out;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
 
     GateRig() {
         host.world = &w;

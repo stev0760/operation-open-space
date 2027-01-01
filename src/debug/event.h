@@ -119,6 +119,13 @@ enum class ValueName : std::uint8_t {
     kNavigation,  // 1 while the Navigation window is open
     kEdition,     // the edition: -1 registered, 0 Limited, 1 the trial, 2 the 35-day form (shell/edition.h)
     kTrialDay,    // the day the edition check left (shell/edition.h Edition::day)
+    // Of the game's own state, as event_source.cpp reads it:
+    kKind,       // of the wave (world/world.h World::kind): 6 a race, 7 a duel
+    kRace,       // 0 outside a race, 1 before its gun, 2 while it runs, 3 when it is over
+    kLaps,       // that the player has finished
+    kFlag,       // the one the player flies to, from 0
+    kPlace,      // the player's, as the race display has counted it last
+    kOpponents,  // the other ships of the wave that are alive and have not left it
 };
 enum class Compare : std::uint8_t { kEqual,
                                     kBelow,

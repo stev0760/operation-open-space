@@ -64,6 +64,8 @@ public:
     // window procedure keeps no state per window, so the reset is the rectangles alone.
     void layout(const shell::HudLayout& l, const shell::HudValues& v);
     bool exists() const { return exists_; }
+    // The left display on the screen: the client area of window DGROUP:0xa7c.
+    const shell::Box& target_box() const { return rect_[0]; }
     // seg11:0x2f0 for the panels: the windows are gone, nothing paints.
     void close() {
         exists_ = false;

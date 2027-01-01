@@ -22,7 +22,9 @@ namespace {
 class Calls : public CollideHost {
 public:
     std::vector<std::pair<int, int>> sounds;  // (id, pool)
+    std::vector<int> course_guns;  // seg8:0x7988
     void sound(int id, int pool, int, int) override { sounds.push_back({id, pool}); }
+    void course_gun_gone(int rec) override { course_guns.push_back(rec); }
 };
 
 class Draws : public ShotHost {
@@ -408,6 +410,35 @@ TEST_CASE("shots: a rock hit from slot 1 reaches rock_damage through the pool-30
     CHECK(r.h.sounds.back() == std::make_pair(0x11, 0x1e));
     CHECK(r.w.rating == static_cast<std::uint32_t>(2 * r.c.dA));
     CHECK(r.c.hit_pool == kPoolRocks);
+}
+
+TEST_CASE("shots: a course's gun that a shot destroys leaves the map, a post and another wave's gun do not [BYTES seg8:0x797c-0x79e2]") {
+    const auto gone = [](std::int16_t kind, int rec) {
+        Rig r;
+        r.w.kind = r.g.wave_kind = kind;
+        r.w.gates = 1;
+        r.w.pools.resize(kPoolGatePosts, 26);
+        r.w.pools.set_in_use(kPoolGatePosts, 26);
+        ObjectRecord& o = r.w.pools.rec(kPoolGatePosts, rec);
+        o.x = 12400, o.y = 12000, o.size = 44, o.extent = 0x160, o.mass = 1400;
+        o.owner_pool = -1, o.max_damage = 1;
+        o.on_damage.set(kDamageGeneric);
+        r.s.word(1, shot::kAge) = 30;
+        r.s.word(1, shot::kLife) = 102;
+        r.s.word(1, shot::kBarrels) = r.s.word(1, shot::kAlive) = 1;
+        r.s.word(1, shot::kOwnerPool) = 14;
+        r.s.word(1, shot::kWorldX) = 12400 + 8 * 30;
+        r.s.word(1, shot::kWorldY) = 12000 + 8 * 30;
+        r.s.word(1, shot::kVx) = r.s.word(1, shot::kVy) = -40;
+        r.vis.count = 1;
+        r.vis.pool[0] = kPoolGatePosts;
+        r.vis.rec[0] = static_cast<std::uint8_t>(rec);
+        CHECK(shot_hit_test(r.sc, 1) == 2);
+        return r.h.course_guns;
+    };
+    CHECK(gone(kRaceWave, 24) == std::vector<int>{24});
+    CHECK(gone(kRaceWave, 23).empty());
+    CHECK(gone(3, 24).empty());
 }
 
 TEST_CASE("shots: shot_view backs CollideHost::shot") {

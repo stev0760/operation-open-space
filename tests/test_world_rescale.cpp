@@ -492,6 +492,26 @@ TEST_CASE("rescale step 2 -> 1 below 8 bpp with Enhance takes the reload path") 
     CHECK(cells == 2);
 }
 
+TEST_CASE("rescale: the reload path makes a race's flag anew, and frees its slot in every wave [BYTES seg10:0x9654-0x9668]") {
+    for (const std::int16_t kind : {std::int16_t{3}, kRaceWave}) {
+        CAPTURE(kind);
+        Wave v;
+        v.w.kind = kind;
+        v.w.size = 2, v.w.shift = 2;
+        v.h.dp = 0;
+        const DcId flag = v.h.fill(0x1e, 76, 22);
+        rescale_step(v.w, -1, v.h);
+        REQUIRE(size_session(v.w).reload_ran == 1);
+        CHECK(deleted(v.h.out, flag));
+        std::vector<std::string> behind;  // what follows the DEF sheet
+        for (const std::string& l : v.h.log)
+            if (!behind.empty() || l == "def") behind.push_back(l);
+        REQUIRE(behind.size() >= 3);
+        CHECK(behind[1] == (kind == kRaceWave ? "race" : "strip"));
+        if (kind == kRaceWave) CHECK(behind[2] == "strip");
+    }
+}
+
 TEST_CASE("rescale step 1 -> 0 and 0 -> 1") {
     Wave v;
     v.h.fill(10, 40, 40);

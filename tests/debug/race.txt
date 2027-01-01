@@ -1,0 +1,38 @@
+open-space script 1
+# A race on the Lazy Loop, the one course that the Limited edition has: chosen in Navigation with the choices of its
+# box (two ships, a difficult course with its guns, one lap, a similar ship). The driver that looks for races
+# (src/debug/race_wave.h) waits for the gun, rounds the eight flags, crosses the line and, when the race is over, leaves
+# by the gate. The checks hold it to that: the race runs, then the debriefing shows with the race over, its lap done and
+# its points won, and the next wave has its briefing. When the game's rules change and a check fails, another number of
+# the driver may do: its note "race: wave 1: ..." has to say "to the finish, then a wait", and the debriefing has to
+# stand for three seconds on both sides of its check.
+set tick 1000
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer dialog 267 with press 1
++0 answer dialog 321 with press 1
++3000 tap esc
++5000 tap esc
++2000 navigate text 101 "Lazy Loop"
++150 navigate row 141 1
++0 navigate row 142 1
++0 navigate row 143 0
++0 navigate row 144 2
++150 navigate press 1
++3000 check state is 3
++0 check kind is 6
++1000 tap esc
++1000 check state is 1
++0 check race is 1
++0 check ships is 2
++0 driver races 7
++25000 check race is 2
++12000 check state is 2
++0 check race is 3
++0 check laps is 1
++0 check place is 1
++0 check score above 5000
++10000 check wave is 2
++0 end

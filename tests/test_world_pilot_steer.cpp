@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <sstream>
 #include <string>
@@ -54,6 +55,11 @@ public:
     std::map<std::pair<int, int>, std::int16_t> words;  // (w, off) -> W(w)+off
     void think(int s) override { log.push_back("think " + std::to_string(s)); }
     void hazard_step(int s) override { log.push_back("hazard " + std::to_string(s)); }
+    void race_pilot(int s, int full) override {
+        log.push_back("race " + std::to_string(s) + " " + std::to_string(full));
+        if (on_race) on_race();
+    }
+    std::function<void()> on_race;  // the goal that the race pilot gives the ship
     void weapon_choice(int s) override { log.push_back("choice " + std::to_string(s)); }
     void touch(World&, int s, std::int16_t pr) override {
         log.push_back("touch " + std::to_string(s) + " " + std::to_string(static_cast<std::uint16_t>(pr)));
@@ -104,7 +110,7 @@ struct Rig {
     KeyLatch keys;
     Host host;
     is::shell::Rng rng;
-    FlightCtx f{w.pools, w.ships, g, keys, host, rng, w.play_mode};
+    FlightCtx f{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race};
     Calls calls;
     SteerGlobals sg;
     SteerCtx c{w, f, calls, sg};
@@ -380,12 +386,12 @@ TEST_CASE("aim heading: a ship's hold, the led heading and the race bias") {
     set_ship_sb(r.s(), pw::kClaimPool, 0);
     set_ship_sb(r.s(), pw::kClaimRec, 2);
     r.g.gates = 1;
-    r.w.pools.rec(8, 2).b52 = 1;
+    r.w.pools.rec(8, 2).course_turn = 1;
     a.cur = 0;
     r.o().frame = 0;
     CHECK(aim_heading(r.c, a) == 1);  // h = 2: one step
     CHECK(r.p().no_cap() == 1);       // |0 - 2| < 6
-    r.w.pools.rec(8, 2).b52 = 0;      // h = (0 - 2) & 15 = 14
+    r.w.pools.rec(8, 2).course_turn = 0;      // h = (0 - 2) & 15 = 14
     r.o().frame = 6;
     CHECK(aim_heading(r.c, a) == 15);
     CHECK(r.p().no_cap() == 0);       // |6 - 14| = 8
@@ -621,6 +627,183 @@ TEST_CASE("steer: the gate detour aims beside and above an even pool-12 record")
         P.est_app(2);
         steer(r.c, 1);
         CHECK(r.o().frame == (sx == 600 ? 1 : 15));
+    }
+}
+
+// ------------------------------------------------------------------ seg4:0xbde in a race
+
+namespace {
+
+// Ship 1 in a race that runs, heading up at flag 1 (pool-8 record 3) straight ahead. The race pilot, which the tests
+// stand in for, gives it the goal with `activity` and `approach`.
+struct RaceRig : Rig {
+    std::int16_t activity = 2, approach = 2;
+    explicit RaceRig(int cells) {
+        g.wave_kind = w.kind = 6;
+        w.race.phase = kRaceRuns;
+        w.race.started = 1;
+        w.race.handicap[1] = 4;
+        ObjectRecord& flag = w.pools.rec(8, 3);
+        flag.x = 12800, flag.y = static_cast<std::int16_t>(12800 - 8 * cells);
+        o().on_screen = 1;
+        s().checkpoint = 1;
+        set_ship_b(s(), pw::kCheckpointBias, 0);
+        calls.on_race = [this] {
+            p().goal_pool(8), p().goal_rec(3);
+            p().goal_act(activity), p().goal_app(approach);
+        };
+    }
+};
+
+}  // namespace
+
+TEST_CASE("steer in a race: the race pilot, its goal as the estimate, then the threats [BYTES seg4:0xc13-0xc89]") {
+    RaceRig r(300);
+    r.p().est_pool(14), r.p().est_rec(2), r.p().est_act(1), r.p().est_app(5);
+    steer(r.c, 1);
+    REQUIRE(r.calls.log.size() >= 2);
+    CHECK(r.calls.log[0] == "race 1 1");
+    CHECK(r.calls.log[1] == "hazard 1");
+    CHECK(r.p().est_pool() == 8);
+    CHECK(r.p().est_rec() == 3);
+    CHECK(r.p().est_act() == 2);
+    CHECK(r.p().est_app() == 2);
+    // At `Detail` 0 the pilot steers at every second call, by the ship's own count, now 1.
+    r.g.detail = 0;
+    r.calls.log.clear();
+    for (int k = 0; k < 3; ++k) steer(r.c, 1);
+    const auto race_pilots = [&r] {
+        std::vector<std::string> out;
+        for (const std::string& call : r.calls.log)
+            if (call.rfind("race", 0) == 0) out.push_back(call);
+        return out;
+    };
+    CHECK(race_pilots() == std::vector<std::string>{"race 1 0", "race 1 1", "race 1 0"});
+    // A ship with a virus in it looks for no threats.
+    r.calls.log.clear();
+    r.w.play_mode = PlayMode::kVirusedAction;
+    steer(r.c, 1);
+    CHECK_FALSE(r.calls.has("hazard 1"));
+    // After the race only a ship on its way to an icon has the race pilot, and outside races none.
+    r.w.play_mode = PlayMode::kAction;
+    r.w.race.phase = kRaceOver;
+    r.calls.on_race = {};
+    for (const std::int16_t pool : {std::int16_t{12}, std::int16_t{0}}) {
+        r.calls.log.clear();
+        r.p().goal_pool(pool), r.p().goal_rec(0);
+        steer(r.c, 1);
+        CHECK(race_pilots().size() == (pool == 0 ? 1u : 0u));
+    }
+    r.g.wave_kind = r.w.kind = 5;
+    r.calls.log.clear();
+    steer(r.c, 1);
+    CHECK(race_pilots().empty());
+}
+
+TEST_CASE("steer in a race: a hard turn is a bias of 2 by the flag's side [BYTES seg4:0xf3f-0x1016 seg13:0xe54-0xeaa]") {
+    for (const bool left : {false, true})
+        for (const std::int16_t approach : {std::int16_t{3}, std::int16_t{4}}) {
+            CAPTURE(left);
+            CAPTURE(approach);
+            RaceRig r(300);
+            r.approach = approach;
+            r.w.pools.rec(8, 3).course_turn = left ? 1 : 0;
+            // A threat has taken the estimate: the goal comes back into it.
+            r.p().est_pool(14), r.p().est_rec(2);
+            steer(r.c, 1);
+            CHECK(r.p().est_pool() == 8);
+            CHECK(r.p().est_rec() == 3);
+            CHECK(r.p().est_app() == 2);
+            CHECK(r.p().est_act() == 2);
+            // 3 is the left turn's and 4 the right turn's: away from the flag, else towards it.
+            const bool fits = left == (approach == 3);
+            CHECK(ship_sb(r.s(), pw::kCheckpointBias) == (fits ? 2 : -2));
+            // The heading steps from 0, the flag's direction, to the side the bias points to.
+            CHECK(r.o().frame == (fits == left ? 1 : 15));
+        }
+}
+
+TEST_CASE("steer in a race: after a drift a ship that flies better steers again sooner [BYTES seg4:0x1126-0x116e]") {
+    // The turn word 35: a third below 2, half below 4, else the counter stays.
+    const std::int16_t expected[] = {11, 11, 17, 17, 99};
+    for (int h = 0; h < 5; ++h) {
+        CAPTURE(h);
+        RaceRig r(300);
+        r.activity = 5;  // the drift
+        r.w.race.handicap[1] = static_cast<std::int16_t>(h);
+        r.s().turn_acc = 99;
+        r.s().thrusting = 1;
+        steer(r.c, 1);
+        CHECK(r.s().turn_acc == expected[h]);
+        CHECK(r.s().thrusting == 0);
+    }
+}
+
+TEST_CASE("steer in a race: the turn over heading 0 thrusts on [BYTES seg4:0x1090-0x10c1]") {
+    for (const bool race : {true, false}) {
+        RaceRig r(300);
+        if (!race) r.g.wave_kind = r.w.kind = 5;
+        r.calls.on_race();
+        r.p().est_pool(8), r.p().est_rec(3), r.p().est_act(2), r.p().est_app(2);
+        r.o().frame = 15;  // one step to 0, a difference of 15, which counts as a larger turn
+        steer(r.c, 1);
+        CHECK(r.o().frame == 0);
+        CHECK((r.s().thrusting == 1) == race);
+    }
+}
+
+TEST_CASE("steer in a race: the burst on a long leg and its two draws [BYTES seg4:0x1228-0x12b7]") {
+    const auto seed_with = [](bool eighth) {
+        for (std::uint16_t seed = 1;; ++seed) {
+            is::shell::Rng p;
+            p.srand(seed);
+            (void)p.rand();
+            if ((p.rand() & 7) == (eighth ? 0 : 4)) return seed;
+        }
+    };
+    struct Row {
+        int cells = 0;
+        std::uint8_t status = kRacing;
+        std::int8_t bias = 0;
+        bool eighth = false;  // the second draw is a multiple of 8, else one of 4 alone
+        int draws = 0;
+        bool burst = false;
+    };
+    for (const Row& row : std::vector<Row>{{600, kRacing, 0, true, 2, true},
+                                           {600, kRacing, 0, false, 2, false},
+                                           {600, kRacing, 3, false, 2, true},
+                                           {600, kRacing, 2, false, 2, false},
+                                           {500, kRacing, 0, true, 0, false},
+                                           {600, kFinished, 0, true, 0, false},
+                                           {900, kFinished, 0, true, 1, false}}) {
+        CAPTURE(row.cells);
+        CAPTURE(int{row.status});
+        CAPTURE(int{row.bias});
+        RaceRig r(row.cells);
+        r.o().race_status = row.status;
+        set_ship_sb(r.s(), pw::kCheckpointBias, row.bias);
+        // Away from the flag's side by the bias: heading it already keeps.
+        r.o().frame = static_cast<std::int16_t>((16 - row.bias) & 15);
+        r.rng.srand(seed_with(row.eighth));
+        is::shell::Rng before = r.rng;
+        steer(r.c, 1);
+        int draws = 0;
+        while (draws < 8 && before.state() != r.rng.state()) (void)before.rand(), ++draws;
+        CHECK(draws == row.draws);
+        CHECK(r.s().fuel == (row.burst ? 1160 - 25 : 1160));
+    }
+}
+
+TEST_CASE("thrust in a race: no speed cap until the finish, then the cap in the laps word [BYTES seg11:0x5c81-0x5cf6]") {
+    for (const std::int16_t team : {std::int16_t{2}, std::int16_t{5}}) {
+        RaceRig r(300);
+        r.host.team[1] = team;
+        r.s().laps = 3;
+        thrust_step(r.f, 3, 1);
+        CHECK(r.s().laps == 3);
+        r.o().race_status = kFinished;
+        thrust_step(r.f, 3, 1);
+        CHECK(r.s().laps == (team == 5 ? 120 : 90));  // more laps than any race has
     }
 }
 

@@ -334,7 +334,6 @@ def _names(reason: str, files: dict[str, str]) -> dict[tuple[str, str], str]:
     return {(file, name): reason for file, names in files.items() for name in names.split()}
 
 
-_RACE = "[OPEN]: a routine of the race, needs RE (M6)"
 _DEMON = "[OPEN]: a routine of the Inner Demon mode or of the visit's end, needs RE (M6)"
 _WAVE_WORDS = "[OPEN]: DGROUP:0x913a and 0x913c with their move and frame call; the writers are unknown, needs RE"
 _SHIP_82 = "[OPEN]: ship word +0x82 (roster word +0x06) and seg13:0x4eec, which raises and lowers it, needs RE"
@@ -351,14 +350,6 @@ _READER = "a field of the file readers (src/formats/), whose spellings re/isre a
 _NUMBER = "a decimal number or an index, not an address"
 # (file, name): why the name is still an address.
 ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
-    **_names(_RACE, {
-        "src/world/flight.cpp": "seg4_144c seg4_277a seg11_4108",
-        "src/world/flight.h": "seg4_144c seg4_277a seg11_4108",
-        "src/world/pilot_steer.cpp": "seg4_144c",
-        "src/world/pilot_steer.h": "seg4_144c",
-        "src/world/update.cpp": "seg12_4d8e",
-        "src/world/update.h": "seg12_4d8e",
-    }),
     **_names(_DEMON, {
         "src/hud/visit_hooks.cpp": "seg18_7b2",
         "src/world/collide.h": "seg18_633c",
@@ -455,36 +446,30 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/world/collide.h": "ba198 w8e30",
         "src/world/damage.cpp": "w8e30",
         "src/world/pilot.h": "due_1d12",
-        "src/world/pilot_steer.cpp": "w8e3c",
-        "src/world/pilot_steer.h": "w8e3c",
         "src/world/pilot_tick.cpp": "due_1d12",
         "src/world/player_tick.cpp": "w94b2",
-        "src/world/roster.cpp": "d8e08",
-        "src/world/setup.cpp": "w8e34 w9348",
-        "src/world/state_digest.cpp": "ba198 d8e08 dg_588 dg_5a4 due_1d12 w8e30 w8e34 w9330 w9348 w93b2 w94b2 w9596",
+        "src/world/state_digest.cpp": "ba198 dg_588 dg_5a4 due_1d12 w8e30 w9330 w93b2 w94b2 w9596",
         "src/world/update.cpp": "dg_588 dg_5a4",
         "src/world/update.h": "dg_588 dg_5a4",
         "src/world/wave_end.cpp": "w9330 w93b2",
-        "src/world/world.h": "d8e08 w8e34 w9330 w9348 w93b2 w94b2",
+        "src/world/world.h": "w9330 w93b2 w94b2",
     }),
     **_names(_SAVED, {
-        "src/dialogs/save_game.cpp": "a193 a1cf ba193 w93ac w94ca wa1cd wa1cf",
-        "src/formats/savegame.cpp": "a193 a1cf w93ac w94ca",
-        "src/formats/savegame.h": "a193 a1cf w93ac w94ca",
-        "src/world/setup.cpp": "ba18f ba193 w93ac w94ca wa1cd wa1cf",
-        "src/world/setup_generate.cpp": "w94ca",
-        "src/world/state_digest.cpp": "ba18f ba193 w93ac w94ca wa1cd wa1cf",
-        "src/world/world.h": "ba18f ba193 w93ac w94ca wa1cd wa1cf",
+        "src/dialogs/save_game.cpp": "a193 a1cf ba193 w93ac wa1cd wa1cf",
+        "src/formats/savegame.cpp": "a193 a1cf w93ac",
+        "src/formats/savegame.h": "a193 a1cf w93ac",
+        "src/world/setup.cpp": "ba18f ba193 w93ac wa1cd wa1cf",
+        "src/world/state_digest.cpp": "ba18f ba193 w93ac wa1cd wa1cf",
+        "src/world/world.h": "ba18f ba193 w93ac wa1cd wa1cf",
     }),
     **_names(_RECORD_WORD, {
         "src/nav/dir_offsets.h": "kDir1d1",
         "src/world/debris.h": "w20",
         "src/world/defender_mover.cpp": "kW80",
         "src/world/missile.cpp": "w18",
-        "src/world/pilot_steer.cpp": "b52",
         "src/world/pilot_weapon.cpp": "kW2c",
-        "src/world/records.cpp": "b52 w06 w14 w16 w18 w2a",
-        "src/world/records.h": "b52 kW2c w06 w14 w16 w18 w2a",
+        "src/world/records.cpp": "w06 w18 w2a",
+        "src/world/records.h": "kW2c w06 w18 w2a",
         "src/world/setup_icons.cpp": "kDir1d1",
         "src/world/shots.cpp": "kW80",
         "src/world/shots.h": "kW80",
@@ -520,6 +505,7 @@ ADDRESS_NAMES_ALLOWED: dict[tuple[str, str], str] = {
         "src/hud/rescale_host_win32.cpp": "byte_19",
         "src/hud/ship_sheets_win32.cpp": "byte_07 byte_08 byte_19",
         "src/hud/visit_hooks.cpp": "byte_07 byte_08 byte_19 byte_1a",
+        "src/world/design_marks.cpp": "byte_1c byte_1d",
         "src/world/hooks.cpp": "byte_1a byte_1c byte_1d byte_1e byte_1f",
         "src/world/new_body.cpp": "byte_07 byte_08 byte_19",
         "src/world/rating.cpp": "byte_1d",

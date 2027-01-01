@@ -29,7 +29,7 @@ public:
     //   - Parts::create_boxes, layout_boxes and show_box: boxes_win32.h create_boxes, place_boxes
     //     and show_boxes;
     //   - Parts::enter: check() on NavWindow::directory() with read_boxes(), the state kept here,
-    //     then EnterHost::handover and NavWindow::accept(handover.directory);
+    //     then NavWindow::accept(handover.directory);
     //   - Parts::initial: DGROUP:0x94e and DGROUP:0x950 from the initial selection (0 unless a
     //     DEMO or PLAY command line set them), so every fill clears them as seg6:0x37ca does;
     //   - Parts::demo_pilot(1): DemoPilot::open(now, tick); the state-0 frame calls

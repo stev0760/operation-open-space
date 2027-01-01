@@ -1,0 +1,33 @@
+open-space script 1
+# The SDi Speedway, alone against the clock: the race with no other ship, five laps of a dangerous course. The driver
+# flies it to the finish and leaves by the gate. When a check fails for a change of the game's rules, another number of
+# the driver may do, as race.txt says.
+# It needs a registered copy of the game, which CTest does not have: the soak plays it (tools/debug/soak.py --scripts),
+# and tools/debug/run.sh with its options -g and -r.
+set tick 1000
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer dialog 267 with press 1
++0 answer dialog 321 with press 1
++3000 tap esc
++5000 tap esc
++2000 check edition is -1
++0 navigate text 101 "SDi Speedway"
++150 navigate row 141 0
++0 navigate row 142 2
++0 navigate row 143 1
++0 navigate row 144 2
++150 navigate press 1
++3000 check state is 3
++0 check kind is 6
++1000 tap esc
++1000 check state is 1
++0 check ships is 1
++0 driver races 7
++25000 check race is 2
++134700 check state is 2
++0 check race is 3
++0 check laps is 5
++0 end

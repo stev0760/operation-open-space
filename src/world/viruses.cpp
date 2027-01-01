@@ -220,14 +220,14 @@ void build_virus_cells(Blitter& out, ImageSlotTable& images, std::int16_t enhanc
 
 // ---- seg11:0x6b72-0x6c67
 
-KeyUpExit key_up_exit(std::uint16_t key, std::int16_t player_game, std::int16_t wave_kind, std::uint8_t race_over,
+KeyUpExit key_up_exit(std::uint16_t key, std::int16_t player_game, std::int16_t wave_kind, std::uint8_t race_phase,
                       std::uint8_t race_started, std::uint8_t path_second_char, std::int16_t seconds) {
     constexpr std::uint16_t kEsc = 0x1b, kR = 0x52;
     // ESC, or 'R' with DGROUP:0x95bc = 0 [BYTES seg11:0x6b7b-0x6b8e]
     if (!(key == kEsc || (key == kR && player_game == 0))) return KeyUpExit::kNone;
     // The race's end: kind 6, byte DGROUP:0x9eb5 = 0, byte DGROUP:0x9eb4 != 0, byte DGROUP:0x38c9 !=
     // ':' (0x3a), and the key ESC [BYTES seg11:0x6b91-0x6bb3]
-    if (wave_kind == 6 && race_over == 0 && race_started != 0 && path_second_char != 0x3a && key == kEsc) return KeyUpExit::kRaceEnd;
+    if (wave_kind == kRaceWave && race_phase == kRaceRuns && race_started != 0 && path_second_char != 0x3a && key == kEsc) return KeyUpExit::kRaceEnd;
     // [BYTES seg11:0x6c33-0x6c3e]: DGROUP:0x95bc != 0 with ESC; 'R' reaches here only with
     // DGROUP:0x95bc = 0.
     if (player_game != 0 && key == kEsc)

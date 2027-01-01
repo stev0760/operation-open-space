@@ -25,8 +25,12 @@
 #include "app/todo_once.h"
 #include "gfx/gfx.h"
 #include "gfx/surface.h"
+#include "hud/course_picture.h"
+#include "hud/hud_screen_win32.h"
 #include "hud/icon_images.h"
+#include "hud/info.h"
 #include "hud/program_win32.h"
+#include "hud/race_display.h"
 #include "hud/radar.h"
 #include "hud/status.h"
 #include "hud/watch.h"
@@ -175,6 +179,11 @@ RadarInputs radar_inputs() {
     in.hud_top = static_cast<std::int16_t>(g.area.hud_top);
     in.detail = world::current().detail;
     return in;
+}
+
+CourseTools course_tools() {
+    WaveDrawing& wave = wave_drawing();
+    return {wave.radar, *wave.blit, wave.images};
 }
 
 // ---- the wave frame's calls (world::WaveLinks)
@@ -464,6 +473,19 @@ void bind_frame_links() {
     l.images = []() -> const world::ImageSlotTable* { return &wave_drawing().images; };
     // seg7:0x119c(2, 0) at the speed or message display's end [BYTES seg7:0xbe3-0xbe7].
     l.info_target = [] { switch_info_mode(2); };
+    // ---- A race and a duel
+    l.race_display_tick = [](world::UpdateCtx& c, world::World& w) {  // seg11:0x4108
+        race_display(c, w, race_screen(), false, c.f.info_mode == kModeTarget);
+    };
+    l.race_map = [](world::World& w, bool lined) {  // seg11:0x488c
+        WaveDrawing& wave = wave_drawing();
+        if (wave_ready() && wave.radar.created()) draw_race_map(w, course_tools(), lined);
+    };
+    l.course_gun_gone = [](world::World& w, int rec) {  // seg10:0x8b1c
+        WaveDrawing& wave = wave_drawing();
+        if (wave_ready() && wave.radar.created()) erase_course_gun(w, course_tools(), rec);
+    };
+    l.competitor_entered = [] { competitor_entered(); };  // seg13:0x563c(0, 0)
 }
 
 // The small movers' drawing (world/update.h SmallMoverLinks).
@@ -726,6 +748,7 @@ void bind_placement() {
     world::on_load_graphics([](world::World& wd) {
         if (wd.pool2_units != 0 && wave_drawing().images[0] == world::kDcNone) make_def_image();
         if (wd.pools.in_use(world::kPool9) != 0) make_virus_cells();
+        if (wd.kind == world::kRaceWave) make_flag_image();  // [BYTES seg9:0x273d-0x2744]
     });
     // The placement's hazard pictures: seg10:0x18b0, seg10:0x533a and seg10:0x1dd8 (world/hooks.h
     // on_hazard_images) [BYTES seg9:0x1c18-0x1c54 seg9:0x1e54].
@@ -796,6 +819,10 @@ void bind_wave_start() {
 }
 
 }  // namespace
+
+void draw_briefing_course(int x, int y, int side) {
+    if (wave_ready()) draw_course_page(world::current(), course_tools(), x, y, side);
+}
 
 void install_wave(app::App& app) {
     WaveDrawing& wave = wave_drawing();

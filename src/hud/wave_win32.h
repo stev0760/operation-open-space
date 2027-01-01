@@ -29,6 +29,8 @@ void release_wave();
 // seg9:0x22b4's rock images and seg11:0x0's radar part, once the surface exists (the HUD's
 // state-1 entry calls it after seg11:0x0's HUD loads) (ship_sheets_win32.cpp).
 void load_wave_resources();
+// seg17:0x14fc: the picture of the race's course on the briefing's page (course_picture.h draw_course_page).
+void draw_briefing_course(int x, int y, int side);
 // The visible list of the last visibility pass: DGROUP:0x507c / DGROUP:0x50e0, DGROUP:0x9146
 // entries, as sign-extended (pool, record) pairs (seg13:0x2206's input).
 std::vector<std::pair<int, int>> wave_visible();

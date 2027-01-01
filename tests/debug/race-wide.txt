@@ -1,0 +1,31 @@
+open-space script 1
+# A race on a wide screen with the half zoom: 1920 x 1080 at INI Size 0 (the INI is CTest's, tests/debug_run_test.cmake).
+# A race has one box round the view for what lies on the screen, and its right end, a 16-bit sum, passed 32767 for a ship
+# at x = 19487 and beyond, by the Lazy Loop's outer wall. Then no object lay in the box, and the gate, the flags and the
+# other ships stood still on the screen (src/world/view.cpp race_box_end). The invariant player-on-screen holds the run
+# to it in every frame of the lap. The driver is the one of race.txt, whose comment says how to choose another number.
+set tick 1000
+set tree T "tree"
+set screen 1920 1080
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer dialog 267 with press 1
++0 answer dialog 321 with press 1
++3000 tap esc
++5000 tap esc
++2000 navigate text 101 "Lazy Loop"
++150 navigate row 141 1
++0 navigate row 142 1
++0 navigate row 143 0
++0 navigate row 144 2
++150 navigate press 1
++3000 check state is 3
++1000 tap esc
++1000 check state is 1
++0 driver races 7
++25000 check race is 2
++17000 check state is 2
++0 check race is 3
++0 check laps is 1
++0 end

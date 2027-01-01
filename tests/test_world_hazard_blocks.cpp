@@ -72,7 +72,7 @@ struct BlockRig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
 
     explicit BlockRig(int records = 3) {
         host.world = &w;
@@ -313,14 +313,72 @@ TEST_CASE("blocks: off screen a FIRE BLOCK does nothing [BYTES seg12:0x391d-0x39
     CHECK(static_cast<std::int8_t>(r.rec(2).flame) == -3);
 }
 
-TEST_CASE("blocks: the race classes are logged stubs [BYTES seg12:0x3945-0x3967] (M6)") {
+TEST_CASE("blocks: a race's flag waves through four cells, two frames each [BYTES seg12:0x3945-0x394c seg12:0x3b72-0x3bba]") {
     BlockRig r;
     hazard_entry(r.w, 2).class_id() = kCourseFlag;
+    hazard_entry(r.w, 2).weapon() = 0;
+    ObjectRecord& o = r.rec(2);
+    o.size = 14, o.gap = 4, o.src_y = 4;
+    const std::array<int, 16> cells = {0, 0, 1, 1, 2, 2, 3, 3, 3, 3, 2, 2, 1, 1, 0, 0};
+    for (int k = 0; k < 16; ++k) {
+        r.g.game_frames = 0x10000u + static_cast<std::uint32_t>(k);
+        move_block(r.c, r.w, 2);
+        INFO("frame " << k);
+        CHECK(o.src_x == 18 * cells[static_cast<std::size_t>(k)] + 4);
+        CHECK(o.src_y == 4);
+    }
+    REQUIRE(r.host.sprites.size() == 16);
+    CHECK(r.host.sprites[0] == Sprite{0x802, 3, 0x1e, 0});
+    // Off the screen the cell goes on and nothing is drawn.
+    o.on_screen = 0;
+    r.g.game_frames = 6;
     move_block(r.c, r.w, 2);
+    CHECK(o.src_x == 58);
+    CHECK(r.host.sprites.size() == 16);
+}
+
+TEST_CASE("blocks: a wall post draws from a slot nothing fills, and neither race class heats or steams [BYTES seg12:0x3951-0x396c seg12:0x3bcc-0x3c0b]") {
+    BlockRig r;
     hazard_entry(r.w, 2).class_id() = kWall;
+    hazard_entry(r.w, 2).weapon() = 0;
+    ObjectRecord& o = r.rec(2);
+    o.size = 20, o.gap = 4, o.frame = 2;
+    o.flame = static_cast<std::uint8_t>(-3);
+    const std::uint32_t before = r.rng.state();
     move_block(r.c, r.w, 2);
-    CHECK(r.host.sprites.empty());
-    CHECK(r.host.collided.empty());
+    CHECK(o.src_x == 52);
+    CHECK(o.src_y == 4);
+    REQUIRE(r.host.sprites.size() == 1);
+    CHECK(r.host.sprites[0] == Sprite{0x802, 3, 0x1f, 0});
+    CHECK(static_cast<std::int8_t>(o.flame) == -3);
+    o.flame = 9;
+    move_block(r.c, r.w, 2);
+    CHECK(o.flame == 9);
+    CHECK(r.host.brushes.empty());
+    CHECK(r.rng.state() == before);
+    // Damaged past 30 percent it draws for its smoke as any block does.
+    o.damage = 50;
+    move_block(r.c, r.w, 2);
+    CHECK(r.rng.state() != before);
+}
+
+TEST_CASE("blocks: a race's flag finds its pair off the screen too with Detail above 1, a wall post does not [BYTES seg12:0x3d6b-0x3d9c]") {
+    BlockRig r;
+    hazard_entry(r.w, 2).weapon() = 0;
+    const auto tests = [&r](HazardClassId cls, int on_screen, int detail) {
+        hazard_entry(r.w, 2).class_id() = static_cast<std::int16_t>(cls);
+        r.rec(2).on_screen = static_cast<std::int16_t>(on_screen);
+        r.w.detail = static_cast<std::int16_t>(detail);
+        r.host.collided.clear();
+        move_block(r.c, r.w, 2);
+        return r.host.collided.size();
+    };
+    CHECK(tests(kCourseFlag, 1, 1) == 1);
+    CHECK(tests(kWall, 1, 1) == 1);
+    CHECK(tests(kCourseFlag, 0, 1) == 0);
+    CHECK(tests(kCourseFlag, 0, 2) == 1);
+    CHECK(tests(kWall, 0, 3) == 0);
+    CHECK(tests(kFireBlock, 0, 3) == 0);
 }
 
 TEST_CASE("blocks: the heat byte's picture and brush [BYTES seg12:0x396e-0x3a0f seg12:0x3c4c-0x3c83]") {

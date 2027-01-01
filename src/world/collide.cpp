@@ -12,6 +12,7 @@
 #include "world/missile.h"
 #include "world/pilot.h"
 #include "world/pods.h"
+#include "world/race.h"
 #include "world/relations.h"
 #include "world/roster_build.h"
 #include "world/ship_react.h"
@@ -25,7 +26,7 @@ namespace {
 // world position [BYTES seg8:0x6d83 seg8:0x6dad seg8:0x565b seg8:0x568f].
 ScreenPoint screen_of(CollideCtx& x, const ObjectRecord& o) {
     if (o.on_screen != 0) return {o.scr_x, o.scr_y};
-    return world_to_screen(x.view, o.x, o.y, x.g.wave_kind, x.g.race_over, x.g.inner_demon);
+    return world_to_screen(x.view, o.x, o.y, x.g.wave_kind, x.w.race.phase, x.g.inner_demon);
 }
 
 template <typename T, std::size_t N>
@@ -171,33 +172,62 @@ ScreenPoint screen_to_world(const ViewState& v, std::int16_t x, std::int16_t y, 
 
 // ---- seg8:0x50aa
 
+namespace {
+
+// The caller's square DGROUP:0x5160 and the search box DGROUP:0x5148 round it [BYTES seg8:0x5132-0x5198 seg8:0x5224-0x5294].
+void set_search_box(CollideCtx& x, const ObjectRecord& o) {
+    CollideGlobals& c = x.c;
+    c.square = rect16(o.scr_x, o.scr_y, add16(o.scr_x, o.size), add16(o.scr_y, o.size));
+    const int sz = x.g.size & 0x1f;
+    const std::int16_t h = sar16(shl16(0x46, sz), 1), q = sar16(shl16(0xf, sz), 1);
+    c.box = rect16(sub16(o.scr_x, h), sub16(o.scr_y, h), add16(add16(o.scr_x, o.size), q),
+                   add16(add16(o.scr_y, o.size), q));
+}
+
+// An object's screen point made anew: one off the screen has none of this frame.
+void project(const CollideCtx& x, ObjectRecord& o) {
+    const ScreenPoint p = world_to_screen(x.view, o.x, o.y, x.g.wave_kind, x.w.race.phase, x.g.inner_demon);
+    o.scr_x = p.x;
+    o.scr_y = p.y;
+}
+
+// A race's objects collide off the screen too, with the ships there: every ship 0 ... n in play and off the screen but the
+// caller [BYTES seg8:0x50fc-0x5221].
+std::uint16_t find_ship_off_screen(CollideCtx& x, std::int16_t pr) {
+    const int pool = pool_of(pr), rec = rec_of(pr);
+    ObjectRecord& o = obj(x.w, pool, rec);
+    project(x, o);
+    set_search_box(x, o);
+    for (int i = 0; i <= x.g.last_ship && i < kShipCount; ++i) {
+        ObjectRecord& S = obj(x.w, kPoolShips, i);
+        if (S.on_screen != 0 || S.state != 0) continue;
+        if (pool == kPoolShips && rec == i) continue;
+        project(x, S);
+        const std::int16_t k = pool_rec(kPoolShips, i);
+        if (pair_test(x, pr, k) != 0) return static_cast<std::uint16_t>(k);
+    }
+    return 0xffffu;
+}
+
+}  // namespace
+
 std::uint16_t find_pair(CollideCtx& x, std::int16_t pr) {
     const int pool = pool_of(pr), rec = rec_of(pr);  // [BYTES seg8:0x50b9-0x50c6]
     ObjectRecord& o = obj(x.w, pool, rec);
     if (o.collided == 0) {  // [BYTES seg8:0x50d7]
-        if (x.g.wave_kind == 6 && o.on_screen == 0 && x.w.detail > 1) {
-            // The race-track path seg8:0x50fc-0x5221 (kind-6 waves, M6): re-projects the caller
-            // and tests every ship [OPEN].
-        } else {
-            CollideGlobals& c = x.c;
-            // The caller's square and the search box [BYTES seg8:0x5224-0x5294]
-            c.square = rect16(o.scr_x, o.scr_y, add16(o.scr_x, o.size), add16(o.scr_y, o.size));
-            const int sz = x.g.size & 0x1f;
-            const std::int16_t h = sar16(shl16(0x46, sz), 1), q = sar16(shl16(0xf, sz), 1);
-            c.box = rect16(sub16(o.scr_x, h), sub16(o.scr_y, h), add16(add16(o.scr_x, o.size), q),
-                           add16(add16(o.scr_y, o.size), q));
-            // The visibility list, pools below the caller's and the caller skipped, `collided`
-            // candidates skipped [BYTES seg8:0x52a0-0x5302]
-            const int n = x.vis ? x.vis->count : 0;
-            for (int i = 0; i < n && i < kVisibleMax; ++i) {
-                const int kp = static_cast<std::int8_t>(x.vis->pool[static_cast<std::size_t>(i)]);
-                const int kr = static_cast<std::int8_t>(x.vis->rec[static_cast<std::size_t>(i)]);
-                if (kp < pool) continue;
-                if (kp == pool && kr == rec) continue;
-                if (obj(x.w, kp, kr).collided != 0) continue;
-                const std::int16_t k = pool_rec(kp, kr & 0xff);
-                if (pair_test(x, pr, k) != 0) return static_cast<std::uint16_t>(k);
-            }
+        if (x.g.wave_kind == kRaceWave && o.on_screen == 0 && x.w.detail > 1) return find_ship_off_screen(x, pr);  // [BYTES seg8:0x50e1-0x50f7]
+        set_search_box(x, o);
+        // The visibility list, pools below the caller's and the caller skipped, `collided`
+        // candidates skipped [BYTES seg8:0x52a0-0x5302]
+        const int n = x.vis ? x.vis->count : 0;
+        for (int i = 0; i < n && i < kVisibleMax; ++i) {
+            const int kp = static_cast<std::int8_t>(x.vis->pool[static_cast<std::size_t>(i)]);
+            const int kr = static_cast<std::int8_t>(x.vis->rec[static_cast<std::size_t>(i)]);
+            if (kp < pool) continue;
+            if (kp == pool && kr == rec) continue;
+            if (obj(x.w, kp, kr).collided != 0) continue;
+            const std::int16_t k = pool_rec(kp, kr & 0xff);
+            if (pair_test(x, pr, k) != 0) return static_cast<std::uint16_t>(k);
         }
     }
     // [BYTES seg8:0x5305-0x530c]; the seg18 path seg8:0x530f-0x545a is [OPEN].
@@ -483,7 +513,7 @@ void run_on_destroy(CollideCtx& x, int pool, int rec) {
         d.erase = [&x](int px, int py, int pw, int ph) { x.h.erase(px, py, pw, ph); };
         d.puff = [&x](int p, int r, int arg) { x.h.puff(p, r, arg); };
         d.to_screen = [&x](std::int16_t wx, std::int16_t wy) {
-            return world_to_screen(x.view, wx, wy, x.g.wave_kind, x.g.race_over, x.g.inner_demon);
+            return world_to_screen(x.view, wx, wy, x.g.wave_kind, x.w.race.phase, x.g.inner_demon);
         };
         return pod_destroyed(x.w, pool, rec, d);
     }
@@ -767,11 +797,8 @@ void book_destroyed(CollideCtx& x, HitState& hit, int tp, int tr, int xp, bool b
     const int ships = hit.ships;
     if (!by_player && !(tp == ships && tr == g.player)) assist_score(x, tp, tr, hit.a, hit.res);  // seg8:0x7ce0
     if (hit.cp == ships) settle_orders(x, hit, tp, tr, xp);
-    // The race marker [BYTES seg8:0x66ea-0x674a] (M6)
-    if (tp == 8 && w.kind == 6) {
-        const std::size_t k = static_cast<std::size_t>(w.course) % w.race_block_count.size();
-        if (add16(w.race_block_count[k], add16(w.gates, w.gates)) <= tr) x.h.race_marker(tr);
-    }
+    // A gun of a race's course leaves the map [BYTES seg8:0x66ea-0x674a]
+    if (tp == 8 && w.kind == kRaceWave && is_course_gun(w, tr)) x.h.course_gun_gone(tr);
     // A virused icon, a virus [BYTES seg8:0x674f-0x67c3]
     if (tp == 0 && obj(w, 0, tr).capturable == 2 && by_player) {
         x.h.message(hit.cr, 7, 0, 0x5e);

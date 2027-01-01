@@ -130,7 +130,7 @@ struct Game {
     PlayHost play;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, play, rng, w.play_mode}, f, view, play, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, play, rng, w.play_mode, w.race}, f, view, play, joy, jb};
     std::vector<std::string> calls;  // the calls that came through this game's slots
     int frames_flown = 0;
 
@@ -441,7 +441,7 @@ Image module_words(World& w) {
     add(m, "crimes of the wave", c.crimes_wave);
     add(m, "arrest officer", law_words(w).arrest_officer);
     add(m, "steering", steer_state(w).steers);
-    add(m, "seg4:0x4a24's words", steer_state(w).w8e3c);
+    add(m, "the racers' handicaps", w.race.handicap);
     add(m, "tab slot", steer_state(w).tab_slot);
     add(m, "viruses' clock", virus_state(w).recharge_due);
     const DefenderMoverState& d = defender_mover_state(w);

@@ -43,9 +43,9 @@ void SteerHost::weapon_choice(int ship) {
     static LogOnce once;
     (void)ship, guard_todo(once, "the weapon choice is not bound", "seg4:0x6e70");
 }
-void SteerHost::seg4_144c(int ship, int arg) {
+void SteerHost::race_pilot(int ship, int full) {
     static LogOnce once;
-    (void)ship, (void)arg, guard_todo(once, "the race course (M6)", "seg4:0x144c");
+    (void)ship, (void)full, guard_todo(once, "the race's pilot is not bound", "seg4:0x144c");
 }
 // The touch, the view and the launchers: the routines M4 ported, through the MissileLinks the
 // program binds (missile.h linked_missile_host), each with the launcher's pool and record.
@@ -107,18 +107,18 @@ std::int16_t aim_heading(SteerCtx& c, const AimArgs& a) {
     const std::int16_t my = sar16(a.my, 3), ty = sar16(a.ty, 3);
     const std::int16_t tx = sar16(a.tx, 3), mx = sar16(a.mx, 3);
     std::int16_t dx = sub16(tx, mx);  // [bp-4]
-    if (abs16(dx) > sar16(kWorldCells, 1) && kind != 6)
+    if (abs16(dx) > sar16(kWorldCells, 1) && kind != kRaceWave)
         dx = sub16(dx < 0 ? add16(tx, kWorldCells) : sub16(tx, kWorldCells), mx);
     std::int16_t dy = sub16(ty, my);  // [bp-6]
-    if (abs16(dy) > sar16(kWorldCells, 1) && kind != 6)
+    if (abs16(dy) > sar16(kWorldCells, 1) && kind != kRaceWave)
         dy = sub16(dy < 0 ? add16(ty, kWorldCells) : sub16(ty, kWorldCells), my);
     std::int16_t h = 0;  // [bp-8]
     switch (a.mode) {
     case 2:
-        if (kind == 6 && a.est_pool != 4) {
-            // The race's checkpoint bias [BYTES seg13:0xe48-0xef1] (M6 territory, ported as the
-            // bytes): seg8:0x19b0(dx, dy), then for a ship with byte +0x149 != 0 and goal pool 8
-            // the bias by byte +0x149 toward or away from pool-8 record sbyte +0x148 + 2 gates.
+        if (kind == kRaceWave && a.est_pool != 4) {
+            // The race's way to a flag [BYTES seg13:0xe48-0xef1]: seg8:0x19b0(dx, dy), turned by the bias
+            // byte +0x149 (race_pilot.h flag_bias) away from the side on which the ship rounds its flag,
+            // pool-8 record sbyte +0x148 + 2 gates: to the right where the course turns left.
             h = direction16(dy, dx);
             if (a.ship > -1) {
                 ShipRecord& S = ship_at(w, a.ship);
@@ -127,7 +127,7 @@ std::int16_t aim_heading(SteerCtx& c, const AimArgs& a) {
                     const int r = add16(ship_sb(S, pw::kCheckpoint), add16(c.f.g.gates, c.f.g.gates));
                     const std::uint8_t hb = static_cast<std::uint8_t>(h & 0xff);
                     const std::uint8_t bb = static_cast<std::uint8_t>(bias);
-                    if (obj(w, kPoolGatePosts8, r).b52 != 0)
+                    if (obj(w, kPoolGatePosts8, r).course_turn != 0)
                         h = static_cast<std::int16_t>(static_cast<std::uint8_t>(bb + hb) & 0xf);
                     else
                         h = static_cast<std::int16_t>(static_cast<std::uint8_t>(hb - bb) & 0xf);
@@ -137,12 +137,12 @@ std::int16_t aim_heading(SteerCtx& c, const AimArgs& a) {
                 const std::int16_t gap = abs16(sub16(frame, h));
                 set_ship_b(S, pw::kNoCap, (gap < 6 || gap > 10) ? 1 : 0);
             }
-        } else if (a.a0 != 0 || kind == 6) {
+        } else if (a.a0 != 0 || kind == kRaceWave) {
             // seg8:0x2658(DGROUP:0x9324, S, est pool, est rec), Pascal: the led heading of chaser
             // (ship pool, S) toward target (est pool, est rec) (s3-tick-verify.md claim 40)
             // [BYTES seg13:0xf01-0xf11]
             h = intercept_heading(w.pools, a.est_pool, a.est_rec, c.f.g.ship_pool, a.ship);
-            if (kind == 6) set_ship_b(ship_at(w, a.ship), pw::kNoCap, 1);  // [BYTES seg13:0xf14-0xf20]
+            if (kind == kRaceWave) set_ship_b(ship_at(w, a.ship), pw::kNoCap, 1);  // [BYTES seg13:0xf14-0xf20]
         } else {
             h = direction16(dy, dx);  // seg8:0x19b0(den = dx, num = dy) [BYTES seg13:0xf27 seg13:0xf7f]
         }
@@ -205,10 +205,10 @@ struct SteerState {
     bool nobrake = true;          // [bp-0x16] = 1 [BYTES seg4:0xc0e]
 };
 
-// The race path [BYTES seg4:0xc13-0xc89] (M6: seg4:0x144c is a logged stub)
+// The race path [BYTES seg4:0xc13-0xc89]
 void follow_race_course(SteerCtx& c, int i, Pilot P, std::int16_t count) {
     WaveGlobals& g = c.f.g;
-    c.h.seg4_144c(i, (g.detail > 0 || (count & 1) != 0) ? 1 : 0);
+    c.h.race_pilot(i, (g.detail > 0 || (count & 1) != 0) ? 1 : 0);
     P.est_pool(P.goal_pool());  // [BYTES seg4:0xc59-0xc7a]
     P.est_rec(P.goal_rec());
     P.est_app(P.goal_app());
@@ -301,19 +301,20 @@ void set_turn_mode(SteerCtx& c, Pilot P, SteerState& s) {
         s.mode = 3;
         P.est_app(2);
     }
-    // The race's approach [BYTES seg4:0xf3f-0x1016] (M6 territory, ported as the bytes)
-    if (g.wave_kind == 6 && (P.est_app() == 3 || P.est_app() == 4) && g.race_over == 0) {
+    // The race's approach [BYTES seg4:0xf3f-0x1016]: a veer, the race pilot's round its flag or the
+    // threat search's round an obstacle, is a bias of 2 to one side on the way to the goal itself.
+    if (g.wave_kind == kRaceWave && (P.est_app() == 3 || P.est_app() == 4) && c.w.race.phase == kRaceRuns) {
         s.ep = P.goal_pool();
         P.est_pool(s.ep);
         s.er = P.goal_rec();
         P.est_rec(s.er);
         const int r = add16(ship_sb(S, pw::kCheckpoint), add16(g.gates, g.gates));
-        const bool lit = obj(w, kPoolGatePosts8, r).b52 != 0;
+        const bool left_turn = obj(w, kPoolGatePosts8, r).course_turn != 0;
         const std::uint8_t bias = ship_b(S, pw::kCheckpointBias);
         if (P.est_app() == 3)
-            set_ship_b(S, pw::kCheckpointBias, static_cast<std::uint8_t>(lit ? bias + 2 : bias - 2));
+            set_ship_b(S, pw::kCheckpointBias, static_cast<std::uint8_t>(left_turn ? bias + 2 : bias - 2));
         else
-            set_ship_b(S, pw::kCheckpointBias, static_cast<std::uint8_t>(lit ? bias - 2 : bias + 2));
+            set_ship_b(S, pw::kCheckpointBias, static_cast<std::uint8_t>(left_turn ? bias - 2 : bias + 2));
         s.mode = 2;
         P.est_app(2);
         P.est_act(2);
@@ -351,14 +352,14 @@ void thrust_after_turn(SteerCtx& c, int i, Pilot P, const ObjectRecord& own, con
         const std::int16_t delta = sub16(own.frame, s.h0);
         small = delta == 1 || delta == -1;
     }
-    if (!small && g.wave_kind == 6 && P.goal_app() == 2) {
+    if (!small && g.wave_kind == kRaceWave && P.goal_app() == 2) {
         // A race: a larger turn still thrusts while sbyte +0x149 < 5 (the abs of a flag) and
         // byte DGROUP:0x9eb5 = 0 [BYTES seg4:0x1090-0x10c1]
-        if (abs16(ship_sb(S, pw::kCheckpointBias) < 5 ? 1 : 0) != 0 && g.race_over == 0) small = true;
+        if (abs16(ship_sb(S, pw::kCheckpointBias) < 5 ? 1 : 0) != 0 && c.w.race.phase == kRaceRuns) small = true;
     }
     if (small && P.goal_act() != 5 && s.nobrake) {
         // [BYTES seg4:0x10c3-0x10f4]
-        if (g.wave_kind == 6 && P.no_cap() == 0 && g.race_over == 0)
+        if (g.wave_kind == kRaceWave && P.no_cap() == 0 && c.w.race.phase == kRaceRuns)
             thrust_step(c.f, 6, i);
         else
             thrust_step(c.f, 1, i);
@@ -367,11 +368,11 @@ void thrust_after_turn(SteerCtx& c, int i, Pilot P, const ObjectRecord& own, con
         P.no_cap(1);
     } else {
         thrust_step(c.f, 6, i);  // drift [BYTES seg4:0x1126-0x112b]
-        if (g.wave_kind == 6) {  // [BYTES seg4:0x1130-0x116e]
-            const std::int16_t t = c.sg.w8e3c[static_cast<std::size_t>(i)];
-            if (t < 2) {
+        if (g.wave_kind == kRaceWave) {  // a ship that flies better steers again sooner [BYTES seg4:0x1130-0x116e]
+            const std::int16_t handicap = c.w.race.handicap[static_cast<std::size_t>(i)];
+            if (handicap < 2) {
                 S.turn_acc = idiv16(S.turn, 3);
-            } else if (t < 4) {
+            } else if (handicap < 4) {
                 S.turn_acc = sar16(sub16(S.turn, S.turn < 0 ? -1 : 0), 1);
             }
         }
@@ -388,9 +389,9 @@ void burst_far(SteerCtx& c, int i, Pilot P, const ObjectRecord& own) {
     ShipRecord& S = P.rec();
     const std::int16_t r = imod16(static_cast<std::int16_t>(c.f.rng.rand()), 0x12);
     bool fire = false;
-    if (r == 0 && g.wave_kind != 6) {
+    if (r == 0 && g.wave_kind != kRaceWave) {
         fire = true;
-    } else if (g.wave_kind == 6 && own.race_status == 0) {
+    } else if (g.wave_kind == kRaceWave && own.race_status == 0) {
         const std::uint16_t r2 = c.f.rng.rand();
         if ((r2 & 7) == 0 || ship_sb(S, pw::kCheckpointBias) > 2) fire = true;
     }
@@ -439,7 +440,7 @@ void approach_capture(SteerCtx& c, int i, Pilot P, const ObjectRecord& own, cons
         thrust_step(c.f, 2, i);
     } else {
         bool far_burst = s.d > 0x320 && S.engine_health > 0x32 && S.fuel > 0xc8 && s.nobrake;  // [BYTES seg4:0x1207-0x1226]
-        if (!far_burst && g.wave_kind == 6 && s.d > 0x1f4 && own.race_status == 0 && S.fuel > 0xc8)
+        if (!far_burst && g.wave_kind == kRaceWave && s.d > 0x1f4 && own.race_status == 0 && S.fuel > 0xc8)
             far_burst = true;  // [BYTES seg4:0x1228-0x1254]
         if (far_burst && own.frame == s.h0) {
             burst_far(c, i, P, own);
@@ -484,8 +485,8 @@ void steer(SteerCtx& c, int i) {
     std::int16_t& count = c.sg.steers[static_cast<std::size_t>(i)];
     count = add16(count, 1);  // DGROUP:0x1cb8 + 2i [BYTES seg4:0xc05-0xc0a]
     SteerState s;
-    // The race path [BYTES seg4:0xc13-0xc89] (M6: seg4:0x144c is a logged stub)
-    if (g.wave_kind == 6 && (g.race_over == 0 || P.goal_pool() == 0)) follow_race_course(c, i, P, count);
+    // The race path [BYTES seg4:0xc13-0xc89]
+    if (g.wave_kind == kRaceWave && (c.w.race.phase == kRaceRuns || P.goal_pool() == 0)) follow_race_course(c, i, P, count);
     // a0 = 1 when +0x36 != 1 and the estimate is the goal [BYTES seg4:0xc8c-0xcb3]
     s.a0 = (P.est_act() != 1 && P.est_pool() == P.goal_pool() && P.est_rec() == P.goal_rec()) ? 1 : 0;
     // [bp-0xa], [bp-0xc]: read once, before the forced think [BYTES seg4:0xcb8-0xcc8]

@@ -46,16 +46,6 @@ const world::ShipRecord& ship_or_scratch(const world::World& w, int e) {
 
 // ---- helpers ------------------------------------------------------------------------------------
 
-std::string ordinal(std::int16_t n, const Lang& lang) {
-    std::string s = std::to_string(n);  // seg6:0xf1a [BYTES seg17:0x7bb7]
-    const std::int16_t r = world::imod16(n, 10);
-    int id = 2098;
-    if (r == 1 && n != 11) id = 2095;  // [BYTES seg17:0x7bd0-0x7bde]
-    else if (r == 2 && n != 12) id = 2096;
-    else if (r == 3 && n != 13) id = 2097;
-    return s + L(lang, id);  // seg9:0x9580(id, buf) [BYTES seg17:0x7c1d]
-}
-
 std::string fixed_word(std::int16_t v) {
     std::string s;
     if (v < 0) {  // DGROUP:0x491 [BYTES seg6:0x1032-0x1040]

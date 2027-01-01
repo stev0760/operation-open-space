@@ -10,12 +10,14 @@
 #include "world/hazard_images.h"
 #include "world/missile.h"
 #include "world/places.h"
+#include "world/race.h"
 #include "world/roster.h"
 #include "world/setup_internal.h"
 #include "world/shift.h"
 #include "world/shots.h"
 #include "world/smoke.h"
 
+#include <array>
 #include <optional>
 #include <string>
 
@@ -39,7 +41,9 @@ int16_t random_coord(shell::Rng& rng, int16_t cells) {
 
 bool in_place_range(const SpecialPlace& p, int k) { return p.first <= k && k < p.end; }
 
-LogOnce g_once_race_position;  // a race hazard's position seg9:0x225a, log-once
+// The sounds of a race that its placement loads: the last lap's voice, the skid and the crowd [BYTES
+// seg9:0x690c-0x6939].
+constexpr std::array<int, 3> kRaceSoundsAhead = {0x4f, 0x28, 0x42};
 
 }  // namespace
 
@@ -110,7 +114,7 @@ void place_pool4(World& w, shell::Rng& rng, int i) {
         r.damage = 0;
         r.charge = 0;
         r.race_status = 0;
-        r.state = w.kind == 6 ? 1 : 0;
+        r.state = w.kind == kRaceWave ? 1 : 0;
         again = pt_in_rect(ex, r.x, r.y);
         if (w.pools.in_use(kPool4) == 17 && i == 16) {
             // The ring of 17: the offsets DGROUP:0x104c + 4k (y) and 0x104e + 4k (x) from the
@@ -183,10 +187,10 @@ void set_post_record(World& w, shell::Rng& rng, GatePlacement& s, ObjectRecord& 
 // The gate's position: the course's in a race, a drawn one in a new directory; a revisited directory
 // keeps the stored one.
 void choose_gate_position(World& w, shell::Rng& rng, const GateRecord& gr, GatePlacement& s) {
-    if (w.kind == 6) {
-        const auto c = static_cast<std::size_t>(w.course) % 3;
-        s.x = lo16(w.race_gate[2 * c] - idiv16(gr.width, 2) - 160);
-        s.y = w.race_gate[2 * c + 1];
+    if (w.kind == kRaceWave) {
+        const RaceCourse& course = placed_course(w);
+        s.x = lo16(course.gate_x - idiv16(gr.width, 2) - 160);
+        s.y = course.gate_y;
     } else if (w.added != 0) {
         s.x = shl16(mod16_or_zero(rng.rand(), sub16(s.cells_x, 300)), 3);
         s.y = mul16(add16(mod16_or_zero(rng.rand(), sub16(s.cells_y, 200)), 200), 8);
@@ -252,6 +256,9 @@ void set_gate_records(World& w, const GatePlacement& s, GateRecord& gr, int k) {
     c0.extent = 0;
     c1.mass = 0;
     c1.size = 0;
+    // The first gate's word stays as it lies. A duel that the player leaves while its gate moves leaves its speed there, and
+    // the gate of the waves after it swings: a fault of the original, kept until it is decided whether the port has it too
+    // [BYTES seg12:0x1835-0x184c].
     if (k == 2) w.gate[1].speed = 1;
     if (k == 4) w.gate[2].speed = 2;
 }
@@ -268,7 +275,7 @@ void place_gate_posts(World& w, shell::Rng& rng, GatePlacement& s) {
         gr.width = 1200;
         gr.min_width = 80;
         choose_gate_position(w, rng, gr, s);
-        if (w.added == 0 || w.kind == 6)
+        if (w.added == 0 || w.kind == kRaceWave)
             move_objects_off_gate(p, s);
         else
             redraw_gate_until_clear(w, rng, s);
@@ -303,7 +310,16 @@ void draw_free_position(World& w, shell::Rng& rng, GatePlacement& s, int k) {
     }
 }
 
-// Hazard k's damage and position: a revisited directory's stored ones, its special place, or a free
+// A race's post or gun stands where its course has it. Its link, the post that its wall runs to, becomes a record number
+// [BYTES seg9:0x2268-0x22a9].
+void stand_on_course(const World& w, GatePlacement& s, ObjectRecord& r, int k) {
+    const CourseEntry& e = placed_course(w).entry(k - s.n_posts);
+    s.x = e.x;
+    s.y = e.y;
+    r.race_status = lo8(e.link + s.n_posts);
+}
+
+// Hazard k's damage and position: a revisited directory's stored ones, the race's course, its special place, or a free
 // draw.
 void choose_hazard_position(World& w, shell::Rng& rng, GatePlacement& s, ObjectRecord& r, Pool8Entry& e, int k) {
     off_screen(r);
@@ -315,7 +331,7 @@ void choose_hazard_position(World& w, shell::Rng& rng, GatePlacement& s, ObjectR
     }
     s.x = r.x;
     s.y = r.y;
-    if (w.added == 0 && w.kind != 6) {
+    if (w.added == 0 && w.kind != kRaceWave) {
         s.x = s.d.w(nav::kDirHazardX + 4 * k);
         s.y = s.d.w(nav::kDirHazardY + 4 * k);
         e.at(HazardEntryLayout::kPlace) = place_of_record(w, k);  // the last match [BYTES seg9:0x1837-0x1866]
@@ -331,10 +347,10 @@ void choose_hazard_position(World& w, shell::Rng& rng, GatePlacement& s, ObjectR
         }
         if (!found) {
             e.at(HazardEntryLayout::kPlace) = -1;
-            if (w.kind != 6) draw_free_position(w, rng, s, k);
-            // A race takes seg9:0x225a's position (M6).
-            if (w.kind == 6)
-                guard_todo(g_once_race_position, "a race hazard's position seg9:0x225a (M6)", "seg9:0x17f5");
+            if (w.kind == kRaceWave)
+                stand_on_course(w, s, r, k);  // [BYTES seg9:0x17e9-0x17fc]
+            else
+                draw_free_position(w, rng, s, k);
         }
     }
 }
@@ -386,7 +402,7 @@ void set_gun_record(World& w, SetupHost& h, const GatePlacement& s, ObjectRecord
     e.at(HazardEntryLayout::kWeapon) = hc.weapon;
     e.at(HazardEntryLayout::kBurst) = hc.burst;
     r.mass = hc.mass;
-    r.fixed = w.kind == 6 ? 1 : hc.stationary;
+    r.fixed = w.kind == kRaceWave ? 1 : hc.stationary;
     r.blast_size = 9;
     r.max_damage = hc.max_damage;
     if (r.max_damage < abs16(r.damage)) r.state = 1;  // seg9:0x88ba [BYTES seg9:0x1b19-0x1b2c]
@@ -492,11 +508,10 @@ void place_icons_at_places(World& w) {
     }
 }
 
-// The race lines the icons up (M6).
+// A race's icons stand in one row over its course [BYTES seg9:0x1ef6-0x1f90].
 void line_up_race_icons(World& w) {
     Pools& p = w.pools;
-    const auto c = static_cast<std::size_t>(w.course) % 3;
-    const int16_t y0 = w.race_icon_line[2 * c];
+    const int16_t y0 = placed_course(w).line_top;
     const int16_t x0 = p.rec(kPoolGateCentres, 0).x;
     const int16_t n = p.in_use(kPoolIcons);
     for (int k = 0; k < n; ++k) {
@@ -509,12 +524,20 @@ void line_up_race_icons(World& w) {
     }
 }
 
+// Byte +0x52 of a race's flags, the way the course turns there. The original works it out from the flags' places on the
+// screen (race_course.h RaceCourse::turns) [BYTES seg9:0x2012-0x2149].
+void mark_course_turns(World& w, const GatePlacement& s) {
+    const RaceCourse& course = placed_course(w);
+    for (int f = 0; f < course.flags && s.n_posts + f < w.pools.records(kPoolGatePosts); ++f)
+        w.pools.rec(kPoolGatePosts, s.n_posts + f).course_turn = course.turns[static_cast<std::size_t>(f)];
+}
+
 // The directory's record keeps the gate count and the positions for a revisit; a race stores its
 // course in place of the count.
 void store_gates_and_hazards(World& w, GatePlacement& s) {
     Pools& p = w.pools;
     s.d.at(nav::kDirGates) = static_cast<std::uint8_t>(w.gates);
-    if (w.kind == 6) s.d.at(nav::kDirGates) = static_cast<std::uint8_t>(-1 - w.course);
+    if (w.kind == kRaceWave) s.d.at(nav::kDirGates) = static_cast<std::uint8_t>(-1 - w.race.course);
     for (int k = 0; k < p.in_use(kPoolGatePosts) && 4 * k + 3 < static_cast<int>(kDirRecordSize); ++k) {
         s.d.set_w(nav::kDirHazardX + 4 * k, p.rec(kPoolGatePosts, k).x);
         s.d.set_w(nav::kDirHazardY + 4 * k, p.rec(kPoolGatePosts, k).y);
@@ -532,15 +555,15 @@ void place_gates(World& w, SetupHost& h) {
     // seg9:0x4896 (places.h). Its view-origin copies DGROUP:0x240c / 0x2410 are not handed to
     // the view: seg8:0x0 rewrites them at the wave's first frame and no reader before it is
     // known [OPEN s6-places.md "Later stages" S3].
-    if (w.added != 0 && w.kind != 6) (void)make_special_places(w, h.rng);  // [BYTES seg9:0x1655-0x1664]
+    if (w.added != 0 && w.kind != kRaceWave) (void)make_special_places(w, h.rng);  // [BYTES seg9:0x1655-0x1664]
     place_hazards(w, h, s);
     // seg10:0x1dd8, the image cache's eviction, after the hazard loop [BYTES seg9:0x1e54]
     // (hazard_images.h).
     if (h.evict_hazard_images) h.evict_hazard_images(w);
     place_icons_at_places(w);
-    if (w.kind == 6 && w.pools.in_use(kPoolIcons) != 0) line_up_race_icons(w);
+    if (w.kind == kRaceWave && w.pools.in_use(kPoolIcons) != 0) line_up_race_icons(w);
     store_gates_and_hazards(w, s);
-    // seg9:0x2012 for a race (M6) [OPEN].
+    if (w.kind == kRaceWave) mark_course_turns(w, s);  // seg9:0x2012 [BYTES seg9:0x1ffb-0x2003]
 }
 
 void ship_setup_minimal(World& w) {
@@ -635,10 +658,13 @@ void place(World& w, SetupHost& h) {
             r.held_pool = -1;
         }
     }
-    // seg9:0x6db0 (every ship's fuel to its design tank) only in a kind-6 wave; its three
-    // sounds are M6 [OPEN M6]. Every other wave keeps the roster's fuel (roster.h ship_from_roster)
-    // [BYTES seg9:0x6901 seg9:0x6906 seg9:0x6909].
-    if (w.kind == 6) refuel_all(w);
+    // seg9:0x6db0 (every ship's fuel to its design tank) only in a race, and three of its sounds loaded ahead of their
+    // use. Every other wave keeps the roster's fuel (roster.h ship_from_roster) [BYTES seg9:0x6901-0x6939].
+    if (w.kind == kRaceWave) {
+        refuel_all(w);
+        for (const int id : kRaceSoundsAhead)
+            if (h.preload_sound) h.preload_sound(id);
+    }
     w.defender_launch_due = w.clock + 10000;
     // `sub eax, eax; mov dword [0x6da8], eax`: the re-entry deadline cleared at every placement,
     // so a watch store of the tick (player_tick.cpp reentry_watch) whose step 20 has not run

@@ -93,7 +93,7 @@ CallInRequest callin_request(const World& w, CallInHost& h, int ship, int kind,
     CallInRequest q;
     q.refused = true;
     // [BYTES seg13:0xae7c-0xae95]: a race or duel lets only kind 0x15 with byte DGROUP:0xa163 = 8.
-    if ((w.kind == 6 || w.kind == 7) && (kind != kCallInInterceptor || (current_crime & 0xff) != 8)) return q;
+    if ((w.kind == kRaceWave || w.kind == kDuelWave) && (kind != kCallInInterceptor || (current_crime & 0xff) != 8)) return q;
     // [BYTES seg13:0xae9c-0xaeac]: 2·Detail + 1 >= DGROUP:0x964c, or kind 0x15.
     if (add16(add16(w.detail, w.detail), 1) < h.called_in() && kind != kCallInInterceptor) return q;
     // [BYTES seg13:0xaeae-0xaeb8]

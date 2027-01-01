@@ -74,7 +74,7 @@ public:
     // delivers it before the first pass at its tick, replays the same run.
     virtual void step(const StateView& view, std::vector<Event>& out) = 0;
 };
-// The driver of a name a script may use ("keys", key_driver.h; "strategy" and "action", game_driver.h);
+// The driver of a name a script may use ("keys", key_driver.h; "strategy", "action", "races" and "duels", game_driver.h);
 // null for another name.
 std::unique_ptr<Driver> make_driver(std::string_view name, std::uint32_t seed);
 bool is_driver(std::string_view name);

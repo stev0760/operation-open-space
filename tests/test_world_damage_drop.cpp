@@ -33,7 +33,8 @@ struct Rig {
     DropHost host;
     is::shell::Rng rng;
     PlayMode play_mode = PlayMode::kAction;
-    FlightCtx c{pools, ships, g, keys, host, rng, play_mode};
+    RaceState race;
+    FlightCtx c{pools, ships, g, keys, host, rng, play_mode, race};
 
     explicit Rig(std::int16_t special_health) {
         rng.set_state(12345);

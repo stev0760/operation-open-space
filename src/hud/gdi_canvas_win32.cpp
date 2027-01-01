@@ -178,6 +178,15 @@ void GdiCanvas::font_text(int font, int align, Colour c, int x, int y, const std
 
 void GdiCanvas::text_out(Img dst, int x, int y, unsigned align, Colour c,
                          const std::string& text) {
+    text_in_font(dst, x, y, align, c, nullptr, text);
+}
+
+void GdiCanvas::opaque_text_out(Img dst, int x, int y, Colour c, Colour back, const std::string& text) {
+    text_in_font(dst, x, y, kTaLeft, c, &back, text);
+}
+
+void GdiCanvas::text_in_font(Img dst, int x, int y, unsigned align, Colour c, const Colour* back,
+                             const std::string& text) {
     HDC d = dc(dst);
     if (!d || text.empty()) return;
     // The DC's state comes back at the end, the borrowed font with it.
@@ -185,7 +194,8 @@ void GdiCanvas::text_out(Img dst, int x, int y, unsigned align, Colour c,
     if (font_) {
         if (HFONT f = font_()) SelectObject(d, f);  // the program's font, borrowed
     }
-    SetBkMode(d, TRANSPARENT);
+    SetBkMode(d, back ? OPAQUE : TRANSPARENT);
+    if (back) SetBkColor(d, gfx::dc_colour(gfx_, *back));
     SetTextAlign(d, align);
     SetTextColor(d, gfx::dc_colour(gfx_, c));
     const std::u16string w = fmt::cp1252_to_utf16(text);

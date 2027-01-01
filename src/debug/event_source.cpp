@@ -1,27 +1,68 @@
 #include "debug/event_source.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <utility>
 
 #include "base/arith16.h"
+#include "base/index.h"
 #include "debug/action_wave.h"
 #include "debug/game_driver.h"
 #include "debug/key_driver.h"
 #include "debug/strategy_wave.h"
+#include "debug/wave_sight.h"
 #include "shell/frame_scheduler.h"
+#include "world/record_checks.h"
+#include "world/world.h"
 
 namespace is::debug {
 
 namespace {
 
-constexpr std::string_view kKeyDriverName = "keys", kStrategyDriverName = "strategy", kActionDriverName = "action";
+constexpr std::string_view kKeyDriverName = "keys";
+
+// The drivers that play whole games (game_driver.h), by their names.
+struct GameDriverKind {
+    std::string_view name;
+    std::unique_ptr<WavePlayer> (*wave)() = nullptr;
+    GameDriver::Taste taste;
+};
+std::unique_ptr<WavePlayer> by_orders() { return std::make_unique<StrategyWave>(); }
+std::unique_ptr<WavePlayer> by_hand() { return std::make_unique<ActionWave>(); }
+constexpr std::array<GameDriverKind, 4> kGameDrivers = {{{"strategy", by_orders, {true, std::nullopt}},
+                                                         {"action", by_hand, {false, std::nullopt}},
+                                                         {"races", by_hand, {false, nav::RowKind::kRace}},
+                                                         {"duels", by_orders, {true, nav::RowKind::kDuel}}}};
 
 // Whether an event is a key or a button that goes up.
 bool is_release(const Event& e) {
     if (const auto* const key = std::get_if<KeyEvent>(&e.what)) return !key->down;
     const auto* const button = std::get_if<ButtonEvent>(&e.what);
     return button != nullptr && button->press == Press::kUp;
+}
+
+// The values of the World, 0 where the view has none.
+std::int64_t world_value(const world::World* w, ValueName name) {
+    if (w == nullptr) return 0;
+    const bool in_race = w->kind == world::kRaceWave;
+    const bool has_ship = world::ship_ok(w->player);
+    switch (name) {
+    case ValueName::kKind: return w->kind;
+    case ValueName::kRace:
+        if (!in_race) return 0;
+        if (w->race.started == 0) return 1;
+        return w->race.phase == world::kRaceOver ? 3 : 2;
+    case ValueName::kLaps: {
+        // Below 0 the ship has only the line before it (docs/re/races.md "Flags and laps").
+        const int laps = has_ship ? w->ships[ix(w->player)].laps : 0;
+        return laps < 0 ? -1 - laps : laps;
+    }
+    case ValueName::kFlag: return has_ship ? w->ships[ix(w->player)].checkpoint : 0;
+    case ValueName::kPlace: return w->race.place;
+    case ValueName::kOpponents: return opponents_left(*w);
+    default: return 0;
+    }
 }
 
 }  // namespace
@@ -40,6 +81,12 @@ std::int64_t value_of(const StateView& view, ValueName name) {
     case ValueName::kNavigation: return view.navigation ? 1 : 0;
     case ValueName::kEdition: return view.edition;
     case ValueName::kTrialDay: return view.trial_day;
+    case ValueName::kKind:
+    case ValueName::kRace:
+    case ValueName::kLaps:
+    case ValueName::kFlag:
+    case ValueName::kPlace:
+    case ValueName::kOpponents: return world_value(view.world, name);
     }
     return 0;
 }
@@ -61,13 +108,14 @@ bool holds(const CheckEvent& check, const StateView& view) {
 
 std::unique_ptr<Driver> make_driver(std::string_view name, std::uint32_t seed) {
     if (name == kKeyDriverName) return std::make_unique<KeyDriver>(seed);
-    if (name == kStrategyDriverName) return std::make_unique<GameDriver>(seed, std::make_unique<StrategyWave>());
-    if (name == kActionDriverName) return std::make_unique<GameDriver>(seed, std::make_unique<ActionWave>());
+    for (const GameDriverKind& kind : kGameDrivers)
+        if (name == kind.name) return std::make_unique<GameDriver>(seed, kind.wave(), kind.taste);
     return nullptr;
 }
 
 bool is_driver(std::string_view name) {
-    return name == kKeyDriverName || name == kStrategyDriverName || name == kActionDriverName;
+    return name == kKeyDriverName ||
+           std::any_of(kGameDrivers.begin(), kGameDrivers.end(), [&](const GameDriverKind& kind) { return name == kind.name; });
 }
 
 ScriptSource::ScriptSource(std::vector<Event> events, DriverMaker make) : events_(std::move(events)), make_(make) {

@@ -36,6 +36,8 @@ public:
         book.push_back("9028 " + std::to_string(k) + " " + std::to_string(code) + " " + std::to_string(pool) + " " +
                        std::to_string(rec));
     }
+    std::vector<int> course_guns;  // seg8:0x66f0
+    void course_gun_gone(int rec) override { course_guns.push_back(rec); }
     void push_hit(int pool, int rec) override {
         book.push_back("81f8 " + std::to_string(pool) + " " + std::to_string(rec));
     }
@@ -383,7 +385,7 @@ TEST_CASE("collide: the rock mover's site through UpdateHost::collide and rock_h
     KeyLatch keys;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{r.w.pools, r.w.ships, g, keys, host, r.rng, r.w.play_mode}, f, r.view, host, joy, jb};
+    UpdateCtx c{FlightCtx{r.w.pools, r.w.ships, g, keys, host, r.rng, r.w.play_mode, r.w.race}, f, r.view, host, joy, jb};
     r.rock().vx = 0;
     move_rocks(c);
     // The rock moved one step (vx 0) and met the player: 0x07 then 0x08, the hit-5 losses
@@ -462,4 +464,24 @@ TEST_CASE("collide: the attack order ends with its target in Action mode and sta
     };
     CHECK(order_after_kill(PlayMode::kCommand) == std::make_pair(3, true));
     CHECK(order_after_kill(PlayMode::kAction) == std::make_pair(0, true));
+}
+
+TEST_CASE("collide: a course's gun that a ship destroys leaves the map, a post and another wave's gun do not [BYTES seg8:0x66ea-0x674a]") {
+    const auto gone = [](std::int16_t kind, int rec) {
+        Rig r;
+        r.w.kind = r.g.wave_kind = kind;
+        r.w.gates = 1;
+        r.w.pools.resize(kPoolGatePosts, 26);
+        r.w.pools.set_in_use(kPoolGatePosts, 26);
+        ObjectRecord& o = r.w.pools.rec(kPoolGatePosts, rec);
+        o.owner_pool = -1, o.mass = 300, o.max_damage = 1;
+        o.on_damage.set(kDamageGeneric);
+        dispatch(r.x, kPoolGatePosts, rec, kPoolShips, 0, 50);
+        CHECK(o.damage > o.max_damage);
+        return r.h.course_guns;
+    };
+    // The Lazy Loop: the gate's two posts, 22 of the course, then its guns.
+    CHECK(gone(kRaceWave, 24) == std::vector<int>{24});
+    CHECK(gone(kRaceWave, 23).empty());
+    CHECK(gone(3, 24).empty());
 }

@@ -51,7 +51,8 @@ struct Rig {
     JoyState joy;
     JoyButtons jb;
     PlayMode play_mode = PlayMode::kAction;
-    UpdateCtx c{FlightCtx{pools, ships, g, keys, host, rng, play_mode}, f, view, host, joy, jb};
+    RaceState race;
+    UpdateCtx c{FlightCtx{pools, ships, g, keys, host, rng, play_mode, race}, f, view, host, joy, jb};
 
     Rig() {
         is::test::counts_as_loaded(pools);
@@ -106,7 +107,7 @@ TEST_CASE("update: the pass and the frame in address order") {
                                             "seg12:0x633e", "seg8:0x8256", "seg7:0x309c",
                                             "seg7:0x32d0", "seg7:0x40c4", "seg12:0x0",
                                             "seg6:0x73f6", "seg6:0x7c14", "seg12:0x3148",
-                                            "seg12:0x6b1e", "seg12:0x3e98", "447a"};
+                                            "seg12:0x6b1e", "447a"};
     for (std::size_t i = 1; i < order.size(); ++i) {
         INFO(order[i - 1] << " before " << order[i]);
         CHECK(index_of(c, order[i - 1]) < index_of(c, order[i]));

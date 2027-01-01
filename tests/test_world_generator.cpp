@@ -341,7 +341,7 @@ TEST_CASE("generator: a wave becomes a race with a chance that grows with the wa
     int races = 0;
     for (int seed = 1; seed <= 300; ++seed) {
         RaceRig r(seed);
-        r.w.w94ca = 3;  // nine waves: (9 - 3)·2 + half the level
+        r.w.race.last_wave = 3;  // nine waves: (9 - 3)·2 + half the level
         generate(r.w, r.rng);
         Draws d(seed);
         const LevelWave level = level_wave(d);
@@ -356,11 +356,11 @@ TEST_CASE("generator: a wave becomes a race with a chance that grows with the wa
         if (laps == 10 && d.below(5) == 3) laps = 1;
         CHECK(r.w.kind == 6);
         CHECK(r.w.handover.race == 4 * course + racers + 1);
-        CHECK(r.w.handover.laps == laps);
-        CHECK(r.w.course == course);
+        CHECK(r.w.race.laps == laps);
+        CHECK(r.w.race.course == course);
         CHECK(r.w.opponents == racers);
-        CHECK(r.w.handover.opponent == (r.w.score_level < 5 ? 5 : 4));  // no race won yet, DGROUP:0x967c = 0
-        CHECK(r.w.handover.difficulty == 0);
+        CHECK(r.w.race.opponent == (r.w.score_level < 5 ? 5 : 4));  // no race won yet, DGROUP:0x967c = 0
+        CHECK(r.w.race.difficulty == 0);
     }
     CHECK(races > 20);
     CHECK(races < 80);
@@ -510,7 +510,7 @@ TEST_CASE("generator: the race chance is not drawn too soon, in a built-in level
     // The number after the chance is the fuel tanks', rand() % ((opponents + 1)·4) and at least 3
     // (seg9:0x3e26): the count tells whether the chance was drawn before it.
     using Change = void (*)(World&);
-    const Change not_drawn[] = {[](World& w) { w.directory_icons = 25; }, [](World& w) { w.w94ca = 8; },
+    const Change not_drawn[] = {[](World& w) { w.directory_icons = 25; }, [](World& w) { w.race.last_wave = 8; },
                                 [](World& w) { w.handover.directory = "Dodge City"; }};
     const Change drawn_in_vain[] = {[](World& w) { w.ship(0).engine_health = 50; },
                                     [](World& w) { w.ship(0).thruster_health = 50; }};

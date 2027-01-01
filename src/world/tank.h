@@ -5,17 +5,17 @@
 //
 // The respawns (core.md "The fuel tank", Respawns; C080): the race respawn seg12:0x4f4e is called
 // only by seg12:0x3e98, which returns at once unless the wave is kind 6 (a race) [BYTES
-// seg12:0x3ea8-0x3eaf seg12:0x3ee5], and a kind-7 (duel) wave's frame calls seg12:0x515e instead
-// [BYTES seg7:0xe71 seg7:0xe78], which brings an idle tank back while a ship runs below 40 % of
-// its tank. Outside a race or a duel a collected or destroyed tank stays gone for the wave (the
-// only other `state` = 0 writer is the placement seg9:0xdf6 [BYTES seg9:0xf55]). Both respawns
-// are M6 (races and duels), not ported.
+// seg12:0x3ea8-0x3eaf seg12:0x3ee5], and a kind-7 (duel) wave's 1500 ms tick calls seg12:0x515e
+// [BYTES seg7:0xe71 seg7:0xe78]; both bring an idle tank back while a ship runs below 40 % of its
+// tank. Outside a race or a duel a collected or destroyed tank stays gone for the wave (the only
+// other `state` = 0 writer is the placement seg9:0xdf6 [BYTES seg9:0xf55]).
 //
 // 16-bit arithmetic as the original's (ADR 0013 decision 7). Portable, no Win32.
 #pragma once
 
 #include <cstdint>
 #include <functional>
+#include <optional>
 
 #include "world/collide.h"
 #include "world/sprite.h"
@@ -69,6 +69,22 @@ void move_tanks(UpdateCtx& c, World& w);
 // seg7:0x2080(4, -1) and the player's sprite; the frame of width 3, scaled, when the flag is set. It
 // adds no fuel and plays no sound. Returns the phase.
 std::int16_t tank_dissolve(World& w, int i, const DissolveOut& d);
+
+// What ship i's fuel is of its design's tank in percent, 100·fuel / tank in 32 bits (seg5:0x110), for the tanks' return.
+// Nothing for a design without a tank, where the original divides by 0 and which no design of the game is [DESIGN ADR
+// 0016 decision 4].
+std::optional<std::int32_t> fuel_percent(const World& w, int i);
+
+// seg12:0x4f4e, a race's tanks back at their places on the course, from every wall pass (race_walls.h wall_pass;
+// races.md "The tanks"). A race's tanks are placed idle; each missing one comes back once World::tank_respawn_due has
+// passed, for a ship in play below 40 % of its tank, unless a ship is within 60 cells of its place. The deadline is
+// 10 s after the last pass with all of them in play, or after the last one touched or destroyed, whose routines store
+// it too [BYTES seg12:0x514e seg13:0x1ce8 seg12:0x279a].
+void return_race_tanks(UpdateCtx& c, World& w);
+// seg12:0x515e, a duel's tank back at a drawn place, once in every 1500 ms tick (races.md "The fuel tank that comes
+// back"): for the first ship in play below 40 % of its tank, while fewer than two tanks are in play. It draws rand()
+// twice for a place, and a place within 60 cells of a ship hands over to the next such ship [BYTES seg7:0xe71-0xe78].
+void return_duel_tank(UpdateCtx& c, World& w);
 
 // seg10:0x565a [BYTES seg10:0x565a-0x58cd]: the image DGROUP:0x39f0 (slot 4) for DGROUP:0x9214 =
 // 0, 1 or 2: s = 36, g = 6 (0) or s = 30, g = 4, graphic 270, 272 or 274; a (5s + 6g) x (2g + s)

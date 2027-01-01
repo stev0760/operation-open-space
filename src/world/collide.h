@@ -249,8 +249,9 @@ public:
     // seg7:0x2080(pool, rec): the pool's in-use count set to its highest live record + 1 (structs.md
     // "In-use counts"); `rec` is never read.
     virtual void recount_in_use(int pool, int rec) { (void)pool, (void)rec; }
-    // seg10:0x8b1c and the BitBlt of seg8:0x6725-0x674a, the race marker (M6) [OPEN].
-    virtual void race_marker(int rec) { (void)rec; }
+    // seg10:0x8b1c and the BitBlt of seg8:0x6725-0x674a: the destroyed course gun `rec` of a race leaves the map
+    // (hud/course_picture.h); the default does nothing.
+    virtual void course_gun_gone(int rec) { (void)rec; }
     // seg12:0x274a(pool, rec), the generic destroy (the effects' owner).
     virtual void destroy(int pool, int rec) { (void)pool, (void)rec; }
     // The far call through a record's `on_destroy` (+0x66) from seg7:0x2652 [BYTES seg7:0x26b1]
@@ -322,7 +323,8 @@ struct CollideCtx {
 };
 
 // seg8:0x50aa(pool·256 + rec): the first object the caller collides with, pool·256 + rec, or
-// 0xffff [BYTES seg8:0x50aa-0x5467].
+// 0xffff [BYTES seg8:0x50aa-0x5467]. In a race with `Detail` above 1 a caller off the screen is tested too,
+// against the ships off the screen, whose screen points are made anew for it [BYTES seg8:0x50e1-0x5221].
 std::uint16_t find_pair(CollideCtx& x, std::int16_t pr);
 // seg8:0x6afa(C, K): 1 for a hit, with both `collided` words set and the parties stored
 // [BYTES seg8:0x6afa-0x6f37].

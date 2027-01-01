@@ -26,7 +26,8 @@ struct Rig {
     FlightHost host;
     is::shell::Rng rng;
     PlayMode play_mode = PlayMode::kAction;
-    FlightCtx c{pools, ships, g, keys, host, rng, play_mode};
+    RaceState race;
+    FlightCtx c{pools, ships, g, keys, host, rng, play_mode, race};
 
     Rig() {
         g.now = 100000;
@@ -252,7 +253,7 @@ TEST_CASE("flight: the brake reaches exactly 0") {
 TEST_CASE("flight: turning needs the key down; both keys cancel") {
     Rig r;
     CountingHost host;
-    FlightCtx c{r.pools, r.ships, r.g, r.keys, host, r.rng, r.play_mode};
+    FlightCtx c{r.pools, r.ships, r.g, r.keys, host, r.rng, r.play_mode, r.race};
     r.o().frame = 15;
     r.keys.key_down(kVkRight, false);
     turn_input(c);
@@ -281,7 +282,7 @@ TEST_CASE("flight: turning needs the key down; both keys cancel") {
 TEST_CASE("flight: Alt spin and the turn cadence") {
     Rig r;
     CountingHost host;
-    FlightCtx c{r.pools, r.ships, r.g, r.keys, host, r.rng, r.play_mode};
+    FlightCtx c{r.pools, r.ships, r.g, r.keys, host, r.rng, r.play_mode, r.race};
     r.o().frame = 3;
     r.keys.key_down(kVkMenu, false);
     r.keys.key_down(kVkRight, false);

@@ -9,7 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from soak_files import Fault, RunList
-from soak_log import AIMS, KINDS, SCREENS, UNPORTED_SCREENS, shortened_before_address, without_numbers
+from soak_log import (AIMS, CONTEST_ENDS, ENTERED, KINDS, SCREENS, UNPORTED_SCREENS, shortened_before_address,
+                      without_numbers)
 from soak_plan import FIRST_ROUND_MS
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +38,7 @@ def with_finding(run: dict, findings: dict[int, dict]) -> dict:
 
 # ---- the report
 
+EDITIONS = ((0, "Limited edition"), (1, "Trial"), (2, "35-day edition"), (-1, "Full game"))  # src/shell/edition.h
 MOST_ROWS = 50  # of a table: the rare paths at its end are the ones a reader has not met
 
 
@@ -72,6 +74,8 @@ class Totals:
     sums: Counter[str] = field(default_factory=Counter)   # of the numbers of SUMMED
     ends: Counter[str] = field(default_factory=Counter)   # the runs by outcome
     kinds: Counter[str] = field(default_factory=Counter)  # the waves by kind
+    contests: dict[str, Counter[str]] = field(default_factory=dict)  # of each race and duel, how often it came to what
+    stops: Counter[str] = field(default_factory=Counter)  # why some were given up
     states: Counter[int] = field(default_factory=Counter)
     drivers: Counter[str] = field(default_factory=Counter)
     lines: Counter[str] = field(default_factory=Counter)  # the runs that logged each
@@ -87,6 +91,9 @@ class Totals:
         self.sums.update({key: run[key] for key in self.SUMMED})
         self.ends[run["outcome"]] += 1
         self.kinds.update(run["waves_by_kind"])
+        for name, counts in run["contests"].items():
+            self.contests.setdefault(name, Counter()).update(counts)
+        self.stops.update(run["stops"])
         self.states.update(run["states"])
         self.drivers[run["driver"]] += 1
         self.lines.update(run["lines"].keys())
@@ -135,7 +142,7 @@ def opening(head: dict, totals: Totals) -> list[str]:
     sums, runs, well, cut = totals.sums, totals.ends.total(), totals.ends["ended"], totals.ends["cut"]
     wall = head.get("wall_s")  # a tool that was killed has not written it
     time_taken = f" in {duration(wall)} ({sums['game_ms'] / 1000 / wall:.0f} times real time)" if wall else ""
-    names = ["Limited edition"] * (0 in totals.editions) + ["Full game"] * bool(totals.editions - {0})
+    names = [name for edition, name in EDITIONS if edition in totals.editions]
     drivers = ", ".join(f"{count:,} by {name}" for name, count in totals.drivers.most_common())
     lines = [
         f"{counted(runs, 'run')}, {sums['game_ms'] / 3_600_000:,.1f} hours of game time{time_taken}. "
@@ -193,6 +200,17 @@ def table_lines(rows: Counter[str]) -> list[str]:
     return lines
 
 
+def contest_lines(contests: dict[str, Counter[str]], stops: Counter[str]) -> list[str]:
+    """The races and duels, by kind. How one ended is known from the drivers that play them to an end."""
+    if not contests:
+        return ["None."]
+    why = [f"- {text} ({counted(count, 'time')})" for text, count in stops.most_common()]
+    columns = [ENTERED, *dict.fromkeys(CONTEST_ENDS.values())]
+    rows = [f"{'  '.join(f'{counts[column]:{len(column)}}' for column in columns)}  {name}"
+            for name, counts in sorted(contests.items())]
+    return ["```", "  ".join([*columns, "what"]), *rows, "```", *(["", "Given up because:", "", *why] if why else [])]
+
+
 def coverage_lines(totals: Totals) -> list[str]:
     reached = [f"{SCREENS[state][0]} {totals.states[state]:,}" for state in SCREENS if totals.states[state]]
     missing = [name + " (unported)" * (state in UNPORTED_SCREENS) for state, (name, _sign) in SCREENS.items()
@@ -234,6 +252,9 @@ def report_text(head: dict, runs: Iterable[dict], findings: dict[int, dict], gua
     parts += [["## Unported paths the game reached", "", *table_lines(unported)],
               ["## Guards that fired", "", "The original reads or writes outside its data here (ADR 0016).", "",
                *table_lines(fired)],
+              ["## Races and duels", "",
+               wrapped("Left: by the gate or the exit box before the finish. Given up: the driver's time for it was "
+                       "over. The random keys do not tell how theirs ended."), "", *contest_lines(totals.contests, totals.stops)],
               ["## Coverage", "", *map(wrapped, coverage_lines(totals))],
               ["## Speed and memory", "", *memory_lines(head, totals)]]
     return "\n\n".join("\n".join(part) for part in parts) + "\n"

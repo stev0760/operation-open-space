@@ -5,11 +5,15 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <tuple>
+#include <utility>
 
 #include "world/collide.h"
 #include "world/defenders.h"
 #include "world/missile.h"
+#include "world/race_course.h"
+#include "world/race_state.h"
 #include "world/record_checks.h"
 #include "world/view.h"
 #include "world/world.h"
@@ -28,6 +32,7 @@ constexpr int kDgIconsLeft = 0x91fc;
 constexpr int kDgGates = 0x9318;
 constexpr int kDgRosterLast = 0x931a;
 constexpr int kDgPlayerRoster = 0x931c;
+constexpr int kDgCourse = 0x9322;
 constexpr int kDgDefenderUnits = 0x932e;
 constexpr int kDgEffectCount = 0x9430;
 constexpr int kDgLastEffect = 0x9434;
@@ -35,6 +40,26 @@ constexpr int kDgSmokeCount = 0x9456;
 constexpr int kDgDirectory = 0x94a2;
 constexpr int kDgServedShip = 0x952e;
 constexpr int kDgAmbulanceState = 0x9e49;
+
+// The words of a race (races.md "Notation", "The three state bytes"; race_state.h).
+constexpr int kDgCountdown = 0x186a;
+constexpr int kDgWallHitFlag = 0x1c08;  // + 2i
+constexpr int kDgFinishLineDrawn = 0x1c2c;
+constexpr int kDgPassages = 0x3d4c;
+constexpr int kDgTankGoal = 0x8e34;  // + 2i
+constexpr int kDgHandicap = 0x8e3c;  // + 2i
+constexpr int kDgDifficulty = 0x94a8;
+constexpr int kDgOpponent = 0x94aa;
+constexpr int kDgCentresUnset = 0x9496;
+constexpr int kDgPlace = 0x9684;
+constexpr int kDgCrossing = 0x9e70;        // + 4i
+constexpr int kDgCrossingBefore = 0x9e80;  // + 4i
+constexpr int kDgLaps = 0x9ea0;
+constexpr int kDgFlags = 0x9ea2;
+constexpr int kDgWalls = 0x9ea4;
+constexpr int kDgGuns = 0x9ea6;
+constexpr int kDgStarted = 0x9eb4;
+constexpr int kDgPhase = 0x9eb5;
 
 // ---- the texts
 
@@ -342,6 +367,18 @@ std::optional<Breach> play_rectangle(const World& w) {
     return std::nullopt;
 }
 
+// The player's ship in play is on the screen: the view stands round it, and every frame looks what lies in the view's
+// boxes, after the ship has come in and before anything moves [BYTES seg8:0x14-0x62 seg8:0x4e5d-0x4ebe seg7:0xb87-0xba2].
+// A box that the view's arithmetic has thrown elsewhere holds nothing, and everything stands still on the screen. Not while
+// the view flies from one ship to another or the ambulance has the ship, whose picture is its own then [BYTES
+// seg8:0x4f4e-0x4f5a], and not before the wave's first frame.
+std::optional<Breach> player_on_screen(const World& w) {
+    if (w.frames == 0 || w.autopilot != 0 || w.served_ship == w.player || w.player < 0 || w.player >= ships_of(w) || !rec_ok(w.pools, kPoolShips, w.player)) return std::nullopt;
+    const ObjectRecord& o = w.pools.rec(kPoolShips, w.player);
+    if (o.state != 0 || o.mass == 0 || o.on_screen == 1) return std::nullopt;
+    return breach_at(kPoolShips, w.player, object_word(offsetof(ObjectRecord, on_screen)) + " is " + std::to_string(o.on_screen) + " for the player's ship at " + pair_text(o.x, o.y));
+}
+
 // How far outside 0 ... 25600 a rock or a virus may stand between two frames. The integrator wraps it at
 // every step, but the response to a collision puts it back to the point of contact on the screen by
 // seg8:0x2bbe, which wraps the upper edge alone [BYTES seg8:0x2c3c-0x2c5d], and it stays there until its
@@ -364,11 +401,10 @@ std::optional<Breach> play_rectangle(const World& w) {
 constexpr int kMarginBelow = 10240;
 constexpr int kMarginAbove = 2048;
 
-// The rocks and the viruses stay in the world [BYTES seg8:0x1c09-0x1ca1]. Not in a race, whose course
-// tables are zero until it is ported, so that nothing there stands where it would [OPEN M6], nor in the
-// Inner Demon game, which does not wrap [BYTES seg8:0x1c23].
+// The rocks and the viruses stay in the world [BYTES seg8:0x1c09-0x1ca1]. Not in the Inner Demon game, which does
+// not wrap [BYTES seg8:0x1c23].
 std::optional<Breach> positions(const World& w) {
-    if (w.kind == kRaceWave || w.inner_demon != 0) return std::nullopt;
+    if (w.inner_demon != 0) return std::nullopt;
     constexpr Range kWorld{-kMarginBelow, kWorldUnits + kMarginAbove};
     for (const int pool : {static_cast<int>(kPoolRocks), static_cast<int>(kPool9)}) {
         const int n = looped_records(w.pools, pool);
@@ -443,6 +479,135 @@ std::optional<Breach> directory_record(const World& w) {
     return word_outside(kDgDirectory, w.record, {0, static_cast<int>(w.records.size()) - 1});
 }
 
+// ---- a race (races.md)
+
+// A value of the word that is none of those that the original's writers store.
+std::optional<Breach> none_of(int address, int value, std::initializer_list<int> values) {
+    if (std::find(values.begin(), values.end(), value) != values.end()) return std::nullopt;
+    std::string text = dgroup(address) + " is " + std::to_string(value) + ", none of";
+    for (const int v : values) text += " " + std::to_string(v);
+    return breach(std::move(text));
+}
+
+// The options of a race and the counts of its course. 1, 5 or 10 laps, or 0 when the INI's `RaceLaps` names no row of
+// the box before the first race [BYTES seg6:0x3434-0x3444]; the two lists without a row in use give -1 [BYTES
+// seg6:0x3392 seg6:0x33dc]. The counts are the course's, the guns' 0 where the course has none switched on [BYTES
+// seg9:0x40fc-0x412c].
+std::optional<Breach> race_course_words(const World& w) {
+    if (w.kind != kRaceWave) return std::nullopt;
+    const RaceState& r = w.race;
+    if (auto b = word_outside(kDgCourse, r.course, {0, kCourses - 1})) return b;
+    if (auto b = none_of(kDgLaps, r.laps, {0, 1, 5, 10})) return b;
+    if (w.player_game != 0) {  // the demo takes `DDiff` from the INI as it stands [BYTES seg6:0x3267]
+        if (auto b = word_outside(kDgDifficulty, r.difficulty, {-1, 2})) return b;
+        if (auto b = word_outside(kDgOpponent, r.opponent, {-1, 5})) return b;
+    }
+    const RaceCourse& course = race_course(r.course);
+    if (auto b = word_outside(kDgFlags, r.flags, {course.flags, course.flags})) return b;
+    if (auto b = word_outside(kDgWalls, r.walls, {course.posts - course.flags, course.posts - course.flags})) return b;
+    return none_of(kDgGuns, r.guns, {0, course.guns});
+}
+
+// The words of the race as a whole. The countdown stands at 17 from the gun on, and with a race that is set up it counts
+// from 0: above 17 before the gun it would never start [BYTES seg11:0x4639-0x487c]. The place is counted from 1, by the
+// race display alone, so that it may be an older race's, or 0 before the first [BYTES seg4:0x8b99-0x8c50]. The table of
+// the passages has the entries of every lap, flag and ship, and entry 0 that nothing uses [BYTES seg9:0x4174-0x41aa].
+std::optional<Breach> race_words(const World& w) {
+    if (w.kind != kRaceWave) return std::nullopt;
+    const RaceState& r = w.race;
+    constexpr int kAtTheGun = 17;
+    if (auto b = none_of(kDgPhase, r.phase, {kRaceRuns, kRaceOver, kRaceNotShown})) return b;
+    if (auto b = none_of(kDgStarted, r.started, {0, 1})) return b;
+    if (auto b = word_outside(kDgCountdown, r.countdown, {r.started != 0 ? kAtTheGun : 0, kAtTheGun})) return b;
+    if (r.started != 0 && r.phase == kRaceNotShown) return breach(dgroup(kDgPhase) + " is 255 behind the gun");
+    if (auto b = word_outside(kDgPlace, r.place, {0, kShipCount})) return b;
+    if (auto b = none_of(kDgFinishLineDrawn, r.finish_line.drawn, {0, 1})) return b;
+    if (auto b = none_of(kDgCentresUnset, r.centres_unset, {0, 1})) return b;
+    const int entries = static_cast<int>(r.passages.size()), all = r.laps * r.flags * kShipCount + 1;
+    if (entries == all) return std::nullopt;
+    return breach(dgroup(kDgPassages) + " has " + std::to_string(entries) + " entries, not " + std::to_string(all));
+}
+
+// What the race keeps of each ship, once its first flag routine has run (races.md "Flags and laps"). Its next flag is
+// one of the course, or 0xfe behind the race's end. The laps of a ship that races are l or -1 - l, and at its finish
+// those of the race; a player who has finished comes to L + 1. Behind a computer ship's finish or the race's end the
+// word is the thrust routine's speed limit as well, which has no bound of a race's [BYTES seg11:0x5c81-0x5d1b].
+std::optional<Breach> race_ship_words(const World& w, int i) {
+    const ShipRecord& s = w.ships[ix(i)];
+    const RaceState& r = w.race;
+    const auto of_ship = [i](std::optional<Breach> b) {
+        if (b) b->pool = kPoolShips, b->rec = i;
+        return b;
+    };
+    const Range flags{0, std::max(r.flags - 1, 0)}, laps{-1 - r.laps, r.laps + 1};
+    if (!flags.holds(s.checkpoint) && s.checkpoint != kCheckpointOffCourse)
+        return breach_at(kPoolShips, i, outside("ship byte +0x148", s.checkpoint, flags));
+    if (w.pools.rec(kPoolShips, i).race_status == kRacing && r.phase == kRaceRuns && !laps.holds(s.laps))
+        return breach_at(kPoolShips, i, outside(ship_word(offsetof(ShipRecord, laps)), s.laps, laps));
+    // The tank of the course that a computer ship heads for [BYTES seg4:0x23ab-0x244c], and its handicap, one below the
+    // race's base to three above it [BYTES seg4:0x20c8-0x2153 seg9:0x2599-0x25e3].
+    if (auto b = of_ship(word_outside(kDgTankGoal + 2 * i, r.tank[ix(i)], {-1, race_course(r.course).tanks - 1}))) return b;
+    if (auto b = of_ship(word_outside(kDgHandicap + 2 * i, r.handicap[ix(i)], {0, 6}))) return b;
+    // The flag of its last hit on a wall, as a signed byte, of this race or of an older one on another course [BYTES
+    // seg12:0x452e-0x458c]. The count beside it, DGROUP:0x1c10 + 2i, has no bound: nothing clears it at a wave's start,
+    // so each race that a ship of this number loses by it takes it one up.
+    if (auto b = of_ship(word_outside(kDgWallHitFlag + 2 * i, r.hit_flag[ix(i)], {-2, kMostFlags - 1}))) return b;
+    // Its crossings of the line, the gun before the first, in their order. The gun writes them for the ships that stand in
+    // line; the Interceptor of crime 8 comes later, and its words are an older race's [BYTES seg11:0x4842-0x487a].
+    if (r.started == 0 || i > (w.handover.race - 1) % 4) return std::nullopt;
+    if (r.crossing[ix(i)] > w.frames)
+        return breach_at(kPoolShips, i, dgroup(kDgCrossing + 4 * i) + " is " + std::to_string(r.crossing[ix(i)]) + ", past the frame " + std::to_string(w.frames));
+    if (r.crossing_before[ix(i)] > r.crossing[ix(i)])
+        return breach_at(kPoolShips, i, dgroup(kDgCrossingBefore + 4 * i) + " is " + std::to_string(r.crossing_before[ix(i)]) + ", past " + dgroup(kDgCrossing + 4 * i) + " = " + std::to_string(r.crossing[ix(i)]));
+    return std::nullopt;
+}
+
+std::optional<Breach> race_ships(const World& w) {
+    if (w.kind != kRaceWave) return std::nullopt;
+    for (int i = 0; i < std::min(ships_of(w), w.pools.records(kPoolShips)); ++i) {
+        const ObjectRecord& o = w.pools.rec(kPoolShips, i);
+        constexpr Range kStatus{kRacing, kFinished};
+        if (!kStatus.holds(o.race_status))
+            return breach_at(kPoolShips, i, outside(object_word(offsetof(ObjectRecord, race_status)), o.race_status, kStatus));
+        if (w.ships[ix(i)].checkpoint == kCheckpointUnset) continue;  // as the set-up leaves it [BYTES seg14:0x15d8]
+        if (std::optional<Breach> b = race_ship_words(w, i)) return b;
+    }
+    return std::nullopt;
+}
+
+// Nothing of a race's course moves: its flags and posts stand at the places of the table, behind the gate's posts
+// [BYTES seg9:0x2268-0x22a9]. A destroyed one keeps its place, by which the walls stand [BYTES seg12:0x406b-0x40bb].
+std::optional<Breach> race_posts(const World& w) {
+    if (w.kind != kRaceWave) return std::nullopt;
+    const RaceCourse& course = race_course(w.race.course);
+    for (int k = 0; k < course.posts; ++k) {
+        const int rec = 2 * w.gates + k;
+        if (!rec_ok(w.pools, kPoolGatePosts, rec)) return breach("the course's post " + std::to_string(k) + " has no record");
+        const ObjectRecord& o = w.pools.rec(kPoolGatePosts, rec);
+        const CourseEntry& at = course.entry(k);
+        if (o.x != at.x || o.y != at.y)
+            return breach_at(kPoolGatePosts, rec, "the post stands at " + pair_text(o.x, o.y) + ", not at " + pair_text(at.x, at.y));
+    }
+    return std::nullopt;
+}
+
+// ---- a duel
+
+// The gap between the posts of a duel's gate: it stands open at 1200, closes until it is below 80, which is 72, and opens
+// until it is above 1200, each post by 8 units at a time [BYTES seg9:0x6501-0x6508 seg12:0x1776-0x1852] [ORACLE
+// hazards-0003]. The open gate has no widest place: each further ship that goes through it or dies with no opponent left,
+// the player's too, and each press of the cheat key '2' opens it by another step [BYTES seg12:0x24ea-0x2546
+// seg16:0xa42-0xa9b seg11:0x73d0-0x73d7]. Gate 0 alone: the others of a directory that is a duel have the speeds of any
+// wave.
+std::optional<Breach> duel_gate(const World& w) {
+    constexpr int kShutGap = 72;
+    if (w.kind != kDuelWave || !rec_ok(w.pools, kPoolGatePosts, 1)) return std::nullopt;
+    const ObjectRecord &left = w.pools.rec(kPoolGatePosts, 0), &right = w.pools.rec(kPoolGatePosts, 1);
+    const int gap = right.x - right.extent - left.x;
+    if (gap >= kShutGap) return std::nullopt;
+    return breach_at(kPoolGatePosts, 1, "the gap of gate 0 is " + std::to_string(gap) + ", below " + std::to_string(kShutGap));
+}
+
 // The conditions, those first on which the later ones stand: the pools and their counts, the ships,
 // the records, the single words.
 struct Condition {
@@ -451,7 +616,7 @@ struct Condition {
     bool in_wave_only = false;
 };
 constexpr bool kAlways = false, kInWave = true;
-constexpr std::array<Condition, 21> kConditions = {{
+constexpr std::array<Condition, 27> kConditions = {{
     {"pool-storage", pool_storage, kAlways},
     {"pool-in-use", pool_in_use, kAlways},
     {"ship-count", ship_count, kInWave},
@@ -466,6 +631,7 @@ constexpr std::array<Condition, 21> kConditions = {{
     {"roster-size", roster_size, kAlways},
     {"play-mode", play_mode_word, kAlways},
     {"play-rectangle", play_rectangle, kInWave},
+    {"player-on-screen", player_on_screen, kInWave},
     {"positions", positions, kInWave},
     {"ambulance", ambulance_words, kAlways},
     {"counts", counts, kAlways},
@@ -473,6 +639,11 @@ constexpr std::array<Condition, 21> kConditions = {{
     {"smoke-count", smoke_count, kInWave},
     {"order-word", order_word, kInWave},
     {"directory", directory_record, kInWave},
+    {"race-course", race_course_words, kInWave},
+    {"race", race_words, kInWave},
+    {"race-ships", race_ships, kInWave},
+    {"race-posts", race_posts, kInWave},
+    {"duel-gate", duel_gate, kInWave},
 }};
 
 }  // namespace

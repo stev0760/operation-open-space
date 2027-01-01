@@ -338,7 +338,7 @@ std::int16_t revenge_recall(PilotCtx& c, int i) {
     const int pl = g.player;
     if (!ship_ok(pl)) return 0;
     if (P.memory_kind(pl) == 0 || P.revenge(pl) == 0) return 0;        // [BYTES seg4:0x7044-0x7064]
-    if (g.demons_gate != 0 || g.wave_kind == 7 || g.wave_kind == 6) return 0;  // [BYTES seg4:0x706b-0x707d]
+    if (g.demons_gate != 0 || g.wave_kind == kDuelWave || g.wave_kind == kRaceWave) return 0;  // [BYTES seg4:0x706b-0x707d]
     std::int16_t w0 = ship_w(S, pw::kCountdown);
     if (w0 != 0 && w0 < 4) set_ship_w(S, pw::kCountdown, sub16(w0, 1));  // [BYTES seg4:0x707f-0x7091]
     if (i == pl && g.player_game == 0) return 0;                       // [BYTES seg4:0x7095-0x70a2]

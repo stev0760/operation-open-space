@@ -52,16 +52,6 @@ public:
     virtual std::int16_t team(int design) { return (void)design, 0; }
     // seg13:0xb6f2, the crime report (law.h crime_report_program); the default does nothing.
     virtual void crime_report(int ship, int code) { (void)ship, (void)code; }
-    // seg4:0x8d3a(), the race winner (law.md, The race winner): the alive, in-play ship with
-    // pool-14 byte +0x51 = 2 and the least finish dword DGROUP:0x9e60 + 4i. Races are not ported
-    // and no port writer stores +0x51 = 2, so the scan finds no finished ship
-    // and returns its unwritten [bp-0xa], which reads 0, ship 0 [DESIGN ADR 0016 decision 1];
-    // logged once [BYTES seg4:0x8d47-0x8db0] (M6 ports the scan with the race).
-    virtual std::int16_t race_winner() {
-        static LogOnce once;
-        guard_todo(once, "the race winner: no finished ship, [bp-0xa] reads 0 (races: M6)", "seg4:0x8d3a");
-        return 0;
-    }
     // seg13:0xadbe(ship, 3, 0x69), the rivals' call for Pirates (callin.h call_in_program); its AX
     // word is not read here [BYTES seg13:0x32dd-0x32e9].
     virtual void call_in(int ship, int kind, int msg) { (void)ship, (void)kind, (void)msg; }
@@ -104,7 +94,7 @@ constexpr std::int16_t capture_value(std::int16_t damage) {
 // The capture sound of seg13:0x1bba-0x1c04: 0x23 when (no defenders and the icon's `fixed`
 // +0x54 = 0) or the wave is kind 6; else 0x26 below 2 defenders; else 0x66.
 constexpr int capture_sound(std::int16_t defenders, std::uint8_t fixed, std::int16_t wave_kind) {
-    if ((defenders == 0 && fixed == 0) || wave_kind == 6) return 0x23;
+    if ((defenders == 0 && fixed == 0) || wave_kind == kRaceWave) return 0x23;
     return defenders < 2 ? 0x26 : 0x66;
 }
 

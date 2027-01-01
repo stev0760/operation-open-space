@@ -50,7 +50,7 @@ CLASSES = {
     "DebrisEntry": "debris.h", "CollideGlobals": "collide.h", "WaveGlobals": "flight.h", "FrameGlobals": "update.h",
     "ViewState": "view.h", "KeyLatch": "input.h", "VisitState": "visit.h", "Shop": "purchases.h", "AmbulanceState": "ambulance.h",
     "EffectState": "effects.h", "ShotState": "shots.h", "BoltState": "lightning.h", "TetherState": "tether.h",
-    "PilotGlobals": "pilot.h", "CommandWords": "commands.h", "ContactWords": "relations.h", "PlayerTickState": "player_tick.h",
+    "RaceState": "race_state.h", "SteerGlobals": "pilot_steer.h", "PilotGlobals": "pilot.h", "CommandWords": "commands.h", "ContactWords": "relations.h", "PlayerTickState": "player_tick.h",
     "DefenderMoverState": "defender_mover.h", "DefenderTable": "defenders.h", "SizeSession": "rescale.h",
     "FlightWords": "state_digest.h", "WaveSummary": "state_digest.h",
 }
@@ -89,10 +89,10 @@ def members(header: str, name: str) -> list[str]:
 
 
 def test_the_reader_of_the_headers():
-    assert members("world.h", "WaveHandover") == ["directory", "demons_gate", "race", "duel", "difficulty", "opponent", "laps"]
+    assert members("world.h", "WaveHandover") == ["directory", "demons_gate", "race", "duel"]
     assert members("tether.h", "TetherState") == ["pen_phase", "impulse_t", "impulse_h", "pens"]
     world = members("world.h", "World")
-    assert {"parts", "pools", "crimes_served", "sheet_due", "categories", "particles", "race_tank_count", "race_icon_line"} <= set(world)
+    assert {"parts", "pools", "crimes_served", "sheet_due", "categories", "particles", "race", "served_ship"} <= set(world)
     assert "ship" not in world and "Particle" not in world
 
 

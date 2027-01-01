@@ -33,10 +33,6 @@ struct SteerGlobals {
     // ambulance test; its only reader is the race path, which passes its low bit to
     // seg4:0x144c [BYTES seg4:0xc0a seg4:0xc39].
     std::array<std::int16_t, kShipCount> steers{};
-    // DGROUP:0x8e3c + 2i: the race path's turn-counter switch after a drift (seg4:0x113c,
-    // seg4:0x1159); the race routines of seg4:0x144c ... seg4:0x1ded read it too [OPEN: its
-    // writer; M6] [BYTES seg4:0x1912 seg4:0x1ded].
-    std::array<std::int16_t, kShipCount> w8e3c{};
     // DGROUP:0x9524: the Strategy player's weapon slot, set by seg4:0x584c when it changes
     // [BYTES seg4:0x5998] (Strategy mode, a later stage).
     std::int16_t tab_slot = 0;
@@ -46,7 +42,7 @@ SteerGlobals& steer_state(World& w);
 const SteerGlobals& steer_state(const World& w);
 
 // --- The calls out of the steer and the weapon use ---------------------------------------------
-// Each names the original's routine. The think's three calls and the races log once
+// Each names the original's routine. The think's three calls and the race pilot's log once
 // (world::guard_todo) and do nothing until the program binds them; the touch, the view and
 // the weapon dispatch default to the routines M4 ported, through missile.h's
 // linked_missile_host() (the MissileLinks the program binds in bind_missile_links), the same
@@ -59,9 +55,9 @@ public:
     virtual void think(int ship);                  // seg4:0x78(i), Pascal `retf 2`
     virtual void hazard_step(int ship);            // seg4:0x4fc8(i), Pascal (the race path)
     virtual void weapon_choice(int ship);          // seg4:0x6e70(i), cdecl
-    // ---- races (M6): seg4:0x144c(i, a), cdecl, a computer ship's race routine, after which the
-    // steer copies the goal into the estimate; what it decides is [OPEN] (pilots.md)
-    virtual void seg4_144c(int ship, int arg);
+    // ---- seg4:0x144c(i, full), cdecl: a computer ship on a race's course (race_pilot.h), after which the steer copies
+    // the goal into the estimate
+    virtual void race_pilot(int ship, int full);
     // ---- seg13:0x16ac(i, pool·256 + rec), cdecl: the touch of an unseen ship (capture.h touch,
     // bound as MissileLinks::touch)
     virtual void touch(World& w, int ship, std::int16_t pool_rec);

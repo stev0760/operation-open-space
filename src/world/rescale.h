@@ -213,7 +213,7 @@ public:
     virtual void pod_image();      // seg10:0x42ee, slot 0x1d
     virtual void hook_sheet();     // seg10:0x561a, slot 3
     virtual void def_image();      // seg10:0x464a, slot 0 (BITMAP "DEF", pool 2; M5)
-    virtual void race_image();     // seg10:0x49d4, slot 0x1e (a race, DGROUP:0x9320 = 6; M5)
+    virtual void race_image();     // seg10:0x49d4, slot 0x1e, the flag of a race (DGROUP:0x9320 = 6)
     // The rest of the reload path [BYTES seg10:0x9f68-0x9fd7].
     virtual void icon_strip();     // seg10:0x5b30, slot 0xd unscaled (after its free)
     virtual void icon_overlays();  // seg9:0x94ba (8 rand() in a kind-2 wave with DGROUP:0x9334 != 0)

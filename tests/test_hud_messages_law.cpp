@@ -4,6 +4,7 @@
 // seg3:0x12cd's push 2 / push 0x794 [BYTES seg3:0x13ce seg3:0x1402 seg3:0x14b0 seg3:0x12cd-0x12d2].
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest.h"
@@ -19,6 +20,9 @@ const std::map<int, std::string> kStrings = {
     {552, "Follow Me Out. And Don't Try Anything!"},
     {578, "You Will Pay For That Next Wave, Tough Guy!"},
     {1940, "Hey! I Have An Outstanding Warrant For Your Arrest!"},
+    // [BYTES ENG_LANG.DLL STRING 121] the finish of a race for icons
+    {1930, "You Won The Race! The Icons Are All Yours."},
+    {1932, "Sorry, You Lose. You'll Have To Leave The Wave Now."},
 };
 
 class LawHost : public MessageHost {
@@ -84,4 +88,18 @@ TEST_CASE("seg3:0x6ec code 0 and codes above 0xc0: the tail, the lines stay (seg
         CHECK(s.line1 == "OLD 1");
         CHECK(s.line2 == "OLD 2");
     }
+}
+
+TEST_CASE("seg3:0x6ec codes 0xba and 0xbb: the finish of a race for icons, from the ambulance [BYTES seg3:0x12dd-0x12ea]") {
+    LawHost h;
+    for (const auto& [code, text] : {std::pair{0xba, "YOU WON THE RACE! THE ICONS ARE ALL YOURS."},
+                                     std::pair{0xbb, "SORRY, YOU LOSE. YOU'LL HAVE TO LEAVE THE WAVE NOW."}}) {
+        MessageState s;
+        dispatch_message(s, h, 0, 7, 0, code);
+        CHECK(s.line1 + s.line2 == text);
+        CHECK(message_code_ported(code));
+    }
+    CHECK(h.todos.empty());
+    CHECK(h.sounds.empty());
+    CHECK(h.draws.empty());
 }

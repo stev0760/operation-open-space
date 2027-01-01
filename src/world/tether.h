@@ -46,7 +46,7 @@ constexpr int kHookImageSlot = 3;  // DGROUP:0x39ee = DGROUP:0x39e8 + 2·3 [BYTE
 // (not at a wave start) [BYTES seg8:0x1e41-0x1e4c seg8:0x238d seg8:0x2393].
 struct TetherState {
     // DGROUP:0x915a: the attached rope's pen 0 ... 3, + 1 on every seg8:0x1e32 call and 0 above
-    // 3 [BYTES seg8:0x1e41-0x1e4c]. The race mover seg12:0x3e98 advances it too (M6, Omission M).
+    // 3 [BYTES seg8:0x1e41-0x1e4c]. The wall pass of a race advances it too (race_walls.h).
     std::int16_t pen_phase = 0;
     // DGROUP:0x17bc / DGROUP:0x17be: the last HANDCUFFS impulses aT and aH, one pair for every
     // rope (Omission L) [BYTES seg8:0x2301 seg8:0x234c seg8:0x238d seg8:0x2393].

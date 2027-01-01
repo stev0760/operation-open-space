@@ -6,7 +6,7 @@
 //
 // Every record is a standard-layout struct whose members sit at the original's byte offsets
 // (static_asserts below and in records.cpp). Field names follow structs.md; a field structs.md
-// gives no meaning is called by its offset (`w14` = word +0x14, `b52` = byte +0x52). Words are
+// gives no meaning is called by its offset (`w2a` = word +0x2a). Words are
 // 16-bit signed unless the original compares them unsigned; dwords are `Dword` (two words,
 // alignment 2), because several sit at offsets that are not multiples of 4 (+0x6a, ship +0x156)
 // and the records' sizes (0x70, 0x15a) are not multiples of 4 either. Far pointers (callbacks,
@@ -91,8 +91,10 @@ struct ObjectRecord {
     std::int16_t vy = 0;             // +0x0e [BYTES seg8:0x1bea]
     std::int16_t src_x = 0;          // +0x10 sprite cell x in the source DC [BYTES seg7:0x133d seg8:0xb76]
     std::int16_t src_y = 0;          // +0x12 [BYTES seg7:0x1384 seg9:0x6624]
-    std::int16_t w14 = 0;            // +0x14 [OPEN]
-    std::int16_t w16 = 0;            // +0x16 [OPEN]
+    // The object's centre at the end of the last wall pass of a race, which its next step over a wall is measured from
+    // (races.md "Collision"); nothing else uses the two words, and a record used again keeps them [BYTES seg12:0x4acc-0x4b00].
+    std::int16_t walled_x = 0;       // +0x14
+    std::int16_t walled_y = 0;       // +0x16
     std::int16_t state = 0;          // +0x18 0 = in play; destroy writes 1 [BYTES seg12:0x2a97 seg11:0x372f]
     std::int16_t on_screen = 0;      // +0x1a 0 while off screen [BYTES seg8:0xbc5 seg7:0x3bae seg13:0x631]
     std::int16_t collided = 0;       // +0x1c 1 once the object has collided in this frame: the collision test returns while it is not 0, the visibility pass clears it [BYTES seg8:0x6cda seg8:0x50d7 seg8:0x4e89]
@@ -123,8 +125,14 @@ struct ObjectRecord {
     std::int16_t image_slot = 0;     // +0x4a for a pod: the image slot of its cells (structs.md "Pool-11 pods") [BYTES seg12:0x6c61]
     Dword radar_color;               // +0x4c COLORREF for SetPixel [BYTES seg11:0x39c3 seg11:0x3cad]
     std::uint8_t charge = 0;         // +0x50 the electric charge, signed (record_checks.h charge_of) [BYTES seg11:0x1cfa seg11:0xa45a]; a pool-4 tank keeps its wobble rate here, 0 at the placement [BYTES seg9:0xdf6]
-    std::uint8_t race_status = 0;    // +0x51 pool 14 race code; pool 0 icon dissolve counter [BYTES seg4:0x26b7 seg7:0x3a42]
-    std::uint8_t b52 = 0;            // +0x52 for a race block of class 4 the row of its cell in the sheet (hazards.md 3.6 step 4) [BYTES seg12:0x3b67-0x3c48]; the pilots read it as a flag of the race marker, which side a ship passes by (pilot_steer.cpp)
+    // +0x51 pool 14: how the ship stands in a race (race_state.h kRacing, kRaceStopped, kFinished); pool 0: the icon's
+    // dissolve counter; pool 8 in a race: the record of the post that the wall of this one runs to, its own for no wall
+    // [BYTES seg4:0x26b7 seg7:0x3a42 seg9:0x2268-0x22a9]
+    std::uint8_t race_status = 0;
+    // +0x52 of a race's flag: 0 where the course turns right, else 1 (race_course.h RaceCourse::turns); the pilots keep to the
+    // inside by it. Of a wall post it is the row of its cell in a sheet that no routine fills [BYTES seg9:0x21b4-0x21d3
+    // seg12:0x3b67-0x3c48].
+    std::uint8_t course_turn = 0;
     std::uint8_t capturable = 0;     // +0x53 not 0 for an object a ship can touch: 1 for icons, 0 for rocks; 2 marks a virused icon [BYTES seg13:0x16d7 seg13:0x18d7 seg10:0xc2b seg10:0xec2]
     std::uint8_t fixed = 0;          // +0x54 not 0 for an object that collisions do not move, 1 for gate posts; the kill bonus tests it too [BYTES seg8:0x6b3b seg8:0x56d0 seg8:0x7c6d seg8:0x1b7e]
     std::array<std::uint8_t, 9> near_miss{};  // +0x55 + j, one byte per shot slot j = 0 ... 8: the passes the slot's hit test may skip, read signed [BYTES seg11:0x52c8 seg8:0x6f7d seg8:0x7131]
@@ -258,7 +266,14 @@ struct ShipRecord {
     std::int16_t wait2 = 0;            // +0xd4 a second weapon wait (pilots.md "The words a computer ship lives by")
     std::int16_t roster_index = 0;     // +0xd6 [BYTES seg18:0x4ad]
     std::int16_t kill_value = 0;       // +0xd8 [BYTES seg8:0x7c50]
-    std::int16_t laps = 0;             // +0xda [BYTES seg4:0x8bb7]
+    // +0xda, one word with two uses, as in the original. In a race the finished laps l, or -1 - l once the last flag of
+    // lap l + 1 is passed and the line is still ahead [BYTES seg4:0x21a0-0x21a7 seg4:0x2bfa-0x2c0c seg4:0x2d4d-0x2d59]; the
+    // place, the leader test and the "all finished" loops read it so [BYTES seg4:0x8bb7 seg4:0x8c80 seg4:0x2db0-0x2dd5].
+    // Otherwise the speed limit that the thrust routine sets a computer ship, 90, 120 or a part of it [BYTES
+    // seg11:0x5cd0-0x5f32]. A computer ship that has finished a race gets that limit in place of its laps while the
+    // others still race [BYTES seg11:0x5c81-0x5cf6]: it reads as more laps than any race has, so the ship still counts
+    // as finished, and the leader test ranks it far ahead.
+    std::int16_t laps = 0;
     Dword credit;                      // +0xdc credit in hundredths of an icon, signed [BYTES seg14:0x1997 seg16:0x11f8]
     std::uint8_t barrel0_alive = 0;    // +0xe0 barrel 0 of a two-barrel gun is alive [BYTES seg11:0x519b]
     std::uint8_t barrel1_alive = 0;    // +0xe1 barrel 1 of a two-barrel gun is alive [BYTES seg11:0x51a4]

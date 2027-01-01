@@ -70,7 +70,7 @@ struct Rig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, uh, rng, w.play_mode}, f, view, uh, joy, jb};
+    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, uh, rng, w.play_mode, w.race}, f, view, uh, joy, jb};
     MissileState st;
     Host h;
     MissileCtx c{w, g, st, h, rng};
@@ -356,6 +356,18 @@ TEST_CASE("missile: seg13:0xd6c turns one step the short way [BYTES seg13:0xf87-
     CHECK(turn_toward(at(7, 15), 0, ships, touch) == 14);  // cur - h = 8: down
     CHECK(turn_toward(at(3, 3), 0, ships, touch) == 3);    // h = cur
     CHECK(touched == 0);  // ship -1: seg13:0x6716's write is skipped [DESIGN]
+    // A missile homes in a race as in any wave, by a step and by a direction, but for the world's wrap: the way
+    // round the world is no way on a course [BYTES seg13:0xdcf seg13:0xe37-0xe58 seg13:0xead-0xeb1].
+    for (int k = 0; k < 16; ++k) {
+        TurnArgs a = at(k, 0);
+        CHECK(turn_toward(a, kRaceWave, ships, touch) == turn_toward(a, 0, ships, touch));
+        a.ship = -100;
+        CHECK(turn_toward(a, kRaceWave, ships, touch) == k);
+    }
+    TurnArgs across = at(0, 0);
+    across.ship = -100, across.mx = 1000, across.tx = 24000, across.ty = across.my;
+    CHECK(turn_toward(across, 0, ships, touch) == 12);
+    CHECK(turn_toward(across, kRaceWave, ships, touch) == 4);
     // A ship turns through seg13:0x6716.
     TurnArgs s = at(4, 0);
     s.ship = 2;

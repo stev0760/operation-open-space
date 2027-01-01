@@ -190,7 +190,7 @@ void spin(FlightCtx& c, int ship) {
 void turn_input(FlightCtx& c) {
     WaveGlobals& g = c.g;
     if (g.arrow_keys_turn == 0) return;
-    if (g.wave_kind == 6 && g.race_started == 0) return;
+    if (g.wave_kind == kRaceWave && c.race.started == 0) return;
     if (computer_flies(c.play_mode)) return;
     ShipRecord& s = c.ships[static_cast<std::size_t>(g.player)];
     if (s.no_turn != 0) return;
@@ -229,7 +229,7 @@ void turn_input(FlightCtx& c) {
 bool go_flag(const ShipRecord& s, const WaveGlobals& g, std::int16_t mode, bool action_player) {
     bool go = s.thruster_health != 0;
     if (s.thruster_health < 50) {
-        const bool kind67 = g.wave_kind == 6 || g.wave_kind == 7;
+        const bool kind67 = g.wave_kind == kRaceWave || g.wave_kind == kDuelWave;
         if ((!kind67 || s.fuel > 50) && g.cycle < 4) go = false;
     }
     if (s.fuel < 50) {
@@ -241,7 +241,7 @@ bool go_flag(const ShipRecord& s, const WaveGlobals& g, std::int16_t mode, bool 
     }
     if (after(s.lockout, g.now)) {
         go = false;
-    } else if (g.wave_kind == 6) {
+    } else if (g.wave_kind == kRaceWave) {
         // +0x84 + 400 > now (32-bit add with carry) [BYTES seg11:0x5c03-0x5c1a]
         const std::uint32_t t = s.lockout.get() + 400u;
         if (t > g.now) go = false;
@@ -311,6 +311,35 @@ Dv drift_dv(std::int16_t heading, std::int16_t drag, std::int16_t mass, std::int
     return d;
 }
 
+namespace {
+
+constexpr int kSoundScreech = 0x28;            // [BYTES seg11:0x6832]
+constexpr std::int32_t kSkidForce = 2950;      // no screech up to it, 0xb86 [BYTES seg11:0x67d8]
+constexpr std::int16_t kSkidOdds = 1000;       // the roll's span [BYTES seg11:0x6805]
+constexpr std::int16_t kSkidSure = 3100;       // and its floor, 0xc1c [BYTES seg11:0x680d]
+constexpr std::uint32_t kSkidQuietMs = 1500;   // [BYTES seg11:0x6840]
+
+// seg11:0x6730-0x6846, a thrust across the ship's way in a race can make it screech. `dv` is what the thrust has added to
+// the velocity (vx, vy), and `mult` its multiplier. The part of it across the old way, times the ship's mass and a third of
+// that for an OverThruster's burst, has to be above kSkidForce, and the ship faster than five times that part: then the
+// roll is drawn, and heard or not nothing screeches for 1500 ms.
+void skid(FlightCtx& c, int ship, Dv dv, std::int16_t mult, std::int16_t vx, std::int16_t vy) {
+    if (c.g.wave_kind != kRaceWave || c.race.skid_due >= c.g.now || c.race.phase != kRaceRuns) return;  // [BYTES seg11:0x6730-0x674b]
+    const std::int32_t speed = magnitude(vx, vy);  // seg8:0x35d0
+    const std::int32_t cross = sub32(mul32(dv.dy, vx), mul32(dv.dx, vy));
+    const std::int32_t across = div32_or_zero(cross, speed);  // `idiv ecx` [BYTES seg11:0x676a-0x6789]
+    std::int32_t force = mul32(across, c.ship_obj(ship).mass);
+    if (mult > 2) force = div32(force, 3);
+    force = abs32(force);
+    if (!(force > kSkidForce)) return;
+    if (!(abs32(mul32(across, 5)) < speed)) return;  // [BYTES seg11:0x67dd-0x67fe]
+    const std::int16_t roll = add16(imod16(shell::rand_word(c.rng), kSkidOdds), kSkidSure);
+    if (roll < force) c.host.sound(kSoundScreech, kPoolShips, ship, 1);
+    c.race.skid_due = c.g.now + kSkidQuietMs;
+}
+
+}  // namespace
+
 // seg11:0x63b4 [BYTES seg11:0x63c3-0x6865]
 void thrust(FlightCtx& c, std::int16_t mode, int ship) {
     WaveGlobals& g = c.g;
@@ -364,11 +393,11 @@ void thrust(FlightCtx& c, std::int16_t mode, int ship) {
         k = s.thrust_mult;
         if (k > 1 && s.est_app == 5) k = add16(k, 2);
         t = thrust_force(s, s.roster_index != -1 ? c.host.thrusters_powerup(s.roster_index) : 0);
-        const Dv d = thrust_dv(h, t, k, s.drag, m, o.vx, o.vy);
-        o.vx = add16(o.vx, d.dx);
-        o.vy = add16(o.vy, d.dy);
-        // The race timer path of kind-6 waves [BYTES seg11:0x6730-0x6846] (M6).
-        if (g.wave_kind == 6 && !(g.race_timer >= g.now) && g.race_over == 0) c.host.race_thrust(ship);
+        const std::int16_t vx = o.vx, vy = o.vy;  // [bp - 0x1a], [bp - 0x18] [BYTES seg11:0x66c9-0x66ce]
+        const Dv d = thrust_dv(h, t, k, s.drag, m, vx, vy);
+        o.vx = add16(vx, d.dx);
+        o.vy = add16(vy, d.dy);
+        skid(c, ship, d, k, vx, vy);
     }
     // Mode 1 reaches the store with T ([bp - 0x14]) and k ([bp - 0x10]) never written in that
     // call, so the original's +0x2f is stale stack; the port uses 0 (world.md "Flame length")
@@ -414,7 +443,7 @@ void brake(FlightCtx& c, int ship) {
 // seg11:0x5ab6 [BYTES seg11:0x5ac5-0x63a8]
 void thrust_step(FlightCtx& c, std::int16_t mode, int ship) {
     WaveGlobals& g = c.g;
-    if (g.wave_kind == 6 && g.race_started == 0) return;
+    if (g.wave_kind == kRaceWave && c.race.started == 0) return;
     const bool action = c.action_player(ship);
     bool auto_flag = false;  // [bp-0x1c]
     if (!action && g.amb_state == 0 && ship == g.served_ship) auto_flag = true;
@@ -436,9 +465,9 @@ void thrust_step(FlightCtx& c, std::int16_t mode, int ship) {
     bool flag = true;        // [bp-0x1e]
     if (s.no_cap != 0 && s.thruster_health > 75) flag = false;  // byte +0x61 [BYTES seg11:0x5c5d-0x5c6b]
     if (s.goal_pool == 12) flag = true;
-    if (g.wave_kind == 6) flag = o.race_status != 0;
+    if (g.wave_kind == kRaceWave) flag = o.race_status != 0;
     if (action || !flag) {
-        if (g.wave_kind != 6 && s.drag != 0)
+        if (g.wave_kind != kRaceWave && s.drag != 0)
             s.laps = idiv16(mul16(s.thrust, 19), s.drag);  // +0xda [BYTES seg11:0x5cc1-0x5cd0]
     } else {
         computer_cap(c, ship, mode, no_thrust);  // [BYTES seg11:0x5cd7-0x5f11]
@@ -638,11 +667,11 @@ void tumble_ship(FlightCtx& c, int i, ObjectRecord& o, ShipRecord& s) {
     if (lockout_passed(s, g.now)) {
         s.tumbling = 0;
         o.angle = 0;
-    } else if (g.wave_kind == 6) {
+    } else if (g.wave_kind == kRaceWave) {
         if (c.action_player(i))
-            c.host.seg4_277a();
+            c.host.race_player_flags();
         else
-            c.host.seg4_144c(i, 0);
+            c.host.race_pilot(i, 0);
     }
 }
 
@@ -717,7 +746,7 @@ void drop_systems_and_think(FlightCtx& c, int i, const ObjectRecord& o, const Sh
         run = true;
     } else {
         const bool rem2 = div2 == 0 || imod16(g.think_cycle, div2) != 0;
-        run = !rem2 || g.wave_kind == 6;
+        run = !rem2 || g.wave_kind == kRaceWave;
     }
     if (run) {
         std::int16_t r = 0;
@@ -737,7 +766,7 @@ void drop_systems_and_think(FlightCtx& c, int i, const ObjectRecord& o, const Sh
         if (called && r != 0 && i == g.player) c.host.strategy_notice(0x04090417u);
         // [BYTES seg13:0x4ae-0x4d8]
         if (c.action_player(i)) {
-            if (g.wave_kind == 6) c.host.seg4_277a();
+            if (g.wave_kind == kRaceWave) c.host.race_player_flags();
         } else {
             c.host.think(i);
         }
@@ -749,7 +778,7 @@ void turn_ship(FlightCtx& c, int i, const ObjectRecord& o, ShipRecord& s) {
     WaveGlobals& g = c.g;
     if (s.turn_acc < 10) {
         const std::int16_t add =
-            (o.on_screen != 0 || g.wave_kind == 6) ? s.turn : mul16(s.turn, 3);
+            (o.on_screen != 0 || g.wave_kind == kRaceWave) ? s.turn : mul16(s.turn, 3);
         s.turn_acc = add16(s.turn_acc, add);
         if (c.action_player(i))
             turn_input(c);
@@ -827,9 +856,9 @@ void move_ships(FlightCtx& c) {
             drop_systems_and_think(c, i, o, s);
             // [BYTES seg13:0x4dd-0x533]
             if (due9000 && s.goal_act == 1 && !c.action_player(i)) c.host.weapon_choice(i);
-            if (g.wave_kind == 6 && g.game_frames % 9u == 0 && i == g.player) c.host.seg11_4108();
-            if (g.wave_kind == 6 && g.race_started != 1)
-                c.host.race_step(i);  // seg13:0x545-0x614 (M6)
+            if (g.wave_kind == kRaceWave && g.game_frames % 9u == 0 && i == g.player) c.host.race_display_tick();
+            if (g.wave_kind == kRaceWave && c.race.started != 1)
+                c.host.race_line_up(i);  // seg13:0x545-0x614
             else
                 turn_ship(c, i, o, s);
         }

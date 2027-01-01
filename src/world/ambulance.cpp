@@ -83,7 +83,7 @@ std::int16_t ambulance_call(AmbulanceCtx& c, int ship) {
     if (w.w913a != 0) return 0;                                // [BYTES seg16:0xb68]
     if (w.w913c != 0) return 0;                                // [BYTES seg16:0xb6f]
     if (w.handover.demons_gate != 0 && w.w94b2 == 0) return 0;  // [BYTES seg16:0xb76-0xb82]
-    if (w.kind == 6 || w.kind == 7) return 0;                  // [BYTES seg16:0xb84-0xb90]
+    if (w.kind == kRaceWave || w.kind == kDuelWave) return 0;                  // [BYTES seg16:0xb84-0xb90]
     if (!ship_ok(ship)) return 0;  // [DESIGN] the port holds 8 ship records
     const ShipRecord& s = w.ships[static_cast<std::size_t>(ship)];
     const std::int16_t res = s.resources;                         // word +0xce [BYTES seg16:0xb97]
@@ -161,9 +161,9 @@ int ambulance_reply_code(const World& w, int ship, std::int16_t called) {
 int ambulance_key(AmbulanceCtx& c, bool ctrl, bool alt) {
     World& w = c.w;
     const int P = w.player;
-    if (ctrl) c.host.ctrl_h(P);  // seg13:0x81c2(player) [BYTES seg11:0x6f7a-0x6f89] [OPEN M5]
+    if (ctrl) c.host.ctrl_h(P);  // the call for help, seg13:0x81c2(player) [BYTES seg11:0x6f7a-0x6f89]
     if (alt) {
-        c.host.alt_h(P);  // seg13:0x9ae8(player), then jmp seg11:0x6e0d [BYTES seg11:0x6f8a-0x6f99] [OPEN M5]
+        c.host.alt_h(P);  // seg13:0x9ae8(player), then jmp seg11:0x6e0d [BYTES seg11:0x6f8a-0x6f99]
         return 0;
     }
     if (ctrl) return 0;               // [BYTES seg11:0x6f9c-0x6fa0]

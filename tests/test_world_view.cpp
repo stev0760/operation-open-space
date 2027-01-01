@@ -120,6 +120,46 @@ TEST_CASE("view: activity rectangles split at the world's edges") {
     CHECK(v.active[0].left == v.x0 - 600);
 }
 
+TEST_CASE("view: a race's one box holds the ship on every screen [DESIGN ADR 0006 decision 6]") {
+    // The far end of the box, x0 + the view's width + 600, passes 32767 for a ship beyond x = 19367 in a view of 1600
+    // pixels at Size 0, and for y likewise: the Lazy Loop's walls stand at 22000 and the Speedway's at 24000.
+    struct Row {
+        int w = 0, h = 0, shift = 0, x = 0, y = 0;
+        ViewRect box;
+    };
+    const auto box = [](const Row& r) {
+        ViewState v;
+        v.play_w = static_cast<std::int16_t>(r.w);
+        v.play_h = static_cast<std::int16_t>(r.h);
+        v.shift = static_cast<std::int16_t>(r.shift);
+        ViewInputs in;
+        in.player_x = static_cast<std::int16_t>(r.x);
+        in.player_y = static_cast<std::int16_t>(r.y);
+        in.wave_kind = kRaceWave;
+        recentre(v, in);
+        REQUIRE(v.active_count == 1);
+        return v.active[0];
+    };
+    for (const Row& r : {
+             Row{1920, 995, 4, 22000, 6000, {8600, -2560, 32767, 14560}},   // 22000 + 12800 + 600 = 35400
+             Row{1080, 1835, 4, 6000, 22000, {-3240, 8600, 15240, 32767}},  // the same of y
+             Row{1920, 1835, 4, 24000, 24000, {10600, 10600, 32767, 32767}},
+             Row{1600, 995, 4, 19367, 6000, {5967, -2560, 32767, 14560}},  // the last ship whose sum fits
+             Row{1024, 683, 4, 22000, 6000, {13208, -64, 30792, 12064}},   // the recordings' screen, in 16 bits
+             Row{3840, 995, 3, 22000, 6000, {8600, 1420, 32767, 10580}},
+         }) {
+        CAPTURE(r.w);
+        CAPTURE(r.x);
+        CAPTURE(r.y);
+        const ViewRect at = box(r);
+        CHECK(at == r.box);
+        CHECK(at.left <= r.x);
+        CHECK(at.right > r.x);
+        CHECK(at.top <= r.y);
+        CHECK(at.bottom > r.y);
+    }
+}
+
 TEST_CASE("view: 16-bit origins") {
     // Size 0 (s = 4): Ww = 1024 << 4 = 16384, Hw = 683 << 4 = 10928, all in 16 bits.
     ViewState v;

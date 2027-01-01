@@ -70,7 +70,7 @@ bool message_code_ported(int code) {
         // clang-format off
     case 0x17: case 0x1f: case 0x3c: case 0x3f: case 0x58: case 0x66: case 0x67: case 0x68: case 0x69:
     case 0x6a: case 0x6b: case 0x6c: case 0x6d: case 0x71: case 0xa4: case 0xb4: case 0xb5: case 0xb7:
-    case 0xb8: case 0xbf:
+    case 0xb8: case 0xba: case 0xbb: case 0xbf:
     case 0xa5: case 0xa6: case 0xa7: case 0xa8: case 0xa9: case 0xaa: case 0xab: case 0xac: case 0xad:
         // clang-format on
         // The orders', the revenge's and the Enforcers' codes (world/pilot_orders.h)
@@ -511,6 +511,13 @@ bool pilot_message(const MessageCase& m) {
         break;
     case 0xb5:  // seg3:0xe7b: 1944 "Now Take The Enlightened Path And Free Your Demon!"
         m.format2(0x798, {});
+        break;
+    // The player's finish in a race for icons (world/race.h finish_player) [BYTES ENG_LANG.DLL STRING 121] ids 1930, 1932.
+    case 0xba:  // seg3:0x12dd: 1930 "You Won The Race! The Icons Are All Yours."
+        m.format2(0x78a, {});
+        break;
+    case 0xbb:  // seg3:0x12e5: 1932 "Sorry, You Lose. You'll Have To Leave The Wave Now."
+        m.format2(0x78c, {});
         break;
     case 0xb7:  // seg3:0x131b: seg10:0x744c(0x36), 426 "I'm Heading For The Exit. See You Later..."
         m.h.sound(0x36);

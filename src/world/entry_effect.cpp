@@ -102,7 +102,7 @@ void finish(EntryContext& c, EntrySlot& s) {
     ObjectRecord& o = c.pools.rec(s.pool, s.rec);
     if (o.vanish_state == 1) {
         c.out.pat_blt(c.window_dc, o.scr_x, o.scr_y, o.size, o.size, kBlackness);  // [BYTES seg7:0x1819]
-        if (c.hooks) c.hooks->vanished(s.pool, s.rec);  // [OPEN M4]
+        if (c.hooks) c.hooks->vanished(s.pool, s.rec);  // [BYTES seg7:0x181e-0x19ff]
         end_slot(c, s);
         return;
     }

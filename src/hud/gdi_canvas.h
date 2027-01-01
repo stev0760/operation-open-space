@@ -56,12 +56,15 @@ public:
     void font_text(int font, int align, Colour c, int x, int y, const std::string& text) override;
     void text_out(Img dst, int x, int y, unsigned align, Colour c,
                   const std::string& text) override;
+    void opaque_text_out(Img dst, int x, int y, Colour c, Colour back, const std::string& text) override;
     void clipped_text(Img dst, const ClippedText& t) override;
     void set_view(int x, int y, int w, int h) override;
     void clear_view() override;
 
 private:
     HDC dc(Img img) const;
+    // TextOut in the program's font on `dst`, its background transparent without `back`.
+    void text_in_font(Img dst, int x, int y, unsigned align, Colour c, const Colour* back, const std::string& text);
     // The brush of a call: created for it (owned, deleted after the call) or borrowed (a stock
     // object, metal_); empty for Brush::none().
     platform::MaybeOwnedBrush make_brush(const Brush& b) const;

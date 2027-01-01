@@ -8,6 +8,7 @@
 #include "world/fuel_balls.h"
 #include "world/hazard_guns.h"
 #include "world/places.h"
+#include "world/rock_images.h"
 #include "world/smoke.h"
 #include "world/update.h"
 #include "world/view.h"
@@ -20,12 +21,12 @@ namespace {
 LogOnce g_once_entry;   // an entry outside the 80
 LogOnce g_once_record;  // a pool-8 record outside the pool's storage
 LogOnce g_once_marks;   // a mark past the five below DGROUP:0x6988
-LogOnce g_once_race;    // the race classes COURSE FLAG and WALL (M6)
 LogOnce g_once_fire_divide;
 
 constexpr int kBlockDrawKind = 3;     // seg8:0xb76's kind argument [BYTES seg12:0x3c63]
 constexpr int kBlockSlotCold = 1;     // DGROUP:0x39ea, the gate posts' colour sheet [BYTES seg12:0x3a5a]
 constexpr int kBlockSlotHot = 2;      // DGROUP:0x39ec, the posts' monochrome sheet [BYTES seg12:0x3980]
+constexpr int kWallSlot = 0x1f;       // DGROUP:0x3a26, a wall post's: no routine fills it [BYTES seg12:0x3967]; a flag's is kSlotFlag [BYTES seg12:0x394c]
 constexpr int kSteamOneIn = 7;        // rand() % 7 == 2 steams [BYTES seg12:0x3a34-0x3a3a]
 constexpr int kSteamHit = 2;
 constexpr std::int8_t kHeatMax = 9;   // a FIREBALL partner's heat cap [BYTES seg12:0x3dde]
@@ -177,6 +178,22 @@ void block_cell(ObjectRecord& o) {
     if (o.damage > o.max_damage) o.src_x = add16(o.src_x, add16(o.size, o.gap));
 }
 
+// The cell of a race's flag [BYTES seg12:0x3b72-0x3bba]: of the sheet's four the one of the frame counter, 0 1 2 3 3 2 1 0,
+// two frames each.
+void flag_cell(ObjectRecord& o, std::uint32_t game_frames) {
+    const auto half_turn = static_cast<std::int16_t>((game_frames >> 3) & 1u);
+    const auto step = static_cast<std::int16_t>((game_frames >> 1) & 3u);
+    const std::int16_t cell = abs16(sub16(mul16(half_turn, 3), step));
+    o.src_x = add16(mul16(add16(o.size, o.gap), cell), o.gap);
+}
+
+// The cell of a wall post [BYTES seg12:0x3bcc-0x3c0b], by its frame and the byte +0x52, in a sheet that is never there.
+void wall_cell(ObjectRecord& o) {
+    const std::int16_t pitch = add16(o.size, o.gap);
+    o.src_x = add16(mul16(pitch, o.frame), o.gap);
+    o.src_y = add16(mul16(pitch, s8(o.course_turn)), o.gap);
+}
+
 // The fire [BYTES seg12:0x3c88-0x3d5c]: when the timer +0x00 has passed (unsigned), the weapon is
 // set and damage < max_damage, a heading of up, right, down or left (rand() % 4·4); then, if
 // seg12:0x6ed8 allows it, the timer now + rand() % +0x0e + +0x10 and a ball of the weapon with
@@ -204,13 +221,15 @@ void block_fire(UpdateCtx& c, World& w, int r, ObjectRecord& o, HazardEntry e) {
     fire_hazard_ball(c, w, r, o.frame, e.ball_life(), e.weapon());
 }
 
-// The collision [BYTES seg12:0x3d5f-0x3e8a]: an on-screen block not yet collided this pass
-// finds its pair (seg8:0x50aa); a pool-5 partner of mass 0x78 heats it (at most 9, the cool
+// The collision [BYTES seg12:0x3d5f-0x3e8a]: an on-screen block not yet collided this pass, and with
+// `Detail` above 1 a race's flag wherever it is, finds its pair (seg8:0x50aa, which finds none for a
+// collided one); a pool-5 partner of mass 0x78 heats it (at most 9, the cool
 // timer now + 3000) and one of mass 0xc8 turns a positive heat h into -5h; then the response
 // seg8:0x546c and the hit dispatch seg8:0x5df2(8, r, pool, rec, amount), as for a post.
 void block_collide(UpdateCtx& c, World& w, int r, ObjectRecord& o) {
     const WaveGlobals& g = c.flight.g;
-    if (o.on_screen == 0 || o.collided != 0) return;
+    const bool flag_far_off = hazard_entry(w, r).class_id() == kCourseFlag && w.detail > 1;
+    if ((o.on_screen == 0 || o.collided != 0) && !flag_far_off) return;
     c.f.collider_pool = kPoolGatePosts;
     c.f.collider_rec = static_cast<std::int16_t>(r);
     const std::uint16_t hit = c.host.collide(pool_rec(kPoolGatePosts, r));
@@ -280,7 +299,7 @@ void move_hazard_pool(UpdateCtx& c, World& w) {
 ToScreen frame_to_screen(UpdateCtx& c) {
     return [&c](std::int16_t x, std::int16_t y) {
         const WaveGlobals& g = c.flight.g;
-        const ScreenPoint p = world_to_screen(c.view, x, y, g.wave_kind, g.race_over, g.inner_demon);
+        const ScreenPoint p = world_to_screen(c.view, x, y, g.wave_kind, c.flight.race.phase, g.inner_demon);
         return Point16{p.x, p.y};
     };
 }
@@ -307,19 +326,22 @@ void move_block(UpdateCtx& c, World& w, int r) {
     ObjectRecord& o = w.pools.rec(kPoolGatePosts, r);
     HazardEntry e = hazard_entry(w, r);
     const std::int16_t cls = e.class_id();
-    if (cls == kCourseFlag || cls == kWall) {
-        // The race's posts: their cells from the frame counter or the frame word, drawn off
-        // screen too, and their collision off screen at Detail > 1 [BYTES seg12:0x3945-0x3967
-        // seg12:0x3b67-0x3c0f seg12:0x3d79-0x3d89] (M6).
-        guard_todo(g_once_race, "the race classes COURSE FLAG and WALL (M6)", "seg12:0x390e");
-        return;
-    }
-    // A FIRE BLOCK or SNOW BLOCK off screen does nothing [BYTES seg12:0x391d-0x393e seg12:0x3d6b
-    // seg12:0x3d7d].
-    if (o.on_screen == 0) return;
-    const BlockPicture pic = block_heat(c, w, r, o);
+    // A race's flags and wall posts go on off the screen, without the heat; a FIRE BLOCK or SNOW BLOCK off screen does
+    // nothing [BYTES seg12:0x391d-0x396c seg12:0x3d6b seg12:0x3d7d].
+    const bool on_course = cls == kCourseFlag || cls == kWall;
+    if (o.on_screen == 0 && !on_course) return;
+    BlockPicture pic;
+    if (on_course)
+        pic.slot = cls == kCourseFlag ? kSlotFlag : kWallSlot;
+    else
+        pic = block_heat(c, w, r, o);
     block_sparks(c, w, o);
-    block_cell(o);
+    if (cls == kCourseFlag)
+        flag_cell(o, c.flight.g.game_frames);
+    else if (cls == kWall)
+        wall_cell(o);
+    else
+        block_cell(o);
     if (o.on_screen != 0)  // seg8:0xb76(r | 0x800, 3, DGROUP:0x39e8[slot], masked) [BYTES seg12:0x3c54-0x3c71]
         c.flight.host.draw_sprite(pool_rec(kPoolGatePosts, r), kBlockDrawKind, pic.slot, pic.masked);
     if (pic.old_brush != 0) c.host.restore_brush(pic.old_brush);  // [BYTES seg12:0x3c76-0x3c83]

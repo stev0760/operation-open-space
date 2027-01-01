@@ -105,7 +105,7 @@ void gate_exit(GateExitCtx& c, int pool, int rec) {
     // 10. An icon: seg7:0x5ae8(rec, 0) [BYTES seg12:0x24d7 seg12:0x24e2].
     if (pool == 0) c.host.icon_counted(rec, 0);
     // 11. A duel: DGROUP:0x668a = -1 when no other live ship is in play [BYTES seg12:0x24ea-0x2546].
-    if (w.kind == 7 && pool == ship_pool) {
+    if (w.kind == kDuelWave && pool == ship_pool) {
         bool none = true;
         for (int k = 0; k <= w.last_ship && ship_ok(k); ++k) {
             if (k == rec || k == player) continue;

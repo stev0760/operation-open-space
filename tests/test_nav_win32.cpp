@@ -68,7 +68,6 @@ struct Program {
     std::vector<std::string> log;
     std::vector<int> requests;
     int helps = 0;
-    std::vector<is::nav::Handover> handovers;
     bool demo = false;         // DGROUP:0x95bc = 0 with PlayMode set
     std::uint32_t clock = 0;   // GetCurrentTime() and DGROUP:0x1e50
 
@@ -100,7 +99,6 @@ struct Program {
         h.log = [this](const std::string& s) { log.push_back(s); };
         h.now = [this] { return clock; };
         h.tick = [this] { return clock; };
-        h.handover = [this](const is::nav::Handover& v) { handovers.push_back(v); };
         return h;
     }
 };
@@ -702,13 +700,12 @@ TEST_CASE("nav win32: the boxes, Enter and the pilot belong to their window") {
     press_enter(wa);
     CHECK(a.window() == nullptr);
     CHECK(b.window() == wb);
-    REQUIRE(pa.handovers.size() == 1);
-    CHECK(pa.handovers[0].directory == "Lazy Loop");
-    CHECK(pa.handovers[0].race == 4);
-    CHECK(pa.handovers[0].laps == 10);
-    CHECK(parts_a.state().handover == pa.handovers[0]);
+    CHECK(a.last_accepted().serial == 1);
+    CHECK(parts_a.state().handover.directory == "Lazy Loop");
+    CHECK(parts_a.state().handover.race == 4);
+    CHECK(parts_a.state().handover.laps == 10);
     CHECK(parts_b->state().handover.race == 0);
-    CHECK(pb.handovers.empty());
+    CHECK(b.last_accepted().serial == 0);
     CHECK(pa.requests == std::vector<int>{1});
     CHECK(pb.requests.empty());
 
@@ -718,7 +715,7 @@ TEST_CASE("nav win32: the boxes, Enter and the pilot belong to their window") {
     CHECK_FALSE(shown(wb, is::nav::kRaceBoxId));
     press_enter(wb);
     CHECK(b.window() == wb);  // a built-in level needs the parts' Enter
-    CHECK(pb.handovers.empty());
+    CHECK(b.last_accepted().serial == 0);
     b.close();
 }
 #endif

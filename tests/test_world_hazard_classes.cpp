@@ -288,8 +288,8 @@ TEST_CASE("generator picks: the gun scores above level 0 and the block scores [B
     CHECK(w.block_classes[1] == expect_block[1]);
     // A race takes COURSE FLAG and WALL with no draw [BYTES seg9:0x43db-0x43e4].
     w.kind = 6;
-    w.course_flags = 3;
-    w.course_blocks = 2;
+    w.race.flags = 3;
+    w.race.walls = 2;
     c = rng;
     pick_block_classes(w, rng);
     CHECK(rng.state() == c.state());

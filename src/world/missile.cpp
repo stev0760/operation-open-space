@@ -75,17 +75,18 @@ std::int16_t turn_toward(const TurnArgs& a, std::int16_t wave_kind, const ShipTa
     // The world wrap by DGROUP:0x5a0 / 0x5a2 outside a race wave [BYTES seg13:0xdb8-0xe2c]
     const std::int16_t half = sar16(kWorldCells, 1);
     std::int16_t dx = sub16(tx, mx);
-    if (abs16(dx) > half && wave_kind != 6)
+    if (abs16(dx) > half && wave_kind != kRaceWave)
         dx = sub16(dx < 0 ? add16(tx, kWorldCells) : sub16(tx, kWorldCells), mx);
     std::int16_t dy = sub16(ty, my);
-    if (abs16(dy) > half && wave_kind != 6)
+    if (abs16(dy) > half && wave_kind != kRaceWave)
         dy = sub16(dy < 0 ? add16(ty, kWorldCells) : sub16(ty, kWorldCells), my);
     std::int16_t h = 0;
     switch (a.mode) {
     case 2:
-        // The race rules (seg8:0x19b0 then seg13:0xe54-0xef1) and seg8:0x2658 are not read
-        // [OPEN M6] (s2-missile.md O1): the heading stays [BYTES seg13:0xe37 seg13:0xef4 seg13:0xefa].
-        if (wave_kind == 6 || a.a0 != 0) return cur;
+        // In a race a ship's heading gets its bias past a flag, and with a0 set the led heading of seg8:0x2658
+        // is taken: pilot_steer.h aim_heading has both, and no caller of this function asks for them. A missile
+        // takes the plain direction in every wave [BYTES seg13:0xe37-0xe58 seg13:0xead-0xeb1 seg13:0xef4-0xf27].
+        if (a.a0 != 0 || (wave_kind == kRaceWave && a.ship > -1)) return cur;
         h = direction16(dy, dx);  // [BYTES seg13:0xf27 seg13:0xf7f]
         break;
     case 4:  // [BYTES seg13:0xf2d-0xf48 seg13:0xf7c]
@@ -257,8 +258,8 @@ std::uint16_t threat(MissileCtx& c, const VisibilityGlobals* vis, int pool, int 
             if (add16(c.g.gates, c.g.gates) <= cr) continue;
             if (score >= 120) continue;
         }
-        // A race wave with byte DGROUP:0x9eb5 = 0 rejects pool 8 (M6) [BYTES seg13:0x12a5-0x12b7]
-        if (c.g.wave_kind == 6 && c.g.race_over == 0 && cp == 8) continue;
+        // A race wave with byte DGROUP:0x9eb5 = 0 rejects pool 8 [BYTES seg13:0x12a5-0x12b7]
+        if (c.g.wave_kind == kRaceWave && c.w.race.phase == kRaceRuns && cp == 8) continue;
         best = score;  // [BYTES seg13:0x12b9-0x12c8]
         best_pool = cp;
         best_rec = cr;
@@ -927,7 +928,7 @@ void end_pod_destroyed(CollideCtx& x, int pool, int rec) {
     d.erase = [&x](int px, int py, int pw, int ph) { x.h.erase(px, py, pw, ph); };
     d.puff = [&x](int pp, int pr, int arg) { x.h.puff(pp, pr, arg); };
     d.to_screen = [&x](std::int16_t wx, std::int16_t wy) {
-        return world_to_screen(x.view, wx, wy, x.g.wave_kind, x.g.race_over, x.g.inner_demon);
+        return world_to_screen(x.view, wx, wy, x.g.wave_kind, x.w.race.phase, x.g.inner_demon);
     };
     pod_destroyed(x.w, pool, rec, d);
 }

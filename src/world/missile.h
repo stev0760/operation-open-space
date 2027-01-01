@@ -189,8 +189,8 @@ struct TurnArgs {
 // world wrap of dx and dy outside a race wave, h = direction16 by the mode (2: (dy, dx); 3, 4, 5
 // and 0x1e as the analysis), the current heading for h outside 0 ... 15, h for mode 0x1e or
 // ship -100 or h = cur, else seg13:0x6716(ship) and one step the short way (a gap of exactly 8
-// steps the "else" way). Mode 2 inside a race wave or with a0 != 0 (seg8:0x2658) is [OPEN M6]
-// and returns cur. For ship -1 the original's seg13:0x6716(-1) writes now - 1 to DGROUP:0x708c,
+// steps the "else" way). Mode 2 with a0 != 0, and for a ship in a race, is pilot_steer.h aim_heading's
+// and returns cur here. For ship -1 the original's seg13:0x6716(-1) writes now - 1 to DGROUP:0x708c,
 // four bytes below the ship table; the port skips it [DESIGN ADR 0016 decision 3] (claim 64,
 // precision note).
 std::int16_t turn_toward(const TurnArgs& a, std::int16_t wave_kind, const ShipTable& ships,

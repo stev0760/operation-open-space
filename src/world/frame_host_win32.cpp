@@ -183,9 +183,6 @@ std::uint16_t DefaultHost::joy_read() {
 
 void DefaultHost::mover(Mover m) {
     FlightRuntime& r = rt();
-    // seg12:0x3e98 returns at once outside a kind-6 wave [BYTES seg12:0x3ea8-0x3eaf]: only a race
-    // wave misses its body.
-    if (m == Mover::kRaceMover && r.g.wave_kind != 6) return;
     // seg7:0x5e04, the smoke (smoke.h move_smoke); update.cpp calls it while DGROUP:0x9456 > 0
     // [BYTES seg7:0xd0a-0xd11].
     if (m == Mover::kSmoke) {

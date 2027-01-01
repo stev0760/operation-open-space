@@ -38,6 +38,8 @@ constexpr std::int16_t kGunTargetCells = 700;      // seg12:0x6706 takes a ship 
 constexpr std::int16_t kGunSmokeAbove = 60;        // the damage smoke needs a percentage above 60
 constexpr std::int16_t kGunChaseCells = 250;       // a moving gun further than this aims away (mode 5)
 constexpr std::int16_t kGunFireCells = 200;        // the fire range outside a race (0xc8)
+constexpr std::int16_t kRaceFireCells = 300;       // and in one, to which the ship's approach adds [BYTES seg12:0x6086]
+constexpr std::int16_t kRaceLeadCells = 400;       // a race's gun leads a target no further than this [BYTES seg12:0x6923]
 constexpr std::int16_t kGunChaseLife = 16;         // the weapon's life argument in mode 5 (0x10)
 constexpr std::int16_t kFanReach = 400;            // objects and shots within 400 cells (0x190)
 constexpr std::int16_t kFanObjectFloor = 70;       // an object's distance is at least 70 (0x46)
@@ -116,15 +118,17 @@ public:
     virtual void other_weapon(World& w, int weapon, int pool, int rec);
     // seg7:0x5b68(pool, rec, arg), cdecl: the frame host's puff.
     virtual void smoke(UpdateCtx& c, int pool, int rec, int arg);
-    // The race rules (M6), each a logged stub naming its address [DESIGN]:
-    // seg12:0x6706's race branch, seg4:0x8c80's ship when its pool-14 byte +0x51 is 0
-    // [BYTES seg12:0x6714-0x6741]; the default answers -1 (no target).
+    // ---- a race's rules (races.md "Flags, walls and guns in the wave")
+    // seg12:0x6706's race branch: the ship furthest on (seg4:0x8c80, race.h race_leader), however far away, while it has
+    // not finished; else -1. Once it has, the guns are idle [BYTES seg12:0x6714-0x6747].
     virtual std::int16_t race_target(UpdateCtx& c, World& w, int r);
-    // seg12:0x6902(r, target rec), the race aim [BYTES seg12:0x5f57-0x5f78]; the default keeps the
-    // heading `frame`.
+    // seg12:0x6902(r, target rec), the heading while the race runs: further than kRaceLeadCells the plain turn
+    // seg12:0x67e8 (turn_gun), nearer one step toward where a shot would meet the ship, at the speed of the gun's weapon
+    // [BYTES seg12:0x6902-0x6a5e].
     virtual std::int16_t race_aim(UpdateCtx& c, World& w, int r, int target_rec, std::int16_t frame);
-    // The race's fire range, lo16(((vx·dx + vy·dy)/|d|)·3/2) + 300 against the pool-14 record,
-    // or 0 with DGROUP:0x9eb5 != 0 [BYTES seg12:0x5fcb-0x608c]; the default answers 0.
+    // The race's fire range in cells: kRaceFireCells and one and a half times the speed at which the target comes nearer,
+    // in units a frame; 0 while no race runs, so that the guns hold their aimed fire in the line-up and after the end
+    // [BYTES seg12:0x5fd5-0x608c].
     virtual std::int16_t race_fire_range(UpdateCtx& c, World& w, int r);
 };
 

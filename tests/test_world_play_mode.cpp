@@ -105,7 +105,7 @@ TEST_CASE("play mode: the flight model sees the World's word in the pass that wr
     KeyLatch keys;
     FlightHost host;
     is::shell::Rng rng;
-    const FlightCtx c{w.pools, w.ships, g, keys, host, rng, w.play_mode};
+    const FlightCtx c{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race};
     CHECK(c.action_player(0));
     CHECK_FALSE(c.action_player(1));  // not the player
     w.play_mode = PlayMode::kCommand;

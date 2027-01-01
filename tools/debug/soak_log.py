@@ -11,7 +11,7 @@ import os
 import re
 import sys
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, BinaryIO
@@ -23,10 +23,12 @@ if TYPE_CHECKING:
 # ---- texts without the machine in them
 
 class Cleaner:
-    """Takes the machine's directories and the account's name out of a text of the program."""
+    """Takes the machine's directories and the account's name out of a text of the program. `hide` goes over it first:
+    what else no text may hold (soak_registration.py)."""
 
-    def __init__(self, *roots: Path):
+    def __init__(self, *roots: Path, hide: Callable[[str], str] = str):
         self.roots = roots
+        self.hide = hide
         self.rules = [(self.pattern(root), "") for root in roots if len(root.parts) > 1]
         self.rules.append((self.pattern(Path.home()), "~/"))
         self.rules.append((re.compile(r"(?i)(?:\b[a-z]:)?[\\/]{1,2}(?:home|users)[\\/]{1,2}[^\\/\s\"']+"), "~"))
@@ -41,6 +43,7 @@ class Cleaner:
         return re.compile(rf"(?i)(?:\b[a-z]:)?{parts}(?![\w.-])[\\/]{{0,2}}")
 
     def __call__(self, text: str) -> str:
+        text = self.hide(text)
         for pattern, stand_in in self.rules:
             text = pattern.sub(stand_in, text)
         return text
@@ -82,7 +85,14 @@ SCREENS = {
 }
 UNPORTED_SCREENS = (7, 9)
 # The wave kinds DGROUP:0x9320 that have a name here; 0 ... 5 are the ordinary waves (world.md "Categories").
-KINDS = {"6": "races", "7": "duels"}
+RACE, DUEL = "6", "7"
+KINDS = {RACE: "races", DUEL: "duels"}
+TEST_TRACKS = ("Lazy Loop", "SDi Speedway", "Grand Prix")
+# What the driver of whole games says of the end of a race or a duel (src/debug/race_wave.cpp, duel_wave.cpp), and the
+# column of the report that counts it.
+CONTEST_ENDS = {"finished": "finished", "won": "finished", "left by the gate": "left", "left by the exit box": "left",
+                "died": "died", "not finished in its time": "given up"}
+ENTERED = "entered"
 WAVE = 1
 DEATHS = (4, 5)  # where a wave leads that the player did not live through
 
@@ -111,7 +121,13 @@ AIMS = tuple((label, re.compile(pattern), full) for label, pattern, full in (
     ("the gate reached by hand", r"debug run: note: action: to the gate", False),
     *((f"a wave of kind {kind}", rf"world: load .*; kind {kind},", False) for kind in range(6)),
     ("a race", r"world: load .*; kind 6,", False),
+    ("a race on SDi Speedway", r'navigation Enter: hand-over "SDi Speedway" ', True),
+    ("a race on the Grand Prix", r'navigation Enter: hand-over "Grand Prix" ', True),
+    ("a race finished", r"debug run: note: race: over: .*: finished", False),
+    ("a race won", r"debug run: note: race: over: .*: finished, place 1 ", False),
+    ("a race ended by Esc", r"debug run: note: race: Esc", False),
     ("a duel", r"world: load .*; kind 7,", True),
+    ("a duel won", r"debug run: note: duel: over: .*: won", True),
     ("a directory visited before", r"navigation Enter: record \d+ found for ", False),
     ("a directory in a directory", r'navigation Enter: hand-over "T:\\[^"\\]+\\[^"\\]+\\', False),
     ("a wave with 8 ships", r"hud: seg14:0x0\(-?\d+\) wave \d+: 8 ships", False),
@@ -126,7 +142,10 @@ AIMS = tuple((label, re.compile(pattern), full) for label, pattern, full in (
 RESULT = re.compile(r"inspace: debug run: ([a-z][a-z-]*) after (\d+) ms and (\d+) frames, at tick (\d+)(?:: (.*))?")
 STATE = re.compile(r"inspace: debug run: state (\d+) -> (\d+) at tick \d+(?:,.*?(?:, (\d+) captured)?)?$")
 WAVE_START = re.compile(r"inspace: world: wave start \S+ wave (\d+),")
-WAVE_KIND = re.compile(r"inspace: world: load .*; kind (-?\d+),")
+WAVE_KIND = re.compile(r"inspace: world: load .*; kind (-?\d+),(?:.* opponents (\d+),)?")
+CONTEST_STOPPED = re.compile(r"inspace: debug run: note: (?:race|duel): stopped: (.*)")
+HAND_OVER = re.compile(r'inspace: navigation Enter: hand-over "([^"]*)"')
+CONTEST_OVER = re.compile(rf"inspace: debug run: note: (?:race|duel): over: [^:]*: ({'|'.join(CONTEST_ENDS)})\b")
 QUESTION = re.compile(r"inspace: debug run: (box|dialog|popup|pick) (\S+) (?:not )?answered")
 EDITION = re.compile(r"inspace: edition check \(.*?\): 920c (-?\d+),")
 GAVE_UP = re.compile(r"inspace: debug run: note: .*?no way out of (.{1,60}) after \d+ s")
@@ -154,6 +173,8 @@ class LogFacts:
     states: set[int] = field(default_factory=set)
     waves: int = 0
     kinds: Counter[str] = field(default_factory=Counter)
+    contests: dict[str, Counter[str]] = field(default_factory=dict)  # of each race and duel, ENTERED and how it ended
+    stops: Counter[str] = field(default_factory=Counter)  # why the driver gave some of them up
     games: int = 0
     captured: int = 0
     deaths: int = 0
@@ -190,6 +211,8 @@ class LogReader:
         self.aims = list(AIMS)
         self.signs = {state: sign for state, (_name, sign) in SCREENS.items() if sign}
         self.kind = "?"
+        self.opponents = 0
+        self.directory = ""  # where the last wave was entered
         self.has_states = False
         self.captured_before = 0
         self.shown_deaths = self.shown_captures = 0
@@ -232,8 +255,11 @@ class LogReader:
             self.facts.waves += 1
             self.facts.kinds[self.kind] += 1
             self.facts.games += start[1] == "1"
+            self.count_contest(ENTERED)
         elif kind := WAVE_KIND.match(line):
-            self.kind = kind[1]
+            self.kind, self.opponents = kind[1], int(kind[2] or 0)
+        elif entered := HAND_OVER.match(line):
+            self.directory = entered[1]
         elif edition := EDITION.match(line):
             self.facts.edition = int(edition[1])
         self.shown_deaths += line.endswith("GAME OVER drawn")
@@ -256,6 +282,20 @@ class LogReader:
             self.facts.gave_up = gave_up[1]
         elif abort := ABORT.match(line):
             self.facts.callers = abort[1].split()
+        elif over := CONTEST_OVER.match(line):
+            self.count_contest(CONTEST_ENDS[over[1]])
+        elif stopped := CONTEST_STOPPED.match(line):
+            self.facts.stops[without_numbers(stopped[1])] += 1
+
+    def count_contest(self, what: str) -> None:
+        """Counts what the wave of the moment came to, when it is a race or a duel."""
+        if self.kind == RACE:
+            name = self.directory if self.directory in TEST_TRACKS else "a race in a directory"
+        elif self.kind == DUEL:
+            name = f"a duel against {self.opponents}"
+        else:
+            return
+        self.facts.contests.setdefault(name, Counter())[what] += 1
 
     def reached_by(self, line: str) -> None:
         for state in [state for state, sign in self.signs.items() if sign in line]:
@@ -279,7 +319,7 @@ def read_log(path: Path, clean: Cleaner) -> LogFacts:
             facts = LogReader().read(file)
     except OSError:
         return LogFacts()
-    clean = Cleaner(path.parent, *clean.roots)  # a run and its replay have directories of their own
+    clean = Cleaner(path.parent, *clean.roots, hide=clean.hide)  # a run and its replay have directories of their own
     if facts.result:
         facts.result = (*facts.result[:4], clean(facts.result[4]))
     facts.last_line = clean(facts.last_line)
@@ -371,7 +411,7 @@ def fault_of_a_good_end(plan: RunPlan, end: End, facts: LogFacts) -> str | None:
 
 
 # What a run from its script and the one from its record have in common, to the last number.
-REPEATED = ("game_ms", "frames", "waves", "waves_by_kind", "games", "states", "captured", "deaths", "lines", "questions")
+REPEATED = ("game_ms", "frames", "waves", "waves_by_kind", "contests", "games", "states", "captured", "deaths", "lines", "questions")
 
 
 def difference(a: dict, b: dict) -> str | None:
@@ -412,7 +452,9 @@ def summary_of(plan: RunPlan, end: End, facts: LogFacts, record: Path, place: st
     summary |= {
         "exit": end.exit, "outcome": outcome, "detail": shortened(detail, 400), "game_ms": game_ms,
         "frames": frames, "wall_s": round(end.wall_s, 1), "memory_mb": end.memory_mb, "edition": facts.edition,
-        "waves": facts.waves, "waves_by_kind": dict(facts.kinds), "games": facts.games, "states": sorted(facts.states),
+        "waves": facts.waves, "waves_by_kind": dict(facts.kinds),
+        "contests": {name: dict(counts) for name, counts in facts.contests.items()},
+        "stops": dict(facts.stops), "games": facts.games, "states": sorted(facts.states),
         "captured": facts.captured, "deaths": facts.deaths, "gave_up": facts.gave_up,
         "lines": dict(facts.lines), "questions": dict(facts.questions), "reached": facts.reached,
         "last_line": shortened(facts.last_line),

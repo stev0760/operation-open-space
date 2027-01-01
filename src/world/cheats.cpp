@@ -60,13 +60,13 @@ void cheat_key(CheatCtx& c, std::uint16_t vk) {
     const int p = w.player;
     switch (vk) {
     case '1':  // seg11:0x73b2 [BYTES seg11:0x73b2-0x73cd]
-        if (w.kind != 6) return;  // `cmp [0x9320], 6; jne`: a race only
+        if (w.kind != kRaceWave) return;  // `cmp [0x9320], 6; jne`: a race only
         // seg4:0x2da2(), then AX = P's laps - DGROUP:0x9ea0 - 1, dead (the caller drops it)
         // [BYTES seg11:0x73b9-0x73cc seg11:0x6d69 seg11:0x6e0d].
         c.h.race_finish();
         return;
     case '2':  // seg11:0x73d0 [BYTES seg11:0x73d0-0x73dd]
-        if (w.kind != 7) return;
+        if (w.kind != kDuelWave) return;
         w.gate[0].speed = -1;  // word DGROUP:0x668a = 0xffff
         return;
     case '3':  // seg11:0x73e0: seg13:0xadbe(P, 4, 0x6a) [BYTES seg11:0x73e0-0x73eb seg11:0x732c-0x7335]
@@ -180,7 +180,7 @@ public:
     }
     void race_finish() override {
         if (cheat_links(w_).race_finish) return cheat_links(w_).race_finish();
-        todo("the race finish of key '1' (M6)", "seg4:0x2da2");
+        todo("the race finish of key '1'", "seg4:0x2da2");
     }
     void crime(int ship, int code) override {
         if (cheat_links(w_).crime) return cheat_links(w_).crime(ship, code);

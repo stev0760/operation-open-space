@@ -89,7 +89,7 @@ struct Header {
     std::int16_t credit10 = 0;                     // +0x162 capped credit / 10 (credit_word) [BYTES seg6:0x8fdb-0x9011]
     std::int16_t resources = 0;                    // +0x164 player word +0xce [BYTES seg6:0x9016-0x9020]
     std::int16_t w93ac = 0;                        // +0x166 DGROUP:0x93ac [BYTES seg6:0x9061]
-    std::int16_t w94ca = 0;                        // +0x168 DGROUP:0x94ca [BYTES seg6:0x9069]
+    std::int16_t last_race_wave = 0;               // +0x168 DGROUP:0x94ca, the last race's wave [BYTES seg6:0x9069]
     std::uint32_t rating = 0;                      // +0x16a DGROUP:0x5078 [BYTES seg6:0x8f9b-0x8fa7]
     std::uint8_t play_mode = 0;                    // +0x16e low byte of DGROUP:0x9134 [BYTES seg6:0x904e-0x9051]
     std::uint8_t drive = 0;                        // +0x16f low byte of DGROUP:0x94ac [BYTES seg6:0x9056-0x9059]

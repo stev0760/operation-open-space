@@ -288,7 +288,7 @@ void attack_reaction(CollideCtx& x, int v, int a, int d_in, int kind) {
     // [BYTES seg4:0x5ea7-0x5ecd]
     attitude_change(w, out, v, a, sub16(0, add16(idiv16(re.d, 4), 4)), sub16(-8, re.d), 0, -1);
     if (kind == 1 && a == g.player && lets_player_hit_pass(re, v, a)) return;
-    if (w.handover.demons_gate != 0 || w.kind == 7) return;  // DGROUP:0x92e8, DGROUP:0x9320 [BYTES seg4:0x5f3b-0x5f47]
+    if (w.handover.demons_gate != 0 || w.kind == kDuelWave) return;  // DGROUP:0x92e8, DGROUP:0x9320 [BYTES seg4:0x5f3b-0x5f47]
     if (kind == 1 && hurt(ship_at(w, v), a) < 9)  // [BYTES seg4:0x5f4c-0x5f78]
         attitude_change(w, out, v, a, -8, sub16(-10, re.d), 0, 1);
     if (ship_at(w, v).goal_act == 4) {
@@ -417,7 +417,7 @@ void ship_killed(CollideCtx& x, int ship, int cp, int cr, int kill) {
     }
     // The revenge slot [BYTES seg4:0x77a1-0x78c5]
     const bool vengeful = ship_ok(cr) ? (ship_sb(S, pw::kMemoryKind0 + cr) > 5 || S.goal_act == 4) : S.goal_act == 4;
-    if (vengeful && !(t == 3 && ship_sb(S, pw::kCalledFor) == cr) && w.kind != 7 && team_ok) {
+    if (vengeful && !(t == 3 && ship_sb(S, pw::kCalledFor) == cr) && w.kind != kDuelWave && team_ok) {
         // The dead ship's design word: roster word +0x00, or DGROUP:0x4ed8 + 2·class
         const auto design_word = [&]() -> std::int16_t {
             if (S.roster_index != -1) {

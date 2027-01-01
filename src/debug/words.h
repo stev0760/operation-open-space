@@ -46,7 +46,7 @@ inline constexpr std::array<Term<ControlAct::Kind>, 8> kActWords = {{{"press", C
 // ControlAct::number of a kCheck.
 inline constexpr std::array<Term<int>, 2> kCheckWords = {{{"on", 1}, {"off", 0}}};
 
-inline constexpr std::array<Term<ValueName>, 12> kValueWords = {{{"state", ValueName::kState},
+inline constexpr std::array<Term<ValueName>, 18> kValueWords = {{{"state", ValueName::kState},
                                                                  {"wave", ValueName::kWave},
                                                                  {"frames", ValueName::kFrames},
                                                                  {"seconds", ValueName::kSeconds},
@@ -57,7 +57,13 @@ inline constexpr std::array<Term<ValueName>, 12> kValueWords = {{{"state", Value
                                                                  {"playing", ValueName::kPlaying},
                                                                  {"navigation", ValueName::kNavigation},
                                                                  {"edition", ValueName::kEdition},
-                                                                 {"trial-day", ValueName::kTrialDay}}};
+                                                                 {"trial-day", ValueName::kTrialDay},
+                                                                 {"kind", ValueName::kKind},
+                                                                 {"race", ValueName::kRace},
+                                                                 {"laps", ValueName::kLaps},
+                                                                 {"flag", ValueName::kFlag},
+                                                                 {"place", ValueName::kPlace},
+                                                                 {"opponents", ValueName::kOpponents}}};
 inline constexpr std::array<Term<Compare>, 3> kCompareWords = {
     {{"is", Compare::kEqual}, {"below", Compare::kBelow}, {"above", Compare::kAbove}}};
 

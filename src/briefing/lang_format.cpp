@@ -1,6 +1,8 @@
 // seg10:0xa332 (lang_format.h).
 #include "briefing/lang_format.h"
 
+#include "base/arith16.h"
+
 
 namespace is::briefing {
 
@@ -144,6 +146,15 @@ void lang_format_into(std::string& buf, int id, int mode, const std::vector<FArg
         buf += s;
     else
         buf = s;
+}
+
+std::string ordinal(std::int16_t n, const LangLookup& lang) {
+    const std::int16_t r = imod16(n, 10);
+    int id = 2098;
+    if (r == 1 && n != 11) id = 2095;  // [BYTES seg17:0x7bd0-0x7bde]
+    else if (r == 2 && n != 12) id = 2096;
+    else if (r == 3 && n != 13) id = 2097;
+    return std::to_string(n) + (lang ? lang(id) : std::string());  // seg6:0xf1a, seg9:0x9580 [BYTES seg17:0x7bb7 seg17:0x7c1d]
 }
 
 }  // namespace is::briefing

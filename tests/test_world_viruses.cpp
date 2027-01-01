@@ -116,7 +116,7 @@ struct Rig {
     FrameHost host;
     TestVirusHost vh;
     VirusState vs;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
 
     explicit Rig(int n = 1) {
         host.world = &w;

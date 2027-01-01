@@ -45,7 +45,7 @@ inline void game_words_from(world::World& w, const hazard_dump::Dump& n) {
     w.last_ship = n.word(0x9316);
     w.player_roster = n.word(0x931c);
     w.kind = n.word(0x9320);
-    w.course = n.word(0x9322);
+    w.race.course = n.word(0x9322);
     w.opponents = n.word(0x9338);
     w.teammates = n.word(0x9336);
     w.budget_spent = n.word(0x992);
@@ -54,10 +54,10 @@ inline void game_words_from(world::World& w, const hazard_dump::Dump& n) {
     w.crimes_session = n.word(0x964a);
     w.violence_class = n.word(0x9332);
     w.patrol_wanted = n.word(0x932c);
-    w.w94ca = n.word(0x94ca);
+    w.race.last_wave = n.word(0x94ca);
     w.w93ac = n.word(0x93ac);
     w.directory_icons = n.word(0x94a6);
-    w.races_won = n.word(0x967c);
+    w.race.won = n.word(0x967c);
     for (std::size_t i = 0; i < w.teaching_waves.size(); ++i) w.teaching_waves[i] = n.word(0x986 + 2 * static_cast<int>(i));
     for (std::size_t c = 0; c < w.class_seen.size(); ++c) w.class_seen[c] = n.byte(0x1822 + static_cast<int>(c));
     for (std::size_t k = 0; k < 2; ++k) {
@@ -79,9 +79,9 @@ inline void handover_from(world::World& w, const hazard_dump::Dump& b) {
     w.handover.directory = b.cstr(0x38c8);
     w.handover.race = b.word(0x94e);
     w.handover.duel = b.word(0x950);
-    w.handover.difficulty = b.word(0x94a8);
-    w.handover.opponent = b.word(0x94aa);
-    w.handover.laps = b.word(0x9ea0);
+    w.race.difficulty = b.word(0x94a8);
+    w.race.opponent = b.word(0x94aa);
+    w.race.laps = b.word(0x9ea0);
     w.handover.demons_gate = b.word(0x92e8);
     w.added = b.word(0x94b0);
     w.record = b.word(0x94a2);

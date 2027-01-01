@@ -2,7 +2,10 @@
 // its %D names, and the load screen's greeting seg15:0x6640 (briefing.h). Portable.
 #include "briefing/briefing.h"
 
+#include "base/arith16.h"
 #include "base/ascii.h"
+#include "base/guard.h"
+#include "briefing/lang_format.h"
 #include "world/pilot.h"
 #include "world/world.h"
 
@@ -160,6 +163,49 @@ std::string generated_text(Strings& s, const GeneratedPlan& p, bool* todo, const
         if (a != std::string::npos) f = f.substr(0, a) + count_text(s, p.roster, 2538) + f.substr(a + 2);
         t += f;
     }
+    return t;
+}
+
+namespace {
+
+// The plural of a hazard class's name, string 10000 + its word +0x12 [BYTES seg17:0x7af8-0x7b04 seg17:0x7b0e-0x7b17].
+std::int16_t class_plural(const HazardInputs& hz, int cls) {
+    if (cls < 0 || cls >= world::kHazardClassRows) {
+        base::guard_todo_site("the course page's hazard class outside the class table has no name", "seg17:0x7b0e");
+        return 0;  // no string [DESIGN ADR 0016 decision 2]
+    }
+    return world::add16(hz.table[static_cast<std::size_t>(cls)].name_id, 10000);
+}
+
+// 3026 "there are 4 hazards on the course. Watch out for DOUGHNUT LAUNCHERS". The index of the first class is a local that
+// no path writes; it reads 0, which names the first of the wave's two classes [DESIGN ADR 0016 decision 1] [BYTES
+// seg17:0x7b09]. Without a gun of the second class its word becomes class 0, whose name the closed group leaves out
+// [BYTES seg17:0x7aeb-0x7af2].
+std::string course_guns_text(Strings& s, const CoursePage& page, const HazardInputs& hz, int guns_2) {
+    const std::vector<FArg> args = {FArg(page.guns), FArg(2523), FArg(class_plural(hz, hz.classes[0])), FArg(guns_2),
+                                    FArg(class_plural(hz, guns_2 == 0 ? 0 : hz.classes[1]))};
+    return lang_format(s.lang(3026), args, [&s](int id) { return s.lang(id); });
+}
+
+// What the page says of a race of that many laps; of another number nothing but the full stop [BYTES
+// seg17:0x7aad-0x7ad4].
+std::string length_hint(Strings& s, int laps) {
+    switch (laps) {
+    case 1: return s.lang(2086);
+    case 5: return s.lang(2087);
+    case 10: return s.lang(2088);
+    default: return {};
+    }
+}
+
+}  // namespace
+
+std::string course_page_text(Strings& s, const CoursePage& page, const HazardInputs& hz, std::array<int, 2> gun_counts) {
+    const std::string stop = ". ";  // DGROUP:0x9ee
+    std::string t = s.lang(1600 + 2 * page.course) + stop + s.lang(1601 + 2 * page.course) + stop;
+    t += " \r\n \r\n";  // seg17:0x42ea(1) twice
+    t += s.lang(2084) + std::to_string(page.laps) + s.lang(2085) + stop + length_hint(s, page.laps) + stop;
+    if (gun_counts[0] != 0) t += course_guns_text(s, page, hz, gun_counts[1]);
     return t;
 }
 

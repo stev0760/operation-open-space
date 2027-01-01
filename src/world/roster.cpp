@@ -317,7 +317,7 @@ RosterPlacement roster_placement(World& w, const fmt::MasterShp& ships, const fm
         // GlobalAlloc(0x42, 0x7c): the old block is overwritten without GlobalFree (a leak);
         // the port replaces the block [DESIGN] [BYTES seg14:0x252-0x26c]. DGROUP:0x931a = 0.
         w.roster.assign(1, RosterRecord{});
-        if (w.player_game != 0 && w.kind != 6 && w.kind != 7) w.opponents = 0;  // DGROUP:0x9338 [BYTES seg14:0x28d-0x2a2]
+        if (w.player_game != 0 && w.kind != kRaceWave && w.kind != kDuelWave) w.opponents = 0;  // DGROUP:0x9338 [BYTES seg14:0x28d-0x2a2]
         if (out.pick.index >= 0) {
             const fmt::ShipRecord& shp = ships.records[static_cast<std::size_t>(out.pick.index)];
             w.roster[0] = fresh_record(w, shp, out.pick.index);
@@ -389,7 +389,7 @@ void reset_ship_words(World& w, int i, const RosterRecord* r, const fmt::ShipRec
     S.weapon[0] = 0;                 // [BYTES seg14:0x1531]
     S.weapon_count[0] = 1;           // [BYTES seg14:0x1536]
     if (r) S.slots = r->slots;  // [BYTES seg14:0x1551]
-    w.d8e08[static_cast<std::size_t>(i)] = 1000000u;  // [BYTES seg14:0x155b]
+    w.race.gap[static_cast<std::size_t>(i)] = kGapNone;  // [BYTES seg14:0x155b]
     for (int k = s8(S.slots); k < 10; ++k)             // [BYTES seg14:0x1564-0x1587]
         if (k >= 0) S.weapon[static_cast<std::size_t>(k)] = 0;
     // Bytes +0x5d / +0x5e = design bytes +0xa4 / +0xa5, the SHP attitudes +0x04 / +0x05
@@ -429,15 +429,19 @@ void give_first_order(World& w, int i) {
         S.order_pool = w.roles.ships;
         S.order_rec = w.player;
     }
-    // A kind-7 wave (the duel): every ship but the player of a player game gets dword +0x52 =
-    // 0x000e0004, +0x56 = the player (1 for the player itself), seg3:0xf4(i, 14, that) and +0x58 =
-    // i [BYTES seg14:0x166b-0x16bd] (M6: the retarget is a logged stub).
-    if (w.kind == 7 && !(i == w.player && w.player_game != 0)) {
+    // A kind-7 wave (the duel): every ship but the player of a player game gets dword +0x52 = 0x000e0004, +0x56 = the
+    // player (1 for the player itself), the target words by seg3:0xf4(i, 14, that) and +0x58 = i [BYTES
+    // seg14:0x166b-0x16bd seg3:0x102-0x111].
+    if (w.kind == kDuelWave && !(i == w.player && w.player_game != 0)) {
         S.order = 4;
         S.order_pool = 14;
         S.order_rec = i == w.player ? std::int16_t{1} : w.player;
-        static LogOnce once;
-        guard_todo(once, "seg14:0x16ae seg3:0xf4(i, 14, ...) in a duel wave (M6)", "seg14:0x16ae");
+        S.target_pool = S.order_pool;
+        S.target_rec = S.order_rec;
+        if (i == w.player) {  // the demo's ship, whose target the displays show too [BYTES seg3:0x115-0x44e]
+            static LogOnce once;
+            guard_todo(once, "the demo player's target on the displays at a duel's start (M6)", "seg3:0x11f");
+        }
         S.order_by = static_cast<std::int16_t>(i);
     }
 }

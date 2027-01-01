@@ -11,6 +11,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/asset_store.h"
@@ -124,6 +125,18 @@ TEST_CASE("hud win32: the canvas draws on the surface with the original's calls"
     CHECK(g.surface().at(200, 200) == 255);
     CHECK(g.surface().at(283, 260) == 255);
     CHECK(g.surface().at(284, 260) == 0);
+    // A text on its own background lays the cells of its blanks over what stood there; one without leaves it.
+    const auto blanks = [&](bool opaque) {
+        cv.pat_blt(Img::kScreen, 300, 300, 60, 20, kWhiteness, Brush::none());
+        if (opaque)
+            cv.opaque_text_out(Img::kScreen, 300, 300, 0x0000FF00, 0, "     ");
+        else
+            cv.text_out(Img::kScreen, 300, 300, kTaLeft, 0x0000FF00, "     ");
+        g.surface().flush();
+        return std::pair(g.surface().at(302, 305), g.surface().at(355, 305));
+    };
+    CHECK(blanks(true) == std::pair<std::uint8_t, std::uint8_t>(0, 255));
+    CHECK(blanks(false) == std::pair<std::uint8_t, std::uint8_t>(255, 255));
 }
 
 TEST_CASE("hud win32: the scrollbar control is created once, moved, and goes in a race") {

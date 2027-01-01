@@ -60,4 +60,9 @@ std::string lang_format(const std::string& fmt, const std::vector<FArg>& args, c
 void lang_format_into(std::string& buf, int id, int mode, const std::vector<FArg>& args,
                       const LangLookup& lang, int phase = 0, const std::function<int()>& rand = {});
 
+// seg17:0x7ba6(n, buf): n in decimal (seg6:0xf1a) and 2095 "ST" for n % 10 = 1 and n != 11, 2096 "ND" for 2 and
+// != 12, 2097 "RD" for 3 and != 13, else 2098 "TH"; the remainder is the signed 16-bit `cwd; idiv` [BYTES
+// seg17:0x7bb7-0x7c1d]. The Hall, the race display and the debriefing count with it.
+std::string ordinal(std::int16_t n, const LangLookup& lang);
+
 }  // namespace is::briefing

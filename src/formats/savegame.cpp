@@ -96,7 +96,7 @@ std::array<std::uint8_t, kHeaderSize> encode_header(const Header& h) {
     put_le16(p + 0x162, h.credit10);
     put_le16(p + 0x164, h.resources);
     put_le16(p + 0x166, h.w93ac);
-    put_le16(p + 0x168, h.w94ca);
+    put_le16(p + 0x168, h.last_race_wave);
     put_le32(p + 0x16a, h.rating);
     p[0x16e] = h.play_mode;
     p[0x16f] = h.drive;
@@ -158,7 +158,7 @@ Header decode_header(const std::uint8_t* p) {
     h.credit10 = le_i16(p + 0x162);
     h.resources = le_i16(p + 0x164);
     h.w93ac = le_i16(p + 0x166);
-    h.w94ca = le_i16(p + 0x168);
+    h.last_race_wave = le_i16(p + 0x168);
     h.rating = le32(p + 0x16a);
     h.play_mode = p[0x16e];
     h.drive = p[0x16f];

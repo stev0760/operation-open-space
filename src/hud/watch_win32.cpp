@@ -515,6 +515,8 @@ int watch_key(bool ctrl, bool alt) {
     return watch_key(watch_windows_state().host, ctrl, alt);
 }
 
+void competitor_entered() { (void)watch_key(false, false); }
+
 void watch_create() {
     WatchWindows& windows = watch_windows_state();
     read_keys();
@@ -693,6 +695,7 @@ WatchKeys take_watch_keys() {
 namespace is::hud {
 
 int watch_key(bool, bool) { return 0; }
+void competitor_entered() {}
 void watch_create() {}
 void watch_destroy() {}
 bool watch_exists() { return false; }

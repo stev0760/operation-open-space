@@ -50,7 +50,7 @@ void rivals(PilotCtx& c, int s) {
         Pilot J(Js);
         const ObjectRecord& Oj = c.obj(kPoolShips, j);  // DGROUP:0x1e30, the literal pool 14
         // The claim [BYTES seg4:0x69e1-0x6a65 seg4:0x6742-0x6763]
-        if (Oj.state == 0 && Js.alive != 0 && J.order() != 0x0e && J.goal_pool() == gp && g.wave_kind != 6 &&
+        if (Oj.state == 0 && Js.alive != 0 && J.order() != 0x0e && J.goal_pool() == gp && g.wave_kind != kRaceWave &&
             j != s && J.goal_rec() == gr && c.obj(gp, gr).capturable != 0 &&
             !(J.claim_pool() == gp && J.claim_rec() == gr)) {
             // seg3:0x6ec(j, 14, s, code): 0x66, 0xbf for a team-7 j [BYTES seg4:0x6a55-0x6a6c]
@@ -101,7 +101,7 @@ void rivals(PilotCtx& c, int s) {
 // --- seg13:0x3302, the capture-claim reset ---------------------------------------------------
 void claim_reset(PilotCtx& c) {
     WaveGlobals& g = c.g;
-    if (g.wave_kind == 6) return;  // [BYTES seg13:0x3310-0x3315]
+    if (g.wave_kind == kRaceWave) return;  // [BYTES seg13:0x3310-0x3315]
     const int last = last_ship(c);
     for (int i = 0; i <= last; ++i) {  // [BYTES seg13:0x33c1-0x33ca]
         Pilot I = c.p(i);
@@ -133,7 +133,7 @@ void callins(PilotCtx& c) {
         pg.pirate_due = 0;
         return;
     }
-    if (g.demons_gate != 0 || g.wave_kind == 6 || g.wave_kind == 7) return;  // [BYTES seg4:0x7e7c-0x7e8f]
+    if (g.demons_gate != 0 || g.wave_kind == kRaceWave || g.wave_kind == kDuelWave) return;  // [BYTES seg4:0x7e7c-0x7e8f]
     if (add16(w.budget_spent, 20) > w.budget) return;                                // [BYTES seg4:0x7e91-0x7e9b]
     const int player = g.player;
     const ShipRecord& P = ship_or_zero<TickScratch>(c, player, g_log_once.ship, "seg4:0x7ea0");

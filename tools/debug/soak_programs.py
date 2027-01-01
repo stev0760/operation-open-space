@@ -17,10 +17,12 @@ from typing import BinaryIO
 from soak_files import Fault, SoakDirectory
 from soak_log import End
 from soak_plan import RunPlan, ini_text, save_bytes, script_text
+from soak_registration import NONE, Registration, scrub_ini
 
 ROOT = Path(__file__).resolve().parents[2]
 KILL_WAIT_S = 3
 POLL_S = 0.05
+INI_NAME = "INSPACE.INI"
 SERVER_LINGER_S = 600       # if the tool dies, its wineserver ends so long after the last run
 MOST_LOG_BYTES = 512 << 20  # a run whose log grows to this is stopped
 MOST_TRACE_BYTES = 2 << 30  # the same with Wine's trace of exceptions in it
@@ -237,7 +239,8 @@ class Job:
         return self.bytes_of("run.log") >= self.most_log_bytes()
 
     def collect(self) -> End:
-        """Waits for the process, ends what it left in its group and gives how it ended."""
+        """Waits for the process, ends what it left in its group and gives how it ended. The registration goes out of the
+        run's INI with it."""
         while not self.ended():
             time.sleep(POLL_S)
         wall, silent = time.monotonic() - self.began, self.silent_s()
@@ -246,6 +249,7 @@ class Job:
         self.signal(signal.SIGKILL)
         _pid, status, usage = os.wait4(self.process.pid, 0)
         self.process.returncode = os.waitstatus_to_exitcode(status)
+        scrub_ini(self.directory / INI_NAME)
         return End(self.process.returncode, wall, usage.ru_maxrss // 1024 if self.measured else None, self.stopped,
                    silent)
 
@@ -265,11 +269,12 @@ def stop_jobs(jobs: Iterable[Job], why: str) -> None:
 
 @dataclass
 class Player:
-    """Starts runs: the programs, the trees, the game's files and Wine."""
+    """Starts runs: the programs, the trees, the game's files, what registers them, and Wine."""
     where: SoakDirectory
     trees: Path
     game: Path
     prefix: Prefix | None
+    registration: Registration = NONE
 
     def start(self, program: Program, directory: Path, traced: bool = False) -> Job:
         """Starts the script that `directory` holds. The run gets the lowest claim on the machine's time."""
@@ -277,8 +282,11 @@ class Player:
         if traced:
             environment["WINEDEBUG"] = "-all,+seh"
         wine = [self.prefix.wine] if self.prefix and program.machine else []
-        command = ["nice", "-n", "10", *wine, str(program.path), "--game", str(self.game), "--ini", "INSPACE.INI",
+        command = ["nice", "-n", "10", *wine, str(program.path), "--game", str(self.game), "--ini", INI_NAME,
                    "--script", "script.txt", "--record", "record.txt"]
+        if self.registration.section:  # in the INI that the program reads alone, not in the one of start/
+            ini = (directory / INI_NAME).read_bytes()
+            (directory / INI_NAME).write_bytes(ini + b"\r\n" + self.registration.section)
         with open(directory / "run.log", "wb") as log:
             process = subprocess.Popen(command, cwd=directory, env=environment, stdin=subprocess.DEVNULL, stdout=log,
                                        stderr=subprocess.STDOUT, start_new_session=True)
@@ -302,7 +310,7 @@ class Player:
 
     def play(self, program: Program, plan: RunPlan) -> Job:
         directory = self.where.make(f"run-{plan.run:04}")
-        files = {"INSPACE.INI": ini_text(plan.ini).encode("ascii")}
+        files = {INI_NAME: ini_text(plan.ini).encode("ascii")}
         files |= {name: save_bytes(*save) for name, *save in plan.saves}
         self.lay_out(directory, script_text(plan, program.lacks), files, plan.tree)
         job = self.start(program, directory)

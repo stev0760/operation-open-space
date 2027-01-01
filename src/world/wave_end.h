@@ -74,10 +74,9 @@ public:
     virtual void hall_of_justice(World& w) {
         if (hall_entry_slot(w)) hall_entry_slot(w)();
     }
-    // The race wave's credit loop of seg9:0x6bc2 (kind 6) [OPEN M6] [BYTES seg9:0x6be3-0x6c59].
-    virtual void race_credit() {}
-    // seg9:0x6db0 (kind 6): every ship's fuel to its tank [OPEN M6] [BYTES seg9:0x6dc5].
-    virtual void race_refuel() {}
+    // seg9:0x2872-0x29c5: the times of a race into the record files (race_post.h post_race_at_wave_end, which asks
+    // whether this wave's are due).
+    virtual void post_race_records() {}
     // The ambulance: DGROUP:0x1e88 due with the player served and DGROUP:0x951a = 0: the
     // seg7:0x5fa path, DGROUP:0x90f4 = 6, DGROUP:0x914a = 0, push 1, jmp seg7:0x18f =
     // seg16:0xcfe(1) once in this tick (the visit's state-6 entry) [BYTES seg7:0x5fa

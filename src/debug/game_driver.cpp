@@ -6,6 +6,7 @@
 
 #include "debug/keys.h"
 #include "debug/wave_asides.h"
+#include "debug/wave_sight.h"
 #include "shell/frame_scheduler.h"
 #include "shell/game_state.h"
 #include "world/world.h"
@@ -71,7 +72,7 @@ void GameDriver::step(const StateView& view, std::vector<Event>& out) {
     const std::uint32_t here = view.tick - since_;
     std::optional<std::uint32_t> wait;
     if (!view.navigation && view.state != shell::kWave) wait = leave_screen(view, hand);
-    else if (!view.navigation) wait = wave_stands_still(view) ? std::nullopt : wave_->act(view, hand, random_);
+    else if (!view.navigation) wait = wave_stands_still(view) ? std::nullopt : playing_->act(view, hand, random_);
     else if (here < kNavigationPatienceMs) wait = navigation_player_.act(view, hand, random_);
     if (!wait) return give_up(view, hand);
     next_ = view.tick + *wait;
@@ -79,7 +80,11 @@ void GameDriver::step(const StateView& view, std::vector<Event>& out) {
 
 void GameDriver::enter_screen(const StateView& view, DriverHand& hand) {
     const int before = state_;
-    if (before == shell::kWave) wave_->let_go(hand);
+    if (before == shell::kWave) playing_->let_go(hand);
+    if (playing_ != nullptr && !shell::within_a_wave(view.state)) {
+        playing_->ended(view, hand);
+        playing_ = nullptr;
+    }
     state_ = view.state;
     navigation_ = view.navigation;
     since_ = view.tick;
@@ -98,8 +103,8 @@ void GameDriver::enter_screen(const StateView& view, DriverHand& hand) {
         if (view.state == shell::kDebriefing && by_hand) escape_ms_ = kInsistEveryMs;
         if (view.state == shell::kIntro) waves_ = 0;
         draw_extra(view);
-    } else if (before == shell::kAmbulance || before == shell::kHelp) {
-        wave_->resume(view);
+    } else if (playing_ != nullptr) {
+        playing_->resume(view);
     } else {
         enter_wave(view, hand);
     }
@@ -108,7 +113,10 @@ void GameDriver::enter_screen(const StateView& view, DriverHand& hand) {
 void GameDriver::enter_wave(const StateView& view, DriverHand& hand) {
     if (waves_ == 0) game_waves_ = kFewestWaves + static_cast<int>(random_.below(kWavesSpread));
     ++waves_;
-    wave_->begin(view, waves_ > game_waves_, hand, random_);
+    playing_ = wave_.get();
+    if (view.world != nullptr && view.world->kind == world::kRaceWave) playing_ = &race_;
+    if (view.world != nullptr && view.world->kind == world::kDuelWave) playing_ = &duel_;
+    playing_->begin(view, waves_ > game_waves_, hand, random_);
 }
 
 bool GameDriver::wave_stands_still(const StateView& view) {

@@ -34,6 +34,7 @@
 #include "world/pilot_think.h"
 #include "world/pilot_tick.h"
 #include "world/player_tick.h"
+#include "world/race.h"
 #include "world/reactions.h"
 #include "world/record_bytes.h"
 #include "world/relations.h"
@@ -58,8 +59,7 @@ std::string hex_word(int v) {
 }
 
 // The pilot's calls out on the program (pilot_think.h PilotHost); the subjects of later stages
-// (the law, the commands, the reactions, Demon's Gate, duels) keep PilotHost's logged-once
-// defaults.
+// (the law, the commands, the reactions, Demon's Gate) keep PilotHost's logged-once defaults.
 class ProgramPilotHost final : public PilotHost {
 public:
     // DGROUP:0x96d2 + 0xad·n + off: the words of rating.h DesignRating (World::design_ratings).
@@ -255,6 +255,7 @@ public:
         PilotCtx c = program_pilot_ctx(r);
         choose_weapon(c, ship);
     }
+    void race_pilot(int ship, int full) override { rt().h().race_pilot(ship, full); }  // seg4:0x144c (race_pilot.h)
 };
 
 }  // namespace
@@ -465,9 +466,9 @@ void bind_law_links() {
     };
     kl.command = [](Command k, int player) { run_command(k, player); };
     // The cheat keys' calls (cheats.h CheatLinks): play, sound and message fall back to
-    // callin_links(); F6's crime is seg13:0xb6f2; '1''s race finish stays logged;
-    // the score redraw is the HUD's (src/hud/hooks.cpp).
+    // callin_links(); F6's crime is seg13:0xb6f2; the score redraw is the HUD's (src/hud/hooks.cpp).
     cheat_links(current()).crime = [](int s, int code) { crime_report_logged(s, code); };
+    cheat_links(current()).race_finish = [] { with_frame_ctx(finish_player); };  // seg4:0x2da2 (race.h)
     // Ctrl+H and Alt+H through the ambulance's decode (ambulance.h AmbulanceHost::ctrl_h, alt_h)
     // are bound in ambulance.cpp.
 }

@@ -9,7 +9,8 @@
 # of the inputs (a run changes its INI and leaves saves), and then the record of the first run. The three
 # state logs must be the same: the World's digest at every frame and at every wave's end. The same with
 # tests/debug/strategy.txt and action.txt, ten and five minutes of the drivers that play whole games; in
-# their logs the soak's reader must find what it counts. All check the World's invariants at every frame.
+# their logs the soak's reader must find what it counts. The same with race.txt, a race from Navigation to the
+# debriefing behind its finish. All check the World's invariants at every frame.
 # After them come the scripts that each pin one fault of the game, the trial's day, and short runs that must not
 # end well, each with its exit code and a piece of its last line. A pass deletes what the runs wrote; after a
 # failure it stays in IS_WORK. Without the game's files the test is skipped.
@@ -199,7 +200,7 @@ foreach(_run IN ITEMS action action-again action-replay)  # in Action mode, with
   file(WRITE "${IS_WORK}/${_run}/INSPACE.INI"
        "[Inner Space]\nFull=1\nMenu=0\nDrive=T\nPath=\nSoundSystem=3\nMusic=1\nThePlayer=PILOT\nPlayMode=0\nJoyStick=1\n")
 endforeach()
-foreach(_script IN ITEMS session strategy action)
+foreach(_script IN ITEMS session strategy action race)
   play(${_script} "${IS_INPUTS}/${_script}.txt")
   play(${_script}-again "${IS_INPUTS}/${_script}.txt")
   expect_same(${_script} ${_script}-again)
@@ -208,9 +209,11 @@ foreach(_script IN ITEMS session strategy action)
 endforeach()
 expect_read(strategy)
 expect_read(action)
+expect_line(race "note: race: over: course 0: finished, place 1 after ")
 expect_seeded_briefings(session)
 expect_seeded_briefings(strategy)
 expect_seeded_briefings(action)
+expect_seeded_briefings(race)
 
 # ---- the scripts that pin a fault
 file(WRITE "${IS_WORK}/call-in/INSPACE.INI"
@@ -229,6 +232,9 @@ expect_line(new-body "state 2: the ships' lines: .* THE [A-Z]")  # a ship with i
 file(WRITE "${IS_WORK}/half-zoom/INSPACE.INI"
      "[Inner Space]\nFull=1\nMenu=0\nDrive=T\nPath=\nSoundSystem=3\nMusic=1\nThePlayer=PILOT\nSize=0\nSetSize=0\n")
 play(half-zoom "${IS_INPUTS}/half-zoom.txt")
+file(WRITE "${IS_WORK}/race-wide/INSPACE.INI"
+     "[Inner Space]\nFull=1\nMenu=0\nDrive=T\nPath=\nSoundSystem=3\nMusic=1\nThePlayer=PILOT\nSize=0\nSetSize=0\n")
+play(race-wide "${IS_INPUTS}/race-wide.txt")
 play(closed-dialog "${IS_INPUTS}/closed-dialog.txt")
 expect_seed(closed-dialog 3 00002710)  # tick 10000, Options cancelled
 expect_seed(closed-dialog 3 00002ee0)  # tick 12000, Options accepted

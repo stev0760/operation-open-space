@@ -132,9 +132,6 @@ struct EnterHost {
     std::function<int()> rand;          // seg5:0xdc, the game's rand()
     std::function<std::uint32_t()> now;   // GetCurrentTime()
     std::function<std::uint32_t()> tick;  // DGROUP:0x1e50
-    // The accepted Enter's values, before the acceptance: DGROUP:0x38c8, 0x92e8, 0x94e, 0x950,
-    // 0x94a8, 0x94aa and 0x9ea0 for the wave set-up and the briefing.
-    std::function<void(const Handover&)> handover;
 };
 
 }  // namespace is::nav

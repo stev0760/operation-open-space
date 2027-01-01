@@ -170,8 +170,6 @@ public:
     // seg11:0x5ab6(mode, ship): the gun's brake or drift call for a computer ship (flight.h
     // thrust_step(c, 5, ship)).
     virtual void thrust_step(int mode, int ship) { (void)mode, (void)ship; }
-    // seg11:0x5626(j): the race's ricochet; returns at once outside kind-6 waves (M6) [OPEN].
-    virtual void race_ricochet(int j) { (void)j; }
     // seg18:0x49d8(j, n), seg18:0x4dc4(j), seg18:0x3f02(x, y, d): the seg18 mode's (M6) [OPEN].
     virtual void seg18_49d8(int j, int n) { (void)j, (void)n; }
     virtual void seg18_4dc4(int j) { (void)j; }
@@ -254,7 +252,7 @@ std::int16_t shot_hit_test(ShotCtx& c, int j);
 // (DGROUP:0x9130 != 0) leaves lo16(|dword DGROUP:0x88cc|) (claim 39); the port returns 1 there,
 // so the fix runs, until seg18 mode is ported [OPEN M6] [DESIGN ADR 0016 decision 5, Alternatives:
 // the held 1].
-std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kind, std::uint8_t race_over,
+std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kind, std::uint8_t race_phase,
                        std::int16_t inner_demon);
 // seg8:0x6f3c(pool, rec, j, -): slot j against one object [BYTES seg8:0x6f3c-0x7ba3].
 std::int16_t shot_hit_object(ShotCtx& c, int pool, int rec, int j);

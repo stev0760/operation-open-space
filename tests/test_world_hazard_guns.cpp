@@ -104,7 +104,7 @@ struct Rig {
     TestGunHost gh;
     GunWords gw;
     HazardClassTable table{};
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
 
     explicit Rig(int n = 1) {
         host.world = &w;
@@ -447,12 +447,123 @@ TEST_CASE("guns: off screen outside a race a gun neither turns, smokes, fires no
     CHECK(r.host.drawn.empty());
     CHECK(r.host.collided.empty());
     CHECK(draws(before, r.rng) == 0);
-    // In a race the same gun goes on (the race's target and aim are M6 stubs).
+    // In a race the same gun goes on.
     r.w.kind = 6;
     r.pass(0);
     CHECK(r.G(0).frame == 4);
     CHECK(r.host.drawn.size() == 1);
     CHECK(r.host.collided.size() == 1);
+}
+
+TEST_CASE("guns: a course's gun aims at the ship furthest on, however far, and rests once it has finished [BYTES seg12:0x6714-0x6747]") {
+    Rig r(1);
+    r.w.kind = r.g.wave_kind = 6;
+    r.w.race.flags = 8;
+    r.w.race.laps = 5;
+    r.ship(0, 8100, 8000);
+    r.ship(1, 20000, 20000);  // further than the 700 cells of other waves
+    r.w.last_ship = 1;
+    for (int i = 0; i < 2; ++i) r.w.ships[static_cast<std::size_t>(i)].alive = 1;
+    r.w.ships[0].laps = 1, r.w.ships[0].checkpoint = 2;
+    r.w.ships[1].laps = 1, r.w.ships[1].checkpoint = 3;
+    GunHost h;
+    CHECK(h.race_target(r.c, r.w, r.rec(0)) == 0x0e01);
+    r.w.pools.rec(kPoolShips, 1).race_status = kFinished;
+    CHECK(h.race_target(r.c, r.w, r.rec(0)) == -1);  // idle, though the other ship still races
+    r.w.pools.rec(kPoolShips, 0).state = 1, r.w.pools.rec(kPoolShips, 1).state = 1;
+    CHECK(h.race_target(r.c, r.w, r.rec(0)) == -1);
+}
+
+TEST_CASE("guns: a course's gun leads its target within 400 cells, by its weapon's speed [BYTES seg12:0x6902-0x6a5e]") {
+    Rig r(1);
+    r.w.kind = r.g.wave_kind = 6;
+    r.make_gun(0, kDoughnutLauncher, 5000, 5000);
+    ObjectRecord& s = r.ship(0, 6000, 5000);
+    s.extent = 264, s.vx = 0, s.vy = 50;
+    GunHost h;
+    const auto aim = [&](int weapon, int cells, int frame) {
+        r.E(0).weapon() = static_cast<std::int16_t>(weapon);
+        r.E(0).target_cells() = static_cast<std::int16_t>(cells);
+        return h.race_aim(r.c, r.w, r.rec(0), 0, static_cast<std::int16_t>(frame));
+    };
+    // To the middle of the ship: (1132, 132), at 1141. Weapon 11, 58 units: vx = (58·1141)/1132 = 58,
+    // vy = 50 + (132·58)/1141 = 56, heading 6, so one step on from 4.
+    CHECK(aim(11, 400, 4) == 5);
+    CHECK(aim(11, 400, 6) == 6);
+    CHECK(aim(11, 400, 14) == 13);  // 8 steps down
+    CHECK(aim(11, 400, 15) == 0);   // 9 steps: up, over 15
+    CHECK(aim(11, 400, 7) == 6);
+    // Weapon 1, 300 units: vx = 302, vy = 50 + 34 = 84, heading 5; weapon 10, 42: vx = 42, vy = 54, 6; none of the list,
+    // 90: vx = 90, vy = 60, 6; 4, 86: vx = 86, vy = 59, 6.
+    CHECK(aim(1, 100, 4) == 5);
+    CHECK(aim(1, 100, 5) == 5);
+    CHECK(aim(1, 100, 6) == 5);
+    CHECK(aim(10, 100, 6) == 6);
+    CHECK(aim(4, 100, 6) == 6);
+    CHECK(aim(2, 100, 6) == 6);
+    // Each weapon's speed V by a ship that crosses faster, so that the next speed gives another heading: vx =
+    // (V·1141)/1132, vy = the ship's + (132·V)/1141, and 100·vy/vx against the bounds 19, 65, 154 and 500.
+    struct Lead {
+        int across = 0, weapon = 0, heading = 0;
+    };
+    for (const Lead& k : {Lead{127, 1, 5}, Lead{127, 4, 7}, Lead{127, 5, 7}, Lead{127, 2, 6}, Lead{127, 14, 6},  // 300, 86, 86, 90, 90
+                          Lead{100, 11, 7}, Lead{100, 4, 6}, Lead{100, 5, 6},                                   // 58, 86, 86
+                          Lead{210, 10, 8}, Lead{210, 16, 8}, Lead{210, 11, 7}}) {                              // 42, 42, 58
+        CAPTURE(k.across);
+        CAPTURE(k.weapon);
+        s.vy = static_cast<std::int16_t>(k.across);
+        CHECK(aim(k.weapon, 100, k.heading) == k.heading);
+    }
+    s.vy = 50;
+    // Further off it turns to where the ship is: straight to the right, 4.
+    CHECK(aim(11, 401, 4) == 4);
+    CHECK(aim(11, 401, 6) == 5);
+    // The gun's own velocity carried the aim and is put back to rest.
+    CHECK(r.G(0).vx == 0);
+    CHECK(r.G(0).vy == 0);
+    // The ship's middle straight above: the original divides by 0, the gun keeps its heading.
+    s.extent = 272, s.x = 5000 - 136, s.y = 3000;
+    CHECK(aim(11, 100, 9) == 9);
+}
+
+TEST_CASE("guns: a course's gun shoots further at a ship that comes nearer, and not at all while no race runs [BYTES seg12:0x5fd5-0x608c]") {
+    Rig r(1);
+    r.w.kind = r.g.wave_kind = 6;
+    r.target_below(0, 0);
+    ObjectRecord& s = r.ship(0, 9000, 8000);
+    GunHost h;
+    const auto range = [&](int vx, int vy) {
+        s.vx = static_cast<std::int16_t>(vx), s.vy = static_cast<std::int16_t>(vy);
+        return h.race_fire_range(r.c, r.w, r.rec(0));
+    };
+    CHECK(range(0, 0) == 300);
+    CHECK(range(-40, 0) == 360);
+    CHECK(range(40, 0) == 240);
+    CHECK(range(-25, 0) == 337);  // 75/2 = 37
+    CHECK(range(25, 0) == 263);
+    CHECK(range(0, 90) == 300);
+    r.w.race.phase = kRaceNotShown;
+    CHECK(range(-40, 0) == 0);
+    r.w.race.phase = kRaceOver;
+    CHECK(range(-40, 0) == 0);
+}
+
+TEST_CASE("guns: a GUN TURRET's burst asks for no race: it fires in the line-up too [BYTES seg12:0x6223-0x6265]") {
+    Rig r(1);
+    r.w.kind = r.g.wave_kind = 6;
+    r.w.race.phase = kRaceNotShown;
+    r.make_gun(0, kGunTurret, 8000, 8000);
+    r.target_below(0, 150);
+    r.E(0).burst_count() = 5;
+    for (int k = 0; k < 40 && r.gh.shots.size() < 2; ++k) r.pass(0);
+    CHECK(r.gh.shots.size() == 2);
+    CHECK(r.E(0).burst_count() == 3);
+    // Its aimed fire holds: the range is 0.
+    r.w.gun_aim_frame = 0;
+    r.E(0).burst_count() = 0;
+    for (int k = 0; k < 40; ++k) r.pass(0);
+    CHECK(r.gh.shots.size() == 2);
+    CHECK(r.gh.launches.empty());
 }
 
 TEST_CASE("guns: a moving gun brakes and moves one step, a stationary one stays [BYTES seg12:0x578d-0x57b0]") {

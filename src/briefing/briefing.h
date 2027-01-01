@@ -167,6 +167,21 @@ std::string hazard_page_text(Strings& s, const world::HazardClass& row, int weap
 // in ENG_LANG.DLL: empty), any other kind nothing [BYTES seg3:0x1817-0x1899 seg3:0x155c].
 std::string hazard_name(Strings& s, const HazardInputs& hz, int rec);
 
+// ---- a race's course page, phase 2 (docs/re/races.md "The map and the course page")
+
+constexpr int kCoursePageKind = 402;  // the phase + 400, seg17:0x30b0's first argument [BYTES seg17:0x144b-0x1453]
+// The race that the page tells of.
+struct CoursePage {
+    int course = 0;  // DGROUP:0x9322: 0 Lazy Loop, 1 SDi Speedway, 2 Grand Prix
+    int laps = 0;    // DGROUP:0x9ea0
+    int guns = 0;    // DGROUP:0x9ebc + c, the guns of the course
+};
+// seg17:0x7a07-0x7b31, the page of course c: 1600 + 2c "This race course has ..." and 1601 + 2c "... for best results",
+// and for the race's own course 2084 "This is a 5 lap race", what is said of that length, and, where the race has guns
+// (`gun_counts`, DGROUP:0x4ee0 and DGROUP:0x4ee2), 3026 with their number and their classes' names. Each course but the
+// race's has the first two sentences alone; only the help shows those [OPEN M8].
+std::string course_page_text(Strings& s, const CoursePage& page, const HazardInputs& hz, std::array<int, 2> gun_counts);
+
 // seg10:0xa332's %# (seg10:0xa558): n, a space, and string id for n = 1 or id + 10000
 // otherwise [BYTES seg10:0xa558 seg10:0xa573 seg10:0xa5d5 seg10:0xa5e7].
 std::string count_text(Strings& s, int n, int id);
@@ -277,6 +292,9 @@ public:
     virtual void flame(int on, int ship) { (void)on, (void)ship; }
     // DGROUP:0x9134, the World's play mode; a host without a World is in Action mode [DESIGN].
     virtual world::PlayMode play_mode() { return world::PlayMode::kAction; }
+    // seg17:0x14fc: the picture of the race's course with its walls, a square of `side` at (x, y) (hud/course_picture.h
+    // draw_course_page). A host without the picture draws nothing.
+    virtual void course_picture(int x, int y, int side) { (void)x, (void)y, (void)side; }
     // An unimplemented path, once per address is the host's choice.
     virtual void todo(const std::string& what, const char* address) = 0;
     // ENG_LANG.DLL #5000 id; empty when absent.
@@ -533,6 +551,7 @@ struct Setup {
     // The pool-8 words of phases 8 and 9 and of %D type 8 (hazard_inputs); the gates
     // are WaveFlags guns_1 and guns_2.
     HazardInputs hazards;
+    CoursePage race;  // phase 2, in a race
 };
 
 // The briefing: entry drawing, frame and repaint.
@@ -579,6 +598,7 @@ private:
     int phase1(shell::GameState& s, int init);  // seg17:0x600
     int hazards(int i, int init);               // phases 8 and 9: seg17:0x279/0x280, seg17:0x4b9/0x4fa
     std::string hazard_page(int i) const;       // seg17:0x7614(i)
+    std::string generated_page(int kind) const;  // the pages seg17:0x30b0 writes itself
     int slide_in(int init, int kind);           // seg17:0x1b3e
     int race(int init);                         // seg17:0x13ca
     int defenders(int init);                    // seg17:0x193c

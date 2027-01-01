@@ -7,6 +7,7 @@
 #include "world/flight.h"
 #include "world/pilot.h"
 #include "world/record_checks.h"
+#include "world/tank.h"
 #include "world/update.h"
 #include "world/world.h"
 
@@ -18,7 +19,7 @@ namespace {
 // address, the other places stay silent.
 struct PlayerTickLogOnce {
     LogOnce player, ship, object, pool;
-    LogOnce wave_event, duel_tank_respawn, mirror, player_estimate;
+    LogOnce wave_event, mirror, player_estimate;
     LogOnce bidding_report, attitude_change, rivals, defenders_gate_check;
     LogOnce claim_reset, callins, cloak_guess, ship_defenders_tick;
     LogOnce text;
@@ -233,12 +234,7 @@ void player_tick(UpdateCtx& c) {
         if (S.no_turn != 0 && pool14_or_zero(c, i, "seg7:0xe58").vanish_state == 0) S.no_turn = 0;  // [BYTES seg7:0xe61]
     }
     // A kind-7 wave: seg12:0x515e [BYTES seg7:0xe71-0xe78].
-    if (g.wave_kind == 7) {
-        if (links.duel_tank_respawn)
-            links.duel_tank_respawn();
-        else
-            guard_todo(g_log_once.duel_tank_respawn, "the kind-7 respawn (M6)", "seg12:0x515e");
-    }
+    if (g.wave_kind == kDuelWave && w) return_duel_tank(c, *w);
     // Demon's Gate (DGROUP:0x92e8) in a player game (DGROUP:0x95bc != 0): PlayMode = 0; with
     // DGROUP:0x94b2 != 0, the player alone (DGROUP:0x9316 = 0) and frame# > 100 (unsigned), the
     // mirror [BYTES seg7:0xe7d-0xefb]. Without a frame World DGROUP:0x94b2 reads 0 [DESIGN].

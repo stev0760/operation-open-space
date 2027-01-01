@@ -99,7 +99,7 @@ struct Rig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, uh, rng, w.play_mode}, f, view, uh, joy, jb};
+    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, uh, rng, w.play_mode, w.race}, f, view, uh, joy, jb};
     MissileState st;
     Host h;
     MissileCtx c{w, g, st, h, rng};
@@ -782,11 +782,7 @@ TEST_CASE("launched: seg13:0x1fc2 fills a gun slot for an object (claims 30-33) 
     std::int16_t a = 0, b = 0, d = 0;
     CollideCtx x{w, g, cg, ch, view, nullptr, rng, a, b, d};
     ShotState s;
-    class Shots : public ShotHost {
-    public:
-        std::vector<int> races;
-        void race_ricochet(int j) override { races.push_back(j); }
-    } sh;
+    ShotHost sh;
     ShotCtx c{x, s, sh, effect_state(w)};
     place_shot_slots(s);
     g.ship_pool = kPoolShips;
@@ -820,7 +816,6 @@ TEST_CASE("launched: seg13:0x1fc2 fills a gun slot for an object (claims 30-33) 
     CHECK(s.dword(0, shot::kRicoAt) == 0x12345u);
     REQUIRE(ch.sounds.size() == 1);
     CHECK(ch.sounds[0] == 3);  // ONE_SHOT [ORACLE core-0009]
-    CHECK(sh.races.empty());
     // The second shot takes slot 1; then one free slot and no player's slot: no shot.
     object_shot(c, 6, 0);
     CHECK(s.word(1, shot::kAge) == 0);
@@ -836,13 +831,11 @@ TEST_CASE("launched: seg13:0x1fc2 fills a gun slot for an object (claims 30-33) 
     g.detail = 0;
     object_shot(c, 6, 0);
     CHECK(ch.sounds.size() == 3);
-    // A kind-6 wave: 0x24 and seg11:0x5626(j) before the scale.
+    // A kind-6 wave: 0x24 before the scale.
     place_shot_slots(s);
     g.wave_kind = 6;
     object_shot(c, 6, 0);
     CHECK(s.word(0, shot::kLife) == 36);  // 36·1024/1000
-    REQUIRE(sh.races.size() == 1);
-    CHECK(sh.races[0] == 0);
 }
 
 namespace {
@@ -867,7 +860,7 @@ struct CatchScene {
         Blitter* blitter() override { return nullptr; }
         CollideHost& collide_host() override { return collide; }
     } host;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     MissileState st;
     Host h;
     MissileCtx mc{w, g, st, h, rng};

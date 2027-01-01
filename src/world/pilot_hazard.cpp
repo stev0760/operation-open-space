@@ -64,7 +64,7 @@ std::int16_t obstacle_ahead(PilotCtx& c, int pool, int rec) {
         if (!(t < 60)) {
             if (!(cp == 8 && cr < 2 * c.g.gates && t < 120)) continue;
         }
-        if (c.g.wave_kind == 6 && c.g.race_over == 0 && cp == 8) continue;  // [BYTES seg13:0x12a5-0x12b7]
+        if (c.g.wave_kind == kRaceWave && c.w.race.phase == kRaceRuns && cp == 8) continue;  // [BYTES seg13:0x12a5-0x12b7]
         best = t;
         bp_ = cp;
         br = cr;

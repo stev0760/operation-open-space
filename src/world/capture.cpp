@@ -7,6 +7,7 @@
 #include "world/effects.h"
 #include "world/hazard_blocks.h"
 #include "world/pilot.h"
+#include "world/race.h"
 #include "world/relations.h"
 #include "world/ship_react.h"
 
@@ -148,10 +149,10 @@ bool capture_icon(CaptureCtx& c, int ship, std::int16_t pr) {
     O.race_status = 11;
     O.blast_size = static_cast<std::int16_t>(ship);
     rivals(c, pr, ship);  // 2. seg13:0x3008 [BYTES seg13:0x185d]
-    // 3. A race (kind 6) [BYTES seg13:0x1863-0x18a5] (M6)
-    if (g.wave_kind == 6 && c.h.race_winner() != ship) {
+    // 3. A race (kind 6) [BYTES seg13:0x1863-0x18a5]
+    if (g.wave_kind == kRaceWave && race_winner(w) != ship) {
         c.h.crime_report(ship, 8);
-        for (int k = 0; k < 2; ++k) attitude_change(w, attitude_out(c.x), c.h.race_winner(), ship, -50, -80, 1, 2);
+        for (int k = 0; k < 2; ++k) attitude_change(w, attitude_out(c.x), race_winner(w), ship, -50, -80, 1, 2);
     }
     icon_counted(w, rec, 1, g.ship_pool);  // 4. seg7:0x5ae8(rec, 1) [BYTES seg13:0x18ac]
     c.h.dissolve(rec);                     // 5. seg7:0x3a42(rec) [BYTES seg13:0x18b7]

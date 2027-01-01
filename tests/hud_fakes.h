@@ -28,6 +28,8 @@ struct Call {
     int align = 0;
     Colour colour = 0;
     std::string text;
+    bool opaque = false;  // kText on the colour `back`
+    Colour back = 0;
 };
 
 class RecordingCanvas : public Canvas {
@@ -110,6 +112,11 @@ public:
         c.op = Call::kText, c.dst = dst, c.x = x, c.y = y, c.align = static_cast<int>(align);
         c.colour = col, c.text = text;
         calls.push_back(c);
+    }
+    void opaque_text_out(Img dst, int x, int y, Colour col, Colour back, const std::string& text) override {
+        text_out(dst, x, y, kTaLeft, col, text);
+        calls.back().opaque = true;
+        calls.back().back = back;
     }
     void set_view(int x, int y, int w, int h) override {
         Call c;

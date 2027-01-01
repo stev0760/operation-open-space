@@ -5,6 +5,7 @@
 #include "world/hooks.h"
 #include "world/design_words.h"
 #include "world/player_sheet.h"
+#include "world/race_post.h"
 #include "world/shots.h"
 
 #include <windows.h>
@@ -260,11 +261,32 @@ std::unique_ptr<SetupHost> make_host() {
     h->hazard_image = setup_state().on_hazard_image;
     h->hazard_weapon_image = setup_state().on_hazard_weapon;
     h->evict_hazard_images = setup_state().on_hazard_evict;
+    h->music = [](int track, int flag) { g.sound->music(track, flag); };        // seg10:0x7480
+    h->preload_sound = [](int id) { is::sound::play_at(id, 0, 0, 5); };         // seg10:0x754a, mode 5
+    h->race_map = [](World& w) {
+        if (wave_links().race_map) wave_links().race_map(w, false);
+    };
     return h;
 }
 
+// What Enter hands over (nav.md "Values handed to the wave set-up"), into the World.
+void take_handover(World& w, const nav::Handover& v) {
+    w.handover.directory = v.directory;
+    w.handover.demons_gate = static_cast<std::int16_t>(v.demons_gate);
+    w.handover.race = static_cast<std::int16_t>(v.race);
+    w.handover.duel = static_cast<std::int16_t>(v.duel);
+    w.race.difficulty = static_cast<std::int16_t>(v.difficulty);
+    w.race.opponent = static_cast<std::int16_t>(v.opponent);
+    w.race.laps = static_cast<std::int16_t>(v.laps);
+}
+
+// The laps, DGROUP:0x9ea0, are one word of the original, and a race that the generator draws writes it as Enter does:
+// Navigation's copy follows, because an Enter without a choice of laps leaves the word as it stands [BYTES
+// seg9:0x3ae5-0x3afd seg6:0x3426].
+void hand_laps_back(const World& w) { g.nav_parts->state().handover.laps = w.race.laps; }
+
 // The values the set-up reads from the program: the play area, the INI keys and Enter's
-// hand-over (nav.md "Values handed to the wave set-up").
+// hand-over.
 void read_inputs(World& w, bool new_entry) {
     w.W = static_cast<std::int16_t>(g.area.w);
     w.H = static_cast<std::int16_t>(g.area.play_h);
@@ -318,20 +340,16 @@ void read_inputs(World& w, bool new_entry) {
             v.directory = std::string(1, static_cast<char>('C' + w.drive_offset)) + ":\\";
         if (!v.directory.empty() && v.directory.back() != '\\') v.directory += '\\';
     }
-    w.handover.directory = v.directory;
-    w.handover.demons_gate = static_cast<std::int16_t>(v.demons_gate);
-    w.handover.race = static_cast<std::int16_t>(v.race);
-    w.handover.duel = static_cast<std::int16_t>(v.duel);
-    w.handover.difficulty = static_cast<std::int16_t>(v.difficulty);
-    w.handover.opponent = static_cast<std::int16_t>(v.opponent);
-    w.handover.laps = static_cast<std::int16_t>(v.laps);
-    // DGROUP:0x94a2 and DGROUP:0x94b0 are Enter's (seg6:0x36b6): written once per accepted Enter
-    // and kept through both generator runs, the state-1 load and the briefing entry's, and
-    // through the next waves of the directory [BYTES seg6:0x36b6 seg9:0x3214 seg9:0x10d4].
+    // Enter's words are written once per accepted Enter and kept through both generator runs, the
+    // state-1 load's and the briefing entry's, and through the next waves of the directory: a race
+    // that the first run draws (DGROUP:0x94e, 0x94a8, 0x94aa and 0x9ea0) is a race for the second,
+    // and the directory record DGROUP:0x94a2 and its DGROUP:0x94b0 stay [BYTES seg6:0x36b6
+    // seg9:0x3214 seg9:0x10d4 seg9:0x3b12 seg9:0x3db6].
     const nav::Accepted& acc = g.nav->last_accepted();
     if (acc.serial != 0) {
         if (acc.serial != setup_state().enter_serial) {
             setup_state().enter_serial = acc.serial;
+            take_handover(w, v);
             w.added = acc.added ? 1 : 0;
             w.record = static_cast<std::int16_t>(acc.record < 0 ? 0 : acc.record);
         }
@@ -348,6 +366,7 @@ void read_inputs(World& w, bool new_entry) {
             index = static_cast<int>(setup_state().paths.size()) - 1;
         }
         w.record = static_cast<std::int16_t>(index);
+        take_handover(w, v);
     }
     w.dir();
 }
@@ -450,6 +469,7 @@ void state1(shell::GameState&) {
     w.wave = static_cast<std::int16_t>(briefing::wave());
     auto h = make_host();
     state1_load(w, *h);
+    hand_laps_back(w);
     setup_state().loaded = true;
 }
 
@@ -469,6 +489,7 @@ void briefing_entry() {
     const std::int16_t restored = w.restored;  // the placement clears it when it is done
     auto h = make_host();
     enter_briefing(w, *h);
+    hand_laps_back(w);
     bolt_state(w).pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg9:0x5ddc]
     // No object is in the visible list yet, and no entry or vanish effect of the wave before runs on:
     // their table is emptied at the wave's start.
@@ -610,8 +631,7 @@ public:
         g.doors.dialogs->box({"history", g.main, platform::widen(text), L"Inner Space", MB_ICONEXCLAMATION});
     }
     // State 8: WaveEndHost's default calls hall_entry_slot(), which src/hall/hooks.cpp fills.
-    void race_credit() override { todo_once("the race credit", "seg9:0x6be3"); }
-    void race_refuel() override { refuel_all(current()); }  // seg9:0x6db0 (roster.h) [BYTES seg9:0x6cf6]
+    void post_race_records() override { post_race_at_wave_end(current(), program_race_records()); }  // race_post.h
     // seg7:0x5fa-0x608: state 6, DGROUP:0x914a = 0, seg16:0xcfe(1) (visit.h visit_links().enter,
     // bound by src/hud).
     void ambulance_enter() override {

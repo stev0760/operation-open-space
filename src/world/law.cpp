@@ -82,7 +82,7 @@ void crime_report(LawCtx& c, int s, int code) {
     // [bp-0xe] = 1 at seg13:0xb700 and 0 for a team-7 ship in `state` 0 at seg13:0xb847 has no
     // reader, nor has the distance [bp-0xa] [BYTES seg13:0xb700 seg13:0xb847 seg13:0xb8ad]; the
     // port keeps neither.
-    if (w.kind == 7) return;                        // a duel [BYTES seg13:0xb705-0xb70a]
+    if (w.kind == kDuelWave) return;                        // a duel [BYTES seg13:0xb705-0xb70a]
     if (code == 5 && c.current_crime == 5) return;  // crime 5 while 5 is acted on [BYTES seg13:0xb72d-0xb734]
     bool written = false;
     const std::int16_t m = crime_message(code, written);  // [bp-0xc]

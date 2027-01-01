@@ -19,6 +19,7 @@
 #include "debug/record.h"
 #include "debug/wave_asides.h"
 #include "doctest.h"
+#include "driver_game.h"
 #include "nav/files.h"
 #include "nav/tree.h"
 #include "shell/game_state.h"
@@ -26,99 +27,14 @@
 #include "world/world.h"
 
 using namespace is::debug;
+using namespace is::test;
 namespace nav = is::nav;
 namespace shell = is::shell;
 namespace world = is::world;
 
 namespace {
 
-constexpr std::uint32_t kStepMs = 50;
 constexpr int kDefendersPool = 2;
-
-// A wave with two ships, the player's first, two icons and one gate.
-void furnish(world::World& w) {
-    const auto fill = [&](int pool, std::int16_t n) {
-        w.pools.resize(pool, n);
-        w.pools.set_in_use(pool, n);
-    };
-    fill(world::kPoolIcons, 2);
-    fill(world::kPoolGateCentres, 2);
-    fill(world::kPoolShips, 2);
-    w.last_ship = 1;
-    w.gates = 1;
-    w.amb_state = 10;
-    w.play_mode = world::PlayMode::kCommand;
-    for (int i = 0; i <= w.last_ship; ++i) {
-        world::ShipRecord& s = w.ship(i);
-        s.alive = 1;
-        s.fuel = 1000;
-        s.engine_health = s.thruster_health = 100;
-    }
-}
-
-// Shows a driver the same view again and again, the clock and the wave's seconds moving on, as a game
-// that never answers. The joystick's events are told of only where the view has one.
-class Standstill {
-public:
-    Standstill(std::uint32_t seed, StateView view, const char* driver = "strategy")
-        : driver_(make_driver(driver, seed)), view_(std::move(view)) {}
-
-    StateView& view() { return view_; }
-    // The wave's seconds stand from now on, as in a game that is stuck.
-    void freeze() { frozen_ = true; }
-    // What the driver says in `ms` of the clock.
-    std::vector<Event> pass(std::uint32_t ms) {
-        std::vector<Event> all;
-        for (const std::uint32_t end = view_.tick + ms; view_.tick != end; view_.tick += kStepMs) {
-            std::vector<Event> said;
-            driver_->step(view_, said);
-            for (const Event& e : said) CHECK(static_cast<std::int32_t>(e.at - view_.tick) > 0);
-            for (Event& e : said)
-                if (!std::holds_alternative<JoystickEvent>(e.what) || view_.joystick) all.push_back(std::move(e));
-            passed_ += kStepMs;
-            if (view_.state == shell::kWave && !frozen_ && passed_ % 1000 == 0) ++view_.seconds;
-        }
-        return all;
-    }
-
-private:
-    std::unique_ptr<Driver> driver_;
-    StateView view_;
-    std::uint32_t passed_ = 0;
-    bool frozen_ = false;
-};
-
-std::vector<std::string> lines_of(const std::vector<Event>& events) {
-    std::vector<std::string> lines;
-    for (const Event& e : events) lines.push_back(to_line(e, e.at));
-    return lines;
-}
-
-// The events that hold `piece`.
-std::vector<Event> with(const std::vector<Event>& events, const std::string& piece) {
-    std::vector<Event> some;
-    for (const Event& e : events)
-        if ((to_line(e, e.at) + " ").find(" " + piece + " ") != std::string::npos) some.push_back(e);
-    return some;
-}
-std::size_t count(const std::vector<Event>& events, const std::string& piece) { return with(events, piece).size(); }
-
-StateView on_screen(int state) {
-    StateView v;
-    v.tick = 5000;
-    v.state = state;
-    v.playing = true;
-    return v;
-}
-
-StateView in_wave(const world::World& w) {
-    StateView v = on_screen(shell::kWave);
-    v.world = &w;
-    v.wave = 1;
-    v.seconds = 2;
-    v.icons = 2;
-    return v;
-}
 
 }  // namespace
 
@@ -342,20 +258,6 @@ TEST_CASE("strategy driver: the Esc that drops a game waits for the wave's third
     CHECK(dropped > 20);
 }
 
-TEST_CASE("strategy driver: a race is flown by hand and left by Esc") {
-    const auto w = std::make_unique<world::World>();
-    furnish(*w);
-    w->kind = world::kRaceWave;
-    w->play_mode = world::PlayMode::kAction;
-    Standstill game(4, in_wave(*w));
-    const std::vector<Event> flight = game.pass(20'000);
-    CHECK(count(flight, "key down up") > 5);
-    CHECK(count(flight, "key down f12") == 0);
-    CHECK(count(flight, "key down esc") == 0);
-    game.view().seconds = 1000;
-    CHECK(count(game.pass(1000), "key down esc") == 1);
-}
-
 TEST_CASE("strategy driver: low fuel sends for the tank, a wreck for the ambulance when it can pay") {
     const auto w = std::make_unique<world::World>();
     furnish(*w);
@@ -449,68 +351,6 @@ TEST_CASE("game drivers: no World is read past its records") {
 // ---- the wave by the ship's own controls
 
 namespace {
-
-// A wave whose one ship turns and moves by the keys that a driver holds down, or by its stick: the
-// driver's course is its own work, and the World here is this small one.
-class Flight {
-public:
-    Flight(std::uint32_t seed, world::World& w, bool stick) : driver_(make_driver("action", seed)), w_(w), view_(in_wave(w)) {
-        view_.joystick = stick;
-        view_.seconds = 1;
-    }
-    StateView& view() { return view_; }
-    const std::vector<Event>& said() const { return said_; }
-    // Flies until the ship is within `reach` of the object, `ms` at most. Whether it came there.
-    bool reaches(const world::ObjectRecord& goal, int reach, std::uint32_t ms) {
-        for (std::uint32_t passed = 0; passed < ms; passed += kFrameMs, view_.tick += kFrameMs) {
-            step();
-            const world::ObjectRecord& own = w_.pools.rec(world::kPoolShips, 0);
-            if (std::abs(own.x - goal.x) < reach && std::abs(own.y - goal.y) < reach) return true;
-        }
-        return false;
-    }
-
-private:
-    static constexpr std::uint32_t kFrameMs = 28;
-    static constexpr int kTopSpeed = 60;
-
-    void step() {
-        std::vector<Event> now;
-        driver_->step(view_, now);
-        said_.insert(said_.end(), now.begin(), now.end());
-        for (const Event& e : now) {
-            if (const auto* const key = std::get_if<KeyEvent>(&e.what)) down_[key->vk & 0xffu] = key->down;
-            if (const auto* const joystick = std::get_if<JoystickEvent>(&e.what)) stick_ = joystick->reading;
-        }
-        world::ObjectRecord& own = w_.pools.rec(world::kPoolShips, 0);
-        const auto turned = [&](int by) { own.frame = static_cast<std::int16_t>((own.frame + by) & 15); };
-        if (++frames_ % 2 == 0 && down_[world::kVkLeft]) turned(-1);
-        if (frames_ % 2 == 0 && down_[world::kVkRight]) turned(1);
-        bool thrust = down_[world::kVkUp];
-        if (view_.joystick && stick_) {
-            // The table DGROUP:0x1018 of docs/re/world.md "Joystick", row by row.
-            constexpr std::array<int, 25> kHeadings = {14, 15, 0, 1, 2, 13, -1, -1, -1, 3, 12, -1, -1, -1, 4, 11, -1, -1, -1, 5, 10, 9, 8, 7, 6};
-            const int to = kHeadings[stick_->y / 0x3444 * 5 + stick_->x / 0x3444];
-            thrust = to == own.frame;
-            if (frames_ % 2 == 0 && to >= 0 && !thrust) turned(((to - own.frame) & 15) <= 8 ? 1 : -1);
-        }
-        const auto moved = [&](std::int16_t& at, std::int16_t& speed, int push) {
-            speed = static_cast<std::int16_t>(std::clamp(speed + (thrust ? push / 4 : 0), -kTopSpeed, kTopSpeed));
-            at = static_cast<std::int16_t>((at + speed + world::kWorldUnits) % world::kWorldUnits);
-        };
-        moved(own.x, own.vx, world::heading_dx(own.frame));
-        moved(own.y, own.vy, world::heading_dy(own.frame));
-        if (frames_ % 36 == 0) ++view_.seconds;
-    }
-
-    std::unique_ptr<Driver> driver_;
-    world::World& w_;
-    StateView view_;
-    std::vector<Event> said_;
-    std::array<bool, 256> down_{};
-    std::optional<is::JoystickReading> stick_;
-    std::uint32_t frames_ = 0;
-};
 
 // One ship, the player's, and one icon at a place.
 void furnish_for_flight(world::World& w, int x, int y) {

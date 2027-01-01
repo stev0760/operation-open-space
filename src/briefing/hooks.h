@@ -19,10 +19,6 @@ namespace is::briefing {
 // DGROUP:0x38c8: the directory the next wave enters, as the original writes it ("D:\GAMES\",
 // cp1252, with a trailing backslash). Empty clears the selection.
 void set_selection(const std::string& dos_path);
-// DGROUP:0x92e8 (Demon's Gate), DGROUP:0x94e (race) and DGROUP:0x950 (duel) as the Navigation
-// window's Enter left them (src/nav/enter.h Handover); the briefing entry picks its text by
-// them (text_resource, seg9:0x5ee7-0x5f46). All 0 for an ordinary directory.
-void set_handover(int demons_gate, int race, int duel);
 // DGROUP:0x91f8 before the next briefing entry (0 for a new game).
 void set_wave(int wave);
 int wave();
@@ -52,13 +48,15 @@ struct Program {
     std::unique_ptr<Briefing> briefing;
     std::unique_ptr<Debriefing> debriefing;  // state 2
     std::string selection;  // DGROUP:0x38c8 as the game-start flow set it (set_selection)
-    WaveFlags handover;     // DGROUP:0x92e8, 0x94e, 0x950 as Navigation's Enter set them
     bool handoff = false;   // state 3 is live: the next state-1 entry is seg9:0x60bc
     int logged_phase = -1;  // the phase of the log's last line
     HighScoreLinks high_scores;     // high_score_links()
     // seg3:0x1542(caps, pool, rec, buf, mode), an object's name with its article, for the debriefing's lines
     // about ships; src/hud fills it (hud/watch.h program_object_name). Empty: the ships have no names.
     std::function<std::string(int caps, int pool, int rec, int mode)> object_name;
+    // seg17:0x14fc, the picture of a race's course at (x, y), a square of `side`; src/hud fills it
+    // (hud/course_picture.h). Empty: the page has no picture.
+    std::function<void(int x, int y, int side)> course_picture;
     bool test_start_asked = false;  // IS_TEST_BRIEFING has requested its state 1
 };
 

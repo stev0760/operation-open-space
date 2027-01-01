@@ -17,6 +17,7 @@
 #include "briefing/briefing.h"
 #include "briefing/lang_format.h"
 #include "shell/game_state.h"
+#include "world/race_post.h"
 
 namespace is::world {
 class World;
@@ -65,6 +66,31 @@ struct DebriefRelations {
     std::array<std::string, 8> names{};   // seg13:0x218a(t), INI [Teams] Team<t + 1>
 };
 
+// A ship of a race on the page, one of those that set out.
+struct DebriefRacer {
+    std::string name;            // seg3:0x1542(0, 14, i, ..., 0): the design's name without an article
+    bool enforcer = false;       // its design's team is 7
+    std::uint8_t status = 0;     // the object's `race_status` (world/race_state.h)
+    std::uint32_t start = 0;     // RaceState::start: its time when it has finished, else the gun's frame
+    std::uint32_t best_lap = 0;  // RaceState::best_lap
+};
+// What the race block reads (seg9:0x71d3-0x7db5).
+struct DebriefRace {
+    int laps = 0;                      // DGROUP:0x9ea0
+    std::uint32_t frames = 0;          // DGROUP:0x1e68 at the wave's end
+    std::vector<DebriefRacer> racers;  // 0 ... world::last_racer
+    world::RacePosting records;
+};
+// What the duel block reads (seg9:0x7e17-0x7fa0).
+struct DebriefDuel {
+    int opponents = 0;            // DGROUP:0x9316
+    int hits = 0;                 // the player's shots that hit, DGROUP:0x9680
+    std::int32_t damage = 0;      // and what they did, DGROUP:0x8e00
+    int hits_taken = 0;           // DGROUP:0x9682
+    std::int32_t damage_taken = 0;  // DGROUP:0x8e04
+    int engine = 0;               // the player's word +0x26, the state of his engine
+};
+
 // The values seg9:0x6fee reads.
 struct DebriefInputs {
     int kind = 0;                 // DGROUP:0x9320 (6 race, 7 duel)
@@ -86,6 +112,8 @@ struct DebriefInputs {
     std::string dodge_name;       // seg3:0x1542(1, 14, seg14:0x4520(DGROUP:0x93b6, DGROUP:0x9316), ..., 1)
     // The team paragraph (relations_paragraph); the default holds no team, which gives 789.
     DebriefRelations relations;
+    DebriefRace race_result;  // in a race (debrief_race)
+    DebriefDuel duel;         // in a duel
 };
 
 // The names the page asks the program for.
@@ -100,6 +128,9 @@ struct DebriefNames {
 // wave_into_directory), which writes what the ships remember. Without `object` the ships have no
 // names.
 DebriefInputs debrief_inputs(const world::World& w, const DebriefNames& names);
+// The race of the page: what the racers did, and the records as world::post_race found and left them, which the original
+// posts while it writes the page.
+DebriefRace debrief_race(const world::World& w, const DebriefNames& names, const world::RacePosting& records);
 // Whether string 3013 stands on the page: some ship 0 ... DGROUP:0x9316 is of team 7 and its pool-14 word
 // `state` is not 100 (no test of `alive`), and one of team 7's three killer slots names the player in
 // this wave [BYTES seg9:0x7ffd-0x8070]. A dead Enforcer fills a slot only when its byte +0xee +
@@ -145,8 +176,7 @@ struct DebriefPage {
     std::string text() const;
 };
 // seg9:0x6fee. A race (kind 6) has no line after the directory's but its own block, and a duel (kind 7)
-// none after the play time's: neither block is ported [OPEN M6] [BYTES seg9:0x71d8 seg9:0x7db5
-// seg9:0x7e13 seg9:0x7fa0]. `rand` is rand(), drawn once per dead ship that killed itself
+// none after the play time's but its own [BYTES seg9:0x71d8 seg9:0x7db5 seg9:0x7e13 seg9:0x7fa0]. `rand` is rand(), drawn once per dead ship that killed itself
 // (seg9:0x81c4). `phase` is DGROUP:0x93aa for %N.
 DebriefPage debrief_page(const DebriefInputs& in, const LangLookup& lang, int phase,
                          const std::function<int()>& rand);

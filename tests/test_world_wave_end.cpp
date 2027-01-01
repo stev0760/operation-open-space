@@ -4,6 +4,7 @@
 // wave_end.h).
 #include "doctest.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -428,6 +429,24 @@ TEST_CASE("seg9:0x2e64: the wave end puts out the flame of every ship, with a ro
     CHECK(host.out.empty());
 }
 
+TEST_CASE("seg9:0x2872: the end of a wave posts the race's times first, the load's call for wave 0 none [BYTES seg9:0x2872-0x29c5 seg9:0x2aee]") {
+    struct PostHost : EndHost {
+        void post_race_records() override { calls.push_back("race"); }
+        void meal_check() override { calls.push_back("meal"); }
+    } host;
+    EndFixture f;
+    WaveEndCtx c{f.w, f.s, host, nullptr};
+    wave_into_directory(c);
+    REQUIRE(host.calls.size() >= 2);
+    CHECK(host.calls[0] == "race");
+    CHECK(host.calls[1] == "meal");
+    CHECK(std::count(host.calls.begin(), host.calls.end(), "race") == 1);
+    host.calls.clear();
+    f.w.wave = 0;
+    wave_into_directory(c);
+    CHECK(host.calls.empty());
+}
+
 TEST_CASE("seg9:0x2b5d: the wave end writes the damaged ship into the roster [ORACLE core-0001 core-0003]") {
     // The user's bug: wave 2 came back with full systems, ammo and fuel. The wave end
     // must run roster_from_ship for the ship.
@@ -445,4 +464,42 @@ TEST_CASE("seg9:0x2b5d: the wave end writes the damaged ship into the roster [OR
     CHECK(r.systems[3] == 1);
     CHECK(r.fuel40 == 30);
     CHECK(f.host.calls.back() == "lastgame");  // seg9:0x31f0's seg6:0x885c(0, 0)
+}
+
+TEST_CASE("seg9:0x6bc2: the end of a race gives a computer winner the icons, fills the tanks and drops the passages [BYTES seg9:0x6be3-0x6c59 seg9:0x6cee-0x6d1b]") {
+    EndFixture f;
+    World& w = f.w;
+    w.kind = kRaceWave;
+    w.last_ship = 1;
+    w.pools.set_in_use(kPoolIcons, 3);
+    w.ships[0].goal_pool = kPoolGateCentres;
+    w.ships[1].roster_index = -1;
+    w.ships[1].design_index = 1;
+    w.ships[1].goal_pool = kPoolIcons;
+    w.design_ratings[0].tank = 1320;
+    w.design_ratings[1].tank = 840;
+    w.ships[0].fuel = 1190;
+    w.race.laps = 5;
+    w.race.flags = 8;
+    w.race.make_passages();
+    w.race.set_passage(0, 0, 0, 500);
+    w.wave_end_due = 10000;
+    CHECK(wave_deadlines(f.c) == DeadlineResult::kEndPass);
+    CHECK(w.ships[1].captured == 3);
+    CHECK(w.ships[1].resources == 300);
+    CHECK(w.ships[0].captured == 0);
+    CHECK(w.ships[0].fuel == 1320);
+    CHECK(w.ships[1].fuel == 840);
+    CHECK(w.race.passages.empty());
+    // In any other wave nothing of it happens.
+    EndFixture other;
+    other.w.last_ship = 1;
+    other.w.pools.set_in_use(kPoolIcons, 3);
+    other.w.ships[1].roster_index = -1;
+    other.w.ships[0].fuel = 1190;
+    other.w.design_ratings[0].tank = 1320;
+    other.w.wave_end_due = 10000;
+    CHECK(wave_deadlines(other.c) == DeadlineResult::kEndPass);
+    CHECK(other.w.ships[1].captured == 0);
+    CHECK(other.w.ships[0].fuel == 1190);
 }

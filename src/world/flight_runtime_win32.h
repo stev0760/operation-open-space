@@ -225,6 +225,17 @@ public:
     // seg10:0x7f88 at seg7:0xb7a while DGROUP:0x103c != 0 (world/rescale.h size_reread, the
     // program's RescaleHost).
     void size_reread() override;
+    // ---- A race (races.md): the display, the map, the watch and the music
+    void race_display_tick() override {  // seg11:0x4108
+        if (frame_ctx && world && wave_links().race_display_tick) wave_links().race_display_tick(*frame_ctx, *world);
+    }
+    void race_map(bool lined) override {  // seg11:0x488c
+        if (world && wave_links().race_map) wave_links().race_map(*world, lined);
+    }
+    void competitor_entered() override {  // seg13:0x563c(0, 0)
+        if (wave_links().competitor_entered) wave_links().competitor_entered();
+    }
+    void music(int track, int flag) override { is::sound::music(track, flag); }  // seg10:0x7480
     // seg13:0xb93a(), the warrant, every dword frame# % 300 = 0 (law.h warrant_check) [BYTES
     // seg7:0xd60-0xd78 seg13:0xb93a-0xba03].
     void warrant_check() override;
@@ -255,6 +266,9 @@ public:
         if (rt_world()) ::is::world::recount_in_use(rt_world()->pools, pool);
     }
     void flame_off(int ship) override;
+    void course_gun_gone(int rec) override {  // seg10:0x8b1c
+        if (rt_world() && wave_links().course_gun_gone) wave_links().course_gun_gone(*rt_world(), rec);
+    }
     void erase(int x, int y, int w, int h) override { erase_window(u->blitter(), x, y, w, h); }
     // seg13:0xb6f2(ship, crime), the crime report (law.h) at every crime site (collide.cpp,
     // shots.cpp, icon_effects.cpp, capture.cpp, ship_react.cpp) [BYTES seg13:0xb6f2-0xb939].

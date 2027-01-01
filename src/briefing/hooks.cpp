@@ -36,6 +36,7 @@
 #include "gfx/gfx_win32.h"
 #include "world/flight_hooks.h"
 #include "world/hooks.h"
+#include "world/race.h"
 #include "world/viruses.h"
 
 namespace is::briefing {
@@ -54,6 +55,9 @@ public:
     void sound_at(int id, int x, int y, int mode) override { is::sound::play_at(id, x, y, mode); }
     // seg11:0xb09c(on, ship) of phase 11 on the program's World (src/world/hooks.h).
     void flame(int on, int ship) override { world::briefing_flame(world::current(), on, ship); }
+    void course_picture(int x, int y, int side) override {
+        if (g.briefing->course_picture) g.briefing->course_picture(x, y, side);
+    }
     // The briefing entry and the wave end's clamp (seg7:0x6e4) have written the word before the
     // two screens read it.
     world::PlayMode play_mode() override { return world::current().play_mode; }
@@ -165,9 +169,11 @@ Setup make_setup() {
     // DGROUP:0x90f8: the DEMO and PLAY command lines are not ported yet (0x9f0, 0x9fa).
     st.command_line = 0;
     st.directory = g.briefing->selection.empty() ? drive_root() : g.briefing->selection;
-    st.flags.demons_gate = g.briefing->handover.demons_gate;  // Navigation's Enter (src/nav/enter.h)
-    st.flags.race = g.briefing->handover.race;
-    st.flags.duel = g.briefing->handover.duel;
+    // DGROUP:0x92e8, 0x94e and 0x950 as the entry's load has left them: the generator can have drawn a race where
+    // Navigation's Enter had none [BYTES seg9:0x3b12 seg9:0x5ee7-0x5f46].
+    st.flags.demons_gate = world::current().handover.demons_gate;
+    st.flags.race = world::current().handover.race;
+    st.flags.duel = world::current().handover.duel;
     // The icon records DGROUP:0x57b4 + 0x23k of the wave set-up (src/world/setup.h) that ran
     // just before: DGROUP:0x91fe records, word +0x18 of each pool-0 record, the found names.
     const world::World& w = world::current();
@@ -185,6 +191,7 @@ Setup make_setup() {
     st.flags.guns_1 = w.gun_counts[0];
     st.flags.guns_2 = w.gun_counts[1];
     st.hazards = hazard_inputs(w);
+    st.race = {w.race.course, w.race.laps, world::race_course(w.race.course).guns};
     st.icons = w.icons_c;
     for (int k = 0; k < st.icons && k < world::kIconRecords; ++k) {
         st.gone.push_back(w.pools.records(world::kPoolIcons) > k &&
@@ -339,11 +346,6 @@ void enter_wave(shell::GameState&) {
 }  // namespace
 
 void set_selection(const std::string& dos_path) { g.briefing->selection = dos_path; }
-void set_handover(int demons_gate, int race, int duel) {
-    g.briefing->handover.demons_gate = demons_gate;
-    g.briefing->handover.race = race;
-    g.briefing->handover.duel = duel;
-}
 void set_wave(int wave) {
     if (g.briefing->briefing) g.briefing->briefing->set_wave(wave);
 }
@@ -364,8 +366,11 @@ void start_debriefing(world::World& w) {
     if (!g.briefing->object_name) todo_once("the names of the debriefing's ships", "seg3:0x1542");
     // INI ThePlayer, as the state-1 set-up reads it [BYTES seg10:0x8c].
     const DebriefNames names{g.briefing->object_name, app::ini_team_name, app::ini_pilot()};
+    DebriefInputs inputs = debrief_inputs(w, names);
+    if (w.kind == world::kRaceWave)
+        inputs.race_result = debrief_race(w, names, world::post_race(w, world::program_race_records()));
     const DebriefPage page = debrief_page(
-        debrief_inputs(w, names), [](int id) { return g.briefing->host->lang(id); }, shell::kBriefingLastPhase,
+        inputs, [](int id) { return g.briefing->host->lang(id); }, shell::kBriefingLastPhase,
         [] { return g.rng.rand(); });
     const std::string text = page.text();
     g.briefing->debriefing->start(st, text);
@@ -468,16 +473,17 @@ void install_briefing_hooks(App& app) {
     h.route_input = [prev_route](shell::GameState& s, const shell::Input& in) {
         if (s.state() == shell::kWave && in.msg == shell::kWmKeyUp) {
             const world::World& w = world::current();
-            // DGROUP:0x38c9 is not in the port (the race's, M6): 0 [DESIGN].
-            switch (world::key_up_exit(static_cast<std::uint16_t>(in.wparam), w.player_game, w.kind,
-                                       world::flight_globals().race_over, static_cast<std::uint8_t>(w.race_started), 0,
-                                       w.seconds)) {
+            // DGROUP:0x38c9, the path's second character, ':' for a directory of a disk.
+            const std::string& path = w.handover.directory;
+            const std::uint8_t second = path.size() > 1 ? static_cast<std::uint8_t>(path[1]) : std::uint8_t{0};
+            switch (world::key_up_exit(static_cast<std::uint16_t>(in.wparam), w.player_game, w.kind, w.race.phase,
+                                       w.race.started, second, w.seconds)) {
             case world::KeyUpExit::kAbort:
                 log("state 1: ESC posts 0x991");
                 if (!post(kMsgAbort)) log("state 1: the 0x991 post failed");
                 return;
             case world::KeyUpExit::kHeld: return;
-            case world::KeyUpExit::kRaceEnd: todo_once("the race's ESC end", "seg11:0x6bb7"); return;
+            case world::KeyUpExit::kRaceEnd: world::with_frame_ctx(world::end_race_by_key); return;
             case world::KeyUpExit::kGameOver:
                 // DGROUP:0x13de = 1, DGROUP:0x968e = 0, then seg9:0xd6c, which finds the request
                 // pending [BYTES seg11:0x6c5b-0x6c67].

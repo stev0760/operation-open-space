@@ -26,6 +26,7 @@
 #include "nav/nav_win32.h"
 #include "platform/handles_win32.h"
 #include "platform/text_win32.h"
+#include "platform/whole_file_win32.h"
 #include "settings/settings.h"
 #include "world/cheats.h"
 #include "world/flight_hooks.h"
@@ -47,49 +48,19 @@ std::filesystem::path local(const std::string& rel) { return g.local_path / std:
 class Win32SaveHost final : public save::SaveHost {
 public:
     std::optional<std::vector<std::uint8_t>> read(const std::string& path, std::size_t max) override {
-        const auto p = local(path);
-        const platform::UniqueKernelHandle f(CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                                                         OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr));
-        if (!f) return std::nullopt;
-        std::vector<std::uint8_t> out;
-        std::uint8_t buf[0x4000] = {};
-        while (out.size() < max) {
-            const DWORD want = static_cast<DWORD>(std::min<std::size_t>(sizeof buf, max - out.size()));
-            DWORD got = 0;
-            if (!ReadFile(f.get(), buf, want, &got, nullptr) || got == 0) break;
-            out.insert(out.end(), buf, buf + got);
-        }
-        return out;  // the file closed here
+        return platform::read_whole_file(local(path), max);
     }
     bool write_atomic(const std::string& path, const std::vector<std::uint8_t>& bytes) override {
-        // ADR 0014 decision 1 and 9 [DESIGN]: a temporary file beside the target, MoveFileExW
-        // over it; every failure path closes the file and removes the temporary.
+        // Over a temporary file beside the target [DESIGN ADR 0014 decisions 1 and 9].
         const auto target = local(path);
         std::error_code ec;
         // The target directory created when missing [DESIGN ADR 0014 decision 11].
         if (std::filesystem::create_directories(target.parent_path(), ec))
             g.dialogs->save_todos("the save directory created, where OpenFile OF_CREATE fails", "seg6:0x885c");
-        const std::filesystem::path tmp = target.wstring() + L".tmp";
-        platform::UniqueKernelHandle f(
-            CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
-        if (!f) {
-            app::log("save: " + fmt::path_utf8(tmp) + " does not open for writing");
-            return false;
-        }
-        DWORD put = 0;
-        const bool wrote = bytes.empty() ||
-                           (WriteFile(f.get(), bytes.data(), static_cast<DWORD>(bytes.size()), &put, nullptr) &&
-                            put == bytes.size());
-        const bool flushed = wrote && FlushFileBuffers(f.get());
-        // Closed here, before the move or the delete of the same file (opened with no sharing).
-        f.reset();
-        if (!flushed || !MoveFileExW(tmp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-            app::log("save: the write of " + fmt::path_utf8(target) + " failed (" + std::to_string(GetLastError()) +
-                     "), the old file kept");
-            DeleteFileW(tmp.c_str());
-            return false;
-        }
-        return true;
+        const DWORD error = platform::replace_whole_file(target, bytes);
+        if (error == ERROR_SUCCESS) return true;
+        app::log("save: the write of " + fmt::path_utf8(target) + " failed (" + std::to_string(error) + "), the old file kept");
+        return false;
     }
     bool remove(const std::string& path) override { return DeleteFileW(local(path).c_str()) != 0; }
     std::vector<std::string> find(const std::string& dir, const std::string& pattern) override {

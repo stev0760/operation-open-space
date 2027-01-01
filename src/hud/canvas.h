@@ -173,6 +173,10 @@ public:
     // TextOut with font DGROUP:0x90fe, TRANSPARENT, the alignment and the text colour.
     virtual void text_out(Img dst, int x, int y, unsigned align, Colour c,
                           const std::string& text) = 0;
+    // The same at TA_LEFT with SetBkMode(OPAQUE) and SetBkColor(back): the text's cells lie on `back`. A canvas without the
+    // call draws nothing (the default).
+    virtual void opaque_text_out(Img /*dst*/, int /*x*/, int /*y*/, Colour /*c*/, Colour /*back*/,
+                                 const std::string& /*text*/) {}
     // A canvas without the call draws nothing (the default).
     virtual void clipped_text(Img /*dst*/, const ClippedText& /*t*/) {}
 

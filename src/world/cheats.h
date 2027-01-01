@@ -7,8 +7,8 @@
 // bytes make; the routines of other parts (the call-in, the crime routine, the weapon loader, the
 // race finish) go through CheatHost, whose defaults do nothing.
 //
-// '1' calls the race finish seg4:0x2da2 as a logged host call (races are not
-// ported); '5' sets what the bytes set and no more (Demon's Gate is not ported).
+// '1' is the player's finish in a race, whatever his laps (race.h finish_player); '5' sets what
+// the bytes set and no more (Demon's Gate is not ported).
 // Portable, no Win32.
 #pragma once
 
@@ -50,8 +50,7 @@ public:
     virtual void sound(int id, int pool, int rec, int mode) { (void)id, (void)pool, (void)rec, (void)mode; }  // seg10:0x754a
     // seg3:0x6ec(recipient, pool, rec, code), the message dispatcher.
     virtual void message(int recipient, int pool, int rec, int code) { (void)recipient, (void)pool, (void)rec, (void)code; }
-    // seg4:0x2da2(), the race finish (the race bonus to the score and the rating, the place
-    // sounds, the finish clock): races are not ported, the default logs once.
+    // seg4:0x2da2(), the player's finish in a race (race.h finish_player).
     virtual void race_finish() {}
     // seg13:0xb6f2(ship, code), the crime routine (law.h); DGROUP:0x104a is set before the call.
     virtual void crime(int ship, int code) { (void)ship, (void)code; }

@@ -462,7 +462,7 @@ TEST_CASE("two Worlds: a frame draws with the brushes of its host's World, with 
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{a.pools, a.ships, g, keys, host, rng, a.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{a.pools, a.ships, g, keys, host, rng, a.play_mode, a.race}, f, view, host, joy, jb};
     const auto burst_brushes = [&] {
         g.detail = 3;
         g.burst_count = 20;

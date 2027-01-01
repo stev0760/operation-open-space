@@ -3,6 +3,7 @@
 // captures of core-0002 and the listings' arithmetic (work/analysis/m4/s2-capture.md with
 // s2-capture-verify.md).
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -15,6 +16,7 @@
 #include "world/effects.h"
 #include "world/hazard_blocks.h"
 #include "world/icon_mover.h"
+#include "world/race.h"
 #include "world/update.h"
 
 using namespace is::world;
@@ -81,7 +83,7 @@ struct Rig {
     NullFlightHost fh;
     RecCaptureHost cap;
     CollideCtx x{w, g, cg, ch, view, nullptr, rng, a, b, h};
-    FlightCtx f{w.pools, w.ships, g, keys, fh, rng, w.play_mode};
+    FlightCtx f{w.pools, w.ships, g, keys, fh, rng, w.play_mode, w.race};
     CaptureCtx c{x, f, cap};
 
     Rig() {
@@ -161,37 +163,45 @@ TEST_CASE("capture: core-0002's four captures [ORACLE core-0002]") {
     }
 }
 
-TEST_CASE("capture: a race's winner seg4:0x8d3a reads ship 0 while races are out [DESIGN ADR 0016 decision 1]") {
-    // The scan finds no finished ship (no port writer stores +0x51 = 2), so [bp-0xa] reads 0:
-    // ship 0's capture is no crime, another ship's is crime 8 [BYTES seg13:0x1863-0x18a5].
+TEST_CASE("capture: an icon taken in a race by another ship than its winner is crime 8 [BYTES seg13:0x1863-0x18a5]") {
     class RaceHost : public RecCaptureHost {
     public:
         std::vector<std::pair<int, int>> crimes;
         void crime_report(int ship, int code) override { crimes.emplace_back(ship, code); }
     };
-    CaptureHost base;
-    CHECK(base.race_winner() == 0);
-    {
+    // The crimes that `ship` is charged with for the icon 1 of a race of two ships.
+    const auto charged = [](int ship, const std::function<void(World&)>& change) {
         Rig r;
         r.g.wave_kind = 6;
-        RaceHost rh;
-        CaptureCtx c{r.x, r.f, rh};
-        touch(c, 0, pool_rec(kPoolIcons, 1));
-        CHECK(rh.crimes.empty());
-        CHECK(r.icon(1).race_status == 11);
-    }
-    {
-        Rig r;
-        r.g.wave_kind = 6;
+        r.w.last_ship = 1;
         r.w.pools.set_in_use(kPoolShips, 2);
         r.w.ships[1].design_index = 1;
         r.w.ships[1].alive = 1;
         r.w.design_ratings[1].captures = 1;
+        change(r.w);
         RaceHost rh;
         CaptureCtx c{r.x, r.f, rh};
-        touch(c, 1, pool_rec(kPoolIcons, 1));
-        CHECK(rh.crimes == std::vector<std::pair<int, int>>{{1, 8}});
-    }
+        touch(c, ship, pool_rec(kPoolIcons, 1));
+        CHECK(r.icon(1).race_status == 11);  // the capture itself stands
+        return rh.crimes;
+    };
+    using Crimes = std::vector<std::pair<int, int>>;
+    // Before anybody has finished the winner reads 0, the player [DESIGN ADR 0016 decision 1].
+    const auto nobody = [](World&) {};
+    CHECK(charged(0, nobody) == Crimes{});
+    CHECK(charged(1, nobody) == Crimes{{1, 8}});
+    const auto computer_won = [](World& w) {
+        w.pools.rec(kPoolShips, 1).race_status = kFinished;
+        w.race.start[1] = 2400;
+    };
+    CHECK(charged(0, computer_won) == Crimes{{0, 8}});
+    CHECK(charged(1, computer_won) == Crimes{});
+    const auto player_won = [](World& w) {
+        w.pools.rec(kPoolShips, 0).race_status = kFinished;
+        w.race.start[0] = 2400;
+    };
+    CHECK(charged(0, player_won) == Crimes{});
+    CHECK(charged(1, player_won) == Crimes{{1, 8}});
 }
 
 TEST_CASE("capture: the sound choice [BYTES seg13:0x1bba-0x1c04]") {
@@ -601,7 +611,7 @@ TEST_CASE("icon mover: the player captures through seg7:0x309c and seg7:0x4a38 [
     // seg7:0x5a46 counts records 0 ... 7 whatever the in-use count: the unused ones are state 1.
     for (int i = 3; i < 8; ++i) w.pools.rec(kPoolIcons, i).state = 1;
     count_icons(w);
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     move_icons(c, w);
     // Icons 0 and 1 drawn from the strip (slot 13) at their cells; icon 2 off screen is not drawn.
     CHECK(host.drawn.size() == 2);
@@ -629,7 +639,7 @@ TEST_CASE("icon mover: the player captures through seg7:0x309c and seg7:0x4a38 [
     }
     IconHost h2;
     h2.world = &w2;
-    UpdateCtx c2{FlightCtx{w2.pools, w2.ships, g, keys, h2, rng, w2.play_mode}, f, view, h2, joy, jb};
+    UpdateCtx c2{FlightCtx{w2.pools, w2.ships, g, keys, h2, rng, w2.play_mode, w2.race}, f, view, h2, joy, jb};
     move_icons(c2, w2);
     CHECK(w2.pools.rec(kPoolIcons, 1).state == 0);
     CHECK(w2.score == 0u);
@@ -653,7 +663,7 @@ TEST_CASE("icon mover: an off-screen icon steps every third frame, a negative he
     o.x = 1000;
     o.flame = 0xff;  // heat -1
     o.capturable = 0;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     f.frame_cycle = 30;  // % 3 = 0 and % 30 = 0
     move_icons(c, w);
     CHECK(o.x == 1012);  // seg8:0x1b54(3, i)
@@ -691,7 +701,7 @@ TEST_CASE("ship mover: the weapon tail runs without a hit; an off-screen ship sk
     w.ships[0].weapon_slot = 1;
     w.ships[0].weapon[1] = 0x1a;
     w.pools.rec(kPoolShips, 0).on_screen = 1;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     host.frame_ctx = &c;
     g.game_frames = 8;
     host.ship_collide(0);

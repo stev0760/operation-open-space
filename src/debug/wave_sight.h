@@ -42,4 +42,10 @@ bool flown_by_hand(const world::World& w);
 bool worth_attacking(const world::World& w, int rec, bool any);
 bool any_ship_to_attack(const world::World& w, bool any);
 
+// The player's ship has less than a third of its tank left, by the percents that the races and the duels go by.
+bool low_on_fuel(const world::World& w);
+
+// A duel: the ships that the player's has still to beat, in the wave or waiting to enter it.
+int opponents_left(const world::World& w);
+
 }  // namespace is::debug

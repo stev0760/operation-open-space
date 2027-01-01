@@ -331,6 +331,11 @@ void make_virus_cells() {
     if (wave_ready()) world::build_virus_cells(*wave.blit, wave.images, enhance_word(), world::current().size);
 }
 
+void make_flag_image() {
+    WaveDrawing& wave = wave_drawing();
+    if (wave_ready()) world::build_flag_image(*wave.blit, wave.images, world::current().size);
+}
+
 // Each seg10:0x5c42 makes the headings again [BYTES seg10:0x5c80 seg10:0x7041-0x7051].
 bool flame_headings_now(int size_level, gfx::FlameHeadings& out) {
     if (!g.store || !g.gfx) return false;
@@ -368,6 +373,7 @@ void load_wave_resources() {
     // seg10:0x58ce's own DGROUP:0x3a14 test with DGROUP:0x9130 = 0).
     if (world::current().pool2_units != 0 && wave.images[0] == world::kDcNone) make_def_image();
     if (world::current().pools.in_use(world::kPool9) != 0) make_virus_cells();
+    if (world::current().kind == world::kRaceWave) make_flag_image();
     // seg10:0x4b2e's tail, the rope pens DGROUP:0x3b44 ... 0x3b4a, and seg9:0x2722's
     // seg10:0x561a, the hook sheet IGRAPHIC 180 into image slot 3 (world/tether.h).
     world::make_rope_pens(*wave.blit, world::tether_state(world::current()));

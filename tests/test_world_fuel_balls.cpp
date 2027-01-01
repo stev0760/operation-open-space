@@ -80,7 +80,7 @@ struct BallRig {
     is::shell::Rng rng;
     BallHost host;
     RecFuelHost fh;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     FuelCtx fc{w, g, host.collide_globals(), fh};
     BallRig() {
         host.world = &w;
@@ -748,7 +748,7 @@ TEST_CASE("fuel balls: a SNOWBALL into a gate post splits in the mover's pass; t
     is::shell::Rng rng;
     SplitHost host;
     RecFuelHost fh;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     FuelCtx fc{w, g, host.collide_globals(), fh};
     host.world = &w;
     g.now = 10000;

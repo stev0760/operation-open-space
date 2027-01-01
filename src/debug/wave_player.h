@@ -1,5 +1,5 @@
 // How the driver of whole games (game_driver.h) plays a wave: in Command mode (strategy_wave.h) or by the
-// ship's own controls (action_wave.h). A player of waves reads the World and never changes it. Portable.
+// ship's own controls (action_wave.h), a race (race_wave.h) and a duel (duel_wave.h). A player of waves reads the World and never changes it. Portable.
 #pragma once
 
 #include <cstdint>
@@ -23,6 +23,8 @@ public:
     virtual std::optional<std::uint32_t> act(const StateView& view, DriverHand& hand, DriverRandom& random) = 0;
     // Another screen has come: what is held is let go.
     virtual void let_go(DriverHand& hand) = 0;
+    // The wave is over, and `view` shows the screen behind it: what became of it, as a note where the soak counts it.
+    virtual void ended(const StateView& /*view*/, DriverHand& /*hand*/) {}
 };
 
 }  // namespace is::debug

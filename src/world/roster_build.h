@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <string>
 
+#include "world/design_marks.h"
 #include "world/world.h"
 
 namespace is::fmt {
@@ -156,8 +157,16 @@ int demo_ship(const World& w, const fmt::MasterShp& ships, const fmt::MasterBod&
 int ship_with_roster(const World& w, int r, int last);
 // seg14:0x2300(kind, slot): the best MASTER.SHP design for a new ship; never -1 (verify O11).
 // Kind 0 is roster.h pick_main_ship's; kinds 1 (teammate), 2 (Patrol), 3 (Interceptor), 4 (other
-// teams), 5 (Terminator). Sets World::new_ship_score.
+// teams), 5 (Terminator). Sets World::new_ship_score. In a race kind 4 and in a duel every kind but the
+// Enforcers' weighs the designs by race_score and duel_score instead, for every slot but the player's: any
+// team's but the Enforcers', the player's own included [BYTES seg14:0x25ec-0x2614 seg14:0x2894-0x28b6].
 int pick_design(World& w, RosterHost& h, int kind, int slot);
+// A design's score for a computer ship of a race and of a duel, by the speed or the strength that the box asks
+// for (RaceState::opponent, compared without its sign; above 5 every design has 0): 3 asks for the player's own
+// design, which `own` says, and draws nothing; every other value draws one rand(). `player` holds the marks of the
+// player's design [BYTES seg14:0x2793-0x2892 seg14:0x2ad6-0x2c5a].
+std::int16_t race_score(const DesignMarks& design, DesignMarks player, int speed, bool own, shell::Rng& rng);
+std::int16_t duel_score(const DesignMarks& design, DesignMarks player, int strength, bool own, shell::Rng& rng);
 // The record pick_known gives when no known ship will do, and a call-in of another team's ship
 // hands on.
 constexpr int kNoKnownShip = -1;

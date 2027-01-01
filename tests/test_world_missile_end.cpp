@@ -66,7 +66,7 @@ struct Scene {
     VisibilityGlobals vis;
     is::shell::Rng rng;
     EndHost host;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
 
     explicit Scene(std::int16_t missile_x) {
         const is::hud::WeaponTable t(0);

@@ -24,6 +24,7 @@
 #include "world/hazard_images.h"
 #include "world/pilot.h"
 #include "world/play_mode.h"
+#include "world/race_state.h"
 #include "world/rating.h"
 #include "world/records.h"
 
@@ -134,6 +135,7 @@ struct IconRecord {
 };
 constexpr int kIconRecords = 8;  // pool 0 holds 8 records [BYTES seg9:0x24b5]
 constexpr std::int16_t kRaceWave = 6;  // World::kind of a race
+constexpr std::int16_t kDuelWave = 7;  // and of a duel
 
 // One 32x32 cell of the icon strip DGROUP:0x3a02 at (38·s + 6, 6) [BYTES seg9:0x1d2].
 struct IconSlot {
@@ -259,11 +261,10 @@ constexpr int kLinkSlots = 3;  // DGROUP:0x9300, pool 10's allocated count from 
 struct WaveHandover {
     std::string directory;     // DGROUP:0x38c8 ("D:\GAMES\") or a built-in level's name
     std::int16_t demons_gate = 0;  // DGROUP:0x92e8
-    std::int16_t race = 0;         // DGROUP:0x94e
-    std::int16_t duel = 0;         // DGROUP:0x950
-    std::int16_t difficulty = 0;   // DGROUP:0x94a8
-    std::int16_t opponent = 0;     // DGROUP:0x94aa
-    std::int16_t laps = 0;         // DGROUP:0x9ea0
+    // DGROUP:0x94e, 0 for no race, else 4·course + competitors + 1; the generator's draw writes it too. The options that
+    // go with it are RaceState's (World::race).
+    std::int16_t race = 0;
+    std::int16_t duel = 0;  // DGROUP:0x950, 0 for no duel, else opponents + 1
 };
 
 // The selected weapon: the signed byte +0xb8 + word +0x18 (cbw), as seg13:0xc12, seg13:0xc95,
@@ -321,8 +322,6 @@ public:
     // The 10-byte arrays DGROUP:0xa14d and DGROUP:0xa157 (header +0x174, +0x17e), zeroed with the
     // player's fresh roster record [BYTES seg14:0x3fc-0x410].
     std::array<std::uint8_t, 10> crimes{}, crimes_served{};
-    // The dwords DGROUP:0x8e08 + 4i = 1000000 at every seg14:0x1430(i) [BYTES seg14:0x155b] [OPEN: reader].
-    std::array<std::uint32_t, 8> d8e08{};
     // The bytes DGROUP:0xa18f ... 0xa192 = 1 and DGROUP:0xa161 = 0xff that seg9:0xc06 sets on
     // every path [BYTES seg9:0xcd7 seg9:0xd33]. The shop's to-do flags DGROUP:0x953e ... 0x9563
     // it clears beside them live in purchases.h Shop (shop()) [DESIGN].
@@ -389,7 +388,7 @@ public:
     std::int16_t budget = 0;      // DGROUP:0x932a
     std::int16_t complex_class = 0;  // DGROUP:0x9000: 0, 0, 1, 2, 2 for Complex 0 ... 4 (globals.md)
     std::int16_t kind = 0;        // DGROUP:0x9320 wave kind (6 race, 7 duel)
-    std::int16_t course = 0;      // DGROUP:0x9322
+    RaceState race;               // every word of a race (race_state.h), the course DGROUP:0x9322 among them
     std::int16_t opponents = 0;   // DGROUP:0x9338
     std::int16_t teammates = 0;   // DGROUP:0x9336, how many teammates the wave gets
     std::int16_t score_level = 0; // DGROUP:0x9334 (seg9:0x484c, from the rating DGROUP:0x5078)
@@ -402,8 +401,6 @@ public:
     std::int16_t warrant = -1;    // DGROUP:0x9346: the Terminator warrant's roster index, -1 for none
     std::int16_t violence = 0;    // DGROUP:0x9432, the violence score
     std::int16_t crimes_session = 0;  // DGROUP:0x964a, the session's crime level
-    std::int16_t races_won = 0;   // DGROUP:0x967c, the races the player won while icons were left (globals.md)
-    std::int16_t w94ca = 0;       // DGROUP:0x94ca
     std::int16_t directory_icons = 0;  // DGROUP:0x94a6, the icons of the wave's directory (core.md)
     std::int16_t w93ac = 0;       // DGROUP:0x93ac
     std::int16_t wa1cd = 0;       // DGROUP:0xa1cd [OPEN meaning]
@@ -425,7 +422,6 @@ public:
     // DGROUP:0x94e2: small rocks + big rocks + blocks + 2 (viruses + guns); computer ships fly
     // slower in a crowded wave (shell.md, pilots.md "The steer").
     std::int16_t crowding = 0;
-    std::int16_t race_started = 0;  // DGROUP:0x9eb4 race started
     // The generator's hazard words (hazards.md 1.2): the two gun classes DGROUP:0x4ed4 / 0x4ed6
     // with their counts DGROUP:0x4ee0 / 0x4ee2, the two block classes DGROUP:0x4ee8 / 0x4eea with
     // their counts DGROUP:0x4ee4 / 0x4ee6. A pick that finds no class stores -1; the counts are
@@ -532,7 +528,7 @@ public:
     // (seg13:0x1ce8), at a pool-4 destroy (seg12:0x279a) and when the spawner seg12:0x4f4e finds
     // no pending record (seg12:0x514e); the spawner respawns only once now > it, unsigned
     // (s2-capture-verify.md claim 33, CORRECTED) [BYTES seg13:0x1ce8 seg12:0x279a seg12:0x514e
-    // seg12:0x5068-0x5074]. The spawner is the race's, not ported [OPEN M6] (tank.h);
+    // seg12:0x5068-0x5074]. The spawner is the race's (tank.h return_race_tanks);
     // capture.cpp and effects.cpp's seg12:0x274a both write this word.
     std::uint32_t tank_respawn_due = 0;
     // DGROUP:0x8ffe: the dissolve step, written as a word by seg6:0xdaa from `Detail` (3, 2, 1, 1),
@@ -602,11 +598,7 @@ public:
 
     // ---- further set-up state (src/world/setup*.cpp)
     std::int16_t strip_slots = 0;  // N of the strip seg10:0x5b30 created (the pool-0 in-use count)
-    std::int16_t w9348 = 0;        // DGROUP:0x9348 (race)
     std::int16_t served_ship = -1;  // DGROUP:0x952e, the ship the ambulance is serving, -1 when idle
-    // DGROUP:0x9ea2, 0x9ea4, 0x9ea6: the chosen race course's flags per lap, its blocks beside the
-    // flags and its guns (globals.md, hazards.md).
-    std::int16_t course_flags = 0, course_blocks = 0, course_guns = 0;
     std::int16_t effect_count = 0;  // DGROUP:0x9430 effects in use
     std::int16_t last_effect = 0;  // DGROUP:0x9434 last effect index
     std::int16_t smoke_count = 0;  // DGROUP:0x9456, how many smoke records are live
@@ -619,7 +611,6 @@ public:
     SmokeRecords smoke{};
     // DGROUP:0x226c + 0x5a k: the pool of entry effect k, -1 free and at the placement.
     std::array<std::int16_t, 4> entry_effect_pools{};
-    std::array<std::int16_t, 4> w8e34{};   // DGROUP:0x8e34 + 2 k, -1 at the briefing entry
     // DGROUP:0x8680 + 2 k: the ship the pod dropped by ship k is meant for, -1 for none and at the
     // briefing entry (law.md, ship-contact.md).
     std::array<std::int16_t, 8> pod_recipient{};
@@ -631,15 +622,6 @@ public:
         std::int16_t x = 0, y = 0, age = 0;
     };
     std::array<Particle, 40> particles{};
-    // The race tables per course, zero until the races are ported (M6): bytes DGROUP:0x9eb6 (the
-    // race's flags per lap), 0x9eb9 (its hazard blocks, flags included; hazards from 2 gates + this
-    // count on get the race marker), 0x9ebc (its gun-class hazards at higher difficulty) and 0x9ebf
-    // (its fuel tanks) + course; words DGROUP:0xa120/0xa122 + 4 course, the x and y the race's gate
-    // is placed from, and DGROUP:0x9ea8 + 4 course, whose first word is the y the race lines the
-    // icons up at (the second is unread) (globals.md, hazards.md, world.md).
-    std::array<std::int8_t, 3> race_flag_count{}, race_block_count{}, race_gun_count{}, race_tank_count{};
-    std::array<std::int16_t, 6> race_gate{};
-    std::array<std::int16_t, 6> race_icon_line{};
 
     // The far pool-12 record 0 position: the first gate's centre.
     std::int16_t gate_centre_x() const { return pools.rec(kPoolGateCentres, 0).x; }

@@ -125,7 +125,7 @@ struct Scene {
                  },
                  &f.collider_pool,
                  &f.collider_rec};
-    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, fh, rng, w.play_mode}, f, view, fh, joy, jb};
+    UpdateCtx u{FlightCtx{w.pools, w.ships, g, keys, fh, rng, w.play_mode, w.race}, f, view, fh, joy, jb};
     MissileCtx mc{w, g, st, mis, rng};
 
     explicit Scene(int weapon, int selected = -2) {

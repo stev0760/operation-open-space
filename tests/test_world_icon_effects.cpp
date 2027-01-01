@@ -81,7 +81,7 @@ struct Rig {
     JoyButtons jb;
     is::shell::Rng rng;
     FxHost host;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     Rig() {
         host.world = &w;
         rng.srand(777);

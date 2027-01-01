@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import time
@@ -35,6 +36,7 @@ import soak_files  # noqa: E402  the tool has put its directory on the path
 import soak_log  # noqa: E402
 import soak_plan  # noqa: E402
 import soak_programs  # noqa: E402
+import soak_registration  # noqa: E402
 import soak_report  # noqa: E402
 
 
@@ -64,25 +66,68 @@ def test_the_first_round_has_every_program_and_tree_once():
     assert not plans[0].extra_lines and plans[6].extra_lines
 
 
+def test_the_scripts_of_the_first_round():
+    given = settings(scripts=["race", "duel"])
+    plans = [soak_plan.plan_run(given, number) for number in range(1, 12)]
+    assert soak_plan.first_round(given) == 10 and [plan.script for plan in plans] == [None] * 6 + ["race"] * 2 + ["duel"] * 2 + [None]
+    assert [plan.preset for plan in plans[6:10]] == ["one", "two", "one", "two"] and all(plan.first for plan in plans[:10])
+    race = plans[6]
+    assert (race.tree, race.driver, race.tick) == ("small", soak_plan.SCRIPTED, 1000)
+    assert soak_plan.script_text(race, ["any"]) == (REPO_ROOT / "tests" / "debug" / "race.txt").read_text()
+    keys = dict(line.split("=") for line in (REPO_ROOT / "tests" / "debug" / "INSPACE.INI").read_text().split()[2:])
+    assert keys == dict(line.split("=") for line in soak_plan.ini_text(race.ini).split()[2:])  # behind [Inner Space]
+
+
 @pytest.mark.parametrize(("percent", "drivers"), [(0, {"strategy", "action"}), (100, {"keys"}),
                                                   (50, {"strategy", "action", "keys"})])
 def test_the_share_of_the_random_keys(percent, drivers):
-    assert {soak_plan.plan_run(settings(keys_percent=percent), n).driver for n in range(1, 60)} == drivers
-    assert set(soak_plan.drivers_of(percent)) == drivers
+    given = settings(keys_percent=percent)
+    assert {soak_plan.plan_run(given, n).driver for n in range(1, 60)} == drivers == set(soak_plan.drivers_of(given))
+
+
+def test_the_shares_of_the_races_and_the_duels():
+    given = settings(keys_percent=20, races_percent=50, duels_percent=25)
+    drawn = Counter(soak_plan.plan_run(given, number).driver for number in range(1, 2001))
+    assert set(drawn) == set(soak_plan.drivers_of(given)) == {"keys", "races", "duels", "action", "strategy"}
+    assert 330 < drawn["keys"] < 470 and 720 < drawn["races"] < 880 and 330 < drawn["duels"] < 470
+    only = settings(keys_percent=0, races_percent=100)
+    assert {soak_plan.plan_run(only, number).driver for number in range(1, 60)} == {"races"}
+
+
+def test_the_choices_of_the_races_and_the_duels():
+    plans = [soak_plan.plan_run(settings(races_percent=30, duels_percent=30), number) for number in range(1, 500)]
+    for key, rows in soak_plan.BOXES.items():
+        drawn = {plan.ini[key] for plan in plans}
+        assert set(range(rows)) <= drawn <= {*range(rows), *soak_plan.NO_ROW}
+        assert sum(plan.ini[key] not in range(rows) for plan in plans) < 50
+    assert {plan.ini["Path"] for plan in plans} == {"", "T:\\", "\\"}
+    assert "Path=\\\r\n" in soak_plan.ini_text({"Path": "\\"})
+
+
+def test_the_day_of_the_trial():
+    plans = [soak_plan.plan_run(settings(keys_percent=10, duels_percent=30), number) for number in range(1, 500)]
+    assert all(1 <= plan.trial_day <= 14 for plan in plans if plan.driver == "duels")  # only the trial has the duel
+    others = [plan.trial_day for plan in plans if plan.driver != "duels"]
+    assert 20 < sum(day is not None for day in others) < 120 and max(day or 0 for day in others) == 18
+    on_trial = next(plan for plan in plans if plan.trial_day)
+    line = f"set trial-day {on_trial.trial_day}"
+    assert line in soak_plan.script_text(on_trial) and line not in soak_plan.script_text(on_trial, ["trial-day"])
+    registered = [soak_plan.plan_run(settings(duels_percent=50, registered=True), number) for number in range(1, 100)]
+    assert all(plan.trial_day is None for plan in registered)
 
 
 ACT = r"(?:press \d+|(?:any|row|slide) \d+ \d+|check \d+ (?:on|off)|write \d+ \"[A-Z]+\")"
 SCRIPT_LINES = [re.compile(pattern) for pattern in (  # as docs/debug-mode.md has them
     r"#.*", r"set tick \d{1,10}", r"set date \d{4}-\d\d-\d\d \d\d:\d\d:\d\d", r"set screen \d{3,4} \d{3,4}",
-    r"set invariants on", r'set tree T "tree"', r"\+0 answer box [a-z0-9-]{1,40}(?: always)? with (?:ok|yes|no)",
+    r"set invariants on", r"set trial-day \d{1,2}", r'set tree T "tree"', r"\+0 answer box [a-z0-9-]{1,40}(?: always)? with (?:ok|yes|no)",
     r"\+0 answer popup popup-menu with (?:192|208|none)",
-    rf"\+0 answer dialog \d+(?: always)? with {ACT}(?:; {ACT})*", r"\+0 driver (?:keys|strategy|action) \d{1,10}",
+    rf"\+0 answer dialog \d+(?: always)? with {ACT}(?:; {ACT})*", r"\+0 driver (?:keys|strategy|action|races|duels) \d{1,10}",
     r"\+60000 check wave above 0", r"@\d{1,10} driver off", r"\+100 close ask", r"\+3000 end closed", r"@\d{1,10} end")]
 
 
 def test_the_scripts_are_of_the_known_form():
     for number in range(1, 200):
-        plan = soak_plan.plan_run(settings(), number)
+        plan = soak_plan.plan_run(settings(races_percent=20, duels_percent=20), number)
         lines = soak_plan.script_text(plan).splitlines()
         assert lines[0] == "open-space script 1"
         assert [line for line in lines[1:] if not any(form.fullmatch(line) for form in SCRIPT_LINES)] == []
@@ -295,6 +340,38 @@ def test_what_a_log_tells():
     assert facts.result == ("ended", 5000, 180, 6000, "")
 
 
+def race_or_duel(kind: int, opponents: int, *directory: str) -> list[str]:
+    """The log's lines of a wave that begins."""
+    entered = [f'inspace: navigation Enter: hand-over "{name}" 0x92e8=0 0x94e=2' for name in directory]
+    return [*entered, f"inspace: world: load seg9:0x22b4 wave 0: pools 0:8/8; kind {kind}, categories 0 1 0 0 0, gates 1, "
+            f"pool-2 units 0, opponents {opponents}, budget 65", "inspace: world: wave start seg9:0x60bc wave 4, player"]
+
+
+NOTE = "inspace: debug run: note: "
+
+
+def test_the_races_and_the_duels_of_a_log():
+    facts = facts_of([
+        *START, *race_or_duel(6, 3, "Lazy Loop"), NOTE + "race: wave 4: course 0, 5 laps, 4 ships, to the finish, then Esc",
+        NOTE + "race: over: course 0: finished, place 1 after 90 s",
+        *race_or_duel(6, 1, "Lazy Loop"), NOTE + "race: over: course 0: left by the gate",
+        *race_or_duel(6, 1, "SDi Speedway"), NOTE + "race: stopped: no gun in 120 s", NOTE + "race: over: course 1: not finished in its time, no gun in 120 s",
+        *race_or_duel(6, 2, "T:\\GAMES\\"), NOTE + "race: over: course 2: died",
+        *race_or_duel(7, 3, "Dodge City"), NOTE + "duel: over: opponents 3: won after 80 s",
+        *race_or_duel(7, 3), NOTE + "duel: over: opponents 3: left by the exit box",
+        *race_or_duel(7, 1), *race_or_duel(3, 2, "T:\\"), NOTE + "race: over: no word of such a wave"])
+    assert {name: dict(counts) for name, counts in facts.contests.items()} == {
+        "Lazy Loop": {"entered": 2, "finished": 1, "left": 1}, "SDi Speedway": {"entered": 1, "given up": 1},
+        "a race in a directory": {"entered": 1, "died": 1},
+        "a duel against 3": {"entered": 2, "finished": 1, "left": 1}, "a duel against 1": {"entered": 1}}
+    assert dict(facts.stops) == {"no gun in N s": 1}
+    assert {"a race finished", "a race won", "a duel won", "a race on SDi Speedway"} <= set(facts.reached)
+    words = ["finished", "won", "left by the gate", "left by the exit box", "died", "not finished in its time"]
+    assert list(soak_log.CONTEST_ENDS) == words
+    sources = "".join((REPO_ROOT / "src" / "debug" / name).read_text() for name in ("race_wave.cpp", "duel_wave.cpp"))
+    assert all(f'"{word}' in sources for word in words)  # what the drivers say
+
+
 def test_the_facts_of_one_log_from_the_command_line(tmp_path):
     log = tmp_path / "run.log"
     log.write_text("\n".join([*START, "inspace: debug run: dialog 321 answered by line 4, result 1", result("ended"), ""]))
@@ -493,7 +570,7 @@ def made_up_run(number: int, outcome: str = "ended", **changes) -> dict:
            "seed": 7, "tick": 1000, "date": "2001-01-03 12:30:00", "screen": "1024 768", "ini": {}, "exit": 0,
            "outcome": outcome, "detail": "", "game_ms": 7_200_000, "frames": 9, "wall_s": 160.0, "memory_mb": 90 + number,
            "edition": 0, "waves": 50, "waves_by_kind": {"0": 40, "2": 10}, "games": 4, "states": [0, 1, 2, 3],
-           "captured": 100, "deaths": 1, "gave_up": None,
+           "contests": {}, "stops": {}, "captured": 100, "deaths": 1, "gave_up": None,
            "lines": {"radar brushes (seg13:0x2dcc)": 3, "a pool-5 table index outside its 11 entries (DGROUP:0x5a4c)": 1},
            "questions": {}, "reached": ["New Game (321)", "a wave of kind 0"], "last_line": "", "signature": None,
            "repeats": None}
@@ -539,6 +616,19 @@ def test_the_report_of_a_soak():
     assert "the sale dialog (378)" in aimed and "New Game" not in aimed and "a duel" not in aimed
     assert "Peak memory of mingw-x64-san, runs after the first round: 93 to 100 MB." in text
     assert "91 to 92 MB." in text and "38 GB free" in text
+
+
+def test_the_report_counts_the_races_and_the_duels():
+    first = {"Lazy Loop": {"entered": 2, "finished": 1, "left": 1}, "a duel against 3": {"entered": 1, "died": 1}}
+    text = report_of([made_up_run(1, contests=first, edition=-1), made_up_run(2, edition=1,
+                      contests={"Lazy Loop": {"entered": 12, "finished": 9, "given up": 2}}, stops={"no gun in N s": 2})])
+    table = text[text.index("## Races and duels"):text.index("## Coverage")]
+    assert ("```\nentered  finished  left  died  given up  what\n"
+            "     14        10     1     0         2  Lazy Loop\n"
+            "      1         0     0     1         0  a duel against 3\n```\n\n"
+            "Given up because:\n\n- no gun in N s (2 times)") in table
+    assert "Trial and Full game." in text
+    assert "Races and duels" in report_of([made_up_run(1)])
 
 
 def test_the_report_lists_the_last_lines_of_the_hangs():
@@ -617,7 +707,8 @@ def test_the_command_line():
     assert (options.name, options.runs, options.presets, options.seed) == ("a", 3, ["mingw-x64", "mingw-i686"], 9)
     for wrong in ([], ["../a"], ["a", "--runs", "1", "--hours", "1"], ["a", "--until", "25:00"], ["a", "--jobs", "0"],
                   ["a", "--report", "b"], ["--replay", "a", "x"], ["a", "--trees", "../x"], ["a", "--prefix", "/x"],
-                  ["a", "--hours", "nan"], ["a", "--presets", "x,x"]):
+                  ["a", "--hours", "nan"], ["a", "--presets", "x,x"], ["a", "--races", "60", "--duels", "60"],
+                  ["a", "--registration", "work/x.ini"]):
         with pytest.raises(SystemExit) as end:
             soak.read_command_line(wrong)
         assert end.value.code == 2, wrong
@@ -656,7 +747,7 @@ ms = end - tick
 if "none" in name:
     sys.exit("no such library")
 for number, line in enumerate(script, 1):
-    if "old" in name and ("invariants" in line or " any " in line) or " driver strategy " in line:
+    if "old" in name and ("invariants" in line or "trial-day" in line or " any " in line) or " driver strategy " in line:
         leave("bad-script", 13, 0, f"line {number}: a word it does not know")
 if not os.path.islink("tree"):
     leave("ended", 0, 0)
@@ -690,6 +781,14 @@ if tree == "flaky":
 if tree == "paths":
     windows = "Z:" + os.environ["HOME"].replace("/", "\\")
     leave("fatal", 14, 1234, f"{windows}\\x.txt and {os.getcwd()}/INSPACE.INI are gone")
+if tree == "tells":  # all that it knows of the copy, wherever it can say it
+    values = [line.partition("=")[2] for line in open("INSPACE.INI").read().split("[Registration]")[1].split()]
+    said = " ".join(values) + " of Nemo Nobody - The Nautilus"
+    say("edition check (1): 920c -1, 11aa 1")
+    say("unimplemented: the title of " + said + " (seg1:0x0)")
+    say("navigation Enter: hand-over \"" + said + "\"")
+    print("Error: attempt to read " + said, file=sys.stderr, flush=True)
+    leave("fatal", 14, 1234, "the copy of " + said)
 if tree == "crash":
     os.kill(os.getpid(), signal.SIGSEGV)
 while tree == "flood":
@@ -705,7 +804,7 @@ time.sleep(600)
 def field(tmp_path_factory) -> Path:
     """A work directory with the trees of the stand-in, the program and a home directory with a name."""
     root = tmp_path_factory.mktemp("soak")
-    for tree in ("good", "check", "paths", "hang", "crash", "flaky", "flood", "nowave", "later", "slow", "drift"):
+    for tree in ("good", "check", "paths", "hang", "crash", "flaky", "flood", "nowave", "later", "slow", "drift", "tells"):
         (root / "work" / "soak-trees" / tree).mkdir(parents=True)
     for name in ("game", "pids", "home/mallory"):
         (root / name).mkdir(parents=True)
@@ -864,7 +963,7 @@ def test_the_floor_of_the_disk(field):
 def test_a_program_of_an_older_build(field):
     code, said = play(field, "older", "--runs", "1", "--trees", "good", program="old")
     assert code == 0, said
-    assert summary(field, "older")["soak"]["programs"][0]["lacks"] == ["invariants", "any"]
+    assert summary(field, "older")["soak"]["programs"][0]["lacks"] == ["invariants", "trial-day", "any"]
     assert "It does not check the invariants." in (field / "work" / "soak" / "older" / "report.md").read_text()
 
 
@@ -872,11 +971,107 @@ def test_a_program_of_an_older_build(field):
     (["--trees", "good"], "none", "the program none does not start: crash: "),
     (["--trees", "good", "--keys", "0"], "program", "has no driver strategy: --keys 100"),
     (["--trees", "good", "--checks", "no-such-file"], "program", "no-such-file cannot be read"),
+    (["--trees", "good", "--scripts", "race,nothing"], "program", "there is no script nothing in tests/debug"),
 ])
 def test_a_soak_that_cannot_begin_leaves_nothing(field, words, program, reason):
     code, said = play(field, "never", *words, program=program)
     assert code == 2 and reason in said
     assert not (field / "work" / "soak" / "never").exists()
+
+
+# ---- a registered copy
+
+SECTION = "[Registration]\r\nvidsp=31234\r\n32BitSP=-27182\r\nPDev=16180\r\n"
+
+
+def name_record(text: str) -> bytes:
+    """As the install step writes it (docs/re/formats.md, "Resources rewritten in place")."""
+    return bytes(byte ^ (0x2A, 0x32, 0x2D)[i % 3] for i, byte in enumerate(text.encode("ascii"))).ljust(50, b"\x80")
+
+
+def made_up_program(text: str) -> bytes:
+    """An NE program that has only its name record, resource 143 of the type 5000."""
+    header, record_at = 0x40, 0x100
+    table = struct.pack("<HHHIHHHHHIH", 4, 5000 | 0x8000, 1, 0, record_at >> 4, 4, 0, 143 | 0x8000, 0, 0, 0)
+    program = b"MZ".ljust(0x3C, b"\0") + struct.pack("<I", header)
+    program += b"NE".ljust(0x24, b"\0") + struct.pack("<H", 0x40) + bytes(0x40 - 0x26) + table
+    return program.ljust(record_at, b"\0") + name_record(text).ljust(64, b"\0")
+
+
+@pytest.fixture(scope="module")
+def registered(field) -> Path:
+    """The INI with the section, under the work directory; the game beside it."""
+    copy = field / "work" / "copy"
+    copy.mkdir()
+    (copy / "Inspace.exe").write_bytes(made_up_program("Nemo Nobody - The Nautilus"))
+    (copy / "registration.ini").write_bytes(b"; mine\r\n[Port]\r\nScale=1\r\n" + SECTION.encode("ascii"))
+    return copy / "registration.ini"
+
+
+def test_the_section_and_the_name_of_a_copy(registered):
+    found = soak_registration.read_registration(registered, registered.parent)
+    assert found.section == SECTION.encode("ascii")
+    assert set(found.words) == {"31234", "27182", "16180", "Nemo Nobody", "The Nautilus", "Nemo Nobody - The Nautilus"}
+    assert "31234" not in repr(soak_registration.Registration(words=("31234",)))
+    hidden = soak_registration.STAND_IN
+    assert found("-27182 at 312345 of NEMO NOBODY, Nemo") == f"-{hidden} at 312345 of {hidden}, Nemo"
+    assert found.of_bytes(b"\xff 16180\r\n") == b"\xff " + hidden.encode("ascii") + b"\r\n"
+    ini = f"[Inner Space]\r\nA=1\r\n\r\n{SECTION}Serial=5\r\n[Port]\r\nScale=2\r\n".encode("ascii")
+    assert soak_registration.without_section(ini) == b"[Inner Space]\r\nA=1\r\n\r\n[Port]\r\nScale=2\r\n"
+    assert soak_registration.without_section(b"A=1\n[REGISTRATION]\nvidsp=5") == b"A=1\n"
+
+
+def test_nothing_tells_what_registers_a_copy(field, registered):
+    """The stand-in says all that it knows, and the soak keeps its runs, plays them again and reports them."""
+    told = ["--game", str(registered.parent), "--registration", str(registered)]
+    line, environment = command(field, "mine", "--runs", "2", "--trees", "tells,good", "--game-hours", "1", *told)
+    assert " ".join(line).count("--game ") == 2  # the last one counts
+    done = subprocess.run(line, env=environment, capture_output=True, text=True, timeout=120, check=False)
+    assert done.returncode == 1, done.stderr
+    code, again = play(field, "--replay", "mine", "3")
+    assert (code, again.splitlines()[-1]) == (0, "the same end")
+    root = field / "work" / "soak" / "mine"
+    files = [path for path in root.rglob("*") if path.is_file() and not path.is_symlink() and path.parent.name != "bin"]
+    assert {"plan.json", "report.md", "summary.json", "run.log", "INSPACE.INI", "script.txt"} <= {path.name for path in files}
+    texts = {path.relative_to(root): path.read_bytes() for path in files} | {"said": (done.stdout + done.stderr + again).encode()}
+    secrets = ("31234", "27182", "16180", "nemo", "nautilus")
+    found = [(str(name), secret) for name, text in texts.items() for secret in secrets if secret.encode() in text.lower()]
+    assert found == []
+    assert b"[registration]" not in (root / "run-0003" / "INSPACE.INI").read_bytes().lower()
+    assert b"the title of (registration)" in (root / "run-0003" / "run.log").read_bytes()  # so the run did know it
+    assert soak_registration.STAND_IN in (root / "report.md").read_text()
+
+
+def test_the_wrapper_of_one_run_takes_the_section_as_the_soak_does(registered):
+    wrapper = (TOOL.parent / "run.sh").read_text()
+    function = wrapper[wrapper.index("registration() {"):wrapper.index("\n}\n", wrapper.index("registration() {")) + 3]
+    ini = f"[Inner Space]\r\nA=1\r\n{SECTION}[Port]\r\nScale=2\r\n".encode("ascii")
+    for word, left in (("", SECTION.encode("ascii")), ("without", soak_registration.without_section(ini))):
+        done = subprocess.run(["bash", "-c", f"{function}registration {word}"], input=ini, capture_output=True, check=True)
+        assert done.stdout == left
+
+
+def test_a_registration_that_cannot_be_used(field, registered):
+    outside = field / "elsewhere.ini"
+    outside.write_text(SECTION)
+    empty = registered.with_name("empty.ini")
+    empty.write_text("[Registration]\r\nvidsp=3\r\n")
+    for path, reason in ((outside, "does not lie under work/"), (empty, "has no section [Registration] with"),
+                         (registered.with_name("none.ini"), "cannot be read")):
+        code, said = play(field, "never", "--registration", str(path), "--trees", "good")
+        assert code == 2 and reason in said
+        assert not (field / "work" / "soak" / "never").exists()
+
+
+def test_a_copy_that_does_not_play_registered_ends_the_soak(field, play_here, monkeypatch, registered):
+    def another_edition(path, clean, read=soak_log.read_log):
+        facts = read(path, clean)
+        facts.edition = 0
+        return facts
+    monkeypatch.setattr(soak, "read_log", another_edition)
+    code, told = play_here("limited", "--runs", "1", "--trees", "good", "--game", str(registered.parent),
+                           "--registration", str(registered))
+    assert code == 2 and "did not play the registered edition" in told["soak"]["closed"]
 
 
 def test_ctrl_c_stops_the_runs_and_writes_the_report(field):

@@ -19,7 +19,7 @@ struct PilotLogOnce {
     base::LogOnce thrust, gun, callin, gate, ambulance;
     base::LogOnce touched, wdisplay, reactions, gate_goal;
     base::LogOnce report, defenders_return, capture_command;
-    base::LogOnce announce_help, demons, duel, manual;
+    base::LogOnce announce_help, demons, manual;
     base::LogOnce pod_word, tallies, greed_div;
     base::LogOnce wword, vcount, ventry, mark;
     base::LogOnce estimate0, help;

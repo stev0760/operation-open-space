@@ -22,6 +22,8 @@
 #include "world/defenders.h"
 #include "world/invariants.h"
 #include "world/missile.h"
+#include "world/race_course.h"
+#include "world/race_state.h"
 #include "world/world.h"
 #include "world_from_dump.h"
 
@@ -84,6 +86,8 @@ struct FullWave {
         }
         w.player = 1;
         w.player_roster = 5;
+        w.ship_object(1).on_screen = 1;
+        w.frames = 1;
         tie(0, 1, kPool4, 2);
         tie(1, 2, kPool10, 1);
         clear_effects(w.effects);
@@ -114,6 +118,45 @@ struct FullWave {
     }
 };
 
+// The Grand Prix in its third lap of five, with its guns, two computer ships and an Interceptor behind the player.
+struct FullRace : FullWave {
+    FullRace() {
+        const RaceCourse& course = race_course(2);
+        w.kind = kRaceWave;
+        w.gates = 1;
+        RaceState& r = w.race;
+        r.course = 2, r.difficulty = 1, r.opponent = 3, r.laps = 5;
+        r.flags = course.flags, r.walls = static_cast<std::int16_t>(course.posts - course.flags), r.guns = course.guns;
+        r.make_passages();
+        r.started = 1, r.countdown = 17, r.place = 2;
+        r.centres_unset = 0;
+        w.handover.race = 4 * 2 + 3;  // the course, and two competitors
+        for (int k = 0; k < course.posts; ++k) {
+            ObjectRecord& o = w.pools.rec(kPoolGatePosts, 2 + k);
+            o.x = course.entry(k).x, o.y = course.entry(k).y;
+        }
+        w.frames = 4000;
+        for (int i = 0; i < kShipCount; ++i) {
+            w.ship(i).checkpoint = static_cast<std::uint8_t>(i);
+            w.ship(i).laps = 2;
+            r.start[is::ix(i)] = 500, r.crossing_before[is::ix(i)] = 1500, r.crossing[is::ix(i)] = 2500;
+        }
+    }
+};
+
+// A duel whose gate is shut.
+struct FullDuel : FullWave {
+    FullDuel() {
+        w.kind = kDuelWave;
+        set_gap(72);
+    }
+    void set_gap(int gap) {
+        ObjectRecord &left = w.pools.rec(kPoolGatePosts, 0), &right = w.pools.rec(kPoolGatePosts, 1);
+        left.x = 12'000, left.extent = right.extent = 272;
+        right.x = static_cast<std::int16_t>(left.x + left.extent + gap);
+    }
+};
+
 // One way to break the full wave, and what the breach must say.
 struct Broken {
     const char* name = "";
@@ -122,10 +165,11 @@ struct Broken {
     std::function<void(World&)> act;
 };
 
+template <typename Wave = FullWave>
 void check_broken(const std::vector<Broken>& ways) {
     for (const Broken& way : ways) {
         INFO(way.name, ": ", way.what);
-        FullWave f;
+        Wave f{};
         REQUIRE_FALSE(first_breach(f.w, true));
         way.act(f.w);
         const std::optional<Breach> b = first_breach(f.w, true);
@@ -213,6 +257,7 @@ TEST_CASE("invariants: what a ship may be") {
     w.ship_object(5).frame = 99;
     w.player = 7;                               // a perspective shift to a ship without a roster record
     w.player_roster = -1;
+    w.ship_object(7).on_screen = 1;             // where the view has arrived
     is::test::check_invariants(w, true);
 }
 
@@ -318,9 +363,6 @@ TEST_CASE("invariants: a rock or a virus that no longer wraps") {
     w.pools.rec(kPoolRocks, 7).y = 866 - 979 * 4;
     is::test::check_invariants(w, true);
     w.pools.rec(kPoolRocks, 7).x = 30000;
-    w.kind = kRaceWave;
-    is::test::check_invariants(w, true);
-    w.kind = 0;
     w.inner_demon = 1;
     is::test::check_invariants(w, true);
 }
@@ -343,6 +385,8 @@ TEST_CASE("invariants: the single words and the counts of the tables") {
              w.W = 1920, w.H = 1800, w.shift = 4;
              w.play_rect = rect16(212, 98, 1708, 1700);
          }},
+        {"player-on-screen", kPoolShips, 1, "object word +0x1a is 0 for the player's ship at (400, 12800)", [](World& w) { w.ship_object(1).on_screen = 0; }},
+        {"player-on-screen", kPoolShips, 1, "object word +0x1a is -1 for the player's ship at (400, 12800)", [](World& w) { w.ship_object(1).on_screen = -1; }},
         {"ambulance", -1, -1, "DGROUP:0x9e49 is 11, outside 0 ... 10", [](World& w) { w.amb_state = 11; }},
         {"ambulance", -1, -1, "DGROUP:0x952e is 8, outside -1 ... 7", [](World& w) { w.served_ship = 8; }},
         {"counts", -1, -1, "DGROUP:0x91fc is 9, outside 0 ... 8", [](World& w) { w.icons_b = 9; }},
@@ -364,6 +408,113 @@ TEST_CASE("invariants: the single words and the counts of the tables") {
         {"directory", -1, -1, "DGROUP:0x94a2 is 1, outside 0 ... 0", [](World& w) { w.record = 1; }},
         {"directory", -1, -1, "DGROUP:0x94a2 is 0, outside 0 ... -1", [](World& w) { w.records.clear(); }},
     });
+}
+
+TEST_CASE("invariants: the player's ship off the screen before a wave's first frame, out of play, while the view flies to another, and in the ambulance's care") {
+    const std::vector<std::function<void(World&)>> ways = {
+        [](World& w) { w.frames = 0; },
+        [](World& w) { w.ship_object(1).state = 100; },
+        [](World& w) { w.autopilot = 1; },
+        [](World& w) { w.served_ship = 1; },
+    };
+    for (std::size_t k = 0; k < ways.size(); ++k) {
+        CAPTURE(k);
+        FullWave f;
+        f.w.ship_object(1).on_screen = 0;
+        ways[k](f.w);
+        is::test::check_invariants(f.w, true);
+    }
+}
+
+// ---- a race and a duel
+
+TEST_CASE("invariants: a race that runs and a duel whose gate is shut break none") {
+    FullRace race;
+    is::test::check_invariants(race.w, true);
+    is::test::check_invariants(race.w, false);
+    const FullDuel duel;
+    is::test::check_invariants(duel.w, true);
+}
+
+TEST_CASE("invariants: the words of a race") {
+    check_broken<FullRace>({
+        {"positions", kPool9, 8, "object word +0x4 is 30000, outside -10240 ... 27648", [](World& w) { w.pools.rec(kPool9, 8).x = 30000; }},
+        {"race-course", -1, -1, "DGROUP:0x9322 is 3, outside 0 ... 2", [](World& w) { w.race.course = 3; }},
+        {"race-course", -1, -1, "DGROUP:0x9ea0 is 2, none of 0 1 5 10", [](World& w) { w.race.laps = 2; }},
+        {"race-course", -1, -1, "DGROUP:0x94a8 is 3, outside -1 ... 2", [](World& w) { w.race.difficulty = 3; }},
+        {"race-course", -1, -1, "DGROUP:0x94aa is 6, outside -1 ... 5", [](World& w) { w.race.opponent = 6; }},
+        {"race-course", -1, -1, "DGROUP:0x9ea2 is 8, outside 14 ... 14", [](World& w) { w.race.flags = 8; }},
+        {"race-course", -1, -1, "DGROUP:0x9ea4 is 14, outside 17 ... 17", [](World& w) { w.race.walls = 14; }},
+        {"race-course", -1, -1, "DGROUP:0x9ea6 is 4, none of 0 5", [](World& w) { w.race.guns = 4; }},
+        {"race", -1, -1, "DGROUP:0x9eb5 is 2, none of 0 1 255", [](World& w) { w.race.phase = 2; }},
+        {"race", -1, -1, "DGROUP:0x9eb4 is 2, none of 0 1", [](World& w) { w.race.started = 2; }},
+        {"race", -1, -1, "DGROUP:0x186a is 16, outside 17 ... 17", [](World& w) { w.race.countdown = 16; }},
+        {"race", -1, -1, "DGROUP:0x186a is 18, outside 0 ... 17", [](World& w) { w.race.started = 0, w.race.countdown = 18; }},
+        {"race", -1, -1, "DGROUP:0x9eb5 is 255 behind the gun", [](World& w) { w.race.phase = kRaceNotShown; }},
+        {"race", -1, -1, "DGROUP:0x9684 is 9, outside 0 ... 8", [](World& w) { w.race.place = 9; }},
+        {"race", -1, -1, "DGROUP:0x1c2c is 2, none of 0 1", [](World& w) { w.race.finish_line.drawn = 2; }},
+        {"race", -1, -1, "DGROUP:0x9496 is -1, none of 0 1", [](World& w) { w.race.centres_unset = -1; }},
+        {"race", -1, -1, "DGROUP:0x3d4c has 0 entries, not 561", [](World& w) { w.race.passages.clear(); }},
+        {"race", -1, -1, "DGROUP:0x3d4c has 561 entries, not 1121", [](World& w) { w.race.laps = 10; }},
+    });
+}
+
+TEST_CASE("invariants: what a race keeps of each ship, and its posts") {
+    check_broken<FullRace>({
+        {"race-ships", kPoolShips, 3, "object word +0x51 is 3, outside 0 ... 2", [](World& w) { w.ship_object(3).race_status = 3; }},
+        {"race-ships", kPoolShips, 4, "ship byte +0x148 is 14, outside 0 ... 13", [](World& w) { w.ship(4).checkpoint = 14; }},
+        {"race-ships", kPoolShips, 1, "ship word +0xda is 7, outside -6 ... 6", [](World& w) { w.ship(1).laps = 7; }},
+        {"race-ships", kPoolShips, 0, "ship word +0xda is -7, outside -6 ... 6", [](World& w) { w.ship(0).laps = -7; }},
+        {"race-ships", kPoolShips, 2, "DGROUP:0x8e38 is 4, outside -1 ... 3", [](World& w) { w.race.tank[2] = 4; }},
+        {"race-ships", kPoolShips, 7, "DGROUP:0x8e42 is -2, outside -1 ... 3", [](World& w) { w.race.tank[7] = -2; }},
+        {"race-ships", kPoolShips, 5, "DGROUP:0x8e46 is 7, outside 0 ... 6", [](World& w) { w.race.handicap[5] = 7; }},
+        {"race-ships", kPoolShips, 6, "DGROUP:0x1c14 is 14, outside -2 ... 13", [](World& w) { w.race.hit_flag[6] = 14; }},
+        {"race-ships", kPoolShips, 1, "DGROUP:0x9e74 is 4001, past the frame 4000", [](World& w) { w.race.crossing[1] = 4001; }},
+        {"race-ships", kPoolShips, 1, "DGROUP:0x9e84 is 2501, past DGROUP:0x9e74 = 2500", [](World& w) { w.race.crossing_before[1] = 2501; }},
+        {"race-posts", -1, -1, "the course's post 30 has no record", [](World& w) { w.pools.resize(kPoolGatePosts, 32), w.pools.set_in_use(kPoolGatePosts, 32); }},
+        {"race-posts", kPoolGatePosts, 5, "the post stands at (5001, 5000), not at (5000, 5000)", [](World& w) { w.pools.rec(kPoolGatePosts, 5).x = 5001; }},
+    });
+}
+
+TEST_CASE("invariants: what a race may come to") {
+    FullRace f;
+    World& w = f.w;
+    w.ship_object(3).race_status = kFinished;  // a computer ship: the word is its speed limit as well
+    w.ship(3).laps = 90;
+    w.ship(4).checkpoint = kCheckpointUnset;   // the Interceptor before its first step on the course
+    w.ship(4).laps = 120;
+    w.race.crossing[3] = w.race.crossing_before[3] = 4932;  // an older race's: ship 3 came after this one's gun
+    w.race.hits[2] = 11;                       // races lost at the walls, by other ships of that number
+    w.race.hit_flag[2] = -2;
+    w.ship_object(0).race_status = kFinished;
+    w.ship(0).laps = -6;                       // the crossing that will end the race is ahead
+    is::test::check_invariants(w, true);
+    w.race.phase = kRaceOver;
+    for (int i = 0; i < kShipCount; ++i) w.ship(i).checkpoint = kCheckpointOffCourse, w.ship(i).laps = 70;
+    is::test::check_invariants(w, true);
+    // Set up, with the older race's place and countdown not counted on yet.
+    w.race.phase = kRaceNotShown;
+    w.race.started = 0;
+    is::test::check_invariants(w, true);
+    w.race.laps = w.race.difficulty = w.race.guns = 0;  // the INI names no row of the boxes
+    w.race.opponent = -1;
+    w.race.make_passages();
+    is::test::check_invariants(w, true);
+}
+
+TEST_CASE("invariants: the gate of a duel") {
+    check_broken<FullDuel>({
+        {"duel-gate", kPoolGatePosts, 1, "the gap of gate 0 is 64, below 72", [](World& w) { w.pools.rec(kPoolGatePosts, 0).x += 8; }},
+    });
+    FullDuel f;
+    // The player's own way out opens it once more, and so does each press of the cheat key '2', without an end.
+    for (const int gap : {80, 1200, 1208, 1216, 1280, 1448}) {
+        f.set_gap(gap);
+        is::test::check_invariants(f.w, true);
+    }
+    f.set_gap(0);
+    f.w.kind = 0;  // the moving gate of another wave
+    is::test::check_invariants(f.w, true);
 }
 
 TEST_CASE("invariants: an effect overwritten with no entry free leaves the count above the entries [BYTES seg7:0x2f6f]") {
@@ -425,6 +576,23 @@ std::uint32_t ported_routine(std::uint32_t far_pointer) {
     return known == kRoutines.end() ? far_pointer : *known;
 }
 
+// The words of a race that they read. The table of the passages stands in a block of its own, which no run recorded.
+void race_from_snapshot(RaceState& r, const hd::Dump& g) {
+    const auto byte = [&](int at) { return static_cast<std::uint8_t>(g.byte(at)); };
+    const auto dword = [&](int at) { return std::uint32_t{g.uword(at)} | std::uint32_t{g.uword(at + 2)} << 16; };
+    r.course = g.word(0x9322), r.difficulty = g.word(0x94a8), r.opponent = g.word(0x94aa), r.laps = g.word(0x9ea0);
+    r.flags = g.word(0x9ea2), r.walls = g.word(0x9ea4), r.guns = g.word(0x9ea6);
+    r.phase = byte(0x9eb5), r.started = byte(0x9eb4);
+    r.countdown = g.word(0x186a), r.place = g.word(0x9684);
+    r.finish_line.drawn = g.word(0x1c2c), r.centres_unset = g.word(0x9496);
+    for (int i = 0; i < 4; ++i) {  // the original's tables have four entries
+        const std::size_t k = is::ix(i);
+        r.crossing[k] = dword(0x9e70 + 4 * i), r.crossing_before[k] = dword(0x9e80 + 4 * i);
+        r.tank[k] = g.word(0x8e34 + 2 * i), r.handicap[k] = g.word(0x8e3c + 2 * i), r.hit_flag[k] = g.word(0x1c08 + 2 * i);
+    }
+    r.make_passages();
+}
+
 // The parts of the World that the invariants read, from the DGROUP snapshot `ish-<tag>.bin` and the
 // blocks recorded with it.
 void world_from_snapshot(World& w, const hd::Dump& g, const fs::path& dir, const std::string& tag) {
@@ -452,6 +620,8 @@ void world_from_snapshot(World& w, const hd::Dump& g, const fs::path& dir, const
     w.W = g.word(0x90ea), w.H = g.word(0x90ec), w.shift = g.word(0x9150);
     w.play_rect = rect16(g.word(0x1d30), g.word(0x1d32), g.word(0x1d34), g.word(0x1d36));
     w.inner_demon = g.word(0x9130);
+    w.autopilot = g.word(0x951a);
+    w.frames = std::uint32_t{g.uword(0x1e68)} | std::uint32_t{g.uword(0x1e6a)} << 16;
     w.amb_state = g.word(0x9e49);
     w.served_ship = g.word(0x952e);
     w.icons_b = g.word(0x91fc);
@@ -463,17 +633,26 @@ void world_from_snapshot(World& w, const hd::Dump& g, const fs::path& dir, const
     for (int k = 0; k < kSmokeRecords; ++k) w.smoke[is::ix(k)].counter = g.word(0x58cc + 0x14 * k);
     w.record = g.word(0x94a2);
     w.records.resize(is::ix(g.word(0x94a4)));
+    race_from_snapshot(w.race, g);
 }
 
 }  // namespace
 
-TEST_CASE("invariants: the original's own memory breaks none, from the first load on [ORACLE setup-0001]") {
-    const fs::path runs = hd::run_dir("", "setup-0001");
+namespace {
+
+// What the snapshots of a recording are, as far as it goes.
+struct Seen {
+    int snapshots = 0, in_wave = 0, races = 0, duels = 0;
+};
+
+// Checks every snapshot of the runs of a recording; nothing when it is not here.
+std::optional<Seen> check_recording(const std::string& recording) {
+    const fs::path runs = hd::run_dir("", recording);
     if (runs.empty()) {
-        MESSAGE("work/oracle/setup-0001 absent: skipped");
-        return;
+        MESSAGE("work/oracle/", recording, " absent: skipped");
+        return std::nullopt;
     }
-    int snapshots = 0, in_wave = 0;
+    Seen seen;
     for (const fs::directory_entry& run : fs::directory_iterator(runs)) {
         if (!run.is_directory()) continue;
         for (const fs::directory_entry& file : fs::directory_iterator(run.path())) {
@@ -493,12 +672,29 @@ TEST_CASE("invariants: the original's own memory breaks none, from the first loa
             const int state = g->word(0x90f4);
             const bool wave = state == 1 || state == 6 || state == 7;
             is::test::check_invariants(w, wave);
-            ++snapshots;
-            in_wave += wave ? 1 : 0;
+            ++seen.snapshots;
+            if (!wave) continue;
+            ++seen.in_wave;
+            seen.races += w.kind == kRaceWave ? 1 : 0;
+            seen.duels += w.kind == kDuelWave ? 1 : 0;
         }
     }
-    const std::string said = std::to_string(snapshots) + " snapshots of the original, " + std::to_string(in_wave) + " in a wave";
-    MESSAGE(said);
-    CHECK(snapshots > 100);
-    CHECK(in_wave > 40);
+    MESSAGE(recording, ": ", seen.snapshots, " snapshots of the original, in a wave ", seen.in_wave, ", a race ", seen.races, ", a duel ", seen.duels);
+    return seen;
+}
+
+}  // namespace
+
+TEST_CASE("invariants: the original's own memory breaks none, from the first load on [ORACLE setup-0001]") {
+    const std::optional<Seen> seen = check_recording("setup-0001");
+    if (!seen) return;
+    CHECK(seen->snapshots > 100);
+    CHECK(seen->in_wave > 40);
+}
+
+TEST_CASE("invariants: nor does it in a race and in a duel [ORACLE race-0001] [ORACLE duel-0001]") {
+    for (const char* const recording : {"race-0001", "duel-0001"}) {
+        const std::optional<Seen> seen = check_recording(recording);
+        if (seen) CHECK(seen->races + seen->duels > 40);
+    }
 }

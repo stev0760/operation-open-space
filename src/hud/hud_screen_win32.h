@@ -17,6 +17,7 @@
 #include "hud/host.h"
 #include "hud/hud.h"
 #include "hud/messages.h"
+#include "hud/race_display.h"
 #include "hud/scrollbar_win32.h"
 #include "hud/target.h"
 #include "hud/weapons.h"
@@ -159,6 +160,10 @@ struct HudScreen {
     bool weapon_line_seen = false;
 };
 HudScreen& hud_screen();
+
+// ---- hud_host_win32.cpp
+// Where the race display stands; without a canvas while the left display does not exist.
+RaceScreen race_screen();
 
 // ---- message_host_win32.cpp
 std::string lang_text(int id);        // LoadString(DGROUP:0x9212, id)

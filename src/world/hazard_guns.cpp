@@ -12,6 +12,7 @@
 #include "world/line.h"
 #include "world/missile.h"
 #include "world/places.h"
+#include "world/race.h"
 #include "world/rock_images.h"
 #include "world/shots.h"
 #include "world/update.h"
@@ -43,6 +44,13 @@ std::int16_t heading_word(std::int16_t f, bool y_axis) {
         return 0;
     }
     return y_axis ? heading_dy(f) : heading_dx(f);
+}
+
+// The target word of seg12:0x6706, (DGROUP:0x9324 << 8) | ship: `cbw` of the ship's low byte, OR'd with
+// DGROUP:0x9324's low byte as the high byte [BYTES seg12:0x6738-0x673f].
+std::int16_t target_key(const WaveGlobals& g, std::int16_t ship) {
+    const auto low = static_cast<std::uint16_t>(static_cast<std::int16_t>(s8(lo8(ship))));
+    return to_i16(low | (static_cast<std::uint32_t>(lo8(g.ship_pool)) << 8));
 }
 
 // ---- steps 1 and 2: the call counter and the re-target
@@ -253,7 +261,7 @@ void move_and_draw_mark(UpdateCtx& c, World& w, DustMark& m) {
     } else if (m.y < 0) {
         m.y = kWorldUnits;
     }
-    const ScreenPoint p = world_to_screen(c.view, m.x, m.y, g.wave_kind, g.race_over, g.inner_demon);  // seg8:0x29ea
+    const ScreenPoint p = world_to_screen(c.view, m.x, m.y, g.wave_kind, c.flight.race.phase, g.inner_demon);  // seg8:0x29ea
     const std::int16_t q = sprite_side(kDustSide, g.size);
     Blitter* out = c.host.blitter();
     if (out) out->pat_blt(kDcWindow, m.scr_x, m.scr_y, q, q, kBlackness);  // [BYTES seg12:0x5c32-0x5c4f]
@@ -422,9 +430,9 @@ void aim_or_burst(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
     // Mode 5 for a moving gun further than 250 cells, else 2 [BYTES seg12:0x5f2d-0x5f4b].
     const std::int16_t mode =
         hazard_entry(w, r).target_cells() > kGunChaseCells && gun(w, r).fixed == 0 ? kAimAway : kAimToward;
-    // The turn [BYTES seg12:0x5f50-0x5fc7]: seg12:0x6902 in a race with DGROUP:0x9eb5 = 0 (M6),
+    // The turn [BYTES seg12:0x5f50-0x5fc7]: seg12:0x6902 in a race with DGROUP:0x9eb5 = 0,
     // else seg12:0x67e8(gun y, gun x, target y, target x, mode, frame).
-    if (w.kind == kRaceWave && g.race_over == 0) {
+    if (w.kind == kRaceWave && w.race.phase == kRaceRuns) {
         gun(w, r).frame = h.race_aim(c, w, r, hazard_entry(w, r).target_rec(), gun(w, r).frame);
     } else {
         const HazardEntry e = hazard_entry(w, r);
@@ -432,7 +440,8 @@ void aim_or_burst(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
         ObjectRecord& G = gun(w, r);
         G.frame = turn_gun(G.x, G.y, T.x, T.y, mode, G.frame);
     }
-    // The range: 200 cells outside a race [BYTES seg12:0x5fcb-0x6093].
+    // The range: 200 cells outside a race [BYTES seg12:0x5fcb-0x6093]. In one a gun turns and fires off the screen
+    // too.
     const std::int16_t range = w.kind == kRaceWave ? h.race_fire_range(c, w, r) : kGunFireCells;
     if (hazard_entry(w, r).target_cells() < range || mode == kAimAway) fire(c, w, h, r, mode, range);
     refresh_distance(w, gw, r);
@@ -512,27 +521,6 @@ void GunHost::other_weapon(World& w, int weapon, int pool, int rec) {
 
 void GunHost::smoke(UpdateCtx& c, int pool, int rec, int arg) { c.host.puff(pool, rec, arg); }
 
-std::int16_t GunHost::race_target(UpdateCtx& c, World& w, int r) {
-    (void)c, (void)w, (void)r;
-    static LogOnce once;
-    guard_todo(once, "a gun's race target (seg4:0x8c80), M6: none", "seg12:0x6714");
-    return -1;
-}
-
-std::int16_t GunHost::race_aim(UpdateCtx& c, World& w, int r, int target_rec, std::int16_t frame) {
-    (void)c, (void)w, (void)r, (void)target_rec;
-    static LogOnce once;
-    guard_todo(once, "a gun's race aim, M6: the heading kept", "seg12:0x6902");
-    return frame;
-}
-
-std::int16_t GunHost::race_fire_range(UpdateCtx& c, World& w, int r) {
-    (void)c, (void)w, (void)r;
-    static LogOnce once;
-    guard_todo(once, "a gun's race fire range, M6: 0", "seg12:0x5fd5");
-    return 0;
-}
-
 // ---- seg12:0x5636
 
 void move_gun_hazard(UpdateCtx& c, World& w, GunWords& gw, GunHost& h, int r) {
@@ -586,11 +574,7 @@ std::int16_t nearest_ship(World& w, const WaveGlobals& g, int r) {
         }
     }
     if (!(best < kGunTargetCells)) return -1;  // [BYTES seg12:0x67cd-0x67d4]
-    // `cbw` of the ship's low byte, OR'd with DGROUP:0x9324's low byte as the high byte
-    // [BYTES seg12:0x6738-0x673f].
-    const std::uint16_t low = static_cast<std::uint16_t>(static_cast<std::int16_t>(static_cast<std::int8_t>(ship & 0xff)));
-    const std::uint16_t high = static_cast<std::uint16_t>((static_cast<std::uint16_t>(g.ship_pool) & 0xffu) << 8);
-    return static_cast<std::int16_t>(low | high);
+    return target_key(g, ship);
 }
 
 // ---- the spin
@@ -609,9 +593,36 @@ void spin_gun(ObjectRecord& o, std::int16_t weapon) {
     }
 }
 
-// ---- seg12:0x67e8
+// ---- seg12:0x67e8 and seg12:0x6902
 
 namespace {
+
+// One heading step from `frame` toward `bearing`, the shorter way round; a gap of 9 or more steps turns the other way. A
+// bearing outside 0 ... 15 keeps `frame` [BYTES seg12:0x689d-0x68f7 seg12:0x69fb-0x6a55].
+std::int16_t step_toward(std::int16_t frame, std::int16_t bearing) {
+    if (bearing < 0 || bearing > 15 || bearing == frame) return frame;
+    if (bearing < frame) {
+        if (sub16(frame, bearing) < 9) return sub16(frame, 1);
+        const std::int16_t up = add16(frame, 1);
+        return up > 15 ? std::int16_t{0} : up;
+    }
+    if (sub16(bearing, frame) < 9) return add16(frame, 1);
+    const std::int16_t down = sub16(frame, 1);
+    return down < 0 ? std::int16_t{15} : down;
+}
+
+// The speed that a race's gun leads its target with, by its weapon [BYTES seg12:0x6951-0x69aa].
+std::int16_t lead_speed(std::int16_t weapon) {
+    switch (weapon) {
+    case 1: return 300;  // the turret's gun shots
+    case 4:
+    case 5: return 86;  // the snowballs and the fireballs
+    case 10:
+    case 16: return 42;
+    case 11: return 58;
+    default: return 90;
+    }
+}
 
 // One axis of seg12:0x67e8's delta [BYTES seg12:0x67f5-0x6872]: d = target − gun; when |d|
 // (seg9:0x88ba) exceeds (cells & 0xfffe) << 2, half the world in units, the other way round
@@ -643,16 +654,44 @@ std::int16_t turn_gun(std::int16_t hazard_x, std::int16_t hazard_y, std::int16_t
                    "seg12:0x689d");
         return frame;
     }
-    if (b < 0 || b > 15) return frame;  // [BYTES seg12:0x689d-0x68ac]
-    if (b == frame) return b;           // [BYTES seg12:0x68ae-0x68b9]
-    if (b < frame) {
-        if (sub16(frame, b) < 9) return sub16(frame, 1);  // [BYTES seg12:0x68c0-0x68cb]
-        const std::int16_t f = add16(frame, 1);           // [BYTES seg12:0x68cd-0x68db]
-        return f > 15 ? std::int16_t{0} : f;
+    return step_toward(frame, b);
+}
+
+// ---- the guns of a race's course
+
+std::int16_t GunHost::race_target(UpdateCtx& c, World& w, int r) {
+    (void)r;
+    const std::int16_t leader = race_leader(w);  // seg4:0x8c80 [BYTES seg12:0x671b]
+    if (leader < 0) return -1;
+    if (obj(w, kPoolShips, leader).race_status != kRacing) return -1;  // [BYTES seg12:0x6727-0x6733]
+    return target_key(c.flight.g, leader);
+}
+
+std::int16_t GunHost::race_aim(UpdateCtx& c, World& w, int r, int target_rec, std::int16_t frame) {
+    ObjectRecord& G = gun(w, r);
+    if (hazard_entry(w, r).target_cells() > kRaceLeadCells) {  // [BYTES seg12:0x691f-0x694e]
+        const ObjectRecord& S = obj(w, kPoolShips, target_rec);
+        return turn_gun(G.x, G.y, S.x, S.y, kAimToward, frame);
     }
-    if (sub16(b, frame) < 9) return add16(frame, 1);  // [BYTES seg12:0x68dd-0x68eb]
-    const std::int16_t f = sub16(frame, 1);           // `dec; jns` [BYTES seg12:0x68ed-0x68f7]
-    return f < 0 ? std::int16_t{15} : f;
+    // The velocity of a shot that meets the ship, by way of the gun's own, which is put back to rest: a course's guns stand
+    // still [BYTES seg12:0x69ac-0x69f7]. With the ship straight above or below the gun the original divides by 0 and the
+    // gun keeps its heading here [DESIGN ADR 0016 decision 4].
+    const std::int16_t speed = lead_speed(hazard_entry(w, r).weapon());
+    const bool aimed = aim_at(w, frame_to_screen(c), c.view.shift, kHazardPool, r, kPoolShips, target_rec, speed);  // seg8:0x348e
+    const std::int16_t bearing = direction16(G.vy, G.vx);  // seg8:0x19b0(vx, vy) in push order
+    G.vx = G.vy = 0;
+    return aimed ? step_toward(frame, bearing) : frame;
+}
+
+std::int16_t GunHost::race_fire_range(UpdateCtx& c, World& w, int r) {
+    (void)c;
+    if (w.race.phase != kRaceRuns) return 0;  // [BYTES seg12:0x5fd5-0x5fe1]
+    const ObjectRecord& G = gun(w, r);
+    const ObjectRecord& S = obj(w, kPoolShips, hazard_entry(w, r).target_rec());
+    const std::int16_t dx = sub16(G.x, S.x), dy = sub16(G.y, S.y);
+    const std::int32_t toward = add32(mul32(S.vx, dx), mul32(S.vy, dy));
+    const std::int32_t closing = div32_or_zero(toward, magnitude(dx, dy));  // the ship's speed toward the gun
+    return add16(lo16(div32(mul32(closing, 3), 2)), kRaceFireCells);
 }
 
 // ---- the arithmetic

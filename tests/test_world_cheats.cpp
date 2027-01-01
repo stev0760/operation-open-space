@@ -413,7 +413,8 @@ TEST_CASE("cheats: DGROUP:0x1048 is 1 in the image and F9's 0 stops the 10 s def
     JoyState joy;
     JoyButtons jb;
     const PlayMode play_mode = PlayMode::kAction;
-    UpdateCtx c{FlightCtx{pools, ships, g, keys, host, rng, play_mode}, f, view, host, joy, jb};
+    RaceState race;
+    UpdateCtx c{FlightCtx{pools, ships, g, keys, host, rng, play_mode, race}, f, view, host, joy, jb};
     g.now = 50000;
     view.play_w = 1024;
     view.play_h = 683;
@@ -451,7 +452,7 @@ TEST_CASE("cheats: the 10 s defender block tests pool 2's allocated count DGROUP
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     g.now = 50000;
     view.play_w = 1024;
     view.play_h = 683;

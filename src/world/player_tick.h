@@ -11,8 +11,8 @@
 // (sprite.cpp), the dithered ghost of core-0010. The rest of the body is the tick's bookkeeping
 // for the ambulance, the pools and the other ships.
 //
-// The routines of the body that belong to other parts, and those the port does not have (Demon's Gate and
-// the duel, M6), are slots of player_tick_links(): an empty slot logs once through world::guard_todo,
+// The routines of the body that belong to other parts, and those the port does not have (Demon's Gate, M6),
+// are slots of player_tick_links(): an empty slot logs once through world::guard_todo,
 // naming the address.
 // The inline stores of the body are ported.
 //
@@ -47,9 +47,6 @@ const PlayerTickState& player_tick_state(const World& w);
 struct PlayerTickLinks {
     // seg18:0x5cec, the wave's event routine, while DGROUP:0x913e != 0 (M6) [BYTES seg7:0xdef-0xdf6]
     std::function<void()> wave_event;
-    // seg12:0x515e: in a duel wave an idle fuel tank comes back when a ship runs low (M6) [BYTES
-    // seg7:0xe71-0xe78]
-    std::function<void()> duel_tank_respawn;
     // seg7:0xea7-0xefb, Demon's Gate with the player alone (M6): seg13:0xadbe(player, 0x13, 0xb4),
     // seg12:0x6d64(1, w) for each weapon w < 22 of the player's slots 1 ... +0xcb - 1, and ship 1's
     // words +0x0a and +0x24 = the player's +0x0a.

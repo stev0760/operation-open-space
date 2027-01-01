@@ -46,7 +46,7 @@ public:
     virtual void menu_refresh() {}
     // The rest of a mode-1 effect's end (the vanish of a destroyed object: object `state` 1,
     // seg7:0x65aa, byte +0x2e = 0xff, seg12:0x3778, seg7:0x2080, or +0x2e = 0xfe for a ship with
-    // word +0x2e = 2) [BYTES seg7:0x181e-0x19ff] [OPEN M4].
+    // word +0x2e = 2) [BYTES seg7:0x181e-0x19ff]: gate_exit.h vanish_end, which the program binds here.
     virtual void vanished(int pool, int rec) { (void)pool, (void)rec; }
 };
 

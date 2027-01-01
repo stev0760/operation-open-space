@@ -159,7 +159,7 @@ void grudge_note(World& w, int x, int y, int k) {
 // ---- seg13:0x2714
 
 void attitude_change(World& w, const AttitudeOut& out, int a, int b, int dt_in, int ds_in, int prop, int kind) {
-    if (w.kind == 7) return;  // DGROUP:0x9320 [BYTES seg13:0x2722-0x2727]
+    if (w.kind == kDuelWave) return;  // DGROUP:0x9320 [BYTES seg13:0x2722-0x2727]
     if (kind == 2) prop = 0;  // [BYTES seg13:0x272b-0x2731]
     std::int16_t dt = lo16(dt_in), ds = lo16(ds_in);
     const int ships = w.roles.ships;  // DGROUP:0x9324

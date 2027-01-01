@@ -270,6 +270,44 @@ TEST_CASE("roster: a broken run of waves sets ship word +0x00 = 4 (seg14:0x19d6)
     CHECK(w.roster[0].last_wave == 3);
 }
 
+TEST_CASE("roster: a duel's opponents set out with the order to attack the player [BYTES seg14:0x166b-0x16bd]") {
+    Rig r;
+    World& w = r.w;
+    w.roster.assign(1, fresh_record(w, r.ships.records[1], 1));
+    w.player_game = 1;
+    w.last_ship = 2;
+    w.pools.resize(kPoolShips, 3);
+    for (const std::int16_t kind : {std::int16_t{5}, std::int16_t{7}}) {
+        CAPTURE(kind);
+        w.kind = kind;
+        for (int i = 0; i <= 2; ++i) {
+            w.ship(i) = ShipRecord{};
+            w.ship(i).roster_index = 0;
+            ship_from_roster(w, i, r.ships.records[1]);
+            CAPTURE(i);
+            const ShipRecord& s = w.ship(i);
+            const bool duel = kind == 7 && i != 0;  // the player's own ship gets none in his game
+            CHECK(s.order == (duel ? 4 : 0));
+            CHECK(s.order_pool == (duel ? 14 : 0));
+            CHECK(s.target_pool == (duel ? 14 : 0));
+            CHECK(s.order_by == (duel ? i : 0));
+            CHECK(s.goal_pool == 8);  // the goal stays the set-up's until the first think
+            CHECK(s.goal_act == 3);
+        }
+    }
+    // The player's record: 0 here, so another one shows that both words name it.
+    w.player = 2;
+    ship_from_roster(w, 1, r.ships.records[1]);
+    CHECK(w.ship(1).order_rec == 2);
+    CHECK(w.ship(1).target_rec == 2);
+    // In the demo the computer flies the player's ship against ship 1.
+    w.player_game = 0;
+    ship_from_roster(w, 2, r.ships.records[1]);
+    CHECK(w.ship(2).order == 4);
+    CHECK(w.ship(2).order_rec == 1);
+    CHECK(w.ship(2).target_rec == 1);
+}
+
 TEST_CASE("roster: the class bands DGROUP:0x952 / DGROUP:0x96c and the stale class") {
     CHECK(roster_class(0, 0) == 1);
     CHECK(roster_class(27, 0) == 1);

@@ -271,7 +271,7 @@ TEST_CASE("debug script: the driver, the checks and the end") {
     CHECK(first<CheckEvent>("+0 check frames below 4294967295").number == 4294967295);
     CHECK(first<CheckEvent>("+0 check frames below 1").compare == Compare::kBelow);
     const std::vector<std::string> values = {"state", "wave", "frames", "seconds", "score", "credit",
-                                             "ships", "icons", "playing", "navigation", "edition", "trial-day"};
+                                             "ships", "icons", "playing", "navigation", "edition", "trial-day", "kind", "race", "laps", "flag", "place", "opponents"};
     for (std::size_t i = 0; i < values.size(); ++i)
         CHECK(static_cast<std::size_t>(first<CheckEvent>("+0 check " + values[i] + " is 1").value) == i);
 

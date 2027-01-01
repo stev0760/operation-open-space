@@ -32,6 +32,9 @@ namespace is::hud {
 // seg13:0x563c(ctrl, alt): the W key (seg11:0x712b passes the Ctrl and Alt flags). Returns 1
 // when a watch is shown or refreshed, else 0 [BYTES seg13:0x563c-0x57ab].
 int watch_key(bool ctrl, bool alt);
+// seg7:0x1ecf-0x1eee, at the entry of each ship but the player's into a race or a duel: seg13:0x563c(0, 0), the W key's
+// routine, so the Ship Watch opens or goes on to its next ship.
+void competitor_entered();
 // seg13:0x5878, the main window's 0x9a0 handler (seg2:0x4e1): CreateWindow("IS_WATCH") when the
 // left IS_INFO display exists and no watch does, then SetActiveWindow(main) [BYTES seg13:0x5878-0x58da].
 void watch_create();

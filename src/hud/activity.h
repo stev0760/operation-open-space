@@ -87,8 +87,7 @@ void store_lines(ActivityState& st, int mode, std::string l1, std::string l2);
 
 // seg3:0x1d0a(a, s, mode) [BYTES seg3:0x1d0a-0x304b]: a is the viewer (the player's index, or
 // 100 when the player watches itself). The demo's give-up writes ship s's words and calls
-// ActivityHost::think. In a race wave the race block is unported: it is logged, the second line stays
-// empty and the first keeps its opening alone ("You Are .") [OPEN M6].
+// ActivityHost::think. In a race a ship that is no Enforcer has its own texts (docs/re/races.md "Ship Watch texts").
 void activity_text(world::World& w, ActivityHost& h, ActivityState& st, int a, int s, int mode);
 
 // seg3:0x304c(a, k, mode) [BYTES seg3:0x304c-0x31cf] for defender entry k: its state word

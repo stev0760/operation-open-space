@@ -3,7 +3,8 @@
 
     tools/debug/soak.py NAME [--hours H | --until HH:MM | --runs N] [--jobs K] [--game-hours G]
                         [--presets LIST | --program PATH] [--trees LIST] [--seed S] [--keys PERCENT]
-                        [--checks FILE] [--silence SECONDS] [--timeout SECONDS] [--floor GB] [--game DIR]
+                        [--races PERCENT] [--duels PERCENT] [--scripts LIST] [--checks FILE]
+                        [--silence SECONDS] [--timeout SECONDS] [--floor GB] [--game DIR [--registration FILE]]
                         [--prefix NAME] [--work DIR]
     tools/debug/soak.py --replay NAME RUN      play one kept run again and say whether it ends the same
     tools/debug/soak.py --report NAME          write the report again from summary.json
@@ -15,8 +16,8 @@ fifty of them is played again from its record first, and must be the same run. O
 played once more from its record, and reported under its signature, which is the same for runs that ended the same way
 (soak_log.py).
 
-It begins with a short run per program and tree. If one of them is refused or reaches no wave the set-up is wrong,
-and the soak ends there. Ctrl+C stops the runs and writes the report of what has ended.
+It begins with a short run per program and tree, and with the scripts of tests/debug that --scripts names. If one of
+them is refused or reaches no wave the set-up is wrong, and the soak ends there. Ctrl+C stops the runs and writes the report of what has ended.
 
     work/soak/NAME/plan.json        the seed, the settings and every run as it was planned
     work/soak/NAME/bin/             the programs as they were at the start; a build may go on beside the soak
@@ -26,6 +27,10 @@ and the soak ends there. Ctrl+C stops the runs and writes the report of what has
     work/soak/NAME/again-0007/      the same run played from its record
     work/soak/NAME/summary.json     one line per run, written when it has ended
     work/soak/NAME/report.md        written at the end (soak_report.py)
+
+A registered copy is one by its INSPACE.EXE and by three values of the INI (ADR 0008). --registration names an INI under
+work/ that has them in its section [Registration]. Every run gets the section while it runs; nothing that the soak keeps
+or writes has a value of it or the name of the copy's owner (soak_registration.py).
 
 A Windows program runs under Wine in the prefix work/wine/PREFIX, which the soak has for itself while it runs; any
 other program is started as it is (soak_programs.py). A soak removes only what it made under work/soak/NAME, and stops
@@ -51,12 +56,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script's own directory out
-from soak_files import Fault, RunList, SoakDirectory, trim_log  # noqa: E402
+from soak_files import GAME_LINK, REGISTRATION_LINK, Fault, RunList, SoakDirectory, trim_log  # noqa: E402
 from soak_log import (UNREPEATED, WAVE, Cleaner, End, difference, ends_the_same, outcome_of, read_log,  # noqa: E402
                       summary_of)
-from soak_plan import RunPlan, Settings, drivers_of, ini_text, plan_run  # noqa: E402
+from soak_plan import (RunPlan, Settings, drivers_of, first_round, ini_text, plan_run, script_file)  # noqa: E402
 from soak_programs import (POLL_S, ROOT, Job, Player, Prefix, Program, cached_value, place_of,  # noqa: E402
                            place_of_abort, stop_jobs)
+from soak_registration import NONE, Registration, read_registration  # noqa: E402
 from soak_report import findings_of, with_finding, write_report  # noqa: E402
 
 PLAIN_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
@@ -71,6 +77,7 @@ REPEAT_ONE_IN = 50          # so many of the runs that end well are played again
 NO_STARTS = ("refused", "bad-script", "crash")  # the ends of a run that did not play, if it reached no wave
 ROW_OF_NO_STARTS = 5        # so many runs in a row that did not play: the set-up or Wine is broken
 MOST_SERVER_DEATHS = 5
+REGISTERED = -1             # the edition that the log says of a registered copy (src/shell/edition.h)
 PROBE_S = 120               # real time for a script that ends at once, with Wine's start in it
 NEWS_EVERY_S = 300
 
@@ -78,7 +85,7 @@ NEWS_EVERY_S = 300
 # ---- what a program knows
 
 # What a program of an older build may not know: the word, and a line of a script that has it.
-PROBES = (("invariants", "set invariants on"), ("any", "+0 answer dialog 378 always with any 101 1; press 1"))
+PROBES = (("invariants", "set invariants on"), ("trial-day", "set trial-day 3"), ("any", "+0 answer dialog 378 always with any 101 1; press 1"))
 
 
 class Interrupt:
@@ -128,7 +135,8 @@ def probe(player: Player, program: Program, drivers: Iterable[str], clean: Clean
         word, _line = asked.pop(unknown)
         if word in drivers:
             raise Fault(f"the program {program.name} has no driver {word}"
-                        + ("" if word == "keys" else ": --keys 100 plays with the random keys alone"))
+                        + {"keys": "", "races": ": --races 0 leaves it out", "duels": ": --duels 0 leaves it out"}.get(
+                            word, ": --keys 100 plays with the random keys alone"))
         program.lacks.append(word)
 
 
@@ -160,7 +168,7 @@ class Soak:
         self.running: list[Job] = []
         self.waiting: list[tuple[RunPlan, dict]] = []  # the replays to come, with the summaries of their runs
         self.next_run = 1
-        self.first_round = len(programs) * len(settings.trees)
+        self.first_round = first_round(settings)
         self.first_round_open = set(range(1, self.first_round + 1))
         self.closed: str | None = None    # why no run starts any more
         self.broken_off = False           # closed by a fault of the set-up
@@ -307,11 +315,14 @@ class Soak:
         if plan.first:
             self.take_first_round(plan, summary)
 
+    def trim(self, log: Path, most: int) -> None:
+        trim_log(log, most, self.player.registration.of_bytes)
+
     def keep(self, job: Job, summary: dict, signature: str) -> None:
         self.failed += 1
         self.signatures[signature] += 1
         whole = self.signatures[signature] <= KEPT_WHOLE
-        trim_log(job.directory / "run.log", KEPT_LOG_BYTES if whole else SHORT_LOG_BYTES)
+        self.trim(job.directory / "run.log", KEPT_LOG_BYTES if whole else SHORT_LOG_BYTES)
         summary["kept"] = job.directory.name
         self.summaries.add(summary)
         self.say(f"run {job.plan.run} ({job.plan.preset}, tree {job.plan.tree}): {signature}")
@@ -322,11 +333,13 @@ class Soak:
 
     def take_first_round(self, plan: RunPlan, summary: dict) -> None:
         self.first_round_open.discard(plan.run)
-        if summary["outcome"] == "cut" or WAVE in summary["states"]:
-            return
         why = "it ended well" if summary["outcome"] == "ended" else summary["signature"]
-        self.close(f"the first round, run {plan.run} ({plan.preset}, tree {plan.tree}) reached no wave: {why}",
-                   broken_off=True)
+        fault = f"reached no wave: {why}"
+        if self.player.registration.section and summary["edition"] not in (None, REGISTERED):
+            fault = "did not play the registered edition: the copy and the section [Registration] do not fit"
+        elif summary["outcome"] == "cut" or WAVE in summary["states"]:
+            return
+        self.close(f"the first round, run {plan.run} ({plan.preset}, tree {plan.tree}) {fault}", broken_off=True)
         self.drop_waiting()
         stop_jobs(self.running, "cut")
 
@@ -346,8 +359,8 @@ class Soak:
         if good:
             again |= {"kept": first.name, "signature": UNREPEATED}
             self.failed += 1
-            trim_log(first / "run.log", KEPT_LOG_BYTES)
-        trim_log(job.directory / "run.log", KEPT_LOG_BYTES)
+            self.trim(first / "run.log", KEPT_LOG_BYTES)
+        self.trim(job.directory / "run.log", KEPT_LOG_BYTES)
         self.summaries.add(again)
         now = "the same end" if again["repeats"] else f"another run, {again['difference']}" if good \
             else f"another end, {again['signature'] or again['outcome']}"
@@ -467,6 +480,12 @@ def read_command_line(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--seed", type=number_in(0, 2**63, int), help="of the runs' plans (default from the clock)")
     parser.add_argument("--keys", type=number_in(0, 100), default=15.0, metavar="PERCENT",
                         help="so many of the runs have the driver of random keys (default 15)")
+    parser.add_argument("--races", type=number_in(0, 100), default=10.0, metavar="PERCENT",
+                        help="of the others, so many look for races (default 10)")
+    parser.add_argument("--duels", type=number_in(0, 100), default=10.0, metavar="PERCENT",
+                        help="and so many for duels (default 10)")
+    parser.add_argument("--scripts", type=names_of, default=[], metavar="LIST",
+                        help="of tests/debug, which the first round plays too, such as speedway,grand-prix,duel")
     parser.add_argument("--checks", type=Path, metavar="FILE",
                         help="lines for the script of every run after its driver starts, such as checks")
     parser.add_argument("--silence", type=number_in(1, 1e6), default=300.0, metavar="SECONDS",
@@ -476,6 +495,8 @@ def read_command_line(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--floor", type=number_in(0, 1e6), default=20.0, metavar="GB",
                         help="no run starts with less of the disk free (default 20)")
     parser.add_argument("--game", type=Path, metavar="DIR", help="the game's files (default: the builds' tests')")
+    parser.add_argument("--registration", type=Path, metavar="FILE",
+                        help="an INI under work/ with the section [Registration] of a registered --game")
     parser.add_argument("--prefix", help="the Wine prefix is work/wine/PREFIX (default soak; of a replay, the soak's)")
     parser.add_argument("--work", type=Path, default=ROOT / "work", metavar="DIR", help="in place of work/")
     options = parser.parse_args(argv)
@@ -487,6 +508,10 @@ def read_command_line(argv: list[str] | None) -> argparse.Namespace:
     for word in (name, options.prefix):
         if word is not None and not PLAIN_NAME.fullmatch(word):
             parser.error(f"not a plain name: {word}")
+    if options.races + options.duels > 100:
+        parser.error("--races and --duels come to more than 100")
+    if options.registration and not options.game:
+        parser.error("--registration needs the --game that it belongs to")
     options.name = name
     options.work = options.work.absolute()
     return options
@@ -546,6 +571,16 @@ def find_game(options: argparse.Namespace) -> Path:
     return game.absolute()
 
 
+def find_registration(options: argparse.Namespace, game: Path) -> Registration:
+    """What registers the copy. Its values stay in the work directory, which no repository holds."""
+    if options.registration is None:
+        return NONE
+    path = options.registration.absolute()
+    if not path.resolve().is_relative_to(options.work.resolve()):
+        raise Fault(f"{path.name} does not lie under {options.work.name}/, where a registration stays")
+    return read_registration(path, game)
+
+
 def find_trees(options: argparse.Namespace) -> tuple[Path, list[str]]:
     """The directory of the trees, made if it is not there, and the ones that are played."""
     trees = options.work / "soak-trees"
@@ -583,19 +618,23 @@ def checks_of(path: Path | None) -> list[str]:
 def run_soak(options: argparse.Namespace) -> int:
     seed = options.seed if options.seed is not None else time.time_ns() // 1000 % 2**40
     game = find_game(options)
+    registration = find_registration(options, game)
     extra_lines = checks_of(options.checks)
+    if missing := [name for name in options.scripts if not script_file(name).is_file()]:
+        raise Fault(f"there is no script {', '.join(missing)} in tests/debug")
     sources = find_programs(options)
     where = SoakDirectory(options.work / "soak" / options.name)
     where.create()
     try:
         trees, chosen = find_trees(options)
-        where.link_game(game)
+        where.link_game(game, options.registration and options.registration.absolute())
         directory = where.make("bin")
         copies = [copy_program(name, path, directory) for name, path in sources]
         programs, told = [program for program, _line in copies], [line for _program, line in copies]
         settings = Settings(options.name, seed, [program.name for program in programs], chosen, options.game_hours,
-                            options.keys, extra_lines)
-        clean = Cleaner(ROOT, options.work, game)
+                            options.keys, extra_lines, options.races, options.duels, bool(registration.section),
+                            options.scripts)
+        clean = Cleaner(ROOT, options.work, game, hide=registration)
         head = {"version": 1, "name": options.name, "started": time.strftime("%Y-%m-%d %H:%M"),
                 "command": [shown_word(word) for word in sys.argv[1:]],
                 "settings": asdict(settings), "programs": told, "jobs": options.jobs, "silence_s": options.silence,
@@ -604,9 +643,9 @@ def run_soak(options: argparse.Namespace) -> int:
         print(f"soak {options.name}: seed {seed}, {options.jobs} side by side, {', '.join(settings.programs)}, "
               f"trees {', '.join(chosen)}", flush=True)
         with Interrupt() as interrupt, prefix_for(options, programs, head["prefix"]) or nullcontext() as prefix:
-            player = Player(where, trees, game, prefix)
+            player = Player(where, trees, game, prefix, registration)
             for program, line in zip(programs, told):
-                probe(player, program, drivers_of(options.keys), clean, interrupt)
+                probe(player, program, drivers_of(settings), clean, interrupt)
                 line["lacks"] = program.lacks
             deadline = None if options.runs is not None else options.until or time.time() + options.hours * 3600
             limits = Limits(options.jobs, options.silence, options.timeout, options.floor * 1e9, options.runs, deadline)
@@ -635,10 +674,12 @@ def run_replay(options: argparse.Namespace) -> int:
     program = Program(told["name"], where.root / "bin" / told["file"], told["lacks"])
     if not program.path.is_file():
         raise Fault(f"the program of {options.name} is not there any more")
-    game = (where.root / "game").resolve()
-    clean = Cleaner(ROOT, options.work, game)
+    game = (where.root / GAME_LINK).resolve()
+    told = where.root / REGISTRATION_LINK
+    registration = read_registration(told, game) if told.is_symlink() else NONE
+    clean = Cleaner(ROOT, options.work, game, hide=registration)
     with prefix_for(options, [program], options.prefix or head["prefix"]) or nullcontext() as prefix:
-        player = Player(where, options.work / "soak-trees", game, prefix)
+        player = Player(where, options.work / "soak-trees", game, prefix, registration)
         job = player.play_again(program, RunPlan(**plan), summary)
         try:
             while not job.ended() and job.silent_s() < options.silence and time.monotonic() - job.began < options.timeout:
@@ -648,7 +689,7 @@ def run_replay(options: argparse.Namespace) -> int:
             stop_jobs([job], "hang")
             end = job.collect()
         again = replay_summary(job, end, summary, program, clean)
-        trim_log(job.directory / "run.log", KEPT_LOG_BYTES)
+        trim_log(job.directory / "run.log", KEPT_LOG_BYTES, registration.of_bytes)
     for name, run in (("then", summary), ("now", again)):
         print(f"{name}: {run['signature'] or run['outcome']}" + (f" ({run['detail']})" if run["detail"] else "")
               + f", after {run['game_ms'] / 1000:.3f} s of game time")

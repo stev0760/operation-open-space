@@ -150,7 +150,7 @@ public:
     std::int16_t rate_word = kRadarRateWord;  // DGROUP:0x9008
     DcId dc = world::kDcNone;               // DGROUP:0x93ce, the radar bitmap's DC
     DcId ship_dc = world::kDcNone;          // DGROUP:0x93cc, RADSHIP
-    DcId dots_dc = world::kDcNone;          // DGROUP:0x93d0, the race dots' backing; its creator is [OPEN]
+    DcId dots_dc = world::kDcNone;          // DGROUP:0x93d0, a race's course without its ships (course_picture.h)
     std::array<BrushId, kRadarBrushes> brushes{};  // DGROUP:0x5004
     // DGROUP:0x5054 + 4k and DGROUP:0x5056 + 4k: the race dots, one per ship.
     std::array<std::int16_t, world::kShipCount> dot_x{}, dot_y{};

@@ -77,7 +77,7 @@ public:
 
     void put(const DirRecord& r) { put_bytes(r.b); }
     void put(const WaveHandover& h) {
-        put(h.directory, h.demons_gate, h.race, h.duel, h.difficulty, h.opponent, h.laps);
+        put(h.directory, h.demons_gate, h.race, h.duel);
     }
     void put(const IconRecord& r) {
         put(r.effect_countdown, r.flame_frame, r.number, r.killer_pool, r.killer_rec, r.name, r.shattered, r.fragment,
@@ -89,10 +89,11 @@ public:
     void put(const DesignBody& b);
     void put(const DebrisEntry& e);
     void put(const CollideGlobals& c);
-    void put(const WaveGlobals& g);
     void put(const FrameGlobals& f);
     void put(const ViewState& v);
     void put(const VisitState& v);
+    // The frame's words, with the race's state bytes and its skid, which stand among them in the flight part.
+    void put_frame_words(const WaveGlobals& g, const RaceState& r);
 
 private:
     void word(std::uint64_t value) {
@@ -150,13 +151,13 @@ void StateHash::put(const CollideGlobals& c) {
     put(c.ba198, c.w8e30, c.left_mode, c.square, c.box, c.other, c.meet, c.pool5, c.pod_ship);
 }
 
-void StateHash::put(const WaveGlobals& g) {
-    static_assert(sizeof(WaveGlobals) == 996, "a field was added: put it in the digest");
+void StateHash::put_frame_words(const WaveGlobals& g, const RaceState& r) {
+    static_assert(sizeof(WaveGlobals) == 988, "a field was added: put it in the digest");
     put(g.now, g.player, g.ship_pool, g.rock_pool, g.pool5, g.last_ship, g.gates, g.player_game, g.wave_kind);
-    put(g.race_started, g.race_over, g.arrow_keys_turn, g.cycle, g.think_cycle, g.weapon_choice_due, g.inner_demon);
+    put(r.started, r.phase, g.arrow_keys_turn, g.cycle, g.think_cycle, g.weapon_choice_due, g.inner_demon);
     put(g.velocity_divisor, g.autopilot, g.served_ship, g.amb_state, g.served_alive, g.dg_913a, g.dg_913c);
     put(g.overthrust_requested, g.turned, g.shake_vx, g.shake_vy, g.braking, g.detail, g.size, g.demons_gate);
-    put(g.crowding, g.joystick, g.joy_overthrust, g.joy_thrust, g.joy_fire, g.joy_left, g.joy_right, g.race_timer);
+    put(g.crowding, g.joystick, g.joy_overthrust, g.joy_thrust, g.joy_fire, g.joy_left, g.joy_right, r.skid_due);
     put(g.burst_count, g.burst_pool, g.burst_rec, g.burst, g.body_anim, g.game_frames, g.frames);
 }
 
@@ -210,48 +211,70 @@ void put_effects(StateHash& h, const World& w) {
     h.put(e.colour_offset, e.colour_offset_step, e.colour_offset_time);
 }
 
+// The first or the second four of a race's table with a value for each ship.
+template <std::size_t Half>
+std::array<std::int16_t, 4> half_of(const std::array<std::int16_t, kShipCount>& t) {
+    return {t[4 * Half], t[4 * Half + 1], t[4 * Half + 2], t[4 * Half + 3]};
+}
+
 // The settings, what the set-up decided and the wave's own words.
 void put_wave(StateHash& h, const World& w) {
     h.put(w.plus, w.drive_offset, w.size, w.shift, w.W, w.H, w.detail, w.complex, w.meal, w.small_rocks_aliased);
     h.put(w.play_mode, w.player_game, w.restored, w.picture_due, w.sheet_due, w.star_count, w.star_wanted);
     h.put(w.star_base, w.star_base_set, w.bright, w.stars_toggle, w.play_rect, w.player_cell);
-    h.put(w.wave, w.budget, w.complex_class, w.kind, w.course, w.opponents, w.teammates, w.score_level, w.rating);
+    h.put(w.wave, w.budget, w.complex_class, w.kind, w.race.course, w.opponents, w.teammates, w.score_level, w.rating);
     h.put(w.score, w.patrol_wanted, w.violence_class, w.place_count, w.warrant, w.violence, w.crimes_session);
-    h.put(w.races_won, w.w94ca, w.directory_icons, w.w93ac, w.wa1cd, w.wa1cf, w.ba193, w.edition, w.budget_spent);
+    h.put(w.race.won, w.race.last_wave, w.directory_icons, w.w93ac, w.wa1cd, w.wa1cf, w.ba193, w.edition, w.budget_spent);
     h.put(w.avenger_count, w.teaching_waves, w.categories, w.gates, w.pool4, w.pool2_units, w.small_rocks);
-    h.put(w.crowding, w.race_started);
+    h.put(w.crowding, w.race.started);
     h.put(w.wave_end_due, w.scores_due, w.hall_of_justice, w.duel_challenger, w.w93b2, w.scene_off, w.w9330);
     h.put(w.captured_at_start, w.destroyed_at_start, w.hit_pool, w.hit_rec, w.command_line_changed, w.command_line);
     h.put(w.capture_value, w.capture_defenders, w.tank_respawn_due, w.dissolve_step, w.player_fired_time);
     h.put(w.strategy_replan_at, w.w1318, w.w94b2, w.visit_due, w.autopilot, w.demo_restore, w.demo_pilot_done);
     h.put(w.placed, w.clock, w.frames, w.defender_launch_due, w.burst_count, w.amb_state, w.tank_mover_on);
-    h.put(w.entry_pending, w.wave_event_pending, w.info_mode, w.seconds, w.w9348, w.served_ship);
-    h.put(w.inner_demon, w.w913a, w.w913c, w.w8e34, w.pod_recipient, w.hit_stamp);
+    h.put(w.entry_pending, w.wave_event_pending, w.info_mode, w.seconds, w.race.base_handicap, w.served_ship);
+    h.put(w.inner_demon, w.w913a, w.w913c, half_of<0>(w.race.tank), w.pod_recipient, w.hit_stamp);
 }
 
 void put_roster(StateHash& h, const World& w) {
     const WorldParts& p = *w.parts;
-    h.put(w.roster, w.player_roster, w.known_ship_score, w.new_ship_score, w.crimes, w.crimes_served, w.d8e08);
+    h.put(w.roster, w.player_roster, w.known_ship_score, w.new_ship_score, w.crimes, w.crimes_served, w.race.gap);
     h.put(w.ba18f, w.arrest_crime, w.design_ratings, w.killers, w.avengers, w.design_names);
     h.put(p.roster, p.designs.words, p.designs.bodies, p.relations_at_start);
 }
 
-void put_directories(StateHash& h, const World& w) { h.put(w.handover, w.added, w.record, w.records); }
+void put_directories(StateHash& h, const World& w) {
+    h.put(w.handover, w.race.difficulty, w.race.opponent, w.race.laps, w.added, w.record, w.records);
+}
 
 void put_icons(StateHash& h, const World& w) {
     h.put(w.icons, w.strip, w.icon_number, w.icons_placed, w.icon_limit, w.icon_tries, w.icons_a, w.icons_b, w.icons_c);
     h.put(w.fragment_icon, w.icons_captured, w.icons_destroyed, w.strip_slots);
 }
 
+// What a race keeps beside the words that go in with the other parts. Nothing sets these before the first race, and
+// they then stay out, so that the log of a run without one does not change with them.
+void put_race(StateHash& h, const RaceState& race) {
+    static_assert(sizeof(WallLine) == 10 && sizeof(FinishLineDrawn) == 8, "a field was added: put it in the digest");
+    const auto digest_of_all = [](const RaceState& r) {
+        StateHash own;
+        own.put(r.countdown, r.place, r.crossing_before, r.best_lap, r.passages, r.flag_distance, half_of<1>(r.tank));
+        own.put(r.lines, r.flicker_until, r.hit_flag, r.hits, r.centres_unset, r.finish_line, r.place_line);
+        return own.digest();
+    };
+    const std::uint32_t now = digest_of_all(race);
+    if (now != digest_of_all(RaceState{})) h.put(now);
+}
+
 // The gates, the blocks and guns of pool 8 with their classes, the places, the links, the smoke, the
-// particles, the stars and the race's tables.
+// particles, the stars and the race on its course.
 void put_scenery(StateHash& h, const World& w) {
     h.put(w.hazard_class, w.gun_counts, w.block_counts, w.block_classes, w.class_seen, w.classes, w.hazard_keys);
     h.put(w.gate, w.beam_index, w.beam_step, w.places_toggle, w.block_brush_step, w.block_brush, w.out_frame, w.out_due);
     h.put(w.dust_mark_count, w.gun_retargeted, w.gun_aimed, w.no_fan_yet, w.gun_retarget_due, w.gun_aim_frame);
     h.put(w.gun_words, w.links, w.pool8, w.places, w.stars, w.smoke_count, w.smoke, w.particles);
-    h.put(w.course_flags, w.course_blocks, w.course_guns, w.race_flag_count, w.race_block_count, w.race_gun_count);
-    h.put(w.race_tank_count, w.race_gate, w.race_icon_line);
+    h.put(w.race.flags, w.race.walls, w.race.guns, w.race.start, w.race.crossing);
+    put_race(h, w.race);
 }
 
 // Without the ropes' pens, the drawing side's ids, and what the shots' accessor gives out for a slot
@@ -286,7 +309,8 @@ void put_pilots(StateHash& h, const World& w) {
     static_assert(sizeof(PlayerTickState) == 8, "a field was added: put it in the digest");
     h.put(p.player_tick.chase_pace, p.player_tick.virus_goal_frame);
     static_assert(sizeof(DefenderTable) == 1192, "a field was added: put it in the digest");
-    h.put(p.defenders.e, p.defenders.reverse_at, p.steer, p.law, p.viruses);
+    static_assert(sizeof(SteerGlobals) == 18, "a field was added: put it in the digest");
+    h.put(p.defenders.e, p.defenders.reverse_at, p.steer.steers, w.race.handicap, p.steer.tab_slot, p.law, p.viruses);
 }
 
 void put_modules(StateHash& h, const World& w) {
@@ -311,8 +335,9 @@ void put_keys(StateHash& h, const KeyLatch& latch) {
     }
 }
 
-void put_flight(StateHash& h, const FlightWords& f) {
-    h.put(f.wave, f.frame, f.view, f.keys);
+void put_flight(StateHash& h, const FlightWords& f, const RaceState& race) {
+    h.put_frame_words(f.wave, race);
+    h.put(f.frame, f.view, f.keys);
     put_keys(h, f.latch);
     h.put(f.collide, f.repair, f.debris, f.stick, f.stick_buttons);
 }
@@ -354,7 +379,7 @@ WorldDigest digest(const World& w, const FlightWords& f) {
     at(DigestPart::kPilots) = digest_of(put_pilots, w);
     at(DigestPart::kModules) = digest_of(put_modules, w);
     StateHash flight;
-    put_flight(flight, f);
+    put_flight(flight, f, w.race);
     at(DigestPart::kFlight) = flight.digest();
     at(DigestPart::kVisit) = digest_of(put_visit, w);
     return d;

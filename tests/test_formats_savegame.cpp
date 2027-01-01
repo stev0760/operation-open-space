@@ -54,7 +54,7 @@ Header full_header() {
     h.credit10 = 15;
     h.resources = 16;
     h.w93ac = 17;
-    h.w94ca = 18;
+    h.last_race_wave = 18;
     h.rating = 0xdeadbeefu;
     h.play_mode = 1;
     h.drive = 2;

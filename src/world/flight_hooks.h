@@ -63,8 +63,20 @@ struct WaveLinks {
     // seg2:0x170e, the menu refresh (hud/defender_menu.h) after a capture with defenders, a
     // gate's vanish and an entry effect [BYTES seg13:0x1ba6 seg7:0x19fa seg7:0x1ae1].
     std::function<void()> menu_refresh;
+    // ---- a race and a duel
+    // seg11:0x4108, every 9th frame of a race: the race display on the left panel (hud/race_display.h).
+    std::function<void(UpdateCtx&, World&)> race_display_tick;
+    // seg11:0x488c(lined), the course on the radar's map, and seg10:0x8b1c for a destroyed course gun
+    // (hud/course_picture.h).
+    std::function<void(World&, bool lined)> race_map;
+    std::function<void(World&, int rec)> course_gun_gone;
+    // seg13:0x563c(0, 0), the Ship Watch at the entry of a ship but the player's (hud/watch.h).
+    std::function<void()> competitor_entered;
 };
 WaveLinks& wave_links();
+// Runs f on the context of the wave frame that is running, or between two frames (a key, the repaint of a panel) on one
+// made for the call; nothing without a World.
+void with_frame_ctx(const std::function<void(UpdateCtx&, World&)>& f);
 // WaveLinks::menu_refresh; an empty slot does nothing.
 void run_menu_refresh();
 // DGROUP:0xa6c's owner (the radar, src/hud/radar.h): the key switch reads the zoom through it,

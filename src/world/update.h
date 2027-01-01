@@ -43,7 +43,6 @@ enum class Mover : std::uint8_t {
     kHooks,    // pool 10, the tethers' hooks
     kPods,     // pool 11
     kTanks,    // pool 4, while DGROUP:0x9600 != 0
-    kRaceMover,  // seg12:0x3e98(0), pool 8 in a race
 };
 const char* mover_address(Mover m);
 
@@ -142,7 +141,6 @@ public:
     virtual void ambulance_reentry() {}                // seg16:0x3306
     virtual void bolt_frame(int arg) { (void)arg; }    // seg11:0xa9ea(arg)
     virtual void sound_frame() {}                      // seg10:0x7b48 (audio::SoundSystem::frame)
-    virtual void seg12_4d8e() {}                       // seg12:0x4d8e, a race wave's frame call [OPEN M6]
     // seg18:0xd94, the frame call while DGROUP:0x913a or DGROUP:0x913c is not 0 [OPEN M6].
     virtual void seg18_d94() {}
     virtual void mover(Mover m) { (void)m; }           // the movers this stage does not port
@@ -152,7 +150,16 @@ public:
     virtual void move_debris() {}                      // seg13:0x447a, the torn-off wings (debris.h)
     // ---- the ship entry seg7:0x1d0c
     virtual void ship_entered(int ship) { (void)ship; }  // seg12:0x2556 and seg7:0x13b2(2, 14, i)
-    virtual void watch_key() {}                        // seg13:0x563c, the watch window's W key routine
+    // seg13:0x563c(0, 0), the watch window's W key routine, for a ship but the player's that enters a race or a duel
+    // [BYTES seg7:0x1ecf-0x1eee].
+    virtual void competitor_entered() {}
+    // ---- a race (FlightHost's calls on the frame's World, and what its routines need of the program)
+    void race_player_flags() override;         // race.h race_player_flags
+    void race_pilot(int ship, int full) override;  // race_pilot.h
+    void race_line_up(int ship) override;      // race.h line_up_ship
+    virtual void music(int track, int flag) { (void)track, (void)flag; }  // seg10:0x7480(track, flag)
+    // seg11:0x488c(lined): the course on the radar's map, with its walls or without them (hud/course_picture.h).
+    virtual void race_map(bool lined) { (void)lined; }
     // seg7:0x1e4e: the player's design word DGROUP:0x9714 + 0xad·n (`captures`) = 1, so the player
     // always captures (core.md "Who captures"); the default writes the frame World's
     // design_ratings[n].captures [BYTES seg7:0x1e4e].

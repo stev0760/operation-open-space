@@ -3,6 +3,7 @@
 
 #include "world/hazard_blocks.h"
 #include "world/pilot.h"
+#include "world/race.h"
 #include "world/record_checks.h"
 #include "world/relations.h"
 #include "world/roster.h"
@@ -96,7 +97,7 @@ void wave_over(WaveEndCtx& c) {
     World& w = c.w;
     c.host.music(-1, 1);              // seg10:0x7480(-1, 1) [BYTES seg9:0x6bd4]
     c.s.deadlines().debrief_nav = 0;  // DGROUP:0x1e74 [BYTES seg9:0x6bdf]
-    if (w.kind == 6) c.host.race_credit();  // [BYTES seg9:0x6be3] [OPEN M6]
+    if (w.kind == kRaceWave) credit_race_icons(w);  // [BYTES seg9:0x6be3-0x6c59]
     if (w.hall_of_justice != 0) {  // [BYTES seg9:0x6c5b]
         c.s.set(shell::kJustice);  // DGROUP:0x90f4 = 8 [BYTES seg9:0x6c62]
         c.host.hall_of_justice(w);  // DGROUP:0x929c = 0, seg16:0x6928(0) [BYTES seg9:0x6c6a seg9:0x6c6e]
@@ -125,8 +126,8 @@ void debrief_entry(WaveEndCtx& c, int arg) {
     c.s.enter_debriefing(false);
     w.restored = 0;
     c.host.clear_restored();
-    if (w.kind == 6) c.host.race_refuel();  // seg9:0x6db0 [BYTES seg9:0x6cf6] [OPEN M6]
-    // DGROUP:0x92e0: the port allocates no such block [BYTES seg9:0x6cf9-0x6d1b] [DESIGN].
+    if (w.kind == kRaceWave) refuel_all(w);  // seg9:0x6db0 [BYTES seg9:0x6cee-0x6cf6]
+    w.race.passages.clear();  // DGROUP:0x92e0 [BYTES seg9:0x6cf9-0x6d1b]
     c.host.delete_wave_objects();  // seg9:0x1092 [BYTES seg9:0x6d21]
     free_wave_buffers(w, c.host);  // [BYTES seg9:0x6d30-0x6d53]
     c.host.close_hud();         // seg11:0x2f0 [BYTES seg9:0x6d5c]
@@ -176,8 +177,7 @@ void pack_remaining_icons(World& w) {
 void wave_into_directory(WaveEndCtx& c) {
     World& w = c.w;
     if (!(w.wave > 0)) return;  // the wave-0 call is the load's (setup.cpp) [BYTES seg9:0x2aee]
-    // The race tables (kind 6 with DGROUP:0x91f8 != 0 and QuickIntro or the demo) [OPEN M6]
-    // [BYTES seg9:0x2828].
+    c.host.post_race_records();  // [BYTES seg9:0x2872-0x29c5]
     c.host.meal_check();  // seg10:0x9672, seg10:0x552(4, 1), seg10:0x565a [BYTES seg9:0x2af0-0x2b0f]
     // Per ship [BYTES seg9:0x2e64-0x2e78 seg9:0x2b5d-0x2e59]: the flame off, then for a ship
     // with a roster record (+0xd6 != -1) the ship -> roster write-back roster_from_ship (the

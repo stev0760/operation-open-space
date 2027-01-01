@@ -30,6 +30,15 @@
 
 namespace is::world {
 
+namespace {
+
+// The tracks a wave can start with [BYTES seg9:0x65b1-0x65d4].
+constexpr std::int16_t kMusicWave = 1;
+constexpr std::int16_t kMusicLineUp = 3;  // a race's, until the gun (race.cpp kMusicRace)
+constexpr std::int16_t kMusicDuel = 7;    // Demon's Gate's too
+
+}  // namespace
+
 void log_setup(SetupHost& h, const std::string& s) {
     if (h.log) h.log(s);
 }
@@ -59,8 +68,8 @@ void new_game(World& w) {
         w.warrant = -1;
         w.killers.fill(-1);
         w.wave = 0;
-        w.races_won = 0;
-        w.w94ca = 0;
+        w.race.won = 0;
+        w.race.last_wave = 0;
         w.w93ac = 0;
         w.wa1cd = 0;
         w.violence = 100;
@@ -155,6 +164,11 @@ void wave0_followups(World& w, SetupHost& h) {
     if (w.wave == 0) w.patrol_wanted = 0;
 }
 
+std::int16_t race_base_handicap(std::int16_t complexity, std::int16_t level) {
+    if (complexity == 2 || (complexity == 1 && level > 8)) return 1;
+    return (complexity == 0 && level > 3) || level < 4 ? std::int16_t{2} : std::int16_t{3};
+}
+
 void load(World& w, SetupHost& h) {
     // Roles and resets [BYTES seg9:0x22c2-0x22e0].
     w.roles = wave_roles(false);
@@ -216,16 +230,11 @@ void load(World& w, SetupHost& h) {
         w.teammates = 0;
         w.opponents = 0;
     }
-    if (w.kind == 6) {  // [BYTES seg9:0x25a3]
+    if (w.kind == kRaceWave) {  // [BYTES seg9:0x25a3]
         p.set_in_use(2, 0);
         p.set_in_use(kPoolRocks, 0);
         p.set_allocated(2, 0);
-        if (w.complex_class == 2 || (w.complex_class == 1 && 8 < w.score_level))
-            w.w9348 = 1;
-        else if ((w.complex_class == 0 && 3 < w.score_level) || w.score_level < 4)
-            w.w9348 = 2;
-        else
-            w.w9348 = 3;
+        w.race.base_handicap = race_base_handicap(w.complex_class, w.score_level);
     }
     p.set_in_use(kPoolGateCentres, centres);
     // GlobalReAlloc of pools 0 .. DGROUP:0x9324 [BYTES seg9:0x25c0-0x2619].
@@ -358,7 +367,8 @@ void enter_briefing(World& w, SetupHost& h) {
     // in the records it did not activate), and the cracks of a damaged icon at the unscaled 32 / 6
     // [BYTES seg9:0x5d70-0x5d8b].
     for (int k = 0; k < kIconRecords; ++k) icon_damage(bi.x, 0, k, 0);
-    w.w8e34.fill(-1);  // [BYTES seg9:0x5d8d-0x5da4]
+    w.race.tank.fill(-1);          // [BYTES seg9:0x5d8d-0x5da4]
+    w.race.centres_unset = 1;      // [BYTES seg9:0x5dba]
     // seg10:0x6308(0xd, -1, -1, -1) [BYTES seg9:0x5da6-0x5db3] (hud/icon_images.h
     // IconImages::strip_rescale); seg9:0x94ba [BYTES seg9:0x94ba] (verified
     // claims 21, 22).
@@ -388,7 +398,10 @@ void enter_briefing(World& w, SetupHost& h) {
     w.budget_spent = add16(w.budget_spent, mul16(mul16(live, w.pool2_units), 4));
     w.pools.set_allocated(2, shl16(w.pool2_units, 3));
     w.wave = add16(w.wave, 1);  // [BYTES seg9:0x5fbf]
-    if (w.kind == 6) w.w94ca = w.wave;
+    if (w.kind == kRaceWave) {
+        if (h.race_map) h.race_map(w);  // [BYTES seg9:0x5fcc-0x6081]
+        w.race.last_wave = w.wave;      // [BYTES seg9:0x6093-0x6096]
+    }
 }
 
 namespace {
@@ -478,6 +491,11 @@ void place_ships_at_start(World& w, SetupHost& h) {
 
 }  // namespace
 
+std::int16_t wave_music(const World& w) {
+    if (w.handover.race != 0) return kMusicLineUp;
+    return w.handover.demons_gate != 0 || w.handover.duel != 0 ? kMusicDuel : kMusicWave;
+}
+
 void start_wave(World& w, SetupHost& h) {
     // seg9:0x60bc [BYTES seg9:0x60ff seg9:0x6320]
     w.command_line.clear();  // DGROUP:0x8630, the last wave's line [BYTES seg9:0x60ce-0x60d6]
@@ -493,7 +511,7 @@ void start_wave(World& w, SetupHost& h) {
     const int16_t since = sub16(w.wave, w.w93ac);
     // world.md "Chance block"; the edition DGROUP:0x920c neither 0 nor 3
     // [BYTES seg9:0x6126 seg9:0x612c].
-    if (4 < w.score_level && w.handover.demons_gate == 0 && w.kind != 6 && w.kind != 7 &&
+    if (4 < w.score_level && w.handover.demons_gate == 0 && w.kind != kRaceWave && w.kind != kDuelWave &&
         w.edition != 0 && w.edition != 3 && (add16(w.budget_spent, 30) < w.budget || 15 < since)) {
         // The count loop k = 0 ... n - 1 and the chance's second loop k = 1 ... n (one slot later)
         // [BYTES seg9:0x617d seg9:0x61bb seg9:0x61cf seg9:0x61dd seg9:0x6217 seg9:0x6229], read
@@ -540,7 +558,7 @@ void start_wave(World& w, SetupHost& h) {
         me.captured = 0;
         me.destroyed = 0;
     }
-    if (w.kind == 7) w.gate[0].speed = 0;
+    if (w.kind == kDuelWave) w.gate[0].speed = 0;
     // The player's captured and destroyed counts at the wave start, for the debriefing's string
     // 3012 (s1-end.md claim 58) [BYTES seg9:0x6514 seg9:0x6518 seg9:0x651b seg9:0x651f].
     w.captured_at_start = me.captured;
@@ -553,6 +571,7 @@ void start_wave(World& w, SetupHost& h) {
     // DGROUP:0x93b6: the ship that wanted to meet the player in Dodge City did so in the wave before, and its
     // roster record may be gone. The placement of a duel has read the word by now [BYTES seg9:0x65ab].
     w.duel_challenger = -1;
+    if (h.music) h.music(wave_music(w), 1);  // [BYTES seg9:0x65d9-0x65de]
     log_setup(h, "world: wave start seg9:0x60bc wave " + std::to_string(w.wave) + ", player at (" +
                      std::to_string(w.pools.rec(kPoolShips, w.player).x) + ", " +
                      std::to_string(w.pools.rec(kPoolShips, w.player).y) + ") heading " +

@@ -357,18 +357,21 @@ bool page_wraps(int p) {
     return p == 2 || p == 3 || (p >= 8 && p <= 13) || (p >= 15 && p <= 17);
 }
 
+std::string Briefing::generated_page(int kind) const {
+    if (kind == kFirstHazardPhase || kind == kFirstHazardPhase + 1)
+        return hazard_page(kind - kFirstHazardPhase);  // seg17:0x7614(0) / (1) [BYTES seg17:0x3122-0x3169]
+    if (kind == kCoursePageKind)
+        return course_page_text(h_, setup_.race, setup_.hazards, {setup_.flags.guns_1, setup_.flags.guns_2});
+    h_.todo("generated briefing page kind " + std::to_string(kind), "seg17:0x30b0");
+    return {};
+}
+
 void Briefing::load_page(int phase, int kind, Tick hold) {
     // seg17:0x30b0(kind, hold): DGROUP:0x9214 (the meal) and DGROUP:0x9468 are not kept by
     // the port yet: 0.
     const int id = page_resource(kind, 0, 0);
-    std::string text;
-    if (kind == kFirstHazardPhase || kind == kFirstHazardPhase + 1) {
-        text = hazard_page(kind - kFirstHazardPhase);  // seg17:0x7614(0) / (1) [BYTES seg17:0x3122-0x3169]
-    } else if (id == 0) {
-        h_.todo("generated briefing page kind " + std::to_string(kind), "seg17:0x30b0");
-    } else {
-        text = cut_at_nul(h_.page(id), 2000);  // the zero-filled 2000-byte block DGROUP:0x6078
-    }
+    // The zero-filled 2000-byte block DGROUP:0x6078.
+    std::string text = id == 0 ? generated_page(kind) : cut_at_nul(h_.page(id), 2000);
     pages_.set_page(std::move(text), page_wraps(phase), hold);
     pages_.set_origin(pages_ox_, pages_oy_, box_.pr);
     pages_.step(now_, 1, 0, phase);

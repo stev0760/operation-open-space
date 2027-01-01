@@ -47,7 +47,7 @@ struct Rig {
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, host, rng, w.play_mode, w.race}, f, view, host, joy, jb};
     EffectTable effects{};
     ImageSlotTable images{};
     DrawGlobals dg;
@@ -92,7 +92,6 @@ struct Rig {
         PlayerTickLinks& l = player_tick_links(w);
         auto rec = [this](const char* s) { return [this, s] { calls.push_back(s); }; };
         l.wave_event = rec("seg18:0x5cec");
-        l.duel_tank_respawn = rec("seg12:0x515e");
         l.demons_gate_mirror = [this](int) { calls.push_back("mirror"); };
         l.player_estimate = [this] { return calls.push_back("seg4:0x59bc"), std::int16_t{0}; };
         l.bidding_report = [this](int) { calls.push_back("seg13:0x7b40"); };
@@ -462,9 +461,8 @@ TEST_CASE("player tick: the calls out in address order") {
     Rig r;
     r.record_links();
     r.w.wave_event_pending = 1;
-    r.g.wave_kind = 7;
     r.tick();
-    const std::vector<std::string> want = {"sprite", "seg18:0x5cec", "seg12:0x515e", "seg4:0x59bc",
+    const std::vector<std::string> want = {"sprite", "seg18:0x5cec", "seg4:0x59bc",
                                            "seg8:0x9ab8", "seg13:0x3302", "seg4:0x7e2a", "seg4:0x83ae",
                                            "seg8:0x9b4e", "seg3:0x1d0a"};
     CHECK(r.calls == want);

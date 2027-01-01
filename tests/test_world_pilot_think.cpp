@@ -688,3 +688,206 @@ TEST_CASE("seg4:0x567: the player of a player game flies by orders in Command mo
     CHECK(order_after(PlayMode::kCommand) == 7);  // the executor's default: drift and wait for a command
     CHECK(order_after(PlayMode::kAction) != 7);
 }
+
+// ------------------------------------------------------------------ a duel (races.md "The opponents' orders")
+
+namespace {
+
+// A duel of the player, ship 0, and two opponents, each at the player. Their next re-plan is far off.
+struct DuelRig : Rig {
+    DuelRig() {
+        g.wave_kind = w.kind = 7;
+        g.last_ship = w.last_ship = 2;
+        w.pools.set_in_use(kPoolShips, 3);
+        place(kPoolShips, 0, 20000, 20000);
+        place(kPoolShips, 1, 1000, 1000);
+        place(kPoolShips, 2, 4000, 1000);
+        for (int i = 0; i < 3; ++i) s(i).alive = 1;
+        for (int i = 1; i < 3; ++i) attack_player(i);
+    }
+    void attack_player(int i) {
+        Pilot P = pilot(w.ships, i);
+        P.order(4);
+        P.order_pool(kPoolShips);
+        P.order_rec(0);
+        P.order_by(static_cast<std::int16_t>(i));
+        P.goal_pool(kPoolShips);
+        P.goal_rec(0);
+        P.goal_act(1);
+        P.goal_app(2);
+        P.replan_at(g.now + 60000);
+        P.goal_since(g.now);
+    }
+};
+
+}  // namespace
+
+TEST_CASE("duel: an opponent gets its order on the player back at its next think [BYTES seg4:0x269-0x2dd seg4:0x367-0x382]") {
+    DuelRig r;
+    Pilot P = pilot(r.w.ships, 1);
+    // Told to go elsewhere: the goal is the order's object again.
+    P.order(2);
+    P.goal_pool(kPoolRocks);
+    P.goal_rec(3);
+    P.goal_act(3);
+    P.goal_app(5);
+    think(r.c, 1);
+    CHECK(P.order() == 4);
+    CHECK(P.goal_pool() == kPoolShips);
+    CHECK(P.goal_rec() == 0);
+    CHECK(P.goal_act() == 1);
+    CHECK(P.goal_app() == 2);
+    // Told to attack another opponent: order 4 against that one.
+    P.order(3);
+    P.order_rec(2);
+    P.goal_rec(2);
+    think(r.c, 1);
+    CHECK(P.order() == 4);
+    CHECK(P.goal_rec() == 2);
+    // At a ship with order 4 nothing changes, whoever the ship is.
+    P.order_rec(0);
+    think(r.c, 1);
+    CHECK(P.goal_rec() == 2);
+    // Outside a duel an order is kept.
+    r.g.wave_kind = r.w.kind = 5;
+    P.order(2);
+    think(r.c, 1);
+    CHECK(P.order() == 2);
+}
+
+TEST_CASE("duel: on the way to a tank in play an opponent is left alone [BYTES seg4:0x27e-0x2a7]") {
+    DuelRig r;
+    r.w.pools.resize(kPool4, 2);
+    r.w.pools.set_in_use(kPool4, 2);
+    r.w.pools.rec(kPool4, 1) = ObjectRecord{};
+    Pilot P = pilot(r.w.ships, 1);
+    P.order(0);
+    P.goal_pool(kPool4);
+    P.goal_rec(1);
+    P.goal_act(2);
+    think(r.c, 1);
+    CHECK(P.order() == 0);
+    CHECK(P.goal_pool() == kPool4);
+    r.w.pools.rec(kPool4, 1).state = 1;  // gone: back to the fight
+    think(r.c, 1);
+    CHECK(P.order() == 4);
+    CHECK(P.goal_pool() == kPoolShips);
+    CHECK(P.goal_rec() == 0);
+}
+
+TEST_CASE("duel: with the player gone the opponents turn on each other [BYTES seg4:0x3ec-0x49e]") {
+    DuelRig r;
+    Pilot P = pilot(r.w.ships, 1);
+    r.o(kPoolShips, 0).state = 1;
+    think(r.c, 1);
+    CHECK(P.order_rec() == 2);
+    CHECK(P.order_pool() == kPoolShips);
+    CHECK(P.order() == 4);
+    CHECK(P.goal_pool() == kPoolShips);  // the executor makes it the goal in the same think
+    CHECK(P.goal_rec() == 2);
+    // A ship that waits off-world counts, and so does one whose systems are gone while its wreck flies.
+    DuelRig waiting;
+    waiting.o(kPoolShips, 0).state = 1;
+    waiting.o(kPoolShips, 2).state = 100;
+    waiting.s(2).alive = 0;
+    think(waiting.c, 1);
+    CHECK(pilot(waiting.w.ships, 1).order_rec() == 2);
+    // Without another ship the order ends.
+    DuelRig last;
+    last.o(kPoolShips, 0).state = 1;
+    last.o(kPoolShips, 2).state = 1;
+    think(last.c, 1);
+    CHECK(pilot(last.w.ships, 1).order_rec() == 0);
+    CHECK(pilot(last.w.ships, 1).order() != 4);
+    // A goal that only waits off-world changes nothing.
+    DuelRig off;
+    off.o(kPoolShips, 0).state = 100;
+    think(off.c, 1);
+    CHECK(pilot(off.w.ships, 1).order_rec() == 0);
+    CHECK(pilot(off.w.ships, 1).order() == 4);
+}
+
+TEST_CASE("duel: the player's ship under the computer takes the next ship, and with none it leaves [BYTES seg4:0x258-0x365]") {
+    DuelRig r;
+    r.attack_player(0);
+    Pilot P = pilot(r.w.ships, 0);
+    P.order_rec(1);
+    P.goal_pool(kPoolRocks);  // not at a ship
+    r.o(kPoolShips, 1).state = 1;
+    // In the player's own game his orders are his.
+    P.order(2);
+    think(r.c, 0);
+    CHECK(P.order() == 2);
+    CHECK(P.order_rec() == 1);
+    // With the demo, or a virus in his ship: ship 2, and the goal stays as it is.
+    r.g.player_game = 0;
+    think(r.c, 0);
+    CHECK(P.order() == 4);
+    CHECK(P.order_rec() == 2);
+    CHECK(P.goal_pool() == kPoolRocks);
+    // A dead one is passed over: message 0xb7, the gate, no order.
+    P.order_rec(1);
+    r.s(2).alive = 0;
+    think(r.c, 0);
+    CHECK(P.order() == 0);
+    CHECK(P.goal_pool() == kPoolGateCentres);
+    CHECK(P.goal_rec() == 0);
+    CHECK(P.goal_act() == 2);
+    REQUIRE(r.host.msgs.size() == 1);
+    CHECK(r.host.msgs[0].to == 0);
+    CHECK(r.host.msgs[0].pool == kPoolShips);
+    CHECK(r.host.msgs[0].rec == 0);
+    CHECK(r.host.msgs[0].code == 0xb7);
+    // On its way out it is told nothing again, and gets its order back.
+    think(r.c, 0);
+    CHECK(r.host.msgs.size() == 1);
+    CHECK(P.order() == 4);
+    CHECK(P.goal_pool() == kPoolGateCentres);
+}
+
+// ------------------------------------------------------------------ a race (races.md "The computer pilots in a race")
+
+TEST_CASE("race: a computer ship thinks in the line-up and after the race, not while it runs [BYTES seg4:0x87-0x93 seg4:0x388-0x3ac]") {
+    Rig r;
+    r.g.wave_kind = r.w.kind = 6;
+    r.w.pools.set_in_use(kPoolGatePosts, 2);
+    r.place(kPoolShips, 0, 2000, 1000);
+    r.place(kPoolShips, 1, 1000, 1000);
+    Pilot P = pilot(r.w.ships, 1);
+    r.s(0).alive = r.s(1).alive = 1;
+    r.w.race.phase = kRaceNotShown;
+    // As the set-up leaves it, flying to record 0 of pool 8 (activity 3): it thinks and its gun rests, and the re-plan
+    // is put off at every think.
+    P.goal_pool(kPoolGatePosts);
+    P.goal_rec(0);
+    P.goal_act(3);
+    P.goal_app(2);
+    P.replan_at(0);
+    think(r.c, 1);
+    CHECK(P.thinks() == 1);
+    CHECK(P.replan_at() == r.g.now);
+    CHECK(P.goal_pool() == kPoolGatePosts);
+    CHECK(r.host.gun_calls == 0);
+    // A ship that has turned on one that hit it (activity 1) fires from the line-up.
+    P.goal_pool(kPoolShips);
+    P.goal_rec(0);
+    P.goal_act(1);
+    P.goal_since(r.g.now);
+    think(r.c, 1);
+    CHECK(P.thinks() == 2);
+    CHECK(r.host.gun_calls == 1);
+    // While the race runs there is no think.
+    r.w.race.phase = kRaceRuns;
+    think(r.c, 1);
+    CHECK(P.thinks() == 2);
+    CHECK(r.host.gun_calls == 1);
+    // After it there is, and with the gate as its goal the ship re-plans in its own time again.
+    r.w.race.phase = kRaceOver;
+    P.goal_pool(kPoolGateCentres);
+    P.goal_rec(0);
+    P.goal_act(2);
+    P.replan_at(r.g.now + 500);
+    think(r.c, 1);
+    CHECK(P.thinks() == 3);
+    CHECK(P.replan_at() == r.g.now + 500);
+}

@@ -73,7 +73,6 @@ void PilotHost::defenders_return(int) { guard_todo(pilot_log_once.defenders_retu
 void PilotHost::capture_command(int) { guard_todo(pilot_log_once.capture_command, "the capture command", "seg13:0x9ce0"); }
 void PilotHost::announce_help(int, int, int, int) { guard_todo(pilot_log_once.announce_help, "the help announced to the player", "seg4:0x474c"); }
 void PilotHost::demons_gate(int) { guard_todo(pilot_log_once.demons, "the think's Demon's Gate block (M6)", "seg4:0x174"); }
-void PilotHost::duel(int) { guard_todo(pilot_log_once.duel, "the think's duel blocks (M6)", "seg4:0x24f"); }
 
 // --- The context ----------------------------------------------------------------------------------
 ObjectRecord& PilotCtx::obj(int pool, int rec) {
@@ -181,9 +180,9 @@ void renew_estimate(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
         c.host.set_manual_target();  // DGROUP:0xa62 = 1 [BYTES seg4:0x62b]
         c.host.target(i, P.est_pool(), P.est_rec());
     }
-    if (g.wave_kind != 6) {  // [BYTES seg4:0x641-0x681]
+    if (g.wave_kind != kRaceWave) {  // [BYTES seg4:0x641-0x681]
         bool report = false;
-        if ((P.order() == 3 || P.order() == 4) && g.wave_kind != 7) report = true;
+        if ((P.order() == 3 || P.order() == 4) && g.wave_kind != kDuelWave) report = true;
         if (!report && i == g.player && flies_by_orders(c.w.play_mode, g.player_game)) report = true;
         if (report)
             c.host.command_report();  // seg13:0xa65a
@@ -232,14 +231,56 @@ void order_enforcer(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
     order_executor(c, i);
 }
 
+// seg4:0x24f-0x382, at every think in a duel: ship i gets its order on its opponent back, whatever a command has made of
+// it, unless it is at a ship already or on its way to a tank in play (races.md "The opponents' orders"). The player's own
+// ship under the computer, in the demo or with a virus in it, takes the next ship when its opponent is gone, and leaves
+// when there is none.
+void hold_duel_order(PilotCtx& c, int i) {
+    Pilot P = c.p(i);
+    const WaveGlobals& g = c.g;
+    if (P.order() == 4 && P.goal_pool() == kPoolShips) return;  // [BYTES seg4:0x26e-0x27a]
+    if (P.goal_pool() == kPool4 && c.obj(kPool4, P.goal_rec()).state == 0) return;  // [BYTES seg4:0x283-0x2a7]
+    P.order(4);
+    if (c.obj(P.order_pool(), P.order_rec()).state != 1 || i != g.player) {  // [BYTES seg4:0x2b6-0x2dd seg4:0x367-0x382]
+        P.goal_pool(P.order_pool());
+        P.goal_rec(P.order_rec());
+        P.goal_act(1);
+        P.goal_app(2);
+        return;
+    }
+    // The next ship alive and in play; the goal stays as it is in this think [BYTES seg4:0x2e0-0x327].
+    const int last = last_ship_bound(g.last_ship, pilot_log_once.last, "seg4:0x2ea");
+    for (int k = 0; k <= last; ++k)
+        if (k != i && c.obj(kPoolShips, k).state != 1 && c.s(k).alive != 0) return P.order_rec(static_cast<std::int16_t>(k));
+    if (P.goal_pool() == kPoolGateCentres) return;
+    c.host.message(g.player, kPoolShips, i, 0xb7);  // [BYTES seg4:0x329-0x35f]
+    P.goal_pool(kPoolGateCentres);
+    P.goal_rec(0);
+    P.goal_act(2);
+    P.order(0);
+}
+
+// seg4:0x451-0x49e, in the re-plan of a duel for a ship whose goal and order object are both out of play: with the goal
+// gone for good, the first other ship that is not gone becomes the record of its order, and without one the order ends.
+// So the opponents turn on each other once the player is dead. The order's pool stays as it is, and a ship that waits
+// off-world or is destroyed counts too, as in the original [BYTES seg4:0x455-0x49e].
+void next_duel_target(PilotCtx& c, int i) {
+    Pilot P = c.p(i);
+    if (c.obj(P.goal_pool(), P.goal_rec()).state != 1) return;
+    const int last = last_ship_bound(c.g.last_ship, pilot_log_once.last, "seg4:0x466");
+    for (int k = 0; k <= last; ++k)
+        if (k != i && c.obj(kPoolShips, k).state != 1) return P.order_rec(static_cast<std::int16_t>(k));
+    P.order(0);
+}
+
 // The re-plan [BYTES seg4:0x3b1-0x863].
 void replan(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
     WaveGlobals& g = c.g;
     // a. A gone goal whose order object has gone too [BYTES seg4:0x3ec-0x49e]
     if (c.obj(P.goal_pool(), P.goal_rec()).state != 0 && P.order() != 0 && P.order() != 7 &&
         P.order_pool() != -1 && c.obj(P.order_pool(), P.order_rec()).state != 0) {
-        if (g.wave_kind == 7)
-            c.host.duel(i);  // the duel's retarget [BYTES seg4:0x451-0x497] (M6)
+        if (g.wave_kind == kDuelWave)
+            next_duel_target(c, i);  // [BYTES seg4:0x451-0x497]
         else
             P.order(0);  // [BYTES seg4:0x499-0x49e]
     }
@@ -259,7 +300,7 @@ void replan(PilotCtx& c, int i, Pilot P, const ThinkState& s) {
         c.host.reactions(i);  // seg13:0x7ba2
         if (P.next_talk_at() == 1) P.next_talk_at(s.now + 5000);
         // d. [BYTES seg4:0x567-0x6eb]
-        if (!(P.goal_act() == 4 || (g.wave_kind == 6 && s.team != 7))) renew_estimate(c, i, P, s);
+        if (!(P.goal_act() == 4 || (g.wave_kind == kRaceWave && s.team != 7))) renew_estimate(c, i, P, s);
         // e. The Enforcer's self-order [BYTES seg4:0x6ef-0x814]
         if (s.team == 7 && P.order() < 0x14 && P.goal_pool() != 11 && P.goal_pool() != 12 && P.goal_pool() != 4)
             order_enforcer(c, i, P, s);
@@ -379,7 +420,7 @@ void fight_near(PilotCtx& c, int i, Pilot P, const ObjectRecord& own, const Thin
 
 void think(PilotCtx& c, int i) {
     WaveGlobals& g = c.g;
-    if (g.wave_kind == 6 && g.race_over == 0) return;  // [BYTES seg4:0x87-0x93]
+    if (g.wave_kind == kRaceWave && c.w.race.phase == kRaceRuns) return;  // [BYTES seg4:0x87-0x93]
     if (!ship_ok(i)) {
         guard_todo(pilot_log_once.ship, "a ship index outside the ship table", "seg4:0x97");
         return;
@@ -392,8 +433,8 @@ void think(PilotCtx& c, int i) {
     s.team = c.team(i);
     drop_barred_goal(c, i, P, s);
     if (g.demons_gate != 0) c.host.demons_gate(i);  // [BYTES seg4:0x174-0x249] (M6)
-    if (g.wave_kind == 7 && (g.player_game == 0 || i != g.player)) c.host.duel(i);  // [BYTES seg4:0x24f-0x382] (M6)
-    if (g.wave_kind == 6 && P.goal_pool() != 12 && s.team != 7) P.replan_at(s.now);  // [BYTES seg4:0x388-0x3ac]
+    if (g.wave_kind == kDuelWave && (g.player_game == 0 || i != g.player)) hold_duel_order(c, i);  // [BYTES seg4:0x24f-0x382]
+    if (g.wave_kind == kRaceWave && P.goal_pool() != 12 && s.team != 7) P.replan_at(s.now);  // [BYTES seg4:0x388-0x3ac]
 
     // ---- the re-plan [BYTES seg4:0x3b1-0x863]
     const bool due = P.replan_at() < s.now || c.obj(P.goal_pool(), P.goal_rec()).state != 0;
@@ -537,7 +578,7 @@ void needs(PilotCtx& c, int i) {
             return;
         }
         if (resources_and_credit(S) < 200) {  // [BYTES seg4:0x4ee9-0x4f57]
-            if (c.g.wave_kind != 7) {
+            if (c.g.wave_kind != kDuelWave) {
                 c.host.message(c.g.player, kPoolShips, i, 0xb7);
                 P.est_pool(12);
                 P.est_rec(0);

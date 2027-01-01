@@ -254,7 +254,7 @@ void RescaleHost::effect_images() { log_once(*this, g_once_builder[6], "the fire
 void RescaleHost::pod_image() { log_once(*this, g_once_builder[7], "the pods", "seg10:0x42ee"); }
 void RescaleHost::hook_sheet() { log_once(*this, g_once_builder[8], "the hook sheet", "seg10:0x561a"); }
 void RescaleHost::def_image() { log_once(*this, g_once_builder[9], "BITMAP DEF, pool 2 (M5)", "seg10:0x464a"); }
-void RescaleHost::race_image() { log_once(*this, g_once_builder[10], "the race image (M5)", "seg10:0x49d4"); }
+void RescaleHost::race_image() { log_once(*this, g_once_builder[10], "the flag of a race", "seg10:0x49d4"); }
 void RescaleHost::icon_strip() { log_once(*this, g_once_builder[11], "the icon strip", "seg10:0x5b30"); }
 void RescaleHost::icon_overlays() { log_once(*this, g_once_builder[12], "the icon overlays", "seg9:0x94ba"); }
 void RescaleHost::fill_weapon_words() { log_once(*this, g_once_builder[13], "the weapon words", "seg10:0x1fb2"); }
@@ -486,7 +486,7 @@ void reload_images(World& w, RescaleHost& h, const RescalePass& pass) {
     free_slot(0);
     h.def_image();    // seg10:0x464a [BYTES seg10:0x9644-0x9651]
     free_slot(0x1e);  // on every call (verified claim 23, CORRECTED) [BYTES seg10:0x9654-0x965d]
-    if (w.kind == 6) h.race_image();  // [BYTES seg10:0x9660-0x9668]
+    if (w.kind == kRaceWave) h.race_image();  // [BYTES seg10:0x9660-0x9668]
     // The icon strip, unscaled, with each cell from the backup [BYTES seg10:0x9f68-0x9fb1].
     free_slot(0xd);
     h.icon_strip();

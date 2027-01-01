@@ -335,6 +335,7 @@ void bind_late_links() {
     world::wave_end_links().watch_windows = [](int m) { return watch_windows(m); };  // seg13:0x65f2(m)
     // seg3:0x1542 for the debriefing's lines about ships [BYTES seg9:0x817e seg9:0x81b9 seg9:0x838a].
     g.briefing->object_name = program_object_name;
+    g.briefing->course_picture = draw_briefing_course;
     // seg3:0x1d0a's demo give-up calls seg4:0x78(s) [BYTES seg3:0x2223-0x2226];
     // the design byte +0x44 (body byte +9 bit 0x20) has no home in the port's design words, so
     // design_flags44 stays unbound and reads 0 [OPEN: English articles do not depend on it].

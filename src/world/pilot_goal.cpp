@@ -321,7 +321,7 @@ bool price_by_pool(PilotCtx& c, int i, Pilot P, int pool, int rec, const ObjectR
         break;
     case 11: {  // [BYTES seg4:0x38b4-0x391c]
         const bool kind3 = c.host.pod_word(rec, podw::kKind) == 3;
-        if (kind3 || g.wave_kind == 7) {
+        if (kind3 || g.wave_kind == kDuelWave) {
             if (pod_recipient_of(c, c.host.pod_word(rec, podw::kRec), "seg4:0x38d9") == i) cost = div32(cost, 5);
             if (s.team == 3) cost = div32(cost, 3);
         } else if (s.team == 3) {

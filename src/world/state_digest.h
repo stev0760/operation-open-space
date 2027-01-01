@@ -47,7 +47,7 @@ enum class DigestPart : std::uint8_t {
     kRoster,       // the roster, the design tables, the relations
     kDirectories,  // the directory records and Enter's hand-over, without the program's own path
     kIcons,        // the wave's icons and the strip's cells
-    kScenery,      // gates, places, blocks, links, smoke, particles, stars
+    kScenery,      // gates, places, blocks, links, smoke, particles, stars, a race on its course
     kShots,        // the shot slots, the missiles' and the bolt's state, the tethers
     kPilots,       // the pilots' words, the steer, the commands, the calls for help, the law
     kModules,      // the other words of world_parts.h

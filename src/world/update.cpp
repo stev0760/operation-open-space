@@ -19,6 +19,9 @@
 #include "world/missile.h"
 #include "world/player_tick.h"
 #include "world/pods.h"
+#include "world/race.h"
+#include "world/race_pilot.h"
+#include "world/race_walls.h"
 #include "world/tank.h"
 #include "world/tether.h"
 #include "world/viruses.h"
@@ -40,7 +43,6 @@ const char* mover_address(Mover m) {
     case Mover::kHooks: return "seg12:0x3148";
     case Mover::kPods: return "seg12:0x6b1e";
     case Mover::kTanks: return "seg12:0xae4";
-    case Mover::kRaceMover: return "seg12:0x3e98";
     }
     return "?";
 }
@@ -53,6 +55,20 @@ void UpdateHost::launch_defenders() {
 }
 void UpdateHost::launch_warning() {
     if (frame_ctx) ::is::world::launch_warning(*frame_ctx);  // [BYTES seg7:0x8d0]
+}
+
+// The race's calls of the ship mover on the frame's World; nothing without one.
+void UpdateHost::race_player_flags() {
+    if (!frame_ctx) return;
+    if (World* w = frame_world(frame_ctx->flight.pools)) ::is::world::race_player_flags(*frame_ctx, *w);
+}
+void UpdateHost::race_pilot(int ship, int full) {
+    if (!frame_ctx) return;
+    if (World* w = frame_world(frame_ctx->flight.pools)) ::is::world::race_pilot(*frame_ctx, *w, ship, full != 0);
+}
+void UpdateHost::race_line_up(int ship) {
+    if (!frame_ctx) return;
+    if (World* w = frame_world(frame_ctx->flight.pools)) line_up_ship(*frame_ctx, *w, ship);
 }
 
 World* UpdateHost::frame_world(Pools& pools) {
@@ -497,7 +513,7 @@ void particle_burst(UpdateCtx& c) {
             if (e->age < life && e->age > 0) {  // [BYTES seg7:0x38e2-0x38ed]
                 // seg8:0x83e(n, k): the screen point by seg8:0x29ea; the old one becomes the point
                 // to erase [BYTES seg8:0x858-0x897].
-                const ScreenPoint sp = world_to_screen(c.view, e->x, e->y, g.wave_kind, g.race_over, g.inner_demon);
+                const ScreenPoint sp = world_to_screen(c.view, e->x, e->y, g.wave_kind, c.flight.race.phase, g.inner_demon);
                 e->sx = sp.x;
                 e->sy = sp.y;
                 e->ex = e->lx;
@@ -576,7 +592,7 @@ void recentre_on_player(UpdateCtx& c, WaveGlobals& g, UpdateHost& h) {
     vi.autopilot = g.autopilot;
     vi.shake = g.shake_vx;
     vi.wave_kind = g.wave_kind;
-    vi.race_over = g.race_over;
+    vi.race_phase = c.flight.race.phase;
     // The pan's words (shift.h, view.h pan_view).
     vi.world = h.frame_world(c.flight.pools);
     vi.shift = vi.world ? &linked_shift_host(*vi.world) : nullptr;
@@ -647,12 +663,7 @@ void run_movers(UpdateCtx& c, const FrameGlobals& f, UpdateHost& h) {
         h.mover(Mover::kPods);
         if (f.tank_mover_on != 0) h.mover(Mover::kTanks);
     }
-    // seg12:0x3e98(0) returns at once unless the wave is kind 6 [BYTES seg12:0x3ea8-0x3eaf]; its
-    // race body, which calls the tank respawn seg12:0x4f4e at seg12:0x3ee5, is M6: the stub
-    // stays. A kind-7 wave's frame calls the duel respawn seg12:0x515e instead [BYTES seg7:0xe71
-    // seg7:0xe78] (core.md "The fuel tank", Respawns; C080), also M6 and not ported; outside both
-    // a taken tank is not respawned, as in the original.
-    h.mover(Mover::kRaceMover);
+    if (World* w = h.frame_world(c.flight.pools)) wall_pass(c, *w);  // it brings a race's tanks back too (race_walls.h)
 }
 
 }  // namespace
@@ -720,7 +731,7 @@ void wave_frame(UpdateCtx& c) {
     // Without a frame World it reads 0 [DESIGN].
     if (World* w = h.frame_world(c.flight.pools); w && bolt_state(*w).pending != 0) h.bolt_frame(1);
     h.sound_frame();  // seg7:0xcaf
-    if (g.wave_kind == 6) h.seg12_4d8e();
+    if (World* w = h.frame_world(c.flight.pools); w && g.wave_kind == kRaceWave) draw_finish_line(c, *w);  // [BYTES seg7:0xcb4-0xcbb]
     if (g.dg_913a != 0 || g.dg_913c != 0) h.seg18_d94();
     run_movers(c, f, h);
     // [BYTES seg7:0xd34-0xd78]
@@ -791,7 +802,7 @@ void ship_entry(UpdateCtx& c) {
             vi.autopilot = g.autopilot;
             vi.shake = g.shake_vx;
             vi.wave_kind = g.wave_kind;
-            vi.race_over = g.race_over;
+            vi.race_phase = c.flight.race.phase;
             vi.world = c.host.frame_world(pools);  // the pan's words
             vi.shift = vi.world ? &linked_shift_host(*vi.world) : nullptr;
             vi.frame = &g;
@@ -804,11 +815,11 @@ void ship_entry(UpdateCtx& c) {
         for (int j = 0; j <= g.last_ship && j < kShipCount; ++j)
             if (c.flight.ship_obj(j).state == 100 && c.flight.ships[static_cast<std::size_t>(j)].alive != 0)
                 f.entry_pending = 1;
-        if (f.entry_pending == 0 && g.wave_kind == 7) {  // [BYTES seg7:0x1ebb-0x1ec9]
+        if (f.entry_pending == 0 && g.wave_kind == kDuelWave) {  // [BYTES seg7:0x1ebb-0x1ec9]
             // DGROUP:0x668a is gate 0's speed word World::gate[0].speed, its one copy.
             if (World* w = c.host.frame_world(pools)) w->gate[0].speed = 1;
         }
-        if ((f.race != 0 || f.duel != 0) && i != g.player) c.host.watch_key();  // [BYTES seg7:0x1ecf-0x1eee]
+        if ((f.race != 0 || f.duel != 0) && i != g.player) c.host.competitor_entered();  // [BYTES seg7:0x1ecf-0x1eee]
         return;
     }
 }
@@ -940,7 +951,7 @@ void move_post(const World& w, GateFrame& gf, bool second) {
             gf.draw_w = sub16(sub16(r1.x, r1.extent), r0.x);
             gate.beam.r = add16(gate.beam.r, sub16(0, step));
         }
-        if (gate.width < gf.draw_w || gf.draw_w < gate.min_width) v = w.kind == 7 ? std::int16_t{0} : sub16(0, v);
+        if (gate.width < gf.draw_w || gf.draw_w < gate.min_width) v = w.kind == kDuelWave ? std::int16_t{0} : sub16(0, v);
     }
 }
 
@@ -990,7 +1001,7 @@ void draw_beam(const UpdateCtx& c, const World& w, const WaveGlobals& g, GateFra
     gate.old_beam_y = gate.beam_y;
     std::int16_t px = r0.scr_x, py = r0.scr_y;
     if (r0.on_screen == 0) {  // seg8:0x29ea(r0.x, r0.y) [BYTES seg12:0x1a54]
-        const ScreenPoint sp = world_to_screen(c.view, r0.x, r0.y, g.wave_kind, g.race_over, g.inner_demon);
+        const ScreenPoint sp = world_to_screen(c.view, r0.x, r0.y, g.wave_kind, c.flight.race.phase, g.inner_demon);
         px = sp.x, py = sp.y;
     }
     gate.beam_x = add16(px, r0.size);
@@ -1121,7 +1132,7 @@ std::uint16_t gate_test(UpdateCtx& c, World& w, int p) {
     Pools& pools = w.pools;
     const GateRecord& gate = w.gate[static_cast<std::size_t>(p)];
     // A duel's closed static gate [BYTES seg12:0x1f89-0x1faf].
-    if (w.kind == 7 && w.gate[0].speed == 0 && pools.records(kPoolGatePosts) > 1) {
+    if (w.kind == kDuelWave && w.gate[0].speed == 0 && pools.records(kPoolGatePosts) > 1) {
         const ObjectRecord& a = pools.rec(kPoolGatePosts, 0);
         const ObjectRecord& b = pools.rec(kPoolGatePosts, 1);
         if (sub16(sub16(b.x, a.x), a.extent) < 100) return 0xffffu;

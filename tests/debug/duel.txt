@@ -1,0 +1,34 @@
+open-space script 1
+# A duel in Dodge City against the weakest opponent there is, in Command mode: the driver (src/debug/duel_wave.h) marks
+# the other ship and attacks it until it is destroyed, the gate opens, and the pilot leaves through it, which the
+# debriefing calls a win. When a check fails for a change of the game's rules, another number of the driver may do: its
+# note "duel: wave 1: ..." has to say "by orders, to the end", and the next one "no opponent is left".
+# It needs a registered copy of the game, which CTest does not have: the soak plays it (tools/debug/soak.py --scripts),
+# and tools/debug/run.sh with its options -g and -r.
+set tick 1000
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer box command-mode-f12 always with yes
++0 answer dialog 267 with press 1
++0 answer dialog 321 with press 1
++3000 tap esc
++5000 tap esc
++2000 check edition is -1
++0 navigate text 101 "Dodge City"
++150 navigate row 145 0
++0 navigate row 146 0
++0 navigate row 148 5
++150 navigate press 1
++3000 check state is 3
++0 check kind is 7
++1000 tap esc
++1000 check state is 1
++0 check opponents is 1
++0 driver strategy 10
++10000 check opponents is 1
++29000 check state is 2
++0 check kind is 7
++0 check opponents is 0
++0 end

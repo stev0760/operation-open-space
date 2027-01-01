@@ -597,7 +597,7 @@ TEST_CASE("ship entry: the waiting ships come in 5000 ms apart in slot order, an
     g.gates = 2;
     KeyLatch keys;
     is::shell::Rng rng;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, h, rng, w.play_mode}, f, v, h, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, h, rng, w.play_mode, w.race}, f, v, h, joy, jb};
     std::vector<std::pair<int, std::uint32_t>> times;
     for (std::uint32_t now = t0 + 20; now < t0 + 30000; now += 20) {
         g.now = now;
@@ -801,7 +801,7 @@ TEST_CASE("call-in: the rest of the frame moves and counts the ship built in it 
     JoyButtons jb;
     KeyLatch keys;
     is::shell::Rng rng;
-    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, h, rng, w.play_mode}, f, v, h, joy, jb};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, g, keys, h, rng, w.play_mode, w.race}, f, v, h, joy, jb};
     const auto entered_at = [&w] {
         for (int k = 0; k < 2; ++k)
             if (w.pools.rec(kPoolShips, 2).y == post_y(w, k))

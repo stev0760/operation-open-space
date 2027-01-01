@@ -161,15 +161,13 @@ int Briefing::race(int init) {
     }
     if (sub() == 0) {
         set_sub(sub() + 1);
-        // seg17:0x5008: string 0x2e4 + DGROUP:0x9322 (the race, M3: 0) [OPEN].
-        h_.todo("briefing race: DGROUP:0x9322 and the race picture seg10:0x8b1c", "seg17:0x13ca");
+        // seg17:0x5008, the course's name, strings 740 ... 742, and seg17:0x14fc, its picture at the page's left.
         c_.text(Font{15, 10, 0}, 0x02FFD600, kTaLeft, box_.pr - 0x118, box_.pt + 20,
-                h_.lang(0x2e4));
-        const int side = box_.pb - box_.pt;
-        c_.rectangle(kPlaceholder, false, box_.pl, box_.pt, box_.pl + side, box_.pt + side);
+                h_.lang(740 + setup_.race.course));
+        h_.course_picture(box_.pl, box_.pt, box_.pb - box_.pt);
         pages_ox_ = box_.pr - 0x118;
         pages_oy_ = box_.pt + 0x36;
-        load_page(cur_phase_, 402, 3000);
+        load_page(cur_phase_, kCoursePageKind, 3000);
     } else if (sub() == 1) {
         if (pages_.step(now_, 0, 0, cur_phase_) == 2) set_sub(sub() + 1);
     } else {

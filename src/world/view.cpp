@@ -1,6 +1,10 @@
 // The view (view.h).
 #include "world/view.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <limits>
+
 #include "base/arith16.h"
 #include "world/flight.h"
 #include "world/shift.h"
@@ -13,6 +17,16 @@ namespace {
 // The view's width or height in world units, Ww = W << s and Hw = H << s of the original. With view_span
 // they are at most 25600, so they stay in their 16 bits on every screen [BYTES seg8:0x14-0x24].
 std::int16_t view_units(std::int16_t play, std::int16_t shift) { return shl16(view_span(play, shift), shift); }
+
+// The far end of a race's box, `units` and the margin m past the view's origin. The original adds in 16 bits [BYTES
+// seg8:0x41d-0x435], which hold on its screens, 1024 pixels wide at most. In a wider or higher view at Size 0 the sum
+// passes 32767 for a ship by the course's outer wall; the box would end below 0, no object would lie in it, and the gate,
+// the flags and the other ships would stand still. So it stops at 32767, past every place of the world [DESIGN ADR 0006
+// decision 6].
+std::int16_t race_box_end(std::int16_t origin, std::int16_t units, std::int16_t m) {
+    const std::int32_t end = std::int32_t{origin} + units + m;
+    return static_cast<std::int16_t>(std::min<std::int32_t>(end, std::numeric_limits<std::int16_t>::max()));
+}
 
 }  // namespace
 
@@ -61,7 +75,7 @@ void recentre(ViewState& v, const ViewInputs& in) {
     }
     v.x1 = add16(ww, v.x0);  // [BYTES seg8:0x3b0-0x3c1]
     v.y1 = add16(hw, v.y0);
-    activity_rects(v, px, py, in.wave_kind, in.race_over);
+    activity_rects(v, px, py, in.wave_kind, in.race_phase);
     v.x0l = v.x0;  // movsx [BYTES seg8:0x747-0x757]
     v.y0l = v.y0;
 }
@@ -128,7 +142,7 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
 
 // [BYTES seg8:0x3f2-0x741]
 void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t wave_kind,
-                    std::uint8_t race_over) {
+                    std::uint8_t race_phase) {
     const std::int16_t ww = view_units(v.play_w, v.shift);
     const std::int16_t hw = view_units(v.play_h, v.shift);
     const std::int16_t wx = kWorldUnits;  // DGROUP:0x5a0 << 3, [bp-0x18]
@@ -137,8 +151,8 @@ void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t
     auto& r = v.active;
     const std::int16_t hx = half16(ww), hy = half16(hw);
     const std::int16_t mm = sub16(0, m);
-    if (wave_kind == 6 && race_over != 1) {  // [BYTES seg8:0x409-0x438]
-        r[0] = {sub16(v.x0, m), sub16(v.y0, m), add16(v.x1, m), add16(v.y1, m)};
+    if (wave_kind == kRaceWave && race_phase != kRaceOver) {  // [BYTES seg8:0x409-0x438]
+        r[0] = {sub16(v.x0, m), sub16(v.y0, m), race_box_end(v.x0, ww, m), race_box_end(v.y0, hw, m)};
         v.active_count = 1;
         return;
     }
@@ -237,7 +251,7 @@ void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t
 
 // seg8:0x29ea [BYTES seg8:0x29f9-0x2b4f]
 ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
-                            std::int16_t wave_kind, std::uint8_t race_over, std::int16_t inner_demon) {
+                            std::int16_t wave_kind, std::uint8_t race_phase, std::int16_t inner_demon) {
     const int s = v.shift;
     const std::int32_t xl = x, yl = y;
     ScreenPoint p;
@@ -250,7 +264,7 @@ ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
                          s));
         return p;
     }
-    const bool wrap_ok = !(wave_kind == 6 && race_over != 1);
+    const bool wrap_ok = !(wave_kind == kRaceWave && race_phase != kRaceOver);
     const std::int16_t wcells = kWorldCells;
     // x: |x - (W << (s - 1)) - X0| > 0x5a0 * 4, all 16-bit [BYTES seg8:0x2a2f-0x2a53]
     const std::int16_t dx = sub16(sub16(x, shl16(view_span(v.play_w, v.shift), s - 1)), lo16(v.x0l));

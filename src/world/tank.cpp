@@ -1,7 +1,11 @@
 // Pool 4, the fuel tank (tank.h).
 #include "world/tank.h"
 
+#include <optional>
+
+#include "base/index.h"
 #include "world/capture.h"
+#include "world/race_course.h"
 #include "world/rescale.h"
 #include "world/update.h"
 
@@ -128,6 +132,114 @@ void move_tanks(UpdateCtx& c, World& w) {
             a = respond(x, o.mass, add16(o.extent, 2), &o.vy, &o.vx, hit);
         }
         dispatch(x, kPool4, i, hp, hr, a);  // seg8:0x5df2(4, i, hp, hr, a) [BYTES seg12:0xc1f-0xc33]
+    }
+}
+
+// [BYTES seg12:0x5097-0x50b2 seg12:0x52ec-0x5307]
+std::optional<std::int32_t> fuel_percent(const World& w, int i) {
+    const ShipRecord& S = ship_at(w, i);
+    const bool design_held = S.design_index >= 0 && S.design_index < kShipCount;
+    const std::int16_t tank = design_held ? w.design_ratings[ix(S.design_index)].tank : std::int16_t{0};
+    if (tank == 0) {
+        base::guard_todo_site("a ship whose design has no fuel tank", "seg12:0x50b2");
+        return std::nullopt;
+    }
+    return div32(mul32(100, S.fuel), tank);
+}
+
+namespace {
+
+constexpr int kLowFuelPercent = 40;            // a tank comes back for a ship below it [BYTES seg12:0x50bd seg12:0x5312]
+constexpr std::int16_t kTankClearCells = 60;   // and only where no ship is nearer [BYTES seg12:0x4fa7 seg12:0x5241]
+constexpr std::uint32_t kRaceTankMs = 10000;   // [BYTES seg12:0x5148]
+constexpr int kFewDuelTanks = 2;               // a duel's tank comes back while fewer are in play [BYTES seg12:0x5192]
+
+// Whether every ship of the wave, in play or not, is at least kTankClearCells from tank k [BYTES seg12:0x4f78-0x4fc0
+// seg12:0x5212-0x525a].
+bool tank_place_clear(World& w, int k) {
+    const ObjectRecord& T = w.pools.rec(kPool4, k);
+    bool clear = true;
+    for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
+        const ObjectRecord& S = obj(w, kPoolShips, i);
+        std::int16_t dx = 0, dy = 0;
+        if (distance_cells(S.x, S.y, T.x, T.y, dx, dy) < kTankClearCells) clear = false;
+    }
+    return clear;
+}
+
+// A tank in play again, whole and standing still [BYTES seg12:0x4fd1-0x5035 seg12:0x525c-0x52c0].
+void put_tank_back(ObjectRecord& tank) {
+    tank.scr_x = tank.scr_y = -1000;
+    tank.state = 0;
+    tank.fixed = 1;
+    tank.damage = 0;
+    tank.race_status = 0;
+    tank.angle = 0;
+    tank.flame = 0;
+}
+
+// Whether missing tank t of the course goes back to its place for one of the ships, the first ones first. The place is
+// written before it is looked at, so a tank that stays away has moved there too [BYTES seg12:0x5076-0x512a].
+bool return_race_tank(World& w, const RaceCourse& course, int t) {
+    for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
+        if (obj(w, kPoolShips, i).state != 0) continue;
+        if (!(fuel_percent(w, i).value_or(0) < kLowFuelPercent)) continue;
+        const CourseEntry& place = course.entry(course.first_tank() + t);
+        const std::int16_t half = half16(w.pools.rec(kPool4, 0).extent);  // record 0's, whatever t is
+        ObjectRecord& tank = w.pools.rec(kPool4, t);
+        tank.x = sub16(place.x, half);
+        tank.y = sub16(place.y, half);
+        if (!tank_place_clear(w, t)) continue;
+        w.pools.set_in_use(kPool4, course.tanks);  // DGROUP:0x940e [BYTES seg12:0x4fc5-0x4fce]
+        put_tank_back(tank);
+        return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+// seg12:0x4f4e [BYTES seg12:0x4f5d-0x5155]
+void return_race_tanks(UpdateCtx& c, World& w) {
+    const RaceCourse& course = race_course(w.race.course);
+    const std::uint32_t now = c.flight.g.now;
+    bool missing = false;
+    for (int t = 0; t < course.tanks; ++t) {
+        if (t >= w.pools.records(kPool4)) {
+            base::guard_todo_site("a race's tank past the pool's records", "seg12:0x5052");  // [DESIGN ADR 0016 decision 2]
+            break;
+        }
+        if (w.pools.rec(kPool4, t).state == 0) continue;
+        // The tank that goes back counts as missing in this frame too: the 10 s start with the next one [BYTES seg12:0x5039].
+        missing = true;
+        if (w.tank_respawn_due < now) return_race_tank(w, course, t);
+    }
+    if (!missing && course.tanks != 0) w.tank_respawn_due = now + kRaceTankMs;  // [BYTES seg12:0x4f66 seg12:0x513b-0x5151]
+}
+
+// seg12:0x515e [BYTES seg12:0x516d-0x5322]
+void return_duel_tank(UpdateCtx& c, World& w) {
+    const int tanks = min16(w.pools.allocated(kPool4), static_cast<std::int16_t>(w.pools.records(kPool4)));  // DGROUP:0x92f4
+    for (int i = 0; i <= w.last_ship && i < kShipCount; ++i) {
+        if (obj(w, kPoolShips, i).state != 0) continue;
+        const std::optional<std::int32_t> percent = fuel_percent(w, i);
+        if (!percent || !(*percent < kLowFuelPercent)) continue;
+        int in_play = 0, back = -1;
+        for (int k = 0; k < tanks; ++k) in_play += w.pools.rec(kPool4, k).state == 0 ? 1 : 0;
+        if (in_play >= kFewDuelTanks) continue;
+        for (int k = 0; k < tanks && back == -1; ++k)  // not one whose pickup still dissolves [BYTES seg12:0x51aa-0x51cf]
+            if (w.pools.rec(kPool4, k).state != 0 && w.pools.rec(kPool4, k).race_status == 0) back = k;
+        if (back == -1) continue;
+        // The drawn place is written before it is looked at, and a refused one is left there [BYTES seg12:0x51d8-0x525a].
+        ObjectRecord& tank = w.pools.rec(kPool4, back);
+        const std::int16_t cell_x = imod16(shell::rand_word(c.flight.rng), kWorldCells);  // DGROUP:0x5a0
+        tank.x = shl16(cell_x, 3);
+        const std::int16_t cell_y = imod16(shell::rand_word(c.flight.rng), kWorldCells);  // DGROUP:0x5a2
+        tank.y = shl16(cell_y, 3);
+        if (!tank_place_clear(w, back)) continue;
+        put_tank_back(tank);
+        c.host.collide_host().recount_in_use(kPool4, -1);  // seg7:0x2080 [BYTES seg12:0x52c4-0x52c8]
+        return;
     }
 }
 

@@ -178,11 +178,14 @@ bool fire_hazard_ball(UpdateCtx& c, World& w, int r, std::int16_t heading, std::
                       std::int16_t kind);
 
 // seg12:0x390e(r), kind 1 (Pascal `retf 2`) [BYTES seg12:0x390e-0x3e95]: a FIRE BLOCK or a SNOW
-// BLOCK: off screen nothing; the heat and its picture from the gate posts' sheets (slot 1 cold,
+// BLOCK, or a race's COURSE FLAG or WALL post.
+// The blocks: off screen nothing; the heat and its picture from the gate posts' sheets (slot 1 cold,
 // slot 2 hot under a heat brush), the smoke of a damaged block, the cell (cell 2, cell 3 as
 // rubble past max_damage), the draw, the fire (a FIREBALL or SNOWBALL in one of four headings
-// when the timer is due and seg12:0x6ed8 allows it) and the collision. The race's classes 3 and 4
-// (COURSE FLAG, WALL) log once and do nothing (M6).
+// when the timer is due and seg12:0x6ed8 allows it) and the collision.
+// The race's two (races.md "Flags, walls and guns in the wave"): no heat and no fire, the smoke as for
+// a block; the flag waves through its four cells and collides off screen too at `Detail` above 1; the
+// post's image slot stays empty, so it is invisible, and a wall is the line of race_walls.h.
 void move_block(UpdateCtx& c, World& w, int r);
 
 }  // namespace is::world

@@ -312,7 +312,7 @@ TEST_CASE("defenders: the 10 s clock of the wave pass seg7:0x886-0x8d0") {
     JoyState joy;
     JoyButtons jb;
     v.w.pools.rec(kPoolShips, 0).state = 1;  // no fire poll
-    UpdateCtx c{FlightCtx{v.w.pools, ships, g, keys, host, rng, v.w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx c{FlightCtx{v.w.pools, ships, g, keys, host, rng, v.w.play_mode, v.w.race}, f, view, host, joy, jb};
     const std::uint32_t placed = 1000000;
     f.defender_launch_due = placed + 10000;  // the placement [BYTES seg9:0x693c-0x6946]
     f.defenders_allocated = v.w.pools.allocated(kPoolDefenders);
@@ -742,7 +742,7 @@ TEST_CASE("defenders: the program's calls through the pass and the dispatcher") 
     is::shell::Rng rng;
     JoyState joy;
     JoyButtons jb;
-    UpdateCtx u{FlightCtx{v.w.pools, ships, g, keys, host, rng, v.w.play_mode}, f, view, host, joy, jb};
+    UpdateCtx u{FlightCtx{v.w.pools, ships, g, keys, host, rng, v.w.play_mode, v.w.race}, f, view, host, joy, jb};
     g.now = 5000;
     launch_defenders(u);
     CHECK(v.in_use() == 2);

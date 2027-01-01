@@ -278,6 +278,7 @@ public:
         WaveDrawing& wave = wave_drawing();
         if (wave_ready()) world::build_pod_image(*wave.blit, wave.images, world::current().size);
     }
+    void race_image() override { make_flag_image(); }
     void hook_sheet() override {
         WaveDrawing& wave = wave_drawing();
         if (wave_ready())

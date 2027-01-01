@@ -87,6 +87,7 @@ std::optional<std::int16_t> hazard_image(world::World& wd, const world::HazardIm
 void build_player_sheet(world::World& wd);                                  // seg16:0x3468(player, 3)
 void make_logo_strip();                                                     // seg10:0x39a8(1), slot 5
 void make_def_image();                                                      // seg10:0x464a, slot 0
+void make_flag_image();                                                     // seg10:0x49d4, slot 0x1e
 void make_virus_cells();                                                    // seg10:0x58ce(1), slot 0x16
 // seg10:0x7032's 16 headings of the flame at `size_level` on the palette in force; false for none.
 bool flame_headings_now(int size_level, gfx::FlameHeadings& out);

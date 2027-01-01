@@ -145,7 +145,38 @@ const Change kChanges[] = {
     {"scenery", "a star", [](Fixture& x) { x.w.stars[2].on = 1; }},
     {"scenery", "a dust mark", [](Fixture& x) { x.w.gun_words.marks[4].life = 1; }},
     {"scenery", "a hazard's class", [](Fixture& x) { x.w.classes[12].name_id = 1; }},
-    {"scenery", "a race's table", [](Fixture& x) { x.w.race_icon_line[5] = 1; }},
+
+    {"wave", "a race's course", [](Fixture& x) { x.w.race.course = 1; }},
+    {"wave", "the races won", [](Fixture& x) { x.w.race.won = 1; }},
+    {"wave", "the last race's wave", [](Fixture& x) { x.w.race.last_wave = 1; }},
+    {"wave", "a race's base handicap", [](Fixture& x) { x.w.race.base_handicap = 1; }},
+    {"wave", "a racer's tank", [](Fixture& x) { x.w.race.tank[3] = 1; }},
+    {"directories", "a race's laps", [](Fixture& x) { x.w.race.laps = 5; }},
+    {"directories", "a race's difficulty", [](Fixture& x) { x.w.race.difficulty = 1; }},
+    {"directories", "the opponents' strength", [](Fixture& x) { x.w.race.opponent = 1; }},
+    {"roster", "a racer's gap", [](Fixture& x) { x.w.race.gap[7] = 1; }},
+    {"pilots", "a racer's handicap", [](Fixture& x) { x.w.race.handicap[7] = 1; }},
+    {"flight", "a race over", [](Fixture& x) { x.w.race.phase = kRaceOver; }},
+    {"flight", "a race's skid", [](Fixture& x) { x.w.race.skid_due = 1; }},
+    {"scenery", "a course's flags", [](Fixture& x) { x.w.race.flags = 1; }},
+    {"scenery", "a course's walls", [](Fixture& x) { x.w.race.walls = 1; }},
+    {"scenery", "a course's guns", [](Fixture& x) { x.w.race.guns = 1; }},
+    {"scenery", "a racer's start", [](Fixture& x) { x.w.race.start[7] = 1; }},
+    {"scenery", "a racer's crossing", [](Fixture& x) { x.w.race.crossing[7] = 1; }},
+    {"scenery", "the crossing before", [](Fixture& x) { x.w.race.crossing_before[7] = 1; }},
+    {"scenery", "a racer's best lap", [](Fixture& x) { x.w.race.best_lap[7] = 1; }},
+    {"scenery", "a flag passed", [](Fixture& x) { x.w.race.passages.assign(3, 0u); }},
+    {"scenery", "a racer's distance", [](Fixture& x) { x.w.race.flag_distance[7] = 1; }},
+    {"scenery", "a fifth ship's tank", [](Fixture& x) { x.w.race.tank[4] = 1; }},
+    {"scenery", "the countdown", [](Fixture& x) { x.w.race.countdown = 1; }},
+    {"scenery", "the player's place", [](Fixture& x) { x.w.race.place = 1; }},
+    {"scenery", "a wall's line", [](Fixture& x) { x.w.race.lines[39].y1 = 1; }},
+    {"scenery", "the walls' flicker", [](Fixture& x) { x.w.race.flicker_until = 1; }},
+    {"scenery", "a flag at a wall hit", [](Fixture& x) { x.w.race.hit_flag[7] = 1; }},
+    {"scenery", "a racer's wall hits", [](Fixture& x) { x.w.race.hits[7] = 1; }},
+    {"scenery", "the centres stored", [](Fixture& x) { x.w.race.centres_unset = 0; }},
+    {"scenery", "the finish line", [](Fixture& x) { x.w.race.finish_line.y1 = 1; }},
+    {"scenery", "the line of the place", [](Fixture& x) { x.w.race.place_line = "1ST PLACE"; }},
 
     {"shots", "a slot's word", [](Fixture& x) { x.parts().shots.words.back() = 1; }},
     {"shots", "a muzzle", [](Fixture& x) { x.parts().shots.muzzle.back() = 1; }},
@@ -282,7 +313,7 @@ std::vector<WorldDigest> play(const Recording* recording, std::uint16_t seed, in
     x->view.shift = w.shift;
     x->latch.key_down(kVkUp, false);
     x->latch.key_down(is::shell::kVkSpace, false);
-    UpdateCtx c{FlightCtx{w.pools, w.ships, x->g, x->latch, quiet, rng, w.play_mode}, x->f, x->view, quiet, joy, buttons};
+    UpdateCtx c{FlightCtx{w.pools, w.ships, x->g, x->latch, quiet, rng, w.play_mode, w.race}, x->f, x->view, quiet, joy, buttons};
     std::vector<WorldDigest> rows = {x->digest()};
     for (int k = 0; k < frames; ++k) {
         x->g.now += 28;
@@ -344,6 +375,13 @@ TEST_CASE("state digest: a value that changes shows in its own part alone") {
         parts.insert(change.parts);
     }
     CHECK(parts.size() == kDigestParts + 1);  // every part, and none
+}
+
+TEST_CASE("state digest: a race's gun shows with the wave's words and with the frame's") {
+    const auto x = std::make_unique<Fixture>();
+    const WorldDigest before = x->digest();
+    x->w.race.started = 1;
+    CHECK(differing(before, x->digest()) == "wave flight");
 }
 
 TEST_CASE("state digest: every word of a ship's and of an object's record counts") {

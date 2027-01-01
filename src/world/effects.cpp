@@ -503,7 +503,7 @@ void ship_destroyed(EffectCtx& c, int pool, int ship) {
     s.alive = 0;                                 // `alive` [BYTES seg16:0xa3d]
     // The duel [BYTES seg16:0xa42-0xa9b]: DGROUP:0x668a = -1 when the player dies or no other
     // live ship in play remains; pool 14 by its literal pointer DGROUP:0x1e30.
-    if (w.kind == 7) {
+    if (w.kind == kDuelWave) {
         bool flag = true;
         for (int k = 0; k <= w.last_ship && k < kShipCount; ++k) {
             if (k == w.player || w.ships[ix(k)].alive == 0) continue;

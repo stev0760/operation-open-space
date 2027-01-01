@@ -7,6 +7,8 @@
 #include "world/design_words.h"
 #include "world/hazard_blocks.h"
 #include "world/pilot.h"
+#include "world/race.h"
+#include "world/race_walls.h"
 #include "world/relations.h"
 #include "world/ship_react.h"
 
@@ -27,7 +29,7 @@ std::int16_t wrap_mod(std::int16_t v, std::int16_t world) {
 
 // seg8:0x29ea, the DGROUP:0x9130 = 0 path the flight view ports.
 ScreenPoint to_screen(const ShotCtx& c, std::int16_t x, std::int16_t y) {
-    return world_to_screen(c.x.view, x, y, c.x.g.wave_kind, c.x.g.race_over, c.x.g.inner_demon);
+    return world_to_screen(c.x.view, x, y, c.x.g.wave_kind, c.x.w.race.phase, c.x.g.inner_demon);
 }
 
 // The screen point of an object: (+0x00, +0x02) while `on_screen`, else seg8:0x29ea of its
@@ -234,9 +236,9 @@ void object_shot(ShotCtx& c, int pool, int rec) {
     s.word(j, shot::kVx) = mul16(heading_dx(f), 3);  // `imul ax, word, 3` [BYTES seg13:0x20e1-0x20e6]
     s.word(j, shot::kVy) = mul16(heading_dy(f), 3);  // [BYTES seg13:0x20f1-0x20f6]
     s.word(j, shot::kLife) = 0x14;                    // [BYTES seg13:0x20fa]
-    if (g.wave_kind == 6) {                            // [BYTES seg13:0x2100-0x2115]
+    if (g.wave_kind == kRaceWave) {                            // [BYTES seg13:0x2100-0x2115]
         s.word(j, shot::kLife) = 0x24;
-        c.h.race_ricochet(j);  // seg11:0x5626(j) (M6)
+        aim_ricochet(c, j);  // seg11:0x5626(j)
     }
     // seg5:0x110(sext(+0x74) · max(W, H) as `imul cx`, 1000) [BYTES seg13:0x2116-0x213d]
     const std::int16_t big = w.W >= w.H ? w.W : w.H;  // signed `jge` [BYTES seg13:0x2124-0x212e]
@@ -370,8 +372,8 @@ void finish_shot_start(ShotCtx& c, const GunFire& gun, int j) {
     ShotState& s = gun.s;
     if (g.inner_demon != 0) {
         c.h.seg18_49d8(j, sub16(s.word(j, shot::kLife), s.word(j, shot::kAge)));
-    } else if (g.wave_kind == 6 && g.race_over == 0) {
-        c.h.race_ricochet(j);  // the only ricochet writer (M6) [BYTES seg11:0x53e1]
+    } else if (g.wave_kind == kRaceWave && c.x.w.race.phase == kRaceRuns) {
+        aim_ricochet(c, j);  // [BYTES seg11:0x53e1]
     }
 }
 
@@ -522,7 +524,7 @@ std::int16_t shot_update(ShotCtx& c, int i, int j) {
                     s.word(j, shot::kWorldX) = add16(s.word(j, shot::kWorldX), s.word(j, shot::kVx));
                     s.word(j, shot::kWorldY) = add16(s.word(j, shot::kWorldY), s.word(j, shot::kVy));
                 }
-                if (g.wave_kind == 6) c.h.race_ricochet(j);  // M6
+                if (g.wave_kind == kRaceWave) aim_ricochet(c, j);  // [BYTES seg8:0x3c60-0x3c6a]
             }
         }
         // The brush (s2-gun-verify.md 31) [BYTES seg8:0x3c75-0x3cb3]
@@ -617,7 +619,7 @@ std::int16_t shot_hit_test(ShotCtx& c, int j) {
     // The word the head loop's last seg8:0x29ea left at T - 44: every seg8:0x6f3c below reads it
     // as [bp-0x1e]. With no barrel the loop calls nothing and the word stays [OPEN: the stack's
     // earlier contents] [BYTES seg8:0x369e-0x36e6].
-    if (nb > 0) s.stack_1e = seam_word(c.x.view, s.word(j, shot::kWorldY + 12 * (nb - 1)), g.wave_kind, g.race_over, g.inner_demon);
+    if (nb > 0) s.stack_1e = seam_word(c.x.view, s.word(j, shot::kWorldY + 12 * (nb - 1)), g.wave_kind, c.x.w.race.phase, g.inner_demon);
     // The visibility list [BYTES seg8:0x36fd-0x3730]
     if (const VisibilityGlobals* v = c.x.vis) {
         for (int k = 0; k < v->count && k < kVisibleMax; ++k) {
@@ -654,7 +656,7 @@ std::int16_t shot_hit_test(ShotCtx& c, int j) {
     return 0;  // [BYTES seg8:0x382a-0x3831]
 }
 
-std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kind, std::uint8_t race_over,
+std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kind, std::uint8_t race_phase,
                        std::int16_t inner_demon) {
     // seg8:0x2b51: lo16(|DGROUP:0x88cc|) (claim 39) [OPEN M6]; the port holds 1
     // [DESIGN ADR 0016 decision 5, Alternatives: the held 1].
@@ -668,7 +670,7 @@ std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kin
                                                        static_cast<std::uint32_t>(v.y0l));
     // seg9:0x88dc(cx:bx) > sext32(lo16(DGROUP:0x5a2 << 2)), not in a kind-6 wave before
     // DGROUP:0x9eb5 = 1 [BYTES seg8:0x2ae9-0x2b0c]
-    const bool wrap = abs32(off) > static_cast<std::int32_t>(shl16(kWorldCells, 2)) && !(wave_kind == 6 && race_over != 1);
+    const bool wrap = abs32(off) > static_cast<std::int32_t>(shl16(kWorldCells, 2)) && !(wave_kind == kRaceWave && race_phase != kRaceOver);
     if (wrap) return 0x2b4f;  // the return IP of the far call at seg8:0x2b4a [BYTES seg8:0x2b4a seg8:0x2b4f]
     return lo16(off);         // CX pushed at seg8:0x2ade [BYTES seg8:0x2ade]
 }
@@ -939,11 +941,8 @@ void book_hit(ShotCtx& c, const ShotImpact& hit, int pool, int rec) {
         ch.message(hit.orr, 7, 0, 0x5e);
         w.score = add32u(w.score, 3000);
     }
-    // 10. The race marker (M6) [BYTES seg8:0x797c-0x79e2]
-    if (hit.res_od != 0 && pool == 8 && g.wave_kind == 6) {
-        const std::size_t k = static_cast<std::size_t>(w.course) % w.race_block_count.size();
-        if (add16(w.race_block_count[k], add16(w.gates, w.gates)) <= rec) ch.race_marker(rec);
-    }
+    // 10. A gun of a race's course leaves the map [BYTES seg8:0x797c-0x79e2]
+    if (hit.res_od != 0 && pool == 8 && g.wave_kind == kRaceWave && is_course_gun(w, rec)) ch.course_gun_gone(rec);
     // 11. [BYTES seg8:0x79e7-0x7a19]
     if (hit.res_od != 0 && pool == ships) {
         ship_killed(c.x, rec, hit.op, hit.orr, hit.flag);  // seg4:0x7636 (ship_react.h)

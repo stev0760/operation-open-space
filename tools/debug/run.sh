@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh [-p PRESET] [-l LABEL] [-d DIR] [-g GAME] [-w NAME] SCRIPT [SWITCH...]
+# run.sh [-p PRESET] [-l LABEL] [-d DIR] [-g GAME [-r FILE]] [-w NAME] SCRIPT [SWITCH...]
 #
 # One debug run of the port under Wine: it plays SCRIPT (docs/debug-mode.md; examples in tests/debug/)
 # with nobody at the keyboard, without a display and without waiting (ADR 0018).
@@ -9,6 +9,8 @@
 #   -d DIR     holds the run's INSPACE.INI and, if there are any, its saved games in GAMES, RETIRED and DEAD
 #              (default: the script's directory)
 #   -g GAME    the original game's files (default: the ones the build's tests read)
+#   -r FILE    an INI with the section [Registration] of a registered GAME: the run's INI has the section while the
+#              run plays, and nothing that stays of the run does
 #   -w NAME    the Wine prefix is work/wine/NAME, made when it is not there (default debug)
 #   SWITCH     more switches of the program, such as --seed 1f. With --window the run is shown on the
 #              session's display, in the prefix NAME-shown; --pace 4 shows it at four times real time.
@@ -35,13 +37,19 @@ usage() {
     exit 2
 }
 
-preset=mingw-x64 label='' inputs='' game='' prefix=debug
-while getopts p:l:d:g:w: option; do
+# The section [Registration] of an INI on standard input, or with `without` all but that.
+registration() {
+    awk '/^[ \t]*\[/ { inside = tolower($0) ~ /^[ \t]*\[registration\]/ } inside != (mode == "without")' mode="${1:-}"
+}
+
+preset=mingw-x64 label='' inputs='' game='' registered='' prefix=debug
+while getopts p:l:d:g:r:w: option; do
     case $option in
     p) preset=$OPTARG ;;
     l) label=$OPTARG ;;
     d) inputs=$OPTARG ;;
     g) game=$OPTARG ;;
+    r) registered=$OPTARG ;;
     w) prefix=$OPTARG ;;
     *) usage ;;
     esac
@@ -62,6 +70,7 @@ program=$root/build/$preset/src/inspace.exe
 [ -f "$program" ] || fail "build the preset $preset first"
 [ -f "$script" ] || fail "no such script: $script"
 [ -f "$inputs/INSPACE.INI" ] || fail "no INSPACE.INI in $inputs"
+[ -z "$registered" ] || grep -qi '^[[:blank:]]*\[registration\]' "$registered" || fail "no section [Registration] in $registered"
 wine=$(sed -n 's/^IS_WINE:[A-Z]*=//p' "$cache")
 game=$(cd "${game:-$(sed -n 's/^IS_ORIGINAL_DIR:[A-Z]*=//p' "$cache")}" 2>/dev/null && pwd) ||
     fail "the game's files are not there"
@@ -99,6 +108,15 @@ if [[ " $* " == *" --window "* ]]; then
 else
     unset DISPLAY WAYLAND_DISPLAY
     cmake "-DIS_WINE=$wine" "-DIS_PREFIX=$WINEPREFIX" -P "$root/cmake/debug-prefix.cmake"
+fi
+
+# The registration stands in the program's INI alone, and leaves it with the run.
+if [ -n "$registered" ]; then
+    scrub() {
+        registration without <"$out/INSPACE.INI" >"$out/INSPACE.INI.new" && mv "$out/INSPACE.INI.new" "$out/INSPACE.INI"
+    }
+    trap scrub EXIT
+    { printf '\r\n' && registration <"$registered"; } >>"$out/INSPACE.INI"
 fi
 
 code=0

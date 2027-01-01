@@ -25,6 +25,7 @@
 #include "debug/game_driver.h"
 #include "debug_temp_file.h"
 #include "doctest.h"
+#include "world/world.h"
 
 using namespace is::debug;
 
@@ -251,6 +252,41 @@ TEST_CASE("debug source: a check compares the value it names") {
     CHECK_FALSE(holds({ValueName::kScore, Compare::kBelow, -5}, v));
     CHECK(holds({ValueName::kScore, Compare::kAbove, -6}, v));
     CHECK_FALSE(holds({ValueName::kScore, Compare::kAbove, -5}, v));
+}
+
+TEST_CASE("debug source: a check looks into the game's own state") {
+    StateView v;
+    for (const ValueName name : {ValueName::kKind, ValueName::kRace, ValueName::kLaps, ValueName::kFlag, ValueName::kPlace, ValueName::kOpponents})
+        CHECK(value_of(v, name) == 0);  // without a game
+    const auto w = std::make_unique<is::world::World>();
+    v.world = w.get();
+    w->race.started = 1;
+    CHECK(value_of(v, ValueName::kRace) == 0);  // the words of an older race
+    w->kind = is::world::kRaceWave;
+    w->race.started = 0;
+    CHECK(value_of(v, ValueName::kKind) == 6);
+    CHECK(value_of(v, ValueName::kRace) == 1);
+    w->race.started = 1;
+    CHECK(value_of(v, ValueName::kRace) == 2);
+    w->race.phase = is::world::kRaceOver;
+    CHECK(value_of(v, ValueName::kRace) == 3);
+    w->race.place = 4;
+    w->ship(0).checkpoint = 7;
+    w->ship(0).laps = 2;
+    CHECK(value_of(v, ValueName::kPlace) == 4);
+    CHECK(value_of(v, ValueName::kFlag) == 7);
+    CHECK(value_of(v, ValueName::kLaps) == 2);
+    w->ship(0).laps = -3;  // the flags of the third lap are behind it, the line is ahead
+    CHECK(value_of(v, ValueName::kLaps) == 2);
+    w->pools.resize(is::world::kPoolShips, 3);
+    w->last_ship = 2;
+    w->ship(1).alive = w->ship(2).alive = 1;
+    w->pools.rec(is::world::kPoolShips, 2).state = 100;  // it waits at the gate
+    CHECK(value_of(v, ValueName::kOpponents) == 2);
+    w->pools.rec(is::world::kPoolShips, 2).state = 1;
+    CHECK(value_of(v, ValueName::kOpponents) == 1);
+    w->player = 8;
+    CHECK(value_of(v, ValueName::kFlag) == 0);
 }
 
 // ---- the script's events

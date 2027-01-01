@@ -21,6 +21,7 @@
 #include <optional>
 #include <string>
 
+#include "briefing/lang_format.h"
 #include "desk/desk.h"
 #include "shell/rng.h"
 
@@ -38,10 +39,7 @@ using Lang = std::function<std::string(int)>;
 // DGROUP:0x116a, the crime weights 0 ... 9 (signed words) [BYTES DGROUP:0x116a].
 constexpr std::array<std::int16_t, 10> kCrimeWeights{700, 400, 550, 550, 500, 300, 300, 450, 500, 0};
 
-// seg17:0x7ba6(n, buf): n in decimal (seg6:0xf1a) and 2095 "ST" for n % 10 = 1 and n != 11, 2096
-// "ND" for 2 and != 12, 2097 "RD" for 3 and != 13, else 2098 "TH"; the remainder is the signed
-// 16-bit `cwd; idiv` [BYTES seg17:0x7bb7-0x7c1d].
-std::string ordinal(std::int16_t n, const Lang& lang);
+using briefing::ordinal;  // seg17:0x7ba6 (briefing/lang_format.h)
 // seg6:0x1010(v, 100, 2, buf): "-" (DGROUP:0x491) and -v for v < 0, v / 100, "." (DGROUP:0x493)
 // and v % 100 in decimal without padding, cut at 2 characters [BYTES seg6:0x101e-0x10a2
 // seg6:0x10ce-0x11e2]: 150 "1.50", 105 "1.5", 100 "1.0".

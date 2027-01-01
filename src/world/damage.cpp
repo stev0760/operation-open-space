@@ -106,7 +106,7 @@ void read_attacker(CollideCtx& x, ShipHit& hit, int ship) {
         hit.avx = X.vx, hit.avy = X.vy, hit.ax = X.x, hit.ay = X.y;
         hit.akind = X.size;  // [bp-0xc]: the attacker's +0x22, which the shot rules test for 2
         hit.d = idiv16(mul16(hit.d, 3), 4);
-        if (g.wave_kind == 6 && x.collider_pool == 0xe) hit.d = idiv16(hit.d, 2);
+        if (g.wave_kind == kRaceWave && x.collider_pool == 0xe) hit.d = idiv16(hit.d, 2);
     }
 }
 
@@ -565,7 +565,7 @@ void auto_repair(World& w, RepairState& r, CollideHost& h) {
                 if (hv >= 0x52) continue;
                 if (k == 3 && (hv == 0 || hv == 0x32)) continue;
                 hv = add16(hv, (i == w.player && k != 3) ? 2 : 1);
-                if (w.kind == 6) hv = add16(hv, 1);
+                if (w.kind == kRaceWave) hv = add16(hv, 1);
                 S.fuel = sub16(S.fuel, 2);
             }
         }

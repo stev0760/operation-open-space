@@ -585,11 +585,6 @@ void install_dialog_hooks(App& app) {
     eh.rand = [] { return g.rng.rand(); };  // seg5:0xdc
     eh.now = [] { return static_cast<std::uint32_t>(now_tick()); };
     eh.tick = [] { return static_cast<std::uint32_t>(g.game.now()); };  // DGROUP:0x1e50
-    // Enter's values for the wave set-up: the briefing picks its text by DGROUP:0x92e8, 0x94e
-    // and 0x950 (seg9:0x5ee7-0x5f46).
-    eh.handover = [](const nav::Handover& v) {
-        briefing::set_handover(v.demons_gate, v.race, v.duel);
-    };
     g.nav_parts->install(eh);
     // seg7:0x233: while the Navigation window exists in the demo with PlayMode set, the state-0
     // frame is the demo pilot seg6:0x1e68 instead of the intro [BYTES seg7:0x233 seg7:0x248].

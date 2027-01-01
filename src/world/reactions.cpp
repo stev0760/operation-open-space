@@ -95,7 +95,7 @@ void reactions(CommandCtx& c, int i) {
     const std::uint32_t now = c.p.g.now;
     // Exits [BYTES seg13:0x7bb5-0x7be6]
     if (i == P && c.p.g.player_game != 0) return;
-    if (c.p.g.demons_gate != 0 || c.p.g.wave_kind == 7 || team(c, i) == 7) return;
+    if (c.p.g.demons_gate != 0 || c.p.g.wave_kind == kDuelWave || team(c, i) == 7) return;
     // w: object +0x34 when object +0x32 = 14 [BYTES seg13:0x7be9-0x7c05]
     std::int16_t wobj = -1;                                                // [bp-0x10]
     {
