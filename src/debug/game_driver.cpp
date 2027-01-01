@@ -15,7 +15,7 @@ namespace is::debug {
 
 namespace {
 
-constexpr std::uint32_t kInsistEveryMs = 5000;
+constexpr std::uint32_t kInsistPeriodMs = 5000;
 constexpr std::uint32_t kNavigationMs = 1000, kNavigationSpreadMs = 2000;  // before the first act there
 constexpr std::uint32_t kNavigationPatienceMs = 120'000;
 constexpr std::uint32_t kStandstillMs = 60'000;  // a wave whose seconds do not go on for so long is stuck
@@ -100,7 +100,7 @@ void GameDriver::enter_screen(const StateView& view, DriverHand& hand) {
         if (random_.below(100) < s.escape_percent) escape_ms_ = s.escape_ms + random_.below(s.escape_spread_ms);
         // In Action mode nothing opens Navigation for the player.
         const bool by_hand = view.world != nullptr && view.world->play_mode == world::PlayMode::kAction;
-        if (view.state == shell::kDebriefing && by_hand) escape_ms_ = kInsistEveryMs;
+        if (view.state == shell::kDebriefing && by_hand) escape_ms_ = kInsistPeriodMs;
         if (view.state == shell::kIntro) waves_ = 0;
         draw_extra(view);
     } else if (playing_ != nullptr) {
@@ -177,7 +177,7 @@ std::optional<std::uint32_t> GameDriver::leave_screen(const StateView& view, Dri
     if ((escape_ms_ && here >= *escape_ms_) || here >= s.insist_ms) {
         hand.tap(static_cast<std::uint16_t>(shell::kVkEscape));
         escape_ms_.reset();
-        return std::min(kInsistEveryMs, end);
+        return std::min(kInsistPeriodMs, end);
     }
     std::uint32_t wait = (escape_ms_ ? *escape_ms_ : s.insist_ms) - here;
     if (extra_ != Extra::kNone) wait = std::min(wait, extra_ms_ - here);

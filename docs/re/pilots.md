@@ -208,7 +208,7 @@ The meanings are names for how seg4:0xbde, seg4:0x78 and seg13:0xd6c use the val
     - Beyond 400 cells (or off screen at `Detail` ≤ 1) with fuel +0x1e > 150 and d > 700: seg11:0x5ab6(i, 2) (a burst toward it) and byte +0x61 = 1 [BYTES seg4:0xbad-0xbcd].
 
 ### seg4:0xbde(i), the steer (cdecl) [BYTES seg4:0xbde-0x1441]
-1. Nothing for the ambulance-served ship while DGROUP:0x9e49 is 1 … 6. Word DGROUP:0x1cb8 + 2i += 1 (its only other reference is the race path's low-bit test at seg4:0xc39) [BYTES seg4:0xc0a seg4:0xc39]. A race: seg4:0x144c (race, unread) and seg4:0x4fc8 [BYTES seg4:0xbed-0xcf0].
+1. Nothing for the ambulance-served ship while DGROUP:0x9e49 is 1 … 6. Word DGROUP:0x1cb8 + 2i += 1 (its only other reference is the race path's low-bit test at seg4:0xc39) [BYTES seg4:0xc0a seg4:0xc39]. A race: seg4:0x144c ([races.md](races.md#the-computer-pilots-in-a-race)) and seg4:0x4fc8 [BYTES seg4:0xbed-0xcf0].
 2. a0 = 1 when +0x36 ≠ 1 and the estimate is the goal, else 0 (passed to seg13:0xd6c). An estimate pool of −1 calls seg4:0x78(i) at once [BYTES seg4:0xcf3-0xd2a].
 3. **Aim point** P: a cloaked ship estimate → its +0x14a; an even pool-12 estimate (the record 150 above a gate's middle) while on screen and pool-8 record r of the same number (DGROUP:0x1e18) is on screen above the ship (its `scr_y` < own `scr_y`) [BYTES seg4:0xd1b-0xd4b] → (record x ± 1400 by the side seg8:0x29ea puts it on, wrapped into 0 … 8·DGROUP:0x5a0, record y − 400): the ship lines up beside and above the gate before it turns in; else the estimate's (x, y) [BYTES seg4:0xd2a-0xdef]. d, dx, dy = seg8:0x285a(P, own position) (cells) [BYTES seg4:0xdf2-0xe0d].
 4. **Near** (d < 220, +0x36 ≠ 2): order 5 on a ship estimate, or order 0x14 → +0x3a = 7; a virus estimate within 180 that is also the attack goal → seg11:0x5ab6(i, 5) (brake) and no thrust this step; a ship estimate whose own estimate is (14, i) with |dx| > 34 or |dy| > 34 → the same [BYTES seg4:0xe10-0xeb9].
@@ -228,7 +228,7 @@ Pascal (`retf 4`, ship at [bp+8], mode at [bp+6]); world.md "Thrust" has the sha
 4. **The tail** after brake, thrust or drift (not the player in Action mode): with +0x3a = 2, +0x38 = 3 and +0x52 0 or 2, within 400 cells of the goal object: vx = 3vx/4, vy = 3vy/4 (toward zero) [BYTES seg11:0x62ed-0x63a4]. The tail runs after the brake, thrust and drift paths alike. Fuel, mass and auto-repair are per ship already (seg11:0x1bcc, seg11:0x1d7c over i = 0 … DGROUP:0x9316, world.md "Fuel and mass tick"). The thrust force reads the roster byte +0x33 (world.md "Force" step 2), the computer ship's skill; 
 
 ### seg13:0xd6c for ships
-core.md "The turn" holds the shared rules. For a ship (S > −1) two additions [BYTES seg13:0xd7a-0xda3 seg13:0xef4-0xf2b seg13:0xe54-0xf25]: the early return of the heading while +0xeb ≠ 0 or +0x10 is 1 … 6; in a race, mode 2 with a checkpoint bias from bytes +0x148/+0x149 (race, unread).
+core.md "The turn" holds the shared rules. For a ship (S > −1) two additions [BYTES seg13:0xd7a-0xda3 seg13:0xef4-0xf2b seg13:0xe54-0xf25]: the early return of the heading while +0xeb ≠ 0 or +0x10 is 1 … 6; in a race, mode 2 with a checkpoint bias from bytes +0x148/+0x149 ([races.md](races.md#the-line-past-the-flag)).
 
 ### seg4:0x2f98(i, 1), the goal choice (Pascal) [BYTES seg4:0x2f98-0x474a]
 1845 instructions; the regions are read in full in "The five regions of the goal choice" below.

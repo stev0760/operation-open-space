@@ -9,6 +9,8 @@
 #include "world/race_pilot.h"
 #include "world/race_walls.h"
 #include "world/record_checks.h"
+#include "world/relations.h"
+#include "world/roster_build.h"
 #include "world/update.h"
 #include "world/view.h"
 #include "world/world.h"
@@ -251,9 +253,8 @@ void send_to_gate(ShipRecord& s) {
 }
 
 // The race is over after a finish: every ship leaves, but a winner who has the icons for his goal, and one that had not
-// finished is stopped. Its start stays the gun's frame and is no time, yet the records take it for one and can hold it
-// as the best of all: a fault of the original, kept until it is decided whether the port has it too [BYTES
-// seg4:0x2f3f-0x2f80 seg4:0x26fd-0x2752 seg9:0x75b5-0x75ea] [ORACLE race-0002].
+// finished is stopped. Its start stays the gun's frame and is no time, so that it posts none (race_post.cpp post_ships)
+// [BYTES seg4:0x2f3f-0x2f80 seg4:0x26fd-0x2752].
 void end_race(UpdateCtx& c, World& w, int winner_with_icons) {
     take_course_away(c, w);
     for (int k = 0; k <= last_ship_held(w); ++k) {
@@ -268,7 +269,10 @@ void end_race(UpdateCtx& c, World& w, int winner_with_icons) {
 }
 
 // From the gun's frame to the ship's time [BYTES seg4:0x2e6e-0x2e88 seg4:0x2667-0x2680].
-void stop_clock(const UpdateCtx& c, RaceState& r, int i) { r.start[ix(i)] = c.flight.g.game_frames - r.start[ix(i)]; }
+void stop_clock(const UpdateCtx& c, RaceState& r, int i) {
+    r.start[ix(i)] = c.flight.g.game_frames - r.start[ix(i)];
+    r.timed[ix(i)] = true;
+}
 
 // What the player's place in a race is worth, in 16 bits; 0 for a place that earns nothing [BYTES seg4:0x2e98-0x2eef].
 std::int16_t place_bonus(const World& w) {
@@ -321,23 +325,52 @@ bool is_course_gun(const World& w, int rec) {
 
 // ---- the start
 
-// The height that counts is the ship's screen point as the last picture left it, which is -1000 for a ship outside the
-// activity box. A ship of the line whose place lies outside that box flies on past it, and as the last one it keeps the gun
-// from coming (step_countdown): a fault of the original, on a small screen at a high Size with no key pressed, kept until
-// it is decided whether the port has it too [BYTES seg13:0x56e-0x591 seg8:0x4ec6-0x4ef4 seg8:0xc2d-0xc45] [ORACLE
-// race-0001].
-void line_up_ship(UpdateCtx& c, World& w, int i) {
+namespace {
+
+// Whether ship i, which began the frame at the height `from_y`, was above its place in the line: 90 pixels of Size 0 above
+// the gate for the last ship, 40 above the next one's for every other, which are 1440 and 640 world units at every Size
+// [BYTES seg13:0x577-0x58a].
+//
+// The original compares the gate's height on the screen with the one that the ship's last picture left in its object,
+// which is where it stood at the frame's begin. A ship outside the activity box has no picture and stands at -1000, and
+// one above the view's upper edge fails a test of its own, so a ship whose place lies out there flew on past it, pushed
+// the ships before it upward and, as the last one, kept the gun from coming. The port projects the ship's place in the
+// world as it does the gate's: the same pixels wherever the ship has a picture, and an answer wherever it has none
+// [DESIGN ADR 0019 decision 5] [BYTES seg13:0x56e-0x591 seg8:0x4ec6-0x4ef4 seg8:0xc2d-0xc45] [ORACLE race-0001].
+bool above_its_place(const UpdateCtx& c, const World& w, int i, std::int16_t from_y) {
+    const ObjectRecord& gate = race_gate(w);
+    const auto height_on_screen = [&](std::int16_t y) {
+        return world_to_screen(c.view, gate.x, y, w.kind, w.race.phase, w.inner_demon).y;
+    };
+    const std::int16_t up = sub16(mul16(sub16(lo16(i), w.last_ship), 40), 90);
+    return add16(shl16(up, shift_count(w.size)), height_on_screen(gate.y)) > height_on_screen(from_y);
+}
+
+// Whether ship i waits off the world for its turn at the gate. An Interceptor there waits for a call and may never come
+// [BYTES seg7:0x1d80-0x1d99 seg7:0x1e85-0x1eb9].
+bool comes_in_later(const World& w, int i) {
+    const ShipRecord& s = w.ships[ix(i)];
+    return w.pools.rec(kPoolShips, i).state == kStateOffWorld && s.alive != 0 &&
+           !(ship_team(w, i) == kTeamEnforcers && ship_sb(s, pw::kClass) == 1);
+}
+
+// The ship that the countdown goes by: the last of the line that is still in play, or -1 while one behind it has still to
+// come in, or when none is left. The original asks for the wave's last ship alone, so that one destroyed in the line-up
+// stopped the count for good [BYTES seg11:0x4630-0x463e] [DESIGN ADR 0019 decision 5].
+int last_in_line(const World& w) {
+    for (int k = last_ship_held(w); k >= 0; --k) {
+        if (in_the_race(w, k)) return k;
+        if (comes_in_later(w, k)) return -1;
+    }
+    return -1;
+}
+
+}  // namespace
+
+void line_up_ship(UpdateCtx& c, World& w, int i, std::int16_t from_y) {
     if (!ship_held(w, i)) return;
     ObjectRecord& o = w.ship_object(i);
-    const ObjectRecord& gate = race_gate(w);
-    const ScreenPoint at = world_to_screen(c.view, gate.x, gate.y, w.kind, w.race.phase, w.inner_demon);
-    // The last ship stops 90 pixels of Size 0 above the gate, every other 40 above the next [BYTES seg13:0x577-0x58a].
-    const std::int16_t up = sub16(mul16(sub16(lo16(i), w.last_ship), 40), 90);
-    const std::int16_t stop = add16(shl16(up, shift_count(w.size)), at.y);
-    // A ship above the view flies on; the view's upper edge is 0 in the original, which has no margin [DESIGN ADR 0006
-    // decision 6] [BYTES seg13:0x56e].
-    const bool arrived = o.scr_y > view_margin(c.view.play_h, c.view.shift) && stop > o.scr_y;
-    if (!arrived) {
+    if (!above_its_place(c, w, i, from_y)) {
         if (o.vy > -20) o.vy = -20;
         return;
     }
@@ -357,6 +390,7 @@ void fire_gun(UpdateCtx& c, World& w) {
     c.host.music(kMusicRace, 1);
     c.host.play(kSoundGun);
     r.started = 1;
+    r.timed.fill(false);
     const std::uint32_t frame = c.flight.g.game_frames;
     for (int k = 0; k <= last_ship_held(w); ++k) {
         r.start[ix(k)] = frame;
@@ -385,10 +419,10 @@ CountdownShown step_countdown(UpdateCtx& c, World& w) {
     using What = CountdownShown::What;
     RaceState& r = w.race;
     CountdownShown shown;
-    if (r.started != 0 || !ship_held(w, w.last_ship) || !ship_held(w, w.player)) return shown;  // [BYTES seg11:0x45f6]
-    // The last ship is not in line yet. Its heading alone is asked for, so one that is destroyed in the line-up stops the
-    // count for good, as in the original; the way out is the exit box [BYTES seg11:0x4630-0x463e].
-    if (w.ship_object(w.last_ship).frame != kStartHeading) {
+    if (r.started != 0 || !ship_held(w, w.player)) return shown;  // [BYTES seg11:0x45f6]
+    // The last ship is not in line yet: its nose is not to the right [BYTES seg11:0x4630-0x463e].
+    const int last = last_in_line(w);
+    if (last < 0 || w.ship_object(last).frame != kStartHeading) {
         r.countdown = 0;
         return shown;
     }

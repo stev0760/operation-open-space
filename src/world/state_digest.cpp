@@ -253,7 +253,8 @@ void put_icons(StateHash& h, const World& w) {
 }
 
 // What a race keeps beside the words that go in with the other parts. Nothing sets these before the first race, and
-// they then stay out, so that the log of a run without one does not change with them.
+// they then stay out, so that the log of a run without one does not change with them. RaceState::timed is left out: a
+// ship's finish, which alone sets it, changes `start` too.
 void put_race(StateHash& h, const RaceState& race) {
     static_assert(sizeof(WallLine) == 10 && sizeof(FinishLineDrawn) == 8, "a field was added: put it in the digest");
     const auto digest_of_all = [](const RaceState& r) {

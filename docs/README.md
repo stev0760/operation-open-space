@@ -61,6 +61,7 @@ Where the port differs from the original, and why. [DESIGN]
 | [0016](decisions/0016-undefined-reads.md) | Reads the original leaves undefined |
 | [0017](decisions/0017-gdi-raster-reference.md) | Wine's GDI raster as the reference for polygon masks |
 | [0018](decisions/0018-test-clock.md) | The test clock and unattended runs |
+| [0019](decisions/0019-mended-faults.md) | Faults of the original that the port mends |
 
 ## Elsewhere
 - [`spec/`](spec/README.md): the behaviour spec's plan and the checklist.

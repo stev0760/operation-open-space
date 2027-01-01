@@ -224,7 +224,7 @@ bool enforcers_seek_revenge(const world::World& w) {
     bool out = false;  // [bp-0xea] [BYTES seg9:0x800e-0x8037]
     for (int i = 0; i <= w.last_ship && world::ship_ok(i); ++i)
         out = out || (world::ship_team(w, i) == world::kTeamEnforcers &&
-                      world::rec_ok(w.pools, world::kPoolShips, i) && w.pools.rec(world::kPoolShips, i).state != 100);
+                      world::rec_ok(w.pools, world::kPoolShips, i) && w.pools.rec(world::kPoolShips, i).state != world::kStateOffWorld);
     return out && killer_slots_of_player(w, world::kTeamEnforcers) != 0;
 }
 

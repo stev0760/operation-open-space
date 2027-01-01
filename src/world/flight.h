@@ -176,8 +176,9 @@ public:
     virtual void race_player_flags() {}
     // seg4:0x144c(ship, full): a computer ship on the course (race_pilot.h).
     virtual void race_pilot(int ship, int full) { (void)ship, (void)full; }
-    // seg13:0x545-0x614: the line-up before the gun (race.h line_up_ship).
-    virtual void race_line_up(int ship) { (void)ship; }
+    // seg13:0x545-0x614: the line-up before the gun, of a ship that began the frame at the height `from_y` (race.h
+    // line_up_ship).
+    virtual void race_line_up(int ship, std::int16_t from_y) { (void)ship, (void)from_y; }
     // seg11:0x4108, for the player every 9th frame: the race display (hud/race_display.h), which also
     // steps the countdown and counts the player's place [BYTES seg13:0x507-0x52e seg11:0x4108-0x418e].
     virtual void race_display_tick() {}

@@ -172,7 +172,7 @@ void ship_loop(UpdateCtx& c, int p) {
         if (i < pools.records(g.ship_pool)) {
             ObjectRecord& o = pools.rec(g.ship_pool, i);
             if (o.state == 1 && c.flight.host.design_kind(S.design_index) == 7 && ship_sb(S, pw::kClass) == 1) {
-                o.state = 100;  // [BYTES seg7:0x1152]
+                o.state = kStateOffWorld;  // [BYTES seg7:0x1152]
                 S.alive = 1;    // [BYTES seg7:0x1158]
             }
         } else {

@@ -256,9 +256,11 @@ void set_gate_records(World& w, const GatePlacement& s, GateRecord& gr, int k) {
     c0.extent = 0;
     c1.mass = 0;
     c1.size = 0;
-    // The first gate's word stays as it lies. A duel that the player leaves while its gate moves leaves its speed there, and
-    // the gate of the waves after it swings: a fault of the original, kept until it is decided whether the port has it too
-    // [BYTES seg12:0x1835-0x184c].
+    // The original writes the words of the second and the third gate alone. So a duel that the player left while its gate
+    // still opened left the -1 in the first gate's word, and the gate of every ordinary wave after it slid shut and open
+    // without end, because only a duel's gate stops at its bounds [BYTES seg9:0x14e9 seg9:0x1500 seg12:0x1835-0x184c]
+    // [ORACLE duel-0002]. The port sets a wave up with its first gate at rest [DESIGN ADR 0019 decision 4].
+    if (k == 0) w.gate[0].speed = 0;
     if (k == 2) w.gate[1].speed = 1;
     if (k == 4) w.gate[2].speed = 2;
 }

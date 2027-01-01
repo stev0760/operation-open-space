@@ -17,6 +17,7 @@
 #include "formats/savegame.h"
 #include "formats/ships.h"
 #include "roster_fakes.h"
+#include "same_record.h"
 #include "shell/rng.h"
 #include "world/collide.h"
 #include "world/design_words.h"
@@ -479,6 +480,88 @@ TEST_CASE("seg14:0x0: a call-in for the player's own team brings a known teammat
     CHECK(w.roster.size() == 3);
     CHECK(w.ship(1).roster_index == 2);
     CHECK(w.roster[2].team == 4);
+}
+
+namespace {
+
+// A wave of `ships` ships in the player's first wave but one: the player a KNIGHT, the others PREDATORS called in one by one.
+void knight_among_predators(World& w, FakeHost& h, int ships) {
+    base_world(w);
+    w.wave = 1;
+    build_wave_roster(w, h, -1);
+    w.wave = 3;
+    set_design_team(w, w.ship(0).design_index, 4);
+    w.roster[0].team = 4;
+    for (int k = 1; k < ships; ++k) build_wave_roster(w, h, 1);
+    REQUIRE(w.last_ship == ships - 1);
+}
+
+}  // namespace
+
+TEST_CASE("seg14:0x0: a call for the player's team into seven ships makes the eighth and leaves the seventh alone [BYTES seg14:0x6b4-0x6b8 seg14:0xb66-0xb80] [DESIGN ADR 0019 decision 2]") {
+    FakeHost h;
+    FakeHost same;
+    if (!load_master(h) || !load_master(same)) {
+        MESSAGE("skipped: IS_ORIGINAL_DIR not available");
+        return;
+    }
+    World w;
+    knight_among_predators(w, h, 7);
+    const ShipRecord ship = w.ship(6);
+    const ObjectRecord object = w.ship_object(6);
+    h.bought.clear();
+    const RosterBuild b = build_wave_roster(w, h, 4);
+    CHECK(b.count == 8);
+    REQUIRE(w.last_ship == 7);
+    CHECK(same_record(w.ship(6), ship));
+    CHECK(same_record(w.ship_object(6), object));
+    CHECK(h.bought == std::vector<int>{7});
+    const ShipRecord& knight = w.ship(7);
+    CHECK(knight.design_index == 7);
+    CHECK(knight.sprite_slot == 7);
+    CHECK(design_team(w, 7) == 4);
+    CHECK(knight.roster_index == 7);
+    CHECK(w.roster[7].team == 4);
+    CHECK(w.ship_object(7).mass > 0);
+    CHECK(roster_words(w).first == 0);
+    // By the pick and the draws that the loop makes for any slot [BYTES seg14:0x6ba-0x6f0].
+    World v;
+    knight_among_predators(v, same, 7);
+    const int design = pick_design(v, same, 1, 7);
+    const int known = pick_known(v, same, 1, 7);
+    roster_take(v, same, 7, design, known);
+    CHECK(w.roster[7].shp == design);
+    CHECK(h.r.state() == same.r.state());
+
+    // With eight ships no record is free: no ship is made, and none made anew.
+    const ShipRecord last = w.ship(7);
+    const ObjectRecord last_object = w.ship_object(7);
+    h.bought.clear();
+    for (const int mode : {4, 1, 0x14, 0x15, 0x16}) {
+        CAPTURE(mode);
+        CHECK(build_wave_roster(w, h, mode).count == 8);
+        CHECK(w.last_ship == 7);
+        CHECK(same_record(w.ship(7), last));
+        CHECK(same_record(w.ship_object(7), last_object));
+    }
+    CHECK(h.bought.empty());
+}
+
+TEST_CASE("seg14:0x0: the set-up of a wave fills six slots beside the player's with teammates and no seventh [BYTES seg14:0x6b4-0x6b8]") {
+    FakeHost h;
+    if (!load_master(h)) {
+        MESSAGE("skipped: IS_ORIGINAL_DIR not available");
+        return;
+    }
+    World w;
+    base_world(w);
+    w.wave = 1;
+    build_wave_roster(w, h, -1);
+    w.wave = 3;
+    w.teammates = 9;
+    w.opponents = 6;
+    build_wave_roster(w, h, -1);
+    CHECK(w.last_ship == 6);
 }
 
 TEST_CASE("seg14:0xdd6: without a known ship the record is new, whatever the scores [DESIGN ADR 0016]") {

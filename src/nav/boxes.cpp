@@ -1,6 +1,9 @@
 // The RACE and DUEL boxes: the portable part (see boxes.h).
 #include "nav/boxes.h"
 
+#include <string>
+
+#include "base/guard.h"
 #include "settings/settings.h"
 
 namespace is::nav {
@@ -47,13 +50,17 @@ int show_command(BoxKind kind, int id) {
     return 0;
 }
 
+int value_in_list(const char* key, int value, int entries, int def) {
+    if (value >= 0 && value < entries) return value;
+    const std::string what = std::string("the value of ") + key + " lies outside its list: the default is taken";
+    base::guard_todo_site(what.c_str(), "seg6:0x2762");
+    return def;
+}
+int value_in_list(const Combo& c, int value) { return value_in_list(c.key, value, static_cast<int>(c.strings.size()), c.def); }
+
 int initial_index(const settings::IniFile* ini, const Combo& c) {
-    const int v = ini ? ini->get_int(settings::kGameSection, c.key, c.def) : c.def;
-    // CB_SETCURSEL with an index outside the list selects nothing [REF Win16 SDK CB_SETCURSEL].
-    // What Win16 GetPrivateProfileInt returns for a negative value is [OPEN]; the port reads it
-    // as negative, which selects nothing.
-    const int n = static_cast<int>(c.strings.size());
-    return v >= 0 && v < n ? v : -1;
+    // What Win16 GetPrivateProfileInt returns for a negative value is [OPEN]; the port reads it as negative.
+    return value_in_list(c, ini ? ini->get_int(settings::kGameSection, c.key, c.def) : c.def);
 }
 
 Box create_box(int id, int cw, int ext) {

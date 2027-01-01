@@ -78,7 +78,7 @@ Every other line is a stamp, a verb and its arguments. `+MS` is milliseconds aft
 | `navigate` | ACT | an act on the open Navigation window [DESIGN] |
 | `start` | | a wave of the tree's root without the Navigation window; only after the intro has measured the speed [DESIGN] |
 | `answer` | see below | the answer to a box, dialog, file picker or popup menu [DESIGN] |
-| `driver` | `keys`, `strategy` or `action`, SEED; or `off` | a [driver](#drivers) starts or stops [DESIGN] |
+| `driver` | `keys`, `strategy`, `action`, `races` or `duels`, SEED; or `off` | a [driver](#drivers) starts or stops [DESIGN] |
 | `check` | VALUE, `is`, `below` or `above`, NUMBER | the value must compare so, or the run ends [DESIGN] |
 | `note` | `"text"` (ASCII) | a line of the log [DESIGN] |
 | `end` | [`closed`] | the run ends well here: with the window open, or closed [DESIGN] |
@@ -92,6 +92,10 @@ VALUE is one of: [DESIGN]
 | `state` | the screen: 0 intro, 1 wave, 2 debriefing, 3 briefing, 4 game over, 5 high scores, 6 ambulance, 7 help, 8 Hall of Justice, 9 ending ([`src/shell/game_state.h`](../src/shell/game_state.h)) [DESIGN] |
 | `wave`, `seconds`, `score`, `credit` | the wave's number and seconds, the score, the credit in hundredths of an icon [DESIGN] |
 | `ships`, `icons` | ships of the wave alive, icons left [DESIGN] |
+| `kind` | the wave's kind: 6 a race, 7 a duel ([races.md](re/races.md)) [DESIGN] |
+| `race` | 0 outside a race, 1 before the gun, 2 while it runs, 3 over [DESIGN] |
+| `laps`, `flag`, `place` | the player's finished laps, next flag (from 0) and place as counted last [DESIGN] |
+| `opponents` | the other ships alive that have not left the wave [DESIGN] |
 | `frames` | frames the program ran [DESIGN] |
 | `playing`, `navigation` | 1 or 0: not paused; the Navigation window is open [DESIGN] |
 | `edition`, `trial-day` | what the last edition check left: the edition (-1 registered, 0 Limited, 1 the trial, 2 the 35-day form) and its day ([shell.md](re/shell.md#intro-and-title-screen), **Editions**) [DESIGN] |
@@ -218,6 +222,17 @@ tools/debug/run.sh -d work/try work/try/drive.txt
 tools/debug/run.sh tests/debug/strategy.txt
 ```
 
+The races and duels have scripts of their own. [DESIGN]
+
+| Script in `tests/debug/` | What it plays | Needs |
+|---|---|---|
+| `race.txt` | a race on the Lazy Loop from Navigation to the debriefing behind the finish | CTest plays it [DESIGN] |
+| `race-wide.txt` | a lap on a 1920 x 1080 screen at `Size` 0, which wants an INI of its own (CTest writes it) | CTest plays it [DESIGN] |
+| `race-small.txt` | a race of four ships at 640 x 480 and `Size` 2, where the original's line-up goes wrong ([ADR 0019](decisions/0019-mended-faults.md) decision 5); it wants an INI of its own (CTest writes it) | CTest plays it once [DESIGN] |
+| `speedway.txt` | the SDi Speedway alone, five laps | a [registered copy](#a-registered-copy) [DESIGN] |
+| `grand-prix.txt` | the Grand Prix with four ships, one lap | a registered copy [DESIGN] |
+| `duel.txt` | a duel in Dodge City, won and left by the gate | a registered copy [DESIGN] |
+
 ## The end of a run
 
 The program prints one result line on standard error, among its log lines, and exits with the outcome's code ([`src/debug/result.cpp`](../src/debug/result.cpp)). [DESIGN]
@@ -253,7 +268,17 @@ inspace: debug run: state 3 -> 1 at tick 21545, wave 1, kind 0, 0 s, score 0, 0 
 
 With `set invariants on` the World is checked after every frame against conditions that hold whatever the game plays, so that a fault shows at the frame that makes it. A check changes nothing and draws no number: a run with them and one without have the same state log. The list, with the original's evidence for each condition, is [`src/world/invariants.cpp`](../src/world/invariants.cpp). [DESIGN]
 
-The conditions are `pool-storage`, `pool-in-use`, `ship-count`, `pool-roles`, `link-slots`, `held-ends`, `callbacks`, `ship-systems`, `ship-heading`, `ship-mass`, `ship-indices`, `roster-size`, `play-mode`, `play-rectangle`, `positions`, `ambulance`, `counts`, `effect-count`, `smoke-count`, `order-word` and `directory`. `play-rectangle` says that the rectangle the wave's drawing is clipped to lies inside the view of the `Size` in force ([ADR 0006](decisions/0006-window-scaling.md) decision 6). Outside a wave (the wave, the ambulance's visit and the help are inside) only those hold that no wave set-up makes: `pool-storage`, `pool-in-use`, `pool-roles`, `roster-size`, `play-mode`, `ambulance` and `counts`. [DESIGN]
+The conditions are `pool-storage`, `pool-in-use`, `ship-count`, `pool-roles`, `link-slots`, `held-ends`, `callbacks`, `ship-systems`, `ship-heading`, `ship-mass`, `ship-indices`, `roster-size`, `play-mode`, `play-rectangle`, `positions`, `ambulance`, `counts`, `effect-count`, `smoke-count`, `order-word` and `directory`, and the seven of the table below, which hold in a wave alone. `play-rectangle` says that the rectangle the wave's drawing is clipped to lies inside the view of the `Size` in force ([ADR 0006](decisions/0006-window-scaling.md) decision 6). Outside a wave (the wave, the ambulance's visit and the help are inside) only those hold that no wave set-up makes: `pool-storage`, `pool-in-use`, `pool-roles`, `roster-size`, `play-mode`, `ambulance` and `counts`. [DESIGN]
+
+| Condition | What it holds |
+|---|---|
+| `player-on-screen` | the player's ship in play lies in the view's boxes, so that what stands round it moves; not before the first frame, while the view flies to another ship, or while the ambulance has the ship [DESIGN] |
+| `race-course` | in a race: the course, 1, 5 or 10 laps, a difficulty of 0 to 2, an opponents' speed of 0 to 5 and the course's counts, for a player and the demo alike [DESIGN] |
+| `race` | the race's state bytes, the countdown, the place, the flags of the finish line and of the wall pass, and the size of the passage table [DESIGN] |
+| `race-ships` | each ship's race status, flag, laps, tank, handicap and last wall hit, and the order of the line crossings of the ships that the race began with [DESIGN] |
+| `race-posts` | the course's flags and posts stand at the table's places [DESIGN] |
+| `duel-gate` | in a duel the gap of gate 0 is not below 72. It has no upper bound, as every further trigger opens the gate by another step ([races.md](re/races.md#the-duels-rules)) [DESIGN] | 
+| `first-gate` | in any wave but a duel the speed of gate 0 is 0 ([ADR 0019](decisions/0019-mended-faults.md) decision 4) [DESIGN] |
 
 The first condition that does not hold ends the run as `broken`, code 17. The detail of the result line is the breach: the condition, the record that broke it by pool and number, the word with its offset or its DGROUP address, its value, and what it may be. [DESIGN]
 
@@ -290,11 +315,12 @@ It prints `equal: N frames, M waves`, or the first place that differs with its f
 [`tools/debug/run.sh`](../tools/debug/run.sh) runs one script with the built program, in a Wine prefix under `work/wine/`, without a display. Build a Windows preset first (`mingw-x64` is the default; `-p` picks another). [DESIGN]
 
 ```
-tools/debug/run.sh [-p PRESET] [-l LABEL] [-d DIR] [-g GAME] [-w NAME] SCRIPT [SWITCH...]
+tools/debug/run.sh [-p PRESET] [-l LABEL] [-d DIR] [-g GAME [-r FILE]] [-w NAME] SCRIPT [SWITCH...]
 ```
 
 - `-d DIR` holds `INSPACE.INI` and any `GAMES`, `RETIRED` and `DEAD` directories (default: the script's directory). The tree is taken from beside the script. [DESIGN]
 - `-l LABEL` names the run's directory, `work/soak/LABEL` (default: the script's name). It is made anew and holds `script.txt`, `run.log`, `state.log`, `record.txt`, the INI and saves as the run left them, and `start/` with them as they were. [DESIGN]
+- `-r FILE` is an INI with the section `[Registration]` of a registered GAME. The run's INI has the section while the run plays, and nothing that stays of the run does. [DESIGN]
 - `-g GAME` is the game's files, `-w NAME` the prefix (default `debug`). Further words go to the program, such as `--seed 1f` or `--window --pace 4`. [DESIGN]
 - It exits with the program's code, 124 after `RUN_TIMEOUT` seconds of real time (default 3600), 2 for a line it cannot read. [DESIGN]
 
@@ -303,6 +329,16 @@ To play a run again from its record and compare: [DESIGN]
 ```
 tools/debug/run.sh -l again -d work/soak/drive/start work/soak/drive/record.txt
 python3 -I tools/debug/compare_state_logs.py work/soak/drive/state.log work/soak/again/state.log
+```
+
+A run without a display leaves two bitmaps of Wine's behind for each window it opens, so GDI handles can be counted only in a run with `--window`. [DESIGN]
+
+### A registered copy
+
+The full game's races and the duel need a registered copy ([ADR 0008](decisions/0008-registration.md)). It is made once with the install step (`inspace.exe --install`) and kept under `work/soak-reg/`, which is never tracked: `GAME/` holds the files, `registration.ini` the section `[Registration]` alone. The values stay in the INIs there and in the INI of a run while it plays. [DESIGN]
+
+```
+tools/debug/run.sh -g work/soak-reg/GAME -r work/soak-reg/registration.ini tests/debug/duel.txt
 ```
 
 ## Running on Windows
@@ -327,7 +363,7 @@ The program is a window program, so `start /wait` is what makes `cmd` wait for i
 4. In [`tests/debug_run_test.cmake`](../tests/debug_run_test.cmake), before the ends that are not good, add `play(NAME "${IS_INPUTS}/NAME.txt")`. It fails unless the run ends with 0. `play` gives the run the tests' INI and tree and no saved games. A script that needs an INI of its own has it written to `${IS_WORK}/NAME/INSPACE.INI` first, as `call-in` has. A script that hangs on its start tick gets `expect_line(NAME "PATTERN")` too, which fails when the log no longer has the line that the script is for. [DESIGN]
 5. Run `ctest --preset mingw-x64 -R debug_run`. [DESIGN]
 
-The determinism test is that same CTest entry, `debug_run` ([`tests/debug_run_test.cmake`](../tests/debug_run_test.cmake)): it plays `session.txt`, `strategy.txt` and `action.txt` of `tests/debug/` twice each and then the first run's record, and the three state logs must be equal. It also reads the two drivers' logs with the soak's own reader, plays the scripts that each pin one fault and the one of the trial's day (`trial.txt`, by its own setting and under `--trial-day`), and checks the outcomes that are not good, `fatal` aside, with their exit codes. It is skipped without the game's files, and it covers only what those scripts reach. [DESIGN]
+The determinism test is that same CTest entry, `debug_run` ([`tests/debug_run_test.cmake`](../tests/debug_run_test.cmake)): it plays `session.txt`, `strategy.txt`, `action.txt` and `race.txt` of `tests/debug/` twice each and then the first run's record, and each script's three state logs must be equal. `race.txt`'s log must also show the race finished in first place. It also reads the logs of `strategy` and `action` with the soak's own reader, plays `race-wide.txt` and `race-small.txt`, plays the scripts that each pin one fault and the one of the trial's day (`trial.txt`, by its own setting and under `--trial-day`), and checks the outcomes that are not good, `fatal` aside, with their exit codes. It is skipped without the game's files, and it covers only what those scripts reach. The scripts that need a registered copy are not CTest's; the [soak](#the-soak) plays them. [DESIGN]
 
 ## Drivers
 
@@ -342,10 +378,16 @@ A driver is a player without hands: after each step of the program it gets a `St
 | `keys` | random keys in a wave, and the least that leads to the next one in between ([`key_driver.h`](../src/debug/key_driver.h)) [DESIGN] |
 | `strategy` | whole games in Command mode ([`game_driver.h`](../src/debug/game_driver.h), [`strategy_wave.h`](../src/debug/strategy_wave.h)) [DESIGN] |
 | `action` | whole games by the ship's own controls, or by the joystick when the INI's `JoyStick` is 1 ([`action_wave.h`](../src/debug/action_wave.h)) [DESIGN] |
+| `races` | whole games that look for races, by the ship's own controls [DESIGN] |
+| `duels` | whole games that look for duels, in Command mode [DESIGN] |
 
-`strategy` and `action` go from the intro through New Game, Navigation, the briefing and up to 26 waves to the end of the game, and into the next one: [DESIGN]
+`strategy`, `action`, `races` and `duels` go from the intro through New Game, Navigation, the briefing and up to 26 waves to the end of the game, and into the next one: [DESIGN]
 
-- **A wave has a plan,** drawn when it begins and noted in the log. `strategy` gives orders with the letter keys: it captures, attacks ships, icons and guns, calls the ambulance, grants requests, and leaves by the gate, now and then by self-destruction. `action` flies to one aim after another, shoots, changes weapons and flies out by a gate. A race and Demon's Gate, which know no Command mode, are flown by hand. A game that lasts as long as the driver wants is dropped by Esc. [DESIGN]
+- **A wave has a plan,** drawn when it begins and noted in the log. `strategy` gives orders with the letter keys: it captures, attacks ships, icons and guns, calls the ambulance, grants requests, and leaves by the gate, now and then by self-destruction. `action` flies to one aim after another, shoots, changes weapons and flies out by a gate. Demon's Gate, which knows no Command mode, is flown by hand, and races and duels go as below. A game that lasts as long as the driver wants is dropped by Esc. [DESIGN]
+- **Navigation.** `races` and `duels` choose a race or a duel four times in five when the list has one. For a race or a duel every driver of whole games makes the choices of the box; one time in four the box stays as the INI has it. [DESIGN]
+- **A race** is flown by every driver with the ship's own controls ([`race_wave.h`](../src/debug/race_wave.h)): the driver waits for the gun, rounds the flags, takes a tank when fuel is low, crosses the line and leaves by the gate. Now and then it ends the race by Esc or by the ship's own end; behind its finish it waits for the others, crosses again, presses Esc or takes the exit box. [DESIGN]
+- **A duel** is fought until no opponent is left, then the ship leaves by the gate ([`duel_wave.h`](../src/debug/duel_wave.h)). `strategy` and `duels` mostly fight with orders in Command mode (without F12 leading there, by hand), `action` and `races` by hand. Now and then the ship leaves before the gate shuts, by Esc or by its own end. [DESIGN]
+- **Each race and duel has its time:** 120 s to the gun, 90 s from flag to flag, 60 s and 130 s a lap for the race, 140 s for the others and 60 s to the gate; 420 s for a duel, 30 s of it without an opponent, and 60 s to its gate. What takes longer is left by the exit box with a note such as `race: stopped: no gun in 120 s`. [DESIGN]
 - **Beside the plan** come the displays, orders to other ships and defenders, the menus' commands, the size of the picture, the speed, the options, a window minimised and restored. The menu's commands are sent whether or not the menu greys the item, so a fault met behind one is a player's only if the item can be chosen there. [DESIGN]
 - **The dialogs are the script's part.** [`tests/debug/strategy.txt`](../tests/debug/strategy.txt) and [`action.txt`](../tests/debug/action.txt) hold the answers that the drivers' ways need. Without `answer box command-mode-f12 always with yes` the least answer keeps the game in Action mode, and `strategy` only leaves its waves. [DESIGN]
 - **Every screen has a patience,** from one minute to four. A screen, a wave or a Navigation window that does not end by then, or a wave whose seconds stand still for a minute, makes the driver give up: a note `driver: no way out of state 6 after 180 s`, and a check that cannot hold, so the run ends as `check-failed`. The record holds both and ends the same way. [DESIGN]
@@ -360,6 +402,12 @@ A soak of an hour, eight runs at a time: [DESIGN]
 
 ```
 tools/debug/soak.py first
+```
+
+With a [registered copy](#a-registered-copy) and its scripts: [DESIGN]
+
+```
+tools/debug/soak.py full --game work/soak-reg/GAME --registration work/soak-reg/registration.ini --scripts speedway,grand-prix,duel
 ```
 
 A night, to half past six, fourteen at a time: [DESIGN]
@@ -378,12 +426,15 @@ It needs the preset built, the game's files, and MinGW's `i686` compiler for the
 | `--presets LIST`, `--program PATH` | the builds that play, with commas between, or a program of another place [DESIGN] |
 | `--trees LIST` | some of the trees (default all) [DESIGN] |
 | `--seed S` | the same seed, with the same settings, plans the same runs (default from the clock) [DESIGN] |
-| `--keys PERCENT` | the share of the driver `keys` (default 15); of the rest, a third is `action` [DESIGN] |
+| `--keys PERCENT` | the share of the driver `keys` among all runs (default 15) [DESIGN] |
+| `--races PERCENT`, `--duels PERCENT` | of the runs that play whole games, the share of the drivers `races` and `duels` (default 10 each, together at most 100); 35 % of what is left are `action`, the rest `strategy` [DESIGN] |
+| `--scripts LIST` | scripts of `tests/debug/`, by name without `.txt`, that the first round plays as they stand [DESIGN] |
 | `--checks FILE` | script lines for every run after its driver starts [DESIGN] |
 | `--silence SECONDS` | a run whose log and record do not grow for so long hangs (default 300) [DESIGN] |
 | `--timeout SECONDS` | and so does one of so much real time (default 3600) [DESIGN] |
 | `--floor GB` | no run starts with less of the disk free (default 20); at half of it the runs in play are stopped [DESIGN] |
 | `--game DIR`, `--prefix NAME`, `--work DIR` | the game's files, the Wine prefix under `work/wine/` (default `soak`), another place than `work/` [DESIGN] |
+| `--registration FILE` | an INI under `work/` with the section `[Registration]` of a registered `--game`, which must be given. Every run's INI has the section while it runs. Nothing that the soak keeps or prints has a value of it of three digits or more, or the name of the copy's owner ([`tools/debug/soak_registration.py`](../tools/debug/soak_registration.py)). A first round that does not play the registered edition ends the soak [DESIGN] |
 
 The exit code is 0 when every run ended well, 1 when some did not, 2 when the soak could not run or was broken off by its set-up, 130 after Ctrl+C. [DESIGN]
 
@@ -393,9 +444,11 @@ Two soaks at a time need two names and two prefixes. When the time is over no ru
 
 Each run is drawn from the soak's seed and its own number ([`tools/debug/soak_plan.py`](../tools/debug/soak_plan.py)): the driver with its seed, the date, the screen's size, the INI (among it `Size`, `Detail`, `Complex`, the frame rate, the sound, the joystick, a window in place of the full screen), saved games of made-up pilots, and the answers to the dialogs. A quarter of the runs that play whole games close the program at their end as a player does. [DESIGN]
 
+The INI also has the choices of the two boxes (`Racers`, `RaceDiff`, `RaceLaps`, `RaceOpp`, `Duelers`, `DuelDiff`, `DuelOpp`), now and then one outside its list, and in one run of ten each `Path` is the tree's root or every directory, which makes a race in a directory ([races.md](re/races.md#the-generators-race-in-an-ordinary-directory)). Without a registered copy a fifth of the runs take a day of the trial or shortly behind it (days 1 to 18), and every run of `duels` one of days 1 to 14; the trial has every race and the duel, the Limited edition behind it does not ([ADR 0008](decisions/0008-registration.md)). No tree can hold a race's or a duel's row, as the program lists directories by their short names. [DESIGN]
+
 The trees are made by [`tools/debug/make_trees.py`](../tools/debug/make_trees.py) into `work/soak-trees/`: `small` (the tests' tree), `basic`, `wide`, `deep`, `crowd` (600 programs in one directory; its runs take several times as long), `vast` (588 directories) and `odd` (broken programs, names that are not ASCII). [DESIGN]
 
-The first round is one run of six minutes of game time for each program and tree. When one of them is refused or reaches no wave, the set-up is wrong: the soak is broken off, and that run is kept. [DESIGN]
+The first round is one run of six minutes of game time for each program and tree, and each script of `--scripts` with each program. When one of them is refused or reaches no wave, the set-up is wrong: the soak is broken off, and that run is kept. [DESIGN]
 
 A run that ends well leaves its line in the summary and nothing else. Those of the first round and one in fifty of the others are played again from their records before that, and must be the same run: the same frames, waves, icons, log lines and questions. [DESIGN]
 
@@ -417,6 +470,7 @@ The report, `summary.json` and `plan.json` name no directory of the machine and 
 - **The headline** says `no failure`, or how many kinds there are. `broken off` means that the set-up failed, and `did not play` that no run ended: both say why. [DESIGN]
 - **Failures** are grouped by signature, which is the same text for runs that ended the same way. Each group has an example with its command, the runs in it, and how many of those that were played again ended the same. One that never does is no run of its inputs alone, and that is the first thing to look into. [DESIGN]
 - **Unported paths** and **guards that fired** are the log's `unimplemented:` lines, with the number of runs that had each: features that play reaches and the port lacks, and [ADR 0016](decisions/0016-undefined-reads.md) guards. Neither is a failure. [DESIGN]
+- **Races and duels** is a table by course and by number of opponents: entered, finished (a duel won counts), left (by the gate or the exit box before the finish), died and given up (the driver's time was over), with the reasons for giving up. The driver `keys` does not tell how its races and duels ended. [DESIGN]
 - **Coverage** has the screens, the kinds of wave, and what the runs aim at and did not reach. A path that is missing there has not been tested, whatever the headline says. [DESIGN]
 
 | Signature | Meaning |
@@ -450,4 +504,4 @@ tools/debug/run.sh -d work/soak/night/run-0118/start work/soak/night/run-0118/re
 
 A change of the game's rules changes the play, and the record's keys then no longer fit: a record that ends as `unanswered` or `check-failed` after a fix proves nothing. `script.txt` in place of `record.txt` plays the run with its driver. From there on it is [a regression test](#a-fault-as-a-regression-test). [DESIGN]
 
-What the soak does not see: the picture and the sound, handles that are not released (Wine does not tell their number), and whatever the game's edition locks. [DESIGN]
+What the soak does not see: the picture and the sound, handles that are not released (Wine does not tell their number), and, without a registered copy, what the edition locks outside the trial's days. [DESIGN]

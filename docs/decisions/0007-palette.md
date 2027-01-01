@@ -1,6 +1,6 @@
 # ADR 0007: Palette
 
-- **Status:** Accepted (the Consequences lines on solid colours and on text on 2026-11-08); the Consequences lines on the checkerboard shadows, the fades, plain RGB greys and palette command 6 on 2026-11-09). The 256-colour model is kept because it is the mode in which the original shows every effect; the user recalls the true-colour original dropping parts of the ambulance scenes, the thrust flame among them. The colour fidelity it costs is M10's ([PLAN.md](../PLAN.md), M10). The exception of decision 5 for a closed box or dialog is Proposed (2026-12-31). [DESIGN]
+- **Status:** Accepted (the Consequences lines on solid colours and on text on 2026-11-08); the Consequences lines on the checkerboard shadows, the fades, plain RGB greys and palette command 6 on 2026-11-09). The 256-colour model is kept because it is the mode in which the original shows every effect; the user recalls the true-colour original dropping parts of the ambulance scenes, the thrust flame among them. The colour fidelity it costs is M10's ([PLAN.md](../PLAN.md), M10). The exception of decision 5 for a closed box or dialog accepted by the user on 2027-01-01. [DESIGN]
 - **Scope:** how the port reproduces the original's 256-colour palette, its animation and fades, on displays that have no hardware palette. [DESIGN]
 
 ## Context

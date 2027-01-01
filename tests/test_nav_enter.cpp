@@ -184,15 +184,15 @@ TEST_CASE("nav enter: a race from the boxes") {
     CHECK(decode(r.handover).course == 2);
     CHECK(decode(r.handover).opponents == 0);
 
-    // SDi Speedway, 4 ships; a laps index outside 0-2 leaves DGROUP:0x9ea0.
+    // SDi Speedway, 4 ships.
     in.boxes.racers = 3;
-    in.boxes.race_laps = -1;
+    in.boxes.race_laps = 0;
     y.st.handover.race = 0;  // seg6:0x37ca's clear on the next opening
     r = y.enter("D:\\SDi Speedway - RACE\\", in);
     REQUIRE(r.accepted);
     CHECK(r.handover.race == 4 + 4);
-    CHECK(r.handover.laps == 10);
-    CHECK(r.ini_writes.back() == std::pair<std::string, int>{"RaceLaps", -1});
+    CHECK(r.handover.laps == 1);
+    CHECK(r.ini_writes.back() == std::pair<std::string, int>{"RaceLaps", 0});
     CHECK(decode(r.handover).opponents == 3);
     CHECK(decode(r.handover).course == 1);
 }
@@ -299,7 +299,9 @@ TEST_CASE("nav enter: the DEMO keys") {
     CHECK(laps(1, 0, 0) == 1);
     CHECK(laps(2, 0, 0) == 5);
     CHECK(laps(3, 0, 0) == 10);
-    CHECK(laps(4, 0, 7) == 7);  // unchanged
+    // Outside 0 ... 3 the draw of the default, 0 [DESIGN ADR 0019 decision 3].
+    CHECK(laps(4, 7, 10) == 5);
+    CHECK(laps(-1, 12, 1) == 10);
 
     // Without DGROUP:0x8e5e a PLAY race uses the boxes.
     World p;
@@ -320,12 +322,59 @@ TEST_CASE("nav enter: the DEMO keys") {
     CHECK(r.ini_writes.empty());
 }
 
-TEST_CASE("nav enter: CB_ERR in the racers box gives DGROUP:0x94e = 0 + 4i") {
-    World x;
+TEST_CASE("nav enter: a race or duel value of the INI outside its list is the box's default [DESIGN ADR 0019 decision 3]") {
+    // The window selects its boxes from the INI; Enter reads them, hands the values over and writes them back.
+    for (const Combo& c : combos()) {
+        const int rows = static_cast<int>(c.strings.size());
+        for (const int value : {-32768, -1, rows, 32767}) {
+            CAPTURE(std::string(c.key));
+            CAPTURE(value);
+            World x;
+            x.ini.set_int(is::settings::kGameSection, c.key, value);
+            EnterInputs in = player(-1);
+            in.boxes = initial_values(&x.ini);
+            const bool race = c.box == BoxKind::kRace;
+            const Handover h = x.enter(race ? "D:\\Grand Prix - RACE\\" : "D:\\Dodge City - DUEL\\", in).handover;
+            CHECK(h.race == (race ? 2 + 8 : 0));  // two ships on the third course
+            CHECK(h.duel == (race ? 0 : 2));      // one opponent
+            CHECK(h.difficulty == 0);
+            CHECK(h.opponent == 2);
+            CHECK(h.laps == (race ? 5 : 0));
+            CHECK(x.ini.get_int(is::settings::kGameSection, c.key, -9) == c.def);
+        }
+    }
+    // A box without a selection gives the same.
+    World y;
     EnterInputs in = player(-1);
-    in.boxes.racers = -1;
-    EnterResult r = x.enter("D:\\Grand Prix - RACE\\", in);
-    REQUIRE(r.accepted);
-    CHECK(r.handover.race == 8);
-    CHECK(r.ini_writes.front() == std::pair<std::string, int>{"Racers", -1});
+    in.boxes = {-1, -1, -1, -1, -1, -1, -1};
+    CHECK(y.enter("D:\\Grand Prix - RACE\\", in).handover.race == 10);
+    CHECK(y.st.handover.laps == 5);
+    World z;
+    CHECK(z.enter("D:\\Dodge City - DUEL\\", in).handover.duel == 2);
+    CHECK(z.st.handover.opponent == 2);
+}
+
+TEST_CASE("nav enter: a DEMO key outside its list is its default [DESIGN ADR 0019 decision 3]") {
+    EnterInputs in = demo();
+    in.command_line = in.demo = true;
+    for (const int value : {-1, 4, 32767}) {
+        CAPTURE(value);
+        World x;
+        for (const char* const key : {"DRacers", "DDiff", "DLaps", "DuelDiff"}) x.ini.set_int(is::settings::kGameSection, key, value);
+        x.rand_value = 7;  // 7 % 7 = 0: 5 laps
+        EnterResult r = x.enter("D:\\Lazy Loop - RACE\\", in);
+        REQUIRE(r.accepted);
+        CHECK(r.handover.race == 1);  // alone
+        CHECK(r.handover.difficulty == 0);
+        CHECK(r.handover.laps == 5);
+        CHECK(x.rand_calls == 1);
+        World y;
+        y.ini.set_int(is::settings::kGameSection, "DuelDiff", value);
+        r = y.enter("D:\\Dodge City - DUEL\\", in);
+        REQUIRE(r.accepted);
+        CHECK(r.handover.difficulty == 0);
+    }
+    World w;
+    w.ini.set_int(is::settings::kGameSection, "DDiff", 3);  // one past the last
+    CHECK(w.enter("D:\\Lazy Loop - RACE\\", in).handover.difficulty == 0);
 }

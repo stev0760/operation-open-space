@@ -66,9 +66,9 @@ void UpdateHost::race_pilot(int ship, int full) {
     if (!frame_ctx) return;
     if (World* w = frame_world(frame_ctx->flight.pools)) ::is::world::race_pilot(*frame_ctx, *w, ship, full != 0);
 }
-void UpdateHost::race_line_up(int ship) {
+void UpdateHost::race_line_up(int ship, std::int16_t from_y) {
     if (!frame_ctx) return;
-    if (World* w = frame_world(frame_ctx->flight.pools)) line_up_ship(*frame_ctx, *w, ship);
+    if (World* w = frame_world(frame_ctx->flight.pools)) line_up_ship(*frame_ctx, *w, ship, from_y);
 }
 
 World* UpdateHost::frame_world(Pools& pools) {
@@ -762,7 +762,7 @@ void ship_entry(UpdateCtx& c) {
     WaveGlobals& g = c.flight.g;
     FrameGlobals& f = c.f;
     Pools& pools = c.flight.pools;
-    if (c.flight.ship_obj(g.player).state == 100) c.host.player_sprite();  // [BYTES seg7:0x1d24]
+    if (c.flight.ship_obj(g.player).state == kStateOffWorld) c.host.player_sprite();  // [BYTES seg7:0x1d24]
     for (int i = 0; i <= g.last_ship && i < kShipCount; ++i) {
         ShipRecord& si = c.flight.ships[static_cast<std::size_t>(i)];
         if (!(si.entry_time.get() < g.now)) continue;  // [BYTES seg7:0x1efe-0x1f16]
@@ -771,13 +771,13 @@ void ship_entry(UpdateCtx& c) {
         // store falls through out of the j loop [BYTES seg7:0x1d4c seg7:0x1d57
         // seg7:0x1d70 seg7:0x1d78].
         for (int j = i + 1; j <= g.last_ship && j < kShipCount; ++j) {
-            if (c.flight.ship_obj(i).state == 100 && c.flight.ship_obj(j).state == 100) {
+            if (c.flight.ship_obj(i).state == kStateOffWorld && c.flight.ship_obj(j).state == kStateOffWorld) {
                 c.flight.ships[static_cast<std::size_t>(j)].entry_time.set(g.now + 5000u);
                 break;
             }
         }
         ObjectRecord& o = c.flight.ship_obj(i);
-        if (o.state != 100) continue;                          // [BYTES seg7:0x1d80]
+        if (o.state != kStateOffWorld) continue;                          // [BYTES seg7:0x1d80]
         if (kind == 7 && ship_sb(si, pw::kClass) == 1) continue;  // byte +0x5e [BYTES seg7:0x1d89-0x1d99]
         std::int16_t gate = g.gates != 0 ? imod16(static_cast<std::int16_t>(c.flight.rng.rand()), g.gates) : 0;
         if (i == g.player) gate = 0;  // [BYTES seg7:0x1daa-0x1db2]
@@ -813,7 +813,7 @@ void ship_entry(UpdateCtx& c) {
         c.host.ship_entered(i);                 // seg12:0x2556(14, i), seg7:0x13b2(2, 14, i)
         f.entry_pending = 0;                    // [BYTES seg7:0x1e85-0x1eb9]
         for (int j = 0; j <= g.last_ship && j < kShipCount; ++j)
-            if (c.flight.ship_obj(j).state == 100 && c.flight.ships[static_cast<std::size_t>(j)].alive != 0)
+            if (c.flight.ship_obj(j).state == kStateOffWorld && c.flight.ships[static_cast<std::size_t>(j)].alive != 0)
                 f.entry_pending = 1;
         if (f.entry_pending == 0 && g.wave_kind == kDuelWave) {  // [BYTES seg7:0x1ebb-0x1ec9]
             // DGROUP:0x668a is gate 0's speed word World::gate[0].speed, its one copy.

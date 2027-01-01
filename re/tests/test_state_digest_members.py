@@ -34,6 +34,7 @@ LEFT_OUT = {
         "brushes_made": "with brushes",
     },
     "TetherState": {"pens": "ids of the drawing side"},
+    "RaceState": {"timed": "a ship's finish alone sets it, and that changes `start` too"},
     "ShotState": {"scratch_": "what the accessor gives out for a slot outside the table"},
     "DefenderTable": {"scratch_": "what at() gives out for an entry outside the table"},
     "CollideGlobals": {"pool5_scratch": "what a guard gives out"},

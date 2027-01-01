@@ -72,12 +72,14 @@ struct ShipPosting {
     }
 };
 
-// Each ship whose race has ended posts its best lap, and after 5 or 10 laps its time for the race, as a time of any ship
-// and, the player's ship in a player's game, as a human's [BYTES seg9:0x28d1-0x299f seg9:0x75a0-0x7698].
+// Each ship whose race has ended posts its best lap, and one that has finished the race its time for 5 or 10 laps, as a
+// time of any ship and, the player's ship in a player's game, as a human's [BYTES seg9:0x28d1-0x299f
+// seg9:0x75a0-0x7698].
 //
-// A fault of the original, kept until the user decides on it: a ship that the race's end stopped (kRaceStopped) posts
-// too, and its word RaceState::start still holds the frame of the gun. That number, a few hundred, beats every true time
-// and stands as the course's record from then on [BYTES seg9:0x28d9-0x290d seg9:0x75b5-0x75ea] [ORACLE race-0002].
+// In the original a ship that the race's end stopped short of its finish posts a time as well, and its word
+// RaceState::start still holds the frame of the gun. That number, a few hundred, beat every true time and stood as the
+// course's record from then on [BYTES seg9:0x28d9-0x290d seg9:0x75b5-0x75ea] [ORACLE race-0002]. The port posts its best
+// lap alone, which is a true one [DESIGN ADR 0019 decision 1].
 void post_ships(const World& w, const RaceRecordFiles& files, int category, int last, Table& table) {
     for (int i = 0; i <= last && ship_ok(i); ++i) {
         const std::size_t ship = static_cast<std::size_t>(i);
@@ -86,7 +88,7 @@ void post_ships(const World& w, const RaceRecordFiles& files, int category, int 
         // seg17:0x8e60, the pilot's name, for the human; "----" (DGROUP:0xfe3) for the computer's ships.
         const ShipPosting posting{table, design_name(w, i),
                                   human ? ship_pilot_name(w, w.ships[ship], i, files.officer).text : "----", human};
-        if (category > 0) posting.post(category, w.race.start[ship]);
+        if (category > 0 && w.race.timed[ship]) posting.post(category, w.race.start[ship]);
         posting.post(fmt::kRaceBestLap, w.race.best_lap[ship]);
     }
 }
@@ -102,8 +104,8 @@ RaceRecordFiles::Read first_found(RaceRecordFiles::Read first, RaceRecordFiles::
 
 int last_racer(const World& w) { return imod16(sub16(w.handover.race, 1), 4); }
 
-// Another length, which an INI `DLaps` above 3 gives the first race of a session, leaves the local unwritten in the
-// original; it reads 0, so the race posts its best laps alone [DESIGN ADR 0016 decision 1] [BYTES seg9:0x720e].
+// Another length leaves the local unwritten in the original; it reads 0, so the race posts its best laps alone [DESIGN ADR
+// 0016 decision 1] [BYTES seg9:0x720e]. Enter and the generator give none (nav/boxes.h value_in_list).
 int race_category(int laps) {
     switch (laps) {
     case 1: return fmt::kRaceBestLap;

@@ -396,6 +396,31 @@ TEST_CASE("world setup: the briefing entry places once and the wave start follow
     CHECK(r.w.pools.rec(kPoolShips, r.w.player).state != 0);
 }
 
+TEST_CASE("world setup: a wave begins with its first gate at rest, whatever the wave before left there [BYTES seg9:0x14e9 seg9:0x1500] [DESIGN ADR 0019 decision 4]") {
+    int several = 0;  // waves with a second gate, whose speed is its own
+    for (const std::int16_t left_there : {std::int16_t{-1}, std::int16_t{1}, std::int16_t{0}})
+        for (std::uint16_t seed = 1; seed <= 20; ++seed) {
+            CAPTURE(left_there);
+            CAPTURE(seed);
+            Rig r;
+            state1_load(r.w, r.host);
+            new_game(r.w);
+            r.w.wave = 9;
+            r.w.gate[0].speed = left_there;
+            r.rng.srand(seed);
+            enter_briefing(r.w, r.host);
+            REQUIRE(r.w.kind != kDuelWave);
+            CHECK(r.w.gate[0].speed == 0);
+            if (r.w.gates > 1) {
+                ++several;
+                CHECK(r.w.gate[1].speed == 1);
+            }
+            start_wave(r.w, r.host);
+            CHECK(r.w.gate[0].speed == 0);
+        }
+    CHECK(several > 0);
+}
+
 TEST_CASE("world setup: the chance block needs an edition other than 0 and 3") {
     // world.md "Ships at wave start", "Chance block" [BYTES seg9:0x6126
     // seg9:0x612c]: score level 5, kind 0, six waves since DGROUP:0x93ac, no weapons: chance

@@ -135,8 +135,8 @@ struct Verdict {
     bool good = false;
 };
 Verdict duel_verdict(const DebriefDuel& d) {
-    // A duel without an opponent, which an INI `Duelers` outside 0 ... 2 gives, divides by 0 there: the damage stays as
-    // it is [DESIGN ADR 0016 decision 4] [BYTES seg9:0x7e5e].
+    // A duel without an opponent divides by 0 in the original: the damage stays as it is [DESIGN ADR 0016 decision 4] [BYTES
+    // seg9:0x7e5e]. Enter hands none over (nav/boxes.h value_in_list).
     if (d.opponents == 0) base::guard_todo_site("a duel without opponents: the damage is not divided", "seg9:0x7e5e");
     const std::int32_t each = d.opponents == 0 ? d.damage : div32(d.damage, d.opponents);
     const std::int32_t taken = d.damage_taken;

@@ -87,7 +87,7 @@ void step_ship(RaceWorld& r, int i, const Words& before, const Words& now) {
     if (is_now >= 0 && !passed) r.w.ship(i).checkpoint = static_cast<std::uint8_t>(is_now);
 }
 
-void compare_ship(const RaceWorld& r, int i, const Words& now) {
+void compare_ship(const RaceWorld& r, int i, const Words& now, int gun) {
     const std::size_t k = static_cast<std::size_t>(i);
     const RaceState& s = r.w.race;
     const ShipRecord& ship = r.w.ships[k];
@@ -96,6 +96,7 @@ void compare_ship(const RaceWorld& r, int i, const Words& now) {
     CHECK(static_cast<std::int8_t>(ship.checkpoint) == now.at("cp"));
     if (i == 0 || status == kRacing) CHECK(ship.laps == now.at("lap"));
     CHECK(static_cast<int>(s.start[k]) == now.at("t"));
+    CHECK(s.timed[k] == (now.at("t") != gun));  // a time in place of the gun's frame, behind Esc too
     CHECK(static_cast<int>(s.crossing[k]) == now.at("ls"));
     CHECK(static_cast<int>(s.crossing_before[k]) == now.at("pl"));
     CHECK(static_cast<int>(s.best_lap[k]) == now.at("best"));
@@ -120,12 +121,14 @@ Counts replay(const char* run, int course, bool places) {
     INFO(std::string(run));
     std::vector<Words> before;
     std::unique_ptr<RaceWorld> r;
+    int gun = 0;
     for (const Watched& now : read_watch(dir / "race.txt")) {
         CAPTURE(now.frame);
         const int ships = static_cast<int>(now.ships.size());
         if (!r) {
             if (ships == 0 || now.ships[0].at("t") == 0) continue;  // the gun is still to come
             r = std::make_unique<RaceWorld>(course, ships, now.race.at("laps"));
+            gun = now.ships[0].at("t");
             r->w.race.opponent = static_cast<std::int16_t>(now.race.at("ropp"));
             for (const auto& ship : now.ships) {
                 const std::size_t k = static_cast<std::size_t>(&ship - now.ships.data());
@@ -148,7 +151,7 @@ Counts replay(const char* run, int course, bool places) {
         for (int i = 0; i < ships; ++i) {
             CAPTURE(i);
             const std::size_t k = static_cast<std::size_t>(i);
-            compare_ship(*r, i, now.ships[k]);
+            compare_ship(*r, i, now.ships[k], gun);
             r->w.race.flag_distance[k] = static_cast<std::int16_t>(now.ships[k].at("e48"));
         }
         CHECK(r->w.race.phase == now.race.at("eb5"));

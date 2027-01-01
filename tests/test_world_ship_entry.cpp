@@ -10,10 +10,14 @@
 #include <vector>
 
 #include "doctest.h"
+#include "roster_fakes.h"
+#include "same_record.h"
 #include "shell/rng.h"
 #include "world/callin.h"
 #include "world/pilot.h"
 #include "world/player_sheet.h"
+#include "world/roster_build.h"
+#include "world/setup.h"
 #include "world/ship_entry.h"
 #include "world/update.h"
 #include "world/world.h"
@@ -414,6 +418,112 @@ TEST_CASE("call-in: kind 4 enters an off-world teammate of the requester, and it
     h.log.clear();
     call_in(w, h, 1, kCallInHelp, 0x6a, &due);
     CHECK(logged(h, "music 7 0"));
+}
+
+TEST_CASE("call-in: a Knight called into a wave of seven ships comes as the eighth [BYTES seg14:0x6b4-0x6b8 seg13:0xb46c-0xb644] [DESIGN ADR 0019 decision 2]") {
+    is::test::FakeHost builder;
+    if (!is::test::load_master(builder)) {
+        MESSAGE("skipped: IS_ORIGINAL_DIR not available");
+        return;
+    }
+    // The player, a KNIGHT, and six PREDATORS; the last one is hurt, short of fuel, far from every gate, and on a rope that
+    // the player has thrown.
+    World w;
+    ship_setup_minimal(w);
+    w.gates = 1;
+    w.gate[0].width = 1200;
+    w.pools.rec(kPoolGatePosts, 0).x = 1000;
+    w.pools.rec(kPoolGatePosts, 0).y = 2000;
+    w.player_game = w.plus = 1;
+    w.budget = 1000;
+    w.warrant = -1;
+    w.wave = 1;
+    build_wave_roster(w, builder, -1);
+    w.wave = 3;
+    set_design_team(w, w.ship(0).design_index, 4);
+    w.roster[0].team = 4;
+    for (int k = 1; k < 7; ++k) build_wave_roster(w, builder, 1);
+    REQUIRE(w.last_ship == 6);
+    w.detail = 3;
+    for (int i = 0; i < 7; ++i) w.ship(i).called_for = -1;
+    ShipRecord& last = w.ship(6);
+    last.engine_health = 31;
+    last.fuel = 77;
+    last.weapon_count[1] = 3;
+    ObjectRecord& object = w.ship_object(6);
+    object.x = 20000;
+    object.y = 9000;
+    object.damage = 90;
+    object.owner_pool = kPoolShips;
+    object.owner_rec = 0;
+    w.links[0].pool_a = kPoolShips;
+    w.links[0].rec_a = 6;
+    w.links[0].pool_b = kPoolShips;
+    w.links[0].rec_b = 0;
+    const ShipRecord ship_before = last;
+    const ObjectRecord object_before = object;
+    const LinkSlot rope_before = w.links[0];
+
+    TestHost h;
+    h.w = &w;
+    h.r.set_state(1234);
+    h.on_build = [&](int mode) { build_wave_roster(w, builder, mode); };
+    std::uint32_t due = 0;
+    CHECK(call_in(w, h, 0, kCallInHelp, 0x6a, &due) != 0);
+    REQUIRE(w.last_ship == 7);
+    CHECK(is::test::same_record(w.ship(6), ship_before));
+    CHECK(is::test::same_record(w.ship_object(6), object_before));
+    CHECK(is::test::same_record(w.links[0], rope_before));
+    const ShipRecord& knight = w.ship(7);
+    CHECK(design_team(w, knight.design_index) == 4);
+    CHECK(knight.alive == 1);
+    CHECK(knight.called_for == 0);
+    CHECK(knight.order == 1);
+    CHECK(knight.order_by == 7);  // its own number
+    CHECK(w.ship_object(7).state == 0);
+    CHECK(w.ship_object(7).y == post_y(w, 0));
+    CHECK(w.ship_object(7).owner_pool == -1);
+    CHECK(h.called == 1);
+    CHECK(logged(h, "entered 7"));
+    CHECK(logged(h, "message 0 14 7 104"));
+    CHECK(logged(h, "music 8 0"));
+}
+
+TEST_CASE("call-in: into eight ships none comes, and nothing of the call is heard, drawn or counted [DESIGN ADR 0019 decision 2]") {
+    World w;
+    two_ship_wave(w);
+    w.last_ship = 7;
+    w.detail = 5;  // with 3 and less the number of ships refuses the call [BYTES seg13:0xaeae-0xaeb8]
+    w.budget_spent = 40;
+    w.design_ratings[0].team = 4;
+    TestHost h;
+    h.w = &w;
+    h.r.set_state(1234);
+    std::array<ShipRecord, kShipCount> ships = w.ships;
+    std::vector<ObjectRecord> objects;
+    for (int i = 0; i < kShipCount; ++i) objects.push_back(w.ship_object(i));
+    for (const int kind : {kCallInHelp, kCallInPirates, kCallInInterceptor, kCallInTerminator, kCallInPatrol}) {
+        CAPTURE(kind);
+        std::uint32_t due = 55;
+        CHECK(call_in(w, h, 0, kind, 0x6a, &due) == 0);
+        CHECK(due == 55u);
+        CHECK(h.log.empty());
+        CHECK(h.r.state() == 1234u);
+        CHECK(h.called == 0);
+        CHECK(h.frame_set == 0u);
+        CHECK(w.budget_spent == 40);
+        CHECK(w.last_ship == 7);
+        for (int i = 0; i < kShipCount; ++i) {
+            CHECK(is::test::same_record(w.ships[static_cast<std::size_t>(i)], ships[static_cast<std::size_t>(i)]));
+            CHECK(is::test::same_record(w.ship_object(i), objects[static_cast<std::size_t>(i)]));
+        }
+    }
+    // A builder that makes no ship leaves the wave's last one alone as well.
+    w.last_ship = 3;
+    CHECK(call_in_request(w, h, 0, kCallInPatrol, -1) == 0);
+    CHECK(is::test::same_record(w.ships[3], ships[3]));
+    CHECK(h.called == 0);
+    CHECK(w.budget_spent == 40);
 }
 
 TEST_CASE("call-in: the music track of seg13:0xadbe by kind") {

@@ -464,7 +464,7 @@ void park_off_world(World& w, SetupHost& h, int i, ObjectRecord& s) {
         s.y = c.y;
         if (h.recentre) h.recentre(w);  // seg8:0x0
     }
-    s.state = 100;
+    s.state = kStateOffWorld;
     s.vx = 0;
     s.vy = -30;
 }

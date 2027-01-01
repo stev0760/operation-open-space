@@ -92,6 +92,9 @@ struct RaceState {
 
     // ---- each ship's times, in frames (DGROUP:0x1e68)
     std::array<std::uint32_t, kShipCount> start{};     // DGROUP:0x9e60 + 4i: the gun's frame; from the ship's finish on its time
+    // Whether `start` is the ship's time: from its finish until the next gun. Esc takes the mark of its finish from a ship
+    // (race.h end_race_by_key) and leaves it its time, and the original has no other word for it [DESIGN ADR 0019 decision 1].
+    std::array<bool, kShipCount> timed{};
     std::array<std::uint32_t, kShipCount> crossing{};  // DGROUP:0x9e70 + 4i: its last crossing of the line, the gun before the first
     std::array<std::uint32_t, kShipCount> crossing_before{};  // DGROUP:0x9e80 + 4i: the one before that
     std::array<std::uint32_t, kShipCount> best_lap{};         // DGROUP:0x9e90 + 4i, 0 for none
@@ -136,8 +139,8 @@ struct RaceState {
         passages.assign(static_cast<std::size_t>(laps_most) * static_cast<std::size_t>(flags_most) * kShipCount + 1, 0u);
     }
     // The frame at which ship i passed flag f of its lap l (from 0), 0 for not yet: entry (laps·i + l)·flags + f + 1
-    // [BYTES seg4:0x2b10-0x2b38 seg4:0x1f75-0x1f9c]. Outside the table, as with an INI `RaceLaps` or `DLaps` that
-    // leaves `laps` 0, a read gives 0 and a write is dropped [DESIGN ADR 0016 decision 2].
+    // [BYTES seg4:0x2b10-0x2b38 seg4:0x1f75-0x1f9c]. Outside the table, as in a race of 0 laps, a read gives 0 and a
+    // write is dropped [DESIGN ADR 0016 decision 2].
     std::uint32_t passage(int i, int l, int f) const {
         const std::size_t k = passage_index(i, l, f);
         return k < passages.size() ? passages[k] : 0u;

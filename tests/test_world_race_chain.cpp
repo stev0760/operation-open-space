@@ -5,8 +5,11 @@
 // of the race are compared. What the comparison leaves out is set_up_chain.h's: the handles and code pointers, the time
 // words, the path that Enter writes and the pilot's name. Skipped without the bulk or the game's files. Portable.
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <functional>
 #include <ostream>
 #include <string>
 #include <utility>
@@ -327,4 +330,108 @@ TEST_CASE("race chain: four ships line up one above the other [ORACLE race-0002]
         CHECK(above >= 610);
         CHECK(above <= 670);
     }
+}
+
+namespace {
+
+// The wave on a play area of another size and at another `Size`, its pictures scaled from the recording's Size 1.
+void show_at(Chain& chain, WaveGlobals& g, std::int16_t width, std::int16_t height, std::int16_t size) {
+    World& w = chain.w;
+    for (int pool = 0; pool < kStartupPools; ++pool)
+        for (int i = 0; i < w.pools.records(pool); ++i) {
+            ObjectRecord& o = w.pools.rec(pool, i);
+            o.size = static_cast<std::int16_t>((o.size << size) >> w.size);
+            o.gap = static_cast<std::int16_t>((o.gap << size) >> w.size);
+        }
+    w.W = chain.view.play_w = width;
+    w.H = chain.view.play_h = height;
+    w.size = g.size = size;
+    w.shift = chain.view.shift = static_cast<std::int16_t>(4 - size);
+}
+
+// The places of a line of four ships above a gate, the player's first: 3360, 2720, 2080 and 1440 units above it, where a
+// climb by 30 units a frame has come to when it ends.
+constexpr std::array<int, 4> kPlacesAboveGate = {3420, 2760, 2130, 1500};
+
+// The line-up of four ships on a course from the wave's start to the gun, with `meddle` between every two frames. Every
+// ship comes to its place, or stands at most `slack` units off it, and points to the right, and the gun comes at the frame
+// that the recording's 1024 x 683 pixels at Size 1 give it.
+void check_line_up(const Recording& r, int slack, const std::function<void(Chain&, RaceFlight&)>& meddle) {
+    const Replay replay = first_wave_of(r);
+    if (!replay.chain) return;
+    Chain& chain = *replay.chain;
+    World& w = chain.w;
+    chain.start(r.briefing_seed);
+    RaceFlight flight(chain, 197);
+    const std::uint32_t gun = flight.fly_until(w, 2000, [&] {
+        meddle(chain, flight);
+        return w.race.started != 0;
+    });
+    CHECK(gun == 810);
+    const ObjectRecord& gate = w.pools.rec(kPoolGateCentres, 1);
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(w.ship_object(i).state == 0);
+        CHECK(std::abs(gate.y - w.ship_object(i).y - kPlacesAboveGate[static_cast<std::size_t>(i)]) <= slack);
+        CHECK(w.ship_object(i).frame == 4);
+    }
+    // Inside the course, below its upper wall.
+    int top = gate.y;
+    for (int k = 2; k < w.pools.in_use(kPoolGatePosts); ++k) top = std::min<int>(top, w.pools.rec(kPoolGatePosts, k).y);
+    CHECK(w.ship_object(0).y > top);
+}
+
+const std::array<Recording, 2> kFourShips = {forced("ll-r3", 0xe8f51263), forced("sd-r3", 0xce37da0b)};
+
+}  // namespace
+
+TEST_CASE("race chain: four ships line up alike in every window and at every Size [DESIGN ADR 0019 decision 5]") {
+    struct Screen {
+        std::int16_t width = 0, height = 0, size = 0;
+    };
+    // The play areas of screens of 640 x 480, 800 x 600 and 1920 x 1080 pixels.
+    for (const Recording& r : kFourShips)
+        for (const Screen& s : {Screen{640, 395, 2}, Screen{800, 515, 2}, Screen{640, 395, 0}, Screen{1920, 995, 2}}) {
+            CAPTURE(std::string(r.name));
+            CAPTURE(s.width);
+            CAPTURE(s.size);
+            check_line_up(r, 0, [&s](Chain& chain, RaceFlight& flight) {
+                if (flight.g.game_frames == 0) show_at(chain, flight.g, s.width, s.height, s.size);
+            });
+        }
+}
+
+TEST_CASE("race chain: a change of Size in the line-up moves no ship from its place [DESIGN ADR 0019 decision 5]") {
+    for (const Recording& r : kFourShips)
+        for (const std::uint32_t at : {20u, 230u, 300u, 640u, 700u}) {
+            CAPTURE(std::string(r.name));
+            CAPTURE(at);
+            // The pictures of the old scale stand for a frame, and a ship can touch one: it is off the steps of 30 units then.
+            check_line_up(r, 45, [at](Chain& chain, RaceFlight& flight) {
+                if (flight.g.game_frames == at) show_at(chain, flight.g, 640, 395, 2);
+                if (flight.g.game_frames == at + 60) show_at(chain, flight.g, 640, 395, 0);
+            });
+        }
+}
+
+TEST_CASE("race chain: the gun comes for the ships that are left when the last one is destroyed in the line-up [DESIGN ADR 0019 decision 5]") {
+    for (const Recording& r : kFourShips)
+        for (const std::uint32_t at : {600u, 660u}) {  // on its way up, and turning to the right
+            CAPTURE(std::string(r.name));
+            CAPTURE(at);
+            const Replay replay = first_wave_of(r);
+            if (!replay.chain) return;
+            World& w = replay.chain->w;
+            replay.chain->start(r.briefing_seed);
+            RaceFlight flight(*replay.chain, 197);
+            REQUIRE(flight.fly_until(w, at, [] { return false; }) == at);
+            REQUIRE(w.race.phase == kRaceNotShown);
+            w.ship(3).alive = 0;
+            w.ship_object(3).state = 1;
+            // The others stand in line: the count starts with the display's next call, every 9th frame.
+            const std::uint32_t first = (at / 9 + 1) * 9;
+            CHECK(flight.fly_until(w, 2000, [&w] { return w.race.phase == kRaceRuns; }) == first);
+            CHECK(flight.fly_until(w, 2000, [&w] { return w.race.started != 0; }) == first + 16 * 9);
+            CHECK(place_of(w, 2).y == w.pools.rec(kPoolGateCentres, 1).y - kPlacesAboveGate[2]);
+        }
 }

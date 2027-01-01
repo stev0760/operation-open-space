@@ -1,0 +1,34 @@
+open-space script 1
+# A race of four ships in a small window with the double zoom: 640 x 480 at INI Size 2 (the INI is CTest's,
+# tests/debug_run_test.cmake). The picture then ends below the places of the line-up, and a ship knew its place by its
+# last picture: it flew on past it and pushed the ships before it upward, so that the player started above the course's
+# upper wall, where no flag can be reached, or the gun never came (src/world/race.cpp above_its_place). The run must come
+# to the gun, and the player from his place to the finish and out by the gate. The driver is the one of race.txt, whose
+# comment says how to choose another number.
+set tick 4000
+set tree T "tree"
+set screen 640 480
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer dialog 267 with press 1
++0 answer dialog 321 with press 1
++3000 tap esc
++5000 tap esc
++2000 navigate text 101 "Lazy Loop"
++150 navigate row 141 3
++0 navigate row 142 0
++0 navigate row 143 0
++0 navigate row 144 2
++150 navigate press 1
++3000 check state is 3
++1000 tap esc
++1000 check state is 1
++0 check ships is 4
++0 driver races 7
++17000 check race is 1
++4000 check race is 2
++34000 check state is 2
++0 check race is 3
++0 check laps is 1
++0 end

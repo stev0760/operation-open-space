@@ -48,15 +48,13 @@ struct RacePosting {
 // seg9:0x71dc-0x71e6]. An Interceptor that comes later has a higher one.
 int last_racer(const World& w);
 
-// The category of a race of that many laps. The original leaves the word unwritten for any number but 1, 5 and 10,
-// which an INI `DLaps` above 3 leaves standing; it reads 0 [DESIGN ADR 0016 decision 1] [BYTES seg9:0x71f4-0x723e
-// seg9:0x289d-0x28ca].
+// The category of a race of that many laps. The original leaves the word unwritten for any number but 1, 5 and 10; it
+// reads 0 [DESIGN ADR 0016 decision 1] [BYTES seg9:0x71f4-0x723e seg9:0x289d-0x28ca].
 int race_category(int laps);
 
 // The debriefing's posting: the times of the ships that set out into the course's file, which is read first and written
 // back, and the best times before and after [BYTES seg9:0x71ea-0x7226 seg9:0x747e-0x769b seg9:0x7a81-0x7ba1
-// seg9:0x7da6-0x7db0]. A ship that did not finish posts the frame of the gun as its time, a fault of the original that
-// is kept until the user decides on it (race_post.cpp post_ships).
+// seg9:0x7da6-0x7db0]. A ship that did not finish posts no time for the race (race_post.cpp post_ships).
 RacePosting post_race(const World& w, const RaceRecordFiles& files);
 
 // seg9:0x2872-0x29c5, in seg9:0x2828 at the end of a wave that was played: the same posting for every ship of the wave, only

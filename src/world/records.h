@@ -79,6 +79,10 @@ struct Dword {
 // 0013]; 0 means none.
 using FarPtr = Dword;
 
+// The `state` of a ship that is not in the world yet: it waits for its turn at the gate (world.md "Ship entry") or, an
+// Interceptor, for a call [BYTES seg9:0x63e9 seg7:0x1d80 seg7:0x1152].
+constexpr std::int16_t kStateOffWorld = 100;
+
 // --- Object record (0x70 bytes; structs.md "Object record") ----------------------------------
 struct ObjectRecord {
     std::int16_t scr_x = 0;          // +0x00 screen x [BYTES seg12:0x27ee seg7:0x11e8]
@@ -95,7 +99,7 @@ struct ObjectRecord {
     // (races.md "Collision"); nothing else uses the two words, and a record used again keeps them [BYTES seg12:0x4acc-0x4b00].
     std::int16_t walled_x = 0;       // +0x14
     std::int16_t walled_y = 0;       // +0x16
-    std::int16_t state = 0;          // +0x18 0 = in play; destroy writes 1 [BYTES seg12:0x2a97 seg11:0x372f]
+    std::int16_t state = 0;          // +0x18 0 = in play; destroy writes 1, kStateOffWorld for a ship [BYTES seg12:0x2a97 seg11:0x372f]
     std::int16_t on_screen = 0;      // +0x1a 0 while off screen [BYTES seg8:0xbc5 seg7:0x3bae seg13:0x631]
     std::int16_t collided = 0;       // +0x1c 1 once the object has collided in this frame: the collision test returns while it is not 0, the visibility pass clears it [BYTES seg8:0x6cda seg8:0x50d7 seg8:0x4e89]
     std::int16_t damage = 0;         // +0x1e [BYTES seg7:0x2699]

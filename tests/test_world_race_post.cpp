@@ -70,6 +70,7 @@ struct FlownRace {
         name_pilot(w, "PILOT");
         w.race.laps = static_cast<std::int16_t>(laps);
         w.race.start = {2697, 2564};
+        w.race.timed = {true, true};
         w.race.best_lap = {506, 453};
     }
 };
@@ -117,6 +118,7 @@ TEST_CASE("race posting: one lap posts the best lap alone, ten laps in their own
     FlownRace stopped(1);
     stopped.w.ship_object(0).race_status = kRaceStopped;
     stopped.w.race.start[0] = 423;
+    stopped.w.race.timed[0] = false;
     Files untimed;
     post_race(stopped.w, untimed.files());
     CHECK((times(untimed.table("LAZYLOOP")[0]) == Times{{{506, 506}, {0, 0}, {0, 0}}}));
@@ -135,18 +137,56 @@ TEST_CASE("race posting: a length without a record counts as one lap [DESIGN ADR
     }
 }
 
-TEST_CASE("race posting: a ship that still races posts nothing, one that was stopped posts the gun's frame") {
+TEST_CASE("race posting: a ship that was stopped short of its finish posts its best lap and no time for the race [DESIGN ADR 0019 decision 1]") {
+    // The player has left the race behind his first lap; the computer's ship still races. In the original the frame of the
+    // gun, 810, is his time and the course's record [BYTES seg9:0x75b5-0x75ea seg9:0x28d9-0x290d].
+    for (const int laps : {5, 10}) {
+        CAPTURE(laps);
+        FlownRace race(laps);
+        race.w.ship_object(0).race_status = kRaceStopped;
+        race.w.race.start[0] = 810;
+        race.w.race.timed[0] = false;
+        race.w.ship_object(1).race_status = kRacing;
+        Files disk;
+        const RacePosting p = post_race(race.w, disk.files());
+        const auto t = disk.table("LAZYLOOP");
+        REQUIRE(t.size() == 1);  // the computer's ship has no record
+        CHECK((times(t[0]) == Times{{{506, 506}, {0, 0}, {0, 0}}}));
+        CHECK(p.after.race == std::array<std::uint16_t, 2>{0, 0});
+        CHECK(p.after.lap == std::array<std::uint16_t, 2>{506, 506});
+        // The wave's end without a debriefing posts by the same rule.
+        Files at_end;
+        RaceRecordFiles f = at_end.files();
+        f.quick_intro = true;
+        post_race_at_wave_end(race.w, f);
+        CHECK(at_end.bytes == disk.bytes);
+    }
+    // A true record stands, and a ship without a lap still gets its place in the file.
     FlownRace race(5);
-    race.w.ship_object(0).race_status = kRaceStopped;
-    race.w.race.start[0] = 810;  // the frame of the gun
-    race.w.race.best_lap[0] = 0;
-    race.w.ship_object(1).race_status = kRacing;
+    Files disk;
+    post_race(race.w, disk.files());
+    race.w.ship_object(0).race_status = race.w.ship_object(1).race_status = kRaceStopped;
+    race.w.race.start = {810, 810};
+    race.w.race.timed.fill(false);
+    race.w.race.best_lap.fill(0);
+    race.w.design_names[1] = "MIG 29";
+    post_race(race.w, disk.files());
+    const auto t = disk.table("LAZYLOOP");
+    REQUIRE(t.size() == 3);
+    CHECK((times(t[0]) == Times{{{506, 506}, {2697, 2697}, {0, 0}}}));
+    CHECK((times(t[1]) == Times{{{0, 453}, {0, 2564}, {0, 0}}}));
+    CHECK((times(t[2]) == Times{}));
+}
+
+TEST_CASE("race posting: a ship that Esc stopped behind its finish posts its time [BYTES seg11:0x6bfe-0x6c31 seg9:0x75b5-0x75ea]") {
+    FlownRace race(5);
+    race.w.ship_object(0).race_status = race.w.ship_object(1).race_status = kRaceStopped;
     Files disk;
     post_race(race.w, disk.files());
     const auto t = disk.table("LAZYLOOP");
-    REQUIRE(t.size() == 1);  // the computer's ship has no record
-    // The fault of the original, kept [BYTES seg9:0x75b5-0x75ea].
-    CHECK((times(t[0]) == Times{{{0, 0}, {810, 810}, {0, 0}}}));
+    REQUIRE(t.size() == 2);
+    CHECK((times(t[0]) == Times{{{506, 506}, {2697, 2697}, {0, 0}}}));
+    CHECK((times(t[1]) == Times{{{0, 453}, {0, 2564}, {0, 0}}}));
 }
 
 TEST_CASE("race posting: a time above 64000 frames is cut to it") {
@@ -175,6 +215,7 @@ TEST_CASE("race posting: the debriefing leaves out a ship that came later, the w
     race.w.design_names[2] = "INTERCEPTOR";
     race.w.ship(2).design_index = 2;
     race.w.ship_object(2).race_status = kRaceStopped;
+    race.w.race.start[2] = 1900;  // an older race's, in which ship 2 did not finish
     Files disk;
     post_race(race.w, disk.files());
     CHECK(disk.table("LAZYLOOP").size() == 2);
@@ -182,7 +223,8 @@ TEST_CASE("race posting: the debriefing leaves out a ship that came later, the w
     RaceRecordFiles f = at_end.files();
     f.quick_intro = true;
     post_race_at_wave_end(race.w, f);
-    CHECK(at_end.table("LAZYLOOP").size() == 3);
+    REQUIRE(at_end.table("LAZYLOOP").size() == 3);
+    CHECK((times(at_end.table("LAZYLOOP")[2]) == Times{}));
 }
 
 TEST_CASE("race posting at the wave's end: a race of a played wave, with QuickIntro or in the demo [BYTES seg9:0x2872-0x2890]") {

@@ -10,6 +10,7 @@
 
 #include "doctest.h"
 #include "set_up_chain.h"
+#include "world/update.h"
 
 using namespace is::world;
 using namespace is::test::set_up_chain;
@@ -67,4 +68,84 @@ TEST_CASE("duel chain: the opponents of the clock's seeds [ORACLE duel-0001]") {
                                                      {"u2", 0xa0e9, 0x6dd723f9, 0xc63d2bf1, 0xa8ea, "duel-0001"},
                                                      {"u3", 0xadac, 0x8bd23c07, 0x9359b50e, 0xb5bd, "duel-0001"}})
         (void)check_first_wave(r);
+}
+
+namespace {
+
+// The gate's frames alone, without a picture.
+struct GateFrames {
+    World& w;
+    WaveGlobals g;
+    FrameGlobals f;
+    KeyLatch keys;
+    JoyState joy;
+    JoyButtons buttons;
+    UpdateHost host;
+    UpdateCtx c;
+
+    explicit GateFrames(Chain& chain)
+        : w(chain.w), c{FlightCtx{w.pools, w.ships, g, keys, host, chain.rng, w.play_mode, w.race}, f, chain.view, host, joy, buttons} {
+        host.world = &w;
+        host.frame_ctx = &c;
+        g.player = w.player;
+        g.last_ship = w.last_ship;
+        g.gates = w.gates;
+        g.wave_kind = w.kind;
+        g.size = w.size;
+    }
+    void run(int frames) {
+        for (int k = 0; k < frames; ++k) move_gate(c, w, 0);
+    }
+    int gap() const {
+        const ObjectRecord &left = w.pools.rec(kPoolGatePosts, 0), &right = w.pools.rec(kPoolGatePosts, 1);
+        return right.x - right.extent - left.x;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("duel chain: a duel left while its gate opens, and the next wave's gate stands still [ORACLE duel-0002] [DESIGN ADR 0019 decision 4]") {
+    const std::unique_ptr<Chain> chain = check_first_wave(forced("d1", 0x07fec4e9));
+    if (!chain) return;
+    World& w = chain->w;
+    REQUIRE(w.kind == kDuelWave);
+    {
+        // The last ship's entry shuts the gate, which stops at 72; the opponent's end opens it, to 1208.
+        GateFrames duel(*chain);
+        CHECK(w.gate[0].speed == 0);
+        CHECK(duel.gap() == 1200);
+        w.gate[0].speed = 1;
+        duel.run(100);
+        CHECK(w.gate[0].speed == 0);
+        CHECK(duel.gap() == 72);
+        w.gate[0].speed = -1;
+        duel.run(100);
+        CHECK(w.gate[0].speed == 0);
+        CHECK(duel.gap() == 1208);
+        w.gate[0].speed = 1;
+        duel.run(100);
+        // The player is through after 48 frames of the opening, and the wave ends 12 frames later.
+        w.gate[0].speed = -1;
+        duel.run(60);
+        CHECK(w.gate[0].speed == -1);
+        CHECK(duel.gap() == 1032);
+    }
+    // An ordinary directory.
+    w.handover.directory = "E:\\GAMES\\";
+    w.handover.duel = 0;
+    w.added = 1;
+    chain->next_wave(0x4321);
+    REQUIRE(w.kind != kDuelWave);
+    REQUIRE(w.kind != kRaceWave);
+    chain->start(0x4321);
+    is::test::check_invariants(w, true);
+    GateFrames ordinary(*chain);
+    const int left = w.pools.rec(kPoolGatePosts, 0).x;
+    CHECK(ordinary.gap() == 1200);
+    for (int frame = 0; frame < 300; ++frame) {
+        ordinary.run(1);
+        CHECK(w.gate[0].speed == 0);
+        CHECK(w.pools.rec(kPoolGatePosts, 0).x == left);
+        CHECK(ordinary.gap() == 1200);
+    }
 }

@@ -30,6 +30,7 @@ The oracle is the original v1.29.08 demo running under Wine. Scripts in `oracle/
 | [race-0001](../../oracle/digests/race-0001.md) | old WoW64 + ExtractIcon patch, `SoundSystem=1`; the registered install | the race boxes, set-ups of the three test tracks with a forced seed, the briefing, the start, a forced directory race |
 | [race-0002](../../oracle/digests/race-0002.md) | the same | whole races: laps, display and watch texts, sounds, the finish and bonus, the debriefing, the record files, ESC |
 | [duel-0001](../../oracle/digests/duel-0001.md) | the same | the duel box, set-ups for 1 to 3 opponents, the fight, win, loss and leaving, a saved game |
+| [duel-0002](../../oracle/digests/duel-0002.md) | the same | a duel left while its gate still opens: the gate's speed word stays −1 and the gate of the ordinary waves after it slides shut and open; a duel left with the gate at rest as the control |
 | [win98-0001](../../oracle/digests/win98-0001.md) | Windows 98, CRT (a photograph) | the full status display during play, the icon column, the Ship Watch window, the weapon picture |
 
 ## Running the oracle

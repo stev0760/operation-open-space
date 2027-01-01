@@ -11,6 +11,7 @@
 #include "race_world.h"
 #include "world/pilot.h"
 #include "world/race.h"
+#include "world/roster_build.h"
 
 using namespace is::world;
 using is::test::PlacedSound;
@@ -38,52 +39,120 @@ TEST_CASE("race: a ship climbs to its place above the gate, stops and turns to t
     RaceWorld r(0, 4, 5);
     before_the_gun(r);
     // The view stands on the player; gate y 7000. Ship i stops when it is less than gateY - ((90 + 40·(3 - i)) << 1)
-    // pixels down the screen: 1440 + 640·(3 - i) units above the gate.
+    // pixels down the screen: more than 1440 + 640·(3 - i) units above the gate.
     r.view.x0l = 13000 - 512 * 8;
     r.view.y0l = 3640 - 341 * 8;
-    const int gate_scr_y = (7000 - (3640 - 341 * 8)) >> 3;
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         ObjectRecord& o = r.w.ship_object(i);
-        const int stop = gate_scr_y - ((90 + 40 * (3 - i)) << 1);
+        const int place = 7000 - 1440 - 640 * (3 - i);
         r.put(i, 12980, 6000, 7, -30);
         o.frame = 2;
-        o.scr_y = static_cast<std::int16_t>(stop);  // not above it yet
         r.at_frame(100);
-        line_up_ship(r.c, r.w, i);
-        CHECK(o.vy == -30);  // a faster climb is kept
+        line_up_ship(r.c, r.w, i, place);  // not above it yet
+        CHECK(o.vy == -30);                // a faster climb is kept
         CHECK(o.frame == 2);
         o.vy = 5;
-        line_up_ship(r.c, r.w, i);
+        line_up_ship(r.c, r.w, i, place);
         CHECK(o.vy == -20);
         CHECK(o.vx == 7);
-        o.scr_y = static_cast<std::int16_t>(stop - 1);
         r.at_frame(101);
-        line_up_ship(r.c, r.w, i);
+        line_up_ship(r.c, r.w, i, place - 8);
         CHECK(o.vy == 0);
         CHECK(o.vx == 0);
         CHECK(o.frame == 2);  // the heading turns every fifth frame
         for (const std::uint32_t frame : {105u, 110u, 115u}) {
             r.at_frame(frame);
-            line_up_ship(r.c, r.w, i);
+            line_up_ship(r.c, r.w, i, place - 8);
         }
         CHECK(o.frame == 4);  // and no further than to the right
         // The player's picture at each of his three steps, by the line-up and by the redraw seg13:0x6716 after it; none at
         // another ship's [BYTES seg13:0x5e7-0x605].
         CHECK(r.host.player_sprites == 6);
-        o.scr_y = 0;  // over the upper edge of the view it flies on
-        line_up_ship(r.c, r.w, i);
-        CHECK(o.vy == -20);
     }
     // While it still appears block by block, a ship does not turn.
     ObjectRecord& o = r.w.ship_object(3);
-    o.scr_y = 1;
     o.frame = 0;
     o.vanish_state = 2;
     r.at_frame(120);
-    line_up_ship(r.c, r.w, 3);
+    line_up_ship(r.c, r.w, 3, 7000 - 1448);
     CHECK(o.vy == 0);
     CHECK(o.frame == 0);
+}
+
+TEST_CASE("race: a ship's place in the line is the same in every window, at every Size and wherever the view stands [DESIGN ADR 0019 decision 5]") {
+    struct Window {
+        int width = 0, height = 0;
+    };
+    RaceWorld r(0, 4, 5);
+    before_the_gun(r);
+    for (const Window window : {Window{1920, 995}, Window{1024, 683}, Window{811, 495}, Window{640, 395}, Window{320, 100}})
+        for (std::int16_t size = 0; size <= 2; ++size)
+            for (const int view_y : {3580, 5530, 7000, 20000}) {
+                CAPTURE(window.height);
+                CAPTURE(size);
+                CAPTURE(view_y);
+                r.set_size(size);
+                r.w.W = r.view.play_w = static_cast<std::int16_t>(window.width);
+                r.w.H = r.view.play_h = static_cast<std::int16_t>(window.height);
+                const int pixel = 16 >> size;
+                r.view.x0l = 13000 - window.width * pixel / 2;
+                r.view.y0l = view_y - window.height * pixel / 2;
+                for (int i = 0; i < 4; ++i) {
+                    CAPTURE(i);
+                    ObjectRecord& o = r.w.ship_object(i);
+                    const auto climbs_from = [&](int y) {
+                        r.put(i, 12980, y - 30, 0, -30);
+                        o.scr_x = o.scr_y = -1000;  // outside the activity box: no picture
+                        line_up_ship(r.c, r.w, i, static_cast<std::int16_t>(y));
+                        return o.vy != 0;
+                    };
+                    const int place = 7000 - 1440 - 640 * (3 - i);
+                    CHECK(climbs_from(7000));
+                    CHECK(climbs_from(place));
+                    CHECK_FALSE(climbs_from(place - pixel));
+                    CHECK_FALSE(climbs_from(place - 2000));  // one that was pushed up stays there
+                }
+            }
+}
+
+TEST_CASE("race: the countdown goes by the last ship that is still in play [BYTES seg11:0x4630-0x463e] [DESIGN ADR 0019 decision 5]") {
+    RaceWorld r(0, 4, 5);
+    before_the_gun(r);
+    for (int i = 0; i < 4; ++i) r.w.ship_object(i).frame = 4;
+    const auto counts = [&r] {
+        r.w.race.countdown = 7;
+        (void)step_countdown(r.c, r.w);
+        return r.w.race.countdown == 8;
+    };
+    CHECK(counts());
+    // The last ship spins at its end, or is gone: the one before it counts.
+    r.w.ship_object(3).frame = 9;
+    CHECK_FALSE(counts());
+    r.w.ship(3).alive = 0;
+    CHECK(counts());
+    r.w.ship_object(3).state = 1;
+    CHECK(counts());
+    r.w.ship_object(2).frame = 3;
+    CHECK_FALSE(counts());
+    r.w.ship_object(2).state = 1;
+    CHECK(counts());
+    // A ship that has still to come in is waited for, whatever became of the others.
+    r.w.ship_object(3).state = kStateOffWorld;
+    r.w.ship_object(3).frame = 4;
+    r.w.ship(3).alive = 1;
+    CHECK_FALSE(counts());
+    // But not an Interceptor that lies off the world after its end: it comes when it is called.
+    r.w.ship(3).design_index = 3;
+    set_design_team(r.w, 3, kTeamEnforcers);
+    set_ship_sb(r.w.ship(3), pw::kClass, 1);
+    CHECK(counts());
+    // Without a ship in play nothing counts, and the gun goes off for the ships that are left.
+    for (int i = 0; i < 2; ++i) r.w.ship_object(i).state = 1;
+    CHECK_FALSE(counts());
+    r.w.ship_object(0).state = 0;
+    for (int k = 0; k < 17; ++k) (void)step_countdown(r.c, r.w);
+    CHECK(r.w.race.started == 1);
 }
 
 TEST_CASE("race: the countdown runs while the last ship stands in line [BYTES seg11:0x4630-0x487c]") {
@@ -107,6 +176,7 @@ TEST_CASE("race: the countdown runs while the last ship stands in line [BYTES se
     r.host.played.clear();
     r.host.sounds.clear();
     r.at_frame(700);
+    r.w.race.timed.fill(true);  // an older race's finishes
     std::vector<std::pair<int, What>> shown;
     for (int k = 1; k <= 17; ++k) {
         const What what = count_with_heading(r, 4);
@@ -119,6 +189,7 @@ TEST_CASE("race: the countdown runs while the last ship stands in line [BYTES se
     CHECK(r.host.tracks == std::vector<std::pair<int, int>>{{4, 1}});
     CHECK(r.host.maps.size() == 1);
     for (const std::size_t i : {std::size_t{0}, std::size_t{1}}) CHECK(r.w.race.start[i] == 700);
+    CHECK(std::none_of(r.w.race.timed.begin(), r.w.race.timed.end(), [](bool t) { return t; }));
     // After the gun the step does nothing.
     CHECK(count_with_heading(r, 4) == What::kNothing);
     CHECK(r.w.race.countdown == 17);
@@ -568,10 +639,11 @@ TEST_CASE("race: a finished player ends the race with a crossing more than 600 f
     CHECK(r.w.race.crossing[0] == 2400);
     CHECK(r.host.played == std::vector<int>{0x72, 0x14});
     CHECK(ended(r, 0) == Ended{12, 0, kFinished});
-    // The ship that had laps to go is stopped. Its start stays the gun's frame, which the records take for its time: a
-    // fault of the original [BYTES seg9:0x75b5-0x75ea] [ORACLE race-0002].
+    // The ship that had laps to go is stopped. Its start stays the gun's frame and is no time of its own.
     CHECK(ended(r, 1) == Ended{12, 0, kRaceStopped});
     CHECK(r.w.race.start[1] == 810);
+    CHECK_FALSE(r.w.race.timed[1]);
+    CHECK(r.w.race.timed[0]);
 }
 
 TEST_CASE("race: the first to finish ends a race for icons [BYTES seg4:0x2e24-0x2e93 seg4:0x2684-0x26aa]") {

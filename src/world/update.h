@@ -156,7 +156,7 @@ public:
     // ---- a race (FlightHost's calls on the frame's World, and what its routines need of the program)
     void race_player_flags() override;         // race.h race_player_flags
     void race_pilot(int ship, int full) override;  // race_pilot.h
-    void race_line_up(int ship) override;      // race.h line_up_ship
+    void race_line_up(int ship, std::int16_t from_y) override;  // race.h line_up_ship
     virtual void music(int track, int flag) { (void)track, (void)flag; }  // seg10:0x7480(track, flag)
     // seg11:0x488c(lined): the course on the radar's map, with its walls or without them (hud/course_picture.h).
     virtual void race_map(bool lined) { (void)lined; }

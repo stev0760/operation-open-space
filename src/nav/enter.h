@@ -39,9 +39,8 @@ struct Handover {
     int duel = 0;           // DGROUP:0x950: opponents code + 4 x arena (0 = no duel)
     int difficulty = 0;     // DGROUP:0x94a8: the race or duel difficulty index
     int opponent = 0;       // DGROUP:0x94aa: the opponent index, 2 under DEMO
-    // DGROUP:0x9ea0: race laps 1, 5 or 10; Enter leaves it for another index. It lies past
-    // DGROUP's initialised bytes (0 at load), and the wave set-up writes it as well (seg9:0x3ae5,
-    // seg9:0x3afd), which the port does not model yet [OPEN].
+    // DGROUP:0x9ea0: race laps 1, 5 or 10, 0 before the first race. The wave set-up writes it as well
+    // (seg9:0x3ae5, seg9:0x3afd), into World::race.
     int laps = 0;
     bool operator==(const Handover& o) const {
         return directory == o.directory && demons_gate == o.demons_gate && race == o.race &&
@@ -95,7 +94,7 @@ constexpr int kEnterStringMax = 0x28;
 // seg6:0x301a with DGROUP:0x6990 = dir (updated in place: the course, "Dodge City" or
 // "DEMON'S GATE" replace it). `ini` gives the DEMO keys DRacers, DDiff, DLaps and DuelDiff and
 // takes the box writes (none when null); `rand` is seg5:0xdc, called only for a DEMO race with
-// DLaps = 0. The acceptance probe seg6:0x4190 goes through the Walker as
+// DLaps = 0 or outside 0 ... 3. The acceptance probe seg6:0x4190 goes through the Walker as
 // "seg6:0x301a via seg6:0x4190", the row of nav.md "Filesystem calls"
 // [BYTES seg6:0x301a seg6:0x3029-0x303a seg6:0x3044 seg6:0x3049-0x30ed seg6:0x3147-0x321c
 // seg6:0x3208-0x348d seg6:0x34b5-0x3642 seg6:0x3661-0x3683 seg6:0x3686 seg6:0x36b6].

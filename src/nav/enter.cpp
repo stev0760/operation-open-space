@@ -22,8 +22,17 @@ std::string cut_suffix(const std::string& s, const std::string& suffix) {
     return suffix.size() <= s.size() ? s.substr(0, s.size() - suffix.size()) : std::string();
 }
 
-int ini_int(const settings::IniFile* ini, const char* key, int def) {
-    return ini ? ini->get_int(settings::kGameSection, key, def) : def;
+// A DEMO key of 0 ... `entries` - 1, whose default is 0; a value outside is the default too. The original takes it as it
+// is: a difficulty above the last, a race of 0 laps [BYTES seg6:0x3262-0x3267 seg6:0x3283-0x32b9] [DESIGN ADR 0019
+// decision 3].
+int demo_value(const settings::IniFile* ini, const char* key, int entries) {
+    return value_in_list(key, ini ? ini->get_int(settings::kGameSection, key, 0) : 0, entries, 0);
+}
+
+// The row that a box of the window has selected; without a window, or without a selection, its default.
+int box_row(const BoxValues& boxes, int id) {
+    const Combo* const c = combo(id);
+    return c != nullptr ? value_in_list(*c, boxes.at(id)) : 0;
 }
 
 // seg6:0xf1a's decimal text and WritePrivateProfileString [BYTES seg6:0xf1a].
@@ -79,18 +88,18 @@ bool open_race_duel_gate(EnterState& st, const std::string& cut, const std::stri
 void take_duel(const std::string& cut, std::string& dir, const EnterInputs& in, Strings& s, settings::IniFile* ini,
                Handover& h, EnterResult& res) {
     if (!in.command_line) {
-        int i = in.boxes.duelers;
+        int i = box_row(in.boxes, kDuelersId);
         write_setting(res, ini, "Duelers", i);  // [BYTES seg6:0x351d]
         h.duel = i + 2;
-        i = in.boxes.duel_diff;
+        i = box_row(in.boxes, kDuelDiffId);
         write_setting(res, ini, "DuelDiff", i);  // [BYTES seg6:0x3569]
         h.difficulty = i;
-        i = in.boxes.duel_opp;
+        i = box_row(in.boxes, kDuelOppId);
         write_setting(res, ini, "DuelOpp", i);  // [BYTES seg6:0x35b3]
         h.opponent = i;
     } else {
         // Whenever DGROUP:0x90f8 != 0, without a DGROUP:0x8e5e test [BYTES seg6:0x34ca].
-        h.difficulty = ini_int(ini, "DuelDiff", 0);
+        h.difficulty = demo_value(ini, "DuelDiff", 3);
         h.opponent = 2;
         h.duel = 2;
     }
@@ -107,23 +116,20 @@ void take_duel(const std::string& cut, std::string& dir, const EnterInputs& in, 
 
 // A race's values from the DEMO keys.
 void read_demo_race(settings::IniFile* ini, const std::function<int()>& rand, Handover& h) {
-    const int r = ini_int(ini, "DRacers", 0);  // [BYTES seg6:0x3208]
+    const int r = demo_value(ini, "DRacers", 4);  // [BYTES seg6:0x3208]
     h.race = r == 0 ? 1 : r + 1;
-    h.difficulty = ini_int(ini, "DDiff", 0);  // [BYTES seg6:0x3262]
+    h.difficulty = demo_value(ini, "DDiff", 3);  // [BYTES seg6:0x3262]
     h.opponent = 2;
-    const int l = ini_int(ini, "DLaps", 0);  // [BYTES seg6:0x327e]
+    const int l = demo_value(ini, "DLaps", 4);  // [BYTES seg6:0x327e]
     if (l == 0) {
         // rand() % 7 by signed idiv: 4 gives 1 lap, 5 gives 10, anything else 5
         // [BYTES seg6:0x328b-0x32a6].
         const int m = (rand ? rand() : 0) % 7;
         h.laps = m == 4 ? 1 : m == 5 ? 10
                                      : 5;
-    } else if (l == 1) {
-        h.laps = 1;
-    } else if (l == 2) {
-        h.laps = 5;
-    } else if (l == 3) {
-        h.laps = 10;
+    } else {
+        h.laps = l == 1 ? 1 : l == 2 ? 5
+                                     : 10;
     }
 }
 
@@ -131,22 +137,20 @@ void read_demo_race(settings::IniFile* ini, const std::function<int()>& rand, Ha
 void take_race(const std::string& cut, std::string& dir, const EnterInputs& in, Strings& s, settings::IniFile* ini,
                const std::function<int()>& rand, Handover& h, EnterResult& res) {
     if (!in.command_line || !in.demo) {
-        int i = in.boxes.racers;
+        int i = box_row(in.boxes, kRacersId);
         write_setting(res, ini, "Racers", i);  // [BYTES seg6:0x3339]
         h.race = i == 0 ? 1 : i + 1;
-        i = in.boxes.race_diff;
+        i = box_row(in.boxes, kRaceDiffId);
         write_setting(res, ini, "RaceDiff", i);  // [BYTES seg6:0x3392]
         h.difficulty = i;
-        i = in.boxes.race_opp;
+        i = box_row(in.boxes, kRaceOppId);
         write_setting(res, ini, "RaceOpp", i);  // [BYTES seg6:0x33dc]
         h.opponent = i;
-        i = in.boxes.race_laps;
+        i = box_row(in.boxes, kRaceLapsId);
         write_setting(res, ini, "RaceLaps", i);  // [BYTES seg6:0x3426]
-        // 1, 5 or 10 laps for index 0, 1, 2; another index leaves DGROUP:0x9ea0
-        // [BYTES seg6:0x3434 seg6:0x343e].
-        if (i == 0) h.laps = 1;
-        else if (i == 1) h.laps = 5;
-        else if (i == 2) h.laps = 10;
+        // 1, 5 or 10 laps for index 0, 1, 2 [BYTES seg6:0x3434 seg6:0x343e].
+        h.laps = i == 0 ? 1 : i == 1 ? 5
+                                     : 10;
     } else {
         read_demo_race(ini, rand, h);
     }

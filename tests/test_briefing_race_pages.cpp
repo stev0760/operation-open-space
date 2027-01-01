@@ -5,12 +5,15 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "briefing/debriefing.h"
+#include "formats/race_records.h"
 #include "race_strings.h"
+#include "world/race_post.h"
 #include "world/race_state.h"
 #include "world/relations.h"
 #include "world/world.h"
@@ -327,6 +330,47 @@ TEST_CASE("debriefing of a race: the racers of the World") {
     CHECK_FALSE(r.racers[0].enforcer);
     CHECK(r.racers[1].start == 2000);
     CHECK(r.racers[1].best_lap == 200);
+}
+
+TEST_CASE("debriefing of a race: the sentence on a new record goes by the times that the race has posted [ORACLE race-0002 gp5] [DESIGN ADR 0019 decision 1]") {
+    // The recorded race above, its records posted by the port. The original takes the frame of the gun for the times of
+    // the three that did not finish, so that it says "FOR HUMANS": the best of any ship is 810 there.
+    world::World w;
+    w.kind = world::kRaceWave;
+    w.player = 0;
+    w.player_game = 1;
+    w.last_ship = 3;
+    w.handover.race = 12;  // Grand Prix, four ships
+    w.frames = 8388;
+    w.race.course = 2;
+    w.race.laps = 5;
+    w.pools.resize(world::kPoolShips, 4);
+    w.pools.set_in_use(world::kPoolShips, 4);
+    w.design_names = {"SKY TALON", "FIRE TALON", "FULCRUM", "MIG 29"};
+    w.race.start = {2891, 810, 810, 810};
+    w.race.timed = {true};
+    w.race.best_lap = {574, 880, 1025, 870};
+    for (int i = 0; i < 4; ++i) {
+        w.ship(i).design_index = static_cast<std::int16_t>(i);
+        w.ship_object(i).race_status = i == 0 ? kFinished : kRaceStopped;
+    }
+    std::vector<fmt::RaceRecord> table;
+    fmt::RaceRecord& own = table[fmt::race_record_of(table, "SKY TALON")];
+    own.set_best(fmt::kRaceFiveLaps, fmt::kRaceSlotAny, 4702, "----");
+    own.set_best(fmt::kRaceBestLap, fmt::kRaceSlotAny, 867, "----");
+    world::RaceRecordFiles files;
+    files.read = [&table](const std::string&) { return std::optional(fmt::write_race_records(table)); };
+    files.write = [](const std::string&, const std::vector<std::uint8_t>&) { return true; };
+    const world::RacePosting posted = world::post_race(w, files);
+    CHECK(posted.after.race == std::array<std::uint16_t, 2>{2891, 2891});
+    DebriefNames names;
+    names.object = [&w](int, int, int rec, int) { return w.design_names[static_cast<std::size_t>(rec)]; };
+    DebriefInputs in = race_of({}, 8388);
+    in.race = w.handover.race;
+    in.race_result = debrief_race(w, names, posted);
+    const std::string page = page_of(in);
+    CHECK(page.find(row("03:30:66  -  DID NOT FINISH  ", "FULCRUM", "28.49 SECONDS")) != std::string::npos);
+    CHECK(page.find("YOU WON THE RACE, PILOT!  YOU SET A NEW 5 LAP COURSE RECORD FOR ANY SHIP! ") != std::string::npos);
 }
 
 // ---- the duel's debriefing

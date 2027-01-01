@@ -99,6 +99,7 @@ inline void race_from(world::World& w, const RecordedRace& r) {
         w.ships[i].checkpoint = static_cast<std::uint8_t>(s.checkpoint);
         w.pools.rec(world::kPoolShips, static_cast<int>(i)).race_status = static_cast<std::uint8_t>(s.status);
         w.race.start[i] = s.start;
+        w.race.timed[i] = s.status == world::kFinished;
         w.race.crossing[i] = s.crossing;
         w.race.crossing_before[i] = s.crossing_before;
         w.race.best_lap[i] = s.best_lap;

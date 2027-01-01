@@ -111,14 +111,14 @@ ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 
 </style>
 <main>
 <header>
-  <div class="titlebar"><i aria-hidden="true"></i><h1>Operation: Open Space</h1><time datetime="2026-12-31">Status, 31 December 2026</time></div>
+  <div class="titlebar"><i aria-hidden="true"></i><h1>Operation: Open Space</h1><time datetime="2027-01-01">Status, 1 January 2027</time></div>
   <p>A port of <strong>Operation: Inner Space</strong>, the 1994 Windows game, to Windows 10 and 11 and to Linux through Wine. It is rewritten in C++ from the original's bytes and checked against the original running under Wine. The game's own files are not part of the project: the port reads them from your copy.</p>
 </header>
 
 <section aria-labelledby="h-count">
   <h2 id="h-count">How far the port is</h2>
-  <div class="hero"><b>389</b><span>of <strong>665</strong> behaviours of the original are ported, <strong>58%</strong></span></div>
-  <div class="split" id="split" role="img" aria-label="62 rows verified, 327 done, 47 in progress, 229 not started"></div>
+  <div class="hero"><b>422</b><span>of <strong>665</strong> behaviours of the original are ported, <strong>63%</strong></span></div>
+  <div class="split" id="split" role="img" aria-label="62 rows verified, 360 done, 38 in progress, 205 not started"></div>
   <div class="legend">
     <span><b class="verified"></b>Verified against the original</span><span><b class="done"></b>Done</span>
     <span><b class="wip"></b>In progress</span><span><b class="todo"></b>Not started</span>
@@ -129,7 +129,7 @@ ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 
 <section aria-labelledby="h-time">
   <h2 id="h-time">Progress since October</h2>
   <figure>
-    <div class="plot" id="plot" tabindex="0" role="img" aria-label="Checklist rows ported, from 0 on 24 October to 389 on 31 December 2026, above the commits per day. The arrow keys step through the days; the table below has every number."></div>
+    <div class="plot" id="plot" tabindex="0" role="img" aria-label="Checklist rows ported, from 0 on 24 October 2026 to 422 on 1 January 2027, above the commits per day. The arrow keys step through the days; the table below has every number."></div>
     <div class="tip" id="tip" hidden></div>
   </figure>
   <p class="muted small">The count is flat where no behaviour was added: no work was done from 22 November to 8 December, and from 22 to 28 December a maintainability pass reorganised the code without changing what it does.</p>
@@ -150,11 +150,13 @@ ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 
       <li>All ten hazard classes: blocks, turrets, launchers and fans</li>
       <li>Strategy mode: F12 hands the flying to the ship, and you give it commands</li>
       <li>The debriefing after a wave, with the ships that died, who killed them and who holds a grudge</li>
+      <li>Races: the three test tracks and race-track directories, with the start gun, laps, places, computer opponents and records</li>
+      <li>Duels in Dodge City and in duel directories, against one to three opponents</li>
       <li>Sound effects and music, through the port's own mixer</li>
     </ul></div>
     <div><h3>Still ahead</h3><ul class="out">
-      <li>Races and duels</li>
       <li>The Inner Demon and the Noble Weapons</li>
+      <li>The demo and the special times of day</li>
       <li>The Ship Factory and the two extra ship sets</li>
       <li>The screen savers</li>
       <li>Most of the settings dialogs</li>
@@ -182,24 +184,25 @@ ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 
 <section aria-labelledby="h-log">
   <h2 id="h-log">Latest work</h2>
   <div class="log">
+    <time datetime="2027-01-01">1 Jan</time>
+    <p><strong>Races and duels.</strong> A night of reading the original and a morning of porting put both into the port. A race has its line-up above the gate, the countdown and the gun, flags and walls, lap times, places, a bonus for the winner and records that are kept between games; the computer pilots fly the course with a handicap that follows their gap to you. A duel shuts the gate behind the last opponent and opens it when the fight is decided. Tests build 30 recorded race starts and the recorded duels of the original and compare every word, and replay four recorded races from the gun to the end. In unattended runs the port then played about 5,600 races and 4,500 duels in 530 sessions without a fault.</p>
+    <time datetime="2027-01-01">1 Jan</time>
+    <p><strong>Five faults of the original, mended.</strong> The reading found rules of the original that spoil a game, and the port does not copy them: a ship that gave up a race could set a record no real time beats; a call for help into a wave of seven ships rebuilt the wave's last ship, the player's own included, where the port now brings the eighth ship; a setting outside its list gave a duel without an opponent; a race could start outside the course, or never start, in a small window; and after a duel left at the wrong moment the exit gate slid open and shut through all the waves that followed. A recording of the original made for this shows the sliding gate.</p>
     <time datetime="2026-12-31">31 Dec</time>
-    <p><strong>The ships milestone is closed.</strong> Every reading of the original that nobody had checked got an independent reader, and the last unread routines were read. Two recordings of the original settled open questions: it crashes in a wave that was loaded without defenders, where the port plays on, and it draws new random numbers after every closed dialog, which the port does too. Fixed on the way: on a screen wider or taller than the game's world the view stops at the world's edge, where objects used to vanish at the sides; the Enter that cancels the exit box no longer fires a missile; the debriefing names the ships; a new body bought in the ambulance rebuilds the ship. The closing runs, 670 unattended sessions with 1,200 hours of game time, found one more fault, a screen laid out a moment late after a zoom change on a very wide screen. It is fixed with a test, and the last 119 sessions ended without a fault.</p>
+    <p><strong>The ships milestone is closed.</strong> Every reading of the original that nobody had checked got an independent reader. On a screen wider or taller than the game's world the view stops at the world's edge; the Enter that cancels the exit box no longer fires a missile; the debriefing names the ships; a new body bought in the ambulance rebuilds the ship.</p>
     <time datetime="2026-12-30">30 Dec</time>
-    <p><strong>Overnight runs.</strong> The port plays whole games by itself, many at once: one driver commands the ship in Strategy mode, another flies and fights, and conditions on the game's state are checked at every frame. More than 2,500 hours of game time found six faults of the port, all fixed, each with a test that replays it. One is a fault of the original too: by its code the original crashes when two Terminators are called in at once in the middle of a wave. The port brings in both.</p>
-    <time datetime="2026-12-30">30 Dec</time>
-    <p><strong>The debug mode.</strong> Started with a script, the port plays itself with nobody at the keyboard: no window, no sound device and no waiting. An hour of game time takes about ten seconds in the optimised build, and a run gives the same result every time, on every build. A switch sets the day of the trial period, so that the trial's rules can be tested without turning the clock back.</p>
-    <time datetime="2026-12-29">29 Dec</time>
-    <p><strong>Strategy mode and the teams.</strong> F12 switches between flying the ship and commanding it, with the original's prompt, window layout, menu and command line. A test builds 21 recorded first waves of the original from their seeds and compares every word. A session with a forced seed, compared with the original frame by frame, found three faults, all fixed.</p>
+    <p><strong>Overnight runs and the debug mode.</strong> Started with a script, the port plays itself with nobody at the keyboard: no window, no sound device and no waiting, and the same result every time. In overnight runs it plays whole games, many at once, with conditions on the game's state checked at every frame; every run that goes wrong can be replayed.</p>
   </div>
 </section>
 
 <section aria-labelledby="h-next">
   <h2 id="h-next">Next</h2>
   <ul class="out">
-    <li><strong>Races, duels and the Inner Demon,</strong> the next milestone with new play in it. It starts with a reading round of the original's race courses, the duel and Demon's Gate.</li>
-    <li><strong>Overnight runs under the memory checks.</strong> A runner without the Windows layer, so that the unattended games also run with the checks for memory errors that a Windows build cannot have.</li>
-    <li><strong>Flights of the original.</strong> Recordings that need real flying, such as a fight at a defended icon or a virus striking the ship, are flown by hand in a recorded session and then compared with the port.</li>
+    <li><strong>The Inner Demon, Demon's Gate and the Noble Weapons,</strong> the second stage of this milestone. It starts with a reading round of the original.</li>
+    <li><strong>The demo and the special times of day,</strong> the third stage: the computer pilot that plays after the intro, and breakfast, coffee, lunch and tea in place of the fuel tanks.</li>
     <li><strong>Real Windows.</strong> A recorded run on Windows 10 or 11, and a look at the original on a Windows 98 machine for the questions Wine cannot answer.</li>
+    <li><strong>Flights of the original.</strong> Recordings that need real flying, such as a race for icons to its end or a duel won without help, are flown by hand in a recorded session and then compared with the port.</li>
+    <li><strong>Overnight runs under the memory checks.</strong> A runner without the Windows layer, so that the unattended games also run with the checks for memory errors that a Windows build cannot have.</li>
   </ul>
 </section>
 
@@ -207,24 +210,24 @@ ul.in li::before{background:var(--s-done)} ul.out li::before{box-shadow:inset 0 
   <h2 id="h-facts">How it is checked</h2>
   <p>Every claim about the original is tied to its bytes or to a recording of the original running under Wine. Six builds, two of them with checks for memory errors and undefined behaviour, run with their tests at the end of every stage, and continuous integration builds them again on every push. A scripted session of the whole program runs twice on every Windows build and must give the same state at every frame. In overnight runs the port plays hundreds of hours of whole games by itself with its state checked at every frame, and every run that goes wrong can be replayed.</p>
   <div class="facts">
-    <div><b>122,900</b><span>lines of port source</span></div>
-    <div><b>2,345</b><span>port test cases, all passing under Wine</span></div>
-    <div><b>3,042</b><span>fact tests on the original's bytes</span></div>
-    <div><b>48</b><span>recorded runs of the original</span></div>
-    <div><b>18</b><span>design decision records</span></div>
-    <div><b>204</b><span>commits since 23 October</span></div>
+    <div><b>128,100</b><span>lines of port source</span></div>
+    <div><b>2,588</b><span>port test cases, all passing under Wine</span></div>
+    <div><b>3,250</b><span>fact tests on the original's bytes</span></div>
+    <div><b>52</b><span>recorded runs of the original</span></div>
+    <div><b>19</b><span>design decision records</span></div>
+    <div><b>207</b><span>commits since 23 October</span></div>
   </div>
 </section>
 </main>
 <script>
 // Checklist counts at the end of each day the checklist changed: date, verified, done, in progress, not started.
-const H=[["2026-10-24",0,0,0,636],["2026-10-25",1,39,9,590],["2026-10-26",21,61,8,549],["2026-10-27",23,71,11,534],["2026-10-28",33,84,33,489],["2026-11-01",33,87,34,499],["2026-11-02",31,127,50,445],["2026-11-06",58,135,42,424],["2026-11-08",60,142,37,423],["2026-11-09",60,145,34,423],["2026-11-10",60,180,63,359],["2026-11-11",60,210,56,336],["2026-11-15",60,220,62,320],["2026-11-16",60,220,62,321],["2026-11-21",60,269,67,267],["2026-12-09",60,277,61,265],["2026-12-10",60,292,61,252],["2026-12-22",60,293,71,241],["2026-12-29",62,310,58,235],["2026-12-31",62,327,47,229]];
+const H=[["2026-10-24",0,0,0,636],["2026-10-25",1,39,9,590],["2026-10-26",21,61,8,549],["2026-10-27",23,71,11,534],["2026-10-28",33,84,33,489],["2026-11-01",33,87,34,499],["2026-11-02",31,127,50,445],["2026-11-06",58,135,42,424],["2026-11-08",60,142,37,423],["2026-11-09",60,145,34,423],["2026-11-10",60,180,63,359],["2026-11-11",60,210,56,336],["2026-11-15",60,220,62,320],["2026-11-16",60,220,62,321],["2026-11-21",60,269,67,267],["2026-12-09",60,277,61,265],["2026-12-10",60,292,61,252],["2026-12-22",60,293,71,241],["2026-12-29",62,310,58,235],["2026-12-31",62,327,47,229],["2027-01-01",62,360,38,205]];
 // Commits per day; days without commits are absent.
-const C=[["2026-10-23",3],["2026-10-24",23],["2026-10-25",14],["2026-10-26",7],["2026-10-27",6],["2026-10-28",4],["2026-11-01",7],["2026-11-02",4],["2026-11-05",1],["2026-11-06",4],["2026-11-08",4],["2026-11-09",3],["2026-11-10",4],["2026-11-11",6],["2026-11-14",1],["2026-11-15",2],["2026-11-16",1],["2026-11-21",2],["2026-12-09",7],["2026-12-10",8],["2026-12-22",4],["2026-12-23",1],["2026-12-24",19],["2026-12-25",19],["2026-12-28",39],["2026-12-29",3],["2026-12-30",7],["2026-12-31",1]];
+const C=[["2026-10-23",3],["2026-10-24",23],["2026-10-25",14],["2026-10-26",7],["2026-10-27",6],["2026-10-28",4],["2026-11-01",7],["2026-11-02",4],["2026-11-05",1],["2026-11-06",4],["2026-11-08",4],["2026-11-09",3],["2026-11-10",4],["2026-11-11",6],["2026-11-14",1],["2026-11-15",2],["2026-11-16",1],["2026-11-21",2],["2026-12-09",7],["2026-12-10",8],["2026-12-22",4],["2026-12-23",1],["2026-12-24",19],["2026-12-25",19],["2026-12-28",39],["2026-12-29",3],["2026-12-30",7],["2026-12-31",1],["2027-01-01",3]];
 // Feature areas: name, verified, done, in progress, not started.
-const A=[["Key bindings and mouse",5,55,5,21],["Windows, dialogs and panels",11,33,1,14],["Navigation and waves",11,8,2,2],["Flight model",0,16,0,1],["Weapons",2,28,0,0],["Hazards",0,20,0,2],["Ship systems and powerups",3,17,1,1],["Teams and attitudes",0,18,0,0],["Laws and Enforcers",0,22,2,0],["Ambulance, credit and fuel",8,14,1,0],["Computer ships",0,12,0,0],["Races and duels",0,0,1,19],["Inner Demon and Noble Weapons",0,0,0,13],["Settings dialogs",0,2,0,31],["INI keys",11,53,28,51],["Sound and music",5,7,1,0],["Ship Factory",0,0,0,29],["Screen savers",0,0,0,15],["Modes, demo and sessions",4,9,3,12],["Install, protection and help",2,13,2,18]];
+const A=[["Key bindings and mouse",5,56,5,20],["Windows, dialogs and panels",11,33,1,14],["Navigation and waves",11,9,2,1],["Flight model",0,16,0,1],["Weapons",2,28,0,0],["Hazards",0,22,0,0],["Ship systems and powerups",3,17,1,1],["Teams and attitudes",0,18,0,0],["Laws and Enforcers",0,24,0,0],["Ambulance, credit and fuel",8,14,1,0],["Computer ships",0,12,0,0],["Races and duels",0,19,1,0],["Inner Demon and Noble Weapons",0,0,0,13],["Settings dialogs",0,2,0,31],["INI keys",11,61,21,50],["Sound and music",5,7,1,0],["Ship Factory",0,0,0,29],["Screen savers",0,0,0,15],["Modes, demo and sessions",4,9,3,12],["Install, protection and help",2,13,2,18]];
 // Milestones: id, name, scope, state, class.
-const M=[["M1","Foundations","readers for every file format of the game","Done","ok"],["M2","Shell","window, intro, dialogs, installer, launch scene","Done","ok"],["M3","World","Navigation, wave generation, flight, status display","In progress","part"],["M4","Core loop","capture, damage, weapons, ambulance, saved games","Done","ok"],["M5","Ships and AI","teams, Enforcers, laws, hazards, Strategy mode","Done","ok"],["M6","Specials","races, duels, the Inner Demon","Not started","none"],["M7","Audio","the port's own mixer, MIDI through OPL3 or a SoundFont. Nearly done","In progress","part"],["M8","Extras","Ship Factory, screen savers","Not started","none"],["M9","Release","","Not started","none"],["M10","Quality pass","the remaster","Not started","none"]];
+const M=[["M1","Foundations","readers for every file format of the game","Done","ok"],["M2","Shell","window, intro, dialogs, installer, launch scene","Done","ok"],["M3","World","Navigation, wave generation, flight, status display","In progress","part"],["M4","Core loop","capture, damage, weapons, ambulance, saved games","Done","ok"],["M5","Ships and AI","teams, Enforcers, laws, hazards, Strategy mode","Done","ok"],["M6","Specials","races and duels are in; the Inner Demon and the demo are ahead","In progress","part"],["M7","Audio","the port's own mixer, MIDI through OPL3 or a SoundFont. Nearly done","In progress","part"],["M8","Extras","Ship Factory, screen savers","Not started","none"],["M9","Release","","Not started","none"],["M10","Quality pass","the remaster","Not started","none"]];
 
 const K=["verified","done","wip","todo"],N=["Verified","Done","In progress","Not started"];
 const $=id=>document.getElementById(id);

@@ -80,10 +80,16 @@ std::vector<int> box_controls(BoxKind kind);
 // seg6:0x2dba(kind): the ShowWindow command for one control, SW_SHOW 5 or SW_HIDE 0.
 int show_command(BoxKind kind, int id);
 
+// The value of a race or duel key within its list of `entries`, or else the key's default `def`, which a fresh INI gives;
+// that is logged once for each key. In the original a value outside the list leaves the box without a selection, and Enter
+// reads CB_ERR (-1): a duel with no opponent, which cannot be won, a race of 0 laps, a strength of -1 [BYTES
+// seg6:0x2851-0x285e seg6:0x34b5-0x35bb] [REF Win16 SDK CB_SETCURSEL] [DESIGN ADR 0019 decision 3].
+int value_in_list(const char* key, int value, int entries, int def);
+int value_in_list(const Combo& c, int value);
+
 // The index seg6:0x23d4 selects with CB_SETCURSEL (0x40e): the INI value as
 // GetPrivateProfileInt returns it, the default when the key is absent [BYTES seg6:0x2762
-// seg6:0x2773]. A value outside the list leaves no selection (CB_SETCURSEL fails), so Enter
-// reads CB_ERR (-1) [REF Win16 SDK CB_SETCURSEL].
+// seg6:0x2773] or its value lies outside the list (value_in_list).
 int initial_index(const settings::IniFile* ini, const Combo& c);
 
 // ---- geometry
@@ -108,8 +114,8 @@ Box size_box(int id, int cw, int ch, int ext);
 
 // ---- what Enter reads
 
-// CB_GETCURSEL (0x407) of each combo, -1 for CB_ERR [BYTES seg6:0x32fa-0x34aa
-// seg6:0x34de-0x365f].
+// CB_GETCURSEL (0x407) of each combo, -1 for CB_ERR, which Enter takes for the combo's default (value_in_list) [BYTES
+// seg6:0x32fa-0x34aa seg6:0x34de-0x365f].
 struct BoxValues {
     int racers = 1, race_diff = 0, race_laps = 1, race_opp = 2;  // 0x8d, 0x8e, 0x8f, 0x90
     int duelers = 0, duel_diff = 0, duel_opp = 2;                // 0x91, 0x92, 0x94

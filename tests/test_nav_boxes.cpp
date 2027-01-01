@@ -6,7 +6,9 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include <vector>
 
+#include "base/guard.h"
 #include "doctest.h"
 #include "nav/boxes.h"
 #include "settings/settings.h"
@@ -113,11 +115,33 @@ TEST_CASE("nav boxes: the INI selection of seg6:0x23d4") {
     CHECK(v.racers == 3);
     CHECK(v.race_laps == 2);
     CHECK(v.duel_opp == 5);
-    CHECK(v.duelers == -1);  // CB_SETCURSEL fails: no selection
-    CHECK(v.race_opp == -1);
+    CHECK(v.duelers == 0);   // the defaults
+    CHECK(v.race_opp == 2);
     CHECK(v.race_diff == 0);
     CHECK(v.at(0x8d) == 3);
     CHECK(v.at(0x94) == 5);
+}
+
+TEST_CASE("nav boxes: a value of the INI outside its list shows the default, and is logged once for each key [DESIGN ADR 0019 decision 3]") {
+    std::vector<std::string> logged;
+    is::base::set_guard_todo([&logged](const std::string& what, const char* address) { logged.push_back(what + " " + address); });
+    is::settings::IniFile ini(temp_ini());
+    for (const Combo& c : combos()) {
+        const int rows = static_cast<int>(c.strings.size());
+        for (int value = -2; value <= rows + 1; ++value) {
+            CAPTURE(std::string(c.key));
+            CAPTURE(value);
+            ini.set_int(is::settings::kGameSection, c.key, value);
+            CHECK(initial_index(&ini, c) == (value >= 0 && value < rows ? value : c.def));
+        }
+    }
+    CHECK(logged.size() <= combos().size());  // fewer where an earlier test has met the key
+    logged.clear();
+    CHECK(value_in_list("Checked", 3, 3, 1) == 1);
+    CHECK(value_in_list("Checked", -1, 3, 1) == 1);
+    CHECK(value_in_list("Checked", 2, 3, 1) == 2);
+    is::base::set_guard_todo({});
+    CHECK(logged == std::vector<std::string>{"the value of Checked lies outside its list: the default is taken seg6:0x2762"});
 }
 
 TEST_CASE("nav boxes: WM_SIZE places the boxes as newgame-0001 shows them") {

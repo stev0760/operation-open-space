@@ -1,6 +1,6 @@
 # ADR 0013: Wave drawing and input
 
-- **Status:** Accepted. The sentence of decision 3 on a closed box or dialog is Proposed (2026-12-31). [DESIGN]
+- **Status:** Accepted. The sentence of decision 3 on a closed box or dialog accepted by the user on 2027-01-01. [DESIGN]
 - **Scope:** how the port draws the wave (the play area, the sprites, the HUD and its child windows) on the surface of ADR 0006, and how the wave's polled keys reach the flight model under the frame model of ADR 0001. The drawing routines and the input sites themselves are in [world.md](../re/world.md); this ADR decides only what the port changes and what it keeps bit for bit. [DESIGN]
 
 ## Context

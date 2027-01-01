@@ -24,8 +24,9 @@ bool is_course_gun(const World& w, int rec);
 
 // ---- the start
 
-// seg13:0x545-0x614, ship i's line-up above the gate, in place of its turn until the gun (races.md "The line-up").
-void line_up_ship(UpdateCtx& c, World& w, int i);
+// seg13:0x545-0x614, ship i's line-up above the gate, in place of its turn until the gun (races.md "The line-up"). `from_y`
+// is the ship's height in the world before this frame's step: the one that its last picture shows.
+void line_up_ship(UpdateCtx& c, World& w, int i, std::int16_t from_y);
 
 // What a step of the countdown shows beside the finish line.
 struct CountdownShown {

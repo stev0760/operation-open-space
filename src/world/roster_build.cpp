@@ -1128,14 +1128,19 @@ void raise_opponents(World& w, int mode, RosterDraft& draft) {
 
 // The teammates [BYTES seg14:0x680-0x6fc]. A call-in for the player's own team comes here too: the
 // best known teammate that is not in the wave comes back, and only without one is a new ship made.
+//
+// The set-up fills slots 1 ... 6 alone. The original has the same limit for a call-in, which made no ship in a wave of
+// seven although record 7 was free; the port makes the eighth ship there, by the same draws [BYTES seg14:0x6b4-0x6b8]
+// [DESIGN ADR 0019 decision 2].
 void add_teammates(World& w, RosterHost& h, int mode, RosterDraft& draft) {
     if (mode == -1 || player_team(w) == mode) {
         if (mode != -1) {
             w.teammates = 1;
             draft.same_team = 0;
         }
+        const int end = mode == -1 ? kShipCount - 1 : kShipCount;
         for (int k = draft.same_team; k < w.teammates; ++k) {
-            if (!(draft.n < 7)) continue;
+            if (!(draft.n < end)) continue;
             const int s = pick_design(w, h, 1, draft.n);
             const int known = pick_known(w, h, 1, draft.n);
             if (s != -1) {
@@ -1307,14 +1312,14 @@ void finish_ships(World& w, RosterHost& h, int mode, const std::array<std::int16
 // A call-in's new ships: the design index is the slot's own, and the per-ship loop starts at the
 // first of them [BYTES seg14:0xb66-0xb7a].
 //
-// The original builds the new last ship alone. The Terminators' block can count two slots in one
-// call (seg14:0x7f8-0x830), and the slot before the last then stays a zeroed object that the same
-// pass over the ships faults on [BYTES seg8:0x2052 seg8:0x22fb]. The port builds every slot the
-// call added, as the wave's set-up does [DESIGN ADR 0016]. A call that added none builds the last
-// ship again, as the original does.
+// The original builds the wave's last ship, whatever the call has added. The Terminators' block can count two slots in
+// one call (seg14:0x7f8-0x830), and the slot before the last then stays a zeroed object that the same pass over the ships
+// faults on [BYTES seg8:0x2052 seg8:0x22fb]. The port builds every slot the call added, as the wave's set-up does [DESIGN
+// ADR 0016]. Where the call has added none, the original builds the ship anew that was the last one before it; the port
+// builds no ship that the call did not add [DESIGN ADR 0019 decision 2].
 void build_called_in_ships(World& w, RosterHost& h, const RosterDraft& draft) {
     const int last = w.last_ship;
-    const int first = std::min(draft.old_last + 1, last);
+    const int first = draft.old_last + 1;
     if (first < last) {
         static LogOnce once;
         guard_todo(once, "a call-in that adds two ships builds both, not the last alone", "seg14:0xb66");

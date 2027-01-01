@@ -39,7 +39,8 @@ TEST_CASE("nav boxes win32: create, place, show and read the RACE and DUEL boxes
     REQUIRE(parent);
     is::settings::IniFile ini(std::filesystem::temp_directory_path() / "is_test_nav_boxes_w32.ini");
     ini.set_int(is::settings::kGameSection, "Racers", 3);
-    ini.set_int(is::settings::kGameSection, "DuelOpp", 9);  // outside the list: no selection
+    ini.set_int(is::settings::kGameSection, "DuelOpp", 9);    // outside the list: the default is shown
+    ini.set_int(is::settings::kGameSection, "RaceLaps", -1);
     const auto lang = [](int id) { return "s" + std::to_string(id); };
     const int ext = create_boxes(parent, inst, nullptr, lang, &ini);
     CHECK(ext > 0);
@@ -68,7 +69,7 @@ TEST_CASE("nav boxes win32: create, place, show and read the RACE and DUEL boxes
     CHECK(v.race_opp == 2);
     CHECK(v.duelers == 0);
     CHECK(v.duel_diff == 0);
-    CHECK(v.duel_opp == -1);
+    CHECK(v.duel_opp == 2);
 
     place_boxes(parent, 552, 316, ext);
     RECT r = rect_in(parent, GetDlgItem(parent, kRaceBoxId));

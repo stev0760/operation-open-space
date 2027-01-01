@@ -78,7 +78,7 @@ One row per binding. MAINACCEL and FACTACCEL are the accelerator tables in ENG_L
 | KEY-32 | Alt+X then S: save on exit | [MANUAL High Scores] [BYTES ENG_LANG.DLL DIALOG 244] [BYTES seg2:0xe50 seg10:0x8568 seg6:0x99b6] [ORACLE core-0003] | oracle | verified | done | registered |
 | KEY-33 | Ctrl+Alt+X: self destruct | [BYTES ENG_LANG.DLL STRING 77] id 1216 [BYTES ENG_LANG.DLL STRING 83] id 1316 [BYTES seg11:0x6f3a] | strings | understood | done | unknown |
 | KEY-34 | ESC while playing: abort to the intro, offering a save | [MANUAL High Scores] [BYTES seg2:0x55c seg10:0x8568] | manual | verified | verified | unknown |
-| KEY-35 | ESC on a race track: abort the race | [MANUAL Race Courses] | manual | none | todo | unknown |
+| KEY-35 | ESC on a test track, after the gun: the race ends; a second ESC asks for the exit | [MANUAL Race Courses] [BYTES seg11:0x6b72-0x6c31] [ORACLE race-0002] | oracle | verified | done | unknown |
 | KEY-36 | ESC in the black hole: return to Inner Space | [MANUAL Inner Demon] | manual | none | todo | registered |
 | KEY-37 | ESC on the title or intro: skip it; opens Restore Game, or Navigation after the desk scene | [MANUAL QuickStart] [MANUAL Game Settings] [BYTES ENG_LANG.DLL STRING 77] id 1217 [ORACLE smoke-0001] [ORACLE newgame-0001] | oracle | none | done | demo |
 | KEY-38 | ESC in the pre-wave briefing: skip it and start the wave | [MANUAL Game Settings] [ORACLE runtime-0001] [BYTES seg7:0x2cc] | oracle | understood | done | demo |
@@ -220,7 +220,7 @@ One row per binding. MAINACCEL and FACTACCEL are the accelerator tables in ENG_L
 | NAV-19 | One directory record (0x297 bytes: path, roster indices, object counts) per entered directory, kept in the saved game | [BYTES seg6:0x36ce] [BYTES seg6:0x36b6 seg6:0x36e4] [BYTES seg7:0x5ae8 seg9:0xb2a seg9:0x2828] | code | verified | verified | unknown |
 | NAV-20 | Exit sign: once no live icon is left the gate posts blink OUT_SIGN every 400 ms | [BYTES seg12:0x1b3b seg12:0x1b5d seg12:0x1c58] | code | verified | done | unknown |
 | NAV-21 | Leaving: a player passing between the gate posts leaves through seg12:0x2288 and the wave ends 1000 ms later whatever icons remain; other objects that drift through leave the wave and an icon that does so counts as destroyed; then state 8 or the debriefing (state 2, LASTGAME) | [BYTES seg12:0x1dca seg12:0x1e35 seg12:0x2288 seg12:0x24e2 seg7:0x610 seg7:0x6dd seg9:0x6bc2 seg9:0x6cc4] [ORACLE core-0001] | code | verified | verified | unknown |
-| NAV-22 | Race wave end: every other ship with word +0x32 = 0 is credited with every icon still live (M6) | [BYTES seg9:0x6be3 seg9:0x6c22] | code | verified | todo | unknown |
+| NAV-22 | Race wave end: every other ship with word +0x32 = 0 is credited with every icon still live (M6) | [BYTES seg9:0x6be3 seg9:0x6c22] | code | verified | done | unknown |
 | NAV-23 | Gate award: a rock or icon in the 8-entry hit history of the last 200 frames that vanishes through the gate plays 0x73, posts message 0x70 and adds 800; message 0x70's text is [OPEN] | [BYTES seg7:0x18cd seg7:0x196a seg8:0x81f8] | code | understood | done | unknown |
 
 ## FLT: Flight model
@@ -293,8 +293,8 @@ Every hazard ENG_LANG names: strings 2170–2181 (plurals 12170–12181), plus r
 | HAZ-03 | Rocks: various sizes, massive and hard; hot rocks melt icons (seg7:0x4d86); a live melt against the oracle is [OPEN] | [MANUAL QuickStart] [MANUAL Dealing With Other Ships] [BYTES ENG_LANG.DLL 5000 302] [BYTES ENG_LANG.DLL STRING 10] id 153 [ORACLE runtime-0001] [BYTES seg7:0x5090 seg7:0x5163 seg7:0x5171 seg7:0x521b seg7:0x5196 seg7:0x400c seg7:0x3f65] [BYTES seg7:0x4d86] [ORACLE core-0005] | oracle | verified | done | demo |
 | HAZ-04 | FIRE BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2170 [BYTES seg12:0x390e seg9:0x18a4] [ORACLE hazards-0002] [ORACLE hazards-0003] | oracle | verified | done | unknown |
 | HAZ-05 | SNOW BLOCK | [BYTES ENG_LANG.DLL STRING 136] id 2171 [BYTES seg12:0x390e seg9:0x18a4] [ORACLE hazards-0002] [ORACLE hazards-0003] | oracle | verified | done | unknown |
-| HAZ-06 | COURSE FLAG | [BYTES ENG_LANG.DLL STRING 136] id 2172 [MANUAL Race Courses] [BYTES seg4:0x215c] [BYTES seg12:0x390e] | strings | verified | todo | unknown |
-| HAZ-07 | WALL | [BYTES ENG_LANG.DLL STRING 136] id 2173 [MANUAL Race Courses] [BYTES seg12:0x390e] | strings | verified | todo | unknown |
+| HAZ-06 | COURSE FLAG | [BYTES ENG_LANG.DLL STRING 136] id 2172 [MANUAL Race Courses] [BYTES seg4:0x215c] [BYTES seg12:0x390e] | strings | verified | done | unknown |
+| HAZ-07 | WALL | [BYTES ENG_LANG.DLL STRING 136] id 2173 [MANUAL Race Courses] [BYTES seg12:0x390e] | strings | verified | done | unknown |
 | HAZ-08 | GUN TURRET (help keyword Turrets) | [BYTES ENG_LANG.DLL STRING 136] id 2174 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] [BYTES seg10:0x18b0] [ORACLE hazards-0002] | oracle | verified | done | unknown |
 | HAZ-09 | MINE LAYER | [BYTES ENG_LANG.DLL STRING 136] id 2175 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0004] | oracle | verified | done | unknown |
 | HAZ-10 | MISSILE LAUNCHER | [BYTES ENG_LANG.DLL STRING 137] id 2176 [BYTES seg12:0x5636 seg12:0x6dea seg10:0x2ffa] [ORACLE hazards-0001] [BYTES seg10:0x18b0] [ORACLE hazards-0002] [ORACLE hazards-0003] | oracle | verified | done | unknown |
@@ -372,7 +372,7 @@ The nine crimes of the Laws of Inner Space topic, with the charge text the Hall 
 | LAW-03 | Crime: Attacking a Fleeing Ship ("Attacking The Defenseless") | [MANUAL Laws of Inner Space] [BYTES ENG_LANG.DLL STRING 69] id 1101 [BYTES ENG_LANG.DLL STRING 60] id 950 [BYTES seg4:0x5fd8] [BYTES seg4:0x61ac] | manual | verified | done | unknown |
 | LAW-04 | Crime: Taking a Dead Ship's Resource Pack ("Removing Evidence") | [MANUAL Laws of Inner Space] [BYTES ENG_LANG.DLL STRING 69] id 1100 [BYTES ENG_LANG.DLL STRING 36] id 572 [BYTES seg13:0x1f90] | manual | verified | done | unknown |
 | LAW-05 | Crime: Destroying Good (Non-virused) Icons ("Destroying An Icon") | [MANUAL Laws of Inner Space] [BYTES ENG_LANG.DLL STRING 69] id 1099 [BYTES ENG_LANG.DLL STRING 36] id 570 [BYTES seg8:0x653b] [BYTES seg8:0x7761] [BYTES seg7:0x4b95] | manual | verified | done | unknown |
-| LAW-06 | Crime: Unsportsmanlike Conduct ("Unsportsmanlike Race Conduct") | [MANUAL Laws of Inner Space] [BYTES ENG_LANG.DLL STRING 70] id 1106 [BYTES ENG_LANG.DLL STRING 61] id 963 [BYTES seg13:0x1879] | manual | verified | wip | unknown |
+| LAW-06 | Crime: Unsportsmanlike Conduct ("Unsportsmanlike Race Conduct") | [MANUAL Laws of Inner Space] [BYTES ENG_LANG.DLL STRING 70] id 1106 [BYTES ENG_LANG.DLL STRING 61] id 963 [BYTES seg13:0x1879] | manual | verified | done | unknown |
 | LAW-07 | Crime: Resisting Arrest | [MANUAL Laws of Inner Space] [BYTES ENG_LANG.DLL STRING 70] id 1105 [BYTES seg13:0xaa22] | manual | verified | done | unknown |
 | LAW-08 | Crime: Attacking An Enforcer ("Firing Upon An Officer", "Murdering An Enforcer") | [MANUAL Laws of Inner Space] [BYTES ENG_LANG.DLL STRING 69] id 1103 [BYTES ENG_LANG.DLL STRING 69] id 1098 [BYTES seg4:0x7636] [BYTES seg4:0x6356] | manual | verified | done | unknown |
 | LAW-09 | Crime: Reckless Thrusting ("Thrusting Recklessly") | [MANUAL Laws of Inner Space] [BYTES ENG_LANG.DLL STRING 69] id 1093 [BYTES ENG_LANG.DLL STRING 61] id 964 [BYTES seg8:0x5eeb] | manual | verified | done | unknown |
@@ -389,7 +389,7 @@ The nine crimes of the Laws of Inner Space topic, with the charge text the Hall 
 | LAW-20 | Punishments: fine in icons, confiscation, insults | [BYTES ENG_LANG.DLL STRING 46] id 725 [BYTES ENG_LANG.DLL STRING 46] id 726 [BYTES ENG_LANG.DLL STRING 40] ids 630–637 [BYTES seg16:0x697f] [BYTES seg16:0x6afe] [BYTES seg16:0x6ebf] | code | verified | done | unknown |
 | LAW-21 | Team lawfulness: Knights lawful, Pirates flout the law | [MANUAL Laws of Inner Space] [BYTES seg4:0x5f7b] | manual | verified | done | unknown |
 | LAW-22 | No Enforcers in duel directories | [MANUAL Duelling] [BYTES seg13:0xb705] | manual | verified | done | unknown |
-| LAW-23 | Taking race icons without winning is illegal | [MANUAL Race Courses] [BYTES seg13:0xae7c] [BYTES seg13:0x1863] | manual | verified | wip | unknown |
+| LAW-23 | Taking race icons without winning is illegal | [MANUAL Race Courses] [BYTES seg13:0xae7c] [BYTES seg13:0x1863] | manual | verified | done | unknown |
 | LAW-24 | Enforcers arrest computer ships too ("Arresting %D For") | [BYTES ENG_LANG.DLL STRING 32] id 508 [BYTES seg3:0x2bc1] [BYTES seg13:0xaad2] | strings | verified | done | unknown |
 
 ## ECO: Ambulance, credit and fuel
@@ -441,26 +441,26 @@ The nine crimes of the Laws of Inner Space topic, with the charge text the Hall 
 
 | ID | Feature | Evidence | Spec | RE | Port | Edition |
 |---|---|---|---|---|---|---|
-| RACE-01 | Race-track directories in play: multi-lap race, the winner takes the icons | [MANUAL Race Courses] [BYTES ENG_LANG.DLL STRING 121] id 1930 [BYTES ENG_LANG.DLL STRING 121] id 1932 [BYTES seg4:0x215c] [BYTES seg9:0x3a4e] | manual | verified | todo | unknown |
-| RACE-02 | Test track Lazy Loop - RACE (enterable in the demo) | [MANUAL Race Courses] [ORACLE newgame-0001] [BYTES ENG_LANG.DLL STRING 47] id 740 [BYTES ENG_LANG.DLL STRING 48] id 764 [BYTES seg6:0x3f4c seg6:0x3f8e seg6:0x3a2a seg6:0x3a2f] | oracle | verified | todo | demo |
-| RACE-03 | Test track SDi Speedway - RACE | [MANUAL Race Courses] [ORACLE newgame-0001] [BYTES ENG_LANG.DLL STRING 47] id 741 [BYTES ENG_LANG.DLL STRING 146] id 2323 [BYTES seg6:0x3f4c seg6:0x3f8e seg6:0x3a2a seg6:0x3a2f] | oracle | verified | todo | registered |
-| RACE-04 | Test track Grand Prix - RACE | [MANUAL Race Courses] [ORACLE newgame-0001] [BYTES ENG_LANG.DLL STRING 47] id 742 [BYTES ENG_LANG.DLL STRING 146] id 2323 [BYTES seg6:0x3f4c seg6:0x3f8e seg6:0x3a2a seg6:0x3a2f] | oracle | verified | todo | registered |
-| RACE-05 | Race options: competitors, course difficulty, length, competitor speed | [MANUAL Race Courses] [BYTES seg6:0x23d4] [BYTES seg6:0x31d3 seg6:0x3339 seg9:0x3db6 seg9:0x3dbd] | manual | verified | wip | unknown |
-| RACE-06 | Refuel at the start and end of every race | [MANUAL Race Courses] [BYTES seg9:0x6db0] | manual | verified | todo | unknown |
-| RACE-07 | Race runs until every ship finishes | [MANUAL Race Courses] [BYTES seg4:0x2db0] | manual | verified | todo | unknown |
-| RACE-08 | Weapons stay enabled in races; more hazards on higher waves | [MANUAL Race Courses] [BYTES seg9:0x4119] | manual | verified | todo | unknown |
-| RACE-09 | Race HUD: PREPARE TO RACE, GO, LAP, BEST LAP, LAPS TO GO, PLACE, RACE TIME, FINAL TIME | [BYTES ENG_LANG.DLL STRING 138] ids 2194–2204 [BYTES seg11:0x41bc] [ORACLE race-0002] | strings | verified | todo | unknown |
-| RACE-10 | Ship Watch time gaps updated at each flag | [MANUAL Race Courses] [BYTES ENG_LANG.DLL STRING 68] ids 1080–1085 [BYTES seg4:0x204f] | manual | verified | todo | unknown |
-| RACE-11 | Race records per ship and course: best lap, 5 and 10 laps, human and computer | [MANUAL Race Records] [BYTES ENG_LANG.DLL 5000 137] [BYTES ENG_LANG.DLL STRING 130] ids 2067–2070 [BYTES seg6:0x8cb2] | manual | verified | todo | unknown |
-| RACE-12 | Record sentences in the debriefing (course and lap records); no announcement is made during the race | [BYTES ENG_LANG.DLL STRING 141] ids 2252–2255 [BYTES ENG_LANG.DLL STRING 142] ids 2256–2265 [BYTES ENG_LANG.DLL STRING 189] id 3015 [BYTES ENG_LANG.DLL STRING 189] id 3016 [BYTES seg9:0x7a81] [ORACLE race-0002] | strings | verified | todo | unknown |
-| RACE-13 | Race course descriptions and strategy hints | [BYTES ENG_LANG.DLL STRING 101] ids 1600–1605 [BYTES ENG_LANG.DLL STRING 131] ids 2084–2088 [BYTES seg17:0x7a07] | strings | verified | todo | unknown |
-| RACE-14 | Start gun; waiting for the start | [BYTES ENG_LANG.DLL 5000 103] [BYTES ENG_LANG.DLL STRING 68] id 1086 [BYTES seg11:0x4630] [ORACLE race-0001] | strings | verified | todo | unknown |
-| RACE-15 | Duel directories (- DUEL, Dodge City): the gate shuts when the last opponent has entered and reopens when the opponents fall, no call-in takes effect, no Enforcers; only Dodge City has no icons | [MANUAL Duelling] [ORACLE newgame-0001] [BYTES ENG_LANG.DLL STRING 47] id 750 [BYTES ENG_LANG.DLL STRING 146] id 2323 [BYTES seg6:0x351d seg6:0x3569 seg6:0x3208 seg6:0x3262] [BYTES seg13:0xae83 seg4:0x7071] [ORACLE duel-0001] | oracle | verified | todo | registered |
-| RACE-16 | Duel arena briefing | [BYTES ENG_LANG.DLL 5000 104] [BYTES seg9:0x5ee7] | strings | verified | todo | unknown |
-| RACE-17 | Invitation to Dodge City | [BYTES ENG_LANG.DLL STRING 40] id 629 [BYTES seg12:0x2308] | strings | verified | todo | unknown |
-| RACE-18 | Duel result summary (hits, damage, margin) | [BYTES ENG_LANG.DLL STRING 124] id 1983 [BYTES ENG_LANG.DLL STRING 125] ids 1984–1997 [BYTES ENG_LANG.DLL STRING 189] id 3018 [BYTES seg9:0x7e0e] [ORACLE duel-0001] | strings | verified | todo | unknown |
-| RACE-19 | Race place: 1 + the number of other ships ahead by \|laps\| × flags per lap + flag index, ties broken by the smaller word at DGROUP:0x8e48 + 2i; a ship counts only with ship-record byte +0xec ≠ 0 and pool state 0; computed only while the player's pool-14 byte +0x51 is 0 | [BYTES seg4:0x8b82] | code | understood | todo | unknown |
-| RACE-20 | Race bonus to score and rating, n = ships − 1: place 1 with n ≠ 0 ((9 − DGROUP:0x94aa) × n + 4 × (DGROUP:0x94a8 + 5)) × 500; place 2 with n > 1 (8 + DGROUP:0x94a8) × 500 + (8 − DGROUP:0x94aa) × n × 200; 16-bit products; none when the player's laps − DGROUP:0x9ea0 = 1 | [BYTES seg4:0x2da2] | code | understood | todo | unknown |
+| RACE-01 | Race-track directories in play: multi-lap race, the winner takes the icons | [MANUAL Race Courses] [BYTES ENG_LANG.DLL STRING 121] id 1930 [BYTES ENG_LANG.DLL STRING 121] id 1932 [BYTES seg4:0x215c] [BYTES seg9:0x3a4e] | manual | verified | done | unknown |
+| RACE-02 | Test track Lazy Loop - RACE (enterable in the demo) | [MANUAL Race Courses] [ORACLE newgame-0001] [BYTES ENG_LANG.DLL STRING 47] id 740 [BYTES ENG_LANG.DLL STRING 48] id 764 [BYTES seg6:0x3f4c seg6:0x3f8e seg6:0x3a2a seg6:0x3a2f] | oracle | verified | done | demo |
+| RACE-03 | Test track SDi Speedway - RACE | [MANUAL Race Courses] [ORACLE newgame-0001] [BYTES ENG_LANG.DLL STRING 47] id 741 [BYTES ENG_LANG.DLL STRING 146] id 2323 [BYTES seg6:0x3f4c seg6:0x3f8e seg6:0x3a2a seg6:0x3a2f] | oracle | verified | done | registered |
+| RACE-04 | Test track Grand Prix - RACE | [MANUAL Race Courses] [ORACLE newgame-0001] [BYTES ENG_LANG.DLL STRING 47] id 742 [BYTES ENG_LANG.DLL STRING 146] id 2323 [BYTES seg6:0x3f4c seg6:0x3f8e seg6:0x3a2a seg6:0x3a2f] | oracle | verified | done | registered |
+| RACE-05 | Race options: competitors, course difficulty, length, competitor speed | [MANUAL Race Courses] [BYTES seg6:0x23d4] [BYTES seg6:0x31d3 seg6:0x3339 seg9:0x3db6 seg9:0x3dbd] | manual | verified | done | unknown |
+| RACE-06 | Refuel at the start and end of every race | [MANUAL Race Courses] [BYTES seg9:0x6db0] | manual | verified | done | unknown |
+| RACE-07 | Race runs until every ship finishes | [MANUAL Race Courses] [BYTES seg4:0x2db0] | manual | verified | done | unknown |
+| RACE-08 | Weapons stay enabled in races; more hazards on higher waves | [MANUAL Race Courses] [BYTES seg9:0x4119] | manual | verified | done | unknown |
+| RACE-09 | Race HUD: PREPARE TO RACE, GO, LAP, BEST LAP, LAPS TO GO, PLACE, RACE TIME, FINAL TIME | [BYTES ENG_LANG.DLL STRING 138] ids 2194–2204 [BYTES seg11:0x41bc] [ORACLE race-0002] | strings | verified | done | unknown |
+| RACE-10 | Ship Watch time gaps updated at each flag | [MANUAL Race Courses] [BYTES ENG_LANG.DLL STRING 68] ids 1080–1085 [BYTES seg4:0x204f] | manual | verified | done | unknown |
+| RACE-11 | Race records per ship and course: best lap, 5 and 10 laps, human and computer | [MANUAL Race Records] [BYTES ENG_LANG.DLL 5000 137] [BYTES ENG_LANG.DLL STRING 130] ids 2067–2070 [BYTES seg6:0x8cb2] | manual | verified | wip | unknown |
+| RACE-12 | Record sentences in the debriefing (course and lap records); no announcement is made during the race | [BYTES ENG_LANG.DLL STRING 141] ids 2252–2255 [BYTES ENG_LANG.DLL STRING 142] ids 2256–2265 [BYTES ENG_LANG.DLL STRING 189] id 3015 [BYTES ENG_LANG.DLL STRING 189] id 3016 [BYTES seg9:0x7a81] [ORACLE race-0002] | strings | verified | done | unknown |
+| RACE-13 | Race course descriptions and strategy hints | [BYTES ENG_LANG.DLL STRING 101] ids 1600–1605 [BYTES ENG_LANG.DLL STRING 131] ids 2084–2088 [BYTES seg17:0x7a07] | strings | verified | done | unknown |
+| RACE-14 | Start gun; waiting for the start | [BYTES ENG_LANG.DLL 5000 103] [BYTES ENG_LANG.DLL STRING 68] id 1086 [BYTES seg11:0x4630] [ORACLE race-0001] | strings | verified | done | unknown |
+| RACE-15 | Duel directories (- DUEL, Dodge City): the gate shuts when the last opponent has entered and reopens when the opponents fall, no call-in takes effect, no Enforcers; only Dodge City has no icons | [MANUAL Duelling] [ORACLE newgame-0001] [BYTES ENG_LANG.DLL STRING 47] id 750 [BYTES ENG_LANG.DLL STRING 146] id 2323 [BYTES seg6:0x351d seg6:0x3569 seg6:0x3208 seg6:0x3262] [BYTES seg13:0xae83 seg4:0x7071] [ORACLE duel-0001] | oracle | verified | done | registered |
+| RACE-16 | Duel arena briefing | [BYTES ENG_LANG.DLL 5000 104] [BYTES seg9:0x5ee7] | strings | verified | done | unknown |
+| RACE-17 | Invitation to Dodge City | [BYTES ENG_LANG.DLL STRING 40] id 629 [BYTES seg12:0x2308] | strings | verified | done | unknown |
+| RACE-18 | Duel result summary (hits, damage, margin) | [BYTES ENG_LANG.DLL STRING 124] id 1983 [BYTES ENG_LANG.DLL STRING 125] ids 1984–1997 [BYTES ENG_LANG.DLL STRING 189] id 3018 [BYTES seg9:0x7e0e] [ORACLE duel-0001] | strings | verified | done | unknown |
+| RACE-19 | Race place: 1 + the number of other ships ahead by \|laps\| × flags per lap + flag index, ties broken by the smaller word at DGROUP:0x8e48 + 2i; a ship counts only with ship-record byte +0xec ≠ 0 and pool state 0; computed only while the player's pool-14 byte +0x51 is 0 | [BYTES seg4:0x8b82] | code | understood | done | unknown |
+| RACE-20 | Race bonus to score and rating, n = ships − 1: place 1 with n ≠ 0 ((9 − DGROUP:0x94aa) × n + 4 × (DGROUP:0x94a8 + 5)) × 500; place 2 with n > 1 (8 + DGROUP:0x94a8) × 500 + (8 − DGROUP:0x94aa) × n × 200; 16-bit products; none when the player's laps − DGROUP:0x9ea0 = 1 | [BYTES seg4:0x2da2] | code | understood | done | unknown |
 
 ## DMN: Inner Demon and Noble Weapons
 
@@ -530,7 +530,7 @@ Keys are in `INSPACE.INI` `[Inner Space]` unless the row names another file or s
 | INI-02 | `LocalPath`: regenerated with Path | [ORACLE smoke-0001] [ORACLE newgame-0001] [BYTES seg6:0x725] | oracle | understood | done | demo |
 | INI-03 | `ShipPath`: ships directory (MASTER.BOD, MASTER.SHP) | [ORACLE smoke-0001] [ORACLE newgame-0001] [BYTES seg14:0x3dea] | oracle | understood | done | demo |
 | INI-04 | `SndPath`: sounds directory | [ORACLE smoke-0001] [ORACLE newgame-0001] [BYTES ISPACE.DLL seg9:0x152 seg9:0xba seg9:0x162] | oracle | understood | done | demo |
-| INI-05 | `RacePath`: directory of the race records (.rac) | [MANUAL Race Records] [ORACLE smoke-0001] [ORACLE newgame-0001] [BYTES seg6:0x9c8] | oracle | understood | todo | demo |
+| INI-05 | `RacePath`: directory of the race records (.rac) | [MANUAL Race Records] [ORACLE smoke-0001] [ORACLE newgame-0001] [BYTES seg6:0x9c8] | oracle | understood | done | demo |
 | INI-06 | `Dead`: regenerated as RETIRED | [ORACLE smoke-0001] [ORACLE newgame-0001] [BYTES seg6:0x978] | oracle | understood | done | demo |
 | INI-07 | `Games`: regenerated as GAMES | [ORACLE smoke-0001] [ORACLE newgame-0001] [BYTES seg6:0x9a0] | oracle | understood | done | demo |
 | INI-08 | `Language`: language code (ENG) for the _LANG, _FX and _HELP files | [ORACLE newgame-0001] [BYTES DGROUP:0x3a2] [BYTES seg10:0x668b] | oracle | located | done | demo |
@@ -609,13 +609,13 @@ Keys are in `INSPACE.INI` `[Inner Space]` unless the row names another file or s
 | INI-81 | `NavTop`: default 30 | [ORACLE newgame-0001] [BYTES seg6:0x1ccc] [ORACLE m2-accept-0001] | oracle | located | verified | demo |
 | INI-82 | `NavRight`: default 560 | [ORACLE newgame-0001] [BYTES seg6:0x1ce3] [ORACLE m2-accept-0001] | oracle | located | verified | demo |
 | INI-83 | `NavBottom`: default 350 | [ORACLE newgame-0001] [BYTES seg6:0x1cfa] [ORACLE m2-accept-0001] | oracle | located | verified | demo |
-| INI-84 | `Racers`: (RACE competitors), default 1 | [ORACLE newgame-0001] [BYTES seg6:0x2773] | oracle | located | wip | demo |
-| INI-85 | `RaceDiff`: (RACE difficulty), default 0 | [ORACLE newgame-0001] [BYTES seg6:0x2930] | oracle | located | wip | demo |
-| INI-86 | `RaceLaps`: (RACE laps), default 1 | [ORACLE newgame-0001] [BYTES seg6:0x2aee] | oracle | located | wip | demo |
-| INI-87 | `RaceOpp`: (RACE speed), default 2 | [ORACLE newgame-0001] [BYTES seg6:0x2c3a] | oracle | located | wip | demo |
-| INI-88 | `Duelers`: (DUEL opponents) | [BYTES DGROUP:0xdaa] [BYTES seg6:0x2851] | strings | located | wip | unknown |
-| INI-89 | `DuelDiff`: (DUEL difficulty), default 0 | [ORACLE newgame-0001] [BYTES seg6:0x2a0f] | oracle | located | wip | demo |
-| INI-90 | `DuelOpp`: (DUEL toughness), default 2 | [ORACLE newgame-0001] [BYTES seg6:0x2d7f] | oracle | located | wip | demo |
+| INI-84 | `Racers`: (RACE competitors), default 1 | [ORACLE newgame-0001] [BYTES seg6:0x2773] | oracle | located | done | demo |
+| INI-85 | `RaceDiff`: (RACE difficulty), default 0 | [ORACLE newgame-0001] [BYTES seg6:0x2930] | oracle | located | done | demo |
+| INI-86 | `RaceLaps`: (RACE laps), default 1 | [ORACLE newgame-0001] [BYTES seg6:0x2aee] | oracle | located | done | demo |
+| INI-87 | `RaceOpp`: (RACE speed), default 2 | [ORACLE newgame-0001] [BYTES seg6:0x2c3a] | oracle | located | done | demo |
+| INI-88 | `Duelers`: (DUEL opponents) | [BYTES DGROUP:0xdaa] [BYTES seg6:0x2851] | strings | located | done | unknown |
+| INI-89 | `DuelDiff`: (DUEL difficulty), default 0 | [ORACLE newgame-0001] [BYTES seg6:0x2a0f] | oracle | located | done | demo |
+| INI-90 | `DuelOpp`: (DUEL toughness), default 2 | [ORACLE newgame-0001] [BYTES seg6:0x2d7f] | oracle | located | done | demo |
 | INI-91 | `Tree`: default 0 | [ORACLE newgame-0001] [BYTES seg6:0x37ef] | oracle | located | done | demo |
 | INI-92 | `SavePrompt`: (Always Ask for Save Name) | [BYTES DGROUP:0x865] [BYTES ISPACE.DLL DGROUP:0x9dd] [BYTES seg10:0x85a5] [BYTES seg10:0x8585 seg10:0x85a5] | code | verified | done | unknown |
 | INI-93 | `PlusCount` | [BYTES DGROUP:0x879] [BYTES seg10:0x880e] | strings | located | done | unknown |

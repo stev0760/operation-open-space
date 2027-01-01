@@ -235,6 +235,10 @@ play(half-zoom "${IS_INPUTS}/half-zoom.txt")
 file(WRITE "${IS_WORK}/race-wide/INSPACE.INI"
      "[Inner Space]\nFull=1\nMenu=0\nDrive=T\nPath=\nSoundSystem=3\nMusic=1\nThePlayer=PILOT\nSize=0\nSetSize=0\n")
 play(race-wide "${IS_INPUTS}/race-wide.txt")
+file(WRITE "${IS_WORK}/race-small/INSPACE.INI"
+     "[Inner Space]\nFull=1\nMenu=0\nDrive=T\nPath=\nSoundSystem=3\nMusic=1\nThePlayer=PILOT\nSize=2\nSetSize=2\n")
+play(race-small "${IS_INPUTS}/race-small.txt")
+expect_line(race-small "note: race: over: course 0: finished, place ")
 play(closed-dialog "${IS_INPUTS}/closed-dialog.txt")
 expect_seed(closed-dialog 3 00002710)  # tick 10000, Options cancelled
 expect_seed(closed-dialog 3 00002ee0)  # tick 12000, Options accepted

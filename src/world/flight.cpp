@@ -835,6 +835,7 @@ void move_ships(FlightCtx& c) {
         entry.shield_step = s.shield_step;
         entry.shielded = static_cast<std::int8_t>(s.shielded);
         if (o.state != 0) continue;  // [BYTES seg13:0xd37]
+        const std::int16_t from_y = o.y;
         move_one_ship(c, i);
         // [BYTES seg13:0xb0-0x18c]
         bool special = s.alive == 0;
@@ -858,7 +859,7 @@ void move_ships(FlightCtx& c) {
             if (due9000 && s.goal_act == 1 && !c.action_player(i)) c.host.weapon_choice(i);
             if (g.wave_kind == kRaceWave && g.game_frames % 9u == 0 && i == g.player) c.host.race_display_tick();
             if (g.wave_kind == kRaceWave && c.race.started != 1)
-                c.host.race_line_up(i);  // seg13:0x545-0x614
+                c.host.race_line_up(i, from_y);  // seg13:0x545-0x614
             else
                 turn_ship(c, i, o, s);
         }

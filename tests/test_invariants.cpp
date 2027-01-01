@@ -16,8 +16,6 @@
 #include "doctest.h"
 #include "hazard_dump.h"
 #include "invariant_check.h"
-#include "shell/rng.h"
-#include "world/callin.h"
 #include "world/collide.h"
 #include "world/defenders.h"
 #include "world/invariants.h"
@@ -303,37 +301,6 @@ TEST_CASE("invariants: the tethers from the held object's side") {
     is::test::check_invariants(f.w, true);
 }
 
-TEST_CASE(
-    "invariants: a call-in into a full wave brings the last ship in again, whose rope keeps its slot [BYTES "
-    "seg14:0x797-0x79b seg14:0xb66-0xb73 seg13:0xb498 seg13:0xb4a7]") {
-    struct FullWaveHost final : CallInHost {  // seg14:0x0 adds no ship: build_roster leaves the count
-        is::shell::Rng numbers;
-        is::shell::Rng& rng() override { return numbers; }
-        std::int16_t team(int design) override { return static_cast<std::int16_t>(design == 0 ? 2 : 1); }
-    };
-    constexpr int kLast = kShipCount - 1;
-    for (const bool holds : {true, false}) {  // the last ship holds a rock, or ship 3 has it in tow
-        CAPTURE(holds);
-        FullWave f;
-        f.w.detail = 5;  // the call-in's limit: Detail + 3 ships besides the first [BYTES seg13:0xaeae-0xaeb8]
-        f.w.ship(0).called_for = -1;
-        if (holds)
-            f.tie(2, kLast, kPoolRocks, 9);
-        else
-            f.tie(2, 3, kPoolShips, kLast);
-        is::test::check_invariants(f.w, true);
-        const LinkSlot before = f.w.links[2];
-        FullWaveHost host;
-        REQUIRE(call_in_request(f.w, host, 0, kCallInHelp, -1) == 2);
-        CHECK(f.w.last_ship == kLast);
-        CHECK(f.w.ship_object(kLast).held_pool == -1);
-        CHECK(f.w.ship_object(kLast).owner_pool == -1);
-        CHECK(f.w.links[2].pool_a == before.pool_a);
-        CHECK(f.w.links[2].pool_b == before.pool_b);
-        is::test::check_invariants(f.w, true);
-    }
-}
-
 TEST_CASE("invariants: the objects' routines") {
     check_broken({
         {"callbacks", kPoolRocks, 59, "object word +0x5e is seg0:0x0, no routine of that slot", [](World& w) { w.pools.rec(kPoolRocks, 59).on_damage.set(0); }},
@@ -440,9 +407,11 @@ TEST_CASE("invariants: the words of a race") {
     check_broken<FullRace>({
         {"positions", kPool9, 8, "object word +0x4 is 30000, outside -10240 ... 27648", [](World& w) { w.pools.rec(kPool9, 8).x = 30000; }},
         {"race-course", -1, -1, "DGROUP:0x9322 is 3, outside 0 ... 2", [](World& w) { w.race.course = 3; }},
-        {"race-course", -1, -1, "DGROUP:0x9ea0 is 2, none of 0 1 5 10", [](World& w) { w.race.laps = 2; }},
-        {"race-course", -1, -1, "DGROUP:0x94a8 is 3, outside -1 ... 2", [](World& w) { w.race.difficulty = 3; }},
-        {"race-course", -1, -1, "DGROUP:0x94aa is 6, outside -1 ... 5", [](World& w) { w.race.opponent = 6; }},
+        {"race-course", -1, -1, "DGROUP:0x9ea0 is 2, none of 1 5 10", [](World& w) { w.race.laps = 2; }},
+        {"race-course", -1, -1, "DGROUP:0x94a8 is 3, outside 0 ... 2", [](World& w) { w.race.difficulty = 3; }},
+        {"race-course", -1, -1, "DGROUP:0x94aa is 6, outside 0 ... 5", [](World& w) { w.race.opponent = 6; }},
+        {"race-course", -1, -1, "DGROUP:0x9ea0 is 0, none of 1 5 10", [](World& w) { w.race.laps = 0; }},
+        {"race-course", -1, -1, "DGROUP:0x94aa is -1, outside 0 ... 5", [](World& w) { w.race.opponent = -1; }},
         {"race-course", -1, -1, "DGROUP:0x9ea2 is 8, outside 14 ... 14", [](World& w) { w.race.flags = 8; }},
         {"race-course", -1, -1, "DGROUP:0x9ea4 is 14, outside 17 ... 17", [](World& w) { w.race.walls = 14; }},
         {"race-course", -1, -1, "DGROUP:0x9ea6 is 4, none of 0 5", [](World& w) { w.race.guns = 4; }},
@@ -496,8 +465,8 @@ TEST_CASE("invariants: what a race may come to") {
     w.race.phase = kRaceNotShown;
     w.race.started = 0;
     is::test::check_invariants(w, true);
-    w.race.laps = w.race.difficulty = w.race.guns = 0;  // the INI names no row of the boxes
-    w.race.opponent = -1;
+    w.race.laps = 1;  // the first row of every box, and no guns
+    w.race.difficulty = w.race.opponent = w.race.guns = 0;
     w.race.make_passages();
     is::test::check_invariants(w, true);
 }
@@ -512,8 +481,18 @@ TEST_CASE("invariants: the gate of a duel") {
         f.set_gap(gap);
         is::test::check_invariants(f.w, true);
     }
-    f.set_gap(0);
-    f.w.kind = 0;  // the moving gate of another wave
+    f.w.gate[0].speed = -1;
+    is::test::check_invariants(f.w, true);
+}
+
+TEST_CASE("invariants: the first gate stands still in any wave but a duel [DESIGN ADR 0019 decision 4]") {
+    check_broken({
+        {"first-gate", -1, -1, "DGROUP:0x668a is -1, and the wave is no duel", [](World& w) { w.gate[0].speed = -1; }},
+        {"first-gate", -1, -1, "DGROUP:0x668a is 1, and the wave is no duel", [](World& w) { w.gate[0].speed = 1; }},
+    });
+    FullWave f;
+    f.w.gate[1].speed = 1;  // the others move in every wave [BYTES seg9:0x14e9 seg9:0x1500]
+    f.w.gate[2].speed = 2;
     is::test::check_invariants(f.w, true);
 }
 

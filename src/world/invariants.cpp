@@ -27,6 +27,7 @@ constexpr int kDgLinkSlots = 0x65cc;  // + 0x20·k; end A, the held object, is i
 constexpr int kLinkSlotSize = 0x20;
 constexpr int kLinkEndB = 4;  // of a slot
 constexpr int kDgPlayRect = 0x1d30;  // left, top, right, bottom
+constexpr int kDgFirstGateSpeed = 0x668a;
 constexpr int kDgPlayMode = 0x9134;
 constexpr int kDgIconsLeft = 0x91fc;
 constexpr int kDgGates = 0x9318;
@@ -166,23 +167,14 @@ std::optional<Breach> pool_roles(const World& w) {
     return word_outside(kDgRockPool, r.rocks, {kPoolRocks, kPoolRocks});
 }
 
-// A ship whose words about a rope may differ from the link slots. A call-in that finds the wave full adds none: with
-// seven ships for the player's own team, and with eight for any (roster_build.cpp add_other_teams leaves out the
-// ninth, which the original writes past the ship table). It then builds the last ship anew, also one in play, and
-// brings it in at a gate with -1 in its words +0x32 and +0x36 and no look at the slots, which is a fault of the
-// original [BYTES seg14:0x6b4-0x6b8 seg14:0x797-0x79b seg14:0xb66-0xb73 seg13:0xb498 seg13:0xb4a7]. A rope that
-// it held or hung on keeps its slot until it breaks or its other end lets go; meanwhile the ship may take another.
-// No ship leaves the count before the next set-up, so it is ship 6 or 7.
-bool may_have_come_again(int pool, int rec) { return pool == kPoolShips && rec >= kShipCount - 2; }
-
 // A link slot is free at both ends or at none, and the holder of a taken one, end B, is a record that
 // holds end A: its words +0x36/+0x38 are end A's pool and record, (10, k) while the hook of slot k
 // flies [BYTES seg11:0x9a34-0x9a63 seg12:0x3703-0x3722]. The stores of -1 come in pairs, the slot's with
 // the holder's: the release, the steal, the miss, the two breaks and the placement [BYTES
 // seg11:0x9cc9-0x9cef seg12:0x363c-0x3644 seg12:0x3749-0x3751 seg12:0x387d-0x3885 seg8:0x2052-0x205a
-// seg9:0x66dd-0x66e1 seg9:0x68e9]; a ship called in starts with -1 too [BYTES seg13:0xb4a7], which leaves a
-// slot behind when it is the last ship over again (may_have_come_again). A user that holds something lets go in
-// place of a second throw [BYTES seg11:0x9527], so no two slots have one other holder.
+// seg9:0x66dd-0x66e1 seg9:0x68e9]; a ship called in starts with -1 too [BYTES seg13:0xb4a7]. A
+// user that holds something lets go in place of a second throw [BYTES seg11:0x9527], so no two slots have one
+// other holder.
 std::optional<Breach> link_slots(const World& w) {
     for (int k = 0; k < kLinkSlots; ++k) {
         const LinkSlot& l = w.links[ix(k)];
@@ -195,7 +187,7 @@ std::optional<Breach> link_slots(const World& w) {
         if (!rec_ok(w.pools, l.pool_b, l.rec_b))
             return breach_at(kPool10, k, dgroup(address + kLinkEndB) + " names the holder " + pair_text(l.pool_b, l.rec_b) + ", which no pool has");
         const ObjectRecord& holder = w.pools.rec(l.pool_b, l.rec_b);
-        if ((holder.held_pool != l.pool_a || holder.held_rec != l.rec_a) && !may_have_come_again(l.pool_b, l.rec_b))
+        if (holder.held_pool != l.pool_a || holder.held_rec != l.rec_a)
             return breach_at(l.pool_b, l.rec_b,
                              "the holder of slot " + std::to_string(k) + " holds " + pair_text(holder.held_pool, holder.held_rec) + " in " + object_word(offsetof(ObjectRecord, held_pool)) + ", the slot " + pair_text(l.pool_a, l.rec_a));
     }
@@ -217,7 +209,7 @@ std::optional<Breach> held_ends(const World& w) {
         if (!rec_ok(w.pools, l.pool_a, l.rec_a))
             return breach_at(kPool10, k, dgroup(kDgLinkSlots + kLinkSlotSize * k) + " names the held object " + pair_text(l.pool_a, l.rec_a) + ", which no pool has");
         const ObjectRecord& held = w.pools.rec(l.pool_a, l.rec_a);
-        if ((held.owner_pool != l.pool_b || held.owner_rec != l.rec_b) && !may_have_come_again(l.pool_a, l.rec_a))
+        if (held.owner_pool != l.pool_b || held.owner_rec != l.rec_b)
             return breach_at(l.pool_a, l.rec_a,
                              "the object that slot " + std::to_string(k) + " holds has the holder " + pair_text(held.owner_pool, held.owner_rec) + " in " + object_word(offsetof(ObjectRecord, owner_pool)) + ", the slot " + pair_text(l.pool_b, l.rec_b));
     }
@@ -489,19 +481,16 @@ std::optional<Breach> none_of(int address, int value, std::initializer_list<int>
     return breach(std::move(text));
 }
 
-// The options of a race and the counts of its course. 1, 5 or 10 laps, or 0 when the INI's `RaceLaps` names no row of
-// the box before the first race [BYTES seg6:0x3434-0x3444]; the two lists without a row in use give -1 [BYTES
-// seg6:0x3392 seg6:0x33dc]. The counts are the course's, the guns' 0 where the course has none switched on [BYTES
-// seg9:0x40fc-0x412c].
+// The options of a race and the counts of its course: 1, 5 or 10 laps, and a row of each of the two lists, as Enter
+// (nav/boxes.h value_in_list) and the generator give them [BYTES seg6:0x3434-0x3444 seg6:0x3392 seg6:0x33dc]. The counts
+// are the course's, the guns' 0 where the course has none switched on [BYTES seg9:0x40fc-0x412c].
 std::optional<Breach> race_course_words(const World& w) {
     if (w.kind != kRaceWave) return std::nullopt;
     const RaceState& r = w.race;
     if (auto b = word_outside(kDgCourse, r.course, {0, kCourses - 1})) return b;
-    if (auto b = none_of(kDgLaps, r.laps, {0, 1, 5, 10})) return b;
-    if (w.player_game != 0) {  // the demo takes `DDiff` from the INI as it stands [BYTES seg6:0x3267]
-        if (auto b = word_outside(kDgDifficulty, r.difficulty, {-1, 2})) return b;
-        if (auto b = word_outside(kDgOpponent, r.opponent, {-1, 5})) return b;
-    }
+    if (auto b = none_of(kDgLaps, r.laps, {1, 5, 10})) return b;
+    if (auto b = word_outside(kDgDifficulty, r.difficulty, {0, 2})) return b;
+    if (auto b = word_outside(kDgOpponent, r.opponent, {0, 5})) return b;
     const RaceCourse& course = race_course(r.course);
     if (auto b = word_outside(kDgFlags, r.flags, {course.flags, course.flags})) return b;
     if (auto b = word_outside(kDgWalls, r.walls, {course.posts - course.flags, course.posts - course.flags})) return b;
@@ -593,6 +582,13 @@ std::optional<Breach> race_posts(const World& w) {
 
 // ---- a duel
 
+// The first gate moves in a duel alone: every other wave is set up with it at rest, and nothing starts it [BYTES
+// seg9:0x14e9 seg9:0x1500] [DESIGN ADR 0019 decision 4].
+std::optional<Breach> first_gate(const World& w) {
+    if (w.kind == kDuelWave || w.gate[0].speed == 0) return std::nullopt;
+    return breach(dgroup(kDgFirstGateSpeed) + " is " + std::to_string(w.gate[0].speed) + ", and the wave is no duel");
+}
+
 // The gap between the posts of a duel's gate: it stands open at 1200, closes until it is below 80, which is 72, and opens
 // until it is above 1200, each post by 8 units at a time [BYTES seg9:0x6501-0x6508 seg12:0x1776-0x1852] [ORACLE
 // hazards-0003]. The open gate has no widest place: each further ship that goes through it or dies with no opponent left,
@@ -616,7 +612,7 @@ struct Condition {
     bool in_wave_only = false;
 };
 constexpr bool kAlways = false, kInWave = true;
-constexpr std::array<Condition, 27> kConditions = {{
+constexpr std::array<Condition, 28> kConditions = {{
     {"pool-storage", pool_storage, kAlways},
     {"pool-in-use", pool_in_use, kAlways},
     {"ship-count", ship_count, kInWave},
@@ -643,6 +639,7 @@ constexpr std::array<Condition, 27> kConditions = {{
     {"race", race_words, kInWave},
     {"race-ships", race_ships, kInWave},
     {"race-posts", race_posts, kInWave},
+    {"first-gate", first_gate, kInWave},
     {"duel-gate", duel_gate, kInWave},
 }};
 
