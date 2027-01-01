@@ -363,7 +363,7 @@ The file `RacePath` + course name + `.rac` keeps the best times of each ship on 
   - For a ship without a roster record it builds a name from string 788 `Officer` and a number. [BYTES seg17:0x8e79 seg17:0x8eaf seg17:0x8ef1] [BYTES ENG_LANG.DLL STRING 50] id 788
 - seg9:0x2828 posts the results: category 0 for 1 lap, 1 for 5 laps and 2 for 10 laps (DGROUP:0x9ea0). It posts each ship's total time DGROUP:0x9e60 + 4i in that category when the category is 1 or 2 [BYTES seg9:0x28e2], and its time DGROUP:0x9e90 + 4i in category 0. Times are capped at 0xfa00. [BYTES seg9:0x289d seg9:0x28b1 seg9:0x28be seg9:0x28c5 seg9:0x28f3 seg9:0x28f8 seg9:0x294a]
 - Slot 1 receives every ship's times. Slot 0 receives the player's times only, while DGROUP:0x95bc ≠ 0. [BYTES seg9:0x28e8 seg9:0x291b seg9:0x29a9]
-- The totals in DGROUP:0x9e60 count wave frames ([globals.md](globals.md#global-table)). The unit of DGROUP:0x9e90, and whether it is the best lap, are [OPEN].
+- The totals in DGROUP:0x9e60 count wave frames ([globals.md](globals.md#global-table)). DGROUP:0x9e90 is the ship's best lap in wave frames. [BYTES seg4:0x2540-0x2594 seg4:0x2cee-0x2d48] Who posts what, and the fault that stores the gun's frame as a time, are in [races.md](races.md#race-records).
 
 ## INI files
 

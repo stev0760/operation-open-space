@@ -305,6 +305,8 @@ With byte +0xcd ≥ 0 and class < 2: if ship +0xcd is dead, the ship sends seg3:
 seg4:0x8626 stores DGROUP:0x9686 = 1 when dword DGROUP:0x8e28 + 2000 > now, or when the player's goal is the scored (pool, rec) with +0x38 = 1 and DGROUP:0x8e28 + 3000 > now, and 0 otherwise; it also clears DGROUP:0x968a and DGROUP:0x9688 [BYTES seg4:0x8642-0x8696]. seg4:0x59bc later overwrites DGROUP:0x9686 at seg4:0x5c78, so the value seg4:0x8626 leaves is not the final one ([pitfalls.md](pitfalls.md)).
 
 ### The race winner, seg4:0x8d3a()
+Who wins a race, and what the wave's end gives him, is in [races.md](races.md#taking-icons).
+
 It returns [bp−0xa]: the ship with byte +0xec ≠ 0, pool-14 object `state` 0 and object byte +0x51 = 2 whose dword DGROUP:0x9e60 + 4i is least (unsigned, from 1000000). The word is written only when a candidate beats the best, so with no finished ship it is a stale stack word (ADR 0016 decision 1 reads it as 0) [BYTES seg4:0x8d47-0x8db0].
 
 ## The Hall of Justice (state 8)

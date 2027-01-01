@@ -16,6 +16,7 @@ What the original's code does, each claim tagged with its evidence and confirmed
 |---|---|
 | [`shell.md`](re/shell.md) | Start-up, screens, intro, dialogs and exit |
 | [`nav.md`](re/nav.md) | The Navigation window, the directory tree and the filesystem walk |
+| [`races.md`](re/races.md) | Races and duels: how a wave becomes one, the courses, the start, laps and finish, the computer pilots' racing, the race display and records, the duel's opponents, rules and end |
 | [`world.md`](re/world.md) | The wave: set-up, world, flight and drawing |
 | [`core.md`](re/core.md) | Collisions, damage, capture, the wave end, weapons and the economy |
 | [`ships.md`](re/ships.md) | Computer ships: roster, entry, pictures and perspective shifting |

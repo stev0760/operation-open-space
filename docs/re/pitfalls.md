@@ -75,6 +75,13 @@ These are rules for working on this binary. Each one exists because ignoring it 
 
 - **The debriefing's revenge line is at seg9:0x7ffd, not in seg9:0x8838.** String 3013 is appended for a ship of team 7; seg9:0x8838 adds 881 " OWES YOU ONE" or 882 " HOLDS A GRUDGE AGAINST YOU" after a 3017 line. `[BYTES seg9:0x7ffd-0x8096]` `[BYTES seg9:0x8859-0x88ad]`
 - **A virused player's wave end writes DEMOGAME.SAV, not LASTGAME.SAV.** seg6:0x885c names the file by DGROUP:0x95bc, which a virus clears. `[BYTES seg6:0x8973]`
+- **Kind 7 is stored after the test for it.** seg9:0x3d5f can never hold, so a duel has hazards; do not port the zeroed target. `[BYTES seg9:0x3d5f seg9:0x3e00]`
+- **Word +0xda is both the lap count and the thrust's speed cap.** A finished computer ship's laps become 90 or 120 and are still read as laps. `[BYTES seg11:0x5c81-0x5cd7]`
+- **DGROUP:0x9eb5 has three values.** 0xff counts as "not over" for the view (`= 1` is tested) and as "not running" for walls and guns (`≠ 0`). `[BYTES seg4:0x278e seg12:0x3f4c]`
+- **A wall post is drawn from a slot nothing fills.** The wall is its line. `[BYTES seg12:0x3960-0x3967]`
+- **The gate's speed word outlives a duel.** An opening gate left behind makes gate 0 of later waves swing. `[BYTES seg12:0x1835-0x184c]`
+- **The race display counts the start and the place.** seg11:0x41bc runs the countdown whatever it shows and counts the place only when it shows. `[BYTES seg11:0x41cc-0x41d0 seg11:0x4630]`
+
 ## Tools
 - **Ghidra decompilation is only as good as the import.** Without NE relocation records, Ghidra resolves no imports or far calls, and it disassembles DGROUP as code. Import the output of `isre rebuild`, never the packed file. `[REF Ghidra 12.1.2 NE loader]`
 - **Linear-sweep disassembly loses sync** inside data embedded in code (for example `seg5:0x351` swallows the prologue at `0x352`). Use `isre asm`, which descends recursively from known entries. `[BYTES seg5:0x351]`

@@ -1022,5 +1022,5 @@ hazards-0002 dumped 39 first waves of the original as bytes (counts, class picks
 - A fire or snow block's effect on the player's heat and velocity, what a mine or battery does on contact with a ship in motion, the chance per aim frame and the burst count of the guns (what each class fires, how often and from how far are under "Stage 7 runs"), and the unexplained +1000 score steps and the pool-8 in-use count falling after deaths (3.11). [OPEN]
 - The sound slots of a hazard's death (selectors 0557, 056f, 064f) and the selector-to-slot map. [OPEN]
 - Whether the game's menus reach a state-1 entry from a state other than 1 or a load with DGROUP:0x92e2 ≠ 0 after a wave with gun hazards, which leaves the image cache's keys with freed DCs (3.10). [OPEN]
-- The race classes COURSE FLAG and WALL (M6).
+- No recording shows what the race classes COURSE FLAG and WALL do when hit; the bytes are in [races.md](races.md#flags-walls-and-guns-in-the-wave). [OPEN]
 - ISPACE.DLL's quick sheet (selector 1) and the pixel rules of the sheet renderer for graphics 620 and 640 (ispace.md).

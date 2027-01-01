@@ -212,6 +212,8 @@ The status text DGROUP:0x6a24 is drawn by seg6:0x5b4c over the band seg11:0x1774
 - newgame-0001 shows "There are 3 icons in 3 files.You have not been here before." and "No apps in this directory. Select another directory to enter.". [ORACLE newgame-0001]
 
 ## Race and duel boxes
+What the options do in the wave is in [races.md](races.md); DuelDiff (DGROUP:0x94a8) has no reader a duel reaches. [BYTES seg4:0x2eb1 seg9:0x4120 seg11:0x48b6]
+
 seg6:0x2dba(kind) shows the box of the selected row with SW_SHOW: kind 1 the RACE controls 0x8c–0x90, kind 2 the DUEL controls 0x93, 0x91, 0x92 and 0x94, kind 0 neither. The controls are created in seg6:0x23d4 ([shell.md](shell.md#game-start-dialogs), item 11). [BYTES seg6:0x2dba seg6:0x55df seg6:0x56e9 seg6:0x57c6]
 
 - 0x8c and 0x93 are group boxes (class "button", style 0x50000007) captioned 2145 "RACE" and 2146 "DUEL". [BYTES seg6:0x2587 seg6:0x2595 seg6:0x25e5] [BYTES ENG_LANG.DLL STRING 135] ids 2145–2146
@@ -251,6 +253,7 @@ seg6:0x301a is the Enter routine; its callers, the state request and the briefin
 5. **Race.** From the boxes ([Race and duel boxes](#race-and-duel-boxes)): DGROUP:0x94e = (racers index 0 ? 1 : index + 1) + 4i for the course 740 + i that the path minus "\" minus 739 ends with, DGROUP:0x94a8 = difficulty index, DGROUP:0x94aa = opponent index, DGROUP:0x9ea0 = laps, and DGROUP:0x38c8 = DGROUP:0x6990 = the course name. [BYTES seg6:0x31d3 seg6:0x32a6 seg6:0x32b3 seg6:0x3339 seg6:0x3392 seg6:0x33dc seg6:0x3426 seg6:0x343e seg6:0x348d]
    - With DGROUP:0x90f8 ≠ 0 and DGROUP:0x8e5e ≠ 0 a race takes INI `DRacers` (DGROUP:0x94e = DRacers + 1), `DDiff` (DGROUP:0x94a8) and `DLaps` instead of the boxes, with DGROUP:0x94aa = 2. `DLaps` 1, 2 and 3 give 1, 5 and 10 laps; another non-zero value leaves DGROUP:0x9ea0 unchanged; `DLaps` = 0 takes rand() % 7 (seg5:0xdc, signed idiv): 4 gives 1, 5 gives 10, anything else 5. [BYTES seg6:0x3208 seg6:0x3262 seg6:0x327e seg6:0x328b-0x32a6 seg6:0x32ae seg6:0x3434 seg6:0x3439]
 6. **Duel.** From the boxes: DGROUP:0x950 = opponents index + 2, DGROUP:0x94a8 = difficulty index, DGROUP:0x94aa = opponent-strength index, and DGROUP:0x38c8 = DGROUP:0x6990 = 750 "Dodge City". Whenever DGROUP:0x90f8 ≠ 0, without a DGROUP:0x8e5e test, a duel takes INI `DuelDiff` with DGROUP:0x94aa = 2 and DGROUP:0x950 = 2. [BYTES seg6:0x34b5 seg6:0x34ca seg6:0x351d seg6:0x3569 seg6:0x35b3 seg6:0x3642]
+   - The duel test is on the path's ending, so a directory on disk that ends in " - DUEL" is a duel too; when it is and what follows is in [races.md](races.md#how-a-wave-becomes-a-duel).
 7. **Ordinary directory.** It is accepted only when seg6:0x4190(DGROUP:0x38c8) finds a *.exe (attribute 0) and seg6:0x3f4c(DGROUP:0x6990) is below 2 (signed), so complete and locked directories cannot be entered and visited ones can. [BYTES seg6:0x3661-0x3683 seg6:0x3666 seg6:0x366e seg6:0x3675 seg6:0x367e]
 8. **Acceptance** (seg6:0x3686) adds or finds the directory record ([Directory records](#adding-a-record)) and continues as [shell.md](shell.md#game-start-dialogs) item 12 describes. [BYTES seg6:0x3686 seg6:0x36b6]
 
