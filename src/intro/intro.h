@@ -191,11 +191,9 @@ public:
     virtual void clear_wave_if_new() = 0;  // DGROUP:0x91f8 = 0 when DGROUP:0x92e4 = 0
     virtual std::string drive_text() = 0;  // seg15:0x6558 of DGROUP:0x94ac
     virtual void open_navigation() = 0;    // seg6:0x1c72(1)
-    // The pending WM_KEYUP stays for the next tick (DGROUP:0x8e62 not cleared).
+    // The pending WM_KEYUP stays for the next tick (DGROUP:0x8e62 not cleared). It has passed the input
+    // path's gate (shell/input_gate.h) and does not come to it again.
     virtual void keep_key() = 0;
-    // The input path drops keys until DGROUP:0x3b94 (now + 500 after each dialog); the key
-    // that keep_key() keeps passes once.
-    virtual bool keys_held(Tick now) = 0;
     // The original draws on the screen DC; the port shows what the intro drew so far before
     // a step that takes time [DESIGN].
     virtual void present() = 0;
@@ -241,8 +239,7 @@ public:
     // seg11:0x7902 with a WM_KEYUP key (the input path already holds back every key before
     // Calibrate ends, shell.md "Input").
     void key_up(std::uint32_t vk, Tick now);
-    // seg10:0x82a2's tail on the phase deadline DGROUP:0x6e28 after dialog `cmd` returned
-    // `result` (rules: dialogs::deadline_after_dialog).
+    // seg10:0x82a2's tail on the phase deadline DGROUP:0x6e28 after dialog `cmd` returned `result`.
     void after_dialog(int cmd, int result);
 
     // ---- state, for the tests and the logs

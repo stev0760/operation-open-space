@@ -14,7 +14,7 @@ TEST_CASE("nav win32: install() names the Host inputs left unset") {
     is::nav::Host h;
     const auto v = is::nav::unset_inputs(h);
     for (const char* n : {"lang", "edition", "player", "store", "command_line", "demo_type", "wave",
-                          "restored", "entered"})
+                          "restored", "entered", "repaint_main"})
         CHECK(std::find(v.begin(), v.end(), std::string(n)) != v.end());
     h.lang = [](int) { return std::string(); };
     h.edition = [] { return -1; };
@@ -25,6 +25,7 @@ TEST_CASE("nav win32: install() names the Host inputs left unset") {
     h.wave = [] { return 0; };
     h.restored = [] { return 0; };
     h.entered = [](const std::string&) {};
+    h.repaint_main = [] {};
     CHECK(is::nav::unset_inputs(h).empty());
 }
 

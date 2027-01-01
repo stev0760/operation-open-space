@@ -155,10 +155,13 @@ ScreenPoint screen_to_world(const ViewState& v, std::int16_t x, std::int16_t y, 
     std::int16_t x0 = v.x0, y0 = v.y0;
     if (x0 < 0) x0 = add16(x0, shl16(kWorldCells, 3));
     if (y0 < 0) y0 = add16(y0, shl16(kWorldCells, 3));
-    // (x << s) sign-extended plus the origin, 32-bit [BYTES seg8:0x2c04-0x2c32]
+    // The pixels before the view come off first [DESIGN ADR 0006 decision 6]; then (x << s) sign-extended
+    // plus the origin, 32-bit [BYTES seg8:0x2c04-0x2c32]
+    const std::int16_t vx = sub16(x, view_margin(v.play_w, v.shift));
+    const std::int16_t vy = sub16(y, view_margin(v.play_h, v.shift));
     const int s = v.shift & 0x1f;
-    std::int32_t X = static_cast<std::int32_t>(x0) + shl16(x, s);
-    std::int32_t Y = static_cast<std::int32_t>(y0) + shl16(y, s);
+    std::int32_t X = static_cast<std::int32_t>(x0) + shl16(vx, s);
+    std::int32_t Y = static_cast<std::int32_t>(y0) + shl16(vy, s);
     const std::int32_t W = shl16(kWorldCells, 3);
     if (X > W) X -= W;  // signed 32-bit compare [BYTES seg8:0x2c3c-0x2c48]
     if (Y > W) Y = static_cast<std::int32_t>((static_cast<std::uint32_t>(Y) & 0xffff0000u) |

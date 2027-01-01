@@ -61,7 +61,7 @@ public:
     virtual bool race() const { return false; }             // DGROUP:0x94e
     virtual std::string pilot() const { return {}; }        // DGROUP:0x380c, ThePlayer
     virtual std::string lang(int) { return {}; }            // LoadString(DGROUP:0x9212, id)
-    virtual int rand() { return 0; }                        // seg5:0xdc
+    virtual int rand() = 0;                                 // seg5:0xdc
     // Ship words +0x32 (DGROUP:0x70c2) and +0x06 (DGROUP:0x7096) of ship `rec`, for code 0xb7's
     // test [BYTES seg3:0x718-0x729].
     virtual int ship_goal_pool(int /*rec*/) const { return -1; }

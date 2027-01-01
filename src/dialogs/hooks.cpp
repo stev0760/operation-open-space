@@ -40,6 +40,7 @@
 #include "platform/text_win32.h"
 #include "world/roster_build.h"
 #include "shell/edition.h"
+#include "shell/input_gate.h"
 #include "shell/rng.h"
 #include "world/cheats.h"
 #include "world/flight_hooks.h"
@@ -162,6 +163,15 @@ void size_reread() {
     g.dialogs->session.size = world::current().size;
 }
 
+// The clock's words after a dialog of ordinal 10, Save Game or Options: DGROUP:0x1e50 = now, and
+// DGROUP:0x3b94 holds the input back from here on (shell/input_gate.h) [BYTES seg10:0x7f5b-0x7f75
+// seg10:0x83ea-0x8404 seg10:0x860d-0x8627].
+void hold_input() {
+    const shell::Tick now = app::now_tick();
+    g.game.sample(now);
+    g.dialogs->session.input_held_until = shell::input_held_until(now);
+}
+
 void write_log(int cmd, int result) {
     char buf[96] = {};
     std::snprintf(buf, sizeof buf, "dialog: ordinal 10 command %d returned %d", cmd, result);
@@ -241,17 +251,7 @@ public:
         g.nav->attach(g.main, g.font.get());  // the font lent, renewed before every open (nav_win32.h Host::font)
         g.nav->open(1, g.dialogs->session.drive);
     }
-    void keep_key() override {
-        g.dialogs->session.keep_once = true;
-        g.game.post_input({shell::kWmKeyUp, shell::kVkEscape, 0});
-    }
-    bool keys_held(intro::Tick now) override {
-        if (g.dialogs->session.keep_once) {
-            g.dialogs->session.keep_once = false;
-            return false;
-        }
-        return now < g.dialogs->session.key_hold;
-    }
+    void keep_key() override { g.game.post_input({shell::kWmKeyUp, shell::kVkEscape, 0}); }
     void present() override { app::present_frame(); }
 };
 
@@ -302,10 +302,9 @@ int dialog(int cmd) {  // seg10:0x82a2
     Env env = make_env(x4, x5);
     const int r = ordinal10(env, cmd);
     write_log(cmd, r);
-    const shell::Tick now = app::now_tick();  // DGROUP:0x1e50 [BYTES seg10:0x83ef]
-    g.dialogs->session.key_hold = now + 500;  // DGROUP:0x3b94 [BYTES seg10:0x8401]
-    size_reread();                            // seg10:0x7f88 [BYTES seg10:0x8409]
-    if (cmd == kCmdBenefits) {                // [BYTES seg10:0x841d seg10:0x8429]
+    hold_input();
+    size_reread();              // seg10:0x7f88 [BYTES seg10:0x8409]
+    if (cmd == kCmdBenefits) {  // [BYTES seg10:0x8429-0x8440]
         if (r != 0) {
             sound(0x13);
             bool opened = false;
@@ -313,12 +312,12 @@ int dialog(int cmd) {  // seg10:0x82a2
         }
         return r;
     }
-    if (r != 0) {  // [BYTES seg10:0x845b-0x8534]
-        g.hud_dirty = false;  // DGROUP:0x8f64
-        // The WM_PAINT that the closed dialog leaves the main window draws nothing and sets the flag
-        // again [BYTES seg2:0x9b7]: without it the briefing's repaint is the one left out, and with it
-        // the briefing's seed. A composited desktop sends none, so the port asks for it [DESIGN].
-        if (g.main) app::ask_paint(g.main);
+    if (takes_accepted_block(cmd, r)) {  // [BYTES seg10:0x844a-0x8534]
+        // DGROUP:0x8f64. In a wave and under the help window the paint that the closed dialog left the
+        // main window has run already (app::modal_closed), and the next one is left out; elsewhere it
+        // comes after this as 0x978 and is itself the one left out, but in the title's phases 4 and 5
+        // and in the states 6 and 8, which leave none out [BYTES seg2:0x97a-0x9b7].
+        g.repaint_flag.clear();
         // DGROUP:0x104e, 0x104c and 0x951c = 0 on every accepted command (cheats.h CheatState,
         // CollideGlobals::god_mode) [BYTES seg10:0x8503-0x850b].
         world::cheat_state(world::current()).wildcard_cheat = 0;
@@ -351,7 +350,7 @@ int save_step(int arg) {  // seg10:0x8568
         Env env = make_env(0, 0);
         r = ordinal10(env, kCmdSaveGame);
         write_log(kCmdSaveGame, r);
-        g.dialogs->session.key_hold = app::now_tick() + 500;  // [BYTES seg10:0x8612 seg10:0x8624]
+        hold_input();
     }
     if (r != 0) {
         // seg10:0x863d: arguments 0 and -1 call seg6:0x885c(1, 0) directly, 1 ... 3 the
@@ -431,9 +430,8 @@ void options_command() {
     const int r = options_ordinal10(env, g.dialogs->options);  // ordinal 10 command 0 [BYTES seg10:0x7f4e]
     write_log(kCmdOptions, r);
     if (g.dialogs->rate_settings) g.dialogs->rate_settings();  // seg6:0xb3e [BYTES seg10:0x7f52]
-    size_reread();                            // seg10:0x7f88
-    const shell::Tick now = app::now_tick();  // DGROUP:0x1e50 = now [BYTES seg10:0x7f60]
-    g.dialogs->session.key_hold = now + 500;  // DGROUP:0x3b94
+    size_reread();  // seg10:0x7f88 [BYTES seg10:0x7f58]
+    hold_input();
     music(-3);  // [BYTES seg10:0x7f7e]
 }
 

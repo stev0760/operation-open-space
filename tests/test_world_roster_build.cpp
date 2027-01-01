@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "doctest.h"
@@ -384,6 +385,119 @@ TEST_CASE("seg14:0x0: a Terminator call-in that counts two ships builds both [DE
     CHECK(v.last_ship == 1);
     CHECK(v.ship_object(1).mass > 0);
     CHECK(h.bought == std::vector<int>{1});
+}
+
+TEST_CASE("seg14:0x0: a call-in of another team's ship makes a new record [BYTES seg14:0xdf0-0x10cd] [DESIGN ADR 0016]") {
+    FakeHost h;
+    if (!load_master(h)) {
+        MESSAGE("skipped: IS_ORIGINAL_DIR not available");
+        return;
+    }
+    World w;
+    base_world(w);
+    w.wave = 1;
+    build_wave_roster(w, h, -1);
+    REQUIRE(w.last_ship == 0);
+    REQUIRE(w.roster.size() == 1);
+    REQUIRE(design_team(w, w.ship(0).design_index) != 4);
+    w.wave = 3;
+    w.dir().b[nav::kDirResidents + 2] = 0;  // the player's number among the residents
+    const auto residents = w.dir().b;
+    const RosterRecord player = w.roster[0];
+    // The score an avenger left at the last pick of a known ship: no new design reaches it [BYTES
+    // seg14:0x3b23-0x3b8f seg14:0xde5-0xdec].
+    std::int16_t known = 3000;
+    SUBCASE("the last known ship's score above the new one's") { known = 3000; }
+    SUBCASE("below it, the branch the original takes") { known = -1000; }
+    w.known_ship_score = known;
+    roster_words(w).mode = 4;  // seg14:0x0's argument, which the pick reads
+    is::shell::Rng draws = h.r;
+    const is::shell::Rng before = h.r;
+    const int design = pick_design(w, h, 4, 1);
+    std::swap(draws, h.r);  // the generator as it stood, and `draws` after the pick's draws
+    REQUIRE(h.r.state() == before.state());
+    const int credit = draws.rand(), resources = draws.rand();
+
+    const RosterBuild b = build_wave_roster(w, h, 4);
+    CHECK(b.count == 2);
+    REQUIRE(w.last_ship == 1);
+    REQUIRE(w.roster.size() == 2);
+    CHECK(w.ship(1).roster_index == 1);
+    const RosterRecord& n = w.roster[1];
+    CHECK(n.shp == design);
+    CHECK(n.team == 4);  // the team that was asked for
+    CHECK(n.w06 == 15);
+    // The branch's two draws and no other [BYTES seg14:0x106c-0x109f].
+    CHECK(n.credit10 == credit % ((w.score_level + 1) * 10) + 10);
+    CHECK(n.resources == resources % ((w.score_level + 1) * 50) + 150);
+    CHECK(h.r.state() == draws.state());
+    CHECK(std::string(n.name.data()) == "KNIGHT 1");
+    CHECK(w.known_ship_score == known);  // this path does not write it
+    // The player's record and the residents stay as they are.
+    CHECK(w.dir().b == residents);
+    CHECK(w.ship(0).roster_index == 0);
+    CHECK(w.roster[0].credit10 == player.credit10);
+    CHECK(w.roster[0].shp == player.shp);
+}
+
+TEST_CASE("seg14:0x0: a call-in for the player's own team brings a known teammate back [BYTES seg14:0x686-0x6f0 seg14:0x3827-0x3832]") {
+    FakeHost h;
+    if (!load_master(h)) {
+        MESSAGE("skipped: IS_ORIGINAL_DIR not available");
+        return;
+    }
+    World w;
+    base_world(w);
+    w.wave = 1;
+    build_wave_roster(w, h, -1);
+    REQUIRE(w.last_ship == 0);
+    w.wave = 3;
+    // A KNIGHT calls a KNIGHT, and one of an earlier wave is free.
+    set_design_team(w, w.ship(0).design_index, 4);
+    w.roster[0].team = 4;
+    int knight = -1;
+    for (std::size_t v = 0; v < h.shp.records.size() && knight == -1; ++v)
+        if (h.shp.records[v].team == 4 && !h.shp.records[v].name.empty()) knight = static_cast<int>(v);
+    REQUIRE(knight != -1);
+    w.roster.push_back(RosterRecord{});
+    w.roster[1].shp = static_cast<std::int16_t>(knight);
+    w.roster[1].team = 4;
+    w.roster[1].systems.fill(100);
+    w.roster[1].credit10 = 40;
+    w.roster[1].last_wave = 1;
+    build_wave_roster(w, h, 4);
+    REQUIRE(w.last_ship == 1);
+    CHECK(w.ship(1).roster_index == 1);
+    CHECK(w.roster.size() == 2);
+    CHECK(w.known_ship_score > 900);  // the 1000 of the team asked for
+    CHECK(w.dir().b[nav::kDirResidents] == 1);  // he joins the directory's list [BYTES seg14:0x1121-0x1153]
+    // Without a free teammate the call makes a record, by the same routine.
+    w.roster[1].systems[0] = 0;  // dead
+    w.last_ship = 0;
+    build_wave_roster(w, h, 4);
+    REQUIRE(w.last_ship == 1);
+    CHECK(w.roster.size() == 3);
+    CHECK(w.ship(1).roster_index == 2);
+    CHECK(w.roster[2].team == 4);
+}
+
+TEST_CASE("seg14:0xdd6: without a known ship the record is new, whatever the scores [DESIGN ADR 0016]") {
+    World w;
+    base_world(w);
+    FakeHost h;
+    h.shp.records.resize(3);
+    h.shp.records[2].team = 6;
+    w.roster.assign(1, RosterRecord{});
+    w.new_ship_score = -1000;  // no design of the team is allowed, and no known ship either
+    w.known_ship_score = -1000;
+    CHECK(roster_take(w, h, 1, 2, kNoKnownShip) == 1);
+    REQUIRE(w.roster.size() == 2);
+    CHECK(w.roster[1].shp == 2);
+    CHECK(w.roster[1].team == 6);
+    CHECK(w.ship(1).roster_index == 1);
+    // A known ship keeps the original's rule: the new one needs the higher score.
+    CHECK(roster_take(w, h, 2, 2, 1) == 1);
+    CHECK(w.roster.size() == 2);
 }
 
 TEST_CASE("seg14:0x0 on ships-0001's restored game: AVENGER 1 and FUZZY 2 in the revisited directory") {

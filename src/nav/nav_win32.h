@@ -65,7 +65,7 @@ struct Host {
     std::function<void()> help;
     // DGROUP:0x49e: the teardown has run.
     std::function<bool()> torn_down;
-    // The main window paints its whole client again; null: InvalidateRect.
+    // The main window paints its whole client again.
     std::function<void()> repaint_main;
     // An exception that the window caught, after its line in the log.
     std::function<void(const std::string& what)> caught;

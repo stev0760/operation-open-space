@@ -115,11 +115,15 @@ public:
         }
         return wave.resize_dialog != nullptr;
     }
-    void close_dialog() override {  // [BYTES seg10:0xa0c6-0xa0d0]
+    // The dialog is no modal one and does not pass the dialog door, so its end is told here. The paint that it
+    // leaves finds DGROUP:0x8f64 = 0 and is the one left out; the 0x978 that the caller posts next then draws
+    // the screen, which the end of the change has blacked [BYTES seg10:0xa0c6-0xa103].
+    void close_dialog() override {
         WaveDrawing& wave = wave_drawing();
-        g.hud_dirty = false;  // DGROUP:0x8f64
+        g.repaint_flag.clear();
         if (wave.resize_dialog) DestroyWindow(wave.resize_dialog);
         wave.resize_dialog = nullptr;
+        app::modal_closed(g.main);
     }
     void post_main(std::uint32_t msg) override {
         if (!app::post(static_cast<UINT>(msg))) app::log("hud: the rescale's post failed");

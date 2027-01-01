@@ -68,7 +68,7 @@ Header full_header() {
     }
     h.arrest_crime = 0x21;
     h.arrest_officer = 0x22;
-    h.w967c = 0xfe;
+    h.races_won = 0xfe;
     h.frames = 0x00012345u;
     h.warrant = 0xff;
     split_base128(-300, &h.a1cd_q, &h.a1cd_r);

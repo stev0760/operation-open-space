@@ -1,0 +1,34 @@
+open-space script 1
+# A window on a screen that is wider than the world at the half zoom, 1,600 pixels. What makes the play rectangle anew
+# for the view that is left: the Options' zoom in the briefing, which the wave's first frame takes over, and the key
+# that changes the Size between the wave's last pass and the ambulance's visit (src/world/frame_host_win32.cpp
+# change_size); and a change of the window in the visit (src/app/wndproc.cpp window_sized). The invariant
+# `play-rectangle` holds it at every frame. The visit begins at the tick 25065, and the last pass before it is at
+# 25037: when the game's rules change, the key needs another tick. The INI needs Full=0, Size=1 and SetSize=1.
+set tick 1000
+set screen 1920 1080
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer dialog 378 always with press 2
++0 answer dialog 194 always with press 1
++4000 start
++1000 check state is 3
++0 system maximize
++500 answer dialog 100 with row 114 2; press 1
++0 command 0x68
++1500 tap esc
++3000 check state is 1
++500 message ctrl plus
++1500 system restore
++500 system maximize
++500 message ctrl minus
++1500 message ctrl plus
++500 tap h
+@25050 message ctrl minus
+@31000 check state is 6
++0 system restore
++500 system maximize
++500 check state is 6
++0 end

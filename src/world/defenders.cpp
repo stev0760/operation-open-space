@@ -159,8 +159,9 @@ void defender_entry_template(World& w, DefenderTable& t) {
 
 namespace {
 // The records of pool 2 that the load made, 8 for each unit: its templates fill them. The block of a
-// load without a unit still holds one record, which no template fills [BYTES seg9:0x2600-0x2619
-// seg10:0x6bc-0x6cc seg10:0xd31-0xdc5].
+// load without a unit still holds one record, which no template fills: it is zeroed, or holds what an
+// earlier wave left in it, in play or not [BYTES seg9:0x2600-0x2619 seg10:0x6bc-0x6cc seg10:0xd31-0xdc5]
+// [ORACLE defenders-0002].
 int loaded_defenders(const Pools& p) {
     const int in_block = p.records(kPoolDefenders);
     return in_block < kIconRecords ? 0 : in_block;
@@ -181,10 +182,11 @@ void launch_defenders(DefenderCtx& c) {
         for (int k = i; k < p.allocated(kPoolDefenders); k = add16(static_cast<std::int16_t>(k), p.in_use(kPoolIcons))) {
             if (k >= loaded || !c.t.holds(k)) {
                 // The placement's rewrite raised DGROUP:0x92f0 above the records of the load
-                // (defenders.md 1.2): the original writes record k past the pool-2 block and, from
-                // k = 32, the entries into the brush table DGROUP:0x576c. No defender is launched
-                // into a record outside the block [DESIGN ADR 0016 decision 2], nor into the one of a
-                // load without defenders [DESIGN ADR 0016 "A wave loaded without defenders"].
+                // (defenders.md 1.2). The original reads record k past the pool-2 block and faults
+                // there, or in the recount below when no launch gets that far [BYTES seg8:0x94a3
+                // seg7:0x20f6] [ORACLE defenders-0002]. No defender is launched into a record outside the
+                // block [DESIGN ADR 0016 decision 2], nor into the one of a load without defenders,
+                // whatever it holds [DESIGN ADR 0016 "A wave loaded without defenders"].
                 guard_todo(g_log_once.block, "a defender launch into a record that the load has not made is refused",
                            "seg8:0x9464");
                 break;
@@ -211,9 +213,9 @@ void launch_defenders(DefenderCtx& c) {
             break;  // [bp-6] = DGROUP:0x92f0 [BYTES seg8:0x9526-0x9529]
         }
     }
-    // Without a loaded record DGROUP:0x940a stays the 0 of the load: the original's recount reads on
-    // from the raised count, past the block, and would take the one unfilled record, whose `state` is
-    // 0, for a defender in play [DESIGN ADR 0016 "A wave loaded without defenders"].
+    // The recount passes over the records past the block, where the original faults. Without a loaded
+    // record it does not run, and DGROUP:0x940a stays the 0 of the load: a zeroed record 0 would count as
+    // a defender in play [DESIGN ADR 0016 "A wave loaded without defenders"].
     if (loaded != 0) recount_in_use(p, kPoolDefenders);  // seg7:0x2080(2, -1) [BYTES seg8:0x954f-0x9558]
 }
 

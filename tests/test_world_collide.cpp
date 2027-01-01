@@ -330,6 +330,34 @@ TEST_CASE("collide: seg8:0x2bbe, a screen point to the world") {
     CHECK(screen_to_world(v, 100, 0, 0).x == 25000 + 800 - 25600);
 }
 
+TEST_CASE("collide: a contact at the edges of a view that is smaller than the play area") {
+    // 1920 x 995 at Size 0: 160 pixels at each side of the 1600 that show the world.
+    ViewState v;
+    v.play_w = 1920;
+    v.play_h = 995;
+    v.shift = 4;
+    ViewInputs in;
+    in.player_x = 20000;
+    in.player_y = 12800;
+    recentre(v, in);
+    CHECK(v.x0 == 7200);  // 20000 - 12800
+    CHECK(screen_to_world(v, 160, 0, 0).x == 7200);
+    CHECK(screen_to_world(v, 1759, 0, 0).x == 7200 + 25584 - 25600);
+    CHECK(screen_to_world(v, 960, 497, 0).x == 20000);
+    // A rock 4700 is 2500 units left of the view's left edge and so near its right one: it is drawn there, and
+    // the point of contact is the rock's own place. A view of 1920 pixels would begin at 4640, throw the rock a
+    // world's width to the left and have it stand at 4640 - 1597 x 16 = -20912 after the hit.
+    const ScreenPoint p = world_to_screen(v, 4700, 12800, 1, 0, 0);
+    CHECK(p.x == 160 + 1443);
+    CHECK(screen_to_world(v, p.x, p.y, 0).x == 4688);
+    // The ship left of the world's middle: the origin is negative and moves into the world first.
+    in.player_x = 5000;
+    recentre(v, in);
+    CHECK(v.x0 == -7800);
+    CHECK(screen_to_world(v, 160, 0, 0).x == 17800);
+    CHECK(screen_to_world(v, 1759, 0, 0).x == 17800 + 25584 - 25600);
+}
+
 namespace {
 
 // The sites through the UpdateHost defaults (update.cpp): the frame's World and visibility list.

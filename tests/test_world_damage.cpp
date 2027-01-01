@@ -43,6 +43,8 @@ public:
     }
     void flame_off(int ship) override { flames.push_back(ship); }
     void recount_in_use(int pool, int rec) override { in_use.push_back({pool, rec}); }
+    ShotSlotView shot_view;
+    ShotSlotView shot(const World&, int) override { return shot_view; }
 };
 
 struct Rig {
@@ -133,6 +135,44 @@ TEST_CASE("damage: the smaller hits of core-0001: equal pairs of losses [ORACLE 
     ship_damage(s.x, kPoolShips, 0, 8);  // the loss is at least 1 for each lamp
     CHECK(s.ship().engine_health == 81);
     CHECK(s.ship().special_health == 80);
+}
+
+TEST_CASE("damage: the armour bought for a system takes its share of a hit [BYTES seg8:0x49e4-0x4af6]") {
+    // The four systems with ENGINE, GUN, THRUST and WING ARMOUR of 1, 2, 3 and 5 in the roster bytes +0x34 ...
+    // +0x37.
+    const auto armoured = [](Rig& r) {
+        r.w.roster[0].powerup = {0, 0, 1, 2, 3, 5};
+        r.w.design_ratings[0].shot_div = {8, 8, 6, 6};
+    };
+    const auto losses = [](const Rig& r) {
+        const ShipRecord& s = r.w.ships[0];
+        return std::vector<int>{82 - s.engine_health, 81 - s.gun_health, 82 - s.thruster_health, 81 - s.special_health};
+    };
+    // A rock: 56 gives a damage of 54, and each system q = 54 / 8 or 54 / 6 loses q (20 - 3 armour) / 20.
+    Rig rock;
+    armoured(rock);
+    ship_damage(rock.x, kPoolShips, 0, 56);
+    REQUIRE(rock.w.pools.rec(kPoolShips, 0).damage == 54);
+    CHECK(losses(rock) == std::vector<int>{6 * 17 / 20, 9 * 14 / 20, 6 * 11 / 20, 9 * 5 / 20});  // 5, 6, 3, 2
+    // A shot: 56 is 49, then 36 for the player, and no quarter off as from an object: a damage of 72. Each
+    // system q = 72 / 8 or 72 / 6 loses q (10 - armour) / 10.
+    Rig shot;
+    armoured(shot);
+    shot.collider_pool = 0x1e;
+    ship_damage(shot.x, kPoolShips, 0, 56);
+    REQUIRE(shot.w.pools.rec(kPoolShips, 0).damage == 72);
+    CHECK(losses(shot) == std::vector<int>{9 * 9 / 10, 9 * 8 / 10, 12 * 7 / 10, 12 * 5 / 10});  // 8, 7, 8, 6
+    // The loss is at least 1, and a ship without a roster record has no armour [BYTES seg8:0x4a5a seg8:0x4aa5].
+    Rig small;
+    armoured(small);
+    small.w.roster[0].powerup = {0, 0, 5, 5, 5, 5};
+    ship_damage(small.x, kPoolShips, 0, 8);
+    CHECK(losses(small) == std::vector<int>{1, 1, 1, 1});
+    Rig officer;
+    armoured(officer);
+    officer.ship().roster_index = -1;
+    ship_damage(officer.x, kPoolShips, 0, 56);
+    CHECK(losses(officer) == std::vector<int>{6, 9, 6, 9});
 }
 
 TEST_CASE("damage: the side word, the shield and cloak factors, the dead ship") {

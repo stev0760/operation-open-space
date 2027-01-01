@@ -186,6 +186,19 @@ constexpr std::uint32_t kWmKeyUp = 0x101;
 constexpr std::uint32_t kMsgAltKey = 0x99b;
 constexpr std::uint32_t kMsgCtrlKey = 0x99e;
 
+// What the switch's gate reads of the player's ship, its lock-out dword +0x84 and its object's word +0x18.
+// While it is shut every key is dropped, and none is kept for later, but WM_KEYUP 'P' and WM_KEYDOWN 'H'
+// [BYTES seg11:0x6c75-0x6cd1].
+struct PlayerGate {
+    std::uint32_t lockout = 0;
+    std::int16_t state = 0;
+    // The times compare unsigned, and equal ones pass.
+    bool shut(std::uint32_t now) const { return lockout > now || state != 0; }
+};
+// The gate of the ship DGROUP:0x9646. The original does not test the number: one of no ship reads 0
+// [DESIGN ADR 0016 decision 2].
+PlayerGate player_gate(const World& w);
+
 // The outcome of one call of the switch, for the router and the tests.
 enum class KeyResult {
     kGated,      // the lock-out or the player's state kept the key out [BYTES seg11:0x6c9b-0x6cd1]

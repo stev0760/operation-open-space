@@ -5,6 +5,8 @@
 // the wrap deltas, the box sides and the refresh gate are 16-bit.
 #include "hud/radar.h"
 
+#include "world/view.h"
+
 namespace is::hud {
 
 using world::add16;
@@ -114,6 +116,40 @@ world::Point16 Radar::map(const RadarInputs& in, std::int32_t x, std::int32_t y)
     return p;
 }
 
+namespace {
+
+// The two edges of the view in one direction, in cells from the radar's centre.
+struct ViewEdges {
+    std::int32_t near_side = 0, far_side = 0;
+};
+
+// Each edge by the wrap, `wrap_from_centre` being wrap_x or wrap_y; the far one is the origin and the
+// view's size, `add`/`adc` [BYTES seg11:0x34da-0x34f0 seg11:0x3524-0x353a]. The edges of a view that shows
+// the whole world lie half a world from its middle, where the wrap has no side of its own: once the ship has
+// moved since the origin was set, both come out on the same side, and FrameRect draws nothing. They are
+// counted from the middle, which has a side [DESIGN ADR 0006 decision 6]. This holds for a play area of
+// exactly the world's size too (1,600 pixels at Size 0), where the original's frame goes out while the ship
+// moves: the one position in which a view of that size is not the original's.
+template <class Wrap>
+ViewEdges view_edges(std::int16_t origin, std::int16_t play, std::int16_t shift, Wrap wrap_from_centre) {
+    const std::int16_t size = shl16(world::view_span(play, shift), shift);
+    if (size < world::kWorldUnits)
+        return {wrap_from_centre(origin), wrap_from_centre(static_cast<std::int32_t>(origin) + size)};
+    const std::int32_t middle = wrap_from_centre(static_cast<std::int32_t>(origin) + world::kWorldUnits / 2);
+    return {middle - world::kWorldCells / 2, middle + world::kWorldCells / 2};
+}
+
+}  // namespace
+
+world::Rect16 Radar::view_frame(const RadarInputs& in) const {
+    const ViewEdges x =
+        view_edges(in.view_x, in.play_w, in.shift, [&](std::int32_t v) { return wrap_x(in, v); });
+    const ViewEdges y =
+        view_edges(in.view_y, in.play_h, in.shift, [&](std::int32_t v) { return wrap_y(in, v); });
+    return {add16(scale(x.near_side, zoom, kRadarW, div_x), cx), add16(scale(y.near_side, zoom, kRadarH, div_y), cy),
+            add16(scale(x.far_side, zoom, kRadarW, div_x), cx), add16(scale(y.far_side, zoom, kRadarH, div_y), cy)};
+}
+
 bool Radar::refresh(const RadarInputs& in, world::Blitter& out) {
     // [BYTES seg11:0x33a0 seg11:0x33a3 seg11:0x33a7 seg11:0x33aa seg11:0x33ad seg11:0x33b1
     // seg11:0x33b5 seg11:0x33b9 seg11:0x33bb seg11:0x33c2]
@@ -139,15 +175,8 @@ void Radar::repaint(const RadarInputs& in, world::Blitter& out) {
         // Clear, and the view frame DGROUP:0x9158 times [BYTES seg11:0x343e seg11:0x3452
         // seg11:0x345f-0x3574] [OPEN why it repeats].
         out.pat_blt(dc, 0, 0, kRadarW, kRadarH, kBlackness);
-        for (int k = 0; k < in.view_rects; ++k) {
-            const std::int32_t far_x = static_cast<std::int32_t>(in.view_x) +
-                                       shl16(in.play_w, in.shift);  // `add`/`adc` [BYTES seg11:0x34e0-0x34f0]
-            const std::int32_t far_y = static_cast<std::int32_t>(in.view_y) +
-                                       shl16(in.play_h, in.shift);
-            const world::Point16 a = map(in, in.view_x, in.view_y);
-            const world::Point16 b = map(in, far_x, far_y);
-            out.frame_rect(dc, world::Rect16{a.x, a.y, b.x, b.y}, brush(0));
-        }
+        const world::Rect16 frame = view_frame(in);
+        for (int k = 0; k < in.view_rects; ++k) out.frame_rect(dc, frame, brush(0));
         // The clip (1, 1, 85, 69) [BYTES seg11:0x357e seg11:0x35b2].
         clip = world::Rect16{
             sub16(1, sub16(kRadarW / 2, cx)), sub16(1, sub16(kRadarH / 2, cy)),

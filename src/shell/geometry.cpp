@@ -55,34 +55,59 @@ bool needs_full_screen_move(bool full, const Rect& r, int screen_cx, int screen_
 }
 
 int border_inset(int w) {
-    const int r = lo16(w) % 58;  // idiv, signed remainder
-    return 78 - half16(58 - r);   // seg2:0xcc1-0xccd
+    const int r = lo16(w) % kBorderTile;  // idiv, signed remainder
+    return 78 - half16(kBorderTile - r);   // seg2:0xcc1-0xccd
 }
 
-Clip clip_rect(const PlayArea& a, bool border, bool play_mode) {
+namespace {
+
+// The border's insets above and below the play rectangle, its bevel included [BYTES seg2:0xcd2 seg2:0xcee].
+constexpr int kBorderAbove = 78, kBorderBelow = 20;
+
+// The fewest whole tiles with which a border of `inset` pixels covers the `margin` pixels beside the view.
+int tiles_to_cover(int margin, int inset) {
+    const int uncovered = margin - inset;
+    return uncovered <= 0 ? 0 : (uncovered + kBorderTile - 1) / kBorderTile;
+}
+
+}  // namespace
+
+BorderGrowth border_growth(const PlayArea& a, const Box& view) {
+    BorderGrowth g;
+    // By the margin on the right, which is the wider one by a pixel where the difference is odd.
+    g.columns = tiles_to_cover(a.w - view.cx - view.x, border_inset(a.w));
+    g.above = tiles_to_cover(view.y, kBorderAbove);
+    g.below = tiles_to_cover(a.play_h - view.cy - view.y, kBorderBelow);
+    return g;
+}
+
+Clip clip_rect(const PlayArea& a, bool border, bool play_mode, const Box& view) {
     Clip c;
-    int l = 0, t = 0, m = 0;
+    c.view = view;
+    int l = view.x, r = view.x + view.cx, t = view.y, m = a.play_h - view.y - view.cy;
     if (border) {  // seg2:0xcb8-0xcf4
-        l = border_inset(a.w);
-        t = 78;
-        m = 20;
-        c.text_line = {l, lo16(a.play_h - 40), lo16(a.w - 2 * l), 20};
-    } else {  // seg2:0xcf9-0xd15
-        c.text_line = {0, lo16(a.h - 105), a.w, 20};
+        const BorderGrowth g = border_growth(a, view);
+        l = border_inset(a.w) + kBorderTile * g.columns;
+        r = a.w - l;
+        t = kBorderAbove + kBorderTile * g.above;
+        m = kBorderBelow + kBorderTile * g.below;
     }
+    // The line stands on the lower inset: at DGROUP:0x90ec - 40 with the border, at DGROUP:0x10 - 105, which is
+    // DGROUP:0x90ec - 20, without it [BYTES seg2:0xce5-0xceb seg2:0xd0c-0xd12].
+    c.text_line = {l, lo16(a.play_h - m - 20), lo16(r - l), 20};
     if (play_mode) m += 20;  // seg2:0xd22
-    c.play = {l, t, lo16(a.w - l), lo16(a.play_h - m)};  // seg2:0xd54
+    c.play = {l, t, lo16(r), lo16(a.play_h - m)};  // seg2:0xd54
     return c;
 }
 
 Relayout relayout_plan(const PlayArea& area, bool border, bool play_mode, int player_x, int player_y,
-                       int player_size) {
+                       int player_size, const Box& view, bool view_changed) {
     Relayout r;
     r.area = area;
     const int side = lo16(player_size + 40);  // seg2:0xc26-0xc2e
     r.player_square = {lo16(player_x - 20), lo16(player_y - 20), side, side};  // seg2:0xc15-0xc25
-    r.clip = clip_rect(area, border, play_mode);                               // seg2:0xc52
-    r.blackout = border ? r.clip.text_line : Box{0, 0, area.w, area.play_h};   // seg2:0xc55-0xc7e
+    r.clip = clip_rect(area, border, play_mode, view);                         // seg2:0xc52
+    r.blackout = border && !view_changed ? r.clip.text_line : whole_view(area);  // seg2:0xc55-0xc7e
     return r;
 }
 

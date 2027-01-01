@@ -36,6 +36,7 @@
 #include "hud/visit_program_win32.h"
 #include "hud/visit_win32.h"
 #include "hud/watch.h"
+#include "hud/wave_drawing_win32.h"
 #include "hud/wave_win32.h"
 #include "settings/settings.h"
 #include "shell/game_state.h"
@@ -108,6 +109,21 @@ public:
             wd.ship(ship).wing1 = 1;
         };
         on_sheet_dc = [](int ship) { return world::sheet_dc_program(world::current(), ship); };
+        // A new body (world/new_body.h): the ship files of seg14:0x3eda, the lock-out's clock, the preloads
+        // and the flame's headings; then the design words the panels and the rescale keep of it.
+        on_load_ships = [] {
+            std::unique_ptr<assets::Ships> ships;
+            try {
+                if (g.store) ships = std::make_unique<assets::Ships>(g.store->ships(world::program_ship_dir()));
+            } catch (const std::exception& x) {
+                app::log_caught(std::string("visit: the ship files (seg14:0x3eda): ") + x.what());
+            }
+            return ships;
+        };
+        on_now = [] { return static_cast<std::uint32_t>(now_tick()); };
+        on_preload_sound = [](int id) { is::sound::play_at(id, 0, 0, 5); };  // seg10:0x754a(id, 0, 0, 5)
+        on_flame_headings = flame_headings_now;
+        on_body_changed = [](int ship) { ship_body_changed(ship); };
         // PostMessage(DGROUP:0xa7e / 0xa7c, WM_PAINT): the IS_INFO panels due (ADR 0013 decision 4).
         on_post_info_paint = [] {
             if (Hud* h = hud()) {
@@ -280,6 +296,9 @@ public:
     void set_state(int s) override { g.game.set(s); }
     void demon_end() override { visit_todo("the Inner Demon ending (M6)", "seg16:0x7210"); }
     void demon_click() override { visit_todo("the Inner Demon subgame (M6)", "seg16:0x638a"); }
+    // The original hands over DGROUP:0x9532, which is 0 while no dialog of the visit is open: a box without
+    // an owner, whose end activates the main window again all the same. The port's stands on that window
+    // [BYTES seg16:0x6419-0x6423 seg16:0x140a seg16:0x5d98] [DESIGN].
     void limited_edition_box() override { app::message_box_ids(g.main, 2322, -1); }
     int rand() override { return g.rng.rand(); }
     void todo(const std::string& what, const char* address) override { visit_todo(what, address); }

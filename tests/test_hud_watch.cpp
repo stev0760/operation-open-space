@@ -326,3 +326,69 @@ TEST_CASE("the watched ship's cell has a glint, at the mark's origin [BYTES seg1
     CHECK(lit[0].y == 2 + 100 % 43);
     CHECK(lit[0].colour == 0x00FFFF00);
 }
+
+TEST_CASE("seg13:0x6450 each row of All Ships has a glint of its own, at its mark's origin [BYTES seg13:0x64c6-0x64d6 seg13:0x6550-0x6571]") {
+    WHost h;
+    WatchState ws;
+    RecordingCanvas c;
+    c.black = true;
+    h.motion.vx = 40;  // to the right, so a glint leaves its cell at the left on its first move
+    REQUIRE(smart_rows(h, ws, &c, 0, -1) == 2);
+    // The game draws the rows with a flag alone, the whole window with 1 and one ship's row with 1 or 2, and a
+    // flagged cell has no glint [BYTES seg13:0x6324 seg7:0x65de seg13:0x68ac].
+    for (int k = 0; k < 4; ++k) {
+        REQUIRE(smart_rows(h, ws, &c, 1, -1) == 0);
+        REQUIRE(smart_rows(h, ws, &c, 2, 1) == 0);
+    }
+    CHECK(c.of(Call::kPixel).empty());
+    // A call without a flag, as the routine would take it.
+    REQUIRE(smart_rows(h, ws, &c, 0, -1) == 0);
+    REQUIRE(smart_rows(h, ws, &c, 0, -1) == 0);
+    CHECK(c.of(Call::kPixel).empty());
+    REQUIRE(smart_rows(h, ws, &c, 0, -1) == 0);  // every third frame
+    const std::vector<Call> lit = c.of(Call::kPixel);
+    REQUIRE(lit.size() == 2u);
+    for (int k = 0; k < 2; ++k) {
+        CAPTURE(k);
+        CHECK(lit[static_cast<std::size_t>(k)].x == 2 + 43);
+        CHECK(lit[static_cast<std::size_t>(k)].y == 46 * k + 2 + 100 % 43);
+    }
+    // The turned cell of one ship (flag 2) starts its row's count again and leaves the other's.
+    c.calls.clear();
+    for (int turn = 0; turn < 3; ++turn) {
+        REQUIRE(smart_rows(h, ws, &c, 2, 2) == 0);
+        REQUIRE(smart_rows(h, ws, &c, 0, -1) == 0);
+    }
+    for (const Call& p : c.of(Call::kPixel)) CHECK(p.y < 46);  // the first row's alone
+}
+
+TEST_CASE("All Ships at a scale that no list offers draws by its low five bits [BYTES seg13:0x628d-0x62a6]") {
+    CHECK(smart_width(33) == 25);  // INI SScale, without a bound
+    CHECK(smart_width(32) == 50);
+    CHECK(smart_width(-1) == 0);
+    WHost h;
+    WatchState half, odd;
+    half.half = 1;
+    odd.half = 33;
+    RecordingCanvas c, d;
+    for (int n = 0; n < 2; ++n) {
+        (void)smart_rows(h, half, &c, 1, -1);  // the first call counts the rows
+        (void)smart_rows(h, odd, &d, 1, -1);
+    }
+    REQUIRE(c.calls.size() == d.calls.size());
+    REQUIRE_FALSE(c.calls.empty());
+    for (std::size_t k = 0; k < c.calls.size(); ++k) {
+        CAPTURE(k);
+        CHECK(c.calls[k].x == d.calls[k].x);
+        CHECK(c.calls[k].y == d.calls[k].y);
+    }
+}
+
+TEST_CASE(
+    "the watch windows close with the game: at the champions, at its end and at the title [BYTES seg6:0x5d9c "
+    "seg9:0xd79 seg7:0xf4]") {
+    for (int state = 0; state < is::shell::kStateCount; ++state) {
+        CAPTURE(state);
+        CHECK(closes_watch_windows(state) == (state == 5 || state == 4 || state == 0));
+    }
+}

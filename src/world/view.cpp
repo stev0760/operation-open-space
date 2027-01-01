@@ -8,11 +8,26 @@
 
 namespace is::world {
 
+namespace {
+
+// The view's width or height in world units, Ww = W << s and Hw = H << s of the original. With view_span
+// they are at most 25600, so they stay in their 16 bits on every screen [BYTES seg8:0x14-0x24].
+std::int16_t view_units(std::int16_t play, std::int16_t shift) { return shl16(view_span(play, shift), shift); }
+
+}  // namespace
+
+std::int16_t view_span(std::int16_t play, std::int16_t shift) {
+    return min16(play, sar16(kWorldUnits, shift_count(shift)));
+}
+
+std::int16_t view_margin(std::int16_t play, std::int16_t shift) {
+    return half16(sub16(play, view_span(play, shift)));
+}
 
 // seg8:0x0 [BYTES seg8:0x14-0x62 seg8:0x3a7-0x757]
 void recentre(ViewState& v, const ViewInputs& in) {
-    const std::int16_t ww = shl16(v.play_w, v.shift);  // [bp-0x1c]
-    const std::int16_t hw = shl16(v.play_h, v.shift);  // [bp-0x1a]
+    const std::int16_t ww = view_units(v.play_w, v.shift);  // [bp-0x1c]
+    const std::int16_t hw = view_units(v.play_h, v.shift);  // [bp-0x1a]
     std::int16_t px = in.player_x, py = in.player_y;
     std::int16_t autopilot = in.autopilot;
     if (autopilot == 0) {
@@ -52,8 +67,8 @@ void recentre(ViewState& v, const ViewInputs& in) {
 }
 
 std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, std::uint32_t now) {
-    const std::int16_t ww = shl16(v.play_w, v.shift);  // [bp-0x1c]
-    const std::int16_t hw = shl16(v.play_h, v.shift);  // [bp-0x1a]
+    const std::int16_t ww = view_units(v.play_w, v.shift);  // [bp-0x1c]
+    const std::int16_t hw = view_units(v.play_h, v.shift);  // [bp-0x1a]
     const int ps = w.roles.ships;  // DGROUP:0x9324 through DGROUP:0x1df8
     const auto in_records = [&w, ps](int i) {
         return i >= 0 && i < kShipCount && w.pools.records(ps) > i;
@@ -114,8 +129,8 @@ std::int16_t pan_view(ViewState& v, World& w, ShiftHost& h, WaveGlobals* frame, 
 // [BYTES seg8:0x3f2-0x741]
 void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t wave_kind,
                     std::uint8_t race_over) {
-    const std::int16_t ww = shl16(v.play_w, v.shift);
-    const std::int16_t hw = shl16(v.play_h, v.shift);
+    const std::int16_t ww = view_units(v.play_w, v.shift);
+    const std::int16_t hw = view_units(v.play_h, v.shift);
     const std::int16_t wx = kWorldUnits;  // DGROUP:0x5a0 << 3, [bp-0x18]
     const std::int16_t wy = kWorldUnits;  // DGROUP:0x5a2 << 3, [bp-0x16]
     const std::int16_t m = 600;           // [bp-0xc]
@@ -238,7 +253,7 @@ ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
     const bool wrap_ok = !(wave_kind == 6 && race_over != 1);
     const std::int16_t wcells = kWorldCells;
     // x: |x - (W << (s - 1)) - X0| > 0x5a0 * 4, all 16-bit [BYTES seg8:0x2a2f-0x2a53]
-    const std::int16_t dx = sub16(sub16(x, shl16(v.play_w, s - 1)), lo16(v.x0l));
+    const std::int16_t dx = sub16(sub16(x, shl16(view_span(v.play_w, v.shift), s - 1)), lo16(v.x0l));
     if (abs16(dx) > shl16(wcells, 2) && wrap_ok) {
         const std::int32_t w = shl16(wcells, 3);
         const std::int32_t t = p.x < 0 ? w + xl : xl - w;  // [BYTES seg8:0x2a63-0x2a8f]
@@ -250,7 +265,7 @@ ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
                                                static_cast<std::uint32_t>(v.y0l)),
                      s));
     // y: the same test on a 32-bit difference [BYTES seg8:0x2abf-0x2afc]
-    const std::int32_t hh = shl16(v.play_h, s - 1);
+    const std::int32_t hh = shl16(view_span(v.play_h, v.shift), s - 1);
     const std::int32_t dy = static_cast<std::int32_t>(static_cast<std::uint32_t>(yl) -
                                                       static_cast<std::uint32_t>(hh) -
                                                       static_cast<std::uint32_t>(v.y0l));
@@ -261,6 +276,9 @@ ScreenPoint world_to_screen(const ViewState& v, std::int16_t x, std::int16_t y,
                                                    static_cast<std::uint32_t>(v.y0l)),
                          s));
     }
+    // The view stands in the middle of the play area [DESIGN ADR 0006 decision 6].
+    p.x = add16(p.x, view_margin(v.play_w, v.shift));
+    p.y = add16(p.y, view_margin(v.play_h, v.shift));
     return p;
 }
 

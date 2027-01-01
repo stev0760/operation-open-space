@@ -21,7 +21,6 @@ public:
     int accept_value = 0;
     int order_result = 0;
     bool order_opens = true;
-    bool held = false;
     int demo_restore = -1;
 
     int next() {
@@ -54,7 +53,6 @@ public:
     std::string drive_text() override { return "C:Unknown_HD"; }
     void open_navigation() override { calls.push_back("navigation"); }
     void keep_key() override { calls.push_back("keep key"); }
-    bool keys_held(Tick) override { return held; }
     void present() override { calls.push_back("present"); }
     bool called(const std::string& c) const {
         for (const auto& s : calls)
@@ -209,11 +207,6 @@ TEST_CASE("dialogs flow: Important Information for edition 2 and the key hold") 
     r.gs.results = {0};
     r.intro.key_up(0x1b, r.host.t);
     CHECK(r.gs.called("dialog 1"));
-    r.gs.calls.clear();
-    r.gs.held = true;  // DGROUP:0x3b94 not reached
-    r.intro.key_up(0x1b, r.host.t);
-    r.intro.key_up(0x20, r.host.t);
-    CHECK(r.gs.calls.empty());
 }
 
 TEST_CASE("dialogs flow: R opens Order for editions 0 and 1 only") {
@@ -274,13 +267,16 @@ TEST_CASE("dialogs flow: seg10:0x82a2's deadline tail") {
     r.calibrated();
     r.until_phase(4);
     const Tick d = r.intro.deadline();
-    r.intro.after_dialog(5, 0);  // the exit dialog's Cancel leaves it
-    CHECK(r.intro.deadline() == d);
-    r.intro.after_dialog(12, 1);  // command 12 returns before the tail
-    CHECK(r.intro.deadline() == d);
+    for (const int cmd : {5, 6, 12})  // these return before the tail [BYTES seg10:0x840c-0x8440]
+        for (const int result : {0, 1}) {
+            CAPTURE(cmd);
+            CAPTURE(result);
+            r.intro.after_dialog(cmd, result);
+            CHECK(r.intro.deadline() == d);
+        }
     r.intro.after_dialog(8, 0);  // phase 4: now + 15000
     CHECK(r.intro.deadline() == r.host.t + 15000);
-    r.intro.after_dialog(5, 1);
+    r.intro.after_dialog(1, 1);
     CHECK(r.intro.deadline() == r.host.t + 40000);
 }
 

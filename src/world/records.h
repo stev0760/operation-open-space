@@ -456,6 +456,7 @@ constexpr std::uint16_t kDgBadIndexCount = 0x9498;   // incremented on a bad ind
 // Pool numbers of the wave (structs.md "Wave contents").
 enum Pool : int {
     kPoolIcons = 0,
+    kPoolFragments = 1,  // the pieces of shattered icons
     kPoolRocks = 3,
     kPool4 = 4,
     kPool5 = 5,
@@ -614,7 +615,7 @@ struct RosterRecord {
     std::array<std::int16_t, 5> revenge{};      // +0x08 + 2a: its strength (ship word +0x72 + 2j) [BYTES seg14:0x2fb]
     std::array<std::uint8_t, 5> memory_kind{};  // +0x12 + a: the event kind (ship byte +0xee + j), 0 when fresh [BYTES seg14:0x2fb]
     std::array<std::uint8_t, 5> remembered{};   // +0x17 + a: the other ship's roster index, 0xff free [BYTES seg14:0x313]
-    std::uint8_t fuel40 = 0;     // +0x1c fuel / 40 (an unsigned byte to seg14:0x18c9's `mul`) [BYTES seg9:0x2c6d seg14:0x18c9]
+    std::uint8_t fuel40 = 0;     // +0x1c fuel / 40 (an unsigned byte to seg14:0x18c9's `mul`) [BYTES seg9:0x2c71-0x2c86 seg14:0x18c9]
     std::uint8_t slots = 0;      // +0x1d ship byte +0xcb [BYTES seg9:0x2c4f seg14:0x16da]
     std::array<std::uint8_t, 10> count{};   // +0x1e + k ship bytes +0xae + k (slot 0 written, never read back) [BYTES seg9:0x2c21 seg14:0x173b]
     std::array<std::uint8_t, 10> weapon{};  // +0x28 + k ship bytes +0xb8 + k; +0x30/+0x31 are slots 8, 9 [BYTES seg9:0x2c0a seg14:0x172f]

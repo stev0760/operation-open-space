@@ -1,14 +1,15 @@
 #include "hud/hud.h"
 
-#include "base/arith16.h"
-
+#include <algorithm>
 #include <string>
+
+#include "base/arith16.h"
 
 namespace is::hud {
 
 namespace {
 
-constexpr int kTile = 0x3a;  // 58
+constexpr int kTile = shell::kBorderTile;  // 0x3a
 
 }  // namespace
 
@@ -27,7 +28,7 @@ int tile_offset(int w) {
     return lo16(kTile - r) / 2;     // seg11:0xdf5-0xdfc
 }
 
-std::vector<Tile> border_tiles(int w, int hud_top, TileCounter& counter) {
+std::vector<Tile> border_tiles(int w, int hud_top, TileCounter& counter, const shell::BorderGrowth& growth) {
     std::vector<Tile> out;
     w = lo16(w);
     const int off = tile_offset(w);  // [bp-0x42]
@@ -40,48 +41,67 @@ std::vector<Tile> border_tiles(int w, int hud_top, TileCounter& counter) {
     }
     const int rows = lo16(hud_top) / kTile;  // [bp-0x44], seg11:0xe79-0xe82
     const int rest = lo16(hud_top) % kTile;  // [bp-0x46], seg11:0xe85-0xe8b
-    int i = 1;
-    for (; i < rows; ++i) {  // seg11:0xe95-0xecf: i = 1 .. rows - 1
+    // A column under the top row: the whole tiles i = 1 .. rows - 1, then the partial tile at the last i
+    // [BYTES seg11:0xe95-0xefe seg11:0xf0a-0xf7d].
+    const auto column = [&](int x) {
+        int i = 1;
+        for (; i < rows; ++i) {
+            const int t = counter.next(0);
+            out.push_back({lo16(x), lo16(i * kTile), kTile, kTile, t});
+        }
         const int t = counter.next(0);
-        out.push_back({lo16(-off), lo16(i * kTile), kTile, kTile, t});  // seg11:0xec1
+        out.push_back({lo16(x), lo16(i * kTile), kTile, rest, t});
+    };
+    column(-off);                    // seg11:0xec1, seg11:0xefe
+    const int rx = off + w - kTile;  // seg11:0xf18-0xf1f
+    column(rx);                      // seg11:0xf3b, seg11:0xf7d
+    for (int k = 1; k <= growth.columns; ++k) {
+        column(k * kTile - off);
+        column(rx - k * kTile);
     }
-    {
-        const int t = counter.next(0);  // seg11:0xed1-0xefe: the partial tile at the last i
-        out.push_back({lo16(-off), lo16(i * kTile), kTile, rest, t});
-    }
-    const int rx = lo16(off + w - kTile);  // seg11:0xf18-0xf1f
-    i = 1;
-    for (; i < rows; ++i) {  // seg11:0xf0a-0xf49
-        const int t = counter.next(0);
-        out.push_back({rx, lo16(i * kTile), kTile, kTile, t});  // seg11:0xf3b
-    }
-    {
-        const int t = counter.next(0);  // seg11:0xf4b-0xf7d
-        out.push_back({rx, lo16(i * kTile), kTile, rest, t});
+    // A row between the columns, of tiles that show from their row `src_y` on.
+    const int left = (growth.columns + 1) * kTile - off, right = rx - growth.columns * kTile;
+    const auto row = [&](int y, int h, int src_y) {
+        for (int x = left; x < right; x += kTile) {
+            const int t = counter.next(0);
+            out.push_back({lo16(x), lo16(y), std::min(kTile, right - x), h, t, src_y});
+        }
+    };
+    for (int k = 1; k <= growth.above; ++k) row(k * kTile, kTile, 0);
+    // Those below begin where the bevel ends, inside a row of the grid.
+    for (int y = lo16(hud_top) - growth.below * kTile; y < lo16(hud_top);) {
+        const int src_y = y % kTile;
+        const int h = std::min(kTile - src_y, lo16(hud_top) - y);
+        row(y, h, src_y);
+        y += h;
     }
     return out;
 }
 
-std::vector<Band> bevel_bands(int w, int hud_top) {
+std::vector<Band> bevel_bands(int w, int hud_top, const shell::BorderGrowth& growth) {
     std::vector<Band> out;
-    const int off = tile_offset(w);
+    // The tiles' inner edges: 58 - off from the left and the right, and the top row's; the bottom is the HUD's
+    // top. Each lies further in by the border's growth.
+    const int off = tile_offset(w) - growth.columns * kTile;
+    const int top = kTile + growth.above * kTile;
+    const int bottom = hud_top - growth.below * kTile;
     // PALETTERGB(v, v, v): the 8-bit products of seg11:0xf9e-0xfb7 (mul cl on al).
     const auto grey = [](int v) {
         const Colour b = static_cast<Colour>(v & 0xff);
         return 0x02000000u | (b << 16) | (b << 8) | b;
     };
     for (int i = 0; i < 10; ++i)  // top, seg11:0xf9a-0x1013
-        out.push_back({lo16(2 * i + 0x3a - off), lo16(2 * i + 0x3a),
-                       lo16(w + 2 * off - 0x74 - 4 * i), 2, grey((0xe - i) * 0xa)});
+        out.push_back({lo16(2 * i + kTile - off), lo16(2 * i + top),
+                       lo16(w + 2 * off - 2 * kTile - 4 * i), 2, grey((0xe - i) * 0xa)});
     for (int i = 0; i < 10; ++i)  // bottom, seg11:0x101a-0x109c
-        out.push_back({lo16(2 * i + 0x3a - off), lo16(hud_top - 2 - 2 * i),
-                       lo16(w + 2 * off - 0x74 - 4 * i), 2, grey((0xc - i) * 0x14)});
+        out.push_back({lo16(2 * i + kTile - off), lo16(bottom - 2 - 2 * i),
+                       lo16(w + 2 * off - 2 * kTile - 4 * i), 2, grey((0xc - i) * 0x14)});
     for (int i = 0; i < 10; ++i)  // left, seg11:0x10a5-0x111b
-        out.push_back({lo16(2 * i + 0x3a - off), lo16(2 * i + 0x3a), 2,
-                       lo16(hud_top - 0x3a - 4 * i), grey((0xe - i) * 0xa)});
+        out.push_back({lo16(2 * i + kTile - off), lo16(2 * i + top), 2,
+                       lo16(bottom - top - 4 * i), grey((0xe - i) * 0xa)});
     for (int i = 0; i < 10; ++i)  // right, seg11:0x1122-0x11a2
-        out.push_back({lo16(w + off - 0x3c - 2 * i), lo16(2 * i + 0x3a), 2,
-                       lo16(hud_top - 0x3a - 4 * i), grey((0xc - i) * 0x14)});
+        out.push_back({lo16(w + off - 0x3c - 2 * i), lo16(2 * i + top), 2,
+                       lo16(bottom - top - 4 * i), grey((0xc - i) * 0x14)});
     return out;
 }
 
@@ -154,11 +174,12 @@ void Hud::repaint() {
 }
 
 void Hud::border(const shell::PlayArea& a) {
+    const shell::BorderGrowth growth = shell::border_growth(a, h_.view());
     // seg11:0xde6-0xf90: the tiles from graphic 45 (DGROUP:0x5044).
-    for (const Tile& t : border_tiles(a.w, a.hud_top, tiles_))
-        c_.bit_blt(Img::kScreen, t.x, t.y, t.w, t.h, Img::kTiles, t.t * kTile, 0, kSrcCopy);
+    for (const Tile& t : border_tiles(a.w, a.hud_top, tiles_, growth))
+        c_.bit_blt(Img::kScreen, t.x, t.y, t.w, t.h, Img::kTiles, t.t * kTile, t.src_y, kSrcCopy);
     // seg11:0xf95-0x11a2: the bevel.
-    for (const Band& b : bevel_bands(a.w, a.hud_top))
+    for (const Band& b : bevel_bands(a.w, a.hud_top, growth))
         c_.pat_blt(Img::kScreen, b.x, b.y, b.w, b.h, kPatCopy, Brush::solid(b.colour));
 }
 

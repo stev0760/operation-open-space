@@ -329,6 +329,30 @@ TEST_CASE("world setup: the placement clears the re-entry deadline DGROUP:0x6da8
     CHECK(ambulance_state(r.w).reentry_due == 0);
 }
 
+// In a wave the word is read by the wing that tears off, by the ambulance's repairs and by the roster's build for a
+// call-in: they find 0 in the first wave of a restored game too.
+TEST_CASE("world setup: the restored game's word ends with the placement [BYTES seg9:0x6951-0x695e seg9:0x698d-0x698f]") {
+    struct Row {
+        std::int16_t wave = 0, restored = 0;  // the waves behind the player; the entry counts the new one
+        PictureDue due = PictureDue::kNone;
+    };
+    for (const Row& row : {Row{0, 0, PictureDue::kFirstWave}, Row{0, 1, PictureDue::kRestored},
+                           Row{5, 1, PictureDue::kRestored}, Row{5, 0, PictureDue::kNone}}) {
+        CAPTURE(row.wave);
+        CAPTURE(row.restored);
+        Rig r;
+        r.w.wave = row.wave;
+        state1_load(r.w, r.host);
+        new_game(r.w);
+        r.w.wave = row.wave;
+        r.w.restored = row.restored;
+        enter_briefing(r.w, r.host);
+        REQUIRE(r.w.placed == 1);
+        CHECK(r.w.restored == 0);
+        CHECK(r.w.picture_due == row.due);
+    }
+}
+
 TEST_CASE("world setup: the briefing entry places once and the wave start follows") {
     Rig r;
     r.w.wave = 1;
@@ -508,6 +532,16 @@ TEST_CASE("world setup: the wave start frees every ship but a Terminator of the 
     CHECK(r.w.ship(2).called_for == -1);
     CHECK(r.w.ship(3).called_for == -1);
     CHECK(r.w.ship(4).called_for == -1);
+}
+
+TEST_CASE("world setup: the wave start forgets the ship that wants to meet the player [BYTES seg9:0x65ab]") {
+    // Until then the word stands: the placement of the duel looks for that ship (seg14:0x35f4).
+    Rig r;
+    r.w.duel_challenger = 3;
+    place_wave_of(r, 1);
+    CHECK(r.w.duel_challenger == 3);
+    start_wave(r.w, r.host);
+    CHECK(r.w.duel_challenger == -1);
 }
 
 TEST_CASE("world setup: a resident ship draws a place until its square is clear [BYTES seg9:0x6433-0x6495]") {

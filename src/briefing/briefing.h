@@ -134,7 +134,7 @@ struct HazardCell {
 };
 // The entry table holds 80 entries, the pool-8 cap [BYTES seg9:0x2563].
 constexpr int kHazardEntries = 80;
-// The weapon table's 28 blocks DGROUP:0x2f54 + 0x50·w (hud/weapons.h kWeaponBlocks).
+// The weapon table's 28 blocks DGROUP:0x2f54 + 0x50·w (world/records.h kWeaponTableBlocks).
 constexpr int kWeaponNameWords = 28;
 // What the hazard pages and %D type 8 read, as the placement seg9:0x6624 at the briefing entry
 // left it; nothing changes it during the briefing (the phase inits' seg9:0x6624 calls return at

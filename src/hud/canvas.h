@@ -156,8 +156,8 @@ public:
                            int b) = 0;
     virtual void set_pixel(Img dst, int x, int y, Colour c) = 0;
     // GetPixel(dst, x, y) = 0. A pixel outside the drawing area is not black, as GetPixel answers -1
-    // there; a canvas without the call has no black pixel (the default).
-    virtual bool is_black(Img /*dst*/, int /*x*/, int /*y*/) const { return false; }
+    // there.
+    virtual bool is_black(Img dst, int x, int y) const = 0;
     // SetStretchBltMode(dst, COLORONCOLOR) and StretchBlt(dst, x, y, w, h, src, sx, sy, sw, sh,
     // rop) with `brush` selected in the destination for the call (MERGECOPY uses it, the pool-2
     // picture): seg13:0x5c22's picture [BYTES seg13:0x5c93-0x5c98 seg13:0x60e1 seg13:0x5cc6-0x5cda

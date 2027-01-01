@@ -13,6 +13,7 @@
 
 #include "app/todo_once.h"
 #include "gfx/gfx.h"
+#include "gfx/ship_flame.h"
 #include "gfx/ship_quick.h"
 #include "hud/radar.h"
 #include "hud/status.h"
@@ -87,9 +88,14 @@ void build_player_sheet(world::World& wd);                                  // s
 void make_logo_strip();                                                     // seg10:0x39a8(1), slot 5
 void make_def_image();                                                      // seg10:0x464a, slot 0
 void make_virus_cells();                                                    // seg10:0x58ce(1), slot 0x16
+// seg10:0x7032's 16 headings of the flame at `size_level` on the palette in force; false for none.
+bool flame_headings_now(int size_level, gfx::FlameHeadings& out);
 
 // ---- roster_host_win32.cpp
 void roster_build(world::World& wd, int mode);  // seg14:0x0(mode)
+// What the HUD keeps of the ship's design (the player's panels, the rescale's flame anchor) after its new
+// body (world/new_body.h).
+void ship_body_changed(int ship);
 
 }  // namespace is::hud
 #endif

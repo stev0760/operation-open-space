@@ -1,0 +1,26 @@
+open-space script 1
+# The half zoom on a screen on which the play area is wider than the world (1,600 of its 1,920 pixels show it): the
+# view is no wider (src/world/view.h view_span). In a wider one the conversion to the screen puts the rocks at its
+# left edge a world's width to the left, and one that is hit there stays there, which the invariant `positions`
+# finds. The start tick is one with which that comes within 17 seconds; when the game's rules change it may need
+# another (a program whose view_span returns the whole play area shows it). The INI needs Size=0 and SetSize=0.
+set tick 1000
+set screen 1920 1080
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer box command-mode always with yes
++0 answer box command-mode-f12 always with yes
++0 answer dialog 267 always with press 1
++0 answer dialog 321 always with press 1
++0 answer dialog 244 always with press 1
++0 answer dialog 194 always with press 1
++0 answer dialog 378 always with press 1
++0 answer dialog 100 always with press 1
++0 answer dialog 167 always with press 1; press 333
++0 answer dialog 589 always with press 1
++0 answer dialog 693 always with press 333
++0 driver strategy 9
+@60000 driver off
++0 end

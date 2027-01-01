@@ -16,6 +16,8 @@
 #include "doctest.h"
 #include "hazard_dump.h"
 #include "invariant_check.h"
+#include "shell/rng.h"
+#include "world/callin.h"
 #include "world/collide.h"
 #include "world/defenders.h"
 #include "world/invariants.h"
@@ -69,6 +71,8 @@ struct FullWave {
                 o.y = 12800;
             }
         }
+        w.W = 1000, w.H = 700, w.shift = 3;
+        w.play_rect = rect16(68, 78, 932, 600);
         w.last_ship = kShipCount - 1;
         w.roster.resize(is::ix(kRosterMaxIndex + 1));
         for (int i = 0; i < kShipCount; ++i) {
@@ -254,6 +258,37 @@ TEST_CASE("invariants: the tethers from the held object's side") {
     is::test::check_invariants(f.w, true);
 }
 
+TEST_CASE(
+    "invariants: a call-in into a full wave brings the last ship in again, whose rope keeps its slot [BYTES "
+    "seg14:0x797-0x79b seg14:0xb66-0xb73 seg13:0xb498 seg13:0xb4a7]") {
+    struct FullWaveHost final : CallInHost {  // seg14:0x0 adds no ship: build_roster leaves the count
+        is::shell::Rng numbers;
+        is::shell::Rng& rng() override { return numbers; }
+        std::int16_t team(int design) override { return static_cast<std::int16_t>(design == 0 ? 2 : 1); }
+    };
+    constexpr int kLast = kShipCount - 1;
+    for (const bool holds : {true, false}) {  // the last ship holds a rock, or ship 3 has it in tow
+        CAPTURE(holds);
+        FullWave f;
+        f.w.detail = 5;  // the call-in's limit: Detail + 3 ships besides the first [BYTES seg13:0xaeae-0xaeb8]
+        f.w.ship(0).called_for = -1;
+        if (holds)
+            f.tie(2, kLast, kPoolRocks, 9);
+        else
+            f.tie(2, 3, kPoolShips, kLast);
+        is::test::check_invariants(f.w, true);
+        const LinkSlot before = f.w.links[2];
+        FullWaveHost host;
+        REQUIRE(call_in_request(f.w, host, 0, kCallInHelp, -1) == 2);
+        CHECK(f.w.last_ship == kLast);
+        CHECK(f.w.ship_object(kLast).held_pool == -1);
+        CHECK(f.w.ship_object(kLast).owner_pool == -1);
+        CHECK(f.w.links[2].pool_a == before.pool_a);
+        CHECK(f.w.links[2].pool_b == before.pool_b);
+        is::test::check_invariants(f.w, true);
+    }
+}
+
 TEST_CASE("invariants: the objects' routines") {
     check_broken({
         {"callbacks", kPoolRocks, 59, "object word +0x5e is seg0:0x0, no routine of that slot", [](World& w) { w.pools.rec(kPoolRocks, 59).on_damage.set(0); }},
@@ -294,6 +329,20 @@ TEST_CASE("invariants: the single words and the counts of the tables") {
     check_broken({
         {"play-mode", -1, -1, "DGROUP:0x9134 is 5, outside 0 ... 4", [](World& w) { w.play_mode = play_mode_from_int(5); }},
         {"play-mode", -1, -1, "DGROUP:0x9134 is -1, outside 0 ... 4", [](World& w) { w.play_mode = play_mode_from_int(-1); }},
+        // 1000 x 700 pixels, all of them the view at a shift of 3
+        {"play-rectangle", -1, -1, "DGROUP:0x1d30 is -1, outside 0 ... 1000", [](World& w) { w.play_rect.l = -1; }},
+        {"play-rectangle", -1, -1, "DGROUP:0x1d32 is 701, outside 0 ... 700", [](World& w) { w.play_rect.t = 701; }},
+        {"play-rectangle", -1, -1, "DGROUP:0x1d34 is 1001, outside 0 ... 1000", [](World& w) { w.play_rect.r = 1001; }},
+        {"play-rectangle", -1, -1, "DGROUP:0x1d36 is 701, outside 0 ... 700", [](World& w) { w.play_rect.b = 701; }},
+        // 1920 x 1800 pixels at Size 0, of which the view is 1600 x 1600, with the rectangle of the whole area
+        {"play-rectangle", -1, -1, "DGROUP:0x1d30 is 52, outside 160 ... 1760", [](World& w) {
+             w.W = 1920, w.H = 1800, w.shift = 4;
+             w.play_rect = rect16(52, 98, 1868, 1700);
+         }},
+        {"play-rectangle", -1, -1, "DGROUP:0x1d32 is 98, outside 100 ... 1700", [](World& w) {
+             w.W = 1920, w.H = 1800, w.shift = 4;
+             w.play_rect = rect16(212, 98, 1708, 1700);
+         }},
         {"ambulance", -1, -1, "DGROUP:0x9e49 is 11, outside 0 ... 10", [](World& w) { w.amb_state = 11; }},
         {"ambulance", -1, -1, "DGROUP:0x952e is 8, outside -1 ... 7", [](World& w) { w.served_ship = 8; }},
         {"counts", -1, -1, "DGROUP:0x91fc is 9, outside 0 ... 8", [](World& w) { w.icons_b = 9; }},
@@ -400,6 +449,8 @@ void world_from_snapshot(World& w, const hd::Dump& g, const fs::path& dir, const
     }
     w.roster.resize(is::ix(g.word(0x931a) + 1));
     w.play_mode = play_mode_from_int(g.word(0x9134));
+    w.W = g.word(0x90ea), w.H = g.word(0x90ec), w.shift = g.word(0x9150);
+    w.play_rect = rect16(g.word(0x1d30), g.word(0x1d32), g.word(0x1d34), g.word(0x1d36));
     w.inner_demon = g.word(0x9130);
     w.amb_state = g.word(0x9e49);
     w.served_ship = g.word(0x952e);

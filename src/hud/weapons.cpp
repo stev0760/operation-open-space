@@ -15,7 +15,7 @@ namespace is::hud {
 namespace {
 
 // The words of block w for DGROUP:0x920c != 3 [BYTES seg10:0x1fb2-0x2ff8].
-const WeaponTable::Block kBase[kWeaponBlocks] = {
+const WeaponTable::Block kBase[world::kWeaponTableBlocks] = {
     {{186, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}},  // w0 DGROUP:0x2f54
     {{187, 194, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 0, 0, 25, 6, 1, 20, 0, 200, 600, 17, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0}},  // w1 DGROUP:0x2fa4
     {{188, 190, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 40, 6, 2, 25, 60, 280, 1000, 15, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0}},  // w2 DGROUP:0x2ff4
@@ -81,7 +81,7 @@ const Override kEdition3[] = {
 }  // namespace
 
 WeaponTable::WeaponTable(int edition) {
-    for (int w = 0; w < kWeaponBlocks; ++w) blocks_[static_cast<std::size_t>(w)] = kBase[w];
+    for (int w = 0; w < world::kWeaponTableBlocks; ++w) blocks_[static_cast<std::size_t>(w)] = kBase[w];
     if (edition != 3) return;
     for (const Override& o : kEdition3)
         blocks_[static_cast<std::size_t>(o.block)][static_cast<std::size_t>(o.offset / 2)] = o.value;
@@ -92,7 +92,7 @@ std::int16_t WeaponTable::word(int w, int offset) const {
     // DGROUP:0x2f4c + 0x50·w does). Outside the table: 0, logged once
     // [DESIGN ADR 0016 decision 2] (the original reads whatever DGROUP holds there).
     const int at = w * kWeaponBlockSize + offset;
-    if (at < 0 || at >= kWeaponBlocks * kWeaponBlockSize) {
+    if (at < 0 || at >= world::kWeaponTableBlocks * kWeaponBlockSize) {
         static base::LogOnce once;
         world::guard_todo(once, "a weapon word outside the table reads 0", "DGROUP:0x2f54");
         return 0;
@@ -209,7 +209,7 @@ void compose_weapon_picture(Canvas& c, const WeaponPicture& p) {
 
 void fill_weapon_words(int edition, world::WeaponWords& words) {
     const WeaponTable t(edition);
-    for (int k = 0; k < std::min(world::kWeaponTableBlocks, kWeaponBlocks); ++k) words.block(k) = t.block(k);
+    for (int k = 0; k < world::kWeaponTableBlocks; ++k) words.block(k) = t.block(k);
 }
 
 Anim4Sheet anim4_sheet_plan(int h, int n) {

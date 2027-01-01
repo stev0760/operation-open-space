@@ -62,6 +62,7 @@ The file is an array of 44-byte (0x2c) records with no header. Every reader take
   - Three calls with a mode argument of 0, 1 and 2 then return +0x1b, +0x1c and +0x1d. Only the +0x1b result is divided by 10. [BYTES FACTORY.EXE seg5:0x21cb seg5:0x21d5 seg5:0x21e0 seg5:0x21e6 seg5:0x21ea seg5:0x21f4 seg5:0x2200 seg5:0x2204 seg5:0x220e seg5:0x221a]
   - What ordinal 19 computes is [OPEN].
 
+- seg14:0x1b84 writes DGROUP:0x9775 + 0xad·n only for a body with flag 0x04 and never clears it for another body, so a design record keeps the 6 of an earlier body, and ship byte +0xe5 follows it. [BYTES seg14:0x1f1f-0x1f30 seg14:0x2241-0x2253]
 **Flags at +0x20.** The Import Ship Body dialog (ENG_LANG #300) clears the byte and sets one bit per checkbox through FACTORY.EXE seg5:0x72e. Body Thrust excludes the other three. [BYTES FACTORY.EXE seg5:0x2114 seg5:0x211c seg5:0x212a seg5:0x2131 seg5:0x213f seg5:0x214e seg5:0x215c seg5:0x216b seg5:0x2179 seg5:0x217f] [BYTES ENG_LANG.DLL DIALOG 300]
 
 | Bit | Checkbox | What seg14:0x1b84 does with it |
@@ -246,7 +247,7 @@ seg6:0x8eea fills the header and seg6:0x930a reads it back. "Player ship" fields
 | +0x173 | byte | DGROUP:0x1318 | [BYTES seg6:0x92aa] |
 | +0x174, +0x17e | 10 bytes each | DGROUP:0xa14d (the player's crime counts by crime), DGROUP:0xa157 (the counts served, [law.md](law.md)) | [BYTES seg6:0x9090 seg6:0x909c] |
 | +0x188, +0x189 | byte | read into DGROUP:0xa161 and DGROUP:0xa162; the writer leaves them 0 | [BYTES seg6:0x96f7 seg6:0x96ff] |
-| +0x18a | byte | DGROUP:0x967c | [BYTES seg6:0x9079] |
+| +0x18a | byte | DGROUP:0x967c, the races won ([globals.md](globals.md)) | [BYTES seg6:0x9079] |
 | +0x18b | dword | DGROUP:0x5a8, the play time in frames ([timing.md](timing.md)). Restore Game prints it / 36 as minutes and seconds (string 3000) and writes the quotient back into its header buffer | [BYTES seg6:0x8fb3] [BYTES seg10:0xa130 seg10:0xa13f] [BYTES ENG_LANG.DLL STRING 188] id 3000 |
 | +0x18f | byte | DGROUP:0x9346 (the Terminator warrant, −1 for none, [law.md](law.md)) | [BYTES seg6:0x9071] |
 | +0x190, +0x191 | byte | DGROUP:0xa1cd / 128 toward zero (`cwd; and dx, 0x7f; add; sar 7`) and the idiv remainder; the reader rebuilds (int8)+0x190 << 7 plus (int8)+0x191, exact for −16511 … 16383 | [BYTES seg6:0x925d-0x9266 seg6:0x926e-0x9274 seg6:0x9809-0x981b] |
@@ -280,7 +281,7 @@ structs.md calls the index of one of these the ship's `roster_index` (+0xd6). Th
 | +0x04 | word | ship word +0xce (`resources`), both ways | [BYTES seg6:0x9b55 seg9:0x2cdb seg14:0x199e seg14:0x19a2] |
 | +0x06 | word | ship word +0x82, both ways ([+0x06 at the wave end](#the-0x06-word-at-the-wave-end)) | [BYTES seg6:0x9ae7 seg9:0x2c60 seg14:0x19a6 seg14:0x19b2] |
 | +0x08 + 2a, +0x12 + a, +0x17 + a | words, bytes, bytes, a = 0 … 4 | a five-entry table that seg14:0x421c keeps sorted; +0x17 + a holds another ship's roster index. Its meaning is [OPEN] | [BYTES seg14:0x421c seg6:0x9ad4] |
-| +0x1c | byte | the low byte of ship word +0x1e / 40 (signed), written unconditionally; read back as `fuel` = 40 × byte ([core.md](core.md#the-words)) | [BYTES seg6:0x9b00 seg9:0x2c6d seg9:0x2c71 seg14:0x18c9] |
+| +0x1c | byte | the low byte of ship word +0x1e / 40 (signed), written unconditionally; read back as `fuel` = 40 × byte ([core.md](core.md#the-words)) | [BYTES seg6:0x9b00 seg9:0x2c71-0x2c86 seg14:0x18c9] |
 | +0x1d | byte | ship byte +0xcb, the slot count n, both ways | [BYTES seg6:0x9ac9 seg9:0x2c4f seg14:0x16da seg14:0x1551] |
 | +0x1e + k, +0x28 + k | 10 bytes each, k = 0 … 9 | ship bytes +0xae + k (count) and +0xb8 + k (weapon), written for k < n. The placement copies k = 1 … n − 1 back and sets slot 0 to weapon 0 with count 1, so slot 0 is saved but not read back; it clears ship +0xb8 + k for k = n … 9 first. When DGROUP:0x11aa = 0 and word DGROUP:0x2f8a + 0x50·(sign-extended +0x28 + k) ≠ −1 it writes that word's low byte back into +0x28 + k before the copy, so the roster itself is remapped. +0x30 and +0x31 are the weapons of slots 8 and 9 | [BYTES seg6:0x9a9b seg6:0x9a84 seg9:0x2bf4 seg9:0x2c0a seg9:0x2c10 seg9:0x2c21 seg14:0x1531 seg14:0x1536 seg14:0x1564-0x1587 seg14:0x16e5-0x170a seg14:0x1722 seg14:0x172f seg14:0x1738 seg14:0x173b seg14:0x174e seg14:0x1756] |
 | +0x32 + k | 6 bytes, k = 0 … 5 | the powerups GUNS, THRUSTERS, ENGINE ARMOUR, GUN ARMOUR, THRUST ARMOUR and WING ARMOUR, each bought up to five times from 0 ([core.md](core.md#purchases-seg160x3784)). Writers: seg16:0x4065 and the cheat keys seg11:0x72fa (+0x32 = 6) and seg11:0x7496 (+0x33 = 6). +0x33 scales the thrust at seg11:0x664d and the turn at seg14:0x2274: seg14:0x1b84 divides ship word +0x14 by (value + 10) / 10 ([MASTER.BOD](#masterbod-ship-bodies) +0x1d). A reader of +0x32 is [OPEN] | [BYTES seg16:0x4065 seg11:0x72fa seg11:0x7496 seg11:0x664d seg14:0x2274 seg14:0x2279 seg14:0x2294 seg14:0x22a7] |

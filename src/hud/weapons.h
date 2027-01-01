@@ -22,7 +22,6 @@
 
 namespace is::hud {
 
-constexpr int kWeaponBlocks = 28;        // DGROUP:0x2f54 ... DGROUP:0x3813
 constexpr int kWeaponBlockSize = 0x50;   // bytes per record
 constexpr std::uint16_t kDgWeaponTable = 0x2f54;
 
@@ -36,7 +35,7 @@ public:
     const Block& block(int w) const { return blocks_[static_cast<std::size_t>(w)]; }
 
 private:
-    std::array<Block, kWeaponBlocks> blocks_{};
+    std::array<Block, world::kWeaponTableBlocks> blocks_{};
 };
 
 // The weapon display's view of weapon w (the signed ship byte +0xb8 + slot) with count `count`

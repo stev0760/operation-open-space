@@ -26,7 +26,7 @@ struct AHost final : ActivityHost {
     std::map<int, std::string> s = {
         {21, ""},  // erased below: ENG_LANG.DLL has no string 21
         {152, "Icon ^N"}, {153, "Rock^N"}, {154, "Defender^N"}, {155, "Fuel Tank^N"}, {170, "Virus^N"},
-        {169, "Object #"}, {347, "Ambulance^N"}, {363, "Hazard Block^N"}, {585, "Exit Gate^N"}, {788, "Officer"},
+        {169, "Object #"}, {347, "Ambulance^N"}, {362, "Gate Block^N"}, {363, "Hazard Block^N"}, {585, "Exit Gate^N"}, {788, "Officer"},
         {2700, "THE "}, {2701, "THE "}, {2702, "THE "}, {2703, "THE "}, {2706, "THE "}, {2707, "THE "},
         {2720, "A "}, {2721, "AN "}, {2722, "A "}, {2723, "AN "}, {2726, "A "}, {2727, "AN "},
         {2740, "THIS "}, {2741, "THIS "}, {2742, "THIS "}, {2743, "THIS "}, {2760, "FOR"}, {2762, "FOR "},
@@ -115,6 +115,15 @@ TEST_CASE("seg3:0x1542 names and articles") {
     CHECK(object_name(v.w, v.h, 0, 7, 0, 0) == "Ambulance");
     CHECK(object_name(v.w, v.h, 0, 2, 3, 1) == "A Defender");
     CHECK(object_name(v.w, v.h, 0, 13, 0, 0) == "Object #13");
+}
+
+TEST_CASE("seg3:0x1542 a pool-8 record's name goes by its kind, a gate post's too [BYTES seg3:0x186c-0x189c]") {
+    Wave v;
+    v.w.pools.resize(world::kPoolGatePosts, 4);
+    world::hazard_entry(v.w, 1).kind() = world::kHazardKindGatePost;
+    world::hazard_entry(v.w, 2).kind() = world::kHazardKindBlock;
+    CHECK(object_name(v.w, v.h, 0, world::kPoolGatePosts, 1, 0) == "Gate Block");
+    CHECK(object_name(v.w, v.h, 0, world::kPoolGatePosts, 2, 0) == "Hazard Block");
 }
 
 TEST_CASE("seg17:0x8e60 an Enforcer's name") {

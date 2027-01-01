@@ -3,6 +3,7 @@
 // tables of both depths and the creation order, the torus deltas and the mapping, the repaint's
 // call sequence, the four callbacks, the race path, and the zoom keys and scrollbar handler.
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 #include "doctest.h"
@@ -363,4 +364,39 @@ TEST_CASE("radar: the zoom keys and the scrollbar handler") {
     CHECK(s.r.zoom == 136);
     CHECK(s.scroll_pos == std::vector<int>{464});
     CHECK_FALSE(s.out.calls.empty());
+}
+
+TEST_CASE("radar: the view's frame is whole when the view is the world") {
+    for (const int w : {1600, 1920, 2560})
+        for (const int ship : {200, 12800, 25400})
+            for (const int step : {-30, 0, 30}) {  // the ship has moved since the origin was set
+                CAPTURE(w);
+                CAPTURE(ship);
+                CAPTURE(step);
+                Fixture f;
+                f.in.play_w = static_cast<std::int16_t>(w), f.in.play_h = 995, f.in.shift = 4;
+                f.in.view_x = static_cast<std::int16_t>(ship - 12800);
+                f.in.view_y = 12800 - 7960;
+                f.pools.rec(is::world::kPoolShips, 0).x = static_cast<std::int16_t>(ship + step);
+                f.r.zoom = 500;
+                const is::world::Rect16 r = f.r.view_frame(f.in);
+                // 1600 cells to each side of a middle that lies a step of up to 4 cells away: 1600 x 500 x 86 /
+                // 320000 = 215 pixels
+                CHECK(r.l < r.r);
+                CHECK(r.r - r.l >= 429);
+                CHECK(r.r - r.l <= 431);
+                CHECK(std::abs(r.l - (43 - 215)) <= 1);
+                CHECK(r.t == 35 - 110);  // 995 cells: 110.4
+                CHECK(r.b == 35 + 110);
+            }
+    // The height alike.
+    Fixture f;
+    f.in.play_w = 1080, f.in.play_h = 1835, f.in.shift = 4;
+    f.in.view_x = 12800 - 8640, f.in.view_y = 0;
+    f.pools.rec(is::world::kPoolShips, 0).y = 12800 - 30;
+    f.r.zoom = 500;
+    const is::world::Rect16 r = f.r.view_frame(f.in);
+    CHECK(r.t == 35 - 177);  // 1600 x 500 x 71 / 320000 = 177.5; the middle is 4 cells below the ship
+    CHECK(r.b == 35 + 177);
+    CHECK(r.r - r.l == 2 * 145);  // 1080 cells: 145.1
 }

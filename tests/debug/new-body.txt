@@ -1,0 +1,28 @@
+open-space script 1
+# A ship that dies while the ambulance is on its way comes back in a new body (src/world/new_body.h): the
+# strategy driver's second visit of the ambulance, in wave 2, picks up the player's dead ship. The World's
+# invariants are checked at every frame after it, and the test looks for the new body in the log. The wave ends in
+# a debriefing with a line about a ship. About one number of the driver in fifty gets there: when the game's
+# rules change, the script needs another one, which a loop over the numbers finds by the log's line
+# "seg16:0x5f78 ship 0".
+set tick 1000
+set date 2001-01-03 12:30:00
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer box command-mode always with yes
++0 answer box command-mode-f12 always with yes
++0 answer dialog 267 always with press 1
++0 answer dialog 321 always with press 1
++0 answer dialog 244 always with press 1
++0 answer dialog 194 always with any 101 4; press 105; any 101 9; press 105; press 195; press 1
++0 answer dialog 378 always with any 101 1; press 105; press 1
++0 answer dialog 100 always with press 1
++0 answer dialog 167 always with press 1; press 333
++0 answer dialog 589 always with press 1
++0 answer dialog 693 always with press 333
+
++0 driver strategy 114
++230000 check frames above 3000
++0 end

@@ -386,6 +386,112 @@ TEST_CASE("capture: the fuel tank [BYTES seg13:0x1c42-0x1ce8]") {
     CHECK(r.w.ships[0].w82 == 30);
 }
 
+namespace {
+
+// The pod's calls beside the capture's.
+class PodHost final : public RecCaptureHost {
+public:
+    std::vector<std::pair<int, int>> crimes, dissolved;
+    int team_of_design = 0;
+    std::int16_t team(int) override { return static_cast<std::int16_t>(team_of_design); }
+    void crime_report(int ship, int code) override { crimes.emplace_back(ship, code); }
+    void pod_dissolve(int pool, int rec) override { dissolved.emplace_back(pool, rec); }
+};
+
+constexpr int kPodPool = 11;
+
+// The player touches pod 0, which ship 1 left: 325 hundredths, 30 HEAT-SEEKERS (6) and 7 of weapon 9. He has
+// 80 HEAT-SEEKERS in slot 1 and no other weapon.
+struct PodRig : Rig {
+    PodHost pod_host;
+    CaptureCtx pc{x, f, pod_host};
+    PodRig() {
+        w.pools.set_in_use(kPodPool, 1);
+        ObjectRecord& o = w.pools.rec(kPodPool, 0);
+        o.capturable = 1;
+        o.size = 20;
+        PodRecord& p = pod_record(w, 0);
+        p.kind = 1;
+        p.resources = 325;
+        p.pool = kPoolShips;
+        p.rec = 1;
+        p.weapon.fill(-1);
+        p.count.fill(-1);
+        p.weapon[0] = 1;  // slot 0, the gun, is never handed over
+        p.count[0] = 50;
+        p.weapon[1] = 6;
+        p.count[1] = 30;
+        p.weapon[4] = 9;
+        p.count[4] = 7;
+        w.ships[0].slots = 2;
+        w.ships[0].weapon[1] = 6;
+        w.ships[0].weapon_count[1] = 80;
+        w.ships[0].resources = 1000;
+    }
+    const ShipRecord& taker() const { return w.ships[0]; }
+    void take() { touch(pc, 0, pool_rec(kPodPool, 0)); }
+};
+
+}  // namespace
+
+TEST_CASE("capture: a resource pod's resources and weapons [BYTES seg13:0x1d50-0x1f90]") {
+    PodRig r;
+    r.take();
+    const ObjectRecord& o = r.w.pools.rec(kPodPool, 0);
+    CHECK(o.state == 1);
+    CHECK(o.race_status == 10);  // its dissolve
+    CHECK(o.blast_size == 0);    // the ship that took it
+    CHECK(r.taker().resources == 1325);
+    CHECK(r.w.capture_value == 325);  // for the message
+    // The HEAT-SEEKERS join slot 1, at most 100; weapon 9 takes a new slot with its count.
+    CHECK(r.taker().weapon_count[1] == 100);
+    CHECK(r.taker().slots == 3);
+    CHECK(r.taker().weapon[2] == 9);
+    CHECK(r.taker().weapon_count[2] == 7);
+    CHECK(pod_record(r.w, 0).weapon[1] == -1);
+    CHECK(r.pod_host.msgs == std::vector<Msg>{{0, 7, 0, 0x56}});
+    CHECK(r.pod_host.sounds == std::vector<Sound>{{0x26, kPodPool, 0, 1}});
+    CHECK(r.pod_host.dissolved == std::vector<std::pair<int, int>>{{kPodPool, 0}});
+    CHECK(r.pod_host.crimes == std::vector<std::pair<int, int>>{{0, 2}});  // crime 2
+    CHECK(r.taker().w82 == 50);
+    // A pod that dissolves already gives nothing more [BYTES seg13:0x1d1a].
+    r.take();
+    CHECK(r.taker().resources == 1325);
+    CHECK(r.pod_host.msgs.size() == 1u);
+}
+
+TEST_CASE("capture: who may take a pod, and the pod of Demon's Gate [BYTES seg13:0x1d70-0x1dad seg13:0x1f6c-0x1f89]") {
+    PodRig officer;  // an Enforcer's taking is no crime
+    officer.pod_host.team_of_design = 7;
+    officer.take();
+    CHECK(officer.taker().resources == 1325);
+    CHECK(officer.pod_host.crimes.empty());
+    PodRig gate;  // nor is it in Demon's Gate
+    gate.g.demons_gate = 1;
+    gate.take();
+    CHECK(gate.taker().resources == 1325);
+    CHECK(gate.pod_host.crimes.empty());
+    // The pod of kind 2 holds no resources: it ends the wave of the gate.
+    PodRig demon;
+    pod_record(demon.w, 0).kind = 2;
+    demon.w.w94b2 = 1;
+    demon.w.pools.rec(kPoolShips, 0).fixed = 1;
+    demon.take();
+    CHECK(demon.taker().resources == 1000);
+    CHECK(demon.taker().slots == 2);
+    CHECK(demon.w.w1318 == 1);
+    CHECK(demon.w.wave_event_pending == 1);
+    CHECK(demon.w.pools.rec(kPoolShips, 0).fixed == 0);
+    CHECK(demon.pod_host.msgs == std::vector<Msg>{{0, 7, 0, 0xb5}});
+    CHECK(demon.pod_host.crimes.empty());
+    // A shielded ship takes none [BYTES seg13:0x172e-0x173c].
+    PodRig shield;
+    shield.w.ships[0].shielded = 1;
+    shield.take();
+    CHECK(shield.taker().resources == 1000);
+    CHECK(shield.w.pools.rec(kPodPool, 0).state == 0);
+}
+
 TEST_CASE("capture: a pool-6 record, the writes behind W(w)+0x42, the sound with DGROUP:0x9324 [BYTES seg13:0x1e8d-0x1f32]") {
     Rig r;
     r.g.ship_pool = 20;  // the seg18 roles: the sounds pass DGROUP:0x9324 (verified claim 30)

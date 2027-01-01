@@ -68,6 +68,77 @@ function(expect_line run pattern)
   endif()
 endfunction()
 
+# Fails when a briefing of `run` was shown under another number than a seed. The briefing draws none, so the first digest
+# of its frames, the generator, holds what the repaint before it was seeded with: a word of 16 bits. Without the paint
+# that a closed window or dialog asks for, or with one too many or too few, it does not (src/shell/repaint_flag.h).
+function(expect_seeded_briefings run)
+  set(_log "${IS_WORK}/${run}/state.log")
+  file(STRINGS "${_log}" _seeded REGEX "^f [0-9]+ [0-9]+ 3 0000")
+  file(STRINGS "${_log}" _others REGEX "^f [0-9]+ [0-9]+ 3 (000[^0]|00[^0]|0[^0]|[^0])")
+  if(NOT _seeded OR _others)
+    message(FATAL_ERROR "The briefings of ${run} do not all begin with a seed of the generator: ${_others}")
+  endif()
+endfunction()
+
+# Fails when no frame of `run` in `state`, whose frames draw no number, stands on the seed `digest`, the tick at which a
+# dialog closed.
+function(expect_seed run state digest)
+  file(STRINGS "${IS_WORK}/${run}/state.log" _lines REGEX "^f [0-9]+ [0-9]+ ${state} ${digest} ")
+  if(NOT _lines)
+    message(FATAL_ERROR "No dialog has seeded the generator with ${digest} in state ${state} of the run ${run}.")
+  endif()
+endfunction()
+
+# Fails when the first frame of `run` in `state` after one of another state does not stand on the seed `digest`.
+function(expect_seed_first run state digest)
+  file(STRINGS "${IS_WORK}/${run}/state.log" _lines REGEX "^f ")
+  set(_before ${state})
+  foreach(_line IN LISTS _lines)
+    string(REGEX MATCH "^f [0-9]+ [0-9]+ ([0-9]+) ([0-9a-f]+)" _frame "${_line}")
+    if(CMAKE_MATCH_1 EQUAL state AND NOT _before EQUAL state)
+      if(CMAKE_MATCH_2 STREQUAL digest)
+        return()
+      endif()
+      message(FATAL_ERROR "State ${state} of the run ${run} does not begin with the seed ${digest}: ${_frame}")
+    endif()
+    set(_before ${CMAKE_MATCH_1})
+  endforeach()
+  message(FATAL_ERROR "The run ${run} does not come back to state ${state}.")
+endfunction()
+
+# Plays `script` once more without the keys of its lines `KEY` (ARGN), which a dialog's 500 ms must have dropped in
+# the run `first`: the two state logs must be equal.
+function(expect_dropped_keys first script)
+  file(READ "${script}" _script)
+  foreach(_key IN LISTS ARGN)
+    string(REPLACE "${_key}" "note \"no key\"" _script "${_script}")
+  endforeach()
+  file(WRITE "${IS_WORK}/${first}-without.txt" "${_script}")
+  play(${first}-without "${IS_WORK}/${first}-without.txt")
+  expect_same(${first} ${first}-without)
+endfunction()
+
+# Fails when the first frame of the wave of `run` from `tick` on does not hold a number that a few draws of the generator
+# (src/shell/rng.h) give from the seed `tick`.
+function(expect_seed_in_wave run tick)
+  file(STRINGS "${IS_WORK}/${run}/state.log" _lines REGEX "^f [0-9]+ [0-9]+ 1 ")
+  foreach(_line IN LISTS _lines)
+    string(REGEX MATCH "^f [0-9]+ ([0-9]+) 1 ([0-9a-f]+)" _frame "${_line}")
+    if(CMAKE_MATCH_1 GREATER_EQUAL tick)
+      break()
+    endif()
+  endforeach()
+  math(EXPR _held "0x${CMAKE_MATCH_2}")
+  set(_state ${tick})
+  foreach(_draw RANGE 100)
+    if(_state EQUAL _held)
+      return()
+    endif()
+    math(EXPR _state "(${_state} * 214013 + 2531011) & 0xffffffff")
+  endforeach()
+  message(FATAL_ERROR "No dialog has seeded the generator at the tick ${tick} in the wave of ${run}: ${_frame}")
+endfunction()
+
 # Fails when the soak does not find in the log of `run`, which plays whole waves, what it counts there: a line
 # that it goes by has other words now.
 function(expect_read run)
@@ -137,6 +208,9 @@ foreach(_script IN ITEMS session strategy action)
 endforeach()
 expect_read(strategy)
 expect_read(action)
+expect_seeded_briefings(session)
+expect_seeded_briefings(strategy)
+expect_seeded_briefings(action)
 
 # ---- the scripts that pin a fault
 file(WRITE "${IS_WORK}/call-in/INSPACE.INI"
@@ -148,6 +222,29 @@ expect_line(no-defenders "a defender launch into a record that the load has not 
 file(WRITE "${IS_WORK}/minimised/INSPACE.INI"
      "[Inner Space]\nFull=0\nMenu=0\nDrive=T\nPath=\nThePlayer=PILOT\nPlayMode=1\nStratAsk=11\n")
 play(minimised "${IS_INPUTS}/minimised.txt")
+play(new-body "${IS_INPUTS}/new-body.txt")
+# 960 is what the ship had at the last wave's end; the dead ship and a full tank have 1320.
+expect_line(new-body "seg16:0x5f78 ship 0: the new body TRANSFORMER, fuel 960, side 33")
+expect_line(new-body "state 2: the ships' lines: .* THE [A-Z]")  # a ship with its name
+file(WRITE "${IS_WORK}/half-zoom/INSPACE.INI"
+     "[Inner Space]\nFull=1\nMenu=0\nDrive=T\nPath=\nSoundSystem=3\nMusic=1\nThePlayer=PILOT\nSize=0\nSetSize=0\n")
+play(half-zoom "${IS_INPUTS}/half-zoom.txt")
+play(closed-dialog "${IS_INPUTS}/closed-dialog.txt")
+expect_seed(closed-dialog 3 00002710)  # tick 10000, Options cancelled
+expect_seed(closed-dialog 3 00002ee0)  # tick 12000, Options accepted
+expect_seed_in_wave(closed-dialog 20000)  # Options cancelled
+expect_seed_in_wave(closed-dialog 23000)  # the message box of F12 answered with No
+play(key-hold "${IS_INPUTS}/key-hold.txt")
+expect_dropped_keys(key-hold "${IS_INPUTS}/key-hold.txt" "key up enter")
+# Tick 14760, the accepted abort: its paint in the wave seeds, and the next paint, the title's first, is left out.
+expect_seed_first(key-hold 0 000039a8)
+play(dialog-ends "${IS_INPUTS}/dialog-ends.txt")
+expect_dropped_keys(dialog-ends "${IS_INPUTS}/dialog-ends.txt" "key up enter" "key up f12")
+expect_seed_in_wave(dialog-ends 26000)  # the dialog "Resizing graphics"
+file(WRITE "${IS_WORK}/wide-window/INSPACE.INI"
+     "[Inner Space]\nFull=0\nMenu=0\nDrive=T\nPath=\nSoundSystem=3\nMusic=1\nThePlayer=PILOT\nSize=1\nSetSize=1\n")
+play(wide-window "${IS_INPUTS}/wide-window.txt")
+expect_line(wide-window "state 1 -> 6 at tick 25065")
 
 # ---- the trial's day: the script's, and the command line's, which wins
 play(trial "${IS_INPUTS}/trial.txt")

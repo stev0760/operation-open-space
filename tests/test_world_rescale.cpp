@@ -10,6 +10,7 @@
 
 #include "doctest.h"
 #include "world/design_words.h"
+#include "world/player_sheet.h"
 #include "world/records.h"
 #include "world/rescale.h"
 #include "world/sprite.h"
@@ -697,7 +698,18 @@ TEST_CASE("a new game's entry frees every picture but the 13 that follow the Siz
     for (int k = 0; k < kImageSlots; ++k) ids.push_back(v.h.fill(k, 8, 8));
     v.w.hazard_keys.slot[0].graphic_a = 41;  // the hazard pictures' keys stay
     v.w.hazard_keys.slot[4].image_key = 4;
+    // The ships' slot cache has a sheet under the DC of slot 0x28 + 3, as a wave's set-up leaves it.
+    SheetPixels sheet;
+    sheet.w = sheet.h = 2;
+    sheet.index = {1, 2, 3, 4};
+    set_sheet_copy(v.w, 3, sheet);
+    const std::uint16_t sheet_dc = ship_slot_cache(v.w).words(v.w, v.h.table, 3);
+    REQUIRE(sheet_dc != 0);
     reset_game_images(v.w, v.h);
+    // It has none now: a later image may get the DC's id, and its slot must not take the old sheet.
+    ship_slot_cache(v.w).set_words(v.w, v.h.table, 5, sheet_dc);
+    CHECK(sheet_copy(v.w, 5) == nullptr);
+    v.h.table[kShipImageSlotBase + 5] = kDcNone;
     const std::vector<int> kept = {1, 2, 4, 5, 6, 7, 8, 9, 0xa, 0xb, 0xc, 0x16, 0x22};
     for (int k = 0; k < kImageSlots; ++k) {
         CAPTURE(k);

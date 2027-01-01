@@ -41,7 +41,7 @@ LogOnce g_once_pool8;
 LogOnce g_once_kind;
 LogOnce g_once_hazard;
 LogOnce g_once_weapon;
-std::array<LogOnce, 13> g_once_builder;
+std::array<LogOnce, 14> g_once_builder;
 LogOnce g_once_ini_size;
 
 // One axis of stretch_index: the source indices each destination index takes, a contiguous run
@@ -257,6 +257,7 @@ void RescaleHost::def_image() { log_once(*this, g_once_builder[9], "BITMAP DEF, 
 void RescaleHost::race_image() { log_once(*this, g_once_builder[10], "the race image (M5)", "seg10:0x49d4"); }
 void RescaleHost::icon_strip() { log_once(*this, g_once_builder[11], "the icon strip", "seg10:0x5b30"); }
 void RescaleHost::icon_overlays() { log_once(*this, g_once_builder[12], "the icon overlays", "seg9:0x94ba"); }
+void RescaleHost::fill_weapon_words() { log_once(*this, g_once_builder[13], "the weapon words", "seg10:0x1fb2"); }
 
 // ---- arithmetic of the pass
 

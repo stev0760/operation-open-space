@@ -659,8 +659,9 @@ std::int16_t seam_word(const ViewState& v, std::int16_t y, std::int16_t wave_kin
     // seg8:0x2b51: lo16(|DGROUP:0x88cc|) (claim 39) [OPEN M6]; the port holds 1
     // [DESIGN ADR 0016 decision 5, Alternatives: the held 1].
     if (inner_demon != 0) return 1;
-    // shl ax, cl with cl = byte DGROUP:0x9150 - 1, then cwd [BYTES seg8:0x2abf-0x2acb]
-    const std::int16_t half_h = shl16(v.play_h, (v.shift - 1) & 31);
+    // shl ax, cl with cl = byte DGROUP:0x9150 - 1, then cwd [BYTES seg8:0x2abf-0x2acb], of the view's height
+    // as world_to_screen takes it (view.h view_span)
+    const std::int16_t half_h = shl16(view_span(v.play_h, v.shift), (v.shift - 1) & 31);
     // sext32(y) - sext32(that) - dword DGROUP:0x2410, 32-bit [BYTES seg8:0x2a02-0x2a0b seg8:0x2acb-0x2ad9]
     const std::int32_t off = static_cast<std::int32_t>(static_cast<std::uint32_t>(static_cast<std::int32_t>(y)) -
                                                        static_cast<std::uint32_t>(static_cast<std::int32_t>(half_h)) -

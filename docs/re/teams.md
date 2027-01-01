@@ -222,6 +222,8 @@ for j = 0 .. DGROUP:0x9316 with pool14[j].state == 0, j != i, byte j.+0xec != 0:
 ```
 [BYTES seg4:0x486f-0x4970 seg4:0x4974-0x4a4f seg4:0x4a53-0x4a8d seg4:0x4a91-0x4af8 seg4:0x4afb-0x4b96 seg4:0x4b99-0x4c5e seg4:0x4c75-0x4cb9 seg4:0x4c7a-0x4cb9] The choice test that every path reaches last is `chosen ≥ 0` and seg13:0x78b8(i, j) ≥ −1.
 
+- **Texts not loaded.** Strings 1187 " WILL SEEK REVENGE AGAINST " and 1188 "FOR KILLING THEIR TEAMMATE" are not loaded: no instruction of INSPACE.EXE forms either id. The debriefing's revenge line is 3013 ([core.md](core.md#the-debriefing)). [BYTES INSPACE.EXE all segments] [BYTES ENG_LANG.DLL STRING 75] ids 1187–1188
+
 ## Pirates and Knights
 
 ### The Pirate's robbery in the goal choice
@@ -314,8 +316,6 @@ To each rival claimant j of s's capture goal: seg3:0x6ec(j, 14, s, code) with co
 
 ## Not read
 - seg14:0x1b84's design-word block beyond the attitude loop (the store inventory is the roster track's: `+0x4e` and `+0x32` are written twice at seg14:0x1b98/0x20a3 and seg14:0x1e59/0x1e8f). [OPEN] [BYTES seg14:0x1b98-0x20a3]
-- seg9:0x8838, the team-7 revenge line (string 3013). [OPEN] [BYTES seg9:0x8838]
-- seg13:0x0's cloak and shield drop for a damaged system word +0x2c (`rand()` % (2·w + 1), seg13:0x434-0x4ae). [OPEN] [BYTES seg13:0x434-0x4ae]
 - The answers 0x2e and 0x2f of seg4:0x5e8e fall to the shared tail seg3:0x14d6 with no text, so their strings 415/416 are not shown by those codes. [BYTES seg3:0x14d6]
 - The seg17 help pages of M8 (teams, team relations, team overview).
 - Whether a recording agrees: the Pirate's arrival and robbery, the Pirate warning (701, sound 0x30; 699, sound 0x2c), the Knight call (705, 703 with sound 0x37, 697), the helper's announcement 1900-1908 at most once per 20 s of process time, the team flavours in the watch window, the refusals by team, the SPEED DEMONS' cap, the attitude lengths (+0xa4 = now + 8000 and now + 2000) and a computer ship at the ambulance. [OPEN]

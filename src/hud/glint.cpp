@@ -11,7 +11,7 @@ constexpr int kCellPlaces = 0x2b;              // rand() % 43 [BYTES seg13:0x558
 constexpr Colour kGlintColour = 0x00FFFF00;    // [BYTES seg13:0x5597 seg13:0x55d5]
 
 int on_screen(std::int16_t place, int origin, int scale) {
-    return sar16(add16(place, static_cast<std::int16_t>(origin)), scale);
+    return sar16(add16(place, static_cast<std::int16_t>(origin)), shift_count(scale));  // `sar ax, cl`
 }
 
 // A glint past one side of the cell enters at the other, at a drawn place along it.

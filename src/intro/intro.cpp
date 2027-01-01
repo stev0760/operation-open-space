@@ -767,18 +767,17 @@ void Intro::key_up_logged(std::uint32_t vk, Tick now) {
     }
 }
 
-// seg10:0x82a2's tail on DGROUP:0x6e28, with DGROUP:0x1e50 reset to GetCurrentTime: command
-// 12 returns before it; a non-zero result gives now + 40000; a zero result of a command other
-// than 5 and 6 gives now while the phase is below 4, else now + 15000 [BYTES seg10:0x8429
-// seg10:0x8438 seg10:0x843d seg10:0x847d seg10:0x8550 seg10:0x8556].
+// seg10:0x82a2's tail on DGROUP:0x6e28, with DGROUP:0x1e50 reset to GetCurrentTime: the commands 5, 6
+// and 12 return before it whatever their result [BYTES seg10:0x840c-0x8440]; a non-zero result gives
+// now + 40000 [BYTES seg10:0x8442-0x845e]; a zero one gives now while the phase is below 4, else
+// now + 15000 [BYTES seg10:0x853d-0x855d].
 void Intro::after_dialog(int cmd, int result) {
     now_ = host_.now();
-    if (cmd == 12) return;
-    if (result != 0) {
+    if (cmd == 5 || cmd == 6 || cmd == 12) return;
+    if (result != 0)
         deadline_ = now_ + 40000;
-    } else if (cmd != 5 && cmd != 6) {
+    else
         deadline_ = phase_ < 4 ? now_ : now_ + 15000;
-    }
 }
 
 // seg11:0x7902 with a WM_KEYUP key: the table of shell.md "Input".
@@ -789,10 +788,6 @@ void Intro::key_up(std::uint32_t vk, Tick now) {
         key_up_logged(vk, now);
         return;
     }
-    // The input path drops keys until DGROUP:0x3b94 [BYTES seg2:0x75c seg10:0x8401]. The
-    // port's input path (src/app) has no DGROUP:0x3b94 yet, so the state-0 handler tests it,
-    // which holds back the same keys in state 0 [DESIGN].
-    if (gs->keys_held(now)) return;
     // seg11:0x791e clears DGROUP:0x90f8 for the DEMO command line, which the port lacks.
     switch (vk) {
     case 'S':

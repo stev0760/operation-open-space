@@ -12,6 +12,7 @@
 #include <windows.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "app/app.h"
@@ -21,6 +22,7 @@
 #include "formats/bytes.h"
 #include "gfx/gfx_win32.h"
 #include "gfx/surface_win32.h"
+#include "hud/cell_view_win32.h"
 #include "hud/focus_win32.h"
 #include "hud/icon_column_win32.h"
 #include "hud/program_win32.h"
@@ -33,7 +35,6 @@
 #include "world/effects.h"
 #include "world/flight_hooks.h"
 #include "world/hooks.h"
-#include "world/icon_mover.h"
 #include "world/missile.h"
 #include "world/relations.h"
 #include "world/world.h"
@@ -235,61 +236,13 @@ std::string ProgramWatchHost::pilot_name(int s) {
 }
 
 bool ProgramWatchHost::cell(int p, int r, CellInputs& out) {
-    if (p < 0 || p >= world::kPoolCount || r < 0 || r >= world::current().pools.records(p)) return false;
-    const world::ObjectRecord& o = world::current().pools.rec(p, r);
-    out = CellInputs{};
-    out.kind = target_kind(p, r);
-    out.ship_pool = world::current().roles.ships;
-    out.detail = world::current().detail;
-    // DGROUP:0x131c, INI ShipAnim (default 1): a ship's cell turns with its heading and
-    // glints [BYTES seg6:0xd0a seg13:0x5b0d seg13:0x5c67].
-    out.ship_anim = g.ini ? g.ini->get_int(settings::kGameSection, "ShipAnim", 1) : 1;
-    out.obj.state = o.state;
-    out.obj.extent = o.extent;
-    out.obj.size = o.size;
-    out.obj.gap = o.gap;
-    out.obj.src_y = o.src_y;
-    out.obj.race_status = o.race_status;
-    out.motion = cell_motion(o);
-    if (p == 0 && r < world::kIconRecords) {
-        const world::IconRecord& ic = world::current().icons[static_cast<std::size_t>(r)];
-        out.icon.effect_countdown = ic.effect_countdown;
-        out.icon.flame_frame = ic.flame_frame;
-        out.icon.shattered = ic.shattered;
-        fill_fragment_inputs(r, out);
-    }
-    if (p == 7 && world::current().pools.records(7) > 0)
-        out.pool7_src_x = world::current().pools.rec(7, 0).src_x;
-    const bool ship = p == world::current().roles.ships && r < world::kShipCount;
-    if (ship) {
-        const world::ShipRecord& s = world::current().ships[static_cast<std::size_t>(r)];
-        out.ship_slot = s.sprite_slot;
-        out.cloaked = s.cloaked;
-        out.obj_frame = o.frame;
-    }
-    // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state.
-    if (p == 2 || p == 9) {
-        out.obj_frame = o.frame;
-        out.colour_offset = world::effect_state(world::current()).colour_offset;
-        if (p == 2) out.def_state = world::defender_table(world::current()).at(r).state;
-    }
-    if (canvas) {  // the sources as the HUD's cell() sets them on its canvas
-        canvas->src[static_cast<std::size_t>(Img::kIconStrip)] = world::icon_strip();
-        if (p == 2) canvas->src[static_cast<std::size_t>(Img::kDefSheet)] = world::slot_image(world::current(), 0);
-        if (p == 9)
-            canvas->src[static_cast<std::size_t>(Img::kVirusCells)] = world::slot_image(world::current(), 0x16);
-        if (p == 0 && r < world::kIconRecords)
-            canvas->src[static_cast<std::size_t>(Img::kIconOwn)] =
-                world::slot_image(world::current(), world::kIconOwnSlot + r);
-        if (ship)
-            canvas->src[static_cast<std::size_t>(Img::kShipSprite)] =
-                world::slot_image(world::current(), out.ship_slot + 0x28);
-        if (p == 7) {
-            gfx::ImagePtr strip = world::slot_image(world::current(), 5);
-            if (!strip && g.gfx) strip = gfx::logo_strip(*g.gfx);
-            canvas->src[static_cast<std::size_t>(Img::kLogoStrip)] = strip;
-        }
-    }
+    const std::optional<CellInputs> in = cell_inputs(world::current(), program_cell_view(), p, r);
+    if (!in) return false;
+    out = *in;
+    if (canvas)
+        lend_cell_images(world::current(), out, [this](Img source, const gfx::ImagePtr& image) {
+            canvas->src[static_cast<std::size_t>(source)] = lent_image(source, image);
+        });
     return true;
 }
 

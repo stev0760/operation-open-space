@@ -1,0 +1,31 @@
+open-space script 1
+# For 500 ms after one of its dialogs the game drops every key (src/shell/input_gate.h), for the key that closed the
+# dialog comes up on the main window: the Enter that cancels the exit box fires no missile, and Esc and F12 ask
+# nothing. A question without an answer ends this run. The test plays the script a second time without the line of
+# the Enter key, and the two state logs must be equal (tests/debug_run_test.cmake).
+set tick 1000
+set tree T "tree"
+set invariants on
+set unanswered stop
+
++0 answer box regenerate-ini with ok
++4000 start
++3000 tap esc
++3000 check state is 1
+
+# The exit box takes the 450 ms of its sounds, so the keys come 50, 150 and 250 ms after its end.
++1000 answer dialog 244 with press 333
++0 close ask
++500 key up enter
++100 tap esc
++100 tap f12
++1000 check state is 1
++0 check playing is 1
+
+# With the 500 ms over the same keys act: F12 asks for the Command mode, and Esc drops the game.
++0 answer box command-mode-f12 with yes
++0 tap f12
++1000 answer dialog 244 with press 1
++0 tap esc
++500 check state is 0
++0 end

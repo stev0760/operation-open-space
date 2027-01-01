@@ -45,7 +45,8 @@ private:
     Canvas& c_;
 };
 
-// Where a cell's glint is drawn: the mark's origin +0x16 / +0x18 and the scale shift of the call.
+// Where a cell's glint is drawn: the mark's origin +0x16 / +0x18 and the scale shift of the call, any word:
+// a shift takes its low five bits [BYTES seg13:0x54ac-0x54b9 seg13:0x55de-0x55fe].
 struct GlintPlace {
     int ox = 0, oy = 0;
     int scale = 0;

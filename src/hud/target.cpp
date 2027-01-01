@@ -2,7 +2,12 @@
 
 #include "base/arith16.h"
 #include "hud/defender_draw.h"
+#include "world/defenders.h"
+#include "world/effects.h"
+#include "world/hazard_blocks.h"
+#include "world/icon_mover.h"
 #include "world/records.h"
+#include "world/world.h"
 
 namespace is::hud {
 
@@ -138,8 +143,98 @@ bool target_valid(const TargetValidity& v, int pool, int rec) {
     return target_kind(p, r) == 2;                         // [BYTES seg3:0xd6-0xe9]
 }
 
+namespace {
+
+// seg13:0x5f49's words of icon rec's four quarters: pool-1 record 0's size and gap (far DGROUP:0x1dfc),
+// and for each quarter the fragment's index (`cbw`), its record's `state` and the icon it is of [BYTES
+// seg13:0x5f49-0x5f58 seg13:0x5f94-0x5fb3]. A quarter without a fragment names record -1.
+void fragment_inputs(const world::World& w, int rec, CellInputs& in) {
+    const world::Pools& pools = w.pools;
+    const int fragments = pools.records(world::kPoolFragments);
+    if (fragments > 0) {
+        in.frag_size = pools.rec(world::kPoolFragments, 0).size;
+        in.frag_gap = pools.rec(world::kPoolFragments, 0).gap;
+    }
+    const world::IconRecord& icon = w.icons[static_cast<std::size_t>(rec)];
+    for (std::size_t i = 0; i < icon.fragment.size(); ++i) {
+        CellInputs::Fragment& f = in.frags[i];
+        f.index = static_cast<std::int8_t>(icon.fragment[i]);
+        f.state = f.index >= 0 && f.index < fragments ? int{pools.rec(world::kPoolFragments, f.index).state} : 1;
+        const auto k = static_cast<std::size_t>(f.index);
+        f.parent = f.index >= 0 && k < w.fragment_icon.size() ? int{w.fragment_icon[k]} : -1;
+    }
+}
+
+}  // namespace
+
+std::optional<CellInputs> cell_inputs(const world::World& w, const CellView& view, int pool, int rec) {
+    const world::Pools& pools = w.pools;
+    if (pool < 0 || pool >= world::kPoolCount || rec < 0 || rec >= pools.records(pool)) return std::nullopt;
+    const world::ObjectRecord& o = pools.rec(pool, rec);
+    CellInputs in;
+    in.pool = pool;
+    in.rec = rec;
+    in.kind = target_kind(pool, rec);
+    in.ship_pool = w.roles.ships;
+    in.detail = w.detail;
+    in.ship_anim = view.ship_anim;
+    in.obj.state = o.state;
+    in.obj.extent = o.extent;
+    in.obj.size = o.size;
+    in.obj.gap = o.gap;
+    in.obj.src_y = o.src_y;
+    in.obj.race_status = o.race_status;
+    in.obj_frame = o.frame;
+    in.motion = CellMotion{o.vx, o.vy, view.shake, view.shake_x, view.shake_y};
+    if (pool == world::kPoolIcons && rec < world::kIconRecords) {
+        const world::IconRecord& icon = w.icons[static_cast<std::size_t>(rec)];
+        in.icon.effect_countdown = icon.effect_countdown;
+        in.icon.flame_frame = icon.flame_frame;
+        in.icon.shattered = icon.shattered;
+        fragment_inputs(w, rec, in);
+    }
+    if (pool == world::kPool7) in.pool7_src_x = pools.rec(world::kPool7, 0).src_x;  // [BYTES seg13:0x5d2f]
+    if (pool == w.roles.ships && rec < world::kShipCount) {
+        const world::ShipRecord& s = w.ships[static_cast<std::size_t>(rec)];
+        in.ship_slot = s.sprite_slot;
+        in.cloaked = s.cloaked;
+    }
+    in.colour_offset = world::effect_state(w).colour_offset;
+    if (pool == world::kPoolDefenders) in.def_state = world::defender_table(w).at(rec).state;
+    if (pool == kHazardPool) in.hazard_slot = world::hazard_entry(w, rec).image_slot();
+    return in;
+}
+
+void lend_cell_images(const world::World& w, const CellInputs& in,
+                      const std::function<void(Img, const std::shared_ptr<gfx::Surface>&)>& lend) {
+    const auto lend_slot = [&](Img source, int slot) { lend(source, world::slot_image(w, slot)); };
+    if (in.pool == world::kPoolIcons) {
+        lend_slot(Img::kIconStrip, world::kIconStripSlot);
+        if (in.rec < world::kIconRecords) lend_slot(Img::kIconOwn, world::kIconOwnSlot + in.rec);  // hud/icon_images.h
+    }
+    if (in.pool == world::kPoolDefenders) lend_slot(Img::kDefSheet, 0);
+    if (in.pool == world::kPool7) lend_slot(Img::kLogoStrip, 5);
+    if (in.pool == kHazardPool) lend_slot(Img::kHazardSheet, in.hazard_slot);
+    if (in.pool == world::kPool9) lend_slot(Img::kVirusCells, 0x16);
+    if (in.pool == in.ship_pool && in.rec < world::kShipCount)
+        lend_slot(Img::kShipSprite, in.ship_slot + world::kShipImageSlotBase);
+}
+
+std::optional<IconRow> icon_row(const world::World& w, const CellView& view, int i, int flag, int scale) {
+    if (i < 0 || i >= world::kIconRecords) return std::nullopt;
+    const std::optional<CellInputs> in = cell_inputs(w, view, world::kPoolIcons, i);
+    if (!in) return std::nullopt;
+    IconRow row{*in, {}};
+    row.in.x = cell_row_place(i).x;
+    row.in.y = cell_row_place(i).y;
+    row.in.flag = flag;
+    row.in.scale = scale;
+    row.glint = {cell_row_mark(i).x, cell_row_mark(i).y, scale};
+    return row;
+}
+
 void plan_hazard_picture(const CellInputs& in, CellPlan& c) {
-    const int s = in.scale;
+    const int s = shift_count(in.scale);
     const std::int16_t size = static_cast<std::int16_t>(in.obj.size);
     const std::int16_t gap = static_cast<std::int16_t>(in.obj.gap);
     // a = +0x20 sar 3 [BYTES seg13:0x5c40-0x5c47]
@@ -158,8 +253,10 @@ void plan_hazard_picture(const CellInputs& in, CellPlan& c) {
     c.picture = true;
 }
 
-CellPlan plan_cell(const CellInputs& in, int& glint_counter) {
+CellPlan plan_cell(const CellInputs& asked, int& glint_counter) {
     CellPlan c;
+    CellInputs in = asked;
+    in.scale = shift_count(asked.scale);  // `sar ax, cl`
     const int s = in.scale;
     // seg13:0x5a78-0x5aab: the glint counter, reset by a flag, else 0, 1, 2, 0, ...
     if (in.flag != 0) {

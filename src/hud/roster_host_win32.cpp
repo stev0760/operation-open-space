@@ -17,14 +17,18 @@
 #include "gfx/ship_flame.h"
 #include "gfx/ship_quick.h"
 #include "hud/wave_drawing_win32.h"
+#include "hud/wave_win32.h"
 #include "settings/settings.h"
 #include "shell/rng.h"
+#include "world/design_words.h"
 #include "world/effects.h"
 #include "world/hazard_blocks.h"
 #include "world/hooks.h"
 #include "world/missile.h"
+#include "world/new_body.h"
 #include "world/pilot.h"
 #include "world/player_sheet.h"
+#include "world/record_checks.h"
 #include "world/purchases.h"
 #include "world/rescale.h"
 #include "world/roster.h"
@@ -126,19 +130,7 @@ public:
         }
         const fmt::ShipRecord& shp = s_.ships.records[static_cast<std::size_t>(s)];
         world::design_fill_portable(w, i, shp, s_.bodies, static_cast<std::uint32_t>(app::now_tick()), this);
-        // Design +0x70 = SHP +0x0a, the ship's name [BYTES seg14:0x208f-0x209e].
-        if (i >= 0 && i < world::kShipCount && w.ship(i).design_index >= 0 && w.ship(i).design_index < world::kShipCount)
-            w.design_names[static_cast<std::size_t>(w.ship(i).design_index)] = shp.name;
-        world::DesignSheetSource src;
-        src.colour_a = shp.byte_07;  // design byte +0x18
-        src.colour_b = shp.byte_08;  // design byte +0x1a
-        if (const fmt::BodyRecord* body = s_.body(shp)) {
-            src.graphic_id = body->bitmap_id;  // design +0x36 = BOD +0x21
-            src.file = body->bitmap_file;      // design +0x84 = BOD +0x23
-            src.flame = world::flame_design(shp.flags, body->flags, body->byte_19);
-            src.body_flame_radius = body->byte_19;
-        }
-        if (i >= 0 && i < world::kShipCount) world::set_design_sheet_source(w, w.ship(i).design_index, src);
+        if (world::ship_ok(i)) world::set_design_names_and_sheet(w, w.ship(i).design_index, shp, s_.body(shp));
     }
     // seg16:0x3784(i, 1) [BYTES seg14:0xd32] and its seg16:0x3468(i, 3) sheet (ship_entry.h).
     void purchases(world::World& w, int i) override {
@@ -202,20 +194,7 @@ private:
 public:
     // seg10:0x7032's 16 headings on the palette in force, made once per seg14:0x0 call (each
     // seg10:0x5c42 makes the same) [BYTES seg10:0x5c80 seg10:0x7041-0x7051] [DESIGN].
-    void make_flame(int size_level) {
-        flame_ok_ = false;
-        try {
-            const int f = gfx::flame_cell(size_level);
-            flame_ = gfx::flame_headings(
-                gfx::rescaled_flame_bitmap(
-                    gfx::flame_bitmap_for(g.store->sprite(gfx::kFlameGraphic), g.gfx->palettes(), g.gfx->palette()),
-                    size_level),
-                f);
-            flame_ok_ = flame_.ok();
-        } catch (const std::exception& x) {
-            app::log_caught(std::string("hud: the ships' flame headings: ") + x.what());
-        }
-    }
+    void make_flame(int size_level) { flame_ok_ = flame_headings_now(size_level, flame_); }
 
 private:
     gfx::FlameHeadings flame_;
@@ -223,6 +202,19 @@ private:
 };
 
 }  // namespace
+
+void ship_body_changed(int ship) {
+    world::World& w = world::current();
+    if (!world::ship_ok(ship)) return;
+    const int n = w.ship(ship).design_index;
+    if (n >= 0 && n < world::kShipCount)
+        wave_drawing().flame_radius[static_cast<std::size_t>(n)] = world::design_words(w, n).flame_radius;
+    if (ship == w.player) refresh_player_design();  // the tank and the lamp rows of the panels
+    app::log("hud: seg16:0x5f78 ship " + std::to_string(ship) + ": the new body " +
+             (n >= 0 && n < world::kShipCount ? w.design_names[static_cast<std::size_t>(n)] : std::string("?")) +
+             ", fuel " + std::to_string(w.ship(ship).fuel) + ", side " +
+             std::to_string(world::design_words(w, n).cell_side));
+}
 
 // seg14:0x3eda, seg14:0x0(mode), seg14:0x4074 on the program's World (world/hooks.h
 // on_roster_build): the placement's mode -1 [BYTES seg9:0x6883-0x6890] and a call-in's kind or

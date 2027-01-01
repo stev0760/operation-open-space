@@ -16,10 +16,16 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 
+#include "assets/asset_store.h"
 #include "world/records.h"
+
+namespace is::gfx {
+struct FlameHeadings;
+}  // namespace is::gfx
 
 namespace is::world {
 
@@ -98,10 +104,10 @@ public:
     virtual void designs_end() = 0;                  // seg14:0x4074
     // GetPrivateProfileString("Inner Space", "MainShip", "EAGLE", buf, 20, "INSPACE.INI").
     virtual std::string ini_main_ship() = 0;
-    // The first of the DGROUP:0x95aa body records (0x41 bytes at far DGROUP:0x6e20, name at
+    // The first of the DGROUP:0x95aa SHP records (0x41 bytes at far DGROUP:0x6e20, name at
     // +0x0a) named `name`, else DGROUP:0x95aa [BYTES seg16:0x3595-0x35c4].
     virtual int body_index(const std::string& name) = 0;
-    virtual void set_body(int ship, int index) = 0;  // seg16:0x5f78(ship, index)
+    virtual void set_body(int ship, int index) = 0;  // seg16:0x5f78(ship, index), new_body.h
     // PostMessage(DGROUP:0xa7e, WM_PAINT) and PostMessage(DGROUP:0xa7c, WM_PAINT), each when
     // its window exists [BYTES seg16:0x3a90-0x3abb].
     virtual void post_info_paint() = 0;
@@ -158,10 +164,22 @@ public:
     // DGROUP:0x9704 + 0xad·design, the program's world::design_mass (world/hooks.h, whose object
     // the tests do not link) [DESIGN].
     std::function<std::int16_t(int)> on_design_mass;
+    // What a new body needs (new_body.h). seg14:0x3eda, MASTER.SHP and MASTER.BOD of the ship path, null when
+    // they do not load; without them the ship keeps its body.
+    std::function<std::unique_ptr<assets::Ships>()> on_load_ships;
+    std::function<std::uint32_t()> on_now;         // GetCurrentTime
+    std::function<void(int id)> on_preload_sound;  // seg10:0x754a(id, 0, 0, 5)
+    // seg10:0x7032's 16 headings of the flame at `Size`, false for none.
+    std::function<bool(int size_level, gfx::FlameHeadings&)> on_flame_headings;
+    std::function<void(int ship)> on_body_changed;  // after it, for what the program keeps of the design [DESIGN]
     std::function<void(const std::string&, const char*)> todo_log;
 
 protected:
     World& w_;
+
+private:
+    // The ship files between designs_begin and designs_end (far DGROUP:0x6e20 and DGROUP:0x6e1c).
+    std::unique_ptr<assets::Ships> ships_;
 };
 
 struct PurchaseCtx {

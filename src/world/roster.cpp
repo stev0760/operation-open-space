@@ -286,7 +286,7 @@ RosterRecord fresh_record(const World& w, const fmt::ShipRecord& shp, int index)
     r.wing0 = 1;
     r.barrels = 1;          // [BYTES seg14:0x39e]
     r.guns = 1;              // [BYTES seg14:0x3a6]
-    r.fuel40 = shp.fuel_tank;  // [BYTES seg14:0x3af]
+    r.fuel40 = shp.fuel_tank;  // [BYTES seg14:0x3b4-0x3c4]
     r.credit10 = 15;        // [BYTES seg14:0x3cc]
     r.resources = 0;        // [BYTES seg14:0x3d8]
     r.team = s8(shp.team);  // DGROUP:0x970a = cbw(SHP +0x03), +0x64 its low byte [BYTES seg14:0x3e9 seg14:0x3f3]

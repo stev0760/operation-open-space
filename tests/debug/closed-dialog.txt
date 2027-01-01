@@ -1,0 +1,28 @@
+open-space script 1
+# Every dialog and box of the main window leaves it a paint when it closes, cancelled or accepted, and the repaint
+# seeds the generator with the clock (src/app/wndproc.cpp modal_closed). The test looks for the ticks 10000, 12000,
+# 20000 and 23000 in the state log (tests/debug_run_test.cmake): the briefing draws no number, so its frames hold the
+# seed itself, and the wave's first frame after the dialog holds a number that a few draws from it give.
+set tick 1000
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++4000 start
+@9000 check state is 3
+# The Options, cancelled and accepted in the briefing and cancelled in the wave.
+@10000 answer dialog 100 with press 2
+@10000 command 0x68
+@12000 answer dialog 100 with press 1
+@12000 command 0x68
+@14000 check state is 3
+@14000 tap esc
+@18000 check state is 1
+@20000 answer dialog 100 with press 2
+@20000 command 0x68
+@22000 check state is 1
+# A message box in the wave: F12's question, answered with No.
+@23000 answer box command-mode-f12 with no
+@23000 key up f12
+@25000 check state is 1
++0 end

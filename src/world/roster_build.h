@@ -158,10 +158,17 @@ int ship_with_roster(const World& w, int r, int last);
 // Kind 0 is roster.h pick_main_ship's; kinds 1 (teammate), 2 (Patrol), 3 (Interceptor), 4 (other
 // teams), 5 (Terminator). Sets World::new_ship_score.
 int pick_design(World& w, RosterHost& h, int kind, int slot);
-// seg14:0x3274(kind, slot): the best known roster record, -1 below -999; sets World::known_ship_score.
+// The record pick_known gives when no known ship will do, and a call-in of another team's ship
+// hands on.
+constexpr int kNoKnownShip = -1;
+// seg14:0x3274(kind, slot): the best known roster record, kNoKnownShip below -999; sets
+// World::known_ship_score.
 int pick_known(World& w, RosterHost& h, int kind, int slot);
 // seg14:0xdd6(slot, shp, r0): a new record (DGROUP:0x95b4 > DGROUP:0x95b2) or the known r0;
-// ship slot +0xd6 = it, DGROUP:0x992 += 40. Returns the record.
+// ship slot +0xd6 = it, DGROUP:0x992 += 40. Returns the record. Without a known ship the record is new
+// whatever the two scores say, where the original reads one outside the roster's block and faults;
+// logged once [BYTES seg14:0xde5-0xdec seg14:0x1158-0x1164] [DESIGN ADR 0016 "A call-in of another team's
+// ship knows no ship"].
 int roster_take(World& w, RosterHost& h, int slot, int shp, int r0);
 // seg9:0x5be0(ship, r): roster record r's name +0x65 (the pilot for DGROUP:0x9646 or in Demon's
 // Gate, else the team's name cut at ' ' or a final 'S', " " and the decimal r).

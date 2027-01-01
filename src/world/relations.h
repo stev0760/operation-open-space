@@ -52,8 +52,9 @@ struct ContactWords {
     // FrameGlobals::music_due: seg4:0x7636 sets it through CollideHost::music_hold.
     // DGROUP:0x4fd0 + 2·(3t + j): the wave of a revenge slot (seg4:0x7636). Index 24 is the word
     // DGROUP:0x5000 that the no-free-slot store of team 7 reaches (3·7 + 3 = 24) [BYTES
-    // seg4:0x7815-0x7856]; what lives there is unknown, so the port holds it here and logs the
-    // store once [DESIGN ADR 0016 decision 2].
+    // seg4:0x7815-0x7856]. The text origin x of the typed pages lives there, which each page writes
+    // before it reads it (briefing/debriefing.h DebriefBox::ox) [BYTES seg9:0x6f2e], so the port holds the
+    // store here and logs it once [DESIGN ADR 0016 decision 2].
     std::array<std::int16_t, 25> killer_waves{};
     // DGROUP:0x6b10 + 2·(3t + j) for 3t + j < 24, the dead ship's design (roster word +0x00 or
     // DGROUP:0x4ed8 + 2·class), followed without a gap by DGROUP:0x6b40 + 2t, the player's kills

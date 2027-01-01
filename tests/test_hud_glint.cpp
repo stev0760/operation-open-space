@@ -171,3 +171,47 @@ TEST_CASE("glint: the target display moves it on every third picture, the old pi
     info.target_picture_now(1);
     CHECK(canvas.of(Call::kPixel).size() == 3u);
 }
+
+TEST_CASE("glint: a scale shifts by its low five bits [BYTES seg13:0x54ac-0x54b9 seg13:0x55de-0x55fe]") {
+    // INI VScale and SScale come without a bound; the processor takes cl & 0x1f, so 33 and -31 are 1.
+    for (const int scale : {1, 33, -31}) {
+        CAPTURE(scale);
+        Glint g;
+        g.x = 10;
+        g.y = 21;
+        g.colour = kCyan;
+        Window w;
+        move_glint(g, moving(-8, 0), {2, 48, scale}, w, [] { return 0; });  // to x 12
+        REQUIRE(w.pixels.size() == 1u);
+        CHECK(w.pixels.at({(12 + 2) >> 1, (21 + 48) >> 1}) == kCyan);
+        erase_glint(g, moving(-8, 0), {2, 48, scale}, w);
+        CHECK(w.pixels.size() == 1u);
+        CHECK(w.pixels.at({7, 34}) == 0);
+    }
+}
+
+TEST_CASE("glint: the old pixel goes before the picture is drawn, the new one comes after it [BYTES seg13:0x5b2f seg13:0x5bf8 seg13:0x5c14]") {
+    hudtest::RecordingCanvas canvas;
+    canvas.black = true;
+    canvas.sizes[Img::kIconStrip] = {400, 44};
+    hudtest::FakeHost host;
+    CellInputs in;
+    in.obj.extent = 256;
+    in.icon.effect_countdown = 1;  // a burning icon is drawn at every call
+    in.motion = moving(40, 0);
+    host.cells_[{0, 1}] = in;
+    Info info(canvas, host);
+    const is::shell::PlayArea a = is::shell::play_area_from_size(1024, 768, 1024, 768);
+    const is::shell::HudValues v = is::shell::hud_values(1024, false);
+    info.layout(is::shell::hud_layout(a, is::shell::hud_inputs(v)), v);
+    info.set_mode(kModeTarget);
+    info.mark(0).pool = 0;
+    info.mark(0).rec = 1;
+    for (int k = 0; k < 5; ++k) info.target_picture_now(0);
+    canvas.calls.clear();
+    info.target_picture_now(0);
+    std::vector<Call::Op> order;
+    for (const Call& c : canvas.calls)
+        if (c.op == Call::kPixel || c.op == Call::kStretch) order.push_back(c.op);
+    CHECK(order == std::vector<Call::Op>{Call::kPixel, Call::kStretch, Call::kPixel});
+}

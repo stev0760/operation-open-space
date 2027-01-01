@@ -19,6 +19,7 @@ namespace {
 struct CountingDialog final : is::ModalDialog {
     int opened = 0;
     int dialog_id() const override { return 5; }
+    const void* owner_window() const override { return nullptr; }
     int run_modal() override {
         ++opened;
         return 42;
@@ -84,6 +85,7 @@ struct AskingDialog final : is::ModalDialog {
     bool open_inside = false;
     bool open_after_inner = false;
     int dialog_id() const override { return 6; }
+    const void* owner_window() const override { return nullptr; }
     int run_modal() override {
         open_inside = door->modal_open();
         if (nest_through != nullptr && inner != nullptr) {

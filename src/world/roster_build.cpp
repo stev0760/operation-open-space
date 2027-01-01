@@ -721,7 +721,12 @@ void roster_name(World& w, RosterHost& h, int ship, int r) {
 int roster_take(World& w, RosterHost& h, int slot, int shp, int r0) {
     static LogOnce once;
     int r = 0;
-    if (w.new_ship_score > w.known_ship_score) {  // [BYTES seg14:0xde5-0xdec]
+    const bool new_wins = w.new_ship_score > w.known_ship_score;  // [BYTES seg14:0xde5-0xdec]
+    if (!new_wins && r0 == kNoKnownShip) {
+        static LogOnce no_known_ship;
+        guard_todo(no_known_ship, "seg14:0xdd6's known path without a known ship makes a new record", "seg14:0xdec");
+    }
+    if (new_wins || r0 == kNoKnownShip) {
         if (roster_last(w) <= 38) {
             // inc DGROUP:0x931a; GlobalReAlloc(…, 0x42): the new record is zero [BYTES seg14:0xecd-0xf00].
             w.roster.push_back(RosterRecord{});
@@ -947,8 +952,6 @@ struct RosterDraft {
     std::array<SlotWords, 8> saved{};
     std::int16_t same_team = 0;         // [bp-0x2a]: the seated known ships of the player's team
     std::int16_t avengers_to_come = 0;  // [bp-0x32]: the avengers no seated ship has taken the place of
-    std::int16_t known_roster = 0;      // [bp-0xa0]: pick_known's last answer
-    bool known_roster_set = false;
 };
 
 // The head: the wanted counts within their limits, every slot marked fresh, the mode's first free
@@ -1045,7 +1048,8 @@ void raise_opponents(World& w, int mode, RosterDraft& draft) {
     }
 }
 
-// The teammates [BYTES seg14:0x680-0x6fc].
+// The teammates [BYTES seg14:0x680-0x6fc]. A call-in for the player's own team comes here too: the
+// best known teammate that is not in the wave comes back, and only without one is a new ship made.
 void add_teammates(World& w, RosterHost& h, int mode, RosterDraft& draft) {
     if (mode == -1 || player_team(w) == mode) {
         if (mode != -1) {
@@ -1055,10 +1059,9 @@ void add_teammates(World& w, RosterHost& h, int mode, RosterDraft& draft) {
         for (int k = draft.same_team; k < w.teammates; ++k) {
             if (!(draft.n < 7)) continue;
             const int s = pick_design(w, h, 1, draft.n);
-            draft.known_roster = static_cast<std::int16_t>(pick_known(w, h, 1, draft.n));
-            draft.known_roster_set = true;
+            const int known = pick_known(w, h, 1, draft.n);
             if (s != -1) {
-                roster_take(w, h, draft.n, s, draft.known_roster);
+                roster_take(w, h, draft.n, s, known);
                 ++draft.n;
             }
         }
@@ -1066,6 +1069,12 @@ void add_teammates(World& w, RosterHost& h, int mode, RosterDraft& draft) {
 }
 
 // The other teams [BYTES seg14:0x723-0x795].
+//
+// A call-in asks for no known ship. The original hands seg14:0xdd6 a local that this path never
+// writes, two letters of the text the left display was painted with just before; where the last known
+// ship's score wins against the new design's, it then reads a record far past the roster's block and
+// faults. The port makes a new record [BYTES seg14:0x75a-0x777 seg14:0x1158-0x1164 seg13:0xb440-0xb45c]
+// [DESIGN ADR 0016 "A call-in of another team's ship knows no ship"].
 void add_other_teams(World& w, RosterHost& h, int mode, RosterDraft& draft) {
     if (mode == -1 || (player_team(w) != mode && mode <= 6)) {
         for (int k = draft.n; k <= w.opponents; ++k) {
@@ -1076,17 +1085,9 @@ void add_other_teams(World& w, RosterHost& h, int mode, RosterDraft& draft) {
                 break;
             }
             const int s = pick_design(w, h, 4, draft.n);
-            if (mode == -1) {
-                draft.known_roster = static_cast<std::int16_t>(pick_known(w, h, 4, draft.n));
-                draft.known_roster_set = true;
-            } else if (!draft.known_roster_set) {
-                // [bp-0xa0] is unwritten in a call-in that skipped the teammates
-                // (verify claim 14); 0 [DESIGN ADR 0016].
-                static LogOnce once;
-                guard_todo(once, "seg14:0x0's unwritten [bp-0xa0] reads 0", "seg14:0x777");
-            }
+            const int known = mode == -1 ? pick_known(w, h, 4, draft.n) : kNoKnownShip;
             if (s != -1) {
-                roster_take(w, h, draft.n, s, draft.known_roster);
+                roster_take(w, h, draft.n, s, known);
                 ++draft.n;
             }
         }

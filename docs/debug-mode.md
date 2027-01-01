@@ -123,6 +123,8 @@ Without an answer and with `unanswered least`, a box gets its least button (Canc
 
 An act on a disabled control does nothing. [DESIGN]
 
+A box or dialog that closes leaves the main window its paint, as in a player's run ([ADR 0013](decisions/0013-wave-drawing-and-input.md) decision 3). In a wave that paint seeds the generator, so what a script plays after an answered box depends on the tick of the answer. A key within 500 ms of the end of one of the game's dialogs is dropped, as the original drops it; a message box holds no key ([shell.md](re/shell.md#game-start-dialogs), "Around the dialog"). [DESIGN]
+
 ### The script's end
 
 `end` must be the last line. A script without it gets one after its last event, plus the time its answers take, plus the `stuck` time, plus 60000 ms: a game that stands still ends as `stuck` first. A window that closes before the end is `closed`, unless the next thing the script has is `end closed` (keys and buttons going up aside). [DESIGN]
@@ -251,7 +253,7 @@ inspace: debug run: state 3 -> 1 at tick 21545, wave 1, kind 0, 0 s, score 0, 0 
 
 With `set invariants on` the World is checked after every frame against conditions that hold whatever the game plays, so that a fault shows at the frame that makes it. A check changes nothing and draws no number: a run with them and one without have the same state log. The list, with the original's evidence for each condition, is [`src/world/invariants.cpp`](../src/world/invariants.cpp). [DESIGN]
 
-The conditions are `pool-storage`, `pool-in-use`, `ship-count`, `pool-roles`, `link-slots`, `held-ends`, `callbacks`, `ship-systems`, `ship-heading`, `ship-mass`, `ship-indices`, `roster-size`, `play-mode`, `positions`, `ambulance`, `counts`, `effect-count`, `smoke-count`, `order-word` and `directory`. Outside a wave (the wave, the ambulance's visit and the help are inside) only those hold that no wave set-up makes: `pool-storage`, `pool-in-use`, `pool-roles`, `roster-size`, `play-mode`, `ambulance` and `counts`. [DESIGN]
+The conditions are `pool-storage`, `pool-in-use`, `ship-count`, `pool-roles`, `link-slots`, `held-ends`, `callbacks`, `ship-systems`, `ship-heading`, `ship-mass`, `ship-indices`, `roster-size`, `play-mode`, `play-rectangle`, `positions`, `ambulance`, `counts`, `effect-count`, `smoke-count`, `order-word` and `directory`. `play-rectangle` says that the rectangle the wave's drawing is clipped to lies inside the view of the `Size` in force ([ADR 0006](decisions/0006-window-scaling.md) decision 6). Outside a wave (the wave, the ambulance's visit and the help are inside) only those hold that no wave set-up makes: `pool-storage`, `pool-in-use`, `pool-roles`, `roster-size`, `play-mode`, `ambulance` and `counts`. [DESIGN]
 
 The first condition that does not hold ends the run as `broken`, code 17. The detail of the result line is the breach: the condition, the record that broke it by pool and number, the word with its offset or its DGROUP address, its value, and what it may be. [DESIGN]
 

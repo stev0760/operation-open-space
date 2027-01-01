@@ -186,14 +186,11 @@ bool route_wave(shell::GameState& s, const shell::Input& in) {
     if (!r.settings_read) read_settings(r);
     std::uint16_t key = static_cast<std::uint16_t>(in.wparam);
     if (in.msg == kWmKeyDown || in.msg == kWmKeyUp) key = r.remap.map(key);
-    const World& w = *r.world;
-    const int p = w.player;
-    const std::uint32_t lockout = w.ships[static_cast<std::size_t>(p)].lockout.get();
-    const std::int16_t pstate = w.pools.records(w.roles.ships) > p ? w.pools.rec(w.roles.ships, p).state : 0;
+    const PlayerGate gate = player_gate(*r.world);
     r.g.now = s.now();
     if (r.zoom) r.ks.zoom = r.zoom();  // DGROUP:0xa6c is the radar's
-    const KeyResult res = key_message(current(), in.msg, key, r.g, lockout, pstate, r.keys.down(kVkControl),
-                                      r.keys.down(kVkMenu), r.ks, r.a());
+    const KeyResult res = key_message(current(), in.msg, key, r.g, gate.lockout, gate.state,
+                                      r.keys.down(kVkControl), r.keys.down(kVkMenu), r.ks, r.a());
     return res != KeyResult::kNotMine;  // the others go on (the shell logs them)
 }
 

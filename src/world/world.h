@@ -271,6 +271,12 @@ struct WaveHandover {
 // outside the 0x15a-byte record reads -1 [DESIGN: the port's one bound].
 std::int8_t selected_weapon(const ShipRecord& s);
 
+// Why the wave start shows the player's weapon picture anew: the wave is the first, or it is the first of a
+// restored game, which keeps the weapon slot [BYTES seg9:0x6951-0x695e seg11:0xae9e].
+enum class PictureDue : std::uint8_t { kNone,
+                                       kFirstWave,
+                                       kRestored };
+
 // The state of the wave's modules that the World owns beside its fields (world_parts.h). It is only
 // declared here, because the module headers include this one.
 struct WorldParts;
@@ -355,10 +361,10 @@ public:
     // Gate, a virus and a shift make of it (play_mode.h).
     PlayMode play_mode = PlayMode::kAction;
     std::int16_t player_game = 1; // DGROUP:0x95bc
-    std::int16_t restored = 0;    // DGROUP:0x92e4
+    std::int16_t restored = 0;    // DGROUP:0x92e4: 1 from a restore to the end of the wave set-up
     // The placement's test at seg9:0x6951 (wave 1 or DGROUP:0x92e4 != 0) for its seg11:0xae94
     // and seg11:0x2f8c calls, kept for the wave start's port of them [DESIGN] [BYTES seg9:0x6951].
-    bool picture_due = false;
+    PictureDue picture_due = PictureDue::kNone;
     // seg14:0xd1a's test for the player at the last placement (its local flag [bp-0x54], wave 1
     // or an argument != -1: roster.h purchase_due), so seg16:0x3784(i, 1) ran and with it
     // seg16:0x3468(i, 3)'s sheet build (world.md Ship sheets, Path; C067) [DESIGN: kept for the
@@ -396,7 +402,7 @@ public:
     std::int16_t warrant = -1;    // DGROUP:0x9346: the Terminator warrant's roster index, -1 for none
     std::int16_t violence = 0;    // DGROUP:0x9432, the violence score
     std::int16_t crimes_session = 0;  // DGROUP:0x964a, the session's crime level
-    std::int16_t w967c = 0;       // DGROUP:0x967c
+    std::int16_t races_won = 0;   // DGROUP:0x967c, the races the player won while icons were left (globals.md)
     std::int16_t w94ca = 0;       // DGROUP:0x94ca
     std::int16_t directory_icons = 0;  // DGROUP:0x94a6, the icons of the wave's directory (core.md)
     std::int16_t w93ac = 0;       // DGROUP:0x93ac

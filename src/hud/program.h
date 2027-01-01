@@ -77,11 +77,6 @@ struct Links {
     // The capture's words for message 0x55 / 0x56: DGROUP:0x9604 (the value in hundredths) and
     // DGROUP:0x9602 (the defenders); empty: 0.
     std::function<int()> capture_value, capture_defenders;
-    // seg13:0x5f49's data of a shattered icon, written by the shatter seg7:0x2768: the fragment
-    // index byte DGROUP:0x57c3 + 0x23·rec + i and the fragment's icon word DGROUP:0x6038 + 2k;
-    // empty: -1 (the quarter is blacked) [OPEN].
-    std::function<int(int rec, int i)> fragment_index;
-    std::function<int(int k)> fragment_parent;
 };
 
 // The program's HUD as the other modules reach it, with its slots. HudModule holds one

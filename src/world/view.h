@@ -1,7 +1,8 @@
 // The view (docs/re/world.md "View"): the origin seg8:0x0 that keeps the player at the play
 // area's centre, the activity rectangles DGROUP:0x23e0, world to screen seg8:0x29ea and the
 // pinned player seg7:0x11cc. All arithmetic keeps the original's widths (ADR 0013 decision 7).
-// Portable, no Win32.
+// The view is never wider or higher than the world (ADR 0006 decision 6): view_span and
+// view_margin say which part of the play area it is. Portable, no Win32.
 #pragma once
 
 #include <array>
@@ -23,10 +24,21 @@ struct ViewRect {
     }
 };
 
+// The part of the play area that shows the world, for one of its two directions: `play` is the play
+// area's width or height in pixels, `shift` the view shift DGROUP:0x9150, one pixel being 1 << shift
+// world units. The original takes the whole play area [BYTES seg8:0x14-0x62]; with more pixels than
+// the world has at the shift (1,600 at Size 0, 3,200 at Size 1, 6,400 at Size 2) its projection puts
+// objects off the picture [BYTES seg8:0x2a2f-0x2a8f]. So the view has at most those pixels, in the
+// middle of the play area: view_span is their number and view_margin the pixels before them, 0 where
+// the play area is no larger than the world [DESIGN ADR 0006 decision 6]. Whatever turns pixels into
+// world units or back takes these two, never the play width shifted.
+std::int16_t view_span(std::int16_t play, std::int16_t shift);
+std::int16_t view_margin(std::int16_t play, std::int16_t shift);
+
 // The view's DGROUP words.
 struct ViewState {
-    std::int16_t play_w = 0;   // W, DGROUP:0x90ea
-    std::int16_t play_h = 0;   // H, DGROUP:0x90ec
+    std::int16_t play_w = 0;   // W, DGROUP:0x90ea: the play area's, of which the view is view_span
+    std::int16_t play_h = 0;   // H, DGROUP:0x90ec, likewise
     std::int16_t shift = 3;    // s, DGROUP:0x9150 = 4 - Size
     std::int16_t x0 = 0, y0 = 0;    // the origin DGROUP:0x2400, 0x2402
     std::int16_t x1 = 0, y1 = 0;    // the far corner DGROUP:0x2404, 0x2406
@@ -88,7 +100,8 @@ void activity_rects(ViewState& v, std::int16_t px, std::int16_t py, std::int16_t
 // seg8:0x29ea: a world point to the screen, (x - X0) >> s in 32 bits, with the torus wrap; the
 // x test is on a 16-bit difference and a 16-bit abs, the y test on a 32-bit difference and a
 // 32-bit abs [BYTES seg8:0x2a0e-0x2b4f]. No wrap in kind-6 waves before DGROUP:0x9eb5 = 1. The
-// seg18 path (DGROUP:0x9130 != 0, seg8:0x2b51) is [OPEN]: the port returns the unwrapped point.
+// view's margins are added at the end [DESIGN ADR 0006 decision 6]. The seg18 path (DGROUP:0x9130
+// != 0, seg8:0x2b51) is [OPEN]: the port returns the unwrapped point.
 struct ScreenPoint {
     std::int16_t x = 0, y = 0;
 };

@@ -100,3 +100,54 @@ TEST_CASE("geometry: the mode-switch style constants") {
     CHECK((kStyleWindowed & kFullScreenMask) == kStyleFull);
     CHECK((kStyleFull | kWindowedBits) == kStyleWindowed);
 }
+
+TEST_CASE("geometry: the play rectangle lies inside the view") {
+    // 1920 x 1080: 1600 of the 1920 pixels show the world. Two columns of tiles more than the original's inset of
+    // 52 cover the 160 at each side; without the border the view's own edges.
+    const PlayArea a = play_area_from_size(1920, 1080, 1920, 1080);
+    const Box view{160, 0, 1600, 995};
+    CHECK(border_growth(a, view) == BorderGrowth{2, 0, 0});
+    Clip c = clip_rect(a, true, false, view);
+    CHECK(c.play == Rect{168, 78, 1752, 975});
+    CHECK(c.text_line == Box{168, 955, 1584, 20});
+    CHECK(c.view == view);
+    CHECK(clip_rect(a, true, true, view).play == Rect{168, 78, 1752, 955});
+    c = clip_rect(a, false, false, view);
+    CHECK(c.play == Rect{160, 0, 1760, 995});
+    CHECK(c.text_line == Box{160, 975, 1600, 20});
+    CHECK(clip_rect(a, false, true, view).play == Rect{160, 0, 1760, 975});
+    // 1720 x 720, half of 3440 x 1440: the ordinary border covers the 60 pixels.
+    const PlayArea half = play_area_from_size(1720, 720, 1720, 720);
+    CHECK(border_growth(half, {60, 0, 1600, 635}) == BorderGrowth{});
+    CHECK(clip_rect(half, true, false, {60, 0, 1600, 635}).play == clip_rect(half, true, false).play);
+    CHECK(clip_rect(half, true, false, {60, 0, 1600, 635}).play == Rect{68, 78, 1652, 615});
+    // 2560 x 1080: 480 pixels at each side.
+    const PlayArea wide = play_area_from_size(2560, 1080, 2560, 1080);
+    CHECK(clip_rect(wide, true, false, {480, 0, 1600, 995}).play == Rect{517, 78, 2043, 975});
+    // 1080 x 1920, on its side: 117 pixels above the view and 118 below it, where the original has the bevel alone.
+    const PlayArea tall = play_area_from_size(1080, 1920, 1080, 1920);
+    const Box low{0, 117, 1080, 1600};
+    CHECK(border_growth(tall, low) == BorderGrowth{0, 1, 2});
+    c = clip_rect(tall, true, false, low);
+    CHECK(c.play == Rect{67, 136, 1013, 1699});  // 1835 - 136
+    CHECK(c.text_line == Box{67, 1679, 946, 20});
+    c = clip_rect(tall, false, false, low);
+    CHECK(c.play == Rect{0, 117, 1080, 1717});
+    CHECK(c.text_line == Box{0, 1697, 1080, 20});
+    // An odd difference: 53 pixels on the left and 54 on the right.
+    const PlayArea odd = play_area_from_size(1707, 720, 1707, 720);
+    CHECK(clip_rect(odd, false, false, {53, 0, 1600, 635}).play == Rect{53, 0, 1653, 635});
+}
+
+TEST_CASE("geometry: the relayout for another view blacks the whole play area") {
+    const PlayArea a = play_area_from_client(1920, 1080, 1920, 1080);
+    const Box view{160, 0, 1600, 995};
+    Relayout r = relayout_plan(a, true, false, 948, 485, 24, view, true);
+    CHECK(r.clip.play == Rect{168, 78, 1752, 975});
+    CHECK(r.blackout == Box{0, 0, 1920, 995});
+    // Laid out again for the same view it blacks what the original does: the message line with the border on.
+    r = relayout_plan(a, true, false, 948, 485, 24, view, false);
+    CHECK(r.blackout == Box{168, 955, 1584, 20});
+    r = relayout_plan(a, false, false, 948, 485, 24, view, false);
+    CHECK(r.blackout == Box{0, 0, 1920, 995});
+}

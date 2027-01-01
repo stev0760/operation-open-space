@@ -217,7 +217,7 @@ void put_wave(StateHash& h, const World& w) {
     h.put(w.star_base, w.star_base_set, w.bright, w.stars_toggle, w.play_rect, w.player_cell);
     h.put(w.wave, w.budget, w.complex_class, w.kind, w.course, w.opponents, w.teammates, w.score_level, w.rating);
     h.put(w.score, w.patrol_wanted, w.violence_class, w.place_count, w.warrant, w.violence, w.crimes_session);
-    h.put(w.w967c, w.w94ca, w.directory_icons, w.w93ac, w.wa1cd, w.wa1cf, w.ba193, w.edition, w.budget_spent);
+    h.put(w.races_won, w.w94ca, w.directory_icons, w.w93ac, w.wa1cd, w.wa1cf, w.ba193, w.edition, w.budget_spent);
     h.put(w.avenger_count, w.teaching_waves, w.categories, w.gates, w.pool4, w.pool2_units, w.small_rocks);
     h.put(w.crowding, w.race_started);
     h.put(w.wave_end_due, w.scores_due, w.hall_of_justice, w.duel_challenger, w.w93b2, w.scene_off, w.w9330);

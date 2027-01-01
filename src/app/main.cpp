@@ -951,6 +951,8 @@ void install_state_hooks() {
         g.area = shell::play_area_from_client(logical(rc.right), logical(rc.bottom),
                                               logical(g.screen_cx), logical(g.screen_cy));
         g.clip.play = {0, 0, g.area.w, g.area.play_h};  // seg2:0x1b5d
+        // The states outside the wave show no part of the world: the relayout of the wave's entry takes its view.
+        g.clip.view = shell::whole_view(g.area);
         g.sound->set_area(g.area.w, g.area.play_h);  // DGROUP:0x90ea, 0x90ec
         // srand(GetCurrentTime()) [BYTES seg2:0x1b6b]: the low word of the port's tick, which
         // counts from start-up (ADR 0001 decision 5) [DESIGN].

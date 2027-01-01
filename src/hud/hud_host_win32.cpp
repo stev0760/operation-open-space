@@ -8,12 +8,14 @@
 #include <exception>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "app/app.h"
 #include "app/game_ini.h"
 #include "gfx/gfx.h"
 #include "gfx/gfx_win32.h"
+#include "hud/cell_view_win32.h"
 #include "hud/defender_draw.h"
 #include "hud/design.h"
 #include "hud/gdi_canvas.h"
@@ -33,7 +35,6 @@
 #include "world/flight_hooks.h"
 #include "world/hazard_blocks.h"
 #include "world/hooks.h"
-#include "world/icon_mover.h"
 #include "world/record_checks.h"
 #include "world/relations.h"
 #include "world/roster_build.h"
@@ -45,6 +46,7 @@ using app::g;
 
 int AppHost::state() const { return g.game.state(); }
 shell::PlayArea AppHost::area() const { return g.area; }
+shell::Box AppHost::view() const { return g.clip.view; }
 bool AppHost::border() const { return g.keys.border != 0; }
 std::uint32_t AppHost::now() const { return g.game.now(); }
 std::string AppHost::lang(int id) { return hud::lang_text(id); }
@@ -177,75 +179,16 @@ std::string AppHost::message_sender() const { return slot_or(links().message_sen
 std::string AppHost::message_line1() const { return slot_or(links().message_line1, hud_screen().message.line1); }
 std::string AppHost::message_line2() const { return slot_or(links().message_line2, hud_screen().message.line2); }
 
-// seg13:0x5a6a's record fields (Info::target_picture): the object record, the pool-0 icon
-// record DGROUP:0x57a8 + 0x23·rec, seg13:0x371c, DGROUP:0x9324, DGROUP:0x9208 and DGROUP:0x131c,
-// INI ShipAnim (default 1) [BYTES seg6:0xd0a seg13:0x5c67], read as world/pilot_host_win32.cpp's
-// ship_anim reads it. The canvas's icon strip is the briefing entry's DGROUP:0x3a02.
+// seg13:0x5a6a's record fields and the images the cell is drawn from (target.h cell_inputs, lend_cell_images).
 bool AppHost::cell(int p, int r, CellInputs& out) const {
     if (links().cell) return links().cell(p, r, out);
-    if (p < 0 || p >= world::kPoolCount || r < 0 || r >= w().pools.records(p)) return false;
-    const world::ObjectRecord& o = w().pools.rec(p, r);
-    out = CellInputs{};
-    out.kind = target_kind(p, r);
-    out.ship_pool = w().roles.ships;
-    out.detail = w().detail;
-    out.ship_anim = g.ini ? g.ini->get_int(settings::kGameSection, "ShipAnim", 1) : 1;
-    out.obj.state = o.state;
-    out.obj.extent = o.extent;
-    out.obj.size = o.size;
-    out.obj.gap = o.gap;
-    out.obj.src_y = o.src_y;
-    out.obj.race_status = o.race_status;
-    out.motion = cell_motion(o);
-    if (p == 0 && r < world::kIconRecords) {
-        const world::IconRecord& ic = w().icons[static_cast<std::size_t>(r)];
-        out.icon.effect_countdown = ic.effect_countdown;
-        out.icon.flame_frame = ic.flame_frame;
-        out.icon.shattered = ic.shattered;
-        fill_fragment_inputs(r, out);
-    }
-    // Pool 7: record 0's word +0x10 (seg13:0x5d2f) and the logo strip DGROUP:0x39e8[5].
-    if (p == 7 && w().pools.records(7) > 0) out.pool7_src_x = w().pools.rec(7, 0).src_x;
-    // The ship pool: ship words +0x50 and +0xe8, object word +0x28 (seg13:0x5c22 case 14).
-    const bool ship = p == w().roles.ships && r < world::kShipCount;
-    if (ship) {
-        const world::ShipRecord& s = w().ships[static_cast<std::size_t>(r)];
-        out.ship_slot = s.sprite_slot;
-        out.cloaked = s.cloaked;
-        out.obj_frame = o.frame;
-    }
-    // Pools 2 and 9: the object word +0x28, DGROUP:0xb6a and pool 2's entry state DGROUP:0x52fe
-    // + 0x24·r (seg13:0x5c22 cases 2 and 9).
-    if (p == 2 || p == 9) {
-        out.obj_frame = o.frame;
-        out.colour_offset = world::effect_state(world::current()).colour_offset;
-        if (p == 2) out.def_state = world::defender_table(world::current()).at(r).state;
-    }
-    // Pool 8: the object word +0x28 and the entry word +0x1e (DGROUP:0x3d6e + 0x34·r), the slot of
-    // seg13:0x5c22's case 8 (hud/target.h plan_hazard_picture).
-    if (p == 8) {
-        out.obj_frame = o.frame;
-        out.hazard_slot = world::hazard_entry(w(), r).image_slot();
-    }
-    HudScreen& screen = hud_screen();
-    if (screen.canvas) {
-        screen.canvas->set_image(Img::kIconStrip, world::icon_strip());
-        // DGROUP:0x39e8, DGROUP:0x3a14 and the slot of entry word +0x1e
-        if (p == 2) screen.canvas->set_image(Img::kDefSheet, world::slot_image(world::current(), 0));
-        if (p == 9) screen.canvas->set_image(Img::kVirusCells, world::slot_image(world::current(), 0x16));
-        if (p == 8) screen.canvas->set_image(Img::kHazardSheet, world::slot_image(world::current(), out.hazard_slot));
-        // Slot 14 + r, the icon's own image (hud/icon_images.h).
-        if (p == 0 && r < world::kIconRecords)
-            screen.canvas->set_image(Img::kIconOwn, world::slot_image(world::current(), world::kIconOwnSlot + r));
-        if (ship) screen.canvas->set_image(Img::kShipSprite, world::slot_image(world::current(), out.ship_slot + 0x28));
-        // The wave's slot 5 when the world holds one, else the renderer's seg10:0x39a8 strip
-        // (650 x 52, 14 logo cells), as the briefing's canvas takes it [DESIGN].
-        if (p == 7) {
-            gfx::ImagePtr strip = world::slot_image(world::current(), 5);
-            if (!strip && g.gfx) strip = gfx::logo_strip(*g.gfx);
-            screen.canvas->set_image(Img::kLogoStrip, strip);
-        }
-    }
+    const std::optional<CellInputs> in = cell_inputs(w(), program_cell_view(), p, r);
+    if (!in) return false;
+    out = *in;
+    if (GdiCanvas* const canvas = hud_screen().canvas.get())
+        lend_cell_images(w(), out, [canvas](Img source, const gfx::ImagePtr& image) {
+            canvas->set_image(source, lent_image(source, image));
+        });
     return true;
 }
 

@@ -22,6 +22,7 @@
 #include "hud/canvas.h"
 #include "hud/info.h"
 #include "hud/target.h"
+#include "shell/game_state.h"
 
 namespace is::hud {
 
@@ -58,6 +59,14 @@ void watch_tail();
 // windows that do not exist and returns 1 when it posted; 1 closes all three; 2 shows them; 3
 // hides them.
 int watch_windows(int m);
+// Whether the entry of `state` closes Ship Watch, the icon column and All Ships with the HUD, by
+// seg13:0x65f2(1): the champions' entry seg6:0x5d58 and the game's end seg9:0xd6c begin with it, and every way
+// back to the title goes through the latter. With a request of state 0 pending (the abort 0x991, the demo's
+// end) that leaves out state 4, so the title's entry has it too. The debriefing's is in the wave's end [BYTES
+// seg6:0x5d9c-0x5da4 seg9:0xd79-0xd86 seg13:0x669b-0x66a5 seg7:0xf4 seg11:0x6c5b-0x6c67 seg9:0x6cd8].
+constexpr bool closes_watch_windows(int state) {
+    return state == shell::kHighScores || state == shell::kGameOver || state == shell::kIntro;
+}
 // seg13:0x6824-0x6881's notice: DGROUP:0x95fa = n and PostMessage(main, 0x9b4) [BYTES seg13:0x6870-0x6881].
 void all_ships_notice(int n);
 // seg3:0x1542(caps, pool, rec, buf, mode) on the program's World and strings (activity.h
@@ -93,7 +102,7 @@ struct WatchLinks {
 // DGROUP is).
 struct WatchState {
     std::uint32_t text_due = 0;  // dword DGROUP:0x1c8a, the text's 500 ms throttle
-    // IS_SMART: DGROUP:0x95fa the rows, DGROUP:0x95f8 the half scale (INI SScale), and the rows'
+    // IS_SMART: DGROUP:0x95fa the rows, DGROUP:0x95f8 the half scale (INI SScale, any word), and the rows'
     // mark entries 11 + k of DGROUP:0x6e38 (+0x14 the glint, +0x16 x, +0x18 y, +0x1a rec, +0x1c
     // pool: DGROUP:0x6f96 ... 0x6f9e + 0x1e·k).
     int rows = 0;
@@ -147,7 +156,7 @@ public:
     // seg13:0x5a6a's record fields (Host::cell); it also puts the cell's images in the canvas.
     virtual bool cell(int /*pool*/, int /*rec*/, CellInputs& /*out*/) { return false; }
     virtual bool gate_picture() { return false; }
-    virtual int rand() { return 0; }  // seg5:0xdc, for the glint of a cell
+    virtual int rand() = 0;  // seg5:0xdc, for the glint of a cell
     virtual void cell_drawn() {}  // Host::cell_drawn: the images lent for the cell go back [DESIGN]
     virtual bool fragment(int /*k*/) { return false; }
     virtual int client_width() const { return 0; }  // GetClientRect(DGROUP:0x95fc).right
@@ -167,8 +176,8 @@ void draw_cell(Canvas& c, WatchHost& h, const CellPlan& p);
 // count became 0 (the caller runs seg13:0x6362) and 2 when it changed (the caller moves the
 // window to its own rectangle so that WM_GETMINMAXINFO resizes it); nothing is drawn then.
 int smart_rows(WatchHost& h, WatchState& ws, Canvas* c, int mode, int i);
-// WM_GETMINMAXINFO of IS_SMART: the fixed client width 50 >> half and the window height cyCaption
-// + 46n + 6, or 23n + 3 at half scale [BYTES seg13:0x628d-0x62e1].
+// WM_GETMINMAXINFO of IS_SMART: the fixed client width 50 >> half, by the low five bits of `half`, and the
+// window height cyCaption + 46n + 6, or 23n + 3 when `half` is not 0 [BYTES seg13:0x628d-0x62e1].
 int smart_width(int half);
 int smart_height(int caption, int rows, int half);
 

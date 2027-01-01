@@ -269,14 +269,31 @@ void size_sync(FlightRuntime& r) {
     r.view.shift = r.world->shift;
 }
 
+namespace {
+
+// Runs `change`, a rescale of `w`. Where the Size brings a view of another size, the wave's screen is laid out at
+// once and not by DGROUP:0x1038 at the next wave pass: a frame that rescales [BYTES seg7:0xb73] has passed the
+// look at that word already [BYTES seg7:0x793] and draws on, and after a key the pass may leave the wave before it
+// looks. True: it was laid out [DESIGN ADR 0006 decision 6].
+template <class Change>
+bool change_size(FlightRuntime& r, World& w, Change change) {
+    const std::int16_t shift = w.shift;
+    change();
+    size_sync(r);
+    return w.shift != shift && app::relayout_if_view_changed();
+}
+
+}  // namespace
+
 void DefaultActions::rescale_step(int d) {
     FlightRuntime& r = rt();
     if (!r.world || !r.rescale_host) {
         flight_todo_once("rescale " + std::to_string(d) + " without the drawing side", "seg10:0x9a2a");
         return;
     }
-    world::rescale_step(*r.world, d, *r.rescale_host);  // seg10:0x9a2a(d) [BYTES seg11:0x7207 seg11:0x7266]
-    size_sync(r);
+    (void)change_size(r, *r.world, [&r, d] {
+        world::rescale_step(*r.world, d, *r.rescale_host);  // seg10:0x9a2a(d) [BYTES seg11:0x7207 seg11:0x7266]
+    });
 }
 
 void DefaultHost::size_reread() {
@@ -285,8 +302,10 @@ void DefaultHost::size_reread() {
         flight_todo_once("the INI Size reread without the drawing side", "seg10:0x7f88");
         return;
     }
-    world::size_reread(*r.world, *r.rescale_host);  // seg10:0x7f88 [BYTES seg7:0xb7a]
-    size_sync(r);
+    const bool laid_out = change_size(r, *r.world, [&r] {
+        world::size_reread(*r.world, *r.rescale_host);  // seg10:0x7f88 [BYTES seg7:0xb7a]
+    });
+    if (laid_out) select_clip();  // the rest of the frame draws in the new play rectangle
 }
 
 void set_rescale_host(RescaleHost* host) { rt().rescale_host = host; }
@@ -297,8 +316,9 @@ void program_size_reread() {
         flight_todo_once("the INI Size reread without the drawing side", "seg10:0x7f88");
         return;
     }
-    world::size_reread(current(), *rt().rescale_host);  // [BYTES seg10:0x7f58 seg10:0x8409]
-    size_sync(rt());
+    (void)change_size(rt(), current(), [] {
+        world::size_reread(current(), *rt().rescale_host);  // [BYTES seg10:0x7f58 seg10:0x8409]
+    });
 }
 void program_reset_game_images() {
     if (rt().rescale_host) world::reset_game_images(current(), *rt().rescale_host);

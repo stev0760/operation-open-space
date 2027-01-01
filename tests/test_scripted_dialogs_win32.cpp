@@ -45,6 +45,7 @@ public:
     Panel& operator=(const Panel&) = delete;
 
     int dialog_id() const override { return number_; }
+    const void* owner_window() const override { return owner; }
     int run_modal() override {
         FAIL("a debug run opens no dialog with a loop");
         return -1;

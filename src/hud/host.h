@@ -42,6 +42,9 @@ public:
     // ---- the shell
     virtual int state() const { return 1; }                  // DGROUP:0x90f4
     virtual shell::PlayArea area() const { return {}; }      // DGROUP:0x90ea, 0x10, 0x90ec, 0x8e5a
+    // The part of it that shows the world, as the play rectangle in force was made for it (geometry.h
+    // Clip::view): the border fills the rest [DESIGN ADR 0006 decision 6].
+    virtual shell::Box view() const { return shell::whole_view(area()); }
     virtual bool border() const { return true; }             // DGROUP:0xa78, INI Border
     virtual std::uint32_t now() const { return 0; }          // DGROUP:0x1e50
     virtual std::string lang(int) { return {}; }             // LoadString(DGROUP:0x9212, id)
@@ -54,7 +57,7 @@ public:
     // srand(GetCurrentTime()) of seg11:0xafe [BYTES seg11:0xb22 seg11:0xb28] (rng.md "Seeds").
     virtual void seed_rng() {}
     // seg5:0xdc, for the glint of the target's cell (glint.h) [BYTES seg13:0x5588 seg13:0x55c6].
-    virtual int rand() { return 0; }
+    virtual int rand() = 0;
     // seg11:0xb0c-0xb1f: the radar's centre (Radar::set_centre).
     virtual void radar_centre() {}
 

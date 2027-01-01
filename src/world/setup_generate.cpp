@@ -8,6 +8,7 @@
 #include "world/places.h"
 #include "world/relations.h"
 #include "world/roster.h"
+#include "world/setup_generate.h"
 #include "world/setup_internal.h"
 
 namespace is::world {
@@ -454,6 +455,37 @@ bool draw_race_chance(World& w, shell::Rng& rng, const ShipRecord& me, WaveDraft
     return race_now;
 }
 
+// The opponent of a drawn race, DGROUP:0x94aa [BYTES seg9:0x3b15-0x3bb7 seg9:0x3c17-0x3cb7].
+int16_t race_opponent(shell::Rng& rng, int16_t races_won, int16_t level, int16_t complex_class) {
+    if (races_won == 0) return level < 5 && complex_class < 2 ? 5 : 4;
+    if (races_won < 3) {
+        // The original draws once more here in the second race and may store 5, but every path from here on
+        // stores another opponent: a fault of the original, of which only the draw is left [BYTES
+        // seg9:0x3b3d-0x3b64].
+        if (complex_class < 2 && races_won == 1) (void)rng.rand();
+        if (level < 9 && complex_class == 0) return 4;
+        if (level < 7 && complex_class == 1) return 4;
+        if (rng.rand() % 5 == 1) return 4;
+        if (level > 7 && complex_class == 2 && rng.rand() % 6 < 2) return 1;
+        return rng.rand() % 6 >= 3 ? 3 : 2;
+    }
+    if (races_won == 3) {
+        if (complex_class == 2 && level > 7 && (rng.rand() & 1) == 0) return 1;
+        if (complex_class < 2 && rng.rand() % 6 < 2 && level < 5) return 4;  // drawn at every level
+        return rng.rand() % 6 >= 3 ? 2 : 3;
+    }
+    if (races_won <= 6 && complex_class != 2) return 1;
+    return rng.rand() % 6 >= 3 ? 1 : 0;
+}
+
+// Its difficulty, DGROUP:0x94a8 [BYTES seg9:0x3bbd-0x3c0e seg9:0x3cba].
+int16_t race_difficulty(shell::Rng& rng, int16_t races_won, int16_t level, int16_t racers, int16_t opponent) {
+    if (races_won <= 1) return 0;
+    if (rng.rand() % 6 >= 3 || opponent == 0) return 0;
+    if (racers >= 3 || level <= 6 || races_won <= 3) return 1;
+    return rng.rand() % 6 < 4 ? 2 : 1;
+}
+
 // A race's course, racers and laps, its opponent and the difficulty.
 void draw_race(World& w, shell::Rng& rng, const WaveDraft& s) {
     int16_t course = 0;
@@ -469,35 +501,9 @@ void draw_race(World& w, shell::Rng& rng, const WaveDraft& s) {
     if (w.handover.laps == 10 && mod16_or_zero(rng.rand(), 5) == 3) w.handover.laps = 1;
     w.race_started = 0;  // byte DGROUP:0x9eb4 = 0 [BYTES seg9:0x3b03]
     w.handover.race = static_cast<int16_t>(course * 4 + racers + 1);
-    int16_t& aa = w.handover.opponent;  // DGROUP:0x94aa
-    const int16_t lv = w.score_level, bl = w.complex_class, n = w.w967c;
-    if (n == 0) {
-        aa = (lv < 5 && bl < 2) ? 5 : 4;
-    } else if (n < 3) {
-        if (bl < 2 && n == 1 && mod16_or_zero(rng.rand(), 6) < 2 && lv < 5) aa = 5;
-        if ((lv < 9 && bl == 0) || (lv < 7 && bl == 1) || mod16_or_zero(rng.rand(), 5) == 1)
-            aa = 4;
-        else if (7 < lv && bl == 2 && mod16_or_zero(rng.rand(), 6) < 2)
-            aa = 1;
-        else if (2 < mod16_or_zero(rng.rand(), 6))
-            aa = 3;
-        else
-            aa = 2;
-    } else if (n < 4) {
-        if (bl == 2 && 7 < lv && (rng.rand() & 1) == 0)
-            aa = 1;
-        else if (bl < 2 && mod16_or_zero(rng.rand(), 6) < 2 && lv < 5)
-            aa = 4;
-        else if (2 < mod16_or_zero(rng.rand(), 6))
-            aa = 2;
-        else
-            aa = 3;
-    } else {
-        aa = ((n < 7 && bl != 2) || 2 < mod16_or_zero(rng.rand(), 6)) ? 1 : 0;
-    }
-    w.handover.difficulty = 0;
-    if (1 < n && mod16_or_zero(rng.rand(), 6) < 3 && aa != 0)
-        w.handover.difficulty = (racers < 3 && 6 < lv && 3 < n && mod16_or_zero(rng.rand(), 6) < 4) ? 2 : 1;
+    const RaceDraw drawn = draw_race_opponent(rng, w.races_won, w.score_level, w.complex_class, racers);
+    w.handover.opponent = drawn.opponent;
+    w.handover.difficulty = drawn.difficulty;
 }
 
 // The opponents by the violence score and the free icons, the target by `Detail`, and what the
@@ -750,6 +756,13 @@ void fit_opponents_to_budget(World& w, shell::Rng& rng) {
 }
 
 }  // namespace
+
+RaceDraw draw_race_opponent(shell::Rng& rng, int16_t races_won, int16_t level, int16_t complex_class, int16_t racers) {
+    RaceDraw d;
+    d.opponent = race_opponent(rng, races_won, level, complex_class);
+    d.difficulty = race_difficulty(rng, races_won, level, racers, d.opponent);
+    return d;
+}
 
 void generate(World& w, shell::Rng& rng) {
     WaveDraft s;

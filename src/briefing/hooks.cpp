@@ -353,47 +353,6 @@ HighScoreLinks& high_score_links() { return g.briefing->high_scores; }
 
 namespace {
 
-// The values seg9:0x6fee reads, from the program's World.
-DebriefInputs debrief_inputs(const world::World& w) {
-    DebriefInputs in;
-    in.kind = w.kind;                      // DGROUP:0x9320
-    in.directory = w.handover.directory;   // DGROUP:0x38c8
-    in.race = w.handover.race;             // DGROUP:0x94e
-    in.score = w.score;                    // DGROUP:0x1e58
-    in.icons = w.directory_icons;          // DGROUP:0x94a6
-    if (static_cast<std::size_t>(w.record) < w.records.size()) {
-        const world::DirRecord& d = w.records[static_cast<std::size_t>(w.record)];
-        in.destroyed = d.word(nav::kDirDestroyed);
-        in.captured = d.word(nav::kDirCaptured);
-        in.dir_state = d.byte(nav::kDirState);
-    }
-    // DGROUP:0x380c: INI ThePlayer, as the state-1 set-up reads it [BYTES seg10:0x8c].
-    in.pilot = app::ini_pilot();
-    in.seconds = w.seconds;                  // DGROUP:0x934e
-    in.player = w.player;
-    if (w.player >= 0 && w.player < world::kShipCount) {
-        const world::ShipRecord& p = w.ships[static_cast<std::size_t>(w.player)];
-        in.cap = static_cast<std::int16_t>(p.captured - w.captured_at_start);
-        in.des = static_cast<std::int16_t>(p.destroyed - w.destroyed_at_start);
-    }
-    // The ships' paragraphs: the names (seg3:0x1542), teams and relation bytes of the computer
-    // ships are M5 [OPEN]; the player alone is listed, alive.
-    for (int i = 0; i <= w.last_ship && i < world::kShipCount; ++i) {
-        DebriefShip sh;
-        const world::ShipRecord& r = w.ships[static_cast<std::size_t>(i)];
-        sh.alive = r.alive != 0;
-        sh.killer_pool = r.est_pool;
-        sh.killer_rec = r.est_rec;
-        sh.relation = r.memory_kind[static_cast<std::size_t>(w.player & 7)];
-        in.ships.push_back(sh);
-    }
-    in.dodge_city = w.duel_challenger != -1;  // the name of seg14:0x4520's ship is M5 [OPEN]
-    // Step 12's relations paragraph (seg9:0x8455-0x87d9) with seg13:0x218a's team names, INI
-    // [Teams] Team<t + 1>, 20 bytes [BYTES seg13:0x2197-0x21fa].
-    in.relations = debrief_relations(w, app::ini_team_name);
-    return in;
-}
-
 // seg9:0x6cc4's start of state 2: the page is built and the next frame draws the box.
 void start_debriefing(world::World& w) {
     if (!g.briefing->debriefing || !g.briefing->host) return;
@@ -402,11 +361,16 @@ void start_debriefing(world::World& w) {
     st.H = g.area.h;  // DGROUP:0x10
     st.wave = g.briefing->briefing ? g.briefing->briefing->wave() : w.wave;  // DGROUP:0x91f8
     st.player_game = w.player_game != 0;
-    const std::string text = debrief_text(
-        debrief_inputs(w), [](int id) { return g.briefing->host->lang(id); }, shell::kBriefingLastPhase,
+    if (!g.briefing->object_name) todo_once("the names of the debriefing's ships", "seg3:0x1542");
+    // INI ThePlayer, as the state-1 set-up reads it [BYTES seg10:0x8c].
+    const DebriefNames names{g.briefing->object_name, app::ini_team_name, app::ini_pilot()};
+    const DebriefPage page = debrief_page(
+        debrief_inputs(w, names), [](int id) { return g.briefing->host->lang(id); }, shell::kBriefingLastPhase,
         [] { return g.rng.rand(); });
+    const std::string text = page.text();
     g.briefing->debriefing->start(st, text);
     app::log("state 2: seg9:0x6cc4, the debriefing page of " + std::to_string(text.size()) + " bytes");
+    if (!page.ships.empty()) app::log("state 2: the ships' lines: " + page.ships);
 }
 
 }  // namespace

@@ -769,7 +769,6 @@ void NavWindow::State::close() {  // seg6:0x2ebc
         // (rng.md "Seeds"). A composited desktop keeps the picture and sends none, so the port asks for
         // it [DESIGN] [BYTES seg2:0x7ca-0x7dc].
         if (host.repaint_main) host.repaint_main();
-        else InvalidateRect(host.main, nullptr, FALSE);
     }
 }
 
@@ -856,6 +855,7 @@ std::vector<std::string> unset_inputs(const Host& h) {
     if (!h.wave) v.push_back("wave");
     if (!h.restored) v.push_back("restored");
     if (!h.entered) v.push_back("entered");
+    if (!h.repaint_main) v.push_back("repaint_main");
     return v;
 }
 

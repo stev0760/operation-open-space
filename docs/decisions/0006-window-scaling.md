@@ -1,6 +1,6 @@
 # ADR 0006: Window and scaling
 
-- **Status:** Accepted. [DESIGN]
+- **Status:** Accepted. Decision 6 is Proposed: the user decided on 2026-12-30 that the view is no wider than the world at `Size` 0; the same rule for the height and at `Size` 1 and 2, and the black fill where the border is off, wait for the user's word. [DESIGN]
 - **Scope:** the main window's modes and size, how the play area maps to pixels, and how the port scales on large or high-DPI displays. The palette is ADR 0007. [DESIGN]
 
 ## Context
@@ -11,18 +11,29 @@
 - **Windows scales DPI-unaware windows by bitmap stretching,** which blurs pixel art, and lays out dialogs and menus itself when a process declares per-monitor DPI awareness. [REF Win32 SDK, High DPI Desktop Application Development]
 
 ## Decision
-1. **The original's model stays.** The port keeps both modes, the INI keys `Full`, `OnTop`, `ShowLeft` to `ShowBottom` and `Size`, the 600 × 400 minimum, the mode switches and the client-rectangle-following play area and HUD layout, as [shell.md](../re/shell.md#window-geometry) describes them. [DESIGN]
+1. **The original's model stays.** The port keeps both modes, the INI keys `Full`, `OnTop`, `ShowLeft` to `ShowBottom` and `Size`, the 600 × 400 minimum, the mode switches and the client-rectangle-following play area and HUD layout, as [shell.md](../re/shell.md#window-geometry) describes them. Decision 6 is the exception. [DESIGN]
 2. **Logical pixels.** The game draws into an off-screen 8-bit surface of the logical size, which is the client size divided by an integer factor. The surface is presented with nearest-neighbour scaling by that factor, so every game pixel is a crisp block. The play area and the HUD are computed in logical pixels, so a larger factor shows a smaller world view, as a smaller screen did. [DESIGN]
 3. **The factor** comes from the port's own key `Scale` in a `[Port]` section of the INI: 0 (the default) means automatic, the largest integer that keeps the logical height at or above 600 pixels, and never below 1. The values 1 to 4 fix it. A logical size below the 600 × 400 minimum lowers the factor. [DESIGN]
 4. **Per-monitor DPI awareness (v2).** The process declares it in its manifest. Windows then scales dialogs, menus and the caption by the system DPI, and the port scales only its own surface. What Windows does not scale, the port scales itself by `GetDpiForWindow(hwnd) / 96`: the fonts it creates in pixels for dialog controls and the Navigation window (the original's 14x6 Arial), and the child windows it places at run time (the LevClass previews, the Save Game combo, the Navigation children). Wine at 96 DPI cannot show the difference; the first run on Windows at 150 % checks it. [DESIGN] [REF Win32 SDK, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2] [OPEN]
 5. **The Icon Watch, Ship Watch and `IS_SMART` windows** draw through the same surface mechanism at the same factor. Their `1/2x Scale` menu items keep the original's meaning. [DESIGN]
+6. **The view is never larger than the world.** The view is the part of the play area that shows the world. The world is 25,600 units wide and high, which is 1,600 logical pixels at `Size` 0, 3,200 at `Size` 1 and 6,400 at `Size` 2. A play area larger than that, in the width or in the height, has a view of exactly that size in its middle, with the player's ship at the play area's middle as always. A larger view shows a part of the world twice, and the original's projection then puts objects off the picture ([world.md](../re/world.md#view)). [DESIGN]
+   - **The rest of the play area.** With `Border` on, the border gets as many more whole columns and rows of its 58-pixel tiles as the view needs; they continue the grid of the original's tiles, and the bevel stands at the inner edge. With `Border` off the rest is black, and the message line stands on the view's lower edge. The play rectangle, to which the wave's drawing is clipped, lies inside the view. [DESIGN]
+   - **What does not change.** The scale factor, the HUD strip and its panels, the message boxes, the watch windows and every screen outside the wave keep the play area's full size. A play area no larger than the world is laid out as decision 1 says, and every position in it is the original's, but for one: in a play area of exactly the world's size (1,600 pixels at `Size` 0) the radar's frame of the view stays, where the original's goes out while the ship moves. [DESIGN] [BYTES seg11:0x34da-0x34f0 seg11:0x3524-0x353a]
+   - **When.** The view follows `Size` and the client's size at once: a change of either lays the wave's screen out again before the next frame. [DESIGN]
+   - **Where it applies with the automatic factor.** In full screen at `Size` 0: 1680 x 1050, 1920 x 1080, 2560 x 1080, 3440 x 1440 (1,720 logical pixels), 3840 x 1600, 5120 x 1440 and 5120 x 2160 in the width, 1080 x 1920 in the height; at `Size` 1: 3840 x 1080. In a window whenever the client's logical size passes the limit. [DESIGN]
 
 ## Alternatives
 - **No scaling, DPI-unaware:** Windows stretches the window with bilinear filtering, which blurs every sprite, and the 85-pixel HUD becomes unreadable at 4K without it. [DESIGN]
 - **Fractional scaling of the surface:** blurs or ripples pixel art. Rejected. [DESIGN]
 - **A fixed logical size (for example 1024 × 768) with a letterbox:** changes the original's behaviour, where the view widens with the window. Rejected. [DESIGN]
+- **A larger factor at `Size` 0 in place of the smaller view:** at 1920 x 1080 the half zoom would show no more of the world than the full one, with a HUD of twice the size, and on 3840 x 1080 the logical height would fall below 400. Rejected. [DESIGN]
+- **A view wider than the world with every object at the copy nearest to the ship:** leaves strips of empty space at the sides, and above 2,048 logical pixels the origin leaves 16 bits. Rejected. [DESIGN]
 
 ## Consequences
 - The renderer of M2 draws into a DIB section at the logical size and presents it per frame; ADR 0007 defines its pixel format. [DESIGN]
 - Mouse coordinates divide by the factor before the HUD hotspot tests. [DESIGN]
 - `INI-` rows for `Full`, `OnTop`, `Show*` and `Size` port unchanged, and formats.md gains the `[Port]` section when M2 implements it. [DESIGN]
+- The view's width and height in world units are at most 25,600, so they fit the 16 bits in which the original computes the origin, the activity rectangles and the projection, on every screen. [DESIGN]
+- `world_to_screen` adds the view's margin and `screen_to_world` takes it off; a routine that needs the view's extent takes `view_span`, never the play width shifted. [DESIGN]
+- On a wide screen the change of `Size` moves the border, which the original never does. [DESIGN]
+- Shots, stars and the placement keep the play area's full width where the original reads it in pixels. [DESIGN]

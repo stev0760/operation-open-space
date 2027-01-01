@@ -55,7 +55,7 @@ TEST_CASE("hud weapons: seg10:0x1fb2's table, word by DGROUP address") {
 TEST_CASE("hud weapons: the 23 words of DGROUP:0x920c = 3") {
     const WeaponTable a(0), b(3);
     int differing = 0;
-    for (int w = 0; w < kWeaponBlocks; ++w)
+    for (int w = 0; w < world::kWeaponTableBlocks; ++w)
         for (int o = 0; o < kWeaponBlockSize; o += 2)
             if (a.word(w, o) != b.word(w, o)) {
                 ++differing;

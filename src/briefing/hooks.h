@@ -56,6 +56,9 @@ struct Program {
     bool handoff = false;   // state 3 is live: the next state-1 entry is seg9:0x60bc
     int logged_phase = -1;  // the phase of the log's last line
     HighScoreLinks high_scores;     // high_score_links()
+    // seg3:0x1542(caps, pool, rec, buf, mode), an object's name with its article, for the debriefing's lines
+    // about ships; src/hud fills it (hud/watch.h program_object_name). Empty: the ships have no names.
+    std::function<std::string(int caps, int pool, int rec, int mode)> object_name;
     bool test_start_asked = false;  // IS_TEST_BRIEFING has requested its state 1
 };
 

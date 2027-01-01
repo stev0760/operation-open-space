@@ -652,3 +652,14 @@ TEST_CASE("pool-8 mover: a place's blocks move at 9 per axis [BYTES seg12:0x6359
     move_hazard_pool(r.c, r.w);
     CHECK(hazard_entry(r.w, 2).angle() == 3);
 }
+
+TEST_CASE("hazard names: a gate post, a block and a gun class by the record's kind [BYTES seg3:0x1817-0x183f seg3:0x1870-0x1899]") {
+    HazardClassTable classes{};
+    classes[4].name_id = 0x171;
+    CHECK(hazard_name_id(kHazardKindGatePost, 0, classes) == 362);  // "Gate Block"
+    CHECK(hazard_name_id(kHazardKindGatePost, 4, classes) == 362);  // whatever its class word holds
+    CHECK(hazard_name_id(kHazardKindBlock, 4, classes) == 363);     // "Hazard Block"
+    CHECK(hazard_name_id(kHazardKindGun, 4, classes) == 0x171);
+    CHECK(hazard_name_id(0, 4, classes) == -1);
+    CHECK(hazard_name_id(4, 4, classes) == -1);
+}

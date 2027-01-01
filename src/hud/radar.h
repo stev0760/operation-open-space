@@ -76,8 +76,8 @@ struct RadarInputs {
     std::int16_t alt_centre_y = 0;       // DGROUP:0x6b52
     std::int16_t view_x = 0;             // DGROUP:0x2400, the view origin
     std::int16_t view_y = 0;             // DGROUP:0x2402
-    std::int16_t play_w = 0;             // W, DGROUP:0x90ea
-    std::int16_t play_h = 0;             // H, DGROUP:0x90ec
+    std::int16_t play_w = 0;             // W, DGROUP:0x90ea: the play area, of which the view is view_span
+    std::int16_t play_h = 0;             // H, DGROUP:0x90ec, likewise (world/view.h)
     std::int16_t shift = 3;              // s, DGROUP:0x9150
     std::int16_t view_rects = 1;         // DGROUP:0x9158
     std::int16_t hud_top = 0;            // H', DGROUP:0x8e5a
@@ -116,6 +116,9 @@ public:
     std::int32_t wrap_y(const RadarInputs& in, std::int32_t v) const;
     // The mapping of every radar point: X = (d * zoom * 86) / DGROUP:0x501c + 43, Y likewise.
     world::Point16 map(const RadarInputs& in, std::int32_t x, std::int32_t y) const;
+    // The view's frame on the bitmap, from the origin DGROUP:0x2400, 0x2402 to the far corner, the origin and
+    // the view's size [BYTES seg11:0x345f-0x355c].
+    world::Rect16 view_frame(const RadarInputs& in) const;
 
     // The record's radar_draw callback with (pool, record, DGROUP:0x93ce); an unknown id
     // draws nothing [OPEN].

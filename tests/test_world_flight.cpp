@@ -3,6 +3,7 @@
 // truncations (ADR 0013 decision 7).
 #include <cstdint>
 #include <set>
+#include <vector>
 
 #include "doctest.h"
 #include "base/arith16.h"
@@ -461,4 +462,75 @@ TEST_CASE("flight: Down brakes and Up thrusts in Action mode only [BYTES seg11:0
     CHECK(speed_after(PlayMode::kCommand, kVkDown, -50) < -40);
     CHECK(speed_after(PlayMode::kAction, kVkUp, 0) == -19);
     CHECK(speed_after(PlayMode::kCommand, kVkUp, 0) == 0);
+}
+
+namespace {
+
+// A ship with body thrust: no flame, frames 0 ... 2 of 33 pixels, 5 apart, and the counter of its frames.
+struct BodyThrust : Rig {
+    BodyThrust() {
+        s().has_flame = 0;
+        s().thrusting = 1;
+        s().anim_step = 1;
+        s().anim_last = 2;
+        s().turn_acc = 100;
+        o().size = 33;
+        o().gap = 5;
+        o().src_y = 5;
+        g.think_cycle = 0;
+        keys.key_down(kVkUp, false);  // held, so the ship goes on thrusting
+    }
+    // The frame of the sheet after each of `n` wave frames.
+    std::vector<int> frames(int n) {
+        std::vector<int> v;
+        for (int k = 0; k < n; ++k) {
+            g.now += 40;
+            move_ships(c);
+            CHECK(o().src_y == s().anim_frame * (33 + 5) + 5);
+            v.push_back(s().anim_frame);
+        }
+        return v;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("flight: a body that thrusts shows its frames there and back, every second wave frame [BYTES seg13:0x25a-0x33e]") {
+    BodyThrust r;
+    // Past the last frame, and past the first on the way back, the frame stands still for a step.
+    CHECK(r.frames(16) == std::vector<int>{0, 1, 1, 2, 2, 2, 2, 1, 1, 0, 0, 0, 0, 1, 1, 2});
+}
+
+TEST_CASE("flight: a body that wraps starts again after its last frame [BYTES seg13:0x2c8-0x2de]") {
+    BodyThrust r;
+    r.s().anim_wrap = 1;
+    CHECK(r.frames(10) == std::vector<int>{0, 1, 1, 2, 2, 0, 0, 1, 1, 2});
+}
+
+TEST_CASE("flight: a body at rest shows its first frame; a flame leaves the frames alone [BYTES seg13:0x25f-0x29f seg13:0x341-0x37d]") {
+    BodyThrust r;
+    r.keys.key_up(kVkUp);
+    r.s().anim_frame = 2;
+    r.s().anim_step = -1;
+    r.s().thrusting = 0;
+    r.o().src_y = 81;
+    SUBCASE("on the screen") {
+        CHECK(r.frames(1) == std::vector<int>{0});
+        CHECK(r.o().src_y == 5);
+        CHECK(r.s().anim_step == 1);
+    }
+    SUBCASE("off the screen it waits") {
+        r.o().on_screen = 0;
+        r.o().x = 100;
+        move_ships(r.c);
+        CHECK(r.s().anim_frame == 2);
+    }
+    SUBCASE("a ship with a flame") {
+        r.s().has_flame = 1;
+        r.s().thrusting = 1;
+        move_ships(r.c);
+        move_ships(r.c);
+        CHECK(r.s().anim_frame == 2);
+        CHECK(r.o().src_y == 81);
+    }
 }

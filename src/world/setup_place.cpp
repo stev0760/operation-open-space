@@ -649,13 +649,15 @@ void place(World& w, SetupHost& h) {
     // seg11:0xae94 and seg11:0x2f8c (the weapon picture) run only for wave 1 or a restored game;
     // the program runs them at the wave start (src/hud/wave_win32.cpp) [BYTES seg9:0x6951
     // seg9:0x6958 seg9:0x695c seg9:0x695e seg9:0x6963].
-    w.picture_due = w.wave == 1 || w.restored != 0;
+    w.picture_due = w.restored != 0 ? PictureDue::kRestored : w.wave == 1 ? PictureDue::kFirstWave
+                                                                          : PictureDue::kNone;
     // DGROUP:0x8e2c = 0 [BYTES seg9:0x6968-0x696b] (World::pilot, callin.h) and DGROUP:0x9378 =
     // PlayMode [BYTES seg9:0x6987-0x698a] (shift.h ShiftWords::saved_mode).
     w.pilot.callin_frame = 0;
     shift_words(w).saved_mode = w.play_mode;
-    // DGROUP:0x92e4 stays set through the restored first wave: seg9:0x6cc4 clears it at the
-    // debriefing entry (wave_end.cpp debrief_entry) [BYTES seg9:0x6ceb].
+    // DGROUP:0x92e4 holds for the set-up alone: the wave of a restored game plays by the rules of
+    // every other [BYTES seg9:0x698d-0x698f].
+    w.restored = 0;
     log_setup(h, "world: placement seg9:0x6624 wave " + std::to_string(w.wave) + ", gate 0 at (" +
                      std::to_string(p.rec(kPoolGatePosts, 0).x) + ", " + std::to_string(p.rec(kPoolGatePosts, 0).y) +
                      "), " + std::to_string(p.in_use(kPoolRocks)) + " rocks");

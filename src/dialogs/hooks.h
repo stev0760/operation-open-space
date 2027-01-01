@@ -32,8 +32,7 @@ struct Session {
     int player = 1;          // DGROUP:0x95bc outside state 0 (the intro keeps it in state 0)
     int size = 1;            // DGROUP:0x9156: INI Size as the program applied it
     int order_count = 0;     // DGROUP:0x921e: Order dialogs this run
-    std::uint32_t key_hold = 0;  // DGROUP:0x3b94: keys are dropped until then
-    bool keep_once = false;  // the kept ESC passes the hold once
+    std::uint32_t input_held_until = 0;  // DGROUP:0x3b94 (shell/input_gate.h)
     bool table_loaded = false;
     // DGROUP:0x3824, the 8 x 8 word table of ISPACE.DLL #5600 135 (seg10:0x38e0).
     std::array<std::array<std::int16_t, 8>, 8> table{};

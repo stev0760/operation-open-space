@@ -11,6 +11,7 @@
 #include "shell/rng.h"
 #include "world/relations.h"
 #include "world/setup.h"
+#include "world/setup_generate.h"
 #include "world/world.h"
 
 using namespace is::world;
@@ -363,6 +364,146 @@ TEST_CASE("generator: a wave becomes a race with a chance that grows with the wa
     }
     CHECK(races > 20);
     CHECK(races < 80);
+}
+
+namespace {
+
+// One draw of the race's tree: the call of rand() and what is left of it, its remainder by the site's
+// divisor or its lowest bit.
+struct RaceTreeDraw {
+    int site = 0, rest = 0;
+};
+// One way through the tree: the races won, the level, the class of `Complex`, the racers; the draws in
+// their order; the opponent and the difficulty.
+struct RaceTreeRow {
+    std::int16_t won = 0, level = 0, complex_class = 0, racers = 0;
+    std::vector<RaceTreeDraw> draws;
+    int opponent = 0, difficulty = 0;
+};
+
+int race_tree_rest(int site, int value) {
+    switch (site) {
+    case 0x3b88: return value % 5;
+    case 0x3c44: return value & 1;
+    default: return value % 6;
+    }
+}
+
+// The first seed whose numbers go the row's way.
+int race_tree_seed(const RaceTreeRow& row) {
+    for (int seed = 0; seed < 0x10000; ++seed) {
+        is::shell::Rng rng;
+        rng.srand(static_cast<std::uint16_t>(seed));
+        if (std::all_of(row.draws.begin(), row.draws.end(),
+                        [&rng](const RaceTreeDraw& d) { return race_tree_rest(d.site, rng.rand()) == d.rest; }))
+            return seed;
+    }
+    return -1;
+}
+
+}  // namespace
+
+TEST_CASE("generator: a race's opponent and difficulty, every way through the tree [BYTES seg9:0x3b15-0x3cba]") {
+    // Worked from the bytes: one row for each run of draws and results that the instructions can give, then
+    // the levels on both sides of each compare, and three racers, who are never raced at difficulty 2.
+    // clang-format off
+    const std::vector<RaceTreeRow> rows = {
+    {0, 4, 0, 2, {}, 5, 0},
+    {0, 4, 2, 2, {}, 4, 0},
+    {1, 4, 0, 2, {{0x3b4d, 0}}, 4, 0},
+    {1, 4, 2, 2, {{0x3b88, 0}, {0x3c17, 0}}, 2, 0},
+    {1, 4, 2, 2, {{0x3b88, 0}, {0x3c17, 3}}, 3, 0},
+    {1, 4, 2, 2, {{0x3b88, 1}}, 4, 0},
+    {1, 7, 1, 2, {{0x3b4d, 0}, {0x3b88, 0}, {0x3c17, 1}}, 2, 0},
+    {1, 7, 1, 2, {{0x3b4d, 0}, {0x3b88, 1}}, 4, 0},
+    {1, 7, 1, 2, {{0x3b4d, 0}, {0x3b88, 2}, {0x3c17, 3}}, 3, 0},
+    {1, 8, 2, 2, {{0x3b88, 0}, {0x3ba7, 0}}, 1, 0},
+    {1, 8, 2, 2, {{0x3b88, 0}, {0x3ba7, 2}, {0x3c17, 3}}, 3, 0},
+    {1, 8, 2, 2, {{0x3b88, 0}, {0x3ba7, 5}, {0x3c17, 0}}, 2, 0},
+    {2, 4, 0, 2, {{0x3bcc, 0}}, 4, 1},
+    {2, 4, 0, 2, {{0x3bcc, 3}}, 4, 0},
+    {2, 4, 2, 2, {{0x3b88, 0}, {0x3c17, 0}, {0x3bcc, 0}}, 2, 1},
+    {2, 4, 2, 2, {{0x3b88, 0}, {0x3c17, 3}, {0x3bcc, 2}}, 3, 1},
+    {2, 4, 2, 2, {{0x3b88, 0}, {0x3c17, 3}, {0x3bcc, 3}}, 3, 0},
+    {2, 4, 2, 2, {{0x3b88, 0}, {0x3c17, 0}, {0x3bcc, 5}}, 2, 0},
+    {2, 4, 2, 2, {{0x3b88, 1}, {0x3bcc, 0}}, 4, 1},
+    {2, 4, 2, 2, {{0x3b88, 1}, {0x3bcc, 3}}, 4, 0},
+    {2, 8, 2, 2, {{0x3b88, 0}, {0x3ba7, 0}, {0x3bcc, 0}}, 1, 1},
+    {2, 8, 2, 2, {{0x3b88, 0}, {0x3ba7, 2}, {0x3c17, 2}, {0x3bcc, 5}}, 2, 0},
+    {2, 8, 2, 2, {{0x3b88, 0}, {0x3ba7, 2}, {0x3c17, 3}, {0x3bcc, 4}}, 3, 0},
+    {2, 8, 2, 2, {{0x3b88, 0}, {0x3ba7, 3}, {0x3c17, 3}, {0x3bcc, 2}}, 3, 1},
+    {2, 8, 2, 2, {{0x3b88, 0}, {0x3ba7, 5}, {0x3c17, 0}, {0x3bcc, 2}}, 2, 1},
+    {2, 8, 2, 2, {{0x3b88, 0}, {0x3ba7, 0}, {0x3bcc, 5}}, 1, 0},
+    {3, 4, 0, 2, {{0x3c56, 0}, {0x3bcc, 0}}, 4, 1},
+    {3, 4, 0, 2, {{0x3c56, 0}, {0x3bcc, 3}}, 4, 0},
+    {3, 4, 0, 2, {{0x3c56, 2}, {0x3c76, 0}, {0x3bcc, 0}}, 3, 1},
+    {3, 4, 0, 2, {{0x3c56, 2}, {0x3c76, 3}, {0x3bcc, 3}}, 2, 0},
+    {3, 4, 0, 2, {{0x3c56, 2}, {0x3c76, 3}, {0x3bcc, 2}}, 2, 1},
+    {3, 4, 0, 2, {{0x3c56, 2}, {0x3c76, 0}, {0x3bcc, 5}}, 3, 0},
+    {3, 4, 2, 2, {{0x3c76, 0}, {0x3bcc, 0}}, 3, 1},
+    {3, 4, 2, 2, {{0x3c76, 0}, {0x3bcc, 3}}, 3, 0},
+    {3, 4, 2, 2, {{0x3c76, 3}, {0x3bcc, 0}}, 2, 1},
+    {3, 4, 2, 2, {{0x3c76, 3}, {0x3bcc, 3}}, 2, 0},
+    {3, 8, 2, 2, {{0x3c44, 0}, {0x3bcc, 0}}, 1, 1},
+    {3, 8, 2, 2, {{0x3c44, 0}, {0x3bcc, 3}}, 1, 0},
+    {3, 8, 2, 2, {{0x3c44, 1}, {0x3c76, 0}, {0x3bcc, 3}}, 3, 0},
+    {3, 8, 2, 2, {{0x3c44, 1}, {0x3c76, 3}, {0x3bcc, 0}}, 2, 1},
+    {3, 8, 2, 2, {{0x3c44, 1}, {0x3c76, 0}, {0x3bcc, 2}}, 3, 1},
+    {3, 8, 2, 2, {{0x3c44, 1}, {0x3c76, 3}, {0x3bcc, 5}}, 2, 0},
+    {4, 4, 0, 2, {{0x3bcc, 0}}, 1, 1},
+    {4, 4, 0, 2, {{0x3bcc, 3}}, 1, 0},
+    {4, 4, 2, 2, {{0x3c9f, 0}, {0x3bcc, 0}}, 0, 0},
+    {4, 4, 2, 2, {{0x3c9f, 3}, {0x3bcc, 0}}, 1, 1},
+    {4, 4, 2, 2, {{0x3c9f, 3}, {0x3bcc, 3}}, 1, 0},
+    {4, 7, 0, 2, {{0x3bcc, 0}, {0x3bfb, 0}}, 1, 2},
+    {4, 7, 0, 2, {{0x3bcc, 0}, {0x3bfb, 4}}, 1, 1},
+    {4, 7, 2, 2, {{0x3c9f, 3}, {0x3bcc, 0}, {0x3bfb, 3}}, 1, 2},
+    {4, 7, 2, 2, {{0x3c9f, 3}, {0x3bcc, 0}, {0x3bfb, 4}}, 1, 1},
+    {6, 4, 0, 2, {{0x3bcc, 0}}, 1, 1},
+    {6, 4, 0, 2, {{0x3bcc, 3}}, 1, 0},
+    {6, 4, 2, 2, {{0x3c9f, 0}, {0x3bcc, 0}}, 0, 0},
+    {6, 4, 2, 2, {{0x3c9f, 3}, {0x3bcc, 0}}, 1, 1},
+    {6, 4, 2, 2, {{0x3c9f, 3}, {0x3bcc, 3}}, 1, 0},
+    {6, 7, 0, 2, {{0x3bcc, 0}, {0x3bfb, 0}}, 1, 2},
+    {6, 7, 0, 2, {{0x3bcc, 0}, {0x3bfb, 4}}, 1, 1},
+    {6, 7, 2, 2, {{0x3c9f, 3}, {0x3bcc, 0}, {0x3bfb, 2}}, 1, 2},
+    {6, 7, 2, 2, {{0x3c9f, 3}, {0x3bcc, 1}, {0x3bfb, 4}}, 1, 1},
+    {7, 4, 0, 2, {{0x3c9f, 0}, {0x3bcc, 0}}, 0, 0},
+    {7, 4, 0, 2, {{0x3c9f, 3}, {0x3bcc, 0}}, 1, 1},
+    {7, 4, 0, 2, {{0x3c9f, 3}, {0x3bcc, 3}}, 1, 0},
+    {7, 7, 0, 2, {{0x3c9f, 3}, {0x3bcc, 0}, {0x3bfb, 2}}, 1, 2},
+    {7, 7, 0, 2, {{0x3c9f, 3}, {0x3bcc, 2}, {0x3bfb, 4}}, 1, 1},
+    {0, 5, 0, 2, {}, 4, 0},
+    {0, 4, 1, 2, {}, 5, 0},
+    {1, 8, 0, 2, {{0x3b4d, 0}}, 4, 0},
+    {1, 9, 0, 2, {{0x3b4d, 0}, {0x3b88, 0}, {0x3c17, 0}}, 2, 0},
+    {2, 6, 1, 2, {{0x3bcc, 0}}, 4, 1},
+    {2, 7, 1, 2, {{0x3b88, 0}, {0x3c17, 0}, {0x3bcc, 0}}, 2, 1},
+    {1, 7, 2, 2, {{0x3b88, 0}, {0x3c17, 0}}, 2, 0},
+    {3, 5, 0, 2, {{0x3c56, 0}, {0x3c76, 0}, {0x3bcc, 0}}, 3, 1},
+    {3, 7, 2, 2, {{0x3c76, 0}, {0x3bcc, 0}}, 3, 1},
+    {3, 9, 0, 1, {{0x3c56, 0}, {0x3c76, 5}, {0x3bcc, 0}}, 2, 1},
+    {4, 6, 0, 2, {{0x3bcc, 0}}, 1, 1},
+    {4, 7, 0, 3, {{0x3bcc, 0}}, 1, 1},
+    {4, 7, 0, 3, {{0x3bcc, 3}}, 1, 0},
+    {6, 7, 2, 3, {{0x3c9f, 3}, {0x3bcc, 2}}, 1, 1},
+    };
+    // clang-format on
+    for (std::size_t k = 0; k < rows.size(); ++k) {
+        const RaceTreeRow& row = rows[k];
+        CAPTURE(k);
+        const int seed = race_tree_seed(row);
+        REQUIRE(seed != -1);
+        is::shell::Rng rng;
+        rng.srand(static_cast<std::uint16_t>(seed));
+        const RaceDraw drawn = draw_race_opponent(rng, row.won, row.level, row.complex_class, row.racers);
+        CHECK(drawn.opponent == row.opponent);
+        CHECK(drawn.difficulty == row.difficulty);
+        is::shell::Rng after;  // no draw more and none less
+        after.srand(static_cast<std::uint16_t>(seed));
+        for (std::size_t n = 0; n < row.draws.size(); ++n) (void)after.rand();
+        CHECK(rng.state() == after.state());
+    }
 }
 
 TEST_CASE("generator: the race chance is not drawn too soon, in a built-in level or where the icons are many [BYTES seg9:0x3a18-0x3a30]") {

@@ -423,6 +423,7 @@ TEST_CASE("nav win32: the closed window leaves the main window a WM_PAINT, which
     h.lang = [strings](int id) { return strings->lang(id); };
     h.fs = fs;
     h.records = &records;
+    h.repaint_main = [main] { InvalidateRect(main, nullptr, FALSE); };
     is::nav::NavWindow navigation;
     REQUIRE(navigation.install(h));
     navigation.attach(main, nullptr);

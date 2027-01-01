@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "doctest.h"
+#include "hud/weapons.h"
+#include "shell/command_table.h"
 #include "world/input.h"
 #include "world/world.h"
 
@@ -199,4 +201,41 @@ TEST_CASE("keys: an empty slot logs the routine's address") {
     CHECK(a.log[0] == "unported G seg13:0xa01c");
     CHECK(a.log[1] == "unported W seg13:0x563c");
     CHECK(a.log[2].find("seg11:0x6ee7") != std::string::npos);
+}
+
+// Like the six items of the Strategy popup (test_play_mode_switch.cpp) it is posted as a key-up, and the letter
+// is a key-down's alone: the item does nothing, a fault of the original.
+TEST_CASE("keys: the menu's Watch, One Ship reaches no routine [BYTES seg2:0x13f0-0x13f9 seg11:0x6d19-0x6d5f]") {
+    Rig r;
+    const is::shell::Action a = is::shell::command_action(0x75);
+    REQUIRE(a.kind == is::shell::ActionKind::kPost);
+    REQUIRE(a.msg == kWmKeyUp);
+    CHECK(a.wparam == 'W');
+    CHECK(key_message(r.w, a.msg, a.wparam, r.g, 0, 0, false, false, r.ks, r.a) == KeyResult::kNotMine);
+    CHECK(r.cmds.empty());
+    r.press('W', false, false);
+    CHECK(r.cmds == std::vector<std::string>{"watch --"});
+    // No route of the weapon keys takes one of the seven letters either.
+    is::hud::WeaponKeyState weapon;
+    weapon.player_game = 1;
+    for (const char key : {'H', 'A', 'D', 'G', 'S', 'E', 'W'})
+        CHECK(is::hud::weapon_key(kWmKeyUp, static_cast<std::uint16_t>(key), weapon) == is::hud::WeaponKey::kNone);
+}
+
+TEST_CASE("keys: the gate reads the player's lock-out and state, and 0 for a player of no ship [BYTES seg11:0x6c9b-0x6ccb]") {
+    World w;
+    w.pools.resize(w.roles.ships, kShipCount);
+    w.player = 2;
+    w.ship(2).lockout.set(5000);
+    CHECK(player_gate(w).shut(4999));
+    CHECK_FALSE(player_gate(w).shut(5000));  // equal passes
+    w.ship(2).lockout.set(0x80000000u);      // unsigned
+    CHECK(player_gate(w).shut(0x7fffffffu));
+    w.ship(2).lockout.set(0);
+    w.ship_object(2).state = 1;
+    CHECK(player_gate(w).shut(9000));
+    for (const std::int16_t none : {std::int16_t{-1}, std::int16_t{kShipCount}}) {
+        w.player = none;
+        CHECK_FALSE(player_gate(w).shut(0));
+    }
 }

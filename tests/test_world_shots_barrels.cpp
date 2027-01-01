@@ -101,6 +101,13 @@ TEST_CASE("shots: seg8:0x29ea's word at seg8:0x6f3c's [bp-0x1e] [BYTES seg8:0x2a
     // Size 4 (s = 0): the shift count byte 0xff is 31 on a 386, the 16-bit term 0
     v.shift = 0;
     CHECK(seam_word(v, 10005, 0, 0, 0) == 5);
+    // A play area higher than the world: the middle is the view's, 800 rows of its 1600, not 917 of the 1835
+    v.shift = 4;
+    v.play_h = 1835;
+    v.y0l = 0;
+    CHECK(seam_word(v, 12800, 0, 0, 0) == 0);
+    v.y0l = 10000;
+    v.shift = 0;
     // The seg18 path keeps the port's 1 [OPEN M6]
     CHECK(seam_word(v, 10000, 0, 0, 1) == 1);
 }

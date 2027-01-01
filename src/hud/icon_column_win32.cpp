@@ -11,19 +11,21 @@
 #include "hud/wave_win32.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "app/app.h"
+#include "base/arith16.h"
 #include "gfx/gfx_win32.h"
 #include "gfx/present_win32.h"
 #include "gfx/surface_win32.h"
+#include "hud/cell_view_win32.h"
 #include "hud/focus_win32.h"
 #include "hud/icon_column_state_win32.h"
 #include "hud/target.h"
 #include "platform/handles_win32.h"
 #include "shell/game_state.h"
 #include "world/hooks.h"
-#include "world/icon_mover.h"
 #include "world/world.h"
 
 namespace is::hud {
@@ -34,7 +36,6 @@ using app::g;
 
 constexpr const wchar_t* kClass = L"IS_ICON";  // DGROUP:0x52d / DGROUP:0xb99
 constexpr UINT kScaleItem = 0xf0;               // the appended "1/2x Scale" item
-constexpr int kRowPitch = 0x2e;                 // 46 [BYTES seg7:0x6525]
 
 int vscale() { return g.keys.vscale; }  // DGROUP:0xb6e
 
@@ -74,46 +75,21 @@ private:
 
 // One cell: seg13:0x5a6a(hdc, 0, 46i + 4, 0, i, i + 3, flag, VScale) on the column's image.
 void draw_row(HDC dc, int i, int flag) {
-    world::World& wd = world::current();
-    if (i < 0 || i >= world::kIconRecords || i >= wd.pools.records(0)) return;
-    const world::ObjectRecord& o = wd.pools.rec(0, i);
-    const world::IconRecord& ic = wd.icons[static_cast<std::size_t>(i)];
-    CellInputs in;
-    in.x = 0;
-    in.y = kRowPitch * i + 4;
-    in.pool = 0;
-    in.rec = i;
-    in.flag = flag;
-    in.scale = vscale();
-    in.ship_pool = wd.roles.ships;
-    in.detail = wd.detail;
-    in.obj.state = o.state;
-    in.obj.extent = o.extent;
-    in.obj.size = o.size;
-    in.obj.gap = o.gap;
-    in.obj.src_y = o.src_y;
-    in.obj.race_status = o.race_status;
-    in.icon.effect_countdown = ic.effect_countdown;
-    in.icon.flame_frame = ic.flame_frame;
-    in.icon.shattered = ic.shattered;
-    in.kind = target_kind(0, i);       // seg13:0x371c: 0 for pool 0
-    fill_fragment_inputs(i, in);       // seg13:0x5f49's inputs (hud/wave_win32.h)
-    in.motion = cell_motion(o);
+    const std::optional<IconRow> row = icon_row(world::current(), program_cell_view(), i, flag, vscale());
+    if (!row) return;
+    const CellInputs& in = row->in;
+    const GlintPlace& glint_at = row->glint;
     Glint& glint = icon_column().glint[static_cast<std::size_t>(i)];
     const CellPlan p = plan_cell(in, glint.count);
-    const GlintPlace glint_at{2, kRowPitch * i + 2, in.scale};  // the row's mark [BYTES seg7:0x643c-0x646c]
     DcPixels pixels(dc);
     if (p.clear) PatBlt(dc, p.clear_x, p.clear_y, p.clear_size, p.clear_size, BLACKNESS);
     if (p.glint) erase_glint(glint, in.motion, glint_at, pixels);  // [BYTES seg13:0x5b2f]
-    gfx::ImagePtr strip = world::icon_strip();
-    if (p.picture && p.slot == 0xd && strip) {
-        SetStretchBltMode(dc, COLORONCOLOR);  // seg13:0x5c98
-        StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, gfx::surface_dc(*strip), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
-    } else if (p.picture && p.slot >= world::kIconOwnSlot && p.slot < world::kIconOwnSlot + world::kIconRecords) {
-        // A burning icon's own image, slot 14 + i (hud/icon_images.h) [BYTES seg13:0x5d5b-0x5d9b].
-        if (gfx::ImagePtr own = world::slot_image(world::current(), p.slot)) {
-            SetStretchBltMode(dc, COLORONCOLOR);
-            StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, gfx::surface_dc(*own), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
+    if (p.picture) {
+        // The icon strip, slot 13 at the World's Size, or a burning icon's own image, slot 14 + i
+        // (hud/icon_images.h) [BYTES seg13:0x5d5b-0x5d9b].
+        if (const gfx::ImagePtr image = world::slot_image(world::current(), p.slot)) {
+            SetStretchBltMode(dc, COLORONCOLOR);  // seg13:0x5c98
+            StretchBlt(dc, p.dx, p.dy, p.dw, p.dh, gfx::surface_dc(*image), p.sx, p.sy, p.sw, p.sh, SRCCOPY);
         }
     }
     // A shattered icon's four quarters [BYTES seg13:0x5f49-0x6057].
@@ -226,7 +202,7 @@ LRESULT CALLBACK handle_column(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_GETMINMAXINFO: {  // seg7:0x62d5-0x6329: a fixed size
         auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
-        const int width = 0x32 >> vscale();
+        const int width = 0x32 >> shift_count(vscale());  // `sar ax, cl`
         const int rows = world::current().icons_c;
         const int height = vscale() ? GetSystemMetrics(SM_CYCAPTION) + 0x17 * rows + 3
                                     : GetSystemMetrics(SM_CYCAPTION) + 0x2e * rows + 6;
@@ -273,7 +249,7 @@ void icon_column_create() {
     }
     register_icon_column(g.instance);
     // seg7:0x643c-0x646c writes the rows' marks {2, 46i + 2, i, 0} (origin, record, pool 0), which
-    // draw_row works out itself, and nothing of their glints [DESIGN].
+    // target.h icon_row works out for each drawing, and nothing of their glints [DESIGN].
     read_position();
     // CreateWindow("IS_ICON", "", 0x10CC0000, IconLeft, IconTop, 50, 150, main, 0) [BYTES
     // seg7:0x646e-0x6496]: visible, captioned, a system menu and a sizing frame; an owned

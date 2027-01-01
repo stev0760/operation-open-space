@@ -201,11 +201,13 @@ void fan_push_shots(UpdateCtx& c, World& w, int r, std::int32_t s) {
 // A mark with age <= 0 or age >= life is reborn [BYTES seg12:0x5cf2-0x5d94]: age 1, a screen
 // point (rand() % W, rand() % H) made a world point by seg8:0x2bbe, life rand() % 30 + 90 (+
 // rand() % 100 + 20 when rand() % 10 = 2), vx and vy rand() % 12 - 6. The screen words +4/+6
-// keep the last drawn point.
+// keep the last drawn point. W and H are the view's (view.h view_span): in a larger play area the
+// point lies in its part that shows the world [DESIGN ADR 0006 decision 6].
 void reseed_mark(UpdateCtx& c, DustMark& m) {
     m.age = 1;  // [BYTES seg12:0x5cf8]
-    const std::int16_t W = c.view.play_w;  // DGROUP:0x90ea
-    const std::int16_t H = c.view.play_h;  // DGROUP:0x90ec
+    const ViewState& v = c.view;
+    const std::int16_t W = view_span(v.play_w, v.shift);  // DGROUP:0x90ea
+    const std::int16_t H = view_span(v.play_h, v.shift);  // DGROUP:0x90ec
     if (W == 0 || H == 0) {
         static LogOnce once;
         guard_todo(once,
@@ -214,8 +216,8 @@ void reseed_mark(UpdateCtx& c, DustMark& m) {
                    "seg12:0x5d06");
         return;
     }
-    const std::int16_t sx = imod16(shell::rand_word(c.flight.rng), W);
-    const std::int16_t sy = imod16(shell::rand_word(c.flight.rng), H);
+    const std::int16_t sx = add16(view_margin(v.play_w, v.shift), imod16(shell::rand_word(c.flight.rng), W));
+    const std::int16_t sy = add16(view_margin(v.play_h, v.shift), imod16(shell::rand_word(c.flight.rng), H));
     const std::int16_t base = imod16(shell::rand_word(c.flight.rng), 30);
     m.life = add16(base, 90);
     const std::int16_t coin = imod16(shell::rand_word(c.flight.rng), 10);
@@ -223,7 +225,7 @@ void reseed_mark(UpdateCtx& c, DustMark& m) {
         const std::int16_t extra = imod16(shell::rand_word(c.flight.rng), 100);
         m.life = add16(m.life, add16(extra, 20));  // [BYTES seg12:0x5d43-0x5d4a]
     }
-    const ScreenPoint p = screen_to_world(c.view, sx, sy, c.flight.g.inner_demon);  // seg8:0x2bbe
+    const ScreenPoint p = screen_to_world(v, sx, sy, c.flight.g.inner_demon);  // seg8:0x2bbe
     m.x = p.x;
     m.y = p.y;
     const std::int16_t vx = imod16(shell::rand_word(c.flight.rng), 12);

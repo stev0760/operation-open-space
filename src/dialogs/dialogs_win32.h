@@ -102,6 +102,7 @@ public:
     // CreateDialogIndirectParam with the same procedure (the tests); null on failure.
     HWND create_modeless();
     void* open_modeless() override { return create_modeless(); }
+    const void* owner_window() const override { return env_.owner; }
 
     // The procedure's dispatch, for the static DLGPROC.
     INT_PTR handle(HWND h, UINT msg, WPARAM w, LPARAM l);

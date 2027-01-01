@@ -1,0 +1,29 @@
+open-space script 1
+# The ends of the dialogs that key-hold.txt does not close, in a wave: the Enter that ends the Options (cancelled) and
+# Save Game, and the F12 after accepted Options, come up on the main window within the 500 ms in which the game drops
+# every key. The test plays the script a second time without the three keys, and the two state logs must be equal. Then
+# the Size changes: the dialog "Resizing graphics" leaves the main window its paint, so the generator is seeded at the
+# tick 26000 (tests/debug_run_test.cmake).
+set tick 1000
+set tree T "tree"
+set invariants on
+
++0 answer box regenerate-ini with ok
++0 answer dialog 378 always with press 2
++0 answer dialog 194 always with press 1
++4000 start
++3000 tap esc
++3000 check state is 1
+
+@20000 answer dialog 100 with press 2
+@20000 command 0x68
+@20100 key up enter
+@22000 answer dialog 167 with press 333
+@22000 command 0x6b
+@22100 key up enter
+@24000 answer dialog 100 with press 1
+@24000 command 0x68
+@24100 key up f12
+@26000 message ctrl plus
+@28000 check state is 1
++0 end

@@ -33,17 +33,21 @@ private:
     std::int16_t counter_ = 0;  // DGROUP:0x1852
 };
 
-// One border tile: BitBlt SRCCOPY of (w x h) from bitmap DGROUP:0x5044 at (58·t, 0).
+// One border tile: BitBlt SRCCOPY of (w x h) from bitmap DGROUP:0x5044 at (58·t, 0), or at (58·t, src_y) in
+// the rows that the original does not have.
 struct Tile {
     int x = 0, y = 0, w = 0, h = 0, t = 0;
+    int src_y = 0;
     bool operator==(const Tile& o) const {
-        return x == o.x && y == o.y && w == o.w && h == o.h && t == o.t;
+        return x == o.x && y == o.y && w == o.w && h == o.h && t == o.t && src_y == o.src_y;
     }
 };
 // The tiles of seg11:0xdec-0xf7d in drawing order for play width `w` and HUD top `hud_top`
 // (DGROUP:0x8e5a): the top row, the left column and its partial tile, the right column and its
-// partial tile. The reset call seg11:0xe19(1) comes first.
-std::vector<Tile> border_tiles(int w, int hud_top, TileCounter& counter);
+// partial tile. The reset call seg11:0xe19(1) comes first. After them, and on with the counter, the
+// columns and rows of `growth`, on the same grid: each left column and its counterpart on the right, then
+// the rows between them, above and below the view [DESIGN ADR 0006 decision 6].
+std::vector<Tile> border_tiles(int w, int hud_top, TileCounter& counter, const shell::BorderGrowth& growth = {});
 // The border inset off = (58 - W mod 58) / 2 of seg11:0xdec-0xdfe (10 at W = 1024).
 int tile_offset(int w);
 
@@ -56,8 +60,9 @@ struct Band {
     }
 };
 // The 40 bands of seg11:0xf95-0x11a2 in drawing order: ten top bands, ten bottom, ten left,
-// ten right [BYTES seg11:0xf9a seg11:0x101a seg11:0x10a5 seg11:0x1122].
-std::vector<Band> bevel_bands(int w, int hud_top);
+// ten right [BYTES seg11:0xf9a seg11:0x101a seg11:0x10a5 seg11:0x1122]. They stand on the inner edge of the
+// tiles, so further in by the columns and rows of `growth` [DESIGN ADR 0006 decision 6].
+std::vector<Band> bevel_bands(int w, int hud_top, const shell::BorderGrowth& growth = {});
 
 // ---- the children of the repaint (ADR 0013 decisions 4 and 5)
 

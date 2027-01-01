@@ -1,8 +1,8 @@
 // State 2, the wave debriefing, and the GAME OVER screen's lines (docs/re/shell.md "State 2,
-// debriefing", "State 4, GAME OVER"; docs/re/core.md "The debriefing";
-// work/analysis/m4/s1-end.md section 4 with s1-end-verify.md). Portable.
+// debriefing", "State 4, GAME OVER"; docs/re/core.md "The debriefing"). Portable.
 //
-// - seg9:0x6fee: the page text of page kind 2 (debrief_text), line by line.
+// - seg9:0x6fee: the page text of page kind 2 (debrief_page), line by line, from what it reads of the
+//   World (debrief_inputs).
 // - seg9:0x6dec(arg): the box, its title bar and labels, the page origin and clip, the page load
 //   seg17:0x30b0(11, 3500) on the first frame, the typer step and DGROUP:0x1e74 (Debriefing).
 // - seg9:0x6a12: the six GAME OVER lines (game_over_lines).
@@ -33,18 +33,21 @@ constexpr int kStrScore = 3004, kStrFinished = 3005, kStrOfIts = 3006, kStrThusF
 constexpr int kStrPlayedFor = 3010, kStrCapturing = 3012, kStrRevenge = 3013, kStrKilled = 3014;
 constexpr int kStrRelation = 3017, kStrWasKilledBy = 879, kStrYou = 885, kStrNoChange = 789;
 constexpr int kStrDodgeCity = 629;
+constexpr int kStrOwesOne = 881, kStrHoldsGrudge = 882;  // [BYTES ENG_LANG.DLL STRING 56]
 
-// One ship of the page's ship paragraphs (steps 10 and 11), as the program reads it from the
-// ship records; the port's waves have no other ships yet, so the list is usually the player's
-// alone [OPEN: the computer ships are M5].
+// One ship of the page's lines about ships, from its record.
 struct DebriefShip {
     bool alive = true;            // byte +0xec != 0
     bool team7 = false;           // design word DGROUP:0x970a + 0xad·(+0x4e) = 7
     bool same_team = false;       // that word equals the player's
-    std::string name;             // seg3:0x1542(0, 14, i)
+    std::string name;             // seg3:0x1542(0, 14, i, ..., 1)
     int killer_pool = -1, killer_rec = -1;  // words +0x06 / +0x08
-    std::string killer_name;      // seg3:0x1542(1, +0x06, +0x08, ..., 1 or 2)
-    std::uint8_t relation = 0;    // byte +0xee + player (DGROUP:0x717e + 0x15a·i + player)
+    std::string killer_name;      // seg3:0x1542(1, +0x06, +0x08, ..., 1 or 2), for a ship that 3014 names
+    // What the ship remembers of the player (docs/re/ships.md "The relation memory (seg14:0x421c)"), as the
+    // wave end has just written it: the event kind 1 ... 8, byte +0xee + player (DGROUP:0x717e +
+    // 0x15a·i + player), and its strength, word +0x72 + 2·player (DGROUP:0x7102).
+    std::uint8_t relation = 0;
+    std::int16_t strength = 0;
     std::array<std::int8_t, 8> towards{};  // bytes +0xf6 + 9·player + k (DGROUP:0x7186)
     std::string team_name;        // seg13:0x218a(team)
 };
@@ -78,16 +81,33 @@ struct DebriefInputs {
     int des = 0;                  // player word +0xd0 - DGROUP:0x9372
     int player = 0;               // DGROUP:0x9646
     std::vector<DebriefShip> ships;  // 0 ... DGROUP:0x9316
-    // Step 9's team-7 revenge (seg9:0x8016-0x8091) needs the tables DGROUP:0x4f16/0x4ffa; the
-    // program passes whether it applies and the team name [OPEN].
-    bool revenge = false;
-    std::string revenge_team;
-    // Step 13: DGROUP:0x93b6 != -1 and the name seg3:0x1542(1, 14, seg14:0x4520(...)).
-    bool dodge_city = false;
-    std::string dodge_name;
-    // Step 12's team paragraph (relations_paragraph); the default holds no team, which gives 789.
+    bool revenge = false;         // string 3013 stands on the page (enforcers_seek_revenge)
+    bool dodge_city = false;      // DGROUP:0x93b6 != -1
+    std::string dodge_name;       // seg3:0x1542(1, 14, seg14:0x4520(DGROUP:0x93b6, DGROUP:0x9316), ..., 1)
+    // The team paragraph (relations_paragraph); the default holds no team, which gives 789.
     DebriefRelations relations;
 };
+
+// The names the page asks the program for.
+struct DebriefNames {
+    // seg3:0x1542(caps, pool, rec, buf, mode), an object's name with its article (hud/activity.h
+    // object_name).
+    std::function<std::string(int caps, int pool, int rec, int mode)> object;
+    std::function<std::string(int team)> team;  // seg13:0x218a(t), INI [Teams] Team<t + 1>, 20 bytes
+    std::string pilot;                          // DGROUP:0x380c, INI ThePlayer
+};
+// What seg9:0x6fee reads, from the World after the wave end's directory step (wave_end.h
+// wave_into_directory), which writes what the ships remember. Without `object` the ships have no
+// names.
+DebriefInputs debrief_inputs(const world::World& w, const DebriefNames& names);
+// Whether string 3013 stands on the page: some ship 0 ... DGROUP:0x9316 is of team 7 and its pool-14 word
+// `state` is not 100 (no test of `alive`), and one of team 7's three killer slots names the player in
+// this wave [BYTES seg9:0x7ffd-0x8070]. A dead Enforcer fills a slot only when its byte +0xee +
+// (the killer's ship slot) is above 5; its set-up clears those bytes for the ship slots 0 ... 4, and the
+// wave end writes none for a ship without a roster record. So it takes a killer in ship slot 5 or
+// above, for the player after a perspective shift, and a value that an earlier wave's ship left there
+// [BYTES seg4:0x77a1-0x77bc seg14:0x1af3-0x1b1b seg14:0x4230-0x4239].
+bool enforcers_seek_revenge(const world::World& w);
 
 // seg9:0x8455-0x87d9 [BYTES seg9:0x8455-0x87d0]: two slots filled in two passes over the teams t
 // = 0 ... 7 other than the player's and present, the second skipping slot 0's team; a team is taken
@@ -116,11 +136,21 @@ DebriefRelations debrief_relations(const world::World& w, const std::function<st
 // seg17:0x42ea(1): " \r\n" [BYTES seg17:0x42ea DGROUP:0xbb5 DGROUP:0xbb7].
 constexpr const char* kPageBreak = " \r\n";
 
-// seg9:0x6fee for a wave that is not a race (kind 6) or a duel (kind 7): steps 1 ... 13 of
-// s1-end.md 4c. The race block (seg9:0x71dc-0x7db5) and the duel block (seg9:0x7e17-0x7fa0) are
-// not ported [OPEN]; the team paragraph (seg9:0x8455-0x87d9) writes 789 only, its other rules
-// are [OPEN]. `rand` is rand(), drawn once per dead ship that killed itself (seg9:0x81c4).
-// `phase` is DGROUP:0x93aa for %N.
+// seg9:0x6fee's page in its three parts: the wave (the directory, the score, the play time and the
+// icons), the lines about ships (3013, 3014, 3017 with 881 / 882) and the teams (the team paragraph and
+// Dodge City).
+struct DebriefPage {
+    std::string wave, ships, teams;
+    // The page block DGROUP:0x6078, cut to its 1999 characters.
+    std::string text() const;
+};
+// seg9:0x6fee. A race (kind 6) has no line after the directory's but its own block, and a duel (kind 7)
+// none after the play time's: neither block is ported [OPEN M6] [BYTES seg9:0x71d8 seg9:0x7db5
+// seg9:0x7e13 seg9:0x7fa0]. `rand` is rand(), drawn once per dead ship that killed itself
+// (seg9:0x81c4). `phase` is DGROUP:0x93aa for %N.
+DebriefPage debrief_page(const DebriefInputs& in, const LangLookup& lang, int phase,
+                         const std::function<int()>& rand);
+// debrief_page's text.
 std::string debrief_text(const DebriefInputs& in, const LangLookup& lang, int phase,
                          const std::function<int()>& rand);
 
@@ -136,7 +166,7 @@ struct DebriefBox {
     int clip_l = 0, clip_t = 0, clip_r = 0, clip_b = 0;  // DGROUP:0x93ae (L, T + 18, R, B)
 };
 DebriefBox debrief_box(int W, int H, int wave, const LangLookup& lang);
-// seg9:0x6dec's box, steps 4 and 5 of s1-end.md section 4a: seg11:0x1774(2, L - 6, T - 15, R + 6,
+// seg9:0x6dec's box: seg11:0x1774(2, L - 6, T - 15, R + 6,
 // B + 6) with the unclamped edges, the filled title bar seg11:0x1774(-1, cL, T - 15, cR, T + 10),
 // then seg9:0x8bec of the title (3003 with DGROUP:0x91f8; 22 x 10, TA_LEFT) and of 2238 (14 x 0,
 // TA_RIGHT), each with its white copy 2 px down and right under the 0x025A5A5A text. The interior

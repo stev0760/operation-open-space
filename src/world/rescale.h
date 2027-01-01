@@ -160,7 +160,8 @@ public:
     // of a pass that changed the table [DESIGN].
     virtual void images_changed() {}
     // seg10:0x1fb2 on the weapon words the wave reads and writes (hud/weapons.h fill_weapon_words).
-    virtual void fill_weapon_words() {}
+    // Default: logged once.
+    virtual void fill_weapon_words();
     // After seg10:0x522 emptied the table, whole (load_size_reread) or but for the pictures that
     // outlive a game (reset_game_images): the port's own holders of slot words (the strip DC of
     // slot 13, the gate DC, the sheet copies) let go of them, so the builders that follow make the

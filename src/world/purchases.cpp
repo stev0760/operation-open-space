@@ -2,12 +2,18 @@
 // INSPACE.EXE; the verdicts are work/analysis/m4/s3-visit-verify.md's.
 #include "world/purchases.h"
 
+#include <optional>
+
+#include "gfx/ship_flame.h"
 #include "world/design_words.h"
+#include "world/missile.h"
+#include "world/new_body.h"
 #include "world/player_sheet.h"
 #include "world/record_bytes.h"
 #include "world/record_checks.h"
+#include "world/rescale.h"
 #include "world/roster.h"
-
+#include "world/ship_entry.h"
 #include "world/weapon_load.h"
 #include "world/world.h"
 #include "shell/rng.h"
@@ -441,20 +447,42 @@ bool WorldPurchaseHost::sheet_dc(int ship) {
 std::int16_t WorldPurchaseHost::sheet_dc_word(int ship) {
     return sheet_dc_word_program(w_, ship);  // DGROUP:0x3a38 + 2i, the DC
 }
-void WorldPurchaseHost::designs_begin() { todo("the design table recompute", "seg14:0x3eda"); }
-void WorldPurchaseHost::designs_end() { todo("the design table recompute", "seg14:0x4074"); }
+// seg14:0x3eda and seg14:0x4074, which bracket the search and the switch of a new body [BYTES
+// seg16:0x3550 seg16:0x35d3].
+void WorldPurchaseHost::designs_begin() {
+    if (on_load_ships) ships_ = on_load_ships();
+    if (!ships_) todo("a new body without the ship files: the ship keeps the one it has", "seg14:0x3eda");
+}
+void WorldPurchaseHost::designs_end() { ships_.reset(); }
 std::string WorldPurchaseHost::ini_main_ship() {
     if (on_ini_main_ship) return on_ini_main_ship();
     return "EAGLE";  // the default DGROUP:0x112d [BYTES seg16:0x3566]
 }
 int WorldPurchaseHost::body_index(const std::string& name) {
-    (void)name;
-    todo("the body record search", "seg16:0x3595");
-    return 0;
+    if (!ships_) return 0;
+    const std::vector<fmt::ShipRecord>& r = ships_->ships.records;
+    int i = 0;
+    while (i < static_cast<int>(r.size()) && r[static_cast<std::size_t>(i)].name != name) ++i;  // lstrcmp
+    return i;
 }
 void WorldPurchaseHost::set_body(int ship, int index) {
-    (void)ship, (void)index;
-    todo("the new body's design switch (M8)", "seg16:0x5f78");
+    if (!ships_) return;
+    NewBodyCtx c{w_, ships_->ships, ships_->bodies, on_now ? on_now() : w_.clock, on_preload_sound};
+    Blitter* const out = wave_blitter(w_);
+    const SpriteLinks& links = sprite_links(w_);
+    ImageSlotTable* const images = links.images ? links.images() : nullptr;
+    gfx::FlameHeadings flame;
+    std::optional<PlaceSheetCtx> sheet;
+    if (out != nullptr && images != nullptr && links.render) {
+        const bool has_flame = on_flame_headings && on_flame_headings(w_.size, flame);
+        sheet.emplace(PlaceSheetCtx{*out, *images, w_, missile_state(w_).words, links.render, links.anim4,
+                                    has_flame ? &flame : nullptr, quick_word(w_), game_state()});
+        c.sheet = &*sheet;
+    } else {
+        todo("a new body without the drawing side: the ship's words alone", "seg14:0x11a8");
+    }
+    new_body(c, ship, index);
+    if (on_body_changed) on_body_changed(ship);
 }
 void WorldPurchaseHost::post_info_paint() {
     if (on_post_info_paint) on_post_info_paint();

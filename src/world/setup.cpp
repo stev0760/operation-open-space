@@ -30,11 +30,6 @@
 
 namespace is::world {
 
-namespace {
-
-
-}  // namespace
-
 void log_setup(SetupHost& h, const std::string& s) {
     if (h.log) h.log(s);
 }
@@ -64,7 +59,7 @@ void new_game(World& w) {
         w.warrant = -1;
         w.killers.fill(-1);
         w.wave = 0;
-        w.w967c = 0;
+        w.races_won = 0;
         w.w94ca = 0;
         w.w93ac = 0;
         w.wa1cd = 0;
@@ -103,11 +98,8 @@ void new_game(World& w) {
 
 // seg9:0x2828 as the load calls it, for wave 0 [BYTES seg9:0x241e seg9:0x2426], world.md
 // "seg9:0x2828" and "DGROUP:0x9346".
-// Its DGROUP:0x91f8 > 0 path (seg9:0x2b14-0x2b22) is not ported, and with it the loop
-// seg9:0x2b1d-0x2e69 that calls seg11:0xb09c(i, 0) for i = 0 ... DGROUP:0x9316: object byte
-// +0x2f = 0 and the flame-off paste for each ship [BYTES seg9:0x2b14-0x2b22 seg9:0x2e5c-0x2e69]
-// (s2-flame-verify.md). The placement's seg14:0x0(-1) rebuilds the sheets after it, so only
-// +0x2f outlives it [OPEN M5].
+// Its DGROUP:0x91f8 > 0 path, the wave's result with the flame of every ship put out, runs at a wave's end alone:
+// wave_end.cpp wave_into_directory [BYTES seg9:0x2b14-0x2b22 seg9:0x2e5c-0x2e69].
 void wave0_followups(World& w, SetupHost& h) {
     shell::Rng& rng = h.rng;
     auto type_of = [&h](const ShipRecord& s) -> int16_t {
@@ -558,6 +550,9 @@ void start_wave(World& w, SetupHost& h) {
     // DGROUP:0x9350 ... 0x935e, the copy of T(t, tp) the debriefing's relations paragraph reads
     // (briefing/debriefing.h snapshot_relations) [BYTES seg9:0x654c-0x6583].
     briefing::snapshot_relations(w);
+    // DGROUP:0x93b6: the ship that wanted to meet the player in Dodge City did so in the wave before, and its
+    // roster record may be gone. The placement of a duel has read the word by now [BYTES seg9:0x65ab].
+    w.duel_challenger = -1;
     log_setup(h, "world: wave start seg9:0x60bc wave " + std::to_string(w.wave) + ", player at (" +
                      std::to_string(w.pools.rec(kPoolShips, w.player).x) + ", " +
                      std::to_string(w.pools.rec(kPoolShips, w.player).y) + ") heading " +

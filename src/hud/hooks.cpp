@@ -93,29 +93,6 @@ bool player_design_records(fmt::ShipRecord& shp, fmt::BodyRecord& body) {
 void set_fragment_images(std::function<gfx::ImagePtr(int k)> f) { hud_screen().fragment_images = std::move(f); }
 gfx::ImagePtr fragment_image(int k) { return hud_screen().fragment_images ? hud_screen().fragment_images(k) : nullptr; }
 
-// seg13:0x5f49's inputs for icon rec (hud/target.h CellInputs): pool-1 record 0's size and gap
-// (far DGROUP:0x1dfc) [BYTES seg13:0x5f49-0x5f58], and per quarter the fragment index byte
-// DGROUP:0x57c3 + 0x23·rec + i (cbw), pool-1 record k's `state` and its icon word DGROUP:0x6038 +
-// 2k [BYTES seg13:0x5f94-0x5fb3]. The bytes and the icon words are the shatter's (links()).
-void fill_fragment_inputs(int rec, CellInputs& in) {
-    world::World& wd = world::current();
-    if (wd.pools.records(1) > 0) {
-        in.frag_size = wd.pools.rec(1, 0).size;
-        in.frag_gap = wd.pools.rec(1, 0).gap;
-    }
-    for (int i = 0; i < 4; ++i) {
-        CellInputs::Fragment& f = in.frags[i];
-        f.index = links().fragment_index ? static_cast<std::int8_t>(links().fragment_index(rec, i)) : -1;
-        f.state = f.index >= 0 && f.index < wd.pools.records(1) ? int{wd.pools.rec(1, f.index).state} : 1;
-        f.parent = links().fragment_parent && f.index >= 0 ? links().fragment_parent(f.index) : -1;
-    }
-}
-
-CellMotion cell_motion(const world::ObjectRecord& o) {
-    const world::ViewState& view = world::flight_view();
-    return CellMotion{o.vx, o.vy, world::flight_globals().shake_vx, view.shake_x, view.shake_y};
-}
-
 namespace {
 
 // The HUD's part of the key switch seg11:0x6b64 (world::KeyActions, set_key_actions).
@@ -188,8 +165,10 @@ void info_mode_now(int mode) {
 }
 
 // seg9:0x6a12's inputs from the program: DGROUP:0x91f8 is the briefing's wave counter, the
-// player's words +0xd2 and +0xd0, the score dword DGROUP:0x1e58. DGROUP:0x95bc (a player game)
-// is taken as set: state 4 follows a player's game [OPEN: the demo's path to state 4].
+// player's words +0xd2 and +0xd0, the score dword DGROUP:0x1e58. While DGROUP:0x95bc is 0 there is no
+// text: after the demo, and after a wave that ended while a virus had the player's ship. That game is
+// then over at the title, with no debriefing and no word of it, which is a fault of the original
+// [BYTES seg9:0x6a20-0x6a25 seg7:0x62b-0x6a0].
 std::vector<briefing::GameOverLine> game_over_lines_now() {
     world::World& wd = world::current();
     int captured = 0, destroyed = 0;
@@ -198,7 +177,7 @@ std::vector<briefing::GameOverLine> game_over_lines_now() {
         destroyed = wd.ship(wd.player).destroyed;
     }
     return briefing::game_over_lines(g.area.w, g.area.h, briefing::wave(), captured, destroyed, wd.score,
-                                     true, [](int id) { return lang_text(id); });
+                                     wd.player_game != 0, [](int id) { return lang_text(id); });
 }
 
 void close_hud() {
@@ -354,6 +333,8 @@ void bind_menu_refresh() {
 // The other modules' calls on the watch windows and the panels, and the cheat words the HUD reads.
 void bind_late_links() {
     world::wave_end_links().watch_windows = [](int m) { return watch_windows(m); };  // seg13:0x65f2(m)
+    // seg3:0x1542 for the debriefing's lines about ships [BYTES seg9:0x817e seg9:0x81b9 seg9:0x838a].
+    g.briefing->object_name = program_object_name;
     // seg3:0x1d0a's demo give-up calls seg4:0x78(s) [BYTES seg3:0x2223-0x2226];
     // the design byte +0x44 (body byte +9 bit 0x20) has no home in the port's design words, so
     // design_flags44 stays unbound and reads 0 [OPEN: English articles do not depend on it].
@@ -442,42 +423,33 @@ void hook_wave_leave(shell::GameState::Hooks& h) {
     }
 }
 
-// The icon column at the entries of states 5, 4 and 0, and the GAME OVER screen.
+// The GAME OVER screen, and the watch windows at the entries that close them (watch.h closes_watch_windows).
 void hook_screens_after_the_wave(shell::GameState::Hooks& h) {
-    // State 5's entry seg6:0x5d58 calls seg13:0x65f2(1) and seg11:0x2f0 [BYTES seg6:0x5d9e
-    // seg6:0x5da4]: the IS_ICON column goes with the HUD.
-    auto prev_scores = h.enter[shell::kHighScores];
-    h.enter[shell::kHighScores] = [prev_scores](shell::GameState& s) {
-        if (icon_column_exists()) icon_column_destroy();
-        if (prev_scores) prev_scores(s);
-    };
     // State 4, GAME OVER: seg9:0xd6c's blackout and seg9:0x6a12 at the entry
     // (GameState::enter_game_over runs the hook only with no request pending, so the blackout of
     // a call with DGROUP:0x13de = 1 is not drawn [OPEN]), and seg11:0xafe's case 4, seg9:0x6a12
     // alone [BYTES seg9:0xdcc-0xde9 seg11:0x16af].
     auto prev_over = h.enter[shell::kGameOver];
     h.enter[shell::kGameOver] = [prev_over](shell::GameState& s) {
-        // The column is not closed by the bytes read so far on this path (seg9:0xd6c; the state
-        // teardown seg10:0x1fe is unread, shell.md "Exit"); the port closes it with the wave
-        // [OPEN seg10:0x1fe] [DESIGN].
-        if (icon_column_exists()) icon_column_destroy();
         if (prev_over) prev_over(s);
         if (!hud_screen().canvas || !g.gfx || g.gfx->surface().empty()) return;
-        game_over_entry(*hud_screen().canvas, g.area.w, g.area.h, s.change_pending(), game_over_lines_now());
+        const std::vector<briefing::GameOverLine> lines = game_over_lines_now();
+        game_over_entry(*hud_screen().canvas, g.area.w, g.area.h, s.change_pending(), lines);
         // The original draws on the screen; the port's surface is presented here, because state 4
         // has no frame and the entry by Escape on the champions table makes no state change that
         // would present it: the table stayed on the screen under the drawn GAME OVER
         // [ORACLE gameover-0001] [DESIGN ADR 0007 decision 3].
         app::present_frame();
-        app::log("hud: seg9:0xd6c GAME OVER drawn");
+        app::log(lines.empty() ? "hud: seg9:0xd6c without GAME OVER" : "hud: seg9:0xd6c GAME OVER drawn");
     };
-    // The abort (0x991, request 0) and the demo's end return to state 0 with the column still
-    // up; the same rule as above [OPEN seg10:0x1fe] [DESIGN].
-    auto prev_intro = h.enter[shell::kIntro];
-    h.enter[shell::kIntro] = [prev_intro](shell::GameState& s) {
-        if (icon_column_exists()) icon_column_destroy();
-        if (prev_intro) prev_intro(s);
-    };
+    for (int st = 0; st < shell::kStateCount; ++st) {
+        if (!closes_watch_windows(st)) continue;
+        shell::GameState::Hook& enter = h.enter[static_cast<std::size_t>(st)];
+        enter = [prev = enter](shell::GameState& s) {
+            watch_windows(1);
+            if (prev) prev(s);
+        };
+    }
     auto prev_over_paint = h.repaint[shell::kGameOver];
     h.repaint[shell::kGameOver] = [prev_over_paint](shell::GameState& s) {
         if (prev_over_paint) prev_over_paint(s);

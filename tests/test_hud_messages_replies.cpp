@@ -80,6 +80,7 @@ public:
     std::map<int, std::map<int, int>> words;  // ship -> offset -> word
     int mp = -1, mr = -1;
     int ro = 0, rp = 0, rr = 0;
+    int rand() override { return 0; }
     std::string lang(int id) override {
         auto it = kStrings.find(id);
         return it == kStrings.end() ? std::string() : it->second;

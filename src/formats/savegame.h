@@ -102,7 +102,7 @@ struct Header {
     // +0x188, +0x189: never written (0 from GMEM_ZEROINIT); the reader loads them into
     // DGROUP:0xa161 and DGROUP:0xa162 [BYTES seg6:0x96f7-0x9704]. Kept as read.
     std::uint8_t arrest_crime = 0, arrest_officer = 0;
-    std::uint8_t w967c = 0;                        // +0x18a low byte of DGROUP:0x967c [BYTES seg6:0x9076-0x9079]
+    std::uint8_t races_won = 0;                    // +0x18a low byte of DGROUP:0x967c [BYTES seg6:0x9076-0x9079]
     std::uint32_t frames = 0;                      // +0x18b DGROUP:0x5a8, unaligned [BYTES seg6:0x8fac-0x8fb8]
     std::uint8_t warrant = 0;                      // +0x18f low byte of DGROUP:0x9346 [BYTES seg6:0x906e-0x9071]
     std::uint8_t a1cd_q = 0;                       // +0x190 DGROUP:0xa1cd / 128 (split_base128) [BYTES seg6:0x925a-0x9266]

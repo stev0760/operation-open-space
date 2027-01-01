@@ -9,12 +9,21 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "hud/canvas.h"
 #include "hud/glint.h"
+
+namespace is::gfx {
+class Surface;
+}
+namespace is::world {
+class World;
+}
 
 namespace is::hud {
 
@@ -185,7 +194,9 @@ struct CellInputs {
     int x = 0, y = 0;     // [bp+8], [bp+0xa]
     int pool = 0, rec = 0;
     int flag = 0;         // [bp+0x12]
-    int scale = 0;        // [bp+0x14] (VScale for the column, 0 for the target display)
+    // [bp+0x14], the count of the cell's right shifts: INI VScale for the column, INI SScale for All
+    // Ships, 0 elsewhere. Any word; a shift takes its low five bits [BYTES seg13:0x5ab0-0x5ad3].
+    int scale = 0;
     int kind = 0;         // seg13:0x371c(pool, rec)
     int ship_pool = 14;   // DGROUP:0x9324
     int detail = 3;       // DGROUP:0x9208
@@ -219,6 +230,38 @@ struct CellInputs {
     int hazard_slot = 0;
 };
 
+// The words beside the World that an object's cell reads.
+struct CellView {
+    std::int16_t shake = 0;                 // DGROUP:0x238c: the view shakes while not 0
+    std::int16_t shake_x = 0, shake_y = 0;  // DGROUP:0x2390, 0x2392
+    int ship_anim = 1;                      // DGROUP:0x131c, INI ShipAnim
+};
+// What seg13:0x5a6a and seg13:0x5c22 read of object (pool, rec), for the target display, the watch
+// windows and the icon column alike. The place, the flag and the scale are the caller's. Nothing for a
+// record that the pools do not hold [DESIGN].
+std::optional<CellInputs> cell_inputs(const world::World& w, const CellView& view, int pool, int rec);
+
+// Gives `lend` the images that the cell of `in` is drawn from, each for the canvas source that stands for it
+// (canvas.h kLentImages): the slots of the table DGROUP:0x39e8, which hold their pictures at the World's Size,
+// as the record's words count them [BYTES seg13:0x5d5b-0x5d9b seg13:0x60c8-0x60e1]. So the icon strip is slot
+// 13 and not world::icon_strip(), which stays at Size 1. A slot without an image is lent as null.
+void lend_cell_images(const world::World& w, const CellInputs& in,
+                      const std::function<void(Img, const std::shared_ptr<gfx::Surface>&)>& lend);
+
+// Row k of the icon column and of the All Ships window: the place of its cell and the origin of its mark
+// [BYTES seg7:0x6525-0x652c seg7:0x6454-0x645f seg13:0x6550-0x6571 seg13:0x64c6-0x64d6].
+constexpr int kCellRowPitch = 0x2e;
+constexpr Point cell_row_place(int k) { return {0, kCellRowPitch * k + 4}; }
+constexpr Point cell_row_mark(int k) { return {2, kCellRowPitch * k + 2}; }
+
+// Icon i's row of the icon column, seg7:0x64ac's call of seg13:0x5a6a(hdc, 0, 46i + 4, 0, i, i + 3, flag,
+// scale) with its mark. Nothing for a row without an icon record.
+struct IconRow {
+    CellInputs in;
+    GlintPlace glint;
+};
+std::optional<IconRow> icon_row(const world::World& w, const CellView& view, int i, int flag, int scale);
+
 // The pool-8 record (seg13:0x5c22 case 8) [BYTES seg13:0x5d4e-0x5d59].
 constexpr int kHazardPool = 8;
 // seg13:0x5c22's path for a pool-8 record: slot = the entry word +0x1e; the
@@ -234,6 +277,6 @@ void plan_hazard_picture(const CellInputs& in, CellPlan& c);
 // seg13:0x5a6a(hdc, x, y, pool, rec, mark, flag, scale): `glint_counter` is the mark's +0x14
 // (DGROUP:0x6e4c + 0x1e·mark, Glint::count), which the call updates. Where the plan has the glint, the
 // caller runs glint.h's erase_glint before the picture and move_glint after it.
-CellPlan plan_cell(const CellInputs& in, int& glint_counter);
+CellPlan plan_cell(const CellInputs& asked, int& glint_counter);
 
 }  // namespace is::hud

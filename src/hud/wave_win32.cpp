@@ -293,7 +293,7 @@ bool caps_key(const shell::GameState& s, const shell::Input& in) {
     const int p = wd.player;
     if (p < 0 || p >= world::kShipCount || wd.pools.records(wd.roles.ships) <= p) return false;
     const world::ShipRecord& r = wd.ship(p);
-    const bool gated = r.lockout.get() > s.now() || wd.ship_object(p).state != 0;
+    const bool gated = world::player_gate(wd).shut(s.now());
     world::WaveGlobals& fg = world::flight_globals();
     fg.now = s.now();
     world::SystemsCtx sc = systems_ctx();
@@ -604,17 +604,6 @@ void bind_hud_links() {
     // DGROUP:0x9604 and DGROUP:0x9602, the capture's words (messages 0x55 / 0x56).
     k.capture_value = [] { return int{world::current().capture_value}; };
     k.capture_defenders = [] { return int{world::current().capture_defenders}; };
-    // DGROUP:0x57c3 + 0x23·rec + i and DGROUP:0x6038 + 2k, the shatter's (World).
-    k.fragment_index = [](int rec, int i) {
-        return rec >= 0 && rec < world::kIconRecords && i >= 0 && i < 4
-                   ? int{world::current().icons[static_cast<std::size_t>(rec)].fragment[static_cast<std::size_t>(i)]}
-                   : -1;
-    };
-    k.fragment_parent = [](int f) {
-        const auto& icons = world::current().fragment_icon;
-        return f >= 0 && f < static_cast<int>(icons.size()) ? int{icons[static_cast<std::size_t>(f)]}
-                                                            : -1;
-    };
     k.radar = [] {
         WaveDrawing& wave = wave_drawing();
         if (wave_ready() && wave.radar.created()) wave.radar.repaint(radar_inputs(), *wave.blit);  // seg11:0x33cc
@@ -705,12 +694,13 @@ void bind_sprite_links() {
 void bind_placement() {
     wave_drawing().radar.set_scroll_pos = [](int pos) { set_scroll_pos(pos); };
     world::set_zoom_source([] { return wave_drawing().radar.zoom; });
-    // The image table DGROUP:0x39e8 for the briefing's phase 11 (world.h slot_image): the image
-    // behind slot n on the blitter, the ships' sheets 0x28 + i among them [BYTES
-    // seg17:0x2109-0x211a].
+    // The image table DGROUP:0x39e8 for the briefing's phase 11 and the HUD's cells (world.h slot_image,
+    // hud/target.h lend_cell_images): the image behind slot n on the blitter, the ships' sheets 0x28 + i
+    // among them [BYTES seg17:0x2109-0x211a].
     world::set_slot_images(world::current(), [](int slot) -> std::shared_ptr<gfx::Surface> {
         WaveDrawing& wave = wave_drawing();
         if (!wave.blit || slot < 0 || slot >= world::kImageSlots) return nullptr;
+        if (slot == world::kIconStripSlot) strip_dc();  // the briefing's new strip, where nothing has bound it yet
         const world::DcId dc = wave.images[static_cast<std::size_t>(slot)];
         return dc == world::kDcNone ? nullptr : wave.blit->image(dc);
     });
@@ -720,6 +710,9 @@ void bind_placement() {
     // Nothing rebuilds them at the wave start, so phase 11's flame pastes stay in the sheet [BYTES
     // seg9:0x60bc] (s2-briefing.md, "Flame pastes").
     world::on_briefing_placement([](world::World& wd) {
+        // DGROUP:0x9146: no record of the last wave is in sight before the first frame's visibility pass
+        // [BYTES seg9:0x5ddf].
+        wave_drawing().visible.count = 0;
         refresh_player_design();
         // seg14:0x11a8 for the player when the placement ran the player-only
         // set-up; seg14:0x0(-1) on the RosterHost built every ship's sheet.
@@ -764,8 +757,7 @@ void bind_shift_drawing() {
 
 void bind_wave_start() {
     // seg9:0x60bc's tail: seg11:0x3cc2(player), whose full repaint seeds rand() [BYTES
-    // seg9:0x6320 seg11:0x3e48 seg11:0xb22]. DGROUP:0x8f64 = (seg13:0x65f2(0) != 0) after it is
-    // [OPEN]: the port leaves the repaint flag as it is.
+    // seg9:0x64ba seg11:0x3e48 seg11:0xb22].
     world::on_wave_start([](world::World& wd) {
         refresh_player_design();  // the design words the panels read
         clear_entries(wave_drawing().entries);  // [DESIGN] (world/entry_effect.h)
@@ -774,13 +766,15 @@ void bind_wave_start() {
         // seg9:0x695e-0x6963: seg11:0xae94 and seg11:0x2f8c (the weapon picture), only when the
         // placement saw DGROUP:0x91f8 = 1 or DGROUP:0x92e4 != 0 (World::picture_due) [BYTES
         // seg9:0x6951-0x695c]; seg11:0xae94 as core.md "The ship
-        // between waves", Weapon picture, reads it [BYTES seg11:0xae9e-0xaec0].
-        if (wd.picture_due) {
+        // between waves", Weapon picture, reads it, by the DGROUP:0x92e4 of the placement, which
+        // has cleared the word since [BYTES seg11:0xae9e-0xaec0 seg9:0x698f].
+        if (wd.picture_due != world::PictureDue::kNone) {
             // seg11:0xae94: unless DGROUP:0x92e4 != 0, slot 1 when byte +0xcb > 1, else 0
             // (hud/weapons.h wave_start_slot).
             if (wd.player >= 0 && wd.player < world::kShipCount) {
                 world::ShipRecord& r = wd.ship(wd.player);
-                r.weapon_slot = static_cast<std::int16_t>(wave_start_slot(r.weapon_slot, r.slots, wd.restored));
+                r.weapon_slot = static_cast<std::int16_t>(wave_start_slot(
+                    r.weapon_slot, r.slots, wd.picture_due == world::PictureDue::kRestored ? 1 : 0));
             }
             weapon_picture_refresh();
         }
@@ -795,7 +789,7 @@ void bind_wave_start() {
         // seg13:0x66d4] (hud/watch.h watch_windows).
         Hud* h = hud();
         const bool repainted = h && h->lamp_repaint(wd.player);
-        if (repainted) g.hud_dirty = watch_windows(0) != 0;
+        if (repainted) g.repaint_flag.set(watch_windows(0) != 0);
         app::log(std::string("hud: seg11:0x3cc2 at the wave start: ") +
                  (h ? (repainted ? "repaint, seg13:0x65f2(0)" : "DGROUP:0x951a set") : "no HUD"));
     });

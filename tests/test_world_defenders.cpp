@@ -232,32 +232,53 @@ TEST_CASE("defenders: no launch for a gone icon, in Demon's Gate or after F9") {
 TEST_CASE("defenders: the placement's rewrite past the block launches nothing there") {
     // The load sized pool 2 for one unit; the rewrite raised DGROUP:0x92f0 to 16 (defenders.md
     // 1.2): records 8 ... 15 lie outside the block [DESIGN ADR 0016 decision 2].
-    Wave v(1, 1);
+    int icons = 1;
+    SUBCASE("one icon") { icons = 1; }
+    SUBCASE("two icons") { icons = 2; }
+    Wave v(icons, 1);
     v.w.pools.set_allocated(kPoolDefenders, 16);
     launch_defenders(v.c);
-    CHECK(v.o(0).state == 0);
-    CHECK(v.in_use() == 1);
+    for (int i = 0; i < icons; ++i) CHECK(v.o(i).state == 0);
+    CHECK(v.in_use() == icons);
     launch_defenders(v.c);
-    CHECK(v.in_use() == 1);
+    CHECK(v.in_use() == icons);
     CHECK(v.w.pools.records(kPoolDefenders) == 8);
-    CHECK(v.h.sounds.size() == 1);
+    CHECK(v.h.sounds.size() == static_cast<std::size_t>(icons));
+    // The recount goes by the records there are: record 7 in play, then none.
+    v.o(7).state = 0;
+    launch_defenders(v.c);
+    CHECK(v.in_use() == 8);
+    for (int k = 0; k < 8; ++k) v.o(k).state = 1;
+    v.w.pools.rec(kPoolIcons, 0).state = v.w.pools.rec(kPoolIcons, 1).state = 1;  // no icon launches
+    launch_defenders(v.c);
+    CHECK(v.in_use() == 0);
 }
 
 TEST_CASE("defenders: a wave loaded without defenders gets none from the placement's rewrite") {
-    // The load made no unit, and the rewrite raised DGROUP:0x92f0 to 8 (defenders.md 1.2). The block has
-    // its least size, one record that no template fills: zeroed, or left from the wave before [BYTES
+    // The load made no unit, and the rewrite raised DGROUP:0x92f0 (defenders.md 1.2). The block has its
+    // least size, one record that no template fills: zeroed, or left from the wave before [BYTES
     // seg9:0x2600-0x2619].
-    Wave v(3, 0);
-    REQUIRE(v.w.pools.records(kPoolDefenders) == 1);
-    v.w.pools.set_allocated(kPoolDefenders, 8);
-    SUBCASE("a zeroed record, which looks like one in play") { REQUIRE(v.o(0).state == 0); }
-    SUBCASE("a record of the wave before, not in play") { v.o(0).state = 1; }
-    const std::int16_t state = v.o(0).state;
-    for (int n = 0; n < 2; ++n) {
-        launch_defenders(v.c);
-        CHECK(v.in_use() == 0);
-        CHECK(v.o(0).state == state);
-        CHECK(v.h.sounds.empty());
+    int icons = 1, raised = 8;
+    SUBCASE("one icon, one unit") {}
+    SUBCASE("two icons, one unit") { icons = 2; }
+    SUBCASE("one icon, two units") { raised = 16; }
+    SUBCASE("three icons, one unit") { icons = 3; }
+    for (const std::int16_t state : {std::int16_t{0}, std::int16_t{1}}) {
+        CAPTURE(state);  // 0: as one in play; 1: of the wave before, not in play, so launchable
+        Wave v(icons, 0);
+        REQUIRE(v.w.pools.records(kPoolDefenders) == 1);
+        v.o(0).state = state;
+        v.o(0).damage = 77;
+        v.t.at(0).state = 15;
+        v.w.pools.set_allocated(kPoolDefenders, static_cast<std::int16_t>(raised));
+        for (int n = 0; n < 2; ++n) {
+            launch_defenders(v.c);
+            CHECK(v.in_use() == 0);
+            CHECK(v.o(0).state == state);
+            CHECK(v.o(0).damage == 77);
+            CHECK(v.t.at(0).state == 15);
+            CHECK(v.h.sounds.empty());
+        }
     }
 }
 

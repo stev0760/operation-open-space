@@ -331,6 +331,22 @@ void make_virus_cells() {
     if (wave_ready()) world::build_virus_cells(*wave.blit, wave.images, enhance_word(), world::current().size);
 }
 
+// Each seg10:0x5c42 makes the headings again [BYTES seg10:0x5c80 seg10:0x7041-0x7051].
+bool flame_headings_now(int size_level, gfx::FlameHeadings& out) {
+    if (!g.store || !g.gfx) return false;
+    try {
+        out = gfx::flame_headings(
+            gfx::rescaled_flame_bitmap(
+                gfx::flame_bitmap_for(g.store->sprite(gfx::kFlameGraphic), g.gfx->palettes(), g.gfx->palette()),
+                size_level),
+            gfx::flame_cell(size_level));
+        return out.ok();
+    } catch (const std::exception& x) {
+        app::log_caught(std::string("hud: the ships' flame headings: ") + x.what());
+        return false;
+    }
+}
+
 void load_wave_resources() {
     if (!wave_ready()) return;
     WaveDrawing& wave = wave_drawing();

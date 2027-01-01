@@ -31,6 +31,7 @@ public:
     std::vector<int> sounds, todos;
     std::map<int, int> words;  // ship word +off of the sender 1, by offset
     std::string taunt_text;
+    int rand() override { return 0; }
     std::string lang(int id) override {
         auto it = kStrings.find(id);
         return it == kStrings.end() ? std::string() : it->second;

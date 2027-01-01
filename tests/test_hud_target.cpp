@@ -1,16 +1,23 @@
 // The target display's texts, picture and next target (src/hud/target.h): seg3:0x1542's "Icon N"
 // and seg3:0xf4's suffix, seg13:0x2206's cone, contact and nearest rules, seg13:0x5a6a /
 // seg13:0x5c22 for pool 0, and seg13:0x58dc through Info::target_picture.
+#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <memory>
 
 #include "doctest.h"
+#include "gfx/surface.h"
 #include "hud/hud.h"
 #include "hud/info.h"
 #include "hud/target.h"
 #include "hud_fakes.h"
 #include "shell/geometry.h"
+#include "world/defenders.h"
+#include "world/effects.h"
+#include "world/hazard_blocks.h"
+#include "world/icon_mover.h"
+#include "world/world.h"
 
 using namespace is::hud;
 using hudtest::Call;
@@ -434,4 +441,274 @@ TEST_CASE("hud target: seg13:0x5c22's ship pool, slot +0x50 + 0x28 and the cloak
     in.flag = 0;
     p = plan_cell(in, glint);
     CHECK(!p.picture);
+}
+
+TEST_CASE("hud target: the objects without a glint [BYTES seg13:0x5ad8-0x5b14]") {
+    // The third unflagged call of an object that has one.
+    const auto glints = [](const CellInputs& in) {
+        int count = 2;
+        return plan_cell(in, count).glint;
+    };
+    CellInputs in;
+    in.pool = in.ship_pool;
+    in.ship_anim = 1;
+    CHECK(glints(in));
+    in.ship_anim = 0;  // INI ShipAnim 0: no ship's cell
+    CHECK_FALSE(glints(in));
+    in.pool = 0;  // and every other pool's as before
+    CHECK(glints(in));
+    in.obj.state = 1;  // a dead object
+    CHECK_FALSE(glints(in));
+    in.obj.state = 0;
+    in.pool = 2;  // a defender
+    CHECK_FALSE(glints(in));
+    in.pool = 9;
+    CHECK(glints(in));
+}
+
+TEST_CASE("hud target: a scale shifts by its low five bits [BYTES seg13:0x5ab0-0x5ad3 seg13:0x60ba-0x60e1]") {
+    // INI VScale and SScale come without a bound; the processor takes cl & 0x1f.
+    CellInputs in;
+    in.x = 3;
+    in.y = 50;
+    in.flag = 1;
+    in.obj.extent = 256;
+    in.obj.size = 32;
+    in.obj.gap = 6;
+    const auto plan = [&in](int pool, int scale) {
+        in.pool = pool;
+        in.scale = scale;
+        int count = 0;
+        return plan_cell(in, count);
+    };
+    const int gate_kind = 1;
+    for (const int pool : {0, 7, 8, 9, 14, 12}) {
+        CAPTURE(pool);
+        in.kind = pool == 12 ? gate_kind : 0;
+        const CellPlan half = plan(pool, 1);
+        CHECK(half.clear_size == 22);
+        for (const int scale : {33, -31, 0x101}) {
+            CAPTURE(scale);
+            const CellPlan p = plan(pool, scale);
+            CHECK(p.clear_x == half.clear_x);
+            CHECK(p.clear_y == half.clear_y);
+            CHECK(p.clear_size == half.clear_size);
+            CHECK(p.dx == half.dx);
+            CHECK(p.dy == half.dy);
+            CHECK(p.dw == half.dw);
+            CHECK(p.dh == half.dh);
+        }
+        CHECK(plan(pool, 32).clear_size == 45);  // cl & 0x1f = 0
+        CHECK(plan(pool, -1).clear_size == 0);   // a shift by 31
+    }
+}
+
+namespace {
+
+// A World with an icon that moves, a ship, a defender, a gun hazard and the logo's pool, each with words of
+// its own.
+struct CellWorld {
+    is::world::World w;
+    CellView view;
+    CellWorld() {
+        using namespace is::world;
+        w.pools.resize(kPoolIcons, 8);
+        w.pools.resize(kPoolFragments, 6);
+        w.pools.resize(kPoolDefenders, 8);
+        w.pools.resize(kPool7, 1);
+        w.pools.resize(kPoolGatePosts, 4);
+        w.pools.resize(kPool9, 1);
+        w.pools.resize(kPoolShips, 3);
+        w.detail = 2;
+        view.shake = 5;
+        view.shake_x = -9;
+        view.shake_y = 12;
+        view.ship_anim = 1;
+    }
+    is::world::ObjectRecord& moving(int pool, int rec) {
+        is::world::ObjectRecord& o = w.pools.rec(pool, rec);
+        o.vx = 40;
+        o.vy = -7;
+        o.state = 0;
+        o.extent = 256;
+        o.size = 32;
+        o.gap = 6;
+        o.src_y = 44;
+        o.frame = 3;
+        o.race_status = 2;
+        return o;
+    }
+};
+
+}  // namespace
+
+TEST_CASE("hud target: the inputs of an object's cell from the World and the view [BYTES seg13:0x5a6a-0x5c90]") {
+    using namespace is::world;
+    CellWorld c;
+    c.moving(kPoolIcons, 3);
+    IconRecord& icon = c.w.icons[3];
+    icon.effect_countdown = 11;
+    icon.flame_frame = 4;
+    icon.shattered = 1;
+    icon.fragment = {5, 2, 0xff, 200};  // 0xff: none; 200: -56, `cbw`
+    c.w.pools.rec(kPoolFragments, 0).size = 14;
+    c.w.pools.rec(kPoolFragments, 0).gap = 2;
+    c.w.pools.rec(kPoolFragments, 2).state = 1;
+    c.w.pools.rec(kPoolFragments, 5).state = 0;
+    c.w.fragment_icon[2] = 7;
+    c.w.fragment_icon[5] = 3;
+    const auto in = cell_inputs(c.w, c.view, kPoolIcons, 3);
+    REQUIRE(in);
+    CHECK(in->pool == 0);
+    CHECK(in->rec == 3);
+    CHECK(in->kind == 0);
+    CHECK(in->ship_pool == 14);
+    CHECK(in->detail == 2);
+    CHECK(in->obj.extent == 256);
+    CHECK(in->obj.size == 32);
+    CHECK(in->obj.gap == 6);
+    CHECK(in->obj.src_y == 44);
+    CHECK(in->obj.race_status == 2);
+    // The object's velocity and the view's shake, which both move the glint.
+    CHECK(in->motion.vx == 40);
+    CHECK(in->motion.vy == -7);
+    CHECK(in->motion.shake == 5);
+    CHECK(in->motion.shake_x == -9);
+    CHECK(in->motion.shake_y == 12);
+    CHECK(in->icon.effect_countdown == 11);
+    CHECK(in->icon.flame_frame == 4);
+    CHECK(in->icon.shattered == 1);
+    CHECK(in->frag_size == 14);
+    CHECK(in->frag_gap == 2);
+    const int index[4] = {5, 2, -1, -56}, state[4] = {0, 1, 1, 1}, parent[4] = {3, 7, -1, -1};
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(in->frags[i].index == index[i]);
+        CHECK(in->frags[i].state == state[i]);
+        CHECK(in->frags[i].parent == parent[i]);
+    }
+
+    c.moving(kPoolShips, 2);
+    c.w.ship(2).sprite_slot = 6;
+    c.w.ship(2).cloaked = 1;
+    c.view.ship_anim = 0;
+    const auto ship = cell_inputs(c.w, c.view, kPoolShips, 2);
+    REQUIRE(ship);
+    CHECK(ship->ship_slot == 6);
+    CHECK(ship->cloaked == 1);
+    CHECK(ship->obj_frame == 3);
+    CHECK(ship->ship_anim == 0);
+    CHECK(ship->motion.vx == 40);
+
+    c.moving(kPoolDefenders, 7);
+    defender_table(c.w).at(7).state = 15;
+    effect_state(c.w).colour_offset = 4;
+    const auto defender = cell_inputs(c.w, c.view, kPoolDefenders, 7);
+    REQUIRE(defender);
+    CHECK(defender->def_state == 15);
+    CHECK(defender->colour_offset == 4);
+    CHECK(defender->obj_frame == 3);
+
+    c.moving(kPoolGatePosts, 2);
+    hazard_entry(c.w, 2).image_slot() = 0x18;
+    const auto hazard = cell_inputs(c.w, c.view, kPoolGatePosts, 2);
+    REQUIRE(hazard);
+    CHECK(hazard->hazard_slot == 0x18);
+
+    c.w.pools.rec(kPool7, 0).src_x = 90;
+    const auto ambulance = cell_inputs(c.w, c.view, kPool7, 0);
+    REQUIRE(ambulance);
+    CHECK(ambulance->pool7_src_x == 90);
+
+    // A record that the pools do not hold has no cell.
+    CHECK_FALSE(cell_inputs(c.w, c.view, kPoolIcons, 8));
+    CHECK_FALSE(cell_inputs(c.w, c.view, kPoolIcons, -1));
+    CHECK_FALSE(cell_inputs(c.w, c.view, -1, 0));
+    CHECK_FALSE(cell_inputs(c.w, c.view, kPoolCount, 0));
+}
+
+TEST_CASE(
+    "hud target: an icon's cell is cut from the strip at the World's Size, slot 13 [BYTES seg13:0x5d5b-0x5d77 "
+    "seg13:0x60c8-0x60e1]") {
+    using namespace is::world;
+    CellWorld c;
+    const int icons = c.w.pools.records(kPoolIcons);
+    REQUIRE(icons == 8);
+    for (const int size : {0, 1, 2}) {
+        CAPTURE(size);
+        // Slot 13 as the briefing entry rescales it, and a slot's number as the width of its image elsewhere.
+        set_slot_images(c.w, [&](int slot) {
+            const int w = slot == kIconStripSlot ? ((38 * icons + 6) << size) >> 1 : slot;
+            const int h = slot == kIconStripSlot ? (44 << size) >> 1 : 1;
+            return std::make_shared<is::gfx::Surface>(is::gfx::Surface::index8(w, h));
+        });
+        ObjectRecord& last = c.w.pools.rec(kPoolIcons, icons - 1);
+        last.size = static_cast<std::int16_t>((32 << size) >> 1);
+        last.gap = last.src_y = static_cast<std::int16_t>((6 << size) >> 1);
+        std::map<Img, std::shared_ptr<is::gfx::Surface>> lent;
+        const auto lend = [&lent](Img source, const std::shared_ptr<is::gfx::Surface>& image) { lent[source] = image; };
+        auto in = cell_inputs(c.w, c.view, kPoolIcons, icons - 1);
+        REQUIRE(in);
+        in->flag = 1;
+        int glint = 0;
+        const CellPlan p = plan_cell(*in, glint);
+        REQUIRE(p.picture);
+        REQUIRE(p.slot == kIconStripSlot);
+        lend_cell_images(c.w, *in, lend);
+        REQUIRE(lent[Img::kIconStrip]);
+        // The last icon's picture ends one gap before the strip's end, so the source is the whole picture.
+        CHECK(p.sx + p.sw + last.gap == lent[Img::kIconStrip]->width());
+        CHECK(p.sy + p.sh + last.gap == lent[Img::kIconStrip]->height());
+        CHECK(lent[Img::kIconOwn]->width() == kIconOwnSlot + icons - 1);
+    }
+}
+
+TEST_CASE("hud target: the images lent for the cells of the other pools, by their slots") {
+    using namespace is::world;
+    CellWorld c;
+    set_slot_images(c.w, [](int slot) { return std::make_shared<is::gfx::Surface>(is::gfx::Surface::index8(slot + 1, 1)); });
+    const auto lent = [&c](int pool, int rec) {
+        std::map<Img, int> slots;
+        const auto in = cell_inputs(c.w, c.view, pool, rec);
+        REQUIRE(in);
+        lend_cell_images(c.w, *in, [&slots](Img source, const std::shared_ptr<is::gfx::Surface>& image) {
+            REQUIRE(image);
+            slots[source] = image->width() - 1;
+        });
+        return slots;
+    };
+    using Slots = std::map<Img, int>;
+    c.w.ship(2).sprite_slot = 6;
+    hazard_entry(c.w, 2).image_slot() = 0x18;
+    CHECK(lent(kPoolShips, 2) == Slots{{Img::kShipSprite, 0x2e}});
+    CHECK(lent(kPoolGatePosts, 2) == Slots{{Img::kHazardSheet, 0x18}});
+    CHECK(lent(kPoolDefenders, 7) == Slots{{Img::kDefSheet, 0}});
+    CHECK(lent(kPool7, 0) == Slots{{Img::kLogoStrip, 5}});
+    CHECK(lent(kPool9, 0) == Slots{{Img::kVirusCells, 0x16}});
+    // Every image that is lent is taken back after the picture.
+    for (const Img source : {Img::kIconStrip, Img::kIconOwn, Img::kShipSprite, Img::kHazardSheet, Img::kDefSheet,
+                             Img::kLogoStrip, Img::kVirusCells})
+        CHECK(std::find(kLentImages.begin(), kLentImages.end(), source) != kLentImages.end());
+}
+
+TEST_CASE("hud target: a row of the icon column, its cell and its mark [BYTES seg7:0x6525-0x652c seg7:0x6454-0x645f]") {
+    CellWorld c;
+    c.moving(is::world::kPoolIcons, 2);
+    const auto row = icon_row(c.w, c.view, 2, 0, 33);
+    REQUIRE(row);
+    CHECK(row->in.x == 0);
+    CHECK(row->in.y == 96);  // 46 * 2 + 4
+    CHECK(row->in.rec == 2);
+    CHECK(row->in.flag == 0);
+    CHECK(row->in.scale == 33);
+    CHECK(row->in.motion.vx == 40);
+    CHECK(row->in.motion.shake == 5);
+    // The glint goes by the mark and not by the cell's place.
+    CHECK(row->glint.ox == 2);
+    CHECK(row->glint.oy == 94);
+    CHECK(row->glint.scale == 33);
+    CHECK_FALSE(icon_row(c.w, c.view, -1, 0, 0));
+    CHECK_FALSE(icon_row(c.w, c.view, 8, 0, 0));
+    c.w.pools.resize(is::world::kPoolIcons, 2);
+    CHECK_FALSE(icon_row(c.w, c.view, 2, 0, 0));
 }

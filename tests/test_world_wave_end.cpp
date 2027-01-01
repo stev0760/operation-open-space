@@ -208,15 +208,15 @@ TEST_CASE("seg7:0x181e: a vanishing ship with word +0x2e = 2 keeps its buffer an
 }
 
 TEST_CASE("seg7:0x1847: the player's vanished target is a whole notice of the command line in Command mode [BYTES seg7:0x1847-0x1890 seg10:0xa365]") {
-    const auto after_vanish = [](PlayMode mode, std::int16_t goal_act) {
+    const auto after_vanish = [](PlayMode mode, std::int16_t goal_act, std::int16_t goal_pool = kPoolShips, std::int16_t goal_rec = 1) {
         GateFixture f;
         f.w.pools.resize(kPoolShips, 2);
         f.w.pools.set_in_use(kPoolShips, 2);
         f.w.last_ship = 1;
         f.w.play_mode = mode;
         f.w.ships[1].w2e = 2;
-        f.w.ships[0].goal_pool = kPoolShips;
-        f.w.ships[0].goal_rec = 1;
+        f.w.ships[0].goal_pool = goal_pool;
+        f.w.ships[0].goal_rec = goal_rec;
         f.w.ships[0].goal_act = goal_act;
         GateExitCtx c{f.w, 1000, f.host, &f.ec};
         vanish_end(c, kPoolShips, 1);
@@ -224,6 +224,8 @@ TEST_CASE("seg7:0x1847: the player's vanished target is a whole notice of the co
     };
     CHECK(after_vanish(PlayMode::kCommand, 1) == "Trying To Hide Eh? Well I'll Sniff You Out!");
     CHECK(after_vanish(PlayMode::kCommand, 2).empty());
+    CHECK(after_vanish(PlayMode::kCommand, 1, kPoolShips, 2).empty());  // another ship
+    CHECK(after_vanish(PlayMode::kCommand, 1, kPoolIcons, 1).empty());  // an icon of the same number
     CHECK(after_vanish(PlayMode::kAction, 1).empty());
 }
 
@@ -405,6 +407,25 @@ TEST_CASE("seg9:0x2cdb: the wave end writes credit / 10 and resources into the r
     CHECK(f.w.roster[0].resources == 321);
     CHECK(f.w.ships[0].credit.get() == 0x4fff6u);
     CHECK(f.w.player_roster == 0);
+}
+
+TEST_CASE("seg9:0x2e64: the wave end puts out the flame of every ship, with a roster record or without [BYTES seg9:0x2e5c-0x2e78]") {
+    struct FlameHost : EndHost {
+        std::vector<int> out;
+        void flame_off(int ship) override { out.push_back(ship); }
+    } host;
+    EndFixture f;
+    WaveEndCtx c{f.w, f.s, host, nullptr};
+    f.w.last_ship = 2;
+    f.w.roster.resize(1);
+    f.w.ships[1].roster_index = 0;
+    f.w.ships[2].roster_index = -1;
+    wave_into_directory(c);
+    CHECK(host.out == std::vector<int>{0, 1, 2});
+    host.out.clear();
+    f.w.wave = 0;  // the load's call
+    wave_into_directory(c);
+    CHECK(host.out.empty());
 }
 
 TEST_CASE("seg9:0x2b5d: the wave end writes the damaged ship into the roster [ORACLE core-0001 core-0003]") {

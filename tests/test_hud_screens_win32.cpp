@@ -143,6 +143,7 @@ class Dispatch : public MessageHost {
 public:
     Setup* s = nullptr;
     std::string pilot() const override { return "Your Name"; }
+    int rand() override { return 0; }
     std::string lang(int id) override { return s->lang(id); }
     std::string name(int pool, int) override { return pool == 7 ? cut_name_code(s->lang(347)) : std::string(); }
 };

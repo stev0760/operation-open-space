@@ -15,6 +15,7 @@
 
 #include "assets/asset_store.h"
 #include "base/calendar.h"
+#include "base/closing_door.h"
 #include "base/doors.h"
 #include "gfx/gfx.h"
 #include "platform/handles_win32.h"
@@ -25,6 +26,7 @@
 #include "shell/frame_scheduler.h"
 #include "shell/game_state.h"
 #include "shell/geometry.h"
+#include "shell/repaint_flag.h"
 #include "shell/rng.h"
 #include "shell/window_keys.h"
 
@@ -111,6 +113,9 @@ struct WatchToggle {
     std::function<void()> destroy;
 };
 
+// A box or dialog that stood on `owner` has closed (wndproc.cpp).
+void modal_closed(const void* owner);
+
 class DebugRun;    // app/debug_run.h
 struct IntroPart;  // main.cpp: state 0's host, canvas and logic
 
@@ -125,7 +130,9 @@ struct App {
     // The doors to the system (ADR 0018): `doors` is what the program asks for the time, the date,
     // a held key or an answer, `system` what a player's run puts there.
     SystemDoors system;
-    Doors doors{&system.clock, &system.calendar, &system.input, &system.dialogs};
+    // Every box and dialog goes through it, to the system's door or the script's.
+    ClosingDoor closing_door{system.dialogs, modal_closed};
+    Doors doors{&system.clock, &system.calendar, &system.input, &closing_door};
     // The debug mode (ADR 0018), reached from the command line alone: the run of a script, whose doors
     // stand in `doors` then, and the state log. Both are null in a player's run without a switch. They
     // are declared before all that asks the doors, so that they go after it.
@@ -138,10 +145,10 @@ struct App {
     // the handle with get() [DESIGN].
     //
     // DGROUP:0x90fa, menu 101 (or 102). While it is attached to the main window (CreateWindowExW,
-    // SetMenu) the window holds it too: every reset() detaches it first (SetMenu(main, nullptr)),
-    // or DestroyWindow would destroy it a second time. The one end without a detach is this
-    // object's own after an exception left the message loop: the window is still up and no
-    // DestroyWindow follows, so the menu is destroyed once.
+    // SetMenu) the window holds it too: whoever destroys it has put another into the window or
+    // taken it out (SetMenu) first, or DestroyWindow would destroy it a second time. The one end
+    // without either is this object's own after an exception left the message loop: the window is
+    // still up and no DestroyWindow follows, so the menu is destroyed once.
     platform::UniqueMenu menu;
     HMENU sys_menu = nullptr;       // DGROUP:0x14, set by the first SC_RESTORE: the window's own
                                     // system menu (GetSystemMenu), borrowed, never destroyed here
@@ -192,7 +199,7 @@ struct App {
     bool frame_running = false;  // DGROUP:0x968c
     bool torn_down = false;      // DGROUP:0x49e
     bool focus_own = false;      // DGROUP:0x8e5c: which focus-watch command ran last
-    bool hud_dirty = false;      // DGROUP:0x8f64
+    shell::RepaintFlag repaint_flag;  // DGROUP:0x8f64
     bool relayout = false;       // DGROUP:0x1038: the next wave pass runs seg2:0xba4 (relayout_if_due)
     Tick start_tick = 0;         // DGROUP:0x1d3c
     POINT start_cursor{};        // DGROUP:0x1d48
@@ -297,6 +304,9 @@ void log_caught_once(const std::string& what);
 // seg2:0x16a2: the menu bar of the mode, MENU 102 with the Strategy popup while DGROUP:0x9134 is not
 // 0, else MENU 101, attached while INI Menu is set [BYTES seg2:0x16a2-0x170c].
 void reload_menu();
+// The part of `area` that shows the world in the wave, by the World's view shift DGROUP:0x9150 (world/view.h
+// view_span, view_margin), as the clip rectangle wants it (shell::clip_rect) [DESIGN ADR 0006 decision 6].
+shell::Box wave_view(const shell::PlayArea& area);
 // The play area DGROUP:0x90ea, 0x10, 0x90ec, 0x8e5a and the clip rectangle DGROUP:0x1d30, 0x12 in
 // force, with the copies the sound and the World keep of them.
 void use_play_area(const shell::PlayArea& area, const shell::Clip& clip);
@@ -306,6 +316,9 @@ void relayout();
 // seg7:0x793: the wave pass's call of it while DGROUP:0x1038 is set, before the shift step
 // seg7:0x7d5 [BYTES seg7:0x793-0x79a].
 void relayout_if_due();
+// relayout after a change of the Size, where the view has another size now (src/world/frame_host_win32.cpp
+// change_size); false: it has not [DESIGN ADR 0006 decision 6].
+bool relayout_if_view_changed();
 // The state hooks of shell::GameState: state 0 is the intro of src/intro.
 void install_state_hooks();
 // The program's intro, IntroPart::intro (main.cpp): made by install_state_hooks, null before it and

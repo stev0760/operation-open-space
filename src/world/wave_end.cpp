@@ -49,7 +49,7 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
             w.wave_end_due = 0;  // [BYTES seg7:0x6a0]
             return DeadlineResult::kEndPass;  // jmp seg7:0x1192 [BYTES seg7:0x6a9]
         }
-        // The demo [BYTES seg7:0x634-0x69a] [OPEN: the demo is not ported].
+        // DGROUP:0x95bc = 0: the demo, or a virus has the player's ship [BYTES seg7:0x634-0x6a0].
         if (w.dir().byte(nav::kDirState) == 2 && w.demo_pilot_done != 0) c.host.delete_demo_game();  // [BYTES seg7:0x64d]
         if (w.hall_of_justice != 0) {
             // State 8 with DGROUP:0x929c = 0 and the state-8 frame. DGROUP:0x1e80 stays set, so the
@@ -61,7 +61,9 @@ DeadlineResult wave_deadlines(WaveEndCtx& c) {
         if (c.setup) wave0_followups(w, *c.setup);  // seg9:0x2828's head [BYTES seg7:0x66a]
         wave_into_directory(c);
         if (ship_ok(w.player) && w.ships[static_cast<std::size_t>(w.player)].alive != 0 && w.demo_restore == 0)
-            c.host.save_lastgame();  // seg6:0x885c(0, 0) [BYTES seg7:0x687] [DESIGN ADR 0014]
+            // seg6:0x885c(0, 0): demogame.sav, by the live DGROUP:0x95bc [BYTES seg7:0x687 seg6:0x8973]
+            // [DESIGN ADR 0014].
+            c.host.save_lastgame();
         s.enter_game_over();          // seg9:0xd6c [BYTES seg7:0x68f]
         s.request(shell::kIntro);     // DGROUP:0x13de = 1, DGROUP:0x968e = 0 [BYTES seg7:0x694 seg7:0x69a]
         w.wave_end_due = 0;

@@ -333,3 +333,104 @@ TEST_CASE("hud repaint: the children follow the layout") {
     hud.repaint();
     CHECK(kids.race);
 }
+
+TEST_CASE("hud layout: the border grows by whole columns") {
+    // 1920 x 1080 at Size 0: two columns more at each side. The original's tiles come first, as without them.
+    TileCounter c;
+    const std::vector<Tile> plain = border_tiles(1920, 995, c);
+    REQUIRE(plain.size() == 35u + 17u + 17u);
+    const std::vector<Tile> t = border_tiles(1920, 995, c, BorderGrowth{2, 0, 0});
+    REQUIRE(t.size() == plain.size() + 4u * 17u);
+    CHECK(std::equal(plain.begin(), plain.end(), t.begin()));
+    const int seq[7] = {1, 2, 1, 0, 2, 1, 0};
+    for (std::size_t i = 0; i < t.size(); ++i) CHECK(t[i].t == seq[i % 7]);
+    // Each beside the one before it, the left ones at 58k - 26, the right ones their mirror image.
+    CHECK(t[69] == Tile{32, 58, 58, 58, t[69].t});
+    CHECK(t[69 + 16] == Tile{32, 986, 58, 9, t[69 + 16].t});  // 995 = 17 * 58 + 9
+    CHECK(t[69 + 17] == Tile{1920 - 32 - 58, 58, 58, 58, t[69 + 17].t});
+    CHECK(t[69 + 34] == Tile{90, 58, 58, 58, t[69 + 34].t});
+    CHECK(t[69 + 51] == Tile{1920 - 90 - 58, 58, 58, 58, t[69 + 51].t});
+    const std::vector<Band> b = bevel_bands(1920, 995, BorderGrowth{2, 0, 0});
+    REQUIRE(b.size() == 40u);
+    CHECK(b[29].x + b[29].w == 168);
+    CHECK(b[39].x == 1752);
+    CHECK(b[9].y + b[9].h == 78);
+    CHECK(b[19].y == 975);
+}
+
+TEST_CASE("hud layout: the border grows by whole rows on the columns' grid") {
+    // 1080 x 1920: a row more above and two below, where the bevel then ends 37 rows into a tile of the grid.
+    TileCounter c;
+    const std::vector<Tile> plain = border_tiles(1080, 1835, c);
+    const std::vector<Tile> t = border_tiles(1080, 1835, c, BorderGrowth{0, 1, 2});
+    REQUIRE(t.size() == plain.size() + 4u * 17u);
+    CHECK(std::equal(plain.begin(), plain.end(), t.begin()));
+    const std::size_t n = plain.size();
+    CHECK(t[n] == Tile{47, 58, 58, 58, t[n].t});
+    CHECK(t[n + 16] == Tile{47 + 16 * 58, 58, 58, 58, t[n + 16].t});  // up to the right column at 1033
+    CHECK(t[n + 17] == Tile{47, 1719, 58, 21, t[n + 17].t, 37});
+    CHECK(t[n + 34] == Tile{47, 1740, 58, 58, t[n + 34].t});
+    CHECK(t[n + 51] == Tile{47, 1798, 58, 37, t[n + 51].t});
+    const std::vector<Band> b = bevel_bands(1080, 1835, BorderGrowth{0, 1, 2});
+    CHECK(b[9].y + b[9].h == 136);
+    CHECK(b[19].y == 1699);
+    CHECK(b[29].x + b[29].w == 67);
+    CHECK(b[39].x == 1013);
+}
+
+TEST_CASE("hud layout: the border covers the play area round the play rectangle and nothing of it") {
+    struct Case {
+        int w = 0, h = 0;
+        Box view;
+    };
+    for (const Case& k : {Case{1024, 768, {0, 0, 1024, 683}}, Case{1920, 1080, {160, 0, 1600, 995}},
+                          Case{2560, 1080, {480, 0, 1600, 995}}, Case{1707, 720, {53, 0, 1600, 635}},
+                          Case{1080, 1920, {0, 117, 1080, 1600}}, Case{2101, 1803, {250, 59, 1600, 1600}}}) {
+        CAPTURE(k.w);
+        const PlayArea a = play_area_from_size(static_cast<std::uint16_t>(k.w), static_cast<std::uint16_t>(k.h), k.w, k.h);
+        const Rect play = clip_rect(a, true, false, k.view).play;
+        std::vector<bool> covered(static_cast<std::size_t>(a.w * a.play_h), false);
+        int inside = 0;  // of the play rectangle
+        const auto cover = [&](int x, int y, int w, int h) {
+            for (int r = std::max(y, 0); r < std::min(y + h, a.play_h); ++r)
+                for (int q = std::max(x, 0); q < std::min(x + w, a.w); ++q) {
+                    covered[static_cast<std::size_t>(r * a.w + q)] = true;
+                    if (q >= play.left && q < play.right && r >= play.top && r < play.bottom) ++inside;
+                }
+        };
+        TileCounter c;
+        const BorderGrowth growth = border_growth(a, k.view);
+        for (const Tile& t : border_tiles(a.w, a.hud_top, c, growth)) {
+            cover(t.x, t.y, t.w, t.h);
+            CHECK(t.src_y + t.h <= kBorderTile);
+        }
+        for (const Band& b : bevel_bands(a.w, a.hud_top, growth)) cover(b.x, b.y, b.w, b.h);
+        CHECK(inside == 0);
+        const int bare = static_cast<int>(std::count(covered.begin(), covered.end(), false));
+        CHECK(bare == play.width() * play.height());
+        CHECK(play.left >= k.view.x);
+        CHECK(play.right <= k.view.x + k.view.cx);
+        CHECK(play.top >= k.view.y);
+        CHECK(play.bottom <= k.view.y + k.view.cy);
+    }
+}
+
+TEST_CASE("hud repaint: the border grows with the view of the host") {
+    struct CutHost final : FakeHost {
+        Box view() const override { return {160, 0, 1600, 995}; }
+    };
+    const auto tiles = [](FakeHost& h) {
+        h.area_ = play_area_from_size(1920, 1080, 1920, 1080);
+        RecordingCanvas cv;
+        Hud hud(cv, h);
+        hud.loaded();
+        cv.calls.clear();
+        hud.repaint();
+        return std::count_if(cv.calls.begin(), cv.calls.end(),
+                             [](const Call& c) { return c.op == Call::kBlt && c.src == Img::kTiles; });
+    };
+    FakeHost whole;
+    CHECK(tiles(whole) == 69);
+    CutHost cut;
+    CHECK(tiles(cut) == 69 + 68);
+}

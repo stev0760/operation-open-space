@@ -455,7 +455,10 @@ std::optional<int> begin_debug_run(const shell::OptionsResult& line) {
         return no_run(debug::Outcome::kBadScript, where + read.reason);
     }
     g.debug_run = std::make_unique<DebugRun>(std::move(*read.script), line.options);
+    // The script's answers come through the door that every box and dialog passes, as the system's do.
     g.doors = g.debug_run->doors();
+    g.closing_door.lead_to(*g.doors.dialogs);
+    g.doors.dialogs = &g.closing_door;
     g.sound->play_by_clock();
     if (g.debug_run->header().seed) g.rng.force_seed(*g.debug_run->header().seed);
     g.trial_day = g.debug_run->header().trial_day;

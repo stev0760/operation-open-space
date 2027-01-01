@@ -29,6 +29,8 @@
 #include "intro/intro.h"
 #include "nav/nav_win32.h"
 #include "shell/command_table.h"
+#include "shell/input_gate.h"
+#include "shell/repaint_flag.h"
 #include "shell/rng.h"
 #include "world/flight_hooks.h"  // the wave's key latch (flight)
 #include "world/hooks.h"
@@ -104,23 +106,14 @@ void add_windowed_bits() {
                  SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-// The paint routine seg2:0x970 [BYTES seg2:0x97a-0x9b7]. It first forces DGROUP:0x8f64 in
-// state 0 while the intro phase DGROUP:0x95b8 is 4 or 5 and in states 6 and 8. Then, while
-// DGROUP:0x8f64 is set, it runs seg11:0xafe: the HUD layout (M3) and the state's repaint; a
-// clear flag is only set, and nothing is drawn. A state that does not draw yet (no repaint
-// hook) shows a black play area, PatBlt BLACKNESS on the surface [DESIGN]; then the surface is
-// presented.
-void paint_routine() {
+// The paint routine seg2:0x970 [BYTES seg2:0x97a-0x9b7]: when DGROUP:0x8f64 says so
+// (shell/repaint_flag.h), seg11:0xafe, the HUD layout (M3) and the state's repaint. A state that does
+// not draw yet (no repaint hook) shows a black play area, PatBlt BLACKNESS on the surface [DESIGN];
+// then the surface is presented. False when the paint is left out.
+bool paint_routine() {
     const int s = g.game.state();
-    if (s == shell::kIntro) {  // [BYTES seg2:0x97a-0x98f]
-        if (const intro::Intro* in = running_intro())
-            if (in->phase() >= 4 && in->phase() < 6) g.hud_dirty = true;
-    }
-    if (s == shell::kAmbulance || s == shell::kJustice) g.hud_dirty = true;  // seg2:0x9a3
-    if (!g.hud_dirty) {  // seg2:0x9b7
-        g.hud_dirty = true;
-        return;
-    }
+    const intro::Intro* const in = running_intro();
+    if (!g.repaint_flag.paint(s, in ? in->phase() : 0)) return false;
     // seg11:0xafe (seg2:0x9b0). TODO M3: it also lays out the HUD children (shell::hud_layout).
     // Its first act in every state is srand(GetCurrentTime()) [BYTES seg11:0xb22-0xb28]: states 1
     // and 7 reach it in the HUD's repaint (src/hud/hud.cpp Hud::repaint, state 1's repaint hook),
@@ -135,6 +128,7 @@ void paint_routine() {
         PatBlt(gfx::surface_dc(*g.gfx), 0, 0, g.area.w, g.area.h, BLACKNESS);
     g.game.repaint();
     gfx::present(*g.gfx, g.main, true);
+    return true;
 }
 
 void write_back_ini();
@@ -367,10 +361,9 @@ void input(UINT msg, WPARAM wparam, LPARAM lparam) {
     // seg2:0x13e5]; 0x99b then takes WM_KEYDOWN's path below into seg11:0x6aa8 and seg11:0x6b64
     // [BYTES seg2:0x345 seg2:0x70e].
     if (msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP) return;
-    // DEMO mode (DGROUP:0x90f8 and DGROUP:0x8e5e) quits on input after 4000 ms; the port has
-    // no DEMO command line [OPEN] (M3, shell.md "DEMO and PLAY"). Otherwise input needs DGROUP:0x1212, DGROUP:0x8f68 and
-    // DGROUP:0x3b94 <= DGROUP:0x1e50; DGROUP:0x3b94 belongs to the wave (M3) and is 0 here.
-    if (!g.calibrated || !g.running) return;
+    // DEMO mode (DGROUP:0x90f8 and DGROUP:0x8e5e) quits on input after 4000 ms, before the gate; the
+    // port has no DEMO command line [OPEN] (M3, shell.md "DEMO and PLAY").
+    if (!shell::input_passes({g.calibrated, g.running, dialogs::session().input_held_until, g.game.now()})) return;
     const shell::Input in{msg, static_cast<std::uint32_t>(wparam), static_cast<std::int32_t>(lparam)};
     if (!g.frame_running) {  // seg2:0x783-0x79d: store it and call GameFrame
         g.game.post_input(in);
@@ -457,6 +450,35 @@ void ask_paint(HWND window) {
     if (g.debug_run) g.debug_run->paints().ask(window);
 }
 
+namespace {
+
+class MainPaintAfterClose final : public shell::PaintAfterClose {
+public:
+    void post_repaint() override { PostMessageW(g.main, kMsgPaint, 0, 0); }
+    bool repaint() override { return paint_routine(); }
+    void present() override { gfx::present(*g.gfx, g.main, true); }
+    void validate() override {
+        ValidateRect(g.main, nullptr);
+        if (g.debug_run) g.debug_run->paints().begin(g.main);
+    }
+};
+
+}  // namespace
+
+// The port has no palette and gets no WM_QUERYNEWPALETTE (ADR 0007 decision 5), so it does the paint's work
+// itself (shell/repaint_flag.h paint_after_close); it does not erase the client first [DESIGN ADR 0013
+// decision 3]. In a wave the repaint seeds rand() there and then.
+void modal_closed(const void* owner) {
+    if (g.main == nullptr) return;
+    shell::WindowAtClose w;
+    w.owner = owner == g.main;
+    w.running = g.timer_seen && !g.torn_down;
+    w.shown = IsWindowVisible(g.main) && !IsIconic(g.main);
+    w.state = g.game.state();
+    MainPaintAfterClose paint;
+    shell::paint_after_close(w, paint);
+}
+
 void child_moved() {
     if (g.debug_run) g.debug_run->paints().ask(g.main);
 }
@@ -537,8 +559,9 @@ void window_sized(HWND hwnd, LPARAM lparam) {
     g.area.hud_top = g.area.h - 85;  // seg2:0xb51, on both paths
     // seg2:0xca4 by the mode of the moment: a virus's and a shift's travel move the clip rectangle
     // too [BYTES seg2:0xd1b-0xd22].
-    use_play_area(g.area, shell::clip_rect(g.area, g.keys.border != 0, world::computer_flies(world::current().play_mode)));
-    if (g.timer_seen) g.hud_dirty = true;  // seg2:0xb61
+    use_play_area(g.area, shell::clip_rect(g.area, g.keys.border != 0, world::computer_flies(world::current().play_mode),
+                                           wave_view(g.area)));
+    if (g.timer_seen) g.repaint_flag.set();  // seg2:0xb61
     if (!g.keys.full) {                    // seg2:0xb67-0xb7c
         g.keys.show_dirty = true;
         g.keys.show = window_rect(hwnd);
@@ -556,8 +579,7 @@ void paint_window(HWND hwnd) {
     // run has the erase before the repaint draws too.
     if (asked && g.debug_run->paints().erases(hwnd)) erase_client(rc);
     if (g.timer_seen && (asked || !g.debug_run)) {
-        const int s = g.game.state();
-        if (s == shell::kWave || s == shell::kHelp)
+        if (shell::paints_at_once(g.game.state()))
             paint_routine();
         else
             PostMessageW(hwnd, kMsgPaint, 0, 0);

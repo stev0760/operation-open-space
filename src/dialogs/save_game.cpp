@@ -139,7 +139,7 @@ Header gather_header(Ctx& c, const std::vector<RosterBytes>& roster, int dir_cou
     h.w93ac = w.w93ac;                                         // +0x166 [BYTES seg6:0x9061]
     h.w94ca = w.w94ca;                                         // +0x168 [BYTES seg6:0x9069]
     h.warrant = lo8(w.warrant);                                // +0x18f [BYTES seg6:0x906e-0x9071]
-    h.w967c = lo8(w.w967c);                                    // +0x18a [BYTES seg6:0x9076-0x9079]
+    h.races_won = lo8(w.races_won);                            // +0x18a [BYTES seg6:0x9076-0x9079]
     h.crimes = w.crimes;                                       // +0x174 [BYTES seg6:0x9086-0x9090]
     h.crimes_served = w.crimes_served;                         // +0x17e [BYTES seg6:0x9095-0x909c]
     h.game_id = c.s.game_id;                                   // +0x00 [BYTES seg6:0x90aa-0x90b7]
@@ -304,7 +304,7 @@ void install(Ctx& c, Parsed& p) {
     w.w93ac = h.w93ac;
     w.w94ca = h.w94ca;
     w.warrant = s8(h.warrant);                    // [BYTES seg6:0x96b2-0x96b8]
-    w.w967c = s8(h.w967c);                        // [BYTES seg6:0x96bb-0x96c1]
+    w.races_won = s8(h.races_won);                // [BYTES seg6:0x96bb-0x96c1]
     w.crimes = h.crimes;                          // [BYTES seg6:0x96c9-0x96e6]
     w.crimes_served = h.crimes_served;
     w.arrest_crime = h.arrest_crime;                             // [BYTES seg6:0x96f7-0x9704]

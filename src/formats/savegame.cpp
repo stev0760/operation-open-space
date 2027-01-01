@@ -110,7 +110,7 @@ std::array<std::uint8_t, kHeaderSize> encode_header(const Header& h) {
     }
     p[0x188] = h.arrest_crime;
     p[0x189] = h.arrest_officer;
-    p[0x18a] = h.w967c;
+    p[0x18a] = h.races_won;
     put_le32(p + 0x18b, h.frames);
     p[0x18f] = h.warrant;
     p[0x190] = h.a1cd_q;
@@ -172,7 +172,7 @@ Header decode_header(const std::uint8_t* p) {
     }
     h.arrest_crime = p[0x188];
     h.arrest_officer = p[0x189];
-    h.w967c = p[0x18a];
+    h.races_won = p[0x18a];
     h.frames = le32(p + 0x18b);
     h.warrant = p[0x18f];
     h.a1cd_q = p[0x190];

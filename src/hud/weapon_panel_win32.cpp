@@ -177,8 +177,7 @@ bool weapon_keys(const shell::GameState& s, const shell::Input& in) {
     const int p = wd.player;
     if (p < 0 || p >= world::kShipCount) return false;
     WeaponKeyState ks;
-    const std::int16_t pstate = wd.pools.records(wd.roles.ships) > p ? wd.ship_object(p).state : std::int16_t{0};
-    ks.gated = wd.ships[static_cast<std::size_t>(p)].lockout.get() > s.now() || pstate != 0;
+    ks.gated = world::player_gate(wd).shut(s.now());
     ks.player_game = wd.player_game;  // DGROUP:0x95bc
     ks.play_mode = wd.play_mode;
     ks.weapon = world::selected_weapon(wd.ship(p));  // the signed byte +0xb8 + slot

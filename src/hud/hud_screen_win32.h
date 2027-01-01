@@ -54,6 +54,7 @@ class AppHost final : public Host {
 public:
     int state() const override;
     shell::PlayArea area() const override;
+    shell::Box view() const override;
     bool border() const override;
     std::uint32_t now() const override;
     std::string lang(int id) override;

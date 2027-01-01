@@ -466,9 +466,14 @@ void briefing_entry() {
     }
     setup_state().loaded = false;
     if (setup_state().icons) setup_state().icons->clear();
+    const std::int16_t restored = w.restored;  // the placement clears it when it is done
     auto h = make_host();
     enter_briefing(w, *h);
     bolt_state(w).pending = 0;  // DGROUP:0x1016 = 0, not DGROUP:0x1036 (lightning.h, O13) [BYTES seg9:0x5ddc]
+    // No object is in the visible list yet, and no entry or vanish effect of the wave before runs on:
+    // their table is emptied at the wave's start.
+    frame_globals().visible_count = 0;          // [BYTES seg9:0x5ddf]
+    frame_globals().entry_effects_running = 0;  // [BYTES seg9:0x5de2]
     // seg9:0x6624's seg14:0x0(-1) builds the sheets (seg16:0x3784 -> seg16:0x3468 ->
     // seg14:0x11a8, only under World::sheet_due and roster.h placement_rebuilds_sheet's tests)
     // and the flame strips (seg10:0x5d3c) inside the briefing entry, before the text [BYTES
@@ -477,8 +482,14 @@ void briefing_entry() {
     if (setup_state().on_placement) setup_state().on_placement(w);
     // seg14:0x0's per-ship tail for the player (player_sheet.h placement_tail) [BYTES seg14:0xd86-0xd94
     // seg14:0xb97-0xba9 seg14:0xc42-0xc54 seg14:0xc84 seg14:0xcdc]; the RosterHost's ship_tail ran
-    // it for every ship inside seg14:0x0(-1).
-    if (!setup_state().roster_placed) placement_tail(w, w.player, setup_state().raw_side, shot_state(w));
+    // it for every ship inside seg14:0x0(-1). It belongs to the placement, so it reads DGROUP:0x92e4 as that saw it.
+    if (!setup_state().roster_placed) {
+        w.restored = restored;
+        placement_tail(w, w.player, setup_state().raw_side, shot_state(w));
+        w.restored = 0;
+    }
+    // The game-start session has a copy of the word, which goes with it [BYTES seg9:0x698f].
+    if (wave_end_links().clear_restored) wave_end_links().clear_restored();
     build_strip(w);
     flush_icon_plans(w);  // seg10:0x506c, seg7:0x233c(0, k, 0) and seg9:0x94ba on the new strip (world/icon_effects.h)
     bind_flight_world(&w);
@@ -492,7 +503,7 @@ void wave_start() {
     start_wave(w, *h);
     setup_state().briefed = false;
     wave_started();  // the latch's taps from the briefing are gone
-    // seg11:0x3cc2(player) and the rest of seg9:0x60bc's tail (src/hud) [BYTES seg9:0x6320].
+    // seg11:0x3cc2(player) and the rest of seg9:0x60bc's tail (src/hud) [BYTES seg9:0x64ba].
     if (setup_state().on_wave_start) setup_state().on_wave_start(w);
 }
 

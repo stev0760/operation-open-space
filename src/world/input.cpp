@@ -1,6 +1,7 @@
 // The wave's input (input.h).
 #include "world/input.h"
 
+#include "base/guard.h"
 #include "world/collide.h"
 #include "world/command_line.h"
 #include "world/pilot.h"
@@ -147,6 +148,18 @@ KeyResult key_up(const World& w, std::uint32_t msg, std::uint16_t key, const Wav
 }
 
 }  // namespace
+
+PlayerGate player_gate(const World& w) {
+    PlayerGate gate;
+    const int p = w.player;
+    if (p < 0 || p >= kShipCount) {
+        base::guard_todo_site("the key gate's player is no ship", "seg11:0x6ca2");
+        return gate;
+    }
+    gate.lockout = w.ships[static_cast<std::size_t>(p)].lockout.get();
+    if (w.pools.records(w.roles.ships) > p) gate.state = w.pools.rec(w.roles.ships, p).state;
+    return gate;
+}
 
 KeyResult key_message(const World& w, std::uint32_t msg, std::uint16_t key, const WaveGlobals& g,
                       std::uint32_t player_lockout, std::int16_t player_state, bool ctrl_down,

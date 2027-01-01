@@ -78,6 +78,7 @@ public:
     int run_modal() override;  // only a DialogDoor calls it, as Dialog's
     HWND create_modeless();  // the tests
     void* open_modeless() override { return create_modeless(); }
+    const void* owner_window() const override { return env_.owner; }
     INT_PTR handle(HWND h, UINT msg, WPARAM w, LPARAM l);
 
     // An exception the dialog procedure caught, into the program's log (the procedure lets none

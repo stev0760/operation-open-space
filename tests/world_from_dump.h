@@ -57,7 +57,7 @@ inline void game_words_from(world::World& w, const hazard_dump::Dump& n) {
     w.w94ca = n.word(0x94ca);
     w.w93ac = n.word(0x93ac);
     w.directory_icons = n.word(0x94a6);
-    w.w967c = n.word(0x967c);
+    w.races_won = n.word(0x967c);
     for (std::size_t i = 0; i < w.teaching_waves.size(); ++i) w.teaching_waves[i] = n.word(0x986 + 2 * static_cast<int>(i));
     for (std::size_t c = 0; c < w.class_seen.size(); ++c) w.class_seen[c] = n.byte(0x1822 + static_cast<int>(c));
     for (std::size_t k = 0; k < 2; ++k) {

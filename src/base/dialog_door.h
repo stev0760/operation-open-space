@@ -37,6 +37,8 @@ public:
     virtual ~ModalDialog() = default;
     // The template's number.
     virtual int dialog_id() const = 0;
+    // The window that it stands on, which the system makes active again when it closes; null for none.
+    virtual const void* owner_window() const = 0;
     // Opens it with the system's own message loop and returns its result. Only a DialogDoor calls it.
     virtual int run_modal() = 0;
     // Opens it without a loop and returns its window, null on failure: a script then sends the

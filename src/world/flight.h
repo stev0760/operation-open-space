@@ -61,8 +61,10 @@ std::int16_t direction16(std::int16_t num, std::int16_t den);
 
 // --- The DGROUP words the flight model and the update loop read and write ---------------------
 // Names follow world.md and globals.md where they give one; the others are named by address.
-// [DESIGN] Until the wave's own globals (world.h) carry them, this struct is their home; the
-// hooks keep one instance per wave.
+// This struct is their home, and the program has one that lives as long as it runs (flight_hooks.h
+// flight_globals). `cycle`, `think_cycle` and `weapon_choice_due` run on across the waves and the games,
+// as in the original: no wave's start sets them back [BYTES seg13:0x18-0x34 seg13:0x3e3 seg13:0x415]
+// [DESIGN].
 // One particle of the OverThruster's burst, DGROUP:0x5b28 + 0x16·(4n + k): ten groups n of four
 // particles k (group stride 0x58) [BYTES seg7:0x3790 seg7:0x383d seg8:0x855-0x897].
 struct BurstEntry {

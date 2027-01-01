@@ -194,8 +194,8 @@ int smart_rows(WatchHost& h, WatchState& ws, Canvas* c, int mode, int i) {
         if (n < static_cast<int>(ws.row.size())) {
             WatchState::Row& w = ws.row[static_cast<std::size_t>(n)];
             w.rec = k;
-            w.x = 2;
-            w.y = 0x2e * n + 2;
+            w.x = cell_row_mark(n).x;
+            w.y = cell_row_mark(n).y;
         }
         ++n;
     }
@@ -207,7 +207,8 @@ int smart_rows(WatchHost& h, WatchState& ws, Canvas* c, int mode, int i) {
     WatchState::Row scratch;  // the mark of a row outside the table
     const auto draw_row = [&](int k, int ship) {
         WatchState::Row& mark = k >= 0 && k < static_cast<int>(ws.row.size()) ? ws.row[static_cast<std::size_t>(k)] : scratch;
-        cell_at(h, *c, 0, 0x2e * k + 4, ship_pool, ship, mode, ws.half, mark.glint, {mark.x, mark.y});
+        const Point place = cell_row_place(k);
+        cell_at(h, *c, place.x, place.y, ship_pool, ship, mode, ws.half, mark.glint, {mark.x, mark.y});
     };
     if (i == -1) {  // seg13:0x6531-0x6577: every row
         for (int k = 0; k < ws.rows && k < static_cast<int>(ws.row.size()); ++k)
@@ -220,7 +221,7 @@ int smart_rows(WatchHost& h, WatchState& ws, Canvas* c, int mode, int i) {
     return 0;
 }
 
-int smart_width(int half) { return 0x32 >> half; }  // [BYTES seg13:0x628d-0x62a6]
+int smart_width(int half) { return 0x32 >> shift_count(half); }  // [BYTES seg13:0x628d-0x62a6]
 int smart_height(int caption, int rows, int half) {
     return half != 0 ? caption + 0x17 * rows + 3 : caption + 0x2e * rows + 6;  // [BYTES seg13:0x62a9-0x62e1]
 }

@@ -876,6 +876,37 @@ TEST_CASE("guns: the dust marks: the reseed's draws, the first FAN moves and dra
     CHECK(blit.calls.empty());
 }
 
+TEST_CASE("guns: a dust mark is reborn in the part of the play area that shows the world") {
+    // 1920 x 995 at Size 0, the ship at x 20000: the world stands in the columns 160 ... 1759.
+    Rig r(1);
+    r.make_gun(0, kFan, 8000, 8000);
+    r.w.dust_mark_count = 5;
+    r.view.play_w = 1920;
+    r.view.play_h = 995;
+    r.view.shift = 4;
+    ViewInputs in;
+    in.player_x = 20000;
+    in.player_y = 12800;
+    recentre(r.view, in);
+    int seen = 0;
+    for (int pass = 0; pass < 100; ++pass) {
+        r.w.no_fan_yet = 1;
+        is::shell::Rng rng = r.rng;
+        for (DustMark& m : r.gw.marks) m.age = 0;
+        r.pass(0);
+        // The first mark takes the first two draws: rand() % 1600 from the view's left edge, rand() % 995.
+        const int column = 160 + rng.rand() % 1600, row = rng.rand() % 995;
+        const DustMark& m = r.gw.marks[0];
+        CHECK(m.x == screen_to_world(r.view, static_cast<std::int16_t>(column), static_cast<std::int16_t>(row), 0).x);
+        for (int k = 0; k < 5; ++k) {
+            const DustMark& mark = r.gw.marks[static_cast<std::size_t>(k)];
+            const ScreenPoint p = world_to_screen(r.view, mark.x, mark.y, 1, 0, 0);
+            if (mark.x >= 0 && p.x >= 160 && p.x < 1760 && p.y >= 0 && p.y < 995) ++seen;
+        }
+    }
+    CHECK(seen == 500);
+}
+
 TEST_CASE("guns: a mark leaving the screen gets age 0; the x wrap is 8·DGROUP:0x5a0 [BYTES seg12:0x5c62-0x5c84 seg12:0x5ed8-0x5ef5]") {
     Rig r(1);
     r.make_gun(0, kFan, 8000, 8000);

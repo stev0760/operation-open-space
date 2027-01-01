@@ -51,6 +51,14 @@ enum Template : std::uint16_t {
 // The results of the exit dialog #244 [BYTES ISPACE.DLL seg10:0x105c seg10:0x1066 seg10:0x1078].
 constexpr int kExitCancel = 0, kExitExit = 1, kExitSave = 0x251;
 
+// Whether seg10:0x82a2 takes a dialog's result as accepted: it then leaves the next paint of the main window
+// out, ends the cheats and reads the INI's Drive again. The exit dialog and the ship body's leave before that
+// with any result, and Registration Benefits has a tail of its own; command 10, which opens no dialog, does
+// not come here [BYTES seg10:0x840c-0x844a].
+constexpr bool takes_accepted_block(int cmd, int result) {
+    return result != 0 && cmd != kCmdExit && cmd != kCmdAmbulance && cmd != kCmdBenefits;
+}
+
 // x5 of commands 1, 4 and 6: 1 when DGROUP:0x920c = 0, 3 when it is 3, else 0
 // [BYTES seg10:0x836c seg10:0x8372]. ISPACE.DLL keeps it in its DGROUP:0x1aa.
 int x5_for_edition(int edition);

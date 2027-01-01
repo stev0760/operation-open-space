@@ -5,11 +5,13 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 
 #include "world/collide.h"
 #include "world/defenders.h"
 #include "world/missile.h"
 #include "world/record_checks.h"
+#include "world/view.h"
 #include "world/world.h"
 
 namespace is::world {
@@ -20,6 +22,7 @@ namespace {
 constexpr int kDgLinkSlots = 0x65cc;  // + 0x20·k; end A, the held object, is its first word
 constexpr int kLinkSlotSize = 0x20;
 constexpr int kLinkEndB = 4;  // of a slot
+constexpr int kDgPlayRect = 0x1d30;  // left, top, right, bottom
 constexpr int kDgPlayMode = 0x9134;
 constexpr int kDgIconsLeft = 0x91fc;
 constexpr int kDgGates = 0x9318;
@@ -138,14 +141,23 @@ std::optional<Breach> pool_roles(const World& w) {
     return word_outside(kDgRockPool, r.rocks, {kPoolRocks, kPoolRocks});
 }
 
+// A ship whose words about a rope may differ from the link slots. A call-in that finds the wave full adds none: with
+// seven ships for the player's own team, and with eight for any (roster_build.cpp add_other_teams leaves out the
+// ninth, which the original writes past the ship table). It then builds the last ship anew, also one in play, and
+// brings it in at a gate with -1 in its words +0x32 and +0x36 and no look at the slots, which is a fault of the
+// original [BYTES seg14:0x6b4-0x6b8 seg14:0x797-0x79b seg14:0xb66-0xb73 seg13:0xb498 seg13:0xb4a7]. A rope that
+// it held or hung on keeps its slot until it breaks or its other end lets go; meanwhile the ship may take another.
+// No ship leaves the count before the next set-up, so it is ship 6 or 7.
+bool may_have_come_again(int pool, int rec) { return pool == kPoolShips && rec >= kShipCount - 2; }
+
 // A link slot is free at both ends or at none, and the holder of a taken one, end B, is a record that
 // holds end A: its words +0x36/+0x38 are end A's pool and record, (10, k) while the hook of slot k
 // flies [BYTES seg11:0x9a34-0x9a63 seg12:0x3703-0x3722]. The stores of -1 come in pairs, the slot's with
 // the holder's: the release, the steal, the miss, the two breaks and the placement [BYTES
 // seg11:0x9cc9-0x9cef seg12:0x363c-0x3644 seg12:0x3749-0x3751 seg12:0x387d-0x3885 seg8:0x2052-0x205a
-// seg9:0x66dd-0x66e1 seg9:0x68e9]; a ship called in, which holds nothing yet, starts with -1 too [BYTES
-// seg13:0xb4a7]. A user that holds something lets go in place of a second throw [BYTES seg11:0x9527], so
-// no two slots have one holder.
+// seg9:0x66dd-0x66e1 seg9:0x68e9]; a ship called in starts with -1 too [BYTES seg13:0xb4a7], which leaves a
+// slot behind when it is the last ship over again (may_have_come_again). A user that holds something lets go in
+// place of a second throw [BYTES seg11:0x9527], so no two slots have one other holder.
 std::optional<Breach> link_slots(const World& w) {
     for (int k = 0; k < kLinkSlots; ++k) {
         const LinkSlot& l = w.links[ix(k)];
@@ -158,7 +170,7 @@ std::optional<Breach> link_slots(const World& w) {
         if (!rec_ok(w.pools, l.pool_b, l.rec_b))
             return breach_at(kPool10, k, dgroup(address + kLinkEndB) + " names the holder " + pair_text(l.pool_b, l.rec_b) + ", which no pool has");
         const ObjectRecord& holder = w.pools.rec(l.pool_b, l.rec_b);
-        if (holder.held_pool != l.pool_a || holder.held_rec != l.rec_a)
+        if ((holder.held_pool != l.pool_a || holder.held_rec != l.rec_a) && !may_have_come_again(l.pool_b, l.rec_b))
             return breach_at(l.pool_b, l.rec_b,
                              "the holder of slot " + std::to_string(k) + " holds " + pair_text(holder.held_pool, holder.held_rec) + " in " + object_word(offsetof(ObjectRecord, held_pool)) + ", the slot " + pair_text(l.pool_a, l.rec_a));
     }
@@ -180,7 +192,7 @@ std::optional<Breach> held_ends(const World& w) {
         if (!rec_ok(w.pools, l.pool_a, l.rec_a))
             return breach_at(kPool10, k, dgroup(kDgLinkSlots + kLinkSlotSize * k) + " names the held object " + pair_text(l.pool_a, l.rec_a) + ", which no pool has");
         const ObjectRecord& held = w.pools.rec(l.pool_a, l.rec_a);
-        if (held.owner_pool != l.pool_b || held.owner_rec != l.rec_b)
+        if ((held.owner_pool != l.pool_b || held.owner_rec != l.rec_b) && !may_have_come_again(l.pool_a, l.rec_a))
             return breach_at(l.pool_a, l.rec_a,
                              "the object that slot " + std::to_string(k) + " holds has the holder " + pair_text(held.owner_pool, held.owner_rec) + " in " + object_word(offsetof(ObjectRecord, owner_pool)) + ", the slot " + pair_text(l.pool_b, l.rec_b));
     }
@@ -318,6 +330,18 @@ std::optional<Breach> play_mode_word(const World& w) {
     return word_outside(kDgPlayMode, play_mode_int(w.play_mode), {play_mode_int(PlayMode::kAction), play_mode_int(PlayMode::kVirusedDemo)});
 }
 
+// The play rectangle DGROUP:0x1d30, which the drawing of the objects is cut to, lies in the view of the
+// wave's Size (view.h view_span): whatever changes the client or the Size makes the rectangle again before
+// the next frame [BYTES seg2:0xca4-0xd55] [DESIGN ADR 0006 decision 6].
+std::optional<Breach> play_rectangle(const World& w) {
+    const int left = view_margin(w.W, w.shift), top = view_margin(w.H, w.shift);
+    const Range across{left, left + view_span(w.W, w.shift)}, down{top, top + view_span(w.H, w.shift)};
+    const Rect16& r = w.play_rect;
+    for (const auto& [offset, value, range] : {std::tuple{0, r.l, across}, {2, r.t, down}, {4, r.r, across}, {6, r.b, down}})
+        if (std::optional<Breach> b = word_outside(kDgPlayRect + offset, value, range)) return b;
+    return std::nullopt;
+}
+
 // How far outside 0 ... 25600 a rock or a virus may stand between two frames. The integrator wraps it at
 // every step, but the response to a collision puts it back to the point of contact on the screen by
 // seg8:0x2bbe, which wraps the upper edge alone [BYTES seg8:0x2c3c-0x2c5d], and it stays there until its
@@ -330,10 +354,12 @@ std::optional<Breach> play_mode_word(const World& w) {
 // "Visibility pass") [BYTES seg8:0x4ed4-0x4f0a]. At Size 1 the point is (1000 + 44) x 8 units before the
 // view's origin and at Size 2 about half of that: with the step back and the pieces below 9500. Above 25600
 // the wrap leaves the step back and the pieces.
-// At Size 0 the same holds as long as the view is not wider than the world, 1,600 logical pixels of 16 units.
-// In a wider one the conversion puts an object at the view's left edge a whole world too far to the left
-// [BYTES seg8:0x2a2f-0x2a8f], and a collision there writes that position back: the condition then fails, and
-// rightly, as the rock has been thrown across the world [OPEN: what the port does with a view of that width].
+// At Size 0 the parked point is (1000 + 22) x 16 units before the view's origin, and 16 more for each pixel at
+// which the view begins inside the play area (view.h view_margin). A hit there can pass the margin where the
+// origin is small: the one breach that is no fault. The margin is not widened for it, because an object that a
+// wrong conversion throws by the world's width comes to stand between it and -25600.
+// The view is never wider or higher than the world [DESIGN ADR 0006 decision 6], so that the conversion to the
+// screen puts every object into it and none a world's width beside it [BYTES seg8:0x2a2f-0x2a8f].
 // A record that no longer wraps goes on by up to 40 units a frame and passes either margin.
 constexpr int kMarginBelow = 10240;
 constexpr int kMarginAbove = 2048;
@@ -425,7 +451,7 @@ struct Condition {
     bool in_wave_only = false;
 };
 constexpr bool kAlways = false, kInWave = true;
-constexpr std::array<Condition, 20> kConditions = {{
+constexpr std::array<Condition, 21> kConditions = {{
     {"pool-storage", pool_storage, kAlways},
     {"pool-in-use", pool_in_use, kAlways},
     {"ship-count", ship_count, kInWave},
@@ -439,6 +465,7 @@ constexpr std::array<Condition, 20> kConditions = {{
     {"ship-indices", ship_indices, kInWave},
     {"roster-size", roster_size, kAlways},
     {"play-mode", play_mode_word, kAlways},
+    {"play-rectangle", play_rectangle, kInWave},
     {"positions", positions, kInWave},
     {"ambulance", ambulance_words, kAlways},
     {"counts", counts, kAlways},

@@ -26,6 +26,7 @@ class AmbHost : public MessageHost {
 public:
     std::uint32_t end = 0;
     std::vector<int> sounds, todos;
+    int rand() override { return 0; }
     std::string lang(int id) override {
         auto it = kStrings.find(id);
         return it == kStrings.end() ? std::string() : it->second;
