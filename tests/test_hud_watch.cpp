@@ -306,6 +306,36 @@ TEST_CASE("seg13:0x6450 the All Ships rows") {
     CHECK(smart_height(18, 2, 1) == 18 + 46 + 3);
 }
 
+TEST_CASE("the small windows' inside is the original's under its own frame, on any system [DESIGN ADR 0006 decisions 5 and 7]") {
+    // The original's outer sizes less the 4-pixel frame on each side: the column's 40-pixel cells
+    // at x 2 and the watch's three text lines fit exactly.
+    CHECK(classic_inside(50) == 42);
+    CHECK(classic_inside(kWatchOuter) == 46);
+    CHECK(column_inside_width(0) == 42);
+    CHECK(column_inside_width(1) == 17);
+    CHECK(column_inside_height(2, 0) == 92 + 6 - 8);
+    CHECK(column_inside_height(2, 1) == 46 + 3 - 8);
+    CHECK(classic_inside(3) == 1);  // never nothing
+    // The frame of the original's systems gives back the original's outer size: 4 + 4 in the
+    // width, and with a 19-pixel caption SM_CYCAPTION + 54 in the height.
+    CHECK(outer_extent(classic_inside(50), 1, 8) == 50);
+    CHECK(outer_extent(classic_inside(kWatchOuter), 1, 19 + 8) == 19 + 54);
+    // A frame of 8 pixels on each side with a 23-pixel caption keeps the same inside, where the
+    // original's own outer size would leave 38 pixels of the 46.
+    CHECK(outer_extent(46, 1, 23 + 16) == 85);
+    CHECK((23 + 54) - (23 + 16) == 38);
+    // At the factor 2 every game pixel is two across, and the frame is the system's.
+    CHECK(outer_extent(42, 2, 16) == 100);
+    CHECK(outer_extent(46, 2, 23 + 16) == 131);
+    CHECK(outer_extent(46, 0, 8) == 54);  // a factor below 1 counts as 1
+    // The game pixels in a client; a client wider than asked for keeps its whole pixels.
+    CHECK(inside_extent(84, 2) == 42);
+    CHECK(inside_extent(85, 2) == 42);
+    CHECK(inside_extent(54, 1) == 54);
+    CHECK(inside_extent(0, 2) == 1);
+    CHECK(inside_extent(10, 0) == 10);
+}
+
 TEST_CASE("the watched ship's cell has a glint, at the mark's origin [BYTES seg13:0x5b05-0x5b2f seg13:0x5c14]") {
     WHost h;
     WatchState ws;

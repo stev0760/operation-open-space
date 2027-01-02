@@ -22,6 +22,7 @@
 #include "gfx/surface_win32.h"
 #include "hud/activity.h"
 #include "hud/canvas.h"
+#include "hud/side_window_win32.h"
 #include "platform/handles_win32.h"
 
 namespace is::hud {
@@ -115,18 +116,23 @@ public:
     void clear_view() override {}
 };
 
-// One window's canvas and the presenter that converts it onto the window.
+// One window's canvas and the presenter that converts it onto the window. The canvas has the
+// window's inside in game pixels, and the presenter draws each of them at the main window's
+// factor (ADR 0006 decision 5).
 struct WatchSurface {
     ImageCanvas canvas;
     std::unique_ptr<gfx::Presenter> presenter;
+    int factor = 0;  // the factor the window was last sized at; 0 before the first
 
     bool ensure(HWND hwnd) {
         if (!app::g.gfx || !hwnd) return false;
-        RECT rc{};
-        GetClientRect(hwnd, &rc);
-        const int cx = rc.right > 0 ? rc.right : 1, cy = rc.bottom > 0 ? rc.bottom : 1;
-        if (!canvas.screen || canvas.screen->width() != cx || canvas.screen->height() != cy) {
-            canvas.screen = app::g.gfx->create_image(cx, cy);  // black
+        // The main window's factor changed (it was restored or maximised): the same inside again.
+        if (factor != 0 && factor != side_factor() && canvas.screen)
+            side_fit(hwnd, canvas.screen->width(), canvas.screen->height());
+        factor = side_factor();
+        const SIZE inside = side_inside(hwnd);
+        if (!canvas.screen || canvas.screen->width() != inside.cx || canvas.screen->height() != inside.cy) {
+            canvas.screen = app::g.gfx->create_image(inside.cx, inside.cy);  // black
         }
         return canvas.screen != nullptr;
     }
@@ -135,7 +141,7 @@ struct WatchSurface {
         if (!presenter) presenter = std::make_unique<gfx::Presenter>();
         RECT rc{};
         GetClientRect(hwnd, &rc);
-        presenter->present(dc, rc.right, rc.bottom, 1, *canvas.screen, app::g.gfx->palettes().device(),
+        presenter->present(dc, rc.right, rc.bottom, side_factor(), *canvas.screen, app::g.gfx->palettes().device(),
                            app::g.gfx->palettes().generation(), force);
     }
 };

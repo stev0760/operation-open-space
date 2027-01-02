@@ -3,9 +3,10 @@
 //
 // As the IS_ICON column does (icon_column_win32.cpp), each window draws into its own 8-bit index
 // image with the original's GDI calls and the image is converted through the game palette onto
-// the window (ADR 0007 decisions 2 and 3); the windows keep the original's pixel sizes, without
-// the main window's ADR 0006 factor [DESIGN]. The palette selection of seg13:0x50b0 and
-// seg13:0x6450 (SelectPalette(DGROUP:0x920e)) is that conversion's.
+// the window (ADR 0007 decisions 2 and 3). The image has the inside the original's window has
+// under its own frame, and the window shows it at the main window's factor under whatever frame
+// this system draws (ADR 0006 decisions 5 and 7, side_window_win32.h). The palette selection of
+// seg13:0x50b0 and seg13:0x6450 (SelectPalette(DGROUP:0x920e)) is that conversion's.
 #ifdef _WIN32
 #include "hud/watch.h"
 
@@ -26,6 +27,7 @@
 #include "hud/focus_win32.h"
 #include "hud/icon_column_win32.h"
 #include "hud/program_win32.h"
+#include "hud/side_window_win32.h"
 #include "hud/watch_windows_win32.h"
 #include "hud/wave_win32.h"
 #include "platform/handles_win32.h"
@@ -48,7 +50,6 @@ using app::g;
 constexpr const wchar_t* kWatchClass = L"IS_WATCH";  // DGROUP:0x138d
 constexpr const wchar_t* kSmartClass = L"IS_SMART";  // DGROUP:0x1397
 constexpr UINT kScaleItem = 0xf0;                    // "1/2x Scale" (DGROUP:0xb80)
-constexpr int kWatchExtra = 0x36;                    // SM_CYCAPTION + 54 [BYTES seg13:0x58b4]
 
 app::TodoOncePerSite todo_once;
 
@@ -258,11 +259,10 @@ void ProgramWatchHost::cell_drawn() {
     for (const Img lent : kLentImages) canvas->src[static_cast<std::size_t>(lent)] = nullptr;
 }
 
+// The width of the watch's inside in game pixels, 0 without the window.
 int ProgramWatchHost::client_width() const {
     WatchWindows& windows = watch_windows_state();
-    RECT rc{};
-    if (windows.watch) GetClientRect(windows.watch, &rc);
-    return rc.right;
+    return windows.watch ? static_cast<int>(side_inside(windows.watch).cx) : 0;
 }
 
 TargetValidity ProgramWatchHost::validity() {  // seg3:0x0 on the World, as hud_host_win32.cpp builds it
@@ -322,7 +322,10 @@ LRESULT CALLBACK handle_watch(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         RECT r{};
         GetWindowRect(hwnd, &r);
         if (r.left != windows.watch_rect.left || r.top != windows.watch_rect.top) {
-            windows.watch_rect = r;           // CopyRect into DGROUP:0x1ddc
+            // CopyRect into DGROUP:0x1ddc. The right edge keeps the original's meaning, the left
+            // one and the width the original's frame gives this inside (ADR 0006 decision 7).
+            r.right = r.left + static_cast<int>(side_inside(hwnd).cx) + 2 * kClassicFrame;
+            windows.watch_rect = r;
             windows.keys.watch_dirty = true;  // DGROUP:0x8fea
         }
         reactivate_main();  // seg13:0x4fde
@@ -331,12 +334,12 @@ LRESULT CALLBACK handle_watch(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SETFOCUS:  // seg13:0x4f9f: DGROUP:0x8f68 = 1
         g.running = true;
         return 0;
-    case WM_GETMINMAXINFO: {  // seg13:0x4fe6-0x5013: minimum width 54, a fixed height
+    case WM_GETMINMAXINFO: {  // seg13:0x4fe6-0x5013: minimum width 54, a fixed height SM_CYCAPTION + 54
         auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
-        const int h = GetSystemMetrics(SM_CYCAPTION) + kWatchExtra;
-        mm->ptMinTrackSize.x = kWatchExtra;
-        mm->ptMinTrackSize.y = h;
-        mm->ptMaxTrackSize.y = h;
+        const SIZE least = side_outer(hwnd, classic_inside(kWatchOuter), classic_inside(kWatchOuter));
+        mm->ptMinTrackSize.x = least.cx;
+        mm->ptMinTrackSize.y = least.cy;
+        mm->ptMaxTrackSize.y = least.cy;
         return 0;
     }
     case WM_PAINT: {  // seg13:0x501a-0x508c
@@ -346,9 +349,8 @@ LRESULT CALLBACK handle_watch(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!app::begins_paint(hwnd)) {
             if (windows.watch_surface.ensure(hwnd)) windows.watch_surface.present(hwnd, paint.get(), true);
         } else if (windows.watch_surface.ensure(hwnd)) {
-            RECT rc{};
-            GetClientRect(hwnd, &rc);
-            PatBlt(gfx::surface_dc(*windows.watch_surface.canvas.screen), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg13:0x5054
+            const gfx::Surface& image = *windows.watch_surface.canvas.screen;
+            PatBlt(gfx::surface_dc(image), 0, 0, image.width(), image.height(), BLACKNESS);  // seg13:0x5054
             windows.host.clear_lines();  // seg13:0x5059-0x506e: both lines emptied
             paint_watch(paint.get(), 1, true);  // seg13:0x5079: seg13:0x50b0(hdc, 1)
         }
@@ -466,10 +468,11 @@ LRESULT CALLBACK handle_smart(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_GETMINMAXINFO: {  // seg13:0x628d-0x62e1
         WatchWindows& windows = watch_windows_state();
         auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
-        const int cx = smart_width(windows.state.half),
-                  cy = smart_height(GetSystemMetrics(SM_CYCAPTION), windows.state.rows, windows.state.half);
-        mm->ptMinTrackSize.x = mm->ptMaxTrackSize.x = cx;
-        mm->ptMinTrackSize.y = mm->ptMaxTrackSize.y = cy;
+        // The original's 50 >> half by SM_CYCAPTION + 46 rows + 6 (23 rows + 3), as its inside.
+        const SIZE fixed = side_outer(hwnd, column_inside_width(windows.state.half),
+                                      column_inside_height(windows.state.rows, windows.state.half));
+        mm->ptMinTrackSize.x = mm->ptMaxTrackSize.x = fixed.cx;
+        mm->ptMinTrackSize.y = mm->ptMaxTrackSize.y = fixed.cy;
         return 0;
     }
     case WM_PAINT: {
@@ -479,9 +482,8 @@ LRESULT CALLBACK handle_smart(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (!app::begins_paint(hwnd)) {
             if (windows.smart_surface.ensure(hwnd)) windows.smart_surface.present(hwnd, paint.get(), true);
         } else if (windows.smart_surface.ensure(hwnd)) {
-            RECT rc{};
-            GetClientRect(hwnd, &rc);
-            PatBlt(gfx::surface_dc(*windows.smart_surface.canvas.screen), 0, 0, rc.right, rc.bottom, BLACKNESS);
+            const gfx::Surface& image = *windows.smart_surface.canvas.screen;
+            PatBlt(gfx::surface_dc(image), 0, 0, image.width(), image.height(), BLACKNESS);
             paint_smart(paint.get(), 1, -1, true);  // seg13:0x6450(hdc, 1, -1)
         }
         return 0;
@@ -524,13 +526,18 @@ void watch_create() {
     // seg13:0x5882-0x58c6: only with the left IS_INFO display and no watch.
     if (hud() && hud()->info().exists() && !windows.watch && g.main) {
         register_class(kWatchClass, watch_proc, windows.watch_registered);
-        const int cx = windows.watch_rect.right - windows.watch_rect.left;
-        const int cy = GetSystemMetrics(SM_CYCAPTION) + kWatchExtra;
         // CreateWindow("IS_WATCH", "Ship - Pilot", 0x10CC0000, WatchLeft, WatchTop, WatchRight -
-        // WatchLeft, SM_CYCAPTION + 54, main, 0) (DGROUP:0x1380).
-        HWND h = CreateWindowExW(0, kWatchClass, L"Ship - Pilot", WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME,
-                                 windows.watch_rect.left, windows.watch_rect.top, cx, cy, g.main, nullptr, g.instance, nullptr);
-        if (!h) app::log("watch: CreateWindow(IS_WATCH) failed, error " + std::to_string(GetLastError()));
+        // WatchLeft, SM_CYCAPTION + 54, main, 0) (DGROUP:0x1380): that size as the inside it has
+        // under the original's frame, then by the frame the window got (ADR 0006 decision 7).
+        const int inside_w = classic_inside(windows.watch_rect.right - windows.watch_rect.left);
+        const int inside_h = classic_inside(kWatchOuter);
+        const SIZE outer = side_outer(nullptr, inside_w, inside_h);
+        HWND h = CreateWindowExW(0, kWatchClass, L"Ship - Pilot", kSideStyle, windows.watch_rect.left,
+                                 windows.watch_rect.top, outer.cx, outer.cy, g.main, nullptr, g.instance, nullptr);
+        if (h)
+            side_fit(h, inside_w, inside_h);
+        else
+            app::log("watch: CreateWindow(IS_WATCH) failed, error " + std::to_string(GetLastError()));
     }
     reactivate_main();  // seg13:0x58cb: either way
 }
@@ -566,10 +573,18 @@ void smart_create() {
         r.y = 0x2e * k + 2;
     }
     register_class(kSmartClass, smart_proc, windows.smart_registered);
-    // CreateWindow("IS_SMART", "", 0x10CC0000, SmLeft, SmTop, 50, 150, main, 0) [BYTES seg13:0x6412-0x643a].
-    HWND h = CreateWindowExW(0, kSmartClass, L"", WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, windows.smart_left,
-                             windows.smart_top, 0x32, 0x96, g.main, nullptr, g.instance, nullptr);
-    if (!h) app::log("watch: CreateWindow(IS_SMART) failed, error " + std::to_string(GetLastError()));
+    // CreateWindow("IS_SMART", "", 0x10CC0000, SmLeft, SmTop, 50, 150, main, 0) [BYTES
+    // seg13:0x6412-0x643a], which WM_GETMINMAXINFO holds at the size of its rows: that size at
+    // once, then by the frame the window got (ADR 0006 decision 7).
+    const int inside_w = column_inside_width(windows.state.half);
+    const int inside_h = column_inside_height(windows.state.rows, windows.state.half);
+    const SIZE outer = side_outer(nullptr, inside_w, inside_h);
+    HWND h = CreateWindowExW(0, kSmartClass, L"", kSideStyle, windows.smart_left, windows.smart_top, outer.cx, outer.cy,
+                             g.main, nullptr, g.instance, nullptr);
+    if (h)
+        side_fit(h, inside_w, inside_h);
+    else
+        app::log("watch: CreateWindow(IS_SMART) failed, error " + std::to_string(GetLastError()));
     reactivate_main();  // seg13:0x643f
 }
 

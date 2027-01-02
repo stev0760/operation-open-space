@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "world/player_sheet.h"
@@ -43,6 +44,22 @@ DesignSources& design_sources(World& w);
 const DesignSources& design_sources(const World& w);
 void set_design_sheet_source(World& w, int design, const DesignSheetSource& src);
 const DesignSheetSource* design_sheet_source(const World& w, int design);
+
+// The design words seg15:0x20ca reads for the ship of the visit (the pad, the jet and the launch)
+// and of the Hall's jet: those of design n = ship word +0x4e of the ship the player flies (word
+// DGROUP:0x70de + 0x15a·DGROUP:0x9646), so after a perspective shift the new body's design and
+// not the one the game started with [BYTES seg15:0x20ec-0x20f8 seg15:0x2137-0x2165].
+struct PadShipDesign {
+    int graphic_id = 0;               // design word +0x36 (DGROUP:0x9708): BOD +0x21
+    std::string file;                 // design +0x84 (DGROUP:0x9756): BOD +0x23's file
+    int colour_a = 0, colour_b = 0;   // design bytes +0x18 / +0x1a: SHP +0x07 / +0x08
+    FlameDesign flame;                // design words +0x44 (the row) and +0x48 (behind)
+    std::int8_t flame_y = 0;          // BOD +0x19 of the design's body
+    std::int8_t band = 0;             // BOD +0x1a of the same (design_words.h DesignBody::wing_band)
+};
+// Empty for a player outside the eight ships or a design the fill has not registered (the caller's
+// stand-in then) [DESIGN ADR 0016 decision 2].
+std::optional<PadShipDesign> pad_ship_design(const World& w);
 
 // seg14:0x11a8(i)'s request for ship i from its design's source [BYTES seg14:0x11a8-0x12d0]: slot
 // 0x28 + i, the graphic, the file, the scheme bytes, the row mode from ship bytes +0xe4 / +0xe9

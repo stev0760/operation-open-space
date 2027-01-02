@@ -2,7 +2,12 @@
 // decision 7).
 #include "world/ship_entry.h"
 
+#include <cstddef>
+#include <optional>
+
 #include "base/arith16.h"
+#include "world/design_words.h"
+#include "world/record_checks.h"
 #include "world/records.h"
 #include "world/roster.h"
 #include "world/world.h"
@@ -18,6 +23,22 @@ void set_design_sheet_source(World& w, int design, const DesignSheetSource& src)
 const DesignSheetSource* design_sheet_source(const World& w, int design) {
     if (design < 0 || design >= kShipCount || !design_sources(w).src[static_cast<std::size_t>(design)].known) return nullptr;
     return &design_sources(w).src[static_cast<std::size_t>(design)];
+}
+
+std::optional<PadShipDesign> pad_ship_design(const World& w) {
+    if (!ship_ok(w.player)) return std::nullopt;
+    const int n = w.ships[static_cast<std::size_t>(w.player)].design_index;
+    const DesignSheetSource* src = design_sheet_source(w, n);
+    if (src == nullptr) return std::nullopt;
+    PadShipDesign d;
+    d.graphic_id = src->graphic_id;
+    d.file = src->file;
+    d.colour_a = src->colour_a;
+    d.colour_b = src->colour_b;
+    d.flame = src->flame;
+    d.flame_y = src->body_flame_radius;
+    d.band = design_body(w, n).wing_band;
+    return d;
 }
 
 SheetRequest ship_sheet_request(const World& w, int i, const DesignSheetSource& src, int quick, int state) {

@@ -184,4 +184,29 @@ int smart_rows(WatchHost& h, WatchState& ws, Canvas* c, int mode, int i);
 int smart_width(int half);
 int smart_height(int caption, int rows, int half);
 
+// ---- the size of IS_ICON, IS_WATCH and IS_SMART on the system the port runs on (ADR 0006
+// decisions 5 and 7). The original gives these windows an outer size; the port gives them the
+// inside that size has under the sizing frame of the original's systems, at the main window's
+// factor, whatever frame and caption its own system draws.
+
+// The sizing frame of a captioned, sizable window on the original's systems, in pixels on each
+// side [REF Win32 SDK, GetSystemMetrics SM_CXFRAME].
+constexpr int kClassicFrame = 4;
+// The inside, in one axis, of a window whose outer extent the original sets to `outer` (the
+// caption apart): `outer` less the two frames, and at least 1.
+int classic_inside(int outer);
+// The outer extent that holds `inside` game pixels at `factor` where the frame, and the caption
+// in the height, take `nonclient` pixels.
+int outer_extent(int inside, int factor, int nonclient);
+// The game pixels, at least 1, in a client of `client` physical pixels at `factor`.
+int inside_extent(int client, int factor);
+// The inside of IS_WATCH: the original's height SM_CYCAPTION + 54, and its least width 54 [BYTES
+// seg13:0x58b4 seg13:0x4fe6-0x5013].
+constexpr int kWatchOuter = 0x36;
+// The inside of IS_SMART and of the IS_ICON column for `rows` rows: the original's width 50 >>
+// half and height SM_CYCAPTION + 46 rows + 6, or 23 rows + 3 at 1/2x Scale [BYTES
+// seg13:0x628d-0x62e1 seg7:0x62d5-0x6329].
+int column_inside_width(int half);
+int column_inside_height(int rows, int half);
+
 }  // namespace is::hud

@@ -25,6 +25,7 @@ struct IconColumn {
     std::array<Glint, world::kIconRecords> glint{};  // of the row marks DGROUP:0x6e38 + 0x1e·(i + 3)
     gfx::ImagePtr image;
     std::unique_ptr<gfx::Presenter> presenter;
+    int factor = 0;  // the main window's factor the window was last sized at; 0 before the first
 };
 IconColumn& icon_column();
 

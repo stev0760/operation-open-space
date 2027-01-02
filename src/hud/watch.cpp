@@ -1,6 +1,8 @@
 // The watch windows' portable logic (watch.h). The program's entry points are watch_win32.cpp.
 #include "hud/watch.h"
 
+#include <algorithm>
+
 #include "base/text.h"
 #include "briefing/lang_format.h"
 #include "world/effects.h"
@@ -225,5 +227,13 @@ int smart_width(int half) { return 0x32 >> shift_count(half); }  // [BYTES seg13
 int smart_height(int caption, int rows, int half) {
     return half != 0 ? caption + 0x17 * rows + 3 : caption + 0x2e * rows + 6;  // [BYTES seg13:0x62a9-0x62e1]
 }
+
+int classic_inside(int outer) { return std::max(1, outer - 2 * kClassicFrame); }
+int outer_extent(int inside, int factor, int nonclient) {
+    return std::max(1, inside) * std::max(1, factor) + std::max(0, nonclient);
+}
+int inside_extent(int client, int factor) { return std::max(1, client / std::max(1, factor)); }
+int column_inside_width(int half) { return classic_inside(smart_width(half)); }
+int column_inside_height(int rows, int half) { return classic_inside(smart_height(0, rows, half)); }
 
 }  // namespace is::hud

@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,6 +15,7 @@
 #include "same_record.h"
 #include "shell/rng.h"
 #include "world/callin.h"
+#include "world/design_words.h"
 #include "world/pilot.h"
 #include "world/player_sheet.h"
 #include "world/roster_build.h"
@@ -597,6 +599,69 @@ TEST_CASE("call-in: kind 3 sends message 0x67 and sets the -300 attitude") {
     CHECK(w.ships[2].attitude[0] == -300);  // word +0x62 + 2·requester [BYTES seg13:0xb666-0xb671]
     CHECK(logged(h, "message 0 14 2 103"));
     CHECK(logged(h, "ship_reaction 2 14 0 13"));
+}
+
+// ---- the design of the visit's ship
+
+TEST_CASE("visit ship: the pad shows the design of the ship the player flies [BYTES seg15:0x20ec-0x20f8 seg15:0x2137-0x2165]") {
+    World w;
+    w.last_ship = 1;
+    w.ship(0).design_index = 0;
+    w.ship(1).design_index = 1;
+    DesignSheetSource first;
+    first.graphic_id = 4000;
+    first.file = "FIRST.DIB";
+    first.colour_a = 1;
+    first.colour_b = 2;
+    first.flame.type = 1;
+    first.body_flame_radius = 7;
+    set_design_sheet_source(w, 0, first);
+    set_design_body(w, 0, 11, 0, 0);
+    DesignSheetSource mate;
+    mate.graphic_id = 4077;
+    mate.file = "MATE.DIB";
+    mate.colour_a = 5;
+    mate.colour_b = 6;
+    mate.flame.type = 0;
+    mate.flame.behind = true;
+    mate.body_flame_radius = -3;
+    set_design_sheet_source(w, 1, mate);
+    set_design_body(w, 1, 13, 0, 0);
+
+    // The ship the game starts with.
+    w.player = 0;
+    std::optional<PadShipDesign> d = pad_ship_design(w);
+    REQUIRE(d.has_value());
+    CHECK(d->graphic_id == 4000);
+    CHECK(d->file == "FIRST.DIB");
+    CHECK(d->colour_a == 1);
+    CHECK(d->colour_b == 2);
+    CHECK(d->flame.type == 1);
+    CHECK_FALSE(d->flame.behind);
+    CHECK(d->flame_y == 7);
+    CHECK(d->band == 11);
+
+    // After a perspective shift (shift.h perspective_shift stores the new ship in World::player)
+    // the visit draws the teammate's body, not the first ship's.
+    w.player = 1;
+    d = pad_ship_design(w);
+    REQUIRE(d.has_value());
+    CHECK(d->graphic_id == 4077);
+    CHECK(d->file == "MATE.DIB");
+    CHECK(d->colour_a == 5);
+    CHECK(d->colour_b == 6);
+    CHECK(d->flame.type == 0);
+    CHECK(d->flame.behind);
+    CHECK(d->flame_y == -3);
+    CHECK(d->band == 13);
+
+    // A design the fill has not registered, and a player outside the eight, give nothing.
+    w.ship(1).design_index = 2;
+    CHECK_FALSE(pad_ship_design(w).has_value());
+    w.player = -1;
+    CHECK_FALSE(pad_ship_design(w).has_value());
+    w.player = kShipCount;
+    CHECK_FALSE(pad_ship_design(w).has_value());
 }
 
 // ---- a ship's sheet in its image slot

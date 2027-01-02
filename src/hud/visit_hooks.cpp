@@ -49,7 +49,9 @@
 #include "world/missile.h"
 #include "world/player_sheet.h"
 #include "world/purchases.h"
+#include "world/record_checks.h"
 #include "world/roster.h"
+#include "world/ship_entry.h"
 #include "world/visit.h"
 #include "world/world.h"
 
@@ -187,40 +189,59 @@ public:
     void todo(const std::string& what, const char* address) override { visit_todo(what, address); }
 };
 
-// seg15:0x20ca's inputs for the player's ship (gfx/launch_ship.h VisitShipArt):
-// the player's design records (player_design_records; the design table holds +0x36 =
-// BOD +0x21, bytes +0x18 / +0x1a = SHP +0x07 / +0x08, the words +0x44 and +0x48 of
-// world/player_sheet.h flame_design and +0x28 = World::design_ratings special), the ship bytes
-// +0xac, +0xad and +0xe4, the roster bytes +0x7a and +0x7b as phase 0 reads them, DGROUP:0x9e5b
-// and `Detail` DGROUP:0x9208 [BYTES seg15:0x20d9-0x2134]. An empty art (no body) leaves the pad
-// without a ship [DESIGN].
+// The design words of the ship on the pad: those of the design of the ship the player flies
+// (world/ship_entry.h pad_ship_design), so a teammate's after a perspective shift [BYTES
+// seg15:0x20ec-0x20f8 seg15:0x2137-0x2165]. A design the fill has not registered is the set-up's
+// own player ship (world/hooks.cpp ship_setup_player), whose records are INI MainShip's, the ones
+// the HUD keeps [DESIGN].
+std::optional<world::PadShipDesign> pad_design(const world::World& w) {
+    if (std::optional<world::PadShipDesign> d = world::pad_ship_design(w)) return d;
+    fmt::ShipRecord shp;
+    fmt::BodyRecord body;
+    if (!player_design_records(shp, body)) return std::nullopt;
+    world::PadShipDesign d;
+    d.graphic_id = body.bitmap_id;
+    d.file = body.bitmap_file;
+    d.colour_a = shp.byte_07;
+    d.colour_b = shp.byte_08;
+    d.flame = world::flame_design(shp.flags, body.flags, body.byte_19);
+    d.flame_y = body.byte_19;
+    d.band = body.byte_1a;
+    return d;
+}
+
+// seg15:0x20ca's inputs for the player's ship (gfx/launch_ship.h VisitShipArt): the design words
+// of the player's ship (pad_design: +0x36 = BOD +0x21, bytes +0x18 / +0x1a = SHP +0x07 / +0x08,
+// the words +0x44 and +0x48 of world/player_sheet.h flame_design, and +0x28 =
+// World::design_ratings special), the ship bytes +0xac, +0xad and +0xe4, the roster bytes +0x7a
+// and +0x7b as phase 0 reads them, DGROUP:0x9e5b and `Detail` DGROUP:0x9208 [BYTES
+// seg15:0x20d9-0x2134]. An empty art (no body) leaves the pad without a ship [DESIGN].
 gfx::VisitShipArt visit_ship_look() {
     gfx::VisitShipArt v;
     world::World& w = world::current();
-    fmt::ShipRecord shp;
-    fmt::BodyRecord body;
-    if (!g.store || !player_design_records(shp, body) || w.player < 0 || w.player >= world::kShipCount) {
+    const std::optional<world::PadShipDesign> design =
+        g.store && world::ship_ok(w.player) ? pad_design(w) : std::nullopt;
+    if (!design) {
         visit_todo("the pad ship: no design records for the player", "seg15:0x20ca");
         return v;
     }
-    if (body.bitmap_id == fmt::kBodyBitmapFromFile) {
+    if (design->graphic_id == fmt::kBodyBitmapFromFile) {
         visit_todo("the pad ship of a body graphic in a .DIB file (M8)", "seg15:0x20ca");
         return v;
     }
     try {
-        v.body = g.store->sprite(body.bitmap_id);
+        v.body = g.store->sprite(static_cast<std::uint16_t>(design->graphic_id));
         v.flame = g.store->sprite(gfx::kFlameGraphic);
     } catch (const std::exception& x) {
         app::log_caught_once(std::string("the pad ship (seg15:0x20ca): ") + x.what());
         return gfx::VisitShipArt{};
     }
     const world::ShipRecord& S = w.ship(w.player);
-    v.id = body.bitmap_id;
-    v.a = shp.byte_07;
-    v.b = shp.byte_08;
-    const world::FlameDesign fd = world::flame_design(shp.flags, body.flags, body.byte_19);
-    v.flame_row = fd.type;
-    v.behind = fd.behind ? 1 : 0;
+    v.id = design->graphic_id;
+    v.a = design->colour_a;
+    v.b = design->colour_b;
+    v.flame_row = design->flame.type;
+    v.behind = design->flame.behind ? 1 : 0;
     v.ability = S.design_index >= 0 && S.design_index < world::kShipCount
                     ? int{w.design_ratings[static_cast<std::size_t>(S.design_index)].special}
                     : -1;
@@ -230,11 +251,11 @@ gfx::VisitShipArt visit_ship_look() {
     v.size = static_cast<std::int8_t>(purchase_host().roster_byte(S.roster_index, world::rosw::kSize));
     v.gap = static_cast<std::int8_t>(purchase_host().roster_byte(S.roster_index, world::rosw::kGap));
     // seg15:0x20ca reads BOD +0x19 / +0x1a of the roster's SHP (roster +0x00 -> SHP +0x21 -> BOD)
-    // [BYTES seg15:0x22d1 seg15:0x2c66-0x2c85]; the port takes the player's design records, the
-    // same records unless the roster's SHP and the player's design differ [OPEN: whether a new body
-    // or a restored game makes them differ; reading the roster's SHP here settles it].
-    v.fy = body.byte_19;
-    v.band = body.byte_1a;
+    // [BYTES seg15:0x22d1 seg15:0x2c66-0x2c85]; the design holds the same body's bytes, since
+    // seg14:0x1b84 fills it from the roster's SHP at the placement and for a new body
+    // (roster_build.h design_fill, new_body.h).
+    v.fy = design->flame_y;
+    v.band = design->band;
     v.dead = world::shop(w).alive == 0;
     v.detail = w.detail;
     return v;
@@ -253,7 +274,9 @@ public:
     void sound(int id) override { is::sound::play(id); }
     void sound_at(int id, int a, int b, int mode) override { is::sound::play_at(id, a, b, mode); }
     std::string lang(int id) override { return lang_text(id); }
-    std::string ship_name(int) override { return lang_text(2702) + purchase_host().design_name(0); }
+    // %D's seg3:0x1542(0, 14, ship, buf, 1): the name of the served ship's design behind its
+    // article, "THE " [BYTES seg16:0xf37-0xf48 seg3:0x1582-0x159c] (hud/activity.h object_name).
+    std::string ship_name(int ship) override { return program_object_name(0, world::kPoolShips, ship, 1); }
     std::string pilot() override { return app::ini_pilot(); }
     bool ctrl_held() override { return app::ctrl_held(); }
     // DGROUP:0x8f70, INI `QuickIntro` (formats.md), not bound here: its default, 0.
@@ -269,6 +292,11 @@ public:
     void enter_calls() override {
         close();  // seg11:0x2f0
         visit_todo("the image-slot DCs freed and remade", "seg10:0xa856");
+        // The head of the landing seg15:0x302e, before its sound: the watch windows hidden until
+        // phase 63 shows them again (seg13:0x65f2(2) at seg16:0x1df6), and the wave's music off
+        // in every state but 9 [BYTES seg15:0x3045-0x305d].
+        ::is::hud::watch_windows(3);  // seg13:0x65f2(3)
+        is::sound::music(-2, 1);      // seg10:0x7480(-2, 1)
     }
     void palette_back() override {
         if (g.gfx) {

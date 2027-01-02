@@ -4,8 +4,9 @@
 // The column draws into its own 8-bit index image with the GDI calls of seg7:0x64ac and
 // seg13:0x5c22 (the strip DGROUP:0x3a02 is an index image too, ADR 0007 decision 2), and the
 // image is converted through the game palette onto the window, as the main surface is (ADR
-// 0007 decision 3) [DESIGN]. The window keeps the original's pixel sizes; the main window's
-// ADR 0006 factor is not applied to it [DESIGN].
+// 0007 decision 3) [DESIGN]. The image has the inside the original's window has under its own
+// frame, and the window shows it at the main window's factor under whatever frame this system
+// draws (ADR 0006 decisions 5 and 7, side_window_win32.h).
 #ifdef _WIN32
 #include "hud/icon_column_win32.h"
 #include "hud/wave_win32.h"
@@ -15,14 +16,15 @@
 #include <string>
 
 #include "app/app.h"
-#include "base/arith16.h"
 #include "gfx/gfx_win32.h"
 #include "gfx/present_win32.h"
 #include "gfx/surface_win32.h"
 #include "hud/cell_view_win32.h"
 #include "hud/focus_win32.h"
 #include "hud/icon_column_state_win32.h"
+#include "hud/side_window_win32.h"
 #include "hud/target.h"
+#include "hud/watch.h"
 #include "platform/handles_win32.h"
 #include "shell/game_state.h"
 #include "world/hooks.h"
@@ -44,8 +46,9 @@ void read_position() {
     if (column.position_read) return;
     column.position_read = true;
     // seg6:0x205-0x245: IconLeft (screen width - 48) and IconTop (0) [BYTES seg6:0x205
-    // seg6:0x245].
-    column.left = g.screen_cx - 48;
+    // seg6:0x245]; the 48 are game pixels, so that the column stands at the screen's edge at
+    // every factor (ADR 0006 decision 7).
+    column.left = g.screen_cx - 48 * side_factor();
     column.top = 0;
     if (g.ini) {
         column.left = g.ini->get_int(settings::kGameSection, "IconLeft", column.left);
@@ -114,18 +117,28 @@ void present(HDC wdc) {
     if (!column.presenter) column.presenter = std::make_unique<gfx::Presenter>();
     RECT rc{};
     GetClientRect(column.window, &rc);
-    column.presenter->present(wdc, rc.right, rc.bottom, 1, *column.image, g.gfx->palettes().device(),
+    column.presenter->present(wdc, rc.right, rc.bottom, side_factor(), *column.image, g.gfx->palettes().device(),
                               g.gfx->palettes().generation(), true);
+}
+
+// The column's inside for the rows it has: the original's 50 >> VScale by SM_CYCAPTION + 46 rows
+// + 6, or 23 rows + 3 [BYTES seg7:0x62d5-0x6329], under the original's frame (watch.h).
+SIZE column_inside() {
+    return SIZE{column_inside_width(vscale()), column_inside_height(world::current().icons_c, vscale())};
 }
 
 bool ensure_image() {
     IconColumn& column = icon_column();
     if (!g.gfx || !column.window) return false;
-    RECT rc{};
-    GetClientRect(column.window, &rc);
-    const int cx = rc.right > 0 ? rc.right : 1, cy = rc.bottom > 0 ? rc.bottom : 1;
-    if (!column.image || column.image->width() != cx || column.image->height() != cy)
-        column.image = g.gfx->create_image(cx, cy);
+    // The main window's factor changed (it was restored or maximised): the same inside again.
+    if (column.factor != 0 && column.factor != side_factor()) {
+        const SIZE inside = column_inside();
+        side_fit(column.window, inside.cx, inside.cy);
+    }
+    column.factor = side_factor();
+    const SIZE inside = side_inside(column.window);
+    if (!column.image || column.image->width() != inside.cx || column.image->height() != inside.cy)
+        column.image = g.gfx->create_image(inside.cx, inside.cy);
     return column.image != nullptr;
 }
 
@@ -185,9 +198,8 @@ LRESULT CALLBACK handle_column(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (!app::begins_paint(hwnd)) {
                 if (ensure_image()) present(paint.get());
             } else if (ensure_image()) {
-                RECT rc{};
-                GetClientRect(hwnd, &rc);
-                PatBlt(gfx::surface_dc(*icon_column().image), 0, 0, rc.right, rc.bottom, BLACKNESS);  // seg7:0x6365
+                const gfx::Surface& image = *icon_column().image;
+                PatBlt(gfx::surface_dc(image), 0, 0, image.width(), image.height(), BLACKNESS);  // seg7:0x6365
                 more = paint_rows(1, -1);                                      // seg7:0x6372
                 present(paint.get());
             }
@@ -202,12 +214,10 @@ LRESULT CALLBACK handle_column(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_GETMINMAXINFO: {  // seg7:0x62d5-0x6329: a fixed size
         auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
-        const int width = 0x32 >> shift_count(vscale());  // `sar ax, cl`
-        const int rows = world::current().icons_c;
-        const int height = vscale() ? GetSystemMetrics(SM_CYCAPTION) + 0x17 * rows + 3
-                                    : GetSystemMetrics(SM_CYCAPTION) + 0x2e * rows + 6;
-        mm->ptMinTrackSize.x = mm->ptMaxTrackSize.x = width;
-        mm->ptMinTrackSize.y = mm->ptMaxTrackSize.y = height;
+        const SIZE inside = column_inside();
+        const SIZE fixed = side_outer(hwnd, inside.cx, inside.cy);
+        mm->ptMinTrackSize.x = mm->ptMaxTrackSize.x = fixed.cx;
+        mm->ptMinTrackSize.y = mm->ptMaxTrackSize.y = fixed.cy;
         return 0;
     }
     case WM_SYSCOMMAND:  // seg7:0x6213-0x627f
@@ -254,9 +264,13 @@ void icon_column_create() {
     // CreateWindow("IS_ICON", "", 0x10CC0000, IconLeft, IconTop, 50, 150, main, 0) [BYTES
     // seg7:0x646e-0x6496]: visible, captioned, a system menu and a sizing frame; an owned
     // top-level window. Its activation takes it from main, and seg7:0x649b gives it back
-    // [BYTES seg7:0x649b].
-    HWND h = CreateWindowExW(0, kClass, L"", WS_VISIBLE | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME, column.left,
-                             column.top, 0x32, 0x96, g.main, nullptr, g.instance, nullptr);
+    // [BYTES seg7:0x649b]. WM_GETMINMAXINFO holds it at the size of its rows: that size at once,
+    // then by the frame the window got (ADR 0006 decision 7).
+    const SIZE inside = column_inside();
+    const SIZE outer = side_outer(nullptr, inside.cx, inside.cy);
+    HWND h = CreateWindowExW(0, kClass, L"", kSideStyle, column.left, column.top, outer.cx, outer.cy, g.main, nullptr,
+                             g.instance, nullptr);
+    if (h) side_fit(h, inside.cx, inside.cy);
     app::log(h ? "hud: seg7:0x641a: IS_ICON at (" + std::to_string(column.left) + ", " + std::to_string(column.top) +
                      "), " + std::to_string(world::current().icons_c) + " rows"
                : "hud: seg7:0x641a: CreateWindow(IS_ICON) failed, error " + std::to_string(GetLastError()));
